@@ -88,8 +88,9 @@
 /* O arquivo na linha: ícone, nome com reticências e tamanho. */
 .documentos__arquivo {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--space-xxs) var(--space-sm);
   min-width: 0;
 }
 
@@ -99,8 +100,11 @@
   color: var(--color-ink-muted);
 }
 
+/* T217 (R1-13) — o nome do arquivo fica com o espaço; o selo desce para a
+   linha de baixo quando não cabe ao lado (nome não vira "rg-…"). */
 .documentos__arquivo-texto {
   display: grid;
+  flex: 1 1 9rem;
   min-width: 0;
 }
 
@@ -114,6 +118,7 @@
 .documentos__arquivo-tamanho {
   font-size: var(--text-caption);
   color: var(--color-ink-muted);
+  white-space: nowrap;
 }
 
 /* Botão só de ícone (ver, mais ações): alvo de toque de 44 px. */
@@ -297,7 +302,7 @@
 }
 
 .documentos__linha--com-exigencia {
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) auto 6.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) auto 6.5rem;
 }
 
 .documentos__nome-linha {
@@ -695,4 +700,18 @@
   .documentos__modelo {
     grid-template-columns: minmax(0, 1fr) auto;
   }
+}
+
+/* T217 (R1-06) — grupos de opções do formulário sem a moldura do navegador
+   (a legenda é o título do campo, como nos demais). */
+.documentos__formulario fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.documentos__formulario legend {
+  margin-bottom: var(--space-xxs);
+  padding: 0;
 }

@@ -267,4 +267,20 @@ describe("ArquivosDoColaborador (T217) — 1ª revisão", () => {
     expect(hover).toMatch(/color-mix\(in srgb, var\(--color-ink\)/);
     expect(hover).not.toMatch(/surface-neutral/);
   });
+
+  it("R1-13: a 1366 px o nome do arquivo fica com o espaço e a data não quebra", () => {
+    const css = readFileSync(
+      "src/screens/pessoas/documentos/documentos.css",
+      "utf-8",
+    );
+    expect(css).toMatch(
+      /\.documentos__linha--com-exigencia \{\s*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1\.7fr\) auto 6\.5rem;/,
+    );
+    expect(css.match(/\.documentos__arquivo-tamanho \{([^}]*)\}/)?.[1]).toMatch(
+      /white-space: nowrap/,
+    );
+    expect(css.match(/\.documentos__arquivo \{([^}]*)\}/)?.[1]).toMatch(
+      /flex-wrap: wrap/,
+    );
+  });
 });
