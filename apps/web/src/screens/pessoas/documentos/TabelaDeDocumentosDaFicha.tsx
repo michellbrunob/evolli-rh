@@ -36,6 +36,7 @@ import {
   useFocoDepois,
   type AcaoDoMenu,
 } from "./PecasDosDocumentos";
+import { ROTULO_DA_REVISAO, situacaoDaRevisao } from "./documentosEsperados";
 import "./TabelaDeDocumentosDaFicha.css";
 
 /**
@@ -82,6 +83,13 @@ const nomeDoArquivo = (d: DocumentoColaboradorApi) =>
   `${d.formato.toUpperCase()} · ${tamanhoLegivel(d.tamanhoBytes)}`;
 
 const COLUNAS = ["Documento", "Enviado por", "Data de envio"] as const;
+
+/** T217 — o selo da revisão humana, quando ela não está aprovada. */
+const VARIANTE_DA_REVISAO = {
+  aguardando_revisao: "info",
+  reprovado: "danger",
+  correcao_pedida: "warning",
+} as const;
 
 export function TabelaDeDocumentosDaFicha({
   colaboradorId,
@@ -259,6 +267,19 @@ export function TabelaDeDocumentosDaFicha({
                     {ROTULO_DO_ESTADO[documento.estado]}
                   </StatusBadge>
                 )}
+                {aprovado && situacaoDaRevisao(documento) !== "aprovado" ? (
+                  <StatusBadge
+                    variant={
+                      VARIANTE_DA_REVISAO[
+                        situacaoDaRevisao(
+                          documento,
+                        ) as keyof typeof VARIANTE_DA_REVISAO
+                      ]
+                    }
+                  >
+                    {ROTULO_DA_REVISAO[situacaoDaRevisao(documento)]}
+                  </StatusBadge>
+                ) : null}
               </span>
               <span
                 className="tabela-documentos__arquivo"

@@ -438,3 +438,50 @@ describe("TabelaDeDocumentosDaFicha (T217) — estados", () => {
     ).toBeNull();
   });
 });
+
+describe("TabelaDeDocumentosDaFicha (T217) — revisão e tipo próprio", () => {
+  it.each([
+    ["aguardando_revisao", "Aguardando revisão", "info"],
+    ["reprovado", "Reprovado na revisão", "danger"],
+    ["correcao_pedida", "Correção pedida", "warning"],
+  ] as const)(
+    "revisão %s: selo próprio na linha",
+    async (situacao, rotulo, variante) => {
+      vi.mocked(listarDocumentosDoColaborador).mockResolvedValue([
+        doc("rv", {
+          origem: "portal",
+          revisao: { situacao, motivo: null, revisadoEm: null },
+        }),
+      ]);
+      render(<TabelaDeDocumentosDaFicha colaboradorId="c1" podeOperar />);
+      const selo = (await screen.findByText(rotulo)).closest(".evolli-badge");
+      expect(selo).toHaveClass(`evolli-badge--${variante}`);
+    },
+  );
+
+  it("revisão aprovada (ou resposta sem revisão): nenhum selo de revisão", async () => {
+    vi.mocked(listarDocumentosDoColaborador).mockResolvedValue([
+      doc("a", {
+        revisao: { situacao: "aprovado", motivo: null, revisadoEm: null },
+      }),
+      doc("b"),
+    ]);
+    render(<TabelaDeDocumentosDaFicha colaboradorId="c1" podeOperar />);
+    await screen.findByText("a.pdf");
+    expect(screen.queryByText("Aguardando revisão")).toBeNull();
+    expect(screen.queryByText("Revisado")).toBeNull();
+  });
+
+  it("tipo próprio da empresa aparece pelo nome do tipo", async () => {
+    vi.mocked(listarDocumentosDoColaborador).mockResolvedValue([
+      doc("nr", {
+        categoria: "personalizado",
+        tipoPersonalizadoId: "t1",
+        nome: "Certificado de NR-35",
+      }),
+    ]);
+    render(<TabelaDeDocumentosDaFicha colaboradorId="c1" podeOperar />);
+    expect(await screen.findByText("Certificado de NR-35")).toBeInTheDocument();
+    expect(screen.queryByText("Tipo da empresa")).toBeNull();
+  });
+});

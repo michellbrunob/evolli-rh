@@ -133,7 +133,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
     expect(
       within(
         screen.getByRole("list", { name: "Arquivos escolhidos" }),
-      ).getByText(/PDF, JPG ou PNG/),
+      ).getByText("Envie o arquivo em PDF, DOC, DOCX, JPG, PNG ou WebP."),
     ).toBeInTheDocument();
   });
 
@@ -193,7 +193,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
     expect(onFechar).not.toHaveBeenCalled();
     expect(screen.getByText("Recebido")).toBeInTheDocument();
     expect(
-      screen.getByText(/não é um PDF, JPG ou PNG válido/),
+      screen.getByText(/não corresponde a um PDF, DOC, DOCX, JPG, PNG ou WebP/),
     ).toBeInTheDocument();
     expect(screen.getByText("1 arquivo")).toBeInTheDocument();
     const primeiraChave = vi.mocked(enviarDocumentoDoColaborador).mock
@@ -214,5 +214,48 @@ describe("EnviarVariosDocumentos (T217)", () => {
     fireEvent.drop(area, { dataTransfer: { files: [pdf("cpf.pdf")] } });
     expect(area).toHaveAttribute("data-arrastando", "false");
     expect(seletorDe("cpf.pdf")).toHaveValue("cpf");
+  });
+
+  it("aceita DOC, DOCX e WebP; o texto da área cita os formatos novos", () => {
+    montar();
+    expect(
+      screen.getByText(/PDF, DOC, DOCX, JPG, PNG ou WebP, até 10 MB cada/),
+    ).toBeInTheDocument();
+    escolher(
+      new File(["x"], "contrato.docx", {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      }),
+      new File(["x"], "foto.webp", { type: "image/webp" }),
+      new File(["x"], "rg.doc", { type: "application/msword" }),
+    );
+    expect(screen.getByText("3 arquivos · 1 sem tipo")).toBeInTheDocument();
+    expect(seletorDe("foto.webp")).toHaveValue("foto_3x4");
+    expect(seletorDe("rg.doc")).toHaveValue("rg");
+  });
+
+  it("DOCX com macro recusado pelo servidor: mensagem própria no item", async () => {
+    vi.mocked(enviarDocumentoDoColaborador).mockRejectedValueOnce(
+      new ApiError(422, "x", { codigo: "documento_com_macro" }),
+    );
+    montar();
+    escolher(
+      new File(["x"], "rg.docx", {
+        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      }),
+    );
+    fireEvent.click(botaoEnviar());
+    expect(
+      await screen.findByText(/Documentos do Word com macro não são aceitos/),
+    ).toBeInTheDocument();
+  });
+
+  it("cada item mostra o nome original do arquivo", () => {
+    montar();
+    escolher(pdf("Comprovante Água Março.pdf"));
+    expect(
+      within(
+        screen.getByRole("list", { name: "Arquivos escolhidos" }),
+      ).getByText("Comprovante Água Março.pdf"),
+    ).toBeInTheDocument();
   });
 });

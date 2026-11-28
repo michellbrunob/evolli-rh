@@ -208,7 +208,7 @@ export function EnviarVariosDocumentos({
         </span>
         <span className="documentos__nome">Escolher arquivos</span>
         <span className="documentos__detalhe" id={`${prefixo}-formatos`}>
-          ou solte aqui · PDF, JPG ou PNG, até 10 MB cada
+          ou solte aqui · PDF, DOC, DOCX, JPG, PNG ou WebP, até 10 MB cada
         </span>
       </button>
       <input
