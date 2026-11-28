@@ -224,6 +224,81 @@ export function conferirArquivoEscolhido(arquivo: File): string | null {
 }
 
 /**
+ * T217 (R3-02) — a recusa do conteúdo que não é o formato do nome: o MESMO
+ * texto da recusa do servidor (`documento_formato_invalido`).
+ */
+export const CONTEUDO_NAO_CONFERE =
+  "O conteúdo do arquivo não corresponde a um PDF, DOC, DOCX, JPG, PNG ou WebP. Escolha outro arquivo.";
+
+/** Os primeiros bytes que bastam para reconhecer cada formato aceito. */
+const BYTES_DA_ASSINATURA = 12;
+
+const comecaCom = (bytes: Uint8Array, assinatura: readonly number[]) =>
+  bytes.length >= assinatura.length &&
+  assinatura.every((byte, i) => bytes[i] === byte);
+
+const letras = (bytes: Uint8Array, de: number, ate: number) =>
+  String.fromCharCode(...bytes.subarray(de, ate));
+
+/**
+ * O formato pelos primeiros bytes (só a assinatura; a estrutura inteira, a
+ * macro e o antivírus ficam com o servidor), ou `null`.
+ */
+function formatoPelaAssinatura(
+  bytes: Uint8Array,
+): FormatoDocumentoColaborador | null {
+  if (letras(bytes, 0, 5) === "%PDF-") return "pdf";
+  if (comecaCom(bytes, [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) {
+    return "doc";
+  }
+  if (comecaCom(bytes, [0x50, 0x4b, 0x03, 0x04])) return "docx";
+  if (letras(bytes, 0, 4) === "RIFF" && letras(bytes, 8, 12) === "WEBP") {
+    return "webp";
+  }
+  if (comecaCom(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
+    return "png";
+  }
+  if (comecaCom(bytes, [0xff, 0xd8, 0xff])) return "jpg";
+  return null;
+}
+
+/** Lê o começo do arquivo (o `FileReader` cobre quem não tem `arrayBuffer`). */
+function lerComeco(arquivo: File): Promise<Uint8Array> {
+  const pedaco = arquivo.slice(0, BYTES_DA_ASSINATURA);
+  if (typeof pedaco.arrayBuffer === "function") {
+    return pedaco.arrayBuffer().then((b) => new Uint8Array(b));
+  }
+  return new Promise((resolver, rejeitar) => {
+    const leitor = new FileReader();
+    leitor.onload = () =>
+      resolver(new Uint8Array(leitor.result as ArrayBuffer));
+    leitor.onerror = () => rejeitar(leitor.error);
+    leitor.readAsArrayBuffer(pedaco);
+  });
+}
+
+/**
+ * T217 (R3-02) — confere, ao escolher, se o conteúdo é o formato do nome
+ * (PDF, PNG, JPEG, WebP, DOCX, DOC). Sem conseguir ler, deixa seguir: o
+ * servidor continua sendo a guarda final.
+ */
+export async function conferirConteudoDoArquivo(
+  arquivo: File,
+): Promise<string | null> {
+  const extensao = extensaoDe(arquivo.name);
+  const esperado = extensao === "jpeg" ? "jpg" : extensao;
+  let bytes: Uint8Array;
+  try {
+    bytes = await lerComeco(arquivo);
+  } catch {
+    return null;
+  }
+  return formatoPelaAssinatura(bytes) === esperado
+    ? null
+    : CONTEUDO_NAO_CONFERE;
+}
+
+/**
  * T217 (R2-07) — "PDF, JPG ou PNG": vírgulas, "ou" antes do último e a
  * grafia de cada formato (WebP). A única forma de listar formatos na tela.
  */

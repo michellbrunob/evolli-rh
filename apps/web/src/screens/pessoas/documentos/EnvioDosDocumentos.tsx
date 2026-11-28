@@ -4,7 +4,10 @@ import {
   enviarDocumentoDoColaborador,
   type EstadoDocumentoColaborador,
 } from "../../../api/colaboradoresClient";
-import { rotuloDoDocumento } from "./documentosDoColaborador";
+import {
+  CONTEUDO_NAO_CONFERE,
+  rotuloDoDocumento,
+} from "./documentosDoColaborador";
 import type { DocumentoDaEtapa } from "./EtapaDocumentos";
 import { EstadoDoDocumento, LinhaDoDocumento } from "./PecasDosDocumentos";
 
@@ -44,7 +47,8 @@ const OUTRO_ARQUIVO = "Escolha outro arquivo.";
 
 /** Recusas definitivas, pelo código do servidor (textos neutros). */
 const RECUSAS: Readonly<Record<string, string>> = {
-  documento_formato_invalido: `O conteúdo do arquivo não corresponde a um PDF, DOC, DOCX, JPG, PNG ou WebP. ${OUTRO_ARQUIVO}`,
+  // R3-02 — o mesmo texto da recusa no ato da escolha.
+  documento_formato_invalido: CONTEUDO_NAO_CONFERE,
   documento_com_macro:
     "Documentos do Word com macro não são aceitos. Salve sem macro ou em PDF.",
   documento_arquivo_malformado: `O arquivo está corrompido ou incompleto. ${OUTRO_ARQUIVO}`,

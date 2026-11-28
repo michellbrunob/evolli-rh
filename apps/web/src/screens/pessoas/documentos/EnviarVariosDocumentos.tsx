@@ -19,6 +19,7 @@ import {
   ACEITA_NO_CAMPO,
   NOME_DE_OUTROS_MAXIMO,
   conferirArquivoEscolhido,
+  conferirConteudoDoArquivo,
   listaDeFormatos,
   novaChaveDeEnvio,
   tamanhoLegivel,
@@ -189,20 +190,24 @@ export function EnviarVariosDocumentos({
       : item.chave;
   }
 
-  function acrescentar(arquivos: readonly File[]) {
-    setLote((atual) => [
-      ...atual,
-      ...arquivos.map((arquivo) => ({
+  async function acrescentar(arquivos: readonly File[]) {
+    // R3-02 — o conteúdo (primeiros bytes) é conferido ANTES de o arquivo
+    // entrar na lista: o falso já aparece recusado, e nunca chega a subir.
+    const novos = await Promise.all(
+      arquivos.map(async (arquivo) => ({
         id: novaChaveDeEnvio(),
         arquivo,
         chave: opcaoSugerida(arquivo),
         nomeOutro: "",
-        erro: conferirArquivoEscolhido(arquivo),
+        erro:
+          conferirArquivoEscolhido(arquivo) ??
+          (await conferirConteudoDoArquivo(arquivo)),
         erroDoEnvio: null,
         chaveDeEnvio: novaChaveDeEnvio(),
         envio: { estado: "pronto" as const },
       })),
-    ]);
+    );
+    setLote((atual) => [...atual, ...novos]);
   }
 
   const mudar = (id: string, sobre: Partial<ArquivoDoLote>) =>
@@ -357,7 +362,7 @@ export function EnviarVariosDocumentos({
         onDrop={(e) => {
           e.preventDefault();
           setArrastando(false);
-          acrescentar(Array.from(e.dataTransfer.files));
+          void acrescentar(Array.from(e.dataTransfer.files));
         }}
       >
         <span className="documentos__soltar-icone" aria-hidden="true">
@@ -379,7 +384,7 @@ export function EnviarVariosDocumentos({
           const alvo = evento.currentTarget;
           const arquivos = Array.from(alvo.files ?? []);
           alvo.value = "";
-          acrescentar(arquivos);
+          void acrescentar(arquivos);
         }}
       />
       {lote.length > 0 ? (

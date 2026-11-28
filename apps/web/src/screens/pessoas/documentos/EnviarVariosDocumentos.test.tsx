@@ -14,6 +14,7 @@ import {
   type DocumentoEsperadoApi,
 } from "../../../api/colaboradoresClient";
 import { EnviarVariosDocumentos } from "./EnviarVariosDocumentos";
+import { arquivoSintetico } from "../../../test/arquivosSinteticos";
 
 /**
  * T217 — enviar vários de uma vez: tipo sugerido pelo nome (editável), erro
@@ -55,8 +56,7 @@ const ITENS = [
   item("personalizado:t1", "Certificado de NR-35", { grupo: "empresa" }),
 ];
 
-const pdf = (nome: string) =>
-  new File(["%PDF-1.4"], nome, { type: "application/pdf" });
+const pdf = (nome: string) => arquivoSintetico(nome, "pdf", "application/pdf");
 
 const gravado = (id: string): DocumentoColaboradorApi => ({
   id,
@@ -93,10 +93,18 @@ function montar(
   return { onEnviados, onFechar };
 }
 
-const escolher = (...arquivos: File[]) =>
+/** Quantos arquivos já estão na lista do lote. */
+const naLista = () =>
+  document.querySelectorAll(".documentos__lote-item").length;
+
+/** R3-02 — o conteúdo é lido antes de o arquivo entrar na lista: espera. */
+const escolher = async (...arquivos: File[]) => {
+  const antes = naLista();
   fireEvent.change(screen.getByLabelText("Arquivos dos documentos"), {
     target: { files: arquivos },
   });
+  await waitFor(() => expect(naLista()).toBe(antes + arquivos.length));
+};
 
 const seletorDe = (nome: string) =>
   screen.getByRole("combobox", { name: `Qual documento é ${nome}?` });
@@ -109,31 +117,31 @@ beforeEach(() => {
 });
 
 describe("EnviarVariosDocumentos (T217)", () => {
-  it("o campo aceita vários arquivos", () => {
+  it("o campo aceita vários arquivos", async () => {
     montar();
     expect(screen.getByLabelText("Arquivos dos documentos")).toHaveAttribute(
       "multiple",
     );
   });
 
-  it("sugere o tipo pelo nome de cada arquivo; sem pista, fica sem tipo", () => {
+  it("sugere o tipo pelo nome de cada arquivo; sem pista, fica sem tipo", async () => {
     montar();
-    escolher(pdf("rg-frente.pdf"), pdf("foto.pdf"), pdf("scan001.pdf"));
+    await escolher(pdf("rg-frente.pdf"), pdf("foto.pdf"), pdf("scan001.pdf"));
     expect(seletorDe("rg-frente.pdf")).toHaveValue("rg");
     expect(seletorDe("foto.pdf")).toHaveValue("foto_3x4");
     expect(seletorDe("scan001.pdf")).toHaveValue("");
   });
 
-  it("o tipo sugerido é editável antes de confirmar", () => {
+  it("o tipo sugerido é editável antes de confirmar", async () => {
     montar();
-    escolher(pdf("rg.pdf"));
+    await escolher(pdf("rg.pdf"));
     fireEvent.change(seletorDe("rg.pdf"), { target: { value: "cpf" } });
     expect(seletorDe("rg.pdf")).toHaveValue("cpf");
   });
 
-  it("rodapé conta arquivos, sem tipo e com problema; Enviar desligado enquanto houver", () => {
+  it("rodapé conta arquivos, sem tipo e com problema; Enviar desligado enquanto houver", async () => {
     montar();
-    escolher(
+    await escolher(
       pdf("rg.pdf"),
       pdf("scan.pdf"),
       new File(["texto"], "nota.txt", { type: "text/plain" }),
@@ -149,9 +157,9 @@ describe("EnviarVariosDocumentos (T217)", () => {
     ).toBeInTheDocument();
   });
 
-  it("tirar o arquivo com problema e escolher o tipo libera o envio", () => {
+  it("tirar o arquivo com problema e escolher o tipo libera o envio", async () => {
     montar();
-    escolher(
+    await escolher(
       pdf("rg.pdf"),
       pdf("scan.pdf"),
       new File(["texto"], "nota.txt", { type: "text/plain" }),
@@ -163,11 +171,11 @@ describe("EnviarVariosDocumentos (T217)", () => {
     expect(botaoEnviar()).toHaveTextContent("Enviar 2");
   });
 
-  it("arquivo acima de 10 MB é marcado com problema", () => {
+  it("arquivo acima de 10 MB é marcado com problema", async () => {
     montar();
     const grande = pdf("rg.pdf");
     Object.defineProperty(grande, "size", { value: 11 * 1024 * 1024 });
-    escolher(grande);
+    await escolher(grande);
     expect(screen.getByText("1 arquivo · 1 com problema")).toBeInTheDocument();
   });
 
@@ -176,7 +184,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
       .mockResolvedValueOnce(gravado("a"))
       .mockResolvedValueOnce(gravado("b"));
     const { onEnviados, onFechar } = montar();
-    escolher(pdf("rg.pdf"), pdf("certificado nr 35.pdf"));
+    await escolher(pdf("rg.pdf"), pdf("certificado nr 35.pdf"));
     fireEvent.click(botaoEnviar());
     await waitFor(() => expect(onEnviados).toHaveBeenCalledWith(2));
     const chamadas = vi.mocked(enviarDocumentoDoColaborador).mock.calls;
@@ -197,7 +205,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
       .mockResolvedValueOnce(gravado("b"))
       .mockResolvedValueOnce(gravado("a"));
     const { onEnviados, onFechar } = montar();
-    escolher(pdf("rg.pdf"), pdf("cpf.pdf"));
+    await escolher(pdf("rg.pdf"), pdf("cpf.pdf"));
     fireEvent.click(botaoEnviar());
     await waitFor(() => expect(onEnviados).toHaveBeenCalledWith(1));
     expect(onFechar).not.toHaveBeenCalled();
@@ -214,27 +222,81 @@ describe("EnviarVariosDocumentos (T217)", () => {
     ).toBe(primeiraChave);
   });
 
-  it("arrastar e soltar acrescenta os arquivos", () => {
+  it("R3-02: arquivo com conteúdo falso entra na lista já recusado e nunca sobe", async () => {
+    vi.mocked(enviarDocumentoDoColaborador).mockResolvedValue(gravado("a"));
+    montar();
+    await escolher(
+      new File(["texto fictício, não é PDF"], "rg.pdf", {
+        type: "application/pdf",
+      }),
+      pdf("cpf.pdf"),
+    );
+    expect(
+      screen.getByText(
+        "O conteúdo do arquivo não corresponde a um PDF, DOC, DOCX, JPG, PNG ou WebP. Escolha outro arquivo.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("2 arquivos · 1 com problema")).toBeInTheDocument();
+    expect(botaoEnviar()).toBeDisabled();
+    expect(enviarDocumentoDoColaborador).not.toHaveBeenCalled();
+  });
+
+  it("R3-02: arrastar um arquivo falso também é recusado na hora", async () => {
+    montar();
+    const area = screen.getByRole("button", { name: /Escolher arquivos/ });
+    fireEvent.drop(area, {
+      dataTransfer: {
+        files: [new File(["não é imagem"], "foto.png", { type: "image/png" })],
+      },
+    });
+    expect(
+      await screen.findByText(/O conteúdo do arquivo não corresponde/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 arquivo · 1 com problema")).toBeInTheDocument();
+  });
+
+  it("R3-02: DOCX e WebP com conteúdo de outro formato também ficam com problema", async () => {
+    montar();
+    await escolher(
+      arquivoSintetico("contrato.docx", "pdf"),
+      arquivoSintetico("foto.webp", "png", "image/webp"),
+      arquivoSintetico("rg.doc", "doc", "application/msword"),
+    );
+    expect(
+      screen.getAllByText(/O conteúdo do arquivo não corresponde/),
+    ).toHaveLength(2);
+    expect(
+      screen.getByText(/3 arquivos · .*2 com problema/),
+    ).toBeInTheDocument();
+  });
+
+  it("arrastar e soltar acrescenta os arquivos", async () => {
     montar();
     const area = screen.getByRole("button", { name: /Escolher arquivos/ });
     fireEvent.dragOver(area, { dataTransfer: { files: [] } });
     expect(area).toHaveAttribute("data-arrastando", "true");
     fireEvent.drop(area, { dataTransfer: { files: [pdf("cpf.pdf")] } });
     expect(area).toHaveAttribute("data-arrastando", "false");
-    expect(seletorDe("cpf.pdf")).toHaveValue("cpf");
+    expect(
+      await screen.findByRole("combobox", {
+        name: "Qual documento é cpf.pdf?",
+      }),
+    ).toHaveValue("cpf");
   });
 
-  it("aceita DOC, DOCX e WebP; o texto da área cita os formatos novos", () => {
+  it("aceita DOC, DOCX e WebP; o texto da área cita os formatos novos", async () => {
     montar();
     expect(
       screen.getByText(/PDF, DOC, DOCX, JPG, PNG ou WebP, até 10 MB cada/),
     ).toBeInTheDocument();
-    escolher(
-      new File(["x"], "contrato.docx", {
-        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      }),
-      new File(["x"], "foto.webp", { type: "image/webp" }),
-      new File(["x"], "rg.doc", { type: "application/msword" }),
+    await escolher(
+      arquivoSintetico(
+        "contrato.docx",
+        "docx",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      ),
+      arquivoSintetico("foto.webp", "webp", "image/webp"),
+      arquivoSintetico("rg.doc", "doc", "application/msword"),
     );
     expect(screen.getByText("3 arquivos · 1 sem tipo")).toBeInTheDocument();
     expect(seletorDe("foto.webp")).toHaveValue("foto_3x4");
@@ -246,10 +308,12 @@ describe("EnviarVariosDocumentos (T217)", () => {
       new ApiError(422, "x", { codigo: "documento_com_macro" }),
     );
     montar();
-    escolher(
-      new File(["x"], "rg.docx", {
-        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      }),
+    await escolher(
+      arquivoSintetico(
+        "rg.docx",
+        "docx",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      ),
     );
     fireEvent.click(botaoEnviar());
     expect(
@@ -257,9 +321,9 @@ describe("EnviarVariosDocumentos (T217)", () => {
     ).toBeInTheDocument();
   });
 
-  it("cada item mostra o nome original do arquivo", () => {
+  it("cada item mostra o nome original do arquivo", async () => {
     montar();
-    escolher(pdf("Comprovante Água Março.pdf"));
+    await escolher(pdf("Comprovante Água Março.pdf"));
     expect(
       within(
         screen.getByRole("list", { name: "Arquivos escolhidos" }),
@@ -280,7 +344,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
       const { onEnviados } = montar(vi.fn(), vi.fn(), {
         documentos: [RG_ATUAL],
       });
-      escolher(pdf("rg.pdf"));
+      await escolher(pdf("rg.pdf"));
       expect(screen.getByText(/substitui o arquivo atual/)).toBeInTheDocument();
       fireEvent.click(botaoEnviar());
       await waitFor(() => expect(onEnviados).toHaveBeenCalledWith(1));
@@ -304,7 +368,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
         gravado("rg-novo"),
       );
       const { onEnviados } = montar();
-      escolher(pdf("rg.pdf"));
+      await escolher(pdf("rg.pdf"));
       fireEvent.click(botaoEnviar());
       await waitFor(() => expect(onEnviados).toHaveBeenCalledWith(1));
       const [, documentoId, , chave] = vi.mocked(trocarDocumentoDoColaborador)
@@ -316,9 +380,9 @@ describe("EnviarVariosDocumentos (T217)", () => {
       );
     });
 
-    it("R1-01: dois arquivos do lote para o mesmo tipo: o segundo é problema", () => {
+    it("R1-01: dois arquivos do lote para o mesmo tipo: o segundo é problema", async () => {
       montar();
-      escolher(pdf("rg.pdf"), pdf("rg verso.pdf"));
+      await escolher(pdf("rg.pdf"), pdf("rg verso.pdf"));
       expect(
         screen.getByText("Outro arquivo da lista já vai para este documento."),
       ).toBeInTheDocument();
@@ -335,7 +399,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
         )
         .mockResolvedValueOnce(gravado("b"));
       const { onEnviados, onFechar } = montar();
-      escolher(pdf("rg.pdf"), pdf("cpf.pdf"));
+      await escolher(pdf("rg.pdf"), pdf("cpf.pdf"));
       fireEvent.click(botaoEnviar());
       await waitFor(() => expect(onEnviados).toHaveBeenCalledWith(1));
       expect(onFechar).not.toHaveBeenCalled();
@@ -359,7 +423,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
     it("R1-11: Outro documento pede um nome e sobe em Outros com ele", async () => {
       vi.mocked(enviarDocumentoDoColaborador).mockResolvedValue(gravado("o"));
       const { onEnviados } = montar();
-      escolher(pdf("scan.pdf"));
+      await escolher(pdf("scan.pdf"));
       fireEvent.change(seletorDe("scan.pdf"), { target: { value: "outros" } });
       expect(screen.getByText("1 arquivo · 1 sem tipo")).toBeInTheDocument();
       fireEvent.change(screen.getByLabelText("Nome do documento scan.pdf"), {
@@ -384,7 +448,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
         }),
       ];
       const { onEnviados } = montar(vi.fn(), vi.fn(), { itens });
-      escolher(pdf("conselho.pdf"));
+      await escolher(pdf("conselho.pdf"));
       const opcoes = Array.from(
         seletorDe("conselho.pdf").querySelectorAll("option"),
       ).map((o) => o.textContent);
@@ -400,7 +464,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
       fireEvent.click(
         screen.getByRole("button", { name: "Tirar conselho.pdf" }),
       );
-      escolher(new File(["x"], "conselho.png", { type: "image/png" }));
+      await escolher(arquivoSintetico("conselho.png", "png", "image/png"));
       fireEvent.change(seletorDe("conselho.png"), {
         target: { value: "personalizado:crm#verso" },
       });
@@ -424,7 +488,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
       ],
     ] as const)(
       "R2-07: formatos %j listados com vírgulas e 'ou'",
-      (formatos, texto) => {
+      async (formatos, texto) => {
         montar(vi.fn(), vi.fn(), {
           itens: [
             item("personalizado:crm", "Carteira do conselho", {
@@ -432,7 +496,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
             }),
           ],
         });
-        escolher(new File(["x"], "conselho.docx", { type: "" }));
+        await escolher(arquivoSintetico("conselho.docx", "docx", ""));
         fireEvent.change(seletorDe("conselho.docx"), {
           target: { value: "personalizado:crm" },
         });
@@ -440,7 +504,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
       },
     );
 
-    it("R2-05: no PJ, o grupo dos necessários aparece como 'Necessários para o contrato'", () => {
+    it("R2-05: no PJ, o grupo dos necessários aparece como 'Necessários para o contrato'", async () => {
       montar(vi.fn(), vi.fn(), {
         tipoVinculo: "pj",
         itens: [
@@ -450,7 +514,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
           }),
         ],
       });
-      escolher(pdf("cnpj.pdf"));
+      await escolher(pdf("cnpj.pdf"));
       const grupos = Array.from(
         seletorDe("cnpj.pdf").querySelectorAll("optgroup"),
       ).map((g) => g.getAttribute("label"));
