@@ -183,3 +183,97 @@ describe("enviarDocumentoDaEtapa (T217)", () => {
     expect(pedido).not.toHaveProperty("nome");
   });
 });
+
+describe("EtapaDocumentos (T217, R1-06) — opções do tipo próprio", () => {
+  const COM_OPCOES = {
+    tipoVinculo: "clt" as const,
+    itens: [
+      item("personalizado:sus", "Cartão do SUS", { resposta: "texto" }),
+      item("personalizado:crm", "Carteira do conselho", {
+        frenteVerso: true,
+        formatos: ["png"],
+      }),
+    ],
+  };
+
+  function montarClt(documentos: DocumentoDaEtapa[] = documentosIniciais()) {
+    const onEscolherArquivo = vi.fn();
+    render(
+      <EtapaDocumentos
+        documentos={documentos}
+        tipoVinculo="clt"
+        onEscolherArquivo={onEscolherArquivo}
+        onTirarArquivo={vi.fn()}
+        onAdicionarOutro={vi.fn()}
+        onRemoverOutro={vi.fn()}
+      />,
+    );
+    return { onEscolherArquivo };
+  }
+
+  beforeEach(() => {
+    vi.mocked(listarDocumentosEsperadosDoVinculo).mockResolvedValue(COM_OPCOES);
+  });
+
+  it("texto: sem campo de arquivo; diz que a resposta é dada na edição", async () => {
+    montarClt();
+    expect(await screen.findByText("Cartão do SUS")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Arquivo de Cartão do SUS")).toBeNull();
+    expect(
+      screen.getByText(/Responda depois, na edição do colaborador/),
+    ).toBeInTheDocument();
+  });
+
+  it("frente e verso: uma linha por lado; o verso entra com o lado e só nos formatos do tipo", async () => {
+    const { onEscolherArquivo } = montarClt();
+    const verso = await screen.findByLabelText(
+      "Arquivo de Carteira do conselho — verso",
+    );
+    expect(
+      screen.getByLabelText("Arquivo de Carteira do conselho — frente"),
+    ).toBeInTheDocument();
+    expect(verso).toHaveAttribute("accept", ".png");
+    fireEvent.change(verso, { target: { files: [PDF("verso.pdf")] } });
+    expect(
+      await screen.findByText("Este documento aceita só PNG."),
+    ).toBeInTheDocument();
+    expect(onEscolherArquivo).not.toHaveBeenCalled();
+    const png = new File(["x"], "verso.png", { type: "image/png" });
+    fireEvent.change(verso, { target: { files: [png] } });
+    expect(onEscolherArquivo).toHaveBeenCalledWith(
+      "personalizado:crm#verso",
+      png,
+      expect.objectContaining({
+        categoria: "personalizado",
+        tipoPersonalizadoId: "crm",
+        lado: "verso",
+      }),
+    );
+  });
+
+  it("o envio depois do cadastro leva o lado", async () => {
+    vi.mocked(enviarDocumentoDoColaborador).mockResolvedValue({
+      id: "d1",
+      categoria: "personalizado",
+      nome: null,
+      estado: "aprovado",
+      formato: "png",
+      tamanhoBytes: 1,
+      versao: 1,
+      enviadoEm: "2026-11-28T12:00:00.000Z",
+      verificadoEm: "2026-11-28T12:00:01.000Z",
+    } as DocumentoColaboradorApi);
+    await enviarDocumentoDaEtapa("c1", {
+      id: "personalizado:crm#verso",
+      categoria: "personalizado",
+      tipoPersonalizadoId: "crm",
+      lado: "verso",
+      arquivo: new File(["x"], "v.png", { type: "image/png" }),
+      chaveDeEnvio: "chave",
+    });
+    expect(enviarDocumentoDoColaborador).toHaveBeenCalledWith(
+      "c1",
+      expect.objectContaining({ lado: "verso", tipoPersonalizadoId: "crm" }),
+    );
+  });
+});

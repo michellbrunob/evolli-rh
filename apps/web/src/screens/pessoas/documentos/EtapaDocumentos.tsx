@@ -10,6 +10,7 @@ import {
   listarDocumentosEsperadosDoVinculo,
   type CategoriaDocumentoColaborador,
   type DocumentoEsperadoApi,
+  type LadoDocumento,
   type TipoVinculo,
 } from "../../../api/colaboradoresClient";
 import {
@@ -64,6 +65,8 @@ export interface DocumentoDaEtapa {
   /** T217 — só em "personalizado": o tipo próprio e o nome dele. */
   readonly tipoPersonalizadoId?: string;
   readonly rotulo?: string;
+  /** T217 (R1-06) — o lado, no tipo próprio com frente e verso. */
+  readonly lado?: LadoDocumento;
   readonly arquivo: File | null;
   /** Uma por arquivo escolhido: a nova tentativa não duplica. */
   readonly chaveDeEnvio: string | null;
@@ -74,6 +77,29 @@ export interface BaseDoDocumentoDaEtapa {
   readonly categoria: CategoriaDocumentoColaborador;
   readonly tipoPersonalizadoId?: string;
   readonly rotulo?: string;
+  readonly lado?: LadoDocumento;
+}
+
+/**
+ * T217 (R1-06) — as linhas de um item na etapa: o tipo com frente e verso
+ * tem uma por lado (id `chave#lado`); o de texto não tem arquivo aqui (a
+ * resposta é dada depois, na edição do colaborador).
+ */
+export function linhasDoItem(
+  item: DocumentoEsperadoApi,
+): {
+  readonly id: string;
+  readonly nome: string;
+  readonly lado?: LadoDocumento;
+}[] {
+  if (item.frenteVerso) {
+    return (["frente", "verso"] as const).map((lado) => ({
+      id: `${item.chave}#${lado}`,
+      nome: `${item.rotulo} — ${lado}`,
+      lado,
+    }));
+  }
+  return [{ id: item.chave, nome: item.rotulo }];
 }
 
 export function documentosIniciais(): DocumentoDaEtapa[] {
@@ -157,22 +183,37 @@ export function EtapaDocumentos({
     };
   }, [tipoVinculo]);
 
-  const chaves = new Set(itens.map((i) => i.chave));
+  const chaves = new Set(
+    itens.flatMap((i) => [i.chave, ...linhasDoItem(i).map((l) => l.id)]),
+  );
   const doc = (chave: string) => documentos.find((d) => d.id === chave);
   const outros = documentos.filter(
     (d) =>
       d.categoria === "outros" || (!chaves.has(d.id) && d.arquivo !== null),
   );
   const obrigatorios = itens.filter((i) => i.exigencia === "obrigatorio");
-  const escolhidos = obrigatorios.filter((i) => doc(i.chave)?.arquivo).length;
+  const escolhidos = obrigatorios.filter((i) =>
+    linhasDoItem(i).some((l) => doc(l.id)?.arquivo),
+  ).length;
 
   function escolher(
     item: DocumentoEsperadoApi | null,
     id: string,
     arquivo: File | undefined,
+    lado?: LadoDocumento,
   ) {
     if (!arquivo) return;
-    const erro = conferirArquivoEscolhido(arquivo);
+    const extensao = arquivo.name
+      .slice(arquivo.name.lastIndexOf(".") + 1)
+      .toLowerCase();
+    const formato = extensao === "jpeg" ? "jpg" : extensao;
+    const erro =
+      conferirArquivoEscolhido(arquivo) ??
+      (item?.formatos && !(item.formatos as readonly string[]).includes(formato)
+        ? `Este documento aceita só ${item.formatos
+            .map((f) => (f === "webp" ? "WebP" : f.toUpperCase()))
+            .join(", ")}.`
+        : null);
     setErros((atual) => {
       const resto = { ...atual };
       delete resto[id];
@@ -191,6 +232,7 @@ export function EtapaDocumentos({
                     rotulo: item.rotulo,
                   }
                 : {}),
+              ...(lado ? { lado } : {}),
             }
           : undefined,
       );
@@ -219,8 +261,22 @@ export function EtapaDocumentos({
     arquivo: File | null,
     item: DocumentoEsperadoApi | null,
     ehOutro: boolean,
+    lado?: LadoDocumento,
   ) => {
     const idCampo = `${prefixo}-${id}-arquivo`;
+    // R1-06 — tipo de texto: sem arquivo na etapa; responde na edição.
+    if (item?.resposta === "texto") {
+      return (
+        <LinhaDoDocumento
+          key={id}
+          id={idDaLinha(id)}
+          nome={nome}
+          detalhe="Responda depois, na edição do colaborador (texto ou número)."
+          exigencia={<Exigencia item={item} />}
+          estado={<StatusBadge variant="neutral">Sem resposta</StatusBadge>}
+        />
+      );
+    }
     return (
       <LinhaDoDocumento
         key={id}
@@ -252,13 +308,21 @@ export function EtapaDocumentos({
               id={idCampo}
               type="file"
               className="documentos__campo-oculto"
-              accept={ACEITA_NO_CAMPO}
+              accept={
+                item?.formatos
+                  ? item.formatos
+                      .flatMap((f) =>
+                        f === "jpg" ? [".jpg", ".jpeg"] : [`.${f}`],
+                      )
+                      .join(",")
+                  : ACEITA_NO_CAMPO
+              }
               aria-label={`Arquivo de ${nome}`}
               onChange={(evento) => {
                 const campo = evento.currentTarget;
                 const escolhido = campo.files?.[0];
                 campo.value = "";
-                escolher(item, id, escolhido);
+                escolher(item, id, escolhido, lado);
               }}
             />
             {arquivo ? (
@@ -374,13 +438,16 @@ export function EtapaDocumentos({
             </span>
           </div>
           <ul className="documentos__lista" aria-label={grupo.titulo}>
-            {grupo.itens.map((item) =>
-              linha(
-                item.chave,
-                item.rotulo,
-                doc(item.chave)?.arquivo ?? null,
-                item,
-                false,
+            {grupo.itens.flatMap((item) =>
+              linhasDoItem(item).map((l) =>
+                linha(
+                  l.id,
+                  l.nome,
+                  doc(l.id)?.arquivo ?? null,
+                  item,
+                  false,
+                  l.lado,
+                ),
               ),
             )}
           </ul>

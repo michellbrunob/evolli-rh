@@ -170,6 +170,7 @@ export async function enviarDocumentoDaEtapa(
       ...(documento.tipoPersonalizadoId
         ? { tipoPersonalizadoId: documento.tipoPersonalizadoId }
         : {}),
+      ...(documento.lado ? { lado: documento.lado } : {}),
       arquivo: documento.arquivo,
       chaveIdempotencia: documento.chaveDeEnvio,
     });
@@ -234,9 +235,12 @@ export function EnvioDosDocumentos({
       <ul className="documentos__lista">
         {comArquivo.map((documento) => {
           const envio = envios[documento.id] ?? { estado: "enviando" };
-          const nome =
+          const rotulo =
             documento.rotulo ??
             rotuloDoDocumento(documento.categoria, documento.nome);
+          const nome = documento.lado
+            ? `${rotulo} — ${documento.lado}`
+            : rotulo;
           return (
             <LinhaDoDocumento
               key={documento.id}

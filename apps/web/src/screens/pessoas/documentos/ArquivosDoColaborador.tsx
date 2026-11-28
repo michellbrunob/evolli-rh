@@ -19,6 +19,8 @@ import {
   listarDocumentosDoColaborador,
   listarDocumentosEsperados,
   obterArquivoDoDocumento,
+  obterModeloDoTipo,
+  responderDocumentoEmTexto,
   removerDocumentoDoColaborador,
   revisarDocumentoDoColaborador,
   trocarDocumentoDoColaborador,
@@ -28,6 +30,7 @@ import {
   type DocumentoColaboradorApi,
   type DocumentoEsperadoApi,
   type GrupoDocumento,
+  type LadoDocumento,
   type ListaEsperadaApi,
 } from "../../../api/colaboradoresClient";
 import {
@@ -95,7 +98,7 @@ export interface ArquivosDoColaboradorProps {
 
 type ItemDoPedido = Pick<
   DocumentoEsperadoApi,
-  "chave" | "categoria" | "tipoPersonalizadoId"
+  "chave" | "categoria" | "tipoPersonalizadoId" | "formatos"
 >;
 
 type Pedido =
@@ -103,8 +106,42 @@ type Pedido =
       readonly tipo: "novo";
       readonly item: ItemDoPedido;
       readonly nome?: string;
+      /** T217 (R1-06) — o lado, no tipo com frente e verso. */
+      readonly lado?: LadoDocumento;
     }
   | { readonly tipo: "troca"; readonly documento: DocumentoColaboradorApi };
+
+/** T217 (R1-06) — a resposta em texto de um tipo próprio, na janela. */
+interface Preenchendo {
+  readonly tipoPersonalizadoId: string;
+  readonly rotulo: string;
+  readonly atual: string;
+}
+
+/** A linha do item; no tipo com frente e verso, uma por lado. */
+const chaveDaLinha = (chave: string, lado?: LadoDocumento | null) =>
+  lado ? `${chave}#${lado}` : chave;
+
+const ROTULO_DO_LADO: Readonly<Record<LadoDocumento, string>> = {
+  frente: "frente",
+  verso: "verso",
+};
+
+/** O que o campo de arquivo oferece para o item (R1-06: os formatos do tipo). */
+function aceitaNoCampoDo(item: ItemDoPedido | null): string {
+  if (!item?.formatos) return ACEITA_NO_CAMPO;
+  return item.formatos
+    .flatMap((f) => (f === "jpg" ? [".jpg", ".jpeg"] : [`.${f}`]))
+    .join(",");
+}
+
+/** O arquivo está num dos formatos do tipo? (sem lista: os do sistema). */
+function aceitoPeloItem(arquivo: File, item: ItemDoPedido): boolean {
+  if (!item.formatos) return true;
+  const extensao = arquivo.name.slice(arquivo.name.lastIndexOf(".") + 1);
+  const formato = extensao.toLowerCase() === "jpeg" ? "jpg" : extensao;
+  return (item.formatos as readonly string[]).includes(formato.toLowerCase());
+}
 
 interface Revisando {
   readonly documento: DocumentoColaboradorApi;
@@ -118,6 +155,8 @@ const ITEM_OUTROS: ItemDoPedido = {
 };
 
 export const MOTIVO_DA_REVISAO_MAXIMO = 500;
+/** T217 (R1-06) — a resposta em texto de um tipo próprio. */
+export const VALOR_DO_TEXTO_MAXIMO = 200;
 
 /** O dia do envio (UTC, o mesmo do nome do download), pelo formatador central. */
 const dataCurta = (iso: string) => formatarDiaCivil(iso.slice(0, 10));
@@ -158,6 +197,18 @@ export function ArquivosDoColaborador({
     null,
   );
   const [revisando, setRevisando] = useState<Revisando | null>(null);
+  const [preenchendo, setPreenchendo] = useState<Preenchendo | null>(null);
+  const [valorDoTexto, setValorDoTexto] = useState("");
+  const [erroDoTexto, setErroDoTexto] = useState<string | null>(null);
+  const [salvandoTexto, setSalvandoTexto] = useState(false);
+  const campoDoTextoRef = useRef<HTMLInputElement>(null);
+  // Ao abrir a janela de preencher, o valor atual (ou vazio).
+  useEffect(() => {
+    if (preenchendo) {
+      setValorDoTexto(preenchendo.atual);
+      setErroDoTexto(null);
+    }
+  }, [preenchendo]);
   const [motivo, setMotivo] = useState("");
   const [erroDoMotivo, setErroDoMotivo] = useState<string | null>(null);
   const [enviandoVarios, setEnviandoVarios] = useState(false);
@@ -269,6 +320,12 @@ export function ArquivosDoColaborador({
 
   function pedirArquivo(novo: Pedido) {
     pedido.current = novo;
+    // R1-06 — o campo oferece só os formatos do tipo.
+    if (campo.current) {
+      campo.current.accept = aceitaNoCampoDo(
+        novo.tipo === "novo" ? novo.item : null,
+      );
+    }
     campo.current?.click();
   }
 
@@ -281,7 +338,7 @@ export function ArquivosDoColaborador({
         ? atual.documento.id
         : atual.nome
           ? `outros-novo`
-          : atual.item.chave;
+          : chaveDaLinha(atual.item.chave, atual.lado);
     /** Sem arquivo novo: onde a pessoa estava (Enviar, ou Ver/⋯ na troca). */
     const focarDeVolta = () =>
       focar(
@@ -289,9 +346,20 @@ export function ArquivosDoColaborador({
           ? naLinha(linhaDoArquivo(atual.documento.id), "ver", "menu")
           : atual.nome
             ? campoNovo
-            : naLinha(linhaPendenteDe(atual.item.chave), "enviar"),
+            : naLinha(
+                linhaPendenteDe(chaveDaLinha(atual.item.chave, atual.lado)),
+                "enviar",
+              ),
       );
-    const erro = conferirArquivoEscolhido(arquivo);
+    const erro =
+      conferirArquivoEscolhido(arquivo) ??
+      (atual.tipo === "novo" &&
+      atual.item.formatos &&
+      !aceitoPeloItem(arquivo, atual.item)
+        ? `Este documento aceita só ${atual.item.formatos
+            .map((f) => (f === "webp" ? "WebP" : f.toUpperCase()))
+            .join(", ")}.`
+        : null);
     marcarErro(chave, erro);
     if (erro) {
       focarDeVolta();
@@ -313,6 +381,7 @@ export function ArquivosDoColaborador({
               ...(atual.item.tipoPersonalizadoId
                 ? { tipoPersonalizadoId: atual.item.tipoPersonalizadoId }
                 : {}),
+              ...(atual.lado ? { lado: atual.lado } : {}),
               arquivo,
               chaveIdempotencia: novaChaveDeEnvio(),
             });
@@ -325,6 +394,12 @@ export function ArquivosDoColaborador({
       focar(naLinha(linhaDoArquivo(gravado.id), "ver", "menu"));
     } catch (falha: unknown) {
       marcarErro(chave, motivoDaFalhaDoEnvio(falha));
+      // R1-01 — o tipo ganhou arquivo em outro lugar: mostra o estado atual.
+      if (
+        (falha as { codigo?: unknown })?.codigo === "documento_tipo_ja_enviado"
+      ) {
+        await carregar();
+      }
       focarDeVolta();
     } finally {
       setOcupado(null);
@@ -369,6 +444,40 @@ export function ArquivosDoColaborador({
     pedirArquivo({ tipo: "novo", item: ITEM_OUTROS, nome: novoNome.trim() });
   }
 
+  /** T217 (R1-06) — salva a resposta em texto (primeira ou versão nova). */
+  async function salvarTexto() {
+    const alvo = preenchendo;
+    if (!alvo) return;
+    const valor = valorDoTexto.trim();
+    if (valor === "") {
+      setErroDoTexto("Escreva a resposta.");
+      return;
+    }
+    setSalvandoTexto(true);
+    try {
+      const gravado = await responderDocumentoEmTexto(
+        colaboradorId,
+        alvo.tipoPersonalizadoId,
+        valor,
+      );
+      setPreenchendo(null);
+      setAviso(`${alvo.rotulo}: resposta salva.`);
+      await carregar();
+      focar(naLinha(linhaDoArquivo(gravado.id), "menu"));
+    } catch (erro: unknown) {
+      const codigo = (erro as { codigo?: unknown })?.codigo;
+      setErroDoTexto(
+        codigo === "documento_valor_invalido"
+          ? `Use até ${VALOR_DO_TEXTO_MAXIMO} caracteres, sem quebras de linha.`
+          : codigo === "documento_valor_obrigatorio"
+            ? "Escreva a resposta."
+            : motivoDaFalhaDoEnvio(erro),
+      );
+    } finally {
+      setSalvandoTexto(false);
+    }
+  }
+
   function fecharRevisao() {
     setRevisando(null);
     setMotivo("");
@@ -409,8 +518,12 @@ export function ArquivosDoColaborador({
     documento: DocumentoColaboradorApi,
     item?: DocumentoEsperadoApi,
   ) => {
-    const nome =
+    const base =
       item?.rotulo ?? rotuloDoDocumento(documento.categoria, documento.nome);
+    const nome = documento.lado
+      ? `${base} — ${ROTULO_DO_LADO[documento.lado]}`
+      : base;
+    const emTexto = !temArquivo(documento);
     const aprovado = documento.estado === "aprovado";
     const revisao = situacaoDaRevisao(documento);
     // T217 — Baixar fica na linha (fora do "⋯"), com o nome original.
@@ -466,14 +579,27 @@ export function ArquivosDoColaborador({
     const acoes: AcaoDoMenu[] = podeOperar
       ? [
           ...acoesDaRevisao,
-          {
-            id: "trocar",
-            rotulo: "Trocar arquivo",
-            icone: <IconeTentarDeNovo tamanho={16} />,
-            // T217 (R1-09) — as ações do arquivo num grupo à parte.
-            separarAntes: true,
-            aoEscolher: () => pedirArquivo({ tipo: "troca", documento }),
-          },
+          emTexto && documento.tipoPersonalizadoId
+            ? {
+                id: "trocar",
+                rotulo: "Alterar resposta",
+                icone: <IconeTentarDeNovo tamanho={16} />,
+                separarAntes: true,
+                aoEscolher: () =>
+                  setPreenchendo({
+                    tipoPersonalizadoId: documento.tipoPersonalizadoId!,
+                    rotulo: base,
+                    atual: documento.valor ?? "",
+                  }),
+              }
+            : {
+                id: "trocar",
+                rotulo: "Trocar arquivo",
+                icone: <IconeTentarDeNovo tamanho={16} />,
+                // T217 (R1-09) — as ações do arquivo num grupo à parte.
+                separarAntes: true,
+                aoEscolher: () => pedirArquivo({ tipo: "troca", documento }),
+              },
           ...(documento.estado === "em_verificacao"
             ? [
                 {
@@ -569,6 +695,7 @@ export function ArquivosDoColaborador({
                   <IconeBaixarArquivo />
                 </button>
               ) : null}
+              {item ? botaoDoModelo(item) : null}
               <MenuDoArquivo nome={nome} acoes={acoes} />
             </>
           ) : null
@@ -577,42 +704,115 @@ export function ArquivosDoColaborador({
     );
   };
 
-  const linhaPendente = (item: DocumentoEsperadoApi) => (
-    <LinhaDoDocumento
-      key={`pendente-${item.chave}`}
-      id={linhaPendenteDe(item.chave)}
-      categoria={item.chave}
-      nome={item.rotulo}
-      {...(item.norma ? { marcador: <Norma texto={item.norma} /> } : {})}
-      {...(item.dica ? { detalhe: item.dica } : {})}
-      estado={
-        ocupado === item.chave ? (
-          <EstadoDoDocumento estado="em_verificacao" rotulo="Enviando…" />
-        ) : item.exigencia === "obrigatorio" ? (
-          <EstadoDoDocumento estado="pendente" />
-        ) : (
-          <StatusBadge variant="neutral">Sem arquivo</StatusBadge>
-        )
-      }
-      erro={erros[item.chave] ?? null}
-      exigencia={<Exigencia item={item} />}
-      acoes={
-        podeOperar ? (
-          <Button
-            type="button"
-            variant="secondary"
-            aria-label={`Enviar arquivo de ${item.rotulo}`}
-            data-foco="enviar"
-            disabled={ocupado !== null}
-            onClick={() => pedirArquivo({ tipo: "novo", item })}
-          >
-            <IconeEnviarArquivo />
-            Enviar arquivo
-          </Button>
-        ) : null
-      }
-    />
-  );
+  /** T217 (R1-06) — "Baixar modelo" do tipo próprio que tem arquivo-modelo. */
+  const botaoDoModelo = (item: DocumentoEsperadoApi) =>
+    item.temModelo && item.tipoPersonalizadoId ? (
+      <button
+        type="button"
+        className="documentos__botao-icone documentos__botao-modelo"
+        aria-label={`Baixar modelo de ${item.rotulo}`}
+        title="Baixar modelo"
+        onClick={() => {
+          const tipoId = item.tipoPersonalizadoId!;
+          void obterModeloDoTipo(tipoId)
+            .then(({ blob, nome: nomeDoModelo }) =>
+              baixarArquivo(
+                blob,
+                nomeDoModelo,
+                blob.type || "application/octet-stream",
+              ),
+            )
+            .catch((erro: unknown) =>
+              setAviso(
+                falhaDaAcao(
+                  erro,
+                  "Não foi possível baixar o modelo agora. Tente de novo.",
+                ).texto,
+                "erro",
+              ),
+            );
+        }}
+      >
+        <IconeBaixarArquivo />
+      </button>
+    ) : null;
+
+  const linhaPendente = (
+    item: DocumentoEsperadoApi,
+    lado: LadoDocumento | null = null,
+  ) => {
+    const chave = chaveDaLinha(item.chave, lado);
+    const nome = lado
+      ? `${item.rotulo} — ${ROTULO_DO_LADO[lado]}`
+      : item.rotulo;
+    const emTexto = item.resposta === "texto" && item.tipoPersonalizadoId;
+    return (
+      <LinhaDoDocumento
+        key={`pendente-${chave}`}
+        id={linhaPendenteDe(chave)}
+        categoria={item.chave}
+        nome={nome}
+        {...(item.norma ? { marcador: <Norma texto={item.norma} /> } : {})}
+        {...(item.dica ? { detalhe: item.dica } : {})}
+        estado={
+          ocupado === chave ? (
+            <EstadoDoDocumento estado="em_verificacao" rotulo="Enviando…" />
+          ) : item.exigencia === "obrigatorio" ? (
+            <EstadoDoDocumento estado="pendente" />
+          ) : (
+            <StatusBadge variant="neutral">
+              {emTexto ? "Sem resposta" : "Sem arquivo"}
+            </StatusBadge>
+          )
+        }
+        erro={erros[chave] ?? null}
+        exigencia={<Exigencia item={item} />}
+        acoes={
+          podeOperar ? (
+            <>
+              {botaoDoModelo(item)}
+              {emTexto ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  aria-label={`Preencher ${item.rotulo}`}
+                  data-foco="enviar"
+                  disabled={ocupado !== null}
+                  onClick={() =>
+                    setPreenchendo({
+                      tipoPersonalizadoId: item.tipoPersonalizadoId!,
+                      rotulo: item.rotulo,
+                      atual: "",
+                    })
+                  }
+                >
+                  Preencher
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  aria-label={`Enviar arquivo de ${nome}`}
+                  data-foco="enviar"
+                  disabled={ocupado !== null}
+                  onClick={() =>
+                    pedirArquivo({
+                      tipo: "novo",
+                      item,
+                      ...(lado ? { lado } : {}),
+                    })
+                  }
+                >
+                  <IconeEnviarArquivo />
+                  Enviar arquivo
+                </Button>
+              )}
+            </>
+          ) : null
+        }
+      />
+    );
+  };
 
   const itens = lista?.itens ?? [];
   const contagem = documentos ? obrigatoriosAtendidos(itens, documentos) : null;
@@ -715,6 +915,15 @@ export function ArquivosDoColaborador({
                   const doItem = documentos.filter(
                     (d) => chaveDoDocumento(d) === item.chave,
                   );
+                  // R1-06 — frente e verso: uma linha por lado.
+                  if (item.frenteVerso) {
+                    return (["frente", "verso"] as const).flatMap((lado) => {
+                      const doLado = doItem.filter((d) => d.lado === lado);
+                      return doLado.length > 0
+                        ? doLado.map((d) => linhaDoDocumento(d, item))
+                        : [linhaPendente(item, lado)];
+                    });
+                  }
                   return doItem.length > 0
                     ? doItem.map((d) => linhaDoDocumento(d, item))
                     : [linhaPendente(item)];
@@ -894,6 +1103,71 @@ export function ArquivosDoColaborador({
               role="alert"
             >
               {erroDoMotivo}
+            </p>
+          ) : null}
+        </div>
+      </Dialog>
+
+      <Dialog
+        aberto={preenchendo !== null}
+        titulo={preenchendo ? `Preencher ${preenchendo.rotulo}` : "Preencher"}
+        descricao="Um dado curto, sem arquivo (até 200 caracteres)."
+        alterado={valorDoTexto.trim() !== (preenchendo?.atual ?? "")}
+        bloqueado={salvandoTexto}
+        focoInicialRef={campoDoTextoRef}
+        onFechar={() => setPreenchendo(null)}
+        rodape={
+          <FormActions>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={salvandoTexto}
+              onClick={() => setPreenchendo(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={salvandoTexto}
+              onClick={() => void salvarTexto()}
+            >
+              Salvar
+            </Button>
+          </FormActions>
+        }
+      >
+        <div className="documentos__campo">
+          <label className="documentos__nome" htmlFor={`${prefixo}-texto`}>
+            Resposta
+          </label>
+          <Input
+            ref={campoDoTextoRef}
+            id={`${prefixo}-texto`}
+            value={valorDoTexto}
+            maxLength={VALOR_DO_TEXTO_MAXIMO}
+            aria-invalid={erroDoTexto ? true : undefined}
+            {...(erroDoTexto
+              ? { "aria-describedby": `${prefixo}-texto-erro` }
+              : {})}
+            onChange={(e) => {
+              setValorDoTexto(e.target.value);
+              setErroDoTexto(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void salvarTexto();
+              }
+            }}
+          />
+          {erroDoTexto ? (
+            <p
+              className="documentos__erro"
+              id={`${prefixo}-texto-erro`}
+              role="alert"
+            >
+              {erroDoTexto}
             </p>
           ) : null}
         </div>
