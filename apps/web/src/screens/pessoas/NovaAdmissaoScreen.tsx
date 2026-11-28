@@ -1306,6 +1306,8 @@ export function NovaAdmissaoScreen({
   // rascunho); sobem depois de o colaborador ser criado.
   const [documentos, setDocumentos] =
     useState<DocumentoDaEtapa[]>(documentosIniciais);
+  /** T217 — os documentos da etapa 4 com arquivo (a confirmação conta). */
+  const documentosEscolhidos = documentos.filter((d) => d.arquivo).length;
   const [enviosDosDocumentos, setEnviosDosDocumentos] = useState<
     Record<string, EnvioDeDocumento>
   >({});
@@ -3888,6 +3890,16 @@ export function NovaAdmissaoScreen({
                 </dd>
               </>
             ) : null}
+            {/* T217 (3ª revisão) — quantos documentos sobem depois do
+                cadastro (só os que têm arquivo escolhido na etapa 4). */}
+            <dt>Documentos</dt>
+            <dd>
+              {documentosEscolhidos === 0
+                ? "Nenhum documento escolhido"
+                : `${plural(documentosEscolhidos, "documento", "documentos")}, ${
+                    documentosEscolhidos === 1 ? "enviado" : "enviados"
+                  } logo depois do cadastro`}
+            </dd>
           </dl>
         ) : null}
         {salvando ? (

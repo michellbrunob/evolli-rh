@@ -20,6 +20,7 @@ import {
   NOME_DE_OUTROS_MAXIMO,
   ROTULO_DA_CATEGORIA,
   conferirArquivoEscolhido,
+  conferirConteudoDoArquivo,
   conferirNomeDeOutros,
   listaDeFormatos,
   rotuloComLado,
@@ -199,22 +200,34 @@ export function EtapaDocumentos({
     linhasDoItem(i).some((l) => doc(l.id)?.arquivo),
   ).length;
 
-  function escolher(
+  /** R3-02 — a última escolha de cada linha (a leitura do conteúdo espera). */
+  const escolhaDaLinha = useRef(new Map<string, File>());
+
+  async function escolher(
     item: DocumentoEsperadoApi | null,
     id: string,
     arquivo: File | undefined,
     lado?: LadoDocumento,
   ) {
     if (!arquivo) return;
+    escolhaDaLinha.current.set(id, arquivo);
     const extensao = arquivo.name
       .slice(arquivo.name.lastIndexOf(".") + 1)
       .toLowerCase();
     const formato = extensao === "jpeg" ? "jpg" : extensao;
+    const doItem =
+      item?.formatos && !(item.formatos as readonly string[]).includes(formato)
+        ? `Este documento aceita só ${listaDeFormatos(item.formatos)}.`
+        : null;
+    // R3-02 — o conteúdo é conferido NA HORA (primeiros bytes): o arquivo
+    // falso é recusado aqui, não só no "Confirmar cadastro".
     const erro =
       conferirArquivoEscolhido(arquivo) ??
-      (item?.formatos && !(item.formatos as readonly string[]).includes(formato)
-        ? `Este documento aceita só ${listaDeFormatos(item.formatos)}.`
-        : null);
+      doItem ??
+      (await conferirConteudoDoArquivo(arquivo));
+    // Outra escolha na mesma linha chegou antes: esta já não vale.
+    if (escolhaDaLinha.current.get(id) !== arquivo) return;
+    escolhaDaLinha.current.delete(id);
     setErros((atual) => {
       const resto = { ...atual };
       delete resto[id];
@@ -333,7 +346,7 @@ export function EtapaDocumentos({
                 const campo = evento.currentTarget;
                 const escolhido = campo.files?.[0];
                 campo.value = "";
-                escolher(item, id, escolhido, lado);
+                void escolher(item, id, escolhido, lado);
               }}
             />
             {arquivo ? (
@@ -411,18 +424,20 @@ export function EtapaDocumentos({
               </>
             )}
             {ehOutro && !arquivo ? (
-              <Button
+              // R3-01 — só o ícone (com nome acessível e dica): as ações
+              // cabem na coluna fixa, junto do "Enviar arquivo".
+              <button
                 type="button"
-                variant="subtle"
+                className="documentos__botao-icone documentos__acao-extra"
                 aria-label={`Remover ${nome} da lista`}
+                title="Remover da lista"
                 onClick={() => {
                   onRemoverOutro(id);
                   focarNoNovo();
                 }}
               >
                 <IconeRemover />
-                Remover
-              </Button>
+              </button>
             ) : null}
           </>
         }
@@ -444,7 +459,7 @@ export function EtapaDocumentos({
           {obrigatorios.length === 1
             ? "obrigatório escolhido"
             : "obrigatórios escolhidos"}
-          . Os arquivos sobem quando o cadastro for concluído.
+          .
         </p>
       </section>
 
@@ -489,16 +504,22 @@ export function EtapaDocumentos({
         </section>
       ))}
 
+      {/* R3-01 — "Outros documentos" em cartão, como os grupos: as
+          mesmas colunas das listas de cima. */}
       <section
-        className="documentos__secao"
+        className="documentos__grupo"
         aria-labelledby={`${prefixo}-outros`}
       >
-        <h3 className="documentos__titulo" id={`${prefixo}-outros`}>
-          Outros documentos
-        </h3>
-        <p className="documentos__texto">
-          Contratos, termos assinados e qualquer outro arquivo da pessoa.
-        </p>
+        <div className="documentos__grupo-cabecalho">
+          <div className="documentos__identificacao">
+            <h3 className="documentos__grupo-titulo" id={`${prefixo}-outros`}>
+              Outros documentos
+            </h3>
+            <span className="documentos__detalhe">
+              Contratos, termos assinados e qualquer outro arquivo da pessoa.
+            </span>
+          </div>
+        </div>
         {outros.length > 0 ? (
           <ul className="documentos__lista">
             {outros.map((d) =>

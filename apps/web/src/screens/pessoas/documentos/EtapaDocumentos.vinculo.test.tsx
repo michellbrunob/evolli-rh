@@ -18,6 +18,7 @@ import {
   type DocumentoDaEtapa,
 } from "./EtapaDocumentos";
 import { enviarDocumentoDaEtapa } from "./EnvioDosDocumentos";
+import { arquivoSintetico } from "../../../test/arquivosSinteticos";
 
 /**
  * T217 — etapa 4 do Novo colaborador com a lista do vínculo escolhido na
@@ -101,7 +102,8 @@ describe("EtapaDocumentos (T217) — lista do vínculo", () => {
     await screen.findByText("Termo de compromisso de estágio");
     expect(
       screen.getByText(
-        "0 de 3 obrigatórios escolhidos. Os arquivos sobem quando o cadastro for concluído.",
+        // Observação da 3ª revisão: a frase do envio fica só no cabeçalho.
+        "0 de 3 obrigatórios escolhidos.",
       ),
     ).toBeInTheDocument();
     const historico = screen
@@ -124,14 +126,16 @@ describe("EtapaDocumentos (T217) — lista do vínculo", () => {
         target: { files: [arquivo] },
       },
     );
-    expect(onEscolherArquivo).toHaveBeenCalledWith(
-      "personalizado:t9",
-      arquivo,
-      {
-        categoria: "personalizado",
-        tipoPersonalizadoId: "t9",
-        rotulo: "Seguro de estágio",
-      },
+    await waitFor(() =>
+      expect(onEscolherArquivo).toHaveBeenCalledWith(
+        "personalizado:t9",
+        arquivo,
+        {
+          categoria: "personalizado",
+          tipoPersonalizadoId: "t9",
+          rotulo: "Seguro de estágio",
+        },
+      ),
     );
   });
 
@@ -238,16 +242,18 @@ describe("EtapaDocumentos (T217, R1-06) — opções do tipo próprio", () => {
       await screen.findByText("Este documento aceita só PNG."),
     ).toBeInTheDocument();
     expect(onEscolherArquivo).not.toHaveBeenCalled();
-    const png = new File(["x"], "verso.png", { type: "image/png" });
+    const png = arquivoSintetico("verso.png", "png", "image/png");
     fireEvent.change(verso, { target: { files: [png] } });
-    expect(onEscolherArquivo).toHaveBeenCalledWith(
-      "personalizado:crm#verso",
-      png,
-      expect.objectContaining({
-        categoria: "personalizado",
-        tipoPersonalizadoId: "crm",
-        lado: "verso",
-      }),
+    await waitFor(() =>
+      expect(onEscolherArquivo).toHaveBeenCalledWith(
+        "personalizado:crm#verso",
+        png,
+        expect.objectContaining({
+          categoria: "personalizado",
+          tipoPersonalizadoId: "crm",
+          lado: "verso",
+        }),
+      ),
     );
   });
 
