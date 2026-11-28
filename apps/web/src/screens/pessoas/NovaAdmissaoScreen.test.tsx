@@ -3644,14 +3644,15 @@ describe("T195 — quatro etapas: voltar, revisitar e não saltar", () => {
 });
 
 describe("T195 — revisão e conclusão", () => {
-  it("T213 — a etapa 4 é Documentos: cinco principais Pendente, Outros documentos, nada obrigatório", async () => {
+  it("T213/T217 — a etapa 4 é Documentos: sem a lista do vínculo, os cinco principais Pendente, Outros documentos, nada bloqueia", async () => {
     montar();
     await aguardarEmpresa();
     await ateARevisao();
     expect(tituloDaEtapa()).toHaveTextContent(/Documentos$/);
-    const principais = screen
-      .getByRole("heading", { level: 3, name: "Documentos principais" })
-      .closest("section")!;
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Documentos do vínculo" }),
+    ).toBeInTheDocument();
+    const principais = screen.getByRole("list", { name: "Exigidos por lei" });
     for (const nome of [
       "RG",
       "CPF",
@@ -3666,7 +3667,11 @@ describe("T195 — revisão e conclusão", () => {
       ).toBeInTheDocument();
     }
     expect(within(principais).getAllByText("Pendente")).toHaveLength(5);
-    expect(principais).toHaveTextContent("0 de 5 anexados.");
+    expect(
+      screen.getByText(
+        "0 de 5 obrigatórios escolhidos. Os arquivos sobem quando o cadastro for concluído.",
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { level: 3, name: "Outros documentos" }),
     ).toBeInTheDocument();
@@ -5801,7 +5806,9 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
     expect(
       within(linha).getByRole("button", { name: "Mais ações: RG" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("1 de 5 anexados.")).toBeInTheDocument();
+    expect(
+      screen.getByText(/^1 de 5 obrigatórios escolhidos\./),
+    ).toBeInTheDocument();
     expect(enviarDocumentoDoColaborador).not.toHaveBeenCalled();
   });
 
@@ -5832,7 +5839,9 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
       await screen.findByRole("menuitem", { name: "Remover arquivo" }),
     );
     await waitFor(() => expect(linhaDe("RG")).toHaveTextContent("Pendente"));
-    expect(screen.getByText("0 de 5 anexados.")).toBeInTheDocument();
+    expect(
+      screen.getByText(/^0 de 5 obrigatórios escolhidos\./),
+    ).toBeInTheDocument();
   });
 
   it("proteção de saída: arquivo escolhido conta como edição pendente", async () => {

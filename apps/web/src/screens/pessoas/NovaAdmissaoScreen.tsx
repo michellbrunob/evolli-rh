@@ -3692,13 +3692,28 @@ export function NovaAdmissaoScreen({
           <EtapaDocumentos
             key="documentos"
             documentos={documentos}
-            onEscolherArquivo={(id, arquivo) =>
+            tipoVinculo={campos.tipo || null}
+            onEscolherArquivo={(id, arquivo, base) =>
+              // T217 — o item da lista do vínculo que ainda não estava na
+              // etapa entra com a categoria (e o tipo próprio) dele.
               setDocumentos((atual) =>
-                atual.map((d) =>
-                  d.id === id
-                    ? { ...d, arquivo, chaveDeEnvio: novaChaveDeEnvio() }
-                    : d,
-                ),
+                atual.some((d) => d.id === id)
+                  ? atual.map((d) =>
+                      d.id === id
+                        ? { ...d, arquivo, chaveDeEnvio: novaChaveDeEnvio() }
+                        : d,
+                    )
+                  : base
+                    ? [
+                        ...atual,
+                        {
+                          id,
+                          ...base,
+                          arquivo,
+                          chaveDeEnvio: novaChaveDeEnvio(),
+                        },
+                      ]
+                    : atual,
               )
             }
             onTirarArquivo={(id) =>

@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button, Input } from "../../../ui";
 import {
   IconeEnviarArquivo,
@@ -6,7 +6,12 @@ import {
   IconeRemover,
   IconeVer,
 } from "../../../ui/icones";
-import type { CategoriaDocumentoColaborador } from "../../../api/colaboradoresClient";
+import {
+  listarDocumentosEsperadosDoVinculo,
+  type CategoriaDocumentoColaborador,
+  type DocumentoEsperadoApi,
+  type TipoVinculo,
+} from "../../../api/colaboradoresClient";
 import {
   ACEITA_NO_CAMPO,
   CATEGORIAS_PRINCIPAIS,
@@ -17,14 +22,18 @@ import {
   rotuloDoDocumento,
   tamanhoLegivel,
 } from "./documentosDoColaborador";
+import { itensPorGrupo } from "./documentosEsperados";
 import {
   ArquivoDaLinha,
   EstadoDoDocumento,
+  Exigencia,
   LinhaDoDocumento,
   MenuDoArquivo,
+  Norma,
   naLinha,
   useFocoDepois,
 } from "./PecasDosDocumentos";
+import { StatusBadge } from "../../../components";
 
 /** Abre o arquivo escolhido (ainda só no navegador) numa aba nova. */
 function verArquivoLocal(arquivo: File) {
@@ -40,17 +49,31 @@ function verArquivoLocal(arquivo: File) {
  * Opcional: escolher arquivo aqui só o prepara; nada sobe antes de o cadastro
  * ser concluído, e a falta de arquivo nunca impede a admissão. O arquivo fica
  * só na memória desta aba (nunca no rascunho).
+ *
+ * T217 — a lista segue o tipo de vínculo escolhido na etapa 2 (exigidos por
+ * lei, pedidos pela empresa e "se a pessoa tiver"), com os tipos próprios
+ * da empresa. Sem a lista do servidor, valem os cinco principais.
  */
 
 export interface DocumentoDaEtapa {
-  /** Id local da linha. */
+  /** Id local da linha (a chave do item da lista, ou `outro-…`). */
   readonly id: string;
   readonly categoria: CategoriaDocumentoColaborador;
   /** Só em "outros". */
   readonly nome?: string;
+  /** T217 — só em "personalizado": o tipo próprio e o nome dele. */
+  readonly tipoPersonalizadoId?: string;
+  readonly rotulo?: string;
   readonly arquivo: File | null;
   /** Uma por arquivo escolhido: a nova tentativa não duplica. */
   readonly chaveDeEnvio: string | null;
+}
+
+/** O que a linha da lista sabe para criar o documento da etapa. */
+export interface BaseDoDocumentoDaEtapa {
+  readonly categoria: CategoriaDocumentoColaborador;
+  readonly tipoPersonalizadoId?: string;
+  readonly rotulo?: string;
 }
 
 export function documentosIniciais(): DocumentoDaEtapa[] {
@@ -62,9 +85,33 @@ export function documentosIniciais(): DocumentoDaEtapa[] {
   }));
 }
 
+/** Sem a lista do servidor: os cinco principais, obrigatórios. */
+const LISTA_PADRAO: readonly DocumentoEsperadoApi[] = CATEGORIAS_PRINCIPAIS.map(
+  (categoria) => ({
+    chave: categoria,
+    categoria,
+    tipoPersonalizadoId: null,
+    rotulo: ROTULO_DA_CATEGORIA[categoria],
+    grupo: "lei",
+    exigencia: "obrigatorio",
+    dica: null,
+    norma: null,
+  }),
+);
+
 export interface EtapaDocumentosProps {
   readonly documentos: readonly DocumentoDaEtapa[];
-  readonly onEscolherArquivo: (id: string, arquivo: File) => void;
+  /**
+   * T217 — o vínculo escolhido na etapa 2: a lista vem do servidor. Sem ele
+   * (ou se a lista não vier), valem os cinco principais.
+   */
+  readonly tipoVinculo?: TipoVinculo | null;
+  /** `base` vem quando o documento ainda não existe na etapa. */
+  readonly onEscolherArquivo: (
+    id: string,
+    arquivo: File,
+    base?: BaseDoDocumentoDaEtapa,
+  ) => void;
   readonly onTirarArquivo: (id: string) => void;
   readonly onAdicionarOutro: (nome: string) => void;
   readonly onRemoverOutro: (id: string) => void;
@@ -72,12 +119,15 @@ export interface EtapaDocumentosProps {
 
 export function EtapaDocumentos({
   documentos,
+  tipoVinculo,
   onEscolherArquivo,
   onTirarArquivo,
   onAdicionarOutro,
   onRemoverOutro,
 }: EtapaDocumentosProps) {
   const prefixo = useId();
+  const [itens, setItens] =
+    useState<readonly DocumentoEsperadoApi[]>(LISTA_PADRAO);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [novoNome, setNovoNome] = useState("");
   const [erroDoNome, setErroDoNome] = useState<string | null>(null);
@@ -89,11 +139,38 @@ export function EtapaDocumentos({
   const focarNaLinha = (id: string) =>
     focar(naLinha(idDaLinha(id), "ver", "enviar"));
 
-  const principais = documentos.filter((d) => d.categoria !== "outros");
-  const outros = documentos.filter((d) => d.categoria === "outros");
-  const escolhidos = principais.filter((d) => d.arquivo).length;
+  // A lista do vínculo escolhido (T217).
+  useEffect(() => {
+    if (tipoVinculo === undefined) return undefined;
+    let ativo = true;
+    // Falha (até síncrona) vira só "sem lista": os principais continuam.
+    void Promise.resolve()
+      .then(() => listarDocumentosEsperadosDoVinculo(tipoVinculo))
+      .then((lista) => {
+        if (ativo && lista && Array.isArray(lista.itens)) setItens(lista.itens);
+      })
+      .catch(() => {
+        // Sem a lista, os cinco principais continuam valendo.
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [tipoVinculo]);
 
-  function escolher(id: string, arquivo: File | undefined) {
+  const chaves = new Set(itens.map((i) => i.chave));
+  const doc = (chave: string) => documentos.find((d) => d.id === chave);
+  const outros = documentos.filter(
+    (d) =>
+      d.categoria === "outros" || (!chaves.has(d.id) && d.arquivo !== null),
+  );
+  const obrigatorios = itens.filter((i) => i.exigencia === "obrigatorio");
+  const escolhidos = obrigatorios.filter((i) => doc(i.chave)?.arquivo).length;
+
+  function escolher(
+    item: DocumentoEsperadoApi | null,
+    id: string,
+    arquivo: File | undefined,
+  ) {
     if (!arquivo) return;
     const erro = conferirArquivoEscolhido(arquivo);
     setErros((atual) => {
@@ -101,7 +178,23 @@ export function EtapaDocumentos({
       delete resto[id];
       return erro ? { ...resto, [id]: erro } : resto;
     });
-    if (!erro) onEscolherArquivo(id, arquivo);
+    if (!erro) {
+      onEscolherArquivo(
+        id,
+        arquivo,
+        item
+          ? {
+              categoria: item.categoria,
+              ...(item.tipoPersonalizadoId
+                ? {
+                    tipoPersonalizadoId: item.tipoPersonalizadoId,
+                    rotulo: item.rotulo,
+                  }
+                : {}),
+            }
+          : undefined,
+      );
+    }
     focarNaLinha(id);
   }
 
@@ -112,7 +205,7 @@ export function EtapaDocumentos({
   function adicionar() {
     const erro = conferirNomeDeOutros(
       novoNome,
-      outros.map((o) => o.nome ?? ""),
+      outros.filter((o) => o.categoria === "outros").map((o) => o.nome ?? ""),
     );
     setErroDoNome(erro);
     if (erro) return;
@@ -120,31 +213,41 @@ export function EtapaDocumentos({
     setNovoNome("");
   }
 
-  const linha = (documento: DocumentoDaEtapa) => {
-    const nome = rotuloDoDocumento(documento.categoria, documento.nome);
-    const idCampo = `${prefixo}-${documento.id}-arquivo`;
+  const linha = (
+    id: string,
+    nome: string,
+    arquivo: File | null,
+    item: DocumentoEsperadoApi | null,
+    ehOutro: boolean,
+  ) => {
+    const idCampo = `${prefixo}-${id}-arquivo`;
     return (
       <LinhaDoDocumento
-        key={documento.id}
-        id={idDaLinha(documento.id)}
+        key={id}
+        id={idDaLinha(id)}
         nome={nome}
+        {...(item?.norma ? { marcador: <Norma texto={item.norma} /> } : {})}
+        {...(item?.dica && !arquivo ? { detalhe: item.dica } : {})}
+        {...(item ? { exigencia: <Exigencia item={item} /> } : {})}
         estado={
-          documento.arquivo ? (
+          arquivo ? (
             <ArquivoDaLinha
-              nome={documento.arquivo.name}
-              tamanho={tamanhoLegivel(documento.arquivo.size)}
+              nome={arquivo.name}
+              tamanho={tamanhoLegivel(arquivo.size)}
             />
-          ) : (
+          ) : !item || item.exigencia === "obrigatorio" ? (
             <EstadoDoDocumento estado="pendente" />
+          ) : (
+            <StatusBadge variant="neutral">Sem arquivo</StatusBadge>
           )
         }
-        erro={erros[documento.id] ?? null}
+        erro={erros[id] ?? null}
         acoes={
           <>
             <input
               ref={(el) => {
-                if (el) campos.current.set(documento.id, el);
-                else campos.current.delete(documento.id);
+                if (el) campos.current.set(id, el);
+                else campos.current.delete(id);
               }}
               id={idCampo}
               type="file"
@@ -153,19 +256,19 @@ export function EtapaDocumentos({
               aria-label={`Arquivo de ${nome}`}
               onChange={(evento) => {
                 const campo = evento.currentTarget;
-                const arquivo = campo.files?.[0];
+                const escolhido = campo.files?.[0];
                 campo.value = "";
-                escolher(documento.id, arquivo);
+                escolher(item, id, escolhido);
               }}
             />
-            {documento.arquivo ? (
+            {arquivo ? (
               <>
                 <button
                   type="button"
                   className="documentos__botao-icone"
                   aria-label={`Ver o arquivo de ${nome}`}
                   data-foco="ver"
-                  onClick={() => verArquivoLocal(documento.arquivo!)}
+                  onClick={() => verArquivoLocal(arquivo)}
                 >
                   <IconeVer />
                 </button>
@@ -175,24 +278,23 @@ export function EtapaDocumentos({
                     {
                       id: "trocar",
                       rotulo: "Trocar arquivo",
-                      aoEscolher: () =>
-                        campos.current.get(documento.id)?.click(),
+                      aoEscolher: () => campos.current.get(id)?.click(),
                     },
                     {
                       id: "remover",
                       rotulo: "Remover arquivo",
                       aoEscolher: () => {
-                        onTirarArquivo(documento.id);
-                        focarNaLinha(documento.id);
+                        onTirarArquivo(id);
+                        focarNaLinha(id);
                       },
                     },
-                    ...(documento.categoria === "outros"
+                    ...(ehOutro
                       ? [
                           {
                             id: "tirar-da-lista",
                             rotulo: "Tirar da lista",
                             aoEscolher: () => {
-                              onRemoverOutro(documento.id);
+                              onRemoverOutro(id);
                               focarNoNovo();
                             },
                           },
@@ -207,19 +309,19 @@ export function EtapaDocumentos({
                 variant="secondary"
                 aria-label={`Enviar arquivo de ${nome}`}
                 data-foco="enviar"
-                onClick={() => campos.current.get(documento.id)?.click()}
+                onClick={() => campos.current.get(id)?.click()}
               >
                 <IconeEnviarArquivo />
                 Enviar arquivo
               </Button>
             )}
-            {documento.categoria === "outros" && !documento.arquivo ? (
+            {ehOutro && !arquivo ? (
               <Button
                 type="button"
                 variant="subtle"
                 aria-label={`Remover ${nome} da lista`}
                 onClick={() => {
-                  onRemoverOutro(documento.id);
+                  onRemoverOutro(id);
                   focarNoNovo();
                 }}
               >
@@ -240,13 +342,50 @@ export function EtapaDocumentos({
         aria-labelledby={`${prefixo}-principais`}
       >
         <h3 className="documentos__titulo" id={`${prefixo}-principais`}>
-          Documentos principais
+          Documentos do vínculo
         </h3>
         <p className="documentos__texto" role="status">
-          {escolhidos} de {principais.length} anexados.
+          {escolhidos} de {obrigatorios.length}{" "}
+          {obrigatorios.length === 1
+            ? "obrigatório escolhido"
+            : "obrigatórios escolhidos"}
+          . Os arquivos sobem quando o cadastro for concluído.
         </p>
-        <ul className="documentos__lista">{principais.map(linha)}</ul>
       </section>
+
+      {itensPorGrupo(itens).map((grupo) => (
+        <section
+          key={grupo.grupo}
+          className="documentos__grupo"
+          aria-labelledby={`${prefixo}-grupo-${grupo.grupo}`}
+        >
+          <div className="documentos__grupo-cabecalho">
+            <div className="documentos__identificacao">
+              <h4
+                className="documentos__grupo-titulo"
+                id={`${prefixo}-grupo-${grupo.grupo}`}
+              >
+                {grupo.titulo}
+              </h4>
+              <span className="documentos__detalhe">{grupo.texto}</span>
+            </div>
+            <span className="documentos__grupo-colunas" aria-hidden="true">
+              Exigência
+            </span>
+          </div>
+          <ul className="documentos__lista" aria-label={grupo.titulo}>
+            {grupo.itens.map((item) =>
+              linha(
+                item.chave,
+                item.rotulo,
+                doc(item.chave)?.arquivo ?? null,
+                item,
+                false,
+              ),
+            )}
+          </ul>
+        </section>
+      ))}
 
       <section
         className="documentos__secao"
@@ -259,7 +398,17 @@ export function EtapaDocumentos({
           Contratos, termos assinados e qualquer outro arquivo da pessoa.
         </p>
         {outros.length > 0 ? (
-          <ul className="documentos__lista">{outros.map(linha)}</ul>
+          <ul className="documentos__lista">
+            {outros.map((d) =>
+              linha(
+                d.id,
+                d.rotulo ?? rotuloDoDocumento(d.categoria, d.nome),
+                d.arquivo,
+                null,
+                d.categoria === "outros",
+              ),
+            )}
+          </ul>
         ) : null}
         <div className="documentos__novo">
           <div className="documentos__identificacao">

@@ -145,6 +145,9 @@ export async function enviarDocumentoDaEtapa(
     const gravado = await enviarDocumentoDoColaborador(colaboradorId, {
       categoria: documento.categoria,
       ...(documento.nome ? { nome: documento.nome } : {}),
+      ...(documento.tipoPersonalizadoId
+        ? { tipoPersonalizadoId: documento.tipoPersonalizadoId }
+        : {}),
       arquivo: documento.arquivo,
       chaveIdempotencia: documento.chaveDeEnvio,
     });
@@ -209,7 +212,9 @@ export function EnvioDosDocumentos({
       <ul className="documentos__lista">
         {comArquivo.map((documento) => {
           const envio = envios[documento.id] ?? { estado: "enviando" };
-          const nome = rotuloDoDocumento(documento.categoria, documento.nome);
+          const nome =
+            documento.rotulo ??
+            rotuloDoDocumento(documento.categoria, documento.nome);
           return (
             <LinhaDoDocumento
               key={documento.id}
