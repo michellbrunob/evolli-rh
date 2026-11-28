@@ -1026,7 +1026,8 @@ export function FichaDoColaborador({
                   <span className="ficha-ref__aba-contagem">
                     {quantosDocumentos}
                     <span className="ev:sr-only">
-                      {quantosDocumentos === 1 ? " arquivo" : " arquivos"}
+                      {/* R3-06 — a aba conta documentos, não arquivos. */}
+                      {quantosDocumentos === 1 ? " documento" : " documentos"}
                     </span>
                   </span>
                 ) : null}

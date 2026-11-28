@@ -810,15 +810,40 @@ describe("T217 — ficha: aba Documentos", () => {
     verificadoEm: enviadoEm,
   });
 
-  it("a aba mostra o contador de arquivos, mesmo antes de ser aberta", async () => {
+  it("a aba mostra o contador de documentos, mesmo antes de ser aberta (R3-06)", async () => {
     vi.mocked(listarDocumentosDoColaborador).mockResolvedValue([
       documento("a", "2026-11-20T10:00:00.000Z"),
       documento("b", "2026-11-21T10:00:00.000Z"),
     ]);
     montar();
     const aba = await screen.findByRole("tab", { name: /Documentos/ });
-    await waitFor(() => expect(aba).toHaveTextContent("Documentos2 arquivos"));
+    await waitFor(() =>
+      expect(aba).toHaveTextContent("Documentos2 documentos"),
+    );
+    expect(aba).not.toHaveTextContent(/arquivos?/);
     expect(within(aba).getByText("2")).toHaveClass("ficha-ref__aba-contagem");
+  });
+
+  it("R3-06: um só documento, no singular", async () => {
+    vi.mocked(listarDocumentosDoColaborador).mockResolvedValue([
+      documento("a", "2026-11-20T10:00:00.000Z"),
+    ]);
+    montar();
+    const aba = await screen.findByRole("tab", { name: /Documentos/ });
+    await waitFor(() => expect(aba).toHaveTextContent("Documentos1 documento"));
+    expect(aba).not.toHaveTextContent(/documentos$/);
+  });
+
+  it("R3-06: o nome acessível da aba diz quantos documentos", async () => {
+    vi.mocked(listarDocumentosDoColaborador).mockResolvedValue([
+      documento("a", "2026-11-20T10:00:00.000Z"),
+      documento("b", "2026-11-21T10:00:00.000Z"),
+      documento("c", "2026-11-22T10:00:00.000Z"),
+    ]);
+    montar();
+    expect(
+      await screen.findByRole("tab", { name: /^Documentos\s*3\s+documentos$/ }),
+    ).toBeInTheDocument();
   });
 
   it("sem arquivos (ou sem acesso à lista): sem contador", async () => {
