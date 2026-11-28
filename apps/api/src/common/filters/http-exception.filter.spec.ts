@@ -12,6 +12,7 @@ import {
   ConflitoDeCamposException,
   ErroDeCampo,
   RecusaCsrfException,
+  ConflitoDeDocumentoException,
   ConflitoDeReferenciaException,
   IndisponibilidadeException,
   RecusaDeNegocioException,
@@ -242,6 +243,24 @@ describe("AllExceptionsFilter", () => {
         codigo: "documento_verificacao_indisponivel",
       });
       expect(JSON.stringify(corpo)).not.toMatch(/clamd|3310|10\.0\.0\.9/);
+    });
+
+    it("T217 (R1-01) — 409 do tipo que já tem documento: o código e o id do documento, nada mais", () => {
+      const erro = new ConflitoDeDocumentoException(
+        "11111111-1111-1111-1111-111111111111",
+      );
+      Object.assign(erro, { detalhe: "rg de Fulana" });
+      const { status, corpo } = corpoDe(erro);
+      expect(status).toBe(HttpStatus.CONFLICT);
+      expect(corpo).toEqual({
+        status_code: HttpStatus.CONFLICT,
+        message: "Conflito ao processar a requisição.",
+        request_id: "req-t179",
+        timestamp: expect.any(String),
+        codigo: "documento_tipo_ja_enviado",
+        documentoId: "11111111-1111-1111-1111-111111111111",
+      });
+      expect(JSON.stringify(corpo)).not.toContain("Fulana");
     });
 
     it("T197 — 409 da criação automática: código e, no nome_em_uso, só id, código e nome", () => {

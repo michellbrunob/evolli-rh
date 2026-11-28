@@ -13,6 +13,7 @@ import {
 } from "@prisma/client";
 import { PrismaService } from "../../database/prisma.service";
 import {
+  ConflitoDeDocumentoException,
   IndisponibilidadeException,
   RecusaDeNegocioException,
 } from "../../common/erros/recusa-por-campo";
@@ -37,6 +38,7 @@ import {
   DOCUMENTOS_POR_COLABORADOR,
   DocumentoRecusado,
   TIPO_DO_FORMATO,
+  aceitaVariosPorTipo,
   conferirArquivoDoDocumento,
   conferirCategoriaENome,
   nomeDoDownload,
@@ -396,6 +398,14 @@ export class DocumentoColaboradorService {
       identificacao.categoria,
       tipoPersonalizadoId,
     );
+    // R1-01 — o tipo já tem documento: 409 com o id dele (a tela manda como
+    // versão nova). Conferido antes do antivírus e de novo na transação.
+    await this.conferirTipoLivre(
+      this.prisma,
+      alvo,
+      identificacao.categoria,
+      tipoPersonalizadoId,
+    );
     const verificacao = await this.verificarAntesDeGravar(pedido.arquivo.bytes);
 
     const documentoId = randomUUID();
@@ -411,7 +421,15 @@ export class DocumentoColaboradorService {
     let versao: VersaoComDocumento;
     try {
       versao = await this.prisma.$transaction(async (tx) => {
+        // Envios simultâneos do mesmo colaborador passam um por vez aqui.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`documento:${alvo.colaboradorId}:${alvo.empresaId}`}))`;
         await this.conferirLimites(
+          tx,
+          alvo,
+          identificacao.categoria,
+          tipoPersonalizadoId,
+        );
+        await this.conferirTipoLivre(
           tx,
           alvo,
           identificacao.categoria,
@@ -693,6 +711,31 @@ export class DocumentoColaboradorService {
       );
     }
     return tipo.id;
+  }
+
+  /**
+   * T217 (R1-01) — um documento ativo por tipo (menos "outros"); no tipo
+   * próprio, por tipo da empresa. Ocupado: 409 com o id do documento.
+   */
+  private async conferirTipoLivre(
+    db: Prisma.TransactionClient | PrismaService,
+    alvo: Alvo,
+    categoria: CategoriaDocumentoColaborador,
+    tipoPersonalizadoId: string | null,
+  ): Promise<void> {
+    if (aceitaVariosPorTipo(categoria)) return;
+    const existente = await db.documentoColaborador.findFirst({
+      where: {
+        colaboradorId: alvo.colaboradorId,
+        empresaId: alvo.empresaId,
+        removidoEm: null,
+        categoria,
+        ...(categoria === "personalizado" ? { tipoPersonalizadoId } : {}),
+      },
+      orderBy: { criadoEm: "asc" },
+      select: { id: true },
+    });
+    if (existente) throw new ConflitoDeDocumentoException(existente.id);
   }
 
   private async conferirLimites(

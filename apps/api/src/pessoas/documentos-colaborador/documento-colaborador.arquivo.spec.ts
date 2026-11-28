@@ -1,5 +1,7 @@
 import {
+  CATEGORIAS_DO_DOCUMENTO,
   DOCUMENTO_LIMITE_BYTES,
+  aceitaVariosPorTipo,
   DocumentoRecusado,
   conferirArquivoDoDocumento,
   NOME_ORIGINAL_MAXIMO,
@@ -392,5 +394,21 @@ describe("nomeOriginalDoCabecalho (T217)", () => {
   it("conta caracteres, não bytes (emoji vale um)", () => {
     const nome = `${"\u{1F600}".repeat(NOME_ORIGINAL_MAXIMO - 4)}.pdf`;
     expect(nomeOriginalDoCabecalho(codificado(nome))).toBe(nome);
+  });
+});
+
+describe("aceitaVariosPorTipo (T217, R1-01)", () => {
+  it("só 'outros' aceita vários documentos ativos", () => {
+    expect(aceitaVariosPorTipo("outros")).toBe(true);
+  });
+
+  it("os tipos da lista e o tipo próprio aceitam um só (o novo vira versão)", () => {
+    for (const categoria of CATEGORIAS_DO_DOCUMENTO.filter(
+      (c) => c !== "outros",
+    )) {
+      expect(aceitaVariosPorTipo(categoria)).toBe(false);
+    }
+    expect(aceitaVariosPorTipo("rg")).toBe(false);
+    expect(aceitaVariosPorTipo("personalizado")).toBe(false);
   });
 });

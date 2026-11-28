@@ -30,6 +30,18 @@ export const DOCUMENTOS_POR_COLABORADOR = 30;
 export const NOME_OUTROS_MAXIMO = 60;
 
 /**
+ * T217 (R1-01) — um arquivo por tipo: todo tipo da lista (e cada tipo próprio
+ * da empresa) aceita UM documento ativo; o arquivo novo entra como versão
+ * nova dele. Só "outros" (cada um com o próprio nome) aceita vários, até o
+ * limite da categoria.
+ */
+export function aceitaVariosPorTipo(
+  categoria: CategoriaDocumentoColaborador,
+): boolean {
+  return categoria === "outros";
+}
+
+/**
  * Todas as categorias do enum. T217 — inclui os tipos das listas por vínculo
  * e `personalizado` (o tipo próprio vem em cabeçalho à parte).
  */

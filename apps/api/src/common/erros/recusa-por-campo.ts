@@ -354,6 +354,18 @@ export class ConflitoDeReferenciaException extends ConflictException {
 }
 
 /**
+ * T217 (R1-01) — 409 do envio de um 2º arquivo para um tipo que aceita só um
+ * documento ativo: o código e o id do documento que já existe (do mesmo
+ * colaborador, na mesma empresa), para a tela mandar como nova versão.
+ */
+export class ConflitoDeDocumentoException extends ConflictException {
+  readonly codigo = "documento_tipo_ja_enviado" as const;
+  constructor(readonly documentoId: string) {
+    super();
+  }
+}
+
+/**
  * T179 — 403 do `CsrfGuard`, com código estável (`csrf_invalido`) para a tela
  * distinguir sessão ou token de página vencido de falta de permissão (403 sem
  * código). Mesmo status e mesma negação de antes: nada é liberado.
