@@ -11,6 +11,7 @@ import {
   IconeDocumento,
   IconeEnviarArquivo,
   IconeRemover,
+  IconeTextoCurto,
   IconeVer,
 } from "../../../ui/icones";
 import {
@@ -26,12 +27,12 @@ import {
   ROTULO_DO_ESTADO,
   descricaoDoArquivo,
   falhaDaAcao,
+  nomeDoDocumento,
   ordenarPorEnvio,
   pedirFocoNoDocumento,
   podeVerNoNavegador,
   quemEnviou,
   resumoDosDocumentos,
-  rotuloDoDocumento,
   temArquivo,
 } from "./documentosDoColaborador";
 import {
@@ -78,8 +79,8 @@ type Carga =
       readonly documentos: DocumentoColaboradorApi[];
     };
 
-const nomeDoTipo = (d: DocumentoColaboradorApi) =>
-  rotuloDoDocumento(d.categoria, d.nome);
+/** T217 (R2-02) — o tipo com o lado ("— frente/verso"), como na edição. */
+const nomeDoTipo = (d: DocumentoColaboradorApi) => nomeDoDocumento(d);
 
 /** O nome original; sem ele, formato e tamanho; em texto, o valor (R1-06). */
 const nomeDoArquivo = (d: DocumentoColaboradorApi) => descricaoDoArquivo(d);
@@ -199,7 +200,7 @@ export function TabelaDeDocumentosDaFicha({
     setOcupado(alvo.id);
     try {
       await removerDocumentoDoColaborador(colaboradorId, alvo.id);
-      avisar("Arquivo removido da ficha.");
+      avisar("Documento removido da ficha.");
       await carregar();
       // O foco vai à linha vizinha (o "⋯" dela) ou, sem outra, ao título.
       focar(() =>
@@ -275,8 +276,17 @@ export function TabelaDeDocumentosDaFicha({
       >
         <td className="tabela-documentos__celula tabela-documentos__celula--documento">
           <span className="tabela-documentos__documento">
-            <span className="tabela-documentos__icone" aria-hidden="true">
-              <IconeDocumento tamanho={18} />
+            <span
+              className="tabela-documentos__icone"
+              aria-hidden="true"
+              // R2-06 — a resposta em texto tem ícone próprio.
+              data-icone={temArquivo(documento) ? "arquivo" : "texto"}
+            >
+              {temArquivo(documento) ? (
+                <IconeDocumento tamanho={18} />
+              ) : (
+                <IconeTextoCurto tamanho={18} />
+              )}
             </span>
             <span className="tabela-documentos__identificacao">
               <span className="tabela-documentos__tipo">
@@ -384,7 +394,7 @@ export function TabelaDeDocumentosDaFicha({
               <IconeDocumento tamanho={20} />
             </span>
             <h4 className="tabela-documentos__vazio-titulo">
-              Ainda não há arquivos
+              Ainda não há documentos
             </h4>
             <p className="tabela-documentos__vazio-texto">
               Documentos pessoais, comprovantes e contratos enviados para esta

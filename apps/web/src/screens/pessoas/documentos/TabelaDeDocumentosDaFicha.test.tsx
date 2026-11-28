@@ -127,7 +127,7 @@ describe("TabelaDeDocumentosDaFicha (T217) — a tabela do que foi enviado", () 
       screen.getByRole("heading", { name: "Documentos" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("3 arquivos · último envio em 28/11/2026"),
+      screen.getByText("3 documentos · último envio em 28/11/2026"),
     ).toBeInTheDocument();
     const cabecalhos = within(
       screen.getByRole("table", { name: "Documentos enviados" }),
@@ -312,10 +312,12 @@ describe("TabelaDeDocumentosDaFicha (T217) — remover", () => {
         "rg-frente",
       ),
     );
-    expect(await screen.findByText("Arquivo removido da ficha.")).toBeVisible();
+    expect(
+      await screen.findByText("Documento removido da ficha."),
+    ).toBeVisible();
     await waitFor(() => expect(screen.queryByText("rg-frente.pdf")).toBeNull());
     expect(
-      screen.getByText("2 arquivos · último envio em 28/11/2026"),
+      screen.getByText("2 documentos · último envio em 28/11/2026"),
     ).toBeInTheDocument();
     expect(onContagem).toHaveBeenLastCalledWith(2);
   });
@@ -345,7 +347,7 @@ describe("TabelaDeDocumentosDaFicha (T217) — estados", () => {
     vi.mocked(listarDocumentosDoColaborador).mockResolvedValue([]);
     const { onEnviar, onContagem } = montar();
     expect(
-      await screen.findByRole("heading", { name: "Ainda não há arquivos" }),
+      await screen.findByRole("heading", { name: "Ainda não há documentos" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Nada enviado ainda")).toBeInTheDocument();
     expect(
@@ -433,7 +435,7 @@ describe("TabelaDeDocumentosDaFicha (T217) — estados", () => {
   it("vazio em só leitura: sem o botão de enviar", async () => {
     vi.mocked(listarDocumentosDoColaborador).mockResolvedValue([]);
     montar({ podeOperar: false });
-    await screen.findByRole("heading", { name: "Ainda não há arquivos" });
+    await screen.findByRole("heading", { name: "Ainda não há documentos" });
     expect(
       screen.queryByRole("button", { name: "Enviar documento" }),
     ).toBeNull();

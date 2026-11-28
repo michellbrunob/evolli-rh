@@ -191,7 +191,7 @@ describe("resumoDosDocumentos (T217)", () => {
 
   it("plural pela quantidade e o dia do último envio (fuso de Brasília)", () => {
     expect(resumoDosDocumentos([doc("2026-11-28T13:00:00.000Z")])).toBe(
-      "1 arquivo · último envio em 28/11/2026",
+      "1 documento · último envio em 28/11/2026",
     );
     expect(
       resumoDosDocumentos([
@@ -200,7 +200,7 @@ describe("resumoDosDocumentos (T217)", () => {
         doc("2026-11-26T01:30:00.000Z"),
         doc("2026-11-21T10:00:00.000Z"),
       ]),
-    ).toBe("3 arquivos · último envio em 25/11/2026");
+    ).toBe("3 documentos · último envio em 25/11/2026");
   });
 });
 

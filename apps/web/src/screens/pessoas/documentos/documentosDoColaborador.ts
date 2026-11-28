@@ -307,7 +307,7 @@ export const diaDoEnvio = (iso: string) =>
   formatarInstante(iso).split(" às ")[0] ?? "";
 
 /**
- * T217 — a linha de resumo da aba: "N arquivos · último envio em
+ * T217 — a linha de resumo da aba: "N documentos · último envio em
  * dd/mm/aaaa" (plural pela quantidade); sem arquivos, uma frase curta.
  */
 export function resumoDosDocumentos(
@@ -315,7 +315,8 @@ export function resumoDosDocumentos(
 ): string {
   const [ultimo] = ordenarPorEnvio(documentos);
   if (!ultimo) return "Nada enviado ainda";
-  return `${plural(documentos.length, "arquivo", "arquivos")} · último envio em ${diaDoEnvio(ultimo.enviadoEm)}`;
+  // R2-06 — conta documentos: a resposta em texto também entra.
+  return `${plural(documentos.length, "documento", "documentos")} · último envio em ${diaDoEnvio(ultimo.enviadoEm)}`;
 }
 
 /** T217 (R1-04) — o que dizer de uma ação que o servidor recusou. */

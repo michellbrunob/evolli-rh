@@ -182,6 +182,8 @@
 /* Ver, Baixar e "⋯": botões só de ícone, com o nome do tipo para o leitor. */
 .tabela-documentos__botao,
 .tabela-documentos .documentos__botao-icone {
+  /* Extra da 2ª revisão: herda a fonte (o botão nativo cai em 13,33 px). */
+  font: inherit;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -323,9 +325,19 @@
     padding: var(--space-xxs) 0;
   }
 
-  /* T217 (R1-13) — o espaço das três ações (alvo de toque de 44 px) e um
-     respiro: o texto do documento nunca encosta nos botões. */
+  /* T217 (R1-13, R2-14) — o tipo divide a 1ª linha com as três ações (alvo
+     de toque de 44 px e um respiro: nunca encosta nos botões); o nome do
+     arquivo, embaixo, usa a largura toda. */
   .tabela-documentos__celula--documento {
+    padding-right: 0;
+  }
+
+  .tabela-documentos__documento {
+    align-items: flex-start;
+  }
+
+  .tabela-documentos__tipo {
+    min-height: var(--touch-target);
     padding-right: calc(3 * var(--touch-target) + var(--space-sm));
   }
 
