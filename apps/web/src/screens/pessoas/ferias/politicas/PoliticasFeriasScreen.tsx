@@ -470,6 +470,7 @@ function ListaDePoliticas({
       <Dialog
         aberto={aDesativar !== null}
         titulo={aDesativar ? `Desativar a política ${aDesativar.nome}?` : ""}
+        destrutiva
         icone={<IconeRemover tamanho={20} />}
         descricao={
           aDesativar
@@ -480,7 +481,11 @@ function ListaDePoliticas({
         bloqueado={trabalhando}
         rodape={
           <FormActions>
-            <Button variant="secondary" onClick={() => setADesativar(null)}>
+            <Button
+              variant="secondary"
+              data-acao-segura
+              onClick={() => setADesativar(null)}
+            >
               Cancelar
             </Button>
             <BotaoUi

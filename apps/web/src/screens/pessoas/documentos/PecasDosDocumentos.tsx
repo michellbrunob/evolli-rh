@@ -373,6 +373,8 @@ export function JanelaDeRemover({
     <Dialog
       aberto={alvo !== null}
       titulo="Remover documento?"
+      // R2-15 — confirmação destrutiva: o foco abre em Cancelar.
+      destrutiva
       className="documentos__janela-perigo"
       icone={<IconeRemover tamanho={20} />}
       descricao={
@@ -383,7 +385,12 @@ export function JanelaDeRemover({
       onFechar={onCancelar}
       rodape={
         <FormActions>
-          <Button type="button" variant="secondary" onClick={onCancelar}>
+          <Button
+            type="button"
+            variant="secondary"
+            data-acao-segura
+            onClick={onCancelar}
+          >
             Cancelar
           </Button>
           <Button

@@ -193,6 +193,26 @@ describe("ArquivosDoColaborador (T217) — 2ª revisão", () => {
     );
   });
 
+  it("R2-15: a janela de remover abre com o foco em Cancelar (ação segura)", async () => {
+    vi.mocked(listarDocumentosDoColaborador).mockResolvedValue([frente()]);
+    montar();
+    await screen.findByText("Vínculo:");
+    abrirMenu(
+      screen.getByRole("button", {
+        name: "Mais ações: Carteira do conselho — frente",
+      }),
+    );
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
+    const janela = await screen.findByRole("dialog", {
+      name: "Remover documento?",
+    });
+    await waitFor(() =>
+      expect(
+        within(janela).getByRole("button", { name: "Cancelar" }),
+      ).toHaveFocus(),
+    );
+  });
+
   it("R2-03: com a frente enviada, o verso fica 'Sem arquivo' e sem selo de obrigatório", async () => {
     vi.mocked(listarDocumentosDoColaborador).mockResolvedValue([frente()]);
     montar();

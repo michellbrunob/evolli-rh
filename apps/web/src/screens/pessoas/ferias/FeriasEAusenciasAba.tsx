@@ -573,6 +573,7 @@ export function FeriasEAusenciasAba({
       <Dialog
         aberto={aExcluir !== null}
         titulo="Excluir esta ausência?"
+        destrutiva
         icone={<IconeRemover tamanho={20} />}
         descricao={
           aExcluir ? textoDaExclusao(aExcluir, aExcluir.colaborador.nome) : ""
@@ -584,6 +585,7 @@ export function FeriasEAusenciasAba({
             <Button
               type="button"
               variant="secondary"
+              data-acao-segura
               onClick={() => setAExcluir(null)}
             >
               Cancelar

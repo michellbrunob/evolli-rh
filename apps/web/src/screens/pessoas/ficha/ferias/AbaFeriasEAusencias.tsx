@@ -452,6 +452,7 @@ export function AbaFeriasEAusencias({
         <Dialog
           aberto={janela?.tipo === "excluir"}
           titulo="Excluir esta ausência?"
+          destrutiva
           icone={<IconeRemover tamanho={20} />}
           descricao={
             janela?.tipo === "excluir"
@@ -465,6 +466,7 @@ export function AbaFeriasEAusencias({
               <Button
                 type="button"
                 variant="secondary"
+                data-acao-segura
                 onClick={() => setJanela(null)}
               >
                 Cancelar
