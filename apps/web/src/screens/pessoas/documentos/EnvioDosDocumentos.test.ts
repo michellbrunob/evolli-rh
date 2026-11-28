@@ -83,6 +83,57 @@ describe("falhaDoEnvio (T213)", () => {
   });
 });
 
+describe("falhaDoEnvio — textos pelo contexto (T217, R1-02)", () => {
+  const definitivas = [
+    erro(422, "documento_formato_invalido"),
+    erro(422, "documento_com_macro"),
+    erro(422, "documento_arquivo_malformado"),
+    erro(422, "documento_arquivo_vazio"),
+    erro(422, "documento_arquivo_grande_demais"),
+    erro(422, "documento_limite_categoria"),
+    erro(422, "documento_limite_colaborador"),
+    erro(422, "documento_categoria_invalida"),
+    erro(422, "documento_nome_obrigatorio"),
+    erro(422, "documento_nome_invalido"),
+    erro(422, "documento_nome_nao_permitido"),
+    erro(422, "idempotencia_conteudo_divergente"),
+    erro(422, "documento_tipo_personalizado_indisponivel"),
+    erro(413),
+    erro(415),
+    erro(401),
+    erro(409),
+  ];
+
+  it("na edição (padrão), nenhuma mensagem manda à ficha", () => {
+    for (const e of definitivas) {
+      const { motivo } = falhaDoEnvio(e);
+      expect(motivo).not.toMatch(/ficha/i);
+      expect(falhaDoEnvio(e, "edicao").motivo).toBe(motivo);
+    }
+  });
+
+  it("na etapa 4, a recusa definitiva diz que dá para enviar depois pela ficha", () => {
+    for (const e of definitivas) {
+      expect(falhaDoEnvio(e, "etapa").motivo).toMatch(
+        /pela ficha do colaborador\.$/,
+      );
+    }
+  });
+
+  it("o limite pede para remover um arquivo, sem dizer onde", () => {
+    expect(falhaDoEnvio(erro(422, "documento_limite_categoria")).motivo).toBe(
+      "Este documento já tem 5 arquivos. Remova um antes de enviar outro.",
+    );
+    expect(falhaDoEnvio(erro(422, "documento_limite_colaborador")).motivo).toBe(
+      "Este cadastro já tem 30 documentos. Remova um antes de enviar outro.",
+    );
+  });
+
+  it("falha transitória é a mesma nos dois contextos", () => {
+    expect(falhaDoEnvio(erro(500), "etapa")).toEqual(falhaDoEnvio(erro(500)));
+  });
+});
+
 describe("algumEnviando (T213)", () => {
   const com = (id: string): DocumentoDaEtapa => ({
     id,
