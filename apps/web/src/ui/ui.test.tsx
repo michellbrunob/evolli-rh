@@ -54,6 +54,20 @@ describe("T209 — Button, IconButton, Card, Input, Select e Badge", () => {
     expect(b.className).toMatch(/ev:whitespace-nowrap/);
   });
 
+  it("T217 — Button e IconButton herdam o tamanho da fonte do texto (não o do navegador)", () => {
+    render(
+      <>
+        <Button>Texto</Button>
+        <IconButton label="Ícone" icon={<svg />} />
+      </>,
+    );
+    for (const nome of ["Texto", "Ícone"]) {
+      const b = screen.getByRole("button", { name: nome });
+      expect(b.className).toMatch(/ev:font-\[inherit\]/);
+      expect(b.className).toMatch(/ev:text-\[length:inherit\]/);
+    }
+  });
+
   it("IconButton exige rótulo; o ícone é decorativo", () => {
     render(<IconButton label="Fechar painel" icon={<svg data-testid="i" />} />);
     const b = screen.getByRole("button", { name: "Fechar painel" });
