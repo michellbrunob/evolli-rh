@@ -36,6 +36,7 @@ import {
   ACEITA_NO_CAMPO,
   NOME_DE_OUTROS_MAXIMO,
   conferirArquivoEscolhido,
+  conferirConteudoDoArquivo,
   conferirNomeDeOutros,
   consumirFocoNoDocumento,
   descricaoDoArquivo,
@@ -347,13 +348,16 @@ export function ArquivosDoColaborador({
                 "enviar",
               ),
       );
+    // R3-02 — o conteúdo (primeiros bytes) é conferido na hora, antes de
+    // qualquer envio; o servidor segue como a guarda final.
     const erro =
       conferirArquivoEscolhido(arquivo) ??
       (atual.tipo === "novo" &&
       atual.item.formatos &&
       !aceitoPeloItem(arquivo, atual.item)
         ? `Este documento aceita só ${listaDeFormatos(atual.item.formatos)}.`
-        : null);
+        : null) ??
+      (await conferirConteudoDoArquivo(arquivo));
     marcarErro(chave, erro);
     if (erro) {
       focarDeVolta();
@@ -924,11 +928,26 @@ export function ArquivosDoColaborador({
             </section>
           ))}
 
-          <div className="documentos__secao">
-            <h3 className="documentos__titulo">Outros documentos</h3>
-            <p className="documentos__texto">
-              Contratos, termos assinados e qualquer outro arquivo da pessoa.
-            </p>
+          {/* R3-01 — "Outros documentos" em cartão, como os grupos: as
+              mesmas colunas das listas de cima. */}
+          <section
+            className="documentos__grupo"
+            aria-labelledby={`${prefixo}-outros`}
+          >
+            <div className="documentos__grupo-cabecalho">
+              <div className="documentos__identificacao">
+                <h3
+                  className="documentos__grupo-titulo"
+                  id={`${prefixo}-outros`}
+                >
+                  Outros documentos
+                </h3>
+                <span className="documentos__detalhe">
+                  Contratos, termos assinados e qualquer outro arquivo da
+                  pessoa.
+                </span>
+              </div>
+            </div>
             {fora.length > 0 ? (
               <ul className="documentos__lista" aria-label="Outros documentos">
                 {fora.map((d) => linhaDoDocumento(d))}
@@ -987,7 +1006,7 @@ export function ArquivosDoColaborador({
                 ) : null}
               </div>
             ) : null}
-          </div>
+          </section>
         </>
       )}
 
@@ -1121,14 +1140,16 @@ export function ArquivosDoColaborador({
         }
       >
         <div className="documentos__campo">
+          {/* R3-05 — o padrão de campo: o rótulo primeiro e a orientação
+              como descrição logo abaixo dele (ligada pelo aria-describedby). */}
+          <label className="documentos__nome" htmlFor={`${prefixo}-texto`}>
+            Resposta
+          </label>
           {preenchendo?.orientacao ? (
             <p className="documentos__texto" id={`${prefixo}-texto-ajuda`}>
               {preenchendo.orientacao}
             </p>
           ) : null}
-          <label className="documentos__nome" htmlFor={`${prefixo}-texto`}>
-            Resposta
-          </label>
           <Input
             ref={campoDoTextoRef}
             id={`${prefixo}-texto`}

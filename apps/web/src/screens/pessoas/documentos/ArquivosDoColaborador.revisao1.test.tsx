@@ -269,14 +269,16 @@ describe("ArquivosDoColaborador (T217) — 1ª revisão", () => {
       "src/screens/pessoas/documentos/documentos.css",
       "utf-8",
     );
+    // R3-01 — a grade comum de colunas fixas (substitui o "auto" das ações).
     expect(css).toMatch(
-      /\.documentos__linha--com-exigencia \{\s*grid-template-columns: minmax\(0, 1\.35fr\) minmax\(0, 1\.5fr\) auto 6\.5rem;/,
+      /\.documentos__linha \{[^}]*grid-template-columns:\s*var\(--documentos-rotulo\) var\(--documentos-estado\)\s*var\(--documentos-acoes\) var\(--documentos-exigencia\);/,
     );
     expect(css.match(/\.documentos__arquivo-tamanho \{([^}]*)\}/)?.[1]).toMatch(
       /white-space: nowrap/,
     );
+    // O nome com a largura toda; o selo sempre na linha de baixo.
     expect(css.match(/\.documentos__arquivo \{([^}]*)\}/)?.[1]).toMatch(
-      /flex-wrap: wrap/,
+      /grid-template-columns: auto minmax\(0, 1fr\);/,
     );
   });
 });

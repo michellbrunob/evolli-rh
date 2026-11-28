@@ -172,7 +172,10 @@ export function LinhaDoDocumento({
           {marcador}
         </span>
         {detalhe ? (
-          <span className="documentos__detalhe">{detalhe}</span>
+          // R3-01 — a dica ocupa o rótulo e o arquivo (não quebra em 4 linhas).
+          <span className="documentos__detalhe documentos__detalhe-da-linha">
+            {detalhe}
+          </span>
         ) : null}
       </div>
       <div className="documentos__estado-celula">{estado}</div>
@@ -191,7 +194,8 @@ export function LinhaDoDocumento({
 
 /**
  * O arquivo na linha: ícone, nome (cortado com reticências, completo no
- * título) e o tamanho, e o selo do estado quando já está no servidor.
+ * título) e o tamanho, e o selo do estado quando já está no servidor —
+ * R3-01: o selo sempre embaixo, no começo da coluna.
  */
 export function ArquivoDaLinha({
   nome,
@@ -323,7 +327,8 @@ export function BotaoDoModelo({
   return (
     <button
       type="button"
-      className="documentos__botao-icone documentos__botao-modelo"
+      // R3-01 — botão ao lado do "Enviar arquivo": a coluna das ações cresce.
+      className="documentos__botao-icone documentos__botao-modelo documentos__acao-extra"
       aria-label={`Baixar modelo de ${item.rotulo}`}
       title="Baixar modelo"
       onClick={() => void baixarModeloDoTipo(tipoId, aoFalhar)}

@@ -373,8 +373,10 @@ describe("ArquivosDoColaborador (T217) — 2ª revisão", () => {
   });
 
   it("R2-16: a coluna do rótulo ganha espaço a 1366 px (a dica não quebra em 4 linhas)", () => {
+    // R3-01 — o rótulo tem mínimo e a dica ocupa o rótulo e o arquivo.
+    expect(css()).toMatch(/--documentos-rotulo: minmax\(12rem, 1fr\);/);
     expect(css()).toMatch(
-      /\.documentos__linha--com-exigencia \{\s*grid-template-columns: minmax\(0, 1\.35fr\) minmax\(0, 1\.5fr\) auto 6\.5rem;/,
+      /\.documentos__detalhe-da-linha \{\s*grid-row: 2;\s*grid-column: 1 \/ 3;/,
     );
   });
 

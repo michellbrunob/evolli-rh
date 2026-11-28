@@ -418,7 +418,9 @@ describe("ArquivosDoColaborador (T213) — ações", () => {
     await act(async () => {
       fireEvent.change(screen.getByLabelText("Arquivo do documento"), {
         target: {
-          files: [new File(["%PDF"], "ctps.pdf", { type: "application/pdf" })],
+          files: [
+            new File(["%PDF-1.4"], "ctps.pdf", { type: "application/pdf" }),
+          ],
         },
       });
     });
@@ -663,8 +665,11 @@ describe("ArquivosDoColaborador (T213) — CSS (375 px e movimento)", () => {
     expect(css).toMatch(/minmax\(0,/);
   });
 
-  it("até 640 px a linha empilha; animação só sem movimento reduzido", () => {
-    expect(css).toMatch(/@media \(max-width: 640px\)[\s\S]*documentos__linha/);
+  it("estreito (pela largura da lista) a linha empilha; animação só sem movimento reduzido", () => {
+    // R3-01 — pela largura da própria lista (painel, 375 px), não da janela.
+    expect(css).toMatch(
+      /@container documentos \(max-width: 42rem\) \{\s*\.documentos__linha,/,
+    );
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: no-preference\)[\s\S]*documentos-entra/,
     );

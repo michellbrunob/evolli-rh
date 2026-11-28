@@ -19,6 +19,7 @@ import {
 } from "../../../api/colaboradoresClient";
 import { baixarArquivo } from "../../dashboard/exportacao";
 import { ArquivosDoColaborador } from "./ArquivosDoColaborador";
+import { arquivoSintetico } from "../../../test/arquivosSinteticos";
 
 /**
  * T217 (R1-06) — a edição › Documentos com as opções do tipo próprio:
@@ -192,7 +193,7 @@ describe("ArquivosDoColaborador (T217, R1-06) — tipo próprio", () => {
     expect(campo.accept).toBe(".png");
     fireEvent.change(campo, {
       target: {
-        files: [new File(["x"], "verso.png", { type: "image/png" })],
+        files: [arquivoSintetico("verso.png", "png", "image/png")],
       },
     });
     await waitFor(() =>
