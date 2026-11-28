@@ -95,3 +95,101 @@ do Evolli (ícone ao lado do título e botões à direita).
 e2e `documentos-colaborador` atualizado (nome original saneado, quem enviou, DOCX e WebP aceitos,
 DOCX com macro recusado, `master_tecnico` sem nome do arquivo) — não executado nesta frente;
 testes de tela da tabela, da ficha (contador, envio pela edição, desligado editável) e da edição.
+
+### Documentos por vínculo, tipos da empresa, envio de vários e revisão
+
+Decisão da proprietária de 2026-11-28 (item 4): entram agora a lista de documentos por vínculo,
+o catálogo de tipos próprios da empresa, o envio de vários arquivos de uma vez e a revisão
+(aprovar, reprovar com motivo, pedir correção). Sem portal ainda: o que o RH envia entra
+aprovado; a revisão fica pronta para o que vier do portal.
+
+**Migrations (aditivas, diff do schema vazio):**
+
+- `20261128140000_documentos_vinculo_categorias`: valores novos de
+  `CategoriaDocumentoColaborador` (tipos das listas por vínculo e `personalizado`) e sete ações
+  de auditoria. Separada porque valor novo de enum não pode ser usado na mesma transação.
+- `20261128140100_documentos_vinculo_revisao`: enums `GrupoDocumentoColaborador`,
+  `SituacaoRevisaoDocumento`, `OrigemEnvioDocumento`; tabela `tipo_documento_personalizado`;
+  `documento_colaborador.tipo_personalizado_id` (FK composta com a empresa); em
+  `versao_documento_colaborador`: `origem` (padrão `rh`), `revisao` (padrão `aprovado`),
+  `revisado_em`, `revisado_por_id`, `motivo_revisao` (até 500). CHECKs: nome do tipo não vazio,
+  ao menos um vínculo, arquivamento coerente, `personalizado` ⇔ tipo informado, motivo
+  obrigatório só ao reprovar ou pedir correção, aguardando revisão sem revisor.
+
+**Lista por vínculo (código, `documentos-esperados.ts`):** grupos `lei`, `empresa` e
+`se_tiver`; exigência `obrigatorio`, `opcional` ou `se_aplicar`; dica e norma opcionais.
+
+| Vínculo                                               | Lista                                                                                                                                                                                                                                                                                                          |
+| ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CLT, Temporário, Outro controlado, Part-time, Trainee | Lei: RG/CNH, CPF, Carteira de Trabalho e exame admissional (obrigatórios), reservista (se aplicar). Empresa: comprovante de endereço (obrigatório), escolaridade, título de eleitor e foto 3x4 (opcionais). Se tiver: certidão de nascimento e vacinação dos filhos, vale-transporte e casamento (se aplicar). |
+| Aprendiz                                              | A da CLT, com o comprovante de matrícula (se aplicar).                                                                                                                                                                                                                                                         |
+| PJ                                                    | Empresa: contrato de prestação de serviços, cartão CNPJ, contrato social ou MEI, documento do responsável e comprovante de endereço da empresa (obrigatórios); certidões negativas e inscrição municipal (opcionais). Sem Carteira de Trabalho.                                                                |
+| Estágio                                               | Lei: termo de compromisso, comprovante de matrícula, RG/CNH e CPF (obrigatórios). Empresa: comprovante de endereço, histórico escolar e exame médico (opcionais). Sem Carteira de Trabalho.                                                                                                                    |
+| Freelancer                                            | Lei: RG/CNH e CPF. Empresa: contrato de prestação de serviços e comprovante de endereço (obrigatórios). Sem Carteira de Trabalho.                                                                                                                                                                              |
+
+Os tipos próprios ativos entram no fim do grupo escolhido, nos vínculos marcados; no grupo
+"se tiver" valem como "se aplicar". O vínculo do colaborador é o principal na empresa ativa
+(mesma regra da listagem); sem vínculo, vale a lista da CLT.
+
+**Pendência:** obrigatório sem arquivo aceito (antivírus não reprovado e revisão aprovada).
+Arquivo em verificação conta; reprovado, correção pedida e aguardando revisão continuam
+pendentes. Alimenta a contagem do checklist e o ponto de "Documentos" no menu da edição.
+
+**Rotas novas:**
+
+- `GET /v1/colaboradores/:id/documentos/esperados` → `{ tipoVinculo, itens[] }` (permissão
+  `documento_colaborador`/`read`). Item: `chave` (`categoria` ou `personalizado:<id>`),
+  `categoria`, `tipoPersonalizadoId`, `rotulo`, `grupo`, `exigencia`, `dica`, `norma`.
+- `GET /v1/documentos-colaborador/esperados?tipoVinculo=…` → a mesma forma, para a etapa 4 do
+  Novo colaborador; tipo desconhecido é 422 `tipo`/`invalido`.
+- `GET /v1/documentos-colaborador/tipos[?incluirArquivados=true]`, `POST …/tipos`,
+  `PATCH …/tipos/:id` (só os campos enviados), `POST …/tipos/:id/arquivar`,
+  `POST …/tipos/:id/reativar`. Recurso novo de RBAC `tipo_documento_personalizado`: RH e DP
+  leem, criam e alteram na empresa ativa; o `master_tecnico` só lê, com empresa ativa; os demais
+  papéis são negados. Corpo: `nome` (até 120), `orientacao` (até 200, opcional), `grupo`,
+  `vinculos` (ao menos um), `obrigatorio`. Erros por campo (422) e nome repetido entre os ativos,
+  sem diferenciar maiúsculas e espaços, é 409 `nome`/`em_uso`. Tipo de outra empresa é 404.
+  Nada se apaga: arquivar tira o tipo das listas e os arquivos já enviados continuam.
+- Envio: em `categoria=personalizado`, o cabeçalho `x-evolli-documento-tipo-personalizado`
+  leva o id de um tipo ATIVO da empresa; ausente, inválido, de outra empresa, arquivado ou em
+  outra categoria é 422 `documento_tipo_personalizado_indisponivel`. O limite de 5 vale por
+  tipo próprio.
+- `POST /v1/colaboradores/:id/documentos/:documentoId/revisao` com
+  `{ decisao: "aprovar" | "reprovar" | "pedir_correcao", motivo? }` (`documento_colaborador`/
+  `alter`): só a versão `aguardando_revisao` aceita decisão; aprovar exige o antivírus aprovado;
+  reprovar e pedir correção exigem motivo (até 500, sem caractere de controle). Códigos 422:
+  `documento_revisao_indisponivel`, `documento_revisao_sem_verificacao`,
+  `documento_revisao_decisao_invalida`, `documento_revisao_motivo_obrigatorio`,
+  `documento_revisao_motivo_invalido`. A mudança é condicional (a segunda decisão é recusada).
+
+**DTO do documento (acréscimos):** `tipoPersonalizadoId`, `origem` (`rh`/`portal`) e
+`revisao { situacao, motivo, revisadoEm }`. Em `personalizado`, `nome` é o nome do tipo (do
+catálogo, visível a todos que veem a lista); o motivo da revisão, como o nome de "outros", não
+vai ao `master_tecnico`. Envio e troca pelo RH nascem `origem=rh` e `revisao=aprovado`, com o
+RH como revisor.
+
+**Auditoria (sem nome, orientação, motivo ou conteúdo):**
+`pessoas.documento_colaborador.revisao_aprovada`, `.revisao_reprovada`, `.correcao_pedida`
+(id do documento) e `pessoas.tipo_documento_personalizado.criado`, `.alterado`, `.arquivado`,
+`.reativado` (id do tipo).
+
+**Tela:**
+
+- Edição › Documentos: "Documentos do vínculo" com a contagem de obrigatórios; o vínculo; os
+  grupos em cartão, cada linha com nome, selo da norma, dica, estado (Pendente, Sem arquivo,
+  estado do antivírus ou da revisão), ações e a exigência; "Adicionar tipo em …" no fim de cada
+  grupo; "Tipos da empresa" (painel com criar, editar, arquivar e reativar) e "Enviar vários".
+  O que o vínculo não pede (ou tipo arquivado) aparece em "Outros documentos".
+- Enviar vários: painel com área de escolher ou soltar arquivos; para cada um, nome, tamanho ou
+  problema, "Tirar" e o tipo sugerido pelo nome do arquivo (editável); rodapé com arquivos, sem
+  tipo e com problema; "Enviar N" só sem pendência. Cada arquivo sobe à parte, com chave própria,
+  pelas mesmas regras de formato, tamanho e antivírus; a falha de um não impede os outros e pode
+  ir de novo com a mesma chave.
+- Revisão: selo "Aguardando revisão", "Reprovado na revisão" ou "Correção pedida" e o motivo
+  na linha; no menu, Aprovar (só com antivírus aprovado), Reprovar e Pedir correção, as duas
+  com janela de motivo obrigatório.
+- Etapa 4 do Novo colaborador: a lista do vínculo escolhido na etapa 2, nos mesmos grupos; sem
+  a lista do servidor, valem os cinco principais. O tipo próprio sobe com o id do tipo.
+
+**Fora desta frente:** a tabela da aba da ficha, o nome original do arquivo, os formatos novos
+e os textos e diálogos de remoção (frente A); o portal (envio pela pessoa) e o e-mail.
