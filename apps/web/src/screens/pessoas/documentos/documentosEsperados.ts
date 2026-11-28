@@ -1,0 +1,233 @@
+import type {
+  CategoriaDocumentoColaborador,
+  DocumentoColaboradorApi,
+  DocumentoEsperadoApi,
+  ExigenciaDocumento,
+  GrupoDocumento,
+  SituacaoRevisaoDocumento,
+} from "../../../api/colaboradoresClient";
+
+/**
+ * T217 — a lista de documentos esperados pelo vínculo (vinda da API) no
+ * checklist da edição e da etapa 4: grupos, pendência, documentos fora da
+ * lista, revisão e a sugestão do tipo pelo nome do arquivo.
+ */
+
+export const GRUPOS: readonly {
+  readonly grupo: GrupoDocumento;
+  readonly titulo: string;
+  readonly texto: string;
+}[] = [
+  {
+    grupo: "lei",
+    titulo: "Exigidos por lei",
+    texto: "A legislação pede estes documentos para este tipo de vínculo.",
+  },
+  {
+    grupo: "empresa",
+    titulo: "Pedidos pela empresa",
+    texto: "Documentos que a empresa costuma pedir.",
+  },
+  {
+    grupo: "se_tiver",
+    titulo: "Se a pessoa tiver",
+    texto: "Só quando valer para a pessoa (filhos, casamento, transporte).",
+  },
+];
+
+export const ROTULO_DA_EXIGENCIA: Readonly<Record<ExigenciaDocumento, string>> =
+  {
+    obrigatorio: "Obrigatório",
+    opcional: "Opcional",
+    se_aplicar: "Se aplicar",
+  };
+
+export const ROTULO_DA_REVISAO: Readonly<
+  Record<SituacaoRevisaoDocumento, string>
+> = {
+  aguardando_revisao: "Aguardando revisão",
+  aprovado: "Revisado",
+  reprovado: "Reprovado na revisão",
+  correcao_pedida: "Correção pedida",
+};
+
+/** A chave do documento na lista: categoria, ou `personalizado:<id>`. */
+export function chaveDoDocumento(documento: DocumentoColaboradorApi): string {
+  return documento.categoria === "personalizado"
+    ? `personalizado:${documento.tipoPersonalizadoId ?? ""}`
+    : documento.categoria;
+}
+
+/** Resposta sem revisão (anterior à T217) conta como aprovada. */
+export function situacaoDaRevisao(
+  documento: DocumentoColaboradorApi,
+): SituacaoRevisaoDocumento {
+  return documento.revisao?.situacao ?? "aprovado";
+}
+
+/** O arquivo vale para o item: não reprovado e revisão aprovada. */
+function atende(documento: DocumentoColaboradorApi): boolean {
+  return (
+    documento.estado !== "reprovado" &&
+    situacaoDaRevisao(documento) === "aprovado"
+  );
+}
+
+export function obrigatoriosAtendidos(
+  itens: readonly DocumentoEsperadoApi[],
+  documentos: readonly DocumentoColaboradorApi[],
+): { readonly atendidos: number; readonly total: number } {
+  const comArquivo = new Set(
+    documentos.filter(atende).map((d) => chaveDoDocumento(d)),
+  );
+  const obrigatorios = itens.filter((i) => i.exigencia === "obrigatorio");
+  return {
+    atendidos: obrigatorios.filter((i) => comArquivo.has(i.chave)).length,
+    total: obrigatorios.length,
+  };
+}
+
+/** Quantos obrigatórios ainda faltam (o ponto no menu da edição). */
+export function pendenciasDaLista(
+  itens: readonly DocumentoEsperadoApi[],
+  documentos: readonly DocumentoColaboradorApi[],
+): number {
+  const { atendidos, total } = obrigatoriosAtendidos(itens, documentos);
+  return total - atendidos;
+}
+
+export function itensPorGrupo(itens: readonly DocumentoEsperadoApi[]): {
+  readonly grupo: GrupoDocumento;
+  readonly titulo: string;
+  readonly texto: string;
+  readonly itens: readonly DocumentoEsperadoApi[];
+}[] {
+  return GRUPOS.map((g) => ({
+    ...g,
+    itens: itens.filter((i) => i.grupo === g.grupo),
+  })).filter((g) => g.itens.length > 0);
+}
+
+/** Outros, e o que o vínculo não pede (ou tipo arquivado): "Outros". */
+export function documentosForaDaLista(
+  itens: readonly DocumentoEsperadoApi[],
+  documentos: readonly DocumentoColaboradorApi[],
+): DocumentoColaboradorApi[] {
+  const chaves = new Set(itens.map((i) => i.chave));
+  return documentos.filter((d) => !chaves.has(chaveDoDocumento(d)));
+}
+
+// ------------------------------------------------------------ sugestão
+
+/** Minúsculas, sem acento e só letras e números separados por espaço. */
+function normalizar(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/** Pistas no nome do arquivo, por categoria (sem acento, minúsculas). */
+const PISTAS: Partial<
+  Record<CategoriaDocumentoColaborador, readonly string[]>
+> = {
+  rg: ["rg", "identidade", "cnh", "documento com foto"],
+  cpf: ["cpf"],
+  carteira_trabalho: ["ctps", "carteira de trabalho", "carteira trabalho"],
+  comprovante_endereco: [
+    "comprovante de endereco",
+    "comprovante endereco",
+    "comprovante de residencia",
+    "comprovante residencia",
+    "conta de luz",
+    "conta de agua",
+    "endereco",
+    "residencia",
+  ],
+  comprovante_endereco_empresa: ["endereco da empresa", "endereco empresa"],
+  exame_admissional: ["aso", "admissional"],
+  exame_medico: ["exame medico", "atestado de saude"],
+  reservista: ["reservista"],
+  comprovante_escolaridade: ["escolaridade", "diploma"],
+  titulo_eleitor: ["titulo de eleitor", "titulo eleitor", "eleitor"],
+  foto_3x4: ["foto", "3x4"],
+  certidao_nascimento_filhos: ["certidao de nascimento", "nascimento"],
+  vacinacao_filhos: ["vacinacao", "vacina"],
+  declaracao_vale_transporte: ["vale transporte", "vt"],
+  certidao_casamento: ["casamento", "uniao estavel"],
+  contrato_prestacao_servicos: [
+    "prestacao de servicos",
+    "prestacao servicos",
+    "contrato",
+  ],
+  cartao_cnpj: ["cartao cnpj", "cnpj"],
+  contrato_social: ["contrato social", "ccmei", "mei"],
+  documento_responsavel: ["responsavel"],
+  certidoes_negativas: ["certidao negativa", "negativa", "cnd"],
+  inscricao_municipal: ["inscricao municipal", "ccm"],
+  termo_compromisso_estagio: ["termo de compromisso", "tce", "termo"],
+  comprovante_matricula: ["matricula"],
+  historico_escolar: ["historico"],
+  certidoes: ["certidao", "certidoes"],
+};
+
+/** Palavras que sozinhas não identificam um tipo próprio. */
+const PALAVRAS_VAZIAS = new Set(["de", "da", "do", "das", "dos", "e", "ou"]);
+
+/**
+ * O item da lista sugerido pelo nome do arquivo (editável antes de
+ * confirmar), ou `null` sem pista. Ganha a pista mais longa; só sugere o que
+ * está na lista do vínculo.
+ */
+export function sugerirItemPeloNome(
+  nomeDoArquivo: string,
+  itens: readonly DocumentoEsperadoApi[],
+): DocumentoEsperadoApi | null {
+  const semExtensao = nomeDoArquivo.replace(/\.[^.]+$/, "");
+  const texto = ` ${normalizar(semExtensao)} `;
+  const palavras = new Set(texto.trim().split(" "));
+  let melhor: { item: DocumentoEsperadoApi; peso: number } | null = null;
+  for (const item of itens) {
+    let peso = 0;
+    if (item.categoria === "personalizado") {
+      const chaves = normalizar(item.rotulo)
+        .split(" ")
+        .filter((p) => p !== "" && !PALAVRAS_VAZIAS.has(p));
+      if (chaves.length > 0 && chaves.every((p) => palavras.has(p))) {
+        peso = chaves.join(" ").length;
+      }
+    } else {
+      for (const pista of PISTAS[item.categoria] ?? []) {
+        if (texto.includes(` ${pista} `)) peso = Math.max(peso, pista.length);
+      }
+    }
+    if (peso > 0 && (!melhor || peso > melhor.peso)) {
+      melhor = { item, peso };
+    }
+  }
+  return melhor?.item ?? null;
+}
+
+/** O rodapé do envio de vários: contagens e se dá para confirmar. */
+export function resumoDoLote(
+  arquivos: readonly {
+    readonly chave: string | null;
+    readonly erro: string | null;
+  }[],
+): {
+  readonly arquivos: number;
+  readonly semTipo: number;
+  readonly comProblema: number;
+  readonly pronto: boolean;
+} {
+  const semTipo = arquivos.filter((a) => a.chave === null).length;
+  const comProblema = arquivos.filter((a) => a.erro !== null).length;
+  return {
+    arquivos: arquivos.length,
+    semTipo,
+    comProblema,
+    pronto: arquivos.length > 0 && semTipo === 0 && comProblema === 0,
+  };
+}

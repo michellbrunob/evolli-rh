@@ -793,7 +793,35 @@ export type CategoriaDocumentoColaborador =
   | "comprovante_endereco"
   | "carteira_trabalho"
   | "certidoes"
-  | "outros";
+  | "outros"
+  // T217 — tipos das listas por vínculo e o tipo próprio da empresa.
+  | "exame_admissional"
+  | "reservista"
+  | "comprovante_escolaridade"
+  | "titulo_eleitor"
+  | "foto_3x4"
+  | "certidao_nascimento_filhos"
+  | "vacinacao_filhos"
+  | "declaracao_vale_transporte"
+  | "certidao_casamento"
+  | "contrato_prestacao_servicos"
+  | "cartao_cnpj"
+  | "contrato_social"
+  | "documento_responsavel"
+  | "comprovante_endereco_empresa"
+  | "certidoes_negativas"
+  | "inscricao_municipal"
+  | "termo_compromisso_estagio"
+  | "comprovante_matricula"
+  | "historico_escolar"
+  | "exame_medico"
+  | "personalizado";
+
+/** T217 — revisão humana do arquivo (independe do antivírus). */
+export type SituacaoRevisaoDocumento =
+  "aguardando_revisao" | "aprovado" | "reprovado" | "correcao_pedida";
+
+export type OrigemEnvioDocumento = "rh" | "portal";
 
 export type EstadoDocumentoColaborador =
   "em_verificacao" | "aprovado" | "reprovado";
@@ -823,6 +851,15 @@ export interface DocumentoColaboradorApi {
   readonly versao: number;
   readonly enviadoEm: string;
   readonly verificadoEm: string | null;
+  /** T217 — só em "personalizado" (o nome do tipo vem em `nome`). */
+  readonly tipoPersonalizadoId?: string | null;
+  /** T217 — de onde veio a versão atual e a revisão dela. */
+  readonly origem?: OrigemEnvioDocumento;
+  readonly revisao?: {
+    readonly situacao: SituacaoRevisaoDocumento;
+    readonly motivo: string | null;
+    readonly revisadoEm: string | null;
+  };
 }
 
 const rotaDosDocumentos = (colaboradorId: string) =>
@@ -870,6 +907,8 @@ export function enviarDocumentoDoColaborador(
   pedido: {
     readonly categoria: CategoriaDocumentoColaborador;
     readonly nome?: string;
+    /** T217 — em "personalizado", o tipo próprio da empresa. */
+    readonly tipoPersonalizadoId?: string;
     readonly arquivo: File;
     readonly chaveIdempotencia: string;
   },
@@ -878,6 +917,9 @@ export function enviarDocumentoDoColaborador(
     "x-evolli-documento-categoria": pedido.categoria,
     ...(pedido.nome
       ? { "x-evolli-documento-nome": encodeURIComponent(pedido.nome) }
+      : {}),
+    ...(pedido.tipoPersonalizadoId
+      ? { "x-evolli-documento-tipo-personalizado": pedido.tipoPersonalizadoId }
       : {}),
     "Idempotency-Key": pedido.chaveIdempotencia,
   });
@@ -950,4 +992,138 @@ export async function verDocumentoDoColaborador(
   const url = URL.createObjectURL(blob);
   window.open(url, "_blank", "noopener");
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+// ---------------------------------------------------------------------------
+// T217 — lista de documentos esperados por vínculo, tipos próprios da
+// empresa e revisão do documento.
+
+export type GrupoDocumento = "lei" | "empresa" | "se_tiver";
+export type ExigenciaDocumento = "obrigatorio" | "opcional" | "se_aplicar";
+
+export interface DocumentoEsperadoApi {
+  /** `categoria`, ou `personalizado:<id>` para o tipo próprio. */
+  readonly chave: string;
+  readonly categoria: CategoriaDocumentoColaborador;
+  readonly tipoPersonalizadoId: string | null;
+  readonly rotulo: string;
+  readonly grupo: GrupoDocumento;
+  readonly exigencia: ExigenciaDocumento;
+  readonly dica: string | null;
+  readonly norma: string | null;
+}
+
+export interface ListaEsperadaApi {
+  readonly tipoVinculo: TipoVinculo | null;
+  readonly itens: readonly DocumentoEsperadoApi[];
+}
+
+/** A lista esperada pelo vínculo principal do colaborador. */
+export async function listarDocumentosEsperados(
+  colaboradorId: string,
+): Promise<ListaEsperadaApi> {
+  const res = await apiFetch(`${rotaDosDocumentos(colaboradorId)}/esperados`);
+  return jsonOrThrow<ListaEsperadaApi>(res);
+}
+
+/** A lista esperada de um tipo de vínculo (etapa 4 do Novo colaborador). */
+export async function listarDocumentosEsperadosDoVinculo(
+  tipoVinculo: TipoVinculo | null,
+): Promise<ListaEsperadaApi> {
+  const consulta = tipoVinculo
+    ? `?tipoVinculo=${encodeURIComponent(tipoVinculo)}`
+    : "";
+  const res = await apiFetch(`/documentos-colaborador/esperados${consulta}`);
+  return jsonOrThrow<ListaEsperadaApi>(res);
+}
+
+export interface TipoDocumentoPersonalizadoApi {
+  readonly id: string;
+  readonly nome: string;
+  readonly orientacao: string | null;
+  readonly grupo: GrupoDocumento;
+  readonly vinculos: readonly TipoVinculo[];
+  readonly obrigatorio: boolean;
+  readonly arquivado: boolean;
+  readonly arquivadoEm: string | null;
+  readonly criadoEm: string;
+}
+
+export interface TipoDocumentoPersonalizadoEntrada {
+  readonly nome: string;
+  readonly orientacao: string | null;
+  readonly grupo: GrupoDocumento;
+  readonly vinculos: readonly TipoVinculo[];
+  readonly obrigatorio: boolean;
+}
+
+const ROTA_DOS_TIPOS = "/documentos-colaborador/tipos";
+
+export async function listarTiposDeDocumento(
+  incluirArquivados = false,
+): Promise<TipoDocumentoPersonalizadoApi[]> {
+  const res = await apiFetch(
+    incluirArquivados
+      ? `${ROTA_DOS_TIPOS}?incluirArquivados=true`
+      : ROTA_DOS_TIPOS,
+  );
+  return jsonOrThrow<TipoDocumentoPersonalizadoApi[]>(res);
+}
+
+export async function criarTipoDeDocumento(
+  entrada: TipoDocumentoPersonalizadoEntrada,
+): Promise<TipoDocumentoPersonalizadoApi> {
+  const res = await apiFetch(ROTA_DOS_TIPOS, {
+    method: "POST",
+    headers: { "x-csrf-token": await getCsrf() },
+    body: JSON.stringify(entrada),
+  });
+  return jsonOrThrow<TipoDocumentoPersonalizadoApi>(res);
+}
+
+export async function alterarTipoDeDocumento(
+  id: string,
+  entrada: Partial<TipoDocumentoPersonalizadoEntrada>,
+): Promise<TipoDocumentoPersonalizadoApi> {
+  const res = await apiFetch(`${ROTA_DOS_TIPOS}/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "x-csrf-token": await getCsrf() },
+    body: JSON.stringify(entrada),
+  });
+  return jsonOrThrow<TipoDocumentoPersonalizadoApi>(res);
+}
+
+/** Arquiva (sai das listas) ou reativa um tipo próprio. */
+export async function arquivarTipoDeDocumento(
+  id: string,
+  arquivar: boolean,
+): Promise<TipoDocumentoPersonalizadoApi> {
+  const acao = arquivar ? "arquivar" : "reativar";
+  const res = await apiFetch(
+    `${ROTA_DOS_TIPOS}/${encodeURIComponent(id)}/${acao}`,
+    { method: "POST", headers: { "x-csrf-token": await getCsrf() } },
+  );
+  return jsonOrThrow<TipoDocumentoPersonalizadoApi>(res);
+}
+
+export type DecisaoDaRevisao = "aprovar" | "reprovar" | "pedir_correcao";
+
+/** Aprova, reprova ou pede correção do documento aguardando revisão. */
+export async function revisarDocumentoDoColaborador(
+  colaboradorId: string,
+  documentoId: string,
+  decisao: DecisaoDaRevisao,
+  motivo?: string,
+): Promise<DocumentoColaboradorApi> {
+  const res = await apiFetch(
+    `${rotaDosDocumentos(colaboradorId)}/${encodeURIComponent(documentoId)}/revisao`,
+    {
+      method: "POST",
+      headers: { "x-csrf-token": await getCsrf() },
+      body: JSON.stringify(
+        motivo === undefined ? { decisao } : { decisao, motivo },
+      ),
+    },
+  );
+  return jsonOrThrow<DocumentoColaboradorApi>(res);
 }

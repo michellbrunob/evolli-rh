@@ -33,6 +33,28 @@ export const ROTULO_DA_CATEGORIA: Readonly<
   carteira_trabalho: "Carteira de Trabalho",
   certidoes: "Certidões",
   outros: "Outros",
+  // T217 — tipos das listas por vínculo (os mesmos rótulos da API).
+  exame_admissional: "Exame admissional (ASO)",
+  reservista: "Certificado de reservista",
+  comprovante_escolaridade: "Comprovante de escolaridade",
+  titulo_eleitor: "Título de eleitor",
+  foto_3x4: "Foto 3x4",
+  certidao_nascimento_filhos: "Certidão de nascimento dos filhos",
+  vacinacao_filhos: "Carteira de vacinação dos filhos",
+  declaracao_vale_transporte: "Declaração de vale-transporte",
+  certidao_casamento: "Certidão de casamento ou união estável",
+  contrato_prestacao_servicos: "Contrato de prestação de serviços",
+  cartao_cnpj: "Cartão CNPJ",
+  contrato_social: "Contrato social ou certificado MEI",
+  documento_responsavel: "Documento do responsável legal",
+  comprovante_endereco_empresa: "Comprovante de endereço da empresa",
+  certidoes_negativas: "Certidões negativas de débito",
+  inscricao_municipal: "Inscrição municipal",
+  termo_compromisso_estagio: "Termo de compromisso de estágio",
+  comprovante_matricula: "Comprovante de matrícula",
+  historico_escolar: "Histórico escolar",
+  exame_medico: "Exame médico",
+  personalizado: "Tipo da empresa",
 };
 
 /**
@@ -51,12 +73,17 @@ export function principaisEnviados(
   return CATEGORIAS_PRINCIPAIS.filter((c) => comArquivo.has(c)).length;
 }
 
-/** O nome mostrado: o dado em "outros", ou o rótulo da categoria. */
+/**
+ * O nome mostrado: o dado em "outros" (ou o nome do tipo da empresa em
+ * "personalizado", T217), ou o rótulo da categoria.
+ */
 export function rotuloDoDocumento(
   categoria: CategoriaDocumentoColaborador,
   nome: string | null | undefined,
 ): string {
-  return categoria === "outros" && nome ? nome : ROTULO_DA_CATEGORIA[categoria];
+  return (categoria === "outros" || categoria === "personalizado") && nome
+    ? nome
+    : ROTULO_DA_CATEGORIA[categoria];
 }
 
 /** Os estados que a tela mostra — sempre com texto e ícone. */
