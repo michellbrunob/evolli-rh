@@ -7,7 +7,10 @@ import type {
   SituacaoRevisaoDocumento,
 } from "@prisma/client";
 
-/** T217 — quem enviou a versão atual: nome de exibição (ou nulo) e papel. */
+/**
+ * T217 — quem enviou a versão atual: nome (exibição, colaborador ligado ou
+ * e-mail — R1-07) e papel.
+ */
 export interface EnviadoPorDto {
   readonly nome: string | null;
   readonly papel: AccessRole;
@@ -46,10 +49,52 @@ export interface DocumentoColaboradorDto {
   readonly verificadoEm: string | null;
 }
 
-/** Seleção do autor da versão (só o necessário para "Enviado por"). */
+/**
+ * Seleção do autor da versão (só o necessário para "Enviado por"). T217
+ * (R1-07): também o e-mail e o colaborador ligado à conta (a ligação mais
+ * recente; a vigência é conferida na projeção).
+ */
 export const AUTOR_DA_VERSAO = {
-  select: { nomeExibicao: true, role: true },
+  select: {
+    nomeExibicao: true,
+    role: true,
+    email: true,
+    contaColaborador: {
+      orderBy: { vigenciaInicio: "desc" },
+      take: 1,
+      select: { vigenciaFim: true, colaborador: { select: { nome: true } } },
+    },
+  },
 } as const;
+
+/** O autor como a projeção precisa dele (campos novos são opcionais). */
+export interface AutorDaVersao {
+  readonly nomeExibicao: string | null;
+  readonly email?: string | null;
+  readonly contaColaborador?: readonly {
+    readonly vigenciaFim: Date | null;
+    readonly colaborador: { readonly nome: string };
+  }[];
+}
+
+/**
+ * T217 (R1-07) — o nome de quem enviou: o nome de exibição da conta; sem
+ * ele, o nome do colaborador ligado à conta (ligação vigente); sem os dois,
+ * o e-mail da conta. O papel vai sempre junto (no DTO).
+ */
+export function nomeDeQuemEnviou(
+  autor: AutorDaVersao,
+  agora: Date = new Date(),
+): string | null {
+  const exibicao = autor.nomeExibicao?.trim();
+  if (exibicao) return exibicao;
+  const ligacao = autor.contaColaborador?.find(
+    (l) => l.vigenciaFim === null || l.vigenciaFim.getTime() >= agora.getTime(),
+  );
+  const doColaborador = ligacao?.colaborador.nome.trim();
+  if (doColaborador) return doColaborador;
+  return autor.email?.trim() || null;
+}
 
 /**
  * T217 — o documento como a API devolve. O nome livre de "outros" e o nome
@@ -77,10 +122,8 @@ export function projetarDocumento(
     readonly revisao?: SituacaoRevisaoDocumento;
     readonly motivoRevisao?: string | null;
     readonly revisadoEm?: Date | null;
-    readonly enviadaPor?: {
-      readonly nomeExibicao: string | null;
-      readonly role: AccessRole;
-    } | null;
+    readonly enviadaPor?:
+      (AutorDaVersao & { readonly role: AccessRole }) | null;
   },
   opcoes: { readonly mostrarNomes: boolean },
 ): DocumentoColaboradorDto {
@@ -104,7 +147,10 @@ export function projetarDocumento(
     },
     nomeArquivo: opcoes.mostrarNomes ? (versao.nomeOriginal ?? null) : null,
     enviadoPor: versao.enviadaPor
-      ? { nome: versao.enviadaPor.nomeExibicao, papel: versao.enviadaPor.role }
+      ? {
+          nome: nomeDeQuemEnviou(versao.enviadaPor),
+          papel: versao.enviadaPor.role,
+        }
       : null,
     estado: versao.estado,
     formato: versao.formato,

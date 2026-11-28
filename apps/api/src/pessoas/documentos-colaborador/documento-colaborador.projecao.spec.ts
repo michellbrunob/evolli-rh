@@ -1,4 +1,7 @@
-import { projetarDocumento } from "./documento-colaborador.projecao";
+import {
+  nomeDeQuemEnviou,
+  projetarDocumento,
+} from "./documento-colaborador.projecao";
 
 const documento = {
   id: "d1",
@@ -47,13 +50,20 @@ describe("projetarDocumento (T217)", () => {
     expect(dto.enviadoPor).toEqual({ nome: "Ana Souza", papel: "rh" });
   });
 
-  it("conta sem nome de exibição: só o papel", () => {
+  it("R1-07 — conta sem nome de exibição: o e-mail da conta, com o papel", () => {
     const dto = projetarDocumento(
       documento,
-      { ...versao, enviadaPor: { nomeExibicao: null, role: "dp" as const } },
+      {
+        ...versao,
+        enviadaPor: {
+          nomeExibicao: null,
+          role: "dp" as const,
+          email: "dp@empresa.test",
+        },
+      },
       { mostrarNomes: true },
     );
-    expect(dto.enviadoPor).toEqual({ nome: null, papel: "dp" });
+    expect(dto.enviadoPor).toEqual({ nome: "dp@empresa.test", papel: "dp" });
   });
 
   it("versão anterior à T217 (sem nome original): nomeArquivo nulo", () => {
@@ -122,5 +132,70 @@ describe("projetarDocumento (T217)", () => {
       projetarDocumento(documento, comRevisao, { mostrarNomes: false }).revisao
         .motivo,
     ).toBeNull();
+  });
+});
+
+describe("nomeDeQuemEnviou (T217, R1-07)", () => {
+  const agora = new Date("2026-11-28T12:00:00.000Z");
+  const ligacao = (nome: string, vigenciaFim: Date | null = null) => ({
+    vigenciaFim,
+    colaborador: { nome },
+  });
+
+  it("nome de exibição primeiro (sem espaços nas pontas)", () => {
+    expect(
+      nomeDeQuemEnviou(
+        {
+          nomeExibicao: "  Ana Souza ",
+          email: "ana@empresa.test",
+          contaColaborador: [ligacao("Ana Maria Souza")],
+        },
+        agora,
+      ),
+    ).toBe("Ana Souza");
+  });
+
+  it("sem nome de exibição: o nome do colaborador ligado à conta (vigente)", () => {
+    expect(
+      nomeDeQuemEnviou(
+        {
+          nomeExibicao: "   ",
+          email: "ana@empresa.test",
+          contaColaborador: [ligacao("Ana Maria Souza")],
+        },
+        agora,
+      ),
+    ).toBe("Ana Maria Souza");
+    expect(
+      nomeDeQuemEnviou(
+        {
+          nomeExibicao: null,
+          email: "ana@empresa.test",
+          contaColaborador: [
+            ligacao("Ana Maria Souza", new Date("2026-12-31T00:00:00.000Z")),
+          ],
+        },
+        agora,
+      ),
+    ).toBe("Ana Maria Souza");
+  });
+
+  it("ligação encerrada não vale: cai no e-mail", () => {
+    expect(
+      nomeDeQuemEnviou(
+        {
+          nomeExibicao: null,
+          email: "ana@empresa.test",
+          contaColaborador: [
+            ligacao("Ana Maria Souza", new Date("2026-11-01T00:00:00.000Z")),
+          ],
+        },
+        agora,
+      ),
+    ).toBe("ana@empresa.test");
+  });
+
+  it("sem nada (dados antigos sem e-mail no select): nulo", () => {
+    expect(nomeDeQuemEnviou({ nomeExibicao: null }, agora)).toBeNull();
   });
 });
