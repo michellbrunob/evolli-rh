@@ -206,6 +206,19 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
 
   const listar = (cred: Credencial, colaboradorId: string) =>
     agent().get(rota(colaboradorId)).set("Cookie", cred.cookie);
+  // T217 (R1-06) — leitura, remoção e download genéricos.
+  const get = (rotaAlvo: string, cred: Credencial) =>
+    agent().get(rotaAlvo).set("Cookie", cred.cookie);
+  const del = (rotaAlvo: string, cred: Credencial) =>
+    agent()
+      .delete(rotaAlvo)
+      .set("Cookie", cred.cookie)
+      .set("x-csrf-token", cred.csrfToken);
+  const baixar = (
+    cred: Credencial,
+    colaboradorId: string,
+    documentoId: string,
+  ) => get(`${rota(colaboradorId)}/${documentoId}/arquivo`, cred);
 
   async function criarUsuario(
     email: string,
@@ -460,6 +473,12 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
         r.body.itens.map((i: { grupo: string }) => i.grupo),
       );
       expect([...grupos]).toEqual(["lei", "empresa", "se_tiver"]);
+      // R1-05 — exame admissional: na lista da lei, opcional, só o RH anexa.
+      expect(
+        r.body.itens.find(
+          (i: { chave: string }) => i.chave === "exame_admissional",
+        ),
+      ).toMatchObject({ grupo: "lei", exigencia: "opcional", soRh: true });
     });
 
     it.each(["pj", "estagio", "freelancer"] as const)(
@@ -955,6 +974,242 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
           data: { categoria: "personalizado" },
         }),
       ).rejects.toThrow();
+    });
+  });
+
+  describe("T217 (R1-06) — opções do tipo próprio", () => {
+    const enviarAoTipo = (
+      colaboradorId: string,
+      tipoId: string,
+      corpo: Buffer,
+      opcoes: { tipo?: string; extensao?: string; lado?: string } = {},
+    ) => {
+      const req = enviar(rhA, colaboradorId, corpo, {
+        categoria: "personalizado",
+        ...(opcoes.tipo ? { tipo: opcoes.tipo } : {}),
+        ...(opcoes.extensao ? { extensao: opcoes.extensao } : {}),
+      }).set("x-evolli-documento-tipo-personalizado", tipoId);
+      if (opcoes.lado) req.set("x-evolli-documento-lado", opcoes.lado);
+      return req;
+    };
+    const responderTexto = (
+      cred: Credencial,
+      colaboradorId: string,
+      corpo: Record<string, unknown>,
+    ) => post(`${rota(colaboradorId)}/texto`, cred).send(corpo);
+
+    it("cria com resposta, formatos e frente e verso; sem informar, arquivo PDF/JPG/PNG", async () => {
+      const padrao = await criarTipo(rhA);
+      const lista = await get(rotaTipos, rhA).expect(200);
+      expect(
+        lista.body.find((t: { id: string }) => t.id === padrao),
+      ).toMatchObject({
+        resposta: "arquivo",
+        formatos: ["pdf", "jpg", "png"],
+        frenteVerso: false,
+        modelo: null,
+      });
+      const id = await criarTipo(rhA, {
+        formatos: ["png"],
+        frenteVerso: true,
+      });
+      const esperado = (
+        await esperadosDe(rhA, colaboradorA).expect(200)
+      ).body.itens.find(
+        (i: { tipoPersonalizadoId: string | null }) =>
+          i.tipoPersonalizadoId === id,
+      );
+      expect(esperado).toMatchObject({
+        resposta: "arquivo",
+        formatos: ["png"],
+        frenteVerso: true,
+        temModelo: false,
+      });
+      const ruim = await post(rotaTipos, rhA)
+        .send({
+          nome: "Sem formato",
+          grupo: "empresa",
+          vinculos: ["clt"],
+          formatos: [],
+        })
+        .expect(422);
+      expect(ruim.body.erros).toEqual([
+        { campo: "formatos", motivo: "obrigatorio" },
+      ]);
+    });
+
+    it("arquivo fora dos formatos do tipo: 422 documento_formato_nao_aceito_no_tipo", async () => {
+      const id = await criarTipo(rhA, { formatos: ["png"] });
+      const r = await enviarAoTipo(colaboradorA, id, pdf()).expect(422);
+      expect(r.body.codigo).toBe("documento_formato_nao_aceito_no_tipo");
+      await enviarAoTipo(colaboradorA, id, png(), {
+        tipo: "image/png",
+        extensao: "png",
+      }).expect(201);
+    });
+
+    it("frente e verso: um documento por lado; sem lado é 422; o mesmo lado de novo é 409", async () => {
+      const id = await criarTipo(rhA, { frenteVerso: true });
+      const sem = await enviarAoTipo(colaboradorA, id, pdf()).expect(422);
+      expect(sem.body.codigo).toBe("documento_lado_obrigatorio");
+      const frente = await enviarAoTipo(colaboradorA, id, pdf(), {
+        lado: "frente",
+      }).expect(201);
+      expect(frente.body.lado).toBe("frente");
+      const verso = await enviarAoTipo(colaboradorA, id, pdf(), {
+        lado: "verso",
+      }).expect(201);
+      expect(verso.body.lado).toBe("verso");
+      const deNovo = await enviarAoTipo(colaboradorA, id, pdf(), {
+        lado: "frente",
+      }).expect(409);
+      expect(deNovo.body.documentoId).toBe(frente.body.id);
+      // Fora do tipo com frente e verso, o lado não é aceito.
+      const outro = await criarTipo(rhA);
+      const r = await enviarAoTipo(colaboradorA, outro, pdf(), {
+        lado: "frente",
+      }).expect(422);
+      expect(r.body.codigo).toBe("documento_lado_invalido");
+    });
+
+    it("texto: guarda o valor (sem arquivo), a segunda resposta é versão nova; arquivo é recusado", async () => {
+      const id = await criarTipo(rhA, {
+        nome: "Número do cartão do SUS sintético",
+        resposta: "texto",
+      });
+      const arquivo = await enviarAoTipo(colaboradorA, id, pdf()).expect(422);
+      expect(arquivo.body.codigo).toBe("documento_tipo_pede_texto");
+      const vazio = await responderTexto(rhA, colaboradorA, {
+        tipoPersonalizadoId: id,
+        valor: "   ",
+      }).expect(422);
+      expect(vazio.body.codigo).toBe("documento_valor_obrigatorio");
+      const primeiro = await responderTexto(rhA, colaboradorA, {
+        tipoPersonalizadoId: id,
+        valor: " 898 0000 0000 0001 ",
+      }).expect(201);
+      expect(primeiro.body).toMatchObject({
+        resposta: "texto",
+        valor: "898 0000 0000 0001",
+        formato: null,
+        tamanhoBytes: null,
+        versao: 1,
+        estado: "aprovado",
+      });
+      const segundo = await responderTexto(rhA, colaboradorA, {
+        tipoPersonalizadoId: id,
+        valor: "898 0000 0000 0002",
+      }).expect(200);
+      expect(segundo.body.id).toBe(primeiro.body.id);
+      expect(segundo.body.versao).toBe(2);
+      // Sem arquivo para baixar; o valor não vai à trilha nem ao master.
+      await baixar(rhA, colaboradorA, primeiro.body.id).expect(422);
+      const eventos = await prisma.auditEvent.findMany({
+        where: { resourceId: primeiro.body.id },
+      });
+      expect(JSON.stringify(eventos)).not.toContain("898 0000");
+      await post("/v1/auth/contexto/empresa", master)
+        .send({ empresaId: empresaA })
+        .expect(200);
+      const doMaster = await listar(master, colaboradorA).expect(200);
+      expect(
+        doMaster.body.find((d: { id: string }) => d.id === primeiro.body.id)
+          .valor,
+      ).toBeNull();
+      // Tipo de arquivo não recebe texto.
+      const deArquivo = await criarTipo(rhA);
+      const r = await responderTexto(rhA, colaboradorA, {
+        tipoPersonalizadoId: deArquivo,
+        valor: "123",
+      }).expect(422);
+      expect(r.body.codigo).toBe("documento_tipo_pede_arquivo");
+      await responderTexto(master, colaboradorA, {
+        tipoPersonalizadoId: id,
+        valor: "1",
+      }).expect(403);
+    });
+
+    it("arquivo-modelo: PDF aprovado é guardado e baixado; imagem e reprovado são recusados; remover tira", async () => {
+      const id = await criarTipo(rhA);
+      const rotaModelo = `${rotaTipos}/${id}/modelo`;
+      const enviarModelo = (
+        corpo: Buffer,
+        tipo = "application/pdf",
+        ext = "pdf",
+      ) =>
+        post(rotaModelo, rhA)
+          .set("Content-Type", "application/octet-stream")
+          .set("x-evolli-documento-tipo", tipo)
+          .set("x-evolli-documento-extensao", ext)
+          .set(
+            "x-evolli-documento-arquivo",
+            encodeURIComponent("Formulário.pdf"),
+          )
+          .send(corpo);
+      const imagem = await enviarModelo(png(), "image/png", "png").expect(422);
+      expect(imagem.body.codigo).toBe("documento_modelo_formato_invalido");
+      const reprovado = await enviarModelo(
+        pdf(ASSINATURA_DE_TESTE_ANTIVIRUS),
+      ).expect(422);
+      expect(reprovado.body.codigo).toBe(
+        "documento_modelo_reprovado_antivirus",
+      );
+      const corpo = pdf("modelo");
+      const ok = await enviarModelo(corpo).expect(200);
+      expect(ok.body.modelo).toMatchObject({
+        nomeArquivo: "Formulário.pdf",
+        formato: "pdf",
+        tamanhoBytes: corpo.length,
+      });
+      const gravado = await prisma.tipoDocumentoPersonalizado.findUniqueOrThrow(
+        {
+          where: { id },
+        },
+      );
+      expect(gravado.modeloChave).toMatch(
+        /^v1\/empresas\/[0-9a-f-]{36}\/tipos-documento\/[0-9a-f-]{36}\/modelo\/[0-9a-f-]{36}$/,
+      );
+      const baixado = await get(rotaModelo, dpA)
+        .buffer(true)
+        .parse((res, cb) => {
+          const partes: Buffer[] = [];
+          res.on("data", (c: Buffer) => partes.push(c));
+          res.on("end", () => cb(null, Buffer.concat(partes)));
+        })
+        .expect(200);
+      expect(baixado.body).toEqual(corpo);
+      expect(baixado.headers["cache-control"]).toBe("private, no-store");
+      const item = (
+        await esperadosDe(rhA, colaboradorA).expect(200)
+      ).body.itens.find(
+        (i: { tipoPersonalizadoId: string | null }) =>
+          i.tipoPersonalizadoId === id,
+      );
+      expect(item.temModelo).toBe(true);
+      // Outra empresa não vê; o master não envia.
+      await get(rotaModelo, rhB).expect(404);
+      const removido = await del(rotaModelo, rhA).expect(200);
+      expect(removido.body.modelo).toBeNull();
+      expect(armazenamento.objetos.has(gravado.modeloChave!)).toBe(false);
+      await get(rotaModelo, rhA).expect(422);
+    });
+
+    it("virar texto tira o modelo e os lados", async () => {
+      const id = await criarTipo(rhA, { frenteVerso: true });
+      await post(`${rotaTipos}/${id}/modelo`, rhA)
+        .set("Content-Type", "application/octet-stream")
+        .set("x-evolli-documento-tipo", "application/pdf")
+        .set("x-evolli-documento-extensao", "pdf")
+        .send(pdf())
+        .expect(200);
+      const r = await patch(`${rotaTipos}/${id}`, rhA)
+        .send({ resposta: "texto" })
+        .expect(200);
+      expect(r.body).toMatchObject({
+        resposta: "texto",
+        frenteVerso: false,
+        modelo: null,
+      });
     });
   });
 });

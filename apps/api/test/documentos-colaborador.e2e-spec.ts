@@ -174,6 +174,53 @@ describe("T213 — documentos do colaborador (e2e)", () => {
   const rota = (colaboradorId: string) =>
     `/v1/colaboradores/${colaboradorId}/documentos`;
 
+  /**
+   * T217 (R1-01) — cada tipo da lista aceita um documento ativo: sem
+   * categoria informada, o envio usa o próximo tipo ainda não usado por este
+   * colaborador nos testes (o primeiro é o RG).
+   */
+  const TIPOS_DE_ARQUIVO_UNICO = [
+    "rg",
+    "cpf",
+    "comprovante_endereco",
+    "carteira_trabalho",
+    "certidoes",
+    "exame_admissional",
+    "reservista",
+    "comprovante_escolaridade",
+    "titulo_eleitor",
+    "foto_3x4",
+    "certidao_nascimento_filhos",
+    "vacinacao_filhos",
+    "declaracao_vale_transporte",
+    "certidao_casamento",
+    "contrato_prestacao_servicos",
+    "cartao_cnpj",
+    "contrato_social",
+    "documento_responsavel",
+    "comprovante_endereco_empresa",
+    "certidoes_negativas",
+    "inscricao_municipal",
+    "termo_compromisso_estagio",
+    "comprovante_matricula",
+    "historico_escolar",
+    "exame_medico",
+  ];
+  const usados = new Map<string, Set<string>>();
+  function categoriaDoEnvio(
+    colaboradorId: string,
+    pedida: string | undefined,
+  ): string {
+    const doColaborador = usados.get(colaboradorId) ?? new Set<string>();
+    usados.set(colaboradorId, doColaborador);
+    const categoria =
+      pedida ??
+      TIPOS_DE_ARQUIVO_UNICO.find((c) => !doColaborador.has(c)) ??
+      "rg";
+    doColaborador.add(categoria);
+    return categoria;
+  }
+
   function enviar(
     cred: Credencial,
     colaboradorId: string,
@@ -191,7 +238,10 @@ describe("T213 — documentos do colaborador (e2e)", () => {
   ) {
     const req = post(rota(colaboradorId), cred)
       .set("Content-Type", opcoes.contentType ?? "application/octet-stream")
-      .set("x-evolli-documento-categoria", opcoes.categoria ?? "rg")
+      .set(
+        "x-evolli-documento-categoria",
+        categoriaDoEnvio(colaboradorId, opcoes.categoria),
+      )
       .set("x-evolli-documento-tipo", opcoes.tipo ?? "application/pdf")
       .set("x-evolli-documento-extensao", opcoes.extensao ?? "pdf");
     if (opcoes.nome !== undefined) {
@@ -436,7 +486,8 @@ describe("T213 — documentos do colaborador (e2e)", () => {
         categoria: "rg",
         nome: null,
         nomeArquivo: null,
-        enviadoPor: { nome: null, papel: "rh" },
+        // R1-07 — sem nome de exibição: o e-mail da conta, com o papel.
+        enviadoPor: { nome: "rh.doca@example.test", papel: "rh" },
         estado: "aprovado",
         formato: "pdf",
         tamanhoBytes: corpo.length,
@@ -451,13 +502,17 @@ describe("T213 — documentos do colaborador (e2e)", () => {
           motivo: null,
           revisadoEm: expect.any(String),
         },
+        // T217 (R1-06) — arquivo, sem valor em texto e sem lado.
+        resposta: "arquivo",
+        valor: null,
+        lado: null,
       });
       const versao = await prisma.versaoDocumentoColaborador.findFirstOrThrow({
         where: { documentoId: r.body.id },
       });
       expect(versao.chave).toMatch(CHAVE_DO_OBJETO);
       expect(versao.chave).toContain(empresaA);
-      expect(armazenamento.objetos.get(versao.chave)?.corpo).toEqual(corpo);
+      expect(armazenamento.objetos.get(versao.chave!)?.corpo).toEqual(corpo);
       expect(
         await eventos("pessoas.documento_colaborador.enviado", r.body.id),
       ).toBe(1);
@@ -486,7 +541,10 @@ describe("T213 — documentos do colaborador (e2e)", () => {
         arquivo: "C:\\pasta\\Certidão de nascimento.pdf",
       }).expect(201);
       expect(r.body.nomeArquivo).toBe("Certidão de nascimento.pdf");
-      expect(r.body.enviadoPor).toEqual({ nome: null, papel: "dp" });
+      expect(r.body.enviadoPor).toEqual({
+        nome: "dp.doca@example.test",
+        papel: "dp",
+      });
       const versao = await prisma.versaoDocumentoColaborador.findFirstOrThrow({
         where: { documentoId: r.body.id },
       });
@@ -494,7 +552,10 @@ describe("T213 — documentos do colaborador (e2e)", () => {
       const lista = await listar(rhA, colaboradorA).expect(200);
       const item = lista.body.find((d: { id: string }) => d.id === r.body.id);
       expect(item.nomeArquivo).toBe("Certidão de nascimento.pdf");
-      expect(item.enviadoPor).toEqual({ nome: null, papel: "dp" });
+      expect(item.enviadoPor).toEqual({
+        nome: "dp.doca@example.test",
+        papel: "dp",
+      });
     });
 
     it("T217 — aceita DOCX e WebP conferidos pelo conteúdo; DOCX com macro é recusado", async () => {
@@ -591,6 +652,10 @@ describe("T213 — documentos do colaborador (e2e)", () => {
             "tipoPersonalizadoId",
             "origem",
             "revisao",
+            // T217 (R1-06) — resposta, valor em texto e lado.
+            "resposta",
+            "valor",
+            "lado",
           ].sort(),
         );
       }
@@ -624,7 +689,10 @@ describe("T213 — documentos do colaborador (e2e)", () => {
       expect(item.nome).toBeNull();
       // T217 — sem o nome do arquivo, mas com quem enviou.
       expect(item.nomeArquivo).toBeNull();
-      expect(item.enviadoPor).toEqual({ nome: null, papel: "rh" });
+      expect(item.enviadoPor).toEqual({
+        nome: "rh.doca@example.test",
+        papel: "rh",
+      });
     });
 
     it("nunca baixa nem escreve", async () => {
@@ -645,8 +713,9 @@ describe("T213 — documentos do colaborador (e2e)", () => {
       "admin_tecnico",
     ])("%s não lista, não envia e não baixa (403)", async (papel) => {
       const cred = negados.get(papel)!;
+      // Removido no fim de cada caso: o tipo fica livre para o próximo.
       const { body } = await enviar(rhA, colaboradorA, pdf(), {
-        categoria: "certidoes",
+        categoria: "inscricao_municipal",
       }).expect(201);
       await listar(cred, colaboradorA).expect(403);
       await enviar(cred, colaboradorA, pdf()).expect(403);
@@ -691,7 +760,7 @@ describe("T213 — documentos do colaborador (e2e)", () => {
         orderBy: { numero: "asc" },
       });
       expect(versoes.map((v) => v.numero)).toEqual([1, 2]);
-      expect(armazenamento.objetos.has(versoes[0]!.chave)).toBe(true);
+      expect(armazenamento.objetos.has(versoes[0]!.chave!)).toBe(true);
       expect(
         (await baixar(dpA, colaboradorA2, body.id).expect(200)).body,
       ).toEqual(nova);
@@ -712,7 +781,7 @@ describe("T213 — documentos do colaborador (e2e)", () => {
       );
       await baixar(rhA, colaboradorA2, body.id).expect(404);
       await remover(rhA, colaboradorA2, body.id).expect(404);
-      expect(armazenamento.objetos.has(versao.chave)).toBe(true);
+      expect(armazenamento.objetos.has(versao.chave!)).toBe(true);
       const linha = await prisma.documentoColaborador.findUniqueOrThrow({
         where: { id: body.id },
       });
@@ -1021,20 +1090,22 @@ describe("T213 — documentos do colaborador (e2e)", () => {
       );
     });
 
-    it("até 5 por categoria: o 6º é recusado", async () => {
+    it("até 5 em Outros: o 6º é recusado", async () => {
       for (let i = 0; i < 5; i += 1) {
         await enviar(rhA, colaboradorLimite, pdf(), {
-          categoria: "certidoes",
+          categoria: "outros",
+          nome: `Anexo sintético ${i}`,
         }).expect(201);
       }
       const r = await enviar(rhA, colaboradorLimite, pdf(), {
-        categoria: "certidoes",
+        categoria: "outros",
+        nome: "Anexo sintético 6",
       }).expect(422);
       expect(r.body.codigo).toBe("documento_limite_categoria");
     });
 
     it("até 30 por colaborador: o 31º é recusado", async () => {
-      // Já há 5 (certidões); mais 25 direto no banco chegam a 30.
+      // Já há 5 (Outros); mais 25 direto no banco chegam a 30.
       const autor = await prisma.accessUser.findFirstOrThrow({
         where: { email: "rh.doca@example.test" },
       });
@@ -1052,18 +1123,118 @@ describe("T213 — documentos do colaborador (e2e)", () => {
     });
   });
 
+  describe("T217 (R1-01) — um documento ativo por tipo", () => {
+    let colaboradorUnico: string;
+
+    beforeAll(async () => {
+      const dep = await prisma.departamento.findFirstOrThrow({
+        where: { empresaId: empresaA, codigo: "DDA" },
+      });
+      colaboradorUnico = await admitir(
+        rhA,
+        "Pessoa Documento Unico",
+        empresaA,
+        dep.id,
+      );
+    });
+
+    it("o 2º envio do mesmo tipo é 409 com o id do documento existente; nada é gravado", async () => {
+      const primeiro = await enviar(rhA, colaboradorUnico, pdf(), {
+        categoria: "cpf",
+      }).expect(201);
+      const documentos = await prisma.documentoColaborador.count();
+      const objetos = armazenamento.objetos.size;
+      const r = await enviar(rhA, colaboradorUnico, pdf("outro"), {
+        categoria: "cpf",
+      }).expect(409);
+      expect(r.body.codigo).toBe("documento_tipo_ja_enviado");
+      expect(r.body.documentoId).toBe(primeiro.body.id);
+      expect(await prisma.documentoColaborador.count()).toBe(documentos);
+      expect(armazenamento.objetos.size).toBe(objetos);
+      // O caminho certo: versão nova do mesmo documento.
+      const troca = await trocar(
+        rhA,
+        colaboradorUnico,
+        primeiro.body.id,
+        pdf("outro"),
+      ).expect(201);
+      expect(troca.body.id).toBe(primeiro.body.id);
+      expect(troca.body.versao).toBe(2);
+    });
+
+    it("depois de remover, o tipo fica livre de novo", async () => {
+      const r = await enviar(rhA, colaboradorUnico, pdf(), {
+        categoria: "titulo_eleitor",
+      }).expect(201);
+      await remover(rhA, colaboradorUnico, r.body.id).expect(204);
+      await enviar(rhA, colaboradorUnico, pdf(), {
+        categoria: "titulo_eleitor",
+      }).expect(201);
+    });
+
+    it("Outros continua aceitando vários (cada um com seu nome)", async () => {
+      for (const nome of ["Anexo A", "Anexo B"]) {
+        await enviar(rhA, colaboradorUnico, pdf(), {
+          categoria: "outros",
+          nome,
+        }).expect(201);
+      }
+    });
+
+    it("dois envios simultâneos do mesmo tipo: um entra, o outro é 409", async () => {
+      const [a, b] = await Promise.all([
+        enviar(rhA, colaboradorUnico, pdf("a"), { categoria: "foto_3x4" }),
+        enviar(rhA, colaboradorUnico, pdf("b"), { categoria: "foto_3x4" }),
+      ]);
+      expect([a.status, b.status].sort()).toEqual([201, 409]);
+      expect(
+        await prisma.documentoColaborador.count({
+          where: {
+            colaboradorId: colaboradorUnico,
+            categoria: "foto_3x4",
+            removidoEm: null,
+          },
+        }),
+      ).toBe(1);
+    });
+  });
+
+  describe("T217 (R1-07) — Enviado por", () => {
+    it("com nome de exibição, ele aparece com o papel", async () => {
+      await prisma.accessUser.update({
+        where: { email: "dp.doca@example.test" },
+        data: { nomeExibicao: "Dora Pessoal" },
+      });
+      try {
+        const r = await enviar(dpA, colaboradorA2, pdf(), {
+          categoria: "outros",
+          nome: "Recibo sintético",
+        }).expect(201);
+        expect(r.body.enviadoPor).toEqual({
+          nome: "Dora Pessoal",
+          papel: "dp",
+        });
+      } finally {
+        await prisma.accessUser.update({
+          where: { email: "dp.doca@example.test" },
+          data: { nomeExibicao: null },
+        });
+      }
+    });
+  });
+
   describe("idempotência", () => {
     it("mesma chave e mesmo arquivo: devolve o mesmo documento, sem criar outro", async () => {
       const chave = randomUUID();
       const corpo = pdf();
       const primeiro = await enviar(rhA, colaboradorA2, corpo, {
-        categoria: "cpf",
+        categoria: "exame_medico",
         chave,
       }).expect(201);
       const documentos = await prisma.documentoColaborador.count();
       const objetos = armazenamento.objetos.size;
       const segundo = await enviar(rhA, colaboradorA2, corpo, {
-        categoria: "cpf",
+        categoria: "exame_medico",
         chave,
       }).expect(200);
       expect(segundo.headers["idempotent-replayed"]).toBe("true");
@@ -1227,7 +1398,7 @@ describe("T213 — documentos do colaborador (e2e)", () => {
       expect(todos.length).toBeGreaterThanOrEqual(2);
       const texto = JSON.stringify(todos);
       expect(texto).not.toContain("Nome Sintético Secreto");
-      expect(texto).not.toContain(versao.chave);
+      expect(texto).not.toContain(versao.chave!);
       expect(texto).not.toContain(versao.hashSha256);
       expect(texto).not.toContain("outros");
     });
