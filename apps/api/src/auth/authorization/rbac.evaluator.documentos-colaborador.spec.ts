@@ -15,7 +15,10 @@ const B = "empresa-b";
 const pode = (
   role: AccessRole,
   companyId: string | null,
-  resource: "documento_colaborador" | "conteudo_documento_colaborador",
+  resource:
+    | "documento_colaborador"
+    | "conteudo_documento_colaborador"
+    | "tipo_documento_personalizado",
   action: AuthorizationAction,
   targetCompanyId?: string | null,
 ) =>
@@ -108,5 +111,32 @@ describe("RBAC — documentos do colaborador (T213)", () => {
         expect(pode(role, A, resource, action, A)).toBe(false);
       }
     }
+  });
+});
+
+describe("RBAC — tipos de documento próprios da empresa (T217)", () => {
+  const T = "tipo_documento_personalizado" as const;
+  it.each(["rh", "dp"] as const)(
+    "%s: lê, cria e altera só na própria empresa",
+    (role) => {
+      for (const action of ["read", "create", "alter"] as const) {
+        expect(pode(role, A, T, action)).toBe(true);
+        expect(pode(role, A, T, action, A)).toBe(true);
+        expect(pode(role, A, T, action, B)).toBe(false);
+        expect(pode(role, null, T, action)).toBe(false);
+      }
+    },
+  );
+
+  it("master_tecnico: só lê, e só com empresa ativa", () => {
+    expect(pode("master_tecnico", A, T, "read", A)).toBe(true);
+    expect(pode("master_tecnico", null, T, "read", A)).toBe(false);
+    expect(pode("master_tecnico", A, T, "read", B)).toBe(false);
+    expect(pode("master_tecnico", A, T, "create", A)).toBe(false);
+    expect(pode("master_tecnico", A, T, "alter", A)).toBe(false);
+  });
+
+  it("nenhuma ação além de ler, criar e alterar", () => {
+    expect(pode("rh", A, T, "delete" as AuthorizationAction, A)).toBe(false);
   });
 });

@@ -65,6 +65,8 @@ import { ARMAZENAMENTO_DE_FOTOS } from "./foto-colaborador/armazenamento-de-obje
 import { escolherArmazenamentoDeFotos } from "./foto-colaborador/escolher-armazenamento";
 import { DocumentoColaboradorController } from "./documentos-colaborador/documento-colaborador.controller";
 import { DocumentoColaboradorService } from "./documentos-colaborador/documento-colaborador.service";
+import { TipoDocumentoPersonalizadoController } from "./documentos-colaborador/tipo-documento-personalizado.controller";
+import { TipoDocumentoPersonalizadoService } from "./documentos-colaborador/tipo-documento-personalizado.service";
 import {
   ARMAZENAMENTO_DE_DOCUMENTOS,
   escolherArmazenamentoDeDocumentos,
@@ -91,6 +93,7 @@ import {
     FotoColaboradorController,
     // T213 — documentos do colaborador (ADR 0021).
     DocumentoColaboradorController,
+    TipoDocumentoPersonalizadoController,
     // T215 — contrato do vínculo na edição do colaborador.
     ContratoColaboradorController,
     DesativacaoColaboradorController,
@@ -117,6 +120,7 @@ import {
     RascunhoAdmissaoService,
     FotoColaboradorService,
     DocumentoColaboradorService,
+    TipoDocumentoPersonalizadoService,
     ContratoColaboradorService,
     DesativacaoColaboradorService,
     AusenciasService,

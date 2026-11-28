@@ -178,6 +178,11 @@ export type CampoPublico =
   | "encerraEm"
   | "minimoPorGrupo"
   | "respostas"
+  // T217 — tipo de documento próprio da empresa.
+  | "orientacao"
+  | "grupo"
+  | "vinculos"
+  | "obrigatorio"
   | "status"
   // T216 — ampliação: separação por grupo (anônima) e o recorte das análises.
   | "separarPor"
@@ -266,6 +271,13 @@ export type CodigoDeRecusa =
   | "documento_limite_categoria"
   | "documento_limite_colaborador"
   | "documento_nao_disponivel"
+  // T217 — tipo próprio da empresa no envio e revisão do documento.
+  | "documento_tipo_personalizado_indisponivel"
+  | "documento_revisao_indisponivel"
+  | "documento_revisao_sem_verificacao"
+  | "documento_revisao_decisao_invalida"
+  | "documento_revisao_motivo_obrigatorio"
+  | "documento_revisao_motivo_invalido"
   // T215 — anexo da ausência (atestado ou documento).
   | "anexo_arquivo_vazio"
   | "anexo_arquivo_grande_demais"

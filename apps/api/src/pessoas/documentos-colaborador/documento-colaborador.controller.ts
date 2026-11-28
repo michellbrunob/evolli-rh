@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
@@ -13,6 +14,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
+import { Allow } from "class-validator";
 import { AccessUser } from "@prisma/client";
 import type { Request, Response } from "express";
 import { SessionGuard } from "../../auth/session/session.guard";
@@ -50,6 +52,15 @@ export const CABECALHO_EXTENSAO_DO_DOCUMENTO = "x-evolli-documento-extensao";
  * exibição: opcional, saneado e nunca motivo de recusa.
  */
 export const CABECALHO_ARQUIVO_DO_DOCUMENTO = "x-evolli-documento-arquivo";
+/** T217 — em "personalizado", o id do tipo próprio da empresa. */
+export const CABECALHO_TIPO_PERSONALIZADO =
+  "x-evolli-documento-tipo-personalizado";
+
+/** T217 — a decisão da revisão (conferida pelas regras da revisão). */
+export class RevisaoDoDocumentoBody {
+  @Allow() decisao?: unknown;
+  @Allow() motivo?: unknown;
+}
 
 function decodificarNome(bruto: string | undefined): string | undefined {
   if (bruto === undefined) return undefined;
@@ -94,6 +105,23 @@ export class DocumentoColaboradorController {
     });
   }
 
+  @Get("esperados")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("documento_colaborador", "read")
+  @ApiOperation({
+    summary: "Documentos esperados pelo vínculo do colaborador (T217)",
+  })
+  esperados(
+    @Param("colaboradorId", ParseUUIDPipe) colaboradorId: string,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.service.esperados(colaboradorId, {
+      actor,
+      metadata: extractRequestMetadata(req),
+    });
+  }
+
   @Post()
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("documento_colaborador", "create")
@@ -106,6 +134,8 @@ export class DocumentoColaboradorController {
     @Headers(CABECALHO_EXTENSAO_DO_DOCUMENTO) extensao: string | undefined,
     @Headers(CABECALHO_ARQUIVO_DO_DOCUMENTO)
     arquivoOriginal: string | undefined,
+    @Headers(CABECALHO_TIPO_PERSONALIZADO)
+    tipoPersonalizadoId: string | undefined,
     @Headers(CABECALHO_IDEMPOTENCIA) chave: string | undefined,
     @CurrentUser() actor: AccessUser,
     @Req() req: Request,
@@ -118,6 +148,7 @@ export class DocumentoColaboradorController {
       {
         categoria,
         nome: decodificarNome(nome),
+        tipoPersonalizadoId,
         arquivo: {
           bytes,
           tipoDeclarado: tipoDeclarado ?? "",
@@ -172,6 +203,26 @@ export class DocumentoColaboradorController {
     @Req() req: Request,
   ) {
     return this.service.verificarDeNovo(colaboradorId, documentoId, {
+      actor,
+      metadata: extractRequestMetadata(req),
+    });
+  }
+
+  @Post(":documentoId/revisao")
+  @HttpCode(200)
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("documento_colaborador", "alter")
+  @ApiOperation({
+    summary: "Aprova, reprova ou pede correção do documento (T217)",
+  })
+  revisar(
+    @Param("colaboradorId", ParseUUIDPipe) colaboradorId: string,
+    @Param("documentoId", ParseUUIDPipe) documentoId: string,
+    @Body() body: RevisaoDoDocumentoBody,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.service.revisar(colaboradorId, documentoId, body, {
       actor,
       metadata: extractRequestMetadata(req),
     });

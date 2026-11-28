@@ -3,6 +3,8 @@ import type {
   CategoriaDocumentoColaborador,
   EstadoVerificacaoDocumento,
   FormatoDocumentoColaborador,
+  OrigemEnvioDocumento,
+  SituacaoRevisaoDocumento,
 } from "@prisma/client";
 
 /** T217 — quem enviou a versão atual: nome de exibição (ou nulo) e papel. */
@@ -11,11 +13,27 @@ export interface EnviadoPorDto {
   readonly papel: AccessRole;
 }
 
+/** T217 — a revisão humana da versão atual. */
+export interface RevisaoDoDocumentoDto {
+  readonly situacao: SituacaoRevisaoDocumento;
+  /** Só ao reprovar ou pedir correção, e nunca para o `master_tecnico`. */
+  readonly motivo: string | null;
+  readonly revisadoEm: string | null;
+}
+
 export interface DocumentoColaboradorDto {
   readonly id: string;
   readonly categoria: CategoriaDocumentoColaborador;
-  /** Só em "outros", e nunca para o `master_tecnico`. */
+  /**
+   * Em "outros", o nome livre (nunca para o `master_tecnico`); em
+   * "personalizado" (T217), o nome do tipo da empresa.
+   */
   readonly nome: string | null;
+  /** T217 — só em "personalizado". */
+  readonly tipoPersonalizadoId: string | null;
+  /** T217 — de onde veio a versão atual e a revisão dela. */
+  readonly origem: OrigemEnvioDocumento;
+  readonly revisao: RevisaoDoDocumentoDto;
   /** T217 — nome original do arquivo da versão atual (nunca ao `master_tecnico`). */
   readonly nomeArquivo: string | null;
   /** T217 — autor da versão atual (visível a quem lê a lista). */
@@ -44,6 +62,8 @@ export function projetarDocumento(
     readonly id: string;
     readonly categoria: CategoriaDocumentoColaborador;
     readonly nomeOutros: string | null;
+    readonly tipoPersonalizadoId?: string | null;
+    readonly tipoPersonalizado?: { readonly nome: string } | null;
   },
   versao: {
     readonly estado: EstadoVerificacaoDocumento;
@@ -53,6 +73,10 @@ export function projetarDocumento(
     readonly criadoEm: Date;
     readonly verificadoEm: Date | null;
     readonly nomeOriginal?: string | null;
+    readonly origem?: OrigemEnvioDocumento;
+    readonly revisao?: SituacaoRevisaoDocumento;
+    readonly motivoRevisao?: string | null;
+    readonly revisadoEm?: Date | null;
     readonly enviadaPor?: {
       readonly nomeExibicao: string | null;
       readonly role: AccessRole;
@@ -63,7 +87,21 @@ export function projetarDocumento(
   return {
     id: documento.id,
     categoria: documento.categoria,
-    nome: opcoes.mostrarNomes ? documento.nomeOutros : null,
+    // O nome do tipo próprio é do catálogo da empresa (não é dado pessoal):
+    // sai para todos que veem a lista.
+    nome:
+      documento.categoria === "personalizado"
+        ? (documento.tipoPersonalizado?.nome ?? null)
+        : opcoes.mostrarNomes
+          ? documento.nomeOutros
+          : null,
+    tipoPersonalizadoId: documento.tipoPersonalizadoId ?? null,
+    origem: versao.origem ?? "rh",
+    revisao: {
+      situacao: versao.revisao ?? "aprovado",
+      motivo: opcoes.mostrarNomes ? (versao.motivoRevisao ?? null) : null,
+      revisadoEm: versao.revisadoEm?.toISOString() ?? null,
+    },
     nomeArquivo: opcoes.mostrarNomes ? (versao.nomeOriginal ?? null) : null,
     enviadoPor: versao.enviadaPor
       ? { nome: versao.enviadaPor.nomeExibicao, papel: versao.enviadaPor.role }
