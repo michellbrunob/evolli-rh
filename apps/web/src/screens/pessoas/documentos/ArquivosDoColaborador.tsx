@@ -36,6 +36,8 @@ import {
   conferirArquivoEscolhido,
   conferirNomeDeOutros,
   consumirFocoNoDocumento,
+  descricaoDoArquivo,
+  temArquivo,
   falhaDaAcao,
   novaChaveDeEnvio,
   podeVerNoNavegador,
@@ -515,13 +517,14 @@ export function ArquivosDoColaborador({
             // T217 — o nome original e o dia do envio; sem nome (envio
             // anterior), o formato, o dia e o tamanho.
             nome={
-              documento.nomeArquivo ??
-              `${documento.formato.toUpperCase()} · ${dataCurta(documento.enviadoEm)}`
+              documento.nomeArquivo || !temArquivo(documento)
+                ? descricaoDoArquivo(documento)
+                : `${descricaoDoArquivo(documento).split(" · ")[0]} · ${dataCurta(documento.enviadoEm)}`
             }
             tamanho={
-              documento.nomeArquivo
+              documento.nomeArquivo || !temArquivo(documento)
                 ? `Enviado em ${dataCurta(documento.enviadoEm)}`
-                : tamanhoLegivel(documento.tamanhoBytes)
+                : tamanhoLegivel(documento.tamanhoBytes ?? 0)
             }
             estado={
               ocupado === documento.id ? (
@@ -556,7 +559,7 @@ export function ArquivosDoColaborador({
                   <IconeVer />
                 </button>
               ) : null}
-              {aprovado ? (
+              {aprovado && temArquivo(documento) ? (
                 <button
                   type="button"
                   className="documentos__botao-icone"
@@ -819,6 +822,7 @@ export function ArquivosDoColaborador({
             aberto={enviandoVarios}
             colaboradorId={colaboradorId}
             itens={itens}
+            documentos={documentos ?? []}
             onFechar={() => setEnviandoVarios(false)}
             onEnviados={(quantos) => {
               setAviso(
@@ -900,9 +904,7 @@ export function ArquivosDoColaborador({
           removendo
             ? {
                 tipo: rotuloDoDocumento(removendo.categoria, removendo.nome),
-                arquivo:
-                  removendo.nomeArquivo ??
-                  `${removendo.formato.toUpperCase()} · ${tamanhoLegivel(removendo.tamanhoBytes)}`,
+                arquivo: descricaoDoArquivo(removendo),
               }
             : null
         }

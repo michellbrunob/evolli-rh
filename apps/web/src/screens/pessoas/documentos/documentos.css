@@ -404,10 +404,13 @@
 }
 
 .documentos__lote-item > select,
+.documentos__lote-item > .documentos__lote-nome,
 .documentos__lote-item > .documentos__lote-estado {
   grid-column: 1 / -1;
 }
 
+/* T217 (R1-11) — o rodapé como o dos outros painéis: a contagem à esquerda
+   e os botões sempre à direita (também quando a linha quebra). */
 .documentos__rodape-lote {
   display: flex;
   flex-wrap: wrap;
@@ -415,6 +418,10 @@
   justify-content: space-between;
   gap: var(--space-sm);
   width: 100%;
+}
+
+.documentos__rodape-lote > .evolli-form-actions {
+  margin-left: auto;
 }
 
 /* Tipos da empresa: lista e formulário. */

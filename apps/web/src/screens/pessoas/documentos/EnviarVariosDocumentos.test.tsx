@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ApiError,
   enviarDocumentoDoColaborador,
+  trocarDocumentoDoColaborador,
   type DocumentoColaboradorApi,
   type DocumentoEsperadoApi,
 } from "../../../api/colaboradoresClient";
@@ -22,6 +23,7 @@ import { EnviarVariosDocumentos } from "./EnviarVariosDocumentos";
 vi.mock("../../../api/colaboradoresClient", async (original) => ({
   ...(await original<typeof import("../../../api/colaboradoresClient")>()),
   enviarDocumentoDoColaborador: vi.fn(),
+  trocarDocumentoDoColaborador: vi.fn(),
 }));
 
 const COLABORADOR = "33333333-3333-3333-3333-333333333333";
@@ -68,12 +70,20 @@ const gravado = (id: string): DocumentoColaboradorApi => ({
   verificadoEm: "2026-11-28T12:00:01.000Z",
 });
 
-function montar(onEnviados = vi.fn(), onFechar = vi.fn()) {
+function montar(
+  onEnviados = vi.fn(),
+  onFechar = vi.fn(),
+  extra: {
+    itens?: readonly DocumentoEsperadoApi[];
+    documentos?: readonly DocumentoColaboradorApi[];
+  } = {},
+) {
   render(
     <EnviarVariosDocumentos
       aberto
       colaboradorId={COLABORADOR}
-      itens={ITENS}
+      itens={extra.itens ?? ITENS}
+      documentos={extra.documentos ?? []}
       onFechar={onFechar}
       onEnviados={onEnviados}
     />,
@@ -181,9 +191,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
 
   it("falha de um não impede os outros: o que falhou fica com o motivo e pode ir de novo com a mesma chave", async () => {
     vi.mocked(enviarDocumentoDoColaborador)
-      .mockRejectedValueOnce(
-        new ApiError(422, "x", { codigo: "documento_formato_invalido" }),
-      )
+      .mockRejectedValueOnce(new ApiError(503, "x"))
       .mockResolvedValueOnce(gravado("b"))
       .mockResolvedValueOnce(gravado("a"));
     const { onEnviados, onFechar } = montar();
@@ -192,9 +200,7 @@ describe("EnviarVariosDocumentos (T217)", () => {
     await waitFor(() => expect(onEnviados).toHaveBeenCalledWith(1));
     expect(onFechar).not.toHaveBeenCalled();
     expect(screen.getByText("Recebido")).toBeInTheDocument();
-    expect(
-      screen.getByText(/não corresponde a um PDF, DOC, DOCX, JPG, PNG ou WebP/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Tentar de novo é seguro/)).toBeInTheDocument();
     expect(screen.getByText("1 arquivo")).toBeInTheDocument();
     const primeiraChave = vi.mocked(enviarDocumentoDoColaborador).mock
       .calls[0]![1].chaveIdempotencia;
@@ -257,5 +263,154 @@ describe("EnviarVariosDocumentos (T217)", () => {
         screen.getByRole("list", { name: "Arquivos escolhidos" }),
       ).getByText("Comprovante Água Março.pdf"),
     ).toBeInTheDocument();
+  });
+
+  describe("1ª revisão (R1-01, R1-11)", () => {
+    const RG_ATUAL: DocumentoColaboradorApi = {
+      ...gravado("rg-atual"),
+      categoria: "rg",
+    };
+
+    it("R1-01: tipo que já tem documento: avisa que substitui e envia como versão nova", async () => {
+      vi.mocked(trocarDocumentoDoColaborador).mockResolvedValue(
+        gravado("rg-atual"),
+      );
+      const { onEnviados } = montar(vi.fn(), vi.fn(), {
+        documentos: [RG_ATUAL],
+      });
+      escolher(pdf("rg.pdf"));
+      expect(screen.getByText(/substitui o arquivo atual/)).toBeInTheDocument();
+      fireEvent.click(botaoEnviar());
+      await waitFor(() => expect(onEnviados).toHaveBeenCalledWith(1));
+      expect(trocarDocumentoDoColaborador).toHaveBeenCalledWith(
+        COLABORADOR,
+        "rg-atual",
+        expect.any(File),
+        expect.any(String),
+      );
+      expect(enviarDocumentoDoColaborador).not.toHaveBeenCalled();
+    });
+
+    it("R1-01: se o tipo ganhou documento no meio do caminho (409), vira versão nova dele", async () => {
+      vi.mocked(enviarDocumentoDoColaborador).mockRejectedValueOnce(
+        new ApiError(409, "x", {
+          codigo: "documento_tipo_ja_enviado",
+          documentoId: "rg-novo",
+        }),
+      );
+      vi.mocked(trocarDocumentoDoColaborador).mockResolvedValue(
+        gravado("rg-novo"),
+      );
+      const { onEnviados } = montar();
+      escolher(pdf("rg.pdf"));
+      fireEvent.click(botaoEnviar());
+      await waitFor(() => expect(onEnviados).toHaveBeenCalledWith(1));
+      const [, documentoId, , chave] = vi.mocked(trocarDocumentoDoColaborador)
+        .mock.calls[0]!;
+      expect(documentoId).toBe("rg-novo");
+      expect(chave).toBe(
+        vi.mocked(enviarDocumentoDoColaborador).mock.calls[0]![1]
+          .chaveIdempotencia,
+      );
+    });
+
+    it("R1-01: dois arquivos do lote para o mesmo tipo: o segundo é problema", () => {
+      montar();
+      escolher(pdf("rg.pdf"), pdf("rg verso.pdf"));
+      expect(
+        screen.getByText("Outro arquivo da lista já vai para este documento."),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("2 arquivos · 1 com problema"),
+      ).toBeInTheDocument();
+      expect(botaoEnviar()).toBeDisabled();
+    });
+
+    it("R1-11: recusa definitiva vira problema do arquivo, fora do Enviar N; trocar o tipo limpa", async () => {
+      vi.mocked(enviarDocumentoDoColaborador)
+        .mockRejectedValueOnce(
+          new ApiError(422, "x", { codigo: "documento_formato_invalido" }),
+        )
+        .mockResolvedValueOnce(gravado("b"));
+      const { onEnviados, onFechar } = montar();
+      escolher(pdf("rg.pdf"), pdf("cpf.pdf"));
+      fireEvent.click(botaoEnviar());
+      await waitFor(() => expect(onEnviados).toHaveBeenCalledWith(1));
+      expect(onFechar).not.toHaveBeenCalled();
+      expect(
+        screen.getByText(
+          /não corresponde a um PDF, DOC, DOCX, JPG, PNG ou WebP/,
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText("1 arquivo · 1 com problema"),
+      ).toBeInTheDocument();
+      expect(botaoEnviar()).toBeDisabled();
+      expect(botaoEnviar()).toHaveTextContent(/^Enviar$/);
+      fireEvent.change(seletorDe("rg.pdf"), {
+        target: { value: "foto_3x4" },
+      });
+      expect(screen.getByText("1 arquivo")).toBeInTheDocument();
+      expect(botaoEnviar()).toHaveTextContent("Enviar 1");
+    });
+
+    it("R1-11: Outro documento pede um nome e sobe em Outros com ele", async () => {
+      vi.mocked(enviarDocumentoDoColaborador).mockResolvedValue(gravado("o"));
+      const { onEnviados } = montar();
+      escolher(pdf("scan.pdf"));
+      fireEvent.change(seletorDe("scan.pdf"), { target: { value: "outros" } });
+      expect(screen.getByText("1 arquivo · 1 sem tipo")).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Nome do documento scan.pdf"), {
+        target: { value: "  Termo de uso de EPI " },
+      });
+      expect(botaoEnviar()).toHaveTextContent("Enviar 1");
+      fireEvent.click(botaoEnviar());
+      await waitFor(() => expect(onEnviados).toHaveBeenCalledWith(1));
+      expect(
+        vi.mocked(enviarDocumentoDoColaborador).mock.calls[0]![1],
+      ).toMatchObject({ categoria: "outros", nome: "Termo de uso de EPI" });
+    });
+
+    it("R1-06: tipo de texto fica fora; frente e verso tem uma opção por lado; formato do tipo é conferido", async () => {
+      vi.mocked(enviarDocumentoDoColaborador).mockResolvedValue(gravado("f"));
+      const itens = [
+        ...ITENS,
+        item("personalizado:sus", "Cartão do SUS", { resposta: "texto" }),
+        item("personalizado:crm", "Carteira do conselho", {
+          frenteVerso: true,
+          formatos: ["png"],
+        }),
+      ];
+      const { onEnviados } = montar(vi.fn(), vi.fn(), { itens });
+      escolher(pdf("conselho.pdf"));
+      const opcoes = Array.from(
+        seletorDe("conselho.pdf").querySelectorAll("option"),
+      ).map((o) => o.textContent);
+      expect(opcoes).not.toContain("Cartão do SUS");
+      expect(opcoes).toContain("Carteira do conselho — frente");
+      expect(opcoes).toContain("Carteira do conselho — verso");
+      fireEvent.change(seletorDe("conselho.pdf"), {
+        target: { value: "personalizado:crm#verso" },
+      });
+      expect(
+        screen.getByText("Carteira do conselho aceita só PNG."),
+      ).toBeInTheDocument();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Tirar conselho.pdf" }),
+      );
+      escolher(new File(["x"], "conselho.png", { type: "image/png" }));
+      fireEvent.change(seletorDe("conselho.png"), {
+        target: { value: "personalizado:crm#verso" },
+      });
+      fireEvent.click(botaoEnviar());
+      await waitFor(() => expect(onEnviados).toHaveBeenCalledWith(1));
+      expect(
+        vi.mocked(enviarDocumentoDoColaborador).mock.calls[0]![1],
+      ).toMatchObject({
+        categoria: "personalizado",
+        tipoPersonalizadoId: "crm",
+        lado: "verso",
+      });
+    });
   });
 });

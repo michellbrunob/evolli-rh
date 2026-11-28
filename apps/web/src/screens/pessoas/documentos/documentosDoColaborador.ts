@@ -150,11 +150,37 @@ const extensaoDe = (nome: string) => {
   return ponto === -1 ? "" : nome.slice(ponto + 1).toLowerCase();
 };
 
-/** T217 — PDF e imagens abrem numa aba nova; DOC e DOCX só são baixados. */
+/**
+ * T217 — PDF e imagens abrem numa aba nova; DOC e DOCX só são baixados.
+ * R1-06: resposta em texto (sem formato) não tem arquivo.
+ */
 export function podeVerNoNavegador(
-  formato: FormatoDocumentoColaborador,
+  formato: FormatoDocumentoColaborador | null,
 ): boolean {
-  return formato !== "doc" && formato !== "docx";
+  return formato !== null && formato !== "doc" && formato !== "docx";
+}
+
+/** T217 (R1-06) — o documento tem arquivo (a resposta em texto não tem). */
+export const temArquivo = (d: {
+  readonly formato: FormatoDocumentoColaborador | null;
+}): boolean => d.formato !== null;
+
+/**
+ * T217 — como o arquivo aparece: o nome original; sem ele, formato e
+ * tamanho. R1-06: a resposta em texto mostra o valor (ou "Resposta em
+ * texto" para quem não vê o valor).
+ */
+export function descricaoDoArquivo(d: {
+  readonly nomeArquivo?: string | null;
+  readonly formato: FormatoDocumentoColaborador | null;
+  readonly tamanhoBytes: number | null;
+  readonly valor?: string | null;
+}): string {
+  if (d.formato === null) return d.valor ?? "Resposta em texto";
+  return (
+    d.nomeArquivo ??
+    `${d.formato.toUpperCase()} · ${tamanhoLegivel(d.tamanhoBytes ?? 0)}`
+  );
 }
 
 /** Erro de orientação do arquivo escolhido, ou `null` se pode seguir. */

@@ -24,6 +24,7 @@ import {
 import { baixarArquivo } from "../../dashboard/exportacao";
 import {
   ROTULO_DO_ESTADO,
+  descricaoDoArquivo,
   falhaDaAcao,
   ordenarPorEnvio,
   pedirFocoNoDocumento,
@@ -31,7 +32,7 @@ import {
   quemEnviou,
   resumoDosDocumentos,
   rotuloDoDocumento,
-  tamanhoLegivel,
+  temArquivo,
 } from "./documentosDoColaborador";
 import {
   JanelaDeRemover,
@@ -80,10 +81,8 @@ type Carga =
 const nomeDoTipo = (d: DocumentoColaboradorApi) =>
   rotuloDoDocumento(d.categoria, d.nome);
 
-/** O nome original; sem ele (envio antigo ou só leitura), formato e tamanho. */
-const nomeDoArquivo = (d: DocumentoColaboradorApi) =>
-  d.nomeArquivo ??
-  `${d.formato.toUpperCase()} · ${tamanhoLegivel(d.tamanhoBytes)}`;
+/** O nome original; sem ele, formato e tamanho; em texto, o valor (R1-06). */
+const nomeDoArquivo = (d: DocumentoColaboradorApi) => descricaoDoArquivo(d);
 
 const COLUNAS = ["Documento", "Enviado por", "Data de envio"] as const;
 
@@ -337,7 +336,7 @@ export function TabelaDeDocumentosDaFicha({
                   <IconeVer tamanho={18} />
                 </button>
               ) : null}
-              {aprovado ? (
+              {aprovado && temArquivo(documento) ? (
                 <button
                   type="button"
                   className="tabela-documentos__botao"

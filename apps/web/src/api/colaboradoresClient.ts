@@ -419,6 +419,8 @@ export class ApiError extends Error {
   readonly erros?: readonly ErroDeCampoApi[];
   /** T179 — código estável da recusa, quando o servidor o informa. */
   readonly codigo?: string;
+  /** T217 (R1-01) — no 409 `documento_tipo_ja_enviado`: o documento que já existe. */
+  readonly documentoId?: string;
 
   /**
    * `corpo` é o corpo JSON do erro, ou nada. Só `erros` (lista de
@@ -434,10 +436,12 @@ export class ApiError extends Error {
     super(message);
     this.name = "ApiError";
     if (typeof corpo === "object" && corpo !== null) {
-      const { erros, codigo } = corpo as {
+      const { erros, codigo, documentoId } = corpo as {
         erros?: unknown;
         codigo?: unknown;
+        documentoId?: unknown;
       };
+      if (typeof documentoId === "string") this.documentoId = documentoId;
       if (Array.isArray(erros)) {
         this.erros = erros
           .filter(ehErroDeCampo)
@@ -830,7 +834,13 @@ export type EstadoDocumentoColaborador =
 export type FormatoDocumentoColaborador =
   "pdf" | "jpg" | "png" | "doc" | "docx" | "webp";
 
-/** T217 — quem enviou a versão atual: nome de exibição (ou nulo) e papel. */
+/** T217 (R1-06) — o lado do documento no tipo que pede frente e verso. */
+export type LadoDocumento = "frente" | "verso";
+
+/** T217 (R1-06) — como a pessoa responde ao tipo próprio. */
+export type RespostaTipoDocumento = "arquivo" | "texto";
+
+/** T217 — quem enviou a versão atual: nome (R1-07: exibição, colaborador ou e-mail) e papel. */
 export interface EnviadoPorDocumentoApi {
   readonly nome: string | null;
   readonly papel: string;
@@ -846,11 +856,18 @@ export interface DocumentoColaboradorApi {
   /** T217 — autor da versão atual. */
   readonly enviadoPor?: EnviadoPorDocumentoApi | null;
   readonly estado: EstadoDocumentoColaborador;
-  readonly formato: FormatoDocumentoColaborador;
-  readonly tamanhoBytes: number;
+  /** T217 (R1-06) — nulos quando a resposta é um valor em texto. */
+  readonly formato: FormatoDocumentoColaborador | null;
+  readonly tamanhoBytes: number | null;
   readonly versao: number;
   readonly enviadoEm: string;
   readonly verificadoEm: string | null;
+  /** T217 (R1-06) — "texto" quando a versão é um valor, sem arquivo. */
+  readonly resposta?: "arquivo" | "texto";
+  /** T217 (R1-06) — o valor em texto (nunca para o `master_tecnico`). */
+  readonly valor?: string | null;
+  /** T217 (R1-06) — o lado, no tipo próprio com frente e verso. */
+  readonly lado?: LadoDocumento | null;
   /** T217 — só em "personalizado" (o nome do tipo vem em `nome`). */
   readonly tipoPersonalizadoId?: string | null;
   /** T217 — de onde veio a versão atual e a revisão dela. */
@@ -909,6 +926,8 @@ export function enviarDocumentoDoColaborador(
     readonly nome?: string;
     /** T217 — em "personalizado", o tipo próprio da empresa. */
     readonly tipoPersonalizadoId?: string;
+    /** T217 (R1-06) — o lado, no tipo com frente e verso. */
+    readonly lado?: LadoDocumento;
     readonly arquivo: File;
     readonly chaveIdempotencia: string;
   },
@@ -921,8 +940,26 @@ export function enviarDocumentoDoColaborador(
     ...(pedido.tipoPersonalizadoId
       ? { "x-evolli-documento-tipo-personalizado": pedido.tipoPersonalizadoId }
       : {}),
+    ...(pedido.lado ? { "x-evolli-documento-lado": pedido.lado } : {}),
     "Idempotency-Key": pedido.chaveIdempotencia,
   });
+}
+
+/**
+ * T217 (R1-06) — responde um tipo próprio de texto/número (sem arquivo). O
+ * primeiro valor cria o documento; os seguintes são versões novas dele.
+ */
+export async function responderDocumentoEmTexto(
+  colaboradorId: string,
+  tipoPersonalizadoId: string,
+  valor: string,
+): Promise<DocumentoColaboradorApi> {
+  const res = await apiFetch(`${rotaDosDocumentos(colaboradorId)}/texto`, {
+    method: "POST",
+    headers: { "x-csrf-token": await getCsrf() },
+    body: JSON.stringify({ tipoPersonalizadoId, valor }),
+  });
+  return jsonOrThrow<DocumentoColaboradorApi>(res);
 }
 
 /** Troca o arquivo (versão nova; a anterior fica guardada). */
@@ -1013,6 +1050,14 @@ export interface DocumentoEsperadoApi {
   readonly norma: string | null;
   /** T217 (R1-05) — só o RH anexa (ex.: exame admissional); não vai ao portal. */
   readonly soRh?: boolean;
+  /**
+   * T217 (R1-06) — como responder: arquivo (formatos aceitos; nulo = os do
+   * sistema) ou texto; frente e verso; se o tipo tem arquivo-modelo.
+   */
+  readonly resposta?: RespostaTipoDocumento;
+  readonly formatos?: readonly FormatoDocumentoColaborador[] | null;
+  readonly frenteVerso?: boolean;
+  readonly temModelo?: boolean;
 }
 
 export interface ListaEsperadaApi {
@@ -1046,9 +1091,22 @@ export interface TipoDocumentoPersonalizadoApi {
   readonly grupo: GrupoDocumento;
   readonly vinculos: readonly TipoVinculo[];
   readonly obrigatorio: boolean;
+  /** T217 (R1-06) — como a pessoa responde e o arquivo-modelo. */
+  readonly resposta?: RespostaTipoDocumento;
+  readonly formatos?: readonly FormatoDocumentoColaborador[];
+  readonly frenteVerso?: boolean;
+  readonly modelo?: ModeloDoTipoApi | null;
   readonly arquivado: boolean;
   readonly arquivadoEm: string | null;
   readonly criadoEm: string;
+}
+
+/** T217 (R1-06) — o arquivo-modelo do tipo. */
+export interface ModeloDoTipoApi {
+  readonly nomeArquivo: string | null;
+  readonly formato: FormatoDocumentoColaborador;
+  readonly tamanhoBytes: number;
+  readonly enviadoEm: string;
 }
 
 export interface TipoDocumentoPersonalizadoEntrada {
@@ -1057,6 +1115,9 @@ export interface TipoDocumentoPersonalizadoEntrada {
   readonly grupo: GrupoDocumento;
   readonly vinculos: readonly TipoVinculo[];
   readonly obrigatorio: boolean;
+  readonly resposta?: RespostaTipoDocumento;
+  readonly formatos?: readonly FormatoDocumentoColaborador[];
+  readonly frenteVerso?: boolean;
 }
 
 const ROTA_DOS_TIPOS = "/documentos-colaborador/tipos";
@@ -1093,6 +1154,55 @@ export async function alterarTipoDeDocumento(
     body: JSON.stringify(entrada),
   });
   return jsonOrThrow<TipoDocumentoPersonalizadoApi>(res);
+}
+
+/** T217 (R1-06) — envia (ou troca) o arquivo-modelo do tipo (PDF, DOC ou DOCX). */
+export async function enviarModeloDoTipo(
+  tipoId: string,
+  arquivo: File,
+): Promise<TipoDocumentoPersonalizadoApi> {
+  const enviar = async () =>
+    apiFetch(`${ROTA_DOS_TIPOS}/${encodeURIComponent(tipoId)}/modelo`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/octet-stream",
+        "x-csrf-token": await getCsrf(),
+        "x-evolli-documento-tipo": tipoDoArquivo(arquivo),
+        "x-evolli-documento-extensao": extensaoDoArquivo(arquivo.name),
+        "x-evolli-documento-arquivo": encodeURIComponent(arquivo.name),
+      },
+      body: arquivo,
+    });
+  let res = await enviar();
+  if (res.status === 403 && getCsrfToken() === null) res = await enviar();
+  return jsonOrThrow<TipoDocumentoPersonalizadoApi>(res);
+}
+
+/** T217 (R1-06) — tira o arquivo-modelo do tipo. */
+export async function removerModeloDoTipo(
+  tipoId: string,
+): Promise<TipoDocumentoPersonalizadoApi> {
+  const res = await apiFetch(
+    `${ROTA_DOS_TIPOS}/${encodeURIComponent(tipoId)}/modelo`,
+    { method: "DELETE", headers: { "x-csrf-token": await getCsrf() } },
+  );
+  return jsonOrThrow<TipoDocumentoPersonalizadoApi>(res);
+}
+
+/** T217 (R1-06) — baixa o arquivo-modelo do tipo (rota autenticada). */
+export async function obterModeloDoTipo(
+  tipoId: string,
+): Promise<{ readonly blob: Blob; readonly nome: string }> {
+  const res = await apiFetch(
+    `${ROTA_DOS_TIPOS}/${encodeURIComponent(tipoId)}/modelo`,
+    { headers: { Accept: "*/*" } },
+  );
+  if (!res.ok) await jsonOrThrow<unknown>(res);
+  const nome =
+    /filename="([^"]+)"/.exec(
+      res.headers.get("content-disposition") ?? "",
+    )?.[1] ?? "modelo";
+  return { blob: await res.blob(), nome };
 }
 
 /** Arquiva (sai das listas) ou reativa um tipo próprio. */
