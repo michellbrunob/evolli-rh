@@ -99,13 +99,15 @@ export class TipoDocumentoPersonalizadoController {
     return this.service.criar({ ...body }, ctx(actor, req));
   }
 
-  @Patch("tipos/:id")
+  // O parâmetro não se chama `id`: o AuthorizationGuard trata `:id` como o id
+  // de uma CONTA de acesso.
+  @Patch("tipos/:tipoId")
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("tipo_documento_personalizado", "alter")
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "Edita um tipo de documento próprio" })
   alterar(
-    @Param("id", ParseUUIDPipe) id: string,
+    @Param("tipoId", ParseUUIDPipe) id: string,
     @Body() body: TipoDocumentoPersonalizadoBody,
     @CurrentUser() actor: AccessUser,
     @Req() req: Request,
@@ -117,28 +119,28 @@ export class TipoDocumentoPersonalizadoController {
     return this.service.alterar(id, entrada, ctx(actor, req));
   }
 
-  @Post("tipos/:id/arquivar")
+  @Post("tipos/:tipoId/arquivar")
   @HttpCode(200)
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("tipo_documento_personalizado", "alter")
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "Arquiva um tipo (sai das listas)" })
   arquivar(
-    @Param("id", ParseUUIDPipe) id: string,
+    @Param("tipoId", ParseUUIDPipe) id: string,
     @CurrentUser() actor: AccessUser,
     @Req() req: Request,
   ) {
     return this.service.arquivar(id, ctx(actor, req));
   }
 
-  @Post("tipos/:id/reativar")
+  @Post("tipos/:tipoId/reativar")
   @HttpCode(200)
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("tipo_documento_personalizado", "alter")
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "Reativa um tipo arquivado" })
   reativar(
-    @Param("id", ParseUUIDPipe) id: string,
+    @Param("tipoId", ParseUUIDPipe) id: string,
     @CurrentUser() actor: AccessUser,
     @Req() req: Request,
   ) {

@@ -587,6 +587,10 @@ describe("T213 — documentos do colaborador (e2e)", () => {
             "tamanhoBytes",
             "verificadoEm",
             "versao",
+            // T217 (frente B) — tipo próprio, origem e revisão.
+            "tipoPersonalizadoId",
+            "origem",
+            "revisao",
           ].sort(),
         );
       }
