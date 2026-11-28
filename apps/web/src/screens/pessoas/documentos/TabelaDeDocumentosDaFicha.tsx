@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { FormActions, StatusBadge } from "../../../components";
 import { formatarInstante } from "../../../format/data";
-import { Button, Dialog } from "../../../ui";
+import { Button } from "../../../ui";
 import {
   AvisoFlutuante,
   type ConteudoDoAviso,
@@ -24,7 +24,9 @@ import {
 import { baixarArquivo } from "../../dashboard/exportacao";
 import {
   ROTULO_DO_ESTADO,
+  falhaDaAcao,
   ordenarPorEnvio,
+  pedirFocoNoDocumento,
   podeVerNoNavegador,
   quemEnviou,
   resumoDosDocumentos,
@@ -32,6 +34,7 @@ import {
   tamanhoLegivel,
 } from "./documentosDoColaborador";
 import {
+  JanelaDeRemover,
   MenuDoArquivo,
   useFocoDepois,
   type AcaoDoMenu,
@@ -144,8 +147,10 @@ export function TabelaDeDocumentosDaFicha({
     setOcupado(documento.id);
     try {
       await acao();
-    } catch {
-      avisar(falha, "erro");
+    } catch (erro: unknown) {
+      const motivo = falhaDaAcao(erro, falha);
+      avisar(motivo.texto, "erro");
+      if (motivo.recarregar) await carregar();
     } finally {
       setOcupado(null);
     }
@@ -205,11 +210,13 @@ export function TabelaDeDocumentosDaFicha({
               ?.querySelector<HTMLElement>('[data-foco="menu"]') ?? titulo())
           : titulo(),
       );
-    } catch {
-      avisar(
+    } catch (erro: unknown) {
+      const motivo = falhaDaAcao(
+        erro,
         "Não foi possível remover o arquivo agora. Tente de novo.",
-        "erro",
       );
+      avisar(motivo.texto, "erro");
+      if (motivo.recarregar) await carregar();
     } finally {
       setOcupado(null);
     }
@@ -226,7 +233,23 @@ export function TabelaDeDocumentosDaFicha({
   const linha = (documento: DocumentoColaboradorApi) => {
     const tipo = nomeDoTipo(documento);
     const aprovado = documento.estado === "aprovado";
+    // T217 (R1-12) — aguardando revisão: "Revisar" leva à edição, já na
+    // linha do documento (onde ficam Aprovar, Reprovar e Pedir correção).
+    const revisar: AcaoDoMenu[] =
+      situacaoDaRevisao(documento) === "aguardando_revisao" && onEnviar
+        ? [
+            {
+              id: "revisar",
+              rotulo: "Revisar",
+              aoEscolher: () => {
+                pedirFocoNoDocumento(colaboradorId, documento.id);
+                onEnviar();
+              },
+            },
+          ]
+        : [];
     const acoes: AcaoDoMenu[] = [
+      ...revisar,
       ...(documento.estado === "em_verificacao"
         ? [
             {
@@ -242,6 +265,7 @@ export function TabelaDeDocumentosDaFicha({
         aoEscolher: () => setRemovendo(documento),
         perigo: true,
         icone: <IconeRemover tamanho={16} />,
+        separarAntes: true,
       },
     ];
     return (
@@ -455,39 +479,15 @@ export function TabelaDeDocumentosDaFicha({
         </div>
       )}
 
-      <Dialog
-        aberto={removendo !== null}
-        titulo="Remover este arquivo da ficha?"
-        className="tabela-documentos__janela-perigo"
-        icone={<IconeRemover tamanho={20} />}
-        descricao={
+      <JanelaDeRemover
+        alvo={
           removendo
-            ? `${nomeDoTipo(removendo)} (${nomeDoArquivo(removendo)}) deixa de aparecer na lista, mas continua guardado com segurança.`
-            : ""
+            ? { tipo: nomeDoTipo(removendo), arquivo: nomeDoArquivo(removendo) }
+            : null
         }
-        onFechar={() => setRemovendo(null)}
-        rodape={
-          <FormActions>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setRemovendo(null)}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              className="tabela-documentos__perigo"
-              onClick={() => void confirmarRemocao()}
-            >
-              Remover
-            </Button>
-          </FormActions>
-        }
-      >
-        {null}
-      </Dialog>
+        onCancelar={() => setRemovendo(null)}
+        onConfirmar={() => void confirmarRemocao()}
+      />
 
       <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
     </section>

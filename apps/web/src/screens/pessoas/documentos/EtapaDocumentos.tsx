@@ -266,7 +266,7 @@ export function EtapaDocumentos({
                 <button
                   type="button"
                   className="documentos__botao-icone"
-                  aria-label={`Ver o arquivo de ${nome}`}
+                  aria-label={`Ver ${nome}`}
                   data-foco="ver"
                   onClick={() => verArquivoLocal(arquivo)}
                 >

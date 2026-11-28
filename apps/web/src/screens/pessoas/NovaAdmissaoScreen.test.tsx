@@ -5801,7 +5801,7 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
     expect(linha).toHaveTextContent("rg-sintetico.pdf");
     expect(linha).toHaveTextContent("1 KB");
     expect(
-      within(linha).getByRole("button", { name: "Ver o arquivo de RG" }),
+      within(linha).getByRole("button", { name: "Ver RG" }),
     ).toBeInTheDocument();
     expect(
       within(linha).getByRole("button", { name: "Mais ações: RG" }),

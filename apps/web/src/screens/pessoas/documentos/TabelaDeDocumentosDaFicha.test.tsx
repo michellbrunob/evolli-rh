@@ -16,7 +16,9 @@ import {
   type DocumentoColaboradorApi,
 } from "../../../api/colaboradoresClient";
 import { baixarArquivo } from "../../dashboard/exportacao";
+import { readFileSync } from "node:fs";
 import { TabelaDeDocumentosDaFicha } from "./TabelaDeDocumentosDaFicha";
+import { consumirFocoNoDocumento } from "./documentosDoColaborador";
 
 /**
  * T217 — a aba Documentos da ficha: a tabela do que foi enviado (tipo, nome
@@ -265,12 +267,11 @@ describe("TabelaDeDocumentosDaFicha (T217) — remover", () => {
     expect(itens[0]).toHaveClass("documentos__item-perigo");
     fireEvent.click(itens[0]!);
     const janela = await screen.findByRole("dialog");
-    expect(
-      within(janela).getByText("Remover este arquivo da ficha?"),
-    ).toBeInTheDocument();
+    expect(within(janela).getByText("Remover documento?")).toBeInTheDocument();
     expect(janela).toHaveTextContent(
-      "RG (rg-frente.pdf) deixa de aparecer na lista, mas continua guardado com segurança.",
+      "RG (rg-frente.pdf) sai da lista de documentos desta pessoa. Nada é apagado: o arquivo fica guardado com segurança.",
     );
+    expect(janela).not.toHaveTextContent(/ficha/i);
     const botoes = within(janela)
       .getAllByRole("button")
       .map((b) => b.textContent);
@@ -483,5 +484,88 @@ describe("TabelaDeDocumentosDaFicha (T217) — revisão e tipo próprio", () => 
     render(<TabelaDeDocumentosDaFicha colaboradorId="c1" podeOperar />);
     expect(await screen.findByText("Certificado de NR-35")).toBeInTheDocument();
     expect(screen.queryByText("Tipo da empresa")).toBeNull();
+  });
+});
+
+describe("TabelaDeDocumentosDaFicha (T217) — 1ª revisão", () => {
+  const aguardando = {
+    situacao: "aguardando_revisao" as const,
+    motivo: null,
+    revisadoEm: null,
+  };
+
+  it("R1-12: aguardando revisão tem Revisar no ⋯, que leva à edição pedindo o foco na linha", async () => {
+    vi.mocked(listarDocumentosDoColaborador).mockResolvedValue([
+      doc("rg-portal", { origem: "portal", revisao: aguardando }),
+    ]);
+    const { onEnviar } = montar();
+    await screen.findByText("rg-portal.pdf");
+    abrirMenu(screen.getByRole("button", { name: "Mais ações: RG" }));
+    const itens = await screen.findAllByRole("menuitem");
+    expect(itens.map((i) => i.textContent)).toEqual(["Revisar", "Remover"]);
+    expect(screen.getByRole("separator")).toBeInTheDocument();
+    fireEvent.click(itens[0]!);
+    expect(onEnviar).toHaveBeenCalledTimes(1);
+    expect(consumirFocoNoDocumento(COLABORADOR)).toBe("rg-portal");
+  });
+
+  it("R1-12: sem revisão pendente (ou sem edição), não há Revisar", async () => {
+    vi.mocked(listarDocumentosDoColaborador).mockResolvedValue([
+      doc("rg-portal", { origem: "portal", revisao: aguardando }),
+    ]);
+    render(
+      <TabelaDeDocumentosDaFicha colaboradorId={COLABORADOR} podeOperar />,
+    );
+    await screen.findByText("rg-portal.pdf");
+    abrirMenu(screen.getByRole("button", { name: "Mais ações: RG" }));
+    const itens = await screen.findAllByRole("menuitem");
+    expect(itens.map((i) => i.textContent)).toEqual(["Remover"]);
+  });
+
+  it("R1-04: remover um documento que já saiu da lista diz isso e recarrega", async () => {
+    vi.mocked(removerDocumentoDoColaborador).mockRejectedValue(
+      Object.assign(new Error("x"), { status: 404 }),
+    );
+    montar();
+    await screen.findByText("rg-frente.pdf");
+    abrirMenu(screen.getByRole("button", { name: "Mais ações: RG" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Remover",
+      }),
+    );
+    expect(
+      await screen.findByText(
+        "Este documento não está mais na lista. A lista foi atualizada.",
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(listarDocumentosDoColaborador).toHaveBeenCalledTimes(2),
+    );
+  });
+
+  it("R1-14: Ver e Baixar com o tipo no nome acessível", async () => {
+    montar();
+    await screen.findByText("rg-frente.pdf");
+    expect(screen.getByRole("button", { name: "Ver RG" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Baixar RG" }),
+    ).toBeInTheDocument();
+  });
+
+  it("R1-13: hover do botão um tom acima da linha e coluna Documento livre das ações a 375 px", () => {
+    const css = readFileSync(
+      "src/screens/pessoas/documentos/TabelaDeDocumentosDaFicha.css",
+      "utf-8",
+    );
+    const hover = css.match(
+      /\.tabela-documentos__botao:hover,[^{]*\{([^}]*)\}/,
+    )?.[1];
+    expect(hover).toMatch(/color-mix\(in srgb, var\(--color-ink\)/);
+    expect(hover).not.toMatch(/var\(--surface-neutral\)/);
+    expect(css).toMatch(
+      /padding-right: calc\(3 \* var\(--touch-target\) \+ var\(--space-sm\)\)/,
+    );
   });
 });

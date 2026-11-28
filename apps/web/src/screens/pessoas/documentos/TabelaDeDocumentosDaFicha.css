@@ -195,9 +195,11 @@
   cursor: pointer;
 }
 
+/* T217 (R1-13) — o hover do botão é um tom acima do da linha (que já usa a
+   superfície neutra): um véu da cor do texto, legível em todos os temas. */
 .tabela-documentos__botao:hover,
 .tabela-documentos .documentos__botao-icone:hover {
-  background: var(--surface-neutral);
+  background: color-mix(in srgb, var(--color-ink) 9%, transparent);
   color: var(--color-ink);
 }
 
@@ -278,13 +280,6 @@
   color: var(--status-danger-ink);
 }
 
-/* Remover: o botão de perigo cheio, como nas demais confirmações da ficha. */
-.tabela-documentos__perigo.tabela-documentos__perigo {
-  border-color: var(--status-danger-ink);
-  background: var(--status-danger-ink);
-  color: var(--color-on-action);
-}
-
 @media (prefers-reduced-motion: no-preference) {
   .tabela-documentos__linha {
     transition: background-color var(--movimento-curto) ease-out;
@@ -328,8 +323,10 @@
     padding: var(--space-xxs) 0;
   }
 
+  /* T217 (R1-13) — o espaço das três ações (alvo de toque de 44 px) e um
+     respiro: o texto do documento nunca encosta nos botões. */
   .tabela-documentos__celula--documento {
-    padding-right: 7.5rem;
+    padding-right: calc(3 * var(--touch-target) + var(--space-sm));
   }
 
   .tabela-documentos__celula--texto {
@@ -353,13 +350,4 @@
     right: var(--space-sm);
     width: auto;
   }
-}
-
-/* A confirmação de remoção leva o ícone no tom de perigo. */
-.tabela-documentos__janela-perigo
-  header
-  > div
-  > [aria-hidden="true"]:first-child {
-  background: var(--status-danger-surface);
-  color: var(--status-danger-ink);
 }

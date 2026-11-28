@@ -81,7 +81,7 @@ describe("EtapaDocumentos (T213) — foco depois de cada ação (teclado)", () =
     await waitFor(() =>
       expect(
         within(linhaDe("RG")).getByRole("button", {
-          name: "Ver o arquivo de RG",
+          name: "Ver RG",
         }),
       ).toHaveFocus(),
     );
@@ -155,7 +155,7 @@ describe("EtapaDocumentos (T213) — foco depois de cada ação (teclado)", () =
     await waitFor(() =>
       expect(
         within(linhaDe("RG")).getByRole("button", {
-          name: "Ver o arquivo de RG",
+          name: "Ver RG",
         }),
       ).toHaveFocus(),
     );

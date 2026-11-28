@@ -3,9 +3,15 @@ import { FormActions, StatusBadge } from "../../../components";
 import { formatarDiaCivil } from "../../../format/data";
 import { Button, Dialog, Input } from "../../../ui";
 import {
+  AvisoFlutuante,
+  type ConteudoDoAviso,
+} from "../../../ui/AvisoFlutuante";
+import {
   IconeBaixarArquivo,
   IconeEnviarArquivo,
   IconeMais,
+  IconeRemover,
+  IconeTentarDeNovo,
   IconeVer,
 } from "../../../ui/icones";
 import {
@@ -29,6 +35,8 @@ import {
   NOME_DE_OUTROS_MAXIMO,
   conferirArquivoEscolhido,
   conferirNomeDeOutros,
+  consumirFocoNoDocumento,
+  falhaDaAcao,
   novaChaveDeEnvio,
   podeVerNoNavegador,
   rotuloDoDocumento,
@@ -52,6 +60,7 @@ import {
   ArquivoDaLinha,
   EstadoDoDocumento,
   Exigencia,
+  JanelaDeRemover,
   LinhaDoDocumento,
   Norma,
   MenuDoArquivo,
@@ -131,7 +140,18 @@ export function ArquivosDoColaborador({
   const [falhaDaLista, setFalhaDaLista] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
-  const [aviso, setAviso] = useState<string>("");
+  const [aviso, setAvisoFlutuante] = useState<ConteudoDoAviso | null>(null);
+  const contadorDeAvisos = useRef(0);
+  /** T217 (R1-08) — sucesso e erro no aviso flutuante (região viva). */
+  const setAviso = (titulo: string, tom?: "erro") => {
+    contadorDeAvisos.current += 1;
+    setAvisoFlutuante({
+      id: contadorDeAvisos.current,
+      titulo,
+      ...(tom ? { tom } : {}),
+    });
+  };
+  const motivoDaJanelaRef = useRef<HTMLTextAreaElement>(null);
   const [removendo, setRemovendo] = useState<DocumentoColaboradorApi | null>(
     null,
   );
@@ -150,7 +170,15 @@ export function ArquivosDoColaborador({
   const focar = useFocoDepois();
   // Os textos da janela de revisão ficam os mesmos enquanto ela fecha.
   const decisaoDaJanela = useRef<Revisando["decisao"]>("reprovar");
-  if (revisando) decisaoDaJanela.current = revisando.decisao;
+  // T217 (R1-11) — e o nome do documento, dito na janela.
+  const nomeDaRevisao = useRef("");
+  if (revisando) {
+    decisaoDaJanela.current = revisando.decisao;
+    nomeDaRevisao.current = rotuloDoDocumento(
+      revisando.documento.categoria,
+      revisando.documento.nome,
+    );
+  }
   const pedindoCorrecao = decisaoDaJanela.current === "pedir_correcao";
 
   // Linhas da lista: um documento, ou o item ainda pendente.
@@ -198,6 +226,24 @@ export function ArquivosDoColaborador({
   useEffect(() => {
     void carregar();
   }, [carregar]);
+
+  // T217 (R1-12) — "Revisar" na ficha: a linha pedida recebe o foco (o "⋯",
+  // com as ações de revisão) assim que a lista chega.
+  const focoDaFicha = useRef<string | null>(null);
+  useEffect(() => {
+    focoDaFicha.current = consumirFocoNoDocumento(colaboradorId);
+  }, [colaboradorId]);
+  useEffect(() => {
+    const alvo = focoDaFicha.current;
+    if (!alvo || !documentos || !lista) return;
+    focoDaFicha.current = null;
+    focar(() => {
+      const botao = naLinha(linhaDoArquivo(alvo), "menu")();
+      botao?.scrollIntoView?.({ block: "center" });
+      return botao;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [documentos, lista]);
 
   // Quem mostra a pendência fora daqui recebe cada lista nova.
   const avisarLista = useRef(onDocumentos);
@@ -296,11 +342,15 @@ export function ArquivosDoColaborador({
       if (sucesso) setAviso(sucesso);
       await carregar();
       if (focoDepois) focar(focoDepois);
-    } catch {
-      marcarErro(
-        documento.id,
+    } catch (erro: unknown) {
+      // T217 (R1-04) — recusa conhecida (já revisado, saiu da lista…) diz
+      // o que houve e mostra o estado atual.
+      const motivo = falhaDaAcao(
+        erro,
         "Não foi possível concluir agora. Tente de novo.",
       );
+      setAviso(motivo.texto, "erro");
+      if (motivo.recarregar) await carregar();
       if (focoDepois) focar(naLinha(linhaDoArquivo(documento.id), "menu"));
     } finally {
       setOcupado(null);
@@ -417,6 +467,9 @@ export function ArquivosDoColaborador({
           {
             id: "trocar",
             rotulo: "Trocar arquivo",
+            icone: <IconeTentarDeNovo tamanho={16} />,
+            // T217 (R1-09) — as ações do arquivo num grupo à parte.
+            separarAntes: true,
             aoEscolher: () => pedirArquivo({ tipo: "troca", documento }),
           },
           ...(documento.estado === "em_verificacao"
@@ -434,6 +487,8 @@ export function ArquivosDoColaborador({
           {
             id: "remover",
             rotulo: "Remover",
+            perigo: true,
+            icone: <IconeRemover tamanho={16} />,
             aoEscolher: () => setRemovendo(documento),
           },
         ]
@@ -490,7 +545,7 @@ export function ArquivosDoColaborador({
                 <button
                   type="button"
                   className="documentos__botao-icone"
-                  aria-label={`Ver o arquivo de ${nome}`}
+                  aria-label={`Ver ${nome}`}
                   data-foco="ver"
                   onClick={() =>
                     void executar(documento, () =>
@@ -505,7 +560,7 @@ export function ArquivosDoColaborador({
                 <button
                   type="button"
                   className="documentos__botao-icone"
-                  aria-label={`Baixar o arquivo de ${nome}`}
+                  aria-label={`Baixar ${nome}`}
                   onClick={baixar}
                 >
                   <IconeBaixarArquivo />
@@ -578,9 +633,6 @@ export function ArquivosDoColaborador({
             .
           </p>
         ) : null}
-        <p className="documentos__texto" role="status" aria-live="polite">
-          {aviso}
-        </p>
       </div>
 
       {falhaDaLista ? (
@@ -790,11 +842,12 @@ export function ArquivosDoColaborador({
       <Dialog
         aberto={revisando !== null}
         titulo={pedindoCorrecao ? "Pedir correção?" : "Reprovar documento?"}
-        descricao={
+        descricao={`${nomeDaRevisao.current}: ${
           pedindoCorrecao
-            ? "A pessoa vê o motivo e envia o arquivo de novo."
-            : "O arquivo fica guardado, mas deixa de valer para a lista do vínculo."
-        }
+            ? "a pessoa vê o motivo e envia o arquivo de novo."
+            : "o arquivo fica guardado, mas deixa de valer para a lista do vínculo."
+        }`}
+        focoInicialRef={motivoDaJanelaRef}
         alterado={motivo.trim() !== ""}
         onFechar={fecharRevisao}
         rodape={
@@ -817,6 +870,7 @@ export function ArquivosDoColaborador({
             Motivo
           </label>
           <textarea
+            ref={motivoDaJanelaRef}
             id={`${prefixo}-motivo`}
             value={motivo}
             maxLength={MOTIVO_DA_REVISAO_MAXIMO}
@@ -841,49 +895,33 @@ export function ArquivosDoColaborador({
         </div>
       </Dialog>
 
-      <Dialog
-        aberto={removendo !== null}
-        titulo="Remover este arquivo da ficha?"
-        descricao="Ele deixa de aparecer na lista, mas continua guardado com segurança."
-        onFechar={() => setRemovendo(null)}
-        rodape={
-          <FormActions>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setRemovendo(null)}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              onClick={() => {
-                const alvo = removendo;
-                setRemovendo(null);
-                if (alvo) {
-                  void executar(
-                    alvo,
-                    () => removerDocumentoDoColaborador(colaboradorId, alvo.id),
-                    `${rotuloDoDocumento(alvo.categoria, alvo.nome)}: removido.`,
-                    depoisDeRemover(alvo),
-                  );
-                }
-              }}
-            >
-              Remover
-            </Button>
-          </FormActions>
+      <JanelaDeRemover
+        alvo={
+          removendo
+            ? {
+                tipo: rotuloDoDocumento(removendo.categoria, removendo.nome),
+                arquivo:
+                  removendo.nomeArquivo ??
+                  `${removendo.formato.toUpperCase()} · ${tamanhoLegivel(removendo.tamanhoBytes)}`,
+              }
+            : null
         }
-      >
-        <p className="documentos__texto">
-          {removendo
-            ? `${rotuloDoDocumento(removendo.categoria, removendo.nome)}${
-                removendo.nomeArquivo ? ` (${removendo.nomeArquivo})` : ""
-              }`
-            : null}
-        </p>
-      </Dialog>
+        onCancelar={() => setRemovendo(null)}
+        onConfirmar={() => {
+          const alvo = removendo;
+          setRemovendo(null);
+          if (alvo) {
+            void executar(
+              alvo,
+              () => removerDocumentoDoColaborador(colaboradorId, alvo.id),
+              `${rotuloDoDocumento(alvo.categoria, alvo.nome)}: removido.`,
+              depoisDeRemover(alvo),
+            );
+          }
+        }}
+      />
+
+      <AvisoFlutuante aviso={aviso} onFechar={() => setAvisoFlutuante(null)} />
     </section>
   );
 }

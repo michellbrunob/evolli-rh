@@ -6,13 +6,24 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Button,
+  Dialog,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../../ui";
-import { StatusBadge, type StatusVariant } from "../../../components";
-import { IconeMaisAcoes, IconePlanilha } from "../../../ui/icones";
+import {
+  FormActions,
+  StatusBadge,
+  type StatusVariant,
+} from "../../../components";
+import {
+  IconeMaisAcoes,
+  IconePlanilha,
+  IconeRemover,
+} from "../../../ui/icones";
 import { ROTULO_DO_ESTADO, type EstadoNaTela } from "./documentosDoColaborador";
 import { ROTULO_DA_EXIGENCIA } from "./documentosEsperados";
 import type { ExigenciaDocumento } from "../../../api/colaboradoresClient";
@@ -204,6 +215,8 @@ export interface AcaoDoMenu {
   /** T217 — ação destrutiva (Remover): cor de perigo e ícone. */
   readonly perigo?: boolean;
   readonly icone?: ReactNode;
+  /** T217 (R1-09) — separador antes desta ação (outro grupo de ações). */
+  readonly separarAntes?: boolean;
 }
 
 /** O "⋯" da linha: as ações do arquivo num menu acessível. */
@@ -224,11 +237,18 @@ export function MenuDoArquivo({
         <IconeMaisAcoes />
       </DropdownMenuTrigger>
       <DropdownMenuContent aria-label={`Mais ações: ${nome}`}>
-        {acoes.map((acao) => (
+        {acoes.flatMap((acao, posicao) => [
+          ...(acao.separarAntes && posicao > 0
+            ? [<DropdownMenuSeparator key={`${acao.id}-separador`} />]
+            : []),
           <DropdownMenuItem
             key={acao.id}
             onSelect={acao.aoEscolher}
-            {...(acao.perigo ? { className: "documentos__item-perigo" } : {})}
+            className={
+              acao.perigo
+                ? "documentos__item documentos__item-perigo"
+                : "documentos__item"
+            }
           >
             {acao.icone ? (
               <span className="documentos__item-icone" aria-hidden="true">
@@ -236,8 +256,8 @@ export function MenuDoArquivo({
               </span>
             ) : null}
             {acao.rotulo}
-          </DropdownMenuItem>
-        ))}
+          </DropdownMenuItem>,
+        ])}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -260,5 +280,52 @@ export function Exigencia({
     </StatusBadge>
   ) : (
     <span>{ROTULO_DA_EXIGENCIA[item.exigencia]}</span>
+  );
+}
+
+/**
+ * T217 (R1-10) — a confirmação de remover, a MESMA na ficha e na edição:
+ * cita o tipo e o arquivo e diz que nada é apagado (remoção lógica).
+ */
+export function JanelaDeRemover({
+  alvo,
+  onCancelar,
+  onConfirmar,
+}: {
+  /** O documento a remover (tipo e nome do arquivo), ou `null` (fechada). */
+  readonly alvo: { readonly tipo: string; readonly arquivo: string } | null;
+  readonly onCancelar: () => void;
+  readonly onConfirmar: () => void;
+}) {
+  return (
+    <Dialog
+      aberto={alvo !== null}
+      titulo="Remover documento?"
+      className="documentos__janela-perigo"
+      icone={<IconeRemover tamanho={20} />}
+      descricao={
+        alvo
+          ? `${alvo.tipo} (${alvo.arquivo}) sai da lista de documentos desta pessoa. Nada é apagado: o arquivo fica guardado com segurança.`
+          : ""
+      }
+      onFechar={onCancelar}
+      rodape={
+        <FormActions>
+          <Button type="button" variant="secondary" onClick={onCancelar}>
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            className="documentos__perigo"
+            onClick={onConfirmar}
+          >
+            Remover
+          </Button>
+        </FormActions>
+      }
+    >
+      {null}
+    </Dialog>
   );
 }

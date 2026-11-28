@@ -245,3 +245,93 @@ export function resumoDosDocumentos(
   if (!ultimo) return "Nada enviado ainda";
   return `${plural(documentos.length, "arquivo", "arquivos")} · último envio em ${diaDoEnvio(ultimo.enviadoEm)}`;
 }
+
+/** T217 (R1-04) — o que dizer de uma ação que o servidor recusou. */
+export interface FalhaDaAcao {
+  readonly texto: string;
+  /** A lista mudou no servidor: recarregar para mostrar o estado atual. */
+  readonly recarregar: boolean;
+}
+
+const FALHAS_DA_ACAO: Readonly<Record<string, FalhaDaAcao>> = {
+  documento_revisao_indisponivel: {
+    texto: "Este documento já foi revisado. A lista foi atualizada.",
+    recarregar: true,
+  },
+  documento_revisao_sem_verificacao: {
+    texto:
+      "O antivírus ainda não liberou este arquivo. Aprove depois que ele for aprovado.",
+    recarregar: true,
+  },
+  documento_revisao_motivo_obrigatorio: {
+    texto: "Diga o motivo, para a pessoa saber o que corrigir.",
+    recarregar: false,
+  },
+  documento_revisao_motivo_invalido: {
+    texto: "Motivo não aceito. Use até 500 caracteres.",
+    recarregar: false,
+  },
+  documento_nao_disponivel: {
+    texto:
+      "Este arquivo ainda não está liberado para ver ou baixar. A lista foi atualizada.",
+    recarregar: true,
+  },
+};
+
+/**
+ * T217 (R1-04) — a recusa de ver, baixar, revisar, verificar ou remover, em
+ * texto (nunca o conteúdo): códigos conhecidos, 404 (o documento saiu da
+ * lista) e 409 (mudou agora) pedem recarga; o resto usa o texto padrão.
+ */
+export function falhaDaAcao(erro: unknown, padrao: string): FalhaDaAcao {
+  const { status, codigo } =
+    typeof erro === "object" && erro !== null
+      ? (erro as { status?: unknown; codigo?: unknown })
+      : {};
+  if (typeof codigo === "string" && FALHAS_DA_ACAO[codigo]) {
+    return FALHAS_DA_ACAO[codigo]!;
+  }
+  if (status === 404) {
+    return {
+      texto: "Este documento não está mais na lista. A lista foi atualizada.",
+      recarregar: true,
+    };
+  }
+  if (status === 409) {
+    return {
+      texto: "Este documento mudou agora há pouco. A lista foi atualizada.",
+      recarregar: true,
+    };
+  }
+  if (status === 403) {
+    return {
+      texto: "Seu acesso não permite esta ação.",
+      recarregar: false,
+    };
+  }
+  return { texto: padrao, recarregar: false };
+}
+
+/**
+ * T217 (R1-12) — "Revisar" na ficha leva à edição já na linha do documento:
+ * a ficha pede o foco antes de navegar, e a lista da edição o consome uma
+ * vez ao carregar (só para o mesmo colaborador).
+ */
+let focoPedido: {
+  readonly colaboradorId: string;
+  readonly documentoId: string;
+} | null = null;
+
+export function pedirFocoNoDocumento(
+  colaboradorId: string,
+  documentoId: string,
+): void {
+  focoPedido = { colaboradorId, documentoId };
+}
+
+export function consumirFocoNoDocumento(colaboradorId: string): string | null {
+  const pedido = focoPedido;
+  if (!pedido || pedido.colaboradorId !== colaboradorId) return null;
+  focoPedido = null;
+  return pedido.documentoId;
+}

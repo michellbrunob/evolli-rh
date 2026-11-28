@@ -132,7 +132,7 @@
 }
 
 .documentos__botao-icone:hover {
-  background: var(--surface-neutral);
+  background: color-mix(in srgb, var(--color-ink) 9%, transparent);
   color: var(--color-ink);
 }
 
@@ -205,6 +205,10 @@
 }
 
 /* T217 — item destrutivo do menu "⋯" (Remover): ícone e cor de perigo. */
+.documentos__item.documentos__item {
+  gap: var(--space-xs);
+}
+
 .documentos__item-perigo.documentos__item-perigo {
   gap: var(--space-xs);
   color: var(--status-danger-ink);
@@ -545,4 +549,17 @@
   .documentos__grupo-colunas {
     display: none;
   }
+}
+
+/* T217 (R1-10) — a confirmação de remover (ficha e edição): ícone no tom de
+   perigo e o botão de perigo cheio. */
+.documentos__janela-perigo header > div > [aria-hidden="true"]:first-child {
+  background: var(--status-danger-surface);
+  color: var(--status-danger-ink);
+}
+
+.documentos__perigo.documentos__perigo {
+  border-color: var(--status-danger-ink);
+  background: var(--status-danger-ink);
+  color: var(--color-on-action);
 }

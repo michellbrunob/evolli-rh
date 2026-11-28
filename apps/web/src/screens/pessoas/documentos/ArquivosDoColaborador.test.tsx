@@ -235,15 +235,15 @@ describe("ArquivosDoColaborador (T213) — permissões", () => {
     await screen.findByText("Contrato sintético");
     expect(
       within(linhaDe("RG")).getByRole("button", {
-        name: "Ver o arquivo de RG",
+        name: "Ver RG",
       }),
     ).toBeInTheDocument();
     expect(
-      within(linhaDe("CPF")).queryByRole("button", { name: /Ver o arquivo/ }),
+      within(linhaDe("CPF")).queryByRole("button", { name: /^Ver / }),
     ).toBeNull();
     expect(
       within(linhaDe("Certidões")).queryByRole("button", {
-        name: /Ver o arquivo/,
+        name: /^Ver /,
       }),
     ).toBeNull();
 
@@ -285,7 +285,7 @@ describe("ArquivosDoColaborador (T213) — ações", () => {
     await screen.findByText("Contrato sintético");
     fireEvent.click(
       within(linhaDe("RG")).getByRole("button", {
-        name: "Ver o arquivo de RG",
+        name: "Ver RG",
       }),
     );
     await waitFor(() =>
@@ -297,7 +297,7 @@ describe("ArquivosDoColaborador (T213) — ações", () => {
     // T217 — Baixar fica na linha, fora do "⋯".
     fireEvent.click(
       within(linhaDe("RG")).getByRole("button", {
-        name: "Baixar o arquivo de RG",
+        name: "Baixar RG",
       }),
     );
     await waitFor(() =>
@@ -329,7 +329,7 @@ describe("ArquivosDoColaborador (T213) — ações", () => {
     await screen.findByText("Contrato sintético");
     fireEvent.click(
       within(linhaDe("RG")).getByRole("button", {
-        name: "Baixar o arquivo de RG",
+        name: "Baixar RG",
       }),
     );
     await waitFor(() => expect(cliques).toHaveLength(1));
@@ -376,9 +376,12 @@ describe("ArquivosDoColaborador (T213) — ações", () => {
       }),
     );
     expect(listarDocumentosDoColaborador).toHaveBeenCalledTimes(2);
-    expect(
-      await screen.findByText("Carteira de Trabalho: arquivo recebido."),
-    ).toHaveAttribute("role", "status");
+    // T217 (R1-08) — o aviso flutuante de sucesso (região viva).
+    const aviso = (
+      await screen.findByText("Carteira de Trabalho: arquivo recebido.")
+    ).closest('[role="status"]');
+    expect(aviso).toHaveClass("aviso-flutuante");
+    expect(aviso).toHaveAttribute("aria-live", "polite");
   });
 
   it("arquivo inválido no navegador: recusado na linha, nada sobe", async () => {
@@ -484,7 +487,7 @@ describe("ArquivosDoColaborador (T213) — ações", () => {
       );
       fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
       return screen.findByRole("dialog", {
-        name: "Remover este arquivo da ficha?",
+        name: "Remover documento?",
       });
     };
     let dialogo = await pedirRemocao();
@@ -544,7 +547,7 @@ describe("ArquivosDoColaborador (T213) — foco depois de cada ação (teclado)"
     await waitFor(() =>
       expect(
         within(linhaDe("Carteira de Trabalho")).getByRole("button", {
-          name: "Ver o arquivo de Carteira de Trabalho",
+          name: "Ver Carteira de Trabalho",
         }),
       ).toHaveFocus(),
     );
@@ -595,7 +598,7 @@ describe("ArquivosDoColaborador (T213) — foco depois de cada ação (teclado)"
     await waitFor(() =>
       expect(
         within(linhaDe("RG")).getByRole("button", {
-          name: "Ver o arquivo de RG",
+          name: "Ver RG",
         }),
       ).toHaveFocus(),
     );
@@ -613,7 +616,7 @@ describe("ArquivosDoColaborador (T213) — foco depois de cada ação (teclado)"
     );
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
     const dialogo = await screen.findByRole("dialog", {
-      name: "Remover este arquivo da ficha?",
+      name: "Remover documento?",
     });
     fireEvent.click(within(dialogo).getByRole("button", { name: "Remover" }));
     await waitFor(() =>
@@ -639,7 +642,7 @@ describe("ArquivosDoColaborador (T213) — foco depois de cada ação (teclado)"
     );
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
     const dialogo = await screen.findByRole("dialog", {
-      name: "Remover este arquivo da ficha?",
+      name: "Remover documento?",
     });
     fireEvent.click(within(dialogo).getByRole("button", { name: "Remover" }));
     await waitFor(() =>
@@ -705,9 +708,7 @@ describe("ArquivosDoColaborador (T217) — nome original e formatos", () => {
       nomes.push(this.download);
     });
     montar();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Baixar o arquivo de RG" }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Baixar RG" }));
     await waitFor(() => expect(nomes).toEqual(["rg-frente.pdf"]));
     url.restaurar();
   });
@@ -723,12 +724,10 @@ describe("ArquivosDoColaborador (T217) — nome original e formatos", () => {
     montar();
     await screen.findByText("contrato.docx");
     const linha = linhaDe("Contrato sintético");
-    expect(
-      within(linha).queryByRole("button", { name: /Ver o arquivo/ }),
-    ).toBeNull();
+    expect(within(linha).queryByRole("button", { name: /^Ver / })).toBeNull();
     expect(
       within(linha).getByRole("button", {
-        name: "Baixar o arquivo de Contrato sintético",
+        name: "Baixar Contrato sintético",
       }),
     ).toBeInTheDocument();
   });
@@ -744,11 +743,15 @@ describe("ArquivosDoColaborador (T217) — nome original e formatos", () => {
     );
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
     const janela = await screen.findByRole("dialog", {
-      name: "Remover este arquivo da ficha?",
+      name: "Remover documento?",
     });
-    expect(janela).toHaveTextContent("RG (rg-frente.pdf)");
+    // T217 (R1-10) — o mesmo texto da ficha, sem falar em "ficha".
     expect(janela).toHaveTextContent(
-      "Ele deixa de aparecer na lista, mas continua guardado com segurança.",
+      "RG (rg-frente.pdf) sai da lista de documentos desta pessoa. Nada é apagado: o arquivo fica guardado com segurança.",
+    );
+    expect(janela).not.toHaveTextContent(/ficha/i);
+    expect(within(janela).getByRole("button", { name: "Remover" })).toHaveClass(
+      "documentos__perigo",
     );
   });
 });

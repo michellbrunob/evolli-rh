@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  consumirFocoNoDocumento,
+  falhaDaAcao,
+  pedirFocoNoDocumento,
   CATEGORIAS_PRINCIPAIS,
   ESTADOS_DO_DOCUMENTO,
   LIMITE_DE_OUTROS,
@@ -249,5 +252,62 @@ describe('principaisEnviados (T215, como a referência: "N de 5 enviados")', () 
     expect(
       principaisEnviados(CATEGORIAS_PRINCIPAIS.map((c) => d(c, "aprovado"))),
     ).toBe(5);
+  });
+});
+
+describe("falhaDaAcao (T217, R1-04)", () => {
+  const erro = (status?: number, codigo?: string) =>
+    Object.assign(new Error("x"), {
+      ...(status !== undefined ? { status } : {}),
+      ...(codigo ? { codigo } : {}),
+    });
+  const PADRAO = "Não foi possível concluir agora. Tente de novo.";
+
+  it("revisão já feita: diz que a lista foi atualizada e pede recarga", () => {
+    expect(
+      falhaDaAcao(erro(422, "documento_revisao_indisponivel"), PADRAO),
+    ).toEqual({
+      texto: "Este documento já foi revisado. A lista foi atualizada.",
+      recarregar: true,
+    });
+  });
+
+  it.each([
+    [erro(422, "documento_revisao_sem_verificacao"), /antivírus/, true],
+    [erro(422, "documento_nao_disponivel"), /liberado/, true],
+    [erro(422, "documento_revisao_motivo_obrigatorio"), /motivo/, false],
+    [erro(422, "documento_revisao_motivo_invalido"), /500 caracteres/, false],
+    [erro(404), /não está mais na lista/, true],
+    [erro(409), /mudou/, true],
+    [erro(403), /acesso não permite/, false],
+  ])("%#: texto próprio e recarga certa", (e, texto, recarregar) => {
+    const falha = falhaDaAcao(e, PADRAO);
+    expect(falha.texto).toMatch(texto);
+    expect(falha.recarregar).toBe(recarregar);
+    expect(falha.texto).not.toBe(PADRAO);
+  });
+
+  it("sem código conhecido (rede, 500, 422 qualquer): o texto padrão, sem recarga", () => {
+    for (const e of [new Error("rede"), erro(500), erro(422, "outro")]) {
+      expect(falhaDaAcao(e, PADRAO)).toEqual({
+        texto: PADRAO,
+        recarregar: false,
+      });
+    }
+  });
+});
+
+describe("foco pedido pela ficha (T217, R1-12)", () => {
+  it("vale uma vez e só para o mesmo colaborador", () => {
+    pedirFocoNoDocumento("c1", "d1");
+    expect(consumirFocoNoDocumento("c2")).toBeNull();
+    expect(consumirFocoNoDocumento("c1")).toBe("d1");
+    expect(consumirFocoNoDocumento("c1")).toBeNull();
+  });
+
+  it("um pedido novo substitui o anterior", () => {
+    pedirFocoNoDocumento("c1", "d1");
+    pedirFocoNoDocumento("c1", "d2");
+    expect(consumirFocoNoDocumento("c1")).toBe("d2");
   });
 });
