@@ -11,7 +11,9 @@ import {
   alterarTipoDeDocumento,
   arquivarTipoDeDocumento,
   criarTipoDeDocumento,
+  enviarModeloDoTipo,
   listarTiposDeDocumento,
+  removerModeloDoTipo,
   type TipoDocumentoPersonalizadoApi,
 } from "../../../api/colaboradoresClient";
 import {
@@ -26,6 +28,8 @@ vi.mock("../../../api/colaboradoresClient", async (original) => ({
   criarTipoDeDocumento: vi.fn(),
   alterarTipoDeDocumento: vi.fn(),
   arquivarTipoDeDocumento: vi.fn(),
+  enviarModeloDoTipo: vi.fn(),
+  removerModeloDoTipo: vi.fn(),
 }));
 
 const tipo = (
@@ -133,8 +137,13 @@ describe("TiposDeDocumentoDaEmpresa (T217)", () => {
         grupo: "empresa",
         vinculos: ["estagio", "clt"],
         obrigatorio: true,
+        // R1-06 — sem mexer: arquivo em PDF, JPG ou PNG, sem frente e verso.
+        resposta: "arquivo",
+        formatos: ["pdf", "jpg", "png"],
+        frenteVerso: false,
       }),
     );
+    expect(enviarModeloDoTipo).not.toHaveBeenCalled();
     expect(onMudou).toHaveBeenCalled();
     expect(
       await screen.findByText("Seguro de vida: tipo adicionado."),
@@ -231,5 +240,190 @@ describe("TiposDeDocumentoDaEmpresa (T217)", () => {
       expect(arquivarTipoDeDocumento).toHaveBeenCalledWith("t2", false),
     );
     expect(onMudou).toHaveBeenCalledTimes(2);
+  });
+
+  describe("1ª revisão (R1-06) — opções do tipo", () => {
+    const novo = async () => {
+      montar({ novoNoGrupo: "empresa" });
+      return screen.findByLabelText("Nome");
+    };
+
+    it("sugestões ao digitar: escolher preenche nome, orientação e o jeito de responder", async () => {
+      const nome = await novo();
+      fireEvent.change(nome, { target: { value: "sus" } });
+      const lista = screen.getByRole("list", {
+        name: "Sugestões de documento",
+      });
+      fireEvent.click(
+        within(lista).getByRole("button", { name: /Cartão do SUS/ }),
+      );
+      expect(nome).toHaveValue("Cartão do SUS");
+      expect(screen.getByLabelText(/Orientação para quem envia/)).toHaveValue(
+        "Informe os 15 números do cartão.",
+      );
+      expect(
+        screen.getByRole("radio", { name: /Texto ou número/ }),
+      ).toBeChecked();
+      // Escolhida, a sugestão some.
+      expect(
+        screen.queryByRole("list", { name: "Sugestões de documento" }),
+      ).toBeNull();
+    });
+
+    it("não sugere o que já é tipo ativo da empresa", async () => {
+      vi.mocked(listarTiposDeDocumento).mockResolvedValue([
+        tipo({ nome: "Cartão do SUS" }),
+      ]);
+      const nome = await novo();
+      await waitFor(() => expect(listarTiposDeDocumento).toHaveBeenCalled());
+      fireEvent.change(nome, { target: { value: "sus" } });
+      expect(
+        screen.queryByRole("list", { name: "Sugestões de documento" }),
+      ).toBeNull();
+    });
+
+    it("texto ou número: sem formatos, frente e verso nem arquivo para baixar; salva como texto", async () => {
+      vi.mocked(criarTipoDeDocumento).mockResolvedValue(tipo({ id: "t9" }));
+      fireEvent.change(await novo(), { target: { value: "Chave Pix" } });
+      fireEvent.click(screen.getByRole("radio", { name: /Texto ou número/ }));
+      expect(screen.queryByRole("checkbox", { name: "PDF" })).toBeNull();
+      expect(screen.queryByText("Pedir frente e verso")).toBeNull();
+      expect(screen.queryByText(/Arquivo para baixar/)).toBeNull();
+      expect(
+        within(
+          screen.getByRole("region", { name: "Prévia na lista de documentos" }),
+        ).getByText("Preencher"),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Adicionar tipo" }));
+      await waitFor(() =>
+        expect(criarTipoDeDocumento).toHaveBeenCalledWith(
+          expect.objectContaining({
+            resposta: "texto",
+            frenteVerso: false,
+          }),
+        ),
+      );
+    });
+
+    it("arquivo: formatos marcados, frente e verso e a prévia com eles", async () => {
+      vi.mocked(criarTipoDeDocumento).mockResolvedValue(tipo({ id: "t9" }));
+      fireEvent.change(await novo(), {
+        target: { value: "Carteira do conselho" },
+      });
+      fireEvent.click(screen.getByRole("checkbox", { name: "JPG" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "WebP" }));
+      fireEvent.click(
+        screen.getByRole("checkbox", { name: /Pedir frente e verso/ }),
+      );
+      expect(
+        screen.getByRole("region", { name: "Prévia na lista de documentos" }),
+      ).toHaveTextContent("PDF, PNG ou WebP · frente e verso");
+      fireEvent.click(screen.getByRole("button", { name: "Adicionar tipo" }));
+      await waitFor(() =>
+        expect(criarTipoDeDocumento).toHaveBeenCalledWith(
+          expect.objectContaining({
+            resposta: "arquivo",
+            formatos: ["pdf", "png", "webp"],
+            frenteVerso: true,
+          }),
+        ),
+      );
+    });
+
+    it("sem nenhum formato: erro e nada é enviado", async () => {
+      fireEvent.change(await novo(), { target: { value: "Laudo" } });
+      for (const f of ["PDF", "JPG", "PNG"]) {
+        fireEvent.click(screen.getByRole("checkbox", { name: f }));
+      }
+      fireEvent.click(screen.getByRole("button", { name: "Adicionar tipo" }));
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Marque ao menos um formato aceito.",
+      );
+      expect(criarTipoDeDocumento).not.toHaveBeenCalled();
+    });
+
+    it("arquivo para baixar: vai depois de criar o tipo, com o id dele", async () => {
+      vi.mocked(criarTipoDeDocumento).mockResolvedValue(tipo({ id: "t9" }));
+      vi.mocked(enviarModeloDoTipo).mockResolvedValue(tipo({ id: "t9" }));
+      fireEvent.change(await novo(), { target: { value: "Termo assinado" } });
+      const modelo = new File(["%PDF-1.4"], "termo.pdf", {
+        type: "application/pdf",
+      });
+      fireEvent.change(screen.getByLabelText("Arquivo para baixar"), {
+        target: { files: [modelo] },
+      });
+      expect(screen.getByText("termo.pdf")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Adicionar tipo" }));
+      await waitFor(() =>
+        expect(enviarModeloDoTipo).toHaveBeenCalledWith("t9", modelo),
+      );
+    });
+
+    it("arquivo para baixar que não é PDF, DOC ou DOCX: erro antes de enviar", async () => {
+      fireEvent.change(await novo(), { target: { value: "Termo" } });
+      fireEvent.change(screen.getByLabelText("Arquivo para baixar"), {
+        target: {
+          files: [new File(["x"], "termo.png", { type: "image/png" })],
+        },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Adicionar tipo" }));
+      expect(screen.getByRole("alert")).toHaveTextContent(/PDF, DOC ou DOCX/);
+      expect(criarTipoDeDocumento).not.toHaveBeenCalled();
+    });
+
+    it("editar: o modelo atual aparece; Tirar remove ao salvar", async () => {
+      vi.mocked(listarTiposDeDocumento).mockResolvedValue([
+        tipo({
+          modelo: {
+            nomeArquivo: "formulario.pdf",
+            formato: "pdf",
+            tamanhoBytes: 2048,
+            enviadoEm: "2026-11-28T12:00:00.000Z",
+          },
+        }),
+      ]);
+      vi.mocked(alterarTipoDeDocumento).mockResolvedValue(tipo());
+      vi.mocked(removerModeloDoTipo).mockResolvedValue(tipo());
+      montar();
+      fireEvent.click(
+        await screen.findByRole("button", {
+          name: "Editar Certificado de NR-35",
+        }),
+      );
+      expect(screen.getByText("formulario.pdf")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Tirar" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Salvar alterações" }),
+      );
+      await waitFor(() =>
+        expect(removerModeloDoTipo).toHaveBeenCalledWith("t1"),
+      );
+    });
+
+    it("falha do modelo: o tipo fica salvo e o aviso diz que o arquivo não foi", async () => {
+      vi.mocked(criarTipoDeDocumento).mockResolvedValue(tipo({ id: "t9" }));
+      vi.mocked(enviarModeloDoTipo).mockRejectedValue(
+        new ApiError(422, "x", {
+          codigo: "documento_modelo_reprovado_antivirus",
+        }),
+      );
+      const { onMudou } = montar({ novoNoGrupo: null });
+      fireEvent.click(await screen.findByRole("button", { name: "Novo tipo" }));
+      fireEvent.change(screen.getByLabelText("Nome"), {
+        target: { value: "Termo" },
+      });
+      fireEvent.change(screen.getByLabelText("Arquivo para baixar"), {
+        target: {
+          files: [new File(["%PDF"], "t.pdf", { type: "application/pdf" })],
+        },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Adicionar tipo" }));
+      expect(
+        await screen.findByText(
+          /Termo: tipo adicionado\. O arquivo para baixar não foi salvo/,
+        ),
+      ).toBeInTheDocument();
+      expect(onMudou).toHaveBeenCalled();
+    });
   });
 });

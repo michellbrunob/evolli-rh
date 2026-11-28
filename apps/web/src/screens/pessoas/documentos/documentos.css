@@ -570,3 +570,129 @@
   background: var(--status-danger-ink);
   color: var(--color-on-action);
 }
+
+/* ------------------------------------------------------------------------
+   T217 (R1-06) — tipo próprio: sugestões, como a pessoa responde, formatos,
+   frente e verso, arquivo para baixar e a prévia na lista. Só tokens. */
+.documentos__sugestoes {
+  display: grid;
+  margin: var(--space-xxs) 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.documentos__sugestao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-xxs) var(--space-sm);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-xs) var(--space-md);
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface-canvas);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.documentos__sugestoes li:last-child .documentos__sugestao {
+  border-bottom: 0;
+}
+
+.documentos__sugestao:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.documentos__respostas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.documentos__resposta {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.documentos__resposta[data-marcada="true"] {
+  border-color: var(--color-action);
+  background: var(--estado-selecao-superficie);
+}
+
+.documentos__formatos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+}
+
+.documentos__formato,
+.documentos__opcao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  cursor: pointer;
+}
+
+.documentos__opcao {
+  align-items: flex-start;
+}
+
+.documentos__modelo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+}
+
+.documentos__previa {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+}
+
+.documentos__previa-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+}
+
+.documentos__previa-acao {
+  flex: none;
+  padding: var(--space-xxs) var(--space-sm);
+  border-radius: var(--radius-botao);
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font-weight: 600;
+}
+
+@media (max-width: 40rem) {
+  .documentos__respostas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .documentos__modelo {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

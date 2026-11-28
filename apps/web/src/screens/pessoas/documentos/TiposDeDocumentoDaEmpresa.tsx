@@ -1,19 +1,31 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { FormActions, StatusBadge } from "../../../components";
 import { Button, Input, Select, Sheet } from "../../../ui";
-import { IconeDocumento, IconeMais } from "../../../ui/icones";
+import {
+  IconeDocumento,
+  IconeEnviarArquivo,
+  IconeMais,
+} from "../../../ui/icones";
 import {
   ApiError,
   alterarTipoDeDocumento,
   arquivarTipoDeDocumento,
   criarTipoDeDocumento,
+  enviarModeloDoTipo,
   listarTiposDeDocumento,
+  removerModeloDoTipo,
+  type FormatoDocumentoColaborador,
   type GrupoDocumento,
+  type ModeloDoTipoApi,
+  type RespostaTipoDocumento,
   type TipoDocumentoPersonalizadoApi,
   type TipoVinculo,
 } from "../../../api/colaboradoresClient";
 import { ROTULO_DO_TIPO_DE_VINCULO } from "../edicao/dadosProfissionais";
 import { GRUPOS } from "./documentosEsperados";
+import { falhaDoEnvio } from "./EnvioDosDocumentos";
+import { tamanhoLegivel } from "./documentosDoColaborador";
+import { sugestoesPara, type SugestaoDeTipo } from "./sugestoesDeTipos";
 
 /**
  * T217 — catálogo de tipos de documento próprios da empresa (RH e DP):
@@ -24,6 +36,34 @@ import { GRUPOS } from "./documentosEsperados";
 
 export const NOME_DO_TIPO_MAXIMO = 120;
 export const ORIENTACAO_DO_TIPO_MAXIMO = 200;
+
+/** T217 (R1-06) — os formatos que um tipo pode aceitar, na ordem da tela. */
+export const FORMATOS_DO_TIPO: readonly FormatoDocumentoColaborador[] = [
+  "pdf",
+  "jpg",
+  "png",
+  "doc",
+  "docx",
+  "webp",
+];
+const FORMATOS_PADRAO: readonly FormatoDocumentoColaborador[] = [
+  "pdf",
+  "jpg",
+  "png",
+];
+/** O arquivo-modelo: PDF, DOC ou DOCX. */
+const ACEITA_NO_MODELO =
+  ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+/** "PDF, JPG ou PNG" — a lista com "ou" antes do último. */
+export function listaDeFormatos(
+  formatos: readonly FormatoDocumentoColaborador[],
+): string {
+  const nomes = formatos.map((f) => (f === "webp" ? "WebP" : f.toUpperCase()));
+  return nomes.length <= 1
+    ? (nomes[0] ?? "")
+    : `${nomes.slice(0, -1).join(", ")} ou ${nomes.at(-1)}`;
+}
 
 const VINCULOS = Object.keys(ROTULO_DO_TIPO_DE_VINCULO) as TipoVinculo[];
 
@@ -39,6 +79,13 @@ interface Rascunho {
   readonly grupo: GrupoDocumento;
   readonly vinculos: readonly TipoVinculo[];
   readonly obrigatorio: boolean;
+  /** T217 (R1-06) — como a pessoa responde e o arquivo-modelo. */
+  readonly resposta: RespostaTipoDocumento;
+  readonly formatos: readonly FormatoDocumentoColaborador[];
+  readonly frenteVerso: boolean;
+  readonly modeloAtual: ModeloDoTipoApi | null;
+  readonly modeloNovo: File | null;
+  readonly tirarModelo: boolean;
 }
 
 type Modo =
@@ -81,6 +128,9 @@ export function conferirRascunhoDoTipo(r: {
   readonly nome: string;
   readonly orientacao: string;
   readonly vinculos: readonly unknown[];
+  readonly resposta?: RespostaTipoDocumento;
+  readonly formatos?: readonly unknown[];
+  readonly modeloNovo?: File | null;
 }): string | null {
   const nome = r.nome.trim();
   if (nome === "") return "Dê um nome ao tipo de documento.";
@@ -91,6 +141,15 @@ export function conferirRascunhoDoTipo(r: {
     return `Use até ${ORIENTACAO_DO_TIPO_MAXIMO} caracteres na orientação.`;
   }
   if (r.vinculos.length === 0) return "Escolha ao menos um vínculo.";
+  if (r.resposta !== "texto" && r.formatos && r.formatos.length === 0) {
+    return "Marque ao menos um formato aceito.";
+  }
+  if (r.modeloNovo && !/\.(pdf|docx?)$/i.test(r.modeloNovo.name)) {
+    return "O arquivo para baixar precisa ser PDF, DOC ou DOCX.";
+  }
+  if (r.modeloNovo && r.modeloNovo.size > 10 * 1024 * 1024) {
+    return "O arquivo para baixar passa de 10 MB.";
+  }
   return null;
 }
 
@@ -111,6 +170,7 @@ export function TiposDeDocumentoDaEmpresa({
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [aviso, setAviso] = useState("");
+  const campoDoModelo = useRef<HTMLInputElement>(null);
 
   const novoRascunho = useCallback(
     (grupo: GrupoDocumento): Rascunho => ({
@@ -119,6 +179,12 @@ export function TiposDeDocumentoDaEmpresa({
       grupo,
       vinculos: [tipoVinculo ?? "clt"],
       obrigatorio: false,
+      resposta: "arquivo",
+      formatos: FORMATOS_PADRAO,
+      frenteVerso: false,
+      modeloAtual: null,
+      modeloNovo: null,
+      tirarModelo: false,
     }),
     [tipoVinculo],
   );
@@ -157,6 +223,24 @@ export function TiposDeDocumentoDaEmpresa({
       grupo: alvo.grupo,
       vinculos: alvo.vinculos,
       obrigatorio: alvo.obrigatorio,
+      resposta: alvo.resposta ?? "arquivo",
+      formatos: alvo.formatos ?? FORMATOS_PADRAO,
+      frenteVerso: alvo.frenteVerso ?? false,
+      modeloAtual: alvo.modelo ?? null,
+      modeloNovo: null,
+      tirarModelo: false,
+    });
+  }
+
+  /** Usa uma sugestão: nome, orientação e o jeito de responder (editáveis). */
+  function usarSugestao(sugestao: SugestaoDeTipo) {
+    if (!rascunho) return;
+    setRascunho({
+      ...rascunho,
+      nome: sugestao.nome,
+      orientacao: sugestao.orientacao,
+      resposta: sugestao.resposta,
+      frenteVerso: sugestao.resposta === "arquivo" && !!sugestao.frenteVerso,
     });
   }
 
@@ -171,22 +255,47 @@ export function TiposDeDocumentoDaEmpresa({
     const problema = conferirRascunhoDoTipo(rascunho);
     setErro(problema);
     if (problema) return;
+    const texto = rascunho.resposta === "texto";
     const entrada = {
       nome: rascunho.nome.trim(),
       orientacao: rascunho.orientacao.trim() || null,
       grupo: rascunho.grupo,
       vinculos: rascunho.vinculos,
       obrigatorio: rascunho.obrigatorio,
+      resposta: rascunho.resposta,
+      formatos: texto ? FORMATOS_PADRAO : rascunho.formatos,
+      frenteVerso: !texto && rascunho.frenteVerso,
     };
     setSalvando(true);
     try {
-      if (modo.tipo === "editar") {
-        await alterarTipoDeDocumento(modo.alvo.id, entrada);
-        setAviso(`${entrada.nome}: alterações salvas.`);
-      } else {
-        await criarTipoDeDocumento(entrada);
-        setAviso(`${entrada.nome}: tipo adicionado.`);
+      const salvo =
+        modo.tipo === "editar"
+          ? await alterarTipoDeDocumento(modo.alvo.id, entrada)
+          : await criarTipoDeDocumento(entrada);
+      // R1-06 — o modelo vai depois do tipo (precisa do id dele).
+      let falhaDoModelo: string | null = null;
+      try {
+        if (!texto && rascunho.modeloNovo) {
+          await enviarModeloDoTipo(salvo.id, rascunho.modeloNovo);
+        } else if (
+          !texto &&
+          rascunho.tirarModelo &&
+          rascunho.modeloAtual !== null
+        ) {
+          await removerModeloDoTipo(salvo.id);
+        }
+      } catch (erroDoModelo: unknown) {
+        falhaDoModelo = falhaDoEnvio(erroDoModelo).motivo;
       }
+      const base =
+        modo.tipo === "editar"
+          ? `${entrada.nome}: alterações salvas.`
+          : `${entrada.nome}: tipo adicionado.`;
+      setAviso(
+        falhaDoModelo
+          ? `${base} O arquivo para baixar não foi salvo: ${falhaDoModelo}`
+          : base,
+      );
       onMudou();
       await carregar();
       if (novoNoGrupo && modo.tipo === "novo") {
@@ -220,6 +329,13 @@ export function TiposDeDocumentoDaEmpresa({
   }
 
   const noFormulario = modo.tipo !== "lista" && rascunho !== null;
+  // R1-06 — sugestões do catálogo próprio enquanto digita (só no tipo novo).
+  const sugestoes =
+    modo.tipo === "novo" && rascunho
+      ? sugestoesPara(rascunho.nome, tipos ?? []).filter(
+          (s) => s.nome !== rascunho.nome.trim(),
+        )
+      : [];
   const titulo =
     modo.tipo === "editar"
       ? "Editar tipo de documento"
@@ -298,10 +414,42 @@ export function TiposDeDocumentoDaEmpresa({
               aria-invalid={
                 erro && rascunho.nome.trim() === "" ? true : undefined
               }
+              aria-describedby={`${prefixo}-sugestoes-ajuda`}
               onChange={(e) =>
                 setRascunho({ ...rascunho, nome: e.target.value })
               }
             />
+            <span
+              className="documentos__detalhe"
+              id={`${prefixo}-sugestoes-ajuda`}
+            >
+              Digite para ver sugestões de documentos comuns.
+            </span>
+            {sugestoes.length > 0 ? (
+              <ul
+                className="documentos__sugestoes"
+                aria-label="Sugestões de documento"
+              >
+                {sugestoes.map((sugestao) => (
+                  <li key={sugestao.nome}>
+                    <button
+                      type="button"
+                      className="documentos__sugestao"
+                      onClick={() => usarSugestao(sugestao)}
+                    >
+                      <span className="documentos__nome">{sugestao.nome}</span>
+                      <span className="documentos__detalhe">
+                        {sugestao.resposta === "texto"
+                          ? "Texto ou número"
+                          : sugestao.frenteVerso
+                            ? "Arquivo, frente e verso"
+                            : "Arquivo"}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
           <div className="documentos__campo">
             <label
@@ -324,6 +472,178 @@ export function TiposDeDocumentoDaEmpresa({
               {[...rascunho.orientacao].length} / {ORIENTACAO_DO_TIPO_MAXIMO}
             </span>
           </div>
+          <fieldset className="documentos__campo documentos__vinculos-campo">
+            <legend className="documentos__nome">Como a pessoa responde</legend>
+            <div className="documentos__respostas">
+              {(
+                [
+                  {
+                    valor: "arquivo",
+                    titulo: "Arquivo",
+                    texto: "Documento digitalizado ou foto",
+                  },
+                  {
+                    valor: "texto",
+                    titulo: "Texto ou número",
+                    texto: "Um dado curto, sem arquivo",
+                  },
+                ] as const
+              ).map((opcao) => (
+                <label
+                  key={opcao.valor}
+                  className="documentos__resposta"
+                  data-marcada={
+                    rascunho.resposta === opcao.valor ? "true" : "false"
+                  }
+                >
+                  <input
+                    type="radio"
+                    name={`${prefixo}-resposta`}
+                    value={opcao.valor}
+                    checked={rascunho.resposta === opcao.valor}
+                    onChange={() =>
+                      setRascunho({ ...rascunho, resposta: opcao.valor })
+                    }
+                  />
+                  <span className="documentos__identificacao">
+                    <span className="documentos__nome">{opcao.titulo}</span>
+                    <span className="documentos__detalhe">{opcao.texto}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          {rascunho.resposta === "arquivo" ? (
+            <>
+              <fieldset className="documentos__campo documentos__vinculos-campo">
+                <legend className="documentos__nome">
+                  Formatos aceitos{" "}
+                  <span className="documentos__detalhe">(até 10 MB)</span>
+                </legend>
+                <div className="documentos__formatos">
+                  {FORMATOS_DO_TIPO.map((formato) => (
+                    <label key={formato} className="documentos__formato">
+                      <input
+                        type="checkbox"
+                        checked={rascunho.formatos.includes(formato)}
+                        onChange={(e) =>
+                          setRascunho({
+                            ...rascunho,
+                            formatos: e.target.checked
+                              ? FORMATOS_DO_TIPO.filter(
+                                  (f) =>
+                                    f === formato ||
+                                    rascunho.formatos.includes(f),
+                                )
+                              : rascunho.formatos.filter((f) => f !== formato),
+                          })
+                        }
+                      />
+                      {listaDeFormatos([formato])}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="documentos__opcao">
+                <input
+                  type="checkbox"
+                  checked={rascunho.frenteVerso}
+                  onChange={(e) =>
+                    setRascunho({ ...rascunho, frenteVerso: e.target.checked })
+                  }
+                />
+                <span className="documentos__identificacao">
+                  <span className="documentos__nome">Pedir frente e verso</span>
+                  <span className="documentos__detalhe">
+                    Um arquivo para cada lado do documento.
+                  </span>
+                </span>
+              </label>
+              <div className="documentos__campo">
+                <span className="documentos__nome" id={`${prefixo}-modelo`}>
+                  Arquivo para baixar{" "}
+                  <span className="documentos__detalhe">(opcional)</span>
+                </span>
+                <span className="documentos__detalhe">
+                  Um formulário ou termo para a pessoa preencher e devolver.
+                  PDF, DOC ou DOCX, até 10 MB.
+                </span>
+                {rascunho.modeloNovo ||
+                (rascunho.modeloAtual && !rascunho.tirarModelo) ? (
+                  <div className="documentos__modelo">
+                    <span
+                      className="documentos__arquivo-nome"
+                      title={
+                        rascunho.modeloNovo?.name ??
+                        rascunho.modeloAtual?.nomeArquivo ??
+                        ""
+                      }
+                    >
+                      {rascunho.modeloNovo?.name ??
+                        rascunho.modeloAtual?.nomeArquivo ??
+                        `Modelo em ${rascunho.modeloAtual?.formato.toUpperCase() ?? ""}`}
+                    </span>
+                    <span className="documentos__arquivo-tamanho">
+                      {tamanhoLegivel(
+                        rascunho.modeloNovo?.size ??
+                          rascunho.modeloAtual?.tamanhoBytes ??
+                          0,
+                      )}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="subtle"
+                      onClick={() => campoDoModelo.current?.click()}
+                    >
+                      Trocar
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="subtle"
+                      onClick={() =>
+                        setRascunho({
+                          ...rascunho,
+                          modeloNovo: null,
+                          tirarModelo: true,
+                        })
+                      }
+                    >
+                      Tirar
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    aria-describedby={`${prefixo}-modelo`}
+                    onClick={() => campoDoModelo.current?.click()}
+                  >
+                    <IconeEnviarArquivo />
+                    Anexar arquivo para baixar
+                  </Button>
+                )}
+                <input
+                  ref={campoDoModelo}
+                  type="file"
+                  className="documentos__campo-oculto"
+                  accept={ACEITA_NO_MODELO}
+                  aria-label="Arquivo para baixar"
+                  onChange={(evento) => {
+                    const alvo = evento.currentTarget;
+                    const arquivo = alvo.files?.[0] ?? null;
+                    alvo.value = "";
+                    if (arquivo) {
+                      setRascunho({
+                        ...rascunho,
+                        modeloNovo: arquivo,
+                        tirarModelo: false,
+                      });
+                    }
+                  }}
+                />
+              </div>
+            </>
+          ) : null}
           <div className="documentos__campo">
             <label className="documentos__nome" htmlFor={`${prefixo}-grupo`}>
               Grupo
@@ -390,6 +710,34 @@ export function TiposDeDocumentoDaEmpresa({
               aria-hidden="true"
             />
           </button>
+          <section
+            className="documentos__previa"
+            aria-label="Prévia na lista de documentos"
+          >
+            <span className="documentos__detalhe">Como aparece na lista</span>
+            <div className="documentos__previa-linha">
+              <span className="documentos__identificacao">
+                <span className="documentos__nome">
+                  {rascunho.nome.trim() || "Nome do documento"}
+                </span>
+                <span className="documentos__detalhe">
+                  {[
+                    rascunho.orientacao.trim(),
+                    rascunho.resposta === "texto"
+                      ? "Texto ou número"
+                      : `${listaDeFormatos(rascunho.formatos)}${
+                          rascunho.frenteVerso ? " · frente e verso" : ""
+                        }`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </span>
+              </span>
+              <span className="documentos__previa-acao" aria-hidden="true">
+                {rascunho.resposta === "texto" ? "Preencher" : "Enviar arquivo"}
+              </span>
+            </div>
+          </section>
           {erro ? (
             <p className="documentos__erro" role="alert">
               {erro}
