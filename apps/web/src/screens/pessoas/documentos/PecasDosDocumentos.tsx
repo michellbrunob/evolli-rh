@@ -14,6 +14,8 @@ import {
 import { StatusBadge, type StatusVariant } from "../../../components";
 import { IconeMaisAcoes, IconePlanilha } from "../../../ui/icones";
 import { ROTULO_DO_ESTADO, type EstadoNaTela } from "./documentosDoColaborador";
+import { ROTULO_DA_EXIGENCIA } from "./documentosEsperados";
+import type { ExigenciaDocumento } from "../../../api/colaboradoresClient";
 import "./documentos.css";
 
 /**
@@ -114,9 +116,15 @@ export function LinhaDoDocumento({
   acoes,
   erro,
   categoria,
+  marcador,
+  exigencia,
 }: {
   readonly id: string;
   readonly nome: string;
+  /** T217 — selo ao lado do nome (ex.: a norma que exige o documento). */
+  readonly marcador?: ReactNode;
+  /** T217 — a coluna da exigência (Obrigatório, Opcional, Se aplicar). */
+  readonly exigencia?: ReactNode;
   /** Linha fina abaixo do nome (arquivo escolhido, data, tamanho). */
   readonly detalhe?: ReactNode;
   readonly estado: ReactNode;
@@ -127,13 +135,20 @@ export function LinhaDoDocumento({
 }) {
   return (
     <li
-      className="documentos__linha"
+      className={
+        exigencia === undefined
+          ? "documentos__linha"
+          : "documentos__linha documentos__linha--com-exigencia"
+      }
       data-linha={id}
       {...(categoria ? { "data-categoria": categoria } : {})}
     >
       <div className="documentos__identificacao">
-        <span className="documentos__nome" id={`${id}-nome`}>
-          {nome}
+        <span className="documentos__nome-linha">
+          <span className="documentos__nome" id={`${id}-nome`}>
+            {nome}
+          </span>
+          {marcador}
         </span>
         {detalhe ? (
           <span className="documentos__detalhe">{detalhe}</span>
@@ -141,6 +156,9 @@ export function LinhaDoDocumento({
       </div>
       <div className="documentos__estado-celula">{estado}</div>
       <div className="documentos__acoes">{acoes}</div>
+      {exigencia === undefined ? null : (
+        <div className="documentos__exigencia">{exigencia}</div>
+      )}
       {erro ? (
         <p className="documentos__erro" role="alert">
           {erro}
@@ -222,5 +240,25 @@ export function MenuDoArquivo({
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** T217 — o selo da norma que exige o documento (ex.: "NR-7"). */
+export function Norma({ texto }: { readonly texto: string }) {
+  return <span className="documentos__norma">{texto}</span>;
+}
+
+/** T217 — a exigência do item: "Obrigatório" em selo; os demais em texto. */
+export function Exigencia({
+  item,
+}: {
+  readonly item: { readonly exigencia: ExigenciaDocumento };
+}) {
+  return item.exigencia === "obrigatorio" ? (
+    <StatusBadge variant="warning">
+      {ROTULO_DA_EXIGENCIA.obrigatorio}
+    </StatusBadge>
+  ) : (
+    <span>{ROTULO_DA_EXIGENCIA[item.exigencia]}</span>
   );
 }

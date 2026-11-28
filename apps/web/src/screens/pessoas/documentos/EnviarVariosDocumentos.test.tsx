@@ -1,0 +1,218 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  ApiError,
+  enviarDocumentoDoColaborador,
+  type DocumentoColaboradorApi,
+  type DocumentoEsperadoApi,
+} from "../../../api/colaboradoresClient";
+import { EnviarVariosDocumentos } from "./EnviarVariosDocumentos";
+
+/**
+ * T217 — enviar vários de uma vez: tipo sugerido pelo nome (editável), erro
+ * por arquivo, confirmação só sem pendência, envio um a um com chave própria
+ * e falha de um que não derruba os outros. Arquivos sintéticos.
+ */
+vi.mock("../../../api/colaboradoresClient", async (original) => ({
+  ...(await original<typeof import("../../../api/colaboradoresClient")>()),
+  enviarDocumentoDoColaborador: vi.fn(),
+}));
+
+const COLABORADOR = "33333333-3333-3333-3333-333333333333";
+
+const item = (
+  chave: string,
+  rotulo: string,
+  sobre: Partial<DocumentoEsperadoApi> = {},
+): DocumentoEsperadoApi => ({
+  chave,
+  categoria: (chave.startsWith("personalizado:")
+    ? "personalizado"
+    : chave) as DocumentoEsperadoApi["categoria"],
+  tipoPersonalizadoId: chave.startsWith("personalizado:")
+    ? chave.slice("personalizado:".length)
+    : null,
+  rotulo,
+  grupo: "lei",
+  exigencia: "obrigatorio",
+  dica: null,
+  norma: null,
+  ...sobre,
+});
+
+const ITENS = [
+  item("rg", "RG"),
+  item("cpf", "CPF"),
+  item("foto_3x4", "Foto 3x4", { grupo: "empresa" }),
+  item("personalizado:t1", "Certificado de NR-35", { grupo: "empresa" }),
+];
+
+const pdf = (nome: string) =>
+  new File(["%PDF-1.4"], nome, { type: "application/pdf" });
+
+const gravado = (id: string): DocumentoColaboradorApi => ({
+  id,
+  categoria: "rg",
+  nome: null,
+  estado: "aprovado",
+  formato: "pdf",
+  tamanhoBytes: 8,
+  versao: 1,
+  enviadoEm: "2026-11-28T12:00:00.000Z",
+  verificadoEm: "2026-11-28T12:00:01.000Z",
+});
+
+function montar(onEnviados = vi.fn(), onFechar = vi.fn()) {
+  render(
+    <EnviarVariosDocumentos
+      aberto
+      colaboradorId={COLABORADOR}
+      itens={ITENS}
+      onFechar={onFechar}
+      onEnviados={onEnviados}
+    />,
+  );
+  return { onEnviados, onFechar };
+}
+
+const escolher = (...arquivos: File[]) =>
+  fireEvent.change(screen.getByLabelText("Arquivos dos documentos"), {
+    target: { files: arquivos },
+  });
+
+const seletorDe = (nome: string) =>
+  screen.getByRole("combobox", { name: `Qual documento é ${nome}?` });
+
+const botaoEnviar = () =>
+  screen.getByRole("button", { name: /^Enviar( \d+)?$|^Enviando…$/ });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("EnviarVariosDocumentos (T217)", () => {
+  it("o campo aceita vários arquivos", () => {
+    montar();
+    expect(screen.getByLabelText("Arquivos dos documentos")).toHaveAttribute(
+      "multiple",
+    );
+  });
+
+  it("sugere o tipo pelo nome de cada arquivo; sem pista, fica sem tipo", () => {
+    montar();
+    escolher(pdf("rg-frente.pdf"), pdf("foto.pdf"), pdf("scan001.pdf"));
+    expect(seletorDe("rg-frente.pdf")).toHaveValue("rg");
+    expect(seletorDe("foto.pdf")).toHaveValue("foto_3x4");
+    expect(seletorDe("scan001.pdf")).toHaveValue("");
+  });
+
+  it("o tipo sugerido é editável antes de confirmar", () => {
+    montar();
+    escolher(pdf("rg.pdf"));
+    fireEvent.change(seletorDe("rg.pdf"), { target: { value: "cpf" } });
+    expect(seletorDe("rg.pdf")).toHaveValue("cpf");
+  });
+
+  it("rodapé conta arquivos, sem tipo e com problema; Enviar desligado enquanto houver", () => {
+    montar();
+    escolher(
+      pdf("rg.pdf"),
+      pdf("scan.pdf"),
+      new File(["texto"], "nota.txt", { type: "text/plain" }),
+    );
+    expect(
+      screen.getByText("3 arquivos · 2 sem tipo · 1 com problema"),
+    ).toBeInTheDocument();
+    expect(botaoEnviar()).toBeDisabled();
+    expect(
+      within(
+        screen.getByRole("list", { name: "Arquivos escolhidos" }),
+      ).getByText(/PDF, JPG ou PNG/),
+    ).toBeInTheDocument();
+  });
+
+  it("tirar o arquivo com problema e escolher o tipo libera o envio", () => {
+    montar();
+    escolher(
+      pdf("rg.pdf"),
+      pdf("scan.pdf"),
+      new File(["texto"], "nota.txt", { type: "text/plain" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Tirar nota.txt" }));
+    fireEvent.change(seletorDe("scan.pdf"), { target: { value: "cpf" } });
+    expect(screen.getByText("2 arquivos")).toBeInTheDocument();
+    expect(botaoEnviar()).toBeEnabled();
+    expect(botaoEnviar()).toHaveTextContent("Enviar 2");
+  });
+
+  it("arquivo acima de 10 MB é marcado com problema", () => {
+    montar();
+    const grande = pdf("rg.pdf");
+    Object.defineProperty(grande, "size", { value: 11 * 1024 * 1024 });
+    escolher(grande);
+    expect(screen.getByText("1 arquivo · 1 com problema")).toBeInTheDocument();
+  });
+
+  it("envia um a um com a categoria, o tipo próprio e uma chave para cada; ao fim, avisa e fecha", async () => {
+    vi.mocked(enviarDocumentoDoColaborador)
+      .mockResolvedValueOnce(gravado("a"))
+      .mockResolvedValueOnce(gravado("b"));
+    const { onEnviados, onFechar } = montar();
+    escolher(pdf("rg.pdf"), pdf("certificado nr 35.pdf"));
+    fireEvent.click(botaoEnviar());
+    await waitFor(() => expect(onEnviados).toHaveBeenCalledWith(2));
+    const chamadas = vi.mocked(enviarDocumentoDoColaborador).mock.calls;
+    expect(chamadas.map(([, p]) => p.categoria)).toEqual([
+      "rg",
+      "personalizado",
+    ]);
+    expect(chamadas[1]![1].tipoPersonalizadoId).toBe("t1");
+    expect(chamadas[0]![1].chaveIdempotencia).not.toBe(
+      chamadas[1]![1].chaveIdempotencia,
+    );
+    expect(onFechar).toHaveBeenCalled();
+  });
+
+  it("falha de um não impede os outros: o que falhou fica com o motivo e pode ir de novo com a mesma chave", async () => {
+    vi.mocked(enviarDocumentoDoColaborador)
+      .mockRejectedValueOnce(
+        new ApiError(422, "x", { codigo: "documento_formato_invalido" }),
+      )
+      .mockResolvedValueOnce(gravado("b"))
+      .mockResolvedValueOnce(gravado("a"));
+    const { onEnviados, onFechar } = montar();
+    escolher(pdf("rg.pdf"), pdf("cpf.pdf"));
+    fireEvent.click(botaoEnviar());
+    await waitFor(() => expect(onEnviados).toHaveBeenCalledWith(1));
+    expect(onFechar).not.toHaveBeenCalled();
+    expect(screen.getByText("Recebido")).toBeInTheDocument();
+    expect(
+      screen.getByText(/não é um PDF, JPG ou PNG válido/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 arquivo")).toBeInTheDocument();
+    const primeiraChave = vi.mocked(enviarDocumentoDoColaborador).mock
+      .calls[0]![1].chaveIdempotencia;
+    fireEvent.click(botaoEnviar());
+    await waitFor(() => expect(onFechar).toHaveBeenCalled());
+    expect(
+      vi.mocked(enviarDocumentoDoColaborador).mock.calls[2]![1]
+        .chaveIdempotencia,
+    ).toBe(primeiraChave);
+  });
+
+  it("arrastar e soltar acrescenta os arquivos", () => {
+    montar();
+    const area = screen.getByRole("button", { name: /Escolher arquivos/ });
+    fireEvent.dragOver(area, { dataTransfer: { files: [] } });
+    expect(area).toHaveAttribute("data-arrastando", "true");
+    fireEvent.drop(area, { dataTransfer: { files: [pdf("cpf.pdf")] } });
+    expect(area).toHaveAttribute("data-arrastando", "false");
+    expect(seletorDe("cpf.pdf")).toHaveValue("cpf");
+  });
+});
