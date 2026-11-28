@@ -265,3 +265,55 @@ tipo, projeção com texto e lado, nome de quem enviou, exame só RH, filtro do 
 `documentos-colaborador` (409 com id, tipo livre após remover, simultâneos, "Enviado por") e
 `documentos-colaborador-vinculo` (opções do tipo, texto, lados, formatos, modelo); testes de
 tela da edição, ficha, etapa 4, "Enviar vários", tipos da empresa e sugestões.
+
+### 2ª revisão lado a lado (R2-01 a R2-16)
+
+- **R2-01 —** o pedido de foco que a ficha deixa para a edição ("Revisar") só é consumido com a
+  lista de documentos na tela; no StrictMode o efeito de montagem roda duas vezes e não gasta o
+  pedido antes da hora. Continua valendo uma vez, só para o mesmo colaborador.
+- **R2-02 —** no tipo com frente e verso, o lado acompanha o nome em todo lugar
+  (`nomeDoDocumento`/`rotuloComLado`): linha da ficha, nomes acessíveis (Ver, Baixar, Mais
+  ações), janela de remover, janela de revisão e avisos.
+- **R2-03 —** basta um lado: com um lado valendo (não reprovado pelo antivírus nem na revisão,
+  sem correção pedida), o outro fica "Sem arquivo", neutro, e a exigência dele aparece como
+  "Opcional" — na edição e na etapa 4.
+- **R2-04 —** com arquivo enviado, "Baixar modelo" vai para o "⋯" (o Baixar da linha é o do
+  arquivo); sem arquivo, segue como botão na linha.
+- **R2-05 —** PJ: contrato de prestação de serviços, cartão CNPJ, contrato social ou MEI e
+  documento do responsável vêm no 1º grupo da lista (`grupo: "lei"` na API), que no PJ se chama
+  "Necessários para o contrato", com texto próprio; o resto fica em "Pedidos pela empresa". O
+  título vale na edição, na etapa 4 e no "Enviar vários".
+- **R2-06 —** o resumo da aba conta documentos (a resposta em texto também): "1 documento ·
+  último envio em …", "3 documentos · …"; o estado vazio e o aviso de remoção falam em
+  documento. A resposta em texto tem ícone próprio na ficha e na edição.
+- **R2-07 —** listas de formatos por uma só função (`listaDeFormatos`): vírgulas, "ou" antes do
+  último e a grafia "WebP" ("PDF ou PNG", "PDF, JPG ou PNG").
+- **R2-08 —** o arquivo-modelo baixa com o nome original guardado: a API manda o nome neutro de
+  reserva e o original em `filename*` (UTF-8, RFC 5987, todo codificado —
+  `disposicaoDoDownload`); o cliente lê o `filename*` e, malformado ou ausente, fica o neutro.
+- **R2-09 —** a etapa 4 oferece "Baixar modelo" igual à edição (na linha sem arquivo; no "⋯"
+  com arquivo escolhido); a falha aparece na própria linha.
+- **R2-10 —** menu do sistema (`DropdownMenuItem`): o ícone ganha um espaço de largura fixa
+  (`icone`, `data-icone-do-item`) e, num menu em que algum item tem ícone, o item sem ícone
+  reserva a mesma largura (regra em `ui/estilos.css`); os rótulos ficam alinhados.
+- **R2-11 —** "Tipos da empresa": ativos antes dos arquivados; cada tipo diz como é respondido
+  ("Texto ou número", ou "Arquivo: <formatos>", com "frente e verso" e "com arquivo para
+  baixar" quando valem).
+- **R2-12 —** a prévia do item no formulário do tipo mostra "Baixar modelo" quando há arquivo
+  para baixar (resposta em arquivo).
+- **R2-13 —** a janela "Preencher" mostra a orientação do tipo (ligada ao campo por
+  `aria-describedby`).
+- **R2-14 —** a 375 px, na ficha, o tipo divide a 1ª linha com as ações e o nome do arquivo usa
+  a largura toda embaixo.
+- **R2-15 —** `Dialog` ganha `destrutiva`: sem foco pedido pela tela, o foco inicial vai à ação
+  segura do rodapé (`data-acao-segura`, Cancelar), como as confirmações destrutivas que já
+  existiam no sistema. Aplicado só às destrutivas: remover documento, excluir ausência (lista e
+  ficha) e desativar política de férias; as demais janelas seguem com o foco no título.
+- **R2-16 —** edição a 1366 px: coluna do rótulo mais larga (`1.35fr` × `1.5fr`); a dica da
+  Carteira de Trabalho fica em até duas linhas.
+- **Extra —** os botões só de ícone (ficha e edição) herdam a fonte (`font: inherit`).
+
+Sem migration. **Provas:** unitários da API (grupos do PJ, `disposicaoDoDownload`); e2e
+`documentos-colaborador-vinculo` (cabeçalho do download do modelo); testes de tela da edição,
+ficha, etapa 4, "Enviar vários", tipos da empresa, cliente HTTP, `Dialog` e `DropdownMenu`;
+cada mudança com ao menos três mutantes mortos.
