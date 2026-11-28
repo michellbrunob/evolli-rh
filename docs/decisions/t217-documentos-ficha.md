@@ -193,3 +193,75 @@ RH como revisor.
 
 **Fora desta frente:** a tabela da aba da ficha, o nome original do arquivo, os formatos novos
 e os textos e diálogos de remoção (frente A); o portal (envio pela pessoa) e o e-mail.
+
+### 1ª revisão lado a lado (R1-01 a R1-14)
+
+**Migration (aditiva, diff do schema vazio):** `20261128150000_documentos_tipo_resposta_modelo`
+— enums `RespostaTipoDocumento` (`arquivo`, `texto`) e `LadoDocumento` (`frente`, `verso`);
+em `tipo_documento_personalizado`: `resposta` (padrão `arquivo`), `formatos` (padrão PDF, JPG
+e PNG; ao menos um), `frente_verso` e as colunas do arquivo-modelo (`modelo_chave` única,
+formato só PDF/DOC/DOCX, tamanho, hash, nome original, quando e quem; tudo ou nada); em
+`documento_colaborador`: `lado` (só em `personalizado`); em `versao_documento_colaborador`:
+`valor_texto` (até 200) e `chave`, `formato`, `tamanho_bytes` e `hash_sha256` anuláveis — a
+versão é um arquivo OU um valor em texto (CHECK), e o texto nasce aprovado.
+
+- **R1-01 — um arquivo por tipo.** Todo tipo da lista (e cada tipo próprio, por lado) aceita
+  um documento ativo; só "outros" aceita vários (até 5). O 2º envio do mesmo tipo é 409
+  `documento_tipo_ja_enviado` com `documentoId` do existente, conferido antes do antivírus e
+  de novo na transação, com trava por colaborador (`pg_advisory_xact_lock`); nada é gravado.
+  O caminho é a versão nova (`POST …/:id/versoes`). Documentos duplicados de antes continuam
+  na lista (sem migração de dados). "Enviar vários" mostra "substitui o arquivo atual" e manda
+  como versão nova; se o tipo ganhar arquivo no meio do caminho, o 409 vira versão nova com a
+  mesma chave; dois arquivos do lote para o mesmo tipo são problema.
+- **R1-02 —** recusas do envio com texto neutro; "pela ficha do colaborador" só na etapa 4
+  (`falhaDoEnvio(erro, "etapa")`).
+- **R1-03 —** o `Button`/`IconButton` base herda o tamanho da fonte do texto
+  (`text-[length:inherit]`), não os 13,33 px do navegador; vale para o sistema todo.
+- **R1-04 —** recusas de ver, baixar, revisar, verificar e remover viram texto próprio
+  (`falhaDaAcao`): revisão já feita ("Este documento já foi revisado. A lista foi
+  atualizada."), antivírus pendente, arquivo não liberado, 404 e 409 recarregam a lista.
+- **R1-05 — decisão (paridade):** exame admissional na lista da lei como **opcional**, com
+  `soRh: true` ("só o RH anexa quando receber"): não gera pendência nem vai ao portal.
+- **R1-06 — decisão (paridade):** o tipo da empresa ganha "como a pessoa responde" (arquivo ou
+  texto/número — o texto é um valor curto guardado na versão, sem arquivo, `POST
+/v1/colaboradores/:id/documentos/texto` `{ tipoPersonalizadoId, valor }`: 201 no primeiro,
+  200 com versão nova depois; o valor não vai à trilha nem ao `master_tecnico`), formatos
+  aceitos por tipo (fora deles: 422 `documento_formato_nao_aceito_no_tipo`), "pedir frente e
+  verso" (dois documentos do mesmo tipo, um por lado, cabeçalho `x-evolli-documento-lado`;
+  sem lado: 422 `documento_lado_obrigatorio`; lado fora desse tipo: 422
+  `documento_lado_invalido`), arquivo-modelo para baixar (`POST`/`GET`/`DELETE
+/v1/documentos-colaborador/tipos/:tipoId/modelo`; PDF, DOC ou DOCX, até 10 MB, mesmo
+  armazenamento privado e mesmo antivírus antes de gravar; reprovado é 422
+  `documento_modelo_reprovado_antivirus` e não é gravado; virar "texto" tira o modelo e os
+  lados), sugestões ao digitar o nome (catálogo próprio de nomes comuns, sem repetir tipo ativo)
+  e prévia do item. A lista esperada traz `resposta`, `formatos`, `frenteVerso` e
+  `temModelo`. Na edição: "Preencher"/"Alterar resposta" (janela com foco no campo), uma linha
+  por lado, o campo de arquivo só com os formatos do tipo e "Baixar modelo"; na etapa 4, uma
+  linha por lado e o tipo de texto respondido depois, na edição. "Guardar na lista da empresa"
+  é o próprio catálogo (vale para as próximas admissões). Pendência do tipo com frente e verso:
+  basta um lado (a referência não distingue).
+- **R1-07 — decisão:** "Enviado por" = nome de exibição; sem ele, o nome do colaborador ligado
+  à conta (ligação vigente); sem os dois, o e-mail da conta; sempre com o papel
+  (`nomeDeQuemEnviou`). Não havia função central no "emitido por" das Pesquisas (é da tela).
+- **R1-08 —** a edição usa o aviso flutuante (sucesso e erro, região viva) no lugar do texto
+  no topo da seção.
+- **R1-09 —** menu da linha na edição: ações de revisão, separador, "Trocar arquivo" com ícone
+  e "Remover" em perigo com lixeira.
+- **R1-10 —** uma só janela de remover (`JanelaDeRemover`) para ficha e edição, texto próprio,
+  sem "da ficha".
+- **R1-11 —** rodapé do "Enviar vários" com os botões sempre à direita; recusa definitiva vira
+  problema do arquivo (fora do "Enviar N", limpa ao trocar o tipo); "Outro documento" com nome;
+  a janela de reprovar/pedir correção diz qual documento e põe o foco no Motivo.
+- **R1-12 —** na ficha, "Aguardando revisão" tem "Revisar" no "⋯": leva à edição e o foco vai
+  ao "⋯" da linha do documento (pedido de foco em memória, uma vez, mesmo colaborador).
+- **R1-13 —** hover do botão de ícone um tom acima da linha (véu da cor do texto); a 375 px a
+  coluna Documento reserva o espaço das três ações; a 1366 px na edição o nome do arquivo tem
+  espaço e "Enviado em" não quebra (o selo desce quando não cabe).
+- **R1-14 —** nomes acessíveis iguais na ficha, na edição e na etapa 4 ("Ver RG", "Baixar RG").
+- **D-09 (mantido):** DOC e DOCX só baixam (sem "Ver"), decisão anterior da frente A.
+
+**Provas:** unitários da API (regra de um por tipo, resposta/lado/formatos/modelo, regras do
+tipo, projeção com texto e lado, nome de quem enviou, exame só RH, filtro do 409); e2e
+`documentos-colaborador` (409 com id, tipo livre após remover, simultâneos, "Enviado por") e
+`documentos-colaborador-vinculo` (opções do tipo, texto, lados, formatos, modelo); testes de
+tela da edição, ficha, etapa 4, "Enviar vários", tipos da empresa e sugestões.
