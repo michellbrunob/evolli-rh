@@ -262,6 +262,25 @@ describe("conferirCategoriaENome (T213)", () => {
     });
   });
 
+  it.each([
+    "carteira_trabalho",
+    "exame_admissional",
+    "cartao_cnpj",
+    "termo_compromisso_estagio",
+    "personalizado",
+  ])("T217 — %s sem nome: aceita", (categoria) => {
+    expect(conferirCategoriaENome(categoria, undefined)).toEqual({
+      categoria,
+      nomeOutros: null,
+    });
+  });
+
+  it("T217 — personalizado com nome livre: recusado (o nome vem do tipo)", () => {
+    expect(motivo(() => conferirCategoriaENome("personalizado", "Laudo"))).toBe(
+      "documento_nome_nao_permitido",
+    );
+  });
+
   it("outros com nome: aceita, sem espaços nas pontas", () => {
     expect(conferirCategoriaENome("outros", "  Contrato  ")).toEqual({
       categoria: "outros",

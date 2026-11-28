@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
-import type {
-  CategoriaDocumentoColaborador,
-  FormatoDocumentoColaborador,
+import {
+  CategoriaDocumentoColaborador as CATEGORIAS,
+  type FormatoDocumentoColaborador,
 } from "@prisma/client";
+
+type CategoriaDocumentoColaborador =
+  (typeof CATEGORIAS)[keyof typeof CATEGORIAS];
 
 /**
  * T213 — conferência do arquivo de um documento do colaborador (ADR 0021),
@@ -26,15 +29,12 @@ export const DOCUMENTOS_POR_COLABORADOR = 30;
 
 export const NOME_OUTROS_MAXIMO = 60;
 
+/**
+ * Todas as categorias do enum. T217 — inclui os tipos das listas por vínculo
+ * e `personalizado` (o tipo próprio vem em cabeçalho à parte).
+ */
 export const CATEGORIAS_DO_DOCUMENTO: readonly CategoriaDocumentoColaborador[] =
-  [
-    "rg",
-    "cpf",
-    "comprovante_endereco",
-    "carteira_trabalho",
-    "certidoes",
-    "outros",
-  ];
+  Object.values(CATEGORIAS);
 
 export type MotivoDaRecusaDoDocumento =
   | "documento_arquivo_vazio"

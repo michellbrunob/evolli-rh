@@ -206,6 +206,10 @@ model AccessUser {
   documentosColaboradorCriados   DocumentoColaborador[]       @relation("DocumentoColaboradorAutor")
   documentosColaboradorRemovidos DocumentoColaborador[]       @relation("DocumentoColaboradorRemocao")
   versoesDocumentoEnviadas       VersaoDocumentoColaborador[] @relation("VersaoDocumentoColaboradorAutor")
+  // T217 — quem revisou uma versão e quem criou ou arquivou um tipo próprio.
+  versoesDocumentoRevisadas      VersaoDocumentoColaborador[] @relation("VersaoDocumentoColaboradorRevisor")
+  tiposDocumentoCriados          TipoDocumentoPersonalizado[] @relation("TipoDocumentoPersonalizadoAutor")
+  tiposDocumentoArquivados       TipoDocumentoPersonalizado[] @relation("TipoDocumentoPersonalizadoArquivamento")
 
   @@index([companyId])
   @@map("access_user")
@@ -602,13 +606,22 @@ enum AuditAction {
   // T213 — documentos do colaborador (ADR 0021): envio, troca, remocao
   // logica, verificacao pelo antivirus e download. Sem conteudo, nome,
   // categoria, tamanho, hash ou chave do objeto.
-  pessoas_documento_colaborador_enviado        @map("pessoas.documento_colaborador.enviado")
-  pessoas_documento_colaborador_substituido    @map("pessoas.documento_colaborador.substituido")
-  pessoas_documento_colaborador_removido       @map("pessoas.documento_colaborador.removido")
-  pessoas_documento_colaborador_aprovado       @map("pessoas.documento_colaborador.aprovado")
-  pessoas_documento_colaborador_reprovado      @map("pessoas.documento_colaborador.reprovado")
-  pessoas_documento_colaborador_nao_verificado @map("pessoas.documento_colaborador.nao_verificado")
-  pessoas_documento_colaborador_baixado        @map("pessoas.documento_colaborador.baixado")
+  pessoas_documento_colaborador_enviado           @map("pessoas.documento_colaborador.enviado")
+  pessoas_documento_colaborador_substituido       @map("pessoas.documento_colaborador.substituido")
+  pessoas_documento_colaborador_removido          @map("pessoas.documento_colaborador.removido")
+  pessoas_documento_colaborador_aprovado          @map("pessoas.documento_colaborador.aprovado")
+  pessoas_documento_colaborador_reprovado         @map("pessoas.documento_colaborador.reprovado")
+  pessoas_documento_colaborador_nao_verificado    @map("pessoas.documento_colaborador.nao_verificado")
+  pessoas_documento_colaborador_baixado           @map("pessoas.documento_colaborador.baixado")
+  // T217 — revisao do documento (aprovar, reprovar, pedir correcao) e o
+  // catalogo de tipos personalizados da empresa. Sem nome, motivo ou conteudo.
+  pessoas_documento_colaborador_revisao_aprovada  @map("pessoas.documento_colaborador.revisao_aprovada")
+  pessoas_documento_colaborador_revisao_reprovada @map("pessoas.documento_colaborador.revisao_reprovada")
+  pessoas_documento_colaborador_correcao_pedida   @map("pessoas.documento_colaborador.correcao_pedida")
+  pessoas_tipo_documento_personalizado_criado     @map("pessoas.tipo_documento_personalizado.criado")
+  pessoas_tipo_documento_personalizado_alterado   @map("pessoas.tipo_documento_personalizado.alterado")
+  pessoas_tipo_documento_personalizado_arquivado  @map("pessoas.tipo_documento_personalizado.arquivado")
+  pessoas_tipo_documento_personalizado_reativado  @map("pessoas.tipo_documento_personalizado.reativado")
 
   pessoas_vinculo_criado    @map("pessoas.vinculo.criado")
   pessoas_vinculo_ativado   @map("pessoas.vinculo.ativado")
@@ -937,24 +950,26 @@ model Empresa {
   eventosDadosPessoais      DadosPessoaisColaboradorEvento[]
 
   // T179 — idempotência da admissão e relação técnica de revisão.
-  idempotenciasAdmissao       IdempotenciaAdmissao[]
-  revisoesNormalizacao        RevisaoNormalizacaoCadastro[]
+  idempotenciasAdmissao        IdempotenciaAdmissao[]
+  revisoesNormalizacao         RevisaoNormalizacaoCadastro[]
   // T209 — rascunhos da Nova admissão desta empresa.
-  rascunhosAdmissao           RascunhoAdmissao[]
+  rascunhosAdmissao            RascunhoAdmissao[]
   // T209 — fotos de colaborador e limpezas pendentes no armazenamento.
-  fotosColaborador            FotoColaborador[]
-  desativacoesColaborador     DesativacaoColaborador[]
+  fotosColaborador             FotoColaborador[]
+  desativacoesColaborador      DesativacaoColaborador[]
   // T215 — Férias e ausências.
-  ausencias                   Ausencia[]
-  reiniciosPeriodoAquisitivo  ReinicioPeriodoAquisitivo[]
-  politicasFerias             PoliticaFerias[]
-  limpezasFotoPendentes       LimpezaFotoColaboradorPendente[]
+  ausencias                    Ausencia[]
+  reiniciosPeriodoAquisitivo   ReinicioPeriodoAquisitivo[]
+  politicasFerias              PoliticaFerias[]
+  limpezasFotoPendentes        LimpezaFotoColaboradorPendente[]
   // T213 — documentos do colaborador.
-  documentosColaborador       DocumentoColaborador[]
-  versoesDocumentoColaborador VersaoDocumentoColaborador[]
-  limpezasDocumentoPendentes  LimpezaDocumentoColaboradorPendente[]
+  documentosColaborador        DocumentoColaborador[]
+  versoesDocumentoColaborador  VersaoDocumentoColaborador[]
+  limpezasDocumentoPendentes   LimpezaDocumentoColaboradorPendente[]
+  // T217 — tipos de documento próprios da empresa.
+  tiposDocumentoPersonalizados TipoDocumentoPersonalizado[]
   // T216 — Pesquisas.
-  pesquisas                   Pesquisa[]
+  pesquisas                    Pesquisa[]
 
   @@index([status])
   @@map("empresa")
@@ -3084,8 +3099,10 @@ model ContratoVinculo {
   @@map("contrato_vinculo")
 }
 
-/// T213 — categorias iniciais dos documentos do colaborador (ADR 0021). Fixas
-/// nesta fase; "outros" leva um nome curto dado por quem envia.
+/// T213 — categorias iniciais dos documentos do colaborador (ADR 0021).
+/// "outros" leva um nome curto dado por quem envia. T217 — os tipos das
+/// listas por vínculo (definidas no código) e `personalizado` (tipo próprio
+/// da empresa, em `tipo_documento_personalizado`).
 enum CategoriaDocumentoColaborador {
   rg
   cpf
@@ -3093,6 +3110,79 @@ enum CategoriaDocumentoColaborador {
   carteira_trabalho
   certidoes
   outros
+  exame_admissional
+  reservista
+  comprovante_escolaridade
+  titulo_eleitor
+  foto_3x4
+  certidao_nascimento_filhos
+  vacinacao_filhos
+  declaracao_vale_transporte
+  certidao_casamento
+  contrato_prestacao_servicos
+  cartao_cnpj
+  contrato_social
+  documento_responsavel
+  comprovante_endereco_empresa
+  certidoes_negativas
+  inscricao_municipal
+  termo_compromisso_estagio
+  comprovante_matricula
+  historico_escolar
+  exame_medico
+  personalizado
+}
+
+/// T217 — o grupo do documento na lista do vínculo.
+enum GrupoDocumentoColaborador {
+  lei
+  empresa
+  se_tiver
+}
+
+/// T217 — revisão humana do arquivo (independe do antivírus). O que o RH
+/// envia já nasce `aprovado`; o que vier do portal nasce
+/// `aguardando_revisao`.
+enum SituacaoRevisaoDocumento {
+  aguardando_revisao
+  aprovado
+  reprovado
+  correcao_pedida
+}
+
+/// T217 — de onde veio o arquivo.
+enum OrigemEnvioDocumento {
+  rh
+  portal
+}
+
+/// T217 — tipo de documento próprio da empresa (catálogo da empresa): em
+/// quais vínculos e em qual grupo entra, e se é obrigatório. Nunca se apaga:
+/// arquiva (sai das listas; os documentos já enviados continuam).
+model TipoDocumentoPersonalizado {
+  id             String                    @id @default(uuid())
+  empresaId      String                    @map("empresa_id")
+  nome           String                    @db.VarChar(120)
+  /// Orientação curta para quem envia (opcional).
+  orientacao     String?                   @db.VarChar(200)
+  grupo          GrupoDocumentoColaborador
+  vinculos       TipoVinculo[]
+  obrigatorio    Boolean                   @default(false)
+  criadoPorId    String                    @map("criado_por_id")
+  criadoEm       DateTime                  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime                  @updatedAt @map("atualizado_em")
+  arquivadoEm    DateTime?                 @map("arquivado_em")
+  arquivadoPorId String?                   @map("arquivado_por_id")
+
+  empresa      Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  criadoPor    AccessUser             @relation("TipoDocumentoPersonalizadoAutor", fields: [criadoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  arquivadoPor AccessUser?            @relation("TipoDocumentoPersonalizadoArquivamento", fields: [arquivadoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  documentos   DocumentoColaborador[]
+
+  /// Alvo da FK composta de documento_colaborador: o tipo é da mesma empresa.
+  @@unique([id, empresaId])
+  @@index([empresaId])
+  @@map("tipo_documento_personalizado")
 }
 
 /// T213 — formatos aceitos (conferidos pela extensão, pelo tipo declarado e
@@ -3118,23 +3208,26 @@ enum EstadoVerificacaoDocumento {
 /// nunca condiciona a admissão. Remoção LÓGICA (`removidoEm`); os bytes
 /// ficam no R2 privado. T217: o nome original fica na versão (`nome_original`).
 model DocumentoColaborador {
-  id            String                        @id @default(uuid())
-  empresaId     String                        @map("empresa_id")
-  colaboradorId String                        @map("colaborador_id")
-  categoria     CategoriaDocumentoColaborador
+  id                  String                        @id @default(uuid())
+  empresaId           String                        @map("empresa_id")
+  colaboradorId       String                        @map("colaborador_id")
+  categoria           CategoriaDocumentoColaborador
   /// Só para "outros": nome curto dado por quem envia (até 60 caracteres).
-  nomeOutros    String?                       @map("nome_outros") @db.VarChar(60)
-  criadoPorId   String                        @map("criado_por_id")
-  criadoEm      DateTime                      @default(now()) @map("criado_em")
-  atualizadoEm  DateTime                      @updatedAt @map("atualizado_em")
-  removidoEm    DateTime?                     @map("removido_em")
-  removidoPorId String?                       @map("removido_por_id")
+  nomeOutros          String?                       @map("nome_outros") @db.VarChar(60)
+  criadoPorId         String                        @map("criado_por_id")
+  criadoEm            DateTime                      @default(now()) @map("criado_em")
+  atualizadoEm        DateTime                      @updatedAt @map("atualizado_em")
+  removidoEm          DateTime?                     @map("removido_em")
+  removidoPorId       String?                       @map("removido_por_id")
+  /// T217 — só em `personalizado`: o tipo próprio da empresa.
+  tipoPersonalizadoId String?                       @map("tipo_personalizado_id")
 
-  empresa     Empresa                      @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  colaborador Colaborador                  @relation(fields: [colaboradorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  criadoPor   AccessUser                   @relation("DocumentoColaboradorAutor", fields: [criadoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  removidoPor AccessUser?                  @relation("DocumentoColaboradorRemocao", fields: [removidoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  versoes     VersaoDocumentoColaborador[]
+  empresa           Empresa                      @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  colaborador       Colaborador                  @relation(fields: [colaboradorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  criadoPor         AccessUser                   @relation("DocumentoColaboradorAutor", fields: [criadoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  removidoPor       AccessUser?                  @relation("DocumentoColaboradorRemocao", fields: [removidoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  tipoPersonalizado TipoDocumentoPersonalizado?  @relation(fields: [tipoPersonalizadoId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)
+  versoes           VersaoDocumentoColaborador[]
 
   @@index([empresaId, colaboradorId])
   @@map("documento_colaborador")
@@ -3162,10 +3255,18 @@ model VersaoDocumentoColaborador {
   /// Chave de idempotência do envio (por conta e empresa).
   chaveIdempotencia String?                     @map("chave_idempotencia") @db.Uuid
   criadoEm          DateTime                    @default(now()) @map("criado_em")
+  /// T217 — de onde veio o arquivo e a revisão humana dele.
+  origem            OrigemEnvioDocumento        @default(rh)
+  revisao           SituacaoRevisaoDocumento    @default(aprovado)
+  revisadoEm        DateTime?                   @map("revisado_em")
+  revisadoPorId     String?                     @map("revisado_por_id")
+  /// Obrigatório ao reprovar ou pedir correção (até 500 caracteres).
+  motivoRevisao     String?                     @map("motivo_revisao") @db.VarChar(500)
 
-  documento  DocumentoColaborador @relation(fields: [documentoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  empresa    Empresa              @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  enviadaPor AccessUser           @relation("VersaoDocumentoColaboradorAutor", fields: [enviadaPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  documento   DocumentoColaborador @relation(fields: [documentoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  empresa     Empresa              @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  enviadaPor  AccessUser           @relation("VersaoDocumentoColaboradorAutor", fields: [enviadaPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  revisadoPor AccessUser?          @relation("VersaoDocumentoColaboradorRevisor", fields: [revisadoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
   @@unique([documentoId, numero])
   @@unique([enviadaPorId, empresaId, chaveIdempotencia])
