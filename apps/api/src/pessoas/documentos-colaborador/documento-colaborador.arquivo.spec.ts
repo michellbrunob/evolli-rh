@@ -338,13 +338,11 @@ describe("disposicaoDoDownload (T217, R2-08)", () => {
   });
 
   it("aspas, apóstrofo, parênteses e quebra de linha nunca saem crus no cabeçalho", () => {
-    const valor = disposicaoDoDownload("modelo.docx", `a"b'c(1)*
-X.docx`);
+    const valor = disposicaoDoDownload("modelo.docx", `a"b'c(1)*\r\nX.docx`);
     expect(valor).toBe(
       "attachment; filename=\"modelo.docx\"; filename*=UTF-8''a%22b%27c%281%29%2A%0D%0AX.docx",
     );
-    expect(valor).not.toMatch(/[
-]/);
+    expect(valor).not.toMatch(/[\r\n]/);
   });
 });
 
