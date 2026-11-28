@@ -1011,6 +1011,8 @@ export interface DocumentoEsperadoApi {
   readonly exigencia: ExigenciaDocumento;
   readonly dica: string | null;
   readonly norma: string | null;
+  /** T217 (R1-05) — só o RH anexa (ex.: exame admissional); não vai ao portal. */
+  readonly soRh?: boolean;
 }
 
 export interface ListaEsperadaApi {

@@ -61,6 +61,8 @@ interface ItemDeCodigo {
   readonly exigencia: ExigenciaDoDocumento;
   readonly dica?: string;
   readonly norma?: string;
+  /** T217 (R1-05) — só o RH anexa (nunca pedido à pessoa pelo portal). */
+  readonly soRh?: boolean;
 }
 
 const IDENTIDADE: ItemDeCodigo = {
@@ -87,12 +89,15 @@ const LISTA_CLT: readonly ItemDeCodigo[] = [
     dica: "Digital: a tela do aplicativo com os dados da pessoa.",
     norma: "CLT, art. 29",
   },
+  // R1-05 (paridade): não é pedido à pessoa nem gera pendência; o RH anexa
+  // quando receber o exame.
   {
     categoria: "exame_admissional",
     grupo: "lei",
-    exigencia: "obrigatorio",
-    dica: "O RH anexa quando receber da clínica.",
+    exigencia: "opcional",
+    dica: "Não é pedido à pessoa: o RH anexa quando receber da clínica.",
     norma: "NR-7",
+    soRh: true,
   },
   {
     categoria: "reservista",
@@ -282,6 +287,8 @@ export interface DocumentoEsperado {
   readonly exigencia: ExigenciaDoDocumento;
   readonly dica: string | null;
   readonly norma: string | null;
+  /** T217 (R1-05) — só o RH anexa; não vai ao portal. */
+  readonly soRh: boolean;
 }
 
 const ORDEM_DO_GRUPO: Readonly<Record<GrupoDocumentoColaborador, number>> = {
@@ -307,6 +314,7 @@ export function documentosEsperados(
       exigencia: i.exigencia,
       dica: i.dica ?? null,
       norma: i.norma ?? null,
+      soRh: i.soRh ?? false,
     }),
   );
   const vinculo = tipo ?? "clt";
@@ -326,6 +334,7 @@ export function documentosEsperados(
             : "opcional",
       dica: t.orientacao,
       norma: null,
+      soRh: false,
     }));
   // Ordem estável: por grupo; dentro dele, os de código antes dos próprios.
   return [...deCodigo, ...proprios]

@@ -25,13 +25,8 @@ const item = (tipo: TipoVinculo, chave: string) =>
   documentosEsperados(tipo, []).find((i) => i.chave === chave);
 
 describe("documentosEsperados (T217) — lista por vínculo", () => {
-  it("CLT: identidade, CPF, Carteira de Trabalho e exame admissional exigidos por lei e obrigatórios", () => {
-    for (const chave of [
-      "rg",
-      "cpf",
-      "carteira_trabalho",
-      "exame_admissional",
-    ]) {
+  it("CLT: identidade, CPF e Carteira de Trabalho exigidos por lei e obrigatórios", () => {
+    for (const chave of ["rg", "cpf", "carteira_trabalho"]) {
       expect(item("clt", chave)).toMatchObject({
         grupo: "lei",
         exigencia: "obrigatorio",
@@ -115,9 +110,28 @@ describe("documentosEsperados (T217) — lista por vínculo", () => {
     expect(item("aprendiz", "comprovante_matricula")?.exigencia).toBe(
       "se_aplicar",
     );
-    expect(item("aprendiz", "exame_admissional")?.exigencia).toBe(
-      "obrigatorio",
-    );
+    expect(item("aprendiz", "exame_admissional")).toMatchObject({
+      exigencia: "opcional",
+      soRh: true,
+    });
+  });
+
+  it("R1-05 — exame admissional: na lista da lei, não obrigatório, só o RH anexa (não gera pendência)", () => {
+    for (const tipo of ["clt", "temporario", "aprendiz"] as const) {
+      expect(item(tipo, "exame_admissional")).toMatchObject({
+        grupo: "lei",
+        exigencia: "opcional",
+        soRh: true,
+        norma: "NR-7",
+      });
+    }
+    expect(item("clt", "exame_admissional")?.dica).toMatch(/RH anexa/);
+    // Os demais itens são enviados pela pessoa (quando houver portal).
+    expect(
+      documentosEsperados("clt", [])
+        .filter((i) => i.soRh)
+        .map((i) => i.chave),
+    ).toEqual(["exame_admissional"]);
   });
 
   it("sem vínculo conhecido: usa a lista da CLT", () => {
