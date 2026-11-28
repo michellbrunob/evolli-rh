@@ -11,12 +11,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   enviarDocumentoDoColaborador,
   listarDocumentosDoColaborador,
+  listarDocumentosEsperados,
   obterArquivoDoDocumento,
   removerDocumentoDoColaborador,
   trocarDocumentoDoColaborador,
   verDocumentoDoColaborador,
   verificarDocumentoDeNovo,
   type DocumentoColaboradorApi,
+  type DocumentoEsperadoApi,
 } from "../../../api/colaboradoresClient";
 import { ArquivosDoColaborador } from "./ArquivosDoColaborador";
 
@@ -52,6 +54,36 @@ const LISTA = [
   doc("d-cert", "certidoes", "reprovado"),
   doc("d-outro", "outros", "aprovado", "Contrato sintético"),
 ];
+
+/** T217 — a lista do vínculo simulada (os cinco principais, obrigatórios). */
+const esperado = (
+  chave: DocumentoEsperadoApi["categoria"],
+  rotulo: string,
+  sobre: Partial<DocumentoEsperadoApi> = {},
+): DocumentoEsperadoApi => ({
+  chave,
+  categoria: chave,
+  tipoPersonalizadoId: null,
+  rotulo,
+  grupo: "lei",
+  exigencia: "obrigatorio",
+  dica: null,
+  norma: null,
+  ...sobre,
+});
+
+const ESPERADOS = {
+  tipoVinculo: "clt" as const,
+  itens: [
+    esperado("rg", "RG"),
+    esperado("cpf", "CPF"),
+    esperado("comprovante_endereco", "Comprovante de endereço", {
+      grupo: "empresa",
+    }),
+    esperado("carteira_trabalho", "Carteira de Trabalho"),
+    esperado("certidoes", "Certidões", { grupo: "empresa" }),
+  ],
+};
 
 const abrirMenu = (botao: HTMLElement) =>
   fireEvent.pointerDown(botao, {
@@ -98,14 +130,15 @@ function montar(podeOperar = true) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(listarDocumentosDoColaborador).mockResolvedValue(LISTA);
+  vi.mocked(listarDocumentosEsperados).mockResolvedValue(ESPERADOS);
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("ArquivosDoColaborador (T215) — textos da referência", () => {
-  it("Documentos principais com a contagem; Outros com a explicação", async () => {
+describe("ArquivosDoColaborador (T215/T217) — textos", () => {
+  it("Documentos do vínculo com a contagem de obrigatórios; Outros com a explicação", async () => {
     const onDocumentos = vi.fn();
     render(
       <ArquivosDoColaborador
@@ -116,10 +149,12 @@ describe("ArquivosDoColaborador (T215) — textos da referência", () => {
     );
     await screen.findByText("Contrato sintético");
     expect(
-      screen.getByRole("heading", { name: "Documentos principais" }),
+      screen.getByRole("heading", { name: "Documentos do vínculo" }),
     ).toBeInTheDocument();
     // RG e CPF contam; a certidão reprovada não.
-    expect(screen.getByText("2 de 5 anexados.")).toBeInTheDocument();
+    expect(
+      screen.getByText("2 de 5 obrigatórios enviados."),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Outros documentos" }),
     ).toBeInTheDocument();

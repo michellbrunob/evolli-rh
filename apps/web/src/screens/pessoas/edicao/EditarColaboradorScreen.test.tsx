@@ -17,6 +17,7 @@ import {
   buscarColaborador,
   listarColaboradores,
   listarDocumentosDoColaborador,
+  listarDocumentosEsperados,
   listarVinculosDoColaborador,
   retificarColaborador,
   consultarCpfEmUso,
@@ -55,6 +56,7 @@ vi.mock("../../../api/colaboradoresClient", async () => {
     consultarCpfEmUso: vi.fn(),
     listarColaboradores: vi.fn(),
     listarDocumentosDoColaborador: vi.fn(),
+    listarDocumentosEsperados: vi.fn(),
     listarVinculosDoColaborador: vi.fn(),
     retificarColaborador: vi.fn(),
   };
@@ -200,8 +202,24 @@ function respostaDoContrato(
   };
 }
 
+/** T217 — a lista do vínculo simulada: só RG e CPF obrigatórios. */
+const ESPERADOS_CLT = {
+  tipoVinculo: "clt" as const,
+  itens: (["rg", "cpf"] as const).map((categoria) => ({
+    chave: categoria,
+    categoria,
+    tipoPersonalizadoId: null,
+    rotulo: categoria.toUpperCase(),
+    grupo: "lei" as const,
+    exigencia: "obrigatorio" as const,
+    dica: null,
+    norma: null,
+  })),
+};
+
 function prepararServidor() {
   vi.mocked(listarDocumentosDoColaborador).mockResolvedValue([]);
+  vi.mocked(listarDocumentosEsperados).mockResolvedValue(ESPERADOS_CLT);
   vi.mocked(desativarColaborador).mockResolvedValue({
     colaboradorId: ID,
     empresaId: EMPRESA,
@@ -529,7 +547,7 @@ describe("T215 — Editar colaborador: como a referência (2026-11-26)", () => {
     );
   });
 
-  it("ponto em Documentos enquanto faltar documento obrigatório", async () => {
+  it("ponto em Documentos enquanto faltar obrigatório da lista do vínculo", async () => {
     const enviado = (
       categoria: DocumentoColaboradorApi["categoria"],
     ): DocumentoColaboradorApi => ({
@@ -559,16 +577,9 @@ describe("T215 — Editar colaborador: como a referência (2026-11-26)", () => {
     ).not.toBeNull();
     unmount();
 
+    // Os obrigatórios do vínculo (RG e CPF) bastam; os demais não contam.
     vi.mocked(listarDocumentosDoColaborador).mockResolvedValueOnce(
-      (
-        [
-          "rg",
-          "cpf",
-          "comprovante_endereco",
-          "carteira_trabalho",
-          "certidoes",
-        ] as const
-      ).map(enviado),
+      (["rg", "cpf"] as const).map(enviado),
     );
     montar();
     await screen.findByDisplayValue("Pedro Teste");
