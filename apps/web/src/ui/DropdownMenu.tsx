@@ -148,13 +148,21 @@ export function DropdownMenuContent({
 export function DropdownMenuItem({
   className,
   onSelect,
+  icone,
+  children,
   ...props
-}: ComponentPropsWithoutRef<typeof RadixMenu.Item>) {
+}: ComponentPropsWithoutRef<typeof RadixMenu.Item> & {
+  /**
+   * T217 (R2-10) — o ícone do item (decorativo), num espaço de largura fixa;
+   * no mesmo menu, o item sem ícone reserva esse espaço (estilos.css).
+   */
+  readonly icone?: ReactNode;
+}) {
   const menu = useContext(MenuContext);
   return (
     <RadixMenu.Item
       className={cn(
-        "ev:flex ev:min-h-[var(--touch-target)] ev:cursor-pointer ev:items-center ev:rounded-[var(--radius-sm)] ev:px-[var(--space-sm)] ev:text-[var(--color-ink)] ev:outline-none ev:data-[highlighted]:bg-[var(--estado-selecao-superficie)]",
+        "ev-menu__item ev:flex ev:min-h-[var(--touch-target)] ev:cursor-pointer ev:items-center ev:gap-[var(--space-xs)] ev:rounded-[var(--radius-sm)] ev:px-[var(--space-sm)] ev:text-[var(--color-ink)] ev:outline-none ev:data-[highlighted]:bg-[var(--estado-selecao-superficie)]",
         className,
       )}
       onSelect={(evento) => {
@@ -162,7 +170,14 @@ export function DropdownMenuItem({
         onSelect?.(evento);
       }}
       {...props}
-    />
+    >
+      {icone ? (
+        <span className="ev-menu__icone" data-icone-do-item aria-hidden="true">
+          {icone}
+        </span>
+      ) : null}
+      {children}
+    </RadixMenu.Item>
   );
 }
 

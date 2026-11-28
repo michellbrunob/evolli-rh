@@ -221,11 +221,6 @@
   color: var(--status-danger-ink);
 }
 
-.documentos__item-icone {
-  display: inline-flex;
-  flex: none;
-}
-
 /* ------------------------------------------------------------------------
    T217 — lista do vínculo: grupos em cartão (lei, empresa, se tiver), a
    coluna da exigência, o selo da norma, o envio de vários e os tipos da

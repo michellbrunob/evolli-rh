@@ -117,12 +117,8 @@ describe("ArquivosDoColaborador (T217) — 1ª revisão", () => {
     const separador = within(menu).getByRole("separator");
     expect(filhos.indexOf(separador)).toBe(filhos.indexOf(itens[3]!) - 1);
     expect(itens[4]).toHaveClass("documentos__item-perigo");
-    expect(
-      itens[4]!.querySelector(".documentos__item-icone svg"),
-    ).not.toBeNull();
-    expect(
-      itens[3]!.querySelector(".documentos__item-icone svg"),
-    ).not.toBeNull();
+    expect(itens[4]!.querySelector("[data-icone-do-item] svg")).not.toBeNull();
+    expect(itens[3]!.querySelector("[data-icone-do-item] svg")).not.toBeNull();
   });
 
   it("R1-09: sem revisão pendente, nenhum separador antes de Trocar arquivo", async () => {

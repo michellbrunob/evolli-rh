@@ -265,17 +265,15 @@ export function MenuDoArquivo({
           <DropdownMenuItem
             key={acao.id}
             onSelect={acao.aoEscolher}
+            // R2-10 — o ícone no espaço padrão do menu: com ou sem ícone,
+            // os rótulos ficam alinhados.
+            {...(acao.icone ? { icone: acao.icone } : {})}
             className={
               acao.perigo
                 ? "documentos__item documentos__item-perigo"
                 : "documentos__item"
             }
           >
-            {acao.icone ? (
-              <span className="documentos__item-icone" aria-hidden="true">
-                {acao.icone}
-              </span>
-            ) : null}
             {acao.rotulo}
           </DropdownMenuItem>,
         ])}
