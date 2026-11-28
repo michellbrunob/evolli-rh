@@ -317,3 +317,49 @@ Sem migration. **Provas:** unitários da API (grupos do PJ, `disposicaoDoDownloa
 `documentos-colaborador-vinculo` (cabeçalho do download do modelo); testes de tela da edição,
 ficha, etapa 4, "Enviar vários", tipos da empresa, cliente HTTP, `Dialog` e `DropdownMenu`;
 cada mudança com ao menos três mutantes mortos.
+
+### 3ª revisão lado a lado (R3-01 a R3-06)
+
+- **R3-01 —** edição e etapa 4 com uma **grade comum** de colunas fixas, igual em todas as linhas
+  e em todas as listas da página (grupos do vínculo, "Outros documentos" e a linha "Nome do
+  documento"): rótulo `minmax(12rem, 1fr)`, arquivo ou estado `minmax(0, 1.4fr)`, ações
+  `10.25rem` (o "Enviar arquivo", o maior conjunto; três botões de ícone cabem) e exigência
+  `6rem` (variáveis `--documentos-*` em `.documentos`). Cada célula tem lugar explícito (nada
+  muda de coluna) e a dica ocupa rótulo + arquivo numa célula própria
+  (`documentos__detalhe-da-linha`), sem quebrar em quatro linhas. Quando alguma linha tem um botão
+  de ícone ao lado do "Enviar arquivo" (`documentos__acao-extra`: "Baixar modelo" e, na etapa
+  4, "Remover da lista", agora só ícone com nome acessível e dica), a coluna das ações cresce na
+  página inteira (`:has`), e as listas continuam alinhadas. "Outros documentos" virou cartão como
+  os grupos (mesma margem interna, mesmas colunas). O selo fica **sempre embaixo** do nome e do
+  tamanho, no começo da coluna — onde fica o selo das linhas sem arquivo —, em arquivo e em
+  resposta em texto. Fecha também o parcial de R2-16. Medido na prévia a 1366 px: etapa 4 com
+  rótulo, arquivo/selo, ações e exigência no mesmo x em todas as linhas (inclusive a do arquivo
+  e a do campo "Nome do documento"); edição idem nos grupos e em "Outros documentos".
+- **R3-02 —** o navegador lê os **primeiros bytes** do arquivo ao escolher
+  (`conferirConteudoDoArquivo`: PDF `%PDF-`, PNG, JPEG `FF D8 FF`, WebP `RIFF…WEBP`, DOCX `PK`,
+  DOC OLE) e recusa na hora o conteúdo que não é o formato do nome, com o **mesmo texto** da
+  recusa do servidor (`CONTEUDO_NAO_CONFERE`, usado também por `documento_formato_invalido`). Vale
+  em todas as entradas: etapa 4 (a linha fica Pendente, nada é guardado; só a última escolha da
+  linha vale), edição (envio novo, troca e "Outros"; nada vai ao servidor) e "Enviar vários" (o
+  arquivo entra na lista já com problema). Sem conseguir ler, deixa seguir: o servidor continua a
+  guarda final (estrutura inteira, macro, antivírus).
+- **R3-03 —** a prévia do item no "Novo tipo" mede a própria largura (container query): estreita,
+  o texto fica com a largura toda e os botões descem para baixo dele.
+- **R3-04 —** a 375 px (pela largura da lista, não da janela), o rótulo usa duas trilhas e não
+  divide a largura com o botão; o nome do arquivo fica com a largura toda, o selo embaixo e as
+  ações na linha seguinte, à direita; sem arquivo, o selo e o botão dividem a mesma linha.
+- **R3-05 —** janela "Preencher": o rótulo "Resposta" primeiro e a orientação logo abaixo, como
+  descrição do campo (`aria-describedby` mantido).
+- **R3-06 —** o contador da aba Documentos da ficha diz "1 documento" / "N documentos".
+- **Observações —** a etapa 4 diz uma vez só que os arquivos sobem ao concluir (no cabeçalho da
+  etapa); a janela "Confirmar cadastro" ganhou a linha "Documentos" ("Nenhum documento
+  escolhido", "1 documento, enviado logo depois do cadastro", "N documentos, enviados logo
+  depois do cadastro").
+
+**Pendência registrada (fora do escopo desta revisão):** na etapa 2 do Novo colaborador, o
+select "Nível" estica quando o campo do cargo mostra erro.
+
+Sem migration e sem mudança na API. **Provas:** testes de tela da etapa 4, edição, "Enviar
+vários", ficha e Novo colaborador; unitários da leitura do conteúdo; contratos de CSS da grade;
+arquivos sintéticos com assinatura (`src/test/arquivosSinteticos.ts`); cada mudança com ao menos
+três mutantes mortos.
