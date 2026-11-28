@@ -19,7 +19,6 @@ import {
   listarDocumentosDoColaborador,
   listarDocumentosEsperados,
   obterArquivoDoDocumento,
-  obterModeloDoTipo,
   responderDocumentoEmTexto,
   removerDocumentoDoColaborador,
   revisarDocumentoDoColaborador,
@@ -42,9 +41,11 @@ import {
   descricaoDoArquivo,
   temArquivo,
   falhaDaAcao,
+  listaDeFormatos,
+  nomeDoDocumento,
   novaChaveDeEnvio,
   podeVerNoNavegador,
-  rotuloDoDocumento,
+  rotuloComLado,
   tamanhoLegivel,
 } from "./documentosDoColaborador";
 import {
@@ -52,6 +53,7 @@ import {
   chaveDoDocumento,
   documentosForaDaLista,
   itensPorGrupo,
+  ladoValeParaOItem,
   obrigatoriosAtendidos,
   pendenciasDaLista,
   situacaoDaRevisao,
@@ -63,6 +65,8 @@ import { EnviarVariosDocumentos } from "./EnviarVariosDocumentos";
 import { TiposDeDocumentoDaEmpresa } from "./TiposDeDocumentoDaEmpresa";
 import {
   ArquivoDaLinha,
+  BotaoDoModelo,
+  baixarModeloDoTipo,
   EstadoDoDocumento,
   Exigencia,
   JanelaDeRemover,
@@ -116,16 +120,13 @@ interface Preenchendo {
   readonly tipoPersonalizadoId: string;
   readonly rotulo: string;
   readonly atual: string;
+  /** T217 (R2-13) — a orientação do tipo, mostrada na janela. */
+  readonly orientacao: string | null;
 }
 
 /** A linha do item; no tipo com frente e verso, uma por lado. */
 const chaveDaLinha = (chave: string, lado?: LadoDocumento | null) =>
   lado ? `${chave}#${lado}` : chave;
-
-const ROTULO_DO_LADO: Readonly<Record<LadoDocumento, string>> = {
-  frente: "frente",
-  verso: "verso",
-};
 
 /** O que o campo de arquivo oferece para o item (R1-06: os formatos do tipo). */
 function aceitaNoCampoDo(item: ItemDoPedido | null): string {
@@ -227,10 +228,7 @@ export function ArquivosDoColaborador({
   const nomeDaRevisao = useRef("");
   if (revisando) {
     decisaoDaJanela.current = revisando.decisao;
-    nomeDaRevisao.current = rotuloDoDocumento(
-      revisando.documento.categoria,
-      revisando.documento.nome,
-    );
+    nomeDaRevisao.current = nomeDoDocumento(revisando.documento);
   }
   const pedindoCorrecao = decisaoDaJanela.current === "pedir_correcao";
 
@@ -280,16 +278,14 @@ export function ArquivosDoColaborador({
     void carregar();
   }, [carregar]);
 
-  // T217 (R1-12) — "Revisar" na ficha: a linha pedida recebe o foco (o "⋯",
-  // com as ações de revisão) assim que a lista chega.
-  const focoDaFicha = useRef<string | null>(null);
+  // T217 (R1-12, R2-01) — "Revisar" na ficha: a linha pedida recebe o foco
+  // (o "⋯", com as ações de revisão) assim que a lista chega. O pedido só é
+  // consumido aqui, com a lista na tela: no StrictMode o efeito de montagem
+  // roda duas vezes e não pode gastar o pedido antes da hora.
   useEffect(() => {
-    focoDaFicha.current = consumirFocoNoDocumento(colaboradorId);
-  }, [colaboradorId]);
-  useEffect(() => {
-    const alvo = focoDaFicha.current;
-    if (!alvo || !documentos || !lista) return;
-    focoDaFicha.current = null;
+    if (!documentos || !lista) return;
+    const alvo = consumirFocoNoDocumento(colaboradorId);
+    if (!alvo) return;
     focar(() => {
       const botao = naLinha(linhaDoArquivo(alvo), "menu")();
       botao?.scrollIntoView?.({ block: "center" });
@@ -356,9 +352,7 @@ export function ArquivosDoColaborador({
       (atual.tipo === "novo" &&
       atual.item.formatos &&
       !aceitoPeloItem(arquivo, atual.item)
-        ? `Este documento aceita só ${atual.item.formatos
-            .map((f) => (f === "webp" ? "WebP" : f.toUpperCase()))
-            .join(", ")}.`
+        ? `Este documento aceita só ${listaDeFormatos(atual.item.formatos)}.`
         : null);
     marcarErro(chave, erro);
     if (erro) {
@@ -385,9 +379,7 @@ export function ArquivosDoColaborador({
               arquivo,
               chaveIdempotencia: novaChaveDeEnvio(),
             });
-      setAviso(
-        `${rotuloDoDocumento(gravado.categoria, gravado.nome)}: arquivo recebido.`,
-      );
+      setAviso(`${nomeDoDocumento(gravado)}: arquivo recebido.`);
       if (atual.tipo === "novo" && atual.nome) setNovoNome("");
       await carregar();
       // Arquivo recebido: "Ver" se aprovado; senão o "⋯" da linha.
@@ -494,10 +486,7 @@ export function ArquivosDoColaborador({
       return;
     }
     fecharRevisao();
-    const nome = rotuloDoDocumento(
-      alvo.documento.categoria,
-      alvo.documento.nome,
-    );
+    const nome = nomeDoDocumento(alvo.documento);
     void executar(
       alvo.documento,
       () =>
@@ -518,11 +507,8 @@ export function ArquivosDoColaborador({
     documento: DocumentoColaboradorApi,
     item?: DocumentoEsperadoApi,
   ) => {
-    const base =
-      item?.rotulo ?? rotuloDoDocumento(documento.categoria, documento.nome);
-    const nome = documento.lado
-      ? `${base} — ${ROTULO_DO_LADO[documento.lado]}`
-      : base;
+    const base = item?.rotulo ?? nomeDoDocumento({ ...documento, lado: null });
+    const nome = rotuloComLado(base, documento.lado);
     const emTexto = !temArquivo(documento);
     const aprovado = documento.estado === "aprovado";
     const revisao = situacaoDaRevisao(documento);
@@ -590,6 +576,7 @@ export function ArquivosDoColaborador({
                     tipoPersonalizadoId: documento.tipoPersonalizadoId!,
                     rotulo: base,
                     atual: documento.valor ?? "",
+                    orientacao: item?.dica ?? null,
                   }),
               }
             : {
@@ -600,6 +587,21 @@ export function ArquivosDoColaborador({
                 separarAntes: true,
                 aoEscolher: () => pedirArquivo({ tipo: "troca", documento }),
               },
+          // R2-04 — com arquivo, o modelo fica no "⋯" (o Baixar da linha é
+          // o do arquivo enviado).
+          ...(item?.temModelo && item.tipoPersonalizadoId && !emTexto
+            ? [
+                {
+                  id: "modelo",
+                  rotulo: "Baixar modelo",
+                  icone: <IconeBaixarArquivo tamanho={16} />,
+                  aoEscolher: () =>
+                    void baixarModeloDoTipo(item.tipoPersonalizadoId!, (t) =>
+                      setAviso(t, "erro"),
+                    ),
+                },
+              ]
+            : []),
           ...(documento.estado === "em_verificacao"
             ? [
                 {
@@ -640,6 +642,7 @@ export function ArquivosDoColaborador({
           : {})}
         estado={
           <ArquivoDaLinha
+            emTexto={emTexto}
             // T217 — o nome original e o dia do envio; sem nome (envio
             // anterior), o formato, o dia e o tamanho.
             nome={
@@ -695,7 +698,6 @@ export function ArquivosDoColaborador({
                   <IconeBaixarArquivo />
                 </button>
               ) : null}
-              {item ? botaoDoModelo(item) : null}
               <MenuDoArquivo nome={nome} acoes={acoes} />
             </>
           ) : null
@@ -704,47 +706,19 @@ export function ArquivosDoColaborador({
     );
   };
 
-  /** T217 (R1-06) — "Baixar modelo" do tipo próprio que tem arquivo-modelo. */
-  const botaoDoModelo = (item: DocumentoEsperadoApi) =>
-    item.temModelo && item.tipoPersonalizadoId ? (
-      <button
-        type="button"
-        className="documentos__botao-icone documentos__botao-modelo"
-        aria-label={`Baixar modelo de ${item.rotulo}`}
-        title="Baixar modelo"
-        onClick={() => {
-          const tipoId = item.tipoPersonalizadoId!;
-          void obterModeloDoTipo(tipoId)
-            .then(({ blob, nome: nomeDoModelo }) =>
-              baixarArquivo(
-                blob,
-                nomeDoModelo,
-                blob.type || "application/octet-stream",
-              ),
-            )
-            .catch((erro: unknown) =>
-              setAviso(
-                falhaDaAcao(
-                  erro,
-                  "Não foi possível baixar o modelo agora. Tente de novo.",
-                ).texto,
-                "erro",
-              ),
-            );
-        }}
-      >
-        <IconeBaixarArquivo />
-      </button>
-    ) : null;
+  /** T217 (R1-06, R2-04) — "Baixar modelo" na linha ainda sem arquivo. */
+  const botaoDoModelo = (item: DocumentoEsperadoApi) => (
+    <BotaoDoModelo item={item} aoFalhar={(t) => setAviso(t, "erro")} />
+  );
 
   const linhaPendente = (
     item: DocumentoEsperadoApi,
     lado: LadoDocumento | null = null,
+    /** R2-03 — o outro lado já vale: basta um lado, este fica opcional. */
+    dispensado = false,
   ) => {
     const chave = chaveDaLinha(item.chave, lado);
-    const nome = lado
-      ? `${item.rotulo} — ${ROTULO_DO_LADO[lado]}`
-      : item.rotulo;
+    const nome = rotuloComLado(item.rotulo, lado);
     const emTexto = item.resposta === "texto" && item.tipoPersonalizadoId;
     return (
       <LinhaDoDocumento
@@ -757,7 +731,7 @@ export function ArquivosDoColaborador({
         estado={
           ocupado === chave ? (
             <EstadoDoDocumento estado="em_verificacao" rotulo="Enviando…" />
-          ) : item.exigencia === "obrigatorio" ? (
+          ) : item.exigencia === "obrigatorio" && !dispensado ? (
             <EstadoDoDocumento estado="pendente" />
           ) : (
             <StatusBadge variant="neutral">
@@ -766,7 +740,9 @@ export function ArquivosDoColaborador({
           )
         }
         erro={erros[chave] ?? null}
-        exigencia={<Exigencia item={item} />}
+        exigencia={
+          <Exigencia item={dispensado ? { exigencia: "opcional" } : item} />
+        }
         acoes={
           podeOperar ? (
             <>
@@ -783,6 +759,7 @@ export function ArquivosDoColaborador({
                       tipoPersonalizadoId: item.tipoPersonalizadoId!,
                       rotulo: item.rotulo,
                       atual: "",
+                      orientacao: item.dica,
                     })
                   }
                 >
@@ -919,9 +896,14 @@ export function ArquivosDoColaborador({
                   if (item.frenteVerso) {
                     return (["frente", "verso"] as const).flatMap((lado) => {
                       const doLado = doItem.filter((d) => d.lado === lado);
+                      // R2-03 — basta um lado: com o outro valendo, este
+                      // fica "Sem arquivo", sem selo de obrigatório.
+                      const outroVale = doItem.some(
+                        (d) => d.lado !== lado && ladoValeParaOItem(d),
+                      );
                       return doLado.length > 0
                         ? doLado.map((d) => linhaDoDocumento(d, item))
-                        : [linhaPendente(item, lado)];
+                        : [linhaPendente(item, lado, outroVale)];
                     });
                   }
                   return doItem.length > 0
@@ -1138,6 +1120,11 @@ export function ArquivosDoColaborador({
         }
       >
         <div className="documentos__campo">
+          {preenchendo?.orientacao ? (
+            <p className="documentos__texto" id={`${prefixo}-texto-ajuda`}>
+              {preenchendo.orientacao}
+            </p>
+          ) : null}
           <label className="documentos__nome" htmlFor={`${prefixo}-texto`}>
             Resposta
           </label>
@@ -1147,8 +1134,15 @@ export function ArquivosDoColaborador({
             value={valorDoTexto}
             maxLength={VALOR_DO_TEXTO_MAXIMO}
             aria-invalid={erroDoTexto ? true : undefined}
-            {...(erroDoTexto
-              ? { "aria-describedby": `${prefixo}-texto-erro` }
+            {...(erroDoTexto || preenchendo?.orientacao
+              ? {
+                  "aria-describedby": [
+                    preenchendo?.orientacao ? `${prefixo}-texto-ajuda` : "",
+                    erroDoTexto ? `${prefixo}-texto-erro` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" "),
+                }
               : {})}
             onChange={(e) => {
               setValorDoTexto(e.target.value);
@@ -1177,7 +1171,7 @@ export function ArquivosDoColaborador({
         alvo={
           removendo
             ? {
-                tipo: rotuloDoDocumento(removendo.categoria, removendo.nome),
+                tipo: nomeDoDocumento(removendo),
                 arquivo: descricaoDoArquivo(removendo),
               }
             : null
@@ -1190,7 +1184,7 @@ export function ArquivosDoColaborador({
             void executar(
               alvo,
               () => removerDocumentoDoColaborador(colaboradorId, alvo.id),
-              `${rotuloDoDocumento(alvo.categoria, alvo.nome)}: removido.`,
+              `${nomeDoDocumento(alvo)}: removido.`,
               depoisDeRemover(alvo),
             );
           }

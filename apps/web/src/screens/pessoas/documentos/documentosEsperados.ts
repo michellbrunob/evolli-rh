@@ -73,6 +73,19 @@ function atende(documento: DocumentoColaboradorApi): boolean {
   );
 }
 
+/**
+ * T217 (R2-03) — um lado enviado dispensa o outro (basta um lado), desde que
+ * não tenha sido reprovado (antivírus ou revisão) nem tenha correção pedida.
+ */
+export function ladoValeParaOItem(documento: DocumentoColaboradorApi): boolean {
+  const revisao = situacaoDaRevisao(documento);
+  return (
+    documento.estado !== "reprovado" &&
+    revisao !== "reprovado" &&
+    revisao !== "correcao_pedida"
+  );
+}
+
 export function obrigatoriosAtendidos(
   itens: readonly DocumentoEsperadoApi[],
   documentos: readonly DocumentoColaboradorApi[],

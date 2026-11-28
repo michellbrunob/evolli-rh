@@ -3,6 +3,7 @@ import type {
   EnviadoPorDocumentoApi,
   EstadoDocumentoColaborador,
   FormatoDocumentoColaborador,
+  LadoDocumento,
 } from "../../../api/colaboradoresClient";
 export { tipoDoArquivo } from "../../../api/colaboradoresClient";
 import { ROTULO_PAPEL } from "../../../api/usersClient";
@@ -84,6 +85,32 @@ export function rotuloDoDocumento(
   return (categoria === "outros" || categoria === "personalizado") && nome
     ? nome
     : ROTULO_DA_CATEGORIA[categoria];
+}
+
+/** T217 (R2-02) — o lado, no tipo com frente e verso. */
+export const ROTULO_DO_LADO: Readonly<Record<LadoDocumento, string>> = {
+  frente: "frente",
+  verso: "verso",
+};
+
+/** T217 (R2-02) — "<tipo> — frente/verso"; sem lado, só o tipo. */
+export function rotuloComLado(
+  rotulo: string,
+  lado: LadoDocumento | null | undefined,
+): string {
+  return lado ? `${rotulo} — ${ROTULO_DO_LADO[lado]}` : rotulo;
+}
+
+/**
+ * T217 (R2-02) — o nome de um documento enviado, com o lado: o mesmo na
+ * linha, nos nomes acessíveis, nas janelas e nos avisos.
+ */
+export function nomeDoDocumento(d: {
+  readonly categoria: CategoriaDocumentoColaborador;
+  readonly nome: string | null | undefined;
+  readonly lado?: LadoDocumento | null;
+}): string {
+  return rotuloComLado(rotuloDoDocumento(d.categoria, d.nome), d.lado);
 }
 
 /** Os estados que a tela mostra — sempre com texto e ícone. */
@@ -196,9 +223,28 @@ export function conferirArquivoEscolhido(arquivo: File): string | null {
   return null;
 }
 
+/**
+ * T217 (R2-07) — "PDF, JPG ou PNG": vírgulas, "ou" antes do último e a
+ * grafia de cada formato (WebP). A única forma de listar formatos na tela.
+ */
+export function listaDeFormatos(
+  formatos: readonly FormatoDocumentoColaborador[],
+): string {
+  const nomes = formatos.map((f) => (f === "webp" ? "WebP" : f.toUpperCase()));
+  return nomes.length <= 1
+    ? (nomes[0] ?? "")
+    : `${nomes.slice(0, -1).join(", ")} ou ${nomes.at(-1)}`;
+}
+
 /** T217 — a orientação de formato, a mesma do navegador e do servidor. */
-export const FORMATOS_ACEITOS =
-  "Envie o arquivo em PDF, DOC, DOCX, JPG, PNG ou WebP.";
+export const FORMATOS_ACEITOS = `Envie o arquivo em ${listaDeFormatos([
+  "pdf",
+  "doc",
+  "docx",
+  "jpg",
+  "png",
+  "webp",
+])}.`;
 
 /** Erro do nome de um "outro documento", ou `null`. */
 export function conferirNomeDeOutros(

@@ -20,13 +20,23 @@ import {
   type StatusVariant,
 } from "../../../components";
 import {
+  IconeBaixarArquivo,
   IconeMaisAcoes,
   IconePlanilha,
   IconeRemover,
+  IconeTextoCurto,
 } from "../../../ui/icones";
-import { ROTULO_DO_ESTADO, type EstadoNaTela } from "./documentosDoColaborador";
+import {
+  ROTULO_DO_ESTADO,
+  falhaDaAcao,
+  type EstadoNaTela,
+} from "./documentosDoColaborador";
 import { ROTULO_DA_EXIGENCIA } from "./documentosEsperados";
-import type { ExigenciaDocumento } from "../../../api/colaboradoresClient";
+import {
+  obterModeloDoTipo,
+  type ExigenciaDocumento,
+} from "../../../api/colaboradoresClient";
+import { baixarArquivo } from "../../dashboard/exportacao";
 import "./documentos.css";
 
 /**
@@ -187,15 +197,26 @@ export function ArquivoDaLinha({
   nome,
   tamanho,
   estado,
+  emTexto = false,
 }: {
   readonly nome: string;
   readonly tamanho: string;
   readonly estado?: ReactNode;
+  /** T217 (R2-06) — resposta em texto: ícone próprio, não o de arquivo. */
+  readonly emTexto?: boolean;
 }) {
   return (
     <span className="documentos__arquivo">
-      <span className="documentos__arquivo-icone" aria-hidden="true">
-        <IconePlanilha tamanho={18} />
+      <span
+        className="documentos__arquivo-icone"
+        aria-hidden="true"
+        data-icone={emTexto ? "texto" : "arquivo"}
+      >
+        {emTexto ? (
+          <IconeTextoCurto tamanho={18} />
+        ) : (
+          <IconePlanilha tamanho={18} />
+        )}
       </span>
       <span className="documentos__arquivo-texto">
         <span className="documentos__arquivo-nome" title={nome}>
@@ -260,6 +281,57 @@ export function MenuDoArquivo({
         ])}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/**
+ * T217 (R1-06, R2-08) — baixa o arquivo-modelo de um tipo próprio, com o nome
+ * original que o servidor guardou; a falha vira texto (nunca o conteúdo).
+ */
+export async function baixarModeloDoTipo(
+  tipoId: string,
+  aoFalhar: (texto: string) => void,
+): Promise<void> {
+  try {
+    const { blob, nome } = await obterModeloDoTipo(tipoId);
+    baixarArquivo(blob, nome, blob.type || "application/octet-stream");
+  } catch (erro: unknown) {
+    aoFalhar(
+      falhaDaAcao(
+        erro,
+        "Não foi possível baixar o modelo agora. Tente de novo.",
+      ).texto,
+    );
+  }
+}
+
+/**
+ * T217 (R2-04, R2-09) — o botão "Baixar modelo" da linha ainda sem arquivo
+ * (com arquivo, o modelo fica no "⋯", longe do Baixar do arquivo).
+ */
+export function BotaoDoModelo({
+  item,
+  aoFalhar,
+}: {
+  readonly item: {
+    readonly rotulo: string;
+    readonly temModelo?: boolean;
+    readonly tipoPersonalizadoId: string | null;
+  };
+  readonly aoFalhar: (texto: string) => void;
+}) {
+  const tipoId = item.tipoPersonalizadoId;
+  if (!item.temModelo || !tipoId) return null;
+  return (
+    <button
+      type="button"
+      className="documentos__botao-icone documentos__botao-modelo"
+      aria-label={`Baixar modelo de ${item.rotulo}`}
+      title="Baixar modelo"
+      onClick={() => void baixarModeloDoTipo(tipoId, aoFalhar)}
+    >
+      <IconeBaixarArquivo />
+    </button>
   );
 }
 

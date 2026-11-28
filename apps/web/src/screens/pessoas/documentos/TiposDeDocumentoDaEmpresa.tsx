@@ -24,7 +24,7 @@ import {
 import { ROTULO_DO_TIPO_DE_VINCULO } from "../edicao/dadosProfissionais";
 import { GRUPOS } from "./documentosEsperados";
 import { falhaDoEnvio } from "./EnvioDosDocumentos";
-import { tamanhoLegivel } from "./documentosDoColaborador";
+import { listaDeFormatos, tamanhoLegivel } from "./documentosDoColaborador";
 import { sugestoesPara, type SugestaoDeTipo } from "./sugestoesDeTipos";
 
 /**
@@ -55,15 +55,8 @@ const FORMATOS_PADRAO: readonly FormatoDocumentoColaborador[] = [
 const ACEITA_NO_MODELO =
   ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-/** "PDF, JPG ou PNG" — a lista com "ou" antes do último. */
-export function listaDeFormatos(
-  formatos: readonly FormatoDocumentoColaborador[],
-): string {
-  const nomes = formatos.map((f) => (f === "webp" ? "WebP" : f.toUpperCase()));
-  return nomes.length <= 1
-    ? (nomes[0] ?? "")
-    : `${nomes.slice(0, -1).join(", ")} ou ${nomes.at(-1)}`;
-}
+/** "PDF, JPG ou PNG" — a função central (R2-07). */
+export { listaDeFormatos };
 
 const VINCULOS = Object.keys(ROTULO_DO_TIPO_DE_VINCULO) as TipoVinculo[];
 

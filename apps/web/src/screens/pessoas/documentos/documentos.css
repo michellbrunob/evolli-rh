@@ -123,6 +123,8 @@
 
 /* Botão só de ícone (ver, mais ações): alvo de toque de 44 px. */
 .documentos__botao-icone {
+  /* Extra da 2ª revisão: herda a fonte (o botão nativo cai em 13,33 px). */
+  font: inherit;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -302,7 +304,7 @@
 }
 
 .documentos__linha--com-exigencia {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) auto 6.5rem;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.5fr) auto 6.5rem;
 }
 
 .documentos__nome-linha {
