@@ -685,6 +685,21 @@
   background: var(--surface-canvas);
 }
 
+/* R2-12 — as ações da prévia: "Baixar modelo" (secundária) e o envio. */
+.documentos__previa-acoes {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+}
+
+.documentos__previa-acao--secundaria.documentos__previa-acao--secundaria {
+  border: 1px solid var(--hairline);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+}
+
 .documentos__previa-acao {
   flex: none;
   padding: var(--space-xxs) var(--space-sm);

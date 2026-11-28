@@ -427,3 +427,96 @@ describe("TiposDeDocumentoDaEmpresa (T217)", () => {
     });
   });
 });
+
+describe("TiposDeDocumentoDaEmpresa (T217) — 2ª revisão", () => {
+  it("R2-11: ativos antes dos arquivados, mesmo quando a API manda misturado", async () => {
+    vi.mocked(listarTiposDeDocumento).mockResolvedValue([
+      tipo({ id: "a1", nome: "Laudo antigo", arquivado: true }),
+      tipo({ id: "a2", nome: "Certificado de NR-35" }),
+      tipo({ id: "a3", nome: "Crachá velho", arquivado: true }),
+      tipo({ id: "a4", nome: "Termo de sigilo" }),
+    ]);
+    montar();
+    const lista = await screen.findByRole("list", { name: "Tipos da empresa" });
+    const nomes = within(lista)
+      .getAllByRole("listitem")
+      .map((i) => i.querySelector(".documentos__nome")!.textContent);
+    expect(nomes).toEqual([
+      "Certificado de NR-35",
+      "Termo de sigilo",
+      "Laudo antigo",
+      "Crachá velho",
+    ]);
+  });
+
+  it("R2-11: o resumo diz como responde, os formatos, frente e verso e o modelo", async () => {
+    vi.mocked(listarTiposDeDocumento).mockResolvedValue([
+      tipo({
+        id: "b1",
+        nome: "Carteira do conselho",
+        resposta: "arquivo",
+        formatos: ["pdf", "png"],
+        frenteVerso: true,
+        modelo: {
+          nomeArquivo: "modelo.pdf",
+          formato: "pdf",
+          tamanhoBytes: 10,
+          enviadoEm: "2026-11-28T12:00:00.000Z",
+        },
+      }),
+      tipo({ id: "b2", nome: "Cartão do SUS", resposta: "texto" }),
+      tipo({ id: "b3", nome: "Laudo" }),
+    ]);
+    montar();
+    const lista = await screen.findByRole("list", { name: "Tipos da empresa" });
+    const [conselho, sus, laudo] = within(lista).getAllByRole("listitem");
+    expect(conselho).toHaveTextContent(
+      "Arquivo: PDF ou PNG · frente e verso · com arquivo para baixar",
+    );
+    expect(sus).toHaveTextContent("Texto ou número");
+    expect(sus).not.toHaveTextContent("Arquivo:");
+    expect(laudo).toHaveTextContent("Arquivo: PDF, JPG ou PNG");
+    expect(laudo).not.toHaveTextContent("frente e verso");
+    expect(laudo).not.toHaveTextContent("para baixar");
+  });
+
+  it("R2-12: a prévia mostra 'Baixar modelo' quando há arquivo para baixar", async () => {
+    montar({ novoNoGrupo: null });
+    fireEvent.click(await screen.findByRole("button", { name: "Novo tipo" }));
+    const previa = () =>
+      screen.getByRole("region", { name: "Prévia na lista de documentos" });
+    expect(previa()).not.toHaveTextContent("Baixar modelo");
+    fireEvent.change(screen.getByLabelText("Arquivo para baixar"), {
+      target: {
+        files: [new File(["%PDF"], "t.pdf", { type: "application/pdf" })],
+      },
+    });
+    expect(previa()).toHaveTextContent("Baixar modelo");
+    fireEvent.click(screen.getByRole("button", { name: "Tirar" }));
+    expect(previa()).not.toHaveTextContent("Baixar modelo");
+  });
+
+  it("R2-12: com resposta em texto, a prévia não oferece modelo", async () => {
+    vi.mocked(listarTiposDeDocumento).mockResolvedValue([
+      tipo({
+        modelo: {
+          nomeArquivo: "f.pdf",
+          formato: "pdf",
+          tamanhoBytes: 10,
+          enviadoEm: "2026-11-28T12:00:00.000Z",
+        },
+      }),
+    ]);
+    montar();
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Editar Certificado de NR-35",
+      }),
+    );
+    const previa = () =>
+      screen.getByRole("region", { name: "Prévia na lista de documentos" });
+    expect(previa()).toHaveTextContent("Baixar modelo");
+    fireEvent.click(screen.getByRole("radio", { name: /Texto ou número/ }));
+    expect(previa()).not.toHaveTextContent("Baixar modelo");
+  });
+});

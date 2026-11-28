@@ -66,6 +66,30 @@ const ROTULO_DO_GRUPO: Readonly<Record<GrupoDocumento, string>> =
     string
   >;
 
+/**
+ * T217 (R2-11) — como o tipo é respondido, numa linha: "Texto ou número", ou
+ * "Arquivo: PDF, JPG ou PNG", com "frente e verso" e "com arquivo para
+ * baixar" quando valem.
+ */
+export function resumoDaResposta(t: TipoDocumentoPersonalizadoApi): string {
+  if (t.resposta === "texto") return "Texto ou número";
+  return [
+    `Arquivo: ${listaDeFormatos(t.formatos ?? FORMATOS_PADRAO)}`,
+    ...(t.frenteVerso ? ["frente e verso"] : []),
+    ...(t.modelo ? ["com arquivo para baixar"] : []),
+  ].join(" · ");
+}
+
+/** T217 (R2-11) — os ativos primeiro; a ordem da API vale dentro de cada um. */
+function ativosPrimeiro(
+  tipos: readonly TipoDocumentoPersonalizadoApi[],
+): TipoDocumentoPersonalizadoApi[] {
+  return [
+    ...tipos.filter((t) => !t.arquivado),
+    ...tipos.filter((t) => t.arquivado),
+  ];
+}
+
 interface Rascunho {
   readonly nome: string;
   readonly orientacao: string;
@@ -185,7 +209,7 @@ export function TiposDeDocumentoDaEmpresa({
   const carregar = useCallback(async () => {
     try {
       const lista = await listarTiposDeDocumento(true);
-      setTipos(Array.isArray(lista) ? lista : []);
+      setTipos(Array.isArray(lista) ? ativosPrimeiro(lista) : []);
       setFalha(null);
     } catch {
       setFalha("Não foi possível carregar os tipos agora. Tente de novo.");
@@ -726,8 +750,20 @@ export function TiposDeDocumentoDaEmpresa({
                     .join(" · ")}
                 </span>
               </span>
-              <span className="documentos__previa-acao" aria-hidden="true">
-                {rascunho.resposta === "texto" ? "Preencher" : "Enviar arquivo"}
+              <span className="documentos__previa-acoes" aria-hidden="true">
+                {/* R2-12 — com arquivo para baixar, a prévia mostra o atalho. */}
+                {rascunho.resposta === "arquivo" &&
+                (rascunho.modeloNovo ||
+                  (rascunho.modeloAtual && !rascunho.tirarModelo)) ? (
+                  <span className="documentos__previa-acao documentos__previa-acao--secundaria">
+                    Baixar modelo
+                  </span>
+                ) : null}
+                <span className="documentos__previa-acao">
+                  {rascunho.resposta === "texto"
+                    ? "Preencher"
+                    : "Enviar arquivo"}
+                </span>
               </span>
             </div>
           </section>
@@ -783,6 +819,9 @@ export function TiposDeDocumentoDaEmpresa({
                   {t.vinculos
                     .map((v) => ROTULO_DO_TIPO_DE_VINCULO[v])
                     .join(", ")}
+                </span>
+                <span className="documentos__detalhe">
+                  {resumoDaResposta(t)}
                 </span>
               </span>
               <span className="documentos__barra-acoes">
