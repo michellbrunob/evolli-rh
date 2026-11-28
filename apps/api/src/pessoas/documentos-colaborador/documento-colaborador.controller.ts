@@ -56,6 +56,15 @@ export const CABECALHO_ARQUIVO_DO_DOCUMENTO = "x-evolli-documento-arquivo";
 export const CABECALHO_TIPO_PERSONALIZADO =
   "x-evolli-documento-tipo-personalizado";
 
+/** T217 (R1-06) — o lado do documento (`frente` ou `verso`). */
+export const CABECALHO_LADO_DO_DOCUMENTO = "x-evolli-documento-lado";
+
+/** T217 (R1-06) — a resposta em texto/número de um tipo próprio. */
+export class RespostaEmTextoBody {
+  @Allow() tipoPersonalizadoId?: unknown;
+  @Allow() valor?: unknown;
+}
+
 /** T217 — a decisão da revisão (conferida pelas regras da revisão). */
 export class RevisaoDoDocumentoBody {
   @Allow() decisao?: unknown;
@@ -136,6 +145,7 @@ export class DocumentoColaboradorController {
     arquivoOriginal: string | undefined,
     @Headers(CABECALHO_TIPO_PERSONALIZADO)
     tipoPersonalizadoId: string | undefined,
+    @Headers(CABECALHO_LADO_DO_DOCUMENTO) lado: string | undefined,
     @Headers(CABECALHO_IDEMPOTENCIA) chave: string | undefined,
     @CurrentUser() actor: AccessUser,
     @Req() req: Request,
@@ -155,11 +165,34 @@ export class DocumentoColaboradorController {
           extensao: extensao ?? "",
         },
         nomeOriginal: nomeOriginalDoCabecalho(arquivoOriginal),
+        lado,
       },
       chaveValida,
       { actor, metadata: extractRequestMetadata(req) },
     );
     return this.responder(resultado, res);
+  }
+
+  @Post("texto")
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("documento_colaborador", "create")
+  @ApiOperation({
+    summary: "Responde um tipo próprio de texto/número (T217, sem arquivo)",
+  })
+  async responderEmTexto(
+    @Param("colaboradorId", ParseUUIDPipe) colaboradorId: string,
+    @Body() body: RespostaEmTextoBody,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { documento, novo } = await this.service.responderEmTexto(
+      colaboradorId,
+      { ...body },
+      { actor, metadata: extractRequestMetadata(req) },
+    );
+    res.status(novo ? 201 : 200);
+    return documento;
   }
 
   @Post(":documentoId/versoes")

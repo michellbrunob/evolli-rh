@@ -183,6 +183,10 @@ export type CampoPublico =
   | "grupo"
   | "vinculos"
   | "obrigatorio"
+  // T217 (R1-06) — como a pessoa responde ao tipo próprio.
+  | "resposta"
+  | "formatos"
+  | "frenteVerso"
   | "status"
   // T216 — ampliação: separação por grupo (anônima) e o recorte das análises.
   | "separarPor"
@@ -278,6 +282,17 @@ export type CodigoDeRecusa =
   | "documento_revisao_decisao_invalida"
   | "documento_revisao_motivo_obrigatorio"
   | "documento_revisao_motivo_invalido"
+  // T217 (R1-06) — opções do tipo próprio: resposta, formatos, lado e modelo.
+  | "documento_tipo_pede_texto"
+  | "documento_tipo_pede_arquivo"
+  | "documento_formato_nao_aceito_no_tipo"
+  | "documento_lado_obrigatorio"
+  | "documento_lado_invalido"
+  | "documento_valor_obrigatorio"
+  | "documento_valor_invalido"
+  | "documento_modelo_formato_invalido"
+  | "documento_modelo_reprovado_antivirus"
+  | "documento_modelo_indisponivel"
   // T215 — anexo da ausência (atestado ou documento).
   | "anexo_arquivo_vazio"
   | "anexo_arquivo_grande_demais"

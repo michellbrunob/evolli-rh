@@ -1,8 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
+  Headers,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -10,12 +12,19 @@ import {
   Post,
   Query,
   Req,
+  Res,
+  UnsupportedMediaTypeException,
   UseGuards,
 } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { AccessUser } from "@prisma/client";
 import { Allow } from "class-validator";
-import type { Request } from "express";
+import type { Request, Response } from "express";
+import { lerCorpoLimitado } from "../../users/perfil/foto-perfil.processamento";
+import {
+  DOCUMENTO_LIMITE_BYTES,
+  nomeOriginalDoCabecalho,
+} from "./documento-colaborador.arquivo";
 import { SessionGuard } from "../../auth/session/session.guard";
 import { CsrfGuard } from "../../auth/csrf/csrf.guard";
 import { AuthorizationGuard } from "../../auth/authorization/authorization.guard";
@@ -34,6 +43,10 @@ export class TipoDocumentoPersonalizadoBody {
   @Allow() grupo?: unknown;
   @Allow() vinculos?: unknown;
   @Allow() obrigatorio?: unknown;
+  /** T217 (R1-06) — arquivo ou texto, formatos e frente e verso. */
+  @Allow() resposta?: unknown;
+  @Allow() formatos?: unknown;
+  @Allow() frenteVerso?: unknown;
 }
 
 export class ListaDeTiposQuery {
@@ -131,6 +144,71 @@ export class TipoDocumentoPersonalizadoController {
     @Req() req: Request,
   ) {
     return this.service.arquivar(id, ctx(actor, req));
+  }
+
+  @Post("tipos/:tipoId/modelo")
+  @HttpCode(200)
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("tipo_documento_personalizado", "alter")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    summary: "Envia o arquivo-modelo do tipo (PDF, DOC ou DOCX; T217)",
+  })
+  async enviarModelo(
+    @Param("tipoId", ParseUUIDPipe) id: string,
+    @Headers("x-evolli-documento-tipo") tipoDeclarado: string | undefined,
+    @Headers("x-evolli-documento-extensao") extensao: string | undefined,
+    @Headers("x-evolli-documento-arquivo") arquivoOriginal: string | undefined,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    const tipo = String(req.headers["content-type"] ?? "").split(";")[0] ?? "";
+    if (tipo.trim().toLowerCase() !== "application/octet-stream") {
+      req.resume();
+      throw new UnsupportedMediaTypeException();
+    }
+    const bytes = await lerCorpoLimitado(req, DOCUMENTO_LIMITE_BYTES);
+    return this.service.enviarModelo(
+      id,
+      { bytes, tipoDeclarado: tipoDeclarado ?? "", extensao: extensao ?? "" },
+      nomeOriginalDoCabecalho(arquivoOriginal),
+      ctx(actor, req),
+    );
+  }
+
+  @Delete("tipos/:tipoId/modelo")
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("tipo_documento_personalizado", "alter")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Tira o arquivo-modelo do tipo (T217)" })
+  removerModelo(
+    @Param("tipoId", ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.service.removerModelo(id, ctx(actor, req));
+  }
+
+  @Get("tipos/:tipoId/modelo")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("tipo_documento_personalizado", "read")
+  @ApiOperation({ summary: "Baixa o arquivo-modelo do tipo (T217)" })
+  async baixarModelo(
+    @Param("tipoId", ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const modelo = await this.service.baixarModelo(id, ctx(actor, req));
+    res.set({
+      "Content-Type": modelo.tipo,
+      "Content-Length": String(modelo.bytes.length),
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Disposition": `attachment; filename="${modelo.nome}"`,
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+    });
+    res.status(200).end(modelo.bytes);
   }
 
   @Post("tipos/:tipoId/reativar")

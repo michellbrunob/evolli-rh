@@ -210,6 +210,7 @@ model AccessUser {
   versoesDocumentoRevisadas      VersaoDocumentoColaborador[] @relation("VersaoDocumentoColaboradorRevisor")
   tiposDocumentoCriados          TipoDocumentoPersonalizado[] @relation("TipoDocumentoPersonalizadoAutor")
   tiposDocumentoArquivados       TipoDocumentoPersonalizado[] @relation("TipoDocumentoPersonalizadoArquivamento")
+  tiposDocumentoModelos          TipoDocumentoPersonalizado[] @relation("TipoDocumentoPersonalizadoModelo")
 
   @@index([companyId])
   @@map("access_user")
@@ -3156,28 +3157,56 @@ enum OrigemEnvioDocumento {
   portal
 }
 
+/// T217 (R1-06) — como a pessoa responde ao tipo próprio: um arquivo ou um
+/// valor curto em texto/número (ex.: chave Pix, número do cartão do SUS).
+enum RespostaTipoDocumento {
+  arquivo
+  texto
+}
+
+/// T217 (R1-06) — o lado do documento quando o tipo pede frente e verso.
+enum LadoDocumento {
+  frente
+  verso
+}
+
 /// T217 — tipo de documento próprio da empresa (catálogo da empresa): em
 /// quais vínculos e em qual grupo entra, e se é obrigatório. Nunca se apaga:
 /// arquiva (sai das listas; os documentos já enviados continuam).
 model TipoDocumentoPersonalizado {
-  id             String                    @id @default(uuid())
-  empresaId      String                    @map("empresa_id")
-  nome           String                    @db.VarChar(120)
+  id                 String                        @id @default(uuid())
+  empresaId          String                        @map("empresa_id")
+  nome               String                        @db.VarChar(120)
   /// Orientação curta para quem envia (opcional).
-  orientacao     String?                   @db.VarChar(200)
-  grupo          GrupoDocumentoColaborador
-  vinculos       TipoVinculo[]
-  obrigatorio    Boolean                   @default(false)
-  criadoPorId    String                    @map("criado_por_id")
-  criadoEm       DateTime                  @default(now()) @map("criado_em")
-  atualizadoEm   DateTime                  @updatedAt @map("atualizado_em")
-  arquivadoEm    DateTime?                 @map("arquivado_em")
-  arquivadoPorId String?                   @map("arquivado_por_id")
+  orientacao         String?                       @db.VarChar(200)
+  grupo              GrupoDocumentoColaborador
+  vinculos           TipoVinculo[]
+  obrigatorio        Boolean                       @default(false)
+  /// T217 (R1-06) — arquivo ou texto; formatos aceitos e frente e verso só
+  /// valem para arquivo.
+  resposta           RespostaTipoDocumento         @default(arquivo)
+  formatos           FormatoDocumentoColaborador[] @default([pdf, jpg, png])
+  frenteVerso        Boolean                       @default(false) @map("frente_verso")
+  /// T217 (R1-06) — arquivo-modelo para baixar (PDF, DOC ou DOCX; só o
+  /// aprovado pelo antivírus é gravado). Tudo nulo sem modelo.
+  modeloChave        String?                       @unique @map("modelo_chave")
+  modeloFormato      FormatoDocumentoColaborador?  @map("modelo_formato")
+  modeloTamanhoBytes Int?                          @map("modelo_tamanho_bytes")
+  modeloHashSha256   String?                       @map("modelo_hash_sha256")
+  modeloNomeOriginal String?                       @map("modelo_nome_original") @db.VarChar(255)
+  modeloEnviadoEm    DateTime?                     @map("modelo_enviado_em")
+  modeloEnviadoPorId String?                       @map("modelo_enviado_por_id")
+  criadoPorId        String                        @map("criado_por_id")
+  criadoEm           DateTime                      @default(now()) @map("criado_em")
+  atualizadoEm       DateTime                      @updatedAt @map("atualizado_em")
+  arquivadoEm        DateTime?                     @map("arquivado_em")
+  arquivadoPorId     String?                       @map("arquivado_por_id")
 
-  empresa      Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  criadoPor    AccessUser             @relation("TipoDocumentoPersonalizadoAutor", fields: [criadoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  arquivadoPor AccessUser?            @relation("TipoDocumentoPersonalizadoArquivamento", fields: [arquivadoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  documentos   DocumentoColaborador[]
+  empresa          Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  criadoPor        AccessUser             @relation("TipoDocumentoPersonalizadoAutor", fields: [criadoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  arquivadoPor     AccessUser?            @relation("TipoDocumentoPersonalizadoArquivamento", fields: [arquivadoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  modeloEnviadoPor AccessUser?            @relation("TipoDocumentoPersonalizadoModelo", fields: [modeloEnviadoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  documentos       DocumentoColaborador[]
 
   /// Alvo da FK composta de documento_colaborador: o tipo é da mesma empresa.
   @@unique([id, empresaId])
@@ -3221,6 +3250,8 @@ model DocumentoColaborador {
   removidoPorId       String?                       @map("removido_por_id")
   /// T217 — só em `personalizado`: o tipo próprio da empresa.
   tipoPersonalizadoId String?                       @map("tipo_personalizado_id")
+  /// T217 (R1-06) — só no tipo com frente e verso: um documento por lado.
+  lado                LadoDocumento?
 
   empresa           Empresa                      @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   colaborador       Colaborador                  @relation(fields: [colaboradorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
@@ -3237,31 +3268,34 @@ model DocumentoColaborador {
 /// preserva a anterior). A chave do objeto só tem ids internos:
 /// v1/empresas/{e}/colaboradores/{c}/documentos/{d}/{v}.
 model VersaoDocumentoColaborador {
-  id                String                      @id @default(uuid())
-  documentoId       String                      @map("documento_id")
-  empresaId         String                      @map("empresa_id")
+  id                String                       @id @default(uuid())
+  documentoId       String                       @map("documento_id")
+  empresaId         String                       @map("empresa_id")
   /// Sobe a cada troca, a partir de 1.
   numero            Int
-  chave             String                      @unique
-  formato           FormatoDocumentoColaborador
-  tamanhoBytes      Int                         @map("tamanho_bytes")
-  hashSha256        String                      @map("hash_sha256")
+  /// T217 (R1-06) — nulos quando a versão é um valor em texto.
+  chave             String?                      @unique
+  formato           FormatoDocumentoColaborador?
+  tamanhoBytes      Int?                         @map("tamanho_bytes")
+  hashSha256        String?                      @map("hash_sha256")
+  /// T217 (R1-06) — a resposta em texto/número do tipo próprio (sem arquivo).
+  valorTexto        String?                      @map("valor_texto") @db.VarChar(200)
   /// T217 — nome original do arquivo, saneado (só exibição; o download
   /// pela API continua com nome neutro). Nulo nos envios anteriores.
-  nomeOriginal      String?                     @map("nome_original") @db.VarChar(255)
-  estado            EstadoVerificacaoDocumento  @default(em_verificacao)
-  verificadoEm      DateTime?                   @map("verificado_em")
-  enviadaPorId      String                      @map("enviada_por_id")
+  nomeOriginal      String?                      @map("nome_original") @db.VarChar(255)
+  estado            EstadoVerificacaoDocumento   @default(em_verificacao)
+  verificadoEm      DateTime?                    @map("verificado_em")
+  enviadaPorId      String                       @map("enviada_por_id")
   /// Chave de idempotência do envio (por conta e empresa).
-  chaveIdempotencia String?                     @map("chave_idempotencia") @db.Uuid
-  criadoEm          DateTime                    @default(now()) @map("criado_em")
+  chaveIdempotencia String?                      @map("chave_idempotencia") @db.Uuid
+  criadoEm          DateTime                     @default(now()) @map("criado_em")
   /// T217 — de onde veio o arquivo e a revisão humana dele.
-  origem            OrigemEnvioDocumento        @default(rh)
-  revisao           SituacaoRevisaoDocumento    @default(aprovado)
-  revisadoEm        DateTime?                   @map("revisado_em")
-  revisadoPorId     String?                     @map("revisado_por_id")
+  origem            OrigemEnvioDocumento         @default(rh)
+  revisao           SituacaoRevisaoDocumento     @default(aprovado)
+  revisadoEm        DateTime?                    @map("revisado_em")
+  revisadoPorId     String?                      @map("revisado_por_id")
   /// Obrigatório ao reprovar ou pedir correção (até 500 caracteres).
-  motivoRevisao     String?                     @map("motivo_revisao") @db.VarChar(500)
+  motivoRevisao     String?                      @map("motivo_revisao") @db.VarChar(500)
 
   documento   DocumentoColaborador @relation(fields: [documentoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   empresa     Empresa              @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)

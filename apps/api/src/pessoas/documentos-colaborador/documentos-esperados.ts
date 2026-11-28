@@ -1,6 +1,8 @@
 import type {
   CategoriaDocumentoColaborador,
+  FormatoDocumentoColaborador,
   GrupoDocumentoColaborador,
+  RespostaTipoDocumento,
   TipoVinculo,
 } from "@prisma/client";
 
@@ -275,6 +277,11 @@ export interface TipoPersonalizadoDaLista {
   readonly vinculos: readonly TipoVinculo[];
   readonly obrigatorio: boolean;
   readonly arquivadoEm: Date | null;
+  /** T217 (R1-06) — opções de envio (ausentes: arquivo, padrão do sistema). */
+  readonly resposta?: RespostaTipoDocumento;
+  readonly formatos?: readonly FormatoDocumentoColaborador[];
+  readonly frenteVerso?: boolean;
+  readonly modeloChave?: string | null;
 }
 
 export interface DocumentoEsperado {
@@ -289,6 +296,14 @@ export interface DocumentoEsperado {
   readonly norma: string | null;
   /** T217 (R1-05) — só o RH anexa; não vai ao portal. */
   readonly soRh: boolean;
+  /**
+   * T217 (R1-06) — como responder: "arquivo" (formatos aceitos; `null` =
+   * todos os do sistema) ou "texto"; frente e verso; se há modelo.
+   */
+  readonly resposta: RespostaTipoDocumento;
+  readonly formatos: readonly FormatoDocumentoColaborador[] | null;
+  readonly frenteVerso: boolean;
+  readonly temModelo: boolean;
 }
 
 const ORDEM_DO_GRUPO: Readonly<Record<GrupoDocumentoColaborador, number>> = {
@@ -315,6 +330,10 @@ export function documentosEsperados(
       dica: i.dica ?? null,
       norma: i.norma ?? null,
       soRh: i.soRh ?? false,
+      resposta: "arquivo" as const,
+      formatos: null,
+      frenteVerso: false,
+      temModelo: false,
     }),
   );
   const vinculo = tipo ?? "clt";
@@ -335,6 +354,10 @@ export function documentosEsperados(
       dica: t.orientacao,
       norma: null,
       soRh: false,
+      resposta: t.resposta ?? "arquivo",
+      formatos: t.formatos ? [...t.formatos] : null,
+      frenteVerso: t.frenteVerso ?? false,
+      temModelo: Boolean(t.modeloChave),
     }));
   // Ordem estável: por grupo; dentro dele, os de código antes dos próprios.
   return [...deCodigo, ...proprios]

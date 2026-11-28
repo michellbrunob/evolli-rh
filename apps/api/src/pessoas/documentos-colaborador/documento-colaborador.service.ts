@@ -9,6 +9,7 @@ import {
   Prisma,
   type CategoriaDocumentoColaborador,
   type EstadoVerificacaoDocumento,
+  type LadoDocumento,
   type TipoVinculo,
 } from "@prisma/client";
 import { PrismaService } from "../../database/prisma.service";
@@ -60,6 +61,13 @@ import {
   situacaoInicialDaRevisao,
 } from "./revisao-documento";
 import type { ListaEsperadaDto } from "./tipo-documento-personalizado.service";
+import {
+  RespostaRecusada,
+  conferirArquivoParaOTipo,
+  conferirLado,
+  conferirValorTexto,
+  type OpcoesDoTipo,
+} from "./resposta-do-tipo";
 
 /** Chave do objeto: só ids internos (ADR 0021). */
 export function chaveDoDocumento(
@@ -120,7 +128,24 @@ const recusar = (erro: unknown): never => {
   if (erro instanceof DocumentoRecusado) {
     throw new RecusaDeNegocioException(erro.motivo);
   }
+  if (erro instanceof RespostaRecusada) {
+    throw new RecusaDeNegocioException(erro.codigo);
+  }
   throw erro;
+};
+
+/** T217 (R1-06) — o tipo próprio do envio, com as opções dele. */
+interface TipoDoEnvio extends OpcoesDoTipo {
+  readonly id: string;
+}
+
+/** Roda uma conferência pura e traduz a recusa para o 422 com código. */
+const conferir = <T>(fn: () => T): T => {
+  try {
+    return fn();
+  } catch (erro) {
+    return recusar(erro);
+  }
 };
 
 /**
@@ -323,10 +348,12 @@ export class DocumentoColaboradorService {
       ctx,
     );
     const { documento, atual } = await this.documentoAtivo(alvo, documentoId);
-    // Quarentena: só o aprovado sai.
-    if (atual.estado !== "aprovado") {
+    // Quarentena: só o aprovado sai. T217 (R1-06): valor em texto não tem
+    // arquivo para baixar.
+    if (atual.estado !== "aprovado" || !atual.chave || !atual.formato) {
       throw new RecusaDeNegocioException("documento_nao_disponivel");
     }
+    const formato = atual.formato;
     const bytes = await this.lerObjeto(atual.chave);
     // Fail-safe: sem trilha gravada, nada é entregue.
     await this.prisma.$transaction((tx) =>
@@ -340,8 +367,8 @@ export class DocumentoColaboradorService {
     );
     return {
       bytes,
-      tipo: TIPO_DO_FORMATO[atual.formato],
-      nome: nomeDoDownload(documento.categoria, atual.formato, atual.criadoEm),
+      tipo: TIPO_DO_FORMATO[formato],
+      nome: nomeDoDownload(documento.categoria, formato, atual.criadoEm),
     };
   }
 
@@ -358,6 +385,8 @@ export class DocumentoColaboradorService {
       readonly arquivo: ArquivoDoDocumento;
       /** T217 — nome original já saneado (só exibição). */
       readonly nomeOriginal?: string | null;
+      /** T217 (R1-06) — o lado, no tipo próprio com frente e verso. */
+      readonly lado?: string | undefined;
     },
     chaveIdempotencia: string | undefined,
     ctx: PessoasAuditContext,
@@ -373,10 +402,16 @@ export class DocumentoColaboradorService {
     } catch (erro) {
       return recusar(erro);
     }
-    const tipoPersonalizadoId = await this.tipoPersonalizadoDoEnvio(
+    const tipo = await this.tipoPersonalizadoDoEnvio(
       alvo,
       identificacao.categoria,
       pedido.tipoPersonalizadoId,
+    );
+    const tipoPersonalizadoId = tipo?.id ?? null;
+    // R1-06 — o tipo próprio decide: arquivo ou texto, formatos e lado.
+    if (tipo) conferir(() => conferirArquivoParaOTipo(tipo, conferido.formato));
+    const lado = conferir(() =>
+      conferirLado(pedido.lado, tipo?.frenteVerso ?? false),
     );
 
     const reenvio = await this.reenvio(
@@ -388,6 +423,7 @@ export class DocumentoColaboradorService {
         v.documento.categoria === identificacao.categoria &&
         v.documento.nomeOutros === identificacao.nomeOutros &&
         v.documento.tipoPersonalizadoId === tipoPersonalizadoId &&
+        (v.documento.lado ?? null) === lado &&
         v.hashSha256 === conferido.hashSha256,
     );
     if (reenvio) return reenvio;
@@ -405,6 +441,7 @@ export class DocumentoColaboradorService {
       alvo,
       identificacao.categoria,
       tipoPersonalizadoId,
+      lado,
     );
     const verificacao = await this.verificarAntesDeGravar(pedido.arquivo.bytes);
 
@@ -434,6 +471,7 @@ export class DocumentoColaboradorService {
           alvo,
           identificacao.categoria,
           tipoPersonalizadoId,
+          lado,
         );
         await tx.documentoColaborador.create({
           data: {
@@ -443,6 +481,7 @@ export class DocumentoColaboradorService {
             categoria: identificacao.categoria,
             nomeOutros: identificacao.nomeOutros,
             tipoPersonalizadoId,
+            lado,
             criadoPorId: ctx.actor.id,
           },
         });
@@ -498,13 +537,20 @@ export class DocumentoColaboradorService {
   ): Promise<ResultadoDoEnvio> {
     const alvo = await this.alvoDeEscrita(colaboradorId, "alter", ctx);
     await this.tentarLimpezasPendentes(alvo.empresaId);
-    const { atual } = await this.documentoAtivo(alvo, documentoId);
+    const { documento, atual } = await this.documentoAtivo(alvo, documentoId);
 
     let conferido: ArquivoConferido;
     try {
       conferido = conferirArquivoDoDocumento(arquivo);
     } catch (erro) {
       return recusar(erro);
+    }
+    // R1-06 — no tipo próprio, o arquivo novo segue as opções do tipo.
+    const tipoDoDocumento = documento.tipoPersonalizado;
+    if (tipoDoDocumento) {
+      conferir(() =>
+        conferirArquivoParaOTipo(tipoDoDocumento, conferido.formato),
+      );
     }
 
     const reenvio = await this.reenvio(
@@ -572,6 +618,106 @@ export class DocumentoColaboradorService {
     };
   }
 
+  /**
+   * T217 (R1-06) — a resposta de um tipo próprio de texto/número: um valor
+   * curto, sem arquivo. O primeiro valor cria o documento; os seguintes são
+   * versões novas dele (um documento por tipo). Entra aprovado, como todo
+   * envio do RH; a trilha não leva o valor.
+   */
+  async responderEmTexto(
+    colaboradorId: string,
+    pedido: {
+      readonly tipoPersonalizadoId?: unknown;
+      readonly valor?: unknown;
+    },
+    ctx: PessoasAuditContext,
+  ): Promise<{
+    readonly documento: DocumentoColaboradorDto;
+    readonly novo: boolean;
+  }> {
+    const alvo = await this.alvoDeEscrita(colaboradorId, "create", ctx);
+    const tipo = await this.tipoPersonalizadoDoEnvio(
+      alvo,
+      "personalizado",
+      typeof pedido.tipoPersonalizadoId === "string"
+        ? pedido.tipoPersonalizadoId
+        : undefined,
+    );
+    if (!tipo) throw new NotFoundException();
+    const valor = conferir(() => conferirValorTexto(tipo, pedido.valor));
+    const agora = new Date();
+    const versao = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`documento:${alvo.colaboradorId}:${alvo.empresaId}`}))`;
+      const existente = await tx.documentoColaborador.findFirst({
+        where: {
+          colaboradorId: alvo.colaboradorId,
+          empresaId: alvo.empresaId,
+          removidoEm: null,
+          categoria: "personalizado",
+          tipoPersonalizadoId: tipo.id,
+        },
+        orderBy: { criadoEm: "asc" },
+        include: { versoes: { orderBy: { numero: "desc" }, take: 1 } },
+      });
+      let documentoId: string;
+      let numero = 1;
+      if (existente) {
+        documentoId = existente.id;
+        numero = (existente.versoes[0]?.numero ?? 0) + 1;
+      } else {
+        await this.conferirLimites(tx, alvo, "personalizado", tipo.id);
+        documentoId = randomUUID();
+        await tx.documentoColaborador.create({
+          data: {
+            id: documentoId,
+            empresaId: alvo.empresaId,
+            colaboradorId: alvo.colaboradorId,
+            categoria: "personalizado",
+            nomeOutros: null,
+            tipoPersonalizadoId: tipo.id,
+            criadoPorId: ctx.actor.id,
+          },
+        });
+      }
+      const criada = await tx.versaoDocumentoColaborador.create({
+        data: {
+          documentoId,
+          empresaId: alvo.empresaId,
+          numero,
+          chave: null,
+          formato: null,
+          tamanhoBytes: null,
+          hashSha256: null,
+          valorTexto: valor,
+          // Sem arquivo, não há o que o antivírus conferir.
+          estado: "aprovado",
+          verificadoEm: agora,
+          enviadaPorId: ctx.actor.id,
+          origem: "rh",
+          revisao: situacaoInicialDaRevisao("rh"),
+          revisadoEm: agora,
+          revisadoPorId: ctx.actor.id,
+        },
+        include: DOCUMENTO_COM_TIPO,
+      });
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        existente
+          ? "pessoas_documento_colaborador_substituido"
+          : "pessoas_documento_colaborador_enviado",
+        "documento_colaborador",
+        documentoId,
+        alvo.empresaId,
+      );
+      return { criada, novo: !existente };
+    });
+    return {
+      documento: this.dto(versao.criada.documento, versao.criada, true),
+      novo: versao.novo,
+    };
+  }
+
   /** Remoção LÓGICA: some da lista e do download; o objeto fica no R2. */
   async remover(
     colaboradorId: string,
@@ -609,7 +755,7 @@ export class DocumentoColaboradorService {
   ): Promise<DocumentoColaboradorDto> {
     const alvo = await this.alvoDeEscrita(colaboradorId, "alter", ctx);
     const { documento, atual } = await this.documentoAtivo(alvo, documentoId);
-    if (atual.estado !== "em_verificacao") {
+    if (atual.estado !== "em_verificacao" || !atual.chave) {
       return this.dto(documento, atual, true);
     }
     const bytes = await this.lerObjeto(atual.chave);
@@ -689,7 +835,7 @@ export class DocumentoColaboradorService {
     alvo: Alvo,
     categoria: CategoriaDocumentoColaborador,
     bruto: string | undefined,
-  ): Promise<string | null> {
+  ): Promise<TipoDoEnvio | null> {
     const id = (bruto ?? "").trim();
     if (categoria !== "personalizado") {
       if (id !== "") {
@@ -702,7 +848,12 @@ export class DocumentoColaboradorService {
     const tipo = UUID.test(id)
       ? await this.prisma.tipoDocumentoPersonalizado.findFirst({
           where: { id, empresaId: alvo.empresaId, arquivadoEm: null },
-          select: { id: true },
+          select: {
+            id: true,
+            resposta: true,
+            formatos: true,
+            frenteVerso: true,
+          },
         })
       : null;
     if (!tipo) {
@@ -710,7 +861,7 @@ export class DocumentoColaboradorService {
         "documento_tipo_personalizado_indisponivel",
       );
     }
-    return tipo.id;
+    return tipo;
   }
 
   /**
@@ -722,6 +873,7 @@ export class DocumentoColaboradorService {
     alvo: Alvo,
     categoria: CategoriaDocumentoColaborador,
     tipoPersonalizadoId: string | null,
+    lado: LadoDocumento | null = null,
   ): Promise<void> {
     if (aceitaVariosPorTipo(categoria)) return;
     const existente = await db.documentoColaborador.findFirst({
@@ -730,7 +882,7 @@ export class DocumentoColaboradorService {
         empresaId: alvo.empresaId,
         removidoEm: null,
         categoria,
-        ...(categoria === "personalizado" ? { tipoPersonalizadoId } : {}),
+        ...(categoria === "personalizado" ? { tipoPersonalizadoId, lado } : {}),
       },
       orderBy: { criadoEm: "asc" },
       select: { id: true },

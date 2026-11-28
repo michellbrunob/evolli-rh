@@ -1,6 +1,14 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import {
+  Inject,
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from "@nestjs/common";
 import type {
+  FormatoDocumentoColaborador,
   GrupoDocumentoColaborador,
+  RespostaTipoDocumento,
   TipoDocumentoPersonalizado,
   TipoVinculo,
 } from "@prisma/client";
@@ -8,7 +16,22 @@ import { PrismaService } from "../../database/prisma.service";
 import {
   CamposRecusadosException,
   ConflitoDeCamposException,
+  IndisponibilidadeException,
+  RecusaDeNegocioException,
 } from "../../common/erros/recusa-por-campo";
+import type { ArmazenamentoDeObjetos } from "../foto-colaborador/armazenamento-de-objetos";
+import { ARMAZENAMENTO_DE_DOCUMENTOS } from "./armazenamento-de-documentos";
+import {
+  VERIFICADOR_DE_ARQUIVOS,
+  type VerificadorDeArquivos,
+} from "./verificador-de-arquivos";
+import {
+  DocumentoRecusado,
+  TIPO_DO_FORMATO,
+  conferirArquivoDoDocumento,
+  type ArquivoDoDocumento,
+} from "./documento-colaborador.arquivo";
+import { RespostaRecusada, conferirFormatoDoModelo } from "./resposta-do-tipo";
 import type { AuthorizationAction } from "../../auth/authorization/permission.types";
 import { PessoasAuditoriaService } from "../pessoas-auditoria.service";
 import type { PessoasAuditContext } from "../pessoas.types";
@@ -32,10 +55,49 @@ export interface TipoDocumentoPersonalizadoDto {
   readonly grupo: GrupoDocumentoColaborador;
   readonly vinculos: TipoVinculo[];
   readonly obrigatorio: boolean;
+  /** T217 (R1-06) — como a pessoa responde e o arquivo-modelo. */
+  readonly resposta: RespostaTipoDocumento;
+  readonly formatos: FormatoDocumentoColaborador[];
+  readonly frenteVerso: boolean;
+  readonly modelo: ModeloDoTipoDto | null;
   readonly arquivado: boolean;
   readonly arquivadoEm: string | null;
   readonly criadoEm: string;
 }
+
+/** T217 (R1-06) — o arquivo-modelo do tipo (sem a chave do armazenamento). */
+export interface ModeloDoTipoDto {
+  readonly nomeArquivo: string | null;
+  readonly formato: FormatoDocumentoColaborador;
+  readonly tamanhoBytes: number;
+  readonly enviadoEm: string;
+}
+
+/** O modelo baixado: bytes, tipo e nome. */
+export interface ModeloBaixado {
+  readonly bytes: Buffer;
+  readonly tipo: string;
+  readonly nome: string;
+}
+
+/** Chave do modelo: só ids internos (como a dos documentos). */
+export function chaveDoModelo(
+  empresaId: string,
+  tipoId: string,
+  objetoId: string,
+): string {
+  return `v1/empresas/${empresaId}/tipos-documento/${tipoId}/modelo/${objetoId}`;
+}
+
+const SEM_MODELO = {
+  modeloChave: null,
+  modeloFormato: null,
+  modeloTamanhoBytes: null,
+  modeloHashSha256: null,
+  modeloNomeOriginal: null,
+  modeloEnviadoEm: null,
+  modeloEnviadoPorId: null,
+} as const;
 
 export interface ListaEsperadaDto {
   readonly tipoVinculo: TipoVinculo | null;
@@ -49,6 +111,21 @@ const dto = (t: TipoDocumentoPersonalizado): TipoDocumentoPersonalizadoDto => ({
   grupo: t.grupo,
   vinculos: t.vinculos,
   obrigatorio: t.obrigatorio,
+  resposta: t.resposta,
+  formatos: t.formatos,
+  frenteVerso: t.frenteVerso,
+  modelo:
+    t.modeloChave &&
+    t.modeloFormato &&
+    t.modeloTamanhoBytes &&
+    t.modeloEnviadoEm
+      ? {
+          nomeArquivo: t.modeloNomeOriginal,
+          formato: t.modeloFormato,
+          tamanhoBytes: t.modeloTamanhoBytes,
+          enviadoEm: t.modeloEnviadoEm.toISOString(),
+        }
+      : null,
   arquivado: t.arquivadoEm !== null,
   arquivadoEm: t.arquivadoEm?.toISOString() ?? null,
   criadoEm: t.criadoEm.toISOString(),
@@ -68,6 +145,10 @@ export class TipoDocumentoPersonalizadoService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditoria: PessoasAuditoriaService,
+    @Inject(ARMAZENAMENTO_DE_DOCUMENTOS)
+    private readonly armazenamento: ArmazenamentoDeObjetos,
+    @Inject(VERIFICADOR_DE_ARQUIVOS)
+    private readonly verificador: VerificadorDeArquivos,
   ) {}
 
   /** A empresa ativa de quem pede, ou a negação auditada. */
@@ -180,15 +261,21 @@ export class TipoDocumentoPersonalizadoService {
       grupo: atual.grupo,
       vinculos: atual.vinculos,
       obrigatorio: atual.obrigatorio,
+      resposta: atual.resposta,
+      formatos: atual.formatos,
+      frenteVerso: atual.frenteVerso,
       ...entrada,
     });
+    // R1-06 — texto não tem modelo: ao virar texto, o modelo sai.
+    const tirarModelo =
+      conferido.resposta === "texto" && atual.modeloChave !== null;
     if (atual.arquivadoEm === null) {
       await this.conferirNomeLivre(empresaId, conferido.nome, id);
     }
     const alterado = await this.prisma.$transaction(async (tx) => {
       const tipo = await tx.tipoDocumentoPersonalizado.update({
         where: { id },
-        data: conferido,
+        data: { ...conferido, ...(tirarModelo ? SEM_MODELO : {}) },
       });
       await this.auditoria.registrarMutacao(
         tx,
@@ -200,7 +287,170 @@ export class TipoDocumentoPersonalizadoService {
       );
       return tipo;
     });
+    if (tirarModelo && atual.modeloChave) {
+      await this.apagarObjeto(atual.modeloChave);
+    }
     return dto(alterado);
+  }
+
+  // ------------------------------------------------------------ modelo
+
+  /**
+   * T217 (R1-06) — envia (ou troca) o arquivo-modelo do tipo: PDF, DOC ou
+   * DOCX, até 10 MB, com a mesma conferência de conteúdo dos documentos e o
+   * antivírus ANTES de gravar. Reprovado não é gravado (422); antivírus
+   * fora do ar é 503 e nada é gravado. Só no tipo de resposta "arquivo".
+   */
+  async enviarModelo(
+    id: string,
+    arquivo: ArquivoDoDocumento,
+    nomeOriginal: string | null,
+    ctx: PessoasAuditContext,
+  ): Promise<TipoDocumentoPersonalizadoDto> {
+    const empresaId = await this.empresaDe("alter", ctx, id);
+    const atual = await this.doEscopo(id, empresaId);
+    if (atual.resposta !== "arquivo") {
+      throw new RecusaDeNegocioException("documento_tipo_pede_texto");
+    }
+    let conferido: ReturnType<typeof conferirArquivoDoDocumento>;
+    try {
+      conferido = conferirArquivoDoDocumento(arquivo);
+      conferirFormatoDoModelo(conferido.formato);
+    } catch (erro) {
+      if (erro instanceof DocumentoRecusado) {
+        throw new RecusaDeNegocioException(erro.motivo);
+      }
+      if (erro instanceof RespostaRecusada) {
+        throw new RecusaDeNegocioException(erro.codigo);
+      }
+      throw erro;
+    }
+    let resultado: "aprovado" | "reprovado";
+    try {
+      resultado = await this.verificador.verificar(arquivo.bytes);
+    } catch {
+      throw new IndisponibilidadeException(
+        "documento_verificacao_indisponivel",
+      );
+    }
+    if (resultado !== "aprovado") {
+      throw new RecusaDeNegocioException(
+        "documento_modelo_reprovado_antivirus",
+      );
+    }
+    const chave = chaveDoModelo(empresaId, id, randomUUID());
+    try {
+      await this.armazenamento.gravar(
+        chave,
+        arquivo.bytes,
+        TIPO_DO_FORMATO[conferido.formato],
+      );
+    } catch {
+      throw new ServiceUnavailableException({
+        message: "Armazenamento indisponível.",
+        codigo: "documento_armazenamento_indisponivel",
+      });
+    }
+    let alterado: TipoDocumentoPersonalizado;
+    try {
+      alterado = await this.prisma.$transaction(async (tx) => {
+        const tipo = await tx.tipoDocumentoPersonalizado.update({
+          where: { id },
+          data: {
+            modeloChave: chave,
+            modeloFormato: conferido.formato,
+            modeloTamanhoBytes: conferido.tamanhoBytes,
+            modeloHashSha256: conferido.hashSha256,
+            modeloNomeOriginal: nomeOriginal,
+            modeloEnviadoEm: new Date(),
+            modeloEnviadoPorId: ctx.actor.id,
+          },
+        });
+        await this.auditoria.registrarMutacao(
+          tx,
+          ctx,
+          "pessoas_tipo_documento_personalizado_alterado",
+          "tipo_documento_personalizado",
+          id,
+          empresaId,
+        );
+        return tipo;
+      });
+    } catch (erro) {
+      await this.apagarObjeto(chave);
+      throw erro;
+    }
+    // O modelo anterior deixa de ser usado.
+    if (atual.modeloChave) await this.apagarObjeto(atual.modeloChave);
+    return dto(alterado);
+  }
+
+  /** T217 (R1-06) — tira o arquivo-modelo do tipo. */
+  async removerModelo(
+    id: string,
+    ctx: PessoasAuditContext,
+  ): Promise<TipoDocumentoPersonalizadoDto> {
+    const empresaId = await this.empresaDe("alter", ctx, id);
+    const atual = await this.doEscopo(id, empresaId);
+    if (!atual.modeloChave) return dto(atual);
+    const alterado = await this.prisma.$transaction(async (tx) => {
+      const tipo = await tx.tipoDocumentoPersonalizado.update({
+        where: { id },
+        data: SEM_MODELO,
+      });
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        "pessoas_tipo_documento_personalizado_alterado",
+        "tipo_documento_personalizado",
+        id,
+        empresaId,
+      );
+      return tipo;
+    });
+    await this.apagarObjeto(atual.modeloChave);
+    return dto(alterado);
+  }
+
+  /**
+   * T217 (R1-06) — baixa o arquivo-modelo (quem lê os tipos da empresa). O
+   * modelo é da empresa, não da pessoa: sem trilha de download.
+   */
+  async baixarModelo(
+    id: string,
+    ctx: PessoasAuditContext,
+  ): Promise<ModeloBaixado> {
+    const empresaId = await this.empresaDe("read", ctx, id);
+    const atual = await this.doEscopo(id, empresaId);
+    if (!atual.modeloChave || !atual.modeloFormato) {
+      throw new RecusaDeNegocioException("documento_modelo_indisponivel");
+    }
+    let bytes: Buffer | null;
+    try {
+      bytes = await this.armazenamento.ler(atual.modeloChave);
+    } catch {
+      throw new ServiceUnavailableException({
+        message: "Armazenamento indisponível.",
+        codigo: "documento_armazenamento_indisponivel",
+      });
+    }
+    if (!bytes) {
+      throw new RecusaDeNegocioException("documento_modelo_indisponivel");
+    }
+    return {
+      bytes,
+      tipo: TIPO_DO_FORMATO[atual.modeloFormato],
+      nome: `modelo.${atual.modeloFormato}`,
+    };
+  }
+
+  /** Apaga um objeto que deixou de ser usado; falhar aqui não derruba nada. */
+  private async apagarObjeto(chave: string): Promise<void> {
+    try {
+      await this.armazenamento.apagar(chave);
+    } catch {
+      // O objeto fica órfão no armazenamento privado, sem registro.
+    }
   }
 
   async arquivar(

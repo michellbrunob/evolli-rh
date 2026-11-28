@@ -40,7 +40,57 @@ describe("projetarDocumento (T217)", () => {
       tipoPersonalizadoId: null,
       origem: "rh",
       revisao: { situacao: "aprovado", motivo: null, revisadoEm: null },
+      // R1-06 — arquivo, sem lado.
+      resposta: "arquivo",
+      valor: null,
+      lado: null,
     });
+  });
+
+  it("R1-06 — valor em texto: resposta texto, sem formato nem tamanho; o valor não vai ao master", () => {
+    const texto = {
+      ...versao,
+      formato: null,
+      tamanhoBytes: null,
+      nomeOriginal: null,
+      valorTexto: "898 0012 3456 7890",
+    };
+    const proprio = {
+      id: "d3",
+      categoria: "personalizado" as const,
+      nomeOutros: null,
+      tipoPersonalizadoId: "t2",
+      tipoPersonalizado: { nome: "Cartão do SUS" },
+    };
+    expect(
+      projetarDocumento(proprio, texto, { mostrarNomes: true }),
+    ).toMatchObject({
+      resposta: "texto",
+      valor: "898 0012 3456 7890",
+      formato: null,
+      tamanhoBytes: null,
+      nome: "Cartão do SUS",
+    });
+    const doMaster = projetarDocumento(proprio, texto, { mostrarNomes: false });
+    expect(doMaster.resposta).toBe("texto");
+    expect(doMaster.valor).toBeNull();
+  });
+
+  it("R1-06 — frente e verso: o lado do documento sai no DTO", () => {
+    const dto = projetarDocumento(
+      {
+        id: "d4",
+        categoria: "personalizado" as const,
+        nomeOutros: null,
+        tipoPersonalizadoId: "t3",
+        tipoPersonalizado: { nome: "Carteira do conselho" },
+        lado: "verso" as const,
+      },
+      versao,
+      { mostrarNomes: true },
+    );
+    expect(dto.lado).toBe("verso");
+    expect(dto.resposta).toBe("arquivo");
   });
 
   it("master técnico: sem o nome livre e sem o nome do arquivo, mas vê quem enviou", () => {

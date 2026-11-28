@@ -32,7 +32,46 @@ describe("conferirTipoPersonalizado (T217)", () => {
       grupo: "empresa",
       vinculos: ["clt", "temporario"],
       obrigatorio: true,
+      // R1-06 — sem informar: arquivo, PDF, JPG e PNG, sem frente e verso.
+      resposta: "arquivo",
+      formatos: ["pdf", "jpg", "png"],
+      frenteVerso: false,
     });
+  });
+
+  it("R1-06 — arquivo: formatos marcados (sem repetir, na ordem da lista) e frente e verso", () => {
+    const r = conferirTipoPersonalizado({
+      ...valido,
+      resposta: "arquivo",
+      formatos: ["webp", "pdf", "pdf", "docx"],
+      frenteVerso: true,
+    });
+    expect(r.formatos).toEqual(["pdf", "docx", "webp"]);
+    expect(r.frenteVerso).toBe(true);
+  });
+
+  it("R1-06 — texto: nunca frente e verso; formatos vazios voltam ao padrão", () => {
+    const r = conferirTipoPersonalizado({
+      ...valido,
+      resposta: "texto",
+      formatos: [],
+      frenteVerso: true,
+    });
+    expect(r.resposta).toBe("texto");
+    expect(r.frenteVerso).toBe(false);
+    expect(r.formatos).toEqual(["pdf", "jpg", "png"]);
+  });
+
+  it.each([
+    ["resposta desconhecida", { resposta: "audio" }, "resposta"],
+    ["formato fora da lista", { formatos: ["heic"] }, "formatos"],
+    ["formatos não é lista", { formatos: "pdf" }, "formatos"],
+    ["arquivo sem formato", { formatos: [] }, "formatos"],
+    ["frente e verso não booleano", { frenteVerso: "sim" }, "frenteVerso"],
+  ])("R1-06 — %s: recusa no campo certo", (_, extra, campo) => {
+    expect(
+      recusa(() => conferirTipoPersonalizado({ ...valido, ...extra })),
+    ).toBe(campo);
   });
 
   it("orientação vazia vira nula; obrigatório ausente vira falso", () => {

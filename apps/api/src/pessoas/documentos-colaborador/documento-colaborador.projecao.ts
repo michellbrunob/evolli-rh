@@ -3,6 +3,7 @@ import type {
   CategoriaDocumentoColaborador,
   EstadoVerificacaoDocumento,
   FormatoDocumentoColaborador,
+  LadoDocumento,
   OrigemEnvioDocumento,
   SituacaoRevisaoDocumento,
 } from "@prisma/client";
@@ -41,9 +42,18 @@ export interface DocumentoColaboradorDto {
   readonly nomeArquivo: string | null;
   /** T217 — autor da versão atual (visível a quem lê a lista). */
   readonly enviadoPor: EnviadoPorDto | null;
+  /**
+   * T217 (R1-06) — "texto" quando a versão é um valor (tipo próprio de
+   * texto/número): sem arquivo, `formato` e `tamanhoBytes` nulos.
+   */
+  readonly resposta: "arquivo" | "texto";
+  /** T217 (R1-06) — o valor em texto (nunca ao `master_tecnico`). */
+  readonly valor: string | null;
+  /** T217 (R1-06) — o lado, no tipo próprio com frente e verso. */
+  readonly lado: LadoDocumento | null;
   readonly estado: EstadoVerificacaoDocumento;
-  readonly formato: FormatoDocumentoColaborador;
-  readonly tamanhoBytes: number;
+  readonly formato: FormatoDocumentoColaborador | null;
+  readonly tamanhoBytes: number | null;
   readonly versao: number;
   readonly enviadoEm: string;
   readonly verificadoEm: string | null;
@@ -109,11 +119,13 @@ export function projetarDocumento(
     readonly nomeOutros: string | null;
     readonly tipoPersonalizadoId?: string | null;
     readonly tipoPersonalizado?: { readonly nome: string } | null;
+    readonly lado?: LadoDocumento | null;
   },
   versao: {
     readonly estado: EstadoVerificacaoDocumento;
-    readonly formato: FormatoDocumentoColaborador;
-    readonly tamanhoBytes: number;
+    readonly formato: FormatoDocumentoColaborador | null;
+    readonly tamanhoBytes: number | null;
+    readonly valorTexto?: string | null;
     readonly numero: number;
     readonly criadoEm: Date;
     readonly verificadoEm: Date | null;
@@ -152,6 +164,9 @@ export function projetarDocumento(
           papel: versao.enviadaPor.role,
         }
       : null,
+    resposta: versao.valorTexto ? "texto" : "arquivo",
+    valor: opcoes.mostrarNomes && versao.valorTexto ? versao.valorTexto : null,
+    lado: documento.lado ?? null,
     estado: versao.estado,
     formato: versao.formato,
     tamanhoBytes: versao.tamanhoBytes,

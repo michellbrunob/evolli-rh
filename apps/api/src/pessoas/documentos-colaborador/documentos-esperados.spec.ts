@@ -223,3 +223,54 @@ describe("documentosEsperados (T217) — tipos próprios da empresa", () => {
     expect(seTiver?.exigencia).toBe("se_aplicar");
   });
 });
+
+describe("documentosEsperados (T217, R1-06) — opções do tipo próprio no item", () => {
+  const base: TipoPersonalizadoDaLista = {
+    id: "22222222-2222-4222-8222-222222222222",
+    nome: "Cartão do SUS",
+    orientacao: null,
+    grupo: "empresa",
+    vinculos: ["clt"],
+    obrigatorio: false,
+    arquivadoEm: null,
+  };
+  const proprio = (sobre: Partial<TipoPersonalizadoDaLista>) =>
+    documentosEsperados("clt", [{ ...base, ...sobre }]).find(
+      (i) => i.tipoPersonalizadoId !== null,
+    );
+
+  it("texto: resposta texto, sem frente e verso nem modelo", () => {
+    expect(proprio({ resposta: "texto" })).toMatchObject({
+      resposta: "texto",
+      frenteVerso: false,
+      temModelo: false,
+    });
+  });
+
+  it("arquivo: os formatos do tipo, frente e verso e se há modelo", () => {
+    expect(
+      proprio({
+        resposta: "arquivo",
+        formatos: ["pdf", "png"],
+        frenteVerso: true,
+        modeloChave: "v1/empresas/x/tipos-documento/y/modelo/z",
+      }),
+    ).toMatchObject({
+      resposta: "arquivo",
+      formatos: ["pdf", "png"],
+      frenteVerso: true,
+      temModelo: true,
+    });
+  });
+
+  it("itens de código: arquivo nos formatos do sistema (null), sem lados e sem modelo", () => {
+    for (const item of documentosEsperados("clt", [])) {
+      expect(item).toMatchObject({
+        resposta: "arquivo",
+        formatos: null,
+        frenteVerso: false,
+        temModelo: false,
+      });
+    }
+  });
+});
