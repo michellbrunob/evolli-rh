@@ -23,6 +23,7 @@ import type { Request, Response } from "express";
 import { lerCorpoLimitado } from "../../users/perfil/foto-perfil.processamento";
 import {
   DOCUMENTO_LIMITE_BYTES,
+  disposicaoDoDownload,
   nomeOriginalDoCabecalho,
 } from "./documento-colaborador.arquivo";
 import { SessionGuard } from "../../auth/session/session.guard";
@@ -205,7 +206,11 @@ export class TipoDocumentoPersonalizadoController {
       "Content-Length": String(modelo.bytes.length),
       "Cache-Control": "private, no-store",
       "X-Content-Type-Options": "nosniff",
-      "Content-Disposition": `attachment; filename="${modelo.nome}"`,
+      // R2-08 — baixa com o nome original (o neutro fica de reserva).
+      "Content-Disposition": disposicaoDoDownload(
+        modelo.nome,
+        modelo.nomeOriginal,
+      ),
       "Content-Security-Policy": "default-src 'none'; sandbox",
     });
     res.status(200).end(modelo.bytes);

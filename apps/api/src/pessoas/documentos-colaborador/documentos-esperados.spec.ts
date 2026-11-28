@@ -90,6 +90,26 @@ describe("documentosEsperados (T217) — lista por vínculo", () => {
     }
     expect(item("pj", "certidoes_negativas")?.exigencia).toBe("opcional");
     expect(chaves("pj")).not.toContain("cpf");
+  });
+
+  it("PJ (R2-05): os necessários para o contrato vêm no 1º grupo; o resto, pedidos pela empresa", () => {
+    const necessarios = [
+      "contrato_prestacao_servicos",
+      "cartao_cnpj",
+      "contrato_social",
+      "documento_responsavel",
+    ];
+    for (const chave of necessarios) {
+      expect(item("pj", chave)?.grupo).toBe("lei");
+    }
+    for (const chave of [
+      "comprovante_endereco_empresa",
+      "certidoes_negativas",
+      "inscricao_municipal",
+    ]) {
+      expect(item("pj", chave)?.grupo).toBe("empresa");
+    }
+    expect(chaves("pj").slice(0, 4)).toEqual(necessarios);
     expect(chaves("pj")).not.toContain("exame_admissional");
   });
 

@@ -1179,6 +1179,10 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
         .expect(200);
       expect(baixado.body).toEqual(corpo);
       expect(baixado.headers["cache-control"]).toBe("private, no-store");
+      // R2-08 — baixa com o nome original (o neutro fica de reserva).
+      expect(baixado.headers["content-disposition"]).toBe(
+        "attachment; filename=\"modelo.pdf\"; filename*=UTF-8''Formul%C3%A1rio.pdf",
+      );
       const item = (
         await esperadosDe(rhA, colaboradorA).expect(200)
       ).body.itens.find(

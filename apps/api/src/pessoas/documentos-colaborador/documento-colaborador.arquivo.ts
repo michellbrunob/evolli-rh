@@ -306,6 +306,24 @@ export function nomeDoDownload(
   return `${categoria.replace(/_/g, "-")}-${dia}.${EXTENSAO_DO_FORMATO[formato]}`;
 }
 
+/**
+ * T217 (R2-08) — o `Content-Disposition` de um download: o nome neutro (ASCII)
+ * de reserva e, quando há, o nome original em UTF-8 (`filename*`, RFC 5987),
+ * todo codificado — aspas, apóstrofo, parênteses e quebras nunca saem crus.
+ */
+export function disposicaoDoDownload(
+  neutro: string,
+  original: string | null,
+): string {
+  const base = `attachment; filename="${neutro}"`;
+  if (!original) return base;
+  const codificado = encodeURIComponent(original).replace(
+    /['()*]/g,
+    (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `${base}; filename*=UTF-8''${codificado}`;
+}
+
 /** T217 — tamanho máximo do nome original guardado (caracteres). */
 export const NOME_ORIGINAL_MAXIMO = 255;
 

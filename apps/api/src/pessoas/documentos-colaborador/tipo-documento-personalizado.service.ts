@@ -77,7 +77,10 @@ export interface ModeloDoTipoDto {
 export interface ModeloBaixado {
   readonly bytes: Buffer;
   readonly tipo: string;
+  /** Nome neutro (ASCII), de reserva. */
   readonly nome: string;
+  /** T217 (R2-08) — o nome original guardado no envio do modelo. */
+  readonly nomeOriginal: string | null;
 }
 
 /** Chave do modelo: só ids internos (como a dos documentos). */
@@ -441,6 +444,7 @@ export class TipoDocumentoPersonalizadoService {
       bytes,
       tipo: TIPO_DO_FORMATO[atual.modeloFormato],
       nome: `modelo.${atual.modeloFormato}`,
+      nomeOriginal: atual.modeloNomeOriginal,
     };
   }
 

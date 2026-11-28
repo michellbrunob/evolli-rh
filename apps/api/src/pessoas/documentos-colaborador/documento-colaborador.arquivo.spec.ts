@@ -6,6 +6,7 @@ import {
   conferirArquivoDoDocumento,
   NOME_ORIGINAL_MAXIMO,
   conferirCategoriaENome,
+  disposicaoDoDownload,
   nomeDoDownload,
   nomeOriginalDoCabecalho,
 } from "./documento-colaborador.arquivo";
@@ -320,6 +321,30 @@ describe("conferirCategoriaENome (T213)", () => {
     expect(motivo(() => conferirCategoriaENome(categoria, nome))).toBe(
       esperado,
     );
+  });
+});
+
+describe("disposicaoDoDownload (T217, R2-08)", () => {
+  it("sem nome original: só o nome neutro", () => {
+    expect(disposicaoDoDownload("modelo.pdf", null)).toBe(
+      'attachment; filename="modelo.pdf"',
+    );
+  });
+
+  it("com nome original: o neutro de reserva e o original em UTF-8 (RFC 5987)", () => {
+    expect(disposicaoDoDownload("modelo.pdf", "Formulário de adesão.pdf")).toBe(
+      "attachment; filename=\"modelo.pdf\"; filename*=UTF-8''Formul%C3%A1rio%20de%20ades%C3%A3o.pdf",
+    );
+  });
+
+  it("aspas, apóstrofo, parênteses e quebra de linha nunca saem crus no cabeçalho", () => {
+    const valor = disposicaoDoDownload("modelo.docx", `a"b'c(1)*
+X.docx`);
+    expect(valor).toBe(
+      "attachment; filename=\"modelo.docx\"; filename*=UTF-8''a%22b%27c%281%29%2A%0D%0AX.docx",
+    );
+    expect(valor).not.toMatch(/[
+]/);
   });
 });
 

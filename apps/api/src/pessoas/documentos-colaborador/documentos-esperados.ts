@@ -158,17 +158,22 @@ const LISTA_APRENDIZ: readonly ItemDeCodigo[] = [
   ...LISTA_CLT.filter((i) => i.grupo !== "lei"),
 ];
 
+/**
+ * PJ (R2-05): os necessários para o contrato vêm no 1º grupo ("lei", que a
+ * tela chama de "Necessários para o contrato" no PJ); o resto é pedido pela
+ * empresa.
+ */
 const LISTA_PJ: readonly ItemDeCodigo[] = [
   {
     categoria: "contrato_prestacao_servicos",
-    grupo: "empresa",
+    grupo: "lei",
     exigencia: "obrigatorio",
   },
-  { categoria: "cartao_cnpj", grupo: "empresa", exigencia: "obrigatorio" },
-  { categoria: "contrato_social", grupo: "empresa", exigencia: "obrigatorio" },
+  { categoria: "cartao_cnpj", grupo: "lei", exigencia: "obrigatorio" },
+  { categoria: "contrato_social", grupo: "lei", exigencia: "obrigatorio" },
   {
     categoria: "documento_responsavel",
-    grupo: "empresa",
+    grupo: "lei",
     exigencia: "obrigatorio",
     dica: "Documento com foto de quem assina pela empresa.",
   },
