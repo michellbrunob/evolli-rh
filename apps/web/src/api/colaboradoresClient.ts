@@ -1189,6 +1189,23 @@ export async function removerModeloDoTipo(
   return jsonOrThrow<TipoDocumentoPersonalizadoApi>(res);
 }
 
+/**
+ * T217 (R2-08) — o nome do download pelo `Content-Disposition`: o original
+ * (`filename*`, UTF-8) quando vier e for legível; senão o neutro
+ * (`filename`); sem nenhum, o padrão.
+ */
+function nomeDoDownload(disposicao: string | null, padrao: string): string {
+  const original = /filename\*=UTF-8''([^;]+)/i.exec(disposicao ?? "")?.[1];
+  if (original) {
+    try {
+      return decodeURIComponent(original.trim());
+    } catch {
+      // Malformado: fica o nome neutro.
+    }
+  }
+  return /filename="([^"]+)"/.exec(disposicao ?? "")?.[1] ?? padrao;
+}
+
 /** T217 (R1-06) — baixa o arquivo-modelo do tipo (rota autenticada). */
 export async function obterModeloDoTipo(
   tipoId: string,
@@ -1198,10 +1215,7 @@ export async function obterModeloDoTipo(
     { headers: { Accept: "*/*" } },
   );
   if (!res.ok) await jsonOrThrow<unknown>(res);
-  const nome =
-    /filename="([^"]+)"/.exec(
-      res.headers.get("content-disposition") ?? "",
-    )?.[1] ?? "modelo";
+  const nome = nomeDoDownload(res.headers.get("content-disposition"), "modelo");
   return { blob: await res.blob(), nome };
 }
 
