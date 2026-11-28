@@ -443,6 +443,14 @@ describe("T213 — documentos do colaborador (e2e)", () => {
         versao: 1,
         enviadoEm: expect.any(String),
         verificadoEm: expect.any(String),
+        // T217 — o que o RH envia já entra aprovado na revisão.
+        tipoPersonalizadoId: null,
+        origem: "rh",
+        revisao: {
+          situacao: "aprovado",
+          motivo: null,
+          revisadoEm: expect.any(String),
+        },
       });
       const versao = await prisma.versaoDocumentoColaborador.findFirstOrThrow({
         where: { documentoId: r.body.id },
