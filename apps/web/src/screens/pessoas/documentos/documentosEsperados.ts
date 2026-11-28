@@ -5,6 +5,7 @@ import type {
   ExigenciaDocumento,
   GrupoDocumento,
   SituacaoRevisaoDocumento,
+  TipoVinculo,
 } from "../../../api/colaboradoresClient";
 
 /**
@@ -34,6 +35,26 @@ export const GRUPOS: readonly {
     texto: "Só quando valer para a pessoa (filhos, casamento, transporte).",
   },
 ];
+
+/**
+ * T217 (R2-05) — no PJ, o 1º grupo reúne o que formaliza o contrato com a
+ * empresa prestadora (a lei trabalhista não se aplica a ele).
+ */
+const GRUPO_DO_CONTRATO_PJ = {
+  titulo: "Necessários para o contrato",
+  texto: "O que formaliza a contratação da empresa prestadora de serviços.",
+} as const;
+
+/** Os grupos com os títulos do vínculo (no PJ, o 1º muda de nome). */
+export function gruposDoVinculo(
+  tipoVinculo?: TipoVinculo | null,
+): typeof GRUPOS {
+  return tipoVinculo === "pj"
+    ? GRUPOS.map((g) =>
+        g.grupo === "lei" ? { ...g, ...GRUPO_DO_CONTRATO_PJ } : g,
+      )
+    : GRUPOS;
+}
 
 export const ROTULO_DA_EXIGENCIA: Readonly<Record<ExigenciaDocumento, string>> =
   {
@@ -109,16 +130,21 @@ export function pendenciasDaLista(
   return total - atendidos;
 }
 
-export function itensPorGrupo(itens: readonly DocumentoEsperadoApi[]): {
+export function itensPorGrupo(
+  itens: readonly DocumentoEsperadoApi[],
+  tipoVinculo?: TipoVinculo | null,
+): {
   readonly grupo: GrupoDocumento;
   readonly titulo: string;
   readonly texto: string;
   readonly itens: readonly DocumentoEsperadoApi[];
 }[] {
-  return GRUPOS.map((g) => ({
-    ...g,
-    itens: itens.filter((i) => i.grupo === g.grupo),
-  })).filter((g) => g.itens.length > 0);
+  return gruposDoVinculo(tipoVinculo)
+    .map((g) => ({
+      ...g,
+      itens: itens.filter((i) => i.grupo === g.grupo),
+    }))
+    .filter((g) => g.itens.length > 0);
 }
 
 /** Outros, e o que o vínculo não pede (ou tipo arquivado): "Outros". */

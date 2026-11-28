@@ -13,11 +13,13 @@ import {
   type DocumentoColaboradorApi,
   type DocumentoEsperadoApi,
   type LadoDocumento,
+  type TipoVinculo,
 } from "../../../api/colaboradoresClient";
 import {
   ACEITA_NO_CAMPO,
   NOME_DE_OUTROS_MAXIMO,
   conferirArquivoEscolhido,
+  listaDeFormatos,
   novaChaveDeEnvio,
   tamanhoLegivel,
 } from "./documentosDoColaborador";
@@ -72,6 +74,8 @@ export interface EnviarVariosDocumentosProps {
   readonly aberto: boolean;
   readonly colaboradorId: string;
   readonly itens: readonly DocumentoEsperadoApi[];
+  /** R2-05 — o vínculo (no PJ, o 1º grupo tem outro nome). */
+  readonly tipoVinculo?: TipoVinculo | null;
   /** R1-01 — os documentos já enviados (para substituir em vez de duplicar). */
   readonly documentos?: readonly DocumentoColaboradorApi[];
   readonly onFechar: () => void;
@@ -126,6 +130,7 @@ export function EnviarVariosDocumentos({
   aberto,
   colaboradorId,
   itens,
+  tipoVinculo = null,
   documentos = [],
   onFechar,
   onEnviados,
@@ -138,7 +143,7 @@ export function EnviarVariosDocumentos({
 
   // R1-06 — o tipo de texto não recebe arquivo.
   const deArquivo = itens.filter((i) => i.resposta !== "texto");
-  const grupos = itensPorGrupo(deArquivo);
+  const grupos = itensPorGrupo(deArquivo, tipoVinculo);
   const pendentes = lote.filter((a) => a.envio.estado !== "enviado");
 
   /** O problema de um arquivo no lote, além do formato e do tamanho. */
@@ -148,9 +153,9 @@ export function EnviarVariosDocumentos({
     const alvo = alvoDaOpcao(a.chave, deArquivo);
     if (!alvo?.item) return null;
     if (!aceitoPeloTipo(a.arquivo, alvo.item)) {
-      return `${alvo.item.rotulo} aceita só ${(alvo.item.formatos ?? [])
-        .map((f) => f.toUpperCase())
-        .join(", ")}.`;
+      return `${alvo.item.rotulo} aceita só ${listaDeFormatos(
+        alvo.item.formatos ?? [],
+      )}.`;
     }
     // R1-01 — um arquivo por tipo (e por lado): o lote não manda dois.
     const mesmoAlvo = pendentes.filter((x) => x.chave === a.chave);

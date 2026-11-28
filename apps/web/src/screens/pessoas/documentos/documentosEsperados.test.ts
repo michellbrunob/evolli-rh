@@ -162,6 +162,30 @@ describe("itensPorGrupo", () => {
   });
 });
 
+describe("itensPorGrupo (R2-05) — PJ", () => {
+  const lista = [
+    item("cartao_cnpj", { grupo: "lei" }),
+    item("certidoes_negativas", { grupo: "empresa" }),
+  ];
+
+  it("no PJ, o 1º grupo se chama 'Necessários para o contrato', com texto próprio", () => {
+    const [primeiro, segundo] = itensPorGrupo(lista, "pj");
+    expect(primeiro).toMatchObject({
+      grupo: "lei",
+      titulo: "Necessários para o contrato",
+    });
+    expect(primeiro!.texto).not.toMatch(/legisla/);
+    expect(segundo!.titulo).toBe("Pedidos pela empresa");
+  });
+
+  it.each(["clt", "estagio", null, undefined] as const)(
+    "fora do PJ (%s), o 1º grupo segue 'Exigidos por lei'",
+    (vinculo) => {
+      expect(itensPorGrupo(lista, vinculo)[0]!.titulo).toBe("Exigidos por lei");
+    },
+  );
+});
+
 describe("documentosForaDaLista", () => {
   it("outros e categorias que o vínculo não pede ficam em Outros documentos", () => {
     const fora = documentosForaDaLista(LISTA, [

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, Input } from "../../../ui";
 import {
+  IconeBaixarArquivo,
   IconeEnviarArquivo,
   IconeMais,
   IconeRemover,
@@ -20,12 +21,16 @@ import {
   ROTULO_DA_CATEGORIA,
   conferirArquivoEscolhido,
   conferirNomeDeOutros,
+  listaDeFormatos,
+  rotuloComLado,
   rotuloDoDocumento,
   tamanhoLegivel,
 } from "./documentosDoColaborador";
 import { itensPorGrupo } from "./documentosEsperados";
 import {
   ArquivoDaLinha,
+  BotaoDoModelo,
+  baixarModeloDoTipo,
   EstadoDoDocumento,
   Exigencia,
   LinhaDoDocumento,
@@ -85,9 +90,7 @@ export interface BaseDoDocumentoDaEtapa {
  * tem uma por lado (id `chave#lado`); o de texto não tem arquivo aqui (a
  * resposta é dada depois, na edição do colaborador).
  */
-export function linhasDoItem(
-  item: DocumentoEsperadoApi,
-): {
+export function linhasDoItem(item: DocumentoEsperadoApi): {
   readonly id: string;
   readonly nome: string;
   readonly lado?: LadoDocumento;
@@ -95,7 +98,7 @@ export function linhasDoItem(
   if (item.frenteVerso) {
     return (["frente", "verso"] as const).map((lado) => ({
       id: `${item.chave}#${lado}`,
-      nome: `${item.rotulo} — ${lado}`,
+      nome: rotuloComLado(item.rotulo, lado),
       lado,
     }));
   }
@@ -210,9 +213,7 @@ export function EtapaDocumentos({
     const erro =
       conferirArquivoEscolhido(arquivo) ??
       (item?.formatos && !(item.formatos as readonly string[]).includes(formato)
-        ? `Este documento aceita só ${item.formatos
-            .map((f) => (f === "webp" ? "WebP" : f.toUpperCase()))
-            .join(", ")}.`
+        ? `Este documento aceita só ${listaDeFormatos(item.formatos)}.`
         : null);
     setErros((atual) => {
       const resto = { ...atual };
@@ -262,8 +263,18 @@ export function EtapaDocumentos({
     item: DocumentoEsperadoApi | null,
     ehOutro: boolean,
     lado?: LadoDocumento,
+    /** R2-03 — o outro lado já tem arquivo: basta um lado. */
+    dispensado = false,
   ) => {
     const idCampo = `${prefixo}-${id}-arquivo`;
+    /** R2-09 — a falha ao baixar o modelo fica na própria linha. */
+    const falhaDoModelo = (texto: string) =>
+      setErros((atual) => ({ ...atual, [id]: texto }));
+    const exigencia = item
+      ? dispensado
+        ? { exigencia: "opcional" as const }
+        : item
+      : null;
     // R1-06 — tipo de texto: sem arquivo na etapa; responde na edição.
     if (item?.resposta === "texto") {
       return (
@@ -284,14 +295,14 @@ export function EtapaDocumentos({
         nome={nome}
         {...(item?.norma ? { marcador: <Norma texto={item.norma} /> } : {})}
         {...(item?.dica && !arquivo ? { detalhe: item.dica } : {})}
-        {...(item ? { exigencia: <Exigencia item={item} /> } : {})}
+        {...(exigencia ? { exigencia: <Exigencia item={exigencia} /> } : {})}
         estado={
           arquivo ? (
             <ArquivoDaLinha
               nome={arquivo.name}
               tamanho={tamanhoLegivel(arquivo.size)}
             />
-          ) : !item || item.exigencia === "obrigatorio" ? (
+          ) : !item || (item.exigencia === "obrigatorio" && !dispensado) ? (
             <EstadoDoDocumento estado="pendente" />
           ) : (
             <StatusBadge variant="neutral">Sem arquivo</StatusBadge>
@@ -344,6 +355,21 @@ export function EtapaDocumentos({
                       rotulo: "Trocar arquivo",
                       aoEscolher: () => campos.current.get(id)?.click(),
                     },
+                    // R2-04/R2-09 — com arquivo, o modelo fica no "⋯".
+                    ...(item?.temModelo && item.tipoPersonalizadoId
+                      ? [
+                          {
+                            id: "modelo",
+                            rotulo: "Baixar modelo",
+                            icone: <IconeBaixarArquivo tamanho={16} />,
+                            aoEscolher: () =>
+                              void baixarModeloDoTipo(
+                                item.tipoPersonalizadoId!,
+                                falhaDoModelo,
+                              ),
+                          },
+                        ]
+                      : []),
                     {
                       id: "remover",
                       rotulo: "Remover arquivo",
@@ -368,16 +394,21 @@ export function EtapaDocumentos({
                 />
               </>
             ) : (
-              <Button
-                type="button"
-                variant="secondary"
-                aria-label={`Enviar arquivo de ${nome}`}
-                data-foco="enviar"
-                onClick={() => campos.current.get(id)?.click()}
-              >
-                <IconeEnviarArquivo />
-                Enviar arquivo
-              </Button>
+              <>
+                {item ? (
+                  <BotaoDoModelo item={item} aoFalhar={falhaDoModelo} />
+                ) : null}
+                <Button
+                  type="button"
+                  variant="secondary"
+                  aria-label={`Enviar arquivo de ${nome}`}
+                  data-foco="enviar"
+                  onClick={() => campos.current.get(id)?.click()}
+                >
+                  <IconeEnviarArquivo />
+                  Enviar arquivo
+                </Button>
+              </>
             )}
             {ehOutro && !arquivo ? (
               <Button
@@ -417,7 +448,7 @@ export function EtapaDocumentos({
         </p>
       </section>
 
-      {itensPorGrupo(itens).map((grupo) => (
+      {itensPorGrupo(itens, tipoVinculo).map((grupo) => (
         <section
           key={grupo.grupo}
           className="documentos__grupo"
@@ -438,8 +469,9 @@ export function EtapaDocumentos({
             </span>
           </div>
           <ul className="documentos__lista" aria-label={grupo.titulo}>
-            {grupo.itens.flatMap((item) =>
-              linhasDoItem(item).map((l) =>
+            {grupo.itens.flatMap((item) => {
+              const linhas = linhasDoItem(item);
+              return linhas.map((l) =>
                 linha(
                   l.id,
                   l.nome,
@@ -447,9 +479,12 @@ export function EtapaDocumentos({
                   item,
                   false,
                   l.lado,
+                  // R2-03 — basta um lado: o outro já tem arquivo.
+                  l.lado !== undefined &&
+                    linhas.some((o) => o.id !== l.id && doc(o.id)?.arquivo),
                 ),
-              ),
-            )}
+              );
+            })}
           </ul>
         </section>
       ))}

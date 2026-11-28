@@ -867,7 +867,7 @@ export function ArquivosDoColaborador({
             ) : null}
           </div>
 
-          {itensPorGrupo(itens).map((grupo) => (
+          {itensPorGrupo(itens, lista.tipoVinculo).map((grupo) => (
             <section
               key={grupo.grupo}
               className="documentos__grupo"
@@ -1012,6 +1012,7 @@ export function ArquivosDoColaborador({
           <EnviarVariosDocumentos
             aberto={enviandoVarios}
             colaboradorId={colaboradorId}
+            tipoVinculo={lista?.tipoVinculo ?? null}
             itens={itens}
             documentos={documentos ?? []}
             onFechar={() => setEnviandoVarios(false)}

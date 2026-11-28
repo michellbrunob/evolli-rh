@@ -81,8 +81,12 @@ const CLT: ListaEsperadaApi = {
 const PJ: ListaEsperadaApi = {
   tipoVinculo: "pj",
   itens: [
-    esperado("cartao_cnpj", "Cartão CNPJ", { grupo: "empresa" }),
-    esperado("contrato_social", "Contrato social", { grupo: "empresa" }),
+    esperado("cartao_cnpj", "Cartão CNPJ"),
+    esperado("contrato_social", "Contrato social"),
+    esperado("certidoes_negativas", "Certidões negativas", {
+      grupo: "empresa",
+      exigencia: "opcional",
+    }),
   ],
 };
 
@@ -195,6 +199,21 @@ describe("ArquivosDoColaborador (T217) — lista do vínculo", () => {
     expect(screen.getByText("PJ", { selector: "strong" })).toBeInTheDocument();
     expect(screen.queryByText("Carteira de Trabalho")).toBeNull();
     expect(screen.queryByText("Exigidos por lei")).toBeNull();
+  });
+
+  it("PJ (R2-05): os necessários em 'Necessários para o contrato'; o resto em 'Pedidos pela empresa'", async () => {
+    vi.mocked(listarDocumentosEsperados).mockResolvedValue(PJ);
+    montar();
+    const contrato = await screen.findByRole("list", {
+      name: "Necessários para o contrato",
+    });
+    expect(within(contrato).getByText("Cartão CNPJ")).toBeInTheDocument();
+    expect(within(contrato).getByText("Contrato social")).toBeInTheDocument();
+    expect(
+      within(
+        screen.getByRole("list", { name: "Pedidos pela empresa" }),
+      ).getByText("Certidões negativas"),
+    ).toBeInTheDocument();
   });
 
   it("documento que o vínculo não pede vai para Outros documentos", async () => {

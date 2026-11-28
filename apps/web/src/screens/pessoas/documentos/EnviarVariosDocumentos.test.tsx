@@ -76,12 +76,14 @@ function montar(
   extra: {
     itens?: readonly DocumentoEsperadoApi[];
     documentos?: readonly DocumentoColaboradorApi[];
+    tipoVinculo?: "pj" | "clt";
   } = {},
 ) {
   render(
     <EnviarVariosDocumentos
       aberto
       colaboradorId={COLABORADOR}
+      {...(extra.tipoVinculo ? { tipoVinculo: extra.tipoVinculo } : {})}
       itens={extra.itens ?? ITENS}
       documentos={extra.documentos ?? []}
       onFechar={onFechar}
@@ -411,6 +413,50 @@ describe("EnviarVariosDocumentos (T217)", () => {
         tipoPersonalizadoId: "crm",
         lado: "verso",
       });
+    });
+
+    it.each([
+      [["pdf", "png"], "Carteira do conselho aceita só PDF ou PNG."],
+      [["jpg", "webp"], "Carteira do conselho aceita só JPG ou WebP."],
+      [
+        ["pdf", "jpg", "png"],
+        "Carteira do conselho aceita só PDF, JPG ou PNG.",
+      ],
+    ] as const)(
+      "R2-07: formatos %j listados com vírgulas e 'ou'",
+      (formatos, texto) => {
+        montar(vi.fn(), vi.fn(), {
+          itens: [
+            item("personalizado:crm", "Carteira do conselho", {
+              formatos: [...formatos],
+            }),
+          ],
+        });
+        escolher(new File(["x"], "conselho.docx", { type: "" }));
+        fireEvent.change(seletorDe("conselho.docx"), {
+          target: { value: "personalizado:crm" },
+        });
+        expect(screen.getByText(texto)).toBeInTheDocument();
+      },
+    );
+
+    it("R2-05: no PJ, o grupo dos necessários aparece como 'Necessários para o contrato'", () => {
+      montar(vi.fn(), vi.fn(), {
+        tipoVinculo: "pj",
+        itens: [
+          item("cartao_cnpj", "Cartão CNPJ"),
+          item("certidoes_negativas", "Certidões negativas", {
+            grupo: "empresa",
+          }),
+        ],
+      });
+      escolher(pdf("cnpj.pdf"));
+      const grupos = Array.from(
+        seletorDe("cnpj.pdf").querySelectorAll("optgroup"),
+      ).map((g) => g.getAttribute("label"));
+      expect(grupos).toContain("Necessários para o contrato");
+      expect(grupos).toContain("Pedidos pela empresa");
+      expect(grupos).not.toContain("Exigidos por lei");
     });
   });
 });
