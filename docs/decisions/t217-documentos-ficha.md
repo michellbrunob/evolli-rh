@@ -488,3 +488,10 @@ Sem migration e sem mudança na API. **Provas:** contratos de CSS do nome em dua
 forma estreita com selo; testes de tela da edição (título com o nome inteiro, selo como 3º filho
 do arquivo) e da etapa 4; testes da janela e do aviso de arquivar por tipo de resposta; cada
 mudança com ao menos três mutantes mortos.
+
+### Correção fora do módulo: dia da revogação de exceção do gestor
+
+Durante a verificação final, o e2e do gestor falhou das 21h às 24h de Brasília, também no código de `main`. A data de
+revogação de uma exceção individual era convertida para o dia em UTC (`toISOString().slice(0, 10)`) e comparada com o
+dia civil de Brasília: nessa janela, a exceção revogada continuava valendo por até 3 horas. Passa a usar o mesmo
+`dataLocalDe` de `hoje()` (`gestor-consulta.service.ts`). O e2e do gestor, que falhava nessa janela, prova a correção.
