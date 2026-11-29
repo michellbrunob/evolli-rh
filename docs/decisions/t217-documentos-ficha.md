@@ -363,3 +363,46 @@ Sem migration e sem mudança na API. **Provas:** testes de tela da etapa 4, edi�
 vários", ficha e Novo colaborador; unitários da leitura do conteúdo; contratos de CSS da grade;
 arquivos sintéticos com assinatura (`src/test/arquivosSinteticos.ts`); cada mudança com ao menos
 três mutantes mortos.
+
+### 4ª revisão lado a lado (R4-01 a R4-07)
+
+- **R4-01 —** a grade comum ficou com o rótulo de `15rem` a `18.5rem` (os nomes mais longos da
+  lista, como "Certidão de casamento ou união estável", e "Carteira de Trabalho" com o selo da
+  norma cabem numa linha a 1366 px), o estado com mínimo de `7.5rem` e o resto, e as ações
+  **sempre** com a largura do botão principal (`--documentos-botao`, `10.25rem`: o "Enviar
+  arquivo" ou três botões de ícone). A coluna das ações não muda mais de largura por página
+  (saiu a regra `:has`): o "Baixar modelo" da linha sem arquivo fica **ao lado do nome**, no
+  lugar do selo da norma (tipo próprio não tem norma), e com arquivo continua no "⋯"; o "Remover
+  da lista" de um Outro sem arquivo, na etapa 4, fica na coluna da exigência (Outros não têm
+  exigência). Abaixo de `44rem` de lista a forma estreita assume (os mínimos já não cabem). O
+  nome longo do arquivo corta com reticências dentro da coluna do estado (a trilha do texto não
+  cresce e não invade as ações). Medido a 1366 px: edição (lista de 775 px) com rótulo 296 px,
+  estado 147 px, ações 164 px e exigência 96 px, todos os rótulos numa linha; etapa 4 (lista de
+  751 px) com rótulo 296 px e estado 123 px, idem (no Estágio, o selo da lei desce para baixo
+  do "Termo de compromisso de estágio", que continua numa linha).
+- **R4-02 —** em "Outros documentos", o campo "Nome do documento" e o "Adicionar" ficam num
+  bloco que ocupa as colunas do estado e das ações (`documentos__novo-campo`): o campo tem a
+  largura do estado e o "Adicionar" fica na coluna das ações, com a mesma largura e a mesma
+  borda direita dos "Enviar arquivo" (classe `documentos__acao-principal`, também no "Enviar
+  arquivo" e no "Preencher"). O exemplo do campo ficou curto ("Ex.: Crachá") e não corta.
+- **R4-03 —** na etapa 4, o "Ver" do arquivo escolhido só aparece para PDF e imagem (JPG, JPEG,
+  PNG e WebP); para DOC e DOCX fica só o "⋯", e o foco depois da escolha vai a ele.
+- **R4-04 —** a prévia do "Novo tipo" mostra a linha como ela é: "Enviar arquivo" (ou
+  "Preencher") com o visual do botão secundário e o ícone, e o "Baixar modelo" como botão de
+  ícone ao lado do nome. A prévia continua fora do leitor de tela (só ilustra).
+- **R4-05 —** a sugestão pelo nome do arquivo (no "Enviar vários") aceita, para os tipos da
+  empresa, a 1ª palavra significativa do nome do tipo ou a maioria das palavras, sem acento e em
+  qualquer ordem; ganha quem tem mais letras encontradas (a pista do sistema mais longa continua
+  ganhando). No tipo com frente e verso, o lado sai da palavra "verso" no nome; sem ela, frente.
+- **R4-06 —** o aviso depois de remover é um só, na ficha e na edição: "<documento> saiu da lista
+  de documentos." (`avisoDeRemocao`), sem falar em "ficha".
+- **R4-07 —** a 375 px, na ficha, a folga à direita do tipo segue o número de ações da linha
+  (`--acoes-da-linha`, 1 a 3) e a largura real do botão de ícone (`--tabela-documentos-acao`:
+  36 px com mouse, 44 px no toque): a linha com só o "⋯" não quebra o nome.
+- **Menores —** a confirmação de remover (ficha e edição) tem papel `alertdialog` (prop `papel`
+  do `Dialog`, padrão `dialog`); no "Enviar vários", o aviso "N arquivos recebidos" só aparece
+  depois de a lista da edição atualizar.
+
+Sem migration e sem mudança na API. **Provas:** testes de tela da etapa 4, edição, ficha, "Novo
+tipo" e "Enviar vários"; unitários da sugestão e do lado; contratos de CSS da grade e da ficha;
+teste do papel do `Dialog`; cada mudança com ao menos três mutantes mortos.
