@@ -3,6 +3,8 @@
    rolagem horizontal); transições só sem movimento reduzido. */
 
 .tabela-documentos {
+  /* R4-07 — a largura de um botão de ícone da linha (44 px no toque). */
+  --tabela-documentos-acao: var(--botao-icone);
   display: grid;
   gap: var(--space-lg);
   min-width: 0;
@@ -212,6 +214,10 @@
 
 /* Toque: o alvo mínimo de 44 px. */
 @media (pointer: coarse) {
+  .tabela-documentos {
+    --tabela-documentos-acao: var(--touch-target);
+  }
+
   .tabela-documentos__botao,
   .tabela-documentos .documentos__botao-icone {
     min-width: var(--touch-target);
@@ -325,9 +331,10 @@
     padding: var(--space-xxs) 0;
   }
 
-  /* T217 (R1-13, R2-14) — o tipo divide a 1ª linha com as três ações (alvo
-     de toque de 44 px e um respiro: nunca encosta nos botões); o nome do
-     arquivo, embaixo, usa a largura toda. */
+  /* T217 (R1-13, R2-14, R4-07) — o tipo divide a 1ª linha com as ações da
+     linha (alvo de toque de 44 px e um respiro: nunca encosta nos botões);
+     com menos ações, o tipo usa a largura que sobra. O nome do arquivo,
+     embaixo, usa a largura toda. */
   .tabela-documentos__celula--documento {
     padding-right: 0;
   }
@@ -338,7 +345,10 @@
 
   .tabela-documentos__tipo {
     min-height: var(--touch-target);
-    padding-right: calc(3 * var(--touch-target) + var(--space-sm));
+    padding-right: calc(
+      var(--acoes-da-linha, 3) *
+        (var(--tabela-documentos-acao) + var(--space-xxs)) + var(--space-xxs)
+    );
   }
 
   .tabela-documentos__celula--texto {

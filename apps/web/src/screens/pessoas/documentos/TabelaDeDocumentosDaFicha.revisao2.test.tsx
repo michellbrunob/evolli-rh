@@ -116,7 +116,7 @@ describe("TabelaDeDocumentosDaFicha (T217) — 2ª revisão", () => {
     );
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
     expect(
-      await screen.findByRole("dialog", { name: "Remover documento?" }),
+      await screen.findByRole("alertdialog", { name: "Remover documento?" }),
     ).toHaveTextContent("Carteira do conselho — frente (frente.pdf)");
   });
 
@@ -146,7 +146,7 @@ describe("TabelaDeDocumentosDaFicha (T217) — 2ª revisão", () => {
       /\.tabela-documentos__celula--documento \{\s*padding-right: 0;/,
     );
     expect(estreita).toMatch(
-      /\.tabela-documentos__tipo \{[^}]*min-height: var\(--touch-target\);[^}]*padding-right: calc\(3 \* var\(--touch-target\) \+ var\(--space-sm\)\);/,
+      /\.tabela-documentos__tipo \{[^}]*min-height: var\(--touch-target\);[^}]*padding-right: calc\(\s*var\(--acoes-da-linha, 3\)/,
     );
     expect(estreita).toMatch(
       /\.tabela-documentos__documento \{\s*align-items: flex-start;/,

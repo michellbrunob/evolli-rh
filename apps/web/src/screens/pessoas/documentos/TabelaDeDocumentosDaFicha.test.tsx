@@ -266,7 +266,7 @@ describe("TabelaDeDocumentosDaFicha (T217) — remover", () => {
     expect(itens.map((i) => i.textContent)).toEqual(["Remover"]);
     expect(itens[0]).toHaveClass("documentos__item-perigo");
     fireEvent.click(itens[0]!);
-    const janela = await screen.findByRole("dialog");
+    const janela = await screen.findByRole("alertdialog");
     expect(within(janela).getByText("Remover documento?")).toBeInTheDocument();
     expect(janela).toHaveTextContent(
       "RG (rg-frente.pdf) sai da lista de documentos desta pessoa. Nada é apagado: o arquivo fica guardado com segurança.",
@@ -284,11 +284,11 @@ describe("TabelaDeDocumentosDaFicha (T217) — remover", () => {
     abrirMenu(screen.getByRole("button", { name: "Mais ações: RG" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
     fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", {
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
         name: "Cancelar",
       }),
     );
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(removerDocumentoDoColaborador).not.toHaveBeenCalled();
   });
 
@@ -302,7 +302,7 @@ describe("TabelaDeDocumentosDaFicha (T217) — remover", () => {
     abrirMenu(screen.getByRole("button", { name: "Mais ações: RG" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
     fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", {
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
         name: "Remover",
       }),
     );
@@ -313,7 +313,7 @@ describe("TabelaDeDocumentosDaFicha (T217) — remover", () => {
       ),
     );
     expect(
-      await screen.findByText("Documento removido da ficha."),
+      await screen.findByText("RG saiu da lista de documentos."),
     ).toBeVisible();
     await waitFor(() => expect(screen.queryByText("rg-frente.pdf")).toBeNull());
     expect(
@@ -331,7 +331,7 @@ describe("TabelaDeDocumentosDaFicha (T217) — remover", () => {
     abrirMenu(screen.getByRole("button", { name: "Mais ações: RG" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
     fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", {
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
         name: "Remover",
       }),
     );
@@ -533,7 +533,7 @@ describe("TabelaDeDocumentosDaFicha (T217) — 1ª revisão", () => {
     abrirMenu(screen.getByRole("button", { name: "Mais ações: RG" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
     fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", {
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
         name: "Remover",
       }),
     );
@@ -567,7 +567,8 @@ describe("TabelaDeDocumentosDaFicha (T217) — 1ª revisão", () => {
     expect(hover).toMatch(/color-mix\(in srgb, var\(--color-ink\)/);
     expect(hover).not.toMatch(/var\(--surface-neutral\)/);
     expect(css).toMatch(
-      /padding-right: calc\(3 \* var\(--touch-target\) \+ var\(--space-sm\)\)/,
+      // R4-07 — a folga segue o número de ações da linha.
+      /padding-right: calc\(\s*var\(--acoes-da-linha, 3\) \*/,
     );
   });
 });

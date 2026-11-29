@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { FormActions, StatusBadge } from "../../../components";
 import { formatarInstante } from "../../../format/data";
 import { Button } from "../../../ui";
@@ -37,6 +38,7 @@ import {
 } from "./documentosDoColaborador";
 import {
   JanelaDeRemover,
+  avisoDeRemocao,
   MenuDoArquivo,
   useFocoDepois,
   type AcaoDoMenu,
@@ -200,7 +202,7 @@ export function TabelaDeDocumentosDaFicha({
     setOcupado(alvo.id);
     try {
       await removerDocumentoDoColaborador(colaboradorId, alvo.id);
-      avisar("Documento removido da ficha.");
+      avisar(avisoDeRemocao(nomeDoTipo(alvo)));
       await carregar();
       // O foco vai à linha vizinha (o "⋯" dela) ou, sem outra, ao título.
       focar(() =>
@@ -268,11 +270,20 @@ export function TabelaDeDocumentosDaFicha({
         separarAntes: true,
       },
     ];
+    const podeVer = aprovado && podeVerNoNavegador(documento.formato);
+    const podeBaixar = aprovado && temArquivo(documento);
+    // R4-07 — a 375 px o tipo usa a largura que as ações da linha deixam.
+    const quantasAcoes = 1 + (podeVer ? 1 : 0) + (podeBaixar ? 1 : 0);
     return (
       <tr
         key={documento.id}
         id={linhaId(documento.id)}
         className="tabela-documentos__linha"
+        style={
+          podeOperar
+            ? ({ "--acoes-da-linha": String(quantasAcoes) } as CSSProperties)
+            : undefined
+        }
       >
         <td className="tabela-documentos__celula tabela-documentos__celula--documento">
           <span className="tabela-documentos__documento">
@@ -334,7 +345,7 @@ export function TabelaDeDocumentosDaFicha({
         <td className="tabela-documentos__celula tabela-documentos__celula--acoes">
           {podeOperar ? (
             <span className="tabela-documentos__acoes">
-              {aprovado && podeVerNoNavegador(documento.formato) ? (
+              {podeVer ? (
                 <button
                   type="button"
                   className="tabela-documentos__botao"
@@ -346,7 +357,7 @@ export function TabelaDeDocumentosDaFicha({
                   <IconeVer tamanho={18} />
                 </button>
               ) : null}
-              {aprovado && temArquivo(documento) ? (
+              {podeBaixar ? (
                 <button
                   type="button"
                   className="tabela-documentos__botao"
