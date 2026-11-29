@@ -374,8 +374,8 @@ describe("ArquivosDoColaborador (T217) — 2ª revisão", () => {
 
   it("R2-16: a coluna do rótulo ganha espaço a 1366 px (a dica não quebra em 4 linhas)", () => {
     // R3-01 — o rótulo tem mínimo e a dica ocupa o rótulo e o arquivo.
-    // R4-01 — o rótulo vai de 15rem a 18.5rem.
-    expect(css()).toMatch(/--documentos-rotulo: minmax\(15rem, 18\.5rem\);/);
+    // R5-01 — o rótulo é fixo (18.25rem: o nome mais longo da lista).
+    expect(css()).toMatch(/--documentos-rotulo: 18\.25rem;/);
     expect(css()).toMatch(
       /\.documentos__detalhe-da-linha \{\s*grid-row: 2;\s*grid-column: 1 \/ 3;/,
     );

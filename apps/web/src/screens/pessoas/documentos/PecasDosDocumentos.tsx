@@ -20,8 +20,8 @@ import {
   type StatusVariant,
 } from "../../../components";
 import {
-  IconeBaixarArquivo,
   IconeMaisAcoes,
+  IconeModeloDoDocumento,
   IconePlanilha,
   IconeRemover,
   IconeTextoCurto,
@@ -101,6 +101,19 @@ export function naLinha(
 const INTERACAO_ABERTA = '[role="menu"], [role="dialog"], [role="alertdialog"]';
 
 /**
+ * T217 (R5-03) — o foco está num menu ou diálogo AINDA aberto. O que está
+ * saindo da tela (`data-state="closed"`, durante a animação de saída) não
+ * conta: depois de confirmar a remoção, a janela fecha animando e o foco
+ * ficaria preso nela até ela sumir, caindo no corpo da página.
+ */
+function emInteracaoAberta(elemento: Element): boolean {
+  const interacao = elemento.closest(INTERACAO_ABERTA);
+  return (
+    interacao !== null && interacao.getAttribute("data-state") !== "closed"
+  );
+}
+
+/**
  * Pede o foco para depois do próximo desenho: os botões novos da linha já
  * existem e o menu ("⋯") já devolveu o foco ao gatilho dele — que pode ter
  * sumido. O pedido vale uma vez, e é descartado se, nesse meio-tempo, a
@@ -116,7 +129,7 @@ export function useFocoDepois(): (achar: () => HTMLElement | null) => void {
       if (pedido.current !== achar) return;
       pedido.current = null;
       const ativo = document.activeElement;
-      if (ativo instanceof HTMLElement && ativo.closest(INTERACAO_ABERTA)) {
+      if (ativo instanceof HTMLElement && emInteracaoAberta(ativo)) {
         return;
       }
       achar()?.focus();
@@ -226,7 +239,10 @@ export function ArquivoDaLinha({
         <span className="documentos__arquivo-nome" title={nome}>
           {nome}
         </span>
-        <span className="documentos__arquivo-tamanho">{tamanho}</span>
+        {/* R5-01 — cortada com reticências, a data fica inteira no título. */}
+        <span className="documentos__arquivo-tamanho" title={tamanho}>
+          {tamanho}
+        </span>
       </span>
       {estado}
     </span>
@@ -328,13 +344,15 @@ export function BotaoDoModelo({
   return (
     <button
       type="button"
-      // R4-01 — fica ao lado do nome (onde fica o selo da norma).
+      // R4-01 — fica ao lado do nome (onde fica o selo da norma). R5-04 — a
+      // altura do texto (a linha não cresce), o toque de 44 px no CSS e um
+      // ícone próprio (não o de Baixar).
       className="documentos__botao-icone documentos__botao-modelo"
       aria-label={`Baixar modelo de ${item.rotulo}`}
       title="Baixar modelo"
       onClick={() => void baixarModeloDoTipo(tipoId, aoFalhar)}
     >
-      <IconeBaixarArquivo />
+      <IconeModeloDoDocumento tamanho={16} />
     </button>
   );
 }

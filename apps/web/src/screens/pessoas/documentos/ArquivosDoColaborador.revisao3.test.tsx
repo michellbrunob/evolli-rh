@@ -353,9 +353,9 @@ describe("ArquivosDoColaborador (T217) — 3ª revisão", () => {
 
     it("R3-01: colunas fixas comuns a todas as listas (ações e exigência fixas, rótulo com mínimo)", () => {
       const raiz = regra(".documentos");
-      // R4-01 — rótulo de 15rem a 18.5rem; ações da largura do botão.
-      expect(raiz).toMatch(/--documentos-rotulo: minmax\(15rem, 18\.5rem\);/);
-      expect(raiz).toMatch(/--documentos-acoes: var\(--documentos-botao\);/);
+      // R5-01 — rótulo fixo de 18.25rem; ações de Ver, Baixar e ⋯.
+      expect(raiz).toMatch(/--documentos-rotulo: 18\.25rem;/);
+      expect(raiz).toMatch(/--documentos-acoes: 9\.25rem;/);
       expect(raiz).toMatch(/--documentos-exigencia: 6rem;/);
       expect(raiz).toMatch(/container: documentos \/ inline-size;/);
       expect(regra(".documentos__linha")).toMatch(COLUNAS);
@@ -387,7 +387,7 @@ describe("ArquivosDoColaborador (T217) — 3ª revisão", () => {
 
     it("R3-04: estreito, o arquivo fica com a largura toda e as ações na linha de baixo", () => {
       const estreito = css().slice(
-        css().indexOf("@container documentos (max-width: 44rem) {"),
+        css().indexOf("@container documentos (max-width: 44.75rem) {"),
       );
       expect(estreito).toMatch(
         /\.documentos__linha > \.documentos__estado-celula \{\s*grid-row: 3;\s*grid-column: 1 \/ -1;/,
@@ -410,7 +410,7 @@ describe("ArquivosDoColaborador (T217) — 3ª revisão", () => {
 
     it("R3-04: estreito, o rótulo não divide a largura com o botão (ocupa duas trilhas)", () => {
       const estreito = css().slice(
-        css().indexOf("@container documentos (max-width: 44rem) {"),
+        css().indexOf("@container documentos (max-width: 44.75rem) {"),
       );
       expect(estreito).toMatch(
         /\.documentos__linha \{\s*grid-template-columns: minmax\(0, 1fr\) auto auto;/,
@@ -449,7 +449,7 @@ describe("ArquivosDoColaborador (T217) — 3ª revisão", () => {
 
     it("R3-04: estreito, as posições cabem nas trilhas (ações sem arquivo vão da 2ª à 4ª linha de grade)", () => {
       const estreito = css().slice(
-        css().indexOf("@container documentos (max-width: 44rem) {"),
+        css().indexOf("@container documentos (max-width: 44.75rem) {"),
       );
       const trilhas = estreito
         .match(/\.documentos__linha \{\s*grid-template-columns: ([^;]+);/)![1]!
@@ -463,7 +463,7 @@ describe("ArquivosDoColaborador (T217) — 3ª revisão", () => {
 
     it("R3-04: estreito, a exigência fica na 3ª trilha, à direita do rótulo", () => {
       const estreito = css().slice(
-        css().indexOf("@container documentos (max-width: 44rem) {"),
+        css().indexOf("@container documentos (max-width: 44.75rem) {"),
       );
       expect(estreito).toMatch(
         /\.documentos__linha \{\s*grid-template-columns: minmax\(0, 1fr\) auto auto;/,

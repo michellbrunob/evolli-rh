@@ -137,17 +137,17 @@ const RG_ENVIADO = doc("d-rg", {
 
 describe("ArquivosDoColaborador (T217) — 4ª revisão", () => {
   describe("CSS da grade (R4-01, R4-02)", () => {
-    it("R4-01: rótulo de 15rem a 18.5rem, estado com mínimo e o resto", () => {
+    it("R4-01 (R5-01): rótulo fixo, estado com mínimo e o resto", () => {
       const raiz = regra(".documentos");
-      expect(raiz).toMatch(/--documentos-rotulo: minmax\(15rem, 18\.5rem\);/);
+      expect(raiz).toMatch(/--documentos-rotulo: 18\.25rem;/);
       expect(raiz).toMatch(/--documentos-estado: minmax\(7\.5rem, 1fr\);/);
       expect(raiz).toMatch(/--documentos-exigencia: 6rem;/);
     });
 
-    it("R4-01: as ações têm sempre a largura do botão principal (nada cresce por página)", () => {
+    it("R4-01 (R5-01): as ações têm largura fixa (nada cresce por página)", () => {
       const raiz = regra(".documentos");
       expect(raiz).toMatch(/--documentos-botao: 10\.25rem;/);
-      expect(raiz).toMatch(/--documentos-acoes: var\(--documentos-botao\);/);
+      expect(raiz).toMatch(/--documentos-acoes: 9\.25rem;/);
       expect(css()).not.toMatch(/\.documentos:has\(/);
       expect(css()).not.toMatch(/--documentos-acoes: calc\(/);
     });
@@ -159,13 +159,13 @@ describe("ArquivosDoColaborador (T217) — 4ª revisão", () => {
       expect(rem * 16).toBeGreaterThanOrEqual(3 * 44 + 2 * 8);
     });
 
-    it("R4-01: abaixo de 44rem a lista vira a forma estreita (os mínimos já não cabem)", () => {
-      expect(css()).toContain("@container documentos (max-width: 44rem) {");
+    it("R4-01 (R5-01): abaixo de 44.75rem a lista vira a forma estreita (os mínimos já não cabem)", () => {
+      expect(css()).toContain("@container documentos (max-width: 44.75rem) {");
       expect(css()).not.toContain("(max-width: 42rem)");
-      // 15rem + 7.5rem + 10.25rem + 6rem + 3 vãos de 12 px + 2 × 17 px.
-      expect((15 + 7.5 + 10.25 + 6) * 16 + 3 * 12 + 2 * 17).toBeLessThanOrEqual(
-        44 * 16,
-      );
+      // 18.25rem + 7.5rem + 9.25rem + 6rem + 3 vãos de 8 px + 2 × 17 px + 2.
+      expect(
+        (18.25 + 7.5 + 9.25 + 6) * 16 + 3 * 8 + 2 * 17 + 2,
+      ).toBeLessThanOrEqual(44.75 * 16);
     });
 
     it("R4-01: o nome longo do arquivo corta dentro da coluna (a trilha não cresce)", () => {
@@ -177,7 +177,7 @@ describe("ArquivosDoColaborador (T217) — 4ª revisão", () => {
     it("R4-02: o campo e o 'Adicionar' ocupam estado e ações; o botão tem a largura do principal", () => {
       expect(regra(".documentos__novo-campo")).toMatch(/grid-column: 2 \/ 4;/);
       expect(regra(".documentos__novo-campo")).toMatch(
-        /gap: var\(--space-sm\);/,
+        /gap: var\(--space-xs\);/,
       );
       expect(regra(".documentos__novo-campo input")).toMatch(/flex: 1 1 0;/);
       expect(

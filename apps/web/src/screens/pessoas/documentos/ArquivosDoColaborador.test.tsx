@@ -668,7 +668,7 @@ describe("ArquivosDoColaborador (T213) — CSS (375 px e movimento)", () => {
   it("estreito (pela largura da lista) a linha empilha; animação só sem movimento reduzido", () => {
     // R3-01 — pela largura da própria lista (painel, 375 px), não da janela.
     expect(css).toMatch(
-      /@container documentos \(max-width: 44rem\) \{\s*\.documentos__linha \{\s*grid-template-columns: minmax\(0, 1fr\) auto auto;/,
+      /@container documentos \(max-width: 44\.75rem\) \{\s*\.documentos__linha \{\s*grid-template-columns: minmax\(0, 1fr\) auto auto;/,
     );
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: no-preference\)[\s\S]*documentos-entra/,

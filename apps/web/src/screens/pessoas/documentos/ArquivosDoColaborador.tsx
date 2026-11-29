@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { FormActions, StatusBadge } from "../../../components";
-import { formatarDiaCivil } from "../../../format/data";
 import { Button, Dialog, Input } from "../../../ui";
 import {
   AvisoFlutuante,
@@ -10,6 +9,7 @@ import {
   IconeBaixarArquivo,
   IconeEnviarArquivo,
   IconeMais,
+  IconeModeloDoDocumento,
   IconeRemover,
   IconeTentarDeNovo,
   IconeVer,
@@ -40,6 +40,7 @@ import {
   conferirNomeDeOutros,
   consumirFocoNoDocumento,
   descricaoDoArquivo,
+  diaDoEnvio,
   temArquivo,
   falhaDaAcao,
   listaDeFormatos,
@@ -161,8 +162,12 @@ export const MOTIVO_DA_REVISAO_MAXIMO = 500;
 /** T217 (R1-06) — a resposta em texto de um tipo próprio. */
 export const VALOR_DO_TEXTO_MAXIMO = 200;
 
-/** O dia do envio (UTC, o mesmo do nome do download), pelo formatador central. */
-const dataCurta = (iso: string) => formatarDiaCivil(iso.slice(0, 10));
+/**
+ * O dia do envio, pelo formatador central da ficha. R5-02 — no fuso de
+ * negócio (America/Sao_Paulo), nunca o dia UTC: o envio às 21:43 de
+ * Brasília é do mesmo dia, não do seguinte.
+ */
+const dataCurta = diaDoEnvio;
 
 const VARIANTE_DA_REVISAO = {
   aguardando_revisao: "info",
@@ -238,21 +243,25 @@ export function ArquivosDoColaborador({
   const linhaDoArquivo = (documentoId: string) => `${prefixo}-${documentoId}`;
   const linhaPendenteDe = (chave: string) => `${prefixo}-pendente-${chave}`;
   const campoNovo = () => document.getElementById(`${prefixo}-novo`);
+  const tituloDaLista = () => document.getElementById(`${prefixo}-titulo`);
   /**
    * Depois de remover: o "Enviar arquivo" do item, se ele voltou a
    * Pendente; senão o próximo arquivo do mesmo item; em "Outros", o campo
-   * Nome do documento.
+   * Nome do documento. R5-03 — nunca o corpo da página: sem nenhum deles,
+   * o título da lista.
    */
   const depoisDeRemover =
     (documento: DocumentoColaboradorApi) => (): HTMLElement | null => {
-      if (documento.categoria === "outros") return campoNovo();
+      if (documento.categoria === "outros")
+        return campoNovo() ?? tituloDaLista();
       const chave = chaveDoDocumento(documento);
       return (
         naLinha(linhaPendenteDe(chave), "enviar")() ??
         document.querySelector<HTMLElement>(
           `[data-categoria="${chave.replace(/["\\]/g, "\\$&")}"] [data-foco]`,
         ) ??
-        campoNovo()
+        campoNovo() ??
+        tituloDaLista()
       );
     };
 
@@ -599,7 +608,7 @@ export function ArquivosDoColaborador({
                 {
                   id: "modelo",
                   rotulo: "Baixar modelo",
-                  icone: <IconeBaixarArquivo tamanho={16} />,
+                  icone: <IconeModeloDoDocumento tamanho={16} />,
                   aoEscolher: () =>
                     void baixarModeloDoTipo(item.tipoPersonalizadoId!, (t) =>
                       setAviso(t, "erro"),
@@ -817,7 +826,12 @@ export function ArquivosDoColaborador({
       aria-labelledby={`${prefixo}-titulo`}
     >
       <div className="documentos__secao">
-        <h3 className="documentos__titulo" id={`${prefixo}-titulo`}>
+        <h3
+          className="documentos__titulo"
+          id={`${prefixo}-titulo`}
+          // R5-03 — o último destino do foco depois de remover.
+          tabIndex={-1}
+        >
           Documentos do vínculo
         </h3>
         {contagem ? (

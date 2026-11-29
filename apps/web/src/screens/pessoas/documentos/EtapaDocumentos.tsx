@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, Input } from "../../../ui";
 import {
-  IconeBaixarArquivo,
   IconeEnviarArquivo,
   IconeMais,
+  IconeModeloDoDocumento,
   IconeRemover,
   IconeVer,
 } from "../../../ui/icones";
@@ -421,7 +421,7 @@ export function EtapaDocumentos({
                           {
                             id: "modelo",
                             rotulo: "Baixar modelo",
-                            icone: <IconeBaixarArquivo tamanho={16} />,
+                            icone: <IconeModeloDoDocumento tamanho={16} />,
                             aoEscolher: () =>
                               void baixarModeloDoTipo(
                                 item.tipoPersonalizadoId!,

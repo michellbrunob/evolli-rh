@@ -5,15 +5,31 @@
 .documentos {
   /* T217 (R3-01, R4-01) — a grade COMUM de todas as listas (vínculo,
      outros, etapa 4 e edição): colunas fixas, iguais em todas as linhas e
-     em todas as páginas. O rótulo vai de 15rem a 18.5rem (os nomes da
-     lista cabem numa linha a 1366 px, inclusive com o selo da norma); o
-     estado tem um mínimo e fica com o resto; as ações têm SEMPRE a largura
-     do "Enviar arquivo" (o modelo fica ao lado do nome; o "Remover da
-     lista" de Outros, na coluna da exigência); a exigência é fixa. */
-  --documentos-rotulo: minmax(15rem, 18.5rem);
+     em todas as páginas.
+     R5-01 — medidas para o contêiner real da edição a 1366 px (773 px de
+     linha, 739 px sem a margem interna de 2 × 17 px):
+     - rótulo FIXO de 292 px: o nome mais longo da lista ("Certidão de
+       casamento ou união estável", 289 px) cabe numa linha, e também o
+       nome mais longo com o selo da norma ("Certificado de reservista" +
+       "Lei 4.375/1964": 175 + 8 + 108 = 291 px). Fixo, ele não rouba a
+       fração;
+     - ações com a largura de Ver, Baixar e ⋯ (3 × 44 + 2 × 8 = 148 px); o
+       "Enviar arquivo" (164 px) da linha sem arquivo ocupa também a coluna
+       do estado, onde só há um selo curto;
+     - exigência fixa (96 px) e vão de 8 px;
+     - o estado fica com o resto: 739 − 292 − 148 − 96 − 3 × 8 = 179 px
+       (≥ 11rem), onde cabem o ícone (18 px), o vão (8 px) e "Enviado em
+       28/11/2026" (149 px) inteiro.
+     A trilha do estado tem mínimo de 7.5rem (120 px), e não de 11rem: a
+     etapa 4 da Nova admissão, a 1366 px, tem 726 px de contêiner (690 px
+     de linha) e, com 11rem, cairia na forma estreita; com 7.5rem ela fica
+     em colunas, com 130 px de estado (lá só há nome e tamanho, sem data).
+     Entre 716 e 772 px de contêiner (abaixo de 1366 px na edição), a data
+     corta com reticências e fica inteira no título. */
+  --documentos-rotulo: 18.25rem;
   --documentos-estado: minmax(7.5rem, 1fr);
   --documentos-botao: 10.25rem;
-  --documentos-acoes: var(--documentos-botao);
+  --documentos-acoes: 9.25rem;
   --documentos-exigencia: 6rem;
   container: documentos / inline-size;
   display: grid;
@@ -58,7 +74,7 @@
     var(--documentos-rotulo) var(--documentos-estado)
     var(--documentos-acoes) var(--documentos-exigencia);
   align-items: center;
-  gap: var(--space-xs) var(--space-sm);
+  gap: var(--space-xs);
   min-width: 0;
   padding: var(--space-md) 0;
   border-bottom: 1px solid var(--hairline);
@@ -98,6 +114,14 @@
 .documentos__linha > .documentos__exigencia {
   grid-row: 1;
   grid-column: 4;
+}
+
+/* R5-01 — sem arquivo, o botão principal ("Enviar arquivo", "Preencher")
+   é mais largo que a coluna das ações: ele ocupa também a do estado (onde
+   só há um selo curto), sempre com a borda direita das ações. */
+.documentos__linha:not(:has(.documentos__arquivo)) > .documentos__acoes {
+  grid-column: 2 / 4;
+  justify-self: end;
 }
 
 .documentos__nome {
@@ -141,7 +165,8 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   justify-items: start;
-  gap: var(--space-xxs) var(--space-sm);
+  /* R5-01 — 8 px entre o ícone e o texto: mais folga para o nome e a data. */
+  gap: var(--space-xxs) var(--space-xs);
   min-width: 0;
 }
 
@@ -172,8 +197,12 @@
 }
 
 .documentos__arquivo-tamanho {
+  /* R5-01 — a data (ou o tamanho) também corta com reticências DENTRO da
+     coluna, nunca encosta nas ações; o texto inteiro fica no título. */
+  overflow: hidden;
   font-size: var(--text-caption);
   color: var(--color-ink-muted);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -199,6 +228,25 @@
   color: var(--color-ink);
 }
 
+/* R5-04 — o "Baixar modelo" ao lado do nome tem a altura do texto (a linha
+   não cresce) e mantém a área de toque de 44 px num pseudo-elemento. */
+.documentos__botao-modelo.documentos__botao-modelo {
+  position: relative;
+  flex: none;
+  width: 1.5rem;
+  min-width: 1.5rem;
+  height: 1.25rem;
+  min-height: 1.25rem;
+  border-radius: var(--radius-sm);
+}
+
+.documentos__botao-modelo::before {
+  content: "";
+  position: absolute;
+  inset: calc((1.25rem - var(--touch-target)) / 2)
+    calc((1.5rem - var(--touch-target)) / 2);
+}
+
 /* "Outros documentos": nome e ajuda | campo e Adicionar — na MESMA grade
    das linhas. R4-02: o campo começa na coluna do estado e vai até o
    "Adicionar", que fica na coluna das ações, com a largura e a borda
@@ -209,7 +257,7 @@
     var(--documentos-rotulo) var(--documentos-estado)
     var(--documentos-acoes) var(--documentos-exigencia);
   align-items: center;
-  gap: var(--space-xs) var(--space-sm);
+  gap: var(--space-xs);
   padding: var(--space-md) 0;
 }
 
@@ -219,7 +267,7 @@
   align-items: center;
   justify-content: flex-end;
   /* O mesmo vão da grade: o campo tem a largura da coluna do estado. */
-  gap: var(--space-sm);
+  gap: var(--space-xs);
   min-width: 0;
 }
 
@@ -227,6 +275,9 @@
   flex: 1 1 0;
   width: 100%;
   min-width: 0;
+  /* R5-05 — a mesma altura do "Adicionar" ao lado (botão de texto). */
+  height: var(--altura-botao);
+  min-height: var(--altura-botao);
   box-sizing: border-box;
 }
 
@@ -241,11 +292,12 @@
   display: none;
 }
 
-/* Estreito (375 px, painéis; R4-01: abaixo de 44rem o rótulo e o
-   estado já não cabem com os mínimos): rótulo e exigência em cima, a dica, o arquivo
+/* Estreito (375 px, painéis; R4-01, R5-01: abaixo de 44.75rem = 716 px o
+   rótulo e o estado já não cabem com os mínimos: 292 + 120 + 148 + 96 +
+   3 × 8 + 2 × 17 + 2 de borda = 716 px): rótulo e exigência em cima, a dica, o arquivo
    com a largura toda (selo embaixo) e as ações à direita. Sem arquivo, o
    selo e o botão dividem a mesma linha. */
-@container documentos (max-width: 44rem) {
+@container documentos (max-width: 44.75rem) {
   /* Três trilhas: o rótulo usa as duas primeiras (não divide a largura com
      o botão das linhas de baixo); a exigência fica na terceira. */
   .documentos__linha {
@@ -658,7 +710,7 @@
   transform: translateX(1rem);
 }
 
-@container documentos (max-width: 44rem) {
+@container documentos (max-width: 44.75rem) {
   .documentos__grupo-colunas {
     display: none;
   }

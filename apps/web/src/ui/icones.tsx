@@ -14,6 +14,7 @@
  */
 import {
   Add,
+  ArchiveBox,
   ArrowDown2,
   ArrowLeft2,
   ArrowRight,
@@ -28,6 +29,7 @@ import {
   HambergerMenu,
   ColorSwatch,
   Cup,
+  DocumentCopy,
   DocumentDownload,
   DocumentText,
   DocumentUpload,
@@ -233,6 +235,10 @@ export const IconePlanilha = decorativo(DocumentText, "Bulk");
 export const IconeSucesso = decorativo(TickCircle, "Bulk");
 /** T212 — baixar um modelo de arquivo. */
 export const IconeBaixarArquivo = decorativo(DocumentDownload, "Bulk");
+/** T217 (5ª revisão) — arquivar (sai das listas e pode voltar). */
+export const IconeArquivar = decorativo(ArchiveBox, "Bulk");
+/** T217 (R5-04) — o modelo de um documento (arquivo para baixar e preencher). */
+export const IconeModeloDoDocumento = decorativo(DocumentCopy, "Bulk");
 /** T212 — enviar (escolher) um arquivo. */
 export const IconeEnviarArquivo = decorativo(DocumentUpload, "Bulk");
 /** T212 — aviso curto, informativo. */
