@@ -432,9 +432,13 @@ export function SeletorDeReferencia({
       ref={raizRef}
       onBlur={(evento) => {
         const destino = evento.relatedTarget as Node | null;
-        if (aberto && (!destino || !raizRef.current?.contains(destino))) {
+        const saiu = !destino || !raizRef.current?.contains(destino);
+        if (aberto && saiu) {
           fechar();
         }
+        // T217 (5ª revisão) — o foco saiu (ex.: troca de etapa no cadastro):
+        // a região viva não guarda o anúncio velho para a tela seguinte.
+        if (saiu) setAnuncio("");
       }}
     >
       <FormField
