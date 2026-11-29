@@ -9,6 +9,7 @@ import {
   type DocumentoColaboradorApi,
   type ListaEsperadaApi,
 } from "../../../api/colaboradoresClient";
+import { IconeModeloDoDocumento } from "../../../ui/icones";
 import { ArquivosDoColaborador } from "./ArquivosDoColaborador";
 
 /**
@@ -80,12 +81,16 @@ const rem = (nome: string) => {
 /** Medidas da página real a 1366 px (contêiner da edição e textos). */
 const CONTEINER = 773;
 const MARGEM_DA_LINHA = 2 * 17;
+/** O vão entre as colunas, lido do CSS (8 px com --space-xs; 12 px antes). */
+const vaoDaGrade = () =>
+  /\n {2}gap: var\(--space-xs\);/.test(regra(".documentos__linha")) ? 8 : 12;
 const VAO = 8;
 const NOME_MAIS_LONGO = 289; // "Certidão de casamento ou união estável"
 /** "Certificado de reservista" (175) + vão (8) + selo "Lei 4.375/1964" (108). */
 const NOME_COM_SELO_MAIS_LONGO = 175 + 8 + 108;
 const DATA_DO_ENVIO = 149; // "Enviado em 28/11/2026"
 const ICONE_DO_ARQUIVO = 18;
+const SELO_MAIS_LARGO = 115; // "Sem arquivo"
 /** O estado ≥ 11rem na edição a 1366 px (pedido da revisão). */
 const ESTADO_NA_EDICAO = 11 * 16;
 /** O mínimo da trilha: 7.5rem (a etapa 4 continua em colunas). */
@@ -99,7 +104,7 @@ const estadoEm = (conteiner: number) =>
   rem("rotulo") -
   rem("acoes") -
   rem("exigencia") -
-  3 * VAO;
+  3 * vaoDaGrade();
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -143,6 +148,13 @@ describe("ArquivosDoColaborador (T217) — 5ª revisão", () => {
       expect(regra(".documentos__novo")).toMatch(/gap: var\(--space-xs\);/);
     });
 
+    it("o vão é um só (linhas e colunas), sem os 12 px de antes nas colunas", () => {
+      expect(regra(".documentos__linha")).not.toMatch(
+        /gap: var\(--space-xs\) var/,
+      );
+      expect(vaoDaGrade()).toBe(8);
+    });
+
     it("a 773 px o estado tem 179 px: ≥ 11rem e a data do envio inteira ao lado do ícone", () => {
       expect(estadoEm(CONTEINER)).toBe(179);
       expect(estadoEm(CONTEINER)).toBeGreaterThanOrEqual(ESTADO_NA_EDICAO);
@@ -159,10 +171,33 @@ describe("ArquivosDoColaborador (T217) — 5ª revisão", () => {
         ".documentos__linha:not(:has(.documentos__arquivo)) > .documentos__acoes",
       );
       expect(regraDaLinha).toMatch(/grid-column: 2 \/ 4;/);
-      expect(regraDaLinha).toMatch(/justify-self: end;/);
-      // O selo mais largo ("Sem resposta", ~100 px) e o botão cabem juntos.
-      expect(100 + VAO + rem("botao")).toBeLessThanOrEqual(
-        estadoEm(CONTEINER) + VAO + rem("acoes"),
+    });
+
+    it("sem arquivo, o botão fica à direita (borda direita das ações)", () => {
+      expect(
+        regra(
+          ".documentos__linha:not(:has(.documentos__arquivo)) > .documentos__acoes",
+        ),
+      ).toMatch(/justify-self: end;/);
+    });
+
+    it("sem arquivo, o selo mais largo e o botão não se tocam (773 px na edição, 724 px na etapa 4)", () => {
+      // Medido: "Sem arquivo" (115 px) + "Enviar arquivo" (164 px).
+      const folga = (linha: number) =>
+        estadoEm(linha) + VAO + rem("acoes") - SELO_MAIS_LARGO - rem("botao");
+      expect(folga(CONTEINER)).toBeGreaterThanOrEqual(VAO);
+      expect(folga(CONTEINER_DA_ETAPA)).toBeGreaterThan(4);
+      // Sem a regra, o botão (164 px) não caberia na coluna das ações.
+      expect(rem("botao")).toBeGreaterThan(rem("acoes"));
+    });
+
+    it("a regra da linha sem arquivo vem antes da forma estreita (que a substitui)", () => {
+      const seletor =
+        "\n.documentos__linha:not(:has(.documentos__arquivo)) > .documentos__acoes {";
+      const posicao = css().indexOf(seletor);
+      expect(posicao).toBeGreaterThan(-1);
+      expect(posicao).toBeLessThan(
+        css().indexOf("@container documentos (max-width: 44.75rem) {"),
       );
     });
 
@@ -194,10 +229,28 @@ describe("ArquivosDoColaborador (T217) — 5ª revisão", () => {
       expect(regra(".documentos__arquivo-nome")).toMatch(
         /text-overflow: ellipsis;/,
       );
+      expect(regra(".documentos__arquivo-tamanho")).toMatch(
+        /text-overflow: ellipsis;/,
+      );
+    });
+
+    it("a data esconde o que passa da coluna (não encosta no 'Ver')", () => {
       const data = regra(".documentos__arquivo-tamanho");
       expect(data).toMatch(/overflow: hidden;/);
-      expect(data).toMatch(/text-overflow: ellipsis;/);
       expect(data).toMatch(/white-space: nowrap;/);
+    });
+
+    it("a data corta do mesmo jeito que o nome do arquivo", () => {
+      const nome = regra(".documentos__arquivo-nome");
+      const data = regra(".documentos__arquivo-tamanho");
+      for (const declaracao of [
+        "overflow: hidden;",
+        "text-overflow: ellipsis;",
+        "white-space: nowrap;",
+      ]) {
+        expect(nome).toContain(declaracao);
+        expect(data).toContain(declaracao);
+      }
     });
 
     it("a data cortada continua inteira no título (passar o mouse)", async () => {
@@ -292,8 +345,7 @@ describe("ArquivosDoColaborador (T217) — 5ª revisão", () => {
     it("R5-04: o modelo tem a altura do texto e a área de toque de 44 px num pseudo-elemento", () => {
       const botao = regra(".documentos__botao-modelo.documentos__botao-modelo");
       expect(botao).toMatch(/position: relative;/);
-      expect(botao).toMatch(/min-height: 1\.25rem;/);
-      expect(botao).toMatch(/height: 1\.25rem;/);
+      expect(botao).toMatch(/\n {2}height: 1\.25rem;/);
       const area = regra(".documentos__botao-modelo::before");
       expect(area).toMatch(/content: "";/);
       expect(area).toMatch(/position: absolute;/);
@@ -302,16 +354,64 @@ describe("ArquivosDoColaborador (T217) — 5ª revisão", () => {
       );
     });
 
+    it("R5-04: o mínimo do modelo também é a altura do texto (vence os 44 px do botão de ícone)", () => {
+      expect(
+        regra(".documentos__botao-modelo.documentos__botao-modelo"),
+      ).toMatch(/min-height: 1\.25rem;/);
+    });
+
     it("R5-04: a altura do modelo (20 px) não passa a da linha do nome (21 px)", () => {
-      expect(1.25 * 16).toBeLessThanOrEqual(21);
+      const altura = regra(
+        ".documentos__botao-modelo.documentos__botao-modelo",
+      ).match(/\n {2}height: ([\d.]+)rem;/);
+      expect(altura).not.toBeNull();
+      expect(Number(altura![1]) * 16).toBeLessThanOrEqual(21);
+    });
+
+    it("R5-04: na edição, o modelo da linha sem arquivo usa o ícone próprio", async () => {
+      vi.mocked(listarDocumentosEsperados).mockResolvedValue({
+        tipoVinculo: "clt",
+        itens: [
+          {
+            chave: "personalizado:t1",
+            categoria: "personalizado",
+            tipoPersonalizadoId: "t1",
+            rotulo: "Termo de sigilo",
+            grupo: "empresa",
+            exigencia: "opcional",
+            dica: null,
+            norma: null,
+            temModelo: true,
+          },
+        ],
+      });
+      montar();
+      const modelo = await screen.findByRole("button", {
+        name: "Baixar modelo de Termo de sigilo",
+      });
+      const proprio = render(<IconeModeloDoDocumento tamanho={16} />).container;
+      expect(modelo.querySelector("svg")!.outerHTML).toBe(
+        proprio.querySelector("svg")!.outerHTML,
+      );
     });
 
     it("R5-05: o campo de 'Outros' tem a altura do botão 'Adicionar'", () => {
       expect(regra(".documentos__novo-campo input")).toMatch(
+        /\n {2}height: var\(--altura-botao\);/,
+      );
+    });
+
+    it("R5-05: o mínimo do campo também é o do botão (vence os 44 px do controle)", () => {
+      expect(regra(".documentos__novo-campo input")).toMatch(
         /min-height: var\(--altura-botao\);/,
       );
-      expect(regra(".documentos__novo-campo input")).toMatch(
-        /height: var\(--altura-botao\);/,
+    });
+
+    it("R5-05: --altura-botao é a altura do botão de texto do sistema", () => {
+      const botao = readFileSync("src/ui/Button.tsx", "utf-8");
+      expect(botao).toMatch(/min-h-\[var\(--altura-botao\)\]/);
+      expect(regra(".documentos__novo-campo input")).toContain(
+        "var(--altura-botao)",
       );
     });
   });

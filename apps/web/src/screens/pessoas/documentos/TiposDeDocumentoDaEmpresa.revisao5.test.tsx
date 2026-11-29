@@ -11,6 +11,7 @@ import {
   listarTiposDeDocumento,
   type TipoDocumentoPersonalizadoApi,
 } from "../../../api/colaboradoresClient";
+import { IconeModeloDoDocumento } from "../../../ui/icones";
 import { TiposDeDocumentoDaEmpresa } from "./TiposDeDocumentoDaEmpresa";
 
 /**
@@ -105,6 +106,23 @@ describe("TiposDeDocumentoDaEmpresa (T217) — 5ª revisão", () => {
       const linhas = previa().querySelectorAll(".documentos__previa-linha");
       expect(linhas).toHaveLength(1);
       expect(linhas[0]).not.toHaveTextContent("—");
+    });
+
+    it("R5-04: o modelo na prévia tem o ícone próprio e a classe do botão do modelo", async () => {
+      await abrirNovo();
+      fireEvent.change(screen.getByLabelText("Arquivo para baixar"), {
+        target: {
+          files: [new File(["%PDF"], "t.pdf", { type: "application/pdf" })],
+        },
+      });
+      const modelo = previa().querySelector<HTMLElement>(
+        ".documentos__previa-modelo",
+      )!;
+      expect(modelo).toHaveClass("documentos__botao-modelo");
+      const proprio = render(<IconeModeloDoDocumento tamanho={16} />).container;
+      expect(modelo.querySelector("svg")!.outerHTML).toBe(
+        proprio.querySelector("svg")!.outerHTML,
+      );
     });
 
     it("desmarcar volta a uma linha só", async () => {

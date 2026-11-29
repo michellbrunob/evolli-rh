@@ -24,6 +24,9 @@ function Sonda({ estado }: { readonly estado: "open" | "closed" | null }) {
       <div role="menu" data-state="closed">
         <button type="button">Item do menu</button>
       </div>
+      <div role="dialog" data-state="closed">
+        <button type="button">Fechar painel</button>
+      </div>
     </>
   );
 }
@@ -58,6 +61,13 @@ describe("useFocoDepois (T217) — 5ª revisão (R5-03)", () => {
   it("com o menu saindo da tela (data-state=closed), o foco vai ao alvo", () => {
     render(<Sonda estado={null} />);
     screen.getByRole("button", { name: "Item do menu" }).focus();
+    pedirFoco();
+    expect(alvo()).toHaveFocus();
+  });
+
+  it("com o painel lateral saindo da tela (data-state=closed), o foco vai ao alvo", () => {
+    render(<Sonda estado={null} />);
+    screen.getByRole("button", { name: "Fechar painel" }).focus();
     pedirFoco();
     expect(alvo()).toHaveFocus();
   });
