@@ -460,3 +460,31 @@ Sem migration e sem mudança na API. **Provas:** contratos de CSS com a conta da
 773 px (edição) e 724 px (etapa 4); testes de tela da edição (dia no fuso, foco, título focável),
 do "Novo tipo" (prévia e confirmação de arquivar), do foco adiado com janela saindo da tela, do
 botão do modelo e da região viva do seletor; cada mudança com ao menos três mutantes mortos.
+
+### 6ª revisão lado a lado (R6-01 e R6-02)
+
+- **R6-01 —** na edição e na etapa 4 a 1366 px, o nome do arquivo na linha quebra em até duas
+  linhas (em qualquer ponto, para nomes sem espaço) antes das reticências; o nome inteiro
+  continua no título. A grade não mudou (rótulo 292, ações 148, exigência 96 px). Medido com o
+  CSS novo: o nome ocupa 153 px na edição e 104 px na etapa 4, com 41 px de altura quando longo
+  (antes uma linha de 21 px, com ~20 e ~12 caracteres visíveis); as linhas de nome curto
+  continuam com a mesma altura de antes (103 px na edição e 79 px na etapa 4 na medição de
+  bancada). A data continua numa linha só, com reticências. O nome em "Enviar vários" e no
+  modelo do "Novo tipo" segue numa linha (a regra vale só para o arquivo da linha).
+- **R6-02 —** na forma estreita (375 px), a linha com arquivo e selo (edição) põe o selo à
+  esquerda e Ver, Baixar e ⋯ à direita na mesma linha, como o selo "Pendente" e o "Enviar
+  arquivo": a célula do estado e o arquivo se desfazem na grade da linha, que ganha a trilha do
+  ícone (`auto minmax(0, 1fr) auto auto`). Medido a 311 e 343 px de lista: selo e ações com o
+  mesmo centro vertical, sem rolagem horizontal, e a linha 28 px mais baixa (167 px, antes 195).
+  O arquivo sem selo (etapa 4) continua com as ações embaixo.
+- **Texto —** a janela de arquivar um tipo da empresa em texto diz "As respostas já enviadas
+  continuam na ficha…" (e o aviso depois de arquivar também); o tipo de arquivo mantém "Os
+  arquivos já enviados…".
+- **Pendência registrada (fora do escopo desta revisão) —** na etapa 2 da Nova admissão, o campo
+  Departamento corta o texto de exemplo ao lado dos botões ▾ e +; fica junto com a pendência do
+  select "Nível" (3ª revisão), para uma revisão da etapa 2.
+
+Sem migration e sem mudança na API. **Provas:** contratos de CSS do nome em duas linhas e da
+forma estreita com selo; testes de tela da edição (título com o nome inteiro, selo como 3º filho
+do arquivo) e da etapa 4; testes da janela e do aviso de arquivar por tipo de resposta; cada
+mudança com ao menos três mutantes mortos.
