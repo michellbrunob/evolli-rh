@@ -260,14 +260,14 @@ describe("ArquivosDoColaborador (T217) — 3ª revisão", () => {
     }
   });
 
-  it("R3-01: o 'Baixar modelo' ao lado do Enviar arquivo marca a coluna das ações para crescer", async () => {
+  it("R3-01 (R4-01): o 'Baixar modelo' da linha sem arquivo é um botão de ícone", async () => {
     montar();
     await screen.findByText("Vínculo:");
     expect(
       within(linhaDe("Termo de sigilo")).getByRole("button", {
         name: "Baixar modelo de Termo de sigilo",
       }),
-    ).toHaveClass("documentos__acao-extra");
+    ).toHaveClass("documentos__botao-icone", "documentos__botao-modelo");
   });
 
   it("R3-01: 'Outros documentos' é um cartão como os grupos", async () => {
@@ -353,19 +353,14 @@ describe("ArquivosDoColaborador (T217) — 3ª revisão", () => {
 
     it("R3-01: colunas fixas comuns a todas as listas (ações e exigência fixas, rótulo com mínimo)", () => {
       const raiz = regra(".documentos");
-      expect(raiz).toMatch(/--documentos-rotulo: minmax\(12rem, 1fr\);/);
-      expect(raiz).toMatch(/--documentos-acoes: 10\.25rem;/);
+      // R4-01 — rótulo de 15rem a 18.5rem; ações da largura do botão.
+      expect(raiz).toMatch(/--documentos-rotulo: minmax\(15rem, 18\.5rem\);/);
+      expect(raiz).toMatch(/--documentos-acoes: var\(--documentos-botao\);/);
       expect(raiz).toMatch(/--documentos-exigencia: 6rem;/);
       expect(raiz).toMatch(/container: documentos \/ inline-size;/);
       expect(regra(".documentos__linha")).toMatch(COLUNAS);
       expect(regra(".documentos__novo")).toMatch(COLUNAS);
       expect(css()).not.toMatch(/documentos__linha--com-exigencia \{/);
-    });
-
-    it("R3-01: com um botão extra em alguma linha, a coluna das ações cresce na página toda", () => {
-      expect(regra(".documentos:has(.documentos__acao-extra)")).toMatch(
-        /--documentos-acoes: calc\(10\.25rem \+ var\(--space-xs\) \+ var\(--touch-target\)\);/,
-      );
     });
 
     it("R3-01: cada célula tem lugar fixo na linha (nada muda de coluna)", () => {
@@ -392,7 +387,7 @@ describe("ArquivosDoColaborador (T217) — 3ª revisão", () => {
 
     it("R3-04: estreito, o arquivo fica com a largura toda e as ações na linha de baixo", () => {
       const estreito = css().slice(
-        css().indexOf("@container documentos (max-width: 42rem) {"),
+        css().indexOf("@container documentos (max-width: 44rem) {"),
       );
       expect(estreito).toMatch(
         /\.documentos__linha > \.documentos__estado-celula \{\s*grid-row: 3;\s*grid-column: 1 \/ -1;/,
@@ -408,16 +403,14 @@ describe("ArquivosDoColaborador (T217) — 3ª revisão", () => {
       expect(linha).not.toMatch(/auto/);
     });
 
-    it("R3-01: o 'Nome do documento' de Outros usa a mesma grade, com o botão nas duas últimas colunas", () => {
+    it("R3-01 (R4-02): o 'Nome do documento' de Outros usa a mesma grade; campo e botão no estado e nas ações", () => {
       expect(regra(".documentos__novo")).toMatch(COLUNAS);
-      expect(regra(".documentos__novo > :nth-child(3)")).toMatch(
-        /grid-column: 3 \/ 5;\s*justify-self: end;/,
-      );
+      expect(regra(".documentos__novo-campo")).toMatch(/grid-column: 2 \/ 4;/);
     });
 
     it("R3-04: estreito, o rótulo não divide a largura com o botão (ocupa duas trilhas)", () => {
       const estreito = css().slice(
-        css().indexOf("@container documentos (max-width: 42rem) {"),
+        css().indexOf("@container documentos (max-width: 44rem) {"),
       );
       expect(estreito).toMatch(
         /\.documentos__linha \{\s*grid-template-columns: minmax\(0, 1fr\) auto auto;/,
@@ -442,21 +435,11 @@ describe("ArquivosDoColaborador (T217) — 3ª revisão", () => {
 
     it("R3-01: três botões de ícone cabem na coluna das ações", () => {
       const valor = regra(".documentos").match(
-        /--documentos-acoes: ([\d.]+)rem;/,
+        /--documentos-botao: ([\d.]+)rem;/,
       );
       expect(valor).not.toBeNull();
       // 3 × 44 px + 2 × 8 px = 148 px ≤ a coluna (rem de 16 px).
       expect(Number(valor![1]) * 16).toBeGreaterThanOrEqual(3 * 44 + 2 * 8);
-    });
-
-    it("R3-01: a coluna larga parte da mesma largura base", () => {
-      const base = regra(".documentos").match(
-        /--documentos-acoes: ([\d.]+rem);/,
-      )?.[1];
-      expect(base).toBeDefined();
-      expect(regra(".documentos:has(.documentos__acao-extra)")).toContain(
-        `calc(${base} +`,
-      );
     });
 
     it("R3-04: o selo pode ir para a linha de baixo porque o arquivo é uma grade", () => {
@@ -466,7 +449,7 @@ describe("ArquivosDoColaborador (T217) — 3ª revisão", () => {
 
     it("R3-04: estreito, as posições cabem nas trilhas (ações sem arquivo vão da 2ª à 4ª linha de grade)", () => {
       const estreito = css().slice(
-        css().indexOf("@container documentos (max-width: 42rem) {"),
+        css().indexOf("@container documentos (max-width: 44rem) {"),
       );
       const trilhas = estreito
         .match(/\.documentos__linha \{\s*grid-template-columns: ([^;]+);/)![1]!
@@ -480,7 +463,7 @@ describe("ArquivosDoColaborador (T217) — 3ª revisão", () => {
 
     it("R3-04: estreito, a exigência fica na 3ª trilha, à direita do rótulo", () => {
       const estreito = css().slice(
-        css().indexOf("@container documentos (max-width: 42rem) {"),
+        css().indexOf("@container documentos (max-width: 44rem) {"),
       );
       expect(estreito).toMatch(
         /\.documentos__linha \{\s*grid-template-columns: minmax\(0, 1fr\) auto auto;/,

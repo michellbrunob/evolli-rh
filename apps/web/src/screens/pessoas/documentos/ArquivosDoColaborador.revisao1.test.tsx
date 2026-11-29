@@ -177,12 +177,12 @@ describe("ArquivosDoColaborador (T217) — 1ª revisão", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Remover" }));
     fireEvent.click(
       within(
-        await screen.findByRole("dialog", { name: "Remover documento?" }),
+        await screen.findByRole("alertdialog", { name: "Remover documento?" }),
       ).getByRole("button", { name: "Remover" }),
     );
-    const aviso = (await screen.findByText("RG: removido.")).closest(
-      '[role="status"]',
-    );
+    const aviso = (
+      await screen.findByText("RG saiu da lista de documentos.")
+    ).closest('[role="status"]');
     expect(aviso).toHaveClass("aviso-flutuante");
     expect(
       container.querySelector('.documentos__secao [aria-live="polite"]'),
@@ -198,7 +198,7 @@ describe("ArquivosDoColaborador (T217) — 1ª revisão", () => {
     await itensDoMenu("RG");
     fireEvent.click(screen.getByRole("menuitem", { name: "Remover" }));
     fireEvent.click(
-      within(await screen.findByRole("dialog")).getByRole("button", {
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
         name: "Remover",
       }),
     );

@@ -185,14 +185,14 @@ describe("EtapaDocumentos (T217) — 3ª revisão", () => {
     ).toHaveClass("documentos__detalhe-da-linha");
   });
 
-  it("R3-01: o 'Baixar modelo' da etapa marca a coluna das ações para crescer", async () => {
+  it("R3-01 (R4-01): o 'Baixar modelo' da etapa é um botão de ícone", async () => {
     montar();
     await screen.findByText("Termo de sigilo");
     expect(
       within(linhaDe("Termo de sigilo")).getByRole("button", {
         name: "Baixar modelo de Termo de sigilo",
       }),
-    ).toHaveClass("documentos__acao-extra");
+    ).toHaveClass("documentos__botao-icone", "documentos__botao-modelo");
   });
 
   it("R3-01: a lista de Outros e o campo 'Nome do documento' ficam dentro do cartão", async () => {
@@ -217,66 +217,11 @@ describe("EtapaDocumentos (T217) — 3ª revisão", () => {
     ).not.toBeNull();
   });
 
-  it("R3-01: cada Outro sem arquivo pede a coluna larga das ações", async () => {
-    montar([
-      {
-        id: "outro-1",
-        categoria: "outros",
-        nome: "Contrato de experiência",
-        arquivo: null,
-        chaveDeEnvio: null,
-      },
-      {
-        id: "outro-2",
-        categoria: "outros",
-        nome: "Termo aditivo",
-        arquivo: null,
-        chaveDeEnvio: null,
-      },
-    ]);
-    await screen.findByText("Termo aditivo");
-    for (const nome of ["Contrato de experiência", "Termo aditivo"]) {
-      expect(
-        linhaDe(nome).querySelector(
-          ".documentos__acoes .documentos__acao-extra",
-        ),
-      ).not.toBeNull();
-    }
-  });
-
   it("R3-01: o cartão de Outros é uma região com o nome do título", async () => {
     montar();
     expect(
       await screen.findByRole("region", { name: "Outros documentos" }),
     ).toHaveClass("documentos__grupo");
-  });
-
-  it("R3-01: só com um Outro sem arquivo (sem modelo na lista), a página já pede a coluna larga", async () => {
-    vi.mocked(listarDocumentosEsperadosDoVinculo).mockResolvedValue({
-      tipoVinculo: "clt",
-      itens: ITENS.filter((i) => !i.temModelo),
-    });
-    const { container } = montar([
-      {
-        id: "outro-1",
-        categoria: "outros",
-        nome: "Contrato de experiência",
-        arquivo: null,
-        chaveDeEnvio: null,
-      },
-    ]);
-    await screen.findByText("Exame admissional (ASO)");
-    expect(
-      container.querySelectorAll(".documentos .documentos__acao-extra"),
-    ).toHaveLength(1);
-  });
-
-  it("R3-01: só com um tipo com modelo (sem Outros), a página já pede a coluna larga", async () => {
-    const { container } = montar();
-    await screen.findByText("Termo de sigilo");
-    expect(
-      container.querySelectorAll(".documentos .documentos__acao-extra"),
-    ).toHaveLength(1);
   });
 
   it("R3-01: a dica fica numa célula própria, abaixo do rótulo e do arquivo", async () => {
@@ -316,7 +261,7 @@ describe("EtapaDocumentos (T217) — 3ª revisão", () => {
     expect(within(cartao).getByLabelText("Nome do documento")).toBeVisible();
   });
 
-  it("R3-01: o Outro sem arquivo tira da lista por um botão de ícone (cabe na coluna das ações)", async () => {
+  it("R3-01: o Outro sem arquivo tira da lista por um botão de ícone", async () => {
     const { onRemoverOutro } = montar([
       {
         id: "outro-1",
@@ -330,7 +275,6 @@ describe("EtapaDocumentos (T217) — 3ª revisão", () => {
       name: "Remover Contrato de experiência da lista",
     });
     expect(remover).toHaveClass("documentos__botao-icone");
-    expect(remover).toHaveClass("documentos__acao-extra");
     expect(remover).toHaveAttribute("title", "Remover da lista");
     expect(remover).toHaveTextContent("");
     fireEvent.click(remover);

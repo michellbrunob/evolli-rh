@@ -185,7 +185,7 @@ describe("ArquivosDoColaborador (T217) — 2ª revisão", () => {
       }),
     );
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
-    const janela = await screen.findByRole("dialog", {
+    const janela = await screen.findByRole("alertdialog", {
       name: "Remover documento?",
     });
     expect(janela).toHaveTextContent(
@@ -203,7 +203,7 @@ describe("ArquivosDoColaborador (T217) — 2ª revisão", () => {
       }),
     );
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
-    const janela = await screen.findByRole("dialog", {
+    const janela = await screen.findByRole("alertdialog", {
       name: "Remover documento?",
     });
     await waitFor(() =>
@@ -374,7 +374,8 @@ describe("ArquivosDoColaborador (T217) — 2ª revisão", () => {
 
   it("R2-16: a coluna do rótulo ganha espaço a 1366 px (a dica não quebra em 4 linhas)", () => {
     // R3-01 — o rótulo tem mínimo e a dica ocupa o rótulo e o arquivo.
-    expect(css()).toMatch(/--documentos-rotulo: minmax\(12rem, 1fr\);/);
+    // R4-01 — o rótulo vai de 15rem a 18.5rem.
+    expect(css()).toMatch(/--documentos-rotulo: minmax\(15rem, 18\.5rem\);/);
     expect(css()).toMatch(
       /\.documentos__detalhe-da-linha \{\s*grid-row: 2;\s*grid-column: 1 \/ 3;/,
     );

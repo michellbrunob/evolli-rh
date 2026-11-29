@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { FormActions, StatusBadge } from "../../../components";
 import { Button, Input, Select, Sheet } from "../../../ui";
 import {
+  IconeBaixarArquivo,
   IconeDocumento,
   IconeEnviarArquivo,
   IconeMais,
@@ -359,6 +360,13 @@ export function TiposDeDocumentoDaEmpresa({
       : modo.tipo === "novo"
         ? "Novo tipo de documento"
         : "Tipos de documento da empresa";
+
+  /** R2-12 — a prévia oferece o modelo quando há arquivo para baixar. */
+  const temModeloNaPrevia = Boolean(
+    rascunho &&
+    rascunho.resposta === "arquivo" &&
+    (rascunho.modeloNovo || (rascunho.modeloAtual && !rascunho.tirarModelo)),
+  );
 
   return (
     <Sheet
@@ -734,8 +742,21 @@ export function TiposDeDocumentoDaEmpresa({
             <span className="documentos__detalhe">Como aparece na lista</span>
             <div className="documentos__previa-linha">
               <span className="documentos__identificacao">
-                <span className="documentos__nome">
-                  {rascunho.nome.trim() || "Nome do documento"}
+                <span className="documentos__nome-linha">
+                  <span className="documentos__nome">
+                    {rascunho.nome.trim() || "Nome do documento"}
+                  </span>
+                  {/* R2-12, R4-04 — com arquivo para baixar, o botão de ícone
+                      ao lado do nome, como na linha real. */}
+                  {temModeloNaPrevia ? (
+                    <span
+                      className="documentos__botao-icone documentos__previa-modelo"
+                      title="Baixar modelo"
+                      aria-hidden="true"
+                    >
+                      <IconeBaixarArquivo />
+                    </span>
+                  ) : null}
                 </span>
                 <span className="documentos__detalhe">
                   {[
@@ -751,18 +772,16 @@ export function TiposDeDocumentoDaEmpresa({
                 </span>
               </span>
               <span className="documentos__previa-acoes" aria-hidden="true">
-                {/* R2-12 — com arquivo para baixar, a prévia mostra o atalho. */}
-                {rascunho.resposta === "arquivo" &&
-                (rascunho.modeloNovo ||
-                  (rascunho.modeloAtual && !rascunho.tirarModelo)) ? (
-                  <span className="documentos__previa-acao documentos__previa-acao--secundaria">
-                    Baixar modelo
-                  </span>
-                ) : null}
+                {/* R4-04 — o visual do botão secundário da linha real. */}
                 <span className="documentos__previa-acao">
-                  {rascunho.resposta === "texto"
-                    ? "Preencher"
-                    : "Enviar arquivo"}
+                  {rascunho.resposta === "texto" ? (
+                    "Preencher"
+                  ) : (
+                    <>
+                      <IconeEnviarArquivo />
+                      Enviar arquivo
+                    </>
+                  )}
                 </span>
               </span>
             </div>

@@ -3,13 +3,17 @@
    reduzido. */
 
 .documentos {
-  /* T217 (R3-01) — a grade COMUM de todas as listas (vínculo, outros, etapa
-     4 e edição): colunas fixas, iguais em todas as linhas. O rótulo tem um
-     mínimo; as ações têm a largura do maior conjunto ("Enviar arquivo" ou
-     três botões de ícone); a exigência é fixa. */
-  --documentos-rotulo: minmax(12rem, 1fr);
-  --documentos-estado: minmax(0, 1.4fr);
-  --documentos-acoes: 10.25rem;
+  /* T217 (R3-01, R4-01) — a grade COMUM de todas as listas (vínculo,
+     outros, etapa 4 e edição): colunas fixas, iguais em todas as linhas e
+     em todas as páginas. O rótulo vai de 15rem a 18.5rem (os nomes da
+     lista cabem numa linha a 1366 px, inclusive com o selo da norma); o
+     estado tem um mínimo e fica com o resto; as ações têm SEMPRE a largura
+     do "Enviar arquivo" (o modelo fica ao lado do nome; o "Remover da
+     lista" de Outros, na coluna da exigência); a exigência é fixa. */
+  --documentos-rotulo: minmax(15rem, 18.5rem);
+  --documentos-estado: minmax(7.5rem, 1fr);
+  --documentos-botao: 10.25rem;
+  --documentos-acoes: var(--documentos-botao);
   --documentos-exigencia: 6rem;
   container: documentos / inline-size;
   display: grid;
@@ -19,13 +23,6 @@
   max-width: 50rem;
   /* O mesmo respiro do topo das seções das outras etapas. */
   padding-top: var(--space-lg);
-}
-
-/* Com um botão de ícone ao lado do "Enviar arquivo" (modelo, tirar da
-   lista) em alguma linha, a coluna das ações cresce na página inteira: as
-   listas continuam alinhadas entre si. */
-.documentos:has(.documentos__acao-extra) {
-  --documentos-acoes: calc(10.25rem + var(--space-xs) + var(--touch-target));
 }
 
 .documentos__secao {
@@ -158,8 +155,11 @@
   color: var(--color-ink-muted);
 }
 
+/* R4-01 — a trilha do texto não cresce com o nome: o nome longo corta com
+   reticências DENTRO da coluna do estado (não invade as ações). */
 .documentos__arquivo-texto {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-self: stretch;
   min-width: 0;
 }
@@ -199,8 +199,10 @@
   color: var(--color-ink);
 }
 
-/* "Outros documentos": nome e ajuda | campo | Adicionar — na MESMA grade
-   das linhas (o campo na coluna do arquivo; o botão nas duas últimas). */
+/* "Outros documentos": nome e ajuda | campo e Adicionar — na MESMA grade
+   das linhas. R4-02: o campo começa na coluna do estado e vai até o
+   "Adicionar", que fica na coluna das ações, com a largura e a borda
+   direita dos "Enviar arquivo". */
 .documentos__novo {
   display: grid;
   grid-template-columns:
@@ -211,25 +213,39 @@
   padding: var(--space-md) 0;
 }
 
-.documentos__novo > :nth-child(3) {
-  grid-column: 3 / 5;
-  justify-self: end;
+.documentos__novo-campo {
+  display: flex;
+  grid-column: 2 / 4;
+  align-items: center;
+  justify-content: flex-end;
+  /* O mesmo vão da grade: o campo tem a largura da coluna do estado. */
+  gap: var(--space-sm);
+  min-width: 0;
 }
 
-.documentos__novo input {
+.documentos__novo-campo input {
+  flex: 1 1 0;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
+}
+
+/* R4-02 — o botão principal da linha ("Enviar arquivo", "Preencher",
+   "Adicionar"): a mesma largura em todas as linhas. */
+.documentos__acao-principal.documentos__acao-principal {
+  flex: none;
+  min-width: var(--documentos-botao);
 }
 
 .documentos__campo-oculto {
   display: none;
 }
 
-/* Estreito (375 px, painéis): rótulo e exigência em cima, a dica, o arquivo
+/* Estreito (375 px, painéis; R4-01: abaixo de 44rem o rótulo e o
+   estado já não cabem com os mínimos): rótulo e exigência em cima, a dica, o arquivo
    com a largura toda (selo embaixo) e as ações à direita. Sem arquivo, o
    selo e o botão dividem a mesma linha. */
-@container documentos (max-width: 42rem) {
+@container documentos (max-width: 44rem) {
   /* Três trilhas: o rótulo usa as duas primeiras (não divide a largura com
      o botão das linhas de baixo); a exigência fica na terceira. */
   .documentos__linha {
@@ -275,12 +291,14 @@
     grid-column: 2 / 4;
   }
 
-  .documentos__novo > :nth-child(2) {
+  /* O campo com a largura toda e o "Adicionar" embaixo, à direita. */
+  .documentos__novo-campo {
+    flex-wrap: wrap;
     grid-column: 1 / -1;
   }
 
-  .documentos__novo > :nth-child(3) {
-    grid-column: 1 / -1;
+  .documentos__novo-campo input {
+    flex-basis: 100%;
   }
 }
 
@@ -640,7 +658,7 @@
   transform: translateX(1rem);
 }
 
-@container documentos (max-width: 42rem) {
+@container documentos (max-width: 44rem) {
   .documentos__grupo-colunas {
     display: none;
   }
@@ -785,7 +803,9 @@
   }
 }
 
-/* R2-12 — as ações da prévia: "Baixar modelo" (secundária) e o envio. */
+/* R2-12, R4-04 — as ações da prévia: o "Enviar arquivo" (ou "Preencher")
+   com o visual do botão secundário da linha real; o "Baixar modelo" fica
+   ao lado do nome, como botão de ícone. */
 .documentos__previa-acoes {
   display: flex;
   flex: none;
@@ -794,19 +814,27 @@
   gap: var(--space-xs);
 }
 
-.documentos__previa-acao--secundaria.documentos__previa-acao--secundaria {
-  border: 1px solid var(--hairline);
+.documentos__previa-acao {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: var(--altura-botao);
+  padding: 0 var(--space-md);
+  border: var(--borda-espessura) solid var(--hairline);
+  border-radius: var(--radius-botao);
   background: var(--surface-canvas);
   color: var(--color-ink);
+  font-weight: var(--weight-strong);
+  line-height: 1;
+  white-space: nowrap;
 }
 
-.documentos__previa-acao {
-  flex: none;
-  padding: var(--space-xxs) var(--space-sm);
-  border-radius: var(--radius-botao);
-  background: var(--color-action);
-  color: var(--color-on-action);
-  font-weight: 600;
+/* Na prévia o ícone do modelo não é clicável (só mostra o lugar). */
+.documentos__previa-modelo.documentos__previa-modelo {
+  cursor: default;
+  pointer-events: none;
 }
 
 @media (max-width: 40rem) {

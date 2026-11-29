@@ -170,7 +170,7 @@ describe("ArquivosDoColaborador (T215/T217) — textos", () => {
     ).toBeInTheDocument();
     expect(screen.getByLabelText("Nome do documento")).toHaveAttribute(
       "placeholder",
-      "Ex.: Contrato de experiência",
+      "Ex.: Crachá",
     );
     expect(screen.queryByText("Arquivos do colaborador")).toBeNull();
     expect(onDocumentos).toHaveBeenLastCalledWith(LISTA);
@@ -488,13 +488,13 @@ describe("ArquivosDoColaborador (T213) — ações", () => {
         within(linhaDe("RG")).getByRole("button", { name: "Mais ações: RG" }),
       );
       fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
-      return screen.findByRole("dialog", {
+      return screen.findByRole("alertdialog", {
         name: "Remover documento?",
       });
     };
     let dialogo = await pedirRemocao();
     fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(removerDocumentoDoColaborador).not.toHaveBeenCalled();
 
     dialogo = await pedirRemocao();
@@ -617,7 +617,7 @@ describe("ArquivosDoColaborador (T213) — foco depois de cada ação (teclado)"
       within(linhaDe("RG")).getByRole("button", { name: "Mais ações: RG" }),
     );
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
-    const dialogo = await screen.findByRole("dialog", {
+    const dialogo = await screen.findByRole("alertdialog", {
       name: "Remover documento?",
     });
     fireEvent.click(within(dialogo).getByRole("button", { name: "Remover" }));
@@ -643,7 +643,7 @@ describe("ArquivosDoColaborador (T213) — foco depois de cada ação (teclado)"
       }),
     );
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
-    const dialogo = await screen.findByRole("dialog", {
+    const dialogo = await screen.findByRole("alertdialog", {
       name: "Remover documento?",
     });
     fireEvent.click(within(dialogo).getByRole("button", { name: "Remover" }));
@@ -668,7 +668,7 @@ describe("ArquivosDoColaborador (T213) — CSS (375 px e movimento)", () => {
   it("estreito (pela largura da lista) a linha empilha; animação só sem movimento reduzido", () => {
     // R3-01 — pela largura da própria lista (painel, 375 px), não da janela.
     expect(css).toMatch(
-      /@container documentos \(max-width: 42rem\) \{\s*\.documentos__linha \{\s*grid-template-columns: minmax\(0, 1fr\) auto auto;/,
+      /@container documentos \(max-width: 44rem\) \{\s*\.documentos__linha \{\s*grid-template-columns: minmax\(0, 1fr\) auto auto;/,
     );
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: no-preference\)[\s\S]*documentos-entra/,
@@ -747,7 +747,7 @@ describe("ArquivosDoColaborador (T217) — nome original e formatos", () => {
       within(linhaDe("RG")).getByRole("button", { name: "Mais ações: RG" }),
     );
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remover" }));
-    const janela = await screen.findByRole("dialog", {
+    const janela = await screen.findByRole("alertdialog", {
       name: "Remover documento?",
     });
     // T217 (R1-10) — o mesmo texto da ficha, sem falar em "ficha".

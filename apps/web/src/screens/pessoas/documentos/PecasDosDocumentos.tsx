@@ -308,8 +308,9 @@ export async function baixarModeloDoTipo(
 }
 
 /**
- * T217 (R2-04, R2-09) — o botão "Baixar modelo" da linha ainda sem arquivo
- * (com arquivo, o modelo fica no "⋯", longe do Baixar do arquivo).
+ * T217 (R2-04, R2-09, R4-01) — o botão "Baixar modelo" da linha ainda sem
+ * arquivo, ao lado do nome (com arquivo, o modelo fica no "⋯", longe do
+ * Baixar do arquivo).
  */
 export function BotaoDoModelo({
   item,
@@ -327,8 +328,8 @@ export function BotaoDoModelo({
   return (
     <button
       type="button"
-      // R3-01 — botão ao lado do "Enviar arquivo": a coluna das ações cresce.
-      className="documentos__botao-icone documentos__botao-modelo documentos__acao-extra"
+      // R4-01 — fica ao lado do nome (onde fica o selo da norma).
+      className="documentos__botao-icone documentos__botao-modelo"
       aria-label={`Baixar modelo de ${item.rotulo}`}
       title="Baixar modelo"
       onClick={() => void baixarModeloDoTipo(tipoId, aoFalhar)}
@@ -359,6 +360,14 @@ export function Exigencia({
 }
 
 /**
+ * T217 (R4-06) — o aviso depois de remover, o MESMO na ficha e na edição:
+ * cita o documento (tipo, com o lado) e não fala em "ficha".
+ */
+export function avisoDeRemocao(documento: string): string {
+  return `${documento} saiu da lista de documentos.`;
+}
+
+/**
  * T217 (R1-10) — a confirmação de remover, a MESMA na ficha e na edição:
  * cita o tipo e o arquivo e diz que nada é apagado (remoção lógica).
  */
@@ -378,6 +387,8 @@ export function JanelaDeRemover({
       titulo="Remover documento?"
       // R2-15 — confirmação destrutiva: o foco abre em Cancelar.
       destrutiva
+      // 4ª revisão — confirmação que pede atenção: papel `alertdialog`.
+      papel="alertdialog"
       className="documentos__janela-perigo"
       icone={<IconeRemover tamanho={20} />}
       descricao={

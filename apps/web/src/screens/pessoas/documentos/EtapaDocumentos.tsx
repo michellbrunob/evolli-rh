@@ -43,6 +43,14 @@ import {
 import { StatusBadge } from "../../../components";
 
 /** Abre o arquivo escolhido (ainda só no navegador) numa aba nova. */
+/** R4-03 — o arquivo escolhido abre no navegador (PDF e imagem). */
+function podeVerArquivoLocal(arquivo: File): boolean {
+  const extensao = arquivo.name
+    .slice(arquivo.name.lastIndexOf(".") + 1)
+    .toLowerCase();
+  return ["pdf", "jpg", "jpeg", "png", "webp"].includes(extensao);
+}
+
 function verArquivoLocal(arquivo: File) {
   const url = URL.createObjectURL(arquivo);
   window.open(url, "_blank", "noopener");
@@ -165,9 +173,12 @@ export function EtapaDocumentos({
   const focar = useFocoDepois();
   /** A linha de um documento (o mesmo id do `LinhaDoDocumento`). */
   const idDaLinha = (id: string) => `${prefixo}-${id}`;
-  /** Depois de mexer no arquivo: "Ver" se há arquivo; senão "Enviar arquivo". */
+  /**
+   * Depois de mexer no arquivo: "Ver" se há arquivo (R4-03: o "⋯" quando o
+   * formato não abre no navegador); senão "Enviar arquivo".
+   */
   const focarNaLinha = (id: string) =>
-    focar(naLinha(idDaLinha(id), "ver", "enviar"));
+    focar(naLinha(idDaLinha(id), "ver", "menu", "enviar"));
 
   // A lista do vínculo escolhido (T217).
   useEffect(() => {
@@ -306,9 +317,41 @@ export function EtapaDocumentos({
         key={id}
         id={idDaLinha(id)}
         nome={nome}
-        {...(item?.norma ? { marcador: <Norma texto={item.norma} /> } : {})}
+        // R4-01 — o "Baixar modelo" (linha sem arquivo) fica ao lado do nome,
+        // no lugar do selo da norma (tipo próprio não tem norma): a coluna
+        // das ações tem sempre a largura do "Enviar arquivo".
+        {...(item?.norma
+          ? { marcador: <Norma texto={item.norma} /> }
+          : item && !arquivo
+            ? {
+                marcador: (
+                  <BotaoDoModelo item={item} aoFalhar={falhaDoModelo} />
+                ),
+              }
+            : {})}
         {...(item?.dica && !arquivo ? { detalhe: item.dica } : {})}
-        {...(exigencia ? { exigencia: <Exigencia item={exigencia} /> } : {})}
+        {...(exigencia
+          ? { exigencia: <Exigencia item={exigencia} /> }
+          : ehOutro && !arquivo
+            ? {
+                // R4-01 — "Outros" não tem exigência: o "Remover da lista"
+                // fica nessa coluna, à direita do "Enviar arquivo".
+                exigencia: (
+                  <button
+                    type="button"
+                    className="documentos__botao-icone documentos__tirar-da-lista"
+                    aria-label={`Remover ${nome} da lista`}
+                    title="Remover da lista"
+                    onClick={() => {
+                      onRemoverOutro(id);
+                      focarNoNovo();
+                    }}
+                  >
+                    <IconeRemover />
+                  </button>
+                ),
+              }
+            : {})}
         estado={
           arquivo ? (
             <ArquivoDaLinha
@@ -351,15 +394,19 @@ export function EtapaDocumentos({
             />
             {arquivo ? (
               <>
-                <button
-                  type="button"
-                  className="documentos__botao-icone"
-                  aria-label={`Ver ${nome}`}
-                  data-foco="ver"
-                  onClick={() => verArquivoLocal(arquivo)}
-                >
-                  <IconeVer />
-                </button>
+                {/* R4-03 — "Ver" só para PDF e imagem (DOC e DOCX o
+                    navegador não abre). */}
+                {podeVerArquivoLocal(arquivo) ? (
+                  <button
+                    type="button"
+                    className="documentos__botao-icone"
+                    aria-label={`Ver ${nome}`}
+                    data-foco="ver"
+                    onClick={() => verArquivoLocal(arquivo)}
+                  >
+                    <IconeVer />
+                  </button>
+                ) : null}
                 <MenuDoArquivo
                   nome={nome}
                   acoes={[
@@ -407,38 +454,18 @@ export function EtapaDocumentos({
                 />
               </>
             ) : (
-              <>
-                {item ? (
-                  <BotaoDoModelo item={item} aoFalhar={falhaDoModelo} />
-                ) : null}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  aria-label={`Enviar arquivo de ${nome}`}
-                  data-foco="enviar"
-                  onClick={() => campos.current.get(id)?.click()}
-                >
-                  <IconeEnviarArquivo />
-                  Enviar arquivo
-                </Button>
-              </>
-            )}
-            {ehOutro && !arquivo ? (
-              // R3-01 — só o ícone (com nome acessível e dica): as ações
-              // cabem na coluna fixa, junto do "Enviar arquivo".
-              <button
+              <Button
                 type="button"
-                className="documentos__botao-icone documentos__acao-extra"
-                aria-label={`Remover ${nome} da lista`}
-                title="Remover da lista"
-                onClick={() => {
-                  onRemoverOutro(id);
-                  focarNoNovo();
-                }}
+                variant="secondary"
+                className="documentos__acao-principal"
+                aria-label={`Enviar arquivo de ${nome}`}
+                data-foco="enviar"
+                onClick={() => campos.current.get(id)?.click()}
               >
-                <IconeRemover />
-              </button>
-            ) : null}
+                <IconeEnviarArquivo />
+                Enviar arquivo
+              </Button>
+            )}
           </>
         }
       />
@@ -542,35 +569,38 @@ export function EtapaDocumentos({
               Escreva como ele aparece na lista e escolha o arquivo.
             </span>
           </div>
-          <Input
-            id={`${prefixo}-novo`}
-            type="text"
-            value={novoNome}
-            maxLength={NOME_DE_OUTROS_MAXIMO}
-            placeholder="Ex.: Contrato de experiência"
-            aria-describedby={`${prefixo}-novo-ajuda${erroDoNome ? ` ${prefixo}-novo-erro` : ""}`}
-            aria-invalid={erroDoNome ? true : undefined}
-            onChange={(e) => {
-              setNovoNome(e.target.value);
-              setErroDoNome(null);
-            }}
-            onKeyDown={(e) => {
-              // Enter adiciona, sem enviar o formulário do cadastro.
-              if (e.key === "Enter") {
-                e.preventDefault();
-                adicionar();
-              }
-            }}
-          />
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={novoNome.trim() === ""}
-            onClick={adicionar}
-          >
-            <IconeMais />
-            Adicionar
-          </Button>
+          <div className="documentos__novo-campo">
+            <Input
+              id={`${prefixo}-novo`}
+              type="text"
+              value={novoNome}
+              maxLength={NOME_DE_OUTROS_MAXIMO}
+              placeholder="Ex.: Crachá"
+              aria-describedby={`${prefixo}-novo-ajuda${erroDoNome ? ` ${prefixo}-novo-erro` : ""}`}
+              aria-invalid={erroDoNome ? true : undefined}
+              onChange={(e) => {
+                setNovoNome(e.target.value);
+                setErroDoNome(null);
+              }}
+              onKeyDown={(e) => {
+                // Enter adiciona, sem enviar o formulário do cadastro.
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  adicionar();
+                }
+              }}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              className="documentos__acao-principal"
+              disabled={novoNome.trim() === ""}
+              onClick={adicionar}
+            >
+              <IconeMais />
+              Adicionar
+            </Button>
+          </div>
           {erroDoNome ? (
             <p
               className="documentos__erro"

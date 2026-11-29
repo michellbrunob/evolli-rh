@@ -485,15 +485,15 @@ describe("TiposDeDocumentoDaEmpresa (T217) — 2ª revisão", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Novo tipo" }));
     const previa = () =>
       screen.getByRole("region", { name: "Prévia na lista de documentos" });
-    expect(previa()).not.toHaveTextContent("Baixar modelo");
+    expect(previa().querySelector('[title="Baixar modelo"]')).toBeNull();
     fireEvent.change(screen.getByLabelText("Arquivo para baixar"), {
       target: {
         files: [new File(["%PDF"], "t.pdf", { type: "application/pdf" })],
       },
     });
-    expect(previa()).toHaveTextContent("Baixar modelo");
+    expect(previa().querySelector('[title="Baixar modelo"]')).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Tirar" }));
-    expect(previa()).not.toHaveTextContent("Baixar modelo");
+    expect(previa().querySelector('[title="Baixar modelo"]')).toBeNull();
   });
 
   it("R2-12: com resposta em texto, a prévia não oferece modelo", async () => {
@@ -515,8 +515,8 @@ describe("TiposDeDocumentoDaEmpresa (T217) — 2ª revisão", () => {
     );
     const previa = () =>
       screen.getByRole("region", { name: "Prévia na lista de documentos" });
-    expect(previa()).toHaveTextContent("Baixar modelo");
+    expect(previa().querySelector('[title="Baixar modelo"]')).not.toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: /Texto ou número/ }));
-    expect(previa()).not.toHaveTextContent("Baixar modelo");
+    expect(previa().querySelector('[title="Baixar modelo"]')).toBeNull();
   });
 });

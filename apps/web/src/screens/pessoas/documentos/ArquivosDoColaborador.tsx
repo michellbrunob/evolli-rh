@@ -71,6 +71,7 @@ import {
   EstadoDoDocumento,
   Exigencia,
   JanelaDeRemover,
+  avisoDeRemocao,
   LinhaDoDocumento,
   Norma,
   MenuDoArquivo,
@@ -710,7 +711,10 @@ export function ArquivosDoColaborador({
     );
   };
 
-  /** T217 (R1-06, R2-04) — "Baixar modelo" na linha ainda sem arquivo. */
+  /**
+   * T217 (R1-06, R2-04, R4-01) — "Baixar modelo" na linha ainda sem
+   * arquivo, ao lado do nome.
+   */
   const botaoDoModelo = (item: DocumentoEsperadoApi) => (
     <BotaoDoModelo item={item} aoFalhar={(t) => setAviso(t, "erro")} />
   );
@@ -730,7 +734,14 @@ export function ArquivosDoColaborador({
         id={linhaPendenteDe(chave)}
         categoria={item.chave}
         nome={nome}
-        {...(item.norma ? { marcador: <Norma texto={item.norma} /> } : {})}
+        // R4-01 — o "Baixar modelo" fica ao lado do nome, no lugar do selo
+        // da norma (tipo próprio não tem norma): a coluna das ações tem
+        // sempre a largura do "Enviar arquivo".
+        {...(item.norma
+          ? { marcador: <Norma texto={item.norma} /> }
+          : podeOperar
+            ? { marcador: botaoDoModelo(item) }
+            : {})}
         {...(item.dica ? { detalhe: item.dica } : {})}
         estado={
           ocupado === chave ? (
@@ -750,11 +761,11 @@ export function ArquivosDoColaborador({
         acoes={
           podeOperar ? (
             <>
-              {botaoDoModelo(item)}
               {emTexto ? (
                 <Button
                   type="button"
                   variant="secondary"
+                  className="documentos__acao-principal"
                   aria-label={`Preencher ${item.rotulo}`}
                   data-foco="enviar"
                   disabled={ocupado !== null}
@@ -773,6 +784,7 @@ export function ArquivosDoColaborador({
                 <Button
                   type="button"
                   variant="secondary"
+                  className="documentos__acao-principal"
                   aria-label={`Enviar arquivo de ${nome}`}
                   data-foco="enviar"
                   disabled={ocupado !== null}
@@ -969,36 +981,39 @@ export function ArquivosDoColaborador({
                     Escreva como ele aparece na lista e escolha o arquivo.
                   </span>
                 </div>
-                <Input
-                  id={`${prefixo}-novo`}
-                  type="text"
-                  value={novoNome}
-                  maxLength={NOME_DE_OUTROS_MAXIMO}
-                  placeholder="Ex.: Contrato de experiência"
-                  aria-describedby={`${prefixo}-novo-ajuda`}
-                  aria-invalid={
-                    erroDoNome || erros["outros-novo"] ? true : undefined
-                  }
-                  onChange={(e) => {
-                    setNovoNome(e.target.value);
-                    setErroDoNome(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault();
-                      adicionarOutro();
+                <div className="documentos__novo-campo">
+                  <Input
+                    id={`${prefixo}-novo`}
+                    type="text"
+                    value={novoNome}
+                    maxLength={NOME_DE_OUTROS_MAXIMO}
+                    placeholder="Ex.: Crachá"
+                    aria-describedby={`${prefixo}-novo-ajuda`}
+                    aria-invalid={
+                      erroDoNome || erros["outros-novo"] ? true : undefined
                     }
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={novoNome.trim() === "" || ocupado !== null}
-                  onClick={adicionarOutro}
-                >
-                  <IconeMais />
-                  Adicionar
-                </Button>
+                    onChange={(e) => {
+                      setNovoNome(e.target.value);
+                      setErroDoNome(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        adicionarOutro();
+                      }
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="documentos__acao-principal"
+                    disabled={novoNome.trim() === "" || ocupado !== null}
+                    onClick={adicionarOutro}
+                  >
+                    <IconeMais />
+                    Adicionar
+                  </Button>
+                </div>
                 {erroDoNome || erros["outros-novo"] ? (
                   <p className="documentos__erro" role="alert">
                     {erroDoNome ?? erros["outros-novo"]}
@@ -1036,12 +1051,14 @@ export function ArquivosDoColaborador({
             documentos={documentos ?? []}
             onFechar={() => setEnviandoVarios(false)}
             onEnviados={(quantos) => {
-              setAviso(
-                quantos === 1
-                  ? "1 arquivo recebido."
-                  : `${quantos} arquivos recebidos.`,
+              // 4ª revisão — o aviso só depois de a lista mostrar os novos.
+              void carregar().then(() =>
+                setAviso(
+                  quantos === 1
+                    ? "1 arquivo recebido."
+                    : `${quantos} arquivos recebidos.`,
+                ),
               );
-              void carregar();
             }}
           />
           <TiposDeDocumentoDaEmpresa
@@ -1206,7 +1223,8 @@ export function ArquivosDoColaborador({
             void executar(
               alvo,
               () => removerDocumentoDoColaborador(colaboradorId, alvo.id),
-              `${nomeDoDocumento(alvo)}: removido.`,
+              // R4-06 — o mesmo aviso da ficha, com o nome do documento.
+              avisoDeRemocao(nomeDoDocumento(alvo)),
               depoisDeRemover(alvo),
             );
           }
