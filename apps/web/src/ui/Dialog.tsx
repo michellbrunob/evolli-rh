@@ -76,6 +76,11 @@ export interface JanelaProps {
    * `data-acao-segura`, ex.: Cancelar), nunca à ação que destrói.
    */
   readonly destrutiva?: boolean;
+  /**
+   * T217 (4ª revisão) — o papel da janela: `alertdialog` na confirmação que
+   * pede atenção (ex.: remover documento); padrão `dialog`.
+   */
+  readonly papel?: "dialog" | "alertdialog";
 }
 
 function Janela({
@@ -94,6 +99,7 @@ function Janela({
   className,
   focoInicialRef,
   destrutiva = false,
+  papel = "dialog",
 }: JanelaProps & { readonly lado: "centro" | "direita" }) {
   const tituloRef = useRef<HTMLHeadingElement | null>(null);
   const rodapeRef = useRef<HTMLElement | null>(null);
@@ -149,6 +155,7 @@ function Janela({
         <RadixDialog.Overlay className="ev-janela__fundo ev:fixed ev:inset-0 ev:z-[100] ev:bg-[var(--veu)]" />
         <RadixDialog.Content
           data-lado={lado}
+          role={papel}
           aria-modal="true"
           className={cn(
             "ev-janela ev:fixed ev:z-[100] ev:flex ev:flex-col ev:bg-[var(--surface-canvas)] ev:outline-none",
