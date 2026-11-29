@@ -227,6 +227,14 @@ describe("TiposDeDocumentoDaEmpresa (T217)", () => {
         name: "Arquivar Certificado de NR-35",
       }),
     );
+    // T217 (5ª revisão) — arquivar pede confirmação.
+    fireEvent.click(
+      within(
+        await screen.findByRole("alertdialog", {
+          name: "Arquivar tipo de documento?",
+        }),
+      ).getByRole("button", { name: "Arquivar" }),
+    );
     await waitFor(() =>
       expect(arquivarTipoDeDocumento).toHaveBeenCalledWith("t1", true),
     );
@@ -317,7 +325,11 @@ describe("TiposDeDocumentoDaEmpresa (T217)", () => {
       );
       expect(
         screen.getByRole("region", { name: "Prévia na lista de documentos" }),
-      ).toHaveTextContent("PDF, PNG ou WebP · frente e verso");
+      ).toHaveTextContent("PDF, PNG ou WebP");
+      // R5-06 — frente e verso: uma linha por lado na prévia.
+      expect(
+        screen.getByRole("region", { name: "Prévia na lista de documentos" }),
+      ).toHaveTextContent(/— frente[\s\S]*— verso/);
       fireEvent.click(screen.getByRole("button", { name: "Adicionar tipo" }));
       await waitFor(() =>
         expect(criarTipoDeDocumento).toHaveBeenCalledWith(

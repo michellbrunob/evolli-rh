@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { FormActions, StatusBadge } from "../../../components";
-import { Button, Input, Select, Sheet } from "../../../ui";
+import { Button, Dialog, Input, Select, Sheet } from "../../../ui";
 import {
-  IconeBaixarArquivo,
+  IconeArquivar,
   IconeDocumento,
   IconeEnviarArquivo,
   IconeMais,
+  IconeModeloDoDocumento,
 } from "../../../ui/icones";
 import {
   ApiError,
@@ -25,7 +26,11 @@ import {
 import { ROTULO_DO_TIPO_DE_VINCULO } from "../edicao/dadosProfissionais";
 import { GRUPOS } from "./documentosEsperados";
 import { falhaDoEnvio } from "./EnvioDosDocumentos";
-import { listaDeFormatos, tamanhoLegivel } from "./documentosDoColaborador";
+import {
+  listaDeFormatos,
+  rotuloComLado,
+  tamanhoLegivel,
+} from "./documentosDoColaborador";
 import { sugestoesPara, type SugestaoDeTipo } from "./sugestoesDeTipos";
 
 /**
@@ -188,6 +193,12 @@ export function TiposDeDocumentoDaEmpresa({
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [aviso, setAviso] = useState("");
+  /** T217 (5ª revisão) — o tipo à espera da confirmação de arquivar. */
+  const [arquivando, setArquivando] =
+    useState<TipoDocumentoPersonalizadoApi | null>(null);
+  // O nome fica na janela enquanto ela fecha.
+  const nomeDoArquivado = useRef("");
+  if (arquivando) nomeDoArquivado.current = arquivando.nome;
   const campoDoModelo = useRef<HTMLInputElement>(null);
 
   const novoRascunho = useCallback(
@@ -369,506 +380,570 @@ export function TiposDeDocumentoDaEmpresa({
   );
 
   return (
-    <Sheet
-      aberto={aberto}
-      titulo={titulo}
-      descricao={
-        noFormulario
-          ? "O tipo entra na lista dos vínculos escolhidos, no grupo indicado."
-          : "Documentos próprios da empresa, além dos da lista de cada vínculo."
-      }
-      icone={<IconeDocumento />}
-      onFechar={onFechar}
-      bloqueado={salvando}
-      alterado={noFormulario && (rascunho?.nome.trim() ?? "") !== ""}
-      rodape={
-        noFormulario ? (
+    <>
+      <Sheet
+        aberto={aberto}
+        titulo={titulo}
+        descricao={
+          noFormulario
+            ? "O tipo entra na lista dos vínculos escolhidos, no grupo indicado."
+            : "Documentos próprios da empresa, além dos da lista de cada vínculo."
+        }
+        icone={<IconeDocumento />}
+        onFechar={onFechar}
+        bloqueado={salvando}
+        alterado={noFormulario && (rascunho?.nome.trim() ?? "") !== ""}
+        rodape={
+          noFormulario ? (
+            <FormActions>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={salvando}
+                onClick={() => (novoNoGrupo ? onFechar() : voltarParaLista())}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                disabled={salvando}
+                onClick={() => void salvar()}
+              >
+                {modo.tipo === "editar"
+                  ? "Salvar alterações"
+                  : "Adicionar tipo"}
+              </Button>
+            </FormActions>
+          ) : (
+            <FormActions>
+              <Button type="button" variant="secondary" onClick={onFechar}>
+                Fechar
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => {
+                  setErro(null);
+                  setModo({ tipo: "novo" });
+                  setRascunho(novoRascunho("empresa"));
+                }}
+              >
+                <IconeMais />
+                Novo tipo
+              </Button>
+            </FormActions>
+          )
+        }
+      >
+        <p className="documentos__texto" role="status" aria-live="polite">
+          {aviso}
+        </p>
+        {noFormulario && rascunho ? (
+          <div className="documentos__formulario">
+            <div className="documentos__campo">
+              <label className="documentos__nome" htmlFor={`${prefixo}-nome`}>
+                Nome
+              </label>
+              <Input
+                id={`${prefixo}-nome`}
+                value={rascunho.nome}
+                maxLength={NOME_DO_TIPO_MAXIMO}
+                placeholder="Ex.: Certificado de treinamento"
+                aria-invalid={
+                  erro && rascunho.nome.trim() === "" ? true : undefined
+                }
+                aria-describedby={`${prefixo}-sugestoes-ajuda`}
+                onChange={(e) =>
+                  setRascunho({ ...rascunho, nome: e.target.value })
+                }
+              />
+              <span
+                className="documentos__detalhe"
+                id={`${prefixo}-sugestoes-ajuda`}
+              >
+                Digite para ver sugestões de documentos comuns.
+              </span>
+              {sugestoes.length > 0 ? (
+                <ul
+                  className="documentos__sugestoes"
+                  aria-label="Sugestões de documento"
+                >
+                  {sugestoes.map((sugestao) => (
+                    <li key={sugestao.nome}>
+                      <button
+                        type="button"
+                        className="documentos__sugestao"
+                        onClick={() => usarSugestao(sugestao)}
+                      >
+                        <span className="documentos__nome">
+                          {sugestao.nome}
+                        </span>
+                        <span className="documentos__detalhe">
+                          {sugestao.resposta === "texto"
+                            ? "Texto ou número"
+                            : sugestao.frenteVerso
+                              ? "Arquivo, frente e verso"
+                              : "Arquivo"}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+            <div className="documentos__campo">
+              <label
+                className="documentos__nome"
+                htmlFor={`${prefixo}-orientacao`}
+              >
+                Orientação para quem envia{" "}
+                <span className="documentos__detalhe">(opcional)</span>
+              </label>
+              <textarea
+                id={`${prefixo}-orientacao`}
+                value={rascunho.orientacao}
+                maxLength={ORIENTACAO_DO_TIPO_MAXIMO}
+                aria-describedby={`${prefixo}-contador`}
+                onChange={(e) =>
+                  setRascunho({ ...rascunho, orientacao: e.target.value })
+                }
+              />
+              <span className="documentos__contador" id={`${prefixo}-contador`}>
+                {[...rascunho.orientacao].length} / {ORIENTACAO_DO_TIPO_MAXIMO}
+              </span>
+            </div>
+            <fieldset className="documentos__campo documentos__vinculos-campo">
+              <legend className="documentos__nome">
+                Como a pessoa responde
+              </legend>
+              <div className="documentos__respostas">
+                {(
+                  [
+                    {
+                      valor: "arquivo",
+                      titulo: "Arquivo",
+                      texto: "Documento digitalizado ou foto",
+                    },
+                    {
+                      valor: "texto",
+                      titulo: "Texto ou número",
+                      texto: "Um dado curto, sem arquivo",
+                    },
+                  ] as const
+                ).map((opcao) => (
+                  <label
+                    key={opcao.valor}
+                    className="documentos__resposta"
+                    data-marcada={
+                      rascunho.resposta === opcao.valor ? "true" : "false"
+                    }
+                  >
+                    <input
+                      type="radio"
+                      name={`${prefixo}-resposta`}
+                      value={opcao.valor}
+                      checked={rascunho.resposta === opcao.valor}
+                      onChange={() =>
+                        setRascunho({ ...rascunho, resposta: opcao.valor })
+                      }
+                    />
+                    <span className="documentos__identificacao">
+                      <span className="documentos__nome">{opcao.titulo}</span>
+                      <span className="documentos__detalhe">{opcao.texto}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {rascunho.resposta === "arquivo" ? (
+              <>
+                <fieldset className="documentos__campo documentos__vinculos-campo">
+                  <legend className="documentos__nome">
+                    Formatos aceitos{" "}
+                    <span className="documentos__detalhe">(até 10 MB)</span>
+                  </legend>
+                  <div className="documentos__formatos">
+                    {FORMATOS_DO_TIPO.map((formato) => (
+                      <label key={formato} className="documentos__formato">
+                        <input
+                          type="checkbox"
+                          checked={rascunho.formatos.includes(formato)}
+                          onChange={(e) =>
+                            setRascunho({
+                              ...rascunho,
+                              formatos: e.target.checked
+                                ? FORMATOS_DO_TIPO.filter(
+                                    (f) =>
+                                      f === formato ||
+                                      rascunho.formatos.includes(f),
+                                  )
+                                : rascunho.formatos.filter(
+                                    (f) => f !== formato,
+                                  ),
+                            })
+                          }
+                        />
+                        {listaDeFormatos([formato])}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <label className="documentos__opcao">
+                  <input
+                    type="checkbox"
+                    checked={rascunho.frenteVerso}
+                    onChange={(e) =>
+                      setRascunho({
+                        ...rascunho,
+                        frenteVerso: e.target.checked,
+                      })
+                    }
+                  />
+                  <span className="documentos__identificacao">
+                    <span className="documentos__nome">
+                      Pedir frente e verso
+                    </span>
+                    <span className="documentos__detalhe">
+                      Um arquivo para cada lado do documento.
+                    </span>
+                  </span>
+                </label>
+                <div className="documentos__campo">
+                  <span className="documentos__nome" id={`${prefixo}-modelo`}>
+                    Arquivo para baixar{" "}
+                    <span className="documentos__detalhe">(opcional)</span>
+                  </span>
+                  <span className="documentos__detalhe">
+                    Um formulário ou termo para a pessoa preencher e devolver.
+                    PDF, DOC ou DOCX, até 10 MB.
+                  </span>
+                  {rascunho.modeloNovo ||
+                  (rascunho.modeloAtual && !rascunho.tirarModelo) ? (
+                    <div className="documentos__modelo">
+                      <span
+                        className="documentos__arquivo-nome"
+                        title={
+                          rascunho.modeloNovo?.name ??
+                          rascunho.modeloAtual?.nomeArquivo ??
+                          ""
+                        }
+                      >
+                        {rascunho.modeloNovo?.name ??
+                          rascunho.modeloAtual?.nomeArquivo ??
+                          `Modelo em ${rascunho.modeloAtual?.formato.toUpperCase() ?? ""}`}
+                      </span>
+                      <span className="documentos__arquivo-tamanho">
+                        {tamanhoLegivel(
+                          rascunho.modeloNovo?.size ??
+                            rascunho.modeloAtual?.tamanhoBytes ??
+                            0,
+                        )}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="subtle"
+                        onClick={() => campoDoModelo.current?.click()}
+                      >
+                        Trocar
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="subtle"
+                        onClick={() =>
+                          setRascunho({
+                            ...rascunho,
+                            modeloNovo: null,
+                            tirarModelo: true,
+                          })
+                        }
+                      >
+                        Tirar
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      aria-describedby={`${prefixo}-modelo`}
+                      onClick={() => campoDoModelo.current?.click()}
+                    >
+                      <IconeEnviarArquivo />
+                      Anexar arquivo para baixar
+                    </Button>
+                  )}
+                  <input
+                    ref={campoDoModelo}
+                    type="file"
+                    className="documentos__campo-oculto"
+                    accept={ACEITA_NO_MODELO}
+                    aria-label="Arquivo para baixar"
+                    onChange={(evento) => {
+                      const alvo = evento.currentTarget;
+                      const arquivo = alvo.files?.[0] ?? null;
+                      alvo.value = "";
+                      if (arquivo) {
+                        setRascunho({
+                          ...rascunho,
+                          modeloNovo: arquivo,
+                          tirarModelo: false,
+                        });
+                      }
+                    }}
+                  />
+                </div>
+              </>
+            ) : null}
+            <div className="documentos__campo">
+              <label className="documentos__nome" htmlFor={`${prefixo}-grupo`}>
+                Grupo
+              </label>
+              <Select
+                id={`${prefixo}-grupo`}
+                value={rascunho.grupo}
+                onChange={(e) =>
+                  setRascunho({
+                    ...rascunho,
+                    grupo: e.target.value as GrupoDocumento,
+                  })
+                }
+              >
+                {GRUPOS.map((g) => (
+                  <option key={g.grupo} value={g.grupo}>
+                    {g.titulo}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <fieldset className="documentos__campo documentos__vinculos-campo">
+              <legend className="documentos__nome">Vínculos</legend>
+              <div className="documentos__vinculos">
+                {VINCULOS.map((v) => (
+                  <label key={v}>
+                    <input
+                      type="checkbox"
+                      checked={rascunho.vinculos.includes(v)}
+                      onChange={(e) =>
+                        setRascunho({
+                          ...rascunho,
+                          vinculos: e.target.checked
+                            ? [...rascunho.vinculos, v]
+                            : rascunho.vinculos.filter((x) => x !== v),
+                        })
+                      }
+                    />
+                    {ROTULO_DO_TIPO_DE_VINCULO[v]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={
+                rascunho.grupo !== "se_tiver" && rascunho.obrigatorio
+              }
+              disabled={rascunho.grupo === "se_tiver"}
+              className="documentos__interruptor"
+              onClick={() =>
+                setRascunho({ ...rascunho, obrigatorio: !rascunho.obrigatorio })
+              }
+            >
+              <span className="documentos__identificacao">
+                <span className="documentos__nome">Obrigatório</span>
+                <span className="documentos__detalhe">
+                  {rascunho.grupo === "se_tiver"
+                    ? "No grupo “Se a pessoa tiver”, vale só quando se aplicar."
+                    : "Sem ele, o cadastro fica com pendência de documento."}
+                </span>
+              </span>
+              <span
+                className="documentos__interruptor-trilho"
+                aria-hidden="true"
+              />
+            </button>
+            <section
+              className="documentos__previa"
+              aria-label="Prévia na lista de documentos"
+            >
+              <span className="documentos__detalhe">Como aparece na lista</span>
+              {/* R5-06 — frente e verso: duas linhas, uma por lado, como na
+                lista de verdade. */}
+              {(rascunho.resposta !== "texto" && rascunho.frenteVerso
+                ? (["frente", "verso"] as const)
+                : [null]
+              ).map((lado) => (
+                <div key={lado ?? "unica"} className="documentos__previa-linha">
+                  <span className="documentos__identificacao">
+                    <span className="documentos__nome-linha">
+                      <span className="documentos__nome">
+                        {rotuloComLado(
+                          rascunho.nome.trim() || "Nome do documento",
+                          lado,
+                        )}
+                      </span>
+                      {/* R2-12, R4-04, R5-04 — com arquivo para baixar, o botão
+                        do modelo ao lado do nome, como na linha real. */}
+                      {temModeloNaPrevia ? (
+                        <span
+                          className="documentos__botao-icone documentos__botao-modelo documentos__previa-modelo"
+                          title="Baixar modelo"
+                          aria-hidden="true"
+                        >
+                          <IconeModeloDoDocumento tamanho={16} />
+                        </span>
+                      ) : null}
+                    </span>
+                    <span className="documentos__detalhe">
+                      {[
+                        rascunho.orientacao.trim(),
+                        rascunho.resposta === "texto"
+                          ? "Texto ou número"
+                          : listaDeFormatos(rascunho.formatos),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </span>
+                  <span className="documentos__previa-acoes" aria-hidden="true">
+                    {/* R4-04 — o visual do botão secundário da linha real. */}
+                    <span className="documentos__previa-acao">
+                      {rascunho.resposta === "texto" ? (
+                        "Preencher"
+                      ) : (
+                        <>
+                          <IconeEnviarArquivo />
+                          Enviar arquivo
+                        </>
+                      )}
+                    </span>
+                  </span>
+                </div>
+              ))}
+            </section>
+            {erro ? (
+              <p className="documentos__erro" role="alert">
+                {erro}
+              </p>
+            ) : null}
+          </div>
+        ) : falha ? (
+          <div className="documentos__secao">
+            <p className="documentos__erro" role="alert">
+              {falha}
+            </p>
+            <FormActions>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void carregar()}
+              >
+                Tentar de novo
+              </Button>
+            </FormActions>
+          </div>
+        ) : tipos === null ? (
+          <p className="documentos__texto" role="status">
+            Carregando tipos…
+          </p>
+        ) : tipos.length === 0 ? (
+          <p className="documentos__texto">
+            Nenhum tipo próprio ainda. Crie um para pedir um documento que não
+            está na lista do vínculo.
+          </p>
+        ) : (
+          <ul className="documentos__tipos" aria-label="Tipos da empresa">
+            {tipos.map((t) => (
+              <li key={t.id} className="documentos__tipo">
+                <span className="documentos__identificacao">
+                  <span className="documentos__nome-linha">
+                    <span className="documentos__nome">{t.nome}</span>
+                    {t.arquivado ? (
+                      <StatusBadge variant="neutral">Arquivado</StatusBadge>
+                    ) : null}
+                  </span>
+                  <span className="documentos__detalhe">
+                    {ROTULO_DO_GRUPO[t.grupo]} ·{" "}
+                    {t.grupo === "se_tiver"
+                      ? "Se aplicar"
+                      : t.obrigatorio
+                        ? "Obrigatório"
+                        : "Opcional"}{" "}
+                    ·{" "}
+                    {t.vinculos
+                      .map((v) => ROTULO_DO_TIPO_DE_VINCULO[v])
+                      .join(", ")}
+                  </span>
+                  <span className="documentos__detalhe">
+                    {resumoDaResposta(t)}
+                  </span>
+                </span>
+                <span className="documentos__barra-acoes">
+                  {t.arquivado ? null : (
+                    <Button
+                      type="button"
+                      variant="subtle"
+                      aria-label={`Editar ${t.nome}`}
+                      disabled={salvando}
+                      onClick={() => editar(t)}
+                    >
+                      Editar
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="subtle"
+                    aria-label={`${t.arquivado ? "Reativar" : "Arquivar"} ${t.nome}`}
+                    disabled={salvando}
+                    // Arquivar pede confirmação; reativar, não.
+                    onClick={() =>
+                      t.arquivado ? void arquivar(t) : setArquivando(t)
+                    }
+                  >
+                    {t.arquivado ? "Reativar" : "Arquivar"}
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Sheet>
+      {/* T217 (5ª revisão) — arquivar pede confirmação na janela padrão, com
+        o foco em Cancelar. */}
+      <Dialog
+        aberto={arquivando !== null}
+        titulo="Arquivar tipo de documento?"
+        destrutiva
+        papel="alertdialog"
+        icone={<IconeArquivar tamanho={20} />}
+        descricao={`${nomeDoArquivado.current} deixa de ser pedido nas listas de documentos. Os arquivos já enviados continuam na ficha, e o tipo pode ser reativado depois.`}
+        onFechar={() => setArquivando(null)}
+        rodape={
           <FormActions>
             <Button
               type="button"
               variant="secondary"
-              disabled={salvando}
-              onClick={() => (novoNoGrupo ? onFechar() : voltarParaLista())}
+              data-acao-segura
+              onClick={() => setArquivando(null)}
             >
               Cancelar
             </Button>
             <Button
               type="button"
               variant="primary"
-              disabled={salvando}
-              onClick={() => void salvar()}
-            >
-              {modo.tipo === "editar" ? "Salvar alterações" : "Adicionar tipo"}
-            </Button>
-          </FormActions>
-        ) : (
-          <FormActions>
-            <Button type="button" variant="secondary" onClick={onFechar}>
-              Fechar
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
               onClick={() => {
-                setErro(null);
-                setModo({ tipo: "novo" });
-                setRascunho(novoRascunho("empresa"));
+                const alvo = arquivando;
+                setArquivando(null);
+                if (alvo) void arquivar(alvo);
               }}
             >
-              <IconeMais />
-              Novo tipo
+              Arquivar
             </Button>
           </FormActions>
-        )
-      }
-    >
-      <p className="documentos__texto" role="status" aria-live="polite">
-        {aviso}
-      </p>
-      {noFormulario && rascunho ? (
-        <div className="documentos__formulario">
-          <div className="documentos__campo">
-            <label className="documentos__nome" htmlFor={`${prefixo}-nome`}>
-              Nome
-            </label>
-            <Input
-              id={`${prefixo}-nome`}
-              value={rascunho.nome}
-              maxLength={NOME_DO_TIPO_MAXIMO}
-              placeholder="Ex.: Certificado de treinamento"
-              aria-invalid={
-                erro && rascunho.nome.trim() === "" ? true : undefined
-              }
-              aria-describedby={`${prefixo}-sugestoes-ajuda`}
-              onChange={(e) =>
-                setRascunho({ ...rascunho, nome: e.target.value })
-              }
-            />
-            <span
-              className="documentos__detalhe"
-              id={`${prefixo}-sugestoes-ajuda`}
-            >
-              Digite para ver sugestões de documentos comuns.
-            </span>
-            {sugestoes.length > 0 ? (
-              <ul
-                className="documentos__sugestoes"
-                aria-label="Sugestões de documento"
-              >
-                {sugestoes.map((sugestao) => (
-                  <li key={sugestao.nome}>
-                    <button
-                      type="button"
-                      className="documentos__sugestao"
-                      onClick={() => usarSugestao(sugestao)}
-                    >
-                      <span className="documentos__nome">{sugestao.nome}</span>
-                      <span className="documentos__detalhe">
-                        {sugestao.resposta === "texto"
-                          ? "Texto ou número"
-                          : sugestao.frenteVerso
-                            ? "Arquivo, frente e verso"
-                            : "Arquivo"}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
-          <div className="documentos__campo">
-            <label
-              className="documentos__nome"
-              htmlFor={`${prefixo}-orientacao`}
-            >
-              Orientação para quem envia{" "}
-              <span className="documentos__detalhe">(opcional)</span>
-            </label>
-            <textarea
-              id={`${prefixo}-orientacao`}
-              value={rascunho.orientacao}
-              maxLength={ORIENTACAO_DO_TIPO_MAXIMO}
-              aria-describedby={`${prefixo}-contador`}
-              onChange={(e) =>
-                setRascunho({ ...rascunho, orientacao: e.target.value })
-              }
-            />
-            <span className="documentos__contador" id={`${prefixo}-contador`}>
-              {[...rascunho.orientacao].length} / {ORIENTACAO_DO_TIPO_MAXIMO}
-            </span>
-          </div>
-          <fieldset className="documentos__campo documentos__vinculos-campo">
-            <legend className="documentos__nome">Como a pessoa responde</legend>
-            <div className="documentos__respostas">
-              {(
-                [
-                  {
-                    valor: "arquivo",
-                    titulo: "Arquivo",
-                    texto: "Documento digitalizado ou foto",
-                  },
-                  {
-                    valor: "texto",
-                    titulo: "Texto ou número",
-                    texto: "Um dado curto, sem arquivo",
-                  },
-                ] as const
-              ).map((opcao) => (
-                <label
-                  key={opcao.valor}
-                  className="documentos__resposta"
-                  data-marcada={
-                    rascunho.resposta === opcao.valor ? "true" : "false"
-                  }
-                >
-                  <input
-                    type="radio"
-                    name={`${prefixo}-resposta`}
-                    value={opcao.valor}
-                    checked={rascunho.resposta === opcao.valor}
-                    onChange={() =>
-                      setRascunho({ ...rascunho, resposta: opcao.valor })
-                    }
-                  />
-                  <span className="documentos__identificacao">
-                    <span className="documentos__nome">{opcao.titulo}</span>
-                    <span className="documentos__detalhe">{opcao.texto}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          {rascunho.resposta === "arquivo" ? (
-            <>
-              <fieldset className="documentos__campo documentos__vinculos-campo">
-                <legend className="documentos__nome">
-                  Formatos aceitos{" "}
-                  <span className="documentos__detalhe">(até 10 MB)</span>
-                </legend>
-                <div className="documentos__formatos">
-                  {FORMATOS_DO_TIPO.map((formato) => (
-                    <label key={formato} className="documentos__formato">
-                      <input
-                        type="checkbox"
-                        checked={rascunho.formatos.includes(formato)}
-                        onChange={(e) =>
-                          setRascunho({
-                            ...rascunho,
-                            formatos: e.target.checked
-                              ? FORMATOS_DO_TIPO.filter(
-                                  (f) =>
-                                    f === formato ||
-                                    rascunho.formatos.includes(f),
-                                )
-                              : rascunho.formatos.filter((f) => f !== formato),
-                          })
-                        }
-                      />
-                      {listaDeFormatos([formato])}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <label className="documentos__opcao">
-                <input
-                  type="checkbox"
-                  checked={rascunho.frenteVerso}
-                  onChange={(e) =>
-                    setRascunho({ ...rascunho, frenteVerso: e.target.checked })
-                  }
-                />
-                <span className="documentos__identificacao">
-                  <span className="documentos__nome">Pedir frente e verso</span>
-                  <span className="documentos__detalhe">
-                    Um arquivo para cada lado do documento.
-                  </span>
-                </span>
-              </label>
-              <div className="documentos__campo">
-                <span className="documentos__nome" id={`${prefixo}-modelo`}>
-                  Arquivo para baixar{" "}
-                  <span className="documentos__detalhe">(opcional)</span>
-                </span>
-                <span className="documentos__detalhe">
-                  Um formulário ou termo para a pessoa preencher e devolver.
-                  PDF, DOC ou DOCX, até 10 MB.
-                </span>
-                {rascunho.modeloNovo ||
-                (rascunho.modeloAtual && !rascunho.tirarModelo) ? (
-                  <div className="documentos__modelo">
-                    <span
-                      className="documentos__arquivo-nome"
-                      title={
-                        rascunho.modeloNovo?.name ??
-                        rascunho.modeloAtual?.nomeArquivo ??
-                        ""
-                      }
-                    >
-                      {rascunho.modeloNovo?.name ??
-                        rascunho.modeloAtual?.nomeArquivo ??
-                        `Modelo em ${rascunho.modeloAtual?.formato.toUpperCase() ?? ""}`}
-                    </span>
-                    <span className="documentos__arquivo-tamanho">
-                      {tamanhoLegivel(
-                        rascunho.modeloNovo?.size ??
-                          rascunho.modeloAtual?.tamanhoBytes ??
-                          0,
-                      )}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="subtle"
-                      onClick={() => campoDoModelo.current?.click()}
-                    >
-                      Trocar
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="subtle"
-                      onClick={() =>
-                        setRascunho({
-                          ...rascunho,
-                          modeloNovo: null,
-                          tirarModelo: true,
-                        })
-                      }
-                    >
-                      Tirar
-                    </Button>
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    aria-describedby={`${prefixo}-modelo`}
-                    onClick={() => campoDoModelo.current?.click()}
-                  >
-                    <IconeEnviarArquivo />
-                    Anexar arquivo para baixar
-                  </Button>
-                )}
-                <input
-                  ref={campoDoModelo}
-                  type="file"
-                  className="documentos__campo-oculto"
-                  accept={ACEITA_NO_MODELO}
-                  aria-label="Arquivo para baixar"
-                  onChange={(evento) => {
-                    const alvo = evento.currentTarget;
-                    const arquivo = alvo.files?.[0] ?? null;
-                    alvo.value = "";
-                    if (arquivo) {
-                      setRascunho({
-                        ...rascunho,
-                        modeloNovo: arquivo,
-                        tirarModelo: false,
-                      });
-                    }
-                  }}
-                />
-              </div>
-            </>
-          ) : null}
-          <div className="documentos__campo">
-            <label className="documentos__nome" htmlFor={`${prefixo}-grupo`}>
-              Grupo
-            </label>
-            <Select
-              id={`${prefixo}-grupo`}
-              value={rascunho.grupo}
-              onChange={(e) =>
-                setRascunho({
-                  ...rascunho,
-                  grupo: e.target.value as GrupoDocumento,
-                })
-              }
-            >
-              {GRUPOS.map((g) => (
-                <option key={g.grupo} value={g.grupo}>
-                  {g.titulo}
-                </option>
-              ))}
-            </Select>
-          </div>
-          <fieldset className="documentos__campo documentos__vinculos-campo">
-            <legend className="documentos__nome">Vínculos</legend>
-            <div className="documentos__vinculos">
-              {VINCULOS.map((v) => (
-                <label key={v}>
-                  <input
-                    type="checkbox"
-                    checked={rascunho.vinculos.includes(v)}
-                    onChange={(e) =>
-                      setRascunho({
-                        ...rascunho,
-                        vinculos: e.target.checked
-                          ? [...rascunho.vinculos, v]
-                          : rascunho.vinculos.filter((x) => x !== v),
-                      })
-                    }
-                  />
-                  {ROTULO_DO_TIPO_DE_VINCULO[v]}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={rascunho.grupo !== "se_tiver" && rascunho.obrigatorio}
-            disabled={rascunho.grupo === "se_tiver"}
-            className="documentos__interruptor"
-            onClick={() =>
-              setRascunho({ ...rascunho, obrigatorio: !rascunho.obrigatorio })
-            }
-          >
-            <span className="documentos__identificacao">
-              <span className="documentos__nome">Obrigatório</span>
-              <span className="documentos__detalhe">
-                {rascunho.grupo === "se_tiver"
-                  ? "No grupo “Se a pessoa tiver”, vale só quando se aplicar."
-                  : "Sem ele, o cadastro fica com pendência de documento."}
-              </span>
-            </span>
-            <span
-              className="documentos__interruptor-trilho"
-              aria-hidden="true"
-            />
-          </button>
-          <section
-            className="documentos__previa"
-            aria-label="Prévia na lista de documentos"
-          >
-            <span className="documentos__detalhe">Como aparece na lista</span>
-            <div className="documentos__previa-linha">
-              <span className="documentos__identificacao">
-                <span className="documentos__nome-linha">
-                  <span className="documentos__nome">
-                    {rascunho.nome.trim() || "Nome do documento"}
-                  </span>
-                  {/* R2-12, R4-04 — com arquivo para baixar, o botão de ícone
-                      ao lado do nome, como na linha real. */}
-                  {temModeloNaPrevia ? (
-                    <span
-                      className="documentos__botao-icone documentos__previa-modelo"
-                      title="Baixar modelo"
-                      aria-hidden="true"
-                    >
-                      <IconeBaixarArquivo />
-                    </span>
-                  ) : null}
-                </span>
-                <span className="documentos__detalhe">
-                  {[
-                    rascunho.orientacao.trim(),
-                    rascunho.resposta === "texto"
-                      ? "Texto ou número"
-                      : `${listaDeFormatos(rascunho.formatos)}${
-                          rascunho.frenteVerso ? " · frente e verso" : ""
-                        }`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </span>
-              <span className="documentos__previa-acoes" aria-hidden="true">
-                {/* R4-04 — o visual do botão secundário da linha real. */}
-                <span className="documentos__previa-acao">
-                  {rascunho.resposta === "texto" ? (
-                    "Preencher"
-                  ) : (
-                    <>
-                      <IconeEnviarArquivo />
-                      Enviar arquivo
-                    </>
-                  )}
-                </span>
-              </span>
-            </div>
-          </section>
-          {erro ? (
-            <p className="documentos__erro" role="alert">
-              {erro}
-            </p>
-          ) : null}
-        </div>
-      ) : falha ? (
-        <div className="documentos__secao">
-          <p className="documentos__erro" role="alert">
-            {falha}
-          </p>
-          <FormActions>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => void carregar()}
-            >
-              Tentar de novo
-            </Button>
-          </FormActions>
-        </div>
-      ) : tipos === null ? (
-        <p className="documentos__texto" role="status">
-          Carregando tipos…
-        </p>
-      ) : tipos.length === 0 ? (
-        <p className="documentos__texto">
-          Nenhum tipo próprio ainda. Crie um para pedir um documento que não
-          está na lista do vínculo.
-        </p>
-      ) : (
-        <ul className="documentos__tipos" aria-label="Tipos da empresa">
-          {tipos.map((t) => (
-            <li key={t.id} className="documentos__tipo">
-              <span className="documentos__identificacao">
-                <span className="documentos__nome-linha">
-                  <span className="documentos__nome">{t.nome}</span>
-                  {t.arquivado ? (
-                    <StatusBadge variant="neutral">Arquivado</StatusBadge>
-                  ) : null}
-                </span>
-                <span className="documentos__detalhe">
-                  {ROTULO_DO_GRUPO[t.grupo]} ·{" "}
-                  {t.grupo === "se_tiver"
-                    ? "Se aplicar"
-                    : t.obrigatorio
-                      ? "Obrigatório"
-                      : "Opcional"}{" "}
-                  ·{" "}
-                  {t.vinculos
-                    .map((v) => ROTULO_DO_TIPO_DE_VINCULO[v])
-                    .join(", ")}
-                </span>
-                <span className="documentos__detalhe">
-                  {resumoDaResposta(t)}
-                </span>
-              </span>
-              <span className="documentos__barra-acoes">
-                {t.arquivado ? null : (
-                  <Button
-                    type="button"
-                    variant="subtle"
-                    aria-label={`Editar ${t.nome}`}
-                    disabled={salvando}
-                    onClick={() => editar(t)}
-                  >
-                    Editar
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="subtle"
-                  aria-label={`${t.arquivado ? "Reativar" : "Arquivar"} ${t.nome}`}
-                  disabled={salvando}
-                  onClick={() => void arquivar(t)}
-                >
-                  {t.arquivado ? "Reativar" : "Arquivar"}
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Sheet>
+        }
+      >
+        {null}
+      </Dialog>
+    </>
   );
 }
