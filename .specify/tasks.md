@@ -3652,12 +3652,20 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         de terceiros com licença, IA, evolução entre pesquisas e banco de perguntas.
 
 114.  **T217 - Documentos da ficha (revisão completa)**
-      - **Estado:** em andamento na branch `codex/t217-documentos`, a partir do squash da T216 em
-        `main` (`41a586c`, PR #208). Sem PR.
+      - **Estado:** **integrada** em `main` pela PR #209 (squash `606b82a`, 29/11/2026), com a CI
+        de push 3/3 verde (run 46267854241).
       - **Objetivo:** revisar e completar a aba Documentos da ficha do colaborador (T213):
         funcionalidades, regras de negócio, estados e mensagens, conferidos com cenários reais,
         conforme o [documento de decisão](../docs/decisions/t217-documentos-ficha.md).
       - **Fora de escopo:** envio de e-mail, assinatura eletrônica, OCR e leitura automática.
+
+115.  **T218 - Desenvolvimento da ficha**
+      - **Estado:** em andamento na branch `codex/t218-desenvolvimento`, a partir do squash da T217
+        em `main` (`606b82a`, PR #209). Sem PR.
+      - **Objetivo:** implementar a aba Desenvolvimento da ficha do colaborador igual à referência
+        em funcionalidades, regras, estados e interface, conferida com cenários reais, conforme o
+        [documento de decisão](../docs/decisions/t218-desenvolvimento-ficha.md).
+      - **Fora de escopo:** envio de e-mail e IA.
 
 ## Regra obrigatória para as próximas tarefas
 
