@@ -81,7 +81,7 @@ describe("EtapaDocumentos (T213) — foco depois de cada ação (teclado)", () =
     await waitFor(() =>
       expect(
         within(linhaDe("RG")).getByRole("button", {
-          name: "Ver o arquivo de RG",
+          name: "Ver RG",
         }),
       ).toHaveFocus(),
     );
@@ -90,8 +90,8 @@ describe("EtapaDocumentos (T213) — foco depois de cada ação (teclado)", () =
   it("arquivo recusado no navegador: o foco fica no Enviar arquivo, com o motivo na linha", async () => {
     render(<Etapa />);
     escolher("RG", new File(["x"], "rg.heic", { type: "image/heic" }));
-    expect(within(linhaDe("RG")).getByRole("alert")).toHaveTextContent(
-      "Use um arquivo PDF, JPG ou PNG.",
+    expect(await within(linhaDe("RG")).findByRole("alert")).toHaveTextContent(
+      "Envie o arquivo em PDF, DOC, DOCX, JPG, PNG ou WebP.",
     );
     await waitFor(() =>
       expect(
@@ -121,9 +121,12 @@ describe("EtapaDocumentos (T213) — foco depois de cada ação (teclado)", () =
   it("menu aberto logo depois de escolher: o foco adiado não fecha o menu (Remover arquivo funciona)", async () => {
     render(<Etapa />);
     escolher("RG", PDF());
-    // Sem esperar: o menu abre antes de o foco adiado acontecer.
+    // Sem esperar o foco: o menu abre assim que a linha ganha o arquivo
+    // (R3-02: depois da leitura do conteúdo), antes do foco adiado.
     abrirMenu(
-      within(linhaDe("RG")).getByRole("button", { name: "Mais ações: RG" }),
+      await within(linhaDe("RG")).findByRole("button", {
+        name: "Mais ações: RG",
+      }),
     );
     fireEvent.click(
       await screen.findByRole("menuitem", { name: "Remover arquivo" }),
@@ -151,19 +154,19 @@ describe("EtapaDocumentos (T213) — foco depois de cada ação (teclado)", () =
       "RG",
       new File(["%PDF-1.4 %%EOF"], "rg-novo.pdf", { type: "application/pdf" }),
     );
-    expect(linhaDe("RG")).toHaveTextContent("rg-novo.pdf");
+    await waitFor(() => expect(linhaDe("RG")).toHaveTextContent("rg-novo.pdf"));
     await waitFor(() =>
       expect(
         within(linhaDe("RG")).getByRole("button", {
-          name: "Ver o arquivo de RG",
+          name: "Ver RG",
         }),
       ).toHaveFocus(),
     );
   });
 
-  it("tirar um Outro da lista: a linha sai e o foco vai ao campo Novo documento", async () => {
+  it("tirar um Outro da lista: a linha sai e o foco vai ao campo Nome do documento", async () => {
     render(<Etapa />);
-    fireEvent.change(screen.getByLabelText("Novo documento"), {
+    fireEvent.change(screen.getByLabelText("Nome do documento"), {
       target: { value: "Contrato sintético" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
@@ -174,7 +177,7 @@ describe("EtapaDocumentos (T213) — foco depois de cada ação (teclado)", () =
     );
     expect(screen.queryByText("Contrato sintético")).toBeNull();
     await waitFor(() =>
-      expect(screen.getByLabelText("Novo documento")).toHaveFocus(),
+      expect(screen.getByLabelText("Nome do documento")).toHaveFocus(),
     );
   });
 });

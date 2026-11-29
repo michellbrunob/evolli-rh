@@ -13,6 +13,7 @@ import {
   enviarAdmissao,
   enviarFotoColaborador,
   listarColaboradores,
+  obterModeloDoTipo,
 } from "./colaboradoresClient";
 
 const VAZIA = {
@@ -445,5 +446,43 @@ describe("T209 — enviarFotoColaborador", () => {
     ).catch((e: unknown) => e);
     expect(erro).toBeInstanceOf(ApiError);
     expect((erro as ApiError).codigo).toBe("foto_pequena");
+  });
+});
+
+describe("obterModeloDoTipo (T217, R2-08) — o nome do download", () => {
+  const resposta = (disposicao: string | null) =>
+    ({
+      ok: true,
+      status: 200,
+      headers: new Headers(
+        disposicao ? { "content-disposition": disposicao } : {},
+      ),
+      blob: async () => new Blob(["%PDF-1.4"], { type: "application/pdf" }),
+    }) as unknown as Response;
+
+  it("usa o nome original (filename*, UTF-8) quando o servidor manda", async () => {
+    fetchMock.mockResolvedValue(
+      resposta(
+        "attachment; filename=\"modelo.pdf\"; filename*=UTF-8''Formul%C3%A1rio%20de%20ades%C3%A3o.pdf",
+      ),
+    );
+    const { nome } = await obterModeloDoTipo("t1");
+    expect(nome).toBe("Formulário de adesão.pdf");
+  });
+
+  it("sem o original, fica o nome neutro", async () => {
+    fetchMock.mockResolvedValue(resposta('attachment; filename="modelo.pdf"'));
+    expect((await obterModeloDoTipo("t1")).nome).toBe("modelo.pdf");
+  });
+
+  it("original malformado cai no neutro; sem cabeçalho, 'modelo'", async () => {
+    fetchMock.mockResolvedValue(
+      resposta(
+        "attachment; filename=\"modelo.pdf\"; filename*=UTF-8''%E0%A4%A",
+      ),
+    );
+    expect((await obterModeloDoTipo("t1")).nome).toBe("modelo.pdf");
+    fetchMock.mockResolvedValue(resposta(null));
+    expect((await obterModeloDoTipo("t1")).nome).toBe("modelo");
   });
 });

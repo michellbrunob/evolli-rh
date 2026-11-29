@@ -174,9 +174,9 @@ export class GestorConsultaService {
         vinculoId: e.vinculoId,
         inicio: comoDiaIso(e.vigenciaInicio) as string,
         fim: comoDiaIso(e.vigenciaFim),
-        encerradaEm: e.encerradaEm
-          ? e.encerradaEm.toISOString().slice(0, 10)
-          : null,
+        // Dia civil de Brasília, como `hoje()`: em UTC, das 21h às 24h a
+        // revogação cairia "amanhã" e a exceção valeria por até 3 horas.
+        encerradaEm: e.encerradaEm ? dataLocalDe(e.encerradaEm) : null,
       })),
       dataReferencia,
     );

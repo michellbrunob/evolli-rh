@@ -3644,14 +3644,15 @@ describe("T195 — quatro etapas: voltar, revisitar e não saltar", () => {
 });
 
 describe("T195 — revisão e conclusão", () => {
-  it("T213 — a etapa 4 é Documentos: cinco principais Pendente, Outros documentos, nada obrigatório", async () => {
+  it("T213/T217 — a etapa 4 é Documentos: sem a lista do vínculo, os cinco principais Pendente, Outros documentos, nada bloqueia", async () => {
     montar();
     await aguardarEmpresa();
     await ateARevisao();
     expect(tituloDaEtapa()).toHaveTextContent(/Documentos$/);
-    const principais = screen
-      .getByRole("heading", { level: 3, name: "Documentos obrigatórios" })
-      .closest("section")!;
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Documentos do vínculo" }),
+    ).toBeInTheDocument();
+    const principais = screen.getByRole("list", { name: "Exigidos por lei" });
     for (const nome of [
       "RG",
       "CPF",
@@ -3666,7 +3667,12 @@ describe("T195 — revisão e conclusão", () => {
       ).toBeInTheDocument();
     }
     expect(within(principais).getAllByText("Pendente")).toHaveLength(5);
-    expect(principais).toHaveTextContent("0 de 5 enviados.");
+    expect(
+      screen.getByText(
+        // Observação da 3ª revisão: a frase do envio fica só no cabeçalho.
+        "0 de 5 obrigatórios escolhidos.",
+      ),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { level: 3, name: "Outros documentos" }),
     ).toBeInTheDocument();
@@ -5743,10 +5749,25 @@ describe("T209 — etapa 1: dados básicos", () => {
 describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
   const pdf = (nome = "rg-sintetico.pdf") =>
     new File(["%PDF-1.4 sintetico %%EOF"], nome, { type: "application/pdf" });
-  const escolherDocumento = (nome: string, arquivo: File) =>
+  /**
+   * R3-02 — o conteúdo é lido ao escolher (assíncrono): espera a linha
+   * mostrar o arquivo ou a recusa.
+   */
+  const escolherDocumento = async (nome: string, arquivo: File) => {
     fireEvent.change(screen.getByLabelText(`Arquivo de ${nome}`), {
       target: { files: [arquivo] },
     });
+    await waitFor(() => {
+      const linha = screen
+        .getAllByText(nome, { selector: ".documentos__nome" })
+        .at(-1)!
+        .closest("li")!;
+      expect(
+        linha.textContent!.includes(arquivo.name) ||
+          within(linha).queryByRole("alert") !== null,
+      ).toBe(true);
+    });
+  };
   const abrirMenu = (botao: HTMLElement) =>
     fireEvent.pointerDown(botao, {
       button: 0,
@@ -5791,33 +5812,33 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
     montar();
     await aguardarEmpresa();
     await ateARevisao();
-    escolherDocumento("RG", pdf());
+    await escolherDocumento("RG", pdf());
     const linha = linhaDe("RG");
     expect(linha).toHaveTextContent("rg-sintetico.pdf");
     expect(linha).toHaveTextContent("1 KB");
     expect(
-      within(linha).getByRole("button", { name: "Ver o arquivo de RG" }),
+      within(linha).getByRole("button", { name: "Ver RG" }),
     ).toBeInTheDocument();
     expect(
       within(linha).getByRole("button", { name: "Mais ações: RG" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("1 de 5 enviados.")).toBeInTheDocument();
+    expect(
+      screen.getByText(/^1 de 5 obrigatórios escolhidos\./),
+    ).toBeInTheDocument();
     expect(enviarDocumentoDoColaborador).not.toHaveBeenCalled();
   });
 
-  it("arquivo fora de PDF, JPG ou PNG é recusado ali mesmo e a linha segue Pendente", async () => {
+  it("arquivo fora dos formatos aceitos é recusado ali mesmo e a linha segue Pendente", async () => {
     montar();
     await aguardarEmpresa();
     await ateARevisao();
-    escolherDocumento(
+    await escolherDocumento(
       "CPF",
-      new File(["x"], "cpf.docx", {
-        type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      }),
+      new File(["x"], "cpf.heic", { type: "image/heic" }),
     );
     const linha = linhaDe("CPF");
     expect(within(linha).getByRole("alert")).toHaveTextContent(
-      "Use um arquivo PDF, JPG ou PNG.",
+      "Envie o arquivo em PDF, DOC, DOCX, JPG, PNG ou WebP.",
     );
     expect(linha).toHaveTextContent("Pendente");
   });
@@ -5826,7 +5847,7 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
     montar();
     await aguardarEmpresa();
     await ateARevisao();
-    escolherDocumento("RG", pdf());
+    await escolherDocumento("RG", pdf());
     abrirMenu(
       within(linhaDe("RG")).getByRole("button", { name: "Mais ações: RG" }),
     );
@@ -5834,7 +5855,9 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
       await screen.findByRole("menuitem", { name: "Remover arquivo" }),
     );
     await waitFor(() => expect(linhaDe("RG")).toHaveTextContent("Pendente"));
-    expect(screen.getByText("0 de 5 enviados.")).toBeInTheDocument();
+    expect(
+      screen.getByText(/^0 de 5 obrigatórios escolhidos\./),
+    ).toBeInTheDocument();
   });
 
   it("proteção de saída: arquivo escolhido conta como edição pendente", async () => {
@@ -5860,7 +5883,7 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
       expect(registro.obter().pendentes).not.toContain("Nova admissão"),
     );
     // …e o arquivo escolhido (que nunca vai ao rascunho) passa a ser uma.
-    escolherDocumento("Comprovante de endereço", pdf("comprovante.pdf"));
+    await escolherDocumento("Comprovante de endereço", pdf("comprovante.pdf"));
     await waitFor(() =>
       expect(registro.obter().pendentes).toContain("Nova admissão"),
     );
@@ -5874,7 +5897,7 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
     await aguardarEmpresa();
     await ateARevisao();
     const arquivo = pdf();
-    escolherDocumento("RG", arquivo);
+    await escolherDocumento("RG", arquivo);
     await cadastrar();
     await waitFor(() =>
       expect(enviarDocumentoDoColaborador).toHaveBeenCalledTimes(1),
@@ -5903,7 +5926,7 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
     montar();
     await aguardarEmpresa();
     await ateARevisao();
-    escolherDocumento("RG", pdf());
+    await escolherDocumento("RG", pdf());
     await cadastrar();
     const tentar = await screen.findByRole("button", {
       name: "Tentar de novo o envio de RG",
@@ -5928,7 +5951,7 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
     [
       "formato",
       recusa(422, { codigo: "documento_formato_invalido" }),
-      /não é um PDF, JPG ou PNG válido/,
+      /não corresponde a um PDF, DOC, DOCX, JPG, PNG ou WebP/,
     ],
     [
       "conteúdo corrompido",
@@ -5944,7 +5967,7 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
       montar();
       await aguardarEmpresa();
       await ateARevisao();
-      escolherDocumento("RG", pdf());
+      await escolherDocumento("RG", pdf());
       await cadastrar();
       await waitFor(() =>
         expect(screen.getByText(mensagem)).toBeInTheDocument(),
@@ -5965,7 +5988,7 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
     montar();
     await aguardarEmpresa();
     await ateARevisao();
-    escolherDocumento("RG", pdf());
+    await escolherDocumento("RG", pdf());
     await cadastrar();
     const detalhe = await screen.findByText(/antivírus recusou este arquivo/);
     expect(detalhe.closest("li")!).toHaveTextContent("Reprovado");
@@ -5991,7 +6014,7 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
     );
     await aguardarEmpresa();
     await ateARevisao();
-    escolherDocumento("RG", pdf());
+    await escolherDocumento("RG", pdf());
     await cadastrar();
     const outra = screen.getByRole("button", {
       name: "Registrar outra admissão",
@@ -6013,6 +6036,117 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
     expect(
       screen.queryByRole("heading", { level: 3, name: "Documentos" }),
     ).toBeNull();
+  });
+
+  // T217 — 3ª revisão lado a lado (R3-02 e observações).
+  it("R3-02: arquivo com conteúdo falso é recusado NA HORA, sem esperar o Confirmar cadastro", async () => {
+    montar();
+    await aguardarEmpresa();
+    await ateARevisao();
+    await escolherDocumento(
+      "RG",
+      new File(["texto fictício, não é PDF"], "rg.pdf", {
+        type: "application/pdf",
+      }),
+    );
+    const linha = linhaDe("RG");
+    expect(await within(linha).findByRole("alert")).toHaveTextContent(
+      "O conteúdo do arquivo não corresponde a um PDF, DOC, DOCX, JPG, PNG ou WebP. Escolha outro arquivo.",
+    );
+    expect(linha).toHaveTextContent("Pendente");
+    expect(linha).not.toHaveTextContent("rg.pdf");
+    expect(
+      screen.getByText(/^0 de 5 obrigatórios escolhidos\./),
+    ).toBeInTheDocument();
+  });
+
+  it("observação: a frase de que os arquivos sobem ao concluir aparece uma vez só", async () => {
+    montar();
+    await aguardarEmpresa();
+    await ateARevisao();
+    expect(
+      screen.getAllByText(/sobem quando o cadastro for concluído/),
+    ).toHaveLength(1);
+  });
+
+  it("observação: a confirmação diz quantos documentos serão enviados", async () => {
+    montar();
+    await aguardarEmpresa();
+    await ateARevisao();
+    await escolherDocumento("RG", pdf());
+    await escolherDocumento("CPF", pdf("cpf-sintetico.pdf"));
+    await waitFor(() =>
+      expect(
+        screen.getByText(/^2 de 5 obrigatórios escolhidos\./),
+      ).toBeInTheDocument(),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cadastrar colaborador" }),
+    );
+    const dialogo = await screen.findByRole("dialog", {
+      name: "Confirmar cadastro de colaborador?",
+    });
+    expect(within(dialogo).getByText("Documentos")).toBeInTheDocument();
+    expect(dialogo).toHaveTextContent(
+      "2 documentos, enviados logo depois do cadastro",
+    );
+  });
+
+  it("observação: arquivo tirado antes de confirmar não entra na contagem da confirmação", async () => {
+    montar();
+    await aguardarEmpresa();
+    await ateARevisao();
+    await escolherDocumento("RG", pdf());
+    abrirMenu(
+      within(linhaDe("RG")).getByRole("button", { name: "Mais ações: RG" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Remover arquivo" }),
+    );
+    await waitFor(() => expect(linhaDe("RG")).toHaveTextContent("Pendente"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cadastrar colaborador" }),
+    );
+    const dialogo = await screen.findByRole("dialog", {
+      name: "Confirmar cadastro de colaborador?",
+    });
+    expect(dialogo).toHaveTextContent("Nenhum documento escolhido");
+  });
+
+  it("observação: sem arquivo, a confirmação diz que nenhum documento será enviado; com um, no singular", async () => {
+    montar();
+    await aguardarEmpresa();
+    await ateARevisao();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cadastrar colaborador" }),
+    );
+    let dialogo = await screen.findByRole("dialog", {
+      name: "Confirmar cadastro de colaborador?",
+    });
+    expect(dialogo).toHaveTextContent("Nenhum documento escolhido");
+    fireEvent.click(
+      within(dialogo).getByRole("button", { name: "Voltar e revisar" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", {
+          name: "Confirmar cadastro de colaborador?",
+        }),
+      ).toBeNull(),
+    );
+    await escolherDocumento("RG", pdf());
+    await waitFor(() =>
+      expect(linhaDe("RG")).toHaveTextContent("rg-sintetico.pdf"),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Cadastrar colaborador" }),
+    );
+    dialogo = await screen.findByRole("dialog", {
+      name: "Confirmar cadastro de colaborador?",
+    });
+    expect(dialogo).toHaveTextContent(
+      "1 documento, enviado logo depois do cadastro",
+    );
   });
 });
 

@@ -6,6 +6,8 @@
  *
  * Por cima do Radix, o comportamento do Evolli:
  *  - foco inicial no TÍTULO (não no primeiro campo): quem abre ouve o nome;
+ *    na confirmação destrutiva (`destrutiva`), na ação segura do rodapé
+ *    (o botão com `data-acao-segura`, ex.: Cancelar) — T217 (R2-15);
  *  - guarda de alterações: com `alterado`, Escape, fundo, "Fechar" e qualquer
  *    "Cancelar" de dentro (`usePedirFechamentoJanela`) pedem confirmação na
  *    própria janela; com `bloqueado` (envio em andamento), nada fecha;
@@ -68,6 +70,17 @@ export interface JanelaProps {
    * ele, ou vazio, o título.
    */
   readonly focoInicialRef?: { readonly current: HTMLElement | null };
+  /**
+   * T217 (R2-15) — confirmação destrutiva (remover, excluir, desativar): sem
+   * `focoInicialRef`, o foco inicial vai à ação segura do rodapé (o botão com
+   * `data-acao-segura`, ex.: Cancelar), nunca à ação que destrói.
+   */
+  readonly destrutiva?: boolean;
+  /**
+   * T217 (4ª revisão) — o papel da janela: `alertdialog` na confirmação que
+   * pede atenção (ex.: remover documento); padrão `dialog`.
+   */
+  readonly papel?: "dialog" | "alertdialog";
 }
 
 function Janela({
@@ -85,8 +98,11 @@ function Janela({
   children,
   className,
   focoInicialRef,
+  destrutiva = false,
+  papel = "dialog",
 }: JanelaProps & { readonly lado: "centro" | "direita" }) {
   const tituloRef = useRef<HTMLHeadingElement | null>(null);
+  const rodapeRef = useRef<HTMLElement | null>(null);
   const confirmacaoRef = useRef<HTMLDivElement | null>(null);
   const focoAntesRef = useRef<HTMLElement | null>(null);
   /** Quem tinha o foco ao abrir: recebe o foco de volta ao fechar. */
@@ -139,6 +155,7 @@ function Janela({
         <RadixDialog.Overlay className="ev-janela__fundo ev:fixed ev:inset-0 ev:z-[100] ev:bg-[var(--veu)]" />
         <RadixDialog.Content
           data-lado={lado}
+          role={papel}
           aria-modal="true"
           className={cn(
             "ev-janela ev:fixed ev:z-[100] ev:flex ev:flex-col ev:bg-[var(--surface-canvas)] ev:outline-none",
@@ -157,7 +174,12 @@ function Janela({
               ativo instanceof HTMLElement && ativo !== document.body
                 ? ativo
                 : null;
-            (focoInicialRef?.current ?? tituloRef.current)?.focus({
+            const segura = destrutiva
+              ? rodapeRef.current?.querySelector<HTMLElement>(
+                  "[data-acao-segura]",
+                )
+              : null;
+            (focoInicialRef?.current ?? segura ?? tituloRef.current)?.focus({
               preventScroll: true,
             });
           }}
@@ -253,7 +275,10 @@ function Janela({
               {children}
             </div>
             {rodape ? (
-              <footer className="ev-janela__rodape ev:flex ev:flex-wrap ev:justify-end ev:gap-2 ev:border-t-[length:var(--borda-espessura)] ev:border-[var(--divisor-cor)] ev:px-[var(--space-lg)] ev:py-[var(--space-md)]">
+              <footer
+                ref={rodapeRef}
+                className="ev-janela__rodape ev:flex ev:flex-wrap ev:justify-end ev:gap-2 ev:border-t-[length:var(--borda-espessura)] ev:border-[var(--divisor-cor)] ev:px-[var(--space-lg)] ev:py-[var(--space-md)]"
+              >
                 {rodape}
               </footer>
             ) : null}

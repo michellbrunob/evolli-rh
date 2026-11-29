@@ -845,6 +845,12 @@ describe("T215 — aba Férias e ausências da ficha", () => {
       return screen.findByRole("dialog", { name: "Excluir esta ausência?" });
     };
     let janela = await abrir();
+    // T217 (R2-15) — confirmação destrutiva abre com o foco em Cancelar.
+    await waitFor(() =>
+      expect(
+        within(janela).getByRole("button", { name: "Cancelar" }),
+      ).toHaveFocus(),
+    );
     expect(
       within(janela).getByText(
         "As férias de Ana Teste Lima (07/12 – 26/12/2026) serão removidas do histórico e do calendário. Essa ação não pode ser desfeita.",

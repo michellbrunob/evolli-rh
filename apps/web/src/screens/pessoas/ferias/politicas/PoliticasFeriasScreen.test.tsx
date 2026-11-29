@@ -230,6 +230,12 @@ describe("PoliticasFeriasScreen (T215) — lista", () => {
     expect(janela).toHaveTextContent(
       "1 pessoa fica sem política de férias, e os pedidos novos não passam mais por estas regras. Nada é apagado: dá para reativar depois.",
     );
+    // T217 (R2-15) — confirmação destrutiva abre com o foco em Cancelar.
+    await waitFor(() =>
+      expect(
+        within(janela).getByRole("button", { name: "Cancelar" }),
+      ).toHaveFocus(),
+    );
     await act(async () => {
       fireEvent.click(
         within(janela).getByRole("button", { name: "Desativar" }),

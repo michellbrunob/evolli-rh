@@ -156,6 +156,14 @@ export const AUDIT_ACTIONS = [
   "pessoas_documento_colaborador_reprovado",
   "pessoas_documento_colaborador_nao_verificado",
   "pessoas_documento_colaborador_baixado",
+  // T217 — revisão do documento e tipos próprios da empresa.
+  "pessoas_documento_colaborador_revisao_aprovada",
+  "pessoas_documento_colaborador_revisao_reprovada",
+  "pessoas_documento_colaborador_correcao_pedida",
+  "pessoas_tipo_documento_personalizado_criado",
+  "pessoas_tipo_documento_personalizado_alterado",
+  "pessoas_tipo_documento_personalizado_arquivado",
+  "pessoas_tipo_documento_personalizado_reativado",
   "pessoas_vinculo_criado",
   "pessoas_vinculo_ativado",
   "pessoas_vinculo_encerrado",
@@ -360,6 +368,9 @@ export type AuditResource =
   // T213 — documento do colaborador com arquivo: o `resourceId` e o id do
   // DOCUMENTO. Nunca nome, categoria, tamanho, hash ou chave do objeto.
   | "documento_colaborador"
+  // T217 — tipo de documento próprio da empresa: o `resourceId` é o id do
+  // TIPO. Nunca o nome ou a orientação.
+  | "tipo_documento_personalizado"
   // T215 — contrato do vinculo (edicao do colaborador): o `resourceId` e o
   // id do VINCULO. Nunca salario, nivel, registro ou qualquer valor.
   | "contrato_vinculo"

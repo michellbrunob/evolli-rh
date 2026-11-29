@@ -44,6 +44,7 @@ import {
   buscarColaborador,
   enviarFotoColaborador,
   listarDocumentosDoColaborador,
+  listarDocumentosEsperados,
   listarVinculosDoColaborador,
   retificarColaborador,
 } from "../../../api/colaboradoresClient";
@@ -115,10 +116,7 @@ import {
   mascararCpf,
 } from "../NovaAdmissaoScreen";
 import { ArquivosDoColaborador } from "../documentos/ArquivosDoColaborador";
-import {
-  CATEGORIAS_PRINCIPAIS,
-  principaisEnviados,
-} from "../documentos/documentosDoColaborador";
+import { pendenciasDaLista } from "../documentos/documentosEsperados";
 import { MENSAGEM_CPF_EM_USO, useCpfEmUso } from "../useCpfEmUso";
 import {
   type CampoProfissional,
@@ -355,7 +353,8 @@ export function EditarColaboradorScreen({
   const [salvando, setSalvando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
-  // Como a referência: ponto em "Documentos" enquanto faltar obrigatório.
+  // Como a referência: ponto em "Documentos" enquanto faltar obrigatório
+  // (T217 — os obrigatórios da lista do vínculo do colaborador).
   const [docsPendentes, setDocsPendentes] = useState(false);
   const [fotoEnviando, setFotoEnviando] = useState(false);
   const [falhaDaFoto, setFalhaDaFoto] = useState<string | null>(null);
@@ -408,11 +407,12 @@ export function EditarColaboradorScreen({
     let ativo = true;
     void (async () => {
       try {
-        const docs = await listarDocumentosDoColaborador(colaboradorId);
-        if (ativo && Array.isArray(docs)) {
-          setDocsPendentes(
-            principaisEnviados(docs) < CATEGORIAS_PRINCIPAIS.length,
-          );
+        const [docs, esperados] = await Promise.all([
+          listarDocumentosDoColaborador(colaboradorId),
+          listarDocumentosEsperados(colaboradorId),
+        ]);
+        if (ativo && Array.isArray(docs) && Array.isArray(esperados?.itens)) {
+          setDocsPendentes(pendenciasDaLista(esperados.itens, docs) > 0);
         }
       } catch {
         // Sem a lista, o menu fica sem o ponto.
@@ -1107,7 +1107,7 @@ export function EditarColaboradorScreen({
             ))}
           </ul>
           <span id={id("docs-pendentes")} className="sr-only">
-            Documentos obrigatórios pendentes
+            Documentos principais pendentes
           </span>
         </nav>
 
@@ -1538,10 +1538,8 @@ export function EditarColaboradorScreen({
                   <ArquivosDoColaborador
                     colaboradorId={colaboradorId}
                     podeOperar
-                    onDocumentos={(docs) =>
-                      setDocsPendentes(
-                        principaisEnviados(docs) < CATEGORIAS_PRINCIPAIS.length,
-                      )
+                    onPendencias={(pendentes) =>
+                      setDocsPendentes(pendentes > 0)
                     }
                   />
                 </div>
@@ -1634,7 +1632,7 @@ function descricaoDaSecao(secao: SecaoDaEdicao, nome: string): string {
     case "dependentes":
       return "Pessoas vinculadas para IRRF, plano de saúde e benefícios.";
     case "documentos":
-      return "Arquivos de quem colabora · até 10 MB por arquivo.";
+      return "Arquivos desta pessoa: PDF, DOC, DOCX, JPG, PNG ou WebP, com até 10 MB cada.";
     case "dados-bancarios":
       return "Contas usadas para pagamento de salário e reembolsos.";
     case "formacao-academica":

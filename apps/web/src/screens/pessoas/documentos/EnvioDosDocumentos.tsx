@@ -4,7 +4,10 @@ import {
   enviarDocumentoDoColaborador,
   type EstadoDocumentoColaborador,
 } from "../../../api/colaboradoresClient";
-import { rotuloDoDocumento } from "./documentosDoColaborador";
+import {
+  CONTEUDO_NAO_CONFERE,
+  rotuloDoDocumento,
+} from "./documentosDoColaborador";
 import type { DocumentoDaEtapa } from "./EtapaDocumentos";
 import { EstadoDoDocumento, LinhaDoDocumento } from "./PecasDosDocumentos";
 
@@ -32,28 +35,45 @@ export interface FalhaDoEnvio {
   readonly transitoria: boolean;
 }
 
-const NA_FICHA = "Escolha outro arquivo na ficha do colaborador.";
+/**
+ * T217 (R1-02) — onde o envio aconteceu: na edição (padrão) os textos são
+ * neutros; na etapa 4 do Novo colaborador, a recusa definitiva lembra que dá
+ * para enviar depois pela ficha.
+ */
+export type ContextoDoEnvio = "edicao" | "etapa";
 
-/** Recusas definitivas, pelo código do servidor. */
+const DEPOIS_PELA_FICHA = "Envie depois pela ficha do colaborador.";
+const OUTRO_ARQUIVO = "Escolha outro arquivo.";
+
+/** Recusas definitivas, pelo código do servidor (textos neutros). */
 const RECUSAS: Readonly<Record<string, string>> = {
-  documento_formato_invalido: `O arquivo não é um PDF, JPG ou PNG válido. ${NA_FICHA}`,
-  documento_arquivo_malformado: `O arquivo está corrompido ou incompleto. ${NA_FICHA}`,
-  documento_arquivo_vazio: `O arquivo está vazio. ${NA_FICHA}`,
-  documento_arquivo_grande_demais: `O arquivo passa de 10 MB. ${NA_FICHA}`,
+  // R3-02 — o mesmo texto da recusa no ato da escolha.
+  documento_formato_invalido: CONTEUDO_NAO_CONFERE,
+  documento_com_macro:
+    "Documentos do Word com macro não são aceitos. Salve sem macro ou em PDF.",
+  documento_arquivo_malformado: `O arquivo está corrompido ou incompleto. ${OUTRO_ARQUIVO}`,
+  documento_arquivo_vazio: `O arquivo está vazio. ${OUTRO_ARQUIVO}`,
+  documento_arquivo_grande_demais:
+    "O arquivo passa de 10 MB. Diminua o tamanho ou converta para PDF.",
   documento_limite_categoria:
-    "Este documento já tem 5 arquivos. Remova um na ficha antes de enviar outro.",
+    "Este documento já tem 5 arquivos. Remova um antes de enviar outro.",
   documento_limite_colaborador:
-    "Este cadastro já tem 30 documentos. Remova um na ficha antes de enviar outro.",
-  documento_categoria_invalida:
-    "Tipo de documento não aceito. Envie pela ficha do colaborador.",
-  documento_nome_obrigatorio:
-    "Dê um nome ao documento e envie pela ficha do colaborador.",
+    "Este cadastro já tem 30 documentos. Remova um antes de enviar outro.",
+  documento_categoria_invalida: "Tipo de documento não aceito.",
+  documento_nome_obrigatorio: "Dê um nome ao documento.",
   documento_nome_invalido:
-    "Nome do documento não aceito (até 60 caracteres). Envie pela ficha com outro nome.",
-  documento_nome_nao_permitido:
-    "Nome não aceito para este tipo de documento. Envie pela ficha do colaborador.",
+    "Nome do documento não aceito. Use até 60 caracteres.",
+  documento_nome_nao_permitido: "Nome não aceito para este tipo de documento.",
   idempotencia_conteudo_divergente:
-    "Este envio já foi registrado com outro arquivo. Confira na ficha do colaborador.",
+    "Este envio já foi registrado com outro arquivo. Confira a lista de documentos.",
+  documento_tipo_personalizado_indisponivel:
+    "Este tipo de documento foi arquivado ou não existe mais. Atualize a lista.",
+  documento_tipo_ja_enviado:
+    "Este documento já tem um arquivo. Use “Trocar arquivo” para substituir.",
+  documento_formato_nao_aceito_no_tipo:
+    "Este tipo de documento não aceita esse formato. Escolha um arquivo num dos formatos pedidos.",
+  documento_tipo_pede_texto:
+    "Este tipo de documento pede um texto ou número, não um arquivo.",
 };
 
 const TRANSITORIA: FalhaDoEnvio = {
@@ -72,11 +92,22 @@ const VERIFICACAO_INDISPONIVEL: FalhaDoEnvio = {
   transitoria: true,
 };
 
+/** A recusa definitiva, sem (edição) ou com (etapa 4) o lembrete da ficha. */
+function definitiva(texto: string, contexto: ContextoDoEnvio): FalhaDoEnvio {
+  return {
+    motivo: contexto === "etapa" ? `${texto} ${DEPOIS_PELA_FICHA}` : texto,
+    transitoria: false,
+  };
+}
+
 /**
  * Por que o envio não aconteceu, em texto (nunca o conteúdo), e se tentar
  * de novo faz sentido. Lê `status` e `codigo` do erro da API.
  */
-export function falhaDoEnvio(erro: unknown): FalhaDoEnvio {
+export function falhaDoEnvio(
+  erro: unknown,
+  contexto: ContextoDoEnvio = "edicao",
+): FalhaDoEnvio {
   const { status, codigo } =
     typeof erro === "object" && erro !== null
       ? (erro as { status?: unknown; codigo?: unknown })
@@ -85,24 +116,20 @@ export function falhaDoEnvio(erro: unknown): FalhaDoEnvio {
     return VERIFICACAO_INDISPONIVEL;
   }
   if (typeof codigo === "string" && RECUSAS[codigo]) {
-    return { motivo: RECUSAS[codigo]!, transitoria: false };
+    return definitiva(RECUSAS[codigo]!, contexto);
   }
   if (typeof status !== "number") return TRANSITORIA;
   if (status === 413) {
-    return {
-      motivo: RECUSAS.documento_arquivo_grande_demais!,
-      transitoria: false,
-    };
+    return definitiva(RECUSAS.documento_arquivo_grande_demais!, contexto);
   }
   if (status === 415) {
-    return { motivo: RECUSAS.documento_formato_invalido!, transitoria: false };
+    return definitiva(RECUSAS.documento_formato_invalido!, contexto);
   }
   if (status === 401) {
-    return {
-      motivo:
-        "Sua sessão expirou. Entre de novo e envie pela ficha do colaborador.",
-      transitoria: false,
-    };
+    return definitiva(
+      "Sua sessão expirou. Entre de novo e envie o arquivo outra vez.",
+      contexto,
+    );
   }
   if (status === 403 || status === 404) {
     return {
@@ -111,13 +138,13 @@ export function falhaDoEnvio(erro: unknown): FalhaDoEnvio {
     };
   }
   if (status === 408 || status === 429 || status >= 500) return TRANSITORIA;
-  return {
-    motivo: `O servidor não aceitou o arquivo. ${NA_FICHA}`,
-    transitoria: false,
-  };
+  return definitiva(
+    `O servidor não aceitou o arquivo. ${OUTRO_ARQUIVO}`,
+    contexto,
+  );
 }
 
-/** Compatível com quem só quer o texto (ficha). */
+/** Compatível com quem só quer o texto (edição). */
 export function motivoDaFalhaDoEnvio(erro: unknown): string {
   return falhaDoEnvio(erro).motivo;
 }
@@ -144,12 +171,16 @@ export async function enviarDocumentoDaEtapa(
     const gravado = await enviarDocumentoDoColaborador(colaboradorId, {
       categoria: documento.categoria,
       ...(documento.nome ? { nome: documento.nome } : {}),
+      ...(documento.tipoPersonalizadoId
+        ? { tipoPersonalizadoId: documento.tipoPersonalizadoId }
+        : {}),
+      ...(documento.lado ? { lado: documento.lado } : {}),
       arquivo: documento.arquivo,
       chaveIdempotencia: documento.chaveDeEnvio,
     });
     return { estado: gravado.estado };
   } catch (erro: unknown) {
-    return { estado: "nao_enviado", ...falhaDoEnvio(erro) };
+    return { estado: "nao_enviado", ...falhaDoEnvio(erro, "etapa") };
   }
 }
 
@@ -208,7 +239,12 @@ export function EnvioDosDocumentos({
       <ul className="documentos__lista">
         {comArquivo.map((documento) => {
           const envio = envios[documento.id] ?? { estado: "enviando" };
-          const nome = rotuloDoDocumento(documento.categoria, documento.nome);
+          const rotulo =
+            documento.rotulo ??
+            rotuloDoDocumento(documento.categoria, documento.nome);
+          const nome = documento.lado
+            ? `${rotulo} — ${documento.lado}`
+            : rotulo;
           return (
             <LinhaDoDocumento
               key={documento.id}

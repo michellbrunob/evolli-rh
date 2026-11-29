@@ -330,6 +330,12 @@ describe("T215 — Férias e ausências: lista", () => {
     expect(confirma).toHaveTextContent(
       "As férias de Maria Teste Santos (05/01 – 24/01/2027) serão removidas do histórico e do calendário. Essa ação não pode ser desfeita.",
     );
+    // T217 (R2-15) — confirmação destrutiva abre com o foco em Cancelar.
+    await waitFor(() =>
+      expect(
+        within(confirma).getByRole("button", { name: "Cancelar" }),
+      ).toHaveFocus(),
+    );
     fireEvent.click(within(confirma).getByRole("button", { name: "Excluir" }));
     await waitFor(() => expect(servico.excluir).toHaveBeenCalledWith("a-1"));
     expect(await screen.findByText("Ausência excluída.")).toBeInTheDocument();

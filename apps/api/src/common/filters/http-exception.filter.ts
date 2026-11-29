@@ -11,6 +11,7 @@ import { descreverErroDeBanco } from "../diagnostico-banco";
 import {
   CamposRecusadosException,
   type CodigoDeConflitoDeReferencia,
+  ConflitoDeDocumentoException,
   ConflitoDeReferenciaException,
   type ReferenciaExistente,
   CodigoDeRecusa,
@@ -31,9 +32,14 @@ interface ErrorBody {
   erros?: readonly ErroDeCampo[];
   /** T179 — código estável de recusa de negócio sem campo próprio. */
   codigo?:
-    CodigoDeRecusa | CodigoDeConflitoDeReferencia | CodigoDeIndisponibilidade;
+    | CodigoDeRecusa
+    | CodigoDeConflitoDeReferencia
+    | CodigoDeIndisponibilidade
+    | ConflitoDeDocumentoException["codigo"];
   /** T197 — a referência ativa da empresa que já tem o nome (`nome_em_uso`). */
   referencia?: ReferenciaExistente;
+  /** T217 (R1-01) — o documento que já ocupa o tipo (`documento_tipo_ja_enviado`). */
+  documentoId?: string;
 }
 
 const DEFAULT_CLIENT_MESSAGE = "Não foi possível processar a requisição.";
@@ -115,6 +121,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       // T213 — 503 com código fixo (o que fazer), sem detalhe interno.
       exception instanceof IndisponibilidadeException
         ? { codigo: exception.codigo }
+        : {}),
+      // T217 (R1-01) — o tipo já tem documento: código e o id dele.
+      ...(exception instanceof ConflitoDeDocumentoException
+        ? { codigo: exception.codigo, documentoId: exception.documentoId }
         : {}),
       // T197 — código do conflito e, no `nome_em_uso`, só id, código e nome
       // da referência da própria empresa, montados campo a campo.

@@ -215,6 +215,9 @@ export type PesquisaResource = (typeof PESQUISA_RESOURCES)[number];
 export const DOCUMENTOS_COLABORADOR_RESOURCES = [
   "documento_colaborador",
   "conteudo_documento_colaborador",
+  // T217 — catálogo de tipos próprios da empresa (ler, criar e alterar;
+  // o `master_tecnico` só lê).
+  "tipo_documento_personalizado",
 ] as const;
 
 export type DocumentosColaboradorResource =

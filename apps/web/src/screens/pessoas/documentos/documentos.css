@@ -3,8 +3,38 @@
    reduzido. */
 
 .documentos {
+  /* T217 (R3-01, R4-01) — a grade COMUM de todas as listas (vínculo,
+     outros, etapa 4 e edição): colunas fixas, iguais em todas as linhas e
+     em todas as páginas.
+     R5-01 — medidas para o contêiner real da edição a 1366 px (773 px de
+     linha, 739 px sem a margem interna de 2 × 17 px):
+     - rótulo FIXO de 292 px: o nome mais longo da lista ("Certidão de
+       casamento ou união estável", 289 px) cabe numa linha, e também o
+       nome mais longo com o selo da norma ("Certificado de reservista" +
+       "Lei 4.375/1964": 175 + 8 + 108 = 291 px). Fixo, ele não rouba a
+       fração;
+     - ações com a largura de Ver, Baixar e ⋯ (3 × 44 + 2 × 8 = 148 px); o
+       "Enviar arquivo" (164 px) da linha sem arquivo ocupa também a coluna
+       do estado, onde só há um selo curto;
+     - exigência fixa (96 px) e vão de 8 px;
+     - o estado fica com o resto: 739 − 292 − 148 − 96 − 3 × 8 = 179 px
+       (≥ 11rem), onde cabem o ícone (18 px), o vão (8 px) e "Enviado em
+       28/11/2026" (149 px) inteiro.
+     A trilha do estado tem mínimo de 7.5rem (120 px), e não de 11rem: a
+     etapa 4 da Nova admissão, a 1366 px, tem 726 px de contêiner (690 px
+     de linha) e, com 11rem, cairia na forma estreita; com 7.5rem ela fica
+     em colunas, com 130 px de estado (lá só há nome e tamanho, sem data).
+     Entre 716 e 772 px de contêiner (abaixo de 1366 px na edição), a data
+     corta com reticências e fica inteira no título. */
+  --documentos-rotulo: 18.25rem;
+  --documentos-estado: minmax(7.5rem, 1fr);
+  --documentos-botao: 10.25rem;
+  --documentos-acoes: 9.25rem;
+  --documentos-exigencia: 6rem;
+  container: documentos / inline-size;
   display: grid;
   gap: var(--space-lg);
+  width: 100%;
   min-width: 0;
   max-width: 50rem;
   /* O mesmo respiro do topo das seções das outras etapas. */
@@ -36,12 +66,15 @@
   list-style: none;
 }
 
-/* Linha: nome | estado | ações, separadas por divisória. */
+/* Linha: rótulo | arquivo ou estado | ações | exigência, com a dica embaixo
+   do rótulo e do arquivo; posições explícitas (nada muda de coluna). */
 .documentos__linha {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  grid-template-columns:
+    var(--documentos-rotulo) var(--documentos-estado)
+    var(--documentos-acoes) var(--documentos-exigencia);
   align-items: center;
-  gap: var(--space-xs) var(--space-md);
+  gap: var(--space-xs);
   min-width: 0;
   padding: var(--space-md) 0;
   border-bottom: 1px solid var(--hairline);
@@ -51,6 +84,44 @@
   display: grid;
   gap: var(--space-xxs);
   min-width: 0;
+}
+
+/* Na linha, o rótulo e a dica viram células da grade. */
+.documentos__linha > .documentos__identificacao {
+  display: contents;
+}
+
+.documentos__linha > .documentos__identificacao > .documentos__nome-linha {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.documentos__detalhe-da-linha {
+  grid-row: 2;
+  grid-column: 1 / 3;
+}
+
+.documentos__linha > .documentos__estado-celula {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.documentos__linha > .documentos__acoes {
+  grid-row: 1;
+  grid-column: 3;
+}
+
+.documentos__linha > .documentos__exigencia {
+  grid-row: 1;
+  grid-column: 4;
+}
+
+/* R5-01 — sem arquivo, o botão principal ("Enviar arquivo", "Preencher")
+   é mais largo que a coluna das ações: ele ocupa também a do estado (onde
+   só há um selo curto), sempre com a borda direita das ações. */
+.documentos__linha:not(:has(.documentos__arquivo)) > .documentos__acoes {
+  grid-column: 2 / 4;
+  justify-self: end;
 }
 
 .documentos__nome {
@@ -85,12 +156,22 @@
   overflow-wrap: anywhere;
 }
 
-/* O arquivo na linha: ícone, nome com reticências e tamanho. */
+/* O arquivo na linha: ícone, nome com reticências e tamanho.
+   T217 (R3-01, R3-04) — o nome fica com a largura toda da coluna e o selo
+   SEMPRE embaixo, no começo da coluna (onde fica o selo das linhas sem
+   arquivo), em arquivo e em resposta em texto, a 1366 px e a 375 px. */
 .documentos__arquivo {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-sm);
+  justify-items: start;
+  /* R5-01 — 8 px entre o ícone e o texto: mais folga para o nome e a data. */
+  gap: var(--space-xxs) var(--space-xs);
   min-width: 0;
+}
+
+.documentos__arquivo > :nth-child(n + 3) {
+  grid-column: 1 / -1;
 }
 
 .documentos__arquivo-icone {
@@ -99,8 +180,12 @@
   color: var(--color-ink-muted);
 }
 
+/* R4-01 — a trilha do texto não cresce com o nome: o nome longo corta com
+   reticências DENTRO da coluna do estado (não invade as ações). */
 .documentos__arquivo-texto {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-self: stretch;
   min-width: 0;
 }
 
@@ -111,13 +196,32 @@
   white-space: nowrap;
 }
 
+/* R6-01 — na linha (edição e etapa 4), o nome longo quebra em até duas
+   linhas, em qualquer ponto, antes das reticências; o nome curto continua
+   numa linha só e o nome inteiro fica no título. */
+.documentos__arquivo .documentos__arquivo-nome {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .documentos__arquivo-tamanho {
+  /* R5-01 — a data (ou o tamanho) também corta com reticências DENTRO da
+     coluna, nunca encosta nas ações; o texto inteiro fica no título. */
+  overflow: hidden;
   font-size: var(--text-caption);
   color: var(--color-ink-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Botão só de ícone (ver, mais ações): alvo de toque de 44 px. */
 .documentos__botao-icone {
+  /* Extra da 2ª revisão: herda a fonte (o botão nativo cai em 13,33 px). */
+  font: inherit;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -132,50 +236,186 @@
 }
 
 .documentos__botao-icone:hover {
-  background: var(--surface-neutral);
+  background: color-mix(in srgb, var(--color-ink) 9%, transparent);
   color: var(--color-ink);
 }
 
-/* "Outros documentos": nome e ajuda | campo | Adicionar. */
-.documentos__novo {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) auto;
-  align-items: center;
-  gap: var(--space-xs) var(--space-md);
-  padding: var(--space-md) 0;
-  border-bottom: 1px solid var(--hairline);
+/* R5-04 — o "Baixar modelo" ao lado do nome tem a altura do texto (a linha
+   não cresce) e mantém a área de toque de 44 px num pseudo-elemento. */
+.documentos__botao-modelo.documentos__botao-modelo {
+  position: relative;
+  flex: none;
+  width: 1.5rem;
+  min-width: 1.5rem;
+  height: 1.25rem;
+  min-height: 1.25rem;
+  border-radius: var(--radius-sm);
 }
 
-.documentos__novo input {
+.documentos__botao-modelo::before {
+  content: "";
+  position: absolute;
+  inset: calc((1.25rem - var(--touch-target)) / 2)
+    calc((1.5rem - var(--touch-target)) / 2);
+}
+
+/* "Outros documentos": nome e ajuda | campo e Adicionar — na MESMA grade
+   das linhas. R4-02: o campo começa na coluna do estado e vai até o
+   "Adicionar", que fica na coluna das ações, com a largura e a borda
+   direita dos "Enviar arquivo". */
+.documentos__novo {
+  display: grid;
+  grid-template-columns:
+    var(--documentos-rotulo) var(--documentos-estado)
+    var(--documentos-acoes) var(--documentos-exigencia);
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-md) 0;
+}
+
+.documentos__novo-campo {
+  display: flex;
+  grid-column: 2 / 4;
+  align-items: center;
+  justify-content: flex-end;
+  /* O mesmo vão da grade: o campo tem a largura da coluna do estado. */
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.documentos__novo-campo input {
+  flex: 1 1 0;
   width: 100%;
   min-width: 0;
+  /* R5-05 — a mesma altura do "Adicionar" ao lado (botão de texto). */
+  height: var(--altura-botao);
+  min-height: var(--altura-botao);
   box-sizing: border-box;
+}
+
+/* R4-02 — o botão principal da linha ("Enviar arquivo", "Preencher",
+   "Adicionar"): a mesma largura em todas as linhas. */
+.documentos__acao-principal.documentos__acao-principal {
+  flex: none;
+  min-width: var(--documentos-botao);
 }
 
 .documentos__campo-oculto {
   display: none;
 }
 
-@media (max-width: 640px) {
-  .documentos__linha,
+/* Estreito (375 px, painéis; R4-01, R5-01: abaixo de 44.75rem = 716 px o
+   rótulo e o estado já não cabem com os mínimos: 292 + 120 + 148 + 96 +
+   3 × 8 + 2 × 17 + 2 de borda = 716 px): rótulo e exigência em cima, a dica, o arquivo
+   com a largura toda (selo embaixo) e as ações à direita. Sem arquivo, o
+   selo e o botão dividem a mesma linha. */
+@container documentos (max-width: 44.75rem) {
+  /* Três trilhas: o rótulo usa as duas primeiras (não divide a largura com
+     o botão das linhas de baixo); a exigência fica na terceira. */
+  .documentos__linha {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
   .documentos__novo {
     grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .documentos__acoes,
-  .documentos__novo > :last-child {
+  .documentos__linha > .documentos__identificacao > .documentos__nome-linha {
+    grid-column: 1 / 3;
+  }
+
+  .documentos__linha > .documentos__exigencia {
+    grid-row: 1;
+    grid-column: 3;
+  }
+
+  .documentos__detalhe-da-linha {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+
+  .documentos__linha > .documentos__estado-celula {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+
+  .documentos__linha > .documentos__acoes {
+    grid-row: 4;
     grid-column: 1 / -1;
     justify-content: flex-end;
   }
 
-  /* Botões com texto ocupam a largura; os de ícone ficam juntos à direita. */
-  .documentos__acoes > :not(.documentos__botao-icone),
-  .documentos__novo > :last-child {
-    flex: 1 1 auto;
+  .documentos__linha:not(:has(.documentos__arquivo))
+    > .documentos__estado-celula {
+    grid-column: 1;
   }
 
-  .documentos__novo > :nth-child(2) {
+  .documentos__linha:not(:has(.documentos__arquivo)) > .documentos__acoes {
+    grid-row: 3;
+    grid-column: 2 / 4;
+  }
+
+  /* R6-02 — com o selo do arquivo (edição): o nome e a data com a largura
+     toda e, embaixo, o selo à esquerda e as ações à direita na MESMA linha,
+     como o selo e o "Enviar arquivo" das linhas sem arquivo. A célula do
+     estado e o arquivo se desfazem na grade da linha, que ganha a trilha do
+     ícone. */
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3)) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    > .documentos__identificacao
+    > .documentos__nome-linha {
+    grid-column: 1 / 4;
+  }
+
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    > .documentos__exigencia {
+    grid-column: 4;
+  }
+
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    > .documentos__estado-celula,
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    .documentos__arquivo {
+    display: contents;
+  }
+
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    .documentos__arquivo-icone {
+    grid-row: 3;
+    grid-column: 1;
+  }
+
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    .documentos__arquivo-texto {
+    grid-row: 3;
+    grid-column: 2 / -1;
+  }
+
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    .documentos__arquivo
+    > :nth-child(3) {
+    grid-row: 4;
+    grid-column: 1 / 3;
+    justify-self: start;
+  }
+
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    > .documentos__acoes {
+    grid-row: 4;
+    grid-column: 3 / -1;
+  }
+
+  /* O campo com a largura toda e o "Adicionar" embaixo, à direita. */
+  .documentos__novo-campo {
+    flex-wrap: wrap;
     grid-column: 1 / -1;
+  }
+
+  .documentos__novo-campo input {
+    flex-basis: 100%;
   }
 }
 
@@ -202,4 +442,538 @@
     opacity: 1;
     transform: none;
   }
+}
+
+/* T217 — item destrutivo do menu "⋯" (Remover): ícone e cor de perigo. */
+.documentos__item.documentos__item {
+  gap: var(--space-xs);
+}
+
+.documentos__item-perigo.documentos__item-perigo {
+  gap: var(--space-xs);
+  color: var(--status-danger-ink);
+}
+
+/* ------------------------------------------------------------------------
+   T217 — lista do vínculo: grupos em cartão (lei, empresa, se tiver), a
+   coluna da exigência, o selo da norma, o envio de vários e os tipos da
+   empresa. Só tokens; 375 px sem rolagem horizontal. */
+
+.documentos__barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.documentos__vinculo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--surface-neutral);
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+}
+
+.documentos__vinculo strong {
+  color: var(--color-ink);
+  font-weight: var(--weight-strong);
+}
+
+.documentos__barra-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.documentos__grupo {
+  min-width: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.documentos__grupo-cabecalho {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-xs) var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  background: var(--surface-neutral);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.documentos__grupo-titulo {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+  color: var(--color-ink);
+}
+
+.documentos__grupo-colunas {
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+}
+
+.documentos__grupo .documentos__lista {
+  margin: 0;
+}
+
+.documentos__grupo .documentos__linha,
+.documentos__grupo .documentos__novo {
+  padding-inline: var(--space-md);
+}
+
+/* R3-01 — "Outros documentos" em cartão, como os grupos: a mesma margem
+   interna e, por isso, as mesmas colunas das listas de cima. */
+.documentos__grupo .documentos__novo {
+  border-top: 1px solid var(--hairline);
+}
+
+.documentos__grupo-cabecalho + .documentos__novo {
+  border-top: 0;
+}
+
+.documentos__grupo .documentos__linha:last-child {
+  border-bottom: 0;
+}
+
+.documentos__nome-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.documentos__norma {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.25rem;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  background: var(--surface-neutral);
+  font-size: var(--text-caption);
+  line-height: 1;
+  color: var(--color-ink-muted);
+}
+
+.documentos__exigencia {
+  display: flex;
+  justify-content: flex-end;
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+
+.documentos__adicionar-tipo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-md);
+  border: 0;
+  border-top: 1px solid var(--hairline);
+  background: transparent;
+  color: var(--color-action);
+  font: inherit;
+  font-size: var(--text-caption);
+  text-align: left;
+  cursor: pointer;
+}
+
+.documentos__adicionar-tipo:hover {
+  background: var(--surface-neutral);
+}
+
+.documentos__motivo {
+  color: var(--status-danger-ink);
+}
+
+/* Envio de vários: área de arrastar e a lista dos arquivos escolhidos. */
+.documentos__soltar {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-xxs);
+  width: 100%;
+  padding: var(--space-lg) var(--space-md);
+  border: 1px dashed var(--divisor-cor-forte);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.documentos__soltar:hover,
+.documentos__soltar[data-arrastando="true"] {
+  border-color: var(--color-action);
+  background: var(--surface-neutral);
+}
+
+.documentos__soltar-icone {
+  display: inline-flex;
+  color: var(--color-action);
+}
+
+.documentos__lote {
+  display: grid;
+  margin: var(--space-md) 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+}
+
+.documentos__lote-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.documentos__lote-item:last-child {
+  border-bottom: 0;
+}
+
+.documentos__lote-item > select,
+.documentos__lote-item > .documentos__lote-nome,
+.documentos__lote-item > .documentos__lote-estado {
+  grid-column: 1 / -1;
+}
+
+/* T217 (R1-11) — o rodapé como o dos outros painéis: a contagem à esquerda
+   e os botões sempre à direita (também quando a linha quebra). */
+.documentos__rodape-lote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+.documentos__rodape-lote > .evolli-form-actions {
+  margin-left: auto;
+}
+
+/* Tipos da empresa: lista e formulário. */
+.documentos__tipos {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.documentos__tipo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.documentos__formulario {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.documentos__campo {
+  display: grid;
+  gap: var(--space-xxs);
+}
+
+.documentos__campo textarea {
+  width: 100%;
+  min-height: 4.5rem;
+  box-sizing: border-box;
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--borda-espessura) solid var(--divisor-cor-forte);
+  border-radius: var(--radius-sm);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  resize: vertical;
+}
+
+.documentos__contador {
+  justify-self: end;
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+}
+
+.documentos__vinculos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.documentos__vinculos label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--touch-target);
+}
+
+.documentos__interruptor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  width: 100%;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.documentos__interruptor-trilho {
+  position: relative;
+  flex: none;
+  width: 2.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--borda-controle);
+  transition: background var(--movimento-curto);
+}
+
+.documentos__interruptor-trilho::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(1.25rem - 4px);
+  height: calc(1.25rem - 4px);
+  border-radius: 50%;
+  background: var(--surface-canvas);
+  content: "";
+  transition: transform var(--movimento-curto);
+}
+
+.documentos__interruptor[aria-checked="true"] .documentos__interruptor-trilho {
+  background: var(--color-action);
+}
+
+.documentos__interruptor[aria-checked="true"]
+  .documentos__interruptor-trilho::after {
+  transform: translateX(1rem);
+}
+
+@container documentos (max-width: 44.75rem) {
+  .documentos__grupo-colunas {
+    display: none;
+  }
+}
+
+/* T217 (R1-10) — a confirmação de remover (ficha e edição): ícone no tom de
+   perigo e o botão de perigo cheio. */
+.documentos__janela-perigo header > div > [aria-hidden="true"]:first-child {
+  background: var(--status-danger-surface);
+  color: var(--status-danger-ink);
+}
+
+.documentos__perigo.documentos__perigo {
+  border-color: var(--status-danger-ink);
+  background: var(--status-danger-ink);
+  color: var(--color-on-action);
+}
+
+/* ------------------------------------------------------------------------
+   T217 (R1-06) — tipo próprio: sugestões, como a pessoa responde, formatos,
+   frente e verso, arquivo para baixar e a prévia na lista. Só tokens. */
+.documentos__sugestoes {
+  display: grid;
+  margin: var(--space-xxs) 0 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.documentos__sugestao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-xxs) var(--space-sm);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-xs) var(--space-md);
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--surface-canvas);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.documentos__sugestoes li:last-child .documentos__sugestao {
+  border-bottom: 0;
+}
+
+.documentos__sugestao:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.documentos__respostas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.documentos__resposta {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.documentos__resposta[data-marcada="true"] {
+  border-color: var(--color-action);
+  background: var(--estado-selecao-superficie);
+}
+
+.documentos__formatos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+}
+
+.documentos__formato,
+.documentos__opcao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  cursor: pointer;
+}
+
+.documentos__opcao {
+  align-items: flex-start;
+}
+
+.documentos__modelo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  padding: var(--space-xs) var(--space-md);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+}
+
+.documentos__previa {
+  /* R3-03 — a prévia sabe a própria largura (o painel é estreito). */
+  container: previa / inline-size;
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+}
+
+.documentos__previa-linha {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+}
+
+.documentos__previa-linha > .documentos__identificacao {
+  flex: 1 1 auto;
+}
+
+/* R3-03 — prévia estreita: o texto com a largura toda e os botões embaixo
+   (nada de nome espremido ao lado dos botões). */
+@container previa (max-width: 30rem) {
+  .documentos__previa-linha {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .documentos__previa-acoes {
+    justify-content: flex-start;
+  }
+}
+
+/* R2-12, R4-04 — as ações da prévia: o "Enviar arquivo" (ou "Preencher")
+   com o visual do botão secundário da linha real; o "Baixar modelo" fica
+   ao lado do nome, como botão de ícone. */
+.documentos__previa-acoes {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+}
+
+.documentos__previa-acao {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: var(--altura-botao);
+  padding: 0 var(--space-md);
+  border: var(--borda-espessura) solid var(--hairline);
+  border-radius: var(--radius-botao);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font-weight: var(--weight-strong);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* Na prévia o ícone do modelo não é clicável (só mostra o lugar). */
+.documentos__previa-modelo.documentos__previa-modelo {
+  cursor: default;
+  pointer-events: none;
+}
+
+@media (max-width: 40rem) {
+  .documentos__respostas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .documentos__modelo {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}
+
+/* T217 (R1-06) — grupos de opções do formulário sem a moldura do navegador
+   (a legenda é o título do campo, como nos demais). */
+.documentos__formulario fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.documentos__formulario legend {
+  margin-bottom: var(--space-xxs);
+  padding: 0;
 }

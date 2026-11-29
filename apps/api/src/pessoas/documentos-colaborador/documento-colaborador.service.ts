@@ -9,10 +9,12 @@ import {
   Prisma,
   type CategoriaDocumentoColaborador,
   type EstadoVerificacaoDocumento,
-  type FormatoDocumentoColaborador,
+  type LadoDocumento,
+  type TipoVinculo,
 } from "@prisma/client";
 import { PrismaService } from "../../database/prisma.service";
 import {
+  ConflitoDeDocumentoException,
   IndisponibilidadeException,
   RecusaDeNegocioException,
 } from "../../common/erros/recusa-por-campo";
@@ -37,12 +39,35 @@ import {
   DOCUMENTOS_POR_COLABORADOR,
   DocumentoRecusado,
   TIPO_DO_FORMATO,
+  aceitaVariosPorTipo,
   conferirArquivoDoDocumento,
   conferirCategoriaENome,
   nomeDoDownload,
   type ArquivoConferido,
   type ArquivoDoDocumento,
 } from "./documento-colaborador.arquivo";
+import {
+  AUTOR_DA_VERSAO,
+  projetarDocumento,
+  type DocumentoColaboradorDto,
+} from "./documento-colaborador.projecao";
+
+export type { DocumentoColaboradorDto } from "./documento-colaborador.projecao";
+import { escolherVinculoPrincipal } from "../colaborador/vinculo-principal";
+import { documentosEsperados } from "./documentos-esperados";
+import {
+  RevisaoRecusada,
+  conferirRevisao,
+  situacaoInicialDaRevisao,
+} from "./revisao-documento";
+import type { ListaEsperadaDto } from "./tipo-documento-personalizado.service";
+import {
+  RespostaRecusada,
+  conferirArquivoParaOTipo,
+  conferirLado,
+  conferirValorTexto,
+  type OpcoesDoTipo,
+} from "./resposta-do-tipo";
 
 /** Chave do objeto: só ids internos (ADR 0021). */
 export function chaveDoDocumento(
@@ -61,19 +86,6 @@ export function chaveDoDocumento(
 export const LIMPEZA_ENVIO_PARADO_MS = 15 * 60 * 1000;
 const LIMPEZAS_POR_VEZ = 20;
 
-export interface DocumentoColaboradorDto {
-  readonly id: string;
-  readonly categoria: CategoriaDocumentoColaborador;
-  /** Só em "outros", e nunca para o `master_tecnico`. */
-  readonly nome: string | null;
-  readonly estado: EstadoVerificacaoDocumento;
-  readonly formato: FormatoDocumentoColaborador;
-  readonly tamanhoBytes: number;
-  readonly versao: number;
-  readonly enviadoEm: string;
-  readonly verificadoEm: string | null;
-}
-
 export interface ResultadoDoEnvio {
   readonly documento: DocumentoColaboradorDto;
   readonly reenvio: boolean;
@@ -91,8 +103,20 @@ interface Alvo {
 }
 
 type VersaoComDocumento = Prisma.VersaoDocumentoColaboradorGetPayload<{
-  include: { documento: true };
+  include: {
+    documento: { include: { tipoPersonalizado: true } };
+    enviadaPor: typeof AUTOR_DA_VERSAO;
+  };
 }>;
+
+/** T217 — o documento sempre com o tipo próprio (para o nome). */
+const COM_TIPO = { tipoPersonalizado: true } as const;
+const DOCUMENTO_COM_TIPO = {
+  documento: { include: COM_TIPO },
+  enviadaPor: AUTOR_DA_VERSAO,
+} as const;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** O que o antivírus respondeu, antes de qualquer gravação. */
 interface VerificacaoFeita {
@@ -104,7 +128,24 @@ const recusar = (erro: unknown): never => {
   if (erro instanceof DocumentoRecusado) {
     throw new RecusaDeNegocioException(erro.motivo);
   }
+  if (erro instanceof RespostaRecusada) {
+    throw new RecusaDeNegocioException(erro.codigo);
+  }
   throw erro;
+};
+
+/** T217 (R1-06) — o tipo próprio do envio, com as opções dele. */
+interface TipoDoEnvio extends OpcoesDoTipo {
+  readonly id: string;
+}
+
+/** Roda uma conferência pura e traduz a recusa para o 422 com código. */
+const conferir = <T>(fn: () => T): T => {
+  try {
+    return fn();
+  } catch (erro) {
+    return recusar(erro);
+  }
 };
 
 /**
@@ -215,7 +256,14 @@ export class DocumentoColaboradorService {
         empresaId: alvo.empresaId,
         removidoEm: null,
       },
-      include: { versoes: { orderBy: { numero: "desc" }, take: 1 } },
+      include: {
+        versoes: {
+          orderBy: { numero: "desc" },
+          take: 1,
+          include: { enviadaPor: AUTOR_DA_VERSAO },
+        },
+        ...COM_TIPO,
+      },
     });
     if (!documento || documento.versoes.length === 0) {
       throw new NotFoundException();
@@ -240,13 +288,53 @@ export class DocumentoColaboradorService {
         empresaId: alvo.empresaId,
         removidoEm: null,
       },
-      include: { versoes: { orderBy: { numero: "desc" }, take: 1 } },
+      include: {
+        versoes: {
+          orderBy: { numero: "desc" },
+          take: 1,
+          include: { enviadaPor: AUTOR_DA_VERSAO },
+        },
+        ...COM_TIPO,
+      },
       orderBy: { criadoEm: "asc" },
     });
     const mostrarNome = ctx.actor.role !== "master_tecnico";
     return documentos
       .filter((d) => d.versoes.length > 0)
       .map((d) => this.dto(d, d.versoes[0]!, mostrarNome));
+  }
+
+  /**
+   * T217 — a lista de documentos esperados pelo vínculo PRINCIPAL do
+   * colaborador na empresa ativa, com os tipos próprios ativos da empresa.
+   */
+  async esperados(
+    colaboradorId: string,
+    ctx: PessoasAuditContext,
+  ): Promise<ListaEsperadaDto> {
+    const alvo = await this.alvoDeLeitura(
+      colaboradorId,
+      "documento_colaborador",
+      ctx,
+    );
+    const [vinculos, tipos] = await Promise.all([
+      this.prisma.vinculoFuncional.findMany({
+        where: { colaboradorId: alvo.colaboradorId, empresaId: alvo.empresaId },
+        select: {
+          tipo: true,
+          situacao: true,
+          dataAdmissao: true,
+          matricula: true,
+        },
+      }),
+      this.prisma.tipoDocumentoPersonalizado.findMany({
+        where: { empresaId: alvo.empresaId, arquivadoEm: null },
+        orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
+      }),
+    ]);
+    const tipoVinculo: TipoVinculo | null =
+      escolherVinculoPrincipal(vinculos)?.tipo ?? null;
+    return { tipoVinculo, itens: documentosEsperados(tipoVinculo, tipos) };
   }
 
   async baixar(
@@ -260,10 +348,12 @@ export class DocumentoColaboradorService {
       ctx,
     );
     const { documento, atual } = await this.documentoAtivo(alvo, documentoId);
-    // Quarentena: só o aprovado sai.
-    if (atual.estado !== "aprovado") {
+    // Quarentena: só o aprovado sai. T217 (R1-06): valor em texto não tem
+    // arquivo para baixar.
+    if (atual.estado !== "aprovado" || !atual.chave || !atual.formato) {
       throw new RecusaDeNegocioException("documento_nao_disponivel");
     }
+    const formato = atual.formato;
     const bytes = await this.lerObjeto(atual.chave);
     // Fail-safe: sem trilha gravada, nada é entregue.
     await this.prisma.$transaction((tx) =>
@@ -277,8 +367,8 @@ export class DocumentoColaboradorService {
     );
     return {
       bytes,
-      tipo: TIPO_DO_FORMATO[atual.formato],
-      nome: nomeDoDownload(documento.categoria, atual.formato, atual.criadoEm),
+      tipo: TIPO_DO_FORMATO[formato],
+      nome: nomeDoDownload(documento.categoria, formato, atual.criadoEm),
     };
   }
 
@@ -290,7 +380,13 @@ export class DocumentoColaboradorService {
     pedido: {
       readonly categoria: string | undefined;
       readonly nome: string | undefined;
+      /** T217 — só em "personalizado": o id do tipo próprio. */
+      readonly tipoPersonalizadoId?: string | undefined;
       readonly arquivo: ArquivoDoDocumento;
+      /** T217 — nome original já saneado (só exibição). */
+      readonly nomeOriginal?: string | null;
+      /** T217 (R1-06) — o lado, no tipo próprio com frente e verso. */
+      readonly lado?: string | undefined;
     },
     chaveIdempotencia: string | undefined,
     ctx: PessoasAuditContext,
@@ -306,6 +402,17 @@ export class DocumentoColaboradorService {
     } catch (erro) {
       return recusar(erro);
     }
+    const tipo = await this.tipoPersonalizadoDoEnvio(
+      alvo,
+      identificacao.categoria,
+      pedido.tipoPersonalizadoId,
+    );
+    const tipoPersonalizadoId = tipo?.id ?? null;
+    // R1-06 — o tipo próprio decide: arquivo ou texto, formatos e lado.
+    if (tipo) conferir(() => conferirArquivoParaOTipo(tipo, conferido.formato));
+    const lado = conferir(() =>
+      conferirLado(pedido.lado, tipo?.frenteVerso ?? false),
+    );
 
     const reenvio = await this.reenvio(
       alvo,
@@ -315,11 +422,27 @@ export class DocumentoColaboradorService {
         v.numero === 1 &&
         v.documento.categoria === identificacao.categoria &&
         v.documento.nomeOutros === identificacao.nomeOutros &&
+        v.documento.tipoPersonalizadoId === tipoPersonalizadoId &&
+        (v.documento.lado ?? null) === lado &&
         v.hashSha256 === conferido.hashSha256,
     );
     if (reenvio) return reenvio;
 
-    await this.conferirLimites(this.prisma, alvo, identificacao.categoria);
+    await this.conferirLimites(
+      this.prisma,
+      alvo,
+      identificacao.categoria,
+      tipoPersonalizadoId,
+    );
+    // R1-01 — o tipo já tem documento: 409 com o id dele (a tela manda como
+    // versão nova). Conferido antes do antivírus e de novo na transação.
+    await this.conferirTipoLivre(
+      this.prisma,
+      alvo,
+      identificacao.categoria,
+      tipoPersonalizadoId,
+      lado,
+    );
     const verificacao = await this.verificarAntesDeGravar(pedido.arquivo.bytes);
 
     const documentoId = randomUUID();
@@ -335,7 +458,21 @@ export class DocumentoColaboradorService {
     let versao: VersaoComDocumento;
     try {
       versao = await this.prisma.$transaction(async (tx) => {
-        await this.conferirLimites(tx, alvo, identificacao.categoria);
+        // Envios simultâneos do mesmo colaborador passam um por vez aqui.
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`documento:${alvo.colaboradorId}:${alvo.empresaId}`}))`;
+        await this.conferirLimites(
+          tx,
+          alvo,
+          identificacao.categoria,
+          tipoPersonalizadoId,
+        );
+        await this.conferirTipoLivre(
+          tx,
+          alvo,
+          identificacao.categoria,
+          tipoPersonalizadoId,
+          lado,
+        );
         await tx.documentoColaborador.create({
           data: {
             id: documentoId,
@@ -343,6 +480,8 @@ export class DocumentoColaboradorService {
             colaboradorId: alvo.colaboradorId,
             categoria: identificacao.categoria,
             nomeOutros: identificacao.nomeOutros,
+            tipoPersonalizadoId,
+            lado,
             criadoPorId: ctx.actor.id,
           },
         });
@@ -354,6 +493,7 @@ export class DocumentoColaboradorService {
           conferido,
           verificacao,
           chaveIdempotencia,
+          nomeOriginal: pedido.nomeOriginal ?? null,
           alvo,
           ctx,
         });
@@ -393,16 +533,24 @@ export class DocumentoColaboradorService {
     arquivo: ArquivoDoDocumento,
     chaveIdempotencia: string | undefined,
     ctx: PessoasAuditContext,
+    nomeOriginal: string | null = null,
   ): Promise<ResultadoDoEnvio> {
     const alvo = await this.alvoDeEscrita(colaboradorId, "alter", ctx);
     await this.tentarLimpezasPendentes(alvo.empresaId);
-    const { atual } = await this.documentoAtivo(alvo, documentoId);
+    const { documento, atual } = await this.documentoAtivo(alvo, documentoId);
 
     let conferido: ArquivoConferido;
     try {
       conferido = conferirArquivoDoDocumento(arquivo);
     } catch (erro) {
       return recusar(erro);
+    }
+    // R1-06 — no tipo próprio, o arquivo novo segue as opções do tipo.
+    const tipoDoDocumento = documento.tipoPersonalizado;
+    if (tipoDoDocumento) {
+      conferir(() =>
+        conferirArquivoParaOTipo(tipoDoDocumento, conferido.formato),
+      );
     }
 
     const reenvio = await this.reenvio(
@@ -437,6 +585,7 @@ export class DocumentoColaboradorService {
           conferido,
           verificacao,
           chaveIdempotencia,
+          nomeOriginal,
           alvo,
           ctx,
         });
@@ -466,6 +615,106 @@ export class DocumentoColaboradorService {
     return {
       documento: this.dto(versao.documento, versao, true),
       reenvio: false,
+    };
+  }
+
+  /**
+   * T217 (R1-06) — a resposta de um tipo próprio de texto/número: um valor
+   * curto, sem arquivo. O primeiro valor cria o documento; os seguintes são
+   * versões novas dele (um documento por tipo). Entra aprovado, como todo
+   * envio do RH; a trilha não leva o valor.
+   */
+  async responderEmTexto(
+    colaboradorId: string,
+    pedido: {
+      readonly tipoPersonalizadoId?: unknown;
+      readonly valor?: unknown;
+    },
+    ctx: PessoasAuditContext,
+  ): Promise<{
+    readonly documento: DocumentoColaboradorDto;
+    readonly novo: boolean;
+  }> {
+    const alvo = await this.alvoDeEscrita(colaboradorId, "create", ctx);
+    const tipo = await this.tipoPersonalizadoDoEnvio(
+      alvo,
+      "personalizado",
+      typeof pedido.tipoPersonalizadoId === "string"
+        ? pedido.tipoPersonalizadoId
+        : undefined,
+    );
+    if (!tipo) throw new NotFoundException();
+    const valor = conferir(() => conferirValorTexto(tipo, pedido.valor));
+    const agora = new Date();
+    const versao = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`documento:${alvo.colaboradorId}:${alvo.empresaId}`}))`;
+      const existente = await tx.documentoColaborador.findFirst({
+        where: {
+          colaboradorId: alvo.colaboradorId,
+          empresaId: alvo.empresaId,
+          removidoEm: null,
+          categoria: "personalizado",
+          tipoPersonalizadoId: tipo.id,
+        },
+        orderBy: { criadoEm: "asc" },
+        include: { versoes: { orderBy: { numero: "desc" }, take: 1 } },
+      });
+      let documentoId: string;
+      let numero = 1;
+      if (existente) {
+        documentoId = existente.id;
+        numero = (existente.versoes[0]?.numero ?? 0) + 1;
+      } else {
+        await this.conferirLimites(tx, alvo, "personalizado", tipo.id);
+        documentoId = randomUUID();
+        await tx.documentoColaborador.create({
+          data: {
+            id: documentoId,
+            empresaId: alvo.empresaId,
+            colaboradorId: alvo.colaboradorId,
+            categoria: "personalizado",
+            nomeOutros: null,
+            tipoPersonalizadoId: tipo.id,
+            criadoPorId: ctx.actor.id,
+          },
+        });
+      }
+      const criada = await tx.versaoDocumentoColaborador.create({
+        data: {
+          documentoId,
+          empresaId: alvo.empresaId,
+          numero,
+          chave: null,
+          formato: null,
+          tamanhoBytes: null,
+          hashSha256: null,
+          valorTexto: valor,
+          // Sem arquivo, não há o que o antivírus conferir.
+          estado: "aprovado",
+          verificadoEm: agora,
+          enviadaPorId: ctx.actor.id,
+          origem: "rh",
+          revisao: situacaoInicialDaRevisao("rh"),
+          revisadoEm: agora,
+          revisadoPorId: ctx.actor.id,
+        },
+        include: DOCUMENTO_COM_TIPO,
+      });
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        existente
+          ? "pessoas_documento_colaborador_substituido"
+          : "pessoas_documento_colaborador_enviado",
+        "documento_colaborador",
+        documentoId,
+        alvo.empresaId,
+      );
+      return { criada, novo: !existente };
+    });
+    return {
+      documento: this.dto(versao.criada.documento, versao.criada, true),
+      novo: versao.novo,
     };
   }
 
@@ -506,7 +755,7 @@ export class DocumentoColaboradorService {
   ): Promise<DocumentoColaboradorDto> {
     const alvo = await this.alvoDeEscrita(colaboradorId, "alter", ctx);
     const { documento, atual } = await this.documentoAtivo(alvo, documentoId);
-    if (atual.estado !== "em_verificacao") {
+    if (atual.estado !== "em_verificacao" || !atual.chave) {
       return this.dto(documento, atual, true);
     }
     const bytes = await this.lerObjeto(atual.chave);
@@ -514,21 +763,152 @@ export class DocumentoColaboradorService {
     return this.dto(documento, { ...atual, ...estado }, true);
   }
 
+  /**
+   * T217 — revisão humana da versão atual: aprovar, reprovar ou pedir
+   * correção, só quando ela está aguardando revisão (o que vier do portal).
+   * A mudança é condicional (corrida: a segunda decisão é recusada) e a
+   * trilha fica na mesma transação, sem o motivo.
+   */
+  async revisar(
+    colaboradorId: string,
+    documentoId: string,
+    pedido: { readonly decisao?: unknown; readonly motivo?: unknown },
+    ctx: PessoasAuditContext,
+  ): Promise<DocumentoColaboradorDto> {
+    const alvo = await this.alvoDeEscrita(colaboradorId, "alter", ctx);
+    const { documento, atual } = await this.documentoAtivo(alvo, documentoId);
+    let conferida: ReturnType<typeof conferirRevisao>;
+    try {
+      conferida = conferirRevisao(
+        atual,
+        typeof pedido.decisao === "string" ? pedido.decisao : undefined,
+        typeof pedido.motivo === "string" ? pedido.motivo : undefined,
+      );
+    } catch (erro) {
+      if (erro instanceof RevisaoRecusada) {
+        throw new RecusaDeNegocioException(erro.codigo);
+      }
+      throw erro;
+    }
+    const revisadoEm = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const mudou = await tx.versaoDocumentoColaborador.updateMany({
+        where: { id: atual.id, revisao: "aguardando_revisao" },
+        data: {
+          revisao: conferida.situacao,
+          motivoRevisao: conferida.motivo,
+          revisadoEm,
+          revisadoPorId: ctx.actor.id,
+        },
+      });
+      if (mudou.count === 0) {
+        throw new RecusaDeNegocioException("documento_revisao_indisponivel");
+      }
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        conferida.acao,
+        "documento_colaborador",
+        documento.id,
+        alvo.empresaId,
+      );
+    });
+    return this.dto(
+      documento,
+      {
+        ...atual,
+        revisao: conferida.situacao,
+        motivoRevisao: conferida.motivo,
+        revisadoEm,
+      },
+      true,
+    );
+  }
+
   // ------------------------------------------------------------ internos
+
+  /**
+   * T217 — em "personalizado", o id do tipo é obrigatório e precisa ser um
+   * tipo ATIVO da empresa ativa; fora dele, o cabeçalho não é aceito.
+   */
+  private async tipoPersonalizadoDoEnvio(
+    alvo: Alvo,
+    categoria: CategoriaDocumentoColaborador,
+    bruto: string | undefined,
+  ): Promise<TipoDoEnvio | null> {
+    const id = (bruto ?? "").trim();
+    if (categoria !== "personalizado") {
+      if (id !== "") {
+        throw new RecusaDeNegocioException(
+          "documento_tipo_personalizado_indisponivel",
+        );
+      }
+      return null;
+    }
+    const tipo = UUID.test(id)
+      ? await this.prisma.tipoDocumentoPersonalizado.findFirst({
+          where: { id, empresaId: alvo.empresaId, arquivadoEm: null },
+          select: {
+            id: true,
+            resposta: true,
+            formatos: true,
+            frenteVerso: true,
+          },
+        })
+      : null;
+    if (!tipo) {
+      throw new RecusaDeNegocioException(
+        "documento_tipo_personalizado_indisponivel",
+      );
+    }
+    return tipo;
+  }
+
+  /**
+   * T217 (R1-01) — um documento ativo por tipo (menos "outros"); no tipo
+   * próprio, por tipo da empresa. Ocupado: 409 com o id do documento.
+   */
+  private async conferirTipoLivre(
+    db: Prisma.TransactionClient | PrismaService,
+    alvo: Alvo,
+    categoria: CategoriaDocumentoColaborador,
+    tipoPersonalizadoId: string | null,
+    lado: LadoDocumento | null = null,
+  ): Promise<void> {
+    if (aceitaVariosPorTipo(categoria)) return;
+    const existente = await db.documentoColaborador.findFirst({
+      where: {
+        colaboradorId: alvo.colaboradorId,
+        empresaId: alvo.empresaId,
+        removidoEm: null,
+        categoria,
+        ...(categoria === "personalizado" ? { tipoPersonalizadoId, lado } : {}),
+      },
+      orderBy: { criadoEm: "asc" },
+      select: { id: true },
+    });
+    if (existente) throw new ConflitoDeDocumentoException(existente.id);
+  }
 
   private async conferirLimites(
     db: Prisma.TransactionClient | PrismaService,
     alvo: Alvo,
     categoria: CategoriaDocumentoColaborador,
+    tipoPersonalizadoId: string | null = null,
   ): Promise<void> {
     const base = {
       colaboradorId: alvo.colaboradorId,
       empresaId: alvo.empresaId,
       removidoEm: null,
     };
+    // Em "personalizado", o limite vale por tipo próprio.
+    const doTipo =
+      categoria === "personalizado"
+        ? { categoria, tipoPersonalizadoId }
+        : { categoria };
     const [total, naCategoria] = await Promise.all([
       db.documentoColaborador.count({ where: base }),
-      db.documentoColaborador.count({ where: { ...base, categoria } }),
+      db.documentoColaborador.count({ where: { ...base, ...doTipo } }),
     ]);
     if (naCategoria >= DOCUMENTOS_POR_CATEGORIA) {
       throw new RecusaDeNegocioException("documento_limite_categoria");
@@ -548,6 +928,7 @@ export class DocumentoColaboradorService {
       conferido: ArquivoConferido;
       verificacao: VerificacaoFeita;
       chaveIdempotencia: string | undefined;
+      nomeOriginal: string | null;
       alvo: Alvo;
       ctx: PessoasAuditContext;
     },
@@ -563,13 +944,19 @@ export class DocumentoColaboradorService {
           formato: dados.conferido.formato,
           tamanhoBytes: dados.conferido.tamanhoBytes,
           hashSha256: dados.conferido.hashSha256,
+          nomeOriginal: dados.nomeOriginal,
           // O antivírus já respondeu: a versão nasce com o resultado.
           estado: dados.verificacao.resultado,
           verificadoEm: dados.verificacao.verificadoEm,
           enviadaPorId: dados.ctx.actor.id,
           chaveIdempotencia: dados.chaveIdempotencia ?? null,
+          // T217 — o RH envia por aqui: a versão já entra aprovada por ele.
+          origem: "rh",
+          revisao: situacaoInicialDaRevisao("rh"),
+          revisadoEm: dados.verificacao.verificadoEm,
+          revisadoPorId: dados.ctx.actor.id,
         },
-        include: { documento: true },
+        include: DOCUMENTO_COM_TIPO,
       })
       .then(async (versao) => {
         // Registro concluído: o objeto deixa de ser candidato à limpeza.
@@ -599,7 +986,7 @@ export class DocumentoColaboradorService {
           chaveIdempotencia,
         },
       },
-      include: { documento: true },
+      include: DOCUMENTO_COM_TIPO,
     });
     if (!existente) return null;
     if (
@@ -611,6 +998,7 @@ export class DocumentoColaboradorService {
     const atual = await this.prisma.versaoDocumentoColaborador.findFirst({
       where: { documentoId: existente.documentoId },
       orderBy: { numero: "desc" },
+      include: { enviadaPor: AUTOR_DA_VERSAO },
     });
     return {
       documento: this.dto(existente.documento, atual ?? existente, true),
@@ -846,31 +1234,10 @@ export class DocumentoColaboradorService {
   }
 
   private dto(
-    documento: {
-      id: string;
-      categoria: CategoriaDocumentoColaborador;
-      nomeOutros: string | null;
-    },
-    versao: {
-      estado: EstadoVerificacaoDocumento;
-      formato: FormatoDocumentoColaborador;
-      tamanhoBytes: number;
-      numero: number;
-      criadoEm: Date;
-      verificadoEm: Date | null;
-    },
-    mostrarNome: boolean,
+    documento: Parameters<typeof projetarDocumento>[0],
+    versao: Parameters<typeof projetarDocumento>[1],
+    mostrarNomes: boolean,
   ): DocumentoColaboradorDto {
-    return {
-      id: documento.id,
-      categoria: documento.categoria,
-      nome: mostrarNome ? documento.nomeOutros : null,
-      estado: versao.estado,
-      formato: versao.formato,
-      tamanhoBytes: versao.tamanhoBytes,
-      versao: versao.numero,
-      enviadoEm: versao.criadoEm.toISOString(),
-      verificadoEm: versao.verificadoEm?.toISOString() ?? null,
-    };
+    return projetarDocumento(documento, versao, { mostrarNomes });
   }
 }

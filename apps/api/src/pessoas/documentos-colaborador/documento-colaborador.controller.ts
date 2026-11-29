@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Delete,
   Get,
@@ -13,6 +14,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
+import { Allow } from "class-validator";
 import { AccessUser } from "@prisma/client";
 import type { Request, Response } from "express";
 import { SessionGuard } from "../../auth/session/session.guard";
@@ -28,7 +30,10 @@ import {
   CABECALHO_REENVIO,
   chaveDeIdempotencia,
 } from "../colaborador/colaborador.controller";
-import { DOCUMENTO_LIMITE_BYTES } from "./documento-colaborador.arquivo";
+import {
+  DOCUMENTO_LIMITE_BYTES,
+  nomeOriginalDoCabecalho,
+} from "./documento-colaborador.arquivo";
 import {
   DocumentoColaboradorService,
   type ResultadoDoEnvio,
@@ -40,8 +45,31 @@ export const CABECALHO_CATEGORIA_DO_DOCUMENTO = "x-evolli-documento-categoria";
 export const CABECALHO_NOME_DO_DOCUMENTO = "x-evolli-documento-nome";
 /** Tipo declarado do arquivo escolhido. */
 export const CABECALHO_TIPO_DO_DOCUMENTO = "x-evolli-documento-tipo";
-/** Extensão do arquivo escolhido — o nome original nunca é enviado. */
+/** Extensão do arquivo escolhido (a conferência do formato é por ela). */
 export const CABECALHO_EXTENSAO_DO_DOCUMENTO = "x-evolli-documento-extensao";
+/**
+ * T217 — nome original do arquivo, codificado com `encodeURIComponent`. Só
+ * exibição: opcional, saneado e nunca motivo de recusa.
+ */
+export const CABECALHO_ARQUIVO_DO_DOCUMENTO = "x-evolli-documento-arquivo";
+/** T217 — em "personalizado", o id do tipo próprio da empresa. */
+export const CABECALHO_TIPO_PERSONALIZADO =
+  "x-evolli-documento-tipo-personalizado";
+
+/** T217 (R1-06) — o lado do documento (`frente` ou `verso`). */
+export const CABECALHO_LADO_DO_DOCUMENTO = "x-evolli-documento-lado";
+
+/** T217 (R1-06) — a resposta em texto/número de um tipo próprio. */
+export class RespostaEmTextoBody {
+  @Allow() tipoPersonalizadoId?: unknown;
+  @Allow() valor?: unknown;
+}
+
+/** T217 — a decisão da revisão (conferida pelas regras da revisão). */
+export class RevisaoDoDocumentoBody {
+  @Allow() decisao?: unknown;
+  @Allow() motivo?: unknown;
+}
 
 function decodificarNome(bruto: string | undefined): string | undefined {
   if (bruto === undefined) return undefined;
@@ -58,8 +86,8 @@ function decodificarNome(bruto: string | undefined): string | undefined {
  *
  * - `GET /documentos`: lista e estado.
  * - `POST /documentos`: novo documento (corpo `application/octet-stream`, até
- *   10 MB, categoria, nome de "outros", tipo e extensão nos cabeçalhos;
- *   `Idempotency-Key` opcional).
+ *   10 MB, categoria, nome de "outros", tipo, extensão e — T217 — nome
+ *   original do arquivo nos cabeçalhos; `Idempotency-Key` opcional).
  * - `POST /documentos/:id/versoes`: troca (versão nova).
  * - `POST /documentos/:id/verificacao`: nova tentativa do antivírus.
  * - `DELETE /documentos/:id`: remoção lógica.
@@ -86,6 +114,23 @@ export class DocumentoColaboradorController {
     });
   }
 
+  @Get("esperados")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("documento_colaborador", "read")
+  @ApiOperation({
+    summary: "Documentos esperados pelo vínculo do colaborador (T217)",
+  })
+  esperados(
+    @Param("colaboradorId", ParseUUIDPipe) colaboradorId: string,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.service.esperados(colaboradorId, {
+      actor,
+      metadata: extractRequestMetadata(req),
+    });
+  }
+
   @Post()
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("documento_colaborador", "create")
@@ -96,6 +141,11 @@ export class DocumentoColaboradorController {
     @Headers(CABECALHO_NOME_DO_DOCUMENTO) nome: string | undefined,
     @Headers(CABECALHO_TIPO_DO_DOCUMENTO) tipoDeclarado: string | undefined,
     @Headers(CABECALHO_EXTENSAO_DO_DOCUMENTO) extensao: string | undefined,
+    @Headers(CABECALHO_ARQUIVO_DO_DOCUMENTO)
+    arquivoOriginal: string | undefined,
+    @Headers(CABECALHO_TIPO_PERSONALIZADO)
+    tipoPersonalizadoId: string | undefined,
+    @Headers(CABECALHO_LADO_DO_DOCUMENTO) lado: string | undefined,
     @Headers(CABECALHO_IDEMPOTENCIA) chave: string | undefined,
     @CurrentUser() actor: AccessUser,
     @Req() req: Request,
@@ -108,16 +158,41 @@ export class DocumentoColaboradorController {
       {
         categoria,
         nome: decodificarNome(nome),
+        tipoPersonalizadoId,
         arquivo: {
           bytes,
           tipoDeclarado: tipoDeclarado ?? "",
           extensao: extensao ?? "",
         },
+        nomeOriginal: nomeOriginalDoCabecalho(arquivoOriginal),
+        lado,
       },
       chaveValida,
       { actor, metadata: extractRequestMetadata(req) },
     );
     return this.responder(resultado, res);
+  }
+
+  @Post("texto")
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("documento_colaborador", "create")
+  @ApiOperation({
+    summary: "Responde um tipo próprio de texto/número (T217, sem arquivo)",
+  })
+  async responderEmTexto(
+    @Param("colaboradorId", ParseUUIDPipe) colaboradorId: string,
+    @Body() body: RespostaEmTextoBody,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { documento, novo } = await this.service.responderEmTexto(
+      colaboradorId,
+      { ...body },
+      { actor, metadata: extractRequestMetadata(req) },
+    );
+    res.status(novo ? 201 : 200);
+    return documento;
   }
 
   @Post(":documentoId/versoes")
@@ -129,6 +204,8 @@ export class DocumentoColaboradorController {
     @Param("documentoId", ParseUUIDPipe) documentoId: string,
     @Headers(CABECALHO_TIPO_DO_DOCUMENTO) tipoDeclarado: string | undefined,
     @Headers(CABECALHO_EXTENSAO_DO_DOCUMENTO) extensao: string | undefined,
+    @Headers(CABECALHO_ARQUIVO_DO_DOCUMENTO)
+    arquivoOriginal: string | undefined,
     @Headers(CABECALHO_IDEMPOTENCIA) chave: string | undefined,
     @CurrentUser() actor: AccessUser,
     @Req() req: Request,
@@ -142,6 +219,7 @@ export class DocumentoColaboradorController {
       { bytes, tipoDeclarado: tipoDeclarado ?? "", extensao: extensao ?? "" },
       chaveValida,
       { actor, metadata: extractRequestMetadata(req) },
+      nomeOriginalDoCabecalho(arquivoOriginal),
     );
     return this.responder(resultado, res);
   }
@@ -158,6 +236,26 @@ export class DocumentoColaboradorController {
     @Req() req: Request,
   ) {
     return this.service.verificarDeNovo(colaboradorId, documentoId, {
+      actor,
+      metadata: extractRequestMetadata(req),
+    });
+  }
+
+  @Post(":documentoId/revisao")
+  @HttpCode(200)
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("documento_colaborador", "alter")
+  @ApiOperation({
+    summary: "Aprova, reprova ou pede correção do documento (T217)",
+  })
+  revisar(
+    @Param("colaboradorId", ParseUUIDPipe) colaboradorId: string,
+    @Param("documentoId", ParseUUIDPipe) documentoId: string,
+    @Body() body: RevisaoDoDocumentoBody,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.service.revisar(colaboradorId, documentoId, body, {
       actor,
       metadata: extractRequestMetadata(req),
     });

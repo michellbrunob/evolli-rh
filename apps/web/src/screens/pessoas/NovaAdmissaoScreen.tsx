@@ -361,7 +361,7 @@ const DESCRICOES_DAS_ETAPAS = [
   "Informações pessoais e de contato do novo colaborador.",
   "Cargo, contrato e remuneração do novo colaborador.",
   "Residência usada em correspondências e no eSocial.",
-  "Opcional. Os arquivos são enviados ao concluir o cadastro.",
+  "Etapa opcional: os arquivos escolhidos sobem quando o cadastro for concluído.",
 ] as const;
 
 type IndiceEtapa = 0 | 1 | 2 | 3;
@@ -1306,6 +1306,8 @@ export function NovaAdmissaoScreen({
   // rascunho); sobem depois de o colaborador ser criado.
   const [documentos, setDocumentos] =
     useState<DocumentoDaEtapa[]>(documentosIniciais);
+  /** T217 — os documentos da etapa 4 com arquivo (a confirmação conta). */
+  const documentosEscolhidos = documentos.filter((d) => d.arquivo).length;
   const [enviosDosDocumentos, setEnviosDosDocumentos] = useState<
     Record<string, EnvioDeDocumento>
   >({});
@@ -3692,13 +3694,28 @@ export function NovaAdmissaoScreen({
           <EtapaDocumentos
             key="documentos"
             documentos={documentos}
-            onEscolherArquivo={(id, arquivo) =>
+            tipoVinculo={campos.tipo || null}
+            onEscolherArquivo={(id, arquivo, base) =>
+              // T217 — o item da lista do vínculo que ainda não estava na
+              // etapa entra com a categoria (e o tipo próprio) dele.
               setDocumentos((atual) =>
-                atual.map((d) =>
-                  d.id === id
-                    ? { ...d, arquivo, chaveDeEnvio: novaChaveDeEnvio() }
-                    : d,
-                ),
+                atual.some((d) => d.id === id)
+                  ? atual.map((d) =>
+                      d.id === id
+                        ? { ...d, arquivo, chaveDeEnvio: novaChaveDeEnvio() }
+                        : d,
+                    )
+                  : base
+                    ? [
+                        ...atual,
+                        {
+                          id,
+                          ...base,
+                          arquivo,
+                          chaveDeEnvio: novaChaveDeEnvio(),
+                        },
+                      ]
+                    : atual,
               )
             }
             onTirarArquivo={(id) =>
@@ -3873,6 +3890,16 @@ export function NovaAdmissaoScreen({
                 </dd>
               </>
             ) : null}
+            {/* T217 (3ª revisão) — quantos documentos sobem depois do
+                cadastro (só os que têm arquivo escolhido na etapa 4). */}
+            <dt>Documentos</dt>
+            <dd>
+              {documentosEscolhidos === 0
+                ? "Nenhum documento escolhido"
+                : `${plural(documentosEscolhidos, "documento", "documentos")}, ${
+                    documentosEscolhidos === 1 ? "enviado" : "enviados"
+                  } logo depois do cadastro`}
+            </dd>
           </dl>
         ) : null}
         {salvando ? (

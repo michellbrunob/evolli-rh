@@ -101,3 +101,25 @@
 .ev-icone--fechar {
   transform: rotate(45deg);
 }
+
+/* T217 (R2-10) — itens do menu com e sem ícone: o ícone tem um espaço de
+   largura fixa e, num menu em que algum item tem ícone, o item sem ícone
+   reserva a mesma largura — os rótulos ficam alinhados em todo o sistema. */
+.ev-menu {
+  --menu-icone: 1rem;
+}
+
+.ev-menu__icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--menu-icone);
+  flex: none;
+}
+
+.ev-menu:has(.ev-menu__item > [data-icone-do-item], .ev-menu__item > svg)
+  .ev-menu__item:not(:has(> [data-icone-do-item], > svg))::before {
+  content: "";
+  flex: none;
+  inline-size: var(--menu-icone);
+}

@@ -178,6 +178,15 @@ export type CampoPublico =
   | "encerraEm"
   | "minimoPorGrupo"
   | "respostas"
+  // T217 — tipo de documento próprio da empresa.
+  | "orientacao"
+  | "grupo"
+  | "vinculos"
+  | "obrigatorio"
+  // T217 (R1-06) — como a pessoa responde ao tipo próprio.
+  | "resposta"
+  | "formatos"
+  | "frenteVerso"
   | "status"
   // T216 — ampliação: separação por grupo (anônima) e o recorte das análises.
   | "separarPor"
@@ -257,6 +266,8 @@ export type CodigoDeRecusa =
   | "documento_arquivo_grande_demais"
   | "documento_formato_invalido"
   | "documento_arquivo_malformado"
+  // T217 — DOC ou DOCX com macro.
+  | "documento_com_macro"
   | "documento_categoria_invalida"
   | "documento_nome_obrigatorio"
   | "documento_nome_invalido"
@@ -264,6 +275,24 @@ export type CodigoDeRecusa =
   | "documento_limite_categoria"
   | "documento_limite_colaborador"
   | "documento_nao_disponivel"
+  // T217 — tipo próprio da empresa no envio e revisão do documento.
+  | "documento_tipo_personalizado_indisponivel"
+  | "documento_revisao_indisponivel"
+  | "documento_revisao_sem_verificacao"
+  | "documento_revisao_decisao_invalida"
+  | "documento_revisao_motivo_obrigatorio"
+  | "documento_revisao_motivo_invalido"
+  // T217 (R1-06) — opções do tipo próprio: resposta, formatos, lado e modelo.
+  | "documento_tipo_pede_texto"
+  | "documento_tipo_pede_arquivo"
+  | "documento_formato_nao_aceito_no_tipo"
+  | "documento_lado_obrigatorio"
+  | "documento_lado_invalido"
+  | "documento_valor_obrigatorio"
+  | "documento_valor_invalido"
+  | "documento_modelo_formato_invalido"
+  | "documento_modelo_reprovado_antivirus"
+  | "documento_modelo_indisponivel"
   // T215 — anexo da ausência (atestado ou documento).
   | "anexo_arquivo_vazio"
   | "anexo_arquivo_grande_demais"
@@ -335,6 +364,18 @@ export class ConflitoDeReferenciaException extends ConflictException {
     readonly codigo: CodigoDeConflitoDeReferencia,
     readonly referencia?: ReferenciaExistente,
   ) {
+    super();
+  }
+}
+
+/**
+ * T217 (R1-01) — 409 do envio de um 2º arquivo para um tipo que aceita só um
+ * documento ativo: o código e o id do documento que já existe (do mesmo
+ * colaborador, na mesma empresa), para a tela mandar como nova versão.
+ */
+export class ConflitoDeDocumentoException extends ConflictException {
+  readonly codigo = "documento_tipo_ja_enviado" as const;
+  constructor(readonly documentoId: string) {
     super();
   }
 }
