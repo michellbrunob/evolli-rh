@@ -523,4 +523,36 @@ describe("EnviarVariosDocumentos (T217)", () => {
       expect(grupos).not.toContain("Exigidos por lei");
     });
   });
+
+  describe("4ª revisão (R4-05)", () => {
+    const COM_LADOS = [
+      ...ITENS,
+      item("personalizado:crm", "Carteira do conselho", {
+        grupo: "empresa",
+        frenteVerso: true,
+      }),
+    ];
+
+    it("R4-05: o lado sai da pista do nome ('verso')", async () => {
+      montar(vi.fn(), vi.fn(), { itens: COM_LADOS });
+      await escolher(pdf("carteira-conselho-verso.pdf"));
+      expect(seletorDe("carteira-conselho-verso.pdf")).toHaveValue(
+        "personalizado:crm#verso",
+      );
+    });
+
+    it("R4-05: sem a pista, o lado sugerido é a frente", async () => {
+      montar(vi.fn(), vi.fn(), { itens: COM_LADOS });
+      await escolher(pdf("carteira do conselho.pdf"));
+      expect(seletorDe("carteira do conselho.pdf")).toHaveValue(
+        "personalizado:crm#frente",
+      );
+    });
+
+    it("R4-05: tipo da empresa sugerido pela 1ª palavra do nome", async () => {
+      montar();
+      await escolher(pdf("certificado.pdf"));
+      expect(seletorDe("certificado.pdf")).toHaveValue("personalizado:t1");
+    });
+  });
 });

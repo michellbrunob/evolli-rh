@@ -29,6 +29,7 @@ import {
   itensPorGrupo,
   resumoDoLote,
   sugerirItemPeloNome,
+  sugerirLadoPeloNome,
 } from "./documentosEsperados";
 import { falhaDoEnvio } from "./EnvioDosDocumentos";
 import { EstadoDoDocumento } from "./PecasDosDocumentos";
@@ -185,8 +186,9 @@ export function EnviarVariosDocumentos({
   function opcaoSugerida(arquivo: File): string | null {
     const item = sugerirItemPeloNome(arquivo.name, deArquivo);
     if (!item) return null;
+    // R4-05 — o lado pela pista do nome ("verso"); sem ela, a frente.
     return item.frenteVerso
-      ? `${item.chave}${SEPARADOR_DO_LADO}frente`
+      ? `${item.chave}${SEPARADOR_DO_LADO}${sugerirLadoPeloNome(arquivo.name)}`
       : item.chave;
   }
 

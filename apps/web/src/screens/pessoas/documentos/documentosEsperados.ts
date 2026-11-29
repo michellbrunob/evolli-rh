@@ -4,6 +4,7 @@ import type {
   DocumentoEsperadoApi,
   ExigenciaDocumento,
   GrupoDocumento,
+  LadoDocumento,
   SituacaoRevisaoDocumento,
   TipoVinculo,
 } from "../../../api/colaboradoresClient";
@@ -218,7 +219,9 @@ const PALAVRAS_VAZIAS = new Set(["de", "da", "do", "das", "dos", "e", "ou"]);
 /**
  * O item da lista sugerido pelo nome do arquivo (editável antes de
  * confirmar), ou `null` sem pista. Ganha a pista mais longa; só sugere o que
- * está na lista do vínculo.
+ * está na lista do vínculo. R4-05 — no tipo da empresa, basta a 1ª palavra
+ * significativa do nome do tipo ou a maioria das palavras (sem acento, em
+ * qualquer ordem); o peso é o tamanho das palavras encontradas.
  */
 export function sugerirItemPeloNome(
   nomeDoArquivo: string,
@@ -234,8 +237,10 @@ export function sugerirItemPeloNome(
       const chaves = normalizar(item.rotulo)
         .split(" ")
         .filter((p) => p !== "" && !PALAVRAS_VAZIAS.has(p));
-      if (chaves.length > 0 && chaves.every((p) => palavras.has(p))) {
-        peso = chaves.join(" ").length;
+      const achadas = chaves.filter((p) => palavras.has(p));
+      const primeira = chaves.length > 0 && palavras.has(chaves[0]!);
+      if (primeira || achadas.length * 2 > chaves.length) {
+        peso = achadas.join(" ").length;
       }
     } else {
       for (const pista of PISTAS[item.categoria] ?? []) {
@@ -247,6 +252,17 @@ export function sugerirItemPeloNome(
     }
   }
   return melhor?.item ?? null;
+}
+
+/**
+ * R4-05 — o lado sugerido pelo nome do arquivo, no tipo com frente e verso:
+ * "verso" com a palavra "verso"; senão, "frente".
+ */
+export function sugerirLadoPeloNome(nomeDoArquivo: string): LadoDocumento {
+  const semExtensao = nomeDoArquivo.replace(/\.[^.]+$/, "");
+  return normalizar(semExtensao).split(" ").includes("verso")
+    ? "verso"
+    : "frente";
 }
 
 /** O rodapé do envio de vários: contagens e se dá para confirmar. */
