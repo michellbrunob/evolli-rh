@@ -86,6 +86,16 @@ export function resumoDaResposta(t: TipoDocumentoPersonalizadoApi): string {
   ].join(" · ");
 }
 
+/**
+ * T217 (6ª revisão) — ao arquivar, o que já foi enviado continua na ficha:
+ * "As respostas" no tipo em texto, "Os arquivos" no tipo de arquivo.
+ */
+function jaEnviados(t: TipoDocumentoPersonalizadoApi): string {
+  return t.resposta === "texto"
+    ? "As respostas já enviadas"
+    : "Os arquivos já enviados";
+}
+
 /** T217 (R2-11) — os ativos primeiro; a ordem da API vale dentro de cada um. */
 function ativosPrimeiro(
   tipos: readonly TipoDocumentoPersonalizadoApi[],
@@ -199,6 +209,9 @@ export function TiposDeDocumentoDaEmpresa({
   // O nome fica na janela enquanto ela fecha.
   const nomeDoArquivado = useRef("");
   if (arquivando) nomeDoArquivado.current = arquivando.nome;
+  /** T217 (6ª revisão) — o que já foi enviado, conforme o tipo de resposta. */
+  const enviadosDoArquivado = useRef("");
+  if (arquivando) enviadosDoArquivado.current = jaEnviados(arquivando);
   const campoDoModelo = useRef<HTMLInputElement>(null);
 
   const novoRascunho = useCallback(
@@ -346,7 +359,7 @@ export function TiposDeDocumentoDaEmpresa({
       setAviso(
         alvo.arquivado
           ? `${alvo.nome}: reativado.`
-          : `${alvo.nome}: arquivado. Os arquivos já enviados continuam na ficha.`,
+          : `${alvo.nome}: arquivado. ${jaEnviados(alvo)} continuam na ficha.`,
       );
       onMudou();
       await carregar();
@@ -916,7 +929,7 @@ export function TiposDeDocumentoDaEmpresa({
         destrutiva
         papel="alertdialog"
         icone={<IconeArquivar tamanho={20} />}
-        descricao={`${nomeDoArquivado.current} deixa de ser pedido nas listas de documentos. Os arquivos já enviados continuam na ficha, e o tipo pode ser reativado depois.`}
+        descricao={`${nomeDoArquivado.current} deixa de ser pedido nas listas de documentos. ${enviadosDoArquivado.current} continuam na ficha, e o tipo pode ser reativado depois.`}
         onFechar={() => setArquivando(null)}
         rodape={
           <FormActions>
