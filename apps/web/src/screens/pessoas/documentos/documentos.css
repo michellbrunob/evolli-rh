@@ -196,6 +196,18 @@
   white-space: nowrap;
 }
 
+/* R6-01 — na linha (edição e etapa 4), o nome longo quebra em até duas
+   linhas, em qualquer ponto, antes das reticências; o nome curto continua
+   numa linha só e o nome inteiro fica no título. */
+.documentos__arquivo .documentos__arquivo-nome {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
 .documentos__arquivo-tamanho {
   /* R5-01 — a data (ou o tamanho) também corta com reticências DENTRO da
      coluna, nunca encosta nas ações; o texto inteiro fica no título. */
@@ -341,6 +353,59 @@
   .documentos__linha:not(:has(.documentos__arquivo)) > .documentos__acoes {
     grid-row: 3;
     grid-column: 2 / 4;
+  }
+
+  /* R6-02 — com o selo do arquivo (edição): o nome e a data com a largura
+     toda e, embaixo, o selo à esquerda e as ações à direita na MESMA linha,
+     como o selo e o "Enviar arquivo" das linhas sem arquivo. A célula do
+     estado e o arquivo se desfazem na grade da linha, que ganha a trilha do
+     ícone. */
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3)) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    > .documentos__identificacao
+    > .documentos__nome-linha {
+    grid-column: 1 / 4;
+  }
+
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    > .documentos__exigencia {
+    grid-column: 4;
+  }
+
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    > .documentos__estado-celula,
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    .documentos__arquivo {
+    display: contents;
+  }
+
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    .documentos__arquivo-icone {
+    grid-row: 3;
+    grid-column: 1;
+  }
+
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    .documentos__arquivo-texto {
+    grid-row: 3;
+    grid-column: 2 / -1;
+  }
+
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    .documentos__arquivo
+    > :nth-child(3) {
+    grid-row: 4;
+    grid-column: 1 / 3;
+    justify-self: start;
+  }
+
+  .documentos__linha:has(.documentos__arquivo > :nth-child(3))
+    > .documentos__acoes {
+    grid-row: 4;
+    grid-column: 3 / -1;
   }
 
   /* O campo com a largura toda e o "Adicionar" embaixo, à direita. */
