@@ -406,3 +406,57 @@ três mutantes mortos.
 Sem migration e sem mudança na API. **Provas:** testes de tela da etapa 4, edição, ficha, "Novo
 tipo" e "Enviar vários"; unitários da sugestão e do lado; contratos de CSS da grade e da ficha;
 teste do papel do `Dialog`; cada mudança com ao menos três mutantes mortos.
+
+### 5ª revisão lado a lado (R5-01 a R5-06)
+
+- **R5-01 —** a grade comum foi medida para o contêiner real da edição a 1366 px (lista de
+  775 px, linha de 773 px, 739 px sem a margem interna de 2 × 17 px). Colunas: rótulo **fixo** de
+  `18.25rem` (292 px: cabem numa linha o nome mais longo da lista, "Certidão de casamento ou
+  união estável", com 289 px, e o mais longo com o selo da norma, "Certificado de reservista" +
+  "Lei 4.375/1964", com 175 + 8 + 108 = 291 px; fixo, ele não rouba a fração); ações com a
+  largura de Ver, Baixar e ⋯ (`9.25rem` = 3 × 44 + 2 × 8 = 148 px); exigência de `6rem` (96 px);
+  vão de 8 px; o estado fica com o resto: 739 − 292 − 148 − 96 − 3 × 8 = **179 px** (≥ 11rem),
+  onde cabem o ícone (18 px), o vão (8 px, antes 12) e "Enviado em 28/11/2026" (149 px) inteiros;
+  o nome do arquivo ganha 153 px (antes ~117). Na linha sem arquivo, o "Enviar arquivo" (ou
+  "Preencher", 164 px, mais largo que as ações) ocupa também a coluna do estado, sempre com a
+  borda direita das ações (onde ali só há um selo curto). O nome e a data cortam com reticências
+  dentro da coluna, e a data inteira fica no título. A trilha do estado tem mínimo de `7.5rem` e
+  não de 11rem: a etapa 4 da Nova admissão a 1366 px tem 726 px de lista (690 px de linha) e,
+  com 11rem, cairia na forma estreita; com `7.5rem` ela continua em colunas, com 130 px de estado
+  (lá só há nome e tamanho, sem data). A forma estreita assume abaixo de `44.75rem` de lista
+  (292 + 120 + 148 + 96 + 3 × 8 + 2 × 17 + 2 = 716 px). Medido na página real a 1366 px, com o CSS
+  novo aplicado: edição com colunas 292/179/148/96 px, todos os rótulos numa linha (21 px),
+  "Enviado em 28/11/2026" inteiro (153 de 153 px), o estado termina a 8 px das ações, os "Enviar
+  arquivo" com a mesma borda direita dos botões de ícone, sem rolagem horizontal; etapa 4 com
+  292/130/148/96 px (o selo "Sem arquivo", 115 px, fica a 7 px do "Enviar arquivo").
+- **R5-02 —** o dia do envio na edição ("Enviado em …" e o dia ao lado do formato)
+  sai do formatador central no fuso de negócio (`diaDoEnvio`, America/Sao_Paulo), e não do dia
+  UTC (`slice(0, 10)`): o envio às 21:43 de Brasília (00:43Z) mostra o próprio dia. Não sobrou
+  outro instante cortado assim no módulo de documentos.
+- **R5-03 —** depois de remover, na ficha e na edição, o foco não cai mais no corpo da página. A
+  causa: a confirmação fecha animando e, enquanto sai da tela, o foco ainda está nela; o foco
+  adiado (`useFocoDepois`) achava que havia um diálogo aberto e desistia. Agora o menu ou a
+  janela que está saindo (`data-state="closed"`) não conta como aberta. Na ficha, o foco vai ao
+  "⋯" da linha seguinte (ou da anterior; sem nenhuma, ao título "Documentos"); na edição, ao
+  "Enviar arquivo" do item que voltou a pendente, ao próximo arquivo do item ou ao campo de
+  Outros, e por último ao título da lista (agora focável).
+- **R5-04 —** o "Baixar modelo" ao lado do nome tem a altura do texto (24 × 20 px, ícone de
+  16 px) e mantém a área de toque de 44 px num pseudo-elemento; a linha não cresce (75 px, igual
+  às outras, medido). O modelo tem ícone próprio (`IconeModeloDoDocumento`), diferente do Baixar,
+  no botão, no item "Baixar modelo" do "⋯" (edição e etapa 4) e na prévia do "Novo tipo".
+- **R5-05 —** em "Outros documentos", o campo "Nome do documento" tem a altura do "Adicionar"
+  (`--altura-botao`, 40 px, medido) e 163 px de largura a 1366 px.
+- **R5-06 —** a prévia do "Novo tipo" com frente e verso mostra duas linhas, "<nome> — frente" e
+  "<nome> — verso", cada uma com o seu "Enviar arquivo", como na lista.
+- **Observações corrigidas —** arquivar um tipo da empresa pede confirmação na janela padrão
+  ("Arquivar tipo de documento?", papel `alertdialog`, foco em Cancelar; reativar não pede); na
+  Nova admissão, o seletor de referência limpa a região viva quando o foco sai dele, e o aviso da
+  etapa 2 ("1 resultado. A opção de criar…") não sobra na etapa 4.
+- **Observação registrada (sem mudança) —** o divisor apontado na janela lateral do sistema
+  (componente comum a todas as telas) fica como está; vai para uma revisão do componente, fora
+  desta entrega.
+
+Sem migration e sem mudança na API. **Provas:** contratos de CSS com a conta das colunas para
+773 px (edição) e 724 px (etapa 4); testes de tela da edição (dia no fuso, foco, título focável),
+do "Novo tipo" (prévia e confirmação de arquivar), do foco adiado com janela saindo da tela, do
+botão do modelo e da região viva do seletor; cada mudança com ao menos três mutantes mortos.
