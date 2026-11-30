@@ -173,6 +173,7 @@ describe("T218 — PDI (e2e)", () => {
   let empresaB: string;
   let equipeA: string;
   let pessoaDoTime: Pessoa;
+  let pessoaGestora: Pessoa;
   const outrosPapeis: [string, Credencial][] = [];
   const armazenamento = new ArmazenamentoEmMemoria();
   const verificador = new VerificadorFalso();
@@ -425,7 +426,7 @@ describe("T218 — PDI (e2e)", () => {
         })
         .expect(201)
     ).body.id;
-    const pessoaGestora = await admitir(rhA, empresaA);
+    pessoaGestora = await admitir(rhA, empresaA);
     pessoaDoTime = await admitir(rhA, empresaA, { equipeId: equipeA });
     gestorA = await criarDireto("gestor.pdia@example.test", "gestor", empresaA);
     const contaGestor = await prisma.accessUser.findUniqueOrThrow({
@@ -678,6 +679,39 @@ describe("T218 — PDI (e2e)", () => {
       await post(`/v1/pdis/${pdiTime.id}/cancelar`, rhA)
         .send({ motivo: "Fim do teste" })
         .expect(200);
+    });
+    it("gestor responsável de fora do time também alcança o PDI; não o próprio", async () => {
+      const fora = await admitir(rhA, empresaA);
+      const pdi = await criarPdi(fora.id, {
+        gestorResponsavelId: pessoaGestora.id,
+      });
+      const lido = await get(`/v1/pdis/${pdi.id}`, gestorA).expect(200);
+      expect(lido.body.gestorResponsavel.id).toBe(pessoaGestora.id);
+      const lista = await get("/v1/pdis?estado=rascunho", gestorA).expect(200);
+      expect(lista.body.itens.map((i: { id: string }) => i.id)).toContain(
+        pdi.id,
+      );
+      // A pessoa não é gestora responsável do próprio PDI.
+      const si = await post("/v1/pdis", rhA)
+        .send({
+          colaboradorId: pessoaGestora.id,
+          gestorResponsavelId: pessoaGestora.id,
+        })
+        .expect(422);
+      expect(si.body.erros).toEqual([
+        { campo: "gestorResponsavelId", motivo: "invalido" },
+      ]);
+      // O PDI da própria gestora (fora do time dela): fora do alcance.
+      const proprio = await criarPdi(pessoaGestora.id);
+      await get(`/v1/pdis/${proprio.id}`, gestorA).expect(404);
+      const trocar = await patch(`/v1/pdis/${pdi.id}`, rhA)
+        .send({ gestorResponsavelId: fora.id })
+        .expect(422);
+      expect(trocar.body.erros).toEqual([
+        { campo: "gestorResponsavelId", motivo: "invalido" },
+      ]);
+      await del(`/v1/pdis/${proprio.id}`, rhA).expect(204);
+      await del(`/v1/pdis/${pdi.id}`, rhA).expect(204);
     });
   });
 

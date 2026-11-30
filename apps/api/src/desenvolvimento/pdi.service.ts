@@ -485,6 +485,9 @@ export class PdiService {
       }
       const erros: ErroDeCampo[] = [];
       const dados = await this.conferirDados(tx, dto, empresaId, erros);
+      if (dados.gestorResponsavelId === dto.colaboradorId) {
+        erros.push(erro("gestorResponsavelId", "invalido"));
+      }
       let plano: PlanoConferido | null = null;
       let origem: { id: string; nome: string } | null = null;
       if (dto.modeloId) {
@@ -599,6 +602,15 @@ export class PdiService {
         ) {
           erros.push(erro("colaboradorId", "indisponivel"));
         } else dados.colaboradorId = dto.colaboradorId as string;
+      }
+      const pessoa =
+        (dados.colaboradorId as string | undefined) ?? pdi.colaboradorId;
+      const gestor =
+        dados.gestorResponsavelId !== undefined
+          ? (dados.gestorResponsavelId as string | null)
+          : pdi.gestorResponsavelId;
+      if (gestor !== null && gestor === pessoa) {
+        erros.push(erro("gestorResponsavelId", "invalido"));
       }
       if (erros.length > 0) recusar(erros);
       const novo = {

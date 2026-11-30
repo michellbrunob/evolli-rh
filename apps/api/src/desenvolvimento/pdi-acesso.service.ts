@@ -1,5 +1,10 @@
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { GestorConsultaService } from "../gestor/gestor-consulta.service";
+import { evaluatePermission } from "../auth/authorization/rbac.evaluator";
+import type {
+  AuthorizationAction,
+  AuthorizationResource,
+} from "../auth/authorization/permission.types";
 import type { PessoasAuditContext } from "../pessoas/pessoas.types";
 import type { PermissoesNoPdi } from "./projecao-pdi";
 
@@ -34,10 +39,16 @@ export class PdiAcessoService {
     const papel = ctx.actor.role;
     const empresaId = ctx.actor.companyId;
     if (!empresaId) throw new ForbiddenException();
-    const gestao = papel === "rh" || papel === "dp";
-    if (!gestao && papel !== "gestor" && papel !== "master_tecnico") {
-      throw new ForbiddenException();
-    }
+    // A matriz do avaliador (D3) é a única fonte do que o ator pode.
+    const pode = (
+      resource: AuthorizationResource,
+      action: AuthorizationAction,
+    ) =>
+      evaluatePermission(
+        { userId: ctx.actor.id, role: papel, companyId: empresaId },
+        { resource, action, targetCompanyId: empresaId },
+      );
+    if (!pode("pdi", "read")) throw new ForbiddenException();
     let alcance: AcessoAoPdi["alcance"] = null;
     if (papel === "gestor") {
       const a = await this.gestor.alcanceDoGestor(ctx);
@@ -50,10 +61,10 @@ export class PdiAcessoService {
       empresaId,
       papel,
       permissoes: {
-        editar: gestao,
-        conduzir: gestao || papel === "gestor",
-        verNotaPrivada: papel === "rh" || papel === "gestor",
-        baixarAnexos: gestao || papel === "gestor",
+        editar: pode("pdi", "alter"),
+        conduzir: pode("conducao_pdi", "alter"),
+        verNotaPrivada: pode("nota_privada_pdi", "read"),
+        baixarAnexos: pode("anexo_pdi", "read"),
       },
       alcance,
     };
