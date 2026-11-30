@@ -96,6 +96,7 @@ import { AbaEscala } from "./escala/AbaEscala";
 import { rotaDoDestino } from "../../../app/rotasDoShell";
 import { AbaBeneficios } from "./beneficios/AbaBeneficios";
 import { AbaPesquisas } from "./pesquisas/AbaPesquisas";
+import { AbaDesenvolvimento } from "./desenvolvimento/AbaDesenvolvimento";
 import { primeiroNome } from "../tratamento";
 import { TabelaDeDocumentosDaFicha } from "../documentos/TabelaDeDocumentosDaFicha";
 import { useLotacaoVigente } from "./useLotacaoVigente";
@@ -1255,6 +1256,12 @@ export function FichaDoColaborador({
                   ? { onEnviar: () => onEditar("documentos") }
                   : {})}
               />
+            ) : null
+          ) : aba === "desenvolvimento" ? (
+            // T218 — o PDI da pessoa (atual, resumo e histórico); o trabalho
+            // acontece no módulo Desenvolvimento. O servidor decide o acesso.
+            dados ? (
+              <AbaDesenvolvimento colaboradorId={colaboradorId} />
             ) : null
           ) : (
             <div className="ficha-ref__em-breve">

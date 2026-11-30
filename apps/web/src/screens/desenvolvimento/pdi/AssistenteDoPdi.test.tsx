@@ -1,0 +1,430 @@
+/**
+ * T218 — assistente "Novo PDI": validação da etapa 1, rascunho gravado ao
+ * sair dela (do zero e de modelo, com o gestor do cadastro), etapas que
+ * gravam ao avançar, agenda prévia, ativação com sucesso e com recusa,
+ * exclusão do rascunho e rascunho que já foi ativado.
+ */
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { ErroDoPdi, type PdiDetalhe } from "../../../api/pdiClient";
+import { AssistenteDoPdi } from "./AssistenteDoPdi";
+import {
+  COLABORADOR_ID,
+  HOJE,
+  PDI_ID,
+  detalhe,
+  pdisDaFicha,
+} from "./dadosDeTesteDoPdi";
+import type { ServicoDoPdi } from "./servicoDoPdi";
+
+const rascunho = (extra: Partial<PdiDetalhe> = {}): PdiDetalhe =>
+  detalhe({
+    estado: "rascunho",
+    titulo: "Evolução como Analista",
+    foco: "crescer_no_cargo",
+    cargoAlvo: null,
+    inicio: HOJE,
+    fim: "2027-02-27",
+    primeiraConversa: "2026-12-29",
+    conversas: [],
+    acoes: ["ativar", "excluir", "editar_dados", "editar_plano", "anexar"],
+    ...extra,
+  });
+
+function servico(extra: Partial<ServicoDoPdi> = {}): ServicoDoPdi {
+  return {
+    obterPdi: vi.fn(async () => rascunho()),
+    criarPdi: vi.fn(async () => rascunho({ categorias: [] })),
+    alterarPdi: vi.fn(async () => rascunho()),
+    gravarPlano: vi.fn(async () => rascunho()),
+    ativarPdi: vi.fn(async () => detalhe()),
+    excluirPdi: vi.fn(async () => undefined),
+    agendaPrevia: vi.fn(async ({ cadencia }) => ({
+      datas:
+        cadencia === "mensal"
+          ? ["2026-12-29", "2027-01-29", "2027-02-26"]
+          : ["2026-12-29"],
+      total: cadencia === "quinzenal" ? 6 : cadencia === "mensal" ? 3 : 1,
+    })),
+    pdisDoColaborador: vi.fn(async () => pdisDaFicha()),
+    listarModelosDePdi: vi.fn(async () => [
+      {
+        id: "modelo-1",
+        origem: "sistema" as const,
+        nome: "Integração em novo cargo",
+        descricao: null,
+        foco: "novo_no_cargo" as const,
+        publico: null,
+        duracaoMeses: 3,
+        cadencia: "mensal" as const,
+        pontos: 4,
+        entregaveis: 10,
+        categorias: 3,
+        usos: 0,
+        editavel: false,
+      },
+    ]),
+    pausarPdi: vi.fn(),
+    retomarPdi: vi.fn(),
+    concluirPdi: vi.fn(),
+    cancelarPdi: vi.fn(),
+    arquivarPdi: vi.fn(),
+    duplicarPdi: vi.fn(),
+    mudarEntregavel: vi.fn(),
+    pedirAjuste: vi.fn(),
+    comentariosDoEntregavel: vi.fn(),
+    comentarEntregavel: vi.fn(),
+    registrarConversa: vi.fn(),
+    agendarConversa: vi.fn(),
+    alterarConversa: vi.fn(),
+    removerConversa: vi.fn(),
+    anexosDoPdi: vi.fn(),
+    anexarArquivo: vi.fn(),
+    anexarLink: vi.fn(),
+    removerAnexo: vi.fn(),
+    eventosDoPdi: vi.fn(),
+    listarPessoasAtivas: vi.fn(async () => [
+      { id: COLABORADOR_ID, nome: "Pessoa Exemplo Silva" },
+      { id: "g-1", nome: "Gestora Exemplo" },
+    ]),
+    listarCargosAtivos: vi.fn(async () => [
+      { id: "cargo-1", nome: "Analista fictício" },
+    ]),
+    gestorDireto: vi.fn(async () => "g-1"),
+    ...extra,
+  } as ServicoDoPdi;
+}
+
+function montar(
+  props: Partial<Parameters<typeof AssistenteDoPdi>[0]> = {},
+  s = servico(),
+) {
+  const cb = {
+    onRascunhoCriado: vi.fn(),
+    onAbrirPdi: vi.fn(),
+    onVoltar: vi.fn(),
+    onCriarOutro: vi.fn(),
+    onVerLista: vi.fn(),
+  };
+  render(
+    <AssistenteDoPdi
+      tituloId="t"
+      hoje={HOJE}
+      servico={s}
+      colaboradorId={COLABORADOR_ID}
+      {...cb}
+      {...props}
+    />,
+  );
+  return { s, cb };
+}
+
+const proxima = () =>
+  fireEvent.click(screen.getByRole("button", { name: /Próxima etapa/ }));
+
+describe("AssistenteDoPdi (T218)", () => {
+  it("etapa 1 pede foco e título antes de gravar", async () => {
+    const { s } = montar();
+    await screen.findByRole("heading", { name: /Colaborador e título/ });
+    await screen.findByText("Pessoa não tem outro PDI em andamento.");
+    proxima();
+    expect(
+      await screen.findByText("2 campos precisam de atenção."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Escolha o foco do PDI.")).toBeInTheDocument();
+    expect(screen.getByText("Dê um título ao PDI.")).toBeInTheDocument();
+    expect(s.criarPdi).not.toHaveBeenCalled();
+  });
+
+  it("do zero: grava o rascunho com o gestor do cadastro ao sair da etapa 1", async () => {
+    const { s, cb } = montar();
+    await screen.findByText("Pessoa não tem outro PDI em andamento.");
+    fireEvent.click(
+      screen.getByRole("radio", { name: "Crescer no cargo atual" }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Crescimento no cargo atual" }),
+    );
+    proxima();
+    await waitFor(() => expect(s.criarPdi).toHaveBeenCalledTimes(1));
+    expect(s.criarPdi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        colaboradorId: COLABORADOR_ID,
+        titulo: "Crescimento no cargo atual",
+        foco: "crescer_no_cargo",
+        gestorResponsavelId: "g-1",
+        inicio: HOJE,
+        fim: "2027-02-27",
+        cadencia: "mensal",
+        primeiraConversa: "2026-12-29",
+      }),
+    );
+    expect(cb.onRascunhoCriado).toHaveBeenCalledWith(PDI_ID);
+    expect(
+      await screen.findByRole("heading", {
+        name: /Etapa 2 de 4: Competências$/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("foco com cargo-alvo pede o cargo", async () => {
+    montar();
+    await screen.findByText("Pessoa não tem outro PDI em andamento.");
+    fireEvent.click(screen.getByRole("radio", { name: "Sucessão" }));
+    fireEvent.change(screen.getByLabelText("Título do PDI"), {
+      target: { value: "Plano" },
+    });
+    proxima();
+    expect(await screen.findByText("Informe o cargo.")).toBeInTheDocument();
+    expect(screen.getByText("1 campo precisa de atenção.")).toBeInTheDocument();
+  });
+
+  it("de modelo: mostra o aviso e cria com o modelo (duração e cadência vêm dele)", async () => {
+    const { s } = montar({ modeloId: "modelo-1" });
+    expect(
+      await screen.findByText("Começando pelo modelo Integração em novo cargo"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("radio", { name: "Crescer no cargo atual" }),
+    );
+    fireEvent.change(screen.getByLabelText("Título do PDI"), {
+      target: { value: "Plano" },
+    });
+    proxima();
+    await waitFor(() => expect(s.criarPdi).toHaveBeenCalled());
+    const corpo = vi.mocked(s.criarPdi).mock.calls[0]![0];
+    expect(corpo.modeloId).toBe("modelo-1");
+    expect(corpo.inicio).toBe(HOJE);
+    expect(corpo).not.toHaveProperty("fim");
+    expect(corpo).not.toHaveProperty("cadencia");
+  });
+
+  it("pessoa com PDI vigente: avisa já na escolha", async () => {
+    const s = servico({
+      pdisDoColaborador: vi.fn(async () =>
+        pdisDaFicha({
+          atual: {
+            ...detalhe(),
+            conversas: { total: 3, realizadas: 0 },
+            pausaMotivo: null,
+          },
+        }),
+      ),
+    });
+    montar({}, s);
+    expect(
+      await screen.findByText(
+        /já tem um PDI em andamento \(Integração na função\)/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("rascunho: reabre na etapa 1, grava os dados e exige um ponto na etapa 2", async () => {
+    const s = servico({
+      obterPdi: vi.fn(async () => rascunho({ categorias: [] })),
+    });
+    montar({ rascunhoId: PDI_ID, colaboradorId: undefined }, s);
+    expect(
+      await screen.findByDisplayValue("Evolução como Analista"),
+    ).toBeInTheDocument();
+    proxima();
+    await waitFor(() =>
+      expect(s.alterarPdi).toHaveBeenCalledWith(
+        PDI_ID,
+        expect.objectContaining({
+          titulo: "Evolução como Analista",
+          colaboradorId: COLABORADOR_ID,
+        }),
+      ),
+    );
+    await screen.findByRole("heading", { name: /Etapa 2 de 4: Competências$/ });
+    proxima();
+    expect(
+      await screen.findByText(
+        "Inclua pelo menos um ponto em alguma categoria.",
+      ),
+    ).toBeInTheDocument();
+    expect(s.gravarPlano).not.toHaveBeenCalled();
+  });
+
+  it("etapa 2 grava o plano e a 3 mostra a agenda prévia pela cadência", async () => {
+    const s = servico({ obterPdi: vi.fn(async () => rascunho()) });
+    montar({ rascunhoId: PDI_ID }, s);
+    await screen.findByDisplayValue("Evolução como Analista");
+    proxima();
+    await screen.findByRole("heading", { name: /Etapa 2 de 4: Competências$/ });
+    proxima();
+    await waitFor(() => expect(s.gravarPlano).toHaveBeenCalledTimes(1));
+    const corpo = vi.mocked(s.gravarPlano).mock.calls[0]![1];
+    expect(corpo.categorias).toHaveLength(7);
+    expect(corpo.categorias[0]!.pontos![0]!.id).toBe("ponto-1");
+    await screen.findByRole("heading", {
+      name: /Etapa 3 de 4: Período e conversas$/,
+    });
+    const mensal = await screen.findByRole("radio", { name: /Mensal/ });
+    await waitFor(() =>
+      expect(mensal.closest("label")).toHaveTextContent("3 conversas"),
+    );
+    expect(
+      screen.getByRole("radio", { name: /Quinzenal/ }).closest("label"),
+    ).toHaveTextContent("6 conversas");
+    const agenda = screen.getByLabelText("Agenda prévia das conversas");
+    expect(within(agenda).getAllByRole("listitem")).toHaveLength(3);
+    expect(
+      screen.getByRole("switch", { name: "Lembrete por e-mail" }),
+    ).toBeDisabled();
+  });
+
+  it("etapa 3: personalizado libera o fim e confere o período", async () => {
+    const s = servico({ obterPdi: vi.fn(async () => rascunho()) });
+    montar({ rascunhoId: PDI_ID }, s);
+    await screen.findByDisplayValue("Evolução como Analista");
+    proxima();
+    await screen.findByRole("heading", { name: /Etapa 2 de 4: Competências$/ });
+    proxima();
+    await screen.findByRole("heading", {
+      name: /Etapa 3 de 4: Período e conversas$/,
+    });
+    const fim = screen.getByLabelText("Fim previsto");
+    expect(fim).toHaveAttribute("readonly");
+    fireEvent.click(screen.getByRole("radio", { name: "Personalizado" }));
+    expect(fim).not.toHaveAttribute("readonly");
+    fireEvent.change(fim, { target: { value: "2026-11-01" } });
+    proxima();
+    expect(
+      await screen.findByText("O fim precisa ser depois do início."),
+    ).toBeInTheDocument();
+    expect(s.alterarPdi).toHaveBeenCalledTimes(1); // só o da etapa 1
+    fireEvent.click(screen.getByRole("radio", { name: "6 meses" }));
+    expect((fim as HTMLInputElement).value).toBe("2027-05-28");
+    proxima();
+    await waitFor(() =>
+      expect(s.alterarPdi).toHaveBeenLastCalledWith(
+        PDI_ID,
+        expect.objectContaining({
+          inicio: HOJE,
+          fim: "2027-05-28",
+          cadencia: "mensal",
+        }),
+      ),
+    );
+    expect(
+      await screen.findByRole("heading", { name: /Etapa 4 de 4: Revisão$/ }),
+    ).toBeInTheDocument();
+  });
+
+  async function ateRevisao(s: ServicoDoPdi) {
+    montar({ rascunhoId: PDI_ID }, s);
+    await screen.findByDisplayValue("Evolução como Analista");
+    for (const etapa of [
+      /Etapa 2 de 4: Competências$/,
+      /Etapa 3 de 4: Período e conversas$/,
+      /Etapa 4 de 4: Revisão$/,
+    ]) {
+      proxima();
+      await screen.findByRole("heading", { name: etapa });
+    }
+  }
+
+  it("revisão e ativação levam à tela de sucesso", async () => {
+    const s = servico({ obterPdi: vi.fn(async () => rascunho()) });
+    await ateRevisao(s);
+    expect(
+      screen.getByRole("region", { name: "Competências a desenvolver" }),
+    ).toHaveTextContent("Ferramentas do dia a dia");
+    fireEvent.click(screen.getByRole("button", { name: "Ativar PDI" }));
+    expect(
+      await screen.findByRole("heading", { name: "PDI ativado" }),
+    ).toBeInTheDocument();
+    expect(s.ativarPdi).toHaveBeenCalledWith(PDI_ID);
+    expect(
+      screen.getByRole("region", { name: "Próximas datas" }),
+    ).toHaveTextContent("1ª conversa");
+    expect(screen.getByText(/Os avisos por e-mail/)).toBeInTheDocument();
+  });
+
+  it("ativação recusada mostra o motivo por campo e etapa", async () => {
+    const s = servico({
+      obterPdi: vi.fn(async () => rascunho()),
+      ativarPdi: vi.fn(async () => {
+        throw new ErroDoPdi(422, {
+          erros: [
+            {
+              campo: "plano.categorias[0].pontos[0].prazo",
+              motivo: "obrigatorio",
+            },
+          ],
+        });
+      }),
+    });
+    await ateRevisao(s);
+    fireEvent.click(screen.getByRole("button", { name: "Ativar PDI" }));
+    expect(
+      await screen.findByText("Prazo dos pontos: falta preencher (etapa 2)"),
+    ).toBeInTheDocument();
+  });
+
+  it("ativação com outro PDI vigente diz o que fazer", async () => {
+    const s = servico({
+      obterPdi: vi.fn(async () => rascunho()),
+      ativarPdi: vi.fn(async () => {
+        throw new ErroDoPdi(409, {
+          codigo: "pdi_ja_em_andamento",
+          pdiId: "outro",
+        });
+      }),
+    });
+    await ateRevisao(s);
+    fireEvent.click(screen.getByRole("button", { name: "Ativar PDI" }));
+    expect(
+      await screen.findByText(
+        /Pessoa já tem um PDI em andamento\. Conclua ou cancele/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("excluir o rascunho pede confirmação e volta", async () => {
+    const s = servico({ obterPdi: vi.fn(async () => rascunho()) });
+    const { cb } = montar({ rascunhoId: PDI_ID }, s);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Excluir rascunho" }),
+    );
+    const janela = await screen.findByRole("alertdialog", {
+      name: "Excluir este rascunho?",
+    });
+    await act(async () => {
+      fireEvent.click(
+        within(janela).getByRole("button", { name: "Excluir rascunho" }),
+      );
+    });
+    expect(s.excluirPdi).toHaveBeenCalledWith(PDI_ID);
+    expect(cb.onVoltar).toHaveBeenCalled();
+  });
+
+  it("salvar rascunho sem pessoa pede o colaborador", async () => {
+    const { s } = montar({ colaboradorId: undefined });
+    await screen.findByRole("heading", { name: /Colaborador e título/ });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar rascunho" }));
+    expect(
+      await screen.findByText("Escolha o colaborador para salvar o rascunho."),
+    ).toBeInTheDocument();
+    expect(s.criarPdi).not.toHaveBeenCalled();
+  });
+
+  it("rascunho que já foi ativado manda para a página do PDI", async () => {
+    const s = servico({ obterPdi: vi.fn(async () => detalhe()) });
+    const { cb } = montar({ rascunhoId: PDI_ID }, s);
+    expect(
+      await screen.findByRole("heading", { name: "Este PDI já foi ativado" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Abrir o PDI" }));
+    expect(cb.onAbrirPdi).toHaveBeenCalledWith(PDI_ID);
+  });
+});

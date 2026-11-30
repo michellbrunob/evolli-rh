@@ -14,6 +14,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pesquisasDoColaborador } from "../../../api/pesquisasClient";
+import { pdisDoColaborador } from "../../../api/pdiClient";
 import { FichaDoColaborador } from "./FichaDoColaborador";
 import {
   buscarColaborador,
@@ -72,6 +73,7 @@ vi.mock("../../../api/organizacaoClient");
 vi.mock("../../../api/movimentacaoClient");
 vi.mock("../../../api/escalaClient");
 vi.mock("../../../api/pesquisasClient");
+vi.mock("../../../api/pdiClient");
 
 const ID = "8f0c2a4e-1b2c-4d3e-8f4a-5b6c7d8e9f01";
 const GESTORA = "3c2b1a09-8f7e-4d6c-9b5a-4e3d2c1b0a99";
@@ -792,6 +794,35 @@ describe("T216 — ficha: aba Pesquisas", () => {
       ),
     ).toBeInTheDocument();
     expect(pesquisasDoColaborador).not.toHaveBeenCalled();
+  });
+});
+
+describe("T218 — ficha: aba Desenvolvimento", () => {
+  it("mostra o PDI da pessoa no lugar do aviso de próximas versões", async () => {
+    vi.mocked(pdisDoColaborador).mockResolvedValue({
+      colaborador: {
+        id: ID,
+        nome: "Pessoa",
+        primeiroNome: "Pessoa",
+        ativo: true,
+      },
+      atual: null,
+      ultimoTerminoEm: null,
+      historico: [],
+      podeCriar: true,
+    });
+    montar({ aba: "desenvolvimento" });
+    expect(
+      await screen.findByRole("heading", { name: /não tem PDI em andamento/ }),
+    ).toBeInTheDocument();
+    expect(pdisDoColaborador).toHaveBeenCalledWith(ID);
+    expect(screen.queryByText(/próximas versões/)).toBeNull();
+  });
+
+  it("outra aba não consulta os PDIs", async () => {
+    montar({ aba: "dados" });
+    await screen.findAllByText(/Dados/);
+    expect(pdisDoColaborador).not.toHaveBeenCalled();
   });
 });
 

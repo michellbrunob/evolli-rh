@@ -1,0 +1,1813 @@
+/**
+ * T218 — assistente "Novo PDI" em 4 etapas (padrão `CadastroEmEtapas`):
+ *
+ *  1. Colaborador e título — pessoa (só ativos; um PDI vigente por pessoa),
+ *     gestor responsável (vem do gestor direto do cadastro; trocar vale só
+ *     para este PDI), foco (+ cargo-alvo para os focos que o pedem), título
+ *     com sugestões e descrição com formatação.
+ *  2. Competências — as categorias, os pontos e os entregáveis com peso.
+ *  3. Período e conversas — duração (3, 6, 9, 12 meses ou personalizada),
+ *     cadência com a agenda prévia (datas em dia útil) e a 1ª conversa; os
+ *     lembretes ficam gravados, com o envio desligado até a etapa do e-mail.
+ *  4. Revisão — tudo o que vai valer, com "Editar" que volta à etapa.
+ *
+ * O rascunho é gravado no servidor ao sair da etapa 1 (ganha id: o shell
+ * troca a URL para a do rascunho, que reabre aqui). Cada etapa seguinte
+ * grava ao avançar. "Ativar PDI" leva à tela de sucesso.
+ */
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import {
+  CadastroEmEtapas,
+  LinhaDoCadastro,
+  SecaoDoCadastro,
+  type EtapaDoCadastro,
+} from "../../../components/cadastro/CadastroEmEtapas";
+import { Button } from "../../../components/Button";
+import { FormActions } from "../../../components/FormActions";
+import type {
+  CadenciaPdi,
+  Dia,
+  FocoPdi,
+  PdiDetalhe,
+  ResumoDoModelo,
+} from "../../../api/pdiClient";
+import { ErroDoPdi } from "../../../api/pdiClient";
+import { diaCivilDeHoje } from "../../../format/data";
+import { plural } from "../../../format/plural";
+import {
+  AvisoFlutuante,
+  type ConteudoDoAviso,
+} from "../../../ui/AvisoFlutuante";
+import { Dialog } from "../../../ui/Dialog";
+import { ListaDeEscolha } from "../../../ui/ListaDeEscolha";
+import {
+  IconeCalendario,
+  IconeEditar,
+  IconeEstrela,
+  IconeFormacao,
+  IconeInformacao,
+  IconeModelo,
+  IconeRemover,
+  IconeTempo,
+} from "../../../ui/icones";
+import { Esqueleto } from "../../../ui/movimento";
+import { Avatar } from "./componentesDoPdi";
+import { EditorDoPlano, IconeDaCategoria } from "./EditorDoPlano";
+import {
+  numeracao,
+  planoDoDetalhe,
+  planoInicial,
+  planoLocalParaEntrada,
+  totalDeEntregaveis,
+  totalDePontos,
+  type CategoriaLocal,
+} from "./planoLocal";
+import {
+  dataCompleta,
+  diaDaSemanaCurto,
+  diaEMes,
+  duracaoDoIntervalo,
+  fimPelaDuracao,
+  FOCOS,
+  FOCOS_COM_CARGO,
+  LIMITES,
+  pendenciasDaEtapaUm,
+  primeiroNome,
+  ROTULO_DA_CADENCIA,
+  ROTULO_DO_FOCO,
+  somarMeses,
+  type PendenciasDaEtapaUm,
+} from "./regrasDoPdi";
+import {
+  servicoDoPdiDoServidor,
+  type PessoaDaLista,
+  type ServicoDoPdi,
+} from "./servicoDoPdi";
+import { EditorDeTexto, TextoFormatado } from "./TextoFormatado";
+import "./Pdi.css";
+
+const ETAPAS: readonly EtapaDoCadastro[] = [
+  {
+    titulo: "Colaborador e título",
+    subtitulo: "Quem, foco e título",
+    descricao: "Para quem é o PDI, quem acompanha e qual é o foco.",
+  },
+  {
+    titulo: "Competências",
+    subtitulo: "Pontos e entregáveis",
+    descricao:
+      "Organize o PDI em categorias. Em cada uma, os pontos que a pessoa vai desenvolver.",
+  },
+  {
+    titulo: "Período e conversas",
+    subtitulo: "Prazo, conversas e lembretes",
+    descricao:
+      "Quanto tempo o PDI dura e quando acontecem as conversas com o gestor.",
+  },
+  {
+    titulo: "Revisão",
+    subtitulo: "Conferir e ativar",
+    descricao:
+      "Confira o PDI antes de ativar. Dá para voltar a qualquer etapa.",
+  },
+];
+
+const DURACOES = [3, 6, 9, 12] as const;
+const CADENCIAS: readonly CadenciaPdi[] = ["quinzenal", "mensal", "bimestral"];
+
+export interface AssistenteDoPdiProps {
+  /** Id do `h1` (o shell foca por ele). */
+  readonly tituloId: string;
+  /** Pessoa já escolhida (vem da ficha ou da galeria). */
+  readonly colaboradorId?: string | undefined;
+  /** Modelo escolhido na galeria: o plano e o período vêm dele. */
+  readonly modeloId?: string | undefined;
+  /** Rascunho a continuar. */
+  readonly rascunhoId?: string | undefined;
+  /** O rascunho ganhou id: o shell troca a URL (sem nova entrada). */
+  readonly onRascunhoCriado: (pdiId: string) => void;
+  readonly onAbrirPdi: (pdiId: string) => void;
+  readonly onVoltar: () => void;
+  readonly onCriarOutro: () => void;
+  readonly onVerLista: () => void;
+  readonly servico?: ServicoDoPdi;
+  readonly hoje?: Dia;
+}
+
+interface DadosDoFormulario {
+  colaboradorId: string;
+  gestorResponsavelId: string;
+  foco: FocoPdi | null;
+  cargoAlvoId: string;
+  titulo: string;
+  descricao: string;
+  duracao: number | "personalizado";
+  inicio: Dia;
+  fim: Dia;
+  cadencia: CadenciaPdi;
+  primeiraConversa: Dia;
+  lembretes: { gestor: boolean; colaborador: boolean; rh: boolean };
+}
+
+function dadosIniciais(hoje: Dia, colaboradorId: string): DadosDoFormulario {
+  return {
+    colaboradorId,
+    gestorResponsavelId: "",
+    foco: null,
+    cargoAlvoId: "",
+    titulo: "",
+    descricao: "",
+    duracao: 3,
+    inicio: hoje,
+    fim: fimPelaDuracao(hoje, 3),
+    cadencia: "mensal",
+    primeiraConversa: somarMeses(hoje, 1),
+    lembretes: { gestor: true, colaborador: true, rh: false },
+  };
+}
+
+function dadosDoDetalhe(d: PdiDetalhe, hoje: Dia): DadosDoFormulario {
+  const inicio = d.inicio ?? hoje;
+  const fim = d.fim ?? fimPelaDuracao(inicio, 3);
+  const meses = duracaoDoIntervalo(inicio, fim);
+  const exata =
+    (DURACOES as readonly number[]).includes(meses) &&
+    fimPelaDuracao(inicio, meses) === fim;
+  return {
+    colaboradorId: d.colaborador.id,
+    gestorResponsavelId: d.gestorResponsavel?.id ?? "",
+    foco: d.foco,
+    cargoAlvoId: d.cargoAlvo?.id ?? "",
+    titulo: d.titulo ?? "",
+    descricao: d.descricao ?? "",
+    duracao: exata ? meses : "personalizado",
+    inicio,
+    fim,
+    cadencia: d.cadencia ?? "mensal",
+    primeiraConversa: d.primeiraConversa ?? somarMeses(inicio, 1),
+    lembretes: {
+      gestor: d.lembretes.gestor,
+      colaborador: d.lembretes.colaborador,
+      rh: d.lembretes.rh,
+    },
+  };
+}
+
+/** Sugestões de título pelo foco e pelo cargo (textos do Evolli). */
+export function sugestoesDeTitulo(
+  foco: FocoPdi | null,
+  cargo: string | null,
+): string[] {
+  if (!foco) return [];
+  const c = cargo?.trim();
+  switch (foco) {
+    case "crescer_no_cargo":
+      return c
+        ? [`Evolução como ${c}`, "Crescimento no cargo atual"]
+        : ["Crescimento no cargo atual"];
+    case "preparar_outro_cargo":
+      return c
+        ? [`Preparação para ${c}`, `Rumo a ${c}`]
+        : ["Preparação para o próximo cargo"];
+    case "novo_no_cargo":
+      return c
+        ? [`Integração como ${c}`, `Primeiros meses como ${c}`]
+        : ["Integração na nova função"];
+    case "sucessao":
+      return c
+        ? [`Sucessão para ${c}`, `Plano de sucessão · ${c}`]
+        : ["Plano de sucessão"];
+  }
+}
+
+const NOME_DO_CAMPO: Readonly<
+  Record<string, { rotulo: string; etapa: number }>
+> = {
+  colaboradorId: { rotulo: "Colaborador", etapa: 0 },
+  gestorResponsavelId: { rotulo: "Gestor responsável", etapa: 0 },
+  titulo: { rotulo: "Título", etapa: 0 },
+  foco: { rotulo: "Foco", etapa: 0 },
+  cargoAlvoId: { rotulo: "Cargo", etapa: 0 },
+  descricao: { rotulo: "Descrição", etapa: 0 },
+  plano: { rotulo: "Competências", etapa: 1 },
+  "plano.prazo": { rotulo: "Prazo dos pontos", etapa: 1 },
+  inicio: { rotulo: "Início", etapa: 2 },
+  fim: { rotulo: "Fim", etapa: 2 },
+  cadencia: { rotulo: "Cadência das conversas", etapa: 2 },
+  primeiraConversa: { rotulo: "1ª conversa", etapa: 2 },
+};
+
+const MOTIVO: Readonly<Record<string, string>> = {
+  obrigatorio: "falta preencher",
+  invalido: "valor inválido",
+  indisponivel: "não está disponível",
+  fim_antes_do_inicio: "o fim precisa ser depois do início",
+  fora_do_periodo: "precisa ficar dentro do período",
+  sem_pontos: "inclua pelo menos um ponto",
+  sem_entregaveis: "todo ponto precisa de entregável",
+  soma_diferente_de_100: "os pesos precisam somar 100%",
+  nao_editavel: "não pode mais ser alterado",
+  repetida: "repetida",
+  limite: "acima do limite",
+};
+
+/** O erro do servidor em frases ("Título: falta preencher (etapa 1)"). */
+export function mensagensDoErro(erro: unknown, nome: string): string[] {
+  if (!(erro instanceof ErroDoPdi))
+    return ["Não foi possível gravar. Confira a conexão e tente de novo."];
+  if (erro.codigo === "pdi_ja_em_andamento")
+    return [
+      `${nome} já tem um PDI em andamento. Conclua ou cancele o atual antes de ativar outro.`,
+    ];
+  if (erro.codigo === "pdi_colaborador_inativo")
+    return [`${nome} não tem vínculo ativo. Só pessoas ativas recebem PDI.`];
+  if (erro.codigo === "pdi_estado_nao_permite")
+    return ["Este PDI mudou de estado. Recarregue a página."];
+  if (erro.status === 403) return ["Você não tem permissão para esta ação."];
+  if (erro.status === 404) return ["Este PDI não foi encontrado."];
+  if (erro.erros && erro.erros.length > 0) {
+    const vistos = new Set<string>();
+    return erro.erros
+      .map((e) => {
+        const base =
+          e.campo.startsWith("plano.") && e.campo.endsWith(".prazo")
+            ? "plano.prazo"
+            : e.campo.startsWith("plano")
+              ? "plano"
+              : e.campo;
+        const c = NOME_DO_CAMPO[base];
+        const t = c
+          ? `${c.rotulo}: ${MOTIVO[e.motivo] ?? "revise"} (etapa ${c.etapa + 1})`
+          : `Revise o campo ${base}`;
+        return t;
+      })
+      .filter((t) => (vistos.has(t) ? false : (vistos.add(t), true)));
+  }
+  return ["Não foi possível gravar. Tente de novo."];
+}
+
+export function AssistenteDoPdi({
+  tituloId,
+  colaboradorId: colaboradorDaRota,
+  modeloId: modeloDaRota,
+  rascunhoId,
+  onRascunhoCriado,
+  onAbrirPdi,
+  onVoltar,
+  onCriarOutro,
+  onVerLista,
+  servico = servicoDoPdiDoServidor,
+  hoje = diaCivilDeHoje(),
+}: AssistenteDoPdiProps) {
+  const base = useId();
+  const [carregado, setCarregado] = useState(false);
+  const [falhaAoCarregar, setFalhaAoCarregar] = useState<string | null>(null);
+  const [pessoas, setPessoas] = useState<PessoaDaLista[]>([]);
+  const [cargos, setCargos] = useState<PessoaDaLista[]>([]);
+  const [modelos, setModelos] = useState<ResumoDoModelo[]>([]);
+  const [modeloId, setModeloId] = useState<string | null>(modeloDaRota ?? null);
+  const [pdi, setPdi] = useState<PdiDetalhe | null>(null);
+  const [dados, setDados] = useState<DadosDoFormulario>(() =>
+    dadosIniciais(hoje, colaboradorDaRota ?? ""),
+  );
+  const [plano, setPlano] = useState<CategoriaLocal[]>(() => planoInicial());
+  const [atual, setAtual] = useState(0);
+  const [alcancada, setAlcancada] = useState(0);
+  const [ocupado, setOcupado] = useState(false);
+  const [mensagens, setMensagens] = useState<string[]>([]);
+  const [tentouEtapa, setTentouEtapa] = useState<ReadonlySet<number>>(
+    new Set(),
+  );
+  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  const [vigente, setVigente] = useState<
+    { id: string; titulo: string | null } | null | undefined
+  >(undefined);
+  const [gestorDoCadastro, setGestorDoCadastro] = useState<
+    string | null | undefined
+  >(undefined);
+  const [janela, setJanela] = useState<"modelos" | "excluir" | null>(null);
+  const [ativado, setAtivado] = useState<PdiDetalhe | null>(null);
+  const [contagens, setContagens] = useState<
+    Partial<Record<CadenciaPdi, number>>
+  >({});
+  const [agenda, setAgenda] = useState<Dia[] | null>(null);
+  const tocouGestor = useRef(false);
+
+  // ---- carga inicial ------------------------------------------------------
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const [listaPessoas, listaCargos, listaModelos, rascunho] =
+          await Promise.all([
+            servico.listarPessoasAtivas().catch(() => []),
+            servico.listarCargosAtivos().catch(() => []),
+            servico.listarModelosDePdi().catch(() => []),
+            rascunhoId ? servico.obterPdi(rascunhoId) : Promise.resolve(null),
+          ]);
+        if (!vivo) return;
+        setPessoas(listaPessoas);
+        setCargos(listaCargos);
+        setModelos(listaModelos);
+        if (rascunho) {
+          setPdi(rascunho);
+          setDados(dadosDoDetalhe(rascunho, hoje));
+          setPlano(planoDoDetalhe(rascunho.categorias));
+          setAlcancada(1);
+          tocouGestor.current = true;
+        }
+        setCarregado(true);
+      } catch (erro) {
+        if (!vivo) return;
+        const status = (erro as { status?: unknown } | null)?.status;
+        setFalhaAoCarregar(
+          status === 404 || status === 403
+            ? "Este rascunho não foi encontrado ou você não tem acesso a ele."
+            : "Não foi possível abrir o rascunho.",
+        );
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [servico, rascunhoId, hoje]);
+
+  const nomeDaPessoa = useCallback(
+    (id: string) =>
+      pessoas.find((p) => p.id === id)?.nome ??
+      (pdi?.colaborador.id === id ? pdi.colaborador.nome : ""),
+    [pessoas, pdi],
+  );
+  const nome = nomeDaPessoa(dados.colaboradorId);
+  const primeiro = nome ? primeiroNome(nome) : "a pessoa";
+  const modelo = modelos.find((m) => m.id === modeloId) ?? null;
+  const cargoAlvo =
+    cargos.find((c) => c.id === dados.cargoAlvoId) ??
+    (pdi?.cargoAlvo?.id === dados.cargoAlvoId ? pdi.cargoAlvo : null);
+
+  // ---- a pessoa escolhida: PDI vigente e gestor do cadastro ---------------
+  useEffect(() => {
+    const id = dados.colaboradorId;
+    if (!id || !carregado) {
+      setVigente(undefined);
+      return;
+    }
+    let vivo = true;
+    servico
+      .pdisDoColaborador(id)
+      .then((r) => {
+        if (!vivo) return;
+        const v =
+          r.atual && r.atual.id !== pdi?.id
+            ? { id: r.atual.id, titulo: r.atual.titulo }
+            : null;
+        setVigente(v);
+      })
+      .catch(() => vivo && setVigente(null));
+    if (!pdi) {
+      servico.gestorDireto(id).then((g) => {
+        if (!vivo) return;
+        setGestorDoCadastro(g);
+        if (!tocouGestor.current)
+          setDados((d) => ({
+            ...d,
+            gestorResponsavelId: g && g !== id ? g : "",
+          }));
+      });
+    }
+    return () => {
+      vivo = false;
+    };
+  }, [dados.colaboradorId, carregado, servico, pdi]);
+
+  // ---- agenda prévia (etapa 3) --------------------------------------------
+  useEffect(() => {
+    if (atual !== 2) return;
+    if (
+      !dados.primeiraConversa ||
+      !dados.fim ||
+      dados.fim <= dados.inicio ||
+      dados.primeiraConversa > dados.fim
+    ) {
+      setContagens({});
+      setAgenda(null);
+      return;
+    }
+    let vivo = true;
+    const espera = window.setTimeout(() => {
+      for (const c of CADENCIAS) {
+        servico
+          .agendaPrevia({
+            primeiraConversa: dados.primeiraConversa,
+            fim: dados.fim,
+            cadencia: c,
+          })
+          .then((r) => {
+            if (!vivo) return;
+            setContagens((x) => ({ ...x, [c]: r.total }));
+            if (c === dados.cadencia) setAgenda(r.datas);
+          })
+          .catch(() => {
+            if (vivo && c === dados.cadencia) setAgenda(null);
+          });
+      }
+    }, 250);
+    return () => {
+      vivo = false;
+      window.clearTimeout(espera);
+    };
+  }, [
+    atual,
+    dados.primeiraConversa,
+    dados.fim,
+    dados.inicio,
+    dados.cadencia,
+    servico,
+  ]);
+
+  // ---- validação por etapa ------------------------------------------------
+  const pendenciasUm: PendenciasDaEtapaUm = pendenciasDaEtapaUm(dados);
+  const pendenciasTres = useMemo(() => {
+    const p: Partial<Record<"inicio" | "fim" | "primeiraConversa", string>> =
+      {};
+    if (!dados.inicio) p.inicio = "Informe o início.";
+    if (!dados.fim) p.fim = "Informe o fim.";
+    else if (dados.inicio && dados.fim <= dados.inicio)
+      p.fim = "O fim precisa ser depois do início.";
+    else if (dados.inicio && duracaoDoIntervalo(dados.inicio, dados.fim) > 24)
+      p.fim = "O PDI dura até 24 meses.";
+    if (!dados.primeiraConversa)
+      p.primeiraConversa = "Informe a data da 1ª conversa.";
+    else if (
+      dados.primeiraConversa < dados.inicio ||
+      dados.primeiraConversa > dados.fim
+    )
+      p.primeiraConversa = "A 1ª conversa precisa ficar dentro do período.";
+    return p;
+  }, [dados.inicio, dados.fim, dados.primeiraConversa]);
+  const pendenciasDois =
+    totalDePontos(plano) === 0
+      ? "Inclua pelo menos um ponto em alguma categoria."
+      : null;
+
+  const mostrarErro = (etapa: number) => tentouEtapa.has(etapa);
+  const erroUm = (campo: keyof PendenciasDaEtapaUm) =>
+    mostrarErro(0) ? pendenciasUm[campo] : undefined;
+
+  // ---- gravação ------------------------------------------------------------
+  const dadosDaEtapaUm = () => ({
+    titulo: dados.titulo.trim() || null,
+    descricao: dados.descricao.trim() || null,
+    foco: dados.foco,
+    cargoAlvoId:
+      dados.foco && FOCOS_COM_CARGO.includes(dados.foco)
+        ? dados.cargoAlvoId || null
+        : dados.cargoAlvoId || null,
+    gestorResponsavelId: dados.gestorResponsavelId || null,
+  });
+
+  const dadosDaEtapaTres = () => ({
+    inicio: dados.inicio,
+    fim: dados.fim,
+    cadencia: dados.cadencia,
+    primeiraConversa: dados.primeiraConversa,
+    lembretes: dados.lembretes,
+  });
+
+  /** Grava o que a etapa tem; cria o rascunho na primeira vez. */
+  const gravar = async (etapa: number): Promise<PdiDetalhe | null> => {
+    if (!pdi) {
+      const criado = await servico.criarPdi({
+        colaboradorId: dados.colaboradorId,
+        ...(modeloId ? { modeloId } : {}),
+        ...dadosDaEtapaUm(),
+        inicio: dados.inicio,
+        ...(modeloId
+          ? {}
+          : {
+              fim: dados.fim,
+              cadencia: dados.cadencia,
+              primeiraConversa: dados.primeiraConversa,
+            }),
+        lembretes: dados.lembretes,
+      });
+      setPdi(criado);
+      setPlano(planoDoDetalhe(criado.categorias));
+      // Do modelo: duração e cadência vêm dele; a 1ª conversa, um mês depois.
+      setDados((d) => ({
+        ...dadosDoDetalhe(criado, hoje),
+        titulo: d.titulo,
+        descricao: d.descricao,
+        primeiraConversa:
+          criado.primeiraConversa ??
+          (criado.inicio
+            ? somarMeses(criado.inicio, criado.cadencia === "quinzenal" ? 0 : 1)
+            : d.primeiraConversa),
+      }));
+      tocouGestor.current = true;
+      onRascunhoCriado(criado.id);
+      return criado;
+    }
+    if (etapa === 0) {
+      const r = await servico.alterarPdi(pdi.id, {
+        ...dadosDaEtapaUm(),
+        ...(pdi.estado === "rascunho"
+          ? { colaboradorId: dados.colaboradorId }
+          : {}),
+      });
+      setPdi(r);
+      return r;
+    }
+    if (etapa === 1) {
+      const r = await servico.gravarPlano(pdi.id, planoLocalParaEntrada(plano));
+      setPdi(r);
+      setPlano(planoDoDetalhe(r.categorias));
+      return r;
+    }
+    if (etapa === 2) {
+      const r = await servico.alterarPdi(pdi.id, dadosDaEtapaTres());
+      setPdi(r);
+      // Os prazos vindos de modelo seguem o início: recarrega o plano.
+      setPlano(planoDoDetalhe(r.categorias));
+      return r;
+    }
+    return pdi;
+  };
+
+  const etapaValida = (etapa: number) =>
+    etapa === 0
+      ? Object.keys(pendenciasUm).length === 0
+      : etapa === 1
+        ? pendenciasDois === null
+        : etapa === 2
+          ? Object.keys(pendenciasTres).length === 0
+          : true;
+
+  const executar = async (acao: () => Promise<void>) => {
+    setOcupado(true);
+    setMensagens([]);
+    try {
+      await acao();
+    } catch (erro) {
+      setMensagens(mensagensDoErro(erro, primeiro));
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const avancar = (evento: FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
+    if (ocupado) return;
+    setTentouEtapa((t) => new Set(t).add(atual));
+    if (!etapaValida(atual)) {
+      setMensagens([]);
+      return;
+    }
+    if (atual === 3) {
+      void executar(async () => {
+        if (!pdi) return;
+        const r = await servico.ativarPdi(pdi.id);
+        setAtivado(r);
+      });
+      return;
+    }
+    void executar(async () => {
+      await gravar(atual);
+      const proxima = atual + 1;
+      setAtual(proxima);
+      setAlcancada((a) => Math.max(a, proxima));
+    });
+  };
+
+  const irPara = (indice: number) => {
+    if (ocupado) return;
+    if (indice < atual) {
+      setMensagens([]);
+      setAtual(indice);
+      return;
+    }
+    // Ir adiante pelas etapas grava a atual primeiro.
+    setTentouEtapa((t) => new Set(t).add(atual));
+    if (!etapaValida(atual)) return;
+    void executar(async () => {
+      await gravar(atual);
+      setAtual(indice);
+    });
+  };
+
+  const salvarRascunho = () => {
+    if (!dados.colaboradorId) {
+      setTentouEtapa((t) => new Set(t).add(0));
+      setMensagens(["Escolha o colaborador para salvar o rascunho."]);
+      return;
+    }
+    void executar(async () => {
+      await gravar(pdi ? atual : 0);
+      setAviso({
+        id: Date.now(),
+        titulo: "Rascunho salvo",
+        texto: "Dá para continuar depois, pelo histórico ou pela lista.",
+      });
+    });
+  };
+
+  const excluirRascunho = () =>
+    void executar(async () => {
+      if (!pdi) return;
+      await servico.excluirPdi(pdi.id);
+      setJanela(null);
+      onVoltar();
+    });
+
+  // ---- telas ---------------------------------------------------------------
+  if (falhaAoCarregar) {
+    return (
+      <div className="pdi-pagina-falha" role="alert">
+        <h1 id={tituloId} tabIndex={-1} className="pdi-pagina-falha__titulo">
+          Novo PDI
+        </h1>
+        <p>{falhaAoCarregar}</p>
+        <Button type="button" variant="secondary" onClick={onVoltar}>
+          Voltar
+        </Button>
+      </div>
+    );
+  }
+  if (!carregado)
+    return <Esqueleto rotulo="Carregando o assistente…" linhas={6} />;
+
+  if (pdi && pdi.estado !== "rascunho" && !ativado) {
+    return (
+      <div className="pdi-pagina-falha" role="status">
+        <h1 id={tituloId} tabIndex={-1} className="pdi-pagina-falha__titulo">
+          Este PDI já foi ativado
+        </h1>
+        <p>
+          O assistente vale só para rascunhos. As mudanças agora são feitas na
+          página do PDI.
+        </p>
+        <Button
+          type="button"
+          variant="primary"
+          onClick={() => onAbrirPdi(pdi.id)}
+        >
+          Abrir o PDI
+        </Button>
+      </div>
+    );
+  }
+
+  if (ativado) {
+    return (
+      <TelaDeSucesso
+        tituloId={tituloId}
+        pdi={ativado}
+        onAbrir={() => onAbrirPdi(ativado.id)}
+        onLista={onVerLista}
+        onOutro={onCriarOutro}
+      />
+    );
+  }
+
+  const ehModelo = modelo !== null && !pdi;
+  const sugestoes = sugestoesDeTitulo(dados.foco, cargoAlvo?.nome ?? null);
+  const pessoasOpcoes = pessoas.map((p) => ({ valor: p.id, rotulo: p.nome }));
+  if (
+    dados.colaboradorId &&
+    !pessoas.some((p) => p.id === dados.colaboradorId) &&
+    nome
+  )
+    pessoasOpcoes.unshift({ valor: dados.colaboradorId, rotulo: nome });
+  const gestoresOpcoes = [
+    { valor: "", rotulo: "Sem gestor responsável" },
+    ...pessoas
+      .filter((p) => p.id !== dados.colaboradorId)
+      .map((p) => ({ valor: p.id, rotulo: p.nome })),
+  ];
+  if (
+    pdi?.gestorResponsavel &&
+    !pessoas.some((p) => p.id === pdi.gestorResponsavel!.id)
+  )
+    gestoresOpcoes.push({
+      valor: pdi.gestorResponsavel.id,
+      rotulo: pdi.gestorResponsavel.nome,
+    });
+  const cargosOpcoes = cargos.map((c) => ({ valor: c.id, rotulo: c.nome }));
+  if (pdi?.cargoAlvo && !cargos.some((c) => c.id === pdi.cargoAlvo!.id))
+    cargosOpcoes.push({ valor: pdi.cargoAlvo.id, rotulo: pdi.cargoAlvo.nome });
+
+  const qtdPendencias =
+    atual === 0 && mostrarErro(0)
+      ? Object.keys(pendenciasUm).length
+      : atual === 2 && mostrarErro(2)
+        ? Object.keys(pendenciasTres).length
+        : atual === 1 && mostrarErro(1) && pendenciasDois
+          ? 1
+          : 0;
+
+  // ---- etapa 1 ----
+  const etapaUm = (
+    <>
+      {ehModelo ? (
+        <div className="pdi-faixa" role="note">
+          <IconeModelo tamanho={16} />
+          <span className="pdi-faixa__texto">
+            <strong>Começando pelo modelo {modelo.nome}</strong>
+            <span>
+              {plural(modelo.pontos, "ponto", "pontos")} e{" "}
+              {plural(modelo.entregaveis, "entregável", "entregáveis")} já
+              estarão na etapa 2, e{" "}
+              {plural(modelo.duracaoMeses, "mês", "meses")} com conversas{" "}
+              {ROTULO_DA_CADENCIA[modelo.cadencia].toLowerCase()}s na etapa 3.
+              Tudo pode ser editado.
+            </span>
+          </span>
+          <button
+            type="button"
+            className="pdi-link"
+            onClick={() => setJanela("modelos")}
+          >
+            Trocar modelo
+          </button>
+        </div>
+      ) : !pdi && modelos.length > 0 ? (
+        <p className="pdi-plano__aviso">
+          <IconeInformacao tamanho={14} />
+          Começando do zero.{" "}
+          <button
+            type="button"
+            className="pdi-link"
+            onClick={() => setJanela("modelos")}
+          >
+            Usar um modelo
+          </button>
+        </p>
+      ) : pdi?.pdiAnteriorId ? (
+        <p className="pdi-plano__aviso">
+          <IconeInformacao tamanho={14} />
+          Próximo PDI: os pontos não atingidos do anterior já estão na etapa 2,
+          só com os entregáveis que faltaram.
+        </p>
+      ) : null}
+      <SecaoDoCadastro
+        titulo="Quem"
+        descricao="A pessoa do PDI e quem conduz as conversas."
+      >
+        <LinhaDoCadastro
+          rotulo="Colaborador"
+          ajuda="Só colaboradores ativos."
+          paraId={`${base}-colaborador`}
+        >
+          <ListaDeEscolha
+            id={`${base}-colaborador`}
+            opcoes={pessoasOpcoes}
+            valor={dados.colaboradorId}
+            vazio="Escolha o colaborador"
+            disabled={pdi !== null && pdi.estado !== "rascunho"}
+            aria-invalid={Boolean(erroUm("colaboradorId"))}
+            aria-describedby={`${base}-colaborador-ajuda`}
+            onMudar={(v) => {
+              tocouGestor.current = false;
+              setDados((d) => ({ ...d, colaboradorId: v }));
+            }}
+          />
+          <p
+            id={`${base}-colaborador-ajuda`}
+            className={
+              erroUm("colaboradorId") || vigente
+                ? "cadastro-etapas__linha-erro"
+                : "pdi-ajuda"
+            }
+          >
+            {erroUm("colaboradorId") ??
+              (vigente
+                ? `${primeiro} já tem um PDI em andamento${vigente.titulo ? ` (${vigente.titulo})` : ""}. Só dá para ativar outro depois de concluir ou cancelar o atual.`
+                : vigente === null && dados.colaboradorId
+                  ? `${primeiro} não tem outro PDI em andamento.`
+                  : "")}
+          </p>
+        </LinhaDoCadastro>
+        <LinhaDoCadastro
+          rotulo="Gestor responsável"
+          ajuda="Quem conduz as conversas."
+          paraId={`${base}-gestor`}
+        >
+          <ListaDeEscolha
+            id={`${base}-gestor`}
+            opcoes={gestoresOpcoes}
+            valor={dados.gestorResponsavelId}
+            vazio="Escolha o gestor"
+            aria-describedby={`${base}-gestor-ajuda`}
+            onMudar={(v) => {
+              tocouGestor.current = true;
+              setDados((d) => ({ ...d, gestorResponsavelId: v }));
+            }}
+          />
+          <p id={`${base}-gestor-ajuda`} className="pdi-ajuda">
+            {gestorDoCadastro === null && !pdi
+              ? "A pessoa não tem gestor direto no cadastro."
+              : "Vem do gestor direto do cadastro. Se trocar aqui, vale só para este PDI."}
+          </p>
+        </LinhaDoCadastro>
+      </SecaoDoCadastro>
+      <SecaoDoCadastro
+        titulo="Foco e título"
+        descricao="O foco ajuda a sugerir o título."
+      >
+        <LinhaDoCadastro rotulo="Foco" ajuda="O que o PDI busca.">
+          <div
+            className="pdi-pilulas"
+            role="radiogroup"
+            aria-label="Foco do PDI"
+            aria-invalid={erroUm("foco") ? true : undefined}
+          >
+            {FOCOS.map((f) => (
+              <label
+                key={f}
+                className={
+                  dados.foco === f
+                    ? "pdi-pilula pdi-pilula--marcada"
+                    : "pdi-pilula"
+                }
+              >
+                <input
+                  type="radio"
+                  name={`${base}-foco`}
+                  value={f}
+                  checked={dados.foco === f}
+                  onChange={() => setDados((d) => ({ ...d, foco: f }))}
+                />
+                {ROTULO_DO_FOCO[f]}
+              </label>
+            ))}
+          </div>
+          {erroUm("foco") ? (
+            <p className="cadastro-etapas__linha-erro">{erroUm("foco")}</p>
+          ) : null}
+          {dados.foco && FOCOS_COM_CARGO.includes(dados.foco) ? (
+            <>
+              <label htmlFor={`${base}-cargo`} className="pdi-rotulo">
+                Cargo-alvo
+              </label>
+              <ListaDeEscolha
+                id={`${base}-cargo`}
+                opcoes={cargosOpcoes}
+                valor={dados.cargoAlvoId}
+                vazio={
+                  cargosOpcoes.length === 0
+                    ? "Nenhum cargo ativo cadastrado"
+                    : "Escolha o cargo"
+                }
+                aria-invalid={Boolean(erroUm("cargoAlvoId"))}
+                onMudar={(v) => setDados((d) => ({ ...d, cargoAlvoId: v }))}
+              />
+              {erroUm("cargoAlvoId") ? (
+                <p className="cadastro-etapas__linha-erro">
+                  {erroUm("cargoAlvoId")}
+                </p>
+              ) : null}
+            </>
+          ) : null}
+        </LinhaDoCadastro>
+        <LinhaDoCadastro
+          rotulo="Título do PDI"
+          ajuda="Curto e fácil de reconhecer na lista."
+          paraId={`${base}-titulo`}
+        >
+          <input
+            id={`${base}-titulo`}
+            value={dados.titulo}
+            maxLength={LIMITES.titulo}
+            aria-invalid={erroUm("titulo") ? true : undefined}
+            aria-describedby={
+              erroUm("titulo") ? `${base}-titulo-erro` : undefined
+            }
+            onChange={(e) =>
+              setDados((d) => ({ ...d, titulo: e.target.value }))
+            }
+          />
+          {erroUm("titulo") ? (
+            <p
+              id={`${base}-titulo-erro`}
+              className="cadastro-etapas__linha-erro"
+            >
+              {erroUm("titulo")}
+            </p>
+          ) : null}
+          {sugestoes.length > 0 ? (
+            <div className="pdi-sugestoes">
+              <span className="pdi-ajuda">
+                <IconeEstrela tamanho={12} /> Sugestões para o foco escolhido
+              </span>
+              <div className="pdi-sugestoes__lista">
+                {sugestoes.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className="pdi-chip"
+                    onClick={() => setDados((d) => ({ ...d, titulo: s }))}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </LinhaDoCadastro>
+        <LinhaDoCadastro
+          rotulo="Descrição (opcional)"
+          ajuda="O contexto e os combinados. Aparece no topo do PDI."
+          paraId={`${base}-descricao`}
+        >
+          <EditorDeTexto
+            id={`${base}-descricao`}
+            rotulo="Descrição do PDI"
+            valor={dados.descricao}
+            maximo={LIMITES.descricao}
+            linhas={5}
+            onMudar={(descricao) => setDados((d) => ({ ...d, descricao }))}
+          />
+        </LinhaDoCadastro>
+      </SecaoDoCadastro>
+    </>
+  );
+
+  // ---- etapa 2 ----
+  const etapaDois = (
+    <>
+      <EditorDoPlano
+        plano={plano}
+        onMudar={setPlano}
+        aviso={
+          pdi?.modeloOrigem ? (
+            <>
+              <IconeModelo tamanho={14} />
+              Preenchida pelo modelo {pdi.modeloOrigem.nome}. Editar aqui não
+              muda o modelo.
+            </>
+          ) : undefined
+        }
+      />
+      {mostrarErro(1) && pendenciasDois ? (
+        <p className="cadastro-etapas__linha-erro" role="alert">
+          {pendenciasDois}
+        </p>
+      ) : null}
+    </>
+  );
+
+  // ---- etapa 3 ----
+  const mudarDuracao = (d: number | "personalizado") =>
+    setDados((x) => ({
+      ...x,
+      duracao: d,
+      ...(d === "personalizado" ? {} : { fim: fimPelaDuracao(x.inicio, d) }),
+    }));
+  const erroTres = (c: keyof typeof pendenciasTres) =>
+    mostrarErro(2) ? pendenciasTres[c] : undefined;
+  const etapaTres = (
+    <>
+      <SecaoDoCadastro
+        titulo="Duração"
+        descricao="O início pode ser uma data passada (PDI que já está em curso)."
+      >
+        <div
+          className="pdi-segmentos"
+          role="radiogroup"
+          aria-label="Duração do PDI"
+        >
+          {[...DURACOES, "personalizado" as const].map((d) => (
+            <label
+              key={d}
+              className={
+                dados.duracao === d
+                  ? "pdi-segmento pdi-segmento--marcado"
+                  : "pdi-segmento"
+              }
+            >
+              <input
+                type="radio"
+                name={`${base}-duracao`}
+                checked={dados.duracao === d}
+                onChange={() => mudarDuracao(d)}
+              />
+              {d === "personalizado"
+                ? "Personalizado"
+                : plural(d, "mês", "meses")}
+            </label>
+          ))}
+        </div>
+        <div className="pdi-periodo">
+          <div className="pdi-campo-grupo">
+            <label htmlFor={`${base}-inicio`} className="pdi-rotulo">
+              Início
+            </label>
+            <input
+              id={`${base}-inicio`}
+              type="date"
+              className="pdi-campo"
+              value={dados.inicio}
+              aria-invalid={erroTres("inicio") ? true : undefined}
+              onChange={(e) => {
+                const inicio = e.target.value;
+                setDados((x) => ({
+                  ...x,
+                  inicio,
+                  ...(x.duracao !== "personalizado" && inicio
+                    ? { fim: fimPelaDuracao(inicio, x.duracao) }
+                    : {}),
+                }));
+              }}
+            />
+            {erroTres("inicio") ? (
+              <p className="pdi-erro">{erroTres("inicio")}</p>
+            ) : null}
+          </div>
+          <span className="pdi-periodo__seta" aria-hidden="true">
+            →
+          </span>
+          <div className="pdi-campo-grupo">
+            <label htmlFor={`${base}-fim`} className="pdi-rotulo">
+              Fim previsto
+            </label>
+            <input
+              id={`${base}-fim`}
+              type="date"
+              className="pdi-campo"
+              value={dados.fim}
+              readOnly={dados.duracao !== "personalizado"}
+              aria-invalid={erroTres("fim") ? true : undefined}
+              aria-describedby={`${base}-fim-ajuda`}
+              onChange={(e) => setDados((x) => ({ ...x, fim: e.target.value }))}
+            />
+            {erroTres("fim") ? (
+              <p id={`${base}-fim-ajuda`} className="pdi-erro">
+                {erroTres("fim")}
+              </p>
+            ) : (
+              <p id={`${base}-fim-ajuda`} className="pdi-ajuda">
+                {dados.duracao === "personalizado"
+                  ? "Escolha a data do fim (até 24 meses)."
+                  : "Pela duração escolhida. Use Personalizado para outra data."}
+              </p>
+            )}
+          </div>
+        </div>
+      </SecaoDoCadastro>
+      <SecaoDoCadastro
+        titulo="Conversas com o gestor"
+        descricao="As datas caem sempre em dia útil, e a última encerra o PDI."
+      >
+        <div
+          className="pdi-cadencias"
+          role="radiogroup"
+          aria-label="Cadência das conversas"
+        >
+          {CADENCIAS.map((c) => (
+            <label
+              key={c}
+              className={
+                dados.cadencia === c
+                  ? "pdi-cadencia pdi-cadencia--marcada"
+                  : "pdi-cadencia"
+              }
+            >
+              <input
+                type="radio"
+                name={`${base}-cadencia`}
+                checked={dados.cadencia === c}
+                onChange={() => setDados((x) => ({ ...x, cadencia: c }))}
+              />
+              <span className="pdi-cadencia__textos">
+                <span className="pdi-cadencia__nome">
+                  {ROTULO_DA_CADENCIA[c]}
+                </span>
+                <span className="pdi-cadencia__qtd">
+                  {contagens[c] !== undefined
+                    ? plural(contagens[c]!, "conversa", "conversas")
+                    : "—"}
+                </span>
+              </span>
+            </label>
+          ))}
+          <div className="pdi-campo-grupo">
+            <label htmlFor={`${base}-primeira`} className="pdi-rotulo">
+              1ª conversa
+            </label>
+            <input
+              id={`${base}-primeira`}
+              type="date"
+              className="pdi-campo"
+              value={dados.primeiraConversa}
+              aria-invalid={erroTres("primeiraConversa") ? true : undefined}
+              onChange={(e) =>
+                setDados((x) => ({ ...x, primeiraConversa: e.target.value }))
+              }
+            />
+            {erroTres("primeiraConversa") ? (
+              <p className="pdi-erro">{erroTres("primeiraConversa")}</p>
+            ) : null}
+          </div>
+        </div>
+        {agenda && agenda.length > 0 ? (
+          <div
+            className="pdi-agenda-previa"
+            aria-label="Agenda prévia das conversas"
+          >
+            <p className="pdi-rotulo">Agenda prévia</p>
+            <ol className="pdi-agenda-previa__lista">
+              {agenda.map((dia, i) => (
+                <li key={dia} className="pdi-agenda-previa__item">
+                  <span className="pdi-agenda-previa__n">{i + 1}ª</span>
+                  <span className="pdi-agenda-previa__dia">{diaEMes(dia)}</span>
+                  <span className="pdi-agenda-previa__semana">
+                    {diaDaSemanaCurto(dia)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        ) : null}
+      </SecaoDoCadastro>
+      <SecaoDoCadastro
+        titulo="Lembretes por e-mail"
+        descricao="Dois dias antes de cada conversa."
+      >
+        <div className="pdi-lembretes">
+          <span className="pdi-lembretes__interruptor">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={false}
+              aria-label="Lembrete por e-mail"
+              aria-describedby={`${base}-lembrete-ajuda`}
+              className="pdi-interruptor"
+              disabled
+            >
+              <span className="pdi-interruptor__trilho" aria-hidden="true" />
+            </button>
+            <span>Enviar para</span>
+          </span>
+          {(["gestor", "colaborador", "rh"] as const).map((k) => (
+            <label key={k} className="pdi-caixa">
+              <input
+                type="checkbox"
+                checked={dados.lembretes[k]}
+                onChange={(e) =>
+                  setDados((x) => ({
+                    ...x,
+                    lembretes: { ...x.lembretes, [k]: e.target.checked },
+                  }))
+                }
+              />
+              {k === "gestor"
+                ? "Gestor"
+                : k === "colaborador"
+                  ? primeiro
+                  : "RH"}
+            </label>
+          ))}
+        </div>
+        <p id={`${base}-lembrete-ajuda`} className="pdi-ajuda">
+          O envio por e-mail chega numa próxima etapa do Evolli. A escolha fica
+          gravada e passa a valer quando ele for ligado.
+        </p>
+      </SecaoDoCadastro>
+    </>
+  );
+
+  // ---- etapa 4 ----
+  const etapaQuatro = (
+    <Revisao
+      pdi={pdi}
+      dados={dados}
+      plano={plano}
+      nome={nome}
+      gestor={
+        gestoresOpcoes.find(
+          (g) => g.valor === dados.gestorResponsavelId && g.valor,
+        )?.rotulo ?? null
+      }
+      cargo={cargoAlvo?.nome ?? null}
+      agenda={agenda}
+      onEditar={(e) => irPara(e)}
+    />
+  );
+
+  return (
+    <>
+      <CadastroEmEtapas
+        tituloId={tituloId}
+        titulo="Novo PDI"
+        descricao="Plano de desenvolvimento individual. Fica em rascunho até você ativar."
+        rotuloVoltar="Voltar"
+        onVoltarDaPagina={onVoltar}
+        iconeDoCabecalho={
+          <span className="pdi-cabecalho-icone" aria-hidden="true">
+            <IconeFormacao tamanho={20} />
+          </span>
+        }
+        acaoDoCabecalho={
+          <div className="pdi-cabecalho-acoes">
+            {pdi?.acoes.includes("excluir") ? (
+              <Button
+                type="button"
+                variant="subtle"
+                disabled={ocupado}
+                onClick={() => setJanela("excluir")}
+              >
+                <IconeRemover tamanho={16} />
+                Excluir rascunho
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={ocupado}
+              onClick={salvarRascunho}
+            >
+              Salvar rascunho
+            </Button>
+          </div>
+        }
+        etapas={ETAPAS}
+        atual={atual}
+        alcancada={alcancada}
+        onIrParaEtapa={irPara}
+        onSubmit={avancar}
+        rotuloConcluir="Ativar PDI"
+        rotuloDoProximo="Próxima etapa"
+        ocupado={ocupado}
+        rotuloDoFormulario="Novo PDI"
+        mensagem={
+          mensagens.length > 0 || qtdPendencias > 0 ? (
+            <div className="pdi-mensagens" role="alert">
+              {qtdPendencias > 0 ? (
+                <p>
+                  {qtdPendencias === 1
+                    ? "1 campo precisa de atenção."
+                    : `${qtdPendencias} campos precisam de atenção.`}
+                </p>
+              ) : null}
+              {mensagens.length > 0 ? (
+                <ul>
+                  {mensagens.map((m) => (
+                    <li key={m}>{m}</li>
+                  ))}
+                </ul>
+              ) : null}
+              {vigente && mensagens.some((m) => m.includes("já tem um PDI")) ? (
+                <button
+                  type="button"
+                  className="pdi-link"
+                  onClick={() => onAbrirPdi(vigente.id)}
+                >
+                  Abrir o PDI em andamento
+                </button>
+              ) : null}
+            </div>
+          ) : undefined
+        }
+        paineis={[etapaUm, etapaDois, etapaTres, etapaQuatro]}
+      />
+      <EscolherModelo
+        aberto={janela === "modelos"}
+        modelos={modelos}
+        atual={modeloId}
+        onFechar={() => setJanela(null)}
+        onEscolher={(id) => {
+          setModeloId(id);
+          setJanela(null);
+        }}
+      />
+      <Dialog
+        aberto={janela === "excluir"}
+        titulo="Excluir este rascunho?"
+        descricao="O rascunho e os anexos dele são apagados. Não dá para desfazer."
+        onFechar={() => setJanela(null)}
+        bloqueado={ocupado}
+        destrutiva
+        papel="alertdialog"
+        rodape={
+          <FormActions>
+            <Button
+              type="button"
+              variant="secondary"
+              data-acao-segura
+              onClick={() => setJanela(null)}
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={ocupado}
+              onClick={excluirRascunho}
+            >
+              Excluir rascunho
+            </Button>
+          </FormActions>
+        }
+      >
+        <p className="pdi-ajuda">
+          Só rascunhos podem ser excluídos. PDIs ativados são cancelados ou
+          arquivados.
+        </p>
+      </Dialog>
+      <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
+    </>
+  );
+}
+
+// ---- revisão -----------------------------------------------------------------
+
+function Revisao({
+  pdi,
+  dados,
+  plano,
+  nome,
+  gestor,
+  cargo,
+  agenda,
+  onEditar,
+}: {
+  readonly pdi: PdiDetalhe | null;
+  readonly dados: DadosDoFormulario;
+  readonly plano: CategoriaLocal[];
+  readonly nome: string;
+  readonly gestor: string | null;
+  readonly cargo: string | null;
+  readonly agenda: Dia[] | null;
+  readonly onEditar: (etapa: number) => void;
+}) {
+  const numeros = numeracao(plano);
+  const comPontos = plano.filter((c) => c.pontos.length > 0);
+  const meses =
+    dados.inicio && dados.fim
+      ? duracaoDoIntervalo(dados.inicio, dados.fim)
+      : null;
+  const datas = agenda ?? [];
+  const lembretes = [
+    dados.lembretes.gestor ? "gestor" : null,
+    dados.lembretes.colaborador ? primeiroNome(nome || "pessoa") : null,
+    dados.lembretes.rh ? "RH" : null,
+  ].filter(Boolean);
+  return (
+    <div className="pdi-revisao">
+      <section className="pdi-revisao__cartao" aria-label="Dados do PDI">
+        <header className="pdi-revisao__cabeca">
+          <Avatar nome={nome || "?"} />
+          <span className="pdi-revisao__textos">
+            <span className="pdi-revisao__titulo">
+              {dados.titulo || "PDI sem título"}
+            </span>
+            <span className="pdi-revisao__apoio">{nome}</span>
+          </span>
+          <span className="pdi-revisao__estado">Rascunho</span>
+          <button
+            type="button"
+            className="pdi-link"
+            onClick={() => onEditar(0)}
+          >
+            <IconeEditar tamanho={14} /> Editar
+          </button>
+        </header>
+        <dl className="pdi-revisao__grade">
+          <div>
+            <dt>Gestor responsável</dt>
+            <dd>{gestor ?? "Sem gestor responsável"}</dd>
+          </div>
+          <div>
+            <dt>Período</dt>
+            <dd>
+              {dataCompleta(dados.inicio)} → {dataCompleta(dados.fim)}
+              {meses ? (
+                <span className="pdi-dado__apoio">
+                  {plural(meses, "mês", "meses")}
+                </span>
+              ) : null}
+            </dd>
+          </div>
+          <div>
+            <dt>Foco</dt>
+            <dd>
+              {dados.foco ? ROTULO_DO_FOCO[dados.foco] : "—"}
+              {cargo ? (
+                <span className="pdi-dado__apoio">Cargo-alvo: {cargo}</span>
+              ) : null}
+            </dd>
+          </div>
+        </dl>
+        {dados.descricao ? (
+          <TextoFormatado
+            texto={dados.descricao}
+            className="pdi-revisao__descricao"
+          />
+        ) : null}
+      </section>
+
+      <section
+        className="pdi-revisao__cartao"
+        aria-label="Competências a desenvolver"
+      >
+        <header className="pdi-revisao__cabeca">
+          <span className="pdi-revisao__textos">
+            <span className="pdi-revisao__titulo">
+              Competências a desenvolver
+            </span>
+            <span className="pdi-revisao__apoio">
+              {plural(comPontos.length, "categoria", "categorias")} ·{" "}
+              {plural(totalDePontos(plano), "ponto", "pontos")} ·{" "}
+              {plural(totalDeEntregaveis(plano), "entregável", "entregáveis")}
+            </span>
+          </span>
+          <button
+            type="button"
+            className="pdi-link"
+            onClick={() => onEditar(1)}
+          >
+            <IconeEditar tamanho={14} /> Editar
+          </button>
+        </header>
+        <div className="pdi-revisao__plano">
+          {comPontos.map((c) => (
+            <div key={c.chave} className="pdi-revisao__categoria">
+              <p className="pdi-revisao__categoria-nome">
+                <IconeDaCategoria chave={c.chavePadrao} />
+                {c.nome}
+                <span className="pdi-revisao__apoio">
+                  {plural(c.pontos.length, "ponto", "pontos")} ·{" "}
+                  {plural(
+                    c.pontos.reduce((t, p) => t + p.entregaveis.length, 0),
+                    "entregável",
+                    "entregáveis",
+                  )}
+                </span>
+              </p>
+              {c.pontos.map((p) => (
+                <div key={p.chave} className="pdi-revisao__ponto">
+                  <p className="pdi-revisao__ponto-cabeca">
+                    <span className="pdi-numero">{numeros.get(p.chave)}</span>
+                    <span className="pdi-revisao__ponto-titulo">
+                      {p.titulo}
+                    </span>
+                    <span className="pdi-ponto-cartao__prazo">
+                      <IconeCalendario tamanho={14} />
+                      {p.prazo ? `até ${dataCompleta(p.prazo)}` : "Sem prazo"}
+                    </span>
+                  </p>
+                  <ul className="pdi-revisao__entregaveis">
+                    {p.entregaveis.map((e) => (
+                      <li key={e.chave}>
+                        <span className="pdi-marcador" aria-hidden="true" />
+                        <span>{e.titulo}</span>
+                        <span className="pdi-peso">{e.peso}%</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="pdi-revisao__cartao" aria-label="Acompanhamento">
+        <header className="pdi-revisao__cabeca">
+          <span className="pdi-revisao__textos">
+            <span className="pdi-revisao__titulo">Acompanhamento</span>
+            <span className="pdi-revisao__apoio">
+              {gestor
+                ? `Conduzido por ${gestor}, gestor responsável`
+                : "Sem gestor responsável"}
+            </span>
+          </span>
+          <button
+            type="button"
+            className="pdi-link"
+            onClick={() => onEditar(2)}
+          >
+            <IconeEditar tamanho={14} /> Editar
+          </button>
+        </header>
+        <dl className="pdi-revisao__grade">
+          <div>
+            <dt>Cadência</dt>
+            <dd>
+              {ROTULO_DA_CADENCIA[dados.cadencia]}
+              {datas.length > 0
+                ? ` · ${plural(datas.length, "conversa", "conversas")}`
+                : ""}
+              <span className="pdi-dado__apoio">sempre em dia útil</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Conversas</dt>
+            <dd>
+              {datas.length > 0
+                ? `${dataCompleta(datas[0]!)} → ${dataCompleta(datas[datas.length - 1]!)}`
+                : `a partir de ${dataCompleta(dados.primeiraConversa)}`}
+              <span className="pdi-dado__apoio">a última encerra o PDI</span>
+            </dd>
+          </div>
+          <div>
+            <dt>Lembretes por e-mail</dt>
+            <dd>
+              Desligados até a etapa do e-mail
+              {lembretes.length > 0 ? (
+                <span className="pdi-dado__apoio">
+                  Gravados para: {lembretes.join(", ")}
+                </span>
+              ) : null}
+            </dd>
+          </div>
+        </dl>
+        <p className="pdi-revisao__nota">
+          <IconeInformacao tamanho={14} />
+          Ao ativar, o PDI passa para Em andamento e a agenda das conversas é
+          criada.
+          {pdi?.alertas.semPontos ? " Inclua os pontos antes de ativar." : ""}
+        </p>
+      </section>
+    </div>
+  );
+}
+
+// ---- sucesso -----------------------------------------------------------------
+
+function TelaDeSucesso({
+  tituloId,
+  pdi,
+  onAbrir,
+  onLista,
+  onOutro,
+}: {
+  readonly tituloId: string;
+  readonly pdi: PdiDetalhe;
+  readonly onAbrir: () => void;
+  readonly onLista: () => void;
+  readonly onOutro: () => void;
+}) {
+  const titulo = useRef<HTMLHeadingElement | null>(null);
+  useEffect(() => titulo.current?.focus(), []);
+  const primeiraConversa =
+    pdi.conversas.find((c) => c.situacao !== "realizada") ?? pdi.conversas[0];
+  const primeiroPrazo = pdi.proximaEntrega;
+  return (
+    <div className="pdi-sucesso">
+      <span className="pdi-sucesso__icone" aria-hidden="true">
+        <IconeFormacao tamanho={28} />
+      </span>
+      <h1
+        id={tituloId}
+        ref={titulo}
+        tabIndex={-1}
+        className="pdi-sucesso__titulo"
+      >
+        PDI ativado
+      </h1>
+      <p className="pdi-sucesso__texto">
+        “{pdi.titulo}” está em andamento para {pdi.colaborador.nome}.
+      </p>
+      <dl className="pdi-sucesso__resumo">
+        <div className="pdi-sucesso__pessoa">
+          <Avatar nome={pdi.colaborador.nome} />
+          <span>
+            <dt className="pdi-so-leitor">Colaborador</dt>
+            <dd>{pdi.colaborador.nome}</dd>
+          </span>
+        </div>
+        <div>
+          <dt>Período</dt>
+          <dd>
+            {dataCompleta(pdi.inicio)} → {dataCompleta(pdi.fim)}
+          </dd>
+        </div>
+        <div>
+          <dt>Competências</dt>
+          <dd>
+            {plural(pdi.pontos, "ponto", "pontos")} ·{" "}
+            {plural(pdi.entregaveis.total, "entregável", "entregáveis")}
+          </dd>
+        </div>
+        <div>
+          <dt>Conversas</dt>
+          <dd>
+            {pdi.conversas.length}
+            {pdi.cadencia
+              ? ` · ${ROTULO_DA_CADENCIA[pdi.cadencia].toLowerCase()}`
+              : ""}
+          </dd>
+        </div>
+      </dl>
+      <p className="pdi-sucesso__aviso">
+        <IconeInformacao tamanho={14} />
+        Os avisos por e-mail ao colaborador e ao gestor chegam numa próxima
+        etapa do Evolli. Por enquanto, combine a primeira conversa diretamente.
+      </p>
+      <section className="pdi-sucesso__datas" aria-label="Próximas datas">
+        <h2 className="pdi-sucesso__subtitulo">Próximas datas</h2>
+        <ul>
+          {primeiraConversa ? (
+            <li>
+              <span className="pdi-sucesso__data">
+                {diaEMes(primeiraConversa.data)}
+                <span>{diaDaSemanaCurto(primeiraConversa.data)}</span>
+              </span>
+              <IconeTempo tamanho={16} />
+              <span className="pdi-sucesso__evento">
+                <strong>1ª conversa</strong>
+                <span>
+                  O gestor registra o acompanhamento e confere o que foi
+                  entregue.
+                </span>
+              </span>
+            </li>
+          ) : null}
+          {primeiroPrazo ? (
+            <li>
+              <span className="pdi-sucesso__data">
+                {diaEMes(primeiroPrazo.prazo)}
+                <span>{diaDaSemanaCurto(primeiroPrazo.prazo)}</span>
+              </span>
+              <IconeCalendario tamanho={16} />
+              <span className="pdi-sucesso__evento">
+                <strong>Primeiro prazo</strong>
+                <span>“{primeiroPrazo.titulo}” vence.</span>
+              </span>
+            </li>
+          ) : null}
+          {pdi.fim ? (
+            <li>
+              <span className="pdi-sucesso__data">
+                {dataCompleta(pdi.fim)}
+                <span>{diaDaSemanaCurto(pdi.fim)}</span>
+              </span>
+              <IconeEstrela tamanho={16} />
+              <span className="pdi-sucesso__evento">
+                <strong>Encerramento</strong>
+                <span>Última conversa e conclusão do PDI.</span>
+              </span>
+            </li>
+          ) : null}
+        </ul>
+      </section>
+      <div className="pdi-sucesso__acoes">
+        <Button type="button" variant="secondary" onClick={onLista}>
+          Voltar para a lista
+        </Button>
+        <Button type="button" variant="primary" onClick={onAbrir}>
+          Abrir o PDI
+        </Button>
+      </div>
+      <button type="button" className="pdi-link" onClick={onOutro}>
+        Criar outro PDI
+      </button>
+    </div>
+  );
+}
+
+// ---- escolher modelo ---------------------------------------------------------
+
+function EscolherModelo({
+  aberto,
+  modelos,
+  atual,
+  onFechar,
+  onEscolher,
+}: {
+  readonly aberto: boolean;
+  readonly modelos: readonly ResumoDoModelo[];
+  readonly atual: string | null;
+  readonly onFechar: () => void;
+  readonly onEscolher: (id: string | null) => void;
+}) {
+  const [escolhido, setEscolhido] = useState<string | null>(atual);
+  useEffect(() => {
+    if (aberto) setEscolhido(atual);
+  }, [aberto, atual]);
+  const base = useId();
+  return (
+    <Dialog
+      aberto={aberto}
+      titulo="Escolher modelo"
+      descricao="O modelo copia o plano, a duração e a cadência para este PDI. Mudar o modelo depois não altera o PDI."
+      onFechar={onFechar}
+      rodape={
+        <FormActions>
+          <Button type="button" variant="secondary" onClick={onFechar}>
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => onEscolher(escolhido)}
+          >
+            Usar este
+          </Button>
+        </FormActions>
+      }
+    >
+      <div
+        className="pdi-modelos"
+        role="radiogroup"
+        aria-label="Modelos de PDI"
+      >
+        <label
+          className={
+            escolhido === null ? "pdi-modelo pdi-modelo--marcado" : "pdi-modelo"
+          }
+        >
+          <input
+            type="radio"
+            name={`${base}-modelo`}
+            checked={escolhido === null}
+            onChange={() => setEscolhido(null)}
+          />
+          <span className="pdi-modelo__textos">
+            <span className="pdi-modelo__nome">Do zero</span>
+            <span className="pdi-modelo__apoio">Começa em branco</span>
+          </span>
+        </label>
+        {modelos.map((m) => (
+          <label
+            key={m.id}
+            className={
+              escolhido === m.id
+                ? "pdi-modelo pdi-modelo--marcado"
+                : "pdi-modelo"
+            }
+          >
+            <input
+              type="radio"
+              name={`${base}-modelo`}
+              checked={escolhido === m.id}
+              onChange={() => setEscolhido(m.id)}
+            />
+            <span className="pdi-modelo__textos">
+              <span className="pdi-modelo__nome">
+                {m.nome}
+                <span className="pdi-modelo__origem">
+                  {m.origem === "sistema" ? "Do Evolli" : "Da empresa"}
+                </span>
+              </span>
+              <span className="pdi-modelo__apoio">
+                {plural(m.duracaoMeses, "mês", "meses")} ·{" "}
+                {plural(m.pontos, "ponto", "pontos")} ·{" "}
+                {plural(m.entregaveis, "entregável", "entregáveis")}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </Dialog>
+  );
+}
