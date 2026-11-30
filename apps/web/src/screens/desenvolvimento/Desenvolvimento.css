@@ -1341,6 +1341,7 @@
 
 /* P2-05 — página "Indicadores de PDI". */
 .pdi-indicadores__titulos {
+  flex: 1 1 auto;
   display: flex;
   align-items: flex-start;
   gap: var(--space-sm);

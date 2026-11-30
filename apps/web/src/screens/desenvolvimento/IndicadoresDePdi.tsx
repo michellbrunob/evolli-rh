@@ -309,7 +309,7 @@ export function IndicadoresDePdi({
   const idPainel = (a: Aba) => `${base}-painel-${a}`;
 
   return (
-    <div className="desenvolvimento pdi-indicadores">
+    <div className="desenvolvimento pdi-pagina-indicadores">
       <header className="desenvolvimento__cabecalho">
         <div className="pdi-indicadores__titulos">
           <IconButton
