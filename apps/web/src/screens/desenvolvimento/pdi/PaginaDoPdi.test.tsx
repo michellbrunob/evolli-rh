@@ -886,6 +886,10 @@ describe("PaginaDoPdi — transições", () => {
     await abrirMenu("Mais ações");
     fireEvent.click(screen.getByRole("menuitem", { name: /Pausar PDI/ }));
     const janela = await screen.findByRole("dialog", { name: "Pausar PDI" });
+    // P3-08: entregas continuam no pausado.
+    expect(janela).toHaveTextContent(
+      "os prazos e os lembretes param. Entregas, conversas, comentários e anexos continuam.",
+    );
     fireEvent.click(within(janela).getByRole("button", { name: "Pausar PDI" }));
     expect(
       within(janela).getByText("Diga o motivo da pausa."),
@@ -1085,6 +1089,13 @@ describe("PaginaDoPdi — transições", () => {
     expect(screen.getByText("Retomada prevista")).toBeInTheDocument();
     expect(screen.getAllByText("20/12/2026").length).toBeGreaterThan(0);
     const faixa = screen.getByRole("status");
+    // P3-08: o texto diz que só prazos e lembretes param; o prazo do ponto
+    // fica neutro (sem "vence em"/"venceu há").
+    expect(faixa).toHaveTextContent(
+      "Prazos e lembretes param; entregas, conversas, comentários e anexos continuam.",
+    );
+    expect(screen.queryByText(/vence em|venceu há/)).toBeNull();
+    expect(document.querySelector(".pdi-prazo--vencido")).toBeNull();
     expect(
       screen.getByRole("button", { name: /Registrar conversa/ }),
     ).toBeInTheDocument();

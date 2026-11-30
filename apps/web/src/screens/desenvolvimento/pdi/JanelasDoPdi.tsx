@@ -142,7 +142,7 @@ export function JanelaDePausar({
     <Dialog
       aberto={aberto}
       titulo="Pausar PDI"
-      descricao="Com o PDI pausado, os prazos, os lembretes e os entregáveis param. Registrar conversas, comentar e anexar continuam."
+      descricao="Com o PDI pausado, os prazos e os lembretes param. Entregas, conversas, comentários e anexos continuam."
       onFechar={onFechar}
       bloqueado={ocupado}
       alterado={motivo.trim() !== ""}

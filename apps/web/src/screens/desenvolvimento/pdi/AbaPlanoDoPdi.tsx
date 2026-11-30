@@ -500,8 +500,10 @@ function CartaoDoPontoNaPagina({
   readonly encerrado: boolean;
 }) {
   const visiveis = ponto.entregaveis.filter((e) => passaNoFiltro(e, filtro));
-  // P2-11: no PDI encerrado, o prazo fica neutro ("Até dd/mm/aaaa").
-  const prazoTexto = encerrado ? null : textoDoPrazo(ponto.situacaoPrazo);
+  // P2-11: no PDI encerrado, o prazo fica neutro ("Até dd/mm/aaaa"); P3-08:
+  // no pausado também (os prazos param).
+  const prazoNeutro = encerrado || pdi.estado === "pausado";
+  const prazoTexto = prazoNeutro ? null : textoDoPrazo(ponto.situacaoPrazo);
   const podeAnexar = pdi.acoes.includes("anexar");
   const podeEditar = pdi.acoes.includes("editar_plano");
   if (filtro !== "todos" && visiveis.length === 0) return null;
@@ -519,7 +521,7 @@ function CartaoDoPontoNaPagina({
           <span className="pdi-ponto__meta">
             <span
               className={
-                !encerrado && ponto.situacaoPrazo.estado === "vencido"
+                !prazoNeutro && ponto.situacaoPrazo.estado === "vencido"
                   ? "pdi-prazo pdi-prazo--vencido"
                   : "pdi-prazo"
               }

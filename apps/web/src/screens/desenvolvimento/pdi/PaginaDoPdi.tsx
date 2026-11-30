@@ -439,7 +439,7 @@ export function PaginaDoPdi({
       : pdi.estado === "cancelado" && pdi.cancelamento
         ? `${pdi.cancelamento.porDesligamento ? "Cancelado no desligamento da pessoa" : "Cancelado"} em ${dataCompleta(diaDoInstante(pdi.cancelamento.canceladoEm))}${pdi.cancelamento.canceladoPor ? ` por ${pdi.cancelamento.canceladoPor}` : ""}.${pdi.cancelamento.motivo && !pdi.cancelamento.porDesligamento ? ` Motivo: ${pdi.cancelamento.motivo}` : ""} O PDI fica só para leitura.`
         : pdi.estado === "pausado" && pdi.pausa
-          ? `Pausado${pdi.pausa.pausadoEm ? ` em ${dataCompleta(diaDoInstante(pdi.pausa.pausadoEm))}` : ""}: ${pdi.pausa.motivo ?? ""}${pdi.pausa.retomadaPrevista ? ` · retomada prevista em ${dataCompleta(pdi.pausa.retomadaPrevista)}` : ""}. Prazos, lembretes e entregáveis param; conversas, comentários e anexos continuam.`
+          ? `Pausado${pdi.pausa.pausadoEm ? ` em ${dataCompleta(diaDoInstante(pdi.pausa.pausadoEm))}` : ""}: ${pdi.pausa.motivo ?? ""}${pdi.pausa.retomadaPrevista ? ` · retomada prevista em ${dataCompleta(pdi.pausa.retomadaPrevista)}` : ""}. Prazos e lembretes param; entregas, conversas, comentários e anexos continuam.`
           : pdi.somenteLeitura
             ? "A pessoa não tem vínculo ativo. O PDI fica só para leitura."
             : pdi.estado === "rascunho"
