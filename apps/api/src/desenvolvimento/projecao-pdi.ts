@@ -484,6 +484,8 @@ export interface OpcoesDoDetalhe {
   somenteLeitura: boolean;
   /** Nome de exibição das contas (autor, quem concluiu...). */
   nomes: ReadonlyMap<string, string | null>;
+  /** P2-12: o cargo atual da pessoa (lotação vigente), para o cabeçalho. */
+  cargoAtual?: { id: string; nome: string } | null;
 }
 
 const ACOES_DE_EDICAO: readonly AcaoPdi[] = [
@@ -675,6 +677,7 @@ export function detalharPdi(pdi: PdiCarregado, o: OpcoesDoDetalhe) {
       })
       .sort((a, b) => a.numero - b.numero),
     anexos: pdi.anexos.map((a) => anexoDto(a, nome)),
+    cargoAtual: o.cargoAtual ?? null,
     somenteLeitura: o.somenteLeitura,
     permissoes: o.permissoes,
     acoes: acoesDoAtor(

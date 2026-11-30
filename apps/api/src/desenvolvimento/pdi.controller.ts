@@ -92,6 +92,21 @@ export class PdisController {
   }
 
   // Rotas fixas antes de ":pdiId".
+  @Get("exportacao")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("pdi", "read")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    summary: "Excel da lista: PDIs, pontos e entregáveis com os filtros",
+  })
+  exportar(
+    @Query() q: ListarPdisQueryDto,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.service.exportar(q, ctx(a, r));
+  }
+
   @Get("agenda-previa")
   @UseGuards(AuthorizationGuard)
   @RequirePermission("pdi", "read")
@@ -230,7 +245,7 @@ export class PdisController {
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("pdi", "alter")
   @Header("Cache-Control", "no-store")
-  @ApiOperation({ summary: "Em andamento ou pausado → cancelado" })
+  @ApiOperation({ summary: "Rascunho, em andamento ou pausado → cancelado" })
   cancelar(
     @Param("pdiId", ParseUUIDPipe) id: string,
     @Body() dto: CancelarDto,

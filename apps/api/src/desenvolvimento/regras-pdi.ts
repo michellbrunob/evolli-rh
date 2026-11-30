@@ -312,7 +312,8 @@ const ESTADOS_DA_ACAO: Readonly<Record<AcaoPdi, readonly EstadoPdi[]>> = {
   pausar: ["em_andamento"],
   retomar: ["pausado"],
   concluir: ["em_andamento", "pausado"],
-  cancelar: ["em_andamento", "pausado"],
+  // P2-07: o rascunho também pode ser cancelado (fica no histórico).
+  cancelar: ["rascunho", "em_andamento", "pausado"],
   arquivar: ["concluido", "cancelado"],
   excluir: ["rascunho"],
   editar_dados: ["rascunho", "em_andamento", "pausado"],

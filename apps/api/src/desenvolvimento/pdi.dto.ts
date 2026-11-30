@@ -16,6 +16,20 @@ import {
   ValidateNested,
 } from "class-validator";
 import {
+  ALERTAS_DA_LISTA,
+  ESTADOS_DA_LISTA,
+  FAIXAS_DO_FIM,
+  MOTIVOS_DE_CANCELAMENTO,
+  ORDENACOES_DA_LISTA,
+  ORIGENS_DA_LISTA,
+  type AlertaDaLista,
+  type EstadoDaLista,
+  type FaixaDoFim,
+  type MotivoDeCancelamento,
+  type OrdenacaoDaLista,
+  type OrigemDaLista,
+} from "./pdi.tipos";
+import {
   TAMANHO_PAGINA_MAXIMO,
   TAMANHO_PAGINA_PADRAO,
 } from "../pessoas/pessoas.types";
@@ -156,9 +170,13 @@ export class PausarDto {
 }
 
 export class CancelarDto {
+  @IsIn(MOTIVOS_DE_CANCELAMENTO)
+  motivo!: MotivoDeCancelamento;
+
+  /** Opcional: em poucas palavras, o que aconteceu. */
   @IsOptional()
   @Allow()
-  motivo?: unknown;
+  detalhes?: unknown;
 }
 
 export class ResultadoDoPontoDto {
@@ -297,31 +315,25 @@ export class LinkDto {
   nome?: unknown;
 }
 
-export const ESTADOS_DA_LISTA = [
-  "rascunho",
-  "em_andamento",
-  "pausado",
-  "concluido",
-  "cancelado",
-  "arquivado",
-] as const;
-export type EstadoDaLista = (typeof ESTADOS_DA_LISTA)[number];
+export {
+  ALERTAS_DA_LISTA,
+  ESTADOS_DA_LISTA,
+  FAIXAS_DO_FIM,
+  MOTIVOS_DE_CANCELAMENTO,
+  ORDENACOES_DA_LISTA,
+  ORIGENS_DA_LISTA,
+};
+export type {
+  AlertaDaLista,
+  EstadoDaLista,
+  FaixaDoFim,
+  MotivoDeCancelamento,
+  OrdenacaoDaLista,
+  OrigemDaLista,
+};
 
-export const ALERTAS_DA_LISTA = [
-  "ponto_vencido",
-  "sem_acompanhamento",
-  "prazo_vencido",
-  "sem_pontos",
-] as const;
-export type AlertaDaLista = (typeof ALERTAS_DA_LISTA)[number];
-
-export const ORDENACOES_DA_LISTA = [
-  "recentes",
-  "nome",
-  "progresso",
-  "prazo",
-] as const;
-export type OrdenacaoDaLista = (typeof ORDENACOES_DA_LISTA)[number];
+const ID_OU_NENHUM =
+  /^(nenhum|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 const lista = ({ value }: { value: unknown }) =>
   typeof value === "string"
@@ -350,17 +362,48 @@ export class ListarPdisQueryDto {
   @IsIn(ALERTAS_DA_LISTA, { each: true })
   alerta?: AlertaDaLista[];
 
+  /** Um ou mais, separados por vírgula (vale qualquer um deles). */
   @IsOptional()
-  @IsUUID()
-  gestorId?: string;
+  @Transform(lista)
+  @IsArray()
+  @IsUUID("all", { each: true })
+  gestorId?: string[];
 
   @IsOptional()
   @IsUUID()
   colaboradorId?: string;
 
+  /** Um ou mais ids (ou "nenhum"), separados por vírgula. */
   @IsOptional()
-  @IsUUID()
-  departamentoId?: string;
+  @Transform(lista)
+  @IsArray()
+  @Matches(ID_OU_NENHUM, { each: true })
+  departamentoId?: string[];
+
+  /** Cargo atual da pessoa: um ou mais ids (ou "nenhum"). */
+  @IsOptional()
+  @Transform(lista)
+  @IsArray()
+  @Matches(ID_OU_NENHUM, { each: true })
+  cargoId?: string[];
+
+  @IsOptional()
+  @Transform(lista)
+  @IsArray()
+  @IsIn(FOCOS_PDI, { each: true })
+  foco?: FocoPdi[];
+
+  @IsOptional()
+  @Transform(lista)
+  @IsArray()
+  @IsIn(ORIGENS_DA_LISTA, { each: true })
+  origem?: OrigemDaLista[];
+
+  @IsOptional()
+  @Transform(lista)
+  @IsArray()
+  @IsIn(FAIXAS_DO_FIM, { each: true })
+  fimPrevisto?: FaixaDoFim[];
 
   /** Chave da categoria padrão ou nome da categoria própria. */
   @IsOptional()

@@ -120,3 +120,57 @@ export const LIMITES_PDI = {
 export const DIAS_SEM_ACOMPANHAMENTO = 7;
 /** Dias antes da conversa para o lembrete (gravado; o envio vem com o e-mail). */
 export const DIAS_ANTES_DO_LEMBRETE = 2;
+
+// ---- lista do módulo (T218) ----
+
+export const ESTADOS_DA_LISTA = [
+  "rascunho",
+  "em_andamento",
+  "pausado",
+  "concluido",
+  "cancelado",
+  "arquivado",
+] as const;
+export type EstadoDaLista = (typeof ESTADOS_DA_LISTA)[number];
+
+export const ALERTAS_DA_LISTA = [
+  "ponto_vencido",
+  "sem_acompanhamento",
+  "prazo_vencido",
+  "sem_pontos",
+] as const;
+export type AlertaDaLista = (typeof ALERTAS_DA_LISTA)[number];
+
+export const ORDENACOES_DA_LISTA = [
+  "recentes",
+  "nome",
+  "progresso",
+  "prazo",
+] as const;
+export type OrdenacaoDaLista = (typeof ORDENACOES_DA_LISTA)[number];
+
+/** P2-06: origem do PDI (de um modelo ou do zero). */
+export const ORIGENS_DA_LISTA = ["modelo", "do_zero"] as const;
+export type OrigemDaLista = (typeof ORIGENS_DA_LISTA)[number];
+
+/** P2-06: faixas do fim previsto (dias a partir de hoje). */
+export const FAIXAS_DO_FIM = [
+  "passou",
+  "ate_30",
+  "de_31_a_90",
+  "mais_de_90",
+] as const;
+export type FaixaDoFim = (typeof FAIXAS_DO_FIM)[number];
+
+/** Departamento ou cargo: o id ou "nenhum" (sem lotação/cargo). */
+export const SEM_REFERENCIA = "nenhum";
+
+/** P2-09: o motivo do cancelamento é uma escolha da lista. */
+export const MOTIVOS_DE_CANCELAMENTO = [
+  "saiu_da_empresa",
+  "mudou_de_cargo_ou_area",
+  "deixou_de_fazer_sentido",
+  "substituido_por_outro_pdi",
+  "outro",
+] as const;
+export type MotivoDeCancelamento = (typeof MOTIVOS_DE_CANCELAMENTO)[number];

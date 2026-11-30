@@ -231,6 +231,7 @@ export type CampoPublico =
   | "primeiraConversa"
   | "plano.prazo"
   | "motivo"
+  | "detalhes"
   | "retomadaPrevista"
   | "aprendizados"
   | "resultados"

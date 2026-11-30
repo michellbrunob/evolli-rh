@@ -36,6 +36,7 @@ import { PdiAcessoService, type AcessoAoPdi } from "./pdi-acesso.service";
 import {
   acoesDoAtor,
   detalharPdi,
+  pontosNaOrdem,
   resumirPdi,
   resumoPorCategoria,
   type PdiCarregado,
@@ -64,7 +65,17 @@ import {
 } from "./regras-pdi";
 import { planoComPrazos, planoDoModelo } from "./modelos-pdi.regras";
 import { LIMITES_PDI, type CadenciaPdi, type GrupoDeEvento } from "./pdi.tipos";
-import type { AlertaDaLista, EstadoDaLista, OrdenacaoDaLista } from "./pdi.dto";
+import type { MotivoDeCancelamento } from "./pdi.tipos";
+import {
+  estadoDaLista,
+  facetasDaLista,
+  filtrarDaLista,
+  textoDoCancelamento,
+  type ConsultaDaLista,
+  type LinhaDeEntregavelExportada,
+  type LinhaDePontoExportada,
+} from "./lista-pdi";
+import { cargosVigentes } from "./cargo-vigente";
 import { PdiModelosService } from "./pdi-modelos.service";
 import { cancelarPdi } from "./desligamento-pdi";
 
@@ -164,7 +175,15 @@ const INCLUIR_RESUMO = {
     },
   },
   entregaveis: {
-    select: { id: true, pontoId: true, peso: true, estado: true },
+    select: {
+      id: true,
+      pontoId: true,
+      peso: true,
+      estado: true,
+      titulo: true,
+      ordem: true,
+      concluidoEm: true,
+    },
   },
   conversas: {
     select: { id: true, dataPrevista: true, realizadaEm: true, criadoEm: true },
@@ -273,7 +292,7 @@ export class PdiService {
   }
 
   async projetar(pdi: LinhaPdi, acesso: AcessoAoPdi): Promise<PdiDetalhe> {
-    const [ativo, nomes] = await Promise.all([
+    const [ativo, nomes, cargos] = await Promise.all([
       this.colaboradorAtivo(this.prisma, pdi.colaboradorId, acesso.empresaId),
       this.nomesDasContas([
         pdi.criadoPorId,
@@ -284,12 +303,14 @@ export class PdiService {
         ...pdi.anexos.map((a) => a.enviadoPorId),
         ...pdi.conversas.map((c) => c.registradaPorId),
       ]),
+      cargosVigentes(this.prisma, acesso.empresaId, [pdi.colaboradorId]),
     ]);
     return detalharPdi(pdi as unknown as PdiCarregado, {
       hoje: this.hoje(),
       permissoes: acesso.permissoes,
       somenteLeitura: !ativo,
       nomes,
+      cargoAtual: cargos.get(pdi.colaboradorId) ?? null,
     });
   }
 
@@ -1499,16 +1520,24 @@ export class PdiService {
 
   async cancelar(
     id: string,
-    dto: { motivo?: unknown },
+    dto: { motivo: MotivoDeCancelamento; detalhes?: unknown },
     ctx: PessoasAuditContext,
   ): Promise<PdiDetalhe> {
     const acesso = await this.acessos.acesso(ctx);
     await this.prisma.$transaction(async (tx) => {
       const pdi = await this.pdiVisivel(tx, id, acesso, ctx, true);
       await this.garantirAcao(tx, pdi, "cancelar");
-      const motivo = conferirLinha(dto.motivo, LIMITES_PDI.motivo, false);
-      if (!motivo.ok) recusar([erro("motivo", motivo.motivo)]);
-      const valor = (motivo as { valor: string | null }).valor;
+      // P2-09: o motivo vem da lista; os detalhes são opcionais.
+      const detalhes = conferirLinha(
+        dto.detalhes,
+        LIMITES_PDI.motivo - 60,
+        false,
+      );
+      if (!detalhes.ok) recusar([erro("detalhes", detalhes.motivo)]);
+      const valor = textoDoCancelamento(
+        dto.motivo,
+        (detalhes as { valor: string | null }).valor,
+      );
       await this.marcarCancelado(tx, pdi, valor, false, ctx);
       await this.auditar(
         tx,
@@ -2194,13 +2223,14 @@ export class PdiService {
     if (!colaborador || !noAlcance) {
       return this.auditoria.negarAcesso(ctx, "pdi", colaboradorId, empresaId);
     }
-    const [linhas, ativo] = await Promise.all([
+    const [linhas, ativo, cargos] = await Promise.all([
       this.prisma.pdi.findMany({
         where: { colaboradorId, empresaId },
         include: INCLUIR_RESUMO,
         orderBy: [{ criadoEm: "desc" }, { id: "asc" }],
       }),
       this.colaboradorAtivo(this.prisma, colaboradorId, empresaId),
+      cargosVigentes(this.prisma, empresaId, [colaboradorId]),
     ]);
     const hoje = this.hoje();
     const atual = linhas.find(
@@ -2217,6 +2247,7 @@ export class PdiService {
         primeiroNome:
           colaborador.nome.trim().split(/\s+/)[0] ?? colaborador.nome,
         ativo,
+        cargo: cargos.get(colaboradorId) ?? null,
       },
       atual: atual
         ? {
@@ -2234,22 +2265,8 @@ export class PdiService {
   // -------------------------------------------------------------------------
   // Lista do módulo
 
-  async listar(
-    q: {
-      busca?: string;
-      estado?: EstadoDaLista[];
-      alerta?: AlertaDaLista[];
-      gestorId?: string;
-      colaboradorId?: string;
-      departamentoId?: string;
-      categoria?: string;
-      ordenar?: OrdenacaoDaLista;
-      pagina: number;
-      tamanhoPagina: number;
-    },
-    ctx: PessoasAuditContext,
-  ) {
-    const acesso = await this.acessos.acesso(ctx);
+  /** Os PDIs do alcance com a lotação e o cargo vigentes (lista e exportação). */
+  private async linhasDaLista(acesso: AcessoAoPdi) {
     const empresaId = acesso.empresaId;
     const linhas = await this.prisma.pdi.findMany({
       where: {
@@ -2275,16 +2292,26 @@ export class PdiService {
       include: INCLUIR_RESUMO,
     });
     const hoje = this.hoje();
-    const lotacoes = await lotacoesVigentes(this.prisma, empresaId, [
-      ...new Set(linhas.map((l) => l.colaboradorId)),
+    const pessoas = [...new Set(linhas.map((l) => l.colaboradorId))];
+    const [lotacoes, cargos] = await Promise.all([
+      lotacoesVigentes(this.prisma, empresaId, pessoas),
+      cargosVigentes(this.prisma, empresaId, pessoas),
     ]);
-    const todos = linhas.map((l) => ({
-      linha: l,
-      resumo: resumirPdi(l as never, hoje),
-      departamento: lotacoes.get(l.colaboradorId)?.departamento ?? null,
-    }));
-    const estadoDaLista = (r: ResumoDoPdi): EstadoDaLista =>
-      r.arquivado ? "arquivado" : r.estado;
+    return {
+      hoje,
+      todos: linhas.map((l) => ({
+        linha: l,
+        resumo: resumirPdi(l as never, hoje),
+        departamento: lotacoes.get(l.colaboradorId)?.departamento ?? null,
+        cargo: cargos.get(l.colaboradorId) ?? null,
+      })),
+    };
+  }
+
+  async listar(q: ConsultaDaLista, ctx: PessoasAuditContext) {
+    const acesso = await this.acessos.acesso(ctx);
+    const empresaId = acesso.empresaId;
+    const { hoje, todos } = await this.linhasDaLista(acesso);
     const contagens = {
       todos: todos.filter((t) => !t.resumo.arquivado).length,
       rascunho: 0,
@@ -2330,71 +2357,19 @@ export class PdiService {
       ).length,
     };
 
-    const termo = q.busca?.trim().toLocaleLowerCase("pt-BR") ?? "";
-    const estados = q.estado && q.estado.length > 0 ? new Set(q.estado) : null;
-    const filtrados = todos.filter((t) => {
-      const r = t.resumo;
-      const e = estadoDaLista(r);
-      if (estados ? !estados.has(e) : e === "arquivado") return false;
-      if (termo) {
-        const alvo =
-          `${r.colaborador.nome} ${r.titulo ?? ""}`.toLocaleLowerCase("pt-BR");
-        if (!alvo.includes(termo)) return false;
-      }
-      if (q.gestorId && r.gestorResponsavel?.id !== q.gestorId) return false;
-      if (q.colaboradorId && r.colaborador.id !== q.colaboradorId) return false;
-      if (q.departamentoId && t.departamento?.id !== q.departamentoId)
-        return false;
-      if (q.categoria) {
-        const alvo = q.categoria.toLocaleLowerCase("pt-BR");
-        const usadas = new Set(t.linha.pontos.map((p) => p.categoriaId));
-        const tem = t.linha.categorias.some(
-          (c) =>
-            usadas.has(c.id) &&
-            (c.chave === q.categoria ||
-              c.nome.toLocaleLowerCase("pt-BR") === alvo),
-        );
-        if (!tem) return false;
-      }
-      for (const a of q.alerta ?? []) {
-        if (a === "ponto_vencido" && !r.alertas.pontoVencido) return false;
-        if (a === "sem_acompanhamento" && !r.alertas.semAcompanhamento)
-          return false;
-        if (a === "prazo_vencido" && !r.alertas.prazoVencido) return false;
-        if (a === "sem_pontos" && !r.alertas.semPontos) return false;
-      }
-      return true;
-    });
-    const ordem = q.ordenar ?? "recentes";
-    filtrados.sort((a, b) => {
-      const ra = a.resumo;
-      const rb = b.resumo;
-      const desempate =
-        rb.criadoEm.localeCompare(ra.criadoEm) || ra.id.localeCompare(rb.id);
-      if (ordem === "nome")
-        return (
-          ra.colaborador.nome.localeCompare(rb.colaborador.nome, "pt-BR") ||
-          desempate
-        );
-      if (ordem === "progresso")
-        return rb.progresso - ra.progresso || desempate;
-      if (ordem === "prazo") {
-        const fa = ra.fim ?? "9999-12-31";
-        const fb = rb.fim ?? "9999-12-31";
-        return fa.localeCompare(fb) || desempate;
-      }
-      return desempate;
-    });
+    const filtrados = filtrarDaLista(todos, q, hoje);
     const inicio = (q.pagina - 1) * q.tamanhoPagina;
     const pagina: ResultadoPaginado<
       ResumoDoPdi & {
         departamento: { id: string; nome: string } | null;
+        cargo: { id: string; nome: string } | null;
         acoes: AcaoPdi[];
       }
     > = {
       itens: filtrados.slice(inicio, inicio + q.tamanhoPagina).map((t) => ({
         ...t.resumo,
         departamento: t.departamento,
+        cargo: t.cargo,
         // O que o ator pode fazer na linha agora (a tela esconde o resto).
         acoes: acoesDoAtor(
           t.resumo.estado,
@@ -2411,9 +2386,64 @@ export class PdiService {
       ...pagina,
       contagens,
       indicadores,
+      facetas: facetasDaLista(todos, q, hoje),
       // Criar e duplicar PDI (RH e DP).
       podeCriar: acesso.permissoes.editar,
     };
+  }
+
+  /**
+   * P2-04 — "Excel da lista": os PDIs com os filtros de agora (sem
+   * paginação), os pontos e os entregáveis de cada um. Só dados do plano;
+   * nada de nota privada nem de comentário.
+   */
+  async exportar(q: ConsultaDaLista, ctx: PessoasAuditContext) {
+    const acesso = await this.acessos.acesso(ctx);
+    const { hoje, todos } = await this.linhasDaLista(acesso);
+    const filtrados = filtrarDaLista(todos, q, hoje);
+    const pdis = filtrados.map((t) => ({
+      ...t.resumo,
+      departamento: t.departamento,
+      cargo: t.cargo,
+    }));
+    const pontos: LinhaDePontoExportada[] = [];
+    const entregaveis: LinhaDeEntregavelExportada[] = [];
+    for (const t of filtrados) {
+      const l = t.linha;
+      const categoria = new Map(l.categorias.map((c) => [c.id, c.nome]));
+      const doPdi = {
+        pdiId: l.id,
+        colaborador: t.resumo.colaborador.nome,
+        pdi: t.resumo.titulo,
+      };
+      for (const p of pontosNaOrdem(l.categorias, l.pontos)) {
+        const dele = l.entregaveis.filter((e) => e.pontoId === p.id);
+        const concluidos = dele.filter((e) => e.estado === "concluido");
+        pontos.push({
+          ...doPdi,
+          numero: p.numero,
+          categoria: categoria.get(p.categoriaId) ?? "",
+          titulo: p.titulo,
+          prazo: DIA_OU_NULO(p.prazo),
+          progresso: concluidos.reduce((s, e) => s + e.peso, 0),
+          entregaveisConcluidos: concluidos.length,
+          entregaveisTotal: dele.length,
+          resultado: p.resultado,
+        });
+        for (const e of [...dele].sort((a, b) => a.ordem - b.ordem)) {
+          entregaveis.push({
+            ...doPdi,
+            numeroDoPonto: p.numero,
+            ponto: p.titulo,
+            titulo: e.titulo,
+            peso: e.peso,
+            estado: e.estado,
+            concluidoEm: e.concluidoEm ? e.concluidoEm.toISOString() : null,
+          });
+        }
+      }
+    }
+    return { pdis, pontos, entregaveis };
   }
 }
 

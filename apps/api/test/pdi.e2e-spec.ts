@@ -685,7 +685,7 @@ describe("T218 — PDI (e2e)", () => {
         .send({ resultados: [] })
         .expect(403);
       await post(`/v1/pdis/${pdiTime.id}/cancelar`, rhA)
-        .send({ motivo: "Fim do teste" })
+        .send({ motivo: "outro", detalhes: "Fim do teste" })
         .expect(200);
     });
     it("gestor responsável de fora do time também alcança o PDI; não o próprio", async () => {
@@ -1190,11 +1190,16 @@ describe("T218 — PDI (e2e)", () => {
         .expect(200);
       expect(retomado.body.estado).toBe("em_andamento");
       expect(retomado.body.pausa).toBeNull();
-      const cancelado = await post(`/v1/pdis/${pdi.id}/cancelar`, rhA)
+      // P2-09: o motivo vem da lista fechada; texto livre ou ausente é 400.
+      await post(`/v1/pdis/${pdi.id}/cancelar`, rhA)
         .send({ motivo: "Mudou de área" })
+        .expect(400);
+      await post(`/v1/pdis/${pdi.id}/cancelar`, rhA).send({}).expect(400);
+      const cancelado = await post(`/v1/pdis/${pdi.id}/cancelar`, rhA)
+        .send({ motivo: "mudou_de_cargo_ou_area", detalhes: "Foi para vendas" })
         .expect(200);
       expect(cancelado.body.cancelamento).toMatchObject({
-        motivo: "Mudou de área",
+        motivo: "Mudou de cargo ou de área — Foi para vendas",
         porDesligamento: false,
       });
       expect(
@@ -1961,7 +1966,9 @@ describe("T218 — PDI (e2e)", () => {
       });
       expect(vazia.colaborador.primeiroNome).toBe("Pessoa");
       const antigo = await pdiAtivo(p);
-      await post(`/v1/pdis/${antigo.id}/cancelar`, rhA).send({}).expect(200);
+      await post(`/v1/pdis/${antigo.id}/cancelar`, rhA)
+        .send({ motivo: "outro" })
+        .expect(200);
       const atual = await pdiAtivo(p, planoBasico(somarDias(HOJE, -3)));
       const aba = (await get(`/v1/colaboradores/${p.id}/pdis`, rhA).expect(200))
         .body;
@@ -2037,6 +2044,7 @@ describe("T218 — PDI (e2e)", () => {
         )!.acoes;
       expect(acoesDe(rascunho.id)).toEqual([
         "ativar",
+        "cancelar",
         "excluir",
         "editar_dados",
         "editar_plano",
@@ -2098,6 +2106,83 @@ describe("T218 — PDI (e2e)", () => {
       ).toHaveLength(1);
       await get("/v1/pdis?estado=outro", rhB2).expect(400);
       await get("/v1/pdis?alerta=x", rhB2).expect(400);
+      await get("/v1/pdis?cargoId=x", rhB2).expect(400);
+      await get("/v1/pdis?fimPrevisto=amanha", rhB2).expect(400);
+
+      // P2-07: a linha traz o cargo atual; a busca alcança o gestor.
+      for (const i of lista.itens as { cargo?: unknown }[])
+        expect(i).toHaveProperty("cargo");
+      const comGestor = (
+        lista.itens as {
+          id: string;
+          gestorResponsavel: { nome: string } | null;
+        }[]
+      ).find((i) => i.gestorResponsavel);
+      if (comGestor) {
+        const termo = comGestor.gestorResponsavel!.nome.slice(0, 6);
+        expect(await ids(`busca=${encodeURIComponent(termo)}`)).toContain(
+          comGestor.id,
+        );
+      }
+      // P2-06: as contagens do painel de filtros.
+      expect(lista.facetas.estados).toEqual({
+        rascunho: 1,
+        em_andamento: 2,
+        pausado: 0,
+        concluido: 0,
+        cancelado: 0,
+        arquivado: 0,
+      });
+      expect(lista.facetas.origens.modelo + lista.facetas.origens.do_zero).toBe(
+        3,
+      );
+      expect(lista.facetas.alertas).toMatchObject({
+        ponto_vencido: 1,
+        sem_pontos: 1,
+      });
+      expect(
+        (lista.facetas.departamentos as { total: number }[]).reduce(
+          (s, d) => s + d.total,
+          0,
+        ),
+      ).toBe(3);
+      expect(await ids("origem=do_zero")).toHaveLength(
+        lista.facetas.origens.do_zero,
+      );
+      expect(await ids("foco=sucessao")).toHaveLength(
+        lista.facetas.focos.sucessao,
+      );
+
+      // P2-04: a exportação respeita os filtros e leva pontos e entregáveis.
+      const exp = (
+        await get("/v1/pdis/exportacao?estado=em_andamento", rhB2).expect(200)
+      ).body;
+      expect(exp.pdis.map((p: { id: string }) => p.id).sort()).toEqual(
+        [ativo1.id, ativo2.id].sort(),
+      );
+      expect(exp.pontos.length).toBeGreaterThan(0);
+      expect(exp.entregaveis.length).toBeGreaterThan(0);
+      expect(
+        exp.pontos.every(
+          (p: { pdiId: string }) =>
+            p.pdiId === ativo1.id || p.pdiId === ativo2.id,
+        ),
+      ).toBe(true);
+      expect(JSON.stringify(exp)).not.toContain("notaPrivada");
+      const soRascunho = (
+        await get("/v1/pdis/exportacao?estado=rascunho", rhB2).expect(200)
+      ).body;
+      expect(soRascunho.pdis).toHaveLength(1);
+      expect(soRascunho.pontos).toEqual([]);
+
+      // P2-07: o rascunho também pode ser cancelado (fica no histórico).
+      const rc = await post(`/v1/pdis/${rascunho.id}/cancelar`, rhB2)
+        .send({ motivo: "deixou_de_fazer_sentido" })
+        .expect(200);
+      expect(rc.body.estado).toBe("cancelado");
+      expect(rc.body.cancelamento.motivo).toBe(
+        "O plano deixou de fazer sentido",
+      );
     });
   });
 
@@ -2264,7 +2349,9 @@ describe("T218 — PDI (e2e)", () => {
         .send()
         .expect(200);
       expect(pontos(r.body)[0]!.entregaveis[0]!.estado).toBe("concluido");
-      await post(`/v1/pdis/${criado.id}/cancelar`, rhA).send({}).expect(200);
+      await post(`/v1/pdis/${criado.id}/cancelar`, rhA)
+        .send({ motivo: "outro" })
+        .expect(200);
     });
 
     it("vigente pausado também bloqueia ativar outro (409 com o id)", async () => {
@@ -2448,7 +2535,9 @@ describe("T218 — PDI (e2e)", () => {
     it("arquivado sai da lista padrão e aparece em estado=arquivado", async () => {
       const p = await admitir(rhA, empresaA);
       const pdi = await pdiAtivo(p);
-      await post(`/v1/pdis/${pdi.id}/cancelar`, rhA).send({}).expect(200);
+      await post(`/v1/pdis/${pdi.id}/cancelar`, rhA)
+        .send({ motivo: "outro" })
+        .expect(200);
       await post(`/v1/pdis/${pdi.id}/arquivar`, rhA).send().expect(200);
       const padrao = await get(`/v1/pdis?colaboradorId=${p.id}`, rhA).expect(
         200,
@@ -2466,9 +2555,13 @@ describe("T218 — PDI (e2e)", () => {
     it("cancelado (sem arquivar) continua na lista padrão; arquivado não", async () => {
       const p = await admitir(rhA, empresaA);
       const a = await pdiAtivo(p);
-      await post(`/v1/pdis/${a.id}/cancelar`, rhA).send({}).expect(200);
+      await post(`/v1/pdis/${a.id}/cancelar`, rhA)
+        .send({ motivo: "outro" })
+        .expect(200);
       const b = await pdiAtivo(p);
-      await post(`/v1/pdis/${b.id}/cancelar`, rhA).send({}).expect(200);
+      await post(`/v1/pdis/${b.id}/cancelar`, rhA)
+        .send({ motivo: "outro" })
+        .expect(200);
       await post(`/v1/pdis/${b.id}/arquivar`, rhA).send().expect(200);
       const lista = await get(`/v1/pdis?colaboradorId=${p.id}`, rhA).expect(
         200,
@@ -2488,7 +2581,9 @@ describe("T218 — PDI (e2e)", () => {
         .expect(201);
       const dp = await get(`/v1/pdis/${pdi.id}`, dpA).expect(200);
       expect(JSON.stringify(dp.body)).not.toContain("Nota reservada");
-      await post(`/v1/pdis/${pdi.id}/cancelar`, rhA).send({}).expect(200);
+      await post(`/v1/pdis/${pdi.id}/cancelar`, rhA)
+        .send({ motivo: "outro" })
+        .expect(200);
     });
 
     it("pausado: reabrir entregável também para (409)", async () => {
@@ -2532,7 +2627,9 @@ describe("T218 — PDI (e2e)", () => {
     it("busca pelo nome não traz o arquivado sem pedir", async () => {
       const p = await admitir(rhA, empresaA);
       const pdi = await pdiAtivo(p);
-      await post(`/v1/pdis/${pdi.id}/cancelar`, rhA).send({}).expect(200);
+      await post(`/v1/pdis/${pdi.id}/cancelar`, rhA)
+        .send({ motivo: "outro" })
+        .expect(200);
       await post(`/v1/pdis/${pdi.id}/arquivar`, rhA).send().expect(200);
       const r = await get(
         `/v1/pdis?busca=${encodeURIComponent(p.nome)}`,
