@@ -5,7 +5,7 @@
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { DesenvolvimentoModulo } from "./DesenvolvimentoModulo";
+import { chaveDaTela, DesenvolvimentoModulo } from "./DesenvolvimentoModulo";
 import type { RotaDeDesenvolvimento } from "./rotasDeDesenvolvimento";
 import type { ServicoDeDesenvolvimento } from "./servicoDeDesenvolvimento";
 import { detalhe, pdisDaFicha } from "./pdi/dadosDeTesteDoPdi";
@@ -94,10 +94,92 @@ describe("DesenvolvimentoModulo — telas da frente W1", () => {
     erro.mockRestore();
   });
 
+  it("o rascunho recém-criado troca a rota sem remontar o assistente (P2-01)", async () => {
+    const props = {
+      servico: {} as ServicoDeDesenvolvimento,
+      podeEditar: true,
+      onNavegar: vi.fn(),
+    };
+    const { rerender } = render(
+      <DesenvolvimentoModulo
+        {...props}
+        rota={{
+          tela: "novoPdi",
+          colaboradorId: "aaaaaaaa-0000-4000-8000-000000000001",
+        }}
+      />,
+    );
+    const titulo = await screen.findByRole("heading", {
+      level: 1,
+      name: "Novo PDI",
+    });
+    const etapa = screen.getByRole("heading", {
+      name: /Etapa 1 de 4: Colaborador e título$/,
+    });
+    rerender(
+      <DesenvolvimentoModulo
+        {...props}
+        rota={{ tela: "rascunho", id: "pdi-1" }}
+      />,
+    );
+    // O mesmo assistente (mesmos nós): a etapa e o que foi digitado ficam.
+    expect(titulo.isConnected).toBe(true);
+    expect(etapa.isConnected).toBe(true);
+  });
+
+  it("de outra tela para o assistente, a tela é montada de novo", async () => {
+    const props = {
+      servico: {} as ServicoDeDesenvolvimento,
+      podeEditar: true,
+      onNavegar: vi.fn(),
+    };
+    const { rerender } = render(
+      <DesenvolvimentoModulo {...props} rota={{ tela: "pdi", id: "pdi-1" }} />,
+    );
+    const titulo = await screen.findByRole("heading", {
+      level: 1,
+      name: "Integração na função",
+    });
+    rerender(
+      <DesenvolvimentoModulo
+        {...props}
+        rota={{
+          tela: "novoPdi",
+          colaboradorId: "aaaaaaaa-0000-4000-8000-000000000001",
+        }}
+      />,
+    );
+    expect(titulo.isConnected).toBe(false);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Novo PDI" }),
+    ).toBeInTheDocument();
+  });
+
   it("o rascunho pela rota abre o assistente com ele", async () => {
     montar({ tela: "rascunho", id: "pdi-1" });
     expect(
       await screen.findByRole("heading", { name: "Este PDI já foi ativado" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("chaveDaTela (P2-01)", () => {
+  it("o Novo PDI e o rascunho que nasce dele têm a mesma chave", () => {
+    expect(chaveDaTela({ tela: "novoPdi", colaboradorId: "c1" })).toBe(
+      chaveDaTela({ tela: "rascunho", id: "pdi-9" }),
+    );
+  });
+  it("'Criar outro' (nova geração) troca a chave do assistente", () => {
+    expect(chaveDaTela({ tela: "novoPdi" }, 1)).not.toBe(
+      chaveDaTela({ tela: "novoPdi" }, 0),
+    );
+  });
+  it("as demais telas têm chave por rota", () => {
+    expect(chaveDaTela({ tela: "pdi", id: "a" })).not.toBe(
+      chaveDaTela({ tela: "pdi", id: "b" }),
+    );
+    expect(chaveDaTela({ tela: "lista" })).not.toBe(
+      chaveDaTela({ tela: "novoPdi" }),
+    );
   });
 });

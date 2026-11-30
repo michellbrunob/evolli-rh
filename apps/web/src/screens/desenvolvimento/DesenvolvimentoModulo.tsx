@@ -4,7 +4,13 @@
  * (frente W2) e o assistente Novo PDI e a página do PDI (frente W1, em
  * `./pdi`) moram aqui (apêndice B.10 e B.12 da decisão).
  */
-import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
+import {
+  Component,
+  useEffect,
+  useState,
+  type ErrorInfo,
+  type ReactNode,
+} from "react";
 import { Button } from "../../ui";
 import {
   useTrilhaComplementar,
@@ -52,8 +58,10 @@ export function DesenvolvimentoModulo({
   useTrilhaComplementar(niveisDaTrilha(rota, onNavegar), () =>
     onNavegar({ tela: "lista" }),
   );
+  // "Criar outro" abre um assistente novo (os demais trocam de tela).
+  const [geracaoDoAssistente, setGeracaoDoAssistente] = useState(0);
+  const chave = chaveDaTela(rota, geracaoDoAssistente);
   // Trocar de tela leva ao topo (as telas são longas).
-  const chave = JSON.stringify(rota);
   useEffect(() => {
     voltarAoTopo();
   }, [chave]);
@@ -84,10 +92,28 @@ export function DesenvolvimentoModulo({
           rota={rota}
           podeEditar={podeEditar}
           onNavegar={onNavegar}
+          onCriarOutroPdi={() => {
+            setGeracaoDoAssistente((g) => g + 1);
+            onNavegar({ tela: "novoPdi" });
+          }}
         />
       </LimiteDeFalha>
     </GarantirAvisos>
   );
+}
+
+/**
+ * A chave da tela (P2-01): o Novo PDI e o rascunho que nasce dele são a
+ * MESMA tela — trocar a URL para a do rascunho não pode remontar o
+ * assistente (voltaria à etapa 1). As demais rotas remontam a cada troca.
+ */
+export function chaveDaTela(
+  rota: RotaDeDesenvolvimento,
+  geracaoDoAssistente = 0,
+): string {
+  if (rota.tela === "novoPdi" || rota.tela === "rascunho")
+    return `assistente:${geracaoDoAssistente}`;
+  return JSON.stringify(rota);
 }
 
 /** Os níveis da trilha depois de "Desenvolvimento", por tela. */
@@ -123,6 +149,7 @@ function Tela({
   rota,
   podeEditar,
   onNavegar,
+  onCriarOutroPdi,
 }: {
   readonly servico: ServicoDeDesenvolvimento;
   readonly rota: RotaDeDesenvolvimento;
@@ -131,6 +158,7 @@ function Tela({
     rota: RotaDeDesenvolvimento,
     opcoes?: OpcoesDaNavegacaoDeDesenvolvimento,
   ) => void;
+  readonly onCriarOutroPdi: () => void;
 }) {
   /** Sair do assistente: volta para onde a pessoa estava (ficha ou lista). */
   const voltar = () => {
@@ -184,7 +212,7 @@ function Tela({
       );
     // Frente W1: o assistente Novo PDI (do zero, de um modelo, para uma
     // pessoa) e o rascunho reaberto. Os dois ramos devolvem o MESMO
-    // assistente (sem chave por rota): quando o rascunho nasce, a URL troca
+    // assistente (a chave da tela é a mesma, `chaveDaTela`): quando o rascunho nasce, a URL troca
     // para a dele sem remontar a tela nem perder a etapa.
     case "novoPdi":
     case "rascunho":
@@ -205,7 +233,7 @@ function Tela({
             onNavegar({ tela: "modelos", origem: "sistema" })
           }
           onVoltar={voltar}
-          onCriarOutro={() => onNavegar({ tela: "novoPdi" })}
+          onCriarOutro={onCriarOutroPdi}
           onVerLista={() => onNavegar({ tela: "lista" })}
         />
       );
