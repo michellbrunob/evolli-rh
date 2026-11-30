@@ -136,7 +136,7 @@ function servico(
         dia: "2026-11-10",
       },
     ]),
-    listarPessoasAtivas: vi.fn(async () => [
+    buscarPessoasAtivas: vi.fn(async () => [
       {
         id: "aaaaaaaa-0000-4000-8000-000000000001",
         nome: "Pessoa Exemplo Silva",
@@ -144,7 +144,7 @@ function servico(
       { id: "outra", nome: "Outra Pessoa" },
       { id: "g-2", nome: "Novo Gestor" },
     ]),
-    listarCargosAtivos: vi.fn(async () => []),
+    buscarCargosAtivos: vi.fn(async () => []),
     gestorDireto: vi.fn(async () => null),
     ...extra,
   } as ServicoDoPdi;

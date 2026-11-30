@@ -104,14 +104,14 @@ function servico(extra: Partial<ServicoDoPdi> = {}): ServicoDoPdi {
     anexarLink: vi.fn(),
     removerAnexo: vi.fn(),
     eventosDoPdi: vi.fn(),
-    listarPessoasAtivas: vi.fn(async () => [
+    buscarPessoasAtivas: vi.fn(async () => [
       { id: COLABORADOR_ID, nome: "Pessoa Exemplo Silva" },
       { id: "g-1", nome: "Gestora Exemplo" },
     ]),
-    listarCargosAtivos: vi.fn(async () => [
+    buscarCargosAtivos: vi.fn(async () => [
       { id: "cargo-1", nome: "Analista fictício" },
     ]),
-    gestorDireto: vi.fn(async () => "g-1"),
+    gestorDireto: vi.fn(async () => ({ id: "g-1", nome: "Gestora Exemplo" })),
     ...extra,
   } as ServicoDoPdi;
 }
@@ -208,15 +208,17 @@ describe("AssistenteDoPdi (T218)", () => {
     expect(screen.getByLabelText("Título do PDI")).toHaveValue(
       "Integração na função",
     );
+    // P3-11: na cópia não aparece "Começando do zero".
+    expect(screen.queryByText(/Começando do zero/)).toBeNull();
     // Sem pessoa, não avança.
     proxima();
     expect(s.duplicarPdi).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("combobox", { name: /Colaborador/ }));
-    // A pessoa do PDI de origem não aparece na lista.
-    expect(screen.queryByRole("option", { name: /Pessoa Exemplo/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Colaborador/ }));
     fireEvent.click(
       await screen.findByRole("option", { name: "Gestora Exemplo" }),
     );
+    // A pessoa do PDI de origem não aparece na lista.
+    expect(screen.queryByRole("option", { name: /Pessoa Exemplo/ })).toBeNull();
     proxima();
     await waitFor(() =>
       expect(s.duplicarPdi).toHaveBeenCalledWith(PDI_ID, "g-1"),
@@ -229,6 +231,122 @@ describe("AssistenteDoPdi (T218)", () => {
     );
     expect(cb.onRascunhoCriado).toHaveBeenCalledWith("pdi-copia");
     expect(s.criarPdi).not.toHaveBeenCalled();
+  });
+
+  it("P3-02: a pessoa é buscada no servidor, com cargo · departamento", async () => {
+    const s = servico({
+      buscarPessoasAtivas: vi.fn(async (busca: string) =>
+        busca === "Zé"
+          ? [
+              {
+                id: "p-120",
+                nome: "Zé Centésimo Vinte",
+                descricao: "Analista · Financeiro",
+              },
+            ]
+          : [{ id: COLABORADOR_ID, nome: "Pessoa Exemplo Silva" }],
+      ),
+    });
+    montar({ colaboradorId: undefined, comecar: "zero" }, s);
+    fireEvent.click(await screen.findByRole("button", { name: "Continuar" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Colaborador/ }),
+    );
+    const busca = await screen.findByRole("combobox", {
+      name: "Buscar pelo nome",
+    });
+    expect(busca).toHaveFocus();
+    fireEvent.change(busca, { target: { value: "Zé" } });
+    const opcao = await screen.findByRole("option", {
+      name: /Zé Centésimo Vinte/,
+    });
+    expect(opcao).toHaveTextContent("Analista · Financeiro");
+    expect(s.buscarPessoasAtivas).toHaveBeenCalledWith("Zé");
+    fireEvent.keyDown(busca, { key: "Enter" });
+    expect(
+      screen.getByRole("button", { name: /^Colaborador/ }),
+    ).toHaveTextContent("Zé Centésimo Vinte");
+  });
+
+  it("P3-01: sem gestor no cadastro, aviso com as duas saídas e PDI sem conversas", async () => {
+    const s = servico({
+      gestorDireto: vi.fn(async () => null),
+      obterPdi: vi.fn(async () => rascunho({ gestorResponsavel: null })),
+      alterarPdi: vi.fn(async () => rascunho({ gestorResponsavel: null })),
+      gravarPlano: vi.fn(async () => rascunho({ gestorResponsavel: null })),
+      ativarPdi: vi.fn(async () =>
+        detalhe({ gestorResponsavel: null, conversas: [] }),
+      ),
+    });
+    montar({}, s);
+    expect(
+      await screen.findByText("Ninguém vai conduzir as conversas deste PDI"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/não tem gestor no cadastro\. Sem gestor responsável/),
+    ).toBeInTheDocument();
+    // "Escolher um gestor" abre a busca do campo do gestor.
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Escolher um gestor só para este PDI",
+      }),
+    );
+    expect(
+      await screen.findByRole("option", { name: "Sem gestor responsável" }),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(
+      screen.getByRole("combobox", { name: "Buscar pelo nome" }),
+      {
+        key: "Escape",
+      },
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Seguir sem conversas" }),
+    );
+    expect(
+      screen.queryByText("Ninguém vai conduzir as conversas deste PDI"),
+    ).toBeNull();
+    expect(
+      screen.getByText("Sem gestor: o PDI não terá conversas."),
+    ).toBeInTheDocument();
+  });
+
+  it("P3-01: rascunho sem gestor — etapa 3 sem agenda, revisão e sucesso sem conversas", async () => {
+    const semGestor = () => rascunho({ gestorResponsavel: null });
+    const s = servico({
+      obterPdi: vi.fn(async () => semGestor()),
+      alterarPdi: vi.fn(async () => semGestor()),
+      gravarPlano: vi.fn(async () => semGestor()),
+      ativarPdi: vi.fn(async () =>
+        detalhe({ gestorResponsavel: null, conversas: [] }),
+      ),
+    });
+    montar({ rascunhoId: PDI_ID }, s);
+    await screen.findByDisplayValue("Evolução como Analista");
+    proxima();
+    await screen.findByRole("heading", { name: /Etapa 2 de 4: Competências$/ });
+    proxima();
+    await screen.findByRole("heading", {
+      name: /Etapa 3 de 4: Período e conversas$/,
+    });
+    expect(
+      screen.getByText(/Sem gestor responsável, o PDI não tem conversas\./),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Agenda prévia")).toBeNull();
+    expect(screen.getByRole("checkbox", { name: "Gestor" })).toBeDisabled();
+    proxima();
+    await screen.findByRole("heading", { name: /Etapa 4 de 4: Revisão$/ });
+    const acompanhamento = screen.getByRole("region", {
+      name: "Acompanhamento",
+    });
+    expect(acompanhamento).toHaveTextContent("Sem conversas");
+    expect(acompanhamento).not.toHaveTextContent(/Gravados para: gestor/);
+    expect(acompanhamento).toHaveTextContent("sem agenda de conversas");
+    fireEvent.click(screen.getByRole("button", { name: "Ativar PDI" }));
+    await screen.findByRole("heading", { name: "PDI ativado" });
+    expect(screen.queryByText("1ª conversa")).toBeNull();
+    expect(screen.queryByText(/O gestor registra/)).toBeNull();
+    expect(screen.getByText("Sem conversas")).toBeInTheDocument();
   });
 
   it("rodapé: % e Salvar rascunho à esquerda; Cancelar, Voltar e Próxima à direita (P2-12)", async () => {

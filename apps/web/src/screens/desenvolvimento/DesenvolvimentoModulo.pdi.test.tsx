@@ -13,8 +13,8 @@ import { detalhe, pdisDaFicha } from "./pdi/dadosDeTesteDoPdi";
 vi.mock("./pdi/servicoDoPdi", () => ({
   servicoDoPdiDoServidor: {
     obterPdi: vi.fn(async () => detalhe()),
-    listarPessoasAtivas: vi.fn(async () => []),
-    listarCargosAtivos: vi.fn(async () => []),
+    buscarPessoasAtivas: vi.fn(async () => []),
+    buscarCargosAtivos: vi.fn(async () => []),
     listarModelosDePdi: vi.fn(async () => []),
     pdisDoColaborador: vi.fn(async () => pdisDaFicha()),
     gestorDireto: vi.fn(async () => null),

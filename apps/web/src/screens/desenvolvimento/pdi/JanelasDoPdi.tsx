@@ -31,6 +31,7 @@ import {
 } from "./regrasDoPdi";
 import type { PessoaDaLista } from "./servicoDoPdi";
 import { EditorDeTexto } from "./TextoFormatado";
+import { EscolhaComBusca } from "./EscolhaComBusca";
 
 const RESULTADOS: readonly ResultadoPonto[] = [
   "atingido",
@@ -561,24 +562,25 @@ export function JanelaDeConcluir({
 export function JanelaDeDuplicar({
   aberto,
   pdi,
-  pessoas,
+  buscarPessoas,
   ocupado,
   onConfirmar,
   onFechar,
 }: {
   readonly aberto: boolean;
   readonly pdi: PdiDetalhe;
-  readonly pessoas: readonly PessoaDaLista[];
+  /** P3-02: busca no servidor (sem teto de 100). */
+  readonly buscarPessoas: (busca: string) => Promise<PessoaDaLista[]>;
   readonly ocupado: boolean;
   readonly onConfirmar: (colaboradorId: string) => void;
   readonly onFechar: () => void;
 }) {
   const id = useId();
-  const [pessoa, setPessoa] = useState("");
+  const [pessoa, setPessoa] = useState<PessoaDaLista | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   useEffect(() => {
     if (aberto) {
-      setPessoa("");
+      setPessoa(null);
       setErro(null);
     }
   }, [aberto]);
@@ -600,7 +602,7 @@ export function JanelaDeDuplicar({
             variant="primary"
             disabled={ocupado}
             onClick={() =>
-              pessoa ? onConfirmar(pessoa) : setErro("Escolha a pessoa.")
+              pessoa ? onConfirmar(pessoa.id) : setErro("Escolha a pessoa.")
             }
           >
             Duplicar
@@ -612,16 +614,16 @@ export function JanelaDeDuplicar({
         <label htmlFor={`${id}-pessoa`} className="pdi-rotulo">
           Para quem
         </label>
-        <ListaDeEscolha
+        <EscolhaComBusca
           id={`${id}-pessoa`}
-          opcoes={pessoas
-            .filter((p) => p.id !== pdi.colaborador.id)
-            .map((p) => ({ valor: p.id, rotulo: p.nome }))}
-          valor={pessoa}
+          escolhida={pessoa}
+          buscar={buscarPessoas}
+          comAvatar
+          excluir={[pdi.colaborador.id]}
           vazio="Escolha a pessoa"
           aria-invalid={Boolean(erro)}
-          onMudar={(v) => {
-            setPessoa(v);
+          onMudar={(o) => {
+            setPessoa(o);
             setErro(null);
           }}
         />
@@ -649,8 +651,8 @@ export interface DadosEditaveis {
 export function JanelaDeEditarDados({
   aberto,
   pdi,
-  pessoas,
-  cargos,
+  buscarPessoas,
+  buscarCargos,
   somenteGestor = false,
   ocupado,
   erro,
@@ -659,8 +661,9 @@ export function JanelaDeEditarDados({
 }: {
   readonly aberto: boolean;
   readonly pdi: PdiDetalhe;
-  readonly pessoas: readonly PessoaDaLista[];
-  readonly cargos: readonly PessoaDaLista[];
+  /** P3-02: busca no servidor (sem teto de 100). */
+  readonly buscarPessoas: (busca: string) => Promise<PessoaDaLista[]>;
+  readonly buscarCargos: (busca: string) => Promise<PessoaDaLista[]>;
   /** "Trocar gestor": só o campo do gestor. */
   readonly somenteGestor?: boolean;
   readonly ocupado: boolean;
@@ -681,30 +684,19 @@ export function JanelaDeEditarDados({
   });
   const [d, setD] = useState<DadosEditaveis>(inicial);
   const [local, setLocal] = useState<string | null>(null);
+  const [gestor, setGestor] = useState<PessoaDaLista | null>(
+    pdi.gestorResponsavel,
+  );
+  const [cargo, setCargo] = useState<PessoaDaLista | null>(pdi.cargoAlvo);
   useEffect(() => {
     if (aberto) {
       setD(inicial());
       setLocal(null);
+      setGestor(pdi.gestorResponsavel);
+      setCargo(pdi.cargoAlvo);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto]);
-  const gestores = [
-    { valor: "", rotulo: "Sem gestor responsável" },
-    ...pessoas
-      .filter((p) => p.id !== pdi.colaborador.id)
-      .map((p) => ({ valor: p.id, rotulo: p.nome })),
-  ];
-  if (
-    pdi.gestorResponsavel &&
-    !pessoas.some((p) => p.id === pdi.gestorResponsavel!.id)
-  )
-    gestores.push({
-      valor: pdi.gestorResponsavel.id,
-      rotulo: pdi.gestorResponsavel.nome,
-    });
-  const opcoesCargos = cargos.map((c) => ({ valor: c.id, rotulo: c.nome }));
-  if (pdi.cargoAlvo && !cargos.some((c) => c.id === pdi.cargoAlvo!.id))
-    opcoesCargos.push({ valor: pdi.cargoAlvo.id, rotulo: pdi.cargoAlvo.nome });
 
   const confirmar = () => {
     if (somenteGestor) {
@@ -811,12 +803,16 @@ export function JanelaDeEditarDados({
                 <label htmlFor={`${id}-cargo`} className="pdi-rotulo">
                   Cargo-alvo
                 </label>
-                <ListaDeEscolha
+                <EscolhaComBusca
                   id={`${id}-cargo`}
-                  opcoes={opcoesCargos}
-                  valor={d.cargoAlvoId}
+                  escolhida={cargo}
+                  buscar={buscarCargos}
                   vazio="Escolha o cargo"
-                  onMudar={(v) => setD((x) => ({ ...x, cargoAlvoId: v }))}
+                  rotuloDaBusca="Buscar o cargo"
+                  onMudar={(o) => {
+                    setCargo(o);
+                    setD((x) => ({ ...x, cargoAlvoId: o?.id ?? "" }));
+                  }}
                 />
               </div>
             ) : null}
@@ -826,11 +822,18 @@ export function JanelaDeEditarDados({
           <label htmlFor={`${id}-gestor`} className="pdi-rotulo">
             Gestor responsável
           </label>
-          <ListaDeEscolha
+          <EscolhaComBusca
             id={`${id}-gestor`}
-            opcoes={gestores}
-            valor={d.gestorResponsavelId}
-            onMudar={(v) => setD((x) => ({ ...x, gestorResponsavelId: v }))}
+            escolhida={gestor}
+            buscar={buscarPessoas}
+            comAvatar
+            vazio="Sem gestor responsável"
+            opcaoSemEscolha="Sem gestor responsável"
+            excluir={[pdi.colaborador.id]}
+            onMudar={(o) => {
+              setGestor(o);
+              setD((x) => ({ ...x, gestorResponsavelId: o?.id ?? "" }));
+            }}
           />
         </div>
         {!somenteGestor ? (

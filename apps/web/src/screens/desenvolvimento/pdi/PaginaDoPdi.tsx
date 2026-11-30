@@ -81,11 +81,7 @@ import {
   planoParaEntrada,
   primeiroNome,
 } from "./regrasDoPdi";
-import {
-  servicoDoPdiDoServidor,
-  type PessoaDaLista,
-  type ServicoDoPdi,
-} from "./servicoDoPdi";
+import { servicoDoPdiDoServidor, type ServicoDoPdi } from "./servicoDoPdi";
 import { mensagensDoErro } from "./AssistenteDoPdi";
 import "./Pdi.css";
 
@@ -158,8 +154,6 @@ export function PaginaDoPdi({
   const [editandoPlano, setEditandoPlano] = useState<CategoriaLocal[] | null>(
     null,
   );
-  const [pessoas, setPessoas] = useState<PessoaDaLista[] | null>(null);
-  const [cargos, setCargos] = useState<PessoaDaLista[]>([]);
   const [versao, setVersao] = useState(0);
   const [tentativa, setTentativa] = useState(0);
   const titulo = useRef<HTMLHeadingElement | null>(null);
@@ -192,22 +186,8 @@ export function PaginaDoPdi({
     setVersao((v) => v + 1);
   }, []);
 
-  /** As listas de pessoas e cargos só quando uma janela precisa delas. */
-  const carregarListas = useCallback(() => {
-    if (pessoas !== null) return;
-    servico
-      .listarPessoasAtivas()
-      .then(setPessoas)
-      .catch(() => setPessoas([]));
-    servico
-      .listarCargosAtivos()
-      .then(setCargos)
-      .catch(() => setCargos([]));
-  }, [pessoas, servico]);
-
   const abrirJanela = (j: Janela) => {
     setErroDaJanela(null);
-    if (j === "editar" || j === "gestor" || j === "duplicar") carregarListas();
     setJanela(j);
   };
 
@@ -868,8 +848,8 @@ export function PaginaDoPdi({
         aberto={janela === "editar" || janela === "gestor"}
         somenteGestor={janela === "gestor"}
         pdi={pdi}
-        pessoas={pessoas ?? []}
-        cargos={cargos}
+        buscarPessoas={servico.buscarPessoasAtivas}
+        buscarCargos={servico.buscarCargosAtivos}
         ocupado={ocupado}
         erro={erroDaJanela}
         onConfirmar={salvarDados}
@@ -878,7 +858,7 @@ export function PaginaDoPdi({
       <JanelaDeDuplicar
         aberto={janela === "duplicar"}
         pdi={pdi}
-        pessoas={pessoas ?? []}
+        buscarPessoas={servico.buscarPessoasAtivas}
         ocupado={ocupado}
         onConfirmar={(colaboradorId) =>
           void executar(async () => {

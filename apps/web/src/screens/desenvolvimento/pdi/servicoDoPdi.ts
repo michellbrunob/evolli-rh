@@ -13,13 +13,21 @@ import {
   listarModelosDePdi,
 } from "../../../api/modelosDePdiClient";
 import { listarCargos } from "../../../api/cargoClient";
-import { listarColaboradores } from "../../../api/colaboradoresClient";
+import {
+  buscarColaborador,
+  listarColaboradores,
+} from "../../../api/colaboradoresClient";
 import { consultarContratoDoColaborador } from "../../../api/edicaoColaboradorClient";
 
 export interface PessoaDaLista {
   readonly id: string;
   readonly nome: string;
+  /** P3-02: "cargo · departamento" da lotação vigente (pessoas). */
+  readonly descricao?: string | null;
 }
+
+/** P3-02: quantos resultados cada busca traz (a busca alcança todos). */
+export const TAMANHO_DA_BUSCA = 20;
 
 export interface ServicoDoPdi {
   readonly obterPdi: typeof pdi.obterPdi;
@@ -57,12 +65,17 @@ export interface ServicoDoPdi {
   readonly anexarLink: typeof pdi.anexarLink;
   readonly removerAnexo: typeof pdi.removerAnexo;
   readonly eventosDoPdi: typeof pdi.eventosDoPdi;
-  /** Pessoas com vínculo ativo na empresa (colaborador e gestor). */
-  readonly listarPessoasAtivas: () => Promise<PessoaDaLista[]>;
-  /** Cargos ativos da empresa (cargo-alvo). */
-  readonly listarCargosAtivos: () => Promise<PessoaDaLista[]>;
+  /**
+   * P3-02: pessoas com vínculo ativo na empresa pela busca no servidor
+   * (colaborador e gestor), com o cargo · departamento.
+   */
+  readonly buscarPessoasAtivas: (busca: string) => Promise<PessoaDaLista[]>;
+  /** P3-02: cargos ativos da empresa pela busca no servidor (cargo-alvo). */
+  readonly buscarCargosAtivos: (busca: string) => Promise<PessoaDaLista[]>;
   /** O gestor direto do cadastro da pessoa, se houver. */
-  readonly gestorDireto: (colaboradorId: string) => Promise<string | null>;
+  readonly gestorDireto: (
+    colaboradorId: string,
+  ) => Promise<PessoaDaLista | null>;
 }
 
 export const servicoDoPdiDoServidor: ServicoDoPdi = {
@@ -96,17 +109,30 @@ export const servicoDoPdiDoServidor: ServicoDoPdi = {
   anexarLink: pdi.anexarLink,
   removerAnexo: pdi.removerAnexo,
   eventosDoPdi: pdi.eventosDoPdi,
-  async listarPessoasAtivas() {
+  async buscarPessoasAtivas(busca) {
     const r = await listarColaboradores({
       grupo: "ativos",
-      tamanhoPagina: 100,
+      ...(busca ? { busca } : {}),
+      tamanhoPagina: TAMANHO_DA_BUSCA,
     });
     return r.itens
-      .map((c) => ({ id: c.id, nome: c.nome }))
+      .map((c) => {
+        const lotacao =
+          c.vinculos.find((v) => v.situacao === "ativo")?.lotacaoVigente ??
+          null;
+        const partes = [lotacao?.cargo?.nome, lotacao?.departamento?.nome]
+          .filter((x): x is string => Boolean(x))
+          .join(" · ");
+        return { id: c.id, nome: c.nome, descricao: partes || null };
+      })
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   },
-  async listarCargosAtivos() {
-    const r = await listarCargos({ status: "ativo", tamanhoPagina: 100 });
+  async buscarCargosAtivos(busca) {
+    const r = await listarCargos({
+      status: "ativo",
+      ...(busca ? { busca } : {}),
+      tamanhoPagina: TAMANHO_DA_BUSCA,
+    });
     return r.itens
       .map((c) => ({ id: c.id, nome: c.nome }))
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
@@ -114,7 +140,10 @@ export const servicoDoPdiDoServidor: ServicoDoPdi = {
   async gestorDireto(colaboradorId) {
     try {
       const c = await consultarContratoDoColaborador(colaboradorId);
-      return c.contrato.gestorDiretoId ?? null;
+      const id = c.contrato.gestorDiretoId ?? null;
+      if (!id) return null;
+      const g = await buscarColaborador(id).catch(() => null);
+      return { id, nome: g?.nome ?? "" };
     } catch {
       return null;
     }

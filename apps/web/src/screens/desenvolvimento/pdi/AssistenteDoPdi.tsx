@@ -103,6 +103,7 @@ import {
   type ServicoDoPdi,
 } from "./servicoDoPdi";
 import { EditorDeTexto, TextoFormatado } from "./TextoFormatado";
+import { EscolhaComBusca } from "./EscolhaComBusca";
 import { voltarAoTopo } from "../../pesquisas/voltarAoTopo";
 import "./Pdi.css";
 
@@ -368,8 +369,32 @@ export function AssistenteDoPdi({
   const base = useId();
   const [carregado, setCarregado] = useState(false);
   const [falhaAoCarregar, setFalhaAoCarregar] = useState<string | null>(null);
-  const [pessoas, setPessoas] = useState<PessoaDaLista[]>([]);
-  const [cargos, setCargos] = useState<PessoaDaLista[]>([]);
+  /**
+   * P3-02: pessoas e cargos já conhecidos pelo id (da busca, do rascunho, do
+   * gestor do cadastro) — a escolha aparece com o nome sem listar todos.
+   */
+  const [conhecidas, setConhecidas] = useState<
+    Readonly<Record<string, PessoaDaLista>>
+  >({});
+  const conhecer = useCallback(
+    (...itens: (PessoaDaLista | null | undefined)[]) =>
+      setConhecidas((c) => {
+        const novos = itens.filter((i): i is PessoaDaLista =>
+          Boolean(i && i.id && i.nome),
+        );
+        if (novos.length === 0) return c;
+        const r = { ...c };
+        for (const i of novos)
+          r[i.id] = {
+            ...i,
+            descricao: i.descricao ?? c[i.id]?.descricao ?? null,
+          };
+        return r;
+      }),
+    [],
+  );
+  /** P3-01: sem gestor, a escolha explícita de seguir sem conversas. */
+  const [seguirSemConversas, setSeguirSemConversas] = useState(false);
   const [modelos, setModelos] = useState<ResumoDoModelo[]>([]);
   const [modeloId, setModeloId] = useState<string | null>(modeloDaRota ?? null);
   const [pdi, setPdi] = useState<PdiDetalhe | null>(null);
@@ -389,7 +414,7 @@ export function AssistenteDoPdi({
     { id: string; titulo: string | null } | null | undefined
   >(undefined);
   const [gestorDoCadastro, setGestorDoCadastro] = useState<
-    string | null | undefined
+    PessoaDaLista | null | undefined
   >(undefined);
   const [janela, setJanela] = useState<
     "modelos" | "excluir" | "salvarModelo" | null
@@ -441,16 +466,8 @@ export function AssistenteDoPdi({
     let vivo = true;
     (async () => {
       try {
-        const [
-          listaPessoas,
-          listaCargos,
-          listaModelos,
-          rascunho,
-          doAnterior,
-          origem,
-        ] = await Promise.all([
-          servico.listarPessoasAtivas().catch(() => []),
-          servico.listarCargosAtivos().catch(() => []),
+        // P3-07: só o que a etapa precisa; pessoas e cargos vêm pela busca.
+        const [listaModelos, rascunho, doAnterior, origem] = await Promise.all([
           servico.listarModelosDePdi().catch(() => []),
           rascunhoId ? servico.obterPdi(rascunhoId) : Promise.resolve(null),
           anteriorId && !rascunhoId
@@ -461,9 +478,11 @@ export function AssistenteDoPdi({
             : Promise.resolve(null),
         ]);
         if (!vivo) return;
-        setPessoas(listaPessoas);
-        setCargos(listaCargos);
         setModelos(listaModelos);
+        for (const d of [rascunho, doAnterior, origem])
+          if (d) conhecer(d.gestorResponsavel, d.cargoAlvo);
+        if (rascunho) conhecer(rascunho.colaborador);
+        if (doAnterior) conhecer(doAnterior.colaborador);
         if (rascunho) {
           setPdi(rascunho);
           setDados(dadosDoDetalhe(rascunho, hoje));
@@ -554,13 +573,13 @@ export function AssistenteDoPdi({
     return () => {
       vivo = false;
     };
-  }, [servico, rascunhoId, anteriorId, copiaDeId, hoje]);
+  }, [servico, rascunhoId, anteriorId, copiaDeId, hoje, conhecer]);
 
   const nomeDaPessoa = useCallback(
     (id: string) =>
-      pessoas.find((p) => p.id === id)?.nome ??
+      conhecidas[id]?.nome ??
       (pdi?.colaborador.id === id ? pdi.colaborador.nome : ""),
-    [pessoas, pdi],
+    [conhecidas, pdi],
   );
   const nome = nomeDaPessoa(dados.colaboradorId);
   const primeiro = nome ? primeiroNome(nome) : "A pessoa";
@@ -571,8 +590,13 @@ export function AssistenteDoPdi({
     if (focoDoModelo) setDados((d) => ({ ...d, foco: focoDoModelo }));
   }, [focoDoModelo]);
   const cargoAlvo =
-    cargos.find((c) => c.id === dados.cargoAlvoId) ??
+    (dados.cargoAlvoId ? conhecidas[dados.cargoAlvoId] : undefined) ??
     (pdi?.cargoAlvo?.id === dados.cargoAlvoId ? pdi.cargoAlvo : null);
+  const gestorEscolhido = dados.gestorResponsavelId
+    ? (conhecidas[dados.gestorResponsavelId] ?? null)
+    : null;
+  /** P3-01: sem gestor responsável não há conversas. */
+  const semGestor = !dados.gestorResponsavelId;
 
   // ---- a pessoa escolhida: PDI vigente e gestor do cadastro ---------------
   useEffect(() => {
@@ -587,6 +611,11 @@ export function AssistenteDoPdi({
       .then((r) => {
         if (!vivo) return;
         setCargoAtual(r.colaborador.cargo?.nome ?? null);
+        conhecer({
+          id: r.colaborador.id,
+          nome: r.colaborador.nome,
+          descricao: r.colaborador.cargo?.nome ?? null,
+        });
         const v =
           r.atual && r.atual.id !== pdi?.id
             ? { id: r.atual.id, titulo: r.atual.titulo }
@@ -597,18 +626,22 @@ export function AssistenteDoPdi({
     if (!pdi) {
       servico.gestorDireto(id).then((g) => {
         if (!vivo) return;
-        setGestorDoCadastro(g);
-        if (!tocouGestor.current)
+        const valido = g && g.id !== id ? g : null;
+        setGestorDoCadastro(valido);
+        conhecer(valido);
+        if (!tocouGestor.current) {
+          setSeguirSemConversas(false);
           setDados((d) => ({
             ...d,
-            gestorResponsavelId: g && g !== id ? g : "",
+            gestorResponsavelId: valido ? valido.id : "",
           }));
+        }
       });
     }
     return () => {
       vivo = false;
     };
-  }, [dados.colaboradorId, carregado, servico, pdi]);
+  }, [dados.colaboradorId, carregado, servico, pdi, conhecer]);
 
   // ---- agenda prévia (etapa 3) --------------------------------------------
   useEffect(() => {
@@ -671,6 +704,8 @@ export function AssistenteDoPdi({
       p.fim = "O fim precisa ser depois do início.";
     else if (dados.inicio && duracaoDoIntervalo(dados.inicio, dados.fim) > 24)
       p.fim = "O PDI dura até 24 meses.";
+    // P3-01: sem gestor não há conversas para conferir.
+    if (semGestor) return p;
     if (!dados.primeiraConversa)
       p.primeiraConversa = "Informe a data da 1ª conversa.";
     else if (
@@ -679,7 +714,7 @@ export function AssistenteDoPdi({
     )
       p.primeiraConversa = "A 1ª conversa precisa ficar dentro do período.";
     return p;
-  }, [dados.inicio, dados.fim, dados.primeiraConversa]);
+  }, [dados.inicio, dados.fim, dados.primeiraConversa, semGestor]);
   const pendenciasDois =
     totalDePontos(plano) === 0
       ? "Inclua pelo menos um ponto em alguma categoria."
@@ -974,33 +1009,15 @@ export function AssistenteDoPdi({
     cargoAlvo?.nome ?? null,
     cargoAtual ?? pdi?.cargoAtual?.nome ?? null,
   );
-  const pessoasOpcoes = pessoas
-    // A cópia vai para outra pessoa: a do PDI de origem fica de fora.
-    .filter((p) => !copia || pdi || p.id !== copia.colaboradorId)
-    .map((p) => ({ valor: p.id, rotulo: p.nome }));
-  if (
-    dados.colaboradorId &&
-    !pessoas.some((p) => p.id === dados.colaboradorId) &&
-    nome
-  )
-    pessoasOpcoes.unshift({ valor: dados.colaboradorId, rotulo: nome });
-  const gestoresOpcoes = [
-    { valor: "", rotulo: "Sem gestor responsável" },
-    ...pessoas
-      .filter((p) => p.id !== dados.colaboradorId)
-      .map((p) => ({ valor: p.id, rotulo: p.nome })),
-  ];
-  if (
-    pdi?.gestorResponsavel &&
-    !pessoas.some((p) => p.id === pdi.gestorResponsavel!.id)
-  )
-    gestoresOpcoes.push({
-      valor: pdi.gestorResponsavel.id,
-      rotulo: pdi.gestorResponsavel.nome,
-    });
-  const cargosOpcoes = cargos.map((c) => ({ valor: c.id, rotulo: c.nome }));
-  if (pdi?.cargoAlvo && !cargos.some((c) => c.id === pdi.cargoAlvo!.id))
-    cargosOpcoes.push({ valor: pdi.cargoAlvo.id, rotulo: pdi.cargoAlvo.nome });
+  const pessoaEscolhida = dados.colaboradorId
+    ? (conhecidas[dados.colaboradorId] ??
+      (nome ? { id: dados.colaboradorId, nome } : null))
+    : null;
+  /** P3-01: o aviso de "sem gestor" com as duas saídas, até a escolha. */
+  const avisoSemGestor =
+    semGestor && Boolean(dados.colaboradorId) && !seguirSemConversas;
+  const abrirEscolhaDoGestor = () =>
+    document.getElementById(`${base}-gestor`)?.click();
 
   const qtdPendencias =
     atual === 0 && mostrarErro(0)
@@ -1047,7 +1064,7 @@ export function AssistenteDoPdi({
             Trocar modelo
           </button>
         </div>
-      ) : !pdi && !anterior && modelos.length > 0 ? (
+      ) : !pdi && !anterior && !copia && modelos.length > 0 ? (
         <p className="pdi-plano__aviso">
           <IconeInformacao tamanho={14} />
           Começando do zero.{" "}
@@ -1090,17 +1107,21 @@ export function AssistenteDoPdi({
           ajuda="Só colaboradores ativos."
           paraId={`${base}-colaborador`}
         >
-          <ListaDeEscolha
+          <EscolhaComBusca
             id={`${base}-colaborador`}
-            opcoes={pessoasOpcoes}
-            valor={dados.colaboradorId}
+            escolhida={pessoaEscolhida}
+            buscar={servico.buscarPessoasAtivas}
+            comAvatar
             vazio="Escolha o colaborador"
+            // A cópia vai para outra pessoa: a do PDI de origem fica de fora.
+            excluir={copia && !pdi ? [copia.colaboradorId] : []}
             disabled={pdi !== null && pdi.estado !== "rascunho"}
             aria-invalid={Boolean(erroUm("colaboradorId"))}
             aria-describedby={`${base}-colaborador-ajuda`}
-            onMudar={(v) => {
+            onMudar={(o) => {
               tocouGestor.current = false;
-              setDados((d) => ({ ...d, colaboradorId: v }));
+              conhecer(o);
+              setDados((d) => ({ ...d, colaboradorId: o?.id ?? "" }));
             }}
           />
           <p
@@ -1124,22 +1145,67 @@ export function AssistenteDoPdi({
           ajuda="Quem conduz as conversas."
           paraId={`${base}-gestor`}
         >
-          <ListaDeEscolha
+          <EscolhaComBusca
             id={`${base}-gestor`}
-            opcoes={gestoresOpcoes}
-            valor={dados.gestorResponsavelId}
-            vazio="Escolha o gestor"
+            escolhida={gestorEscolhido}
+            buscar={servico.buscarPessoasAtivas}
+            comAvatar
+            vazio={
+              gestorDoCadastro === null && !pdi
+                ? "Sem gestor no cadastro"
+                : "Sem gestor responsável"
+            }
+            opcaoSemEscolha="Sem gestor responsável"
+            excluir={dados.colaboradorId ? [dados.colaboradorId] : []}
+            atencao={avisoSemGestor}
             aria-describedby={`${base}-gestor-ajuda`}
-            onMudar={(v) => {
+            onMudar={(o) => {
               tocouGestor.current = true;
-              setDados((d) => ({ ...d, gestorResponsavelId: v }));
+              conhecer(o);
+              if (o) setSeguirSemConversas(false);
+              setDados((d) => ({ ...d, gestorResponsavelId: o?.id ?? "" }));
             }}
           />
-          <p id={`${base}-gestor-ajuda`} className="pdi-ajuda">
-            {gestorDoCadastro === null && !pdi
-              ? "A pessoa não tem gestor direto no cadastro."
-              : "Vem do gestor direto do cadastro. Se trocar aqui, vale só para este PDI."}
-          </p>
+          {avisoSemGestor ? (
+            <div
+              id={`${base}-gestor-ajuda`}
+              className="pdi-sem-gestor"
+              role="note"
+            >
+              <IconeAviso tamanho={16} />
+              <span className="pdi-sem-gestor__textos">
+                <strong>Ninguém vai conduzir as conversas deste PDI</strong>
+                <span>
+                  {gestorDoCadastro === null && !pdi
+                    ? `${nome || "A pessoa"} não tem gestor no cadastro. `
+                    : ""}
+                  {`Sem gestor responsável, o PDI fica sem conversas e os lembretes vão só para ${primeiro} e para o RH.`}
+                </span>
+                <span className="pdi-sem-gestor__acoes">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={abrirEscolhaDoGestor}
+                  >
+                    Escolher um gestor só para este PDI
+                  </Button>
+                  <button
+                    type="button"
+                    className="pdi-link"
+                    onClick={() => setSeguirSemConversas(true)}
+                  >
+                    Seguir sem conversas
+                  </button>
+                </span>
+              </span>
+            </div>
+          ) : (
+            <p id={`${base}-gestor-ajuda`} className="pdi-ajuda">
+              {semGestor && dados.colaboradorId
+                ? "Sem gestor: o PDI não terá conversas."
+                : "Vem do gestor direto do cadastro. Se trocar aqui, vale só para este PDI."}
+            </p>
+          )}
         </LinhaDoCadastro>
       </SecaoDoCadastro>
       <SecaoDoCadastro
@@ -1181,17 +1247,17 @@ export function AssistenteDoPdi({
               <label htmlFor={`${base}-cargo`} className="pdi-rotulo">
                 Cargo-alvo
               </label>
-              <ListaDeEscolha
+              <EscolhaComBusca
                 id={`${base}-cargo`}
-                opcoes={cargosOpcoes}
-                valor={dados.cargoAlvoId}
-                vazio={
-                  cargosOpcoes.length === 0
-                    ? "Nenhum cargo ativo cadastrado"
-                    : "Escolha o cargo"
-                }
+                escolhida={cargoAlvo ?? null}
+                buscar={servico.buscarCargosAtivos}
+                vazio="Escolha o cargo"
+                rotuloDaBusca="Buscar o cargo"
                 aria-invalid={Boolean(erroUm("cargoAlvoId"))}
-                onMudar={(v) => setDados((d) => ({ ...d, cargoAlvoId: v }))}
+                onMudar={(o) => {
+                  conhecer(o);
+                  setDados((d) => ({ ...d, cargoAlvoId: o?.id ?? "" }));
+                }}
               />
               {erroUm("cargoAlvoId") ? (
                 <p className="cadastro-etapas__linha-erro">
@@ -1491,7 +1557,22 @@ export function AssistenteDoPdi({
             ) : null}
           </div>
         </div>
-        {agenda && agenda.length > 0 ? (
+        {semGestor ? (
+          <p className="pdi-sem-gestor__linha" role="note">
+            <IconeAviso tamanho={14} />
+            <span>
+              Sem gestor responsável, o PDI não tem conversas.{" "}
+              <button
+                type="button"
+                className="pdi-link"
+                onClick={() => irPara(0)}
+              >
+                Escolha um gestor na etapa 1
+              </button>{" "}
+              para ter a agenda.
+            </span>
+          </p>
+        ) : agenda && agenda.length > 0 ? (
           <div
             className="pdi-agenda-previa"
             aria-label="Agenda prévia das conversas"
@@ -1534,7 +1615,9 @@ export function AssistenteDoPdi({
             <label key={k} className="pdi-caixa">
               <input
                 type="checkbox"
-                checked={dados.lembretes[k]}
+                // P3-01: sem gestor, o lembrete dele não se aplica.
+                disabled={k === "gestor" && semGestor}
+                checked={dados.lembretes[k] && !(k === "gestor" && semGestor)}
                 onChange={(e) =>
                   setDados((x) => ({
                     ...x,
@@ -1561,18 +1644,13 @@ export function AssistenteDoPdi({
   // ---- etapa 4 ----
   const etapaQuatro = (
     <Revisao
-      pdi={pdi}
       dados={dados}
       plano={plano}
       nome={nome}
-      gestor={
-        gestoresOpcoes.find(
-          (g) => g.valor === dados.gestorResponsavelId && g.valor,
-        )?.rotulo ?? null
-      }
+      gestor={gestorEscolhido?.nome ?? null}
       cargo={cargoAlvo?.nome ?? null}
       cargoAtual={cargoAtual ?? pdi?.cargoAtual?.nome ?? null}
-      agenda={agenda}
+      agenda={semGestor ? [] : agenda}
       onEditar={(e) => irPara(e)}
     />
   );
@@ -2175,7 +2253,6 @@ function SalvarComoModelo({
 // ---- revisão -----------------------------------------------------------------
 
 function Revisao({
-  pdi,
   dados,
   plano,
   nome,
@@ -2185,7 +2262,6 @@ function Revisao({
   agenda,
   onEditar,
 }: {
-  readonly pdi: PdiDetalhe | null;
   readonly dados: DadosDoFormulario;
   readonly plano: CategoriaLocal[];
   readonly nome: string;
@@ -2202,8 +2278,10 @@ function Revisao({
       ? duracaoDoIntervalo(dados.inicio, dados.fim)
       : null;
   const datas = agenda ?? [];
+  /** P3-01: sem gestor, sem conversas (e sem lembrete para o gestor). */
+  const semConversas = gestor === null;
   const lembretes = [
-    dados.lembretes.gestor ? "gestor" : null,
+    dados.lembretes.gestor && !semConversas ? "gestor" : null,
     dados.lembretes.colaborador ? primeiroNome(nome || "pessoa") : null,
     dados.lembretes.rh ? "RH" : null,
   ].filter(Boolean);
@@ -2232,7 +2310,14 @@ function Revisao({
         <dl className="pdi-revisao__grade">
           <div>
             <dt>Gestor responsável</dt>
-            <dd>{gestor ?? "Sem gestor responsável"}</dd>
+            <dd>
+              {gestor ?? "Sem gestor"}
+              {semConversas ? (
+                <span className="pdi-dado__apoio">
+                  o PDI fica sem conversas
+                </span>
+              ) : null}
+            </dd>
           </div>
           <div>
             <dt>Período</dt>
@@ -2351,20 +2436,34 @@ function Revisao({
           <div>
             <dt>Cadência</dt>
             <dd>
-              {ROTULO_DA_CADENCIA[dados.cadencia]}
-              {datas.length > 0
-                ? ` · ${plural(datas.length, "conversa", "conversas")}`
-                : ""}
-              <span className="pdi-dado__apoio">sempre em dia útil</span>
+              {semConversas ? (
+                "Sem conversas"
+              ) : (
+                <>
+                  {ROTULO_DA_CADENCIA[dados.cadencia]}
+                  {datas.length > 0
+                    ? ` · ${plural(datas.length, "conversa", "conversas")}`
+                    : ""}
+                  <span className="pdi-dado__apoio">sempre em dia útil</span>
+                </>
+              )}
             </dd>
           </div>
           <div>
             <dt>Conversas</dt>
             <dd>
-              {datas.length > 0
-                ? `${dataCompleta(datas[0]!)} → ${dataCompleta(datas[datas.length - 1]!)}`
-                : `a partir de ${dataCompleta(dados.primeiraConversa)}`}
-              <span className="pdi-dado__apoio">a última encerra o PDI</span>
+              {semConversas ? (
+                "—"
+              ) : (
+                <>
+                  {datas.length > 0
+                    ? `${dataCompleta(datas[0]!)} → ${dataCompleta(datas[datas.length - 1]!)}`
+                    : `a partir de ${dataCompleta(dados.primeiraConversa)}`}
+                  <span className="pdi-dado__apoio">
+                    a última encerra o PDI
+                  </span>
+                </>
+              )}
             </dd>
           </div>
           <div>
@@ -2381,9 +2480,9 @@ function Revisao({
         </dl>
         <p className="pdi-revisao__nota">
           <IconeInformacao tamanho={14} />
-          Ao ativar, o PDI passa para Em andamento e a agenda das conversas é
-          criada.
-          {pdi?.alertas.semPontos ? " Inclua os pontos antes de ativar." : ""}
+          {semConversas
+            ? "Ao ativar, o PDI passa para Em andamento, sem agenda de conversas."
+            : "Ao ativar, o PDI passa para Em andamento e a agenda das conversas é criada."}
         </p>
       </section>
     </div>
@@ -2412,6 +2511,8 @@ function TelaDeSucesso({
   const primeiraConversa =
     pdi.conversas.find((c) => c.situacao !== "realizada") ?? pdi.conversas[0];
   const primeiroPrazo = pdi.proximaEntrega;
+  /** P3-01: sem gestor responsável não há conversas nem quem as conduza. */
+  const semGestor = pdi.gestorResponsavel === null;
   // Em ordem cronológica (o primeiro prazo pode vir antes da 1ª conversa).
   const datas = [
     primeiraConversa
@@ -2420,8 +2521,7 @@ function TelaDeSucesso({
           data: primeiraConversa.data,
           icone: <IconeTempo tamanho={16} />,
           titulo: "1ª conversa",
-          texto:
-            "O gestor registra o acompanhamento e confere o que foi entregue.",
+          texto: `${pdi.gestorResponsavel?.nome ?? "O gestor"} registra o acompanhamento e confere o que foi entregue.`,
         }
       : null,
     primeiroPrazo
@@ -2442,7 +2542,9 @@ function TelaDeSucesso({
           data: pdi.fim,
           icone: <IconeEstrela tamanho={16} />,
           titulo: "Encerramento",
-          texto: "Última conversa e conclusão do PDI.",
+          texto: semGestor
+            ? "Fim previsto do PDI."
+            : "Última conversa e conclusão do PDI.",
         }
       : null,
   ]
@@ -2488,17 +2590,21 @@ function TelaDeSucesso({
         <div>
           <dt>Conversas</dt>
           <dd>
-            {pdi.conversas.length}
-            {pdi.cadencia
-              ? ` · ${ROTULO_DA_CADENCIA[pdi.cadencia].toLowerCase()}`
-              : ""}
+            {semGestor
+              ? "Sem conversas"
+              : `${pdi.conversas.length}${
+                  pdi.cadencia
+                    ? ` · ${ROTULO_DA_CADENCIA[pdi.cadencia].toLowerCase()}`
+                    : ""
+                }`}
           </dd>
         </div>
       </dl>
       <p className="pdi-sucesso__aviso">
         <IconeInformacao tamanho={14} />
-        Os avisos por e-mail ao colaborador e ao gestor chegam numa próxima
-        etapa do Evolli. Por enquanto, combine a primeira conversa diretamente.
+        {semGestor
+          ? "O aviso por e-mail ao colaborador chega numa próxima etapa do Evolli. Sem gestor responsável, o PDI segue sem conversas."
+          : "Os avisos por e-mail ao colaborador e ao gestor chegam numa próxima etapa do Evolli. Por enquanto, combine a primeira conversa diretamente."}
       </p>
       <section className="pdi-sucesso__datas" aria-label="Próximas datas">
         <h2 className="pdi-sucesso__subtitulo">Próximas datas</h2>

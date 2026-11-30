@@ -3413,3 +3413,119 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
     flex: none;
   }
 }
+
+/* ---- P3-02: escolha de pessoa ou cargo com busca no servidor ---------- */
+.pdi-escolha__campo {
+  min-height: 2.75rem;
+}
+.pdi-escolha__campo--atencao:not(:focus-visible) {
+  border-color: var(--status-warning-ink);
+}
+.pdi-escolha__valor {
+  display: grid;
+  line-height: 1.25;
+}
+.pdi-escolha__nome,
+.pdi-escolha__descricao {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdi-escolha__descricao {
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+}
+.pdi-escolha__painel {
+  position: absolute;
+  top: calc(100% + var(--space-xxs));
+  left: 0;
+  z-index: 30;
+  display: grid;
+  width: 100%;
+  min-width: min(18rem, calc(100vw - 2 * var(--space-md)));
+  max-width: calc(100vw - 2 * var(--space-md));
+  padding: var(--space-xxs);
+  background: var(--surface-canvas);
+  border: 1px solid var(--divisor-cor-forte);
+  border-radius: var(--radius-md);
+  box-shadow: var(--sombra-flutuante);
+}
+.pdi-escolha__busca {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--color-ink-subtle);
+  border-bottom: 1px solid var(--divisor-cor);
+}
+.pdi-escolha__busca input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--color-ink);
+  background: transparent;
+  border: 0;
+  outline: none;
+}
+.pdi-escolha__lista {
+  display: grid;
+  gap: 2px;
+  max-height: 16rem;
+  margin: 0;
+  padding: var(--space-xxs) 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.pdi-escolha__lista:empty {
+  display: none;
+}
+.pdi-escolha__estado {
+  margin: 0;
+  padding: var(--space-sm);
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+}
+
+/* ---- P3-01: PDI sem gestor responsável (sem conversas) ---------------- */
+.pdi-sem-gestor {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border: var(--borda-espessura) solid var(--divisor-cor);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  color: var(--status-warning-ink);
+}
+.pdi-sem-gestor__textos {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+.pdi-sem-gestor__textos strong {
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+.pdi-sem-gestor__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+.pdi-sem-gestor__linha {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 0;
+  color: var(--status-warning-ink);
+  font-size: var(--text-caption);
+}
+.pdi-sem-gestor__linha svg {
+  flex: none;
+  margin-top: 2px;
+}
