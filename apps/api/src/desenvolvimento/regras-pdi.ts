@@ -318,7 +318,8 @@ const ESTADOS_DA_ACAO: Readonly<Record<AcaoPdi, readonly EstadoPdi[]>> = {
   excluir: ["rascunho"],
   editar_dados: ["rascunho", "em_andamento", "pausado"],
   editar_plano: ["rascunho", "em_andamento", "pausado"],
-  conduzir: ["em_andamento"],
+  // P2-08: no pausado, os entregáveis continuam conduzíveis.
+  conduzir: ["em_andamento", "pausado"],
   // Registrar, agendar e mudar conversas continua no pausado (P1-08).
   conversar: ["em_andamento", "pausado"],
   comentar: ["em_andamento", "pausado"],

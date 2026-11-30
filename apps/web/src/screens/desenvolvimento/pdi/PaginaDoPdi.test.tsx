@@ -963,11 +963,13 @@ describe("PaginaDoPdi — transições", () => {
     );
   });
 
-  it("pausado mostra Retomar no lugar de Pausar", async () => {
+  it("pausado: Retomar sem confirmação, sem 'Mês X de Y' e entregáveis conduzíveis (P2-08)", async () => {
     const { s } = montar(
       servico(
         detalhe({
           estado: "pausado",
+          mesAtual: 2,
+          duracaoMeses: 3,
           pausa: {
             motivo: "Licença",
             retomadaPrevista: "2026-12-20",
@@ -979,6 +981,7 @@ describe("PaginaDoPdi — transições", () => {
             "cancelar",
             "editar_dados",
             "editar_plano",
+            "conduzir",
             "conversar",
             "comentar",
             "anexar",
@@ -989,26 +992,27 @@ describe("PaginaDoPdi — transições", () => {
     expect(
       await screen.findByText(/Pausado em 25\/11\/2026: Licença/),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Mês 2 de 3/)).toBeNull();
     // P1-08: indicador da retomada, aviso com "Retomar PDI" e conversa segue.
     expect(screen.getByText("Retomada prevista")).toBeInTheDocument();
     expect(screen.getAllByText("20/12/2026").length).toBeGreaterThan(0);
     const faixa = screen.getByRole("status");
     expect(
-      within(faixa).getByRole("button", { name: "Retomar PDI" }),
-    ).toBeInTheDocument();
-    expect(
       screen.getByRole("button", { name: /Registrar conversa/ }),
     ).toBeInTheDocument();
+    // Os entregáveis continuam com a caixa de concluir.
+    expect(
+      screen.getAllByRole("checkbox", { name: /^(Concluir|Reabrir) / }).length,
+    ).toBeGreaterThan(0);
     await abrirMenu("Mais ações");
     expect(screen.queryByRole("menuitem", { name: /Pausar PDI/ })).toBeNull();
-    fireEvent.click(screen.getByRole("menuitem", { name: /Retomar PDI/ }));
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     await act(async () =>
       fireEvent.click(
-        within(
-          await screen.findByRole("dialog", { name: "Retomar o PDI?" }),
-        ).getByRole("button", { name: "Retomar PDI" }),
+        within(faixa).getByRole("button", { name: "Retomar PDI" }),
       ),
     );
+    expect(screen.queryByRole("dialog", { name: "Retomar o PDI?" })).toBeNull();
     expect(s.retomarPdi).toHaveBeenCalledWith(PDI_ID);
   });
 

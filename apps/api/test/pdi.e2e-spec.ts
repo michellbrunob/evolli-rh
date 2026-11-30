@@ -1164,17 +1164,20 @@ describe("T218 — PDI (e2e)", () => {
         motivo: "Licença",
         retomadaPrevista: somarDias(HOJE, 10),
       });
-      // Pausado: entregáveis param; registrar conversa continua (P1-08).
+      // Pausado: entregáveis e conversas continuam (P1-08, P2-08).
       expect(pausado.body.acoes).toContain("conversar");
-      expect(pausado.body.acoes).not.toContain("conduzir");
+      expect(pausado.body.acoes).toContain("conduzir");
       const e = pontos(pausado.body)[0]!.entregaveis[0]!;
-      const parado = await post(
+      const concluido = await post(
         `/v1/pdis/${pdi.id}/entregaveis/${e.id}/concluir`,
         rhA,
       )
         .send()
-        .expect(409);
-      expect(parado.body.codigo).toBe("pdi_estado_nao_permite");
+        .expect(200);
+      expect(concluido.body.estado).toBe("pausado");
+      await post(`/v1/pdis/${pdi.id}/entregaveis/${e.id}/reabrir`, rhA)
+        .send()
+        .expect(200);
       const conversou = await post(`/v1/pdis/${pdi.id}/conversas`, rhA)
         .send({ realizadaEm: HOJE, modo: "livre", texto: "x" })
         .expect(201);
@@ -2586,7 +2589,7 @@ describe("T218 — PDI (e2e)", () => {
         .expect(200);
     });
 
-    it("pausado: reabrir entregável também para (409)", async () => {
+    it("pausado: reabrir e pedir ajuste continuam (P2-08)", async () => {
       const p = await admitir(rhA, empresaA);
       const pdi = await pdiAtivo(p);
       const e = pontos(pdi)[0]!.entregaveis[0]!;
@@ -2596,8 +2599,22 @@ describe("T218 — PDI (e2e)", () => {
       await post(`/v1/pdis/${pdi.id}/pausar`, rhA)
         .send({ motivo: "Licença" })
         .expect(200);
+      await post(`/v1/pdis/${pdi.id}/entregaveis/${e.id}/reabrir`, rhA)
+        .send()
+        .expect(200);
+      const ajuste = await post(
+        `/v1/pdis/${pdi.id}/entregaveis/${e.id}/pedir-ajuste`,
+        rhA,
+      )
+        .send({ texto: "Revise o resumo" })
+        .expect(200);
+      expect(ajuste.body.estado).toBe("pausado");
+      // Cancelado: aí sim a condução para.
+      await post(`/v1/pdis/${pdi.id}/cancelar`, rhA)
+        .send({ motivo: "outro" })
+        .expect(200);
       const r = await post(
-        `/v1/pdis/${pdi.id}/entregaveis/${e.id}/reabrir`,
+        `/v1/pdis/${pdi.id}/entregaveis/${e.id}/concluir`,
         rhA,
       )
         .send()

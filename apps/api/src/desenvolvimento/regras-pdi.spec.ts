@@ -335,7 +335,7 @@ describe("T218 — regras do PDI", () => {
       expect(acaoPermitida("em_andamento", false, "pausar")).toBe(true);
       expect(acaoPermitida("pausado", false, "pausar")).toBe(false);
       expect(acaoPermitida("pausado", false, "retomar")).toBe(true);
-      expect(acaoPermitida("pausado", false, "conduzir")).toBe(false);
+      expect(acaoPermitida("pausado", false, "conduzir")).toBe(true);
       expect(acaoPermitida("pausado", false, "concluir")).toBe(true);
       expect(acaoPermitida("concluido", false, "arquivar")).toBe(true);
       expect(acaoPermitida("em_andamento", false, "arquivar")).toBe(false);
@@ -909,11 +909,13 @@ describe("T218 — regras do PDI", () => {
       );
     });
 
-    it("conduzir (entregáveis e conversas) só em andamento", () => {
-      expect(acaoPermitida("pausado", false, "conduzir")).toBe(false);
+    it("conduzir (entregáveis) em andamento e pausado (P2-08)", () => {
+      expect(acaoPermitida("pausado", false, "conduzir")).toBe(true);
       expect(acaoPermitida("rascunho", false, "conduzir")).toBe(false);
       expect(acaoPermitida("em_andamento", false, "conduzir")).toBe(true);
-      // Conversas continuam no pausado (P1-08); entregáveis, não.
+      expect(acaoPermitida("cancelado", false, "conduzir")).toBe(false);
+      expect(acaoPermitida("pausado", true, "conduzir")).toBe(false);
+      // Conversas também continuam no pausado (P1-08).
       expect(acaoPermitida("pausado", false, "conversar")).toBe(true);
       expect(acaoPermitida("em_andamento", false, "conversar")).toBe(true);
       expect(acaoPermitida("rascunho", false, "conversar")).toBe(false);

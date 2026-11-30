@@ -395,7 +395,7 @@ describe("T218 — projeção do PDI", () => {
     ).toEqual(["conduzir", "conversar", "comentar", "anexar"]);
     expect(
       acoesDoAtor("pausado", false, { ...TUDO, editar: false }, false),
-    ).toEqual(["conversar", "comentar", "anexar"]);
+    ).toEqual(["conduzir", "conversar", "comentar", "anexar"]);
     expect(acoesDoAtor("em_andamento", false, TUDO, true)).toEqual([]);
     expect(acoesDoAtor("rascunho", false, TUDO, true)).toEqual(["excluir"]);
     expect(acoesDoAtor("cancelado", false, TUDO, true)).toEqual(["arquivar"]);
@@ -429,13 +429,14 @@ describe("T218 — projeção do PDI", () => {
       expect(res.prazo).toEqual({ data: "2026-12-10", vencido: false });
     });
 
-    it("pausado: sem conduzir, mas conversa, comenta e anexa", () => {
+    it("pausado: conduz entregáveis, conversa, comenta e anexa (P2-08)", () => {
       expect(acoesDoAtor("pausado", false, TUDO, false)).toEqual([
         "retomar",
         "concluir",
         "cancelar",
         "editar_dados",
         "editar_plano",
+        "conduzir",
         "conversar",
         "comentar",
         "anexar",

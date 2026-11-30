@@ -319,6 +319,14 @@ export function PaginaDoPdi({
       depois?.(d);
     }, falhaTexto);
 
+  /** P2-08: retomar não pede confirmação. */
+  const retomar = () =>
+    transicao(
+      () => servico.retomarPdi(pdi.id),
+      "PDI retomado",
+      "Não foi possível retomar o PDI.",
+    );
+
   const salvarPlano = () => {
     if (!editandoPlano) return;
     if (pdi.estado !== "rascunho" && totalDePontos(editandoPlano) === 0) {
@@ -519,7 +527,7 @@ export function PaginaDoPdi({
                 {nomeDoPdi}
               </h1>
               <SeloDoEstado estado={pdi.estado} arquivado={pdi.arquivado} />
-              {pdi.mesAtual && pdi.duracaoMeses ? (
+              {pdi.estado !== "pausado" && pdi.mesAtual && pdi.duracaoMeses ? (
                 <span className="pdi-cabecalho__mes">
                   Mês {pdi.mesAtual} de {pdi.duracaoMeses}
                 </span>
@@ -599,7 +607,7 @@ export function PaginaDoPdi({
                   {acoes.has("retomar") ? (
                     <ItemDoMenu
                       icone={<IconeRepetir tamanho={16} />}
-                      onSelect={() => abrirJanela("retomar")}
+                      onSelect={retomar}
                       titulo="Retomar PDI"
                       descricao="Volta a contar prazos e lembretes."
                     />
@@ -728,7 +736,7 @@ export function PaginaDoPdi({
                 type="button"
                 variant="secondary"
                 className="pdi-faixa-estado__acao"
-                onClick={() => abrirJanela("retomar")}
+                onClick={retomar}
               >
                 <IconeRepetir tamanho={16} />
                 Retomar PDI
@@ -888,21 +896,6 @@ export function PaginaDoPdi({
               }),
             "PDI pausado",
             "Não foi possível pausar o PDI.",
-          )
-        }
-        onFechar={() => setJanela(null)}
-      />
-      <JanelaDeConfirmacao
-        aberto={janela === "retomar"}
-        titulo="Retomar o PDI?"
-        descricao="Entregáveis, conversas e lembretes voltam a contar a partir de agora."
-        rotulo="Retomar PDI"
-        ocupado={ocupado}
-        onConfirmar={() =>
-          transicao(
-            () => servico.retomarPdi(pdi.id),
-            "PDI retomado",
-            "Não foi possível retomar o PDI.",
           )
         }
         onFechar={() => setJanela(null)}
