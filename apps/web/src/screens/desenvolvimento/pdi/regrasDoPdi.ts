@@ -6,7 +6,6 @@
  */
 import type {
   AndamentoConversa,
-  CadenciaPdi,
   CategoriaDoPdi,
   Dia,
   EstadoDoPrazo,
@@ -17,31 +16,50 @@ import type {
   ResultadoPonto,
 } from "../../../api/pdiClient";
 import type { StatusVariant } from "../../../components/StatusBadge";
+import {
+  CATEGORIAS_PADRAO_PDI,
+  dividirIgualmente as dividirTodos,
+  editarPeso,
+  FOCOS_PDI,
+  ROTULO_DA_CADENCIA,
+  ROTULO_DO_ESTADO as ROTULO_DO_ESTADO_DA_LISTA,
+  ROTULO_DO_FOCO,
+  TOM_DO_ESTADO,
+} from "../regrasDeDesenvolvimento";
 import { plural } from "../../../format/plural";
 
 // ---- pesos -----------------------------------------------------------------
-
-/** Divide `total` em `partes` inteiras quase iguais; o resto nas primeiras. */
-export function distribuir(total: number, partes: number): number[] {
-  if (partes <= 0) return [];
-  const base = Math.floor(total / partes);
-  const resto = total - base * partes;
-  return Array.from({ length: partes }, (_, i) => base + (i < resto ? 1 : 0));
-}
-
-/** Pesos iguais que somam 100 (ao adicionar ou remover entregável). */
-export function dividirPesos(quantidade: number): number[] {
-  return distribuir(100, quantidade);
-}
+// A regra é a do módulo (`regrasDeDesenvolvimento`): aqui só a forma enxuta
+// ({peso, pesoManual}) que o editor do ponto usa.
 
 export interface PesoDoEntregavel {
   readonly peso: number;
   readonly pesoManual: boolean;
 }
 
+const comoItem = (p: PesoDoEntregavel) => ({
+  chaveLocal: "",
+  titulo: "",
+  peso: p.peso,
+  pesoManual: p.pesoManual,
+});
+const soPeso = (p: PesoDoEntregavel): PesoDoEntregavel => ({
+  peso: p.peso,
+  pesoManual: p.pesoManual,
+});
+
 /** "Dividir igualmente": pesos iguais, sem a marca de edição à mão. */
 export function dividirIgualmente(quantidade: number): PesoDoEntregavel[] {
-  return dividirPesos(quantidade).map((peso) => ({ peso, pesoManual: false }));
+  return dividirTodos(
+    Array.from({ length: quantidade }, () =>
+      comoItem({ peso: 0, pesoManual: false }),
+    ),
+  ).map(soPeso);
+}
+
+/** Pesos iguais que somam 100 (ao adicionar ou remover entregável). */
+export function dividirPesos(quantidade: number): number[] {
+  return dividirIgualmente(quantidade).map((p) => p.peso);
 }
 
 /**
@@ -54,18 +72,9 @@ export function rebalancearPesos(
   valor: number,
 ): PesoDoEntregavel[] {
   const n = atuais.length;
-  if (n === 0 || indice < 0 || indice >= n)
-    return atuais.map((p) => ({ ...p }));
+  if (n === 0 || indice < 0 || indice >= n) return atuais.map(soPeso);
   if (n === 1) return [{ peso: 100, pesoManual: false }];
-  const maximo = 100 - (n - 1);
-  const editado = Math.min(maximo, Math.max(1, Math.round(valor) || 1));
-  const demais = distribuir(100 - editado, n - 1);
-  let j = 0;
-  return atuais.map((_, i) =>
-    i === indice
-      ? { peso: editado, pesoManual: true }
-      : { peso: demais[j++]!, pesoManual: false },
-  );
+  return editarPeso(atuais.map(comoItem), indice, valor).map(soPeso);
 }
 
 // ---- datas -----------------------------------------------------------------
@@ -220,36 +229,15 @@ export function textoDoTamanho(bytes: number | null | undefined): string {
 }
 
 // ---- rótulos ---------------------------------------------------------------
+// Estado, foco, cadência e categorias são os do módulo (um rótulo só).
 
-export const ROTULO_DO_ESTADO: Readonly<Record<EstadoPdi, string>> = {
-  rascunho: "Rascunho",
-  em_andamento: "Em andamento",
-  pausado: "Pausado",
-  concluido: "Concluído",
-  cancelado: "Cancelado",
-};
-
-export const VARIANTE_DO_ESTADO: Readonly<Record<EstadoPdi, StatusVariant>> = {
-  rascunho: "warning",
-  em_andamento: "info",
-  pausado: "neutral",
-  concluido: "success",
-  cancelado: "danger",
-};
-
-export const ROTULO_DO_FOCO: Readonly<Record<FocoPdi, string>> = {
-  crescer_no_cargo: "Crescer no cargo atual",
-  preparar_outro_cargo: "Preparar para outro cargo",
-  novo_no_cargo: "Novo no cargo",
-  sucessao: "Sucessão",
-};
-
-export const FOCOS: readonly FocoPdi[] = [
-  "crescer_no_cargo",
-  "preparar_outro_cargo",
-  "novo_no_cargo",
-  "sucessao",
-];
+export { ROTULO_DA_CADENCIA, ROTULO_DO_FOCO };
+export const FOCOS: readonly FocoPdi[] = FOCOS_PDI;
+export const CATEGORIAS_PADRAO = CATEGORIAS_PADRAO_PDI;
+export const ROTULO_DO_ESTADO: Readonly<Record<EstadoPdi, string>> =
+  ROTULO_DO_ESTADO_DA_LISTA;
+export const VARIANTE_DO_ESTADO: Readonly<Record<EstadoPdi, StatusVariant>> =
+  TOM_DO_ESTADO;
 
 /** Focos que pedem o cargo-alvo para ativar. */
 export const FOCOS_COM_CARGO: readonly FocoPdi[] = [
@@ -257,12 +245,6 @@ export const FOCOS_COM_CARGO: readonly FocoPdi[] = [
   "novo_no_cargo",
   "sucessao",
 ];
-
-export const ROTULO_DA_CADENCIA: Readonly<Record<CadenciaPdi, string>> = {
-  quinzenal: "Quinzenal",
-  mensal: "Mensal",
-  bimestral: "Bimestral",
-};
 
 export const ROTULO_DO_ANDAMENTO: Readonly<Record<AndamentoConversa, string>> =
   {
@@ -306,15 +288,6 @@ export const ROTULO_DO_ENTREGAVEL: Readonly<Record<EstadoEntregavel, string>> =
   };
 
 /** As 7 categorias padrão, na ordem do contrato (textos do Evolli). */
-export const CATEGORIAS_PADRAO = [
-  { chave: "habilidades_tecnicas", nome: "Habilidades técnicas" },
-  { chave: "habilidades_interpessoais", nome: "Habilidades interpessoais" },
-  { chave: "responsabilidades", nome: "Responsabilidades" },
-  { chave: "comportamentais", nome: "Competências comportamentais" },
-  { chave: "organizacionais", nome: "Competências organizacionais" },
-  { chave: "resultados", nome: "Resultados" },
-  { chave: "lideranca", nome: "Liderança" },
-] as const;
 
 export const LIMITES = {
   titulo: 120,

@@ -12,8 +12,8 @@
  * caminho para criar. Sem permissão de criar (`podeCriar`), também não.
  */
 import { useCallback, useEffect, useId, useState } from "react";
+import { listarModelosDePdi } from "../../../../api/modelosDePdiClient";
 import {
-  listarModelosDePdi,
   pdisDoColaborador,
   type PdisDoColaborador,
   type ResumoDoModelo,

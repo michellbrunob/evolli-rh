@@ -3,6 +3,12 @@
  * só (os testes trocam por dublês). O padrão usa os clientes reais.
  */
 import * as pdi from "../../../api/pdiClient";
+import {
+  arquivarPdi,
+  duplicarPdi,
+  excluirPdi,
+} from "../../../api/listaDePdisClient";
+import { listarModelosDePdi } from "../../../api/modelosDePdiClient";
 import { listarCargos } from "../../../api/cargoClient";
 import { listarColaboradores } from "../../../api/colaboradoresClient";
 import { consultarContratoDoColaborador } from "../../../api/edicaoColaboradorClient";
@@ -18,16 +24,19 @@ export interface ServicoDoPdi {
   readonly alterarPdi: typeof pdi.alterarPdi;
   readonly gravarPlano: typeof pdi.gravarPlano;
   readonly ativarPdi: typeof pdi.ativarPdi;
-  readonly excluirPdi: typeof pdi.excluirPdi;
+  readonly excluirPdi: (pdiId: string) => Promise<void>;
   readonly agendaPrevia: typeof pdi.agendaPrevia;
   readonly pdisDoColaborador: typeof pdi.pdisDoColaborador;
-  readonly listarModelosDePdi: typeof pdi.listarModelosDePdi;
+  readonly listarModelosDePdi: () => Promise<pdi.ResumoDoModelo[]>;
   readonly pausarPdi: typeof pdi.pausarPdi;
   readonly retomarPdi: typeof pdi.retomarPdi;
   readonly concluirPdi: typeof pdi.concluirPdi;
   readonly cancelarPdi: typeof pdi.cancelarPdi;
-  readonly arquivarPdi: typeof pdi.arquivarPdi;
-  readonly duplicarPdi: typeof pdi.duplicarPdi;
+  readonly arquivarPdi: (pdiId: string) => Promise<pdi.PdiDetalhe>;
+  readonly duplicarPdi: (
+    pdiId: string,
+    colaboradorId: string,
+  ) => Promise<{ id: string }>;
   readonly mudarEntregavel: typeof pdi.mudarEntregavel;
   readonly pedirAjuste: typeof pdi.pedirAjuste;
   readonly comentariosDoEntregavel: typeof pdi.comentariosDoEntregavel;
@@ -55,16 +64,17 @@ export const servicoDoPdiDoServidor: ServicoDoPdi = {
   alterarPdi: pdi.alterarPdi,
   gravarPlano: pdi.gravarPlano,
   ativarPdi: pdi.ativarPdi,
-  excluirPdi: pdi.excluirPdi,
+  excluirPdi,
   agendaPrevia: pdi.agendaPrevia,
   pdisDoColaborador: pdi.pdisDoColaborador,
-  listarModelosDePdi: pdi.listarModelosDePdi,
+  listarModelosDePdi: () => listarModelosDePdi("todos"),
   pausarPdi: pdi.pausarPdi,
   retomarPdi: pdi.retomarPdi,
   concluirPdi: pdi.concluirPdi,
   cancelarPdi: pdi.cancelarPdi,
-  arquivarPdi: pdi.arquivarPdi,
-  duplicarPdi: pdi.duplicarPdi,
+  // A API devolve o detalhe do PDI arquivado (apêndice B.5).
+  arquivarPdi: (pdiId) => arquivarPdi(pdiId) as Promise<pdi.PdiDetalhe>,
+  duplicarPdi,
   mudarEntregavel: pdi.mudarEntregavel,
   pedirAjuste: pdi.pedirAjuste,
   comentariosDoEntregavel: pdi.comentariosDoEntregavel,

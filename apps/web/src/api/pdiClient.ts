@@ -19,12 +19,20 @@ import {
 } from "./csrfClient";
 
 // ---- listas fechadas ------------------------------------------------------
+// Estado, foco, cadência e ações são os da lista do módulo (um tipo só).
 
-export type EstadoPdi =
-  "rascunho" | "em_andamento" | "pausado" | "concluido" | "cancelado";
-export type FocoPdi =
-  "crescer_no_cargo" | "preparar_outro_cargo" | "novo_no_cargo" | "sucessao";
-export type CadenciaPdi = "quinzenal" | "mensal" | "bimestral";
+import type {
+  AcaoPdi,
+  CadenciaPdi,
+  EstadoPdi,
+  FocoPdi,
+} from "./listaDePdisClient";
+import type { ModeloDePdiResumo } from "./modelosDePdiClient";
+
+export type { AcaoPdi, CadenciaPdi, EstadoPdi, FocoPdi };
+/** O resumo do modelo é o da galeria do módulo. */
+export type ResumoDoModelo = ModeloDePdiResumo;
+
 export type EstadoEntregavel =
   "pendente" | "para_conferir" | "concluido" | "nao_entregue";
 export type ResultadoPonto = "atingido" | "parcial" | "nao_atingido";
@@ -33,19 +41,6 @@ export type AndamentoConversa =
 export type ModoConversa = "livre" | "por_ponto";
 export type GrupoDeEvento =
   "pdi" | "entregaveis" | "arquivos" | "conversas" | "comentarios";
-export type AcaoPdi =
-  | "ativar"
-  | "pausar"
-  | "retomar"
-  | "concluir"
-  | "cancelar"
-  | "arquivar"
-  | "excluir"
-  | "editar_dados"
-  | "editar_plano"
-  | "conduzir"
-  | "comentar"
-  | "anexar";
 export type EstadoDoPrazo = "sem_prazo" | "concluido" | "vencido" | "no_prazo";
 
 /** Dia civil `AAAA-MM-DD`. */
@@ -377,22 +372,6 @@ export interface AnexoNaLista extends AnexoDoPdi {
   readonly ponto: { readonly numero: number; readonly titulo: string };
 }
 
-export interface ResumoDoModelo {
-  readonly id: string;
-  readonly origem: "sistema" | "empresa";
-  readonly nome: string;
-  readonly descricao: string | null;
-  readonly foco: FocoPdi | null;
-  readonly publico: string | null;
-  readonly duracaoMeses: number;
-  readonly cadencia: CadenciaPdi;
-  readonly pontos: number;
-  readonly entregaveis: number;
-  readonly categorias: number;
-  readonly usos: number;
-  readonly editavel: boolean;
-}
-
 // ---- erros ----------------------------------------------------------------
 
 /**
@@ -493,15 +472,6 @@ export const cancelarPdi = (
   pdiId: string,
   entrada: { motivo?: string | null },
 ) => pedir<PdiDetalhe>(`/pdis/${id(pdiId)}/cancelar`, "POST", entrada);
-
-export const arquivarPdi = (pdiId: string) =>
-  pedir<PdiDetalhe>(`/pdis/${id(pdiId)}/arquivar`, "POST");
-
-export const excluirPdi = (pdiId: string) =>
-  pedir<void>(`/pdis/${id(pdiId)}`, "DELETE");
-
-export const duplicarPdi = (pdiId: string, colaboradorId: string) =>
-  pedir<PdiDetalhe>(`/pdis/${id(pdiId)}/duplicar`, "POST", { colaboradorId });
 
 export const agendaPrevia = (q: {
   primeiraConversa: Dia;
@@ -647,7 +617,3 @@ export const enderecoDoAnexo = (pdiId: string, anexoId: string) =>
 // linha do tempo
 export const eventosDoPdi = (pdiId: string, grupo: GrupoDeEvento | "tudo") =>
   pedir<EventoDoPdi[]>(`/pdis/${id(pdiId)}/eventos?grupo=${id(grupo)}`, "GET");
-
-// modelos
-export const listarModelosDePdi = () =>
-  pedir<ResumoDoModelo[]>("/pdi-modelos?origem=todos", "GET");

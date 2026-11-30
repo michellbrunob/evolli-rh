@@ -13,7 +13,6 @@ import {
   enderecoDoAnexo,
   ErroDoPdi,
   eventosDoPdi,
-  excluirPdi,
   extensaoDoArquivo,
   gravarPlano,
   mudarEntregavel,
@@ -90,12 +89,6 @@ describe("pdiClient (T218)", () => {
     await ativarPdi(PDI);
     expect(ultima().url).toBe(`/v1/pdis/${PDI}/ativar`);
     expect(ultima().init.body).toBeUndefined();
-  });
-
-  it("excluir aceita 204 sem corpo", async () => {
-    fetchMock.mockResolvedValueOnce(resposta(undefined, 204));
-    await expect(excluirPdi(PDI)).resolves.toBeUndefined();
-    expect(ultima().init.method).toBe("DELETE");
   });
 
   it("entregável: concluir, reabrir e pedir ajuste com o texto", async () => {
