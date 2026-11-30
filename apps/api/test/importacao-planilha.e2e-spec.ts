@@ -703,7 +703,8 @@ describe("Importação de colaboradores por planilha (T212, e2e)", () => {
       const antes = await prisma.colaborador.count();
       const corpo = corpoNa(empresaA, 1);
       // A linha do modelo anterior (sem CPF): mesma identidade, outro conteúdo.
-      const { cpf: _cpf, ...perfilSemCpf } = corpo.perfilPessoal;
+      const perfilSemCpf = { ...corpo.perfilPessoal };
+      delete perfilSemCpf.cpf;
       await enviarCorpo(rh, empresaA, {
         ...corpo,
         perfilPessoal: perfilSemCpf,
