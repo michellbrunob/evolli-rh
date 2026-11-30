@@ -498,7 +498,8 @@ function CartaoDoPontoNaPagina({
   readonly encerrado: boolean;
 }) {
   const visiveis = ponto.entregaveis.filter((e) => passaNoFiltro(e, filtro));
-  const prazoTexto = textoDoPrazo(ponto.situacaoPrazo);
+  // P2-11: no PDI encerrado, o prazo fica neutro ("Até dd/mm/aaaa").
+  const prazoTexto = encerrado ? null : textoDoPrazo(ponto.situacaoPrazo);
   const podeAnexar = pdi.acoes.includes("anexar");
   const podeEditar = pdi.acoes.includes("editar_plano");
   if (filtro !== "todos" && visiveis.length === 0) return null;
@@ -516,7 +517,7 @@ function CartaoDoPontoNaPagina({
           <span className="pdi-ponto__meta">
             <span
               className={
-                ponto.situacaoPrazo.estado === "vencido"
+                !encerrado && ponto.situacaoPrazo.estado === "vencido"
                   ? "pdi-prazo pdi-prazo--vencido"
                   : "pdi-prazo"
               }
@@ -680,7 +681,12 @@ export function ChipDoAnexo({
   );
 }
 
-function textoDoEstado(e: EntregavelDoPdi): string {
+function textoDoEstado(e: EntregavelDoPdi, pdi?: PdiDetalhe): string {
+  // P2-11: o que ficou sem entrega segue para o próximo PDI, quando houve.
+  if (e.estado === "nao_entregue")
+    return pdi?.proximoPdiId
+      ? "Não entregue · vai para o próximo PDI"
+      : "Não entregue";
   if (e.estado === "concluido") {
     const dia = diaDoInstante(e.concluidoEm);
     return `Concluído${dia ? ` em ${diaEMes(dia)}` : ""}${e.concluidoPor ? ` por ${e.concluidoPor}` : ""}`;
@@ -862,8 +868,13 @@ function LinhaDoEntregavel({
                   : "pdi-entregavel__estado"
             }
           >
-            {textoDoEstado(e)}
+            {textoDoEstado(e, pdi)}
           </span>
+          {e.estado === "nao_entregue" && pdi.conclusao ? (
+            <span className="pdi-entregavel__marcado">
+              {`Marcado${pdi.conclusao.concluidoPor ? ` por ${pdi.conclusao.concluidoPor}` : ""} na conclusão, em ${diaEMes(diaDoInstante(pdi.conclusao.concluidoEm))}`}
+            </span>
+          ) : null}
         </span>
         {e.comentarios > 0 ? (
           <span

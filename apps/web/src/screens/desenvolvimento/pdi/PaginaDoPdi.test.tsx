@@ -470,6 +470,49 @@ describe("PaginaDoPdi — permissões e estados", () => {
     ).toBeInTheDocument();
   });
 
+  it("concluído com próximo PDI: não entregue vai para o próximo, quem marcou e prazo neutro (P2-11)", async () => {
+    const base = detalhe();
+    const categorias = base.categorias.map((c, ci) => ({
+      ...c,
+      pontos: c.pontos.map((p, pi) =>
+        ci === 0 && pi === 0
+          ? {
+              ...p,
+              situacaoPrazo: { estado: "vencido" as const, dias: 3 },
+              entregaveis: p.entregaveis.map((e, ei) =>
+                ei === 0 ? { ...e, estado: "nao_entregue" as const } : e,
+              ),
+            }
+          : p,
+      ),
+    }));
+    montar(
+      servico(
+        detalhe({
+          estado: "concluido",
+          acoes: ["arquivar"],
+          proximaConversa: null,
+          proximoPdiId: "pdi-proximo",
+          categorias,
+          conclusao: {
+            concluidoEm: "2026-11-29T15:00:00.000Z",
+            concluidoPor: "RH Exemplo",
+            aprendizados: null,
+          },
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText("Não entregue · vai para o próximo PDI"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText("Marcado por RH Exemplo na conclusão, em 29/11")
+        .length,
+    ).toBeGreaterThan(0);
+    expect(screen.queryByText(/venceu há/)).toBeNull();
+    expect(screen.queryByText(/vence em/)).toBeNull();
+  });
+
   it("não encontrado: mensagem e voltar", async () => {
     const { cb } = montar(
       servico(detalhe(), {

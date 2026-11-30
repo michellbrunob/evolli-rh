@@ -419,10 +419,11 @@ function resultadoDoItem(pdi: ResumoDoPdi): {
   principal: string;
   apoio: string | null;
 } {
+  // P2-11: o arquivado mostra o resultado e, abaixo, quando foi arquivado.
   if (pdi.arquivado && pdi.arquivadoEm)
     return {
-      principal: `Arquivado em ${dataCompleta(diaDoInstante(pdi.arquivadoEm))}`,
-      apoio: null,
+      principal: `${pdi.progresso}% · ${pdi.entregaveis.concluidos} de ${plural(pdi.entregaveis.total, "entregável", "entregáveis")}`,
+      apoio: `Arquivado em ${dataCompleta(diaDoInstante(pdi.arquivadoEm))}`,
     };
   if (pdi.estado === "rascunho")
     return {
@@ -478,11 +479,7 @@ function HistoricoDePdis({
             const r = resultadoDoItem(pdi);
             const apoio = [
               pdi.foco ? ROTULO_DO_FOCO[pdi.foco] : null,
-              pdi.modeloOrigem
-                ? `modelo ${pdi.modeloOrigem.nome}`
-                : pdi.estado === "rascunho"
-                  ? "do zero"
-                  : null,
+              pdi.modeloOrigem ? `modelo ${pdi.modeloOrigem.nome}` : "do zero",
             ]
               .filter(Boolean)
               .join(" · ");

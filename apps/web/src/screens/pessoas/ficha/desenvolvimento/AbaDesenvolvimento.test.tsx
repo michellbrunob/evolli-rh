@@ -126,9 +126,15 @@ describe("AbaDesenvolvimento (T218)", () => {
     // Rascunho: a origem no subtítulo e quantos pontos já tem (P1-15).
     expect(within(linhas[1]!).getByText(/do zero/)).toBeInTheDocument();
     expect(within(linhas[1]!).getByText("2 pontos")).toBeInTheDocument();
+    // P2-11: o arquivado mostra o resultado e quando foi arquivado; a
+    // origem aparece em todos ("do zero" ou o modelo).
+    expect(
+      within(linhas[2]!).getByText(/^\d+% · \d+ de \d+ entregáve/),
+    ).toBeInTheDocument();
     expect(
       within(linhas[2]!).getByText("Arquivado em 25/11/2026"),
     ).toBeInTheDocument();
+    expect(within(linhas[2]!).getByText(/modelo|do zero/)).toBeInTheDocument();
     fireEvent.click(within(linhas[1]!).getByRole("button"));
     expect(navegar).toHaveBeenLastCalledWith(
       "#/desenvolvimento/pdis/r-1/rascunho",

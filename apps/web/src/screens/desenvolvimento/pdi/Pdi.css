@@ -2316,6 +2316,11 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
   font-size: var(--text-caption);
   color: var(--color-ink-subtle);
 }
+/* P2-11: quem marcou "não entregue" na conclusão. */
+.pdi-entregavel__marcado {
+  font-size: 0.75rem;
+  color: var(--color-ink-subtle);
+}
 .pdi-entregavel__estado--conferir {
   color: var(--status-warning-ink);
   font-weight: var(--weight-medium);
