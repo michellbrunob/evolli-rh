@@ -3494,10 +3494,22 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Integração:** PR #210, squash `a5420d0` (30/11/2026).
 
-## Comentários da ficha — T219 (em andamento; sem PR)
+## Comentários da ficha — T219 e T220 (integradas)
 
-| Tarefa | Estado           | Escopo                                                                        |
-| ------ | ---------------- | ----------------------------------------------------------------------------- |
-| T219   | **Em andamento** | Aba Comentários da ficha: notas do RH e DP com texto rico, edição e exclusão. |
+| Tarefa | Estado                                    | Escopo                                                                        |
+| ------ | ----------------------------------------- | ----------------------------------------------------------------------------- |
+| T219   | **Integrada** (PR #211, squash `0930126`) | Aba Comentários da ficha: notas do RH e DP com texto rico, edição e exclusão. |
+| T220   | **Integrada** (PR #211, squash `0930126`) | Importação de colaboradores no modelo em blocos, na empresa selecionada.      |
 
-**Decisão:** [t219-comentarios-ficha.md](../docs/decisions/t219-comentarios-ficha.md).
+**Decisões:** [t219-comentarios-ficha.md](../docs/decisions/t219-comentarios-ficha.md) e
+[t220-importacao-modelo-colaboradores.md](../docs/decisions/t220-importacao-modelo-colaboradores.md).
+
+**Integração:** PR #211, squash `0930126` (30/11/2026), CI de push 3/3 verde (run 46450206982).
+
+## E-mail do sistema — T221 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                         |
+| ------ | ---------------- | ------------------------------------------------------------------------------ |
+| T221   | **Em andamento** | Envio de e-mail por SMTP e ligação das funcionalidades que dependem de e-mail. |
+
+**Decisão:** [t221-email-sistema.md](../docs/decisions/t221-email-sistema.md).
