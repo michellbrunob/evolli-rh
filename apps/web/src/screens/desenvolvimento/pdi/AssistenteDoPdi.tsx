@@ -1741,11 +1741,12 @@ export function AssistenteDoPdi({
                 ? "1 campo precisa de atenção"
                 : `${qtdPendencias} campos precisam de atenção`}
             </span>
-          ) : semPontosNaEtapaDois ? (
-            <span className="pdi-rodape-dica" id={`${base}-dica-pontos`}>
-              Inclua pelo menos 1 ponto para seguir
-            </span>
           ) : undefined
+        }
+        dicaDoRodape={
+          semPontosNaEtapaDois && qtdPendencias === 0
+            ? "Inclua pelo menos 1 ponto para seguir"
+            : undefined
         }
         mensagem={
           mensagens.length > 0 ? (

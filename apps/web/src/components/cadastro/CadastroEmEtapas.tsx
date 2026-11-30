@@ -88,6 +88,11 @@ export interface CadastroEmEtapasProps {
    * Sem a prop, a barra de "% concluído" continua.
    */
   readonly resumoDoRodape?: ReactNode;
+  /**
+   * T218 (P3-15) — dica curta antes dos botões, sem tirar a barra de
+   * progresso (ex.: por que o botão principal está desabilitado).
+   */
+  readonly dicaDoRodape?: ReactNode;
   /** T216 — o rótulo do botão de avançar ("Próximo: Participantes"). */
   readonly rotuloDoProximo?: string;
   /** Ações à esquerda, ao lado do "% concluído" (ex.: Salvar rascunho). */
@@ -123,6 +128,7 @@ export function CadastroEmEtapas({
   idBotaoPrincipal,
   principalDesabilitado = false,
   resumoDoRodape,
+  dicaDoRodape,
   rotuloDoProximo,
   acoesDoProgresso,
   cancelarEmTodaEtapa = false,
@@ -320,6 +326,11 @@ export function CadastroEmEtapas({
                 : "cadastro-etapas__rodape-acoes cadastro-etapas__rodape-acoes--com-resumo"
             }
           >
+            {dicaDoRodape ? (
+              <span className="cadastro-etapas__rodape-resumo">
+                {dicaDoRodape}
+              </span>
+            ) : null}
             {atual === 0 ? (
               <Button
                 type="button"

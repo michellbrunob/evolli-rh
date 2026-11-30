@@ -3535,7 +3535,12 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
   background: var(--surface-canvas);
   color: var(--status-warning-ink);
 }
+.pdi-sem-gestor > svg {
+  flex: none;
+  margin-top: 2px;
+}
 .pdi-sem-gestor__textos {
+  flex: 1 1 auto;
   display: grid;
   gap: var(--space-xxs);
   min-width: 0;
@@ -3564,12 +3569,6 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
 .pdi-sem-gestor__linha svg {
   flex: none;
   margin-top: 2px;
-}
-
-/* P3-15: dica do rodapé quando a etapa ainda não pode avançar. */
-.pdi-rodape-dica {
-  color: var(--color-ink-muted);
-  font-size: var(--text-caption);
 }
 
 /* ---- P3-07: esqueletos do assistente e da página do PDI --------------- */
