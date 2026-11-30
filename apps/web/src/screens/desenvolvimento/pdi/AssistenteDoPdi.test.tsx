@@ -14,7 +14,10 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ErroDoPdi, type PdiDetalhe } from "../../../api/pdiClient";
+import { voltarAoTopo } from "../../pesquisas/voltarAoTopo";
 import { AssistenteDoPdi, primeiraEscolhidaAMao } from "./AssistenteDoPdi";
+
+vi.mock("../../pesquisas/voltarAoTopo", () => ({ voltarAoTopo: vi.fn() }));
 import {
   COLABORADOR_ID,
   HOJE,
@@ -145,31 +148,72 @@ describe("AssistenteDoPdi (T218)", () => {
     const { s } = montar();
     await screen.findByRole("heading", { name: /Colaborador e título/ });
     await screen.findByText("Pessoa não tem outro PDI em andamento.");
+    // P2-12: o foco já vem marcado em "Crescer no cargo atual".
+    expect(
+      screen.getByRole("radio", { name: "Crescer no cargo atual" }),
+    ).toBeChecked();
     proxima();
     // P1-04: o resumo fica no rodapé fixo e o foco vai ao 1º campo com erro.
-    const resumo = await screen.findByText("2 campos precisam de atenção");
+    const resumo = await screen.findByText("1 campo precisa de atenção");
     expect(resumo.closest(".cadastro-etapas__rodape")).not.toBeNull();
-    expect(screen.getByText("Escolha o foco do PDI.")).toBeInTheDocument();
     expect(screen.getByText("Dê um título ao PDI.")).toBeInTheDocument();
-    await waitFor(() =>
-      expect(
-        screen.getByRole("radio", { name: "Crescer no cargo atual" }),
-      ).toHaveFocus(),
-    );
-    expect(s.criarPdi).not.toHaveBeenCalled();
-    // Com o foco escolhido, o próximo erro (o título) recebe o foco.
-    fireEvent.click(
-      screen.getByRole("radio", { name: "Crescer no cargo atual" }),
-    );
-    proxima();
+    expect(screen.queryByText("Escolha o foco do PDI.")).toBeNull();
     await waitFor(() =>
       expect(screen.getByLabelText("Título do PDI")).toHaveFocus(),
     );
+    expect(s.criarPdi).not.toHaveBeenCalled();
     expect(
       screen
         .getByText("1 campo precisa de atenção")
         .closest(".cadastro-etapas__rodape"),
     ).not.toBeNull();
+  });
+
+  it("sugestões de título com o nome do cargo atual da pessoa (P2-12)", async () => {
+    const s = servico({
+      pdisDoColaborador: vi.fn(async () =>
+        pdisDaFicha({
+          colaborador: {
+            ...pdisDaFicha().colaborador,
+            cargo: { id: "car-1", nome: "Analista Fiscal" },
+          },
+        }),
+      ),
+    });
+    montar({}, s);
+    expect(
+      await screen.findByRole("button", {
+        name: "Evolução como Analista Fiscal",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Analista Fiscal: próximo nível" }),
+    ).toBeInTheDocument();
+  });
+
+  it("rodapé: % e Salvar rascunho à esquerda; Cancelar, Voltar e Próxima à direita (P2-12)", async () => {
+    const s = servico({ obterPdi: vi.fn(async () => rascunho()) });
+    const { cb } = montar({ rascunhoId: PDI_ID }, s);
+    await screen.findByDisplayValue("Evolução como Analista");
+    const rodape = () =>
+      document.querySelector(".cadastro-etapas__rodape") as HTMLElement;
+    vi.mocked(voltarAoTopo).mockClear();
+    proxima();
+    await screen.findByRole("heading", { name: /Etapa 2 de 4: Competências$/ });
+    // Trocar de etapa leva ao topo.
+    expect(voltarAoTopo).toHaveBeenCalledTimes(1);
+    const nomes = within(rodape())
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+    expect(nomes).toEqual([
+      "Salvar rascunho",
+      "Cancelar",
+      "Voltar",
+      "Próxima etapa",
+    ]);
+    expect(rodape()).toHaveTextContent("50% concluído");
+    fireEvent.click(within(rodape()).getByRole("button", { name: "Cancelar" }));
+    expect(cb.onVoltar).toHaveBeenCalled();
   });
 
   it("do zero: grava o rascunho com o gestor do cadastro ao sair da etapa 1", async () => {
@@ -649,6 +693,16 @@ describe("AssistenteDoPdi (T218)", () => {
     });
     const nome = within(janela).getByLabelText("Nome do modelo");
     expect(nome).toHaveValue("Evolução como Analista");
+    // P1-12/P2-12: foco, público (opcional) e o quadro-resumo do plano.
+    expect(
+      within(janela).getByRole("combobox", { name: "Foco" }),
+    ).toHaveTextContent("Crescer no cargo atual");
+    fireEvent.change(within(janela).getByLabelText(/Público/), {
+      target: { value: "Analistas em geral" },
+    });
+    expect(
+      within(janela).getByRole("region", { name: "Resumo do modelo" }),
+    ).toHaveTextContent(/pontos?.*entregáve.*3 meses.*Mensal/);
     fireEvent.change(nome, { target: { value: " " } });
     fireEvent.click(
       within(janela).getByRole("button", { name: "Salvar modelo" }),
@@ -666,6 +720,7 @@ describe("AssistenteDoPdi (T218)", () => {
     const corpo = vi.mocked(s.criarModeloDePdi).mock.calls[0]![0];
     expect(corpo).toMatchObject({
       nome: "Base de analistas",
+      publico: "Analistas em geral",
       tituloSugerido: "Evolução como Analista",
       foco: "crescer_no_cargo",
       cadencia: "mensal",

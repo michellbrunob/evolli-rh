@@ -102,6 +102,7 @@ import {
   type ServicoDoPdi,
 } from "./servicoDoPdi";
 import { EditorDeTexto, TextoFormatado } from "./TextoFormatado";
+import { voltarAoTopo } from "../../pesquisas/voltarAoTopo";
 import "./Pdi.css";
 
 const ETAPAS: readonly EtapaDoCadastro[] = [
@@ -188,7 +189,8 @@ function dadosIniciais(hoje: Dia, colaboradorId: string): DadosDoFormulario {
   return {
     colaboradorId,
     gestorResponsavelId: "",
-    foco: null,
+    // P2-12: o foco já vem em "Crescer no cargo atual".
+    foco: "crescer_no_cargo",
     cargoAlvoId: "",
     titulo: "",
     descricao: "",
@@ -247,14 +249,18 @@ function dadosDoDetalhe(d: PdiDetalhe, hoje: Dia): DadosDoFormulario {
 export function sugestoesDeTitulo(
   foco: FocoPdi | null,
   cargo: string | null,
+  cargoAtual: string | null = null,
 ): string[] {
   if (!foco) return [];
   const c = cargo?.trim();
   switch (foco) {
-    case "crescer_no_cargo":
-      return c
-        ? [`Evolução como ${c}`, "Crescimento no cargo atual"]
+    case "crescer_no_cargo": {
+      // P2-12: com o cargo atual da pessoa, duas sugestões com o nome dele.
+      const atual = c || cargoAtual?.trim();
+      return atual
+        ? [`Evolução como ${atual}`, `${atual}: próximo nível`]
         : ["Crescimento no cargo atual"];
+    }
     case "preparar_outro_cargo":
       return c
         ? [`Preparação para ${c}`, `Rumo a ${c}`]
@@ -398,7 +404,15 @@ export function AssistenteDoPdi({
       !anteriorId &&
       (!colaboradorDaRota || comecar === "zero"),
   );
+  /** P2-12: o cargo atual da pessoa (sugestões e cabeçalho da revisão). */
+  const [cargoAtual, setCargoAtual] = useState<string | null>(null);
   const tocouGestor = useRef(false);
+  // P2-12: trocar de etapa leva ao topo (a pessoa recomeça pelo título).
+  const etapaAnterior = useRef(atual);
+  useEffect(() => {
+    if (etapaAnterior.current !== atual) voltarAoTopo();
+    etapaAnterior.current = atual;
+  }, [atual]);
   /** A 1ª conversa escolhida à mão: o início e a cadência só a deslocam. */
   const tocouPrimeira = useRef(false);
   /** O rascunho já aberto aqui: a URL que passa a apontar para ele não recarrega. */
@@ -515,6 +529,7 @@ export function AssistenteDoPdi({
       .pdisDoColaborador(id)
       .then((r) => {
         if (!vivo) return;
+        setCargoAtual(r.colaborador.cargo?.nome ?? null);
         const v =
           r.atual && r.atual.id !== pdi?.id
             ? { id: r.atual.id, titulo: r.atual.titulo }
@@ -879,7 +894,11 @@ export function AssistenteDoPdi({
   }
 
   const ehModelo = modelo !== null && !pdi;
-  const sugestoes = sugestoesDeTitulo(dados.foco, cargoAlvo?.nome ?? null);
+  const sugestoes = sugestoesDeTitulo(
+    dados.foco,
+    cargoAlvo?.nome ?? null,
+    cargoAtual ?? pdi?.cargoAtual?.nome ?? null,
+  );
   const pessoasOpcoes = pessoas.map((p) => ({ valor: p.id, rotulo: p.nome }));
   if (
     dados.colaboradorId &&
@@ -1463,15 +1482,16 @@ export function AssistenteDoPdi({
         )?.rotulo ?? null
       }
       cargo={cargoAlvo?.nome ?? null}
+      cargoAtual={cargoAtual ?? pdi?.cargoAtual?.nome ?? null}
       agenda={agenda}
       onEditar={(e) => irPara(e)}
-      onSalvarComoModelo={() => setJanela("salvarModelo")}
     />
   );
 
   return (
     <>
       <CadastroEmEtapas
+        className="pdi-assistente"
         tituloId={tituloId}
         titulo="Novo PDI"
         descricao="Plano de desenvolvimento individual. Fica em rascunho até você ativar."
@@ -1495,16 +1515,34 @@ export function AssistenteDoPdi({
                 Excluir rascunho
               </Button>
             ) : null}
+          </div>
+        }
+        // P2-12: "% · Salvar rascunho" à esquerda; Cancelar, Voltar e
+        // Próxima à direita, em toda etapa. "Salvar como modelo" na revisão.
+        acoesDoProgresso={
+          <>
             <Button
               type="button"
-              variant="secondary"
+              variant="subtle"
               disabled={ocupado}
               onClick={salvarRascunho}
             >
               Salvar rascunho
             </Button>
-          </div>
+            {atual === 3 && totalDePontos(plano) > 0 ? (
+              <Button
+                type="button"
+                variant="subtle"
+                disabled={ocupado}
+                onClick={() => setJanela("salvarModelo")}
+              >
+                <IconeModelo tamanho={16} />
+                Salvar como modelo
+              </Button>
+            ) : null}
+          </>
         }
+        cancelarEmTodaEtapa
         etapas={ETAPAS}
         atual={atual}
         alcancada={alcancada}
@@ -1595,8 +1633,22 @@ export function AssistenteDoPdi({
       <SalvarComoModelo
         aberto={janela === "salvarModelo"}
         nomeSugerido={dados.titulo.trim() || "Modelo de PDI"}
+        focoInicial={dados.foco}
+        resumo={{
+          pontos: totalDePontos(plano),
+          entregaveis: plano.reduce(
+            (s, c) =>
+              s + c.pontos.reduce((t, p) => t + p.entregaveis.length, 0),
+            0,
+          ),
+          meses: Math.min(
+            24,
+            Math.max(1, duracaoDoIntervalo(dados.inicio, dados.fim)),
+          ),
+          cadencia: dados.cadencia,
+        }}
         onFechar={() => setJanela(null)}
-        onSalvar={async (nomeDoModelo) => {
+        onSalvar={async ({ nome: nomeDoModelo, foco, publico }) => {
           const meses = Math.min(
             24,
             Math.max(1, duracaoDoIntervalo(dados.inicio, dados.fim)),
@@ -1605,8 +1657,8 @@ export function AssistenteDoPdi({
             nome: nomeDoModelo,
             descricao: dados.descricao.trim() || null,
             tituloSugerido: dados.titulo.trim() || null,
-            foco: dados.foco,
-            publico: null,
+            foco,
+            publico,
             duracaoMeses: meses,
             cadencia: dados.cadencia,
             plano: planoParaModelo(plano, dados.inicio, meses),
@@ -1854,24 +1906,42 @@ function ComoComecarNovoPdi({
 function SalvarComoModelo({
   aberto,
   nomeSugerido,
+  focoInicial,
+  resumo,
   onFechar,
   onSalvar,
 }: {
   readonly aberto: boolean;
   readonly nomeSugerido: string;
+  readonly focoInicial: FocoPdi | null;
+  /** O quadro-resumo do que vira modelo. */
+  readonly resumo: {
+    readonly pontos: number;
+    readonly entregaveis: number;
+    readonly meses: number;
+    readonly cadencia: CadenciaPdi;
+  };
   readonly onFechar: () => void;
-  readonly onSalvar: (nome: string) => Promise<void>;
+  readonly onSalvar: (m: {
+    nome: string;
+    foco: FocoPdi | null;
+    publico: string | null;
+  }) => Promise<void>;
 }) {
   const base = useId();
   const [nome, setNome] = useState(nomeSugerido);
+  const [foco, setFoco] = useState<FocoPdi | "">(focoInicial ?? "");
+  const [publico, setPublico] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   useEffect(() => {
     if (aberto) {
       setNome(nomeSugerido);
+      setFoco(focoInicial ?? "");
+      setPublico("");
       setErro(null);
     }
-  }, [aberto, nomeSugerido]);
+  }, [aberto, nomeSugerido, focoInicial]);
   const salvar = async () => {
     const t = nome.trim();
     if (!t) {
@@ -1882,7 +1952,11 @@ function SalvarComoModelo({
     setSalvando(true);
     setErro(null);
     try {
-      await onSalvar(t);
+      await onSalvar({
+        nome: t,
+        foco: foco || null,
+        publico: publico.trim() || null,
+      });
     } catch (e) {
       setErro(
         e instanceof ErroDoPdi && e.status === 403
@@ -1916,23 +1990,77 @@ function SalvarComoModelo({
         </FormActions>
       }
     >
-      <label htmlFor={`${base}-nome`} className="pdi-rotulo">
-        Nome do modelo
-      </label>
-      <input
-        id={`${base}-nome`}
-        className="pdi-campo"
-        value={nome}
-        maxLength={LIMITES.titulo}
-        aria-invalid={erro ? true : undefined}
-        aria-describedby={erro ? `${base}-erro` : undefined}
-        onChange={(e) => setNome(e.target.value)}
-      />
-      {erro ? (
-        <p id={`${base}-erro`} className="pdi-erro" role="alert">
-          {erro}
-        </p>
-      ) : null}
+      <div className="pdi-salvar-modelo">
+        <div className="pdi-campo-grupo">
+          <label htmlFor={`${base}-nome`} className="pdi-rotulo">
+            Nome do modelo
+          </label>
+          <input
+            id={`${base}-nome`}
+            className="pdi-campo"
+            value={nome}
+            maxLength={LIMITES.titulo}
+            aria-invalid={erro ? true : undefined}
+            aria-describedby={erro ? `${base}-erro` : undefined}
+            onChange={(e) => setNome(e.target.value)}
+          />
+          {erro ? (
+            <p id={`${base}-erro`} className="pdi-erro" role="alert">
+              {erro}
+            </p>
+          ) : null}
+        </div>
+        <div className="pdi-salvar-modelo__linha">
+          <div className="pdi-campo-grupo">
+            <span id={`${base}-foco`} className="pdi-rotulo">
+              Foco
+            </span>
+            <ListaDeEscolha
+              aria-labelledby={`${base}-foco`}
+              opcoes={[
+                { valor: "", rotulo: "Sem foco definido" },
+                ...FOCOS.map((f) => ({ valor: f, rotulo: ROTULO_DO_FOCO[f] })),
+              ]}
+              valor={foco}
+              direcao="abaixo"
+              onMudar={(v) => setFoco(v as FocoPdi | "")}
+            />
+          </div>
+          <div className="pdi-campo-grupo">
+            <label htmlFor={`${base}-publico`} className="pdi-rotulo">
+              Público <span className="pdi-opcional">opcional</span>
+            </label>
+            <input
+              id={`${base}-publico`}
+              className="pdi-campo"
+              value={publico}
+              maxLength={200}
+              placeholder="Ex.: analistas recém-promovidos"
+              onChange={(e) => setPublico(e.target.value)}
+            />
+          </div>
+        </div>
+        <dl
+          className="pdi-salvar-modelo__resumo"
+          role="region"
+          aria-label="Resumo do modelo"
+        >
+          <div>
+            <dt>Plano</dt>
+            <dd>
+              {`${plural(resumo.pontos, "ponto", "pontos")} · ${plural(resumo.entregaveis, "entregável", "entregáveis")}`}
+            </dd>
+          </div>
+          <div>
+            <dt>Duração</dt>
+            <dd>{plural(resumo.meses, "mês", "meses")}</dd>
+          </div>
+          <div>
+            <dt>Conversas</dt>
+            <dd>{ROTULO_DA_CADENCIA[resumo.cadencia]}</dd>
+          </div>
+        </dl>
+      </div>
     </Dialog>
   );
 }
@@ -1946,9 +2074,9 @@ function Revisao({
   nome,
   gestor,
   cargo,
+  cargoAtual,
   agenda,
   onEditar,
-  onSalvarComoModelo,
 }: {
   readonly pdi: PdiDetalhe | null;
   readonly dados: DadosDoFormulario;
@@ -1956,9 +2084,9 @@ function Revisao({
   readonly nome: string;
   readonly gestor: string | null;
   readonly cargo: string | null;
+  readonly cargoAtual: string | null;
   readonly agenda: Dia[] | null;
   readonly onEditar: (etapa: number) => void;
-  readonly onSalvarComoModelo: () => void;
 }) {
   const numeros = numeracao(plano);
   const comPontos = plano.filter((c) => c.pontos.length > 0);
@@ -1980,10 +2108,12 @@ function Revisao({
           <span className="pdi-revisao__textos">
             <span className="pdi-revisao__titulo">
               {dados.titulo || "PDI sem título"}
+              <SeloDoEstado estado="rascunho" />
             </span>
-            <span className="pdi-revisao__apoio">{nome}</span>
+            <span className="pdi-revisao__apoio">
+              {cargoAtual ? `${nome} · ${cargoAtual}` : nome}
+            </span>
           </span>
-          <SeloDoEstado estado="rascunho" />
           <button
             type="button"
             className="pdi-link"
@@ -2149,21 +2279,6 @@ function Revisao({
           {pdi?.alertas.semPontos ? " Inclua os pontos antes de ativar." : ""}
         </p>
       </section>
-      {totalDePontos(plano) > 0 ? (
-        <div className="pdi-revisao__modelo">
-          <span className="pdi-ajuda">
-            Vai usar este plano de novo? Guarde como modelo da empresa.
-          </span>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onSalvarComoModelo}
-          >
-            <IconeModelo tamanho={16} />
-            Salvar como modelo
-          </Button>
-        </div>
-      ) : null}
     </div>
   );
 }

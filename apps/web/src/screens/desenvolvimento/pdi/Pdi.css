@@ -3271,3 +3271,42 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
   max-width: 18rem;
   white-space: normal;
 }
+
+/* P1-12/P2-12 — janela "Salvar como modelo": foco, público e resumo. */
+.pdi-salvar-modelo {
+  display: grid;
+  gap: var(--space-md);
+}
+.pdi-salvar-modelo__linha {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-sm);
+}
+.pdi-salvar-modelo__resumo {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-sm);
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border: var(--borda-espessura) solid var(--divisor-cor);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+}
+.pdi-salvar-modelo__resumo dt {
+  color: var(--color-ink-subtle);
+  font-size: var(--text-caption);
+}
+.pdi-salvar-modelo__resumo dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+}
+
+/* P2-12 — etapa 1: a coluna dos campos mais larga (as pílulas do foco não
+   quebram em 3 linhas). */
+@media (min-width: 641px) {
+  .pdi-assistente .cadastro-etapas__linha-cadastro {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    column-gap: 2rem;
+  }
+}

@@ -90,6 +90,10 @@ export interface CadastroEmEtapasProps {
   readonly resumoDoRodape?: ReactNode;
   /** T216 — o rótulo do botão de avançar ("Próximo: Participantes"). */
   readonly rotuloDoProximo?: string;
+  /** Ações à esquerda, ao lado do "% concluído" (ex.: Salvar rascunho). */
+  readonly acoesDoProgresso?: ReactNode;
+  /** Mostra "Cancelar" também depois da 1ª etapa, antes de "Voltar". */
+  readonly cancelarEmTodaEtapa?: boolean;
   readonly children?: ReactNode;
 }
 
@@ -120,6 +124,8 @@ export function CadastroEmEtapas({
   principalDesabilitado = false,
   resumoDoRodape,
   rotuloDoProximo,
+  acoesDoProgresso,
+  cancelarEmTodaEtapa = false,
   children,
 }: CadastroEmEtapasProps) {
   const base = useId();
@@ -294,6 +300,17 @@ export function CadastroEmEtapas({
               <p id={idProgresso} className="cadastro-etapas__progresso-texto">
                 {progresso}% concluído
               </p>
+              {acoesDoProgresso ? (
+                <span className="cadastro-etapas__progresso-acoes">
+                  {acoesDoProgresso}
+                </span>
+              ) : null}
+            </div>
+          ) : acoesDoProgresso ? (
+            <div className="cadastro-etapas__progresso">
+              <span className="cadastro-etapas__progresso-acoes">
+                {acoesDoProgresso}
+              </span>
             </div>
           ) : null}
           <div
@@ -313,14 +330,26 @@ export function CadastroEmEtapas({
                 Cancelar
               </Button>
             ) : (
-              <Button
-                type="button"
-                variant="subtle"
-                onClick={() => onIrParaEtapa(atual - 1)}
-                disabled={ocupado}
-              >
-                Voltar
-              </Button>
+              <>
+                {cancelarEmTodaEtapa ? (
+                  <Button
+                    type="button"
+                    variant="subtle"
+                    onClick={onVoltarDaPagina}
+                    disabled={ocupado}
+                  >
+                    Cancelar
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant={cancelarEmTodaEtapa ? "secondary" : "subtle"}
+                  onClick={() => onIrParaEtapa(atual - 1)}
+                  disabled={ocupado}
+                >
+                  Voltar
+                </Button>
+              </>
             )}
             {resumoDoRodape ? (
               <span className="cadastro-etapas__rodape-resumo">

@@ -229,6 +229,8 @@ export interface LembretesDoPdi {
 /** O detalhe: o resumo, com `conversas` trocado pela lista de conversas. */
 export interface PdiDetalhe extends Omit<ResumoDoPdi, "conversas"> {
   readonly descricao: string | null;
+  /** P2-12: o cargo atual da pessoa (lotação vigente). */
+  readonly cargoAtual?: Ref | null;
   readonly primeiraConversa: Dia | null;
   readonly lembretes: LembretesDoPdi;
   readonly pdiAnteriorId: string | null;
@@ -275,6 +277,8 @@ export interface PdisDoColaborador {
     readonly nome: string;
     readonly primeiroNome: string;
     readonly ativo: boolean;
+    /** P2-12: o cargo atual (lotação vigente), quando há. */
+    readonly cargo?: { readonly id: string; readonly nome: string } | null;
   };
   readonly atual:
     | (ResumoDoPdi & {
