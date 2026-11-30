@@ -168,7 +168,9 @@ export function PaginaDoModelo({
             </StatusBadge>
           </h1>
           <p className="desenvolvimento__subtitulo">
-            {modelo.publico ? `Para ${modelo.publico}` : "Para qualquer pessoa"}
+            {modelo.publico
+              ? `Para ${modelo.publico.charAt(0).toLocaleLowerCase("pt-BR")}${modelo.publico.slice(1)}`
+              : "Para qualquer pessoa"}
           </p>
         </div>
         {podeEditar ? (
@@ -205,7 +207,9 @@ export function PaginaDoModelo({
               </Button>
             ) : (
               <Button
-                onClick={() => onNavegar({ tela: "editarModelo", id: modelo.id })}
+                onClick={() =>
+                  onNavegar({ tela: "editarModelo", id: modelo.id })
+                }
               >
                 <IconeEditar tamanho={16} />
                 Editar modelo
@@ -213,7 +217,9 @@ export function PaginaDoModelo({
             )}
             <Button
               variant="primary"
-              onClick={() => onNavegar({ tela: "novoPdi", modeloId: modelo.id })}
+              onClick={() =>
+                onNavegar({ tela: "novoPdi", modeloId: modelo.id })
+              }
             >
               Usar em um PDI
             </Button>
@@ -293,7 +299,9 @@ export function PaginaDoModelo({
             <dl className="desenvolvimento__caixa desenvolvimento__dados">
               <div>
                 <dt>Foco</dt>
-                <dd>{modelo.foco ? ROTULO_DO_FOCO[modelo.foco] : "Qualquer foco"}</dd>
+                <dd>
+                  {modelo.foco ? ROTULO_DO_FOCO[modelo.foco] : "Qualquer foco"}
+                </dd>
               </div>
               <div>
                 <dt>Público</dt>
@@ -356,8 +364,7 @@ export function PaginaDoModelo({
             </div>
             {doSistema ? (
               <p className="desenvolvimento__suave">
-                Para mudar, duplique para a empresa: a cópia vira um modelo
-                seu.
+                Para mudar, duplique para a empresa: a cópia vira um modelo seu.
               </p>
             ) : null}
           </aside>
@@ -384,7 +391,9 @@ export function PaginaDoModelo({
                 aria-label={c.nome}
               >
                 <div className="desenvolvimento__categoria-topo">
-                  <h3 className="desenvolvimento__categoria-titulo">{c.nome}</h3>
+                  <h3 className="desenvolvimento__categoria-titulo">
+                    {c.nome}
+                  </h3>
                   <span className="desenvolvimento__suave">
                     {`${plural(c.pontos.length, "ponto", "pontos")} · ${plural(
                       c.pontos.reduce((s, p) => s + p.entregaveis.length, 0),
@@ -455,7 +464,10 @@ export function PaginaDoModelo({
               description="Os PDIs criados a partir deste modelo aparecem aqui."
             />
           ) : (
-            <ul className="desenvolvimento__usos" aria-label="PDIs criados com o modelo">
+            <ul
+              className="desenvolvimento__usos"
+              aria-label="PDIs criados com o modelo"
+            >
               {modelo.usadoEm.map((u) => (
                 <li key={u.pdiId}>
                   <button

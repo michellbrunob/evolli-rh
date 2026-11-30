@@ -349,19 +349,19 @@
 }
 
 .desenvolvimento__col-pessoa {
-  width: 24%;
+  width: 22%;
 }
 .desenvolvimento__col-pdi {
-  width: 26%;
+  width: 24%;
 }
 .desenvolvimento__col-progresso {
   width: 16%;
 }
 .desenvolvimento__col-gestor {
-  width: 14%;
+  width: 13%;
 }
 .desenvolvimento__col-status {
-  width: 15%;
+  width: 19%;
 }
 .desenvolvimento__col-acoes {
   width: 3.5rem;
@@ -813,6 +813,11 @@
   gap: var(--space-xs);
 }
 
+.desenvolvimento__caixa-topo > div {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
 .desenvolvimento__caixa-titulo {
   margin: 0;
   color: var(--color-ink);
@@ -1106,7 +1111,9 @@
   transition: transform var(--movimento-curto) ease;
 }
 
-.desenvolvimento__acordeao-titulo button[aria-expanded="true"] .desenvolvimento__acordeao-seta {
+.desenvolvimento__acordeao-titulo
+  button[aria-expanded="true"]
+  .desenvolvimento__acordeao-seta {
   transform: none;
 }
 

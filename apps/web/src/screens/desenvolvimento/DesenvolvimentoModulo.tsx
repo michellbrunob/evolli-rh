@@ -7,6 +7,10 @@
  */
 import { useEffect } from "react";
 import { Button } from "../../ui";
+import {
+  useTrilhaComplementar,
+  type NivelDaTrilha,
+} from "../../app/trilhaComplementar";
 import { GarantirAvisos } from "../pesquisas/avisos";
 import { voltarAoTopo } from "../pesquisas/voltarAoTopo";
 import { DESENVOLVIMENTO_TITULO_ID, ListaDePdis } from "./ListaDePdis";
@@ -42,6 +46,10 @@ export function DesenvolvimentoModulo({
     opcoes?: OpcoesDaNavegacaoDeDesenvolvimento,
   ) => void;
 }) {
+  // A trilha ganha o nível da tela ("Modelos", "Novo modelo"...).
+  useTrilhaComplementar(niveisDaTrilha(rota, onNavegar), () =>
+    onNavegar({ tela: "lista" }),
+  );
   // Trocar de tela leva ao topo (as telas são longas).
   const chave = JSON.stringify(rota);
   useEffect(() => {
@@ -75,6 +83,34 @@ export function DesenvolvimentoModulo({
       />
     </GarantirAvisos>
   );
+}
+
+/** Os níveis da trilha depois de "Desenvolvimento", por tela. */
+export function niveisDaTrilha(
+  rota: RotaDeDesenvolvimento,
+  onNavegar: (rota: RotaDeDesenvolvimento) => void,
+): readonly NivelDaTrilha[] | null {
+  const modelos: NivelDaTrilha = {
+    rotulo: "Modelos",
+    onSelecionar: () => onNavegar({ tela: "modelos", origem: "sistema" }),
+  };
+  switch (rota.tela) {
+    case "lista":
+      return null;
+    case "modelos":
+      return [{ rotulo: "Modelos" }];
+    case "modelo":
+      return [modelos, { rotulo: "Modelo de PDI" }];
+    case "novoModelo":
+      return [modelos, { rotulo: "Novo modelo" }];
+    case "editarModelo":
+      return [modelos, { rotulo: "Editar modelo" }];
+    case "novoPdi":
+    case "rascunho":
+      return [{ rotulo: "Novo PDI" }];
+    case "pdi":
+      return [{ rotulo: "PDI" }];
+  }
 }
 
 function Tela({

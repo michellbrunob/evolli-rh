@@ -4,7 +4,13 @@
  * e o módulo que liga as telas pela rota. Servidor simulado; dados
  * sintéticos.
  */
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/colaboradoresClient";
 import {
@@ -14,7 +20,7 @@ import {
   MODELO_SISTEMA,
   servicoFalso,
 } from "./dadosDeTeste";
-import { DesenvolvimentoModulo } from "./DesenvolvimentoModulo";
+import { DesenvolvimentoModulo, niveisDaTrilha } from "./DesenvolvimentoModulo";
 import { EditorDeModelo } from "./EditorDeModelo";
 import { ModelosDePdi } from "./ModelosDePdi";
 import { PaginaDoModelo } from "./PaginaDoModelo";
@@ -57,11 +63,14 @@ describe("galeria de modelos", () => {
     expect(cartoes[0]).toHaveTextContent("FocoNovo no cargo");
     expect(cartoes[0]).toHaveTextContent("PúblicoQualquer cargo");
     expect(cartoes[0]).toHaveTextContent("Duração3 meses · conversas mensais");
-    expect(cartoes[0]).toHaveTextContent("3 categorias · 4 pontos · 9 entregáveis");
+    expect(cartoes[0]).toHaveTextContent(
+      "3 categorias · 4 pontos · 9 entregáveis",
+    );
     expect(cartoes[0]).toHaveTextContent("Usado em 1 PDI");
-    expect(
-      screen.getByRole("tab", { name: /Do sistema/ }),
-    ).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /Do sistema/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     expect(screen.getByRole("tab", { name: /Do sistema/ })).toHaveTextContent(
       "1",
     );
@@ -69,7 +78,9 @@ describe("galeria de modelos", () => {
       "1",
     );
     expect(
-      screen.getByText("Para mudar um modelo do sistema, duplique para a empresa."),
+      screen.getByText(
+        "Para mudar um modelo do sistema, duplique para a empresa.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -78,11 +89,9 @@ describe("galeria de modelos", () => {
     await screen.findByRole("list", { name: "Modelos" });
     abrirMenu(`Ações do modelo ${MODELO_SISTEMA.nome}`);
     await waitFor(() =>
-      expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
-        "Abrir página do modelo",
-        "Usar em um PDI",
-        "Duplicar para a empresa",
-      ]),
+      expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(
+        ["Abrir página do modelo", "Usar em um PDI", "Duplicar para a empresa"],
+      ),
     );
     fireEvent.click(
       screen.getByRole("menuitem", { name: "Duplicar para a empresa" }),
@@ -103,13 +112,15 @@ describe("galeria de modelos", () => {
     await screen.findByRole("list", { name: "Modelos" });
     abrirMenu(`Ações do modelo ${MODELO_EMPRESA.nome}`);
     await waitFor(() =>
-      expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
-        "Abrir página do modelo",
-        "Usar em um PDI",
-        "Editar modelo",
-        "Duplicar",
-        "Arquivar modelo",
-      ]),
+      expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(
+        [
+          "Abrir página do modelo",
+          "Usar em um PDI",
+          "Editar modelo",
+          "Duplicar",
+          "Arquivar modelo",
+        ],
+      ),
     );
     fireEvent.click(screen.getByRole("menuitem", { name: "Usar em um PDI" }));
     expect(onNavegar).toHaveBeenLastCalledWith({
@@ -123,7 +134,9 @@ describe("galeria de modelos", () => {
     const janela = await screen.findByRole("dialog", {
       name: "Arquivar modelo?",
     });
-    expect(janela).toHaveTextContent("Os PDIs criados com ele continuam iguais.");
+    expect(janela).toHaveTextContent(
+      "Os PDIs criados com ele continuam iguais.",
+    );
     const antes = vi.mocked(servico.listarModelos).mock.calls.length;
     fireEvent.click(
       within(janela).getByRole("button", { name: "Arquivar modelo" }),
@@ -132,9 +145,9 @@ describe("galeria de modelos", () => {
       expect(servico.arquivarModelo).toHaveBeenCalledWith(MODELO_EMPRESA.id),
     );
     await waitFor(() =>
-      expect(vi.mocked(servico.listarModelos).mock.calls.length).toBeGreaterThan(
-        antes,
-      ),
+      expect(
+        vi.mocked(servico.listarModelos).mock.calls.length,
+      ).toBeGreaterThan(antes),
     );
   });
 
@@ -146,9 +159,9 @@ describe("galeria de modelos", () => {
     ).not.toBeInTheDocument();
     abrirMenu(`Ações do modelo ${MODELO_EMPRESA.nome}`);
     await waitFor(() =>
-      expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
-        "Abrir página do modelo",
-      ]),
+      expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(
+        ["Abrir página do modelo"],
+      ),
     );
   });
 
@@ -197,7 +210,9 @@ describe("galeria de modelos", () => {
       "Não foi possível carregar os modelos.",
     );
     fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
-    expect(await screen.findByRole("list", { name: "Modelos" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("list", { name: "Modelos" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -218,7 +233,10 @@ describe("página do modelo", () => {
   it("do sistema: só leitura, plano com prazos relativos e pesos", async () => {
     const { onNavegar } = montar(MODELO_SISTEMA.id);
     expect(
-      await screen.findByRole("heading", { level: 1, name: /Integração em novo cargo/ }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: /Integração em novo cargo/,
+      }),
     ).toHaveTextContent("Modelo do sistema");
     expect(screen.getByText("só leitura")).toBeInTheDocument();
     expect(
@@ -248,7 +266,9 @@ describe("página do modelo", () => {
 
   it("da empresa: Editar modelo e Arquivar pelo menu", async () => {
     const { servico, onNavegar } = montar(MODELO_EMPRESA.id);
-    fireEvent.click(await screen.findByRole("button", { name: "Editar modelo" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Editar modelo" }),
+    );
     expect(onNavegar).toHaveBeenLastCalledWith({
       tela: "editarModelo",
       id: MODELO_EMPRESA.id,
@@ -311,7 +331,9 @@ describe("editor de modelo", () => {
   it("novo: nome obrigatório e pelo menos um ponto, sem chamar o servidor", async () => {
     const { servico } = montar();
     fireEvent.click(screen.getByRole("button", { name: "Salvar modelo" }));
-    expect(await screen.findByText("Informe o nome do modelo.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Informe o nome do modelo."),
+    ).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Nome" })).toHaveFocus();
     fireEvent.change(screen.getByRole("textbox", { name: "Nome" }), {
       target: { value: "Modelo teste" },
@@ -329,7 +351,9 @@ describe("editor de modelo", () => {
     expect(within(form).getByRole("textbox", { name: "Título" })).toHaveFocus();
     fireEvent.click(within(form).getByRole("button", { name: "Salvar ponto" }));
     expect(form).toHaveTextContent("Informe o título do ponto.");
-    expect(form).toHaveTextContent("Escolha até quando o ponto deve ser feito.");
+    expect(form).toHaveTextContent(
+      "Escolha até quando o ponto deve ser feito.",
+    );
     expect(form).toHaveTextContent("3 campos precisam de atenção");
     fireEvent.click(
       within(form).getByRole("button", { name: "Adicionar entregável" }),
@@ -367,13 +391,17 @@ describe("editor de modelo", () => {
       target: { value: "Modelo teste" },
     });
     fireEvent.click(screen.getByRole("radio", { name: "Bimestral" }));
-    expect(screen.getByText("Bimestral: 3 conversas em 6 meses")).toBeInTheDocument();
+    expect(
+      screen.getByText("Bimestral: 3 conversas em 6 meses"),
+    ).toBeInTheDocument();
     const form = await adicionarPonto("Habilidades técnicas");
     fireEvent.change(within(form).getByRole("textbox", { name: "Título" }), {
       target: { value: "Curso de planilhas" },
     });
     fireEvent.click(within(form).getByRole("combobox", { name: "Prazo" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Até o 2º mês" }));
+    fireEvent.click(
+      await screen.findByRole("option", { name: "Até o 2º mês" }),
+    );
     fireEvent.change(
       within(form).getByRole("textbox", { name: "Título do entregável 1" }),
       { target: { value: "Certificado" } },
@@ -479,11 +507,15 @@ describe("editor de modelo", () => {
       servicoFalso({ obterModelo: vi.fn(async () => detalhe) }),
     );
     await screen.findByRole("article", { name: "Ponto 2: Segundo ponto" });
-    fireEvent.click(screen.getByRole("button", { name: "Subir Segundo ponto" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Subir Segundo ponto" }),
+    );
     expect(
       screen.getByRole("article", { name: "Ponto 1: Segundo ponto" }),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Editar Segundo ponto" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Editar Segundo ponto" }),
+    );
     const form = screen.getByRole("group", { name: "Editar ponto" });
     fireEvent.change(within(form).getByRole("textbox", { name: "Título" }), {
       target: { value: "Ponto renomeado" },
@@ -511,7 +543,9 @@ describe("editor de modelo", () => {
       key: "Escape",
     });
     expect(
-      screen.queryByRole("group", { name: "Novo ponto em Habilidades técnicas" }),
+      screen.queryByRole("group", {
+        name: "Novo ponto em Habilidades técnicas",
+      }),
     ).not.toBeInTheDocument();
   });
 
@@ -564,7 +598,9 @@ describe("módulo Desenvolvimento", () => {
 
   it("lista, modelos, página e editor pela rota", async () => {
     montar({ tela: "lista" });
-    expect(await screen.findByRole("table", { name: "PDIs" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("table", { name: "PDIs" }),
+    ).toBeInTheDocument();
   });
 
   it("modelos pela rota", async () => {
@@ -606,5 +642,34 @@ describe("módulo Desenvolvimento", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Escolha uma empresa ativa",
     );
+  });
+});
+
+describe("trilha do módulo", () => {
+  it("cada tela acrescenta o próprio nível; Modelos volta à galeria", () => {
+    const onNavegar = vi.fn();
+    expect(niveisDaTrilha({ tela: "lista" }, onNavegar)).toBeNull();
+    expect(
+      niveisDaTrilha({ tela: "modelos", origem: "empresa" }, onNavegar)?.map(
+        (n) => n.rotulo,
+      ),
+    ).toEqual(["Modelos"]);
+    const novo = niveisDaTrilha({ tela: "novoModelo" }, onNavegar)!;
+    expect(novo.map((n) => n.rotulo)).toEqual(["Modelos", "Novo modelo"]);
+    novo[0]!.onSelecionar!();
+    expect(onNavegar).toHaveBeenLastCalledWith({
+      tela: "modelos",
+      origem: "sistema",
+    });
+    expect(
+      niveisDaTrilha({ tela: "editarModelo", id: "m" }, onNavegar)?.map(
+        (n) => n.rotulo,
+      ),
+    ).toEqual(["Modelos", "Editar modelo"]);
+    expect(
+      niveisDaTrilha({ tela: "rascunho", id: "p" }, onNavegar)?.map(
+        (n) => n.rotulo,
+      ),
+    ).toEqual(["Novo PDI"]);
   });
 });
