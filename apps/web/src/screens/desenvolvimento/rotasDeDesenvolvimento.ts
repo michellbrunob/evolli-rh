@@ -34,6 +34,8 @@ export type RotaDeDesenvolvimento =
 export const ROTA_DA_LISTA_DE_PDIS: RotaDeDesenvolvimento = { tela: "lista" };
 
 const PREFIXO = "#/desenvolvimento";
+const PREFIXO_COM_BARRA = "#/desenvolvimento/";
+const PREFIXO_COM_BUSCA = "#/desenvolvimento?";
 
 const parte = (t: string) => {
   try {
@@ -49,8 +51,8 @@ export function rotaDeDesenvolvimentoDoFragmento(
 ): RotaDeDesenvolvimento | null {
   if (
     fragmento !== PREFIXO &&
-    !fragmento.startsWith(`${PREFIXO}/`) &&
-    !fragmento.startsWith(`${PREFIXO}?`)
+    !fragmento.startsWith(PREFIXO_COM_BARRA) &&
+    !fragmento.startsWith(PREFIXO_COM_BUSCA)
   )
     return null;
   const [caminho = "", busca = ""] = fragmento.slice(PREFIXO.length).split("?");

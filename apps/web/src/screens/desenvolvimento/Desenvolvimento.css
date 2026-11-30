@@ -127,6 +127,9 @@
 }
 
 .desenvolvimento__indicador-rotulo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
   color: var(--color-ink-muted);
   font-size: var(--text-caption);
   font-weight: var(--weight-medium);
@@ -138,6 +141,18 @@
   font-weight: var(--weight-strong);
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
+}
+
+.desenvolvimento__indicador-sufixo {
+  margin-left: var(--space-xxs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+}
+
+.desenvolvimento__barra-progresso--indicador {
+  flex: none;
+  max-width: 8rem;
 }
 
 .desenvolvimento__indicador-valor[data-alerta] {
@@ -219,10 +234,6 @@
   min-width: 12rem;
 }
 
-.desenvolvimento__filtro {
-  position: relative;
-}
-
 .desenvolvimento__contagem {
   display: inline-grid;
   place-items: center;
@@ -236,19 +247,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-.desenvolvimento__popover {
-  position: absolute;
-  top: calc(100% + var(--space-xxs));
-  left: 0;
-  z-index: 20;
+.desenvolvimento__filtros-gaveta {
   display: grid;
-  gap: var(--space-sm);
-  width: min(20rem, calc(100vw - 2 * var(--space-md)));
-  padding: var(--space-md);
-  border: 1px solid var(--divisor-cor-forte);
-  border-radius: var(--radius-md);
-  background: var(--surface-canvas);
-  box-shadow: var(--sombra-flutuante);
+  gap: var(--space-lg);
 }
 
 .desenvolvimento__grupo-filtro {

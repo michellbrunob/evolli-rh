@@ -5,7 +5,7 @@
  * categoria), a ordenação e as ações de cada linha conforme `acoes` (o
  * servidor decide o que o ator pode fazer agora).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { EmptyState, FormActions, StatusBadge } from "../../components";
 import {
   Button,
@@ -16,11 +16,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   ListaDeEscolha,
+  Sheet,
 } from "../../ui";
 import {
   IconeAbrir,
   IconeArquivar,
+  IconeAviso,
   IconeBuscar,
+  IconeComentario,
   IconeCopiar,
   IconeEditar,
   IconeFiltrar,
@@ -110,8 +113,21 @@ function quantosFiltros(f: Filtros): number {
 function iniciais(nome: string): string {
   const partes = nome.trim().split(/\s+/).filter(Boolean);
   const primeira = partes[0]?.[0] ?? "";
-  const ultima = partes.length > 1 ? (partes[partes.length - 1]?.[0] ?? "") : "";
+  const ultima =
+    partes.length > 1 ? (partes[partes.length - 1]?.[0] ?? "") : "";
   return `${primeira}${ultima}`.toLocaleUpperCase("pt-BR");
+}
+
+/** "Mostrando 21–40 de 45 PDIs" (a faixa da página atual). */
+export function textoDaContagem(
+  pagina: number,
+  naPagina: number,
+  total: number,
+): string {
+  if (total === 0 || naPagina === 0) return plural(total, "PDI", "PDIs");
+  const primeiro = (pagina - 1) * TAMANHO_DA_PAGINA_DE_PDIS + 1;
+  const ultimo = primeiro + naPagina - 1;
+  return `Mostrando ${primeiro}–${ultimo} de ${plural(total, "PDI", "PDIs")}`;
 }
 
 /** A rota que a linha abre: o rascunho volta ao assistente. */
@@ -190,9 +206,7 @@ export function ListaDePdis({
   }, [servico, versao, buscaAplicada, status, filtros, ordenar, pagina]);
 
   const nenhumFiltro =
-    status === "todos" &&
-    buscaAplicada === "" &&
-    quantosFiltros(filtros) === 0;
+    status === "todos" && buscaAplicada === "" && quantosFiltros(filtros) === 0;
   const semNenhum =
     dados !== null &&
     nenhumFiltro &&
@@ -227,7 +241,9 @@ export function ListaDePdis({
           </p>
         </div>
         <div className="desenvolvimento__acoes-topo">
-          <Button onClick={() => onNavegar({ tela: "modelos", origem: "sistema" })}>
+          <Button
+            onClick={() => onNavegar({ tela: "modelos", origem: "sistema" })}
+          >
             <IconeModelo tamanho={16} />
             Modelos
           </Button>
@@ -272,6 +288,7 @@ export function ListaDePdis({
             <PainelDeFiltros
               servico={servico}
               filtros={filtros}
+              total={dados.total}
               onMudar={(f) => {
                 setFiltros(f);
                 setPagina(1);
@@ -330,10 +347,7 @@ export function ListaDePdis({
             aria-busy={carregando}
             {...(carregando ? { "data-carregando": "" } : {})}
           >
-            <table
-              className="desenvolvimento__tabela"
-              aria-label="PDIs"
-            >
+            <table className="desenvolvimento__tabela" aria-label="PDIs">
               <colgroup>
                 <col className="desenvolvimento__col-pessoa" />
                 <col className="desenvolvimento__col-pdi" />
@@ -364,7 +378,9 @@ export function ListaDePdis({
                         title="Nenhum PDI encontrado"
                         description="Tente outra busca ou limpe os filtros para ver todos os PDIs."
                         action={
-                          <Button onClick={limparFiltros}>Limpar filtros</Button>
+                          <Button onClick={limparFiltros}>
+                            Limpar filtros
+                          </Button>
                         }
                       />
                     </td>
@@ -385,7 +401,9 @@ export function ListaDePdis({
               </tbody>
             </table>
             <div className="desenvolvimento__tabela-rodape">
-              <span>{plural(dados.total, "PDI", "PDIs")}</span>
+              <span>
+                {textoDaContagem(pagina, dados.itens.length, dados.total)}
+              </span>
               <PaginacaoSimples
                 rotulo="Páginas de PDIs"
                 pagina={pagina}
@@ -486,20 +504,29 @@ function IndicadoresDosPdis({
     <section className="desenvolvimento__indicadores" aria-label="Indicadores">
       <div className="desenvolvimento__indicador">
         <span className="desenvolvimento__indicador-rotulo">
+          <IconeModelo tamanho={16} />
           PDIs em andamento
         </span>
-        <span className="desenvolvimento__indicador-valor">{i.emAndamento}</span>
+        <span className="desenvolvimento__indicador-valor">
+          {i.emAndamento}
+          <span className="desenvolvimento__indicador-sufixo">
+            {`de ${plural(i.ativos, "ativo", "ativos")}`}
+          </span>
+        </span>
         <span className="desenvolvimento__suave">
-          {`${plural(i.ativos, "pessoa ativa", "pessoas ativas")} · ${i.percentualDoTime}% do time com PDI`}
+          {`${i.percentualDoTime}% do time tem um PDI em andamento`}
         </span>
       </div>
       <div className="desenvolvimento__indicador">
-        <span className="desenvolvimento__indicador-rotulo">Progresso médio</span>
+        <span className="desenvolvimento__indicador-rotulo">
+          <IconeMediaGeral tamanho={16} />
+          Progresso médio
+        </span>
         <span className="desenvolvimento__indicador-valor">
           {`${i.progressoMedio}%`}
         </span>
         <span
-          className="desenvolvimento__barra-progresso"
+          className="desenvolvimento__barra-progresso desenvolvimento__barra-progresso--indicador"
           role="progressbar"
           aria-label="Progresso médio dos PDIs em andamento"
           aria-valuemin={0}
@@ -508,9 +535,17 @@ function IndicadoresDosPdis({
         >
           <span style={{ width: `${i.progressoMedio}%` }} />
         </span>
+        {i.emAndamento === 0 ? (
+          <span className="desenvolvimento__suave">
+            Nenhum PDI em andamento
+          </span>
+        ) : null}
       </div>
       <div className="desenvolvimento__indicador">
-        <span className="desenvolvimento__indicador-rotulo">Pontos vencidos</span>
+        <span className="desenvolvimento__indicador-rotulo">
+          <IconeAviso tamanho={16} />
+          Pontos vencidos
+        </span>
         <span
           className="desenvolvimento__indicador-valor"
           {...(i.pontosVencidos > 0 ? { "data-alerta": "" } : {})}
@@ -518,11 +553,12 @@ function IndicadoresDosPdis({
           {i.pontosVencidos}
         </span>
         <span className="desenvolvimento__suave">
-          Prazo passou sem todas as entregas
+          Passaram do prazo sem todas as entregas
         </span>
       </div>
       <div className="desenvolvimento__indicador">
         <span className="desenvolvimento__indicador-rotulo">
+          <IconeComentario tamanho={16} />
           Sem acompanhamento
         </span>
         <span
@@ -530,9 +566,12 @@ function IndicadoresDosPdis({
           {...(i.semAcompanhamento > 0 ? { "data-alerta": "" } : {})}
         >
           {i.semAcompanhamento}
+          <span className="desenvolvimento__indicador-sufixo">
+            {i.semAcompanhamento === 1 ? "PDI" : "PDIs"}
+          </span>
         </span>
         <span className="desenvolvimento__suave">
-          Conversa prevista há mais de 7 dias sem registro
+          A conversa prevista passou há mais de 7 dias sem registro
         </span>
       </div>
     </section>
@@ -773,7 +812,9 @@ function LinhaDoPdi({
                 }
                 onSelect={onAbrir}
               >
-                {item.estado === "rascunho" ? "Continuar rascunho" : "Abrir PDI"}
+                {item.estado === "rascunho"
+                  ? "Continuar rascunho"
+                  : "Abrir PDI"}
               </DropdownMenuItem>
               {podeCriar ? (
                 <DropdownMenuItem
@@ -812,10 +853,13 @@ function LinhaDoPdi({
 function PainelDeFiltros({
   servico,
   filtros,
+  total,
   onMudar,
 }: {
   readonly servico: ServicoDeDesenvolvimento;
   readonly filtros: Filtros;
+  /** Quantos PDIs a lista mostra com os filtros de agora. */
+  readonly total: number;
   readonly onMudar: (f: Filtros) => void;
 }) {
   const [aberto, setAberto] = useState(false);
@@ -825,20 +869,6 @@ function PainelDeFiltros({
   const [departamentos, setDepartamentos] = useState<
     readonly OpcaoSimples[] | null
   >(null);
-  const raiz = useRef<HTMLDivElement>(null);
-  const botao = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e: Event) => {
-      const alvo = e.target as Node;
-      // A lista de escolha abre fora do painel? Não: abre dentro dele.
-      if (!raiz.current?.contains(alvo)) setAberto(false);
-    };
-    document.addEventListener("pointerdown", fora, true);
-    return () => document.removeEventListener("pointerdown", fora, true);
-  }, [aberto]);
-
   // As opções carregam na primeira abertura (uma vez).
   useEffect(() => {
     if (!aberto) return;
@@ -897,22 +927,8 @@ function PainelDeFiltros({
   ];
 
   return (
-    <div
-      className="desenvolvimento__filtro"
-      ref={raiz}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && aberto && !e.defaultPrevented) {
-          setAberto(false);
-          botao.current?.focus();
-        }
-      }}
-    >
-      <Button
-        ref={botao}
-        aria-expanded={aberto}
-        aria-controls="desenvolvimento-filtros"
-        onClick={() => setAberto((a) => !a)}
-      >
+    <>
+      <Button aria-haspopup="dialog" onClick={() => setAberto(true)}>
         <IconeFiltrar tamanho={16} />
         Filtrar
         {n > 0 ? (
@@ -924,15 +940,33 @@ function PainelDeFiltros({
           </span>
         ) : null}
       </Button>
-      {aberto ? (
+      <Sheet
+        aberto={aberto}
+        titulo="Filtros"
+        subtitulo={`${plural(total, "PDI", "PDIs")} com estes filtros`}
+        onFechar={() => setAberto(false)}
+        acaoDoCabecalho={
+          n > 0 ? (
+            <Button variant="subtle" onClick={() => onMudar(SEM_FILTROS)}>
+              Limpar tudo
+            </Button>
+          ) : undefined
+        }
+        rodape={
+          <FormActions>
+            <Button variant="primary" onClick={() => setAberto(false)}>
+              {`Ver ${plural(total, "PDI", "PDIs")}`}
+            </Button>
+          </FormActions>
+        }
+      >
         <div
-          id="desenvolvimento-filtros"
-          className="desenvolvimento__popover"
+          className="desenvolvimento__filtros-gaveta"
           role="group"
           aria-label="Filtros dos PDIs"
         >
           <fieldset className="desenvolvimento__grupo-filtro">
-            <legend>Alertas</legend>
+            <legend>Alertas (só PDIs em andamento)</legend>
             {ALERTAS.map((a) => (
               <label key={a.valor} className="desenvolvimento__marcacao">
                 <input
@@ -972,7 +1006,9 @@ function PainelDeFiltros({
             />
           </div>
           <div className="desenvolvimento__grupo-filtro">
-            <span id="desenvolvimento-filtro-categoria">Categoria</span>
+            <span id="desenvolvimento-filtro-categoria">
+              Categoria do plano
+            </span>
             <ListaDeEscolha
               aria-labelledby="desenvolvimento-filtro-categoria"
               opcoes={opcoesDeCategoria}
@@ -981,14 +1017,9 @@ function PainelDeFiltros({
               onMudar={(v) => onMudar({ ...filtros, categoria: v })}
             />
           </div>
-          {n > 0 ? (
-            <Button variant="subtle" onClick={() => onMudar(SEM_FILTROS)}>
-              Limpar filtros
-            </Button>
-          ) : null}
         </div>
-      ) : null}
-    </div>
+      </Sheet>
+    </>
   );
 }
 
@@ -1278,6 +1309,10 @@ export function mensagemDaFalha(
     return "Este PDI não está mais disponível. Atualize a lista.";
   if (e?.status === 403) return "Você não tem permissão para esta ação.";
   const verbo =
-    acao === "arquivar" ? "arquivar" : acao === "excluir" ? "excluir" : "duplicar";
+    acao === "arquivar"
+      ? "arquivar"
+      : acao === "excluir"
+        ? "excluir"
+        : "duplicar";
   return `Não foi possível ${verbo} o PDI. Tente de novo.`;
 }
