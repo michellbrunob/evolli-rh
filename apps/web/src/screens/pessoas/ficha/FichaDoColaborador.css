@@ -456,6 +456,72 @@
   display: none;
 }
 
+/* T219 — a faixa das abas: com abas fora da área visível, esmaecido e seta
+   no lado em que elas estão (clique rola). A aba atual sempre rola à vista;
+   setas do teclado, Home e End trocam de aba. */
+.ficha-ref__abas-faixa {
+  position: relative;
+  min-width: 0;
+}
+
+.ficha-ref__abas-faixa--antes::before,
+.ficha-ref__abas-faixa--depois::after {
+  position: absolute;
+  top: 0;
+  bottom: var(--borda-espessura);
+  z-index: 1;
+  width: 4rem;
+  content: "";
+  pointer-events: none;
+}
+
+.ficha-ref__abas-faixa--antes::before {
+  left: 0;
+  background: linear-gradient(to right, var(--surface-canvas) 45%, transparent);
+}
+
+.ficha-ref__abas-faixa--depois::after {
+  right: 0;
+  background: linear-gradient(to left, var(--surface-canvas) 45%, transparent);
+}
+
+.ficha-ref__abas-seta {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: var(--borda-espessura) solid var(--divisor-cor-forte);
+  border-radius: 50%;
+  background: var(--surface-canvas);
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.ficha-ref__abas-seta:hover {
+  background: var(--estado-hover-superficie);
+  color: var(--color-ink);
+}
+
+.ficha-ref__abas-seta--antes {
+  left: 0;
+}
+
+.ficha-ref__abas-seta--depois {
+  right: 0;
+}
+
+/* Notebook (até 1536 px): espaço menor entre as abas, para caberem mais. */
+@media (max-width: 96rem) {
+  .ficha-ref__abas {
+    gap: var(--space-md);
+  }
+}
+
 .ficha-ref__aba {
   display: inline-flex;
   flex: none;

@@ -19,6 +19,7 @@
  */
 import * as RadixMenu from "@radix-ui/react-dropdown-menu";
 import {
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -66,8 +67,8 @@ import {
   DropdownMenuTrigger,
 } from "../../../ui";
 import {
+  IconeAvancar,
   IconeBaixarArquivo,
-  IconeCalendario,
   IconeDesativar,
   IconeDesligar,
   IconeEditar,
@@ -76,6 +77,7 @@ import {
   IconeRegistrarAusencia,
   IconeStatus,
   IconeSucesso,
+  IconeVoltar,
 } from "../../../ui/icones";
 import { formatarDiaCivil } from "../../../format/data";
 import { exibirTelefone } from "../../../format/mascaras";
@@ -97,6 +99,7 @@ import { rotaDoDestino } from "../../../app/rotasDoShell";
 import { AbaBeneficios } from "./beneficios/AbaBeneficios";
 import { AbaPesquisas } from "./pesquisas/AbaPesquisas";
 import { AbaDesenvolvimento } from "./desenvolvimento/AbaDesenvolvimento";
+import { AbaComentarios } from "./comentarios/AbaComentarios";
 import { pdisDoColaborador } from "../../../api/pdiClient";
 import { primeiroNome } from "../tratamento";
 import { TabelaDeDocumentosDaFicha } from "../documentos/TabelaDeDocumentosDaFicha";
@@ -371,6 +374,80 @@ export function FichaDoColaborador({
 }: FichaDoColaboradorProps) {
   const base = useId();
   const abasRef = useRef<HTMLDivElement | null>(null);
+  // T219 — abas que não cabem (notebook, 1366 a 1536 px, e celular): setas
+  // e esmaecido no lado em que há mais abas; nada fica cortado sem aviso.
+  const [maisAbas, setMaisAbas] = useState({ antes: false, depois: false });
+  const medirAbas = useCallback(() => {
+    const lista = abasRef.current;
+    if (!lista) return;
+    const resto = lista.scrollWidth - lista.clientWidth - lista.scrollLeft;
+    const antes = lista.scrollLeft > 1;
+    const depois = resto > 1;
+    setMaisAbas((atual) =>
+      atual.antes === antes && atual.depois === depois
+        ? atual
+        : { antes, depois },
+    );
+  }, []);
+  useEffect(() => {
+    const lista = abasRef.current;
+    if (!lista) return;
+    medirAbas();
+    lista.addEventListener("scroll", medirAbas, { passive: true });
+    window.addEventListener("resize", medirAbas);
+    const observador =
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver(medirAbas)
+        : null;
+    observador?.observe(lista);
+    return () => {
+      lista.removeEventListener("scroll", medirAbas);
+      window.removeEventListener("resize", medirAbas);
+      observador?.disconnect();
+    };
+  }, [medirAbas]);
+  const rolarAbas = (sentido: -1 | 1) => {
+    const lista = abasRef.current;
+    if (!lista) return;
+    const passo = Math.max(120, Math.round(lista.clientWidth * 0.6));
+    const alvo = lista.scrollLeft + sentido * passo;
+    if (typeof lista.scrollTo === "function") {
+      const reduzir =
+        typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      lista.scrollTo({ left: alvo, behavior: reduzir ? "auto" : "smooth" });
+    } else {
+      lista.scrollLeft = alvo;
+    }
+    medirAbas();
+  };
+  // T219 — teclado nas abas (padrão ARIA): setas, Home e End trocam de aba
+  // e levam o foco a ela.
+  const teclarNasAbas = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const i = ABAS_DA_FICHA_DE_REFERENCIA.indexOf(aba);
+    const ultimo = ABAS_DA_FICHA_DE_REFERENCIA.length - 1;
+    const destino =
+      e.key === "ArrowRight"
+        ? i === ultimo
+          ? 0
+          : i + 1
+        : e.key === "ArrowLeft"
+          ? i === 0
+            ? ultimo
+            : i - 1
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? ultimo
+              : null;
+    if (destino === null) return;
+    e.preventDefault();
+    const proxima = ABAS_DA_FICHA_DE_REFERENCIA[destino]!;
+    abasRef.current
+      ?.querySelector<HTMLElement>(`#${CSS.escape(`${base}-aba-${proxima}`)}`)
+      ?.focus();
+    if (proxima !== aba) onTrocarAba(proxima);
+  };
   // P1-16: com abas que não cabem (1366 px), a atual entra na área visível.
   useEffect(() => {
     const lista = abasRef.current;
@@ -383,7 +460,8 @@ export function FichaDoColaborador({
       lista.scrollLeft = Math.max(0, esquerda - folga);
     else if (direita + folga > lista.scrollLeft + lista.clientWidth)
       lista.scrollLeft = direita + folga - lista.clientWidth;
-  }, [aba]);
+    medirAbas();
+  }, [aba, medirAbas]);
   const [dados, setDados] = useState<Dados | null>(null);
   const [falha, setFalha] = useState<false | "erro" | "nao-encontrado">(false);
   const [gestor, setGestor] = useState<string | null>(null);
@@ -1035,44 +1113,77 @@ export function FichaDoColaborador({
         ) : null}
 
         <div
-          ref={abasRef}
-          className="ficha-ref__abas"
-          role="tablist"
-          aria-label="Seções da ficha"
+          className={[
+            "ficha-ref__abas-faixa",
+            maisAbas.antes ? "ficha-ref__abas-faixa--antes" : "",
+            maisAbas.depois ? "ficha-ref__abas-faixa--depois" : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
         >
-          {ABAS_DA_FICHA_DE_REFERENCIA.map((a) => {
-            const Icone = ICONE_DA_ABA[a];
-            const selecionada = a === aba;
-            return (
-              <button
-                key={a}
-                type="button"
-                role="tab"
-                id={`${base}-aba-${a}`}
-                aria-selected={selecionada}
-                aria-controls={`${base}-painel`}
-                tabIndex={selecionada ? 0 : -1}
-                className={
-                  selecionada
-                    ? "evolli-aba ficha-ref__aba ficha-ref__aba--atual"
-                    : "evolli-aba ficha-ref__aba"
-                }
-                onClick={() => !selecionada && onTrocarAba(a)}
-              >
-                <Icone />
-                {ROTULO_DA_ABA[a]}
-                {a === "documentos" && quantosDocumentos ? (
-                  <span className="ficha-ref__aba-contagem">
-                    {quantosDocumentos}
-                    <span className="ev:sr-only">
-                      {/* R3-06 — a aba conta documentos, não arquivos. */}
-                      {quantosDocumentos === 1 ? " documento" : " documentos"}
+          {maisAbas.antes ? (
+            <button
+              type="button"
+              className="ficha-ref__abas-seta ficha-ref__abas-seta--antes"
+              aria-label="Ver abas anteriores"
+              tabIndex={-1}
+              onClick={() => rolarAbas(-1)}
+            >
+              <IconeVoltar tamanho={16} />
+            </button>
+          ) : null}
+          <div
+            ref={abasRef}
+            className="ficha-ref__abas"
+            role="tablist"
+            aria-label="Seções da ficha"
+            onKeyDown={teclarNasAbas}
+          >
+            {ABAS_DA_FICHA_DE_REFERENCIA.map((a) => {
+              const Icone = ICONE_DA_ABA[a];
+              const selecionada = a === aba;
+              return (
+                <button
+                  key={a}
+                  type="button"
+                  role="tab"
+                  id={`${base}-aba-${a}`}
+                  aria-selected={selecionada}
+                  aria-controls={`${base}-painel`}
+                  tabIndex={selecionada ? 0 : -1}
+                  className={
+                    selecionada
+                      ? "evolli-aba ficha-ref__aba ficha-ref__aba--atual"
+                      : "evolli-aba ficha-ref__aba"
+                  }
+                  onClick={() => !selecionada && onTrocarAba(a)}
+                >
+                  <Icone />
+                  {ROTULO_DA_ABA[a]}
+                  {a === "documentos" && quantosDocumentos ? (
+                    <span className="ficha-ref__aba-contagem">
+                      {quantosDocumentos}
+                      <span className="ev:sr-only">
+                        {/* R3-06 — a aba conta documentos, não arquivos. */}
+                        {quantosDocumentos === 1 ? " documento" : " documentos"}
+                      </span>
                     </span>
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+          {maisAbas.depois ? (
+            <button
+              type="button"
+              className="ficha-ref__abas-seta ficha-ref__abas-seta--depois"
+              aria-label="Ver próximas abas"
+              tabIndex={-1}
+              onClick={() => rolarAbas(1)}
+            >
+              <IconeAvancar tamanho={16} />
+            </button>
+          ) : null}
         </div>
 
         <div
@@ -1302,19 +1413,19 @@ export function FichaDoColaborador({
               // P3-05: mudou a situação (ex.: desligou), a aba recarrega.
               <AbaDesenvolvimento key={status} colaboradorId={colaboradorId} />
             ) : null
-          ) : (
-            <div className="ficha-ref__em-breve">
-              <span className="ficha-ref__em-breve-icone" aria-hidden="true">
-                <IconeCalendario tamanho={22} />
-              </span>
-              <h2 className="ficha-ref__em-breve-titulo">
-                {ROTULO_DA_ABA[aba]}
-              </h2>
-              <p className="ficha-ref__em-breve-texto">
-                Esta aba da ficha chega nas próximas versões.
+          ) : // T219 — notas internas do RH e do DP (o servidor decide).
+          dados ? (
+            podeEditar ? (
+              <AbaComentarios
+                colaboradorId={colaboradorId}
+                primeiroNome={primeiroNome(nome)}
+              />
+            ) : (
+              <p className="ficha-ref__em-breve-texto" role="status">
+                Os comentários ficam visíveis só para o RH e o DP.
               </p>
-            </div>
-          )}
+            )
+          ) : null}
         </div>
 
         <Dialog

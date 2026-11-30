@@ -35,6 +35,9 @@ import {
   DocumentUpload,
   Devices,
   Edit2,
+  TextBold,
+  TextItalic,
+  TextUnderline,
   Element3,
   Element4,
   Eye,
@@ -270,6 +273,10 @@ export const IconeArrastar = decorativo(HambergerMenu, "Linear");
 export const IconeNovaAba = decorativo(ExportSquare, "Linear");
 /** T216 — copiar o link de uma pesquisa. */
 export const IconeLink = decorativo(Link1, "Linear");
+/** T219 — barra de formatação do comentário (negrito, itálico, sublinhado). */
+export const IconeNegrito = decorativo(TextBold, "Linear");
+export const IconeItalico = decorativo(TextItalic, "Linear");
+export const IconeSublinhado = decorativo(TextUnderline, "Linear");
 /** T216 — confirmar uma edição na própria linha. */
 export const IconeVisto = decorativo(TickSquare, "Linear");
 export const IconeMais = decorativo(Add, "Linear");
