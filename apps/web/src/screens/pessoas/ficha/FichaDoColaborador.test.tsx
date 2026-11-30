@@ -819,6 +819,72 @@ describe("T218 — ficha: aba Desenvolvimento", () => {
     expect(screen.queryByText(/próximas versões/)).toBeNull();
   });
 
+  const fichaComPdi = (estado: "em_andamento" | "concluido" | null) =>
+    ({
+      colaborador: {
+        id: ID,
+        nome: "Pessoa",
+        primeiroNome: "Pessoa",
+        ativo: true,
+      },
+      atual: estado ? { id: "pdi-1", estado, titulo: "Plano" } : null,
+      ultimoTerminoEm: null,
+      historico: [],
+      podeCriar: true,
+    }) as never;
+
+  async function abrirDesligar() {
+    const botao = await screen.findByRole("button", { name: "Mais ações" });
+    fireEvent.keyDown(botao, { key: "Enter" });
+    const menu = await screen.findByRole("menu");
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: "Desligar colaborador" }),
+    );
+    return screen.findByRole("dialog", { name: /^Desligar / });
+  }
+
+  it("P3-06: a janela de desligar avisa que o PDI em andamento será cancelado", async () => {
+    vi.mocked(pdisDoColaborador).mockResolvedValue(fichaComPdi("em_andamento"));
+    montar();
+    await screen.findByText("Analista de RH");
+    const janela = await abrirDesligar();
+    expect(
+      await within(janela).findByText(
+        /O PDI em andamento será cancelado e fica no histórico/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("P3-06: sem PDI em andamento, a janela não fala de PDI", async () => {
+    vi.mocked(pdisDoColaborador).mockResolvedValue(fichaComPdi(null));
+    montar();
+    await screen.findByText("Analista de RH");
+    const janela = await abrirDesligar();
+    await waitFor(() => expect(pdisDoColaborador).toHaveBeenCalled());
+    expect(within(janela).queryByText(/PDI em andamento/)).toBeNull();
+  });
+
+  it("P3-05: desligar com a aba aberta recarrega os PDIs", async () => {
+    vi.mocked(pdisDoColaborador).mockResolvedValue(fichaComPdi(null));
+    montar({ aba: "desenvolvimento" });
+    await screen.findByRole("heading", { name: /não tem PDI em andamento/ });
+    const vinculos = await listarVinculosDoColaborador(ID);
+    const janela = await abrirDesligar();
+    vi.mocked(listarVinculosDoColaborador).mockResolvedValue(
+      vinculos.map((v) => ({
+        ...v,
+        situacao: "encerrado",
+        dataDesligamento: HOJE,
+      })) as never,
+    );
+    vi.mocked(pdisDoColaborador).mockClear();
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Desligar colaborador" }),
+    );
+    expect(await screen.findByText("Desligado")).toBeInTheDocument();
+    await waitFor(() => expect(pdisDoColaborador).toHaveBeenCalledWith(ID));
+  });
+
   it("outra aba não consulta os PDIs", async () => {
     montar({ aba: "dados" });
     await screen.findAllByText(/Dados/);

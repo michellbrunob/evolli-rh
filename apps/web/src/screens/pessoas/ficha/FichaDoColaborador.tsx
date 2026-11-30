@@ -97,6 +97,7 @@ import { rotaDoDestino } from "../../../app/rotasDoShell";
 import { AbaBeneficios } from "./beneficios/AbaBeneficios";
 import { AbaPesquisas } from "./pesquisas/AbaPesquisas";
 import { AbaDesenvolvimento } from "./desenvolvimento/AbaDesenvolvimento";
+import { pdisDoColaborador } from "../../../api/pdiClient";
 import { primeiroNome } from "../tratamento";
 import { TabelaDeDocumentosDaFicha } from "../documentos/TabelaDeDocumentosDaFicha";
 import { useLotacaoVigente } from "./useLotacaoVigente";
@@ -494,6 +495,28 @@ export function FichaDoColaborador({
   const [erroDoDesligamento, setErroDoDesligamento] = useState<string | null>(
     null,
   );
+  /**
+   * T218 (P3-06) — ao abrir "Desligar", a pessoa tem PDI em andamento (ou
+   * pausado)? Ele é cancelado no desligamento: a janela avisa.
+   */
+  const [pdiVigente, setPdiVigente] = useState(false);
+  useEffect(() => {
+    if (janela !== "desligar") return undefined;
+    let vivo = true;
+    setPdiVigente(false);
+    Promise.resolve()
+      .then(() => pdisDoColaborador(colaboradorId))
+      .then((r) => {
+        const estado = r?.atual?.estado;
+        if (vivo)
+          setPdiVigente(estado === "em_andamento" || estado === "pausado");
+      })
+      // Sem acesso aos PDIs (ou falha): a janela segue sem a linha.
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [janela, colaboradorId]);
   const lotacao = useLotacaoVigente(
     dados?.vinculo?.id ?? null,
     versaoDaLotacao,
@@ -1276,7 +1299,8 @@ export function FichaDoColaborador({
             // T218 — o PDI da pessoa (atual, resumo e histórico); o trabalho
             // acontece no módulo Desenvolvimento. O servidor decide o acesso.
             dados ? (
-              <AbaDesenvolvimento colaboradorId={colaboradorId} />
+              // P3-05: mudou a situação (ex.: desligou), a aba recarrega.
+              <AbaDesenvolvimento key={status} colaboradorId={colaboradorId} />
             ) : null
           ) : (
             <div className="ficha-ref__em-breve">
@@ -1330,6 +1354,12 @@ export function FichaDoColaborador({
               onChange={(e) => setDataDesligamento(e.target.value)}
             />
           </label>
+          {pdiVigente ? (
+            <p className="ficha-ref__janela-texto">
+              O PDI em andamento será cancelado e fica no histórico, só para
+              leitura.
+            </p>
+          ) : null}
           {erroDoDesligamento ? (
             <p className="ficha-ref__janela-texto" role="alert">
               {erroDoDesligamento}
