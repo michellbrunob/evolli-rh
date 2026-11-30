@@ -52,6 +52,7 @@ import { ListaDeEscolha } from "../../../ui/ListaDeEscolha";
 import {
   IconeAviso,
   IconeCalendario,
+  IconeCopiar,
   IconeEditar,
   IconeEstrela,
   IconeFormacao,
@@ -158,6 +159,11 @@ export interface AssistenteDoPdiProps {
    * opção já marcada, mesmo com a pessoa escolhida.
    */
   readonly comecar?: "zero" | undefined;
+  /**
+   * P2-12: cópia de outro PDI ("Duplicar para outra pessoa"): o plano vem
+   * dele; a pessoa é escolhida aqui e a cópia nasce ao avançar a etapa 1.
+   */
+  readonly copiaDeId?: string | undefined;
   /** "Usar um modelo" na pré-etapa: abre a galeria de modelos. */
   readonly onEscolherModelo?: () => void;
   /** O rascunho ganhou id: o shell troca a URL (sem nova entrada). */
@@ -349,6 +355,7 @@ export function AssistenteDoPdi({
   rascunhoId,
   anteriorId,
   comecar,
+  copiaDeId,
   onEscolherModelo,
   onRascunhoCriado,
   onAbrirPdi,
@@ -392,6 +399,13 @@ export function AssistenteDoPdi({
     Partial<Record<CadenciaPdi, number>>
   >({});
   const [agenda, setAgenda] = useState<Dia[] | null>(null);
+  const [copia, setCopia] = useState<{
+    id: string;
+    titulo: string | null;
+    colaboradorId: string;
+    pontos: number;
+    entregaveis: number;
+  } | null>(null);
   const [anterior, setAnterior] = useState<{
     id: string;
     titulo: string | null;
@@ -402,6 +416,7 @@ export function AssistenteDoPdi({
     !rascunhoId &&
       !modeloDaRota &&
       !anteriorId &&
+      !copiaDeId &&
       (!colaboradorDaRota || comecar === "zero"),
   );
   /** P2-12: o cargo atual da pessoa (sugestões e cabeçalho da revisão). */
@@ -426,16 +441,25 @@ export function AssistenteDoPdi({
     let vivo = true;
     (async () => {
       try {
-        const [listaPessoas, listaCargos, listaModelos, rascunho, doAnterior] =
-          await Promise.all([
-            servico.listarPessoasAtivas().catch(() => []),
-            servico.listarCargosAtivos().catch(() => []),
-            servico.listarModelosDePdi().catch(() => []),
-            rascunhoId ? servico.obterPdi(rascunhoId) : Promise.resolve(null),
-            anteriorId && !rascunhoId
-              ? servico.obterPdi(anteriorId).catch(() => null)
-              : Promise.resolve(null),
-          ]);
+        const [
+          listaPessoas,
+          listaCargos,
+          listaModelos,
+          rascunho,
+          doAnterior,
+          origem,
+        ] = await Promise.all([
+          servico.listarPessoasAtivas().catch(() => []),
+          servico.listarCargosAtivos().catch(() => []),
+          servico.listarModelosDePdi().catch(() => []),
+          rascunhoId ? servico.obterPdi(rascunhoId) : Promise.resolve(null),
+          anteriorId && !rascunhoId
+            ? servico.obterPdi(anteriorId).catch(() => null)
+            : Promise.resolve(null),
+          copiaDeId && !rascunhoId
+            ? servico.obterPdi(copiaDeId).catch(() => null)
+            : Promise.resolve(null),
+        ]);
         if (!vivo) return;
         setPessoas(listaPessoas);
         setCargos(listaCargos);
@@ -482,6 +506,39 @@ export function AssistenteDoPdi({
             },
           }));
           tocouGestor.current = true;
+        } else if (origem) {
+          // P2-12: a cópia leva título, foco, cargo-alvo, descrição,
+          // cadência e lembretes; a pessoa e o gestor são escolhidos aqui.
+          const pontosDaOrigem = origem.categorias.flatMap((c) => c.pontos);
+          setCopia({
+            id: origem.id,
+            titulo: origem.titulo,
+            colaboradorId: origem.colaborador.id,
+            pontos: pontosDaOrigem.length,
+            entregaveis: pontosDaOrigem.reduce(
+              (t, p) => t + p.entregaveis.length,
+              0,
+            ),
+          });
+          setDados((d) => ({
+            ...d,
+            colaboradorId: "",
+            foco: origem.foco ?? d.foco,
+            cargoAlvoId: origem.cargoAlvo?.id ?? "",
+            titulo: origem.titulo ?? "",
+            descricao: origem.descricao ?? "",
+            cadencia: origem.cadencia ?? d.cadencia,
+            primeiraConversa: primeiraConversaPadrao(
+              d.inicio,
+              d.fim,
+              origem.cadencia ?? d.cadencia,
+            ),
+            lembretes: {
+              gestor: origem.lembretes.gestor,
+              colaborador: origem.lembretes.colaborador,
+              rh: origem.lembretes.rh,
+            },
+          }));
         }
         setCarregado(true);
       } catch (erro) {
@@ -497,7 +554,7 @@ export function AssistenteDoPdi({
     return () => {
       vivo = false;
     };
-  }, [servico, rascunhoId, anteriorId, hoje]);
+  }, [servico, rascunhoId, anteriorId, copiaDeId, hoje]);
 
   const nomeDaPessoa = useCallback(
     (id: string) =>
@@ -654,6 +711,24 @@ export function AssistenteDoPdi({
 
   /** Grava o que a etapa tem; cria o rascunho na primeira vez. */
   const gravar = async (etapa: number): Promise<PdiDetalhe | null> => {
+    if (!pdi && copia) {
+      // P2-12: a cópia nasce do PDI de origem (plano com pesos e prazos
+      // relativos) e recebe os dados desta etapa.
+      const novo = await servico.duplicarPdi(copia.id, dados.colaboradorId);
+      const criado = await servico.alterarPdi(novo.id, {
+        ...dadosDaEtapaUm(),
+        inicio: dados.inicio,
+        fim: dados.fim,
+        cadencia: dados.cadencia,
+        primeiraConversa: dados.primeiraConversa,
+        lembretes: dados.lembretes,
+      });
+      setPdi(criado);
+      setPlano(planoDoDetalhe(criado.categorias));
+      tocouGestor.current = true;
+      onRascunhoCriado(criado.id);
+      return criado;
+    }
     if (!pdi) {
       const criado = await servico.criarPdi({
         colaboradorId: dados.colaboradorId,
@@ -899,7 +974,10 @@ export function AssistenteDoPdi({
     cargoAlvo?.nome ?? null,
     cargoAtual ?? pdi?.cargoAtual?.nome ?? null,
   );
-  const pessoasOpcoes = pessoas.map((p) => ({ valor: p.id, rotulo: p.nome }));
+  const pessoasOpcoes = pessoas
+    // A cópia vai para outra pessoa: a do PDI de origem fica de fora.
+    .filter((p) => !copia || pdi || p.id !== copia.colaboradorId)
+    .map((p) => ({ valor: p.id, rotulo: p.nome }));
   if (
     dados.colaboradorId &&
     !pessoas.some((p) => p.id === dados.colaboradorId) &&
@@ -936,6 +1014,17 @@ export function AssistenteDoPdi({
   // ---- etapa 1 ----
   const etapaUm = (
     <>
+      {copia && !pdi ? (
+        <div className="pdi-faixa" role="note">
+          <IconeCopiar tamanho={16} />
+          <span className="pdi-faixa__texto">
+            <strong>{`Cópia de “${copia.titulo?.trim() || "PDI sem título"}”`}</strong>
+            <span>
+              {`${plural(copia.pontos, "ponto", "pontos")} e ${plural(copia.entregaveis, "entregável", "entregáveis")} vão para a etapa 2, com os pesos. Prazos e entregas começam em branco. Escolha a pessoa que recebe a cópia.`}
+            </span>
+          </span>
+        </div>
+      ) : null}
       {ehModelo ? (
         <div className="pdi-faixa" role="note">
           <IconeModelo tamanho={16} />

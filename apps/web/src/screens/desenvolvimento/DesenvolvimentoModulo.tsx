@@ -230,6 +230,7 @@ function Tela({
           modeloId={rota.tela === "novoPdi" ? rota.modeloId : undefined}
           anteriorId={rota.tela === "novoPdi" ? rota.anteriorId : undefined}
           comecar={rota.tela === "novoPdi" ? rota.comecar : undefined}
+          copiaDeId={rota.tela === "novoPdi" ? rota.copiaDeId : undefined}
           rascunhoId={rota.tela === "rascunho" ? rota.id : undefined}
           onRascunhoCriado={(id) =>
             onNavegar({ tela: "rascunho", id }, { substituir: true })
@@ -253,6 +254,7 @@ function Tela({
           onVoltar={() => onNavegar({ tela: "lista" })}
           onAbrirPdi={(id) => onNavegar({ tela: "pdi", id })}
           onAbrirRascunho={(id) => onNavegar({ tela: "rascunho", id })}
+          onDuplicar={(copiaDeId) => onNavegar({ tela: "novoPdi", copiaDeId })}
           onCriarProximo={(anteriorId, colaboradorId) =>
             onNavegar({ tela: "novoPdi", colaboradorId, anteriorId })
           }

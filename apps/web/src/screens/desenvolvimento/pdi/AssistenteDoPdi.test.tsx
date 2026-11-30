@@ -191,6 +191,46 @@ describe("AssistenteDoPdi (T218)", () => {
     ).toBeInTheDocument();
   });
 
+  it("duplicar abre o assistente com a cópia: aviso, pessoa a escolher e a cópia nasce ao avançar (P2-12)", async () => {
+    const origem = detalhe({ titulo: "Integração na função" });
+    const s = servico({
+      obterPdi: vi.fn(async () => origem),
+      duplicarPdi: vi.fn(async () => ({ id: "pdi-copia" })),
+      alterarPdi: vi.fn(async () =>
+        rascunho({ id: "pdi-copia", titulo: "Integração na função" }),
+      ),
+    });
+    const { cb } = montar({ colaboradorId: undefined, copiaDeId: PDI_ID }, s);
+    expect(
+      await screen.findByText(/Cópia de “Integração na função”/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Antes da etapa 1")).toBeNull();
+    expect(screen.getByLabelText("Título do PDI")).toHaveValue(
+      "Integração na função",
+    );
+    // Sem pessoa, não avança.
+    proxima();
+    expect(s.duplicarPdi).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("combobox", { name: /Colaborador/ }));
+    // A pessoa do PDI de origem não aparece na lista.
+    expect(screen.queryByRole("option", { name: /Pessoa Exemplo/ })).toBeNull();
+    fireEvent.click(
+      await screen.findByRole("option", { name: "Gestora Exemplo" }),
+    );
+    proxima();
+    await waitFor(() =>
+      expect(s.duplicarPdi).toHaveBeenCalledWith(PDI_ID, "g-1"),
+    );
+    await waitFor(() =>
+      expect(s.alterarPdi).toHaveBeenCalledWith(
+        "pdi-copia",
+        expect.objectContaining({ titulo: "Integração na função" }),
+      ),
+    );
+    expect(cb.onRascunhoCriado).toHaveBeenCalledWith("pdi-copia");
+    expect(s.criarPdi).not.toHaveBeenCalled();
+  });
+
   it("rodapé: % e Salvar rascunho à esquerda; Cancelar, Voltar e Próxima à direita (P2-12)", async () => {
     const s = servico({ obterPdi: vi.fn(async () => rascunho()) });
     const { cb } = montar({ rascunhoId: PDI_ID }, s);

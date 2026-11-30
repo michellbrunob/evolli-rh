@@ -45,6 +45,8 @@ export type RotaDeDesenvolvimento =
       readonly anteriorId?: string;
       /** P2-03: a pré-etapa "Como começar" com "Do zero" já marcado. */
       readonly comecar?: "zero";
+      /** P2-12: "Duplicar para outra pessoa" abre o assistente com a cópia. */
+      readonly copiaDeId?: string;
     }
   | { readonly tela: "rascunho"; readonly id: string }
   | { readonly tela: "pdi"; readonly id: string };
@@ -110,6 +112,7 @@ export function rotaDeDesenvolvimentoDoFragmento(
         ...(query.get("comecar") === "zero"
           ? { comecar: "zero" as const }
           : {}),
+        ...(query.get("copia") ? { copiaDeId: query.get("copia")! } : {}),
       };
     }
     if (p.length === 2) return { tela: "pdi", id: p[1]! };
@@ -152,6 +155,7 @@ export function fragmentoDaRotaDeDesenvolvimento(
       if (rota.modeloId) q.set("modelo", rota.modeloId);
       if (rota.anteriorId) q.set("anterior", rota.anteriorId);
       if (rota.comecar) q.set("comecar", rota.comecar);
+      if (rota.copiaDeId) q.set("copia", rota.copiaDeId);
       const qs = q.toString();
       return `${PREFIXO}/pdis/novo${qs ? `?${qs}` : ""}`;
     }

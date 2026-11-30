@@ -112,6 +112,11 @@ export interface PaginaDoPdiProps {
   readonly onAbrirPdi: (pdiId: string) => void;
   readonly onAbrirRascunho: (pdiId: string) => void;
   /**
+   * P2-12: "Duplicar para outra pessoa" abre o assistente com a cópia (sem
+   * ele, a janela de escolher a pessoa).
+   */
+  readonly onDuplicar?: (pdiId: string) => void;
+  /**
    * Concluído com "criar o próximo": abre o assistente do próximo PDI (o
    * rascunho só nasce ao avançar a etapa 1, sem órfão ao desistir).
    */
@@ -129,6 +134,7 @@ export function PaginaDoPdi({
   rotuloVoltar = "PDIs",
   onAbrirPdi,
   onAbrirRascunho,
+  onDuplicar,
   onCriarProximo,
   onAbrirFicha,
   abaInicial = "plano",
@@ -585,7 +591,11 @@ export function PaginaDoPdi({
                   {pdi.permissoes.editar && pdi.estado !== "rascunho" ? (
                     <ItemDoMenu
                       icone={<IconeCopiar tamanho={16} />}
-                      onSelect={() => abrirJanela("duplicar")}
+                      onSelect={() =>
+                        onDuplicar
+                          ? onDuplicar(pdi.id)
+                          : abrirJanela("duplicar")
+                      }
                       titulo="Duplicar para outra pessoa"
                       descricao="Copia o plano para um rascunho novo."
                     />

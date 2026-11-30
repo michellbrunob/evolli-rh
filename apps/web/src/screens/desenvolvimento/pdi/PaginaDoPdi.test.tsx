@@ -973,6 +973,19 @@ describe("PaginaDoPdi — transições", () => {
     expect(await screen.findByText(/Arquivado em/)).toBeInTheDocument();
   });
 
+  it("duplicar abre o assistente com a cópia quando o módulo oferece (P2-12)", async () => {
+    const onDuplicar = vi.fn();
+    montar(servico(), { onDuplicar });
+    await abrirMenu("Mais ações");
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: /Duplicar para outra pessoa/ }),
+    );
+    expect(onDuplicar).toHaveBeenCalledWith(PDI_ID);
+    expect(
+      screen.queryByRole("dialog", { name: "Duplicar para outra pessoa" }),
+    ).toBeNull();
+  });
+
   it("duplicar para outra pessoa abre o rascunho novo", async () => {
     const { s, cb } = montar();
     await abrirMenu("Mais ações");

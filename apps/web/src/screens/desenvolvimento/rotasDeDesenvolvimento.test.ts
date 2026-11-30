@@ -29,6 +29,10 @@ describe("rotas do módulo Desenvolvimento", () => {
     ["#/desenvolvimento/pdis/novo", { tela: "novoPdi" }],
     ["#/desenvolvimento/indicadores", { tela: "indicadores" }],
     [
+      `#/desenvolvimento/pdis/novo?copia=${ID}`,
+      { tela: "novoPdi", copiaDeId: ID },
+    ],
+    [
       "#/desenvolvimento/pdis/novo?comecar=zero",
       { tela: "novoPdi", comecar: "zero" },
     ],
