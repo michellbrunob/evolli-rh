@@ -1169,6 +1169,16 @@ describe("PaginaDoPdi — transições", () => {
     ).toHaveAccessibleDescription("Marca uma data fora da cadência.");
   });
 
+  it("Mais ações: Baixar PDF visível, desabilitado e com o motivo (PDF fora desta etapa)", async () => {
+    montar();
+    const menu = await abrirMenu("Mais ações");
+    const pdf = within(menu).getByRole("menuitem", { name: "Baixar PDF" });
+    expect(pdf).toHaveAttribute("aria-disabled", "true");
+    expect(pdf).toHaveAccessibleDescription(
+      "O PDF chega numa próxima etapa do Evolli.",
+    );
+  });
+
   it("indicador do período por inteiro, sem corte (P1-16)", async () => {
     montar();
     const periodo = await screen.findByText("10/11/2026 a 09/02/2027");
