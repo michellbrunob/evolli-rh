@@ -30,8 +30,9 @@ const ent = (peso: number, pesoManual = false) => ({
 
 describe("pesos dos entregáveis", () => {
   it("divide igualmente com o resto nas primeiras", () => {
-    expect(dividirIgualmente([ent(1), ent(1), ent(1)]).map((e) => e.peso))
-      .toEqual([34, 33, 33]);
+    expect(
+      dividirIgualmente([ent(1), ent(1), ent(1)]).map((e) => e.peso),
+    ).toEqual([34, 33, 33]);
     expect(dividirIgualmente([ent(9), ent(9)]).map((e) => e.peso)).toEqual([
       50, 50,
     ]);
@@ -56,8 +57,9 @@ describe("pesos dos entregáveis", () => {
   });
 
   it("editar limita para deixar 1 a cada um dos demais", () => {
-    expect(editarPeso([ent(34), ent(33), ent(33)], 1, 100).map((e) => e.peso))
-      .toEqual([1, 98, 1]);
+    expect(
+      editarPeso([ent(34), ent(33), ent(33)], 1, 100).map((e) => e.peso),
+    ).toEqual([1, 98, 1]);
     expect(editarPeso([ent(50), ent(50)], 0, 0).map((e) => e.peso)).toEqual([
       1, 99,
     ]);
@@ -165,8 +167,9 @@ describe("modelo em edição", () => {
     const m = modeloEmEdicao(DETALHE);
     expect(m.categorias).toHaveLength(8);
     expect(m.categorias[5]!.chave).toBe("resultados");
-    expect(m.categorias[5]!.pontos[0]!.entregaveis.map((e) => e.pesoManual))
-      .toEqual([true, true]);
+    expect(
+      m.categorias[5]!.pontos[0]!.entregaveis.map((e) => e.pesoManual),
+    ).toEqual([true, true]);
     expect(m.categorias[7]).toMatchObject({ chave: null, nome: "Idiomas" });
     expect(m.categorias[7]!.pontos[0]!.entregaveis[0]!.pesoManual).toBe(false);
   });
@@ -216,7 +219,12 @@ describe("modelo em edição", () => {
   });
 
   it("textos vazios vão como null e são aparados", () => {
-    const m = { ...modeloVazio(), nome: "  Novo  ", descricao: "  ", publico: "" };
+    const m = {
+      ...modeloVazio(),
+      nome: "  Novo  ",
+      descricao: "  ",
+      publico: "",
+    };
     const corpo = corpoDoModelo(m);
     expect(corpo.nome).toBe("Novo");
     expect(corpo.descricao).toBeNull();

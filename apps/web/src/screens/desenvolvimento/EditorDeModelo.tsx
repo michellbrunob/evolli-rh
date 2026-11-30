@@ -61,9 +61,10 @@ export const ROTULO_DA_EDICAO_DO_MODELO = "Modelo de PDI";
 const DURACOES = Array.from({ length: 24 }, (_, i) => i + 1);
 
 /** Onde está o formulário de ponto aberto (um por vez). */
-type PontoAberto =
-  | { readonly categoria: number; readonly indice: number | null }
-  | null;
+type PontoAberto = {
+  readonly categoria: number;
+  readonly indice: number | null;
+} | null;
 
 export function EditorDeModelo({
   servico,
@@ -83,7 +84,9 @@ export function EditorDeModelo({
   const [original, setOriginal] = useState<string>(() =>
     modeloId ? "" : JSON.stringify(corpoDoModelo(modeloVazio())),
   );
-  const [falhou, setFalhou] = useState<false | "erro" | "so-leitura" | "nao-encontrado">(false);
+  const [falhou, setFalhou] = useState<
+    false | "erro" | "so-leitura" | "nao-encontrado"
+  >(false);
   const [aberto, setAberto] = useState<PontoAberto>(null);
   const [expandidas, setExpandidas] = useState<ReadonlySet<number>>(
     () => new Set([0]),
@@ -139,7 +142,10 @@ export function EditorDeModelo({
   if (falhou) {
     return (
       <div className="desenvolvimento">
-        <Cabecalho titulo="Editar modelo" onVoltar={() => onNavegar(destinoDeSaida)} />
+        <Cabecalho
+          titulo="Editar modelo"
+          onVoltar={() => onNavegar(destinoDeSaida)}
+        />
         <div className="desenvolvimento__caixa-erro" role="alert">
           <p>
             {falhou === "so-leitura"
@@ -148,7 +154,9 @@ export function EditorDeModelo({
                 ? "Modelo não encontrado. Ele pode ter sido arquivado."
                 : "Não foi possível carregar o modelo."}
           </p>
-          <Button onClick={() => onNavegar({ tela: "modelos", origem: "empresa" })}>
+          <Button
+            onClick={() => onNavegar({ tela: "modelos", origem: "empresa" })}
+          >
             Ver modelos
           </Button>
         </div>
@@ -159,7 +167,10 @@ export function EditorDeModelo({
   if (!modelo) {
     return (
       <div className="desenvolvimento">
-        <Cabecalho titulo="Editar modelo" onVoltar={() => onNavegar(destinoDeSaida)} />
+        <Cabecalho
+          titulo="Editar modelo"
+          onVoltar={() => onNavegar(destinoDeSaida)}
+        />
         <div
           className="desenvolvimento__esqueleto"
           role="status"
@@ -181,7 +192,11 @@ export function EditorDeModelo({
   };
   const contagens = contagensDoModeloEmEdicao(m);
 
-  function salvarPonto(categoria: number, indice: number | null, p: PontoEmEdicao) {
+  function salvarPonto(
+    categoria: number,
+    indice: number | null,
+    p: PontoEmEdicao,
+  ) {
     const categorias = m.categorias.map((c, i) => {
       if (i !== categoria) return c;
       const pontos = [...c.pontos];
@@ -228,7 +243,9 @@ export function EditorDeModelo({
     }
     if (conferido.plano) return;
     if (aberto !== null) {
-      setErroDoEnvio("Salve ou cancele o ponto aberto antes de salvar o modelo.");
+      setErroDoEnvio(
+        "Salve ou cancele o ponto aberto antes de salvar o modelo.",
+      );
       return;
     }
     setSalvando(true);
@@ -242,7 +259,10 @@ export function EditorDeModelo({
       avisar(modeloId ? "Modelo salvo." : `Modelo ${salvo.nome} criado.`);
       onNavegar({ tela: "modelo", id: salvo.id });
     } catch (e) {
-      const erro = e as { status?: number; erros?: readonly { campo: string }[] };
+      const erro = e as {
+        status?: number;
+        erros?: readonly { campo: string }[];
+      };
       setErroDoEnvio(
         erro.status === 422
           ? erro.erros?.some((x) => x.campo === "nome")
@@ -297,7 +317,10 @@ export function EditorDeModelo({
       </header>
 
       {erroDoEnvio ? (
-        <p className="desenvolvimento__erro desenvolvimento__erro--caixa" role="alert">
+        <p
+          className="desenvolvimento__erro desenvolvimento__erro--caixa"
+          role="alert"
+        >
           {erroDoEnvio}
         </p>
       ) : null}
@@ -430,7 +453,9 @@ export function EditorDeModelo({
                     const i = CADENCIAS_PDI.indexOf(c);
                     const n = CADENCIAS_PDI.length;
                     const outra =
-                      CADENCIAS_PDI[(i + (e.key === "ArrowRight" ? 1 : n - 1)) % n]!;
+                      CADENCIAS_PDI[
+                        (i + (e.key === "ArrowRight" ? 1 : n - 1)) % n
+                      ]!;
                     mudar({ cadencia: outra });
                     (
                       e.currentTarget.parentElement?.querySelector(
@@ -488,7 +513,10 @@ export function EditorDeModelo({
             .slice(0, ci)
             .reduce((s, x) => s + x.pontos.length, 0);
           return (
-            <section key={c.chave ?? c.nome} className="desenvolvimento__acordeao">
+            <section
+              key={c.chave ?? c.nome}
+              className="desenvolvimento__acordeao"
+            >
               <h3 className="desenvolvimento__acordeao-titulo">
                 <button
                   type="button"
@@ -503,7 +531,10 @@ export function EditorDeModelo({
                     })
                   }
                 >
-                  <span className="desenvolvimento__acordeao-seta" aria-hidden="true">
+                  <span
+                    className="desenvolvimento__acordeao-seta"
+                    aria-hidden="true"
+                  >
                     <IconeAbrir tamanho={14} />
                   </span>
                   <span className="desenvolvimento__pessoa-texto">
@@ -517,7 +548,10 @@ export function EditorDeModelo({
                 </button>
               </h3>
               {expandida ? (
-                <div id={`${idCat}-corpo`} className="desenvolvimento__acordeao-corpo">
+                <div
+                  id={`${idCat}-corpo`}
+                  className="desenvolvimento__acordeao-corpo"
+                >
                   {c.chave && AJUDA_DA_CATEGORIA[c.chave] ? (
                     <p className="desenvolvimento__suave">
                       {AJUDA_DA_CATEGORIA[c.chave]}
@@ -545,7 +579,9 @@ export function EditorDeModelo({
                         primeiro={pi === 0}
                         ultimo={pi === c.pontos.length - 1}
                         desabilitado={aberto !== null}
-                        onEditar={() => setAberto({ categoria: ci, indice: pi })}
+                        onEditar={() =>
+                          setAberto({ categoria: ci, indice: pi })
+                        }
                         onRemover={() => removerPonto(ci, pi)}
                         onMover={(passo) => moverPonto(ci, pi, passo)}
                       />
@@ -630,7 +666,10 @@ function PontoSalvo({
   readonly onMover: (passo: -1 | 1) => void;
 }) {
   return (
-    <article className="desenvolvimento__ponto" aria-label={`Ponto ${numero}: ${p.titulo}`}>
+    <article
+      className="desenvolvimento__ponto"
+      aria-label={`Ponto ${numero}: ${p.titulo}`}
+    >
       <div className="desenvolvimento__ponto-topo">
         <span className="desenvolvimento__ponto-numero" aria-hidden="true">
           {numero}
@@ -727,10 +766,13 @@ function FormularioDoPonto({
   const soma = somaDosPesos(p.entregaveis);
   const opcoesDePrazo = useMemo(
     () =>
-      Array.from({ length: Math.max(duracaoMeses, p.prazoMes ?? 0) }, (_, i) => ({
-        valor: String(i + 1),
-        rotulo: `Até o ${i + 1}º mês`,
-      })),
+      Array.from(
+        { length: Math.max(duracaoMeses, p.prazoMes ?? 0) },
+        (_, i) => ({
+          valor: String(i + 1),
+          rotulo: `Até o ${i + 1}º mês`,
+        }),
+      ),
     [duracaoMeses, p.prazoMes],
   );
 
@@ -842,7 +884,10 @@ function FormularioDoPonto({
         <p className="desenvolvimento__suave">
           O que precisa ser entregue para o ponto contar como concluído.
         </p>
-        <div className="desenvolvimento__entregaveis-cabecalho" aria-hidden="true">
+        <div
+          className="desenvolvimento__entregaveis-cabecalho"
+          aria-hidden="true"
+        >
           <span />
           <span>Peso</span>
         </div>
@@ -877,7 +922,10 @@ function FormularioDoPonto({
                   onChange={(ev) => {
                     const valor = Number(ev.target.value);
                     if (!Number.isFinite(valor)) return;
-                    mudar({ ...p, entregaveis: editarPeso(p.entregaveis, i, valor) });
+                    mudar({
+                      ...p,
+                      entregaveis: editarPeso(p.entregaveis, i, valor),
+                    });
                   }}
                 />
                 <span aria-hidden="true">%</span>
@@ -927,7 +975,9 @@ function FormularioDoPonto({
                 Dividir igualmente
               </Button>
             ) : (
-              <span className="desenvolvimento__suave">Divididos igualmente</span>
+              <span className="desenvolvimento__suave">
+                Divididos igualmente
+              </span>
             )}
             <StatusBadge variant={soma === 100 ? "success" : "danger"}>
               {`Total ${soma}%`}
@@ -942,8 +992,8 @@ function FormularioDoPonto({
       </fieldset>
       <div className="desenvolvimento__ponto-form-rodape">
         <span className="desenvolvimento__suave desenvolvimento__com-icone">
-          <IconeInformacao tamanho={14} />
-          O progresso do ponto soma o peso dos entregáveis entregues.
+          <IconeInformacao tamanho={14} />O progresso do ponto soma o peso dos
+          entregáveis entregues.
         </span>
         <FormActions>
           {quantosErros > 0 ? (
@@ -961,4 +1011,3 @@ function FormularioDoPonto({
     </div>
   );
 }
-

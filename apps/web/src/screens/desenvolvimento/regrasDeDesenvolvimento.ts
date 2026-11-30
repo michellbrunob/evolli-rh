@@ -194,7 +194,12 @@ export interface ModeloEmEdicao {
 }
 
 export function entregavelVazio(): EntregavelEmEdicao {
-  return { chaveLocal: novaChaveLocal(), titulo: "", peso: 100, pesoManual: false };
+  return {
+    chaveLocal: novaChaveLocal(),
+    titulo: "",
+    peso: 100,
+    pesoManual: false,
+  };
 }
 
 export function pontoVazio(): PontoEmEdicao {
@@ -249,9 +254,7 @@ export function modeloEmEdicao(d: ModeloDePdiDetalhe): ModeloEmEdicao {
   const padrao = CATEGORIAS_PADRAO_PDI.map((c) => ({
     chave: c.chave as string | null,
     nome: c.nome as string,
-    pontos: (d.plano.find((x) => x.chave === c.chave)?.pontos ?? []).map(
-      ponto,
-    ),
+    pontos: (d.plano.find((x) => x.chave === c.chave)?.pontos ?? []).map(ponto),
   }));
   const proprias = d.plano
     .filter((c) => c.chave === null)
