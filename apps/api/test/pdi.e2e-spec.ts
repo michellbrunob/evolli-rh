@@ -2390,4 +2390,30 @@ describe("T218 — PDI (e2e)", () => {
       expect(lembretes.every((l) => l.tipo === "antes_da_conversa")).toBe(true);
     });
   });
+
+  describe("provas adicionais 2", () => {
+    it("busca pelo nome não traz o arquivado sem pedir", async () => {
+      const p = await admitir(rhA, empresaA);
+      const pdi = await pdiAtivo(p);
+      await post(`/v1/pdis/${pdi.id}/cancelar`, rhA).send({}).expect(200);
+      await post(`/v1/pdis/${pdi.id}/arquivar`, rhA).send().expect(200);
+      const r = await get(
+        `/v1/pdis?busca=${encodeURIComponent(p.nome)}`,
+        rhA,
+      ).expect(200);
+      expect(r.body.itens).toEqual([]);
+    });
+
+    it("gestor responsável lê a linha do tempo do PDI de fora do time", async () => {
+      const fora = await admitir(rhA, empresaA);
+      const pdi = await criarPdi(fora.id, {
+        gestorResponsavelId: pessoaGestora.id,
+      });
+      const ev = await get(`/v1/pdis/${pdi.id}/eventos`, gestorA).expect(200);
+      expect(ev.body.map((e: { tipo: string }) => e.tipo)).toEqual([
+        "pdi_criado",
+      ]);
+      await del(`/v1/pdis/${pdi.id}`, rhA).expect(204);
+    });
+  });
 });
