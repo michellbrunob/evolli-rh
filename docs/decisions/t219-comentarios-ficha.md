@@ -41,9 +41,13 @@ colaborador e para o gestor.
   comentário — nunca o conteúdo.
 - **T6 — Desligado:** a ficha de pessoa desligada continua aceitando comentários do RH e do DP.
 - **T7 — Esc** cancela a edição na linha; Ctrl+Enter (ou Cmd+Enter) publica ou salva.
-- **T8 — Barra de abas:** em larguras em que as abas não cabem, a barra rola na horizontal, mostra
-  setas e um esmaecido na borda com mais abas, e a aba atual é rolada para a área visível; entre
-  1024 e 1536 px o espaçamento entre abas fica menor.
+- **T8 — Barra de abas:** a barra se compacta pelo espaço que tem (container query na faixa, que
+  muda com o menu lateral aberto ou recolhido), não pela largura da tela: até 80rem, espaço menor
+  entre as abas; até 74rem, também fonte de 13 px e ícone mais perto do rótulo; até 65,5rem, sem os
+  ícones (decorativos). Com isso as 9 abas cabem sem rolagem de 1280 a 1536 px, com o menu aberto
+  ou recolhido, mesmo com o contador de Documentos. Abaixo disso, a barra rola na horizontal, mostra
+  setas (alvo de toque de 44 px no celular) e um esmaecido na borda com mais abas, e a aba atual é
+  rolada para a área visível.
 
 ## Apêndice — contrato da API
 

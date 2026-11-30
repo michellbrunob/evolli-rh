@@ -12,6 +12,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pesquisasDoColaborador } from "../../../api/pesquisasClient";
 import { pdisDoColaborador } from "../../../api/pdiClient";
@@ -1123,5 +1124,51 @@ describe("T219 — barra de abas em telas estreitas (notebook e celular)", () =>
     expect(abas[8]).toHaveFocus();
     fireEvent.keyDown(abas[0]!, { key: "ArrowLeft" });
     expect(onTrocarAba).toHaveBeenLastCalledWith("comentarios");
+  });
+});
+
+describe("T219 — barra de abas: CSS por espaço disponível (P-02, P-04)", () => {
+  const css = readFileSync(
+    "src/screens/pessoas/ficha/FichaDoColaborador.css",
+    "utf8",
+  ).replace(/\r\n/g, "\n");
+  /** Corpo de um bloco `@container`/`@media` pelo cabeçalho exato. */
+  function bloco(cabecalho: string): string {
+    const i = css.indexOf(cabecalho);
+    if (i < 0) return "";
+    let nivel = 0;
+    for (let j = css.indexOf("{", i); j < css.length; j++) {
+      if (css[j] === "{") nivel++;
+      if (css[j] === "}" && --nivel === 0) return css.slice(i, j + 1);
+    }
+    return "";
+  }
+
+  it("a faixa é um contêiner de largura; a compactação segue o espaço, não a tela", () => {
+    expect(css).toMatch(
+      /\.ficha-ref__abas-faixa \{[^}]*container: abas-da-ficha \/ inline-size;/,
+    );
+    expect(css).not.toMatch(/@media \(max-width: 96rem\)/);
+  });
+
+  it("1ª faixa (até 74rem): espaço e fonte menores, ícones mantidos", () => {
+    const b = bloco("@container abas-da-ficha (max-width: 74rem)");
+    expect(b).toMatch(/\.ficha-ref__abas \{[^}]*gap: var\(--space-xs\)/);
+    expect(b).toMatch(
+      /\.ficha-ref__aba \{[^}]*gap: var\(--space-xxs\);[^}]*font-size: var\(--text-caption\)/,
+    );
+    expect(b).not.toMatch(/display: none/);
+  });
+
+  it("2ª faixa (até 65.5rem): sem os ícones das abas, que são decorativos", () => {
+    const b = bloco("@container abas-da-ficha (max-width: 65.5rem)");
+    expect(b).toMatch(/\.ficha-ref__aba > svg \{[^}]*display: none/);
+  });
+
+  it("P-04: no celular, as setas têm alvo de toque de 44 px", () => {
+    const b = bloco("@media (max-width: 47.99rem)");
+    expect(b).toMatch(
+      /\.ficha-ref__abas-seta \{[^}]*width: var\(--touch-target\);[^}]*height: var\(--touch-target\)/,
+    );
   });
 });

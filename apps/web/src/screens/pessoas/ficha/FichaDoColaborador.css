@@ -462,6 +462,9 @@
 .ficha-ref__abas-faixa {
   position: relative;
   min-width: 0;
+  /* P-02 — as abas se compactam pelo espaço da faixa (muda com o menu
+     lateral aberto ou recolhido), não pela largura da tela. */
+  container: abas-da-ficha / inline-size;
 }
 
 .ficha-ref__abas-faixa--antes::before,
@@ -515,13 +518,6 @@
   right: 0;
 }
 
-/* Notebook (até 1536 px): espaço menor entre as abas, para caberem mais. */
-@media (max-width: 96rem) {
-  .ficha-ref__abas {
-    gap: var(--space-sm);
-  }
-}
-
 .ficha-ref__aba {
   display: inline-flex;
   flex: none;
@@ -572,6 +568,47 @@
 
 .ficha-ref__aba--atual svg {
   color: var(--color-action);
+}
+
+/* P-02 — compactação por faixa de espaço, para as 9 abas caberem sem
+   rolagem no notebook (1366–1536 px, com o menu lateral aberto ou não).
+   Medido: abas completas ≈ 1.150 px (+ ≈ 28 px com o contador de
+   Documentos); 1ª faixa ≈ 1.020 px; 2ª faixa ≈ 870 px. Abaixo disso, a
+   barra rola e mostra as setas. */
+@container abas-da-ficha (max-width: 80rem) {
+  .ficha-ref__abas {
+    gap: var(--space-sm);
+  }
+}
+
+@container abas-da-ficha (max-width: 74rem) {
+  .ficha-ref__abas {
+    gap: var(--space-xs);
+  }
+
+  .ficha-ref__aba {
+    gap: var(--space-xxs);
+    font-size: var(--text-caption);
+  }
+}
+
+/* Os ícones das abas são decorativos (o rótulo dá o nome). */
+@container abas-da-ficha (max-width: 65.5rem) {
+  .ficha-ref__abas {
+    gap: var(--space-sm);
+  }
+
+  .ficha-ref__aba > svg {
+    display: none;
+  }
+}
+
+/* P-04 — no celular, as setas da barra com alvo de toque de 44 px. */
+@media (max-width: 47.99rem) {
+  .ficha-ref__abas-seta {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
 }
 
 /* ---- cartões --------------------------------------------------------------- */
