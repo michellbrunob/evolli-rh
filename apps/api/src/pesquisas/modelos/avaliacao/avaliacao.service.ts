@@ -108,7 +108,15 @@ export interface AvaliacaoDetalhe {
     pendentes: number;
   };
   lembretes: { lembrete: string; quando: string }[];
-  convites: { aguardandoEmail: number; semEmail: number; enviados: number };
+  convites: {
+    aguardandoEmail: number;
+    semEmail: number;
+    enviados: number;
+    /** T221 — o e-mail não saiu (falhou ou expirou). */
+    falharam: number;
+    /** T221 — bloqueados pelo modo de teste (D3). */
+    bloqueados: number;
+  };
 }
 
 @Injectable()
@@ -267,6 +275,8 @@ export class AvaliacaoService {
         aguardandoEmail: contagem("aguardando_email"),
         semEmail: contagem("sem_email"),
         enviados: contagem("enviado"),
+        falharam: contagem("falhou"),
+        bloqueados: contagem("bloqueado_teste"),
       },
     };
   }

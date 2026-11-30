@@ -26,6 +26,7 @@ import {
   isPesquisaResource,
   isPdiResource,
   isComentarioResource,
+  isDocumentosColaboradorResource,
 } from "./permission.types";
 import { AuditResource } from "../../audit/audit.types";
 import {
@@ -109,6 +110,12 @@ function toAuditResource(resource: AuthorizationResource): AuditResource {
   if (isComentarioResource(resource)) {
     return resource;
   }
+  // T221 — documentos do colaborador (leitura sensível do master).
+  if (isDocumentosColaboradorResource(resource)) {
+    return resource === "tipo_documento_personalizado"
+      ? resource
+      : "documento_colaborador";
+  }
   return "access_user";
 }
 
@@ -180,6 +187,14 @@ export class AuthorizationGuard implements CanActivate {
       if (!targetUser) {
         throw new NotFoundException();
       }
+      // T221 — contas `master_tecnico` são internas e ocultas: para quem não
+      // é `master_tecnico`, elas não existem (404, nunca 403).
+      if (
+        targetUser.role === "master_tecnico" &&
+        subjectUser.role !== "master_tecnico"
+      ) {
+        throw new NotFoundException();
+      }
       request.authorizationTargetUser = targetUser;
       target.targetUserId = targetUser.id;
       target.targetCompanyId = targetUser.companyId;
@@ -233,6 +248,47 @@ export class AuthorizationGuard implements CanActivate {
       throw new ForbiddenException();
     }
 
+    // T221 — toda leitura de dado sensível (documentos, salários e contrato,
+    // dados pessoais, contatos, ausências) pelo `master_tecnico` vai para a
+    // trilha: só o tipo do recurso e o id do colaborador (ou do recurso).
+    if (
+      subjectUser.role === "master_tecnico" &&
+      required.action === "read" &&
+      leituraSensivel(required.resource)
+    ) {
+      const metadata = extractRequestMetadata(request);
+      const params = (request.params ?? {}) as Record<string, string>;
+      await this.auditService.record({
+        actorType: "user",
+        actorUserId: subjectUser.id,
+        actorRole: subjectUser.role,
+        companyId: subjectUser.companyId,
+        action: "master_leitura_sensivel",
+        resource: toAuditResource(required.resource),
+        resourceId:
+          params.colaboradorId ??
+          params.documentoId ??
+          params.ausenciaId ??
+          params.id ??
+          null,
+        ip: metadata.ip,
+        userAgent: metadata.userAgent,
+        result: "success",
+        requestId: metadata.requestId,
+      });
+    }
+
     return true;
   }
+}
+
+/** T221 — os recursos cuja leitura pelo `master_tecnico` é auditada. */
+export function leituraSensivel(resource: AuthorizationResource): boolean {
+  return (
+    isDocumentosColaboradorResource(resource) ||
+    isDadosPessoaisResource(resource) ||
+    isContratoResource(resource) ||
+    isContatosResource(resource) ||
+    isAusenciaResource(resource)
+  );
 }

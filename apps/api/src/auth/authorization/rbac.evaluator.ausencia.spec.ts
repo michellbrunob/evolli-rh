@@ -5,8 +5,8 @@ import type { AuthorizationAction } from "./permission.types";
 /**
  * T215 — Férias e ausências (`ausencia`):
  * - rh e dp: leem, registram e decidem, só na própria empresa;
- * - master_tecnico: só lê, e só com empresa ativa (sem empresa ativa não há
- *   escopo para a lista nem para o saldo);
+ * - master_tecnico: acesso total (T221), em qualquer empresa, com ou sem
+ *   empresa ativa;
  * - demais papéis: negados (gestor e portal chegam numa fatia futura).
  */
 const A = "empresa-a";
@@ -47,17 +47,12 @@ describe("RBAC — Férias e ausências (T215)", () => {
   });
 
   describe("master_tecnico", () => {
-    it("lê só com empresa ativa, e só nela", () => {
-      expect(pode("master_tecnico", A, "read")).toBe(true);
-      expect(pode("master_tecnico", A, "read", A)).toBe(true);
-      expect(pode("master_tecnico", A, "read", B)).toBe(false);
-      expect(pode("master_tecnico", null, "read", A)).toBe(false);
-    });
-
-    it("nunca registra nem decide", () => {
-      for (const action of ["create", "alter"] as const) {
-        expect(pode("master_tecnico", A, action)).toBe(false);
-        expect(pode("master_tecnico", A, action, A)).toBe(false);
+    it("master_tecnico: acesso total (T221)", () => {
+      for (const action of ["read", "create", "alter", "manage"] as const) {
+        expect(pode("master_tecnico", A, action)).toBe(true);
+        expect(pode("master_tecnico", A, action, A)).toBe(true);
+        expect(pode("master_tecnico", A, action, B)).toBe(true);
+        expect(pode("master_tecnico", null, action, A)).toBe(true);
       }
     });
   });

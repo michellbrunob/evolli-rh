@@ -41,11 +41,17 @@ const quem = (resource: AuthorizationResource, action: AuthorizationAction) =>
   PAPEIS.filter((r) => pode(r, resource, action));
 
 describe("T219 — RBAC dos comentários da ficha", () => {
-  it("só rh e dp leem, comentam e alteram", () => {
+  it("fora o master (T221), só rh e dp leem, comentam e alteram", () => {
     for (const acao of ["read", "create", "alter"] as const) {
-      expect(quem("comentario_colaborador", acao)).toEqual(["rh", "dp"]);
+      expect(quem("comentario_colaborador", acao)).toEqual([
+        "master_tecnico",
+        "rh",
+        "dp",
+      ]);
     }
-    expect(quem("comentario_colaborador", "manage")).toEqual([]);
+    expect(quem("comentario_colaborador", "manage")).toEqual([
+      "master_tecnico",
+    ]);
   });
 
   it("fronteira: só a mesma empresa; sem empresa ativa, nada", () => {
@@ -54,8 +60,19 @@ describe("T219 — RBAC dos comentários da ficha", () => {
     expect(pode("rh", "comentario_colaborador", "read", undefined, null)).toBe(
       false,
     );
-    expect(
-      pode("master_tecnico", "comentario_colaborador", "read", EMPRESA),
-    ).toBe(false);
+  });
+
+  it("master_tecnico: acesso total (T221)", () => {
+    for (const acao of ["read", "create", "alter", "manage"] as const) {
+      expect(
+        pode("master_tecnico", "comentario_colaborador", acao, EMPRESA),
+      ).toBe(true);
+      expect(
+        pode("master_tecnico", "comentario_colaborador", acao, OUTRA),
+      ).toBe(true);
+      expect(
+        pode("master_tecnico", "comentario_colaborador", acao, undefined, null),
+      ).toBe(true);
+    }
   });
 });

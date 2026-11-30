@@ -17,6 +17,12 @@ import {
   projetar,
 } from "./escala-colaborador.service";
 import { DIAS_NO_QUADRO } from "./quadro-escala.service";
+import {
+  destinatariosDosColaboradores,
+  primeiroNome,
+} from "../../email/destinatarios";
+import { FilaDeEmail } from "../../email/fila-de-email.service";
+import { montarEmail } from "../../email/modelo-email";
 
 const DIA_CIVIL = /^\d{4}-\d{2}-\d{2}$/;
 const MS_DIA = 24 * 60 * 60 * 1000;
@@ -140,9 +146,10 @@ interface PessoaDoPeriodo {
  *
  * - `rh` e `dp` na empresa ativa (o guard nega os demais).
  * - Nada a gravar no período: 422 `escala_nada_para_publicar`.
- * - O aviso às pessoas fica registrado; o envio depende do Portal e do
- *   e-mail (fora desta fatia; ligação pendente em
- *   docs/decisions/ligacoes-pendentes-modulos-futuros.md, item 3).
+ * - T221 — com "avisar", cada pessoa com a escala mudada e com e-mail no
+ *   cadastro recebe o aviso por e-mail (pela fila, depois de gravar). O
+ *   aviso pelo Portal segue pendente (ligacoes-pendentes-modulos-futuros.md,
+ *   item 3).
  * - A trilha leva só ação, recurso, empresa e o id da publicação.
  */
 @Injectable()
@@ -150,6 +157,7 @@ export class EscalaPublicacaoService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditoria: PessoasAuditoriaService,
+    private readonly fila: FilaDeEmail,
   ) {}
 
   async publicar(
@@ -174,7 +182,7 @@ export class EscalaPublicacaoService {
       ]);
     }
 
-    return this.prisma.$transaction(
+    const { publicacao, pessoas } = await this.prisma.$transaction(
       async (tx) => {
         const noPeriodo = { empresaId, dia: { gte: inicio, lte: fim } };
         const rascunhos = await tx.escalaDia.findMany({
@@ -311,10 +319,49 @@ export class EscalaPublicacaoService {
           linha.id,
           empresaId,
         );
-        return projetarPublicacao(linha);
+        return {
+          publicacao: projetarPublicacao(linha),
+          pessoas: [...pessoasComMudanca],
+        };
       },
       { timeout: 60_000 },
     );
+    if (dto.avisar) await this.avisarPorEmail(empresaId, pessoas, dto);
+    return publicacao;
+  }
+
+  /** T221 — R-11: o aviso por e-mail às pessoas com a escala mudada. */
+  private async avisarPorEmail(
+    empresaId: string,
+    pessoas: readonly string[],
+    dto: PublicarEscalaDto,
+  ): Promise<void> {
+    const [destinos, empresa] = await Promise.all([
+      destinatariosDosColaboradores(this.prisma, empresaId, pessoas),
+      this.prisma.empresa.findUnique({
+        where: { id: empresaId },
+        select: { nome: true },
+      }),
+    ]);
+    const dia = (d: string) =>
+      `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+    for (const pessoa of destinos.values()) {
+      await this.fila.enfileirar({
+        categoria: "aviso",
+        destinatario: pessoa.email,
+        empresaId,
+        assunto: "A sua escala de trabalho foi publicada",
+        conteudo: montarEmail({
+          empresa: empresa?.nome ?? "Evolli",
+          titulo: "Escala de trabalho publicada",
+          paragrafos: [
+            `Olá, ${primeiroNome(pessoa.nome)}.`,
+            `A escala de ${dia(dto.inicio)} a ${dia(dto.fim)} foi publicada e a sua teve mudança.`,
+            "Em caso de dúvida, fale com o RH ou com o seu gestor.",
+          ],
+        }),
+      });
+    }
   }
 
   /**

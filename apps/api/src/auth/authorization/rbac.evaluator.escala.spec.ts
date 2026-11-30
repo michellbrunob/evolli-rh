@@ -41,12 +41,13 @@ describe("T215 — RBAC da escala do colaborador", () => {
     },
   );
 
-  it("master técnico só lê, com empresa ativa", () => {
-    expect(pode("master_tecnico", "read")).toBe(true);
-    expect(pode("master_tecnico", "read", EMPRESA_A)).toBe(true);
-    expect(pode("master_tecnico", "read", EMPRESA_B)).toBe(false);
-    expect(pode("master_tecnico", "create", EMPRESA_A)).toBe(false);
-    expect(pode("master_tecnico", "alter", EMPRESA_A)).toBe(false);
+  it("master_tecnico: acesso total (T221)", () => {
+    for (const acao of ACOES) {
+      expect(pode("master_tecnico", acao)).toBe(true);
+      expect(pode("master_tecnico", acao, EMPRESA_A)).toBe(true);
+      expect(pode("master_tecnico", acao, EMPRESA_B)).toBe(true);
+      expect(pode("master_tecnico", acao, undefined, null)).toBe(true);
+    }
   });
 
   it.each([

@@ -49,6 +49,7 @@ import {
   TextoDto,
 } from "./pdi.dto";
 import { PdiService } from "./pdi.service";
+import { PdiLembreteService } from "./pdi-lembrete.service";
 import { PdiAnexosService } from "./pdi-anexos.service";
 import { PdiModelosService } from "./pdi-modelos.service";
 
@@ -76,6 +77,7 @@ export class PdisController {
   constructor(
     private readonly service: PdiService,
     private readonly anexos: PdiAnexosService,
+    private readonly lembretes: PdiLembreteService,
   ) {}
 
   @Get()
@@ -267,6 +269,20 @@ export class PdisController {
     @Req() r: Request,
   ) {
     return this.service.arquivar(id, ctx(a, r));
+  }
+
+  @Post(":pdiId/lembrete")
+  @HttpCode(202)
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("pdi", "alter")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "T221 — lembrete por e-mail (em andamento)" })
+  lembrete(
+    @Param("pdiId", ParseUUIDPipe) id: string,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.lembretes.enviar(id, ctx(a, r));
   }
 
   @Delete(":pdiId")

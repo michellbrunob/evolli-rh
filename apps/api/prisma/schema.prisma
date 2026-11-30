@@ -587,6 +587,8 @@ enum AuditAction {
   desenvolvimento_pdi_arquivado         @map("desenvolvimento.pdi.arquivado")
   desenvolvimento_pdi_excluido          @map("desenvolvimento.pdi.excluido")
   desenvolvimento_pdi_duplicado         @map("desenvolvimento.pdi.duplicado")
+  // T221 — lembrete manual do PDI por e-mail (só o id do PDI).
+  desenvolvimento_pdi_lembrete_enviado  @map("desenvolvimento.pdi.lembrete_enviado")
   desenvolvimento_entregavel_alterado   @map("desenvolvimento.entregavel.alterado")
   desenvolvimento_comentario_registrado @map("desenvolvimento.comentario.registrado")
   desenvolvimento_conversa_registrada   @map("desenvolvimento.conversa.registrada")
@@ -603,6 +605,11 @@ enum AuditAction {
   pessoas_comentario_criado   @map("pessoas.comentario.criado")
   pessoas_comentario_alterado @map("pessoas.comentario.alterado")
   pessoas_comentario_removido @map("pessoas.comentario.removido")
+
+  // T221 — Configurações do sistema › E-mail (só o master técnico). Nunca a
+  // senha, o servidor, o usuário ou endereços: só o id da configuração.
+  sistema_email_configuracao_alterada @map("sistema.email.configuracao_alterada")
+  sistema_email_teste_enviado         @map("sistema.email.teste_enviado")
 
   // T215 — aba Férias e ausências da ficha: a leitura (dados de saúde) e o
   // anexo (atestado ou documento). Sem conteúdo, nome, formato ou tamanho.
@@ -708,6 +715,10 @@ enum AuditAction {
   // acesso amplo aceitável. Registra ação + tipo de recurso + id técnico —
   // nunca nome, matrícula, rótulo documental ou qualquer dado pessoal.
   master_consulta_global @map("master.consulta.global")
+  // T221 — leitura sensível do master técnico (acesso total), auditada.
+  master_leitura_sensivel @map("master.leitura_sensivel")
+  // T221 — conta master técnico criada ou promovida pelo comando de servidor.
+  master_conta_provisionada @map("master.conta_provisionada")
 
   // T038 — Cadastros: Horarios e vinculo historico ao colaborador. Mesma
   // convencao: valor persistido em portugues por ponto
@@ -4074,6 +4085,8 @@ model PesquisaEnvio {
   situacao      String    @default("agendado") @db.VarChar(20)
   enviadoEm     DateTime? @map("enviado_em")
   lembreteEm    DateTime? @map("lembrete_em")
+  /// T221 — primeiro clique no link do convite (D5: só clique, sem imagem).
+  clicadoEm     DateTime? @map("clicado_em")
   respondidoEm  DateTime? @map("respondido_em") @db.Date
   criadoEm      DateTime  @default(now()) @map("criado_em")
   atualizadoEm  DateTime  @updatedAt @map("atualizado_em")
@@ -4486,4 +4499,61 @@ model ColaboradorComentarioVersao {
 
   @@index([comentarioId])
   @@map("colaborador_comentario_versao")
+}
+
+/// T221 — a fila e o registro de cada e-mail do sistema (R-01). O conteúdo
+/// (HTML e texto) só existe enquanto o envio está pendente: ao enviar, falhar
+/// de vez, expirar ou ser bloqueado, ele é apagado e fica só o registro.
+/// Os links guardam o marcador do endereço do sistema, trocado no envio.
+model EmailEnvio {
+  id                 String    @id @default(uuid())
+  empresaId          String?   @map("empresa_id")
+  /// senha | teste | convite | lembrete | aviso
+  categoria          String    @db.VarChar(20)
+  /// 0 senha/teste, 1 convites, 2 lembretes e avisos (D4).
+  prioridade         Int
+  destinatario       String    @db.VarChar(320)
+  assunto            String    @db.VarChar(200)
+  html               String?
+  texto              String?
+  /// pendente | enviando | enviado | falhou | bloqueado_teste | expirado
+  situacao           String    @default("pendente") @db.VarChar(20)
+  tentativas         Int       @default(0)
+  proximaTentativaEm DateTime  @default(now()) @map("proxima_tentativa_em")
+  expiraEm           DateTime? @map("expira_em")
+  enviadoEm          DateTime? @map("enviado_em")
+  /// Só o código técnico do erro (nunca a mensagem, que pode ter endereço).
+  ultimoErro         String?   @map("ultimo_erro") @db.VarChar(60)
+  origem             String?   @db.VarChar(40)
+  origemId           String?   @map("origem_id")
+  criadoEm           DateTime  @default(now()) @map("criado_em")
+  atualizadoEm       DateTime  @updatedAt @map("atualizado_em")
+
+  @@index([situacao, prioridade, proximaTentativaEm])
+  @@index([situacao, enviadoEm])
+  @@index([origem, origemId])
+  @@map("email_envio")
+}
+
+/// T221 — Configurações do sistema › E-mail (SMTP), uma linha só ("sistema").
+/// Vale sobre as variáveis de ambiente quando o servidor está preenchido. A
+/// senha fica cifrada (AES-256-GCM, chave EVOLLI_CHAVE_SEGREDOS) e nunca sai.
+model ConfiguracaoEmail {
+  id                 String    @id
+  host               String?   @db.VarChar(255)
+  porta              Int?
+  /// ssl | starttls | nenhuma
+  seguranca          String?   @db.VarChar(10)
+  usuario            String?   @db.VarChar(255)
+  senhaCifrada       String?   @map("senha_cifrada")
+  senhaDefinidaEm    DateTime? @map("senha_definida_em")
+  remetenteNome      String?   @map("remetente_nome") @db.VarChar(120)
+  remetenteEndereco  String?   @map("remetente_endereco") @db.VarChar(320)
+  urlDoSistema       String?   @map("url_do_sistema") @db.VarChar(255)
+  destinosPermitidos String[]  @default([]) @map("destinos_permitidos")
+  limite24h          Int?      @map("limite_24h")
+  atualizadoPorId    String?   @map("atualizado_por_id")
+  atualizadoEm       DateTime  @updatedAt @map("atualizado_em")
+
+  @@map("configuracao_email")
 }

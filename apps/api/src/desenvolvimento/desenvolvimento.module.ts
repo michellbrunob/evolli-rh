@@ -16,6 +16,7 @@ import {
   PdisController,
   PdisDoColaboradorController,
 } from "./pdi.controller";
+import { PdiLembreteService } from "./pdi-lembrete.service";
 import { PdiService } from "./pdi.service";
 import { PdiAcessoService } from "./pdi-acesso.service";
 import { PdiAnexosService } from "./pdi-anexos.service";
@@ -36,6 +37,8 @@ import { PdiModelosService } from "./pdi-modelos.service";
   ],
   providers: [
     PdiService,
+    // T221 — lembrete do PDI por e-mail.
+    PdiLembreteService,
     PdiAcessoService,
     PdiAnexosService,
     PdiModelosService,

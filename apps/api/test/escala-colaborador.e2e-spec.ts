@@ -566,7 +566,7 @@ describe("T215 — escala do colaborador (e2e)", () => {
     );
   });
 
-  it("DP define e encerra; o master só lê; os demais papéis não leem nem gravam", async () => {
+  it("DP define e encerra; o master (acesso total, T221) lê e grava; os demais papéis não leem nem gravam", async () => {
     const p = await admitir();
     const e = (
       await definir(p.id, { modelo: "5x2", vigenciaInicio: D1 }, dpA).expect(
@@ -574,8 +574,9 @@ describe("T215 — escala do colaborador (e2e)", () => {
       )
     ).body as Escalas;
     await encerrar(p.id, e.escalas[0]!.id, D2, dpA).expect(201);
-    // Sem empresa ativa, o master não lê; com ela, só lê.
-    await get(rota(p.id), master).expect(403);
+    // T221 — acesso total: sem empresa ativa, o master lê na empresa REAL.
+    const global = await get(rota(p.id), master).expect(200);
+    expect(global.body.escalas).toHaveLength(1);
     const masterEmA = await criarUsuarioDireto(
       "master.esca.a@example.test",
       "master_tecnico",
@@ -585,11 +586,12 @@ describe("T215 — escala do colaborador (e2e)", () => {
       .send({ empresaId: empresaA })
       .expect(200);
     expect((await escalas(p.id, masterEmA)).escalas).toHaveLength(1);
+    // Com empresa ativa, o master também grava nela.
     await definir(
       p.id,
       { modelo: "4x3", vigenciaInicio: D3 },
       masterEmA,
-    ).expect(403);
+    ).expect(201);
     for (const cred of outros) {
       const leitura = await get(rota(p.id), cred);
       expect([403, 404]).toContain(leitura.status);
@@ -601,7 +603,8 @@ describe("T215 — escala do colaborador (e2e)", () => {
       );
       expect([403, 404]).toContain(gravacao.status);
     }
-    expect((await escalas(p.id)).escalas).toHaveLength(1);
+    // Só a escala do DP e a do master: nenhum outro papel gravou.
+    expect((await escalas(p.id)).escalas).toHaveLength(2);
   });
 
   it("outra empresa: 404 ao ler, definir e encerrar, sem revelar nada", async () => {

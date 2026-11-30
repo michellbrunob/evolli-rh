@@ -6,8 +6,7 @@ import type { AuthorizationAction } from "./permission.types";
  * T215 — anexo da ausência (`anexo_ausencia`: atestado ou documento), com a
  * proteção reforçada dos documentos sensíveis:
  * - rh e dp: listam, enviam, baixam e removem, só na própria empresa;
- * - master_tecnico: nada (vê só o registro da ausência, pelo recurso
- *   `ausencia`, nunca o arquivo);
+ * - master_tecnico: acesso total (T221), com ou sem empresa;
  * - demais papéis: nada.
  */
 const A = "empresa-a";
@@ -47,11 +46,12 @@ describe("RBAC — anexo da ausência (T215)", () => {
     });
   });
 
-  it("master_tecnico: nunca lê, envia ou remove o arquivo, com ou sem empresa", () => {
+  it("master_tecnico: acesso total (T221), com ou sem empresa", () => {
     for (const action of ["read", "create", "alter"] as const) {
-      expect(pode("master_tecnico", A, action)).toBe(false);
-      expect(pode("master_tecnico", A, action, A)).toBe(false);
-      expect(pode("master_tecnico", null, action)).toBe(false);
+      expect(pode("master_tecnico", A, action)).toBe(true);
+      expect(pode("master_tecnico", A, action, A)).toBe(true);
+      expect(pode("master_tecnico", A, action, B)).toBe(true);
+      expect(pode("master_tecnico", null, action)).toBe(true);
     }
   });
 

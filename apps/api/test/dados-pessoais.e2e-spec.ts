@@ -533,7 +533,7 @@ describe("Cadastro de colaborador — Módulo 1 (e2e)", () => {
     });
   });
 
-  describe("master_tecnico lê dados pessoais e, desde a T181, não os edita", () => {
+  describe("master_tecnico (acesso total, T221) lê e edita dados pessoais", () => {
     let colaboradorId: string;
     let masterEscopadoB: Credencial;
     let masterEscopadoA: Credencial;
@@ -549,6 +549,9 @@ describe("Cadastro de colaborador — Módulo 1 (e2e)", () => {
         where: {
           requestId: evento.requestId,
           resource: "dados_pessoais_colaborador",
+          // T221 — a leitura do master também gera `master_leitura_sensivel`
+          // (AuthorizationGuard), conferido à parte.
+          action: { not: "master_leitura_sensivel" },
         },
       });
       return { evento, formal };
@@ -596,13 +599,25 @@ describe("Cadastro de colaborador — Módulo 1 (e2e)", () => {
         actorRole: "master_tecnico",
         result: "success",
       });
+      // T221 — toda leitura sensível do master vai para a trilha, sem valor.
+      const leituraMaster = await prisma.auditEvent.findMany({
+        where: {
+          requestId: evento.requestId,
+          action: "master_leitura_sensivel",
+        },
+      });
+      expect(leituraMaster).toHaveLength(1);
+      expect(leituraMaster[0]).toMatchObject({
+        actorRole: "master_tecnico",
+        resource: "dados_pessoais_colaborador",
+        resourceId: colaboradorId,
+        result: "success",
+      });
+      expect(JSON.stringify(leituraMaster)).not.toContain("Cidade Sintetica");
     });
 
-    // T181 — a edição da ficha é só de RH e DP (decisão de 2026-10-23).
-    it("sem empresa ativa: não edita — 403, nada gravado, negação sem valor", async () => {
-      const antes = await prisma.perfilPessoalColaborador.findFirstOrThrow({
-        where: { colaboradorId },
-      });
+    // T221 — acesso total: o master edita na empresa REAL do vínculo.
+    it("sem empresa ativa (acesso total, T221): edita na empresa REAL do vínculo", async () => {
       const r = await put(
         `/v1/colaboradores/${colaboradorId}/dados-pessoais`,
         master,
@@ -610,28 +625,31 @@ describe("Cadastro de colaborador — Módulo 1 (e2e)", () => {
         .send({
           perfilPessoal: { ...PERFIL, curso: "Curso Editado Pelo Master" },
         })
-        .expect(403);
-      expect(JSON.stringify(r.body)).not.toContain("Curso Editado Pelo Master");
-      expect(
-        await prisma.perfilPessoalColaborador.findFirstOrThrow({
-          where: { colaboradorId },
-        }),
-      ).toEqual(antes);
-      const negacao = await prisma.auditEvent.findFirstOrThrow({
-        where: {
-          action: "authorization_denied",
-          resource: "dados_pessoais_colaborador",
-          actorRole: "master_tecnico",
-        },
-        orderBy: { occurredAt: "desc" },
+        .expect(200);
+      expect(r.body.empresaId).toBe(empresaA);
+      const depois = await prisma.perfilPessoalColaborador.findFirstOrThrow({
+        where: { colaboradorId },
       });
-      expect(negacao.result).toBe("denied");
-      expect(JSON.stringify(negacao)).not.toContain(
-        "Curso Editado Pelo Master",
-      );
+      expect(depois).toMatchObject({
+        empresaId: empresaA,
+        curso: "Curso Editado Pelo Master",
+      });
+      // A trilha registra a edição sem o valor.
+      const { formal } = await ultimaTrilha(colaboradorId);
+      expect(formal).toMatchObject({
+        companyId: empresaA,
+        actorRole: "master_tecnico",
+        result: "success",
+      });
+      expect(JSON.stringify(formal)).not.toContain("Curso Editado Pelo Master");
+      // Nada atravessa para outra empresa: o RH da empresa B não vê a pessoa.
+      await get(
+        `/v1/colaboradores/${colaboradorId}/dados-pessoais`,
+        rhB,
+      ).expect(404);
     });
 
-    it("com empresa ativa B: colaborador da A responde 404, sem valor", async () => {
+    it("com empresa ativa B (acesso total, T221): colaborador da A responde 404, sem valor", async () => {
       const leitura = await get(
         `/v1/colaboradores/${colaboradorId}/dados-pessoais`,
         masterEscopadoB,
@@ -642,31 +660,28 @@ describe("Cadastro de colaborador — Módulo 1 (e2e)", () => {
         masterEscopadoB,
       )
         .send({ endereco: ENDERECO })
-        .expect(403);
+        .expect(404);
     });
 
-    it("com empresa ativa A: lê na A; T181 — não edita", async () => {
+    it("com empresa ativa A (acesso total, T221): lê e edita na A", async () => {
       await get(
         `/v1/colaboradores/${colaboradorId}/dados-pessoais`,
         masterEscopadoA,
       ).expect(200);
-      const antes = await prisma.enderecoColaborador.findFirst({
-        where: { colaboradorId },
-      });
       await put(
         `/v1/colaboradores/${colaboradorId}/dados-pessoais`,
         masterEscopadoA,
       )
         .send({ endereco: { ...ENDERECO, bairro: "Bairro Do Master" } })
-        .expect(403);
+        .expect(200);
       expect(
         await prisma.enderecoColaborador.findFirst({
           where: { colaboradorId },
         }),
-      ).toEqual(antes);
+      ).toMatchObject({ empresaId: empresaA, bairro: "Bairro Do Master" });
     });
 
-    it("sem empresa ativa e vínculo em duas empresas: 409, nada lido nem gravado", async () => {
+    it("sem empresa ativa (acesso total, T221) e vínculo em duas empresas: 409, nada lido nem gravado", async () => {
       // A API não cria vínculo em outra empresa para quem não está nela: o
       // segundo vínculo entra direto no banco, como nos E2E de contatos.
       const linhas = await prisma.$queryRawUnsafe<{ id: string }[]>(
@@ -712,6 +727,7 @@ describe("Cadastro de colaborador — Módulo 1 (e2e)", () => {
           where: {
             requestId: consulta[0]!.requestId,
             resource: "dados_pessoais_colaborador",
+            action: { not: "master_leitura_sensivel" },
           },
         });
         expect(formal).toMatchObject({
@@ -721,11 +737,11 @@ describe("Cadastro de colaborador — Módulo 1 (e2e)", () => {
           result: "failure",
         });
 
-        // T181 — o master não edita: o guard recusa antes de o serviço
-        // olhar a empresa.
+        // T221 — acesso total: o guard deixa passar, mas o serviço não
+        // escolhe a empresa por ele (409), e nada é gravado.
         await put(`/v1/colaboradores/${colaboradorId}/dados-pessoais`, master)
           .send({ perfilPessoal: { ...PERFIL, curso: "Nao Pode Gravar" } })
-          .expect(403);
+          .expect(409);
         expect(
           await prisma.perfilPessoalColaborador.findFirstOrThrow({
             where: { colaboradorId },
@@ -1156,32 +1172,27 @@ describe("Cadastro de colaborador — Módulo 1 (e2e)", () => {
       );
     });
 
-    // T181 — a edição da ficha é só de RH e DP: o master_tecnico continua
-    // lendo, e o servidor recusa a edição nos dois recursos, sem valores.
-    it("master_tecnico lê, mas não edita dados pessoais nem contatos", async () => {
+    // T221 — acesso total: o master_tecnico lê e edita, pela ficha, os
+    // dados pessoais e os contatos; a trilha continua sem valores.
+    it("master_tecnico (acesso total, T221) lê e edita dados pessoais e contatos", async () => {
       const id = await admitir("MAT-T181-M01");
-      const perfilAntes = await perfilDe(id);
-      const contatoAntes = await prisma.contatoColaborador.findFirst({
-        where: { colaboradorId: id },
-      });
       await get(rota(id), master).expect(200);
       await get(`/v1/colaboradores/${id}/contatos`, master).expect(200);
-      const dados = await put(rota(id), master)
+      await put(rota(id), master)
         .send({ perfilPessoal: { ...PERFIL, curso: "Curso Ficha T181" } })
-        .expect(403);
-      const contatos = await put(`/v1/colaboradores/${id}/contatos`, master)
+        .expect(200);
+      await put(`/v1/colaboradores/${id}/contatos`, master)
         .send({ telefone: "(31) 3333-0181" })
-        .expect(403);
-      for (const corpo of [dados.body, contatos.body]) {
-        expect(JSON.stringify(corpo)).not.toContain("Curso Ficha T181");
-        expect(JSON.stringify(corpo)).not.toContain("3333");
-      }
-      expect(await perfilDe(id)).toEqual(perfilAntes);
-      expect(
-        await prisma.contatoColaborador.findFirst({
-          where: { colaboradorId: id },
-        }),
-      ).toEqual(contatoAntes);
+        .expect(200);
+      expect(await perfilDe(id)).toMatchObject({
+        empresaId: empresaA,
+        curso: "Curso Ficha T181",
+      });
+      const contato = await prisma.contatoColaborador.findFirstOrThrow({
+        where: { colaboradorId: id },
+      });
+      expect(contato.empresaId).toBe(empresaA);
+      expect(contato.telefone).toContain("3333");
       await trilhaSemValores(id);
     });
   });
@@ -1364,7 +1375,13 @@ describe("Cadastro de colaborador — Módulo 1 (e2e)", () => {
         where: { requestId },
       });
       const formal = await prisma.auditEvent.findMany({
-        where: { requestId, resource: "dados_pessoais_colaborador" },
+        where: {
+          requestId,
+          resource: "dados_pessoais_colaborador",
+          // T221 — a leitura do master gera também `master_leitura_sensivel`,
+          // conferido à parte.
+          action: { not: "master_leitura_sensivel" },
+        },
       });
       return { eventos, formal };
     }
@@ -1430,6 +1447,12 @@ describe("Cadastro de colaborador — Módulo 1 (e2e)", () => {
           ["pessoas_dados_pessoais_consultados", "success", papel],
           ["pessoas_dados_pessoais_consultados", "success", papel],
         ]);
+        // T221 — só a leitura do master ganha o evento extra, uma vez.
+        expect(
+          await prisma.auditEvent.count({
+            where: { requestId, action: "master_leitura_sensivel" },
+          }),
+        ).toBe(papel === "master_tecnico" ? 1 : 0);
       },
     );
 

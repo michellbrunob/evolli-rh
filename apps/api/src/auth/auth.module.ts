@@ -12,7 +12,7 @@ import { AuthorizationGuard } from "./authorization/authorization.guard";
 import { CREDENTIAL_VERIFIER } from "./credential/credential-verifier.interface";
 import { LocalCredentialVerifier } from "./credential/local-credential-verifier.service";
 import { EMAIL_NOTIFIER } from "./email/email-notifier.interface";
-import { NoopEmailNotifier } from "./email/noop-email-notifier.service";
+import { NotificadorDeSenhaPorEmail } from "../email/notificador-de-senha";
 import { MfaController } from "./mfa/mfa.controller";
 import { MfaService } from "./mfa/mfa.service";
 import { MfaConfigService } from "./mfa/mfa-config.service";
@@ -44,7 +44,8 @@ import { AuditModule } from "../audit/audit.module";
     MfaEnabledGuard,
     TotpSecretCipher,
     { provide: CREDENTIAL_VERIFIER, useClass: LocalCredentialVerifier },
-    { provide: EMAIL_NOTIFIER, useClass: NoopEmailNotifier },
+    // T221 — a recuperação de senha sai pela fila de e-mail (EmailModule).
+    { provide: EMAIL_NOTIFIER, useExisting: NotificadorDeSenhaPorEmail },
   ],
   exports: [
     PasswordHashService,

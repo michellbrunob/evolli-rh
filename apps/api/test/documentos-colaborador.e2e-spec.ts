@@ -662,7 +662,7 @@ describe("T213 — documentos do colaborador (e2e)", () => {
     });
   });
 
-  describe("master_tecnico: só lista e estado", () => {
+  describe("master_tecnico (acesso total, T221): lista, estado e download", () => {
     let documentoId: string;
 
     beforeAll(async () => {
@@ -695,11 +695,36 @@ describe("T213 — documentos do colaborador (e2e)", () => {
       });
     });
 
-    it("nunca baixa nem escreve", async () => {
-      await baixar(master, colaboradorA, documentoId).expect(403);
+    it("acesso total (T221): baixa com trilha; a escrita segue recusada pelo serviço", async () => {
+      const antes = await prisma.auditEvent.count({
+        where: { action: "master_leitura_sensivel", resourceId: colaboradorA },
+      });
+      const arquivo = await baixar(master, colaboradorA, documentoId).expect(
+        200,
+      );
+      expect(Buffer.isBuffer(arquivo.body)).toBe(true);
+      expect((arquivo.body as Buffer).subarray(0, 5).toString("latin1")).toBe(
+        "%PDF-",
+      );
+      // T221 — o download é leitura sensível do master: vai para a trilha.
+      expect(
+        await prisma.auditEvent.count({
+          where: {
+            action: "master_leitura_sensivel",
+            resourceId: colaboradorA,
+            actorRole: "master_tecnico",
+          },
+        }),
+      ).toBeGreaterThan(antes);
+      // O guard libera, mas o serviço de documentos ainda recusa a escrita do
+      // master: nada é enviado, trocado nem removido.
+      await trocar(master, colaboradorA, documentoId, pdf()).expect(403);
       await enviar(master, colaboradorA, pdf()).expect(403);
       await remover(master, colaboradorA, documentoId).expect(403);
-      await trocar(master, colaboradorA, documentoId, pdf()).expect(403);
+      const r = await listar(master, colaboradorA).expect(200);
+      expect(
+        r.body.find((d: { id: string }) => d.id === documentoId).versao,
+      ).toBe(1);
     });
   });
 

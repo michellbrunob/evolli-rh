@@ -355,10 +355,9 @@ export class EventoPontoService {
     ajustes: AjustePonto[];
     escopo: EscopoLeituraPonto;
   }> {
-    // Leitura pode ser global (Master). O registro de ajuste (`create`) chega
-    // aqui só por rh/dp — o guard nega o Master antes; se chegasse, o resolver
-    // devolveria global e `podeConsultarPonto(create)` negaria (defesa em
-    // profundidade).
+    // Leitura pode ser global (Master). T221 — o Master tem acesso total no
+    // guard, então o registro de ajuste (`create`) também chega aqui para
+    // ele; o escopo resolvido abaixo decide em qual empresa o evento existe.
     const escopo = resolverEscopoLeituraPonto(ctx.actor);
 
     const evento = await this.prisma.eventoPonto.findFirst({

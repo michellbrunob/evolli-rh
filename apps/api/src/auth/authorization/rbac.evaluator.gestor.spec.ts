@@ -108,19 +108,21 @@ describe("gestor_equipe — consulta consultiva", () => {
     expect(escopo("rh", "gestor_equipe", "read", EMPRESA_B)).toBe(false);
   });
 
-  it("master_tecnico é negado — não há escopo global de equipe a ler", () => {
-    // Exceção deliberada ao padrão dos outros domínios: a consulta resolve o
-    // escopo a partir da sessão, e conta global não tem empresa. Conceder
-    // devolveria sempre lista vazia — permissão que não permite nada.
+  it("master_tecnico: acesso total (T221)", () => {
     for (const acao of ACOES) {
+      expect(capacidade("master_tecnico", "gestor_equipe", acao)).toBe(true);
       expect(escopo("master_tecnico", "gestor_equipe", acao, EMPRESA_A)).toBe(
-        false,
+        true,
       );
     }
   });
 
   it("todos os demais papéis são negados em leitura", () => {
-    const permitidos: readonly AccessRole[] = ["gestor", "rh"];
+    const permitidos: readonly AccessRole[] = [
+      "gestor",
+      "rh",
+      "master_tecnico",
+    ];
     for (const papel of TODOS_OS_PAPEIS.filter(
       (p) => !permitidos.includes(p),
     )) {
@@ -158,20 +160,19 @@ describe("gestor_atribuicao — administração pelo RH", () => {
     }
   });
 
-  it("master_tecnico é negado — permissão que a rota não honra mente na matriz", () => {
-    // `empresaDoAtor()` recusa conta sem empresa, entao a rota responderia 404
-    // mesmo com a permissao concedida. Leitura global de verdade exigiria
-    // decidir QUAL empresa um leitor sem empresa lista — desenho que a
-    // ADR 0015 nao cobriu.
+  it("master_tecnico: acesso total (T221)", () => {
     for (const acao of ACOES) {
+      expect(capacidade("master_tecnico", "gestor_atribuicao", acao)).toBe(
+        true,
+      );
       expect(
         escopo("master_tecnico", "gestor_atribuicao", acao, EMPRESA_A),
-      ).toBe(false);
+      ).toBe(true);
     }
   });
 
   it("todos os demais papéis são negados em tudo", () => {
-    const permitidos: readonly AccessRole[] = ["rh"];
+    const permitidos: readonly AccessRole[] = ["rh", "master_tecnico"];
     for (const papel of TODOS_OS_PAPEIS.filter(
       (p) => !permitidos.includes(p),
     )) {

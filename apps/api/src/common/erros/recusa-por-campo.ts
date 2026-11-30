@@ -95,6 +95,8 @@ export type MotivoDoCampo =
  * tipo impede que um nome montado a partir de entrada do usuário vaze.
  */
 export type CampoPublico =
+  // T221 — Administração do Sistema › E-mail (configuração e teste).
+  | CampoDaConfiguracaoDeEmail
   | "matricula"
   | "contatos.emailPessoal"
   | "emailPessoal"
@@ -286,6 +288,20 @@ export class CamposRecusadosException extends UnprocessableEntityException {
   }
 }
 
+/** T221 — os campos da configuração do e-mail (e o destino do teste). */
+export type CampoDaConfiguracaoDeEmail =
+  | "host"
+  | "porta"
+  | "seguranca"
+  | "usuario"
+  | "senha"
+  | "remetenteNome"
+  | "remetenteEndereco"
+  | "urlDoSistema"
+  | "destinosPermitidos"
+  | "limite24h"
+  | "destinatario";
+
 /** Códigos públicos de recusa sem campo próprio. */
 export type CodigoDeRecusa =
   | "idempotencia_conteudo_divergente"
@@ -356,7 +372,11 @@ export type CodigoDeRecusa =
   | "pdi_anexo_reprovado_antivirus"
   | "pdi_anexo_limite"
   // T215 — Publicar a escala sem mudança no rascunho do período.
-  | "escala_nada_para_publicar";
+  | "escala_nada_para_publicar"
+  // T221 — senha do SMTP sem `EVOLLI_CHAVE_SEGREDOS` válida (não se grava
+  // segredo sem cifra); e-mail pedido a quem não tem e-mail no cadastro.
+  | "chave_de_segredos_ausente"
+  | "sem_email_no_cadastro";
 
 /**
  * 422 com um código estável. Hoje só um caso: a mesma chave de idempotência

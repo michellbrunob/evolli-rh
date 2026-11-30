@@ -28,10 +28,34 @@ import {
  * alvo (recurso + ação + escopo), decide permitir/negar. Guard/controller
  * resolvem o alvo antes de chamar isto.
  */
+/** T221 — recursos de conta: o acesso total do master não muda as regras. */
+const RECURSOS_DE_CONTA: ReadonlySet<AuthorizationResource> = new Set([
+  "user_role",
+  "own_account",
+  "mfa",
+  "access_log",
+]);
+
 export function evaluatePermission(
   subject: AuthorizationSubject,
   target: AuthorizationTarget,
 ): boolean {
+  // T221 — decisão da proprietária (2026-11-30): o `master_tecnico`
+  // (administrador global, cargo de confiança) tem acesso TOTAL a todos os
+  // recursos de todas as empresas, para manutenção e rastreamento. A única
+  // exceções são as regras de CONTA, que seguem como estavam: atribuição de
+  // papel (`user_role`, regra da T030 — ninguém é promovido a
+  // `master_tecnico` pelas rotas comuns; o provisionamento é o comando de
+  // servidor `provisionar:master`), a própria conta (`own_account`), a
+  // redefinição de MFA (`mfa`, nunca a própria) e a trilha (`access_log`,
+  // só leitura). Toda leitura de dado sensível dele vai para a trilha
+  // (AuthorizationGuard). Os demais papéis seguem exatamente a matriz.
+  if (
+    subject.role === "master_tecnico" &&
+    !RECURSOS_DE_CONTA.has(target.resource)
+  ) {
+    return true;
+  }
   switch (target.resource) {
     case "own_account":
       return evaluateOwnAccount(subject, target);

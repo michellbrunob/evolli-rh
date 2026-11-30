@@ -2407,6 +2407,9 @@ describe("Colaboradores e Vida Funcional (e2e)", () => {
           where: {
             requestId: evento.requestId,
             resource: "contato_colaborador",
+            // T221 — a leitura do master gera também `master_leitura_sensivel`
+            // (AuthorizationGuard), conferido à parte nos testes do master.
+            action: { not: "master_leitura_sensivel" },
           },
         });
         expect(formal).toHaveLength(1);
@@ -2641,7 +2644,7 @@ describe("Colaboradores e Vida Funcional (e2e)", () => {
       });
     });
 
-    it("master sem empresa ativa lê em outra empresa, auditado com a empresa REAL; T181 — não grava", async () => {
+    it("master sem empresa ativa (acesso total, T221) lê e grava em outra empresa, auditado com a empresa REAL", async () => {
       const leitura = await get(rota(pessoaB), master).expect(200);
       expect(leitura.body).toMatchObject({
         empresaId: empresaB,
@@ -2658,39 +2661,47 @@ describe("Colaboradores e Vida Funcional (e2e)", () => {
         actorRole: "master_tecnico",
         result: "success",
       });
-
-      // T181 — a edição da ficha é só de RH e DP (decisão de 2026-10-23): o
-      // guard recusa antes do serviço, e nada é gravado.
-      const gravacao = await put(rota(pessoaB), master)
-        .send(corpo())
-        .expect(403);
-      expect(JSON.stringify(gravacao.body)).not.toContain("example.test");
-      expect(
-        await comPrisma((p) =>
-          p.contatoColaborador.count({ where: { colaboradorId: pessoaB } }),
-        ),
-      ).toBe(0);
-      const negacao = await comPrisma((p) =>
-        p.auditEvent.findFirstOrThrow({
+      // T221 — a leitura sensível do master tem o próprio evento na trilha.
+      const leituraMaster = await comPrisma((p) =>
+        p.auditEvent.findMany({
           where: {
-            action: "authorization_denied",
-            resource: "contato_colaborador",
-            actorRole: "master_tecnico",
+            requestId: consulta.evento.requestId,
+            action: "master_leitura_sensivel",
           },
-          orderBy: { occurredAt: "desc" },
         }),
       );
-      expect(negacao.result).toBe("denied");
-      expect(JSON.stringify(negacao)).not.toContain("example.test");
-      await get(rota(pessoaB), rhB).expect(200);
+      expect(leituraMaster).toHaveLength(1);
+      expect(leituraMaster[0]).toMatchObject({
+        actorRole: "master_tecnico",
+        resource: "contato_colaborador",
+        resourceId: pessoaB,
+        result: "success",
+      });
+      expect(JSON.stringify(leituraMaster)).not.toContain("example.test");
+
+      // T221 — acesso total: o master grava os contatos na empresa REAL do
+      // colaborador, e quem é da empresa continua lendo normalmente.
+      await put(rota(pessoaB), master).send(corpo()).expect(200);
+      const gravados = await comPrisma((p) =>
+        p.contatoColaborador.findMany({ where: { colaboradorId: pessoaB } }),
+      );
+      expect(gravados).toHaveLength(1);
+      expect(gravados[0]).toMatchObject({
+        empresaId: empresaB,
+        emailPessoal: EMAIL,
+      });
+      const visto = await get(rota(pessoaB), rhB).expect(200);
+      expect(visto.body.empresaId).toBe(empresaB);
+      // Nada atravessa para outra empresa: o RH da empresa A não vê a pessoa B.
+      await get(rota(pessoaB), rhA).expect(404);
     });
 
-    it("master com empresa ativa lê só dentro dela; T181 — não grava em nenhuma", async () => {
+    it("master com empresa ativa (acesso total, T221) lê e grava só dentro dela", async () => {
       await get(rota(pessoaB), masterEscopado).expect(404);
-      await put(rota(pessoaB), masterEscopado).send(corpo()).expect(403);
+      await put(rota(pessoaB), masterEscopado).send(corpo()).expect(404);
       const r = await get(rota(pessoaA), masterEscopado).expect(200);
       expect(r.body.empresaId).toBe(empresaA);
-      await put(rota(pessoaA), masterEscopado).send(corpo()).expect(403);
+      await put(rota(pessoaA), masterEscopado).send(corpo()).expect(200);
     });
 
     it("desligado: uso operacional bloqueado — sem valor na leitura, edição recusada", async () => {
@@ -2876,7 +2887,7 @@ describe("Colaboradores e Vida Funcional (e2e)", () => {
       });
     });
 
-    it("master sem empresa ativa diante de vínculo em duas empresas: 409, nada lido nem gravado, tentativa na trilha SEM empresa", async () => {
+    it("master sem empresa ativa (acesso total, T221) diante de vínculo em duas empresas: 409, nada lido nem gravado, tentativa na trilha SEM empresa", async () => {
       const { colaboradorId: pessoaAmbigua } = await admitirEEfetivar(rhA, {
         nome: "Pessoa Sintetica Contato Ambigua",
         empresaId: empresaA,
@@ -2933,11 +2944,11 @@ describe("Colaboradores e Vida Funcional (e2e)", () => {
           result: "failure",
         });
 
-        // T181 — o master não edita contatos: o guard recusa antes de o
-        // serviço olhar a empresa.
+        // T221 — acesso total: o guard deixa passar, mas o serviço não
+        // escolhe a empresa por ele (409), e nada é gravado.
         await put(rota(pessoaAmbigua), master)
           .send(corpoAmbigua({ telefone: "1144440000" }))
-          .expect(403);
+          .expect(409);
 
         const depois = await comPrisma((p) =>
           p.contatoColaborador.findFirstOrThrow({

@@ -1,11 +1,9 @@
 export const EMAIL_NOTIFIER = Symbol("EMAIL_NOTIFIER");
 
 /**
- * Envio real de e-mail transacional é integração externa fora de escopo
- * desta fatia (spec §1, §11 — pendência de provedor). Esta interface existe
- * para o fluxo de recuperação de senha funcionar de ponta a ponta em código
- * (gera/valida token) sem acoplar a nenhum provedor; a implementação real
- * (SMTP/SES/SendGrid etc.) é decisão futura.
+ * O aviso de recuperação de senha. T221 — a implementação é a fila de
+ * e-mail do sistema (`NotificadorDeSenhaPorEmail`); a interface mantém o
+ * fluxo de senha desacoplado do provedor.
  */
 export interface EmailNotifier {
   notifyPasswordResetRequested(

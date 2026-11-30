@@ -41,8 +41,9 @@ import { ehAvaliacao } from "./avaliacao/definicao";
  * - Avaliação 90°/180° com envio por e-mail: o convite de cada participante
  *   e os lembretes agendados para quem ainda tem pessoa pendente.
  *
- * Sem provedor de e-mail, o aviso não sai e o convite fica "aguardando
- * e-mail" (ou "sem e-mail", se a pessoa não tem e-mail no cadastro).
+ * T221 — o aviso entra na fila de e-mail e o convite fica "aguardando
+ * e-mail" até o desfecho (enviado, falhou ou bloqueado pelo modo de teste);
+ * sem e-mail no cadastro, "sem e-mail".
  */
 
 @Injectable()
@@ -179,24 +180,34 @@ export class ProcessadorDePesquisas {
       if (e.situacao === "agendado") {
         if (dia > hoje || !envioVencido(config, dia, agora)) continue;
         const comEmail = temEmail.get(e.colaboradorId) ?? false;
-        const saiu = comEmail
-          ? await this.notificador.avisar({
-              tipo: "convite",
-              pesquisaId,
-              empresaId: p.empresaId,
-              colaboradorId: e.colaboradorId,
-              rodada: e.rodada,
-              link: link(e.rodada),
-            })
-          : false;
+        // T221 — primeiro o convite sai de "agendado" (uma vez só, mesmo com
+        // duas execuções); depois o e-mail entra na fila, que devolve o
+        // desfecho (enviado, falhou ou bloqueado) para este convite.
         const r = await this.prisma.pesquisaEnvio.updateMany({
           where: { id: e.id, situacao: "agendado" },
           data: {
-            situacao: situacaoDepoisDoAviso(comEmail, saiu),
+            situacao: situacaoDepoisDoAviso(comEmail, false),
             enviadoEm: agora,
           },
         });
         mudancas += r.count;
+        if (r.count > 0 && comEmail) {
+          const entrou = await this.notificador.avisar({
+            tipo: "convite",
+            pesquisaId,
+            empresaId: p.empresaId,
+            colaboradorId: e.colaboradorId,
+            rodada: e.rodada,
+            link: link(e.rodada),
+            envioId: e.id,
+          });
+          if (!entrou) {
+            await this.prisma.pesquisaEnvio.updateMany({
+              where: { id: e.id, situacao: "aguardando_email" },
+              data: { situacao: "sem_email" },
+            });
+          }
+        }
       } else if (
         lembreteDevido(
           {
@@ -288,29 +299,40 @@ export class ProcessadorDePesquisas {
     for (const a of avisos) {
       if (ja.has(`${a.colaboradorId}:${a.marco}`)) continue;
       const comEmail = temEmail.get(a.colaboradorId) ?? false;
-      const saiu = comEmail
-        ? await this.notificador.avisar({
-            tipo: a.tipo,
-            pesquisaId,
-            empresaId: p.empresaId,
-            colaboradorId: a.colaboradorId,
-            rodada: a.marco,
-            link: `#/p/${p.token}`,
-          })
-        : false;
       try {
-        await this.prisma.pesquisaEnvio.create({
+        // T221 — o registro primeiro (único por pessoa e marco: duas
+        // execuções não duplicam o e-mail); depois a fila, que devolve o
+        // desfecho para ele.
+        const envio = await this.prisma.pesquisaEnvio.create({
           data: {
             pesquisaId,
             empresaId: p.empresaId,
             colaboradorId: a.colaboradorId,
             rodada: a.marco,
             dataPrevista: dataDoDia(hojeEmSaoPaulo(agora)),
-            situacao: situacaoDepoisDoAviso(comEmail, saiu),
+            situacao: situacaoDepoisDoAviso(comEmail, false),
             enviadoEm: agora,
           },
+          select: { id: true },
         });
         mudancas += 1;
+        if (comEmail) {
+          const entrou = await this.notificador.avisar({
+            tipo: a.tipo,
+            pesquisaId,
+            empresaId: p.empresaId,
+            colaboradorId: a.colaboradorId,
+            rodada: a.marco,
+            link: `#/p/${p.token}`,
+            envioId: envio.id,
+          });
+          if (!entrou) {
+            await this.prisma.pesquisaEnvio.updateMany({
+              where: { id: envio.id, situacao: "aguardando_email" },
+              data: { situacao: "sem_email" },
+            });
+          }
+        }
       } catch (e) {
         // Outra execução já criou: segue.
         if (

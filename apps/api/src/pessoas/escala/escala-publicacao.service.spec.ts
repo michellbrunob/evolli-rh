@@ -1,3 +1,4 @@
+import { FilaDeEmail } from "../../email/fila-de-email.service";
 import { AccessUser } from "@prisma/client";
 import { PrismaService } from "../../database/prisma.service";
 import { PessoasAuditoriaService } from "../pessoas-auditoria.service";
@@ -84,7 +85,12 @@ function montar(rascunhos: ReturnType<typeof rascunho>[]) {
     registrarMutacao: jest.fn(async () => undefined),
   } as unknown as PessoasAuditoriaService;
   return {
-    service: new EscalaPublicacaoService(prisma, auditoria),
+    service: new EscalaPublicacaoService(
+      prisma,
+      auditoria,
+      // T221 — sem "avisar" nestes casos: a fila não é chamada.
+      { enfileirar: jest.fn() } as unknown as FilaDeEmail,
+    ),
     tx,
     $transaction,
   };

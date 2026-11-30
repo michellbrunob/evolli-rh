@@ -62,17 +62,18 @@ describe("rbac — Central de Solicitações de Pessoas (PD-SOL-01)", () => {
     });
   });
 
-  describe("master_tecnico: lê globalmente, nunca muta", () => {
+  describe("master_tecnico: acesso total (T221)", () => {
     it("permite read em qualquer empresa", () => {
       expect(capacidade("master_tecnico", "read")).toBe(true);
       expect(escopo("master_tecnico", "read", EMPRESA_A)).toBe(true);
       expect(escopo("master_tecnico", "read", EMPRESA_B)).toBe(true);
     });
 
-    it("nega create e alter — sem mutação trabalhista (ADR 0012, T065 §5)", () => {
+    it("permite create e alter em qualquer empresa (T221)", () => {
       for (const action of ["create", "alter"] as const) {
-        expect(capacidade("master_tecnico", action)).toBe(false);
-        expect(escopo("master_tecnico", action, EMPRESA_A)).toBe(false);
+        expect(capacidade("master_tecnico", action)).toBe(true);
+        expect(escopo("master_tecnico", action, EMPRESA_A)).toBe(true);
+        expect(escopo("master_tecnico", action, EMPRESA_B)).toBe(true);
       }
     });
   });

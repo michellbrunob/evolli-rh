@@ -8,6 +8,11 @@ import {
   PesquisasDoColaboradorController,
 } from "./pesquisas.controller";
 import { PesquisasService } from "./pesquisas.service";
+import {
+  CliqueDoConviteController,
+  EmailDasPesquisasController,
+} from "./email-das-pesquisas.controller";
+import { EmailDasPesquisasService } from "./email-das-pesquisas.service";
 import { PesquisaPublicaService } from "./pesquisa-publica.service";
 import {
   AvaliacoesDoColaboradorController,
@@ -20,7 +25,7 @@ import { ProcessadorDePesquisas } from "./modelos/processador-de-pesquisas";
 import { AgendadorDePesquisas } from "./modelos/agendador-de-pesquisas";
 import {
   NOTIFICADOR_DE_PESQUISAS,
-  NotificadorSemEmail,
+  NotificadorPorEmail,
 } from "./modelos/notificador-de-pesquisas";
 import { AcompanhamentoController } from "./modelos/acompanhamento.controller";
 import { AcompanhamentoService } from "./modelos/acompanhamento.service";
@@ -43,6 +48,9 @@ import {
   controllers: [
     // T216 — rotas fixas da avaliação e do onboarding antes de ":pesquisaId".
     ModelosDePesquisasController,
+    // T221 — e-mail: teste do onboarding e convites das comuns.
+    EmailDasPesquisasController,
+    CliqueDoConviteController,
     AvaliacoesDoColaboradorController,
     ModelosPublicosController,
     PesquisasController,
@@ -52,6 +60,7 @@ import {
   ],
   providers: [
     PesquisasService,
+    EmailDasPesquisasService,
     PesquisaPublicaService,
     AcompanhamentoService,
     PessoasAuditoriaService,
@@ -59,7 +68,9 @@ import {
     OnboardingService,
     ProcessadorDePesquisas,
     AgendadorDePesquisas,
-    { provide: NOTIFICADOR_DE_PESQUISAS, useClass: NotificadorSemEmail },
+    // T221 — convites e lembretes pela fila de e-mail.
+    NotificadorPorEmail,
+    { provide: NOTIFICADOR_DE_PESQUISAS, useExisting: NotificadorPorEmail },
     // T216 — evidências da NR-1: o mesmo armazenamento privado (R2) e o
     // mesmo antivírus dos documentos do colaborador (ADR 0021).
     {

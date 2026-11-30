@@ -569,7 +569,7 @@ describe("T218 — PDI (e2e)", () => {
       );
     });
 
-    it("master: lê com empresa ativa, sem nota privada, sem conduzir nem criar", async () => {
+    it("master com empresa ativa (acesso total, T221): lê com nota privada, conduz e cria", async () => {
       const p = await admitir(rhA, empresaA);
       const pdi = await pdiAtivo(p);
       await post(`/v1/pdis/${pdi.id}/conversas`, rhA)
@@ -582,18 +582,30 @@ describe("T218 — PDI (e2e)", () => {
         .expect(201);
       const lido = await get(`/v1/pdis/${pdi.id}`, masterA).expect(200);
       expect(lido.body.permissoes).toEqual({
-        editar: false,
-        conduzir: false,
-        verNotaPrivada: false,
-        baixarAnexos: false,
+        editar: true,
+        conduzir: true,
+        verNotaPrivada: true,
+        baixarAnexos: true,
       });
-      expect(JSON.stringify(lido.body)).not.toContain("Nota sintética");
-      expect(lido.body.acoes).toEqual([]);
-      await post("/v1/pdis", masterA).send({ colaboradorId: p.id }).expect(403);
+      expect(JSON.stringify(lido.body)).toContain("Nota sintética");
+      expect(lido.body.acoes).toEqual(
+        expect.arrayContaining(["conduzir", "editar_plano", "anexar"]),
+      );
+      // T221 — acesso total: cria e conduz na empresa ativa.
+      const novo = await post("/v1/pdis", masterA)
+        .send({ colaboradorId: p.id })
+        .expect(201);
+      expect(novo.body).toMatchObject({
+        estado: "rascunho",
+        colaborador: { id: p.id },
+      });
       const e = pontos(lido.body)[0]!.entregaveis[0]!;
       await post(`/v1/pdis/${pdi.id}/entregaveis/${e.id}/concluir`, masterA)
         .send()
-        .expect(403);
+        .expect(200);
+      // Nada atravessa para outra empresa: o RH da empresa B não vê os PDIs.
+      await get(`/v1/pdis/${pdi.id}`, rhB).expect(404);
+      await get(`/v1/pdis/${novo.body.id}`, rhB).expect(404);
     });
 
     it("DP edita e conduz, mas não vê nem grava nota privada", async () => {
@@ -1670,7 +1682,7 @@ describe("T218 — PDI (e2e)", () => {
       ]);
     });
 
-    it("anexos: arquivo (conferido e antivírus), link, download auditado e remover", async () => {
+    it("anexos: arquivo (conferido e antivírus), link, download auditado (inclusive do master, T221) e remover", async () => {
       const p = await admitir(rhA, empresaA);
       const pdi = await pdiAtivo(p);
       const ponto = pontos(pdi)[0]!;
@@ -1732,12 +1744,20 @@ describe("T218 — PDI (e2e)", () => {
         "Certificado do curso.pdf".replace(/ /g, "%20"),
       );
       expect(Buffer.from(arquivo.body).equals(PDF)).toBe(true);
-      await get(
+      // T221 — acesso total: o master com empresa ativa também baixa, e o
+      // download dele é auditado como o do RH.
+      const doMaster = await get(
         `/v1/pdis/${pdi.id}/anexos/${anexo.id}/arquivo`,
         masterA,
-      ).expect(403);
-      expect((await trilha(anexo.id)).map((e) => e.action)).toEqual([
-        "desenvolvimento_anexo_baixado",
+      )
+        .buffer(true)
+        .expect(200);
+      expect(Buffer.from(doMaster.body).equals(PDF)).toBe(true);
+      expect(
+        (await trilha(anexo.id)).map((e) => [e.action, e.actorRole]),
+      ).toEqual([
+        ["desenvolvimento_anexo_baixado", "rh"],
+        ["desenvolvimento_anexo_baixado", "master_tecnico"],
       ]);
       const linkRuim = await post(
         `/v1/pdis/${pdi.id}/pontos/${ponto.id}/links`,
@@ -2298,7 +2318,7 @@ describe("T218 — PDI (e2e)", () => {
       expect(lido.plano[0].pontos[0].prazoMes).toBe(1);
     });
 
-    it("empresa: criar, conferir, alterar, duplicar, usar e excluir", async () => {
+    it("empresa: criar, conferir, alterar, duplicar, usar e excluir (master com acesso total, T221)", async () => {
       const corpo = {
         nome: "Plano comercial",
         descricao: "Para o time comercial.",
@@ -2374,7 +2394,15 @@ describe("T218 — PDI (e2e)", () => {
         (await get(`/v1/pdis/${pdi.id}`, rhA).expect(200)).body.modeloOrigem
           .nome,
       ).toBe("Plano comercial 2");
-      await post("/v1/pdi-modelos", masterA).send(corpo).expect(403);
+      // T221 — acesso total: o master cria modelo na empresa ativa (A), que a
+      // empresa B não vê; o modelo é removido para não vazar adiante.
+      const doMaster = (
+        await post("/v1/pdi-modelos", masterA).send(corpo).expect(201)
+      ).body;
+      expect(doMaster).toMatchObject({ origem: "empresa", editavel: true });
+      await get(`/v1/pdi-modelos/${doMaster.id}`, rhA).expect(200);
+      await get(`/v1/pdi-modelos/${doMaster.id}`, rhB).expect(404);
+      await del(`/v1/pdi-modelos/${doMaster.id}`, masterA).expect(204);
       const acoes = (await trilha(criado.id)).map((e) => e.action);
       expect(acoes.filter((x) => x !== "authorization_denied")).toEqual([
         "desenvolvimento_modelo_criado",

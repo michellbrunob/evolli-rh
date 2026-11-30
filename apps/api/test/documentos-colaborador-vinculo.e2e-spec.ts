@@ -657,7 +657,7 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
       expect(r.body.erros).toEqual([{ campo, motivo: motivoEsperado }]);
     });
 
-    it("master_tecnico com empresa ativa só lê; outra empresa e papéis negados", async () => {
+    it("master_tecnico com empresa ativa (acesso total, T221) lê e escreve nela; outra empresa e papéis negados", async () => {
       const id = await criarTipo(rhA);
       await post("/v1/auth/contexto/empresa", master)
         .send({ empresaId: empresaA })
@@ -667,10 +667,20 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
         .set("Cookie", master.cookie)
         .expect(200);
       expect(lista.body.map((t: { id: string }) => t.id)).toContain(id);
-      await post(rotaTipos, master)
+      // T221 — acesso total: o master cria e arquiva tipos na empresa ativa.
+      const doMaster = await post(rotaTipos, master)
         .send({ nome: "Tipo do master", grupo: "empresa", vinculos: ["clt"] })
-        .expect(403);
-      await post(`${rotaTipos}/${id}/arquivar`, master).expect(403);
+        .expect(201);
+      const daA = await agent()
+        .get(rotaTipos)
+        .set("Cookie", rhA.cookie)
+        .expect(200);
+      expect(daA.body.map((t: { id: string }) => t.id)).toContain(
+        doMaster.body.id,
+      );
+      await post(`${rotaTipos}/${doMaster.body.id}/arquivar`, master).expect(
+        200,
+      );
       // Outra empresa: o tipo não existe para ela.
       await patch(`${rotaTipos}/${id}`, rhB)
         .send({ nome: "Outro" })
@@ -681,6 +691,9 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
         .set("Cookie", rhB.cookie)
         .expect(200);
       expect(daB.body.map((t: { id: string }) => t.id)).not.toContain(id);
+      expect(daB.body.map((t: { id: string }) => t.id)).not.toContain(
+        doMaster.body.id,
+      );
       for (const papel of ["gestor", "colaborador", "financeiro"]) {
         await agent()
           .get(rotaTipos)

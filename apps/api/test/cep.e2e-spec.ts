@@ -286,8 +286,12 @@ describe("CEP — preenchimento assistido (T178, e2e)", () => {
     expect(fornecedor.recebidos).toEqual([["30140071"], ["01001000"]]);
   });
 
+  it("master_tecnico (acesso total, T221) consulta: 200 e o fornecedor recebe só o CEP", async () => {
+    await consultar("30140071", master).expect(200);
+    expect(fornecedor.recebidos).toEqual([["30140071"]]);
+  });
+
   it.each([
-    ["master_tecnico (não admite)", () => master],
     ["gestor", () => gestorA],
     ["colaborador", () => colaboradorA],
   ])("%s não consulta, e nada chega ao fornecedor", async (_papel, cred) => {

@@ -445,6 +445,10 @@ export class UsersService {
       ...filtroEmpresaListagemUsuarios(escopo),
       ...(query.status !== undefined && { status: query.status }),
       ...(query.role !== undefined && { role: query.role }),
+      // T221 — contas `master_tecnico` são internas: só outro master as vê.
+      ...(auditCtx.actor.role !== "master_tecnico" && {
+        AND: [{ role: { not: "master_tecnico" } }],
+      }),
       ...(cursor !== undefined && {
         OR: [
           { createdAt: { lt: cursor.createdAt } },

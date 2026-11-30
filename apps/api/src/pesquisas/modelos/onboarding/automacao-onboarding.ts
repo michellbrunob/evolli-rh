@@ -487,7 +487,10 @@ export type SituacaoDoEnvio =
   | "enviado"
   | "sem_email"
   | "respondido"
-  | "pulado";
+  | "pulado"
+  // T221 — o desfecho do e-mail do convite.
+  | "falhou"
+  | "bloqueado_teste";
 
 /** O convite agendado já deve sair? (agora: na hora; demais: no horário). */
 export function envioVencido(

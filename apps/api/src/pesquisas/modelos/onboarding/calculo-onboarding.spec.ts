@@ -303,16 +303,23 @@ describe("T216 — intenção entre rodadas, contatos, textos e funil", () => {
         { situacao: "sem_email" },
         { situacao: "respondido" },
         { situacao: "pulado" },
-        { situacao: "enviado" },
+        { situacao: "enviado", clicadoEm: new Date() },
+        { situacao: "falhou" },
+        { situacao: "bloqueado_teste" },
+        { situacao: "respondido", clicadoEm: new Date() },
       ]),
     ).toEqual({
-      noPublico: 7,
+      noPublico: 10,
       semEmail: 1,
       aguardandoEmail: 2,
       enviados: 1,
-      responderam: 1,
+      responderam: 2,
       pulados: 1,
       agendados: 1,
+      // T221 — desfecho do e-mail e o clique (D5).
+      falharam: 1,
+      bloqueados: 1,
+      clicaram: 2,
     });
   });
 });
