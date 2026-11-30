@@ -97,8 +97,9 @@ Formato comum: `{ status_code, message, request_id, timestamp }` mais:
 Ações por estado (`acoes`): `ativar` (rascunho), `pausar` (em andamento), `retomar` (pausado),
 `concluir` e `cancelar` (em andamento ou pausado), `arquivar` (concluído ou cancelado, não
 arquivado), `excluir` (rascunho), `editar_dados` e `editar_plano` (rascunho, em andamento,
-pausado), `conduzir` — entregáveis e conversas — (em andamento), `comentar` (em andamento,
-pausado), `anexar` (rascunho, em andamento, pausado). Arquivado: nenhuma.
+pausado), `conduzir` — entregáveis — (em andamento), `conversar` — registrar, agendar, mudar e
+remover conversas — (em andamento, pausado), `comentar` (em andamento, pausado), `anexar`
+(rascunho, em andamento, pausado). Arquivado: nenhuma.
 
 #### B.4 Regras de cálculo
 
@@ -111,11 +112,16 @@ pausado), `anexar` (rascunho, em andamento, pausado). Arquivado: nenhuma.
 - **Vencido** = prazo antes de hoje e progresso < 100. Alertas (`alertas`) só em andamento:
   `pontoVencido`/`pontosVencidos`, `semAcompanhamento` (conversa prevista há mais de 7 dias sem
   registro), `prazoVencido` (fim do PDI antes de hoje); `semPontos` em qualquer estado.
+- **Fim pela duração**: o mesmo dia N meses depois do início, com o fim de mês ajustado
+  (30/11/2026 + 3 meses = 28/02/2027); a duração exibida é o menor N com início + N meses ≥ fim.
+  O fim de um PDI de modelo sai da duração dele por essa regra.
 - **Prazo relativo** de modelo (`prazoRelativoMes` N): o dia anterior a início + N meses; recalculado
-  quando o início muda; sem início, o ponto fica sem prazo.
-- **Conversas pela cadência**: da 1ª conversa até o fim, cada data em dia útil (sábado, domingo,
-  feriado nacional e feriado local da empresa sem unidade empurram para o próximo útil; se passar
-  do fim, volta ao útil anterior). Geradas ao ativar; refeitas (só as previstas da cadência, depois da
+  quando o início muda (na tela, na hora; no servidor, ao gravar); sem início, o ponto fica sem prazo.
+- **Conversas pela cadência**: da 1ª conversa até o fim, cada data em dia útil — sábado, domingo,
+  feriado nacional e feriado local da empresa sem unidade **recuam** para o útil anterior; se o recuo
+  cair antes do início (ou na conversa anterior), avança para o próximo útil. A 1ª conversa sugerida
+  é um passo depois do início (14 dias, 1 mês ou 2 meses): 3 meses mensais = 3 conversas, a última
+  no fim (encerra o PDI); quinzenal = 6. Geradas ao ativar; refeitas (só as previstas da cadência, depois da
   última realizada) quando início, fim, 1ª conversa ou cadência mudam. Numeração das conversas pela
   data (realizada ou prevista); situação `realizada`, `sem_registro` (prevista que passou) ou
   `prevista`.
@@ -147,14 +153,20 @@ proximaConversa{id, data, numero, total, atrasada, diasDeAtraso}|null (só vigen
 resultado{atingidos, parciais, naoAtingidos, totalPontos, naoEntregues}|null (só concluído),
 terminoEm, canceladoPorDesligamento, criadoEm`.
 
-**`GET /pdis/agenda-previa?primeiraConversa&fim&cadencia`** (`pdi/read`) — `{ datas, total }`
-(etapa 3 do assistente; feriados da empresa). 422 `fim_antes_do_inicio`.
+**`GET /pdis/agenda-previa?[inicio&]primeiraConversa&fim&cadencia`** (`pdi/read`) — `{ datas,
+total }` (etapa 3 do assistente; feriados da empresa; com `inicio`, nenhuma data recua para antes
+dele). 422 `fim_antes_do_inicio`; `inicio` inválido → `inicio`/`invalido`.
 
 **`POST /pdis`** (`pdi/create`) → **201** `PdiDetalhe` (rascunho). Corpo: `colaboradorId`
 (obrigatório; pessoa com vínculo ativo), `modeloId?` (do sistema ou da empresa: copia título
 sugerido, descrição, foco, cadência e o plano com prazos relativos; com `inicio` e sem `fim`, o fim
-sai da duração do modelo), `plano?` (o formato de `PUT /plano`; vence o do modelo) e os dados
-opcionais abaixo. Sem `gestorResponsavelId`, vem o gestor direto do cadastro (se ativo).
+sai da duração do modelo), `pdiAnteriorId?` (próximo PDI: o anterior **concluído** da mesma
+pessoa; o plano nasce com os pontos parciais e não atingidos, só os entregáveis que faltaram, pesos
+iguais e sem prazo; título — "<anterior> · 2ª etapa", incrementando a etapa —, foco, cargo-alvo,
+gestor, cadência e lembretes vêm dele quando não enviados; evento `proximo_pdi_criado` no anterior;
+outro caso → 422 `pdiAnteriorId`/`indisponivel`), `plano?` (o formato de `PUT /plano`; vence o do
+modelo e o do anterior) e os dados opcionais abaixo. Sem `gestorResponsavelId`, vem o gestor direto
+do cadastro (se ativo).
 
 Dados (`POST /pdis` e `PATCH /pdis/:pdiId`, todos opcionais; `null` limpa): `titulo` (até 120),
 `descricao` (Markdown simples até 5000; só links `http(s)`/`mailto`), `foco`, `cargoAlvoId` (cargo
@@ -176,7 +188,8 @@ nome, pontos, entregaveisConcluidos, entregaveisTotal, progresso, prazo{data, ve
 `Ponto`: `id, numero, titulo, descricao, prazo, prazoRelativoMes, situacaoPrazo{estado:
 sem_prazo|concluido|vencido|no_prazo, dias}, progresso, resultado, resultadoSugerido,
 entregaveisConcluidos, entregaveisTotal, entregaveis[{id, titulo, peso, pesoManual, estado,
-entregueEm, concluidoEm, concluidoPor, comentarios (contagem)}], anexos[Anexo]`.
+entregueEm, concluidoEm, concluidoPor, comentarios (contagem), ajustePedidoEm (o último pedido de
+ajuste, só no pendente; senão `null`)}], anexos[Anexo]`.
 `Conversa`: `id, numero, situacao, origem (cadencia|agendada|avulsa), data, dataPrevista,
 realizadaEm, andamento, modo, texto, itens[{pontoId, andamento, avancos, bloqueios,
 proximosPassos}]|null, notaPrivada (só com verNotaPrivada; ausente para os demais), registradaPor,
@@ -208,10 +221,11 @@ PDI: 422 `invalido`. Limites: 40 pontos. Em andamento/pausado: pelo menos 1 pont
   Pausado: entregáveis e conversas param (409); comentar e anexar continuam.
 - `POST /pdis/:pdiId/retomar`.
 - `POST /pdis/:pdiId/concluir` `{ resultados: [{ pontoId, resultado }] (todos os pontos;
-  `resultados`/`incompleto` ou `invalido`), aprendizados? (até 5000), criarProximo? }` → `PdiDetalhe
-  & { proximoPdiCriadoId }`. Entregáveis em aberto viram `nao_entregue`; previstas saem. Com
-  `criarProximo`, nasce um rascunho (`pdiAnteriorId`) com os pontos parciais e não atingidos, só os
-  entregáveis que faltaram (todos, se nenhum faltou), pesos iguais, sem prazos e sem datas.
+  `resultados`/`incompleto` ou `invalido`), aprendizados? (até 5000) }` → `PdiDetalhe`.
+  Entregáveis em aberto viram `nao_entregue`; previstas saem. Concluir **não** cria o próximo PDI
+  (campo extra → 400): com "criar o próximo" marcado, a tela abre o assistente
+  (`…/pdis/novo?colaborador=:id&anterior=:pdiId`) e o rascunho só nasce ao avançar a etapa 1
+  (`POST /pdis` com `pdiAnteriorId`), sem rascunho órfão quando a pessoa desiste.
 - `POST /pdis/:pdiId/cancelar` `{ motivo? (até 500) }` — previstas saem.
 - `POST /pdis/:pdiId/arquivar` — concluído ou cancelado.
 - `DELETE /pdis/:pdiId` → **204** — só rascunho (D5); apaga os arquivos anexados.
@@ -320,18 +334,22 @@ O shell trata tudo o que começa com `#/desenvolvimento` como o destino `desenvo
 | Rota | Tela | Frente |
 |---|---|---|
 | `#/desenvolvimento` | lista de PDIs com indicadores | W2 |
-| `#/desenvolvimento/modelos[?origem=empresa]` | modelos (do sistema / da empresa) | W2 |
+| `#/desenvolvimento/modelos[?origem=empresa][&colaborador=:id]` | modelos (do sistema / da empresa) | W2 |
 | `#/desenvolvimento/modelos/novo` | novo modelo da empresa | W2 |
-| `#/desenvolvimento/modelos/:modeloId` | página do modelo | W2 |
+| `#/desenvolvimento/modelos/:modeloId[?colaborador=:id]` | página do modelo | W2 |
 | `#/desenvolvimento/modelos/:modeloId/editar` | editar modelo da empresa | W2 |
-| `#/desenvolvimento/pdis/novo[?colaborador=:id][&modelo=:id]` | assistente Novo PDI | W1 |
+| `#/desenvolvimento/pdis/novo[?colaborador=:id][&modelo=:id][&anterior=:id]` | assistente Novo PDI | W1 |
 | `#/desenvolvimento/pdis/:pdiId/rascunho` | assistente com o rascunho | W1 |
 | `#/desenvolvimento/pdis/:pdiId` | página do PDI | W1 |
 
 Os ramos da frente W1 em `DesenvolvimentoModulo.tsx` montam o assistente e a página do PDI (ver
 B.12). Da aba da ficha, "Do zero" leva a `#/desenvolvimento/pdis/novo?colaborador=:id` e "Usar um
-modelo" escolhe o modelo numa janela e leva a `…/pdis/novo?colaborador=:id&modelo=:id`; o histórico
-abre `…/pdis/:pdiId` (ou `…/rascunho`).
+modelo" abre a galeria de modelos com a pessoa (`…/modelos?colaborador=:id`); "Usar em um PDI" (na
+galeria ou na página do modelo) leva a `…/pdis/novo?colaborador=:id&modelo=:id`. O próximo PDI
+(depois de concluir) abre `…/pdis/novo?colaborador=:id&anterior=:pdiId`. O histórico abre
+`…/pdis/:pdiId` (ou `…/rascunho`). Uma falha inesperada numa tela do módulo fica nela ("Não foi
+possível mostrar esta tela" + "Voltar à lista"); o shell e o menu seguem. A lista completa os campos
+que uma API mais antiga não manda (`acoes` vazia, `podeCriar: false`, zeros).
 
 #### B.12 Telas da frente W1 (aba da ficha, assistente e página do PDI)
 
@@ -342,19 +360,34 @@ e `api/modelosDePdiClient.ts`; rótulos, categorias e pesos vêm de `regrasDeDes
 
 - **Aba da ficha** (`AbaDesenvolvimento`, `GET /colaboradores/:id/pdis`): nunca teve (dois caminhos),
   já teve (quando o último terminou + histórico), PDI atual (estado, alertas, foco → cargo, gestor,
-  modelo, período, conversas, anel de progresso, próxima conversa) com o resumo por categoria e o
-  histórico clicável. Sem `podeCriar` ou sem vínculo ativo: sem os caminhos (desligado lê o
+  modelo, período, conversas, anel de progresso, próxima conversa) com o resumo por categoria (ícone
+  da categoria) e o histórico clicável (rascunho com a origem — modelo ou "do zero" — e "N pontos").
+  Com abas que não cabem, a aba atual da ficha entra na área visível. Sem `podeCriar` ou sem vínculo ativo: sem os caminhos (desligado lê o
   histórico). 403/404: "sem acesso"; outro erro: "Tentar de novo".
-- **Assistente** (`AssistenteDoPdi`; props `colaboradorId`, `modeloId`, `rascunhoId` e os retornos
-  `onRascunhoCriado`, `onAbrirPdi`, `onVoltar`, `onCriarOutro`, `onVerLista`): a etapa 1 cria o
-  rascunho (`POST /pdis`, com `inicio` hoje; do zero também com 3 meses, mensal e a 1ª conversa um
-  mês depois; de modelo, a duração e a cadência dele) e o módulo troca a URL para `…/rascunho` sem
+- **Assistente** (`AssistenteDoPdi`; props `colaboradorId`, `modeloId`, `rascunhoId`, `anteriorId`,
+  `onEscolherModelo` e os retornos `onRascunhoCriado`, `onAbrirPdi`, `onVoltar`, `onCriarOutro`,
+  `onVerLista`): sem pessoa, modelo, rascunho nem anterior, abre na pré-etapa "Como começar" (do
+  zero ou a galeria de modelos). A etapa 1 cria o rascunho (`POST /pdis`, com `inicio` hoje; do
+  zero também com **6 meses**, mensal e a 1ª conversa um mês depois; de modelo, a duração e a
+  cadência dele, com o foco do modelo já marcado; do anterior, `pdiAnteriorId` com título, foco,
+  cargo e gestor dele — nada é gravado antes de avançar) e o módulo troca a URL para `…/rascunho` sem
   remontar; etapas 2 e 3 gravam ao avançar (`PUT /plano`, `PATCH`); a 3 consulta
-  `GET /pdis/agenda-previa` para as três cadências; a 4 ativa e mostra a tela de sucesso. Prazo é
+  `GET /pdis/agenda-previa` para as três cadências (com `inicio`); mudar o início desloca na hora o
+  fim (pela duração), a 1ª conversa e os prazos relativos; a 4 tem "Salvar como modelo"
+  (`POST /pdi-modelos`: cada prazo vira "até o Nº mês" dentro da duração; sem prazo, o último mês),
+  ativa e mostra a tela de sucesso (próximas datas em ordem cronológica). Etapa com erro: "N campos
+  precisam de atenção" no rodapé fixo e o foco no 1º campo inválido. Prazo é
   obrigatório em todo ponto (a ativação exige) e data escolhida à mão desliga o prazo relativo.
   Lembretes: caixas gravadas, interruptor desligado (D9). "Excluir rascunho" só com `excluir`.
 - **Página do PDI** (`PaginaDoPdi`; props `pdiId`, `onVoltar`, `onAbrirPdi`, `onAbrirRascunho`,
-  `onAbrirFicha`): cabeçalho, indicadores, abas Plano · Conversas · Arquivos · Histórico. Cada ação
+  `onCriarProximo`, `onAbrirFicha`): cabeçalho, indicadores (o período nunca é cortado), abas Plano ·
+  Conversas · Arquivos · Histórico. Itens de "Mais ações" e "Registrar conversa" com uma linha de
+  descrição (`aria-describedby`). Pausado: a faixa traz "Retomar PDI", o indicador vira "Retomada
+  prevista" e "Registrar conversa" continua (`conversar`). Categoria do plano recolhe e mostra o
+  trilho da barra a 0%. Entregável: "Ajuste pedido em dd/mm" no pendente; a caixa de comentário
+  mantém o foco depois do Enter e tem o botão de anexo (ao ponto). Registro por ponto: a escolha em
+  duas colunas com "N de M escolhidos". Linha do tempo com verbos próprios (ativou, pausou, retomou,
+  concluiu, cancelou; concluiu/reabriu o entregável). Cada ação
   aparece só com o item correspondente em `acoes` (duplicar com `permissoes.editar`; nota privada
   com `permissoes.verNotaPrivada`; baixar anexo com `permissoes.baixarAnexos`).
 - Fora: o envio de e-mail (a tela de sucesso diz que os avisos chegam numa próxima etapa), o PDF e o
