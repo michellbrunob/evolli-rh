@@ -100,12 +100,18 @@ export function JanelaDePausar({
   aberto,
   hoje,
   ocupado,
+  titulo = "Pausar PDI",
+  nota,
   onConfirmar,
   onFechar,
 }: {
   readonly aberto: boolean;
   readonly hoje: string;
   readonly ocupado: boolean;
+  /** Na seleção em massa: "Pausar 2 PDIs" (título e botão). */
+  readonly titulo?: string;
+  /** Na seleção em massa: quem fica de fora do lote. */
+  readonly nota?: string | null;
   readonly onConfirmar: (motivo: string, retomada: string | null) => void;
   readonly onFechar: () => void;
 }) {
@@ -141,7 +147,7 @@ export function JanelaDePausar({
   return (
     <Dialog
       aberto={aberto}
-      titulo="Pausar PDI"
+      titulo={titulo}
       descricao="Com o PDI pausado, os prazos e os lembretes param. Entregas, conversas, comentários e anexos continuam."
       onFechar={onFechar}
       bloqueado={ocupado}
@@ -157,11 +163,12 @@ export function JanelaDePausar({
             disabled={ocupado}
             onClick={confirmar}
           >
-            Pausar PDI
+            {titulo}
           </Button>
         </FormActions>
       }
     >
+      {nota ? <p className="pdi-janela-nota">{nota}</p> : null}
       <div className="pdi-janela-campos">
         <div className="pdi-campo-grupo">
           <label htmlFor={`${id}-motivo`} className="pdi-rotulo">

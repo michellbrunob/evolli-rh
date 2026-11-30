@@ -28,8 +28,11 @@ import {
   IconeBuscar,
   IconeComentario,
   IconeCopiar,
+  IconeDesativar,
   IconeDocumento,
   IconeEditar,
+  IconeEnviar,
+  IconeEstrela,
   IconeFiltrar,
   IconeInformacao,
   IconeMais,
@@ -59,13 +62,16 @@ import { baixarArquivo } from "../dashboard/exportacao";
 import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
 import { PaginacaoSimples } from "../pessoas/PaginacaoSimples";
 import { useAvisar } from "../pesquisas/avisos";
-import { JanelaDeCancelar } from "./pdi/JanelasDoPdi";
+import { ItemDoMenu } from "./pdi/componentesDoPdi";
+import { JanelaDeCancelar, JanelaDePausar } from "./pdi/JanelasDoPdi";
 import { iniciais } from "./pdi/regrasDoPdi";
 import { NOME_DO_EXCEL_DA_LISTA, planilhaDosPdis } from "./exportarListaDePdis";
 import {
+  acoesDaSelecao,
   ROTULO_DO_ESTADO,
   ROTULO_DO_FOCO,
   TOM_DO_ESTADO,
+  textoDoLote,
 } from "./regrasDeDesenvolvimento";
 import type {
   OpcaoSimples,
@@ -221,9 +227,14 @@ export function ListaDePdis({
   const [filtros, setFiltros] = useState<FiltrosDaLista>(SEM_FILTROS);
   const [ordenar, setOrdenar] = useState<OrdenacaoDaListaPdi>("recentes");
   const [pagina, setPagina] = useState(1);
-  const [selecionados, setSelecionados] = useState<ReadonlySet<string>>(
-    () => new Set(),
+  // A seleção guarda a linha inteira: a barra decide o lote pelas `acoes`.
+  const [selecionados, setSelecionados] = useState<
+    ReadonlyMap<string, ItemDaListaDePdis>
+  >(() => new Map());
+  const [loteAberto, setLoteAberto] = useState<"pausar" | "arquivar" | null>(
+    null,
   );
+  const [aplicandoLote, setAplicandoLote] = useState(false);
   const [exportando, setExportando] = useState(false);
   const [arquivar, setArquivar] = useState<ItemDaListaDePdis | null>(null);
   const [excluir, setExcluir] = useState<ItemDaListaDePdis | null>(null);
@@ -232,6 +243,24 @@ export function ListaDePdis({
   const [duplicar, setDuplicar] = useState<ItemDaListaDePdis | null>(null);
 
   const recarregar = useCallback(() => setVersao((v) => v + 1), []);
+  const limparSelecao = useCallback(() => setSelecionados(new Map()), []);
+
+  // Esc limpa a seleção (fora de janela ou menu aberto).
+  useEffect(() => {
+    if (selecionados.size === 0) return;
+    const tecla = (e: KeyboardEvent) => {
+      if (
+        e.key === "Escape" &&
+        !document.querySelector(
+          '[role="dialog"], [role="alertdialog"], [role="menu"]',
+        )
+      ) {
+        setSelecionados(new Map());
+      }
+    };
+    document.addEventListener("keydown", tecla);
+    return () => document.removeEventListener("keydown", tecla);
+  }, [selecionados.size]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -288,7 +317,36 @@ export function ListaDePdis({
     ? Math.max(1, Math.ceil(dados.total / TAMANHO_DA_PAGINA_DE_PDIS))
     : 1;
 
-  const idsDaPagina = dados?.itens.map((i) => i.id) ?? [];
+  const itensDaPagina = dados?.itens ?? [];
+  const idsDaPagina = itensDaPagina.map((i) => i.id);
+  const lote = acoesDaSelecao([...selecionados.values()]);
+
+  /** Aplica a ação a cada PDI do lote, um por vez, e conta o resultado. */
+  async function aplicarLote(
+    acao: "pausar" | "arquivar",
+    itens: readonly ItemDaListaDePdis[],
+    executar: (id: string) => Promise<unknown>,
+  ) {
+    setAplicandoLote(true);
+    let feitos = 0;
+    for (const item of itens) {
+      try {
+        await executar(item.id);
+        feitos += 1;
+      } catch {
+        // Conta a falha e segue com os demais.
+      }
+    }
+    const falhas = itens.length - feitos;
+    setAplicandoLote(false);
+    setLoteAberto(null);
+    if (feitos > 0) limparSelecao();
+    avisar(
+      textoDoLote(acao, feitos, falhas),
+      falhas > 0 ? { tom: "erro" } : undefined,
+    );
+    recarregar();
+  }
   const todosDaPagina =
     idsDaPagina.length > 0 && idsDaPagina.every((id) => selecionados.has(id));
   const algunsDaPagina =
@@ -409,24 +467,6 @@ export function ListaDePdis({
             </div>
           </div>
 
-          {selecionados.size > 0 ? (
-            <div className="desenvolvimento__selecao" role="status">
-              <span>
-                {plural(
-                  selecionados.size,
-                  "PDI selecionado",
-                  "PDIs selecionados",
-                )}
-              </span>
-              <Button
-                variant="subtle"
-                onClick={() => setSelecionados(new Set())}
-              >
-                Limpar seleção
-              </Button>
-            </div>
-          ) : null}
-
           <div
             className="desenvolvimento__tabela-caixa"
             aria-busy={carregando}
@@ -455,10 +495,10 @@ export function ListaDePdis({
                       disabled={idsDaPagina.length === 0}
                       onChange={() =>
                         setSelecionados((atual) => {
-                          const novo = new Set(atual);
-                          for (const id of idsDaPagina) {
-                            if (todosDaPagina) novo.delete(id);
-                            else novo.add(id);
+                          const novo = new Map(atual);
+                          for (const item of itensDaPagina) {
+                            if (todosDaPagina) novo.delete(item.id);
+                            else novo.set(item.id, item);
                           }
                           return novo;
                         })
@@ -501,9 +541,9 @@ export function ListaDePdis({
                       selecionado={selecionados.has(item.id)}
                       onSelecionar={() =>
                         setSelecionados((atual) => {
-                          const novo = new Set(atual);
+                          const novo = new Map(atual);
                           if (novo.has(item.id)) novo.delete(item.id);
-                          else novo.add(item.id);
+                          else novo.set(item.id, item);
                           return novo;
                         })
                       }
@@ -534,6 +574,45 @@ export function ListaDePdis({
         </>
       )}
 
+      {selecionados.size > 0 ? (
+        <BarraDaSelecao
+          quantos={selecionados.size}
+          pausaveis={lote.pausaveis.length}
+          arquivaveis={lote.arquivaveis.length}
+          onPausar={() => setLoteAberto("pausar")}
+          onArquivar={() => setLoteAberto("arquivar")}
+          onLimpar={limparSelecao}
+        />
+      ) : null}
+      <JanelaDePausar
+        aberto={loteAberto === "pausar"}
+        hoje={diaCivilDeHoje()}
+        ocupado={aplicandoLote}
+        titulo={`Pausar ${plural(lote.pausaveis.length, "PDI", "PDIs")}`}
+        nota={notaDosDeFora(
+          selecionados.size - lote.pausaveis.length,
+          "não está em andamento",
+          "não estão em andamento",
+        )}
+        onFechar={() => setLoteAberto(null)}
+        onConfirmar={(motivo, retomada) =>
+          void aplicarLote("pausar", lote.pausaveis, (id) =>
+            servico.pausarPdi(id, { motivo, retomadaPrevista: retomada }),
+          )
+        }
+      />
+      <JanelaDeArquivarEmMassa
+        aberto={loteAberto === "arquivar"}
+        itens={lote.arquivaveis}
+        deFora={selecionados.size - lote.arquivaveis.length}
+        ocupado={aplicandoLote}
+        onFechar={() => setLoteAberto(null)}
+        onConfirmar={() =>
+          void aplicarLote("arquivar", lote.arquivaveis, (id) =>
+            servico.arquivarPdi(id),
+          )
+        }
+      />
       <JanelaDeArquivar
         item={arquivar}
         servico={servico}
@@ -594,6 +673,158 @@ export function ListaDePdis({
         }}
       />
     </div>
+  );
+}
+
+/** "1 PDI selecionado não está em andamento e fica como está." */
+function notaDosDeFora(
+  quantos: number,
+  motivoUm: string,
+  motivoVarios: string,
+): string | null {
+  if (quantos <= 0) return null;
+  return quantos === 1
+    ? `1 PDI selecionado ${motivoUm} e fica como está.`
+    : `${quantos} PDIs selecionados ${motivoVarios} e ficam como estão.`;
+}
+
+const MOTIVO_SEM_EMAIL =
+  "Os lembretes por e-mail chegam com a etapa de e-mail do Evolli.";
+const MOTIVO_SEM_PDF = "O PDF chega numa próxima etapa do Evolli.";
+
+/**
+ * A barra flutuante da seleção: contagem, ações em massa e Esc para limpar.
+ * Lembrete (e-mail) e PDF ainda não existem: ficam desabilitados com o
+ * motivo, nunca fingindo funcionar.
+ */
+function BarraDaSelecao({
+  quantos,
+  pausaveis,
+  arquivaveis,
+  onPausar,
+  onArquivar,
+  onLimpar,
+}: {
+  readonly quantos: number;
+  readonly pausaveis: number;
+  readonly arquivaveis: number;
+  readonly onPausar: () => void;
+  readonly onArquivar: () => void;
+  readonly onLimpar: () => void;
+}) {
+  return (
+    <div
+      role="toolbar"
+      aria-label="Ações para os PDIs selecionados"
+      className="desenvolvimento__barra-selecao"
+    >
+      <span className="desenvolvimento__selecionados" aria-live="polite">
+        {plural(quantos, "PDI selecionado", "PDIs selecionados")}
+      </span>
+      <span className="desenvolvimento__barra-divisor" aria-hidden="true" />
+      <Button type="button" disabled title={MOTIVO_SEM_EMAIL}>
+        <IconeEnviar tamanho={16} />
+        Enviar lembrete
+      </Button>
+      <Button
+        type="button"
+        disabled={pausaveis === 0}
+        title={
+          pausaveis === 0
+            ? "Só PDIs em andamento podem ser pausados."
+            : undefined
+        }
+        onClick={onPausar}
+      >
+        <IconeDesativar tamanho={16} />
+        Pausar
+      </Button>
+      <Button type="button" disabled title={MOTIVO_SEM_PDF}>
+        <IconeDocumento tamanho={16} />
+        Exportar PDF
+      </Button>
+      <Button
+        type="button"
+        disabled={arquivaveis === 0}
+        title={
+          arquivaveis === 0
+            ? "Só PDIs concluídos ou cancelados podem ser arquivados."
+            : undefined
+        }
+        onClick={onArquivar}
+      >
+        <IconeArquivar tamanho={16} />
+        Arquivar
+      </Button>
+      <span className="desenvolvimento__barra-divisor" aria-hidden="true" />
+      <Button
+        type="button"
+        variant="subtle"
+        aria-label="Limpar seleção"
+        aria-keyshortcuts="Escape"
+        title="Limpar seleção (Esc)"
+        onClick={onLimpar}
+      >
+        <kbd className="desenvolvimento__tecla">Esc</kbd>
+      </Button>
+    </div>
+  );
+}
+
+/** Arquivar em massa: só os concluídos ou cancelados da seleção. */
+function JanelaDeArquivarEmMassa({
+  aberto,
+  itens,
+  deFora,
+  ocupado,
+  onFechar,
+  onConfirmar,
+}: {
+  readonly aberto: boolean;
+  readonly itens: readonly ItemDaListaDePdis[];
+  readonly deFora: number;
+  readonly ocupado: boolean;
+  readonly onFechar: () => void;
+  readonly onConfirmar: () => void;
+}) {
+  const quantos = plural(itens.length, "PDI", "PDIs");
+  const nota = notaDosDeFora(
+    deFora,
+    "não está concluído nem cancelado",
+    "não estão concluídos nem cancelados",
+  );
+  return (
+    <Dialog
+      aberto={aberto}
+      titulo={`Arquivar ${quantos}?`}
+      icone={<IconeArquivar tamanho={20} />}
+      descricao="Saem da lista e continuam guardados no histórico da ficha; nada é apagado."
+      bloqueado={ocupado}
+      onFechar={onFechar}
+      rodape={
+        <FormActions>
+          <Button data-acao-segura onClick={onFechar} disabled={ocupado}>
+            Cancelar
+          </Button>
+          <Button variant="primary" onClick={onConfirmar} disabled={ocupado}>
+            {ocupado ? "Arquivando…" : `Arquivar ${quantos}`}
+          </Button>
+        </FormActions>
+      }
+    >
+      <ul className="desenvolvimento__lista-lote">
+        {itens.map((i) => (
+          <li key={i.id}>
+            <span className="desenvolvimento__forte">{i.colaborador.nome}</span>
+            <span className="desenvolvimento__suave">
+              {i.titulo?.trim() || "PDI sem título"} ·{" "}
+              {ROTULO_DO_ESTADO[i.estado]}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {nota ? <p className="desenvolvimento__suave">{nota}</p> : null}
+    </Dialog>
   );
 }
 
@@ -666,28 +897,24 @@ function BotaoNovoPdi({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="desenvolvimento__menu">
-        <DropdownMenuItem
+        <ItemDoMenu
+          icone={<IconeEstrela tamanho={16} />}
+          disabled
+          titulo="PDI sob medida com IA"
+          descricao="A criação com IA chega numa próxima etapa do Evolli."
+        />
+        <ItemDoMenu
           icone={<IconeModelo tamanho={16} />}
           onSelect={() => onNavegar({ tela: "modelos", origem: "sistema" })}
-        >
-          <span className="desenvolvimento__menu-texto">
-            <span>Usar um modelo</span>
-            <span className="desenvolvimento__suave">
-              Do sistema ou criado pela empresa
-            </span>
-          </span>
-        </DropdownMenuItem>
-        <DropdownMenuItem
+          titulo="Usar um modelo"
+          descricao="Do sistema ou criado pela empresa"
+        />
+        <ItemDoMenu
           icone={<IconeEditar tamanho={16} />}
           onSelect={() => onNavegar({ tela: "novoPdi", comecar: "zero" })}
-        >
-          <span className="desenvolvimento__menu-texto">
-            <span>Do zero</span>
-            <span className="desenvolvimento__suave">
-              Você monta as categorias, os pontos e os entregáveis
-            </span>
-          </span>
-        </DropdownMenuItem>
+          titulo="Do zero"
+          descricao="Você monta as categorias, os pontos e os entregáveis"
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -1051,6 +1278,14 @@ function LinhaDoPdi({
               >
                 {rascunho ? "Continuar rascunho" : "Abrir PDI"}
               </DropdownMenuItem>
+              {rascunho ? null : (
+                <ItemDoMenu
+                  icone={<IconeDocumento tamanho={16} />}
+                  disabled
+                  titulo="Exportar PDF"
+                  descricao={MOTIVO_SEM_PDF}
+                />
+              )}
               {podeDuplicar ? (
                 <DropdownMenuItem
                   icone={<IconeCopiar tamanho={16} />}

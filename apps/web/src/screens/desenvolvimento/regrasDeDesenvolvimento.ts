@@ -6,6 +6,7 @@
  * As regras dos pesos são as do apêndice B.4 da decisão da T218.
  */
 import type {
+  AcaoPdi,
   CadenciaPdi,
   EstadoDaListaPdi,
   FocoPdi,
@@ -372,4 +373,44 @@ export function conferirModelo(m: ModeloEmEdicao): ErrosDoModelo {
       erros.plano = `${plural(fora, "ponto tem", "pontos têm")} prazo depois da duração do modelo.`;
   }
   return erros;
+}
+
+// ---------------------------------------------------------------------------
+// Seleção em massa da lista (barra flutuante)
+
+/**
+ * Dos PDIs selecionados, os que o ator pode pausar e os que pode arquivar
+ * agora — pelas `acoes` que o servidor manda em cada linha.
+ */
+export function acoesDaSelecao<
+  T extends { readonly acoes?: readonly AcaoPdi[] },
+>(itens: readonly T[]): { pausaveis: T[]; arquivaveis: T[] } {
+  return {
+    pausaveis: itens.filter((i) => i.acoes?.includes("pausar") ?? false),
+    arquivaveis: itens.filter((i) => i.acoes?.includes("arquivar") ?? false),
+  };
+}
+
+const PARTICIPIO_DO_LOTE = {
+  pausar: ["pausado", "pausados"],
+  arquivar: ["arquivado", "arquivados"],
+} as const;
+
+/** O aviso depois de um lote: quantos deram certo e quantos falharam. */
+export function textoDoLote(
+  acao: "pausar" | "arquivar",
+  feitos: number,
+  falhas: number,
+): string {
+  const [um, varios] = PARTICIPIO_DO_LOTE[acao];
+  if (feitos === 0) {
+    return `Nenhum PDI foi ${um}. Atualize a lista e tente de novo.`;
+  }
+  const ok = `${plural(feitos, `PDI ${um}`, `PDIs ${varios}`)}.`;
+  if (falhas === 0) return ok;
+  const resto =
+    falhas === 1
+      ? `1 não pôde ser ${um}`
+      : `${falhas} não puderam ser ${varios}`;
+  return `${ok} ${resto}; atualize a lista e confira.`;
 }
