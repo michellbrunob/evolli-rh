@@ -8,7 +8,7 @@
  * gestor confirmam ou pedem ajuste. Cada ação aparece só quando `acoes` a
  * traz (estado ∩ permissão ∩ só leitura do desligado).
  */
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type {
   AnexoDoPdi,
   ComentarioDoEntregavel,
@@ -92,6 +92,16 @@ export interface AbaPlanoProps {
 export function AbaPlanoDoPdi(props: AbaPlanoProps) {
   const { pdi, hoje } = props;
   const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [recolhidas, setRecolhidas] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const alternar = (id: string) =>
+    setRecolhidas((r) => {
+      const n = new Set(r);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
   const todos = pdi.categorias.flatMap((c) =>
     c.pontos.flatMap((p) => p.entregaveis),
   );
@@ -171,35 +181,55 @@ export function AbaPlanoDoPdi(props: AbaPlanoProps) {
           comPontos.map((c) => (
             <section key={c.id} className="pdi-cat-pagina" aria-label={c.nome}>
               <header className="pdi-cat-pagina__cabeca">
-                <IconeDaCategoria chave={c.chave} />
-                <span className="pdi-cat__textos">
-                  <span className="pdi-cat__nome">{c.nome}</span>
-                  <span className="pdi-cat__resumo">
-                    {plural(c.pontos.length, "ponto", "pontos")} ·{" "}
-                    {c.pontos.reduce((t, p) => t + p.entregaveisConcluidos, 0)}{" "}
-                    de{" "}
-                    {plural(
-                      c.pontos.reduce((t, p) => t + p.entregaveisTotal, 0),
-                      "entregável concluído",
-                      "entregáveis concluídos",
-                    )}
+                <button
+                  type="button"
+                  className="pdi-cat-pagina__alternar"
+                  aria-expanded={!recolhidas.has(c.id)}
+                  aria-controls={`pdi-cat-${c.id}`}
+                  onClick={() => alternar(c.id)}
+                >
+                  <span className="pdi-cat-pagina__seta" aria-hidden="true">
+                    <IconeDescer tamanho={14} />
                   </span>
-                </span>
+                  <IconeDaCategoria chave={c.chave} />
+                  <span className="pdi-cat__textos">
+                    <span className="pdi-cat__nome">{c.nome}</span>
+                    <span className="pdi-cat__resumo">
+                      {plural(c.pontos.length, "ponto", "pontos")} ·{" "}
+                      {c.pontos.reduce(
+                        (t, p) => t + p.entregaveisConcluidos,
+                        0,
+                      )}{" "}
+                      de{" "}
+                      {plural(
+                        c.pontos.reduce((t, p) => t + p.entregaveisTotal, 0),
+                        "entregável concluído",
+                        "entregáveis concluídos",
+                      )}
+                    </span>
+                  </span>
+                </button>
                 <BarraDeProgresso
                   valor={c.progresso}
                   rotulo={`Progresso de ${c.nome}`}
                   largura={64}
                 />
               </header>
-              {c.pontos.map((p) => (
-                <CartaoDoPontoNaPagina
-                  key={p.id}
-                  {...props}
-                  ponto={p}
-                  filtro={filtro}
-                  encerrado={encerrado}
-                />
-              ))}
+              <div
+                id={`pdi-cat-${c.id}`}
+                className="pdi-cat-pagina"
+                hidden={recolhidas.has(c.id)}
+              >
+                {c.pontos.map((p) => (
+                  <CartaoDoPontoNaPagina
+                    key={p.id}
+                    {...props}
+                    ponto={p}
+                    filtro={filtro}
+                    encerrado={encerrado}
+                  />
+                ))}
+              </div>
             </section>
           ))
         )}
@@ -580,6 +610,9 @@ function CartaoDoPontoNaPagina({
             servico={servico}
             onAtualizar={onAtualizar}
             onAviso={onAviso}
+            {...(pdi.acoes.includes("anexar")
+              ? { onAnexar: () => onAnexar(ponto) }
+              : {})}
           />
         ))}
       </ul>
@@ -652,6 +685,10 @@ function textoDoEstado(e: EntregavelDoPdi): string {
     const dia = diaDoInstante(e.concluidoEm);
     return `Concluído${dia ? ` em ${diaEMes(dia)}` : ""}${e.concluidoPor ? ` por ${e.concluidoPor}` : ""}`;
   }
+  // P1-14: o pendente que voltou por um pedido de ajuste diz quando.
+  const ajuste =
+    e.estado === "pendente" ? diaDoInstante(e.ajustePedidoEm) : null;
+  if (ajuste) return `Ajuste pedido em ${diaEMes(ajuste)}`;
   return ROTULO_DO_ENTREGAVEL[e.estado];
 }
 
@@ -662,6 +699,7 @@ function LinhaDoEntregavel({
   servico,
   onAtualizar,
   onAviso,
+  onAnexar,
 }: {
   readonly pdi: PdiDetalhe;
   readonly entregavel: EntregavelDoPdi;
@@ -669,9 +707,12 @@ function LinhaDoEntregavel({
   readonly servico: ServicoDoPdi;
   readonly onAtualizar: (pdi: PdiDetalhe) => void;
   readonly onAviso: (aviso: Omit<ConteudoDoAviso, "id">) => void;
+  /** Anexo pela caixa de comentário: vai para o ponto do entregável. */
+  readonly onAnexar?: () => void;
 }) {
   const id = useId();
   const [aberto, setAberto] = useState(false);
+  const caixaRef = useRef<HTMLInputElement | null>(null);
   const [comentarios, setComentarios] = useState<
     ComentarioDoEntregavel[] | null
   >(null);
@@ -726,11 +767,13 @@ function LinhaDoEntregavel({
 
   const comentar = () => {
     const t = texto.trim();
-    if (!t) return;
+    if (!t || ocupado) return;
     void executar(async () => {
       const lista = await servico.comentarEntregavel(pdi.id, e.id, t);
       setComentarios(lista);
       setTexto("");
+      // P1-07: depois de enviar, o foco continua na caixa.
+      caixaRef.current?.focus();
       onAtualizar({
         ...pdi,
         categorias: pdi.categorias.map((c) => ({
@@ -896,15 +939,27 @@ function LinhaDoEntregavel({
           {comenta ? (
             <div className="pdi-comentar">
               <input
+                ref={caixaRef}
                 className="pdi-campo"
                 value={texto}
                 maxLength={LIMITES.comentario}
                 placeholder={`Escrever para ${pessoa}`}
                 aria-label={`Comentário sobre ${e.titulo}`}
-                disabled={ocupado}
+                aria-busy={ocupado || undefined}
                 onChange={(ev) => setTexto(ev.target.value)}
                 onKeyDown={aoTeclar}
               />
+              {onAnexar ? (
+                <button
+                  type="button"
+                  className="pdi-icone-botao"
+                  aria-label={`Anexar ao ponto de ${e.titulo}`}
+                  title="Anexar arquivo ou link ao ponto"
+                  onClick={onAnexar}
+                >
+                  <IconeLink tamanho={14} />
+                </button>
+              ) : null}
               <button
                 type="button"
                 className="pdi-icone-botao"

@@ -77,6 +77,32 @@ const VERBO: Readonly<Record<string, string>> = {
   proximo_pdi_criado: "criou o próximo PDI",
 };
 
+/**
+ * P1-15 — o verbo próprio do evento: a mudança de estado diz o que foi feito
+ * (ativou, pausou, retomou, concluiu, cancelou; concluiu ou reabriu o
+ * entregável) em vez de um "mudou" genérico.
+ */
+export function verboDoEvento(e: {
+  readonly tipo: string;
+  readonly de?: string | null;
+  readonly para?: string | null;
+}): string {
+  if (e.tipo === "estado_alterado") {
+    if (e.para === "em_andamento")
+      return e.de === "pausado" ? "retomou o PDI" : "ativou o PDI";
+    if (e.para === "pausado") return "pausou o PDI";
+    if (e.para === "concluido") return "concluiu o PDI";
+    if (e.para === "cancelado") return "cancelou o PDI";
+  }
+  if (e.tipo === "entregavel_estado") {
+    if (e.para === "concluido") return "concluiu o entregável";
+    if (e.de === "concluido") return "reabriu o entregável";
+    if (e.para === "para_conferir") return "marcou como entregue";
+    if (e.para === "nao_entregue") return "encerrou sem entrega";
+  }
+  return VERBO[e.tipo] ?? "atualizou o PDI";
+}
+
 /** O rótulo de um valor de transição (estado, entregável, andamento, dia). */
 export function rotuloDoValor(
   tipo: string,
@@ -223,7 +249,7 @@ export function AbaHistoricoDoPdi({
                       <span className="pdi-evento__corpo">
                         <span className="pdi-evento__frase">
                           <strong>{e.autor ?? "Sistema"}</strong>{" "}
-                          {VERBO[e.tipo] ?? "atualizou o PDI"}
+                          {verboDoEvento(e)}
                           {e.alvoTitulo ? (
                             <>
                               {" "}

@@ -9,6 +9,9 @@ import {
   dividirPesos,
   duracaoDoIntervalo,
   fimPelaDuracao,
+  prazoRelativo,
+  primeiraConversaPadrao,
+  tituloDoProximoPdi,
   iniciais,
   pendenciasDaEtapaUm,
   planoParaEntrada,
@@ -59,19 +62,40 @@ describe("pesos dos entregáveis", () => {
 });
 
 describe("período", () => {
-  it("fim pela duração: o dia anterior a início + N meses", () => {
-    expect(fimPelaDuracao("2026-11-10", 3)).toBe("2027-02-09");
-    // Mesma regra do servidor: o dia que não existe no mês fica no último.
-    expect(fimPelaDuracao("2026-11-29", 3)).toBe("2027-02-27");
-    expect(fimPelaDuracao("2026-01-31", 1)).toBe("2026-02-27");
-    expect(fimPelaDuracao("2026-01-01", 12)).toBe("2026-12-31");
+  it("fim pela duração: o mesmo dia N meses depois (fim de mês ajustado)", () => {
+    expect(fimPelaDuracao("2026-11-30", 3)).toBe("2027-02-28");
+    expect(fimPelaDuracao("2026-11-10", 3)).toBe("2027-02-10");
+    expect(fimPelaDuracao("2026-01-31", 1)).toBe("2026-02-28");
+    expect(fimPelaDuracao("2027-12-31", 2)).toBe("2028-02-29");
+    expect(fimPelaDuracao("2026-01-01", 12)).toBe("2027-01-01");
   });
 
   it("duração do intervalo em meses (arredonda para cima)", () => {
-    expect(duracaoDoIntervalo("2026-11-10", "2027-02-09")).toBe(3);
-    expect(duracaoDoIntervalo("2026-11-10", "2027-02-10")).toBe(4);
+    expect(duracaoDoIntervalo("2026-11-10", "2027-02-10")).toBe(3);
+    expect(duracaoDoIntervalo("2026-11-10", "2027-02-11")).toBe(4);
+    expect(duracaoDoIntervalo("2026-11-30", "2027-02-28")).toBe(3);
     expect(duracaoDoIntervalo("2026-01-01", "2026-01-10")).toBe(1);
-    expect(duracaoDoIntervalo("2026-01-01", "2026-12-31")).toBe(12);
+    expect(duracaoDoIntervalo("2026-01-01", "2027-01-01")).toBe(12);
+    for (const m of [3, 6, 9, 12])
+      expect(
+        duracaoDoIntervalo("2026-11-30", fimPelaDuracao("2026-11-30", m)),
+      ).toBe(m);
+  });
+
+  it("1ª conversa padrão pela cadência", () => {
+    expect(primeiraConversaPadrao("2026-11-30", "mensal")).toBe("2026-12-30");
+    expect(primeiraConversaPadrao("2026-11-30", "quinzenal")).toBe(
+      "2026-12-14",
+    );
+    expect(primeiraConversaPadrao("2026-11-30", "bimestral")).toBe(
+      "2027-01-30",
+    );
+  });
+
+  it("prazo relativo: o dia antes de início + N meses (igual ao servidor)", () => {
+    expect(prazoRelativo("2026-12-01", 1)).toBe("2026-12-31");
+    expect(prazoRelativo("2026-12-01", 3)).toBe("2027-02-28");
+    expect(prazoRelativo("2027-01-31", 1)).toBe("2027-02-27");
   });
 
   it("somar dias atravessa o mês e o ano", () => {
@@ -239,5 +263,20 @@ describe("plano para o corpo da API", () => {
       "resultados",
       "lideranca",
     ]);
+  });
+});
+
+describe("título do próximo PDI (igual ao servidor)", () => {
+  it("acrescenta a 2ª etapa e incrementa a que já existe", () => {
+    expect(tituloDoProximoPdi("Inglês")).toBe("Inglês · 2ª etapa");
+    expect(tituloDoProximoPdi("Inglês · 2ª etapa")).toBe("Inglês · 3ª etapa");
+    expect(tituloDoProximoPdi("Inglês · 9ª etapa")).toBe("Inglês · 10ª etapa");
+  });
+
+  it("cabe no limite do título e trata vazio", () => {
+    const r = tituloDoProximoPdi("x".repeat(120));
+    expect(r.length).toBeLessThanOrEqual(120);
+    expect(r.endsWith(" · 2ª etapa")).toBe(true);
+    expect(tituloDoProximoPdi(null)).toBe("PDI · 2ª etapa");
   });
 });

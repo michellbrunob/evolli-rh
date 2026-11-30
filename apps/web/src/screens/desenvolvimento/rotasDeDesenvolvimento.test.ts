@@ -31,6 +31,22 @@ describe("rotas do módulo Desenvolvimento", () => {
       `#/desenvolvimento/pdis/novo?colaborador=${PESSOA}&modelo=${ID}`,
       { tela: "novoPdi", colaboradorId: PESSOA, modeloId: ID },
     ],
+    [
+      `#/desenvolvimento/pdis/novo?colaborador=${PESSOA}&anterior=${ID}`,
+      { tela: "novoPdi", colaboradorId: PESSOA, anteriorId: ID },
+    ],
+    [
+      `#/desenvolvimento/modelos?colaborador=${PESSOA}`,
+      { tela: "modelos", origem: "sistema", colaboradorId: PESSOA },
+    ],
+    [
+      `#/desenvolvimento/modelos?origem=empresa&colaborador=${PESSOA}`,
+      { tela: "modelos", origem: "empresa", colaboradorId: PESSOA },
+    ],
+    [
+      `#/desenvolvimento/modelos/${ID}?colaborador=${PESSOA}`,
+      { tela: "modelo", id: ID, colaboradorId: PESSOA },
+    ],
     [`#/desenvolvimento/pdis/${ID}`, { tela: "pdi", id: ID }],
     [`#/desenvolvimento/pdis/${ID}/rascunho`, { tela: "rascunho", id: ID }],
   ])("%s", (fragmento, rota) => {
@@ -42,9 +58,9 @@ describe("rotas do módulo Desenvolvimento", () => {
     expect(rotaDeDesenvolvimentoDoFragmento("#/desenvolvimento/")).toEqual({
       tela: "lista",
     });
-    expect(rotaDeDesenvolvimentoDoFragmento("#/desenvolvimento?x=1")).toEqual(
-      { tela: "lista" },
-    );
+    expect(rotaDeDesenvolvimentoDoFragmento("#/desenvolvimento?x=1")).toEqual({
+      tela: "lista",
+    });
   });
 
   it("origem desconhecida dos modelos cai na do sistema", () => {

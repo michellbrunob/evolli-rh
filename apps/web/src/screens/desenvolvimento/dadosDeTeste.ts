@@ -60,6 +60,7 @@ export const ITEM_ATIVO: ItemDaListaDePdis = {
     "editar_dados",
     "editar_plano",
     "conduzir",
+    "conversar",
     "comentar",
     "anexar",
   ],
@@ -237,7 +238,10 @@ export function servicoFalso(
     criarModelo: vi.fn(async () => ({ ...DETALHE_EMPRESA, id: "mod-novo" })),
     alterarModelo: vi.fn(async () => DETALHE_EMPRESA),
     arquivarModelo: vi.fn(async () => undefined),
-    duplicarModelo: vi.fn(async () => ({ ...DETALHE_EMPRESA, id: "mod-copia" })),
+    duplicarModelo: vi.fn(async () => ({
+      ...DETALHE_EMPRESA,
+      id: "mod-copia",
+    })),
     listarDepartamentos: vi.fn(async () => [
       { id: "dep-1", nome: "Financeiro" },
       { id: "dep-2", nome: "Pessoas" },

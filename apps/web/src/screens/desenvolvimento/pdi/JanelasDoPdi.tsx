@@ -118,17 +118,29 @@ export function JanelaDePausar({
       setErro(null);
     }
   }, [aberto]);
+  const [erroRetomada, setErroRetomada] = useState<string | null>(null);
+  useEffect(() => {
+    if (aberto) setErroRetomada(null);
+  }, [aberto]);
   const confirmar = () => {
-    if (!motivo.trim()) return setErro("Diga o motivo da pausa.");
-    if (retomada && retomada < hoje)
-      return setErro("A retomada prevista precisa ser hoje ou depois.");
+    // O erro fica sob o campo, que recebe o foco (P1-05).
+    if (!motivo.trim()) {
+      setErro("Diga o motivo da pausa.");
+      document.getElementById(`${id}-motivo`)?.focus();
+      return;
+    }
+    if (retomada && retomada < hoje) {
+      setErroRetomada("A retomada prevista precisa ser hoje ou depois.");
+      document.getElementById(`${id}-retomada`)?.focus();
+      return;
+    }
     onConfirmar(motivo.trim(), retomada || null);
   };
   return (
     <Dialog
       aberto={aberto}
       titulo="Pausar PDI"
-      descricao="Com o PDI pausado, os prazos, os lembretes e as conversas param. Comentários e anexos continuam."
+      descricao="Com o PDI pausado, os prazos, os lembretes e os entregáveis param. Registrar conversas, comentar e anexar continuam."
       onFechar={onFechar}
       bloqueado={ocupado}
       alterado={motivo.trim() !== ""}
@@ -160,12 +172,18 @@ export function JanelaDePausar({
             maxLength={LIMITES.motivo}
             value={motivo}
             placeholder="Ex.: afastamento, licença ou mudança de prioridade"
-            aria-invalid={erro && !motivo.trim() ? true : undefined}
+            aria-invalid={erro ? true : undefined}
+            aria-describedby={erro ? `${id}-motivo-erro` : undefined}
             onChange={(e) => {
               setMotivo(e.target.value);
               setErro(null);
             }}
           />
+          {erro ? (
+            <p id={`${id}-motivo-erro`} className="pdi-erro" role="alert">
+              {erro}
+            </p>
+          ) : null}
         </div>
         <div className="pdi-campo-grupo pdi-campo-grupo--curto">
           <label htmlFor={`${id}-retomada`} className="pdi-rotulo">
@@ -177,17 +195,19 @@ export function JanelaDePausar({
             className="pdi-campo"
             min={hoje}
             value={retomada}
+            aria-invalid={erroRetomada ? true : undefined}
+            aria-describedby={erroRetomada ? `${id}-retomada-erro` : undefined}
             onChange={(e) => {
               setRetomada(e.target.value);
-              setErro(null);
+              setErroRetomada(null);
             }}
           />
+          {erroRetomada ? (
+            <p id={`${id}-retomada-erro`} className="pdi-erro" role="alert">
+              {erroRetomada}
+            </p>
+          ) : null}
         </div>
-        {erro ? (
-          <p className="pdi-erro" role="alert">
-            {erro}
-          </p>
-        ) : null}
       </div>
     </Dialog>
   );
@@ -426,7 +446,7 @@ export function JanelaDeConcluir({
           <span className="pdi-cartao__apoio">
             {naoAtingidos.length === 0
               ? "Todos os pontos foram atingidos."
-              : `${naoAtingidos.map((p) => p.titulo).join(", ")} ${naoAtingidos.length === 1 ? "vai" : "vão"} para um rascunho novo, só com os entregáveis que faltaram.`}
+              : `${naoAtingidos.map((p) => p.titulo).join(", ")} ${naoAtingidos.length === 1 ? "vai" : "vão"} para o próximo PDI, só com os entregáveis que faltaram. O assistente abre em seguida, e o rascunho só é gravado quando você avançar.`}
           </span>
         </span>
       </div>
@@ -473,6 +493,7 @@ export function JanelaDeDuplicar({
       descricao="Copia as categorias, os pontos, os entregáveis e os pesos para um rascunho novo. Prazos fixos, entregas e conversas ficam em branco."
       onFechar={onFechar}
       bloqueado={ocupado}
+      className="pdi-janela--lista-no-fluxo"
       rodape={
         <FormActions>
           <Button type="button" variant="secondary" onClick={onFechar}>

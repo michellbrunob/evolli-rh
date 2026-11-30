@@ -31,7 +31,7 @@ const rascunho = (extra: Partial<PdiDetalhe> = {}): PdiDetalhe =>
     foco: "crescer_no_cargo",
     cargoAlvo: null,
     inicio: HOJE,
-    fim: "2027-02-27",
+    fim: "2027-02-28",
     primeiraConversa: "2026-12-29",
     conversas: [],
     acoes: ["ativar", "excluir", "editar_dados", "editar_plano", "anexar"],
@@ -71,6 +71,10 @@ function servico(extra: Partial<ServicoDoPdi> = {}): ServicoDoPdi {
         editavel: false,
       },
     ]),
+    criarModeloDePdi: vi.fn(async (c: { nome: string }) => ({
+      id: "modelo-novo",
+      nome: c.nome,
+    })),
     pausarPdi: vi.fn(),
     retomarPdi: vi.fn(),
     concluirPdi: vi.fn(),
@@ -135,12 +139,30 @@ describe("AssistenteDoPdi (T218)", () => {
     await screen.findByRole("heading", { name: /Colaborador e título/ });
     await screen.findByText("Pessoa não tem outro PDI em andamento.");
     proxima();
-    expect(
-      await screen.findByText("2 campos precisam de atenção."),
-    ).toBeInTheDocument();
+    // P1-04: o resumo fica no rodapé fixo e o foco vai ao 1º campo com erro.
+    const resumo = await screen.findByText("2 campos precisam de atenção");
+    expect(resumo.closest(".cadastro-etapas__rodape")).not.toBeNull();
     expect(screen.getByText("Escolha o foco do PDI.")).toBeInTheDocument();
     expect(screen.getByText("Dê um título ao PDI.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("radio", { name: "Crescer no cargo atual" }),
+      ).toHaveFocus(),
+    );
     expect(s.criarPdi).not.toHaveBeenCalled();
+    // Com o foco escolhido, o próximo erro (o título) recebe o foco.
+    fireEvent.click(
+      screen.getByRole("radio", { name: "Crescer no cargo atual" }),
+    );
+    proxima();
+    await waitFor(() =>
+      expect(screen.getByLabelText("Título do PDI")).toHaveFocus(),
+    );
+    expect(
+      screen
+        .getByText("1 campo precisa de atenção")
+        .closest(".cadastro-etapas__rodape"),
+    ).not.toBeNull();
   });
 
   it("do zero: grava o rascunho com o gestor do cadastro ao sair da etapa 1", async () => {
@@ -149,9 +171,13 @@ describe("AssistenteDoPdi (T218)", () => {
     fireEvent.click(
       screen.getByRole("radio", { name: "Crescer no cargo atual" }),
     );
-    fireEvent.click(
-      screen.getByRole("button", { name: "Crescimento no cargo atual" }),
-    );
+    const sugestao = screen.getByRole("button", {
+      name: "Crescimento no cargo atual",
+    });
+    expect(sugestao).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(sugestao);
+    // P1-15: a sugestão escolhida fica marcada.
+    expect(sugestao).toHaveAttribute("aria-pressed", "true");
     proxima();
     await waitFor(() => expect(s.criarPdi).toHaveBeenCalledTimes(1));
     expect(s.criarPdi).toHaveBeenCalledWith(
@@ -161,7 +187,8 @@ describe("AssistenteDoPdi (T218)", () => {
         foco: "crescer_no_cargo",
         gestorResponsavelId: "g-1",
         inicio: HOJE,
-        fim: "2027-02-27",
+        // Duração padrão de 6 meses, até o mesmo dia (P1-02, P1-15).
+        fim: "2027-05-29",
         cadencia: "mensal",
         primeiraConversa: "2026-12-29",
       }),
@@ -213,13 +240,22 @@ describe("AssistenteDoPdi (T218)", () => {
     });
     proxima();
     expect(await screen.findByText("Informe o cargo.")).toBeInTheDocument();
-    expect(screen.getByText("1 campo precisa de atenção.")).toBeInTheDocument();
+    expect(screen.getByText("1 campo precisa de atenção")).toBeInTheDocument();
   });
 
   it("de modelo: mostra o aviso e cria com o modelo (duração e cadência vêm dele)", async () => {
     const { s } = montar({ modeloId: "modelo-1" });
     expect(
       await screen.findByText("Começando pelo modelo Integração em novo cargo"),
+    ).toBeInTheDocument();
+    // P1-03: plural próprio, sem concatenar "s".
+    expect(
+      screen.getByText(/3 meses com conversas mensais na etapa 3/),
+    ).toBeInTheDocument();
+    // P1-10: o foco do modelo já vem marcado, com as sugestões de título.
+    expect(screen.getByRole("radio", { name: "Novo no cargo" })).toBeChecked();
+    expect(
+      screen.getByRole("button", { name: "Integração na nova função" }),
     ).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("radio", { name: "Crescer no cargo atual" }),
@@ -333,14 +369,14 @@ describe("AssistenteDoPdi (T218)", () => {
     ).toBeInTheDocument();
     expect(s.alterarPdi).toHaveBeenCalledTimes(1); // só o da etapa 1
     fireEvent.click(screen.getByRole("radio", { name: "6 meses" }));
-    expect((fim as HTMLInputElement).value).toBe("2027-05-28");
+    expect((fim as HTMLInputElement).value).toBe("2027-05-29");
     proxima();
     await waitFor(() =>
       expect(s.alterarPdi).toHaveBeenLastCalledWith(
         PDI_ID,
         expect.objectContaining({
           inicio: HOJE,
-          fim: "2027-05-28",
+          fim: "2027-05-29",
           cadencia: "mensal",
         }),
       ),
@@ -440,6 +476,7 @@ describe("AssistenteDoPdi (T218)", () => {
 
   it("salvar rascunho sem pessoa pede o colaborador", async () => {
     const { s } = montar({ colaboradorId: undefined });
+    fireEvent.click(await screen.findByRole("button", { name: /Do zero/ }));
     await screen.findByRole("heading", { name: /Colaborador e título/ });
     fireEvent.click(screen.getByRole("button", { name: "Salvar rascunho" }));
     expect(
@@ -456,5 +493,163 @@ describe("AssistenteDoPdi (T218)", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Abrir o PDI" }));
     expect(cb.onAbrirPdi).toHaveBeenCalledWith(PDI_ID);
+  });
+
+  it('Novo PDI avulso começa por "Como começar" (P1-15)', async () => {
+    const onEscolherModelo = vi.fn();
+    montar({ colaboradorId: undefined, onEscolherModelo });
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Novo PDI" }),
+    ).toHaveFocus();
+    expect(
+      screen.queryByRole("heading", { name: /Colaborador e título/ }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Usar um modelo/ }));
+    expect(onEscolherModelo).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Do zero/ }));
+    expect(
+      await screen.findByRole("heading", { name: /Colaborador e título/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("etapa 3: mudar o início ajusta o fim e a 1ª conversa na hora (P1-13)", async () => {
+    const s = servico({ obterPdi: vi.fn(async () => rascunho()) });
+    montar({ rascunhoId: PDI_ID }, s);
+    await screen.findByDisplayValue("Evolução como Analista");
+    proxima();
+    await screen.findByRole("heading", { name: /Etapa 2 de 4: Competências$/ });
+    proxima();
+    await screen.findByRole("heading", {
+      name: /Etapa 3 de 4: Período e conversas$/,
+    });
+    fireEvent.click(screen.getByRole("radio", { name: "3 meses" }));
+    fireEvent.change(screen.getByLabelText("Início"), {
+      target: { value: "2026-11-30" },
+    });
+    expect(screen.getByLabelText("Fim previsto")).toHaveValue("2027-02-28");
+    // A 1ª conversa (gravada no rascunho) se desloca junto com o início.
+    expect(screen.getByLabelText("1ª conversa")).toHaveValue("2026-12-30");
+    // A agenda prévia já é pedida com o novo início.
+    await waitFor(() =>
+      expect(vi.mocked(s.agendaPrevia).mock.calls.at(-1)?.[0]).toMatchObject({
+        inicio: "2026-11-30",
+        primeiraConversa: "2026-12-30",
+      }),
+    );
+    proxima();
+    await waitFor(() =>
+      expect(s.alterarPdi).toHaveBeenLastCalledWith(
+        PDI_ID,
+        expect.objectContaining({
+          inicio: "2026-11-30",
+          fim: "2027-02-28",
+          primeiraConversa: "2026-12-30",
+        }),
+      ),
+    );
+  });
+
+  it("revisão: salvar como modelo da empresa (P1-12)", async () => {
+    const s = servico({ obterPdi: vi.fn(async () => rascunho()) });
+    await ateRevisao(s);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar como modelo" }));
+    const janela = await screen.findByRole("dialog", {
+      name: "Salvar como modelo",
+    });
+    const nome = within(janela).getByLabelText("Nome do modelo");
+    expect(nome).toHaveValue("Evolução como Analista");
+    fireEvent.change(nome, { target: { value: " " } });
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Salvar modelo" }),
+    );
+    expect(
+      within(janela).getByText("Dê um nome ao modelo."),
+    ).toBeInTheDocument();
+    expect(s.criarModeloDePdi).not.toHaveBeenCalled();
+    fireEvent.change(nome, { target: { value: "Base de analistas" } });
+    await act(async () =>
+      fireEvent.click(
+        within(janela).getByRole("button", { name: "Salvar modelo" }),
+      ),
+    );
+    const corpo = vi.mocked(s.criarModeloDePdi).mock.calls[0]![0];
+    expect(corpo).toMatchObject({
+      nome: "Base de analistas",
+      tituloSugerido: "Evolução como Analista",
+      foco: "crescer_no_cargo",
+      cadencia: "mensal",
+      duracaoMeses: 3,
+    });
+    const pontosDoModelo = corpo.plano.categorias.flatMap((c) => c.pontos);
+    expect(pontosDoModelo.length).toBeGreaterThan(0);
+    expect(
+      pontosDoModelo.every(
+        (pt) =>
+          pt.prazoRelativoMes !== null &&
+          pt.prazoRelativoMes >= 1 &&
+          pt.prazoRelativoMes <= 3,
+      ),
+    ).toBe(true);
+    expect(await screen.findByText("Modelo salvo")).toBeInTheDocument();
+  });
+
+  it("sucesso: próximas datas em ordem cronológica (P1-13)", async () => {
+    const s = servico({
+      obterPdi: vi.fn(async () => rascunho()),
+      ativarPdi: vi.fn(async () =>
+        detalhe({
+          proximaEntrega: {
+            pontoId: "ponto-1",
+            numero: 1,
+            titulo: "Ferramentas do dia a dia",
+            prazo: "2026-12-01",
+          },
+        }),
+      ),
+    });
+    await ateRevisao(s);
+    fireEvent.click(screen.getByRole("button", { name: "Ativar PDI" }));
+    const datas = await screen.findByRole("region", { name: "Próximas datas" });
+    const itens = within(datas).getAllByRole("listitem");
+    expect(itens[0]).toHaveTextContent("Primeiro prazo");
+    expect(itens[1]).toHaveTextContent("1ª conversa");
+    expect(itens[itens.length - 1]).toHaveTextContent("Encerramento");
+  });
+
+  it("próximo PDI: vem do anterior e só grava ao avançar (P1-11)", async () => {
+    const base = detalhe();
+    const anterior = detalhe({
+      id: "anterior-1",
+      estado: "concluido",
+      categorias: base.categorias.map((c) => ({
+        ...c,
+        pontos: c.pontos.map((pt, i) => ({
+          ...pt,
+          resultado: i === 0 ? ("parcial" as const) : ("atingido" as const),
+        })),
+      })),
+    });
+    const s = servico({ obterPdi: vi.fn(async () => anterior) });
+    const { cb } = montar(
+      { colaboradorId: COLABORADOR_ID, anteriorId: "anterior-1" },
+      s,
+    );
+    expect(
+      await screen.findByText("Próximo PDI depois de “Integração na função”"),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Título do PDI")).toHaveValue(
+      "Integração na função · 2ª etapa",
+    );
+    expect(s.criarPdi).not.toHaveBeenCalled();
+    expect(cb.onRascunhoCriado).not.toHaveBeenCalled();
+    proxima();
+    await waitFor(() => expect(s.criarPdi).toHaveBeenCalledTimes(1));
+    expect(s.criarPdi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        colaboradorId: COLABORADOR_ID,
+        pdiAnteriorId: "anterior-1",
+        titulo: "Integração na função · 2ª etapa",
+      }),
+    );
   });
 });

@@ -8,7 +8,10 @@ import {
   duplicarPdi,
   excluirPdi,
 } from "../../../api/listaDePdisClient";
-import { listarModelosDePdi } from "../../../api/modelosDePdiClient";
+import {
+  criarModeloDePdi,
+  listarModelosDePdi,
+} from "../../../api/modelosDePdiClient";
 import { listarCargos } from "../../../api/cargoClient";
 import { listarColaboradores } from "../../../api/colaboradoresClient";
 import { consultarContratoDoColaborador } from "../../../api/edicaoColaboradorClient";
@@ -28,6 +31,10 @@ export interface ServicoDoPdi {
   readonly agendaPrevia: typeof pdi.agendaPrevia;
   readonly pdisDoColaborador: typeof pdi.pdisDoColaborador;
   readonly listarModelosDePdi: () => Promise<pdi.ResumoDoModelo[]>;
+  /** "Salvar como modelo" na revisão: um modelo da empresa com o plano. */
+  readonly criarModeloDePdi: (
+    corpo: Parameters<typeof criarModeloDePdi>[0],
+  ) => Promise<{ id: string; nome: string }>;
   readonly pausarPdi: typeof pdi.pausarPdi;
   readonly retomarPdi: typeof pdi.retomarPdi;
   readonly concluirPdi: typeof pdi.concluirPdi;
@@ -68,6 +75,7 @@ export const servicoDoPdiDoServidor: ServicoDoPdi = {
   agendaPrevia: pdi.agendaPrevia,
   pdisDoColaborador: pdi.pdisDoColaborador,
   listarModelosDePdi: () => listarModelosDePdi("todos"),
+  criarModeloDePdi,
   pausarPdi: pdi.pausarPdi,
   retomarPdi: pdi.retomarPdi,
   concluirPdi: pdi.concluirPdi,

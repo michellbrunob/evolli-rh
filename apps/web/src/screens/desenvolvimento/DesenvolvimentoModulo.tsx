@@ -4,7 +4,7 @@
  * (frente W2) e o assistente Novo PDI e a página do PDI (frente W1, em
  * `./pdi`) moram aqui (apêndice B.10 e B.12 da decisão).
  */
-import { useEffect } from "react";
+import { Component, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "../../ui";
 import {
   useTrilhaComplementar,
@@ -77,12 +77,15 @@ export function DesenvolvimentoModulo({
 
   return (
     <GarantirAvisos>
-      <Tela
-        servico={servico}
-        rota={rota}
-        podeEditar={podeEditar}
-        onNavegar={onNavegar}
-      />
+      {/* P1-01: a falha de uma tela fica nela (o shell e o menu seguem). */}
+      <LimiteDeFalha key={chave} onVoltar={() => onNavegar({ tela: "lista" })}>
+        <Tela
+          servico={servico}
+          rota={rota}
+          podeEditar={podeEditar}
+          onNavegar={onNavegar}
+        />
+      </LimiteDeFalha>
     </GarantirAvisos>
   );
 }
@@ -142,6 +145,7 @@ function Tela({
         <ModelosDePdi
           servico={servico}
           origem={rota.origem}
+          colaboradorId={rota.colaboradorId}
           podeEditar={podeEditar}
           onNavegar={onNavegar}
         />
@@ -152,6 +156,7 @@ function Tela({
           key={rota.id}
           servico={servico}
           modeloId={rota.id}
+          colaboradorId={rota.colaboradorId}
           podeEditar={podeEditar}
           onNavegar={onNavegar}
         />
@@ -190,11 +195,15 @@ function Tela({
             rota.tela === "novoPdi" ? rota.colaboradorId : undefined
           }
           modeloId={rota.tela === "novoPdi" ? rota.modeloId : undefined}
+          anteriorId={rota.tela === "novoPdi" ? rota.anteriorId : undefined}
           rascunhoId={rota.tela === "rascunho" ? rota.id : undefined}
           onRascunhoCriado={(id) =>
             onNavegar({ tela: "rascunho", id }, { substituir: true })
           }
           onAbrirPdi={(id) => onNavegar({ tela: "pdi", id })}
+          onEscolherModelo={() =>
+            onNavegar({ tela: "modelos", origem: "sistema" })
+          }
           onVoltar={voltar}
           onCriarOutro={() => onNavegar({ tela: "novoPdi" })}
           onVerLista={() => onNavegar({ tela: "lista" })}
@@ -210,6 +219,9 @@ function Tela({
           onVoltar={() => onNavegar({ tela: "lista" })}
           onAbrirPdi={(id) => onNavegar({ tela: "pdi", id })}
           onAbrirRascunho={(id) => onNavegar({ tela: "rascunho", id })}
+          onCriarProximo={(anteriorId, colaboradorId) =>
+            onNavegar({ tela: "novoPdi", colaboradorId, anteriorId })
+          }
           onAbrirFicha={(colaboradorId) => {
             window.location.hash = enderecoDaFicha(colaboradorId);
           }}
@@ -218,13 +230,46 @@ function Tela({
   }
 }
 
+class LimiteDeFalha extends Component<
+  { readonly children: ReactNode; readonly onVoltar: () => void },
+  { readonly falhou: boolean }
+> {
+  override state = { falhou: false };
+
+  static getDerivedStateFromError(): { falhou: boolean } {
+    return { falhou: true };
+  }
+
+  override componentDidCatch(erro: Error, info: ErrorInfo): void {
+    // Só o registro técnico no console; a tela mostra a saída.
+    console.error("Desenvolvimento: falha ao mostrar a tela", erro, info);
+  }
+
+  override render() {
+    if (!this.state.falhou) return this.props.children;
+    return (
+      <TelaIndisponivel
+        titulo="Não foi possível mostrar esta tela"
+        texto="Algo inesperado aconteceu ao carregar. Volte à lista e tente de novo; se continuar, recarregue a página."
+        rotuloVoltar="Voltar à lista"
+        onVoltar={() => {
+          this.setState({ falhou: false });
+          this.props.onVoltar();
+        }}
+      />
+    );
+  }
+}
+
 function TelaIndisponivel({
   titulo,
   texto,
+  rotuloVoltar = "Voltar",
   onVoltar,
 }: {
   readonly titulo: string;
   readonly texto: string;
+  readonly rotuloVoltar?: string;
   readonly onVoltar: () => void;
 }) {
   return (
@@ -240,7 +285,7 @@ function TelaIndisponivel({
         {texto}
       </p>
       <div>
-        <Button onClick={onVoltar}>Voltar</Button>
+        <Button onClick={onVoltar}>{rotuloVoltar}</Button>
       </div>
     </div>
   );

@@ -49,10 +49,13 @@ export function ModelosDePdi({
   servico,
   origem,
   podeEditar,
+  colaboradorId,
   onNavegar,
 }: {
   readonly servico: ServicoDeDesenvolvimento;
   readonly origem: OrigemDosModelos;
+  /** Galeria aberta pela ficha: "Usar em um PDI" já leva a pessoa. */
+  readonly colaboradorId?: string | undefined;
   /** RH e DP criam, duplicam e usam modelos. */
   readonly podeEditar: boolean;
   readonly onNavegar: (
@@ -69,6 +72,7 @@ export function ModelosDePdi({
   const [duplicando, setDuplicando] = useState<string | null>(null);
 
   const recarregar = useCallback(() => setVersao((v) => v + 1), []);
+  const comPessoa = colaboradorId ? { colaboradorId } : {};
 
   useEffect(() => {
     let vivo = true;
@@ -135,8 +139,8 @@ export function ModelosDePdi({
           </h1>
           <p className="desenvolvimento__subtitulo">
             Pontos de partida para criar PDIs. Usar um modelo copia o conteúdo
-            para o PDI, sem vínculo: mudar o modelo depois não altera os PDIs
-            já criados.
+            para o PDI, sem vínculo: mudar o modelo depois não altera os PDIs já
+            criados.
           </p>
         </div>
         {podeEditar ? (
@@ -168,13 +172,19 @@ export function ModelosDePdi({
             tabIndex={origem === a.valor ? 0 : -1}
             className="desenvolvimento__aba evolli-aba"
             onClick={() =>
-              onNavegar({ tela: "modelos", origem: a.valor }, { substituir: true })
+              onNavegar(
+                { tela: "modelos", origem: a.valor, ...comPessoa },
+                { substituir: true },
+              )
             }
             onKeyDown={(e) => {
               if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
               e.preventDefault();
               const outra = a.valor === "sistema" ? "empresa" : "sistema";
-              onNavegar({ tela: "modelos", origem: outra }, { substituir: true });
+              onNavegar(
+                { tela: "modelos", origem: outra, ...comPessoa },
+                { substituir: true },
+              );
               document.getElementById(`desenvolvimento-aba-${outra}`)?.focus();
             }}
           >
@@ -265,7 +275,9 @@ export function ModelosDePdi({
                 icon={<IconeBuscar tamanho={20} />}
                 title="Nenhum modelo encontrado"
                 description="Tente outro nome."
-                action={<Button onClick={() => setBusca("")}>Limpar busca</Button>}
+                action={
+                  <Button onClick={() => setBusca("")}>Limpar busca</Button>
+                }
               />
             ) : (
               <ul className="desenvolvimento__cartoes" aria-label="Modelos">
@@ -275,12 +287,20 @@ export function ModelosDePdi({
                     modelo={m}
                     podeEditar={podeEditar}
                     duplicando={duplicando === m.id}
-                    onAbrir={() => onNavegar({ tela: "modelo", id: m.id })}
+                    onAbrir={() =>
+                      onNavegar({ tela: "modelo", id: m.id, ...comPessoa })
+                    }
                     onUsar={() =>
-                      onNavegar({ tela: "novoPdi", modeloId: m.id })
+                      onNavegar({
+                        tela: "novoPdi",
+                        modeloId: m.id,
+                        ...comPessoa,
+                      })
                     }
                     onDuplicar={() => void duplicar(m)}
-                    onEditar={() => onNavegar({ tela: "editarModelo", id: m.id })}
+                    onEditar={() =>
+                      onNavegar({ tela: "editarModelo", id: m.id })
+                    }
                     onArquivar={() => setArquivar(m)}
                   />
                 ))}
@@ -344,7 +364,10 @@ function CartaoDoModelo({
             <IconeMaisAcoes tamanho={18} />
           </DropdownMenuTrigger>
           <DropdownMenuContent className="desenvolvimento__menu">
-            <DropdownMenuItem icone={<IconeVer tamanho={16} />} onSelect={onAbrir}>
+            <DropdownMenuItem
+              icone={<IconeVer tamanho={16} />}
+              onSelect={onAbrir}
+            >
               Abrir página do modelo
             </DropdownMenuItem>
             {podeEditar ? (
@@ -408,7 +431,9 @@ function CartaoDoModelo({
           {`${plural(m.categorias, "categoria", "categorias")} · ${plural(m.pontos, "ponto", "pontos")} · ${plural(m.entregaveis, "entregável", "entregáveis")}`}
         </span>
         <span className="desenvolvimento__suave">
-          {m.usos > 0 ? `Usado em ${plural(m.usos, "PDI", "PDIs")}` : "Ainda não usado"}
+          {m.usos > 0
+            ? `Usado em ${plural(m.usos, "PDI", "PDIs")}`
+            : "Ainda não usado"}
         </span>
       </div>
     </li>

@@ -68,6 +68,32 @@ describe("DesenvolvimentoModulo — telas da frente W1", () => {
     );
   });
 
+  it("falha inesperada numa tela do módulo não derruba o shell (P1-01)", async () => {
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    const onNavegar = vi.fn();
+    render(
+      <DesenvolvimentoModulo
+        servico={
+          {
+            listarPdis: vi.fn(async () => ({ itens: [{ quebrado: true }] })),
+          } as unknown as ServicoDeDesenvolvimento
+        }
+        rota={{ tela: "lista" }}
+        podeEditar
+        onNavegar={onNavegar}
+      />,
+    );
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Não foi possível mostrar esta tela",
+      }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Voltar à lista" }));
+    expect(onNavegar).toHaveBeenLastCalledWith({ tela: "lista" });
+    erro.mockRestore();
+  });
+
   it("o rascunho pela rota abre o assistente com ele", async () => {
     montar({ tela: "rascunho", id: "pdi-1" });
     expect(

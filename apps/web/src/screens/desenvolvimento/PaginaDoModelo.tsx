@@ -48,10 +48,13 @@ export function PaginaDoModelo({
   servico,
   modeloId,
   podeEditar,
+  colaboradorId,
   onNavegar,
 }: {
   readonly servico: ServicoDeDesenvolvimento;
   readonly modeloId: string;
+  /** Aberto pela galeria da ficha: "Usar em um PDI" já leva a pessoa. */
+  readonly colaboradorId?: string | undefined;
   readonly podeEditar: boolean;
   readonly onNavegar: (rota: RotaDeDesenvolvimento) => void;
 }) {
@@ -66,6 +69,7 @@ export function PaginaDoModelo({
   const [duplicando, setDuplicando] = useState(false);
 
   const recarregar = useCallback(() => setVersao((v) => v + 1), []);
+  const comPessoa = colaboradorId ? { colaboradorId } : {};
 
   useEffect(() => {
     let vivo = true;
@@ -88,6 +92,7 @@ export function PaginaDoModelo({
     onNavegar({
       tela: "modelos",
       origem: modelo?.origem === "empresa" ? "empresa" : "sistema",
+      ...comPessoa,
     });
 
   async function duplicar() {
@@ -218,7 +223,11 @@ export function PaginaDoModelo({
             <Button
               variant="primary"
               onClick={() =>
-                onNavegar({ tela: "novoPdi", modeloId: modelo.id })
+                onNavegar({
+                  tela: "novoPdi",
+                  modeloId: modelo.id,
+                  ...comPessoa,
+                })
               }
             >
               Usar em um PDI

@@ -56,7 +56,8 @@
   height: 6px;
   overflow: hidden;
   border-radius: var(--radius-pill);
-  background: var(--surface-neutral);
+  /* O trilho aparece mesmo a 0% (contraste sobre o cartão). */
+  background: var(--divisor-cor);
 }
 .pdi-barra__valor {
   position: absolute;
@@ -821,7 +822,7 @@ textarea.pdi-campo {
 }
 .pdi-categorias__item {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--space-md);
   padding: var(--space-sm) var(--space-lg);
@@ -1076,6 +1077,18 @@ textarea.pdi-campo {
   gap: var(--space-sm);
   padding: var(--space-sm) var(--space-md) var(--space-md);
   border-top: var(--divisor);
+}
+.pdi-cat__dica {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+.pdi-cat__dica svg {
+  flex: none;
+  margin-top: 2px;
 }
 
 .pdi-adicionar {
@@ -1820,7 +1833,8 @@ textarea.pdi-campo {
 
 .pdi-indicadores {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* P1-16: o período (o último) nunca é cortado; os outros dividem o resto. */
+  grid-template-columns: repeat(3, minmax(0, 1fr)) max-content;
   margin: 0;
   border-top: var(--divisor);
 }
@@ -1834,6 +1848,10 @@ textarea.pdi-campo {
 }
 .pdi-indicador:last-child {
   border-right: 0;
+}
+.pdi-indicador:last-child dd {
+  overflow: visible;
+  text-overflow: clip;
 }
 .pdi-indicador__icone {
   display: inline-grid;
@@ -2098,6 +2116,33 @@ textarea.pdi-campo {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+}
+.pdi-cat-pagina__alternar {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-xxs) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.pdi-cat-pagina__alternar:focus-visible {
+  outline: var(--foco-anel);
+  outline-offset: 2px;
+}
+.pdi-cat-pagina__seta {
+  display: inline-flex;
+  color: var(--color-ink-muted);
+  transition: transform var(--movimento-curto) var(--movimento-curva);
+}
+.pdi-cat-pagina__alternar[aria-expanded="false"] .pdi-cat-pagina__seta {
+  transform: rotate(-90deg);
 }
 
 /* o ponto do plano na página (o cartão) */
@@ -2657,6 +2702,35 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
   padding: 0;
   border: 0;
 }
+.pdi-por-ponto__legenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  width: 100%;
+  padding: 0;
+  margin-bottom: var(--space-xs);
+}
+.pdi-por-ponto__contagem {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+.pdi-por-ponto__escolha {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs) var(--space-md);
+}
+.pdi-por-ponto__opcao {
+  min-width: 0;
+}
+.pdi-por-ponto__titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  font-weight: var(--weight-medium);
+}
 .pdi-por-ponto__item {
   display: grid;
   gap: var(--space-xs);
@@ -2925,12 +2999,13 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
   .pdi-quadro,
   .pdi-editor-ponto__linha,
   .pdi-por-ponto__campos,
+  .pdi-por-ponto__escolha,
   .pdi-cadencias,
   .pdi-sucesso__resumo {
     grid-template-columns: minmax(0, 1fr);
   }
   .pdi-categorias__item {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     padding-inline: var(--space-md);
   }
   .pdi-categorias__item .pdi-barra {
@@ -3055,4 +3130,79 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
   .pdi-entregavel__detalhe {
     animation: none;
   }
+}
+
+/* P1-09 — a lista de pessoas da janela abre no fluxo da janela (que rola),
+   em vez de flutuar e ficar cortada pela borda dela. */
+.pdi-janela--lista-no-fluxo .lista-escolha__lista {
+  position: static;
+  margin-top: var(--space-xxs);
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
+/* P1-04 — o resumo das pendências da etapa no rodapé fixo. */
+.pdi-rodape-atencao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--status-danger-ink);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+/* P1-15 — a sugestão de título escolhida. */
+.pdi-chip--marcado {
+  border-color: var(--color-action);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+.pdi-chip svg {
+  margin-right: var(--space-xxs);
+}
+
+/* P1-12 — "Salvar como modelo" no fim da revisão. */
+.pdi-revisao__modelo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+  border: var(--borda-espessura) dashed var(--divisor-cor);
+  border-radius: var(--radius-lg);
+}
+
+/* P1-15 — pré-etapa "Como começar" do Novo PDI. */
+.pdi-como-comecar {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-md);
+  max-width: 48rem;
+}
+.pdi-como-comecar__titulo {
+  margin: 0;
+  font-size: var(--text-title);
+  line-height: var(--leading-tight);
+}
+.pdi-como-comecar__texto {
+  margin: 0;
+  color: var(--color-ink-muted);
+}
+.pdi-como-comecar .pdi-comecar__opcoes {
+  width: 100%;
+}
+
+/* P1-15 — item de menu com uma linha de descrição. */
+.pdi-menu-item {
+  display: grid;
+  gap: 1px;
+  padding-block: var(--space-xxs);
+}
+.pdi-menu-item__descricao {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-tight);
+  max-width: 18rem;
+  white-space: normal;
 }

@@ -252,6 +252,7 @@ export function detalhe(extra: Partial<PdiDetalhe> = {}): PdiDetalhe {
       "editar_dados",
       "editar_plano",
       "conduzir",
+      "conversar",
       "comentar",
       "anexar",
     ],

@@ -31,6 +31,42 @@ describe("EditorDoPlano (T218)", () => {
     ).toBeInTheDocument();
   });
 
+  it("sem pontos, a 1ª categoria abre com a dica do que cabe nela", () => {
+    render(<Montado inicial={planoInicial()} />);
+    const primeira = screen.getByRole("region", {
+      name: "Habilidades técnicas",
+    });
+    expect(
+      within(primeira).getAllByRole("button", {
+        name: /Habilidades técnicas/,
+      })[0],
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(within(primeira).getByText(/Cursos, certificações/)).toBeVisible();
+    const outra = screen.getByRole("region", { name: "Liderança" });
+    expect(
+      within(outra).getByRole("button", { name: /Liderança/ }),
+    ).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("adicionar entregável leva o foco ao campo novo", () => {
+    render(<Montado inicial={planoInicial()} />);
+    const cat = screen.getByRole("region", { name: "Resultados" });
+    fireEvent.click(within(cat).getByRole("button", { name: /Resultados/ }));
+    fireEvent.click(
+      within(cat).getByRole("button", {
+        name: "Adicionar ponto em Resultados",
+      }),
+    );
+    fireEvent.click(
+      within(cat).getByRole("button", { name: "Adicionar entregável" }),
+    );
+    expect(within(cat).getByLabelText("Entregável 2")).toHaveFocus();
+    fireEvent.click(
+      within(cat).getByRole("button", { name: "Adicionar entregável" }),
+    );
+    expect(within(cat).getByLabelText("Entregável 3")).toHaveFocus();
+  });
+
   it("ponto novo: título, prazo e pesos divididos igualmente", () => {
     render(<Montado inicial={planoInicial()} />);
     const cat = screen.getByRole("region", { name: "Resultados" });

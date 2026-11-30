@@ -44,6 +44,41 @@ const ultimaQuery = (servico: ReturnType<typeof servicoFalso>) => {
   return chamadas[chamadas.length - 1]![0]!;
 };
 
+describe("lista de PDIs com API desatualizada (P1-01)", () => {
+  it("item sem acoes e resposta sem podeCriar não derrubam a lista", async () => {
+    const servico = servicoFalso();
+    const semAcoes: Partial<typeof ITEM_ATIVO> = { ...ITEM_ATIVO };
+    delete semAcoes.acoes;
+    const semPodeCriar: Partial<ReturnType<typeof lista>> = lista([
+      semAcoes as typeof ITEM_ATIVO,
+    ]);
+    delete semPodeCriar.podeCriar;
+    vi.mocked(servico.listarPdis).mockResolvedValue(
+      semPodeCriar as ReturnType<typeof lista>,
+    );
+    montar(servico);
+    const tabela = await screen.findByRole("table", { name: "PDIs" });
+    expect(within(tabela).getAllByRole("row")).toHaveLength(2);
+    // Sem `podeCriar`, sem "Novo PDI"; sem `acoes`, o menu não oferece arquivar.
+    expect(screen.queryByRole("button", { name: /Novo PDI/ })).toBeNull();
+  });
+
+  it("o cliente completa os campos que a API antiga não manda", async () => {
+    const { normalizarListaDePdis } =
+      await import("../../api/listaDePdisClient");
+    const n = normalizarListaDePdis({
+      itens: [{ id: "x", estado: "em_andamento" }],
+    } as never);
+    expect(n.podeCriar).toBe(false);
+    expect(n.itens[0]!.acoes).toEqual([]);
+    expect(n.itens[0]!.entregaveis.total).toBe(0);
+    expect(n.itens[0]!.alertas.pontoVencido).toBe(false);
+    expect(n.indicadores.ativos).toBe(0);
+    expect(n.contagens.todos).toBe(0);
+    expect(normalizarListaDePdis(null as never).itens).toEqual([]);
+  });
+});
+
 describe("lista de PDIs", () => {
   it("mostra indicadores, colunas e as linhas com estado e alertas", async () => {
     const { servico } = montar();

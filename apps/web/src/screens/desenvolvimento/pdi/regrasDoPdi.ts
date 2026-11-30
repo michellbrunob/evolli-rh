@@ -6,6 +6,7 @@
  */
 import type {
   AndamentoConversa,
+  CadenciaPdi,
   CategoriaDoPdi,
   Dia,
   EstadoDoPrazo,
@@ -111,17 +112,49 @@ export function diasEntre(a: Dia, b: Dia): number {
   return Math.round((utc(b) - utc(a)) / 864e5);
 }
 
-/** O fim pela duração: o dia anterior a início + N meses. */
+/**
+ * O fim pela duração: o mesmo dia N meses depois do início (30/11 + 3
+ * meses = 28/02), como no servidor.
+ */
 export function fimPelaDuracao(inicio: Dia, meses: number): Dia {
-  return somarDias(somarMeses(inicio, meses), -1);
+  return somarMeses(inicio, meses);
 }
 
 /** Duração em meses (arredondada para cima; mínimo 1). */
 export function duracaoDoIntervalo(inicio: Dia, fim: Dia): number {
-  const depois = somarDias(fim, 1);
   let m = 1;
-  while (somarMeses(inicio, m) < depois && m < 1200) m += 1;
+  while (somarMeses(inicio, m) < fim && m < 1200) m += 1;
   return m;
+}
+
+/** Prazo relativo de modelo ("até o Nº mês"): o dia antes de início + N meses. */
+export function prazoRelativo(inicio: Dia, mes: number): Dia {
+  return somarDias(somarMeses(inicio, mes), -1);
+}
+
+/**
+ * O título do próximo PDI: "<título> · 2ª etapa"; quem já é uma etapa sobe
+ * para a seguinte. A mesma regra do servidor.
+ */
+export function tituloDoProximoPdi(titulo: string | null): string {
+  const base = (titulo ?? "").trim() || "PDI";
+  const m = /^(.*) · (\d+)ª etapa$/.exec(base);
+  const raiz = m ? m[1]!.trim() || "PDI" : base;
+  const sufixo = ` · ${m ? Number(m[2]) + 1 : 2}ª etapa`;
+  return `${raiz.slice(0, LIMITES.titulo - sufixo.length).trimEnd()}${sufixo}`;
+}
+
+/**
+ * A 1ª conversa sugerida pela cadência: um passo depois do início (14 dias,
+ * 1 mês ou 2 meses). Com 3 meses mensais, são 3 conversas e a última cai no
+ * fim do PDI.
+ */
+export function primeiraConversaPadrao(
+  inicio: Dia,
+  cadencia: CadenciaPdi,
+): Dia {
+  if (cadencia === "quinzenal") return somarDias(inicio, 14);
+  return somarMeses(inicio, cadencia === "bimestral" ? 2 : 1);
 }
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"] as const;

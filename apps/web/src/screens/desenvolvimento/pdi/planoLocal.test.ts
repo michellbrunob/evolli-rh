@@ -13,7 +13,9 @@ import {
   planoDoDetalhe,
   planoInicial,
   planoLocalParaEntrada,
+  planoParaModelo,
   pontoVazio,
+  prazosPeloInicio,
   resumoDaCategoriaLocal,
   totalDePontos,
 } from "./planoLocal";
@@ -174,5 +176,80 @@ describe("plano local", () => {
       pontos: [],
     });
     expect(corpo.categorias[8]).toEqual({ nome: "Nova", pontos: [] });
+  });
+
+  it("prazos relativos acompanham o início; os escolhidos à mão ficam", () => {
+    let plano = planoInicial();
+    plano = plano.map((c, i) =>
+      i === 0
+        ? {
+            ...c,
+            pontos: [
+              {
+                ...pontoVazio(),
+                titulo: "A",
+                prazo: "2026-12-31",
+                prazoRelativoMes: 1,
+              },
+              {
+                ...pontoVazio(),
+                titulo: "B",
+                prazo: "2027-01-15",
+                prazoRelativoMes: null,
+              },
+            ],
+          }
+        : c,
+    );
+    const novo = prazosPeloInicio(plano, "2027-01-10");
+    expect(novo[0]!.pontos.map((p) => p.prazo)).toEqual([
+      "2027-02-09",
+      "2027-01-15",
+    ]);
+    // Sem pontos relativos, o mesmo objeto (nada a redesenhar).
+    const vazio = planoInicial();
+    expect(prazosPeloInicio(vazio, "2027-01-10")).toBe(vazio);
+  });
+
+  it("plano para modelo: prazo vira o mês relativo, dentro da duração", () => {
+    let plano = planoInicial();
+    plano = adicionarCategoriaPropria(plano, "Idiomas").plano;
+    plano = plano.map((c, i) =>
+      i === 0
+        ? {
+            ...c,
+            pontos: [
+              { ...pontoVazio(), titulo: "Mês 1", prazo: "2026-12-20" },
+              { ...pontoVazio(), titulo: "Mês 2", prazo: "2027-01-31" },
+              { ...pontoVazio(), titulo: "Passado", prazo: "2026-10-01" },
+              { ...pontoVazio(), titulo: "Depois", prazo: "2027-08-01" },
+              {
+                ...pontoVazio(),
+                titulo: "Relativo",
+                prazo: "",
+                prazoRelativoMes: 2,
+              },
+            ],
+          }
+        : c.chavePadrao === null
+          ? { ...c, pontos: [{ ...pontoVazio(), titulo: "Inglês", prazo: "" }] }
+          : c,
+    );
+    const m = planoParaModelo(plano, "2026-12-01", 3);
+    expect(m.categorias[0]!.chave).toBe("habilidades_tecnicas");
+    expect(m.categorias[0]!.pontos.map((p) => p.prazoRelativoMes)).toEqual([
+      1, 2, 1, 3, 2,
+    ]);
+    const propria = m.categorias.find((c) => c.nome === "Idiomas")!;
+    expect(propria.chave).toBeUndefined();
+    // Sem prazo: o último mês.
+    expect(propria.pontos[0]!.prazoRelativoMes).toBe(3);
+    expect(propria.pontos[0]!.entregaveis[0]).toEqual({
+      titulo: "",
+      peso: 100,
+      pesoManual: false,
+    });
+    // Sem categorias vazias.
+    expect(m.categorias).toHaveLength(2);
   });
 });

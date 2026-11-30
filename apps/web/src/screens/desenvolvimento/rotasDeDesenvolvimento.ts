@@ -6,11 +6,15 @@
  * módulo.
  *
  *   #/desenvolvimento                               lista de PDIs
- *   #/desenvolvimento/modelos[?origem=empresa]      modelos de PDI
+ *   #/desenvolvimento/modelos[?origem=empresa][&colaborador] modelos de PDI
  *   #/desenvolvimento/modelos/novo                  novo modelo da empresa
- *   #/desenvolvimento/modelos/<id>                  página do modelo
+ *   #/desenvolvimento/modelos/<id>[?colaborador]    página do modelo
  *   #/desenvolvimento/modelos/<id>/editar           editar modelo da empresa
- *   #/desenvolvimento/pdis/novo[?colaborador&modelo] assistente Novo PDI
+ *   #/desenvolvimento/pdis/novo[?colaborador&modelo&anterior] assistente
+ *
+ * `colaborador` nos modelos: a galeria foi aberta pela ficha da pessoa e
+ * "Usar em um PDI" já leva a pessoa escolhida. `anterior`: o próximo PDI
+ * depois de um concluído (o rascunho só nasce ao avançar a etapa 1).
  *   #/desenvolvimento/pdis/<id>/rascunho            assistente com o rascunho
  *   #/desenvolvimento/pdis/<id>                     página do PDI
  */
@@ -19,14 +23,23 @@ export type OrigemDosModelos = "sistema" | "empresa";
 
 export type RotaDeDesenvolvimento =
   | { readonly tela: "lista" }
-  | { readonly tela: "modelos"; readonly origem: OrigemDosModelos }
+  | {
+      readonly tela: "modelos";
+      readonly origem: OrigemDosModelos;
+      readonly colaboradorId?: string;
+    }
   | { readonly tela: "novoModelo" }
-  | { readonly tela: "modelo"; readonly id: string }
+  | {
+      readonly tela: "modelo";
+      readonly id: string;
+      readonly colaboradorId?: string;
+    }
   | { readonly tela: "editarModelo"; readonly id: string }
   | {
       readonly tela: "novoPdi";
       readonly colaboradorId?: string;
       readonly modeloId?: string;
+      readonly anteriorId?: string;
     }
   | { readonly tela: "rascunho"; readonly id: string }
   | { readonly tela: "pdi"; readonly id: string };
@@ -62,15 +75,18 @@ export function rotaDeDesenvolvimentoDoFragmento(
   const query = new URLSearchParams(busca);
   if (p.length === 0) return ROTA_DA_LISTA_DE_PDIS;
   if (p[0] === "modelos") {
+    const pessoa = query.get("colaborador");
+    const comPessoa = pessoa ? { colaboradorId: pessoa } : {};
     if (p.length === 1)
       return {
         tela: "modelos",
         origem: query.get("origem") === "empresa" ? "empresa" : "sistema",
+        ...comPessoa,
       };
     if (p.length === 2)
       return p[1] === "novo"
         ? { tela: "novoModelo" }
-        : { tela: "modelo", id: p[1]! };
+        : { tela: "modelo", id: p[1]!, ...comPessoa };
     if (p.length === 3 && p[2] === "editar" && p[1] !== "novo")
       return { tela: "editarModelo", id: p[1]! };
     return null;
@@ -79,10 +95,12 @@ export function rotaDeDesenvolvimentoDoFragmento(
     if (p.length === 2 && p[1] === "novo") {
       const colaboradorId = query.get("colaborador");
       const modeloId = query.get("modelo");
+      const anteriorId = query.get("anterior");
       return {
         tela: "novoPdi",
         ...(colaboradorId ? { colaboradorId } : {}),
         ...(modeloId ? { modeloId } : {}),
+        ...(anteriorId ? { anteriorId } : {}),
       };
     }
     if (p.length === 2) return { tela: "pdi", id: p[1]! };
@@ -102,20 +120,26 @@ export function fragmentoDaRotaDeDesenvolvimento(
   switch (rota.tela) {
     case "lista":
       return PREFIXO;
-    case "modelos":
-      return rota.origem === "empresa"
-        ? `${PREFIXO}/modelos?origem=empresa`
-        : `${PREFIXO}/modelos`;
+    case "modelos": {
+      const q = new URLSearchParams();
+      if (rota.origem === "empresa") q.set("origem", "empresa");
+      if (rota.colaboradorId) q.set("colaborador", rota.colaboradorId);
+      const qs = q.toString();
+      return `${PREFIXO}/modelos${qs ? `?${qs}` : ""}`;
+    }
     case "novoModelo":
       return `${PREFIXO}/modelos/novo`;
     case "modelo":
-      return `${PREFIXO}/modelos/${enc(rota.id)}`;
+      return `${PREFIXO}/modelos/${enc(rota.id)}${
+        rota.colaboradorId ? `?colaborador=${enc(rota.colaboradorId)}` : ""
+      }`;
     case "editarModelo":
       return `${PREFIXO}/modelos/${enc(rota.id)}/editar`;
     case "novoPdi": {
       const q = new URLSearchParams();
       if (rota.colaboradorId) q.set("colaborador", rota.colaboradorId);
       if (rota.modeloId) q.set("modelo", rota.modeloId);
+      if (rota.anteriorId) q.set("anterior", rota.anteriorId);
       const qs = q.toString();
       return `${PREFIXO}/pdis/novo${qs ? `?${qs}` : ""}`;
     }

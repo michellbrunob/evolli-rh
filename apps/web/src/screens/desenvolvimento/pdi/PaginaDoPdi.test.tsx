@@ -16,7 +16,13 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ErroDoPdi, type PdiDetalhe } from "../../../api/pdiClient";
-import { conversa, detalhe, HOJE, PDI_ID } from "./dadosDeTesteDoPdi";
+import {
+  COLABORADOR_ID,
+  conversa,
+  detalhe,
+  HOJE,
+  PDI_ID,
+} from "./dadosDeTesteDoPdi";
 import { PaginaDoPdi } from "./PaginaDoPdi";
 import type { ServicoDoPdi } from "./servicoDoPdi";
 
@@ -43,7 +49,6 @@ function servico(
       detalhe({
         estado: "concluido",
         acoes: ["arquivar"],
-        proximoPdiCriadoId: "novo-1",
       }),
     ),
     cancelarPdi: vi.fn(async () =>
@@ -154,6 +159,7 @@ function montar(
     onAbrirPdi: vi.fn(),
     onAbrirRascunho: vi.fn(),
     onAbrirFicha: vi.fn(),
+    onCriarProximo: vi.fn(),
   };
   render(
     <PaginaDoPdi
@@ -266,6 +272,48 @@ describe("PaginaDoPdi — cabeçalho e plano", () => {
     );
     expect(await screen.findByText("Siga assim")).toBeInTheDocument();
     expect(campo).toHaveValue("");
+    // P1-07: o foco fica na caixa para o próximo comentário.
+    expect(campo).toHaveFocus();
+    expect(campo).not.toBeDisabled();
+  });
+
+  it("comentário: botão de anexo leva ao anexo do ponto do entregável", async () => {
+    montar();
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Abrir os detalhes de Concluir o treinamento",
+      }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Anexar ao ponto de Concluir o treinamento",
+      }),
+    );
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      /Ferramentas do dia a dia/,
+    );
+  });
+
+  it("entregável pendente depois de ajuste diz quando foi pedido (P1-14)", async () => {
+    const base = detalhe();
+    const comAjuste = {
+      ...base,
+      categorias: base.categorias.map((c) => ({
+        ...c,
+        pontos: c.pontos.map((pt) => ({
+          ...pt,
+          entregaveis: pt.entregaveis.map((e) =>
+            e.estado === "pendente"
+              ? { ...e, ajustePedidoEm: "2026-11-27T15:00:00.000Z" }
+              : e,
+          ),
+        })),
+      })),
+    };
+    montar(servico(comAjuste));
+    expect(
+      (await screen.findAllByText("Ajuste pedido em 27/11")).length,
+    ).toBeGreaterThan(0);
   });
 
   it("pedir ajuste exige o texto e volta o entregável a pendente", async () => {
@@ -771,6 +819,11 @@ describe("PaginaDoPdi — transições", () => {
     expect(
       within(janela).getByText("Diga o motivo da pausa."),
     ).toBeInTheDocument();
+    // P1-05: o erro fica sob o Motivo, ligado a ele, e o foco vai ao campo.
+    const motivo = within(janela).getByLabelText("Motivo");
+    expect(motivo).toHaveFocus();
+    expect(motivo).toHaveAttribute("aria-invalid", "true");
+    expect(motivo).toHaveAccessibleDescription("Diga o motivo da pausa.");
     fireEvent.change(within(janela).getByLabelText("Motivo"), {
       target: { value: "Licença" },
     });
@@ -802,7 +855,7 @@ describe("PaginaDoPdi — transições", () => {
     );
     expect(
       within(janela).getByText(
-        /Ferramentas do dia a dia, Rotina da área vão para um rascunho novo/,
+        /Ferramentas do dia a dia, Rotina da área vão para o próximo PDI/,
       ),
     ).toBeInTheDocument();
     await act(async () =>
@@ -810,15 +863,16 @@ describe("PaginaDoPdi — transições", () => {
         within(janela).getByRole("button", { name: "Concluir PDI" }),
       ),
     );
+    // P1-11: concluir não cria rascunho; o assistente do próximo abre.
     expect(s.concluirPdi).toHaveBeenCalledWith(PDI_ID, {
       resultados: [
         { pontoId: "ponto-1", resultado: "parcial" },
         { pontoId: "ponto-2", resultado: "nao_atingido" },
       ],
       aprendizados: null,
-      criarProximo: true,
     });
-    expect(cb.onAbrirRascunho).toHaveBeenCalledWith("novo-1");
+    expect(cb.onCriarProximo).toHaveBeenCalledWith(PDI_ID, COLABORADOR_ID);
+    expect(cb.onAbrirRascunho).not.toHaveBeenCalled();
   });
 
   it("cancelar e arquivar", async () => {
@@ -900,7 +954,7 @@ describe("PaginaDoPdi — transições", () => {
           estado: "pausado",
           pausa: {
             motivo: "Licença",
-            retomadaPrevista: null,
+            retomadaPrevista: "2026-12-20",
             pausadoEm: "2026-11-25T12:00:00.000Z",
           },
           acoes: [
@@ -909,6 +963,7 @@ describe("PaginaDoPdi — transições", () => {
             "cancelar",
             "editar_dados",
             "editar_plano",
+            "conversar",
             "comentar",
             "anexar",
           ],
@@ -917,6 +972,16 @@ describe("PaginaDoPdi — transições", () => {
     );
     expect(
       await screen.findByText(/Pausado em 25\/11\/2026: Licença/),
+    ).toBeInTheDocument();
+    // P1-08: indicador da retomada, aviso com "Retomar PDI" e conversa segue.
+    expect(screen.getByText("Retomada prevista")).toBeInTheDocument();
+    expect(screen.getAllByText("20/12/2026").length).toBeGreaterThan(0);
+    const faixa = screen.getByRole("status");
+    expect(
+      within(faixa).getByRole("button", { name: "Retomar PDI" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Registrar conversa/ }),
     ).toBeInTheDocument();
     await abrirMenu("Mais ações");
     expect(screen.queryByRole("menuitem", { name: /Pausar PDI/ })).toBeNull();
@@ -929,5 +994,27 @@ describe("PaginaDoPdi — transições", () => {
       ),
     );
     expect(s.retomarPdi).toHaveBeenCalledWith(PDI_ID);
+  });
+
+  it("menus com uma linha de descrição; o nome do item é o título (P1-15)", async () => {
+    montar();
+    const menu = await abrirMenu("Mais ações");
+    const pausar = within(menu).getByRole("menuitem", { name: "Pausar PDI" });
+    expect(pausar).toHaveAccessibleDescription(
+      "Prazos e lembretes param; dá para retomar.",
+    );
+    fireEvent.keyDown(menu, { key: "Escape" });
+    const conversa = await abrirMenu(/Registrar conversa/);
+    expect(
+      within(conversa).getByRole("menuitem", { name: "Agendar conversa" }),
+    ).toHaveAccessibleDescription("Marca uma data fora da cadência.");
+  });
+
+  it("indicador do período por inteiro, sem corte (P1-16)", async () => {
+    montar();
+    const periodo = await screen.findByText("10/11/2026 a 09/02/2027");
+    expect(periodo.closest(".pdi-indicador")).toBe(
+      periodo.closest(".pdi-indicadores")!.lastElementChild,
+    );
   });
 });

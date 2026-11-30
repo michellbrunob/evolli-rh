@@ -21,28 +21,10 @@ function montar(dados: ReturnType<typeof pdisDaFicha> | Error) {
   const carregar = vi.fn(() =>
     dados instanceof Error ? Promise.reject(dados) : Promise.resolve(dados),
   );
-  const carregarModelos = vi.fn(async () => [
-    {
-      id: "modelo-1",
-      origem: "sistema" as const,
-      nome: "Integração em novo cargo",
-      descricao: null,
-      foco: "novo_no_cargo" as const,
-      publico: null,
-      duracaoMeses: 3,
-      cadencia: "mensal" as const,
-      pontos: 4,
-      entregaveis: 10,
-      categorias: 3,
-      usos: 0,
-      editavel: false,
-    },
-  ]);
   render(
     <AbaDesenvolvimento
       colaboradorId={COLABORADOR_ID}
       carregar={carregar}
-      carregarModelos={carregarModelos}
       navegar={navegar}
       hoje={HOJE}
     />,
@@ -66,19 +48,12 @@ describe("AbaDesenvolvimento (T218)", () => {
     expect(navegar).toHaveBeenLastCalledWith(
       `#/desenvolvimento/pdis/novo?colaborador=${COLABORADOR_ID}`,
     );
+    // "Usar um modelo" abre a galeria de modelos já com a pessoa (P1-15).
     fireEvent.click(screen.getByRole("button", { name: /Usar um modelo/ }));
-    const janela = await screen.findByRole("dialog", {
-      name: "Escolher modelo",
-    });
-    fireEvent.click(
-      await within(janela).findByRole("radio", {
-        name: /Integração em novo cargo/,
-      }),
-    );
-    fireEvent.click(within(janela).getByRole("button", { name: "Usar este" }));
     expect(navegar).toHaveBeenLastCalledWith(
-      `#/desenvolvimento/pdis/novo?colaborador=${COLABORADOR_ID}&modelo=modelo-1`,
+      `#/desenvolvimento/modelos?colaborador=${COLABORADOR_ID}`,
     );
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("já teve: diz quando o último terminou e mostra o histórico", async () => {
@@ -134,6 +109,7 @@ describe("AbaDesenvolvimento (T218)", () => {
             titulo: null,
             inicio: null,
             fim: null,
+            modeloOrigem: null,
           }),
           resumo({
             id: "a-1",
@@ -147,6 +123,9 @@ describe("AbaDesenvolvimento (T218)", () => {
     const linhas = within(await screen.findByRole("table")).getAllByRole("row");
     expect(within(linhas[1]!).getByText("PDI sem título")).toBeInTheDocument();
     expect(within(linhas[1]!).getByText("Rascunho")).toBeInTheDocument();
+    // Rascunho: a origem no subtítulo e quantos pontos já tem (P1-15).
+    expect(within(linhas[1]!).getByText(/do zero/)).toBeInTheDocument();
+    expect(within(linhas[1]!).getByText("2 pontos")).toBeInTheDocument();
     expect(
       within(linhas[2]!).getByText("Arquivado em 25/11/2026"),
     ).toBeInTheDocument();
@@ -208,6 +187,10 @@ describe("AbaDesenvolvimento (T218)", () => {
     expect(within(resumoCat).getByText("venceu 20/11")).toBeInTheDocument();
     expect(within(resumoCat).getByText("até 20/12")).toBeInTheDocument();
     expect(within(resumoCat).getAllByRole("progressbar")).toHaveLength(2);
+    // Cada categoria com o seu ícone (P1-15).
+    expect(
+      resumoCat.querySelectorAll(".pdi-categorias__item .pdi-cat__icone"),
+    ).toHaveLength(2);
     // Com atual, não oferece criar outro.
     expect(screen.queryByRole("button", { name: /Do zero/ })).toBeNull();
   });

@@ -12,11 +12,9 @@
  * caminho para criar. Sem permissão de criar (`podeCriar`), também não.
  */
 import { useCallback, useEffect, useId, useState } from "react";
-import { listarModelosDePdi } from "../../../../api/modelosDePdiClient";
 import {
   pdisDoColaborador,
   type PdisDoColaborador,
-  type ResumoDoModelo,
   type ResumoDaCategoria,
   type ResumoDoPdi,
 } from "../../../../api/pdiClient";
@@ -40,6 +38,7 @@ import {
   enderecoDoItem,
   enderecoDoNovoPdi,
   enderecoDoPdi,
+  enderecoDosModelos,
   irPara,
 } from "../../../desenvolvimento/pdi/enderecosDoPdi";
 import {
@@ -51,7 +50,7 @@ import {
   ROTULO_DO_FOCO,
 } from "../../../desenvolvimento/pdi/regrasDoPdi";
 import { diaCivilDeHoje } from "../../../../format/data";
-import { EscolherModelo } from "../../../desenvolvimento/pdi/AssistenteDoPdi";
+import { IconeDaCategoria } from "../../../desenvolvimento/pdi/EditorDoPlano";
 import "../../../desenvolvimento/pdi/Pdi.css";
 
 type Falha = "sem-acesso" | "erro";
@@ -59,30 +58,17 @@ type Falha = "sem-acesso" | "erro";
 export function AbaDesenvolvimento({
   colaboradorId,
   carregar = pdisDoColaborador,
-  carregarModelos = listarModelosDePdi,
   navegar = irPara,
   hoje = diaCivilDeHoje(),
 }: {
   readonly colaboradorId: string;
   readonly carregar?: (colaboradorId: string) => Promise<PdisDoColaborador>;
-  readonly carregarModelos?: () => Promise<ResumoDoModelo[]>;
   readonly navegar?: (endereco: string) => void;
   readonly hoje?: string;
 }) {
   const [dados, setDados] = useState<PdisDoColaborador | null>(null);
   const [falha, setFalha] = useState<Falha | null>(null);
   const [versao, setVersao] = useState(0);
-  const [escolhendo, setEscolhendo] = useState(false);
-  const [modelos, setModelos] = useState<ResumoDoModelo[] | null>(null);
-
-  /** "Usar um modelo": escolhe aqui e abre o assistente já com a pessoa. */
-  const abrirModelos = () => {
-    setEscolhendo(true);
-    if (modelos === null)
-      carregarModelos()
-        .then(setModelos)
-        .catch(() => setModelos([]));
-  };
 
   useEffect(() => {
     let vivo = true;
@@ -145,19 +131,10 @@ export function AbaDesenvolvimento({
           podeCriar={dados.podeCriar && ativo}
           ultimoTerminoEm={dados.ultimoTerminoEm}
           onDoZero={() => navegar(enderecoDoNovoPdi({ colaboradorId }))}
-          onModelo={abrirModelos}
+          // A galeria de modelos, com a pessoa já escolhida.
+          onModelo={() => navegar(enderecoDosModelos(colaboradorId))}
         />
       )}
-      <EscolherModelo
-        aberto={escolhendo}
-        modelos={modelos ?? []}
-        atual={null}
-        onFechar={() => setEscolhendo(false)}
-        onEscolher={(modeloId) => {
-          setEscolhendo(false);
-          navegar(enderecoDoNovoPdi({ colaboradorId, modeloId }));
-        }}
-      />
       {dados.historico.length > 0 ? (
         <HistoricoDePdis
           nome={nome}
@@ -401,6 +378,7 @@ function ResumoPorCategoria({
       <ul className="pdi-categorias">
         {categorias.map((c) => (
           <li key={c.id} className="pdi-categorias__item">
+            <IconeDaCategoria chave={c.chave} />
             <span className="pdi-categorias__nome">
               <span className="pdi-categorias__titulo">{c.nome}</span>
               <span className="pdi-categorias__apoio">
@@ -444,7 +422,11 @@ function resultadoDoItem(pdi: ResumoDoPdi): {
       principal: `Arquivado em ${dataCompleta(diaDoInstante(pdi.arquivadoEm))}`,
       apoio: null,
     };
-  if (pdi.estado === "rascunho") return { principal: "—", apoio: null };
+  if (pdi.estado === "rascunho")
+    return {
+      principal: "—",
+      apoio: pdi.pontos > 0 ? plural(pdi.pontos, "ponto", "pontos") : null,
+    };
   return {
     principal: `${pdi.progresso}% · ${pdi.entregaveis.concluidos} de ${plural(pdi.entregaveis.total, "entregável", "entregáveis")}`,
     apoio: plural(pdi.pontos, "ponto", "pontos"),
@@ -494,7 +476,11 @@ function HistoricoDePdis({
             const r = resultadoDoItem(pdi);
             const apoio = [
               pdi.foco ? ROTULO_DO_FOCO[pdi.foco] : null,
-              pdi.modeloOrigem ? `modelo ${pdi.modeloOrigem.nome}` : null,
+              pdi.modeloOrigem
+                ? `modelo ${pdi.modeloOrigem.nome}`
+                : pdi.estado === "rascunho"
+                  ? "do zero"
+                  : null,
             ]
               .filter(Boolean)
               .join(" · ");

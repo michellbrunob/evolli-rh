@@ -3,8 +3,9 @@
  * pela página: anel e barra de progresso, avatar com iniciais, selo do
  * estado e o dado rotulado. Cores e medidas só pelos tokens (`Pdi.css`).
  */
-import type { ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 import { StatusBadge } from "../../../components/StatusBadge";
+import { DropdownMenuItem } from "../../../ui/DropdownMenu";
 import type { EstadoPdi } from "../../../api/pdiClient";
 import { iniciais, ROTULO_DO_ESTADO, VARIANTE_DO_ESTADO } from "./regrasDoPdi";
 import "./Pdi.css";
@@ -147,5 +148,34 @@ export function Dado({
         {apoio ? <span className="pdi-dado__apoio">{apoio}</span> : null}
       </dd>
     </div>
+  );
+}
+
+/**
+ * P1-15 — item de menu com uma linha de descrição. O nome acessível é só o
+ * título; a descrição vai por `aria-describedby`.
+ */
+export function ItemDoMenu({
+  titulo,
+  descricao,
+  ...props
+}: Omit<ComponentProps<typeof DropdownMenuItem>, "children"> & {
+  readonly titulo: string;
+  readonly descricao: string;
+}) {
+  const id = useId();
+  return (
+    <DropdownMenuItem
+      {...props}
+      aria-labelledby={`${id}-t`}
+      aria-describedby={`${id}-d`}
+    >
+      <span className="pdi-menu-item">
+        <span id={`${id}-t`}>{titulo}</span>
+        <span id={`${id}-d`} className="pdi-menu-item__descricao">
+          {descricao}
+        </span>
+      </span>
+    </DropdownMenuItem>
   );
 }

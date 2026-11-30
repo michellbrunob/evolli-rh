@@ -38,6 +38,7 @@ export type AcaoPdi =
   | "editar_dados"
   | "editar_plano"
   | "conduzir"
+  | "conversar"
   | "comentar"
   | "anexar";
 
@@ -154,9 +155,79 @@ export function queryDaListaDePdis(q: ListarPdisQuery): string {
   return p.toString();
 }
 
-export function listarPdis(q: ListarPdisQuery = {}): Promise<ListaDePdisApi> {
+export async function listarPdis(
+  q: ListarPdisQuery = {},
+): Promise<ListaDePdisApi> {
   const qs = queryDaListaDePdis(q);
-  return pedir(`/pdis${qs ? `?${qs}` : ""}`, "GET");
+  return normalizarListaDePdis(
+    await pedir(`/pdis${qs ? `?${qs}` : ""}`, "GET"),
+  );
+}
+
+const ENTREGAVEIS_ZERADOS = {
+  total: 0,
+  concluidos: 0,
+  paraConferir: 0,
+  pendentes: 0,
+  naoEntregues: 0,
+};
+const ALERTAS_ZERADOS = {
+  pontoVencido: false,
+  pontosVencidos: 0,
+  semAcompanhamento: false,
+  prazoVencido: false,
+  semPontos: false,
+};
+const INDICADORES_ZERADOS: IndicadoresDosPdis = {
+  emAndamento: 0,
+  ativos: 0,
+  percentualDoTime: 0,
+  progressoMedio: 0,
+  pontosVencidos: 0,
+  semAcompanhamento: 0,
+};
+
+/**
+ * P1-01 — a resposta de uma API mais antiga (sem `acoes`, `podeCriar`,
+ * indicadores...) não pode derrubar a tela: o que faltar vira o valor neutro
+ * (sem ação, sem criar, zero).
+ */
+export function normalizarListaDePdis(
+  bruto: Partial<ListaDePdisApi> | null | undefined,
+): ListaDePdisApi {
+  const b = bruto ?? {};
+  const itens = Array.isArray(b.itens) ? b.itens : [];
+  return {
+    itens: itens.map((i) => {
+      const item = (i ?? {}) as Partial<ItemDaListaDePdis>;
+      return {
+        ...(item as ItemDaListaDePdis),
+        arquivado: item.arquivado ?? false,
+        progresso: item.progresso ?? 0,
+        pontos: item.pontos ?? 0,
+        colaborador: item.colaborador ?? { id: "", nome: "" },
+        entregaveis: { ...ENTREGAVEIS_ZERADOS, ...item.entregaveis },
+        conversas: item.conversas ?? { total: 0, realizadas: 0 },
+        alertas: { ...ALERTAS_ZERADOS, ...item.alertas },
+        acoes: Array.isArray(item.acoes) ? item.acoes : [],
+      };
+    }),
+    pagina: b.pagina ?? 1,
+    tamanhoPagina: b.tamanhoPagina ?? itens.length,
+    total: b.total ?? itens.length,
+    contagens: {
+      todos: 0,
+      rascunho: 0,
+      em_andamento: 0,
+      pausado: 0,
+      concluido: 0,
+      cancelado: 0,
+      arquivado: 0,
+      ...b.contagens,
+    } as ContagensDosPdis,
+    indicadores: { ...INDICADORES_ZERADOS, ...b.indicadores },
+    podeCriar: b.podeCriar ?? false,
+  };
 }
 
 const id = encodeURIComponent;

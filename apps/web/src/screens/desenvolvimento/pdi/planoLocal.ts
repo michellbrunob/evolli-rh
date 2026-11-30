@@ -8,7 +8,13 @@
  */
 import type { CategoriaDoPdi, PlanoEntrada } from "../../../api/pdiClient";
 import { plural } from "../../../format/plural";
-import { CATEGORIAS_PADRAO, dividirIgualmente, LIMITES } from "./regrasDoPdi";
+import {
+  CATEGORIAS_PADRAO,
+  dividirIgualmente,
+  duracaoDoIntervalo,
+  LIMITES,
+  prazoRelativo,
+} from "./regrasDoPdi";
 
 export interface EntregavelLocal {
   readonly chave: string;
@@ -234,5 +240,75 @@ export function planoLocalParaEntrada(plano: PlanoLocal): PlanoEntrada {
         })),
       })),
     })),
+  };
+}
+
+/**
+ * O início mudou na etapa 3: os prazos relativos (vindos de modelo) seguem
+ * o novo início na hora, como o servidor fará ao gravar. Os escolhidos à mão
+ * ficam como estão. Sem prazo relativo, devolve o mesmo plano.
+ */
+export function prazosPeloInicio(
+  plano: CategoriaLocal[],
+  inicio: string,
+): CategoriaLocal[] {
+  if (!plano.some((c) => c.pontos.some((p) => p.prazoRelativoMes)))
+    return plano;
+  return plano.map((c) => ({
+    ...c,
+    pontos: c.pontos.map((p) =>
+      p.prazoRelativoMes
+        ? { ...p, prazo: prazoRelativo(inicio, p.prazoRelativoMes) }
+        : p,
+    ),
+  }));
+}
+
+/** O plano no formato do modelo de PDI (`POST /pdi-modelos`). */
+export interface PlanoDoModelo {
+  categorias: {
+    chave?: string;
+    nome?: string;
+    pontos: {
+      titulo: string;
+      descricao: string | null;
+      prazoRelativoMes: number;
+      entregaveis: { titulo: string; peso: number; pesoManual: boolean }[];
+    }[];
+  }[];
+}
+
+/**
+ * "Salvar como modelo" (revisão): cada prazo vira "até o Nº mês" contado do
+ * início (dentro de 1..duração); sem prazo, o último mês. Só as categorias
+ * com pontos.
+ */
+export function planoParaModelo(
+  plano: PlanoLocal,
+  inicio: string,
+  duracaoMeses: number,
+): PlanoDoModelo {
+  const mesDo = (p: PontoLocal): number => {
+    if (p.prazoRelativoMes) return Math.min(p.prazoRelativoMes, duracaoMeses);
+    if (!p.prazo) return duracaoMeses;
+    if (p.prazo <= inicio) return 1;
+    return Math.min(duracaoDoIntervalo(inicio, p.prazo), duracaoMeses);
+  };
+  return {
+    categorias: plano
+      .filter((c) => c.pontos.length > 0)
+      .map((c) => ({
+        ...(c.chavePadrao ? { chave: c.chavePadrao } : { nome: c.nome }),
+        pontos: c.pontos.map((p) => ({
+          titulo: p.titulo.trim(),
+          descricao: p.descricao.trim() ? p.descricao.trim() : null,
+          prazoRelativoMes: mesDo(p),
+          entregaveis: p.entregaveis.map((e) => ({
+            titulo: e.titulo.trim(),
+            peso: e.peso,
+            pesoManual: e.pesoManual,
+          })),
+        })),
+      })),
   };
 }

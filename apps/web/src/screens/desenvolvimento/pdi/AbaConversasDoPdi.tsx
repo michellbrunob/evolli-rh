@@ -87,7 +87,7 @@ const VARIANTE_DA_SITUACAO = {
 
 export function AbaConversasDoPdi(props: AbaConversasProps) {
   const { pdi, hoje, formulario, onFormulario } = props;
-  const conduz = pdi.acoes.includes("conduzir");
+  const conduz = pdi.acoes.includes("conversar");
   const proxima = pdi.proximaConversa
     ? (pdi.conversas.find((c) => c.id === pdi.proximaConversa!.id) ?? null)
     : null;
@@ -207,7 +207,7 @@ function CartaoDaProxima({
   const [alterando, setAlterando] = useState(false);
   const [data, setData] = useState(conversa.data);
   const [ocupado, setOcupado] = useState(false);
-  const conduz = pdi.acoes.includes("conduzir");
+  const conduz = pdi.acoes.includes("conversar");
 
   const salvarData = async () => {
     if (!data) return;
@@ -697,20 +697,41 @@ function FormularioEmLinha({
             </div>
           ) : (
             <fieldset className="pdi-por-ponto">
-              <legend className="pdi-rotulo">Pontos conversados</legend>
+              <legend className="pdi-por-ponto__legenda">
+                <span className="pdi-rotulo">Pontos conversados</span>
+                <span className="pdi-por-ponto__contagem">
+                  {Object.keys(itens).length} de {pontos.length}{" "}
+                  {Object.keys(itens).length === 1 ? "escolhido" : "escolhidos"}
+                </span>
+              </legend>
+              {/* P1-15: a escolha dos pontos em duas colunas. */}
+              <div className="pdi-por-ponto__escolha">
+                {pontos.map((p) => (
+                  <label key={p.id} className="pdi-caixa pdi-por-ponto__opcao">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(itens[p.id])}
+                      onChange={() => alternarPonto(p.id)}
+                    />
+                    <span className="pdi-numero">{p.numero}</span>
+                    {p.titulo}
+                  </label>
+                ))}
+              </div>
               {pontos.map((p) => {
                 const item = itens[p.id];
+                if (!item) return null;
                 return (
-                  <div key={p.id} className="pdi-por-ponto__item">
-                    <label className="pdi-caixa">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(item)}
-                        onChange={() => alternarPonto(p.id)}
-                      />
+                  <div
+                    key={p.id}
+                    className="pdi-por-ponto__item"
+                    role="group"
+                    aria-label={`Ponto ${p.numero}: ${p.titulo}`}
+                  >
+                    <p className="pdi-por-ponto__titulo">
                       <span className="pdi-numero">{p.numero}</span>
                       {p.titulo}
-                    </label>
+                    </p>
                     {item ? (
                       <div className="pdi-por-ponto__campos">
                         <div className="pdi-campo-grupo pdi-campo-grupo--curto">

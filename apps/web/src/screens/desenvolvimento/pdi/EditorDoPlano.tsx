@@ -9,7 +9,7 @@
  * O número do ponto é global (na ordem das categorias e dos pontos);
  * as setas mudam a ordem dentro da categoria.
  */
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../../components/Button";
 import { plural } from "../../../format/plural";
 import {
@@ -46,6 +46,7 @@ import {
   type PontoLocal,
 } from "./planoLocal";
 import { dataCompleta, LIMITES, rebalancearPesos } from "./regrasDoPdi";
+import { AJUDA_DA_CATEGORIA } from "../regrasDeDesenvolvimento";
 import { EditorDeTexto, TextoFormatado } from "./TextoFormatado";
 
 const ICONE_DA_CATEGORIA: Readonly<Record<string, () => ReactNode>> = {
@@ -85,15 +86,11 @@ export function EditorDoPlano({
   readonly aviso?: ReactNode;
   readonly somenteLeitura?: boolean;
 }) {
-  const [abertas, setAbertas] = useState<ReadonlySet<string>>(
-    () =>
-      new Set(
-        plano
-          .filter((c) => c.pontos.length > 0)
-          .slice(0, 1)
-          .map((c) => c.chave),
-      ),
-  );
+  // A primeira categoria com pontos fica aberta; sem nenhum, a primeira.
+  const [abertas, setAbertas] = useState<ReadonlySet<string>>(() => {
+    const primeira = plano.find((c) => c.pontos.length > 0) ?? plano[0];
+    return new Set(primeira ? [primeira.chave] : []);
+  });
   const [edicao, setEdicao] = useState<Edicao>(null);
   const [novaCategoria, setNovaCategoria] = useState<string | null>(null);
   const [erroCategoria, setErroCategoria] = useState<string | null>(null);
@@ -190,6 +187,12 @@ export function EditorDoPlano({
               ) : null}
             </h3>
             <div id={idCorpo} className="pdi-cat__corpo" hidden={!aberta}>
+              {c.chavePadrao && AJUDA_DA_CATEGORIA[c.chavePadrao] ? (
+                <p className="pdi-cat__dica">
+                  <IconeInformacao tamanho={14} />
+                  {AJUDA_DA_CATEGORIA[c.chavePadrao]}
+                </p>
+              ) : null}
               {c.pontos.map((p, i) =>
                 edicao?.categoria === c.chave && edicao.ponto === p.chave ? (
                   <EditorDoPonto
@@ -434,6 +437,16 @@ export function EditorDoPonto({
   const erros: ErrosDoPonto = tentou ? conferirPonto(ponto) : {};
   const manual = ponto.entregaveis.some((e) => e.pesoManual);
   const total = ponto.entregaveis.reduce((t, e) => t + e.peso, 0);
+  const grupoRef = useRef<HTMLDivElement | null>(null);
+  const focarEntregavel = useRef<string | null>(null);
+  useEffect(() => {
+    const chave = focarEntregavel.current;
+    if (!chave) return;
+    focarEntregavel.current = null;
+    grupoRef.current
+      ?.querySelector<HTMLInputElement>(`[data-entregavel="${chave}"]`)
+      ?.focus();
+  }, [ponto.entregaveis]);
 
   const mudar = (parcial: Partial<PontoLocal>) =>
     setPonto((p) => ({ ...p, ...parcial }));
@@ -450,6 +463,7 @@ export function EditorDoPonto({
 
   return (
     <div
+      ref={grupoRef}
       className="pdi-editor-ponto"
       role="group"
       aria-labelledby={`${id}-titulo-grupo`}
@@ -558,6 +572,7 @@ export function EditorDoPonto({
               <div className="pdi-campo-grupo pdi-campo-grupo--largo">
                 <input
                   className="pdi-campo"
+                  data-entregavel={e.chave}
                   value={e.titulo}
                   maxLength={LIMITES.tituloEntregavel}
                   placeholder="Ex.: Certificado de conclusão"
@@ -623,11 +638,12 @@ export function EditorDoPonto({
               <button
                 type="button"
                 className="pdi-link"
-                onClick={() =>
-                  mudarEntregaveis(
-                    redividir([...ponto.entregaveis, entregavelVazio()]),
-                  )
-                }
+                onClick={() => {
+                  const novo = entregavelVazio();
+                  // O foco vai para o campo do entregável novo (P1-06).
+                  focarEntregavel.current = novo.chave;
+                  mudarEntregaveis(redividir([...ponto.entregaveis, novo]));
+                }}
               >
                 <IconeMais tamanho={14} />
                 Adicionar entregável

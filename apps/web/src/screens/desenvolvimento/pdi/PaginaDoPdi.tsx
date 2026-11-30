@@ -27,7 +27,6 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../../ui/DropdownMenu";
@@ -57,7 +56,7 @@ import {
 } from "./AbaConversasDoPdi";
 import { AbaHistoricoDoPdi } from "./AbaHistoricoDoPdi";
 import { AbaPlanoDoPdi } from "./AbaPlanoDoPdi";
-import { AnelDeProgresso, SeloDoEstado } from "./componentesDoPdi";
+import { AnelDeProgresso, ItemDoMenu, SeloDoEstado } from "./componentesDoPdi";
 import { EditorDoPlano } from "./EditorDoPlano";
 import {
   JanelaDeCancelar,
@@ -112,6 +111,11 @@ export interface PaginaDoPdiProps {
   readonly rotuloVoltar?: string;
   readonly onAbrirPdi: (pdiId: string) => void;
   readonly onAbrirRascunho: (pdiId: string) => void;
+  /**
+   * Concluído com "criar o próximo": abre o assistente do próximo PDI (o
+   * rascunho só nasce ao avançar a etapa 1, sem órfão ao desistir).
+   */
+  readonly onCriarProximo?: (anteriorId: string, colaboradorId: string) => void;
   readonly onAbrirFicha?: (colaboradorId: string) => void;
   readonly abaInicial?: AbaDoPdi;
   readonly servico?: ServicoDoPdi;
@@ -125,6 +129,7 @@ export function PaginaDoPdi({
   rotuloVoltar = "PDIs",
   onAbrirPdi,
   onAbrirRascunho,
+  onCriarProximo,
   onAbrirFicha,
   abaInicial = "plano",
   servico = servicoDoPdiDoServidor,
@@ -397,21 +402,29 @@ export function PaginaDoPdi({
               : "—",
             icone: <IconeDocumento tamanho={16} />,
           },
-          pdi.estado === "cancelado" && pdi.cancelamento
+          pdi.estado === "pausado" && pdi.pausa
             ? {
-                rotulo: "Cancelado em",
-                valor: dataCompleta(
-                  diaDoInstante(pdi.cancelamento.canceladoEm),
-                ),
-                icone: <IconeDesativar tamanho={16} />,
+                rotulo: "Retomada prevista",
+                valor: pdi.pausa.retomadaPrevista
+                  ? dataCompleta(pdi.pausa.retomadaPrevista)
+                  : "Sem data",
+                icone: <IconeRepetir tamanho={16} />,
               }
-            : {
-                rotulo: "Próxima conversa",
-                valor: pdi.proximaConversa
-                  ? `${diaEMes(pdi.proximaConversa.data)} com ${primeiroNome(pdi.colaborador.nome)}`
-                  : "—",
-                icone: <IconeCalendario tamanho={16} />,
-              },
+            : pdi.estado === "cancelado" && pdi.cancelamento
+              ? {
+                  rotulo: "Cancelado em",
+                  valor: dataCompleta(
+                    diaDoInstante(pdi.cancelamento.canceladoEm),
+                  ),
+                  icone: <IconeDesativar tamanho={16} />,
+                }
+              : {
+                  rotulo: "Próxima conversa",
+                  valor: pdi.proximaConversa
+                    ? `${diaEMes(pdi.proximaConversa.data)} com ${primeiroNome(pdi.colaborador.nome)}`
+                    : "—",
+                  icone: <IconeCalendario tamanho={16} />,
+                },
           {
             rotulo: "Período",
             valor: pdi.inicio
@@ -428,7 +441,7 @@ export function PaginaDoPdi({
       : pdi.estado === "cancelado" && pdi.cancelamento
         ? `${pdi.cancelamento.porDesligamento ? "Cancelado no desligamento da pessoa" : "Cancelado"} em ${dataCompleta(diaDoInstante(pdi.cancelamento.canceladoEm))}${pdi.cancelamento.canceladoPor ? ` por ${pdi.cancelamento.canceladoPor}` : ""}.${pdi.cancelamento.motivo && !pdi.cancelamento.porDesligamento ? ` Motivo: ${pdi.cancelamento.motivo}` : ""} O PDI fica só para leitura.`
         : pdi.estado === "pausado" && pdi.pausa
-          ? `Pausado${pdi.pausa.pausadoEm ? ` em ${dataCompleta(diaDoInstante(pdi.pausa.pausadoEm))}` : ""}: ${pdi.pausa.motivo ?? ""}${pdi.pausa.retomadaPrevista ? ` · retomada prevista em ${dataCompleta(pdi.pausa.retomadaPrevista)}` : ""}. Entregáveis e conversas param; comentários e anexos continuam.`
+          ? `Pausado${pdi.pausa.pausadoEm ? ` em ${dataCompleta(diaDoInstante(pdi.pausa.pausadoEm))}` : ""}: ${pdi.pausa.motivo ?? ""}${pdi.pausa.retomadaPrevista ? ` · retomada prevista em ${dataCompleta(pdi.pausa.retomadaPrevista)}` : ""}. Prazos, lembretes e entregáveis param; conversas, comentários e anexos continuam.`
           : pdi.somenteLeitura
             ? "A pessoa não tem vínculo ativo. O PDI fica só para leitura."
             : pdi.estado === "rascunho"
@@ -546,28 +559,28 @@ export function PaginaDoPdi({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
                   {acoes.has("editar_dados") ? (
-                    <DropdownMenuItem
+                    <ItemDoMenu
                       icone={<IconeEditar tamanho={16} />}
                       onSelect={() => abrirJanela("editar")}
-                    >
-                      Editar PDI
-                    </DropdownMenuItem>
+                      titulo="Editar PDI"
+                      descricao="Título, descrição, foco, período e cadência."
+                    />
                   ) : null}
                   {acoes.has("editar_dados") ? (
-                    <DropdownMenuItem
+                    <ItemDoMenu
                       icone={<IconeEquipe tamanho={16} />}
                       onSelect={() => abrirJanela("gestor")}
-                    >
-                      Trocar gestor
-                    </DropdownMenuItem>
+                      titulo="Trocar gestor"
+                      descricao="Quem conduz as conversas deste PDI."
+                    />
                   ) : null}
                   {pdi.permissoes.editar && pdi.estado !== "rascunho" ? (
-                    <DropdownMenuItem
+                    <ItemDoMenu
                       icone={<IconeCopiar tamanho={16} />}
                       onSelect={() => abrirJanela("duplicar")}
-                    >
-                      Duplicar para outra pessoa
-                    </DropdownMenuItem>
+                      titulo="Duplicar para outra pessoa"
+                      descricao="Copia o plano para um rascunho novo."
+                    />
                   ) : null}
                   {acoes.has("pausar") ||
                   acoes.has("retomar") ||
@@ -576,52 +589,52 @@ export function PaginaDoPdi({
                     <DropdownMenuSeparator />
                   ) : null}
                   {acoes.has("pausar") ? (
-                    <DropdownMenuItem
+                    <ItemDoMenu
                       icone={<IconeDesativar tamanho={16} />}
                       onSelect={() => abrirJanela("pausar")}
-                    >
-                      Pausar PDI
-                    </DropdownMenuItem>
+                      titulo="Pausar PDI"
+                      descricao="Prazos e lembretes param; dá para retomar."
+                    />
                   ) : null}
                   {acoes.has("retomar") ? (
-                    <DropdownMenuItem
+                    <ItemDoMenu
                       icone={<IconeRepetir tamanho={16} />}
                       onSelect={() => abrirJanela("retomar")}
-                    >
-                      Retomar PDI
-                    </DropdownMenuItem>
+                      titulo="Retomar PDI"
+                      descricao="Volta a contar prazos e lembretes."
+                    />
                   ) : null}
                   {acoes.has("concluir") ? (
-                    <DropdownMenuItem
+                    <ItemDoMenu
                       icone={<IconeVisto tamanho={16} />}
                       onSelect={() => abrirJanela("concluir")}
-                    >
-                      Concluir PDI
-                    </DropdownMenuItem>
+                      titulo="Concluir PDI"
+                      descricao="Resultado por ponto e aprendizados."
+                    />
                   ) : null}
                   {acoes.has("cancelar") ? (
-                    <DropdownMenuItem
+                    <ItemDoMenu
                       icone={<IconeRemover tamanho={16} />}
                       onSelect={() => abrirJanela("cancelar")}
-                    >
-                      Cancelar PDI
-                    </DropdownMenuItem>
+                      titulo="Cancelar PDI"
+                      descricao="Encerra sem resultado; fica no histórico."
+                    />
                   ) : null}
                   {acoes.has("arquivar") ? (
-                    <DropdownMenuItem
+                    <ItemDoMenu
                       icone={<IconeArquivar tamanho={16} />}
                       onSelect={() => abrirJanela("arquivar")}
-                    >
-                      Arquivar
-                    </DropdownMenuItem>
+                      titulo="Arquivar"
+                      descricao="Sai da lista e continua guardado."
+                    />
                   ) : null}
                   {acoes.has("excluir") ? (
-                    <DropdownMenuItem
+                    <ItemDoMenu
                       icone={<IconeRemover tamanho={16} />}
                       onSelect={() => abrirJanela("excluir")}
-                    >
-                      Excluir rascunho
-                    </DropdownMenuItem>
+                      titulo="Excluir rascunho"
+                      descricao="Apaga o rascunho e os anexos dele."
+                    />
                   ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -648,7 +661,7 @@ export function PaginaDoPdi({
                 Editar plano
               </Button>
             ) : null}
-            {acoes.has("conduzir") ? (
+            {acoes.has("conversar") ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -661,7 +674,7 @@ export function PaginaDoPdi({
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
-                  <DropdownMenuItem
+                  <ItemDoMenu
                     icone={<IconeComentario tamanho={16} />}
                     onSelect={() =>
                       abrirFormulario({
@@ -669,15 +682,15 @@ export function PaginaDoPdi({
                         conversaId: pdi.proximaConversa?.id ?? null,
                       })
                     }
-                  >
-                    Registrar agora
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
+                    titulo="Registrar agora"
+                    descricao="Anota o que foi conversado hoje ou antes."
+                  />
+                  <ItemDoMenu
                     icone={<IconeCalendario tamanho={16} />}
                     onSelect={() => abrirFormulario({ aba: "agendar" })}
-                  >
-                    Agendar conversa
-                  </DropdownMenuItem>
+                    titulo="Agendar conversa"
+                    descricao="Marca uma data fora da cadência."
+                  />
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : null}
@@ -708,6 +721,20 @@ export function PaginaDoPdi({
           role="status"
         >
           {faixa}
+          {pdi.estado === "pausado" && acoes.has("retomar") ? (
+            <>
+              {" "}
+              <Button
+                type="button"
+                variant="secondary"
+                className="pdi-faixa-estado__acao"
+                onClick={() => abrirJanela("retomar")}
+              >
+                <IconeRepetir tamanho={16} />
+                Retomar PDI
+              </Button>
+            </>
+          ) : null}
           {pdi.proximoPdiId ? (
             <>
               {" "}
@@ -884,13 +911,14 @@ export function PaginaDoPdi({
         aberto={janela === "concluir"}
         pdi={pdi}
         ocupado={ocupado}
-        onConfirmar={(r) =>
+        onConfirmar={({ criarProximo, ...r }) =>
           transicao(
             () => servico.concluirPdi(pdi.id, r),
             "PDI concluído",
             "Não foi possível concluir o PDI.",
             (d) => {
-              if (d.proximoPdiCriadoId) onAbrirRascunho(d.proximoPdiCriadoId);
+              if (criarProximo && onCriarProximo)
+                onCriarProximo(d.id, d.colaborador.id);
             },
           )
         }

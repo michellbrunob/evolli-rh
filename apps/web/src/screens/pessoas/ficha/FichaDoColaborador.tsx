@@ -369,6 +369,20 @@ export function FichaDoColaborador({
   hoje = diaDeHoje(),
 }: FichaDoColaboradorProps) {
   const base = useId();
+  const abasRef = useRef<HTMLDivElement | null>(null);
+  // P1-16: com abas que não cabem (1366 px), a atual entra na área visível.
+  useEffect(() => {
+    const lista = abasRef.current;
+    const atual = lista?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!lista || !atual) return;
+    const folga = 16;
+    const esquerda = atual.offsetLeft;
+    const direita = esquerda + atual.offsetWidth;
+    if (esquerda - folga < lista.scrollLeft)
+      lista.scrollLeft = Math.max(0, esquerda - folga);
+    else if (direita + folga > lista.scrollLeft + lista.clientWidth)
+      lista.scrollLeft = direita + folga - lista.clientWidth;
+  }, [aba]);
   const [dados, setDados] = useState<Dados | null>(null);
   const [falha, setFalha] = useState<false | "erro" | "nao-encontrado">(false);
   const [gestor, setGestor] = useState<string | null>(null);
@@ -998,6 +1012,7 @@ export function FichaDoColaborador({
         ) : null}
 
         <div
+          ref={abasRef}
           className="ficha-ref__abas"
           role="tablist"
           aria-label="Seções da ficha"

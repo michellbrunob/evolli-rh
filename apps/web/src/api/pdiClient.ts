@@ -139,6 +139,8 @@ export interface EntregavelDoPdi {
   readonly concluidoEm: string | null;
   readonly concluidoPor: string | null;
   readonly comentarios: number;
+  /** Pendente depois de um pedido de ajuste: quando foi pedido. */
+  readonly ajustePedidoEm?: string | null;
 }
 
 export interface AnexoDoPdi {
@@ -263,8 +265,6 @@ export interface PdiDetalhe extends Omit<ResumoDoPdi, "conversas"> {
   readonly somenteLeitura: boolean;
   readonly permissoes: PermissoesNoPdi;
   readonly acoes: readonly AcaoPdi[];
-  /** Só na resposta de `concluir` com `criarProximo`. */
-  readonly proximoPdiCriadoId?: string | null;
 }
 
 // ---- aba da ficha ---------------------------------------------------------
@@ -333,6 +333,8 @@ export interface DadosDoPdiEntrada {
 export interface CriarPdiEntrada extends DadosDoPdiEntrada {
   colaboradorId: string;
   modeloId?: string;
+  /** Próximo PDI: o concluído de onde vêm os pontos não atingidos. */
+  pdiAnteriorId?: string;
   plano?: PlanoEntrada;
 }
 
@@ -464,7 +466,6 @@ export const concluirPdi = (
   entrada: {
     resultados: { pontoId: string; resultado: ResultadoPonto }[];
     aprendizados?: string | null;
-    criarProximo?: boolean;
   },
 ) => pedir<PdiDetalhe>(`/pdis/${id(pdiId)}/concluir`, "POST", entrada);
 
@@ -474,11 +475,14 @@ export const cancelarPdi = (
 ) => pedir<PdiDetalhe>(`/pdis/${id(pdiId)}/cancelar`, "POST", entrada);
 
 export const agendaPrevia = (q: {
+  /** Com o início, nenhuma data recua para antes dele. */
+  inicio?: Dia;
   primeiraConversa: Dia;
   fim: Dia;
   cadencia: CadenciaPdi;
 }) => {
   const p = new URLSearchParams({
+    ...(q.inicio ? { inicio: q.inicio } : {}),
     primeiraConversa: q.primeiraConversa,
     fim: q.fim,
     cadencia: q.cadencia,

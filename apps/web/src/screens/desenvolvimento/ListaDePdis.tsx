@@ -708,8 +708,10 @@ function LinhaDoPdi({
   ]
     .filter(Boolean)
     .join(" · ");
-  const podeArquivar = item.acoes.includes("arquivar");
-  const podeExcluir = item.acoes.includes("excluir");
+  // P1-01: uma API antiga pode não mandar `acoes`.
+  const acoes = item.acoes ?? [];
+  const podeArquivar = acoes.includes("arquivar");
+  const podeExcluir = acoes.includes("excluir");
   return (
     <tr
       onClick={(e) => {
