@@ -213,6 +213,19 @@ describe("PaginaDoPdi — cabeçalho e plano", () => {
     expect(screen.getByText("Em andamento")).toBeInTheDocument();
     expect(screen.getByText("Mês 1 de 3")).toBeInTheDocument();
     expect(screen.getByText(/gestor: Gestora Exemplo/)).toBeInTheDocument();
+    // P3-14: título e linha da pessoa podem ficar com reticências; o texto
+    // inteiro fica no `title`.
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Integração na função" }),
+    ).toHaveAttribute("title", "Integração na função");
+    expect(
+      screen.getByText(/gestor: Gestora Exemplo/).closest("p"),
+    ).toHaveAttribute(
+      "title",
+      expect.stringMatching(
+        / · Analista de Exemplo · gestor: Gestora Exemplo$/,
+      ),
+    );
     // P2-12: o cargo atual da pessoa no cabeçalho.
     expect(screen.getByText(/· Analista de Exemplo/)).toBeInTheDocument();
     // P2-12: o ponto tem o ícone de anexar ao lado de editar e excluir.

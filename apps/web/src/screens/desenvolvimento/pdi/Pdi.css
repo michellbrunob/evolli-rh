@@ -3379,14 +3379,34 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
   padding-inline: var(--space-sm);
 }
 
-/* P2-12 — "Próxima entrega" e "Resultado" não cortam a 1366 px: o texto
-   quebra em duas linhas em vez das reticências. */
+/* P3-14 — cabeçalho a partir de 1024 px: o selo e o "Mês X de Y" seguem o
+   título na mesma linha (o título longo quebra e o selo vem logo depois da
+   última palavra, nunca sozinho embaixo); o texto fica sempre abaixo da
+   faixa; a linha pessoa · cargo · gestor e os indicadores ficam em uma
+   linha com reticências (o texto inteiro no `title`). */
 @media (min-width: 1024px) {
-  .pdi-indicador dd {
-    overflow: visible;
-    text-overflow: clip;
-    white-space: normal;
-    overflow-wrap: anywhere;
+  .pdi-cabecalho__textos {
+    padding-top: 2.75rem;
+  }
+  .pdi-cabecalho__titulo-linha {
+    display: block;
+    min-width: 0;
+  }
+  .pdi-cabecalho__titulo {
+    display: inline;
+    margin-right: var(--space-xs);
+    overflow-wrap: normal;
+  }
+  .pdi-cabecalho__titulo-linha > :not(.pdi-cabecalho__titulo) {
+    display: inline-flex;
+    margin-right: var(--space-xs);
+    vertical-align: 0.2em;
+    white-space: nowrap;
+  }
+  .pdi-cabecalho__linha-pessoa {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 
@@ -3412,17 +3432,22 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
   color: var(--color-ink);
   font-weight: var(--weight-medium);
 }
-@media (min-width: 720px) {
-  .pdi-resultados__item {
-    flex-wrap: nowrap;
-  }
-  .pdi-resultados__textos {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-  .pdi-resultados__item .pdi-segmentos {
-    flex: none;
-  }
+/* P3-13: o título do ponto ocupa a linha inteira e o seletor do resultado
+   fica embaixo, alinhado ao título (sem espremer o texto). */
+.pdi-resultados__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  row-gap: var(--space-xs);
+}
+.pdi-resultados__item .pdi-segmentos {
+  grid-column: 2;
+  justify-self: start;
+  max-width: 100%;
+}
+/* O título do PDI no resumo ocupa a linha toda. */
+.pdi-resumo-janela > div:first-child {
+  grid-column: 1 / -1;
 }
 
 /* ---- P3-02: escolha de pessoa ou cargo com busca no servidor ---------- */

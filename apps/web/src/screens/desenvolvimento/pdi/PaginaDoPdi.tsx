@@ -513,6 +513,7 @@ export function PaginaDoPdi({
                 ref={titulo}
                 tabIndex={-1}
                 className="pdi-cabecalho__titulo"
+                title={nomeDoPdi}
               >
                 {nomeDoPdi}
               </h1>
@@ -523,7 +524,16 @@ export function PaginaDoPdi({
                 </span>
               ) : null}
             </div>
-            <p className="pdi-cabecalho__linha-pessoa">
+            <p
+              className="pdi-cabecalho__linha-pessoa"
+              title={[
+                pdi.colaborador.nome,
+                pdi.cargoAtual?.nome,
+                `gestor: ${pdi.gestorResponsavel?.nome ?? "sem gestor responsável"}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            >
               {onAbrirFicha ? (
                 <button
                   type="button"
