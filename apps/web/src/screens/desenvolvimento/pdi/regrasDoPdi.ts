@@ -26,6 +26,13 @@ import {
   ROTULO_DO_FOCO,
   TOM_DO_ESTADO,
 } from "../regrasDeDesenvolvimento";
+import {
+  AUSENTE,
+  diaCivilDeHoje,
+  diaMesComZero,
+  formatarDiaCivil,
+  formatarInstante,
+} from "../../../format/data";
 import { plural } from "../../../format/plural";
 
 // ---- pesos -----------------------------------------------------------------
@@ -148,37 +155,27 @@ export const diaDaSemanaPorExtenso = (dia: Dia) =>
   SEMANA_EXTENSO[new Date(utc(dia)).getUTCDay()]!;
 export const mesCurto = (dia: Dia) => MESES[+dia.slice(5, 7) - 1]!;
 
-/** `dd/mm/aaaa`. */
-export const dataCompleta = (dia: Dia | null | undefined) =>
-  dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}/${dia.slice(0, 4)}` : "—";
+/** `dd/mm/aaaa` (o formatador central; ausente vira "—"). */
+export function dataCompleta(dia: Dia | null | undefined): string {
+  return formatarDiaCivil(dia);
+}
 
-/** `dd/mm`. */
-export const diaEMes = (dia: Dia | null | undefined) =>
-  dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}` : "—";
+/** `dd/mm` (o formatador central; ausente vira "—"). */
+export function diaEMes(dia: Dia | null | undefined): string {
+  return dia ? diaMesComZero(dia) : AUSENTE;
+}
 
 /** O dia de um instante ISO (o dia de São Paulo, para "concluído em"). */
 export function diaDoInstante(instante: string | null | undefined): Dia | null {
   if (!instante) return null;
   const d = new Date(instante);
-  if (Number.isNaN(d.getTime())) return null;
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(d);
+  return Number.isNaN(d.getTime()) ? null : diaCivilDeHoje(d);
 }
 
-/** "às HH:MM" de um instante, no fuso de São Paulo. */
+/** "HH:MM" de um instante, no fuso de São Paulo (formatador central). */
 export function horaDoInstante(instante: string | null | undefined): string {
-  if (!instante) return "";
-  const d = new Date(instante);
-  if (Number.isNaN(d.getTime())) return "";
-  return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(d);
+  const texto = formatarInstante(instante);
+  return texto === AUSENTE ? "" : texto.slice(-5);
 }
 
 /** "em 30 dias", "amanhã", "hoje", "há 2 dias". */
