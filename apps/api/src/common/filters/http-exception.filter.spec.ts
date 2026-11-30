@@ -13,6 +13,7 @@ import {
   ErroDeCampo,
   RecusaCsrfException,
   ConflitoDeDocumentoException,
+  ConflitoDoPdiException,
   ConflitoDeReferenciaException,
   IndisponibilidadeException,
   RecusaDeNegocioException,
@@ -261,6 +262,33 @@ describe("AllExceptionsFilter", () => {
         documentoId: "11111111-1111-1111-1111-111111111111",
       });
       expect(JSON.stringify(corpo)).not.toContain("Fulana");
+    });
+
+    it("T218 — 409 do PDI: código e, no vigente, só o id dele", () => {
+      const vigente = corpoDe(
+        new ConflitoDoPdiException(
+          "pdi_ja_em_andamento",
+          "22222222-2222-4222-8222-222222222222",
+        ),
+      );
+      expect(vigente.status).toBe(HttpStatus.CONFLICT);
+      expect(vigente.corpo).toEqual({
+        status_code: HttpStatus.CONFLICT,
+        message: "Conflito ao processar a requisição.",
+        request_id: "req-t179",
+        timestamp: expect.any(String),
+        codigo: "pdi_ja_em_andamento",
+        pdiId: "22222222-2222-4222-8222-222222222222",
+      });
+      for (const codigo of [
+        "pdi_estado_nao_permite",
+        "pdi_somente_leitura",
+      ] as const) {
+        const { corpo } = corpoDe(new ConflitoDoPdiException(codigo));
+        expect(corpo).toMatchObject({ codigo });
+        expect(corpo).not.toHaveProperty("pdiId");
+        expect(corpo).not.toHaveProperty("erros");
+      }
     });
 
     it("T197 — 409 da criação automática: código e, no nome_em_uso, só id, código e nome", () => {

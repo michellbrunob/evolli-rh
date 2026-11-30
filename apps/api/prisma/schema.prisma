@@ -574,12 +574,36 @@ enum AuditAction {
   pesquisas_pesquisa_duplicada        @map("pesquisas.pesquisa.duplicada")
   pesquisas_respostas_consultadas     @map("pesquisas.respostas.consultadas")
   pesquisas_resposta_recebida         @map("pesquisas.resposta.recebida")
+
+  /// T218 — Desenvolvimento (PDI): o `resourceId` é o id do PDI (ou do
+  /// MODELO). Nunca título, plano, comentário, conversa ou nota privada.
+  desenvolvimento_pdi_criado            @map("desenvolvimento.pdi.criado")
+  desenvolvimento_pdi_alterado          @map("desenvolvimento.pdi.alterado")
+  desenvolvimento_pdi_ativado           @map("desenvolvimento.pdi.ativado")
+  desenvolvimento_pdi_pausado           @map("desenvolvimento.pdi.pausado")
+  desenvolvimento_pdi_retomado          @map("desenvolvimento.pdi.retomado")
+  desenvolvimento_pdi_concluido         @map("desenvolvimento.pdi.concluido")
+  desenvolvimento_pdi_cancelado         @map("desenvolvimento.pdi.cancelado")
+  desenvolvimento_pdi_arquivado         @map("desenvolvimento.pdi.arquivado")
+  desenvolvimento_pdi_excluido          @map("desenvolvimento.pdi.excluido")
+  desenvolvimento_pdi_duplicado         @map("desenvolvimento.pdi.duplicado")
+  desenvolvimento_entregavel_alterado   @map("desenvolvimento.entregavel.alterado")
+  desenvolvimento_comentario_registrado @map("desenvolvimento.comentario.registrado")
+  desenvolvimento_conversa_registrada   @map("desenvolvimento.conversa.registrada")
+  desenvolvimento_conversa_alterada     @map("desenvolvimento.conversa.alterada")
+  desenvolvimento_anexo_enviado         @map("desenvolvimento.anexo.enviado")
+  desenvolvimento_anexo_removido        @map("desenvolvimento.anexo.removido")
+  desenvolvimento_anexo_baixado         @map("desenvolvimento.anexo.baixado")
+  desenvolvimento_modelo_criado         @map("desenvolvimento.modelo.criado")
+  desenvolvimento_modelo_alterado       @map("desenvolvimento.modelo.alterado")
+  desenvolvimento_modelo_excluido       @map("desenvolvimento.modelo.excluido")
+
   // T215 — aba Férias e ausências da ficha: a leitura (dados de saúde) e o
   // anexo (atestado ou documento). Sem conteúdo, nome, formato ou tamanho.
-  pessoas_ausencia_consultada         @map("pessoas.ausencia.consultada")
-  pessoas_ausencia_anexo_enviado      @map("pessoas.ausencia.anexo_enviado")
-  pessoas_ausencia_anexo_baixado      @map("pessoas.ausencia.anexo_baixado")
-  pessoas_ausencia_anexo_removido     @map("pessoas.ausencia.anexo_removido")
+  pessoas_ausencia_consultada     @map("pessoas.ausencia.consultada")
+  pessoas_ausencia_anexo_enviado  @map("pessoas.ausencia.anexo_enviado")
+  pessoas_ausencia_anexo_baixado  @map("pessoas.ausencia.anexo_baixado")
+  pessoas_ausencia_anexo_removido @map("pessoas.ausencia.anexo_removido")
 
   // T215 — Salários (linha do tempo salarial da ficha). Sem conteúdo: só o
   // id da alteração e a empresa (nunca valor, cargo ou modelo de contrato).
@@ -971,6 +995,9 @@ model Empresa {
   tiposDocumentoPersonalizados TipoDocumentoPersonalizado[]
   // T216 — Pesquisas.
   pesquisas                    Pesquisa[]
+  // T218 — Desenvolvimento (PDI) e os modelos da empresa.
+  pdis                         Pdi[]
+  modelosPdi                   PdiModelo[]
 
   @@index([status])
   @@map("empresa")
@@ -1120,6 +1147,8 @@ model Cargo {
   // Etapa 1 — Fatia 2
   alocacoes         AlocacaoOrganizacional[]
   movimentacoesAlvo MovimentacaoFuncional[]
+  /// T218 — PDIs que têm este cargo como cargo-alvo.
+  pdisComoAlvo      Pdi[]
 
   @@unique([empresaId, codigo])
   /// Alvo da FK composta da Fatia 2 (cargo_id, empresa_id).
@@ -1339,6 +1368,9 @@ model Colaborador {
   avaliacoesFeitas           PesquisaAvaliacaoPar[]      @relation("AvaliadorDaPesquisa")
   avaliacoesRecebidas        PesquisaAvaliacaoPar[]      @relation("AvaliadoDaPesquisa")
   enviosPesquisa             PesquisaEnvio[]
+  /// T218 — PDIs da pessoa e os que ela conduz como gestora responsável.
+  pdis                       Pdi[]                       @relation("PdiDoColaborador")
+  pdisComoGestor             Pdi[]                       @relation("GestorDoPdi")
 
   @@index([situacao])
   @@map("colaborador")
@@ -4057,4 +4089,353 @@ model PesquisaTentativa {
 
   @@index([pesquisaId, ip, criadaEm])
   @@map("pesquisa_tentativa")
+}
+
+// ---------------------------------------------------------------------------
+// T218 — Desenvolvimento: PDI (Plano de Desenvolvimento Individual).
+// ---------------------------------------------------------------------------
+
+enum EstadoPdi {
+  rascunho
+  em_andamento
+  pausado
+  concluido
+  cancelado
+}
+
+enum FocoPdi {
+  crescer_no_cargo
+  preparar_outro_cargo
+  novo_no_cargo
+  sucessao
+}
+
+enum CadenciaPdi {
+  quinzenal
+  mensal
+  bimestral
+}
+
+enum ResultadoPontoPdi {
+  atingido
+  parcial
+  nao_atingido
+}
+
+enum EstadoEntregavelPdi {
+  pendente
+  para_conferir
+  concluido
+  nao_entregue
+}
+
+enum AndamentoConversaPdi {
+  sem_andamento
+  no_ritmo
+  atencao
+  em_risco
+  travado
+}
+
+enum ModoConversaPdi {
+  livre
+  por_ponto
+}
+
+enum TipoAnexoPdi {
+  arquivo
+  link
+}
+
+/// T218 — o PDI da pessoa na empresa. Um só "vigente" (em andamento ou
+/// pausado) por pessoa e empresa (índice único parcial na migration).
+/// Arquivar é uma marca (`arquivado_em`) sobre o concluído ou cancelado. As
+/// contas (criou, ativou, concluiu...) são ids de `access_user`, sem FK: a
+/// trilha formal fica em `audit_event`. Prazos e datas são dias civis.
+model Pdi {
+  id                       String       @id @default(uuid())
+  empresaId                String       @map("empresa_id")
+  colaboradorId            String       @map("colaborador_id")
+  gestorResponsavelId      String?      @map("gestor_responsavel_id")
+  titulo                   String?      @db.VarChar(120)
+  /// Texto com marcação leve (Markdown simples), nunca HTML.
+  descricao                String?
+  foco                     FocoPdi?
+  cargoAlvoId              String?      @map("cargo_alvo_id")
+  inicio                   DateTime?    @db.Date
+  fim                      DateTime?    @db.Date
+  cadencia                 CadenciaPdi?
+  primeiraConversa         DateTime?    @map("primeira_conversa") @db.Date
+  /// D9 — destinatários dos lembretes (gravados; o envio vem com o e-mail).
+  lembreteGestor           Boolean      @default(true) @map("lembrete_gestor")
+  lembreteColaborador      Boolean      @default(true) @map("lembrete_colaborador")
+  lembreteRh               Boolean      @default(false) @map("lembrete_rh")
+  estado                   EstadoPdi    @default(rascunho)
+  ativadoEm                DateTime?    @map("ativado_em")
+  ativadoPorId             String?      @map("ativado_por_id")
+  pausadoEm                DateTime?    @map("pausado_em")
+  pausaMotivo              String?      @map("pausa_motivo") @db.VarChar(500)
+  pausaRetomadaPrevista    DateTime?    @map("pausa_retomada_prevista") @db.Date
+  concluidoEm              DateTime?    @map("concluido_em")
+  concluidoPorId           String?      @map("concluido_por_id")
+  aprendizados             String?
+  canceladoEm              DateTime?    @map("cancelado_em")
+  canceladoPorId           String?      @map("cancelado_por_id")
+  cancelamentoMotivo       String?      @map("cancelamento_motivo") @db.VarChar(500)
+  /// D4 — cancelado pelo desligamento da pessoa.
+  canceladoPorDesligamento Boolean      @default(false) @map("cancelado_por_desligamento")
+  arquivadoEm              DateTime?    @map("arquivado_em")
+  arquivadoPorId           String?      @map("arquivado_por_id")
+  /// Modelo de origem (do sistema ou da empresa): só a referência e o nome
+  /// no momento do uso — o conteúdo foi copiado, sem vínculo.
+  modeloOrigemId           String?      @map("modelo_origem_id")
+  modeloOrigemNome         String?      @map("modelo_origem_nome") @db.VarChar(120)
+  pdiAnteriorId            String?      @map("pdi_anterior_id")
+  criadoPorId              String       @map("criado_por_id")
+  criadoEm                 DateTime     @default(now()) @map("criado_em")
+  atualizadoEm             DateTime     @updatedAt @map("atualizado_em")
+
+  empresa           Empresa         @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  colaborador       Colaborador     @relation("PdiDoColaborador", fields: [colaboradorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  gestorResponsavel Colaborador?    @relation("GestorDoPdi", fields: [gestorResponsavelId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  cargoAlvo         Cargo?          @relation(fields: [cargoAlvoId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)
+  pdiAnterior       Pdi?            @relation("ProximoPdi", fields: [pdiAnteriorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  proximos          Pdi[]           @relation("ProximoPdi")
+  categorias        PdiCategoria[]
+  pontos            PdiPonto[]
+  entregaveis       PdiEntregavel[]
+  comentarios       PdiComentario[]
+  anexos            PdiAnexo[]
+  conversas         PdiConversa[]
+  eventos           PdiEvento[]
+  lembretes         PdiLembrete[]
+
+  @@unique([id, empresaId])
+  @@index([empresaId, estado])
+  @@index([colaboradorId])
+  @@index([gestorResponsavelId])
+  @@map("pdi")
+}
+
+/// T218 — categoria do plano: as 7 padrão (`chave`) sempre existem; a
+/// própria (sem chave) vale só para este PDI.
+model PdiCategoria {
+  id        String   @id @default(uuid())
+  pdiId     String   @map("pdi_id")
+  empresaId String   @map("empresa_id")
+  chave     String?  @db.VarChar(40)
+  nome      String   @db.VarChar(40)
+  ordem     Int
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  pdi    Pdi        @relation(fields: [pdiId, empresaId], references: [id, empresaId], onDelete: Cascade, onUpdate: Cascade)
+  pontos PdiPonto[]
+
+  @@unique([id, pdiId])
+  @@index([pdiId])
+  @@map("pdi_categoria")
+}
+
+/// T218 — ponto a desenvolver. `prazo_relativo_mes` (vindo de modelo)
+/// recalcula o prazo quando o início muda; `resultado`, ao concluir o PDI.
+model PdiPonto {
+  id               String             @id @default(uuid())
+  pdiId            String             @map("pdi_id")
+  empresaId        String             @map("empresa_id")
+  categoriaId      String             @map("categoria_id")
+  titulo           String             @db.VarChar(80)
+  descricao        String?
+  prazo            DateTime?          @db.Date
+  prazoRelativoMes Int?               @map("prazo_relativo_mes")
+  ordem            Int
+  resultado        ResultadoPontoPdi?
+  criadoEm         DateTime           @default(now()) @map("criado_em")
+  atualizadoEm     DateTime           @updatedAt @map("atualizado_em")
+
+  pdi         Pdi             @relation(fields: [pdiId, empresaId], references: [id, empresaId], onDelete: Cascade, onUpdate: Cascade)
+  categoria   PdiCategoria    @relation(fields: [categoriaId, pdiId], references: [id, pdiId], onDelete: Cascade, onUpdate: Cascade)
+  entregaveis PdiEntregavel[]
+  anexos      PdiAnexo[]
+
+  @@unique([id, pdiId])
+  @@index([pdiId])
+  @@index([categoriaId])
+  @@map("pdi_ponto")
+}
+
+/// T218 — entregável do ponto, com peso (1 a 100; os do ponto somam 100,
+/// conferido pela aplicação). `para_conferir` nasce do Portal (futuro).
+model PdiEntregavel {
+  id             String              @id @default(uuid())
+  pdiId          String              @map("pdi_id")
+  empresaId      String              @map("empresa_id")
+  pontoId        String              @map("ponto_id")
+  titulo         String              @db.VarChar(120)
+  peso           Int
+  pesoManual     Boolean             @default(false) @map("peso_manual")
+  estado         EstadoEntregavelPdi @default(pendente)
+  ordem          Int
+  entregueEm     DateTime?           @map("entregue_em")
+  concluidoEm    DateTime?           @map("concluido_em")
+  concluidoPorId String?             @map("concluido_por_id")
+  criadoEm       DateTime            @default(now()) @map("criado_em")
+  atualizadoEm   DateTime            @updatedAt @map("atualizado_em")
+
+  pdi         Pdi             @relation(fields: [pdiId, empresaId], references: [id, empresaId], onDelete: Cascade, onUpdate: Cascade)
+  ponto       PdiPonto        @relation(fields: [pontoId, pdiId], references: [id, pdiId], onDelete: Cascade, onUpdate: Cascade)
+  comentarios PdiComentario[]
+
+  @@unique([id, pdiId])
+  @@index([pdiId])
+  @@index([pontoId])
+  @@map("pdi_entregavel")
+}
+
+/// T218 — comentário do entregável (imutável). `pedido_ajuste` marca o
+/// comentário que devolveu o entregável a pendente.
+model PdiComentario {
+  id           String   @id @default(uuid())
+  pdiId        String   @map("pdi_id")
+  empresaId    String   @map("empresa_id")
+  entregavelId String   @map("entregavel_id")
+  autorId      String   @map("autor_id")
+  texto        String   @db.VarChar(2000)
+  pedidoAjuste Boolean  @default(false) @map("pedido_ajuste")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  pdi        Pdi           @relation(fields: [pdiId, empresaId], references: [id, empresaId], onDelete: Cascade, onUpdate: Cascade)
+  entregavel PdiEntregavel @relation(fields: [entregavelId, pdiId], references: [id, pdiId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([entregavelId])
+  @@index([pdiId])
+  @@map("pdi_comentario")
+}
+
+/// T218 — anexo do ponto: arquivo (no armazenamento privado dos documentos,
+/// conferido e verificado pelo antivírus antes de gravar) ou link. Remover
+/// é lógico na linha e apaga o objeto.
+model PdiAnexo {
+  id            String       @id @default(uuid())
+  pdiId         String       @map("pdi_id")
+  empresaId     String       @map("empresa_id")
+  pontoId       String       @map("ponto_id")
+  tipo          TipoAnexoPdi
+  nome          String       @db.VarChar(120)
+  url           String?      @db.VarChar(2000)
+  chave         String?      @db.VarChar(300)
+  formato       String?      @db.VarChar(10)
+  tamanhoBytes  Int?         @map("tamanho_bytes")
+  hashSha256    String?      @map("hash_sha256") @db.VarChar(64)
+  enviadoPorId  String       @map("enviado_por_id")
+  criadoEm      DateTime     @default(now()) @map("criado_em")
+  removidoEm    DateTime?    @map("removido_em")
+  removidoPorId String?      @map("removido_por_id")
+
+  pdi   Pdi      @relation(fields: [pdiId, empresaId], references: [id, empresaId], onDelete: Cascade, onUpdate: Cascade)
+  ponto PdiPonto @relation(fields: [pontoId, pdiId], references: [id, pdiId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([pdiId])
+  @@index([pontoId])
+  @@map("pdi_anexo")
+}
+
+/// T218 — conversa do PDI: prevista (pela cadência ou agendada à mão) ou
+/// realizada (registro livre ou por ponto). A nota privada só sai para RH e
+/// gestor — nunca para o colaborador, o Portal ou o PDF.
+model PdiConversa {
+  id              String                @id @default(uuid())
+  pdiId           String                @map("pdi_id")
+  empresaId       String                @map("empresa_id")
+  /// `cadencia`, `agendada` ou `avulsa` (registrada sem prevista).
+  origem          String                @db.VarChar(20)
+  dataPrevista    DateTime?             @map("data_prevista") @db.Date
+  realizadaEm     DateTime?             @map("realizada_em") @db.Date
+  andamento       AndamentoConversaPdi?
+  modo            ModoConversaPdi?
+  texto           String?
+  /// Por ponto: [{ pontoId, andamento, avancos, bloqueios, proximosPassos }].
+  itens           Json?
+  notaPrivada     String?               @map("nota_privada")
+  registradaPorId String?               @map("registrada_por_id")
+  registradaEm    DateTime?             @map("registrada_em")
+  criadoEm        DateTime              @default(now()) @map("criado_em")
+  atualizadoEm    DateTime              @updatedAt @map("atualizado_em")
+
+  pdi       Pdi           @relation(fields: [pdiId, empresaId], references: [id, empresaId], onDelete: Cascade, onUpdate: Cascade)
+  lembretes PdiLembrete[]
+
+  @@unique([id, pdiId])
+  @@index([pdiId])
+  @@map("pdi_conversa")
+}
+
+/// T218 — linha do tempo do PDI (imutável): `grupo` para os filtros, a
+/// transição `de` → `para`, o alvo (id e título no momento) e o texto
+/// citado (comentário). Nunca a nota privada.
+model PdiEvento {
+  id         String   @id @default(uuid())
+  pdiId      String   @map("pdi_id")
+  empresaId  String   @map("empresa_id")
+  tipo       String   @db.VarChar(40)
+  grupo      String   @db.VarChar(20)
+  de         String?  @db.VarChar(40)
+  para       String?  @db.VarChar(40)
+  alvoId     String?  @map("alvo_id")
+  alvoTitulo String?  @map("alvo_titulo") @db.VarChar(200)
+  texto      String?  @db.VarChar(2000)
+  autorId    String?  @map("autor_id")
+  criadoEm   DateTime @default(now()) @map("criado_em")
+
+  pdi Pdi @relation(fields: [pdiId, empresaId], references: [id, empresaId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([pdiId, criadoEm])
+  @@map("pdi_evento")
+}
+
+/// T218 (D9) — lembrete gravado (sem envio): 2 dias antes de cada conversa
+/// prevista e, para o RH, 7 dias depois sem registro. `situacao` fica em
+/// `aguardando_email` até a etapa do e-mail.
+model PdiLembrete {
+  id            String   @id @default(uuid())
+  pdiId         String   @map("pdi_id")
+  empresaId     String   @map("empresa_id")
+  conversaId    String   @map("conversa_id")
+  tipo          String   @db.VarChar(20)
+  data          DateTime @db.Date
+  destinatarios String[]
+  situacao      String   @default("aguardando_email") @db.VarChar(20)
+  criadoEm      DateTime @default(now()) @map("criado_em")
+
+  pdi      Pdi         @relation(fields: [pdiId, empresaId], references: [id, empresaId], onDelete: Cascade, onUpdate: Cascade)
+  conversa PdiConversa @relation(fields: [conversaId, pdiId], references: [id, pdiId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([pdiId])
+  @@index([situacao, data])
+  @@map("pdi_lembrete")
+}
+
+/// T218 — modelo de PDI da empresa (os do sistema ficam no código). O plano
+/// fica em JSONB, conferido pela aplicação, com prazos relativos. Excluir é
+/// lógico.
+model PdiModelo {
+  id             String      @id @default(uuid())
+  empresaId      String      @map("empresa_id")
+  nome           String      @db.VarChar(120)
+  descricao      String?     @db.VarChar(2000)
+  tituloSugerido String?     @map("titulo_sugerido") @db.VarChar(120)
+  foco           FocoPdi?
+  publico        String?     @db.VarChar(200)
+  duracaoMeses   Int         @map("duracao_meses")
+  cadencia       CadenciaPdi
+  plano          Json
+  criadoPorId    String      @map("criado_por_id")
+  criadoEm       DateTime    @default(now()) @map("criado_em")
+  atualizadoEm   DateTime    @updatedAt @map("atualizado_em")
+  excluidoEm     DateTime?   @map("excluido_em")
+  excluidoPorId  String?     @map("excluido_por_id")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([empresaId])
+  @@map("pdi_modelo")
 }

@@ -12,6 +12,8 @@ import {
   CamposRecusadosException,
   type CodigoDeConflitoDeReferencia,
   ConflitoDeDocumentoException,
+  ConflitoDoPdiException,
+  type CodigoDeConflitoDoPdi,
   ConflitoDeReferenciaException,
   type ReferenciaExistente,
   CodigoDeRecusa,
@@ -35,11 +37,14 @@ interface ErrorBody {
     | CodigoDeRecusa
     | CodigoDeConflitoDeReferencia
     | CodigoDeIndisponibilidade
-    | ConflitoDeDocumentoException["codigo"];
+    | ConflitoDeDocumentoException["codigo"]
+    | CodigoDeConflitoDoPdi;
   /** T197 — a referência ativa da empresa que já tem o nome (`nome_em_uso`). */
   referencia?: ReferenciaExistente;
   /** T217 (R1-01) — o documento que já ocupa o tipo (`documento_tipo_ja_enviado`). */
   documentoId?: string;
+  /** T218 — o PDI vigente que impede outro (`pdi_ja_em_andamento`). */
+  pdiId?: string;
 }
 
 const DEFAULT_CLIENT_MESSAGE = "Não foi possível processar a requisição.";
@@ -125,6 +130,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
       // T217 (R1-01) — o tipo já tem documento: código e o id dele.
       ...(exception instanceof ConflitoDeDocumentoException
         ? { codigo: exception.codigo, documentoId: exception.documentoId }
+        : {}),
+      // T218 — conflito de estado do PDI: código e, no vigente, o id dele.
+      ...(exception instanceof ConflitoDoPdiException
+        ? {
+            codigo: exception.codigo,
+            ...(exception.pdiId ? { pdiId: exception.pdiId } : {}),
+          }
         : {}),
       // T197 — código do conflito e, no `nome_em_uso`, só id, código e nome
       // da referência da própria empresa, montados campo a campo.

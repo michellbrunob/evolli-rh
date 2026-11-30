@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from "@nestjs/common";
+import type { CaminhoDoPlano } from "../../desenvolvimento/regras-pdi";
 
 /**
  * T179 — erro por campo no contrato HTTP, **sem refletir o valor** enviado
@@ -80,7 +81,14 @@ export type MotivoDoCampo =
   | "sem_pessoas"
   | "gestor_nao_identificavel"
   | "repetida"
-  | "fora_do_prazo";
+  | "fora_do_prazo"
+  // T218 — PDI: pesos do ponto que não somam 100, ponto sem entregável,
+  // PDI sem ponto, data fora do período e resultado faltando ao concluir.
+  | "soma_diferente_de_100"
+  | "sem_entregaveis"
+  | "sem_pontos"
+  | "fora_do_periodo"
+  | "incompleto";
 
 /**
  * Caminhos públicos de campo. Lista fechada: só estes saem na resposta, e o
@@ -212,7 +220,34 @@ export type CampoPublico =
   // T216 — acompanhamento da NR-1 (etapas, plano de ação e profissional).
   | "etapas"
   | "plano"
-  | "profissionalSst";
+  | "profissionalSst"
+  // T218 — PDI (dados, plano, transições, conversas, anexos e modelos).
+  | "titulo"
+  | "descricao"
+  | "foco"
+  | "cargoAlvoId"
+  | "gestorResponsavelId"
+  | "cadencia"
+  | "primeiraConversa"
+  | "plano.prazo"
+  | "motivo"
+  | "retomadaPrevista"
+  | "aprendizados"
+  | "resultados"
+  | "texto"
+  | "url"
+  | "dataPrevista"
+  | "realizadaEm"
+  | "andamento"
+  | "modo"
+  | "itens"
+  | "notaPrivada"
+  | "modeloId"
+  | "duracaoMeses"
+  | "tituloSugerido"
+  | "pdiAnteriorId"
+  | "data"
+  | CaminhoDoPlano;
 
 /**
  * T216 — o id de uma pergunta da pesquisa como campo do erro (o contrato
@@ -307,6 +342,16 @@ export type CodigoDeRecusa =
   | "evidencia_arquivo_malformado"
   | "evidencia_com_macro"
   | "evidencia_reprovada_antivirus"
+  // T218 — PDI: pessoa sem vínculo ativo (desligada, em admissão ou
+  // desativada) e o arquivo anexado a um ponto.
+  | "pdi_colaborador_inativo"
+  | "pdi_anexo_vazio"
+  | "pdi_anexo_grande_demais"
+  | "pdi_anexo_formato_invalido"
+  | "pdi_anexo_malformado"
+  | "pdi_anexo_com_macro"
+  | "pdi_anexo_reprovado_antivirus"
+  | "pdi_anexo_limite"
   // T215 — Publicar a escala sem mudança no rascunho do período.
   | "escala_nada_para_publicar";
 
@@ -332,7 +377,10 @@ export type CodigoDeIndisponibilidade =
   | "anexo_armazenamento_indisponivel"
   // T216 — arquivos de evidência da conformidade com a NR-1.
   | "evidencia_verificacao_indisponivel"
-  | "evidencia_armazenamento_indisponivel";
+  | "evidencia_armazenamento_indisponivel"
+  // T218 — anexo do ponto do PDI.
+  | "pdi_anexo_verificacao_indisponivel"
+  | "pdi_anexo_armazenamento_indisponivel";
 
 export class IndisponibilidadeException extends ServiceUnavailableException {
   constructor(readonly codigo: CodigoDeIndisponibilidade) {
@@ -376,6 +424,24 @@ export class ConflitoDeReferenciaException extends ConflictException {
 export class ConflitoDeDocumentoException extends ConflictException {
   readonly codigo = "documento_tipo_ja_enviado" as const;
   constructor(readonly documentoId: string) {
+    super();
+  }
+}
+
+/**
+ * T218 — 409 do PDI por estado: a ação não cabe no estado atual
+ * (`pdi_estado_nao_permite`), a pessoa já tem um PDI vigente
+ * (`pdi_ja_em_andamento`, com o id dele) ou o PDI é só leitura porque a
+ * pessoa foi desligada (`pdi_somente_leitura`, D4).
+ */
+export type CodigoDeConflitoDoPdi =
+  "pdi_estado_nao_permite" | "pdi_ja_em_andamento" | "pdi_somente_leitura";
+
+export class ConflitoDoPdiException extends ConflictException {
+  constructor(
+    readonly codigo: CodigoDeConflitoDoPdi,
+    readonly pdiId?: string,
+  ) {
     super();
   }
 }

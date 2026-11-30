@@ -7,6 +7,7 @@ import {
   isEscalaResource,
   isBeneficioResource,
   isPesquisaResource,
+  isPdiResource,
   isContatosResource,
   isContratoResource,
   isDadosPessoaisResource,
@@ -89,6 +90,9 @@ export function evaluatePermission(
       }
       if (isPesquisaResource(target.resource)) {
         return evaluatePesquisa(subject, target);
+      }
+      if (isPdiResource(target.resource)) {
+        return evaluatePdi(subject, target);
       }
       if (isEscalaResource(target.resource)) {
         // T215 — mesma matriz das ausências (rh e dp operam na empresa
@@ -872,6 +876,41 @@ function evaluatePesquisa(
       : subject.companyId !== null;
   }
   return evaluateAusencia(subject, target);
+}
+
+/**
+ * T218 — Desenvolvimento (PDI), D3. Duas fases, como os demais ramos: sem
+ * empresa-alvo decide a CAPACIDADE; com ela, a FRONTEIRA (mesma empresa).
+ * O escopo do gestor (time e PDIs em que é responsável) é do service.
+ */
+function evaluatePdi(
+  subject: AuthorizationSubject,
+  target: AuthorizationTarget,
+): boolean {
+  const permitidos: Readonly<
+    Record<string, Partial<Record<string, readonly string[]>>>
+  > = {
+    pdi: {
+      read: ["rh", "dp", "gestor", "master_tecnico"],
+      create: ["rh", "dp"],
+      alter: ["rh", "dp"],
+    },
+    conducao_pdi: { alter: ["rh", "dp", "gestor"] },
+    nota_privada_pdi: { read: ["rh", "gestor"], alter: ["rh", "gestor"] },
+    anexo_pdi: { read: ["rh", "dp", "gestor"] },
+    modelo_pdi: {
+      read: ["rh", "dp", "master_tecnico"],
+      create: ["rh", "dp"],
+      alter: ["rh", "dp"],
+    },
+  };
+  const papeis = permitidos[target.resource]?.[target.action] ?? [];
+  if (!papeis.includes(subject.role)) return false;
+  // Todos exigem empresa ativa (o master também: sem ela, nada a ler).
+  if (subject.companyId === null) return false;
+  return target.targetCompanyId !== undefined
+    ? isSameCompany(subject, target)
+    : true;
 }
 
 function evaluateDocumentos(

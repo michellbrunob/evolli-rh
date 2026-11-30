@@ -24,6 +24,7 @@ import {
   isEscalaResource,
   isBeneficioResource,
   isPesquisaResource,
+  isPdiResource,
 } from "./permission.types";
 import { AuditResource } from "../../audit/audit.types";
 import {
@@ -97,6 +98,11 @@ function toAuditResource(resource: AuthorizationResource): AuditResource {
   // T216 — Pesquisas e as respostas individuais.
   if (isPesquisaResource(resource)) {
     return resource;
+  }
+  // T218 — a negação de condução e de nota privada fica no próprio PDI.
+  if (isPdiResource(resource)) {
+    if (resource === "modelo_pdi" || resource === "anexo_pdi") return resource;
+    return "pdi";
   }
   return "access_user";
 }
