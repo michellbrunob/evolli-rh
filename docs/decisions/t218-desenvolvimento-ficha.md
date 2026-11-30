@@ -132,10 +132,11 @@ arquivados), `alerta` (`ponto_vencido`, `sem_acompanhamento`, `prazo_vencido`, `
 precisam valer), `gestorId`, `colaboradorId`, `departamentoId` (lotação vigente), `categoria` (chave
 padrão ou nome da própria, com ponto), `ordenar` (`recentes` padrão, `nome`, `progresso`, `prazo`),
 `pagina`, `tamanhoPagina` (até 100). Resposta:
-`{ itens: ResumoDoPdi & { departamento: {id,nome}|null }[], pagina, tamanhoPagina, total,
+`{ itens: ResumoDoPdi & { departamento: {id,nome}|null, acoes }[], pagina, tamanhoPagina, total,
 contagens: { todos, rascunho, em_andamento, pausado, concluido, cancelado, arquivado },
 indicadores: { emAndamento, ativos, percentualDoTime, progressoMedio, pontosVencidos,
-semAcompanhamento } }`. Os indicadores contam os PDIs em andamento do alcance (`ativos`: pessoas
+semAcompanhamento }, podeCriar }`. `acoes` de cada linha segue a regra do detalhe (estado ∩
+permissão ∩ só leitura); `podeCriar` = o ator cria e duplica PDI (RH e DP). Os indicadores contam os PDIs em andamento do alcance (`ativos`: pessoas
 ativas da empresa; para o gestor, do time).
 
 `ResumoDoPdi`: `id, estado, arquivado, arquivadoEm, titulo, foco, cargoAlvo{id,nome}|null,
@@ -310,7 +311,29 @@ Migration `20261129100000_desenvolvimento_pdi`: `pdi`, `pdi_categoria`, `pdi_pon
 `pdi_modelo`; FKs compostas por empresa e por PDI; índice único parcial `pdi_vigente_unico`; CHECKs
 das listas fechadas e faixas; `pdi_evento` e `pdi_comentario` sem UPDATE/DELETE para a aplicação.
 
-#### B.10 Fora desta frente
+#### B.10 Rotas da tela (frente W2)
+
+O shell trata tudo o que começa com `#/desenvolvimento` como o destino `desenvolvimento`
+(Colaboradores › Desenvolvimento; RH, DP, gestor e master técnico) e entrega a rota ao módulo
+(`screens/desenvolvimento/rotasDeDesenvolvimento.ts`):
+
+| Rota | Tela | Frente |
+|---|---|---|
+| `#/desenvolvimento` | lista de PDIs com indicadores | W2 |
+| `#/desenvolvimento/modelos[?origem=empresa]` | modelos (do sistema / da empresa) | W2 |
+| `#/desenvolvimento/modelos/novo` | novo modelo da empresa | W2 |
+| `#/desenvolvimento/modelos/:modeloId` | página do modelo | W2 |
+| `#/desenvolvimento/modelos/:modeloId/editar` | editar modelo da empresa | W2 |
+| `#/desenvolvimento/pdis/novo[?colaborador=:id][&modelo=:id]` | assistente Novo PDI | W1 |
+| `#/desenvolvimento/pdis/:pdiId/rascunho` | assistente com o rascunho | W1 |
+| `#/desenvolvimento/pdis/:pdiId` | página do PDI | W1 |
+
+A frente W1 liga o assistente e a página do PDI nos dois ramos marcados de
+`DesenvolvimentoModulo.tsx` (hoje um aviso de "em preparação"). Da aba da ficha, "Do zero" e "Usar
+um modelo" levam a `#/desenvolvimento/pdis/novo?colaborador=:id` (com `&modelo=:id` quando vem da
+galeria) e o histórico abre `…/pdis/:pdiId` (ou `…/rascunho`).
+
+#### B.11 Fora desta frente
 
 Portal do colaborador (marcar entregue → `para_conferir`, assuntos para a conversa), envio de e-mail
 (lembretes e avisos), PDF (D6), IA, 1:1 (D2).

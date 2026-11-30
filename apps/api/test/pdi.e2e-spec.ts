@@ -641,6 +641,13 @@ describe("T218 — PDI (e2e)", () => {
         pdiTime.id,
       ]);
       expect(lista.body.indicadores.ativos).toBe(1);
+      // A linha diz o que o gestor pode: conduz, não edita nem cria.
+      expect(lista.body.podeCriar).toBe(false);
+      expect(lista.body.itens[0].acoes).toEqual([
+        "conduzir",
+        "comentar",
+        "anexar",
+      ]);
       await patch(`/v1/pdis/${pdiTime.id}`, gestorA)
         .send({ titulo: "x" })
         .expect(403);
@@ -1922,6 +1929,29 @@ describe("T218 — PDI (e2e)", () => {
       const rascunho = await criar(a, { titulo: "Rascunho Gama" });
       const lista = (await get("/v1/pdis", rhB2).expect(200)).body;
       expect(lista.total).toBe(3);
+      // As ações de cada linha: estado ∩ permissão (o RH edita e conduz).
+      expect(lista.podeCriar).toBe(true);
+      const acoesDe = (id: string) =>
+        (lista.itens as { id: string; acoes: string[] }[]).find(
+          (i) => i.id === id,
+        )!.acoes;
+      expect(acoesDe(rascunho.id)).toEqual([
+        "ativar",
+        "excluir",
+        "editar_dados",
+        "editar_plano",
+        "anexar",
+      ]);
+      expect(acoesDe(ativo1.id)).toEqual([
+        "pausar",
+        "concluir",
+        "cancelar",
+        "editar_dados",
+        "editar_plano",
+        "conduzir",
+        "comentar",
+        "anexar",
+      ]);
       expect(lista.contagens).toEqual({
         todos: 3,
         rascunho: 1,
@@ -2196,6 +2226,8 @@ describe("T218 — PDI (e2e)", () => {
       expect(lista.body.itens).toEqual([
         expect.objectContaining({ id: pdi.id, canceladoPorDesligamento: true }),
       ]);
+      // Desligado: só arquivar continua na linha.
+      expect(lista.body.itens[0].acoes).toEqual(["arquivar"]);
     });
 
     it("desligado: o plano do rascunho é só leitura", async () => {
@@ -2206,6 +2238,11 @@ describe("T218 — PDI (e2e)", () => {
         .send(planoBasico())
         .expect(409);
       expect(r.body.codigo).toBe("pdi_somente_leitura");
+      // Na lista, a linha do rascunho do desligado só oferece excluir.
+      const lista = await get(`/v1/pdis?colaboradorId=${p.id}`, rhA).expect(
+        200,
+      );
+      expect(lista.body.itens[0].acoes).toEqual(["excluir"]);
     });
 
     it("desligado: anexar no rascunho é só leitura", async () => {

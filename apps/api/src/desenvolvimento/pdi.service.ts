@@ -34,6 +34,7 @@ import { ARMAZENAMENTO_DE_DOCUMENTOS } from "../pessoas/documentos-colaborador/a
 import type { ArmazenamentoDeObjetos } from "../pessoas/foto-colaborador/armazenamento-de-objetos";
 import { PdiAcessoService, type AcessoAoPdi } from "./pdi-acesso.service";
 import {
+  acoesDoAtor,
   detalharPdi,
   resumirPdi,
   resumoPorCategoria,
@@ -2217,9 +2218,13 @@ export class PdiService {
     const emAndamento = todos.filter(
       (t) => t.resumo.estado === "em_andamento" && !t.resumo.arquivado,
     );
+    // Pessoas com vínculo ativo: sem ele, a linha é só leitura (D4).
+    const ativosDaEmpresaIds = new Set(
+      await ativosDaEmpresa(this.prisma, empresaId),
+    );
     const ativos = acesso.alcance
       ? acesso.alcance.colaboradorIds.size
-      : (await ativosDaEmpresa(this.prisma, empresaId)).length;
+      : ativosDaEmpresaIds.size;
     const pessoasComPdi = new Set(emAndamento.map((t) => t.linha.colaboradorId))
       .size;
     const indicadores = {
@@ -2300,16 +2305,33 @@ export class PdiService {
     });
     const inicio = (q.pagina - 1) * q.tamanhoPagina;
     const pagina: ResultadoPaginado<
-      ResumoDoPdi & { departamento: { id: string; nome: string } | null }
+      ResumoDoPdi & {
+        departamento: { id: string; nome: string } | null;
+        acoes: AcaoPdi[];
+      }
     > = {
-      itens: filtrados
-        .slice(inicio, inicio + q.tamanhoPagina)
-        .map((t) => ({ ...t.resumo, departamento: t.departamento })),
+      itens: filtrados.slice(inicio, inicio + q.tamanhoPagina).map((t) => ({
+        ...t.resumo,
+        departamento: t.departamento,
+        // O que o ator pode fazer na linha agora (a tela esconde o resto).
+        acoes: acoesDoAtor(
+          t.resumo.estado,
+          t.resumo.arquivado,
+          acesso.permissoes,
+          !ativosDaEmpresaIds.has(t.linha.colaboradorId),
+        ),
+      })),
       pagina: q.pagina,
       tamanhoPagina: q.tamanhoPagina,
       total: filtrados.length,
     };
-    return { ...pagina, contagens, indicadores };
+    return {
+      ...pagina,
+      contagens,
+      indicadores,
+      // Criar e duplicar PDI (RH e DP).
+      podeCriar: acesso.permissoes.editar,
+    };
   }
 }
 
