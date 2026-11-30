@@ -1,0 +1,88 @@
+{
+  "_sobre": "T220 — o que a página envia (montarAdmissao) para as linhas do modelo atual preenchido e salvo como no Excel (planilhaXlsx.test.ts). A suíte e2e da API (importacao-planilha.e2e-spec.ts) envia estes corpos e compara a ficha. Os ids são marcadores (@empresa, @departamento, @area, @cargo, @unidade, @centroCusto), trocados pelos ids reais. Dados sintéticos.",
+  "codigos": {
+    "departamento": "T220-ADM",
+    "area": "T220-PESSOAS",
+    "cargo": "T220-ANALISTA",
+    "unidade": "T220-SEDE",
+    "centroCusto": "T220-CC"
+  },
+  "admissoes": [
+    {
+      "nome": "Pessoa Sintética Planilha Completa",
+      "empresaId": "@empresa",
+      "tipo": "clt",
+      "dataAdmissao": "2026-12-01",
+      "motivoCodigo": "admissao_inicial",
+      "departamentoId": "@departamento",
+      "cargoId": "@cargo",
+      "matricula": "T220-001",
+      "unidadeOrganizacionalId": "@unidade",
+      "areaId": "@area",
+      "centroCustoId": "@centroCusto",
+      "perfilPessoal": {
+        "dataNascimento": "1990-05-15",
+        "sexo": null,
+        "saudacao": null,
+        "estadoCivil": "Casado(a)",
+        "nacionalidade": null,
+        "naturalidade": null,
+        "escolaridade": null,
+        "curso": null,
+        "nomePai": null,
+        "nomeMae": null,
+        "cpf": "08000000806",
+        "rg": "00.111.222-3",
+        "genero": "feminino",
+        "contatoEmergenciaNome": "Contato Sintético",
+        "contatoEmergenciaTelefone": "+5521998765432"
+      },
+      "endereco": {
+        "pais": "Brasil",
+        "cep": "01001000",
+        "logradouro": "Rua Sintética",
+        "numero": "100",
+        "complemento": "Sala 2",
+        "bairro": "Centro",
+        "cidade": "São Paulo",
+        "estado": "SP"
+      },
+      "contatos": {
+        "emailPessoal": "pessoa.completa@example.test",
+        "celular": "+5511912345678",
+        "telefone": "+551131234567"
+      },
+      "contrato": {
+        "salarioBruto": "3500.50",
+        "nivel": "pleno",
+        "jornadaSemanalHoras": 44,
+        "escala": "5x2"
+      }
+    },
+    {
+      "nome": "Pessoa Sintética Planilha Mínima",
+      "empresaId": "@empresa",
+      "tipo": "estagio",
+      "dataAdmissao": "2027-01-05",
+      "motivoCodigo": "admissao_inicial",
+      "departamentoId": "@departamento",
+      "cargoId": "@cargo",
+      "perfilPessoal": {
+        "dataNascimento": "2004-08-20",
+        "sexo": null,
+        "saudacao": null,
+        "estadoCivil": null,
+        "nacionalidade": null,
+        "naturalidade": null,
+        "escolaridade": null,
+        "curso": null,
+        "nomePai": null,
+        "nomeMae": null,
+        "cpf": "70000000744"
+      },
+      "contrato": {
+        "salarioBruto": "1200.00"
+      }
+    }
+  ]
+}
