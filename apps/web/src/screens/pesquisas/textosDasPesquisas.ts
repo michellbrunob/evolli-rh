@@ -365,3 +365,37 @@ export function podeEditarPesquisa(status: StatusPesquisa): boolean {
     status === "finalizada"
   );
 }
+
+/**
+ * T221 — R-09: o resumo do convite ou lembrete por e-mail ("3 convites na
+ * fila · 1 pessoa sem e-mail no cadastro").
+ */
+export function textoDoEnvioPorEmail(
+  tipo: "convite" | "lembrete",
+  r: { enfileirados: number; semEmail: number; bloqueados: number },
+): string {
+  const partes = [
+    r.enfileirados > 0
+      ? tipo === "convite"
+        ? `${r.enfileirados === 1 ? "1 convite" : `${r.enfileirados} convites`} na fila de e-mail`
+        : `${r.enfileirados === 1 ? "1 lembrete" : `${r.enfileirados} lembretes`} na fila de e-mail`
+      : tipo === "convite"
+        ? "Nenhum convite na fila"
+        : "Nenhum lembrete na fila",
+    ...(r.semEmail > 0
+      ? [
+          r.semEmail === 1
+            ? "1 pessoa sem e-mail no cadastro"
+            : `${r.semEmail} pessoas sem e-mail no cadastro`,
+        ]
+      : []),
+    ...(r.bloqueados > 0
+      ? [
+          r.bloqueados === 1
+            ? "1 bloqueado pelo modo de teste"
+            : `${r.bloqueados} bloqueados pelo modo de teste`,
+        ]
+      : []),
+  ];
+  return `${partes.join(" · ")}.`;
+}

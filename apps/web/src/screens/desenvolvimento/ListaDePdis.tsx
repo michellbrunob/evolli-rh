@@ -68,11 +68,14 @@ import { iniciais } from "./pdi/regrasDoPdi";
 import { NOME_DO_EXCEL_DA_LISTA, planilhaDosPdis } from "./exportarListaDePdis";
 import {
   acoesDaSelecao,
+  podeReceberLembrete,
+  textoDoLembrete,
   ROTULO_DO_ESTADO,
   ROTULO_DO_FOCO,
   TOM_DO_ESTADO,
   textoDoLote,
 } from "./regrasDeDesenvolvimento";
+import { enviarLembreteDoPdi } from "../../api/pdiClient";
 import type {
   OpcaoSimples,
   ServicoDeDesenvolvimento,
@@ -322,6 +325,40 @@ export function ListaDePdis({
   const lote = acoesDaSelecao([...selecionados.values()]);
 
   /** Aplica a ação a cada PDI do lote, um por vez, e conta o resultado. */
+  const [lembrando, setLembrando] = useState(false);
+  /** T221 — R-10: lembrete por e-mail de um PDI ou da seleção. */
+  async function lembrar(
+    itens: readonly ItemDaListaDePdis[],
+    daSelecao: boolean,
+  ) {
+    const enviar = servico.enviarLembrete ?? enviarLembreteDoPdi;
+    setLembrando(true);
+    const total = {
+      pdis: 0,
+      falhas: 0,
+      enfileirados: 0,
+      semEmail: 0,
+      bloqueados: 0,
+    };
+    for (const item of itens) {
+      try {
+        const r = await enviar(item.id);
+        total.pdis += 1;
+        total.enfileirados += r.enfileirados;
+        total.semEmail += r.semEmail;
+        total.bloqueados += r.bloqueados;
+      } catch {
+        total.falhas += 1;
+      }
+    }
+    setLembrando(false);
+    if (daSelecao && total.pdis > 0) limparSelecao();
+    avisar(
+      textoDoLembrete(total),
+      total.falhas > 0 || total.pdis === 0 ? { tom: "erro" } : undefined,
+    );
+  }
+
   async function aplicarLote(
     acao: "pausar" | "arquivar",
     itens: readonly ItemDaListaDePdis[],
@@ -549,6 +586,11 @@ export function ListaDePdis({
                       }
                       onAbrir={() => onNavegar(rotaDaLinha(item))}
                       onDuplicar={() => setDuplicar(item)}
+                      onLembrar={
+                        podeReceberLembrete(item) && !lembrando
+                          ? () => void lembrar([item], false)
+                          : undefined
+                      }
                       onArquivar={() => setArquivar(item)}
                       onExcluir={() => setExcluir(item)}
                       onCancelar={() => setCancelar(item)}
@@ -579,6 +621,8 @@ export function ListaDePdis({
           quantos={selecionados.size}
           pausaveis={lote.pausaveis.length}
           arquivaveis={lote.arquivaveis.length}
+          lembraveis={lembrando ? 0 : lote.lembraveis.length}
+          onLembrar={() => void lembrar(lote.lembraveis, true)}
           onPausar={() => setLoteAberto("pausar")}
           onArquivar={() => setLoteAberto("arquivar")}
           onLimpar={limparSelecao}
@@ -688,19 +732,20 @@ function notaDosDeFora(
     : `${quantos} PDIs selecionados ${motivoVarios} e ficam como estão.`;
 }
 
-const MOTIVO_SEM_EMAIL =
-  "Os lembretes por e-mail chegam com a etapa de e-mail do Evolli.";
 const MOTIVO_SEM_PDF = "O PDF chega numa próxima etapa do Evolli.";
 
 /**
  * A barra flutuante da seleção: contagem, ações em massa e Esc para limpar.
- * Lembrete (e-mail) e PDF ainda não existem: ficam desabilitados com o
- * motivo, nunca fingindo funcionar.
+ * T221 — o lembrete por e-mail vai aos PDIs em andamento da seleção. O PDF
+ * ainda não existe: fica desabilitado com o motivo, nunca fingindo
+ * funcionar.
  */
 function BarraDaSelecao({
   quantos,
   pausaveis,
   arquivaveis,
+  lembraveis,
+  onLembrar,
   onPausar,
   onArquivar,
   onLimpar,
@@ -708,6 +753,8 @@ function BarraDaSelecao({
   readonly quantos: number;
   readonly pausaveis: number;
   readonly arquivaveis: number;
+  readonly lembraveis: number;
+  readonly onLembrar: () => void;
   readonly onPausar: () => void;
   readonly onArquivar: () => void;
   readonly onLimpar: () => void;
@@ -722,7 +769,16 @@ function BarraDaSelecao({
         {plural(quantos, "PDI selecionado", "PDIs selecionados")}
       </span>
       <span className="desenvolvimento__barra-divisor" aria-hidden="true" />
-      <Button type="button" disabled title={MOTIVO_SEM_EMAIL}>
+      <Button
+        type="button"
+        disabled={lembraveis === 0}
+        title={
+          lembraveis === 0
+            ? "Só PDIs em andamento recebem lembrete."
+            : undefined
+        }
+        onClick={onLembrar}
+      >
         <IconeEnviar tamanho={16} />
         Enviar lembrete
       </Button>
@@ -1118,6 +1174,7 @@ function LinhaDoPdi({
   onSelecionar,
   onAbrir,
   onDuplicar,
+  onLembrar,
   onArquivar,
   onExcluir,
   onCancelar,
@@ -1128,6 +1185,8 @@ function LinhaDoPdi({
   readonly onSelecionar: () => void;
   readonly onAbrir: () => void;
   readonly onDuplicar: () => void;
+  /** T221 — só PDI em andamento; ausente, o item não aparece. */
+  readonly onLembrar?: (() => void) | undefined;
   readonly onArquivar: () => void;
   readonly onExcluir: () => void;
   readonly onCancelar: () => void;
@@ -1286,6 +1345,14 @@ function LinhaDoPdi({
                   descricao={MOTIVO_SEM_PDF}
                 />
               )}
+              {onLembrar ? (
+                <DropdownMenuItem
+                  icone={<IconeEnviar tamanho={16} />}
+                  onSelect={onLembrar}
+                >
+                  Enviar lembrete
+                </DropdownMenuItem>
+              ) : null}
               {podeDuplicar ? (
                 <DropdownMenuItem
                   icone={<IconeCopiar tamanho={16} />}

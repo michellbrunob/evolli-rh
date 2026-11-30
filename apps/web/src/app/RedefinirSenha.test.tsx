@@ -1,0 +1,168 @@
+/**
+ * T221 — R-05: "Esqueci minha senha" no login (resposta neutra) e a tela de
+ * redefinição pelo link (o token sai do endereço; mensagens genéricas).
+ */
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { LoginScreen } from "./LoginScreen";
+import { RedefinirSenha } from "./RedefinirSenha";
+import {
+  conviteDaPesquisaPublica,
+  ehRedefinicaoDeSenha,
+  tokenDaPesquisaPublica,
+  tokenDaRedefinicao,
+} from "./rotaPublica";
+import {
+  ApiError,
+  redefinirSenha,
+  solicitarRedefinicaoDeSenha,
+} from "../api/authClient";
+
+vi.mock("../api/authClient", async () => {
+  const actual =
+    await vi.importActual<typeof import("../api/authClient")>(
+      "../api/authClient",
+    );
+  return {
+    ...actual,
+    solicitarRedefinicaoDeSenha: vi.fn(),
+    redefinirSenha: vi.fn(),
+  };
+});
+
+const SENHA_NOVA = "uma frase sintetica bem longa";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.history.replaceState(null, "", window.location.pathname);
+});
+
+describe("T221 — rotas públicas", () => {
+  it("reconhece a redefinição e o token", () => {
+    expect(ehRedefinicaoDeSenha("#/redefinir-senha?token=abc")).toBe(true);
+    expect(ehRedefinicaoDeSenha("#/redefinir-senha")).toBe(true);
+    expect(ehRedefinicaoDeSenha("#/pessoas")).toBe(false);
+    expect(tokenDaRedefinicao("#/redefinir-senha?token=a%2Db")).toBe("a-b");
+    expect(tokenDaRedefinicao("#/redefinir-senha")).toBeNull();
+  });
+
+  it("o convite do link (c=) é lido sem atrapalhar o token e a rodada", () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    expect(tokenDaPesquisaPublica(`#/p/abc?rodada=30&c=${id}`)).toBe("abc");
+    expect(conviteDaPesquisaPublica(`#/p/abc?rodada=30&c=${id}`)).toBe(id);
+    expect(conviteDaPesquisaPublica(`#/p/abc?c=${id}`)).toBe(id);
+    expect(conviteDaPesquisaPublica("#/p/abc")).toBeNull();
+  });
+});
+
+describe("T221 — Esqueci minha senha", () => {
+  it("pede o link e responde sempre igual (sem dizer se a conta existe)", async () => {
+    vi.mocked(solicitarRedefinicaoDeSenha).mockResolvedValue();
+    render(<LoginScreen onLoginSuccess={vi.fn()} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Esqueci minha senha" }),
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Esqueci minha senha" }),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/E-mail/), {
+      target: { value: "pessoa@example.test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar link" }));
+    await waitFor(() =>
+      expect(solicitarRedefinicaoDeSenha).toHaveBeenCalledWith(
+        "pessoa@example.test",
+      ),
+    );
+    expect(
+      await screen.findByText(/Se houver uma conta com este e-mail/),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Voltar para a entrada" }),
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Entrar" }),
+    ).toBeInTheDocument();
+  });
+
+  it("429 vira aviso de muitas tentativas", async () => {
+    vi.mocked(solicitarRedefinicaoDeSenha).mockRejectedValue(
+      new ApiError(429, "x"),
+    );
+    render(<LoginScreen onLoginSuccess={vi.fn()} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Esqueci minha senha" }),
+    );
+    fireEvent.change(screen.getByLabelText(/E-mail/), {
+      target: { value: "pessoa@example.test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar link" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Muitas tentativas",
+    );
+  });
+});
+
+describe("T221 — Criar senha nova pelo link", () => {
+  it("tira o token do endereço e cria a senha", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "#/redefinir-senha?token=tok-sintetico",
+    );
+    vi.mocked(redefinirSenha).mockResolvedValue();
+    render(<RedefinirSenha />);
+    expect(window.location.hash).toBe("#/redefinir-senha");
+    fireEvent.change(screen.getByLabelText(/^Senha nova/), {
+      target: { value: SENHA_NOVA },
+    });
+    fireEvent.change(screen.getByLabelText(/Repita a senha nova/), {
+      target: { value: SENHA_NOVA },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar senha nova" }));
+    await waitFor(() =>
+      expect(redefinirSenha).toHaveBeenCalledWith("tok-sintetico", SENHA_NOVA),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Senha alterada",
+    );
+  });
+
+  it("confere tamanho e confirmação antes de enviar", () => {
+    render(<RedefinirSenha hashInicial="#/redefinir-senha?token=t" />);
+    fireEvent.change(screen.getByLabelText(/^Senha nova/), {
+      target: { value: "curta" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar senha nova" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("pelo menos 15");
+    fireEvent.change(screen.getByLabelText(/^Senha nova/), {
+      target: { value: SENHA_NOVA },
+    });
+    fireEvent.change(screen.getByLabelText(/Repita a senha nova/), {
+      target: { value: `${SENHA_NOVA}x` },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar senha nova" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("não são iguais");
+    expect(redefinirSenha).not.toHaveBeenCalled();
+  });
+
+  it("link vencido ou usado: mensagem genérica", async () => {
+    vi.mocked(redefinirSenha).mockRejectedValue(new ApiError(400, "x"));
+    render(<RedefinirSenha hashInicial="#/redefinir-senha?token=t" />);
+    fireEvent.change(screen.getByLabelText(/^Senha nova/), {
+      target: { value: SENHA_NOVA },
+    });
+    fireEvent.change(screen.getByLabelText(/Repita a senha nova/), {
+      target: { value: SENHA_NOVA },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar senha nova" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "O link é inválido, venceu ou já foi usado.",
+    );
+  });
+
+  it("sem token: explica e leva de volta", () => {
+    render(<RedefinirSenha hashInicial="#/redefinir-senha" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("não está completo");
+  });
+});

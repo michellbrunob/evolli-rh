@@ -1646,8 +1646,9 @@ export function AssistenteDoPdi({
           ))}
         </div>
         <p id={`${base}-lembrete-ajuda`} className="pdi-ajuda">
-          O envio por e-mail chega numa próxima etapa do Evolli. A escolha fica
-          gravada e passa a valer quando ele for ligado.
+          O lembrete automático, dois dias antes de cada conversa, chega numa
+          próxima etapa do Evolli. A escolha fica gravada e já vale para o
+          lembrete enviado pela lista de PDIs.
         </p>
       </SecaoDoCadastro>
     </>

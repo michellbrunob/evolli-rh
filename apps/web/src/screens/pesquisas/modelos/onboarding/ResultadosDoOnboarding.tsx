@@ -612,13 +612,27 @@ function VisaoGeral({
             <strong>{r.funil.aguardandoEmail}</strong>
           </div>
           <div>
+            <span className="pesquisas__suave">Enviados</span>
+            <strong>{r.funil.enviados}</strong>
+          </div>
+          <div>
+            <span className="pesquisas__suave">Clicaram</span>
+            <strong>{r.funil.clicaram ?? 0}</strong>
+          </div>
+          <div>
             <span className="pesquisas__suave">Responderam</span>
             <strong>{r.funil.responderam}</strong>
           </div>
+          <div>
+            <span className="pesquisas__suave">Não saíram</span>
+            <strong>
+              {(r.funil.falharam ?? 0) + (r.funil.bloqueados ?? 0)}
+            </strong>
+          </div>
         </div>
         <p className="pesquisas__suave">
-          Abrir e clicar no convite entram no funil quando o envio por e-mail
-          estiver ligado.
+          O clique conta quando a pessoa abre o link do próprio convite. A
+          abertura do e-mail não é medida (sem imagem rastreadora).
         </p>
       </section>
     </>

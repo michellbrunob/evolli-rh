@@ -9,7 +9,7 @@
  * O rascunho é gravado assim que o assistente abre (a rota passa a
  * `<id>/rascunho`) e a cada etapa; ao reabrir, volta com tudo e na etapa em
  * que a pessoa parou. O Evolli ainda não envia e-mail: os convites ficam
- * "aguardando e-mail" e o RH manda o link ("Enviar teste" fica preparado).
+ * "aguardando e-mail" até sair pela fila (T221: "Enviar teste" ligado).
  */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type {
@@ -25,6 +25,7 @@ import { IconeMais, IconeRemover, IconeVoltar } from "../../../../ui/icones";
 import { BarraDeEtapas, CampoDeBusca, CartaoDeSecao } from "../../componentes";
 import type { ServicoDePesquisas } from "../../servicoDePesquisas";
 import { CampoDoLink } from "../../TelaDeGerada";
+import { enviarTesteDoOnboarding } from "../../../../api/pesquisasClient";
 import { lembrarRascunho, memoriaDoRascunho } from "../../rascunhosLocais";
 import { enderecoDaPrevia } from "../../rotasDePesquisas";
 import { IDENTIFICACOES, novoId } from "../../textosDasPesquisas";
@@ -443,9 +444,8 @@ export function AssistenteDoOnboarding({
             </div>
           </div>
           <p className="avaliacao__aviso avaliacao__aviso--info" role="note">
-            O envio por e-mail entra na próxima etapa do Evolli. Até lá, os
-            convites ficam aguardando e-mail e as pessoas entram na data de cada
-            uma: envie o link pelo canal que preferir.
+            Os convites saem por e-mail na data de cada pessoa. Quem não tem
+            e-mail no cadastro não recebe: envie o link pelo canal que preferir.
           </p>
           {ativada.link ? <CampoDoLink link={ativada.link} principal /> : null}
           <div className="pesquisas__acoes">
@@ -494,6 +494,7 @@ export function AssistenteDoOnboarding({
       ) : etapa === 3 ? (
         <EtapaEmail
           ids={ids}
+          nome={nome}
           config={config}
           mudar={mudar}
           empresa={empresa}
@@ -1427,12 +1428,13 @@ function EtapaPublico({
   );
 }
 
-/** O aviso do "Enviar teste" enquanto o envio de e-mail não está ligado. */
+/** T221 — o que o "Enviar teste" faz. */
 const MOTIVO_DO_TESTE =
-  "O envio de e-mail entra na próxima etapa do Evolli. Até lá, use a prévia para ver o convite e a pesquisa.";
+  "Envia este convite, com o texto da etapa E-mail, para o e-mail da sua conta.";
 
 function EtapaEmail({
   ids,
+  nome,
   config,
   mudar,
   empresa,
@@ -1442,6 +1444,7 @@ function EtapaEmail({
   pessoas,
 }: {
   readonly ids: string;
+  readonly nome: string;
   readonly config: ConfigOnboarding;
   readonly mudar: (m: Partial<ConfigOnboarding>) => void;
   readonly empresa: string | null;
@@ -1548,10 +1551,10 @@ function EtapaEmail({
           </p>
         </div>
         <p className="avaliacao__aviso avaliacao__aviso--info" role="note">
-          O envio por e-mail entra na próxima etapa do Evolli. Até lá, os
-          convites ficam aguardando e-mail.
+          Os convites saem por e-mail na data de cada pessoa. Sem o e-mail
+          configurado no Evolli, eles ficam aguardando e saem depois.
         </p>
-        <BotaoDeTeste ids={ids} />
+        <BotaoDeTeste ids={ids} nome={nome} email={config.email} />
       </CartaoDeSecao>
       <CartaoDeSecao titulo="Modelo do e-mail">
         <div
@@ -1773,19 +1776,50 @@ function EtapaEmail({
   );
 }
 
-/** "Enviar teste para mim": preparado, desligado até o envio de e-mail. */
-function BotaoDeTeste({ ids }: { readonly ids: string }) {
+/**
+ * T221 — R-07: "Enviar teste para mim": o convite com o texto da etapa
+ * E-mail vai para o e-mail da conta de quem está criando (pela fila).
+ */
+function BotaoDeTeste({
+  ids,
+  nome,
+  email,
+  enviar = enviarTesteDoOnboarding,
+}: {
+  readonly ids: string;
+  readonly nome: string;
+  readonly email: ConfigOnboarding["email"];
+  readonly enviar?: typeof enviarTesteDoOnboarding;
+}) {
+  const [estado, setEstado] = useState<
+    "livre" | "enviando" | "feito" | "falhou"
+  >("livre");
   return (
     <div className="onboarding__teste">
       <Button
         variant="secondary"
-        disabled
+        disabled={estado === "enviando"}
         aria-describedby={`${ids}-teste-motivo`}
+        onClick={() => {
+          setEstado("enviando");
+          enviar({
+            nome,
+            assunto: email.assunto ?? null,
+            titulo: email.titulo ?? null,
+            mensagem: email.mensagem ?? null,
+          })
+            .then(() => setEstado("feito"))
+            .catch(() => setEstado("falhou"));
+        }}
       >
-        Enviar teste para mim
+        {estado === "enviando" ? "Enviando…" : "Enviar teste para mim"}
       </Button>
-      <p id={`${ids}-teste-motivo`} className="pesquisas__suave">
-        {MOTIVO_DO_TESTE}
+      <p id={`${ids}-teste-motivo`} className="pesquisas__suave" role="status">
+        {estado === "feito"
+          ? "Teste na fila: ele chega ao e-mail da sua conta em instantes."
+          : estado === "falhou"
+            ? "Não foi possível enviar o teste. Tente de novo."
+            : MOTIVO_DO_TESTE}
       </p>
     </div>
   );
@@ -1932,7 +1966,7 @@ function EtapaEnviar({
             Abrir prévia
           </Button>
         </div>
-        <BotaoDeTeste ids={ids} />
+        <BotaoDeTeste ids={ids} nome={nome} email={config.email} />
       </CartaoDeSecao>
     </>
   );

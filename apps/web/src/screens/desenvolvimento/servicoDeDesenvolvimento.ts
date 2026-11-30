@@ -3,7 +3,7 @@
  * os testes, um falso).
  */
 import * as lista from "../../api/listaDePdisClient";
-import { pausarPdi } from "../../api/pdiClient";
+import { enviarLembreteDoPdi, pausarPdi } from "../../api/pdiClient";
 import * as modelos from "../../api/modelosDePdiClient";
 import { listarColaboradores } from "../../api/colaboradoresClient";
 import { listarDepartamentos } from "../../api/organizacaoClient";
@@ -37,6 +37,8 @@ export interface ServicoDeDesenvolvimento {
   readonly listarDepartamentos: () => Promise<readonly OpcaoSimples[]>;
   /** Pessoas com vínculo ativo, pela busca (duplicar para outra pessoa). */
   readonly buscarAtivos: (busca: string) => Promise<readonly OpcaoSimples[]>;
+  /** T221 — R-10: lembrete por e-mail (sem ele, o cliente real). */
+  readonly enviarLembrete?: typeof enviarLembreteDoPdi;
 }
 
 export const servicoDeDesenvolvimentoDoServidor: ServicoDeDesenvolvimento = {
@@ -44,6 +46,7 @@ export const servicoDeDesenvolvimentoDoServidor: ServicoDeDesenvolvimento = {
   duplicarPdi: lista.duplicarPdi,
   arquivarPdi: lista.arquivarPdi,
   pausarPdi: (pdiId, entrada) => pausarPdi(pdiId, entrada),
+  enviarLembrete: enviarLembreteDoPdi,
   excluirPdi: lista.excluirPdi,
   exportarPdis: lista.exportarPdis,
   cancelarPdi: lista.cancelarPdiDaLista,

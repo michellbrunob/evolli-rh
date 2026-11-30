@@ -601,6 +601,9 @@ function Andamento({
         {det.convites.aguardandoEmail
           ? ` · ${plural(det.convites.aguardandoEmail, "convite aguardando e-mail", "convites aguardando e-mail")}`
           : ""}
+        {det.convites.falharam || det.convites.bloqueados
+          ? ` · ${plural((det.convites.falharam ?? 0) + (det.convites.bloqueados ?? 0), "e-mail não saiu", "e-mails não saíram")}`
+          : ""}
       </p>
       <ul className="avaliacao__lista-times">
         {det.times.map((t) => (

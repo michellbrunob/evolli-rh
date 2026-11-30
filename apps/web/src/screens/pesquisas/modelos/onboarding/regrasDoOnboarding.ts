@@ -141,6 +141,9 @@ export const ROTULO_DA_SITUACAO = {
   sem_email: "Sem e-mail",
   respondido: "Respondeu",
   pulado: "Pulado",
+  // T221 — o desfecho do e-mail do convite.
+  falhou: "E-mail não saiu",
+  bloqueado_teste: "Bloqueado (modo de teste)",
 } as const;
 
 /** As cores prontas do e-mail personalizado (a principal e o fundo claro). */

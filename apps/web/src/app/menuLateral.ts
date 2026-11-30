@@ -246,6 +246,12 @@ export const MENU_LATERAL: readonly SecaoDoMenu[] = [
         rotulo: "Roadmap",
         icone: IconeRoadmap,
       },
+      // T221 — Administração do Sistema: só o master técnico.
+      {
+        tipo: "modulo",
+        grupo: "Administração do Sistema",
+        papeis: ["master_tecnico"],
+      },
       { tipo: "modulo", grupo: "Configurações" },
     ],
   },

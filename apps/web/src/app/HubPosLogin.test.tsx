@@ -211,6 +211,12 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Pesquisas",
         "Segurança",
         "Permissões de acesso",
+        // T221 — Administração do Sistema e as seções (só master_tecnico).
+        "Administração do Sistema",
+        "E-mail",
+        "Armazenamento",
+        "Operação",
+        "Contas internas",
         "Configurações",
         // T209 — Empresas e Nova empresa (quem cria).
         "Empresas",

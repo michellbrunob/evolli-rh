@@ -108,6 +108,11 @@ export interface GrupoNavegacao {
  */
 export const PAPEIS_MINHA_EQUIPE: readonly string[] = ["gestor", "rh"];
 
+/** T221 — só o master técnico abre a Administração do Sistema. */
+export const PAPEIS_ADMINISTRACAO_DO_SISTEMA: readonly string[] = [
+  "master_tecnico",
+];
+
 /**
  * Papéis a que o RBAC concede `gestor_atribuicao` — só `rh`, na própria
  * empresa. `master_tecnico` é negado de propósito: não tem empresa, e toda
@@ -499,6 +504,37 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
     ],
   },
   {
+    // T221 — Administração do Sistema: só o master técnico (o servidor
+    // recusa todas as rotas aos demais). Integrações, E-mail, Armazenamento,
+    // Operação e Contas internas; as seções são sub-páginas do módulo.
+    titulo: "Administração do Sistema",
+    icone: "administracao",
+    daConta: true,
+    destinos: [
+      {
+        id: "administracao-sistema",
+        label: "Administração do Sistema",
+        subRotulo: "Integrações, e-mail, armazenamento e operação",
+        estado: "funcional",
+        papeis: PAPEIS_ADMINISTRACAO_DO_SISTEMA,
+      },
+      ...(
+        [
+          ["sistema-email", "E-mail"],
+          ["sistema-armazenamento", "Armazenamento"],
+          ["sistema-operacao", "Operação"],
+          ["sistema-contas-internas", "Contas internas"],
+        ] as const
+      ).map(([id, label]) => ({
+        id,
+        label,
+        estado: "funcional" as const,
+        papeis: PAPEIS_ADMINISTRACAO_DO_SISTEMA,
+        agrupadoEm: "administracao-sistema",
+      })),
+    ],
+  },
+  {
     // T208 — Configurações: a própria conta. Por ora, um só submódulo com
     // tela (Meu perfil, só leitura, com o que `GET /v1/users/me` já trouxe).
     // Segurança, Empresas e Equipe e permissões não aparecem até existirem.
@@ -846,6 +882,12 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "seguranca",
     "configuracoes-empresas",
     "nova-empresa",
+    // T221 — Administração do Sistema (só o master técnico).
+    "administracao-sistema",
+    "sistema-email",
+    "sistema-armazenamento",
+    "sistema-operacao",
+    "sistema-contas-internas",
   ],
   // T218 — o gestor conduz os PDIs do time (abre pela URL e pela ficha; o
   // menu dele continua sendo Liderança).

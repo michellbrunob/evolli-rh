@@ -10,6 +10,7 @@ import type { PesquisaDetalhe } from "../../api/pesquisasClient";
 import { Button, StatusBadge } from "../../components";
 import {
   IconeAvancar,
+  IconeEnviar,
   IconeEditar,
   IconeModelo,
   IconeNovaAba,
@@ -17,7 +18,53 @@ import {
   IconeSucesso,
 } from "../../ui/icones";
 import { AvisoNaoIdentificaveis } from "./AvisoNaoIdentificaveis";
-import { copiarLink, enderecoDoLink } from "./textosDasPesquisas";
+import {
+  copiarLink,
+  enderecoDoLink,
+  textoDoEnvioPorEmail,
+} from "./textosDasPesquisas";
+import { enviarConvitesDaPesquisa } from "../../api/pesquisasClient";
+
+/**
+ * T221 — R-09: o convite por e-mail logo depois de criar (o lembrete fica
+ * em Acompanhar respostas › Enviar por e-mail).
+ */
+export function ConvitePorEmail({
+  pesquisaId,
+  enviar = enviarConvitesDaPesquisa,
+}: {
+  readonly pesquisaId: string;
+  readonly enviar?: typeof enviarConvitesDaPesquisa;
+}) {
+  const [estado, setEstado] = useState<"livre" | "enviando" | "feito">("livre");
+  const [texto, setTexto] = useState<string | null>(null);
+  return (
+    <div className="pesquisas__etapa">
+      <Button
+        variant="secondary"
+        disabled={estado !== "livre"}
+        onClick={() => {
+          setEstado("enviando");
+          enviar(pesquisaId, "convite")
+            .then((r) => {
+              setTexto(textoDoEnvioPorEmail("convite", r));
+              setEstado("feito");
+            })
+            .catch(() => {
+              setTexto("Não foi possível enviar o convite. Tente de novo.");
+              setEstado("livre");
+            });
+        }}
+      >
+        <IconeEnviar tamanho={16} />
+        {estado === "enviando" ? "Enviando…" : "Enviar convite por e-mail"}
+      </Button>
+      <p className="pesquisas__aviso" role="status">
+        {texto ?? ""}
+      </p>
+    </div>
+  );
+}
 import { PESQUISAS_TITULO_ID } from "./tituloDasPesquisas";
 import { voltarAoTopo } from "./voltarAoTopo";
 
@@ -153,7 +200,10 @@ export function TelaDeGerada({
               <StatusBadge variant="success">Ativa</StatusBadge>
             </p>
             {pesquisa.link ? (
-              <CampoDoLink link={pesquisa.link} principal />
+              <>
+                <CampoDoLink link={pesquisa.link} principal />
+                <ConvitePorEmail pesquisaId={pesquisa.id} />
+              </>
             ) : (
               <p className="pesquisas__suave">
                 O link ainda não chegou. Abra a pesquisa na lista para copiá-lo.

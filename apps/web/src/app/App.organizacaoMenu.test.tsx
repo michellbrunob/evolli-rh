@@ -139,6 +139,9 @@ describe("T211 — menu por papel (correção final)", () => {
         // T215 — Segurança, logo acima de Roadmap.
         "Segurança",
         "Roadmap",
+        // T221 — Administração do Sistema: só master_tecnico, antes de
+        // Configurações.
+        ...(papel === "master_tecnico" ? ["Administração do Sistema"] : []),
         "Configurações",
       ]);
       expect(titulosDeSecao()).toEqual(["Pessoas", "Remuneração"]);
@@ -291,6 +294,8 @@ describe("T211 — árvore do menu", () => {
       "Benefícios",
       // T215 — Segurança (Sessões ativas e Permissões de acesso).
       "Segurança",
+      // T221 — Administração do Sistema (só master_tecnico).
+      "Administração do Sistema",
       "Configurações",
     ]);
     // "Jornada" (Ponto) também não é item.

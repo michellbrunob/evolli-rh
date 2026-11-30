@@ -13,7 +13,10 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PesquisaDetalhe } from "../../../../api/pesquisasClient";
+import {
+  enviarTesteDoOnboarding,
+  type PesquisaDetalhe,
+} from "../../../../api/pesquisasClient";
 import { lembrarRascunho, memoriaDoRascunho } from "../../rascunhosLocais";
 import { AssistenteDoOnboarding, naEmpresa } from "./AssistenteDoOnboarding";
 import {
@@ -50,6 +53,16 @@ import { DocumentoDoOnboarding } from "./RelatorioDoOnboarding";
 import { ResultadosDoOnboarding } from "./ResultadosDoOnboarding";
 
 const HOJE = "2026-11-27";
+
+// T221 — "Enviar teste para mim" chama o servidor: nunca o fetch real.
+vi.mock("../../../../api/pesquisasClient", async (original) => {
+  const actual =
+    await original<typeof import("../../../../api/pesquisasClient")>();
+  return {
+    ...actual,
+    enviarTesteDoOnboarding: vi.fn(async () => ({ situacao: "enfileirado" })),
+  };
+});
 
 afterEach(() => localStorage.clear());
 
@@ -424,7 +437,9 @@ describe("T216 — assistente do onboarding", () => {
       email: { modelo: "personalizado", assunto: "Seus primeiros dias" },
     });
     expect(
-      await screen.findByText(/os convites ficam aguardando e-mail/),
+      await screen.findByText(
+        /Os convites saem por e-mail na data de cada pessoa/,
+      ),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Ver envios" }));
     expect(onVerEnvios).toHaveBeenCalledWith("onb-1");
@@ -931,7 +946,7 @@ describe("T216 — e-mail e envio do onboarding (R3)", () => {
     expect(link).toHaveAttribute("target", "_blank");
   });
 
-  it("prévia com a empresa ativa, para quem e 'Ver como'; teste preparado e desligado", async () => {
+  it("prévia com a empresa ativa, para quem e 'Ver como'; teste ligado (T221)", async () => {
     await irAoEmail();
     const previa = screen.getByRole("group", { name: "Prévia do e-mail" });
     expect(previa).toHaveTextContent("De: Empresa Sintética");
@@ -949,11 +964,20 @@ describe("T216 — e-mail e envio do onboarding (R3)", () => {
     expect(previa).toHaveTextContent("Para: Bia Sem Email");
     expect(previa).toHaveTextContent("Olá, Bia,");
     const teste = screen.getByRole("button", { name: "Enviar teste para mim" });
-    expect(teste).toBeDisabled();
+    // T221 — R-07: o teste vai para o e-mail da conta, pela fila.
+    expect(teste).toBeEnabled();
     expect(teste).toHaveAccessibleDescription(
-      /O envio de e-mail entra na próxima etapa do Evolli/,
+      "Envia este convite, com o texto da etapa E-mail, para o e-mail da sua conta.",
     );
     expect(screen.getByText(/remetente Empresa Sintética/)).toBeInTheDocument();
+    vi.mocked(enviarTesteDoOnboarding).mockClear();
+    fireEvent.click(teste);
+    await waitFor(() =>
+      expect(teste).toHaveAccessibleDescription(
+        "Teste na fila: ele chega ao e-mail da sua conta em instantes.",
+      ),
+    );
+    expect(enviarTesteDoOnboarding).toHaveBeenCalledTimes(1);
   });
 
   it("sem o nome da empresa: textos neutros, nunca 'na a empresa'", async () => {
@@ -1016,7 +1040,7 @@ describe("T216 — e-mail e envio do onboarding (R3)", () => {
     });
   });
 
-  it("teste antes de enviar: abre a prévia do rascunho; o envio de teste fica desligado", async () => {
+  it("teste antes de enviar: abre a prévia do rascunho; o envio de teste fica ligado (T221)", async () => {
     const { onAbrirPrevia } = await irAoEmail();
     proximo(/Próximo: Enviar/);
     const cartao = await screen.findByRole("region", {
@@ -1028,7 +1052,7 @@ describe("T216 — e-mail e envio do onboarding (R3)", () => {
     expect(onAbrirPrevia).toHaveBeenCalledWith("onb-1");
     expect(
       within(cartao).getByRole("button", { name: "Enviar teste para mim" }),
-    ).toBeDisabled();
+    ).toBeEnabled();
     expect(
       screen.getByText(/Remetente Empresa Sintética · Padrão/),
     ).toBeInTheDocument();

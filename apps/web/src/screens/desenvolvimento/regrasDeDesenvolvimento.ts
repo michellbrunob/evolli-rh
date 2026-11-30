@@ -383,12 +383,63 @@ export function conferirModelo(m: ModeloEmEdicao): ErrosDoModelo {
  * agora — pelas `acoes` que o servidor manda em cada linha.
  */
 export function acoesDaSelecao<
-  T extends { readonly acoes?: readonly AcaoPdi[] },
->(itens: readonly T[]): { pausaveis: T[]; arquivaveis: T[] } {
+  T extends {
+    readonly acoes?: readonly AcaoPdi[];
+    readonly estado?: string;
+    readonly arquivado?: boolean;
+  },
+>(itens: readonly T[]): { pausaveis: T[]; arquivaveis: T[]; lembraveis: T[] } {
   return {
     pausaveis: itens.filter((i) => i.acoes?.includes("pausar") ?? false),
     arquivaveis: itens.filter((i) => i.acoes?.includes("arquivar") ?? false),
+    // T221 — R-10: o lembrete por e-mail é só do PDI em andamento.
+    lembraveis: itens.filter(podeReceberLembrete),
   };
+}
+
+/** T221 — R-10: só o PDI em andamento (e não arquivado) recebe lembrete. */
+export function podeReceberLembrete(i: {
+  readonly estado?: string;
+  readonly arquivado?: boolean;
+}): boolean {
+  return i.estado === "em_andamento" && !i.arquivado;
+}
+
+/**
+ * T221 — R-10: o aviso depois do lembrete (de um PDI ou da seleção):
+ * quantos e-mails entraram na fila e quantas pessoas ficaram sem.
+ */
+export function textoDoLembrete(r: {
+  readonly pdis: number;
+  readonly falhas: number;
+  readonly enfileirados: number;
+  readonly semEmail: number;
+  readonly bloqueados: number;
+}): string {
+  if (r.pdis === 0) {
+    return "Nenhum lembrete foi enviado. Atualize a lista e tente de novo.";
+  }
+  const partes = [
+    r.enfileirados > 0
+      ? `${plural(r.enfileirados, "lembrete", "lembretes")} na fila de e-mail`
+      : "Nenhum lembrete na fila de e-mail",
+    ...(r.semEmail > 0
+      ? [`${plural(r.semEmail, "pessoa", "pessoas")} sem e-mail no cadastro`]
+      : []),
+    ...(r.bloqueados > 0
+      ? [
+          `${plural(r.bloqueados, "bloqueado", "bloqueados")} pelo modo de teste`,
+        ]
+      : []),
+    ...(r.falhas > 0
+      ? [
+          r.falhas === 1
+            ? "1 PDI não pôde receber lembrete"
+            : `${r.falhas} PDIs não puderam receber lembrete`,
+        ]
+      : []),
+  ];
+  return `${partes.join(" · ")}.`;
 }
 
 const PARTICIPIO_DO_LOTE = {

@@ -13,18 +13,18 @@
  *
  * **Não mudou nada do contrato.** Mesmos campos, mesmo `autoComplete`, mesmas
  * mensagens genéricas, mesma máquina de duas fases, mesmo `onLoginSuccess`.
- * E continua sem cadastro, "lembrar-me", CAPTCHA, recuperação de senha,
- * registro de ponto ou SSO: nenhum deles tem contrato de servidor, e um botão
- * que o servidor não honra é promessa vazia — a mesma regra que governou a
- * T159.
+ * E continua sem cadastro, "lembrar-me", CAPTCHA, registro de ponto ou SSO:
+ * nenhum deles tem contrato de servidor, e um botão que o servidor não honra
+ * é promessa vazia — a mesma regra que governou a T159. T221 — "Esqueci
+ * minha senha" entrou com o envio de e-mail (R-05): resposta sempre neutra.
  *
  * Máquina de duas fases dentro da própria tela de login, sem renderizar o
  * shell: `credenciais` → (se o backend indicar MFA) → `mfa`. Enquanto o 2º
  * fator não é verificado, NENHUMA sessão plena existe e o shell nunca aparece
  * — só `onLoginSuccess` (chamado após sessão real) libera o `AutenticacaoApp`.
  *
- * Sem cadastro público, gestão de usuários, redefinição de senha ou SSO nesta
- * tela. O `challengeToken` opaco vive só em estado de componente (memória),
+ * Sem cadastro público, gestão de usuários ou SSO nesta tela (a senha nova
+ * se cria na tela do link, `RedefinirSenha`). O `challengeToken` opaco vive só em estado de componente (memória),
  * nunca em storage/URL/DOM persistente, e é descartado ao voltar ou ao
  * concluir. Senha e código são limpos do estado assim que deixam de ser
  * necessários.
@@ -35,7 +35,12 @@
  */
 import { useId, useState } from "react";
 import { Button, FormField } from "../components";
-import { ApiError, login, verifyMfa } from "../api/authClient";
+import {
+  ApiError,
+  login,
+  solicitarRedefinicaoDeSenha,
+  verifyMfa,
+} from "../api/authClient";
 import {
   IconeAdicionarPessoa,
   IconeCadeado,
@@ -181,7 +186,8 @@ interface LoginScreenProps {
   onLoginSuccess: () => void;
 }
 
-type Fase = "credenciais" | "mfa";
+/** T221 — "esqueci": o pedido do link de redefinição (R-05). */
+type Fase = "credenciais" | "mfa" | "esqueci";
 
 function mensagemErroCredenciais(erro: unknown): string {
   if (erro instanceof ApiError) {
@@ -223,6 +229,37 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
   const emailId = useId();
   const senhaId = useId();
   const codigoId = useId();
+  const esqueciId = useId();
+  const [pedidoFeito, setPedidoFeito] = useState(false);
+
+  async function handleSubmitEsqueci(evento: React.FormEvent) {
+    evento.preventDefault();
+    if (enviando) return;
+    setEnviando(true);
+    setErro(null);
+    try {
+      await solicitarRedefinicaoDeSenha(email.trim());
+      // Mesma mensagem exista ou não a conta (sem enumeração).
+      setPedidoFeito(true);
+    } catch (err: unknown) {
+      setErro(
+        err instanceof ApiError && err.status === 429
+          ? "Muitas tentativas. Aguarde alguns minutos e tente novamente."
+          : err instanceof ApiError && err.status === 400
+            ? "Confira o e-mail digitado."
+            : "Não foi possível pedir o link. Tente novamente em instantes.",
+      );
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  function irParaEsqueci() {
+    setSenha("");
+    setErro(null);
+    setPedidoFeito(false);
+    setFase("esqueci");
+  }
 
   async function handleSubmitCredenciais(evento: React.FormEvent) {
     evento.preventDefault();
@@ -289,7 +326,11 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
 
         <div className="login-screen__card">
           <h1 id={LOGIN_TITULO_ID} className="login-screen__title">
-            {fase === "credenciais" ? "Entrar" : "Verificação em duas etapas"}
+            {fase === "credenciais"
+              ? "Entrar"
+              : fase === "esqueci"
+                ? "Esqueci minha senha"
+                : "Verificação em duas etapas"}
           </h1>
 
           {fase === "credenciais" ? (
@@ -361,6 +402,9 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                   {enviando ? "Entrando…" : "Entrar"}
                   {enviando ? null : <IconeEntrar tamanho={18} />}
                 </Button>
+                <Button type="button" variant="subtle" onClick={irParaEsqueci}>
+                  Esqueci minha senha
+                </Button>
               </form>
 
               <p className="login-screen__acesso">
@@ -371,6 +415,69 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                 </span>
               </p>
             </>
+          ) : fase === "esqueci" ? (
+            pedidoFeito ? (
+              <>
+                <p className="login-screen__subtitle" role="status">
+                  Se houver uma conta com este e-mail, você vai receber um link
+                  para criar uma senha nova. O link vale por 20 minutos.
+                </p>
+                <div className="login-screen__mfa-acoes">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={voltarParaCredenciais}
+                  >
+                    Voltar para a entrada
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="login-screen__subtitle">
+                  Digite o e-mail da sua conta. Enviaremos um link para criar
+                  uma senha nova.
+                </p>
+                <form
+                  className="login-screen__form"
+                  aria-label="Pedir link de nova senha"
+                  onSubmit={(e) => void handleSubmitEsqueci(e)}
+                >
+                  <FormField id={esqueciId} label="E-mail" required>
+                    {(control) => (
+                      <input
+                        type="email"
+                        autoComplete="username"
+                        placeholder="nome@empresa.com.br"
+                        value={email}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          setErro(null);
+                        }}
+                        {...control}
+                      />
+                    )}
+                  </FormField>
+                  {erro ? (
+                    <p className="login-screen__erro" role="alert">
+                      {erro}
+                    </p>
+                  ) : null}
+                  <div className="login-screen__mfa-acoes">
+                    <Button
+                      type="button"
+                      variant="subtle"
+                      onClick={voltarParaCredenciais}
+                    >
+                      Voltar
+                    </Button>
+                    <Button type="submit" variant="primary" disabled={enviando}>
+                      {enviando ? "Enviando…" : "Enviar link"}
+                    </Button>
+                  </div>
+                </form>
+              </>
+            )
           ) : (
             <>
               <p className="login-screen__subtitle">

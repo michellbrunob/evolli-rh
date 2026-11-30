@@ -99,12 +99,16 @@ describe("T215 — Segurança no menu", () => {
     "%s: Segurança no rodapé, logo acima de Roadmap",
     (papel) => {
       montarMenu(papel);
-      expect(primeiroNivel().slice(-4)).toEqual([
+      const esperado = [
         "Suporte",
         "Segurança",
         "Roadmap",
+        // T221 — Administração do Sistema: só master_tecnico, antes de
+        // Configurações.
+        ...(papel === "master_tecnico" ? ["Administração do Sistema"] : []),
         "Configurações",
-      ]);
+      ];
+      expect(primeiroNivel().slice(-esperado.length)).toEqual(esperado);
     },
   );
 
@@ -144,6 +148,8 @@ describe("T215 — Segurança no menu", () => {
       // T215 — Benefícios (Remuneração).
       "Benefícios",
       "Segurança",
+      // T221 — Administração do Sistema (só master_tecnico).
+      "Administração do Sistema",
       "Configurações",
     ]);
   });

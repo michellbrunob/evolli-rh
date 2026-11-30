@@ -65,6 +65,8 @@ describe("estrutura dos grupos", () => {
       "Liderança",
       // T215 — Segurança (Sessões ativas e Permissões de acesso).
       "Segurança",
+      // T221 — Administração do Sistema (só master_tecnico).
+      "Administração do Sistema",
       "Configurações",
       "Demonstração",
     ]);
@@ -74,6 +76,8 @@ describe("estrutura dos grupos", () => {
     const daConta = GRUPOS.filter((g) => g.daConta);
     expect(daConta.map((g) => g.titulo)).toEqual([
       "Segurança",
+      // T221 — Administração do Sistema também é da conta (só master_tecnico).
+      "Administração do Sistema",
       "Configurações",
     ]);
     expect(daConta.every((g) => !g.secundario)).toBe(true);
@@ -86,7 +90,7 @@ describe("estrutura dos grupos", () => {
       ["contas-acesso", "Permissões de acesso", undefined, "seguranca"],
     ]);
     expect(
-      daConta[1]!.destinos.map((d) => [
+      daConta[2]!.destinos.map((d) => [
         d.id,
         d.label,
         d.estado,
@@ -205,6 +209,13 @@ describe("o estado declarado bate com o código", () => {
     relatorios: "src/screens/relatorios/ExcecoesPontoScreen.tsx",
     "portal-colaborador":
       "src/screens/portal-colaborador/VisaoGeralPortalScreen.tsx",
+    // T221 — Administração do Sistema (`/v1/sistema/*`); as seções são
+    // sub-páginas da mesma tela.
+    "administracao-sistema": "src/screens/sistema/AdministracaoDoSistema.tsx",
+    "sistema-email": "src/screens/sistema/AdministracaoDoSistema.tsx",
+    "sistema-armazenamento": "src/screens/sistema/AdministracaoDoSistema.tsx",
+    "sistema-operacao": "src/screens/sistema/AdministracaoDoSistema.tsx",
+    "sistema-contas-internas": "src/screens/sistema/AdministracaoDoSistema.tsx",
   };
 
   it("cobre todos os destinos do mapa", () => {
@@ -378,12 +389,14 @@ describe("destinos preservados", () => {
     // marcação faria o teste falhar por motivo errado.
     // T178 — sub-página (`agrupadoEm`, Nova admissão) não é item da barra.
     // T211 — nem o que está fora do menu: `foraDoMenu`, os grupos Jornada
-    // (Ponto) e Demonstração.
+    // (Ponto) e Demonstração. T221 — nem destino restrito a outros papéis
+    // (Administração do Sistema é só do master_tecnico).
     const foraDoMenu = new Set(["Jornada", "Demonstração"]);
     expect(botoesDeDestino()).toHaveLength(
       GRUPOS.filter((g) => !foraDoMenu.has(g.titulo))
         .flatMap((g) => g.destinos)
-        .filter((d) => !d.agrupadoEm && !d.foraDoMenu).length,
+        .filter((d) => !d.agrupadoEm && !d.foraDoMenu)
+        .filter((d) => !d.papeis || d.papeis.includes("rh")).length,
     );
   });
 });
@@ -711,12 +724,14 @@ describe("módulo, submenu e destino ativo (T159 — evolução visual)", () => 
     // Benefícios, Hub de Benefícios, Suporte e Roadmap). T211 — módulos no
     // menu: Dashboard, Colaboradores, Liderança e Configurações. T215 — e
     // Segurança. T215 — Benefícios virou módulo (sai dos itens em
-    // desenvolvimento). T216 — Pesquisas também virou módulo.
+    // desenvolvimento). T216 — Pesquisas também virou módulo. T221 —
+    // Administração do Sistema é módulo, mas só do master_tecnico: o rh
+    // não o vê.
     const modulosNoMenu = MENU_LATERAL.flatMap((secao) =>
       secao.entradas.filter((e) => e.tipo === "modulo"),
     ).length;
-    expect(modulosNoMenu).toBe(7);
-    expect(icones.length).toBe(modulosNoMenu + 7);
+    expect(modulosNoMenu).toBe(8);
+    expect(icones.length).toBe(modulosNoMenu - 1 + 7);
     for (const icone of icones) {
       expect(icone).toHaveAttribute("aria-hidden", "true");
       expect(icone).toHaveAttribute("focusable", "false");

@@ -639,3 +639,17 @@ export const enderecoDoAnexo = (pdiId: string, anexoId: string) =>
 // linha do tempo
 export const eventosDoPdi = (pdiId: string, grupo: GrupoDeEvento | "tudo") =>
   pedir<EventoDoPdi[]>(`/pdis/${id(pdiId)}/eventos?grupo=${id(grupo)}`, "GET");
+
+/** T221 — R-10: o resultado do lembrete por e-mail de um PDI. */
+export interface ResultadoDoLembrete {
+  readonly enfileirados: number;
+  readonly semEmail: number;
+  readonly bloqueados: number;
+}
+
+/**
+ * T221 — R-10: lembrete por e-mail (só PDI em andamento) ao colaborador e
+ * ao gestor responsável, conforme as escolhas gravadas no PDI.
+ */
+export const enviarLembreteDoPdi = (pdiId: string) =>
+  pedir<ResultadoDoLembrete>(`/pdis/${id(pdiId)}/lembrete`, "POST");

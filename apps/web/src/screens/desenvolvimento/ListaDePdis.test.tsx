@@ -380,6 +380,8 @@ describe("lista de PDIs", () => {
     expect(nomesDosItens()).toEqual([
       "Abrir PDI",
       "Exportar PDF",
+      // T221 — R-10: o PDI em andamento recebe lembrete por e-mail.
+      "Enviar lembrete",
       "Duplicar para outra pessoa",
     ]);
     // O PDF ainda não existe no Evolli: fica visível, desabilitado e explicado.
@@ -429,7 +431,12 @@ describe("lista de PDIs", () => {
     expect(screen.getByRole("button", { name: "Modelos" })).toBeInTheDocument();
     abrirMenu(`Ações do PDI de ${ITEM_ATIVO.colaborador.nome}`);
     await waitFor(() =>
-      expect(nomesDosItens()).toEqual(["Abrir PDI", "Exportar PDF"]),
+      expect(nomesDosItens()).toEqual([
+        "Abrir PDI",
+        "Exportar PDF",
+        // T221 — o lembrete não depende de `podeCriar`.
+        "Enviar lembrete",
+      ]),
     );
   });
 
@@ -631,12 +638,10 @@ describe("lista de PDIs", () => {
     expect(barra).toHaveTextContent("2 PDIs selecionados");
     const botao = (nome: string) =>
       within(barra).getByRole("button", { name: nome });
-    // E-mail e PDF ainda não existem no Evolli: desabilitados e explicados.
-    expect(botao("Enviar lembrete")).toBeDisabled();
-    expect(botao("Enviar lembrete")).toHaveAttribute(
-      "title",
-      "Os lembretes por e-mail chegam com a etapa de e-mail do Evolli.",
-    );
+    // T221 — R-10: há um PDI em andamento na seleção, o lembrete fica
+    // habilitado. O PDF ainda não existe no Evolli: desabilitado e explicado.
+    expect(botao("Enviar lembrete")).toBeEnabled();
+    expect(botao("Enviar lembrete")).not.toHaveAttribute("title");
     expect(botao("Exportar PDF")).toBeDisabled();
     expect(botao("Exportar PDF")).toHaveAttribute(
       "title",
@@ -664,6 +669,15 @@ describe("lista de PDIs", () => {
       }),
     );
     const barra = screen.getByRole("toolbar");
+    // T221 — sem PDI em andamento na seleção, nada de lembrete.
+    const lembrete = within(barra).getByRole("button", {
+      name: "Enviar lembrete",
+    });
+    expect(lembrete).toBeDisabled();
+    expect(lembrete).toHaveAttribute(
+      "title",
+      "Só PDIs em andamento recebem lembrete.",
+    );
     const pausar = within(barra).getByRole("button", { name: "Pausar" });
     const arquivar = within(barra).getByRole("button", { name: "Arquivar" });
     expect(pausar).toBeDisabled();

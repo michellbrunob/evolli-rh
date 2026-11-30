@@ -44,7 +44,7 @@ export const METODOLOGIA_DO_ONBOARDING: readonly (readonly [string, string])[] =
     ],
     [
       "Convites",
-      "Sem provedor de e-mail, ficam aguardando e-mail; sem e-mail no cadastro, não saem.",
+      "Saem por e-mail; sem o e-mail configurado, ficam aguardando. Sem e-mail no cadastro, não saem. O clique conta pelo link do convite.",
     ],
   ];
 
@@ -69,6 +69,9 @@ export function planilhaDoOnboarding(
         ["Convites", r.funil.noPublico],
         ["Aguardando e-mail", r.funil.aguardandoEmail],
         ["Sem e-mail", r.funil.semEmail],
+        ["Enviados", r.funil.enviados],
+        ["Clicaram", r.funil.clicaram ?? 0],
+        ["Não saíram", (r.funil.falharam ?? 0) + (r.funil.bloqueados ?? 0)],
         ["Responderam", r.funil.responderam],
         ["Pulados", r.funil.pulados],
       ],

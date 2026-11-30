@@ -226,6 +226,7 @@ export function DocumentoDoOnboarding({
                   ["No público", r.funil.noPublico],
                   ["Sem e-mail", r.funil.semEmail],
                   ["Aguardando e-mail", r.funil.aguardandoEmail],
+                  ["Clicaram", r.funil.clicaram ?? 0],
                   ["Responderam", r.funil.responderam],
                 ] as const
               ).map(([rotulo, n]) => (

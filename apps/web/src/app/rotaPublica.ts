@@ -9,9 +9,34 @@
 
 /**
  * `#/p/<token>` (barra final opcional; T216: `?rodada=N` do convite do
- * onboarding) → o token; qualquer outra → `null`.
+ * onboarding; T221: `c=<id>` do convite, só para contar o clique — D5) →
+ * o token; qualquer outra → `null`.
  */
-const ROTA = /^#\/p\/([^/?#]+)\/?(?:\?rodada=(\d{1,2}))?$/;
+const ROTA =
+  /^#\/p\/([^/?#]+)\/?(?:\?(?:rodada=(\d{1,2}))?(?:&?c=([0-9a-f-]{36}))?)?$/i;
+
+/** T221 — o convite do link (`c=<id>`), para registrar o clique, ou `null`. */
+export function conviteDaPesquisaPublica(hash: string): string | null {
+  return ROTA.exec(hash)?.[3] ?? null;
+}
+
+/** T221 — R-05: a tela de redefinição de senha, aberta pelo link do e-mail. */
+const ROTA_DA_REDEFINICAO = /^#\/redefinir-senha(?:\?token=([^&#]*))?$/;
+
+export function ehRedefinicaoDeSenha(hash: string): boolean {
+  return ROTA_DA_REDEFINICAO.test(hash);
+}
+
+/** O token do link de redefinição, ou `null`. */
+export function tokenDaRedefinicao(hash: string): string | null {
+  const t = ROTA_DA_REDEFINICAO.exec(hash)?.[1];
+  if (!t) return null;
+  try {
+    return decodeURIComponent(t);
+  } catch {
+    return null;
+  }
+}
 
 /** T216 — a rodada do convite do onboarding (`?rodada=30`), ou `null`. */
 export function rodadaDaPesquisaPublica(hash: string): number | null {
