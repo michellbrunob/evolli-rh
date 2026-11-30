@@ -518,7 +518,7 @@
 /* Notebook (até 1536 px): espaço menor entre as abas, para caberem mais. */
 @media (max-width: 96rem) {
   .ficha-ref__abas {
-    gap: var(--space-md);
+    gap: var(--space-sm);
   }
 }
 

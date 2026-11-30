@@ -1100,8 +1100,8 @@ describe("T219 — barra de abas em telas estreitas (notebook e celular)", () =>
       const lista = await screen.findByRole("tablist", {
         name: "Seções da ficha",
       });
-      // 880 + 120 + 16 de folga - 600 visíveis.
-      expect(lista.scrollLeft).toBe(416);
+      // 880 + 120 + 72 de folga (além da seta e do esmaecido) - 600 visíveis.
+      expect(lista.scrollLeft).toBe(472);
     } finally {
       largura.mockRestore();
       esquerda.mockRestore();

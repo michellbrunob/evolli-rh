@@ -90,6 +90,11 @@
   margin: 0;
 }
 
+.comentarios__editor p + p,
+.comentarios__conteudo p + p {
+  margin-top: var(--space-xxs);
+}
+
 .comentarios__editor a,
 .comentarios__conteudo a {
   color: var(--color-action);
@@ -250,9 +255,8 @@
   content: "· ";
 }
 
+/* Bloco (não grade): texto e negrito seguem na mesma linha. */
 .comentarios__conteudo {
-  display: grid;
-  gap: var(--space-xxs);
   color: var(--color-ink);
   line-height: var(--leading-body);
   overflow-wrap: anywhere;

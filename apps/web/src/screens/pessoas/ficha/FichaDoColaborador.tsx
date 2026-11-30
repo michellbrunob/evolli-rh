@@ -389,23 +389,45 @@ export function FichaDoColaborador({
         : { antes, depois },
     );
   }, []);
+  // P1-16: com abas que não cabem (1366 px), a atual entra na área visível.
+  const mostrarAbaAtual = useCallback(() => {
+    const lista = abasRef.current;
+    const atual = lista?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!lista || !atual) return;
+    // T219 — folga maior que a seta e o esmaecido da borda (4rem), para a
+    // aba atual nunca ficar coberta por eles.
+    const folga = 72;
+    const esquerda = atual.offsetLeft;
+    const direita = esquerda + atual.offsetWidth;
+    if (esquerda - folga < lista.scrollLeft)
+      lista.scrollLeft = Math.max(0, esquerda - folga);
+    else if (direita + folga > lista.scrollLeft + lista.clientWidth)
+      lista.scrollLeft = direita + folga - lista.clientWidth;
+    medirAbas();
+  }, [medirAbas]);
+  useEffect(() => {
+    mostrarAbaAtual();
+  }, [aba, mostrarAbaAtual]);
   useEffect(() => {
     const lista = abasRef.current;
     if (!lista) return;
     medirAbas();
     lista.addEventListener("scroll", medirAbas, { passive: true });
-    window.addEventListener("resize", medirAbas);
+    window.addEventListener("resize", mostrarAbaAtual);
+    // T219 — a faixa ou as abas mudam de tamanho (fonte que chega, contador
+    // de documentos, menu lateral): a aba atual volta para a vista.
     const observador =
       typeof ResizeObserver === "function"
-        ? new ResizeObserver(medirAbas)
+        ? new ResizeObserver(mostrarAbaAtual)
         : null;
     observador?.observe(lista);
+    for (const tab of Array.from(lista.children)) observador?.observe(tab);
     return () => {
       lista.removeEventListener("scroll", medirAbas);
-      window.removeEventListener("resize", medirAbas);
+      window.removeEventListener("resize", mostrarAbaAtual);
       observador?.disconnect();
     };
-  }, [medirAbas]);
+  }, [medirAbas, mostrarAbaAtual]);
   const rolarAbas = (sentido: -1 | 1) => {
     const lista = abasRef.current;
     if (!lista) return;
@@ -448,20 +470,6 @@ export function FichaDoColaborador({
       ?.focus();
     if (proxima !== aba) onTrocarAba(proxima);
   };
-  // P1-16: com abas que não cabem (1366 px), a atual entra na área visível.
-  useEffect(() => {
-    const lista = abasRef.current;
-    const atual = lista?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (!lista || !atual) return;
-    const folga = 16;
-    const esquerda = atual.offsetLeft;
-    const direita = esquerda + atual.offsetWidth;
-    if (esquerda - folga < lista.scrollLeft)
-      lista.scrollLeft = Math.max(0, esquerda - folga);
-    else if (direita + folga > lista.scrollLeft + lista.clientWidth)
-      lista.scrollLeft = direita + folga - lista.clientWidth;
-    medirAbas();
-  }, [aba, medirAbas]);
   const [dados, setDados] = useState<Dados | null>(null);
   const [falha, setFalha] = useState<false | "erro" | "nao-encontrado">(false);
   const [gestor, setGestor] = useState<string | null>(null);
