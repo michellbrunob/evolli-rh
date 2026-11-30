@@ -103,23 +103,24 @@ export function verboDoEvento(e: {
   return VERBO[e.tipo] ?? "atualizou o PDI";
 }
 
-/** O rótulo de um valor de transição (estado, entregável, andamento, dia). */
+/**
+ * O rótulo de um valor de transição (estado, entregável, andamento, dia).
+ * P2-10: um código cru ("concluido", "rascunho") nunca aparece: vira o
+ * rótulo do estado em qualquer evento, e o desconhecido some.
+ */
 export function rotuloDoValor(
   tipo: string,
   valor: string | null,
 ): string | null {
   if (valor === null || valor === "") return null;
-  if (tipo === "estado_alterado")
-    return ROTULO_DO_ESTADO[valor as keyof typeof ROTULO_DO_ESTADO] ?? valor;
-  if (tipo === "entregavel_estado")
-    return (
-      ROTULO_DO_ENTREGAVEL[valor as keyof typeof ROTULO_DO_ENTREGAVEL] ?? valor
-    );
-  if (tipo === "conversa_registrada")
-    return (
-      ROTULO_DO_ANDAMENTO[valor as keyof typeof ROTULO_DO_ANDAMENTO] ?? valor
-    );
+  if (tipo === "entregavel_estado" && valor in ROTULO_DO_ENTREGAVEL)
+    return ROTULO_DO_ENTREGAVEL[valor as keyof typeof ROTULO_DO_ENTREGAVEL];
+  if (tipo === "conversa_registrada" && valor in ROTULO_DO_ANDAMENTO)
+    return ROTULO_DO_ANDAMENTO[valor as keyof typeof ROTULO_DO_ANDAMENTO];
+  if (valor in ROTULO_DO_ESTADO)
+    return ROTULO_DO_ESTADO[valor as keyof typeof ROTULO_DO_ESTADO];
   if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) return dataCompleta(valor);
+  if (/^[a-z]+(_[a-z]+)*$/.test(valor)) return null;
   return valor;
 }
 

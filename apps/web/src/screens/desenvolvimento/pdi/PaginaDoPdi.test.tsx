@@ -532,9 +532,12 @@ describe("PaginaDoPdi — conversas", () => {
     expect(
       screen.getByText("Escolha pelo menos um ponto."),
     ).toBeInTheDocument();
+    expect(screen.getByText("0 de 2 escolhidos")).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("checkbox", { name: /Ferramentas do dia a dia/ }),
     );
+    // P2-10: "1 de 2 escolhidos" (o plural segue o total).
+    expect(screen.getByText("1 de 2 escolhidos")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("O que avançou"), {
       target: { value: "Terminou o curso" },
     });
@@ -846,7 +849,7 @@ describe("PaginaDoPdi — transições", () => {
     );
     expect(
       within(janela).getByText(
-        "Marque o resultado de todos os pontos (faltam 1).",
+        "Marque o resultado de todos os pontos (falta 1).",
       ),
     ).toBeInTheDocument();
     const grupos = within(janela).getAllByRole("radiogroup");

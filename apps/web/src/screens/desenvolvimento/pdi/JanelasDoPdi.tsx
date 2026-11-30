@@ -482,7 +482,7 @@ export function JanelaDeConcluir({
       </ul>
       {tentou && faltam > 0 ? (
         <p className="pdi-erro" role="alert">
-          Marque o resultado de todos os pontos (faltam {faltam}).
+          {`Marque o resultado de todos os pontos (${faltam === 1 ? "falta 1" : `faltam ${faltam}`}).`}
         </p>
       ) : null}
       <div className="pdi-campo-grupo">

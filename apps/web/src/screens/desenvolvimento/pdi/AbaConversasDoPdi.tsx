@@ -700,8 +700,7 @@ function FormularioEmLinha({
               <legend className="pdi-por-ponto__legenda">
                 <span className="pdi-rotulo">Pontos conversados</span>
                 <span className="pdi-por-ponto__contagem">
-                  {Object.keys(itens).length} de {pontos.length}{" "}
-                  {Object.keys(itens).length === 1 ? "escolhido" : "escolhidos"}
+                  {`${Object.keys(itens).length} de ${pontos.length} ${pontos.length === 1 ? "escolhido" : "escolhidos"}`}
                 </span>
               </legend>
               {/* P1-15: a escolha dos pontos em duas colunas. */}
