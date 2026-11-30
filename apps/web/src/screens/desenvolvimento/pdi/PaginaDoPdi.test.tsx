@@ -196,6 +196,14 @@ describe("PaginaDoPdi — cabeçalho e plano", () => {
     expect(screen.getByText("Em andamento")).toBeInTheDocument();
     expect(screen.getByText("Mês 1 de 3")).toBeInTheDocument();
     expect(screen.getByText(/gestor: Gestora Exemplo/)).toBeInTheDocument();
+    // P2-12: o cargo atual da pessoa no cabeçalho.
+    expect(screen.getByText(/· Analista de Exemplo/)).toBeInTheDocument();
+    // P2-12: o ponto tem o ícone de anexar ao lado de editar e excluir.
+    expect(
+      screen.getByRole("button", {
+        name: "Anexar ao ponto Ferramentas do dia a dia",
+      }),
+    ).toBeInTheDocument();
     expect(screen.getByText("1 de 4 concluídas")).toBeInTheDocument();
     expect(
       screen.getByText("20/12 · Ferramentas do dia a dia"),
@@ -570,7 +578,7 @@ describe("PaginaDoPdi — conversas", () => {
         screen.getByRole("region", { name: "Próxima conversa" }),
       ).getByRole("button", { name: "Registrar conversa" }),
     );
-    fireEvent.click(screen.getByRole("radio", { name: "Por ponto do plano" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Por ponto" }));
     fireEvent.click(screen.getByRole("button", { name: "Salvar registro" }));
     expect(
       screen.getByText("Escolha pelo menos um ponto."),
@@ -714,7 +722,7 @@ describe("PaginaDoPdi — anexos e histórico", () => {
     const ponto = await screen.findByRole("article", {
       name: "Ponto 1: Ferramentas do dia a dia",
     });
-    fireEvent.click(within(ponto).getByRole("button", { name: /Anexar/ }));
+    fireEvent.click(within(ponto).getByRole("button", { name: /^Anexar$/ }));
     const janela = await screen.findByRole("dialog", {
       name: "Anexar ao ponto",
     });
@@ -744,7 +752,7 @@ describe("PaginaDoPdi — anexos e histórico", () => {
     const ponto = await screen.findByRole("article", {
       name: "Ponto 1: Ferramentas do dia a dia",
     });
-    fireEvent.click(within(ponto).getByRole("button", { name: /Anexar/ }));
+    fireEvent.click(within(ponto).getByRole("button", { name: /^Anexar$/ }));
     const janela = await screen.findByRole("dialog", {
       name: "Anexar ao ponto",
     });
@@ -784,7 +792,7 @@ describe("PaginaDoPdi — anexos e histórico", () => {
     const ponto = await screen.findByRole("article", {
       name: "Ponto 1: Ferramentas do dia a dia",
     });
-    fireEvent.click(within(ponto).getByRole("button", { name: /Anexar/ }));
+    fireEvent.click(within(ponto).getByRole("button", { name: /^Anexar$/ }));
     const janela = await screen.findByRole("dialog", {
       name: "Anexar ao ponto",
     });

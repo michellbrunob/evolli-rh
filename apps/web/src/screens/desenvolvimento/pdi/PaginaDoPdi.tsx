@@ -545,7 +545,7 @@ export function PaginaDoPdi({
               ) : (
                 <strong>{pdi.colaborador.nome}</strong>
               )}
-              {pdi.cargoAlvo ? <span> · {pdi.cargoAlvo.nome}</span> : null}
+              {pdi.cargoAtual ? <span> · {pdi.cargoAtual.nome}</span> : null}
               <span>
                 {" "}
                 · gestor:{" "}

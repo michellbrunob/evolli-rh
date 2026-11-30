@@ -147,6 +147,7 @@ export function detalhe(extra: Partial<PdiDetalhe> = {}): PdiDetalhe {
   return {
     ...resumo(),
     descricao: "Contexto do plano com **combinados**.",
+    cargoAtual: { id: "car-1", nome: "Analista de Exemplo" },
     primeiraConversa: "2026-12-10",
     lembretes: {
       gestor: true,

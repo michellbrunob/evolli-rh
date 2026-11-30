@@ -27,6 +27,8 @@ export interface ModeloDePdiResumo {
   pontos: number;
   entregaveis: number;
   categorias: number;
+  /** P2-12: as chaves das categorias com pontos ("propria" = da empresa). */
+  chavesDasCategorias?: string[];
   usos: number;
   editavel: boolean;
 }

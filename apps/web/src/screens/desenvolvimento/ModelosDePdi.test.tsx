@@ -71,6 +71,13 @@ describe("galeria de modelos", () => {
       "aria-selected",
       "true",
     );
+    // P2-12: a aba da empresa vem primeiro; o cartão traz os ícones das
+    // categorias.
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      expect.stringMatching(/^Da empresa/),
+      expect.stringMatching(/^Do sistema/),
+    ]);
+    expect(cartoes[0]!.querySelectorAll(".pdi-cat__icone")).toHaveLength(3);
     expect(screen.getByRole("tab", { name: /Do sistema/ })).toHaveTextContent(
       "1",
     );

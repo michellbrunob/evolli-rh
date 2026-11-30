@@ -27,6 +27,8 @@ export interface ModeloResumo {
   pontos: number;
   entregaveis: number;
   categorias: number;
+  /** As chaves das categorias com pontos ("propria" para a da empresa). */
+  chavesDasCategorias: string[];
   /** Quantos PDIs da empresa nasceram deste modelo. */
   usos: number;
   editavel: boolean;

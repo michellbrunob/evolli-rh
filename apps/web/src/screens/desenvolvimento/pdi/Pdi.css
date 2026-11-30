@@ -3310,3 +3310,71 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
     column-gap: 2rem;
   }
 }
+
+/* P2-12 — a caixa de comentário leva o anexo e o enviar dentro dela. */
+.pdi-comentar--caixa {
+  gap: var(--space-xxs);
+  padding: 2px var(--space-xxs) 2px 0;
+  border: var(--borda-espessura) solid var(--borda-controle);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+}
+.pdi-comentar--caixa:focus-within {
+  border-color: var(--color-action);
+}
+.pdi-comentar--caixa .pdi-campo {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.pdi-comentar--caixa .pdi-campo:focus-visible {
+  outline: none;
+}
+
+/* P2-12 — registro por ponto: o andamento à direita do título e os três
+   textos em colunas. */
+.pdi-por-ponto__cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.pdi-por-ponto__cabeca .pdi-campo-grupo {
+  width: min(100%, 12rem);
+}
+.pdi-por-ponto__textos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-sm);
+}
+@media (min-width: 900px) {
+  .pdi-por-ponto__textos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* P2-12 — seletor "Texto livre / Por ponto" compacto (só o tamanho do
+   texto). */
+.pdi-segmentos--compacto {
+  display: inline-flex;
+  width: auto;
+  max-width: 100%;
+}
+.pdi-segmentos--compacto .pdi-segmento {
+  flex: 0 0 auto;
+  padding-inline: var(--space-sm);
+}
+
+/* P2-12 — "Próxima entrega" e "Resultado" não cortam a 1366 px: o texto
+   quebra em duas linhas em vez das reticências. */
+@media (min-width: 1024px) {
+  .pdi-indicador dd {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

@@ -194,6 +194,7 @@ export const MODELO_SISTEMA: ModeloDePdiResumo = {
   pontos: 4,
   entregaveis: 9,
   categorias: 3,
+  chavesDasCategorias: ["habilidades_tecnicas", "responsabilidades", "propria"],
   usos: 1,
   editavel: false,
 };

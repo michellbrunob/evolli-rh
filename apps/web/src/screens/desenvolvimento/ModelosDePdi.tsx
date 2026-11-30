@@ -41,6 +41,7 @@ import type {
 } from "./rotasDeDesenvolvimento";
 import { DESENVOLVIMENTO_TITULO_ID } from "./ListaDePdis";
 import { JanelaDeArquivarModelo } from "./JanelaDeArquivarModelo";
+import { IconeDaCategoria } from "./pdi/EditorDoPlano";
 
 const semAcento = (t: string) =>
   t.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
@@ -116,8 +117,9 @@ export function ModelosDePdi({
   }
 
   const abas: readonly { valor: OrigemDosModelos; rotulo: string }[] = [
-    { valor: "sistema", rotulo: "Do sistema" },
+    // P2-12: a aba da empresa vem primeiro.
     { valor: "empresa", rotulo: "Da empresa" },
+    { valor: "sistema", rotulo: "Do sistema" },
   ];
 
   return (
@@ -426,6 +428,13 @@ function CartaoDoModelo({
           <dd>{`${rotuloDaDuracao(m.duracaoMeses)} · ${CADENCIA_NA_FRASE[m.cadencia]}`}</dd>
         </div>
       </dl>
+      {m.chavesDasCategorias && m.chavesDasCategorias.length > 0 ? (
+        <span className="desenvolvimento__cartao-categorias" aria-hidden="true">
+          {m.chavesDasCategorias.map((c, i) => (
+            <IconeDaCategoria key={`${c}-${i}`} chave={c} />
+          ))}
+        </span>
+      ) : null}
       <div className="desenvolvimento__cartao-rodape">
         <span className="desenvolvimento__forte">
           {`${plural(m.categorias, "categoria", "categorias")} · ${plural(m.pontos, "ponto", "pontos")} · ${plural(m.entregaveis, "entregável", "entregáveis")}`}

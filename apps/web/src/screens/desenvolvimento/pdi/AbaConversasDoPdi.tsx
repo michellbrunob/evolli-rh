@@ -655,7 +655,7 @@ function FormularioEmLinha({
               Como registrar
             </span>
             <div
-              className="pdi-segmentos pdi-segmentos--largo"
+              className="pdi-segmentos pdi-segmentos--compacto"
               role="radiogroup"
               aria-labelledby={`${id}-modo`}
             >
@@ -674,7 +674,7 @@ function FormularioEmLinha({
                     checked={modo === m}
                     onChange={() => setModo(m)}
                   />
-                  {m === "livre" ? "Texto livre" : "Por ponto do plano"}
+                  {m === "livre" ? "Texto livre" : "Por ponto"}
                 </label>
               ))}
             </div>
@@ -727,12 +727,12 @@ function FormularioEmLinha({
                     role="group"
                     aria-label={`Ponto ${p.numero}: ${p.titulo}`}
                   >
-                    <p className="pdi-por-ponto__titulo">
-                      <span className="pdi-numero">{p.numero}</span>
-                      {p.titulo}
-                    </p>
-                    {item ? (
-                      <div className="pdi-por-ponto__campos">
+                    <div className="pdi-por-ponto__cabeca">
+                      <p className="pdi-por-ponto__titulo">
+                        <span className="pdi-numero">{p.numero}</span>
+                        {p.titulo}
+                      </p>
+                      {item ? (
                         <div className="pdi-campo-grupo pdi-campo-grupo--curto">
                           <label
                             htmlFor={`${id}-${p.id}-and`}
@@ -755,6 +755,10 @@ function FormularioEmLinha({
                             }
                           />
                         </div>
+                      ) : null}
+                    </div>
+                    {item ? (
+                      <div className="pdi-por-ponto__textos">
                         {(
                           [
                             ["avancos", "O que avançou"],

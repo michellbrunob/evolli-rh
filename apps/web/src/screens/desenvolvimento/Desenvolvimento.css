@@ -1460,3 +1460,10 @@
     animation: none;
   }
 }
+
+/* P2-12 — ícones das categorias no cartão do modelo. */
+.desenvolvimento__cartao-categorias {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xxs);
+}

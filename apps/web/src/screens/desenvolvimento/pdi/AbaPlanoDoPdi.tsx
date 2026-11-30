@@ -579,24 +579,39 @@ function CartaoDoPontoNaPagina({
               largura={56}
             />
           </span>
-          {podeEditar ? (
+          {podeEditar || podeAnexar ? (
             <span className="pdi-ponto__acoes">
-              <button
-                type="button"
-                className="pdi-icone-botao"
-                aria-label={`Editar o plano (${ponto.titulo})`}
-                onClick={onEditarPlano}
-              >
-                <IconeEditar tamanho={14} />
-              </button>
-              <button
-                type="button"
-                className="pdi-icone-botao"
-                aria-label={`Excluir o ponto ${ponto.titulo}`}
-                onClick={() => onExcluirPonto(ponto)}
-              >
-                <IconeRemover tamanho={14} />
-              </button>
+              {podeAnexar ? (
+                <button
+                  type="button"
+                  className="pdi-icone-botao"
+                  aria-label={`Anexar ao ponto ${ponto.titulo}`}
+                  title="Anexar arquivo ou link"
+                  onClick={() => onAnexar(ponto)}
+                >
+                  <IconeLink tamanho={14} />
+                </button>
+              ) : null}
+              {podeEditar ? (
+                <>
+                  <button
+                    type="button"
+                    className="pdi-icone-botao"
+                    aria-label={`Editar o plano (${ponto.titulo})`}
+                    onClick={onEditarPlano}
+                  >
+                    <IconeEditar tamanho={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="pdi-icone-botao"
+                    aria-label={`Excluir o ponto ${ponto.titulo}`}
+                    onClick={() => onExcluirPonto(ponto)}
+                  >
+                    <IconeRemover tamanho={14} />
+                  </button>
+                </>
+              ) : null}
             </span>
           ) : null}
         </span>
@@ -861,7 +876,8 @@ function LinhaDoEntregavel({
           <span className="pdi-entregavel__titulo">{e.titulo}</span>
           <span
             className={
-              e.estado === "para_conferir"
+              e.estado === "para_conferir" ||
+              (e.estado === "pendente" && e.ajustePedidoEm)
                 ? "pdi-entregavel__estado pdi-entregavel__estado--conferir"
                 : e.estado === "nao_entregue"
                   ? "pdi-entregavel__estado pdi-entregavel__estado--falta"
@@ -948,7 +964,7 @@ function LinhaDoEntregavel({
             </ul>
           )}
           {comenta ? (
-            <div className="pdi-comentar">
+            <div className="pdi-comentar pdi-comentar--caixa">
               <input
                 ref={caixaRef}
                 className="pdi-campo"

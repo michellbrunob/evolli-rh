@@ -186,11 +186,15 @@ export function contagensDoModelo(categorias: readonly CategoriaDoModelo[]): {
   pontos: number;
   entregaveis: number;
   categorias: number;
+  chavesDasCategorias: string[];
 } {
   const pontos = categorias.flatMap((c) => c.pontos);
+  const comPontos = categorias.filter((c) => c.pontos.length > 0);
   return {
     pontos: pontos.length,
     entregaveis: pontos.reduce((t, p) => t + p.entregaveis.length, 0),
-    categorias: categorias.filter((c) => c.pontos.length > 0).length,
+    categorias: comPontos.length,
+    // P2-12: os ícones das categorias no cartão ("propria" = da empresa).
+    chavesDasCategorias: comPontos.map((c) => c.chave ?? "propria"),
   };
 }

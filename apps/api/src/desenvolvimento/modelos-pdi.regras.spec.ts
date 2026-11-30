@@ -84,6 +84,7 @@ describe("T218 — modelos de PDI", () => {
       pontos: 1,
       entregaveis: 2,
       categorias: 1,
+      chavesDasCategorias: [r.valor.categorias[0]!.chave ?? "propria"],
     });
   });
 
@@ -171,5 +172,26 @@ describe("T218 — modelos de PDI", () => {
       planoComPrazos(fixo.valor, "2026-12-01").categorias[5]!.pontos[0]!.prazo,
     ).toBe("2027-05-05");
     expect(categoriasDoPlano(fixo.valor)[0]!.pontos[0]!.prazoMes).toBe(1);
+  });
+
+  it("contagens: chaves das categorias com pontos, a própria como 'propria' (P2-12)", () => {
+    const ponto = {
+      titulo: "P",
+      descricao: null,
+      prazoMes: 1,
+      entregaveis: [{ titulo: "E", peso: 100 }],
+    };
+    expect(
+      contagensDoModelo([
+        { chave: "lideranca", nome: "Liderança", pontos: [ponto] },
+        { chave: null, nome: "Idiomas", pontos: [ponto, ponto] },
+        { chave: "resultados", nome: "Resultados", pontos: [] },
+      ] as never),
+    ).toEqual({
+      pontos: 3,
+      entregaveis: 3,
+      categorias: 2,
+      chavesDasCategorias: ["lideranca", "propria"],
+    });
   });
 });
