@@ -27,6 +27,15 @@ describe("rotas do módulo Desenvolvimento", () => {
       { tela: "editarModelo", id: ID },
     ],
     ["#/desenvolvimento/pdis/novo", { tela: "novoPdi" }],
+    ["#/desenvolvimento/indicadores", { tela: "indicadores" }],
+    [
+      "#/desenvolvimento/pdis/novo?comecar=zero",
+      { tela: "novoPdi", comecar: "zero" },
+    ],
+    [
+      `#/desenvolvimento/pdis/novo?colaborador=${PESSOA}&comecar=zero`,
+      { tela: "novoPdi", colaboradorId: PESSOA, comecar: "zero" },
+    ],
     [
       `#/desenvolvimento/pdis/novo?colaborador=${PESSOA}&modelo=${ID}`,
       { tela: "novoPdi", colaboradorId: PESSOA, modeloId: ID },

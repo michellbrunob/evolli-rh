@@ -926,10 +926,12 @@ export function PaginaDoPdi({
       />
       <JanelaDeCancelar
         aberto={janela === "cancelar"}
+        tituloDoPdi={pdi.titulo}
+        emAberto={pdi.entregaveis.pendentes + pdi.entregaveis.paraConferir}
         ocupado={ocupado}
-        onConfirmar={(motivo) =>
+        onConfirmar={(entrada) =>
           transicao(
-            () => servico.cancelarPdi(pdi.id, { motivo }),
+            () => servico.cancelarPdi(pdi.id, entrada),
             "PDI cancelado",
             "Não foi possível cancelar o PDI.",
           )

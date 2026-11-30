@@ -483,7 +483,7 @@ describe("AssistenteDoPdi (T218)", () => {
 
   it("salvar rascunho sem pessoa pede o colaborador", async () => {
     const { s } = montar({ colaboradorId: undefined });
-    fireEvent.click(await screen.findByRole("button", { name: /Do zero/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Continuar" }));
     await screen.findByRole("heading", { name: /Colaborador e título/ });
     fireEvent.click(screen.getByRole("button", { name: "Salvar rascunho" }));
     expect(
@@ -502,21 +502,56 @@ describe("AssistenteDoPdi (T218)", () => {
     expect(cb.onAbrirPdi).toHaveBeenCalledWith(PDI_ID);
   });
 
-  it('Novo PDI avulso começa por "Como começar" (P1-15)', async () => {
+  it('Novo PDI avulso começa por "Como começar", dentro do layout com a trilha (P2-03)', async () => {
     const onEscolherModelo = vi.fn();
     montar({ colaboradorId: undefined, onEscolherModelo });
     expect(
       await screen.findByRole("heading", { level: 1, name: "Novo PDI" }),
     ).toHaveFocus();
     expect(
-      screen.queryByRole("heading", { name: /Colaborador e título/ }),
-    ).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Usar um modelo/ }));
+      screen.getByRole("heading", {
+        level: 2,
+        name: "Como você quer começar?",
+      }),
+    ).toBeInTheDocument();
+    // A trilha das 4 etapas aparece, com o selo "Antes da etapa 1".
+    expect(
+      screen.getByRole("navigation", { name: "Etapas do cadastro" }),
+    ).toHaveTextContent(
+      /Colaborador e título.*Competências.*Período e conversas.*Revisão/,
+    );
+    expect(screen.getByText("Antes da etapa 1")).toBeInTheDocument();
+    // Dois cartões de escolha, cada um com 3 marcadores; "Do zero" marcado.
+    const zero = screen.getByRole("radio", { name: /Do zero/ });
+    const modelo = screen.getByRole("radio", { name: /Usar um modelo/ });
+    expect(zero).toBeChecked();
+    expect(modelo).not.toBeChecked();
+    for (const r of [zero, modelo])
+      expect(r.closest("label")!.querySelectorAll("li")).toHaveLength(3);
+    expect(screen.getByText(/fica em rascunho até/)).toBeInTheDocument();
+    fireEvent.click(modelo);
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(onEscolherModelo).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: /Do zero/ }));
+    fireEvent.click(zero);
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(
       await screen.findByRole("heading", { name: /Colaborador e título/ }),
     ).toBeInTheDocument();
+  });
+
+  it('vindo da ficha com "Do zero", a pré-etapa abre com a opção marcada (P2-03)', async () => {
+    const { cb } = montar({ comecar: "zero" });
+    expect(await screen.findByRole("radio", { name: /Do zero/ })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(cb.onVoltar).toHaveBeenCalled();
+  });
+
+  it("com a pessoa e sem 'comecar', vai direto à etapa 1", async () => {
+    montar();
+    expect(
+      await screen.findByRole("heading", { name: /Colaborador e título/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Antes da etapa 1")).toBeNull();
   });
 
   it("etapa 3: mudar o início ajusta o fim e a 1ª conversa na hora (P1-13)", async () => {

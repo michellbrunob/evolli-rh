@@ -130,7 +130,9 @@ export function AbaDesenvolvimento({
           ativo={ativo}
           podeCriar={dados.podeCriar && ativo}
           ultimoTerminoEm={dados.ultimoTerminoEm}
-          onDoZero={() => navegar(enderecoDoNovoPdi({ colaboradorId }))}
+          onDoZero={() =>
+            navegar(enderecoDoNovoPdi({ colaboradorId, doZero: true }))
+          }
           // A galeria de modelos, com a pessoa já escolhida.
           onModelo={() => navegar(enderecoDosModelos(colaboradorId))}
         />

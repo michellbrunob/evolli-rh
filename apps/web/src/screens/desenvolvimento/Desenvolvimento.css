@@ -349,6 +349,9 @@
   border-collapse: collapse;
 }
 
+.desenvolvimento__col-selecao {
+  width: 2.75rem;
+}
 .desenvolvimento__col-pessoa {
   width: 22%;
 }
@@ -1263,6 +1266,154 @@
 }
 
 /* 375 px: uma coluna, sem rolagem horizontal da página. */
+/* P2-04 — seleção por linha. */
+.desenvolvimento__celula-selecao {
+  width: 2.75rem;
+  text-align: center;
+}
+.desenvolvimento__celula-selecao input {
+  margin: 0;
+  accent-color: var(--color-action);
+  cursor: pointer;
+}
+.desenvolvimento__tabela tr[aria-selected="true"] td {
+  background: var(--estado-selecao-superficie);
+}
+.desenvolvimento__selecao {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+.desenvolvimento__menu-nota {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: var(--space-xxs) var(--space-sm);
+  color: var(--color-ink-subtle);
+  font-size: var(--text-caption);
+}
+
+/* P2-07 — gestor com as iniciais. */
+.desenvolvimento__gestor {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.desenvolvimento__avatar--pequeno {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.6875rem;
+}
+
+/* P2-06 — opções do painel de filtros com contagem e cor do status. */
+.desenvolvimento__marcacao-rotulo {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.desenvolvimento__marcacao-total {
+  color: var(--color-ink-subtle);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+.desenvolvimento__bolinha {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-ink-subtle);
+}
+.desenvolvimento__bolinha[data-estado="em_andamento"] {
+  background: var(--status-info-ink);
+}
+.desenvolvimento__bolinha[data-estado="pausado"] {
+  background: var(--status-warning-ink);
+}
+.desenvolvimento__bolinha[data-estado="concluido"] {
+  background: var(--status-success-ink);
+}
+.desenvolvimento__bolinha[data-estado="cancelado"] {
+  background: var(--status-danger-ink);
+}
+
+/* P2-05 — página "Indicadores de PDI". */
+.pdi-indicadores__titulos {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.pdi-indicadores__painel {
+  display: grid;
+  gap: var(--space-lg);
+}
+.pdi-indicadores__colunas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-md);
+  align-items: start;
+}
+.pdi-indicadores__marcos,
+.pdi-indicadores__pdis,
+.pdi-indicadores__barras {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pdi-indicadores__marcos li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--divisor-cor);
+}
+.pdi-indicadores__marcos li > span:last-child {
+  display: grid;
+  gap: 2px;
+}
+.pdi-indicadores__marcos li[data-feito] svg {
+  color: var(--status-success-ink);
+}
+.pdi-indicadores__marco-vazio {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 1.5px solid var(--borda-controle);
+  border-radius: var(--radius-pill);
+}
+.pdi-indicadores__barra {
+  display: grid;
+  grid-template-columns: minmax(0, 10rem) minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--text-caption);
+}
+.pdi-indicadores__barra-valor {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pdi-indicadores__tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-caption);
+}
+.pdi-indicadores__tabela th,
+.pdi-indicadores__tabela td {
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: 1px solid var(--divisor-cor);
+  text-align: left;
+}
+.pdi-indicadores__grande {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+}
+
 @media (max-width: 48rem) {
   .desenvolvimento__indicadores {
     grid-template-columns: repeat(2, minmax(0, 1fr));

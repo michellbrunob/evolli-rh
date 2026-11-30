@@ -1,11 +1,13 @@
 /**
  * T218 — Colaboradores › Desenvolvimento: a lista de PDIs da empresa (ou do
- * time, para o gestor) com os indicadores do módulo, a busca, as pílulas de
- * status com contagem, os filtros (alertas, gestor, departamento,
- * categoria), a ordenação e as ações de cada linha conforme `acoes` (o
- * servidor decide o que o ator pode fazer agora).
+ * time, para o gestor) com os indicadores do módulo, a busca (pessoa, PDI
+ * ou gestor), o painel de filtros com contagens (status, alertas, gestor,
+ * categoria, departamento, cargo, foco, origem, fim previsto e arquivados),
+ * a ordenação, a seleção por linha, "Exportar" (Excel da lista) e as ações
+ * de cada linha conforme `acoes` (o servidor decide o que o ator pode fazer
+ * agora).
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { EmptyState, FormActions, StatusBadge } from "../../components";
 import {
   Button,
@@ -22,30 +24,44 @@ import {
   IconeAbrir,
   IconeArquivar,
   IconeAviso,
+  IconeBaixarArquivo,
   IconeBuscar,
   IconeComentario,
   IconeCopiar,
+  IconeDocumento,
   IconeEditar,
   IconeFiltrar,
+  IconeInformacao,
   IconeMais,
   IconeMaisAcoes,
   IconeMediaGeral,
   IconeModelo,
+  IconePlanilha,
   IconeRemover,
   IconeVer,
 } from "../../ui/icones";
+import { diaCivilDeHoje } from "../../format/data";
 import { plural } from "../../format/plural";
 import type {
   AlertaDaListaPdi,
   EstadoDaListaPdi,
+  EstadoPdi,
+  FaixaDoFimPdi,
+  FocoPdi,
   ItemDaListaDePdis,
   ListaDePdisApi,
+  ListarPdisQuery,
+  OpcaoDaFaceta,
   OrdenacaoDaListaPdi,
+  OrigemDaListaPdi,
 } from "../../api/listaDePdisClient";
+import { baixarArquivo } from "../dashboard/exportacao";
+import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
 import { PaginacaoSimples } from "../pessoas/PaginacaoSimples";
 import { useAvisar } from "../pesquisas/avisos";
+import { JanelaDeCancelar } from "./pdi/JanelasDoPdi";
+import { NOME_DO_EXCEL_DA_LISTA, planilhaDosPdis } from "./exportarListaDePdis";
 import {
-  CATEGORIAS_PADRAO_PDI,
   ROTULO_DO_ESTADO,
   ROTULO_DO_FOCO,
   TOM_DO_ESTADO,
@@ -61,16 +77,13 @@ export const DESENVOLVIMENTO_TITULO_ID = "desenvolvimento-titulo";
 export const TAMANHO_DA_PAGINA_DE_PDIS = 20;
 const PAUSA_DA_BUSCA = 300;
 
-type FiltroDeStatus = "todos" | EstadoDaListaPdi;
-
-const STATUS: readonly { valor: FiltroDeStatus; rotulo: string }[] = [
-  { valor: "todos", rotulo: "Todos" },
-  { valor: "em_andamento", rotulo: "Em andamento" },
-  { valor: "pausado", rotulo: "Pausados" },
-  { valor: "rascunho", rotulo: "Rascunhos" },
-  { valor: "concluido", rotulo: "Concluídos" },
-  { valor: "cancelado", rotulo: "Cancelados" },
-  { valor: "arquivado", rotulo: "Arquivados" },
+/** Os estados que o filtro de status mostra (o arquivado é à parte). */
+const ESTADOS: readonly EstadoPdi[] = [
+  "em_andamento",
+  "pausado",
+  "concluido",
+  "cancelado",
+  "rascunho",
 ];
 
 const ALERTAS: readonly { valor: AlertaDaListaPdi; rotulo: string }[] = [
@@ -80,6 +93,18 @@ const ALERTAS: readonly { valor: AlertaDaListaPdi; rotulo: string }[] = [
   { valor: "sem_pontos", rotulo: "Sem pontos" },
 ];
 
+const ORIGENS: readonly { valor: OrigemDaListaPdi; rotulo: string }[] = [
+  { valor: "modelo", rotulo: "Modelo" },
+  { valor: "do_zero", rotulo: "Do zero" },
+];
+
+const FAIXAS_DO_FIM: readonly { valor: FaixaDoFimPdi; rotulo: string }[] = [
+  { valor: "passou", rotulo: "Já passou" },
+  { valor: "ate_30", rotulo: "Em até 30 dias" },
+  { valor: "de_31_a_90", rotulo: "Em 31 a 90 dias" },
+  { valor: "mais_de_90", rotulo: "Daqui a mais de 90 dias" },
+];
+
 const ORDENACOES: readonly { valor: OrdenacaoDaListaPdi; rotulo: string }[] = [
   { valor: "recentes", rotulo: "Mais recentes" },
   { valor: "nome", rotulo: "Nome do colaborador" },
@@ -87,27 +112,76 @@ const ORDENACOES: readonly { valor: OrdenacaoDaListaPdi; rotulo: string }[] = [
   { valor: "prazo", rotulo: "Fim do período" },
 ];
 
-interface Filtros {
+export interface FiltrosDaLista {
+  /** Os estados marcados (todos marcados = sem filtro de status). */
+  readonly estados: readonly EstadoPdi[];
+  /** "Arquivados: mostrar na lista". */
+  readonly arquivados: boolean;
   readonly alertas: readonly AlertaDaListaPdi[];
-  readonly gestorId: string;
-  readonly departamentoId: string;
+  readonly gestores: readonly string[];
+  readonly departamentos: readonly string[];
+  readonly cargos: readonly string[];
+  readonly focos: readonly FocoPdi[];
+  readonly origens: readonly OrigemDaListaPdi[];
+  readonly fimPrevisto: readonly FaixaDoFimPdi[];
   readonly categoria: string;
 }
 
-const SEM_FILTROS: Filtros = {
+export const SEM_FILTROS: FiltrosDaLista = {
+  estados: ESTADOS,
+  arquivados: false,
   alertas: [],
-  gestorId: "",
-  departamentoId: "",
+  gestores: [],
+  departamentos: [],
+  cargos: [],
+  focos: [],
+  origens: [],
+  fimPrevisto: [],
   categoria: "",
 };
 
-function quantosFiltros(f: Filtros): number {
+/** Quantos grupos de filtro estão aplicados (o número do botão). */
+export function quantosFiltros(f: FiltrosDaLista): number {
   return (
+    (f.estados.length < ESTADOS.length ? 1 : 0) +
+    (f.arquivados ? 1 : 0) +
     f.alertas.length +
-    (f.gestorId ? 1 : 0) +
-    (f.departamentoId ? 1 : 0) +
+    f.gestores.length +
+    f.departamentos.length +
+    f.cargos.length +
+    f.focos.length +
+    f.origens.length +
+    f.fimPrevisto.length +
     (f.categoria ? 1 : 0)
   );
+}
+
+/** Os filtros na forma da query de `GET /pdis` (sem os vazios). */
+export function queryDosFiltros(
+  f: FiltrosDaLista,
+): Omit<ListarPdisQuery, "busca" | "ordenar" | "pagina" | "tamanhoPagina"> {
+  const todos = f.estados.length === ESTADOS.length;
+  const estado: EstadoDaListaPdi[] | null =
+    todos && !f.arquivados
+      ? null
+      : [...f.estados, ...(f.arquivados ? (["arquivado"] as const) : [])];
+  return {
+    ...(estado ? { estado } : {}),
+    alerta: f.alertas,
+    ...(f.gestores.length ? { gestorId: f.gestores } : {}),
+    ...(f.departamentos.length ? { departamentoId: f.departamentos } : {}),
+    ...(f.cargos.length ? { cargoId: f.cargos } : {}),
+    ...(f.focos.length ? { foco: f.focos } : {}),
+    ...(f.origens.length ? { origem: f.origens } : {}),
+    ...(f.fimPrevisto.length ? { fimPrevisto: f.fimPrevisto } : {}),
+    ...(f.categoria ? { categoria: f.categoria } : {}),
+  };
+}
+
+function alternar<T>(lista: readonly T[], valor: T): T[] {
+  return lista.includes(valor)
+    ? lista.filter((v) => v !== valor)
+    : [...lista, valor];
 }
 
 function iniciais(nome: string): string {
@@ -149,15 +223,19 @@ export function ListaDePdis({
   const [carregando, setCarregando] = useState(true);
   const [falhou, setFalhou] = useState<false | "erro" | "sem-empresa">(false);
   const [versao, setVersao] = useState(0);
-  const [status, setStatus] = useState<FiltroDeStatus>("todos");
   const [busca, setBusca] = useState("");
   const [buscaAplicada, setBuscaAplicada] = useState("");
-  const [filtros, setFiltros] = useState<Filtros>(SEM_FILTROS);
+  const [filtros, setFiltros] = useState<FiltrosDaLista>(SEM_FILTROS);
   const [ordenar, setOrdenar] = useState<OrdenacaoDaListaPdi>("recentes");
   const [pagina, setPagina] = useState(1);
-  const [comIndicadores, setComIndicadores] = useState(true);
+  const [selecionados, setSelecionados] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const [exportando, setExportando] = useState(false);
   const [arquivar, setArquivar] = useState<ItemDaListaDePdis | null>(null);
   const [excluir, setExcluir] = useState<ItemDaListaDePdis | null>(null);
+  const [cancelar, setCancelar] = useState<ItemDaListaDePdis | null>(null);
+  const [cancelando, setCancelando] = useState(false);
   const [duplicar, setDuplicar] = useState<ItemDaListaDePdis | null>(null);
 
   const recarregar = useCallback(() => setVersao((v) => v + 1), []);
@@ -177,13 +255,7 @@ export function ListaDePdis({
     Promise.resolve(
       servico.listarPdis({
         busca: buscaAplicada,
-        ...(status !== "todos" ? { estado: [status] } : {}),
-        alerta: filtros.alertas,
-        ...(filtros.gestorId ? { gestorId: filtros.gestorId } : {}),
-        ...(filtros.departamentoId
-          ? { departamentoId: filtros.departamentoId }
-          : {}),
-        ...(filtros.categoria ? { categoria: filtros.categoria } : {}),
+        ...queryDosFiltros(filtros),
         ordenar,
         pagina,
         tamanhoPagina: TAMANHO_DA_PAGINA_DE_PDIS,
@@ -203,10 +275,9 @@ export function ListaDePdis({
     return () => {
       vivo = false;
     };
-  }, [servico, versao, buscaAplicada, status, filtros, ordenar, pagina]);
+  }, [servico, versao, buscaAplicada, filtros, ordenar, pagina]);
 
-  const nenhumFiltro =
-    status === "todos" && buscaAplicada === "" && quantosFiltros(filtros) === 0;
+  const nenhumFiltro = buscaAplicada === "" && quantosFiltros(filtros) === 0;
   const semNenhum =
     dados !== null &&
     nenhumFiltro &&
@@ -214,7 +285,6 @@ export function ListaDePdis({
   const podeCriar = dados?.podeCriar ?? false;
 
   const limparFiltros = () => {
-    setStatus("todos");
     setBusca("");
     setBuscaAplicada("");
     setFiltros(SEM_FILTROS);
@@ -224,6 +294,33 @@ export function ListaDePdis({
   const totalPaginas = dados
     ? Math.max(1, Math.ceil(dados.total / TAMANHO_DA_PAGINA_DE_PDIS))
     : 1;
+
+  const idsDaPagina = dados?.itens.map((i) => i.id) ?? [];
+  const todosDaPagina =
+    idsDaPagina.length > 0 && idsDaPagina.every((id) => selecionados.has(id));
+  const algunsDaPagina =
+    !todosDaPagina && idsDaPagina.some((id) => selecionados.has(id));
+
+  async function exportarExcel() {
+    setExportando(true);
+    try {
+      const exp = await servico.exportarPdis({
+        busca: buscaAplicada,
+        ...queryDosFiltros(filtros),
+        ordenar,
+      });
+      baixarArquivo(
+        planilhaDosPdis(exp),
+        NOME_DO_EXCEL_DA_LISTA(diaCivilDeHoje()),
+        TIPO_MIME_XLSX,
+      );
+      avisar(`Planilha gerada com ${plural(exp.pdis.length, "PDI", "PDIs")}.`);
+    } catch {
+      avisar("Não foi possível gerar a planilha. Tente de novo.");
+    } finally {
+      setExportando(false);
+    }
+  }
 
   return (
     <div className="desenvolvimento">
@@ -247,6 +344,13 @@ export function ListaDePdis({
             <IconeModelo tamanho={16} />
             Modelos
           </Button>
+          {dados && !semNenhum ? (
+            <MenuExportar
+              selecionados={selecionados.size}
+              ocupado={exportando}
+              onExcel={() => void exportarExcel()}
+            />
+          ) : null}
           {podeCriar ? <BotaoNovoPdi onNavegar={onNavegar} /> : null}
         </div>
       </header>
@@ -270,25 +374,22 @@ export function ListaDePdis({
         />
       ) : (
         <>
-          {comIndicadores ? (
-            <IndicadoresDosPdis indicadores={dados.indicadores} />
-          ) : null}
+          <IndicadoresDosPdis indicadores={dados.indicadores} />
 
           <div className="desenvolvimento__barra">
             <label className="desenvolvimento__busca">
               <IconeBuscar tamanho={16} />
               <input
                 type="search"
-                aria-label="Buscar por colaborador ou título do PDI"
-                placeholder="Buscar por colaborador ou PDI"
+                aria-label="Buscar por colaborador, PDI ou gestor"
+                placeholder="Buscar por colaborador, PDI ou gestor"
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
               />
             </label>
             <PainelDeFiltros
-              servico={servico}
+              dados={dados}
               filtros={filtros}
-              total={dados.total}
               onMudar={(f) => {
                 setFiltros(f);
                 setPagina(1);
@@ -308,39 +409,30 @@ export function ListaDePdis({
                   }}
                 />
               </div>
-              <Button
-                aria-pressed={comIndicadores}
-                onClick={() => setComIndicadores((v) => !v)}
-              >
+              <Button onClick={() => onNavegar({ tela: "indicadores" })}>
                 <IconeMediaGeral tamanho={16} />
                 Indicadores
               </Button>
             </div>
           </div>
 
-          <div
-            className="desenvolvimento__pilulas"
-            role="group"
-            aria-label="Status do PDI"
-          >
-            {STATUS.map((s) => (
-              <button
-                key={s.valor}
-                type="button"
-                className="desenvolvimento__pilula"
-                aria-pressed={status === s.valor}
-                onClick={() => {
-                  setStatus(s.valor);
-                  setPagina(1);
-                }}
+          {selecionados.size > 0 ? (
+            <div className="desenvolvimento__selecao" role="status">
+              <span>
+                {plural(
+                  selecionados.size,
+                  "PDI selecionado",
+                  "PDIs selecionados",
+                )}
+              </span>
+              <Button
+                variant="subtle"
+                onClick={() => setSelecionados(new Set())}
               >
-                {s.rotulo}
-                <span className="desenvolvimento__pilula-contagem">
-                  {dados.contagens[s.valor]}
-                </span>
-              </button>
-            ))}
-          </div>
+                Limpar seleção
+              </Button>
+            </div>
+          ) : null}
 
           <div
             className="desenvolvimento__tabela-caixa"
@@ -349,6 +441,7 @@ export function ListaDePdis({
           >
             <table className="desenvolvimento__tabela" aria-label="PDIs">
               <colgroup>
+                <col className="desenvolvimento__col-selecao" />
                 <col className="desenvolvimento__col-pessoa" />
                 <col className="desenvolvimento__col-pdi" />
                 <col className="desenvolvimento__col-progresso" />
@@ -358,6 +451,27 @@ export function ListaDePdis({
               </colgroup>
               <thead>
                 <tr>
+                  <th scope="col" className="desenvolvimento__celula-selecao">
+                    <input
+                      type="checkbox"
+                      aria-label="Selecionar os PDIs desta página"
+                      checked={todosDaPagina}
+                      ref={(el) => {
+                        if (el) el.indeterminate = algunsDaPagina;
+                      }}
+                      disabled={idsDaPagina.length === 0}
+                      onChange={() =>
+                        setSelecionados((atual) => {
+                          const novo = new Set(atual);
+                          for (const id of idsDaPagina) {
+                            if (todosDaPagina) novo.delete(id);
+                            else novo.add(id);
+                          }
+                          return novo;
+                        })
+                      }
+                    />
+                  </th>
                   <th scope="col">Colaborador</th>
                   <th scope="col">PDI</th>
                   <th scope="col">Progresso</th>
@@ -371,7 +485,7 @@ export function ListaDePdis({
               <tbody>
                 {dados.itens.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="desenvolvimento__vazio">
+                    <td colSpan={7} className="desenvolvimento__vazio">
                       <EmptyState
                         headingLevel={2}
                         icon={<IconeBuscar tamanho={20} />}
@@ -391,10 +505,20 @@ export function ListaDePdis({
                       key={item.id}
                       item={item}
                       podeCriar={podeCriar}
+                      selecionado={selecionados.has(item.id)}
+                      onSelecionar={() =>
+                        setSelecionados((atual) => {
+                          const novo = new Set(atual);
+                          if (novo.has(item.id)) novo.delete(item.id);
+                          else novo.add(item.id);
+                          return novo;
+                        })
+                      }
                       onAbrir={() => onNavegar(rotaDaLinha(item))}
                       onDuplicar={() => setDuplicar(item)}
                       onArquivar={() => setArquivar(item)}
                       onExcluir={() => setExcluir(item)}
+                      onCancelar={() => setCancelar(item)}
                     />
                   ))
                 )}
@@ -437,6 +561,32 @@ export function ListaDePdis({
           recarregar();
         }}
       />
+      <JanelaDeCancelar
+        aberto={cancelar !== null}
+        tituloDoPdi={cancelar?.titulo ?? null}
+        emAberto={
+          cancelar
+            ? cancelar.entregaveis.pendentes + cancelar.entregaveis.paraConferir
+            : 0
+        }
+        ocupado={cancelando}
+        onFechar={() => setCancelar(null)}
+        onConfirmar={(entrada) => {
+          if (!cancelar) return;
+          const item = cancelar;
+          setCancelando(true);
+          Promise.resolve(servico.cancelarPdi(item.id, entrada))
+            .then(() => {
+              setCancelar(null);
+              avisar(`PDI de ${item.colaborador.nome} cancelado.`);
+              recarregar();
+            })
+            .catch(() =>
+              avisar("Não foi possível cancelar o PDI. Tente de novo."),
+            )
+            .finally(() => setCancelando(false));
+        }}
+      />
       <JanelaDeDuplicar
         item={duplicar}
         servico={servico}
@@ -450,6 +600,60 @@ export function ListaDePdis({
         }}
       />
     </div>
+  );
+}
+
+/**
+ * P2-04 — "Exportar ▾": o Excel da lista (com os filtros aplicados) e o PDF
+ * dos selecionados, que fica para a etapa do PDF (D6).
+ */
+function MenuExportar({
+  selecionados,
+  ocupado,
+  onExcel,
+}: {
+  readonly selecionados: number;
+  readonly ocupado: boolean;
+  readonly onExcel: () => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button disabled={ocupado}>
+          <IconeBaixarArquivo tamanho={16} />
+          {ocupado ? "Gerando…" : "Exportar"}
+          <IconeAbrir tamanho={12} />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent className="desenvolvimento__menu">
+        <DropdownMenuItem
+          icone={<IconePlanilha tamanho={16} />}
+          onSelect={onExcel}
+        >
+          <span className="desenvolvimento__menu-texto">
+            <span>Excel da lista</span>
+            <span className="desenvolvimento__suave">
+              Abas PDIs, Pontos e Entregáveis
+            </span>
+          </span>
+        </DropdownMenuItem>
+        <DropdownMenuItem icone={<IconeDocumento tamanho={16} />} disabled>
+          <span className="desenvolvimento__menu-texto">
+            <span>PDF dos PDIs selecionados</span>
+            <span className="desenvolvimento__suave">
+              {selecionados > 0
+                ? "O PDF chega numa próxima etapa do Evolli"
+                : "Selecione PDIs na lista; o PDF chega numa próxima etapa"}
+            </span>
+          </span>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <p className="desenvolvimento__menu-nota">
+          <IconeInformacao tamanho={12} />
+          Usa os filtros aplicados na lista
+        </p>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -481,7 +685,7 @@ function BotaoNovoPdi({
         </DropdownMenuItem>
         <DropdownMenuItem
           icone={<IconeEditar tamanho={16} />}
-          onSelect={() => onNavegar({ tela: "novoPdi" })}
+          onSelect={() => onNavegar({ tela: "novoPdi", comecar: "zero" })}
         >
           <span className="desenvolvimento__menu-texto">
             <span>Do zero</span>
@@ -648,7 +852,9 @@ function ComecarPrimeiroPdi({
             Monte as categorias, os pontos e as entregas do seu jeito, no
             assistente de Novo PDI.
           </p>
-          <Button onClick={() => onNavegar({ tela: "novoPdi" })}>
+          <Button
+            onClick={() => onNavegar({ tela: "novoPdi", comecar: "zero" })}
+          >
             Criar do zero
           </Button>
         </div>
@@ -687,20 +893,27 @@ function SelosDeAlerta({ item }: { readonly item: ItemDaListaDePdis }) {
 function LinhaDoPdi({
   item,
   podeCriar,
+  selecionado,
+  onSelecionar,
   onAbrir,
   onDuplicar,
   onArquivar,
   onExcluir,
+  onCancelar,
 }: {
   readonly item: ItemDaListaDePdis;
   readonly podeCriar: boolean;
+  readonly selecionado: boolean;
+  readonly onSelecionar: () => void;
   readonly onAbrir: () => void;
   readonly onDuplicar: () => void;
   readonly onArquivar: () => void;
   readonly onExcluir: () => void;
+  readonly onCancelar: () => void;
 }) {
   const estado: EstadoDaListaPdi = item.arquivado ? "arquivado" : item.estado;
   const titulo = item.titulo?.trim() || "PDI sem título";
+  const rascunho = item.estado === "rascunho";
   const detalhe = [
     item.foco ? ROTULO_DO_FOCO[item.foco] : null,
     item.cargoAlvo ? item.cargoAlvo.nome : null,
@@ -712,8 +925,12 @@ function LinhaDoPdi({
   const acoes = item.acoes ?? [];
   const podeArquivar = acoes.includes("arquivar");
   const podeExcluir = acoes.includes("excluir");
+  // P2-07: no rascunho, "Cancelar PDI" fica no lugar de Duplicar.
+  const podeCancelar = rascunho && acoes.includes("cancelar");
+  const podeDuplicar = podeCriar && !rascunho;
   return (
     <tr
+      {...(selecionado ? { "aria-selected": true } : {})}
       onClick={(e) => {
         const alvo = e.target as HTMLElement;
         if (!e.currentTarget.contains(alvo) || alvo.closest("[data-sem-linha]"))
@@ -721,6 +938,14 @@ function LinhaDoPdi({
         onAbrir();
       }}
     >
+      <td data-sem-linha="" className="desenvolvimento__celula-selecao">
+        <input
+          type="checkbox"
+          aria-label={`Selecionar o PDI de ${item.colaborador.nome}`}
+          checked={selecionado}
+          onChange={onSelecionar}
+        />
+      </td>
       <td>
         <span className="desenvolvimento__pessoa">
           <span className="desenvolvimento__avatar" aria-hidden="true">
@@ -731,7 +956,7 @@ function LinhaDoPdi({
               {item.colaborador.nome}
             </span>
             <span className="desenvolvimento__suave">
-              {item.departamento?.nome ?? "Sem departamento"}
+              {item.cargo?.nome ?? "Sem cargo"}
             </span>
           </span>
         </span>
@@ -756,32 +981,35 @@ function LinhaDoPdi({
         </button>
       </td>
       <td>
-        {item.estado === "rascunho" ? (
+        {rascunho ? (
           <span className="desenvolvimento__suave">—</span>
         ) : (
-          <span className="desenvolvimento__progresso">
-            <span className="desenvolvimento__progresso-linha">
-              <span
-                className="desenvolvimento__barra-progresso"
-                role="progressbar"
-                aria-label={`Progresso do PDI de ${item.colaborador.nome}`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={item.progresso}
-              >
-                <span style={{ width: `${item.progresso}%` }} />
-              </span>
-              <span className="desenvolvimento__forte">{`${item.progresso}%`}</span>
+          <span className="desenvolvimento__progresso-linha">
+            <span
+              className="desenvolvimento__barra-progresso"
+              role="progressbar"
+              aria-label={`Progresso do PDI de ${item.colaborador.nome}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={item.progresso}
+            >
+              <span style={{ width: `${item.progresso}%` }} />
             </span>
-            <span className="desenvolvimento__suave">
-              {`${item.entregaveis.concluidos} de ${plural(item.entregaveis.total, "entregável", "entregáveis")}`}
-            </span>
+            <span className="desenvolvimento__forte">{`${item.progresso}%`}</span>
           </span>
         )}
       </td>
       <td>
         {item.gestorResponsavel ? (
-          item.gestorResponsavel.nome
+          <span className="desenvolvimento__gestor">
+            <span
+              className="desenvolvimento__avatar desenvolvimento__avatar--pequeno"
+              aria-hidden="true"
+            >
+              {iniciais(item.gestorResponsavel.nome)}
+            </span>
+            {item.gestorResponsavel.nome}
+          </span>
         ) : (
           <span className="desenvolvimento__suave">Sem gestor</span>
         )}
@@ -806,7 +1034,7 @@ function LinhaDoPdi({
             <DropdownMenuContent className="desenvolvimento__menu">
               <DropdownMenuItem
                 icone={
-                  item.estado === "rascunho" ? (
+                  rascunho ? (
                     <IconeEditar tamanho={16} />
                   ) : (
                     <IconeVer tamanho={16} />
@@ -814,11 +1042,9 @@ function LinhaDoPdi({
                 }
                 onSelect={onAbrir}
               >
-                {item.estado === "rascunho"
-                  ? "Continuar rascunho"
-                  : "Abrir PDI"}
+                {rascunho ? "Continuar rascunho" : "Abrir PDI"}
               </DropdownMenuItem>
-              {podeCriar ? (
+              {podeDuplicar ? (
                 <DropdownMenuItem
                   icone={<IconeCopiar tamanho={16} />}
                   onSelect={onDuplicar}
@@ -826,7 +1052,18 @@ function LinhaDoPdi({
                   Duplicar para outra pessoa
                 </DropdownMenuItem>
               ) : null}
-              {podeArquivar || podeExcluir ? <DropdownMenuSeparator /> : null}
+              {podeArquivar || podeExcluir || podeCancelar ? (
+                <DropdownMenuSeparator />
+              ) : null}
+              {podeCancelar ? (
+                <DropdownMenuItem
+                  className="desenvolvimento__menu-perigo"
+                  icone={<IconeAviso tamanho={16} />}
+                  onSelect={onCancelar}
+                >
+                  Cancelar PDI
+                </DropdownMenuItem>
+              ) : null}
               {podeArquivar ? (
                 <DropdownMenuItem
                   icone={<IconeArquivar tamanho={16} />}
@@ -852,81 +1089,126 @@ function LinhaDoPdi({
   );
 }
 
-function PainelDeFiltros({
-  servico,
-  filtros,
+/** Uma opção com contagem (caixa de marcar). */
+function Marcacao({
+  rotulo,
   total,
+  marcado,
+  cor,
   onMudar,
 }: {
-  readonly servico: ServicoDeDesenvolvimento;
-  readonly filtros: Filtros;
-  /** Quantos PDIs a lista mostra com os filtros de agora. */
+  readonly rotulo: string;
   readonly total: number;
-  readonly onMudar: (f: Filtros) => void;
+  readonly marcado: boolean;
+  readonly cor?: EstadoDaListaPdi;
+  readonly onMudar: () => void;
+}) {
+  return (
+    <label className="desenvolvimento__marcacao">
+      <input type="checkbox" checked={marcado} onChange={onMudar} />
+      {cor ? (
+        <span
+          className="desenvolvimento__bolinha"
+          data-estado={cor}
+          aria-hidden="true"
+        />
+      ) : null}
+      <span className="desenvolvimento__marcacao-rotulo">{rotulo}</span>
+      <span
+        className="desenvolvimento__marcacao-total"
+        aria-label={plural(total, "PDI", "PDIs")}
+      >
+        {total}
+      </span>
+    </label>
+  );
+}
+
+/** Uma pílula de escolha com contagem (liga e desliga). */
+function Pilula({
+  rotulo,
+  total,
+  marcada,
+  onMudar,
+}: {
+  readonly rotulo: string;
+  readonly total: number;
+  readonly marcada: boolean;
+  readonly onMudar: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="desenvolvimento__pilula"
+      aria-pressed={marcada}
+      onClick={onMudar}
+    >
+      {rotulo}
+      <span className="desenvolvimento__pilula-contagem">{total}</span>
+    </button>
+  );
+}
+
+function GrupoDeMarcacoes({
+  titulo,
+  opcoes,
+  marcadas,
+  onMudar,
+}: {
+  readonly titulo: string;
+  readonly opcoes: readonly OpcaoDaFaceta[];
+  readonly marcadas: readonly string[];
+  readonly onMudar: (ids: string[]) => void;
+}) {
+  // A opção marcada que sumiu das contagens continua visível (zero).
+  const todas = [
+    ...opcoes,
+    ...marcadas
+      .filter((id) => !opcoes.some((o) => o.id === id))
+      .map((id) => ({ id, nome: id, total: 0 })),
+  ];
+  if (todas.length === 0) return null;
+  return (
+    <fieldset className="desenvolvimento__grupo-filtro">
+      <legend>{titulo}</legend>
+      {todas.map((o) => (
+        <Marcacao
+          key={o.id}
+          rotulo={o.nome}
+          total={o.total}
+          marcado={marcadas.includes(o.id)}
+          onMudar={() => onMudar(alternar(marcadas, o.id))}
+        />
+      ))}
+    </fieldset>
+  );
+}
+
+/**
+ * P2-06 — o painel de filtros: status (caixas com a cor e a contagem),
+ * alertas, gestor, categoria, departamento, cargo, foco, origem, fim
+ * previsto e arquivados, cada opção com quantos PDIs ela mostra; "Limpar
+ * tudo" no topo.
+ */
+function PainelDeFiltros({
+  dados,
+  filtros,
+  onMudar,
+}: {
+  readonly dados: ListaDePdisApi;
+  readonly filtros: FiltrosDaLista;
+  readonly onMudar: (f: FiltrosDaLista) => void;
 }) {
   const [aberto, setAberto] = useState(false);
-  const [gestores, setGestores] = useState<readonly OpcaoSimples[] | null>(
-    null,
-  );
-  const [departamentos, setDepartamentos] = useState<
-    readonly OpcaoSimples[] | null
-  >(null);
-  // As opções carregam na primeira abertura (uma vez).
-  useEffect(() => {
-    if (!aberto) return;
-    if (gestores === null) {
-      Promise.resolve(
-        servico.listarPdis({
-          estado: [
-            "rascunho",
-            "em_andamento",
-            "pausado",
-            "concluido",
-            "cancelado",
-            "arquivado",
-          ],
-          tamanhoPagina: 100,
-        }),
-      )
-        .then((d) => {
-          const mapa = new Map<string, string>();
-          for (const i of d.itens)
-            if (i.gestorResponsavel)
-              mapa.set(i.gestorResponsavel.id, i.gestorResponsavel.nome);
-          setGestores(
-            [...mapa]
-              .map(([id, nome]) => ({ id, nome }))
-              .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
-          );
-        })
-        .catch(() => setGestores([]));
-    }
-    if (departamentos === null) {
-      Promise.resolve(servico.listarDepartamentos())
-        .then(setDepartamentos)
-        .catch(() => setDepartamentos([]));
-    }
-  }, [aberto, gestores, departamentos, servico]);
-
+  const f = dados.facetas;
   const n = quantosFiltros(filtros);
-  const opcoesDeGestor = useMemo(
-    () => [
-      { valor: "", rotulo: "Todos os gestores" },
-      ...(gestores ?? []).map((g) => ({ valor: g.id, rotulo: g.nome })),
-    ],
-    [gestores],
+  const total = dados.total;
+  const focos = (Object.keys(ROTULO_DO_FOCO) as FocoPdi[]).filter(
+    (k) => f.focos[k] > 0 || filtros.focos.includes(k),
   );
-  const opcoesDeDepartamento = useMemo(
-    () => [
-      { valor: "", rotulo: "Todos os departamentos" },
-      ...(departamentos ?? []).map((d) => ({ valor: d.id, rotulo: d.nome })),
-    ],
-    [departamentos],
+  const faixas = FAIXAS_DO_FIM.filter(
+    (x) => f.fimPrevisto[x.valor] > 0 || filtros.fimPrevisto.includes(x.valor),
   );
-  const opcoesDeCategoria = [
-    { valor: "", rotulo: "Todas as categorias" },
-    ...CATEGORIAS_PADRAO_PDI.map((c) => ({ valor: c.chave, rotulo: c.nome })),
-  ];
 
   return (
     <>
@@ -968,57 +1250,158 @@ function PainelDeFiltros({
           aria-label="Filtros dos PDIs"
         >
           <fieldset className="desenvolvimento__grupo-filtro">
+            <legend>Status</legend>
+            {ESTADOS.map((e) => (
+              <Marcacao
+                key={e}
+                rotulo={ROTULO_DO_ESTADO[e]}
+                total={f.estados[e]}
+                cor={e}
+                marcado={filtros.estados.includes(e)}
+                onMudar={() =>
+                  onMudar({ ...filtros, estados: alternar(filtros.estados, e) })
+                }
+              />
+            ))}
+          </fieldset>
+          <fieldset className="desenvolvimento__grupo-filtro">
             <legend>Alertas (só PDIs em andamento)</legend>
-            {ALERTAS.map((a) => (
-              <label key={a.valor} className="desenvolvimento__marcacao">
-                <input
-                  type="checkbox"
-                  checked={filtros.alertas.includes(a.valor)}
-                  onChange={(e) =>
+            <div className="desenvolvimento__pilulas">
+              {ALERTAS.map((a) => (
+                <Pilula
+                  key={a.valor}
+                  rotulo={a.rotulo}
+                  total={f.alertas[a.valor]}
+                  marcada={filtros.alertas.includes(a.valor)}
+                  onMudar={() =>
                     onMudar({
                       ...filtros,
-                      alertas: e.target.checked
-                        ? [...filtros.alertas, a.valor]
-                        : filtros.alertas.filter((x) => x !== a.valor),
+                      alertas: alternar(filtros.alertas, a.valor),
                     })
                   }
                 />
-                {a.rotulo}
-              </label>
-            ))}
+              ))}
+            </div>
           </fieldset>
-          <div className="desenvolvimento__grupo-filtro">
-            <span id="desenvolvimento-filtro-gestor">Gestor</span>
-            <ListaDeEscolha
-              aria-labelledby="desenvolvimento-filtro-gestor"
-              opcoes={opcoesDeGestor}
-              valor={filtros.gestorId}
-              direcao="abaixo"
-              onMudar={(v) => onMudar({ ...filtros, gestorId: v })}
-            />
-          </div>
-          <div className="desenvolvimento__grupo-filtro">
-            <span id="desenvolvimento-filtro-departamento">Departamento</span>
-            <ListaDeEscolha
-              aria-labelledby="desenvolvimento-filtro-departamento"
-              opcoes={opcoesDeDepartamento}
-              valor={filtros.departamentoId}
-              direcao="abaixo"
-              onMudar={(v) => onMudar({ ...filtros, departamentoId: v })}
-            />
-          </div>
-          <div className="desenvolvimento__grupo-filtro">
-            <span id="desenvolvimento-filtro-categoria">
-              Categoria do plano
-            </span>
-            <ListaDeEscolha
-              aria-labelledby="desenvolvimento-filtro-categoria"
-              opcoes={opcoesDeCategoria}
-              valor={filtros.categoria}
-              direcao="abaixo"
-              onMudar={(v) => onMudar({ ...filtros, categoria: v })}
-            />
-          </div>
+          <GrupoDeMarcacoes
+            titulo="Gestor"
+            opcoes={f.gestores}
+            marcadas={filtros.gestores}
+            onMudar={(gestores) => onMudar({ ...filtros, gestores })}
+          />
+          {f.categorias.length > 0 || filtros.categoria ? (
+            <fieldset className="desenvolvimento__grupo-filtro">
+              <legend>Categoria do plano</legend>
+              <div className="desenvolvimento__pilulas">
+                {f.categorias.map((c) => (
+                  <Pilula
+                    key={c.id}
+                    rotulo={c.nome}
+                    total={c.total}
+                    marcada={filtros.categoria === c.id}
+                    onMudar={() =>
+                      onMudar({
+                        ...filtros,
+                        categoria: filtros.categoria === c.id ? "" : c.id,
+                      })
+                    }
+                  />
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
+          <GrupoDeMarcacoes
+            titulo="Departamento"
+            opcoes={f.departamentos}
+            marcadas={filtros.departamentos}
+            onMudar={(departamentos) => onMudar({ ...filtros, departamentos })}
+          />
+          <GrupoDeMarcacoes
+            titulo="Cargo"
+            opcoes={f.cargos}
+            marcadas={filtros.cargos}
+            onMudar={(cargos) => onMudar({ ...filtros, cargos })}
+          />
+          {focos.length > 0 ? (
+            <fieldset className="desenvolvimento__grupo-filtro">
+              <legend>Foco</legend>
+              {focos.map((k) => (
+                <Marcacao
+                  key={k}
+                  rotulo={ROTULO_DO_FOCO[k]}
+                  total={f.focos[k]}
+                  marcado={filtros.focos.includes(k)}
+                  onMudar={() =>
+                    onMudar({ ...filtros, focos: alternar(filtros.focos, k) })
+                  }
+                />
+              ))}
+            </fieldset>
+          ) : null}
+          <fieldset className="desenvolvimento__grupo-filtro">
+            <legend>Origem</legend>
+            <div className="desenvolvimento__pilulas">
+              {ORIGENS.map((o) => (
+                <Pilula
+                  key={o.valor}
+                  rotulo={o.rotulo}
+                  total={f.origens[o.valor]}
+                  marcada={filtros.origens.includes(o.valor)}
+                  onMudar={() =>
+                    onMudar({
+                      ...filtros,
+                      origens: alternar(filtros.origens, o.valor),
+                    })
+                  }
+                />
+              ))}
+            </div>
+          </fieldset>
+          {faixas.length > 0 ? (
+            <fieldset className="desenvolvimento__grupo-filtro">
+              <legend>Fim previsto</legend>
+              <div className="desenvolvimento__pilulas">
+                {faixas.map((x) => (
+                  <Pilula
+                    key={x.valor}
+                    rotulo={x.rotulo}
+                    total={f.fimPrevisto[x.valor]}
+                    marcada={filtros.fimPrevisto.includes(x.valor)}
+                    onMudar={() =>
+                      onMudar({
+                        ...filtros,
+                        fimPrevisto: alternar(filtros.fimPrevisto, x.valor),
+                      })
+                    }
+                  />
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
+          <fieldset className="desenvolvimento__grupo-filtro">
+            <legend>Arquivados</legend>
+            <div className="desenvolvimento__pilulas">
+              <button
+                type="button"
+                className="desenvolvimento__pilula"
+                aria-pressed={!filtros.arquivados}
+                onClick={() => onMudar({ ...filtros, arquivados: false })}
+              >
+                Ocultos
+              </button>
+              <button
+                type="button"
+                className="desenvolvimento__pilula"
+                aria-pressed={filtros.arquivados}
+                onClick={() => onMudar({ ...filtros, arquivados: true })}
+              >
+                Mostrar na lista
+                <span className="desenvolvimento__pilula-contagem">
+                  {f.estados.arquivado}
+                </span>
+              </button>
+            </div>
+          </fieldset>
         </div>
       </Sheet>
     </>

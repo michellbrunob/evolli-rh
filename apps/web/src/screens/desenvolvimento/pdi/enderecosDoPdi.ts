@@ -13,11 +13,14 @@ export function enderecoDoNovoPdi(
   opcoes: {
     readonly colaboradorId?: string | null;
     readonly modeloId?: string | null;
+    /** P2-03: abre a pré-etapa com "Do zero" já marcado. */
+    readonly doZero?: boolean;
   } = {},
 ): string {
   const q = new URLSearchParams();
   if (opcoes.colaboradorId) q.set("colaborador", opcoes.colaboradorId);
   if (opcoes.modeloId) q.set("modelo", opcoes.modeloId);
+  if (opcoes.doZero) q.set("comecar", "zero");
   const qs = q.toString();
   return `${PREFIXO}/pdis/novo${qs ? `?${qs}` : ""}`;
 }

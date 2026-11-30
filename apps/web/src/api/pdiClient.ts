@@ -469,9 +469,17 @@ export const concluirPdi = (
   },
 ) => pedir<PdiDetalhe>(`/pdis/${id(pdiId)}/concluir`, "POST", entrada);
 
+/** P2-09: o motivo do cancelamento, de uma lista fechada. */
+export type MotivoDeCancelamento =
+  | "saiu_da_empresa"
+  | "mudou_de_cargo_ou_area"
+  | "deixou_de_fazer_sentido"
+  | "substituido_por_outro_pdi"
+  | "outro";
+
 export const cancelarPdi = (
   pdiId: string,
-  entrada: { motivo?: string | null },
+  entrada: { motivo: MotivoDeCancelamento; detalhes?: string | null },
 ) => pedir<PdiDetalhe>(`/pdis/${id(pdiId)}/cancelar`, "POST", entrada);
 
 export const agendaPrevia = (q: {

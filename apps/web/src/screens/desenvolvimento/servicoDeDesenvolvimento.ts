@@ -17,6 +17,10 @@ export interface ServicoDeDesenvolvimento {
   readonly duplicarPdi: typeof lista.duplicarPdi;
   readonly arquivarPdi: typeof lista.arquivarPdi;
   readonly excluirPdi: typeof lista.excluirPdi;
+  /** P2-04: o "Excel da lista" (PDIs, pontos e entregáveis filtrados). */
+  readonly exportarPdis: typeof lista.exportarPdis;
+  /** P2-07: cancelar o PDI da linha (o rascunho também). */
+  readonly cancelarPdi: typeof lista.cancelarPdiDaLista;
   readonly listarModelos: typeof modelos.listarModelosDePdi;
   readonly obterModelo: typeof modelos.obterModeloDePdi;
   readonly criarModelo: typeof modelos.criarModeloDePdi;
@@ -34,6 +38,8 @@ export const servicoDeDesenvolvimentoDoServidor: ServicoDeDesenvolvimento = {
   duplicarPdi: lista.duplicarPdi,
   arquivarPdi: lista.arquivarPdi,
   excluirPdi: lista.excluirPdi,
+  exportarPdis: lista.exportarPdis,
+  cancelarPdi: lista.cancelarPdiDaLista,
   listarModelos: modelos.listarModelosDePdi,
   obterModelo: modelos.obterModeloDePdi,
   criarModelo: modelos.criarModeloDePdi,

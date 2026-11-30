@@ -9,6 +9,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import type {
   CadenciaPdi,
   FocoPdi,
+  MotivoDeCancelamento,
   PdiDetalhe,
   ResultadoPonto,
 } from "../../../api/pdiClient";
@@ -17,7 +18,7 @@ import { FormActions } from "../../../components/FormActions";
 import { plural } from "../../../format/plural";
 import { Dialog } from "../../../ui/Dialog";
 import { ListaDeEscolha } from "../../../ui/ListaDeEscolha";
-import { IconeInformacao } from "../../../ui/icones";
+import { IconeAviso, IconeInformacao } from "../../../ui/icones";
 import {
   FOCOS,
   FOCOS_COM_CARGO,
@@ -213,63 +214,134 @@ export function JanelaDePausar({
   );
 }
 
+/** P2-09: os motivos do cancelamento, na ordem da lista. */
+export const MOTIVOS_DE_CANCELAMENTO: readonly {
+  valor: MotivoDeCancelamento;
+  rotulo: string;
+}[] = [
+  { valor: "saiu_da_empresa", rotulo: "A pessoa saiu da empresa" },
+  { valor: "mudou_de_cargo_ou_area", rotulo: "Mudou de cargo ou de área" },
+  {
+    valor: "deixou_de_fazer_sentido",
+    rotulo: "O plano deixou de fazer sentido",
+  },
+  { valor: "substituido_por_outro_pdi", rotulo: "Substituído por outro PDI" },
+  { valor: "outro", rotulo: "Outro motivo" },
+];
+
+/** "Os 2 entregáveis em aberto ficam como não entregues e…" */
+export function textoDoCancelamento(emAberto: number): string {
+  const guardado = "O PDI fica guardado no histórico, só para leitura.";
+  if (emAberto === 0)
+    return `${guardado} As conversas previstas saem da agenda.`;
+  const entregaveis =
+    emAberto === 1
+      ? "O entregável em aberto fica como não entregue"
+      : `Os ${emAberto} entregáveis em aberto ficam como não entregues`;
+  return `${guardado} ${entregaveis} e as conversas previstas saem da agenda.`;
+}
+
 export function JanelaDeCancelar({
   aberto,
+  tituloDoPdi,
+  emAberto,
   ocupado,
   onConfirmar,
   onFechar,
 }: {
   readonly aberto: boolean;
+  /** O título do PDI (aparece na pergunta). */
+  readonly tituloDoPdi: string | null;
+  /** Entregáveis pendentes ou para conferir (viram não entregues). */
+  readonly emAberto: number;
   readonly ocupado: boolean;
-  readonly onConfirmar: (motivo: string | null) => void;
+  readonly onConfirmar: (e: {
+    motivo: MotivoDeCancelamento;
+    detalhes: string | null;
+  }) => void;
   readonly onFechar: () => void;
 }) {
   const id = useId();
-  const [motivo, setMotivo] = useState("");
+  const [motivo, setMotivo] = useState<MotivoDeCancelamento | "">("");
+  const [detalhes, setDetalhes] = useState("");
   useEffect(() => {
-    if (aberto) setMotivo("");
+    if (aberto) {
+      setMotivo("");
+      setDetalhes("");
+    }
   }, [aberto]);
+  const titulo = tituloDoPdi?.trim()
+    ? `Cancelar o PDI “${tituloDoPdi.trim()}”?`
+    : "Cancelar este PDI?";
   return (
     <Dialog
       aberto={aberto}
-      titulo="Cancelar este PDI?"
-      descricao="O PDI fica só para leitura, no histórico. As conversas previstas saem da agenda. Não dá para reabrir."
+      titulo={titulo}
+      descricao={textoDoCancelamento(emAberto)}
       onFechar={onFechar}
       bloqueado={ocupado}
       destrutiva
       papel="alertdialog"
+      icone={<IconeAviso tamanho={20} />}
       rodape={
-        <FormActions>
-          <Button
-            type="button"
-            variant="secondary"
-            data-acao-segura
-            onClick={onFechar}
-          >
-            Voltar
-          </Button>
-          <Button
-            type="button"
-            variant="primary"
-            disabled={ocupado}
-            onClick={() => onConfirmar(motivo.trim() || null)}
-          >
-            Cancelar PDI
-          </Button>
-        </FormActions>
+        <div className="pdi-cancelar__rodape">
+          {motivo === "" ? (
+            <p className="pdi-ajuda" id={`${id}-libera`}>
+              O botão libera depois de escolher o motivo.
+            </p>
+          ) : (
+            <span />
+          )}
+          <FormActions>
+            <Button
+              type="button"
+              variant="secondary"
+              data-acao-segura
+              onClick={onFechar}
+            >
+              Voltar
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={ocupado || motivo === ""}
+              aria-describedby={motivo === "" ? `${id}-libera` : undefined}
+              onClick={() => {
+                if (motivo === "") return;
+                onConfirmar({ motivo, detalhes: detalhes.trim() || null });
+              }}
+            >
+              Cancelar PDI
+            </Button>
+          </FormActions>
+        </div>
       }
     >
       <div className="pdi-campo-grupo">
-        <label htmlFor={`${id}-motivo`} className="pdi-rotulo">
-          Motivo <span className="pdi-opcional">opcional</span>
+        <span id={`${id}-motivo`} className="pdi-rotulo">
+          Motivo <span className="pdi-obrigatorio">obrigatório</span>
+        </span>
+        <ListaDeEscolha
+          aria-labelledby={`${id}-motivo`}
+          opcoes={MOTIVOS_DE_CANCELAMENTO}
+          valor={motivo}
+          vazio="Escolha um motivo"
+          direcao="abaixo"
+          onMudar={(v) => setMotivo(v as MotivoDeCancelamento)}
+        />
+      </div>
+      <div className="pdi-campo-grupo">
+        <label htmlFor={`${id}-detalhes`} className="pdi-rotulo">
+          Detalhes <span className="pdi-opcional">opcional</span>
         </label>
         <textarea
-          id={`${id}-motivo`}
+          id={`${id}-detalhes`}
           className="pdi-campo"
           rows={3}
-          maxLength={LIMITES.motivo}
-          value={motivo}
-          onChange={(e) => setMotivo(e.target.value)}
+          maxLength={LIMITES.motivo - 60}
+          placeholder="Em poucas palavras, o que aconteceu."
+          value={detalhes}
+          onChange={(e) => setDetalhes(e.target.value)}
         />
       </div>
     </Dialog>

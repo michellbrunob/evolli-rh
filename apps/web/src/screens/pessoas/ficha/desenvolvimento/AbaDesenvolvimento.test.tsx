@@ -46,7 +46,7 @@ describe("AbaDesenvolvimento (T218)", () => {
     ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Do zero/ }));
     expect(navegar).toHaveBeenLastCalledWith(
-      `#/desenvolvimento/pdis/novo?colaborador=${COLABORADOR_ID}`,
+      `#/desenvolvimento/pdis/novo?colaborador=${COLABORADOR_ID}&comecar=zero`,
     );
     // "Usar um modelo" abre a galeria de modelos já com a pessoa (P1-15).
     fireEvent.click(screen.getByRole("button", { name: /Usar um modelo/ }));

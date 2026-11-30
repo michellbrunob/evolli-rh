@@ -21,6 +21,13 @@ import {
   servicoFalso,
 } from "./dadosDeTeste";
 import { ListaDePdis, textoDaContagem } from "./ListaDePdis";
+import { baixarArquivo } from "../dashboard/exportacao";
+import { lerAbasXlsx } from "../pessoas/importacao/planilhaXlsx";
+
+vi.mock("../dashboard/exportacao", async (original) => {
+  const actual = await original<typeof import("../dashboard/exportacao")>();
+  return { ...actual, baixarArquivo: vi.fn() };
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -96,23 +103,34 @@ describe("lista de PDIs", () => {
       within(tabela)
         .getAllByRole("columnheader")
         .map((c) => c.textContent),
-    ).toEqual(["Colaborador", "PDI", "Progresso", "Gestor", "Status", "Ações"]);
+    ).toEqual([
+      "",
+      "Colaborador",
+      "PDI",
+      "Progresso",
+      "Gestor",
+      "Status",
+      "Ações",
+    ]);
     const linhas = within(tabela).getAllByRole("row").slice(1);
     expect(linhas).toHaveLength(3);
     expect(linhas[0]).toHaveTextContent("Ana Teste Lima");
-    expect(linhas[0]).toHaveTextContent("Financeiro");
+    // P2-07: o cargo atual sob o nome; o gestor com as iniciais.
+    expect(linhas[0]).toHaveTextContent("Ana Teste LimaAnalista Teste");
+    expect(linhas[0]).toHaveTextContent("BTBruno Gestor Teste");
     expect(linhas[0]).toHaveTextContent("Crescer como analista");
     expect(linhas[0]).toHaveTextContent(
       "Crescer no cargo atual · modelo Integração em novo cargo",
     );
     expect(linhas[0]).toHaveTextContent("40%");
-    expect(linhas[0]).toHaveTextContent("2 de 5 entregáveis");
+    expect(linhas[0]).not.toHaveTextContent("entregáveis");
     expect(linhas[0]).toHaveTextContent("Bruno Gestor Teste");
     expect(linhas[0]).toHaveTextContent("Em andamento");
     expect(linhas[0]).toHaveTextContent("Ponto vencido");
     expect(linhas[1]).toHaveTextContent("PDI sem título");
     expect(linhas[1]).toHaveTextContent("Rascunho");
     expect(linhas[1]).toHaveTextContent("Sem gestor");
+    expect(linhas[1]).toHaveTextContent("Sem cargo");
     expect(linhas[1]).toHaveTextContent("Sem pontos");
     expect(linhas[2]).toHaveTextContent("Concluído");
     expect(linhas[2]).toHaveTextContent("Sem acompanhamento");
@@ -126,31 +144,52 @@ describe("lista de PDIs", () => {
     });
   });
 
-  it("pílulas de status com contagem pedem o estado ao servidor", async () => {
+  it("status no painel: caixas com a cor e a contagem; arquivados à parte (P2-06)", async () => {
     const { servico } = montar();
-    const grupo = await screen.findByRole("group", { name: "Status do PDI" });
-    expect(
-      within(grupo)
-        .getAllByRole("button")
-        .map((b) => b.textContent),
-    ).toEqual([
-      "Todos3",
+    await screen.findByRole("table", { name: "PDIs" });
+    expect(screen.queryByRole("group", { name: "Status do PDI" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Filtrar" }));
+    const painel = screen.getByRole("group", { name: "Filtros dos PDIs" });
+    const status = within(painel).getByRole("group", { name: "Status" });
+    const caixas = within(status).getAllByRole("checkbox");
+    expect(caixas.map((c) => c.closest("label")!.textContent)).toEqual([
       "Em andamento1",
-      "Pausados0",
-      "Rascunhos1",
-      "Concluídos1",
-      "Cancelados0",
-      "Arquivados2",
+      "Pausado0",
+      "Concluído1",
+      "Cancelado0",
+      "Rascunho1",
     ]);
-    const arquivados = within(grupo).getByRole("button", {
-      name: /Arquivados/,
-    });
-    fireEvent.click(arquivados);
-    await waitFor(() =>
-      expect(ultimaQuery(servico).estado).toEqual(["arquivado"]),
+    expect(caixas.every((c) => (c as HTMLInputElement).checked)).toBe(true);
+    expect(status.querySelectorAll(".desenvolvimento__bolinha")).toHaveLength(
+      5,
     );
-    expect(arquivados).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(within(grupo).getByRole("button", { name: /Todos/ }));
+    fireEvent.click(
+      within(status).getByRole("checkbox", { name: /Concluído/ }),
+    );
+    await waitFor(() =>
+      expect(ultimaQuery(servico).estado).toEqual([
+        "em_andamento",
+        "pausado",
+        "cancelado",
+        "rascunho",
+      ]),
+    );
+    fireEvent.click(
+      within(painel).getByRole("button", { name: /Mostrar na lista/ }),
+    );
+    await waitFor(() =>
+      expect(ultimaQuery(servico).estado).toEqual([
+        "em_andamento",
+        "pausado",
+        "cancelado",
+        "rascunho",
+        "arquivado",
+      ]),
+    );
+    fireEvent.click(within(painel).getByRole("button", { name: "Ocultos" }));
+    fireEvent.click(
+      within(status).getByRole("checkbox", { name: /Concluído/ }),
+    );
     await waitFor(() => expect(ultimaQuery(servico).estado).toBeUndefined());
   });
 
@@ -160,7 +199,7 @@ describe("lista de PDIs", () => {
     vi.useFakeTimers();
     fireEvent.change(
       screen.getByRole("searchbox", {
-        name: "Buscar por colaborador ou título do PDI",
+        name: "Buscar por colaborador, PDI ou gestor",
       }),
       { target: { value: "  ana " } },
     );
@@ -187,36 +226,54 @@ describe("lista de PDIs", () => {
     await waitFor(() => expect(ultimaQuery(servico).ordenar).toBe("progresso"));
   });
 
-  it("filtros: alertas, gestor, departamento e categoria; o botão conta", async () => {
+  it("filtros com contagem: alertas, gestor, categoria, departamento, cargo, foco, origem e fim (P2-06)", async () => {
     const { servico } = montar();
     await screen.findByRole("table", { name: "PDIs" });
-    const botao = screen.getByRole("button", { name: "Filtrar" });
-    fireEvent.click(botao);
+    fireEvent.click(screen.getByRole("button", { name: "Filtrar" }));
     const painel = screen.getByRole("group", { name: "Filtros dos PDIs" });
-    fireEvent.click(
-      within(painel).getByRole("checkbox", { name: "Ponto vencido" }),
-    );
+    const pilula = (nome: RegExp) =>
+      within(painel).getByRole("button", { name: nome });
+    expect(pilula(/^Ponto vencido/)).toHaveTextContent("Ponto vencido1");
+    fireEvent.click(pilula(/^Ponto vencido/));
     await waitFor(() =>
       expect(ultimaQuery(servico).alerta).toEqual(["ponto_vencido"]),
     );
-    fireEvent.click(within(painel).getByRole("combobox", { name: "Gestor" }));
-    fireEvent.click(
-      await screen.findByRole("option", { name: "Bruno Gestor Teste" }),
-    );
-    await waitFor(() => expect(ultimaQuery(servico).gestorId).toBe("ges-1"));
-    fireEvent.click(
-      within(painel).getByRole("combobox", { name: "Departamento" }),
-    );
-    fireEvent.click(await screen.findByRole("option", { name: "Pessoas" }));
+    expect(pilula(/^Ponto vencido/)).toHaveAttribute("aria-pressed", "true");
+    const caixa = (grupo: string, nome: RegExp) =>
+      within(within(painel).getByRole("group", { name: grupo })).getByRole(
+        "checkbox",
+        { name: nome },
+      );
+    expect(
+      caixa("Gestor", /Bruno Gestor Teste/).closest("label"),
+    ).toHaveTextContent("Bruno Gestor Teste2");
+    fireEvent.click(caixa("Gestor", /Bruno Gestor Teste/));
     await waitFor(() =>
-      expect(ultimaQuery(servico).departamentoId).toBe("dep-2"),
+      expect(ultimaQuery(servico).gestorId).toEqual(["ges-1"]),
     );
-    fireEvent.click(
-      within(painel).getByRole("combobox", { name: "Categoria do plano" }),
-    );
-    fireEvent.click(await screen.findByRole("option", { name: "Liderança" }));
+    fireEvent.click(caixa("Departamento", /Sem departamento/));
     await waitFor(() =>
-      expect(ultimaQuery(servico).categoria).toBe("lideranca"),
+      expect(ultimaQuery(servico).departamentoId).toEqual(["nenhum"]),
+    );
+    fireEvent.click(caixa("Cargo", /Analista Teste/));
+    await waitFor(() =>
+      expect(ultimaQuery(servico).cargoId).toEqual(["car-1"]),
+    );
+    fireEvent.click(caixa("Foco", /Crescer no cargo atual/));
+    await waitFor(() =>
+      expect(ultimaQuery(servico).foco).toEqual(["crescer_no_cargo"]),
+    );
+    fireEvent.click(pilula(/^Do zero/));
+    await waitFor(() =>
+      expect(ultimaQuery(servico).origem).toEqual(["do_zero"]),
+    );
+    fireEvent.click(pilula(/^Em 31 a 90 dias/));
+    await waitFor(() =>
+      expect(ultimaQuery(servico).fimPrevisto).toEqual(["de_31_a_90"]),
+    );
+    fireEvent.click(pilula(/^Habilidades técnicas/));
+    await waitFor(() =>
+      expect(ultimaQuery(servico).categoria).toBe("habilidades_tecnicas"),
     );
     const gaveta = screen.getByRole("dialog", { name: "Filtros" });
     expect(gaveta).toHaveTextContent("3 PDIs com estes filtros");
@@ -225,7 +282,7 @@ describe("lista de PDIs", () => {
     );
     await waitFor(() => expect(ultimaQuery(servico).alerta).toEqual([]));
     expect(ultimaQuery(servico).gestorId).toBeUndefined();
-    expect(servico.listarDepartamentos).toHaveBeenCalledTimes(1);
+    expect(ultimaQuery(servico).cargoId).toBeUndefined();
     fireEvent.click(within(gaveta).getByRole("button", { name: "Ver 3 PDIs" }));
     await waitFor(() =>
       expect(screen.queryByRole("dialog", { name: "Filtros" })).toBeNull(),
@@ -238,10 +295,10 @@ describe("lista de PDIs", () => {
     fireEvent.click(screen.getByRole("button", { name: "Filtrar" }));
     const painel = screen.getByRole("group", { name: "Filtros dos PDIs" });
     fireEvent.click(
-      within(painel).getByRole("checkbox", { name: "Ponto vencido" }),
+      within(painel).getByRole("button", { name: /^Ponto vencido/ }),
     );
     fireEvent.click(
-      within(painel).getByRole("checkbox", { name: "Sem pontos" }),
+      within(painel).getByRole("button", { name: /^Sem pontos/ }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Ver 3 PDIs" }));
     expect(
@@ -271,7 +328,10 @@ describe("lista de PDIs", () => {
     const { onNavegar } = montar();
     const tabela = await screen.findByRole("table", { name: "PDIs" });
     const linhas = within(tabela).getAllByRole("row").slice(1);
-    fireEvent.click(linhas[0]!.querySelector("td")!);
+    // A 1ª célula é a caixa de seleção (não abre); a 2ª abre o PDI.
+    fireEvent.click(linhas[0]!.querySelectorAll("td")[0]!);
+    expect(onNavegar).not.toHaveBeenCalled();
+    fireEvent.click(linhas[0]!.querySelectorAll("td")[1]!);
     expect(onNavegar).toHaveBeenLastCalledWith({ tela: "pdi", id: "pdi-1" });
     fireEvent.click(
       within(linhas[1]!).getByRole("button", {
@@ -296,11 +356,7 @@ describe("lista de PDIs", () => {
     abrirMenu(`Ações do PDI de ${ITEM_RASCUNHO.colaborador.nome}`);
     await waitFor(() =>
       expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(
-        [
-          "Continuar rascunho",
-          "Duplicar para outra pessoa",
-          "Excluir rascunho",
-        ],
+        ["Continuar rascunho", "Cancelar PDI", "Excluir rascunho"],
       ),
     );
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
@@ -346,7 +402,10 @@ describe("lista de PDIs", () => {
     await screen.findByRole("table", { name: "PDIs" });
     abrirMenu(/Novo PDI/);
     fireEvent.click(await screen.findByRole("menuitem", { name: /Do zero/ }));
-    expect(onNavegar).toHaveBeenLastCalledWith({ tela: "novoPdi" });
+    expect(onNavegar).toHaveBeenLastCalledWith({
+      tela: "novoPdi",
+      comecar: "zero",
+    });
     abrirMenu(/Novo PDI/);
     fireEvent.click(
       await screen.findByRole("menuitem", { name: /Usar um modelo/ }),
@@ -453,16 +512,87 @@ describe("lista de PDIs", () => {
     );
   });
 
-  it("indicadores podem ser escondidos", async () => {
-    montar();
+  it("Indicadores abre a página própria (P2-05)", async () => {
+    const { onNavegar } = montar();
     await screen.findByRole("table", { name: "PDIs" });
-    const botao = screen.getByRole("button", { name: "Indicadores" });
-    expect(botao).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(botao);
+    fireEvent.click(screen.getByRole("button", { name: "Indicadores" }));
+    expect(onNavegar).toHaveBeenLastCalledWith({ tela: "indicadores" });
+    // Os 4 números ficam sempre na lista.
+    expect(screen.getByRole("region", { name: "Indicadores" })).toBeVisible();
+  });
+
+  it("Exportar ▾: Excel da lista com os filtros; PDF dos selecionados desabilitado (P2-04)", async () => {
+    vi.mocked(baixarArquivo).mockClear();
+    const { servico } = montar();
+    await screen.findByRole("table", { name: "PDIs" });
+    abrirMenu(/^Exportar/);
+    const menu = await screen.findByRole("menu");
+    expect(menu).toHaveTextContent("Usa os filtros aplicados na lista");
     expect(
-      screen.queryByRole("region", { name: "Indicadores" }),
-    ).not.toBeInTheDocument();
-    expect(botao).toHaveAttribute("aria-pressed", "false");
+      within(menu).getByRole("menuitem", { name: /PDF dos PDIs selecionados/ }),
+    ).toHaveAttribute("aria-disabled", "true");
+    await act(async () => {
+      fireEvent.click(
+        within(menu).getByRole("menuitem", { name: /Excel da lista/ }),
+      );
+    });
+    expect(servico.exportarPdis).toHaveBeenCalledWith({
+      busca: "",
+      alerta: [],
+      ordenar: "recentes",
+    });
+    expect(baixarArquivo).toHaveBeenCalledTimes(1);
+    const [bytes, nome] = vi.mocked(baixarArquivo).mock.calls[0]!;
+    expect(nome).toMatch(/^pdis-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    const abas = await lerAbasXlsx(bytes as Uint8Array);
+    expect(Object.keys(abas)).toEqual(["PDIs", "Pontos", "Entregáveis"]);
+  });
+
+  it("seleção por linha e de toda a página (P2-04)", async () => {
+    montar();
+    const tabela = await screen.findByRole("table", { name: "PDIs" });
+    const linha = within(tabela).getByRole("checkbox", {
+      name: "Selecionar o PDI de Ana Teste Lima",
+    });
+    fireEvent.click(linha);
+    expect(screen.getByText("1 PDI selecionado")).toBeInTheDocument();
+    const todos = within(tabela).getByRole("checkbox", {
+      name: "Selecionar os PDIs desta página",
+    }) as HTMLInputElement;
+    expect(todos.indeterminate).toBe(true);
+    fireEvent.click(todos);
+    expect(screen.getByText("3 PDIs selecionados")).toBeInTheDocument();
+    fireEvent.click(todos);
+    expect(screen.queryByText(/selecionados?$/)).toBeNull();
+  });
+
+  it("rascunho: Cancelar PDI pede o motivo da lista e recarrega (P2-07)", async () => {
+    const { servico } = montar();
+    await screen.findByRole("table", { name: "PDIs" });
+    abrirMenu(`Ações do PDI de ${ITEM_RASCUNHO.colaborador.nome}`);
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: "Cancelar PDI" }),
+    );
+    const janela = await screen.findByRole("alertdialog", {
+      name: "Cancelar este PDI?",
+    });
+    const botao = within(janela).getByRole("button", { name: "Cancelar PDI" });
+    expect(botao).toBeDisabled();
+    fireEvent.click(within(janela).getByRole("combobox", { name: /Motivo/ }));
+    fireEvent.click(
+      screen.getByRole("option", { name: "O plano deixou de fazer sentido" }),
+    );
+    const antes = vi.mocked(servico.listarPdis).mock.calls.length;
+    await act(async () => fireEvent.click(botao));
+    expect(servico.cancelarPdi).toHaveBeenCalledWith("pdi-2", {
+      motivo: "deixou_de_fazer_sentido",
+      detalhes: null,
+    });
+    await waitFor(() =>
+      expect(vi.mocked(servico.listarPdis).mock.calls.length).toBeGreaterThan(
+        antes,
+      ),
+    );
   });
 
   it("filtro sem resultado: estado vazio com Limpar filtros", async () => {
@@ -499,7 +629,10 @@ describe("lista de PDIs", () => {
       screen.getByText(/7 pessoas ativas podem ter um PDI/),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Criar do zero" }));
-    expect(onNavegar).toHaveBeenLastCalledWith({ tela: "novoPdi" });
+    expect(onNavegar).toHaveBeenLastCalledWith({
+      tela: "novoPdi",
+      comecar: "zero",
+    });
     fireEvent.click(screen.getByRole("button", { name: "Ver modelos" }));
     expect(onNavegar).toHaveBeenLastCalledWith({
       tela: "modelos",

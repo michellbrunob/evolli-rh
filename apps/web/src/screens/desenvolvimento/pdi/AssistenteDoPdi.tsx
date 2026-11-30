@@ -24,6 +24,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
+import { IconButton } from "../../../ui";
 import {
   CadastroEmEtapas,
   LinhaDoCadastro,
@@ -59,6 +60,7 @@ import {
   IconeRemover,
   IconeTempo,
   IconeVisto,
+  IconeVoltar,
 } from "../../../ui/icones";
 import { Esqueleto } from "../../../ui/movimento";
 import { Avatar, SeloDoEstado } from "./componentesDoPdi";
@@ -150,6 +152,11 @@ export interface AssistenteDoPdiProps {
    * rascunho (com os pontos não atingidos) só nasce ao avançar a etapa 1.
    */
   readonly anteriorId?: string | undefined;
+  /**
+   * P2-03: veio de "Do zero" (ficha ou menu): a pré-etapa aparece com a
+   * opção já marcada, mesmo com a pessoa escolhida.
+   */
+  readonly comecar?: "zero" | undefined;
   /** "Usar um modelo" na pré-etapa: abre a galeria de modelos. */
   readonly onEscolherModelo?: () => void;
   /** O rascunho ganhou id: o shell troca a URL (sem nova entrada). */
@@ -335,6 +342,7 @@ export function AssistenteDoPdi({
   modeloId: modeloDaRota,
   rascunhoId,
   anteriorId,
+  comecar,
   onEscolherModelo,
   onRascunhoCriado,
   onAbrirPdi,
@@ -385,7 +393,10 @@ export function AssistenteDoPdi({
   } | null>(null);
   /** Pré-etapa "Como começar" (do zero ou de modelo) no Novo PDI avulso. */
   const [comecando, setComecando] = useState(
-    !rascunhoId && !modeloDaRota && !anteriorId && !colaboradorDaRota,
+    !rascunhoId &&
+      !modeloDaRota &&
+      !anteriorId &&
+      (!colaboradorDaRota || comecar === "zero"),
   );
   const tocouGestor = useRef(false);
   /** A 1ª conversa escolhida à mão: o início e a cadência só a deslocam. */
@@ -852,6 +863,7 @@ export function AssistenteDoPdi({
     return (
       <ComoComecarNovoPdi
         tituloId={tituloId}
+        escolhaInicial="zero"
         temModelos={modelos.length > 0}
         onDoZero={() => setComecando(false)}
         onModelo={() => {
@@ -1614,73 +1626,225 @@ export function AssistenteDoPdi({
 
 // ---- pré-etapa: como começar ----------------------------------------------------
 
+type ComoComecar = "zero" | "modelo";
+
+const CAMINHOS: readonly {
+  valor: ComoComecar;
+  titulo: string;
+  texto: string;
+  marcadores: readonly string[];
+}[] = [
+  {
+    valor: "zero",
+    titulo: "Do zero",
+    texto:
+      "Você e o gestor montam o plano com as competências que importam para a pessoa.",
+    marcadores: [
+      "Categorias escolhidas por vocês",
+      "Pontos e entregáveis do seu jeito",
+      "Período e conversas definidos na etapa 3",
+    ],
+  },
+  {
+    valor: "modelo",
+    titulo: "Usar um modelo",
+    texto:
+      "Parta de um plano pronto: categorias, pontos e entregáveis já vêm preenchidos e podem ser ajustados.",
+    marcadores: [
+      "Modelos do Evolli, prontos para usar",
+      "Modelos criados pela sua empresa",
+      "O PDI é uma cópia: mudar o modelo depois não o altera",
+    ],
+  },
+];
+
+/**
+ * P2-03 — a pré-etapa "Como começar", no mesmo layout do assistente (a
+ * trilha das 4 etapas à esquerda) com o selo "Antes da etapa 1": dois
+ * cartões de escolha, a nota do rascunho e Cancelar / Continuar.
+ */
 function ComoComecarNovoPdi({
   tituloId,
+  escolhaInicial,
   temModelos,
   onDoZero,
   onModelo,
   onVoltar,
 }: {
   readonly tituloId: string;
+  readonly escolhaInicial: ComoComecar;
   readonly temModelos: boolean;
   readonly onDoZero: () => void;
   readonly onModelo: () => void;
   readonly onVoltar: () => void;
 }) {
+  const base = useId();
   const titulo = useRef<HTMLHeadingElement | null>(null);
+  const [escolha, setEscolha] = useState<ComoComecar>(escolhaInicial);
   useEffect(() => titulo.current?.focus(), []);
   return (
-    <div className="pdi-como-comecar">
-      <span className="pdi-cabecalho-icone" aria-hidden="true">
-        <IconeFormacao tamanho={20} />
-      </span>
-      <h1
-        id={tituloId}
-        ref={titulo}
-        tabIndex={-1}
-        className="pdi-como-comecar__titulo"
+    <div className="cadastro-etapas pdi-assistente pdi-como-comecar">
+      <header className="cadastro-etapas__cabecalho">
+        <IconButton
+          label="Voltar"
+          icon={<IconeVoltar tamanho={18} />}
+          className="cadastro-etapas__voltar"
+          onClick={onVoltar}
+        />
+        <span className="pdi-cabecalho-icone" aria-hidden="true">
+          <IconeFormacao tamanho={20} />
+        </span>
+        <div className="pdi-como-comecar__cabecalho">
+          <h1
+            id={tituloId}
+            ref={titulo}
+            tabIndex={-1}
+            className="pdi-como-comecar__titulo"
+          >
+            Novo PDI
+          </h1>
+          <p className="pdi-como-comecar__texto">
+            Plano de desenvolvimento individual. Fica em rascunho até você
+            ativar.
+          </p>
+        </div>
+      </header>
+      <form
+        className="cadastro-etapas__form"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (escolha === "modelo") onModelo();
+          else onDoZero();
+        }}
       >
-        Novo PDI
-      </h1>
-      <p className="pdi-como-comecar__texto">
-        Como você quer começar? Dá para trocar de ideia na primeira etapa.
-      </p>
-      <div className="pdi-comecar__opcoes">
-        <button type="button" className="pdi-opcao" onClick={onDoZero}>
-          <span className="pdi-opcao__icone" aria-hidden="true">
-            <IconeEditar tamanho={16} />
-          </span>
-          <span className="pdi-opcao__titulo">Do zero</span>
-          <span className="pdi-opcao__texto">
-            Monte as categorias, os pontos e os entregáveis com o gestor.
-          </span>
-          <span className="pdi-opcao__rodape">Começa em branco</span>
-        </button>
-        <button
-          type="button"
-          className="pdi-opcao"
-          onClick={onModelo}
-          disabled={!temModelos}
-        >
-          <span className="pdi-opcao__icone" aria-hidden="true">
-            <IconeModelo tamanho={16} />
-          </span>
-          <span className="pdi-opcao__titulo">Usar um modelo</span>
-          <span className="pdi-opcao__texto">
-            Parta de um modelo do Evolli ou da empresa e ajuste o que precisar.
-          </span>
-          <span className="pdi-opcao__rodape">
-            {temModelos
-              ? "Modelos do Evolli e da empresa"
-              : "Nenhum modelo disponível"}
-          </span>
-        </button>
-      </div>
-      <div>
-        <Button type="button" variant="subtle" onClick={onVoltar}>
-          Cancelar
-        </Button>
-      </div>
+        <div className="cadastro-etapas__corpo">
+          <nav
+            className="cadastro-etapas__etapas"
+            aria-label="Etapas do cadastro"
+          >
+            <p className="cadastro-etapas__etapas-rotulo" aria-hidden="true">
+              Etapas
+            </p>
+            <ol className="cadastro-etapas__etapas-lista">
+              {ETAPAS.map((e, indice) => (
+                <li
+                  key={e.titulo}
+                  className="cadastro-etapas__etapa-item cadastro-etapas__etapa-item--pendente"
+                >
+                  <span className="cadastro-etapas__etapa-passo">
+                    <span
+                      className="cadastro-etapas__etapa-marcador"
+                      aria-hidden="true"
+                    >
+                      {indice + 1}
+                    </span>
+                    <span className="cadastro-etapas__etapa-nome">
+                      {e.titulo}
+                      <span className="cadastro-etapas__etapa-sub">
+                        {e.subtitulo}
+                      </span>
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          <div className="cadastro-etapas__conteudo">
+            <section
+              className="cadastro-etapas__etapa"
+              aria-labelledby={`${base}-titulo`}
+            >
+              <header className="cadastro-etapas__etapa-cabecalho">
+                <div className="cadastro-etapas__etapa-textos">
+                  <h2
+                    id={`${base}-titulo`}
+                    className="cadastro-etapas__etapa-titulo"
+                  >
+                    Como você quer começar?
+                  </h2>
+                  <p className="cadastro-etapas__etapa-descricao">
+                    Escolha o ponto de partida. Tudo pode ser ajustado nas
+                    etapas seguintes.
+                  </p>
+                </div>
+                <span className="cadastro-etapas__etapa-selo">
+                  Antes da etapa 1
+                </span>
+              </header>
+              <div
+                className="pdi-comecar__opcoes"
+                role="radiogroup"
+                aria-labelledby={`${base}-titulo`}
+              >
+                {CAMINHOS.map((c) => {
+                  const indisponivel = c.valor === "modelo" && !temModelos;
+                  return (
+                    <label
+                      key={c.valor}
+                      className={
+                        escolha === c.valor
+                          ? "pdi-opcao pdi-opcao--marcada"
+                          : "pdi-opcao"
+                      }
+                      {...(indisponivel ? { "data-indisponivel": "" } : {})}
+                    >
+                      <input
+                        type="radio"
+                        className="pdi-opcao__radio"
+                        name={`${base}-caminho`}
+                        checked={escolha === c.valor}
+                        disabled={indisponivel}
+                        aria-describedby={`${base}-${c.valor}-texto`}
+                        onChange={() => setEscolha(c.valor)}
+                      />
+                      <span className="pdi-opcao__icone" aria-hidden="true">
+                        {c.valor === "zero" ? (
+                          <IconeEditar tamanho={16} />
+                        ) : (
+                          <IconeModelo tamanho={16} />
+                        )}
+                      </span>
+                      <span className="pdi-opcao__titulo">{c.titulo}</span>
+                      <span
+                        id={`${base}-${c.valor}-texto`}
+                        className="pdi-opcao__texto"
+                      >
+                        {indisponivel
+                          ? "Nenhum modelo disponível por enquanto."
+                          : c.texto}
+                      </span>
+                      <ul className="pdi-opcao__marcadores">
+                        {c.marcadores.map((m) => (
+                          <li key={m}>
+                            <IconeVisto tamanho={12} />
+                            {m}
+                          </li>
+                        ))}
+                      </ul>
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="pdi-comecar__nota">
+                <IconeInformacao tamanho={14} />
+                Nada é ativado agora: o PDI fica em rascunho até você ativar na
+                última etapa.
+              </p>
+            </section>
+          </div>
+        </div>
+        <div className="cadastro-etapas__rodape">
+          <div className="cadastro-etapas__rodape-acoes pdi-comecar__rodape">
+            <Button type="button" variant="subtle" onClick={onVoltar}>
+              Cancelar
+            </Button>
+            <Button type="submit" variant="primary">
+              Continuar
+            </Button>
+          </div>
+        </div>
+      </form>
     </div>
   );
 }

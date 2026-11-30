@@ -6,6 +6,7 @@
  * módulo.
  *
  *   #/desenvolvimento                               lista de PDIs
+ *   #/desenvolvimento/indicadores                   indicadores de PDI
  *   #/desenvolvimento/modelos[?origem=empresa][&colaborador] modelos de PDI
  *   #/desenvolvimento/modelos/novo                  novo modelo da empresa
  *   #/desenvolvimento/modelos/<id>[?colaborador]    página do modelo
@@ -23,6 +24,8 @@ export type OrigemDosModelos = "sistema" | "empresa";
 
 export type RotaDeDesenvolvimento =
   | { readonly tela: "lista" }
+  /** P2-05: a página "Indicadores de PDI". */
+  | { readonly tela: "indicadores" }
   | {
       readonly tela: "modelos";
       readonly origem: OrigemDosModelos;
@@ -40,6 +43,8 @@ export type RotaDeDesenvolvimento =
       readonly colaboradorId?: string;
       readonly modeloId?: string;
       readonly anteriorId?: string;
+      /** P2-03: a pré-etapa "Como começar" com "Do zero" já marcado. */
+      readonly comecar?: "zero";
     }
   | { readonly tela: "rascunho"; readonly id: string }
   | { readonly tela: "pdi"; readonly id: string };
@@ -74,6 +79,7 @@ export function rotaDeDesenvolvimentoDoFragmento(
   const p = pedacos as string[];
   const query = new URLSearchParams(busca);
   if (p.length === 0) return ROTA_DA_LISTA_DE_PDIS;
+  if (p.length === 1 && p[0] === "indicadores") return { tela: "indicadores" };
   if (p[0] === "modelos") {
     const pessoa = query.get("colaborador");
     const comPessoa = pessoa ? { colaboradorId: pessoa } : {};
@@ -101,6 +107,9 @@ export function rotaDeDesenvolvimentoDoFragmento(
         ...(colaboradorId ? { colaboradorId } : {}),
         ...(modeloId ? { modeloId } : {}),
         ...(anteriorId ? { anteriorId } : {}),
+        ...(query.get("comecar") === "zero"
+          ? { comecar: "zero" as const }
+          : {}),
       };
     }
     if (p.length === 2) return { tela: "pdi", id: p[1]! };
@@ -120,6 +129,8 @@ export function fragmentoDaRotaDeDesenvolvimento(
   switch (rota.tela) {
     case "lista":
       return PREFIXO;
+    case "indicadores":
+      return `${PREFIXO}/indicadores`;
     case "modelos": {
       const q = new URLSearchParams();
       if (rota.origem === "empresa") q.set("origem", "empresa");
@@ -140,6 +151,7 @@ export function fragmentoDaRotaDeDesenvolvimento(
       if (rota.colaboradorId) q.set("colaborador", rota.colaboradorId);
       if (rota.modeloId) q.set("modelo", rota.modeloId);
       if (rota.anteriorId) q.set("anterior", rota.anteriorId);
+      if (rota.comecar) q.set("comecar", rota.comecar);
       const qs = q.toString();
       return `${PREFIXO}/pdis/novo${qs ? `?${qs}` : ""}`;
     }

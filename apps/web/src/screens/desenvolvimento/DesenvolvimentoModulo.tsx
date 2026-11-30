@@ -19,6 +19,7 @@ import {
 import { GarantirAvisos } from "../pesquisas/avisos";
 import { voltarAoTopo } from "../pesquisas/voltarAoTopo";
 import { DESENVOLVIMENTO_TITULO_ID, ListaDePdis } from "./ListaDePdis";
+import { IndicadoresDePdi } from "./IndicadoresDePdi";
 import { ModelosDePdi } from "./ModelosDePdi";
 import { PaginaDoModelo } from "./PaginaDoModelo";
 import { EditorDeModelo } from "./EditorDeModelo";
@@ -128,6 +129,8 @@ export function niveisDaTrilha(
   switch (rota.tela) {
     case "lista":
       return null;
+    case "indicadores":
+      return [{ rotulo: "Indicadores" }];
     case "modelos":
       return [{ rotulo: "Modelos" }];
     case "modelo":
@@ -168,6 +171,8 @@ function Tela({
   switch (rota.tela) {
     case "lista":
       return <ListaDePdis servico={servico} onNavegar={onNavegar} />;
+    case "indicadores":
+      return <IndicadoresDePdi servico={servico} onNavegar={onNavegar} />;
     case "modelos":
       return (
         <ModelosDePdi
@@ -224,6 +229,7 @@ function Tela({
           }
           modeloId={rota.tela === "novoPdi" ? rota.modeloId : undefined}
           anteriorId={rota.tela === "novoPdi" ? rota.anteriorId : undefined}
+          comecar={rota.tela === "novoPdi" ? rota.comecar : undefined}
           rascunhoId={rota.tela === "rascunho" ? rota.id : undefined}
           onRascunhoCriado={(id) =>
             onNavegar({ tela: "rascunho", id }, { substituir: true })

@@ -880,15 +880,31 @@ describe("PaginaDoPdi — transições", () => {
     montar(s);
     await abrirMenu("Mais ações");
     fireEvent.click(screen.getByRole("menuitem", { name: /Cancelar PDI/ }));
+    // P2-09: o título cita o PDI; o motivo é obrigatório, de uma lista.
     const janela = await screen.findByRole("alertdialog", {
-      name: "Cancelar este PDI?",
+      name: "Cancelar o PDI “Integração na função”?",
     });
-    await act(async () =>
-      fireEvent.click(
-        within(janela).getByRole("button", { name: "Cancelar PDI" }),
-      ),
+    expect(janela).toHaveTextContent(/em aberto ficam? como não entregues?/);
+    const confirmar = within(janela).getByRole("button", {
+      name: "Cancelar PDI",
+    });
+    expect(confirmar).toBeDisabled();
+    expect(janela).toHaveTextContent(
+      "O botão libera depois de escolher o motivo.",
     );
-    expect(s.cancelarPdi).toHaveBeenCalledWith(PDI_ID, { motivo: null });
+    fireEvent.click(within(janela).getByRole("combobox", { name: /Motivo/ }));
+    fireEvent.click(
+      screen.getByRole("option", { name: "Mudou de cargo ou de área" }),
+    );
+    expect(confirmar).toBeEnabled();
+    fireEvent.change(within(janela).getByLabelText(/Detalhes/), {
+      target: { value: "  Foi para vendas " },
+    });
+    await act(async () => fireEvent.click(confirmar));
+    expect(s.cancelarPdi).toHaveBeenCalledWith(PDI_ID, {
+      motivo: "mudou_de_cargo_ou_area",
+      detalhes: "Foi para vendas",
+    });
     await abrirMenu("Mais ações");
     fireEvent.click(screen.getByRole("menuitem", { name: /Arquivar/ }));
     const arquivar = await screen.findByRole("dialog", {

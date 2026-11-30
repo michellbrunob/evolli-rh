@@ -266,6 +266,22 @@
   font-weight: var(--weight-regular);
   color: var(--color-ink-subtle);
 }
+.pdi-obrigatorio {
+  font-weight: var(--weight-regular);
+  color: var(--status-danger-ink);
+}
+/* P2-09: a nota "o botão libera…" à esquerda, os botões à direita. */
+.pdi-cancelar__rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  width: 100%;
+}
+.pdi-cancelar__rodape .pdi-ajuda {
+  margin: 0;
+}
 .pdi-contador {
   font-size: var(--text-caption);
   color: var(--color-ink-subtle);
@@ -3173,12 +3189,11 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
   border-radius: var(--radius-lg);
 }
 
-/* P1-15 — pré-etapa "Como começar" do Novo PDI. */
-.pdi-como-comecar {
+/* P2-03 — pré-etapa "Como começar", no layout do assistente. */
+.pdi-como-comecar__cabecalho {
   display: grid;
-  justify-items: start;
-  gap: var(--space-md);
-  max-width: 48rem;
+  gap: var(--space-xxs);
+  min-width: 0;
 }
 .pdi-como-comecar__titulo {
   margin: 0;
@@ -3189,8 +3204,53 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
   margin: 0;
   color: var(--color-ink-muted);
 }
-.pdi-como-comecar .pdi-comecar__opcoes {
+.pdi-como-comecar .pdi-opcao {
+  position: relative;
+  padding-right: calc(var(--space-md) + 1.5rem);
+}
+.pdi-opcao--marcada {
+  border-color: var(--color-action);
+  background: color-mix(in srgb, var(--color-action) 4%, var(--surface-canvas));
+}
+.pdi-opcao[data-indisponivel] {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.pdi-opcao__radio {
+  position: absolute;
+  top: var(--space-md);
+  right: var(--space-md);
+  margin: 0;
+  accent-color: var(--color-action);
+}
+.pdi-opcao__marcadores {
+  display: grid;
+  gap: var(--space-xxs);
   width: 100%;
+  margin: var(--space-xxs) 0 0;
+  padding: var(--space-xs) 0 0;
+  border-top: var(--borda-espessura) solid var(--divisor-cor);
+  list-style: none;
+  font-size: var(--text-caption);
+}
+.pdi-opcao__marcadores li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.pdi-opcao__marcadores svg {
+  flex: none;
+  color: var(--color-action);
+}
+.pdi-comecar__nota {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+  font-size: var(--text-caption);
+}
+.pdi-comecar__rodape {
+  justify-content: flex-end;
 }
 
 /* P1-15 — item de menu com uma linha de descrição. */
