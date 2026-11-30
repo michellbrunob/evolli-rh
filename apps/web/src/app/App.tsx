@@ -163,6 +163,17 @@ import {
   type RotaDePesquisas,
 } from "../screens/pesquisas/rotasDePesquisas";
 import { servicoDePesquisasDoServidor } from "../screens/pesquisas/servicoDePesquisas";
+import {
+  DESENVOLVIMENTO_TITULO_ID,
+  DesenvolvimentoModulo,
+} from "../screens/desenvolvimento/DesenvolvimentoModulo";
+import {
+  ROTA_DA_LISTA_DE_PDIS,
+  fragmentoDaRotaDeDesenvolvimento,
+  rotaDeDesenvolvimentoDoFragmento,
+  type RotaDeDesenvolvimento,
+} from "../screens/desenvolvimento/rotasDeDesenvolvimento";
+import { servicoDeDesenvolvimentoDoServidor } from "../screens/desenvolvimento/servicoDeDesenvolvimento";
 import type { ColaboradorApi } from "../api/colaboradoresClient";
 import { PontoScreen } from "../screens/ponto/PontoScreen";
 import { VISAO_PERIODO_TITULO_ID } from "../screens/ponto/VisaoPeriodoScreen";
@@ -275,10 +286,14 @@ function rotaDoExibido(
   ano: number = anoCorrente(),
   abaDoDashboard: AbaDoDashboard = ABA_INICIAL_DO_DASHBOARD,
   rotaDePesquisas: RotaDePesquisas = ROTA_DA_LISTA_DE_PESQUISAS,
+  rotaDeDesenvolvimento: RotaDeDesenvolvimento = ROTA_DA_LISTA_DE_PDIS,
 ): string | null {
   // T216 — Pesquisas: cada tela do módulo tem endereço próprio.
   if (destinoId === "pesquisas")
     return fragmentoDaRotaDePesquisas(rotaDePesquisas);
+  // T218 — Desenvolvimento: idem.
+  if (destinoId === "desenvolvimento")
+    return fragmentoDaRotaDeDesenvolvimento(rotaDeDesenvolvimento);
   // T205 — o Dashboard leva sempre o ano consultado (forma canônica).
   // T207 — e a aba (a Visão Geral, sem caminho).
   if (destinoId === "dashboard") return rotaDoDashboard(ano, abaDoDashboard);
@@ -340,6 +355,7 @@ const TITULO_ID_POR_DESTINO: Record<string, string> = {
   "politicas-ferias": POLITICAS_FERIAS_TITULO_ID,
   beneficios: BENEFICIOS_TITULO_ID,
   pesquisas: PESQUISAS_TITULO_ID,
+  desenvolvimento: DESENVOLVIMENTO_TITULO_ID,
   // T215 — "Escala de trabalho" abre o quadro; Turnos é sub-página dele.
   "jornadas-trabalho": QUADRO_ESCALA_TITULO_ID,
   "turnos-escala": TURNOS_TITULO_ID,
@@ -583,6 +599,14 @@ function conteudoDoDestino(
       opcoes?: { readonly substituir?: boolean },
     ) => void;
   } = { rota: ROTA_DA_LISTA_DE_PESQUISAS, onNavegar: () => undefined },
+  // T218 — a tela do módulo Desenvolvimento (da URL) e como trocá-la.
+  desenvolvimento: {
+    readonly rota: RotaDeDesenvolvimento;
+    readonly onNavegar: (
+      rota: RotaDeDesenvolvimento,
+      opcoes?: { readonly substituir?: boolean },
+    ) => void;
+  } = { rota: ROTA_DA_LISTA_DE_PDIS, onNavegar: () => undefined },
 ) {
   if (destinoId === "configuracoes") {
     return (
@@ -777,6 +801,19 @@ function conteudoDoDestino(
         semEmpresa={empresaAtiva === null}
         // T216 — o nome no lugar de `{empresa}` nas perguntas do painel.
         nomeDaEmpresa={empresaAtiva?.nome ?? null}
+      />
+    );
+  }
+  if (destinoId === "desenvolvimento") {
+    return (
+      <DesenvolvimentoModulo
+        servico={servicoDeDesenvolvimentoDoServidor}
+        rota={desenvolvimento.rota}
+        onNavegar={desenvolvimento.onNavegar}
+        // T218 — RH e DP criam e editam; gestor e master técnico só leem
+        // os modelos (o servidor decide cada requisição).
+        podeEditar={podeEditarFicha(admissao.papelDoAtor)}
+        semEmpresa={empresaAtiva === null}
       />
     );
   }
@@ -1128,6 +1165,10 @@ export function App({
         rotaDePesquisas:
           rotaDePesquisasDoFragmento(window.location.hash) ??
           ROTA_DA_LISTA_DE_PESQUISAS,
+        // T218 — a tela de Desenvolvimento da URL.
+        rotaDeDesenvolvimento:
+          rotaDeDesenvolvimentoDoFragmento(window.location.hash) ??
+          ROTA_DA_LISTA_DE_PDIS,
       };
     }
     return {
@@ -1137,6 +1178,7 @@ export function App({
       ano: anoCorrente(),
       abaDoDashboard: ABA_INICIAL_DO_DASHBOARD,
       rotaDePesquisas: ROTA_DA_LISTA_DE_PESQUISAS,
+      rotaDeDesenvolvimento: ROTA_DA_LISTA_DE_PDIS,
     };
   });
   const [destinoAtivoId, setDestinoAtivoId] = useState(entradaDaUrl.destino);
@@ -1173,6 +1215,23 @@ export function App({
   );
   /** T216 — a tela de Pesquisas que, exibida, corrige a URL no lugar. */
   const correcaoDePesquisasRef = useRef<RotaDePesquisas | null>(null);
+  /** T218 — a tela do módulo Desenvolvimento, sempre a da URL. */
+  const [rotaDeDesenvolvimento, setRotaDeDesenvolvimento] =
+    useState<RotaDeDesenvolvimento>(entradaDaUrl.rotaDeDesenvolvimento);
+  /** T218 — a tela de Desenvolvimento que, exibida, corrige a URL no lugar. */
+  const correcaoDeDesenvolvimentoRef = useRef<RotaDeDesenvolvimento | null>(
+    null,
+  );
+  const navegarEmDesenvolvimento = useCallback(
+    (
+      rota: RotaDeDesenvolvimento,
+      opcoes?: { readonly substituir?: boolean },
+    ) => {
+      correcaoDeDesenvolvimentoRef.current = opcoes?.substituir ? rota : null;
+      setRotaDeDesenvolvimento(rota);
+    },
+    [],
+  );
   const navegarEmPesquisas = useCallback(
     (rota: RotaDePesquisas, opcoes?: { readonly substituir?: boolean }) => {
       correcaoDePesquisasRef.current = opcoes?.substituir ? rota : null;
@@ -1387,6 +1446,8 @@ export function App({
     setAbaDoDashboard(ABA_INICIAL_DO_DASHBOARD);
     // T216 — Pesquisas abre pelo menu na lista.
     setRotaDePesquisas(ROTA_DA_LISTA_DE_PESQUISAS);
+    // T218 — Desenvolvimento abre pelo menu na lista.
+    setRotaDeDesenvolvimento(ROTA_DA_LISTA_DE_PDIS);
     setFocarContatosNaFicha(false);
     setDestinoAtivoId(destinoId);
     setGavetaAberta(false);
@@ -1604,6 +1665,7 @@ export function App({
       anoDoDashboard,
       abaDoDashboard,
       rotaDePesquisas,
+      rotaDeDesenvolvimento,
     );
     const atual = window.location.hash;
     const vinhaDeRota = rotaExibidaRef.current !== null;
@@ -1617,6 +1679,11 @@ export function App({
       correcaoDePesquisasRef.current !== null &&
       correcaoDePesquisasRef.current === rotaDePesquisas;
     if (substituirEmPesquisas) correcaoDePesquisasRef.current = null;
+    const substituirEmDesenvolvimento =
+      correcaoDeDesenvolvimentoRef.current !== null &&
+      correcaoDeDesenvolvimentoRef.current === rotaDeDesenvolvimento;
+    if (substituirEmDesenvolvimento)
+      correcaoDeDesenvolvimentoRef.current = null;
     destinoAtivoRef.current = destinoAtivoId;
     rotaExibidaRef.current = rota;
     if (rota === null) {
@@ -1630,7 +1697,12 @@ export function App({
         }
       }
     } else if (atual !== rota) {
-      if (primeiraExibicao || substituir || substituirEmPesquisas) {
+      if (
+        primeiraExibicao ||
+        substituir ||
+        substituirEmPesquisas ||
+        substituirEmDesenvolvimento
+      ) {
         escreverNoHistorico("replace", rota);
       } else {
         escreverNoHistorico("push", rota);
@@ -1643,6 +1715,7 @@ export function App({
     anoDoDashboard,
     abaDoDashboard,
     rotaDePesquisas,
+    rotaDeDesenvolvimento,
     escreverNoHistorico,
   ]);
 
@@ -1839,6 +1912,12 @@ export function App({
           ? (rotaDePesquisasDoFragmento(fragmento) ??
             ROTA_DA_LISTA_DE_PESQUISAS)
           : ROTA_DA_LISTA_DE_PESQUISAS;
+      // T218 — em Desenvolvimento, a URL diz a tela do módulo.
+      const rotaDeDesenvolvimentoExibida =
+        exibido === "desenvolvimento" && pedido === "desenvolvimento"
+          ? (rotaDeDesenvolvimentoDoFragmento(fragmento) ??
+            ROTA_DA_LISTA_DE_PDIS)
+          : ROTA_DA_LISTA_DE_PDIS;
       // T200 — com edição pendente no que esta navegação desmontaria (ou com
       // a guarda já perguntando), a URL volta ao que a tela descreve e a
       // guarda pergunta; só a escolha explícita refaz o mesmo passo.
@@ -1888,6 +1967,7 @@ export function App({
       setAnoDoDashboard(anoExibido);
       setAbaDoDashboard(abaExibida);
       setRotaDePesquisas(rotaDePesquisasExibida);
+      setRotaDeDesenvolvimento(rotaDeDesenvolvimentoExibida);
       const rotaExibida = rotaDoExibido(
         exibido,
         fichaExibida,
@@ -1895,6 +1975,7 @@ export function App({
         anoExibido,
         abaExibida,
         rotaDePesquisasExibida,
+        rotaDeDesenvolvimentoExibida,
       );
       if (rotaExibida !== null) {
         if (fragmento !== rotaExibida) {
@@ -2289,6 +2370,10 @@ export function App({
                   },
                 },
                 { rota: rotaDePesquisas, onNavegar: navegarEmPesquisas },
+                {
+                  rota: rotaDeDesenvolvimento,
+                  onNavegar: navegarEmDesenvolvimento,
+                },
               )}
             </main>
 

@@ -126,6 +126,28 @@ export const AUDIT_ACTIONS = [
   "pesquisas_pesquisa_duplicada",
   "pesquisas_respostas_consultadas",
   "pesquisas_resposta_recebida",
+  // T218 — Desenvolvimento (PDI): o `resourceId` é o id do PDI (ou do
+  // MODELO). Nunca título, plano, comentário, conversa ou nota privada.
+  "desenvolvimento_pdi_criado",
+  "desenvolvimento_pdi_alterado",
+  "desenvolvimento_pdi_ativado",
+  "desenvolvimento_pdi_pausado",
+  "desenvolvimento_pdi_retomado",
+  "desenvolvimento_pdi_concluido",
+  "desenvolvimento_pdi_cancelado",
+  "desenvolvimento_pdi_arquivado",
+  "desenvolvimento_pdi_excluido",
+  "desenvolvimento_pdi_duplicado",
+  "desenvolvimento_entregavel_alterado",
+  "desenvolvimento_comentario_registrado",
+  "desenvolvimento_conversa_registrada",
+  "desenvolvimento_conversa_alterada",
+  "desenvolvimento_anexo_enviado",
+  "desenvolvimento_anexo_removido",
+  "desenvolvimento_anexo_baixado",
+  "desenvolvimento_modelo_criado",
+  "desenvolvimento_modelo_alterado",
+  "desenvolvimento_modelo_excluido",
   // T215 — ficha: leitura (dados de saúde) e anexo, sem conteúdo.
   "pessoas_ausencia_consultada",
   "pessoas_ausencia_anexo_enviado",
@@ -399,7 +421,12 @@ export type AuditResource =
   // T216 — a pesquisa (o `resourceId` é o id dela) e as respostas
   // individuais (id da pesquisa, ou do COLABORADOR na aba da ficha).
   | "pesquisa"
-  | "resposta_pesquisa";
+  | "resposta_pesquisa"
+  // T218 — o PDI (o `resourceId` é o id dele, ou do COLABORADOR na aba da
+  // ficha), o modelo de PDI e o arquivo anexado a um ponto (id do anexo).
+  | "pdi"
+  | "modelo_pdi"
+  | "anexo_pdi";
 
 export type RecordAuditEventInput =
   | {

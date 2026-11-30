@@ -123,6 +123,17 @@ export const PAPEIS_ADMINISTRACAO_LIDERANCA: readonly string[] = ["rh"];
 export const PAPEIS_NOVA_ADMISSAO: readonly string[] = ["rh", "dp"];
 
 /**
+ * T218 — papéis a que o RBAC concede `pdi`/`read` (D3): RH e DP operam, o
+ * gestor só no alcance do time, o master técnico só lê.
+ */
+export const PAPEIS_DESENVOLVIMENTO: readonly string[] = [
+  "rh",
+  "dp",
+  "gestor",
+  "master_tecnico",
+];
+
+/**
  * T209 — Configurações › Empresas: quem alcança empresas (o DP vê a própria);
  * Nova empresa: só quem cria (RH e master técnico, decisão de 2026-11-17).
  */
@@ -345,6 +356,17 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
         label: "Organograma",
         subRotulo: "Unidades, cargos e centros de custo",
         estado: "funcional",
+      },
+      {
+        // T218 — Desenvolvimento: lista de PDIs com indicadores e os modelos
+        // de PDI (as subtelas vivem dentro do módulo). RH e DP operam; o
+        // gestor conduz o time (abre pela URL; o menu dele é Liderança); o
+        // master técnico só lê. O servidor decide cada requisição.
+        id: "desenvolvimento",
+        label: "Desenvolvimento",
+        subRotulo: "Planos de desenvolvimento individual",
+        estado: "funcional",
+        papeis: PAPEIS_DESENVOLVIMENTO,
       },
       {
         // T176 — página própria da admissão (decisão da proprietária sobre o
@@ -765,6 +787,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "politicas-ferias",
     "beneficios",
     "pesquisas",
+    // T218 — Desenvolvimento (PDI): RH e DP operam.
+    "desenvolvimento",
     "cadastros",
     "jornadas-trabalho",
     "turnos-escala",
@@ -789,6 +813,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "politicas-ferias",
     "beneficios",
     "pesquisas",
+    // T218 — Desenvolvimento (PDI): RH e DP operam.
+    "desenvolvimento",
     "cadastros",
     "jornadas-trabalho",
     "turnos-escala",
@@ -807,6 +833,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "pessoas",
     "beneficios",
     "pesquisas",
+    // T218 — o master técnico lê os PDIs (com empresa ativa).
+    "desenvolvimento",
     "cadastros",
     "jornadas-trabalho",
     "turnos-escala",
@@ -819,7 +847,15 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "configuracoes-empresas",
     "nova-empresa",
   ],
-  gestor: ["equipe", "configuracoes", "configuracoes-aparencia", "seguranca"],
+  // T218 — o gestor conduz os PDIs do time (abre pela URL e pela ficha; o
+  // menu dele continua sendo Liderança).
+  gestor: [
+    "equipe",
+    "desenvolvimento",
+    "configuracoes",
+    "configuracoes-aparencia",
+    "seguranca",
+  ],
   financeiro: ["configuracoes", "configuracoes-aparencia", "seguranca"],
   colaborador: ["configuracoes", "configuracoes-aparencia", "seguranca"],
   auditor: ["configuracoes", "configuracoes-aparencia", "seguranca"],

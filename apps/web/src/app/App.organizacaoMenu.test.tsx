@@ -83,7 +83,7 @@ function titulosDeSecao(): string[] {
 }
 
 describe("T211 — menu por papel (correção final)", () => {
-  it("gestor: só Liderança (Minha equipe) entre os destinos, além de Portal, Suporte, Segurança, Roadmap e Configurações", () => {
+  it("gestor: só Liderança (Minha equipe e Desenvolvimento, T218) entre os destinos, além de Portal, Suporte, Segurança, Roadmap e Configurações", () => {
     montarMenu("gestor", "equipe");
     // T215 — Segurança (Sessões ativas) é de toda conta.
     expect(primeiroNivel()).toEqual([
@@ -100,7 +100,6 @@ describe("T211 — menu por papel (correção final)", () => {
       "Colaboradores",
       "Escala de trabalho",
       "Organograma",
-      "Desenvolvimento",
       "Recrutamento",
       "Pesquisas",
       "Calendário",
@@ -116,8 +115,10 @@ describe("T211 — menu por papel (correção final)", () => {
       expect(texto, ausente).not.toContain(ausente);
     }
     expect(
-      within(navegacao()).getByRole("button", { name: /^Liderança/ }),
+      within(navegacao()).getByRole("button", { name: /^Minha equipe/ }),
     ).toHaveAttribute("aria-current", "page");
+    // T218 — o gestor chega aos PDIs do time por Liderança.
+    expect(submenuDe("Liderança")).toEqual(["Minha equipe", "Desenvolvimento"]);
   });
 
   it.each(["dp", "master_tecnico"])(
@@ -233,7 +234,7 @@ describe("T211 — árvore do menu", () => {
     ]);
   });
 
-  it("Colaboradores: Colaboradores, Escala de trabalho, Organograma e Desenvolvimento (em desenvolvimento)", () => {
+  it("Colaboradores: Colaboradores, Escala de trabalho, Organograma e Desenvolvimento (T218: disponível)", () => {
     montarMenu("rh");
     expect(submenuDe("Colaboradores")).toEqual([
       "Colaboradores",
@@ -241,11 +242,11 @@ describe("T211 — árvore do menu", () => {
       "Organograma",
       "Desenvolvimento",
     ]);
-    expect(
-      within(navegacao()).getByRole("button", {
-        name: /^Desenvolvimento Em desenvolvimento$/,
-      }),
-    ).toHaveAttribute("aria-disabled", "true");
+    const item = within(navegacao()).getByRole("button", {
+      name: /^Desenvolvimento/,
+    });
+    expect(item).not.toHaveAttribute("aria-disabled");
+    expect(item.textContent).not.toMatch(/Em desenvolvimento/);
   });
 
   it("Escala de trabalho e Organograma abrem os destinos de sempre", () => {
@@ -297,7 +298,6 @@ describe("T211 — árvore do menu", () => {
   });
 
   it.each([
-    ["gestor", true],
     ["rh", true],
     ["dp", false],
     ["master_tecnico", false],
@@ -437,7 +437,7 @@ describe("T211 — fora do menu, com URL própria", () => {
   it("gestor segue entrando por Minha equipe", () => {
     render(<App papelDoAtor="gestor" />);
     expect(
-      within(navegacao()).getByRole("button", { name: /^Liderança/ }),
+      within(navegacao()).getByRole("button", { name: /^Minha equipe/ }),
     ).toHaveAttribute("aria-current", "page");
   });
 });

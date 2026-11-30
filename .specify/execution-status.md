@@ -1,6 +1,6 @@
 # Estado de execução do Spec Kit — Evolli RH
 
-**Última convergência:** 2026-11-28
+**Última convergência:** 2026-11-29
 
 **Base Git verificada:** `origin/main` em `8c3d8c3` (T140 e T142 integradas)
 
@@ -3474,10 +3474,20 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Integração:** PR #208, squash `41a586c` (28/11/2026), CI de push 3/3 verde (run 46158687933).
 
-## Documentos da ficha — T217 (em andamento; sem PR)
+## Documentos da ficha — T217 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                                 |
-| ------ | ---------------- | -------------------------------------------------------------------------------------- |
-| T217   | **Em andamento** | Revisão completa da aba Documentos da ficha: funcionalidades, regras e cenários reais. |
+| Tarefa | Estado                                    | Escopo                                                                                 |
+| ------ | ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| T217   | **Integrada** (PR #209, squash `606b82a`) | Revisão completa da aba Documentos da ficha: funcionalidades, regras e cenários reais. |
 
 **Decisão:** [t217-documentos-ficha.md](../docs/decisions/t217-documentos-ficha.md).
+
+**Integração:** PR #209, squash `606b82a` (29/11/2026), CI de push 3/3 verde (run 46267854241).
+
+## Desenvolvimento da ficha — T218 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                  |
+| ------ | ---------------- | ----------------------------------------------------------------------- |
+| T218   | **Em andamento** | Aba Desenvolvimento da ficha: funcionalidades, regras e cenários reais. |
+
+**Decisão:** [t218-desenvolvimento-ficha.md](../docs/decisions/t218-desenvolvimento-ficha.md).

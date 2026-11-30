@@ -549,7 +549,7 @@ describe("T178 — rota própria da listagem (#/pessoas/colaboradores)", () => {
   });
 
   it.each([
-    ["gestor", /^Liderança/],
+    ["gestor", /^Minha equipe/],
     ["colaborador", TITULO_FORA_DO_MENU.inicio!],
     ["financeiro", TITULO_FORA_DO_MENU.inicio!],
   ] as const)(
@@ -570,17 +570,16 @@ describe("T178 — rota própria da listagem (#/pessoas/colaboradores)", () => {
 
   it("gestor digitando a rota com o painel aberto fica na tela atual", async () => {
     render(<App papelDoAtor="gestor" />);
-    const atual = await screen.findByRole("button", { name: /^Liderança/ });
+    const atual = await screen.findByRole("button", { name: /^Minha equipe/ });
     expect(atual).toHaveAttribute("aria-current", "page");
     act(() => {
       window.history.pushState(null, "", `/${ROTA_COLABORADORES}`);
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
     await waitFor(() => expect(window.location.hash).toBe(""));
-    expect(screen.getByRole("button", { name: /^Liderança/ })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    expect(
+      screen.getByRole("button", { name: /^Minha equipe/ }),
+    ).toHaveAttribute("aria-current", "page");
     expect(listarColaboradores).not.toHaveBeenCalled();
   });
 
@@ -763,7 +762,7 @@ describe("T176 — rota recusada para quem não admite", () => {
   /** Quem não recebe `colaborador`/`create` no servidor, e a tela em que aterrissa. */
   const SEM_ACESSO = [
     ["master_tecnico", /^Colaboradores Consulta/, ROTA_COLABORADORES],
-    ["gestor", /^Liderança/, ""],
+    ["gestor", /^Minha equipe/, ""],
     ["colaborador", TITULO_FORA_DO_MENU.inicio!, ""],
   ] as const;
 
@@ -789,7 +788,7 @@ describe("T176 — rota recusada para quem não admite", () => {
 
   it.each([
     ["master_tecnico", "ponto", TITULO_FORA_DO_MENU.ponto!],
-    ["gestor", "equipe", /^Liderança/],
+    ["gestor", "equipe", /^Minha equipe/],
     ["colaborador", "relatorios", TITULO_FORA_DO_MENU.relatorios!],
   ] as const)(
     "%s digitando a rota com o painel aberto fica na tela atual (%s)",

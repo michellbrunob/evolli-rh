@@ -201,6 +201,36 @@ export const PESQUISA_RESOURCES = ["pesquisa", "resposta_pesquisa"] as const;
 export type PesquisaResource = (typeof PESQUISA_RESOURCES)[number];
 
 /**
+ * T218 — Desenvolvimento (PDI), decisão D3 da proprietária:
+ *
+ * - `pdi`: ler (`read`), criar (`create`) e editar o PDI e as transições
+ *   (`alter`). `rh` e `dp` fazem tudo na empresa ativa; o `gestor` só lê, e
+ *   o service limita ao time dele (escopo do gestor consultivo) e aos PDIs
+ *   em que é o gestor responsável; o `master_tecnico` só lê, com empresa
+ *   ativa;
+ * - `conducao_pdi`: conduzir (`alter`) — concluir/reabrir entregável, pedir
+ *   ajuste, comentar, registrar e agendar conversas e anexar: `rh`, `dp` e
+ *   o `gestor` (só o time dele, no service);
+ * - `nota_privada_pdi`: a nota privada da conversa (`read`/`alter`): só
+ *   `rh` e `gestor` — nem `dp`, nem `master_tecnico`;
+ * - `anexo_pdi`: baixar o arquivo anexado (`read`): `rh`, `dp` e `gestor`
+ *   (time); nunca o `master_tecnico`;
+ * - `modelo_pdi`: modelos de PDI — `rh` e `dp` leem, criam e alteram; o
+ *   `master_tecnico` só lê.
+ *
+ * Os demais papéis são negados.
+ */
+export const PDI_RESOURCES = [
+  "pdi",
+  "conducao_pdi",
+  "nota_privada_pdi",
+  "anexo_pdi",
+  "modelo_pdi",
+] as const;
+
+export type PdiResource = (typeof PDI_RESOURCES)[number];
+
+/**
  * T213 — documentos do colaborador com ARQUIVO real (ADR 0021), separados dos
  * metadados da Etapa 2 (`documento_metadado`):
  *
@@ -251,7 +281,8 @@ export type AuthorizationResource =
   | AusenciaResource
   | EscalaResource
   | BeneficioResource
-  | PesquisaResource;
+  | PesquisaResource
+  | PdiResource;
 
 export type AuthorizationAction =
   | "read"
@@ -374,4 +405,10 @@ export function isDadosPessoaisResource(
   resource: AuthorizationResource,
 ): resource is DadosPessoaisResource {
   return (DADOS_PESSOAIS_RESOURCES as readonly string[]).includes(resource);
+}
+
+export function isPdiResource(
+  resource: AuthorizationResource,
+): resource is PdiResource {
+  return (PDI_RESOURCES as readonly string[]).includes(resource);
 }

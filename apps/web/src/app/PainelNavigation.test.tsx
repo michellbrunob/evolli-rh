@@ -175,6 +175,8 @@ describe("o estado declarado bate com o código", () => {
     beneficios: "src/screens/beneficios/BeneficiosModulo.tsx",
     // T216 — Pesquisas (lista, galeria, assistente e resultados).
     pesquisas: "src/screens/pesquisas/PesquisasModulo.tsx",
+    // T218 — Desenvolvimento abre na lista de PDIs.
+    desenvolvimento: "src/screens/desenvolvimento/ListaDePdis.tsx",
     "politicas-ferias":
       "src/screens/pessoas/ferias/politicas/PoliticasFeriasScreen.tsx",
     cadastros: "src/screens/horarios/EstruturaOrganizacionalScreen.tsx",
@@ -252,6 +254,40 @@ describe("visibilidade por capacidade", () => {
     expect(
       screen.queryByRole("button", { name: /Administração da liderança/ }),
     ).toBeNull();
+  });
+
+  it("T218 — gestor tem Desenvolvimento dentro de Liderança, ao lado de Minha equipe", () => {
+    const onSelecionar = vi.fn();
+    render(
+      <PainelNavigation
+        destinoAtivoId="desenvolvimento"
+        onSelecionar={onSelecionar}
+        papel="gestor"
+      />,
+    );
+    // A tela aberta fica à vista: o submenu de Liderança abre sozinho.
+    const item = screen.getByRole("button", { name: /^Desenvolvimento/ });
+    expect(item).toHaveAttribute("aria-current", "page");
+    expect(
+      screen.getByRole("button", { name: /^Minha equipe/ }),
+    ).toBeInTheDocument();
+    // O gestor não opera Colaboradores: a entrada dele é só a de Liderança.
+    expect(screen.queryByRole("button", { name: /^Colaboradores/ })).toBeNull();
+    fireEvent.click(item);
+    expect(onSelecionar).toHaveBeenCalledWith("desenvolvimento");
+  });
+
+  it("T218 — rh vê Desenvolvimento só em Colaboradores, nunca repetido em Liderança", () => {
+    render(
+      <PainelNavigation
+        destinoAtivoId="desenvolvimento"
+        onSelecionar={() => {}}
+        papel="rh"
+      />,
+    );
+    expect(
+      screen.getAllByRole("button", { name: /^Desenvolvimento/ }),
+    ).toHaveLength(1);
   });
 
   it("T211 — rh vê Liderança (Minha equipe); a Administração da liderança fica fora do menu", () => {
@@ -544,8 +580,8 @@ describe("módulo, submenu e destino ativo (T159 — evolução visual)", () => 
         "Colaboradores Consulta, ficha e vida funcional",
         "Escala de trabalho Quadro da semana e do mês",
         "Organograma Unidades, cargos e centros de custo",
-        // T209 — subitem em desenvolvimento, ao lado dos funcionais.
-        "Desenvolvimento Em desenvolvimento",
+        // T218 — Desenvolvimento virou destino (era subitem em desenvolvimento).
+        "Desenvolvimento Planos de desenvolvimento individual",
       ]);
       // Nova admissão é sub-página de Colaboradores: abre pela listagem.
       expect(

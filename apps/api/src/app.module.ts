@@ -16,6 +16,7 @@ import { SolicitacoesPessoasModule } from "./solicitacoes-pessoas/solicitacoes-p
 import { validateEnv } from "./config/env.validation";
 import { CepModule } from "./cep/cep.module";
 import { PesquisasModule } from "./pesquisas/pesquisas.module";
+import { DesenvolvimentoModule } from "./desenvolvimento/desenvolvimento.module";
 
 @Module({
   imports: [
@@ -40,6 +41,8 @@ import { PesquisasModule } from "./pesquisas/pesquisas.module";
     CepModule,
     // T216 — Pesquisas (menu, aba da ficha e a página pública).
     PesquisasModule,
+    // T218 — Desenvolvimento (PDI): aba da ficha, página, lista e modelos.
+    DesenvolvimentoModule,
   ],
 })
 export class AppModule {}

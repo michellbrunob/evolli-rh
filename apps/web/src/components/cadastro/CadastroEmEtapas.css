@@ -87,6 +87,16 @@
   font-size: var(--text-caption);
 }
 
+/* Ações ao lado do "% concluído" (ex.: Salvar rascunho), com o separador. */
+.cadastro-etapas__progresso-acoes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-left: var(--space-sm);
+  border-left: 1px solid var(--divisor-cor);
+}
+
 /* T209 — trilho visível (cinza) com o preenchimento por cima, curto, e o
    texto à direita. */
 .cadastro-etapas__progresso-barra {

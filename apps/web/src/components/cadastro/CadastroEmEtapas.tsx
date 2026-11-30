@@ -88,8 +88,17 @@ export interface CadastroEmEtapasProps {
    * Sem a prop, a barra de "% concluído" continua.
    */
   readonly resumoDoRodape?: ReactNode;
+  /**
+   * T218 (P3-15) — dica curta antes dos botões, sem tirar a barra de
+   * progresso (ex.: por que o botão principal está desabilitado).
+   */
+  readonly dicaDoRodape?: ReactNode;
   /** T216 — o rótulo do botão de avançar ("Próximo: Participantes"). */
   readonly rotuloDoProximo?: string;
+  /** Ações à esquerda, ao lado do "% concluído" (ex.: Salvar rascunho). */
+  readonly acoesDoProgresso?: ReactNode;
+  /** Mostra "Cancelar" também depois da 1ª etapa, antes de "Voltar". */
+  readonly cancelarEmTodaEtapa?: boolean;
   readonly children?: ReactNode;
 }
 
@@ -119,7 +128,10 @@ export function CadastroEmEtapas({
   idBotaoPrincipal,
   principalDesabilitado = false,
   resumoDoRodape,
+  dicaDoRodape,
   rotuloDoProximo,
+  acoesDoProgresso,
+  cancelarEmTodaEtapa = false,
   children,
 }: CadastroEmEtapasProps) {
   const base = useId();
@@ -294,6 +306,17 @@ export function CadastroEmEtapas({
               <p id={idProgresso} className="cadastro-etapas__progresso-texto">
                 {progresso}% concluído
               </p>
+              {acoesDoProgresso ? (
+                <span className="cadastro-etapas__progresso-acoes">
+                  {acoesDoProgresso}
+                </span>
+              ) : null}
+            </div>
+          ) : acoesDoProgresso ? (
+            <div className="cadastro-etapas__progresso">
+              <span className="cadastro-etapas__progresso-acoes">
+                {acoesDoProgresso}
+              </span>
             </div>
           ) : null}
           <div
@@ -303,6 +326,11 @@ export function CadastroEmEtapas({
                 : "cadastro-etapas__rodape-acoes cadastro-etapas__rodape-acoes--com-resumo"
             }
           >
+            {dicaDoRodape ? (
+              <span className="cadastro-etapas__rodape-resumo">
+                {dicaDoRodape}
+              </span>
+            ) : null}
             {atual === 0 ? (
               <Button
                 type="button"
@@ -313,14 +341,26 @@ export function CadastroEmEtapas({
                 Cancelar
               </Button>
             ) : (
-              <Button
-                type="button"
-                variant="subtle"
-                onClick={() => onIrParaEtapa(atual - 1)}
-                disabled={ocupado}
-              >
-                Voltar
-              </Button>
+              <>
+                {cancelarEmTodaEtapa ? (
+                  <Button
+                    type="button"
+                    variant="subtle"
+                    onClick={onVoltarDaPagina}
+                    disabled={ocupado}
+                  >
+                    Cancelar
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant={cancelarEmTodaEtapa ? "secondary" : "subtle"}
+                  onClick={() => onIrParaEtapa(atual - 1)}
+                  disabled={ocupado}
+                >
+                  Voltar
+                </Button>
+              </>
             )}
             {resumoDoRodape ? (
               <span className="cadastro-etapas__rodape-resumo">

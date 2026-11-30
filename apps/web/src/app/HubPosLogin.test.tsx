@@ -131,6 +131,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         // T215 — Aplicar modelo (quem opera a escala).
         "Aplicar modelo",
         "Organograma",
+        // T218 — Desenvolvimento (PDI), no grupo de Colaboradores.
+        "Desenvolvimento",
         "Novo colaborador",
         // T209 (Bloco C) — importação por planilha: a mesma capacidade.
         "Importar planilha",
@@ -170,6 +172,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         // T215 — Aplicar modelo (quem opera a escala).
         "Aplicar modelo",
         "Organograma",
+        // T218 — Desenvolvimento (PDI), no grupo de Colaboradores.
+        "Desenvolvimento",
         "Novo colaborador",
         // T209 (Bloco C) — importação por planilha: a mesma capacidade.
         "Importar planilha",
@@ -198,6 +202,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Turnos",
         "Regras da escala",
         "Organograma",
+        // T218 — Desenvolvimento (só leitura).
+        "Desenvolvimento",
         "Jornada",
         // T215 — Benefícios (só leitura).
         "Benefícios",
@@ -214,7 +220,11 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
     // T208 — Configurações (Meu perfil) é de toda conta: `own_account` vale
     // para qualquer papel, e a tela só mostra o que `/users/me` já trouxe.
     // T215 — Segurança (Sessões ativas da própria conta) também é de toda conta.
-    ["gestor", ["Minha equipe", "Segurança", "Configurações"]],
+    // T218 — o gestor conduz os PDIs do time (Desenvolvimento).
+    [
+      "gestor",
+      ["Desenvolvimento", "Minha equipe", "Segurança", "Configurações"],
+    ],
     ["financeiro", ["Segurança", "Configurações"]],
     ["colaborador", ["Segurança", "Configurações"]],
     ["auditor", ["Segurança", "Configurações"]],
@@ -576,7 +586,8 @@ describe("T162 — acessibilidade e estrutura", () => {
     // com Turnos (sub-página do quadro da escala).
     // T215 — mais Regras da escala, Planejar a transição, Aplicar modelo e
     // Políticas de férias e Benefícios: 20. T216 — e Pesquisas: 21.
-    await waitFor(() => expect(cartoesVisiveis().length).toBe(21));
+    // T218 — e Desenvolvimento: 22.
+    await waitFor(() => expect(cartoesVisiveis().length).toBe(22));
     // T210 — Aparência fica fora do Hub (preferência de conta).
     for (const destino of capacidadeFuncionalDe("rh").filter(
       (d) => d.id !== "configuracoes-aparencia",

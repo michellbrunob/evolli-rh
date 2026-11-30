@@ -14,6 +14,7 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pesquisasDoColaborador } from "../../../api/pesquisasClient";
+import { pdisDoColaborador } from "../../../api/pdiClient";
 import { FichaDoColaborador } from "./FichaDoColaborador";
 import {
   buscarColaborador,
@@ -72,6 +73,7 @@ vi.mock("../../../api/organizacaoClient");
 vi.mock("../../../api/movimentacaoClient");
 vi.mock("../../../api/escalaClient");
 vi.mock("../../../api/pesquisasClient");
+vi.mock("../../../api/pdiClient");
 
 const ID = "8f0c2a4e-1b2c-4d3e-8f4a-5b6c7d8e9f01";
 const GESTORA = "3c2b1a09-8f7e-4d6c-9b5a-4e3d2c1b0a99";
@@ -792,6 +794,101 @@ describe("T216 — ficha: aba Pesquisas", () => {
       ),
     ).toBeInTheDocument();
     expect(pesquisasDoColaborador).not.toHaveBeenCalled();
+  });
+});
+
+describe("T218 — ficha: aba Desenvolvimento", () => {
+  it("mostra o PDI da pessoa no lugar do aviso de próximas versões", async () => {
+    vi.mocked(pdisDoColaborador).mockResolvedValue({
+      colaborador: {
+        id: ID,
+        nome: "Pessoa",
+        primeiroNome: "Pessoa",
+        ativo: true,
+      },
+      atual: null,
+      ultimoTerminoEm: null,
+      historico: [],
+      podeCriar: true,
+    });
+    montar({ aba: "desenvolvimento" });
+    expect(
+      await screen.findByRole("heading", { name: /não tem PDI em andamento/ }),
+    ).toBeInTheDocument();
+    expect(pdisDoColaborador).toHaveBeenCalledWith(ID);
+    expect(screen.queryByText(/próximas versões/)).toBeNull();
+  });
+
+  const fichaComPdi = (estado: "em_andamento" | "concluido" | null) =>
+    ({
+      colaborador: {
+        id: ID,
+        nome: "Pessoa",
+        primeiroNome: "Pessoa",
+        ativo: true,
+      },
+      atual: estado ? { id: "pdi-1", estado, titulo: "Plano" } : null,
+      ultimoTerminoEm: null,
+      historico: [],
+      podeCriar: true,
+    }) as never;
+
+  async function abrirDesligar() {
+    const botao = await screen.findByRole("button", { name: "Mais ações" });
+    fireEvent.keyDown(botao, { key: "Enter" });
+    const menu = await screen.findByRole("menu");
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: "Desligar colaborador" }),
+    );
+    return screen.findByRole("dialog", { name: /^Desligar / });
+  }
+
+  it("P3-06: a janela de desligar avisa que o PDI em andamento será cancelado", async () => {
+    vi.mocked(pdisDoColaborador).mockResolvedValue(fichaComPdi("em_andamento"));
+    montar();
+    await screen.findByText("Analista de RH");
+    const janela = await abrirDesligar();
+    expect(
+      await within(janela).findByText(
+        /O PDI em andamento será cancelado e fica no histórico/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("P3-06: sem PDI em andamento, a janela não fala de PDI", async () => {
+    vi.mocked(pdisDoColaborador).mockResolvedValue(fichaComPdi(null));
+    montar();
+    await screen.findByText("Analista de RH");
+    const janela = await abrirDesligar();
+    await waitFor(() => expect(pdisDoColaborador).toHaveBeenCalled());
+    expect(within(janela).queryByText(/PDI em andamento/)).toBeNull();
+  });
+
+  it("P3-05: desligar com a aba aberta recarrega os PDIs", async () => {
+    vi.mocked(pdisDoColaborador).mockResolvedValue(fichaComPdi(null));
+    montar({ aba: "desenvolvimento" });
+    await screen.findByRole("heading", { name: /não tem PDI em andamento/ });
+    const vinculos = await listarVinculosDoColaborador(ID);
+    const janela = await abrirDesligar();
+    vi.mocked(listarVinculosDoColaborador).mockResolvedValue(
+      vinculos.map((v) => ({
+        ...v,
+        situacao: "encerrado",
+        dataDesligamento: HOJE,
+      })) as never,
+    );
+    vi.mocked(pdisDoColaborador).mockClear();
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Desligar colaborador" }),
+    );
+    expect(await screen.findByText("Desligado")).toBeInTheDocument();
+    await waitFor(() => expect(pdisDoColaborador).toHaveBeenCalledWith(ID));
+  });
+
+  it("outra aba não consulta os PDIs", async () => {
+    montar({ aba: "dados" });
+    await screen.findAllByText(/Dados/);
+    expect(pdisDoColaborador).not.toHaveBeenCalled();
   });
 });
 

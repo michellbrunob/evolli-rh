@@ -41,6 +41,7 @@
  */
 
 import { rotaDePesquisasDoFragmento } from "../screens/pesquisas/rotasDePesquisas";
+import { rotaDeDesenvolvimentoDoFragmento } from "../screens/desenvolvimento/rotasDeDesenvolvimento";
 
 /** Destinos com URL própria. Fechada: destino fora dela não tem rota. */
 const ROTA_POR_DESTINO: Readonly<Record<string, string>> = {
@@ -56,6 +57,8 @@ const ROTA_POR_DESTINO: Readonly<Record<string, string>> = {
   beneficios: "#/beneficios",
   // T216 — o módulo Pesquisas (as subtelas vivem dentro dele).
   pesquisas: "#/pesquisas",
+  // T218 — o módulo Desenvolvimento (as subtelas vivem dentro dele).
+  desenvolvimento: "#/desenvolvimento",
   // T182 — tela própria do catálogo de jornadas: recarregar volta a ela.
   // T215 — o quadro da escala (o id fica `jornadas-trabalho`) e os turnos,
   // sub-página dele.
@@ -726,6 +729,9 @@ export function destinoDaRota(fragmento: string): string | null {
   if (dashboardDaRota(fragmento) !== null) return "dashboard";
   // T216 — toda tela do módulo Pesquisas (lista, assistentes, resultados...).
   if (rotaDePesquisasDoFragmento(fragmento) !== null) return "pesquisas";
+  // T218 — toda tela do módulo Desenvolvimento (lista, modelos, PDI...).
+  if (rotaDeDesenvolvimentoDoFragmento(fragmento) !== null)
+    return "desenvolvimento";
   if (fragmento === ROTA_DO_MODULO_CONFIGURACOES) return "configuracoes";
   const alternativa = ROTAS_ALTERNATIVAS[fragmento];
   if (alternativa) return alternativa;
