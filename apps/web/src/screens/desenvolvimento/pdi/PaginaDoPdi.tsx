@@ -914,6 +914,7 @@ export function PaginaDoPdi({
       <JanelaDeCancelar
         aberto={janela === "cancelar"}
         tituloDoPdi={pdi.titulo}
+        rascunho={pdi.estado === "rascunho"}
         emAberto={pdi.entregaveis.pendentes + pdi.entregaveis.paraConferir}
         ocupado={ocupado}
         onConfirmar={(entrada) =>

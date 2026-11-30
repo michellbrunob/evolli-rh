@@ -231,7 +231,13 @@ export const MOTIVOS_DE_CANCELAMENTO: readonly {
 ];
 
 /** "Os 2 entregáveis em aberto ficam como não entregues e…" */
-export function textoDoCancelamento(emAberto: number): string {
+export function textoDoCancelamento(
+  emAberto: number,
+  rascunho = false,
+): string {
+  // P3-09: o rascunho não tem agenda nem entregas em curso.
+  if (rascunho)
+    return "O rascunho fica guardado no histórico, só para leitura, e não pode mais ser ativado.";
   const guardado = "O PDI fica guardado no histórico, só para leitura.";
   if (emAberto === 0)
     return `${guardado} As conversas previstas saem da agenda.`;
@@ -246,6 +252,7 @@ export function JanelaDeCancelar({
   aberto,
   tituloDoPdi,
   emAberto,
+  rascunho = false,
   ocupado,
   onConfirmar,
   onFechar,
@@ -253,6 +260,8 @@ export function JanelaDeCancelar({
   readonly aberto: boolean;
   /** O título do PDI (aparece na pergunta). */
   readonly tituloDoPdi: string | null;
+  /** P3-09: cancelar um rascunho (texto próprio, sem agenda nem entregas). */
+  readonly rascunho?: boolean;
   /** Entregáveis pendentes ou para conferir (viram não entregues). */
   readonly emAberto: number;
   readonly ocupado: boolean;
@@ -278,21 +287,17 @@ export function JanelaDeCancelar({
     <Dialog
       aberto={aberto}
       titulo={titulo}
-      descricao={textoDoCancelamento(emAberto)}
+      descricao={textoDoCancelamento(emAberto, rascunho)}
       onFechar={onFechar}
       bloqueado={ocupado}
       destrutiva
       papel="alertdialog"
       icone={<IconeAviso tamanho={20} />}
+      // P3-09: a lista do motivo abre no fluxo da janela (sem recorte).
+      className="pdi-janela--lista-no-fluxo"
       rodape={
+        // P3-09: o rodapé fica parado à direita; a dica vai sob o motivo.
         <div className="pdi-cancelar__rodape">
-          {motivo === "" ? (
-            <p className="pdi-ajuda" id={`${id}-libera`}>
-              O botão libera depois de escolher o motivo.
-            </p>
-          ) : (
-            <span />
-          )}
           <FormActions>
             <Button
               type="button"
@@ -330,6 +335,11 @@ export function JanelaDeCancelar({
           direcao="abaixo"
           onMudar={(v) => setMotivo(v as MotivoDeCancelamento)}
         />
+        {motivo === "" ? (
+          <p className="pdi-ajuda" id={`${id}-libera`}>
+            O botão “Cancelar PDI” libera depois de escolher o motivo.
+          </p>
+        ) : null}
       </div>
       <div className="pdi-campo-grupo">
         <label htmlFor={`${id}-detalhes`} className="pdi-rotulo">

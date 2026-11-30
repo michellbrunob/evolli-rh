@@ -578,10 +578,24 @@ describe("lista de PDIs", () => {
     });
     const botao = within(janela).getByRole("button", { name: "Cancelar PDI" });
     expect(botao).toBeDisabled();
+    // P3-09: texto próprio do rascunho (sem agenda nem entregas em curso).
+    expect(janela).toHaveTextContent(
+      "O rascunho fica guardado no histórico, só para leitura, e não pode mais ser ativado.",
+    );
+    expect(janela).not.toHaveTextContent(/conversas previstas|não entregue/);
+    // A dica fica sob o motivo; o rodapé só com os botões (não muda de lugar).
+    const rodape = botao.closest(".pdi-cancelar__rodape") as HTMLElement;
+    expect(rodape.querySelector(".pdi-ajuda")).toBeNull();
+    expect(
+      within(janela).getByText(/libera depois de escolher o motivo/),
+    ).toBeInTheDocument();
+    // A lista do motivo abre no fluxo da janela.
+    expect(janela).toHaveClass("pdi-janela--lista-no-fluxo");
     fireEvent.click(within(janela).getByRole("combobox", { name: /Motivo/ }));
     fireEvent.click(
       screen.getByRole("option", { name: "O plano deixou de fazer sentido" }),
     );
+    expect(within(janela).queryByText(/libera depois/)).toBeNull();
     const antes = vi.mocked(servico.listarPdis).mock.calls.length;
     await act(async () => fireEvent.click(botao));
     expect(servico.cancelarPdi).toHaveBeenCalledWith("pdi-2", {

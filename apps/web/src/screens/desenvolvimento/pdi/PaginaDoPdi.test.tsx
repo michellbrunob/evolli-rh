@@ -969,7 +969,7 @@ describe("PaginaDoPdi — transições", () => {
     });
     expect(confirmar).toBeDisabled();
     expect(janela).toHaveTextContent(
-      "O botão libera depois de escolher o motivo.",
+      "O botão “Cancelar PDI” libera depois de escolher o motivo.",
     );
     fireEvent.click(within(janela).getByRole("combobox", { name: /Motivo/ }));
     fireEvent.click(

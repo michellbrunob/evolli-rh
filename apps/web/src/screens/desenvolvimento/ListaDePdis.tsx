@@ -564,6 +564,7 @@ export function ListaDePdis({
       <JanelaDeCancelar
         aberto={cancelar !== null}
         tituloDoPdi={cancelar?.titulo ?? null}
+        rascunho={cancelar?.estado === "rascunho"}
         emAberto={
           cancelar
             ? cancelar.entregaveis.pendentes + cancelar.entregaveis.paraConferir
