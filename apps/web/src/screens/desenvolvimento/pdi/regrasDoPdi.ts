@@ -144,17 +144,79 @@ export function tituloDoProximoPdi(titulo: string | null): string {
   return `${raiz.slice(0, LIMITES.titulo - sufixo.length).trimEnd()}${sufixo}`;
 }
 
+const INTERVALO_DA_CADENCIA: Readonly<
+  Record<CadenciaPdi, { dias: number; meses: number }>
+> = {
+  quinzenal: { dias: 15, meses: 0 },
+  mensal: { dias: 0, meses: 1 },
+  bimestral: { dias: 0, meses: 2 },
+};
+
+const fimDeSemana = (dia: Dia) => {
+  const d = new Date(utc(dia)).getUTCDay();
+  return d === 0 || d === 6;
+};
+
 /**
- * A 1ª conversa sugerida pela cadência: um passo depois do início (14 dias,
- * 1 mês ou 2 meses). Com 3 meses mensais, são 3 conversas e a última cai no
- * fim do PDI.
+ * Quantas conversas cabem: a duração (meses, para cima) ÷ o intervalo —
+ * 3 meses: quinzenal 6, mensal 3, bimestral 1. A mesma regra do servidor.
+ */
+export function quantidadeDeConversas(
+  inicio: Dia,
+  fim: Dia,
+  cadencia: CadenciaPdi,
+): number {
+  if (fim < inicio) return 0;
+  const meses = duracaoDoIntervalo(inicio, fim);
+  if (cadencia === "quinzenal") return meses * 2;
+  if (cadencia === "mensal") return meses;
+  return Math.max(1, Math.floor(meses / 2));
+}
+
+/**
+ * A agenda ancorada no FIM (P2-02): do fim para trás, um intervalo por vez
+ * (15 dias, 1 ou 2 meses); fim de semana recua para sexta, e o recuo que
+ * passa do início avança. Os feriados da empresa o servidor conhece (a
+ * agenda prévia da etapa 3 vem dele).
+ */
+export function agendaPelaCadencia(p: {
+  readonly inicio: Dia;
+  readonly fim: Dia;
+  readonly cadencia: CadenciaPdi;
+}): Dia[] {
+  const passo = INTERVALO_DA_CADENCIA[p.cadencia];
+  const n = Math.min(60, quantidadeDeConversas(p.inicio, p.fim, p.cadencia));
+  const datas: Dia[] = [];
+  for (let k = 0; k < n; k += 1) {
+    const base =
+      passo.meses > 0
+        ? somarMeses(p.fim, -k * passo.meses)
+        : somarDias(p.fim, -k * passo.dias);
+    if (base < p.inicio) break;
+    let d = base;
+    while (fimDeSemana(d)) d = somarDias(d, -1);
+    if (d < p.inicio) {
+      d = base;
+      while (fimDeSemana(d)) d = somarDias(d, 1);
+      if (d > p.fim) continue;
+    }
+    const posterior = datas[datas.length - 1];
+    if (posterior !== undefined && d >= posterior) continue;
+    datas.push(d);
+  }
+  return datas.reverse();
+}
+
+/**
+ * A 1ª conversa sugerida pela cadência: a primeira da agenda ancorada no
+ * fim (a última encerra o PDI). Sem data que caiba, o próprio fim.
  */
 export function primeiraConversaPadrao(
   inicio: Dia,
+  fim: Dia,
   cadencia: CadenciaPdi,
 ): Dia {
-  if (cadencia === "quinzenal") return somarDias(inicio, 14);
-  return somarMeses(inicio, cadencia === "bimestral" ? 2 : 1);
+  return agendaPelaCadencia({ inicio, fim, cadencia })[0] ?? fim;
 }
 
 const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"] as const;

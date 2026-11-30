@@ -168,10 +168,14 @@ export function prazoRelativo(inicio: Dia, mes: number): Dia {
 // ---------------------------------------------------------------------------
 // Conversas
 
-const PASSO_DA_CADENCIA: Readonly<
+/**
+ * O intervalo entre conversas: quinzenal = 15 dias; mensal e bimestral, 1 e
+ * 2 meses (P2-02).
+ */
+const INTERVALO_DA_CADENCIA: Readonly<
   Record<CadenciaPdi, { dias: number; meses: number }>
 > = {
-  quinzenal: { dias: 14, meses: 0 },
+  quinzenal: { dias: 15, meses: 0 },
   mensal: { dias: 0, meses: 1 },
   bimestral: { dias: 0, meses: 2 },
 };
@@ -181,41 +185,108 @@ export function diaUtilDoPdi(dia: Dia, feriados: ReadonlySet<Dia>): boolean {
 }
 
 /**
- * Datas das conversas pela cadência, a partir da 1ª, até o fim do PDI (com
- * o fim mensal de 3 meses, são 3 conversas e a última encerra o PDI). Cada
- * data cai em dia útil: sábado, domingo, feriado nacional e feriado local
- * da empresa recuam para o útil anterior; se o recuo passar do início (ou
- * da conversa anterior), avança para o próximo útil. Sem datas repetidas;
- * no máximo 60.
+ * Quantas conversas cabem no período: a duração (em meses, arredondada para
+ * cima) dividida pelo intervalo — 3 meses: quinzenal 6, mensal 3,
+ * bimestral 1; 6 meses quinzenal 12. Pelo menos 1.
  */
-export function datasDasConversas(p: {
-  inicio?: Dia | null;
-  primeira: Dia;
+export function quantidadeDeConversas(
+  inicio: Dia,
+  fim: Dia,
+  cadencia: CadenciaPdi,
+): number {
+  if (fim < inicio) return 0;
+  const meses = duracaoEmMeses(inicio, fim);
+  if (cadencia === "quinzenal") return meses * 2;
+  if (cadencia === "mensal") return meses;
+  return Math.max(1, Math.floor(meses / 2));
+}
+
+/**
+ * A agenda pela cadência, ancorada no FIM (a última conversa encerra o
+ * PDI): do fim para trás, um intervalo por vez, na quantidade que cabe.
+ * Sábado, domingo, feriado nacional e feriado local recuam para o útil
+ * anterior; se o recuo passar do início, avança para o próximo útil.
+ * Em ordem cronológica, sem datas repetidas.
+ */
+export function agendaPelaCadencia(p: {
+  inicio: Dia;
   fim: Dia;
   cadencia: CadenciaPdi;
   feriados?: ReadonlySet<Dia>;
 }): Dia[] {
   const feriados = p.feriados ?? new Set<Dia>();
-  const passo = PASSO_DA_CADENCIA[p.cadencia];
+  const passo = INTERVALO_DA_CADENCIA[p.cadencia];
+  const n = Math.min(60, quantidadeDeConversas(p.inicio, p.fim, p.cadencia));
   const datas: Dia[] = [];
-  for (let k = 0; k < 60; k += 1) {
+  for (let k = 0; k < n; k += 1) {
     const base =
       passo.meses > 0
-        ? somarMeses(p.primeira, k * passo.meses)
-        : somarDias(p.primeira, k * passo.dias);
-    if (base > p.fim) break;
-    const ultima = datas[datas.length - 1];
+        ? somarMeses(p.fim, -k * passo.meses)
+        : somarDias(p.fim, -k * passo.dias);
+    if (base < p.inicio) break;
     let d = base;
     while (!diaUtilDoPdi(d, feriados)) d = somarDias(d, -1);
-    if ((p.inicio && d < p.inicio) || (ultima !== undefined && d <= ultima)) {
+    if (d < p.inicio) {
       d = base;
       while (!diaUtilDoPdi(d, feriados)) d = somarDias(d, 1);
       if (d > p.fim) continue;
     }
-    if (ultima !== undefined && d <= ultima) continue;
+    const posterior = datas[datas.length - 1];
+    if (posterior !== undefined && d >= posterior) continue;
     datas.push(d);
   }
-  return datas;
+  return datas.reverse();
+}
+
+/** A 1ª conversa sugerida: a primeira da agenda ancorada no fim. */
+export function primeiraConversaSugerida(
+  inicio: Dia,
+  fim: Dia,
+  cadencia: CadenciaPdi,
+  feriados?: ReadonlySet<Dia>,
+): Dia | null {
+  return (
+    agendaPelaCadencia({
+      inicio,
+      fim,
+      cadencia,
+      feriados: feriados ?? new Set<Dia>(),
+    })[0] ?? null
+  );
+}
+
+/**
+ * Datas das conversas: a agenda ancorada no fim (`agendaPelaCadencia`).
+ * Com a 1ª conversa escolhida à mão, ela abre a agenda (no dia útil, pelo
+ * mesmo recuo) e seguem as datas ancoradas depois dela. Sem início, a 1ª
+ * conversa faz as vezes dele. No máximo 60.
+ */
+export function datasDasConversas(p: {
+  inicio?: Dia | null;
+  primeira?: Dia | null;
+  fim: Dia;
+  cadencia: CadenciaPdi;
+  feriados?: ReadonlySet<Dia>;
+}): Dia[] {
+  const feriados = p.feriados ?? new Set<Dia>();
+  const inicio = p.inicio ?? p.primeira;
+  if (!inicio || p.fim < inicio) return [];
+  const ancoradas = agendaPelaCadencia({
+    inicio,
+    fim: p.fim,
+    cadencia: p.cadencia,
+    feriados,
+  });
+  if (!p.primeira) return ancoradas;
+  if (p.primeira > p.fim) return [];
+  let primeira = p.primeira;
+  while (!diaUtilDoPdi(primeira, feriados)) primeira = somarDias(primeira, -1);
+  if (primeira < inicio) {
+    primeira = p.primeira;
+    while (!diaUtilDoPdi(primeira, feriados)) primeira = somarDias(primeira, 1);
+    if (primeira > p.fim) return ancoradas;
+  }
+  return [primeira, ...ancoradas.filter((d) => d > primeira)].slice(0, 60);
 }
 
 // ---------------------------------------------------------------------------

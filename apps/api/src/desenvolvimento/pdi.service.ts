@@ -48,6 +48,7 @@ import {
   conferirPlano,
   conferirTextoRico,
   datasDasConversas,
+  primeiraConversaSugerida,
   diaValido,
   idsDesconhecidos,
   lembretesDaConversa,
@@ -62,7 +63,7 @@ import {
   type PlanoConferido,
 } from "./regras-pdi";
 import { planoComPrazos, planoDoModelo } from "./modelos-pdi.regras";
-import { LIMITES_PDI, type GrupoDeEvento } from "./pdi.tipos";
+import { LIMITES_PDI, type CadenciaPdi, type GrupoDeEvento } from "./pdi.tipos";
 import type { AlertaDaLista, EstadoDaLista, OrdenacaoDaLista } from "./pdi.dto";
 import { PdiModelosService } from "./pdi-modelos.service";
 import { cancelarPdi } from "./desligamento-pdi";
@@ -455,6 +456,63 @@ export class PdiService {
     return d;
   }
 
+  /**
+   * P2-02: a 1ª conversa que estava na sugerida pela cadência (não escolhida
+   * à mão) acompanha a troca de início, fim ou cadência quando o pedido não
+   * manda outra.
+   */
+  private acompanharPrimeiraSugerida(
+    pdi: {
+      inicio: Date | null;
+      fim: Date | null;
+      cadencia: CadenciaPdi | null;
+      primeiraConversa: Date | null;
+    },
+    dados: Prisma.PdiUncheckedUpdateInput,
+    dto: Record<string, unknown>,
+  ): void {
+    if (dto.primeiraConversa !== undefined) return;
+    const antes = {
+      inicio: DIA_OU_NULO(pdi.inicio),
+      fim: DIA_OU_NULO(pdi.fim),
+      cadencia: pdi.cadencia,
+    };
+    const depois = {
+      inicio:
+        dados.inicio !== undefined
+          ? DIA_OU_NULO(dados.inicio as Date | null)
+          : antes.inicio,
+      fim:
+        dados.fim !== undefined
+          ? DIA_OU_NULO(dados.fim as Date | null)
+          : antes.fim,
+      cadencia:
+        dados.cadencia !== undefined
+          ? (dados.cadencia as CadenciaPdi | null)
+          : antes.cadencia,
+    };
+    if (
+      depois.inicio === antes.inicio &&
+      depois.fim === antes.fim &&
+      depois.cadencia === antes.cadencia
+    )
+      return;
+    const primeira = DIA_OU_NULO(pdi.primeiraConversa);
+    const sugeridaAntes =
+      antes.inicio && antes.fim && antes.cadencia
+        ? primeiraConversaSugerida(antes.inicio, antes.fim, antes.cadencia)
+        : null;
+    if (primeira !== null && primeira !== sugeridaAntes) return;
+    if (!depois.inicio || !depois.fim || !depois.cadencia) return;
+    if (depois.fim <= depois.inicio) return;
+    const sugerida = primeiraConversaSugerida(
+      depois.inicio,
+      depois.fim,
+      depois.cadencia,
+    );
+    if (sugerida) dados.primeiraConversa = dataDoDia(sugerida);
+  }
+
   /** Coerência das datas depois de aplicar os dados (fim, 1ª conversa). */
   private coerenciaDasDatas(
     inicio: Dia | null,
@@ -682,6 +740,7 @@ export class PdiService {
         erros.push(erro("gestorResponsavelId", "invalido"));
       }
       if (erros.length > 0) recusar(erros);
+      this.acompanharPrimeiraSugerida(pdi, dados, dto);
       const novo = {
         inicio:
           dados.inicio !== undefined
@@ -1078,7 +1137,12 @@ export class PdiService {
         select: { realizadaEm: true },
       });
       const limite = ultima?.realizadaEm ? diaDe(ultima.realizadaEm) : null;
-      const feriados = await feriadosLocais(tx, pdi.empresaId, primeira, fim);
+      const feriados = await feriadosLocais(
+        tx,
+        pdi.empresaId,
+        pdi.inicio ? diaDe(pdi.inicio) : primeira,
+        fim,
+      );
       const datas = datasDasConversas({
         inicio: pdi.inicio ? diaDe(pdi.inicio) : null,
         primeira,
@@ -1137,7 +1201,7 @@ export class PdiService {
   async agendaPrevia(
     q: {
       inicio?: string;
-      primeiraConversa: string;
+      primeiraConversa?: string;
       fim: string;
       cadencia: "quinzenal" | "mensal" | "bimestral";
     },
@@ -1145,23 +1209,26 @@ export class PdiService {
   ): Promise<{ datas: Dia[]; total: number }> {
     const acesso = await this.acessos.acesso(ctx);
     const erros: ErroDeCampo[] = [];
-    if (!diaValido(q.primeiraConversa))
+    if (q.primeiraConversa !== undefined && !diaValido(q.primeiraConversa))
       erros.push(erro("primeiraConversa", "invalido"));
     if (!diaValido(q.fim)) erros.push(erro("fim", "invalido"));
     if (q.inicio !== undefined && !diaValido(q.inicio))
       erros.push(erro("inicio", "invalido"));
-    if (erros.length === 0 && q.fim < q.primeiraConversa)
+    if (q.inicio === undefined && q.primeiraConversa === undefined)
+      erros.push(erro("inicio", "obrigatorio"));
+    const desde = q.inicio ?? q.primeiraConversa;
+    if (erros.length === 0 && desde !== undefined && q.fim < desde)
       erros.push(erro("fim", "fim_antes_do_inicio"));
     if (erros.length > 0) recusar(erros);
     const feriados = await feriadosLocais(
       this.prisma,
       acesso.empresaId,
-      q.primeiraConversa,
+      desde!,
       q.fim,
     );
     const datas = datasDasConversas({
       inicio: q.inicio ?? null,
-      primeira: q.primeiraConversa,
+      primeira: q.primeiraConversa ?? null,
       fim: q.fim,
       cadencia: q.cadencia,
       feriados,

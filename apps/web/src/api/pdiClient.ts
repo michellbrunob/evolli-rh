@@ -477,13 +477,14 @@ export const cancelarPdi = (
 export const agendaPrevia = (q: {
   /** Com o início, nenhuma data recua para antes dele. */
   inicio?: Dia;
-  primeiraConversa: Dia;
+  /** Sem ela, a agenda sugerida pela cadência (ancorada no fim). */
+  primeiraConversa?: Dia;
   fim: Dia;
   cadencia: CadenciaPdi;
 }) => {
   const p = new URLSearchParams({
     ...(q.inicio ? { inicio: q.inicio } : {}),
-    primeiraConversa: q.primeiraConversa,
+    ...(q.primeiraConversa ? { primeiraConversa: q.primeiraConversa } : {}),
     fim: q.fim,
     cadencia: q.cadencia,
   });

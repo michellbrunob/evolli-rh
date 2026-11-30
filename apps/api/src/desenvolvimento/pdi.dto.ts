@@ -391,8 +391,10 @@ export class AgendaPreviaQueryDto {
   @Matches(DIA)
   inicio?: string;
 
+  /** Sem ela, a agenda sugerida pela cadência (ancorada no fim). */
+  @IsOptional()
   @Matches(DIA)
-  primeiraConversa!: string;
+  primeiraConversa?: string;
 
   @Matches(DIA)
   fim!: string;

@@ -5,7 +5,10 @@ import {
   conferirLinha,
   conferirPlano,
   conferirTextoRico,
+  agendaPelaCadencia,
   datasDasConversas,
+  primeiraConversaSugerida,
+  quantidadeDeConversas,
   diaValido,
   distribuir,
   dividirIgualmente,
@@ -180,88 +183,127 @@ describe("T218 — regras do PDI", () => {
     });
   });
 
-  describe("datas das conversas", () => {
-    it("PDI de 3 meses, mensal: 3 conversas e a última no fim", () => {
-      // 30/11/2026 → 28/02/2027 (domingo): a última recua para sexta 26/02.
+  describe("datas das conversas (P2-02: ancoradas no fim)", () => {
+    // 30/11/2026 (segunda) → 28/02/2027 (domingo): 3 meses.
+    const tres = { inicio: "2026-11-30", fim: "2027-02-28" } as const;
+
+    it("quantidade = duração ÷ intervalo", () => {
+      expect(quantidadeDeConversas(tres.inicio, tres.fim, "quinzenal")).toBe(6);
+      expect(quantidadeDeConversas(tres.inicio, tres.fim, "mensal")).toBe(3);
+      expect(quantidadeDeConversas(tres.inicio, tres.fim, "bimestral")).toBe(1);
       expect(
-        datasDasConversas({
-          inicio: "2026-11-30",
-          primeira: "2026-12-30",
-          fim: "2027-02-28",
-          cadencia: "mensal",
-        }),
-      ).toEqual(["2026-12-30", "2027-01-29", "2027-02-26"]);
-      // 01/12/2026 → 01/03/2027 (segunda): a última cai no próprio fim.
+        quantidadeDeConversas("2026-11-30", "2027-05-30", "quinzenal"),
+      ).toBe(12);
       expect(
-        datasDasConversas({
-          primeira: "2027-01-01",
-          fim: "2027-03-01",
-          cadencia: "mensal",
-        }),
-      ).toEqual(["2026-12-31", "2027-02-01", "2027-03-01"]);
+        quantidadeDeConversas("2026-12-01", "2026-12-20", "bimestral"),
+      ).toBe(1);
+      expect(quantidadeDeConversas("2026-12-20", "2026-12-01", "mensal")).toBe(
+        0,
+      );
     });
 
-    it("PDI de 3 meses, quinzenal: 6 conversas", () => {
-      const datas = datasDasConversas({
+    it("3 meses mensal: 3 conversas, a última recua do domingo para sexta", () => {
+      expect(datasDasConversas({ ...tres, cadencia: "mensal" })).toEqual([
+        "2026-12-28",
+        "2027-01-28",
+        "2027-02-26",
+      ]);
+    });
+
+    it("3 meses quinzenal: 6 conversas de 15 em 15 dias, a 1ª em 15/12", () => {
+      expect(datasDasConversas({ ...tres, cadencia: "quinzenal" })).toEqual([
+        "2026-12-15",
+        "2026-12-30",
+        "2027-01-14",
+        "2027-01-29",
+        "2027-02-12",
+        "2027-02-26",
+      ]);
+      expect(primeiraConversaSugerida(tres.inicio, tres.fim, "quinzenal")).toBe(
+        "2026-12-15",
+      );
+    });
+
+    it("3 meses bimestral: 1 conversa, em 26/02", () => {
+      expect(datasDasConversas({ ...tres, cadencia: "bimestral" })).toEqual([
+        "2027-02-26",
+      ]);
+      expect(primeiraConversaSugerida(tres.inicio, tres.fim, "bimestral")).toBe(
+        "2027-02-26",
+      );
+    });
+
+    it("6 meses quinzenal: 12 conversas, a última na sexta antes do fim", () => {
+      const datas = agendaPelaCadencia({
         inicio: "2026-11-30",
-        primeira: "2026-12-14",
-        fim: "2027-02-28",
+        fim: "2027-05-30",
         cadencia: "quinzenal",
       });
-      expect(datas).toHaveLength(6);
-      expect(datas[0]).toBe("2026-12-14");
-      // De 14 em 14 dias: a 6ª é 22/02 (segunda); 08/03 passa do fim.
-      expect(datas[5]).toBe("2027-02-22");
+      expect(datas).toHaveLength(12);
+      expect(datas[0]).toBe("2026-12-16");
+      expect(datas[11]).toBe("2027-05-28");
     });
 
-    it("bimestral", () => {
+    it("feriado recua para o dia útil anterior", () => {
       expect(
         datasDasConversas({
-          primeira: "2026-12-01",
-          fim: "2027-06-01",
-          cadencia: "bimestral",
+          ...tres,
+          cadencia: "mensal",
+          feriados: new Set(["2027-02-26", "2027-01-28"]),
         }),
-      ).toEqual(["2026-12-01", "2027-02-01", "2027-04-01", "2027-06-01"]);
+      ).toEqual(["2026-12-28", "2027-01-27", "2027-02-25"]);
     });
 
-    it("fim de semana e feriado recuam para o dia útil anterior", () => {
-      // 05/12/2026 é sábado → sexta 04/12; 19/12 (sábado) e 18/12 (feriado
-      // local) → quinta 17/12. Feriado na terça 15/12 → segunda 14/12.
+    it("o recuo que passa do início avança para o próximo útil", () => {
+      // 13/12 (domingo) recuaria para sexta 11/12, antes do início.
       expect(
         datasDasConversas({
-          primeira: "2026-12-05",
-          fim: "2026-12-31",
+          inicio: "2026-12-13",
+          fim: "2026-12-28",
           cadencia: "quinzenal",
-          feriados: new Set(["2026-12-19", "2026-12-18"]),
         }),
-      ).toEqual(["2026-12-04", "2026-12-17"]);
+      ).toEqual(["2026-12-14", "2026-12-28"]);
       expect(
         datasDasConversas({
-          primeira: "2026-12-15",
-          fim: "2026-12-31",
-          cadencia: "mensal",
-          feriados: new Set(["2026-12-15"]),
-        }),
-      ).toEqual(["2026-12-14"]);
-    });
-
-    it("não recua para antes do início nem repete datas", () => {
-      // Início no sábado com a 1ª no mesmo dia: avança para segunda.
-      expect(
-        datasDasConversas({
-          inicio: "2026-12-05",
-          primeira: "2026-12-05",
-          fim: "2026-12-20",
-          cadencia: "mensal",
-        }),
-      ).toEqual(["2026-12-07"]);
-      expect(
-        datasDasConversas({
-          primeira: "2027-01-10",
+          inicio: "2027-01-10",
           fim: "2027-01-05",
           cadencia: "mensal",
         }),
       ).toEqual([]);
+    });
+
+    it("a 1ª escolhida à mão abre a agenda e seguem as ancoradas", () => {
+      expect(
+        datasDasConversas({
+          ...tres,
+          primeira: "2026-12-30",
+          cadencia: "mensal",
+        }),
+      ).toEqual(["2026-12-30", "2027-01-28", "2027-02-26"]);
+      // Sábado recua para sexta.
+      expect(
+        datasDasConversas({
+          ...tres,
+          primeira: "2027-01-09",
+          cadencia: "mensal",
+        }),
+      ).toEqual(["2027-01-08", "2027-01-28", "2027-02-26"]);
+      // A 1ª sugerida dá a mesma agenda da cadência.
+      expect(
+        datasDasConversas({
+          ...tres,
+          primeira: "2026-12-15",
+          cadencia: "quinzenal",
+        }),
+      ).toEqual(datasDasConversas({ ...tres, cadencia: "quinzenal" }));
+      // Sem início, a 1ª faz as vezes dele.
+      expect(
+        datasDasConversas({
+          primeira: "2026-12-28",
+          fim: "2027-02-28",
+          cadencia: "mensal",
+        }),
+      ).toEqual(["2026-12-28", "2027-01-28", "2027-02-26"]);
     });
   });
 

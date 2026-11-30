@@ -189,9 +189,22 @@ function dadosIniciais(hoje: Dia, colaboradorId: string): DadosDoFormulario {
     inicio: hoje,
     fim: fimPelaDuracao(hoje, 6),
     cadencia: "mensal",
-    primeiraConversa: primeiraConversaPadrao(hoje, "mensal"),
+    primeiraConversa: primeiraConversaPadrao(
+      hoje,
+      fimPelaDuracao(hoje, 6),
+      "mensal",
+    ),
     lembretes: { gestor: true, colaborador: true, rh: false },
   };
+}
+
+/** A 1ª conversa gravada difere da sugerida pela cadência no período. */
+export function primeiraEscolhidaAMao(d: PdiDetalhe): boolean {
+  if (!d.primeiraConversa) return false;
+  if (!d.inicio || !d.fim || !d.cadencia || d.fim <= d.inicio) return true;
+  return (
+    d.primeiraConversa !== primeiraConversaPadrao(d.inicio, d.fim, d.cadencia)
+  );
 }
 
 function dadosDoDetalhe(d: PdiDetalhe, hoje: Dia): DadosDoFormulario {
@@ -214,7 +227,7 @@ function dadosDoDetalhe(d: PdiDetalhe, hoje: Dia): DadosDoFormulario {
     cadencia: d.cadencia ?? "mensal",
     primeiraConversa:
       d.primeiraConversa ??
-      primeiraConversaPadrao(inicio, d.cadencia ?? "mensal"),
+      primeiraConversaPadrao(inicio, fim, d.cadencia ?? "mensal"),
     lembretes: {
       gestor: d.lembretes.gestor,
       colaborador: d.lembretes.colaborador,
@@ -408,7 +421,9 @@ export function AssistenteDoPdi({
           setPlano(planoDoDetalhe(rascunho.categorias));
           setAlcancada(1);
           tocouGestor.current = true;
-          tocouPrimeira.current = true;
+          // A 1ª conversa só conta como escolhida à mão se não é a sugerida
+          // pela cadência para o período gravado (P2-02).
+          tocouPrimeira.current = primeiraEscolhidaAMao(rascunho);
         } else if (doAnterior && doAnterior.estado === "concluido") {
           // Próximo PDI: o que vem do anterior; o plano nasce no servidor.
           const levar = doAnterior.categorias
@@ -432,6 +447,7 @@ export function AssistenteDoPdi({
             cadencia: doAnterior.cadencia ?? d.cadencia,
             primeiraConversa: primeiraConversaPadrao(
               d.inicio,
+              d.fim,
               doAnterior.cadencia ?? d.cadencia,
             ),
             lembretes: {
@@ -530,7 +546,11 @@ export function AssistenteDoPdi({
         servico
           .agendaPrevia({
             inicio: dados.inicio,
-            primeiraConversa: dados.primeiraConversa,
+            // A contagem de cada cadência é a da agenda sugerida; só a
+            // escolhida leva a 1ª conversa marcada à mão.
+            ...(c === dados.cadencia && tocouPrimeira.current
+              ? { primeiraConversa: dados.primeiraConversa }
+              : {}),
             fim: dados.fim,
             cadencia: c,
           })
@@ -637,7 +657,11 @@ export function AssistenteDoPdi({
         primeiraConversa:
           criado.primeiraConversa ??
           (criado.inicio
-            ? primeiraConversaPadrao(criado.inicio, criado.cadencia ?? "mensal")
+            ? primeiraConversaPadrao(
+                criado.inicio,
+                criado.fim ?? fimPelaDuracao(criado.inicio, 3),
+                criado.cadencia ?? "mensal",
+              )
             : d.primeiraConversa),
       }));
       tocouGestor.current = true;
@@ -1158,12 +1182,26 @@ export function AssistenteDoPdi({
   );
 
   // ---- etapa 3 ----
+  /**
+   * A 1ª conversa acompanha o período e a cadência enquanto não foi
+   * escolhida à mão (P2-02: a agenda é ancorada no fim).
+   */
+  const comPrimeira = (x: DadosDoFormulario): DadosDoFormulario =>
+    tocouPrimeira.current || !x.inicio || !x.fim || x.fim <= x.inicio
+      ? x
+      : {
+          ...x,
+          primeiraConversa: primeiraConversaPadrao(x.inicio, x.fim, x.cadencia),
+        };
   const mudarDuracao = (d: number | "personalizado") =>
-    setDados((x) => ({
-      ...x,
-      duracao: d,
-      ...(d === "personalizado" ? {} : { fim: fimPelaDuracao(x.inicio, d) }),
-    }));
+    setDados((x) =>
+      comPrimeira({
+        ...x,
+        duracao: d,
+        ...(d === "personalizado" ? {} : { fim: fimPelaDuracao(x.inicio, d) }),
+      }),
+    );
+  const mudarFim = (fim: Dia) => setDados((x) => comPrimeira({ ...x, fim }));
   /**
    * O início mudou: o fim (pela duração), a 1ª conversa (deslocada junto, ou
    * a sugerida pela cadência) e os prazos relativos se ajustam na hora.
@@ -1173,27 +1211,28 @@ export function AssistenteDoPdi({
       setDados((x) => ({ ...x, inicio }));
       return;
     }
-    setDados((x) => ({
-      ...x,
-      inicio,
-      ...(x.duracao !== "personalizado"
-        ? { fim: fimPelaDuracao(inicio, x.duracao) }
-        : {}),
-      primeiraConversa:
-        tocouPrimeira.current && x.inicio && x.primeiraConversa
-          ? somarDias(x.primeiraConversa, diasEntre(x.inicio, inicio))
-          : primeiraConversaPadrao(inicio, x.cadencia),
-    }));
+    setDados((x) => {
+      const y = {
+        ...x,
+        inicio,
+        ...(x.duracao !== "personalizado"
+          ? { fim: fimPelaDuracao(inicio, x.duracao) }
+          : {}),
+      };
+      if (tocouPrimeira.current && x.inicio && x.primeiraConversa)
+        return {
+          ...y,
+          primeiraConversa: somarDias(
+            x.primeiraConversa,
+            diasEntre(x.inicio, inicio),
+          ),
+        };
+      return comPrimeira(y);
+    });
     setPlano((p) => prazosPeloInicio(p, inicio));
   };
   const mudarCadencia = (cadencia: CadenciaPdi) =>
-    setDados((x) => ({
-      ...x,
-      cadencia,
-      ...(tocouPrimeira.current || !x.inicio
-        ? {}
-        : { primeiraConversa: primeiraConversaPadrao(x.inicio, cadencia) }),
-    }));
+    setDados((x) => comPrimeira({ ...x, cadencia }));
   const erroTres = (c: keyof typeof pendenciasTres) =>
     mostrarErro(2) ? pendenciasTres[c] : undefined;
   const etapaTres = (
@@ -1260,7 +1299,7 @@ export function AssistenteDoPdi({
               readOnly={dados.duracao !== "personalizado"}
               aria-invalid={erroTres("fim") ? true : undefined}
               aria-describedby={`${base}-fim-ajuda`}
-              onChange={(e) => setDados((x) => ({ ...x, fim: e.target.value }))}
+              onChange={(e) => mudarFim(e.target.value)}
             />
             {erroTres("fim") ? (
               <p id={`${base}-fim-ajuda`} className="pdi-erro">

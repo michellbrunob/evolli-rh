@@ -11,6 +11,7 @@ import {
   fimPelaDuracao,
   prazoRelativo,
   primeiraConversaPadrao,
+  agendaPelaCadencia,
   tituloDoProximoPdi,
   iniciais,
   pendenciasDaEtapaUm,
@@ -82,14 +83,56 @@ describe("período", () => {
       ).toBe(m);
   });
 
-  it("1ª conversa padrão pela cadência", () => {
-    expect(primeiraConversaPadrao("2026-11-30", "mensal")).toBe("2026-12-30");
-    expect(primeiraConversaPadrao("2026-11-30", "quinzenal")).toBe(
-      "2026-12-14",
+  it("1ª conversa padrão: a 1ª da agenda ancorada no fim (P2-02)", () => {
+    // 30/11/2026 → 28/02/2027 (domingo).
+    const fim = "2027-02-28";
+    expect(primeiraConversaPadrao("2026-11-30", fim, "mensal")).toBe(
+      "2026-12-28",
     );
-    expect(primeiraConversaPadrao("2026-11-30", "bimestral")).toBe(
-      "2027-01-30",
+    expect(primeiraConversaPadrao("2026-11-30", fim, "quinzenal")).toBe(
+      "2026-12-15",
     );
+    expect(primeiraConversaPadrao("2026-11-30", fim, "bimestral")).toBe(
+      "2027-02-26",
+    );
+  });
+
+  it("agenda ancorada no fim: quantidade e recuo do fim de semana", () => {
+    const tres = { inicio: "2026-11-30", fim: "2027-02-28" };
+    expect(agendaPelaCadencia({ ...tres, cadencia: "quinzenal" })).toEqual([
+      "2026-12-15",
+      "2026-12-30",
+      "2027-01-14",
+      "2027-01-29",
+      "2027-02-12",
+      "2027-02-26",
+    ]);
+    expect(agendaPelaCadencia({ ...tres, cadencia: "mensal" })).toHaveLength(3);
+    expect(agendaPelaCadencia({ ...tres, cadencia: "bimestral" })).toEqual([
+      "2027-02-26",
+    ]);
+    expect(
+      agendaPelaCadencia({
+        inicio: "2026-11-30",
+        fim: "2027-05-30",
+        cadencia: "quinzenal",
+      }),
+    ).toHaveLength(12);
+    // O recuo que passa do início avança para o próximo útil.
+    expect(
+      agendaPelaCadencia({
+        inicio: "2026-12-13",
+        fim: "2026-12-28",
+        cadencia: "quinzenal",
+      }),
+    ).toEqual(["2026-12-14", "2026-12-28"]);
+    expect(
+      agendaPelaCadencia({
+        inicio: "2027-01-10",
+        fim: "2027-01-05",
+        cadencia: "mensal",
+      }),
+    ).toEqual([]);
   });
 
   it("prazo relativo: o dia antes de início + N meses (igual ao servidor)", () => {

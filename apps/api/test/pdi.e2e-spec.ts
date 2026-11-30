@@ -806,6 +806,34 @@ describe("T218 — PDI (e2e)", () => {
       ]);
     });
 
+    it("a 1ª conversa sugerida acompanha a troca de cadência; a escolhida à mão fica (P2-02)", async () => {
+      const p = await admitir(rhA, empresaA);
+      const inicio = "2027-03-01";
+      const fim = "2027-05-31";
+      const pdi = await criarPdi(p.id, {
+        inicio,
+        fim,
+        cadencia: "mensal",
+        primeiraConversa: "2027-03-31",
+      });
+      const q = await patch(`/v1/pdis/${pdi.id}`, rhA)
+        .send({ cadencia: "quinzenal" })
+        .expect(200);
+      // 31/05 − 5 × 15 dias = 17/03 (quarta).
+      expect(q.body.primeiraConversa).toBe("2027-03-17");
+      const b = await patch(`/v1/pdis/${pdi.id}`, rhA)
+        .send({ cadencia: "bimestral" })
+        .expect(200);
+      expect(b.body.primeiraConversa).toBe("2027-05-31");
+      await patch(`/v1/pdis/${pdi.id}`, rhA)
+        .send({ primeiraConversa: "2027-04-05" })
+        .expect(200);
+      const m = await patch(`/v1/pdis/${pdi.id}`, rhA)
+        .send({ cadencia: "mensal" })
+        .expect(200);
+      expect(m.body.primeiraConversa).toBe("2027-04-05");
+    });
+
     it("dados: validações por campo, sem refletir o valor", async () => {
       const p = await admitir(rhA, empresaA);
       const pdi = await criarPdi(p.id);
@@ -1508,20 +1536,37 @@ describe("T218 — PDI (e2e)", () => {
       expect(JSON.stringify(ev.body)).not.toContain("Privado");
     });
 
-    it("agenda prévia: datas pela cadência com feriado local da empresa", async () => {
-      const r = await get(
-        "/v1/pdis/agenda-previa?primeiraConversa=2027-03-01&fim=2027-05-31&cadencia=mensal",
-        rhA,
-      ).expect(200);
-      // 01/05/2027 (sábado e feriado) recua para sexta 30/04 (P1-02).
+    it("agenda prévia: ancorada no fim, com feriado local da empresa (P2-02)", async () => {
+      const rota = "/v1/pdis/agenda-previa?inicio=2027-03-01&fim=2027-05-31";
+      const r = await get(`${rota}&cadencia=mensal`, rhA).expect(200);
+      // Do fim (segunda 31/05) para trás, um mês por vez: 3 conversas.
       expect(r.body).toEqual({
-        datas: ["2027-03-01", "2027-04-01", "2027-04-30"],
+        datas: ["2027-03-31", "2027-04-30", "2027-05-31"],
         total: 3,
       });
+      const quinzenal = await get(`${rota}&cadencia=quinzenal`, rhA).expect(
+        200,
+      );
+      expect(quinzenal.body.total).toBe(6);
+      const bimestral = await get(`${rota}&cadencia=bimestral`, rhA).expect(
+        200,
+      );
+      expect(bimestral.body.datas).toEqual(["2027-05-31"]);
+      // A 1ª escolhida à mão abre a agenda.
+      const amao = await get(
+        `${rota}&cadencia=mensal&primeiraConversa=2027-03-15`,
+        rhA,
+      ).expect(200);
+      expect(amao.body.datas).toEqual([
+        "2027-03-15",
+        "2027-03-31",
+        "2027-04-30",
+        "2027-05-31",
+      ]);
       await prisma.escalaFeriadoLocal.create({
         data: {
           empresaId: empresaA,
-          data: new Date("2027-04-01T00:00:00Z"),
+          data: new Date("2027-03-31T00:00:00Z"),
           nome: "Feriado local sintético",
           tipo: "municipal",
           unidadeIds: [],
@@ -1532,21 +1577,25 @@ describe("T218 — PDI (e2e)", () => {
           ).id,
         },
       });
-      const com = await get(
-        "/v1/pdis/agenda-previa?primeiraConversa=2027-03-01&fim=2027-05-31&cadencia=mensal",
-        rhA,
-      ).expect(200);
+      const com = await get(`${rota}&cadencia=mensal`, rhA).expect(200);
       expect(com.body.datas).toEqual([
-        "2027-03-01",
-        "2027-03-31",
+        "2027-03-30",
         "2027-04-30",
+        "2027-05-31",
       ]);
       const errado = await get(
-        "/v1/pdis/agenda-previa?primeiraConversa=2027-03-01&fim=2027-02-01&cadencia=mensal",
+        "/v1/pdis/agenda-previa?inicio=2027-03-01&fim=2027-02-01&cadencia=mensal",
         rhA,
       ).expect(422);
       expect(errado.body.erros).toEqual([
         { campo: "fim", motivo: "fim_antes_do_inicio" },
+      ]);
+      const semInicio = await get(
+        "/v1/pdis/agenda-previa?fim=2027-02-01&cadencia=mensal",
+        rhA,
+      ).expect(422);
+      expect(semInicio.body.erros).toEqual([
+        { campo: "inicio", motivo: "obrigatorio" },
       ]);
     });
 

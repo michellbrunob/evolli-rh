@@ -14,7 +14,7 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ErroDoPdi, type PdiDetalhe } from "../../../api/pdiClient";
-import { AssistenteDoPdi } from "./AssistenteDoPdi";
+import { AssistenteDoPdi, primeiraEscolhidaAMao } from "./AssistenteDoPdi";
 import {
   COLABORADOR_ID,
   HOJE,
@@ -23,6 +23,13 @@ import {
   pdisDaFicha,
 } from "./dadosDeTesteDoPdi";
 import type { ServicoDoPdi } from "./servicoDoPdi";
+
+/** 10/11/2026 → 09/02/2027, mensal (a 1ª sugerida é 09/12). */
+const PERIODO = {
+  inicio: "2026-11-10",
+  fim: "2027-02-09",
+  cadencia: "mensal",
+} as const;
 
 const rascunho = (extra: Partial<PdiDetalhe> = {}): PdiDetalhe =>
   detalhe({
@@ -529,13 +536,20 @@ describe("AssistenteDoPdi (T218)", () => {
     expect(screen.getByLabelText("Fim previsto")).toHaveValue("2027-02-28");
     // A 1ª conversa (gravada no rascunho) se desloca junto com o início.
     expect(screen.getByLabelText("1ª conversa")).toHaveValue("2026-12-30");
-    // A agenda prévia já é pedida com o novo início.
-    await waitFor(() =>
-      expect(vi.mocked(s.agendaPrevia).mock.calls.at(-1)?.[0]).toMatchObject({
-        inicio: "2026-11-30",
+    // A agenda prévia já é pedida com o novo início; a da cadência marcada
+    // leva a 1ª conversa escolhida, as outras contam a agenda sugerida.
+    await waitFor(() => {
+      const pedidos = vi
+        .mocked(s.agendaPrevia)
+        .mock.calls.map((c) => c[0])
+        .filter((q) => q.inicio === "2026-11-30");
+      expect(pedidos.find((q) => q.cadencia === "mensal")).toMatchObject({
         primeiraConversa: "2026-12-30",
-      }),
-    );
+      });
+      expect(
+        pedidos.find((q) => q.cadencia === "quinzenal")?.primeiraConversa,
+      ).toBeUndefined();
+    });
     proxima();
     await waitFor(() =>
       expect(s.alterarPdi).toHaveBeenLastCalledWith(
@@ -547,6 +561,48 @@ describe("AssistenteDoPdi (T218)", () => {
         }),
       ),
     );
+  });
+
+  it("etapa 3: trocar a cadência recalcula a 1ª conversa sugerida; a escolhida à mão fica (P2-02)", async () => {
+    // 10/11/2026 → 09/02/2027, mensal: a sugerida é 09/12 (ancorada no fim).
+    const s = servico({
+      obterPdi: vi.fn(async () =>
+        rascunho({ ...PERIODO, primeiraConversa: "2026-12-09" }),
+      ),
+    });
+    montar({ rascunhoId: PDI_ID }, s);
+    await screen.findByDisplayValue("Evolução como Analista");
+    proxima();
+    await screen.findByRole("heading", { name: /Etapa 2 de 4: Competências$/ });
+    proxima();
+    await screen.findByRole("heading", {
+      name: /Etapa 3 de 4: Período e conversas$/,
+    });
+    const primeira = screen.getByLabelText("1ª conversa");
+    expect(primeira).toHaveValue("2026-12-09");
+    fireEvent.click(screen.getByRole("radio", { name: /Quinzenal/ }));
+    expect(primeira).toHaveValue("2026-11-26");
+    fireEvent.click(screen.getByRole("radio", { name: /Bimestral/ }));
+    expect(primeira).toHaveValue("2027-02-09");
+    fireEvent.change(primeira, { target: { value: "2027-01-04" } });
+    fireEvent.click(screen.getByRole("radio", { name: /Mensal/ }));
+    expect(primeira).toHaveValue("2027-01-04");
+  });
+
+  it("primeiraEscolhidaAMao: só quando difere da sugerida", () => {
+    expect(
+      primeiraEscolhidaAMao(
+        rascunho({ ...PERIODO, primeiraConversa: "2026-12-09" }),
+      ),
+    ).toBe(false);
+    expect(
+      primeiraEscolhidaAMao(
+        rascunho({ ...PERIODO, primeiraConversa: "2026-12-10" }),
+      ),
+    ).toBe(true);
+    expect(
+      primeiraEscolhidaAMao(rascunho({ ...PERIODO, primeiraConversa: null })),
+    ).toBe(false);
   });
 
   it("revisão: salvar como modelo da empresa (P1-12)", async () => {
