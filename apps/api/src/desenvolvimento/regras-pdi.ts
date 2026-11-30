@@ -132,11 +132,18 @@ export function sugerirResultado(progresso: number): ResultadoPonto {
 // ---------------------------------------------------------------------------
 // Período
 
+/**
+ * O fim pela duração: o mesmo dia N meses depois do início (30/11 + 3
+ * meses = 28/02, com o fim de mês ajustado).
+ */
+export function fimPelaDuracao(inicio: Dia, meses: number): Dia {
+  return somarMeses(inicio, meses);
+}
+
 /** Duração em meses (arredondada para cima; mínimo 1). */
 export function duracaoEmMeses(inicio: Dia, fim: Dia): number {
-  const depois = somarDias(fim, 1);
   let m = 1;
-  while (somarMeses(inicio, m) < depois && m < 1200) m += 1;
+  while (somarMeses(inicio, m) < fim && m < 1200) m += 1;
   return m;
 }
 
@@ -174,12 +181,15 @@ export function diaUtilDoPdi(dia: Dia, feriados: ReadonlySet<Dia>): boolean {
 }
 
 /**
- * Datas das conversas pela cadência, a partir da 1ª, até o fim do PDI. Cada
- * data cai em dia útil (sábado, domingo, feriado nacional e feriado local
- * da empresa empurram para o próximo útil; se passar do fim, volta para o
- * útil anterior). Sem datas repetidas; no máximo 60.
+ * Datas das conversas pela cadência, a partir da 1ª, até o fim do PDI (com
+ * o fim mensal de 3 meses, são 3 conversas e a última encerra o PDI). Cada
+ * data cai em dia útil: sábado, domingo, feriado nacional e feriado local
+ * da empresa recuam para o útil anterior; se o recuo passar do início (ou
+ * da conversa anterior), avança para o próximo útil. Sem datas repetidas;
+ * no máximo 60.
  */
 export function datasDasConversas(p: {
+  inicio?: Dia | null;
   primeira: Dia;
   fim: Dia;
   cadencia: CadenciaPdi;
@@ -194,13 +204,14 @@ export function datasDasConversas(p: {
         ? somarMeses(p.primeira, k * passo.meses)
         : somarDias(p.primeira, k * passo.dias);
     if (base > p.fim) break;
-    let d = base;
-    while (!diaUtilDoPdi(d, feriados)) d = somarDias(d, 1);
-    if (d > p.fim) {
-      d = base;
-      while (!diaUtilDoPdi(d, feriados)) d = somarDias(d, -1);
-    }
     const ultima = datas[datas.length - 1];
+    let d = base;
+    while (!diaUtilDoPdi(d, feriados)) d = somarDias(d, -1);
+    if ((p.inicio && d < p.inicio) || (ultima !== undefined && d <= ultima)) {
+      d = base;
+      while (!diaUtilDoPdi(d, feriados)) d = somarDias(d, 1);
+      if (d > p.fim) continue;
+    }
     if (ultima !== undefined && d <= ultima) continue;
     datas.push(d);
   }
@@ -221,6 +232,7 @@ export type AcaoPdi =
   | "editar_dados"
   | "editar_plano"
   | "conduzir"
+  | "conversar"
   | "comentar"
   | "anexar";
 
@@ -235,6 +247,8 @@ const ESTADOS_DA_ACAO: Readonly<Record<AcaoPdi, readonly EstadoPdi[]>> = {
   editar_dados: ["rascunho", "em_andamento", "pausado"],
   editar_plano: ["rascunho", "em_andamento", "pausado"],
   conduzir: ["em_andamento"],
+  // Registrar, agendar e mudar conversas continua no pausado (P1-08).
+  conversar: ["em_andamento", "pausado"],
   comentar: ["em_andamento", "pausado"],
   anexar: ["rascunho", "em_andamento", "pausado"],
 };
@@ -802,6 +816,18 @@ export interface PontoParaProximo {
   descricao: string | null;
   resultado: ResultadoPonto | null;
   entregaveis: readonly { titulo: string; estado: EstadoEntregavel }[];
+}
+
+/**
+ * O título do próximo PDI: "<título> · 2ª etapa"; quem já é uma etapa sobe
+ * para a seguinte ("· 3ª etapa"). Cabe no limite do título.
+ */
+export function tituloDoProximoPdi(titulo: string | null): string {
+  const base = (titulo ?? "").trim() || "PDI";
+  const m = /^(.*) · (\d+)ª etapa$/.exec(base);
+  const raiz = m ? m[1]!.trim() || "PDI" : base;
+  const sufixo = ` · ${m ? Number(m[2]) + 1 : 2}ª etapa`;
+  return `${raiz.slice(0, LIMITES_PDI.titulo - sufixo.length).trimEnd()}${sufixo}`;
 }
 
 /**

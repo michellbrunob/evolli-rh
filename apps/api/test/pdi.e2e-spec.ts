@@ -645,6 +645,7 @@ describe("T218 — PDI (e2e)", () => {
       expect(lista.body.podeCriar).toBe(false);
       expect(lista.body.itens[0].acoes).toEqual([
         "conduzir",
+        "conversar",
         "comentar",
         "anexar",
       ]);
@@ -764,7 +765,8 @@ describe("T218 — PDI (e2e)", () => {
       expect(pdi.titulo).toBe("Integração no novo cargo");
       expect(pdi.foco).toBe("novo_no_cargo");
       expect(pdi.cadencia).toBe("mensal");
-      expect(pdi.fim).toBe("2027-02-28");
+      // O fim é o mesmo dia 3 meses depois (P1-02).
+      expect(pdi.fim).toBe("2027-03-01");
       expect(pdi.modeloOrigem).toEqual({
         id: ID_MODELO_INTEGRACAO,
         nome: "Integração em novo cargo",
@@ -1134,7 +1136,9 @@ describe("T218 — PDI (e2e)", () => {
         motivo: "Licença",
         retomadaPrevista: somarDias(HOJE, 10),
       });
-      // Pausado: conversas e entregáveis param.
+      // Pausado: entregáveis param; registrar conversa continua (P1-08).
+      expect(pausado.body.acoes).toContain("conversar");
+      expect(pausado.body.acoes).not.toContain("conduzir");
       const e = pontos(pausado.body)[0]!.entregaveis[0]!;
       const parado = await post(
         `/v1/pdis/${pdi.id}/entregaveis/${e.id}/concluir`,
@@ -1143,9 +1147,15 @@ describe("T218 — PDI (e2e)", () => {
         .send()
         .expect(409);
       expect(parado.body.codigo).toBe("pdi_estado_nao_permite");
-      await post(`/v1/pdis/${pdi.id}/conversas`, rhA)
+      const conversou = await post(`/v1/pdis/${pdi.id}/conversas`, rhA)
         .send({ realizadaEm: HOJE, modo: "livre", texto: "x" })
-        .expect(409);
+        .expect(201);
+      expect(conversou.body.estado).toBe("pausado");
+      expect(
+        conversou.body.conversas.some(
+          (c: { situacao: string }) => c.situacao === "realizada",
+        ),
+      ).toBe(true);
       await post(`/v1/pdis/${pdi.id}/arquivar`, rhA).send().expect(409);
       const retomado = await post(`/v1/pdis/${pdi.id}/retomar`, rhA)
         .send()
@@ -1260,6 +1270,7 @@ describe("T218 — PDI (e2e)", () => {
       expect(pontos(ajuste.body)[0]!.entregaveis[0]).toMatchObject({
         estado: "pendente",
         comentarios: 1,
+        ajustePedidoEm: expect.any(String),
       });
       const coms = await get(
         `/v1/pdis/${pdi.id}/entregaveis/${e1.id}/comentarios`,
@@ -1502,8 +1513,9 @@ describe("T218 — PDI (e2e)", () => {
         "/v1/pdis/agenda-previa?primeiraConversa=2027-03-01&fim=2027-05-31&cadencia=mensal",
         rhA,
       ).expect(200);
+      // 01/05/2027 (sábado e feriado) recua para sexta 30/04 (P1-02).
       expect(r.body).toEqual({
-        datas: ["2027-03-01", "2027-04-01", "2027-05-03"],
+        datas: ["2027-03-01", "2027-04-01", "2027-04-30"],
         total: 3,
       });
       await prisma.escalaFeriadoLocal.create({
@@ -1526,8 +1538,8 @@ describe("T218 — PDI (e2e)", () => {
       ).expect(200);
       expect(com.body.datas).toEqual([
         "2027-03-01",
-        "2027-04-02",
-        "2027-05-03",
+        "2027-03-31",
+        "2027-04-30",
       ]);
       const errado = await get(
         "/v1/pdis/agenda-previa?primeiraConversa=2027-03-01&fim=2027-02-01&cadencia=mensal",
@@ -1720,7 +1732,6 @@ describe("T218 — PDI (e2e)", () => {
             { pontoId: p2!.id, resultado: "parcial" },
           ],
           aprendizados: "Aprendi a priorizar.",
-          criarProximo: true,
         })
         .expect(200);
       expect(r.body.estado).toBe("concluido");
@@ -1733,16 +1744,34 @@ describe("T218 — PDI (e2e)", () => {
       });
       expect(r.body.conclusao.aprendizados).toBe("Aprendi a priorizar.");
       expect(r.body.acoes).toEqual(["arquivar"]);
-      expect(r.body.proximoPdiCriadoId).toEqual(expect.any(String));
-      expect(r.body.proximoPdiId).toBe(r.body.proximoPdiCriadoId);
-      const proximo = (
-        await get(`/v1/pdis/${r.body.proximoPdiCriadoId}`, rhA).expect(200)
-      ).body;
+      // Concluir não grava rascunho nenhum: o próximo só nasce no assistente.
+      expect(r.body.proximoPdiId).toBeNull();
+      const antes = await get(`/v1/colaboradores/${p.id}/pdis`, rhA).expect(
+        200,
+      );
+      expect(antes.body.historico).toHaveLength(1);
+      // O critério extra (criar já na conclusão) é recusado na forma.
+      const p3 = await admitir(rhA, empresaA);
+      const outro = await pdiAtivo(p3);
+      await post(`/v1/pdis/${outro.id}/concluir`, rhA)
+        .send({
+          resultados: pontos(outro).map((x) => ({
+            pontoId: x.id,
+            resultado: "atingido",
+          })),
+          criarProximo: true,
+        })
+        .expect(400);
+      // Ao avançar a etapa 1, o rascunho nasce com os não atingidos.
+      const proximo = await criarPdi(p.id, {
+        pdiAnteriorId: pdi.id,
+        titulo: `${pdi.titulo} · 2ª etapa`,
+      });
       expect(proximo).toMatchObject({
         estado: "rascunho",
         pdiAnteriorId: pdi.id,
-        titulo: pdi.titulo,
-        inicio: null,
+        titulo: `${pdi.titulo} · 2ª etapa`,
+        foco: pdi.foco,
       });
       expect(pontos(proximo).map((x) => x.titulo)).toEqual([
         "Inglês para reuniões",
@@ -1756,6 +1785,28 @@ describe("T218 — PDI (e2e)", () => {
       expect(
         proximo.categorias.find((c: { nome: string }) => c.nome === "Idiomas"),
       ).toBeDefined();
+      const depois = (await get(`/v1/pdis/${pdi.id}`, rhA).expect(200)).body;
+      expect(depois.proximoPdiId).toBe(proximo.id);
+      const eventos = (await get(`/v1/pdis/${pdi.id}/eventos`, rhA).expect(200))
+        .body as { tipo: string; alvoId: string | null }[];
+      expect(eventos.find((e) => e.tipo === "proximo_pdi_criado")?.alvoId).toBe(
+        proximo.id,
+      );
+      // Anterior de outra pessoa, ou ainda não concluído: indisponível.
+      const deOutra = await post("/v1/pdis", rhA)
+        .send({ colaboradorId: p3.id, pdiAnteriorId: pdi.id })
+        .expect(422);
+      expect(deOutra.body.erros).toEqual([
+        { campo: "pdiAnteriorId", motivo: "indisponivel" },
+      ]);
+      const p4 = await admitir(rhA, empresaA);
+      const vigente = await pdiAtivo(p4);
+      const cedo = await post("/v1/pdis", rhA)
+        .send({ colaboradorId: p4.id, pdiAnteriorId: vigente.id })
+        .expect(422);
+      expect(cedo.body.erros).toEqual([
+        { campo: "pdiAnteriorId", motivo: "indisponivel" },
+      ]);
       // Concluído é só leitura.
       await put(`/v1/pdis/${pdi.id}/plano`, rhA)
         .send(planoBasico())
@@ -1949,6 +2000,7 @@ describe("T218 — PDI (e2e)", () => {
         "editar_dados",
         "editar_plano",
         "conduzir",
+        "conversar",
         "comentar",
         "anexar",
       ]);
@@ -2084,7 +2136,7 @@ describe("T218 — PDI (e2e)", () => {
         modeloId: criado.id,
         inicio: "2027-01-10",
       });
-      expect(pdi.fim).toBe("2027-03-09");
+      expect(pdi.fim).toBe("2027-03-10");
       expect(pontos(pdi)[0]).toMatchObject({ titulo: "Carteira" });
       const usado = (await get(`/v1/pdi-modelos/${criado.id}`, rhA).expect(200))
         .body;
@@ -2336,13 +2388,12 @@ describe("T218 — PDI (e2e)", () => {
             pontoId: x.id,
             resultado: "atingido",
           })),
-          criarProximo: true,
         })
         .expect(200);
-      const proximo = (
-        await get(`/v1/pdis/${r.body.proximoPdiCriadoId}`, rhA).expect(200)
-      ).body;
+      expect(r.body.estado).toBe("concluido");
+      const proximo = await criarPdi(p.id, { pdiAnteriorId: pdi.id });
       expect(pontos(proximo)).toEqual([]);
+      expect(proximo.titulo).toBe(`${pdi.titulo} · 2ª etapa`);
     });
 
     it("arquivado sai da lista padrão e aparece em estado=arquivado", async () => {

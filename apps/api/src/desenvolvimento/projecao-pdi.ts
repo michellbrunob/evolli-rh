@@ -66,6 +66,8 @@ export interface EntregavelCarregado {
   concluidoEm: Date | null;
   concluidoPorId: string | null;
   _count?: { comentarios: number };
+  /** O último pedido de ajuste (só o instante). */
+  comentarios?: { criadoEm: Date }[];
 }
 
 export interface AnexoCarregado {
@@ -497,6 +499,7 @@ const ACOES_DE_EDICAO: readonly AcaoPdi[] = [
 ];
 const ACOES_DE_CONDUCAO: readonly AcaoPdi[] = [
   "conduzir",
+  "conversar",
   "comentar",
   "anexar",
 ];
@@ -556,6 +559,11 @@ export function detalharPdi(pdi: PdiCarregado, o: OpcoesDoDetalhe) {
         concluidoEm: ISO(e.concluidoEm),
         concluidoPor: nome(e.concluidoPorId),
         comentarios: e._count?.comentarios ?? 0,
+        // P1-14: "Ajuste pedido em dd/mm" enquanto o entregável espera.
+        ajustePedidoEm:
+          e.estado === "pendente"
+            ? ISO(e.comentarios?.[0]?.criadoEm ?? null)
+            : null,
       })),
       anexos: pdi.anexos
         .filter((a) => a.pontoId === p.id)

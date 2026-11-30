@@ -214,7 +214,7 @@ export class PdisController {
   @RequirePermission("pdi", "alter")
   @Header("Cache-Control", "no-store")
   @ApiOperation({
-    summary: "Conclui: resultado por ponto, aprendizados e o próximo PDI",
+    summary: "Conclui: resultado por ponto e aprendizados",
   })
   concluir(
     @Param("pdiId", ParseUUIDPipe) id: string,

@@ -53,6 +53,8 @@ import {
   lembretesDaConversa,
   pendenciasParaAtivar,
   planoDoProximoPdi,
+  tituloDoProximoPdi,
+  fimPelaDuracao,
   prazoRelativo,
   proximoEstadoDoEntregavel,
   type AcaoEntregavel,
@@ -102,6 +104,12 @@ export const INCLUIR_PDI = {
       concluidoEm: true,
       concluidoPorId: true,
       _count: { select: { comentarios: true } },
+      comentarios: {
+        where: { pedidoAjuste: true },
+        orderBy: { criadoEm: "desc" },
+        take: 1,
+        select: { criadoEm: true },
+      },
     },
   },
   anexos: {
@@ -470,7 +478,11 @@ export class PdiService {
   // Criar
 
   async criar(
-    dto: Record<string, unknown> & { colaboradorId: string; modeloId?: string },
+    dto: Record<string, unknown> & {
+      colaboradorId: string;
+      modeloId?: string;
+      pdiAnteriorId?: string;
+    },
     ctx: PessoasAuditContext,
   ): Promise<PdiDetalhe> {
     const acesso = await this.acessos.acesso(ctx);
@@ -504,8 +516,52 @@ export class PdiService {
           dados.cadencia ??= modelo.cadencia;
           if (dados.inicio instanceof Date && dados.fim === undefined) {
             dados.fim = dataDoDia(
-              prazoRelativo(diaDe(dados.inicio), modelo.duracaoMeses),
+              fimPelaDuracao(diaDe(dados.inicio), modelo.duracaoMeses),
             );
+          }
+        }
+      }
+      // Próximo PDI (P1-11): nasce só agora, ao avançar a etapa 1, com os
+      // pontos parciais e não atingidos do anterior (concluído, da pessoa).
+      let anterior: { id: string; titulo: string | null } | null = null;
+      if (dto.pdiAnteriorId) {
+        const a = await tx.pdi.findFirst({
+          where: {
+            id: dto.pdiAnteriorId,
+            empresaId,
+            colaboradorId: dto.colaboradorId,
+            estado: "concluido",
+          },
+          include: INCLUIR_PDI,
+        });
+        if (!a) erros.push(erro("pdiAnteriorId", "indisponivel"));
+        else {
+          anterior = { id: a.id, titulo: a.titulo };
+          const catPorId = new Map(a.categorias.map((c) => [c.id, c]));
+          if (!dto.modeloId) {
+            plano = planoDoProximoPdi(
+              a.pontos.map((p) => ({
+                categoriaChave: catPorId.get(p.categoriaId)?.chave ?? null,
+                categoriaNome: catPorId.get(p.categoriaId)?.nome ?? "",
+                titulo: p.titulo,
+                descricao: p.descricao,
+                resultado: p.resultado ?? "nao_atingido",
+                entregaveis: a.entregaveis
+                  .filter((e) => e.pontoId === p.id)
+                  .map((e) => ({ titulo: e.titulo, estado: e.estado })),
+              })),
+            );
+          }
+          dados.titulo ??= tituloDoProximoPdi(a.titulo);
+          dados.foco ??= a.foco;
+          dados.cargoAlvoId ??= a.cargoAlvoId;
+          dados.cadencia ??= a.cadencia;
+          if (dados.gestorResponsavelId === undefined)
+            dados.gestorResponsavelId = a.gestorResponsavelId;
+          if (dados.lembreteGestor === undefined) {
+            dados.lembreteGestor = a.lembreteGestor;
+            dados.lembreteColaborador = a.lembreteColaborador;
+            dados.lembreteRh = a.lembreteRh;
           }
         }
       }
@@ -539,6 +595,7 @@ export class PdiService {
           criadoPorId: ctx.actor.id,
           modeloOrigemId: origem?.id ?? null,
           modeloOrigemNome: origem?.nome ?? null,
+          pdiAnteriorId: anterior?.id ?? null,
         },
         select: { id: true, empresaId: true, inicio: true },
       });
@@ -559,9 +616,20 @@ export class PdiService {
           grupo: "pdi",
           para: "rascunho",
           texto: origem ? origem.nome : null,
+          ...(anterior
+            ? { alvoId: anterior.id, alvoTitulo: anterior.titulo }
+            : {}),
         },
         ctx.actor.id,
       );
+      if (anterior) {
+        await this.registrarEvento(
+          tx,
+          { id: anterior.id, empresaId },
+          { tipo: "proximo_pdi_criado", grupo: "pdi", alvoId: criado.id },
+          ctx.actor.id,
+        );
+      }
       await this.auditar(
         tx,
         ctx,
@@ -992,6 +1060,7 @@ export class PdiService {
       select: {
         id: true,
         empresaId: true,
+        inicio: true,
         primeiraConversa: true,
         fim: true,
         cadencia: true,
@@ -1011,6 +1080,7 @@ export class PdiService {
       const limite = ultima?.realizadaEm ? diaDe(ultima.realizadaEm) : null;
       const feriados = await feriadosLocais(tx, pdi.empresaId, primeira, fim);
       const datas = datasDasConversas({
+        inicio: pdi.inicio ? diaDe(pdi.inicio) : null,
         primeira,
         fim,
         cadencia: pdi.cadencia,
@@ -1066,6 +1136,7 @@ export class PdiService {
   /** Datas das conversas pela cadência (prévia do assistente, etapa 3). */
   async agendaPrevia(
     q: {
+      inicio?: string;
       primeiraConversa: string;
       fim: string;
       cadencia: "quinzenal" | "mensal" | "bimestral";
@@ -1077,6 +1148,8 @@ export class PdiService {
     if (!diaValido(q.primeiraConversa))
       erros.push(erro("primeiraConversa", "invalido"));
     if (!diaValido(q.fim)) erros.push(erro("fim", "invalido"));
+    if (q.inicio !== undefined && !diaValido(q.inicio))
+      erros.push(erro("inicio", "invalido"));
     if (erros.length === 0 && q.fim < q.primeiraConversa)
       erros.push(erro("fim", "fim_antes_do_inicio"));
     if (erros.length > 0) recusar(erros);
@@ -1087,6 +1160,7 @@ export class PdiService {
       q.fim,
     );
     const datas = datasDasConversas({
+      inicio: q.inicio ?? null,
       primeira: q.primeiraConversa,
       fim: q.fim,
       cadencia: q.cadencia,
@@ -1271,8 +1345,8 @@ export class PdiService {
   /**
    * Concluir: um resultado para cada ponto (atingido, parcial ou não
    * atingido), aprendizados opcionais; entregáveis em aberto ficam como não
-   * entregues. Com `criarProximo`, nasce o rascunho do próximo PDI com os
-   * pontos parciais e não atingidos (só os entregáveis que faltaram).
+   * entregues. O próximo PDI não nasce aqui: o assistente o cria ao avançar
+   * a etapa 1 (`POST /pdis` com `pdiAnteriorId`), sem rascunho órfão.
    */
   async concluir(
     id: string,
@@ -1282,12 +1356,11 @@ export class PdiService {
         resultado: "atingido" | "parcial" | "nao_atingido";
       }[];
       aprendizados?: unknown;
-      criarProximo?: boolean;
     },
     ctx: PessoasAuditContext,
-  ): Promise<PdiDetalhe & { proximoPdiCriadoId: string | null }> {
+  ): Promise<PdiDetalhe> {
     const acesso = await this.acessos.acesso(ctx);
-    const proximoId = await this.prisma.$transaction(async (tx) => {
+    await this.prisma.$transaction(async (tx) => {
       const pdi = await this.pdiVisivel(tx, id, acesso, ctx, true);
       await this.garantirAcao(tx, pdi, "concluir");
       const erros: ErroDeCampo[] = [];
@@ -1353,66 +1426,8 @@ export class PdiService {
         pdi.id,
         pdi.empresaId,
       );
-      if (!dto.criarProximo) return null;
-      const catPorId = new Map(pdi.categorias.map((c) => [c.id, c]));
-      const plano = planoDoProximoPdi(
-        pdi.pontos.map((p) => ({
-          categoriaChave: catPorId.get(p.categoriaId)?.chave ?? null,
-          categoriaNome: catPorId.get(p.categoriaId)?.nome ?? "",
-          titulo: p.titulo,
-          descricao: p.descricao,
-          resultado: porPonto.get(p.id)!,
-          entregaveis: pdi.entregaveis
-            .filter((e) => e.pontoId === p.id)
-            .map((e) => ({ titulo: e.titulo, estado: e.estado })),
-        })),
-      );
-      const novo = await tx.pdi.create({
-        data: {
-          empresaId: pdi.empresaId,
-          colaboradorId: pdi.colaboradorId,
-          gestorResponsavelId: pdi.gestorResponsavelId,
-          titulo: pdi.titulo,
-          foco: pdi.foco,
-          cargoAlvoId: pdi.cargoAlvoId,
-          cadencia: pdi.cadencia,
-          lembreteGestor: pdi.lembreteGestor,
-          lembreteColaborador: pdi.lembreteColaborador,
-          lembreteRh: pdi.lembreteRh,
-          pdiAnteriorId: pdi.id,
-          criadoPorId: ctx.actor.id,
-        },
-        select: { id: true, empresaId: true },
-      });
-      await this.aplicarPlano(tx, novo, null, plano, null, ctx, false);
-      await this.registrarEvento(
-        tx,
-        novo,
-        {
-          tipo: "pdi_criado",
-          grupo: "pdi",
-          para: "rascunho",
-          alvoId: pdi.id,
-          alvoTitulo: pdi.titulo,
-        },
-        ctx.actor.id,
-      );
-      await this.registrarEvento(
-        tx,
-        pdi,
-        { tipo: "proximo_pdi_criado", grupo: "pdi", alvoId: novo.id },
-        ctx.actor.id,
-      );
-      await this.auditar(
-        tx,
-        ctx,
-        "desenvolvimento_pdi_criado",
-        novo.id,
-        pdi.empresaId,
-      );
-      return novo.id;
     });
-    return { ...(await this.detalhe(id, ctx)), proximoPdiCriadoId: proximoId };
+    return this.detalhe(id, ctx);
   }
 
   async cancelar(
@@ -1868,7 +1883,7 @@ export class PdiService {
     const acesso = await this.acessos.acesso(ctx);
     await this.prisma.$transaction(async (tx) => {
       const pdi = await this.pdiVisivel(tx, id, acesso, ctx, true);
-      await this.garantirAcao(tx, pdi, "conduzir");
+      await this.garantirAcao(tx, pdi, "conversar");
       let alvo: LinhaPdi["conversas"][number] | undefined;
       if (dto.conversaId) {
         alvo = pdi.conversas.find((c) => c.id === dto.conversaId);
@@ -1930,7 +1945,7 @@ export class PdiService {
     const acesso = await this.acessos.acesso(ctx);
     await this.prisma.$transaction(async (tx) => {
       const pdi = await this.pdiVisivel(tx, id, acesso, ctx, true);
-      await this.garantirAcao(tx, pdi, "conduzir");
+      await this.garantirAcao(tx, pdi, "conversar");
       if (!diaValido(data)) recusar([erro("data", "invalido")]);
       const nova = await tx.pdiConversa.create({
         data: {
@@ -1978,7 +1993,7 @@ export class PdiService {
       const pdi = await this.pdiVisivel(tx, id, acesso, ctx, true);
       const c = pdi.conversas.find((x) => x.id === conversaId);
       if (!c) throw new NotFoundException();
-      await this.garantirAcao(tx, pdi, "conduzir");
+      await this.garantirAcao(tx, pdi, "conversar");
       let dados: Prisma.PdiConversaUncheckedUpdateInput;
       if (!c.realizadaEm) {
         // Prevista: só a data muda.
@@ -2039,7 +2054,7 @@ export class PdiService {
       const pdi = await this.pdiVisivel(tx, id, acesso, ctx, true);
       const c = pdi.conversas.find((x) => x.id === conversaId);
       if (!c) throw new NotFoundException();
-      await this.garantirAcao(tx, pdi, "conduzir");
+      await this.garantirAcao(tx, pdi, "conversar");
       if (c.realizadaEm)
         throw new ConflitoDoPdiException("pdi_estado_nao_permite");
       await tx.pdiConversa.delete({ where: { id: c.id } });

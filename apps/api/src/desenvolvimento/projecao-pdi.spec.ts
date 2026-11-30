@@ -145,6 +145,11 @@ function ent(
       estado === "concluido" ? new Date("2026-12-03T10:00:00Z") : null,
     concluidoPorId: estado === "concluido" ? "u-rh" : null,
     _count: { comentarios: id === "e2" ? 2 : 0 },
+    // e2 e e4 já tiveram ajuste pedido; e4 está para conferir de novo.
+    comentarios:
+      id === "e2" || id === "e4"
+        ? [{ criadoEm: new Date("2026-12-04T13:00:00Z") }]
+        : [],
   };
 }
 
@@ -271,6 +276,23 @@ describe("T218 — projeção do PDI", () => {
     ]);
   });
 
+  it("ajuste pedido: a data aparece só no entregável pendente (P1-14)", () => {
+    const det = detalharPdi(pdiBase(), {
+      hoje: HOJE,
+      permissoes: TUDO,
+      somenteLeitura: false,
+      nomes,
+    });
+    const todos = det.categorias.flatMap((c) =>
+      c.pontos.flatMap((p) => p.entregaveis),
+    );
+    const por = (id: string) => todos.find((e) => e.id === id)!;
+    expect(por("e2").ajustePedidoEm).toBe("2026-12-04T13:00:00.000Z");
+    expect(por("e4").ajustePedidoEm).toBeNull();
+    expect(por("e1").ajustePedidoEm).toBeNull();
+    expect(por("e5").ajustePedidoEm).toBeNull();
+  });
+
   it("detalhe: nota privada só com permissão; próxima entrega; anexos", () => {
     const comNota = detalharPdi(pdiBase(), {
       hoje: HOJE,
@@ -364,12 +386,16 @@ describe("T218 — projeção do PDI", () => {
       "editar_dados",
       "editar_plano",
       "conduzir",
+      "conversar",
       "comentar",
       "anexar",
     ]);
     expect(
       acoesDoAtor("em_andamento", false, { ...TUDO, editar: false }, false),
-    ).toEqual(["conduzir", "comentar", "anexar"]);
+    ).toEqual(["conduzir", "conversar", "comentar", "anexar"]);
+    expect(
+      acoesDoAtor("pausado", false, { ...TUDO, editar: false }, false),
+    ).toEqual(["conversar", "comentar", "anexar"]);
     expect(acoesDoAtor("em_andamento", false, TUDO, true)).toEqual([]);
     expect(acoesDoAtor("rascunho", false, TUDO, true)).toEqual(["excluir"]);
     expect(acoesDoAtor("cancelado", false, TUDO, true)).toEqual(["arquivar"]);
@@ -403,13 +429,14 @@ describe("T218 — projeção do PDI", () => {
       expect(res.prazo).toEqual({ data: "2026-12-10", vencido: false });
     });
 
-    it("pausado: sem conduzir, mas comenta e anexa", () => {
+    it("pausado: sem conduzir, mas conversa, comenta e anexa", () => {
       expect(acoesDoAtor("pausado", false, TUDO, false)).toEqual([
         "retomar",
         "concluir",
         "cancelar",
         "editar_dados",
         "editar_plano",
+        "conversar",
         "comentar",
         "anexar",
       ]);

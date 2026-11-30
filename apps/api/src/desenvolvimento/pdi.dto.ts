@@ -124,6 +124,15 @@ export class CriarPdiDto extends DadosPdiDto {
   @IsUUID()
   modeloId?: string;
 
+  /**
+   * Próximo PDI: o anterior (concluído, da mesma pessoa). O plano nasce com
+   * os pontos parciais e não atingidos; título, foco, cargo, gestor,
+   * cadência e lembretes vêm dele quando não enviados.
+   */
+  @IsOptional()
+  @IsUUID()
+  pdiAnteriorId?: string;
+
   /** Plano inicial (o mesmo formato de `PUT /plano`); ignora o do modelo. */
   @IsOptional()
   @IsObject()
@@ -169,11 +178,6 @@ export class ConcluirDto {
   @IsOptional()
   @Allow()
   aprendizados?: unknown;
-
-  /** Cria o próximo PDI (rascunho) com os pontos não atingidos. */
-  @IsOptional()
-  @IsBoolean()
-  criarProximo?: boolean;
 }
 
 export class DuplicarPdiDto {
@@ -383,6 +387,10 @@ export class ListarPdisQueryDto {
 }
 
 export class AgendaPreviaQueryDto {
+  @IsOptional()
+  @Matches(DIA)
+  inicio?: string;
+
   @Matches(DIA)
   primeiraConversa!: string;
 

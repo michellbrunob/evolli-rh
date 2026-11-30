@@ -11,6 +11,7 @@ import {
   dividirIgualmente,
   dividirPesos,
   duracaoEmMeses,
+  fimPelaDuracao,
   idsDesconhecidos,
   lembretesDaConversa,
   linkValido,
@@ -18,6 +19,7 @@ import {
   mesDoPdi,
   pendenciasParaAtivar,
   planoDoProximoPdi,
+  tituloDoProximoPdi,
   prazoRelativo,
   progressoDoPonto,
   proximoEstadoDoEntregavel,
@@ -134,25 +136,39 @@ describe("T218 — regras do PDI", () => {
   });
 
   describe("período", () => {
-    it("duração em meses (para cima)", () => {
-      expect(duracaoEmMeses("2026-12-01", "2027-02-28")).toBe(3);
-      expect(duracaoEmMeses("2026-12-01", "2027-05-31")).toBe(6);
+    it("fim pela duração: o mesmo dia N meses depois (fim de mês ajustado)", () => {
+      expect(fimPelaDuracao("2026-11-30", 3)).toBe("2027-02-28");
+      expect(fimPelaDuracao("2026-11-10", 3)).toBe("2027-02-10");
+      expect(fimPelaDuracao("2026-01-31", 1)).toBe("2026-02-28");
+      expect(fimPelaDuracao("2027-12-31", 2)).toBe("2028-02-29");
+      expect(fimPelaDuracao("2026-01-01", 12)).toBe("2027-01-01");
+    });
+
+    it("duração em meses (para cima), coerente com o fim pela duração", () => {
+      expect(duracaoEmMeses("2026-11-30", "2027-02-28")).toBe(3);
+      expect(duracaoEmMeses("2026-12-01", "2027-03-01")).toBe(3);
+      expect(duracaoEmMeses("2026-12-01", "2027-06-01")).toBe(6);
+      expect(duracaoEmMeses("2026-12-01", "2027-03-02")).toBe(4);
       expect(duracaoEmMeses("2026-12-01", "2027-01-14")).toBe(2);
       expect(duracaoEmMeses("2026-12-01", "2026-12-10")).toBe(1);
+      for (const m of [1, 3, 6, 9, 12, 24])
+        expect(
+          duracaoEmMeses("2026-11-30", fimPelaDuracao("2026-11-30", m)),
+        ).toBe(m);
     });
 
     it("mês atual do PDI", () => {
-      expect(mesDoPdi("2026-12-01", "2027-02-28", "2026-11-30")).toEqual({
+      expect(mesDoPdi("2026-12-01", "2027-03-01", "2026-11-30")).toEqual({
         mesAtual: 0,
         meses: 3,
       });
-      expect(mesDoPdi("2026-12-01", "2027-02-28", "2026-12-01").mesAtual).toBe(
+      expect(mesDoPdi("2026-12-01", "2027-03-01", "2026-12-01").mesAtual).toBe(
         1,
       );
-      expect(mesDoPdi("2026-12-01", "2027-02-28", "2027-01-01").mesAtual).toBe(
+      expect(mesDoPdi("2026-12-01", "2027-03-01", "2027-01-01").mesAtual).toBe(
         2,
       );
-      expect(mesDoPdi("2026-12-01", "2027-02-28", "2027-06-01").mesAtual).toBe(
+      expect(mesDoPdi("2026-12-01", "2027-03-01", "2027-06-01").mesAtual).toBe(
         3,
       );
     });
@@ -165,51 +181,80 @@ describe("T218 — regras do PDI", () => {
   });
 
   describe("datas das conversas", () => {
-    it("mensal, em dia útil, até o fim", () => {
-      // 2027-01-01 é feriado; 2027-02-01 segunda; 2027-03-01 segunda.
+    it("PDI de 3 meses, mensal: 3 conversas e a última no fim", () => {
+      // 30/11/2026 → 28/02/2027 (domingo): a última recua para sexta 26/02.
       expect(
         datasDasConversas({
-          primeira: "2026-12-01",
+          inicio: "2026-11-30",
+          primeira: "2026-12-30",
           fim: "2027-02-28",
           cadencia: "mensal",
         }),
-      ).toEqual(["2026-12-01", "2027-01-04", "2027-02-01"]);
-    });
-
-    it("quinzenal e bimestral", () => {
+      ).toEqual(["2026-12-30", "2027-01-29", "2027-02-26"]);
+      // 01/12/2026 → 01/03/2027 (segunda): a última cai no próprio fim.
       expect(
         datasDasConversas({
-          primeira: "2026-12-02",
-          fim: "2026-12-31",
-          cadencia: "quinzenal",
+          primeira: "2027-01-01",
+          fim: "2027-03-01",
+          cadencia: "mensal",
         }),
-      ).toEqual(["2026-12-02", "2026-12-16", "2026-12-30"]);
+      ).toEqual(["2026-12-31", "2027-02-01", "2027-03-01"]);
+    });
+
+    it("PDI de 3 meses, quinzenal: 6 conversas", () => {
+      const datas = datasDasConversas({
+        inicio: "2026-11-30",
+        primeira: "2026-12-14",
+        fim: "2027-02-28",
+        cadencia: "quinzenal",
+      });
+      expect(datas).toHaveLength(6);
+      expect(datas[0]).toBe("2026-12-14");
+      // De 14 em 14 dias: a 6ª é 22/02 (segunda); 08/03 passa do fim.
+      expect(datas[5]).toBe("2027-02-22");
+    });
+
+    it("bimestral", () => {
       expect(
         datasDasConversas({
           primeira: "2026-12-01",
-          fim: "2027-05-31",
+          fim: "2027-06-01",
           cadencia: "bimestral",
         }),
-      ).toEqual(["2026-12-01", "2027-02-01", "2027-04-01"]);
+      ).toEqual(["2026-12-01", "2027-02-01", "2027-04-01", "2027-06-01"]);
     });
 
-    it("feriado local empurra; passou do fim, volta para o útil anterior", () => {
-      expect(
-        datasDasConversas({
-          primeira: "2026-12-01",
-          fim: "2026-12-31",
-          cadencia: "quinzenal",
-          feriados: new Set(["2026-12-15"]),
-        }),
-      ).toEqual(["2026-12-01", "2026-12-16", "2026-12-29"]);
-      // 1ª no sábado com fim no domingo seguinte: volta para sexta.
+    it("fim de semana e feriado recuam para o dia útil anterior", () => {
+      // 05/12/2026 é sábado → sexta 04/12; 19/12 (sábado) e 18/12 (feriado
+      // local) → quinta 17/12. Feriado na terça 15/12 → segunda 14/12.
       expect(
         datasDasConversas({
           primeira: "2026-12-05",
-          fim: "2026-12-06",
+          fim: "2026-12-31",
+          cadencia: "quinzenal",
+          feriados: new Set(["2026-12-19", "2026-12-18"]),
+        }),
+      ).toEqual(["2026-12-04", "2026-12-17"]);
+      expect(
+        datasDasConversas({
+          primeira: "2026-12-15",
+          fim: "2026-12-31",
+          cadencia: "mensal",
+          feriados: new Set(["2026-12-15"]),
+        }),
+      ).toEqual(["2026-12-14"]);
+    });
+
+    it("não recua para antes do início nem repete datas", () => {
+      // Início no sábado com a 1ª no mesmo dia: avança para segunda.
+      expect(
+        datasDasConversas({
+          inicio: "2026-12-05",
+          primeira: "2026-12-05",
+          fim: "2026-12-20",
           cadencia: "mensal",
         }),
-      ).toEqual(["2026-12-04"]);
+      ).toEqual(["2026-12-07"]);
       expect(
         datasDasConversas({
           primeira: "2027-01-10",
@@ -217,6 +262,27 @@ describe("T218 — regras do PDI", () => {
           cadencia: "mensal",
         }),
       ).toEqual([]);
+    });
+  });
+
+  describe("título do próximo PDI", () => {
+    it("acrescenta a 2ª etapa e incrementa a que já existe", () => {
+      expect(tituloDoProximoPdi("Inglês para reuniões")).toBe(
+        "Inglês para reuniões · 2ª etapa",
+      );
+      expect(tituloDoProximoPdi("Inglês · 2ª etapa")).toBe("Inglês · 3ª etapa");
+      expect(tituloDoProximoPdi("Inglês · 9ª etapa")).toBe(
+        "Inglês · 10ª etapa",
+      );
+    });
+
+    it("respeita o limite do título e trata vazio", () => {
+      const longo = "x".repeat(120);
+      const r = tituloDoProximoPdi(longo);
+      expect(r.length).toBeLessThanOrEqual(120);
+      expect(r.endsWith(" · 2ª etapa")).toBe(true);
+      expect(tituloDoProximoPdi(null)).toBe("PDI · 2ª etapa");
+      expect(tituloDoProximoPdi("  ")).toBe("PDI · 2ª etapa");
     });
   });
 
@@ -805,6 +871,12 @@ describe("T218 — regras do PDI", () => {
       expect(acaoPermitida("pausado", false, "conduzir")).toBe(false);
       expect(acaoPermitida("rascunho", false, "conduzir")).toBe(false);
       expect(acaoPermitida("em_andamento", false, "conduzir")).toBe(true);
+      // Conversas continuam no pausado (P1-08); entregáveis, não.
+      expect(acaoPermitida("pausado", false, "conversar")).toBe(true);
+      expect(acaoPermitida("em_andamento", false, "conversar")).toBe(true);
+      expect(acaoPermitida("rascunho", false, "conversar")).toBe(false);
+      expect(acaoPermitida("concluido", false, "conversar")).toBe(false);
+      expect(acaoPermitida("pausado", true, "conversar")).toBe(false);
     });
 
     it("lembrete 'sem registro' só quando o RH foi escolhido", () => {
