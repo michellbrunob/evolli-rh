@@ -644,8 +644,9 @@ textarea.pdi-campo {
 
 /* ---- aba da ficha ----------------------------------------------------------- */
 
-.pdi-aba {
+.pdi-aba-ficha {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-lg);
 }
 
@@ -2909,6 +2910,12 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
 }
 
 @media (max-width: 640px) {
+  .pdi-atual .ficha-ref__cartao-cabeca {
+    flex-wrap: wrap;
+  }
+  .pdi-atual__abrir {
+    width: 100%;
+  }
   .pdi-comecar,
   .pdi-atual__corpo {
     padding-inline: var(--space-md);

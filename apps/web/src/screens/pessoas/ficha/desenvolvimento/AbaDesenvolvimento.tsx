@@ -127,7 +127,7 @@ export function AbaDesenvolvimento({
   const ativo = dados.colaborador.ativo;
 
   return (
-    <div className="pdi-aba">
+    <div className="pdi-aba-ficha">
       {dados.atual ? (
         <>
           <CartaoDoAtual pdi={dados.atual} hoje={hoje} navegar={navegar} />

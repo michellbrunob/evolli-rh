@@ -328,10 +328,37 @@ O shell trata tudo o que começa com `#/desenvolvimento` como o destino `desenvo
 | `#/desenvolvimento/pdis/:pdiId/rascunho` | assistente com o rascunho | W1 |
 | `#/desenvolvimento/pdis/:pdiId` | página do PDI | W1 |
 
-A frente W1 liga o assistente e a página do PDI nos dois ramos marcados de
-`DesenvolvimentoModulo.tsx` (hoje um aviso de "em preparação"). Da aba da ficha, "Do zero" e "Usar
-um modelo" levam a `#/desenvolvimento/pdis/novo?colaborador=:id` (com `&modelo=:id` quando vem da
-galeria) e o histórico abre `…/pdis/:pdiId` (ou `…/rascunho`).
+Os ramos da frente W1 em `DesenvolvimentoModulo.tsx` montam o assistente e a página do PDI (ver
+B.12). Da aba da ficha, "Do zero" leva a `#/desenvolvimento/pdis/novo?colaborador=:id` e "Usar um
+modelo" escolhe o modelo numa janela e leva a `…/pdis/novo?colaborador=:id&modelo=:id`; o histórico
+abre `…/pdis/:pdiId` (ou `…/rascunho`).
+
+#### B.12 Telas da frente W1 (aba da ficha, assistente e página do PDI)
+
+Código em `apps/web/src/screens/desenvolvimento/pdi/` e
+`apps/web/src/screens/pessoas/ficha/desenvolvimento/`; cliente `api/pdiClient.ts` (detalhe,
+transições, condução, anexos, linha do tempo), que reaproveita os tipos de `api/listaDePdisClient.ts`
+e `api/modelosDePdiClient.ts`; rótulos, categorias e pesos vêm de `regrasDeDesenvolvimento.ts`.
+
+- **Aba da ficha** (`AbaDesenvolvimento`, `GET /colaboradores/:id/pdis`): nunca teve (dois caminhos),
+  já teve (quando o último terminou + histórico), PDI atual (estado, alertas, foco → cargo, gestor,
+  modelo, período, conversas, anel de progresso, próxima conversa) com o resumo por categoria e o
+  histórico clicável. Sem `podeCriar` ou sem vínculo ativo: sem os caminhos (desligado lê o
+  histórico). 403/404: "sem acesso"; outro erro: "Tentar de novo".
+- **Assistente** (`AssistenteDoPdi`; props `colaboradorId`, `modeloId`, `rascunhoId` e os retornos
+  `onRascunhoCriado`, `onAbrirPdi`, `onVoltar`, `onCriarOutro`, `onVerLista`): a etapa 1 cria o
+  rascunho (`POST /pdis`, com `inicio` hoje; do zero também com 3 meses, mensal e a 1ª conversa um
+  mês depois; de modelo, a duração e a cadência dele) e o módulo troca a URL para `…/rascunho` sem
+  remontar; etapas 2 e 3 gravam ao avançar (`PUT /plano`, `PATCH`); a 3 consulta
+  `GET /pdis/agenda-previa` para as três cadências; a 4 ativa e mostra a tela de sucesso. Prazo é
+  obrigatório em todo ponto (a ativação exige) e data escolhida à mão desliga o prazo relativo.
+  Lembretes: caixas gravadas, interruptor desligado (D9). "Excluir rascunho" só com `excluir`.
+- **Página do PDI** (`PaginaDoPdi`; props `pdiId`, `onVoltar`, `onAbrirPdi`, `onAbrirRascunho`,
+  `onAbrirFicha`): cabeçalho, indicadores, abas Plano · Conversas · Arquivos · Histórico. Cada ação
+  aparece só com o item correspondente em `acoes` (duplicar com `permissoes.editar`; nota privada
+  com `permissoes.verNotaPrivada`; baixar anexo com `permissoes.baixarAnexos`).
+- Fora: o envio de e-mail (a tela de sucesso diz que os avisos chegam numa próxima etapa), o PDF e o
+  Portal (o estado "Para conferir" já é exibido e conferido).
 
 #### B.11 Fora desta frente
 
