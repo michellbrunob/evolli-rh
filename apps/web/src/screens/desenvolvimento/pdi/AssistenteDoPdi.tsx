@@ -1019,6 +1019,7 @@ export function AssistenteDoPdi({
   const abrirEscolhaDoGestor = () =>
     document.getElementById(`${base}-gestor`)?.click();
 
+  const semPontosNaEtapaDois = atual === 1 && totalDePontos(plano) === 0;
   const qtdPendencias =
     atual === 0 && mostrarErro(0)
       ? Object.keys(pendenciasUm).length
@@ -1719,6 +1720,8 @@ export function AssistenteDoPdi({
         rotuloDoProximo="Próxima etapa"
         ocupado={ocupado}
         rotuloDoFormulario="Novo PDI"
+        // P3-15: sem nenhum ponto, a etapa 2 não avança (e diz por quê).
+        principalDesabilitado={semPontosNaEtapaDois}
         resumoDoRodape={
           qtdPendencias > 0 ? (
             <span className="pdi-rodape-atencao" role="alert">
@@ -1726,6 +1729,10 @@ export function AssistenteDoPdi({
               {qtdPendencias === 1
                 ? "1 campo precisa de atenção"
                 : `${qtdPendencias} campos precisam de atenção`}
+            </span>
+          ) : semPontosNaEtapaDois ? (
+            <span className="pdi-rodape-dica" id={`${base}-dica-pontos`}>
+              Inclua pelo menos 1 ponto para seguir
             </span>
           ) : undefined
         }

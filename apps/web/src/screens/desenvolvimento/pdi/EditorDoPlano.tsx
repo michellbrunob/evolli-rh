@@ -87,10 +87,24 @@ export function EditorDoPlano({
   readonly somenteLeitura?: boolean;
 }) {
   // A primeira categoria com pontos fica aberta; sem nenhum, a primeira.
-  const [abertas, setAbertas] = useState<ReadonlySet<string>>(() => {
-    const primeira = plano.find((c) => c.pontos.length > 0) ?? plano[0];
+  const abertaInicial = (p: readonly CategoriaLocal[]) => {
+    const primeira = p.find((c) => c.pontos.length > 0) ?? p[0];
     return new Set(primeira ? [primeira.chave] : []);
-  });
+  };
+  const [abertas, setAbertas] = useState<ReadonlySet<string>>(() =>
+    abertaInicial(plano),
+  );
+  // P3-15: o plano trocado inteiro (o rascunho gravado devolve chaves
+  // novas) volta a abrir a primeira categoria.
+  const chavesAntes = useRef<ReadonlySet<string>>(
+    new Set(plano.map((c) => c.chave)),
+  );
+  useEffect(() => {
+    const chaves = new Set(plano.map((c) => c.chave));
+    const algumaFicou = [...chaves].some((k) => chavesAntes.current.has(k));
+    chavesAntes.current = chaves;
+    if (!algumaFicou) setAbertas(abertaInicial(plano));
+  }, [plano]);
   const [edicao, setEdicao] = useState<Edicao>(null);
   const [novaCategoria, setNovaCategoria] = useState<string | null>(null);
   const [erroCategoria, setErroCategoria] = useState<string | null>(null);

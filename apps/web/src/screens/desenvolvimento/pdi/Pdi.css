@@ -3529,3 +3529,9 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
   flex: none;
   margin-top: 2px;
 }
+
+/* P3-15: dica do rodapé quando a etapa ainda não pode avançar. */
+.pdi-rodape-dica {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}

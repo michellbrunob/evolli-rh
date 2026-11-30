@@ -520,12 +520,20 @@ describe("AssistenteDoPdi (T218)", () => {
       ),
     );
     await screen.findByRole("heading", { name: /Etapa 2 de 4: Competências$/ });
-    proxima();
+    // P3-15: a 1ª categoria já vem aberta; sem ponto, "Próxima etapa" fica
+    // desabilitada com a dica no rodapé.
+    const categorias = document.querySelectorAll<HTMLButtonElement>(
+      ".pdi-cat button[aria-expanded]",
+    );
+    expect(categorias[0]).toHaveAttribute("aria-expanded", "true");
+    expect(categorias[1]).toHaveAttribute("aria-expanded", "false");
     expect(
-      await screen.findByText(
-        "Inclua pelo menos um ponto em alguma categoria.",
-      ),
+      screen.getByRole("button", { name: /Próxima etapa/ }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText("Inclua pelo menos 1 ponto para seguir"),
     ).toBeInTheDocument();
+    proxima();
     expect(s.gravarPlano).not.toHaveBeenCalled();
   });
 
