@@ -3378,3 +3378,38 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
     overflow-wrap: anywhere;
   }
 }
+
+/* P2-12 — cartão-resumo nas janelas de concluir e de excluir rascunho; os
+   resultados de cada ponto em uma linha. */
+.pdi-resumo-janela {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: var(--borda-espessura) solid var(--divisor-cor);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+}
+.pdi-resumo-janela dt {
+  color: var(--color-ink-subtle);
+  font-size: var(--text-caption);
+}
+.pdi-resumo-janela dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+}
+@media (min-width: 720px) {
+  .pdi-resultados__item {
+    flex-wrap: nowrap;
+  }
+  .pdi-resultados__textos {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .pdi-resultados__item .pdi-segmentos {
+    flex: none;
+  }
+}

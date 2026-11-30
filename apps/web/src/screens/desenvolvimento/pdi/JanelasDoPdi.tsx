@@ -431,6 +431,30 @@ export function JanelaDeConcluir({
         </FormActions>
       }
     >
+      <dl
+        className="pdi-resumo-janela"
+        role="region"
+        aria-label="Resumo do PDI"
+      >
+        <div>
+          <dt>PDI</dt>
+          <dd>{pdi.titulo?.trim() || "PDI sem título"}</dd>
+        </div>
+        <div>
+          <dt>Plano</dt>
+          <dd>{plural(pontos.length, "ponto", "pontos")}</dd>
+        </div>
+        <div>
+          <dt>Entregas</dt>
+          <dd>
+            {`${pdi.entregaveis.concluidos} de ${plural(pdi.entregaveis.total, "entregável", "entregáveis")}`}
+          </dd>
+        </div>
+        <div>
+          <dt>Progresso</dt>
+          <dd>{`${pdi.progresso}%`}</dd>
+        </div>
+      </dl>
       <p className="pdi-ajuda">
         <IconeInformacao tamanho={13} /> Sugerimos o resultado pelo que foi
         entregue. Confira e troque o que precisar.

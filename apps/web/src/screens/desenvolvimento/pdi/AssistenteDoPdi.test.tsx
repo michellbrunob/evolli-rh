@@ -556,6 +556,10 @@ describe("AssistenteDoPdi (T218)", () => {
     const janela = await screen.findByRole("alertdialog", {
       name: "Excluir este rascunho?",
     });
+    // P2-12: o cartão-resumo do que será apagado.
+    expect(
+      within(janela).getByRole("region", { name: "Resumo do rascunho" }),
+    ).toHaveTextContent(/Evolução como Analista.*ponto/);
     await act(async () => {
       fireEvent.click(
         within(janela).getByRole("button", { name: "Excluir rascunho" }),

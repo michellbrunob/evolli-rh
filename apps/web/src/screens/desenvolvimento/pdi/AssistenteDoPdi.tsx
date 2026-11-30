@@ -1714,6 +1714,24 @@ export function AssistenteDoPdi({
           </FormActions>
         }
       >
+        <dl
+          className="pdi-resumo-janela"
+          role="region"
+          aria-label="Resumo do rascunho"
+        >
+          <div>
+            <dt>PDI</dt>
+            <dd>{dados.titulo.trim() || "PDI sem título"}</dd>
+          </div>
+          <div>
+            <dt>Pessoa</dt>
+            <dd>{nome || "—"}</dd>
+          </div>
+          <div>
+            <dt>Plano</dt>
+            <dd>{plural(totalDePontos(plano), "ponto", "pontos")}</dd>
+          </div>
+        </dl>
         <p className="pdi-ajuda">
           Só rascunhos podem ser excluídos. PDIs ativados são cancelados ou
           arquivados.

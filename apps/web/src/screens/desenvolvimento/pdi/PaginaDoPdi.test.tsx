@@ -895,6 +895,10 @@ describe("PaginaDoPdi — transições", () => {
     await abrirMenu("Mais ações");
     fireEvent.click(screen.getByRole("menuitem", { name: /Concluir PDI/ }));
     const janela = await screen.findByRole("dialog", { name: "Concluir PDI" });
+    // P2-12: o cartão-resumo no topo da janela.
+    expect(
+      within(janela).getByRole("region", { name: "Resumo do PDI" }),
+    ).toHaveTextContent(/2 pontos.*1 de 4 entregáveis/);
     fireEvent.click(
       within(janela).getByRole("button", { name: "Concluir PDI" }),
     );
