@@ -2128,6 +2128,14 @@ textarea.pdi-campo {
   display: grid;
   gap: var(--space-sm);
 }
+/* Corpo da categoria: o `hidden` da seta precisa vencer o `display`. */
+.pdi-cat-pagina__corpo {
+  display: grid;
+  gap: var(--space-sm);
+}
+.pdi-cat-pagina__corpo[hidden] {
+  display: none;
+}
 .pdi-cat-pagina__cabeca {
   display: flex;
   align-items: center;
@@ -2909,6 +2917,11 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
 }
 
 /* janelas */
+.pdi-janela-nota {
+  margin: 0 0 var(--space-sm);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
 .pdi-janela-campos {
   display: grid;
   gap: var(--space-md);

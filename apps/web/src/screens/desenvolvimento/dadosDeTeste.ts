@@ -276,6 +276,7 @@ export function servicoFalso(
     listarPdis: vi.fn(async () => lista()),
     duplicarPdi: vi.fn(async () => ({ id: "pdi-novo" })),
     arquivarPdi: vi.fn(async () => ({})),
+    pausarPdi: vi.fn(async () => ({})),
     excluirPdi: vi.fn(async () => undefined),
     exportarPdis: vi.fn(async () => ({
       pdis: [ITEM_ATIVO],

@@ -2,11 +2,14 @@
  * T212 — planilha `.xlsx` da importação de colaboradores, só no navegador.
  *
  * - **Modelo:** gerado aqui, a partir da MESMA definição de colunas do
- *   importador (`COLUNAS_DO_MODELO`), com as abas Colaboradores, Exemplos e
- *   Instruções. Nenhum binário versionado.
- * - **Leitura:** só a aba Colaboradores, com o cabeçalho exato do modelo; as
- *   linhas viram a mesma estrutura do CSV (`PlanilhaLida`) e seguem para a
- *   conferência de sempre (`conferirPlanilha`).
+ *   importador (`DEFINICAO_DAS_COLUNAS`). T220 — colunas em blocos (título,
+ *   aviso, blocos e títulos nas linhas 1 a 5; dados a partir da 6) e as abas
+ *   Instruções, Exemplos e Listas. Nenhum binário versionado.
+ * - **Leitura:** só a aba Colaboradores, com o cabeçalho exato do modelo
+ *   atual ou do anterior (T212/T215, cabeçalho técnico na linha 1); as linhas
+ *   viram a mesma estrutura do CSV (`PlanilhaLida`) e seguem para a
+ *   conferência de sempre (`conferirPlanilha`). As outras abas nunca são
+ *   lidas.
  *
  * Sem dependência nova (decisão X1 do dossiê da T212): um `.xlsx` é um ZIP
  * de XML. Para gerar, o ZIP é montado aqui, sem compressão, com CRC32 — o
@@ -16,10 +19,17 @@
  */
 import {
   COLUNAS_DO_MODELO,
+  COLUNAS_DO_MODELO_ANTERIOR,
+  DEFINICAO_DAS_COLUNAS,
   LIMITE_DE_LINHAS,
+  LINHAS_ANTES_DO_CABECALHO,
   LINHA_DE_EXEMPLO,
+  LISTAS_DO_MODELO,
   NOME_DA_LINHA_DE_EXEMPLO,
+  ROTULOS_DO_CABECALHO,
   TIPOS_ACEITOS,
+  ehCabecalhoDoModelo,
+  type BlocoDoModelo,
   type Coluna,
   type LinhaLida,
   type PlanilhaLida,
@@ -28,6 +38,12 @@ import {
 export const ABA_COLABORADORES = "Colaboradores";
 export const ABA_EXEMPLOS = "Exemplos";
 export const ABA_INSTRUCOES = "Instruções";
+/** T220 — os valores aceitos das listas fechadas (só consulta). */
+export const ABA_LISTAS = "Listas";
+/** T220 — a linha dos títulos das colunas no modelo atual. */
+export const LINHA_DO_CABECALHO = 5;
+/** T220 — a primeira linha de dados no modelo atual. */
+export const PRIMEIRA_LINHA_DE_DADOS = LINHA_DO_CABECALHO + 1;
 export const NOME_DO_MODELO_XLSX = "modelo-importacao-colaboradores.xlsx";
 export const TIPO_MIME_XLSX =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -77,6 +93,31 @@ export interface AbaXlsx {
   readonly titulo?: boolean;
   /** T216 — linhas (índice a partir de 0) com o estilo de cabeçalho. */
   readonly linhasDeCabecalho?: readonly number[];
+  /**
+   * T220 — painel congelado: as primeiras `linhas` (e `colunas`) ficam
+   * sempre visíveis. Substitui o congelamento da 1ª linha de `cabecalho`.
+   */
+  readonly congelar?: { readonly linhas: number; readonly colunas?: number };
+  /** T220 — células mescladas (ex.: "A1:AC1"). */
+  readonly mesclagens?: readonly string[];
+  /** T220 — listas de valores sugeridos (aviso, sem bloquear). */
+  readonly validacoes?: readonly ValidacaoXlsx[];
+  /** T220 — estilo por linha (índice a partir de 0). */
+  readonly estilosDeLinha?: Readonly<Record<number, EstiloDeLinhaXlsx>>;
+}
+
+/** T220 — estilos de linha do modelo em blocos. */
+export type EstiloDeLinhaXlsx =
+  "titulo" | "aviso" | "bloco" | "cabecalho" | "exemplo" | "secao";
+
+/** T220 — lista de valores numa faixa de células. */
+export interface ValidacaoXlsx {
+  /** Faixa, como "B6:B205". */
+  readonly faixa: string;
+  /** Origem da lista, como "Listas!$A$2:$A$10". */
+  readonly origem: string;
+  readonly titulo: string;
+  readonly mensagem: string;
 }
 
 export interface OpcoesDoXlsx {
@@ -391,18 +432,34 @@ function indiceDaColuna(referencia: string): number {
 // 3 texto quebrado (Instruções); 4 título das instruções (negrito);
 // 5 data (formato embutido 14); 6 data e hora (formato embutido 22);
 // 7 percentual (formato embutido 9, "0%"); 8 decimal com uma casa ("0.0").
+// T220 (só acrescentados, sem mudar os anteriores): 9 título do modelo
+// (negrito, maior); 10 aviso (itálico); 11 bloco (negrito, fundo, centro);
+// 12 linha de exemplo (texto, itálico, cinza); 13 título de seção (negrito,
+// fundo, quebra).
+const ESTILO_DA_LINHA: Readonly<Record<EstiloDeLinhaXlsx, number>> = {
+  titulo: 9,
+  aviso: 10,
+  bloco: 11,
+  cabecalho: 2,
+  exemplo: 12,
+  secao: 13,
+};
+
 const ESTILOS =
   CABECALHO_XML +
   `<styleSheet xmlns="${NS_MAIN}">` +
   '<numFmts count="1"><numFmt numFmtId="164" formatCode="0.0"/></numFmts>' +
-  '<fonts count="2"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font>' +
-  '<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font></fonts>' +
-  '<fills count="3"><fill><patternFill patternType="none"/></fill>' +
+  '<fonts count="4"><font><sz val="11"/><name val="Calibri"/><family val="2"/></font>' +
+  '<font><b/><sz val="11"/><name val="Calibri"/><family val="2"/></font>' +
+  '<font><b/><sz val="14"/><name val="Calibri"/><family val="2"/></font>' +
+  '<font><i/><sz val="11"/><color rgb="FF5F6B7A"/><name val="Calibri"/><family val="2"/></font></fonts>' +
+  '<fills count="4"><fill><patternFill patternType="none"/></fill>' +
   '<fill><patternFill patternType="gray125"/></fill>' +
-  '<fill><patternFill patternType="solid"><fgColor rgb="FFE8F0FB"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+  '<fill><patternFill patternType="solid"><fgColor rgb="FFE8F0FB"/><bgColor indexed="64"/></patternFill></fill>' +
+  '<fill><patternFill patternType="solid"><fgColor rgb="FFD3E1F5"/><bgColor indexed="64"/></patternFill></fill></fills>' +
   '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="9">' +
+  '<cellXfs count="14">' +
   '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
   '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
   '<xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>' +
@@ -412,6 +469,11 @@ const ESTILOS =
   '<xf numFmtId="22" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
   '<xf numFmtId="9" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
   '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+  '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+  '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+  '<xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
+  '<xf numFmtId="49" fontId="3" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>' +
+  '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>' +
   "</cellXfs>" +
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
   "</styleSheet>";
@@ -436,19 +498,24 @@ function folhaXml(
       : "";
   const visao =
     `<sheetViews><sheetView workbookViewId="0"${primeira ? ' tabSelected="1"' : ""}>` +
-    (aba.cabecalho
-      ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/>'
-      : "") +
+    (aba.congelar
+      ? painelCongelado(aba.congelar.linhas, aba.congelar.colunas ?? 0)
+      : aba.cabecalho
+        ? '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/>'
+        : "") +
     "</sheetView></sheetViews>";
   const linhas = aba.linhas
     .map((linha, i) => {
       const numero = i + 1;
+      const daLinha = aba.estilosDeLinha?.[i];
       const destaque =
-        (aba.cabecalho && i === 0) || aba.linhasDeCabecalho?.includes(i)
-          ? 2
-          : (aba.quebrarTexto || aba.titulo) && i === 0
-            ? 4
-            : estiloPadrao;
+        daLinha !== undefined
+          ? ESTILO_DA_LINHA[daLinha]
+          : (aba.cabecalho && i === 0) || aba.linhasDeCabecalho?.includes(i)
+            ? 2
+            : (aba.quebrarTexto || aba.titulo) && i === 0
+              ? 4
+              : estiloPadrao;
       const celulas = linha
         .map((celula, j) => {
           const ref = `${letras(j)}${numero}`;
@@ -478,7 +545,22 @@ function folhaXml(
     .join("");
   const validacao = aba.listaDeTipos
     ? `<dataValidations count="1"><dataValidation type="list" errorStyle="warning" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="Tipo de vínculo" error="Use um dos tipos da lista." promptTitle="Tipo de vínculo" prompt="Escolha um dos tipos aceitos." sqref="B2:B${LIMITE_DE_LINHAS + 1}"><formula1>"${TIPOS_ACEITOS.map(([codigo]) => codigo).join(",")}"</formula1></dataValidation></dataValidations>`
-    : "";
+    : aba.validacoes && aba.validacoes.length > 0
+      ? `<dataValidations count="${aba.validacoes.length}">` +
+        aba.validacoes
+          .map(
+            (v) =>
+              `<dataValidation type="list" errorStyle="warning" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="${escapar(v.titulo)}" error="Use um dos valores da aba ${ABA_LISTAS}." promptTitle="${escapar(v.titulo)}" prompt="${escapar(v.mensagem)}" sqref="${v.faixa}"><formula1>${escapar(v.origem)}</formula1></dataValidation>`,
+          )
+          .join("") +
+        "</dataValidations>"
+      : "";
+  const mesclagens =
+    aba.mesclagens && aba.mesclagens.length > 0
+      ? `<mergeCells count="${aba.mesclagens.length}">` +
+        aba.mesclagens.map((ref) => `<mergeCell ref="${ref}"/>`).join("") +
+        "</mergeCells>"
+      : "";
   return (
     CABECALHO_XML +
     `<worksheet xmlns="${NS_MAIN}" xmlns:r="${NS_REL}">` +
@@ -486,8 +568,19 @@ function folhaXml(
     '<sheetFormatPr defaultRowHeight="15"/>' +
     cols +
     `<sheetData>${linhas}</sheetData>` +
+    mesclagens +
     validacao +
     "</worksheet>"
+  );
+}
+
+/** T220 — painel congelado acima de `linhas` e à esquerda de `colunas`. */
+function painelCongelado(linhas: number, colunas: number): string {
+  const canto = `${letras(colunas)}${linhas + 1}`;
+  const painel = colunas > 0 ? "bottomRight" : "bottomLeft";
+  return (
+    `<pane${colunas > 0 ? ` xSplit="${colunas}"` : ""} ySplit="${linhas}" topLeftCell="${canto}" activePane="${painel}" state="frozen"/>` +
+    `<selection pane="${painel}" activeCell="${canto}" sqref="${canto}"/>`
   );
 }
 
@@ -597,107 +690,322 @@ export function montarXlsx(
 
 // =================================================================== modelo
 
-const LARGURAS_DO_MODELO = [36, 18, 16, 18, 26, 22, 14, 14, 18];
-
-/** Exemplos fictícios, nos mesmos 9 campos (não são importados). */
-const EXEMPLOS: ReadonlyArray<readonly string[]> = [
-  [
-    "Ana Fictícia Souza",
-    "clt",
-    "01/12/2026",
-    "15/05/1990",
-    "ADMINISTRATIVO",
-    "ANALISTA-RH",
-    "3.500,00",
-    "MAT-001",
-    "SEDE",
-  ],
-  [
-    "Bruno Fictício Lima",
-    "estagio",
-    "05/01/2027",
-    "20/08/2004",
-    "OPERACOES",
-    "ESTAGIARIO",
-    "1.200,00",
-    "",
-    "",
-  ],
-  [
-    "Carla Fictícia Rocha",
-    "pj",
-    "2027-02-01",
-    "1985-11-30",
-    "TECNOLOGIA",
-    "DESENVOLVEDOR",
-    "8.000,00",
-    "PJ-010",
-    "FILIAL-SUL",
-  ],
-  [
-    "Diego Fictício Alves",
-    "aprendiz",
-    "01/03/2027",
-    "10/02/2008",
-    "LOGISTICA",
-    "APRENDIZ-ADM",
-    "1.000,00",
-    "",
-    "",
-  ],
+/**
+ * T220 — exemplos fictícios (aba Exemplos, nunca lida). Os CPFs são os de
+ * `CPFS_DOS_EXEMPLOS`: copiados para a aba Colaboradores, são recusados.
+ */
+const EXEMPLOS: ReadonlyArray<Partial<Record<Coluna, string>>> = [
+  {
+    nome: "Ana Fictícia Souza",
+    cpf: "200.000.002-99",
+    data_nascimento: "15/05/1990",
+    rg: "00.111.222-3",
+    genero: "Feminino",
+    estado_civil: "Casado(a)",
+    email_pessoal: "ana.ficticia@exemplo.invalid",
+    celular: "(11) 90000-0001",
+    telefone: "(11) 3000-0001",
+    contato_emergencia_nome: "Bruno Fictício Souza",
+    contato_emergencia_telefone: "(11) 90000-0002",
+    tipo_vinculo: "CLT",
+    data_admissao: "01/12/2026",
+    matricula: "MAT-001",
+    departamento_codigo: "ADMINISTRATIVO",
+    area_codigo: "PESSOAS",
+    cargo_codigo: "ANALISTA-RH",
+    unidade_codigo: "SEDE",
+    centro_custo_codigo: "CC-ADM",
+    salario: "3.500,00",
+    nivel: "Pleno",
+    jornada_semanal_horas: "44",
+    escala: "5x2",
+    cep: "01001-000",
+    logradouro: "Rua do Exemplo",
+    numero: "100",
+    complemento: "Sala 1",
+    bairro: "Centro",
+    cidade: "São Paulo",
+    uf: "SP",
+  },
+  {
+    nome: "Bruno Fictício Lima",
+    cpf: "300.000.003-88",
+    data_nascimento: "20/08/2004",
+    email_pessoal: "bruno.ficticio@exemplo.invalid",
+    celular: "(21) 90000-0003",
+    tipo_vinculo: "Estágio",
+    data_admissao: "05/01/2027",
+    departamento_codigo: "OPERACOES",
+    cargo_codigo: "ESTAGIARIO",
+    salario: "1.200,00",
+    jornada_semanal_horas: "30",
+    escala: "5x2",
+  },
+  {
+    nome: "Carla Fictícia Rocha",
+    cpf: "400.000.004-77",
+    data_nascimento: "1985-11-30",
+    genero: "Prefiro não informar",
+    tipo_vinculo: "PJ",
+    data_admissao: "2027-02-01",
+    matricula: "PJ-010",
+    departamento_codigo: "TECNOLOGIA",
+    cargo_codigo: "DESENVOLVEDOR",
+    unidade_codigo: "FILIAL-SUL",
+    salario: "8.000,00",
+    nivel: "Sênior",
+    escala: "Outra",
+    cidade: "Porto Alegre",
+    uf: "RS",
+  },
+  {
+    nome: "Diego Fictício Alves",
+    cpf: "500.000.005-66",
+    data_nascimento: "10/02/2008",
+    tipo_vinculo: "Aprendiz",
+    data_admissao: "01/03/2027",
+    departamento_codigo: "LOGISTICA",
+    cargo_codigo: "APRENDIZ-ADM",
+    salario: "1.000,00",
+  },
 ];
 
-const TIPOS_POR_EXTENSO = TIPOS_ACEITOS.map(
-  ([codigo, rotulo]) => `${codigo} (${rotulo})`,
-).join(", ");
+/** Os valores de uma linha, na ordem das colunas do modelo. */
+function naOrdem(valores: Partial<Record<Coluna, string>>): string[] {
+  return COLUNAS_DO_MODELO.map((coluna) => valores[coluna] ?? "");
+}
 
-const INSTRUCOES: readonly string[] = [
-  "Como preencher a planilha de colaboradores do Evolli",
-  "",
-  "Passo a passo",
-  "1. Na aba Colaboradores, preencha uma pessoa por linha, a partir da linha 2.",
-  `2. Apague a linha de exemplo ("${NOME_DA_LINHA_DE_EXEMPLO}") antes de enviar. Se ela for enviada, o Evolli a recusa.`,
-  "3. Não altere o cabeçalho (linha 1) nem acrescente colunas. A aba Exemplos é só para consulta e não é importada.",
-  "4. Salve como .xlsx e escolha o arquivo em Pessoas › Colaboradores › Adicionar colaborador › Importar planilha.",
-  "",
-  "Dados obrigatórios: nome, tipo_vinculo, data_admissao, data_nascimento, departamento_codigo, cargo_codigo e salario. Opcionais: matricula e unidade_codigo.",
-  "Salário: o salário bruto mensal da admissão, em reais (por exemplo, 1.621,00). Ele abre a linha do tempo salarial da pessoa; ninguém é admitido sem ele.",
-  "Códigos ativos: departamento_codigo, cargo_codigo e unidade_codigo usam os códigos ativos da empresa selecionada no Evolli (Pessoas › Colaboradores › Organograma). Código inativo ou inexistente recusa a linha; a planilha não cria nada novo.",
-  `Tipos de vínculo aceitos: ${TIPOS_POR_EXTENSO}.`,
-  "Datas: DD/MM/AAAA (por exemplo, 01/12/2026) ou AAAA-MM-DD. A data de nascimento não pode estar no futuro, e nenhuma data pode ser anterior a 01/01/1900.",
-  "Matrícula: de 2 a 32 letras, números, hífen ou sublinhado (o Evolli usa maiúsculas); não pode se repetir no arquivo.",
-  `Limites: até ${LIMITE_DE_LINHAS} linhas de dados e 1 MB por arquivo. Para mais pessoas, divida em arquivos.`,
-  "Sem fórmulas: cole só os valores. Arquivos com senha ou com macros são recusados.",
-  "",
-  "No Excel: abra o modelo, preencha a aba Colaboradores e salve normalmente, mantendo o formato .xlsx.",
-  "No Google Planilhas: Arquivo › Importar › Fazer upload do modelo; depois de preencher, Arquivo › Fazer download › Microsoft Excel (.xlsx).",
-  "CSV: o Evolli continua aceitando .csv em UTF-8, com o mesmo cabeçalho, separado por ponto e vírgula ou vírgula.",
-  "Privacidade: a planilha é lida só no seu navegador; o arquivo não é enviado nem guardado. Cada linha válida vira uma admissão, enviada uma a uma.",
+const ULTIMA_COLUNA = letras(COLUNAS_DO_MODELO.length - 1);
+const LARGURAS_DO_MODELO = DEFINICAO_DAS_COLUNAS.map((d) => d.largura);
+
+/**
+ * T220 — as linhas 1 a 5 do layout em blocos: título, aviso, linha vazia,
+ * o nome de cada bloco (mesclado sobre as suas colunas) e os títulos das
+ * colunas (obrigatórias com `*`).
+ */
+function topoDoModelo(
+  titulo: string,
+  aviso: string,
+): { linhas: string[][]; mesclagens: string[] } {
+  const blocos: string[] = COLUNAS_DO_MODELO.map(() => "");
+  const mesclagens = [`A1:${ULTIMA_COLUNA}1`, `A2:${ULTIMA_COLUNA}2`];
+  let inicio = 0;
+  DEFINICAO_DAS_COLUNAS.forEach((definicao, i) => {
+    const anterior: BlocoDoModelo | undefined =
+      DEFINICAO_DAS_COLUNAS[i - 1]?.bloco;
+    const seguinte: BlocoDoModelo | undefined =
+      DEFINICAO_DAS_COLUNAS[i + 1]?.bloco;
+    if (anterior !== definicao.bloco) {
+      inicio = i;
+      blocos[i] = definicao.bloco;
+    }
+    if (seguinte !== definicao.bloco && i > inicio) {
+      mesclagens.push(`${letras(inicio)}4:${letras(i)}4`);
+    }
+  });
+  return {
+    linhas: [[titulo], [aviso], [], blocos, [...ROTULOS_DO_CABECALHO]],
+    mesclagens,
+  };
+}
+
+/** Estilo das linhas 1 a 5 (índice a partir de 0). */
+const ESTILOS_DO_TOPO: Readonly<Record<number, EstiloDeLinhaXlsx>> = {
+  0: "titulo",
+  1: "aviso",
+  3: "bloco",
+  4: "cabecalho",
+};
+
+/** As colunas de lista fechada e a lista (aba Listas) de cada uma. */
+const COLUNAS_COM_LISTA: ReadonlyArray<readonly [Coluna, string]> = [
+  ["tipo_vinculo", "Tipo de vínculo"],
+  ["genero", "Gênero"],
+  ["estado_civil", "Estado civil"],
+  ["nivel", "Nível"],
+  ["escala", "Escala"],
+  ["uf", "UF"],
+];
+
+const VALIDACOES_DO_MODELO: readonly ValidacaoXlsx[] = COLUNAS_COM_LISTA.map(
+  ([coluna, titulo]) => {
+    const letra = letras(COLUNAS_DO_MODELO.indexOf(coluna));
+    const indiceDaLista = LISTAS_DO_MODELO.findIndex(([t]) => t === titulo);
+    const lista = letras(indiceDaLista);
+    const quantos = LISTAS_DO_MODELO[indiceDaLista]![1].length;
+    return {
+      faixa: `${letra}${PRIMEIRA_LINHA_DE_DADOS}:${letra}${LINHA_DO_CABECALHO + LIMITE_DE_LINHAS}`,
+      origem: `${ABA_LISTAS}!$${lista}$2:$${lista}$${quantos + 1}`,
+      titulo,
+      mensagem: `Escolha um valor da aba ${ABA_LISTAS}.`,
+    };
+  },
+);
+
+const TIPOS_POR_EXTENSO = TIPOS_ACEITOS.map(([, rotulo]) => rotulo).join(", ");
+
+const OBRIGATORIAS_POR_EXTENSO = DEFINICAO_DAS_COLUNAS.filter(
+  (d) => d.obrigatoria,
+)
+  .map((d) => d.rotulo)
+  .join(", ");
+
+/** T220 — o texto da aba Instruções: `secao` marca o título de cada parte. */
+const INSTRUCOES: ReadonlyArray<{
+  readonly texto: string;
+  readonly secao?: boolean;
+}> = [
+  { texto: "Como preencher a planilha de colaboradores do Evolli" },
+  {
+    texto:
+      "Cada linha da aba Colaboradores vira uma admissão, como no cadastro individual. Leia este guia antes de preencher.",
+  },
+  { texto: "" },
+  { texto: "1. Passo a passo", secao: true },
+  {
+    texto: `• Preencha uma pessoa por linha na aba Colaboradores, a partir da linha ${PRIMEIRA_LINHA_DE_DADOS} (logo abaixo dos títulos das colunas).`,
+  },
+  {
+    texto: `• Apague a linha de exemplo ("${NOME_DA_LINHA_DE_EXEMPLO}") antes de enviar. Se ela for enviada, o Evolli a recusa.`,
+  },
+  {
+    texto: `• Não mude as linhas 1 a ${LINHA_DO_CABECALHO}: não renomeie, não apague e não reordene colunas — nem as que você não vai usar. Deixe em branco o que não souber.`,
+  },
+  {
+    texto: `• As abas ${ABA_INSTRUCOES}, ${ABA_EXEMPLOS} e ${ABA_LISTAS} são só para consulta: o Evolli nunca as lê.`,
+  },
+  {
+    texto:
+      "• Salve como .xlsx e escolha o arquivo em Pessoas › Colaboradores › Adicionar colaborador › Importar planilha. Antes de importar, o Evolli mostra a conferência de cada linha.",
+  },
+  { texto: "" },
+  { texto: "2. Empresa", secao: true },
+  {
+    texto:
+      "Todas as pessoas entram na empresa selecionada no Evolli no momento da importação. A planilha não tem coluna de empresa nem de CNPJ: para outra empresa, troque a empresa no seletor e importe um arquivo só com as pessoas dela.",
+  },
+  { texto: "" },
+  { texto: "3. Dados obrigatórios (marcados com *)", secao: true },
+  {
+    texto: `${OBRIGATORIAS_POR_EXTENSO}. Os demais campos são opcionais e podem ser completados depois, pela ficha.`,
+  },
+  {
+    texto:
+      "Salário bruto: o salário mensal da admissão, em reais (por exemplo, 1.621,00). Ele abre a linha do tempo salarial da pessoa; ninguém é admitido sem ele.",
+  },
+  { texto: "" },
+  { texto: "4. Lotação por códigos ativos", secao: true },
+  {
+    texto:
+      "Departamento, Área, Cargo, Unidade e Centro de custo usam os códigos ativos da empresa selecionada (Pessoas › Colaboradores › Organograma). A área precisa ser do departamento informado. Código inativo ou inexistente recusa a linha: a planilha não cria cadastros novos.",
+  },
+  { texto: "" },
+  { texto: "5. Listas de valores", secao: true },
+  {
+    texto: `Tipo de vínculo, Gênero, Estado civil, Nível, Escala e UF aceitam os valores da aba ${ABA_LISTAS}, sem diferença de maiúsculas ou acentos. Tipos de vínculo aceitos: ${TIPOS_POR_EXTENSO}.`,
+  },
+  { texto: "" },
+  { texto: "6. Datas, CPF, telefones e endereço", secao: true },
+  {
+    texto:
+      "Datas: DD/MM/AAAA (por exemplo, 01/12/2026) ou AAAA-MM-DD. A data de nascimento não pode estar no futuro, e nenhuma data pode ser anterior a 01/01/1900.",
+  },
+  {
+    texto:
+      "CPF: os 11 dígitos, com ou sem pontos e hífen; o Evolli confere os dígitos verificadores. Telefones: brasileiros, com DDD, com ou sem máscara. CEP: 8 dígitos, com ou sem hífen. O endereço é considerado no Brasil.",
+  },
+  {
+    texto:
+      "Matrícula: de 2 a 32 letras, números, hífen ou sublinhado (o Evolli usa maiúsculas). Jornada semanal: horas por semana, de 1 a 80.",
+  },
+  { texto: "" },
+  { texto: "7. Dados únicos e reenvio", secao: true },
+  {
+    texto:
+      "CPF, matrícula e e-mail pessoal não podem se repetir no arquivo nem pertencer a outra pessoa da empresa.",
+  },
+  {
+    texto:
+      'Reimportar o mesmo arquivo não duplica ninguém: quem já entrou aparece como "já importada antes". A mesma pessoa com outros dados é recusada; corrija pela ficha.',
+  },
+  { texto: "" },
+  { texto: "8. Limites e formatos", secao: true },
+  {
+    texto: `Até ${LIMITE_DE_LINHAS} linhas de dados e 1 MB por arquivo. Para mais pessoas, divida em arquivos. Sem fórmulas: cole só os valores. Arquivos com senha ou com macros são recusados.`,
+  },
+  {
+    texto:
+      "No Excel: preencha a aba Colaboradores e salve normalmente, mantendo o formato .xlsx.",
+  },
+  {
+    texto:
+      "No Google Planilhas: Arquivo › Importar › Fazer upload do modelo; depois de preencher, Arquivo › Fazer download › Microsoft Excel (.xlsx).",
+  },
+  {
+    texto:
+      'CSV: o Evolli aceita .csv em UTF-8 — o modelo em CSV (cabeçalho técnico na linha 1) ou esta aba salva como "CSV UTF-8". O modelo anterior do Evolli, com o cabeçalho técnico na linha 1, também continua aceito.',
+  },
+  { texto: "" },
+  { texto: "9. Privacidade", secao: true },
+  {
+    texto:
+      "A planilha é lida só no seu navegador; o arquivo não é enviado nem guardado. Cada linha válida vira uma admissão, enviada uma a uma. A conferência e o relatório de erros dizem a linha, o campo e o motivo — nunca o valor digitado.",
+  },
 ];
 
 /** O modelo `.xlsx` do Evolli, gerado agora, no navegador. */
 export function gerarModeloXlsx(): Uint8Array {
+  const colaboradores = topoDoModelo(
+    "Evolli RH · Importação de colaboradores",
+    `Campos com * são obrigatórios. Preencha a partir da linha ${PRIMEIRA_LINHA_DE_DADOS}, uma pessoa por linha, e apague a linha de exemplo. Veja as abas ${ABA_INSTRUCOES}, ${ABA_EXEMPLOS} e ${ABA_LISTAS}.`,
+  );
+  const exemplos = topoDoModelo(
+    "Exemplos fictícios",
+    "Só para consulta: o Evolli nunca lê esta aba. Copie o formato, não os dados.",
+  );
+  const maiorLista = Math.max(...LISTAS_DO_MODELO.map(([, v]) => v.length));
   return montarXlsx([
     {
       nome: ABA_COLABORADORES,
-      linhas: [COLUNAS_DO_MODELO, LINHA_DE_EXEMPLO],
+      linhas: [...colaboradores.linhas, [...LINHA_DE_EXEMPLO]],
       larguras: LARGURAS_DO_MODELO,
       colunasTexto: true,
-      cabecalho: true,
-      listaDeTipos: true,
-    },
-    {
-      nome: ABA_EXEMPLOS,
-      linhas: [COLUNAS_DO_MODELO, ...EXEMPLOS],
-      larguras: LARGURAS_DO_MODELO,
-      colunasTexto: true,
-      cabecalho: true,
+      congelar: { linhas: LINHA_DO_CABECALHO, colunas: 1 },
+      mesclagens: colaboradores.mesclagens,
+      validacoes: VALIDACOES_DO_MODELO,
+      estilosDeLinha: { ...ESTILOS_DO_TOPO, [LINHA_DO_CABECALHO]: "exemplo" },
     },
     {
       nome: ABA_INSTRUCOES,
-      linhas: INSTRUCOES.map((linha) => [linha]),
-      larguras: [110],
+      linhas: INSTRUCOES.map((linha) => [linha.texto]),
+      larguras: [120],
       quebrarTexto: true,
+      estilosDeLinha: Object.fromEntries(
+        INSTRUCOES.flatMap((linha, i): Array<[number, EstiloDeLinhaXlsx]> =>
+          i === 0 ? [[i, "titulo"]] : linha.secao ? [[i, "secao"]] : [],
+        ),
+      ),
+    },
+    {
+      nome: ABA_EXEMPLOS,
+      linhas: [...exemplos.linhas, ...EXEMPLOS.map(naOrdem)],
+      larguras: LARGURAS_DO_MODELO,
+      colunasTexto: true,
+      congelar: { linhas: LINHA_DO_CABECALHO, colunas: 1 },
+      mesclagens: exemplos.mesclagens,
+      estilosDeLinha: ESTILOS_DO_TOPO,
+    },
+    {
+      nome: ABA_LISTAS,
+      linhas: [
+        LISTAS_DO_MODELO.map(([titulo]) => titulo),
+        ...Array.from({ length: maiorLista }, (_, i) =>
+          LISTAS_DO_MODELO.map(([, valores]) => valores[i] ?? ""),
+        ),
+      ],
+      larguras: [18, 22, 16, 16, 20, 8],
+      colunasTexto: true,
+      cabecalho: true,
     },
   ]);
 }
@@ -859,6 +1167,12 @@ lerAbasXlsx.cru = async function cru(
 
 const COLUNAS_DE_DATA = new Set<Coluna>(["data_admissao", "data_nascimento"]);
 
+/**
+ * T220 — números que o Excel guarda sem os zeros à esquerda: o CPF volta aos
+ * 11 dígitos e o CEP, aos 8.
+ */
+const DIGITOS_DA_COLUNA: Partial<Record<Coluna, number>> = { cpf: 11, cep: 8 };
+
 /** Número de data do Excel → `DD/MM/AAAA`. */
 function dataDoExcel(serie: number, datas1904: boolean): string | null {
   if (!Number.isFinite(serie) || serie < 1 || serie > 2958465) return null;
@@ -897,9 +1211,93 @@ function reaisComoTexto(texto: string): string {
 /** Colunas de valor em reais (célula numérica arredonda a centavos). */
 const COLUNAS_DE_REAIS = new Set<Coluna>(["salario"]);
 
+/** Os textos de uma linha da folha, por coluna (vazio onde não há célula). */
+function textosDaLinha(linha: LinhaDaFolha): string[] {
+  const textos: string[] = [];
+  for (const celula of linha.celulas) textos[celula.coluna] = celula.texto;
+  return Array.from(textos, (texto) => (texto ?? "").trim());
+}
+
+/** Sem as células vazias do fim. */
+function semVaziasNoFim(textos: readonly string[]): string[] {
+  const saida = [...textos];
+  while (saida.length > 0 && saida[saida.length - 1] === "") saida.pop();
+  return saida;
+}
+
+/** O texto da célula numérica, conforme a coluna (data, reais, dígitos). */
+function textoDoNumero(
+  coluna: Coluna,
+  texto: string,
+  datas1904: boolean,
+): string {
+  if (COLUNAS_DE_DATA.has(coluna)) {
+    return dataDoExcel(Number(texto), datas1904) ?? texto;
+  }
+  if (COLUNAS_DE_REAIS.has(coluna)) return reaisComoTexto(texto);
+  const digitos = DIGITOS_DA_COLUNA[coluna];
+  const numero = numeroComoTexto(texto);
+  if (digitos !== undefined && /^\d+$/.test(numero)) {
+    return numero.padStart(digitos, "0");
+  }
+  return numero;
+}
+
+const MENSAGEM_CABECALHO_ALTERADO = `O cabeçalho da aba ${ABA_COLABORADORES} foi alterado. Use o modelo do Evolli sem mudar as linhas 1 a ${LINHA_DO_CABECALHO} (os títulos das colunas ficam na linha ${LINHA_DO_CABECALHO}) — ou o modelo anterior, com a linha 1 exatamente: ${COLUNAS_DO_MODELO_ANTERIOR.join(", ")}.`;
+const MENSAGEM_COLUNAS_A_MAIS = `O cabeçalho da aba ${ABA_COLABORADORES} tem colunas fora do modelo. Use o modelo do Evolli, sem colunas a mais.`;
+
+/**
+ * Onde está o cabeçalho e quais colunas ele traz: o modelo atual (títulos na
+ * linha em blocos, até a 10ª linha preenchida) ou o anterior (cabeçalho
+ * técnico exato na linha 1), ou a mensagem que recusa o arquivo.
+ */
+function localizarCabecalho(
+  preenchidas: readonly LinhaDaFolha[],
+):
+  | { readonly indice: number; readonly colunas: readonly Coluna[] }
+  | { readonly erro: string } {
+  const primeira = preenchidas[0];
+  if (primeira?.numero === 1) {
+    const textos = semVaziasNoFim(textosDaLinha(primeira));
+    if (
+      textos.length === COLUNAS_DO_MODELO_ANTERIOR.length &&
+      COLUNAS_DO_MODELO_ANTERIOR.every((coluna, i) => textos[i] === coluna)
+    ) {
+      return { indice: 0, colunas: COLUNAS_DO_MODELO_ANTERIOR };
+    }
+  }
+  const candidatas = preenchidas.slice(0, LINHAS_ANTES_DO_CABECALHO);
+  const indice = candidatas.findIndex((linha) =>
+    ehCabecalhoDoModelo(textosDaLinha(linha)),
+  );
+  if (indice >= 0) return { indice, colunas: COLUNAS_DO_MODELO };
+
+  // Um dos cabeçalhos conhecidos, com colunas a mais no fim?
+  const comColunasAMais = candidatas.some((linha, i) => {
+    const textos = semVaziasNoFim(textosDaLinha(linha));
+    const anterior =
+      i === 0 &&
+      linha.numero === 1 &&
+      COLUNAS_DO_MODELO_ANTERIOR.every((coluna, j) => textos[j] === coluna);
+    const atual = ehCabecalhoDoModelo(
+      textos.slice(0, ROTULOS_DO_CABECALHO.length),
+    );
+    const tamanho = anterior
+      ? COLUNAS_DO_MODELO_ANTERIOR.length
+      : ROTULOS_DO_CABECALHO.length;
+    return (anterior || atual) && textos.length > tamanho;
+  });
+  return {
+    erro: comColunasAMais
+      ? MENSAGEM_COLUNAS_A_MAIS
+      : MENSAGEM_CABECALHO_ALTERADO,
+  };
+}
+
 /**
  * Lê a aba Colaboradores para a mesma estrutura do CSV (`PlanilhaLida`), ou
- * devolve o erro que recusa o arquivo inteiro.
+ * devolve o erro que recusa o arquivo inteiro. T220 — aceita o modelo atual
+ * (em blocos) e o anterior; as outras abas nunca são lidas.
  */
 export async function lerPlanilhaXlsx(
   bytes: Uint8Array,
@@ -912,7 +1310,6 @@ export async function lerPlanilhaXlsx(
         erro: `A planilha não tem a aba ${ABA_COLABORADORES}. Use o modelo do Evolli, sem renomear as abas.`,
       };
     }
-    const colunas = COLUNAS_DO_MODELO;
 
     for (const linha of folha.linhas) {
       if (linha.celulas.some((c) => c.formula)) {
@@ -925,31 +1322,12 @@ export async function lerPlanilhaXlsx(
     const preenchidas = folha.linhas.filter((linha) =>
       linha.celulas.some((c) => c.texto.trim() !== ""),
     );
-    const cabecalho = preenchidas[0];
-    const valoresDoCabecalho: string[] = [];
-    for (const celula of cabecalho?.celulas ?? []) {
-      if (celula.texto.trim() !== "") {
-        valoresDoCabecalho[celula.coluna] = celula.texto.trim();
-      }
-    }
-    const cabecalhoCerto =
-      cabecalho !== undefined &&
-      cabecalho.numero === 1 &&
-      valoresDoCabecalho.length === colunas.length &&
-      colunas.every((coluna, i) => valoresDoCabecalho[i] === coluna);
-    if (!cabecalhoCerto) {
-      const foraDoModelo = valoresDoCabecalho.some(
-        (valor, i) => i >= colunas.length && valor,
-      );
-      return {
-        erro: foraDoModelo
-          ? "O cabeçalho da aba Colaboradores tem colunas fora do modelo. Use o modelo do Evolli, sem colunas a mais."
-          : `O cabeçalho da aba Colaboradores foi alterado. A linha 1 deve ser exatamente: ${colunas.join(", ")}.`,
-      };
-    }
+    const cabecalho = localizarCabecalho(preenchidas);
+    if ("erro" in cabecalho) return { erro: cabecalho.erro };
+    const { colunas } = cabecalho;
 
     const linhas: LinhaLida[] = [];
-    for (const linha of preenchidas.slice(1)) {
+    for (const linha of preenchidas.slice(cabecalho.indice + 1)) {
       const fora = linha.celulas.some(
         (c) => c.coluna >= colunas.length && c.texto.trim() !== "",
       );
@@ -962,15 +1340,9 @@ export async function lerPlanilhaXlsx(
       for (const celula of linha.celulas) {
         const coluna = colunas[celula.coluna];
         if (coluna === undefined) continue;
-        let texto = celula.texto;
-        if (celula.numerica) {
-          texto = COLUNAS_DE_DATA.has(coluna)
-            ? (dataDoExcel(Number(texto), folha.datas1904) ?? texto)
-            : COLUNAS_DE_REAIS.has(coluna)
-              ? reaisComoTexto(texto)
-              : numeroComoTexto(texto);
-        }
-        valores[coluna] = texto;
+        valores[coluna] = celula.numerica
+          ? textoDoNumero(coluna, celula.texto, folha.datas1904)
+          : celula.texto;
       }
       for (const coluna of colunas) valores[coluna] ??= "";
       linhas.push({ numero: linha.numero, valores, sobra: false });

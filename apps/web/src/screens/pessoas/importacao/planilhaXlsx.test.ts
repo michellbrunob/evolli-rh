@@ -2,23 +2,39 @@
  * T212 — planilha `.xlsx`: o modelo gerado no navegador a partir da mesma
  * definição de colunas do importador, e a leitura da aba Colaboradores para
  * a mesma estrutura do CSV (e, daí, a mesma conferência).
+ *
+ * T220 — o modelo atual, em blocos (títulos na linha 5), e o anterior
+ * (cabeçalho técnico na linha 1, `CABECALHO` abaixo), lidos pelo mesmo
+ * leitor; o modelo preenchido e salvo como no Excel chega aos corpos da
+ * fixture que a suíte e2e da API admite.
  */
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   COLUNAS_DO_MODELO,
+  COLUNAS_DO_MODELO_ANTERIOR,
+  DEFINICAO_DAS_COLUNAS,
   LIMITE_DE_LINHAS,
+  LISTAS_DO_MODELO,
   NOME_DA_LINHA_DE_EXEMPLO,
+  ROTULOS_DO_CABECALHO,
   TIPOS_ACEITOS,
   conferirPlanilha,
   lerPlanilha,
   lerSalarioDaPlanilha,
+  montarAdmissao,
+  type Coluna,
   type Referencias,
 } from "./planilhaColaboradores";
 import {
   ABA_COLABORADORES,
   ABA_EXEMPLOS,
   ABA_INSTRUCOES,
+  ABA_LISTAS,
+  LINHA_DO_CABECALHO,
   NOME_DO_MODELO_XLSX,
+  PRIMEIRA_LINHA_DE_DADOS,
   gerarModeloXlsx,
   lerAbasXlsx,
   lerPlanilhaXlsx,
@@ -70,60 +86,195 @@ async function erroDe(bytes: Uint8Array): Promise<string> {
   return lida.erro;
 }
 
-describe("T212 — modelo .xlsx", () => {
-  it("o cabeçalho técnico vem da mesma definição de colunas do importador", () => {
-    expect([...COLUNAS_DO_MODELO]).toEqual(CABECALHO);
-  });
-
-  it("é um ZIP (.xlsx) com as abas Colaboradores, Exemplos e Instruções, nessa ordem", async () => {
+describe("T220 — modelo .xlsx em blocos", () => {
+  it("é um ZIP (.xlsx) com as abas Colaboradores, Instruções, Exemplos e Listas, nessa ordem", async () => {
     const bytes = gerarModeloXlsx();
     expect([...bytes.slice(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
     expect(Object.keys(await lerAbasXlsx(bytes))).toEqual([
       ABA_COLABORADORES,
-      ABA_EXEMPLOS,
       ABA_INSTRUCOES,
+      ABA_EXEMPLOS,
+      ABA_LISTAS,
     ]);
     expect(NOME_DO_MODELO_XLSX).toMatch(/\.xlsx$/);
   });
 
-  it("Colaboradores: a 1ª linha é o cabeçalho exato e a 2ª, a linha sintética oficial", async () => {
-    const abas = await lerAbasXlsx(gerarModeloXlsx());
-    const linhas = abas[ABA_COLABORADORES]!;
-    expect(linhas[0]).toEqual(CABECALHO);
-    expect(linhas[1]![0]).toBe(NOME_DA_LINHA_DE_EXEMPLO);
-    expect(linhas).toHaveLength(2);
-    // Nada fora das 9 colunas.
-    for (const linha of linhas) expect(linha.length).toBeLessThanOrEqual(9);
+  it("Colaboradores: título, aviso, blocos e títulos nas linhas 1 a 5; a linha de exemplo na 6", async () => {
+    const linhas = (await lerAbasXlsx(gerarModeloXlsx()))[ABA_COLABORADORES]!;
+    expect(linhas[0]![0]).toMatch(/Importação de colaboradores/);
+    expect(linhas[1]![0]).toMatch(/obrigatórios/);
+    expect(linhas[1]![0]).toMatch(/linha 6/);
+    expect(linhas[2]).toEqual([]);
+    // Cada bloco aparece uma vez, sobre a 1ª coluna dele.
+    const blocos = linhas[3]!.filter((b) => b !== "");
+    expect(blocos).toEqual([
+      "Pessoa",
+      "Contatos",
+      "Vínculo",
+      "Lotação (códigos)",
+      "Contrato",
+      "Endereço",
+    ]);
+    DEFINICAO_DAS_COLUNAS.forEach((definicao, i) => {
+      const inicioDoBloco =
+        i === 0 || DEFINICAO_DAS_COLUNAS[i - 1]!.bloco !== definicao.bloco;
+      expect(linhas[3]![i] ?? "").toBe(inicioDoBloco ? definicao.bloco : "");
+    });
+    expect(linhas[LINHA_DO_CABECALHO - 1]).toEqual([...ROTULOS_DO_CABECALHO]);
+    expect(linhas[PRIMEIRA_LINHA_DE_DADOS - 1]![0]).toBe(
+      NOME_DA_LINHA_DE_EXEMPLO,
+    );
+    expect(linhas).toHaveLength(PRIMEIRA_LINHA_DE_DADOS);
+    for (const linha of linhas) {
+      expect(linha.length).toBeLessThanOrEqual(COLUNAS_DO_MODELO.length);
+    }
   });
 
-  it("a linha sintética é lida e recusada pela conferência (apagar antes de enviar)", async () => {
+  it("os títulos são os do cadastro, com '*' só nas obrigatórias; nenhuma coluna de empresa ou fora do contrato", () => {
+    expect(ROTULOS_DO_CABECALHO).toHaveLength(COLUNAS_DO_MODELO.length);
+    DEFINICAO_DAS_COLUNAS.forEach((definicao, i) => {
+      expect(ROTULOS_DO_CABECALHO[i]).toBe(
+        definicao.obrigatoria ? `${definicao.rotulo} *` : definicao.rotulo,
+      );
+    });
+    expect(
+      DEFINICAO_DAS_COLUNAS.filter((d) => d.obrigatoria).map((d) => d.chave),
+    ).toEqual([
+      "nome",
+      "cpf",
+      "data_nascimento",
+      "tipo_vinculo",
+      "data_admissao",
+      "departamento_codigo",
+      "cargo_codigo",
+      "salario",
+    ]);
+    const todos = ROTULOS_DO_CABECALHO.join(" | ");
+    for (const proibido of [
+      /cnpj/i,
+      /empresa/i,
+      /l[ií]quido/i,
+      /valor.?hora/i,
+      /desligamento/i,
+      /\bsexo\b/i,
+      /foto/i,
+    ]) {
+      expect(todos).not.toMatch(proibido);
+    }
+  });
+
+  it("blocos mesclados, painel congelado nos títulos e na 1ª coluna, colunas de texto e listas da aba Listas", async () => {
+    const { arquivos } = await lerAbasXlsx.cru(gerarModeloXlsx());
+    const folha = arquivos["xl/worksheets/sheet1.xml"]!;
+    expect(folha).toContain('<mergeCell ref="A1:AD1"/>');
+    expect(folha).toContain('<mergeCell ref="A2:AD2"/>');
+    expect(folha).toContain('<mergeCell ref="A4:F4"/>'); // Pessoa
+    expect(folha).toContain('<mergeCell ref="X4:AD4"/>'); // Endereço
+    expect(folha).toMatch(
+      /<pane xSplit="1" ySplit="5" topLeftCell="B6"[^>]*state="frozen"/,
+    );
+    expect(folha).toMatch(/<col [^>]*style="1"/);
+    for (const [coluna, lista] of [
+      ["L", "A"], // Tipo de vínculo
+      ["E", "B"], // Gênero
+      ["F", "C"], // Estado civil
+      ["U", "D"], // Nível
+      ["W", "E"], // Escala
+      ["AD", "F"], // UF
+    ] as const) {
+      expect(folha).toMatch(
+        new RegExp(
+          `sqref="${coluna}6:${coluna}205"><formula1>Listas!\\$${lista}\\$2:\\$${lista}\\$\\d+<`,
+        ),
+      );
+    }
+    expect(arquivos["xl/styles.xml"]).toMatch(/numFmtId="49"/);
+  });
+
+  it("a linha de exemplo é lida e recusada pela conferência (apagar antes de enviar)", async () => {
     const lida = await lerPlanilhaXlsx(gerarModeloXlsx());
     if ("erro" in lida) throw new Error(lida.erro);
+    expect(lida.colunas).toEqual(COLUNAS_DO_MODELO);
+    expect(lida.linhas.map((l) => l.numero)).toEqual([PRIMEIRA_LINHA_DE_DADOS]);
     const [linha] = conferirPlanilha(lida, REFERENCIAS, "2026-11-18");
     expect(linha!.admissao).toBeNull();
     expect(linha!.erros).toContainEqual({
-      campo: "Nome",
+      campo: "Nome completo",
       motivo: "é a linha de exemplo do modelo; apague-a antes de importar",
     });
   });
 
-  it("Exemplos: cabeçalho igual e só linhas fictícias nos 9 campos, com tipos aceitos e salário", async () => {
-    const linhas = (await lerAbasXlsx(gerarModeloXlsx()))[ABA_EXEMPLOS]!;
-    expect(linhas[0]).toEqual(CABECALHO);
-    expect(linhas.length).toBeGreaterThanOrEqual(3);
-    const tipos = new Set(TIPOS_ACEITOS.map(([codigo]) => codigo));
-    for (const linha of linhas.slice(1)) {
-      expect(linha.length).toBeLessThanOrEqual(9);
-      expect(linha[0]).toMatch(/Fictíci[oa]/);
-      expect(tipos.has(linha[1] as never)).toBe(true);
-      expect(lerSalarioDaPlanilha(String(linha[6]))).not.toBeNull();
+  it("Exemplos: as mesmas colunas, pessoas fictícias que passariam na conferência — e a aba nunca é lida", async () => {
+    const abas = await lerAbasXlsx(gerarModeloXlsx());
+    const linhas = abas[ABA_EXEMPLOS]!;
+    expect(linhas[LINHA_DO_CABECALHO - 1]).toEqual([...ROTULOS_DO_CABECALHO]);
+    const pessoas = linhas.slice(LINHA_DO_CABECALHO);
+    expect(pessoas.length).toBeGreaterThanOrEqual(3);
+    for (const pessoa of pessoas) expect(pessoa[0]).toMatch(/Fictíci[oa]/);
+    // Os exemplos, lidos como se fossem a aba Colaboradores, só esbarram no
+    // CPF de exemplo e nos códigos (que a empresa não tem).
+    const copiada = await lerPlanilhaXlsx(
+      montarXlsx([
+        {
+          nome: ABA_COLABORADORES,
+          linhas: linhas.slice(0, LINHA_DO_CABECALHO + pessoas.length),
+        },
+      ]),
+    );
+    if ("erro" in copiada) throw new Error(copiada.erro);
+    const conferidas = conferirPlanilha(copiada, REFERENCIAS, "2026-11-18");
+    expect(conferidas).toHaveLength(pessoas.length);
+    for (const conferida of conferidas) {
+      expect(conferida.admissao).toBeNull();
+      expect(conferida.erros).toContainEqual({
+        campo: "CPF",
+        motivo:
+          "é de um exemplo do modelo; use os dados da pessoa ou apague a linha",
+      });
+      expect(
+        conferida.erros.filter(
+          (e) =>
+            ![
+              "CPF",
+              "Departamento",
+              "Cargo",
+              "Área",
+              "Unidade",
+              "Centro de custo",
+            ].includes(e.campo),
+        ),
+      ).toEqual([]);
+    }
+    // O modelo inteiro, lido como vem: só a linha de exemplo da aba
+    // Colaboradores; nada da aba Exemplos.
+    const modelo = await lerPlanilhaXlsx(gerarModeloXlsx());
+    if ("erro" in modelo) throw new Error(modelo.erro);
+    expect(modelo.linhas).toHaveLength(1);
+  });
+
+  it("Listas: os valores aceitos de cada lista fechada", async () => {
+    const linhas = (await lerAbasXlsx(gerarModeloXlsx()))[ABA_LISTAS]!;
+    expect(linhas[0]).toEqual(LISTAS_DO_MODELO.map(([titulo]) => titulo));
+    LISTAS_DO_MODELO.forEach(([, valores], coluna) => {
+      expect(
+        linhas
+          .slice(1)
+          .map((linha) => linha[coluna] ?? "")
+          .filter((v) => v !== ""),
+      ).toEqual([...valores]);
+    });
+    expect(linhas[0]).toContain("UF");
+    for (const [, rotulo] of TIPOS_ACEITOS) {
+      expect(linhas.map((l) => l[0])).toContain(rotulo);
     }
   });
 
-  it("Instruções: códigos ativos, obrigatórios, tipos, datas, limites, Excel, Google Planilhas e CSV", async () => {
+  it("Instruções: empresa selecionada, obrigatórios, códigos, listas, datas, limites, reenvio, Excel, Google Planilhas e CSV", async () => {
     const abas = await lerAbasXlsx(gerarModeloXlsx());
     const texto = abas[ABA_INSTRUCOES]!.flat().join("\n");
     for (const trecho of [
+      /empresa selecionada/i,
+      /não tem coluna de empresa nem de CNPJ/i,
       /códigos? ativos?/i,
       /obrigatóri/i,
       /DD\/MM\/AAAA/,
@@ -134,38 +285,25 @@ describe("T212 — modelo .xlsx", () => {
       /CSV/,
       /apague/i,
       /sal[aá]rio/i,
+      /aba Listas/i,
+      /não duplica/i,
+      /modelo anterior/i,
+      /nunca o valor/i,
     ]) {
       expect(texto).toMatch(trecho);
     }
     for (const [, rotulo] of TIPOS_ACEITOS) expect(texto).toContain(rotulo);
   });
+});
 
-  it("nenhum dado proibido: sem CPF, RG, contatos, endereço ou foto (o salário da admissão é obrigatório desde a T215)", async () => {
-    const abas = await lerAbasXlsx(gerarModeloXlsx());
-    const cabecalhos = [
-      abas[ABA_COLABORADORES]![0]!,
-      abas[ABA_EXEMPLOS]![0]!,
-    ].flat();
-    for (const proibido of [
-      /cpf/i,
-      /\brg\b/i,
-      /telefone|e-?mail|contato/i,
-      /endere[cç]o|cep/i,
-      /foto/i,
-    ]) {
-      expect(cabecalhos.join(" ")).not.toMatch(proibido);
-    }
-  });
-
-  it("colunas de texto na aba Colaboradores e lista de tipos em tipo_vinculo", async () => {
-    const { arquivos } = await lerAbasXlsx.cru(gerarModeloXlsx());
-    const folha = arquivos["xl/worksheets/sheet1.xml"]!;
-    expect(folha).toMatch(
-      /<dataValidation[^>]*type="list"[^>]*sqref="B2:B201"/,
-    );
-    for (const [codigo] of TIPOS_ACEITOS) expect(folha).toContain(codigo);
-    expect(folha).toMatch(/<pane[^>]*state="frozen"/);
-    expect(arquivos["xl/styles.xml"]).toMatch(/numFmtId="49"/);
+describe("T212 — leitura do modelo anterior (cabeçalho técnico na linha 1)", () => {
+  it("o cabeçalho anterior, exato, continua aceito — sem exigir CPF", async () => {
+    expect([...COLUNAS_DO_MODELO_ANTERIOR]).toEqual(CABECALHO);
+    const lida = await lerPlanilhaXlsx(pasta([CABECALHO, LINHA_VALIDA]));
+    if ("erro" in lida) throw new Error(lida.erro);
+    expect(lida.colunas).toEqual(CABECALHO);
+    const [linha] = conferirPlanilha(lida, REFERENCIAS, "2026-11-18");
+    expect(linha!.erros).toEqual([]);
   });
 
   it("ida e volta: o que o modelo grava, a leitura devolve", async () => {
@@ -290,7 +428,7 @@ describe("T212 — leitura: a mesma conferência do CSV", () => {
     const lida = await lerPlanilhaXlsx(pasta([CABECALHO, linha]));
     if ("erro" in lida) throw new Error(lida.erro);
     const [conferida] = conferirPlanilha(lida, REFERENCIAS, "2026-11-18");
-    expect(conferida!.erros.map((e) => e.campo)).toContain("Salário");
+    expect(conferida!.erros.map((e) => e.campo)).toContain("Salário bruto");
   });
 
   it("textos compartilhados (como o Excel grava) também são lidos", async () => {
@@ -338,6 +476,13 @@ async function deflate(dados: Uint8Array): Promise<Uint8Array> {
  */
 async function comprimido(bytes: Uint8Array): Promise<Uint8Array> {
   const { arquivos } = await lerAbasXlsx.cru(bytes);
+  return zipComprimido(arquivos);
+}
+
+/** T220 — um ZIP com as entradas dadas, cada uma comprimida (método 8). */
+async function zipComprimido(
+  arquivos: Readonly<Record<string, string>>,
+): Promise<Uint8Array> {
   const partes: Uint8Array[] = [];
   const centrais: Uint8Array[] = [];
   let deslocamento = 0;
@@ -402,12 +547,13 @@ describe("T212 — .xlsx comprimido (como o Excel grava)", () => {
     );
   });
 
-  it("o modelo comprimido continua com as três abas", async () => {
+  it("o modelo comprimido continua com as quatro abas", async () => {
     const abas = await lerAbasXlsx(await comprimido(gerarModeloXlsx()));
     expect(Object.keys(abas)).toEqual([
       ABA_COLABORADORES,
-      ABA_EXEMPLOS,
       ABA_INSTRUCOES,
+      ABA_EXEMPLOS,
+      ABA_LISTAS,
     ]);
   });
 
@@ -509,6 +655,347 @@ describe("T212 — recusas do arquivo inteiro", () => {
     const corrompido = pasta([CABECALHO, LINHA_VALIDA]).slice(0, 200);
     expect(await erroDe(corrompido)).toMatch(
       /não é uma planilha \.xlsx|corrompid/i,
+    );
+  });
+});
+
+// =========================================================================
+// T220 — o modelo baixado, preenchido e salvo como o Excel salva.
+
+/** O que a suíte e2e da API também envia (mesmos corpos, ids marcados). */
+const FIXTURE = JSON.parse(
+  readFileSync(
+    join(__dirname, "__fixtures__", "admissoes-modelo-t220.json"),
+    "utf8",
+  ),
+) as {
+  codigos: Record<
+    "departamento" | "area" | "cargo" | "unidade" | "centroCusto",
+    string
+  >;
+  admissoes: unknown[];
+};
+
+const REFERENCIAS_DA_FICHA: Referencias = {
+  departamentos: [
+    { id: "@departamento", codigo: FIXTURE.codigos.departamento },
+  ],
+  cargos: [{ id: "@cargo", codigo: FIXTURE.codigos.cargo }],
+  unidades: [{ id: "@unidade", codigo: FIXTURE.codigos.unidade }],
+  areas: [
+    {
+      id: "@area",
+      codigo: FIXTURE.codigos.area,
+      departamentoId: "@departamento",
+    },
+  ],
+  centrosCusto: [{ id: "@centroCusto", codigo: FIXTURE.codigos.centroCusto }],
+};
+
+/**
+ * As linhas preenchidas, como a pessoa digita. Na completa, o CPF, a data de
+ * nascimento, o salário, a jornada, o número e o CEP ficam como NÚMERO (o
+ * Excel faz isso quando a célula perde o formato de texto): o CPF e o CEP
+ * perdem o zero da frente, e a leitura o devolve.
+ */
+const PREENCHIDAS: ReadonlyArray<Partial<Record<Coluna, CelulaXlsx>>> = [
+  {
+    nome: "Pessoa Sintética Planilha Completa",
+    cpf: 8000000806,
+    data_nascimento: 33008, // 15/05/1990
+    rg: "00.111.222-3",
+    genero: "Feminino",
+    estado_civil: "Casado(a)",
+    email_pessoal: "Pessoa.Completa@example.test",
+    celular: "(11) 91234-5678",
+    telefone: "(11) 3123-4567",
+    contato_emergencia_nome: "Contato Sintético",
+    contato_emergencia_telefone: "(21) 99876-5432",
+    tipo_vinculo: "CLT",
+    data_admissao: "01/12/2026",
+    matricula: "T220-001",
+    departamento_codigo: FIXTURE.codigos.departamento,
+    area_codigo: FIXTURE.codigos.area,
+    cargo_codigo: FIXTURE.codigos.cargo,
+    unidade_codigo: FIXTURE.codigos.unidade,
+    centro_custo_codigo: FIXTURE.codigos.centroCusto,
+    salario: 3500.5,
+    nivel: "Pleno",
+    jornada_semanal_horas: 44,
+    escala: "5x2",
+    cep: 1001000,
+    logradouro: "Rua Sintética",
+    numero: 100,
+    complemento: "Sala 2",
+    bairro: "Centro",
+    cidade: "São Paulo",
+    uf: "SP",
+  },
+  {
+    nome: "Pessoa Sintética Planilha Mínima",
+    cpf: "700.000.007-44",
+    data_nascimento: "20/08/2004",
+    tipo_vinculo: "Estágio",
+    data_admissao: "05/01/2027",
+    departamento_codigo: FIXTURE.codigos.departamento,
+    cargo_codigo: FIXTURE.codigos.cargo,
+    salario: "1.200,00",
+  },
+  {
+    // Erro controlado: CPF com dígito errado e UF inexistente.
+    nome: "Pessoa Sintética Planilha Com Erro",
+    cpf: "700.000.007-45",
+    data_nascimento: "20/08/2004",
+    tipo_vinculo: "CLT",
+    data_admissao: "05/01/2027",
+    departamento_codigo: FIXTURE.codigos.departamento,
+    cargo_codigo: FIXTURE.codigos.cargo,
+    salario: "1.200,00",
+    uf: "XX",
+  },
+];
+
+function escaparXml(texto: string): string {
+  return texto
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+/**
+ * Preenche o modelo e o salva como o Excel: as linhas digitadas entram a
+ * partir da 6 (no lugar da linha de exemplo, apagada), todo texto da pasta
+ * passa a `sharedStrings.xml` e cada entrada do ZIP é comprimida (DEFLATE).
+ * As demais abas (Instruções, Exemplos, Listas) seguem como estavam.
+ */
+async function preencherComoOExcel(
+  modelo: Uint8Array,
+  linhas: ReadonlyArray<Partial<Record<Coluna, CelulaXlsx>>>,
+): Promise<Uint8Array> {
+  const { arquivos } = await lerAbasXlsx.cru(modelo);
+  const textos: string[] = [];
+  const indice = (texto: string) => {
+    const i = textos.indexOf(texto);
+    if (i >= 0) return i;
+    textos.push(texto);
+    return textos.length - 1;
+  };
+  const saida: Record<string, string> = { ...arquivos };
+  for (const nome of Object.keys(arquivos).filter((n) =>
+    n.startsWith("xl/worksheets/"),
+  )) {
+    let xml = arquivos[nome]!.replace(
+      /<c r="([A-Z]+\d+)"( s="\d+")? t="inlineStr"><is><t xml:space="preserve">([^<]*)<\/t><\/is><\/c>/g,
+      (_, ref: string, s = "", texto: string) =>
+        `<c r="${ref}"${s} t="s"><v>${indice(texto)}</v></c>`,
+    );
+    if (nome === "xl/worksheets/sheet1.xml") {
+      xml = xml.replace(/<row r="6">.*?<\/row>/, "");
+      const novas = linhas
+        .map((valores, k) => {
+          const numero = PRIMEIRA_LINHA_DE_DADOS + k;
+          const celulas = COLUNAS_DO_MODELO.map((coluna, j) => {
+            const celula = valores[coluna];
+            const ref = `${letraDaColuna(j)}${numero}`;
+            if (celula === undefined || celula === "") return "";
+            return typeof celula === "number"
+              ? `<c r="${ref}"><v>${celula}</v></c>`
+              : `<c r="${ref}" s="1" t="s"><v>${indice(escaparXml(String(celula)))}</v></c>`;
+          }).join("");
+          return `<row r="${numero}">${celulas}</row>`;
+        })
+        .join("");
+      xml = xml.replace("</sheetData>", `${novas}</sheetData>`);
+    }
+    saida[nome] = xml;
+  }
+  saida["xl/sharedStrings.xml"] =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
+    `<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${textos.length}" uniqueCount="${textos.length}">` +
+    textos.map((t) => `<si><t>${t}</t></si>`).join("") +
+    "</sst>";
+  saida["[Content_Types].xml"] = saida["[Content_Types].xml"]!.replace(
+    "</Types>",
+    '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>',
+  );
+  saida["xl/_rels/workbook.xml.rels"] = saida[
+    "xl/_rels/workbook.xml.rels"
+  ]!.replace(
+    "</Relationships>",
+    '<Relationship Id="rId99" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>',
+  );
+  saida["docProps/app.xml"] =
+    '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Microsoft Excel</Application></Properties>';
+  return zipComprimido(saida);
+}
+
+/** Coluna (0, 1, …) → letras (A, B, …). */
+function letraDaColuna(indiceDaColuna: number): string {
+  let n = indiceDaColuna + 1;
+  let saida = "";
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    saida = String.fromCharCode(65 + r) + saida;
+    n = Math.floor((n - 1) / 26);
+  }
+  return saida;
+}
+
+describe("T220 — o modelo baixado, preenchido e salvo como no Excel", () => {
+  async function lerPreenchida() {
+    const bytes = await preencherComoOExcel(gerarModeloXlsx(), PREENCHIDAS);
+    const lida = await lerPlanilhaXlsx(bytes);
+    if ("erro" in lida) throw new Error(lida.erro);
+    return lida;
+  }
+
+  it("a pasta salva tem textos compartilhados e entradas comprimidas — e as quatro abas", async () => {
+    const bytes = await preencherComoOExcel(gerarModeloXlsx(), PREENCHIDAS);
+    // Método 8 (DEFLATE) na primeira entrada local.
+    expect(new DataView(bytes.buffer).getUint16(8, true)).toBe(8);
+    expect(Object.keys(await lerAbasXlsx(bytes))).toEqual([
+      ABA_COLABORADORES,
+      ABA_INSTRUCOES,
+      ABA_EXEMPLOS,
+      ABA_LISTAS,
+    ]);
+  });
+
+  it("lê só as linhas digitadas (a partir da 6), com números de volta a texto", async () => {
+    const lida = await lerPreenchida();
+    expect(lida.colunas).toEqual(COLUNAS_DO_MODELO);
+    expect(lida.linhas.map((l) => l.numero)).toEqual([6, 7, 8]);
+    expect(lida.linhas[0]!.valores).toMatchObject({
+      cpf: "08000000806",
+      data_nascimento: "15/05/1990",
+      salario: "3500.50",
+      jornada_semanal_horas: "44",
+      numero: "100",
+      cep: "01001000",
+    });
+  });
+
+  it("os corpos enviados são os da fixture que a API admite e compara com a ficha", async () => {
+    const conferidas = conferirPlanilha(
+      await lerPreenchida(),
+      REFERENCIAS_DA_FICHA,
+      "2026-11-30",
+    );
+    expect(conferidas[0]!.erros).toEqual([]);
+    expect(conferidas[1]!.erros).toEqual([]);
+    const corpos = conferidas
+      .filter((c) => c.admissao !== null)
+      .map((c) => montarAdmissao(c.admissao!, "@empresa"));
+    expect(corpos).toEqual(FIXTURE.admissoes);
+  });
+
+  it("a linha com erro diz linha, campo e motivo, e não vira admissão", async () => {
+    const conferidas = conferirPlanilha(
+      await lerPreenchida(),
+      REFERENCIAS_DA_FICHA,
+      "2026-11-30",
+    );
+    const comErro = conferidas[2]!;
+    expect(comErro.numero).toBe(8);
+    expect(comErro.admissao).toBeNull();
+    expect(comErro.erros).toEqual([
+      { campo: "CPF", motivo: "não é um CPF válido (confira os 11 dígitos)" },
+      {
+        campo: "UF",
+        motivo: "use a sigla de um estado brasileiro (por exemplo, SP)",
+      },
+    ]);
+    expect(JSON.stringify(comErro.erros)).not.toMatch(/700\.000|XX/);
+  });
+
+  it("gerado pela própria biblioteca (sem passar pelo Excel), chega aos mesmos corpos", async () => {
+    const colaboradores = (await lerAbasXlsx(gerarModeloXlsx()))[
+      ABA_COLABORADORES
+    ]!.slice(0, LINHA_DO_CABECALHO);
+    const bytes = montarXlsx(
+      [
+        {
+          nome: ABA_COLABORADORES,
+          linhas: [
+            ...colaboradores,
+            ...PREENCHIDAS.slice(0, 2).map((valores) =>
+              COLUNAS_DO_MODELO.map((coluna) => valores[coluna] ?? ""),
+            ),
+          ],
+        },
+      ],
+      { textosCompartilhados: true },
+    );
+    const lida = await lerPlanilhaXlsx(bytes);
+    if ("erro" in lida) throw new Error(lida.erro);
+    const corpos = conferirPlanilha(lida, REFERENCIAS_DA_FICHA, "2026-11-30")
+      .filter((c) => c.admissao !== null)
+      .map((c) => montarAdmissao(c.admissao!, "@empresa"));
+    expect(corpos).toEqual(FIXTURE.admissoes);
+  });
+});
+
+describe("T220 — recusas do layout em blocos", () => {
+  async function topo(): Promise<string[][]> {
+    return (await lerAbasXlsx(gerarModeloXlsx()))[ABA_COLABORADORES]!.slice(
+      0,
+      LINHA_DO_CABECALHO,
+    );
+  }
+  const PESSOA = COLUNAS_DO_MODELO.map(
+    (coluna) =>
+      (
+        ({
+          nome: "Pessoa Sintética Um",
+          cpf: "600.000.006-55",
+          data_nascimento: "15/05/1990",
+          tipo_vinculo: "CLT",
+          data_admissao: "01/12/2026",
+          departamento_codigo: "ADM",
+          cargo_codigo: "ANALISTA",
+          salario: "1.621,00",
+        }) as Partial<Record<Coluna, string>>
+      )[coluna] ?? "",
+  );
+
+  it("título de coluna alterado recusa o arquivo inteiro", async () => {
+    const linhas = await topo();
+    linhas[4] = [...linhas[4]!];
+    linhas[4][1] = "Documento";
+    expect(await erroDe(pasta([...linhas, PESSOA]))).toMatch(
+      /cabeçalho da aba Colaboradores foi alterado/,
+    );
+  });
+
+  it("coluna a mais depois dos títulos recusa o arquivo inteiro", async () => {
+    const linhas = await topo();
+    linhas[4] = [...linhas[4]!, "CNPJ da empresa"];
+    expect(await erroDe(pasta([...linhas, [...PESSOA, "x"]]))).toMatch(
+      /colunas fora do modelo/,
+    );
+  });
+
+  it(`conteúdo depois da última coluna (${COLUNAS_DO_MODELO.length}ª) recusa o arquivo inteiro`, async () => {
+    expect(
+      await erroDe(pasta([...(await topo()), [...PESSOA, "sobra"]])),
+    ).toMatch(new RegExp(`fora das ${COLUNAS_DO_MODELO.length} colunas`));
+  });
+
+  it("sem as linhas de título acima (títulos na linha 1), os títulos continuam valendo", async () => {
+    const linhas = await topo();
+    const lida = await lerPlanilhaXlsx(pasta([linhas[4]!, PESSOA]));
+    if ("erro" in lida) throw new Error(lida.erro);
+    expect(lida.linhas.map((l) => l.numero)).toEqual([2]);
+    expect(conferirPlanilha(lida, REFERENCIAS, "2026-11-18")[0]!.erros).toEqual(
+      [],
+    );
+  });
+
+  it("fórmula numa célula do layout em blocos recusa o arquivo", async () => {
+    const linha: CelulaXlsx[] = [...PESSOA];
+    linha[2] = { formula: "DATE(1990,5,15)", valor: 33008 };
+    expect(await erroDe(pasta([...(await topo()), linha]))).toMatch(
+      /fórmula na linha 6/,
     );
   });
 });

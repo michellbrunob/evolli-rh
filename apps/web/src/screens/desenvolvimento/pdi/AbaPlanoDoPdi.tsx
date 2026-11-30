@@ -217,7 +217,7 @@ export function AbaPlanoDoPdi(props: AbaPlanoProps) {
               </header>
               <div
                 id={`pdi-cat-${c.id}`}
-                className="pdi-cat-pagina"
+                className="pdi-cat-pagina__corpo"
                 hidden={recolhidas.has(c.id)}
               >
                 {c.pontos.map((p) => (

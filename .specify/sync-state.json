@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
-  "lastConvergedAt": "2026-11-29",
-  "lastIntegratedTask": 217,
-  "lastRecordedTask": 218,
+  "lastConvergedAt": "2026-11-30",
+  "lastIntegratedTask": 218,
+  "lastRecordedTask": 219,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T218",
-    "status": "desenvolvimento_ficha_em_andamento",
-    "reason": "T217 integrada em main pela PR #209 (squash 606b82a), com a CI de push 3/3 verde (run 46267854241); convergida no primeiro commit da T218. T218 (aba Desenvolvimento da ficha) em andamento na branch codex/t218-desenvolvimento, conforme docs/decisions/t218-desenvolvimento-ficha.md. Sem PR."
+    "id": "T219",
+    "status": "comentarios_ficha_em_andamento",
+    "reason": "T218 integrada em main pela PR #210 (squash a5420d0); convergida no primeiro commit da T219. T219 (aba Comentarios da ficha) em andamento na branch codex/t219-comentarios, conforme docs/decisions/t219-comentarios-ficha.md. Sem PR."
   },
   "openDeliveries": [
     {
-      "id": "T218",
+      "id": "T219",
       "pullRequest": null,
-      "status": "desenvolvimento_ficha_em_andamento"
+      "status": "comentarios_ficha_em_andamento"
     }
   ],
   "requiredArtifacts": [

@@ -594,6 +594,14 @@ export function PaginaDoPdi({
                       descricao="Copia o plano para um rascunho novo."
                     />
                   ) : null}
+                  {pdi.estado !== "rascunho" ? (
+                    <ItemDoMenu
+                      icone={<IconeDocumento tamanho={16} />}
+                      disabled
+                      titulo="Baixar PDF"
+                      descricao="O PDF chega numa próxima etapa do Evolli."
+                    />
+                  ) : null}
                   {acoes.has("pausar") ||
                   acoes.has("retomar") ||
                   acoes.has("concluir") ||

@@ -12,9 +12,11 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pesquisasDoColaborador } from "../../../api/pesquisasClient";
 import { pdisDoColaborador } from "../../../api/pdiClient";
+import { servicoDeComentariosDoServidor } from "../../../api/comentariosClient";
 import { FichaDoColaborador } from "./FichaDoColaborador";
 import {
   buscarColaborador,
@@ -74,6 +76,20 @@ vi.mock("../../../api/movimentacaoClient");
 vi.mock("../../../api/escalaClient");
 vi.mock("../../../api/pesquisasClient");
 vi.mock("../../../api/pdiClient");
+vi.mock("../../../api/comentariosClient", async () => {
+  const actual = await vi.importActual<
+    typeof import("../../../api/comentariosClient")
+  >("../../../api/comentariosClient");
+  return {
+    ...actual,
+    servicoDeComentariosDoServidor: {
+      listar: vi.fn(),
+      criar: vi.fn(),
+      editar: vi.fn(),
+      excluir: vi.fn(),
+    },
+  };
+});
 
 const ID = "8f0c2a4e-1b2c-4d3e-8f4a-5b6c7d8e9f01";
 const GESTORA = "3c2b1a09-8f7e-4d6c-9b5a-4e3d2c1b0a99";
@@ -991,5 +1007,168 @@ describe("T217 — ficha: aba Documentos", () => {
     expect(
       screen.getByRole("button", { name: "Mais ações: RG" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("T219 — ficha: aba Comentários", () => {
+  it("RH e DP veem a aba com o compositor; quem não é só o aviso", async () => {
+    vi.mocked(servicoDeComentariosDoServidor.listar).mockResolvedValue({
+      itens: [],
+      total: 0,
+      pagina: 1,
+      porPagina: 30,
+      autorAtual: { nome: "Ana Sintética", iniciais: "AS", fotoVersao: null },
+    });
+    montar({ aba: "comentarios" });
+    expect(
+      await screen.findByRole("textbox", { name: "Novo comentário" }),
+    ).toBeInTheDocument();
+    expect(servicoDeComentariosDoServidor.listar).toHaveBeenCalledWith(ID);
+    expect(screen.queryByText(/próximas versões/)).toBeNull();
+  });
+
+  it("sem perfil de RH ou DP, nada é consultado", async () => {
+    montar({ aba: "comentarios", podeEditar: false });
+    expect(
+      await screen.findByText(
+        "Os comentários ficam visíveis só para o RH e o DP.",
+      ),
+    ).toBeInTheDocument();
+    expect(servicoDeComentariosDoServidor.listar).not.toHaveBeenCalled();
+  });
+});
+
+describe("T219 — barra de abas em telas estreitas (notebook e celular)", () => {
+  /** Simula a faixa com 600 px visíveis e 1.000 px de abas. */
+  function faixaQueNaoCabe(lista: HTMLElement) {
+    Object.defineProperty(lista, "clientWidth", {
+      configurable: true,
+      value: 600,
+    });
+    Object.defineProperty(lista, "scrollWidth", {
+      configurable: true,
+      value: 1000,
+    });
+  }
+
+  it("com abas fora da vista, seta e esmaecido do lado delas; rolar mostra a outra seta", async () => {
+    montar();
+    const lista = await screen.findByRole("tablist", {
+      name: "Seções da ficha",
+    });
+    expect(
+      screen.queryByRole("button", { name: "Ver próximas abas" }),
+    ).toBeNull();
+    faixaQueNaoCabe(lista);
+    fireEvent(window, new Event("resize"));
+    const proximas = await screen.findByRole("button", {
+      name: "Ver próximas abas",
+    });
+    expect(lista.parentElement).toHaveClass("ficha-ref__abas-faixa--depois");
+    expect(
+      screen.queryByRole("button", { name: "Ver abas anteriores" }),
+    ).toBeNull();
+    fireEvent.click(proximas);
+    expect(lista.scrollLeft).toBeGreaterThan(0);
+    lista.scrollLeft = 400;
+    fireEvent.scroll(lista);
+    expect(
+      await screen.findByRole("button", { name: "Ver abas anteriores" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Ver próximas abas" }),
+    ).toBeNull();
+    expect(lista.parentElement).toHaveClass("ficha-ref__abas-faixa--antes");
+  });
+
+  it("a aba atual é rolada para a área visível (a última, Comentários)", async () => {
+    vi.mocked(servicoDeComentariosDoServidor.listar).mockReturnValue(
+      new Promise(() => {}),
+    );
+    const largura = vi
+      .spyOn(HTMLElement.prototype, "offsetWidth", "get")
+      .mockReturnValue(120);
+    const esquerda = vi
+      .spyOn(HTMLElement.prototype, "offsetLeft", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.getAttribute("aria-selected") === "true" ? 880 : 0;
+      });
+    const cliente = vi
+      .spyOn(HTMLElement.prototype, "clientWidth", "get")
+      .mockReturnValue(600);
+    try {
+      montar({ aba: "comentarios" });
+      const lista = await screen.findByRole("tablist", {
+        name: "Seções da ficha",
+      });
+      // 880 + 120 + 72 de folga (além da seta e do esmaecido) - 600 visíveis.
+      expect(lista.scrollLeft).toBe(472);
+    } finally {
+      largura.mockRestore();
+      esquerda.mockRestore();
+      cliente.mockRestore();
+    }
+  });
+
+  it("teclado: setas, Home e End trocam de aba e levam o foco", async () => {
+    const { onTrocarAba } = montar();
+    const lista = await screen.findByRole("tablist", {
+      name: "Seções da ficha",
+    });
+    const abas = within(lista).getAllByRole("tab");
+    fireEvent.keyDown(abas[0]!, { key: "ArrowRight" });
+    expect(onTrocarAba).toHaveBeenLastCalledWith("salarios");
+    expect(abas[1]).toHaveFocus();
+    fireEvent.keyDown(abas[0]!, { key: "End" });
+    expect(onTrocarAba).toHaveBeenLastCalledWith("comentarios");
+    expect(abas[8]).toHaveFocus();
+    fireEvent.keyDown(abas[0]!, { key: "ArrowLeft" });
+    expect(onTrocarAba).toHaveBeenLastCalledWith("comentarios");
+  });
+});
+
+describe("T219 — barra de abas: CSS por espaço disponível (P-02, P-04)", () => {
+  const css = readFileSync(
+    "src/screens/pessoas/ficha/FichaDoColaborador.css",
+    "utf8",
+  ).replace(/\r\n/g, "\n");
+  /** Corpo de um bloco `@container`/`@media` pelo cabeçalho exato. */
+  function bloco(cabecalho: string): string {
+    const i = css.indexOf(cabecalho);
+    if (i < 0) return "";
+    let nivel = 0;
+    for (let j = css.indexOf("{", i); j < css.length; j++) {
+      if (css[j] === "{") nivel++;
+      if (css[j] === "}" && --nivel === 0) return css.slice(i, j + 1);
+    }
+    return "";
+  }
+
+  it("a faixa é um contêiner de largura; a compactação segue o espaço, não a tela", () => {
+    expect(css).toMatch(
+      /\.ficha-ref__abas-faixa \{[^}]*container: abas-da-ficha \/ inline-size;/,
+    );
+    expect(css).not.toMatch(/@media \(max-width: 96rem\)/);
+  });
+
+  it("1ª faixa (até 74rem): espaço e fonte menores, ícones mantidos", () => {
+    const b = bloco("@container abas-da-ficha (max-width: 74rem)");
+    expect(b).toMatch(/\.ficha-ref__abas \{[^}]*gap: var\(--space-xs\)/);
+    expect(b).toMatch(
+      /\.ficha-ref__aba \{[^}]*gap: var\(--space-xxs\);[^}]*font-size: var\(--text-caption\)/,
+    );
+    expect(b).not.toMatch(/display: none/);
+  });
+
+  it("2ª faixa (até 65.5rem): sem os ícones das abas, que são decorativos", () => {
+    const b = bloco("@container abas-da-ficha (max-width: 65.5rem)");
+    expect(b).toMatch(/\.ficha-ref__aba > svg \{[^}]*display: none/);
+  });
+
+  it("P-04: no celular, as setas têm alvo de toque de 44 px", () => {
+    const b = bloco("@media (max-width: 47.99rem)");
+    expect(b).toMatch(
+      /\.ficha-ref__abas-seta \{[^}]*width: var\(--touch-target\);[^}]*height: var\(--touch-target\)/,
+    );
   });
 });

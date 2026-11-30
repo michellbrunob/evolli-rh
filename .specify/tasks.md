@@ -3660,12 +3660,20 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** envio de e-mail, assinatura eletrônica, OCR e leitura automática.
 
 115.  **T218 - Desenvolvimento da ficha**
-      - **Estado:** em andamento na branch `codex/t218-desenvolvimento`, a partir do squash da T217
-        em `main` (`606b82a`, PR #209). Sem PR.
+      - **Estado:** **integrada** em `main` pela PR #210 (squash `a5420d0`, 30/11/2026).
       - **Objetivo:** implementar a aba Desenvolvimento da ficha do colaborador igual à referência
         em funcionalidades, regras, estados e interface, conferida com cenários reais, conforme o
         [documento de decisão](../docs/decisions/t218-desenvolvimento-ficha.md).
       - **Fora de escopo:** envio de e-mail e IA.
+
+116.  **T219 - Comentários da ficha**
+      - **Estado:** em andamento na branch `codex/t219-comentarios`, a partir do squash da T218
+        em `main` (`a5420d0`, PR #210). Sem PR.
+      - **Objetivo:** implementar a aba Comentários da ficha do colaborador: notas internas do RH
+        e do DP com texto rico mínimo, edição pelo autor, exclusão lógica e auditoria, conforme o
+        [documento de decisão](../docs/decisions/t219-comentarios-ficha.md); ajustar a barra de
+        abas da ficha para caber em telas de notebook.
+      - **Fora de escopo:** anexos, menções, respostas, reações, e-mail, portal e gestor.
 
 ## Regra obrigatória para as próximas tarefas
 

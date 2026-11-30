@@ -22,6 +22,8 @@ import {
   listarColaboradores,
 } from "../api/colaboradoresClient";
 import {
+  listarAreas,
+  listarCentrosCusto,
   listarDepartamentos,
   listarEmpresasMulti,
   listarUnidades,
@@ -38,6 +40,8 @@ vi.mock("../api/organizacaoClient", async (original) => ({
   listarEmpresasMulti: vi.fn(),
   listarDepartamentos: vi.fn(),
   listarUnidades: vi.fn(),
+  listarAreas: vi.fn(),
+  listarCentrosCusto: vi.fn(),
 }));
 vi.mock("../api/cargoClient", async (original) => ({
   ...(await original<typeof import("../api/cargoClient")>()),
@@ -89,6 +93,9 @@ beforeEach(() => {
   vi.mocked(listarDepartamentos).mockResolvedValue(paginado([]));
   vi.mocked(listarCargos).mockResolvedValue(paginado([]));
   vi.mocked(listarUnidades).mockResolvedValue(paginado([]) as never);
+  // T220 — a conferência também lê Área e Centro de custo.
+  vi.mocked(listarAreas).mockResolvedValue(paginado([]) as never);
+  vi.mocked(listarCentrosCusto).mockResolvedValue(paginado([]) as never);
 });
 
 describe("T209 (Bloco C) — rota da importação", () => {

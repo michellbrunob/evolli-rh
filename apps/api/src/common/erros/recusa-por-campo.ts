@@ -247,6 +247,8 @@ export type CampoPublico =
   | "duracaoMeses"
   | "tituloSugerido"
   | "pdiAnteriorId"
+  // T219 — o conteúdo do comentário da ficha.
+  | "conteudo"
   | "data"
   | CaminhoDoPlano;
 

@@ -21,6 +21,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, enviarAdmissao } from "../../../api/colaboradoresClient";
 import { listarCargos } from "../../../api/cargoClient";
 import {
+  listarAreas,
+  listarCentrosCusto,
   listarDepartamentos,
   listarEmpresasMulti,
   listarUnidades,
@@ -34,8 +36,7 @@ import { baixarArquivo } from "../../dashboard/exportacao";
 import { Button, Dialog, IconButton } from "../../../ui";
 import { ROTULO_TIPO_DE_VINCULO } from "../ColaboradoresScreen";
 import {
-  COLUNAS_OBRIGATORIAS,
-  COLUNAS_OPCIONAIS,
+  DEFINICAO_DAS_COLUNAS,
   LIMITE_DE_LINHAS,
   chaveDaLinha,
   conferirPlanilha,
@@ -45,7 +46,6 @@ import {
   relatorioDeErros,
   verificarTamanho,
   type AdmissaoDaLinha,
-  type Coluna,
   type ItemDoRelatorio,
   type LinhaConferida,
   type ReferenciaDoCatalogo,
@@ -67,19 +67,6 @@ const ROTULO_DO_ARQUIVO = "Arquivo da planilha (.xlsx ou .csv)";
 /** T212 — o que o campo de arquivo aceita. */
 const FORMATOS_ACEITOS = `.xlsx,.csv,${TIPO_MIME_XLSX},text/csv`;
 const AVISO_NADA_IMPORTADO = "Nenhuma pessoa da planilha foi importada ainda.";
-
-/** O que cada coluna aceita, para a tabela do passo 1. */
-const FORMATO_DA_COLUNA: Readonly<Record<Coluna, string>> = {
-  nome: "Nome completo, de 2 a 160 caracteres",
-  tipo_vinculo: "CLT, Estágio, Aprendiz, PJ, Temporário ou Outro controlado",
-  data_admissao: "DD/MM/AAAA",
-  data_nascimento: "DD/MM/AAAA, até hoje",
-  departamento_codigo: "Código de um departamento ativo da empresa",
-  cargo_codigo: "Código de um cargo ativo da empresa",
-  salario: "Salário bruto da admissão, em reais (ex.: 1.621,00)",
-  matricula: "De 2 a 32 letras, números, hífen ou sublinhado",
-  unidade_codigo: "Código de uma unidade ativa da empresa",
-};
 
 type Passo = "arquivo" | "conferencia" | "resultado";
 
@@ -114,6 +101,16 @@ const ENTROU: ReadonlySet<EstadoDoEnvio> = new Set([
 /** A mesma pessoa (mesma chave) já admitida antes, com outros dados. */
 const MOTIVO_DIVERGENTE =
   "Esta pessoa já foi importada antes com outros dados. Confira e corrija pela ficha.";
+
+/**
+ * T220 — o dado único que o servidor recusou (409), dito pelo campo — nunca
+ * o valor enviado.
+ */
+const MOTIVO_EM_USO: Readonly<Record<string, string>> = {
+  "perfilPessoal.cpf": "CPF já cadastrado nesta empresa.",
+  matricula: "Matrícula já usada nesta empresa.",
+  "contatos.emailPessoal": "E-mail pessoal já usado nesta empresa.",
+};
 
 /**
  * Linha pronta para enviar, com a chave fixada na conferência: determinística
@@ -163,7 +160,10 @@ async function todosAtivos(
     status: string;
     pagina: number;
     tamanhoPagina: number;
-  }) => Promise<{ itens: ReferenciaDoCatalogo[]; total: number }>,
+  }) => Promise<{
+    itens: Array<ReferenciaDoCatalogo & { departamentoId?: string }>;
+    total: number;
+  }>,
 ): Promise<ReferenciaDoCatalogo[]> {
   const itens: ReferenciaDoCatalogo[] = [];
   for (let pagina = 1; ; pagina += 1) {
@@ -172,7 +172,14 @@ async function todosAtivos(
       pagina,
       tamanhoPagina: 100,
     });
-    itens.push(...resposta.itens.map(({ id, codigo }) => ({ id, codigo })));
+    itens.push(
+      ...resposta.itens.map(({ id, codigo, departamentoId }) => ({
+        id,
+        codigo,
+        // T220 — a área leva o seu departamento.
+        ...(departamentoId ? { departamentoId } : {}),
+      })),
+    );
     if (resposta.itens.length === 0 || itens.length >= resposta.total) {
       return itens;
     }
@@ -192,8 +199,13 @@ function motivoDaRecusa(erro: ApiError): string {
   if (erro.codigo === "idempotencia_conteudo_divergente") {
     return MOTIVO_DIVERGENTE;
   }
-  const doCampo = erro.erros?.[0]?.motivo;
-  return doCampo ?? erro.message;
+  const primeiro = erro.erros?.[0];
+  if (primeiro?.motivo === "em_uso" && MOTIVO_EM_USO[primeiro.campo]) {
+    return (erro.erros ?? [])
+      .map((e) => MOTIVO_EM_USO[e.campo] ?? e.motivo)
+      .join(" ");
+  }
+  return primeiro?.motivo ?? erro.message;
 }
 
 export interface ImportarColaboradoresScreenProps {
@@ -327,12 +339,22 @@ export function ImportarColaboradoresScreen({
         setErroDoArquivo(lida.erro);
         return;
       }
-      const [departamentos, cargos, unidades] = await Promise.all([
-        todosAtivos(listarDepartamentos),
-        todosAtivos(listarCargos),
-        todosAtivos(listarUnidades),
-      ]);
-      const referencias: Referencias = { departamentos, cargos, unidades };
+      const [departamentos, cargos, unidades, areas, centrosCusto] =
+        await Promise.all([
+          todosAtivos(listarDepartamentos),
+          todosAtivos(listarCargos),
+          todosAtivos(listarUnidades),
+          // T220 — Área e Centro de custo, também só os ativos da empresa.
+          todosAtivos(listarAreas),
+          todosAtivos(listarCentrosCusto),
+        ]);
+      const referencias: Referencias = {
+        departamentos,
+        cargos,
+        unidades,
+        areas,
+        centrosCusto,
+      };
       const linhas = conferirPlanilha(lida, referencias, hojeLocal());
       setNomeDoArquivo(arquivo.name);
       setConferidas(linhas);
@@ -544,11 +566,13 @@ export function ImportarColaboradoresScreen({
             Modelo e arquivo
           </h2>
           <p className="importar-colaboradores__texto">
-            O modelo é uma planilha .xlsx, com as abas Colaboradores, Exemplos e
-            Instruções; um .csv em UTF-8 continua aceito, com o mesmo cabeçalho.
-            Até {LIMITE_DE_LINHAS} linhas e 1 MB. O arquivo é lido só neste
-            navegador — não é enviado nem guardado. Colunas fora do modelo (como
-            CPF, salário ou contatos) recusam o arquivo inteiro.
+            O modelo é uma planilha .xlsx, com as colunas em blocos (pessoa,
+            contatos, vínculo, lotação, contrato e endereço) e as abas
+            Instruções, Exemplos e Listas. Um .csv em UTF-8 continua aceito, e o
+            modelo anterior do Evolli também. Até {LIMITE_DE_LINHAS} linhas e 1
+            MB. As pessoas entram sempre na empresa selecionada. O arquivo é
+            lido só neste navegador — não é enviado nem guardado. Colunas fora
+            do modelo recusam o arquivo inteiro.
           </p>
           <div className="importar-colaboradores__tabela-rolagem">
             <table className="importar-colaboradores__tabela">
@@ -556,28 +580,20 @@ export function ImportarColaboradoresScreen({
               <thead>
                 <tr>
                   <th scope="col">Coluna</th>
+                  <th scope="col">Bloco</th>
                   <th scope="col">Uso</th>
                   <th scope="col">Formato</th>
                 </tr>
               </thead>
               <tbody>
-                {[...COLUNAS_OBRIGATORIAS, ...COLUNAS_OPCIONAIS].map(
-                  (coluna) => (
-                    <tr key={coluna}>
-                      <th scope="row">
-                        <code>{coluna}</code>
-                      </th>
-                      <td>
-                        {(COLUNAS_OBRIGATORIAS as readonly string[]).includes(
-                          coluna,
-                        )
-                          ? "Obrigatória"
-                          : "Opcional"}
-                      </td>
-                      <td>{FORMATO_DA_COLUNA[coluna]}</td>
-                    </tr>
-                  ),
-                )}
+                {DEFINICAO_DAS_COLUNAS.map((coluna) => (
+                  <tr key={coluna.chave}>
+                    <th scope="row">{coluna.rotulo}</th>
+                    <td>{coluna.bloco}</td>
+                    <td>{coluna.obrigatoria ? "Obrigatória" : "Opcional"}</td>
+                    <td>{coluna.formato}</td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>

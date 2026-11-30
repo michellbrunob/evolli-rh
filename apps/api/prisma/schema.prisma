@@ -598,6 +598,12 @@ enum AuditAction {
   desenvolvimento_modelo_alterado       @map("desenvolvimento.modelo.alterado")
   desenvolvimento_modelo_excluido       @map("desenvolvimento.modelo.excluido")
 
+  // T219 — aba Comentários da ficha: criar, editar e excluir (lógico). Só o
+  // id do comentário; nunca o conteúdo.
+  pessoas_comentario_criado   @map("pessoas.comentario.criado")
+  pessoas_comentario_alterado @map("pessoas.comentario.alterado")
+  pessoas_comentario_removido @map("pessoas.comentario.removido")
+
   // T215 — aba Férias e ausências da ficha: a leitura (dados de saúde) e o
   // anexo (atestado ou documento). Sem conteúdo, nome, formato ou tamanho.
   pessoas_ausencia_consultada     @map("pessoas.ausencia.consultada")
@@ -998,6 +1004,8 @@ model Empresa {
   // T218 — Desenvolvimento (PDI) e os modelos da empresa.
   pdis                         Pdi[]
   modelosPdi                   PdiModelo[]
+  // T219 — comentários da ficha do colaborador.
+  comentariosColaborador       ColaboradorComentario[]
 
   @@index([status])
   @@map("empresa")
@@ -1371,6 +1379,8 @@ model Colaborador {
   /// T218 — PDIs da pessoa e os que ela conduz como gestora responsável.
   pdis                       Pdi[]                       @relation("PdiDoColaborador")
   pdisComoGestor             Pdi[]                       @relation("GestorDoPdi")
+  /// T219 — comentários do RH e do DP na ficha.
+  comentarios                ColaboradorComentario[]
 
   @@index([situacao])
   @@map("colaborador")
@@ -4438,4 +4448,42 @@ model PdiModelo {
 
   @@index([empresaId])
   @@map("pdi_modelo")
+}
+
+/// T219 — comentário do RH ou do DP na ficha do colaborador, na empresa.
+/// `conteudo` é HTML já limpo no servidor (lista branca: p, br, strong, em,
+/// u e a[href]). Só o autor edita (`editado_em`); excluir é lógico
+/// (`removido_em`). Contas são ids de `access_user`, sem FK: a trilha formal
+/// fica em `audit_event`.
+model ColaboradorComentario {
+  id            String    @id @default(uuid())
+  empresaId     String    @map("empresa_id")
+  colaboradorId String    @map("colaborador_id")
+  autorId       String    @map("autor_id")
+  conteudo      String    @db.VarChar(20000)
+  criadoEm      DateTime  @default(now()) @map("criado_em")
+  editadoEm     DateTime? @map("editado_em")
+  removidoEm    DateTime? @map("removido_em")
+  removidoPorId String?   @map("removido_por_id")
+
+  empresa     Empresa                       @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  colaborador Colaborador                   @relation(fields: [colaboradorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  versoes     ColaboradorComentarioVersao[]
+
+  @@index([colaboradorId, empresaId, criadoEm(sort: Desc)])
+  @@map("colaborador_comentario")
+}
+
+/// T219 — o conteúdo anterior de cada edição (imutável).
+model ColaboradorComentarioVersao {
+  id               String   @id @default(uuid())
+  comentarioId     String   @map("comentario_id")
+  conteudo         String   @db.VarChar(20000)
+  substituidoEm    DateTime @default(now()) @map("substituido_em")
+  substituidoPorId String   @map("substituido_por_id")
+
+  comentario ColaboradorComentario @relation(fields: [comentarioId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([comentarioId])
+  @@map("colaborador_comentario_versao")
 }

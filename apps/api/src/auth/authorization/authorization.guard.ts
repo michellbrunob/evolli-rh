@@ -25,6 +25,7 @@ import {
   isBeneficioResource,
   isPesquisaResource,
   isPdiResource,
+  isComentarioResource,
 } from "./permission.types";
 import { AuditResource } from "../../audit/audit.types";
 import {
@@ -103,6 +104,10 @@ function toAuditResource(resource: AuthorizationResource): AuditResource {
   if (isPdiResource(resource)) {
     if (resource === "modelo_pdi" || resource === "anexo_pdi") return resource;
     return "pdi";
+  }
+  // T219 — comentários da ficha.
+  if (isComentarioResource(resource)) {
+    return resource;
   }
   return "access_user";
 }

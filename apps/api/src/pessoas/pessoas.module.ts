@@ -76,9 +76,14 @@ import {
   escolherVerificadorDeArquivos,
 } from "./documentos-colaborador/verificador-de-arquivos";
 
+import { ComentarioColaboradorController } from "./comentarios/comentario-colaborador.controller";
+import { ComentarioColaboradorService } from "./comentarios/comentario-colaborador.service";
+
 @Module({
   imports: [AuthModule, AuditModule],
   controllers: [
+    // T219 — Comentários da ficha.
+    ComentarioColaboradorController,
     PoliticasFeriasController,
     ColaboradorController,
     VinculoController,
@@ -112,6 +117,7 @@ import {
   ],
   providers: [
     PessoasAuditoriaService,
+    ComentarioColaboradorService,
     ColaboradorService,
     VinculoService,
     MovimentacaoService,
