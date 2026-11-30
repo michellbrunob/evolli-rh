@@ -308,6 +308,20 @@ export function iniciais(nome: string): string {
   return `${primeira}${ultima}`.toUpperCase();
 }
 
+/**
+ * P3-11: de onde o PDI veio — modelo, cópia de outro PDI ou do zero
+ * (minúsculo, para compor "foco · origem").
+ */
+export function textoDaOrigem(pdi: {
+  readonly modeloOrigem: { readonly nome: string } | null;
+  readonly copiaDe?: { readonly titulo: string | null } | null;
+}): string {
+  if (pdi.copiaDe)
+    return `cópia de “${pdi.copiaDe.titulo?.trim() || "PDI sem título"}”`;
+  if (pdi.modeloOrigem) return `modelo ${pdi.modeloOrigem.nome}`;
+  return "do zero";
+}
+
 export function primeiroNome(nome: string): string {
   return nome.trim().split(/\s+/)[0] ?? nome;
 }

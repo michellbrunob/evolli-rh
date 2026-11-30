@@ -48,6 +48,7 @@ import {
   diaEMes,
   ROTULO_DA_CADENCIA,
   ROTULO_DO_FOCO,
+  textoDaOrigem,
 } from "../../../desenvolvimento/pdi/regrasDoPdi";
 import { diaCivilDeHoje } from "../../../../format/data";
 import { IconeDaCategoria } from "../../../desenvolvimento/pdi/EditorDoPlano";
@@ -479,7 +480,7 @@ function HistoricoDePdis({
             const r = resultadoDoItem(pdi);
             const apoio = [
               pdi.foco ? ROTULO_DO_FOCO[pdi.foco] : null,
-              pdi.modeloOrigem ? `modelo ${pdi.modeloOrigem.nome}` : "do zero",
+              textoDaOrigem(pdi),
             ]
               .filter(Boolean)
               .join(" · ");

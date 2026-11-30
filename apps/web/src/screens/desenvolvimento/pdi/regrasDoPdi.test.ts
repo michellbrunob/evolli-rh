@@ -21,6 +21,7 @@ import {
   textoDoPrazo,
   textoDoTamanho,
   textoEmDias,
+  textoDaOrigem,
 } from "./regrasDoPdi";
 import type { CategoriaDoPdi } from "../../../api/pdiClient";
 
@@ -321,5 +322,25 @@ describe("título do próximo PDI (igual ao servidor)", () => {
     expect(r.length).toBeLessThanOrEqual(120);
     expect(r.endsWith(" · 2ª etapa")).toBe(true);
     expect(tituloDoProximoPdi(null)).toBe("PDI · 2ª etapa");
+  });
+});
+
+describe("origem do PDI (P3-11)", () => {
+  it("cópia, modelo ou do zero", () => {
+    expect(
+      textoDaOrigem({
+        modeloOrigem: { nome: "Integração" },
+        copiaDe: { titulo: "Plano da Ana" },
+      }),
+    ).toBe("cópia de “Plano da Ana”");
+    expect(textoDaOrigem({ modeloOrigem: { nome: "Integração" } })).toBe(
+      "modelo Integração",
+    );
+    expect(textoDaOrigem({ modeloOrigem: null, copiaDe: null })).toBe(
+      "do zero",
+    );
+    expect(
+      textoDaOrigem({ modeloOrigem: null, copiaDe: { titulo: null } }),
+    ).toBe("cópia de “PDI sem título”");
   });
 });

@@ -308,11 +308,13 @@ function QuadroDeDados({ pdi }: { readonly pdi: PdiDetalhe }) {
         {pdi.foco ? ROTULO_DO_FOCO[pdi.foco] : "—"}
       </Dado>
       <Dado rotulo="Origem">
-        {pdi.modeloOrigem
-          ? `Modelo ${pdi.modeloOrigem.nome}`
-          : pdi.pdiAnteriorId
-            ? "Próximo PDI do anterior"
-            : "Do zero"}
+        {pdi.copiaDe
+          ? `Cópia de “${pdi.copiaDe.titulo?.trim() || "PDI sem título"}”`
+          : pdi.modeloOrigem
+            ? `Modelo ${pdi.modeloOrigem.nome}`
+            : pdi.pdiAnteriorId
+              ? "Próximo PDI do anterior"
+              : "Do zero"}
       </Dado>
       <Dado rotulo="Conversas">
         {pdi.cadencia ? `${ROTULO_DA_CADENCIA[pdi.cadencia]} · ` : ""}

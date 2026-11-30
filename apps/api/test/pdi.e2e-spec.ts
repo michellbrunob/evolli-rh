@@ -1949,6 +1949,12 @@ describe("T218 — PDI (e2e)", () => {
       const r = await post(`/v1/pdis/${pdi.id}/duplicar`, rhA)
         .send({ colaboradorId: outra.id })
         .expect(201);
+      // P3-11: a cópia diz de onde veio (detalhe e histórico da ficha).
+      expect(r.body.copiaDe).toEqual({ id: pdi.id, titulo: pdi.titulo });
+      const daFicha = (
+        await get(`/v1/colaboradores/${outra.id}/pdis`, rhA).expect(200)
+      ).body.historico;
+      expect(daFicha[0].copiaDe).toEqual({ id: pdi.id, titulo: pdi.titulo });
       expect(r.body).toMatchObject({
         estado: "rascunho",
         colaborador: { id: outra.id },

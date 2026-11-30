@@ -116,6 +116,8 @@ export interface PdiParaResumo {
   colaborador: { id: string; nome: string };
   gestorResponsavel: { id: string; nome: string } | null;
   cargoAlvo: { id: string; nome: string } | null;
+  /** P3-11: o evento de cópia, quando o PDI nasceu de "Duplicar". */
+  eventos?: readonly { alvoId: string | null; alvoTitulo: string | null }[];
   categorias: readonly CategoriaCarregada[];
   pontos: readonly Omit<PontoCarregado, "descricao" | "prazoRelativoMes">[];
   entregaveis: readonly Pick<
@@ -222,6 +224,8 @@ export interface ResumoDoPdi {
   colaborador: { id: string; nome: string };
   gestorResponsavel: { id: string; nome: string } | null;
   modeloOrigem: { id: string | null; nome: string } | null;
+  /** P3-11: o PDI de onde a cópia saiu ("Duplicar para outra pessoa"). */
+  copiaDe: { id: string | null; titulo: string | null } | null;
   inicio: Dia | null;
   fim: Dia | null;
   duracaoMeses: number | null;
@@ -428,6 +432,9 @@ export function resumirPdi(pdi: PdiParaResumo, hoje: Dia): ResumoDoPdi {
     gestorResponsavel: pdi.gestorResponsavel,
     modeloOrigem: pdi.modeloOrigemNome
       ? { id: pdi.modeloOrigemId, nome: pdi.modeloOrigemNome }
+      : null,
+    copiaDe: pdi.eventos?.[0]
+      ? { id: pdi.eventos[0].alvoId, titulo: pdi.eventos[0].alvoTitulo }
       : null,
     inicio,
     fim,

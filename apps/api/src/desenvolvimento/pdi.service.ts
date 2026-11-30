@@ -81,6 +81,14 @@ import { cancelarPdi } from "./desligamento-pdi";
 
 type Db = Prisma.TransactionClient;
 
+/** P3-11: o evento que marca a cópia (origem "cópia de <PDI>"). */
+const EVENTO_DA_COPIA = {
+  where: { tipo: "pdi_duplicado" },
+  orderBy: { criadoEm: "asc" },
+  take: 1,
+  select: { alvoId: true, alvoTitulo: true },
+} satisfies Prisma.Pdi$eventosArgs;
+
 export const INCLUIR_PDI = {
   colaborador: { select: { id: true, nome: true } },
   gestorResponsavel: { select: { id: true, nome: true } },
@@ -156,6 +164,7 @@ export const INCLUIR_PDI = {
     },
   },
   proximos: { orderBy: { criadoEm: "asc" }, select: { id: true } },
+  eventos: EVENTO_DA_COPIA,
 } satisfies Prisma.PdiInclude;
 
 /** O que o resumo (lista, aba e histórico) precisa. */
@@ -188,6 +197,7 @@ const INCLUIR_RESUMO = {
   conversas: {
     select: { id: true, dataPrevista: true, realizadaEm: true, criadoEm: true },
   },
+  eventos: EVENTO_DA_COPIA,
 } satisfies Prisma.PdiInclude;
 
 type LinhaPdi = Prisma.PdiGetPayload<{ include: typeof INCLUIR_PDI }>;

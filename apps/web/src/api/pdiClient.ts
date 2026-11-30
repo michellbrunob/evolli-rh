@@ -100,6 +100,11 @@ export interface ResumoDoPdi {
     readonly id: string | null;
     readonly nome: string;
   } | null;
+  /** P3-11: o PDI de onde a cópia saiu ("Duplicar para outra pessoa"). */
+  readonly copiaDe?: {
+    readonly id: string | null;
+    readonly titulo: string | null;
+  } | null;
   readonly inicio: Dia | null;
   readonly fim: Dia | null;
   readonly duracaoMeses: number | null;

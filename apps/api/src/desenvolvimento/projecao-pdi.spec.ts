@@ -196,6 +196,16 @@ describe("T218 — projeção do PDI", () => {
     expect(r.mesAtual).toBe(1);
   });
 
+  it("P3-11: a cópia traz o PDI de origem; sem o evento, nada", () => {
+    expect(resumirPdi(pdiBase(), HOJE).copiaDe).toBeNull();
+    expect(
+      resumirPdi(
+        pdiBase({ eventos: [{ alvoId: "pdi-0", alvoTitulo: "Original" }] }),
+        HOJE,
+      ).copiaDe,
+    ).toEqual({ id: "pdi-0", titulo: "Original" });
+  });
+
   it("alertas: ponto vencido só em andamento; prazo do PDI e sem acompanhamento", () => {
     const r = resumirPdi(pdiBase(), HOJE);
     expect(r.alertas).toEqual({
