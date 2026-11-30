@@ -231,6 +231,16 @@ export const PDI_RESOURCES = [
 export type PdiResource = (typeof PDI_RESOURCES)[number];
 
 /**
+ * T219 — Comentários da ficha do colaborador (decisão D4 da proprietária):
+ * ler (`read`), comentar (`create`) e editar ou excluir (`alter`) só `rh` e
+ * `dp`, com empresa ativa. Quem edita (só o autor) e quem exclui (o autor ou
+ * o `rh`) é decidido no service. Gestor, Portal e `master_tecnico`, negados.
+ */
+export const COMENTARIO_RESOURCES = ["comentario_colaborador"] as const;
+
+export type ComentarioResource = (typeof COMENTARIO_RESOURCES)[number];
+
+/**
  * T213 — documentos do colaborador com ARQUIVO real (ADR 0021), separados dos
  * metadados da Etapa 2 (`documento_metadado`):
  *
@@ -282,7 +292,8 @@ export type AuthorizationResource =
   | EscalaResource
   | BeneficioResource
   | PesquisaResource
-  | PdiResource;
+  | PdiResource
+  | ComentarioResource;
 
 export type AuthorizationAction =
   | "read"
@@ -405,6 +416,12 @@ export function isDadosPessoaisResource(
   resource: AuthorizationResource,
 ): resource is DadosPessoaisResource {
   return (DADOS_PESSOAIS_RESOURCES as readonly string[]).includes(resource);
+}
+
+export function isComentarioResource(
+  resource: AuthorizationResource,
+): resource is ComentarioResource {
+  return (COMENTARIO_RESOURCES as readonly string[]).includes(resource);
 }
 
 export function isPdiResource(

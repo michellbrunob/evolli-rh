@@ -4,8 +4,10 @@
  * conferência antes de salvar.
  */
 import { describe, expect, it } from "vitest";
+import type { AcaoPdi } from "../../api/listaDePdisClient";
 import type { ModeloDePdiDetalhe } from "../../api/modelosDePdiClient";
 import {
+  acoesDaSelecao,
   CATEGORIAS_PADRAO_PDI,
   conferirModelo,
   conferirPonto,
@@ -18,6 +20,7 @@ import {
   pontoVazio,
   rotuloDoPrazoRelativo,
   somaDosPesos,
+  textoDoLote,
   type PontoEmEdicao,
 } from "./regrasDeDesenvolvimento";
 
@@ -282,5 +285,40 @@ describe("conferir antes de salvar", () => {
     });
     m.categorias[0]!.pontos[0]!.prazoMes = 3;
     expect(conferirModelo(m)).toEqual({});
+  });
+});
+
+describe("seleção em massa da lista", () => {
+  const item = (id: string, acoes: AcaoPdi[]) => ({ id, acoes });
+
+  it("separa quem pode ser pausado e quem pode ser arquivado pelas `acoes`", () => {
+    const ativo = item("a", ["pausar", "concluir"]);
+    const concluido = item("c", ["arquivar"]);
+    const rascunho = item("r", ["excluir", "cancelar"]);
+    const r = acoesDaSelecao([ativo, concluido, rascunho]);
+    expect(r.pausaveis).toEqual([ativo]);
+    expect(r.arquivaveis).toEqual([concluido]);
+  });
+
+  it("item sem `acoes` (API antiga) não entra em nenhum lote", () => {
+    const antigo: { id: string; acoes?: AcaoPdi[] } = { id: "x" };
+    expect(acoesDaSelecao([antigo])).toEqual({
+      pausaveis: [],
+      arquivaveis: [],
+    });
+  });
+
+  it("o aviso do lote: tudo certo, parte falhou ou nada foi feito", () => {
+    expect(textoDoLote("pausar", 1, 0)).toBe("1 PDI pausado.");
+    expect(textoDoLote("arquivar", 3, 0)).toBe("3 PDIs arquivados.");
+    expect(textoDoLote("arquivar", 2, 1)).toBe(
+      "2 PDIs arquivados. 1 não pôde ser arquivado; atualize a lista e confira.",
+    );
+    expect(textoDoLote("pausar", 1, 2)).toBe(
+      "1 PDI pausado. 2 não puderam ser pausados; atualize a lista e confira.",
+    );
+    expect(textoDoLote("pausar", 0, 2)).toBe(
+      "Nenhum PDI foi pausado. Atualize a lista e tente de novo.",
+    );
   });
 });

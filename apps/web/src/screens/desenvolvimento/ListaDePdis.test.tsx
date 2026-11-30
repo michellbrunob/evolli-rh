@@ -23,6 +23,7 @@ import {
 import { ListaDePdis, textoDaContagem } from "./ListaDePdis";
 import { baixarArquivo } from "../dashboard/exportacao";
 import { lerAbasXlsx } from "../pessoas/importacao/planilhaXlsx";
+import { ProvedorDeAvisos } from "../pesquisas/avisos";
 
 vi.mock("../dashboard/exportacao", async (original) => {
   const actual = await original<typeof import("../dashboard/exportacao")>();
@@ -40,9 +41,19 @@ const abrirMenu = (nome: string | RegExp) =>
     ctrlKey: false,
   });
 
-function montar(servico = servicoFalso()) {
+/** O nome de cada item do menu (o título, sem a descrição do item). */
+const nomesDosItens = () =>
+  screen.getAllByRole("menuitem").map((i) => {
+    const rotulo = i.getAttribute("aria-labelledby");
+    return rotulo
+      ? document.getElementById(rotulo)!.textContent
+      : i.textContent;
+  });
+
+function montar(servico = servicoFalso(), comAvisos = false) {
   const onNavegar = vi.fn();
-  render(<ListaDePdis servico={servico} onNavegar={onNavegar} />);
+  const tela = <ListaDePdis servico={servico} onNavegar={onNavegar} />;
+  render(comAvisos ? <ProvedorDeAvisos>{tela}</ProvedorDeAvisos> : tela);
   return { servico, onNavegar };
 }
 
@@ -365,27 +376,37 @@ describe("lista de PDIs", () => {
     montar();
     await screen.findByRole("table", { name: "PDIs" });
     abrirMenu(`Ações do PDI de ${ITEM_ATIVO.colaborador.nome}`);
-    let itens = (await screen.findAllByRole("menuitem")).map(
-      (i) => i.textContent,
+    await screen.findAllByRole("menuitem");
+    expect(nomesDosItens()).toEqual([
+      "Abrir PDI",
+      "Exportar PDF",
+      "Duplicar para outra pessoa",
+    ]);
+    // O PDF ainda não existe no Evolli: fica visível, desabilitado e explicado.
+    const pdf = screen.getByRole("menuitem", { name: "Exportar PDF" });
+    expect(pdf).toHaveAttribute("aria-disabled", "true");
+    expect(pdf).toHaveAccessibleDescription(
+      "O PDF chega numa próxima etapa do Evolli.",
     );
-    expect(itens).toEqual(["Abrir PDI", "Duplicar para outra pessoa"]);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     abrirMenu(`Ações do PDI de ${ITEM_RASCUNHO.colaborador.nome}`);
     await waitFor(() =>
-      expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(
-        ["Continuar rascunho", "Cancelar PDI", "Excluir rascunho"],
-      ),
+      expect(nomesDosItens()).toEqual([
+        "Continuar rascunho",
+        "Cancelar PDI",
+        "Excluir rascunho",
+      ]),
     );
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     abrirMenu(`Ações do PDI de ${ITEM_CONCLUIDO.colaborador.nome}`);
-    await waitFor(() => {
-      itens = screen.getAllByRole("menuitem").map((i) => i.textContent);
-      expect(itens).toEqual([
+    await waitFor(() =>
+      expect(nomesDosItens()).toEqual([
         "Abrir PDI",
+        "Exportar PDF",
         "Duplicar para outra pessoa",
         "Arquivar",
-      ]);
-    });
+      ]),
+    );
   });
 
   it("sem podeCriar: nem Novo PDI nem Duplicar", async () => {
@@ -408,16 +429,25 @@ describe("lista de PDIs", () => {
     expect(screen.getByRole("button", { name: "Modelos" })).toBeInTheDocument();
     abrirMenu(`Ações do PDI de ${ITEM_ATIVO.colaborador.nome}`);
     await waitFor(() =>
-      expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(
-        ["Abrir PDI"],
-      ),
+      expect(nomesDosItens()).toEqual(["Abrir PDI", "Exportar PDF"]),
     );
   });
 
-  it("Novo PDI: usar um modelo ou começar do zero", async () => {
+  it("Novo PDI: usar um modelo ou começar do zero; com IA desabilitado e explicado", async () => {
     const { onNavegar } = montar();
     await screen.findByRole("table", { name: "PDIs" });
     abrirMenu(/Novo PDI/);
+    await screen.findAllByRole("menuitem");
+    expect(nomesDosItens()).toEqual([
+      "PDI sob medida com IA",
+      "Usar um modelo",
+      "Do zero",
+    ]);
+    const ia = screen.getByRole("menuitem", { name: "PDI sob medida com IA" });
+    expect(ia).toHaveAttribute("aria-disabled", "true");
+    expect(ia).toHaveAccessibleDescription(
+      "A criação com IA chega numa próxima etapa do Evolli.",
+    );
     fireEvent.click(await screen.findByRole("menuitem", { name: /Do zero/ }));
     expect(onNavegar).toHaveBeenLastCalledWith({
       tela: "novoPdi",
@@ -581,6 +611,175 @@ describe("lista de PDIs", () => {
     expect(screen.getByText("3 PDIs selecionados")).toBeInTheDocument();
     fireEvent.click(todos);
     expect(screen.queryByText(/selecionados?$/)).toBeNull();
+  });
+
+  it("seleção mostra a barra flutuante com as ações em massa; Esc limpa", async () => {
+    montar();
+    const tabela = await screen.findByRole("table", { name: "PDIs" });
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    const marcar = (nome: string) =>
+      fireEvent.click(
+        within(tabela).getByRole("checkbox", {
+          name: `Selecionar o PDI de ${nome}`,
+        }),
+      );
+    marcar(ITEM_ATIVO.colaborador.nome);
+    marcar(ITEM_CONCLUIDO.colaborador.nome);
+    const barra = screen.getByRole("toolbar", {
+      name: "Ações para os PDIs selecionados",
+    });
+    expect(barra).toHaveTextContent("2 PDIs selecionados");
+    const botao = (nome: string) =>
+      within(barra).getByRole("button", { name: nome });
+    // E-mail e PDF ainda não existem no Evolli: desabilitados e explicados.
+    expect(botao("Enviar lembrete")).toBeDisabled();
+    expect(botao("Enviar lembrete")).toHaveAttribute(
+      "title",
+      "Os lembretes por e-mail chegam com a etapa de e-mail do Evolli.",
+    );
+    expect(botao("Exportar PDF")).toBeDisabled();
+    expect(botao("Exportar PDF")).toHaveAttribute(
+      "title",
+      "O PDF chega numa próxima etapa do Evolli.",
+    );
+    expect(botao("Pausar")).toBeEnabled();
+    expect(botao("Arquivar")).toBeEnabled();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    marcar(ITEM_RASCUNHO.colaborador.nome);
+    fireEvent.click(
+      within(screen.getByRole("toolbar")).getByRole("button", {
+        name: "Limpar seleção",
+      }),
+    );
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  it("barra: Pausar e Arquivar desabilitados (com o motivo) quando nenhum selecionado permite", async () => {
+    montar();
+    const tabela = await screen.findByRole("table", { name: "PDIs" });
+    fireEvent.click(
+      within(tabela).getByRole("checkbox", {
+        name: `Selecionar o PDI de ${ITEM_RASCUNHO.colaborador.nome}`,
+      }),
+    );
+    const barra = screen.getByRole("toolbar");
+    const pausar = within(barra).getByRole("button", { name: "Pausar" });
+    const arquivar = within(barra).getByRole("button", { name: "Arquivar" });
+    expect(pausar).toBeDisabled();
+    expect(pausar).toHaveAttribute(
+      "title",
+      "Só PDIs em andamento podem ser pausados.",
+    );
+    expect(arquivar).toBeDisabled();
+    expect(arquivar).toHaveAttribute(
+      "title",
+      "Só PDIs concluídos ou cancelados podem ser arquivados.",
+    );
+  });
+
+  it("Pausar em massa: só os em andamento, motivo obrigatório, grava, avisa e recarrega", async () => {
+    const { servico } = montar(servicoFalso(), true);
+    const tabela = await screen.findByRole("table", { name: "PDIs" });
+    for (const nome of [
+      ITEM_ATIVO.colaborador.nome,
+      ITEM_RASCUNHO.colaborador.nome,
+    ]) {
+      fireEvent.click(
+        within(tabela).getByRole("checkbox", {
+          name: `Selecionar o PDI de ${nome}`,
+        }),
+      );
+    }
+    fireEvent.click(
+      within(screen.getByRole("toolbar")).getByRole("button", {
+        name: "Pausar",
+      }),
+    );
+    const janela = await screen.findByRole("dialog", { name: "Pausar 1 PDI" });
+    expect(janela).toHaveTextContent(
+      "1 PDI selecionado não está em andamento e fica como está.",
+    );
+    const confirmar = within(janela).getByRole("button", {
+      name: "Pausar 1 PDI",
+    });
+    fireEvent.click(confirmar);
+    expect(await within(janela).findByRole("alert")).toHaveTextContent(
+      "Diga o motivo da pausa.",
+    );
+    expect(servico.pausarPdi).not.toHaveBeenCalled();
+    fireEvent.change(within(janela).getByLabelText("Motivo"), {
+      target: { value: "Licença" },
+    });
+    const antes = vi.mocked(servico.listarPdis).mock.calls.length;
+    fireEvent.click(confirmar);
+    await waitFor(() =>
+      expect(servico.pausarPdi).toHaveBeenCalledWith("pdi-1", {
+        motivo: "Licença",
+        retomadaPrevista: null,
+      }),
+    );
+    expect(servico.pausarPdi).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText("1 PDI pausado.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(vi.mocked(servico.listarPdis).mock.calls.length).toBeGreaterThan(
+        antes,
+      ),
+    );
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  it("Arquivar em massa: lista os que podem, ignora os demais e conta as falhas", async () => {
+    const outro = {
+      ...ITEM_CONCLUIDO,
+      id: "pdi-4",
+      colaborador: { id: "pes-4", nome: "Eva Teste Prado" },
+    };
+    const servico = servicoFalso({
+      listarPdis: vi.fn(async () =>
+        lista([ITEM_ATIVO, ITEM_RASCUNHO, ITEM_CONCLUIDO, outro]),
+      ),
+      arquivarPdi: vi.fn(async (id: string) => {
+        if (id === "pdi-4")
+          throw new ApiError(409, "x", { codigo: "pdi_estado_nao_permite" });
+        return {};
+      }),
+    });
+    montar(servico, true);
+    const tabela = await screen.findByRole("table", { name: "PDIs" });
+    fireEvent.click(
+      within(tabela).getByRole("checkbox", {
+        name: "Selecionar os PDIs desta página",
+      }),
+    );
+    fireEvent.click(
+      within(screen.getByRole("toolbar")).getByRole("button", {
+        name: "Arquivar",
+      }),
+    );
+    const janela = await screen.findByRole("dialog", {
+      name: "Arquivar 2 PDIs?",
+    });
+    const itens = within(janela)
+      .getAllByRole("listitem")
+      .map((i) => i.textContent);
+    expect(itens).toHaveLength(2);
+    expect(itens[0]).toContain("Dora Teste Melo");
+    expect(itens[1]).toContain("Eva Teste Prado");
+    expect(janela).toHaveTextContent(
+      "2 PDIs selecionados não estão concluídos nem cancelados e ficam como estão.",
+    );
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Arquivar 2 PDIs" }),
+    );
+    await waitFor(() => expect(servico.arquivarPdi).toHaveBeenCalledTimes(2));
+    expect(servico.arquivarPdi).toHaveBeenCalledWith("pdi-3");
+    expect(servico.arquivarPdi).toHaveBeenCalledWith("pdi-4");
+    expect(
+      await screen.findByText(
+        "1 PDI arquivado. 1 não pôde ser arquivado; atualize a lista e confira.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("rascunho: Cancelar PDI pede o motivo da lista e recarrega (P2-07)", async () => {

@@ -38,7 +38,10 @@ import {
   IconeInformacao,
 } from "../../ui/icones";
 import { baixarArquivo } from "../dashboard/exportacao";
-import { LIMITE_DE_LINHAS } from "./importacao/planilhaColaboradores";
+import {
+  DEFINICAO_DAS_COLUNAS,
+  LIMITE_DE_LINHAS,
+} from "./importacao/planilhaColaboradores";
 import {
   NOME_DO_MODELO_XLSX,
   TIPO_MIME_XLSX,
@@ -52,15 +55,13 @@ export const ROTULO_INICIAR_IMPORTACAO = "Iniciar importação";
 /** T212 — nome acessível do campo de arquivo do passo 3. */
 export const ROTULO_ARQUIVO_DO_PAINEL = "Arquivo da planilha (.xlsx ou .csv)";
 
-/** T212 — os dados obrigatórios do modelo, como a pessoa os lê. */
-const DADOS_OBRIGATORIOS = [
-  "Nome",
-  "Tipo de vínculo",
-  "Data de admissão",
-  "Data de nascimento",
-  "Departamento",
-  "Cargo",
-] as const;
+/**
+ * T212 — os dados obrigatórios do modelo, como a pessoa os lê. T220 — os do
+ * modelo atual, na ordem das colunas.
+ */
+const DADOS_OBRIGATORIOS = DEFINICAO_DAS_COLUNAS.filter(
+  (coluna) => coluna.obrigatoria,
+).map((coluna) => coluna.rotulo);
 
 /** T212 — o que o painel aceita (a página confere o resto). */
 const FORMATOS_ACEITOS = `.xlsx,.csv,${TIPO_MIME_XLSX},text/csv`;
@@ -319,9 +320,9 @@ export function PainelAdicionarColaborador({
           titulo="Preencha no Excel ou no Google Planilhas"
           texto={
             <>
-              Uma pessoa por linha, com os códigos ativos de departamento, cargo
-              e unidade, e sem a linha de exemplo. Estes dados são obrigatórios;
-              matrícula e unidade podem ficar em branco:
+              Uma pessoa por linha, com os códigos ativos da lotação e sem a
+              linha de exemplo; todas entram na empresa selecionada. Estes dados
+              são obrigatórios; os demais podem ficar em branco:
             </>
           }
         >

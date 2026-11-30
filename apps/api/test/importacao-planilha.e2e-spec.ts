@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   INestApplication,
@@ -34,6 +35,13 @@ import { LotacaoMinima, lotacaoMinima } from "./admissao-obrigatoria";
  *  - gestor, financeiro, colaborador, auditor, dpo, admin_tecnico e
  *    master_tecnico são recusados (403), sem gravar nada;
  *  - RH de outra empresa não importa nesta (404, como no resto do domínio).
+ *
+ * T220 — o modelo atual (em blocos): os corpos que a página monta do modelo
+ * preenchido e salvo como no Excel vêm da MESMA fixture do teste do leitor
+ * (`apps/web/.../__fixtures__/admissoes-modelo-t220.json`). RH e DP admitem
+ * na empresa selecionada, e a ficha (dados pessoais, contatos, contrato e
+ * lotação) mostra exatamente o que a planilha trouxe; reenvio não duplica; a
+ * mesma planilha por outra conta da empresa esbarra no CPF já cadastrado.
  *
  * **Todos os dados são sintéticos.** Domínio reservado `example.test`.
  */
@@ -213,6 +221,52 @@ function montarAdmissao(linha: LinhaDaPlanilha, empresaId: string) {
     contrato: { salarioBruto: linha.salarioBruto },
   };
 }
+
+/** T220 — a fixture compartilhada com o teste do leitor da planilha. */
+interface CorpoDaFixture {
+  nome: string;
+  empresaId: string;
+  tipo: string;
+  dataAdmissao: string;
+  motivoCodigo: string;
+  departamentoId: string;
+  cargoId: string;
+  matricula?: string;
+  unidadeOrganizacionalId?: string;
+  areaId?: string;
+  centroCustoId?: string;
+  perfilPessoal: { dataNascimento: string; cpf?: string } & Record<
+    string,
+    string | null
+  >;
+  endereco?: Record<string, string | null>;
+  contatos?: { emailPessoal?: string; celular?: string; telefone?: string };
+  contrato: Record<string, string | number>;
+}
+
+const FIXTURE = JSON.parse(
+  readFileSync(
+    join(
+      __dirname,
+      "..",
+      "..",
+      "web",
+      "src",
+      "screens",
+      "pessoas",
+      "importacao",
+      "__fixtures__",
+      "admissoes-modelo-t220.json",
+    ),
+    "utf8",
+  ),
+) as {
+  codigos: Record<
+    "departamento" | "area" | "cargo" | "unidade" | "centroCusto",
+    string
+  >;
+  admissoes: CorpoDaFixture[];
+};
 
 interface Credencial {
   cookie: string;
@@ -433,5 +487,249 @@ describe("Importação de colaboradores por planilha (T212, e2e)", () => {
     const l = linha("Pessoa Sintética Planilha Outra Empresa");
     await enviarLinha(rhOutraEmpresa, l).expect(404);
     expect(await colaboradoresChamados(l.nome)).toBe(0);
+  });
+  // -------------------------------------------------------------------------
+  // T220 — o modelo atual: os corpos que a página monta do modelo preenchido
+  // e salvo como no Excel (fixture compartilhada com o teste do leitor), na
+  // empresa selecionada, comparados com a ficha.
+
+  describe("T220 — modelo atual (fixture da planilha)", () => {
+    let empresaC: string;
+    let rhC: Credencial;
+    let dpC: Credencial;
+    const ids = new Map<string, Record<string, string>>();
+
+    /** Os códigos da fixture, ativos na empresa (direto no banco). */
+    async function catalogoDaFixture(
+      empresaId: string,
+    ): Promise<Record<string, string>> {
+      const c = FIXTURE.codigos;
+      const departamento = await prisma.departamento.create({
+        data: { empresaId, codigo: c.departamento, nome: "Dep T220" },
+      });
+      const [area, cargo, unidade, centroCusto] = await Promise.all([
+        prisma.area.create({
+          data: {
+            departamentoId: departamento.id,
+            codigo: c.area,
+            nome: "Area T220",
+          },
+        }),
+        prisma.cargo.create({
+          data: { empresaId, codigo: c.cargo, nome: "Cargo T220" },
+        }),
+        prisma.unidadeOrganizacional.create({
+          data: { empresaId, codigo: c.unidade, nome: "Unidade T220" },
+        }),
+        prisma.centroCusto.create({
+          data: { empresaId, codigo: c.centroCusto, nome: "Centro T220" },
+        }),
+      ]);
+      return {
+        "@empresa": empresaId,
+        "@departamento": departamento.id,
+        "@area": area.id,
+        "@cargo": cargo.id,
+        "@unidade": unidade.id,
+        "@centroCusto": centroCusto.id,
+      };
+    }
+
+    /** O corpo da fixture com os ids reais da empresa. */
+    function corpoNa(empresaId: string, indice: number): CorpoDaFixture {
+      let texto = JSON.stringify(FIXTURE.admissoes[indice]);
+      for (const [marca, id] of Object.entries(ids.get(empresaId)!)) {
+        texto = texto.split(`"${marca}"`).join(JSON.stringify(id));
+      }
+      return JSON.parse(texto) as CorpoDaFixture;
+    }
+
+    function enviarCorpo(
+      cred: Credencial,
+      empresaId: string,
+      corpo: CorpoDaFixture,
+    ) {
+      return agent()
+        .post("/v1/colaboradores")
+        .set("Cookie", cred.cookie)
+        .set("x-csrf-token", cred.csrfToken)
+        .set(
+          "Idempotency-Key",
+          chaveDaLinha(empresaId, {
+            nome: corpo.nome,
+            dataNascimento: corpo.perfilPessoal.dataNascimento,
+            ...(corpo.matricula ? { matricula: corpo.matricula } : {}),
+          } as LinhaDaPlanilha),
+        )
+        .send(corpo);
+    }
+
+    const ler = (cred: Credencial, caminho: string) =>
+      agent()
+        .get(caminho)
+        .set("Cookie", cred.cookie)
+        .expect(200)
+        .then((r) => r.body);
+
+    /** A ficha mostra exatamente o que a linha da planilha trouxe. */
+    async function conferirFicha(
+      leitor: Credencial,
+      colaboradorId: string,
+      corpo: CorpoDaFixture,
+    ): Promise<void> {
+      const base = `/v1/colaboradores/${colaboradorId}`;
+      const dados = await ler(leitor, `${base}/dados-pessoais`);
+      expect(dados.perfilPessoal).toMatchObject(corpo.perfilPessoal);
+      if (corpo.endereco) expect(dados.endereco).toMatchObject(corpo.endereco);
+      else
+        expect(Object.values(dados.endereco ?? {}).filter(Boolean)).toEqual([]);
+
+      const contatos = await ler(leitor, `${base}/contatos`);
+      if (corpo.contatos)
+        expect(contatos.contatos).toMatchObject(corpo.contatos);
+      else
+        expect(Object.values(contatos.contatos ?? {}).filter(Boolean)).toEqual(
+          [],
+        );
+
+      const contrato = await ler(leitor, `${base}/contrato`);
+      expect(contrato.contrato).toMatchObject(corpo.contrato);
+      expect(contrato.vinculo).toMatchObject({
+        matricula: corpo.matricula ?? null,
+        tipo: corpo.tipo,
+        dataAdmissao: corpo.dataAdmissao,
+      });
+
+      const admissao = await prisma.movimentacaoFuncional.findFirstOrThrow({
+        where: { vinculo: { colaboradorId }, tipo: "admissao" },
+      });
+      expect({
+        departamentoId: admissao.destinoDepartamentoId,
+        cargoId: admissao.destinoCargoId,
+        areaId: admissao.destinoAreaId,
+        unidadeOrganizacionalId: admissao.destinoUnidadeOrganizacionalId,
+        centroCustoId: admissao.destinoCentroCustoId,
+      }).toEqual({
+        departamentoId: corpo.departamentoId,
+        cargoId: corpo.cargoId,
+        areaId: corpo.areaId ?? null,
+        unidadeOrganizacionalId: corpo.unidadeOrganizacionalId ?? null,
+        centroCustoId: corpo.centroCustoId ?? null,
+      });
+    }
+
+    beforeAll(async () => {
+      empresaC = (
+        await prisma.empresa.create({
+          data: { codigo: "T220C", nome: "Empresa T220C" },
+        })
+      ).id;
+      ids.set(empresaA, await catalogoDaFixture(empresaA));
+      ids.set(empresaC, await catalogoDaFixture(empresaC));
+      rhC = await conta("rh.t220c@example.test", "rh", empresaC);
+      dpC = await conta("dp.t220c@example.test", "dp", empresaC);
+    });
+
+    it("RH e DP leem as áreas e os centros de custo ativos que a conferência usa", async () => {
+      for (const cred of [rh, dp, rhC, dpC]) {
+        const areas = await ler(
+          cred,
+          "/v1/areas?status=ativo&pagina=1&tamanhoPagina=100",
+        );
+        expect(areas.itens.map((a: { codigo: string }) => a.codigo)).toContain(
+          FIXTURE.codigos.area,
+        );
+        const centros = await ler(
+          cred,
+          "/v1/centros-de-custo?status=ativo&pagina=1&tamanhoPagina=100",
+        );
+        expect(
+          centros.itens.map((c: { codigo: string }) => c.codigo),
+        ).toContain(FIXTURE.codigos.centroCusto);
+      }
+    });
+
+    describe.each([
+      ["rh", () => rh, () => empresaA, () => rh],
+      ["dp", () => dpC, () => empresaC, () => rhC],
+    ] as const)(
+      "%s importa o modelo atual na empresa selecionada",
+      (_papel, cred, empresa, leitor) => {
+        it("cada linha vira uma admissão (201) e a ficha mostra o que a planilha trouxe", async () => {
+          for (let i = 0; i < FIXTURE.admissoes.length; i += 1) {
+            const corpo = corpoNa(empresa(), i);
+            const r = await enviarCorpo(cred(), empresa(), corpo).expect(201);
+            expect(r.headers["idempotent-replayed"]).toBeUndefined();
+            expect(await colaboradoresChamados(corpo.nome)).toBe(
+              empresa() === empresaA ? 1 : 2,
+            );
+            await conferirFicha(leitor(), r.body.id, corpo);
+          }
+        });
+
+        it("reimportar o mesmo arquivo não duplica: a mesma admissão volta, marcada como reenvio", async () => {
+          const antes = await prisma.colaborador.count();
+          for (let i = 0; i < FIXTURE.admissoes.length; i += 1) {
+            const r = await enviarCorpo(
+              cred(),
+              empresa(),
+              corpoNa(empresa(), i),
+            ).expect(201);
+            expect(r.headers["idempotent-replayed"]).toBe("true");
+          }
+          expect(await prisma.colaborador.count()).toBe(antes);
+        });
+      },
+    );
+
+    it("o mesmo arquivo por outra conta da empresa: CPF, matrícula e e-mail já cadastrados recusam (409, sem o valor) e nada é criado", async () => {
+      const antes = await prisma.colaborador.count();
+      const corpo = corpoNa(empresaA, 0);
+      const r = await enviarCorpo(dp, empresaA, corpo).expect(409);
+      expect(r.body.erros).toEqual(
+        expect.arrayContaining([
+          { campo: "perfilPessoal.cpf", motivo: "em_uso" },
+          { campo: "matricula", motivo: "em_uso" },
+          { campo: "contatos.emailPessoal", motivo: "em_uso" },
+        ]),
+      );
+      const texto = JSON.stringify(r.body);
+      expect(texto).not.toContain(corpo.perfilPessoal.cpf!);
+      expect(texto).not.toContain(corpo.contatos!.emailPessoal!);
+      expect(await prisma.colaborador.count()).toBe(antes);
+    });
+
+    it("a mesma pessoa, antes importada pelo modelo anterior (mesma chave), é recusada como divergente (422)", async () => {
+      const antes = await prisma.colaborador.count();
+      const corpo = corpoNa(empresaA, 1);
+      // A linha do modelo anterior (sem CPF): mesma identidade, outro conteúdo.
+      const perfilSemCpf = { ...corpo.perfilPessoal };
+      delete perfilSemCpf.cpf;
+      await enviarCorpo(rh, empresaA, {
+        ...corpo,
+        perfilPessoal: perfilSemCpf,
+      }).expect(422);
+      expect(await prisma.colaborador.count()).toBe(antes);
+    });
+
+    it("a área precisa ser do departamento: área de outro departamento é recusada pelo servidor, sem gravar", async () => {
+      const antes = await prisma.colaborador.count();
+      const outro = await prisma.departamento.create({
+        data: { empresaId: empresaA, codigo: "T220-OUTRO", nome: "Outro" },
+      });
+      const corpo = {
+        ...corpoNa(empresaA, 1),
+        nome: "Pessoa Sintética Planilha Área Errada",
+        departamentoId: outro.id,
+        perfilPessoal: {
+          ...corpoNa(empresaA, 1).perfilPessoal,
+          cpf: "90000000922",
+        },
+        areaId: ids.get(empresaA)!["@area"]!,
+      };
+      const r = await enviarCorpo(rh, empresaA, corpo);
+      expect([400, 404, 422]).toContain(r.status);
+      expect(await prisma.colaborador.count()).toBe(antes);
+    });
   });
 });

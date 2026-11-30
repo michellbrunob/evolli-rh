@@ -346,13 +346,17 @@ describe("T212 — importação em três passos no painel", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual([
-      "Nome*",
+      // T220 — os obrigatórios do modelo atual, na ordem das colunas.
+      "Nome completo*",
+      "CPF*",
+      "Data de nascimento*",
       "Tipo de vínculo*",
       "Data de admissão*",
-      "Data de nascimento*",
       "Departamento*",
       "Cargo*",
+      "Salário bruto*",
     ]);
+    expect(comoImportar()).toHaveTextContent(/empresa selecionada/);
     // O asterisco é só visual; o texto já diz que são obrigatórios.
     for (const marca of obrigatorios.querySelectorAll(
       ".painel-adicionar__obrigatorio-marca",

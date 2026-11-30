@@ -1,0 +1,359 @@
+/* T219 — ficha › aba Comentários: compositor, lista, edição na linha e
+   estado vazio. Só tokens do design system. */
+
+.comentarios {
+  display: grid;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+/* ---- avatar ---------------------------------------------------------------- */
+.comentarios__avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: color-mix(
+    in srgb,
+    var(--color-action) 10%,
+    var(--surface-canvas)
+  );
+  color: var(--color-action);
+  font-weight: var(--weight-strong);
+  line-height: 1;
+  object-fit: cover;
+}
+
+.comentarios__avatar--md {
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: var(--text-caption);
+}
+
+.comentarios__avatar--sm {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 0.625rem;
+}
+
+/* ---- compositor ------------------------------------------------------------ */
+.comentarios__compositor {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.comentarios__editor-bloco {
+  display: grid;
+  flex: 1;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+/* A caixa inteira (editor + rodapé) muda de borda no foco. */
+.comentarios__caixa {
+  min-width: 0;
+  border: var(--borda-espessura) solid var(--divisor-cor-forte);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  transition: border-color var(--movimento-curto) ease;
+}
+
+.comentarios__caixa:focus-within {
+  border-color: var(--color-action);
+}
+
+.comentarios__caixa--erro,
+.comentarios__caixa--erro:focus-within {
+  border-color: var(--status-danger-ink);
+}
+
+.comentarios__area {
+  position: relative;
+}
+
+.comentarios__editor {
+  min-height: 3.75rem;
+  max-height: 20rem;
+  overflow-y: auto;
+  padding: var(--space-sm) var(--space-md);
+  color: var(--color-ink);
+  font-size: var(--text-ui);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+  outline: none;
+}
+
+.comentarios__editor p,
+.comentarios__conteudo p {
+  margin: 0;
+}
+
+.comentarios__editor p + p,
+.comentarios__conteudo p + p {
+  margin-top: var(--space-xxs);
+}
+
+.comentarios__editor a,
+.comentarios__conteudo a {
+  color: var(--color-action);
+  text-decoration: underline;
+}
+
+.comentarios__placeholder {
+  position: absolute;
+  top: var(--space-sm);
+  left: var(--space-md);
+  right: var(--space-md);
+  color: var(--color-ink-subtle);
+  font-size: var(--text-ui);
+  line-height: var(--leading-body);
+  pointer-events: none;
+}
+
+.comentarios__rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-sm);
+  border-top: var(--divisor);
+}
+
+.comentarios__ferramentas {
+  display: flex;
+  gap: var(--space-xxs);
+}
+
+.comentarios__ferramenta {
+  display: inline-grid;
+  place-items: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: none;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.comentarios__ferramenta:hover {
+  background: var(--estado-hover-superficie);
+  color: var(--color-ink);
+}
+
+.comentarios__ferramenta[aria-pressed="true"] {
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.comentarios__ferramenta:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.comentarios__ferramenta:focus-visible,
+.comentarios__menu-botao:focus-visible {
+  outline: var(--focus-width) solid var(--color-action);
+  outline-offset: var(--focus-offset);
+}
+
+.comentarios__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+
+.comentarios__visibilidade {
+  color: var(--color-ink-subtle);
+  font-size: var(--text-caption);
+}
+
+.comentarios__contador {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.comentarios__contador--passou {
+  color: var(--status-danger-ink);
+}
+
+.comentarios__erro {
+  margin: 0;
+  color: var(--status-danger-ink);
+  font-size: var(--text-caption);
+}
+
+.comentarios__link-form {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.comentarios__link-rotulo {
+  font-weight: var(--weight-medium);
+}
+
+.comentarios__aviso:empty {
+  display: none;
+}
+
+/* ---- lista ----------------------------------------------------------------- */
+.comentarios__lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: var(--divisor);
+}
+
+.comentarios__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-md) 0;
+  border-bottom: var(--divisor);
+}
+
+.comentarios__item--edicao {
+  display: block;
+}
+
+.comentarios__corpo {
+  display: grid;
+  flex: 1;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.comentarios__cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-xs);
+  margin: 0;
+}
+
+.comentarios__autor {
+  color: var(--color-ink);
+  font-weight: var(--weight-strong);
+}
+
+.comentarios__quando,
+.comentarios__editado {
+  color: var(--color-ink-subtle);
+  font-size: var(--text-caption);
+}
+
+.comentarios__editado::before {
+  content: "· ";
+}
+
+/* Bloco (não grade): texto e negrito seguem na mesma linha. */
+.comentarios__conteudo {
+  color: var(--color-ink);
+  line-height: var(--leading-body);
+  overflow-wrap: anywhere;
+}
+
+.comentarios__menu-botao {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: none;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.comentarios__menu-botao:hover,
+.comentarios__menu-botao[data-state="open"] {
+  background: var(--estado-hover-superficie);
+  color: var(--color-ink);
+}
+
+.comentarios__menu-excluir {
+  color: var(--status-danger-ink);
+}
+
+.comentarios__mais {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-xs);
+}
+
+/* ---- vazio e falha ---------------------------------------------------------- */
+.comentarios__vazio {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xl) var(--space-md);
+  border-top: var(--divisor);
+  text-align: center;
+}
+
+.comentarios__vazio-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: var(--surface-neutral);
+  color: var(--color-ink-subtle);
+}
+
+.comentarios__vazio-titulo {
+  margin: 0;
+  font-size: var(--text-ui);
+  font-weight: var(--weight-strong);
+}
+
+.comentarios__vazio-texto {
+  max-width: 32rem;
+  margin: 0;
+  color: var(--color-ink-muted);
+}
+
+.comentarios__falha {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-sm);
+}
+
+.comentarios__falha p {
+  margin: 0;
+}
+
+/* ---- 375 px: coluna única; o avatar do compositor sai ---------------------- */
+@media (max-width: 40rem) {
+  .comentarios__compositor > .comentarios__avatar {
+    display: none;
+  }
+
+  .comentarios__ferramenta {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+
+  .comentarios__menu-botao {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+
+  .comentarios__acoes {
+    width: 100%;
+  }
+
+  .comentarios__visibilidade {
+    margin-right: auto;
+  }
+}

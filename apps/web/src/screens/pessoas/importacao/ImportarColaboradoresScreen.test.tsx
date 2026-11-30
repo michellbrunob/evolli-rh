@@ -23,6 +23,8 @@ import {
   type AdmissaoRegistradaApi,
 } from "../../../api/colaboradoresClient";
 import {
+  listarAreas,
+  listarCentrosCusto,
   listarDepartamentos,
   listarEmpresasMulti,
   listarUnidades,
@@ -32,6 +34,11 @@ import {
   IMPORTAR_COLABORADORES_TITULO_ID,
   ImportarColaboradoresScreen,
 } from "./ImportarColaboradoresScreen";
+import {
+  COLUNAS_DO_MODELO,
+  ROTULOS_DO_CABECALHO,
+  type Coluna,
+} from "./planilhaColaboradores";
 import { ABA_COLABORADORES, montarXlsx } from "./planilhaXlsx";
 
 vi.mock("../../../api/colaboradoresClient", async (original) => ({
@@ -43,6 +50,8 @@ vi.mock("../../../api/organizacaoClient", async (original) => ({
   listarEmpresasMulti: vi.fn(),
   listarDepartamentos: vi.fn(),
   listarUnidades: vi.fn(),
+  listarAreas: vi.fn(),
+  listarCentrosCusto: vi.fn(),
 }));
 vi.mock("../../../api/cargoClient", async (original) => ({
   ...(await original<typeof import("../../../api/cargoClient")>()),
@@ -166,6 +175,11 @@ beforeEach(() => {
   vi.mocked(listarUnidades).mockResolvedValue(
     paginado([] as ReturnType<typeof dep>[]) as never,
   );
+  // T220 — a conferência também lê Área e Centro de custo.
+  vi.mocked(listarAreas).mockReset();
+  vi.mocked(listarCentrosCusto).mockReset();
+  vi.mocked(listarAreas).mockResolvedValue(paginado([]) as never);
+  vi.mocked(listarCentrosCusto).mockResolvedValue(paginado([]) as never);
 });
 
 afterEach(() => {
@@ -173,7 +187,7 @@ afterEach(() => {
 });
 
 describe("passo 1 — modelo e arquivo", () => {
-  it("título, passos, colunas aceitas e a data de nascimento obrigatória", async () => {
+  it("título, passos, colunas aceitas (em blocos) e a data de nascimento obrigatória", async () => {
     montar();
     const titulo = screen.getByRole("heading", {
       level: 1,
@@ -192,11 +206,16 @@ describe("passo 1 — modelo e arquivo", () => {
     );
     const colunas = screen.getByRole("table", { name: "Colunas da planilha" });
     expect(
-      within(colunas).getByRole("row", { name: /data_nascimento/ }),
+      within(colunas).getByRole("row", { name: /^Data de nascimento/ }),
+    ).toHaveTextContent("PessoaObrigatória");
+    expect(
+      within(colunas).getByRole("row", { name: /^CPF/ }),
     ).toHaveTextContent("Obrigatória");
     expect(
-      within(colunas).getByRole("row", { name: /unidade_codigo/ }),
-    ).toHaveTextContent("Opcional");
+      within(colunas).getByRole("row", { name: /^Unidade/ }),
+    ).toHaveTextContent("Lotação (códigos)Opcional");
+    // Nenhuma coluna de empresa: a importação usa a empresa selecionada.
+    expect(colunas).not.toHaveTextContent(/CNPJ|Empresa/);
     expect(await screen.findByText(/Empresa Alfa/)).toBeInTheDocument();
   });
 
@@ -244,11 +263,13 @@ describe("passo 1 — modelo e arquivo", () => {
     expect(listarDepartamentos).not.toHaveBeenCalled();
   });
 
-  it("coluna fora do modelo (ex.: CPF) recusa o arquivo inteiro", async () => {
+  it("coluna fora do modelo (ex.: CNPJ da empresa) recusa o arquivo inteiro", async () => {
     montar();
-    await escolherArquivo([`${CABECALHO};cpf`, `${ANA};123`].join("\n"));
+    await escolherArquivo(
+      [`${CABECALHO};cnpj_empresa`, `${ANA};123`].join("\n"),
+    );
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "A planilha tem colunas que não fazem parte do modelo: cpf.",
+      "A planilha tem colunas que não fazem parte do modelo: cnpj_empresa.",
     );
     expect(
       screen.queryByRole("heading", { level: 2, name: "Conferência" }),
@@ -761,5 +782,140 @@ describe("T212 — planilha .xlsx", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/do-painel\.xlsx/)).toBeInTheDocument();
     expect(lido).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("T220 — modelo atual (em blocos)", () => {
+  /** Uma pessoa com os campos novos, na ordem das colunas do modelo. */
+  const COMPLETA: Partial<Record<Coluna, string>> = {
+    nome: "Pessoa Sintética Tela",
+    cpf: "600.000.006-55",
+    data_nascimento: "15/05/1990",
+    email_pessoal: "pessoa.tela@exemplo.invalid",
+    celular: "(11) 91234-5678",
+    tipo_vinculo: "CLT",
+    data_admissao: "01/12/2026",
+    departamento_codigo: "ADM",
+    area_codigo: "PESSOAS",
+    cargo_codigo: "ANALISTA",
+    centro_custo_codigo: "CC-ADM",
+    salario: "2.000,00",
+    escala: "6x1",
+    cep: "01001-000",
+    uf: "SP",
+  };
+
+  function modeloPreenchido(
+    ...pessoas: Array<Partial<Record<Coluna, string>>>
+  ): Uint8Array {
+    return montarXlsx([
+      {
+        nome: ABA_COLABORADORES,
+        linhas: [
+          ["Importação de colaboradores"],
+          ["Campos com * são obrigatórios."],
+          [],
+          ["Pessoa"],
+          [...ROTULOS_DO_CABECALHO],
+          ...pessoas.map((p) => COLUNAS_DO_MODELO.map((c) => p[c] ?? "")),
+        ],
+      },
+    ]);
+  }
+
+  beforeEach(() => {
+    vi.mocked(listarAreas).mockResolvedValue(
+      paginado([
+        { ...dep("area-pessoas", "PESSOAS"), departamentoId: "dep-adm" },
+      ]) as never,
+    );
+    vi.mocked(listarCentrosCusto).mockResolvedValue(
+      paginado([dep("cc-adm", "CC-ADM")]) as never,
+    );
+  });
+
+  it("a conferência lê Área e Centro de custo ativos da empresa e envia o corpo completo", async () => {
+    vi.mocked(enviarAdmissao).mockResolvedValue(
+      admitida("Pessoa Sintética Tela"),
+    );
+    montar();
+    await escolherXlsx(modeloPreenchido(COMPLETA));
+    await screen.findByRole("heading", { level: 2, name: "Conferência" });
+    expect(listarAreas).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "ativo" }),
+    );
+    expect(listarCentrosCusto).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "ativo" }),
+    );
+    expect(
+      screen.getByText(
+        "1 linha lida: 1 pronta para importar, nenhuma com erro.",
+      ),
+    ).toBeInTheDocument();
+    await confirmarImportacao(1);
+    await screen.findByRole("heading", { level: 2, name: "Resultado" });
+    const [corpo] = vi.mocked(enviarAdmissao).mock.calls[0]!;
+    expect(corpo).toMatchObject({
+      empresaId: "emp-1",
+      departamentoId: "dep-adm",
+      areaId: "area-pessoas",
+      cargoId: "car-analista",
+      centroCustoId: "cc-adm",
+      perfilPessoal: { cpf: "60000000655", dataNascimento: "1990-05-15" },
+      contatos: {
+        emailPessoal: "pessoa.tela@exemplo.invalid",
+        celular: "+5511912345678",
+      },
+      endereco: { pais: "Brasil", cep: "01001000", estado: "SP" },
+      contrato: { salarioBruto: "2000.00", escala: "6x1" },
+    });
+  });
+
+  it("CPF já cadastrado na empresa (409) vira motivo legível na linha, sem o valor", async () => {
+    vi.mocked(enviarAdmissao).mockRejectedValueOnce(
+      new ApiError(409, "Conflict", {
+        erros: [
+          { campo: "perfilPessoal.cpf", motivo: "em_uso" },
+          { campo: "contatos.emailPessoal", motivo: "em_uso" },
+        ],
+      }),
+    );
+    montar();
+    await escolherXlsx(modeloPreenchido(COMPLETA));
+    await screen.findByRole("heading", { level: 2, name: "Conferência" });
+    await confirmarImportacao(1);
+    await screen.findByRole("heading", { level: 2, name: "Resultado" });
+    const pendentes = screen.getByRole("table", { name: "Não entraram" });
+    expect(pendentes).toHaveTextContent(
+      "CPF já cadastrado nesta empresa. E-mail pessoal já usado nesta empresa.",
+    );
+    expect(pendentes).not.toHaveTextContent("600.000.006-55");
+    expect(pendentes).not.toHaveTextContent("pessoa.tela@");
+  });
+
+  it("CPF inválido ou área de outro departamento ficam na conferência, com campo e motivo", async () => {
+    montar();
+    await escolherXlsx(
+      modeloPreenchido(
+        { ...COMPLETA, cpf: "600.000.006-56" },
+        {
+          ...COMPLETA,
+          nome: "Pessoa Sintética Dois",
+          cpf: "700.000.007-44",
+          email_pessoal: "",
+          area_codigo: "OUTRA",
+        },
+      ),
+    );
+    await screen.findByRole("heading", { level: 2, name: "Conferência" });
+    const erros = screen.getByRole("table", { name: "Linhas com erro" });
+    expect(within(erros).getByRole("row", { name: /^6/ })).toHaveTextContent(
+      "CPFnão é um CPF válido",
+    );
+    expect(within(erros).getByRole("row", { name: /^7/ })).toHaveTextContent(
+      "Áreanão há área ativa com esse código no departamento informado",
+    );
+    expect(erros).not.toHaveTextContent("600.000.006-56");
+    expect(enviarAdmissao).not.toHaveBeenCalled();
   });
 });

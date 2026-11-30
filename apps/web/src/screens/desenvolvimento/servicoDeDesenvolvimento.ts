@@ -3,6 +3,7 @@
  * os testes, um falso).
  */
 import * as lista from "../../api/listaDePdisClient";
+import { pausarPdi } from "../../api/pdiClient";
 import * as modelos from "../../api/modelosDePdiClient";
 import { listarColaboradores } from "../../api/colaboradoresClient";
 import { listarDepartamentos } from "../../api/organizacaoClient";
@@ -16,6 +17,11 @@ export interface ServicoDeDesenvolvimento {
   readonly listarPdis: typeof lista.listarPdis;
   readonly duplicarPdi: typeof lista.duplicarPdi;
   readonly arquivarPdi: typeof lista.arquivarPdi;
+  /** Pausar em massa pela barra da seleção (motivo único para todos). */
+  readonly pausarPdi: (
+    pdiId: string,
+    entrada: { motivo: string; retomadaPrevista: string | null },
+  ) => Promise<unknown>;
   readonly excluirPdi: typeof lista.excluirPdi;
   /** P2-04: o "Excel da lista" (PDIs, pontos e entregáveis filtrados). */
   readonly exportarPdis: typeof lista.exportarPdis;
@@ -37,6 +43,7 @@ export const servicoDeDesenvolvimentoDoServidor: ServicoDeDesenvolvimento = {
   listarPdis: lista.listarPdis,
   duplicarPdi: lista.duplicarPdi,
   arquivarPdi: lista.arquivarPdi,
+  pausarPdi: (pdiId, entrada) => pausarPdi(pdiId, entrada),
   excluirPdi: lista.excluirPdi,
   exportarPdis: lista.exportarPdis,
   cancelarPdi: lista.cancelarPdiDaLista,

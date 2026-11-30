@@ -1,6 +1,6 @@
 # Estado de execução do Spec Kit — Evolli RH
 
-**Última convergência:** 2026-11-29
+**Última convergência:** 2026-11-30
 
 **Base Git verificada:** `origin/main` em `8c3d8c3` (T140 e T142 integradas)
 
@@ -3484,10 +3484,20 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Integração:** PR #209, squash `606b82a` (29/11/2026), CI de push 3/3 verde (run 46267854241).
 
-## Desenvolvimento da ficha — T218 (em andamento; sem PR)
+## Desenvolvimento da ficha — T218 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                  |
-| ------ | ---------------- | ----------------------------------------------------------------------- |
-| T218   | **Em andamento** | Aba Desenvolvimento da ficha: funcionalidades, regras e cenários reais. |
+| Tarefa | Estado                                    | Escopo                                                                  |
+| ------ | ----------------------------------------- | ----------------------------------------------------------------------- |
+| T218   | **Integrada** (PR #210, squash `a5420d0`) | Aba Desenvolvimento da ficha: funcionalidades, regras e cenários reais. |
 
 **Decisão:** [t218-desenvolvimento-ficha.md](../docs/decisions/t218-desenvolvimento-ficha.md).
+
+**Integração:** PR #210, squash `a5420d0` (30/11/2026).
+
+## Comentários da ficha — T219 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                        |
+| ------ | ---------------- | ----------------------------------------------------------------------------- |
+| T219   | **Em andamento** | Aba Comentários da ficha: notas do RH e DP com texto rico, edição e exclusão. |
+
+**Decisão:** [t219-comentarios-ficha.md](../docs/decisions/t219-comentarios-ficha.md).

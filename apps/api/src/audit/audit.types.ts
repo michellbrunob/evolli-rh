@@ -148,6 +148,11 @@ export const AUDIT_ACTIONS = [
   "desenvolvimento_modelo_criado",
   "desenvolvimento_modelo_alterado",
   "desenvolvimento_modelo_excluido",
+  // T219 — Comentários da ficha: o `resourceId` é o id do COMENTÁRIO.
+  // Nunca o conteúdo.
+  "pessoas_comentario_criado",
+  "pessoas_comentario_alterado",
+  "pessoas_comentario_removido",
   // T215 — ficha: leitura (dados de saúde) e anexo, sem conteúdo.
   "pessoas_ausencia_consultada",
   "pessoas_ausencia_anexo_enviado",
@@ -426,7 +431,10 @@ export type AuditResource =
   // ficha), o modelo de PDI e o arquivo anexado a um ponto (id do anexo).
   | "pdi"
   | "modelo_pdi"
-  | "anexo_pdi";
+  | "anexo_pdi"
+  // T219 — comentário da ficha do colaborador: o `resourceId` é o id do
+  // COMENTÁRIO (ou do COLABORADOR nas negações). Nunca o conteúdo.
+  | "comentario_colaborador";
 
 export type RecordAuditEventInput =
   | {

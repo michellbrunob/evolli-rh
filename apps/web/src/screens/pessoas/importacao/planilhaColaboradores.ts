@@ -1,78 +1,49 @@
 /**
  * T209 (Bloco C) — regras da importação de colaboradores por planilha CSV.
+ * T212 — as mesmas regras servem ao `.xlsx`. T220 — modelo em blocos, com os
+ * campos do cadastro que o contrato da admissão já grava.
  *
  * Tudo aqui é puro e roda só no navegador (ficha de tratamento, seção 29.2
  * do dossiê): o arquivo nunca sai da aba como arquivo; o que vai ao servidor
  * é uma admissão por linha válida, pelo contrato de sempre
  * (`POST /v1/colaboradores`).
  *
- * - **Cabeçalho fixo** (C-8, C-10): as obrigatórias, mais as opcionais;
- *   qualquer outra coluna recusa o arquivo inteiro, antes de ler as linhas.
+ * - **Cabeçalho conhecido** (C-8, C-10): só colunas do modelo; qualquer outra
+ *   recusa o arquivo inteiro, antes de ler as linhas. O CSV aceita as colunas
+ *   técnicas em qualquer ordem (e o layout em blocos do `.xlsx` salvo como
+ *   CSV); o `.xlsx` aceita o modelo atual e o anterior, exatos.
  * - **Limites** (C-9): até 200 linhas de dados e 1 MB.
  * - **Conferência por linha:** campo e motivo, **nunca o valor** — nem na
  *   tela, nem no relatório baixável.
- * - **Referências por código** (C-13): só Departamento, Cargo e Unidade
- *   ATIVOS da empresa; código inexistente recusa a linha, nada é criado.
+ * - **Referências por código** (C-13): só Departamento, Área, Cargo, Unidade
+ *   e Centro de custo ATIVOS da empresa selecionada; código inexistente recusa
+ *   a linha, nada é criado.
+ * - **Empresa:** sempre a selecionada no Evolli; a planilha não tem coluna de
+ *   empresa (decisão D2 da T220).
  */
 import type {
   AdmitirColaboradorDto,
+  ContratoAdmissaoApi,
   TipoVinculo,
 } from "../../../api/colaboradoresClient";
-import { PERFIL_VAZIO, blocoPerfil } from "../dadosPessoais";
+import { TELEFONE_NORMALIZADO } from "../../../format/mascaras";
+import { normalizarTelefone } from "../contatosColaborador";
+import {
+  ENDERECO_INICIAL,
+  PERFIL_VAZIO,
+  blocoEndereco,
+  blocoPerfil,
+} from "../dadosPessoais";
+import {
+  OPCOES_ESCALA,
+  OPCOES_ESTADO_CIVIL,
+  OPCOES_GENERO,
+  OPCOES_NIVEL,
+  cpfValido,
+} from "../opcoesDoCadastro";
+import { UFS } from "../ufs";
 
-export const COLUNAS_OBRIGATORIAS = [
-  "nome",
-  "tipo_vinculo",
-  "data_admissao",
-  "data_nascimento",
-  "departamento_codigo",
-  "cargo_codigo",
-  // T215 — o primeiro salário é obrigatório na admissão.
-  "salario",
-] as const;
-
-export const COLUNAS_OPCIONAIS = ["matricula", "unidade_codigo"] as const;
-
-export type Coluna =
-  (typeof COLUNAS_OBRIGATORIAS)[number] | (typeof COLUNAS_OPCIONAIS)[number];
-
-const COLUNAS: readonly Coluna[] = [
-  ...COLUNAS_OBRIGATORIAS,
-  ...COLUNAS_OPCIONAIS,
-];
-
-/**
- * T212 — o cabeçalho técnico do modelo, na ordem: a mesma definição serve ao
- * CSV e ao `.xlsx` (gerar e ler).
- */
-export const COLUNAS_DO_MODELO: readonly Coluna[] = COLUNAS;
-
-/** O nome de cada coluna como a pessoa o lê (tela e relatório). */
-export const ROTULO_DA_COLUNA: Readonly<Record<Coluna, string>> = {
-  nome: "Nome",
-  tipo_vinculo: "Tipo de vínculo",
-  data_admissao: "Data de admissão",
-  data_nascimento: "Data de nascimento",
-  departamento_codigo: "Departamento",
-  cargo_codigo: "Cargo",
-  salario: "Salário",
-  matricula: "Matrícula",
-  unidade_codigo: "Unidade",
-};
-
-export const LIMITE_DE_LINHAS = 200;
-export const LIMITE_DE_BYTES = 1024 * 1024;
-
-/** Nome da linha de exemplo do modelo: importada sem ser apagada, é recusada. */
-export const NOME_DA_LINHA_DE_EXEMPLO = "Exemplo Sintético (apague esta linha)";
-
-const BOM = "﻿";
-const FIM_DE_LINHA = "\r\n";
-const DATA_MINIMA = "1900-01-01";
-/** Mesmo padrão de `MATRICULA_PATTERN` do contrato (`pessoas.dto.ts`). */
-const PADRAO_MATRICULA = /^[A-Z0-9_-]{2,32}$/;
-// eslint-disable-next-line no-control-regex
-const CARACTERE_DE_CONTROLE = /[\u0000-\u001f\u007f]/;
+// ================================================================= colunas
 
 /** Rótulo, na ordem do catálogo controlado (AP-8). */
 const TIPOS: ReadonlyArray<readonly [TipoVinculo, string]> = [
@@ -82,7 +53,405 @@ const TIPOS: ReadonlyArray<readonly [TipoVinculo, string]> = [
   ["pj", "PJ"],
   ["temporario", "Temporário"],
   ["outro_controlado", "Outro controlado"],
+  // T220 — os tipos do Novo colaborador (T209) também entram pela planilha.
+  ["part_time", "Part-time"],
+  ["freelancer", "Freelancer"],
+  ["trainee", "Trainee"],
 ];
+
+export type Coluna =
+  | "nome"
+  | "cpf"
+  | "data_nascimento"
+  | "rg"
+  | "genero"
+  | "estado_civil"
+  | "email_pessoal"
+  | "celular"
+  | "telefone"
+  | "contato_emergencia_nome"
+  | "contato_emergencia_telefone"
+  | "tipo_vinculo"
+  | "data_admissao"
+  | "matricula"
+  | "departamento_codigo"
+  | "area_codigo"
+  | "cargo_codigo"
+  | "unidade_codigo"
+  | "centro_custo_codigo"
+  | "salario"
+  | "nivel"
+  | "jornada_semanal_horas"
+  | "escala"
+  | "cep"
+  | "logradouro"
+  | "numero"
+  | "complemento"
+  | "bairro"
+  | "cidade"
+  | "uf";
+
+/** T220 — os blocos do modelo, na ordem (títulos próprios do Evolli). */
+export type BlocoDoModelo =
+  | "Pessoa"
+  | "Contatos"
+  | "Vínculo"
+  | "Lotação (códigos)"
+  | "Contrato"
+  | "Endereço";
+
+export interface DefinicaoDaColuna {
+  readonly chave: Coluna;
+  /** Como a pessoa lê (cabeçalho do `.xlsx`, conferência e relatório). */
+  readonly rotulo: string;
+  readonly bloco: BlocoDoModelo;
+  /** Obrigatória no modelo atual (o `*` do cabeçalho). */
+  readonly obrigatoria: boolean;
+  /** O que a coluna aceita, para a tabela da página e as instruções. */
+  readonly formato: string;
+  /** Largura da coluna no `.xlsx` (caracteres). */
+  readonly largura: number;
+}
+
+/**
+ * T220 — as colunas do modelo atual, na ordem e nos blocos. Só entram campos
+ * que o contrato da admissão (`POST /v1/colaboradores`) grava de fato.
+ */
+export const DEFINICAO_DAS_COLUNAS: readonly DefinicaoDaColuna[] = [
+  {
+    chave: "nome",
+    rotulo: "Nome completo",
+    bloco: "Pessoa",
+    obrigatoria: true,
+    formato: "Pelo menos 3 letras, até 150 caracteres",
+    largura: 34,
+  },
+  {
+    chave: "cpf",
+    rotulo: "CPF",
+    bloco: "Pessoa",
+    obrigatoria: true,
+    formato: "11 dígitos, com ou sem pontos e hífen; único na empresa",
+    largura: 17,
+  },
+  {
+    chave: "data_nascimento",
+    rotulo: "Data de nascimento",
+    bloco: "Pessoa",
+    obrigatoria: true,
+    formato: "DD/MM/AAAA, até hoje",
+    largura: 18,
+  },
+  {
+    chave: "rg",
+    rotulo: "RG",
+    bloco: "Pessoa",
+    obrigatoria: false,
+    formato: "Até 20 caracteres",
+    largura: 15,
+  },
+  {
+    chave: "genero",
+    rotulo: "Gênero",
+    bloco: "Pessoa",
+    obrigatoria: false,
+    formato: OPCOES_GENERO.map((o) => o.rotulo).join(", "),
+    largura: 20,
+  },
+  {
+    chave: "estado_civil",
+    rotulo: "Estado civil",
+    bloco: "Pessoa",
+    obrigatoria: false,
+    formato: OPCOES_ESTADO_CIVIL.join(", "),
+    largura: 16,
+  },
+  {
+    chave: "email_pessoal",
+    rotulo: "E-mail pessoal",
+    bloco: "Contatos",
+    obrigatoria: false,
+    formato: "Um e-mail válido; único na empresa",
+    largura: 30,
+  },
+  {
+    chave: "celular",
+    rotulo: "Celular",
+    bloco: "Contatos",
+    obrigatoria: false,
+    formato: "Com DDD, por exemplo (11) 91234-5678",
+    largura: 17,
+  },
+  {
+    chave: "telefone",
+    rotulo: "Telefone",
+    bloco: "Contatos",
+    obrigatoria: false,
+    formato: "Com DDD, por exemplo (11) 3123-4567",
+    largura: 17,
+  },
+  {
+    chave: "contato_emergencia_nome",
+    rotulo: "Contato de emergência",
+    bloco: "Contatos",
+    obrigatoria: false,
+    formato: "Nome de quem avisar, até 150 caracteres",
+    largura: 26,
+  },
+  {
+    chave: "contato_emergencia_telefone",
+    rotulo: "Telefone do contato de emergência",
+    bloco: "Contatos",
+    obrigatoria: false,
+    formato: "Com DDD",
+    largura: 20,
+  },
+  {
+    chave: "tipo_vinculo",
+    rotulo: "Tipo de vínculo",
+    bloco: "Vínculo",
+    obrigatoria: true,
+    formato: TIPOS.map(([, rotulo]) => rotulo).join(", "),
+    largura: 17,
+  },
+  {
+    chave: "data_admissao",
+    rotulo: "Data de admissão",
+    bloco: "Vínculo",
+    obrigatoria: true,
+    formato: "DD/MM/AAAA",
+    largura: 17,
+  },
+  {
+    chave: "matricula",
+    rotulo: "Matrícula",
+    bloco: "Vínculo",
+    obrigatoria: false,
+    formato: "De 2 a 32 letras, números, hífen ou sublinhado; única na empresa",
+    largura: 14,
+  },
+  {
+    chave: "departamento_codigo",
+    rotulo: "Departamento",
+    bloco: "Lotação (códigos)",
+    obrigatoria: true,
+    formato: "Código de um departamento ativo da empresa",
+    largura: 18,
+  },
+  {
+    chave: "area_codigo",
+    rotulo: "Área",
+    bloco: "Lotação (códigos)",
+    obrigatoria: false,
+    formato: "Código de uma área ativa do departamento informado",
+    largura: 14,
+  },
+  {
+    chave: "cargo_codigo",
+    rotulo: "Cargo",
+    bloco: "Lotação (códigos)",
+    obrigatoria: true,
+    formato: "Código de um cargo ativo da empresa",
+    largura: 16,
+  },
+  {
+    chave: "unidade_codigo",
+    rotulo: "Unidade",
+    bloco: "Lotação (códigos)",
+    obrigatoria: false,
+    formato: "Código de uma unidade ativa da empresa",
+    largura: 14,
+  },
+  {
+    chave: "centro_custo_codigo",
+    rotulo: "Centro de custo",
+    bloco: "Lotação (códigos)",
+    obrigatoria: false,
+    formato: "Código de um centro de custo ativo da empresa",
+    largura: 16,
+  },
+  {
+    chave: "salario",
+    rotulo: "Salário bruto",
+    bloco: "Contrato",
+    obrigatoria: true,
+    formato: "Salário bruto mensal da admissão, em reais (ex.: 1.621,00)",
+    largura: 15,
+  },
+  {
+    chave: "nivel",
+    rotulo: "Nível",
+    bloco: "Contrato",
+    obrigatoria: false,
+    formato: OPCOES_NIVEL.filter((o) => o.codigo !== "sem_nivel")
+      .map((o) => o.rotulo)
+      .join(", "),
+    largura: 16,
+  },
+  {
+    chave: "jornada_semanal_horas",
+    rotulo: "Jornada semanal (horas)",
+    bloco: "Contrato",
+    obrigatoria: false,
+    formato: "Número inteiro de 1 a 80",
+    largura: 14,
+  },
+  {
+    chave: "escala",
+    rotulo: "Escala",
+    bloco: "Contrato",
+    obrigatoria: false,
+    formato: "Uma das escalas da aba Listas (ex.: 5x2, 6x1, 12x36)",
+    largura: 18,
+  },
+  {
+    chave: "cep",
+    rotulo: "CEP",
+    bloco: "Endereço",
+    obrigatoria: false,
+    formato: "8 dígitos, com ou sem hífen",
+    largura: 12,
+  },
+  {
+    chave: "logradouro",
+    rotulo: "Logradouro",
+    bloco: "Endereço",
+    obrigatoria: false,
+    formato: "Rua, avenida etc., até 200 caracteres",
+    largura: 28,
+  },
+  {
+    chave: "numero",
+    rotulo: "Número",
+    bloco: "Endereço",
+    obrigatoria: false,
+    formato: "Até 20 caracteres",
+    largura: 10,
+  },
+  {
+    chave: "complemento",
+    rotulo: "Complemento",
+    bloco: "Endereço",
+    obrigatoria: false,
+    formato: "Até 120 caracteres",
+    largura: 16,
+  },
+  {
+    chave: "bairro",
+    rotulo: "Bairro",
+    bloco: "Endereço",
+    obrigatoria: false,
+    formato: "Até 120 caracteres",
+    largura: 18,
+  },
+  {
+    chave: "cidade",
+    rotulo: "Cidade",
+    bloco: "Endereço",
+    obrigatoria: false,
+    formato: "Até 120 caracteres",
+    largura: 18,
+  },
+  {
+    chave: "uf",
+    rotulo: "UF",
+    bloco: "Endereço",
+    obrigatoria: false,
+    formato: "Sigla do estado (ex.: SP)",
+    largura: 8,
+  },
+];
+
+/**
+ * As colunas que o CABEÇALHO precisa ter, em qualquer layout aceito (CSV e o
+ * `.xlsx` anterior não têm CPF; o CPF é exigido por linha quando a coluna
+ * existe — decisão D4 da T220).
+ */
+export const COLUNAS_OBRIGATORIAS = [
+  "nome",
+  "tipo_vinculo",
+  "data_admissao",
+  "data_nascimento",
+  "departamento_codigo",
+  "cargo_codigo",
+  // T215 — o primeiro salário é obrigatório na admissão.
+  "salario",
+] as const satisfies readonly Coluna[];
+
+/** T220 — as colunas do modelo atual, na ordem dos blocos. */
+export const COLUNAS_DO_MODELO: readonly Coluna[] = DEFINICAO_DAS_COLUNAS.map(
+  (d) => d.chave,
+);
+
+/** As colunas que podem faltar no cabeçalho do CSV. */
+export const COLUNAS_OPCIONAIS: readonly Coluna[] = COLUNAS_DO_MODELO.filter(
+  (c) => !(COLUNAS_OBRIGATORIAS as readonly Coluna[]).includes(c),
+);
+
+/**
+ * T212/T215 — o cabeçalho técnico do modelo `.xlsx` anterior, exato e na
+ * ordem; continua aceito (T220, decisão D6).
+ */
+export const COLUNAS_DO_MODELO_ANTERIOR: readonly Coluna[] = [
+  "nome",
+  "tipo_vinculo",
+  "data_admissao",
+  "data_nascimento",
+  "departamento_codigo",
+  "cargo_codigo",
+  "salario",
+  "matricula",
+  "unidade_codigo",
+];
+
+/** O nome de cada coluna como a pessoa o lê (tela e relatório). */
+export const ROTULO_DA_COLUNA: Readonly<Record<Coluna, string>> =
+  Object.fromEntries(
+    DEFINICAO_DAS_COLUNAS.map((d) => [d.chave, d.rotulo]),
+  ) as Record<Coluna, string>;
+
+/**
+ * T220 — o cabeçalho do modelo atual (linha de títulos do `.xlsx`): o rótulo,
+ * com ` *` nas obrigatórias.
+ */
+export const ROTULOS_DO_CABECALHO: readonly string[] =
+  DEFINICAO_DAS_COLUNAS.map((d) =>
+    d.obrigatoria ? `${d.rotulo} *` : d.rotulo,
+  );
+
+export const LIMITE_DE_LINHAS = 200;
+export const LIMITE_DE_BYTES = 1024 * 1024;
+
+/** Nome da linha de exemplo do modelo: importada sem ser apagada, é recusada. */
+export const NOME_DA_LINHA_DE_EXEMPLO = "Exemplo Sintético (apague esta linha)";
+
+/**
+ * T220 — CPFs fictícios (dígitos válidos) usados só nos exemplos do modelo.
+ * Uma linha que traga um deles é recusada: exemplo copiado para a aba
+ * Colaboradores nunca vira admissão.
+ */
+export const CPFS_DOS_EXEMPLOS: readonly string[] = [
+  "10000000108",
+  "20000000299",
+  "30000000388",
+  "40000000477",
+  "50000000566",
+];
+
+const BOM = "﻿";
+const FIM_DE_LINHA = "\r\n";
+const DATA_MINIMA = "1900-01-01";
+/** Mesmo padrão de `MATRICULA_PATTERN` do contrato (`pessoas.dto.ts`). */
+const PADRAO_MATRICULA = /^[A-Z0-9_-]{2,32}$/;
+/** Mesmo `NOME_COMPLETO_TRES_LETRAS` do contrato (T209). */
+const NOME_TRES_LETRAS = /^(?:[^\p{L}]*\p{L}){3}/u;
+const NOME_MAXIMO = 150;
+// eslint-disable-next-line no-control-regex
+const CARACTERE_DE_CONTROLE = /[\u0000-\u001f\u007f]/;
+const EMAIL_FORMA = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const LIMITE_EMAIL = 254;
+const CPF_ENTRADA = /^\d{3}\.?\d{3}\.?\d{3}-?\d{2}$/;
+const CEP_ENTRADA = /^\d{5}-?\d{3}$/;
 
 /** Minúsculas, sem acento, espaços e hífens viram sublinhado. */
 function normalizar(texto: string): string {
@@ -94,41 +463,124 @@ function normalizar(texto: string): string {
     .replace(/[\s-]+/g, "_");
 }
 
+/** T220 — para comparar opções: sem acento, sem caixa, sem `(a)`. */
+function comparavel(texto: string): string {
+  return normalizar(texto.replace(/\(a\)/gi, "")).replace(/_+$/g, "");
+}
+
 /** T212 — os tipos aceitos (código e rótulo), para o modelo `.xlsx`. */
 export const TIPOS_ACEITOS: ReadonlyArray<readonly [TipoVinculo, string]> =
   TIPOS;
 
-const TIPO_POR_TEXTO = new Map<string, TipoVinculo>(
-  TIPOS.flatMap(([tipo, rotulo]) => [
+const TIPO_POR_TEXTO = new Map<string, TipoVinculo>([
+  ...TIPOS.flatMap(([tipo, rotulo]): Array<[string, TipoVinculo]> => [
     [tipo, tipo],
     [normalizar(rotulo), tipo],
   ]),
+  // T220 — outros nomes usuais do mesmo tipo.
+  ["contrato_de_aprendiz", "aprendiz"],
+  ["jovem_aprendiz", "aprendiz"],
+  ["estagiario", "estagio"],
+  ["parttime", "part_time"],
+]);
+
+/** Opção fechada: código ou rótulo, sem acento, caixa ou `(a)` → código. */
+function mapaDeOpcoes<T extends string>(
+  opcoes: ReadonlyArray<readonly [T, string]>,
+): Map<string, T> {
+  return new Map(
+    opcoes.flatMap(([codigo, rotulo]): Array<[string, T]> => [
+      [comparavel(codigo), codigo],
+      [comparavel(rotulo), codigo],
+    ]),
+  );
+}
+
+const GENERO_POR_TEXTO = mapaDeOpcoes(
+  OPCOES_GENERO.map((o) => [o.codigo, o.rotulo] as const),
 );
+
+/** O estado civil grava o texto da opção, como o Novo colaborador. */
+const ESTADO_CIVIL_POR_TEXTO = new Map<string, string>(
+  OPCOES_ESTADO_CIVIL.flatMap((opcao): Array<[string, string]> => {
+    const base = comparavel(opcao);
+    // "Solteiro(a)" aceita "solteiro" e "solteira".
+    const variantes = /\(a\)/.test(opcao)
+      ? [base, base.replace(/o$/, "a")]
+      : [base];
+    return variantes.map((v) => [v, opcao]);
+  }),
+);
+
+const NIVEL_POR_TEXTO = mapaDeOpcoes(
+  OPCOES_NIVEL.filter((o) => o.codigo !== "sem_nivel").map(
+    (o) => [o.codigo, o.rotulo] as const,
+  ),
+);
+
+const ESCALA_POR_TEXTO = mapaDeOpcoes(
+  OPCOES_ESCALA.filter((o) => o.codigo !== "nao_informada").map(
+    (o) => [o.codigo, o.nome] as const,
+  ),
+);
+
+const UF_POR_TEXTO = new Map<string, string>(
+  UFS.flatMap((uf): Array<[string, string]> => [
+    [comparavel(uf.sigla), uf.sigla],
+    [comparavel(uf.nome), uf.sigla],
+  ]),
+);
+
+/** T220 — os valores aceitos das listas fechadas (aba Listas do modelo). */
+export const LISTAS_DO_MODELO: ReadonlyArray<
+  readonly [titulo: string, valores: readonly string[]]
+> = [
+  ["Tipo de vínculo", TIPOS.map(([, rotulo]) => rotulo)],
+  ["Gênero", OPCOES_GENERO.map((o) => o.rotulo)],
+  ["Estado civil", [...OPCOES_ESTADO_CIVIL]],
+  [
+    "Nível",
+    OPCOES_NIVEL.filter((o) => o.codigo !== "sem_nivel").map((o) => o.rotulo),
+  ],
+  [
+    "Escala",
+    OPCOES_ESCALA.filter((o) => o.codigo !== "nao_informada").map(
+      (o) => o.nome,
+    ),
+  ],
+  ["UF", UFS.map((uf) => uf.sigla)],
+];
 
 // ---------------------------------------------------------------- modelo
 
 /**
- * A linha de exemplo do modelo (CSV e `.xlsx`): sintética, reconhecida pelo
- * nome e recusada na conferência — quem esquece de apagá-la não importa nada
- * por engano.
+ * A linha de exemplo do modelo (CSV e `.xlsx`), na ordem de
+ * `COLUNAS_DO_MODELO`: sintética, reconhecida pelo nome e recusada na
+ * conferência — quem esquece de apagá-la não importa nada por engano.
  */
-export const LINHA_DE_EXEMPLO: readonly string[] = [
-  NOME_DA_LINHA_DE_EXEMPLO,
-  "clt",
-  "01/12/2026",
-  "15/05/1990",
-  "CODIGO-DO-DEPARTAMENTO",
-  "CODIGO-DO-CARGO",
-  "1.621,00",
-  "",
-  "",
-];
+export const LINHA_DE_EXEMPLO: readonly string[] = COLUNAS_DO_MODELO.map(
+  (coluna) =>
+    (
+      ({
+        nome: NOME_DA_LINHA_DE_EXEMPLO,
+        cpf: "100.000.001-08",
+        data_nascimento: "15/05/1990",
+        tipo_vinculo: "CLT",
+        data_admissao: "01/12/2026",
+        departamento_codigo: "CODIGO-DO-DEPARTAMENTO",
+        cargo_codigo: "CODIGO-DO-CARGO",
+        salario: "1.621,00",
+      }) as Partial<Record<Coluna, string>>
+    )[coluna] ?? "",
+);
 
-/** O modelo CSV: BOM, cabeçalho fixo e a linha de exemplo sintética. */
+/** O modelo CSV: BOM, cabeçalho técnico e a linha de exemplo sintética. */
 export function gerarModelo(): string {
   return (
     BOM +
-    [COLUNAS.join(";"), LINHA_DE_EXEMPLO.join(";")].join(FIM_DE_LINHA) +
+    [COLUNAS_DO_MODELO.join(";"), LINHA_DE_EXEMPLO.join(";")].join(
+      FIM_DE_LINHA,
+    ) +
     FIM_DE_LINHA
   );
 }
@@ -218,48 +670,54 @@ function registros(texto: string, separador: string): Registro[] | null {
   return saida;
 }
 
-/** `;` ou `,`: o que mais aparece na primeira linha, fora de aspas. */
+/** Quantas linhas do início procurar o cabeçalho em blocos (T220). */
+export const LINHAS_ANTES_DO_CABECALHO = 10;
+
+/**
+ * `;` ou `,`: o que mais aparece fora de aspas nas primeiras linhas (T220 —
+ * o título do layout em blocos, salvo como CSV, ocupa a primeira).
+ */
 function detectarSeparador(texto: string): string {
-  const primeira = texto.split(/\r?\n/, 1)[0] ?? "";
-  const semAspas = primeira.replace(/"[^"]*"/g, "");
-  const pontoEVirgula = semAspas.split(";").length;
-  const virgula = semAspas.split(",").length;
+  const inicio = texto
+    .split(/\r?\n/, LINHAS_ANTES_DO_CABECALHO)
+    .join("\n")
+    .replace(/"[^"]*"/g, "");
+  const pontoEVirgula = inicio.split(";").length;
+  const virgula = inicio.split(",").length;
   return virgula > pontoEVirgula ? "," : ";";
 }
 
-export function lerPlanilha(conteudo: string): PlanilhaLida {
-  const texto = conteudo.startsWith(BOM) ? conteudo.slice(1) : conteudo;
-  if (texto.trim() === "") return { erro: "O arquivo está vazio." };
+/** T220 — um título do cabeçalho em blocos, para comparar (sem `*`). */
+export function tituloComparavel(texto: string): string {
+  return normalizar(texto.replace(/\*/g, "")).replace(/^_+|_+$/g, "");
+}
 
-  const lidos = registros(texto, detectarSeparador(texto));
-  if (lidos === null) {
-    return { erro: "O arquivo tem aspas sem fechamento e não pôde ser lido." };
+const TITULOS_DO_MODELO = ROTULOS_DO_CABECALHO.map(tituloComparavel);
+
+/**
+ * T220 — as células são exatamente os títulos do modelo atual, na ordem
+ * (sem diferença de caixa, acento, espaços nas pontas e `*`)?
+ */
+export function ehCabecalhoDoModelo(celulas: readonly string[]): boolean {
+  const preenchidas = [...celulas];
+  while (
+    preenchidas.length > 0 &&
+    preenchidas[preenchidas.length - 1]!.trim() === ""
+  ) {
+    preenchidas.pop();
   }
-  const [cabecalho, ...resto] = lidos;
-  const nomes = cabecalho!.campos.map(normalizar);
-
-  const desconhecidas = nomes.filter(
-    (nome) => !(COLUNAS as readonly string[]).includes(nome),
+  return (
+    preenchidas.length === TITULOS_DO_MODELO.length &&
+    preenchidas.every(
+      (celula, i) => tituloComparavel(celula) === TITULOS_DO_MODELO[i],
+    )
   );
-  if (desconhecidas.length > 0) {
-    return {
-      erro: `A planilha tem colunas que não fazem parte do modelo: ${desconhecidas.join(", ")}. Use o modelo, sem colunas a mais.`,
-    };
-  }
-  const repetida = nomes.find((nome, i) => nomes.indexOf(nome) !== i);
-  if (repetida !== undefined) {
-    return {
-      erro: `A coluna ${repetida} aparece mais de uma vez no cabeçalho.`,
-    };
-  }
-  const faltando = COLUNAS_OBRIGATORIAS.filter((c) => !nomes.includes(c));
-  if (faltando.length > 0) {
-    return {
-      erro: `Faltam colunas obrigatórias no cabeçalho: ${faltando.join(", ")}.`,
-    };
-  }
+}
 
-  const colunas = nomes as Coluna[];
+function linhasDeDados(
+  colunas: readonly Coluna[],
+  resto: readonly Registro[],
+): PlanilhaLida {
   const linhas: LinhaLida[] = [];
   for (const registro of resto) {
     if (registro.campos.every((campo) => campo.trim() === "")) continue;
@@ -285,11 +743,57 @@ export function lerPlanilha(conteudo: string): PlanilhaLida {
   return { colunas, linhas };
 }
 
+export function lerPlanilha(conteudo: string): PlanilhaLida {
+  const texto = conteudo.startsWith(BOM) ? conteudo.slice(1) : conteudo;
+  if (texto.trim() === "") return { erro: "O arquivo está vazio." };
+
+  const lidos = registros(texto, detectarSeparador(texto));
+  if (lidos === null) {
+    return { erro: "O arquivo tem aspas sem fechamento e não pôde ser lido." };
+  }
+
+  // T220 — o `.xlsx` do modelo salvo como CSV: título e blocos antes da
+  // linha de títulos, que vale como o cabeçalho técnico do modelo.
+  const emBlocos = lidos
+    .slice(0, LINHAS_ANTES_DO_CABECALHO)
+    .findIndex((registro) => ehCabecalhoDoModelo(registro.campos));
+  if (emBlocos >= 0) {
+    return linhasDeDados(COLUNAS_DO_MODELO, lidos.slice(emBlocos + 1));
+  }
+
+  const [cabecalho, ...resto] = lidos;
+  const nomes = cabecalho!.campos.map(normalizar);
+
+  const desconhecidas = nomes.filter(
+    (nome) => !(COLUNAS_DO_MODELO as readonly string[]).includes(nome),
+  );
+  if (desconhecidas.length > 0) {
+    return {
+      erro: `A planilha tem colunas que não fazem parte do modelo: ${desconhecidas.join(", ")}. Use o modelo, sem colunas a mais.`,
+    };
+  }
+  const repetida = nomes.find((nome, i) => nomes.indexOf(nome) !== i);
+  if (repetida !== undefined) {
+    return {
+      erro: `A coluna ${repetida} aparece mais de uma vez no cabeçalho.`,
+    };
+  }
+  const faltando = COLUNAS_OBRIGATORIAS.filter((c) => !nomes.includes(c));
+  if (faltando.length > 0) {
+    return {
+      erro: `Faltam colunas obrigatórias no cabeçalho: ${faltando.join(", ")}.`,
+    };
+  }
+  return linhasDeDados(nomes as Coluna[], resto);
+}
+
 // ---------------------------------------------------------------- conferência
 
 export interface ReferenciaDoCatalogo {
   readonly id: string;
   readonly codigo: string;
+  /** T220 — só nas áreas: o departamento a que a área pertence. */
+  readonly departamentoId?: string;
 }
 
 /** Só os itens ATIVOS da empresa ativa. */
@@ -297,6 +801,10 @@ export interface Referencias {
   readonly departamentos: readonly ReferenciaDoCatalogo[];
   readonly cargos: readonly ReferenciaDoCatalogo[];
   readonly unidades: readonly ReferenciaDoCatalogo[];
+  /** T220 — áreas ativas (cada uma com o seu departamento). */
+  readonly areas?: readonly ReferenciaDoCatalogo[];
+  /** T220 — centros de custo ativos. */
+  readonly centrosCusto?: readonly ReferenciaDoCatalogo[];
 }
 
 export interface ErroDaLinha {
@@ -304,7 +812,18 @@ export interface ErroDaLinha {
   readonly motivo: string;
 }
 
-/** O que uma linha válida admite. */
+/** T220 — o endereço da linha (país Brasil; vazio fica fora). */
+export interface EnderecoDaLinha {
+  readonly cep?: string;
+  readonly logradouro?: string;
+  readonly numero?: string;
+  readonly complemento?: string;
+  readonly bairro?: string;
+  readonly cidade?: string;
+  readonly uf?: string;
+}
+
+/** O que uma linha válida admite. Opcional vazio fica fora. */
 export interface AdmissaoDaLinha {
   readonly nome: string;
   readonly tipo: TipoVinculo;
@@ -316,6 +835,29 @@ export interface AdmissaoDaLinha {
   readonly salarioBruto: string;
   readonly unidadeId?: string;
   readonly matricula?: string;
+  // T220 — os demais campos do cadastro que o contrato da admissão grava.
+  /** Só os 11 dígitos. */
+  readonly cpf?: string;
+  readonly rg?: string;
+  /** Código de `OPCOES_GENERO`. */
+  readonly genero?: string;
+  /** Texto de `OPCOES_ESTADO_CIVIL`. */
+  readonly estadoCivil?: string;
+  /** Minúsculas, sem espaços nas pontas. */
+  readonly emailPessoal?: string;
+  /** `+55` + DDD + número. */
+  readonly celular?: string;
+  readonly telefone?: string;
+  readonly contatoEmergenciaNome?: string;
+  readonly contatoEmergenciaTelefone?: string;
+  readonly areaId?: string;
+  readonly centroCustoId?: string;
+  /** Código de `OPCOES_NIVEL`. */
+  readonly nivel?: string;
+  readonly jornadaSemanalHoras?: number;
+  /** Código de `OPCOES_ESCALA`. */
+  readonly escala?: string;
+  readonly endereco?: EnderecoDaLinha;
 }
 
 export interface LinhaConferida {
@@ -380,6 +922,11 @@ function porCodigo(
   );
 }
 
+/** Apara e colapsa espaços repetidos (a normalização do servidor). */
+function textoLimpo(texto: string): string {
+  return texto.trim().replace(/ {2,}/g, " ");
+}
+
 export function conferirPlanilha(
   planilha: Exclude<PlanilhaLida, { erro: string }>,
   referencias: Referencias,
@@ -388,7 +935,18 @@ export function conferirPlanilha(
   const departamentos = porCodigo(referencias.departamentos);
   const cargos = porCodigo(referencias.cargos);
   const unidades = porCodigo(referencias.unidades);
+  const centrosCusto = porCodigo(referencias.centrosCusto ?? []);
+  const areas = new Map(
+    (referencias.areas ?? []).map((area) => [
+      `${area.departamentoId ?? ""}\u0000${area.codigo.trim().toUpperCase()}`,
+      area.id,
+    ]),
+  );
+  /** T220 — com a coluna CPF no cabeçalho, o CPF é obrigatório (D4). */
+  const exigeCpf = planilha.colunas.includes("cpf");
   const matriculaVistaEm = new Map<string, number>();
+  const cpfVistoEm = new Map<string, number>();
+  const emailVistoEm = new Map<string, number>();
   const linhaVistaEm = new Map<string, number>();
 
   return planilha.linhas.map((lida) => {
@@ -400,18 +958,47 @@ export function conferirPlanilha(
         motivo,
       });
 
-    // Nome
-    const nome = v("nome");
+    // Nome (T220 — a regra do contrato: 3 letras, até 150 caracteres)
+    const nome = textoLimpo(v("nome"));
     if (nome === "") erro("nome", "obrigatório");
     else if (CARACTERE_DE_CONTROLE.test(nome))
       erro("nome", "tem caracteres não permitidos");
-    else if (nome.length < 2 || nome.length > 160)
-      erro("nome", "deve ter entre 2 e 160 caracteres");
+    else if (!NOME_TRES_LETRAS.test(nome))
+      erro("nome", "deve ter pelo menos 3 letras");
+    else if (nome.length > NOME_MAXIMO)
+      erro("nome", `deve ter no máximo ${NOME_MAXIMO} caracteres`);
     else if (nome === NOME_DA_LINHA_DE_EXEMPLO)
       erro(
         "nome",
         "é a linha de exemplo do modelo; apague-a antes de importar",
       );
+
+    // CPF (T220)
+    const textoCpf = v("cpf");
+    let cpf: string | undefined;
+    if (textoCpf === "") {
+      if (exigeCpf) erro("cpf", "obrigatório");
+    } else {
+      const digitos = CPF_ENTRADA.test(textoCpf)
+        ? textoCpf.replace(/\D/g, "")
+        : "";
+      if (!cpfValido(digitos)) {
+        erro("cpf", "não é um CPF válido (confira os 11 dígitos)");
+      } else if (CPFS_DOS_EXEMPLOS.includes(digitos)) {
+        erro(
+          "cpf",
+          "é de um exemplo do modelo; use os dados da pessoa ou apague a linha",
+        );
+      } else {
+        const primeira = cpfVistoEm.get(digitos);
+        if (primeira !== undefined)
+          erro("cpf", `repetido no arquivo (linha ${primeira})`);
+        else {
+          cpfVistoEm.set(digitos, lida.numero);
+          cpf = digitos;
+        }
+      }
+    }
 
     // Tipo de vínculo
     const textoTipo = v("tipo_vinculo");
@@ -450,9 +1037,90 @@ export function conferirPlanilha(
     const dataAdmissao = conferirData("data_admissao");
     const dataNascimento = conferirData("data_nascimento");
 
+    // Texto livre com limite (RG, contato, endereço)
+    const conferirTexto = (
+      coluna: Coluna,
+      limite: number,
+    ): string | undefined => {
+      const texto = textoLimpo(v(coluna));
+      if (texto === "") return undefined;
+      if (CARACTERE_DE_CONTROLE.test(texto)) {
+        erro(coluna, "tem caracteres não permitidos");
+        return undefined;
+      }
+      if (texto.length > limite) {
+        erro(coluna, `deve ter no máximo ${limite} caracteres`);
+        return undefined;
+      }
+      return texto;
+    };
+
+    // Opção de lista fechada (gênero, estado civil, nível, escala, UF)
+    const conferirOpcao = (
+      coluna: Coluna,
+      mapa: ReadonlyMap<string, string>,
+      motivo: string,
+    ): string | undefined => {
+      const texto = v(coluna);
+      if (texto === "") return undefined;
+      const valor = mapa.get(comparavel(texto));
+      if (valor === undefined) erro(coluna, motivo);
+      return valor;
+    };
+
+    const rg = conferirTexto("rg", 20);
+    const genero = conferirOpcao(
+      "genero",
+      GENERO_POR_TEXTO,
+      `não é uma das opções aceitas (${OPCOES_GENERO.map((o) => o.rotulo).join(", ")})`,
+    );
+    const estadoCivil = conferirOpcao(
+      "estado_civil",
+      ESTADO_CIVIL_POR_TEXTO,
+      `não é uma das opções aceitas (${OPCOES_ESTADO_CIVIL.join(", ")})`,
+    );
+
+    // Contatos (T220)
+    const textoEmail = v("email_pessoal");
+    let emailPessoal: string | undefined;
+    if (textoEmail !== "") {
+      const email = textoEmail.toLowerCase();
+      if (email.length > LIMITE_EMAIL || !EMAIL_FORMA.test(email)) {
+        erro("email_pessoal", "não é um e-mail válido");
+      } else {
+        const primeira = emailVistoEm.get(email);
+        if (primeira !== undefined)
+          erro("email_pessoal", `repetido no arquivo (linha ${primeira})`);
+        else {
+          emailVistoEm.set(email, lida.numero);
+          emailPessoal = email;
+        }
+      }
+    }
+    const conferirTelefone = (coluna: Coluna): string | undefined => {
+      const texto = v(coluna);
+      if (texto === "") return undefined;
+      const normal = normalizarTelefone(texto);
+      if (!TELEFONE_NORMALIZADO.test(normal)) {
+        erro(coluna, "não é um telefone brasileiro com DDD");
+        return undefined;
+      }
+      return normal;
+    };
+    const celular = conferirTelefone("celular");
+    const telefone = conferirTelefone("telefone");
+    const contatoEmergenciaNome = conferirTexto("contato_emergencia_nome", 150);
+    const contatoEmergenciaTelefone = conferirTelefone(
+      "contato_emergencia_telefone",
+    );
+
     // Referências por código
     const conferirReferencia = (
-      coluna: "departamento_codigo" | "cargo_codigo" | "unidade_codigo",
+      coluna:
+        | "departamento_codigo"
+        | "cargo_codigo"
+        | "unidade_codigo"
+        | "centro_custo_codigo",
       mapa: Map<string, string>,
       obrigatoria: boolean,
       inexistente: string,
@@ -472,6 +1140,17 @@ export function conferirPlanilha(
       true,
       "não há departamento ativo com esse código na empresa",
     );
+    // T220 — a área é do departamento: só se confere com ele resolvido.
+    const codigoArea = v("area_codigo").toUpperCase();
+    let areaId: string | undefined;
+    if (codigoArea !== "" && departamentoId !== undefined) {
+      areaId = areas.get(`${departamentoId}\u0000${codigoArea}`);
+      if (areaId === undefined)
+        erro(
+          "area_codigo",
+          "não há área ativa com esse código no departamento informado",
+        );
+    }
     const cargoId = conferirReferencia(
       "cargo_codigo",
       cargos,
@@ -484,6 +1163,12 @@ export function conferirPlanilha(
       false,
       "não há unidade ativa com esse código na empresa",
     );
+    const centroCustoId = conferirReferencia(
+      "centro_custo_codigo",
+      centrosCusto,
+      false,
+      "não há centro de custo ativo com esse código na empresa",
+    );
 
     // Salário (obrigatório): o primeiro salário da linha do tempo salarial.
     const textoSalario = v("salario");
@@ -492,6 +1177,26 @@ export function conferirPlanilha(
     if (textoSalario === "") erro("salario", "obrigatório");
     else if (salarioBruto === null)
       erro("salario", "não é um valor em reais (use, por exemplo, 1.621,00)");
+
+    // Contrato (T220)
+    const nivel = conferirOpcao(
+      "nivel",
+      NIVEL_POR_TEXTO,
+      "não é um dos níveis aceitos (veja a aba Listas do modelo)",
+    );
+    const textoJornada = v("jornada_semanal_horas");
+    let jornadaSemanalHoras: number | undefined;
+    if (textoJornada !== "") {
+      const horas = Number(textoJornada);
+      if (!/^\d{1,2}$/.test(textoJornada) || horas < 1 || horas > 80) {
+        erro("jornada_semanal_horas", "use um número inteiro de 1 a 80");
+      } else jornadaSemanalHoras = horas;
+    }
+    const escala = conferirOpcao(
+      "escala",
+      ESCALA_POR_TEXTO,
+      "não é uma das escalas aceitas (veja a aba Listas do modelo)",
+    );
 
     // Matrícula (opcional; única no arquivo)
     const matricula = v("matricula").toUpperCase();
@@ -505,6 +1210,29 @@ export function conferirPlanilha(
         else matriculaVistaEm.set(matricula, lida.numero);
       }
     }
+
+    // Endereço (T220): brasileiro; vazio fica fora.
+    const textoCep = v("cep");
+    let cep: string | undefined;
+    if (textoCep !== "") {
+      if (!CEP_ENTRADA.test(textoCep)) {
+        erro("cep", "use os 8 dígitos do CEP (por exemplo, 01001-000)");
+      } else cep = textoCep.replace("-", "");
+    }
+    const uf = conferirOpcao(
+      "uf",
+      UF_POR_TEXTO,
+      "use a sigla de um estado brasileiro (por exemplo, SP)",
+    );
+    const endereco: EnderecoDaLinha = {
+      ...(cep ? { cep } : {}),
+      ...comValor("logradouro", conferirTexto("logradouro", 200)),
+      ...comValor("numero", conferirTexto("numero", 20)),
+      ...comValor("complemento", conferirTexto("complemento", 120)),
+      ...comValor("bairro", conferirTexto("bairro", 120)),
+      ...comValor("cidade", conferirTexto("cidade", 120)),
+      ...(uf ? { uf } : {}),
+    };
 
     if (lida.sobra)
       erro("linha", "tem mais valores que as colunas do cabeçalho");
@@ -520,6 +1248,9 @@ export function conferirPlanilha(
       salarioBruto ?? textoSalario,
       matricula,
       v("unidade_codigo").toUpperCase(),
+      ...COLUNAS_DO_MODELO.filter(
+        (c) => !(COLUNAS_DO_MODELO_ANTERIOR as readonly Coluna[]).includes(c),
+      ).map((c) => normalizar(v(c))),
     ].join("\u0000");
     const original = linhaVistaEm.get(chave);
     if (original !== undefined) erro("linha", `repete a linha ${original}`);
@@ -549,9 +1280,31 @@ export function conferirPlanilha(
         salarioBruto,
         ...(unidadeId ? { unidadeId } : {}),
         ...(matricula ? { matricula } : {}),
+        ...(cpf ? { cpf } : {}),
+        ...(rg ? { rg } : {}),
+        ...(genero ? { genero } : {}),
+        ...(estadoCivil ? { estadoCivil } : {}),
+        ...(emailPessoal ? { emailPessoal } : {}),
+        ...(celular ? { celular } : {}),
+        ...(telefone ? { telefone } : {}),
+        ...(contatoEmergenciaNome ? { contatoEmergenciaNome } : {}),
+        ...(contatoEmergenciaTelefone ? { contatoEmergenciaTelefone } : {}),
+        ...(areaId ? { areaId } : {}),
+        ...(centroCustoId ? { centroCustoId } : {}),
+        ...(nivel ? { nivel } : {}),
+        ...(jornadaSemanalHoras !== undefined ? { jornadaSemanalHoras } : {}),
+        ...(escala ? { escala } : {}),
+        ...(Object.keys(endereco).length > 0 ? { endereco } : {}),
       },
     };
   });
+}
+
+function comValor<K extends string>(
+  chave: K,
+  valor: string | undefined,
+): Partial<Record<K, string>> {
+  return valor === undefined ? {} : ({ [chave]: valor } as Record<K, string>);
 }
 
 // ---------------------------------------------------------------- envio
@@ -570,6 +1323,11 @@ const PREFIXO_DA_CHAVE = "evolli:importacao-colaboradores:v1";
  * outros dados (outro cargo, outra admissão) é recusada como conteúdo
  * divergente — nunca admitida duas vezes. Outra empresa, outra chave. A
  * chave é um resumo: não carrega nome, data nem matrícula.
+ *
+ * T220 — a regra NÃO muda com os campos novos (decisão D7): a mesma pessoa,
+ * vinda do modelo anterior e depois do atual, cai na mesma chave e é
+ * recusada como divergente, em vez de admitida de novo. O CPF (único na
+ * empresa) protege o reenvio por outra conta.
  */
 export async function chaveDaLinha(
   empresaId: string,
@@ -581,7 +1339,7 @@ export async function chaveDaLinha(
     normalizar(linha.nome).replace(/_+/g, " "),
     linha.dataNascimento,
     linha.matricula ?? "",
-  ].join(" ");
+  ].join(" ");
   const resumo = new Uint8Array(
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identidade)),
   ).slice(0, 16);
@@ -593,14 +1351,30 @@ export async function chaveDaLinha(
 
 /**
  * O corpo da admissão: o mesmo contrato do cadastro individual (T179), com
- * o motivo de admissão inicial e, no perfil, só a data de nascimento (os
- * demais campos vão vazios, como `null`, igual ao cadastro individual sem
- * eles). Opcional vazio fica fora do corpo; endereço e contatos nunca vão.
+ * o motivo de admissão inicial. No perfil, a data de nascimento e (T220) o
+ * estado civil vão pelo bloco de sempre (vazio como `null`); CPF, RG, gênero
+ * e contato de emergência só quando preenchidos. Contatos, endereço e os
+ * opcionais da lotação e do contrato ficam fora do corpo quando vazios.
  */
 export function montarAdmissao(
   linha: AdmissaoDaLinha,
   empresaId: string,
 ): AdmitirColaboradorDto {
+  const contatos = {
+    ...(linha.emailPessoal ? { emailPessoal: linha.emailPessoal } : {}),
+    ...(linha.celular ? { celular: linha.celular } : {}),
+    ...(linha.telefone ? { telefone: linha.telefone } : {}),
+  };
+  const contrato: ContratoAdmissaoApi = {
+    // T215 — o primeiro salário abre a linha do tempo salarial.
+    salarioBruto: linha.salarioBruto,
+    ...(linha.nivel ? { nivel: linha.nivel } : {}),
+    ...(linha.jornadaSemanalHoras !== undefined
+      ? { jornadaSemanalHoras: linha.jornadaSemanalHoras }
+      : {}),
+    ...(linha.escala ? { escala: linha.escala } : {}),
+  };
+  const endereco = linha.endereco;
   return {
     nome: linha.nome,
     empresaId,
@@ -611,12 +1385,40 @@ export function montarAdmissao(
     cargoId: linha.cargoId,
     ...(linha.matricula ? { matricula: linha.matricula } : {}),
     ...(linha.unidadeId ? { unidadeOrganizacionalId: linha.unidadeId } : {}),
-    perfilPessoal: blocoPerfil({
-      ...PERFIL_VAZIO,
-      dataNascimento: linha.dataNascimento,
-    }),
-    // T215 — o primeiro salário abre a linha do tempo salarial.
-    contrato: { salarioBruto: linha.salarioBruto },
+    ...(linha.areaId ? { areaId: linha.areaId } : {}),
+    ...(linha.centroCustoId ? { centroCustoId: linha.centroCustoId } : {}),
+    perfilPessoal: {
+      ...blocoPerfil({
+        ...PERFIL_VAZIO,
+        dataNascimento: linha.dataNascimento,
+        estadoCivil: linha.estadoCivil ?? "",
+      }),
+      ...(linha.cpf ? { cpf: linha.cpf } : {}),
+      ...(linha.rg ? { rg: linha.rg } : {}),
+      ...(linha.genero ? { genero: linha.genero } : {}),
+      ...(linha.contatoEmergenciaNome
+        ? { contatoEmergenciaNome: linha.contatoEmergenciaNome }
+        : {}),
+      ...(linha.contatoEmergenciaTelefone
+        ? { contatoEmergenciaTelefone: linha.contatoEmergenciaTelefone }
+        : {}),
+    },
+    ...(endereco
+      ? {
+          endereco: blocoEndereco({
+            ...ENDERECO_INICIAL,
+            cep: endereco.cep ?? "",
+            logradouro: endereco.logradouro ?? "",
+            numero: endereco.numero ?? "",
+            complemento: endereco.complemento ?? "",
+            bairro: endereco.bairro ?? "",
+            cidade: endereco.cidade ?? "",
+            estado: endereco.uf ?? "",
+          }),
+        }
+      : {}),
+    ...(Object.keys(contatos).length > 0 ? { contatos } : {}),
+    contrato,
   };
 }
 
