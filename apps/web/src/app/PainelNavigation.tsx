@@ -76,6 +76,7 @@ import {
 import {
   MENSAGEM_EM_DESENVOLVIMENTO,
   MENU_LATERAL,
+  type EntradaDeModulo,
   type EntradaEmDesenvolvimento,
   type SeloDoMenu,
   type SecaoDoMenu,
@@ -690,16 +691,30 @@ export function PainelNavigation({
   };
 
   const grupoPorTitulo = new Map(GRUPOS.map((g) => [g.titulo, g]));
+  const destinoPorIdNoMapa = new Map(
+    GRUPOS.flatMap((g) => g.destinos.map((d) => [d.id, d] as const)),
+  );
 
   // T178 — sub-página (`agrupadoEm`) não é item da barra: chega-se a ela
   // pela página do pai, e o pai fica marcado enquanto ela está aberta.
-  function visiveisDoModulo(titulo: string): readonly DestinoNavegacao[] {
-    const grupo = grupoPorTitulo.get(titulo);
+  function visiveisDoModulo(
+    entrada: EntradaDeModulo,
+  ): readonly DestinoNavegacao[] {
+    const grupo = grupoPorTitulo.get(entrada.grupo);
     if (!grupo) return [];
     // T211 — destino `foraDoMenu` também não é item: abre pela URL.
-    return grupo.destinos.filter(
+    const proprios = grupo.destinos.filter(
       (d) => !d.agrupadoEm && !d.foraDoMenu && destinoVisivelPara(d, papel),
     );
+    // T218 — destino de outro grupo, só para os papéis da entrada.
+    const emprestados = (entrada.destinosEmprestados ?? [])
+      .filter((e) => papel !== null && e.papeis.includes(papel))
+      .map((e) => destinoPorIdNoMapa.get(e.id))
+      .filter(
+        (d): d is DestinoNavegacao =>
+          d !== undefined && destinoVisivelPara(d, papel),
+      );
+    return [...proprios, ...emprestados];
   }
 
   /** A seção contém a tela aberta (por algum dos seus módulos)? */
@@ -707,7 +722,7 @@ export function PainelNavigation({
     return secao.entradas.some(
       (e) =>
         e.tipo === "modulo" &&
-        visiveisDoModulo(e.grupo).some((d) => d.id === itemAtivo),
+        visiveisDoModulo(e).some((d) => d.id === itemAtivo),
     );
   }
 
@@ -748,7 +763,7 @@ export function PainelNavigation({
       );
     }
 
-    const visiveis = visiveisDoModulo(entrada.grupo);
+    const visiveis = visiveisDoModulo(entrada);
     const grupo = grupoPorTitulo.get(entrada.grupo);
     if (!grupo || visiveis.length === 0) return null;
     const chave = `grupo:${grupo.titulo}`;

@@ -653,7 +653,7 @@ describe("T198 — quem abre a ficha (mesma capacidade de Colaboradores)", () =>
 
   it("gestor digitando a URL da ficha com o painel aberto fica onde está", async () => {
     render(<App papelDoAtor="gestor" />);
-    const atual = await screen.findByRole("button", { name: /^Liderança/ });
+    const atual = await screen.findByRole("button", { name: /^Minha equipe/ });
     expect(atual).toHaveAttribute("aria-current", "page");
     act(() => {
       window.history.pushState(null, "", `/${rotaDe(ana)}`);

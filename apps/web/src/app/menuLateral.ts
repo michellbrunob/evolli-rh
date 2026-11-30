@@ -105,6 +105,14 @@ export interface EntradaDeModulo {
    * atual nunca fica escondido.
    */
   readonly fechadoPorPadrao?: boolean;
+  /**
+   * T218 — destinos de outro grupo mostrados também neste módulo, só para os
+   * papéis indicados (o grupo de origem continua dono da trilha e da URL).
+   */
+  readonly destinosEmprestados?: readonly {
+    readonly id: string;
+    readonly papeis: readonly string[];
+  }[];
 }
 
 export type EntradaDoMenu = EntradaEmDesenvolvimento | EntradaDeModulo;
@@ -183,9 +191,12 @@ export const MENU_LATERAL: readonly SecaoDoMenu[] = [
       {
         // T211 — item direto, como Folha de Pagamento e Benefícios: abre
         // Minha equipe (a Administração da liderança fica fora do menu).
+        // T218 — o gestor, que não opera Colaboradores, chega aos PDIs do
+        // time por aqui (decisão da proprietária, 2026-11-30).
         tipo: "modulo",
         grupo: "Liderança",
         rotulo: "Liderança",
+        destinosEmprestados: [{ id: "desenvolvimento", papeis: ["gestor"] }],
       },
     ],
   },

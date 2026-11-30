@@ -726,7 +726,7 @@ describe("T153 — aterrissagem segura por papel", () => {
       await screen.findByRole("heading", { level: 1, name: "Minha equipe" }),
     ).toBeInTheDocument();
     // T211 — no menu, o item de Minha equipe se chama Liderança.
-    expect(destinosAtivos()).toEqual(["Liderança Consulta do gestor"]);
+    expect(destinosAtivos()).toEqual(["Minha equipe Consulta do gestor"]);
     expect(hubNaTela()).toBeNull();
     // Aterrissar numa tela não deixa o foco no body: ele vai ao título.
     await waitFor(() =>

@@ -256,6 +256,40 @@ describe("visibilidade por capacidade", () => {
     ).toBeNull();
   });
 
+  it("T218 — gestor tem Desenvolvimento dentro de Liderança, ao lado de Minha equipe", () => {
+    const onSelecionar = vi.fn();
+    render(
+      <PainelNavigation
+        destinoAtivoId="desenvolvimento"
+        onSelecionar={onSelecionar}
+        papel="gestor"
+      />,
+    );
+    // A tela aberta fica à vista: o submenu de Liderança abre sozinho.
+    const item = screen.getByRole("button", { name: /^Desenvolvimento/ });
+    expect(item).toHaveAttribute("aria-current", "page");
+    expect(
+      screen.getByRole("button", { name: /^Minha equipe/ }),
+    ).toBeInTheDocument();
+    // O gestor não opera Colaboradores: a entrada dele é só a de Liderança.
+    expect(screen.queryByRole("button", { name: /^Colaboradores/ })).toBeNull();
+    fireEvent.click(item);
+    expect(onSelecionar).toHaveBeenCalledWith("desenvolvimento");
+  });
+
+  it("T218 — rh vê Desenvolvimento só em Colaboradores, nunca repetido em Liderança", () => {
+    render(
+      <PainelNavigation
+        destinoAtivoId="desenvolvimento"
+        onSelecionar={() => {}}
+        papel="rh"
+      />,
+    );
+    expect(
+      screen.getAllByRole("button", { name: /^Desenvolvimento/ }),
+    ).toHaveLength(1);
+  });
+
   it("T211 — rh vê Liderança (Minha equipe); a Administração da liderança fica fora do menu", () => {
     render(
       <PainelNavigation
