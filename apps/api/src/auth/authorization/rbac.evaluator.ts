@@ -8,6 +8,7 @@ import {
   isBeneficioResource,
   isPesquisaResource,
   isPdiResource,
+  isComentarioResource,
   isContatosResource,
   isContratoResource,
   isDadosPessoaisResource,
@@ -93,6 +94,9 @@ export function evaluatePermission(
       }
       if (isPdiResource(target.resource)) {
         return evaluatePdi(subject, target);
+      }
+      if (isComentarioResource(target.resource)) {
+        return evaluateComentario(subject, target);
       }
       if (isEscalaResource(target.resource)) {
         // T215 — mesma matriz das ausências (rh e dp operam na empresa
@@ -907,6 +911,22 @@ function evaluatePdi(
   const papeis = permitidos[target.resource]?.[target.action] ?? [];
   if (!papeis.includes(subject.role)) return false;
   // Todos exigem empresa ativa (o master também: sem ela, nada a ler).
+  if (subject.companyId === null) return false;
+  return target.targetCompanyId !== undefined
+    ? isSameCompany(subject, target)
+    : true;
+}
+
+/**
+ * T219 — Comentários da ficha (D4): só `rh` e `dp`, com empresa ativa, em
+ * `read`, `create` e `alter`. Duas fases, como os demais ramos.
+ */
+function evaluateComentario(
+  subject: AuthorizationSubject,
+  target: AuthorizationTarget,
+): boolean {
+  if (!["read", "create", "alter"].includes(target.action)) return false;
+  if (subject.role !== "rh" && subject.role !== "dp") return false;
   if (subject.companyId === null) return false;
   return target.targetCompanyId !== undefined
     ? isSameCompany(subject, target)
