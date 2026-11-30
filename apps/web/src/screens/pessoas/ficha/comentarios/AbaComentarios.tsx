@@ -130,6 +130,7 @@ export function AbaComentarios({
   const [erroDeMais, setErroDeMais] = useState("");
   const [aviso, setAviso] = useState("");
   const listaRef = useRef<HTMLOListElement | null>(null);
+  const secaoRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -196,10 +197,13 @@ export function AbaComentarios({
     setErroDaExclusao("");
     try {
       await servico.excluir(colaboradorId, excluir.id);
+      const restantes = (itens ?? []).filter((x) => x.id !== excluir.id);
+      const posicao = (itens ?? []).findIndex((x) => x.id === excluir.id);
       setItens((atual) => (atual ?? []).filter((x) => x.id !== excluir.id));
       setTotal((t) => Math.max(0, t - 1));
       setExcluir(null);
       setAviso("Comentário excluído.");
+      focarAposExcluir(restantes, posicao);
     } catch (e) {
       const status = (e as { status?: number }).status;
       if (status === 404) {
@@ -230,6 +234,28 @@ export function AbaComentarios({
     } finally {
       setCarregandoMais(false);
     }
+  }
+
+  /**
+   * P-03 — o botão que abriu o menu sai com o item: o foco vai às ações do
+   * comentário seguinte com ações, senão do anterior, senão ao compositor.
+   */
+  function focarAposExcluir(restantes: readonly Comentario[], posicao: number) {
+    const comAcoes = (c: Comentario) => c.podeEditar || c.podeExcluir;
+    const alvo =
+      restantes.slice(Math.max(0, posicao)).find(comAcoes) ??
+      restantes.slice(0, Math.max(0, posicao)).reverse().find(comAcoes);
+    if (alvo) {
+      focarAcoes(alvo.id);
+      return;
+    }
+    window.setTimeout(() => {
+      secaoRef.current
+        ?.querySelector<HTMLElement>(
+          ".comentarios__compositor [role='textbox']",
+        )
+        ?.focus();
+    }, 0);
   }
 
   function focarAcoes(id: string) {
@@ -267,7 +293,7 @@ export function AbaComentarios({
   );
 
   return (
-    <section className="comentarios" aria-label="Comentários">
+    <section ref={secaoRef} className="comentarios" aria-label="Comentários">
       <div className="comentarios__compositor">
         <Avatar autor={autorAtual} />
         <EditorDeComentario

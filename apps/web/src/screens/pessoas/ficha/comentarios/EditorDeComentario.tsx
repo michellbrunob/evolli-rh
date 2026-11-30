@@ -134,6 +134,8 @@ export function EditorDeComentario({
   const [texto, setTexto] = useState("");
   const [alterado, setAlterado] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  /** P-01 — gravou e limpou: o foco volta quando o editor reabilitar. */
+  const focarAposEnviar = useRef(false);
   const [erroLocal, setErroLocal] = useState("");
   const [ativos, setAtivos] = useState<Record<Formato, boolean>>({
     bold: false,
@@ -287,12 +289,20 @@ export function EditorDeComentario({
         editorRef.current.replaceChildren();
         setTexto("");
         setAlterado(false);
-        editorRef.current.focus();
+        // Ainda com `contentEditable=false` aqui: o foco fica para o efeito
+        // que roda quando `enviando` volta a false.
+        focarAposEnviar.current = true;
       }
     } finally {
       setEnviando(false);
     }
   }
+
+  useEffect(() => {
+    if (enviando || !focarAposEnviar.current) return;
+    focarAposEnviar.current = false;
+    editorRef.current?.focus();
+  }, [enviando]);
 
   function aoTeclar(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {

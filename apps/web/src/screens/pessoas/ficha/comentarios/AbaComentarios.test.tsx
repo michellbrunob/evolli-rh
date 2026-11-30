@@ -130,6 +130,26 @@ describe("T219 — aba Comentários: vazio e compositor", () => {
     expect(editor).toHaveFocus();
   });
 
+  it("P-01: o foco volta ao editor só depois de ele voltar a ser editável", async () => {
+    const s = servico(lista([]), {
+      criar: vi.fn().mockResolvedValue(comentario({ id: "k-novo" })),
+    });
+    montar(s);
+    const editor = await screen.findByRole("textbox", {
+      name: "Novo comentário",
+    });
+    const editavelNoFoco: (string | null)[] = [];
+    editor.addEventListener("focus", () =>
+      editavelNoFoco.push(editor.getAttribute("contenteditable")),
+    );
+    editor.blur();
+    digitar(editor, "<p>Feito</p>");
+    fireEvent.keyDown(editor, { key: "Enter", ctrlKey: true });
+    await screen.findByText("Comentário publicado.");
+    await waitFor(() => expect(editor).toHaveFocus());
+    expect(editavelNoFoco).toEqual(["true"]);
+  });
+
   it("Ctrl+Enter e Cmd+Enter publicam; Enter sozinho não", async () => {
     const s = servico(lista([]), {
       criar: vi
@@ -431,6 +451,44 @@ describe("T219 — aba Comentários: editar e excluir", () => {
       await screen.findByRole("heading", { name: "Nenhum comentário ainda" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Comentário excluído.")).toBeInTheDocument();
+  });
+
+  it("P-03: após excluir, o foco vai ao próximo comentário, ao anterior ou ao editor", async () => {
+    const s = servico(
+      lista([
+        comentario({ id: "a", criadoEm: "2026-11-30T13:03:00.000Z" }),
+        comentario({ id: "b", criadoEm: "2026-11-30T13:02:00.000Z" }),
+        comentario({ id: "c", criadoEm: "2026-11-30T13:01:00.000Z" }),
+      ]),
+    );
+    montar(s);
+    await screen.findAllByRole("listitem");
+    const acoes = (id: string) =>
+      document.querySelector<HTMLElement>(`[data-acoes-do-comentario="${id}"]`);
+    const excluirItem = async (id: string) => {
+      fireEvent.pointerDown(acoes(id)!, { button: 0, ctrlKey: false });
+      fireEvent.click(screen.getByRole("menuitem", { name: "Excluir" }));
+      const janela = await screen.findByRole("alertdialog");
+      await act(async () => {
+        fireEvent.click(
+          within(janela).getByRole("button", { name: "Excluir" }),
+        );
+      });
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    };
+    // Do meio: vai ao seguinte.
+    await excluirItem("b");
+    await waitFor(() => expect(acoes("c")).toHaveFocus());
+    // O último: vai ao anterior.
+    await excluirItem("c");
+    await waitFor(() => expect(acoes("a")).toHaveFocus());
+    // A lista esvazia: vai ao editor do compositor.
+    await excluirItem("a");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("textbox", { name: "Novo comentário" }),
+      ).toHaveFocus(),
+    );
   });
 
   it("falha ao excluir: a janela fica com a mensagem", async () => {
