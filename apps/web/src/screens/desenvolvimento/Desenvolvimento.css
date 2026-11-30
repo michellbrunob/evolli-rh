@@ -1481,20 +1481,28 @@
 .desenvolvimento__gestor {
   max-width: 100%;
 }
+.desenvolvimento__progresso-linha .desenvolvimento__forte {
+  flex: none;
+  white-space: nowrap;
+}
+.desenvolvimento__progresso-linha .desenvolvimento__barra-progresso {
+  flex: 1 1 auto;
+  min-width: 2rem;
+}
 .desenvolvimento__col-pessoa {
-  width: 24%;
+  width: 23%;
 }
 .desenvolvimento__col-pdi {
-  width: 26%;
+  width: 25%;
 }
 .desenvolvimento__col-progresso {
   width: 11%;
 }
 .desenvolvimento__col-gestor {
-  width: 21%;
+  width: 19%;
 }
 .desenvolvimento__col-status {
-  width: 13%;
+  width: 17%;
 }
 
 /* P3-12: a 375 px cada PDI vira um cartão (sem rolagem lateral). */
