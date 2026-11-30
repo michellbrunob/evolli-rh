@@ -47,7 +47,8 @@ const TAG_DO_FORMATO: Readonly<Record<Formato, string>> = {
 /** Contador aparece a partir de 90% do limite. */
 const AVISO_DO_LIMITE = Math.floor(LIMITE_DO_COMENTARIO * 0.9);
 
-const numero = (n: number) => n.toLocaleString("pt-BR");
+const FORMATO_DE_NUMERO = new Intl.NumberFormat("pt-BR");
+const numero = (n: number) => FORMATO_DE_NUMERO.format(n);
 
 function comandoDoNavegador(nome: string, valor?: string): boolean {
   try {
