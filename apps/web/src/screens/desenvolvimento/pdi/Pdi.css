@@ -3257,6 +3257,17 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
 .pdi-comecar__rodape {
   justify-content: flex-end;
 }
+/* P3-10: Cancelar e Continuar à direita, como nas etapas 1–4; a opção não
+   escolhida fica com o fundo neutro. */
+.pdi-como-comecar .cadastro-etapas__rodape {
+  justify-content: flex-end;
+}
+.pdi-como-comecar .pdi-opcao:not(.pdi-opcao--marcada) {
+  background: var(--surface-neutral);
+}
+.pdi-como-comecar .pdi-opcao:not(.pdi-opcao--marcada):hover {
+  background: var(--estado-hover-superficie);
+}
 
 /* P1-15 — item de menu com uma linha de descrição. */
 .pdi-menu-item {
@@ -3534,4 +3545,105 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
 .pdi-rodape-dica {
   color: var(--color-ink-muted);
   font-size: var(--text-caption);
+}
+
+/* ---- P3-07: esqueletos do assistente e da página do PDI --------------- */
+.pdi-esq {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--surface-neutral);
+  animation: ev-pulso var(--movimento-pulso) ease-in-out infinite;
+}
+.pdi-esq--redonda {
+  border-radius: 50%;
+}
+.pdi-esqueleto {
+  display: grid;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+.pdi-esqueleto__cabeca {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+.pdi-esqueleto__pilha {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.pdi-esqueleto__corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--secao-espaco);
+}
+.pdi-esqueleto__trilha {
+  display: grid;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pdi-esqueleto__trilha li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+.pdi-esqueleto__cartao {
+  display: grid;
+  gap: var(--space-sm);
+  align-content: start;
+  min-width: 0;
+  padding: var(--space-lg);
+  border: var(--borda-espessura) solid var(--divisor-cor);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+}
+.pdi-esqueleto__campo {
+  display: grid;
+  gap: var(--space-xs);
+  padding-top: var(--space-sm);
+}
+.pdi-esqueleto__faixa {
+  height: 5rem;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: color-mix(in srgb, var(--color-action) 8%, var(--surface-canvas));
+}
+.pdi-esqueleto__cabeca--pdi {
+  margin-top: calc(-1 * var(--space-xl));
+  padding-inline: var(--space-lg);
+}
+.pdi-esqueleto__indicadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  border: var(--borda-espessura) solid var(--divisor-cor);
+  border-radius: var(--radius-md);
+}
+.pdi-esqueleto__abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-lg);
+}
+.pdi-esqueleto__cartoes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-md);
+}
+@media (min-width: 64rem) {
+  .pdi-esqueleto__corpo {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  }
+  .pdi-esqueleto__cartoes {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 18rem);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdi-esq {
+    animation: none;
+  }
 }

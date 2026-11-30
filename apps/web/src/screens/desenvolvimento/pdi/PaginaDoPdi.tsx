@@ -47,7 +47,6 @@ import {
   IconeVisto,
   IconeVoltar,
 } from "../../../ui/icones";
-import { Esqueleto } from "../../../ui/movimento";
 import { TabsList, TabsTrigger } from "../../../ui/Tabs";
 import { AbaArquivosDoPdi, JanelaDeAnexar } from "./AbaArquivosDoPdi";
 import {
@@ -56,7 +55,12 @@ import {
 } from "./AbaConversasDoPdi";
 import { AbaHistoricoDoPdi } from "./AbaHistoricoDoPdi";
 import { AbaPlanoDoPdi } from "./AbaPlanoDoPdi";
-import { AnelDeProgresso, ItemDoMenu, SeloDoEstado } from "./componentesDoPdi";
+import {
+  AnelDeProgresso,
+  EsqueletoDaPaginaDoPdi,
+  ItemDoMenu,
+  SeloDoEstado,
+} from "./componentesDoPdi";
 import { EditorDoPlano } from "./EditorDoPlano";
 import {
   JanelaDeCancelar,
@@ -244,7 +248,7 @@ export function PaginaDoPdi({
   if (!pdi) {
     return (
       <div className="pdi-pagina">
-        <Esqueleto rotulo="Carregando o PDI…" linhas={6} />
+        <EsqueletoDaPaginaDoPdi rotulo="Carregando o PDI…" />
       </div>
     );
   }

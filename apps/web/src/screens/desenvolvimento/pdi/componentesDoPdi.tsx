@@ -179,3 +179,120 @@ export function ItemDoMenu({
     </DropdownMenuItem>
   );
 }
+
+/** Uma barra do esqueleto (largura e altura livres). */
+function Barra({
+  largura,
+  altura = "0.875rem",
+  redonda = false,
+}: {
+  readonly largura: string;
+  readonly altura?: string;
+  readonly redonda?: boolean;
+}) {
+  return (
+    <span
+      className={redonda ? "pdi-esq pdi-esq--redonda" : "pdi-esq"}
+      style={{ width: largura, height: altura }}
+      aria-hidden="true"
+    />
+  );
+}
+
+/**
+ * P3-07 — esqueleto do assistente enquanto abre: a trilha das 4 etapas e o
+ * cartão da etapa com as linhas dos campos.
+ */
+export function EsqueletoDoAssistente({ rotulo }: { readonly rotulo: string }) {
+  return (
+    <div
+      className="pdi-esqueleto pdi-esqueleto--assistente"
+      role="status"
+      aria-busy="true"
+    >
+      <span className="ev:sr-only">{rotulo}</span>
+      <div className="pdi-esqueleto__cabeca">
+        <Barra largura="2.25rem" altura="2.25rem" />
+        <span className="pdi-esqueleto__pilha">
+          <Barra largura="9rem" altura="1.5rem" />
+          <Barra largura="18rem" />
+        </span>
+      </div>
+      <div className="pdi-esqueleto__corpo">
+        <ol className="pdi-esqueleto__trilha">
+          {[0, 1, 2, 3].map((i) => (
+            <li key={i}>
+              <Barra largura="1.5rem" altura="1.5rem" redonda />
+              <span className="pdi-esqueleto__pilha">
+                <Barra largura="7rem" />
+                <Barra largura="5rem" altura="0.625rem" />
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div className="pdi-esqueleto__cartao">
+          <Barra largura="12rem" altura="1.25rem" />
+          <Barra largura="20rem" />
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="pdi-esqueleto__campo">
+              <Barra largura="8rem" />
+              <Barra largura="100%" altura="2.75rem" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * P3-07 — esqueleto da página do PDI: faixa, avatar, título, os 4
+ * indicadores, as abas e os cartões do plano.
+ */
+export function EsqueletoDaPaginaDoPdi({
+  rotulo,
+}: {
+  readonly rotulo: string;
+}) {
+  return (
+    <div
+      className="pdi-esqueleto pdi-esqueleto--pagina"
+      role="status"
+      aria-busy="true"
+    >
+      <span className="ev:sr-only">{rotulo}</span>
+      <div className="pdi-esqueleto__faixa" aria-hidden="true" />
+      <div className="pdi-esqueleto__cabeca pdi-esqueleto__cabeca--pdi">
+        <Barra largura="4.5rem" altura="4.5rem" redonda />
+        <span className="pdi-esqueleto__pilha">
+          <Barra largura="16rem" altura="1.5rem" />
+          <Barra largura="22rem" />
+        </span>
+      </div>
+      <div className="pdi-esqueleto__indicadores">
+        {[0, 1, 2, 3].map((i) => (
+          <span key={i} className="pdi-esqueleto__pilha">
+            <Barra largura="5rem" altura="0.625rem" />
+            <Barra largura="8rem" />
+          </span>
+        ))}
+      </div>
+      <div className="pdi-esqueleto__abas">
+        {[0, 1, 2, 3].map((i) => (
+          <Barra key={i} largura="5rem" />
+        ))}
+      </div>
+      <div className="pdi-esqueleto__cartoes">
+        <div className="pdi-esqueleto__cartao">
+          <Barra largura="10rem" altura="1.125rem" />
+          <Barra largura="90%" />
+          <Barra largura="70%" />
+        </div>
+        <div className="pdi-esqueleto__cartao">
+          <Barra largura="4rem" altura="4rem" redonda />
+          <Barra largura="8rem" />
+        </div>
+      </div>
+    </div>
+  );
+}

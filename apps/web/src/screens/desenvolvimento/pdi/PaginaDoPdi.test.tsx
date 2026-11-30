@@ -185,6 +185,23 @@ async function abrirMenu(nome: RegExp | string) {
 }
 
 describe("PaginaDoPdi — cabeçalho e plano", () => {
+  it("P3-07: enquanto carrega, o esqueleto da faixa, indicadores e cartões", async () => {
+    let soltar: (d: PdiDetalhe) => void = () => undefined;
+    const s = servico(detalhe(), {
+      obterPdi: vi.fn(() => new Promise<PdiDetalhe>((r) => (soltar = r))),
+    });
+    montar(s);
+    const esqueleto = screen.getByText("Carregando o PDI…")
+      .parentElement as HTMLElement;
+    expect(esqueleto).toHaveAttribute("aria-busy", "true");
+    expect(esqueleto.querySelector(".pdi-esqueleto__faixa")).not.toBeNull();
+    expect(
+      esqueleto.querySelectorAll(".pdi-esqueleto__indicadores > *"),
+    ).toHaveLength(4);
+    await act(async () => soltar(detalhe()));
+    expect(screen.queryByText("Carregando o PDI…")).toBeNull();
+  });
+
   it("mostra título, estado, mês, pessoa, gestor e os indicadores", async () => {
     montar();
     expect(

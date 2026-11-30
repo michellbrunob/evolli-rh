@@ -63,8 +63,11 @@ import {
   IconeVisto,
   IconeVoltar,
 } from "../../../ui/icones";
-import { Esqueleto } from "../../../ui/movimento";
-import { Avatar, SeloDoEstado } from "./componentesDoPdi";
+import {
+  Avatar,
+  EsqueletoDoAssistente,
+  SeloDoEstado,
+} from "./componentesDoPdi";
 import { EditorDoPlano, IconeDaCategoria } from "./EditorDoPlano";
 import {
   numeracao,
@@ -611,11 +614,19 @@ export function AssistenteDoPdi({
       .then((r) => {
         if (!vivo) return;
         setCargoAtual(r.colaborador.cargo?.nome ?? null);
-        conhecer({
-          id: r.colaborador.id,
-          nome: r.colaborador.nome,
-          descricao: r.colaborador.cargo?.nome ?? null,
-        });
+        // Quem veio da busca já tem cargo · departamento; senão, o cargo.
+        setConhecidas((c) =>
+          c[r.colaborador.id]
+            ? c
+            : {
+                ...c,
+                [r.colaborador.id]: {
+                  id: r.colaborador.id,
+                  nome: r.colaborador.nome,
+                  descricao: r.colaborador.cargo?.nome ?? null,
+                },
+              },
+        );
         const v =
           r.atual && r.atual.id !== pdi?.id
             ? { id: r.atual.id, titulo: r.atual.titulo }
@@ -948,7 +959,7 @@ export function AssistenteDoPdi({
     );
   }
   if (!carregado)
-    return <Esqueleto rotulo="Carregando o assistente…" linhas={6} />;
+    return <EsqueletoDoAssistente rotulo="Carregando o assistente…" />;
 
   if (pdi && pdi.estado !== "rascunho" && !ativado) {
     return (

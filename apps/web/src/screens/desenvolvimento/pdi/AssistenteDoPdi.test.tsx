@@ -144,6 +144,26 @@ const proxima = () =>
   fireEvent.click(screen.getByRole("button", { name: /Próxima etapa/ }));
 
 describe("AssistenteDoPdi (T218)", () => {
+  it("P3-07: enquanto abre, o esqueleto da trilha e do cartão da etapa", async () => {
+    let soltar: (m: []) => void = () => undefined;
+    const s = servico({
+      listarModelosDePdi: vi.fn(() => new Promise<[]>((r) => (soltar = r))),
+    });
+    montar({}, s);
+    const esqueleto = screen.getByText("Carregando o assistente…")
+      .parentElement as HTMLElement;
+    expect(
+      esqueleto.querySelectorAll(".pdi-esqueleto__trilha li"),
+    ).toHaveLength(4);
+    expect(esqueleto.querySelector(".pdi-esqueleto__cartao")).not.toBeNull();
+    // Pessoas e cargos não são listados na abertura (vêm pela busca).
+    expect(s.buscarPessoasAtivas).not.toHaveBeenCalled();
+    await act(async () => soltar([]));
+    expect(
+      await screen.findByRole("heading", { name: /Colaborador e título/ }),
+    ).toBeInTheDocument();
+  });
+
   it("etapa 1 pede foco e título antes de gravar", async () => {
     const { s } = montar();
     await screen.findByRole("heading", { name: /Colaborador e título/ });
