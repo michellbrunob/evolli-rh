@@ -21,8 +21,9 @@ import { CurrentUser } from "../auth/session/current-user.decorator";
 import { extractRequestMetadata } from "../auth/request-metadata.util";
 import { ConfiguracaoEmailService } from "../email/configuracao-email.service";
 import { PrismaService } from "../database/prisma.service";
-import { antivirus, armazenamento } from "./diagnostico";
 import { SistemaEmailService } from "./sistema-email.service";
+import { SistemaArmazenamentoService } from "./sistema-armazenamento.service";
+import { SistemaAntivirusService } from "./sistema-antivirus.service";
 import { SomenteMasterTecnicoGuard } from "./somente-master-tecnico.guard";
 
 /** Corpo do salvar: a validação campo a campo fica no serviço (422). */
@@ -49,6 +50,34 @@ class ConfiguracaoEmailDto {
   destinosPermitidos?: unknown;
   @Allow()
   limite24h?: unknown;
+}
+
+class ConfiguracaoArmazenamentoDto {
+  @Allow()
+  endpoint?: unknown;
+  @Allow()
+  regiao?: unknown;
+  @Allow()
+  bucket?: unknown;
+  @Allow()
+  chaveDeAcesso?: unknown;
+  @Allow()
+  segredo?: unknown;
+  @Allow()
+  removerSegredo?: unknown;
+}
+
+class ConfiguracaoAntivirusDto {
+  @Allow()
+  habilitado?: unknown;
+  @Allow()
+  host?: unknown;
+  @Allow()
+  porta?: unknown;
+  @Allow()
+  tempoLimiteMs?: unknown;
+  @Allow()
+  confirmarDesabilitar?: unknown;
 }
 
 class TesteDeEmailDto {
@@ -83,6 +112,8 @@ const INTEGRACOES = [
 export class SistemaController {
   constructor(
     private readonly email: SistemaEmailService,
+    private readonly armazenamentoAdm: SistemaArmazenamentoService,
+    private readonly antivirusAdm: SistemaAntivirusService,
     private readonly configuracao: ConfiguracaoEmailService,
     private readonly prisma: PrismaService,
   ) {}
@@ -166,9 +197,71 @@ export class SistemaController {
 
   @Get("armazenamento")
   @Header("Cache-Control", "no-store")
-  @ApiOperation({ summary: "Estado do R2 (só nomes de variáveis)" })
+  @ApiOperation({
+    summary: "Estado e configuração do R2 (sem a chave secreta)",
+  })
   armazenamento() {
-    return armazenamento(process.env);
+    return this.armazenamentoAdm.estado();
+  }
+
+  @Put("armazenamento")
+  @HttpCode(200)
+  @UseGuards(CsrfGuard)
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Salva a configuração do R2 (vale sem reiniciar)" })
+  salvarArmazenamento(
+    @Body() dto: ConfiguracaoArmazenamentoDto,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.armazenamentoAdm.salvar(dto, ctx(a, r));
+  }
+
+  @Post("armazenamento/teste")
+  @HttpCode(200)
+  @UseGuards(CsrfGuard)
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Testa a conexão (HeadBucket, inofensivo)" })
+  testarArmazenamento(@CurrentUser() a: AccessUser, @Req() r: Request) {
+    return this.armazenamentoAdm.testar(ctx(a, r));
+  }
+
+  @Get("antivirus")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Estado e configuração do antivírus" })
+  antivirusEstado() {
+    return this.antivirusAdm.estado();
+  }
+
+  @Put("antivirus")
+  @HttpCode(200)
+  @UseGuards(CsrfGuard)
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Salva o antivírus (desligar pede confirmação)" })
+  salvarAntivirus(
+    @Body() dto: ConfiguracaoAntivirusDto,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.antivirusAdm.salvar(dto, ctx(a, r));
+  }
+
+  @Post("antivirus/restaurar")
+  @HttpCode(200)
+  @UseGuards(CsrfGuard)
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Volta a valer a configuração do ambiente" })
+  restaurarAntivirus(@CurrentUser() a: AccessUser, @Req() r: Request) {
+    return this.antivirusAdm.restaurar(ctx(a, r));
+  }
+
+  @Post("antivirus/teste")
+  @HttpCode(200)
+  @UseGuards(CsrfGuard)
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "PING ao clamd" })
+  testarAntivirus(@CurrentUser() a: AccessUser, @Req() r: Request) {
+    return this.antivirusAdm.testar(ctx(a, r));
   }
 
   @Get("operacao")
@@ -195,8 +288,8 @@ export class SistemaController {
         api: "ok" as const,
         banco,
         email: email.configurado ? "configurado" : "nao_configurado",
-        armazenamento: armazenamento(process.env).estado,
-        antivirus: antivirus(process.env).estado,
+        armazenamento: (await this.armazenamentoAdm.estado()).estado,
+        antivirus: (await this.antivirusAdm.estado()).estado,
       },
     };
   }

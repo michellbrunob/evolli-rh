@@ -2321,8 +2321,15 @@ describe("Colaboradores e Vida Funcional (e2e)", () => {
       expect(await vinculosComMatricula("T167-DIVERGE")).toBe(0);
     });
 
+    it("master_tecnico (global, acesso total T221) admite na empresa do corpo", async () => {
+      const resposta = await post("/v1/colaboradores", master)
+        .send(admissao("T167-MST-GLOBAL"))
+        .expect(201);
+      expect(resposta.body.vinculo.empresaId).toBe(empresaA);
+      expect(await vinculosComMatricula("T167-MST-GLOBAL")).toBe(1);
+    });
+
     it.each([
-      ["master_tecnico (global)", () => master],
       ["gestor", () => gestorA],
       ["colaborador", () => colaboradorA],
     ])("nega %s ao admitir, sem criar nada", async (_papel, cred) => {
@@ -2333,17 +2340,21 @@ describe("Colaboradores e Vida Funcional (e2e)", () => {
       expect(await vinculosComMatricula(matricula)).toBe(0);
     });
 
-    it("nega master_tecnico mesmo com empresa ativa selecionada", async () => {
+    it("master_tecnico com empresa ativa admite nela; empresa divergente é 404 (T221)", async () => {
       // Conta própria: trocar o contexto do `master` compartilhado mudaria o
       // escopo de leitura de todos os testes que vêm depois.
       const masterEscopado = await seedMaster("master.t167@example.test");
       await post("/v1/auth/contexto/empresa", masterEscopado)
         .send({ empresaId: empresaA })
         .expect(200);
+      const resposta = await post("/v1/colaboradores", masterEscopado)
+        .send(admissao("T167-MST-CTX"))
+        .expect(201);
+      expect(resposta.body.vinculo.empresaId).toBe(empresaA);
       await post("/v1/colaboradores", masterEscopado)
-        .send(admissao("T167-NEG-MCTX"))
-        .expect(403);
-      expect(await vinculosComMatricula("T167-NEG-MCTX")).toBe(0);
+        .send(admissao("T167-MST-DIVERGE", { empresaId: empresaB }))
+        .expect(404);
+      expect(await vinculosComMatricula("T167-MST-DIVERGE")).toBe(0);
     });
   });
 

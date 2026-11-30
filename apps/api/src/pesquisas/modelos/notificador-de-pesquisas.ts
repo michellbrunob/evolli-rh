@@ -72,6 +72,10 @@ export interface TextoProprio {
   assunto?: string | null;
   titulo?: string | null;
   mensagem?: string | null;
+  /** T221 — no modelo "personalizado", as cores entram no e-mail. */
+  modelo?: string | null;
+  corPrincipal?: string | null;
+  corFundo?: string | null;
 }
 
 /**
@@ -122,6 +126,14 @@ export function conteudoDoAviso(a: {
         ...(a.prazo ? [a.prazo] : []),
       ],
       acao: { rotulo: "Responder a pesquisa", caminho: a.caminho },
+      ...(proprio.modelo === "personalizado"
+        ? {
+            cores: {
+              principal: proprio.corPrincipal ?? null,
+              fundo: proprio.corFundo ?? null,
+            },
+          }
+        : {}),
     },
   };
 }

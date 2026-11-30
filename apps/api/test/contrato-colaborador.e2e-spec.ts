@@ -592,7 +592,7 @@ describe("T215 — contrato do colaborador na edição (e2e)", () => {
     });
   });
 
-  it("master técnico (acesso total, T221) lê global, com trilha; edita só com empresa ativa", async () => {
+  it("master técnico (acesso total, T221) lê global, com trilha; edita na empresa do registro ou na ativa", async () => {
     const { id, vinculoId } = await admitir(rhA, empresaA, {
       contrato: { nivel: "gerente" },
     });
@@ -609,13 +609,22 @@ describe("T215 — contrato do colaborador na edição (e2e)", () => {
         },
       }),
     ).toBe(1);
-    // Sem empresa ativa o guard libera, mas o serviço não escolhe a empresa
-    // por ele: 404 auditado, nada gravado.
-    await put(rota(id), master).send({ nivel: "head" }).expect(404);
+    // T221 — sem empresa ativa, a escrita acontece na empresa do próprio
+    // registro (a única do colaborador), com o evento `master_escrita`.
+    await put(rota(id), master).send({ nivel: "diretor" }).expect(200);
     expect(
-      (await prisma.contratoVinculo.findUniqueOrThrow({ where: { vinculoId } }))
-        .nivel,
-    ).toBe("gerente");
+      await prisma.contratoVinculo.findUniqueOrThrow({ where: { vinculoId } }),
+    ).toMatchObject({ empresaId: empresaA, nivel: "diretor" });
+    expect(
+      await prisma.auditEvent.count({
+        where: {
+          action: "master_escrita",
+          actorRole: "master_tecnico",
+          resourceId: id,
+          companyId: empresaA,
+        },
+      }),
+    ).toBe(1);
 
     // Com empresa ativa (conta própria, para não mudar o escopo do `master`
     // compartilhado), o master edita dentro dela.

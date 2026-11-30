@@ -605,12 +605,13 @@ describe("T216 — Avaliação 90°/180° e Onboarding (e2e)", () => {
           ],
         })
         .expect(200);
-      // Outra empresa não enxerga; o master só lê.
+      // Outra empresa não enxerga. T221 — o master (acesso total) passa do
+      // papel: recebe a mesma validação do RH (time vazio é 422).
       await get(`/v1/pesquisas/${pesquisaId}/avaliacao`, rhB).expect(404);
       await get(`/v1/pesquisas/${pesquisaId}/avaliacao`, masterA).expect(200);
       await put(`/v1/pesquisas/${pesquisaId}/avaliacao`, masterA)
         .send({ times: [] })
-        .expect(403);
+        .expect(422);
     });
 
     it("publica e a gestora avalia uma pessoa por vez pelo link", async () => {
@@ -703,7 +704,7 @@ describe("T216 — Avaliação 90°/180° e Onboarding (e2e)", () => {
         .expect(201);
     });
 
-    it("resultados do time e da pessoa (RH e DP; master não), com trilha", async () => {
+    it("resultados do time e da pessoa (RH, DP e master — acesso total, T221), com trilha", async () => {
       const r = await get(
         `/v1/pesquisas/${pesquisaId}/avaliacao/resultados`,
         rhA,
@@ -729,7 +730,7 @@ describe("T216 — Avaliação 90°/180° e Onboarding (e2e)", () => {
       await get(
         `/v1/pesquisas/${pesquisaId}/avaliacao/resultados`,
         masterA,
-      ).expect(403);
+      ).expect(200);
       const d = await get(
         `/v1/pesquisas/${pesquisaId}/avaliacao/pessoas/${a1.id}`,
         rhA,

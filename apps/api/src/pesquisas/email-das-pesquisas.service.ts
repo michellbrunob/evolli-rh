@@ -45,7 +45,10 @@ export class EmailDasPesquisasService {
 
   private empresa(ctx: PessoasAuditContext): string {
     const papel = ctx.actor.role;
-    if ((papel !== "rh" && papel !== "dp") || ctx.actor.companyId === null) {
+    if (
+      (papel !== "rh" && papel !== "dp" && papel !== "master_tecnico") ||
+      ctx.actor.companyId === null
+    ) {
       throw new ForbiddenException();
     }
     return ctx.actor.companyId;
@@ -137,6 +140,9 @@ export class EmailDasPesquisasService {
       titulo?: unknown;
       mensagem?: unknown;
       nome?: unknown;
+      modelo?: unknown;
+      corPrincipal?: unknown;
+      corFundo?: unknown;
     },
     ctx: PessoasAuditContext,
   ): Promise<{ situacao: string }> {
@@ -149,6 +155,9 @@ export class EmailDasPesquisasService {
         titulo: s(texto.titulo, 60),
         mensagem: s(texto.mensagem, 600),
         nome: s(texto.nome, 120),
+        modelo: s(texto.modelo, 20),
+        corPrincipal: s(texto.corPrincipal, 7),
+        corFundo: s(texto.corFundo, 7),
       },
       {
         email: ctx.actor.email,

@@ -7,10 +7,12 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { Request } from "express";
+import type { RequestComEscritaDoMaster } from "./escrita-do-master.interceptor";
 import { AccessRole } from "@prisma/client";
 import "../session/session-request.types";
 import { PrismaService } from "../../database/prisma.service";
 import { evaluatePermission } from "./rbac.evaluator";
+import { empresaDoRegistro } from "./empresa-do-registro";
 import {
   AuthorizationResource,
   AuthorizationTarget,
@@ -248,6 +250,37 @@ export class AuthorizationGuard implements CanActivate {
       throw new ForbiddenException();
     }
 
+    // T221 — escrita do `master_tecnico` (acesso total): sem empresa ativa,
+    // ela acontece na empresa do próprio registro (em vez de 404 por falta de
+    // escopo); e toda escrita dele vai para a trilha, só com ids.
+    if (subjectUser.role === "master_tecnico" && required.action !== "read") {
+      const params = (request.params ?? {}) as Record<string, string>;
+      if (subjectUser.companyId === null) {
+        const empresa = await empresaDoRegistro(
+          this.prisma,
+          params,
+          request.body,
+        );
+        if (empresa) request.authUser = { ...subjectUser, companyId: empresa };
+      }
+      // Registrada pelo `EscritaDoMasterInterceptor` depois do handler, com
+      // o desfecho real (escrita recusada fica como `failure`).
+      const metadata = extractRequestMetadata(request);
+      (request as RequestComEscritaDoMaster).escritaDoMaster = {
+        actorType: "user",
+        actorUserId: subjectUser.id,
+        actorRole: subjectUser.role,
+        companyId: request.authUser?.companyId ?? null,
+        action: "master_escrita",
+        resource: toAuditResource(required.resource),
+        resourceId: idDoRecurso(params),
+        ip: metadata.ip,
+        userAgent: metadata.userAgent,
+        result: "success",
+        requestId: metadata.requestId,
+      };
+    }
+
     // T221 — toda leitura de dado sensível (documentos, salários e contrato,
     // dados pessoais, contatos, ausências) pelo `master_tecnico` vai para a
     // trilha: só o tipo do recurso e o id do colaborador (ou do recurso).
@@ -265,12 +298,7 @@ export class AuthorizationGuard implements CanActivate {
         companyId: subjectUser.companyId,
         action: "master_leitura_sensivel",
         resource: toAuditResource(required.resource),
-        resourceId:
-          params.colaboradorId ??
-          params.documentoId ??
-          params.ausenciaId ??
-          params.id ??
-          null,
+        resourceId: idDoRecurso(params),
         ip: metadata.ip,
         userAgent: metadata.userAgent,
         result: "success",
@@ -280,6 +308,21 @@ export class AuthorizationGuard implements CanActivate {
 
     return true;
   }
+}
+
+/** T221 — o id que identifica o registro na trilha (o mais específico). */
+function idDoRecurso(params: Record<string, string>): string | null {
+  return (
+    params.colaboradorId ??
+    params.pdiId ??
+    params.pesquisaId ??
+    params.documentoId ??
+    params.ausenciaId ??
+    params.beneficioId ??
+    params.pontoId ??
+    params.id ??
+    null
+  );
 }
 
 /** T221 — os recursos cuja leitura pelo `master_tecnico` é auditada. */

@@ -47,9 +47,14 @@ describe("Admissão — quem pode admitir (duas camadas)", () => {
       },
     );
 
+    it("master_tecnico com empresa recebe o escopo da SESSÃO (acesso total, T221)", () => {
+      expect(resolverEscopoPessoas(ator("master_tecnico", EMPRESA_A))).toEqual({
+        empresaId: EMPRESA_A,
+      });
+    });
+
     it.each([
       ["master_tecnico", null],
-      ["master_tecnico", EMPRESA_A],
       ["admin_tecnico", null],
       ["gestor", EMPRESA_A],
       ["colaborador", EMPRESA_A],

@@ -757,11 +757,29 @@ describe("Cadastro de colaborador — Módulo 1 (e2e)", () => {
     });
   });
 
-  describe("a admissão continua só de rh e dp", () => {
+  describe("a admissão é de rh, dp e master_tecnico (T221)", () => {
+    it("master_tecnico sem empresa ativa admite na empresa do corpo (T221)", async () => {
+      await post("/v1/colaboradores", master)
+        .send(admissao("MAT-M1-ADM-MASTER"))
+        .expect(201);
+      const vinculo = await prisma.vinculoFuncional.findFirstOrThrow({
+        where: { matricula: "MAT-M1-ADM-MASTER" },
+      });
+      expect(vinculo.empresaId).toBe(empresaA);
+      expect(
+        await prisma.auditEvent.count({
+          where: {
+            action: "master_escrita",
+            actorRole: "master_tecnico",
+            companyId: empresaA,
+          },
+        }),
+      ).toBeGreaterThanOrEqual(1);
+    });
+
     it.each([
       ["gestor", () => gestorA],
       ["colaborador", () => colaboradorA],
-      ["master_tecnico", () => master],
     ])("%s recebe recusa e nada é gravado", async (_papel, cred) => {
       const r = await post("/v1/colaboradores", cred()).send(
         admissao(`MAT-M1-NEG-${_papel.slice(0, 3).toUpperCase()}`),

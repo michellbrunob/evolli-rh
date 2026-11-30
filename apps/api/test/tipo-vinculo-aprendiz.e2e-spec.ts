@@ -413,8 +413,8 @@ describe("T209 — Aprendiz como tipo de vínculo (e2e)", () => {
       ]);
     });
 
-    it("master técnico, gestor e colaborador não admitem Aprendiz", async () => {
-      for (const cred of [masterA, gestorA, colaboradorA]) {
+    it("gestor e colaborador não admitem Aprendiz", async () => {
+      for (const cred of [gestorA, colaboradorA]) {
         await post("/v1/colaboradores", cred)
           .send(
             await corpoDaAdmissao(
@@ -592,6 +592,27 @@ describe("T209 — Aprendiz como tipo de vínculo (e2e)", () => {
         "Teste Aprendiz Alfa Desligado",
       ]);
       expect(desligados.itens[0]!.vinculos[0]!.situacao).toBe("encerrado");
+    });
+  });
+
+  // T221 — por último, para não mudar as listagens e os contadores acima.
+  describe("master técnico (acesso total, T221)", () => {
+    it("admite Aprendiz na empresa ativa", async () => {
+      const pessoa = await admitir(
+        masterA,
+        "Teste Aprendiz Alfa Do Master",
+        "APR-A-MST",
+        "aprendiz",
+        empresaA,
+        departamentoA,
+        false,
+      );
+      expect(pessoa.tipo).toBe("aprendiz");
+      const lista = await listar(rhA, {
+        busca: "Do Master",
+        tipoVinculo: "aprendiz",
+      });
+      expect(nomes(lista.itens)).toEqual(["Teste Aprendiz Alfa Do Master"]);
     });
   });
 });

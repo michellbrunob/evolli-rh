@@ -31,6 +31,9 @@ class TesteDoOnboardingDto {
   @Allow() titulo?: unknown;
   @Allow() mensagem?: unknown;
   @Allow() nome?: unknown;
+  @Allow() modelo?: unknown;
+  @Allow() corPrincipal?: unknown;
+  @Allow() corFundo?: unknown;
 }
 
 class CliqueDto {

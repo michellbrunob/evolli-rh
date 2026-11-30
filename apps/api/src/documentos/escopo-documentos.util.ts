@@ -38,8 +38,12 @@ export interface EscopoDocumentos {
  * reavaliada por `podeAcessarDocumentos` (fase 2), não aqui.
  */
 export function resolverEscopoDocumentos(actor: AccessUser): EscopoDocumentos {
-  if (actor.role !== "rh" && actor.role !== "dp") {
-    // Inclui `admin_tecnico` e `master_tecnico`: nenhum MUTA documentos.
+  if (
+    actor.role !== "rh" &&
+    actor.role !== "dp" &&
+    actor.role !== "master_tecnico"
+  ) {
+    // Inclui `admin_tecnico`: não MUTA documentos. T221 — o `master_tecnico` (acesso total) também muta, sempre escopado.
     throw new ForbiddenException();
   }
 

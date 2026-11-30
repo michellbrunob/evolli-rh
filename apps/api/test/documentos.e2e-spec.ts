@@ -1025,12 +1025,12 @@ describe("Documentos — metadados V1 (e2e)", () => {
       assertSemConteudo(resp.body);
     });
 
-    it("NÃO admite colaborador (mutação sensível negada)", async () => {
+    it("admite colaborador na empresa do corpo (acesso total, T221)", async () => {
       await post("/v1/colaboradores", master)
         .send({
           ...camposObrigatoriosAdmissao(),
           ...(await lotacaoMinima(appUrl, empresaA)),
-          nome: "Nao Deve Ser Criado",
+          nome: "Admitido Pelo Master",
           empresaId: empresaA,
           matricula: "MST-X-0001",
           tipo: "clt",
@@ -1038,26 +1038,28 @@ describe("Documentos — metadados V1 (e2e)", () => {
           motivoCodigo: "admissao_inicial",
           departamentoId: departamentoA,
         })
-        .expect(403);
+        .expect(201);
     });
 
-    it("NÃO cria tipo de documento nem metadado (mutação negada)", async () => {
-      await post("/v1/tipos-documento", master)
+    it("cria tipo de documento e metadado na empresa do corpo (acesso total, T221)", async () => {
+      const tipo = await post("/v1/tipos-documento", master)
         .send({
           empresaId: empresaA,
-          codigo: "TIPO-MST-NEG",
-          nome: "Nao",
+          codigo: "TIPO-MST-T221",
+          nome: "Tipo do master",
           aprovacaoDpoReferencia: "DPO-REF-SINT-0002",
         })
-        .expect(403);
+        .expect(201);
+      expect(tipo.body.empresaId).toBe(empresaA);
 
-      await post("/v1/documentos", master)
+      const meta = await post("/v1/documentos", master)
         .send({
           empresaId: empresaB,
           colaboradorId: colaboradorB1,
           tipoDocumentoId: tipoMasterB,
         })
-        .expect(403);
+        .expect(201);
+      expect(meta.body.empresaId).toBe(empresaB);
     });
 
     it("gerencia conta comum em qualquer empresa (desativa usuário da empresa B)", async () => {

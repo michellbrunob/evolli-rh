@@ -22,16 +22,62 @@ import {
  * O bucket é privado: não existe URL pública. Quem lê a foto é a API, depois
  * de autorizar, e devolve os bytes ao navegador.
  */
-interface ConfiguracaoR2 {
+export interface ConfiguracaoR2 {
   readonly endpoint: URL;
   readonly bucket: string;
   readonly chaveDeAcesso: string;
   readonly segredo: string;
+  /** T221 — a região da assinatura (R2: "auto"). */
+  readonly regiao: string;
 }
 
 const TEMPO_LIMITE_MS = 15_000;
 
+/**
+ * T221 — a configuração salva em Administração do Sistema › Armazenamento.
+ * Tem precedência sobre as variáveis de ambiente e vale sem reiniciar: o
+ * serviço da Administração a define ao subir, ao salvar e periodicamente
+ * (para as demais instâncias). `null` = valem as variáveis.
+ */
+let configuracaoDaTela: ConfiguracaoR2 | null = null;
+
+export function definirConfiguracaoR2DaTela(cfg: ConfiguracaoR2 | null): void {
+  configuracaoDaTela = cfg;
+}
+
+/** De onde vem a configuração em uso agora. */
+export function origemDaConfiguracaoR2(): "tela" | "ambiente" {
+  return configuracaoDaTela ? "tela" : "ambiente";
+}
+
+/** Monta a configuração a partir dos campos (endpoint https obrigatório). */
+export function montarConfiguracaoR2(campos: {
+  endpoint: string | null | undefined;
+  bucket: string | null | undefined;
+  chaveDeAcesso: string | null | undefined;
+  segredo: string | null | undefined;
+  regiao?: string | null | undefined;
+}): ConfiguracaoR2 | null {
+  const { endpoint: e, bucket, chaveDeAcesso, segredo } = campos;
+  if (!e || !bucket || !chaveDeAcesso || !segredo) return null;
+  let endpoint: URL;
+  try {
+    endpoint = new URL(e);
+  } catch {
+    return null;
+  }
+  if (endpoint.protocol !== "https:") return null;
+  return {
+    endpoint,
+    bucket,
+    chaveDeAcesso,
+    segredo,
+    regiao: campos.regiao?.trim() || "auto",
+  };
+}
+
 function configuracao(): ConfiguracaoR2 {
+  if (configuracaoDaTela) return configuracaoDaTela;
   const chaveDeAcesso = process.env.R2_ACCESS_KEY_ID?.trim();
   const segredo = process.env.R2_SECRET_ACCESS_KEY?.trim();
   const bucket = process.env.R2_BUCKET?.trim();
@@ -51,7 +97,44 @@ function configuracao(): ConfiguracaoR2 {
   if (endpoint.protocol !== "https:") {
     throw new ArmazenamentoIndisponivel("armazenamento_nao_configurado");
   }
-  return { endpoint, bucket, chaveDeAcesso, segredo };
+  return { endpoint, bucket, chaveDeAcesso, segredo, regiao: "auto" };
+}
+
+/**
+ * T221 — "Testar conexão": um HeadBucket assinado (inofensivo, não lê nem
+ * grava objeto). Devolve só se respondeu e o código HTTP — nunca o corpo,
+ * cabeçalhos ou a configuração.
+ */
+export async function testarConexaoR2(
+  cfg: ConfiguracaoR2,
+): Promise<{ ok: boolean; codigo: string }> {
+  const caminho = codificarCaminho(`/${cfg.bucket}`);
+  const hashDoCorpo = hashSha256Hex(Buffer.alloc(0));
+  const cabecalhos: Record<string, string> = {
+    host: cfg.endpoint.host,
+    "x-amz-content-sha256": hashDoCorpo,
+    "x-amz-date": agoraAmz(),
+  };
+  const autorizacao = assinarSigV4({
+    metodo: "HEAD",
+    caminho,
+    cabecalhos,
+    hashDoCorpo,
+    regiao: cfg.regiao,
+    servico: "s3",
+    chaveDeAcesso: cfg.chaveDeAcesso,
+    segredo: cfg.segredo,
+  });
+  try {
+    const r = await fetch(new URL(caminho, cfg.endpoint), {
+      method: "HEAD",
+      headers: { ...cabecalhos, authorization: autorizacao },
+      signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
+    });
+    return { ok: r.ok, codigo: `HTTP_${r.status}` };
+  } catch {
+    return { ok: false, codigo: "SEM_RESPOSTA" };
+  }
 }
 
 function agoraAmz(): string {
@@ -82,7 +165,7 @@ export class ArmazenamentoR2 implements ArmazenamentoDeObjetos {
       caminho,
       cabecalhos,
       hashDoCorpo,
-      regiao: "auto",
+      regiao: cfg.regiao,
       servico: "s3",
       chaveDeAcesso: cfg.chaveDeAcesso,
       segredo: cfg.segredo,

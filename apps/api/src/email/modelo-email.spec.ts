@@ -1,5 +1,7 @@
 import {
   comEnderecoDoSistema,
+  corDoTextoSobre,
+  corValida,
   MARCADOR_DA_URL,
   montarEmail,
   urlDoSistemaValida,
@@ -45,6 +47,36 @@ describe("T221 — R-04: modelo visual único", () => {
     expect(
       comEnderecoDoSistema(e.texto, "https://rh.example.com", "texto"),
     ).toContain("https://rh.example.com/#/p/abc");
+  });
+
+  it("T221 — cores personalizadas: só #RRGGBB, com texto legível no botão", () => {
+    const x = montarEmail({
+      empresa: "E",
+      titulo: "t",
+      paragrafos: ["p"],
+      acao: { rotulo: "Responder", caminho: "#/p/x" },
+      cores: { principal: "#FDE047", fundo: "#0f766e" },
+    });
+    expect(x.html).toContain("background:#0f766e");
+    expect(x.html).toContain("background:#fde047;color:#111827");
+    const escura = montarEmail({
+      empresa: "E",
+      titulo: "t",
+      paragrafos: ["p"],
+      acao: { rotulo: "R", caminho: "#/" },
+      cores: { principal: "#1f2937" },
+    });
+    expect(escura.html).toContain("background:#1f2937;color:#ffffff");
+    const ruim = montarEmail({
+      empresa: "E",
+      titulo: "t",
+      paragrafos: ["p"],
+      cores: { principal: "red;}</style><script>", fundo: "url(x)" },
+    });
+    expect(ruim.html).not.toContain("<script>");
+    expect(ruim.html).not.toContain("url(x)");
+    expect(corValida("#abc")).toBeNull();
+    expect(corDoTextoSobre("#ffffff")).toBe("#111827");
   });
 
   it("aceita só endereço http(s) sem credenciais", () => {

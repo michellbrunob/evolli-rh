@@ -300,7 +300,16 @@ export type CampoDaConfiguracaoDeEmail =
   | "urlDoSistema"
   | "destinosPermitidos"
   | "limite24h"
-  | "destinatario";
+  | "destinatario"
+  // T221 — Administração do Sistema › Armazenamento.
+  | "endpoint"
+  | "regiao"
+  | "bucket"
+  | "chaveDeAcesso"
+  | "segredo"
+  // T221 — Administração do Sistema › Antivírus.
+  | "habilitado"
+  | "tempoLimiteMs";
 
 /** Códigos públicos de recusa sem campo próprio. */
 export type CodigoDeRecusa =
@@ -376,6 +385,8 @@ export type CodigoDeRecusa =
   // T221 — senha do SMTP sem `EVOLLI_CHAVE_SEGREDOS` válida (não se grava
   // segredo sem cifra); e-mail pedido a quem não tem e-mail no cadastro.
   | "chave_de_segredos_ausente"
+  // T221 — desligar o antivírus pede confirmação explícita.
+  | "confirmacao_necessaria"
   | "sem_email_no_cadastro";
 
 /**

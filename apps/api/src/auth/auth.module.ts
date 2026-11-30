@@ -1,4 +1,6 @@
 import { forwardRef, Module } from "@nestjs/common";
+import { APP_INTERCEPTOR } from "@nestjs/core";
+import { EscritaDoMasterInterceptor } from "./authorization/escrita-do-master.interceptor";
 import { AuthController } from "./auth.controller";
 import { ContextoEmpresarialService } from "./contexto-empresarial.service";
 import { AuthService } from "./auth.service";
@@ -24,6 +26,8 @@ import { AuditModule } from "../audit/audit.module";
   imports: [forwardRef(() => AuditModule)],
   controllers: [AuthController, MfaController],
   providers: [
+    // T221 — a trilha de toda escrita do master técnico (desfecho real).
+    { provide: APP_INTERCEPTOR, useClass: EscritaDoMasterInterceptor },
     AuthService,
     PasswordHashService,
     PasswordPolicyService,

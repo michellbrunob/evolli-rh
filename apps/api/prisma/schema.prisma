@@ -714,11 +714,19 @@ enum AuditAction {
   // `organizacao.estrutura.consultada`): a auditoria é o controle que torna o
   // acesso amplo aceitável. Registra ação + tipo de recurso + id técnico —
   // nunca nome, matrícula, rótulo documental ou qualquer dado pessoal.
-  master_consulta_global @map("master.consulta.global")
+  master_consulta_global                      @map("master.consulta.global")
   // T221 — leitura sensível do master técnico (acesso total), auditada.
-  master_leitura_sensivel @map("master.leitura_sensivel")
+  master_leitura_sensivel                     @map("master.leitura_sensivel")
   // T221 — conta master técnico criada ou promovida pelo comando de servidor.
-  master_conta_provisionada @map("master.conta_provisionada")
+  master_conta_provisionada                   @map("master.conta_provisionada")
+  // T221 — escrita do master técnico (acesso total), só com ids.
+  master_escrita                              @map("master.escrita")
+  // T221 — Administração do Sistema › Armazenamento (só ids).
+  sistema_armazenamento_configuracao_alterada @map("sistema.armazenamento.configuracao_alterada")
+  sistema_armazenamento_conexao_testada       @map("sistema.armazenamento.conexao_testada")
+  // T221 — Administração do Sistema › Antivírus (só ids).
+  sistema_antivirus_configuracao_alterada @map("sistema.antivirus.configuracao_alterada")
+  sistema_antivirus_conexao_testada       @map("sistema.antivirus.conexao_testada")
 
   // T038 — Cadastros: Horarios e vinculo historico ao colaborador. Mesma
   // convencao: valor persistido em portugues por ponto
@@ -4533,6 +4541,38 @@ model EmailEnvio {
   @@index([situacao, enviadoEm])
   @@index([origem, origemId])
   @@map("email_envio")
+}
+
+/// T221 — Administração do Sistema › Armazenamento (R2), uma linha só
+/// ("sistema"). Vale sobre as variáveis de ambiente quando completa. A chave
+/// secreta fica cifrada (AES-256-GCM, EVOLLI_CHAVE_SEGREDOS) e nunca sai.
+model ConfiguracaoArmazenamento {
+  id                String    @id
+  endpoint          String?   @db.VarChar(255)
+  regiao            String?   @db.VarChar(40)
+  bucket            String?   @db.VarChar(120)
+  chaveDeAcesso     String?   @map("chave_de_acesso") @db.VarChar(255)
+  segredoCifrado    String?   @map("segredo_cifrado")
+  segredoDefinidoEm DateTime? @map("segredo_definido_em")
+  atualizadoPorId   String?   @map("atualizado_por_id")
+  atualizadoEm      DateTime  @updatedAt @map("atualizado_em")
+
+  @@map("configuracao_armazenamento")
+}
+
+/// T221 — Administração do Sistema › Antivírus (ClamAV), uma linha só
+/// ("sistema"). Vale sobre o ambiente (EVOLLI_DOCUMENTOS_VERIFICADOR, CLAMAV_*).
+/// Desligado, os arquivos entram sem verificação (ficam "em verificação").
+model ConfiguracaoAntivirus {
+  id              String   @id
+  habilitado      Boolean
+  host            String?  @db.VarChar(255)
+  porta           Int?
+  tempoLimiteMs   Int?     @map("tempo_limite_ms")
+  atualizadoPorId String?  @map("atualizado_por_id")
+  atualizadoEm    DateTime @updatedAt @map("atualizado_em")
+
+  @@map("configuracao_antivirus")
 }
 
 /// T221 — Configurações do sistema › E-mail (SMTP), uma linha só ("sistema").

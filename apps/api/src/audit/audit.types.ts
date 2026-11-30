@@ -244,6 +244,17 @@ export const AUDIT_ACTIONS = [
   // T221 — conta `master_tecnico` criada ou promovida pelo comando de
   // servidor `provisionar:master` (ADR 0012). Só o id da conta.
   "master_conta_provisionada",
+  // T221 — toda escrita do `master_tecnico` (acesso total): o tipo do
+  // recurso, a empresa em que aconteceu e o id do registro. Nunca valores.
+  "master_escrita",
+  // T221 — Administração do Sistema › Armazenamento: salvar e testar a
+  // conexão. Só o id da configuração; nunca endpoint, bucket ou chaves.
+  "sistema_armazenamento_configuracao_alterada",
+  "sistema_armazenamento_conexao_testada",
+  // T221 — Administração do Sistema › Antivírus: salvar (inclusive ligar e
+  // desligar) e testar. Só o id da configuração.
+  "sistema_antivirus_configuracao_alterada",
+  "sistema_antivirus_conexao_testada",
 
   // T038 — Cadastros: Horarios. Mesma convenção. A trilha registra ação + tipo
   // de recurso + id técnico — nunca o nome/descrição da tabela, o dia/hora
@@ -453,6 +464,8 @@ export type AuditResource =
   // do envio). Nunca senha, servidor, usuário ou endereço.
   | "administracao_sistema"
   | "configuracao_email"
+  | "configuracao_armazenamento"
+  | "configuracao_antivirus"
   | "email_envio";
 
 export type RecordAuditEventInput =

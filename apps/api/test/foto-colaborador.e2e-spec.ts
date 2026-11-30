@@ -426,8 +426,38 @@ describe("T209 — foto do colaborador (e2e)", () => {
     ).toBe(1);
   });
 
+  it("master técnico (acesso total, T221): envia e remove a foto na empresa do colaborador", async () => {
+    // Outra pessoa, para não mudar a versão da foto de `colaboradorA`.
+    const departamento = await prisma.departamento.findFirstOrThrow({
+      where: { empresaId: empresaA, codigo: "DFA" },
+    });
+    const pessoa = await admitir(
+      rhA,
+      "Pessoa Foto Master",
+      empresaA,
+      departamento.id,
+    );
+    const antes = chavesGuardadas();
+    await enviar(master, pessoa, await png()).expect(200);
+    const linha = await prisma.fotoColaborador.findFirstOrThrow({
+      where: { colaboradorId: pessoa },
+    });
+    expect(linha.empresaId).toBe(empresaA);
+    expect(chavesGuardadas()).toHaveLength(antes.length + 3);
+    await remover(master, pessoa).expect(204);
+    expect(chavesGuardadas()).toEqual(antes);
+    expect(
+      await prisma.auditEvent.count({
+        where: {
+          action: "master_escrita",
+          resourceId: pessoa,
+          companyId: empresaA,
+        },
+      }),
+    ).toBe(2);
+  });
+
   it.each([
-    ["master técnico", () => master],
     ["gestor", () => gestorA],
     ["colaborador", () => colaboradorConta],
   ])("%s não edita a foto", async (_papel, cred) => {
@@ -544,7 +574,10 @@ describe("T209 — foto do colaborador (e2e)", () => {
     ).toBe(0);
     expect(
       await prisma.auditEvent.count({
-        where: { action: "pessoas_foto_colaborador_removida" },
+        where: {
+          action: "pessoas_foto_colaborador_removida",
+          resourceId: colaboradorA,
+        },
       }),
     ).toBe(1);
     await ler(rhA, colaboradorA).expect(404);

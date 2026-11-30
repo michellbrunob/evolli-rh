@@ -74,6 +74,7 @@ import {
 import {
   VERIFICADOR_DE_ARQUIVOS,
   escolherVerificadorDeArquivos,
+  VerificadorComConfiguracaoDaTela,
 } from "./documentos-colaborador/verificador-de-arquivos";
 
 import { ComentarioColaboradorController } from "./comentarios/comentario-colaborador.controller";
@@ -154,7 +155,9 @@ import { ComentarioColaboradorService } from "./comentarios/comentario-colaborad
     },
     {
       provide: VERIFICADOR_DE_ARQUIVOS,
-      useFactory: () => escolherVerificadorDeArquivos(),
+      // T221 — a configuração da Administração do Sistema vale sobre o ambiente.
+      useFactory: () =>
+        new VerificadorComConfiguracaoDaTela(escolherVerificadorDeArquivos()),
     },
   ],
 })

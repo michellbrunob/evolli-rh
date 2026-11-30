@@ -445,9 +445,26 @@ describe("T215 — desativar e reativar o colaborador (e2e)", () => {
       expect(historico[1]!.reativadoEm).toBeNull();
     });
 
-    it("master técnico e os demais papéis: 403, nada gravado", async () => {
+    it("master técnico (acesso total, T221): desativa e reativa na empresa do colaborador", async () => {
       const { id } = await admitir(rhA, empresaA);
-      for (const cred of [master, ...outrosPapeis.map(([, c]) => c)]) {
+      await post(rota(id, "desativar"), master).send().expect(200);
+      const linha = await prisma.desativacaoColaborador.findFirstOrThrow({
+        where: { colaboradorId: id },
+      });
+      expect(linha.empresaId).toBe(empresaA);
+      await post(rota(id, "reativar"), master).send().expect(200);
+      expect(
+        (
+          await prisma.desativacaoColaborador.findFirstOrThrow({
+            where: { colaboradorId: id },
+          })
+        ).reativadoEm,
+      ).not.toBeNull();
+    });
+
+    it("demais papéis: 403, nada gravado", async () => {
+      const { id } = await admitir(rhA, empresaA);
+      for (const cred of outrosPapeis.map(([, c]) => c)) {
         await post(rota(id, "desativar"), cred).send().expect(403);
         await post(rota(id, "reativar"), cred).send().expect(403);
       }

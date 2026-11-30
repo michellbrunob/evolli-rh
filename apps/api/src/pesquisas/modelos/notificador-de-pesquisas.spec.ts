@@ -47,6 +47,26 @@ describe("T221 — conteúdo do convite e do lembrete", () => {
     );
   });
 
+  it("onboarding personalizado: as cores do modelo entram no e-mail", () => {
+    const { conteudo } = conteudoDoAviso({
+      ...base,
+      tipo: "convite",
+      proprio: {
+        modelo: "personalizado",
+        corPrincipal: "#0f766e",
+        corFundo: "#f0fdfa",
+      },
+    });
+    expect(conteudo.cores).toEqual({ principal: "#0f766e", fundo: "#f0fdfa" });
+    expect(
+      conteudoDoAviso({
+        ...base,
+        tipo: "convite",
+        proprio: { modelo: "padrao", corPrincipal: "#0f766e" },
+      }).conteudo.cores,
+    ).toBeUndefined();
+  });
+
   it("onboarding: o texto da etapa E-mail substitui o padrão", () => {
     const { assunto, conteudo } = conteudoDoAviso({
       ...base,
@@ -58,6 +78,7 @@ describe("T221 — conteúdo do convite e do lembrete", () => {
       },
     });
     expect(assunto).toBe("Como foi o seu começo?");
+    expect(conteudo.cores).toBeUndefined();
     expect(conteudo.titulo).toBe("Queremos ouvir você");
     expect(conteudo.paragrafos).toEqual([
       "Olá, Ana.",

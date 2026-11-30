@@ -10,6 +10,7 @@ import {
 import {
   VERIFICADOR_DE_ARQUIVOS,
   escolherVerificadorDeArquivos,
+  VerificadorComConfiguracaoDaTela,
 } from "../pessoas/documentos-colaborador/verificador-de-arquivos";
 import {
   PdiModelosController,
@@ -49,7 +50,9 @@ import { PdiModelosService } from "./pdi-modelos.service";
     },
     {
       provide: VERIFICADOR_DE_ARQUIVOS,
-      useFactory: () => escolherVerificadorDeArquivos(),
+      // T221 — a configuração da Administração do Sistema vale sobre o ambiente.
+      useFactory: () =>
+        new VerificadorComConfiguracaoDaTela(escolherVerificadorDeArquivos()),
     },
   ],
 })

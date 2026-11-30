@@ -2412,15 +2412,31 @@ describe("Cadastros: Horarios e vinculo ao colaborador (e2e)", () => {
         });
       });
 
-      it("master com empresa ativa segue só leitura: não cria vínculo de horário", async () => {
-        const r = await post("/v1/horarios/vinculos", masterEmA).send({
+      it("master com empresa ativa cria vínculo de horário nela (acesso total, T221)", async () => {
+        // Quem já tem jornada vigente: a mesma regra de negócio do RH (409).
+        const conflito = await post("/v1/horarios/vinculos", masterEmA).send({
           colaboradorId: idsA[0]!,
           tabelaHorarioId: jornadaUm,
           vigenciaInicio: "2027-01-01",
         });
-        // Recusa pelo papel (como o master global), não por CSRF.
-        expect(r.status).toBe(403);
-        expect(JSON.stringify(r.body)).not.toMatch(/csrf/i);
+        expect(conflito.status).toBe(409);
+        expect(JSON.stringify(conflito.body)).not.toMatch(/csrf/i);
+
+        const pessoa = await admitir(rhA, {
+          nome: "Pessoa Sintetica Horarios Master",
+          empresaId: empresaA,
+          matricula: "MAT-HOR-MASTER",
+          departamentoId: departamentoA,
+        });
+        const r = await post("/v1/horarios/vinculos", masterEmA)
+          .send({
+            colaboradorId: pessoa,
+            tabelaHorarioId: jornadaUm,
+            vigenciaInicio: "2027-01-01",
+          })
+          .expect(201);
+        expect(r.body.empresaId).toBe(empresaA);
+        expect(r.body.colaboradorId).toBe(pessoa);
       });
     });
   });

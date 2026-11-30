@@ -1530,10 +1530,11 @@ describe("Jornada e Ponto Rastreavel (e2e)", () => {
       expect(resp.body.empresaId).toBe(empresaB);
     });
 
-    it("NÃO registra marcação (create negado)", async () => {
-      await post("/v1/pontos", master)
+    it("registra marcação na empresa do vínculo (acesso total, T221)", async () => {
+      const resp = await post("/v1/pontos", master)
         .send({ vinculoId: vinculoB, tipo: "saida", momento: SAIDA })
-        .expect(403);
+        .expect(201);
+      expect(resp.body.empresaId).toBe(empresaB);
     });
 
     it("registra ajuste em qualquer empresa (acesso total, T221), na empresa REAL da marcação", async () => {
@@ -1756,14 +1757,22 @@ describe("Jornada e Ponto Rastreavel (e2e)", () => {
       ).expect(200);
       expect(lista.body.itens).toHaveLength(0);
 
-      // Continua só leitura.
-      await post("/v1/pontos", masterA)
+      // T221 — acesso total: registra na empresa ativa; a outra segue 404.
+      const marcada = await post("/v1/pontos", masterA)
         .send({
           vinculoId: vinculoA,
           tipo: "entrada",
           momento: "2026-08-04T08:00:00-03:00",
         })
-        .expect(403);
+        .expect(201);
+      expect(marcada.body.empresaId).toBe(empresaA);
+      await post("/v1/pontos", masterA)
+        .send({
+          vinculoId: vinculoB,
+          tipo: "entrada",
+          momento: "2026-08-04T08:00:00-03:00",
+        })
+        .expect(404);
     });
 
     it("cada leitura por vínculo grava ponto.consultado com o id do vínculo", async () => {

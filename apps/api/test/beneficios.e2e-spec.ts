@@ -370,12 +370,20 @@ describe("T215 — Benefícios e dependentes (e2e)", () => {
       expect([403, 404]).toContain(r.status);
     });
 
-    it("o master com empresa só lê; a outra empresa não vê o benefício", async () => {
+    it("o master com empresa lê e grava nela (T221); a outra empresa não vê o benefício", async () => {
       const criado = await post("/v1/beneficios", rhA).send(VR).expect(201);
       await get(`/v1/beneficios/${criado.body.id}`, masterA).expect(200);
-      expect([403, 404]).toContain(
-        (await post("/v1/beneficios", masterA).send(VR)).status,
-      );
+      const doMaster = await post("/v1/beneficios", masterA)
+        .send({ ...VR, nome: "VR do master" })
+        .expect(201);
+      const linha = await prisma.beneficio.findFirstOrThrow({
+        where: { id: doMaster.body.id },
+      });
+      expect(linha.empresaId).toBe(empresaA);
+      await get(`/v1/beneficios/${doMaster.body.id}`, rhB).expect(404);
+      await post(`/v1/beneficios/${doMaster.body.id}/excluir`, masterA)
+        .send()
+        .expect(200);
       await get(`/v1/beneficios/${criado.body.id}`, rhB).expect(404);
       await post(`/v1/beneficios/${criado.body.id}/excluir`, rhA)
         .send()
@@ -1158,10 +1166,10 @@ describe("T215 — Benefícios e dependentes (e2e)", () => {
         .expect(200);
       expect(sim.body.antes).toMatchObject({ desconto: 11400 });
       expect(sim.body.depois).toMatchObject({ desconto: 6000 });
-      // O master não importa.
+      // T221 — o master (acesso total) também confere a importação.
       await post(`/v1/beneficios/${b.body.id}/importacao/conferir`, masterA)
         .send({ competencia: C, linhas: [] })
-        .expect(403);
+        .expect(200);
       // Importar = salvar valores com a origem.
       await put(`/v1/beneficios/${b.body.id}/valores`, rhA)
         .send({

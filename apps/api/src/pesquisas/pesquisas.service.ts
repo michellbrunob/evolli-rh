@@ -195,13 +195,14 @@ export class PesquisasService {
 
   private empresaDaSessao(
     ctx: PessoasAuditContext,
-    uso: "leitura" | "escrita" | "respostas",
+    _uso: "leitura" | "escrita" | "respostas",
   ): string {
     const papel = ctx.actor.role;
     const permitido =
       papel === "rh" ||
       papel === "dp" ||
-      (papel === "master_tecnico" && uso === "leitura");
+      // T221 — o master tem acesso total.
+      papel === "master_tecnico";
     if (!permitido || ctx.actor.companyId === null) {
       throw new ForbiddenException();
     }

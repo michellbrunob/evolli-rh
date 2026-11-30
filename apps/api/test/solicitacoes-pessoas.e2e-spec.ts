@@ -1069,21 +1069,20 @@ describe("Central de Solicitações de Pessoas — fundação backend (e2e)", ()
       });
     }
 
-    it("master_tecnico lê globalmente mas não muta", async () => {
+    it("master_tecnico lê globalmente e registra na empresa do corpo (acesso total, T221)", async () => {
       const lista = await get("/v1/solicitacoes-pessoas", master).expect(200);
       expect(lista.body.total).toBeGreaterThan(0);
 
-      await post("/v1/solicitacoes-pessoas", master)
+      const criada = await post("/v1/solicitacoes-pessoas", master)
         .send({
           empresaId: empresaA,
           vinculoId: vinculoA1,
           tipo: "ferias",
           motivo: "periodo_ferias",
         })
-        .expect(403);
-
-      const id = await levarAte("rascunho");
-      await transicionar(master, id, "enviar").expect(403);
+        .expect(201);
+      expect(criada.body.empresaId).toBe(empresaA);
+      expect(criada.body.situacao).toBe("rascunho");
     });
   });
 
@@ -1467,16 +1466,31 @@ describe("Central de Solicitações de Pessoas — fundação backend (e2e)", ()
         masterA,
       ).expect(404);
 
-      // Continua só leitura.
-      await post("/v1/solicitacoes-pessoas", masterA)
+      // T221 — acesso total: registra e envia na empresa ativa.
+      const doMaster = await post("/v1/solicitacoes-pessoas", masterA)
         .send({
           empresaId: empresaA,
           vinculoId: vinculoA1,
           tipo: "ferias",
           motivo: "periodo_ferias",
         })
-        .expect(403);
-      await transicionar(masterA, atestadoA, "enviar").expect(403);
+        .expect(201);
+      expect(doMaster.body.empresaId).toBe(empresaA);
+      const envio = await transicionar(
+        masterA,
+        doMaster.body.id,
+        "enviar",
+      ).expect(201);
+      expect(envio.body.situacao).toBe("enviada");
+      // Na outra empresa, nada: registrar lá é 404.
+      await post("/v1/solicitacoes-pessoas", masterA)
+        .send({
+          empresaId: empresaB,
+          vinculoId: vinculoB1,
+          tipo: "ferias",
+          motivo: "periodo_ferias",
+        })
+        .expect(404);
     });
 
     it("cada leitura do master com empresa ativa grava pessoas_solicitacao_consultada com o papel e a empresa", async () => {
@@ -1689,7 +1703,7 @@ describe("Central de Solicitações de Pessoas — fundação backend (e2e)", ()
       ]);
     });
 
-    it("master_tecnico com empresa ativa e DP: registrar e enviar negados, nada gravado", async () => {
+    it("DP: registrar e enviar negados, nada gravado; master_tecnico com empresa ativa registra e envia (T221)", async () => {
       const masterA = await seedMaster("master.sol.t204@example.test");
       await post("/v1/auth/contexto/empresa", masterA)
         .send({ empresaId: empresaA })
@@ -1697,7 +1711,7 @@ describe("Central de Solicitações de Pessoas — fundação backend (e2e)", ()
       const rascunho = await registrar(rhA, empresaA, vinculoPrevisto);
       const antes = await quantasNoVinculo(vinculoPrevisto);
 
-      for (const cred of [masterA, dpA]) {
+      for (const cred of [dpA]) {
         await post("/v1/solicitacoes-pessoas", cred)
           .send({
             empresaId: empresaA,
@@ -1714,6 +1728,11 @@ describe("Central de Solicitações de Pessoas — fundação backend (e2e)", ()
         rhA,
       ).expect(200);
       expect(detalhe.body.situacao).toBe("rascunho");
+
+      const doMaster = await registrar(masterA, empresaA, vinculoPrevisto);
+      expect(await quantasNoVinculo(vinculoPrevisto)).toBe(antes + 1);
+      const envio = await transicionar(masterA, doMaster, "enviar").expect(201);
+      expect(envio.body.situacao).toBe("enviada");
     });
 
     it("envio repetido: o segundo 'enviar' recebe 422, sem segundo evento nem segunda auditoria", async () => {

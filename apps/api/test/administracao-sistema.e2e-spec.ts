@@ -25,6 +25,11 @@ import {
   TransporteFalso,
 } from "../src/email/transporte-email";
 import { FilaDeEmail } from "../src/email/fila-de-email.service";
+import { TESTADOR_DO_ARMAZENAMENTO } from "../src/sistema/sistema-armazenamento.service";
+import {
+  definirConfiguracaoR2DaTela,
+  origemDaConfiguracaoR2,
+} from "../src/pessoas/foto-colaborador/armazenamento-r2";
 import { ConfiguracaoEmailService } from "../src/email/configuracao-email.service";
 import { CifraDeSegredos } from "../src/email/cifra-de-segredos";
 import { montarEmail } from "../src/email/modelo-email";
@@ -36,6 +41,15 @@ import {
   camposObrigatoriosAdmissao,
   lotacaoMinima,
 } from "./admissao-obrigatoria";
+import { ArmazenamentoEmMemoria } from "../src/pessoas/foto-colaborador/armazenamento-de-objetos";
+import { ARMAZENAMENTO_DE_DOCUMENTOS } from "../src/pessoas/documentos-colaborador/armazenamento-de-documentos";
+import {
+  VERIFICADOR_DE_ARQUIVOS,
+  VerificadorComConfiguracaoDaTela,
+  VerificadorFalso,
+  definirAntivirusDaTela,
+} from "../src/pessoas/documentos-colaborador/verificador-de-arquivos";
+import { TESTADOR_DO_ANTIVIRUS } from "../src/sistema/sistema-antivirus.service";
 
 /**
  * T221 — E-mail do sistema e Administração do Sistema: a guarda só do
@@ -109,6 +123,14 @@ describe("T221 — E-mail e Administração do Sistema (e2e)", () => {
   let appUrl: string;
   let fila: FilaDeEmail;
   const transporte = new TransporteFalso();
+  const pingFalso = jest.fn(async (_cfg: { host: string }) => ({
+    ok: true,
+    codigo: "PONG",
+  }));
+  const testadorFalso = jest.fn(async (_cfg: { bucket: string }) => ({
+    ok: true,
+    codigo: "HTTP_200",
+  }));
   let master: Credencial;
   let masterId: string;
   let rhA: Credencial;
@@ -216,6 +238,19 @@ describe("T221 — E-mail e Administração do Sistema (e2e)", () => {
     })
       .overrideProvider(TRANSPORTE_DE_EMAIL)
       .useValue(transporte)
+      .overrideProvider(ARMAZENAMENTO_DE_DOCUMENTOS)
+      .useValue(new ArmazenamentoEmMemoria())
+      .overrideProvider(VERIFICADOR_DE_ARQUIVOS)
+      .useValue(
+        new VerificadorComConfiguracaoDaTela(
+          new VerificadorFalso(),
+          () => new VerificadorFalso(),
+        ),
+      )
+      .overrideProvider(TESTADOR_DO_ANTIVIRUS)
+      .useValue(pingFalso)
+      .overrideProvider(TESTADOR_DO_ARMAZENAMENTO)
+      .useValue(testadorFalso)
       .compile();
     const expressApp =
       moduleRef.createNestApplication<NestExpressApplication>();
@@ -276,6 +311,9 @@ describe("T221 — E-mail e Administração do Sistema (e2e)", () => {
   });
 
   afterAll(async () => {
+    // O armazenamento em uso é do processo: volta às variáveis de ambiente.
+    definirConfiguracaoR2DaTela(null);
+    definirAntivirusDaTela(null);
     await app?.close();
     await prisma?.$disconnect();
     await container?.stop();
@@ -295,7 +333,17 @@ describe("T221 — E-mail e Administração do Sistema (e2e)", () => {
     ["get", "/v1/sistema/email/teste/00000000-0000-4000-8000-000000000000"],
     ["get", "/v1/sistema/contas-internas"],
     ["get", "/v1/sistema/armazenamento"],
+    ["put", "/v1/sistema/armazenamento", { bucket: "evolli-teste" }],
+    ["post", "/v1/sistema/armazenamento/teste", {}],
     ["get", "/v1/sistema/operacao"],
+    ["get", "/v1/sistema/antivirus"],
+    [
+      "put",
+      "/v1/sistema/antivirus",
+      { habilitado: false, confirmarDesabilitar: true },
+    ],
+    ["post", "/v1/sistema/antivirus/restaurar", {}],
+    ["post", "/v1/sistema/antivirus/teste", {}],
   ];
 
   describe("guarda: só o master_tecnico", () => {
@@ -799,6 +847,284 @@ describe("T221 — E-mail e Administração do Sistema (e2e)", () => {
       // Os demais papéis seguem como estavam: o gestor não lê salários.
       const gestor = outros.find(([p]) => p === "gestor")![1];
       await get(`/v1/colaboradores/${pessoa}/salarios`, gestor).expect(403);
+    });
+  });
+
+  describe("escrita do master sem empresa ativa: na empresa do registro, auditada", () => {
+    it("envia documento, registra ponto e edita o contrato; cada escrita na trilha só com ids", async () => {
+      const ADMISSAO = somarMeses(hojeEmSaoPaulo(), -6);
+      const r = await post("/v1/colaboradores", rhA)
+        .send({
+          ...camposObrigatoriosAdmissao(),
+          ...(await lotacaoMinima(appUrl, empresaA)),
+          nome: "Pessoa Escrita Master",
+          empresaId: empresaA,
+          tipo: "clt",
+          dataAdmissao: ADMISSAO,
+          motivoCodigo: "admissao_inicial",
+        })
+        .expect(201);
+      await post(`/v1/movimentacoes/${r.body.movimentacao.id}/efetivar`, rhA)
+        .send()
+        .expect(201);
+      const pessoa = r.body.id as string;
+      const vinculoId = r.body.vinculo.id as string;
+      // O master sem empresa ativa (companyId nulo na sessão).
+      const inicio = new Date();
+      expect(
+        (await prisma.accessUser.findUniqueOrThrow({ where: { id: masterId } }))
+          .companyId,
+      ).toBeNull();
+
+      const doc = await post(`/v1/colaboradores/${pessoa}/documentos`, master)
+        .set("Content-Type", "application/octet-stream")
+        .set("x-evolli-documento-categoria", "rg")
+        .set("x-evolli-documento-tipo", "application/pdf")
+        .set("x-evolli-documento-extensao", "pdf")
+        .send(
+          Buffer.from(
+            "%PDF-1.4\n% sintetico master\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n",
+            "latin1",
+          ),
+        );
+      expect(doc.status).toBe(201);
+      const gravado = await prisma.documentoColaborador.findFirstOrThrow({
+        where: { colaboradorId: pessoa },
+      });
+      expect(gravado.empresaId).toBe(empresaA);
+
+      const ponto = await post("/v1/pontos", master)
+        .send({
+          vinculoId,
+          tipo: "entrada",
+          momento: `${somarMeses(hojeEmSaoPaulo(), -1)}T08:00:00-03:00`,
+        })
+        .expect(201);
+      expect(ponto.body.empresaId ?? empresaA).toBe(empresaA);
+
+      await put(`/v1/colaboradores/${pessoa}/contrato`, master)
+        .send({ nivel: "pleno" })
+        .expect(200);
+
+      const trilha = await prisma.auditEvent.findMany({
+        where: {
+          action: "master_escrita",
+          actorUserId: masterId,
+          occurredAt: { gte: inicio },
+        },
+        orderBy: { occurredAt: "asc" },
+      });
+      expect(trilha.length).toBeGreaterThanOrEqual(3);
+      for (const e of trilha) {
+        expect(e.companyId).toBe(empresaA);
+        expect(JSON.stringify(e)).not.toMatch(/sintetico|pleno|entrada/);
+      }
+      expect(trilha.map((e) => e.resourceId)).toContain(pessoa);
+      // Os demais papéis seguem como antes: o gestor não envia documento.
+      const gestor = outros.find(([p]) => p === "gestor")![1];
+      const negado = await post(
+        `/v1/colaboradores/${pessoa}/documentos`,
+        gestor,
+      )
+        .set("Content-Type", "application/octet-stream")
+        .send(Buffer.from("x"));
+      expect(negado.status).toBe(403);
+    });
+  });
+
+  describe("Armazenamento: configuração pela tela (chave secreta só de escrita)", () => {
+    const SEGREDO_R2 = "segredo-r2-sintetico-que-nunca-sai";
+    const config = {
+      endpoint: "https://conta-sintetica.r2.example.test",
+      regiao: "auto",
+      bucket: "evolli-teste",
+      chaveDeAcesso: "chave-sintetica",
+      segredo: SEGREDO_R2,
+    };
+
+    it("salva, entra em uso sem reiniciar e nunca devolve a chave secreta", async () => {
+      expect(origemDaConfiguracaoR2()).toBe("ambiente");
+      const r = await put("/v1/sistema/armazenamento", master)
+        .send(config)
+        .expect(200);
+      expect(r.body).toMatchObject({
+        origem: "tela",
+        emUso: "tela",
+        estado: "configurado",
+      });
+      expect(r.body.tela).toMatchObject({
+        bucket: "evolli-teste",
+        segredoDefinido: true,
+        completa: true,
+      });
+      expect(JSON.stringify(r.body)).not.toContain(SEGREDO_R2);
+      const g = await get("/v1/sistema/armazenamento", master).expect(200);
+      expect(JSON.stringify(g.body)).not.toContain(SEGREDO_R2);
+      expect(origemDaConfiguracaoR2()).toBe("tela");
+      const linha = await prisma.configuracaoArmazenamento.findUniqueOrThrow({
+        where: { id: "sistema" },
+      });
+      expect(linha.segredoCifrado).not.toContain(SEGREDO_R2);
+      const trilha = await prisma.auditEvent.findMany({
+        where: { action: "sistema_armazenamento_configuracao_alterada" },
+      });
+      expect(trilha).toHaveLength(1);
+      expect(JSON.stringify(trilha)).not.toMatch(
+        /segredo-r2|chave-sintetica|evolli-teste/,
+      );
+    });
+
+    it("Testar conexão: só quando pedido, pelo cliente falso, e na trilha", async () => {
+      testadorFalso.mockClear();
+      const r = await post("/v1/sistema/armazenamento/teste", master)
+        .send({})
+        .expect(200);
+      expect(r.body).toEqual({ ok: true, codigo: "HTTP_200" });
+      expect(testadorFalso).toHaveBeenCalledTimes(1);
+      expect(testadorFalso.mock.calls[0]![0]).toMatchObject({
+        bucket: "evolli-teste",
+      });
+      expect(
+        await prisma.auditEvent.count({
+          where: { action: "sistema_armazenamento_conexao_testada" },
+        }),
+      ).toBe(1);
+    });
+
+    it("campos inválidos: 422 por campo", async () => {
+      const r = await put("/v1/sistema/armazenamento", master)
+        .send({
+          ...config,
+          endpoint: "http://sem-tls.example.test",
+          bucket: "UPPER CASE",
+        })
+        .expect(422);
+      expect(
+        (r.body.erros as { campo: string }[]).map((e) => e.campo).sort(),
+      ).toEqual(["bucket", "endpoint"]);
+    });
+
+    it("sem bucket na tela, voltam as variáveis de ambiente", async () => {
+      await put("/v1/sistema/armazenamento", master)
+        .send({
+          endpoint: "",
+          bucket: "",
+          chaveDeAcesso: "",
+          removerSegredo: true,
+        })
+        .expect(200);
+      expect(origemDaConfiguracaoR2()).toBe("ambiente");
+    });
+  });
+
+  describe("Antivírus: ligar, desligar (com confirmação) e o upload", () => {
+    let pessoa: string;
+    const enviarDoc = (categoria: string) =>
+      post(`/v1/colaboradores/${pessoa}/documentos`, rhA)
+        .set("Content-Type", "application/octet-stream")
+        .set("x-evolli-documento-categoria", categoria)
+        .set("x-evolli-documento-tipo", "application/pdf")
+        .set("x-evolli-documento-extensao", "pdf")
+        .send(
+          Buffer.from(
+            `%PDF-1.4\n% antivirus ${categoria}\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n`,
+            "latin1",
+          ),
+        );
+    const estadoDoUltimo = async () =>
+      (
+        await prisma.versaoDocumentoColaborador.findFirstOrThrow({
+          where: { empresaId: empresaA },
+          orderBy: { criadoEm: "desc" },
+          select: { estado: true },
+        })
+      ).estado;
+
+    beforeAll(async () => {
+      const r = await post("/v1/colaboradores", rhA)
+        .send({
+          ...camposObrigatoriosAdmissao(),
+          ...(await lotacaoMinima(appUrl, empresaA)),
+          nome: "Pessoa Antivirus",
+          empresaId: empresaA,
+          tipo: "clt",
+          dataAdmissao: somarMeses(hojeEmSaoPaulo(), -6),
+          motivoCodigo: "admissao_inicial",
+        })
+        .expect(201);
+      await post(`/v1/movimentacoes/${r.body.movimentacao.id}/efetivar`, rhA)
+        .send()
+        .expect(201);
+      pessoa = r.body.id as string;
+    });
+
+    it("sem nada salvo vale o ambiente: o upload é verificado", async () => {
+      const g = await get("/v1/sistema/antivirus", master).expect(200);
+      expect(g.body).toMatchObject({ origem: "ambiente", desabilitado: false });
+      expect((await enviarDoc("rg")).status).toBe(201);
+      expect(await estadoDoUltimo()).toBe("aprovado");
+    });
+
+    it("desligar pede confirmação explícita", async () => {
+      const r = await put("/v1/sistema/antivirus", master)
+        .send({ habilitado: false })
+        .expect(422);
+      expect(r.body.codigo).toBe("confirmacao_necessaria");
+      expect(await prisma.configuracaoAntivirus.count()).toBe(0);
+    });
+
+    it("desligado (sem reiniciar): o arquivo entra sem verificação, marcado como não verificado", async () => {
+      const r = await put("/v1/sistema/antivirus", master)
+        .send({ habilitado: false, confirmarDesabilitar: true })
+        .expect(200);
+      expect(r.body).toMatchObject({
+        origem: "tela",
+        desabilitado: true,
+        estado: "desabilitado",
+      });
+      expect(
+        await prisma.auditEvent.count({
+          where: { action: "sistema_antivirus_configuracao_alterada" },
+        }),
+      ).toBe(1);
+      expect((await enviarDoc("cpf")).status).toBe(201);
+      expect(await estadoDoUltimo()).toBe("em_verificacao");
+      expect(
+        await prisma.auditEvent.count({
+          where: { action: "pessoas_documento_colaborador_nao_verificado" },
+        }),
+      ).toBeGreaterThanOrEqual(1);
+    });
+
+    it("ligado pela tela: o upload volta a ser verificado; o teste faz PING só quando pedido", async () => {
+      pingFalso.mockClear();
+      await put("/v1/sistema/antivirus", master)
+        .send({
+          habilitado: true,
+          host: "clamav.example.test",
+          porta: 3310,
+          tempoLimiteMs: 5000,
+        })
+        .expect(200);
+      expect(pingFalso).not.toHaveBeenCalled();
+      expect((await enviarDoc("comprovante_endereco")).status).toBe(201);
+      expect(await estadoDoUltimo()).toBe("aprovado");
+      const t = await post("/v1/sistema/antivirus/teste", master)
+        .send({})
+        .expect(200);
+      expect(t.body).toEqual({ ok: true, codigo: "PONG" });
+      expect(pingFalso).toHaveBeenCalledTimes(1);
+      expect(pingFalso.mock.calls[0]![0]).toMatchObject({
+        host: "clamav.example.test",
+      });
+    });
+
+    it("restaurar: volta a valer o ambiente", async () => {
+      const r = await post("/v1/sistema/antivirus/restaurar", master)
+        .send({})
+        .expect(200);
+      expect(r.body.origem).toBe("ambiente");
+      expect(await prisma.configuracaoAntivirus.count()).toBe(0);
     });
   });
 

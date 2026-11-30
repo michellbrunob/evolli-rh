@@ -129,13 +129,14 @@ export class AvaliacaoService {
 
   private empresa(
     ctx: PessoasAuditContext,
-    uso: "leitura" | "escrita" | "respostas",
+    _uso: "leitura" | "escrita" | "respostas",
   ): string {
     const papel = ctx.actor.role;
     const ok =
       papel === "rh" ||
       papel === "dp" ||
-      (papel === "master_tecnico" && uso === "leitura");
+      // T221 — o master tem acesso total.
+      papel === "master_tecnico";
     if (!ok || ctx.actor.companyId === null) throw new ForbiddenException();
     return ctx.actor.companyId;
   }
