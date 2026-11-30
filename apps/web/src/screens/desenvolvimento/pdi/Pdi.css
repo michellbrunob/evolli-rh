@@ -2128,6 +2128,14 @@ textarea.pdi-campo {
   display: grid;
   gap: var(--space-sm);
 }
+/* Corpo da categoria: o `hidden` da seta precisa vencer o `display`. */
+.pdi-cat-pagina__corpo {
+  display: grid;
+  gap: var(--space-sm);
+}
+.pdi-cat-pagina__corpo[hidden] {
+  display: none;
+}
 .pdi-cat-pagina__cabeca {
   display: flex;
   align-items: center;

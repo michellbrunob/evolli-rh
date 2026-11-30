@@ -15,6 +15,8 @@ import {
   within,
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { ErroDoPdi, type PdiDetalhe } from "../../../api/pdiClient";
 import {
   COLABORADOR_ID,
@@ -265,6 +267,31 @@ describe("PaginaDoPdi — cabeçalho e plano", () => {
         "Acompanhar a rotina",
       ),
     ).toBeNull();
+  });
+
+  it("plano: a seta da categoria recolhe e abre os pontos de fato", async () => {
+    montar();
+    const ponto2 = await screen.findByRole("article", {
+      name: "Ponto 2: Rotina da área",
+    });
+    const corpo = ponto2.closest(".pdi-cat-pagina__corpo") as HTMLElement;
+    expect(corpo).not.toBeNull();
+    const seta = document.querySelector(
+      `[aria-controls="${corpo.id}"]`,
+    ) as HTMLElement;
+    fireEvent.click(seta);
+    expect(seta).toHaveAttribute("aria-expanded", "false");
+    expect(corpo).toHaveAttribute("hidden");
+    fireEvent.click(seta);
+    expect(corpo).not.toHaveAttribute("hidden");
+    // O corpo não pode herdar `display` que anule o `hidden` no navegador.
+    const css = readFileSync(resolve(__dirname, "Pdi.css"), "utf-8").replace(
+      /\r\n/g,
+      "\n",
+    );
+    expect(css).toMatch(
+      /\.pdi-cat-pagina__corpo\[hidden\]\s*\{\s*display:\s*none;?\s*\}/,
+    );
   });
 
   it("concluir e reabrir pela caixa do entregável", async () => {
