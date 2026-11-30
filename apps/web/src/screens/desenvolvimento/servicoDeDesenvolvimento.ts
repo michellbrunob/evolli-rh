@@ -1,0 +1,61 @@
+/**
+ * T218 — as chamadas do módulo Desenvolvimento (o shell liga o cliente real;
+ * os testes, um falso).
+ */
+import * as lista from "../../api/listaDePdisClient";
+import * as modelos from "../../api/modelosDePdiClient";
+import { listarColaboradores } from "../../api/colaboradoresClient";
+import { listarDepartamentos } from "../../api/organizacaoClient";
+
+export interface OpcaoSimples {
+  readonly id: string;
+  readonly nome: string;
+}
+
+export interface ServicoDeDesenvolvimento {
+  readonly listarPdis: typeof lista.listarPdis;
+  readonly duplicarPdi: typeof lista.duplicarPdi;
+  readonly arquivarPdi: typeof lista.arquivarPdi;
+  readonly excluirPdi: typeof lista.excluirPdi;
+  readonly listarModelos: typeof modelos.listarModelosDePdi;
+  readonly obterModelo: typeof modelos.obterModeloDePdi;
+  readonly criarModelo: typeof modelos.criarModeloDePdi;
+  readonly alterarModelo: typeof modelos.alterarModeloDePdi;
+  readonly arquivarModelo: typeof modelos.arquivarModeloDePdi;
+  readonly duplicarModelo: typeof modelos.duplicarModeloDePdi;
+  /** Departamentos ativos da empresa (filtro da lista). */
+  readonly listarDepartamentos: () => Promise<readonly OpcaoSimples[]>;
+  /** Pessoas com vínculo ativo, pela busca (duplicar para outra pessoa). */
+  readonly buscarAtivos: (busca: string) => Promise<readonly OpcaoSimples[]>;
+}
+
+export const servicoDeDesenvolvimentoDoServidor: ServicoDeDesenvolvimento = {
+  listarPdis: lista.listarPdis,
+  duplicarPdi: lista.duplicarPdi,
+  arquivarPdi: lista.arquivarPdi,
+  excluirPdi: lista.excluirPdi,
+  listarModelos: modelos.listarModelosDePdi,
+  obterModelo: modelos.obterModeloDePdi,
+  criarModelo: modelos.criarModeloDePdi,
+  alterarModelo: modelos.alterarModeloDePdi,
+  arquivarModelo: modelos.arquivarModeloDePdi,
+  duplicarModelo: modelos.duplicarModeloDePdi,
+  listarDepartamentos: async () => {
+    const r = await listarDepartamentos({
+      tamanhoPagina: 100,
+      status: "ativo",
+    });
+    return r.itens
+      .map((d) => ({ id: d.id, nome: d.nome }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  },
+  buscarAtivos: async (busca) => {
+    const r = await listarColaboradores({
+      situacao: "ativo",
+      situacaoVinculo: "ativo",
+      busca,
+      tamanhoPagina: 20,
+    });
+    return r.itens.map((c) => ({ id: c.id, nome: c.nome }));
+  },
+};

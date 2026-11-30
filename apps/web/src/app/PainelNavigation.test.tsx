@@ -175,6 +175,8 @@ describe("o estado declarado bate com o código", () => {
     beneficios: "src/screens/beneficios/BeneficiosModulo.tsx",
     // T216 — Pesquisas (lista, galeria, assistente e resultados).
     pesquisas: "src/screens/pesquisas/PesquisasModulo.tsx",
+    // T218 — Desenvolvimento abre na lista de PDIs.
+    desenvolvimento: "src/screens/desenvolvimento/ListaDePdis.tsx",
     "politicas-ferias":
       "src/screens/pessoas/ferias/politicas/PoliticasFeriasScreen.tsx",
     cadastros: "src/screens/horarios/EstruturaOrganizacionalScreen.tsx",
@@ -544,8 +546,8 @@ describe("módulo, submenu e destino ativo (T159 — evolução visual)", () => 
         "Colaboradores Consulta, ficha e vida funcional",
         "Escala de trabalho Quadro da semana e do mês",
         "Organograma Unidades, cargos e centros de custo",
-        // T209 — subitem em desenvolvimento, ao lado dos funcionais.
-        "Desenvolvimento Em desenvolvimento",
+        // T218 — Desenvolvimento virou destino (era subitem em desenvolvimento).
+        "Desenvolvimento Planos de desenvolvimento individual",
       ]);
       // Nova admissão é sub-página de Colaboradores: abre pela listagem.
       expect(

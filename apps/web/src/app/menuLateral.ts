@@ -154,9 +154,7 @@ export const MENU_LATERAL: readonly SecaoDoMenu[] = [
         grupo: "Gestão de Pessoas",
         rotulo: "Colaboradores",
         papeis: PAPEIS_OPERACAO_DE_PESSOAS,
-        subitensEmDesenvolvimento: [
-          { id: "desenvolvimento", rotulo: "Desenvolvimento" },
-        ],
+        // T218 — Desenvolvimento virou destino do grupo (mapaNavegacao).
       },
       {
         tipo: "em-desenvolvimento",

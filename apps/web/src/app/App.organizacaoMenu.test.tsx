@@ -233,7 +233,7 @@ describe("T211 — árvore do menu", () => {
     ]);
   });
 
-  it("Colaboradores: Colaboradores, Escala de trabalho, Organograma e Desenvolvimento (em desenvolvimento)", () => {
+  it("Colaboradores: Colaboradores, Escala de trabalho, Organograma e Desenvolvimento (T218: disponível)", () => {
     montarMenu("rh");
     expect(submenuDe("Colaboradores")).toEqual([
       "Colaboradores",
@@ -241,11 +241,11 @@ describe("T211 — árvore do menu", () => {
       "Organograma",
       "Desenvolvimento",
     ]);
-    expect(
-      within(navegacao()).getByRole("button", {
-        name: /^Desenvolvimento Em desenvolvimento$/,
-      }),
-    ).toHaveAttribute("aria-disabled", "true");
+    const item = within(navegacao()).getByRole("button", {
+      name: /^Desenvolvimento/,
+    });
+    expect(item).not.toHaveAttribute("aria-disabled");
+    expect(item.textContent).not.toMatch(/Em desenvolvimento/);
   });
 
   it("Escala de trabalho e Organograma abrem os destinos de sempre", () => {

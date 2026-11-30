@@ -58,7 +58,6 @@ const ITENS_EM_DESENVOLVIMENTO = [
 
 /** Subitens indisponíveis: [cabeçalho que os revela, subitem]. */
 const SUBITENS_EM_DESENVOLVIMENTO: ReadonlyArray<readonly [string, string]> = [
-  ["Colaboradores", "Desenvolvimento"],
   ["Recrutamento", "Vagas"],
   ["Recrutamento", "Banco de talentos"],
 ];
@@ -323,7 +322,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     expect(aviso()).toHaveTextContent("Roadmap");
   });
 
-  it("Colaboradores ativo: cabeçalho expandido, subitem Colaboradores atual e Desenvolvimento ao lado", () => {
+  it("Colaboradores ativo: cabeçalho expandido, subitem Colaboradores atual e Desenvolvimento (T218) disponível ao lado", () => {
     render(<App papelDoAtor="rh" destinoInicial="pessoas" />);
     const modulo = cabecalho("Colaboradores");
     const regiao = document.getElementById(
@@ -333,9 +332,12 @@ describe("T209 — menu completo no desktop (expandido)", () => {
       name: /^Colaboradores\s/,
     });
     expect(sub).toHaveAttribute("aria-current", "page");
-    expect(
-      within(regiao).getByRole("button", { name: /^Desenvolvimento/ }),
-    ).toHaveAttribute("aria-disabled", "true");
+    // T218 — Desenvolvimento virou módulo: destino de verdade.
+    const desenvolvimento = within(regiao).getByRole("button", {
+      name: /^Desenvolvimento/,
+    });
+    expect(desenvolvimento).not.toHaveAttribute("aria-disabled");
+    expect(desenvolvimento).not.toHaveAttribute("aria-current");
   });
 
   it("Recrutamento começa fechado (expansão futura) e, aberto, mostra Vagas e Banco de talentos; fecha de novo", () => {
@@ -586,7 +588,8 @@ describe("T209 — contrato do menu completo", () => {
   it("itens em desenvolvimento não têm destino, rota nem cartão: só o aviso", () => {
     const ids = new Set(DESTINOS.map((d) => d.id));
     const entradas = entradasEmDesenvolvimento();
-    expect(entradas.length).toBe(ITENS_EM_DESENVOLVIMENTO.length + 4);
+    // T218 — Desenvolvimento saiu dos subitens em desenvolvimento.
+    expect(entradas.length).toBe(ITENS_EM_DESENVOLVIMENTO.length + 3);
     for (const entrada of entradas) {
       expect(ids.has(entrada.id)).toBe(false);
       expect(rotaDoDestino(entrada.id)).toBeNull();
@@ -611,7 +614,7 @@ describe("T209 — contrato do menu completo", () => {
     const indisponiveis = navegacao().querySelectorAll<HTMLElement>(
       '[aria-disabled="true"]',
     );
-    expect(indisponiveis).toHaveLength(ITENS_EM_DESENVOLVIMENTO.length + 3);
+    expect(indisponiveis).toHaveLength(ITENS_EM_DESENVOLVIMENTO.length + 2);
     for (const botao of indisponiveis) {
       expect(botao.tagName).toBe("BUTTON");
       expect(botao.textContent?.trim()).not.toBe("");
