@@ -173,6 +173,9 @@ describe("textos", () => {
 
   it("iniciais do nome e tamanho do arquivo", () => {
     expect(iniciais("Pessoa teste Desenvolvimento")).toBe("PD");
+    // P3-12: palavras sem letra não viram inicial.
+    expect(iniciais("Teste T209 Alfa Aprendiz 02")).toBe("TA");
+    expect(iniciais("Ana 2")).toBe("A");
     expect(iniciais("Ana")).toBe("A");
     expect(iniciais("  ")).toBe("?");
     expect(textoDoTamanho(512)).toBe("512 B");

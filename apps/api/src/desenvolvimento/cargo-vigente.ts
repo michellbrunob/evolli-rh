@@ -1,7 +1,8 @@
 /**
  * T218 (P2-07) — o cargo da lotação vigente de cada pessoa na empresa: a
  * linha da lista de PDIs, o filtro por cargo e os cabeçalhos do PDI mostram
- * o cargo atual da pessoa (não o cargo-alvo do plano).
+ * o cargo atual da pessoa (não o cargo-alvo do plano). P3-12: sem vínculo
+ * ativo (desligado), o cargo da última lotação.
  */
 import type { Prisma } from "@prisma/client";
 
@@ -22,8 +23,10 @@ export async function cargosVigentes(
     select: {
       colaboradorId: true,
       situacao: true,
+      // A lotação mais recente: a aberta no vínculo ativo; no encerrado, a
+      // última que valeu.
       alocacoes: {
-        where: { vigenteAte: null },
+        orderBy: { vigenteDe: "desc" },
         take: 1,
         select: { cargo: { select: { id: true, nome: true } } },
       },

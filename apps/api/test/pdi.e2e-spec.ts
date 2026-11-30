@@ -1994,6 +1994,14 @@ describe("T218 — PDI (e2e)", () => {
       });
       expect(lido.somenteLeitura).toBe(true);
       expect(lido.acoes).toEqual(["arquivar"]);
+      // P3-12: desligado mostra o cargo da última lotação (não "Sem cargo").
+      expect(lido.cargoAtual).not.toBeNull();
+      const naLista = (
+        await get(`/v1/pdis?busca=${encodeURIComponent(p.nome)}`, rhA).expect(
+          200,
+        )
+      ).body.itens.find((i: { id: string }) => i.id === pdi.id);
+      expect(naLista.cargo).toEqual(lido.cargoAtual);
       expect((await trilha(pdi.id)).map((e) => e.action)).toContain(
         "desenvolvimento_pdi_cancelado",
       );

@@ -1468,3 +1468,81 @@
   flex-wrap: wrap;
   gap: var(--space-xxs);
 }
+
+/* ---- P3-12: nomes e títulos em uma linha; colunas redistribuídas ------ */
+.desenvolvimento__uma-linha {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.desenvolvimento__gestor {
+  max-width: 100%;
+}
+.desenvolvimento__col-pessoa {
+  width: 24%;
+}
+.desenvolvimento__col-pdi {
+  width: 26%;
+}
+.desenvolvimento__col-progresso {
+  width: 11%;
+}
+.desenvolvimento__col-gestor {
+  width: 21%;
+}
+.desenvolvimento__col-status {
+  width: 13%;
+}
+
+/* P3-12: a 375 px cada PDI vira um cartão (sem rolagem lateral). */
+@media (max-width: 40rem) {
+  .desenvolvimento__tabela-caixa {
+    overflow-x: visible;
+  }
+  .desenvolvimento__tabela {
+    min-width: 0;
+  }
+  .desenvolvimento__tabela colgroup,
+  .desenvolvimento__tabela thead {
+    display: none;
+  }
+  .desenvolvimento__tabela,
+  .desenvolvimento__tabela tbody {
+    display: block;
+  }
+  .desenvolvimento__tabela tbody tr {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-xs) var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    border-bottom: 1px solid var(--divisor-cor);
+  }
+  .desenvolvimento__tabela tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .desenvolvimento__tabela tbody td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border-bottom: 0;
+  }
+  .desenvolvimento__tabela tbody td:not(:first-child) {
+    grid-column: 2;
+  }
+  .desenvolvimento__tabela tbody td:nth-child(2) {
+    padding-right: 2.5rem;
+  }
+  .desenvolvimento__tabela tbody td:last-child {
+    position: absolute;
+    top: var(--space-xs);
+    right: var(--space-xs);
+  }
+  .desenvolvimento__tabela td.desenvolvimento__vazio {
+    grid-column: 1 / -1;
+    padding: var(--space-lg) 0;
+  }
+}

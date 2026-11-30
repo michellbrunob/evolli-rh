@@ -144,6 +144,23 @@ describe("lista de PDIs", () => {
     });
   });
 
+  it("P3-12: Limpar tudo sempre no topo do painel; nomes em uma linha; busca curta", async () => {
+    montar();
+    await screen.findByRole("table", { name: "PDIs" });
+    expect(
+      screen.getByRole("searchbox", {
+        name: "Buscar por colaborador, PDI ou gestor",
+      }),
+    ).toHaveAttribute("placeholder", "Buscar pessoa, PDI ou gestor");
+    const nome = screen.getAllByTitle(ITEM_RASCUNHO.colaborador.nome)[0]!;
+    expect(nome).toHaveClass("desenvolvimento__uma-linha");
+    fireEvent.click(screen.getByRole("button", { name: "Filtrar" }));
+    const gaveta = screen.getByRole("dialog", { name: "Filtros" });
+    expect(
+      within(gaveta).getByRole("button", { name: "Limpar tudo" }),
+    ).toBeDisabled();
+  });
+
   it("status no painel: caixas com a cor e a contagem; arquivados à parte (P2-06)", async () => {
     const { servico } = montar();
     await screen.findByRole("table", { name: "PDIs" });

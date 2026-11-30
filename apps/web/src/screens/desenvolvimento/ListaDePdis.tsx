@@ -60,6 +60,7 @@ import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
 import { PaginacaoSimples } from "../pessoas/PaginacaoSimples";
 import { useAvisar } from "../pesquisas/avisos";
 import { JanelaDeCancelar } from "./pdi/JanelasDoPdi";
+import { iniciais } from "./pdi/regrasDoPdi";
 import { NOME_DO_EXCEL_DA_LISTA, planilhaDosPdis } from "./exportarListaDePdis";
 import {
   ROTULO_DO_ESTADO,
@@ -182,14 +183,6 @@ function alternar<T>(lista: readonly T[], valor: T): T[] {
   return lista.includes(valor)
     ? lista.filter((v) => v !== valor)
     : [...lista, valor];
-}
-
-function iniciais(nome: string): string {
-  const partes = nome.trim().split(/\s+/).filter(Boolean);
-  const primeira = partes[0]?.[0] ?? "";
-  const ultima =
-    partes.length > 1 ? (partes[partes.length - 1]?.[0] ?? "") : "";
-  return `${primeira}${ultima}`.toLocaleUpperCase("pt-BR");
 }
 
 /** "Mostrando 21–40 de 45 PDIs" (a faixa da página atual). */
@@ -382,7 +375,7 @@ export function ListaDePdis({
               <input
                 type="search"
                 aria-label="Buscar por colaborador, PDI ou gestor"
-                placeholder="Buscar por colaborador, PDI ou gestor"
+                placeholder="Buscar pessoa, PDI ou gestor"
                 value={busca}
                 onChange={(e) => setBusca(e.target.value)}
               />
@@ -953,10 +946,13 @@ function LinhaDoPdi({
             {iniciais(item.colaborador.nome)}
           </span>
           <span className="desenvolvimento__pessoa-texto">
-            <span className="desenvolvimento__forte">
+            <span
+              className="desenvolvimento__forte desenvolvimento__uma-linha"
+              title={item.colaborador.nome}
+            >
               {item.colaborador.nome}
             </span>
-            <span className="desenvolvimento__suave">
+            <span className="desenvolvimento__suave desenvolvimento__uma-linha">
               {item.cargo?.nome ?? "Sem cargo"}
             </span>
           </span>
@@ -972,8 +968,13 @@ function LinhaDoPdi({
             onAbrir();
           }}
         >
-          <span className="desenvolvimento__forte">{titulo}</span>
-          <span className="desenvolvimento__suave">
+          <span
+            className="desenvolvimento__forte desenvolvimento__uma-linha"
+            title={titulo}
+          >
+            {titulo}
+          </span>
+          <span className="desenvolvimento__suave desenvolvimento__uma-linha">
             {detalhe ||
               (item.mesAtual && item.duracaoMeses
                 ? `mês ${item.mesAtual} de ${item.duracaoMeses}`
@@ -1009,7 +1010,12 @@ function LinhaDoPdi({
             >
               {iniciais(item.gestorResponsavel.nome)}
             </span>
-            {item.gestorResponsavel.nome}
+            <span
+              className="desenvolvimento__uma-linha"
+              title={item.gestorResponsavel.nome}
+            >
+              {item.gestorResponsavel.nome}
+            </span>
           </span>
         ) : (
           <span className="desenvolvimento__suave">Sem gestor</span>
@@ -1230,12 +1236,15 @@ function PainelDeFiltros({
         titulo="Filtros"
         subtitulo={`${plural(total, "PDI", "PDIs")} com estes filtros`}
         onFechar={() => setAberto(false)}
+        // P3-12: "Limpar tudo" sempre no topo (sem filtro, desabilitado).
         acaoDoCabecalho={
-          n > 0 ? (
-            <Button variant="subtle" onClick={() => onMudar(SEM_FILTROS)}>
-              Limpar tudo
-            </Button>
-          ) : undefined
+          <Button
+            variant="subtle"
+            disabled={n === 0}
+            onClick={() => onMudar(SEM_FILTROS)}
+          >
+            Limpar tudo
+          </Button>
         }
         rodape={
           <FormActions>
