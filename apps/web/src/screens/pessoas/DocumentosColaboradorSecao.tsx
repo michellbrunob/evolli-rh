@@ -62,7 +62,7 @@ export const TAMANHO_PAGINA_DOCUMENTOS = 20;
 const SEM_TIPOS: readonly TipoDocumentoApi[] = [];
 
 /** Papéis que registram, corrigem o tipo e solicitam (F-2). */
-const PAPEIS_QUE_OPERAM: readonly string[] = ["rh", "dp"];
+const PAPEIS_QUE_OPERAM: readonly string[] = ["rh", "dp", "master_tecnico"];
 
 const VARIANTE_ESTADO_DOC: Record<EstadoDocumento, StatusVariant> = {
   upload_desabilitado: "info",

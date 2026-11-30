@@ -682,6 +682,10 @@ export const enviarTesteDoOnboarding = (texto: {
   readonly assunto: string | null;
   readonly titulo: string | null;
   readonly mensagem: string | null;
+  /** T221 — no modelo "personalizado", as cores entram no e-mail. */
+  readonly modelo?: string;
+  readonly corPrincipal?: string | null;
+  readonly corFundo?: string | null;
 }) =>
   pedir<{ situacao: string }>(
     "/pesquisas/onboarding/teste-de-email",

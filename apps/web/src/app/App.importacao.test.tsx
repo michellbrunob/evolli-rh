@@ -103,13 +103,13 @@ describe("T209 (Bloco C) — rota da importação", () => {
     const destino = DESTINOS.find((d) => d.id === "importar-colaboradores");
     expect(destino).toMatchObject({
       agrupadoEm: "pessoas",
-      papeis: ["rh", "dp"],
+      papeis: ["rh", "dp", "master_tecnico"],
     });
     expect(rotaDoDestino("importar-colaboradores")).toBe(ROTA);
     expect(destinoAposTrocaDeEmpresa("importar-colaboradores")).toBe("pessoas");
   });
 
-  it.each(["rh", "dp"] as const)(
+  it.each(["rh", "dp", "master_tecnico"] as const)(
     "%s: a URL abre a página, com Colaboradores marcado na barra",
     async (papel) => {
       window.history.replaceState(null, "", `/${ROTA}`);
@@ -127,7 +127,7 @@ describe("T209 (Bloco C) — rota da importação", () => {
     },
   );
 
-  it.each(["master_tecnico", "gestor", "colaborador"] as const)(
+  it.each(["gestor", "colaborador"] as const)(
     "%s: a URL não monta a página nem envia nada",
     async (papel) => {
       window.history.replaceState(null, "", `/${ROTA}`);

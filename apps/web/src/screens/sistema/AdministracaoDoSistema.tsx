@@ -1,8 +1,12 @@
 /**
  * T221 — Administração do Sistema, só do `master_tecnico` (o menu e a rota
- * somem para os demais; o servidor recusa com 403 todas as rotas). Mesma
- * moldura de Configurações e Segurança: título do módulo (`h1`), navegação
- * interna e o painel da seção.
+ * somem para os demais; o servidor recusa com 403 todas as rotas).
+ *
+ * Padrão de página longa de configuração (docs/DESIGN-SYSTEM-EVOLLI.md):
+ * `PaginaComSecoes` (menu de seções), linhas de formulário (rótulo e ajuda à
+ * esquerda, campo à direita), rodapé fixo com o estado, Cancelar e Salvar, e
+ * a guarda de edição não salva (`useEdicaoEmAndamento`). Cada seção tem a
+ * própria rota (`#/sistema/<secao>`), que abre a página já nela.
  *
  * Seções: Integrações (todas "Em desenvolvimento"), E-mail (configuração,
  * estado e envio de teste), Armazenamento e Operação (estado pelos NOMES das
@@ -15,6 +19,7 @@ import type { ReactNode } from "react";
 import {
   servicoDoSistemaDoServidor,
   type AndamentoDoTeste,
+  type Antivirus,
   type Armazenamento,
   type ContaInterna,
   type EstadoDoEmail,
@@ -26,36 +31,49 @@ import {
   type VariavelDeAmbiente,
 } from "../../api/sistemaClient";
 import { ApiError } from "../../api/colaboradoresClient";
-import { Button, PageHeader, StatusBadge } from "../../components";
+import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
+import { Button, FormActions, PageHeader, StatusBadge } from "../../components";
+import { Dialog } from "../../ui";
 import type { StatusVariant } from "../../components";
+import {
+  PaginaComSecoes,
+  type SecaoDaPagina,
+} from "../../components/PaginaComSecoes";
 import { plural } from "../../format/plural";
 import { formatarInstante } from "../../format/data";
 import {
+  IconeAviso,
+  IconeCadeado,
   IconeConta,
   IconeEmail,
+  IconeEnviar,
   IconeEstrutura,
   IconeLink,
   IconeStatus,
 } from "../../ui/icones";
 import "../configuracoes/MeuPerfilScreen.css";
-import "../configuracoes/NavegacaoConfiguracoes.css";
-import "../seguranca/PaginaDeSeguranca.css";
+import "./AdministracaoDoSistema.css";
 
 export const ADMINISTRACAO_TITULO_ID = "administracao-sistema-titulo";
 
 export type SecaoDaAdministracao =
-  "integracoes" | "email" | "armazenamento" | "operacao" | "contas-internas";
+  | "integracoes"
+  | "email"
+  | "armazenamento"
+  | "antivirus"
+  | "operacao"
+  | "contas-internas";
 
-const SECOES: readonly {
-  id: SecaoDaAdministracao;
-  rotulo: string;
-  icone: ReactNode;
-}[] = [
-  { id: "integracoes", rotulo: "Integrações", icone: <IconeLink /> },
-  { id: "email", rotulo: "E-mail", icone: <IconeEmail /> },
-  { id: "armazenamento", rotulo: "Armazenamento", icone: <IconeEstrutura /> },
-  { id: "operacao", rotulo: "Operação", icone: <IconeStatus /> },
-  { id: "contas-internas", rotulo: "Contas internas", icone: <IconeConta /> },
+const PREFIXO = "sistema";
+
+const SECOES: readonly SecaoDaPagina[] = [
+  { id: "integracoes", rotulo: "Integrações", Icone: IconeLink },
+  { id: "email", rotulo: "E-mail", Icone: IconeEmail },
+  { id: "teste", rotulo: "Teste de e-mail", Icone: IconeEnviar },
+  { id: "armazenamento", rotulo: "Armazenamento", Icone: IconeEstrutura },
+  { id: "antivirus", rotulo: "Antivírus", Icone: IconeCadeado },
+  { id: "operacao", rotulo: "Operação", Icone: IconeStatus },
+  { id: "contas-internas", rotulo: "Contas internas", Icone: IconeConta },
 ];
 
 export function rotaDaSecao(s: SecaoDaAdministracao): string {
@@ -74,6 +92,7 @@ const ROTULO_DO_SERVICO: Record<EstadoDoServico, [string, StatusVariant]> = {
   nao_configurado: ["Não configurado", "warning"],
   memoria: ["Em memória (só teste)", "warning"],
   falso: ["Simulado (só teste)", "warning"],
+  desabilitado: ["Desligado", "danger"],
 };
 
 function Estado({ valor }: { readonly valor: EstadoDoServico }) {
@@ -81,6 +100,7 @@ function Estado({ valor }: { readonly valor: EstadoDoServico }) {
   return <StatusBadge variant={tom}>{rotulo}</StatusBadge>;
 }
 
+/** Linha de leitura: rótulo à esquerda, valor à direita. */
 function Linha({
   rotulo,
   children,
@@ -92,6 +112,35 @@ function Linha({
     <div className="configuracoes__linha configuracoes__dado">
       <dt>{rotulo}</dt>
       <dd>{children}</dd>
+    </div>
+  );
+}
+
+/** Linha de formulário: rótulo e ajuda à esquerda, campo à direita. */
+function Campo({
+  id,
+  rotulo,
+  ajuda,
+  children,
+}: {
+  readonly id: string;
+  readonly rotulo: string;
+  readonly ajuda?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className="configuracoes__linha configuracoes__linha--campo evolli-field">
+      <div className="configuracoes__rotulo">
+        <label className="configuracoes__rotulo-texto" htmlFor={id}>
+          {rotulo}
+        </label>
+        {ajuda ? (
+          <p className="configuracoes__ajuda" id={`${id}-ajuda`}>
+            {ajuda}
+          </p>
+        ) : null}
+      </div>
+      <div className="configuracoes__valor">{children}</div>
     </div>
   );
 }
@@ -131,6 +180,14 @@ function Falha({
   );
 }
 
+function Carregando() {
+  return (
+    <p className="configuracoes__ajuda" role="status">
+      Carregando…
+    </p>
+  );
+}
+
 /** Carrega uma leitura da seção, com estado de carregando e de falha. */
 function useLeitura<T>(ler: () => Promise<T>) {
   const [valor, setValor] = useState<T | null>(null);
@@ -145,65 +202,39 @@ function useLeitura<T>(ler: () => Promise<T>) {
   return { valor, setValor, falhou, carregar };
 }
 
-function Painel({
+/** Uma seção da página: título focável (o menu leva o foco a ele). */
+function Secao({
+  id,
   titulo,
   texto,
   children,
 }: {
+  readonly id: string;
   readonly titulo: string;
   readonly texto: string;
   readonly children: ReactNode;
 }) {
-  const id = useId();
   return (
-    <section className="configuracoes__painel" aria-labelledby={id}>
-      <h2 className="configuracoes__titulo" id={id}>
+    <section
+      id={`${PREFIXO}-${id}`}
+      className="configuracoes__secao"
+      aria-labelledby={`${PREFIXO}-${id}-titulo`}
+    >
+      <h2
+        id={`${PREFIXO}-${id}-titulo`}
+        className="configuracoes__titulo"
+        tabIndex={-1}
+      >
         {titulo}
       </h2>
-      <p className="configuracoes__texto">{texto}</p>
+      <p className="configuracoes__secao-texto">{texto}</p>
       {children}
     </section>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Integrações
-
-function SecaoIntegracoes({ servico }: { readonly servico: ServicoDoSistema }) {
-  const ler = useCallback(() => servico.integracoes(), [servico]);
-  const { valor, falhou, carregar } = useLeitura<readonly Integracao[]>(ler);
-  return (
-    <Painel
-      titulo="Integrações"
-      texto="Conexões com outros sistemas. Cada integração aparece aqui quando estiver pronta."
-    >
-      {falhou ? (
-        <Falha
-          texto="Não foi possível carregar as integrações."
-          onTentar={carregar}
-        />
-      ) : valor === null ? (
-        <p className="configuracoes__ajuda" role="status">
-          Carregando…
-        </p>
-      ) : (
-        <dl className="configuracoes__dados">
-          {valor.map((i) => (
-            <Linha key={i.id} rotulo={`${i.nome} · ${i.descricao}`}>
-              <StatusBadge variant="neutral">Em desenvolvimento</StatusBadge>
-            </Linha>
-          ))}
-          <Linha rotulo="Outras APIs">
-            <StatusBadge variant="neutral">Em desenvolvimento</StatusBadge>
-          </Linha>
-        </dl>
-      )}
-    </Painel>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// E-mail
+// E-mail: o formulário (o estado fica na página, para o rodapé fixo)
 
 interface FormularioDoEmail {
   host: string;
@@ -260,89 +291,35 @@ const SITUACAO_DO_TESTE: Record<AndamentoDoTeste["situacao"], string> = {
   expirado: "Não foi enviado a tempo.",
 };
 
-function Campo({
-  id,
-  rotulo,
-  ajuda,
-  children,
-}: {
-  readonly id: string;
-  readonly rotulo: string;
-  readonly ajuda?: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <div className="configuracoes__linha configuracoes__linha--campo evolli-field">
-      <div className="configuracoes__rotulo">
-        <label className="configuracoes__rotulo-texto" htmlFor={id}>
-          {rotulo}
-        </label>
-        {ajuda ? (
-          <p className="configuracoes__ajuda" id={`${id}-ajuda`}>
-            {ajuda}
-          </p>
-        ) : null}
-      </div>
-      <div className="configuracoes__valor">{children}</div>
-    </div>
-  );
-}
-
-function SecaoEmail({ servico }: { readonly servico: ServicoDoSistema }) {
-  const base = useId();
+function useFormularioDoEmail(servico: ServicoDoSistema) {
   const ler = useCallback(() => servico.email(), [servico]);
-  const {
-    valor: estado,
-    setValor,
-    falhou,
-    carregar,
-  } = useLeitura<EstadoDoEmail>(ler);
+  const leitura = useLeitura<EstadoDoEmail>(ler);
+  const { valor: estado, setValor } = leitura;
   const [form, setForm] = useState<FormularioDoEmail | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [anuncio, setAnuncio] = useState("");
-  const [destinatario, setDestinatario] = useState("");
-  const [teste, setTeste] = useState<AndamentoDoTeste | null>(null);
-  const [testando, setTestando] = useState(false);
-  const [erroDoTeste, setErroDoTeste] = useState<string | null>(null);
-  const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [anuncio, setAnuncio] = useState<string | null>(null);
 
   useEffect(() => {
     if (estado && form === null) setForm(formularioDe(estado));
   }, [estado, form]);
-  useEffect(
-    () => () => {
-      if (espera.current) clearTimeout(espera.current);
-    },
-    [],
-  );
 
-  if (falhou) {
-    return (
-      <Painel titulo="E-mail" texto="Envio de e-mails do sistema (SMTP).">
-        <Falha
-          texto="Não foi possível carregar o e-mail."
-          onTentar={carregar}
-        />
-      </Painel>
-    );
-  }
-  if (!estado || !form) {
-    return (
-      <Painel titulo="E-mail" texto="Envio de e-mails do sistema (SMTP).">
-        <p className="configuracoes__ajuda" role="status">
-          Carregando…
-        </p>
-      </Painel>
-    );
-  }
+  const original = estado ? formularioDe(estado) : null;
+  const alterado =
+    form !== null &&
+    original !== null &&
+    JSON.stringify(original) !== JSON.stringify(form);
 
-  const original = formularioDe(estado);
-  const alterado = JSON.stringify(original) !== JSON.stringify(form);
   const mudar = (x: Partial<FormularioDoEmail>) => {
-    setForm({ ...form, ...x });
+    setForm((f) => (f ? { ...f, ...x } : f));
     setErro(null);
-    setAnuncio("");
+    setAnuncio(null);
+  };
+
+  const cancelar = () => {
+    if (original) setForm(original);
+    setErro(null);
+    setAnuncio(null);
   };
 
   async function salvar() {
@@ -389,108 +366,79 @@ function SecaoEmail({ servico }: { readonly servico: ServicoDoSistema }) {
     }
   }
 
-  function acompanhar(id: string, vezes: number) {
-    espera.current = setTimeout(() => {
-      servico
-        .andamentoDoTeste(id)
-        .then((a) => {
-          setTeste(a);
-          if (
-            (a.situacao === "pendente" || a.situacao === "enviando") &&
-            vezes > 1
-          ) {
-            acompanhar(id, vezes - 1);
-          } else {
-            void servico
-              .email()
-              .then(setValor)
-              .catch(() => undefined);
-          }
-        })
-        .catch(() => undefined);
-    }, 2000);
-  }
+  return {
+    ...leitura,
+    form,
+    mudar,
+    alterado,
+    salvando,
+    erro,
+    anuncio,
+    salvar,
+    cancelar,
+  };
+}
 
-  async function testar() {
-    setTestando(true);
-    setErroDoTeste(null);
-    setTeste(null);
-    try {
-      const a = await servico.testarEmail(destinatario.trim());
-      setTeste(a);
-      acompanhar(a.id, 15);
-    } catch (e) {
-      setErroDoTeste(
-        e instanceof ApiError && e.erros?.length
-          ? "Confira o destinatário."
-          : "Não foi possível enviar o teste. Tente de novo.",
-      );
-    } finally {
-      setTestando(false);
-    }
-  }
+type FormularioEmUso = ReturnType<typeof useFormularioDoEmail>;
 
+function SecaoEmail({ f }: { readonly f: FormularioEmUso }) {
+  const base = useId();
   const id = (s: string) => `${base}-${s}`;
-  const origem =
-    estado.origem === "tela"
-      ? "Configuração desta tela"
-      : estado.origem === "ambiente"
-        ? "Variáveis de ambiente do servidor"
-        : "Nenhuma";
-
-  return (
-    <Painel
-      titulo="E-mail"
-      texto="Envio de e-mails do sistema (SMTP). A configuração desta tela vale sobre as variáveis de ambiente do servidor."
-    >
-      <div className="configuracoes__formulario">
-        <section
-          className="configuracoes__secao"
-          aria-labelledby={id("estado")}
-        >
-          <h3 className="configuracoes__secao-titulo" id={id("estado")}>
-            Estado
-          </h3>
-          <dl className="configuracoes__dados">
-            <Linha rotulo="Envio">
-              <StatusBadge variant={estado.configurado ? "success" : "warning"}>
-                {estado.configurado ? "Configurado" : "Não configurado"}
-              </StatusBadge>
-              {!estado.configurado && estado.faltas.length > 0 ? (
-                <p className="configuracoes__ajuda">
-                  {`Falta: ${estado.faltas.map((f) => ROTULO_DO_CAMPO[f] ?? f).join(", ")}. Enquanto isso, os e-mails ficam pendentes.`}
-                </p>
-              ) : null}
-            </Linha>
-            <Linha rotulo="Origem">{origem}</Linha>
-            <Linha rotulo="Modo de teste">
-              {estado.modoTeste
-                ? "Ligado: só a lista permitida recebe."
-                : "Desligado (produção)."}
-            </Linha>
-            <Linha rotulo="Uso nas últimas 24 horas">
-              {`${estado.usados24h} de ${plural(estado.limite24h, "e-mail", "e-mails")}`}
-            </Linha>
-            <Linha rotulo="Na fila">
-              {plural(estado.pendentes, "e-mail pendente", "e-mails pendentes")}
-            </Linha>
-            <Linha rotulo="Nas últimas 24 horas">
-              {`${plural(estado.falhas24h, "falha", "falhas")} · ${plural(estado.bloqueados24h, "bloqueado", "bloqueados")} pelo modo de teste`}
-            </Linha>
-          </dl>
-        </section>
-
+  const { valor: estado, form } = f;
+  let corpo: ReactNode;
+  if (f.falhou) {
+    corpo = (
+      <Falha
+        texto="Não foi possível carregar o e-mail."
+        onTentar={f.carregar}
+      />
+    );
+  } else if (!estado || !form) {
+    corpo = <Carregando />;
+  } else {
+    const origem =
+      estado.origem === "tela"
+        ? "Configuração desta tela"
+        : estado.origem === "ambiente"
+          ? "Variáveis de ambiente do servidor"
+          : "Nenhuma";
+    corpo = (
+      <>
+        <dl className="configuracoes__dados">
+          <Linha rotulo="Envio">
+            <StatusBadge variant={estado.configurado ? "success" : "warning"}>
+              {estado.configurado ? "Configurado" : "Não configurado"}
+            </StatusBadge>
+            {!estado.configurado && estado.faltas.length > 0 ? (
+              <p className="configuracoes__ajuda">
+                {`Falta: ${estado.faltas.map((x) => ROTULO_DO_CAMPO[x] ?? x).join(", ")}. Enquanto isso, os e-mails ficam pendentes.`}
+              </p>
+            ) : null}
+          </Linha>
+          <Linha rotulo="Origem">{origem}</Linha>
+          <Linha rotulo="Modo de teste">
+            {estado.modoTeste
+              ? "Ligado: só a lista permitida recebe."
+              : "Desligado (produção)."}
+          </Linha>
+          <Linha rotulo="Uso nas últimas 24 horas">
+            {`${estado.usados24h} de ${plural(estado.limite24h, "e-mail", "e-mails")}`}
+          </Linha>
+          <Linha rotulo="Na fila">
+            {plural(estado.pendentes, "e-mail pendente", "e-mails pendentes")}
+          </Linha>
+          <Linha rotulo="Nas últimas 24 horas">
+            {`${plural(estado.falhas24h, "falha", "falhas")} · ${plural(estado.bloqueados24h, "bloqueado", "bloqueados")} pelo modo de teste`}
+          </Linha>
+        </dl>
         <form
-          className="configuracoes__secao"
-          aria-labelledby={id("servidor")}
+          className="configuracoes__formulario"
+          aria-label="Servidor de e-mail"
           onSubmit={(e) => {
             e.preventDefault();
-            void salvar();
+            if (f.alterado) void f.salvar();
           }}
         >
-          <h3 className="configuracoes__secao-titulo" id={id("servidor")}>
-            Servidor de e-mail
-          </h3>
           <Campo
             id={id("host")}
             rotulo="Servidor"
@@ -501,7 +449,7 @@ function SecaoEmail({ servico }: { readonly servico: ServicoDoSistema }) {
               value={form.host}
               maxLength={255}
               autoComplete="off"
-              onChange={(e) => mudar({ host: e.target.value })}
+              onChange={(e) => f.mudar({ host: e.target.value })}
             />
           </Campo>
           <Campo id={id("porta")} rotulo="Porta">
@@ -511,7 +459,7 @@ function SecaoEmail({ servico }: { readonly servico: ServicoDoSistema }) {
               value={form.porta}
               maxLength={5}
               onChange={(e) =>
-                mudar({ porta: e.target.value.replace(/\D/g, "") })
+                f.mudar({ porta: e.target.value.replace(/\D/g, "") })
               }
             />
           </Campo>
@@ -524,7 +472,7 @@ function SecaoEmail({ servico }: { readonly servico: ServicoDoSistema }) {
               id={id("seguranca")}
               value={form.seguranca}
               onChange={(e) =>
-                mudar({ seguranca: e.target.value as SegurancaSmtp })
+                f.mudar({ seguranca: e.target.value as SegurancaSmtp })
               }
             >
               <option value="ssl">SSL/TLS</option>
@@ -538,7 +486,7 @@ function SecaoEmail({ servico }: { readonly servico: ServicoDoSistema }) {
               value={form.usuario}
               maxLength={255}
               autoComplete="off"
-              onChange={(e) => mudar({ usuario: e.target.value })}
+              onChange={(e) => f.mudar({ usuario: e.target.value })}
             />
           </Campo>
           <Campo
@@ -560,7 +508,7 @@ function SecaoEmail({ servico }: { readonly servico: ServicoDoSistema }) {
               maxLength={512}
               disabled={!estado.chaveDeSegredos || form.removerSenha}
               aria-describedby={`${id("senha")}-ajuda`}
-              onChange={(e) => mudar({ senha: e.target.value })}
+              onChange={(e) => f.mudar({ senha: e.target.value })}
             />
             {estado.tela?.senhaDefinida ? (
               <label className="configuracoes__ajuda">
@@ -568,7 +516,7 @@ function SecaoEmail({ servico }: { readonly servico: ServicoDoSistema }) {
                   type="checkbox"
                   checked={form.removerSenha}
                   onChange={(e) =>
-                    mudar({ removerSenha: e.target.checked, senha: "" })
+                    f.mudar({ removerSenha: e.target.checked, senha: "" })
                   }
                 />{" "}
                 Remover a senha gravada
@@ -580,7 +528,7 @@ function SecaoEmail({ servico }: { readonly servico: ServicoDoSistema }) {
               id={id("remetente-nome")}
               value={form.remetenteNome}
               maxLength={120}
-              onChange={(e) => mudar({ remetenteNome: e.target.value })}
+              onChange={(e) => f.mudar({ remetenteNome: e.target.value })}
             />
           </Campo>
           <Campo id={id("remetente")} rotulo="Endereço do remetente">
@@ -589,7 +537,7 @@ function SecaoEmail({ servico }: { readonly servico: ServicoDoSistema }) {
               type="email"
               value={form.remetenteEndereco}
               maxLength={320}
-              onChange={(e) => mudar({ remetenteEndereco: e.target.value })}
+              onChange={(e) => f.mudar({ remetenteEndereco: e.target.value })}
             />
           </Campo>
           <Campo
@@ -602,7 +550,7 @@ function SecaoEmail({ servico }: { readonly servico: ServicoDoSistema }) {
               type="url"
               value={form.urlDoSistema}
               maxLength={255}
-              onChange={(e) => mudar({ urlDoSistema: e.target.value })}
+              onChange={(e) => f.mudar({ urlDoSistema: e.target.value })}
             />
           </Campo>
           <Campo
@@ -614,7 +562,7 @@ function SecaoEmail({ servico }: { readonly servico: ServicoDoSistema }) {
               id={id("destinos")}
               rows={4}
               value={form.destinos}
-              onChange={(e) => mudar({ destinos: e.target.value })}
+              onChange={(e) => f.mudar({ destinos: e.target.value })}
             />
           </Campo>
           <Campo
@@ -628,138 +576,748 @@ function SecaoEmail({ servico }: { readonly servico: ServicoDoSistema }) {
               value={form.limite24h}
               maxLength={5}
               onChange={(e) =>
-                mudar({ limite24h: e.target.value.replace(/\D/g, "") })
+                f.mudar({ limite24h: e.target.value.replace(/\D/g, "") })
               }
             />
           </Campo>
-          {erro ? (
-            <p className="configuracoes__falha" role="alert">
-              {erro}
-            </p>
-          ) : null}
-          <p className="configuracoes__anuncio" role="status">
-            {anuncio}
-          </p>
-          {alterado ? (
-            <div className="configuracoes__rodape">
-              <p className="configuracoes__rodape-texto">
-                Alterações não salvas.
-              </p>
-              <div className="configuracoes__rodape-acoes">
-                <Button
-                  type="button"
-                  variant="subtle"
-                  disabled={salvando}
-                  onClick={() => setForm(original)}
-                >
-                  Descartar
-                </Button>
-                <Button type="submit" variant="primary" disabled={salvando}>
-                  {salvando ? "Salvando…" : "Salvar"}
-                </Button>
-              </div>
-            </div>
-          ) : null}
         </form>
+        <h3 className="configuracoes__secao-titulo">Variáveis de ambiente</h3>
+        <p className="configuracoes__secao-texto">
+          Só se cada uma existe no servidor — nunca o valor.
+        </p>
+        <Variaveis lista={estado.ambiente} />
+      </>
+    );
+  }
+  return (
+    <Secao
+      id="email"
+      titulo="E-mail"
+      texto="Envio de e-mails do sistema (SMTP). A configuração desta tela vale sobre as variáveis de ambiente do servidor."
+    >
+      {corpo}
+    </Secao>
+  );
+}
 
-        <section className="configuracoes__secao" aria-labelledby={id("teste")}>
-          <h3 className="configuracoes__secao-titulo" id={id("teste")}>
-            Enviar e-mail de teste
-          </h3>
-          <Campo
-            id={id("destinatario")}
-            rotulo="Destinatário"
-            ajuda="Vazio: o e-mail da sua conta."
-          >
-            <input
-              id={id("destinatario")}
-              type="email"
-              value={destinatario}
-              maxLength={320}
-              onChange={(e) => setDestinatario(e.target.value)}
-            />
-          </Campo>
-          <div className="configuracoes__rodape-acoes">
-            <Button
-              variant="secondary"
-              disabled={!estado.configurado || alterado || testando}
-              aria-describedby={id("teste-motivo")}
-              onClick={() => void testar()}
-            >
-              {testando ? "Enviando…" : "Enviar e-mail de teste"}
-            </Button>
-          </div>
-          <p className="configuracoes__ajuda" id={id("teste-motivo")}>
-            {!estado.configurado
-              ? "Disponível quando o e-mail estiver configurado."
-              : alterado
-                ? "Salve as alterações antes de testar."
-                : "O teste entra na fila com prioridade e conta no limite de 24 horas."}
-          </p>
-          {erroDoTeste ? (
-            <p className="configuracoes__falha" role="alert">
-              {erroDoTeste}
-            </p>
-          ) : null}
-          <p className="configuracoes__anuncio" role="status">
-            {teste
-              ? `${SITUACAO_DO_TESTE[teste.situacao]}${teste.ultimoErro ? ` Código: ${teste.ultimoErro}.` : ""}`
-              : ""}
-          </p>
-        </section>
+function SecaoTeste({
+  f,
+  servico,
+}: {
+  readonly f: FormularioEmUso;
+  readonly servico: ServicoDoSistema;
+}) {
+  const base = useId();
+  const [destinatario, setDestinatario] = useState("");
+  const [teste, setTeste] = useState<AndamentoDoTeste | null>(null);
+  const [testando, setTestando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const espera = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (espera.current) clearTimeout(espera.current);
+    },
+    [],
+  );
+  const configurado = f.valor?.configurado ?? false;
 
-        <section
-          className="configuracoes__secao"
-          aria-labelledby={id("ambiente")}
+  function acompanhar(id: string, vezes: number) {
+    espera.current = setTimeout(() => {
+      servico
+        .andamentoDoTeste(id)
+        .then((a) => {
+          setTeste(a);
+          if (
+            (a.situacao === "pendente" || a.situacao === "enviando") &&
+            vezes > 1
+          ) {
+            acompanhar(id, vezes - 1);
+          } else {
+            f.carregar();
+          }
+        })
+        .catch(() => undefined);
+    }, 2000);
+  }
+
+  async function testar() {
+    setTestando(true);
+    setErro(null);
+    setTeste(null);
+    try {
+      const a = await servico.testarEmail(destinatario.trim());
+      setTeste(a);
+      acompanhar(a.id, 15);
+    } catch (e) {
+      setErro(
+        e instanceof ApiError && e.erros?.length
+          ? "Confira o destinatário."
+          : "Não foi possível enviar o teste. Tente de novo.",
+      );
+    } finally {
+      setTestando(false);
+    }
+  }
+
+  return (
+    <Secao
+      id="teste"
+      titulo="Teste de e-mail"
+      texto="Manda um e-mail de teste pela fila, com prioridade. Ele conta no limite de 24 horas."
+    >
+      <Campo
+        id={`${base}-destinatario`}
+        rotulo="Destinatário"
+        ajuda="Vazio: o e-mail da sua conta."
+      >
+        <input
+          id={`${base}-destinatario`}
+          type="email"
+          value={destinatario}
+          maxLength={320}
+          onChange={(e) => setDestinatario(e.target.value)}
+        />
+      </Campo>
+      <div className="configuracoes__rodape-acoes">
+        <Button
+          variant="secondary"
+          disabled={!configurado || f.alterado || testando}
+          aria-describedby={`${base}-motivo`}
+          onClick={() => void testar()}
         >
-          <h3 className="configuracoes__secao-titulo" id={id("ambiente")}>
-            Variáveis de ambiente
-          </h3>
-          <p className="configuracoes__secao-texto">
-            Só se cada uma existe no servidor — nunca o valor.
-          </p>
-          <Variaveis lista={estado.ambiente} />
-        </section>
+          {testando ? "Enviando…" : "Enviar e-mail de teste"}
+        </Button>
       </div>
-    </Painel>
+      <p className="configuracoes__ajuda" id={`${base}-motivo`}>
+        {!configurado
+          ? "Disponível quando o e-mail estiver configurado."
+          : f.alterado
+            ? "Salve as alterações antes de testar."
+            : "Pronto para testar."}
+      </p>
+      {erro ? (
+        <p className="configuracoes__falha" role="alert">
+          {erro}
+        </p>
+      ) : null}
+      <p className="configuracoes__anuncio" role="status">
+        {teste
+          ? `${SITUACAO_DO_TESTE[teste.situacao]}${teste.ultimoErro ? ` Código: ${teste.ultimoErro}.` : ""}`
+          : ""}
+      </p>
+    </Secao>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Armazenamento, Operação e Contas internas
+// Integrações, Armazenamento, Operação e Contas internas (só leitura)
 
-function SecaoArmazenamento({
-  servico,
-}: {
-  readonly servico: ServicoDoSistema;
-}) {
-  const ler = useCallback(() => servico.armazenamento(), [servico]);
-  const { valor, falhou, carregar } = useLeitura<Armazenamento>(ler);
+function SecaoIntegracoes({ servico }: { readonly servico: ServicoDoSistema }) {
+  const ler = useCallback(() => servico.integracoes(), [servico]);
+  const { valor, falhou, carregar } = useLeitura<readonly Integracao[]>(ler);
   return (
-    <Painel
-      titulo="Armazenamento"
-      texto="Onde ficam os arquivos (documentos, fotos e anexos): o R2 privado. Só se cada variável existe — nunca o valor."
+    <Secao
+      id="integracoes"
+      titulo="Integrações"
+      texto="Conexões com outros sistemas. Cada integração aparece aqui quando estiver pronta."
     >
       {falhou ? (
         <Falha
-          texto="Não foi possível carregar o armazenamento."
+          texto="Não foi possível carregar as integrações."
           onTentar={carregar}
         />
-      ) : !valor ? (
-        <p className="configuracoes__ajuda" role="status">
-          Carregando…
-        </p>
+      ) : valor === null ? (
+        <Carregando />
       ) : (
-        <>
-          <dl className="configuracoes__dados">
-            <Linha rotulo="Estado">
-              <Estado valor={valor.estado} />
+        <dl className="configuracoes__dados">
+          {valor.map((i) => (
+            <Linha key={i.id} rotulo={`${i.nome} · ${i.descricao}`}>
+              <StatusBadge variant="neutral">Em desenvolvimento</StatusBadge>
             </Linha>
-          </dl>
-          <Variaveis lista={valor.variaveis} />
-        </>
+          ))}
+          <Linha rotulo="Outras APIs">
+            <StatusBadge variant="neutral">Em desenvolvimento</StatusBadge>
+          </Linha>
+        </dl>
       )}
-    </Painel>
+    </Secao>
+  );
+}
+
+interface FormularioDoArmazenamento {
+  endpoint: string;
+  regiao: string;
+  bucket: string;
+  chaveDeAcesso: string;
+  segredo: string;
+  removerSegredo: boolean;
+}
+
+function formularioDoArmazenamento(
+  a: Armazenamento,
+): FormularioDoArmazenamento {
+  const t = a.tela;
+  return {
+    endpoint: t?.endpoint ?? "",
+    regiao: t?.regiao ?? "",
+    bucket: t?.bucket ?? "",
+    chaveDeAcesso: t?.chaveDeAcesso ?? "",
+    segredo: "",
+    removerSegredo: false,
+  };
+}
+
+const ROTULO_DO_CAMPO_DO_ARMAZENAMENTO: Record<string, string> = {
+  endpoint: "Endpoint",
+  regiao: "Região",
+  bucket: "Bucket",
+  chaveDeAcesso: "ID da chave de acesso",
+  segredo: "Chave secreta",
+};
+
+function useFormularioDoArmazenamento(servico: ServicoDoSistema) {
+  const ler = useCallback(() => servico.armazenamento(), [servico]);
+  const leitura = useLeitura<Armazenamento>(ler);
+  const { valor: estado, setValor } = leitura;
+  const [form, setForm] = useState<FormularioDoArmazenamento | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (estado && form === null) setForm(formularioDoArmazenamento(estado));
+  }, [estado, form]);
+
+  const original = estado ? formularioDoArmazenamento(estado) : null;
+  const alterado =
+    form !== null &&
+    original !== null &&
+    JSON.stringify(original) !== JSON.stringify(form);
+
+  const mudar = (x: Partial<FormularioDoArmazenamento>) => {
+    setForm((f) => (f ? { ...f, ...x } : f));
+    setErro(null);
+  };
+  const cancelar = () => {
+    if (original) setForm(original);
+    setErro(null);
+  };
+
+  /** `true` se salvou (ou não havia o que salvar). */
+  async function salvar(): Promise<boolean> {
+    if (!form || !alterado) return true;
+    setSalvando(true);
+    setErro(null);
+    try {
+      const novo = await servico.salvarArmazenamento({
+        endpoint: form.endpoint.trim(),
+        regiao: form.regiao.trim(),
+        bucket: form.bucket.trim(),
+        chaveDeAcesso: form.chaveDeAcesso.trim(),
+        segredo: form.segredo,
+        removerSegredo: form.removerSegredo,
+      });
+      setValor(novo);
+      setForm(formularioDoArmazenamento(novo));
+      return true;
+    } catch (e) {
+      if (e instanceof ApiError && e.codigo === "chave_de_segredos_ausente") {
+        setErro(
+          "A chave secreta não foi gravada: falta a chave EVOLLI_CHAVE_SEGREDOS no servidor.",
+        );
+      } else if (e instanceof ApiError && e.erros?.length) {
+        const nomes = [
+          ...new Set(
+            e.erros.map(
+              (x) => ROTULO_DO_CAMPO_DO_ARMAZENAMENTO[x.campo] ?? x.campo,
+            ),
+          ),
+        ];
+        setErro(`Confira no armazenamento: ${nomes.join(", ")}.`);
+      } else {
+        setErro("Não foi possível salvar o armazenamento. Tente de novo.");
+      }
+      return false;
+    } finally {
+      setSalvando(false);
+      // A chave secreta digitada nunca fica no estado depois da tentativa.
+      setForm((f) => (f ? { ...f, segredo: "" } : f));
+    }
+  }
+
+  return {
+    ...leitura,
+    form,
+    mudar,
+    alterado,
+    salvando,
+    erro,
+    salvar,
+    cancelar,
+  };
+}
+
+type ArmazenamentoEmUso = ReturnType<typeof useFormularioDoArmazenamento>;
+
+function SecaoArmazenamento({
+  a,
+  servico,
+}: {
+  readonly a: ArmazenamentoEmUso;
+  readonly servico: ServicoDoSistema;
+}) {
+  const base = useId();
+  const id = (s: string) => `${base}-${s}`;
+  const [testando, setTestando] = useState(false);
+  const [resultado, setResultado] = useState<string | null>(null);
+  const { valor, form } = a;
+
+  async function testar() {
+    setTestando(true);
+    setResultado(null);
+    try {
+      const r = await servico.testarArmazenamento();
+      setResultado(
+        r.ok
+          ? "Conexão funcionando: o bucket respondeu."
+          : `A conexão não funcionou (código ${r.codigo}).`,
+      );
+    } catch {
+      setResultado("Não foi possível testar a conexão. Tente de novo.");
+    } finally {
+      setTestando(false);
+    }
+  }
+
+  let corpo: ReactNode;
+  if (a.falhou) {
+    corpo = (
+      <Falha
+        texto="Não foi possível carregar o armazenamento."
+        onTentar={a.carregar}
+      />
+    );
+  } else if (!valor || !form) {
+    corpo = <Carregando />;
+  } else {
+    const chave = valor.chaveDeSegredos ?? false;
+    corpo = (
+      <>
+        <dl className="configuracoes__dados">
+          <Linha rotulo="Estado">
+            <Estado valor={valor.estado} />
+          </Linha>
+          <Linha rotulo="Origem">
+            {valor.origem === "tela"
+              ? "Configuração desta tela"
+              : "Variáveis de ambiente do servidor"}
+          </Linha>
+        </dl>
+        <form
+          className="configuracoes__formulario"
+          aria-label="Armazenamento de arquivos"
+          onSubmit={(e) => e.preventDefault()}
+        >
+          <Campo
+            id={id("endpoint")}
+            rotulo="Endpoint"
+            ajuda="Ex.: https://<conta>.r2.cloudflarestorage.com. Vazio: valem as variáveis de ambiente."
+          >
+            <input
+              id={id("endpoint")}
+              type="url"
+              value={form.endpoint}
+              maxLength={255}
+              autoComplete="off"
+              onChange={(e) => a.mudar({ endpoint: e.target.value })}
+            />
+          </Campo>
+          <Campo id={id("regiao")} rotulo="Região" ajuda="No R2: auto.">
+            <input
+              id={id("regiao")}
+              value={form.regiao}
+              maxLength={40}
+              autoComplete="off"
+              onChange={(e) => a.mudar({ regiao: e.target.value })}
+            />
+          </Campo>
+          <Campo id={id("bucket")} rotulo="Bucket">
+            <input
+              id={id("bucket")}
+              value={form.bucket}
+              maxLength={120}
+              autoComplete="off"
+              onChange={(e) => a.mudar({ bucket: e.target.value })}
+            />
+          </Campo>
+          <Campo id={id("chave")} rotulo="ID da chave de acesso">
+            <input
+              id={id("chave")}
+              value={form.chaveDeAcesso}
+              maxLength={255}
+              autoComplete="off"
+              onChange={(e) => a.mudar({ chaveDeAcesso: e.target.value })}
+            />
+          </Campo>
+          <Campo
+            id={id("segredo")}
+            rotulo="Chave secreta"
+            ajuda={
+              !chave
+                ? "A chave secreta não pode ser gravada: falta a chave EVOLLI_CHAVE_SEGREDOS no servidor."
+                : valor.tela?.segredoDefinidoEm
+                  ? `Definida em ${diaMes(valor.tela.segredoDefinidoEm)}. Ela nunca é mostrada; digite só para trocar.`
+                  : "Nunca é mostrada depois de gravada."
+            }
+          >
+            <input
+              id={id("segredo")}
+              type="password"
+              autoComplete="new-password"
+              value={form.segredo}
+              maxLength={512}
+              disabled={!chave || form.removerSegredo}
+              aria-describedby={`${id("segredo")}-ajuda`}
+              onChange={(e) => a.mudar({ segredo: e.target.value })}
+            />
+            {valor.tela?.segredoDefinido ? (
+              <label className="configuracoes__ajuda">
+                <input
+                  type="checkbox"
+                  checked={form.removerSegredo}
+                  onChange={(e) =>
+                    a.mudar({ removerSegredo: e.target.checked, segredo: "" })
+                  }
+                />{" "}
+                Remover a chave secreta gravada
+              </label>
+            ) : null}
+          </Campo>
+        </form>
+        <div className="configuracoes__rodape-acoes">
+          <Button
+            variant="secondary"
+            disabled={testando || a.alterado}
+            aria-describedby={id("teste-motivo")}
+            onClick={() => void testar()}
+          >
+            {testando ? "Testando…" : "Testar conexão"}
+          </Button>
+        </div>
+        <p className="configuracoes__ajuda" id={id("teste-motivo")}>
+          {a.alterado
+            ? "Salve as alterações antes de testar."
+            : "Consulta o bucket sem ler nem gravar arquivo."}
+        </p>
+        <p className="configuracoes__anuncio" role="status">
+          {resultado ?? ""}
+        </p>
+        <h3 className="configuracoes__secao-titulo">Variáveis de ambiente</h3>
+        <p className="configuracoes__secao-texto">
+          Só se cada uma existe no servidor — nunca o valor.
+        </p>
+        <Variaveis lista={valor.variaveis} />
+      </>
+    );
+  }
+  return (
+    <Secao
+      id="armazenamento"
+      titulo="Armazenamento"
+      texto="Onde ficam os arquivos (documentos, fotos e anexos): o R2 privado. A configuração desta tela vale sobre as variáveis de ambiente e entra em uso sem reiniciar. O antivírus só mostra o estado, em Operação."
+    >
+      {corpo}
+    </Secao>
+  );
+}
+
+interface FormularioDoAntivirus {
+  habilitado: boolean;
+  host: string;
+  porta: string;
+  /** Em segundos, na tela. */
+  tempoLimite: string;
+}
+
+function formularioDoAntivirus(v: Antivirus): FormularioDoAntivirus {
+  const t = v.tela;
+  return {
+    habilitado: t ? t.habilitado : !v.desabilitado,
+    host: t?.host ?? "",
+    porta: t?.porta ? String(t.porta) : "",
+    tempoLimite: t?.tempoLimiteMs
+      ? String(Math.round(t.tempoLimiteMs / 1000))
+      : "",
+  };
+}
+
+const ROTULO_DO_CAMPO_DO_ANTIVIRUS: Record<string, string> = {
+  habilitado: "Habilitado",
+  host: "Host",
+  porta: "Porta",
+  tempoLimiteMs: "Tempo limite",
+};
+
+function useFormularioDoAntivirus(servico: ServicoDoSistema) {
+  const ler = useCallback(() => servico.antivirus(), [servico]);
+  const leitura = useLeitura<Antivirus>(ler);
+  const { valor: estado, setValor } = leitura;
+  const [form, setForm] = useState<FormularioDoAntivirus | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (estado && form === null) setForm(formularioDoAntivirus(estado));
+  }, [estado, form]);
+
+  const original = estado ? formularioDoAntivirus(estado) : null;
+  const alterado =
+    form !== null &&
+    original !== null &&
+    JSON.stringify(original) !== JSON.stringify(form);
+  /** Desligar pede confirmação explícita antes de salvar. */
+  const vaiDesligar =
+    alterado &&
+    form !== null &&
+    original !== null &&
+    !form.habilitado &&
+    original.habilitado;
+
+  const mudar = (x: Partial<FormularioDoAntivirus>) => {
+    setForm((f) => (f ? { ...f, ...x } : f));
+    setErro(null);
+  };
+  const cancelar = () => {
+    if (original) setForm(original);
+    setErro(null);
+  };
+
+  async function salvar(confirmarDesabilitar = false): Promise<boolean> {
+    if (!form || !alterado) return true;
+    setSalvando(true);
+    setErro(null);
+    try {
+      const novo = await servico.salvarAntivirus({
+        habilitado: form.habilitado,
+        host: form.host.trim(),
+        porta: form.porta.trim() === "" ? null : Number(form.porta),
+        tempoLimiteMs:
+          form.tempoLimite.trim() === ""
+            ? null
+            : Number(form.tempoLimite) * 1000,
+        ...(confirmarDesabilitar ? { confirmarDesabilitar: true } : {}),
+      });
+      setValor(novo);
+      setForm(formularioDoAntivirus(novo));
+      return true;
+    } catch (e) {
+      if (e instanceof ApiError && e.erros?.length) {
+        const nomes = [
+          ...new Set(
+            e.erros.map(
+              (x) => ROTULO_DO_CAMPO_DO_ANTIVIRUS[x.campo] ?? x.campo,
+            ),
+          ),
+        ];
+        setErro(`Confira no antivírus: ${nomes.join(", ")}.`);
+      } else {
+        setErro("Não foi possível salvar o antivírus. Tente de novo.");
+      }
+      return false;
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function restaurar() {
+    setSalvando(true);
+    setErro(null);
+    try {
+      const novo = await servico.restaurarAntivirus();
+      setValor(novo);
+      setForm(formularioDoAntivirus(novo));
+    } catch {
+      setErro("Não foi possível voltar à configuração do servidor.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return {
+    ...leitura,
+    form,
+    mudar,
+    alterado,
+    vaiDesligar,
+    salvando,
+    erro,
+    salvar,
+    cancelar,
+    restaurar,
+  };
+}
+
+type AntivirusEmUso = ReturnType<typeof useFormularioDoAntivirus>;
+
+function SecaoAntivirus({
+  v,
+  servico,
+}: {
+  readonly v: AntivirusEmUso;
+  readonly servico: ServicoDoSistema;
+}) {
+  const base = useId();
+  const id = (s: string) => `${base}-${s}`;
+  const [testando, setTestando] = useState(false);
+  const [resultado, setResultado] = useState<string | null>(null);
+  const { valor, form } = v;
+
+  async function testar() {
+    setTestando(true);
+    setResultado(null);
+    try {
+      const r = await servico.testarAntivirus();
+      setResultado(
+        r.ok
+          ? "Conexão funcionando: o ClamAV respondeu."
+          : `A conexão não funcionou (código ${r.codigo}).`,
+      );
+    } catch {
+      setResultado("Não foi possível testar a conexão. Tente de novo.");
+    } finally {
+      setTestando(false);
+    }
+  }
+
+  let corpo: ReactNode;
+  if (v.falhou) {
+    corpo = (
+      <Falha
+        texto="Não foi possível carregar o antivírus."
+        onTentar={v.carregar}
+      />
+    );
+  } else if (!valor || !form) {
+    corpo = <Carregando />;
+  } else {
+    corpo = (
+      <>
+        <dl className="configuracoes__dados">
+          <Linha rotulo="Estado">
+            {valor.estado === "desabilitado" ? (
+              <StatusBadge variant="danger">Desligado</StatusBadge>
+            ) : (
+              <Estado valor={valor.estado} />
+            )}
+          </Linha>
+          <Linha rotulo="Origem">
+            {valor.origem === "tela"
+              ? "Configuração desta tela"
+              : "Variáveis de ambiente do servidor"}
+          </Linha>
+        </dl>
+        <form
+          className="configuracoes__formulario"
+          aria-label="Antivírus"
+          onSubmit={(e) => e.preventDefault()}
+        >
+          <Campo
+            id={id("habilitado")}
+            rotulo="Habilitado"
+            ajuda="Desligado, os arquivos entram sem verificação de vírus e ficam como não verificados."
+          >
+            <label className="configuracoes__ajuda">
+              <input
+                id={id("habilitado")}
+                type="checkbox"
+                checked={form.habilitado}
+                onChange={(e) => v.mudar({ habilitado: e.target.checked })}
+              />{" "}
+              Verificar todo arquivo enviado
+            </label>
+          </Campo>
+          <Campo
+            id={id("host")}
+            rotulo="Host"
+            ajuda="Endereço do ClamAV (clamd)."
+          >
+            <input
+              id={id("host")}
+              value={form.host}
+              maxLength={255}
+              autoComplete="off"
+              onChange={(e) => v.mudar({ host: e.target.value })}
+            />
+          </Campo>
+          <Campo id={id("porta")} rotulo="Porta" ajuda="Padrão do clamd: 3310.">
+            <input
+              id={id("porta")}
+              inputMode="numeric"
+              value={form.porta}
+              maxLength={5}
+              onChange={(e) =>
+                v.mudar({ porta: e.target.value.replace(/\D/g, "") })
+              }
+            />
+          </Campo>
+          <Campo
+            id={id("tempo")}
+            rotulo="Tempo limite (segundos)"
+            ajuda="Quanto esperar a resposta de cada verificação. Vazio: 30."
+          >
+            <input
+              id={id("tempo")}
+              inputMode="numeric"
+              value={form.tempoLimite}
+              maxLength={3}
+              onChange={(e) =>
+                v.mudar({ tempoLimite: e.target.value.replace(/\D/g, "") })
+              }
+            />
+          </Campo>
+        </form>
+        <div className="configuracoes__rodape-acoes">
+          <Button
+            variant="secondary"
+            disabled={testando || v.alterado}
+            aria-describedby={id("teste-motivo")}
+            onClick={() => void testar()}
+          >
+            {testando ? "Testando…" : "Testar conexão"}
+          </Button>
+          {valor.origem === "tela" ? (
+            <Button
+              variant="subtle"
+              disabled={v.salvando || v.alterado}
+              onClick={() => void v.restaurar()}
+            >
+              Voltar à configuração do servidor
+            </Button>
+          ) : null}
+        </div>
+        <p className="configuracoes__ajuda" id={id("teste-motivo")}>
+          {v.alterado
+            ? "Salve as alterações antes de testar."
+            : "Envia um PING ao ClamAV, sem verificar arquivo."}
+        </p>
+        <p className="configuracoes__anuncio" role="status">
+          {resultado ?? ""}
+        </p>
+        <h3 className="configuracoes__secao-titulo">Variáveis de ambiente</h3>
+        <p className="configuracoes__secao-texto">
+          Só se cada uma existe no servidor — nunca o valor.
+        </p>
+        <Variaveis lista={valor.variaveis} />
+      </>
+    );
+  }
+  return (
+    <Secao
+      id="antivirus"
+      titulo="Antivírus (ClamAV)"
+      texto="Verifica cada arquivo enviado antes de guardá-lo. A configuração desta tela vale sobre a do servidor e entra em uso sem reiniciar."
+    >
+      {corpo}
+    </Secao>
   );
 }
 
@@ -774,9 +1332,10 @@ function SecaoOperacao({ servico }: { readonly servico: ServicoDoSistema }) {
     ["antivirus", "Antivírus"],
   ];
   return (
-    <Painel
+    <Secao
+      id="operacao"
       titulo="Operação"
-      texto="Versão e diagnóstico básico dos serviços, no momento em que a página abriu."
+      texto="Versão e diagnóstico básico dos serviços, no momento da consulta."
     >
       {falhou ? (
         <Falha
@@ -784,9 +1343,7 @@ function SecaoOperacao({ servico }: { readonly servico: ServicoDoSistema }) {
           onTentar={carregar}
         />
       ) : !valor ? (
-        <p className="configuracoes__ajuda" role="status">
-          Carregando…
-        </p>
+        <Carregando />
       ) : (
         <>
           <dl className="configuracoes__dados">
@@ -806,7 +1363,7 @@ function SecaoOperacao({ servico }: { readonly servico: ServicoDoSistema }) {
           </div>
         </>
       )}
-    </Painel>
+    </Secao>
   );
 }
 
@@ -818,7 +1375,8 @@ function SecaoContasInternas({
   const ler = useCallback(() => servico.contasInternas(), [servico]);
   const { valor, falhou, carregar } = useLeitura<readonly ContaInterna[]>(ler);
   return (
-    <Painel
+    <Secao
+      id="contas-internas"
       titulo="Contas internas"
       texto="As contas master técnico. Ficam ocultas para os demais papéis e só são criadas pelo comando de servidor. Somente leitura."
     >
@@ -828,9 +1386,7 @@ function SecaoContasInternas({
           onTentar={carregar}
         />
       ) : !valor ? (
-        <p className="configuracoes__ajuda" role="status">
-          Carregando…
-        </p>
+        <Carregando />
       ) : (
         <dl className="configuracoes__dados">
           {valor.map((c) => (
@@ -840,7 +1396,7 @@ function SecaoContasInternas({
           ))}
         </dl>
       )}
-    </Painel>
+    </Secao>
   );
 }
 
@@ -853,58 +1409,121 @@ export function AdministracaoDoSistema({
   readonly secao: SecaoDaAdministracao;
   readonly servico?: ServicoDoSistema;
 }) {
-  const grupo = useId();
+  const f = useFormularioDoEmail(servico);
+  const a = useFormularioDoArmazenamento(servico);
+  const v = useFormularioDoAntivirus(servico);
+  const [confirmarDesligar, setConfirmarDesligar] = useState(false);
+  const alterado = f.alterado || a.alterado || v.alterado;
+  const salvando = f.salvando || a.salvando || v.salvando;
+  const erro = f.erro ?? a.erro ?? v.erro;
+  // A guarda de saída: alteração não salva pergunta antes de sair.
+  useEdicaoEmAndamento("Administração do Sistema", {
+    pendente: alterado,
+    salvando,
+  });
+  const salvarTudo = async (confirmarDesabilitar: boolean) => {
+    if (f.alterado) await f.salvar();
+    await a.salvar();
+    await v.salvar(confirmarDesabilitar);
+  };
+  const salvar = async () => {
+    // Desligar o antivírus pede confirmação explícita.
+    if (v.vaiDesligar) {
+      setConfirmarDesligar(true);
+      return;
+    }
+    await salvarTudo(false);
+  };
+  const cancelar = () => {
+    f.cancelar();
+    a.cancelar();
+    v.cancelar();
+  };
   return (
-    <div className="configuracoes">
+    <div className="sistema">
       <PageHeader
         headingLevel={1}
         titleId={ADMINISTRACAO_TITULO_ID}
         title="Administração do Sistema"
         description="Integrações, e-mail, armazenamento e operação. Só para o master técnico."
       />
-      <div className="configuracoes__corpo">
-        <nav
-          className="configuracoes__navegacao"
-          aria-label="Administração do Sistema"
+      {v.valor?.desabilitado ? (
+        <p className="configuracoes__falha" role="alert">
+          Arquivos enviados sem verificação de vírus. O antivírus está desligado
+          na Administração do Sistema.
+        </p>
+      ) : null}
+      <PaginaComSecoes
+        secoes={SECOES}
+        prefixo={PREFIXO}
+        rotulo="Seções da Administração do Sistema"
+        secaoInicial={secao}
+      >
+        <SecaoIntegracoes servico={servico} />
+        <SecaoEmail f={f} />
+        <SecaoTeste f={f} servico={servico} />
+        <SecaoArmazenamento a={a} servico={servico} />
+        <SecaoAntivirus v={v} servico={servico} />
+        <SecaoOperacao servico={servico} />
+        <SecaoContasInternas servico={servico} />
+      </PaginaComSecoes>
+      <Dialog
+        aberto={confirmarDesligar}
+        titulo="Desligar o antivírus?"
+        icone={<IconeAviso tamanho={20} />}
+        descricao="Enquanto estiver desligado, os arquivos enviados entram sem verificação de vírus e ficam como não verificados. A mudança fica na trilha de auditoria."
+        destrutiva
+        bloqueado={salvando}
+        onFechar={() => setConfirmarDesligar(false)}
+        rodape={
+          <FormActions>
+            <Button
+              data-acao-segura
+              onClick={() => setConfirmarDesligar(false)}
+              disabled={salvando}
+            >
+              Manter ligado
+            </Button>
+            <Button
+              variant="primary"
+              disabled={salvando}
+              onClick={() => {
+                setConfirmarDesligar(false);
+                void salvarTudo(true);
+              }}
+            >
+              Desligar o antivírus
+            </Button>
+          </FormActions>
+        }
+      >
+        <p className="configuracoes__ajuda">
+          Ligue de novo assim que possível.
+        </p>
+      </Dialog>
+      <footer className="pagina-secoes__rodape">
+        <p className="configuracoes__rodape-texto" role="status">
+          {erro ??
+            f.anuncio ??
+            (alterado ? "Alterações não salvas." : "Ainda sem alterações.")}
+        </p>
+        <Button
+          type="button"
+          variant="subtle"
+          disabled={!alterado || salvando}
+          onClick={cancelar}
         >
-          <p className="configuracoes__grupo" id={grupo}>
-            Sistema
-          </p>
-          <ul className="configuracoes__itens" aria-labelledby={grupo}>
-            {SECOES.map((s) => (
-              <li key={s.id}>
-                <a
-                  className={
-                    s.id === secao
-                      ? "configuracoes__item configuracoes__item--atual"
-                      : "configuracoes__item"
-                  }
-                  href={rotaDaSecao(s.id)}
-                  {...(s.id === secao
-                    ? { "aria-current": "page" as const }
-                    : {})}
-                >
-                  <span className="configuracoes__item-icone">{s.icone}</span>
-                  {s.rotulo}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="seguranca__painel">
-          {secao === "integracoes" ? (
-            <SecaoIntegracoes servico={servico} />
-          ) : null}
-          {secao === "email" ? <SecaoEmail servico={servico} /> : null}
-          {secao === "armazenamento" ? (
-            <SecaoArmazenamento servico={servico} />
-          ) : null}
-          {secao === "operacao" ? <SecaoOperacao servico={servico} /> : null}
-          {secao === "contas-internas" ? (
-            <SecaoContasInternas servico={servico} />
-          ) : null}
-        </div>
-      </div>
+          Cancelar
+        </Button>
+        <Button
+          type="button"
+          variant="primary"
+          disabled={!alterado || salvando}
+          onClick={() => void salvar()}
+        >
+          {salvando ? "Salvando…" : "Salvar"}
+        </Button>
+      </footer>
     </div>
   );
 }

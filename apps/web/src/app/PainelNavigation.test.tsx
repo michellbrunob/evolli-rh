@@ -330,8 +330,9 @@ describe("visibilidade por capacidade", () => {
   });
 
   it("as listas de papéis espelham o que o servidor concede", () => {
-    expect(PAPEIS_MINHA_EQUIPE).toEqual(["gestor", "rh"]);
-    expect(PAPEIS_ADMINISTRACAO_LIDERANCA).toEqual(["rh"]);
+    // T221 — o master_tecnico tem os poderes do RH e do DP.
+    expect(PAPEIS_MINHA_EQUIPE).toEqual(["gestor", "rh", "master_tecnico"]);
+    expect(PAPEIS_ADMINISTRACAO_LIDERANCA).toEqual(["rh", "master_tecnico"]);
     expect(destinoVisivelPara(destinoPorId("equipe")!, "dp")).toBe(false);
     expect(destinoVisivelPara(destinoPorId("pessoas")!, null)).toBe(true);
   });
@@ -624,7 +625,7 @@ describe("módulo, submenu e destino ativo (T159 — evolução visual)", () => 
   it("T178 — `nova-admissao` continua no mapa, como sub-página de `pessoas`", () => {
     const novaAdmissao = destinoPorId("nova-admissao")!;
     expect(novaAdmissao.agrupadoEm).toBe("pessoas");
-    expect(novaAdmissao.papeis).toEqual(["rh", "dp"]);
+    expect(novaAdmissao.papeis).toEqual(["rh", "dp", "master_tecnico"]);
     expect(itemDaBarraPara("nova-admissao")).toBe("pessoas");
     expect(itemDaBarraPara("cadastros")).toBe("cadastros");
     expect(tituloDoGrupoDe("nova-admissao")).toBe("Gestão de Pessoas");

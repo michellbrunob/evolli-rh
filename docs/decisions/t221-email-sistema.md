@@ -68,7 +68,15 @@ Portal do colaborador, admissão digital, avisos de férias, marketing e caixa d
   rotas comuns), `own_account`, `mfa` (nunca o próprio) e `access_log` (só leitura). Toda leitura
   sensível dele (documentos, contrato/salários, dados pessoais, contatos, ausências) gera
   `master.leitura_sensivel` na trilha, com o tipo do recurso e o id do colaborador. O `admin_tecnico`
-  não mudou. As escritas dependem também das regras de cada serviço (ver Limitações).
+  não mudou. **Rodada 2 (30/11):** as travas de escrita por papel nos serviços também foram
+  abertas (documentos, ponto, contrato e salários, férias e ausências, escala, benefícios,
+  dependentes, pesquisas, avaliação, onboarding, PDI, horários, solicitações, desativação). Sem
+  empresa ativa, a escrita do master acontece na empresa do próprio registro (o guard resolve pela
+  rota: colaborador, vínculo, PDI, pesquisa, benefício, ausência, ponto, política, movimentação,
+  escala, solicitação, ou pelo `empresaId`/`vinculoId` do corpo) em vez de 404. Toda escrita dele
+  gera `master.escrita` na trilha (tipo do recurso, empresa e id; desfecho real `success` ou
+  `failure`, gravado antes da resposta). No web, o master tem os mesmos módulos, botões e ações do
+  RH e do DP, mais a Administração do Sistema.
 - **D8 — Contas master ocultas:** quem não é `master_tecnico` não vê contas master na listagem de
   usuários e recebe 404 (não 403) em qualquer rota `/users/:id`. A autoria já registrada
   (comentários, trilha) continua com o nome.
@@ -79,6 +87,25 @@ Portal do colaborador, admissão digital, avisos de férias, marketing e caixa d
   sessões encerradas). Recusa e-mails genéricos (admin@, root@, suporte@ etc.) e, com
   `NODE_ENV=production`, exige `--confirmar`. Trilha: `master.conta_provisionada`, só o id. A senha
   nunca vai para log, arquivo ou auditoria. Não foi executado em nenhum banco real ou da prévia.
+
+- **D10 — Armazenamento pela tela:** endpoint, região, bucket, ID da chave de acesso e chave
+  secreta (só de escrita, cifrada com `EVOLLI_CHAVE_SEGREDOS`, a tela mostra só "definida em dd/mm").
+  A tela vale sobre as variáveis `R2_*`; sem nada salvo, vale o ambiente como antes. Ao salvar,
+  entra em uso sem reiniciar (esta instância na hora; as demais ao subir e a cada minuto). "Testar
+  conexão" faz um HeadBucket só quando clicado. Salvar e testar ficam na trilha, só com ids.
+- **D11 — Antivírus (ClamAV) pela tela:** habilitado, host, porta e tempo limite; "Testar conexão"
+  manda PING ao clamd só quando clicado. A tela vale sobre `EVOLLI_DOCUMENTOS_VERIFICADOR` e
+  `CLAMAV_*`; sem nada salvo, nada muda; "Voltar à configuração do servidor" apaga a da tela.
+  Desligar pede confirmação explícita (API: `confirmarDesabilitar`, senão 422
+  `confirmacao_necessaria`), mostra o aviso fixo "Arquivos enviados sem verificação de vírus" e vai
+  para a trilha. Desligado, o documento do colaborador entra e fica "em verificação" (não
+  verificado; o download segue bloqueado), com o evento `pessoas.documento_colaborador.nao_verificado`.
+- **D12 — Cores do onboarding:** no modelo "personalizado", a cor principal (faixa e botão, com
+  texto legível) e a cor de fundo entram no e-mail. Só `#RRGGBB`; qualquer outro valor é ignorado.
+- **D13 — Formulários da Administração do Sistema:** uma página com `PaginaComSecoes` (Integrações,
+  E-mail, Teste de e-mail, Armazenamento, Antivírus, Operação, Contas internas), linhas de
+  formulário, rodapé fixo com Cancelar e Salvar e a guarda de edição não salva; cada seção tem rota
+  própria (`#/sistema/<secao>`).
 
 ## O que foi feito
 
@@ -105,8 +132,10 @@ Portal do colaborador, admissão digital, avisos de férias, marketing e caixa d
   colaborador e ao gestor responsável conforme as escolhas do PDI; trilha
   `desenvolvimento.pdi.lembrete_enviado`.
 - **R-11:** ao publicar a escala com "avisar", cada pessoa com mudança e com e-mail recebe o aviso.
-- **Migration:** `20261201100000_email_do_sistema` (aditiva): `email_envio`, `configuracao_email`,
-  `pesquisa_envio.clicado_em` e os valores novos de `AuditAction`.
+- **Migrations (aditivas):** `20261201100000_email_do_sistema` (`email_envio`,
+  `configuracao_email`, `pesquisa_envio.clicado_em` e os valores de `AuditAction`) e
+  `20261201110000_master_escrita_e_armazenamento` (`master.escrita`, `configuracao_armazenamento`,
+  `configuracao_antivirus` e os valores de auditoria delas).
 
 ## Limitações
 
@@ -116,10 +145,11 @@ Portal do colaborador, admissão digital, avisos de férias, marketing e caixa d
   ao fim do envio. O limite de 24 h conta só os enviados.
 - O lembrete automático do PDI (dois dias antes de cada conversa) e a opção "RH" dos lembretes não
   foram ligados; o lembrete manual vai ao colaborador e ao gestor.
-- As cores do e-mail personalizado do onboarding não entram no modelo único (R-04); assunto, título
-  e mensagem entram.
-- Acesso total do master: o avaliador central libera tudo, mas vários serviços ainda têm regra
-  própria "master só lê" para escrita (pesquisas, ausências, benefícios, políticas de férias,
-  desativação, documentos, onboarding/avaliação). As leituras funcionam; liberar essas escritas exige
-  revisão módulo a módulo.
+- Acesso total do master: ele passa a ler respostas individuais de pesquisas, nomes de documentos e
+  motivos de reprovação (decisão D7). Pessoa com vínculo em mais de uma empresa: sem empresa ativa,
+  a escrita dele não tem empresa única e é recusada (409/404, como antes).
+- Antivírus desligado vale para os documentos do colaborador; os anexos do PDI e as evidências das
+  pesquisas continuam exigindo verificação (recusados com 503 enquanto desligado).
+- Com várias instâncias da API, a configuração salva de armazenamento e antivírus chega às demais em
+  até 1 minuto.
 - Portal do colaborador, avisos de férias e admissão digital seguem fora (D1).

@@ -81,7 +81,9 @@ type StatusCarregamento = "carregando" | "erro" | "pronto";
 function podeMutar(ator: SafeAccessUserApi | null): boolean {
   return (
     ator !== null &&
-    (ator.role === "rh" || ator.role === "dp") &&
+    (ator.role === "rh" ||
+      ator.role === "dp" ||
+      ator.role === "master_tecnico") &&
     typeof ator.companyId === "string" &&
     ator.companyId.length > 0
   );

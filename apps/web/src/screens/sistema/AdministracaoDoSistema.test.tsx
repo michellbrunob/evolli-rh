@@ -72,6 +72,27 @@ function estadoDoEmail(x: Partial<EstadoDoEmail> = {}): EstadoDoEmail {
   };
 }
 
+const antivirusLigado = {
+  estado: "configurado" as const,
+  variaveis: [{ nome: "CLAMAV_HOST", presente: true }],
+  origem: "ambiente" as const,
+  desabilitado: false,
+  tela: null,
+};
+const antivirusDesligado = {
+  estado: "desabilitado" as const,
+  variaveis: [{ nome: "CLAMAV_HOST", presente: true }],
+  origem: "tela" as const,
+  desabilitado: true,
+  tela: {
+    habilitado: false,
+    host: null,
+    porta: null,
+    tempoLimiteMs: null,
+    atualizadoEm: "2026-11-30T12:00:00.000Z",
+  },
+};
+
 function servicoFalso(email = estadoDoEmail()): ServicoDoSistema {
   return {
     integracoes: vi.fn(async () => [
@@ -96,7 +117,32 @@ function servicoFalso(email = estadoDoEmail()): ServicoDoSistema {
       modo: "r2" as const,
       estado: "nao_configurado" as const,
       variaveis: [{ nome: "R2_BUCKET", presente: false }],
+      origem: "ambiente" as const,
+      chaveDeSegredos: true,
+      tela: null,
     })),
+    salvarArmazenamento: vi.fn(async () => ({
+      modo: "r2" as const,
+      estado: "configurado" as const,
+      variaveis: [{ nome: "R2_BUCKET", presente: false }],
+      origem: "tela" as const,
+      chaveDeSegredos: true,
+      tela: {
+        endpoint: "https://conta.r2.example.test",
+        regiao: "auto",
+        bucket: "evolli-teste",
+        chaveDeAcesso: "chave-sintetica",
+        segredoDefinido: true,
+        segredoDefinidoEm: "2026-11-30T12:00:00.000Z",
+        completa: true,
+        atualizadoEm: "2026-11-30T12:00:00.000Z",
+      },
+    })),
+    testarArmazenamento: vi.fn(async () => ({ ok: true, codigo: "HTTP_200" })),
+    antivirus: vi.fn(async () => antivirusLigado),
+    salvarAntivirus: vi.fn(async () => antivirusDesligado),
+    restaurarAntivirus: vi.fn(async () => antivirusLigado),
+    testarAntivirus: vi.fn(async () => ({ ok: true, codigo: "PONG" })),
     operacao: vi.fn(async () => ({
       versao: "1.2.3",
       ambiente: "development",
@@ -141,6 +187,48 @@ describe("T221 — quem vê a Administração do Sistema", () => {
     }
   });
 
+  it("o master tem todos os destinos do RH e do DP, mais a Administração", () => {
+    const ids = (papel: string) =>
+      capacidadeFuncionalDe(papel).map((d) => d.id);
+    const doMaster = ids("master_tecnico");
+    for (const papel of ["rh", "dp"]) {
+      for (const id of ids(papel)) {
+        expect([papel, id, doMaster.includes(id)]).toEqual([papel, id, true]);
+      }
+    }
+    for (const id of DESTINOS_DA_AREA) expect(doMaster).toContain(id);
+  });
+
+  it("navegação do menu do master: os módulos do RH e do DP e a Administração abre a página", async () => {
+    render(<App papelDoAtor="master_tecnico" />);
+    const nav = screen.getByRole("navigation", {
+      name: "Navegação do painel",
+    });
+    for (const nome of [
+      /^Colaboradores/,
+      /^Pesquisas/,
+      /^Benefícios/,
+      /^Liderança/,
+      /^Segurança/,
+      /^Administração do Sistema/,
+      /^Configurações/,
+    ]) {
+      expect(
+        within(nav).getAllByRole("button", { name: nome }).length,
+      ).toBeGreaterThan(0);
+    }
+    const item = within(nav)
+      .getAllByRole("button", { name: /^Administração do Sistema/ })
+      .find((b) => !b.hasAttribute("aria-expanded"))!;
+    fireEvent.click(item);
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Administração do Sistema",
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("cada seção tem rota própria, e #/sistema abre Integrações", () => {
     expect(rotaDoDestino("administracao-sistema")).toBe(
       "#/sistema/integracoes",
@@ -180,38 +268,46 @@ describe("T221 — quem vê a Administração do Sistema", () => {
 });
 
 describe("T221 — as seções", () => {
-  it("navegação: a seção atual é marcada e as demais levam às rotas", async () => {
-    render(
-      <AdministracaoDoSistema secao="integracoes" servico={servicoFalso()} />,
-    );
+  it("navegação: uma página com seções; a rota abre na seção pedida", async () => {
+    render(<AdministracaoDoSistema secao="email" servico={servicoFalso()} />);
     const nav = screen.getByRole("navigation", {
-      name: "Administração do Sistema",
+      name: "Seções da Administração do Sistema",
     });
-    const atual = within(nav).getByRole("link", { name: "Integrações" });
-    expect(atual).toHaveAttribute("aria-current", "page");
-    for (const [nome, secao] of [
-      ["E-mail", "email"],
-      ["Armazenamento", "armazenamento"],
-      ["Operação", "operacao"],
-      ["Contas internas", "contas-internas"],
-    ] as const) {
-      const link = within(nav).getByRole("link", { name: nome });
-      expect(link).toHaveAttribute("href", rotaDaSecao(secao));
-      expect(link).not.toHaveAttribute("aria-current");
-    }
+    const nomes = within(nav)
+      .getAllByRole("link")
+      .map((l) => l.textContent);
+    expect(nomes).toEqual([
+      "Integrações",
+      "E-mail",
+      "Teste de e-mail",
+      "Armazenamento",
+      "Antivírus",
+      "Operação",
+      "Contas internas",
+    ]);
+    expect(within(nav).getByRole("link", { name: "E-mail" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    fireEvent.click(within(nav).getByRole("link", { name: "Operação" }));
+    expect(within(nav).getByRole("link", { name: "Operação" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(rotaDaSecao("operacao")).toBe("#/sistema/operacao");
     expect(
       await screen.findByText("Secullum · Ponto eletrônico"),
     ).toBeInTheDocument();
     expect(screen.getAllByText("Em desenvolvimento")).toHaveLength(2);
-    // Integrações não têm botão de conectar ou testar.
-    expect(
-      screen.queryByRole("button", { name: /conectar|testar/i }),
-    ).toBeNull();
+    // Integrações não têm botão de conectar.
+    expect(screen.queryByRole("button", { name: /conectar/i })).toBeNull();
   });
-
   it("E-mail sem configuração: estado, plural, variáveis só por nome; teste desabilitado com motivo", async () => {
     render(<AdministracaoDoSistema secao="email" servico={servicoFalso()} />);
-    expect(await screen.findByText("Não configurado")).toBeInTheDocument();
+    const email = document.getElementById("sistema-email")!;
+    expect(
+      await within(email).findByText("Não configurado"),
+    ).toBeInTheDocument();
     expect(screen.getByText("1 de 100 e-mails")).toBeInTheDocument();
     expect(screen.getByText("3 e-mails pendentes")).toBeInTheDocument();
     expect(
@@ -225,8 +321,10 @@ describe("T221 — as seções", () => {
       screen.getByText("Disponível quando o e-mail estiver configurado."),
     ).toBeInTheDocument();
     expect(screen.getByText("SMTP_SENHA")).toBeInTheDocument();
-    // Sem alteração, não há "Salvar".
-    expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+    // Rodapé fixo: sem alteração, Salvar e Cancelar desligados.
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+    expect(screen.getByText("Ainda sem alterações.")).toBeInTheDocument();
   });
 
   it("a senha só se escreve: nunca preenchida; sem a chave, o campo fica desligado com aviso", async () => {
@@ -315,41 +413,168 @@ describe("T221 — as seções", () => {
   });
 
   it("Armazenamento, Operação e Contas internas: só nomes e estados, só leitura", async () => {
-    const servico = servicoFalso();
-    const a = render(
-      <AdministracaoDoSistema secao="armazenamento" servico={servico} />,
+    render(
+      <AdministracaoDoSistema secao="armazenamento" servico={servicoFalso()} />,
     );
     expect(await screen.findByText("R2_BUCKET")).toBeInTheDocument();
-    expect(screen.getByText("Ausente")).toBeInTheDocument();
-    a.unmount();
-    const o = render(
-      <AdministracaoDoSistema secao="operacao" servico={servico} />,
-    );
     expect(await screen.findByText("1.2.3")).toBeInTheDocument();
     expect(screen.getByText("Simulado (só teste)")).toBeInTheDocument();
-    o.unmount();
-    render(
-      <AdministracaoDoSistema secao="contas-internas" servico={servico} />,
-    );
     expect(await screen.findByText("Ana Sintética")).toBeInTheDocument();
-    expect(screen.queryAllByRole("button")).toHaveLength(0);
+    const contas = document.getElementById("sistema-contas-internas")!;
+    expect(within(contas).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("Cancelar desfaz a alteração e a guarda de edição sabe que há pendência", async () => {
+    render(<AdministracaoDoSistema secao="email" servico={servicoFalso()} />);
+    const servidor = (await screen.findByLabelText(
+      "Servidor",
+    )) as HTMLInputElement;
+    fireEvent.change(servidor, { target: { value: "smtp.example.test" } });
+    expect(screen.getByText("Alterações não salvas.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(servidor.value).toBe("");
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+  });
+});
+
+describe("T221 — Armazenamento editável", () => {
+  it("salva pelo rodapé, a chave secreta some do campo e testa a conexão só quando pedido", async () => {
+    const servico = servicoFalso();
+    render(<AdministracaoDoSistema secao="armazenamento" servico={servico} />);
+    const sec = document.getElementById("sistema-armazenamento")!;
+    fireEvent.change(await within(sec).findByLabelText("Endpoint"), {
+      target: { value: "https://conta.r2.example.test" },
+    });
+    fireEvent.change(within(sec).getByLabelText("Bucket"), {
+      target: { value: "evolli-teste" },
+    });
+    fireEvent.change(within(sec).getByLabelText("ID da chave de acesso"), {
+      target: { value: "chave-sintetica" },
+    });
+    fireEvent.change(within(sec).getByLabelText("Chave secreta"), {
+      target: { value: "segredo-sintetico" },
+    });
+    expect(servico.testarArmazenamento).not.toHaveBeenCalled();
+    expect(
+      within(sec).getByRole("button", { name: "Testar conexão" }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(servico.salvarArmazenamento).toHaveBeenCalled());
+    expect(
+      vi.mocked(servico.salvarArmazenamento).mock.calls[0]![0],
+    ).toMatchObject({
+      endpoint: "https://conta.r2.example.test",
+      bucket: "evolli-teste",
+      segredo: "segredo-sintetico",
+    });
+    expect(servico.salvarEmail).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(
+        (within(sec).getByLabelText("Chave secreta") as HTMLInputElement).value,
+      ).toBe(""),
+    );
+    expect(
+      await within(sec).findByText(/Definida em 30\/11/),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(sec).getByRole("button", { name: "Testar conexão" }),
+    );
+    expect(
+      await within(sec).findByText("Conexão funcionando: o bucket respondeu."),
+    ).toBeInTheDocument();
+    expect(servico.testarArmazenamento).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("T221 — Antivírus", () => {
+  it("desligar pede confirmação explícita; depois o aviso fixo aparece", async () => {
+    const servico = servicoFalso();
+    render(<AdministracaoDoSistema secao="antivirus" servico={servico} />);
+    const sec = document.getElementById("sistema-antivirus")!;
+    const caixa = (await within(sec).findByLabelText(
+      /Verificar todo arquivo enviado/,
+    )) as HTMLInputElement;
+    expect(caixa.checked).toBe(true);
+    fireEvent.click(caixa);
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    const dialogo = await screen.findByRole("dialog", {
+      name: "Desligar o antivírus?",
+    });
+    expect(servico.salvarAntivirus).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(dialogo).getByRole("button", { name: "Desligar o antivírus" }),
+    );
+    await waitFor(() =>
+      expect(servico.salvarAntivirus).toHaveBeenCalledWith(
+        expect.objectContaining({
+          habilitado: false,
+          confirmarDesabilitar: true,
+        }),
+      ),
+    );
+    expect(
+      await screen.findByText(/Arquivos enviados sem verificação de vírus/),
+    ).toBeInTheDocument();
+  });
+
+  it("Manter ligado não salva nada", async () => {
+    const servico = servicoFalso();
+    render(<AdministracaoDoSistema secao="antivirus" servico={servico} />);
+    const sec = document.getElementById("sistema-antivirus")!;
+    fireEvent.click(
+      await within(sec).findByLabelText(/Verificar todo arquivo enviado/),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    const dialogo = await screen.findByRole("dialog", {
+      name: "Desligar o antivírus?",
+    });
+    fireEvent.click(
+      within(dialogo).getByRole("button", { name: "Manter ligado" }),
+    );
+    expect(servico.salvarAntivirus).not.toHaveBeenCalled();
+  });
+
+  it("Testar conexão faz o PING só quando clicado", async () => {
+    const servico = servicoFalso();
+    render(<AdministracaoDoSistema secao="antivirus" servico={servico} />);
+    const sec = document.getElementById("sistema-antivirus")!;
+    await within(sec).findByLabelText("Host");
+    expect(servico.testarAntivirus).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(sec).getByRole("button", { name: "Testar conexão" }),
+    );
+    expect(
+      await within(sec).findByText("Conexão funcionando: o ClamAV respondeu."),
+    ).toBeInTheDocument();
+    expect(servico.testarAntivirus).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("T221 — 375 px", () => {
-  it("a moldura é uma coluna só abaixo de 720 px e as linhas não forçam largura", () => {
-    const css = readFileSync(
+  it("a página de seções é uma coluna só abaixo de 900 px e as linhas não forçam largura", () => {
+    const secoes = readFileSync(
+      join(__dirname, "..", "..", "components", "PaginaComSecoes.css"),
+      "utf8",
+    );
+    expect(secoes).toMatch(
+      /\.pagina-secoes \{[^}]*grid-template-columns: minmax\(0, 1fr\);/,
+    );
+    expect(secoes).toMatch(/@media \(min-width: 900px\)/);
+    const linhas = readFileSync(
       join(__dirname, "..", "configuracoes", "MeuPerfilScreen.css"),
       "utf8",
     );
-    expect(css).toMatch(
-      /\.configuracoes__corpo \{[^}]*grid-template-columns: minmax\(0, 1fr\);/,
-    );
-    expect(css).toMatch(
-      /@media \(min-width: 720px\) \{\s*\.configuracoes__corpo \{\s*grid-template-columns: minmax\(0, 13rem\) minmax\(0, 1fr\);/,
-    );
-    expect(css).toMatch(
+    // Rótulo e campo lado a lado só com 40rem de largura útil.
+    expect(linhas).toMatch(/@container \(min-width: 40rem\)/);
+    expect(linhas).toMatch(
       /\.configuracoes__dado dd \{[^}]*overflow-wrap: anywhere;/,
     );
+    const propria = readFileSync(
+      join(__dirname, "AdministracaoDoSistema.css"),
+      "utf8",
+    );
+    expect(propria).toMatch(/container-type: inline-size;/);
+    expect(propria).not.toMatch(/width:\s*\d+px/);
   });
 });

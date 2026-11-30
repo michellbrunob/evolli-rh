@@ -353,7 +353,8 @@ export function SolicitacoesColaboradorSecao({
             : {
                 tipo: "pronta",
                 empresaId,
-                podeRegistrar: ator.role === "rh",
+                podeRegistrar:
+                  ator.role === "rh" || ator.role === "master_tecnico",
               },
         );
       } catch {

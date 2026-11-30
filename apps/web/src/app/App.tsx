@@ -709,7 +709,10 @@ function conteudoDoDestino(
         podeOperar={podeOperarEscala(admissao.papelDoAtor)}
         nomeDaEmpresa={empresaAtiva?.nome ?? null}
         // T215 — os avisos da CLT no arquivo exportado são só do RH.
-        podeExportarAvisos={admissao.papelDoAtor === "rh"}
+        podeExportarAvisos={
+          admissao.papelDoAtor === "rh" ||
+          admissao.papelDoAtor === "master_tecnico"
+        }
       />
     );
   }

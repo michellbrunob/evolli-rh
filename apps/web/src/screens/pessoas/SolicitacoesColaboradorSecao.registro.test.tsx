@@ -295,17 +295,21 @@ const TRANSICOES_FORA =
   /cancelar solicita|^cancelar$|iniciar revis|aguardar|retomar|encaminhar|recusar|reabrir/i;
 
 describe("T204 — quem vê 'Nova solicitação'", () => {
-  it("RH com empresa ativa vê o botão e o aviso de registro e envio", async () => {
-    render(<Secao />);
-    await bloco(/^CLT · MAT-0001/);
-    expect(
-      screen.getByRole("button", { name: "Nova solicitação" }),
-    ).toBeVisible();
-    expect(screen.getByText("Registro e envio")).toBeVisible();
-    expect(screen.queryByText("Somente consulta")).toBeNull();
-  });
+  it.each(["rh", "master_tecnico"])(
+    "%s com empresa ativa vê o botão e o aviso de registro e envio",
+    async (papel) => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(ator({ role: papel }));
+      render(<Secao />);
+      await bloco(/^CLT · MAT-0001/);
+      expect(
+        screen.getByRole("button", { name: "Nova solicitação" }),
+      ).toBeVisible();
+      expect(screen.getByText("Registro e envio")).toBeVisible();
+      expect(screen.queryByText("Somente consulta")).toBeNull();
+    },
+  );
 
-  it.each(["master_tecnico", "dp", "gestor"])(
+  it.each(["dp", "gestor"])(
     "%s com empresa: sem 'Nova solicitação', sem janela, sem escrita",
     async (papel) => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(ator({ role: papel }));

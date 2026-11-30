@@ -296,7 +296,7 @@ describe("T201 — leitura e isolamento", () => {
     expect(screen.queryByRole("table")).toBeNull();
   });
 
-  it("master_tecnico com empresa ativa: lê, sem botão, formulário ou chamada de escrita", async () => {
+  it("master_tecnico com empresa ativa opera como RH e DP (T221)", async () => {
     vi.mocked(obterUsuarioAtual).mockResolvedValue(
       ator({ role: "master_tecnico", companyId: EMPRESA }),
     );
@@ -304,13 +304,22 @@ describe("T201 — leitura e isolamento", () => {
     await tabelaDocumentos();
     await tabelaSolicitacoes();
     expect(
-      screen.getByText(
+      screen.queryByText(
         /Somente consulta: registrar, corrigir o tipo e solicitar documento são ações do RH e do DP\./,
       ),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Registrar documento" }),
     ).toBeInTheDocument();
-    expect(within(container).queryAllByRole("button")).toHaveLength(0);
-    expect(screen.queryByRole("form")).toBeNull();
-    expect(screen.queryByRole("columnheader", { name: "Ações" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Solicitar documento" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: /^Corrigir tipo de Identidade \(teste\) \(RG\), registrado em /,
+      }),
+    ).toBeInTheDocument();
+    // Abrir a seção não grava nada sozinho.
     expect(criarDocumento).not.toHaveBeenCalled();
     expect(substituirDocumento).not.toHaveBeenCalled();
     expect(criarSolicitacaoDocumento).not.toHaveBeenCalled();

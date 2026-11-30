@@ -313,9 +313,10 @@ describe("T203 — vínculos, pessoa e empresa", () => {
   });
 
   // T204: o RH com empresa ganhou "Nova solicitação" (ver
-  // `SolicitacoesColaboradorSecao.registro.test.tsx`); o master continua só
-  // leitura, e o "outro" papel abaixo prova o fail-closed.
-  it.each(["master_tecnico", "dp"])(
+  // `SolicitacoesColaboradorSecao.registro.test.tsx`), e o master_tecnico,
+  // com os poderes do RH (T221), também; o DP continua só leitura, e o
+  // "outro" papel abaixo prova o fail-closed.
+  it.each(["dp"])(
     "%s com empresa ativa lê, e o único controle é 'Ver detalhe'; nenhuma escrita",
     async (papel) => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(ator({ role: papel }));

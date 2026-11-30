@@ -142,15 +142,15 @@ describe("T218 — rotas de Desenvolvimento no shell", () => {
     expect(window.location.hash).toBe("#/desenvolvimento");
   });
 
-  it("DP opera (pode editar); master técnico lê sem editar", () => {
+  it("DP opera (pode editar)", () => {
     montar("#/desenvolvimento", "dp");
     expect(screen.getByLabelText("Pode editar")).toHaveTextContent("true");
   });
 
-  it("master técnico: só leitura", () => {
+  it("master técnico opera como RH e DP (T221)", () => {
     montar("#/desenvolvimento", "master_tecnico");
     expect(rotaRecebida()).toEqual({ tela: "lista" });
-    expect(screen.getByLabelText("Pode editar")).toHaveTextContent("false");
+    expect(screen.getByLabelText("Pode editar")).toHaveTextContent("true");
   });
 
   it("colaborador não abre o módulo pela URL", () => {

@@ -1807,6 +1807,9 @@ function BotaoDeTeste({
             assunto: email.assunto ?? null,
             titulo: email.titulo ?? null,
             mensagem: email.mensagem ?? null,
+            modelo: email.modelo,
+            corPrincipal: email.corPrincipal ?? null,
+            corFundo: email.corFundo ?? null,
           })
             .then(() => setEstado("feito"))
             .catch(() => setEstado("falhou"));

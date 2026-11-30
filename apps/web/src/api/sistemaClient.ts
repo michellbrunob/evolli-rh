@@ -85,12 +85,64 @@ export interface Integracao {
 }
 
 export type EstadoDoServico =
-  "ok" | "falha" | "configurado" | "nao_configurado" | "memoria" | "falso";
+  | "ok"
+  | "falha"
+  | "configurado"
+  | "nao_configurado"
+  | "memoria"
+  | "falso"
+  | "desabilitado";
 
 export interface Armazenamento {
   readonly modo: "r2" | "memoria";
   readonly estado: EstadoDoServico;
   readonly variaveis: readonly VariavelDeAmbiente[];
+  /** T221 — de onde vem a configuração (a tela vale sobre o ambiente). */
+  readonly origem?: "tela" | "ambiente";
+  readonly chaveDeSegredos?: boolean;
+  readonly tela?: {
+    readonly endpoint: string | null;
+    readonly regiao: string | null;
+    readonly bucket: string | null;
+    readonly chaveDeAcesso: string | null;
+    readonly segredoDefinido: boolean;
+    readonly segredoDefinidoEm: string | null;
+    readonly completa: boolean;
+    readonly atualizadoEm: string;
+  } | null;
+}
+
+/** T221 — Antivírus (ClamAV): estado e a configuração da tela. */
+export interface Antivirus {
+  readonly estado: EstadoDoServico | "desabilitado";
+  readonly variaveis: readonly VariavelDeAmbiente[];
+  readonly origem: "tela" | "ambiente";
+  readonly desabilitado: boolean;
+  readonly tela: {
+    readonly habilitado: boolean;
+    readonly host: string | null;
+    readonly porta: number | null;
+    readonly tempoLimiteMs: number | null;
+    readonly atualizadoEm: string;
+  } | null;
+}
+
+export interface EntradaDoAntivirus {
+  readonly habilitado: boolean;
+  readonly host: string;
+  readonly porta: number | null;
+  readonly tempoLimiteMs: number | null;
+  readonly confirmarDesabilitar?: boolean;
+}
+
+export interface EntradaDoArmazenamento {
+  readonly endpoint: string;
+  readonly regiao: string;
+  readonly bucket: string;
+  readonly chaveDeAcesso: string;
+  /** Vazia = mantém a gravada. */
+  readonly segredo: string;
+  readonly removerSegredo: boolean;
 }
 
 export interface Operacao {
@@ -120,6 +172,12 @@ export interface ServicoDoSistema {
   testarEmail(destinatario: string): Promise<AndamentoDoTeste>;
   andamentoDoTeste(id: string): Promise<AndamentoDoTeste>;
   armazenamento(): Promise<Armazenamento>;
+  salvarArmazenamento(entrada: EntradaDoArmazenamento): Promise<Armazenamento>;
+  testarArmazenamento(): Promise<{ ok: boolean; codigo: string }>;
+  antivirus(): Promise<Antivirus>;
+  salvarAntivirus(entrada: EntradaDoAntivirus): Promise<Antivirus>;
+  restaurarAntivirus(): Promise<Antivirus>;
+  testarAntivirus(): Promise<{ ok: boolean; codigo: string }>;
   operacao(): Promise<Operacao>;
   contasInternas(): Promise<readonly ContaInterna[]>;
 }
@@ -166,6 +224,16 @@ export const servicoDoSistemaDoServidor: ServicoDoSistema = {
   andamentoDoTeste: (id) =>
     pedir<AndamentoDoTeste>(`/email/teste/${encodeURIComponent(id)}`, "GET"),
   armazenamento: () => pedir<Armazenamento>("/armazenamento", "GET"),
+  salvarArmazenamento: (entrada) =>
+    pedir<Armazenamento>("/armazenamento", "PUT", entrada),
+  antivirus: () => pedir<Antivirus>("/antivirus", "GET"),
+  salvarAntivirus: (entrada) => pedir<Antivirus>("/antivirus", "PUT", entrada),
+  restaurarAntivirus: () =>
+    pedir<Antivirus>("/antivirus/restaurar", "POST", {}),
+  testarAntivirus: () =>
+    pedir<{ ok: boolean; codigo: string }>("/antivirus/teste", "POST", {}),
+  testarArmazenamento: () =>
+    pedir<{ ok: boolean; codigo: string }>("/armazenamento/teste", "POST", {}),
   operacao: () => pedir<Operacao>("/operacao", "GET"),
   contasInternas: async () =>
     (await pedir<{ contas: ContaInterna[] }>("/contas-internas", "GET")).contas,

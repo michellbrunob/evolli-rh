@@ -759,7 +759,7 @@ function mensagemSemReferencias(
   const base = `Esta empresa ainda não tem cadastro ativo de ${listaComE(
     faltando,
   )}, e a admissão exige Departamento e Cargo. Nada será enviado até isso ser resolvido.`;
-  if (papelDoAtor === "rh") {
+  if (papelDoAtor === "rh" || papelDoAtor === "master_tecnico") {
     return `${base} Use o botão "+" ao lado de ${listaComE(
       faltando,
     )}, em Lotação inicial, para cadastrar sem sair desta página.`;
@@ -1238,7 +1238,7 @@ export function NovaAdmissaoScreen({
   // T183 — as jornadas ATIVAS, só para o RH (o DP admite sem jornada). Uma
   // falha aqui não impede a admissão: a jornada é opcional.
   const [carregandoJornadas, setCarregandoJornadas] = useState(
-    papelDoAtor === "rh",
+    papelDoAtor === "rh" || papelDoAtor === "master_tecnico",
   );
   const [jornadasIndisponiveis, setJornadasIndisponiveis] = useState(false);
   // T209 — etapa 2: a jornada da tabela de horário saiu da admissão
@@ -1246,7 +1246,7 @@ export function NovaAdmissaoScreen({
   void carregandoJornadas;
   void jornadasIndisponiveis;
   useEffect(() => {
-    if (papelDoAtor !== "rh") return;
+    if (papelDoAtor !== "rh" && papelDoAtor !== "master_tecnico") return;
     let vigente = true;
     void (async () => {
       try {
@@ -1671,7 +1671,7 @@ export function NovaAdmissaoScreen({
    * de sucesso o formulário nem existe.
    */
   function botaoNovaReferencia(tipo: TipoReferenciaRapida): ReactNode {
-    if (papelDoAtor !== "rh") return null;
+    if (papelDoAtor !== "rh" && papelDoAtor !== "master_tecnico") return null;
     return (
       <Button
         type="button"
@@ -1695,7 +1695,12 @@ export function NovaAdmissaoScreen({
   function criacaoDe(
     tipo: TipoReferenciaInline,
   ): { onCriar: (nome: string) => void } | undefined {
-    if (papelDoAtor !== "rh" || !empresa || carregandoOpcoes || salvando) {
+    if (
+      (papelDoAtor !== "rh" && papelDoAtor !== "master_tecnico") ||
+      !empresa ||
+      carregandoOpcoes ||
+      salvando
+    ) {
       return undefined;
     }
     return { onCriar: (nome) => setCriacaoInline({ tipo, nome }) };
@@ -2018,7 +2023,7 @@ export function NovaAdmissaoScreen({
       (c) => c.nome.trim().toLocaleLowerCase("pt-BR") === chave,
     );
     if (existente) return existente.id;
-    if (papelDoAtor !== "rh") {
+    if (papelDoAtor !== "rh" && papelDoAtor !== "master_tecnico") {
       throw new CargoIndisponivel(
         "Este cargo não está no cadastro. Peça ao RH para cadastrá-lo, ou deixe o campo em branco.",
       );
@@ -3699,7 +3704,7 @@ export function NovaAdmissaoScreen({
                 ? `${plural(Number(campos.jornadaSemanalHoras), "hora", "horas")} por semana`
                 : "Não informada"}
             </dd>
-            {papelDoAtor === "rh" ? (
+            {papelDoAtor === "rh" || papelDoAtor === "master_tecnico" ? (
               <>
                 <dt>Horário de trabalho</dt>
                 <dd>
