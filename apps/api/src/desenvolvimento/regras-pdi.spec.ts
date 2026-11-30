@@ -790,4 +790,53 @@ describe("T218 — regras do PDI", () => {
       );
     });
   });
+
+  describe("provas adicionais", () => {
+    it("vencido só com prazo estritamente antes de hoje", () => {
+      expect(situacaoDoPrazo("2026-12-01", 0, "2026-12-01").estado).toBe(
+        "no_prazo",
+      );
+      expect(situacaoDoPrazo("2026-11-30", 0, "2026-12-01").estado).toBe(
+        "vencido",
+      );
+    });
+
+    it("conduzir (entregáveis e conversas) só em andamento", () => {
+      expect(acaoPermitida("pausado", false, "conduzir")).toBe(false);
+      expect(acaoPermitida("rascunho", false, "conduzir")).toBe(false);
+      expect(acaoPermitida("em_andamento", false, "conduzir")).toBe(true);
+    });
+
+    it("lembrete 'sem registro' só quando o RH foi escolhido", () => {
+      const sem = lembretesDaConversa("2027-01-04", {
+        gestor: true,
+        colaborador: true,
+        rh: false,
+      });
+      expect(sem.map((l) => l.tipo)).toEqual(["antes_da_conversa"]);
+      const com = lembretesDaConversa("2027-01-04", {
+        gestor: true,
+        colaborador: true,
+        rh: true,
+      });
+      expect(com.map((l) => l.tipo)).toEqual([
+        "antes_da_conversa",
+        "sem_registro",
+      ]);
+    });
+
+    it("próximo PDI ignora os pontos atingidos", () => {
+      const plano = planoDoProximoPdi([
+        {
+          categoriaChave: "resultados",
+          categoriaNome: "Resultados",
+          titulo: "Atingido",
+          descricao: null,
+          resultado: "atingido",
+          entregaveis: [{ titulo: "A", estado: "pendente" }],
+        },
+      ]);
+      expect(plano.categorias.flatMap((c) => c.pontos)).toEqual([]);
+    });
+  });
 });

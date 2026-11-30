@@ -2089,4 +2089,305 @@ describe("T218 — PDI (e2e)", () => {
       expect(acoes.filter((x) => x === "authorization_denied")).toHaveLength(2);
     });
   });
+
+  // -----------------------------------------------------------------------
+  describe("provas adicionais", () => {
+    const linkNoRascunho = (pdiId: string, pontoId: string) =>
+      post(`/v1/pdis/${pdiId}/pontos/${pontoId}/links`, rhA).send({
+        url: "https://exemplo.test/a",
+      });
+
+    it("gestor não comenta nem anexa em PDI fora do alcance", async () => {
+      const fora = await admitir(rhA, empresaA);
+      const pdi = await pdiAtivo(fora);
+      const [p1] = pontos(pdi);
+      await post(
+        `/v1/pdis/${pdi.id}/entregaveis/${p1!.entregaveis[0]!.id}/comentarios`,
+        gestorA,
+      )
+        .send({ texto: "x" })
+        .expect(404);
+      await post(`/v1/pdis/${pdi.id}/pontos/${p1!.id}/links`, gestorA)
+        .send({ url: "https://exemplo.test/x" })
+        .expect(404);
+      const lista = await get(
+        `/v1/pdis?colaboradorId=${fora.id}`,
+        gestorA,
+      ).expect(200);
+      expect(lista.body.total).toBe(0);
+    });
+
+    it("gestor responsável conduz o PDI de fora do time", async () => {
+      const fora = await admitir(rhA, empresaA);
+      const criado = await criarPdi(fora.id, {
+        ...DADOS,
+        plano: planoBasico(),
+        gestorResponsavelId: pessoaGestora.id,
+      });
+      await post(`/v1/pdis/${criado.id}/ativar`, rhA).send().expect(200);
+      const e = pontos(criado)[0]!.entregaveis[0]!;
+      const r = await post(
+        `/v1/pdis/${criado.id}/entregaveis/${e.id}/concluir`,
+        gestorA,
+      )
+        .send()
+        .expect(200);
+      expect(pontos(r.body)[0]!.entregaveis[0]!.estado).toBe("concluido");
+      await post(`/v1/pdis/${criado.id}/cancelar`, rhA).send({}).expect(200);
+    });
+
+    it("vigente pausado também bloqueia ativar outro (409 com o id)", async () => {
+      const p = await admitir(rhA, empresaA);
+      const a = await pdiAtivo(p);
+      await post(`/v1/pdis/${a.id}/pausar`, rhA)
+        .send({ motivo: "Licença" })
+        .expect(200);
+      const b = await criarPdi(p.id, { ...DADOS, plano: planoBasico() });
+      const r = await post(`/v1/pdis/${b.id}/ativar`, rhA).send().expect(409);
+      expect(r.body).toMatchObject({
+        codigo: "pdi_ja_em_andamento",
+        pdiId: a.id,
+      });
+    });
+
+    it("duplicado para quem já tem vigente: ativar dá 409 com o id", async () => {
+      const p = await admitir(rhA, empresaA);
+      const outra = await admitir(rhA, empresaA);
+      const vigente = await pdiAtivo(outra);
+      const origem = await pdiAtivo(p);
+      const copia = (
+        await post(`/v1/pdis/${origem.id}/duplicar`, rhA)
+          .send({ colaboradorId: outra.id })
+          .expect(201)
+      ).body;
+      await patch(`/v1/pdis/${copia.id}`, rhA)
+        .send({ ...DADOS })
+        .expect(200);
+      await put(`/v1/pdis/${copia.id}/plano`, rhA)
+        .send(planoBasico())
+        .expect(200);
+      const r = await post(`/v1/pdis/${copia.id}/ativar`, rhA)
+        .send()
+        .expect(409);
+      expect(r.body.pdiId).toBe(vigente.id);
+    });
+
+    it("desligamento com PDI pausado também cancela", async () => {
+      const p = await admitir(rhA, empresaA);
+      const pdi = await pdiAtivo(p);
+      await post(`/v1/pdis/${pdi.id}/pausar`, rhA)
+        .send({ motivo: "Licença" })
+        .expect(200);
+      await desligar(p);
+      const lido = (await get(`/v1/pdis/${pdi.id}`, rhA).expect(200)).body;
+      expect(lido.estado).toBe("cancelado");
+      expect(lido.pausa).toBeNull();
+      expect(lido.cancelamento.porDesligamento).toBe(true);
+    });
+
+    it("desligamento: a lista mostra o cancelado por desligamento", async () => {
+      const p = await admitir(rhA, empresaA);
+      const pdi = await pdiAtivo(p);
+      await desligar(p);
+      const lista = await get(
+        `/v1/pdis?colaboradorId=${p.id}&estado=cancelado`,
+        rhA,
+      ).expect(200);
+      expect(lista.body.itens).toEqual([
+        expect.objectContaining({ id: pdi.id, canceladoPorDesligamento: true }),
+      ]);
+    });
+
+    it("desligado: o plano do rascunho é só leitura", async () => {
+      const p = await admitir(rhA, empresaA);
+      const rascunho = await criarPdi(p.id, { plano: planoBasico() });
+      await desligar(p);
+      const r = await put(`/v1/pdis/${rascunho.id}/plano`, rhA)
+        .send(planoBasico())
+        .expect(409);
+      expect(r.body.codigo).toBe("pdi_somente_leitura");
+    });
+
+    it("desligado: anexar no rascunho é só leitura", async () => {
+      const p = await admitir(rhA, empresaA);
+      const rascunho = await criarPdi(p.id, { plano: planoBasico() });
+      await desligar(p);
+      const r = await linkNoRascunho(
+        rascunho.id,
+        pontos(rascunho)[0]!.id,
+      ).expect(409);
+      expect(r.body.codigo).toBe("pdi_somente_leitura");
+    });
+
+    it("antivírus também no rascunho", async () => {
+      const p = await admitir(rhA, empresaA);
+      const rascunho = await criarPdi(p.id, { plano: planoBasico() });
+      const r = await post(
+        `/v1/pdis/${rascunho.id}/pontos/${pontos(rascunho)[0]!.id}/anexos`,
+        rhA,
+      )
+        .set("Content-Type", "application/octet-stream")
+        .set("x-evolli-anexo-tipo", "application/pdf")
+        .set("x-evolli-anexo-extensao", "pdf")
+        .send(PDF_COM_VIRUS)
+        .expect(422);
+      expect(r.body.codigo).toBe("pdi_anexo_reprovado_antivirus");
+      expect(
+        await prisma.pdiAnexo.count({ where: { pdiId: rascunho.id } }),
+      ).toBe(0);
+    });
+
+    it("antivírus em planilha (XLSX)", async () => {
+      const p = await admitir(rhA, empresaA);
+      const rascunho = await criarPdi(p.id, { plano: planoBasico() });
+      const xlsx = Buffer.concat([
+        Buffer.from([0x50, 0x4b, 0x03, 0x04]),
+        Buffer.from(
+          `[Content_Types].xml xl/workbook.xml ${ASSINATURA_DE_TESTE_ANTIVIRUS}`,
+          "latin1",
+        ),
+        Buffer.from([0x50, 0x4b, 0x05, 0x06]),
+        Buffer.alloc(18, 0),
+      ]);
+      const r = await post(
+        `/v1/pdis/${rascunho.id}/pontos/${pontos(rascunho)[0]!.id}/anexos`,
+        rhA,
+      )
+        .set("Content-Type", "application/octet-stream")
+        .set(
+          "x-evolli-anexo-tipo",
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        .set("x-evolli-anexo-extensao", "xlsx")
+        .send(xlsx)
+        .expect(422);
+      expect(r.body.codigo).toBe("pdi_anexo_reprovado_antivirus");
+    });
+
+    it("concluir sem nenhum resultado: incompleto", async () => {
+      const p = await admitir(rhA, empresaA);
+      const pdi = await pdiAtivo(p);
+      const r = await post(`/v1/pdis/${pdi.id}/concluir`, rhA)
+        .send({ resultados: [] })
+        .expect(422);
+      expect(r.body.erros).toEqual([
+        { campo: "resultados", motivo: "incompleto" },
+      ]);
+      expect(
+        (await get(`/v1/pdis/${pdi.id}`, rhA).expect(200)).body.estado,
+      ).toBe("em_andamento");
+    });
+
+    it("concluir com o resultado de um só ponto: incompleto", async () => {
+      const p = await admitir(rhA, empresaA);
+      const pdi = await pdiAtivo(p);
+      const [, p2] = pontos(pdi);
+      const r = await post(`/v1/pdis/${pdi.id}/concluir`, rhA)
+        .send({ resultados: [{ pontoId: p2!.id, resultado: "parcial" }] })
+        .expect(422);
+      expect(r.body.erros).toEqual([
+        { campo: "resultados", motivo: "incompleto" },
+      ]);
+    });
+
+    it("próximo PDI: tudo atingido não leva nenhum ponto", async () => {
+      const p = await admitir(rhA, empresaA);
+      const pdi = await pdiAtivo(p);
+      const r = await post(`/v1/pdis/${pdi.id}/concluir`, rhA)
+        .send({
+          resultados: pontos(pdi).map((x) => ({
+            pontoId: x.id,
+            resultado: "atingido",
+          })),
+          criarProximo: true,
+        })
+        .expect(200);
+      const proximo = (
+        await get(`/v1/pdis/${r.body.proximoPdiCriadoId}`, rhA).expect(200)
+      ).body;
+      expect(pontos(proximo)).toEqual([]);
+    });
+
+    it("arquivado sai da lista padrão e aparece em estado=arquivado", async () => {
+      const p = await admitir(rhA, empresaA);
+      const pdi = await pdiAtivo(p);
+      await post(`/v1/pdis/${pdi.id}/cancelar`, rhA).send({}).expect(200);
+      await post(`/v1/pdis/${pdi.id}/arquivar`, rhA).send().expect(200);
+      const padrao = await get(`/v1/pdis?colaboradorId=${p.id}`, rhA).expect(
+        200,
+      );
+      expect(padrao.body.total).toBe(0);
+      const arquivados = await get(
+        `/v1/pdis?colaboradorId=${p.id}&estado=arquivado`,
+        rhA,
+      ).expect(200);
+      expect(arquivados.body.itens.map((i: { id: string }) => i.id)).toEqual([
+        pdi.id,
+      ]);
+    });
+
+    it("cancelado (sem arquivar) continua na lista padrão; arquivado não", async () => {
+      const p = await admitir(rhA, empresaA);
+      const a = await pdiAtivo(p);
+      await post(`/v1/pdis/${a.id}/cancelar`, rhA).send({}).expect(200);
+      const b = await pdiAtivo(p);
+      await post(`/v1/pdis/${b.id}/cancelar`, rhA).send({}).expect(200);
+      await post(`/v1/pdis/${b.id}/arquivar`, rhA).send().expect(200);
+      const lista = await get(`/v1/pdis?colaboradorId=${p.id}`, rhA).expect(
+        200,
+      );
+      expect(lista.body.itens.map((i: { id: string }) => i.id)).toEqual([a.id]);
+    });
+
+    it("DP não vê a nota privada que o gestor gravou", async () => {
+      const pdi = await pdiAtivo(pessoaDoTime);
+      await post(`/v1/pdis/${pdi.id}/conversas`, gestorA)
+        .send({
+          realizadaEm: HOJE,
+          modo: "livre",
+          texto: "Conversa",
+          notaPrivada: "Nota reservada",
+        })
+        .expect(201);
+      const dp = await get(`/v1/pdis/${pdi.id}`, dpA).expect(200);
+      expect(JSON.stringify(dp.body)).not.toContain("Nota reservada");
+      await post(`/v1/pdis/${pdi.id}/cancelar`, rhA).send({}).expect(200);
+    });
+
+    it("pausado: reabrir entregável também para (409)", async () => {
+      const p = await admitir(rhA, empresaA);
+      const pdi = await pdiAtivo(p);
+      const e = pontos(pdi)[0]!.entregaveis[0]!;
+      await post(`/v1/pdis/${pdi.id}/entregaveis/${e.id}/concluir`, rhA)
+        .send()
+        .expect(200);
+      await post(`/v1/pdis/${pdi.id}/pausar`, rhA)
+        .send({ motivo: "Licença" })
+        .expect(200);
+      const r = await post(
+        `/v1/pdis/${pdi.id}/entregaveis/${e.id}/reabrir`,
+        rhA,
+      )
+        .send()
+        .expect(409);
+      expect(r.body.codigo).toBe("pdi_estado_nao_permite");
+    });
+
+    it("lembretes sem RH: só os de antes da conversa", async () => {
+      const p = await admitir(rhA, empresaA);
+      const criado = await criarPdi(p.id, {
+        ...DADOS,
+        plano: planoBasico(),
+        lembretes: { gestor: true, colaborador: true, rh: false },
+      });
+      const r = await post(`/v1/pdis/${criado.id}/ativar`, rhA)
+        .send()
+        .expect(200);
+      const lembretes = await prisma.pdiLembrete.findMany({
+        where: { pdiId: criado.id },
+      });
+      expect(lembretes).toHaveLength(r.body.conversas.length);
+      expect(lembretes.every((l) => l.tipo === "antes_da_conversa")).toBe(true);
+    });
+  });
 });

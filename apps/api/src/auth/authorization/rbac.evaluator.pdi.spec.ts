@@ -80,4 +80,12 @@ describe("T218 — RBAC do PDI", () => {
     expect(pode("rh", "pdi", "read", undefined, null)).toBe(false);
     expect(pode("master_tecnico", "pdi", "read", EMPRESA)).toBe(true);
   });
+
+  it("DP e master nunca leem a nota privada, nem na própria empresa", () => {
+    expect(pode("dp", "nota_privada_pdi", "read", EMPRESA)).toBe(false);
+    expect(pode("master_tecnico", "nota_privada_pdi", "read", EMPRESA)).toBe(
+      false,
+    );
+    expect(pode("gestor", "nota_privada_pdi", "read", EMPRESA)).toBe(true);
+  });
 });

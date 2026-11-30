@@ -387,4 +387,32 @@ describe("T218 — projeção do PDI", () => {
       ),
     ).toEqual([]);
   });
+
+  describe("provas adicionais", () => {
+    it("prazo de hoje não vence (resumo do PDI)", () => {
+      const pdi = pdiBase();
+      // p-res vence em 10/12: nesse dia ainda não é vencido.
+      expect(resumirPdi(pdi, "2026-12-10").alertas.pontosVencidos).toBe(0);
+      expect(resumirPdi(pdi, "2026-12-11").alertas.pontosVencidos).toBe(1);
+    });
+
+    it("prazo de hoje não vence (resumo por categoria)", () => {
+      const res = resumoPorCategoria(pdiBase(), "2026-12-10").find(
+        (c) => c.chave === "resultados",
+      )!;
+      expect(res.prazo).toEqual({ data: "2026-12-10", vencido: false });
+    });
+
+    it("pausado: sem conduzir, mas comenta e anexa", () => {
+      expect(acoesDoAtor("pausado", false, TUDO, false)).toEqual([
+        "retomar",
+        "concluir",
+        "cancelar",
+        "editar_dados",
+        "editar_plano",
+        "comentar",
+        "anexar",
+      ]);
+    });
+  });
 });
