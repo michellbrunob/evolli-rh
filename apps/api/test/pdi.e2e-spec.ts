@@ -174,6 +174,8 @@ describe("T218 — PDI (e2e)", () => {
   let equipeA: string;
   let pessoaDoTime: Pessoa;
   let pessoaGestora: Pessoa;
+  /** Gestora sem conta de acesso: o gestor responsável padrão (P3-01). */
+  let gestoraNeutra: Pessoa;
   const outrosPapeis: [string, Credencial][] = [];
   const armazenamento = new ArmazenamentoEmMemoria();
   const verificador = new VerificadorFalso();
@@ -274,7 +276,11 @@ describe("T218 — PDI (e2e)", () => {
   }
 
   async function pdiAtivo(p: Pessoa, plano = planoBasico()) {
-    const criado = await criarPdi(p.id, { ...DADOS, plano });
+    const criado = await criarPdi(p.id, {
+      ...DADOS,
+      gestorResponsavelId: gestoraNeutra.id,
+      plano,
+    });
     const r = await post(`/v1/pdis/${criado.id}/ativar`, rhA)
       .send()
       .expect(200);
@@ -428,6 +434,7 @@ describe("T218 — PDI (e2e)", () => {
     ).body.id;
     pessoaGestora = await admitir(rhA, empresaA);
     pessoaDoTime = await admitir(rhA, empresaA, { equipeId: equipeA });
+    gestoraNeutra = await admitir(rhA, empresaA);
     gestorA = await criarDireto("gestor.pdia@example.test", "gestor", empresaA);
     const contaGestor = await prisma.accessUser.findUniqueOrThrow({
       where: { email: "gestor.pdia@example.test" },
@@ -1029,6 +1036,7 @@ describe("T218 — PDI (e2e)", () => {
       expect(vazio.body.erros).toEqual([
         { campo: "plano", motivo: "sem_pontos" },
       ]);
+      // P3-04: ponto sem prazo é aceito (prazo opcional).
       const semPrazo = await put(`/v1/pdis/${pdi.id}/plano`, rhA)
         .send({
           categorias: [
@@ -1040,10 +1048,8 @@ describe("T218 — PDI (e2e)", () => {
             },
           ],
         })
-        .expect(422);
-      expect(semPrazo.body.erros).toEqual([
-        { campo: "plano.prazo", motivo: "obrigatorio" },
-      ]);
+        .expect(200);
+      expect(pontos(semPrazo.body).map((x) => x.titulo)).toEqual(["x"]);
     });
   });
 
@@ -1051,7 +1057,10 @@ describe("T218 — PDI (e2e)", () => {
   describe("ativar e estados", () => {
     it("pendências para ativar por campo", async () => {
       const p = await admitir(rhA, empresaA);
-      const pdi = await criarPdi(p.id, { foco: "novo_no_cargo" });
+      const pdi = await criarPdi(p.id, {
+        foco: "novo_no_cargo",
+        gestorResponsavelId: gestoraNeutra.id,
+      });
       const r = await post(`/v1/pdis/${pdi.id}/ativar`, rhA).send().expect(422);
       expect(r.body.erros).toEqual([
         { campo: "titulo", motivo: "obrigatorio" },
@@ -1071,6 +1080,7 @@ describe("T218 — PDI (e2e)", () => {
       const p = await admitir(rhA, empresaA);
       const criado = await criarPdi(p.id, {
         ...DADOS,
+        gestorResponsavelId: gestoraNeutra.id,
         plano: planoBasico(),
         lembretes: { gestor: true, colaborador: false, rh: true },
       });
@@ -1124,6 +1134,59 @@ describe("T218 — PDI (e2e)", () => {
       expect(sumiu.body.erros).toEqual([
         { campo: "titulo", motivo: "obrigatorio" },
       ]);
+    });
+
+    it("P3-01: sem gestor ativa sem conversas; ganhar gestor gera a agenda e perder tira", async () => {
+      const p = await admitir(rhA, empresaA);
+      const criado = await criarPdi(p.id, {
+        titulo: "Sem quem conduza",
+        foco: "crescer_no_cargo",
+        inicio: HOJE,
+        fim: FIM,
+        cadencia: "mensal",
+        lembretes: { gestor: true, colaborador: true, rh: true },
+        plano: planoBasico(),
+      });
+      expect(criado.gestorResponsavel).toBeNull();
+      expect(criado.primeiraConversa).toBeNull();
+      const r = await post(`/v1/pdis/${criado.id}/ativar`, rhA)
+        .send()
+        .expect(200);
+      expect(r.body.estado).toBe("em_andamento");
+      expect(r.body.conversas).toEqual([]);
+      expect(
+        await prisma.pdiLembrete.count({ where: { pdiId: criado.id } }),
+      ).toBe(0);
+      const comGestor = await patch(`/v1/pdis/${criado.id}`, rhA)
+        .send({ gestorResponsavelId: gestoraNeutra.id })
+        .expect(200);
+      expect(comGestor.body.primeiraConversa).not.toBeNull();
+      expect(comGestor.body.conversas.length).toBeGreaterThanOrEqual(2);
+      const semGestor = await patch(`/v1/pdis/${criado.id}`, rhA)
+        .send({ gestorResponsavelId: null })
+        .expect(200);
+      expect(semGestor.body.conversas).toEqual([]);
+    });
+
+    it("P3-04: ativa com ponto sem prazo, que nunca fica vencido", async () => {
+      const p = await admitir(rhA, empresaA);
+      const plano = planoBasico();
+      delete (plano.categorias[0]!.pontos[0] as { prazo?: string }).prazo;
+      const criado = await criarPdi(p.id, {
+        ...DADOS,
+        gestorResponsavelId: gestoraNeutra.id,
+        plano,
+      });
+      const r = await post(`/v1/pdis/${criado.id}/ativar`, rhA)
+        .send()
+        .expect(200);
+      const [semPrazo] = pontos(r.body);
+      expect(
+        (semPrazo as unknown as { prazo: string | null }).prazo,
+      ).toBeNull();
+      const aba = (await get(`/v1/colaboradores/${p.id}/pdis`, rhA).expect(200))
+        .body;
+      expect(aba.atual.alertas.pontoVencido).toBe(false);
     });
 
     it("um em andamento por pessoa: 409 com o id do vigente", async () => {
@@ -1921,7 +1984,7 @@ describe("T218 — PDI (e2e)", () => {
       expect(lido.estado).toBe("cancelado");
       expect(lido.cancelamento).toMatchObject({
         porDesligamento: true,
-        motivo: "Desligamento da pessoa",
+        motivo: "A pessoa saiu da empresa",
       });
       expect(lido.somenteLeitura).toBe(true);
       expect(lido.acoes).toEqual(["arquivar"]);

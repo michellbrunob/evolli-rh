@@ -689,6 +689,35 @@ describe("T218 — regras do PDI", () => {
       ]);
     });
 
+    it("P3-01: sem gestor responsável, sem conversas — cadência e 1ª conversa não pesam", () => {
+      expect(
+        pendenciasParaAtivar({
+          ...completo,
+          semGestor: true,
+          cadencia: null,
+          primeiraConversa: null,
+        }),
+      ).toEqual([]);
+      expect(
+        pendenciasParaAtivar({
+          ...completo,
+          semGestor: true,
+          primeiraConversa: "2027-03-01",
+        }),
+      ).toEqual([]);
+      // Com gestor, continuam exigidas.
+      expect(
+        pendenciasParaAtivar({
+          ...completo,
+          cadencia: null,
+          primeiraConversa: null,
+        }),
+      ).toEqual([
+        { campo: "cadencia", motivo: "obrigatorio" },
+        { campo: "primeiraConversa", motivo: "obrigatorio" },
+      ]);
+    });
+
     it("período: fim antes, mais de 24 meses e 1ª conversa fora", () => {
       expect(pendenciasParaAtivar({ ...completo, fim: "2026-12-01" })).toEqual([
         { campo: "fim", motivo: "fim_antes_do_inicio" },
@@ -704,13 +733,13 @@ describe("T218 — regras do PDI", () => {
       ).toEqual([{ campo: "primeiraConversa", motivo: "fora_do_periodo" }]);
     });
 
-    it("ponto sem prazo ou sem entregável", () => {
+    it("P3-04: ponto sem prazo ativa; ponto sem entregável, não", () => {
       expect(
         pendenciasParaAtivar({
           ...completo,
           pontos: [{ prazo: null, entregaveis: 1 }],
         }),
-      ).toEqual([{ campo: "plano.prazo", motivo: "obrigatorio" }]);
+      ).toEqual([]);
       expect(
         pendenciasParaAtivar({
           ...completo,

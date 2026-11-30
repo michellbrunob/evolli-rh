@@ -810,6 +810,11 @@ export interface DadosParaAtivar {
   cadencia: CadenciaPdi | null;
   primeiraConversa: Dia | null;
   pontos: readonly { prazo: Dia | null; entregaveis: number }[];
+  /**
+   * P3-01: sem gestor responsável o PDI não tem conversas — a cadência e a
+   * 1ª conversa não são exigidas.
+   */
+  semGestor?: boolean;
 }
 
 export type CampoParaAtivar =
@@ -820,8 +825,7 @@ export type CampoParaAtivar =
   | "fim"
   | "cadencia"
   | "primeiraConversa"
-  | "plano"
-  | "plano.prazo";
+  | "plano";
 
 export type MotivoParaAtivar =
   | "obrigatorio"
@@ -834,8 +838,9 @@ export type MotivoParaAtivar =
 /**
  * Pendências para ativar: título, foco (e o cargo-alvo nos focos que o
  * pedem), início e fim (fim depois do início; até 24 meses), cadência e a
- * 1ª conversa dentro do período, pelo menos 1 ponto, e todo ponto com
- * prazo e pelo menos 1 entregável. Datas no passado são aceitas (D8).
+ * 1ª conversa dentro do período (só com gestor responsável, P3-01), pelo
+ * menos 1 ponto, e todo ponto com pelo menos 1 entregável (o prazo é
+ * opcional, P3-04). Datas no passado são aceitas (D8).
  */
 export function pendenciasParaAtivar(
   d: DadosParaAtivar,
@@ -856,14 +861,17 @@ export function pendenciasParaAtivar(
     }
   }
   if (
-    !d.cadencia ||
-    !(CADENCIAS_PDI as readonly string[]).includes(d.cadencia)
+    !d.semGestor &&
+    (!d.cadencia || !(CADENCIAS_PDI as readonly string[]).includes(d.cadencia))
   ) {
     e.push({ campo: "cadencia", motivo: "obrigatorio" });
   }
-  if (!d.primeiraConversa)
+  // P3-01: sem gestor não há conversas, nem 1ª conversa a conferir.
+  if (!d.semGestor && !d.primeiraConversa)
     e.push({ campo: "primeiraConversa", motivo: "obrigatorio" });
   else if (
+    !d.semGestor &&
+    d.primeiraConversa &&
     d.inicio &&
     d.fim &&
     (d.primeiraConversa < d.inicio || d.primeiraConversa > d.fim)
@@ -874,8 +882,7 @@ export function pendenciasParaAtivar(
   if (d.pontos.some((p) => p.entregaveis === 0)) {
     e.push({ campo: "plano", motivo: "sem_entregaveis" });
   }
-  if (d.pontos.some((p) => !p.prazo))
-    e.push({ campo: "plano.prazo", motivo: "obrigatorio" });
+  // P3-04: o prazo do ponto é opcional (ponto sem prazo nunca vence).
   return e;
 }
 

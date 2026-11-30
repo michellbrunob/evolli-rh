@@ -778,6 +778,29 @@ export class PdiService {
       };
       this.coerenciaDasDatas(novo.inicio, novo.fim, novo.primeira, erros);
       const vigente = pdi.estado !== "rascunho";
+      if (
+        vigente &&
+        gestor !== null &&
+        novo.primeira === null &&
+        novo.inicio &&
+        novo.fim &&
+        novo.fim > novo.inicio
+      ) {
+        // P3-01: o PDI ativado sem gestor ganha um — a agenda nasce da
+        // 1ª conversa sugerida para o período.
+        const cadencia = ((dados.cadencia as CadenciaPdi | undefined) ??
+          pdi.cadencia ??
+          "mensal") as CadenciaPdi;
+        novo.primeira = primeiraConversaSugerida(
+          novo.inicio,
+          novo.fim,
+          cadencia,
+        );
+        if (novo.primeira) {
+          dados.primeiraConversa = dataDoDia(novo.primeira);
+          dados.cadencia = cadencia;
+        }
+      }
       if (vigente) {
         // Em andamento ou pausado, nada do que a ativação exige pode sumir.
         const pend = pendenciasParaAtivar({
@@ -796,6 +819,7 @@ export class PdiService {
             ? dados.cadencia
             : pdi.cadencia) as never,
           primeiraConversa: novo.primeira,
+          semGestor: gestor === null,
           pontos: [{ prazo: "x", entregaveis: 1 }],
         });
         for (const p of pend) {
@@ -822,6 +846,8 @@ export class PdiService {
         }
       }
       const mudouAgenda =
+        // P3-01: ganhar ou perder o gestor liga ou desliga a agenda.
+        (gestor === null) !== (pdi.gestorResponsavelId === null) ||
         novo.inicio !== DIA_OU_NULO(pdi.inicio) ||
         novo.fim !== DIA_OU_NULO(pdi.fim) ||
         novo.primeira !== DIA_OU_NULO(pdi.primeiraConversa) ||
@@ -913,14 +939,9 @@ export class PdiService {
       });
       if (desconhecidos.length > 0) recusar(desconhecidos);
       if (pdi.estado !== "rascunho") {
+        // P3-04: em andamento, o plano não fica vazio; o prazo é opcional.
         const pontos = plano.categorias.flatMap((c) => c.pontos);
-        const comPrazo = planoComPrazos(plano, DIA_OU_NULO(pdi.inicio));
-        const erros: ErroDeCampo[] = [];
-        if (pontos.length === 0) erros.push(erro("plano", "sem_pontos"));
-        if (comPrazo.categorias.some((c) => c.pontos.some((p) => !p.prazo))) {
-          erros.push(erro("plano.prazo", "obrigatorio"));
-        }
-        if (erros.length > 0) recusar(erros);
+        if (pontos.length === 0) recusar([erro("plano", "sem_pontos")]);
       }
       chaves.push(
         ...(await this.aplicarPlano(
@@ -1132,7 +1153,8 @@ export class PdiService {
   /**
    * Refaz as conversas previstas pela cadência (as já realizadas e as
    * agendadas à mão ficam): da 1ª conversa até o fim, em dia útil (feriados
-   * nacionais e locais da empresa), só depois da última realizada.
+   * nacionais e locais da empresa), só depois da última realizada. Sem
+   * gestor responsável, nenhuma (P3-01).
    */
   private async regerarAgenda(tx: Db, pdiId: string): Promise<void> {
     const pdi = await tx.pdi.findUniqueOrThrow({
@@ -1144,12 +1166,19 @@ export class PdiService {
         primeiraConversa: true,
         fim: true,
         cadencia: true,
+        gestorResponsavelId: true,
       },
     });
     await tx.pdiConversa.deleteMany({
       where: { pdiId, realizadaEm: null, origem: "cadencia" },
     });
-    if (pdi.primeiraConversa && pdi.fim && pdi.cadencia) {
+    // P3-01: sem gestor responsável não há quem conduza — sem agenda.
+    if (
+      pdi.gestorResponsavelId &&
+      pdi.primeiraConversa &&
+      pdi.fim &&
+      pdi.cadencia
+    ) {
       const primeira = diaDe(pdi.primeiraConversa);
       const fim = diaDe(pdi.fim);
       const ultima = await tx.pdiConversa.findFirst({
@@ -1281,6 +1310,7 @@ export class PdiService {
           fim: DIA_OU_NULO(pdi.fim),
           cadencia: pdi.cadencia,
           primeiraConversa: DIA_OU_NULO(pdi.primeiraConversa),
+          semGestor: pdi.gestorResponsavelId === null,
           pontos: pdi.pontos.map((p) => ({
             prazo: DIA_OU_NULO(p.prazo),
             entregaveis: pdi.entregaveis.filter((e) => e.pontoId === p.id)

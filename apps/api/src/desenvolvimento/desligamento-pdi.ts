@@ -1,11 +1,19 @@
 import { Prisma } from "@prisma/client";
 import type { PessoasAuditoriaService } from "../pessoas/pessoas-auditoria.service";
 import type { PessoasAuditContext } from "../pessoas/pessoas.types";
+import { textoDoCancelamento } from "./lista-pdi";
 
 type Db = Prisma.TransactionClient;
 
-/** Motivo gravado no PDI cancelado pelo desligamento (D4). */
-export const MOTIVO_DO_DESLIGAMENTO = "Desligamento da pessoa";
+/**
+ * Motivo gravado no PDI cancelado pelo desligamento (D4): o mesmo rótulo de
+ * "A pessoa saiu da empresa" da lista de motivos (P3-06), um texto só nos
+ * filtros e no histórico.
+ */
+export const MOTIVO_DO_DESLIGAMENTO = textoDoCancelamento(
+  "saiu_da_empresa",
+  null,
+);
 
 /**
  * Cancela o PDI: estado, quem e quando, o motivo, a marca de desligamento,

@@ -7,6 +7,7 @@ import {
   type LinhaDaLista,
 } from "./lista-pdi";
 import type { ResumoDoPdi } from "./projecao-pdi";
+import { MOTIVO_DO_DESLIGAMENTO } from "./desligamento-pdi";
 
 const HOJE = "2026-12-01";
 
@@ -162,6 +163,12 @@ describe("lista de PDIs — regras (P2-06, P2-07, P2-09)", () => {
     );
     expect(textoDoCancelamento("substituido_por_outro_pdi", "")).toBe(
       "Substituído por outro PDI",
+    );
+  });
+
+  it("P3-06: o desligamento grava o mesmo rótulo de “saiu da empresa”", () => {
+    expect(MOTIVO_DO_DESLIGAMENTO).toBe(
+      textoDoCancelamento("saiu_da_empresa", null),
     );
   });
 });
