@@ -196,6 +196,8 @@ export class GestorConsultaService {
   private async consultarEscopo(ctx: GestorConsultaContext): Promise<{
     empresaId: string | null;
     dataReferencia: string;
+    /** T218 — a pessoa do gestor (ligação vigente), ou `null`. */
+    gestorColaboradorId: string | null;
     itens: ReturnType<GestorConsultaService["comoItem"]>[];
   }> {
     // RELÓGIO LIDO UMA VEZ POR REQUISIÇÃO, e esta é a única leitura.
@@ -216,6 +218,7 @@ export class GestorConsultaService {
       return {
         empresaId: resolvido?.empresaId ?? null,
         dataReferencia: data,
+        gestorColaboradorId: resolvido?.colaboradorId ?? null,
         itens: [],
       };
     }
@@ -277,7 +280,26 @@ export class GestorConsultaService {
     return {
       empresaId,
       dataReferencia: data,
+      gestorColaboradorId: resolvido.colaboradorId,
       itens: vinculos.map((v) => this.comoItem(v)),
+    };
+  }
+
+  /**
+   * T218 — o alcance do gestor para o PDI (D3): a pessoa do gestor e as
+   * pessoas do time dele, pelo MESMO escopo vigente desta consulta (sessão,
+   * data do servidor, atribuições e exceções). Sem ligação ou sem time:
+   * vazio — nunca a empresa inteira. Não grava trilha: quem chama registra
+   * a própria leitura.
+   */
+  async alcanceDoGestor(ctx: GestorConsultaContext): Promise<{
+    gestorColaboradorId: string | null;
+    colaboradorIds: string[];
+  }> {
+    const r = await this.consultarEscopo(ctx);
+    return {
+      gestorColaboradorId: r.gestorColaboradorId,
+      colaboradorIds: [...new Set(r.itens.map((i) => i.colaboradorId))],
     };
   }
 

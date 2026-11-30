@@ -1,0 +1,53 @@
+import { Module } from "@nestjs/common";
+import { AuthModule } from "../auth/auth.module";
+import { AuditModule } from "../audit/audit.module";
+import { GestorModule } from "../gestor/gestor.module";
+import { PessoasAuditoriaService } from "../pessoas/pessoas-auditoria.service";
+import {
+  ARMAZENAMENTO_DE_DOCUMENTOS,
+  escolherArmazenamentoDeDocumentos,
+} from "../pessoas/documentos-colaborador/armazenamento-de-documentos";
+import {
+  VERIFICADOR_DE_ARQUIVOS,
+  escolherVerificadorDeArquivos,
+} from "../pessoas/documentos-colaborador/verificador-de-arquivos";
+import {
+  PdiModelosController,
+  PdisController,
+  PdisDoColaboradorController,
+} from "./pdi.controller";
+import { PdiService } from "./pdi.service";
+import { PdiAcessoService } from "./pdi-acesso.service";
+import { PdiAnexosService } from "./pdi-anexos.service";
+import { PdiModelosService } from "./pdi-modelos.service";
+
+/**
+ * T218 — Desenvolvimento (PDI): a aba da ficha, a página do PDI, a lista
+ * do módulo e os modelos. Mesmos guards de sessão, CSRF e autorização; o
+ * escopo do gestor vem do Gestor consultivo; os anexos usam o mesmo
+ * armazenamento privado e o mesmo antivírus dos documentos (ADR 0021).
+ */
+@Module({
+  imports: [AuthModule, AuditModule, GestorModule],
+  controllers: [
+    PdiModelosController,
+    PdisController,
+    PdisDoColaboradorController,
+  ],
+  providers: [
+    PdiService,
+    PdiAcessoService,
+    PdiAnexosService,
+    PdiModelosService,
+    PessoasAuditoriaService,
+    {
+      provide: ARMAZENAMENTO_DE_DOCUMENTOS,
+      useFactory: () => escolherArmazenamentoDeDocumentos(),
+    },
+    {
+      provide: VERIFICADOR_DE_ARQUIVOS,
+      useFactory: () => escolherVerificadorDeArquivos(),
+    },
+  ],
+})
+export class DesenvolvimentoModule {}

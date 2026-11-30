@@ -11,6 +11,8 @@ import {
   dividirIgualmente,
   dividirPesos,
   duracaoEmMeses,
+  idsDesconhecidos,
+  lembretesDaConversa,
   linkValido,
   mediaSimples,
   mesDoPdi,
@@ -679,6 +681,113 @@ describe("T218 — regras do PDI", () => {
         },
       ]);
       expect(sem.categorias.every((c) => c.pontos.length === 0)).toBe(true);
+    });
+  });
+
+  describe("lembretes (D9)", () => {
+    it("2 dias antes para os escolhidos; RH também 7 dias depois", () => {
+      expect(
+        lembretesDaConversa("2027-01-04", {
+          gestor: true,
+          colaborador: true,
+          rh: false,
+        }),
+      ).toEqual([
+        {
+          tipo: "antes_da_conversa",
+          data: "2027-01-02",
+          destinatarios: ["gestor", "colaborador"],
+        },
+      ]);
+      expect(
+        lembretesDaConversa("2027-01-04", {
+          gestor: false,
+          colaborador: false,
+          rh: true,
+        }),
+      ).toEqual([
+        {
+          tipo: "antes_da_conversa",
+          data: "2027-01-02",
+          destinatarios: ["rh"],
+        },
+        { tipo: "sem_registro", data: "2027-01-11", destinatarios: ["rh"] },
+      ]);
+      expect(
+        lembretesDaConversa("2027-01-04", {
+          gestor: false,
+          colaborador: false,
+          rh: false,
+        }),
+      ).toEqual([]);
+    });
+  });
+
+  describe("ids do plano na edição", () => {
+    const k = {
+      categoriasProprias: new Set([UUID_A]),
+      pontos: new Set([UUID_B]),
+      entregaveis: new Map([["33333333-3333-4333-8333-333333333333", UUID_B]]),
+    };
+    const E = "33333333-3333-4333-8333-333333333333";
+
+    it("conhecidos passam; categoria padrão ignora o id", () => {
+      expect(
+        idsDesconhecidos(
+          {
+            categorias: [
+              {
+                chave: "resultados",
+                id: "44444444-4444-4444-8444-444444444444",
+              },
+              {
+                id: UUID_A,
+                nome: "Própria",
+                pontos: [{ id: UUID_B, entregaveis: [{ id: E }] }],
+              },
+            ],
+          },
+          k,
+        ),
+      ).toEqual([]);
+    });
+
+    it("desconhecidos e entregável trocado de ponto são recusados", () => {
+      expect(
+        idsDesconhecidos(
+          {
+            categorias: [
+              {
+                id: UUID_B,
+                nome: "X",
+                pontos: [
+                  { id: UUID_A, entregaveis: [{ id: E }] },
+                  { entregaveis: [{ id: E }] },
+                ],
+              },
+            ],
+          },
+          k,
+        ),
+      ).toEqual([
+        { campo: "plano.categorias[0].id", motivo: "invalido" },
+        { campo: "plano.categorias[0].pontos[0].id", motivo: "invalido" },
+        {
+          campo: "plano.categorias[0].pontos[0].entregaveis[0].id",
+          motivo: "invalido",
+        },
+        {
+          campo: "plano.categorias[0].pontos[1].entregaveis[0].id",
+          motivo: "invalido",
+        },
+      ]);
+    });
+
+    it("forma estranha não quebra", () => {
+      expect(idsDesconhecidos(null, k)).toEqual([]);
+      expect(idsDesconhecidos({ categorias: [1, { pontos: [2] }] }, k)).toEqual(
+        [],
+      );
     });
   });
 });

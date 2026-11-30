@@ -36,6 +36,7 @@ import {
   RegistrarMovimentacaoDto,
   RetificarMovimentacaoDto,
 } from "../dto/pessoas.dto";
+import { cancelarPdisDoDesligamento } from "../../desenvolvimento/desligamento-pdi";
 
 /**
  * Movimentação funcional — o **ato**. A alocação é o **estado** que o ato
@@ -371,6 +372,14 @@ export class MovimentacaoService {
             vinculo.id,
             vinculo.empresaId,
             movimentacao.vigenciaInicio,
+          );
+          // T218 (D4) — o PDI vigente vira cancelado e fica só leitura.
+          await cancelarPdisDoDesligamento(
+            tx,
+            ctx,
+            this.auditoria,
+            vinculo.colaboradorId,
+            vinculo.empresaId,
           );
         }
 

@@ -8,6 +8,8 @@ import {
   CADENCIAS_PDI,
   CATEGORIAS_PADRAO,
   CHAVES_CATEGORIA_PADRAO,
+  DIAS_ANTES_DO_LEMBRETE,
+  DIAS_SEM_ACOMPANHAMENTO,
   FOCOS_COM_CARGO,
   LIMITES_PDI,
   type CadenciaPdi,
@@ -856,4 +858,112 @@ export function planoDoProximoPdi(
       ...proprias,
     ],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Lembretes (D9: gravados; o envio vem com o e-mail)
+
+export interface PreferenciasDeLembrete {
+  gestor: boolean;
+  colaborador: boolean;
+  rh: boolean;
+}
+
+export interface LembreteGerado {
+  tipo: "antes_da_conversa" | "sem_registro";
+  data: Dia;
+  destinatarios: ("gestor" | "colaborador" | "rh")[];
+}
+
+/**
+ * Lembretes de uma conversa prevista: 2 dias antes, para os destinatários
+ * escolhidos; e, se o RH foi escolhido, 7 dias depois (sem registro).
+ */
+export function lembretesDaConversa(
+  dataPrevista: Dia,
+  p: PreferenciasDeLembrete,
+): LembreteGerado[] {
+  const destinatarios = (["gestor", "colaborador", "rh"] as const).filter(
+    (d) => p[d],
+  );
+  const lembretes: LembreteGerado[] = [];
+  if (destinatarios.length > 0) {
+    lembretes.push({
+      tipo: "antes_da_conversa",
+      data: somarDias(dataPrevista, -DIAS_ANTES_DO_LEMBRETE),
+      destinatarios: [...destinatarios],
+    });
+  }
+  if (p.rh) {
+    lembretes.push({
+      tipo: "sem_registro",
+      data: somarDias(dataPrevista, DIAS_SEM_ACOMPANHAMENTO),
+      destinatarios: ["rh"],
+    });
+  }
+  return lembretes;
+}
+
+/** Os ids que já existem no PDI (para a edição do plano). */
+export interface IdsConhecidos {
+  categoriasProprias: ReadonlySet<string>;
+  pontos: ReadonlySet<string>;
+  /** Entregável → ponto a que pertence. */
+  entregaveis: ReadonlyMap<string, string>;
+}
+
+/**
+ * Ids do plano (já conferido) que não são deste PDI: categoria própria,
+ * ponto e entregável — o entregável só fica no mesmo ponto. A categoria
+ * padrão é achada pela chave (o id dela é ignorado).
+ */
+export function idsDesconhecidos(
+  bruto: unknown,
+  k: IdsConhecidos,
+): ErroDoPlano[] {
+  const erros: ErroDoPlano[] = [];
+  const categorias =
+    ehObjeto(bruto) && Array.isArray(bruto.categorias) ? bruto.categorias : [];
+  categorias.forEach((c: unknown, ci) => {
+    if (!ehObjeto(c)) return;
+    const chave = c.chave ?? null;
+    if (chave === null && typeof c.id === "string") {
+      if (!k.categoriasProprias.has(c.id)) {
+        erros.push({
+          campo: caminhoDoPlano("categorias", ci, "id"),
+          motivo: "invalido",
+        });
+      }
+    }
+    const pontos = Array.isArray(c.pontos) ? c.pontos : [];
+    pontos.forEach((p: unknown, pi) => {
+      if (!ehObjeto(p)) return;
+      const pid = typeof p.id === "string" ? p.id : null;
+      if (pid !== null && !k.pontos.has(pid)) {
+        erros.push({
+          campo: caminhoDoPlano("categorias", ci, "pontos", pi, "id"),
+          motivo: "invalido",
+        });
+      }
+      const entregaveis = Array.isArray(p.entregaveis) ? p.entregaveis : [];
+      entregaveis.forEach((e: unknown, ei) => {
+        if (!ehObjeto(e) || typeof e.id !== "string") return;
+        if (k.entregaveis.get(e.id) !== pid) {
+          erros.push({
+            campo: caminhoDoPlano(
+              "categorias",
+              ci,
+              "pontos",
+              pi,
+              "entregaveis",
+              ei,
+              "id",
+            ),
+            motivo: "invalido",
+          });
+        }
+      });
+    });
+  });
+  return erros;
 }
