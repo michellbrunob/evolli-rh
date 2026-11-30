@@ -35,15 +35,15 @@ de São Paulo, calculado no servidor.
 
 #### B.1 Permissões (D3)
 
-| Recurso RBAC | Ação | Quem |
-|---|---|---|
-| `pdi` | `read` | `rh`, `dp`, `gestor` (só o alcance), `master_tecnico` (com empresa ativa) |
-| `pdi` | `create`, `alter` | `rh`, `dp` |
-| `conducao_pdi` | `alter` | `rh`, `dp`, `gestor` (só o alcance) |
-| `nota_privada_pdi` | `read`, `alter` | `rh`, `gestor` |
-| `anexo_pdi` | `read` (baixar) | `rh`, `dp`, `gestor` (só o alcance) |
-| `modelo_pdi` | `read` | `rh`, `dp`, `master_tecnico` |
-| `modelo_pdi` | `create`, `alter` | `rh`, `dp` |
+| Recurso RBAC       | Ação              | Quem                                                                      |
+| ------------------ | ----------------- | ------------------------------------------------------------------------- |
+| `pdi`              | `read`            | `rh`, `dp`, `gestor` (só o alcance), `master_tecnico` (com empresa ativa) |
+| `pdi`              | `create`, `alter` | `rh`, `dp`                                                                |
+| `conducao_pdi`     | `alter`           | `rh`, `dp`, `gestor` (só o alcance)                                       |
+| `nota_privada_pdi` | `read`, `alter`   | `rh`, `gestor`                                                            |
+| `anexo_pdi`        | `read` (baixar)   | `rh`, `dp`, `gestor` (só o alcance)                                       |
+| `modelo_pdi`       | `read`            | `rh`, `dp`, `master_tecnico`                                              |
+| `modelo_pdi`       | `create`, `alter` | `rh`, `dp`                                                                |
 
 Demais papéis: 403. Sem empresa ativa: 403. **Alcance do gestor:** as pessoas do time pelo escopo do
 gestor consultivo (ligação conta-pessoa, atribuições de equipe e exceções vigentes, ADR 0015) e os
@@ -221,7 +221,7 @@ PDI: 422 `invalido`. Limites: 40 pontos. Em andamento/pausado: pelo menos 1 pont
   Pausado: entregáveis e conversas param (409); comentar e anexar continuam.
 - `POST /pdis/:pdiId/retomar`.
 - `POST /pdis/:pdiId/concluir` `{ resultados: [{ pontoId, resultado }] (todos os pontos;
-  `resultados`/`incompleto` ou `invalido`), aprendizados? (até 5000) }` → `PdiDetalhe`.
+`resultados`/`incompleto`ou`invalido`), aprendizados? (até 5000) }` → `PdiDetalhe`.
   Entregáveis em aberto viram `nao_entregue`; previstas saem. Concluir **não** cria o próximo PDI
   (campo extra → 400): com "criar o próximo" marcado, a tela abre o assistente
   (`…/pdis/novo?colaborador=:id&anterior=:pdiId`) e o rascunho só nasce ao avançar a etapa 1
@@ -245,7 +245,7 @@ PDI: 422 `invalido`. Limites: 40 pontos. Em andamento/pausado: pelo menos 1 pont
 - `POST /pdis/:pdiId/conversas` → **201** `PdiDetalhe`. Corpo: `conversaId?` (a prevista; sem ele,
   avulsa), `realizadaEm` (até hoje; `futura`), `andamento?`, `modo`, `texto` (obrigatório no livre;
   Markdown até 10000), `itens` (obrigatório no por ponto: `[{ pontoId, andamento?, avancos?,
-  bloqueios?, proximosPassos? }]`, cada texto até 2000, pontos do PDI sem repetir), `notaPrivada?`
+bloqueios?, proximosPassos? }]`, cada texto até 2000, pontos do PDI sem repetir), `notaPrivada?`
   (até 5000; quem não vê a nota recebe 422 `notaPrivada`/`nao_se_aplica`). Registrar a prevista
   apaga os lembretes dela; prevista já realizada: 409.
 - `POST /pdis/:pdiId/conversas/agendar` `{ data }` → **201** `PdiDetalhe` (origem `agendada`).
@@ -262,7 +262,7 @@ PDI: 422 `invalido`. Limites: 40 pontos. Em andamento/pausado: pelo menos 1 pont
   WebP, DOC, DOCX, XLSX, PPTX — extensão, tipo e conteúdo precisam concordar; Office com macro
   recusado; antivírus antes de gravar. Mesmo armazenamento privado dos documentos.
 - `POST /pdis/:pdiId/pontos/:pontoId/links` `{ url (http/https, até 2000), nome? (até 120; sem ele,
-  o domínio) }` → **201** `PdiDetalhe`.
+o domínio) }` → **201** `PdiDetalhe`.
 - `GET /pdis/:pdiId/anexos` (`pdi/read`) → `Anexo & { ponto: { numero, titulo } }[]`, do mais novo.
 - `GET /pdis/:pdiId/anexos/:anexoId/arquivo` (`anexo_pdi/read`) → o arquivo
   (`Content-Disposition` com o nome; `private, no-store`; auditado `desenvolvimento.anexo.baixado`).
@@ -290,11 +290,11 @@ arquivados, do mais novo), podeCriar }`. Estados da aba: nunca teve (`historico`
 #### B.7 Modelos
 
 - `GET /pdi-modelos?origem=todos|sistema|empresa` (`modelo_pdi/read`) → `[{ id, origem, nome,
-  descricao, foco, publico, duracaoMeses, cadencia, pontos, entregaveis, categorias, usos,
-  editavel }]` (sistema primeiro).
+descricao, foco, publico, duracaoMeses, cadencia, pontos, entregaveis, categorias, usos,
+editavel }]` (sistema primeiro).
 - `GET /pdi-modelos/:modeloId` → resumo + `tituloSugerido, plano: [{ chave, nome, pontos: [{ titulo,
-  descricao, prazoMes, entregaveis: [{ titulo, peso }] }] }], usadoEm: [{ pdiId, titulo,
-  colaborador, estado }]`.
+descricao, prazoMes, entregaveis: [{ titulo, peso }] }] }], usadoEm: [{ pdiId, titulo,
+colaborador, estado }]`.
 - `POST /pdi-modelos` (`modelo_pdi/create`) → **201**; `PUT /pdi-modelos/:modeloId`
   (`modelo_pdi/alter`). Corpo: `nome` (até 120), `descricao?` (até 2000), `tituloSugerido?`,
   `foco?`, `publico?` (até 200), `duracaoMeses` (1–24), `cadencia`, `plano` (o formato de
@@ -312,10 +312,10 @@ arquivados, do mais novo), podeCriar }`. Estados da aba: nunca teve (`historico`
   `somenteLeitura: true`, criar/ativar/duplicar → 422 `pdi_colaborador_inativo`, demais mutações →
   409 `pdi_somente_leitura` (arquivar e excluir rascunho continuam).
 - Auditoria (`audit_event`, só ids): `desenvolvimento.pdi.{criado, alterado, ativado, pausado,
-  retomado, concluido, cancelado, arquivado, excluido, duplicado}`,
+retomado, concluido, cancelado, arquivado, excluido, duplicado}`,
   `desenvolvimento.entregavel.alterado`, `desenvolvimento.comentario.registrado`,
   `desenvolvimento.conversa.{registrada, alterada}`, `desenvolvimento.anexo.{enviado, removido,
-  baixado}`, `desenvolvimento.modelo.{criado, alterado, excluido}`; recursos `pdi`, `modelo_pdi`,
+baixado}`, `desenvolvimento.modelo.{criado, alterado, excluido}`; recursos `pdi`, `modelo_pdi`,
   `anexo_pdi`.
 
 #### B.9 Banco
@@ -331,16 +331,16 @@ O shell trata tudo o que começa com `#/desenvolvimento` como o destino `desenvo
 (Colaboradores › Desenvolvimento; RH, DP, gestor e master técnico) e entrega a rota ao módulo
 (`screens/desenvolvimento/rotasDeDesenvolvimento.ts`):
 
-| Rota | Tela | Frente |
-|---|---|---|
-| `#/desenvolvimento` | lista de PDIs com indicadores | W2 |
-| `#/desenvolvimento/modelos[?origem=empresa][&colaborador=:id]` | modelos (do sistema / da empresa) | W2 |
-| `#/desenvolvimento/modelos/novo` | novo modelo da empresa | W2 |
-| `#/desenvolvimento/modelos/:modeloId[?colaborador=:id]` | página do modelo | W2 |
-| `#/desenvolvimento/modelos/:modeloId/editar` | editar modelo da empresa | W2 |
-| `#/desenvolvimento/pdis/novo[?colaborador=:id][&modelo=:id][&anterior=:id]` | assistente Novo PDI | W1 |
-| `#/desenvolvimento/pdis/:pdiId/rascunho` | assistente com o rascunho | W1 |
-| `#/desenvolvimento/pdis/:pdiId` | página do PDI | W1 |
+| Rota                                                                        | Tela                              | Frente |
+| --------------------------------------------------------------------------- | --------------------------------- | ------ |
+| `#/desenvolvimento`                                                         | lista de PDIs com indicadores     | W2     |
+| `#/desenvolvimento/modelos[?origem=empresa][&colaborador=:id]`              | modelos (do sistema / da empresa) | W2     |
+| `#/desenvolvimento/modelos/novo`                                            | novo modelo da empresa            | W2     |
+| `#/desenvolvimento/modelos/:modeloId[?colaborador=:id]`                     | página do modelo                  | W2     |
+| `#/desenvolvimento/modelos/:modeloId/editar`                                | editar modelo da empresa          | W2     |
+| `#/desenvolvimento/pdis/novo[?colaborador=:id][&modelo=:id][&anterior=:id]` | assistente Novo PDI               | W1     |
+| `#/desenvolvimento/pdis/:pdiId/rascunho`                                    | assistente com o rascunho         | W1     |
+| `#/desenvolvimento/pdis/:pdiId`                                             | página do PDI                     | W1     |
 
 Os ramos da frente W1 em `DesenvolvimentoModulo.tsx` montam o assistente e a página do PDI (ver
 B.12). Da aba da ficha, "Do zero" leva a `#/desenvolvimento/pdis/novo?colaborador=:id` e "Usar um
@@ -441,12 +441,12 @@ página não mostra "Mês X de Y" no pausado e "Retomar PDI" age sem confirmaç�
   (`modelo`, `do_zero`) e `fimPrevisto` (`passou`, `ate_30`, `de_31_a_90`, `mais_de_90`). Dentro do
   grupo vale qualquer valor; entre grupos, todos. `busca` alcança pessoa, título **e gestor**.
 - Resposta ganha `facetas { estados, alertas, gestores[{id,nome,total}], departamentos, cargos,
-  categorias, focos, origens, fimPrevisto }`: cada grupo conta com os demais filtros e sem o
+categorias, focos, origens, fimPrevisto }`: cada grupo conta com os demais filtros e sem o
   próprio (estados: sobre todos). Cada item ganha `cargo {id,nome}|null` (cargo atual).
 - `GET /pdis/exportacao` (mesma query, sem páginas, `pdi/read`) →
   `{ pdis: Item[], pontos: [{ pdiId, colaborador, pdi, numero, categoria, titulo, prazo,
-  progresso, entregaveisConcluidos, entregaveisTotal, resultado }], entregaveis: [{ pdiId,
-  colaborador, pdi, numeroDoPonto, ponto, titulo, peso, estado, concluidoEm }] }`. Sem nota
+progresso, entregaveisConcluidos, entregaveisTotal, resultado }], entregaveis: [{ pdiId,
+colaborador, pdi, numeroDoPonto, ponto, titulo, peso, estado, concluidoEm }] }`. Sem nota
   privada nem comentários. A tela gera o Excel (abas PDIs, Pontos, Entregáveis).
 - Tela: Exportar ▾ (Excel da lista; "PDF dos selecionados" desabilitado — D6), seleção por linha
   e da página, painel de filtros com contagens (status com a cor, alertas, gestor, categoria,
@@ -484,3 +484,53 @@ e entregáveis; evolução na avaliação "ainda sem dados" (sem IA).
 - `GET /pdi-modelos` ganha `chavesDasCategorias` (ícones no cartão; `propria` = da empresa); a aba
   "Da empresa" vem primeiro.
 
+#### C.7 Correções da 3ª revisão (P3-01, P3-02, P3-04 a P3-15)
+
+- **Sem gestor responsável (P3-01):** o PDI não tem conversas. `POST /pdis/:id/ativar` não exige
+  cadência nem 1ª conversa quando `gestorResponsavelId` é `null` e não cria `pdi_conversa` nem
+  `pdi_lembrete`. Em andamento ou pausado, ganhar um gestor (`PATCH`) gera a agenda — sem 1ª
+  conversa gravada, usa a sugerida para o período (cadência gravada ou mensal) — e perder o gestor
+  tira as conversas previstas da cadência. Assistente: sem gestor, aviso sob o campo com
+  "Escolher um gestor só para este PDI" (abre a busca) e "Seguir sem conversas" (vira a linha
+  "Sem gestor: o PDI não terá conversas"); etapa 3 com a linha "sem gestor, o PDI não tem
+  conversas", sem agenda prévia e com o lembrete do gestor desligado; revisão com "Sem gestor ·
+  o PDI fica sem conversas", Cadência "Sem conversas" e Conversas "—"; tela de sucesso sem a
+  1ª conversa e com "Sem conversas".
+- **Busca de pessoas e cargos (P3-02):** colaborador, gestor responsável e cargo-alvo
+  (assistente, "Editar PDI", "Trocar gestor" e "Duplicar") são escolhidos por busca no servidor
+  (`GET /colaboradores?grupo=ativos&busca=` e `GET /cargos?status=ativo&busca=`, 20 por busca),
+  com iniciais e "cargo · departamento" da lotação vigente; sem lista fixa de 100. O assistente
+  não lista pessoas e cargos ao abrir.
+- **Prazo do ponto opcional (P3-04):** ativar e editar o plano em andamento aceitam ponto sem
+  prazo (`plano.prazo` deixa de ser pendência); o ponto sem prazo nunca fica vencido e aparece
+  "Sem prazo". Conferido em 30/11/2026: a referência ativa um PDI com ponto sem prazo.
+- **Desligamento (P3-05, P3-06):** a janela "Desligar <pessoa>?" consulta `GET
+/colaboradores/:id/pdis` e, com PDI em andamento ou pausado, avisa que ele será cancelado e fica
+  no histórico; o motivo gravado passa a ser o rótulo único "A pessoa saiu da empresa"
+  (`porDesligamento: true`). Mudou a situação da pessoa, a aba Desenvolvimento da ficha recarrega.
+- **Carregamento (P3-07):** esqueleto da trilha e do cartão no assistente e da faixa, avatar,
+  indicadores, abas e cartões na página do PDI.
+- **Pausado (P3-08):** prazos e lembretes param; entregas, conversas, comentários e anexos
+  continuam (textos da janela, da faixa e do menu); o prazo do ponto fica neutro no pausado.
+- **Cancelar (P3-09):** rascunho com texto próprio ("fica guardado no histórico, só para leitura, e
+  não pode mais ser ativado"); a dica "libera depois de escolher o motivo" fica sob o campo e o
+  rodapé fica parado à direita; a lista de motivos abre no fluxo da janela.
+- **Pré-etapa (P3-10):** Cancelar e Continuar à direita; a opção não escolhida com fundo neutro.
+- **Cópia (P3-11):** sem "Começando do zero" no assistente da cópia; `ResumoDoPdi` e `PdiDetalhe`
+  ganham `copiaDe { id, titulo } | null` (do evento `pdi_duplicado`), e a origem aparece como
+  "cópia de “<PDI>”" no histórico da ficha e no quadro "Origem".
+- **Lista (P3-12):** pessoa, gestor e título em uma linha com reticências (texto inteiro no
+  `title`); colunas redistribuídas; busca "Buscar pessoa, PDI ou gestor"; "Limpar tudo" sempre no
+  topo do painel de filtros (desabilitado sem filtro); iniciais só de palavras com letra; a 375 px
+  cada PDI vira um cartão. O cargo da linha, do filtro e dos cabeçalhos é o da lotação mais
+  recente do vínculo (para quem foi desligado, o último cargo).
+- **Concluir (P3-13):** o título do ponto ocupa a linha e o seletor do resultado fica embaixo; o
+  título do PDI no cartão-resumo ocupa a linha toda.
+- **Cabeçalho do PDI (P3-14):** a partir de 1024 px o selo e o "Mês X de Y" seguem a última
+  palavra do título (título longo quebra; não há reticências no título), o texto fica abaixo da
+  faixa e a linha pessoa · cargo · gestor e os indicadores ficam em uma linha com reticências.
+- **Etapa 2 (P3-15):** a 1ª categoria vem aberta (também quando o rascunho devolve o plano);
+  sem nenhum ponto, "Próxima etapa" fica desabilitada com a dica "Inclua pelo menos 1 ponto para
+  seguir" antes dos botões (`CadastroEmEtapas.dicaDoRodape`, sem tirar a barra de progresso).
+- **Fora desta rodada:** P3-03 (porta de entrada do gestor direto no menu) aguarda decisão da
+  proprietária.
