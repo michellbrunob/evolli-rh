@@ -95,9 +95,9 @@ Formato comum: `{ status_code, message, request_id, timestamp }` mais:
 - Grupos da linha do tempo: `pdi`, `entregaveis`, `arquivos`, `conversas`, `comentarios`.
 
 Ações por estado (`acoes`): `ativar` (rascunho), `pausar` (em andamento), `retomar` (pausado),
-`concluir` e `cancelar` (em andamento ou pausado), `arquivar` (concluído ou cancelado, não
+`concluir` (em andamento ou pausado), `cancelar` (rascunho, em andamento ou pausado), `arquivar` (concluído ou cancelado, não
 arquivado), `excluir` (rascunho), `editar_dados` e `editar_plano` (rascunho, em andamento,
-pausado), `conduzir` — entregáveis — (em andamento), `conversar` — registrar, agendar, mudar e
+pausado), `conduzir` — entregáveis — (em andamento ou pausado), `conversar` — registrar, agendar, mudar e
 remover conversas — (em andamento, pausado), `comentar` (em andamento, pausado), `anexar`
 (rascunho, em andamento, pausado). Arquivado: nenhuma.
 
@@ -226,7 +226,7 @@ PDI: 422 `invalido`. Limites: 40 pontos. Em andamento/pausado: pelo menos 1 pont
   (campo extra → 400): com "criar o próximo" marcado, a tela abre o assistente
   (`…/pdis/novo?colaborador=:id&anterior=:pdiId`) e o rascunho só nasce ao avançar a etapa 1
   (`POST /pdis` com `pdiAnteriorId`), sem rascunho órfão quando a pessoa desiste.
-- `POST /pdis/:pdiId/cancelar` `{ motivo? (até 500) }` — previstas saem.
+- `POST /pdis/:pdiId/cancelar` `{ motivo, detalhes? }` — ver C.2; previstas saem.
 - `POST /pdis/:pdiId/arquivar` — concluído ou cancelado.
 - `DELETE /pdis/:pdiId` → **204** — só rascunho (D5); apaga os arquivos anexados.
 - `POST /pdis/:pdiId/duplicar` `{ colaboradorId }` (`pdi/create`) → **201** `PdiDetalhe` do novo
@@ -397,3 +397,90 @@ e `api/modelosDePdiClient.ts`; rótulos, categorias e pesos vêm de `regrasDeDes
 
 Portal do colaborador (marcar entregue → `para_conferir`, assuntos para a conversa), envio de e-mail
 (lembretes e avisos), PDF (D6), IA, 1:1 (D2).
+
+### C. Correções da 2ª revisão (contrato atualizado)
+
+#### C.1 Agenda das conversas (substitui a regra "Conversas pela cadência" de B.4)
+
+- **Quantidade** = duração em meses (arredondada para cima) ÷ intervalo: quinzenal = 2 por mês
+  (intervalo de **15 dias**), mensal = 1 por mês, bimestral = meses ÷ 2 (mínimo 1). 3 meses:
+  quinzenal 6, mensal 3, bimestral 1; 6 meses: quinzenal 12.
+- **Datas ancoradas no fim**: do fim do PDI para trás, um intervalo por vez (a última encerra o
+  PDI); sábado, domingo e feriado (nacional ou local sem unidade) recuam para o útil anterior; se o
+  recuo passar do início, avança para o próximo útil. Ex.: 30/11/2026 → 28/02/2027, quinzenal:
+  15/12, 30/12, 14/01, 29/01, 12/02, 26/02; mensal: 28/12, 28/01, 26/02; bimestral: 26/02.
+- **1ª conversa sugerida** = a primeira da agenda ancorada (sem feriados locais). Escolhida à mão
+  (diferente da sugerida), ela abre a agenda e seguem as datas ancoradas depois dela.
+- `GET /pdis/agenda-previa?inicio&fim&cadencia[&primeiraConversa]`: sem `primeiraConversa`, a
+  agenda sugerida; sem `inicio` nem `primeiraConversa`: 422 `inicio`/`obrigatorio`.
+- `PATCH /pdis/:id` sem `primeiraConversa`: se a gravada era a sugerida para o período/cadência
+  anteriores, ela acompanha a troca de início, fim ou cadência; a escolhida à mão fica.
+- Assistente: trocar duração, fim ou cadência recalcula a 1ª conversa enquanto não foi escolhida à
+  mão (rascunho reaberto: só conta como à mão se difere da sugerida); a contagem de cada cadência é
+  a da agenda sugerida.
+
+#### C.2 Cancelar
+
+- `motivo` obrigatório, lista fechada: `saiu_da_empresa`, `mudou_de_cargo_ou_area`,
+  `deixou_de_fazer_sentido`, `substituido_por_outro_pdi`, `outro` (outro valor ou ausente: 400);
+  `detalhes?` até 440. Gravado e devolvido em `cancelamento.motivo` como texto
+  ("Mudou de cargo ou de área — detalhes"). O **rascunho** também pode ser cancelado (fica no
+  histórico; excluir continua só para o rascunho).
+- Janela: título "Cancelar o PDI “<título>”?", texto com quantos entregáveis em aberto ficam não
+  entregues, motivo (lista) e detalhes (opcional); o botão só libera depois do motivo.
+
+#### C.3 Pausado (P2-08)
+
+`conduzir` vale também no pausado: concluir, reabrir e pedir ajuste de entregáveis continuam. A
+página não mostra "Mês X de Y" no pausado e "Retomar PDI" age sem confirmação.
+
+#### C.4 Lista, filtros e exportação (P2-04, P2-06, P2-07)
+
+- `GET /pdis`: `gestorId` e `departamentoId` aceitam vários (vírgula); novos `cargoId` (cargo da
+  lotação vigente; `nenhum` = sem cargo; vale também para `departamentoId`), `foco`, `origem`
+  (`modelo`, `do_zero`) e `fimPrevisto` (`passou`, `ate_30`, `de_31_a_90`, `mais_de_90`). Dentro do
+  grupo vale qualquer valor; entre grupos, todos. `busca` alcança pessoa, título **e gestor**.
+- Resposta ganha `facetas { estados, alertas, gestores[{id,nome,total}], departamentos, cargos,
+  categorias, focos, origens, fimPrevisto }`: cada grupo conta com os demais filtros e sem o
+  próprio (estados: sobre todos). Cada item ganha `cargo {id,nome}|null` (cargo atual).
+- `GET /pdis/exportacao` (mesma query, sem páginas, `pdi/read`) →
+  `{ pdis: Item[], pontos: [{ pdiId, colaborador, pdi, numero, categoria, titulo, prazo,
+  progresso, entregaveisConcluidos, entregaveisTotal, resultado }], entregaveis: [{ pdiId,
+  colaborador, pdi, numeroDoPonto, ponto, titulo, peso, estado, concluidoEm }] }`. Sem nota
+  privada nem comentários. A tela gera o Excel (abas PDIs, Pontos, Entregáveis).
+- Tela: Exportar ▾ (Excel da lista; "PDF dos selecionados" desabilitado — D6), seleção por linha
+  e da página, painel de filtros com contagens (status com a cor, alertas, gestor, categoria,
+  departamento, cargo, foco, origem, fim previsto, arquivados Ocultos/Mostrar, "Limpar tudo"),
+  linha com o cargo sob o nome, gestor com iniciais e progresso só com barra e %; no rascunho,
+  "Cancelar PDI" no lugar de Duplicar.
+
+#### C.5 Indicadores (P2-05)
+
+Rota `#/desenvolvimento/indicadores` ("Indicadores de PDI"): abas Visão geral e Eficácia, Filtrar
+(departamento, gestor) e Exportar (Excel com Visão geral, Por gestor e Eficácia; PDF desabilitado).
+Calculado na tela a partir de `GET /pdis` (todas as páginas). Com menos de 3 PDIs em andamento:
+os 4 números (em andamento, progresso médio, conversas em dia, entregáveis para conferir), os
+limites de cada leitura e a lista dos PDIs em andamento. A partir de 3: situação, categorias e
+ritmo por gestor (grupos com menos de 3 PDIs ocultos). Eficácia: concluídos, resultado dos pontos
+e entregáveis; evolução na avaliação "ainda sem dados" (sem IA).
+
+#### C.6 Assistente e página (P2-01, P2-03, P2-11, P2-12)
+
+- O módulo usa a mesma chave de tela para o Novo PDI e o rascunho que nasce dele (não remonta ao
+  trocar a URL); "Criar outro" abre um assistente novo.
+- Rotas: `…/pdis/novo?comecar=zero` abre a pré-etapa "Como começar" com "Do zero" marcado (ficha e
+  menu "Do zero"); a pré-etapa fica no layout do assistente com o selo "Antes da etapa 1".
+  `…/pdis/novo?copia=:id` ("Duplicar para outra pessoa" na página do PDI): aviso "Cópia de …",
+  dados do original e a escolha da pessoa (sem a do original); a cópia nasce ao avançar a etapa 1
+  (`POST /pdis/:id/duplicar` + `PATCH`).
+- Foco pré-marcado "Crescer no cargo atual"; sugestões de título com o cargo atual; rodapé com
+  "% · Salvar rascunho" (e "Salvar como modelo" na revisão) à esquerda e Cancelar, Voltar e Próxima
+  à direita; trocar de etapa volta ao topo; "Salvar como modelo" com foco, público e resumo.
+- `PdiDetalhe.cargoAtual` e `GET /colaboradores/:id/pdis` → `colaborador.cargo`: o cargo da
+  lotação vigente (cabeçalhos da revisão e da página do PDI).
+- Concluído: não entregue "· vai para o próximo PDI" (quando houve) e "Marcado por X na conclusão,
+  em dd/mm"; prazo do ponto neutro no encerrado; histórico da ficha com resultado e "Arquivado
+  em", e a origem (modelo ou do zero) em todos. Linha do tempo nunca mostra código cru de estado.
+- `GET /pdi-modelos` ganha `chavesDasCategorias` (ícones no cartão; `propria` = da empresa); a aba
+  "Da empresa" vem primeiro.
+
