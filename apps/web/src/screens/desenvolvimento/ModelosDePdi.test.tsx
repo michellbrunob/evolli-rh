@@ -620,15 +620,6 @@ describe("módulo Desenvolvimento", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("assistente e página do PDI: aviso de preparação com Voltar à lista", () => {
-    const onNavegar = montar({ tela: "pdi", id: "pdi-1" });
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "A página do PDI está em preparação.",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
-    expect(onNavegar).toHaveBeenLastCalledWith({ tela: "lista" });
-  });
-
   it("sem empresa ativa: pede a escolha", () => {
     render(
       <DesenvolvimentoModulo

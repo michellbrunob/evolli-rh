@@ -13,8 +13,10 @@
  */
 import { useCallback, useEffect, useId, useState } from "react";
 import {
+  listarModelosDePdi,
   pdisDoColaborador,
   type PdisDoColaborador,
+  type ResumoDoModelo,
   type ResumoDaCategoria,
   type ResumoDoPdi,
 } from "../../../../api/pdiClient";
@@ -38,7 +40,6 @@ import {
   enderecoDoItem,
   enderecoDoNovoPdi,
   enderecoDoPdi,
-  enderecoDosModelos,
   irPara,
 } from "../../../desenvolvimento/pdi/enderecosDoPdi";
 import {
@@ -50,6 +51,7 @@ import {
   ROTULO_DO_FOCO,
 } from "../../../desenvolvimento/pdi/regrasDoPdi";
 import { diaCivilDeHoje } from "../../../../format/data";
+import { EscolherModelo } from "../../../desenvolvimento/pdi/AssistenteDoPdi";
 import "../../../desenvolvimento/pdi/Pdi.css";
 
 type Falha = "sem-acesso" | "erro";
@@ -57,17 +59,30 @@ type Falha = "sem-acesso" | "erro";
 export function AbaDesenvolvimento({
   colaboradorId,
   carregar = pdisDoColaborador,
+  carregarModelos = listarModelosDePdi,
   navegar = irPara,
   hoje = diaCivilDeHoje(),
 }: {
   readonly colaboradorId: string;
   readonly carregar?: (colaboradorId: string) => Promise<PdisDoColaborador>;
+  readonly carregarModelos?: () => Promise<ResumoDoModelo[]>;
   readonly navegar?: (endereco: string) => void;
   readonly hoje?: string;
 }) {
   const [dados, setDados] = useState<PdisDoColaborador | null>(null);
   const [falha, setFalha] = useState<Falha | null>(null);
   const [versao, setVersao] = useState(0);
+  const [escolhendo, setEscolhendo] = useState(false);
+  const [modelos, setModelos] = useState<ResumoDoModelo[] | null>(null);
+
+  /** "Usar um modelo": escolhe aqui e abre o assistente já com a pessoa. */
+  const abrirModelos = () => {
+    setEscolhendo(true);
+    if (modelos === null)
+      carregarModelos()
+        .then(setModelos)
+        .catch(() => setModelos([]));
+  };
 
   useEffect(() => {
     let vivo = true;
@@ -130,9 +145,19 @@ export function AbaDesenvolvimento({
           podeCriar={dados.podeCriar && ativo}
           ultimoTerminoEm={dados.ultimoTerminoEm}
           onDoZero={() => navegar(enderecoDoNovoPdi({ colaboradorId }))}
-          onModelo={() => navegar(enderecoDosModelos(colaboradorId))}
+          onModelo={abrirModelos}
         />
       )}
+      <EscolherModelo
+        aberto={escolhendo}
+        modelos={modelos ?? []}
+        atual={null}
+        onFechar={() => setEscolhendo(false)}
+        onEscolher={(modeloId) => {
+          setEscolhendo(false);
+          navegar(enderecoDoNovoPdi({ colaboradorId, modeloId }));
+        }}
+      />
       {dados.historico.length > 0 ? (
         <HistoricoDePdis
           nome={nome}

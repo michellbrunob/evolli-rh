@@ -174,6 +174,36 @@ describe("AssistenteDoPdi (T218)", () => {
     ).toBeInTheDocument();
   });
 
+  it("a URL do rascunho recém-criado não recarrega o assistente", async () => {
+    const s = servico();
+    const props = {
+      tituloId: "t",
+      hoje: HOJE,
+      servico: s,
+      colaboradorId: COLABORADOR_ID,
+      onRascunhoCriado: vi.fn(),
+      onAbrirPdi: vi.fn(),
+      onVoltar: vi.fn(),
+      onCriarOutro: vi.fn(),
+      onVerLista: vi.fn(),
+    };
+    const { rerender } = render(<AssistenteDoPdi {...props} />);
+    await screen.findByText("Pessoa não tem outro PDI em andamento.");
+    fireEvent.click(
+      screen.getByRole("radio", { name: "Crescer no cargo atual" }),
+    );
+    fireEvent.change(screen.getByLabelText("Título do PDI"), {
+      target: { value: "Plano" },
+    });
+    proxima();
+    await screen.findByRole("heading", { name: /Etapa 2 de 4: Competências$/ });
+    rerender(<AssistenteDoPdi {...props} rascunhoId={PDI_ID} />);
+    expect(s.obterPdi).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("heading", { name: /Etapa 2 de 4: Competências$/ }),
+    ).toBeInTheDocument();
+  });
+
   it("foco com cargo-alvo pede o cargo", async () => {
     montar();
     await screen.findByText("Pessoa não tem outro PDI em andamento.");

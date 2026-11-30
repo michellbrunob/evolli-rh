@@ -21,10 +21,28 @@ function montar(dados: ReturnType<typeof pdisDaFicha> | Error) {
   const carregar = vi.fn(() =>
     dados instanceof Error ? Promise.reject(dados) : Promise.resolve(dados),
   );
+  const carregarModelos = vi.fn(async () => [
+    {
+      id: "modelo-1",
+      origem: "sistema" as const,
+      nome: "Integração em novo cargo",
+      descricao: null,
+      foco: "novo_no_cargo" as const,
+      publico: null,
+      duracaoMeses: 3,
+      cadencia: "mensal" as const,
+      pontos: 4,
+      entregaveis: 10,
+      categorias: 3,
+      usos: 0,
+      editavel: false,
+    },
+  ]);
   render(
     <AbaDesenvolvimento
       colaboradorId={COLABORADOR_ID}
       carregar={carregar}
+      carregarModelos={carregarModelos}
       navegar={navegar}
       hoje={HOJE}
     />,
@@ -49,8 +67,17 @@ describe("AbaDesenvolvimento (T218)", () => {
       `#/desenvolvimento/pdis/novo?colaborador=${COLABORADOR_ID}`,
     );
     fireEvent.click(screen.getByRole("button", { name: /Usar um modelo/ }));
+    const janela = await screen.findByRole("dialog", {
+      name: "Escolher modelo",
+    });
+    fireEvent.click(
+      await within(janela).findByRole("radio", {
+        name: /Integração em novo cargo/,
+      }),
+    );
+    fireEvent.click(within(janela).getByRole("button", { name: "Usar este" }));
     expect(navegar).toHaveBeenLastCalledWith(
-      `#/desenvolvimento/modelos?colaborador=${COLABORADOR_ID}`,
+      `#/desenvolvimento/pdis/novo?colaborador=${COLABORADOR_ID}&modelo=modelo-1`,
     );
   });
 

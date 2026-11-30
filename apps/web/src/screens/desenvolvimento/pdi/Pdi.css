@@ -1067,6 +1067,9 @@ textarea.pdi-campo {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.pdi-cat__corpo[hidden] {
+  display: none;
+}
 .pdi-cat__corpo {
   display: grid;
   gap: var(--space-sm);
@@ -1555,7 +1558,7 @@ textarea.pdi-campo {
 }
 .pdi-sucesso__resumo {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
   gap: var(--space-md);
   width: 100%;
   margin: 0;

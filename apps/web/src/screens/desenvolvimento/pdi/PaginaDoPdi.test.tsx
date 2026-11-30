@@ -194,7 +194,7 @@ describe("PaginaDoPdi — cabeçalho e plano", () => {
     expect(
       screen.getByText("20/12 · Ferramentas do dia a dia"),
     ).toBeInTheDocument();
-    expect(screen.getByText("10/12 com Gestora")).toBeInTheDocument();
+    expect(screen.getByText("10/12 com Pessoa")).toBeInTheDocument();
     expect(
       screen.getAllByRole("img", { name: "Progresso do PDI: 25%" }).length,
     ).toBeGreaterThan(0);

@@ -106,6 +106,34 @@ describe("EditorDoPlano (T218)", () => {
     expect(within(cat).queryByText("editado à mão")).toBeNull();
   });
 
+  it("apagar o peso para digitar outro não briga com o campo", () => {
+    render(<Montado inicial={planoInicial()} />);
+    const cat = screen.getByRole("region", { name: "Resultados" });
+    fireEvent.click(within(cat).getByRole("button", { name: /Resultados/ }));
+    fireEvent.click(
+      within(cat).getByRole("button", {
+        name: "Adicionar ponto em Resultados",
+      }),
+    );
+    fireEvent.click(
+      within(cat).getByRole("button", { name: "Adicionar entregável" }),
+    );
+    const peso1 = within(cat).getByLabelText("Peso do entregável 1, em %");
+    const peso2 = within(cat).getByLabelText("Peso do entregável 2, em %");
+    fireEvent.change(peso1, { target: { value: "" } });
+    expect(peso1).toHaveValue("");
+    expect(peso2).toHaveValue("50");
+    fireEvent.change(peso1, { target: { value: "7" } });
+    expect(peso2).toHaveValue("93");
+    fireEvent.change(peso1, { target: { value: "70" } });
+    expect(peso1).toHaveValue("70");
+    expect(peso2).toHaveValue("30");
+    fireEvent.change(peso1, { target: { value: "7a" } });
+    expect(peso1).toHaveValue("7");
+    fireEvent.blur(peso1);
+    expect(peso1).toHaveValue("7");
+  });
+
   it("salvar sem os campos diz quantos itens revisar e não salva", () => {
     render(<Montado inicial={planoInicial()} />);
     const cat = screen.getByRole("region", { name: "Resultados" });

@@ -1,9 +1,8 @@
 /**
  * T218 — o módulo Colaboradores › Desenvolvimento: recebe a rota do shell
  * (`#/desenvolvimento…`) e mostra a tela dela. A lista de PDIs e os modelos
- * moram aqui; o assistente Novo PDI e a página do PDI são da outra frente
- * da T218 e entram nos dois ramos marcados abaixo (apêndice B.10 da
- * decisão).
+ * (frente W2) e o assistente Novo PDI e a página do PDI (frente W1, em
+ * `./pdi`) moram aqui (apêndice B.10 e B.12 da decisão).
  */
 import { useEffect } from "react";
 import { Button } from "../../ui";
@@ -19,6 +18,9 @@ import { PaginaDoModelo } from "./PaginaDoModelo";
 import { EditorDeModelo } from "./EditorDeModelo";
 import type { ServicoDeDesenvolvimento } from "./servicoDeDesenvolvimento";
 import type { RotaDeDesenvolvimento } from "./rotasDeDesenvolvimento";
+import { AssistenteDoPdi } from "./pdi/AssistenteDoPdi";
+import { PaginaDoPdi } from "./pdi/PaginaDoPdi";
+import { enderecoDaFicha } from "./pdi/enderecosDoPdi";
 import "./Desenvolvimento.css";
 
 export { DESENVOLVIMENTO_TITULO_ID };
@@ -127,6 +129,11 @@ function Tela({
     opcoes?: OpcoesDaNavegacaoDeDesenvolvimento,
   ) => void;
 }) {
+  /** Sair do assistente: volta para onde a pessoa estava (ficha ou lista). */
+  const voltar = () => {
+    if (window.history.length > 1) window.history.back();
+    else onNavegar({ tela: "lista" });
+  };
   switch (rota.tela) {
     case "lista":
       return <ListaDePdis servico={servico} onNavegar={onNavegar} />;
@@ -171,23 +178,41 @@ function Tela({
         />
       );
     // Frente W1: o assistente Novo PDI (do zero, de um modelo, para uma
-    // pessoa) e o rascunho reaberto.
+    // pessoa) e o rascunho reaberto. Os dois ramos devolvem o MESMO
+    // assistente (sem chave por rota): quando o rascunho nasce, a URL troca
+    // para a dele sem remontar a tela nem perder a etapa.
     case "novoPdi":
     case "rascunho":
       return (
-        <TelaIndisponivel
-          titulo="Novo PDI"
-          texto="O assistente de Novo PDI está em preparação."
-          onVoltar={() => onNavegar({ tela: "lista" })}
+        <AssistenteDoPdi
+          tituloId={DESENVOLVIMENTO_TITULO_ID}
+          colaboradorId={
+            rota.tela === "novoPdi" ? rota.colaboradorId : undefined
+          }
+          modeloId={rota.tela === "novoPdi" ? rota.modeloId : undefined}
+          rascunhoId={rota.tela === "rascunho" ? rota.id : undefined}
+          onRascunhoCriado={(id) =>
+            onNavegar({ tela: "rascunho", id }, { substituir: true })
+          }
+          onAbrirPdi={(id) => onNavegar({ tela: "pdi", id })}
+          onVoltar={voltar}
+          onCriarOutro={() => onNavegar({ tela: "novoPdi" })}
+          onVerLista={() => onNavegar({ tela: "lista" })}
         />
       );
     // Frente W1: a página do PDI.
     case "pdi":
       return (
-        <TelaIndisponivel
-          titulo="PDI"
-          texto="A página do PDI está em preparação."
+        <PaginaDoPdi
+          key={rota.id}
+          tituloId={DESENVOLVIMENTO_TITULO_ID}
+          pdiId={rota.id}
           onVoltar={() => onNavegar({ tela: "lista" })}
+          onAbrirPdi={(id) => onNavegar({ tela: "pdi", id })}
+          onAbrirRascunho={(id) => onNavegar({ tela: "rascunho", id })}
+          onAbrirFicha={(colaboradorId) => {
+            window.location.hash = enderecoDaFicha(colaboradorId);
+          }}
         />
       );
   }

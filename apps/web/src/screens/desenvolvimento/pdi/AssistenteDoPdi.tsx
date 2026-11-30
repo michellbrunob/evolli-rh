@@ -59,7 +59,7 @@ import {
   IconeTempo,
 } from "../../../ui/icones";
 import { Esqueleto } from "../../../ui/movimento";
-import { Avatar } from "./componentesDoPdi";
+import { Avatar, SeloDoEstado } from "./componentesDoPdi";
 import { EditorDoPlano, IconeDaCategoria } from "./EditorDoPlano";
 import {
   numeracao,
@@ -340,9 +340,14 @@ export function AssistenteDoPdi({
   >({});
   const [agenda, setAgenda] = useState<Dia[] | null>(null);
   const tocouGestor = useRef(false);
+  /** O rascunho já aberto aqui: a URL que passa a apontar para ele não recarrega. */
+  const pdiAbertoRef = useRef<string | null>(null);
+  pdiAbertoRef.current = pdi?.id ?? null;
 
   // ---- carga inicial ------------------------------------------------------
   useEffect(() => {
+    // O rascunho acabou de nascer aqui (a URL mudou para ele): nada a recarregar.
+    if (rascunhoId && pdiAbertoRef.current === rascunhoId) return undefined;
     let vivo = true;
     (async () => {
       try {
@@ -387,7 +392,7 @@ export function AssistenteDoPdi({
     [pessoas, pdi],
   );
   const nome = nomeDaPessoa(dados.colaboradorId);
-  const primeiro = nome ? primeiroNome(nome) : "a pessoa";
+  const primeiro = nome ? primeiroNome(nome) : "A pessoa";
   const modelo = modelos.find((m) => m.id === modeloId) ?? null;
   const cargoAlvo =
     cargos.find((c) => c.id === dados.cargoAlvoId) ??
@@ -710,6 +715,7 @@ export function AssistenteDoPdi({
       <TelaDeSucesso
         tituloId={tituloId}
         pdi={ativado}
+        hoje={hoje}
         onAbrir={() => onAbrirPdi(ativado.id)}
         onLista={onVerLista}
         onOutro={onCriarOutro}
@@ -1020,7 +1026,7 @@ export function AssistenteDoPdi({
         descricao="O início pode ser uma data passada (PDI que já está em curso)."
       >
         <div
-          className="pdi-segmentos"
+          className="pdi-segmentos pdi-segmentos--largo"
           role="radiogroup"
           aria-label="Duração do PDI"
         >
@@ -1411,7 +1417,7 @@ function Revisao({
             </span>
             <span className="pdi-revisao__apoio">{nome}</span>
           </span>
-          <span className="pdi-revisao__estado">Rascunho</span>
+          <SeloDoEstado estado="rascunho" />
           <button
             type="button"
             className="pdi-link"
@@ -1586,12 +1592,14 @@ function Revisao({
 function TelaDeSucesso({
   tituloId,
   pdi,
+  hoje,
   onAbrir,
   onLista,
   onOutro,
 }: {
   readonly tituloId: string;
   readonly pdi: PdiDetalhe;
+  readonly hoje: Dia;
   readonly onAbrir: () => void;
   readonly onLista: () => void;
   readonly onOutro: () => void;
@@ -1681,7 +1689,11 @@ function TelaDeSucesso({
               <IconeCalendario tamanho={16} />
               <span className="pdi-sucesso__evento">
                 <strong>Primeiro prazo</strong>
-                <span>“{primeiroPrazo.titulo}” vence.</span>
+                <span>
+                  {primeiroPrazo.prazo < hoje
+                    ? `“${primeiroPrazo.titulo}” já passou do prazo.`
+                    : `“${primeiroPrazo.titulo}” vence.`}
+                </span>
               </span>
             </li>
           ) : null}
@@ -1717,7 +1729,7 @@ function TelaDeSucesso({
 
 // ---- escolher modelo ---------------------------------------------------------
 
-function EscolherModelo({
+export function EscolherModelo({
   aberto,
   modelos,
   atual,

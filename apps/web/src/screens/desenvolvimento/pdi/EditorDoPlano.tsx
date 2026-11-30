@@ -9,7 +9,7 @@
  * O número do ponto é global (na ordem das categorias e dos pontos);
  * as setas mudam a ordem dentro da categoria.
  */
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { Button } from "../../../components/Button";
 import { plural } from "../../../format/plural";
 import {
@@ -585,17 +585,11 @@ export function EditorDoPonto({
                 {e.pesoManual ? (
                   <span className="pdi-ponto-manual" aria-hidden="true" />
                 ) : null}
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={100}
-                  className="pdi-campo pdi-campo--peso"
-                  value={e.peso}
-                  aria-label={`Peso do entregável ${i + 1}, em %`}
-                  disabled={ponto.entregaveis.length === 1}
-                  onChange={(ev) => {
-                    const valor = Number(ev.target.value);
+                <CampoDePeso
+                  peso={e.peso}
+                  rotulo={`Peso do entregável ${i + 1}, em %`}
+                  desabilitado={ponto.entregaveis.length === 1}
+                  onAplicar={(valor) => {
                     const pesos = rebalancearPesos(ponto.entregaveis, i, valor);
                     mudarEntregaveis(
                       ponto.entregaveis.map((x, j) => ({ ...x, ...pesos[j]! })),
@@ -697,5 +691,54 @@ export function EditorDoPonto({
         </Button>
       </footer>
     </div>
+  );
+}
+
+/**
+ * O peso de um entregável: o que se digita fica no campo enquanto ele tem o
+ * foco; todo número de 1 a 100 já redistribui os demais. Campo vazio (no meio
+ * da digitação) não muda nada; ao sair, o campo mostra o peso que valeu.
+ */
+function CampoDePeso({
+  peso,
+  rotulo,
+  desabilitado,
+  onAplicar,
+}: {
+  readonly peso: number;
+  readonly rotulo: string;
+  readonly desabilitado: boolean;
+  readonly onAplicar: (valor: number) => void;
+}) {
+  const [texto, setTexto] = useState<string | null>(null);
+  // O peso mudou por fora (dividir igualmente, outro campo): vale o novo.
+  useEffect(() => {
+    setTexto((t) => (t !== null && t !== "" && Number(t) !== peso ? null : t));
+  }, [peso]);
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      maxLength={3}
+      className="pdi-campo pdi-campo--peso"
+      value={texto ?? String(peso)}
+      aria-label={rotulo}
+      disabled={desabilitado}
+      onFocus={(ev) => ev.target.select()}
+      onChange={(ev) => {
+        const limpo = ev.target.value.replace(/\D/g, "");
+        setTexto(limpo);
+        const valor = Number(limpo);
+        if (limpo !== "" && valor >= 1) onAplicar(valor);
+      }}
+      onBlur={() => setTexto(null)}
+      onKeyDown={(ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          setTexto(null);
+        }
+      }}
+    />
   );
 }

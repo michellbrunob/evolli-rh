@@ -80,6 +80,7 @@ import {
   diaEMes,
   iniciais,
   planoParaEntrada,
+  primeiroNome,
 } from "./regrasDoPdi";
 import {
   servicoDoPdiDoServidor,
@@ -407,7 +408,7 @@ export function PaginaDoPdi({
             : {
                 rotulo: "Próxima conversa",
                 valor: pdi.proximaConversa
-                  ? `${diaEMes(pdi.proximaConversa.data)}${pdi.gestorResponsavel ? ` com ${pdi.gestorResponsavel.nome.split(" ")[0]}` : ""}`
+                  ? `${diaEMes(pdi.proximaConversa.data)} com ${primeiroNome(pdi.colaborador.nome)}`
                   : "—",
                 icone: <IconeCalendario tamanho={16} />,
               },
@@ -690,7 +691,7 @@ export function PaginaDoPdi({
               </span>
               <span className="pdi-indicador__textos">
                 <dt>{i.rotulo}</dt>
-                <dd>{i.valor}</dd>
+                <dd title={i.valor}>{i.valor}</dd>
               </span>
             </div>
           ))}
