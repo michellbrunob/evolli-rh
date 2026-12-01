@@ -1254,7 +1254,7 @@ describe("PaginaDoPdi — transições", () => {
     ).toBeInTheDocument();
   });
 
-  it("excluir rascunho avisa que fica cópia no backup", async () => {
+  it("excluir rascunho confirma que não dá para desfazer (sem backup na v1)", async () => {
     montar(
       servico(
         detalhe({ estado: "rascunho", acoes: ["excluir", "editar_dados"] }),
@@ -1264,9 +1264,9 @@ describe("PaginaDoPdi — transições", () => {
     fireEvent.click(
       within(menu).getByRole("menuitem", { name: "Excluir rascunho" }),
     );
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
-      "fica uma cópia no backup do sistema",
-    );
+    const janela = await screen.findByRole("alertdialog");
+    expect(janela).toHaveTextContent("Não dá para desfazer.");
+    expect(janela).not.toHaveTextContent(/backup/);
   });
 
   it("Mais ações: Baixar PDF habilitado, sem a nota privada (T222)", async () => {

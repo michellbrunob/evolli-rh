@@ -1026,7 +1026,7 @@ export function PaginaDoPdi({
       <JanelaDeConfirmacao
         aberto={janela === "excluir"}
         titulo="Excluir este rascunho?"
-        descricao="O rascunho e os anexos dele são apagados. Não dá para desfazer pela tela; fica uma cópia no backup do sistema."
+        descricao="O rascunho e os anexos dele são apagados. Não dá para desfazer."
         rotulo="Excluir rascunho"
         destrutiva
         ocupado={ocupado}

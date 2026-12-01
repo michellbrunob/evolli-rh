@@ -1944,7 +1944,7 @@ function JanelaDeExcluir({
       icone={<IconeRemover tamanho={20} />}
       descricao={
         item
-          ? `O rascunho do PDI de ${item.colaborador.nome} e os arquivos anexados a ele são apagados. Não dá para desfazer pela tela; fica uma cópia no backup do sistema.`
+          ? `O rascunho do PDI de ${item.colaborador.nome} e os arquivos anexados a ele são apagados. Não dá para desfazer.`
           : ""
       }
       bloqueado={enviando}

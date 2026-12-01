@@ -194,5 +194,5 @@ Os menus seguem a simulação real na referência:
 3. Desfeito o ⋯ do ponto e do entregável (a referência não tem): voltam os ícones soltos e as ações do entregável
    dentro do detalhe. Sem "Excluir" no entregável.
 4. Pausar pede o motivo (Afastamento, Licença, Outro motivo), com observação obrigatória em "Outro motivo";
-   Excluir rascunho avisa que fica cópia no backup do sistema. Concluir por ponto, o próximo PDI com os pontos
+   Excluir rascunho confirma que não dá para desfazer (o Evolli ainda não tem backup). Concluir por ponto, o próximo PDI com os pontos
    não atingidos e os arquivados ocultos por padrão ("Arquivados: Mostrar na lista") já estavam assim.
