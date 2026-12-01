@@ -7,6 +7,11 @@ import {
   type PaginaPdf,
 } from "../common/pdf/pdf-simples";
 import {
+  MARCA_HORIZONTAL,
+  MARCA_SIMBOLO,
+  desenharMarca,
+} from "../common/pdf/marca-evolli";
+import {
   CORES,
   barraDeProgresso,
   barras,
@@ -517,14 +522,13 @@ class Montagem {
       const p = m.pagina;
       const n = k + 1;
       if (m.decorar) {
-        p.texto(
-          M,
-          30,
-          `Relatório do time · ${this.i.periodo.ano}`,
-          T(8, CORES.azul, true),
-        );
+        // A marca do Evolli (símbolo) em toda página de conteúdo.
+        const w = desenharMarca(p, MARCA_SIMBOLO, M, 21, 11);
+        const titulo = `Relatório do time · ${this.i.periodo.ano}`;
+        p.texto(M + w + 6, 30, titulo, T(8, CORES.azul, true));
+        const xe = M + w + 6 + larguraDoTexto(titulo, 8, true) + 8;
         const empresa = cortarTexto(this.meta.empresa.nome, 260, 8);
-        p.texto(M + 112, 30, `|  ${empresa}`, T(8, CORES.apagado));
+        p.texto(xe, 30, `|  ${empresa}`, T(8, CORES.apagado));
         if (m.capitulo)
           p.textoADireita(L - M, 30, m.capitulo, T(8, CORES.tinta, true));
         p.linha(M, A - 36, L - M, A - 36, CORES.linha, 1);
@@ -558,6 +562,8 @@ function capa(m: Montagem): void {
   const p = m.nova(null, CORES.branco, false);
   const painel = 520;
   p.retangulo(painel, 0, L - painel, A, { preenchimento: CORES.azulEscuro });
+  // A marca do Evolli, horizontal, em destaque.
+  desenharMarca(p, MARCA_HORIZONTAL, M + 12, 48, 30);
   p.texto(
     M + 12,
     120,
@@ -1492,13 +1498,11 @@ function pessoasCadastro(
         largura: b.largura - 28,
         altura: b.altura - (yb - b.y) - 20,
       },
-      g.mulheresPorNivel
-        .slice(0, 6)
-        .map((n) => ({
-          rotulo: n.rotulo,
-          valor: n.mulheres.valor,
-          texto: `${valorOuTraco(n.mulheres, (x) => percentual(x, 0))} de ${inteiro(n.pessoas)}`,
-        })),
+      g.mulheresPorNivel.slice(0, 6).map((n) => ({
+        rotulo: n.rotulo,
+        valor: n.mulheres.valor,
+        texto: `${valorOuTraco(n.mulheres, (x) => percentual(x, 0))} de ${inteiro(n.pessoas)}`,
+      })),
       { cor: CORES.azul, maximo: 100 },
     );
     if (g.niveisAgrupados > 0)
@@ -1658,13 +1662,11 @@ function movimentacaoTurnover(
         largura: a.largura - 28,
         altura: a.altura - (ya - a.y) - 22,
       },
-      linhas
-        .slice(0, 7)
-        .map((l) => ({
-          rotulo: l.rotulo,
-          valor: l.turnover.valor,
-          texto: `${valorOuTraco(l.turnover, (n) => percentual(n))} · ${plural(l.saidas, "saída", "saídas")}`,
-        })),
+      linhas.slice(0, 7).map((l) => ({
+        rotulo: l.rotulo,
+        valor: l.turnover.valor,
+        texto: `${valorOuTraco(l.turnover, (n) => percentual(n))} · ${plural(l.saidas, "saída", "saídas")}`,
+      })),
       {
         cor: CORES.ambar,
         larguraDoTexto: 96,
@@ -2500,20 +2502,25 @@ function comoCalculamos(m: Montagem, p: PaginaPdf): void {
 function contracapa(m: Montagem): void {
   const { meta } = m;
   const p = m.nova(null, CORES.branco, false);
-  p.retangulo(0, 0, 300, A, { preenchimento: CORES.azulEscuro });
-  p.texto(40, 230, "Os números do time,", T(20, CORES.branco, true));
-  p.texto(40, 256, "sempre à mão.", T(20, CORES.branco, true));
+  const painel = 560;
+  p.retangulo(painel, 0, L - painel, A, { preenchimento: CORES.azulEscuro });
+  // A marca do Evolli em branco sobre o painel escuro.
+  desenharMarca(p, MARCA_HORIZONTAL, painel + 34, 170, 32, "branco");
+  p.texto(painel + 34, 250, "Os números do time,", T(18, CORES.branco, true));
+  p.texto(painel + 34, 274, "sempre à mão.", T(18, CORES.branco, true));
   textoQuebrado(
     p,
-    40,
-    290,
-    220,
+    painel + 34,
+    304,
+    L - painel - 70,
     "Abra o Dashboard do Evolli para ver os dados de hoje e exportar de novo.",
     { tamanho: 9, cor: CORES.azulClaro, entrelinha: 13 },
   );
-  const x = 340;
-  p.texto(x, 120, "SOBRE ESTE RELATÓRIO", T(7.5, CORES.azul, true));
-  p.texto(x, 158, "Antes de compartilhar", T(26, CORES.tinta, true));
+  const x = M + 12;
+  const limite = painel - 40;
+  desenharMarca(p, MARCA_SIMBOLO, x, 84, 18);
+  p.texto(x, 130, "SOBRE ESTE RELATÓRIO", T(7.5, CORES.azul, true));
+  p.texto(x, 166, "Antes de compartilhar", T(26, CORES.tinta, true));
   const itens = [
     [
       "De onde vêm os números",
@@ -2528,19 +2535,19 @@ function contracapa(m: Montagem): void {
       "O relatório tem dados do time. Compartilhe só com quem precisa. Grupos com menos de 3 pessoas não aparecem, e nenhum nome de pessoa entra no arquivo.",
     ],
   ];
-  let y = 196;
+  let y = 200;
   itens.forEach(([t, d], k) => {
-    p.linha(x, y, L - M, y, CORES.linha, 0.8);
+    p.linha(x, y, limite, y, CORES.linha, 0.8);
     p.texto(x, y + 26, String(k + 1).padStart(2, "0"), T(8, CORES.azul, true));
     p.texto(x + 30, y + 26, t!, T(11, CORES.tinta, true));
     y =
-      textoQuebrado(p, x + 30, y + 44, L - M - x - 30, d!, {
+      textoQuebrado(p, x + 30, y + 44, limite - x - 30, d!, {
         tamanho: 8.5,
         cor: CORES.suave,
         entrelinha: 12,
       }) + 10;
   });
-  p.linha(x, y, L - M, y, CORES.linha, 0.8);
+  p.linha(x, y, limite, y, CORES.linha, 0.8);
 }
 
 function sumario(

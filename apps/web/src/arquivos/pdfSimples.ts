@@ -192,6 +192,8 @@ export class PaginaPdf {
       readonly preenchimento?: Cor;
       readonly contorno?: Cor;
       readonly espessura?: number;
+      /** Regra par-ímpar no preenchimento (furos, como no SVG `evenodd`). */
+      readonly parEImpar?: boolean;
     },
   ): void {
     if (comandos.length === 0) return;
@@ -221,7 +223,119 @@ export class PaginaPdf {
         : estilo.preenchimento
           ? "f"
           : "S";
-    this.operacoes.push(`${cores.join(" ")} ${partes.join(" ")} ${pintura}`);
+    const regra = estilo.parEImpar && pintura !== "S" ? "*" : "";
+    this.operacoes.push(
+      `${cores.join(" ")} ${partes.join(" ")} ${pintura}${regra}`,
+    );
+  }
+
+  /**
+   * T223 — o atributo `d` de um caminho SVG (comandos M, L, H, V, C, Z e as
+   * formas relativas), desenhado em vetor: `x`/`y` é o canto de cima à
+   * esquerda e `escala` converte as unidades do SVG em pontos. Mantém a
+   * nitidez em qualquer zoom (a marca do Evolli nos relatórios).
+   */
+  caminhoSvg(
+    d: string,
+    x: number,
+    y: number,
+    escala: number,
+    estilo: {
+      readonly preenchimento?: Cor;
+      readonly contorno?: Cor;
+      readonly espessura?: number;
+      readonly parEImpar?: boolean;
+    },
+  ): void {
+    const tokens =
+      d.match(/[MmLlHhVvCcZz]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g) ?? [];
+    const comandos: ComandoDoCaminho[] = [];
+    const px = (v: number) => x + v * escala;
+    const py = (v: number) => y + v * escala;
+    let cx = 0;
+    let cy = 0;
+    let inicioX = 0;
+    let inicioY = 0;
+    let atual = "";
+    let i = 0;
+    const n = () => Number(tokens[i++]);
+    while (i < tokens.length) {
+      const t = tokens[i]!;
+      if (/[A-Za-z]/.test(t)) {
+        atual = t;
+        i += 1;
+        if (atual === "Z" || atual === "z") {
+          comandos.push(["h"]);
+          cx = inicioX;
+          cy = inicioY;
+          continue;
+        }
+      }
+      const rel = atual === atual.toLowerCase();
+      switch (atual.toUpperCase()) {
+        case "M": {
+          const a = n();
+          const b = n();
+          cx = rel ? cx + a : a;
+          cy = rel ? cy + b : b;
+          inicioX = cx;
+          inicioY = cy;
+          comandos.push(["m", px(cx), py(cy)]);
+          // Pares seguidos ao M são linhas (regra do SVG).
+          atual = rel ? "l" : "L";
+          break;
+        }
+        case "L": {
+          const a = n();
+          const b = n();
+          cx = rel ? cx + a : a;
+          cy = rel ? cy + b : b;
+          comandos.push(["l", px(cx), py(cy)]);
+          break;
+        }
+        case "H": {
+          const a = n();
+          cx = rel ? cx + a : a;
+          comandos.push(["l", px(cx), py(cy)]);
+          break;
+        }
+        case "V": {
+          const b = n();
+          cy = rel ? cy + b : b;
+          comandos.push(["l", px(cx), py(cy)]);
+          break;
+        }
+        case "C": {
+          const v = [n(), n(), n(), n(), n(), n()];
+          const [x1, y1, x2, y2, x3, y3] = rel
+            ? [
+                cx + v[0]!,
+                cy + v[1]!,
+                cx + v[2]!,
+                cy + v[3]!,
+                cx + v[4]!,
+                cy + v[5]!,
+              ]
+            : v;
+          comandos.push([
+            "c",
+            px(x1!),
+            py(y1!),
+            px(x2!),
+            py(y2!),
+            px(x3!),
+            py(y3!),
+          ]);
+          cx = x3!;
+          cy = y3!;
+          break;
+        }
+        default:
+          // Comando sem suporte: para, sem desenhar algo errado.
+          return;
+      }
+    }
+    this.caminho(comandos, estilo);
   }
 
   /** Um círculo cheio (marcador de cor). */

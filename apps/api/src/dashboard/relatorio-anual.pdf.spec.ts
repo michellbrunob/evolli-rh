@@ -242,6 +242,25 @@ describe("T223 — PDF do relatório do ano", () => {
     expect(r.capitulos[4]!.selo).toEqual({ tipo: "pesquisas", aFazer: 3 });
   });
 
+  it("a marca do Evolli: na capa, no cabeçalho de toda página de conteúdo e na contracapa", () => {
+    const original = PaginaPdf.prototype.caminhoSvg;
+    const marcas = new Map<PaginaPdf, number>();
+    PaginaPdf.prototype.caminhoSvg = function (this: PaginaPdf, ...args) {
+      marcas.set(this, (marcas.get(this) ?? 0) + 1);
+      original.apply(this, args);
+    };
+    try {
+      const { r } = montar(entrada(time()));
+      const paginas = r.documento.paginas;
+      // Capa: a horizontal (8 caminhos); conteúdo: o símbolo (2 caminhos).
+      expect(marcas.get(paginas[0]!)).toBe(8);
+      paginas.slice(1, -1).forEach((p) => expect(marcas.get(p)).toBe(2));
+      expect(marcas.get(paginas[paginas.length - 1]!)).toBe(10);
+    } finally {
+      PaginaPdf.prototype.caminhoSvg = original;
+    }
+  });
+
   it("R-07: o nome do arquivo", () => {
     expect(
       nomeDoArquivo(

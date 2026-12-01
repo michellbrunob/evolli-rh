@@ -73,6 +73,11 @@ T222; sem push, PR ou merge).
 - **Auditoria (R-13)** — `dashboard.relatorio_anual.exportado` (migration aditiva `20261203100000_relatorio_anual`),
   fail-safe, com `resource_id` = empresa; a prévia não gera evento. Nenhum log com dado pessoal.
 
+- **Marca do Evolli** — os caminhos dos SVGs oficiais (`apps/web/src/assets/brand/`) em vetor
+  (`common/pdf/marca-evolli.ts`, conferidos contra os arquivos por teste) pela primitiva nova `caminhoSvg` (M, L, H,
+  V, C, Z e relativos; regra par-ímpar), nas duas cópias do gerador: horizontal na capa, símbolo no cabeçalho de toda
+  página de conteúdo e horizontal branca na contracapa.
+
 ### Web
 
 - Menu Exportar do Dashboard: "Relatório do ano em PDF" para `rh`, `dp` e `master_tecnico`.
@@ -102,3 +107,5 @@ T222; sem push, PR ou merge).
   "dados parciais" e Remuneração no máximo "dados parciais".
 - **Absenteísmo** — só feriados nacionais fixos (os mesmos das férias) e só ausências aprovadas.
 - **Abas do Dashboard** — ainda não leem a fonte única (D4: só o PDF nesta entrega).
+- **Logo da empresa** — o Evolli ainda não guarda logo da empresa cliente (a "marca" da T210 é a do próprio Evolli e
+  os temas); a capa mostra só a marca do Evolli até existir esse cadastro.
