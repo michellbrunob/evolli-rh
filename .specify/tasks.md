@@ -3687,12 +3687,19 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** marketing, campanhas e caixa de entrada.
 
 119.  **T222 - Reuniões 1:1**
-      - **Estado:** em andamento na branch `codex/t222-reunioes`, a partir do squash da T221 em
-        `main` (`4704c7c`, PR #212).
+      - **Estado:** **integrada** em `main` pela PR #213 (squash `15a3506`, 01/12/2026).
       - **Objetivo:** registrar reuniões 1:1 no módulo Desenvolvimento, com lista e indicadores,
         histórico por pessoa, entregáveis e lembrete aos gestores, conforme o
         [documento de decisão](../docs/decisions/t222-reunioes-1a1.md).
       - **Fora de escopo:** agendamento, recorrência, calendário, PDF da 1:1 e vínculo com o PDI.
+
+120.  **T223 - Relatório do ano em PDF**
+      - **Estado:** em andamento na branch `codex/t223-relatorio-anual`, a partir do squash da T222
+        em `main` (`15a3506`, PR #213).
+      - **Objetivo:** gerar pelo Dashboard o relatório anual do time em PDF, com janela de opções e
+        janela de arquivo pronto, conforme o
+        [documento de decisão](../docs/decisions/t223-relatorio-anual-pdf.md).
+      - **Fora de escopo:** análise por IA, folha de pagamento e os novos indicadores nas abas.
 
 ## Regra obrigatória para as próximas tarefas
 

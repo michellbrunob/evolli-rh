@@ -676,6 +676,11 @@ function conteudoDoDestino(
         onAbrirListagem={dashboard.onAbrirListagem}
         vistas={dashboard.vistas}
         onTrocarVista={dashboard.onTrocarVista}
+        podeGerarRelatorioAnual={
+          admissao.papelDoAtor === "rh" ||
+          admissao.papelDoAtor === "dp" ||
+          admissao.papelDoAtor === "master_tecnico"
+        }
       />
     );
   }

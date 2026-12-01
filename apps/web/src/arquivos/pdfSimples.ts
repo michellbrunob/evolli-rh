@@ -15,6 +15,13 @@ export interface EstiloDoTexto {
 
 export const A4 = { largura: 595.28, altura: 841.89 } as const;
 
+/** T223 — comandos do caminho: mover, linha, curva (Bézier) e fechar. */
+export type ComandoDoCaminho =
+  | readonly ["m", number, number]
+  | readonly ["l", number, number]
+  | readonly ["c", number, number, number, number, number, number]
+  | readonly ["h"];
+
 /** Larguras da Helvetica (1/1000 em), caracteres 32 a 126. */
 const LARGURAS = [
   278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278,
@@ -25,6 +32,45 @@ const LARGURAS = [
   500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500,
   500, 334, 260, 334, 584,
 ];
+
+/**
+ * T223 — uma fonte TrueType embutida (a do sistema), no lugar da Helvetica:
+ * o texto vai como ids de glifo (hex) e a fonte escreve os próprios objetos
+ * (subconjunto, larguras e o mapa Unicode) quando o arquivo é gerado.
+ */
+export interface FonteEmbutida {
+  /** A fonte tem o caractere (sem cair no glifo de reserva). */
+  temCaractere(c: string): boolean;
+  /** O texto em ids de glifo (hex, 4 dígitos cada); registra os usados. */
+  codificar(texto: string): string;
+  /** Largura do texto em pontos. */
+  largura(texto: string, tamanho: number): number;
+  /** Escreve os objetos da fonte e devolve o número do objeto Type0. */
+  escrever(adicionar: (conteudo: string) => number): number;
+}
+
+export interface FontesDoDocumento {
+  readonly normal: FonteEmbutida;
+  readonly negrito: FonteEmbutida;
+}
+
+/**
+ * As fontes cujas larguras valem para `larguraDoTexto` (e quem a usa: corte,
+ * quebra de linha e alinhamento) enquanto `comFontes` roda. A montagem do
+ * documento é síncrona; fora dela, valem as larguras da Helvetica.
+ */
+let fontesAtivas: FontesDoDocumento | null = null;
+
+/** Roda `montar` medindo o texto com as fontes embutidas. */
+export function comFontes<T>(fontes: FontesDoDocumento, montar: () => T): T {
+  const anterior = fontesAtivas;
+  fontesAtivas = fontes;
+  try {
+    return montar();
+  } finally {
+    fontesAtivas = anterior;
+  }
+}
 
 /** Caracteres fora do Latin-1 que a WinAnsi tem (0x80 a 0x9F). */
 const WIN_ANSI: Readonly<Record<string, number>> = {
@@ -57,6 +103,12 @@ export function larguraDoTexto(
   tamanho: number,
   negrito = false,
 ): number {
+  if (fontesAtivas) {
+    return (negrito ? fontesAtivas.negrito : fontesAtivas.normal).largura(
+      texto,
+      tamanho,
+    );
+  }
   let total = 0;
   for (const c of texto.normalize("NFD").replace(/[̀-ͯ]/g, "")) {
     const n = c.codePointAt(0)!;
@@ -108,14 +160,24 @@ export class PaginaPdf {
   constructor(
     readonly largura: number,
     readonly altura: number,
+    /** T223 — as fontes embutidas do documento, quando houver. */
+    readonly fontes: FontesDoDocumento | null = null,
   ) {}
 
   /** Texto com a linha de base em `y` (a partir do topo). */
   texto(x: number, y: number, texto: string, estilo: EstiloDoTexto = {}): void {
     const tamanho = estilo.tamanho ?? 10;
     const fonte = estilo.negrito ? "F2" : "F1";
+    const embutida = this.fontes
+      ? estilo.negrito
+        ? this.fontes.negrito
+        : this.fontes.normal
+      : null;
+    const conteudo = embutida
+      ? `<${embutida.codificar(texto)}>`
+      : `(${literal(texto)})`;
     this.operacoes.push(
-      `BT /${fonte} ${numero(tamanho)} Tf ${corPdf(estilo.cor ?? [0, 0, 0])} rg ${numero(x)} ${numero(this.altura - y)} Td (${literal(texto)}) Tj ET`,
+      `BT /${fonte} ${numero(tamanho)} Tf ${corPdf(estilo.cor ?? [0, 0, 0])} rg ${numero(x)} ${numero(this.altura - y)} Td ${conteudo} Tj ET`,
     );
   }
 
@@ -175,6 +237,162 @@ export class PaginaPdf {
     );
   }
 
+  /**
+   * T223 — um caminho livre (polígono, curva de Bézier), com as coordenadas a
+   * partir do topo. Preenchido, contornado ou os dois.
+   */
+  caminho(
+    comandos: readonly ComandoDoCaminho[],
+    estilo: {
+      readonly preenchimento?: Cor;
+      readonly contorno?: Cor;
+      readonly espessura?: number;
+      /** Regra par-ímpar no preenchimento (furos, como no SVG `evenodd`). */
+      readonly parEImpar?: boolean;
+    },
+  ): void {
+    if (comandos.length === 0) return;
+    const y = (v: number) => numero(this.altura - v);
+    const partes = comandos.map((c) => {
+      switch (c[0]) {
+        case "m":
+          return `${numero(c[1])} ${y(c[2])} m`;
+        case "l":
+          return `${numero(c[1])} ${y(c[2])} l`;
+        case "c":
+          return `${numero(c[1])} ${y(c[2])} ${numero(c[3])} ${y(c[4])} ${numero(c[5])} ${y(c[6])} c`;
+        default:
+          return "h";
+      }
+    });
+    const cores: string[] = [];
+    if (estilo.preenchimento) cores.push(`${corPdf(estilo.preenchimento)} rg`);
+    if (estilo.contorno) {
+      cores.push(
+        `${corPdf(estilo.contorno)} RG ${numero(estilo.espessura ?? 0.5)} w`,
+      );
+    }
+    const pintura =
+      estilo.preenchimento && estilo.contorno
+        ? "B"
+        : estilo.preenchimento
+          ? "f"
+          : "S";
+    const regra = estilo.parEImpar && pintura !== "S" ? "*" : "";
+    this.operacoes.push(
+      `${cores.join(" ")} ${partes.join(" ")} ${pintura}${regra}`,
+    );
+  }
+
+  /**
+   * T223 — o atributo `d` de um caminho SVG (comandos M, L, H, V, C, Z e as
+   * formas relativas), desenhado em vetor: `x`/`y` é o canto de cima à
+   * esquerda e `escala` converte as unidades do SVG em pontos. Mantém a
+   * nitidez em qualquer zoom (a marca do Evolli nos relatórios).
+   */
+  caminhoSvg(
+    d: string,
+    x: number,
+    y: number,
+    escala: number,
+    estilo: {
+      readonly preenchimento?: Cor;
+      readonly contorno?: Cor;
+      readonly espessura?: number;
+      readonly parEImpar?: boolean;
+    },
+  ): void {
+    const tokens =
+      d.match(/[MmLlHhVvCcZz]|-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/g) ?? [];
+    const comandos: ComandoDoCaminho[] = [];
+    const px = (v: number) => x + v * escala;
+    const py = (v: number) => y + v * escala;
+    let cx = 0;
+    let cy = 0;
+    let inicioX = 0;
+    let inicioY = 0;
+    let atual = "";
+    let i = 0;
+    const n = () => Number(tokens[i++]);
+    while (i < tokens.length) {
+      const t = tokens[i]!;
+      if (/[A-Za-z]/.test(t)) {
+        atual = t;
+        i += 1;
+        if (atual === "Z" || atual === "z") {
+          comandos.push(["h"]);
+          cx = inicioX;
+          cy = inicioY;
+          continue;
+        }
+      }
+      const rel = atual === atual.toLowerCase();
+      switch (atual.toUpperCase()) {
+        case "M": {
+          const a = n();
+          const b = n();
+          cx = rel ? cx + a : a;
+          cy = rel ? cy + b : b;
+          inicioX = cx;
+          inicioY = cy;
+          comandos.push(["m", px(cx), py(cy)]);
+          // Pares seguidos ao M são linhas (regra do SVG).
+          atual = rel ? "l" : "L";
+          break;
+        }
+        case "L": {
+          const a = n();
+          const b = n();
+          cx = rel ? cx + a : a;
+          cy = rel ? cy + b : b;
+          comandos.push(["l", px(cx), py(cy)]);
+          break;
+        }
+        case "H": {
+          const a = n();
+          cx = rel ? cx + a : a;
+          comandos.push(["l", px(cx), py(cy)]);
+          break;
+        }
+        case "V": {
+          const b = n();
+          cy = rel ? cy + b : b;
+          comandos.push(["l", px(cx), py(cy)]);
+          break;
+        }
+        case "C": {
+          const v = [n(), n(), n(), n(), n(), n()];
+          const [x1, y1, x2, y2, x3, y3] = rel
+            ? [
+                cx + v[0]!,
+                cy + v[1]!,
+                cx + v[2]!,
+                cy + v[3]!,
+                cx + v[4]!,
+                cy + v[5]!,
+              ]
+            : v;
+          comandos.push([
+            "c",
+            px(x1!),
+            py(y1!),
+            px(x2!),
+            py(y2!),
+            px(x3!),
+            py(y3!),
+          ]);
+          cx = x3!;
+          cy = y3!;
+          break;
+        }
+        default:
+          // Comando sem suporte: para, sem desenhar algo errado.
+          return;
+      }
+    }
+    this.caminho(comandos, estilo);
+  }
+
   /** Um círculo cheio (marcador de cor). */
   ponto(x: number, y: number, raio: number, cor: Cor): void {
     const k = raio * 0.5523;
@@ -192,12 +410,16 @@ export class PaginaPdf {
 export class DocumentoPdf {
   readonly paginas: PaginaPdf[] = [];
 
-  constructor(readonly titulo = "") {}
+  constructor(
+    readonly titulo = "",
+    /** T223 — fontes TrueType embutidas (sem elas, a Helvetica). */
+    readonly fontes: FontesDoDocumento | null = null,
+  ) {}
 
   novaPagina(paisagem = false): PaginaPdf {
     const p = paisagem
-      ? new PaginaPdf(A4.altura, A4.largura)
-      : new PaginaPdf(A4.largura, A4.altura);
+      ? new PaginaPdf(A4.altura, A4.largura, this.fontes)
+      : new PaginaPdf(A4.largura, A4.altura, this.fontes);
     this.paginas.push(p);
     return p;
   }
@@ -211,12 +433,16 @@ export class DocumentoPdf {
     };
     const catalogo = adicionar("");
     const raizDasPaginas = adicionar("");
-    const f1 = adicionar(
-      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
-    );
-    const f2 = adicionar(
-      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
-    );
+    const f1 = this.fontes
+      ? this.fontes.normal.escrever(adicionar)
+      : adicionar(
+          "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        );
+    const f2 = this.fontes
+      ? this.fontes.negrito.escrever(adicionar)
+      : adicionar(
+          "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+        );
     const filhas: number[] = [];
     for (const p of this.paginas) {
       const fluxo = p.operacoes.join("\n");

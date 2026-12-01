@@ -160,6 +160,9 @@ export const AUDIT_ACTIONS = [
   "desenvolvimento_reuniao_excluida",
   "desenvolvimento_reuniao_entregavel_alterado",
   "desenvolvimento_reuniao_lembrete_criado",
+  // T223 — Relatório do ano em PDF exportado pelo Dashboard: o `resourceId`
+  // é o id da EMPRESA. Nunca número, nome ou dado do relatório.
+  "dashboard_relatorio_anual_exportado",
   // T219 — Comentários da ficha: o `resourceId` é o id do COMENTÁRIO.
   // Nunca o conteúdo.
   "pessoas_comentario_criado",
@@ -469,6 +472,8 @@ export type AuditResource =
   // T222 — Reuniões 1:1 e o lembrete aos gestores.
   | "reuniao_1a1"
   | "lembrete_1a1"
+  // T223 — o relatório do ano do Dashboard (o `resourceId` é a empresa).
+  | "relatorio_anual"
   // T219 — comentário da ficha do colaborador: o `resourceId` é o id do
   // COMENTÁRIO (ou do COLABORADOR nas negações). Nunca o conteúdo.
   | "comentario_colaborador"

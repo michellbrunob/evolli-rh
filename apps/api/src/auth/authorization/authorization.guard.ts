@@ -28,6 +28,7 @@ import {
   isPesquisaResource,
   isPdiResource,
   isComentarioResource,
+  isDashboardResource,
   isDocumentosColaboradorResource,
 } from "./permission.types";
 import { AuditResource } from "../../audit/audit.types";
@@ -113,6 +114,10 @@ function toAuditResource(resource: AuthorizationResource): AuditResource {
   }
   // T219 — comentários da ficha.
   if (isComentarioResource(resource)) {
+    return resource;
+  }
+  // T223 — o relatório do ano do Dashboard.
+  if (isDashboardResource(resource)) {
     return resource;
   }
   // T221 — documentos do colaborador (leitura sensível do master).

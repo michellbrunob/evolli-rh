@@ -9,6 +9,7 @@ import {
   isPesquisaResource,
   isPdiResource,
   isComentarioResource,
+  isDashboardResource,
   isContatosResource,
   isContratoResource,
   isDadosPessoaisResource,
@@ -121,6 +122,9 @@ export function evaluatePermission(
       }
       if (isComentarioResource(target.resource)) {
         return evaluateComentario(subject, target);
+      }
+      if (isDashboardResource(target.resource)) {
+        return evaluateDashboard(subject, target);
       }
       if (isEscalaResource(target.resource)) {
         // T215 — mesma matriz das ausências (rh e dp operam na empresa
@@ -942,6 +946,23 @@ function evaluatePdi(
   const papeis = permitidos[target.resource]?.[target.action] ?? [];
   if (!papeis.includes(subject.role)) return false;
   // Todos exigem empresa ativa (o master também: sem ela, nada a ler).
+  if (subject.companyId === null) return false;
+  return target.targetCompanyId !== undefined
+    ? isSameCompany(subject, target)
+    : true;
+}
+
+/**
+ * T223 — Relatório do ano (Dashboard): só leitura, `rh` e `dp`, com empresa
+ * ativa. Duas fases, como os demais ramos. O `master_tecnico` já passou
+ * pelo acesso total no topo; o service exige dele a empresa ativa.
+ */
+function evaluateDashboard(
+  subject: AuthorizationSubject,
+  target: AuthorizationTarget,
+): boolean {
+  if (target.action !== "read") return false;
+  if (subject.role !== "rh" && subject.role !== "dp") return false;
   if (subject.companyId === null) return false;
   return target.targetCompanyId !== undefined
     ? isSameCompany(subject, target)
