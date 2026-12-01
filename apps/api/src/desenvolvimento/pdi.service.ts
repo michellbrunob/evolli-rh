@@ -2343,6 +2343,7 @@ export class PdiService {
         linha: l,
         resumo: resumirPdi(l as never, hoje),
         departamento: lotacoes.get(l.colaboradorId)?.departamento ?? null,
+        unidade: lotacoes.get(l.colaboradorId)?.unidade ?? null,
         cargo: cargos.get(l.colaboradorId) ?? null,
       })),
     };

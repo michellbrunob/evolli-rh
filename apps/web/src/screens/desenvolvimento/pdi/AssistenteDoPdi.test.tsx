@@ -693,26 +693,24 @@ describe("AssistenteDoPdi (T218)", () => {
     ).toBeInTheDocument();
   });
 
-  it("excluir o rascunho pede confirmação e volta", async () => {
+  it("revisão T222 (item 7): o assistente não exclui o rascunho (só o ⋯ da lista)", async () => {
     const s = servico({ obterPdi: vi.fn(async () => rascunho()) });
-    const { cb } = montar({ rascunhoId: PDI_ID }, s);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Excluir rascunho" }),
-    );
-    const janela = await screen.findByRole("alertdialog", {
-      name: "Excluir este rascunho?",
-    });
-    // P2-12: o cartão-resumo do que será apagado.
+    montar({ rascunhoId: PDI_ID }, s);
+    await screen.findByRole("heading", { name: /Colaborador e título/ });
     expect(
-      within(janela).getByRole("region", { name: "Resumo do rascunho" }),
-    ).toHaveTextContent(/Evolução como Analista.*ponto/);
-    await act(async () => {
-      fireEvent.click(
-        within(janela).getByRole("button", { name: "Excluir rascunho" }),
-      );
-    });
-    expect(s.excluirPdi).toHaveBeenCalledWith(PDI_ID);
-    expect(cb.onVoltar).toHaveBeenCalled();
+      screen.queryByRole("button", { name: "Excluir rascunho" }),
+    ).toBeNull();
+    // Item 8: o foco sugere o título e as competências.
+    expect(
+      screen.getByText("O foco ajuda a sugerir o título e as competências."),
+    ).toBeInTheDocument();
+  });
+
+  it("revisão T222 (item 6): o gestor começa em 'Escolha o gestor'", async () => {
+    montar({ colaboradorId: undefined });
+    fireEvent.click(await screen.findByRole("button", { name: "Continuar" }));
+    await screen.findByRole("heading", { name: /Colaborador e título/ });
+    expect(screen.getByText("Escolha o gestor")).toBeInTheDocument();
   });
 
   it("salvar rascunho sem pessoa pede o colaborador", async () => {

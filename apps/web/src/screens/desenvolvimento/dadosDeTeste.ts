@@ -161,6 +161,10 @@ export function lista(
         { id: "dep-1", nome: "Financeiro", total: 2 },
         { id: "nenhum", nome: "Sem departamento", total: 1 },
       ],
+      unidades: [
+        { id: "uni-1", nome: "Matriz Teste", total: 2 },
+        { id: "nenhum", nome: "Sem unidade", total: 1 },
+      ],
       cargos: [
         { id: "car-1", nome: "Analista Teste", total: 2 },
         { id: "nenhum", nome: "Sem cargo", total: 1 },

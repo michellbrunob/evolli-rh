@@ -32,7 +32,6 @@ import {
   IconeDocumento,
   IconeEditar,
   IconeEnviar,
-  IconeEstrela,
   IconeFiltrar,
   IconeInformacao,
   IconeMais,
@@ -131,6 +130,7 @@ export interface FiltrosDaLista {
   readonly alertas: readonly AlertaDaListaPdi[];
   readonly gestores: readonly string[];
   readonly departamentos: readonly string[];
+  readonly unidades: readonly string[];
   readonly cargos: readonly string[];
   readonly focos: readonly FocoPdi[];
   readonly origens: readonly OrigemDaListaPdi[];
@@ -144,6 +144,7 @@ export const SEM_FILTROS: FiltrosDaLista = {
   alertas: [],
   gestores: [],
   departamentos: [],
+  unidades: [],
   cargos: [],
   focos: [],
   origens: [],
@@ -159,6 +160,7 @@ export function quantosFiltros(f: FiltrosDaLista): number {
     f.alertas.length +
     f.gestores.length +
     f.departamentos.length +
+    f.unidades.length +
     f.cargos.length +
     f.focos.length +
     f.origens.length +
@@ -181,6 +183,7 @@ export function queryDosFiltros(
     alerta: f.alertas,
     ...(f.gestores.length ? { gestorId: f.gestores } : {}),
     ...(f.departamentos.length ? { departamentoId: f.departamentos } : {}),
+    ...(f.unidades.length ? { unidadeId: f.unidades } : {}),
     ...(f.cargos.length ? { cargoId: f.cargos } : {}),
     ...(f.focos.length ? { foco: f.focos } : {}),
     ...(f.origens.length ? { origem: f.origens } : {}),
@@ -560,17 +563,27 @@ export function ListaDePdis({
                 {dados.itens.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="desenvolvimento__vazio">
-                      <EmptyState
-                        headingLevel={2}
-                        icon={<IconeBuscar tamanho={20} />}
-                        title="Nenhum PDI encontrado"
-                        description="Tente outra busca ou limpe os filtros para ver todos os PDIs."
-                        action={
-                          <Button onClick={limparFiltros}>
-                            Limpar filtros
-                          </Button>
-                        }
-                      />
+                      {nenhumFiltro ? (
+                        // Sem filtro: nada a limpar (só arquivados, por ex.).
+                        <EmptyState
+                          headingLevel={2}
+                          icon={<IconeModelo tamanho={20} />}
+                          title="Nenhum PDI na lista"
+                          description="Os PDIs arquivados aparecem pelo filtro Arquivados."
+                        />
+                      ) : (
+                        <EmptyState
+                          headingLevel={2}
+                          icon={<IconeBuscar tamanho={20} />}
+                          title="Nenhum PDI encontrado"
+                          description="Tente outra busca ou limpe os filtros para ver todos os PDIs."
+                          action={
+                            <Button onClick={limparFiltros}>
+                              Limpar filtros
+                            </Button>
+                          }
+                        />
+                      )}
                     </td>
                   </tr>
                 ) : (
@@ -958,12 +971,6 @@ function BotaoNovoPdi({
       </DropdownMenuTrigger>
       <DropdownMenuContent className="desenvolvimento__menu">
         <ItemDoMenu
-          icone={<IconeEstrela tamanho={16} />}
-          disabled
-          titulo="PDI sob medida com IA"
-          descricao="A criação com IA chega numa próxima etapa do Evolli."
-        />
-        <ItemDoMenu
           icone={<IconeModelo tamanho={16} />}
           onSelect={() => onNavegar({ tela: "modelos", origem: "sistema" })}
           titulo="Usar um modelo"
@@ -1107,7 +1114,7 @@ function ComecarPrimeiroPdi({
         id="desenvolvimento-comecar-titulo"
         className="desenvolvimento__comecar-titulo"
       >
-        Nenhum PDI ainda
+        Crie o primeiro PDI da empresa
       </h2>
       <p className="desenvolvimento__comecar-texto">
         Escolha como criar o primeiro. Cada PDI reúne pontos a desenvolver,
@@ -1116,9 +1123,11 @@ function ComecarPrimeiroPdi({
       <div className="desenvolvimento__caminhos">
         <div className="desenvolvimento__caminho">
           <IconeModelo tamanho={20} />
-          <h3>Começar por um modelo</h3>
+          <h3>Usar um modelo</h3>
           <p className="desenvolvimento__suave">
-            Pontos e entregas prontos, copiados para o PDI e editáveis.
+            Pontos e entregas prontos, copiados para o PDI e editáveis. Por
+            exemplo: primeiros 90 dias no cargo, rumo à liderança ou crescer no
+            cargo atual.
           </p>
           <Button
             onClick={() => onNavegar({ tela: "modelos", origem: "sistema" })}
@@ -1128,7 +1137,7 @@ function ComecarPrimeiroPdi({
         </div>
         <div className="desenvolvimento__caminho">
           <IconeEditar tamanho={20} />
-          <h3>Começar do zero</h3>
+          <h3>Do zero</h3>
           <p className="desenvolvimento__suave">
             Monte as categorias, os pontos e as entregas do seu jeito, no
             assistente de Novo PDI.
@@ -1164,7 +1173,7 @@ function SelosDeAlerta({ item }: { readonly item: ItemDaListaDePdis }) {
       {a.prazoVencido ? (
         <StatusBadge variant="danger">Período encerrado</StatusBadge>
       ) : null}
-      {a.semPontos ? (
+      {a.semPontos && item.estado === "em_andamento" ? (
         <StatusBadge variant="neutral">Sem pontos</StatusBadge>
       ) : null}
     </>
@@ -1198,13 +1207,6 @@ function LinhaDoPdi({
   const estado: EstadoDaListaPdi = item.arquivado ? "arquivado" : item.estado;
   const titulo = item.titulo?.trim() || "PDI sem título";
   const rascunho = item.estado === "rascunho";
-  const detalhe = [
-    item.foco ? ROTULO_DO_FOCO[item.foco] : null,
-    item.cargoAlvo ? item.cargoAlvo.nome : null,
-    item.modeloOrigem ? `modelo ${item.modeloOrigem.nome}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
   // P1-01: uma API antiga pode não mandar `acoes`.
   const acoes = item.acoes ?? [];
   const podeArquivar = acoes.includes("arquivar");
@@ -1263,12 +1265,6 @@ function LinhaDoPdi({
             title={titulo}
           >
             {titulo}
-          </span>
-          <span className="desenvolvimento__suave desenvolvimento__uma-linha">
-            {detalhe ||
-              (item.mesAtual && item.duracaoMeses
-                ? `mês ${item.mesAtual} de ${item.duracaoMeses}`
-                : "—")}
           </span>
         </button>
       </td>
@@ -1631,6 +1627,12 @@ function PainelDeFiltros({
             opcoes={f.departamentos}
             marcadas={filtros.departamentos}
             onMudar={(departamentos) => onMudar({ ...filtros, departamentos })}
+          />
+          <GrupoDeMarcacoes
+            titulo="Unidade"
+            opcoes={f.unidades ?? []}
+            marcadas={filtros.unidades}
+            onMudar={(unidades) => onMudar({ ...filtros, unidades })}
           />
           <GrupoDeMarcacoes
             titulo="Cargo"

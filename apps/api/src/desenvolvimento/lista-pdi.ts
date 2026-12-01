@@ -46,6 +46,8 @@ export type ConsultaDaLista = {
   gestorId?: string[];
   colaboradorId?: string;
   departamentoId?: string[];
+  /** Revisão T222 (item 4): unidade da lotação vigente. */
+  unidadeId?: string[];
   cargoId?: string[];
   foco?: FocoPdi[];
   origem?: OrigemDaLista[];
@@ -91,6 +93,7 @@ export interface LinhaDaLista {
   };
   resumo: ResumoDoPdi;
   departamento: { id: string; nome: string } | null;
+  unidade?: { id: string; nome: string } | null;
   cargo: { id: string; nome: string } | null;
 }
 
@@ -123,6 +126,7 @@ type GrupoDoFiltro =
   | "alerta"
   | "gestor"
   | "departamento"
+  | "unidade"
   | "cargo"
   | "foco"
   | "origem"
@@ -151,12 +155,16 @@ function passaNosFiltros(
   }
   if (q.colaboradorId && r.colaborador.id !== q.colaboradorId) return false;
   if (q.gestorId?.length && exceto !== "gestor") {
-    if (!r.gestorResponsavel || !q.gestorId.includes(r.gestorResponsavel.id))
+    // Revisão T222 (item 4): "nenhum" = PDI sem gestor responsável.
+    if (!q.gestorId.includes(r.gestorResponsavel?.id ?? SEM_REFERENCIA))
       return false;
   }
   if (q.departamentoId?.length && exceto !== "departamento") {
     if (!q.departamentoId.includes(t.departamento?.id ?? SEM_REFERENCIA))
       return false;
+  }
+  if (q.unidadeId?.length && exceto !== "unidade") {
+    if (!q.unidadeId.includes(t.unidade?.id ?? SEM_REFERENCIA)) return false;
   }
   if (q.cargoId?.length && exceto !== "cargo") {
     if (!q.cargoId.includes(t.cargo?.id ?? SEM_REFERENCIA)) return false;
@@ -297,12 +305,17 @@ export function facetasDaLista(
     gestores: contarOpcoes(
       base("gestor"),
       (t) => t.resumo.gestorResponsavel,
-      null,
+      "Sem gestor",
     ),
     departamentos: contarOpcoes(
       base("departamento"),
       (t) => t.departamento,
       "Sem departamento",
+    ),
+    unidades: contarOpcoes(
+      base("unidade"),
+      (t) => t.unidade ?? null,
+      "Sem unidade",
     ),
     cargos: contarOpcoes(base("cargo"), (t) => t.cargo, "Sem cargo"),
     categorias: [...categorias.values()],

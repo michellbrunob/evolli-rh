@@ -136,6 +136,8 @@ export interface FacetasDosPdis {
   alertas: Record<AlertaDaListaPdi, number>;
   gestores: OpcaoDaFaceta[];
   departamentos: OpcaoDaFaceta[];
+  /** Revisão T222 (item 4): unidade da lotação vigente. */
+  unidades?: OpcaoDaFaceta[];
   cargos: OpcaoDaFaceta[];
   categorias: OpcaoDaFaceta[];
   focos: Record<FocoPdi, number>;
@@ -161,6 +163,7 @@ export interface ListarPdisQuery {
   alerta?: readonly AlertaDaListaPdi[];
   gestorId?: readonly string[];
   departamentoId?: readonly string[];
+  unidadeId?: readonly string[];
   cargoId?: readonly string[];
   foco?: readonly FocoPdi[];
   origem?: readonly OrigemDaListaPdi[];
@@ -184,6 +187,7 @@ export function queryDaListaDePdis(q: ListarPdisQuery): string {
   };
   lista("gestorId", q.gestorId);
   lista("departamentoId", q.departamentoId);
+  lista("unidadeId", q.unidadeId);
   lista("cargoId", q.cargoId);
   lista("foco", q.foco);
   lista("origem", q.origem);
@@ -237,6 +241,7 @@ const FACETAS_VAZIAS: FacetasDosPdis = {
   },
   gestores: [],
   departamentos: [],
+  unidades: [],
   cargos: [],
   categorias: [],
   focos: {

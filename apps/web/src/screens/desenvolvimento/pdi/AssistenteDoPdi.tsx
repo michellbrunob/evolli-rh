@@ -58,7 +58,6 @@ import {
   IconeFormacao,
   IconeInformacao,
   IconeModelo,
-  IconeRemover,
   IconeTempo,
   IconeVisto,
   IconeVoltar,
@@ -419,9 +418,7 @@ export function AssistenteDoPdi({
   const [gestorDoCadastro, setGestorDoCadastro] = useState<
     PessoaDaLista | null | undefined
   >(undefined);
-  const [janela, setJanela] = useState<
-    "modelos" | "excluir" | "salvarModelo" | null
-  >(null);
+  const [janela, setJanela] = useState<"modelos" | "salvarModelo" | null>(null);
   const [ativado, setAtivado] = useState<PdiDetalhe | null>(null);
   const [contagens, setContagens] = useState<
     Partial<Record<CadenciaPdi, number>>
@@ -936,14 +933,6 @@ export function AssistenteDoPdi({
     });
   };
 
-  const excluirRascunho = () =>
-    void executar(async () => {
-      if (!pdi) return;
-      await servico.excluirPdi(pdi.id);
-      setJanela(null);
-      onVoltar();
-    });
-
   // ---- telas ---------------------------------------------------------------
   if (falhaAoCarregar) {
     return (
@@ -1163,9 +1152,13 @@ export function AssistenteDoPdi({
             buscar={servico.buscarPessoasAtivas}
             comAvatar
             vazio={
-              gestorDoCadastro === null && !pdi
-                ? "Sem gestor no cadastro"
-                : "Sem gestor responsável"
+              // Revisão T222 (item 6): antes da pessoa, "Escolha o gestor";
+              // ao escolher a pessoa, o gestor do cadastro preenche.
+              !dados.colaboradorId
+                ? "Escolha o gestor"
+                : gestorDoCadastro === null && !pdi
+                  ? "Sem gestor no cadastro"
+                  : "Sem gestor responsável"
             }
             opcaoSemEscolha="Sem gestor responsável"
             excluir={dados.colaboradorId ? [dados.colaboradorId] : []}
@@ -1222,7 +1215,7 @@ export function AssistenteDoPdi({
       </SecaoDoCadastro>
       <SecaoDoCadastro
         titulo="Foco e título"
-        descricao="O foco ajuda a sugerir o título."
+        descricao="O foco ajuda a sugerir o título e as competências."
       >
         <LinhaDoCadastro rotulo="Foco" ajuda="O que o PDI busca.">
           <div
@@ -1682,21 +1675,6 @@ export function AssistenteDoPdi({
             <IconeFormacao tamanho={20} />
           </span>
         }
-        acaoDoCabecalho={
-          <div className="pdi-cabecalho-acoes">
-            {pdi?.acoes.includes("excluir") ? (
-              <Button
-                type="button"
-                variant="subtle"
-                disabled={ocupado}
-                onClick={() => setJanela("excluir")}
-              >
-                <IconeRemover tamanho={16} />
-                Excluir rascunho
-              </Button>
-            ) : null}
-          </div>
-        }
         // P2-12: "% · Salvar rascunho" à esquerda; Cancelar, Voltar e
         // Próxima à direita, em toda etapa. "Salvar como modelo" na revisão.
         acoesDoProgresso={
@@ -1783,58 +1761,6 @@ export function AssistenteDoPdi({
           setJanela(null);
         }}
       />
-      <Dialog
-        aberto={janela === "excluir"}
-        titulo="Excluir este rascunho?"
-        descricao="O rascunho e os anexos dele são apagados. Não dá para desfazer."
-        onFechar={() => setJanela(null)}
-        bloqueado={ocupado}
-        destrutiva
-        papel="alertdialog"
-        rodape={
-          <FormActions>
-            <Button
-              type="button"
-              variant="secondary"
-              data-acao-segura
-              onClick={() => setJanela(null)}
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              disabled={ocupado}
-              onClick={excluirRascunho}
-            >
-              Excluir rascunho
-            </Button>
-          </FormActions>
-        }
-      >
-        <dl
-          className="pdi-resumo-janela"
-          role="region"
-          aria-label="Resumo do rascunho"
-        >
-          <div>
-            <dt>PDI</dt>
-            <dd>{dados.titulo.trim() || "PDI sem título"}</dd>
-          </div>
-          <div>
-            <dt>Pessoa</dt>
-            <dd>{nome || "—"}</dd>
-          </div>
-          <div>
-            <dt>Plano</dt>
-            <dd>{plural(totalDePontos(plano), "ponto", "pontos")}</dd>
-          </div>
-        </dl>
-        <p className="pdi-ajuda">
-          Só rascunhos podem ser excluídos. PDIs ativados são cancelados ou
-          arquivados.
-        </p>
-      </Dialog>
       <SalvarComoModelo
         aberto={janela === "salvarModelo"}
         nomeSugerido={dados.titulo.trim() || "Modelo de PDI"}

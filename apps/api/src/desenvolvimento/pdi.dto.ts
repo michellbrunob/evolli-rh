@@ -366,7 +366,7 @@ export class ListarPdisQueryDto {
   @IsOptional()
   @Transform(lista)
   @IsArray()
-  @IsUUID("all", { each: true })
+  @Matches(ID_OU_NENHUM, { each: true })
   gestorId?: string[];
 
   @IsOptional()
@@ -379,6 +379,13 @@ export class ListarPdisQueryDto {
   @IsArray()
   @Matches(ID_OU_NENHUM, { each: true })
   departamentoId?: string[];
+
+  /** Revisão T222: unidade da lotação vigente (ids ou "nenhum"). */
+  @IsOptional()
+  @Transform(lista)
+  @IsArray()
+  @Matches(ID_OU_NENHUM, { each: true })
+  unidadeId?: string[];
 
   /** Cargo atual da pessoa: um ou mais ids (ou "nenhum"). */
   @IsOptional()

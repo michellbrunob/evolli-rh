@@ -463,7 +463,9 @@ export function resumirPdi(pdi: PdiParaResumo, hoje: Dia): ResumoDoPdi {
           (c) => c.situacao === "sem_registro" && c.data < limiteSemRegistro,
         ),
       prazoVencido: ativo && fim !== null && fim < hoje,
-      semPontos: pdi.pontos.length === 0,
+      // Revisão T222 (item 3): "sem pontos" é alerta só do PDI em andamento
+      // (o rascunho ainda está sendo montado).
+      semPontos: ativo && pdi.pontos.length === 0,
     },
     resultado: resultadoFinal(pdi),
     terminoEm: ISO(pdi.concluidoEm ?? pdi.canceladoEm),

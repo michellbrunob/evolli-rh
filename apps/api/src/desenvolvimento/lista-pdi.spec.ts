@@ -154,6 +154,34 @@ describe("lista de PDIs — regras (P2-06, P2-07, P2-09)", () => {
     ]);
   });
 
+  it("revisão T222 (item 4): filtros de unidade e de gestor, com 'nenhum'", () => {
+    const comUnidade = [
+      { ...linha("10"), unidade: { id: "u-1", nome: "Matriz" } },
+      linha("11", { gestor: null }),
+    ];
+    expect(
+      filtrarDaLista(comUnidade, q({ unidadeId: ["u-1"] }), HOJE).map(
+        (t) => t.resumo.id,
+      ),
+    ).toEqual(["10"]);
+    expect(
+      filtrarDaLista(comUnidade, q({ unidadeId: ["nenhum"] }), HOJE).map(
+        (t) => t.resumo.id,
+      ),
+    ).toEqual(["11"]);
+    expect(
+      filtrarDaLista(comUnidade, q({ gestorId: ["nenhum"] }), HOJE).map(
+        (t) => t.resumo.id,
+      ),
+    ).toEqual(["11"]);
+    const f = facetasDaLista(comUnidade, q(), HOJE);
+    expect(f.unidades).toEqual([
+      { id: "u-1", nome: "Matriz", total: 1 },
+      { id: "nenhum", nome: "Sem unidade", total: 1 },
+    ]);
+    expect(f.gestores.map((g) => g.id)).toEqual(["g-1", "nenhum"]);
+  });
+
   it("texto do motivo de cancelamento", () => {
     expect(textoDoCancelamento("saiu_da_empresa", null)).toBe(
       "A pessoa saiu da empresa",

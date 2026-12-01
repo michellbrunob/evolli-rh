@@ -781,20 +781,22 @@ describe("T218 — PDI (e2e)", () => {
         modeloId: ID_MODELO_INTEGRACAO,
         inicio: "2026-12-01",
       });
-      expect(pdi.titulo).toBe("Integração no novo cargo");
+      expect(pdi.titulo).toBe("Meus primeiros 90 dias no cargo");
       expect(pdi.foco).toBe("novo_no_cargo");
       expect(pdi.cadencia).toBe("mensal");
       // O fim é o mesmo dia 3 meses depois (P1-02).
       expect(pdi.fim).toBe("2027-03-01");
       expect(pdi.modeloOrigem).toEqual({
         id: ID_MODELO_INTEGRACAO,
-        nome: "Integração em novo cargo",
+        nome: "Primeiros 90 dias no cargo",
       });
-      expect(pontos(pdi).map((x) => x.titulo)).toHaveLength(4);
+      expect(pontos(pdi).map((x) => x.titulo)).toHaveLength(5);
       const prazos = pdi.categorias.flatMap(
         (c: { pontos: { prazo: string }[] }) => c.pontos.map((x) => x.prazo),
       );
+      // A categoria técnica vem primeiro (ordem das padrão).
       expect(prazos).toEqual([
+        "2027-02-28",
         "2026-12-31",
         "2026-12-31",
         "2027-01-31",
@@ -808,6 +810,7 @@ describe("T218 — PDI (e2e)", () => {
         (c: { pontos: { prazo: string }[] }) => c.pontos.map((x) => x.prazo),
       );
       expect(novos).toEqual([
+        "2027-03-31",
         "2027-01-31",
         "2027-01-31",
         "2027-02-28",
@@ -2186,7 +2189,8 @@ describe("T218 — PDI (e2e)", () => {
         ).map((i) => i.id);
       expect(await ids("estado=rascunho")).toEqual([rascunho.id]);
       expect(await ids("alerta=ponto_vencido")).toEqual([ativo1.id]);
-      expect(await ids("alerta=sem_pontos")).toEqual([rascunho.id]);
+      // Revisão T222 (item 3): "sem pontos" vale só em andamento.
+      expect(await ids("alerta=sem_pontos")).toEqual([]);
       expect(await ids("busca=beta")).toEqual([ativo2.id]);
       expect(await ids(`colaboradorId=${pessoa1.id}`)).toEqual([ativo1.id]);
       expect(await ids("categoria=Idiomas&estado=em_andamento")).toEqual(
@@ -2294,11 +2298,11 @@ describe("T218 — PDI (e2e)", () => {
         lista
           .filter((m: { origem: string }) => m.origem === "sistema")
           .map((m: { nome: string }) => m.nome),
-      ).toEqual(["Integração em novo cargo", "Preparação para liderança"]);
+      ).toEqual(["Primeiros 90 dias no cargo", "Rumo à liderança"]);
       expect(lista[0]).toMatchObject({
         editavel: false,
-        pontos: 4,
-        entregaveis: 9,
+        pontos: 5,
+        entregaveis: 11,
         duracaoMeses: 3,
       });
       await put(`/v1/pdi-modelos/${ID_MODELO_INTEGRACAO}`, rhA)
@@ -2385,7 +2389,7 @@ describe("T218 — PDI (e2e)", () => {
       ).body;
       expect(copia).toMatchObject({
         origem: "empresa",
-        nome: "Integração em novo cargo (cópia)",
+        nome: "Primeiros 90 dias no cargo (cópia)",
       });
       await del(`/v1/pdi-modelos/${criado.id}`, rhA).expect(204);
       await get(`/v1/pdi-modelos/${criado.id}`, rhA).expect(404);
