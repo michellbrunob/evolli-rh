@@ -138,6 +138,8 @@ export const AUDIT_ACTIONS = [
   "desenvolvimento_pdi_arquivado",
   "desenvolvimento_pdi_excluido",
   "desenvolvimento_pdi_duplicado",
+  // T221 — lembrete manual do PDI por e-mail. Só o id do PDI.
+  "desenvolvimento_pdi_lembrete_enviado",
   "desenvolvimento_entregavel_alterado",
   "desenvolvimento_comentario_registrado",
   "desenvolvimento_conversa_registrada",
@@ -153,6 +155,10 @@ export const AUDIT_ACTIONS = [
   "pessoas_comentario_criado",
   "pessoas_comentario_alterado",
   "pessoas_comentario_removido",
+  // T221 — Administração do Sistema › E-mail. Só o id da configuração (ou do
+  // envio de teste); nunca senha, servidor, usuário ou endereço.
+  "sistema_email_configuracao_alterada",
+  "sistema_email_teste_enviado",
   // T215 — ficha: leitura (dados de saúde) e anexo, sem conteúdo.
   "pessoas_ausencia_consultada",
   "pessoas_ausencia_anexo_enviado",
@@ -231,6 +237,24 @@ export const AUDIT_ACTIONS = [
   // GLOBAL do Master (fail-safe, como `organizacao_estrutura_consultada`), com
   // ação + tipo de recurso + id técnico — nunca dado pessoal.
   "master_consulta_global",
+  // T221 — leitura de dado sensível (documentos, salários e contrato, dados
+  // pessoais, contatos, ausências) pelo `master_tecnico`, que tem acesso
+  // total. Só o tipo do recurso e o id do colaborador (ou do recurso).
+  "master_leitura_sensivel",
+  // T221 — conta `master_tecnico` criada ou promovida pelo comando de
+  // servidor `provisionar:master` (ADR 0012). Só o id da conta.
+  "master_conta_provisionada",
+  // T221 — toda escrita do `master_tecnico` (acesso total): o tipo do
+  // recurso, a empresa em que aconteceu e o id do registro. Nunca valores.
+  "master_escrita",
+  // T221 — Administração do Sistema › Armazenamento: salvar e testar a
+  // conexão. Só o id da configuração; nunca endpoint, bucket ou chaves.
+  "sistema_armazenamento_configuracao_alterada",
+  "sistema_armazenamento_conexao_testada",
+  // T221 — Administração do Sistema › Antivírus: salvar (inclusive ligar e
+  // desligar) e testar. Só o id da configuração.
+  "sistema_antivirus_configuracao_alterada",
+  "sistema_antivirus_conexao_testada",
 
   // T038 — Cadastros: Horarios. Mesma convenção. A trilha registra ação + tipo
   // de recurso + id técnico — nunca o nome/descrição da tabela, o dia/hora
@@ -434,7 +458,15 @@ export type AuditResource =
   | "anexo_pdi"
   // T219 — comentário da ficha do colaborador: o `resourceId` é o id do
   // COMENTÁRIO (ou do COLABORADOR nas negações). Nunca o conteúdo.
-  | "comentario_colaborador";
+  | "comentario_colaborador"
+  // T221 — Administração do Sistema: a área (negações do guard) e a
+  // configuração do e-mail (`resourceId` "sistema") ou o envio de teste (id
+  // do envio). Nunca senha, servidor, usuário ou endereço.
+  | "administracao_sistema"
+  | "configuracao_email"
+  | "configuracao_armazenamento"
+  | "configuracao_antivirus"
+  | "email_envio";
 
 export type RecordAuditEventInput =
   | {

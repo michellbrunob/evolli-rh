@@ -195,6 +195,8 @@ export class ErroPesquisaPublica extends Error {
 
 export interface ClientePesquisaPublica {
   abrir(token: string): Promise<AberturaPublica>;
+  /** T221 — D5: o primeiro clique no link do convite (silencioso). */
+  clique?(token: string, convite: string): Promise<void>;
   identificar(
     token: string,
     dados: DadosDeIdentificacao,
@@ -268,6 +270,10 @@ export function criarClientePesquisaPublica(
   buscar: typeof fetch = (...args) => fetch(...args),
 ): ClientePesquisaPublica {
   return {
+    async clique(token, convite) {
+      await buscar(rota(token, "/clique"), opcoes("POST", { convite }));
+    },
+
     async abrir(token) {
       const res = await buscar(rota(token), opcoes("GET"));
       // Pesquisa inexistente, excluída ou de link errado: o mesmo aviso.

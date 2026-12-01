@@ -208,16 +208,18 @@ describe("LoginScreen (T116)", () => {
     expect(localStorageSpy).not.toHaveBeenCalled();
   });
 
-  it("não referencia cadastro público, gestão de usuários, redefinição de senha, MFA ou SSO", () => {
+  it("não referencia cadastro público, gestão de usuários, MFA ou SSO", () => {
     render(<LoginScreen onLoginSuccess={vi.fn()} />);
 
     const texto = document.body.innerHTML.toLowerCase();
 
+    // T221 (R-05) — "Esqueci minha senha" passou a existir: o servidor agora
+    // honra o pedido do link (fase "esqueci" + tela RedefinirSenha). O resto
+    // continua proibido.
     // Prefixos: pegam a família inteira da palavra ("cadastro", "cadastre-se",
     // "cadastrar"), que é o ponto — a ação não entra sob nenhuma flexão.
     for (const trechoProibido of [
       "cadastr",
-      "esqueci",
       "redefinir",
       "recuper",
       "cpf",
@@ -496,26 +498,27 @@ describe("LoginScreen — composição institucional (T160)", () => {
     expect(screen.queryAllByRole("link")).toHaveLength(0);
   });
 
-  it("na etapa de credenciais, só mostrar a senha e Entrar", () => {
+  it("na etapa de credenciais, só mostrar a senha, Entrar e Esqueci minha senha", () => {
     render(<LoginScreen onLoginSuccess={vi.fn()} />);
     expect(
       screen
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label") ?? b.textContent),
-    ).toEqual(["Mostrar senha", "Entrar"]);
+    ).toEqual(["Mostrar senha", "Entrar", "Esqueci minha senha"]);
   });
 
-  it("a ordem de foco é e-mail, senha, mostrar a senha, Entrar", () => {
+  it("a ordem de foco é e-mail, senha, mostrar a senha, Entrar, Esqueci minha senha", () => {
     render(<LoginScreen onLoginSuccess={vi.fn()} />);
     const formulario = screen.getByRole("form", { name: /login/i });
     const focaveis = [
       ...formulario.querySelectorAll<HTMLElement>("input, button"),
     ];
-    expect(focaveis).toHaveLength(4);
+    expect(focaveis).toHaveLength(5);
     expect(focaveis[0]).toHaveAttribute("type", "email");
     expect(focaveis[1]).toHaveAttribute("type", "password");
     expect(focaveis[2]).toHaveAccessibleName("Mostrar senha");
     expect(focaveis[3]).toHaveTextContent("Entrar");
+    expect(focaveis[4]).toHaveTextContent("Esqueci minha senha");
     for (const elemento of focaveis) {
       expect(elemento.getAttribute("tabindex")).not.toBe("-1");
     }

@@ -471,7 +471,6 @@ describe("Importação de colaboradores por planilha (T212, e2e)", () => {
     "auditor",
     "dpo",
     "admin_tecnico",
-    "master_tecnico",
   ])("%s é recusado (403) e nada é gravado", async (papel) => {
     const l = linha(`Pessoa Sintética Planilha Recusada ${papel}`);
     await enviarLinha(recusados.get(papel)!, l).expect(403);
@@ -481,6 +480,17 @@ describe("Importação de colaboradores por planilha (T212, e2e)", () => {
         where: { chave: chaveDaLinha(empresaA, l) },
       }),
     ).toBe(0);
+  });
+
+  it("master_tecnico (acesso total, T221) importa na empresa da linha", async () => {
+    const l = linha("Pessoa Sintética Planilha Do Master");
+    await enviarLinha(recusados.get("master_tecnico")!, l).expect(201);
+    expect(await colaboradoresChamados(l.nome)).toBe(1);
+    expect(
+      await prisma.idempotenciaAdmissao.count({
+        where: { chave: chaveDaLinha(empresaA, l) },
+      }),
+    ).toBe(1);
   });
 
   it("RH de outra empresa não importa nesta (404, sem revelar a empresa) e nada é gravado", async () => {

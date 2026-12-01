@@ -852,7 +852,7 @@ describe("T215 — publicar a escala", () => {
       "O período já começou. Avise as pessoas o quanto antes.",
     );
     const avisar = within(dialogo).getByRole("checkbox", {
-      name: "Avisar as pessoas pelo Portal e por e-mail",
+      name: "Avisar as pessoas por e-mail",
     });
     expect(avisar).toBeChecked();
     expect(avisar).toHaveAccessibleDescription(

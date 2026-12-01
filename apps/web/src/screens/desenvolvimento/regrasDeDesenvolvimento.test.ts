@@ -305,6 +305,8 @@ describe("seleção em massa da lista", () => {
     expect(acoesDaSelecao([antigo])).toEqual({
       pausaveis: [],
       arquivaveis: [],
+      // T221 — sem `estado`, também não recebe lembrete.
+      lembraveis: [],
     });
   });
 

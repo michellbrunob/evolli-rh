@@ -148,7 +148,7 @@ export class DesativacaoColaboradorService {
     colaboradorId: string,
     ctx: PessoasAuditContext,
   ): Promise<string> {
-    if (ctx.actor.role === "master_tecnico") throw new ForbiddenException();
+    // T221 — o master (acesso total) também desativa, na empresa ativa.
     const escopo = resolverEscopoContatos(ctx.actor);
     if (escopo.global) throw new ForbiddenException();
     const { empresaId } = escopo;

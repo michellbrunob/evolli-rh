@@ -83,6 +83,11 @@ import {
 } from "../screens/seguranca/PaginaDeSeguranca";
 import { SegurancaMfaPanel } from "./SegurancaMfaPanel";
 import {
+  ADMINISTRACAO_TITULO_ID,
+  AdministracaoDoSistema,
+  type SecaoDaAdministracao,
+} from "../screens/sistema/AdministracaoDoSistema";
+import {
   ADMINISTRACAO_LIDERANCA_TITULO_ID,
   AdministracaoLiderancaScreen,
   ContasAcessoScreen,
@@ -341,6 +346,15 @@ function areasDescartadasEmPessoas(
 type ContaDaSessao = ContaDoMeuPerfil &
   Pick<SafeAccessUserApi, "temaAparencia">;
 
+/** T221 — o destino de cada seção da Administração do Sistema. */
+const SECAO_DO_DESTINO: Readonly<Record<string, SecaoDaAdministracao>> = {
+  "administracao-sistema": "integracoes",
+  "sistema-email": "email",
+  "sistema-armazenamento": "armazenamento",
+  "sistema-operacao": "operacao",
+  "sistema-contas-internas": "contas-internas",
+};
+
 const TITULO_ID_POR_DESTINO: Record<string, string> = {
   dashboard: DASHBOARD_TITULO_ID,
   inicio: "inicio-visao-geral-titulo",
@@ -348,6 +362,12 @@ const TITULO_ID_POR_DESTINO: Record<string, string> = {
   // T215 — Segurança: o `h1` é o do módulo, nas duas telas.
   seguranca: SEGURANCA_TITULO_ID,
   "contas-acesso": SEGURANCA_TITULO_ID,
+  // T221 — Administração do Sistema: o `h1` do módulo em todas as seções.
+  "administracao-sistema": ADMINISTRACAO_TITULO_ID,
+  "sistema-email": ADMINISTRACAO_TITULO_ID,
+  "sistema-armazenamento": ADMINISTRACAO_TITULO_ID,
+  "sistema-operacao": ADMINISTRACAO_TITULO_ID,
+  "sistema-contas-internas": ADMINISTRACAO_TITULO_ID,
   equipe: EQUIPE_TITULO_ID,
   "administracao-lideranca": ADMINISTRACAO_LIDERANCA_TITULO_ID,
   "nova-admissao": NOVA_ADMISSAO_TITULO_ID,
@@ -689,7 +709,10 @@ function conteudoDoDestino(
         podeOperar={podeOperarEscala(admissao.papelDoAtor)}
         nomeDaEmpresa={empresaAtiva?.nome ?? null}
         // T215 — os avisos da CLT no arquivo exportado são só do RH.
-        podeExportarAvisos={admissao.papelDoAtor === "rh"}
+        podeExportarAvisos={
+          admissao.papelDoAtor === "rh" ||
+          admissao.papelDoAtor === "master_tecnico"
+        }
       />
     );
   }
@@ -901,6 +924,11 @@ function conteudoDoDestino(
         />
       </PaginaDeSeguranca>
     );
+  }
+  if (destinoId in SECAO_DO_DESTINO) {
+    // T221 — Administração do Sistema (só o master técnico; o shell só
+    // chega aqui pela capacidade, e o servidor recusa os demais).
+    return <AdministracaoDoSistema secao={SECAO_DO_DESTINO[destinoId]!} />;
   }
   if (destinoId === "contas-acesso") {
     // T215 — Segurança › Permissões de acesso (as Contas de acesso).

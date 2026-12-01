@@ -121,29 +121,51 @@ describe("T211 — menu por papel (correção final)", () => {
     expect(submenuDe("Liderança")).toEqual(["Minha equipe", "Desenvolvimento"]);
   });
 
-  it.each(["dp", "master_tecnico"])(
-    "%s: a árvore aprovada, sem Liderança",
-    (papel) => {
-      montarMenu(papel);
-      expect(primeiroNivel()).toEqual([
-        "Dashboard",
-        "Portal",
-        "Colaboradores",
-        "Recrutamento",
-        "Pesquisas",
-        "Calendário",
-        "Folha de Pagamento",
-        "Benefícios",
-        "Hub de Benefícios",
-        "Suporte",
-        // T215 — Segurança, logo acima de Roadmap.
-        "Segurança",
-        "Roadmap",
-        "Configurações",
-      ]);
-      expect(titulosDeSecao()).toEqual(["Pessoas", "Remuneração"]);
-    },
-  );
+  it("dp: a árvore aprovada, sem Liderança", () => {
+    montarMenu("dp");
+    expect(primeiroNivel()).toEqual([
+      "Dashboard",
+      "Portal",
+      "Colaboradores",
+      "Recrutamento",
+      "Pesquisas",
+      "Calendário",
+      "Folha de Pagamento",
+      "Benefícios",
+      "Hub de Benefícios",
+      "Suporte",
+      // T215 — Segurança, logo acima de Roadmap.
+      "Segurança",
+      "Roadmap",
+      "Configurações",
+    ]);
+    expect(titulosDeSecao()).toEqual(["Pessoas", "Remuneração"]);
+  });
+
+  it("master_tecnico: a árvore do RH e do DP (com Liderança) mais a Administração do Sistema (T221)", () => {
+    montarMenu("master_tecnico");
+    expect(primeiroNivel()).toEqual([
+      "Dashboard",
+      "Portal",
+      "Colaboradores",
+      "Recrutamento",
+      "Pesquisas",
+      "Calendário",
+      "Liderança",
+      "Folha de Pagamento",
+      "Benefícios",
+      "Hub de Benefícios",
+      "Suporte",
+      // T215 — Segurança, logo acima de Roadmap.
+      "Segurança",
+      "Roadmap",
+      // T221 — Administração do Sistema: só master_tecnico, antes de
+      // Configurações.
+      "Administração do Sistema",
+      "Configurações",
+    ]);
+    expect(titulosDeSecao()).toEqual(["Pessoas", "Remuneração"]);
+  });
 
   it("sem papel conhecido, nada que dependa de papel aparece (negação por padrão)", () => {
     render(
@@ -291,6 +313,8 @@ describe("T211 — árvore do menu", () => {
       "Benefícios",
       // T215 — Segurança (Sessões ativas e Permissões de acesso).
       "Segurança",
+      // T221 — Administração do Sistema (só master_tecnico).
+      "Administração do Sistema",
       "Configurações",
     ]);
     // "Jornada" (Ponto) também não é item.
@@ -300,7 +324,7 @@ describe("T211 — árvore do menu", () => {
   it.each([
     ["rh", true],
     ["dp", false],
-    ["master_tecnico", false],
+    ["master_tecnico", true],
   ])("%s: Liderança como item direto (sem submenu) = %s", (papel, aparece) => {
     const { onSelecionar } = montarMenu(papel, "equipe");
     const lideranca = within(navegacao()).queryByRole("button", {

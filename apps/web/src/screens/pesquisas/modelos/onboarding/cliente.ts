@@ -52,6 +52,12 @@ export interface Funil {
   responderam: number;
   pulados: number;
   agendados: number;
+  /** T221 — o e-mail do convite não saiu (falhou ou venceu). */
+  falharam?: number;
+  /** T221 — bloqueados pelo modo de teste (fora da produção). */
+  bloqueados?: number;
+  /** T221 — D5: clicaram no link do convite (só clique). */
+  clicaram?: number;
 }
 
 export interface OnboardingDetalhe {

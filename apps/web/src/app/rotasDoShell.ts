@@ -78,6 +78,12 @@ const ROTA_POR_DESTINO: Readonly<Record<string, string>> = {
   // Contas de acesso, que até a T215 moravam em Configurações).
   seguranca: "#/seguranca/sessoes-ativas",
   "contas-acesso": "#/seguranca/permissoes-de-acesso",
+  // T221 — Administração do Sistema (só o master técnico).
+  "administracao-sistema": "#/sistema/integracoes",
+  "sistema-email": "#/sistema/email",
+  "sistema-armazenamento": "#/sistema/armazenamento",
+  "sistema-operacao": "#/sistema/operacao",
+  "sistema-contas-internas": "#/sistema/contas-internas",
   // T211 — fora do menu lateral: abrem pela URL própria.
   ponto: "#/jornada/ponto",
   "administracao-lideranca": "#/lideranca/administracao",
@@ -98,6 +104,8 @@ const ROTA_DO_MODULO_CONFIGURACOES = "#/configuracoes";
  */
 const ROTAS_ALTERNATIVAS: Readonly<Record<string, string>> = {
   "#/seguranca": "seguranca",
+  // T221 — o módulo abre em Integrações.
+  "#/sistema": "administracao-sistema",
   "#/configuracoes/equipe-e-permissoes": "contas-acesso",
   // T215 — endereço antigo de "Escala de trabalho" (catálogo de jornadas).
   "#/estrutura/jornadas-trabalho": "jornadas-trabalho",

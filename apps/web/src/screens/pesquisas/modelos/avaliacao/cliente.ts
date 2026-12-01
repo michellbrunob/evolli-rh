@@ -72,7 +72,15 @@ export interface AvaliacaoDetalhe {
     pendentes: number;
   };
   lembretes: { lembrete: Lembrete; quando: string }[];
-  convites: { aguardandoEmail: number; semEmail: number; enviados: number };
+  convites: {
+    aguardandoEmail: number;
+    semEmail: number;
+    enviados: number;
+    /** T221 — o e-mail não saiu (falhou ou venceu). */
+    falharam?: number;
+    /** T221 — bloqueados pelo modo de teste. */
+    bloqueados?: number;
+  };
 }
 
 export interface NotaDaAvaliacao {

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 218,
-  "lastRecordedTask": 219,
+  "lastIntegratedTask": 220,
+  "lastRecordedTask": 221,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T219",
-    "status": "comentarios_ficha_em_andamento",
-    "reason": "T218 integrada em main pela PR #210 (squash a5420d0); convergida no primeiro commit da T219. T219 (aba Comentarios da ficha) em andamento na branch codex/t219-comentarios, conforme docs/decisions/t219-comentarios-ficha.md. Sem PR."
+    "id": "T221",
+    "status": "email_sistema_em_andamento",
+    "reason": "T219 e T220 integradas em main pela PR #211 (squash 0930126), com a CI de push 3/3 verde (run 46450206982); convergidas no primeiro commit da T221. T221 (e-mail do sistema) em andamento na branch codex/t221-email, conforme docs/decisions/t221-email-sistema.md. Sem PR."
   },
   "openDeliveries": [
     {
-      "id": "T219",
+      "id": "T221",
       "pullRequest": null,
-      "status": "comentarios_ficha_em_andamento"
+      "status": "email_sistema_em_andamento"
     }
   ],
   "requiredArtifacts": [

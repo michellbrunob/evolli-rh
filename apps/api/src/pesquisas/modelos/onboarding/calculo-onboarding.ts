@@ -456,12 +456,23 @@ export interface Funil {
   responderam: number;
   pulados: number;
   agendados: number;
+  /** T221 — o e-mail do convite não saiu (falhou ou expirou). */
+  falharam: number;
+  /** T221 — fora da lista permitida, fora da produção (D3). */
+  bloqueados: number;
+  /** T221 — D5: clicaram no link do convite (só clique, sem abertura). */
+  clicaram: number;
 }
 
-/** O funil dos convites (abrir e clicar chegam com o e-mail). */
-export function funil(envios: readonly { situacao: string }[]): Funil {
+/** O funil dos convites (D5: o clique conta; a abertura não). */
+export function funil(
+  envios: readonly { situacao: string; clicadoEm?: Date | null }[],
+): Funil {
   const c = (s: string) => envios.filter((e) => e.situacao === s).length;
   return {
+    falharam: c("falhou"),
+    bloqueados: c("bloqueado_teste"),
+    clicaram: envios.filter((e) => e.clicadoEm != null).length,
     noPublico: envios.length,
     semEmail: c("sem_email"),
     aguardandoEmail: c("aguardando_email"),

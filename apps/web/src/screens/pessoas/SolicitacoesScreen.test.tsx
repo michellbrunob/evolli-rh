@@ -1280,7 +1280,7 @@ describe("SolicitacoesScreen (T140) — conflito de transição", () => {
 });
 
 describe("SolicitacoesScreen (T140) — RBAC na experiência", () => {
-  it("master_tecnico lê e não recebe nenhuma ação de mutação", async () => {
+  it("master_tecnico com empresa recebe as ações do RH (T221)", async () => {
     prepararBase(ATOR_MASTER);
     const s = solicitacao({ situacao: "em_revisao_rh" });
     vi.mocked(listarSolicitacoesPessoas).mockResolvedValue(
@@ -1293,22 +1293,22 @@ describe("SolicitacoesScreen (T140) — RBAC na experiência", () => {
       name: "Solicitações de pessoas no seu escopo",
     });
     expect(
-      await screen.findByText(
+      screen.queryByText(
         "Seu perfil tem acesso somente de leitura nesta tela.",
       ),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Registrar solicitação" }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Registrar solicitação" }),
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Ver detalhe/ }));
     await screen.findByRole("heading", { name: /^Solicitação aaaaaaaa/ });
     expect(
-      screen.queryByRole("button", { name: "Recusar" }),
-    ).not.toBeInTheDocument();
+      await screen.findByRole("button", { name: "Recusar" }),
+    ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Encaminhar para operação" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: "Encaminhar para operação" }),
+    ).toBeInTheDocument();
   });
 
   for (const papel of ["dp", "gestor", "colaborador"] as const) {

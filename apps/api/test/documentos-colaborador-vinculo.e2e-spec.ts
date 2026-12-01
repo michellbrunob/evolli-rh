@@ -657,7 +657,7 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
       expect(r.body.erros).toEqual([{ campo, motivo: motivoEsperado }]);
     });
 
-    it("master_tecnico com empresa ativa só lê; outra empresa e papéis negados", async () => {
+    it("master_tecnico com empresa ativa (acesso total, T221) lê e escreve nela; outra empresa e papéis negados", async () => {
       const id = await criarTipo(rhA);
       await post("/v1/auth/contexto/empresa", master)
         .send({ empresaId: empresaA })
@@ -667,10 +667,20 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
         .set("Cookie", master.cookie)
         .expect(200);
       expect(lista.body.map((t: { id: string }) => t.id)).toContain(id);
-      await post(rotaTipos, master)
+      // T221 — acesso total: o master cria e arquiva tipos na empresa ativa.
+      const doMaster = await post(rotaTipos, master)
         .send({ nome: "Tipo do master", grupo: "empresa", vinculos: ["clt"] })
-        .expect(403);
-      await post(`${rotaTipos}/${id}/arquivar`, master).expect(403);
+        .expect(201);
+      const daA = await agent()
+        .get(rotaTipos)
+        .set("Cookie", rhA.cookie)
+        .expect(200);
+      expect(daA.body.map((t: { id: string }) => t.id)).toContain(
+        doMaster.body.id,
+      );
+      await post(`${rotaTipos}/${doMaster.body.id}/arquivar`, master).expect(
+        200,
+      );
       // Outra empresa: o tipo não existe para ela.
       await patch(`${rotaTipos}/${id}`, rhB)
         .send({ nome: "Outro" })
@@ -681,6 +691,9 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
         .set("Cookie", rhB.cookie)
         .expect(200);
       expect(daB.body.map((t: { id: string }) => t.id)).not.toContain(id);
+      expect(daB.body.map((t: { id: string }) => t.id)).not.toContain(
+        doMaster.body.id,
+      );
       for (const papel of ["gestor", "colaborador", "financeiro"]) {
         await agent()
           .get(rotaTipos)
@@ -860,14 +873,17 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
         },
       });
       expect(JSON.stringify(evento)).not.toContain("ilegível");
-      // O master vê a situação, não o motivo.
+      // T221 — acesso total: o master vê o mesmo que o RH (situação e motivo).
       await post("/v1/auth/contexto/empresa", master)
         .send({ empresaId: empresaA })
         .expect(200);
       const lista = await listar(master, colaboradorA).expect(200);
       expect(
         lista.body.find((d: { id: string }) => d.id === id).revisao,
-      ).toMatchObject({ situacao: "reprovado", motivo: null });
+      ).toMatchObject({
+        situacao: "reprovado",
+        motivo: "Imagem ilegível sintética.",
+      });
     });
 
     it("pedir correção com motivo: correção pedida", async () => {
@@ -942,14 +958,8 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
       expect(r.body.revisao.situacao).toBe("aprovado");
     });
 
-    it("master, outra empresa e papéis negados não revisam", async () => {
+    it("outra empresa e papéis negados não revisam; o master revisa (T221)", async () => {
       const id = await aguardando();
-      await post("/v1/auth/contexto/empresa", master)
-        .send({ empresaId: empresaA })
-        .expect(200);
-      await revisar(master, colaboradorA, id, { decisao: "aprovar" }).expect(
-        403,
-      );
       await revisar(rhB, colaboradorA, id, { decisao: "aprovar" }).expect(404);
       await revisar(negados.get("gestor")!, colaboradorA, id, {
         decisao: "aprovar",
@@ -958,6 +968,18 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
         where: { documentoId: id },
       });
       expect(versao.revisao).toBe("aguardando_revisao");
+      await post("/v1/auth/contexto/empresa", master)
+        .send({ empresaId: empresaA })
+        .expect(200);
+      await revisar(master, colaboradorA, id, { decisao: "aprovar" }).expect(
+        200,
+      );
+      const revisada = await prisma.versaoDocumentoColaborador.findFirstOrThrow(
+        {
+          where: { documentoId: id },
+        },
+      );
+      expect(revisada.revisao).toBe("aprovado");
     });
 
     it("o banco recusa reprovar sem motivo e 'personalizado' sem tipo", async () => {
@@ -1102,7 +1124,8 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
       }).expect(200);
       expect(segundo.body.id).toBe(primeiro.body.id);
       expect(segundo.body.versao).toBe(2);
-      // Sem arquivo para baixar; o valor não vai à trilha nem ao master.
+      // Sem arquivo para baixar; o valor não vai à trilha. T221 — o master
+      // (acesso total) vê o mesmo que o RH.
       await baixar(rhA, colaboradorA, primeiro.body.id).expect(422);
       const eventos = await prisma.auditEvent.findMany({
         where: { resourceId: primeiro.body.id },
@@ -1115,7 +1138,7 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
       expect(
         doMaster.body.find((d: { id: string }) => d.id === primeiro.body.id)
           .valor,
-      ).toBeNull();
+      ).toBe("898 0000 0000 0002");
       // Tipo de arquivo não recebe texto.
       const deArquivo = await criarTipo(rhA);
       const r = await responderTexto(rhA, colaboradorA, {
@@ -1123,10 +1146,12 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
         valor: "123",
       }).expect(422);
       expect(r.body.codigo).toBe("documento_tipo_pede_arquivo");
-      await responderTexto(master, colaboradorA, {
+      // T221 — o master (acesso total) também responde: nova versão.
+      const doMasterTexto = await responderTexto(master, colaboradorA, {
         tipoPersonalizadoId: id,
-        valor: "1",
-      }).expect(403);
+        valor: "898 0000 0000 0003",
+      }).expect(200);
+      expect(doMasterTexto.body.versao).toBe(3);
     });
 
     it("arquivo-modelo: PDF aprovado é guardado e baixado; imagem e reprovado são recusados; remover tira", async () => {

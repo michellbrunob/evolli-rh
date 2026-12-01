@@ -592,14 +592,66 @@ describe("T215 — contrato do colaborador na edição (e2e)", () => {
     });
   });
 
-  it("master técnico lê (global) e não edita", async () => {
-    const { id } = await admitir(rhA, empresaA, {
+  it("master técnico (acesso total, T221) lê global, com trilha; edita na empresa do registro ou na ativa", async () => {
+    const { id, vinculoId } = await admitir(rhA, empresaA, {
       contrato: { nivel: "gerente" },
     });
     const r = await get(rota(id), master).expect(200);
     expect(r.body.empresaId).toBe(empresaA);
     expect(r.body.contrato.nivel).toBe("gerente");
-    await put(rota(id), master).send({ nivel: "head" }).expect(403);
+    // T221 — a leitura sensível do master vai para a trilha.
+    expect(
+      await prisma.auditEvent.count({
+        where: {
+          action: "master_leitura_sensivel",
+          actorRole: "master_tecnico",
+          resourceId: id,
+        },
+      }),
+    ).toBe(1);
+    // T221 — sem empresa ativa, a escrita acontece na empresa do próprio
+    // registro (a única do colaborador), com o evento `master_escrita`.
+    await put(rota(id), master).send({ nivel: "diretor" }).expect(200);
+    expect(
+      await prisma.contratoVinculo.findUniqueOrThrow({ where: { vinculoId } }),
+    ).toMatchObject({ empresaId: empresaA, nivel: "diretor" });
+    expect(
+      await prisma.auditEvent.count({
+        where: {
+          action: "master_escrita",
+          actorRole: "master_tecnico",
+          resourceId: id,
+          companyId: empresaA,
+        },
+      }),
+    ).toBe(1);
+
+    // Com empresa ativa (conta própria, para não mudar o escopo do `master`
+    // compartilhado), o master edita dentro dela.
+    const { PasswordHashService } =
+      await import("../src/auth/password/password-hash.service");
+    await prisma.accessUser.create({
+      data: {
+        email: "master.contrato.a@example.test",
+        passwordHash: await new PasswordHashService().hash(SENHA_PADRAO),
+        role: "master_tecnico",
+        status: "active",
+      },
+    });
+    const masterA = await login("master.contrato.a@example.test");
+    await post("/v1/auth/contexto/empresa", masterA)
+      .send({ empresaId: empresaA })
+      .expect(200);
+    const editado = await put(rota(id), masterA)
+      .send({ nivel: "head" })
+      .expect(200);
+    expect(editado.body.contrato.nivel).toBe("head");
+    const linha = await prisma.contratoVinculo.findUniqueOrThrow({
+      where: { vinculoId },
+    });
+    expect(linha).toMatchObject({ empresaId: empresaA, nivel: "head" });
+    // Nada atravessa para outra empresa: o RH da empresa B não vê a pessoa.
+    await get(rota(id), rhB).expect(404);
   });
 
   it("gestor, financeiro e colaborador: 403 na leitura e na edição", async () => {

@@ -163,3 +163,84 @@ export function escolherVerificadorDeArquivos(
     tempoLimiteMs: TEMPO_LIMITE_PADRAO_MS,
   });
 }
+
+/**
+ * T221 — Administração do Sistema › Antivírus: a configuração salva na tela
+ * (vale sobre o ambiente e sem reiniciar). `null` = sem nada salvo: vale o
+ * verificador escolhido pelo ambiente, como sempre.
+ */
+export interface ConfiguracaoDoAntivirusDaTela extends ConfiguracaoDoClamav {
+  readonly habilitado: boolean;
+}
+
+let antivirusDaTela: ConfiguracaoDoAntivirusDaTela | null = null;
+
+export function definirAntivirusDaTela(
+  cfg: ConfiguracaoDoAntivirusDaTela | null,
+): void {
+  antivirusDaTela = cfg;
+}
+
+export function antivirusDaTelaEmUso(): ConfiguracaoDoAntivirusDaTela | null {
+  return antivirusDaTela;
+}
+
+/**
+ * O verificador em uso: com a tela desligada, nada é verificado (o documento
+ * fica "em verificação" — não verificado — como já acontece quando o
+ * antivírus não responde); com ela ligada, o ClamAV dela; sem tela, o do
+ * ambiente. Decide a cada arquivo, então a mudança vale sem reiniciar.
+ */
+export class VerificadorComConfiguracaoDaTela implements VerificadorDeArquivos {
+  constructor(
+    private readonly doAmbiente: VerificadorDeArquivos,
+    private readonly clamav: (
+      cfg: ConfiguracaoDoClamav,
+    ) => VerificadorDeArquivos = (cfg) => new VerificadorClamav(cfg),
+  ) {}
+
+  verificar(bytes: Buffer): Promise<ResultadoDaVerificacao> {
+    const t = antivirusDaTela;
+    if (!t) return this.doAmbiente.verificar(bytes);
+    if (!t.habilitado) {
+      return Promise.reject(
+        new VerificacaoIndisponivel("verificacao_desabilitada"),
+      );
+    }
+    return this.clamav(t).verificar(bytes);
+  }
+}
+
+/** T221 — "Testar conexão": PING ao clamd (só quando pedido). */
+export function pingClamav(
+  cfg: ConfiguracaoDoClamav,
+): Promise<{ ok: boolean; codigo: string }> {
+  return new Promise((resolve) => {
+    const socket = new Socket();
+    let resposta = "";
+    let feito = false;
+    const fim = (ok: boolean, codigo: string) => {
+      if (feito) return;
+      feito = true;
+      clearTimeout(relogio);
+      socket.destroy();
+      resolve({ ok, codigo });
+    };
+    const relogio = setTimeout(
+      () => fim(false, "TEMPO_ESGOTADO"),
+      cfg.tempoLimiteMs,
+    );
+    socket.on("error", () => fim(false, "SEM_RESPOSTA"));
+    socket.on("data", (p) => {
+      resposta += p.toString("utf8");
+      if (resposta.includes("PONG")) fim(true, "PONG");
+    });
+    socket.on("close", () =>
+      fim(
+        resposta.includes("PONG"),
+        resposta.includes("PONG") ? "PONG" : "RESPOSTA_INVALIDA",
+      ),
+    );
+    socket.connect(cfg.porta, cfg.host, () => socket.write("zPING\0"));
+  });
+}

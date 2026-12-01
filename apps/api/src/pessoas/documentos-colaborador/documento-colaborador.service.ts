@@ -31,6 +31,7 @@ import type { ArmazenamentoDeObjetos } from "../foto-colaborador/armazenamento-d
 import { ARMAZENAMENTO_DE_DOCUMENTOS } from "./armazenamento-de-documentos";
 import {
   VERIFICADOR_DE_ARQUIVOS,
+  VerificacaoIndisponivel,
   type ResultadoDaVerificacao,
   type VerificadorDeArquivos,
 } from "./verificador-de-arquivos";
@@ -120,8 +121,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** O que o antivírus respondeu, antes de qualquer gravação. */
 interface VerificacaoFeita {
-  readonly resultado: ResultadoDaVerificacao;
-  readonly verificadoEm: Date;
+  /**
+   * T221 — `em_verificacao`: o antivírus foi DESLIGADO na Administração do
+   * Sistema; o arquivo entra sem verificação e fica "não verificado" (o
+   * download segue bloqueado até ser verificado).
+   */
+  readonly resultado: ResultadoDaVerificacao | "em_verificacao";
+  readonly verificadoEm: Date | null;
 }
 
 const recusar = (erro: unknown): never => {
@@ -298,7 +304,8 @@ export class DocumentoColaboradorService {
       },
       orderBy: { criadoEm: "asc" },
     });
-    const mostrarNome = ctx.actor.role !== "master_tecnico";
+    // T221 — acesso total: o master vê o mesmo que o RH.
+    const mostrarNome = true;
     return documentos
       .filter((d) => d.versoes.length > 0)
       .map((d) => this.dto(d, d.versoes[0]!, mostrarNome));
@@ -1104,7 +1111,14 @@ export class DocumentoColaboradorService {
     try {
       const resultado = await this.verificador.verificar(bytes);
       return { resultado, verificadoEm: new Date() };
-    } catch {
+    } catch (erro) {
+      // T221 — desligado pelo master: entra, marcado como não verificado.
+      if (
+        erro instanceof VerificacaoIndisponivel &&
+        erro.message === "verificacao_desabilitada"
+      ) {
+        return { resultado: "em_verificacao", verificadoEm: null };
+      }
       throw new IndisponibilidadeException(
         "documento_verificacao_indisponivel",
       );
@@ -1123,7 +1137,9 @@ export class DocumentoColaboradorService {
       ctx,
       verificacao.resultado === "aprovado"
         ? "pessoas_documento_colaborador_aprovado"
-        : "pessoas_documento_colaborador_reprovado",
+        : verificacao.resultado === "reprovado"
+          ? "pessoas_documento_colaborador_reprovado"
+          : "pessoas_documento_colaborador_nao_verificado",
       "documento_colaborador",
       versao.documentoId,
       versao.empresaId,

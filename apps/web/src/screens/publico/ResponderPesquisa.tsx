@@ -31,6 +31,7 @@
  * primeiro campo com erro.
  */
 import { textoComEmpresa } from "../pesquisas/modelos/empresa";
+import { conviteDaPesquisaPublica } from "../../app/rotaPublica";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent } from "react";
 import "../../app/tokens.css";
@@ -356,6 +357,15 @@ export function ResponderPesquisa(props: ResponderPesquisaProps) {
   );
   const [tentativa, setTentativa] = useState(0);
   const [dialogoDaPrevia, setDialogoDaPrevia] = useState(previa !== null);
+
+  // T221 — D5: o clique no convite (o link do e-mail leva `c=<id>`). Uma vez
+  // por abertura; falha não atrapalha a resposta.
+  useEffect(() => {
+    if (previa || !token) return;
+    const convite = conviteDaPesquisaPublica(window.location.hash);
+    if (convite) void cliente.clique?.(token, convite).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
 
   const [respostas, setRespostas] = useState<Respostas>(() =>
     lerRascunho(ler("sessao", chave(token, "rascunho"))),

@@ -7,10 +7,12 @@ import {
 } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { Request } from "express";
+import type { RequestComEscritaDoMaster } from "./escrita-do-master.interceptor";
 import { AccessRole } from "@prisma/client";
 import "../session/session-request.types";
 import { PrismaService } from "../../database/prisma.service";
 import { evaluatePermission } from "./rbac.evaluator";
+import { empresaDoRegistro } from "./empresa-do-registro";
 import {
   AuthorizationResource,
   AuthorizationTarget,
@@ -26,6 +28,7 @@ import {
   isPesquisaResource,
   isPdiResource,
   isComentarioResource,
+  isDocumentosColaboradorResource,
 } from "./permission.types";
 import { AuditResource } from "../../audit/audit.types";
 import {
@@ -109,6 +112,12 @@ function toAuditResource(resource: AuthorizationResource): AuditResource {
   if (isComentarioResource(resource)) {
     return resource;
   }
+  // T221 — documentos do colaborador (leitura sensível do master).
+  if (isDocumentosColaboradorResource(resource)) {
+    return resource === "tipo_documento_personalizado"
+      ? resource
+      : "documento_colaborador";
+  }
   return "access_user";
 }
 
@@ -180,6 +189,14 @@ export class AuthorizationGuard implements CanActivate {
       if (!targetUser) {
         throw new NotFoundException();
       }
+      // T221 — contas `master_tecnico` são internas e ocultas: para quem não
+      // é `master_tecnico`, elas não existem (404, nunca 403).
+      if (
+        targetUser.role === "master_tecnico" &&
+        subjectUser.role !== "master_tecnico"
+      ) {
+        throw new NotFoundException();
+      }
       request.authorizationTargetUser = targetUser;
       target.targetUserId = targetUser.id;
       target.targetCompanyId = targetUser.companyId;
@@ -233,6 +250,88 @@ export class AuthorizationGuard implements CanActivate {
       throw new ForbiddenException();
     }
 
+    // T221 — escrita do `master_tecnico` (acesso total): sem empresa ativa,
+    // ela acontece na empresa do próprio registro (em vez de 404 por falta de
+    // escopo); e toda escrita dele vai para a trilha, só com ids.
+    if (subjectUser.role === "master_tecnico" && required.action !== "read") {
+      const params = (request.params ?? {}) as Record<string, string>;
+      if (subjectUser.companyId === null) {
+        const empresa = await empresaDoRegistro(
+          this.prisma,
+          params,
+          request.body,
+        );
+        if (empresa) request.authUser = { ...subjectUser, companyId: empresa };
+      }
+      // Registrada pelo `EscritaDoMasterInterceptor` depois do handler, com
+      // o desfecho real (escrita recusada fica como `failure`).
+      const metadata = extractRequestMetadata(request);
+      (request as RequestComEscritaDoMaster).escritaDoMaster = {
+        actorType: "user",
+        actorUserId: subjectUser.id,
+        actorRole: subjectUser.role,
+        companyId: request.authUser?.companyId ?? null,
+        action: "master_escrita",
+        resource: toAuditResource(required.resource),
+        resourceId: idDoRecurso(params),
+        ip: metadata.ip,
+        userAgent: metadata.userAgent,
+        result: "success",
+        requestId: metadata.requestId,
+      };
+    }
+
+    // T221 — toda leitura de dado sensível (documentos, salários e contrato,
+    // dados pessoais, contatos, ausências) pelo `master_tecnico` vai para a
+    // trilha: só o tipo do recurso e o id do colaborador (ou do recurso).
+    if (
+      subjectUser.role === "master_tecnico" &&
+      required.action === "read" &&
+      leituraSensivel(required.resource)
+    ) {
+      const metadata = extractRequestMetadata(request);
+      const params = (request.params ?? {}) as Record<string, string>;
+      await this.auditService.record({
+        actorType: "user",
+        actorUserId: subjectUser.id,
+        actorRole: subjectUser.role,
+        companyId: subjectUser.companyId,
+        action: "master_leitura_sensivel",
+        resource: toAuditResource(required.resource),
+        resourceId: idDoRecurso(params),
+        ip: metadata.ip,
+        userAgent: metadata.userAgent,
+        result: "success",
+        requestId: metadata.requestId,
+      });
+    }
+
     return true;
   }
+}
+
+/** T221 — o id que identifica o registro na trilha (o mais específico). */
+function idDoRecurso(params: Record<string, string>): string | null {
+  return (
+    params.colaboradorId ??
+    params.pdiId ??
+    params.pesquisaId ??
+    params.documentoId ??
+    params.ausenciaId ??
+    params.beneficioId ??
+    params.pontoId ??
+    params.id ??
+    null
+  );
+}
+
+/** T221 — os recursos cuja leitura pelo `master_tecnico` é auditada. */
+export function leituraSensivel(resource: AuthorizationResource): boolean {
+  return (
+    isDocumentosColaboradorResource(resource) ||
+    isDadosPessoaisResource(resource) ||
+    isContratoResource(resource) ||
+    isContatosResource(resource) ||
+    isAusenciaResource(resource)
+  );
 }

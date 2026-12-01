@@ -3667,13 +3667,25 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** envio de e-mail e IA.
 
 116.  **T219 - Comentários da ficha**
-      - **Estado:** em andamento na branch `codex/t219-comentarios`, a partir do squash da T218
-        em `main` (`a5420d0`, PR #210). Sem PR.
+      - **Estado:** **integrada** em `main` pela PR #211 (squash `0930126`, 30/11/2026).
       - **Objetivo:** implementar a aba Comentários da ficha do colaborador: notas internas do RH
         e do DP com texto rico mínimo, edição pelo autor, exclusão lógica e auditoria, conforme o
         [documento de decisão](../docs/decisions/t219-comentarios-ficha.md); ajustar a barra de
         abas da ficha para caber em telas de notebook.
       - **Fora de escopo:** anexos, menções, respostas, reações, e-mail, portal e gestor.
+
+117.  **T220 - Importação no modelo em blocos**
+      - **Estado:** **integrada** em `main` junto com a T219 pela PR #211 (squash `0930126`).
+      - **Objetivo:** importar colaboradores na empresa selecionada pelo modelo em blocos, conforme
+        o [documento de decisão](../docs/decisions/t220-importacao-modelo-colaboradores.md).
+
+118.  **T221 - E-mail do sistema**
+      - **Estado:** em andamento na branch `codex/t221-email`, a partir do squash da T219 em
+        `main` (`0930126`, PR #211). Sem PR.
+      - **Objetivo:** enviar e-mail transacional por SMTP (senha só em variável de ambiente) e
+        ligar as funcionalidades que hoje dependem de e-mail, conforme o
+        [documento de decisão](../docs/decisions/t221-email-sistema.md).
+      - **Fora de escopo:** marketing, campanhas e caixa de entrada.
 
 ## Regra obrigatória para as próximas tarefas
 

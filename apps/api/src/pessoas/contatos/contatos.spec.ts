@@ -271,12 +271,12 @@ describe("Contatos — matriz de acesso da ficha", () => {
       expect(pode(role, companyId, "alter")).toBe(true);
     });
 
-    // T181 — a edição da ficha é só de RH e DP (decisão de 2026-10-23).
+    // T221 — o master_tecnico tem acesso total (decisão de 2026-11-30).
     it.each([null, EMPRESA_A] as const)(
-      "master_tecnico (empresa %s) lê, mas não edita",
+      "master_tecnico (empresa %s): acesso total (T221)",
       (companyId) => {
         expect(pode("master_tecnico", companyId, "read")).toBe(true);
-        expect(pode("master_tecnico", companyId, "alter")).toBe(false);
+        expect(pode("master_tecnico", companyId, "alter")).toBe(true);
       },
     );
 
@@ -295,10 +295,10 @@ describe("Contatos — matriz de acesso da ficha", () => {
     });
 
     it.each(["create", "manage"] as const)(
-      "ação %s não existe no recurso, nem para o master",
+      "ação %s não existe no recurso (o master tem acesso total, T221)",
       (action) => {
         expect(pode("rh", EMPRESA_A, action)).toBe(false);
-        expect(pode("master_tecnico", null, action)).toBe(false);
+        expect(pode("master_tecnico", null, action)).toBe(true);
       },
     );
   });
@@ -310,33 +310,33 @@ describe("Contatos — matriz de acesso da ficha", () => {
       expect(pode(role, EMPRESA_A, "read", EMPRESA_B)).toBe(false);
     });
 
-    it("master sem empresa ativa: lê em qualquer empresa, não edita em nenhuma", () => {
+    it("master sem empresa ativa: acesso total em qualquer empresa (T221)", () => {
       expect(pode("master_tecnico", null, "read", EMPRESA_A)).toBe(true);
       expect(pode("master_tecnico", null, "read", EMPRESA_B)).toBe(true);
-      expect(pode("master_tecnico", null, "alter", EMPRESA_A)).toBe(false);
-      expect(pode("master_tecnico", null, "alter", EMPRESA_B)).toBe(false);
+      expect(pode("master_tecnico", null, "alter", EMPRESA_A)).toBe(true);
+      expect(pode("master_tecnico", null, "alter", EMPRESA_B)).toBe(true);
     });
 
-    it("master com empresa ativa: lê só nela e não edita", () => {
+    it("master com empresa ativa: acesso total em qualquer empresa (T221)", () => {
       expect(pode("master_tecnico", EMPRESA_A, "read", EMPRESA_A)).toBe(true);
-      expect(pode("master_tecnico", EMPRESA_A, "read", EMPRESA_B)).toBe(false);
-      expect(pode("master_tecnico", EMPRESA_A, "alter", EMPRESA_A)).toBe(false);
-      expect(pode("master_tecnico", EMPRESA_A, "alter", EMPRESA_B)).toBe(false);
+      expect(pode("master_tecnico", EMPRESA_A, "read", EMPRESA_B)).toBe(true);
+      expect(pode("master_tecnico", EMPRESA_A, "alter", EMPRESA_A)).toBe(true);
+      expect(pode("master_tecnico", EMPRESA_A, "alter", EMPRESA_B)).toBe(true);
     });
 
-    it("a exceção do master NÃO se estende a colaborador/vínculo", () => {
+    it("master_tecnico: acesso total também em colaborador/vínculo (T221)", () => {
       expect(
         evaluatePermission(
           { userId: "m", role: "master_tecnico", companyId: null },
           { resource: "colaborador", action: "alter" },
         ),
-      ).toBe(false);
+      ).toBe(true);
       expect(
         evaluatePermission(
           { userId: "m", role: "master_tecnico", companyId: null },
           { resource: "vinculo_funcional", action: "create" },
         ),
-      ).toBe(false);
+      ).toBe(true);
     });
   });
 
@@ -846,10 +846,10 @@ describe("Contatos — serviço", () => {
       ).rejects.toBeInstanceOf(NotFoundException);
     });
 
-    // T181 — a edição da ficha é só de RH e DP: o serviço também recusa,
-    // mesmo que o guard fosse contornado.
+    // T221 — o master_tecnico tem acesso total: o serviço grava na empresa
+    // do vínculo, com ou sem empresa ativa.
     it.each([null, EMPRESA_B] as const)(
-      "não edita (empresa ativa %s): recusado e nada gravado",
+      "edita (empresa ativa %s): acesso total (T221), gravado na empresa do vínculo",
       async (empresaAtiva) => {
         const m = montar({
           vinculos: [{ empresaId: EMPRESA_B, situacao: "ativo" }],
@@ -861,9 +861,8 @@ describe("Contatos — serviço", () => {
             CORPO_VALIDO as RegistrarContatosColaboradorDto,
             ctx(ator("master_tecnico", empresaAtiva)),
           ),
-        ).rejects.toThrow();
-        expect(m.prisma.contatoColaborador.create).not.toHaveBeenCalled();
-        expect(m.prisma.contatoColaborador.update).not.toHaveBeenCalled();
+        ).resolves.toMatchObject({ empresaId: EMPRESA_B, resultado: "criado" });
+        expect(m.prisma.contatoColaborador.create).toHaveBeenCalled();
       },
     );
   });

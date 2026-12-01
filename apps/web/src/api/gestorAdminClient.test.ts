@@ -311,9 +311,11 @@ describe("fronteiras do módulo", () => {
     expect(metodos).not.toContain("DELETE");
   });
 
-  it("concede administração apenas ao papel que o servidor concede", () => {
+  it("concede administração apenas aos papéis que o servidor concede", () => {
+    // T221: o master_tecnico tem todos os poderes do RH e do DP.
     expect(gestorAdminClient.PAPEIS_COM_ADMINISTRACAO_DE_LIDERANCA).toEqual([
       "rh",
+      "master_tecnico",
     ]);
   });
 });

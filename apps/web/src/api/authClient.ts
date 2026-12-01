@@ -141,3 +141,48 @@ export async function logout(): Promise<void> {
     clearCsrfToken();
   }
 }
+
+/**
+ * T221 — R-05: pede o e-mail de redefinição de senha. A resposta do servidor
+ * é a mesma exista ou não a conta (sem enumeração); este cliente também
+ * não distingue nada além do status.
+ */
+export async function solicitarRedefinicaoDeSenha(
+  email: string,
+): Promise<void> {
+  const res = await fetch(`${BASE}/auth/password/forgot`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ email }),
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, "Não foi possível pedir a redefinição.");
+  }
+}
+
+/**
+ * T221 — R-05: cria a senha nova pelo token do link. 400 = link inválido,
+ * vencido ou já usado; 422 = senha fora da política; 429 = muitas
+ * tentativas.
+ */
+export async function redefinirSenha(
+  token: string,
+  novaSenha: string,
+): Promise<void> {
+  const res = await fetch(`${BASE}/auth/password/reset`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({ token, newPassword: novaSenha }),
+  });
+  if (!res.ok) {
+    throw new ApiError(res.status, "Não foi possível redefinir a senha.");
+  }
+}

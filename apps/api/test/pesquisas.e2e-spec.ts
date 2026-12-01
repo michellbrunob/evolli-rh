@@ -634,21 +634,33 @@ describe("T216 — Pesquisas (e2e)", () => {
         .expect(200);
     });
 
-    it("master técnico: sem empresa ativa, 403; com ela, só lê (nunca as respostas com a pessoa)", async () => {
+    it("master técnico: sem empresa ativa, 403 na lista; com ela, lê e grava (acesso total, T221)", async () => {
       const p = await criarPesquisa();
       await get("/v1/pesquisas", master).expect(403);
       await get("/v1/pesquisas", masterA).expect(200);
       await get(`/v1/pesquisas/${p.id}`, masterA).expect(200);
       await get(`/v1/pesquisas/${p.id}/resultados`, masterA).expect(200);
-      await post("/v1/pesquisas", masterA).send(corpo()).expect(403);
-      await put(`/v1/pesquisas/${p.id}`, masterA).send(corpo()).expect(403);
-      await post(`/v1/pesquisas/${p.id}/publicar`, masterA).send().expect(403);
-      await del(`/v1/pesquisas/${p.id}`, masterA).expect(403);
-      await get(`/v1/pesquisas/${p.id}/respostas`, masterA).expect(403);
+      const criada = await post("/v1/pesquisas", masterA)
+        .send(corpo())
+        .expect(201);
+      expect(
+        (
+          await prisma.pesquisa.findFirstOrThrow({
+            where: { id: criada.body.id },
+          })
+        ).empresaId,
+      ).toBe(empresaA);
+      await put(`/v1/pesquisas/${p.id}`, masterA)
+        .send(corpo({ nome: "Renomeada pelo master" }))
+        .expect(200);
+      await del(`/v1/pesquisas/${criada.body.id}`, masterA).expect(204);
+      await get(`/v1/pesquisas/${p.id}/respostas`, masterA).expect(200);
       const pessoa = await admitir(rhA, empresaA);
       await get(`/v1/colaboradores/${pessoa.id}/pesquisas`, masterA).expect(
-        403,
+        200,
       );
+      // A outra empresa continua fora: o RH da B não vê a pesquisa da A.
+      await get(`/v1/pesquisas/${p.id}`, rhB).expect(404);
     });
 
     it("sem CSRF, a escrita é recusada", async () => {
@@ -1071,14 +1083,15 @@ describe("T216 — Pesquisas (e2e)", () => {
         proximaId: primeira!.id,
         posicao: 1,
       });
-      // Resposta de outra pesquisa (ou inexistente): 404; o master não lê.
+      // Resposta de outra pesquisa (ou inexistente): 404; o master (acesso
+      // total, T221) lê.
       await get(`/v1/pesquisas/${id}/respostas/${randomUUID()}`, rhA).expect(
         404,
       );
       await get(
         `/v1/pesquisas/${id}/respostas/${primeira!.id}`,
         masterA,
-      ).expect(403);
+      ).expect(200);
       const ficha = await get(
         `/v1/colaboradores/${a.id}/pesquisas`,
         rhA,
@@ -1098,8 +1111,9 @@ describe("T216 — Pesquisas (e2e)", () => {
         where: { action: "pesquisas_respostas_consultadas" },
         orderBy: { occurredAt: "asc" },
       });
-      // Lista, 2 detalhes e a ficha (o 404 não chega a ler).
-      expect(depois.length - antes).toBe(4);
+      // Lista, 2 detalhes (um deles do master, T221) e a ficha (o 404 não
+      // chega a ler).
+      expect(depois.length - antes).toBe(5);
       expect(depois.map((e) => e.resourceId)).toEqual(
         expect.arrayContaining([id, a.id, primeira!.id, segunda!.id]),
       );
@@ -2904,9 +2918,6 @@ describe("T216 — Pesquisas (e2e)", () => {
       });
       const concluidaEm = a1.body.etapas[2].concluidaEm as string;
       expect(concluidaEm).toEqual(expect.any(String));
-      await put(`/v1/pesquisas/${id}/modelo/acompanhamento`, masterA)
-        .send({ etapas: [], plano: [], profissionalSst: {} })
-        .expect(403);
       const a2 = await put(`/v1/pesquisas/${id}/modelo/acompanhamento`, rhA)
         .send({
           etapas: etapas(true, true),
@@ -2920,6 +2931,24 @@ describe("T216 — Pesquisas (e2e)", () => {
           (e) => e.action === "pesquisas_pesquisa_alterada",
         ),
       ).toHaveLength(2);
+      // T221 — o master (acesso total) também grava, na empresa da pesquisa.
+      const a3 = await put(`/v1/pesquisas/${id}/modelo/acompanhamento`, masterA)
+        .send({
+          etapas: etapas(true, true),
+          plano: [medida],
+          profissionalSst: {},
+        })
+        .expect(200);
+      expect(a3.body.etapas[2].concluidaEm).toBe(concluidaEm);
+      expect(
+        await prisma.auditEvent.count({
+          where: {
+            action: "master_escrita",
+            resourceId: id,
+            companyId: empresaA,
+          },
+        }),
+      ).toBe(1);
       await get(`/v1/pesquisas/${id}/modelo/acompanhamento`, rhB).expect(404);
     });
 

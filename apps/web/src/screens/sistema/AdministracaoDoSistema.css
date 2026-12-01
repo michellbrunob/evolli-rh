@@ -1,0 +1,20 @@
+/* T221 — Administração do Sistema: só a moldura. As linhas de formulário,
+   seções e o rodapé fixo vêm dos padrões (`PaginaComSecoes`,
+   `configuracoes__*`). O container faz as linhas virarem rótulo à esquerda e
+   campo à direita quando a página tem 40rem; abaixo disso (375 px), uma
+   coluna só, sem rolagem lateral. */
+.sistema {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+
+.sistema .pagina-secoes__conteudo {
+  container-type: inline-size;
+}
+
+.sistema .configuracoes__secao:first-child {
+  border-top: 0;
+  padding-top: 0;
+}

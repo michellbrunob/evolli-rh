@@ -106,21 +106,38 @@ export interface GrupoNavegacao {
  * Papéis a que o RBAC concede `gestor_equipe`/`read` — `gestor` consulta o
  * próprio escopo, `rh` confere o que configurou. Espelha `rbac.evaluator.ts`.
  */
-export const PAPEIS_MINHA_EQUIPE: readonly string[] = ["gestor", "rh"];
+export const PAPEIS_MINHA_EQUIPE: readonly string[] = [
+  "gestor",
+  "rh",
+  // T221 — o master tem todos os poderes do RH e do DP.
+  "master_tecnico",
+];
+
+/** T221 — só o master técnico abre a Administração do Sistema. */
+export const PAPEIS_ADMINISTRACAO_DO_SISTEMA: readonly string[] = [
+  "master_tecnico",
+];
 
 /**
  * Papéis a que o RBAC concede `gestor_atribuicao` — só `rh`, na própria
  * empresa. `master_tecnico` é negado de propósito: não tem empresa, e toda
  * consulta ali parte da empresa do ator.
  */
-export const PAPEIS_ADMINISTRACAO_LIDERANCA: readonly string[] = ["rh"];
+export const PAPEIS_ADMINISTRACAO_LIDERANCA: readonly string[] = [
+  "rh",
+  "master_tecnico",
+];
 
 /**
  * T176 — papéis a que o RBAC concede `colaborador`/`create`, a ação de
  * `POST /v1/colaboradores`: só `rh` e `dp`, na própria empresa. Espelha
  * `evaluatePessoas` em `rbac.evaluator.ts`, em que `master_tecnico` só lê.
  */
-export const PAPEIS_NOVA_ADMISSAO: readonly string[] = ["rh", "dp"];
+export const PAPEIS_NOVA_ADMISSAO: readonly string[] = [
+  "rh",
+  "dp",
+  "master_tecnico",
+];
 
 /**
  * T218 — papéis a que o RBAC concede `pdi`/`read` (D3): RH e DP operam, o
@@ -152,7 +169,11 @@ export const PAPEIS_NOVA_EMPRESA: readonly string[] = ["rh", "master_tecnico"];
  * consultam o CEP (`colaborador`/`create`). Só ORIENTA a tela: quem recusa é
  * o servidor.
  */
-export const PAPEIS_EDICAO_FICHA: readonly string[] = ["rh", "dp"];
+export const PAPEIS_EDICAO_FICHA: readonly string[] = [
+  "rh",
+  "dp",
+  "master_tecnico",
+];
 
 export function podeEditarFicha(papel: string | null): boolean {
   return papel !== null && PAPEIS_EDICAO_FICHA.includes(papel);
@@ -213,7 +234,10 @@ export const PAPEIS_CONSULTA_JORNADAS: readonly string[] = [
  * e reativar): só `rh`, na própria empresa (T037). Só ORIENTA a tela: quem
  * recusa é o servidor.
  */
-export const PAPEIS_OPERACAO_JORNADAS: readonly string[] = ["rh"];
+export const PAPEIS_OPERACAO_JORNADAS: readonly string[] = [
+  "rh",
+  "master_tecnico",
+];
 
 export function podeOperarJornadas(papel: string | null): boolean {
   return papel !== null && PAPEIS_OPERACAO_JORNADAS.includes(papel);
@@ -225,7 +249,11 @@ export function podeOperarJornadas(papel: string | null): boolean {
  * `escala_colaborador` no avaliador. Os turnos (Jornadas de trabalho) seguem
  * com `PAPEIS_OPERACAO_JORNADAS`. Só ORIENTA a tela: quem recusa é o servidor.
  */
-export const PAPEIS_OPERACAO_ESCALA: readonly string[] = ["rh", "dp"];
+export const PAPEIS_OPERACAO_ESCALA: readonly string[] = [
+  "rh",
+  "dp",
+  "master_tecnico",
+];
 
 export function podeOperarEscala(papel: string | null): boolean {
   return papel !== null && PAPEIS_OPERACAO_ESCALA.includes(papel);
@@ -496,6 +524,37 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
         estado: "funcional",
         agrupadoEm: "seguranca",
       },
+    ],
+  },
+  {
+    // T221 — Administração do Sistema: só o master técnico (o servidor
+    // recusa todas as rotas aos demais). Integrações, E-mail, Armazenamento,
+    // Operação e Contas internas; as seções são sub-páginas do módulo.
+    titulo: "Administração do Sistema",
+    icone: "administracao",
+    daConta: true,
+    destinos: [
+      {
+        id: "administracao-sistema",
+        label: "Administração do Sistema",
+        subRotulo: "Integrações, e-mail, armazenamento e operação",
+        estado: "funcional",
+        papeis: PAPEIS_ADMINISTRACAO_DO_SISTEMA,
+      },
+      ...(
+        [
+          ["sistema-email", "E-mail"],
+          ["sistema-armazenamento", "Armazenamento"],
+          ["sistema-operacao", "Operação"],
+          ["sistema-contas-internas", "Contas internas"],
+        ] as const
+      ).map(([id, label]) => ({
+        id,
+        label,
+        estado: "funcional" as const,
+        papeis: PAPEIS_ADMINISTRACAO_DO_SISTEMA,
+        agrupadoEm: "administracao-sistema",
+      })),
     ],
   },
   {
@@ -828,24 +887,39 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "seguranca",
     "configuracoes-empresas",
   ],
+  // T221 — o master técnico tem todos os poderes do RH e do DP (a ordem é a
+  // de `GRUPOS`, então repetir não muda nada), mais a Administração do
+  // Sistema, só dele.
   master_tecnico: [
     "dashboard",
     "pessoas",
+    "nova-admissao",
+    "importar-colaboradores",
+    "politicas-ferias",
     "beneficios",
     "pesquisas",
-    // T218 — o master técnico lê os PDIs (com empresa ativa).
     "desenvolvimento",
     "cadastros",
     "jornadas-trabalho",
     "turnos-escala",
     "regras-escala",
+    "transicao-escala",
+    "modelo-escala",
     "ponto",
+    "equipe",
+    "administracao-lideranca",
     "contas-acesso",
     "configuracoes",
     "configuracoes-aparencia",
     "seguranca",
     "configuracoes-empresas",
     "nova-empresa",
+    // T221 — Administração do Sistema (só o master técnico).
+    "administracao-sistema",
+    "sistema-email",
+    "sistema-armazenamento",
+    "sistema-operacao",
+    "sistema-contas-internas",
   ],
   // T218 — o gestor conduz os PDIs do time (abre pela URL e pela ficha; o
   // menu dele continua sendo Liderança).

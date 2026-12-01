@@ -17,6 +17,8 @@ import { validateEnv } from "./config/env.validation";
 import { CepModule } from "./cep/cep.module";
 import { PesquisasModule } from "./pesquisas/pesquisas.module";
 import { DesenvolvimentoModule } from "./desenvolvimento/desenvolvimento.module";
+import { EmailModule } from "./email/email.module";
+import { SistemaModule } from "./sistema/sistema.module";
 
 @Module({
   imports: [
@@ -26,6 +28,8 @@ import { DesenvolvimentoModule } from "./desenvolvimento/desenvolvimento.module"
     }),
     LoggerModule,
     PrismaModule,
+    // T221 — e-mail do sistema (fila, configuração e transporte).
+    EmailModule,
     HealthModule,
     AuthModule,
     UsersModule,
@@ -43,6 +47,8 @@ import { DesenvolvimentoModule } from "./desenvolvimento/desenvolvimento.module"
     PesquisasModule,
     // T218 — Desenvolvimento (PDI): aba da ficha, página, lista e modelos.
     DesenvolvimentoModule,
+    // T221 — Administração do Sistema (só o master técnico).
+    SistemaModule,
   ],
 })
 export class AppModule {}

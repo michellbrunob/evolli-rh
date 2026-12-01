@@ -31,9 +31,9 @@ export interface EscopoSolicitacoesPessoas {
 export function resolverEscopoSolicitacoesPessoas(
   actor: AccessUser,
 ): EscopoSolicitacoesPessoas {
-  if (actor.role !== "rh") {
-    // Inclui `dp`, `gestor`, `colaborador`, `admin_tecnico` e `master_tecnico`:
-    // nenhum MUTA a Central (`PD-SOL-01`; ADR 0012 d.3 para o Master).
+  if (actor.role !== "rh" && actor.role !== "master_tecnico") {
+    // Inclui `dp`, `gestor`, `colaborador` e `admin_tecnico`: nenhum MUTA a
+    // Central (`PD-SOL-01`). T221 — o `master_tecnico` (acesso total) também muta, sempre escopado.
     throw new ForbiddenException();
   }
 

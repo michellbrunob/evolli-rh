@@ -60,7 +60,7 @@ describe("T215 — rota da edição do colaborador", () => {
   it.each([
     ["rh", true],
     ["dp", true],
-    ["master_tecnico", false],
+    ["master_tecnico", true],
     ["gestor", false],
   ])("%s edita: %s (quem não edita cai na ficha, em Dados)", (papel, edita) => {
     const pedida = fichaDaRota(`${BASE}/endereco`)!;

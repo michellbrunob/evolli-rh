@@ -202,15 +202,13 @@ export function DialogoPublicar({
           onChange={(e) => setAvisar(e.target.checked)}
           aria-describedby={`${id}-avisar-ajuda`}
         />
-        <label htmlFor={`${id}-avisar`}>
-          Avisar as pessoas pelo Portal e por e-mail
-        </label>
+        <label htmlFor={`${id}-avisar`}>Avisar as pessoas por e-mail</label>
         <p id={`${id}-avisar-ajuda`} className="dialogo-publicar__ajuda">
           {`Só quem teve a escala mudada recebe (${plural(
             resumo?.pessoas ?? 0,
             "pessoa",
             "pessoas",
-          )}). Quem não tem Portal não recebe nada. A escolha fica registrada; o envio começa quando o Portal e o e-mail estiverem ligados ao Evolli.`}
+          )}), se tiver e-mail no cadastro. O aviso pelo Portal chega quando o Portal estiver no Evolli.`}
         </p>
       </div>
       {erro ? (

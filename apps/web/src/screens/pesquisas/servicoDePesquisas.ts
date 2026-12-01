@@ -89,6 +89,11 @@ export type ServicoDePesquisas = Pick<
   readonly perfilComportamental?: CarregarPerfil;
   /** O nome de quem emite os relatórios (a conta da sessão). */
   readonly quemEmite?: () => Promise<string | null>;
+  /** T221 — R-09: convite ou lembrete por e-mail; sem ele, o cliente real. */
+  readonly enviarConvites?: (
+    pesquisaId: string,
+    tipo: "convite" | "lembrete",
+  ) => Promise<{ enfileirados: number; semEmail: number; bloqueados: number }>;
 };
 
 /**

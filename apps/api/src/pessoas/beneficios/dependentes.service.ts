@@ -135,13 +135,14 @@ export class DependentesService {
 
   private empresaDaSessao(
     ctx: PessoasAuditContext,
-    uso: "leitura" | "escrita",
+    _uso: "leitura" | "escrita",
   ): string {
     const papel = ctx.actor.role;
     const permitido =
       papel === "rh" ||
       papel === "dp" ||
-      (papel === "master_tecnico" && uso === "leitura");
+      // T221 — o master tem acesso total.
+      papel === "master_tecnico";
     if (!permitido || ctx.actor.companyId === null)
       throw new ForbiddenException();
     return ctx.actor.companyId;

@@ -31,7 +31,7 @@ export function codificarCaminho(caminho: string): string {
 }
 
 export interface PedidoParaAssinar {
-  readonly metodo: "GET" | "PUT" | "DELETE";
+  readonly metodo: "GET" | "PUT" | "DELETE" | "HEAD";
   /** Já codificado (`codificarCaminho`). */
   readonly caminho: string;
   /** Nomes em minúsculas; precisa conter `host` e `x-amz-date`. */

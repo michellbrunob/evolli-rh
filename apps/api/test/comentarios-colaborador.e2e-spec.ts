@@ -549,10 +549,20 @@ describe("T219 — Comentários da ficha (e2e)", () => {
       await get(rota(pessoa), rhB).expect(404);
     });
 
-    it("gestor, master, outros papéis e sem sessão: negados", async () => {
+    it("master técnico (acesso total, T221): lê e comenta na empresa ativa", async () => {
+      await get(rota(pessoa), masterA).expect(200);
+      const r = await post(rota(pessoa), masterA)
+        .send({ conteudo: "Comentário do master" })
+        .expect(201);
+      const linha = await prisma.colaboradorComentario.findUniqueOrThrow({
+        where: { id: r.body.id },
+      });
+      expect(linha.empresaId).toBe(empresaA);
+    });
+
+    it("gestor, outros papéis e sem sessão: negados", async () => {
       const negados: [string, Credencial][] = [
         ["gestor", gestorA],
-        ["master", masterA],
         ...outrosPapeis,
       ];
       for (const [, cred] of negados) {

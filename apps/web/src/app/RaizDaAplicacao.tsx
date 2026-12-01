@@ -7,12 +7,16 @@
  * convivem.
  */
 import { Suspense, lazy, useEffect, useState } from "react";
-import { tokenDaPesquisaPublica } from "./rotaPublica";
+import { ehRedefinicaoDeSenha, tokenDaPesquisaPublica } from "./rotaPublica";
 
 // T216 — cada lado num pacote próprio: o link público baixa só a página de
 // resposta (leve), sem o shell autenticado e as telas do sistema.
 const AutenticacaoApp = lazy(() =>
   import("./AutenticacaoApp").then((m) => ({ default: m.AutenticacaoApp })),
+);
+// T221 — R-05: a tela de redefinição de senha (link do e-mail).
+const RedefinirSenha = lazy(() =>
+  import("./RedefinirSenha").then((m) => ({ default: m.RedefinirSenha })),
 );
 const ResponderPesquisa = lazy(() =>
   import("../screens/publico/ResponderPesquisa").then((m) => ({
@@ -24,10 +28,15 @@ export function RaizDaAplicacao() {
   const [token, setToken] = useState(() =>
     tokenDaPesquisaPublica(window.location.hash),
   );
+  const [redefinicao, setRedefinicao] = useState(() =>
+    ehRedefinicaoDeSenha(window.location.hash),
+  );
 
   useEffect(() => {
-    const aoMudar = () =>
+    const aoMudar = () => {
       setToken(tokenDaPesquisaPublica(window.location.hash));
+      setRedefinicao(ehRedefinicaoDeSenha(window.location.hash));
+    };
     // Colar o link na barra troca só o fragmento: o navegador avisa com
     // `popstate` e `hashchange` (a ordem varia); os dois valem.
     window.addEventListener("popstate", aoMudar);
@@ -40,7 +49,9 @@ export function RaizDaAplicacao() {
 
   return (
     <Suspense fallback={null}>
-      {token !== null ? (
+      {redefinicao ? (
+        <RedefinirSenha />
+      ) : token !== null ? (
         <ResponderPesquisa key={token} token={token} />
       ) : (
         <AutenticacaoApp />

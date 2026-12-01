@@ -560,11 +560,11 @@ describe("T198 — abrir, trocar de aba, voltar (App)", () => {
 });
 
 describe("T198 — quem abre a ficha (mesma capacidade de Colaboradores)", () => {
-  it("rh e dp editam; master_tecnico só lê (D23)", async () => {
+  it("rh, dp e master_tecnico editam (D23; T221)", async () => {
     for (const [papel, edita] of [
       ["rh", true],
       ["dp", true],
-      ["master_tecnico", false],
+      ["master_tecnico", true],
     ] as const) {
       window.history.replaceState(null, "", `/${rotaDe(ana)}`);
       const { unmount } = render(<App papelDoAtor={papel} />);
@@ -583,7 +583,7 @@ describe("T198 — quem abre a ficha (mesma capacidade de Colaboradores)", () =>
     }
   });
 
-  it("T215: rh e dp operam a escala da própria empresa; o master só consulta", async () => {
+  it("T215: rh, dp e master_tecnico (T221) operam a escala da empresa", async () => {
     vi.mocked(consultarEscalas).mockResolvedValue({
       colaboradorId: ana.id,
       empresaId: EMPRESA,
@@ -611,7 +611,7 @@ describe("T198 — quem abre a ficha (mesma capacidade de Colaboradores)", () =>
         },
       ],
     });
-    for (const papel of ["rh", "dp"] as const) {
+    for (const papel of ["rh", "dp", "master_tecnico"] as const) {
       window.history.replaceState(null, "", `/${rotaDe(ana, "escala")}`);
       const { unmount } = render(<App papelDoAtor={papel} />);
       await esperarFicha(ana.nome);
@@ -625,17 +625,6 @@ describe("T198 — quem abre a ficha (mesma capacidade de Colaboradores)", () =>
       ).toBeInTheDocument();
       unmount();
     }
-    window.history.replaceState(null, "", `/${rotaDe(ana, "escala")}`);
-    render(<App papelDoAtor="master_tecnico" />);
-    await esperarFicha(ana.nome);
-    const ficha = document.querySelector<HTMLElement>(".ficha-ref")!;
-    await waitFor(() => expect(ficha).toHaveTextContent("Comercial (teste)"));
-    expect(
-      within(ficha).queryByRole("button", {
-        name: /Alterar padrão|Definir escala/,
-      }),
-    ).toBeNull();
-    expect(ficha).toHaveTextContent("Somente consulta");
   });
 
   it.each(["gestor", "colaborador", "financeiro", "auditor", "dpo"] as const)(
@@ -1273,8 +1262,8 @@ describe("T200 — guarda de saída no App", () => {
     await screen.findByRole("table", { name: "Colaboradores — Ativos" });
   });
 
-  it("por papel: RH e DP editam e a guarda pergunta; master_tecnico só lê e sai direto", async () => {
-    for (const papel of ["rh", "dp"] as const) {
+  it("por papel: RH, DP e master_tecnico (T221) editam e a guarda pergunta", async () => {
+    for (const papel of ["rh", "dp", "master_tecnico"] as const) {
       window.history.replaceState(null, "", `/${rotaDe(ana)}`);
       const { unmount } = montarComGuarda(papel);
       await esperarFicha(ana.nome);
@@ -1287,16 +1276,6 @@ describe("T200 — guarda de saída no App", () => {
       expect(telasDaPergunta()).toEqual(["Editar colaborador"]);
       unmount();
     }
-    window.history.replaceState(null, "", `/${rotaDe(ana)}`);
-    montarComGuarda("master_tecnico");
-    // T215 — sem permissão de editar, a rota de edição abre a ficha.
-    await esperarFichaDeLeitura(ana.nome);
-    expect(fichaNaTela()).toBeNull();
-    fireEvent.click(
-      within(barra()).getByRole("button", { name: /^Colaboradores Consulta/ }),
-    );
-    expect(screen.queryByRole("alertdialog")).toBeNull();
-    await screen.findByRole("table", { name: /^Colaboradores — / });
   });
 
   it("perfil sem acesso a Colaboradores: a rota é recusada e nada pergunta", async () => {
@@ -2214,7 +2193,7 @@ describe("T209 — tamanho da página e atalhos da linha no shell", () => {
   it.each([
     ["rh", ["Ver ficha", "Editar colaborador"]],
     ["dp", ["Ver ficha", "Editar colaborador"]],
-    ["master_tecnico", ["Ver ficha"]],
+    ["master_tecnico", ["Ver ficha", "Editar colaborador"]],
   ] as const)(
     "T215 — %s: o ⋯ da linha traz %j (Editar só para quem edita a ficha)",
     async (papel, esperados) => {
@@ -2269,7 +2248,7 @@ describe("T209 — tamanho da página e atalhos da linha no shell", () => {
   it.each([
     ["rh", true],
     ["dp", true],
-    ["master_tecnico", false],
+    ["master_tecnico", true],
   ] as const)(
     "T215 — %s pela URL da edição: abre a página = %s (quem não edita cai na ficha)",
     async (papel, abre) => {

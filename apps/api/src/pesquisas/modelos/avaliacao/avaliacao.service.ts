@@ -108,7 +108,15 @@ export interface AvaliacaoDetalhe {
     pendentes: number;
   };
   lembretes: { lembrete: string; quando: string }[];
-  convites: { aguardandoEmail: number; semEmail: number; enviados: number };
+  convites: {
+    aguardandoEmail: number;
+    semEmail: number;
+    enviados: number;
+    /** T221 — o e-mail não saiu (falhou ou expirou). */
+    falharam: number;
+    /** T221 — bloqueados pelo modo de teste (D3). */
+    bloqueados: number;
+  };
 }
 
 @Injectable()
@@ -121,13 +129,14 @@ export class AvaliacaoService {
 
   private empresa(
     ctx: PessoasAuditContext,
-    uso: "leitura" | "escrita" | "respostas",
+    _uso: "leitura" | "escrita" | "respostas",
   ): string {
     const papel = ctx.actor.role;
     const ok =
       papel === "rh" ||
       papel === "dp" ||
-      (papel === "master_tecnico" && uso === "leitura");
+      // T221 — o master tem acesso total.
+      papel === "master_tecnico";
     if (!ok || ctx.actor.companyId === null) throw new ForbiddenException();
     return ctx.actor.companyId;
   }
@@ -267,6 +276,8 @@ export class AvaliacaoService {
         aguardandoEmail: contagem("aguardando_email"),
         semEmail: contagem("sem_email"),
         enviados: contagem("enviado"),
+        falharam: contagem("falhou"),
+        bloqueados: contagem("bloqueado_teste"),
       },
     };
   }

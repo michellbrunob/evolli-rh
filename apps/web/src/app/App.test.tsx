@@ -752,7 +752,7 @@ describe("App — capacidade condicional do gestor (T153)", () => {
     expect(screen.queryByRole("button", { name: /Minha equipe/ })).toBeNull();
   });
 
-  it.each(["dp", "colaborador", "master_tecnico", "financeiro"])(
+  it.each(["dp", "colaborador", "financeiro"])(
     "T153.A2 papel %s sem a capacidade não vê o destino",
     (papel) => {
       render(<App papelDoAtor={papel} />);
@@ -761,7 +761,8 @@ describe("App — capacidade condicional do gestor (T153)", () => {
     },
   );
 
-  it.each(["gestor", "rh"])(
+  // T221 — o master_tecnico tem os poderes do RH e do DP.
+  it.each(["gestor", "rh", "master_tecnico"])(
     "T153.A3 papel %s, concedido pelo contrato, vê o destino",
     (papel) => {
       render(<App papelDoAtor={papel} />);

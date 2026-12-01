@@ -32,10 +32,13 @@ export interface EscopoPonto {
  * jamais degrade para "sem filtro".
  */
 export function resolverEscopoPonto(actor: AccessUser): EscopoPonto {
-  if (actor.role !== "rh" && actor.role !== "dp") {
-    // Inclui `admin_tecnico`, `gestor`, `colaborador` e `master_tecnico`:
-    // nenhum registra ponto (mutação). `master_tecnico` só LÊ — ver o resolver
-    // de leitura abaixo.
+  if (
+    actor.role !== "rh" &&
+    actor.role !== "dp" &&
+    actor.role !== "master_tecnico"
+  ) {
+    // Inclui `admin_tecnico`, `gestor` e `colaborador`: nenhum registra ponto
+    // (mutação). T221 — o `master_tecnico` (acesso total) também muta, sempre escopado.
     throw new ForbiddenException();
   }
 

@@ -191,6 +191,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Empresas",
       ],
     ],
+    // T221 — o master_tecnico tem tudo o que o RH e o DP têm, mais a
+    // Administração do Sistema.
     [
       "master_tecnico",
       [
@@ -198,19 +200,28 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Colaboradores",
         // T211 — Escala de trabalho e Organograma, no grupo de Colaboradores.
         "Escala de trabalho",
-        // T215 — os turnos e as Regras (só consulta), sub-páginas do quadro.
         "Turnos",
         "Regras da escala",
+        "Planejar a transição",
+        "Aplicar modelo",
         "Organograma",
-        // T218 — Desenvolvimento (só leitura).
         "Desenvolvimento",
+        "Novo colaborador",
+        "Importar planilha",
+        "Políticas de férias",
         "Jornada",
-        // T215 — Benefícios (só leitura).
         "Benefícios",
-        // T216 — Pesquisas (só leitura).
         "Pesquisas",
+        "Minha equipe",
+        "Administração da liderança",
         "Segurança",
         "Permissões de acesso",
+        // T221 — Administração do Sistema e as seções (só master_tecnico).
+        "Administração do Sistema",
+        "E-mail",
+        "Armazenamento",
+        "Operação",
+        "Contas internas",
         "Configurações",
         // T209 — Empresas e Nova empresa (quem cria).
         "Empresas",

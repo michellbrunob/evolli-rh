@@ -385,12 +385,12 @@ describe("T215 — Férias e ausências (e2e)", () => {
       },
     );
 
-    it("master técnico: sem empresa ativa, 403; com ela, só lê", async () => {
+    it("master técnico: sem empresa ativa, 403 na lista; com ela, lê e grava na empresa (T221)", async () => {
       await get("/v1/ausencias", master).expect(403);
       const r = await get("/v1/ausencias", masterA).expect(200);
       expect(r.headers["cache-control"]).toBe("no-store");
       const { id } = await admitir(rhA, empresaA);
-      await post("/v1/ausencias", masterA)
+      const criada = await post("/v1/ausencias", masterA)
         .send({
           colaboradorId: id,
           tipo: "day_off",
@@ -398,7 +398,11 @@ describe("T215 — Férias e ausências (e2e)", () => {
           fim: somarDias(HOJE, 60),
           aprovada: true,
         })
-        .expect(403);
+        .expect(201);
+      const linha = await prisma.ausencia.findUniqueOrThrow({
+        where: { id: criada.body.id },
+      });
+      expect(linha.empresaId).toBe(empresaA);
     });
 
     it("sem CSRF, o registro é recusado", async () => {
@@ -790,12 +794,13 @@ describe("T215 — Férias e ausências (e2e)", () => {
         .expect(409);
     });
 
-    it("master técnico com empresa ativa vê a lista, mas não decide", async () => {
+    it("master técnico com empresa ativa vê a lista e decide (T221)", async () => {
       const corpo = (await get("/v1/ausencias", masterA).expect(200)).body;
       expect(corpo.total).toBeGreaterThan(0);
-      await post(`/v1/ausencias/${feriasDaBia}/cancelar`, masterA)
+      const r = await post(`/v1/ausencias/${feriasDaBia}/cancelar`, masterA)
         .send()
-        .expect(403);
+        .expect(200);
+      expect(r.body.status).toBe("cancelada");
     });
   });
 
@@ -1121,7 +1126,7 @@ describe("T215 — Férias e ausências (e2e)", () => {
       await post(`/v1/ausencias/${ferias}/aprovar`, rhA).send().expect(404);
     });
 
-    it("outra empresa: editar e excluir respondem 404; master técnico: 403", async () => {
+    it("outra empresa: editar e excluir respondem 404; master técnico exclui (T221)", async () => {
       const { id: pessoa } = await admitir(rhA, empresaA);
       const dia = somarDias(HOJE, 100);
       const id = await registrar(pessoa, {
@@ -1133,9 +1138,11 @@ describe("T215 — Férias e ausências (e2e)", () => {
         .send({ tipo: "day_off", inicio: dia, fim: dia, aprovada: true })
         .expect(404);
       await del(`/v1/ausencias/${id}`, rhB).expect(404);
-      await del(`/v1/ausencias/${id}`, masterA).expect(403);
-      const linha = await prisma.ausencia.findUnique({ where: { id } });
+      let linha = await prisma.ausencia.findUnique({ where: { id } });
       expect(linha?.excluidaEm).toBeNull();
+      await del(`/v1/ausencias/${id}`, masterA).expect(204);
+      linha = await prisma.ausencia.findUnique({ where: { id } });
+      expect(linha?.excluidaEm).toBeInstanceOf(Date);
     });
   });
 
@@ -1382,21 +1389,25 @@ describe("T215 — Férias e ausências (e2e)", () => {
         .expect(201);
     });
 
-    it("acesso: outra empresa 404; master técnico lê a simulação mas não grava; DP grava", async () => {
+    it("acesso: outra empresa 404; master técnico lê a simulação e grava (T221); DP grava", async () => {
       const { id } = await admitir(rhA, empresaA);
       await get(`${rota(id)}/simulacao`, rhB).expect(404);
       await post(rota(id), rhB)
         .send({ inicio: NOVO, motivo: "outro" })
         .expect(404);
       await get(`${rota(id)}/simulacao`, masterA).expect(200);
-      await post(rota(id), masterA)
+      const doMaster = await post(rota(id), masterA)
         .send({ inicio: NOVO, motivo: "outro" })
-        .expect(403);
+        .expect(201);
+      const reinicio = await prisma.reinicioPeriodoAquisitivo.findUniqueOrThrow(
+        { where: { id: doMaster.body.id } },
+      );
+      expect(reinicio.empresaId).toBe(empresaA);
+      await del(`${rota(id)}/${doMaster.body.id}`, masterA).expect(204);
       const r = await post(rota(id), dpA)
         .send({ inicio: NOVO, motivo: "outro" })
         .expect(201);
       await del(`${rota(id)}/${r.body.id}`, rhB).expect(404);
-      await del(`${rota(id)}/${r.body.id}`, masterA).expect(403);
     });
   });
 
@@ -1511,15 +1522,16 @@ describe("T215 — Férias e ausências (e2e)", () => {
         .expect(400);
     });
 
-    it("sugerir: aprovada é 409; outra empresa 404; master 403; sem CSRF 403", async () => {
+    it("sugerir: aprovada é 409; outra empresa 404; master sugere (T221); sem CSRF 403", async () => {
       const { id: pessoa } = await admitir(rhA, empresaA);
       const dia = somarDias(HOJE, 150);
       const id = await pendente(pessoa, dia);
       const corpo = { inicio: somarDias(dia, 1), fim: somarDias(dia, 1) };
       await post(`/v1/ausencias/${id}/sugerir`, rhB).send(corpo).expect(404);
-      await post(`/v1/ausencias/${id}/sugerir`, masterA)
-        .send(corpo)
-        .expect(403);
+      const doMaster = await pendente(pessoa, somarDias(dia, 10));
+      await post(`/v1/ausencias/${doMaster}/sugerir`, masterA)
+        .send({ inicio: somarDias(dia, 11), fim: somarDias(dia, 11) })
+        .expect(200);
       await agent()
         .post(`/v1/ausencias/${id}/sugerir`)
         .set("Cookie", rhA.cookie)
@@ -1834,7 +1846,7 @@ describe("T215 — Férias e ausências (e2e)", () => {
         .expect(200);
     });
 
-    it("alterar, detalhe e validação; outra empresa 404; master só lê", async () => {
+    it("alterar, detalhe e validação; outra empresa 404; master lê e grava (T221)", async () => {
       const criada = await post("/v1/politicas-ferias", rhA)
         .send(politica({ nome: "Para alterar", rascunho: true }))
         .expect(201);
@@ -1875,7 +1887,16 @@ describe("T215 — Férias e ausências (e2e)", () => {
         .send()
         .expect(404);
       await get("/v1/politicas-ferias", masterA).expect(200);
-      await post("/v1/politicas-ferias", masterA).send(politica()).expect(403);
+      const doMaster = await post("/v1/politicas-ferias", masterA)
+        .send(politica({ nome: "Do master" }))
+        .expect(201);
+      const daEmpresa = await prisma.politicaFerias.findUniqueOrThrow({
+        where: { id: doMaster.body.id },
+      });
+      expect(daEmpresa.empresaId).toBe(empresaA);
+      await post(`/v1/politicas-ferias/${doMaster.body.id}/desativar`, masterA)
+        .send()
+        .expect(200);
       await post(`/v1/politicas-ferias/${criada.body.id}/desativar`, rhA)
         .send()
         .expect(200);

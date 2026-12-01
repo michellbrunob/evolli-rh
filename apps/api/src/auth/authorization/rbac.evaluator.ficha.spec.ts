@@ -5,14 +5,14 @@ import { AuthorizationResource } from "./permission.types";
 /**
  * T181 — a edição de dados pessoais, endereço e contatos na ficha é só de RH
  * e DP, na empresa ativa (decisão da proprietária de 2026-10-23). O
- * `master_tecnico` mantém a leitura que já tinha e NÃO edita. A ficha mostra a
+ * `master_tecnico` tem acesso total (T221, decisão de 2026-11-30). A ficha mostra a
  * edição só a RH e DP (`PAPEIS_EDICAO_FICHA`, na web) e depois de uma leitura
  * aceita; este teste prende, no servidor, a regra que sustenta isso, em todos
  * os papéis e situações de empresa, nas duas fases da avaliação (capacidade,
  * sem empresa resolvida, e escopo, com ela).
  *
  * A consulta de CEP exige a capacidade de admitir (`colaborador:create`): RH e
- * DP, os mesmos que editam a ficha.
+ * DP, os mesmos que editam a ficha, e o master (T221).
  */
 
 const EMPRESA_A = "11111111-1111-4111-8111-111111111111";
@@ -76,34 +76,17 @@ describe("T181 — ficha: fora o master_tecnico, quem lê dados pessoais e conta
     }
   }
 
-  it("master_tecnico nunca edita, em nenhuma fase nem empresa", () => {
+  it("master_tecnico: acesso total (T221), em toda fase e empresa", () => {
     for (const resource of CATEGORIAS_DA_FICHA) {
       for (const empresaDoSujeito of [EMPRESA_A, null]) {
         for (const alvo of ALVOS) {
-          expect(
-            pode("master_tecnico", empresaDoSujeito, resource, "alter", alvo),
-          ).toBe(false);
+          for (const acao of ["read", "alter", "create"] as const) {
+            expect(
+              pode("master_tecnico", empresaDoSujeito, resource, acao, alvo),
+            ).toBe(true);
+          }
         }
       }
-    }
-  });
-
-  it("master_tecnico mantém só a leitura que já tinha", () => {
-    for (const resource of CATEGORIAS_DA_FICHA) {
-      // Sem empresa ativa, lê em qualquer empresa; com ela, só nela.
-      expect(pode("master_tecnico", null, resource, "read", undefined)).toBe(
-        true,
-      );
-      expect(pode("master_tecnico", null, resource, "read", EMPRESA_B)).toBe(
-        true,
-      );
-      expect(
-        pode("master_tecnico", EMPRESA_A, resource, "read", EMPRESA_A),
-      ).toBe(true);
-      expect(
-        pode("master_tecnico", EMPRESA_A, resource, "read", EMPRESA_B),
-      ).toBe(false);
-      expect(pode("master_tecnico", null, resource, "read", null)).toBe(false);
     }
   });
 
@@ -138,7 +121,8 @@ describe("T181 — ficha: fora o master_tecnico, quem lê dados pessoais e conta
 
 describe("T181 — ficha: a consulta de CEP é de quem pode admitir", () => {
   it.each(TODOS_OS_PAPEIS)("%s", (role) => {
-    const esperado = role === "rh" || role === "dp";
+    const esperado =
+      role === "rh" || role === "dp" || role === "master_tecnico";
     expect(pode(role, EMPRESA_A, "colaborador", "create", undefined)).toBe(
       esperado,
     );

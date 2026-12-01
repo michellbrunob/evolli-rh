@@ -7,8 +7,9 @@ import { AuthorizationAction, AuthorizationSubject } from "./permission.types";
  * célula, nas duas fases (capacidade sem `targetCompanyId`; escopo com a
  * empresa resolvida). Cobre o que o perfil PODE (leitura global + administração
  * de contas/papéis comuns + estrutura organizacional + leitura da trilha) e o
- * que ele NÃO PODE (mutação sensível de negócio, promoção a `master_tecnico`,
- * escrita na trilha).
+ * que ele NÃO PODE (promoção a `master_tecnico`, escrita na trilha). T221 —
+ * fora dos recursos de conta, o master tem acesso total (qualquer ação e
+ * empresa).
  */
 
 const EMPRESA_A = "11111111-1111-4111-8111-111111111111";
@@ -70,7 +71,7 @@ describe("RBAC/ABAC — master_tecnico (T030, perfil global controlado)", () => 
     }
   });
 
-  describe("Pessoas — leitura global; nenhuma mutação", () => {
+  describe("Pessoas — acesso total (T221)", () => {
     for (const recurso of RECURSOS_PESSOAS) {
       it(`concede read em ${recurso} em qualquer empresa`, () => {
         expect(pode(master(), recurso, "read")).toBe(true);
@@ -78,37 +79,37 @@ describe("RBAC/ABAC — master_tecnico (T030, perfil global controlado)", () => 
         expect(pode(master(), recurso, "read", EMPRESA_B)).toBe(true);
       });
       for (const acao of ["create", "alter", "manage"] as const) {
-        it(`nega ${acao} em ${recurso} (mutação sensível reservada a rh/dp)`, () => {
-          expect(pode(master(), recurso, acao)).toBe(false);
-          expect(pode(master(), recurso, acao, EMPRESA_A)).toBe(false);
+        it(`concede ${acao} em ${recurso} em qualquer empresa (T221)`, () => {
+          expect(pode(master(), recurso, acao)).toBe(true);
+          expect(pode(master(), recurso, acao, EMPRESA_A)).toBe(true);
         });
       }
     }
   });
 
-  describe("Ponto — leitura global; nunca registra evento/ajuste", () => {
+  describe("Ponto — acesso total (T221)", () => {
     for (const recurso of RECURSOS_PONTO) {
       it(`concede read em ${recurso} em qualquer empresa`, () => {
         expect(pode(master(), recurso, "read")).toBe(true);
         expect(pode(master(), recurso, "read", EMPRESA_B)).toBe(true);
       });
-      it(`nega create em ${recurso}`, () => {
-        expect(pode(master(), recurso, "create")).toBe(false);
-        expect(pode(master(), recurso, "create", EMPRESA_A)).toBe(false);
+      it(`concede create em ${recurso} em qualquer empresa (T221)`, () => {
+        expect(pode(master(), recurso, "create")).toBe(true);
+        expect(pode(master(), recurso, "create", EMPRESA_A)).toBe(true);
       });
     }
   });
 
-  describe("Documentos — leitura global; nenhuma criação/substituição", () => {
+  describe("Documentos — acesso total (T221)", () => {
     for (const recurso of RECURSOS_DOCUMENTOS) {
       it(`concede read em ${recurso} em qualquer empresa`, () => {
         expect(pode(master(), recurso, "read")).toBe(true);
         expect(pode(master(), recurso, "read", EMPRESA_B)).toBe(true);
       });
       for (const acao of ["create", "alter"] as const) {
-        it(`nega ${acao} em ${recurso}`, () => {
-          expect(pode(master(), recurso, acao)).toBe(false);
-          expect(pode(master(), recurso, acao, EMPRESA_A)).toBe(false);
+        it(`concede ${acao} em ${recurso} em qualquer empresa (T221)`, () => {
+          expect(pode(master(), recurso, acao)).toBe(true);
+          expect(pode(master(), recurso, acao, EMPRESA_A)).toBe(true);
         });
       }
     }

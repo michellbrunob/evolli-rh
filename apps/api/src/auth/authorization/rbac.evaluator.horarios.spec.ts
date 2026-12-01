@@ -112,7 +112,7 @@ describe("evaluateHorarios — matriz de Cadastros/Horarios (T038)", () => {
     }
   });
 
-  describe("master_tecnico: le global, nunca muta", () => {
+  describe("master_tecnico: acesso total (T221)", () => {
     for (const recurso of HORARIOS_RESOURCES) {
       it(`master le ${recurso} de qualquer empresa (capacidade global)`, () => {
         expect(
@@ -123,14 +123,14 @@ describe("evaluateHorarios — matriz de Cadastros/Horarios (T038)", () => {
         ).toBe(true);
       });
 
-      it(`master NAO cria/altera ${recurso}`, () => {
+      it(`master cria/altera ${recurso} (T221)`, () => {
         for (const acao of ["create", "alter", "manage"] as const) {
           expect(
             evaluatePermission(sujeito("master_tecnico", null), {
               resource: recurso,
               action: acao,
             }),
-          ).toBe(false);
+          ).toBe(true);
         }
       });
     }

@@ -29,6 +29,7 @@ import type {
   ResultadoPergunta,
   ResultadosPesquisa,
 } from "../../api/pesquisasClient";
+import { enviarConvitesDaPesquisa } from "../../api/pesquisasClient";
 import type { ServicoDosModelos } from "../../api/modelosDePesquisaClient";
 import { useTrilhaComplementar } from "../../app/trilhaComplementar";
 import { Button } from "../../components";
@@ -59,6 +60,7 @@ import {
   IconeEditar,
   IconeEmAlta,
   IconeEmBaixa,
+  IconeEnviar,
   IconeInformacao,
   IconeMaisAcoes,
   IconeMediaGeral,
@@ -137,6 +139,7 @@ import {
   participacao,
   percentual,
   textoDoOculto,
+  textoDoEnvioPorEmail,
   podeEditarPesquisa,
   umaCasa,
 } from "./textosDasPesquisas";
@@ -219,6 +222,23 @@ function ResultadosInterno({
   readonly onTrocarAba?: (aba: Aba) => void;
 }) {
   const avisar = useAvisar();
+  const [enviandoEmail, setEnviandoEmail] = useState(false);
+  async function enviarPorEmail(tipo: "convite" | "lembrete") {
+    setEnviandoEmail(true);
+    try {
+      const r = await (servico.enviarConvites ?? enviarConvitesDaPesquisa)(
+        pesquisaId,
+        tipo,
+      );
+      avisar(textoDoEnvioPorEmail(tipo, r));
+    } catch {
+      avisar("Não foi possível enviar por e-mail. Tente de novo.", {
+        tom: "erro",
+      });
+    } finally {
+      setEnviandoEmail(false);
+    }
+  }
   const [gravada, setDetalhe] = useState<PesquisaDetalhe | null>(null);
   // O painel nunca mostra o marcador `{empresa}` cru (tela, planilha, PDF).
   const detalhe = useMemo(
@@ -547,6 +567,46 @@ function ResultadosInterno({
               </DropdownMenuContent>
             </DropdownMenu>
           )}
+          {/* T221 — R-09: convite e lembrete por e-mail (comuns, ativas). */}
+          {!proprio && podeEditar && detalhe.status === "ativa" ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className="evolli-button evolli-button--secondary"
+                aria-label="Enviar por e-mail"
+                disabled={enviandoEmail}
+              >
+                <IconeEnviar tamanho={16} />
+                Enviar por e-mail
+                <IconeAbrir tamanho={12} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="pesquisas__menu pesquisas__menu--opcoes">
+                <DropdownMenuItem
+                  onSelect={() => void enviarPorEmail("convite")}
+                >
+                  <span className="pesquisas__menu-opcao">
+                    <strong>Convite</strong>
+                    <span className="pesquisas__suave">
+                      {detalhe.identificacao === "anonima"
+                        ? "Para quem está ativo na empresa"
+                        : "Para todos os participantes"}
+                    </span>
+                  </span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => void enviarPorEmail("lembrete")}
+                >
+                  <span className="pesquisas__menu-opcao">
+                    <strong>Lembrete</strong>
+                    <span className="pesquisas__suave">
+                      {detalhe.identificacao === "anonima"
+                        ? "Para quem está ativo na empresa"
+                        : "Para quem ainda não respondeu"}
+                    </span>
+                  </span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
           {linkVivo ? (
             <Button
               disabled={detalhe.status !== "ativa"}

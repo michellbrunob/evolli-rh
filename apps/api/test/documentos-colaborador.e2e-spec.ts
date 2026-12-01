@@ -662,7 +662,7 @@ describe("T213 — documentos do colaborador (e2e)", () => {
     });
   });
 
-  describe("master_tecnico: só lista e estado", () => {
+  describe("master_tecnico (acesso total, T221): lista, estado e download", () => {
     let documentoId: string;
 
     beforeAll(async () => {
@@ -679,27 +679,73 @@ describe("T213 — documentos do colaborador (e2e)", () => {
       await listar(master, colaboradorA).expect(404);
     });
 
-    it("com empresa ativa: vê a lista e o estado, sem o nome de Outros", async () => {
+    it("com empresa ativa: vê a lista, o estado e o nome (acesso total, T221)", async () => {
       await post("/v1/auth/contexto/empresa", master)
         .send({ empresaId: empresaA })
         .expect(200);
       const r = await listar(master, colaboradorA).expect(200);
       const item = r.body.find((d: { id: string }) => d.id === documentoId);
       expect(item.estado).toBe("aprovado");
-      expect(item.nome).toBeNull();
-      // T217 — sem o nome do arquivo, mas com quem enviou.
-      expect(item.nomeArquivo).toBeNull();
+      // T221 — o master vê o mesmo que o RH: o nome de Outros e o do arquivo.
+      expect(item.nome).toBe("Laudo sintético");
+      expect(item.nomeArquivo).toBe("laudo.pdf");
       expect(item.enviadoPor).toEqual({
         nome: "rh.doca@example.test",
         papel: "rh",
       });
     });
 
-    it("nunca baixa nem escreve", async () => {
-      await baixar(master, colaboradorA, documentoId).expect(403);
-      await enviar(master, colaboradorA, pdf()).expect(403);
-      await remover(master, colaboradorA, documentoId).expect(403);
-      await trocar(master, colaboradorA, documentoId, pdf()).expect(403);
+    it("acesso total (T221): baixa com trilha; envia, troca e remove na empresa ativa", async () => {
+      const antes = await prisma.auditEvent.count({
+        where: { action: "master_leitura_sensivel", resourceId: colaboradorA },
+      });
+      const arquivo = await baixar(master, colaboradorA, documentoId).expect(
+        200,
+      );
+      expect(Buffer.isBuffer(arquivo.body)).toBe(true);
+      expect((arquivo.body as Buffer).subarray(0, 5).toString("latin1")).toBe(
+        "%PDF-",
+      );
+      // T221 — o download é leitura sensível do master: vai para a trilha.
+      expect(
+        await prisma.auditEvent.count({
+          where: {
+            action: "master_leitura_sensivel",
+            resourceId: colaboradorA,
+            actorRole: "master_tecnico",
+          },
+        }),
+      ).toBeGreaterThan(antes);
+      // T221 — acesso total: o master envia, troca e remove, sempre na
+      // empresa ativa, e cada escrita vai para a trilha (`master_escrita`).
+      const escritasAntes = await prisma.auditEvent.count({
+        where: { action: "master_escrita", actorRole: "master_tecnico" },
+      });
+      await trocar(master, colaboradorA, documentoId, pdf()).expect(201);
+      const enviado = await enviar(master, colaboradorA, pdf(), {
+        categoria: "outros",
+        nome: "Enviado pelo master",
+      }).expect(201);
+      expect(
+        (
+          await prisma.documentoColaborador.findUniqueOrThrow({
+            where: { id: enviado.body.id },
+          })
+        ).empresaId,
+      ).toBe(empresaA);
+      await remover(master, colaboradorA, enviado.body.id).expect(204);
+      const r = await listar(master, colaboradorA).expect(200);
+      expect(
+        r.body.find((d: { id: string }) => d.id === documentoId).versao,
+      ).toBe(2);
+      expect(
+        r.body.find((d: { id: string }) => d.id === enviado.body.id),
+      ).toBeUndefined();
+      expect(
+        await prisma.auditEvent.count({
+          where: { action: "master_escrita", actorRole: "master_tecnico" },
+        }),
+      ).toBe(escritasAntes + 3);
     });
   });
 

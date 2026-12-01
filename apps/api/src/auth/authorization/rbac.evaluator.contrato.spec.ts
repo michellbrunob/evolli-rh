@@ -6,7 +6,7 @@ import type { AuthorizationAction } from "./permission.types";
  * T215 — contrato do vínculo (nível, gestor direto, jornada, escala, salário,
  * conselho, dependentes, pensão e matrícula), na edição do colaborador:
  * - rh e dp: leem e editam, só na própria empresa;
- * - master_tecnico: só lê (sem empresa ativa, global; com ela, só nela);
+ * - master_tecnico: acesso total (T221), em qualquer empresa;
  * - demais papéis: negados — o salário é dado sensível.
  */
 const A = "empresa-a";
@@ -47,17 +47,14 @@ describe("RBAC — contrato do vínculo (T215)", () => {
   });
 
   describe("master_tecnico", () => {
-    it("lê: sem empresa ativa, global; com ela, só nela", () => {
-      expect(pode("master_tecnico", null, "read")).toBe(true);
-      expect(pode("master_tecnico", null, "read", A)).toBe(true);
-      expect(pode("master_tecnico", A, "read", A)).toBe(true);
-      expect(pode("master_tecnico", A, "read", B)).toBe(false);
-      expect(pode("master_tecnico", null, "read", null)).toBe(false);
-    });
-
-    it("nunca edita", () => {
-      expect(pode("master_tecnico", null, "alter")).toBe(false);
-      expect(pode("master_tecnico", A, "alter", A)).toBe(false);
+    it("master_tecnico: acesso total (T221)", () => {
+      for (const action of ["read", "alter", "create", "manage"] as const) {
+        expect(pode("master_tecnico", null, action)).toBe(true);
+        expect(pode("master_tecnico", null, action, A)).toBe(true);
+        expect(pode("master_tecnico", A, action, A)).toBe(true);
+        expect(pode("master_tecnico", A, action, B)).toBe(true);
+        expect(pode("master_tecnico", null, action, null)).toBe(true);
+      }
     });
   });
 

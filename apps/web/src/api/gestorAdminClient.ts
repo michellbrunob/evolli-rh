@@ -50,7 +50,11 @@ const ADMIN = `${BASE}/gestor/administracao`;
  * prenda: acrescentar papel aqui sem o servidor conceder produziria uma tela
  * que carrega e responde 403.
  */
-export const PAPEIS_COM_ADMINISTRACAO_DE_LIDERANCA: readonly string[] = ["rh"];
+export const PAPEIS_COM_ADMINISTRACAO_DE_LIDERANCA: readonly string[] = [
+  "rh",
+  // T221 — o master tem todos os poderes do RH.
+  "master_tecnico",
+];
 
 /** Papéis aceitos em `papel` pela `CriarAtribuicaoDto` do servidor. */
 export const PAPEIS_GESTOR_EQUIPE = ["principal", "substituto"] as const;

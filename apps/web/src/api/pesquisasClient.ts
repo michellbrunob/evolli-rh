@@ -657,3 +657,38 @@ export const pesquisasDoColaborador = async (colaboradorId: string) =>
       "GET",
     ),
   );
+
+/** T221 — R-09: quanto saiu de um convite ou lembrete por e-mail. */
+export interface ResultadoDoEnvioPorEmail {
+  readonly enfileirados: number;
+  readonly semEmail: number;
+  readonly bloqueados: number;
+}
+
+/** T221 — R-09: convite ou lembrete das pesquisas comuns por e-mail. */
+export const enviarConvitesDaPesquisa = (
+  pesquisaId: string,
+  tipo: "convite" | "lembrete",
+) =>
+  pedir<ResultadoDoEnvioPorEmail>(
+    `/pesquisas/${encodeURIComponent(pesquisaId)}/convites`,
+    "POST",
+    { tipo },
+  );
+
+/** T221 — R-07: "Enviar teste para mim" do onboarding. */
+export const enviarTesteDoOnboarding = (texto: {
+  readonly nome: string;
+  readonly assunto: string | null;
+  readonly titulo: string | null;
+  readonly mensagem: string | null;
+  /** T221 — no modelo "personalizado", as cores entram no e-mail. */
+  readonly modelo?: string;
+  readonly corPrincipal?: string | null;
+  readonly corFundo?: string | null;
+}) =>
+  pedir<{ situacao: string }>(
+    "/pesquisas/onboarding/teste-de-email",
+    "POST",
+    texto,
+  );

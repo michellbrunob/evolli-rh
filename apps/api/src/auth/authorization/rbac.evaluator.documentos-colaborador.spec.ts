@@ -5,8 +5,7 @@ import type { AuthorizationAction } from "./permission.types";
 /**
  * T213 — documentos do colaborador com arquivo (ADR 0021):
  * - rh e dp: lista, envio, troca/remoção e download, só na própria empresa;
- * - master_tecnico: só a lista e o estado, com empresa ativa; nunca o
- *   conteúdo nem escrita;
+ * - master_tecnico: acesso total (T221), em qualquer empresa;
  * - demais papéis: negados.
  */
 const A = "empresa-a";
@@ -64,33 +63,18 @@ describe("RBAC — documentos do colaborador (T213)", () => {
   });
 
   describe("master_tecnico", () => {
-    it("lê a lista só com empresa ativa, e só nela", () => {
-      expect(pode("master_tecnico", A, "documento_colaborador", "read")).toBe(
-        true,
-      );
-      expect(
-        pode("master_tecnico", A, "documento_colaborador", "read", A),
-      ).toBe(true);
-      expect(
-        pode("master_tecnico", A, "documento_colaborador", "read", B),
-      ).toBe(false);
-      expect(
-        pode("master_tecnico", null, "documento_colaborador", "read", A),
-      ).toBe(false);
-    });
-
-    it("nunca escreve nem baixa", () => {
-      for (const action of ["create", "alter"] as const) {
-        expect(pode("master_tecnico", A, "documento_colaborador", action)).toBe(
-          false,
-        );
+    it("master_tecnico: acesso total (T221)", () => {
+      for (const resource of [
+        "documento_colaborador",
+        "conteudo_documento_colaborador",
+      ] as const) {
+        for (const action of ["read", "create", "alter", "manage"] as const) {
+          expect(pode("master_tecnico", A, resource, action)).toBe(true);
+          expect(pode("master_tecnico", A, resource, action, A)).toBe(true);
+          expect(pode("master_tecnico", A, resource, action, B)).toBe(true);
+          expect(pode("master_tecnico", null, resource, action, A)).toBe(true);
+        }
       }
-      expect(
-        pode("master_tecnico", A, "conteudo_documento_colaborador", "read"),
-      ).toBe(false);
-      expect(
-        pode("master_tecnico", A, "conteudo_documento_colaborador", "read", A),
-      ).toBe(false);
     });
   });
 
@@ -128,12 +112,12 @@ describe("RBAC — tipos de documento próprios da empresa (T217)", () => {
     },
   );
 
-  it("master_tecnico: só lê, e só com empresa ativa", () => {
-    expect(pode("master_tecnico", A, T, "read", A)).toBe(true);
-    expect(pode("master_tecnico", null, T, "read", A)).toBe(false);
-    expect(pode("master_tecnico", A, T, "read", B)).toBe(false);
-    expect(pode("master_tecnico", A, T, "create", A)).toBe(false);
-    expect(pode("master_tecnico", A, T, "alter", A)).toBe(false);
+  it("master_tecnico: acesso total (T221)", () => {
+    for (const action of ["read", "create", "alter"] as const) {
+      expect(pode("master_tecnico", A, T, action, A)).toBe(true);
+      expect(pode("master_tecnico", null, T, action, A)).toBe(true);
+      expect(pode("master_tecnico", A, T, action, B)).toBe(true);
+    }
   });
 
   it("nenhuma ação além de ler, criar e alterar", () => {

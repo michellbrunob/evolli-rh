@@ -477,16 +477,19 @@ describe("detalhe consultivo", () => {
 
 describe("papéis", () => {
   it("T153.11 a lista de papéis espelha exatamente o RBAC", () => {
-    // `rbac.evaluator.ts`, ramo `gestor_equipe`: dois `case` — gestor e rh.
-    // Acrescentar um papel aqui sem o servidor conceder produz uma tela que
-    // carrega e leva 403.
-    expect([...PAPEIS_COM_CONSULTA_DE_EQUIPE].sort()).toEqual(["gestor", "rh"]);
+    // `rbac.evaluator.ts`, ramo `gestor_equipe`: gestor e rh, e o
+    // master_tecnico com acesso total (T221). Acrescentar um papel aqui sem o
+    // servidor conceder produz uma tela que carrega e leva 403.
+    expect([...PAPEIS_COM_CONSULTA_DE_EQUIPE].sort()).toEqual([
+      "gestor",
+      "master_tecnico",
+      "rh",
+    ]);
   });
 
   it.each([
     "dp",
     "colaborador",
-    "master_tecnico",
     "financeiro",
     "auditor",
     "dpo",
@@ -511,7 +514,7 @@ describe("papéis", () => {
     },
   );
 
-  it.each(["gestor", "rh"])(
+  it.each(["gestor", "rh", "master_tecnico"])(
     "T153.13 papel %s, concedido pelo contrato, vê a interface",
     async (papel) => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(ator(papel) as never);

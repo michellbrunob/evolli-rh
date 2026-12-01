@@ -432,28 +432,27 @@ describe("Módulo 1 — matriz de autorização (dados_pessoais_colaborador)", (
     expect(pode("rh", "manage", EMPRESA_A)).toBe(false);
   });
 
-  // T181 — a edição da ficha é só de RH e DP (decisão de 2026-10-23): o
-  // master_tecnico mantém a leitura e perde a edição.
-  it("master_tecnico sem empresa ativa lê em qualquer empresa e não edita", () => {
+  // T221 — o master_tecnico tem acesso total (decisão de 2026-11-30).
+  it("master_tecnico sem empresa ativa: acesso total (T221)", () => {
     expect(pode("master_tecnico", "read", null)).toBe(true);
-    expect(pode("master_tecnico", "alter", null)).toBe(false);
+    expect(pode("master_tecnico", "alter", null)).toBe(true);
     expect(pode("master_tecnico", "read", null, EMPRESA_A)).toBe(true);
-    expect(pode("master_tecnico", "alter", null, EMPRESA_B)).toBe(false);
+    expect(pode("master_tecnico", "alter", null, EMPRESA_B)).toBe(true);
   });
 
-  it("master_tecnico com empresa ativa lê só nela e não edita", () => {
+  it("master_tecnico com empresa ativa: acesso total (T221)", () => {
     expect(pode("master_tecnico", "read", EMPRESA_A)).toBe(true);
     expect(pode("master_tecnico", "read", EMPRESA_A, EMPRESA_A)).toBe(true);
-    expect(pode("master_tecnico", "alter", EMPRESA_A)).toBe(false);
-    expect(pode("master_tecnico", "alter", EMPRESA_A, EMPRESA_A)).toBe(false);
-    expect(pode("master_tecnico", "read", EMPRESA_A, EMPRESA_B)).toBe(false);
-    expect(pode("master_tecnico", "alter", EMPRESA_A, EMPRESA_B)).toBe(false);
+    expect(pode("master_tecnico", "alter", EMPRESA_A)).toBe(true);
+    expect(pode("master_tecnico", "alter", EMPRESA_A, EMPRESA_A)).toBe(true);
+    expect(pode("master_tecnico", "read", EMPRESA_A, EMPRESA_B)).toBe(true);
+    expect(pode("master_tecnico", "alter", EMPRESA_A, EMPRESA_B)).toBe(true);
   });
 
-  it("master_tecnico: alvo sem empresa resolvida é negado; create e manage não existem", () => {
-    expect(pode("master_tecnico", "read", null, null)).toBe(false);
-    expect(pode("master_tecnico", "create", null)).toBe(false);
-    expect(pode("master_tecnico", "manage", null)).toBe(false);
+  it("master_tecnico: acesso total (T221), inclusive sem empresa resolvida", () => {
+    expect(pode("master_tecnico", "read", null, null)).toBe(true);
+    expect(pode("master_tecnico", "create", null)).toBe(true);
+    expect(pode("master_tecnico", "manage", null)).toBe(true);
   });
 
   it.each([

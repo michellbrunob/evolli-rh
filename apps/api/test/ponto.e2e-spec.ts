@@ -1490,7 +1490,7 @@ describe("Jornada e Ponto Rastreavel (e2e)", () => {
     });
   });
 
-  describe("master_tecnico (T030) — leitura global de ponto, sem mutação", () => {
+  describe("master_tecnico (T030; acesso total, T221) — leitura global de ponto e ajuste", () => {
     // Reusa o `master` do setup (spec-level): mesmo perfil global standing.
     let eventoB: string;
 
@@ -1530,16 +1530,31 @@ describe("Jornada e Ponto Rastreavel (e2e)", () => {
       expect(resp.body.empresaId).toBe(empresaB);
     });
 
-    it("NÃO registra marcação (create negado)", async () => {
-      await post("/v1/pontos", master)
+    it("registra marcação na empresa do vínculo (acesso total, T221)", async () => {
+      const resp = await post("/v1/pontos", master)
         .send({ vinculoId: vinculoB, tipo: "saida", momento: SAIDA })
-        .expect(403);
+        .expect(201);
+      expect(resp.body.empresaId).toBe(empresaB);
     });
 
-    it("NÃO registra ajuste (create negado)", async () => {
-      await post(`/v1/pontos/${eventoB}/ajustes`, master)
-        .send({ motivoCodigo: "correcao_manual", anula: true })
-        .expect(403);
+    it("registra ajuste em qualquer empresa (acesso total, T221), na empresa REAL da marcação", async () => {
+      // T221 — o guard libera o master e o serviço aceita o ajuste: o
+      // registro fica na empresa da marcação, visível para o RH dela.
+      const ajuste = await post(`/v1/pontos/${eventoB}/ajustes`, master)
+        .send({ motivoCodigo: "registro_indevido", anula: true })
+        .expect(201);
+      expect(ajuste.body).toMatchObject({
+        motivoCodigo: "registro_indevido",
+        anula: true,
+      });
+      const detalhe = await get(`/v1/pontos/${eventoB}`, rhB).expect(200);
+      expect(detalhe.body.empresaId).toBe(empresaB);
+      const ajustesB = await get(`/v1/pontos/${eventoB}/ajustes`, rhB).expect(
+        200,
+      );
+      expect(JSON.stringify(ajustesB.body)).toContain(ajuste.body.id);
+      // Nada atravessa para outra empresa: o RH da empresa A não vê a marcação.
+      await get(`/v1/pontos/${eventoB}/ajustes`, rhA).expect(404);
     });
 
     it("a leitura global do Master é auditada (ponto.consultado)", async () => {
@@ -1742,14 +1757,22 @@ describe("Jornada e Ponto Rastreavel (e2e)", () => {
       ).expect(200);
       expect(lista.body.itens).toHaveLength(0);
 
-      // Continua só leitura.
-      await post("/v1/pontos", masterA)
+      // T221 — acesso total: registra na empresa ativa; a outra segue 404.
+      const marcada = await post("/v1/pontos", masterA)
         .send({
           vinculoId: vinculoA,
           tipo: "entrada",
           momento: "2026-08-04T08:00:00-03:00",
         })
-        .expect(403);
+        .expect(201);
+      expect(marcada.body.empresaId).toBe(empresaA);
+      await post("/v1/pontos", masterA)
+        .send({
+          vinculoId: vinculoB,
+          tipo: "entrada",
+          momento: "2026-08-04T08:00:00-03:00",
+        })
+        .expect(404);
     });
 
     it("cada leitura por vínculo grava ponto.consultado com o id do vínculo", async () => {

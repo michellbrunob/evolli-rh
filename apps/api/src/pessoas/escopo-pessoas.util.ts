@@ -37,8 +37,12 @@ export interface EscopoPessoas {
  * jamais degrade para "sem filtro".
  */
 export function resolverEscopoPessoas(actor: AccessUser): EscopoPessoas {
-  if (actor.role !== "rh" && actor.role !== "dp") {
-    // Inclui `admin_tecnico` e `master_tecnico`: nenhum muta pessoas.
+  if (
+    actor.role !== "rh" &&
+    actor.role !== "dp" &&
+    actor.role !== "master_tecnico"
+  ) {
+    // Inclui `admin_tecnico`: não muta pessoas. T221 — o `master_tecnico` (acesso total) também muta, sempre escopado.
     throw new ForbiddenException();
   }
 

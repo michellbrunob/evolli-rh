@@ -112,13 +112,14 @@ export class OnboardingService {
 
   private empresa(
     ctx: PessoasAuditContext,
-    uso: "leitura" | "escrita",
+    _uso: "leitura" | "escrita",
   ): string {
     const papel = ctx.actor.role;
     const ok =
       papel === "rh" ||
       papel === "dp" ||
-      (papel === "master_tecnico" && uso === "leitura");
+      // T221 — o master tem acesso total.
+      papel === "master_tecnico";
     if (!ok || ctx.actor.companyId === null) throw new ForbiddenException();
     return ctx.actor.companyId;
   }
@@ -170,7 +171,7 @@ export class OnboardingService {
       pessoasAtivas(db, p.empresaId),
       db.pesquisaEnvio.findMany({
         where: { pesquisaId: p.id },
-        select: { situacao: true, dataPrevista: true },
+        select: { situacao: true, dataPrevista: true, clicadoEm: true },
       }),
       feriadosLocais(db, p.empresaId, hoje, somarDias(hoje, 45)),
     ]);
@@ -584,7 +585,7 @@ export class OnboardingService {
     const visivel = respostas.length >= 3;
     const envios = await this.prisma.pesquisaEnvio.findMany({
       where: { pesquisaId: id },
-      select: { situacao: true },
+      select: { situacao: true, clicadoEm: true },
     });
     const grupos: Partial<Record<CampoGrupo, { id: string; nome: string }[]>> =
       {};

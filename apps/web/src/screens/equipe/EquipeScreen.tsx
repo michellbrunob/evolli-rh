@@ -88,6 +88,8 @@ export const EQUIPE_TITULO_ID = "equipe-titulo";
 export const PAPEIS_COM_CONSULTA_DE_EQUIPE: readonly string[] = [
   "gestor",
   "rh",
+  // T221 — o master tem todos os poderes do RH.
+  "master_tecnico",
 ];
 
 type StatusCarregamento = "carregando" | "erro" | "pronto";

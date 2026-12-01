@@ -10,12 +10,14 @@ import {
 import {
   VERIFICADOR_DE_ARQUIVOS,
   escolherVerificadorDeArquivos,
+  VerificadorComConfiguracaoDaTela,
 } from "../pessoas/documentos-colaborador/verificador-de-arquivos";
 import {
   PdiModelosController,
   PdisController,
   PdisDoColaboradorController,
 } from "./pdi.controller";
+import { PdiLembreteService } from "./pdi-lembrete.service";
 import { PdiService } from "./pdi.service";
 import { PdiAcessoService } from "./pdi-acesso.service";
 import { PdiAnexosService } from "./pdi-anexos.service";
@@ -36,6 +38,8 @@ import { PdiModelosService } from "./pdi-modelos.service";
   ],
   providers: [
     PdiService,
+    // T221 — lembrete do PDI por e-mail.
+    PdiLembreteService,
     PdiAcessoService,
     PdiAnexosService,
     PdiModelosService,
@@ -46,7 +50,9 @@ import { PdiModelosService } from "./pdi-modelos.service";
     },
     {
       provide: VERIFICADOR_DE_ARQUIVOS,
-      useFactory: () => escolherVerificadorDeArquivos(),
+      // T221 — a configuração da Administração do Sistema vale sobre o ambiente.
+      useFactory: () =>
+        new VerificadorComConfiguracaoDaTela(escolherVerificadorDeArquivos()),
     },
   ],
 })

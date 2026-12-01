@@ -27,9 +27,9 @@ export interface EscopoHorarios {
 }
 
 export function resolverEscopoHorarios(actor: AccessUser): EscopoHorarios {
-  if (actor.role !== "rh") {
-    // Inclui `dp`, `gestor`, `colaborador`, `admin_tecnico` e `master_tecnico`:
-    // nenhum cria, altera, desativa ou vincula horário.
+  if (actor.role !== "rh" && actor.role !== "master_tecnico") {
+    // Inclui `dp`, `gestor`, `colaborador` e `admin_tecnico`: nenhum cria,
+    // altera, desativa ou vincula horário. T221 — o `master_tecnico` (acesso total) também muta, sempre escopado.
     throw new ForbiddenException();
   }
   if (actor.companyId === null) {

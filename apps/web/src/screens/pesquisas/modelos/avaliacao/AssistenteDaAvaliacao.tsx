@@ -7,8 +7,8 @@
  * O rascunho é gravado assim que o assistente abre (a rota passa a
  * `<id>/rascunho`) e a cada etapa, com os times e a configuração; ao
  * reabrir, o assistente volta com tudo e na etapa em que a pessoa parou. Ao
- * concluir, a avaliação grava o prazo e é publicada. O Evolli ainda não
- * envia e-mail: os convites ficam "aguardando e-mail" e o RH manda o link.
+ * concluir, a avaliação grava o prazo e é publicada. T221 — os convites e
+ * os lembretes saem pela fila de e-mail.
  */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { PesquisaDetalhe } from "../../../../api/pesquisasClient";
@@ -489,7 +489,7 @@ export function AssistenteDaAvaliacao({
           </h2>
           <p className="pesquisas__suave">
             {envio === "email"
-              ? `O envio por e-mail ainda não está ligado no Evolli: os convites ficam aguardando e-mail. Envie o link aos gestores pelo canal que preferir.${gerada.lembretes ? ` ${plural(gerada.lembretes, "lembrete fica agendado", "lembretes ficam agendados")} para quando o e-mail entrar.` : ""}`
+              ? `Os convites saem por e-mail aos gestores com e-mail no cadastro; para os demais, envie o link.${gerada.lembretes ? ` ${plural(gerada.lembretes, "lembrete fica agendado", "lembretes ficam agendados")}.` : ""}`
               : "Envie o link aos gestores pelo canal que preferir."}
           </p>
           {gerada.pesquisa.link ? (
@@ -1387,8 +1387,8 @@ function EtapaPrazo(p: {
                 : `${c.gestoresComEmail} de ${plural(c.gestores, "gestor tem", "gestores têm")} e-mail no cadastro. Para quem não tem, envie o link.`}
             </p>
             <p className="avaliacao__aviso avaliacao__aviso--info" role="note">
-              O envio por e-mail entra na próxima etapa do Evolli. Até lá, os
-              convites ficam aguardando e-mail e você envia o link.
+              Os convites e os lembretes saem por e-mail. Sem o e-mail
+              configurado no Evolli, eles ficam aguardando e saem depois.
             </p>
             <PreviaDoEmailDoGestor
               e180={p.e180}
@@ -1462,8 +1462,8 @@ function EtapaPrazo(p: {
             <dd>
               {p.envio === "email"
                 ? p.e180
-                  ? "E-mail para gestores e pessoas ao criar (aguardando e-mail)"
-                  : "E-mail para cada gestor ao criar (aguardando e-mail)"
+                  ? "E-mail para gestores e pessoas ao criar"
+                  : "E-mail para cada gestor ao criar"
                 : "Só o link"}
             </dd>
           </div>

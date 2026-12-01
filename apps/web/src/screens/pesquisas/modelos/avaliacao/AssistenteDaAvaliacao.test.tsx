@@ -259,7 +259,9 @@ describe("T216 — assistente da Avaliação 90°", () => {
       times: [{ gestorId: "g1", avaliadoIds: ["p1", "p2"] }],
     });
     expect(
-      await screen.findByText(/os convites ficam aguardando e-mail/),
+      await screen.findByText(
+        /Os convites saem por e-mail aos gestores com e-mail no cadastro/,
+      ),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Copiar link" }),

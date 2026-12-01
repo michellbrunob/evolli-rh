@@ -59,14 +59,16 @@ describe("T216 — RBAC das pesquisas", () => {
     },
   );
 
-  it("master técnico só lê a pesquisa (com empresa ativa) e nunca as respostas individuais", () => {
-    expect(pode("pesquisa", "master_tecnico", "read")).toBe(true);
-    expect(pode("pesquisa", "master_tecnico", "read", undefined, null)).toBe(
-      false,
-    );
-    expect(pode("pesquisa", "master_tecnico", "create")).toBe(false);
-    expect(pode("pesquisa", "master_tecnico", "alter")).toBe(false);
-    expect(pode("resposta_pesquisa", "master_tecnico", "read")).toBe(false);
+  it("master_tecnico: acesso total (T221)", () => {
+    for (const recurso of ["pesquisa", "resposta_pesquisa"] as const) {
+      for (const acao of ["read", "create", "alter", "manage"] as const) {
+        expect(pode(recurso, "master_tecnico", acao)).toBe(true);
+        expect(pode(recurso, "master_tecnico", acao, EMPRESA_B)).toBe(true);
+        expect(pode(recurso, "master_tecnico", acao, undefined, null)).toBe(
+          true,
+        );
+      }
+    }
   });
 
   it.each([

@@ -365,7 +365,8 @@ describe("T178 — Gestão de Pessoas › Colaboradores na barra lateral", () =>
     },
   );
 
-  it.each(["rh", "dp"])(
+  // T221 — o master_tecnico tem os poderes do RH e do DP.
+  it.each(["rh", "dp", "master_tecnico"])(
     "%s abre a Nova admissão pela listagem: URL própria, h1 no <main> e Colaboradores marcado",
     async (papel) => {
       render(<App papelDoAtor={papel} />);
@@ -387,24 +388,6 @@ describe("T178 — Gestão de Pessoas › Colaboradores na barra lateral", () =>
       ).not.toBeInTheDocument();
     },
   );
-
-  it("master_tecnico vê Colaboradores, mas sem 'Nova admissão' em lugar nenhum", async () => {
-    render(<App papelDoAtor="master_tecnico" />);
-    await screen.findByRole("heading", { level: 1, name: "Colaboradores" });
-    await screen.findByRole("heading", {
-      // T199 (D-6) — master_tecnico sem empresa ativa: escopo global.
-      name: "Nenhum colaborador ativo no seu escopo",
-    });
-    expect(
-      screen.queryByRole("button", { name: "Nova admissão" }),
-    ).not.toBeInTheDocument();
-    // T194 — nem o botão novo, nem o painel.
-    expect(
-      screen.queryByRole("button", { name: "Novo colaborador" }),
-    ).not.toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(itemNovaAdmissaoNaBarra()).toBeNull();
-  });
 });
 
 describe("T178 — trilha de navegação", () => {
@@ -630,37 +613,34 @@ describe("T178 — rota própria da listagem (#/pessoas/colaboradores)", () => {
 });
 
 describe("T176/T178 — Nova admissão: rota, voltar e cancelar", () => {
-  it("master_tecnico com a URL da Nova admissão cai na listagem, com a URL dela", async () => {
+  it("rota que o papel não abre não sequestra a escolha do Hub", async () => {
     window.history.replaceState(null, "", `/${ROTA}`);
-    render(<App papelDoAtor="master_tecnico" />);
-    expect(
-      await screen.findByRole("heading", { level: 1, name: "Colaboradores" }),
-    ).toBeInTheDocument();
+    render(<App papelDoAtor="colaborador" destinoInicial="relatorios" />);
+    await esperarTelaAtual(TITULO_FORA_DO_MENU.relatorios!);
+    expect(window.location.hash).toBe(rotaDoDestino("relatorios") ?? "");
     expect(
       screen.queryByRole("heading", { level: 1, name: "Novo colaborador" }),
     ).not.toBeInTheDocument();
-    expect(window.location.hash).toBe(ROTA_COLABORADORES);
   });
 
-  it("rota que o papel não abre não sequestra a escolha do Hub", async () => {
-    window.history.replaceState(null, "", `/${ROTA}`);
-    render(<App papelDoAtor="master_tecnico" destinoInicial="ponto" />);
-    await esperarTelaAtual(TITULO_FORA_DO_MENU.ponto!);
-    // T211 — o Ponto tem URL própria: é ela que fica.
-    expect(window.location.hash).toBe(rotaDoDestino("ponto"));
-  });
-
-  it("a URL da Nova admissão abre a página direto para rh", async () => {
-    window.history.replaceState(null, "", `/${ROTA}`);
-    render(<App papelDoAtor="rh" />);
-    expect(
-      await screen.findByRole("heading", {
-        level: 1,
-        name: "Novo colaborador",
-      }),
-    ).toBeInTheDocument();
-    expect(itemColaboradoresNaBarra()).toHaveAttribute("aria-current", "page");
-  });
+  // T221 — o master_tecnico tem os poderes do RH e do DP.
+  it.each(["rh", "master_tecnico"])(
+    "a URL da Nova admissão abre a página direto para %s",
+    async (papel) => {
+      window.history.replaceState(null, "", `/${ROTA}`);
+      render(<App papelDoAtor={papel} />);
+      expect(
+        await screen.findByRole("heading", {
+          level: 1,
+          name: "Novo colaborador",
+        }),
+      ).toBeInTheDocument();
+      expect(itemColaboradoresNaBarra()).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    },
+  );
 
   it("'Colaboradores' na barra, a partir da Nova admissão, volta à listagem e à rota dela", async () => {
     render(<App papelDoAtor="rh" />);
@@ -713,7 +693,8 @@ describe("T176/T178 — Nova admissão: rota, voltar e cancelar", () => {
 });
 
 describe("T209 — assistente da Nova admissão no App (permissões e voltar)", () => {
-  it.each(["rh", "dp"])(
+  // T221 — o master_tecnico tem os poderes do RH e do DP.
+  it.each(["rh", "dp", "master_tecnico"])(
     "%s vê o assistente: cabeçalho com voltar, etapas, rodapé com progresso e ações",
     async (papel) => {
       render(<App papelDoAtor={papel} />);
@@ -747,10 +728,10 @@ describe("T209 — assistente da Nova admissão no App (permissões e voltar)", 
     expect(window.location.hash).toBe(ROTA_COLABORADORES);
   });
 
-  it("master_tecnico pela URL não vê o assistente", async () => {
+  it("gestor pela URL não vê o assistente", async () => {
     window.location.hash = ROTA;
-    render(<App papelDoAtor="master_tecnico" />);
-    await screen.findByRole("heading", { level: 1, name: "Colaboradores" });
+    render(<App papelDoAtor="gestor" />);
+    await esperarTelaAtual(/^Minha equipe/);
     expect(
       screen.queryByRole("button", { name: "Voltar para Colaboradores" }),
     ).not.toBeInTheDocument();
@@ -761,7 +742,6 @@ describe("T209 — assistente da Nova admissão no App (permissões e voltar)", 
 describe("T176 — rota recusada para quem não admite", () => {
   /** Quem não recebe `colaborador`/`create` no servidor, e a tela em que aterrissa. */
   const SEM_ACESSO = [
-    ["master_tecnico", /^Colaboradores Consulta/, ROTA_COLABORADORES],
     ["gestor", /^Minha equipe/, ""],
     ["colaborador", TITULO_FORA_DO_MENU.inicio!, ""],
   ] as const;
@@ -787,7 +767,6 @@ describe("T176 — rota recusada para quem não admite", () => {
   );
 
   it.each([
-    ["master_tecnico", "ponto", TITULO_FORA_DO_MENU.ponto!],
     ["gestor", "equipe", /^Minha equipe/],
     ["colaborador", "relatorios", TITULO_FORA_DO_MENU.relatorios!],
   ] as const)(
@@ -810,21 +789,25 @@ describe("T176 — rota recusada para quem não admite", () => {
     },
   );
 
-  it("rh digitando a rota com o painel aberto vai à página", async () => {
-    render(<App papelDoAtor="rh" destinoInicial="ponto" />);
-    await esperarTelaAtual(TITULO_FORA_DO_MENU.ponto!);
-    act(() => {
-      window.history.pushState(null, "", `/${ROTA}`);
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    });
-    expect(
-      await screen.findByRole("heading", {
-        level: 1,
-        name: "Novo colaborador",
-      }),
-    ).toBeInTheDocument();
-    expect(window.location.hash).toBe(ROTA);
-  });
+  // T221 — o master_tecnico tem os poderes do RH e do DP.
+  it.each(["rh", "master_tecnico"])(
+    "%s digitando a rota com o painel aberto vai à página",
+    async (papel) => {
+      render(<App papelDoAtor={papel} destinoInicial="ponto" />);
+      await esperarTelaAtual(TITULO_FORA_DO_MENU.ponto!);
+      act(() => {
+        window.history.pushState(null, "", `/${ROTA}`);
+        window.dispatchEvent(new HashChangeEvent("hashchange"));
+      });
+      expect(
+        await screen.findByRole("heading", {
+          level: 1,
+          name: "Novo colaborador",
+        }),
+      ).toBeInTheDocument();
+      expect(window.location.hash).toBe(ROTA);
+    },
+  );
 });
 
 describe("T176/T178 — da página à listagem e à ficha do admitido", () => {
