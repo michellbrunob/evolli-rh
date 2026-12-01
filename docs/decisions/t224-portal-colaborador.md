@@ -1,6 +1,6 @@
 # T224 — Portal do colaborador
 
-**Data:** 01/12/2026 · **Estado:** em andamento (branch `codex/t224-portal`).
+**Data:** 01/12/2026 · **Estado:** implementada (branch `codex/t224-portal`).
 
 ## Objetivo
 
@@ -23,7 +23,69 @@ Dar ao colaborador acesso individual às próprias informações e ao autoatendi
 - **D8** — "Alterar senha" no menu da conta; guarda global de edição em "Editar meus dados".
 - **D9** — Celular: barra inferior com atalhos e folha "Mais".
 
-## Requisitos
+## Requisitos implementados
 
-Mapeamento funcional completo (141 itens, agrupados por tela) mantido fora do Git durante a implementação; os
-requisitos implementados e as limitações são registrados nesta seção ao final da entrega.
+Mapeamento funcional (141 itens) mantido fora do Git; abaixo, o que a entrega cobre, com textos próprios e a
+marca Evolli.
+
+### Segurança (D4)
+
+- Toda rota do colaborador (`/v1/portal/eu/*`) passa pelo `PortalGuard`: conta `colaborador` → ligação vigente
+  conta ↔ pessoa (DP-23) na empresa da conta → vínculo ativo. Nenhuma rota aceita id de pessoa ou empresa do
+  navegador; registro de outra pessoa responde 404 (provado no e2e: documento, ausência, alteração, pesquisa e 1:1).
+- RH, DP e gestor não entram no Portal (403); a conta do Portal não entra nas rotas do RH (403).
+- Novos recursos RBAC `portal_convite` e `portal_alteracao_dados`: `rh` e `dp` com empresa ativa; `master_tecnico`
+  pelo acesso total.
+- Trilha (`portal.*`) só com ids; nunca e-mail, CPF, token, senha ou valor alterado.
+
+### Convite e ativação (D1, D2, D3)
+
+- Login em tela única (RH e colaborador); o colaborador vai ao Portal. Link "Primeiro acesso" no login.
+- Convite individual pela ficha (com "aproveitar e convidar mais N") e em lote pela página Portal do colaborador do
+  RH; prévia do e-mail; reenvio revoga o link anterior; revogação.
+- Token: 256 bits, só o hash SHA-256 gravado, uso único, 7 dias; no máximo um convite aberto por pessoa (índice
+  parcial). E-mail pela fila da T221 (categoria convite), com modelo próprio do Evolli.
+- Ativação em 2 etapas: CPF (5 erros revogam o link) e criação do acesso (e-mail para avisos, celular, senha com
+  medidor e regras ao vivo, confirmação, aceite de termos e privacidade). Contatos alterados na ativação viram
+  pedido ao RH. Sessão nasce na ativação.
+- Senha do Portal: 8 a 256 caracteres, letra e número, nunca senha comum; Argon2id. "Esqueci minha senha" segue a
+  regra do Portal para a conta `colaborador` e a de sempre (15+) para as demais.
+- "Primeiro acesso": resposta sempre neutra; reenvia o link só a quem o RH já convidou e ainda não ativou.
+
+### Portal (D5, D7, D8, D9)
+
+- Início (pendências e aniversariantes), calendário (feriados nacionais fixos e locais da escala, aniversários,
+  próprias ausências), minha escala (dias publicados e padrão) e ponto do mês (só leitura).
+- Meus dados (pessoais, endereço, contatos, emergência, contrato, salários, dependentes) e "Editar meus dados"
+  com lista fechada de campos, uma pendente por vez, guarda global de edição (T200); o RH aprova (grava pelos
+  serviços do cadastro, com trilha) ou recusa com motivo.
+- Documentos: lista, download dos próprios, anexo pela pessoa entra aguardando a revisão do RH (T217).
+- Holerite: estado vazio (não há fonte de holerites no Evolli).
+- Benefícios do mês e detalhe mês a mês (12 meses).
+- Férias e ausências: saldo, pedidos, simulação e pedido validados na tela e no servidor (tipos do Portal, datas,
+  regras da CLT e da política de férias); cancelamento só do próprio pedido pendente.
+- Pesquisas: abertas e respondidas; responder sem repetir CPF (passe da sessão, 2 h, uso único).
+- Meu desenvolvimento: PDI e 1:1 só leitura, sem nota privada e sem IA.
+- Solicitações: pedidos de ausência, alterações de dados e solicitações da Central ligadas ao vínculo.
+- "Alterar senha" no menu da conta (encerra as outras sessões).
+- Celular: barra inferior (Início, Benefícios, Pesquisas, Holerite, Mais) e folha "Mais".
+
+### Banco
+
+- Migration aditiva `20261204100000_portal_colaborador`: `portal_convite` e `portal_alteracao_dados`, valores
+  novos de `AuditAction`, índices parciais e `REVOKE DELETE` das duas tabelas.
+
+## Limitações
+
+- Mural de comunicados, eventos, enquetes e curtidas ficam para a fatia 2 (D6).
+- Holerite sem fonte: a tela mostra o estado vazio.
+- Uma conta por pessoa: quem já acessa o sistema por outra conta (ex.: gestor) ou cujo e-mail já é login de outra
+  conta não recebe convite; troca entre várias empresas do mesmo colaborador não existe.
+- Feriados móveis (Carnaval, Sexta-feira Santa, Corpus Christi) não aparecem, como no resto do sistema.
+- Foto, formação acadêmica, dados bancários e inclusão de dependentes não são editáveis pelo Portal (só o RH).
+- Busca de CEP não é usada no Portal (a rota é do RH); o endereço é digitado.
+- Sem avisos por e-mail ao RH sobre pedidos novos e à pessoa sobre a decisão; o RH vê as pendências nas telas.
+- Criação de solicitações da Central pelo Portal não entrou; os pedidos são feitos em Férias e ausências e em
+  Editar meus dados.
+- Pesquisa anônima continua listada como aberta depois de respondida (por desenho, nada liga a pessoa à resposta).
+- Desligado (sem vínculo ativo) perde o acesso ao Portal.
