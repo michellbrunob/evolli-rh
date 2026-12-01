@@ -36,6 +36,8 @@ import {
   Devices,
   Edit2,
   TextBold,
+  TextalignJustifyleft,
+  Task,
   TextItalic,
   TextUnderline,
   Element3,
@@ -277,6 +279,9 @@ export const IconeLink = decorativo(Link1, "Linear");
 export const IconeNegrito = decorativo(TextBold, "Linear");
 export const IconeItalico = decorativo(TextItalic, "Linear");
 export const IconeSublinhado = decorativo(TextUnderline, "Linear");
+/** T222 — listas no texto rico da 1:1 (marcadores e numerada). */
+export const IconeListaMarcadores = decorativo(TextalignJustifyleft, "Linear");
+export const IconeListaNumerada = decorativo(Task, "Linear");
 /** T216 — confirmar uma edição na própria linha. */
 export const IconeVisto = decorativo(TickSquare, "Linear");
 export const IconeMais = decorativo(Add, "Linear");

@@ -427,7 +427,7 @@ export interface PesquisaDaFicha {
   respostaId?: string;
 }
 
-type Metodo = "GET" | "POST" | "PUT" | "DELETE";
+type Metodo = "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
 
 /**
  * Um pedido à API. Escrita com 403 `csrf_invalido` (outra aba renovou o

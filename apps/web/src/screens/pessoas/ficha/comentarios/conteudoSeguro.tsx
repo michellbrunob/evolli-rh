@@ -10,7 +10,7 @@
  */
 import { Fragment, type ReactNode } from "react";
 
-type TagSegura = "p" | "br" | "strong" | "em" | "u" | "a";
+type TagSegura = "p" | "br" | "strong" | "em" | "u" | "a" | "ul" | "ol" | "li";
 
 const CANONICA: Readonly<Record<string, TagSegura>> = {
   P: "p",
@@ -22,6 +22,14 @@ const CANONICA: Readonly<Record<string, TagSegura>> = {
   EM: "em",
   U: "u",
   A: "a",
+};
+
+/** T222 — o texto rico da 1:1 aceita listas; o comentário da ficha, não. */
+const COM_LISTAS: Readonly<Record<string, TagSegura>> = {
+  ...CANONICA,
+  UL: "ul",
+  OL: "ol",
+  LI: "li",
 };
 
 const DESCARTAR = new Set([
@@ -57,15 +65,19 @@ function analisar(html: string): Node {
   return doc.body;
 }
 
-function paraReact(no: Node, chave: string): ReactNode {
+function paraReact(
+  no: Node,
+  chave: string,
+  tags: Readonly<Record<string, TagSegura>> = CANONICA,
+): ReactNode {
   if (no.nodeType === Node.TEXT_NODE) return no.textContent;
   if (no.nodeType !== Node.ELEMENT_NODE) return null;
   const el = no as Element;
   if (DESCARTAR.has(el.tagName.toUpperCase())) return null;
   const filhos = Array.from(el.childNodes).map((f, i) =>
-    paraReact(f, `${chave}.${i}`),
+    paraReact(f, `${chave}.${i}`, tags),
   );
-  const tag = CANONICA[el.tagName.toUpperCase()];
+  const tag = tags[el.tagName.toUpperCase()];
   if (!tag) return <Fragment key={chave}>{filhos}</Fragment>;
   if (tag === "br") return <br key={chave} />;
   if (tag === "a") {
@@ -84,19 +96,29 @@ function paraReact(no: Node, chave: string): ReactNode {
 export function ConteudoDoComentario({
   html,
   className,
+  listas = false,
 }: {
   readonly html: string;
   readonly className?: string;
+  /** T222 — aceita listas (texto rico da 1:1). */
+  readonly listas?: boolean;
 }) {
   const corpo = analisar(html);
   return (
     <div className={className}>
-      {Array.from(corpo.childNodes).map((f, i) => paraReact(f, String(i)))}
+      {Array.from(corpo.childNodes).map((f, i) =>
+        paraReact(f, String(i), listas ? COM_LISTAS : CANONICA),
+      )}
     </div>
   );
 }
 
-function copiarSeguro(origem: Node, destino: Node, doc: Document): void {
+function copiarSeguro(
+  origem: Node,
+  destino: Node,
+  doc: Document,
+  tags: Readonly<Record<string, TagSegura>> = CANONICA,
+): void {
   for (const no of Array.from(origem.childNodes)) {
     if (no.nodeType === Node.TEXT_NODE) {
       destino.appendChild(doc.createTextNode(no.textContent ?? ""));
@@ -105,9 +127,9 @@ function copiarSeguro(origem: Node, destino: Node, doc: Document): void {
     if (no.nodeType !== Node.ELEMENT_NODE) continue;
     const el = no as Element;
     if (DESCARTAR.has(el.tagName.toUpperCase())) continue;
-    const tag = CANONICA[el.tagName.toUpperCase()];
+    const tag = tags[el.tagName.toUpperCase()];
     if (!tag) {
-      copiarSeguro(el, destino, doc);
+      copiarSeguro(el, destino, doc, tags);
       continue;
     }
     if (tag === "br") {
@@ -118,7 +140,7 @@ function copiarSeguro(origem: Node, destino: Node, doc: Document): void {
     if (tag === "a") {
       const href = enderecoDeLinkSeguro(el.getAttribute("href"));
       if (!href) {
-        copiarSeguro(el, destino, doc);
+        copiarSeguro(el, destino, doc, tags);
         continue;
       }
       novo = doc.createElement("a");
@@ -128,15 +150,24 @@ function copiarSeguro(origem: Node, destino: Node, doc: Document): void {
     } else {
       novo = doc.createElement(tag);
     }
-    copiarSeguro(el, novo, doc);
+    copiarSeguro(el, novo, doc, tags);
     destino.appendChild(novo);
   }
 }
 
 /** Põe o conteúdo no editor da edição, nó a nó (nunca `innerHTML`). */
-export function preencherEditor(editor: HTMLElement, html: string): void {
+export function preencherEditor(
+  editor: HTMLElement,
+  html: string,
+  listas = false,
+): void {
   editor.replaceChildren();
-  copiarSeguro(analisar(html), editor, editor.ownerDocument);
+  copiarSeguro(
+    analisar(html),
+    editor,
+    editor.ownerDocument,
+    listas ? COM_LISTAS : CANONICA,
+  );
 }
 
 /** O texto que a pessoa vê no editor (para vazio e contador). */

@@ -63,6 +63,7 @@ import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
 import { PaginacaoSimples } from "../pessoas/PaginacaoSimples";
 import { useAvisar } from "../pesquisas/avisos";
 import { ItemDoMenu } from "./pdi/componentesDoPdi";
+import { AbasDoDesenvolvimento } from "./AbasDoDesenvolvimento";
 import { JanelaDeCancelar, JanelaDePausar } from "./pdi/JanelasDoPdi";
 import { iniciais } from "./pdi/regrasDoPdi";
 import { NOME_DO_EXCEL_DA_LISTA, planilhaDosPdis } from "./exportarListaDePdis";
@@ -422,7 +423,8 @@ export function ListaDePdis({
             Desenvolvimento
           </h1>
           <p className="desenvolvimento__subtitulo">
-            Planos de desenvolvimento individual (PDI) das pessoas da empresa.
+            Planos de desenvolvimento individual (PDI) e conversas 1:1 das
+            pessoas da empresa.
           </p>
         </div>
         <div className="desenvolvimento__acoes-topo">
@@ -442,6 +444,8 @@ export function ListaDePdis({
           {podeCriar ? <BotaoNovoPdi onNavegar={onNavegar} /> : null}
         </div>
       </header>
+
+      <AbasDoDesenvolvimento atual="pdi" onNavegar={onNavegar} />
 
       {falhou === "sem-empresa" ? (
         <p className="desenvolvimento__nota" role="status">

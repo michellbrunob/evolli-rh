@@ -18,6 +18,13 @@
  * depois de um concluído (o rascunho só nasce ao avançar a etapa 1).
  *   #/desenvolvimento/pdis/<id>/rascunho            assistente com o rascunho
  *   #/desenvolvimento/pdis/<id>                     página do PDI
+ *
+ * T222 — Reuniões 1:1:
+ *   #/desenvolvimento/1a1                           aba Reuniões 1:1
+ *   #/desenvolvimento/1a1/nova[?colaborador]        registrar 1:1
+ *   #/desenvolvimento/1a1/lembrete                  lembrar gestores
+ *   #/desenvolvimento/1a1/pessoas/<id>              histórico da pessoa
+ *   #/desenvolvimento/1a1/<id>                      página da 1:1
  */
 
 export type OrigemDosModelos = "sistema" | "empresa";
@@ -49,7 +56,13 @@ export type RotaDeDesenvolvimento =
       readonly copiaDeId?: string;
     }
   | { readonly tela: "rascunho"; readonly id: string }
-  | { readonly tela: "pdi"; readonly id: string };
+  | { readonly tela: "pdi"; readonly id: string }
+  // T222 — Reuniões 1:1.
+  | { readonly tela: "reunioes" }
+  | { readonly tela: "novaReuniao"; readonly colaboradorId?: string }
+  | { readonly tela: "lembrete1a1" }
+  | { readonly tela: "historico1a1"; readonly colaboradorId: string }
+  | { readonly tela: "reuniao"; readonly id: string };
 
 export const ROTA_DA_LISTA_DE_PDIS: RotaDeDesenvolvimento = { tela: "lista" };
 
@@ -97,6 +110,19 @@ export function rotaDeDesenvolvimentoDoFragmento(
         : { tela: "modelo", id: p[1]!, ...comPessoa };
     if (p.length === 3 && p[2] === "editar" && p[1] !== "novo")
       return { tela: "editarModelo", id: p[1]! };
+    return null;
+  }
+  if (p[0] === "1a1") {
+    if (p.length === 1) return { tela: "reunioes" };
+    if (p.length === 2 && p[1] === "nova") {
+      const c = query.get("colaborador");
+      return { tela: "novaReuniao", ...(c ? { colaboradorId: c } : {}) };
+    }
+    if (p.length === 2 && p[1] === "lembrete") return { tela: "lembrete1a1" };
+    if (p.length === 2 && p[1] !== "pessoas")
+      return { tela: "reuniao", id: p[1]! };
+    if (p.length === 3 && p[1] === "pessoas")
+      return { tela: "historico1a1", colaboradorId: p[2]! };
     return null;
   }
   if (p[0] === "pdis") {
@@ -163,5 +189,17 @@ export function fragmentoDaRotaDeDesenvolvimento(
       return `${PREFIXO}/pdis/${enc(rota.id)}/rascunho`;
     case "pdi":
       return `${PREFIXO}/pdis/${enc(rota.id)}`;
+    case "reunioes":
+      return `${PREFIXO}/1a1`;
+    case "novaReuniao":
+      return `${PREFIXO}/1a1/nova${
+        rota.colaboradorId ? `?colaborador=${enc(rota.colaboradorId)}` : ""
+      }`;
+    case "lembrete1a1":
+      return `${PREFIXO}/1a1/lembrete`;
+    case "historico1a1":
+      return `${PREFIXO}/1a1/pessoas/${enc(rota.colaboradorId)}`;
+    case "reuniao":
+      return `${PREFIXO}/1a1/${enc(rota.id)}`;
   }
 }

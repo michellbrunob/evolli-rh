@@ -1,0 +1,181 @@
+/*
+ * T222 — Reuniões 1:1: só o arranjo que as classes do módulo não cobrem
+ * (seletor de pessoa, linha do entregável novo, prévia do e-mail). Cores,
+ * espaços e raios pelos tokens.
+ */
+.reunioes__lista-simples {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reunioes__marcavel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--touch-target);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.reunioes__entregavel-novo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: var(--space-sm);
+  padding-bottom: var(--space-sm);
+  border-bottom: var(--divisor);
+}
+
+/* O título ocupa a linha toda; responsável, prazo e remover embaixo; a
+   marcação "levar para a próxima" fecha a linha. */
+.reunioes__entregavel-novo > :first-child,
+.reunioes__entregavel-novo > .reunioes__marcavel {
+  grid-column: 1 / -1;
+}
+
+.reunioes__seletor {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.reunioes__lista-pessoas {
+  display: grid;
+  max-height: 22rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: var(--borda-espessura) solid var(--divisor-cor);
+  border-radius: var(--radius-md);
+  list-style: none;
+}
+
+.reunioes__lista-pessoas li + li {
+  border-top: var(--divisor);
+}
+
+.reunioes__pessoa,
+.reunioes__escolhida {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-xs) var(--space-sm);
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+}
+
+.reunioes__pessoa {
+  cursor: pointer;
+}
+
+.reunioes__pessoa:hover {
+  background: var(--estado-selecao-superficie);
+}
+
+.reunioes__escolhida {
+  border: var(--borda-espessura) solid var(--divisor-cor);
+  border-radius: var(--radius-md);
+}
+
+.reunioes__cabeca {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.reunioes__dados {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-lg);
+  margin: 0;
+  color: var(--color-ink-subtle);
+  font-size: var(--text-caption);
+}
+
+.reunioes__cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-sm);
+}
+
+.reunioes__linha-do-tempo {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reunioes__entregavel {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-sm) 0;
+  border-top: var(--divisor);
+}
+
+.reunioes__entregavel-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.reunioes__vencido {
+  color: var(--status-danger-ink);
+  font-weight: var(--weight-medium);
+}
+
+.reunioes__previa {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.reunioes__previa-quadro {
+  width: 100%;
+  height: 28rem;
+  border: var(--borda-espessura) solid var(--divisor-cor);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+}
+
+.reunioes__previa-quadro[data-celular] {
+  max-width: 375px;
+}
+
+@media (max-width: 47.99rem) {
+  .reunioes__entregavel-novo {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+  }
+}
+
+/* A tabela de 1:1 a 375 px: uma coluna, cada dado com o rótulo antes e as
+   ações no fim do cartão (a primeira coluna é a pessoa, não a seleção). */
+@media (max-width: 40rem) {
+  .desenvolvimento__tabela.reunioes__tabela tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desenvolvimento__tabela.reunioes__tabela tbody td:not(:first-child) {
+    grid-column: 1;
+  }
+  .desenvolvimento__tabela.reunioes__tabela tbody td:nth-child(2) {
+    padding-right: 0;
+  }
+  .desenvolvimento__tabela.reunioes__tabela tbody td:last-child {
+    position: static;
+  }
+  .desenvolvimento__tabela.reunioes__tabela tbody td[data-rotulo]::before {
+    content: attr(data-rotulo) ": ";
+    color: var(--color-ink-subtle);
+    font-size: var(--text-caption);
+  }
+}
