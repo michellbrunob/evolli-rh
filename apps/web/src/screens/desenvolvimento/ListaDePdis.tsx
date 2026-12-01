@@ -42,7 +42,6 @@ import {
   IconePlanilha,
   IconeRemover,
   IconeRepetir,
-  IconeSucesso,
   IconeVer,
 } from "../../ui/icones";
 import { diaCivilDeHoje } from "../../format/data";
@@ -643,8 +642,12 @@ export function ListaDePdis({
                           (servico.retomarPdi ?? retomarPdiDaLista)(id),
                         )
                       }
-                      onConcluir={() =>
-                        onNavegar({ tela: "pdi", id: item.id, concluir: true })
+                      onAcompanhar={() =>
+                        onNavegar({
+                          tela: "pdi",
+                          id: item.id,
+                          abrir: "acompanhamento",
+                        })
                       }
                       onDesarquivar={() =>
                         void aplicarLote("desarquivar", [item], (id) =>
@@ -1252,7 +1255,7 @@ function LinhaDoPdi({
   onPdf,
   onPausar,
   onRetomar,
-  onConcluir,
+  onAcompanhar,
   onDesarquivar,
 }: {
   readonly item: ItemDaListaDePdis;
@@ -1269,7 +1272,8 @@ function LinhaDoPdi({
   readonly onPdf: () => void;
   readonly onPausar: () => void;
   readonly onRetomar: () => void;
-  readonly onConcluir: () => void;
+  /** Rodada final T222: abre o registro do acompanhamento no PDI. */
+  readonly onAcompanhar: () => void;
   readonly onDesarquivar: () => void;
 }) {
   const estado: EstadoDaListaPdi = item.arquivado ? "arquivado" : item.estado;
@@ -1284,7 +1288,8 @@ function LinhaDoPdi({
   const podeCancelar = acoes.includes("cancelar");
   const podePausar = acoes.includes("pausar");
   const podeRetomar = acoes.includes("retomar");
-  const podeConcluir = acoes.includes("concluir");
+  const podeAcompanhar =
+    item.estado === "em_andamento" && acoes.includes("conversar");
   const podeDesarquivar = acoes.includes("desarquivar");
   const podeDuplicar = podeCriar && !rascunho;
   return (
@@ -1410,14 +1415,14 @@ function LinhaDoPdi({
               >
                 {rascunho ? "Continuar rascunho" : "Abrir PDI"}
               </DropdownMenuItem>
-              {rascunho ? null : (
-                <ItemDoMenu
-                  icone={<IconeDocumento tamanho={16} />}
-                  onSelect={onPdf}
-                  titulo="Exportar PDF"
-                  descricao="Sem a nota privada"
-                />
-              )}
+              {podeAcompanhar ? (
+                <DropdownMenuItem
+                  icone={<IconeComentario tamanho={16} />}
+                  onSelect={onAcompanhar}
+                >
+                  Registrar acompanhamento
+                </DropdownMenuItem>
+              ) : null}
               {onLembrar ? (
                 <DropdownMenuItem
                   icone={<IconeEnviar tamanho={16} />}
@@ -1426,7 +1431,15 @@ function LinhaDoPdi({
                   Enviar lembrete
                 </DropdownMenuItem>
               ) : null}
-              {podeDuplicar ? (
+              {rascunho ? null : (
+                <ItemDoMenu
+                  icone={<IconeDocumento tamanho={16} />}
+                  onSelect={onPdf}
+                  titulo="Exportar PDF"
+                  descricao="Sem a nota privada"
+                />
+              )}
+              {podeDuplicar && !item.arquivado ? (
                 <DropdownMenuItem
                   icone={<IconeCopiar tamanho={16} />}
                   onSelect={onDuplicar}
@@ -1434,20 +1447,12 @@ function LinhaDoPdi({
                   Duplicar para outra pessoa
                 </DropdownMenuItem>
               ) : null}
-              {podeDesarquivar ? (
-                <DropdownMenuItem
-                  icone={<IconeArquivar tamanho={16} />}
-                  onSelect={onDesarquivar}
-                >
-                  Desarquivar
-                </DropdownMenuItem>
-              ) : null}
-              {podeArquivar ||
-              podeExcluir ||
-              podeCancelar ||
-              podePausar ||
+              {podePausar ||
               podeRetomar ||
-              podeConcluir ? (
+              podeCancelar ||
+              podeArquivar ||
+              podeDesarquivar ||
+              podeExcluir ? (
                 <DropdownMenuSeparator />
               ) : null}
               {podePausar ? (
@@ -1455,7 +1460,7 @@ function LinhaDoPdi({
                   icone={<IconeDesativar tamanho={16} />}
                   onSelect={onPausar}
                 >
-                  Pausar
+                  Pausar PDI
                 </DropdownMenuItem>
               ) : null}
               {podeRetomar ? (
@@ -1463,15 +1468,7 @@ function LinhaDoPdi({
                   icone={<IconeRepetir tamanho={16} />}
                   onSelect={onRetomar}
                 >
-                  Retomar
-                </DropdownMenuItem>
-              ) : null}
-              {podeConcluir ? (
-                <DropdownMenuItem
-                  icone={<IconeSucesso tamanho={16} />}
-                  onSelect={onConcluir}
-                >
-                  Concluir
+                  Retomar PDI
                 </DropdownMenuItem>
               ) : null}
               {podeCancelar ? (
@@ -1489,6 +1486,14 @@ function LinhaDoPdi({
                   onSelect={onArquivar}
                 >
                   Arquivar
+                </DropdownMenuItem>
+              ) : null}
+              {podeDesarquivar ? (
+                <DropdownMenuItem
+                  icone={<IconeArquivar tamanho={16} />}
+                  onSelect={onDesarquivar}
+                >
+                  Desarquivar
                 </DropdownMenuItem>
               ) : null}
               {podeExcluir ? (
@@ -1939,7 +1944,7 @@ function JanelaDeExcluir({
       icone={<IconeRemover tamanho={20} />}
       descricao={
         item
-          ? `O rascunho do PDI de ${item.colaborador.nome} e os arquivos anexados a ele são apagados. Não dá para desfazer.`
+          ? `O rascunho do PDI de ${item.colaborador.nome} e os arquivos anexados a ele são apagados. Não dá para desfazer pela tela; fica uma cópia no backup do sistema.`
           : ""
       }
       bloqueado={enviando}

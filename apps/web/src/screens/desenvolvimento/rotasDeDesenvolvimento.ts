@@ -59,8 +59,8 @@ export type RotaDeDesenvolvimento =
   | {
       readonly tela: "pdi";
       readonly id: string;
-      /** Revisão T222: "Concluir" do ⋯ da linha abre a janela de concluir. */
-      readonly concluir?: true;
+      /** Rodada final T222: o ⋯ da linha abre o registro do acompanhamento. */
+      readonly abrir?: "acompanhamento";
     }
   // T222 — Reuniões 1:1.
   | { readonly tela: "reunioes" }
@@ -147,8 +147,8 @@ export function rotaDeDesenvolvimentoDoFragmento(
       };
     }
     if (p.length === 2)
-      return query.get("concluir") === "1"
-        ? { tela: "pdi", id: p[1]!, concluir: true }
+      return query.get("abrir") === "acompanhamento"
+        ? { tela: "pdi", id: p[1]!, abrir: "acompanhamento" }
         : { tela: "pdi", id: p[1]! };
     if (p.length === 3 && p[2] === "rascunho" && p[1] !== "novo")
       return { tela: "rascunho", id: p[1]! };
@@ -196,7 +196,7 @@ export function fragmentoDaRotaDeDesenvolvimento(
     case "rascunho":
       return `${PREFIXO}/pdis/${enc(rota.id)}/rascunho`;
     case "pdi":
-      return `${PREFIXO}/pdis/${enc(rota.id)}${rota.concluir ? "?concluir=1" : ""}`;
+      return `${PREFIXO}/pdis/${enc(rota.id)}${rota.abrir ? `?abrir=${rota.abrir}` : ""}`;
     case "reunioes":
       return `${PREFIXO}/1a1`;
     case "novaReuniao":

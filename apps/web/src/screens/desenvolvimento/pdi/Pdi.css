@@ -3690,3 +3690,18 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
     animation: none;
   }
 }
+
+/* Rodada final T222 — opção de rádio numa linha (motivo da pausa). */
+.pdi-opcao-linha {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--touch-target);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+fieldset.pdi-campo-grupo {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}

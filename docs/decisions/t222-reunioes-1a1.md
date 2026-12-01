@@ -179,3 +179,20 @@ valer (D6 revisto); os textos do Portal ficam (D7 revisto).
 9. Ponto e entregável: as ações num ⋯ (anexar, editar no plano, excluir ponto em vermelho com separador; no
    entregável, concluir/reabrir, pedir ajuste, comentar e anexar ao ponto). O entregável não tem exclusão própria:
    sai pelo editor do plano.
+
+## Rodada final dos menus (01/12/2026)
+
+Os menus seguem a simulação real na referência:
+
+1. ⋯ da linha por status: em andamento (Abrir PDI, Registrar acompanhamento, Enviar lembrete, Exportar PDF,
+   Duplicar | Pausar PDI, Cancelar PDI); pausado (Abrir, Exportar PDF, Duplicar | Retomar PDI, Cancelar PDI);
+   concluído (Abrir, Exportar PDF, Duplicar | Arquivar); arquivado (Abrir, Exportar PDF | Desarquivar, sem
+   Duplicar); rascunho (Continuar rascunho | Cancelar PDI e Excluir rascunho, em vermelho). Concluir saiu da linha.
+   "Registrar acompanhamento" abre o PDI com o registro da conversa (`?abrir=acompanhamento`).
+2. ⋯ do detalhe: Editar PDI, Duplicar, Baixar PDF, Trocar gestor | Pausar (ou Retomar), Concluir | Cancelar (vermelho)
+   e Arquivar (desabilitado com o motivo quando não cabe; no arquivado, Desarquivar).
+3. Desfeito o ⋯ do ponto e do entregável (a referência não tem): voltam os ícones soltos e as ações do entregável
+   dentro do detalhe. Sem "Excluir" no entregável.
+4. Pausar pede o motivo (Afastamento, Licença, Outro motivo), com observação obrigatória em "Outro motivo";
+   Excluir rascunho avisa que fica cópia no backup do sistema. Concluir por ponto, o próximo PDI com os pontos
+   não atingidos e os arquivados ocultos por padrão ("Arquivados: Mostrar na lista") já estavam assim.

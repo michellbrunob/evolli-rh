@@ -126,8 +126,11 @@ export interface PaginaDoPdiProps {
   readonly onCriarProximo?: (anteriorId: string, colaboradorId: string) => void;
   readonly onAbrirFicha?: (colaboradorId: string) => void;
   readonly abaInicial?: AbaDoPdi;
-  /** Revisão T222: a janela que abre junto (ex.: concluir, pelo ⋯ da lista). */
-  readonly janelaInicial?: "concluir";
+  /**
+   * Revisão T222: o que abre junto, pelo ⋯ da lista ("Registrar
+   * acompanhamento" abre o registro da conversa).
+   */
+  readonly janelaInicial?: "concluir" | "acompanhamento";
   readonly servico?: ServicoDoPdi;
   readonly hoje?: Dia;
 }
@@ -151,7 +154,25 @@ export function PaginaDoPdi({
   const [pdi, setPdi] = useState<PdiDetalhe | null>(null);
   const [falha, setFalha] = useState<"nao-encontrado" | "erro" | null>(null);
   const [aba, setAba] = useState<AbaDoPdi>(abaInicial);
-  const [janela, setJanela] = useState<Janela>(janelaInicial ?? null);
+  const [janela, setJanela] = useState<Janela>(
+    janelaInicial === "concluir" ? "concluir" : null,
+  );
+  const abriuAcompanhamento = useRef(false);
+  // "Registrar acompanhamento" (⋯ da lista): o registro abre uma vez.
+  useEffect(() => {
+    if (
+      !pdi ||
+      janelaInicial !== "acompanhamento" ||
+      abriuAcompanhamento.current
+    )
+      return;
+    abriuAcompanhamento.current = true;
+    setFormulario({
+      aba: "registrar",
+      conversaId: pdi.proximaConversa?.id ?? null,
+    });
+    setAba("conversas");
+  }, [pdi, janelaInicial]);
   const [ocupado, setOcupado] = useState(false);
   const [erroDaJanela, setErroDaJanela] = useState<string | null>(null);
   const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
@@ -594,20 +615,13 @@ export function PaginaDoPdi({
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
+                  {/* Rodada final T222 (item 2): a ordem da referência. */}
                   {acoes.has("editar_dados") ? (
                     <ItemDoMenu
                       icone={<IconeEditar tamanho={16} />}
                       onSelect={() => abrirJanela("editar")}
                       titulo="Editar PDI"
                       descricao="Título, descrição, foco, período e cadência."
-                    />
-                  ) : null}
-                  {acoes.has("editar_dados") ? (
-                    <ItemDoMenu
-                      icone={<IconeEquipe tamanho={16} />}
-                      onSelect={() => abrirJanela("gestor")}
-                      titulo="Trocar gestor"
-                      descricao="Quem conduz as conversas deste PDI."
                     />
                   ) : null}
                   {pdi.permissoes.editar && pdi.estado !== "rascunho" ? (
@@ -630,12 +644,12 @@ export function PaginaDoPdi({
                       descricao="Sem a nota privada."
                     />
                   ) : null}
-                  {acoes.has("desarquivar") ? (
+                  {acoes.has("editar_dados") ? (
                     <ItemDoMenu
-                      icone={<IconeArquivar tamanho={16} />}
-                      onSelect={desarquivar}
-                      titulo="Desarquivar"
-                      descricao="Volta à lista com o status de antes."
+                      icone={<IconeEquipe tamanho={16} />}
+                      onSelect={() => abrirJanela("gestor")}
+                      titulo="Trocar gestor"
+                      descricao="Quem conduz as conversas deste PDI."
                     />
                   ) : null}
                   {acoes.has("pausar") ||
@@ -667,25 +681,34 @@ export function PaginaDoPdi({
                       descricao="Resultado por ponto e aprendizados."
                     />
                   ) : null}
+                  {pdi.permissoes.editar ? <DropdownMenuSeparator /> : null}
                   {acoes.has("cancelar") ? (
-                    // Revisão T222 (item 2): destrutivo, com separador antes.
-                    <>
-                      <DropdownMenuSeparator />
-                      <ItemDoMenu
-                        icone={<IconeCancelar tamanho={16} />}
-                        perigo
-                        onSelect={() => abrirJanela("cancelar")}
-                        titulo="Cancelar PDI"
-                        descricao="Encerra sem resultado; fica no histórico."
-                      />
-                    </>
+                    <ItemDoMenu
+                      icone={<IconeCancelar tamanho={16} />}
+                      perigo
+                      onSelect={() => abrirJanela("cancelar")}
+                      titulo="Cancelar PDI"
+                      descricao="Encerra sem resultado; fica no histórico."
+                    />
                   ) : null}
-                  {acoes.has("arquivar") ? (
+                  {acoes.has("desarquivar") ? (
                     <ItemDoMenu
                       icone={<IconeArquivar tamanho={16} />}
+                      onSelect={desarquivar}
+                      titulo="Desarquivar"
+                      descricao="Volta à lista com o status de antes."
+                    />
+                  ) : pdi.permissoes.editar && pdi.estado !== "rascunho" ? (
+                    <ItemDoMenu
+                      icone={<IconeArquivar tamanho={16} />}
+                      disabled={!acoes.has("arquivar")}
                       onSelect={() => abrirJanela("arquivar")}
                       titulo="Arquivar"
-                      descricao="Sai da lista e continua guardado."
+                      descricao={
+                        acoes.has("arquivar")
+                          ? "Sai da lista e continua guardado."
+                          : "Só para PDI concluído ou cancelado."
+                      }
                     />
                   ) : null}
                   {acoes.has("excluir") ? (
@@ -1003,7 +1026,7 @@ export function PaginaDoPdi({
       <JanelaDeConfirmacao
         aberto={janela === "excluir"}
         titulo="Excluir este rascunho?"
-        descricao="O rascunho e os anexos dele são apagados. Não dá para desfazer."
+        descricao="O rascunho e os anexos dele são apagados. Não dá para desfazer pela tela; fica uma cópia no backup do sistema."
         rotulo="Excluir rascunho"
         destrutiva
         ocupado={ocupado}

@@ -394,16 +394,15 @@ describe("lista de PDIs", () => {
     await screen.findByRole("table", { name: "PDIs" });
     abrirMenu(`Ações do PDI de ${ITEM_ATIVO.colaborador.nome}`);
     await screen.findAllByRole("menuitem");
-    // Revisão T222 (menus, item 6): em andamento, com Pausar, Concluir e
-    // Cancelar (vermelho) depois do separador.
+    // Rodada final T222 (item 1): em andamento, na ordem da referência.
     expect(nomesDosItens()).toEqual([
       "Abrir PDI",
-      "Exportar PDF",
+      "Registrar acompanhamento",
       // T221 — R-10: o PDI em andamento recebe lembrete por e-mail.
       "Enviar lembrete",
+      "Exportar PDF",
       "Duplicar para outra pessoa",
-      "Pausar",
-      "Concluir",
+      "Pausar PDI",
       "Cancelar PDI",
     ]);
     expect(screen.getByRole("menuitem", { name: "Cancelar PDI" })).toHaveClass(
@@ -435,7 +434,7 @@ describe("lista de PDIs", () => {
     );
   });
 
-  it("revisão T222 (item 6): pausado com Retomar; arquivado com Desarquivar", async () => {
+  it("rodada final T222 (item 1): pausado com Retomar; arquivado sem Duplicar e com Desarquivar", async () => {
     const pausado = {
       ...ITEM_ATIVO,
       id: "pdi-p",
@@ -466,28 +465,22 @@ describe("lista de PDIs", () => {
         "Abrir PDI",
         "Exportar PDF",
         "Duplicar para outra pessoa",
-        "Retomar",
-        "Concluir",
+        "Retomar PDI",
         "Cancelar PDI",
       ]),
     );
-    fireEvent.click(screen.getByRole("menuitem", { name: "Concluir" }));
-    expect(onNavegar).toHaveBeenLastCalledWith({
-      tela: "pdi",
-      id: "pdi-p",
-      concluir: true,
-    });
-    abrirMenu("Ações do PDI de Paula Pausada");
     await act(async () => {
-      fireEvent.click(await screen.findByRole("menuitem", { name: "Retomar" }));
+      fireEvent.click(
+        await screen.findByRole("menuitem", { name: "Retomar PDI" }),
+      );
     });
+    expect(onNavegar).not.toHaveBeenCalled();
     expect(retomarPdi).toHaveBeenCalledWith("pdi-p");
     abrirMenu("Ações do PDI de Artur Arquivado");
     await waitFor(() =>
       expect(nomesDosItens()).toEqual([
         "Abrir PDI",
         "Exportar PDF",
-        "Duplicar para outra pessoa",
         "Desarquivar",
       ]),
     );
@@ -531,9 +524,9 @@ describe("lista de PDIs", () => {
     await waitFor(() =>
       expect(nomesDosItens()).toEqual([
         "Abrir PDI",
-        "Exportar PDF",
         // T221 — o lembrete não depende de `podeCriar`.
         "Enviar lembrete",
+        "Exportar PDF",
       ]),
     );
   });
@@ -822,12 +815,10 @@ describe("lista de PDIs", () => {
     });
     fireEvent.click(confirmar);
     expect(await within(janela).findByRole("alert")).toHaveTextContent(
-      "Diga o motivo da pausa.",
+      "Escolha o motivo da pausa.",
     );
     expect(servico.pausarPdi).not.toHaveBeenCalled();
-    fireEvent.change(within(janela).getByLabelText("Motivo"), {
-      target: { value: "Licença" },
-    });
+    fireEvent.click(within(janela).getByRole("radio", { name: "Licença" }));
     const antes = vi.mocked(servico.listarPdis).mock.calls.length;
     fireEvent.click(confirmar);
     await waitFor(() =>

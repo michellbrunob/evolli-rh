@@ -231,19 +231,29 @@ describe("PaginaDoPdi — cabeçalho e plano", () => {
     );
     // P2-12: o cargo atual da pessoa no cabeçalho.
     expect(screen.getByText(/· Analista de Exemplo/)).toBeInTheDocument();
-    // Revisão T222 (menus, item 9): as ações do ponto ficam num ⋯.
-    const menuDoPonto = await abrirMenu(
-      "Ações do ponto Ferramentas do dia a dia",
-    );
+    // Rodada final T222 (item 3): como na referência, o ponto tem os três
+    // ícones soltos (anexar, editar e excluir), sem ⋯.
     expect(
-      within(menuDoPonto)
-        .getAllByRole("menuitem")
-        .map((i) => i.textContent),
-    ).toEqual(["Anexar arquivo ou link", "Editar no plano", "Excluir ponto"]);
+      screen.getByRole("button", {
+        name: "Anexar ao ponto Ferramentas do dia a dia",
+      }),
+    ).toBeInTheDocument();
     expect(
-      within(menuDoPonto).getByRole("menuitem", { name: "Excluir ponto" }),
-    ).toHaveClass("desenvolvimento__menu-perigo");
-    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      screen.getByRole("button", {
+        name: "Editar o plano (Ferramentas do dia a dia)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Excluir o ponto Ferramentas do dia a dia",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Ações do ponto/ }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /^Ações do entregável/ }),
+    ).toBeNull();
     expect(screen.getByText("1 de 4 concluídas")).toBeInTheDocument();
     expect(
       screen.getByText("20/12 · Ferramentas do dia a dia"),
@@ -357,9 +367,10 @@ describe("PaginaDoPdi — cabeçalho e plano", () => {
         name: "Abrir os detalhes de Concluir o treinamento",
       }),
     );
-    const menu = await abrirMenu("Ações do entregável Concluir o treinamento");
     fireEvent.click(
-      within(menu).getByRole("menuitem", { name: "Anexar ao ponto" }),
+      await screen.findByRole("button", {
+        name: "Anexar ao ponto de Concluir o treinamento",
+      }),
     );
     expect(await screen.findByRole("dialog")).toHaveTextContent(
       /Ferramentas do dia a dia/,
@@ -423,9 +434,10 @@ describe("PaginaDoPdi — cabeçalho e plano", () => {
 
   it("excluir ponto pede confirmação e regrava o plano sem ele", async () => {
     const { s } = montar();
-    const menu = await abrirMenu("Ações do ponto Rotina da área");
     fireEvent.click(
-      within(menu).getByRole("menuitem", { name: "Excluir ponto" }),
+      await screen.findByRole("button", {
+        name: "Excluir o ponto Rotina da área",
+      }),
     );
     const janela = await screen.findByRole("alertdialog", {
       name: "Excluir este ponto?",
@@ -937,17 +949,23 @@ describe("PaginaDoPdi — transições", () => {
       "os prazos e os lembretes param. Entregas, conversas, comentários e anexos continuam.",
     );
     fireEvent.click(within(janela).getByRole("button", { name: "Pausar PDI" }));
+    // Rodada final T222 (item 4): Afastamento, Licença ou Outro motivo.
     expect(
-      within(janela).getByText("Diga o motivo da pausa."),
+      within(janela).getByText("Escolha o motivo da pausa."),
     ).toBeInTheDocument();
-    // P1-05: o erro fica sob o Motivo, ligado a ele, e o foco vai ao campo.
-    const motivo = within(janela).getByLabelText("Motivo");
-    expect(motivo).toHaveFocus();
-    expect(motivo).toHaveAttribute("aria-invalid", "true");
-    expect(motivo).toHaveAccessibleDescription("Diga o motivo da pausa.");
-    fireEvent.change(within(janela).getByLabelText("Motivo"), {
-      target: { value: "Licença" },
-    });
+    expect(
+      within(janela).getByRole("radio", { name: "Afastamento" }),
+    ).toHaveFocus();
+    // Outro motivo exige a observação.
+    fireEvent.click(
+      within(janela).getByRole("radio", { name: "Outro motivo" }),
+    );
+    fireEvent.click(within(janela).getByRole("button", { name: "Pausar PDI" }));
+    const obs = within(janela).getByLabelText(/Observação/);
+    expect(obs).toHaveFocus();
+    expect(obs).toHaveAccessibleDescription("Descreva o outro motivo.");
+    expect(s.pausarPdi).not.toHaveBeenCalled();
+    fireEvent.click(within(janela).getByRole("radio", { name: "Licença" }));
     await act(async () =>
       fireEvent.click(
         within(janela).getByRole("button", { name: "Pausar PDI" }),
@@ -1178,6 +1196,30 @@ describe("PaginaDoPdi — transições", () => {
   it("revisão T222 (itens 1 e 2): Cancelar em vermelho com separador; arquivado desarquiva", async () => {
     montar();
     const menu = await abrirMenu("Mais ações");
+    // Rodada final T222 (item 2): a ordem da referência.
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map(
+          (i) =>
+            document.getElementById(i.getAttribute("aria-labelledby")!)!
+              .textContent,
+        ),
+    ).toEqual([
+      "Editar PDI",
+      "Duplicar para outra pessoa",
+      "Baixar PDF",
+      "Trocar gestor",
+      "Pausar PDI",
+      "Concluir PDI",
+      "Cancelar PDI",
+      "Arquivar",
+    ]);
+    const arquivar = within(menu).getByRole("menuitem", { name: "Arquivar" });
+    expect(arquivar).toHaveAttribute("aria-disabled", "true");
+    expect(arquivar).toHaveAccessibleDescription(
+      "Só para PDI concluído ou cancelado.",
+    );
     const cancelar = within(menu).getByRole("menuitem", {
       name: "Cancelar PDI",
     });
@@ -1205,9 +1247,26 @@ describe("PaginaDoPdi — transições", () => {
     expect(desarquivarPdi).toHaveBeenCalledWith(PDI_ID);
   });
 
-  it("janela inicial: Concluir pelo ⋯ da lista abre a janela de concluir", async () => {
-    montar(servico(), { janelaInicial: "concluir" });
-    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  it("janela inicial: Registrar acompanhamento abre o registro da conversa", async () => {
+    montar(servico(), { janelaInicial: "acompanhamento" });
+    expect(
+      await screen.findByRole("tab", { name: /Conversas/, selected: true }),
+    ).toBeInTheDocument();
+  });
+
+  it("excluir rascunho avisa que fica cópia no backup", async () => {
+    montar(
+      servico(
+        detalhe({ estado: "rascunho", acoes: ["excluir", "editar_dados"] }),
+      ),
+    );
+    const menu = await abrirMenu("Mais ações");
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: "Excluir rascunho" }),
+    );
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "fica uma cópia no backup do sistema",
+    );
   });
 
   it("Mais ações: Baixar PDF habilitado, sem a nota privada (T222)", async () => {
