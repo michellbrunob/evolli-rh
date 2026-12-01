@@ -94,6 +94,27 @@ async function runInfraScript(
   }
 }
 
+/**
+ * O texto do PDF: os glifos (hex) de cada Tj, lidos pelos mapas ToUnicode
+ * da fonte embutida (a mesma numeração nos dois pesos).
+ */
+function textoDoPdf(pdf: Buffer): string {
+  const bruto = pdf.toString("latin1");
+  const mapa = new Map<string, string>();
+  for (const m of bruto.matchAll(/<([0-9A-F]{4})> <([0-9A-F]{4,8})>/g)) {
+    const u = m[2]!.match(/.{4}/g)!.map((h) => parseInt(h, 16));
+    mapa.set(m[1]!, String.fromCharCode(...u));
+  }
+  return [...bruto.matchAll(/<([0-9A-F]+)> Tj/g)]
+    .map((m) =>
+      m[1]!
+        .match(/.{4}/g)!
+        .map((g) => mapa.get(g) ?? "?")
+        .join(""),
+    )
+    .join(" | ");
+}
+
 describe("T223 — Relatório do ano em PDF (e2e)", () => {
   let container: StartedTestContainer;
   let app: INestApplication;
@@ -409,22 +430,23 @@ describe("T223 — Relatório do ano em PDF (e2e)", () => {
     expect(p.headers["cache-control"]).toBe("private, no-store");
     expect(p.headers["content-disposition"]).toContain(previa.nomeDoArquivo);
     expect(p.headers["x-evolli-paginas"]).toBe(String(previa.paginas));
-    const t = (p.body as Buffer).toString("latin1");
-    expect(t.startsWith("%PDF-1.4")).toBe(true);
-    expect(t).toContain(`/Count ${previa.paginas}`);
+    const bytes = (p.body as Buffer).toString("latin1");
+    const t = textoDoPdf(p.body as Buffer);
+    expect(bytes.startsWith("%PDF-1.4")).toBe(true);
+    expect(bytes).toContain(`/Count ${previa.paginas}`);
     expect(t).toContain("Empresa RELA");
     expect(t).not.toContain("Empresa RELB");
     for (const nome of nomes) expect(t).not.toContain(nome);
     // 4 pessoas ativas: 3 de antes e 1 admitida neste ano.
-    expect(t).toContain("(4 pessoas ativas)");
+    expect(t).toContain("4 pessoas ativas");
   });
 
   it("escopo: a empresa B só vê a si mesma (nenhum dado da A)", async () => {
     const p = await baixar(ANO, rhB).expect(200);
-    const t = (p.body as Buffer).toString("latin1");
+    const t = textoDoPdf(p.body as Buffer);
     expect(t).toContain("Empresa RELB");
     expect(t).not.toContain("Empresa RELA");
-    expect(t).not.toContain("(4 pessoas ativas)");
+    expect(t).not.toContain("4 pessoas ativas");
   });
 
   it("auditoria: a exportação fica na trilha só com ids", async () => {
