@@ -6,7 +6,7 @@
  * nítido em qualquer zoom); nenhuma imagem.
  *
  * Coordenadas em pontos, a partir do canto de CIMA à esquerda. A fonte é a
- * Helvetica em WinAnsi: os textos evitam caracteres fora dela ("−", "≥").
+ * do documento: a Parkinsans embutida no relatório do ano (ou a Helvetica).
  */
 import {
   cortarTexto,
@@ -20,24 +20,28 @@ import { quebrarLinhas } from "./relatorio-pdf";
 
 /** A paleta do relatório (a do próprio Evolli, em azul). */
 export const CORES = {
-  tinta: [17, 24, 39],
-  suave: [75, 85, 99],
-  apagado: [107, 114, 128],
-  linha: [226, 232, 240],
-  fundo: [244, 246, 250],
+  // Tokens do design system (docs/DESIGN-SYSTEM-EVOLLI.md, tokens.css).
+  tinta: [29, 29, 31], // --color-ink
+  suave: [71, 84, 103], // --color-ink-muted
+  apagado: [102, 112, 133],
+  linha: [232, 232, 237], // --divider-soft
+  fundo: [245, 245, 247], // --surface-neutral
   branco: [255, 255, 255],
-  azul: [0, 92, 184],
-  azulEscuro: [12, 45, 96],
+  cartao: [252, 253, 255], // superfície do cartão, levemente azulada
+  azul: [0, 102, 204], // --color-action
+  azulEscuro: [0, 79, 158], // --color-action-hover
+  azulProfundo: [0, 52, 112],
   azulMedio: [74, 140, 214],
   azulClaro: [191, 216, 242],
-  azulSuave: [232, 241, 251],
-  verde: [21, 128, 61],
-  verdeSuave: [220, 242, 228],
-  ambar: [180, 83, 9],
-  ambarSuave: [254, 240, 214],
-  vermelho: [185, 28, 28],
-  vermelhoSuave: [254, 226, 226],
-  cinzaSuave: [236, 239, 243],
+  azulSuave: [233, 242, 251], // --status-info-surface
+  azulNevoa: [243, 248, 253],
+  verde: [31, 107, 59], // --status-success-ink
+  verdeSuave: [234, 246, 238], // --status-success-surface
+  ambar: [138, 90, 0], // --status-warning-ink
+  ambarSuave: [251, 243, 226], // --status-warning-surface
+  vermelho: [161, 39, 47], // --status-danger-ink
+  vermelhoSuave: [251, 235, 236], // --status-danger-surface
+  cinzaSuave: [236, 238, 242],
 } as const satisfies Record<string, Cor>;
 
 export interface Caixa {
@@ -90,13 +94,52 @@ export function retanguloArredondado(
 export function cartao(
   p: PaginaPdf,
   caixa: Caixa,
-  fundo: Cor = CORES.branco,
+  fundo: Cor = CORES.cartao,
 ): void {
-  retanguloArredondado(p, caixa.x, caixa.y, caixa.largura, caixa.altura, 8, {
+  retanguloArredondado(p, caixa.x, caixa.y, caixa.largura, caixa.altura, 12, {
     preenchimento: fundo,
     contorno: CORES.linha,
     espessura: 0.6,
   });
+}
+
+/** Mistura de duas cores (0 = a primeira, 1 = a segunda). */
+export function misturar(a: Cor, b: Cor, t: number): Cor {
+  return [0, 1, 2].map((k) =>
+    Math.round(a[k]! + (b[k]! - a[k]!) * t),
+  ) as unknown as Cor;
+}
+
+/**
+ * Fundo da página: um degradê vertical muito leve (faixas finas, vetor) e,
+ * opcional, um brilho suave no canto (círculos concêntricos).
+ */
+export function fundoDaPagina(
+  p: PaginaPdf,
+  de: Cor,
+  ate: Cor,
+  brilho?: {
+    readonly x: number;
+    readonly y: number;
+    readonly raio: number;
+    readonly cor: Cor;
+  },
+): void {
+  const faixas = 40;
+  const h = p.altura / faixas;
+  for (let k = 0; k < faixas; k += 1) {
+    p.retangulo(0, k * h, p.largura, h + 0.6, {
+      preenchimento: misturar(de, ate, k / (faixas - 1)),
+    });
+  }
+  if (brilho) {
+    const passos = 18;
+    for (let k = 0; k < passos; k += 1) {
+      const t = k / (passos - 1);
+      const r = brilho.raio * (1 - t * 0.9);
+      p.ponto(brilho.x, brilho.y, r, misturar(de, brilho.cor, t));
+    }
+  }
 }
 
 /**

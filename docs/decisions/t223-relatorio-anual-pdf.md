@@ -78,6 +78,12 @@ T222; sem push, PR ou merge).
   V, C, Z e relativos; regra par-ímpar), nas duas cópias do gerador: horizontal na capa, símbolo no cabeçalho de toda
   página de conteúdo e horizontal branca na contracapa.
 
+- **Fonte e visual** — a Parkinsans do sistema (`@fontsource/parkinsans` 5.3.0, pesos 400 e 600) embutida como
+  TrueType (Type0/CIDFontType2, `FontFile2`), só com os glifos usados (Flate + ASCII85) e com `ToUnicode`: texto
+  pesquisável e com acentos; o "−" tipográfico voltou. O TTF sai do WOFF local por `scripts/gerar-fontes-pdf.mjs`
+  (licença OFL). Cores pelos tokens do design system, fundo da página em degradê muito leve da marca, cartões com
+  canto 12 e fundo levemente azulado, brilho suave nas aberturas de capítulo; tudo vetor (cerca de 340 KB).
+
 ### Web
 
 - Menu Exportar do Dashboard: "Relatório do ano em PDF" para `rh`, `dp` e `master_tecnico`.

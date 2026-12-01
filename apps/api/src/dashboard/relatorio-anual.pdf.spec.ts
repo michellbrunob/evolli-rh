@@ -1,4 +1,6 @@
-import { PaginaPdf, bytesWinAnsi } from "../common/pdf/pdf-simples";
+import { PaginaPdf } from "../common/pdf/pdf-simples";
+import { lerFonte } from "../common/pdf/fonte-truetype";
+import { PARKINSANS_REGULAR } from "../common/pdf/fontes/parkinsans";
 import {
   calcularIndicadoresDoAno,
   periodoDoRelatorio,
@@ -184,7 +186,7 @@ describe("T223 — PDF do relatório do ano", () => {
     );
     // A conta do "como calculamos" fecha com o quadro.
     expect(tudo).toContain(
-      `${inteiro(i.quadro.ativosNoInicio)} + ${inteiro(i.quadro.entradas)} - ${inteiro(i.quadro.saidas)} = ${ativos}`,
+      `${inteiro(i.quadro.ativosNoInicio)} + ${inteiro(i.quadro.entradas)} − ${inteiro(i.quadro.saidas)} = ${ativos}`,
     );
   });
 
@@ -217,14 +219,23 @@ describe("T223 — PDF do relatório do ano", () => {
     expect(tudo.some((t) => t.includes("Comercial"))).toBe(false);
   });
 
-  it("nenhum nome de pessoa e só caracteres da fonte (WinAnsi)", () => {
-    const { tudo } = montar(entrada(time()));
-    for (const t of tudo) {
-      const bytes = bytesWinAnsi(t);
-      [...t].forEach((c, k) => {
-        if (c !== "?") expect([c, bytes[k]]).not.toEqual([c, 0x3f]);
-      });
-    }
+  it("fonte do sistema embutida (Parkinsans, com mapa Unicode); só caracteres que ela tem; nenhum nome", () => {
+    const { r, tudo } = montar(entrada(time()));
+    const fonte = lerFonte(PARKINSANS_REGULAR);
+    const faltam = new Set(
+      tudo
+        .flatMap((t) => [...t])
+        .filter((c) => !fonte.glifoDe.has(c.codePointAt(0)!)),
+    );
+    expect([...faltam]).toEqual([]);
+    const pdf = Buffer.from(r.documento.bytes()).toString("latin1");
+    expect(pdf).toMatch(/\/BaseFont \/[A-Z]{6}\+Parkinsans-Regular/);
+    expect(pdf).toMatch(/\/BaseFont \/[A-Z]{6}\+Parkinsans-SemiBold/);
+    expect(pdf).toContain("/FontFile2");
+    expect(pdf).toContain("/ToUnicode");
+    expect(pdf).not.toContain("/Helvetica");
+    // "ó" (U+00F3) está no mapa Unicode: o texto continua pesquisável.
+    expect(pdf).toContain("<00F3>");
     // Os ids técnicos das pessoas também não entram.
     expect(tudo.some((t) => /\bc\d+\b|\bv\d+\b/.test(t))).toBe(false);
   });

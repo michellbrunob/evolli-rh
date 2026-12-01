@@ -10,23 +10,26 @@ import type {
  * número aparece numa frase com valor diferente do dos gráficos (R-12): as
  * frases recebem o MESMO objeto de indicadores que as páginas desenham.
  *
- * Fonte WinAnsi: nada de "−" (usa "-") nem "≥".
+ * Fonte: a Parkinsans embutida (o "−" existe; o "≥" não, e não é usado).
  */
 
 const NUMERO = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 
 /** 1621 → "1.621". */
 export function inteiro(n: number): string {
-  return NUMERO.format(Math.round(n));
+  return NUMERO.format(Math.round(n)).replace(/^-/, "−");
 }
 
 /** 16.666 → "16,7" (casas fixas, sem "-0"). */
 export function decimal(n: number, casas = 1): string {
   const r = Number(n.toFixed(casas)) || 0;
-  return r.toLocaleString("pt-BR", {
-    minimumFractionDigits: casas,
-    maximumFractionDigits: casas,
-  });
+  // O sinal de menos tipográfico (a fonte embutida tem o "−").
+  return r
+    .toLocaleString("pt-BR", {
+      minimumFractionDigits: casas,
+      maximumFractionDigits: casas,
+    })
+    .replace(/^-/, "−");
 }
 
 /** 16.666 → "16,7%". */

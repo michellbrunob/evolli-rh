@@ -1,5 +1,16 @@
 import {
+  PARKINSANS_REGULAR,
+  PARKINSANS_SEMINEGRITO,
+} from "../common/pdf/fontes/parkinsans";
+import {
+  fonteEmbutida,
+  lerFonte,
+  type DadosDaFonte,
+} from "../common/pdf/fonte-truetype";
+import {
   DocumentoPdf,
+  comFontes,
+  type FontesDoDocumento,
   cortarTexto,
   larguraDoTexto,
   type Cor,
@@ -13,6 +24,8 @@ import {
 } from "../common/pdf/marca-evolli";
 import {
   CORES,
+  fundoDaPagina,
+  misturar,
   barraDeProgresso,
   barras,
   barrasHorizontais,
@@ -166,16 +179,16 @@ function cabecalhoDoCartao(
   titulo: string,
   subtitulo?: string,
 ): number {
-  p.texto(c.x + 14, c.y + 20, titulo, T(10, CORES.tinta, true));
+  p.texto(c.x + 14, c.y + 22, titulo, T(10, CORES.tinta, true));
   if (subtitulo) {
     p.texto(
       c.x + 14,
-      c.y + 32,
+      c.y + 35,
       cortarTexto(subtitulo, c.largura - 28, 7.5),
       T(7.5, CORES.apagado),
     );
   }
-  return c.y + (subtitulo ? 46 : 34);
+  return c.y + (subtitulo ? 50 : 38);
 }
 
 /** Um número grande com a legenda ao lado. */
@@ -326,6 +339,8 @@ function cartaoDeDistribuicao(
     {
       cor: CORES.azul,
       maximo: d.total,
+      larguraDoRotulo: (c.largura - 28) * 0.4,
+      larguraDoTexto: 86,
       linha: Math.min(
         20,
         (c.altura - (y - c.y) - 22) / Math.max(1, itens.length),
@@ -495,8 +510,9 @@ class Montagem {
   constructor(
     readonly i: IndicadoresDoAno,
     readonly meta: MetaDoRelatorio,
+    fontes: FontesDoDocumento,
   ) {
-    this.doc = new DocumentoPdf(`Relatório do time ${i.periodo.ano}`);
+    this.doc = new DocumentoPdf(`Relatório do time ${i.periodo.ano}`, fontes);
   }
 
   nova(
@@ -505,7 +521,12 @@ class Montagem {
     decorar = true,
   ): PaginaPdf {
     const p = this.doc.novaPagina(true);
-    p.retangulo(0, 0, L, A, { preenchimento: fundo });
+    if (fundo === CORES.fundo) {
+      // Tom muito leve da marca no alto, até o neutro embaixo.
+      fundoDaPagina(p, CORES.azulNevoa, CORES.fundo);
+    } else {
+      p.retangulo(0, 0, L, A, { preenchimento: fundo });
+    }
     this.marcas.push({ pagina: p, capitulo, decorar });
     return p;
   }
@@ -828,6 +849,16 @@ function abertura(
     }[];
   },
 ): void {
+  // Um brilho suave da marca no canto (vetor, sem imagem).
+  for (let k = 0; k < 18; k += 1) {
+    const f = k / 17;
+    p.ponto(
+      L - 70,
+      70,
+      300 * (1 - f * 0.92),
+      misturar(CORES.azulNevoa, CORES.azulSuave, f),
+    );
+  }
   p.texto(M, TOPO + 12, `CAPÍTULO ${c.numero}`, T(8, CORES.azul, true));
   p.texto(M, TOPO + 100, c.numero, T(84, CORES.azul, true));
   p.texto(M, TOPO + 150, c.titulo, T(36, CORES.tinta, true));
@@ -853,7 +884,8 @@ function abertura(
   });
   // Resumo do capítulo.
   const caixa: Caixa = { x: M, y: 382, largura: L - 2 * M, altura: BASE - 382 };
-  cartao(p, caixa, CORES.branco);
+  // O resumo do capítulo num cartão de fundo levemente azulado.
+  cartao(p, caixa, misturar(CORES.azulSuave, CORES.branco, 0.45));
   selo(p, M + 16, 396, `Resumo · ${m.i.periodo.ano}`, {
     fundo: CORES.azulSuave,
     texto: CORES.azul,
@@ -1670,6 +1702,7 @@ function movimentacaoTurnover(
       {
         cor: CORES.ambar,
         larguraDoTexto: 96,
+        larguraDoRotulo: (a.largura - 28) * 0.36,
         maximo: Math.max(1, ...linhas.map((l) => l.turnover.valor ?? 0)),
       },
     );
@@ -2159,7 +2192,7 @@ function climaAusencias(
     "de absenteísmo no período",
     24,
   );
-  let lx = c.x + c.largura - 330;
+  let lx = c.x + c.largura - 380;
   a.porTipo.forEach((t, k) => {
     const cor = [CORES.azul, CORES.azulEscuro, CORES.ambar, CORES.azulMedio][
       k
@@ -2171,7 +2204,7 @@ function climaAusencias(
       plural(t.dias, "dia", "dias"),
       T(8, CORES.tinta, true),
     );
-    lx += 84;
+    lx += 96;
   });
   p.texto(
     c.x + 14,
@@ -2249,7 +2282,7 @@ const SOBRE_A_PESQUISA: Record<
   },
   enps: {
     titulo: "eNPS",
-    mede: "Quanto as pessoas recomendariam a empresa como lugar para trabalhar (de -100 a 100).",
+    mede: "Quanto as pessoas recomendariam a empresa como lugar para trabalhar (de −100 a 100).",
     resultado: "eNPS",
     formatar: (n) => decimal(n, 0),
   },
@@ -2317,13 +2350,13 @@ function cartaoDePesquisa(p: PaginaPdf, c: Caixa, r: ResumoDaPesquisa): void {
     "da pesquisa usada",
   );
   p.texto(
-    c.x + 180,
+    c.x + c.largura / 2,
     c.y + c.altura - 44,
     plural(r.pesquisas, "pesquisa", "pesquisas"),
     T(15, CORES.tinta, true),
   );
   p.texto(
-    c.x + 180,
+    c.x + c.largura / 2,
     c.y + c.altura - 31,
     `com ${plural(r.respostas, "resposta", "respostas")} no ano`,
     T(7.5, CORES.suave),
@@ -2412,7 +2445,7 @@ function comoCalculamos(m: Montagem, p: PaginaPdf): void {
     {
       t: "Pessoas ativas",
       f: "Admitidas até o dia e sem desligamento efetivado até ele",
-      ex: `${inteiro(q.ativosNoInicio)} + ${inteiro(q.entradas)} - ${inteiro(q.saidas)} = ${inteiro(q.ativosNoFim)}`,
+      ex: `${inteiro(q.ativosNoInicio)} + ${inteiro(q.entradas)} − ${inteiro(q.saidas)} = ${inteiro(q.ativosNoFim)}`,
     },
     {
       t: "Retenção",
@@ -2429,7 +2462,7 @@ function comoCalculamos(m: Montagem, p: PaginaPdf): void {
     },
     {
       t: "eNPS",
-      f: "% de promotores (9 e 10) - % de detratores (0 a 6)",
+      f: "% de promotores (9 e 10) − % de detratores (0 a 6)",
       ex:
         i.pesquisas.enps.resultado.valor === null
           ? `sem base: ${i.pesquisas.enps.resultado.motivo}`
@@ -2624,7 +2657,33 @@ export function montarRelatorioAnual(
   i: IndicadoresDoAno,
   meta: MetaDoRelatorio,
 ): RelatorioMontado {
-  const m = new Montagem(i, meta);
+  // T223 — a fonte do sistema (Parkinsans), embutida; as larguras de toda a
+  // montagem (quebra, corte e alinhamento) vêm dela.
+  const fontes = fontesDoRelatorio();
+  return comFontes(fontes, () => montar(i, meta, fontes));
+}
+
+let dadosDasFontes: { normal: DadosDaFonte; negrito: DadosDaFonte } | null =
+  null;
+
+/** Uma fonte por documento (cada uma registra os glifos que usou). */
+function fontesDoRelatorio(): FontesDoDocumento {
+  dadosDasFontes ??= {
+    normal: lerFonte(PARKINSANS_REGULAR),
+    negrito: lerFonte(PARKINSANS_SEMINEGRITO),
+  };
+  return {
+    normal: fonteEmbutida(dadosDasFontes.normal),
+    negrito: fonteEmbutida(dadosDasFontes.negrito),
+  };
+}
+
+function montar(
+  i: IndicadoresDoAno,
+  meta: MetaDoRelatorio,
+  fontes: FontesDoDocumento,
+): RelatorioMontado {
+  const m = new Montagem(i, meta, fontes);
   capa(m);
   const pSumario = m.nova("Sumário");
   const rotulos = {

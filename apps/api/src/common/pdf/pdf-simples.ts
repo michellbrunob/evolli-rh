@@ -32,6 +32,45 @@ const LARGURAS = [
   500, 334, 260, 334, 584,
 ];
 
+/**
+ * T223 — uma fonte TrueType embutida (a do sistema), no lugar da Helvetica:
+ * o texto vai como ids de glifo (hex) e a fonte escreve os próprios objetos
+ * (subconjunto, larguras e o mapa Unicode) quando o arquivo é gerado.
+ */
+export interface FonteEmbutida {
+  /** A fonte tem o caractere (sem cair no glifo de reserva). */
+  temCaractere(c: string): boolean;
+  /** O texto em ids de glifo (hex, 4 dígitos cada); registra os usados. */
+  codificar(texto: string): string;
+  /** Largura do texto em pontos. */
+  largura(texto: string, tamanho: number): number;
+  /** Escreve os objetos da fonte e devolve o número do objeto Type0. */
+  escrever(adicionar: (conteudo: string) => number): number;
+}
+
+export interface FontesDoDocumento {
+  readonly normal: FonteEmbutida;
+  readonly negrito: FonteEmbutida;
+}
+
+/**
+ * As fontes cujas larguras valem para `larguraDoTexto` (e quem a usa: corte,
+ * quebra de linha e alinhamento) enquanto `comFontes` roda. A montagem do
+ * documento é síncrona; fora dela, valem as larguras da Helvetica.
+ */
+let fontesAtivas: FontesDoDocumento | null = null;
+
+/** Roda `montar` medindo o texto com as fontes embutidas. */
+export function comFontes<T>(fontes: FontesDoDocumento, montar: () => T): T {
+  const anterior = fontesAtivas;
+  fontesAtivas = fontes;
+  try {
+    return montar();
+  } finally {
+    fontesAtivas = anterior;
+  }
+}
+
 /** Caracteres fora do Latin-1 que a WinAnsi tem (0x80 a 0x9F). */
 const WIN_ANSI: Readonly<Record<string, number>> = {
   "€": 0x80,
@@ -63,6 +102,12 @@ export function larguraDoTexto(
   tamanho: number,
   negrito = false,
 ): number {
+  if (fontesAtivas) {
+    return (negrito ? fontesAtivas.negrito : fontesAtivas.normal).largura(
+      texto,
+      tamanho,
+    );
+  }
   let total = 0;
   for (const c of texto.normalize("NFD").replace(/[̀-ͯ]/g, "")) {
     const n = c.codePointAt(0)!;
@@ -114,14 +159,24 @@ export class PaginaPdf {
   constructor(
     readonly largura: number,
     readonly altura: number,
+    /** T223 — as fontes embutidas do documento, quando houver. */
+    readonly fontes: FontesDoDocumento | null = null,
   ) {}
 
   /** Texto com a linha de base em `y` (a partir do topo). */
   texto(x: number, y: number, texto: string, estilo: EstiloDoTexto = {}): void {
     const tamanho = estilo.tamanho ?? 10;
     const fonte = estilo.negrito ? "F2" : "F1";
+    const embutida = this.fontes
+      ? estilo.negrito
+        ? this.fontes.negrito
+        : this.fontes.normal
+      : null;
+    const conteudo = embutida
+      ? `<${embutida.codificar(texto)}>`
+      : `(${literal(texto)})`;
     this.operacoes.push(
-      `BT /${fonte} ${numero(tamanho)} Tf ${corPdf(estilo.cor ?? [0, 0, 0])} rg ${numero(x)} ${numero(this.altura - y)} Td (${literal(texto)}) Tj ET`,
+      `BT /${fonte} ${numero(tamanho)} Tf ${corPdf(estilo.cor ?? [0, 0, 0])} rg ${numero(x)} ${numero(this.altura - y)} Td ${conteudo} Tj ET`,
     );
   }
 
@@ -354,12 +409,16 @@ export class PaginaPdf {
 export class DocumentoPdf {
   readonly paginas: PaginaPdf[] = [];
 
-  constructor(readonly titulo = "") {}
+  constructor(
+    readonly titulo = "",
+    /** T223 — fontes TrueType embutidas (sem elas, a Helvetica). */
+    readonly fontes: FontesDoDocumento | null = null,
+  ) {}
 
   novaPagina(paisagem = false): PaginaPdf {
     const p = paisagem
-      ? new PaginaPdf(A4.altura, A4.largura)
-      : new PaginaPdf(A4.largura, A4.altura);
+      ? new PaginaPdf(A4.altura, A4.largura, this.fontes)
+      : new PaginaPdf(A4.largura, A4.altura, this.fontes);
     this.paginas.push(p);
     return p;
   }
@@ -373,12 +432,16 @@ export class DocumentoPdf {
     };
     const catalogo = adicionar("");
     const raizDasPaginas = adicionar("");
-    const f1 = adicionar(
-      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
-    );
-    const f2 = adicionar(
-      "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
-    );
+    const f1 = this.fontes
+      ? this.fontes.normal.escrever(adicionar)
+      : adicionar(
+          "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        );
+    const f2 = this.fontes
+      ? this.fontes.negrito.escrever(adicionar)
+      : adicionar(
+          "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+        );
     const filhas: number[] = [];
     for (const p of this.paginas) {
       const fluxo = p.operacoes.join("\n");
