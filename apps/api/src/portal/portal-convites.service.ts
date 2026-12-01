@@ -38,6 +38,7 @@ import { RecusaDoPortalException } from "./recusa-do-portal";
 import {
   cpfConfere,
   estadoDoConvite,
+  podeGerarLinkNovo,
   podeReceberConvite,
   senhaDoPortalValida,
   situacaoNoPortal,
@@ -81,6 +82,8 @@ export type ResultadoDoConvite =
   "enviado" | "sem_email" | "no_portal" | "outra_conta" | "indisponivel";
 
 const ORIGEM_DO_EMAIL = "portal_convite";
+/** Limite do "Primeiro acesso" só por IP (a chave é fixa; o IP separa). */
+const CHAVE_DO_PRIMEIRO_ACESSO_POR_IP = "portal-primeiro-por-ip";
 
 /**
  * T224 — convites do Portal (D2) e a ativação do acesso (D3).
@@ -819,12 +822,18 @@ export class PortalConvitesService {
   ): Promise<void> {
     const normalizado = normalizeEmail(email);
     const chave = `portal-primeiro:${normalizado}`;
-    await this.limite.assertRequestRateNotExceeded(
-      chave,
-      metadata.ip,
-      metadata.requestId,
-    );
-    await this.limite.recordAttempt(chave, metadata.ip, true);
+    // Dois limites: por e-mail + IP e só por IP (quem troca de e-mail a cada
+    // pedido também para). Os dois contam todo pedido, com ou sem envio.
+    for (const k of [chave, CHAVE_DO_PRIMEIRO_ACESSO_POR_IP]) {
+      await this.limite.assertRequestRateNotExceeded(
+        k,
+        metadata.ip,
+        metadata.requestId,
+      );
+    }
+    for (const k of [chave, CHAVE_DO_PRIMEIRO_ACESSO_POR_IP]) {
+      await this.limite.recordAttempt(k, metadata.ip, true);
+    }
     const contatos = await this.prisma.contatoColaborador.findMany({
       where: { emailPessoal: normalizado, ativo: true },
       select: {
@@ -842,9 +851,23 @@ export class PortalConvitesService {
       const anterior = await this.prisma.portalConvite.findFirst({
         where: { colaboradorId: ct.colaboradorId, empresaId: ct.empresaId },
         orderBy: { criadoEm: "desc" },
-        select: { criadoPorId: true },
+        select: {
+          criadoPorId: true,
+          criadoEm: true,
+          usadoEm: true,
+          revogadoEm: true,
+          expiraEm: true,
+        },
       });
       if (!anterior) continue;
+      // Link aberto recente: não gera outro (protege a cota de 24 h).
+      const agora = new Date();
+      if (
+        estadoDoConvite(anterior, agora) === "aberto" &&
+        !podeGerarLinkNovo(anterior, agora)
+      ) {
+        continue;
+      }
       const convite = await this.prisma.$transaction(async (tx) => {
         const novo = await this.criarConvite(tx, {
           empresaId: ct.empresaId,

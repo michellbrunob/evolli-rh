@@ -632,6 +632,27 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       const token = await tokenDoUltimoConvite(pessoaB.id);
       await publico("/v1/portal/ativacao/abrir").send({ token }).expect(200);
     });
+
+    it("primeiro acesso: sem link novo com convite aberto há menos de 5 minutos; limite só por IP", async () => {
+      const antes = await prisma.emailEnvio.count();
+      const abertos = () =>
+        prisma.portalConvite.count({ where: { colaboradorId: pessoaB.id } });
+      const convites = await abertos();
+      await publico("/v1/portal/primeiro-acesso")
+        .send({ email: pessoaB.email })
+        .expect(202);
+      expect(await prisma.emailEnvio.count()).toBe(antes);
+      expect(await abertos()).toBe(convites);
+      // Já foram 3 pedidos deste IP; com e-mails diferentes, o 6º para.
+      for (const n of [1, 2]) {
+        await publico("/v1/portal/primeiro-acesso")
+          .send({ email: `outro.${n}@example.test` })
+          .expect(202);
+      }
+      await publico("/v1/portal/primeiro-acesso")
+        .send({ email: "outro.3@example.test" })
+        .expect(429);
+    });
   });
 
   // -----------------------------------------------------------------------
@@ -951,6 +972,54 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       expect(meus.body.ultimaDecidida.situacao).toBe("recusada");
       expect(meus.body.pendente).toBeNull();
     });
+
+    it("aprovação numa transação só: falha no meio não deixa nada gravado", async () => {
+      const antes = await prisma.contatoColaborador.findFirstOrThrow({
+        where: { colaboradorId: pessoaA.id },
+      });
+      const conta = await prisma.accessUser.findUniqueOrThrow({
+        where: { email: pessoaA.email },
+      });
+      // O celular grava primeiro; o estado civil fere o CHECK do banco
+      // (até 60 caracteres) e derruba a aprovação depois disso.
+      const alteracao = await prisma.portalAlteracaoDados.create({
+        data: {
+          empresaId: empresaA,
+          colaboradorId: pessoaA.id,
+          pedidoPorId: conta.id,
+          mudancas: {
+            celular: { de: antes.celular, para: "+5531966665555" },
+            estadoCivil: { de: null, para: "x".repeat(70) },
+          },
+        },
+      });
+      const r = await post(
+        `/v1/portal/alteracoes/${alteracao.id}/aprovar`,
+        rhA,
+      ).send();
+      expect(r.status).toBeGreaterThanOrEqual(400);
+      const depois = await prisma.contatoColaborador.findFirstOrThrow({
+        where: { colaboradorId: pessoaA.id },
+      });
+      expect(depois.celular).toBe(antes.celular);
+      const linha = await prisma.portalAlteracaoDados.findUniqueOrThrow({
+        where: { id: alteracao.id },
+      });
+      expect(linha.situacao).toBe("pendente");
+      expect(linha.decididoPorId).toBeNull();
+      expect(
+        await prisma.auditEvent.count({
+          where: {
+            resourceId: alteracao.id,
+            action: "portal_dados_alteracao_aprovada",
+          },
+        }),
+      ).toBe(0);
+      await prisma.portalAlteracaoDados.update({
+        where: { id: alteracao.id },
+        data: { situacao: "cancelada" },
+      });
+    });
   });
 
   // -----------------------------------------------------------------------
@@ -1071,6 +1140,32 @@ describe("T224 — Portal do colaborador (e2e)", () => {
         .expect(409);
     });
 
+    it("com gestor direto, o pedido nasce aguardando o gestor", async () => {
+      const vinculo = await prisma.vinculoFuncional.findFirstOrThrow({
+        where: { colaboradorId: pessoaA.id, empresaId: empresaA },
+      });
+      await prisma.contratoVinculo.update({
+        where: { vinculoId: vinculo.id },
+        data: { gestorDiretoColaboradorId: pessoaB.id },
+      });
+      try {
+        const dia = somarDias(HOJE, 120);
+        const r = await post("/v1/portal/eu/ferias", portalA)
+          .send({ tipo: "day_off", inicio: dia, fim: dia })
+          .expect(201);
+        expect(r.body.status).toBe("aguardando_gestor");
+        // A pessoa ainda cancela o que aguarda o gestor.
+        await post(`/v1/portal/eu/ferias/${r.body.id}/cancelar`, portalA)
+          .send()
+          .expect(204);
+      } finally {
+        await prisma.contratoVinculo.update({
+          where: { vinculoId: vinculo.id },
+          data: { gestorDiretoColaboradorId: null },
+        });
+      }
+    });
+
     it("o que o RH lançou a pessoa não cancela", async () => {
       const doRh = await post("/v1/ausencias", rhA)
         .send({
@@ -1146,6 +1241,22 @@ describe("T224 — Portal do colaborador (e2e)", () => {
   });
 
   // -----------------------------------------------------------------------
+  it("desativado na empresa: o Portal fecha, mesmo com o vínculo ativo", async () => {
+    await post(`/v1/colaboradores/${pessoaA.id}/desativar`, rhA)
+      .send()
+      .expect((r) => expect([200, 201, 204]).toContain(r.status));
+    expect(
+      await prisma.vinculoFuncional.count({
+        where: { colaboradorId: pessoaA.id, situacao: "ativo" },
+      }),
+    ).toBe(1);
+    await get("/v1/portal/eu", portalA).expect(403);
+    await post(`/v1/colaboradores/${pessoaA.id}/reativar`, rhA)
+      .send()
+      .expect((r) => expect([200, 201, 204]).toContain(r.status));
+    await get("/v1/portal/eu", portalA).expect(200);
+  });
+
   it("desligado: o Portal fecha", async () => {
     await prisma.vinculoFuncional.updateMany({
       where: { colaboradorId: pessoaA.id, empresaId: empresaA },

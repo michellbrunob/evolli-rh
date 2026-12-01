@@ -99,6 +99,22 @@ export function podeReceberConvite(situacao: SituacaoNoPortal): boolean {
   );
 }
 
+/**
+ * "Primeiro acesso": um link novo só se o convite aberto tiver pelo menos
+ * 5 minutos (protege a cota de e-mails de 24 h contra pedidos repetidos).
+ */
+export const INTERVALO_DO_REENVIO_MS = 5 * 60 * 1000;
+
+export function podeGerarLinkNovo(
+  aberto: { readonly criadoEm: Date } | null,
+  agora: Date,
+): boolean {
+  return (
+    aberto === null ||
+    agora.getTime() - aberto.criadoEm.getTime() >= INTERVALO_DO_REENVIO_MS
+  );
+}
+
 /** CPF informado (com ou sem máscara) igual ao do cadastro (11 dígitos). */
 export function cpfConfere(
   informado: string,
@@ -323,6 +339,20 @@ export function conferirMudancas(
 }
 
 // ---------------------------------------------------------------- ausências
+
+/**
+ * A regra da empresa: o colaborador pede, o gestor decide, o RH executa. Com
+ * gestor direto no contrato, o pedido nasce aguardando o gestor; sem ele,
+ * vai direto ao RH.
+ */
+export function statusInicialDoPedido(
+  gestorDiretoId: string | null,
+  colaboradorId: string,
+): "aguardando_gestor" | "aguardando_rh" {
+  return gestorDiretoId !== null && gestorDiretoId !== colaboradorId
+    ? "aguardando_gestor"
+    : "aguardando_rh";
+}
 
 /** D5 — o que a pessoa pode pedir pelo Portal (o RH registra os demais). */
 export const TIPOS_DO_PORTAL = [

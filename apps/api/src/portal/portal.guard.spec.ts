@@ -115,5 +115,15 @@ describe("T224 — PortalGuard", () => {
     expect(consultas.vinculo[0]).toMatchObject({
       where: { colaboradorId: "p1", empresaId: "emp-a", situacao: "ativo" },
     });
+    // Desativado na empresa não entra (lixeira do cadastro).
+    expect(consultas.vinculo[0]).toMatchObject({
+      where: {
+        colaborador: {
+          desativacoes: {
+            none: expect.objectContaining({ empresaId: "emp-a" }),
+          },
+        },
+      },
+    });
   });
 });

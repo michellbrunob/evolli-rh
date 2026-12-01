@@ -354,6 +354,7 @@ export class PortalAlteracoesService {
     para: "aprovada" | "recusada",
     motivo: string | null,
     ctx: Contexto,
+    db: Db = this.prisma,
   ) {
     const linha = await this.prisma.portalAlteracaoDados.findFirst({
       where: { id: alteracaoId, empresaId },
@@ -370,7 +371,7 @@ export class PortalAlteracoesService {
       );
       throw new NotFoundException();
     }
-    const r = await this.prisma.portalAlteracaoDados.updateMany({
+    const r = await db.portalAlteracaoDados.updateMany({
       where: { id: alteracaoId, empresaId, situacao: "pendente" },
       data: {
         situacao: para,
@@ -385,34 +386,32 @@ export class PortalAlteracoesService {
 
   async aprovar(alteracaoId: string, ctx: Contexto): Promise<AlteracaoApi> {
     const empresaId = this.empresaDoRh(ctx);
-    const linha = await this.reservar(
-      alteracaoId,
-      empresaId,
-      "aprovada",
-      null,
-      ctx,
-    );
-    try {
+    // Uma transação só: a decisão, contatos, dados pessoais, endereço e a
+    // trilha. Qualquer falha no meio desfaz tudo — a alteração segue
+    // pendente e nada fica gravado pela metade.
+    await this.prisma.$transaction(async (tx) => {
+      const linha = await this.reservar(
+        alteracaoId,
+        empresaId,
+        "aprovada",
+        null,
+        ctx,
+        tx,
+      );
       await this.aplicar(
         { colaboradorId: linha.colaboradorId, empresaId },
         (linha.mudancas ?? {}) as Mudancas,
         ctx,
+        tx,
       );
-    } catch (erro) {
-      // Não gravou: a alteração volta a esperar (nada fica pela metade).
-      await this.prisma.portalAlteracaoDados.update({
-        where: { id: alteracaoId },
-        data: { situacao: "pendente", decididoPorId: null, decididoEm: null },
-      });
-      throw erro;
-    }
-    await this.auditar(
-      this.prisma,
-      ctx,
-      "portal_dados_alteracao_aprovada",
-      alteracaoId,
-      empresaId,
-    );
+      await this.auditar(
+        tx,
+        ctx,
+        "portal_dados_alteracao_aprovada",
+        alteracaoId,
+        empresaId,
+      );
+    });
     return paraApi(
       await this.prisma.portalAlteracaoDados.findUniqueOrThrow({
         where: { id: alteracaoId },
@@ -453,6 +452,7 @@ export class PortalAlteracoesService {
     alvo: { colaboradorId: string; empresaId: string },
     mudancas: Mudancas,
     ctx: Contexto,
+    tx: Db,
   ): Promise<void> {
     const grupo = (g: "contato" | "perfil" | "endereco") =>
       LISTA_DE_CAMPOS.filter(
@@ -473,6 +473,7 @@ export class PortalAlteracoesService {
         alvo.colaboradorId,
         dto as RegistrarContatosColaboradorDto,
         ctx,
+        tx,
       );
     }
 
@@ -480,8 +481,8 @@ export class PortalAlteracoesService {
     const enderecoCampos = grupo("endereco");
     if (perfilCampos.length === 0 && enderecoCampos.length === 0) return;
     const [perfil, endereco] = await Promise.all([
-      this.prisma.perfilPessoalColaborador.findUnique({ where: chave }),
-      this.prisma.enderecoColaborador.findUnique({ where: chave }),
+      tx.perfilPessoalColaborador.findUnique({ where: chave }),
+      tx.enderecoColaborador.findUnique({ where: chave }),
     ]);
     const dto: { perfilPessoal?: PerfilPessoalDto; endereco?: EnderecoDto } =
       {};
@@ -522,6 +523,6 @@ export class PortalAlteracoesService {
       for (const c of enderecoCampos) atual[c] = mudancas[c]!.para;
       dto.endereco = atual as unknown as EnderecoDto;
     }
-    await this.dadosPessoais.registrar(alvo.colaboradorId, dto, ctx);
+    await this.dadosPessoais.registrar(alvo.colaboradorId, dto, ctx, tx);
   }
 }

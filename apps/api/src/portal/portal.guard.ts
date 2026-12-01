@@ -12,6 +12,7 @@ import { PrismaService } from "../database/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { extractRequestMetadata } from "../auth/request-metadata.util";
 import { hojeEmSaoPaulo } from "../pessoas/ausencias/calculo-ausencias";
+import { semDesativacaoVigente } from "../pessoas/colaborador/desativacao";
 
 /**
  * T224 — D4: quem a sessão do Portal é. Resolvido SÓ pelo servidor, a cada
@@ -88,6 +89,9 @@ export class PortalGuard implements CanActivate {
         colaboradorId: ligacao.colaboradorId,
         empresaId: ligacao.empresaId,
         situacao: "ativo",
+        // Desativado na empresa (lixeira do cadastro) não entra, mesmo com o
+        // vínculo ainda ativo.
+        colaborador: semDesativacaoVigente(ligacao.empresaId),
       },
       select: { id: true },
     });

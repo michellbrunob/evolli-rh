@@ -1,4 +1,7 @@
 import {
+  INTERVALO_DO_REENVIO_MS,
+  podeGerarLinkNovo,
+  statusInicialDoPedido,
   bloqueiosDoPedido,
   conferirMudancas,
   cpfConfere,
@@ -303,5 +306,29 @@ describe("pedido de férias e ausências", () => {
         observacao: "x".repeat(501),
       }),
     ).toEqual([{ regra: "observacao_longa", maximo: 500 }]);
+  });
+});
+
+describe("revisão da T224", () => {
+  it("pedido com gestor direto aguarda o gestor; sem ele (ou ele mesmo), o RH", () => {
+    expect(statusInicialDoPedido("gestor-1", "pessoa-1")).toBe(
+      "aguardando_gestor",
+    );
+    expect(statusInicialDoPedido(null, "pessoa-1")).toBe("aguardando_rh");
+    expect(statusInicialDoPedido("pessoa-1", "pessoa-1")).toBe("aguardando_rh");
+  });
+
+  it("primeiro acesso: link novo só com convite aberto há 5 minutos ou mais", () => {
+    expect(INTERVALO_DO_REENVIO_MS).toBe(5 * 60 * 1000);
+    expect(podeGerarLinkNovo(null, AGORA)).toBe(true);
+    const criadoEm = (msAtras: number) => ({
+      criadoEm: new Date(AGORA.getTime() - msAtras),
+    });
+    expect(
+      podeGerarLinkNovo(criadoEm(INTERVALO_DO_REENVIO_MS - 1), AGORA),
+    ).toBe(false);
+    expect(podeGerarLinkNovo(criadoEm(INTERVALO_DO_REENVIO_MS), AGORA)).toBe(
+      true,
+    );
   });
 });

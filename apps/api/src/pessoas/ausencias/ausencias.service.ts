@@ -50,6 +50,7 @@ import {
 } from "./calculo-ausencias";
 import {
   bloqueiosDoPedido,
+  statusInicialDoPedido,
   type BloqueioDoPedido,
 } from "../../portal/regras-portal";
 import { RecusaDoPortalException } from "../../portal/recusa-do-portal";
@@ -1446,6 +1447,11 @@ export class AusenciasService {
           })),
         });
       }
+      // Colaborador pede, gestor decide, RH executa.
+      const contrato = await tx.contratoVinculo.findUnique({
+        where: { vinculoId: principal.id },
+        select: { gestorDiretoColaboradorId: true },
+      });
       const criada = await tx.ausencia.create({
         data: {
           empresaId,
@@ -1458,7 +1464,10 @@ export class AusenciasService {
           periodoAquisitivoInicio: periodoInicio
             ? dataDoDia(periodoInicio)
             : null,
-          status: "aguardando_rh",
+          status: statusInicialDoPedido(
+            contrato?.gestorDiretoColaboradorId ?? null,
+            colaboradorId,
+          ),
           observacao: dto.observacao ?? null,
           registradoPorId: ctx.actor.id,
         },
