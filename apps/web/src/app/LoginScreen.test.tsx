@@ -401,9 +401,11 @@ describe("LoginScreen — composição institucional (T160)", () => {
     // principal da tela.
     expect(within(painel).queryAllByRole("heading")).toHaveLength(0);
     const principal = screen.getByRole("main");
-    expect(principal).toHaveTextContent("Use o e-mail e a senha da sua conta.");
     expect(principal).toHaveTextContent(
-      "Ainda não tem acesso? Peça a quem administra o Evolli na sua empresa.",
+      "Use o e-mail e a senha da sua conta. Serve para o painel do RH e para o Portal do colaborador.",
+    );
+    expect(principal).toHaveTextContent(
+      "Ainda não tem acesso? Peça a quem administra o Evolli na sua empresa. Recebeu o convite do Portal e ainda não criou a senha? Primeiro acesso",
     );
     expect(principal).toHaveTextContent(
       "Acesso restrito a contas autorizadas.",
@@ -491,11 +493,14 @@ describe("LoginScreen — composição institucional (T160)", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  it("não há link nenhum na porta de entrada", () => {
-    // Um link aqui seria ou uma ação sem contrato ("esqueci minha senha") ou
-    // saída para fora do produto. Nenhuma das duas existe.
+  it("o único link da porta de entrada é o Primeiro acesso ao Portal (T224)", () => {
+    // Nenhuma saída para fora do produto: só a tela pública do Portal, que
+    // tem contrato no servidor (resposta neutra).
     render(<LoginScreen onLoginSuccess={vi.fn()} />);
-    expect(screen.queryAllByRole("link")).toHaveLength(0);
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveTextContent("Primeiro acesso");
+    expect(links[0]).toHaveAttribute("href", "#/portal/primeiro-acesso");
   });
 
   it("na etapa de credenciais, só mostrar a senha, Entrar e Esqueci minha senha", () => {

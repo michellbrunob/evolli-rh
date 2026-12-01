@@ -1,0 +1,312 @@
+/**
+ * T224 — Minha escala e ponto (D5), só leitura. "Escala": os dias que o RH
+ * PUBLICOU (o rascunho nunca aparece), quatro semanas por vez, e o padrão
+ * atual. "Ponto": as próprias marcações do mês.
+ */
+import { useState } from "react";
+import {
+  obterEscala,
+  obterPonto,
+  type EscalaDoPortal,
+} from "../../api/portalClient";
+import { Button } from "../../components";
+import {
+  diaCivilDeHoje,
+  diaPorExtensoComSemana,
+  formatarCompetenciaPorExtenso,
+  intervaloCurtoDeDias,
+} from "../../format/data";
+import { plural } from "../../format/plural";
+import {
+  IconeAvancar,
+  IconeCalendario,
+  IconeInformacao,
+  IconeRelogio,
+  IconeVoltar,
+} from "../../ui/icones";
+import {
+  CabecalhoDaTela,
+  Carregando,
+  Cartao,
+  FalhaAoCarregar,
+  useCarga,
+} from "./componentesDoPortal";
+import { somarMes } from "./CalendarioPortal";
+import "./MinhaEscalaPortal.css";
+
+const SEMANAS = 4;
+const dois = (n: number) => String(n).padStart(2, "0");
+
+/** Dia civil somado de `n` dias. */
+export function somarDiasCivis(dia: string, n: number): string {
+  const [a, m, d] = dia.split("-").map(Number) as [number, number, number];
+  const data = new Date(Date.UTC(a, m - 1, d + n));
+  return `${data.getUTCFullYear()}-${dois(data.getUTCMonth() + 1)}-${dois(data.getUTCDate())}`;
+}
+
+const ROTULO_DO_DIA: Readonly<Record<string, string>> = {
+  trabalho: "Trabalho",
+  folga: "Folga",
+  dsr: "Descanso semanal",
+  sobreaviso: "Sobreaviso",
+};
+
+const ROTULO_DA_MARCACAO: Readonly<Record<string, string>> = {
+  entrada: "Entrada",
+  saida: "Saída",
+  inicio_pausa: "Início da pausa",
+  fim_pausa: "Fim da pausa",
+};
+
+/** "08:00 às 12:00 · 13:00 às 17:00" dos períodos gravados no dia. */
+export function horariosDoDia(periodos: unknown): string | null {
+  if (!Array.isArray(periodos)) return null;
+  const validos = periodos.filter(
+    (p): p is { inicio: string; fim: string } =>
+      typeof p === "object" &&
+      p !== null &&
+      typeof (p as { inicio?: unknown }).inicio === "string" &&
+      typeof (p as { fim?: unknown }).fim === "string",
+  );
+  if (validos.length === 0) return null;
+  return validos.map((p) => `${p.inicio} às ${p.fim}`).join(" · ");
+}
+
+export function MinhaEscalaPortal() {
+  const [aba, setAba] = useState<"escala" | "ponto">("escala");
+  return (
+    <div className="portal-escala">
+      <CabecalhoDaTela
+        tela="escala"
+        subtitulo="Seus turnos como o RH publicou e as suas marcações de ponto."
+      />
+      <div className="portal-abas" role="tablist" aria-label="Escala e ponto">
+        <button
+          type="button"
+          role="tab"
+          id="portal-escala-aba-escala"
+          aria-selected={aba === "escala"}
+          aria-controls="portal-escala-painel"
+          onClick={() => setAba("escala")}
+        >
+          Escala
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="portal-escala-aba-ponto"
+          aria-selected={aba === "ponto"}
+          aria-controls="portal-escala-painel"
+          onClick={() => setAba("ponto")}
+        >
+          Ponto
+        </button>
+      </div>
+      <div
+        role="tabpanel"
+        id="portal-escala-painel"
+        aria-labelledby={`portal-escala-aba-${aba}`}
+      >
+        {aba === "escala" ? <Escala /> : <Ponto />}
+      </div>
+    </div>
+  );
+}
+
+function Escala() {
+  const hoje = diaCivilDeHoje();
+  const [inicio, setInicio] = useState(hoje);
+  const fim = somarDiasCivis(inicio, SEMANAS * 7 - 1);
+  const { dados, estado, recarregar } = useCarga(
+    () => obterEscala(inicio, fim),
+    inicio,
+  );
+  return (
+    <>
+      <div className="portal-escala__barra">
+        <p className="portal-escala__periodo" aria-live="polite">
+          {intervaloCurtoDeDias(inicio, fim)}
+        </p>
+        <div className="portal-escala__navegacao">
+          <button
+            type="button"
+            className="portal-escala__seta"
+            aria-label="Quatro semanas antes"
+            onClick={() => setInicio((d) => somarDiasCivis(d, -SEMANAS * 7))}
+          >
+            <IconeVoltar tamanho={18} />
+          </button>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={inicio === hoje}
+            onClick={() => setInicio(hoje)}
+          >
+            Hoje
+          </Button>
+          <button
+            type="button"
+            className="portal-escala__seta"
+            aria-label="Quatro semanas depois"
+            onClick={() => setInicio((d) => somarDiasCivis(d, SEMANAS * 7))}
+          >
+            <IconeAvancar tamanho={18} />
+          </button>
+        </div>
+      </div>
+      {estado === "falha" && !dados ? (
+        <FalhaAoCarregar onTentar={recarregar} />
+      ) : !dados ? (
+        <Carregando />
+      ) : (
+        <ConteudoDaEscala escala={dados} />
+      )}
+      <p className="portal-faixa">
+        <IconeInformacao tamanho={18} />A escala é publicada pelo RH. Para
+        trocar um turno ou pedir uma folga, fale com o RH ou use Férias e
+        ausências.
+      </p>
+    </>
+  );
+}
+
+function ConteudoDaEscala({ escala }: { readonly escala: EscalaDoPortal }) {
+  const padrao = escala.padrao
+    ? [escala.padrao.modelo, escala.padrao.turno].filter(Boolean).join(" · ")
+    : null;
+  return (
+    <>
+      {padrao ? (
+        <p className="portal-escala__padrao">
+          <IconeRelogio tamanho={18} />
+          <span>
+            Padrão atual: <strong>{padrao}</strong>
+          </span>
+        </p>
+      ) : null}
+      {escala.dias.length === 0 ? (
+        <Cartao>
+          <div className="portal-vazio">
+            <IconeCalendario tamanho={32} />
+            <p className="portal-vazio__titulo">
+              Sua escala ainda não foi publicada
+            </p>
+            <p>
+              Quando o RH publicar os seus turnos deste período, eles aparecem
+              aqui.
+            </p>
+          </div>
+        </Cartao>
+      ) : (
+        <Cartao>
+          <ul className="portal-lista">
+            {escala.dias.map((d) => {
+              const horarios = horariosDoDia(d.periodos);
+              return (
+                <li key={d.dia} className="portal-lista__item">
+                  <span className="portal-lista__texto">
+                    <p className="portal-lista__titulo">
+                      {diaPorExtensoComSemana(d.dia)}
+                    </p>
+                    <p className="portal-lista__sub">
+                      {[
+                        ROTULO_DO_DIA[d.tipo] ?? d.tipo,
+                        d.turno,
+                        horarios,
+                        d.intervaloMinutos > 0
+                          ? `intervalo de ${d.intervaloMinutos} min`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    {d.observacao ? (
+                      <p className="portal-lista__sub">{d.observacao}</p>
+                    ) : null}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </Cartao>
+      )}
+    </>
+  );
+}
+
+function Ponto() {
+  const mesDeHoje = diaCivilDeHoje().slice(0, 7);
+  const [mes, setMes] = useState(mesDeHoje);
+  const { dados, estado, recarregar } = useCarga(() => obterPonto(mes), mes);
+  const atual = dados && dados.mes === mes ? dados : null;
+  const nome = formatarCompetenciaPorExtenso(mes);
+  return (
+    <>
+      <div className="portal-escala__barra">
+        <p className="portal-escala__periodo" aria-live="polite">
+          {nome.charAt(0).toUpperCase() + nome.slice(1)}
+        </p>
+        <div className="portal-escala__navegacao">
+          <button
+            type="button"
+            className="portal-escala__seta"
+            aria-label="Mês anterior"
+            onClick={() => setMes((m) => somarMes(m, -1))}
+          >
+            <IconeVoltar tamanho={18} />
+          </button>
+          <button
+            type="button"
+            className="portal-escala__seta"
+            aria-label="Próximo mês"
+            disabled={mes >= mesDeHoje}
+            onClick={() => setMes((m) => somarMes(m, 1))}
+          >
+            <IconeAvancar tamanho={18} />
+          </button>
+        </div>
+      </div>
+      {estado === "falha" && !atual ? (
+        <FalhaAoCarregar onTentar={recarregar} />
+      ) : !atual ? (
+        <Carregando />
+      ) : atual.dias.length === 0 ? (
+        <Cartao>
+          <div className="portal-vazio">
+            <IconeRelogio tamanho={32} />
+            <p className="portal-vazio__titulo">Nenhuma marcação neste mês</p>
+            <p>As suas marcações de ponto do mês aparecem aqui.</p>
+          </div>
+        </Cartao>
+      ) : (
+        <Cartao
+          titulo={plural(
+            atual.dias.length,
+            "dia com marcação",
+            "dias com marcação",
+          )}
+        >
+          <ul className="portal-lista">
+            {atual.dias.map((d) => (
+              <li key={d.dia} className="portal-lista__item">
+                <span className="portal-lista__texto">
+                  <p className="portal-lista__titulo">
+                    {diaPorExtensoComSemana(d.dia)}
+                  </p>
+                  <ul className="portal-escala__marcacoes">
+                    {d.marcacoes.map((m, i) => (
+                      <li key={i}>
+                        <span className="portal-escala__hora">{m.hora}</span>{" "}
+                        {ROTULO_DA_MARCACAO[m.tipo] ?? m.tipo}
+                      </li>
+                    ))}
+                  </ul>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Cartao>
+      )}
+    </>
+  );
+}

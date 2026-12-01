@@ -1,0 +1,55 @@
+/* T224 — Início do Portal. Só tokens. */
+
+.portal-inicio__contador {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  margin-left: var(--space-xs);
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  vertical-align: middle;
+}
+
+.portal-inicio__nota {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-inicio__vazio {
+  margin: 0;
+  color: var(--color-ink-muted);
+}
+
+.portal-inicio__voce {
+  color: var(--color-ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.portal-inicio__dia {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-xxs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-inicio__seta {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+}

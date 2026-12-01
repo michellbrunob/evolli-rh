@@ -160,6 +160,15 @@ export type ResponderPesquisaProps =
       readonly token: string;
       /** Injetável nos testes; em produção, o cliente público de verdade. */
       readonly cliente?: ClientePesquisaPublica;
+      /**
+       * T224 — aberta pelo Portal do colaborador: a sessão já identificou a
+       * pessoa, e o servidor devolveu o passe. Começa identificada (sem
+       * pedir CPF e nascimento de novo).
+       */
+      readonly passeInicial?: {
+        readonly passe: string;
+        readonly primeiroNome: string;
+      };
       readonly previa?: undefined;
       readonly aoSairDaPrevia?: undefined;
     }
@@ -174,6 +183,7 @@ export type ResponderPesquisaProps =
       readonly aoSairDaPrevia?: () => void;
       readonly token?: undefined;
       readonly cliente?: undefined;
+      readonly passeInicial?: undefined;
     };
 
 type Etapa =
@@ -388,8 +398,13 @@ export function ResponderPesquisa(props: ResponderPesquisaProps) {
   const [erroIdent, setErroIdent] = useState<string | null>(null);
   const [avisoIdent, setAvisoIdent] = useState<string | null>(null);
   const [identificando, setIdentificando] = useState(false);
-  const passeRef = useRef<string | null>(null);
-  const [primeiroNome, setPrimeiroNome] = useState("");
+  const passeInicial = props.passeInicial ?? null;
+  const passeRef = useRef<string | null>(passeInicial?.passe ?? null);
+  const [primeiroNome, setPrimeiroNome] = useState(
+    passeInicial?.primeiroNome ?? "",
+  );
+  /** T224 — passe do Portal ainda não usado para abrir a avaliação. */
+  const semeadoRef = useRef(passeInicial !== null);
   /** Depois de reidentificar (passe vencido), volta à última tela. */
   const voltarAoFimRef = useRef(false);
 
@@ -526,6 +541,17 @@ export function ResponderPesquisa(props: ResponderPesquisaProps) {
     if (!pesquisa) return;
     if (!gruposDaPesquisa.every(grupoEscolhido)) {
       setFaltaGrupo(true);
+      return;
+    }
+    // T224 — veio do Portal já identificada: a avaliação abre direto.
+    if (
+      semeadoRef.current &&
+      passeRef.current !== null &&
+      pesquisa.modelo &&
+      ehAvaliacao(pesquisa.modelo)
+    ) {
+      semeadoRef.current = false;
+      aposIdentificar(passeRef.current, primeiroNome);
       return;
     }
     if (pesquisa.identificacao !== "anonima" && passeRef.current === null) {

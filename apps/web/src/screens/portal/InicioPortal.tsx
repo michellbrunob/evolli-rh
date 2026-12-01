@@ -1,0 +1,268 @@
+/**
+ * T224 — Início do Portal (D5): a data por extenso, as boas-vindas, o bloco
+ * "Para você" com as pendências da própria pessoa (cada uma leva à tela que
+ * a resolve) e, ao lado, os próximos eventos (feriados) e os aniversariantes.
+ * O mural de comunicados fica para a fatia 2 (D6).
+ */
+import { obterInicio, type InicioDoPortal } from "../../api/portalClient";
+import { Button } from "../../components";
+import {
+  diaCivilDeHoje,
+  diaMesCurto,
+  diaPorExtensoComSemana,
+} from "../../format/data";
+import { plural } from "../../format/plural";
+import {
+  IconeAviao,
+  IconeAvancar,
+  IconeBolo,
+  IconeCalendario,
+  IconePerfil,
+  IconePesquisas,
+  IconeSucesso,
+} from "../../ui/icones";
+import {
+  CabecalhoDaTela,
+  Carregando,
+  Cartao,
+  FalhaAoCarregar,
+  useCarga,
+} from "./componentesDoPortal";
+import { iniciais, primeiroNome, usePortal } from "./contextoDoPortal";
+import type { TelaDoPortal } from "./telasDoPortal";
+import "./InicioPortal.css";
+
+interface Pendencia {
+  readonly chave: string;
+  readonly titulo: string;
+  readonly texto: string;
+  readonly acao: string;
+  readonly tela: TelaDoPortal;
+  readonly icone: typeof IconePesquisas;
+}
+
+/** As pendências da pessoa, na ordem em que pedem ação. */
+export function pendenciasDoInicio(
+  p: InicioDoPortal["pendencias"],
+): Pendencia[] {
+  const lista: Pendencia[] = [];
+  if (p.pesquisas > 0) {
+    lista.push({
+      chave: "pesquisas",
+      titulo: plural(p.pesquisas, "pesquisa aberta", "pesquisas abertas"),
+      texto: "Sua opinião ajuda a empresa a melhorar.",
+      acao: "Responder",
+      tela: "pesquisas",
+      icone: IconePesquisas,
+    });
+  }
+  if (p.pedidosEmAberto > 0) {
+    lista.push({
+      chave: "pedidos",
+      titulo: plural(
+        p.pedidosEmAberto,
+        "pedido aguardando resposta",
+        "pedidos aguardando resposta",
+      ),
+      texto: "O RH responde por Férias e ausências.",
+      acao: "Acompanhar",
+      tela: "ferias",
+      icone: IconeAviao,
+    });
+  }
+  if (p.alteracaoPendente) {
+    lista.push({
+      chave: "dados",
+      titulo: "Alteração de dados em análise",
+      texto: "O RH vai conferir o que você pediu para mudar.",
+      acao: "Ver",
+      tela: "dados",
+      icone: IconePerfil,
+    });
+  }
+  return lista;
+}
+
+export function InicioPortal() {
+  const { perfil, navegar, celular } = usePortal();
+  const { dados, estado, recarregar } = useCarga(obterInicio);
+  const hoje = diaCivilDeHoje();
+
+  return (
+    <div className="portal-inicio">
+      <CabecalhoDaTela
+        tela="inicio"
+        antes={diaPorExtensoComSemana(hoje)}
+        titulo={`Boas-vindas ao portal, ${primeiroNome(perfil.nome)}!`}
+      />
+      {estado === "carregando" && !dados ? <Carregando /> : null}
+      {estado === "falha" && !dados ? (
+        <FalhaAoCarregar onTentar={recarregar} />
+      ) : null}
+      {dados ? (
+        <div className="portal-grade">
+          <div>
+            <ParaVoce
+              pendencias={pendenciasDoInicio(dados.pendencias)}
+              onIr={navegar}
+              compacto={celular}
+            />
+          </div>
+          <div className="portal-grade__lateral">
+            <Cartao
+              titulo="Próximos eventos"
+              rotuloId="portal-inicio-eventos"
+              acao={
+                <Button
+                  type="button"
+                  variant="subtle"
+                  onClick={() => navegar("calendario")}
+                >
+                  Ver calendário
+                </Button>
+              }
+            >
+              {dados.eventos.length === 0 ? (
+                <p className="portal-inicio__vazio">
+                  Nenhum evento nos próximos dias.
+                </p>
+              ) : (
+                <ul className="portal-lista">
+                  {dados.eventos.map((e) => (
+                    <li
+                      key={`${e.dia}-${e.nome}`}
+                      className="portal-lista__item"
+                    >
+                      <span className="portal-icone-quadro" aria-hidden="true">
+                        <IconeCalendario tamanho={20} />
+                      </span>
+                      <span className="portal-lista__texto">
+                        <p className="portal-lista__titulo">{e.nome}</p>
+                        <p className="portal-lista__sub">
+                          Feriado · {diaPorExtensoComSemana(e.dia)}
+                        </p>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Cartao>
+            <Cartao
+              titulo="Aniversariantes"
+              rotuloId="portal-inicio-aniversarios"
+            >
+              {dados.aniversarios.length === 0 ? (
+                <p className="portal-inicio__vazio">
+                  Nenhum aniversário nos próximos dias.
+                </p>
+              ) : (
+                <ul className="portal-lista">
+                  {dados.aniversarios.map((a) => (
+                    <li
+                      key={`${a.dia}-${a.nome}`}
+                      className="portal-lista__item"
+                    >
+                      <span className="portal-avatar" aria-hidden="true">
+                        {iniciais(a.nome)}
+                      </span>
+                      <span className="portal-lista__texto">
+                        <p className="portal-lista__titulo">
+                          {a.nome}
+                          {a.voce ? (
+                            <span className="portal-inicio__voce"> (você)</span>
+                          ) : null}
+                        </p>
+                      </span>
+                      <span className="portal-inicio__dia">
+                        <IconeBolo tamanho={16} />
+                        {diaMesCurto(a.dia)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Cartao>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function ParaVoce({
+  pendencias,
+  onIr,
+  compacto,
+}: {
+  readonly pendencias: readonly Pendencia[];
+  readonly onIr: (tela: TelaDoPortal) => void;
+  readonly compacto: boolean;
+}) {
+  return (
+    <Cartao
+      rotuloId="portal-inicio-para-voce"
+      titulo={
+        <>
+          Para você
+          {pendencias.length > 0 ? (
+            <span className="portal-inicio__contador">
+              <span aria-hidden="true">{pendencias.length}</span>
+              <span className="portal-so-leitor">
+                {plural(pendencias.length, "pendência", "pendências")}
+              </span>
+            </span>
+          ) : null}
+        </>
+      }
+      acao={
+        pendencias.length > 0 && !compacto ? (
+          <span className="portal-inicio__nota">Some quando você resolver</span>
+        ) : undefined
+      }
+    >
+      {pendencias.length === 0 ? (
+        <div className="portal-vazio">
+          <IconeSucesso tamanho={32} />
+          <p className="portal-vazio__titulo">Tudo em dia</p>
+          <p>Nada esperando por você agora.</p>
+        </div>
+      ) : (
+        <ul className="portal-lista">
+          {pendencias.map((p) => {
+            const Icone = p.icone;
+            return (
+              <li key={p.chave} className="portal-lista__item">
+                <span className="portal-icone-quadro" aria-hidden="true">
+                  <Icone tamanho={20} />
+                </span>
+                <span className="portal-lista__texto">
+                  <p className="portal-lista__titulo">{p.titulo}</p>
+                  <p className="portal-lista__sub">{p.texto}</p>
+                </span>
+                {compacto ? (
+                  <button
+                    type="button"
+                    className="portal-inicio__seta"
+                    aria-label={`${p.acao}: ${p.titulo}`}
+                    onClick={() => onIr(p.tela)}
+                  >
+                    <IconeAvancar tamanho={20} />
+                  </button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => onIr(p.tela)}
+                    aria-label={`${p.acao}: ${p.titulo}`}
+                  >
+                    {p.acao}
+                  </Button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Cartao>
+  );
+}

@@ -63,6 +63,8 @@ describe("estrutura dos grupos", () => {
       // T216 — Pesquisas (Pessoas › Pesquisas).
       "Pesquisas",
       "Liderança",
+      // T224 — Portal do colaborador (lado do RH).
+      "Portal do colaborador",
       // T215 — Segurança (Sessões ativas e Permissões de acesso).
       "Segurança",
       // T221 — Administração do Sistema (só master_tecnico).
@@ -207,8 +209,8 @@ describe("o estado declarado bate com o código", () => {
     "solicitacoes-rh":
       "src/screens/solicitacoes-rh/CentralSolicitacoesRHScreen.tsx",
     relatorios: "src/screens/relatorios/ExcecoesPontoScreen.tsx",
-    "portal-colaborador":
-      "src/screens/portal-colaborador/VisaoGeralPortalScreen.tsx",
+    // T224 — Portal do colaborador (lado do RH): `/v1/portal/*`.
+    "portal-colaborador": "src/screens/portal-rh/PortalRhScreen.tsx",
     // T221 — Administração do Sistema (`/v1/sistema/*`); as seções são
     // sub-páginas da mesma tela.
     "administracao-sistema": "src/screens/sistema/AdministracaoDoSistema.tsx",
@@ -363,7 +365,8 @@ describe("destinos preservados", () => {
 
   it("T211 — os demonstrativos continuam no mapa, fora do menu", () => {
     const demo = GRUPOS.find((g) => g.titulo === "Demonstração")!;
-    expect(demo.destinos).toHaveLength(8);
+    // T224 — o Portal do colaborador saiu da Demonstração (módulo real).
+    expect(demo.destinos).toHaveLength(7);
     render(
       <PainelNavigation destinoAtivoId="pessoas" onSelecionar={() => {}} />,
     );
@@ -727,12 +730,12 @@ describe("módulo, submenu e destino ativo (T159 — evolução visual)", () => 
     // Segurança. T215 — Benefícios virou módulo (sai dos itens em
     // desenvolvimento). T216 — Pesquisas também virou módulo. T221 —
     // Administração do Sistema é módulo, mas só do master_tecnico: o rh
-    // não o vê.
+    // não o vê. T224 — o Portal virou módulo (sai dos em desenvolvimento).
     const modulosNoMenu = MENU_LATERAL.flatMap((secao) =>
       secao.entradas.filter((e) => e.tipo === "modulo"),
     ).length;
-    expect(modulosNoMenu).toBe(8);
-    expect(icones.length).toBe(modulosNoMenu - 1 + 7);
+    expect(modulosNoMenu).toBe(9);
+    expect(icones.length).toBe(modulosNoMenu - 1 + 6);
     for (const icone of icones) {
       expect(icone).toHaveAttribute("aria-hidden", "true");
       expect(icone).toHaveAttribute("focusable", "false");

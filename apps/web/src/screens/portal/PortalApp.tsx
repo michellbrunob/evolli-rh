@@ -1,0 +1,643 @@
+/**
+ * T224 — o shell do Portal do colaborador (D4, D8, D9).
+ *
+ * Montado pelo `AutenticacaoApp` quando o ator é `colaborador` (login único,
+ * D1). Computador: menu lateral fixo e cabeçalho fino com a trilha e o menu
+ * da conta (e-mail, Meus dados, Alterar senha, Sair). Celular (até 767 px):
+ * topo simples, barra inferior com 4 atalhos e "Mais", que abre a folha com
+ * as demais telas.
+ *
+ * Toda troca de tela passa pela guarda de saída (T200): com "Editar meus
+ * dados" pendente, nada é descartado sem confirmação. A rota é
+ * `#/portal/<tela>`; o perfil (nome, empresa, pendências) vem de
+ * `GET /v1/portal/eu`.
+ */
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { obterPerfil, type PerfilDoPortal } from "../../api/portalClient";
+import { useGuardaDeSaida } from "../../app/guardaDeSaida";
+import { MarcaEvolli } from "../../app/marca/MarcaEvolli";
+import { Button } from "../../components";
+import {
+  IconeAbrir,
+  IconeCadeado,
+  IconeFechar,
+  IconeMaisAcoes,
+  IconePerfil,
+  IconeSuporte,
+} from "../../ui/icones";
+import { plural } from "../../format/plural";
+import {
+  ProvedorDoPortal,
+  iniciais,
+  usePortal,
+  type ContextoDoPortal,
+} from "./contextoDoPortal";
+import {
+  BARRA_INFERIOR,
+  MENU_DO_PORTAL,
+  rotaDaTela,
+  rotuloDaTela,
+  telaDaRota,
+  tituloDaTela,
+  type TelaDoPortal,
+} from "./telasDoPortal";
+import { AlterarSenhaJanela } from "./AlterarSenhaJanela";
+import { InicioPortal } from "./InicioPortal";
+import { CalendarioPortal } from "./CalendarioPortal";
+import { MinhaEscalaPortal } from "./MinhaEscalaPortal";
+import { MeusDadosPortal } from "./MeusDadosPortal";
+import { EditarMeusDadosPortal } from "./EditarMeusDadosPortal";
+import { DocumentosPortal } from "./DocumentosPortal";
+import { HoleritePortal } from "./HoleritePortal";
+import { BeneficiosPortal } from "./BeneficiosPortal";
+import { FeriasPortal } from "./FeriasPortal";
+import { PesquisasPortal } from "./PesquisasPortal";
+import { DesenvolvimentoPortal } from "./DesenvolvimentoPortal";
+import { SolicitacoesPortal } from "./SolicitacoesPortal";
+import "./portal.css";
+import "./PortalApp.css";
+
+const TELAS: Record<TelaDoPortal, () => ReactNode> = {
+  inicio: () => <InicioPortal />,
+  calendario: () => <CalendarioPortal />,
+  escala: () => <MinhaEscalaPortal />,
+  dados: () => <MeusDadosPortal />,
+  "editar-dados": () => <EditarMeusDadosPortal />,
+  documentos: () => <DocumentosPortal />,
+  holerite: () => <HoleritePortal />,
+  beneficios: () => <BeneficiosPortal />,
+  ferias: () => <FeriasPortal />,
+  pesquisas: () => <PesquisasPortal />,
+  desenvolvimento: () => <DesenvolvimentoPortal />,
+  solicitacoes: () => <SolicitacoesPortal />,
+};
+
+const CONSULTA_CELULAR = "(max-width: 767px)";
+
+function useCelular(): boolean {
+  const [celular, setCelular] = useState(
+    () =>
+      typeof window.matchMedia === "function" &&
+      window.matchMedia(CONSULTA_CELULAR).matches,
+  );
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia(CONSULTA_CELULAR);
+    const mudou = () => setCelular(mq.matches);
+    mq.addEventListener?.("change", mudou);
+    return () => mq.removeEventListener?.("change", mudou);
+  }, []);
+  return celular;
+}
+
+export interface PortalAppProps {
+  readonly onSair: () => void;
+  /** Sessão encerrada por fora (401): sai como no logout. */
+  readonly onSessaoEncerrada?: () => void;
+}
+
+export function PortalApp({ onSair }: PortalAppProps) {
+  const [perfil, setPerfil] = useState<PerfilDoPortal | null>(null);
+  const [falhou, setFalhou] = useState(false);
+  const [vez, setVez] = useState(0);
+  const [tela, setTela] = useState<TelaDoPortal>(
+    () => telaDaRota(window.location.hash) ?? "inicio",
+  );
+  const [senhaAberta, setSenhaAberta] = useState(false);
+  const celular = useCelular();
+  const guarda = useGuardaDeSaida();
+
+  useEffect(() => {
+    let vivo = true;
+    obterPerfil().then(
+      (p) => {
+        if (vivo) {
+          setPerfil(p);
+          setFalhou(false);
+        }
+      },
+      () => {
+        if (vivo) setFalhou(true);
+      },
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [vez]);
+
+  useEffect(() => {
+    document.title = `${rotuloDaTela(tela)} · Portal do colaborador · Evolli`;
+  }, [tela]);
+
+  // A URL acompanha a tela; voltar/avançar do navegador troca de tela.
+  useEffect(() => {
+    if (telaDaRota(window.location.hash) !== tela) {
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${window.location.pathname}${window.location.search}${rotaDaTela(tela)}`,
+      );
+    }
+  }, [tela]);
+  useEffect(() => {
+    const aoMudar = () => {
+      const pedida = telaDaRota(window.location.hash);
+      if (pedida) setTela(pedida);
+    };
+    window.addEventListener("popstate", aoMudar);
+    window.addEventListener("hashchange", aoMudar);
+    return () => {
+      window.removeEventListener("popstate", aoMudar);
+      window.removeEventListener("hashchange", aoMudar);
+    };
+  }, []);
+
+  const navegar = useCallback(
+    (destino: TelaDoPortal) => {
+      guarda.solicitarSaida({
+        executar: () => {
+          window.history.pushState(
+            window.history.state,
+            "",
+            `${window.location.pathname}${window.location.search}${rotaDaTela(destino)}`,
+          );
+          setTela(destino);
+        },
+      });
+    },
+    [guarda],
+  );
+
+  const sair = useCallback(() => {
+    guarda.solicitarSaida({ executar: onSair });
+  }, [guarda, onSair]);
+
+  if (falhou && !perfil) {
+    return (
+      <main className="portal-falha" role="alert">
+        <MarcaEvolli altura={28} />
+        <p>Não foi possível abrir o Portal agora.</p>
+        <div className="portal-falha__acoes">
+          <Button type="button" onClick={() => setVez((v) => v + 1)}>
+            Tentar de novo
+          </Button>
+          <Button type="button" variant="secondary" onClick={onSair}>
+            Sair
+          </Button>
+        </div>
+      </main>
+    );
+  }
+  if (!perfil) {
+    return (
+      <p className="portal-estado portal-estado--tela" role="status">
+        Abrindo o Portal…
+      </p>
+    );
+  }
+
+  const contexto: ContextoDoPortal = {
+    perfil,
+    recarregarPerfil: () => setVez((v) => v + 1),
+    navegar,
+    abrirAlterarSenha: () => setSenhaAberta(true),
+    sair,
+    celular,
+  };
+
+  return (
+    <ProvedorDoPortal value={contexto}>
+      <div className={celular ? "portal portal--celular" : "portal"}>
+        {celular ? <TopoDoCelular /> : <MenuLateral telaAtual={tela} />}
+        <div className="portal__coluna">
+          {celular ? null : <Cabecalho telaAtual={tela} />}
+          <main
+            id="conteudo-principal"
+            className="portal__conteudo"
+            aria-labelledby={tituloDaTela(tela)}
+            tabIndex={-1}
+          >
+            {TELAS[tela]()}
+          </main>
+        </div>
+        {celular ? <BarraInferior telaAtual={tela} /> : null}
+      </div>
+      <AlterarSenhaJanela
+        aberto={senhaAberta}
+        onFechar={() => setSenhaAberta(false)}
+      />
+    </ProvedorDoPortal>
+  );
+}
+
+// ---------------------------------------------------------------- partes
+
+function Contador({
+  n,
+  rotulo,
+}: {
+  readonly n: number;
+  readonly rotulo: string;
+}) {
+  if (n <= 0) return null;
+  return (
+    <span className="portal-menu__contador" aria-label={rotulo}>
+      {n}
+    </span>
+  );
+}
+
+function MenuLateral({ telaAtual }: { readonly telaAtual: TelaDoPortal }) {
+  const { perfil, navegar } = usePortal();
+  const pesquisas = perfil.pendencias.pesquisas;
+  return (
+    <nav className="portal-menu" aria-label="Portal do colaborador">
+      <div className="portal-menu__marca">
+        <MarcaEvolli altura={28} />
+      </div>
+      <div className="portal-menu__empresa" title={perfil.empresa.nome}>
+        <span className="portal-menu__sigla" aria-hidden="true">
+          {iniciais(perfil.empresa.nome)}
+        </span>
+        <span className="portal-menu__empresa-texto">
+          <span className="portal-menu__empresa-nome">
+            {perfil.empresa.nome}
+          </span>
+          <span className="portal-menu__empresa-sub">
+            Portal do colaborador
+          </span>
+        </span>
+      </div>
+      <ul className="portal-menu__lista">
+        {MENU_DO_PORTAL.map((item) => {
+          const ativo =
+            item.id === telaAtual ||
+            (item.id === "dados" && telaAtual === "editar-dados");
+          const Icone = item.icone;
+          return (
+            <li key={item.id}>
+              <a
+                href={rotaDaTela(item.id)}
+                className={
+                  ativo
+                    ? "portal-menu__item portal-menu__item--ativo"
+                    : "portal-menu__item"
+                }
+                aria-current={ativo ? "page" : undefined}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navegar(item.id);
+                }}
+              >
+                <Icone tamanho={20} />
+                <span className="portal-menu__rotulo">{item.rotulo}</span>
+                {item.id === "pesquisas" ? (
+                  <Contador
+                    n={pesquisas}
+                    rotulo={plural(
+                      pesquisas,
+                      "pesquisa para responder",
+                      "pesquisas para responder",
+                    )}
+                  />
+                ) : null}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+function MenuDaConta({ compacto = false }: { readonly compacto?: boolean }) {
+  const { perfil, navegar, abrirAlterarSenha, sair } = usePortal();
+  const [aberto, setAberto] = useState(false);
+  const id = useId();
+  const botaoRef = useRef<HTMLButtonElement | null>(null);
+  const caixaRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!aberto) return;
+    const fora = (e: MouseEvent) => {
+      if (!caixaRef.current?.contains(e.target as Node)) setAberto(false);
+    };
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setAberto(false);
+        botaoRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", fora);
+    document.addEventListener("keydown", tecla);
+    caixaRef.current?.querySelector<HTMLElement>("[role='menuitem']")?.focus();
+    return () => {
+      document.removeEventListener("mousedown", fora);
+      document.removeEventListener("keydown", tecla);
+    };
+  }, [aberto]);
+
+  const escolher = (acao: () => void) => {
+    setAberto(false);
+    acao();
+  };
+
+  return (
+    <div className="portal-conta" ref={caixaRef}>
+      <button
+        type="button"
+        ref={botaoRef}
+        className="portal-conta__botao"
+        aria-haspopup="menu"
+        aria-expanded={aberto}
+        aria-controls={aberto ? id : undefined}
+        aria-label={compacto ? `Conta de ${perfil.nome}` : undefined}
+        onClick={() => setAberto((a) => !a)}
+      >
+        <span className="portal-avatar" aria-hidden="true">
+          {iniciais(perfil.nome)}
+        </span>
+        {compacto ? null : (
+          <>
+            <span className="portal-conta__texto">
+              <span className="portal-conta__nome">{perfil.nome}</span>
+              <span className="portal-conta__empresa">
+                {perfil.empresa.nome}
+              </span>
+            </span>
+            <IconeAbrir tamanho={16} />
+          </>
+        )}
+      </button>
+      {aberto ? (
+        <div className="portal-conta__menu" role="menu" id={id}>
+          <p className="portal-conta__email">{perfil.emailLogin}</p>
+          <button
+            type="button"
+            role="menuitem"
+            className="portal-conta__opcao"
+            onClick={() => escolher(() => navegar("dados"))}
+          >
+            <IconePerfil tamanho={18} />
+            Meus dados
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="portal-conta__opcao"
+            onClick={() => escolher(abrirAlterarSenha)}
+          >
+            <IconeCadeado tamanho={18} />
+            Alterar senha
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="portal-conta__opcao portal-conta__opcao--sair"
+            onClick={() => escolher(sair)}
+          >
+            <IconeFechar tamanho={18} />
+            Sair
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Cabecalho({ telaAtual }: { readonly telaAtual: TelaDoPortal }) {
+  return (
+    <header className="portal-topo">
+      <nav aria-label="Trilha" className="portal-topo__trilha">
+        <span>Portal</span>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{rotuloDaTela(telaAtual)}</span>
+      </nav>
+      <MenuDaConta />
+    </header>
+  );
+}
+
+function TopoDoCelular() {
+  const { perfil } = usePortal();
+  return (
+    <header className="portal-topo portal-topo--celular">
+      <span className="portal-topo__empresa">
+        <span className="portal-menu__sigla" aria-hidden="true">
+          {iniciais(perfil.empresa.nome)}
+        </span>
+        <span className="portal-topo__empresa-nome">{perfil.empresa.nome}</span>
+      </span>
+      <MenuDaConta compacto />
+    </header>
+  );
+}
+
+function BarraInferior({ telaAtual }: { readonly telaAtual: TelaDoPortal }) {
+  const { perfil, navegar } = usePortal();
+  const [maisAberto, setMaisAberto] = useState(false);
+  const naBarra = BARRA_INFERIOR as readonly string[];
+  const ativoEmMais = !naBarra.includes(telaAtual);
+  return (
+    <>
+      <nav className="portal-barra" aria-label="Atalhos do Portal">
+        {BARRA_INFERIOR.map((id) => {
+          const item = MENU_DO_PORTAL.find((i) => i.id === id)!;
+          const Icone = item.icone;
+          const ativo = telaAtual === id;
+          return (
+            <a
+              key={id}
+              href={rotaDaTela(id)}
+              className={
+                ativo
+                  ? "portal-barra__item portal-barra__item--ativo"
+                  : "portal-barra__item"
+              }
+              aria-current={ativo ? "page" : undefined}
+              onClick={(e) => {
+                e.preventDefault();
+                navegar(id);
+              }}
+            >
+              <span className="portal-barra__icone">
+                <Icone tamanho={22} />
+                {id === "pesquisas" && perfil.pendencias.pesquisas > 0 ? (
+                  <span className="portal-barra__ponto">
+                    <span className="portal-so-leitor">
+                      {plural(
+                        perfil.pendencias.pesquisas,
+                        "pesquisa para responder",
+                        "pesquisas para responder",
+                      )}
+                    </span>
+                  </span>
+                ) : null}
+              </span>
+              {item.rotulo}
+            </a>
+          );
+        })}
+        <button
+          type="button"
+          className={
+            ativoEmMais || maisAberto
+              ? "portal-barra__item portal-barra__item--ativo"
+              : "portal-barra__item"
+          }
+          aria-haspopup="dialog"
+          aria-expanded={maisAberto}
+          onClick={() => setMaisAberto(true)}
+        >
+          <span className="portal-barra__icone">
+            <IconeMaisAcoes tamanho={22} />
+          </span>
+          Mais
+        </button>
+      </nav>
+      {maisAberto ? (
+        <FolhaMais
+          telaAtual={telaAtual}
+          onFechar={() => setMaisAberto(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function FolhaMais({
+  telaAtual,
+  onFechar,
+}: {
+  readonly telaAtual: TelaDoPortal;
+  readonly onFechar: () => void;
+}) {
+  const { navegar, abrirAlterarSenha, sair } = usePortal();
+  const tituloId = useId();
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const anterior = document.activeElement as HTMLElement | null;
+    ref.current?.querySelector<HTMLElement>("button")?.focus();
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onFechar();
+      if (e.key === "Tab" && ref.current) {
+        // O foco fica dentro da folha enquanto ela está aberta.
+        const focaveis = [
+          ...ref.current.querySelectorAll<HTMLElement>("button, a[href]"),
+        ];
+        const primeiro = focaveis[0];
+        const ultimo = focaveis[focaveis.length - 1];
+        if (e.shiftKey && document.activeElement === primeiro) {
+          e.preventDefault();
+          ultimo?.focus();
+        } else if (!e.shiftKey && document.activeElement === ultimo) {
+          e.preventDefault();
+          primeiro?.focus();
+        }
+      }
+    };
+    document.addEventListener("keydown", tecla);
+    return () => {
+      document.removeEventListener("keydown", tecla);
+      anterior?.focus?.();
+    };
+  }, [onFechar]);
+  const naBarra = BARRA_INFERIOR as readonly string[];
+  const itens = MENU_DO_PORTAL.filter((i) => !naBarra.includes(i.id));
+  const ir = (acao: () => void) => {
+    onFechar();
+    acao();
+  };
+  return (
+    <div className="portal-folha__veu" onMouseDown={onFechar}>
+      <div
+        ref={ref}
+        className="portal-folha"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={tituloId}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="portal-folha__alca" aria-hidden="true" />
+        <div className="portal-folha__topo">
+          <h2 id={tituloId} className="portal-folha__titulo">
+            Mais
+          </h2>
+          <button
+            type="button"
+            className="portal-folha__fechar"
+            aria-label="Fechar"
+            onClick={onFechar}
+          >
+            <IconeFechar tamanho={20} />
+          </button>
+        </div>
+        <ul className="portal-folha__lista">
+          {itens.map((item) => {
+            const Icone = item.icone;
+            const ativo =
+              item.id === telaAtual ||
+              (item.id === "dados" && telaAtual === "editar-dados");
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  className={
+                    ativo
+                      ? "portal-folha__item portal-folha__item--ativo"
+                      : "portal-folha__item"
+                  }
+                  aria-current={ativo ? "page" : undefined}
+                  onClick={() => ir(() => navegar(item.id))}
+                >
+                  <span className="portal-folha__icone">
+                    <Icone tamanho={22} />
+                  </span>
+                  <span className="portal-folha__texto">
+                    <span className="portal-folha__rotulo">{item.rotulo}</span>
+                    <span className="portal-folha__descricao">
+                      {item.descricao}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <ul className="portal-folha__lista portal-folha__lista--conta">
+          <li>
+            <button
+              type="button"
+              className="portal-folha__item"
+              onClick={() => ir(abrirAlterarSenha)}
+            >
+              <span className="portal-folha__icone">
+                <IconeCadeado tamanho={22} />
+              </span>
+              <span className="portal-folha__rotulo">Alterar senha</span>
+            </button>
+          </li>
+          <li>
+            <p className="portal-folha__ajuda">
+              <IconeSuporte tamanho={22} />
+              Precisa de ajuda? Fale com o RH da sua empresa.
+            </p>
+          </li>
+          <li>
+            <button
+              type="button"
+              className="portal-folha__item portal-folha__item--sair"
+              onClick={() => ir(sair)}
+            >
+              <span className="portal-folha__icone">
+                <IconeFechar tamanho={22} />
+              </span>
+              <span className="portal-folha__rotulo">Sair</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </div>
+  );
+}

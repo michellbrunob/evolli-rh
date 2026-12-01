@@ -1,0 +1,59 @@
+/* T224 — Benefícios do Portal. Só tokens. */
+
+.portal-beneficios__competencia {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 160px;
+}
+
+.portal-beneficios__competencia label {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-beneficios__empresa {
+  color: var(--status-success-ink);
+}
+
+.portal-beneficios__item {
+  flex-wrap: wrap;
+}
+
+.portal-beneficios__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+
+.portal-beneficios__vazio,
+.portal-beneficios__nota {
+  margin: var(--space-sm) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-beneficios__tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-beneficios__tabela th,
+.portal-beneficios__tabela td {
+  padding: var(--space-sm) var(--space-xs);
+  border-top: var(--divisor);
+  text-align: left;
+  font-weight: var(--weight-regular);
+}
+
+.portal-beneficios__tabela thead th {
+  border-top: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-beneficios__atual {
+  margin-left: var(--space-xs);
+}

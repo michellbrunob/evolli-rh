@@ -1,0 +1,245 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  AlteracaoDeDados,
+  PessoaDoConvite,
+  ResumoDosConvites,
+} from "../../api/portalClient";
+
+const api = vi.hoisted(() => ({
+  obterConvites: vi.fn(),
+  enviarConvites: vi.fn(),
+  revogarConvite: vi.fn(),
+  previaDoConvite: vi.fn(),
+  listarAlteracoes: vi.fn(),
+  aprovarAlteracao: vi.fn(),
+  recusarAlteracao: vi.fn(),
+}));
+vi.mock("../../api/portalClient", () => api);
+
+import { PortalRhScreen } from "./PortalRhScreen";
+
+const pessoa = (
+  id: string,
+  nome: string,
+  situacao: PessoaDoConvite["situacao"],
+  extra: Partial<PessoaDoConvite> = {},
+): PessoaDoConvite => ({
+  colaboradorId: id,
+  nome,
+  cargo: "Analista",
+  departamento: "Operações",
+  email: situacao === "sem_email" ? null : `${id}@example.test`,
+  situacao,
+  convidadoEm: null,
+  expiraEm: null,
+  ...extra,
+});
+
+const RESUMO: ResumoDosConvites = {
+  resumo: {
+    ativos: 5,
+    comEmail: 4,
+    semEmail: 1,
+    noPortal: 1,
+    prontos: 2,
+    convidados: 1,
+  },
+  pessoas: [
+    pessoa("a", "Ana Sintética", "nao_convidado"),
+    pessoa("b", "Bruno Sintético", "expirado"),
+    pessoa("c", "Carla Sintética", "convidado", {
+      expiraEm: "2026-12-08T12:00:00.000Z",
+    }),
+    pessoa("d", "Davi Sintético", "sem_email"),
+    pessoa("e", "Eva Sintética", "no_portal"),
+  ],
+};
+
+const ALTERACAO: AlteracaoDeDados = {
+  id: "alt1",
+  colaborador: { id: "a", nome: "Ana Sintética" },
+  situacao: "pendente",
+  mudancas: [
+    { campo: "cep", rotulo: "CEP", de: "01001000", para: "20040002" },
+    { campo: "genero", rotulo: "Gênero", de: null, para: "feminino" },
+  ],
+  pedidoEm: "2026-12-01T12:00:00.000Z",
+  decididoEm: null,
+  motivoRecusa: null,
+};
+
+beforeEach(() => {
+  for (const f of Object.values(api)) f.mockReset();
+  api.obterConvites.mockResolvedValue(RESUMO);
+  api.enviarConvites.mockResolvedValue({ enviados: 2, resultados: [] });
+  api.revogarConvite.mockResolvedValue({ revogados: 1 });
+  api.listarAlteracoes.mockResolvedValue({ itens: [ALTERACAO], pendentes: 1 });
+  api.aprovarAlteracao.mockResolvedValue({
+    ...ALTERACAO,
+    situacao: "aprovada",
+  });
+  api.recusarAlteracao.mockResolvedValue({
+    ...ALTERACAO,
+    situacao: "recusada",
+  });
+});
+
+describe("T224 — Portal do colaborador (RH)", () => {
+  it("indicadores, cobertura e quem ainda não está no Portal, com filtros", async () => {
+    const titulo = vi.fn();
+    render(<PortalRhScreen onTituloIdChange={titulo} />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Portal do colaborador" }),
+    ).toBeInTheDocument();
+    expect(titulo).toHaveBeenCalledWith("portal-rh-titulo");
+    const numeros = await screen.findByRole("list", {
+      name: "Números do Portal",
+    });
+    expect(numeros).toHaveTextContent("Colaboradores ativos5");
+    expect(numeros).toHaveTextContent("No Portal1");
+    expect(screen.getByText("80% do time já tem e-mail")).toBeInTheDocument();
+    // Quem já está no Portal não aparece na lista.
+    expect(screen.queryByText("Eva Sintética")).toBeNull();
+    expect(screen.getByRole("button", { name: "Todos · 4" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Convidados · 2" }));
+    expect(screen.getByText("Bruno Sintético")).toBeInTheDocument();
+    expect(screen.getByText("Carla Sintética")).toBeInTheDocument();
+    expect(screen.queryByText("Ana Sintética")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sem e-mail · 1" }));
+    expect(screen.getByText("Sem e-mail no cadastro")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "1 pessoa sem e-mail fica fora do envio. Cadastre o e-mail na ficha para convidar depois.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("Convidar N pessoas: os prontos, com confirmação (plural)", async () => {
+    render(<PortalRhScreen />);
+    const botao = await screen.findByRole("button", {
+      name: "Convidar 2 pessoas",
+    });
+    fireEvent.click(botao);
+    const janela = await screen.findByRole("dialog", {
+      name: "Enviar 2 convites?",
+    });
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Enviar 2 convites" }),
+    );
+    await waitFor(() =>
+      expect(api.enviarConvites).toHaveBeenCalledWith(["a", "b"]),
+    );
+    expect(await screen.findByText("2 convites enviados.")).toBeInTheDocument();
+  });
+
+  it("seleção: uma pessoa; sem e-mail não se seleciona", async () => {
+    render(<PortalRhScreen />);
+    fireEvent.click(
+      await screen.findByRole("checkbox", {
+        name: "Selecionar Carla Sintética",
+      }),
+    );
+    expect(
+      screen.getByRole("checkbox", { name: "Selecionar Davi Sintético" }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Convidar 1 pessoa" }));
+    const janela = await screen.findByRole("dialog", {
+      name: "Enviar 1 convite?",
+    });
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Enviar 1 convite" }),
+    );
+    await waitFor(() => expect(api.enviarConvites).toHaveBeenCalledWith(["c"]));
+  });
+
+  it("revogar o convite aberto", async () => {
+    render(<PortalRhScreen />);
+    const linha = (await screen.findByText("Carla Sintética")).closest("li")!;
+    fireEvent.click(
+      within(linha as HTMLElement).getByRole("button", { name: "Revogar" }),
+    );
+    await waitFor(() => expect(api.revogarConvite).toHaveBeenCalledWith("c"));
+    expect(
+      await screen.findByText("O convite de Carla Sintética foi cancelado."),
+    ).toBeInTheDocument();
+  });
+
+  it("prévia do e-mail num iframe isolado", async () => {
+    api.previaDoConvite.mockResolvedValue({
+      assunto: "Assunto sintético",
+      para: null,
+      html: "<p>oi</p>",
+    });
+    render(<PortalRhScreen />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Ver prévia do e-mail" }),
+    );
+    const janela = await screen.findByRole("dialog", {
+      name: "Prévia do e-mail do convite",
+    });
+    const quadro = await within(janela).findByTitle("E-mail do convite");
+    expect(quadro).toHaveAttribute("sandbox", "");
+    expect(within(janela).getByText("Assunto sintético")).toBeInTheDocument();
+  });
+
+  it("alterações de dados: aprovar e recusar (motivo obrigatório)", async () => {
+    render(<PortalRhScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Alterações de dados" }));
+    const cartao = await screen.findByRole("article", {
+      name: "Ana Sintética",
+    });
+    const tabela = within(cartao).getByRole("table");
+    expect(tabela).toHaveTextContent("CEP01001-00020040-002");
+    expect(tabela).toHaveTextContent("Gênero—Feminino");
+    fireEvent.click(within(cartao).getByRole("button", { name: "Recusar" }));
+    const janela = await screen.findByRole("dialog", {
+      name: /Recusar a alteração/,
+    });
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Recusar alteração" }),
+    );
+    expect(await within(janela).findByRole("alert")).toHaveTextContent(
+      "Diga o motivo",
+    );
+    expect(api.recusarAlteracao).not.toHaveBeenCalled();
+    fireEvent.change(within(janela).getByLabelText(/Motivo/), {
+      target: { value: "Envie o comprovante." },
+    });
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Recusar alteração" }),
+    );
+    await waitFor(() =>
+      expect(api.recusarAlteracao).toHaveBeenCalledWith(
+        "alt1",
+        "Envie o comprovante.",
+      ),
+    );
+  });
+
+  it("aprovar grava e avisa", async () => {
+    render(<PortalRhScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Alterações de dados" }));
+    const cartao = await screen.findByRole("article", {
+      name: "Ana Sintética",
+    });
+    fireEvent.click(within(cartao).getByRole("button", { name: "Aprovar" }));
+    await waitFor(() =>
+      expect(api.aprovarAlteracao).toHaveBeenCalledWith("alt1"),
+    );
+    expect(
+      await screen.findByText(
+        "Alteração de Ana Sintética aprovada e gravada no cadastro.",
+      ),
+    ).toBeInTheDocument();
+  });
+});

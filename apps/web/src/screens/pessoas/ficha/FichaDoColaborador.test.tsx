@@ -76,6 +76,15 @@ vi.mock("../../../api/movimentacaoClient");
 vi.mock("../../../api/escalaClient");
 vi.mock("../../../api/pesquisasClient");
 vi.mock("../../../api/pdiClient");
+// T224 — a situação no Portal e o convite.
+const portal = vi.hoisted(() => ({
+  obterConviteDaPessoa: vi.fn(),
+  obterConvites: vi.fn(),
+  enviarConvites: vi.fn(),
+  revogarConvite: vi.fn(),
+  previaDoConvite: vi.fn(),
+}));
+vi.mock("../../../api/portalClient", () => portal);
 vi.mock("../../../api/comentariosClient", async () => {
   const actual = await vi.importActual<
     typeof import("../../../api/comentariosClient")
@@ -237,6 +246,9 @@ function prepararServidor({
 }
 
 beforeEach(() => {
+  // T224 — sem resposta do Portal, a faixa usa o e-mail do cadastro.
+  for (const f of Object.values(portal)) f.mockReset();
+  portal.obterConviteDaPessoa.mockRejectedValue(new Error("sem portal"));
   vi.mocked(listarDocumentosDoColaborador).mockRejectedValue(
     new Error("sem documentos neste teste"),
   );
@@ -302,43 +314,117 @@ describe("T215 — ficha: cabeçalho, faixa e Portal", () => {
     );
   });
 
-  it("Portal: com e-mail, não convidada e o convite (em breve)", async () => {
+  it("Portal: com e-mail, não convidada; o convite abre a janela e envia", async () => {
+    const maria = {
+      colaboradorId: ID,
+      nome: "Maria Teste Santos",
+      cargo: "Analista de RH",
+      departamento: null,
+      email: "maria.teste@example.test",
+      situacao: "nao_convidado" as const,
+      convidadoEm: null,
+      expiraEm: null,
+    };
+    portal.obterConviteDaPessoa.mockResolvedValue(maria);
+    portal.obterConvites.mockResolvedValue({
+      resumo: {
+        ativos: 2,
+        comEmail: 2,
+        semEmail: 0,
+        noPortal: 0,
+        prontos: 2,
+        convidados: 0,
+      },
+      pessoas: [
+        maria,
+        {
+          ...maria,
+          colaboradorId: "outra",
+          nome: "Outra Pessoa",
+          email: "outra@example.test",
+        },
+      ],
+    });
+    portal.enviarConvites.mockResolvedValue({ enviados: 2, resultados: [] });
     montar();
-    const portal = await screen.findByRole("region", {
+    const regiaoPortal = await screen.findByRole("region", {
       name: "Portal do colaborador",
     });
     // T216 — o selo do portal é o status padrão (neutro).
     expect(
-      (await within(portal).findByText("Não convidada")).closest(
+      (await within(regiaoPortal).findByText("Não convidada")).closest(
         ".evolli-badge",
       ),
     ).toHaveClass("evolli-badge--neutral");
     expect(
-      within(portal).getByText(
+      within(regiaoPortal).getByText(
         "A Maria ainda não tem acesso. Envie o convite para ela criar a conta.",
       ),
     ).toBeInTheDocument();
+    const botao = within(regiaoPortal).getByRole("button", {
+      name: "Enviar convite",
+    });
+    expect(botao).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(botao);
+    const janela = await screen.findByRole("dialog", {
+      name: "Convidar Maria para o Portal",
+    });
     expect(
-      within(portal).getByRole("button", { name: "Enviar convite" }),
-    ).toHaveAttribute("aria-disabled", "true");
+      await within(janela).findByText("maria.teste@example.test"),
+    ).toBeInTheDocument();
+    expect(
+      within(janela).getByText("Aproveitar e convidar mais 1 pessoa"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Enviar 2 convites" }),
+    );
+    await waitFor(() =>
+      expect(portal.enviarConvites).toHaveBeenCalledWith([ID, "outra"]),
+    );
+  });
+
+  it("Portal: já no Portal, sem convite", async () => {
+    portal.obterConviteDaPessoa.mockResolvedValue({
+      colaboradorId: ID,
+      nome: "Maria Teste Santos",
+      cargo: null,
+      departamento: null,
+      email: "maria.teste@example.test",
+      situacao: "no_portal",
+      convidadoEm: null,
+      expiraEm: null,
+    });
+    montar();
+    const regiao = await screen.findByRole("region", {
+      name: "Portal do colaborador",
+    });
+    expect(await within(regiao).findByText("No Portal")).toBeInTheDocument();
+    expect(
+      within(regiao).getByText("A Maria já acessa o Portal do colaborador."),
+    ).toBeInTheDocument();
+    expect(
+      within(regiao).queryByRole("button", { name: /convite/ }),
+    ).toBeNull();
   });
 
   it("Portal: sem e-mail, Adicionar e-mail leva à edição", async () => {
     prepararServidor({ comEmail: false });
     const { onEditar } = montar();
-    const portal = await screen.findByRole("region", {
+    const regiaoPortal = await screen.findByRole("region", {
       name: "Portal do colaborador",
     });
     expect(
-      (await within(portal).findByText("Sem e-mail")).closest(".evolli-badge"),
+      (await within(regiaoPortal).findByText("Sem e-mail")).closest(
+        ".evolli-badge",
+      ),
     ).toHaveClass("evolli-badge--danger");
     expect(
-      within(portal).getByText(
+      within(regiaoPortal).getByText(
         "Cadastre um e-mail para poder enviar o convite do portal.",
       ),
     ).toBeInTheDocument();
     fireEvent.click(
-      within(portal).getByRole("button", { name: "Adicionar e-mail" }),
+      within(regiaoPortal).getByRole("button", { name: "Adicionar e-mail" }),
     );
     expect(onEditar).toHaveBeenCalledWith("dados-basicos");
   });

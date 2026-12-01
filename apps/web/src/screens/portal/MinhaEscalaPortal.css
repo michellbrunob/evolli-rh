@@ -1,0 +1,64 @@
+/* T224 — Minha escala e ponto. Só tokens. */
+
+.portal-escala__barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.portal-escala__periodo {
+  margin: 0;
+  font-weight: var(--weight-medium);
+}
+
+.portal-escala__navegacao {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.portal-escala__seta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  border: var(--borda-controle);
+  border-radius: var(--radius-botao);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.portal-escala__seta:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.portal-escala__padrao {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-md);
+  color: var(--color-ink-muted);
+}
+
+.portal-escala__marcacoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xxs) var(--space-md);
+  margin: var(--space-xxs) 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-escala__hora {
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}

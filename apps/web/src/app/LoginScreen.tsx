@@ -336,7 +336,8 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
           {fase === "credenciais" ? (
             <>
               <p className="login-screen__subtitle">
-                Use o e-mail e a senha da sua conta.
+                Use o e-mail e a senha da sua conta. Serve para o painel do RH e
+                para o Portal do colaborador.
               </p>
 
               <form
@@ -411,7 +412,9 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                 <IconeInformacao tamanho={20} />
                 <span>
                   <strong>Ainda não tem acesso?</strong> Peça a quem administra
-                  o Evolli na sua empresa.
+                  o Evolli na sua empresa. Recebeu o convite do Portal e ainda
+                  não criou a senha?{" "}
+                  <a href="#/portal/primeiro-acesso">Primeiro acesso</a>
                 </span>
               </p>
             </>

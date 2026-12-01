@@ -1,0 +1,312 @@
+/**
+ * T224 — "Convidar <nome> para o Portal" (D2), aberta pela ficha.
+ *
+ * O que a pessoa vai encontrar, o acesso individual, para onde vai o convite
+ * (com a prévia do e-mail) e — marcado por padrão — "aproveitar e convidar
+ * mais N pessoas": as outras prontas para receber (com e-mail, sem conta e
+ * sem convite valendo). Já convidada: reenviar (link novo) ou revogar. Já no
+ * Portal ou sem e-mail: só o aviso.
+ */
+import { useEffect, useMemo, useState } from "react";
+import {
+  enviarConvites,
+  obterConvites,
+  revogarConvite,
+  type PessoaDoConvite,
+} from "../../api/portalClient";
+import { Button } from "../../components";
+import { formatarInstante } from "../../format/data";
+import { plural } from "../../format/plural";
+import { Dialog } from "../../ui";
+import {
+  IconeAviao,
+  IconeBeneficios,
+  IconeEnviar,
+  IconePesquisas,
+  IconePortal,
+  IconeRecomendacao,
+} from "../../ui/icones";
+import { PreviaDoConviteJanela } from "./PreviaDoConviteJanela";
+import { iniciaisDe, primeiroNomeDe, pronto } from "./situacaoNoPortal";
+import "./PortalRh.css";
+
+export interface ConviteDoPortalJanelaProps {
+  readonly aberto: boolean;
+  readonly colaboradorId: string;
+  readonly nome: string;
+  readonly onFechar: () => void;
+  /** Depois de enviar ou revogar: a ficha relê a situação. */
+  readonly onConcluido?: (mensagem: string) => void;
+}
+
+const ENCONTRA: readonly [typeof IconeBeneficios, string, string][] = [
+  [IconeBeneficios, "Benefícios", "Os que são dela e o desconto do mês"],
+  [IconePesquisas, "Pesquisas", "As que a empresa enviar"],
+  [IconeAviao, "Férias e holerite", "Saldo, pedidos e holerites"],
+];
+
+export function ConviteDoPortalJanela({
+  aberto,
+  colaboradorId,
+  nome,
+  onFechar,
+  onConcluido,
+}: ConviteDoPortalJanelaProps) {
+  const [pessoas, setPessoas] = useState<PessoaDoConvite[] | null>(null);
+  const [falhou, setFalhou] = useState(false);
+  const [aproveitar, setAproveitar] = useState(true);
+  const [outros, setOutros] = useState<ReadonlySet<string>>(new Set());
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [previa, setPrevia] = useState(false);
+  const primeiro = primeiroNomeDe(nome);
+
+  useEffect(() => {
+    if (!aberto) return;
+    let vivo = true;
+    setPessoas(null);
+    setFalhou(false);
+    setErro(null);
+    obterConvites().then(
+      (r) => {
+        if (!vivo) return;
+        setPessoas(r.pessoas);
+        setOutros(
+          new Set(
+            r.pessoas
+              .filter(
+                (p) => p.colaboradorId !== colaboradorId && pronto(p.situacao),
+              )
+              .map((p) => p.colaboradorId),
+          ),
+        );
+      },
+      () => vivo && setFalhou(true),
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [aberto, colaboradorId]);
+
+  const esta = pessoas?.find((p) => p.colaboradorId === colaboradorId) ?? null;
+  const prontos = useMemo(
+    () =>
+      (pessoas ?? []).filter(
+        (p) => p.colaboradorId !== colaboradorId && pronto(p.situacao),
+      ),
+    [pessoas, colaboradorId],
+  );
+  const semEmail = (pessoas ?? []).filter(
+    (p) => p.situacao === "sem_email",
+  ).length;
+  const situacao = esta?.situacao ?? null;
+  const podeEnviar =
+    situacao === "nao_convidado" ||
+    situacao === "expirado" ||
+    situacao === "convidado";
+  const extras = aproveitar ? [...outros] : [];
+  const total = (podeEnviar ? 1 : 0) + extras.length;
+
+  async function enviar() {
+    setEnviando(true);
+    setErro(null);
+    try {
+      const ids = [...(podeEnviar ? [colaboradorId] : []), ...extras];
+      const r = await enviarConvites(ids);
+      onConcluido?.(
+        `${plural(r.enviados, "convite enviado", "convites enviados")}.`,
+      );
+      onFechar();
+    } catch {
+      setErro("Não foi possível enviar agora. Tente de novo.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function revogar() {
+    setEnviando(true);
+    setErro(null);
+    try {
+      await revogarConvite(colaboradorId);
+      onConcluido?.(`O convite de ${primeiro} foi cancelado.`);
+      onFechar();
+    } catch {
+      setErro("Não foi possível cancelar o convite agora.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  const rotuloEnviar =
+    situacao === "convidado" && extras.length === 0
+      ? "Reenviar convite"
+      : `Enviar ${plural(total, "convite", "convites")}`;
+
+  return (
+    <>
+      <Dialog
+        aberto={aberto && !previa}
+        titulo={`Convidar ${primeiro} para o Portal`}
+        descricao="A pessoa cria a própria conta e passa a ver as informações dela."
+        icone={<IconePortal tamanho={24} />}
+        bloqueado={enviando}
+        onFechar={onFechar}
+        rodape={
+          <div className="portal-rh-convite__rodape">
+            {semEmail > 0 ? (
+              <span className="portal-rh__pessoa-sub">
+                {plural(
+                  semEmail,
+                  "pessoa sem e-mail fica",
+                  "pessoas sem e-mail ficam",
+                )}{" "}
+                para depois
+              </span>
+            ) : null}
+            <span className="portal-rh-convite__rodape-acoes">
+              {situacao === "convidado" ? (
+                <Button
+                  type="button"
+                  variant="subtle"
+                  disabled={enviando}
+                  onClick={() => void revogar()}
+                >
+                  Revogar convite
+                </Button>
+              ) : null}
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={enviando}
+                onClick={onFechar}
+              >
+                Cancelar
+              </Button>
+              {total > 0 ? (
+                <Button
+                  type="button"
+                  disabled={enviando}
+                  onClick={() => void enviar()}
+                >
+                  <IconeEnviar tamanho={16} />
+                  {enviando ? "Enviando…" : rotuloEnviar}
+                </Button>
+              ) : null}
+            </span>
+          </div>
+        }
+      >
+        {falhou ? (
+          <p role="alert">Não foi possível carregar o convite agora.</p>
+        ) : !pessoas ? (
+          <p role="status">Carregando…</p>
+        ) : (
+          <>
+            <h3 className="portal-rh__ve-titulo">
+              O que {primeiro} vai encontrar
+            </h3>
+            <ul className="portal-rh-convite__cartoes">
+              {ENCONTRA.map(([Icone, titulo, texto]) => (
+                <li key={titulo} className="portal-rh-convite__cartao">
+                  <Icone tamanho={20} />
+                  <strong>{titulo}</strong>
+                  <span className="portal-rh__pessoa-sub">{texto}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="portal-rh-convite__faixa">
+              <IconeRecomendacao tamanho={18} />
+              Acesso individual: {primeiro} vê só as próprias informações, nunca
+              as de outras pessoas.
+            </p>
+            {situacao === "no_portal" ? (
+              <p role="status">{`${primeiro} já acessa o Portal.`}</p>
+            ) : situacao === "sem_email" || !esta ? (
+              <p role="status">
+                {`${primeiro} não tem e-mail no cadastro. Cadastre o e-mail na edição do colaborador para enviar o convite.`}
+              </p>
+            ) : situacao === "outra_conta" ? (
+              <p role="status">{`${primeiro} já acessa o sistema por outra conta.`}</p>
+            ) : (
+              <div className="portal-rh-convite__destino">
+                <p>
+                  O convite vai para <strong>{esta.email}</strong>
+                </p>
+                <p className="portal-rh__pessoa-sub">
+                  {situacao === "convidado" && esta.expiraEm
+                    ? `Já há um convite valendo até ${formatarInstante(esta.expiraEm).split(" às ")[0]}. Reenviar gera um link novo e o anterior deixa de valer.`
+                    : "Link válido por 7 dias · pode ser reenviado depois"}
+                </p>
+                <button
+                  type="button"
+                  className="portal-rh-convite__link"
+                  onClick={() => setPrevia(true)}
+                >
+                  Ver e-mail
+                </button>
+              </div>
+            )}
+            {prontos.length > 0 ? (
+              <div className="portal-rh-convite__mais">
+                <label className="portal-rh-convite__mais-cabeca">
+                  <input
+                    type="checkbox"
+                    checked={aproveitar}
+                    onChange={(e) => setAproveitar(e.target.checked)}
+                  />
+                  <span>
+                    {`Aproveitar e convidar mais ${plural(prontos.length, "pessoa", "pessoas")}`}
+                    <span className="portal-rh__pessoa-sub">
+                      {`${plural(prontos.length, "pessoa com e-mail ainda não recebeu", "pessoas com e-mail ainda não receberam")} o convite.`}
+                    </span>
+                  </span>
+                </label>
+                {aproveitar ? (
+                  <ul className="portal-rh-convite__lista">
+                    {prontos.map((p) => (
+                      <li key={p.colaboradorId}>
+                        <label className="portal-rh-convite__pessoa">
+                          <input
+                            type="checkbox"
+                            checked={outros.has(p.colaboradorId)}
+                            onChange={() =>
+                              setOutros((s) => {
+                                const n = new Set(s);
+                                if (n.has(p.colaboradorId))
+                                  n.delete(p.colaboradorId);
+                                else n.add(p.colaboradorId);
+                                return n;
+                              })
+                            }
+                          />
+                          <span
+                            className="portal-rh__avatar"
+                            aria-hidden="true"
+                          >
+                            {iniciaisDe(p.nome)}
+                          </span>
+                          <span>{p.nome}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </div>
+            ) : null}
+            {erro ? (
+              <p className="portal-rh__erro" role="alert">
+                {erro}
+              </p>
+            ) : null}
+          </>
+        )}
+      </Dialog>
+      <PreviaDoConviteJanela
+        aberto={aberto && previa}
+        colaboradorId={colaboradorId}
+        onFechar={() => setPrevia(false)}
+      />
+    </>
+  );
+}

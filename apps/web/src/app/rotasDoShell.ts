@@ -55,6 +55,9 @@ const ROTA_POR_DESTINO: Readonly<Record<string, string>> = {
   "politicas-ferias": "#/pessoas/politicas-ferias",
   // T215 — o módulo Benefícios (as subtelas vivem dentro dele).
   beneficios: "#/beneficios",
+  // T224 — o Portal do colaborador, lado do RH (o do colaborador é
+  // `#/portal/...`, fora do shell do RH).
+  "portal-colaborador": "#/portal-do-colaborador",
   // T216 — o módulo Pesquisas (as subtelas vivem dentro dele).
   pesquisas: "#/pesquisas",
   // T218 — o módulo Desenvolvimento (as subtelas vivem dentro dele).

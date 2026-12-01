@@ -182,8 +182,10 @@ import { servicoDeDesenvolvimentoDoServidor } from "../screens/desenvolvimento/s
 import type { ColaboradorApi } from "../api/colaboradoresClient";
 import { PontoScreen } from "../screens/ponto/PontoScreen";
 import { VISAO_PERIODO_TITULO_ID } from "../screens/ponto/VisaoPeriodoScreen";
-import { PortalColaboradorScreen } from "../screens/portal-colaborador/PortalColaboradorScreen";
-import { VISAO_GERAL_PORTAL_TITULO_ID } from "../screens/portal-colaborador/VisaoGeralPortalScreen";
+import {
+  PORTAL_RH_TITULO_ID,
+  PortalRhScreen,
+} from "../screens/portal-rh/PortalRhScreen";
 import {
   EXCECOES_PONTO_TITULO_ID,
   RelatoriosScreen,
@@ -906,9 +908,7 @@ function conteudoDoDestino(
     return <DocumentosScreen onTituloIdChange={onDocumentosTituloIdChange} />;
   }
   if (destinoId === "portal-colaborador") {
-    return (
-      <PortalColaboradorScreen onTituloIdChange={onPortalTituloIdChange} />
-    );
+    return <PortalRhScreen onTituloIdChange={onPortalTituloIdChange} />;
   }
   if (destinoId === "solicitacoes-rh") {
     return <CentralSolicitacoesRHScreen />;
@@ -1374,9 +1374,7 @@ export function App({
   const [documentosTituloId, setDocumentosTituloId] = useState(
     DOCUMENTOS_METADADOS_TITULO_ID,
   );
-  const [portalTituloId, setPortalTituloId] = useState(
-    VISAO_GERAL_PORTAL_TITULO_ID,
-  );
+  const [portalTituloId, setPortalTituloId] = useState(PORTAL_RH_TITULO_ID);
   const [relatoriosTituloId, setRelatoriosTituloId] = useState(
     EXCECOES_PONTO_TITULO_ID,
   );

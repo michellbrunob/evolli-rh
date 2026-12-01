@@ -1,0 +1,162 @@
+/* T224 — Meus dados do Portal. Só tokens; uma coluna a 375 px. */
+
+.meus-dados__perfil {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-md) var(--space-lg);
+  align-items: center;
+  margin-bottom: var(--space-lg);
+  padding: var(--space-lg);
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+  border-top: var(--space-xs) solid var(--estado-selecao-superficie);
+}
+
+.meus-dados__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.meus-dados__identidade {
+  min-width: 0;
+}
+
+.meus-dados__nome {
+  margin: 0;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.meus-dados__selos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin: var(--space-xs) 0 0;
+}
+
+.meus-dados__linha {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.meus-dados__faixa {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+  padding-top: var(--space-md);
+  border-top: var(--divisor);
+}
+
+.meus-dados__faixa dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.meus-dados__faixa dd {
+  margin: var(--space-xxs) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.meus-dados__pedido {
+  margin-bottom: var(--space-lg);
+}
+
+.meus-dados__nota {
+  margin: 0 0 var(--space-md);
+  color: var(--color-ink-muted);
+}
+
+.meus-dados__mudancas {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-md);
+  padding: 0;
+  list-style: none;
+}
+
+.meus-dados__mudancas li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+  padding: var(--space-xs) 0;
+  border-top: var(--divisor);
+}
+
+.meus-dados__mudanca-campo {
+  min-width: 160px;
+  color: var(--color-ink-muted);
+}
+
+.meus-dados__mudanca-valores {
+  overflow-wrap: anywhere;
+}
+
+.meus-dados__de {
+  color: var(--color-ink-muted);
+  text-decoration: line-through;
+}
+
+.meus-dados__decisao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  border: var(--borda-card);
+}
+
+.meus-dados__erro {
+  margin: 0 0 var(--space-sm);
+  color: var(--status-danger-ink);
+}
+
+.meus-dados__contagem {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.meus-dados__valor {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .meus-dados__perfil {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+  }
+
+  .meus-dados__selos {
+    justify-content: center;
+  }
+
+  .meus-dados__editar {
+    width: 100%;
+  }
+
+  .meus-dados__faixa {
+    justify-items: start;
+    text-align: left;
+    width: 100%;
+  }
+}

@@ -1,0 +1,219 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import * as api from "../../api/portalClient";
+import type { AusenciaDoPortal, FeriasDoPortal } from "../../api/portalClient";
+import { FeriasPortal } from "./FeriasPortal";
+import { mensagemDoBloqueio } from "./textosDoPortal";
+import { comPortal, contextoFalso } from "./testeDoPortalB";
+
+vi.mock("../../api/portalClient", async (original) => ({
+  ...(await original<typeof import("../../api/portalClient")>()),
+  obterFerias: vi.fn(),
+  simularPedido: vi.fn(),
+  enviarPedido: vi.fn(),
+  cancelarPedido: vi.fn(),
+}));
+
+const obterFerias = vi.mocked(api.obterFerias);
+const simularPedido = vi.mocked(api.simularPedido);
+const enviarPedido = vi.mocked(api.enviarPedido);
+const cancelarPedido = vi.mocked(api.cancelarPedido);
+
+function ausencia(extra: Partial<AusenciaDoPortal>): AusenciaDoPortal {
+  return {
+    id: "a1",
+    colaborador: { id: "c1", nome: "Ana", cargo: null, foto: null },
+    tipo: "day_off",
+    motivoAfastamento: null,
+    inicio: "2026-12-20",
+    fim: "2026-12-20",
+    dias: 1,
+    diasUteis: 1,
+    diasVendidos: 0,
+    periodoAquisitivo: null,
+    status: "aguardando_rh",
+    observacao: null,
+    registradoEm: "2026-12-01T12:00:00.000Z",
+    decididoEm: null,
+    anexo: null,
+    pedidoPorVoce: true,
+    ...extra,
+  };
+}
+
+const FERIAS: FeriasDoPortal = {
+  regraDeFerias: "calculada",
+  vinculo: { tipo: "clt", dataAdmissao: "2025-01-10" },
+  periodos: [
+    {
+      inicio: "2025-01-10",
+      fim: "2026-01-09",
+      direito: 30,
+      solicitados: 0,
+      disponiveis: 30,
+      prazoGozo: "2027-01-09",
+      situacao: "disponivel",
+      encurtado: null,
+    },
+  ],
+  periodoAtual: 0,
+  proximaAusencia: null,
+  historico: [
+    ausencia({}),
+    ausencia({
+      id: "a2",
+      tipo: "ferias",
+      inicio: "2025-07-01",
+      fim: "2025-07-15",
+      dias: 15,
+      status: "aprovada",
+      pedidoPorVoce: false,
+    }),
+  ],
+  reinicios: [],
+};
+
+/** T224 — Férias e ausências do Portal. */
+describe("FeriasPortal", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    obterFerias.mockResolvedValue(FERIAS);
+  });
+
+  it("saldo, pedidos por ano e o filtro", async () => {
+    render(comPortal(<FeriasPortal />));
+    expect(await screen.findByText("30 dias")).toBeInTheDocument();
+    expect(screen.getByText(/2 registros · férias/)).toBeInTheDocument();
+    expect(screen.getByText("Aguardando o RH")).toBeInTheDocument();
+    expect(screen.getByText(/Lançado pelo RH/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Concluídos" }));
+    expect(screen.queryByText("Aguardando o RH")).not.toBeInTheDocument();
+    expect(screen.getByText("Aprovada")).toBeInTheDocument();
+  });
+
+  it("cancela só o pedido da própria pessoa que ainda aguarda", async () => {
+    cancelarPedido.mockResolvedValue(undefined);
+    render(comPortal(<FeriasPortal />));
+    const botoes = await screen.findAllByRole("button", {
+      name: /Cancelar o pedido/,
+    });
+    expect(botoes).toHaveLength(1);
+    fireEvent.click(botoes[0]!);
+    expect(cancelarPedido).toHaveBeenCalledWith("a1");
+  });
+
+  it("período em andamento e contrato sem férias", async () => {
+    obterFerias.mockResolvedValue({
+      ...FERIAS,
+      periodos: [
+        { ...FERIAS.periodos[0]!, situacao: "em_aquisicao", fim: "2026-12-31" },
+      ],
+      historico: [],
+    });
+    const { unmount } = render(comPortal(<FeriasPortal />));
+    expect(
+      await screen.findByText(/Período aquisitivo em andamento/),
+    ).toHaveTextContent("01/01/2027");
+    expect(screen.getByText("Nenhum pedido ainda")).toBeInTheDocument();
+    unmount();
+    obterFerias.mockResolvedValue({ ...FERIAS, regraDeFerias: "sem_ferias" });
+    render(comPortal(<FeriasPortal />));
+    expect(
+      await screen.findByText(/Seu tipo de contrato não tem férias/),
+    ).toBeInTheDocument();
+  });
+
+  it("o pedido confere as regras ao vivo e bloqueia o envio", async () => {
+    simularPedido.mockResolvedValue({
+      dias: 3,
+      diasUteis: 3,
+      volta: "2027-01-14",
+      saldoAntes: 30,
+      saldoDepois: 27,
+      maxVendaveis: 10,
+      bloqueios: [{ regra: "clt", aviso: { regra: "minimo_5", dias: 3 } }],
+    });
+    render(comPortal(<FeriasPortal />));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /Solicitar férias ou ausência/,
+      }),
+    );
+    const gaveta = await screen.findByRole("dialog");
+    fireEvent.change(within(gaveta).getByLabelText("Início"), {
+      target: { value: "2027-01-11" },
+    });
+    fireEvent.change(within(gaveta).getByLabelText("Fim"), {
+      target: { value: "2027-01-13" },
+    });
+    expect(
+      await within(gaveta).findByText(/pelo menos 5 dias \(este tem 3 dias\)/),
+    ).toBeInTheDocument();
+    expect(
+      within(gaveta).getByText(/3 dias corridos · 3 dias úteis/),
+    ).toBeInTheDocument();
+    expect(
+      within(gaveta).getByRole("button", { name: "Enviar pedido" }),
+    ).toBeDisabled();
+    expect(simularPedido).toHaveBeenCalledWith({
+      tipo: "ferias",
+      inicio: "2027-01-11",
+      fim: "2027-01-13",
+    });
+  });
+
+  it("sem bloqueio, envia; a recusa do servidor aparece", async () => {
+    simularPedido.mockResolvedValue({
+      dias: 1,
+      diasUteis: 1,
+      volta: null,
+      saldoAntes: null,
+      saldoDepois: null,
+      maxVendaveis: null,
+      bloqueios: [],
+    });
+    enviarPedido.mockRejectedValue(
+      new api.ErroDoPortal(409, {
+        erros: [{ campo: "inicio", motivo: "sobreposicao" }],
+      }),
+    );
+    render(comPortal(<FeriasPortal />, contextoFalso()));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /Solicitar férias ou ausência/,
+      }),
+    );
+    const gaveta = await screen.findByRole("dialog");
+    fireEvent.click(within(gaveta).getByRole("button", { name: "Day off" }));
+    fireEvent.change(within(gaveta).getByLabelText("Início"), {
+      target: { value: "2027-02-01" },
+    });
+    const enviar = within(gaveta).getByRole("button", {
+      name: "Enviar pedido",
+    });
+    await vi.waitFor(() => expect(enviar).toBeEnabled());
+    fireEvent.click(enviar);
+    expect(
+      await within(gaveta).findByText("Você já tem uma ausência nessas datas."),
+    ).toBeInTheDocument();
+    expect(enviarPedido).toHaveBeenCalledWith({
+      tipo: "day_off",
+      inicio: "2027-02-01",
+      fim: "2027-02-01",
+    });
+  });
+
+  it("as mensagens das regras falam em português", () => {
+    expect(mensagemDoBloqueio({ regra: "inicio_no_passado" })).toBe(
+      "Escolha um início a partir de amanhã.",
+    );
+    expect(
+      mensagemDoBloqueio({
+        regra: "politica",
+        violacao: { regra: "antecedencia_minima", dias: 1, minimo: 30 },
+      }),
+    ).toBe(
+      "A empresa pede o pedido com pelo menos 30 dias de antecedência (falta 1 dia para o início).",
+    );
+  });
+});

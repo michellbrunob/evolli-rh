@@ -49,6 +49,18 @@ import {
   trocarEmpresaDoContexto,
 } from "../api/contextoEmpresarialClient";
 
+// T224 — o Portal do colaborador num marcador: aqui só o portão de sessão.
+vi.mock("../screens/portal/PortalApp", () => ({
+  PortalApp: ({ onSair }: { onSair: () => void }) => (
+    <main aria-labelledby="portal-de-teste">
+      <h1 id="portal-de-teste">Portal do colaborador (teste)</h1>
+      <button type="button" onClick={onSair}>
+        Sair do Portal
+      </button>
+    </main>
+  ),
+}));
+
 vi.mock("../api/authClient", async () => {
   const actual =
     await vi.importActual<typeof import("../api/authClient")>(
@@ -850,7 +862,7 @@ describe("T153 — aterrissagem segura por papel", () => {
     },
   );
 
-  it.each(["colaborador", "financeiro"])(
+  it.each(["financeiro"])(
     "B1.9 papel %s não tem Dashboard nem Minha equipe: tela de acesso temporário, sem módulos (T209)",
     async (papel) => {
       vi.mocked(refreshCsrfToken).mockResolvedValueOnce("token");
@@ -2800,7 +2812,7 @@ describe("T209 — Hub desativado como destino de uso normal", () => {
     expect(hubNaTela()).toBeNull();
   });
 
-  it.each(["colaborador", "financeiro", "auditor", "dpo", "admin_tecnico"])(
+  it.each(["financeiro", "auditor", "dpo", "admin_tecnico"])(
     "%s vê só a tela neutra de acesso temporário: sem Hub, módulos, cartões nem atalhos",
     async (papel) => {
       vi.mocked(refreshCsrfToken).mockResolvedValueOnce("token");
@@ -2828,7 +2840,7 @@ describe("T209 — Hub desativado como destino de uso normal", () => {
 
   it("a tela temporária não faz nenhuma requisição funcional", async () => {
     vi.mocked(refreshCsrfToken).mockResolvedValueOnce("token");
-    vi.mocked(obterUsuarioAtual).mockResolvedValue(ator("colaborador"));
+    vi.mocked(obterUsuarioAtual).mockResolvedValue(ator("auditor"));
     render(<AutenticacaoApp />);
     await screen.findByRole("heading", { level: 1, name: TITULO_TEMPORARIO });
     expect(vi.mocked(obterUsuarioAtual)).toHaveBeenCalledTimes(1);
@@ -2836,7 +2848,7 @@ describe("T209 — Hub desativado como destino de uso normal", () => {
 
   it("'Sair' na tela temporária encerra a sessão e volta ao login", async () => {
     vi.mocked(refreshCsrfToken).mockResolvedValueOnce("token");
-    vi.mocked(obterUsuarioAtual).mockResolvedValue(ator("colaborador"));
+    vi.mocked(obterUsuarioAtual).mockResolvedValue(ator("auditor"));
     render(<AutenticacaoApp />);
     await screen.findByRole("heading", { level: 1, name: TITULO_TEMPORARIO });
     fireEvent.click(await botaoSair());
@@ -2849,7 +2861,8 @@ describe("T209 — Hub desativado como destino de uso normal", () => {
   it.each([
     ["rh", TITULO_DO_DASHBOARD],
     ["gestor", "Minha equipe"],
-    ["colaborador", "Acesso em configuração"],
+    ["colaborador", "Portal do colaborador (teste)"],
+    ["auditor", "Acesso em configuração"],
   ] as const)(
     "%s com a URL antiga do Hub (#/hub) cai no mesmo destino do papel",
     async (papel, titulo) => {
@@ -2864,10 +2877,39 @@ describe("T209 — Hub desativado como destino de uso normal", () => {
     },
   );
 
-  it("colaborador com rota permitida (Meu perfil) continua abrindo a tela, sem ampliar nada", async () => {
+  /**
+   * T224 — D1: login único; o colaborador vai sempre ao Portal (nunca ao
+   * shell do RH, nem pela rota de Configurações), e "Sair" do Portal encerra
+   * a sessão como no resto do sistema.
+   */
+  it.each(["/", "/#/configuracoes/meu-perfil", "/#/pessoas/colaboradores"])(
+    "colaborador (rota %s) entra no Portal do colaborador",
+    async (rota) => {
+      window.history.replaceState(null, "", rota);
+      vi.mocked(refreshCsrfToken).mockResolvedValueOnce("token");
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(ator("colaborador"));
+      render(<AutenticacaoApp />);
+      expect(
+        await screen.findByRole("heading", {
+          level: 1,
+          name: "Portal do colaborador (teste)",
+        }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("navigation", { name: "Navegação do painel" }),
+      ).toBeNull();
+      expect(telaTemporaria()).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Sair do Portal" }));
+      expect(
+        await screen.findByRole("button", { name: "Entrar" }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it("financeiro com rota permitida (Meu perfil) continua abrindo a tela, sem ampliar nada", async () => {
     window.history.replaceState(null, "", "/#/configuracoes/meu-perfil");
     vi.mocked(refreshCsrfToken).mockResolvedValueOnce("token");
-    vi.mocked(obterUsuarioAtual).mockResolvedValue(ator("colaborador"));
+    vi.mocked(obterUsuarioAtual).mockResolvedValue(ator("financeiro"));
     render(<AutenticacaoApp />);
     expect(
       await screen.findByRole("heading", { level: 1, name: "Configurações" }),

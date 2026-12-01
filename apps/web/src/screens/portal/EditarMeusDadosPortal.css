@@ -1,0 +1,81 @@
+/* T224 — Editar meus dados do Portal. Só tokens; uma coluna a 375 px. */
+
+.editar-dados {
+  padding-bottom: calc(var(--altura-rodape-pagina) + var(--space-lg));
+}
+
+.editar-dados__voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--touch-target);
+  margin-bottom: var(--space-sm);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-action);
+  font: inherit;
+  cursor: pointer;
+}
+
+.editar-dados__aviso {
+  margin: 0 0 var(--space-lg);
+}
+
+.editar-dados__pendente {
+  margin-bottom: var(--space-lg);
+}
+
+.editar-dados__campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-md) var(--space-lg);
+}
+
+.editar-dados__campos input {
+  width: 100%;
+  min-height: var(--altura-botao);
+  box-sizing: border-box;
+}
+
+.editar-dados__rodape {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+  min-height: var(--altura-rodape-pagina);
+  margin-top: var(--space-lg);
+  padding: var(--space-sm) var(--space-lg);
+  border-top: var(--divisor);
+  background: var(--surface-canvas);
+}
+
+.editar-dados__estado {
+  margin: 0;
+  color: var(--color-ink-muted);
+}
+
+.editar-dados__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+@media (max-width: 767px) {
+  .editar-dados__rodape {
+    bottom: 72px;
+    padding: var(--space-sm) var(--space-md);
+  }
+
+  .editar-dados__acoes {
+    width: 100%;
+  }
+
+  .editar-dados__acoes > * {
+    flex: 1 1 0;
+  }
+}

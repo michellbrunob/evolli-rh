@@ -1,0 +1,121 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { InicioDoPortal, PerfilDoPortal } from "../../api/portalClient";
+import { expectSemIsoVisivel } from "../../test/semIsoVisivel";
+import { ProvedorDoPortal, type ContextoDoPortal } from "./contextoDoPortal";
+import { InicioPortal, pendenciasDoInicio } from "./InicioPortal";
+
+vi.mock("../../api/portalClient", () => ({ obterInicio: vi.fn() }));
+import { obterInicio } from "../../api/portalClient";
+
+/** T224 — Início do Portal. Dados sintéticos. */
+const PERFIL: PerfilDoPortal = {
+  nome: "Ana Sintética Souza",
+  emailLogin: "ana@example.test",
+  empresa: { nome: "Empresa Sintética", codigo: "SIN" },
+  cargo: "Analista",
+  departamento: "RH",
+  tipoVinculo: "clt",
+  admissao: "2024-01-10",
+  matricula: null,
+  pendencias: { pesquisas: 2, pedidosEmAberto: 1, alteracaoPendente: true },
+};
+
+function montar(navegar = vi.fn(), celular = false) {
+  const ctx: ContextoDoPortal = {
+    perfil: PERFIL,
+    recarregarPerfil: vi.fn(),
+    navegar,
+    abrirAlterarSenha: vi.fn(),
+    sair: vi.fn(),
+    celular,
+  };
+  render(
+    <ProvedorDoPortal value={ctx}>
+      <InicioPortal />
+    </ProvedorDoPortal>,
+  );
+  return navegar;
+}
+
+const INICIO: InicioDoPortal = {
+  pendencias: { pesquisas: 2, pedidosEmAberto: 1, alteracaoPendente: true },
+  aniversarios: [
+    { nome: "Bruno Sintético", dia: "2026-12-10", voce: false },
+    { nome: "Ana Sintética Souza", dia: "2026-12-20", voce: true },
+  ],
+  eventos: [{ dia: "2026-12-25", nome: "Natal", tipo: "feriado" }],
+};
+
+describe("T224 — Início do Portal", () => {
+  beforeEach(() => vi.mocked(obterInicio).mockReset());
+
+  it("boas-vindas pelo primeiro nome, pendências com plural e navegação", async () => {
+    vi.mocked(obterInicio).mockResolvedValue(INICIO);
+    const navegar = montar();
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Boas-vindas ao portal, Ana!",
+      }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText("2 pesquisas abertas")).toBeInTheDocument();
+    expect(
+      screen.getByText("1 pedido aguardando resposta"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Responder: 2 pesquisas abertas" }),
+    );
+    expect(navegar).toHaveBeenCalledWith("pesquisas");
+    fireEvent.click(
+      screen.getByRole("button", { name: /Acompanhar: 1 pedido/ }),
+    );
+    expect(navegar).toHaveBeenCalledWith("ferias");
+    fireEvent.click(screen.getByRole("button", { name: /^Ver: Alteração/ }));
+    expect(navegar).toHaveBeenCalledWith("dados");
+    expect(screen.getByText("Natal")).toBeInTheDocument();
+    const aniversarios = screen.getByRole("region", {
+      name: "Aniversariantes",
+    });
+    expect(within(aniversarios).getByText("(você)")).toBeInTheDocument();
+    expect(within(aniversarios).getByText("10/12")).toBeInTheDocument();
+    expectSemIsoVisivel(document.body);
+  });
+
+  it("sem pendências: tudo em dia", async () => {
+    vi.mocked(obterInicio).mockResolvedValue({
+      pendencias: {
+        pesquisas: 0,
+        pedidosEmAberto: 0,
+        alteracaoPendente: false,
+      },
+      aniversarios: [],
+      eventos: [],
+    });
+    montar();
+    expect(await screen.findByText("Tudo em dia")).toBeInTheDocument();
+    expect(
+      screen.getByText("Nenhum evento nos próximos dias."),
+    ).toBeInTheDocument();
+  });
+
+  it("falha ao carregar: tentar de novo", async () => {
+    vi.mocked(obterInicio).mockRejectedValueOnce(new Error("x"));
+    vi.mocked(obterInicio).mockResolvedValue(INICIO);
+    montar();
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Tentar de novo/ }),
+    );
+    expect(await screen.findByText("2 pesquisas abertas")).toBeInTheDocument();
+  });
+
+  it("uma pesquisa: singular", () => {
+    expect(
+      pendenciasDoInicio({
+        pesquisas: 1,
+        pedidosEmAberto: 0,
+        alteracaoPendente: false,
+      })[0]!.titulo,
+    ).toBe("1 pesquisa aberta");
+  });
+});

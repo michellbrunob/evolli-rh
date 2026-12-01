@@ -89,7 +89,6 @@ describe("T210 — Aparência a partir da sessão", () => {
     "dp",
     "master_tecnico",
     "gestor",
-    "colaborador",
     "financeiro",
     "auditor",
     "dpo",

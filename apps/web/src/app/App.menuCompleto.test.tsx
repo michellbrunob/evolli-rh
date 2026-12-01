@@ -46,9 +46,8 @@ const MENSAGEM =
   "Em desenvolvimento. Esta funcionalidade ainda não está disponível.";
 
 /** Itens indisponíveis de primeiro nível, na ordem do menu. */
-// T216 — Pesquisas virou módulo (sai da lista).
+// T216 — Pesquisas virou módulo (sai da lista). T224 — o Portal também.
 const ITENS_EM_DESENVOLVIMENTO = [
-  "Portal",
   "Calendário",
   "Folha de Pagamento",
   "Hub de Benefícios",
@@ -71,7 +70,7 @@ function escapar(texto: string) {
 
 /**
  * O botão de um item. Itens em desenvolvimento têm o nome exato "Rótulo
- * [Selo] Em desenvolvimento" (há "Portal do Colaborador" e "Benefícios e
+ * [Selo] Em desenvolvimento" (há "Benefícios e
  * dependentes" na Demonstração); os demais, o rótulo seguido do sub-rótulo.
  */
 function item(rotulo: string): HTMLElement {
@@ -194,11 +193,10 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     }
   });
 
-  it("selos: Portal com 'Beta' e Hub de Benefícios com 'Novo'", () => {
+  it("selos: Hub de Benefícios com 'Novo'; o Portal (T224) é módulo real", () => {
     render(<App papelDoAtor="rh" />);
-    expect(item("Portal").querySelector(".painel-nav__selo")).toHaveTextContent(
-      "Beta",
-    );
+    expect(item("Portal")).not.toHaveAttribute("aria-disabled");
+    expect(item("Portal").querySelector(".painel-nav__selo")).toBeNull();
     expect(
       item("Hub de Benefícios").querySelector(".painel-nav__selo"),
     ).toHaveTextContent("Novo");
@@ -381,14 +379,18 @@ describe("T209 — menu completo no desktop (expandido)", () => {
   });
 
   // T211 — o gestor vê só Liderança entre os destinos; dos itens em
-  // desenvolvimento, só os de uso geral (Portal, Suporte e Roadmap).
-  it("gestor: sem Dashboard (permissão existente); em desenvolvimento, só Portal, Suporte e Roadmap", () => {
+  // desenvolvimento, só os de uso geral (Suporte e Roadmap). T224 — o
+  // Portal (lado do RH) é do RH, do DP e do master.
+  it("gestor: sem Dashboard nem Portal (permissão existente); em desenvolvimento, só Suporte e Roadmap", () => {
     render(<App papelDoAtor="gestor" />);
     expect(
       within(navegacao()).queryByRole("button", { name: /^Dashboard/ }),
     ).toBeNull();
+    expect(
+      within(navegacao()).queryByRole("button", { name: /^Portal/ }),
+    ).toBeNull();
     for (const rotulo of ITENS_EM_DESENVOLVIMENTO) {
-      const geral = ["Portal", "Suporte", "Roadmap"].includes(rotulo);
+      const geral = ["Suporte", "Roadmap"].includes(rotulo);
       const botao = within(navegacao()).queryByRole("button", {
         name: new RegExp(
           `^${escapar(rotulo)}( (Beta|Novo))? Em desenvolvimento$`,
@@ -414,9 +416,9 @@ describe("T209 — menu completo no trilho recolhido", () => {
         `${rotulo} — ${MENSAGEM}`,
       );
     }
-    act(() => item("Portal").focus());
+    act(() => item("Suporte").focus());
     expect(document.querySelector(".dica-trilho")).toHaveTextContent(
-      `Portal — ${MENSAGEM}`,
+      `Suporte — ${MENSAGEM}`,
     );
     // Cabeçalhos e seções viram ícones com nome na dica.
     expect(
@@ -481,8 +483,8 @@ describe("T209 — menu compacto: uma linha por item", () => {
     expect(item("Colaboradores")).toHaveAccessibleName(
       "Colaboradores Consulta, ficha e vida funcional",
     );
-    expect(item("Portal")).toHaveAccessibleName(
-      "Portal Beta Em desenvolvimento",
+    expect(item("Hub de Benefícios")).toHaveAccessibleName(
+      "Hub de Benefícios Novo Em desenvolvimento",
     );
   });
 

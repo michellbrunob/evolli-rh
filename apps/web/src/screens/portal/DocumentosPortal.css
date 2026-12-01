@@ -1,0 +1,68 @@
+/* T224 — Documentos do Portal. Só tokens. */
+
+.portal-documentos__item {
+  flex-wrap: wrap;
+}
+
+.portal-documentos__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+
+.portal-documentos__baixar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-botao);
+  color: var(--color-action);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.portal-documentos__baixar:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.portal-documentos__form {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.portal-documentos__campo {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.portal-documentos__campo label {
+  font-weight: var(--weight-medium);
+}
+
+.portal-documentos__campo input[type="text"],
+.portal-documentos__campo input[type="file"] {
+  min-height: var(--altura-botao);
+  max-width: 100%;
+  font: inherit;
+}
+
+.portal-documentos__campo input[type="text"] {
+  padding: 0 var(--space-sm);
+  border: var(--borda-controle);
+  border-radius: var(--radius-sm);
+}
+
+.portal-documentos__dica {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+
+.portal-documentos__erro {
+  margin: 0;
+  color: var(--status-danger-ink);
+}

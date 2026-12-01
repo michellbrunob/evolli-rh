@@ -41,7 +41,6 @@ import {
   IconeCalendario,
   IconeFolha,
   IconeHubBeneficios,
-  IconePortal,
   IconeRecrutamento,
   IconeRoadmap,
   IconeSuporte,
@@ -142,11 +141,12 @@ export const MENU_LATERAL: readonly SecaoDoMenu[] = [
     entradas: [
       { tipo: "modulo", grupo: "Dashboard" },
       {
-        tipo: "em-desenvolvimento",
-        id: "portal",
+        // T224 — o Portal do colaborador (lado do RH): convites e a
+        // aprovação das alterações de dados. RH, DP e o master técnico.
+        tipo: "modulo",
+        grupo: "Portal do colaborador",
         rotulo: "Portal",
-        icone: IconePortal,
-        selo: "Beta",
+        papeis: PAPEIS_OPERACAO_DE_PESSOAS,
       },
     ],
   },

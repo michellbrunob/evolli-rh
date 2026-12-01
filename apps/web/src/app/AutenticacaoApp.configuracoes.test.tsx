@@ -113,10 +113,10 @@ const valor = (rotulo: string) =>
     .parentElement!.querySelector("dd")!.textContent;
 
 describe("T208 — Meu perfil a partir da sessão", () => {
-  it("colaborador com a rota de Meu perfil abre Configurações (T209: sem Hub nem cartão); o título recebe o foco", async () => {
+  it("financeiro com a rota de Meu perfil abre Configurações (T209: sem Hub nem cartão); o título recebe o foco", async () => {
     vi.mocked(obterUsuarioAtual).mockResolvedValue({
       ...ATOR,
-      role: "colaborador",
+      role: "financeiro",
       podeTrocarEmpresa: false,
     } as never);
     montar(ROTA);
@@ -127,7 +127,7 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     await waitFor(() => expect(document.activeElement).toBe(titulo));
     expect(window.location.hash).toBe(ROTA);
     expect(valor("E-mail de acesso")).toBe("pessoa.teste@example.test");
-    expect(valor("Papel")).toBe("Colaborador");
+    expect(valor("Papel")).toBe("Financeiro");
     expect(valor("Empresa ativa")).toBe("Empresa Alfa (ALFA)");
     expect(valor("Conta criada em")).toBe("10/01/2026");
     // Nenhuma leitura nova: só a do ator, e nada pela rede.

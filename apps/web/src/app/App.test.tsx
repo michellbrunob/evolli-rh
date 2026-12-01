@@ -254,7 +254,6 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
       /^Jornada Visão/,
       /^Contas de acesso/,
       /^Documentos/,
-      /^Portal do Colaborador/,
       /^Central de solicitações/,
       /^Relatórios/,
     ]) {
@@ -503,21 +502,18 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
     );
   });
 
-  it("renderiza o Portal do Colaborador > Visão geral por padrão, com h1 único (T067)", () => {
+  it("T224 — Portal do colaborador (lado do RH): h1 único e o main nomeado por ele", () => {
     render(<App papelDoAtor="rh" destinoInicial="portal-colaborador" />);
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(
-      screen.getByRole("heading", { level: 1, name: "Visão geral" }),
+      screen.getByRole("heading", { level: 1, name: "Portal do colaborador" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Portal do Colaborador — demonstração"),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Módulo em preparação")).not.toBeInTheDocument();
-
     const main = screen.getByRole("main");
     const rotuloId = main.getAttribute("aria-labelledby");
-    expect(document.getElementById(rotuloId!)).toHaveTextContent("Visão geral");
+    expect(document.getElementById(rotuloId!)).toHaveTextContent(
+      "Portal do colaborador",
+    );
   });
 
   it("renderiza Solicitações > Central do RH com h1 único (T068)", () => {

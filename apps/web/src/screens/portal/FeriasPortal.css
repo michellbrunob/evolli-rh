@@ -1,0 +1,215 @@
+/* T224 — Férias e ausências do Portal. Só tokens; uma coluna a 375 px. */
+
+.ferias-portal__aviso {
+  margin: 0 0 var(--space-lg);
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--status-success-surface);
+  color: var(--status-success-ink);
+}
+
+.ferias-portal__texto {
+  margin: 0 0 var(--space-sm);
+  color: var(--color-ink-muted);
+  line-height: var(--leading-body);
+}
+
+.ferias-portal__saldo {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.ferias-portal__periodos {
+  margin-top: var(--space-md);
+}
+
+.ferias-portal__contagem {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.ferias-portal__erro {
+  margin: 0 0 var(--space-sm);
+  color: var(--status-danger-ink);
+}
+
+.ferias-portal__ano + .ferias-portal__ano {
+  margin-top: var(--space-lg);
+}
+
+.ferias-portal__ano-titulo {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-strong);
+}
+
+.ferias-portal__ano-titulo span {
+  color: var(--color-ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.ferias-portal__pedido {
+  flex-wrap: wrap;
+}
+
+.ferias-portal__lado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+}
+
+.ferias-portal__regras {
+  margin: 0 0 var(--space-md);
+  padding-left: var(--space-lg);
+  line-height: var(--leading-body);
+}
+
+.ferias-portal__regras li + li {
+  margin-top: var(--space-xs);
+}
+
+.ferias-portal__flutuante {
+  position: fixed;
+  right: var(--space-md);
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  z-index: 9;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: 48px;
+  padding: 0 var(--space-lg);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  box-shadow: var(--sombra-flutuante);
+  cursor: pointer;
+}
+
+/* ---- gaveta ---- */
+.ferias-portal__grupo {
+  margin: 0 0 var(--space-lg);
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.ferias-portal__legenda {
+  margin-bottom: var(--space-sm);
+  font-weight: var(--weight-medium);
+}
+
+.ferias-portal__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-action);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: var(--touch-target);
+}
+
+.ferias-portal__datas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.ferias-portal__campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  margin-bottom: var(--space-md);
+  min-width: 0;
+}
+
+.ferias-portal__campo > span:first-child {
+  font-weight: var(--weight-medium);
+}
+
+.ferias-portal__campo input,
+.ferias-portal__campo textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: var(--altura-botao);
+  font: inherit;
+}
+
+.ferias-portal__contador {
+  align-self: flex-end;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.ferias-portal__contador--erro {
+  color: var(--status-danger-ink);
+}
+
+.ferias-portal__resumo {
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+}
+
+.ferias-portal__resumo p {
+  margin: 0;
+}
+
+.ferias-portal__resumo p + p {
+  margin-top: var(--space-xxs);
+}
+
+.ferias-portal__venda {
+  margin-bottom: var(--space-md);
+}
+
+.ferias-portal__caixa {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--touch-target);
+}
+
+.ferias-portal__bloqueios {
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--status-warning-surface);
+  color: var(--status-warning-ink);
+}
+
+.ferias-portal__bloqueios-titulo {
+  margin: 0 0 var(--space-xs);
+  font-weight: var(--weight-medium);
+}
+
+.ferias-portal__bloqueios ul {
+  margin: 0;
+  padding-left: var(--space-lg);
+}
+
+.ferias-portal__rodape {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
+@media (max-width: 767px) {
+  .ferias-portal__datas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ferias-portal__lado {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}

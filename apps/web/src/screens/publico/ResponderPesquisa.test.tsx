@@ -1482,3 +1482,32 @@ describe("T216 — pré-visualização do RH", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("T224 — aberta pelo Portal (já identificada)", () => {
+  it("passeInicial: não pede CPF e envia com o passe do Portal", async () => {
+    const cliente = criarCliente(pesquisaDeTeste("identificada"));
+    render(
+      <ResponderPesquisa
+        token={TOKEN}
+        cliente={cliente}
+        passeInicial={{ passe: "passe-portal", primeiroNome: "Alex" }}
+      />,
+    );
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Pulso do trimestre",
+    });
+    iniciar();
+    // Direto na primeira pergunta, sem o passo de identificação.
+    expect(screen.queryByLabelText(/CPF/)).not.toBeInTheDocument();
+    expect(idAtual()).toBe("q-conc");
+    irAoFim();
+    enviar();
+    await screen.findByText(/respostas foram enviadas|Obrigado/i);
+    expect(cliente.identificar).not.toHaveBeenCalled();
+    expect(cliente.enviarRespostas).toHaveBeenCalledWith(
+      TOKEN,
+      expect.objectContaining({ passe: "passe-portal" }),
+    );
+  });
+});
