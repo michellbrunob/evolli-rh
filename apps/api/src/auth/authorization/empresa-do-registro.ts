@@ -16,6 +16,11 @@ type Busca = (
 
 const POR_PARAMETRO: readonly [string, Busca][] = [
   [
+    "reuniaoId",
+    (p, id) =>
+      p.reuniao1a1.findUnique({ where: { id }, select: { empresaId: true } }),
+  ],
+  [
     "pdiId",
     (p, id) => p.pdi.findUnique({ where: { id }, select: { empresaId: true } }),
   ],

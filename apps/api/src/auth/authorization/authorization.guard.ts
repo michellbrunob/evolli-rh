@@ -105,6 +105,9 @@ function toAuditResource(resource: AuthorizationResource): AuditResource {
   }
   // T218 — a negação de condução e de nota privada fica no próprio PDI.
   if (isPdiResource(resource)) {
+    if (resource === "lembrete_1a1") return resource;
+    if (resource === "reuniao_1a1" || resource === "nota_privada_1a1")
+      return "reuniao_1a1";
     if (resource === "modelo_pdi" || resource === "anexo_pdi") return resource;
     return "pdi";
   }
@@ -315,6 +318,7 @@ function idDoRecurso(params: Record<string, string>): string | null {
   return (
     params.colaboradorId ??
     params.pdiId ??
+    params.reuniaoId ??
     params.pesquisaId ??
     params.documentoId ??
     params.ausenciaId ??

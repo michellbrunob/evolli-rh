@@ -226,6 +226,12 @@ export const PDI_RESOURCES = [
   "nota_privada_pdi",
   "anexo_pdi",
   "modelo_pdi",
+  // T222 — Reuniões 1:1: a 1:1 (ler, registrar e alterar: rh, dp e o
+  // gestor só no time), a nota privada (rh e o gestor da própria 1:1) e o
+  // lembrete aos gestores (rh e dp).
+  "reuniao_1a1",
+  "nota_privada_1a1",
+  "lembrete_1a1",
 ] as const;
 
 export type PdiResource = (typeof PDI_RESOURCES)[number];

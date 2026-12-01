@@ -931,6 +931,13 @@ function evaluatePdi(
       create: ["rh", "dp"],
       alter: ["rh", "dp"],
     },
+    reuniao_1a1: {
+      read: ["rh", "dp", "gestor"],
+      create: ["rh", "dp", "gestor"],
+      alter: ["rh", "dp", "gestor"],
+    },
+    nota_privada_1a1: { read: ["rh", "gestor"], alter: ["rh", "gestor"] },
+    lembrete_1a1: { read: ["rh", "dp"], create: ["rh", "dp"] },
   };
   const papeis = permitidos[target.resource]?.[target.action] ?? [];
   if (!papeis.includes(subject.role)) return false;
