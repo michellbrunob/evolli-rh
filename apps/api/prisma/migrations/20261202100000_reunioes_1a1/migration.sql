@@ -71,7 +71,6 @@ CREATE TABLE "lembrete_1a1" (
     "id" TEXT NOT NULL,
     "empresa_id" TEXT NOT NULL,
     "gestor_ids" TEXT[],
-    "colaborador_ids" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "prazo_semanas" INTEGER NOT NULL,
     "reenviar" BOOLEAN NOT NULL DEFAULT true,
     "enviar_em" TIMESTAMP(3) NOT NULL,
