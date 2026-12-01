@@ -3687,6 +3687,13 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         [documento de decisão](../docs/decisions/t221-email-sistema.md).
       - **Fora de escopo:** marketing, campanhas e caixa de entrada.
 
+119.  **T222 - Reuniões 1:1**
+      - **Estado:** em andamento na branch `codex/t222-reunioes`, empilhada sobre a T221 (sem PR).
+      - **Objetivo:** registrar reuniões 1:1 no módulo Desenvolvimento, com lista e indicadores,
+        histórico por pessoa, entregáveis e lembrete aos gestores, conforme o
+        [documento de decisão](../docs/decisions/t222-reunioes-1a1.md).
+      - **Fora de escopo:** agendamento, recorrência, calendário, PDF da 1:1 e vínculo com o PDI.
+
 ## Regra obrigatória para as próximas tarefas
 
 1. Criar ou atualizar a entrada da tarefa neste arquivo antes da implementação.

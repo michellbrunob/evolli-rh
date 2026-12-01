@@ -3513,3 +3513,11 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 | T221   | **Em andamento** | Envio de e-mail por SMTP e ligação das funcionalidades que dependem de e-mail. |
 
 **Decisão:** [t221-email-sistema.md](../docs/decisions/t221-email-sistema.md).
+
+## Reuniões 1:1 — T222 (em andamento; empilhada sobre a T221)
+
+| Tarefa | Estado           | Escopo                                                                         |
+| ------ | ---------------- | ------------------------------------------------------------------------------ |
+| T222   | **Em andamento** | Reuniões 1:1 no Desenvolvimento: registro, histórico, entregáveis e lembretes. |
+
+**Decisão:** [t222-reunioes-1a1.md](../docs/decisions/t222-reunioes-1a1.md).

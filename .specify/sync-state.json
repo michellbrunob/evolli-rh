@@ -3,7 +3,7 @@
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
   "lastIntegratedTask": 220,
-  "lastRecordedTask": 221,
+  "lastRecordedTask": 222,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -20,6 +20,11 @@
       "id": "T221",
       "pullRequest": null,
       "status": "email_sistema_em_andamento"
+    },
+    {
+      "id": "T222",
+      "pullRequest": null,
+      "status": "reunioes_1a1_em_andamento"
     }
   ],
   "requiredArtifacts": [
