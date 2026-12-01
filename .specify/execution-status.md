@@ -3514,10 +3514,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t221-email-sistema.md](../docs/decisions/t221-email-sistema.md).
 
-## Reuniões 1:1 — T222 (em andamento)
+## Reuniões 1:1 — T222 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                         |
-| ------ | ---------------- | ------------------------------------------------------------------------------ |
-| T222   | **Em andamento** | Reuniões 1:1 no Desenvolvimento: registro, histórico, entregáveis e lembretes. |
+| Tarefa | Estado                                    | Escopo                                                                         |
+| ------ | ----------------------------------------- | ------------------------------------------------------------------------------ |
+| T222   | **Integrada** (PR #213, squash `15a3506`) | Reuniões 1:1 no Desenvolvimento: registro, histórico, entregáveis e lembretes. |
 
 **Decisão:** [t222-reunioes-1a1.md](../docs/decisions/t222-reunioes-1a1.md).
+
+## Relatório do ano em PDF — T223 (em andamento)
+
+| Tarefa | Estado           | Escopo                                                        |
+| ------ | ---------------- | ------------------------------------------------------------- |
+| T223   | **Em andamento** | Relatório anual do time em PDF, gerado a partir do Dashboard. |
+
+**Decisão:** [t223-relatorio-anual-pdf.md](../docs/decisions/t223-relatorio-anual-pdf.md).

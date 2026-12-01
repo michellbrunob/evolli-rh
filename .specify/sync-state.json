@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 221,
-  "lastRecordedTask": 222,
+  "lastIntegratedTask": 222,
+  "lastRecordedTask": 223,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T222",
-    "status": "reunioes_1a1_em_andamento",
-    "reason": "T221 integrada em main pela PR #212 (squash 4704c7c), com a CI da PR 3/3 verde; convergida nesta branch. T222 (Reunioes 1:1) em andamento na branch codex/t222-reunioes, conforme docs/decisions/t222-reunioes-1a1.md."
+    "id": "T223",
+    "status": "relatorio_anual_em_andamento",
+    "reason": "T222 integrada em main pela PR #213 (squash 15a3506), com a CI da PR 3/3 verde; convergida nesta branch. T223 (Relatorio do ano em PDF) em andamento na branch codex/t223-relatorio-anual, conforme docs/decisions/t223-relatorio-anual-pdf.md."
   },
   "openDeliveries": [
     {
-      "id": "T222",
+      "id": "T223",
       "pullRequest": null,
-      "status": "reunioes_1a1_em_andamento"
+      "status": "relatorio_anual_em_andamento"
     }
   ],
   "requiredArtifacts": [
