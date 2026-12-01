@@ -92,6 +92,7 @@ import { MenuDeAcoes, type AcaoDoMenu } from "./MenuDeAcoes";
 import { IconeBaixarArquivo, IconeTentarDeNovo } from "../../ui/icones";
 import { DistribuicaoDoTimeBloco, TempoDeCasaBloco } from "./BlocosDoTime";
 import { GraficoMensal } from "./GraficoMensal";
+import { RelatorioDoAno } from "./RelatorioDoAno";
 import "./DashboardScreen.css";
 
 export const DASHBOARD_TITULO_ID = "dashboard-titulo";
@@ -190,6 +191,11 @@ export interface DashboardScreenProps {
     Readonly<Partial<Record<BlocoComVista, VistaDoBloco>>> | undefined;
   readonly onTrocarVista?:
     ((bloco: BlocoComVista, vista: VistaDoBloco) => void) | undefined;
+  /**
+   * T223 — "Relatório do ano em PDF" no menu Exportar: só para RH, DP e o
+   * master técnico (o servidor confere de novo; os demais recebem 403).
+   */
+  readonly podeGerarRelatorioAnual?: boolean;
 }
 
 export function DashboardScreen({
@@ -201,7 +207,10 @@ export function DashboardScreen({
   onAbrirListagem,
   vistas,
   onTrocarVista,
+  podeGerarRelatorioAnual = false,
 }: DashboardScreenProps) {
+  /** T223 — a janela do relatório do ano. */
+  const [relatorioAberto, setRelatorioAberto] = useState(false);
   const prefixo = useId();
   const ids = {
     pessoas: `${prefixo}-pessoas`,
@@ -1059,6 +1068,16 @@ export function DashboardScreen({
         }, 0);
       },
     },
+    ...(podeGerarRelatorioAnual
+      ? [
+          {
+            id: "relatorio-anual",
+            rotulo: "Relatório do ano em PDF",
+            descricao: `Os 5 capítulos de ${ano}, em A4 deitado`,
+            aoEscolher: () => setRelatorioAberto(true),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -1148,6 +1167,15 @@ export function DashboardScreen({
           ) : null}
         </div>
       </div>
+
+      {podeGerarRelatorioAnual ? (
+        <RelatorioDoAno
+          aberto={relatorioAberto}
+          ano={ano}
+          onFechar={() => setRelatorioAberto(false)}
+          anunciar={anunciar}
+        />
+      ) : null}
 
       {ABAS_DO_DASHBOARD.map((a) => (
         <div

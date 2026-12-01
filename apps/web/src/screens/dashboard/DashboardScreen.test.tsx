@@ -3126,6 +3126,30 @@ describe("T207 — menu de ações do quadro", () => {
     });
   });
 
+  it("T223 — Exportar: 'Relatório do ano em PDF' só para quem pode gerar", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    try {
+      render(<Tela podeGerarRelatorioAnual />);
+      await lido();
+      fireEvent.click(screen.getByRole("button", { name: "Exportar" }));
+      const item = within(
+        screen.getByRole("menu", { name: "Exportar" }),
+      ).getByRole("menuitem", { name: "Relatório do ano em PDF" });
+      expect(item).toHaveAccessibleDescription(
+        "Os 5 capítulos de 2026, em A4 deitado",
+      );
+      fireEvent.click(item);
+      expect(
+        await screen.findByRole("dialog", { name: "Relatório do ano 2026" }),
+      ).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("carregando ou com falha: sem menu no quadro", async () => {
     vi.mocked(listarMovimentacoes).mockReturnValue(new Promise(() => {}));
     const { unmount } = render(<Tela />);

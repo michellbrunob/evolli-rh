@@ -80,6 +80,15 @@ export interface ModalProps {
    * dentro da janela antes de descartar.
    */
   alterado?: boolean;
+  /**
+   * T223 — os textos da confirmação de saída, quando a janela não é um
+   * formulário (ex.: uma geração em andamento). Sem eles, os do descarte.
+   */
+  confirmacao?: {
+    readonly texto: string;
+    readonly continuar: string;
+    readonly sair: string;
+  };
   /** Largura máxima: `media` para leitura, `larga` para formulário em duas colunas. */
   largura?: "media" | "larga";
   /**
@@ -134,6 +143,7 @@ export function Modal({
   onFechar,
   bloqueado = false,
   alterado = false,
+  confirmacao,
   largura = "media",
   posicao = "centro",
   icone,
@@ -408,7 +418,8 @@ export function Modal({
             tabIndex={-1}
           >
             <p className="evolli-modal__confirmacao-texto" id={confirmacaoId}>
-              Há alterações não salvas nesta janela. Descartar?
+              {confirmacao?.texto ??
+                "Há alterações não salvas nesta janela. Descartar?"}
             </p>
             <div className="evolli-modal__confirmacao-acoes">
               <Button
@@ -417,7 +428,7 @@ export function Modal({
                 onClick={continuarEditando}
                 data-foco-inicial
               >
-                Continuar editando
+                {confirmacao?.continuar ?? "Continuar editando"}
               </Button>
               <Button
                 type="button"
@@ -427,7 +438,7 @@ export function Modal({
                   onFechar();
                 }}
               >
-                Descartar alterações
+                {confirmacao?.sair ?? "Descartar alterações"}
               </Button>
             </div>
           </div>
