@@ -134,7 +134,9 @@ export function DropdownMenuContent({
         }}
         className={cn(
           // T215 — "ev-menu": cresce a partir do gatilho (ui/movimento.css).
-          "ev-menu ev:z-20 ev:grid ev:min-w-[13rem] ev:max-w-[calc(100vw-2*var(--space-md))] ev:rounded-[var(--radius-md)] ev:border-[length:var(--borda-espessura)] ev:border-[var(--divisor-cor-forte)] ev:bg-[var(--surface-canvas)] ev:p-1",
+          // Camada 105: acima do menu lateral (31/40) e das janelas (100),
+          // abaixo da guarda de saída (110).
+          "ev-menu ev:z-[105] ev:grid ev:min-w-[13rem] ev:max-w-[calc(100vw-2*var(--space-md))] ev:rounded-[var(--radius-md)] ev:border-[length:var(--borda-espessura)] ev:border-[var(--divisor-cor-forte)] ev:bg-[var(--surface-canvas)] ev:p-1",
           className,
         )}
         {...props}
