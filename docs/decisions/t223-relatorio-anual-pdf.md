@@ -1,6 +1,7 @@
 # T223 — Relatório do ano em PDF
 
-**Data:** 01/12/2026 · **Estado:** em andamento (branch `codex/t223-relatorio-anual`, empilhada sobre a T222).
+**Data:** 01/12/2026 · **Estado:** implementada, commits locais (branch `codex/t223-relatorio-anual`, empilhada sobre a
+T222; sem push, PR ou merge).
 
 ## Decisões
 
@@ -36,3 +37,68 @@
 | R-17 | Movimentação: turnover mensal e por departamento, tempo de casa no desligamento, retenção por trimestre.        |
 | R-18 | Remuneração (D2).                                                                                               |
 | R-19 | Clima e saúde: férias (vencidas e a vencer), ausências (% no ano, por tipo, mapa diário), pesquisas e NR-1.     |
+
+## O que foi feito
+
+### API
+
+- **Fonte única (D4)** — `apps/api/src/dashboard/indicadores-do-ano.ts` (`calcularIndicadoresDoAno`, função pura) e
+  `leitura-do-ano.ts` (`indicadoresDoAno(db, empresa, período, hoje)`), que lê só a empresa ativa e deixa de fora quem
+  tem desativação vigente. Reaproveita `calculo-ausencias.ts` (dias úteis, períodos aquisitivos, férias vencidas),
+  `calculo-resultados.ts` das pesquisas (`montarResultados` com o mínimo aplicado também na visão geral e
+  `suprimirGrupos`), a linha do tempo salarial (salário vigente no fim do período, com o `contrato_vinculo` como
+  reserva), benefícios, movimentações efetivadas e o perfil pessoal (`dataNascimento`, `sexo`, `escolaridade`) e o
+  gestor direto do `ContratoVinculo`.
+- **Regras** — ativo no fim do dia `d` = admitido até `d` e sem desligamento efetivado até `d`, então ativos no fim do
+  mês = mês anterior + entradas - saídas (por construção). Turnover do mês = saídas ÷ média de ativos (início e fim do
+  mês); do ano = saídas ÷ média mensal de ativos. Retenção por trimestre = admitidos no trimestre que seguem ativos no
+  fim do período; trimestre sem admissão ou que ainda não começou é "—". Absenteísmo = dias úteis perdidos (licença
+  médica, falta justificada, falta sem justificativa e afastamento aprovados) ÷ (pessoas ativas × dias úteis). Ano
+  corrente: 1º/jan até hoje (São Paulo); ano encerrado: até 31/dez; ano futuro: 422 (`ano`, `futura`).
+- **Sigilo (R-11)** — `distribuir` junta os grupos com menos de 3 pessoas (e o menor visível, quando só um grupo
+  ficaria escondido) em "Grupos pequenos", sem nome; células da pirâmide e contagens de benefício com 1 ou 2 pessoas
+  viram "menos de 3"; níveis pequenos ficam fora de "mulheres por nível"; resultados de pesquisa só com 3 respostas
+  ou mais. Percentuais pelo maior resto (sempre somam 100).
+- **PDF (D6)** — `common/pdf/relatorio-paisagem.ts` (cartões arredondados, barras, linha com área, barras
+  horizontais, grade de calendário, pontos, barra de progresso e rosca por arcos de Bézier) sobre o gerador próprio,
+  que ganhou `caminho()` nas duas cópias (`pdf-simples.ts` e `apps/web/src/arquivos/pdfSimples.ts`, iguais).
+  `dashboard/relatorio-anual.pdf.ts` monta 20 páginas: capa, sumário, destaques, 5 capítulos (abertura + páginas),
+  "como calculamos" e contracapa; cabeçalho e rodapé (confidencial, data, autor, N / total). Frases por regra em
+  `textos-do-relatorio.ts` (D1), sempre a partir do mesmo objeto de indicadores.
+- **Rotas** — `GET /v1/dashboard/relatorio-anual/previa?ano=` (selos, páginas reais pela paginação a seco, nome do
+  arquivo, segundos estimados) e `GET /v1/dashboard/relatorio-anual.pdf?ano=` (bytes, `Cache-Control: private,
+  no-store`, `x-evolli-paginas`). `enviarPdf` foi para `common/pdf/enviar-pdf.ts` (o PDI usa o mesmo).
+- **RBAC** — recurso `relatorio_anual` (só `read`): `rh` e `dp` na empresa ativa; o `master_tecnico` pelo acesso
+  total, também exigindo empresa ativa no service; os demais papéis, 403.
+- **Auditoria (R-13)** — `dashboard.relatorio_anual.exportado` (migration aditiva `20261203100000_relatorio_anual`),
+  fail-safe, com `resource_id` = empresa; a prévia não gera evento. Nenhum log com dado pessoal.
+
+### Web
+
+- Menu Exportar do Dashboard: "Relatório do ano em PDF" para `rh`, `dp` e `master_tecnico`.
+- `RelatorioDoAno.tsx`: uma janela (`Modal`) com as opções (período, empresa e CNPJ, capítulos com selo e páginas,
+  rodapé com páginas, A4 deitado e tempo estimado; Cancelar e Gerar PDF, ocupado durante a geração e com confirmação
+  para fechar) e o estado "Relatório pronto" (nome, páginas, tamanho, "Baixar de novo" com o mesmo arquivo e "Abrir").
+  O `Modal` ganhou textos opcionais para a confirmação de saída. Conferida a 375 px (sem rolagem horizontal).
+
+### Provas
+
+- Unitários: `indicadores-do-ano.spec.ts`, `relatorio-anual.pdf.spec.ts`, `textos-do-relatorio.spec.ts`,
+  `relatorio-paisagem.spec.ts`, `rbac.evaluator.dashboard.spec.ts`; web: `RelatorioDoAno.test.tsx` e o item do menu
+  em `DashboardScreen.test.tsx`; e2e: `test/relatorio-anual.e2e-spec.ts` (schema, RBAC 403, prévia, 422/400, PDF sem
+  cache e sem nomes, escopo entre empresas, trilha só com ids).
+- Mutação (11 de 11 mortas): mínimo do grupo 3 → 2; pirâmide sem esconder; turnover sem base vira 0; "—" vira 0;
+  título do quadro com outra precisão; ativo no dia do desligamento; turnover pelos ativos do fim; retenção com todos
+  os admitidos; trimestre sem entrada vira 0%; ano corrente até 31/12; ano encerrado só até o mês de hoje.
+
+## Limitações
+
+- **Papel "dono"** — não existe no RBAC (está na diretriz de perfis, tarefa futura); entra quando o perfil existir.
+- **Contagem por vínculo** — uma pessoa readmitida no ano conta uma vez por vínculo; a lotação e o salário de quem
+  saiu são os da saída; turnover por departamento usa a lotação atual (ou da saída), sem histórico de transferências.
+- **Pesquisas** — clima (Clima e Pulso e Clima), eNPS, NR-1 (COPSOQ) e saúde financeira (ISFB) publicadas no ano: o
+  relatório mostra adesão e o resultado geral (eNPS ou média 0–10); o detalhe por dimensão da NR-1 fica na pesquisa.
+- **Recrutamento e custo** — sem fonte no Evolli: páginas explicativas (D2, D3); por isso Movimentação é sempre
+  "dados parciais" e Remuneração no máximo "dados parciais".
+- **Absenteísmo** — só feriados nacionais fixos (os mesmos das férias) e só ausências aprovadas.
+- **Abas do Dashboard** — ainda não leem a fonte única (D4: só o PDF nesta entrega).
