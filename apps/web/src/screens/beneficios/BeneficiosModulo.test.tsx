@@ -272,6 +272,9 @@ const abrirMenu = (nome: string) =>
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
+  // Relógio fixo em novembro/2026, o mês dos dados sintéticos: a
+  // competência atual não depende do dia em que a suíte roda.
+  vi.setSystemTime(new Date("2026-11-26T12:00:00-03:00"));
   window.localStorage.clear();
 });
 afterEach(() => {

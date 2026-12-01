@@ -889,13 +889,17 @@ describe("T215 — Benefícios e dependentes (e2e)", () => {
     });
 
     it("adicionar pessoas: candidatos, já recebe e remover", async () => {
+      // Remover vale a partir do mês corrente (o relógio real do servidor):
+      // este caso usa o mês atual e o seguinte, não a competência fixa C.
+      const atual = HOJE.slice(0, 7);
+      const seguinte = somarMeses(`${atual}-01`, 1).slice(0, 7);
       const a = await admitir(rhA, empresaA);
       const n = await admitir(rhA, empresaA);
       const b = await post("/v1/beneficios", rhA)
         .send({ ...VR, nome: "VR pessoas", pessoas: [{ colaboradorId: a.id }] })
         .expect(201);
       const cand = await get(
-        `/v1/beneficios/${b.body.id}/candidatos?competencia=${C}`,
+        `/v1/beneficios/${b.body.id}/candidatos?competencia=${atual}`,
         rhA,
       ).expect(200);
       const ids = cand.body.pessoas.map(
@@ -904,33 +908,33 @@ describe("T215 — Benefícios e dependentes (e2e)", () => {
       expect(ids).toContain(n.id);
       expect(ids).not.toContain(a.id);
       await post(`/v1/beneficios/${b.body.id}/pessoas`, rhA)
-        .send({ aPartirDe: C, pessoas: [{ colaboradorId: a.id }] })
+        .send({ aPartirDe: atual, pessoas: [{ colaboradorId: a.id }] })
         .expect(422);
       await post(`/v1/beneficios/${b.body.id}/pessoas`, rhA)
-        .send({ aPartirDe: "2026-12", pessoas: [{ colaboradorId: n.id }] })
+        .send({ aPartirDe: seguinte, pessoas: [{ colaboradorId: n.id }] })
         .expect(201);
-      let nov = await get(
-        `/v1/beneficios/${b.body.id}?competencia=${C}`,
+      let noMes = await get(
+        `/v1/beneficios/${b.body.id}?competencia=${atual}`,
         rhA,
       ).expect(200);
-      const dez = await get(
-        `/v1/beneficios/${b.body.id}?competencia=2026-12`,
+      const noSeguinte = await get(
+        `/v1/beneficios/${b.body.id}?competencia=${seguinte}`,
         rhA,
       ).expect(200);
-      expect(nov.body.totais.pessoas).toBe(1);
-      expect(dez.body.totais.pessoas).toBe(2);
+      expect(noMes.body.totais.pessoas).toBe(1);
+      expect(noSeguinte.body.totais.pessoas).toBe(2);
       await post(`/v1/beneficios/${b.body.id}/pessoas/${a.id}/remover`, rhA)
         .send()
         .expect(200);
-      nov = await get(
-        `/v1/beneficios/${b.body.id}?competencia=${C}`,
+      noMes = await get(
+        `/v1/beneficios/${b.body.id}?competencia=${atual}`,
         rhA,
       ).expect(200);
-      expect(nov.body.totais.pessoas).toBe(0);
+      expect(noMes.body.totais.pessoas).toBe(0);
       // Outra empresa não adiciona pessoa de A.
       const bB = await post("/v1/beneficios", rhB).send(VR).expect(201);
       await post(`/v1/beneficios/${bB.body.id}/pessoas`, rhB)
-        .send({ aPartirDe: C, pessoas: [{ colaboradorId: a.id }] })
+        .send({ aPartirDe: atual, pessoas: [{ colaboradorId: a.id }] })
         .expect(422);
     });
   });
