@@ -15,8 +15,12 @@ e os entregáveis combinados e lembrar os gestores.
 - **D3** — Na ficha, aba Desenvolvimento: cartão com a última 1:1 e a situação, com atalho para o histórico.
 - **D4** — Entregável não vira item de PDI; a ligação com o PDI é só informativa ("PDI em andamento").
 - **D5** — Lembrete aos gestores nesta entrega (agendado, com reenvio).
-- **D6** — Exportar Excel da lista agora; PDF da 1:1 desabilitado com o motivo (junto com o PDF do PDI).
-- **D7** — Portal do colaborador ainda não existe: a visão do colaborador fica para o módulo do Portal.
+- **D6** — Exportar Excel da lista. **Revisto em 01/12/2026 (decisão da usuária):** o PDF passa a valer, gerado
+  no servidor: o do PDI (individual, dos selecionados no Exportar e na barra de ações em massa) e o da 1:1, sempre
+  sem a nota privada, com o nome da empresa no topo e o mesmo escopo da tela (o gestor só exporta o próprio time).
+- **D7** — Portal do colaborador ainda não existe: a visão do colaborador fica para o módulo do Portal, a próxima
+  tarefa. **Revisto em 01/12/2026:** os textos que dizem o que o colaborador vê no Portal ficam, como na referência
+  ("o colaborador vê no Portal", "acompanha no Portal").
 
 ## Requisitos
 
@@ -45,7 +49,7 @@ e os entregáveis combinados e lembrar os gestores.
 | R-21 | Entregável salvo: concluir (data e autor), reabrir, editar (título obrigatório), excluir e comentar.                   |
 | R-22 | Comentário de entregável avisa o colaborador por e-mail (D2); prazo vencido destacado.                                 |
 | R-23 | Depois de salva, a 1:1 não recebe entregáveis novos.                                                                   |
-| R-24 | Mais ações: PDF (D6) e excluir; sem cancelar nem rascunho.                                                             |
+| R-24 | Mais ações: PDF sem a nota privada (D6, revisto) e excluir; sem cancelar nem rascunho.                                 |
 | R-25 | Excluir com confirmação mostrando data, participantes e contagens; apaga entregáveis, comentários e nota.              |
 | R-26 | Histórico por pessoa: situação, cargo, gestor; cartões (última, total e desde quando, abertos, PDI); linha do tempo.   |
 | R-27 | Histórico vazio com chamada para registrar; atalho ao cadastro da pessoa.                                              |
@@ -89,7 +93,7 @@ e os entregáveis combinados e lembrar os gestores.
   gestor sugerido e troca, entregáveis anteriores para marcar como feitos e os novos.
 - Página da 1:1 (anterior/próxima, abas Conversa e Nota privada, data e hora em janela, comentários no lugar,
   nota que salva sozinha, entregáveis com concluir, reabrir, editar, excluir e comentar, exclusão com
-  contagens, PDF desabilitado com o motivo); histórico por pessoa; lembrete aos gestores com prévia
+  contagens, PDF sem a nota privada); histórico por pessoa; lembrete aos gestores com prévia
   (computador e celular) e "enviar teste para mim".
 - Ficha › Desenvolvimento: cartão da última 1:1 e da situação, com atalho ao histórico e a registrar (D3).
 - Conferido a 375 px (lista em cartões com rótulos, sem rolagem horizontal).
@@ -110,5 +114,47 @@ e os entregáveis combinados e lembrar os gestores.
 - O e-mail do lembrete e o aviso usam o modelo visual da T221 (nome da empresa, sem logotipo nem cores
   próprias por empresa).
 - Lembrete agendado: um envio que falhe no meio fica em `enviando`/`reenviando` e não é retomado sozinho.
-- PDF da 1:1 desabilitado (D6); visão do colaborador fica para o Portal (D7); sem calendário (D1, R-33).
+- A visão do colaborador fica para o Portal (D7); sem calendário (D1, R-33).
+- O PDF usa o gerador simples do projeto (Helvetica, sem imagens): o layout leva o nome da empresa, não o
+  logotipo.
 - Comentário de entregável é texto simples (até 2.000 caracteres), sem edição nem exclusão.
+
+## Revisão lado a lado (01/12/2026)
+
+Decisões da usuária: o PDI com IA fica fora da v1 (sem item, botão ou opção, nem desabilitados); o PDF passa a
+valer (D6 revisto); os textos do Portal ficam (D7 revisto).
+
+### PDI
+
+1. Vazio de primeiro uso com título próprio, "Usar um modelo" (com exemplos e "Ver modelos"), "Do zero" ("Criar
+   do zero") e a contagem de ativos; "nenhum encontrado / limpe os filtros" só com filtro.
+2. No vazio, o cabeçalho tem só Modelos e Novo PDI; Exportar só com PDI.
+3. "Sem pontos" só para PDI em andamento (alerta do servidor, pílula e contagem do filtro).
+4. Filtros de Gestor (com "Sem gestor") e Unidade (lotação vigente).
+5. Coluna PDI só com o título.
+6. Novo PDI: o Gestor começa em "Escolha o gestor" e o cadastro preenche ao escolher a pessoa.
+7. Sem "Excluir rascunho" no assistente (só pelo ⋯ da lista).
+8. O foco ajuda a sugerir o título e as competências.
+9. Modelos do sistema: "Primeiros 90 dias no cargo" (4 categorias) e "Rumo à liderança".
+
+### 1:1
+
+10. "Registrar 1:1" abre a escolha de quem: abas Meu time / Todos da empresa, contadores, filtros de Gestor,
+    Departamento e Situação, ordem por mais tempo sem 1:1, colunas Gestor, Última 1:1, Entregáveis, PDI e Situação
+    e "Registrar" por linha.
+11. Etapa 1: campo "Gestor" do cadastro; com gestor, o aviso de que a 1:1 é com ele e "Enviar lembrete de 1:1"
+    (o lembrete existente, só para esse gestor e essa pessoa: `colaborador_ids` no `lembrete_1a1`); sem gestor, o
+    RH com o aviso.
+12. Etapa 2: resumo (pessoa e gestor · data · cargo) com Alterar; nota privada recolhida com "Adicionar";
+    entregáveis começando em 0.
+13. Vazio da aba com os chips Nota privada, Entregáveis com prazo e "N gestores com time".
+14. Lembrar gestores: indicadores "Com 1:1 em 30 dias" e "Lembretes no mês"; "sem e-mail" como aviso na linha;
+    filtros Departamento e Situação; colunas Time, Com 1:1 em 30 dias, Última 1:1, Último lembrete e Situação;
+    legenda da situação no rodapé.
+
+### PDF
+
+- `GET /v1/pdis/:id/pdf`, `GET /v1/pdis/pdf?ids=…` (até 50, um por página) e `GET /v1/reunioes-1a1/:id/pdf`.
+- Gerado no servidor pelo mesmo gerador sem dependência do web (`apps/api/src/common/pdf`); a nota privada nunca
+  entra (os tipos de entrada nem têm o campo; testes de conteúdo e e2e).
+- Escopo igual ao da página: fora do alcance, 404; papéis sem acesso, 403.

@@ -10,15 +10,7 @@
  *   marcar como feitos, os novos entregáveis (sem título ficam de fora) e o
  *   aviso por e-mail (marcado; sem e-mail configurado, desabilitado).
  */
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
-import { StatusBadge } from "../../../components";
+import { useEffect, useId, useMemo, useState, type FormEvent } from "react";
 import {
   CadastroEmEtapas,
   LinhaDoCadastro,
@@ -26,16 +18,14 @@ import {
 } from "../../../components/cadastro/CadastroEmEtapas";
 import { Button, IconButton, ListaDeEscolha } from "../../../ui";
 import {
-  IconeBuscar,
+  IconeEnviar,
   IconeInformacao,
   IconeMais,
   IconeRemover,
 } from "../../../ui/icones";
 import { diaCivilDeHoje } from "../../../format/data";
-import { plural } from "../../../format/plural";
 import type {
   EntregavelNovo,
-  LinhaDe1a1,
   PessoasParaRegistrar,
   PreparoDa1a1,
   Ref,
@@ -47,10 +37,9 @@ import {
   dataCurta,
   entregaveisParaEnviar,
   MOTIVO_SEM_EMAIL,
-  ROTULO_DA_SITUACAO,
   ROTULO_DO_RESPONSAVEL,
   textoDoAviso,
-  TOM_DA_SITUACAO,
+  textoDoLembrete,
   type ErrosDaEtapa1,
 } from "./regrasDas1a1";
 import type { ServicoDas1a1 } from "./servicoDas1a1";
@@ -68,17 +57,21 @@ const NOVO_ENTREGAVEL: EntregavelNovo = {
 export function AssistenteDa1a1({
   servico,
   tituloId,
-  colaboradorId: inicial,
+  colaboradorId,
   hoje = diaCivilDeHoje(),
   onVoltar,
   onAbrir,
+  onTrocarPessoa,
 }: {
   readonly servico: ServicoDas1a1;
   readonly tituloId: string;
-  readonly colaboradorId?: string;
+  /** A pessoa já escolhida na tela de escolha (revisão, item 10). */
+  readonly colaboradorId: string;
   readonly hoje?: string;
   readonly onVoltar: () => void;
   readonly onAbrir: (reuniaoId: string) => void;
+  /** Volta à escolha de quem. */
+  readonly onTrocarPessoa: () => void;
 }) {
   const base = useId();
   const avisar = useAvisar();
@@ -86,9 +79,6 @@ export function AssistenteDa1a1({
   const [alcancada, setAlcancada] = useState(0);
   const [pessoas, setPessoas] = useState<PessoasParaRegistrar | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
-  const [colaboradorId, setColaboradorId] = useState<string | null>(
-    inicial ?? null,
-  );
   const [preparo, setPreparo] = useState<PreparoDa1a1 | null>(null);
   const [gestor, setGestor] = useState<string>(RH);
   const [data, setData] = useState(hoje);
@@ -96,9 +86,10 @@ export function AssistenteDa1a1({
   const [erros, setErros] = useState<ErrosDaEtapa1>({});
   const [comentarios, setComentarios] = useState("");
   const [nota, setNota] = useState("");
-  const [entregaveis, setEntregaveis] = useState<EntregavelNovo[]>([
-    NOVO_ENTREGAVEL,
-  ]);
+  // Revisão T222 (item 12): os entregáveis começam em 0.
+  const [entregaveis, setEntregaveis] = useState<EntregavelNovo[]>([]);
+  const [notaAberta, setNotaAberta] = useState(false);
+  const [lembrando, setLembrando] = useState(false);
   const [feitos, setFeitos] = useState<string[]>([]);
   const [avisarPorEmail, setAvisarPorEmail] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -115,10 +106,6 @@ export function AssistenteDa1a1({
   }, [servico]);
 
   useEffect(() => {
-    if (!colaboradorId) {
-      setPreparo(null);
-      return;
-    }
     let vivo = true;
     setPreparo(null);
     servico
@@ -150,6 +137,26 @@ export function AssistenteDa1a1({
     },
   ];
 
+  /** Item 11 — o lembrete existente, só para este gestor e esta pessoa. */
+  async function lembrarGestor() {
+    if (gestor === RH) return;
+    setLembrando(true);
+    try {
+      const r = await servico.lembrar({
+        gestorIds: [gestor],
+        colaboradorIds: [colaboradorId],
+        quando: "agora",
+        prazoSemanas: 1,
+        reenviar: false,
+      });
+      avisar(textoDoLembrete(r));
+    } catch {
+      avisar("Não foi possível enviar o lembrete.", { tom: "erro" });
+    } finally {
+      setLembrando(false);
+    }
+  }
+
   async function aoEnviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (atual === 0) {
@@ -160,7 +167,7 @@ export function AssistenteDa1a1({
       setAlcancada(1);
       return;
     }
-    if (!colaboradorId || !preparo) return;
+    if (!preparo) return;
     setSalvando(true);
     setFalha(null);
     try {
@@ -195,11 +202,10 @@ export function AssistenteDa1a1({
       base={base}
       pessoas={pessoas}
       colaboradorId={colaboradorId}
-      onEscolher={(id) => {
-        setColaboradorId(id);
-        setErros(({ colaborador: _, ...resto }) => resto);
-      }}
+      onTrocar={onTrocarPessoa}
       preparo={preparo}
+      lembrando={lembrando}
+      onLembrar={() => void lembrarGestor()}
       gestor={gestor}
       onGestor={setGestor}
       data={data}
@@ -211,25 +217,69 @@ export function AssistenteDa1a1({
     />
   );
 
+  const nomeDoGestor =
+    gestor === RH
+      ? "RH"
+      : (pessoas?.itens.find((p) => p.colaborador.id === gestor)?.colaborador
+          .nome ??
+        (preparo?.gestorSugerido?.id === gestor
+          ? preparo.gestorSugerido.nome
+          : "Gestor"));
+  const cargo =
+    pessoas?.itens.find((p) => p.colaborador.id === colaboradorId)?.cargo
+      ?.nome ?? null;
+
   const etapa2 = preparo ? (
     <>
+      {/* Revisão T222 (item 12): o resumo da etapa 1, com Alterar. */}
+      <div className="reunioes__escolhida" role="group" aria-label="Resumo">
+        <span className="pdi-entregavel__textos">
+          <strong>{`${preparo.colaborador.nome} e ${nomeDoGestor}`}</strong>
+          <span className="pdi-entregavel__estado">
+            {[dataCurta(data), horario || null, cargo]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        </span>
+        <Button variant="subtle" onClick={() => setAtual(0)}>
+          Alterar
+        </Button>
+      </div>
       <SecaoDoCadastro
         titulo="Conversa"
-        descricao="O que foi falado. Fica visível para o colaborador."
+        descricao="O que foi falado. O colaborador vê no Portal."
       >
         <CampoDeTextoRico
           rotulo="Comentários da 1:1"
           placeholder="Escreva os principais pontos da conversa (opcional)"
           onMudar={setComentarios}
-          descricao="Visível para o colaborador."
+          descricao="O colaborador vê no Portal."
         />
         {preparo.podeNotaPrivada ? (
-          <CampoDeTextoRico
-            rotulo="Nota privada"
-            placeholder="Algo que só você e o RH devem ler (opcional)"
-            onMudar={setNota}
-            descricao="Só o gestor desta 1:1 e o RH leem. Não vai para e-mail, exportação nem para o colaborador."
-          />
+          notaAberta ? (
+            <CampoDeTextoRico
+              rotulo="Nota privada"
+              placeholder="Algo que só você e o RH devem ler (opcional)"
+              onMudar={setNota}
+              descricao="Só o gestor desta 1:1 e o RH leem. Fica fora do e-mail, da exportação e do Portal."
+            />
+          ) : (
+            <div className="reunioes__escolhida">
+              <span className="pdi-entregavel__textos">
+                <strong>Nota privada</strong>
+                <span className="pdi-entregavel__estado">
+                  Só o gestor desta 1:1 e o RH leem.
+                </span>
+              </span>
+              <Button
+                aria-label="Adicionar nota privada"
+                onClick={() => setNotaAberta(true)}
+              >
+                <IconeMais tamanho={16} />
+                Adicionar
+              </Button>
+            </div>
+          )
         ) : null}
         {preparo.temPdi ? (
           <p className="pdi-ajuda">
@@ -276,8 +326,11 @@ export function AssistenteDa1a1({
 
       <SecaoDoCadastro
         titulo="Entregáveis combinados"
-        descricao="O que ficou de ser feito até a próxima conversa. Sem título, o entregável não é salvo."
+        descricao="O que ficou de ser feito até a próxima conversa. O colaborador acompanha no Portal. Sem título, o entregável não é salvo."
       >
+        {entregaveis.length === 0 ? (
+          <p className="pdi-ajuda">Nenhum entregável ainda.</p>
+        ) : null}
         <ul className="reunioes__lista-simples">
           {entregaveis.map((e, i) => (
             <li key={i} className="reunioes__entregavel-novo">
@@ -437,8 +490,10 @@ function EtapaQuem({
   base,
   pessoas,
   colaboradorId,
-  onEscolher,
+  onTrocar,
   preparo,
+  lembrando,
+  onLembrar,
   gestor,
   onGestor,
   data,
@@ -450,9 +505,11 @@ function EtapaQuem({
 }: {
   readonly base: string;
   readonly pessoas: PessoasParaRegistrar | null;
-  readonly colaboradorId: string | null;
-  readonly onEscolher: (id: string | null) => void;
+  readonly colaboradorId: string;
+  readonly onTrocar: () => void;
   readonly preparo: PreparoDa1a1 | null;
+  readonly lembrando: boolean;
+  readonly onLembrar: () => void;
   readonly gestor: string;
   readonly onGestor: (id: string) => void;
   readonly data: string;
@@ -487,7 +544,7 @@ function EtapaQuem({
         titulo="Colaborador"
         descricao="Com quem foi a conversa."
       >
-        {colaboradorId && (escolhida || preparo) ? (
+        {escolhida || preparo ? (
           <div className="reunioes__escolhida">
             <span className="pdi-entregavel__textos">
               <strong>
@@ -497,16 +554,14 @@ function EtapaQuem({
                 {escolhida?.cargo?.nome ?? "Sem cargo"}
               </span>
             </span>
-            <Button variant="subtle" onClick={() => onEscolher(null)}>
+            <Button variant="subtle" onClick={onTrocar}>
               Trocar
             </Button>
           </div>
         ) : (
-          <SeletorDePessoa
-            pessoas={pessoas}
-            erro={erros.colaborador}
-            onEscolher={(id) => onEscolher(id)}
-          />
+          <p className="pdi-ajuda" role="status">
+            Carregando a pessoa…
+          </p>
         )}
       </SecaoDoCadastro>
       <SecaoDoCadastro
@@ -514,8 +569,8 @@ function EtapaQuem({
         descricao="A data em que a conversa aconteceu."
       >
         <LinhaDoCadastro
-          rotulo="Quem conduziu"
-          ajuda="O gestor do cadastro vem sugerido."
+          rotulo="Gestor"
+          ajuda="Vem do cadastro da pessoa."
           grupo={false}
         >
           {preparo && !preparo.podeTrocarGestor ? (
@@ -523,7 +578,7 @@ function EtapaQuem({
           ) : (
             <div className="pdi-campo-grupo">
               <ListaDeEscolha
-                aria-label="Quem conduziu"
+                aria-label="Gestor"
                 opcoes={opcoesDeGestor}
                 valor={gestor}
                 disabled={!preparo}
@@ -535,6 +590,32 @@ function EtapaQuem({
                   Esta pessoa não tem gestor no cadastro: a 1:1 fica com o RH,
                   ou escolha quem conduziu.
                 </p>
+              ) : preparo && gestor !== RH ? (
+                // Revisão T222 (item 11): a 1:1 é com o gestor do cadastro.
+                <div className="pdi-faixa" role="note">
+                  <IconeInformacao tamanho={16} />
+                  <span className="pdi-faixa__texto">
+                    <span>
+                      {`A 1:1 é com ${opcoesDeGestor.find((o) => o.valor === gestor)?.rotulo ?? "o gestor"}.`}
+                    </span>
+                    {preparo.podeLembrar ? (
+                      <span>
+                        <Button
+                          disabled={lembrando || !preparo.emailDisponivel}
+                          title={
+                            preparo.emailDisponivel
+                              ? undefined
+                              : MOTIVO_SEM_EMAIL
+                          }
+                          onClick={onLembrar}
+                        >
+                          <IconeEnviar tamanho={16} />
+                          Enviar lembrete de 1:1
+                        </Button>
+                      </span>
+                    ) : null}
+                  </span>
+                </div>
               ) : null}
             </div>
           )}
@@ -581,119 +662,5 @@ function EtapaQuem({
         </LinhaDoCadastro>
       </SecaoDoCadastro>
     </>
-  );
-}
-
-/** R-08 — meu time ou todos, contadores, busca e a coluna de PDI. */
-function SeletorDePessoa({
-  pessoas,
-  erro,
-  onEscolher,
-}: {
-  readonly pessoas: PessoasParaRegistrar | null;
-  readonly erro?: string | undefined;
-  readonly onEscolher: (id: string) => void;
-}) {
-  const [escopo, setEscopo] = useState<"time" | "todos">("todos");
-  const [busca, setBusca] = useState("");
-  const decidiu = useRef(false);
-  useEffect(() => {
-    if (pessoas && !decidiu.current) {
-      decidiu.current = true;
-      if (pessoas.temTime) setEscopo("time");
-    }
-  }, [pessoas]);
-  if (!pessoas) {
-    return (
-      <p className="pdi-ajuda" role="status">
-        Carregando as pessoas…
-      </p>
-    );
-  }
-  const doTime = pessoas.itens.filter((p) => p.meuTime);
-  const base: LinhaDe1a1[] = escopo === "time" ? doTime : pessoas.itens;
-  const termo = busca.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-  const lista = base.filter((p) =>
-    p.colaborador.nome
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
-      .toLowerCase()
-      .includes(termo),
-  );
-  const mostrarEscopo = pessoas.papel !== "gestor" && pessoas.temTime;
-  return (
-    <div className="reunioes__seletor">
-      {mostrarEscopo ? (
-        <div
-          className="desenvolvimento__pilulas"
-          role="group"
-          aria-label="Quem mostrar"
-        >
-          <button
-            type="button"
-            className="desenvolvimento__pilula"
-            aria-pressed={escopo === "time"}
-            onClick={() => setEscopo("time")}
-          >
-            Meu time
-            <span className="desenvolvimento__pilula-contagem">
-              {doTime.length}
-            </span>
-          </button>
-          <button
-            type="button"
-            className="desenvolvimento__pilula"
-            aria-pressed={escopo === "todos"}
-            onClick={() => setEscopo("todos")}
-          >
-            Todos da empresa
-            <span className="desenvolvimento__pilula-contagem">
-              {pessoas.itens.length}
-            </span>
-          </button>
-        </div>
-      ) : null}
-      <label className="desenvolvimento__busca">
-        <IconeBuscar tamanho={16} />
-        <input
-          type="search"
-          aria-label="Buscar colaborador"
-          placeholder="Buscar colaborador"
-          value={busca}
-          onChange={(e) => setBusca(e.target.value)}
-        />
-      </label>
-      <p className="pdi-ajuda" aria-live="polite">
-        {plural(lista.length, "pessoa", "pessoas")}
-      </p>
-      {erro ? (
-        <p className="pdi-erro" role="alert">
-          {erro}
-        </p>
-      ) : null}
-      <ul className="reunioes__lista-pessoas" aria-label="Pessoas">
-        {lista.map((p) => (
-          <li key={p.colaborador.id}>
-            <button
-              type="button"
-              className="reunioes__pessoa"
-              onClick={() => onEscolher(p.colaborador.id)}
-            >
-              <span className="pdi-entregavel__textos">
-                <span className="pdi-entregavel__titulo">
-                  {p.colaborador.nome}
-                </span>
-                <span className="pdi-entregavel__estado">
-                  {`${p.cargo?.nome ?? "Sem cargo"} · ${p.temPdi ? "PDI em andamento" : "Sem PDI"}`}
-                </span>
-              </span>
-              <StatusBadge variant={TOM_DA_SITUACAO[p.situacao]}>
-                {ROTULO_DA_SITUACAO[p.situacao]}
-              </StatusBadge>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

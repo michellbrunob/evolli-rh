@@ -3,6 +3,7 @@
  * testes, um falso).
  */
 import * as api from "../../../api/reunioes1a1Client";
+import { pdfDaReuniao } from "../../../api/pdfDesenvolvimentoClient";
 
 export interface ServicoDas1a1 {
   readonly listar: typeof api.listarReunioes;
@@ -24,6 +25,8 @@ export interface ServicoDas1a1 {
   readonly previa: typeof api.previaDoLembrete;
   readonly teste: typeof api.testeDoLembrete;
   readonly lembrar: typeof api.criarLembrete;
+  /** T222 — o PDF da 1:1 (sem a nota privada). */
+  readonly pdf: typeof pdfDaReuniao;
 }
 
 export const servicoDas1a1DoServidor: ServicoDas1a1 = {
@@ -46,4 +49,5 @@ export const servicoDas1a1DoServidor: ServicoDas1a1 = {
   previa: api.previaDoLembrete,
   teste: api.testeDoLembrete,
   lembrar: api.criarLembrete,
+  pdf: pdfDaReuniao,
 };

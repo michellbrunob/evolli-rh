@@ -1,6 +1,8 @@
 import { Transform, Type } from "class-transformer";
 import {
   Allow,
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
@@ -342,6 +344,16 @@ const lista = ({ value }: { value: unknown }) =>
         .map((v) => v.trim())
         .filter(Boolean)
     : value;
+
+/** T222 — PDF dos selecionados: até 50 ids, separados por vírgula. */
+export class PdfDosPdisQueryDto {
+  @Transform(lista)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @IsUUID("all", { each: true })
+  ids!: string[];
+}
 
 export class ListarPdisQueryDto {
   @IsOptional()

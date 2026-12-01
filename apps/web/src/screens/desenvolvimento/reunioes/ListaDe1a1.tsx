@@ -470,6 +470,18 @@ function ComecarPrimeira({
             Escolha a pessoa e anote a conversa: comentários, nota privada e
             entregáveis com prazo.
           </p>
+          <div
+            className="desenvolvimento__pilulas"
+            role="list"
+            aria-label="O que a 1:1 registra"
+          >
+            <span role="listitem" className="desenvolvimento__pilula">
+              Nota privada
+            </span>
+            <span role="listitem" className="desenvolvimento__pilula">
+              Entregáveis com prazo
+            </span>
+          </div>
           {dados.podeRegistrar ? (
             <Button onClick={() => onNavegar({ tela: "novaReuniao" })}>
               Registrar 1:1
@@ -484,6 +496,19 @@ function ComecarPrimeira({
               Mande um e-mail para os gestores conversarem com o time e veja
               quem está em dia.
             </p>
+            <div
+              className="desenvolvimento__pilulas"
+              role="list"
+              aria-label="Gestores"
+            >
+              <span role="listitem" className="desenvolvimento__pilula">
+                {plural(
+                  t.gestoresComTime,
+                  "gestor com time",
+                  "gestores com time",
+                )}
+              </span>
+            </div>
             <Button onClick={() => onNavegar({ tela: "lembrete1a1" })}>
               Lembrar gestores
             </Button>
@@ -491,7 +516,7 @@ function ComecarPrimeira({
         ) : null}
       </div>
       <p className="desenvolvimento__suave desenvolvimento__comecar-rodape">
-        {`${plural(t.ativos, "colaborador ativo", "colaboradores ativos")} e ${plural(t.gestoresComTime, "gestor com time", "gestores com time")}.`}
+        {`${plural(t.ativos, "colaborador ativo", "colaboradores ativos")} e ${plural(t.gestoresComTime, "gestor com time", "gestores com time")}. O colaborador vê a 1:1 registrada no Portal.`}
       </p>
     </section>
   );

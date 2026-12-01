@@ -20,6 +20,11 @@ import type {
 } from "../../../api/reunioes1a1Client";
 import { baixarArquivo } from "../../dashboard/exportacao";
 import { AssistenteDa1a1 } from "./AssistenteDa1a1";
+import {
+  EscolhaDaPessoa1a1,
+  ordenarPorTempoSem1a1,
+} from "./EscolhaDaPessoa1a1";
+import { LembreteAosGestores } from "./LembreteAosGestores";
 import { HistoricoDa1a1 } from "./HistoricoDa1a1";
 import { ListaDe1a1 } from "./ListaDe1a1";
 import { PaginaDa1a1 } from "./PaginaDa1a1";
@@ -89,6 +94,10 @@ function servicoFalso(extra: Partial<ServicoDas1a1> = {}): ServicoDas1a1 {
     previa: vi.fn(),
     teste: vi.fn(),
     lembrar: vi.fn(),
+    pdf: vi.fn().mockResolvedValue({
+      blob: new Blob(["%PDF-1.4"]),
+      nome: "1a1.pdf",
+    }),
     ...extra,
   };
 }
@@ -110,8 +119,17 @@ describe("lista das 1:1 (R-02..R-07)", () => {
       }),
     ).toBeTruthy();
     expect(
-      screen.getByText("7 colaboradores ativos e 1 gestor com time."),
+      screen.getByText(
+        "7 colaboradores ativos e 1 gestor com time. O colaborador vê a 1:1 registrada no Portal.",
+      ),
     ).toBeTruthy();
+    // Revisão T222 (item 13): os chips do vazio, com plural.
+    for (const chip of [
+      "Nota privada",
+      "Entregáveis com prazo",
+      "1 gestor com time",
+    ])
+      expect(screen.getByText(chip).getAttribute("role")).toBe("listitem");
     fireEvent.click(screen.getByRole("button", { name: "Lembrar gestores" }));
     expect(onNavegar).toHaveBeenCalledWith({ tela: "lembrete1a1" });
   });
@@ -161,64 +179,61 @@ describe("lista das 1:1 (R-02..R-07)", () => {
   });
 });
 
-describe("registrar 1:1 (R-08..R-18)", () => {
-  async function irParaEtapa2(servico: ServicoDas1a1) {
+describe("escolha de quem (R-08, revisão item 10)", () => {
+  it("abas Meu time/Todos, contadores, filtros, colunas e Registrar por linha", async () => {
+    const onRegistrar = vi.fn();
     render(
-      <AssistenteDa1a1
-        servico={servico}
+      <EscolhaDaPessoa1a1
+        servico={servicoFalso()}
         tituloId="t"
-        colaboradorId="p1"
-        hoje="2026-12-01"
+        onRegistrar={onRegistrar}
         onVoltar={vi.fn()}
-        onAbrir={vi.fn()}
       />,
     );
-    await waitFor(() => expect(servico.preparo).toHaveBeenCalledWith("p1"));
-    return screen;
-  }
-
-  it("data futura bloqueia o avanço (R-11)", async () => {
-    const servico = servicoFalso();
-    await irParaEtapa2(servico);
-    const data = await screen.findByLabelText("Data");
-    fireEvent.change(data, { target: { value: "2026-12-02" } });
-    await waitFor(() =>
+    const time = await screen.findByRole("tab", { name: /Meu time/ });
+    expect(time.getAttribute("aria-selected")).toBe("true");
+    const tabela = screen.getByRole("table", {
+      name: "Pessoas para registrar 1:1",
+    });
+    for (const c of ["Gestor", "Última 1:1", "Entregáveis", "PDI", "Situação"])
       expect(
-        (
-          screen.getByRole("button", {
-            name: "Próximo: Registro",
-          }) as HTMLButtonElement
-        ).disabled,
-      ).toBe(false),
+        within(tabela).getByRole("columnheader", { name: c }),
+      ).toBeTruthy();
+    // No meu time, só a pessoa do time.
+    expect(within(tabela).getAllByRole("row")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("tab", { name: /Todos da empresa/ }));
+    const linhas = within(tabela).getAllByRole("row");
+    // Ordem: mais tempo sem 1:1 (quem nunca teve primeiro).
+    expect(linhas[1]).toHaveTextContent("Bruno Fictício");
+    expect(linhas[2]).toHaveTextContent("Em andamento");
+    const indicadores = screen.getByRole("region", {
+      name: "Situação das pessoas",
+    });
+    expect(indicadores).toHaveTextContent("Em dia1pessoa");
+    expect(indicadores).toHaveTextContent("Sem 1:11pessoa");
+    expect(screen.getByRole("combobox", { name: "Gestor" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Departamento" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Situação" })).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Registrar 1:1 com Ana Sintética" }),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Próximo: Registro" }));
+    expect(onRegistrar).toHaveBeenCalledWith("p1");
+  });
+
+  it("ordena por mais tempo sem 1:1", () => {
     expect(
-      await screen.findByText(/A data não pode ser no futuro/),
-    ).toBeTruthy();
-    expect(servico.registrar).not.toHaveBeenCalled();
+      ordenarPorTempoSem1a1([LINHA_EM_DIA, LINHA_SEM]).map(
+        (l) => l.colaborador.id,
+      ),
+    ).toEqual(["p2", "p1"]);
   });
+});
 
-  it("seletor: meu time ou todos, com contadores e coluna de PDI (R-08)", async () => {
-    const servico = servicoFalso();
-    render(
-      <AssistenteDa1a1
-        servico={servico}
-        tituloId="t"
-        hoje="2026-12-01"
-        onVoltar={vi.fn()}
-        onAbrir={vi.fn()}
-      />,
-    );
-    const time = await screen.findByRole("button", { name: /Meu time/ });
-    expect(time.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("Analista · PDI em andamento")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Todos da empresa/ }));
-    expect(screen.getByText("2 pessoas")).toBeTruthy();
-  });
-
-  it("salva ignorando entregável sem título, com anterior feito e sem e-mail (R-16, R-17, D2)", async () => {
-    const servico = servicoFalso();
-    const onAbrir = vi.fn();
+describe("registrar 1:1 (R-09..R-18)", () => {
+  function montarAssistente(
+    servico: ServicoDas1a1,
+    extra: { onAbrir?: () => void; onTrocarPessoa?: () => void } = {},
+  ) {
     render(
       <AssistenteDa1a1
         servico={servico}
@@ -226,10 +241,12 @@ describe("registrar 1:1 (R-08..R-18)", () => {
         colaboradorId="p1"
         hoje="2026-12-01"
         onVoltar={vi.fn()}
-        onAbrir={onAbrir}
+        onAbrir={extra.onAbrir ?? vi.fn()}
+        onTrocarPessoa={extra.onTrocarPessoa ?? vi.fn()}
       />,
     );
-    await waitFor(() => expect(servico.preparo).toHaveBeenCalled());
+  }
+  async function avancar() {
     const proximo = await screen.findByRole("button", {
       name: "Próximo: Registro",
     });
@@ -237,8 +254,110 @@ describe("registrar 1:1 (R-08..R-18)", () => {
       expect((proximo as HTMLButtonElement).disabled).toBe(false),
     );
     fireEvent.click(proximo);
+  }
+
+  it("data futura bloqueia o avanço (R-11)", async () => {
+    const servico = servicoFalso();
+    montarAssistente(servico);
+    await waitFor(() => expect(servico.preparo).toHaveBeenCalledWith("p1"));
+    const data = await screen.findByLabelText("Data");
+    fireEvent.change(data, { target: { value: "2026-12-02" } });
+    await avancar();
+    expect(
+      await screen.findByText(/A data não pode ser no futuro/),
+    ).toBeTruthy();
+    expect(servico.registrar).not.toHaveBeenCalled();
+  });
+
+  it("item 11: o campo Gestor vem do cadastro, com o aviso e o lembrete de 1:1", async () => {
+    const lembrar = vi.fn().mockResolvedValue({
+      id: "l1",
+      situacao: "enviado",
+      enfileirados: 1,
+      semEmail: 0,
+      bloqueados: 0,
+    });
+    const servico = servicoFalso({
+      lembrar,
+      preparo: vi
+        .fn()
+        .mockResolvedValue({
+          ...PREPARO,
+          podeLembrar: true,
+          emailDisponivel: true,
+        }),
+    });
+    const onTrocarPessoa = vi.fn();
+    montarAssistente(servico, { onTrocarPessoa });
+    expect(
+      await screen.findByText("A 1:1 é com Gestora Exemplo."),
+    ).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Gestor" })).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Enviar lembrete de 1:1" }),
+    );
+    await waitFor(() =>
+      expect(lembrar).toHaveBeenCalledWith({
+        gestorIds: ["g1"],
+        colaboradorIds: ["p1"],
+        quando: "agora",
+        prazoSemanas: 1,
+        reenviar: false,
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Trocar" }));
+    expect(onTrocarPessoa).toHaveBeenCalled();
+  });
+
+  it("item 11: sem gestor no cadastro, fica com o RH e o aviso", async () => {
+    const servico = servicoFalso({
+      preparo: vi.fn().mockResolvedValue({
+        ...PREPARO,
+        gestorDoCadastro: null,
+        gestorSugerido: null,
+      }),
+    });
+    montarAssistente(servico);
+    expect(
+      await screen.findByText(
+        /não tem gestor no cadastro: a 1:1 fica com o RH/,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Enviar lembrete de 1:1" }),
+    ).toBeNull();
+  });
+
+  it("item 12: resumo com Alterar, nota recolhida e entregáveis começando em 0", async () => {
+    const servico = servicoFalso();
+    montarAssistente(servico);
+    await waitFor(() => expect(servico.preparo).toHaveBeenCalled());
+    await avancar();
+    const resumo = await screen.findByRole("group", { name: "Resumo" });
+    expect(resumo).toHaveTextContent("Ana Sintética e Gestora Exemplo");
+    expect(resumo).toHaveTextContent("01/12/2026 · Analista");
+    expect(screen.getByText("Nenhum entregável ainda.")).toBeTruthy();
+    expect(screen.queryByLabelText("Entregável 1")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Nota privada" })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Adicionar nota privada" }),
+    );
+    expect(screen.getByRole("textbox", { name: "Nota privada" })).toBeTruthy();
+    fireEvent.click(within(resumo).getByRole("button", { name: "Alterar" }));
+    expect(await screen.findByLabelText("Data")).toBeTruthy();
+  });
+
+  it("salva ignorando entregável sem título, com anterior feito e sem e-mail (R-16, R-17, D2)", async () => {
+    const servico = servicoFalso();
+    const onAbrir = vi.fn();
+    montarAssistente(servico, { onAbrir });
+    await waitFor(() => expect(servico.preparo).toHaveBeenCalled());
+    await avancar();
     fireEvent.click(
       await screen.findByRole("checkbox", { name: /Ler o guia/ }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Adicionar entregável" }),
     );
     fireEvent.click(
       screen.getByRole("button", { name: "Adicionar entregável" }),
@@ -273,6 +392,67 @@ describe("registrar 1:1 (R-08..R-18)", () => {
       notaPrivada: null,
     });
     await waitFor(() => expect(onAbrir).toHaveBeenCalledWith("novo"));
+  });
+});
+
+describe("lembrar gestores (R-28..R-31, revisão item 14)", () => {
+  it("indicadores, filtros, colunas, aviso sem e-mail e a legenda", async () => {
+    const servico = servicoFalso({
+      gestores: vi.fn().mockResolvedValue({
+        itens: [
+          {
+            id: "g1",
+            nome: "Gestora Exemplo",
+            time: 4,
+            emDia: 3,
+            cobertura: 75,
+            situacao: "atencao",
+            temEmail: false,
+            departamento: { id: "d1", nome: "Operações" },
+            ultima: "2026-11-20",
+            ultimoLembrete: null,
+          },
+        ],
+        indicadores: {
+          gestores: 1,
+          cobertura: 75,
+          lembretesNoMes: 2,
+          atencao: 1,
+        },
+        emailDisponivel: false,
+      }),
+    });
+    render(
+      <LembreteAosGestores
+        servico={servico}
+        tituloId="t"
+        onVoltar={vi.fn()}
+        onConcluir={vi.fn()}
+      />,
+    );
+    const ind = await screen.findByRole("region", {
+      name: "Indicadores dos gestores",
+    });
+    expect(ind).toHaveTextContent("Com 1:1 em 30 dias75%");
+    expect(ind).toHaveTextContent("Lembretes no mês2");
+    expect(ind).not.toHaveTextContent("Sem e-mail");
+    const tabela = screen.getByRole("table", { name: "Gestores" });
+    for (const c of [
+      "Time",
+      "Com 1:1 em 30 dias",
+      "Última 1:1",
+      "Último lembrete",
+      "Situação",
+    ])
+      expect(
+        within(tabela).getByRole("columnheader", { name: c }),
+      ).toBeTruthy();
+    expect(tabela).toHaveTextContent("4 pessoas");
+    expect(tabela).toHaveTextContent("3 (75%)");
+    expect(tabela).toHaveTextContent("Sem e-mail: não recebe o lembrete");
+    expect(screen.getByRole("combobox", { name: "Departamento" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Situação" })).toBeTruthy();
+    expect(screen.getByText(/Em dia \(80% ou mais/)).toBeTruthy();
   });
 });
 
@@ -312,6 +492,29 @@ describe("página da 1:1 (R-19..R-25)", () => {
     expect(await screen.findByText(/vencido/)).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Nota privada" }));
     expect(screen.getByText("Nota sintética")).toBeTruthy();
+  });
+
+  it("PDF da 1:1 (sem a nota privada) sai do servidor", async () => {
+    const servico = servicoFalso();
+    montar(servico);
+    await screen.findByText("Comentários");
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Mais ações" }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    fireEvent.click(
+      await screen.findByRole("menuitem", {
+        name: "Baixar PDF (sem a nota privada)",
+      }),
+    );
+    await waitFor(() => expect(servico.pdf).toHaveBeenCalledWith("r1"));
+    await waitFor(() =>
+      expect(vi.mocked(baixarArquivo)).toHaveBeenCalledWith(
+        expect.any(Blob),
+        "1a1.pdf",
+        "application/pdf",
+      ),
+    );
   });
 
   it("excluir mostra data, participantes e contagens (R-25)", async () => {

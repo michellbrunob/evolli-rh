@@ -1169,14 +1169,12 @@ describe("PaginaDoPdi — transições", () => {
     ).toHaveAccessibleDescription("Marca uma data fora da cadência.");
   });
 
-  it("Mais ações: Baixar PDF visível, desabilitado e com o motivo (PDF fora desta etapa)", async () => {
+  it("Mais ações: Baixar PDF habilitado, sem a nota privada (T222)", async () => {
     montar();
     const menu = await abrirMenu("Mais ações");
     const pdf = within(menu).getByRole("menuitem", { name: "Baixar PDF" });
-    expect(pdf).toHaveAttribute("aria-disabled", "true");
-    expect(pdf).toHaveAccessibleDescription(
-      "O PDF chega numa próxima etapa do Evolli.",
-    );
+    expect(pdf).not.toHaveAttribute("aria-disabled");
+    expect(pdf).toHaveAccessibleDescription("Sem a nota privada.");
   });
 
   it("indicador do período por inteiro, sem corte (P1-16)", async () => {

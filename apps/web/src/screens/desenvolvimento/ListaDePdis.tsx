@@ -76,6 +76,7 @@ import {
   textoDoLote,
 } from "./regrasDeDesenvolvimento";
 import { enviarLembreteDoPdi } from "../../api/pdiClient";
+import { pdfDosPdis } from "../../api/pdfDesenvolvimentoClient";
 import type {
   OpcaoSimples,
   ServicoDeDesenvolvimento,
@@ -393,6 +394,21 @@ export function ListaDePdis({
   const algunsDaPagina =
     !todosDaPagina && idsDaPagina.some((id) => selecionados.has(id));
 
+  /** T222 — PDF de um PDI ou da seleção (o servidor confere o alcance). */
+  async function exportarPdf(ids: readonly string[]) {
+    if (ids.length === 0) return;
+    setExportando(true);
+    try {
+      const arquivo = await (servico.pdfDosPdis ?? pdfDosPdis)(ids);
+      baixarArquivo(arquivo.blob, arquivo.nome, "application/pdf");
+      avisar(`PDF gerado com ${plural(ids.length, "PDI", "PDIs")}.`);
+    } catch {
+      avisar("Não foi possível gerar o PDF. Tente de novo.");
+    } finally {
+      setExportando(false);
+    }
+  }
+
   async function exportarExcel() {
     setExportando(true);
     try {
@@ -442,6 +458,7 @@ export function ListaDePdis({
               selecionados={selecionados.size}
               ocupado={exportando}
               onExcel={() => void exportarExcel()}
+              onPdf={() => void exportarPdf([...selecionados.keys()])}
             />
           ) : null}
           {podeCriar ? <BotaoNovoPdi onNavegar={onNavegar} /> : null}
@@ -611,6 +628,7 @@ export function ListaDePdis({
                       onArquivar={() => setArquivar(item)}
                       onExcluir={() => setExcluir(item)}
                       onCancelar={() => setCancelar(item)}
+                      onPdf={() => void exportarPdf([item.id])}
                     />
                   ))
                 )}
@@ -642,6 +660,7 @@ export function ListaDePdis({
           onLembrar={() => void lembrar(lote.lembraveis, true)}
           onPausar={() => setLoteAberto("pausar")}
           onArquivar={() => setLoteAberto("arquivar")}
+          onPdf={() => void exportarPdf([...selecionados.keys()])}
           onLimpar={limparSelecao}
         />
       ) : null}
@@ -749,13 +768,10 @@ function notaDosDeFora(
     : `${quantos} PDIs selecionados ${motivoVarios} e ficam como estão.`;
 }
 
-const MOTIVO_SEM_PDF = "O PDF chega numa próxima etapa do Evolli.";
-
 /**
  * A barra flutuante da seleção: contagem, ações em massa e Esc para limpar.
- * T221 — o lembrete por e-mail vai aos PDIs em andamento da seleção. O PDF
- * ainda não existe: fica desabilitado com o motivo, nunca fingindo
- * funcionar.
+ * T221 — o lembrete por e-mail vai aos PDIs em andamento da seleção. T222 —
+ * o PDF dos selecionados (gerado no servidor, sem a nota privada).
  */
 function BarraDaSelecao({
   quantos,
@@ -765,6 +781,7 @@ function BarraDaSelecao({
   onLembrar,
   onPausar,
   onArquivar,
+  onPdf,
   onLimpar,
 }: {
   readonly quantos: number;
@@ -774,6 +791,7 @@ function BarraDaSelecao({
   readonly onLembrar: () => void;
   readonly onPausar: () => void;
   readonly onArquivar: () => void;
+  readonly onPdf: () => void;
   readonly onLimpar: () => void;
 }) {
   return (
@@ -812,7 +830,7 @@ function BarraDaSelecao({
         <IconeDesativar tamanho={16} />
         Pausar
       </Button>
-      <Button type="button" disabled title={MOTIVO_SEM_PDF}>
+      <Button type="button" onClick={onPdf}>
         <IconeDocumento tamanho={16} />
         Exportar PDF
       </Button>
@@ -902,17 +920,19 @@ function JanelaDeArquivarEmMassa({
 }
 
 /**
- * P2-04 — "Exportar ▾": o Excel da lista (com os filtros aplicados) e o PDF
- * dos selecionados, que fica para a etapa do PDF (D6).
+ * P2-04 — "Exportar ▾": o Excel da lista (com os filtros aplicados) e,
+ * desde a T222, o PDF dos selecionados.
  */
 function MenuExportar({
   selecionados,
   ocupado,
   onExcel,
+  onPdf,
 }: {
   readonly selecionados: number;
   readonly ocupado: boolean;
   readonly onExcel: () => void;
+  readonly onPdf: () => void;
 }) {
   return (
     <DropdownMenu>
@@ -935,13 +955,17 @@ function MenuExportar({
             </span>
           </span>
         </DropdownMenuItem>
-        <DropdownMenuItem icone={<IconeDocumento tamanho={16} />} disabled>
+        <DropdownMenuItem
+          icone={<IconeDocumento tamanho={16} />}
+          disabled={selecionados === 0}
+          onSelect={onPdf}
+        >
           <span className="desenvolvimento__menu-texto">
             <span>PDF dos PDIs selecionados</span>
             <span className="desenvolvimento__suave">
               {selecionados > 0
-                ? "O PDF chega numa próxima etapa do Evolli"
-                : "Selecione PDIs na lista; o PDF chega numa próxima etapa"}
+                ? `${plural(selecionados, "PDI", "PDIs")}, um por página`
+                : "Selecione PDIs na lista"}
             </span>
           </span>
         </DropdownMenuItem>
@@ -1191,6 +1215,7 @@ function LinhaDoPdi({
   onArquivar,
   onExcluir,
   onCancelar,
+  onPdf,
 }: {
   readonly item: ItemDaListaDePdis;
   readonly podeCriar: boolean;
@@ -1203,6 +1228,7 @@ function LinhaDoPdi({
   readonly onArquivar: () => void;
   readonly onExcluir: () => void;
   readonly onCancelar: () => void;
+  readonly onPdf: () => void;
 }) {
   const estado: EstadoDaListaPdi = item.arquivado ? "arquivado" : item.estado;
   const titulo = item.titulo?.trim() || "PDI sem título";
@@ -1340,9 +1366,9 @@ function LinhaDoPdi({
               {rascunho ? null : (
                 <ItemDoMenu
                   icone={<IconeDocumento tamanho={16} />}
-                  disabled
+                  onSelect={onPdf}
                   titulo="Exportar PDF"
-                  descricao={MOTIVO_SEM_PDF}
+                  descricao="Sem a nota privada"
                 />
               )}
               {onLembrar ? (

@@ -137,6 +137,8 @@ export interface PreparoDa1a1 {
   temPdi: boolean;
   podeNotaPrivada: boolean;
   podeTrocarGestor: boolean;
+  /** Revisão T222 (item 11): "Enviar lembrete de 1:1" ao gestor. */
+  podeLembrar?: boolean;
   emailDisponivel: boolean;
 }
 
@@ -287,15 +289,19 @@ export interface GestorComTime extends Ref {
   cobertura: number;
   situacao: SituacaoDe1a1;
   temEmail: boolean;
+  departamento: Ref | null;
+  ultima: string | null;
+  ultimoLembrete: string | null;
 }
 
 export interface GestoresParaLembrar {
   itens: GestorComTime[];
   indicadores: {
     gestores: number;
-    emDia: number;
+    /** % das pessoas dos times com 1:1 em 30 dias. */
+    cobertura: number;
+    lembretesNoMes: number;
     atencao: number;
-    semEmail: number;
   };
   emailDisponivel: boolean;
 }
@@ -321,6 +327,8 @@ export interface PedidoDeLembrete {
   enviarEm?: string;
   prazoSemanas: number;
   reenviar: boolean;
+  /** Só estas pessoas do time (lembrete de uma 1:1). */
+  colaboradorIds?: string[];
 }
 
 export const criarLembrete = (p: PedidoDeLembrete) =>

@@ -4690,6 +4690,8 @@ model Lembrete1a1 {
   id           String    @id @default(uuid())
   empresaId    String    @map("empresa_id")
   gestorIds    String[]  @map("gestor_ids")
+  /// Revisão T222 (item 11): o lembrete de uma pessoa só (vazio = o time).
+  colaboradorIds String[] @default([]) @map("colaborador_ids")
   prazoSemanas Int       @map("prazo_semanas")
   reenviar     Boolean   @default(true)
   enviarEm     DateTime  @map("enviar_em")

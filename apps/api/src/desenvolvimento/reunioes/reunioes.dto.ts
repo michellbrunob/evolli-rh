@@ -228,6 +228,13 @@ export class CriarLembreteDto {
   @Max(4)
   prazoSemanas!: number;
 
+  /** Revisão T222 (item 11): só estas pessoas do time (um gestor só). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsUUID("all", { each: true })
+  colaboradorIds?: string[];
+
   @IsOptional()
   @IsBoolean()
   reenviar?: boolean;

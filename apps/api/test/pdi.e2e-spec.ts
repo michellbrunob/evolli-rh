@@ -642,6 +642,56 @@ describe("T218 — PDI (e2e)", () => {
       expect(JSON.stringify(rh.body)).toContain("Só RH e gestor");
     });
 
+    it("T222 — PDF: individual e dos selecionados, sem a nota privada; escopo", async () => {
+      const p = await admitir(rhA, empresaA);
+      const pdi = await pdiAtivo(p);
+      await post(`/v1/pdis/${pdi.id}/conversas`, rhA)
+        .send({
+          realizadaEm: HOJE,
+          modo: "livre",
+          texto: "Texto do PDF",
+          notaPrivada: "NOTA-PDF-SECRETA",
+        })
+        .expect(201);
+      const baixar = (rota: string, c: Credencial) =>
+        get(rota, c)
+          .buffer(true)
+          .parse((resposta, fim) => {
+            const partes: Buffer[] = [];
+            resposta.on("data", (c: Buffer) => partes.push(c));
+            resposta.on("end", () => fim(null, Buffer.concat(partes)));
+          });
+      const r = await baixar(`/v1/pdis/${pdi.id}/pdf`, rhA).expect(200);
+      expect(r.headers["content-type"]).toContain("application/pdf");
+      const t = (r.body as Buffer).toString("latin1");
+      expect(t.startsWith("%PDF-1.4")).toBe(true);
+      expect(t).toContain("Texto do PDF");
+      expect(t).not.toContain("NOTA-PDF-SECRETA");
+      // Selecionados: um por página; o master também (acesso total).
+      const outro = await pdiAtivo(await admitir(rhA, empresaA));
+      const s = await baixar(
+        `/v1/pdis/pdf?ids=${pdi.id},${outro.id}`,
+        masterA,
+      ).expect(200);
+      const ts = (s.body as Buffer).toString("latin1");
+      expect(ts).toContain("/Count 2");
+      expect(ts).not.toContain("NOTA-PDF-SECRETA");
+      // Escopo: outra empresa e gestor fora do time, 404; outros papéis, 403.
+      await get(`/v1/pdis/${pdi.id}/pdf`, rhB).expect(404);
+      await get(`/v1/pdis/${pdi.id}/pdf`, gestorA).expect(404);
+      await get(`/v1/pdis/pdf?ids=${pdi.id}`, gestorA).expect(404);
+      for (const [, c] of outrosPapeis)
+        await get(`/v1/pdis/${pdi.id}/pdf`, c).expect(403);
+      // O gestor exporta o PDI que acompanha (gestor responsável).
+      const meu = await criarPdi((await admitir(rhA, empresaA)).id, {
+        ...DADOS,
+        gestorResponsavelId: pessoaGestora.id,
+      });
+      await baixar(`/v1/pdis/${meu.id}/pdf`, gestorA).expect(200);
+      // Não deixa rastro para os testes do gestor a seguir.
+      await del(`/v1/pdis/${meu.id}`, rhA).expect(204);
+    });
+
     it("gestor: só o time; conduz e vê nota privada; não edita", async () => {
       const fora = await admitir(rhA, empresaA);
       const pdiFora = await pdiAtivo(fora);
@@ -2242,7 +2292,8 @@ describe("T218 — PDI (e2e)", () => {
       );
       expect(lista.facetas.alertas).toMatchObject({
         ponto_vencido: 1,
-        sem_pontos: 1,
+        // Revisão T222 (item 3): o rascunho sem pontos não conta.
+        sem_pontos: 0,
       });
       expect(
         (lista.facetas.departamentos as { total: number }[]).reduce(

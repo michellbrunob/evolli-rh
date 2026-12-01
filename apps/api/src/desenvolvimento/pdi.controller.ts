@@ -43,6 +43,7 @@ import {
   ListarPdisQueryDto,
   ModeloPdiDto,
   PausarDto,
+  PdfDosPdisQueryDto,
   PedirAjusteDto,
   PlanoDto,
   RegistrarConversaDto,
@@ -57,6 +58,18 @@ const ctx = (actor: AccessUser, req: Request) => ({
   actor,
   metadata: extractRequestMetadata(req),
 });
+
+/** T222 — envia o PDF gerado (download privado, sem cache). */
+function enviarPdf(res: Response, nome: string, bytes: Uint8Array): void {
+  res.set({
+    "Content-Type": "application/pdf",
+    "Content-Length": String(bytes.length),
+    "Cache-Control": "private, no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Content-Disposition": disposicaoDoAnexo(nome),
+  });
+  res.status(200).end(Buffer.from(bytes));
+}
 
 export const CABECALHO_TIPO_DO_ANEXO = "x-evolli-anexo-tipo";
 export const CABECALHO_EXTENSAO_DO_ANEXO = "x-evolli-anexo-extensao";
@@ -133,6 +146,35 @@ export class PdisController {
     @Req() r: Request,
   ) {
     return this.service.criar(dto as never, ctx(a, r));
+  }
+
+  /** T222 — PDF dos PDIs selecionados (ids separados por vírgula). */
+  @Get("pdf")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("pdi", "read")
+  @ApiOperation({ summary: "PDF dos PDIs selecionados (sem a nota privada)" })
+  async pdfDosSelecionados(
+    @Query() q: PdfDosPdisQueryDto,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+    @Res() res: Response,
+  ) {
+    const p = await this.service.pdf(q.ids, ctx(a, r));
+    enviarPdf(res, p.nome, p.bytes);
+  }
+
+  @Get(":pdiId/pdf")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("pdi", "read")
+  @ApiOperation({ summary: "PDF do PDI (sem a nota privada)" })
+  async pdf(
+    @Param("pdiId", ParseUUIDPipe) id: string,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+    @Res() res: Response,
+  ) {
+    const p = await this.service.pdf([id], ctx(a, r));
+    enviarPdf(res, p.nome, p.bytes);
   }
 
   @Get(":pdiId")

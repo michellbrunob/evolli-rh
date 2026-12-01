@@ -87,6 +87,8 @@ import {
 } from "./regrasDoPdi";
 import { servicoDoPdiDoServidor, type ServicoDoPdi } from "./servicoDoPdi";
 import { mensagensDoErro } from "./AssistenteDoPdi";
+import { pdfDoPdi } from "../../../api/pdfDesenvolvimentoClient";
+import { baixarArquivo } from "../../dashboard/exportacao";
 import "./Pdi.css";
 
 export type AbaDoPdi = "plano" | "conversas" | "arquivos" | "historico";
@@ -184,6 +186,17 @@ export function PaginaDoPdi({
     (a: Omit<ConteudoDoAviso, "id">) => setAviso({ ...a, id: Date.now() }),
     [],
   );
+
+  /** T222 — o PDF do PDI, gerado no servidor (sem a nota privada). */
+  const baixarPdf = async () => {
+    try {
+      const arquivo = await (servico.pdfDoPdi ?? pdfDoPdi)(pdiId);
+      baixarArquivo(arquivo.blob, arquivo.nome, "application/pdf");
+      avisar({ titulo: "PDF gerado" });
+    } catch {
+      avisar({ titulo: "Não foi possível gerar o PDF.", tom: "erro" });
+    }
+  };
 
   const atualizar = useCallback((d: PdiDetalhe) => {
     setPdi(d);
@@ -597,9 +610,9 @@ export function PaginaDoPdi({
                   {pdi.estado !== "rascunho" ? (
                     <ItemDoMenu
                       icone={<IconeDocumento tamanho={16} />}
-                      disabled
+                      onSelect={() => void baixarPdf()}
                       titulo="Baixar PDF"
-                      descricao="O PDF chega numa próxima etapa do Evolli."
+                      descricao="Sem a nota privada."
                     />
                   ) : null}
                   {acoes.has("pausar") ||

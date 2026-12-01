@@ -30,6 +30,7 @@ import { PaginaDoPdi } from "./pdi/PaginaDoPdi";
 import { enderecoDaFicha } from "./pdi/enderecosDoPdi";
 import { ListaDe1a1 } from "./reunioes/ListaDe1a1";
 import { AssistenteDa1a1 } from "./reunioes/AssistenteDa1a1";
+import { EscolhaDaPessoa1a1 } from "./reunioes/EscolhaDaPessoa1a1";
 import { PaginaDa1a1 } from "./reunioes/PaginaDa1a1";
 import { HistoricoDa1a1 } from "./reunioes/HistoricoDa1a1";
 import { LembreteAosGestores } from "./reunioes/LembreteAosGestores";
@@ -296,14 +297,26 @@ function Tela({
     case "reunioes":
       return <ListaDe1a1 servico={servicoDas1a1} onNavegar={onNavegar} />;
     case "novaReuniao":
-      return (
+      // Revisão T222 (item 10): sem pessoa, primeiro a escolha de quem.
+      return rota.colaboradorId ? (
         <AssistenteDa1a1
+          key={rota.colaboradorId}
           servico={servicoDas1a1}
           tituloId={DESENVOLVIMENTO_TITULO_ID}
-          {...(rota.colaboradorId ? { colaboradorId: rota.colaboradorId } : {})}
+          colaboradorId={rota.colaboradorId}
           onVoltar={voltar}
           onAbrir={(id) =>
             onNavegar({ tela: "reuniao", id }, { substituir: true })
+          }
+          onTrocarPessoa={() => onNavegar({ tela: "novaReuniao" })}
+        />
+      ) : (
+        <EscolhaDaPessoa1a1
+          servico={servicoDas1a1}
+          tituloId={DESENVOLVIMENTO_TITULO_ID}
+          onVoltar={voltar}
+          onRegistrar={(colaboradorId) =>
+            onNavegar({ tela: "novaReuniao", colaboradorId })
           }
         />
       );

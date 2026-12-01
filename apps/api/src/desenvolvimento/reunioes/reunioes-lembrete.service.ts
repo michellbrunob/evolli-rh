@@ -38,6 +38,7 @@ import {
   type LinhaDaPessoa,
 } from "./reunioes.service";
 import type { CriarLembreteDto } from "./reunioes.dto";
+import { lotacoesVigentes } from "../../pesquisas/pessoas-da-pesquisa";
 
 const SEMANA_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -49,13 +50,22 @@ export interface GestorComTime {
   cobertura: number;
   situacao: SituacaoDe1a1;
   temEmail: boolean;
+  /** Revisão T222 (item 14): o departamento do gestor (filtro). */
+  departamento: { id: string; nome: string } | null;
+  /** A 1:1 mais recente do time. */
+  ultima: Dia | null;
+  /** O último lembrete que este gestor recebeu (instante ISO). */
+  ultimoLembrete: string | null;
 }
 
 /** R-28/R-29 — os gestores (do cadastro) e a situação de cada time. */
 export function gestoresDasLinhas(
   linhas: readonly LinhaDaPessoa[],
   hoje: Dia,
-): Omit<GestorComTime, "temEmail">[] {
+): Omit<
+  GestorComTime,
+  "temEmail" | "departamento" | "ultima" | "ultimoLembrete"
+>[] {
   const porGestor = new Map<
     string,
     { nome: string; ultimas: (Dia | null)[] }
@@ -88,6 +98,8 @@ export interface ConteudoDoLembrete {
   time: number;
   semEmDia: readonly string[];
   prazo: Dia;
+  /** Lembrete de pessoas específicas (não do time todo). */
+  pessoas?: readonly string[];
 }
 
 /** R-31 — o e-mail do lembrete: cada gestor vê só o próprio time. */
@@ -95,6 +107,21 @@ export function emailDoLembrete(c: ConteudoDoLembrete): {
   assunto: string;
   conteudo: EmailMontado;
 } {
+  if (c.pessoas && c.pessoas.length > 0) {
+    const quem = c.pessoas.join(", ");
+    return {
+      assunto: `Lembrete: conversa 1:1 com ${quem}`,
+      conteudo: montarEmail({
+        empresa: c.empresa,
+        titulo: "Hora de uma conversa 1:1",
+        paragrafos: [
+          `Olá, ${primeiroNome(c.gestor)}.`,
+          `Combine uma conversa 1:1 com ${quem} e registre no Evolli até ${dataPorExtenso(c.prazo)}.`,
+        ],
+        acao: { rotulo: "Registrar 1:1", caminho: "#/desenvolvimento/1a1" },
+      }),
+    };
+  }
   const pessoas = c.time === 1 ? "1 pessoa" : `${c.time} pessoas`;
   const pendentes =
     c.semEmDia.length === 0
@@ -188,22 +215,57 @@ export class ReunioesLembreteService implements OnModuleInit, OnModuleDestroy {
     const hoje = hojeEmSaoPaulo();
     const linhas = await this.reunioes.linhas(acesso, true);
     const base = gestoresDasLinhas(linhas, hoje);
-    const emails = await destinatariosDosColaboradores(
-      this.prisma,
-      acesso.empresaId,
-      base.map((g) => g.id),
-    );
-    const itens: GestorComTime[] = base.map((g) => ({
-      ...g,
-      temEmail: emails.has(g.id),
-    }));
+    const ids = base.map((g) => g.id);
+    const inicioDoMes = new Date(`${hoje.slice(0, 8)}01T03:00:00.000Z`);
+    const [emails, lotacoes, lembretes, noMes] = await Promise.all([
+      destinatariosDosColaboradores(this.prisma, acesso.empresaId, ids),
+      lotacoesVigentes(this.prisma, acesso.empresaId, ids),
+      this.prisma.lembrete1a1.findMany({
+        where: {
+          empresaId: acesso.empresaId,
+          gestorIds: { hasSome: ids.length > 0 ? ids : ["-"] },
+          enviadoEm: { not: null },
+        },
+        select: { gestorIds: true, enviadoEm: true, reenviadoEm: true },
+      }),
+      this.prisma.lembrete1a1.count({
+        where: {
+          empresaId: acesso.empresaId,
+          criadoEm: { gte: inicioDoMes },
+          situacao: { not: "cancelado" },
+        },
+      }),
+    ]);
+    const ultimoLembrete = new Map<string, string>();
+    for (const l of lembretes) {
+      const quando = (l.reenviadoEm ?? l.enviadoEm)!.toISOString();
+      for (const g of l.gestorIds) {
+        const atual = ultimoLembrete.get(g);
+        if (!atual || atual < quando) ultimoLembrete.set(g, quando);
+      }
+    }
+    const itens: GestorComTime[] = base.map((g) => {
+      const doTime = linhas
+        .filter((l) => l.gestor?.id === g.id && l.ultima !== null)
+        .map((l) => l.ultima!);
+      return {
+        ...g,
+        temEmail: emails.has(g.id),
+        departamento: lotacoes.get(g.id)?.departamento ?? null,
+        ultima: doTime.length ? doTime.sort().at(-1)! : null,
+        ultimoLembrete: ultimoLembrete.get(g.id) ?? null,
+      };
+    });
+    const pessoas = itens.reduce((s, g) => s + g.time, 0);
+    const emDia = itens.reduce((s, g) => s + g.emDia, 0);
     return {
       itens,
       indicadores: {
         gestores: itens.length,
-        emDia: itens.filter((g) => g.situacao === "em_dia").length,
+        // Revisão T222 (item 14): "com 1:1 em 30 dias" sobre todos os times.
+        cobertura: pessoas > 0 ? Math.round((emDia / pessoas) * 100) : 0,
+        lembretesNoMes: noMes,
         atencao: itens.filter((g) => g.situacao !== "em_dia").length,
-        semEmail: itens.filter((g) => !g.temEmail).length,
       },
       emailDisponivel: await this.configurado(),
     };
@@ -269,6 +331,17 @@ export class ReunioesLembreteService implements OnModuleInit, OnModuleDestroy {
       erros.push({ campo: "gestorIds", motivo: "obrigatorio" });
     else if (ids.some((id) => !validos.has(id)))
       erros.push({ campo: "gestorIds", motivo: "indisponivel" });
+    const pessoas = [...new Set(dto.colaboradorIds ?? [])];
+    if (pessoas.length > 0) {
+      // Um gestor só, e as pessoas precisam ser do time dele.
+      const doTime = new Set(
+        linhas
+          .filter((l) => ids.length === 1 && l.gestor?.id === ids[0])
+          .map((l) => l.colaborador.id),
+      );
+      if (ids.length !== 1 || pessoas.some((p) => !doTime.has(p)))
+        erros.push({ campo: "colaboradorId", motivo: "indisponivel" });
+    }
     let enviarEm = agora;
     if (dto.quando === "agendar") {
       const quando = dto.enviarEm ? new Date(dto.enviarEm) : null;
@@ -286,6 +359,7 @@ export class ReunioesLembreteService implements OnModuleInit, OnModuleDestroy {
         data: {
           empresaId: acesso.empresaId,
           gestorIds: ids,
+          colaboradorIds: pessoas,
           prazoSemanas: dto.prazoSemanas,
           reenviar: dto.reenviar ?? true,
           enviarEm,
@@ -365,12 +439,16 @@ export class ReunioesLembreteService implements OnModuleInit, OnModuleDestroy {
         .filter((p) => p.gestor?.id === g.id && p.situacao !== "em_dia")
         .map((p) => p.colaborador.nome)
         .sort((a, b) => a.localeCompare(b, "pt-BR"));
+      const daPessoa = linhas
+        .filter((p) => l.colaboradorIds.includes(p.colaborador.id))
+        .map((p) => p.colaborador.nome);
       const e = emailDoLembrete({
         empresa: empresa?.nome ?? "Evolli",
         gestor: destino.nome,
         time: g.time,
         semEmDia,
         prazo,
+        ...(daPessoa.length > 0 ? { pessoas: daPessoa } : {}),
       });
       const f = await this.fila.enfileirar({
         categoria: "lembrete",

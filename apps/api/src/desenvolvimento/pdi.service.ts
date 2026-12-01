@@ -33,6 +33,7 @@ import {
 import { ARMAZENAMENTO_DE_DOCUMENTOS } from "../pessoas/documentos-colaborador/armazenamento-de-documentos";
 import type { ArmazenamentoDeObjetos } from "../pessoas/foto-colaborador/armazenamento-de-objetos";
 import { PdiAcessoService, type AcessoAoPdi } from "./pdi-acesso.service";
+import { nomeDoArquivo, pdfDosPdis } from "./pdf-desenvolvimento";
 import {
   acoesDoAtor,
   detalharPdi,
@@ -322,6 +323,54 @@ export class PdiService {
       nomes,
       cargoAtual: cargos.get(pdi.colaboradorId) ?? null,
     });
+  }
+
+  /**
+   * T222 — o PDF de um ou mais PDIs (um por página). Cada id passa pelo
+   * mesmo alcance da página (o gestor, só o time; fora dele, 404). Nunca a
+   * nota privada.
+   */
+  async pdf(
+    ids: readonly string[],
+    ctx: PessoasAuditContext,
+  ): Promise<{ nome: string; bytes: Uint8Array }> {
+    const acesso = await this.acessos.acesso(ctx);
+    const detalhes: PdiDetalhe[] = [];
+    for (const id of [...new Set(ids)])
+      detalhes.push(await this.detalhe(id, ctx));
+    const empresa = await this.prisma.empresa.findUnique({
+      where: { id: acesso.empresaId },
+      select: { nome: true },
+    });
+    const bytes = pdfDosPdis(
+      empresa?.nome ?? "Evolli",
+      detalhes.map((d) => ({
+        titulo: d.titulo,
+        estado: d.estado,
+        colaborador: d.colaborador,
+        gestorResponsavel: d.gestorResponsavel,
+        inicio: d.inicio,
+        fim: d.fim,
+        progresso: d.progresso,
+        descricao: d.descricao,
+        categorias: d.categorias,
+        // Só o que pode sair: sem a nota privada.
+        conversas: d.conversas.map((c) => ({
+          numero: c.numero,
+          situacao: c.situacao,
+          data: c.data,
+          andamento: c.andamento,
+          texto: c.texto,
+        })),
+      })),
+    );
+    const unico = detalhes.length === 1 ? detalhes[0]! : null;
+    return {
+      nome: unico
+        ? nomeDoArquivo(`pdi ${unico.colaborador.nome}`)
+        : "pdis-selecionados.pdf",
+      bytes,
+    };
   }
 
   async detalhe(id: string, ctx: PessoasAuditContext): Promise<PdiDetalhe> {

@@ -19,10 +19,12 @@ import {
 import { Button, ListaDeEscolha } from "../../../ui";
 import { IconeBuscar } from "../../../ui/icones";
 import { plural } from "../../../format/plural";
+import { formatarInstante } from "../../../format/data";
 import type { GestoresParaLembrar } from "../../../api/reunioes1a1Client";
 import { useAvisar } from "../../pesquisas/avisos";
 import {
   agendamentoMinimo,
+  dataCurta,
   MOTIVO_SEM_EMAIL,
   ROTULO_DA_SITUACAO,
   textoDoLembrete,
@@ -90,14 +92,31 @@ export function LembreteAosGestores({
     };
   }, [servico, atual, prazo]);
 
+  const [departamento, setDepartamento] = useState("");
+  const [situacao, setSituacao] = useState("");
   const visiveis = useMemo(() => {
     const termo = busca.toLowerCase().trim();
     return (dados?.itens ?? []).filter(
       (g) =>
         (filtro === "todos" || g.situacao !== "em_dia") &&
-        g.nome.toLowerCase().includes(termo),
+        g.nome.toLowerCase().includes(termo) &&
+        (departamento === "" ||
+          (g.departamento?.id ?? "nenhum") === departamento) &&
+        (situacao === "" || g.situacao === situacao),
     );
-  }, [dados, filtro, busca]);
+  }, [dados, filtro, busca, departamento, situacao]);
+  const opcoesDeDepartamento = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const g of dados?.itens ?? [])
+      m.set(
+        g.departamento?.id ?? "nenhum",
+        g.departamento?.nome ?? "Sem departamento",
+      );
+    return [
+      { valor: "", rotulo: "Todos" },
+      ...[...m.entries()].map(([valor, rotulo]) => ({ valor, rotulo })),
+    ];
+  }, [dados]);
 
   const emailDisponivel = dados?.emailDisponivel ?? false;
 
@@ -150,6 +169,7 @@ export function LembreteAosGestores({
 
   const etapa1 = dados ? (
     <>
+      {/* Revisão T222 (item 14): com 1:1 em 30 dias e lembretes no mês. */}
       <section
         className="desenvolvimento__indicadores"
         aria-label="Indicadores dos gestores"
@@ -163,13 +183,13 @@ export function LembreteAosGestores({
           </span>
         </div>
         <div className="desenvolvimento__indicador">
-          <span className="desenvolvimento__indicador-rotulo">Em dia</span>
+          <span className="desenvolvimento__indicador-rotulo">
+            Com 1:1 em 30 dias
+          </span>
           <span className="desenvolvimento__indicador-valor">
-            {dados.indicadores.emDia}
+            {`${dados.indicadores.cobertura}%`}
           </span>
-          <span className="desenvolvimento__suave">
-            80% ou mais do time com 1:1 em 30 dias
-          </span>
+          <span className="desenvolvimento__suave">Das pessoas dos times</span>
         </div>
         <div className="desenvolvimento__indicador">
           <span className="desenvolvimento__indicador-rotulo">
@@ -180,11 +200,12 @@ export function LembreteAosGestores({
           </span>
         </div>
         <div className="desenvolvimento__indicador">
-          <span className="desenvolvimento__indicador-rotulo">Sem e-mail</span>
-          <span className="desenvolvimento__indicador-valor">
-            {dados.indicadores.semEmail}
+          <span className="desenvolvimento__indicador-rotulo">
+            Lembretes no mês
           </span>
-          <span className="desenvolvimento__suave">Não recebem o lembrete</span>
+          <span className="desenvolvimento__indicador-valor">
+            {dados.indicadores.lembretesNoMes}
+          </span>
         </div>
       </section>
       <SecaoDoCadastro titulo="Gestores" descricao="Quem recebe o lembrete.">
@@ -227,9 +248,39 @@ export function LembreteAosGestores({
               onChange={(e) => setBusca(e.target.value)}
             />
           </label>
+          <div className="desenvolvimento__ordenar">
+            <span id={`${base}-dep`}>Departamento</span>
+            <ListaDeEscolha
+              aria-labelledby={`${base}-dep`}
+              opcoes={opcoesDeDepartamento}
+              valor={departamento}
+              direcao="abaixo"
+              onMudar={setDepartamento}
+            />
+          </div>
+          <div className="desenvolvimento__ordenar">
+            <span id={`${base}-sit`}>Situação</span>
+            <ListaDeEscolha
+              aria-labelledby={`${base}-sit`}
+              opcoes={[
+                { valor: "", rotulo: "Todas" },
+                ...(["em_dia", "atencao", "sem"] as const).map((v) => ({
+                  valor: v,
+                  rotulo: ROTULO_DA_SITUACAO[v],
+                })),
+              ]}
+              valor={situacao}
+              direcao="abaixo"
+              onMudar={setSituacao}
+            />
+          </div>
         </div>
         <p className="pdi-ajuda" aria-live="polite">
-          {`${plural(marcados.length, "gestor selecionado", "gestores selecionados")}`}
+          {plural(
+            marcados.length,
+            "gestor selecionado",
+            "gestores selecionados",
+          )}
         </p>
         {dados.itens.length === 0 ? (
           <p className="pdi-ajuda">
@@ -237,37 +288,80 @@ export function LembreteAosGestores({
             contrato das pessoas.
           </p>
         ) : (
-          <ul className="reunioes__lista-pessoas" aria-label="Gestores">
-            {visiveis.map((g) => (
-              <li key={g.id}>
-                <label className="reunioes__pessoa">
-                  <span className="reunioes__marcavel">
-                    <input
-                      type="checkbox"
-                      checked={marcados.includes(g.id)}
-                      onChange={() =>
-                        setMarcados((m) =>
-                          m.includes(g.id)
-                            ? m.filter((x) => x !== g.id)
-                            : [...m, g.id],
-                        )
-                      }
-                    />
-                    <span className="pdi-entregavel__textos">
-                      <span className="pdi-entregavel__titulo">{g.nome}</span>
-                      <span className="pdi-entregavel__estado">
-                        {`${plural(g.time, "pessoa", "pessoas")} no time · ${g.emDia} em dia (${g.cobertura}%)${g.temEmail ? "" : " · sem e-mail"}`}
-                      </span>
+          <div className="desenvolvimento__tabela-caixa">
+            <table
+              className="desenvolvimento__tabela reunioes__tabela"
+              aria-label="Gestores"
+            >
+              <thead>
+                <tr>
+                  <th scope="col">
+                    <span className="desenvolvimento__so-leitor">
+                      Selecionar
                     </span>
-                  </span>
-                  <StatusBadge variant={TOM_DA_SITUACAO[g.situacao]}>
-                    {ROTULO_DA_SITUACAO[g.situacao]}
-                  </StatusBadge>
-                </label>
-              </li>
-            ))}
-          </ul>
+                  </th>
+                  <th scope="col">Gestor</th>
+                  <th scope="col">Time</th>
+                  <th scope="col">Com 1:1 em 30 dias</th>
+                  <th scope="col">Última 1:1</th>
+                  <th scope="col">Último lembrete</th>
+                  <th scope="col">Situação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visiveis.map((g) => (
+                  <tr key={g.id}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        aria-label={`Selecionar ${g.nome}`}
+                        checked={marcados.includes(g.id)}
+                        onChange={() =>
+                          setMarcados((m) =>
+                            m.includes(g.id)
+                              ? m.filter((x) => x !== g.id)
+                              : [...m, g.id],
+                          )
+                        }
+                      />
+                    </td>
+                    <td>
+                      <span className="desenvolvimento__pessoa-texto">
+                        <span className="desenvolvimento__forte">{g.nome}</span>
+                        {g.temEmail ? null : (
+                          <span className="reunioes__vencido">
+                            Sem e-mail: não recebe o lembrete
+                          </span>
+                        )}
+                      </span>
+                    </td>
+                    <td data-rotulo="Time">
+                      {plural(g.time, "pessoa", "pessoas")}
+                    </td>
+                    <td data-rotulo="Com 1:1 em 30 dias">
+                      {`${g.emDia} (${g.cobertura}%)`}
+                    </td>
+                    <td data-rotulo="Última 1:1">{dataCurta(g.ultima)}</td>
+                    <td data-rotulo="Último lembrete">
+                      {g.ultimoLembrete
+                        ? formatarInstante(g.ultimoLembrete)
+                        : "—"}
+                    </td>
+                    <td data-rotulo="Situação">
+                      <StatusBadge variant={TOM_DA_SITUACAO[g.situacao]}>
+                        {ROTULO_DA_SITUACAO[g.situacao]}
+                      </StatusBadge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
+        <p className="pdi-ajuda">
+          Situação: Em dia (80% ou mais do time com 1:1 em 30 dias) · Atenção
+          (abaixo de 80%) · Sem 1:1 (ninguém do time teve 1:1).
+        </p>
       </SecaoDoCadastro>
     </>
   ) : (

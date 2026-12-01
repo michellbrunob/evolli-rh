@@ -278,6 +278,10 @@ export function servicoFalso(
 ): ServicoDeDesenvolvimento {
   return {
     listarPdis: vi.fn(async () => lista()),
+    pdfDosPdis: vi.fn(async () => ({
+      blob: new Blob(["%PDF-1.4"]),
+      nome: "pdis-selecionados.pdf",
+    })),
     duplicarPdi: vi.fn(async () => ({ id: "pdi-novo" })),
     arquivarPdi: vi.fn(async () => ({})),
     pausarPdi: vi.fn(async () => ({})),

@@ -18,6 +18,7 @@ import {
   listarColaboradores,
 } from "../../../api/colaboradoresClient";
 import { consultarContratoDoColaborador } from "../../../api/edicaoColaboradorClient";
+import { pdfDoPdi } from "../../../api/pdfDesenvolvimentoClient";
 
 export interface PessoaDaLista {
   readonly id: string;
@@ -36,6 +37,8 @@ export interface ServicoDoPdi {
   readonly gravarPlano: typeof pdi.gravarPlano;
   readonly ativarPdi: typeof pdi.ativarPdi;
   readonly excluirPdi: (pdiId: string) => Promise<void>;
+  /** T222 — o PDF do PDI (sem a nota privada). */
+  readonly pdfDoPdi?: typeof pdfDoPdi;
   readonly agendaPrevia: typeof pdi.agendaPrevia;
   readonly pdisDoColaborador: typeof pdi.pdisDoColaborador;
   readonly listarModelosDePdi: () => Promise<pdi.ResumoDoModelo[]>;

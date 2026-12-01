@@ -711,6 +711,33 @@ describe("T222 — Reuniões 1:1 (e2e)", () => {
       expect(typeof s.body.notaAtualizadaEm).toBe("string");
     });
 
+    it("T222 — PDF da 1:1: sem a nota privada; escopo", async () => {
+      const r = await registrar(pessoaDoTime.id, {
+        gestorId: pessoaGestora.id,
+        comentarios: "<p>Texto da conversa em PDF</p>",
+        notaPrivada: "<p>NOTA-1A1-SECRETA</p>",
+      });
+      const baixar = (c: Credencial) =>
+        get(`/v1/reunioes-1a1/${r.id}/pdf`, c)
+          .buffer(true)
+          .parse((resposta, fim) => {
+            const partes: Buffer[] = [];
+            resposta.on("data", (c: Buffer) => partes.push(c));
+            resposta.on("end", () => fim(null, Buffer.concat(partes)));
+          });
+      for (const c of [rhA, gestorA, masterA]) {
+        const p = await baixar(c).expect(200);
+        expect(p.headers["content-type"]).toContain("application/pdf");
+        const t = (p.body as Buffer).toString("latin1");
+        expect(t).toContain("Texto da conversa em PDF");
+        expect(t).not.toContain("NOTA-1A1-SECRETA");
+      }
+      await get(`/v1/reunioes-1a1/${r.id}/pdf`, gestorOutro).expect(404);
+      await get(`/v1/reunioes-1a1/${r.id}/pdf`, rhB).expect(404);
+      for (const [, c] of outrosPapeis)
+        await get(`/v1/reunioes-1a1/${r.id}/pdf`, c).expect(403);
+    });
+
     it("1:1 conduzida pelo RH: o gestor não lê a nota", async () => {
       const r = await registrar(pessoaDoTime.id, {
         notaPrivada: "<p>Nota do RH</p>",
@@ -922,6 +949,39 @@ describe("T222 — Reuniões 1:1 (e2e)", () => {
         });
         expect(aviso.categoria).toBe("aviso");
         expect(aviso.html ?? "").not.toContain("Nota");
+
+        // Revisão T222 (item 11): lembrete de uma pessoa só, ao gestor dela.
+        const um = await post("/v1/reunioes-1a1/lembretes", rhA)
+          .send({
+            gestorIds: [pessoaGestora.id],
+            colaboradorIds: [pessoaDoTime.id],
+            quando: "agora",
+            prazoSemanas: 1,
+            reenviar: false,
+          })
+          .expect(201);
+        expect(um.body.enfileirados + um.body.bloqueados).toBe(1);
+        const ultimo = await prisma.emailEnvio.findFirstOrThrow({
+          orderBy: { criadoEm: "desc" },
+        });
+        expect(ultimo.assunto).toContain(pessoaDoTime.nome);
+        // Pessoa fora do time do gestor: recusado.
+        await post("/v1/reunioes-1a1/lembretes", rhA)
+          .send({
+            gestorIds: [pessoaGestora.id],
+            colaboradorIds: [pessoaForaDoTime.id],
+            quando: "agora",
+            prazoSemanas: 1,
+          })
+          .expect(422);
+        // Item 14: "com 1:1 em 30 dias", lembretes no mês e último lembrete.
+        const g = (
+          await get("/v1/reunioes-1a1/lembretes/gestores", rhA).expect(200)
+        ).body;
+        expect(g.indicadores.lembretesNoMes).toBeGreaterThanOrEqual(3);
+        expect(g.indicadores.cobertura).toBe(100);
+        expect(g.itens[0].ultimoLembrete).not.toBeNull();
+        expect(g.itens[0].ultima).not.toBeNull();
       } finally {
         delete process.env.SMTP_HOST;
         delete process.env.EMAIL_REMETENTE;

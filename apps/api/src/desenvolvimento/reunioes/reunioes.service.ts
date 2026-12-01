@@ -37,6 +37,7 @@ import {
 } from "../../email/destinatarios";
 import { montarEmail } from "../../email/modelo-email";
 import { cargosVigentes } from "../cargo-vigente";
+import { nomeDoArquivo, pdfDaReuniao } from "../pdf-desenvolvimento";
 import {
   alcancaReuniao,
   conferirDataDaReuniao,
@@ -565,6 +566,8 @@ export class ReunioesService {
         (acesso.papel !== "gestor" ||
           acesso.alcance?.gestorColaboradorId != null),
       podeTrocarGestor: acesso.papel !== "gestor",
+      // Revisão T222 (item 11): "Enviar lembrete de 1:1" ao gestor (RH e DP).
+      podeLembrar: acesso.permissoes.lembrar,
       emailDisponivel: await this.emailDisponivel(),
     };
   }
@@ -873,6 +876,31 @@ export class ReunioesService {
       },
       podeAlterar: acesso.permissoes.alterar,
       emailDisponivel,
+    };
+  }
+
+  /** T222 — o PDF da 1:1 (o mesmo alcance da página; nunca a nota). */
+  async pdf(
+    id: string,
+    ctx: PessoasAuditContext,
+  ): Promise<{ nome: string; bytes: Uint8Array }> {
+    const d = await this.detalhe(id, ctx);
+    const empresa = await this.prisma.empresa.findUnique({
+      where: { id: (await this.acesso(ctx)).empresaId },
+      select: { nome: true },
+    });
+    const bytes = pdfDaReuniao(empresa?.nome ?? "Evolli", {
+      colaborador: d.colaborador,
+      gestor: d.gestor,
+      data: d.data,
+      horario: d.horario,
+      comentarios: d.comentarios,
+      registradaPor: d.registradaPor,
+      entregaveis: d.entregaveis,
+    });
+    return {
+      nome: nomeDoArquivo(`1a1 ${d.colaborador.nome} ${d.data}`),
+      bytes,
     };
   }
 

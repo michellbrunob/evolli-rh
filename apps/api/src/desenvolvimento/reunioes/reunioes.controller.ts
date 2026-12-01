@@ -12,11 +12,13 @@ import {
   Put,
   Query,
   Req,
+  Res,
   UseGuards,
 } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { AccessUser } from "@prisma/client";
-import type { Request } from "express";
+import type { Request, Response } from "express";
+import { disposicaoDoAnexo } from "../anexo-pdi.arquivo";
 import { SessionGuard } from "../../auth/session/session.guard";
 import { CsrfGuard } from "../../auth/csrf/csrf.guard";
 import { AuthorizationGuard } from "../../auth/authorization/authorization.guard";
@@ -204,6 +206,27 @@ export class ReunioesController {
     @Req() r: Request,
   ) {
     return this.service.detalhe(id, ctx(a, r));
+  }
+
+  @Get(":reuniaoId/pdf")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("reuniao_1a1", "read")
+  @ApiOperation({ summary: "PDF da 1:1 (sem a nota privada)" })
+  async pdf(
+    @Param("reuniaoId", ParseUUIDPipe) id: string,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+    @Res() res: Response,
+  ) {
+    const p = await this.service.pdf(id, ctx(a, r));
+    res.set({
+      "Content-Type": "application/pdf",
+      "Content-Length": String(p.bytes.length),
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Disposition": disposicaoDoAnexo(p.nome),
+    });
+    res.status(200).end(Buffer.from(p.bytes));
   }
 
   @Patch(":reuniaoId")

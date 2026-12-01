@@ -400,12 +400,10 @@ describe("lista de PDIs", () => {
       "Enviar lembrete",
       "Duplicar para outra pessoa",
     ]);
-    // O PDF ainda não existe no Evolli: fica visível, desabilitado e explicado.
+    // T222 — o PDF do PDI (sem a nota privada) está habilitado.
     const pdf = screen.getByRole("menuitem", { name: "Exportar PDF" });
-    expect(pdf).toHaveAttribute("aria-disabled", "true");
-    expect(pdf).toHaveAccessibleDescription(
-      "O PDF chega numa próxima etapa do Evolli.",
-    );
+    expect(pdf).not.toHaveAttribute("aria-disabled");
+    expect(pdf).toHaveAccessibleDescription("Sem a nota privada");
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     abrirMenu(`Ações do PDI de ${ITEM_RASCUNHO.colaborador.nome}`);
     await waitFor(() =>
@@ -583,7 +581,7 @@ describe("lista de PDIs", () => {
     expect(screen.getByRole("region", { name: "Indicadores" })).toBeVisible();
   });
 
-  it("Exportar ▾: Excel da lista com os filtros; PDF dos selecionados desabilitado (P2-04)", async () => {
+  it("Exportar ▾: Excel da lista com os filtros; PDF dos selecionados só com seleção (P2-04, T222)", async () => {
     vi.mocked(baixarArquivo).mockClear();
     const { servico } = montar();
     await screen.findByRole("table", { name: "PDIs" });
@@ -629,7 +627,7 @@ describe("lista de PDIs", () => {
   });
 
   it("seleção mostra a barra flutuante com as ações em massa; Esc limpa", async () => {
-    montar();
+    const { servico } = montar();
     const tabela = await screen.findByRole("table", { name: "PDIs" });
     expect(screen.queryByRole("toolbar")).toBeNull();
     const marcar = (nome: string) =>
@@ -647,13 +645,21 @@ describe("lista de PDIs", () => {
     const botao = (nome: string) =>
       within(barra).getByRole("button", { name: nome });
     // T221 — R-10: há um PDI em andamento na seleção, o lembrete fica
-    // habilitado. O PDF ainda não existe no Evolli: desabilitado e explicado.
+    // habilitado. T222 — o PDF dos selecionados sai do servidor.
     expect(botao("Enviar lembrete")).toBeEnabled();
     expect(botao("Enviar lembrete")).not.toHaveAttribute("title");
-    expect(botao("Exportar PDF")).toBeDisabled();
-    expect(botao("Exportar PDF")).toHaveAttribute(
-      "title",
-      "O PDF chega numa próxima etapa do Evolli.",
+    vi.mocked(baixarArquivo).mockClear();
+    await act(async () => {
+      fireEvent.click(botao("Exportar PDF"));
+    });
+    expect(servico.pdfDosPdis).toHaveBeenCalledWith([
+      ITEM_ATIVO.id,
+      ITEM_CONCLUIDO.id,
+    ]);
+    expect(baixarArquivo).toHaveBeenCalledWith(
+      expect.any(Blob),
+      "pdis-selecionados.pdf",
+      "application/pdf",
     );
     expect(botao("Pausar")).toBeEnabled();
     expect(botao("Arquivar")).toBeEnabled();

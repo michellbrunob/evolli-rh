@@ -4,7 +4,7 @@
  * mesma pessoa; abas Conversa e Nota privada (só para quem lê). Data e hora
  * mudam numa janela; os comentários, no lugar; a nota salva sozinha. Os
  * entregáveis salvos: concluir, reabrir, editar, excluir e comentar (com
- * aviso por e-mail). Mais ações: PDF (desabilitado, D6) e excluir.
+ * aviso por e-mail). Mais ações: PDF (sem a nota privada) e excluir.
  */
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { FormActions, StatusBadge } from "../../../components";
@@ -32,6 +32,7 @@ import type {
 } from "../../../api/reunioes1a1Client";
 import { ConteudoDoComentario } from "../../pessoas/ficha/comentarios/conteudoSeguro";
 import { useAvisar } from "../../pesquisas/avisos";
+import { baixarArquivo } from "../../dashboard/exportacao";
 import { CampoDeTextoRico } from "./CampoDeTextoRico";
 import {
   dataCurta,
@@ -133,6 +134,16 @@ export function PaginaDa1a1({
   }
 
   const conduzida = r.gestor?.nome ?? "RH";
+  /** T222 — o PDF da 1:1, gerado no servidor (sem a nota privada). */
+  const baixarPdf = async () => {
+    try {
+      const arquivo = await servico.pdf(r.id);
+      baixarArquivo(arquivo.blob, arquivo.nome, "application/pdf");
+      avisar("PDF gerado.");
+    } catch {
+      avisar("Não foi possível gerar o PDF. Tente de novo.", { tom: "erro" });
+    }
+  };
   return (
     <div className="desenvolvimento">
       <header className="desenvolvimento__cabecalho">
@@ -186,9 +197,9 @@ export function PaginaDa1a1({
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   icone={<IconeDocumento tamanho={16} />}
-                  disabled
+                  onSelect={() => void baixarPdf()}
                 >
-                  Baixar PDF (chega junto com o PDF do PDI)
+                  Baixar PDF (sem a nota privada)
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   icone={<IconeRemover tamanho={16} />}
