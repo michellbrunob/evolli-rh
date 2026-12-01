@@ -67,7 +67,7 @@ T222; sem push, PR ou merge).
   `textos-do-relatorio.ts` (D1), sempre a partir do mesmo objeto de indicadores.
 - **Rotas** — `GET /v1/dashboard/relatorio-anual/previa?ano=` (selos, páginas reais pela paginação a seco, nome do
   arquivo, segundos estimados) e `GET /v1/dashboard/relatorio-anual.pdf?ano=` (bytes, `Cache-Control: private,
-  no-store`, `x-evolli-paginas`). `enviarPdf` foi para `common/pdf/enviar-pdf.ts` (o PDI usa o mesmo).
+no-store`, `x-evolli-paginas`). `enviarPdf` foi para `common/pdf/enviar-pdf.ts` (o PDI usa o mesmo).
 - **RBAC** — recurso `relatorio_anual` (só `read`): `rh` e `dp` na empresa ativa; o `master_tecnico` pelo acesso
   total, também exigindo empresa ativa no service; os demais papéis, 403.
 - **Auditoria (R-13)** — `dashboard.relatorio_anual.exportado` (migration aditiva `20261203100000_relatorio_anual`),
