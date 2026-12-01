@@ -22,6 +22,12 @@ import { PdiService } from "./pdi.service";
 import { PdiAcessoService } from "./pdi-acesso.service";
 import { PdiAnexosService } from "./pdi-anexos.service";
 import { PdiModelosService } from "./pdi-modelos.service";
+import {
+  ReunioesController,
+  ReunioesDoColaboradorController,
+} from "./reunioes/reunioes.controller";
+import { ReunioesService } from "./reunioes/reunioes.service";
+import { ReunioesLembreteService } from "./reunioes/reunioes-lembrete.service";
 
 /**
  * T218 — Desenvolvimento (PDI): a aba da ficha, a página do PDI, a lista
@@ -35,6 +41,9 @@ import { PdiModelosService } from "./pdi-modelos.service";
     PdiModelosController,
     PdisController,
     PdisDoColaboradorController,
+    // T222 — Reuniões 1:1.
+    ReunioesController,
+    ReunioesDoColaboradorController,
   ],
   providers: [
     PdiService,
@@ -43,6 +52,8 @@ import { PdiModelosService } from "./pdi-modelos.service";
     PdiAcessoService,
     PdiAnexosService,
     PdiModelosService,
+    ReunioesService,
+    ReunioesLembreteService,
     PessoasAuditoriaService,
     {
       provide: ARMAZENAMENTO_DE_DOCUMENTOS,

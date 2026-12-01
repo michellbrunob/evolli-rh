@@ -3288,6 +3288,12 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
   gap: 1px;
   padding-block: var(--space-xxs);
 }
+/* T222 — a seta › do item que abre um fluxo, encostada à direita. */
+.pdi-menu-item__seta {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--color-ink-muted);
+}
 .pdi-menu-item__descricao {
   color: var(--color-ink-muted);
   font-size: var(--text-caption);
@@ -3683,4 +3689,19 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
   .pdi-esq {
     animation: none;
   }
+}
+
+/* Rodada final T222 — opção de rádio numa linha (motivo da pausa). */
+.pdi-opcao-linha {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--touch-target);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+fieldset.pdi-campo-grupo {
+  margin: 0;
+  padding: 0;
+  border: 0;
 }

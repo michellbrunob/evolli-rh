@@ -112,3 +112,46 @@ describe("T218 — RBAC do PDI", () => {
     expect(pode("gestor", "nota_privada_pdi", "read", EMPRESA)).toBe(true);
   });
 });
+
+/** T222 — Reuniões 1:1: RH, DP, gestor (time, no service) e master. */
+describe("T222 — RBAC das Reuniões 1:1", () => {
+  it("1:1: rh, dp, gestor e master leem, registram e alteram", () => {
+    for (const acao of ["read", "create", "alter"] as const) {
+      expect(quem("reuniao_1a1", acao)).toEqual([
+        "master_tecnico",
+        "rh",
+        "dp",
+        "gestor",
+      ]);
+    }
+  });
+  it("nota privada: só rh, gestor (o da 1:1, no service) e master", () => {
+    expect(quem("nota_privada_1a1", "read")).toEqual([
+      "master_tecnico",
+      "rh",
+      "gestor",
+    ]);
+    expect(quem("nota_privada_1a1", "alter")).toEqual([
+      "master_tecnico",
+      "rh",
+      "gestor",
+    ]);
+  });
+  it("lembrete aos gestores: rh, dp e master", () => {
+    expect(quem("lembrete_1a1", "create")).toEqual([
+      "master_tecnico",
+      "rh",
+      "dp",
+    ]);
+    expect(quem("lembrete_1a1", "read")).toEqual([
+      "master_tecnico",
+      "rh",
+      "dp",
+    ]);
+  });
+  it("fronteira de empresa", () => {
+    expect(pode("rh", "reuniao_1a1", "read", OUTRA)).toBe(false);
+    expect(pode("gestor", "reuniao_1a1", "create", EMPRESA)).toBe(true);
+    expect(pode("rh", "reuniao_1a1", "read", undefined, null)).toBe(false);
+  });
+});

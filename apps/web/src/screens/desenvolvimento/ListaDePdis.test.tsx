@@ -13,6 +13,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/colaboradoresClient";
+import type { ItemDaListaDePdis } from "../../api/listaDePdisClient";
 import {
   ITEM_ATIVO,
   ITEM_CONCLUIDO,
@@ -130,9 +131,8 @@ describe("lista de PDIs", () => {
     expect(linhas[0]).toHaveTextContent("Ana Teste LimaAnalista Teste");
     expect(linhas[0]).toHaveTextContent("BTBruno Gestor Teste");
     expect(linhas[0]).toHaveTextContent("Crescer como analista");
-    expect(linhas[0]).toHaveTextContent(
-      "Crescer no cargo atual · modelo Integração em novo cargo",
-    );
+    // Revisão T222 (item 5): a coluna PDI só com o título, sem o foco.
+    expect(linhas[0]).not.toHaveTextContent("Crescer no cargo atual");
     expect(linhas[0]).toHaveTextContent("40%");
     expect(linhas[0]).not.toHaveTextContent("entregáveis");
     expect(linhas[0]).toHaveTextContent("Bruno Gestor Teste");
@@ -142,7 +142,8 @@ describe("lista de PDIs", () => {
     expect(linhas[1]).toHaveTextContent("Rascunho");
     expect(linhas[1]).toHaveTextContent("Sem gestor");
     expect(linhas[1]).toHaveTextContent("Sem cargo");
-    expect(linhas[1]).toHaveTextContent("Sem pontos");
+    // Revisão T222 (item 3): "Sem pontos" só em andamento, nunca no rascunho.
+    expect(linhas[1]).not.toHaveTextContent("Sem pontos");
     expect(linhas[2]).toHaveTextContent("Concluído");
     expect(linhas[2]).toHaveTextContent("Sem acompanhamento");
     expect(screen.getByText("Mostrando 1–3 de 3 PDIs")).toBeInTheDocument();
@@ -317,6 +318,22 @@ describe("lista de PDIs", () => {
     );
   });
 
+  it("revisão T222 (item 4): filtros de Gestor e Unidade", async () => {
+    const servico = servicoFalso();
+    montar(servico);
+    await screen.findByRole("table", { name: "PDIs" });
+    fireEvent.click(screen.getByRole("button", { name: "Filtrar" }));
+    const painel = screen.getByRole("group", { name: "Filtros dos PDIs" });
+    expect(within(painel).getByText("Gestor")).toBeInTheDocument();
+    expect(within(painel).getByText("Unidade")).toBeInTheDocument();
+    fireEvent.click(
+      within(painel).getByRole("checkbox", { name: /Matriz Teste/ }),
+    );
+    await waitFor(() =>
+      expect(ultimaQuery(servico)).toMatchObject({ unidadeId: ["uni-1"] }),
+    );
+  });
+
   it("o botão Filtrar conta os filtros aplicados", async () => {
     montar();
     await screen.findByRole("table", { name: "PDIs" });
@@ -377,19 +394,25 @@ describe("lista de PDIs", () => {
     await screen.findByRole("table", { name: "PDIs" });
     abrirMenu(`Ações do PDI de ${ITEM_ATIVO.colaborador.nome}`);
     await screen.findAllByRole("menuitem");
+    // Rodada final T222 (item 1): em andamento, na ordem da referência.
     expect(nomesDosItens()).toEqual([
       "Abrir PDI",
-      "Exportar PDF",
+      "Registrar acompanhamento",
       // T221 — R-10: o PDI em andamento recebe lembrete por e-mail.
       "Enviar lembrete",
+      "Exportar PDF",
       "Duplicar para outra pessoa",
+      "Pausar PDI",
+      "Cancelar PDI",
     ]);
-    // O PDF ainda não existe no Evolli: fica visível, desabilitado e explicado.
-    const pdf = screen.getByRole("menuitem", { name: "Exportar PDF" });
-    expect(pdf).toHaveAttribute("aria-disabled", "true");
-    expect(pdf).toHaveAccessibleDescription(
-      "O PDF chega numa próxima etapa do Evolli.",
+    expect(screen.getByRole("menuitem", { name: "Cancelar PDI" })).toHaveClass(
+      "desenvolvimento__menu-perigo",
     );
+    expect(screen.getAllByRole("separator")).toHaveLength(1);
+    // T222 — o PDF do PDI (sem a nota privada) está habilitado.
+    const pdf = screen.getByRole("menuitem", { name: "Exportar PDF" });
+    expect(pdf).not.toHaveAttribute("aria-disabled");
+    expect(pdf).toHaveAccessibleDescription("Sem a nota privada");
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     abrirMenu(`Ações do PDI de ${ITEM_RASCUNHO.colaborador.nome}`);
     await waitFor(() =>
@@ -409,6 +432,74 @@ describe("lista de PDIs", () => {
         "Arquivar",
       ]),
     );
+  });
+
+  it("rodada final T222 (item 1): pausado com Retomar; arquivado sem Duplicar e com Desarquivar", async () => {
+    const pausado = {
+      ...ITEM_ATIVO,
+      id: "pdi-p",
+      estado: "pausado" as const,
+      colaborador: { id: "pes-p", nome: "Paula Pausada" },
+      acoes: ["retomar", "concluir", "cancelar"] as ItemDaListaDePdis["acoes"],
+    };
+    const arquivado = {
+      ...ITEM_CONCLUIDO,
+      id: "pdi-a",
+      arquivado: true,
+      colaborador: { id: "pes-a", nome: "Artur Arquivado" },
+      acoes: ["desarquivar"] as ItemDaListaDePdis["acoes"],
+    };
+    const desarquivarPdi = vi.fn(async () => ({}));
+    const retomarPdi = vi.fn(async () => ({}));
+    const { onNavegar } = montar(
+      servicoFalso({
+        listarPdis: vi.fn(async () => lista([pausado, arquivado])),
+        desarquivarPdi,
+        retomarPdi,
+      }),
+    );
+    await screen.findByRole("table", { name: "PDIs" });
+    abrirMenu("Ações do PDI de Paula Pausada");
+    await waitFor(() =>
+      expect(nomesDosItens()).toEqual([
+        "Abrir PDI",
+        "Exportar PDF",
+        "Duplicar para outra pessoa",
+        "Retomar PDI",
+        "Cancelar PDI",
+      ]),
+    );
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole("menuitem", { name: "Retomar PDI" }),
+      );
+    });
+    expect(onNavegar).not.toHaveBeenCalled();
+    expect(retomarPdi).toHaveBeenCalledWith("pdi-p");
+    abrirMenu("Ações do PDI de Artur Arquivado");
+    await waitFor(() =>
+      expect(nomesDosItens()).toEqual([
+        "Abrir PDI",
+        "Exportar PDF",
+        "Desarquivar",
+      ]),
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "Desarquivar" }));
+    });
+    expect(desarquivarPdi).toHaveBeenCalledWith("pdi-a");
+  });
+
+  it("revisão T222 (item 3): Novo PDI com seta, descrição e rodapé do Portal", async () => {
+    montar();
+    await screen.findByRole("table", { name: "PDIs" });
+    abrirMenu(/Novo PDI/);
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu).getByRole("menuitem", { name: "Usar um modelo" }),
+    ).toHaveAccessibleDescription("Da biblioteca ou criado pela empresa");
+    expect(menu.querySelectorAll(".pdi-menu-item__seta")).toHaveLength(2);
+    expect(menu).toHaveTextContent("O colaborador vê o PDI no Portal.");
   });
 
   it("sem podeCriar: nem Novo PDI nem Duplicar", async () => {
@@ -433,28 +524,20 @@ describe("lista de PDIs", () => {
     await waitFor(() =>
       expect(nomesDosItens()).toEqual([
         "Abrir PDI",
-        "Exportar PDF",
         // T221 — o lembrete não depende de `podeCriar`.
         "Enviar lembrete",
+        "Exportar PDF",
       ]),
     );
   });
 
-  it("Novo PDI: usar um modelo ou começar do zero; com IA desabilitado e explicado", async () => {
+  it("Novo PDI: usar um modelo ou começar do zero (sem IA na v1)", async () => {
     const { onNavegar } = montar();
     await screen.findByRole("table", { name: "PDIs" });
     abrirMenu(/Novo PDI/);
     await screen.findAllByRole("menuitem");
-    expect(nomesDosItens()).toEqual([
-      "PDI sob medida com IA",
-      "Usar um modelo",
-      "Do zero",
-    ]);
-    const ia = screen.getByRole("menuitem", { name: "PDI sob medida com IA" });
-    expect(ia).toHaveAttribute("aria-disabled", "true");
-    expect(ia).toHaveAccessibleDescription(
-      "A criação com IA chega numa próxima etapa do Evolli.",
-    );
+    expect(nomesDosItens()).toEqual(["Usar um modelo", "Do zero"]);
+    expect(screen.queryByText(/com IA/)).toBeNull();
     fireEvent.click(await screen.findByRole("menuitem", { name: /Do zero/ }));
     expect(onNavegar).toHaveBeenLastCalledWith({
       tela: "novoPdi",
@@ -575,13 +658,18 @@ describe("lista de PDIs", () => {
     expect(screen.getByRole("region", { name: "Indicadores" })).toBeVisible();
   });
 
-  it("Exportar ▾: Excel da lista com os filtros; PDF dos selecionados desabilitado (P2-04)", async () => {
+  it("Exportar ▾: Excel da lista com os filtros; PDF dos selecionados só com seleção (P2-04, T222)", async () => {
     vi.mocked(baixarArquivo).mockClear();
     const { servico } = montar();
     await screen.findByRole("table", { name: "PDIs" });
     abrirMenu(/^Exportar/);
     const menu = await screen.findByRole("menu");
-    expect(menu).toHaveTextContent("Usa os filtros aplicados na lista");
+    // Revisão T222 (itens 3 e 4): descrição, rodapé e PDF sem seleção
+    // desabilitado com o motivo.
+    expect(menu).toHaveTextContent("o colaborador vê o PDI no Portal");
+    expect(
+      within(menu).getByRole("menuitem", { name: "PDF dos PDIs selecionados" }),
+    ).toHaveAccessibleDescription("Selecione PDIs na lista para gerar o PDF");
     expect(
       within(menu).getByRole("menuitem", { name: /PDF dos PDIs selecionados/ }),
     ).toHaveAttribute("aria-disabled", "true");
@@ -621,7 +709,7 @@ describe("lista de PDIs", () => {
   });
 
   it("seleção mostra a barra flutuante com as ações em massa; Esc limpa", async () => {
-    montar();
+    const { servico } = montar();
     const tabela = await screen.findByRole("table", { name: "PDIs" });
     expect(screen.queryByRole("toolbar")).toBeNull();
     const marcar = (nome: string) =>
@@ -639,13 +727,21 @@ describe("lista de PDIs", () => {
     const botao = (nome: string) =>
       within(barra).getByRole("button", { name: nome });
     // T221 — R-10: há um PDI em andamento na seleção, o lembrete fica
-    // habilitado. O PDF ainda não existe no Evolli: desabilitado e explicado.
+    // habilitado. T222 — o PDF dos selecionados sai do servidor.
     expect(botao("Enviar lembrete")).toBeEnabled();
     expect(botao("Enviar lembrete")).not.toHaveAttribute("title");
-    expect(botao("Exportar PDF")).toBeDisabled();
-    expect(botao("Exportar PDF")).toHaveAttribute(
-      "title",
-      "O PDF chega numa próxima etapa do Evolli.",
+    vi.mocked(baixarArquivo).mockClear();
+    await act(async () => {
+      fireEvent.click(botao("Exportar PDF"));
+    });
+    expect(servico.pdfDosPdis).toHaveBeenCalledWith([
+      ITEM_ATIVO.id,
+      ITEM_CONCLUIDO.id,
+    ]);
+    expect(baixarArquivo).toHaveBeenCalledWith(
+      expect.any(Blob),
+      "pdis-selecionados.pdf",
+      "application/pdf",
     );
     expect(botao("Pausar")).toBeEnabled();
     expect(botao("Arquivar")).toBeEnabled();
@@ -719,12 +815,10 @@ describe("lista de PDIs", () => {
     });
     fireEvent.click(confirmar);
     expect(await within(janela).findByRole("alert")).toHaveTextContent(
-      "Diga o motivo da pausa.",
+      "Escolha o motivo da pausa.",
     );
     expect(servico.pausarPdi).not.toHaveBeenCalled();
-    fireEvent.change(within(janela).getByLabelText("Motivo"), {
-      target: { value: "Licença" },
-    });
+    fireEvent.click(within(janela).getByRole("radio", { name: "Licença" }));
     const antes = vi.mocked(servico.listarPdis).mock.calls.length;
     fireEvent.click(confirmar);
     await waitFor(() =>
@@ -844,8 +938,24 @@ describe("lista de PDIs", () => {
       listarPdis: vi.fn(async () => lista([], { total: 0 })),
     });
     montar(servico);
+    // Sem filtro, nada a limpar (item 1 da revisão T222).
     expect(
-      await screen.findByRole("heading", { name: "Nenhum PDI encontrado" }),
+      await screen.findByRole("heading", { name: "Nenhum PDI na lista" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Limpar filtros" })).toBeNull();
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: /Buscar por colaborador/ }),
+      { target: { value: "zzz" } },
+    );
+    expect(
+      await screen.findByRole(
+        "heading",
+        { name: "Nenhum PDI encontrado" },
+        { timeout: 3000 },
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Limpar filtros" }),
     ).toBeInTheDocument();
   });
 
@@ -866,8 +976,25 @@ describe("lista de PDIs", () => {
       servicoFalso({ listarPdis: vi.fn(async () => vazio) }),
     );
     expect(
-      await screen.findByRole("heading", { name: "Nenhum PDI ainda" }),
+      await screen.findByRole("heading", {
+        name: "Crie o primeiro PDI da empresa",
+      }),
     ).toBeInTheDocument();
+    // Item 1/2: cartões "Usar um modelo" (com exemplos) e "Do zero"; no
+    // cabeçalho, só Modelos e Novo PDI (sem Exportar e sem a mensagem de filtro).
+    expect(
+      screen.getByRole("heading", { name: "Usar um modelo" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/primeiros 90 dias no cargo/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Do zero" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Exportar/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Modelos/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Novo PDI/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/limpe os filtros/)).toBeNull();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(
       screen.getByText(/7 pessoas ativas podem ter um PDI/),

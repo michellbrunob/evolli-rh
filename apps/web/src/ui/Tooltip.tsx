@@ -39,7 +39,7 @@ export function Tooltip({
           collisionPadding={8}
           className={cn(
             // T215 — "ev-dica": aparece rápido (ui/movimento.css).
-            "ev-dica ev:z-20 ev:max-w-[min(20rem,calc(100vw-2*var(--space-md)))] ev:rounded-[var(--radius-sm)] ev:bg-[var(--surface-dark)] ev:px-[var(--space-sm)] ev:py-1 ev:text-[length:var(--text-caption)] ev:text-[var(--color-on-dark)]",
+            "ev-dica ev:z-[105] ev:max-w-[min(20rem,calc(100vw-2*var(--space-md)))] ev:rounded-[var(--radius-sm)] ev:bg-[var(--surface-dark)] ev:px-[var(--space-sm)] ev:py-1 ev:text-[length:var(--text-caption)] ev:text-[var(--color-on-dark)]",
             className,
           )}
         >

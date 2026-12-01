@@ -48,12 +48,13 @@ export const ID_MODELO_LIDERANCA = "5d1f0a10-7e2b-4c3a-9a10-000000000002";
 export const MODELOS_DO_SISTEMA: readonly ModeloDoSistema[] = [
   {
     id: ID_MODELO_INTEGRACAO,
-    nome: "Integração em novo cargo",
+    nome: "Primeiros 90 dias no cargo",
     descricao:
-      "Plano para os primeiros meses de quem assumiu um cargo novo: entender " +
-      "as responsabilidades, conhecer as pessoas e os processos e entregar os " +
-      "primeiros resultados com acompanhamento próximo do gestor.",
-    tituloSugerido: "Integração no novo cargo",
+      "Plano para os três primeiros meses de quem chegou ao cargo: entender " +
+      "as responsabilidades, conhecer as pessoas, aprender as ferramentas do " +
+      "dia a dia e entregar os primeiros resultados com acompanhamento " +
+      "próximo do gestor.",
+    tituloSugerido: "Meus primeiros 90 dias no cargo",
     foco: "novo_no_cargo",
     publico: "Pessoas recém-promovidas, transferidas ou contratadas",
     duracaoMeses: 3,
@@ -124,16 +125,33 @@ export const MODELOS_DO_SISTEMA: readonly ModeloDoSistema[] = [
           },
         ],
       },
+      {
+        chave: "habilidades_tecnicas",
+        nome: "Habilidades técnicas",
+        pontos: [
+          {
+            titulo: "Aprender as ferramentas do dia a dia",
+            descricao:
+              "Usar com autonomia os sistemas e as ferramentas que o cargo " +
+              "pede.",
+            prazoMes: 3,
+            entregaveis: [
+              { titulo: "Treinamento nas ferramentas principais", peso: 50 },
+              { titulo: "Uso sem apoio por uma semana", peso: 50 },
+            ],
+          },
+        ],
+      },
     ],
   },
   {
     id: ID_MODELO_LIDERANCA,
-    nome: "Preparação para liderança",
+    nome: "Rumo à liderança",
     descricao:
-      "Plano para quem se prepara para liderar um time: desenvolver a " +
+      "Plano para quem está a caminho de liderar um time: desenvolver a " +
       "comunicação, a delegação e o acompanhamento de pessoas, com prática " +
       "real e conversas periódicas com o gestor.",
-    tituloSugerido: "Preparação para a liderança",
+    tituloSugerido: "Rumo à liderança",
     foco: "preparar_outro_cargo",
     publico: "Pessoas indicadas para a primeira posição de liderança",
     duracaoMeses: 6,

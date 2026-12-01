@@ -6,6 +6,7 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { StatusBadge } from "../../../components/StatusBadge";
 import { DropdownMenuItem } from "../../../ui/DropdownMenu";
+import { IconeAvancar } from "../../../ui/icones";
 import type { EstadoPdi } from "../../../api/pdiClient";
 import { iniciais, ROTULO_DO_ESTADO, VARIANTE_DO_ESTADO } from "./regrasDoPdi";
 import "./Pdi.css";
@@ -153,20 +154,34 @@ export function Dado({
 
 /**
  * P1-15 — item de menu com uma linha de descrição. O nome acessível é só o
- * título; a descrição vai por `aria-describedby`.
+ * título; a descrição vai por `aria-describedby`. T222 (revisão dos
+ * menus): `fluxo` põe a seta › no fim (o item abre um fluxo) e `perigo`
+ * pinta o item de vermelho (ação destrutiva).
  */
 export function ItemDoMenu({
   titulo,
   descricao,
+  fluxo = false,
+  perigo = false,
+  className,
   ...props
 }: Omit<ComponentProps<typeof DropdownMenuItem>, "children"> & {
   readonly titulo: string;
   readonly descricao: string;
+  readonly fluxo?: boolean;
+  readonly perigo?: boolean;
 }) {
   const id = useId();
+  const classes = [
+    perigo ? "desenvolvimento__menu-perigo" : "",
+    className ?? "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return (
     <DropdownMenuItem
       {...props}
+      {...(classes ? { className: classes } : {})}
       aria-labelledby={`${id}-t`}
       aria-describedby={`${id}-d`}
     >
@@ -176,8 +191,18 @@ export function ItemDoMenu({
           {descricao}
         </span>
       </span>
+      {fluxo ? (
+        <span className="pdi-menu-item__seta" aria-hidden="true">
+          <IconeAvancar tamanho={14} />
+        </span>
+      ) : null}
     </DropdownMenuItem>
   );
+}
+
+/** T222 — o rodapé de um menu (texto curto, depois de um separador). */
+export function RodapeDoMenu({ children }: { readonly children: ReactNode }) {
+  return <p className="desenvolvimento__menu-nota">{children}</p>;
 }
 
 /** Uma barra do esqueleto (largura e altura livres). */

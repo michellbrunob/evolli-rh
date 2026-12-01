@@ -53,6 +53,8 @@ import {
 import { diaCivilDeHoje } from "../../../../format/data";
 import { IconeDaCategoria } from "../../../desenvolvimento/pdi/EditorDoPlano";
 import "../../../desenvolvimento/pdi/Pdi.css";
+import { CartaoDa1a1 } from "./CartaoDa1a1";
+import type { HistoricoDe1a1 } from "../../../../api/reunioes1a1Client";
 
 type Falha = "sem-acesso" | "erro";
 
@@ -61,11 +63,14 @@ export function AbaDesenvolvimento({
   carregar = pdisDoColaborador,
   navegar = irPara,
   hoje = diaCivilDeHoje(),
+  carregar1a1,
 }: {
   readonly colaboradorId: string;
   readonly carregar?: (colaboradorId: string) => Promise<PdisDoColaborador>;
   readonly navegar?: (endereco: string) => void;
   readonly hoje?: string;
+  /** T222 — o histórico de 1:1 (os testes passam um falso). */
+  readonly carregar1a1?: (colaboradorId: string) => Promise<HistoricoDe1a1>;
 }) {
   const [dados, setDados] = useState<PdisDoColaborador | null>(null);
   const [falha, setFalha] = useState<Falha | null>(null);
@@ -115,6 +120,12 @@ export function AbaDesenvolvimento({
 
   return (
     <div className="pdi-aba-ficha">
+      {/* T222 — D3: a última 1:1 e a situação, com atalho ao histórico. */}
+      <CartaoDa1a1
+        colaboradorId={colaboradorId}
+        navegar={navegar}
+        {...(carregar1a1 ? { carregar: carregar1a1 } : {})}
+      />
       {dados.atual ? (
         <>
           <CartaoDoAtual pdi={dados.atual} hoje={hoje} navegar={navegar} />

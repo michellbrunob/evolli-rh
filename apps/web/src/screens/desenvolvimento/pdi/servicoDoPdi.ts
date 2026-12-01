@@ -5,6 +5,7 @@
 import * as pdi from "../../../api/pdiClient";
 import {
   arquivarPdi,
+  desarquivarPdi,
   duplicarPdi,
   excluirPdi,
 } from "../../../api/listaDePdisClient";
@@ -18,6 +19,7 @@ import {
   listarColaboradores,
 } from "../../../api/colaboradoresClient";
 import { consultarContratoDoColaborador } from "../../../api/edicaoColaboradorClient";
+import { pdfDoPdi } from "../../../api/pdfDesenvolvimentoClient";
 
 export interface PessoaDaLista {
   readonly id: string;
@@ -36,6 +38,8 @@ export interface ServicoDoPdi {
   readonly gravarPlano: typeof pdi.gravarPlano;
   readonly ativarPdi: typeof pdi.ativarPdi;
   readonly excluirPdi: (pdiId: string) => Promise<void>;
+  /** T222 — o PDF do PDI (sem a nota privada). */
+  readonly pdfDoPdi?: typeof pdfDoPdi;
   readonly agendaPrevia: typeof pdi.agendaPrevia;
   readonly pdisDoColaborador: typeof pdi.pdisDoColaborador;
   readonly listarModelosDePdi: () => Promise<pdi.ResumoDoModelo[]>;
@@ -48,6 +52,8 @@ export interface ServicoDoPdi {
   readonly concluirPdi: typeof pdi.concluirPdi;
   readonly cancelarPdi: typeof pdi.cancelarPdi;
   readonly arquivarPdi: (pdiId: string) => Promise<pdi.PdiDetalhe>;
+  /** Revisão T222: o arquivado volta ao estado anterior. */
+  readonly desarquivarPdi?: (pdiId: string) => Promise<pdi.PdiDetalhe>;
   readonly duplicarPdi: (
     pdiId: string,
     colaboradorId: string,
@@ -95,6 +101,7 @@ export const servicoDoPdiDoServidor: ServicoDoPdi = {
   cancelarPdi: pdi.cancelarPdi,
   // A API devolve o detalhe do PDI arquivado (apêndice B.5).
   arquivarPdi: (pdiId) => arquivarPdi(pdiId) as Promise<pdi.PdiDetalhe>,
+  desarquivarPdi: (pdiId) => desarquivarPdi(pdiId) as Promise<pdi.PdiDetalhe>,
   duplicarPdi,
   mudarEntregavel: pdi.mudarEntregavel,
   pedirAjuste: pdi.pedirAjuste,

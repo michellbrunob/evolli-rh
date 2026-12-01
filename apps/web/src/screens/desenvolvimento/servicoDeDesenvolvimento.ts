@@ -5,6 +5,7 @@
 import * as lista from "../../api/listaDePdisClient";
 import { enviarLembreteDoPdi, pausarPdi } from "../../api/pdiClient";
 import * as modelos from "../../api/modelosDePdiClient";
+import { pdfDosPdis } from "../../api/pdfDesenvolvimentoClient";
 import { listarColaboradores } from "../../api/colaboradoresClient";
 import { listarDepartamentos } from "../../api/organizacaoClient";
 
@@ -17,6 +18,9 @@ export interface ServicoDeDesenvolvimento {
   readonly listarPdis: typeof lista.listarPdis;
   readonly duplicarPdi: typeof lista.duplicarPdi;
   readonly arquivarPdi: typeof lista.arquivarPdi;
+  /** Revisão T222 — desarquivar e retomar pelo ⋯ da linha. */
+  readonly desarquivarPdi?: typeof lista.desarquivarPdi;
+  readonly retomarPdi?: typeof lista.retomarPdiDaLista;
   /** Pausar em massa pela barra da seleção (motivo único para todos). */
   readonly pausarPdi: (
     pdiId: string,
@@ -39,14 +43,19 @@ export interface ServicoDeDesenvolvimento {
   readonly buscarAtivos: (busca: string) => Promise<readonly OpcaoSimples[]>;
   /** T221 — R-10: lembrete por e-mail (sem ele, o cliente real). */
   readonly enviarLembrete?: typeof enviarLembreteDoPdi;
+  /** T222 — PDF dos PDIs (sem ele, o cliente real). */
+  readonly pdfDosPdis?: typeof pdfDosPdis;
 }
 
 export const servicoDeDesenvolvimentoDoServidor: ServicoDeDesenvolvimento = {
   listarPdis: lista.listarPdis,
   duplicarPdi: lista.duplicarPdi,
   arquivarPdi: lista.arquivarPdi,
+  desarquivarPdi: lista.desarquivarPdi,
+  retomarPdi: lista.retomarPdiDaLista,
   pausarPdi: (pdiId, entrada) => pausarPdi(pdiId, entrada),
   enviarLembrete: enviarLembreteDoPdi,
+  pdfDosPdis,
   excluirPdi: lista.excluirPdi,
   exportarPdis: lista.exportarPdis,
   cancelarPdi: lista.cancelarPdiDaLista,

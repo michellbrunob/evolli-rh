@@ -585,6 +585,7 @@ enum AuditAction {
   desenvolvimento_pdi_concluido         @map("desenvolvimento.pdi.concluido")
   desenvolvimento_pdi_cancelado         @map("desenvolvimento.pdi.cancelado")
   desenvolvimento_pdi_arquivado         @map("desenvolvimento.pdi.arquivado")
+  desenvolvimento_pdi_desarquivado      @map("desenvolvimento.pdi.desarquivado")
   desenvolvimento_pdi_excluido          @map("desenvolvimento.pdi.excluido")
   desenvolvimento_pdi_duplicado         @map("desenvolvimento.pdi.duplicado")
   // T221 — lembrete manual do PDI por e-mail (só o id do PDI).
@@ -599,6 +600,13 @@ enum AuditAction {
   desenvolvimento_modelo_criado         @map("desenvolvimento.modelo.criado")
   desenvolvimento_modelo_alterado       @map("desenvolvimento.modelo.alterado")
   desenvolvimento_modelo_excluido       @map("desenvolvimento.modelo.excluido")
+  // T222 — Reuniões 1:1: só o id da 1:1 (ou do lembrete).
+  desenvolvimento_reuniao_registrada          @map("desenvolvimento.reuniao.registrada")
+  desenvolvimento_reuniao_alterada            @map("desenvolvimento.reuniao.alterada")
+  desenvolvimento_reuniao_nota_alterada       @map("desenvolvimento.reuniao.nota_alterada")
+  desenvolvimento_reuniao_excluida            @map("desenvolvimento.reuniao.excluida")
+  desenvolvimento_reuniao_entregavel_alterado @map("desenvolvimento.reuniao.entregavel_alterado")
+  desenvolvimento_reuniao_lembrete_criado     @map("desenvolvimento.reuniao.lembrete_criado")
 
   // T219 — aba Comentários da ficha: criar, editar e excluir (lógico). Só o
   // id do comentário; nunca o conteúdo.
@@ -1023,6 +1031,9 @@ model Empresa {
   // T218 — Desenvolvimento (PDI) e os modelos da empresa.
   pdis                         Pdi[]
   modelosPdi                   PdiModelo[]
+  /// T222 — Reuniões 1:1 e lembretes aos gestores.
+  reunioes1a1                  Reuniao1a1[]
+  lembretes1a1                 Lembrete1a1[]
   // T219 — comentários da ficha do colaborador.
   comentariosColaborador       ColaboradorComentario[]
 
@@ -1398,6 +1409,9 @@ model Colaborador {
   /// T218 — PDIs da pessoa e os que ela conduz como gestora responsável.
   pdis                       Pdi[]                       @relation("PdiDoColaborador")
   pdisComoGestor             Pdi[]                       @relation("GestorDoPdi")
+  /// T222 — 1:1 da pessoa e as que ela conduziu como gestora.
+  reunioes1a1                Reuniao1a1[]                @relation("Reuniao1a1DoColaborador")
+  reunioes1a1ComoGestor      Reuniao1a1[]                @relation("Reuniao1a1DoGestor")
   /// T219 — comentários do RH e do DP na ficha.
   comentarios                ColaboradorComentario[]
 
@@ -4596,4 +4610,101 @@ model ConfiguracaoEmail {
   atualizadoEm       DateTime  @updatedAt @map("atualizado_em")
 
   @@map("configuracao_email")
+}
+
+/// T222 — Reunião 1:1: o registro de uma conversa que já aconteceu entre o
+/// gestor e o colaborador (D1: sem agenda). `gestor_id` nulo = o RH conduziu
+/// (pessoa sem gestor no cadastro). A nota privada só sai para o gestor da
+/// 1:1, o RH e o master — nunca para e-mail, exportação ou Portal.
+model Reuniao1a1 {
+  id               String    @id @default(uuid())
+  empresaId        String    @map("empresa_id")
+  colaboradorId    String    @map("colaborador_id")
+  gestorId         String?   @map("gestor_id")
+  data             DateTime  @db.Date
+  horario          String?   @db.VarChar(5)
+  /// HTML limpo por lista branca (T219, com listas).
+  comentarios      String?
+  notaPrivada      String?   @map("nota_privada")
+  notaAtualizadaEm DateTime? @map("nota_atualizada_em")
+  registradaPorId  String    @map("registrada_por_id")
+  criadoEm         DateTime  @default(now()) @map("criado_em")
+  atualizadoEm     DateTime  @updatedAt @map("atualizado_em")
+
+  empresa     Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  colaborador Colaborador            @relation("Reuniao1a1DoColaborador", fields: [colaboradorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  gestor      Colaborador?           @relation("Reuniao1a1DoGestor", fields: [gestorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  entregaveis Reuniao1a1Entregavel[]
+
+  @@unique([id, empresaId])
+  @@index([empresaId, colaboradorId, data])
+  @@index([gestorId])
+  @@map("reuniao_1a1")
+}
+
+/// T222 — entregável combinado na 1:1 (R-15). Fica aberto até ser concluído;
+/// os abertos com "levar para a próxima" aparecem na 1:1 seguinte (R-17).
+model Reuniao1a1Entregavel {
+  id             String    @id @default(uuid())
+  reuniaoId      String    @map("reuniao_id")
+  empresaId      String    @map("empresa_id")
+  titulo         String    @db.VarChar(200)
+  /// colaborador | gestor
+  responsavel    String    @db.VarChar(20)
+  prazo          DateTime? @db.Date
+  levarProxima   Boolean   @default(true) @map("levar_proxima")
+  ordem          Int
+  concluidoEm    DateTime? @map("concluido_em")
+  concluidoPorId String?   @map("concluido_por_id")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  reuniao     Reuniao1a1             @relation(fields: [reuniaoId, empresaId], references: [id, empresaId], onDelete: Cascade, onUpdate: Cascade)
+  comentarios Reuniao1a1Comentario[]
+
+  @@unique([id, reuniaoId])
+  @@index([reuniaoId])
+  @@index([empresaId])
+  @@map("reuniao_1a1_entregavel")
+}
+
+/// T222 — comentário do entregável (imutável; sai junto com o entregável).
+model Reuniao1a1Comentario {
+  id           String   @id @default(uuid())
+  reuniaoId    String   @map("reuniao_id")
+  empresaId    String   @map("empresa_id")
+  entregavelId String   @map("entregavel_id")
+  autorId      String   @map("autor_id")
+  texto        String   @db.VarChar(2000)
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  entregavel Reuniao1a1Entregavel @relation(fields: [entregavelId, reuniaoId], references: [id, reuniaoId], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([entregavelId])
+  @@map("reuniao_1a1_comentario")
+}
+
+/// T222 — lembrete aos gestores (R-28..R-31): enviado agora ou agendado;
+/// com `reenviar`, sai de novo no fim do prazo para quem ainda não está em
+/// dia. `situacao`: agendado | enviado | concluido | cancelado.
+model Lembrete1a1 {
+  id           String    @id @default(uuid())
+  empresaId    String    @map("empresa_id")
+  gestorIds    String[]  @map("gestor_ids")
+  /// Revisão T222 (item 11): o lembrete de uma pessoa só (vazio = o time).
+  colaboradorIds String[] @default([]) @map("colaborador_ids")
+  prazoSemanas Int       @map("prazo_semanas")
+  reenviar     Boolean   @default(true)
+  enviarEm     DateTime  @map("enviar_em")
+  situacao     String    @default("agendado") @db.VarChar(20)
+  enviadoEm    DateTime? @map("enviado_em")
+  reenviadoEm  DateTime? @map("reenviado_em")
+  criadoPorId  String    @map("criado_por_id")
+  criadoEm     DateTime  @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([situacao, enviarEm])
+  @@index([empresaId])
+  @@map("lembrete_1a1")
 }

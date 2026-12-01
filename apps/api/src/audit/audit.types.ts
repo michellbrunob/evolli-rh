@@ -136,6 +136,8 @@ export const AUDIT_ACTIONS = [
   "desenvolvimento_pdi_concluido",
   "desenvolvimento_pdi_cancelado",
   "desenvolvimento_pdi_arquivado",
+  // Revisão T222: o arquivado volta ao estado anterior. Só o id do PDI.
+  "desenvolvimento_pdi_desarquivado",
   "desenvolvimento_pdi_excluido",
   "desenvolvimento_pdi_duplicado",
   // T221 — lembrete manual do PDI por e-mail. Só o id do PDI.
@@ -150,6 +152,14 @@ export const AUDIT_ACTIONS = [
   "desenvolvimento_modelo_criado",
   "desenvolvimento_modelo_alterado",
   "desenvolvimento_modelo_excluido",
+  // T222 — Reuniões 1:1: o `resourceId` é o id da 1:1 (ou do LEMBRETE).
+  // Nunca comentários, nota privada, entregáveis ou pessoas.
+  "desenvolvimento_reuniao_registrada",
+  "desenvolvimento_reuniao_alterada",
+  "desenvolvimento_reuniao_nota_alterada",
+  "desenvolvimento_reuniao_excluida",
+  "desenvolvimento_reuniao_entregavel_alterado",
+  "desenvolvimento_reuniao_lembrete_criado",
   // T219 — Comentários da ficha: o `resourceId` é o id do COMENTÁRIO.
   // Nunca o conteúdo.
   "pessoas_comentario_criado",
@@ -456,6 +466,9 @@ export type AuditResource =
   | "pdi"
   | "modelo_pdi"
   | "anexo_pdi"
+  // T222 — Reuniões 1:1 e o lembrete aos gestores.
+  | "reuniao_1a1"
+  | "lembrete_1a1"
   // T219 — comentário da ficha do colaborador: o `resourceId` é o id do
   // COMENTÁRIO (ou do COLABORADOR nas negações). Nunca o conteúdo.
   | "comentario_colaborador"

@@ -16,7 +16,10 @@ export const LIMITE_HTML_COMENTARIO = 20000;
 const LIMITE_ENTRADA = 200_000;
 const LIMITE_HREF = 2000;
 
-type Tag = "p" | "br" | "strong" | "em" | "u" | "a";
+type Tag = "p" | "br" | "strong" | "em" | "u" | "a" | "ul" | "ol" | "li";
+
+/** T222 — listas, só quando o chamador pede (texto rico da 1:1). */
+const LISTAS: Readonly<Record<string, Tag>> = { ul: "ul", ol: "ol", li: "li" };
 
 const CANONICA: Readonly<Record<string, Tag>> = {
   p: "p",
@@ -98,7 +101,10 @@ const PONTA_VAZIA = "(?:\\s|<br>|<p>(?:\\s|<br>|\u00a0)*</p>)+";
 const INICIO_VAZIO = new RegExp(`^${PONTA_VAZIA}`);
 const FIM_VAZIO = new RegExp(`${PONTA_VAZIA}$`);
 
-export function limparHtmlDoComentario(entrada: string): string {
+export function limparHtmlDoComentario(
+  entrada: string,
+  opcoes: { listas?: boolean } = {},
+): string {
   const saida: string[] = [];
   const pilha: Tag[] = [];
   const fecharAte = (alvo: Tag) => {
@@ -134,7 +140,8 @@ export function limparHtmlDoComentario(entrada: string): string {
           }
           continue;
         }
-        const tag = CANONICA[nome];
+        const tag =
+          CANONICA[nome] ?? (opcoes.listas ? LISTAS[nome] : undefined);
         if (!tag) continue;
         if (fechamento) {
           if (tag !== "br" && pilha.includes(tag)) fecharAte(tag);
@@ -145,6 +152,10 @@ export function limparHtmlDoComentario(entrada: string): string {
           continue;
         }
         if (tag === "p" && pilha.includes("p")) fecharAte("p");
+        // Item novo fecha o anterior; lista não fica dentro de parágrafo.
+        if (tag === "li" && pilha.includes("li")) fecharAte("li");
+        if ((tag === "ul" || tag === "ol") && pilha.includes("p"))
+          fecharAte("p");
         if (tag === "a") {
           // Link dentro de link não existe; sem endereço válido, só o texto.
           if (pilha.includes("a")) continue;

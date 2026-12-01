@@ -93,4 +93,32 @@ describe("rotas do módulo Desenvolvimento", () => {
   ])("não é rota do módulo: %s", (fragmento) => {
     expect(rotaDeDesenvolvimentoDoFragmento(fragmento)).toBeNull();
   });
+
+  // T222 — Reuniões 1:1.
+  it.each([
+    ["#/desenvolvimento/1a1", { tela: "reunioes" }],
+    ["#/desenvolvimento/1a1/nova", { tela: "novaReuniao" }],
+    [
+      `#/desenvolvimento/1a1/nova?colaborador=${ID}`,
+      { tela: "novaReuniao", colaboradorId: ID },
+    ],
+    ["#/desenvolvimento/1a1/lembrete", { tela: "lembrete1a1" }],
+    [`#/desenvolvimento/1a1/${ID}`, { tela: "reuniao", id: ID }],
+    [
+      `#/desenvolvimento/1a1/pessoas/${ID}`,
+      { tela: "historico1a1", colaboradorId: ID },
+    ],
+  ] as const)("1:1 — %s", (fragmento, rota) => {
+    expect(rotaDeDesenvolvimentoDoFragmento(fragmento)).toEqual(rota);
+    expect(fragmentoDaRotaDeDesenvolvimento(rota)).toBe(fragmento);
+  });
+
+  it("1:1 — caminhos que não existem", () => {
+    expect(
+      rotaDeDesenvolvimentoDoFragmento("#/desenvolvimento/1a1/pessoas"),
+    ).toBeNull();
+    expect(
+      rotaDeDesenvolvimentoDoFragmento(`#/desenvolvimento/1a1/${ID}/x/y`),
+    ).toBeNull();
+  });
 });

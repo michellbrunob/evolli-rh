@@ -33,6 +33,7 @@ import {
 import { ARMAZENAMENTO_DE_DOCUMENTOS } from "../pessoas/documentos-colaborador/armazenamento-de-documentos";
 import type { ArmazenamentoDeObjetos } from "../pessoas/foto-colaborador/armazenamento-de-objetos";
 import { PdiAcessoService, type AcessoAoPdi } from "./pdi-acesso.service";
+import { nomeDoArquivo, pdfDosPdis } from "./pdf-desenvolvimento";
 import {
   acoesDoAtor,
   detalharPdi,
@@ -324,6 +325,54 @@ export class PdiService {
     });
   }
 
+  /**
+   * T222 — o PDF de um ou mais PDIs (um por página). Cada id passa pelo
+   * mesmo alcance da página (o gestor, só o time; fora dele, 404). Nunca a
+   * nota privada.
+   */
+  async pdf(
+    ids: readonly string[],
+    ctx: PessoasAuditContext,
+  ): Promise<{ nome: string; bytes: Uint8Array }> {
+    const acesso = await this.acessos.acesso(ctx);
+    const detalhes: PdiDetalhe[] = [];
+    for (const id of [...new Set(ids)])
+      detalhes.push(await this.detalhe(id, ctx));
+    const empresa = await this.prisma.empresa.findUnique({
+      where: { id: acesso.empresaId },
+      select: { nome: true },
+    });
+    const bytes = pdfDosPdis(
+      empresa?.nome ?? "Evolli",
+      detalhes.map((d) => ({
+        titulo: d.titulo,
+        estado: d.estado,
+        colaborador: d.colaborador,
+        gestorResponsavel: d.gestorResponsavel,
+        inicio: d.inicio,
+        fim: d.fim,
+        progresso: d.progresso,
+        descricao: d.descricao,
+        categorias: d.categorias,
+        // Só o que pode sair: sem a nota privada.
+        conversas: d.conversas.map((c) => ({
+          numero: c.numero,
+          situacao: c.situacao,
+          data: c.data,
+          andamento: c.andamento,
+          texto: c.texto,
+        })),
+      })),
+    );
+    const unico = detalhes.length === 1 ? detalhes[0]! : null;
+    return {
+      nome: unico
+        ? nomeDoArquivo(`pdi ${unico.colaborador.nome}`)
+        : "pdis-selecionados.pdf",
+      bytes,
+    };
+  }
+
   async detalhe(id: string, ctx: PessoasAuditContext): Promise<PdiDetalhe> {
     const acesso = await this.acessos.acesso(ctx);
     const pdi = await this.pdiVisivel(this.prisma, id, acesso, ctx);
@@ -339,7 +388,8 @@ export class PdiService {
     if (!acaoPermitida(pdi.estado, pdi.arquivadoEm !== null, acao)) {
       throw new ConflitoDoPdiException("pdi_estado_nao_permite");
     }
-    if (acao === "arquivar" || acao === "excluir") return;
+    if (acao === "arquivar" || acao === "desarquivar" || acao === "excluir")
+      return;
     if (!(await this.colaboradorAtivo(db, pdi.colaboradorId, pdi.empresaId))) {
       throw new ConflitoDoPdiException("pdi_somente_leitura");
     }
@@ -1627,6 +1677,36 @@ export class PdiService {
     return this.detalhe(id, ctx);
   }
 
+  /**
+   * Revisão T222 (menus, item 1) — desarquivar: o PDI volta ao estado em que
+   * estava (concluído ou cancelado), com o evento e a trilha.
+   */
+  async desarquivar(id: string, ctx: PessoasAuditContext): Promise<PdiDetalhe> {
+    const acesso = await this.acessos.acesso(ctx);
+    await this.prisma.$transaction(async (tx) => {
+      const pdi = await this.pdiVisivel(tx, id, acesso, ctx, true);
+      await this.garantirAcao(tx, pdi, "desarquivar");
+      await tx.pdi.update({
+        where: { id: pdi.id },
+        data: { arquivadoEm: null, arquivadoPorId: null },
+      });
+      await this.registrarEvento(
+        tx,
+        pdi,
+        { tipo: "desarquivado", grupo: "pdi", para: pdi.estado },
+        ctx.actor.id,
+      );
+      await this.auditar(
+        tx,
+        ctx,
+        "desenvolvimento_pdi_desarquivado",
+        pdi.id,
+        pdi.empresaId,
+      );
+    });
+    return this.detalhe(id, ctx);
+  }
+
   /** D5 — só o rascunho é excluído (o resto cancela ou arquiva). */
   async excluir(id: string, ctx: PessoasAuditContext): Promise<void> {
     const acesso = await this.acessos.acesso(ctx);
@@ -2343,6 +2423,7 @@ export class PdiService {
         linha: l,
         resumo: resumirPdi(l as never, hoje),
         departamento: lotacoes.get(l.colaboradorId)?.departamento ?? null,
+        unidade: lotacoes.get(l.colaboradorId)?.unidade ?? null,
         cargo: cargos.get(l.colaboradorId) ?? null,
       })),
     };

@@ -3680,12 +3680,19 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         o [documento de decisão](../docs/decisions/t220-importacao-modelo-colaboradores.md).
 
 118.  **T221 - E-mail do sistema**
-      - **Estado:** em andamento na branch `codex/t221-email`, a partir do squash da T219 em
-        `main` (`0930126`, PR #211). Sem PR.
+      - **Estado:** **integrada** em `main` pela PR #212 (squash `4704c7c`, 01/12/2026).
       - **Objetivo:** enviar e-mail transacional por SMTP (senha só em variável de ambiente) e
         ligar as funcionalidades que hoje dependem de e-mail, conforme o
         [documento de decisão](../docs/decisions/t221-email-sistema.md).
       - **Fora de escopo:** marketing, campanhas e caixa de entrada.
+
+119.  **T222 - Reuniões 1:1**
+      - **Estado:** em andamento na branch `codex/t222-reunioes`, a partir do squash da T221 em
+        `main` (`4704c7c`, PR #212).
+      - **Objetivo:** registrar reuniões 1:1 no módulo Desenvolvimento, com lista e indicadores,
+        histórico por pessoa, entregáveis e lembrete aos gestores, conforme o
+        [documento de decisão](../docs/decisions/t222-reunioes-1a1.md).
+      - **Fora de escopo:** agendamento, recorrência, calendário, PDF da 1:1 e vínculo com o PDI.
 
 ## Regra obrigatória para as próximas tarefas
 

@@ -231,6 +231,16 @@ describe("T218 — projeção do PDI", () => {
     );
   });
 
+  it("sem pontos: alerta só em andamento, nunca no rascunho (T222)", () => {
+    expect(resumirPdi(pdiBase({ pontos: [] }), HOJE).alertas.semPontos).toBe(
+      true,
+    );
+    expect(
+      resumirPdi(pdiBase({ estado: "rascunho", pontos: [] }), HOJE).alertas
+        .semPontos,
+    ).toBe(false);
+  });
+
   it("agenda numerada pela data; próxima conversa e atraso", () => {
     const agenda = agendaDasConversas(pdiBase().conversas, "2027-01-10");
     expect(agenda.map((c) => [c.id, c.numero, c.situacao])).toEqual([

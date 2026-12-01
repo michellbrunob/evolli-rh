@@ -28,6 +28,16 @@ import type { RotaDeDesenvolvimento } from "./rotasDeDesenvolvimento";
 import { AssistenteDoPdi } from "./pdi/AssistenteDoPdi";
 import { PaginaDoPdi } from "./pdi/PaginaDoPdi";
 import { enderecoDaFicha } from "./pdi/enderecosDoPdi";
+import { ListaDe1a1 } from "./reunioes/ListaDe1a1";
+import { AssistenteDa1a1 } from "./reunioes/AssistenteDa1a1";
+import { EscolhaDaPessoa1a1 } from "./reunioes/EscolhaDaPessoa1a1";
+import { PaginaDa1a1 } from "./reunioes/PaginaDa1a1";
+import { HistoricoDa1a1 } from "./reunioes/HistoricoDa1a1";
+import { LembreteAosGestores } from "./reunioes/LembreteAosGestores";
+import {
+  servicoDas1a1DoServidor,
+  type ServicoDas1a1,
+} from "./reunioes/servicoDas1a1";
 import "./Desenvolvimento.css";
 
 export { DESENVOLVIMENTO_TITULO_ID };
@@ -39,12 +49,15 @@ export interface OpcoesDaNavegacaoDeDesenvolvimento {
 
 export function DesenvolvimentoModulo({
   servico,
+  servicoDas1a1 = servicoDas1a1DoServidor,
   rota,
   podeEditar,
   semEmpresa = false,
   onNavegar,
 }: {
   readonly servico: ServicoDeDesenvolvimento;
+  /** T222 — as chamadas das Reuniões 1:1 (os testes passam um falso). */
+  readonly servicoDas1a1?: ServicoDas1a1;
   readonly rota: RotaDeDesenvolvimento;
   /** RH e DP criam e editam modelos (o servidor decide cada pedido). */
   readonly podeEditar: boolean;
@@ -90,6 +103,7 @@ export function DesenvolvimentoModulo({
       <LimiteDeFalha key={chave} onVoltar={() => onNavegar({ tela: "lista" })}>
         <Tela
           servico={servico}
+          servicoDas1a1={servicoDas1a1}
           rota={rota}
           podeEditar={podeEditar}
           onNavegar={onNavegar}
@@ -126,6 +140,10 @@ export function niveisDaTrilha(
     rotulo: "Modelos",
     onSelecionar: () => onNavegar({ tela: "modelos", origem: "sistema" }),
   };
+  const reunioes: NivelDaTrilha = {
+    rotulo: "Reuniões 1:1",
+    onSelecionar: () => onNavegar({ tela: "reunioes" }),
+  };
   switch (rota.tela) {
     case "lista":
       return null;
@@ -144,17 +162,29 @@ export function niveisDaTrilha(
       return [{ rotulo: "Novo PDI" }];
     case "pdi":
       return [{ rotulo: "PDI" }];
+    case "reunioes":
+      return [{ rotulo: "Reuniões 1:1" }];
+    case "novaReuniao":
+      return [reunioes, { rotulo: "Registrar 1:1" }];
+    case "lembrete1a1":
+      return [reunioes, { rotulo: "Lembrar gestores" }];
+    case "historico1a1":
+      return [reunioes, { rotulo: "Histórico" }];
+    case "reuniao":
+      return [reunioes, { rotulo: "1:1" }];
   }
 }
 
 function Tela({
   servico,
+  servicoDas1a1,
   rota,
   podeEditar,
   onNavegar,
   onCriarOutroPdi,
 }: {
   readonly servico: ServicoDeDesenvolvimento;
+  readonly servicoDas1a1: ServicoDas1a1;
   readonly rota: RotaDeDesenvolvimento;
   readonly podeEditar: boolean;
   readonly onNavegar: (
@@ -251,6 +281,7 @@ function Tela({
           key={rota.id}
           tituloId={DESENVOLVIMENTO_TITULO_ID}
           pdiId={rota.id}
+          {...(rota.abrir ? { janelaInicial: rota.abrir } : {})}
           onVoltar={() => onNavegar({ tela: "lista" })}
           onAbrirPdi={(id) => onNavegar({ tela: "pdi", id })}
           onAbrirRascunho={(id) => onNavegar({ tela: "rascunho", id })}
@@ -261,6 +292,75 @@ function Tela({
           onAbrirFicha={(colaboradorId) => {
             window.location.hash = enderecoDaFicha(colaboradorId);
           }}
+        />
+      );
+    // T222 — Reuniões 1:1.
+    case "reunioes":
+      return <ListaDe1a1 servico={servicoDas1a1} onNavegar={onNavegar} />;
+    case "novaReuniao":
+      // Revisão T222 (item 10): sem pessoa, primeiro a escolha de quem.
+      return rota.colaboradorId ? (
+        <AssistenteDa1a1
+          key={rota.colaboradorId}
+          servico={servicoDas1a1}
+          tituloId={DESENVOLVIMENTO_TITULO_ID}
+          colaboradorId={rota.colaboradorId}
+          onVoltar={voltar}
+          onAbrir={(id) =>
+            onNavegar({ tela: "reuniao", id }, { substituir: true })
+          }
+          onTrocarPessoa={() => onNavegar({ tela: "novaReuniao" })}
+        />
+      ) : (
+        <EscolhaDaPessoa1a1
+          servico={servicoDas1a1}
+          tituloId={DESENVOLVIMENTO_TITULO_ID}
+          onVoltar={voltar}
+          onRegistrar={(colaboradorId) =>
+            onNavegar({ tela: "novaReuniao", colaboradorId })
+          }
+        />
+      );
+    case "lembrete1a1":
+      return (
+        <LembreteAosGestores
+          servico={servicoDas1a1}
+          tituloId={DESENVOLVIMENTO_TITULO_ID}
+          onVoltar={voltar}
+          onConcluir={() => onNavegar({ tela: "reunioes" })}
+        />
+      );
+    case "historico1a1":
+      return (
+        <HistoricoDa1a1
+          servico={servicoDas1a1}
+          tituloId={DESENVOLVIMENTO_TITULO_ID}
+          colaboradorId={rota.colaboradorId}
+          onAbrir={(id) => onNavegar({ tela: "reuniao", id })}
+          onRegistrar={(colaboradorId) =>
+            onNavegar({ tela: "novaReuniao", colaboradorId })
+          }
+          onAbrirFicha={(colaboradorId) => {
+            window.location.hash = enderecoDaFicha(colaboradorId);
+          }}
+        />
+      );
+    case "reuniao":
+      return (
+        <PaginaDa1a1
+          servico={servicoDas1a1}
+          tituloId={DESENVOLVIMENTO_TITULO_ID}
+          reuniaoId={rota.id}
+          onAbrir={(id) => onNavegar({ tela: "reuniao", id })}
+          onHistorico={(colaboradorId) =>
+            onNavegar({ tela: "historico1a1", colaboradorId })
+          }
+          onExcluida={(colaboradorId) =>
+            onNavegar(
+              { tela: "historico1a1", colaboradorId },
+              { substituir: true },
+            )
+          }
         />
       );
   }

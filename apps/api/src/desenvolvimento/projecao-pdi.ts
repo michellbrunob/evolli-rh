@@ -463,7 +463,9 @@ export function resumirPdi(pdi: PdiParaResumo, hoje: Dia): ResumoDoPdi {
           (c) => c.situacao === "sem_registro" && c.data < limiteSemRegistro,
         ),
       prazoVencido: ativo && fim !== null && fim < hoje,
-      semPontos: pdi.pontos.length === 0,
+      // Revisão T222 (item 3): "sem pontos" é alerta só do PDI em andamento
+      // (o rascunho ainda está sendo montado).
+      semPontos: ativo && pdi.pontos.length === 0,
     },
     resultado: resultadoFinal(pdi),
     terminoEm: ISO(pdi.concluidoEm ?? pdi.canceladoEm),
@@ -502,6 +504,7 @@ const ACOES_DE_EDICAO: readonly AcaoPdi[] = [
   "concluir",
   "cancelar",
   "arquivar",
+  "desarquivar",
   "excluir",
   "editar_dados",
   "editar_plano",
@@ -521,7 +524,13 @@ export function acoesDoAtor(
   somenteLeitura: boolean,
 ): AcaoPdi[] {
   return acoesPermitidas(estado, arquivado).filter((a) => {
-    if (somenteLeitura && a !== "arquivar" && a !== "excluir") return false;
+    if (
+      somenteLeitura &&
+      a !== "arquivar" &&
+      a !== "desarquivar" &&
+      a !== "excluir"
+    )
+      return false;
     if (ACOES_DE_EDICAO.includes(a)) return permissoes.editar;
     if (ACOES_DE_CONDUCAO.includes(a)) return permissoes.conduzir;
     return false;

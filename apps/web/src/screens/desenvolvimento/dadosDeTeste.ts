@@ -161,6 +161,10 @@ export function lista(
         { id: "dep-1", nome: "Financeiro", total: 2 },
         { id: "nenhum", nome: "Sem departamento", total: 1 },
       ],
+      unidades: [
+        { id: "uni-1", nome: "Matriz Teste", total: 2 },
+        { id: "nenhum", nome: "Sem unidade", total: 1 },
+      ],
       cargos: [
         { id: "car-1", nome: "Analista Teste", total: 2 },
         { id: "nenhum", nome: "Sem cargo", total: 1 },
@@ -274,6 +278,10 @@ export function servicoFalso(
 ): ServicoDeDesenvolvimento {
   return {
     listarPdis: vi.fn(async () => lista()),
+    pdfDosPdis: vi.fn(async () => ({
+      blob: new Blob(["%PDF-1.4"]),
+      nome: "pdis-selecionados.pdf",
+    })),
     duplicarPdi: vi.fn(async () => ({ id: "pdi-novo" })),
     arquivarPdi: vi.fn(async () => ({})),
     pausarPdi: vi.fn(async () => ({})),

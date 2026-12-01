@@ -36,6 +36,8 @@ import {
   Devices,
   Edit2,
   TextBold,
+  TextalignJustifyleft,
+  Task,
   TextItalic,
   TextUnderline,
   Element3,
@@ -88,6 +90,7 @@ import {
   CalendarAdd,
   Call,
   Forbidden2,
+  CloseCircle,
   Setting4,
   Status,
   UserRemove,
@@ -220,6 +223,8 @@ export const IconeRegistrarAusencia = decorativo(CalendarAdd, "Bulk");
 export const IconeStatus = decorativo(Status, "Bulk");
 export const IconeDesligar = decorativo(UserRemove, "Bulk");
 export const IconeDesativar = decorativo(Forbidden2, "Bulk");
+/** T222 — cancelar (PDI): o círculo com X. */
+export const IconeCancelar = decorativo(CloseCircle, "Bulk");
 export const IconeBanco = decorativo(Bank, "Bulk");
 export const IconeCamposExtras = decorativo(Setting4, "Bulk");
 /** T215 — os tipos de ausência (histórico, próxima ausência e registro). */
@@ -277,6 +282,9 @@ export const IconeLink = decorativo(Link1, "Linear");
 export const IconeNegrito = decorativo(TextBold, "Linear");
 export const IconeItalico = decorativo(TextItalic, "Linear");
 export const IconeSublinhado = decorativo(TextUnderline, "Linear");
+/** T222 — listas no texto rico da 1:1 (marcadores e numerada). */
+export const IconeListaMarcadores = decorativo(TextalignJustifyleft, "Linear");
+export const IconeListaNumerada = decorativo(Task, "Linear");
 /** T216 — confirmar uma edição na própria linha. */
 export const IconeVisto = decorativo(TickSquare, "Linear");
 export const IconeMais = decorativo(Add, "Linear");

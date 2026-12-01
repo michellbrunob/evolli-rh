@@ -252,6 +252,13 @@ export type CampoPublico =
   // T219 — o conteúdo do comentário da ficha.
   | "conteudo"
   | "data"
+  // T222 — Reuniões 1:1 e o lembrete aos gestores.
+  | "gestorId"
+  | "gestorIds"
+  | "enviarEm"
+  | "entregaveis"
+  | "concluirEntregaveis"
+  | "prazo"
   | CaminhoDoPlano;
 
 /**

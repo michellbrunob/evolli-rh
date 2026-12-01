@@ -1,6 +1,8 @@
 import { Transform, Type } from "class-transformer";
 import {
   Allow,
+  ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
@@ -343,6 +345,16 @@ const lista = ({ value }: { value: unknown }) =>
         .filter(Boolean)
     : value;
 
+/** T222 — PDF dos selecionados: até 50 ids, separados por vírgula. */
+export class PdfDosPdisQueryDto {
+  @Transform(lista)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @IsUUID("all", { each: true })
+  ids!: string[];
+}
+
 export class ListarPdisQueryDto {
   @IsOptional()
   @IsString()
@@ -366,7 +378,7 @@ export class ListarPdisQueryDto {
   @IsOptional()
   @Transform(lista)
   @IsArray()
-  @IsUUID("all", { each: true })
+  @Matches(ID_OU_NENHUM, { each: true })
   gestorId?: string[];
 
   @IsOptional()
@@ -379,6 +391,13 @@ export class ListarPdisQueryDto {
   @IsArray()
   @Matches(ID_OU_NENHUM, { each: true })
   departamentoId?: string[];
+
+  /** Revisão T222: unidade da lotação vigente (ids ou "nenhum"). */
+  @IsOptional()
+  @Transform(lista)
+  @IsArray()
+  @Matches(ID_OU_NENHUM, { each: true })
+  unidadeId?: string[];
 
   /** Cargo atual da pessoa: um ou mais ids (ou "nenhum"). */
   @IsOptional()

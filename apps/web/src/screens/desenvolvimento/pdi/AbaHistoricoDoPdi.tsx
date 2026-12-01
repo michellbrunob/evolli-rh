@@ -58,6 +58,7 @@ const VERBO: Readonly<Record<string, string>> = {
   pdi_duplicado: "duplicou o PDI",
   estado_alterado: "mudou o estado do PDI",
   arquivado: "arquivou o PDI",
+  desarquivado: "desarquivou o PDI",
   dados_alterados: "alterou os dados do PDI",
   gestor_trocado: "trocou o gestor responsável",
   periodo_alterado: "alterou o período",

@@ -96,6 +96,21 @@ export function JanelaDeConfirmacao({
   );
 }
 
+export type TipoDaPausa = "afastamento" | "licenca" | "outro";
+
+const TIPOS_DA_PAUSA: readonly { valor: TipoDaPausa; rotulo: string }[] = [
+  { valor: "afastamento", rotulo: "Afastamento" },
+  { valor: "licenca", rotulo: "Licença" },
+  { valor: "outro", rotulo: "Outro motivo" },
+];
+
+/** O texto gravado: o motivo escolhido e, se houver, a observação. */
+export function textoDoMotivoDaPausa(tipo: TipoDaPausa, obs: string): string {
+  const rotulo = TIPOS_DA_PAUSA.find((t) => t.valor === tipo)!.rotulo;
+  const t = obs.trim();
+  return t ? `${rotulo} — ${t}` : rotulo;
+}
+
 export function JanelaDePausar({
   aberto,
   hoje,
@@ -116,14 +131,20 @@ export function JanelaDePausar({
   readonly onFechar: () => void;
 }) {
   const id = useId();
+  // Rodada final T222 (item 4): o motivo é uma escolha (Afastamento,
+  // Licença, Outro motivo); a observação é obrigatória em "Outro motivo".
+  const [tipo, setTipo] = useState<TipoDaPausa | null>(null);
   const [motivo, setMotivo] = useState("");
   const [retomada, setRetomada] = useState("");
   const [erro, setErro] = useState<string | null>(null);
+  const [erroTipo, setErroTipo] = useState<string | null>(null);
   useEffect(() => {
     if (aberto) {
+      setTipo(null);
       setMotivo("");
       setRetomada("");
       setErro(null);
+      setErroTipo(null);
     }
   }, [aberto]);
   const [erroRetomada, setErroRetomada] = useState<string | null>(null);
@@ -132,8 +153,13 @@ export function JanelaDePausar({
   }, [aberto]);
   const confirmar = () => {
     // O erro fica sob o campo, que recebe o foco (P1-05).
-    if (!motivo.trim()) {
-      setErro("Diga o motivo da pausa.");
+    if (!tipo) {
+      setErroTipo("Escolha o motivo da pausa.");
+      document.getElementById(`${id}-tipo-afastamento`)?.focus();
+      return;
+    }
+    if (tipo === "outro" && !motivo.trim()) {
+      setErro("Descreva o outro motivo.");
       document.getElementById(`${id}-motivo`)?.focus();
       return;
     }
@@ -142,7 +168,7 @@ export function JanelaDePausar({
       document.getElementById(`${id}-retomada`)?.focus();
       return;
     }
-    onConfirmar(motivo.trim(), retomada || null);
+    onConfirmar(textoDoMotivoDaPausa(tipo, motivo), retomada || null);
   };
   return (
     <Dialog
@@ -151,7 +177,7 @@ export function JanelaDePausar({
       descricao="Com o PDI pausado, os prazos e os lembretes param. Entregas, conversas, comentários e anexos continuam."
       onFechar={onFechar}
       bloqueado={ocupado}
-      alterado={motivo.trim() !== ""}
+      alterado={tipo !== null || motivo.trim() !== ""}
       rodape={
         <FormActions>
           <Button type="button" variant="secondary" onClick={onFechar}>
@@ -170,9 +196,39 @@ export function JanelaDePausar({
     >
       {nota ? <p className="pdi-janela-nota">{nota}</p> : null}
       <div className="pdi-janela-campos">
+        <fieldset
+          className="pdi-campo-grupo"
+          aria-describedby={erroTipo ? `${id}-tipo-erro` : undefined}
+        >
+          <legend className="pdi-rotulo">Motivo</legend>
+          {TIPOS_DA_PAUSA.map((t) => (
+            <label key={t.valor} className="pdi-opcao-linha">
+              <input
+                id={`${id}-tipo-${t.valor}`}
+                type="radio"
+                name={`${id}-tipo`}
+                checked={tipo === t.valor}
+                onChange={() => {
+                  setTipo(t.valor);
+                  setErroTipo(null);
+                  setErro(null);
+                }}
+              />
+              {t.rotulo}
+            </label>
+          ))}
+          {erroTipo ? (
+            <p id={`${id}-tipo-erro`} className="pdi-erro" role="alert">
+              {erroTipo}
+            </p>
+          ) : null}
+        </fieldset>
         <div className="pdi-campo-grupo">
           <label htmlFor={`${id}-motivo`} className="pdi-rotulo">
-            Motivo
+            Observação{" "}
+            {tipo === "outro" ? null : (
+              <span className="pdi-opcional">opcional</span>
+            )}
           </label>
           <textarea
             id={`${id}-motivo`}
@@ -180,7 +236,11 @@ export function JanelaDePausar({
             rows={3}
             maxLength={LIMITES.motivo}
             value={motivo}
-            placeholder="Ex.: afastamento, licença ou mudança de prioridade"
+            placeholder={
+              tipo === "outro"
+                ? "Descreva o motivo da pausa"
+                : "Algo a mais sobre a pausa"
+            }
             aria-invalid={erro ? true : undefined}
             aria-describedby={erro ? `${id}-motivo-erro` : undefined}
             onChange={(e) => {

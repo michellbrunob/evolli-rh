@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 220,
-  "lastRecordedTask": 221,
+  "lastIntegratedTask": 221,
+  "lastRecordedTask": 222,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T221",
-    "status": "email_sistema_em_andamento",
-    "reason": "T219 e T220 integradas em main pela PR #211 (squash 0930126), com a CI de push 3/3 verde (run 46450206982); convergidas no primeiro commit da T221. T221 (e-mail do sistema) em andamento na branch codex/t221-email, conforme docs/decisions/t221-email-sistema.md. Sem PR."
+    "id": "T222",
+    "status": "reunioes_1a1_em_andamento",
+    "reason": "T221 integrada em main pela PR #212 (squash 4704c7c), com a CI da PR 3/3 verde; convergida nesta branch. T222 (Reunioes 1:1) em andamento na branch codex/t222-reunioes, conforme docs/decisions/t222-reunioes-1a1.md."
   },
   "openDeliveries": [
     {
-      "id": "T221",
+      "id": "T222",
       "pullRequest": null,
-      "status": "email_sistema_em_andamento"
+      "status": "reunioes_1a1_em_andamento"
     }
   ],
   "requiredArtifacts": [

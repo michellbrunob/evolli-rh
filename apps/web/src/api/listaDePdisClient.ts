@@ -41,6 +41,7 @@ export type AcaoPdi =
   | "concluir"
   | "cancelar"
   | "arquivar"
+  | "desarquivar"
   | "excluir"
   | "editar_dados"
   | "editar_plano"
@@ -136,6 +137,8 @@ export interface FacetasDosPdis {
   alertas: Record<AlertaDaListaPdi, number>;
   gestores: OpcaoDaFaceta[];
   departamentos: OpcaoDaFaceta[];
+  /** Revisão T222 (item 4): unidade da lotação vigente. */
+  unidades?: OpcaoDaFaceta[];
   cargos: OpcaoDaFaceta[];
   categorias: OpcaoDaFaceta[];
   focos: Record<FocoPdi, number>;
@@ -161,6 +164,7 @@ export interface ListarPdisQuery {
   alerta?: readonly AlertaDaListaPdi[];
   gestorId?: readonly string[];
   departamentoId?: readonly string[];
+  unidadeId?: readonly string[];
   cargoId?: readonly string[];
   foco?: readonly FocoPdi[];
   origem?: readonly OrigemDaListaPdi[];
@@ -184,6 +188,7 @@ export function queryDaListaDePdis(q: ListarPdisQuery): string {
   };
   lista("gestorId", q.gestorId);
   lista("departamentoId", q.departamentoId);
+  lista("unidadeId", q.unidadeId);
   lista("cargoId", q.cargoId);
   lista("foco", q.foco);
   lista("origem", q.origem);
@@ -237,6 +242,7 @@ const FACETAS_VAZIAS: FacetasDosPdis = {
   },
   gestores: [],
   departamentos: [],
+  unidades: [],
   cargos: [],
   categorias: [],
   focos: {
@@ -315,6 +321,16 @@ export function duplicarPdi(
 
 export function arquivarPdi(pdiId: string): Promise<unknown> {
   return pedir(`/pdis/${id(pdiId)}/arquivar`, "POST");
+}
+
+/** Revisão T222 — o arquivado volta ao estado anterior. */
+export function desarquivarPdi(pdiId: string): Promise<unknown> {
+  return pedir(`/pdis/${id(pdiId)}/desarquivar`, "POST");
+}
+
+/** Revisão T222 — retomar o pausado pela linha da lista. */
+export function retomarPdiDaLista(pdiId: string): Promise<unknown> {
+  return pedir(`/pdis/${id(pdiId)}/retomar`, "POST");
 }
 
 export function excluirPdi(pdiId: string): Promise<void> {

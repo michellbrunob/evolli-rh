@@ -3506,10 +3506,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Integração:** PR #211, squash `0930126` (30/11/2026), CI de push 3/3 verde (run 46450206982).
 
-## E-mail do sistema — T221 (em andamento; sem PR)
+## E-mail do sistema — T221 (integrada)
+
+| Tarefa | Estado                                    | Escopo                                                                         |
+| ------ | ----------------------------------------- | ------------------------------------------------------------------------------ |
+| T221   | **Integrada** (PR #212, squash `4704c7c`) | Envio de e-mail por SMTP e ligação das funcionalidades que dependem de e-mail. |
+
+**Decisão:** [t221-email-sistema.md](../docs/decisions/t221-email-sistema.md).
+
+## Reuniões 1:1 — T222 (em andamento)
 
 | Tarefa | Estado           | Escopo                                                                         |
 | ------ | ---------------- | ------------------------------------------------------------------------------ |
-| T221   | **Em andamento** | Envio de e-mail por SMTP e ligação das funcionalidades que dependem de e-mail. |
+| T222   | **Em andamento** | Reuniões 1:1 no Desenvolvimento: registro, histórico, entregáveis e lembretes. |
 
-**Decisão:** [t221-email-sistema.md](../docs/decisions/t221-email-sistema.md).
+**Decisão:** [t222-reunioes-1a1.md](../docs/decisions/t222-reunioes-1a1.md).

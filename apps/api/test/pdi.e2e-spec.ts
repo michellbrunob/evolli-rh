@@ -642,6 +642,56 @@ describe("T218 — PDI (e2e)", () => {
       expect(JSON.stringify(rh.body)).toContain("Só RH e gestor");
     });
 
+    it("T222 — PDF: individual e dos selecionados, sem a nota privada; escopo", async () => {
+      const p = await admitir(rhA, empresaA);
+      const pdi = await pdiAtivo(p);
+      await post(`/v1/pdis/${pdi.id}/conversas`, rhA)
+        .send({
+          realizadaEm: HOJE,
+          modo: "livre",
+          texto: "Texto do PDF",
+          notaPrivada: "NOTA-PDF-SECRETA",
+        })
+        .expect(201);
+      const baixar = (rota: string, c: Credencial) =>
+        get(rota, c)
+          .buffer(true)
+          .parse((resposta, fim) => {
+            const partes: Buffer[] = [];
+            resposta.on("data", (c: Buffer) => partes.push(c));
+            resposta.on("end", () => fim(null, Buffer.concat(partes)));
+          });
+      const r = await baixar(`/v1/pdis/${pdi.id}/pdf`, rhA).expect(200);
+      expect(r.headers["content-type"]).toContain("application/pdf");
+      const t = (r.body as Buffer).toString("latin1");
+      expect(t.startsWith("%PDF-1.4")).toBe(true);
+      expect(t).toContain("Texto do PDF");
+      expect(t).not.toContain("NOTA-PDF-SECRETA");
+      // Selecionados: um por página; o master também (acesso total).
+      const outro = await pdiAtivo(await admitir(rhA, empresaA));
+      const s = await baixar(
+        `/v1/pdis/pdf?ids=${pdi.id},${outro.id}`,
+        masterA,
+      ).expect(200);
+      const ts = (s.body as Buffer).toString("latin1");
+      expect(ts).toContain("/Count 2");
+      expect(ts).not.toContain("NOTA-PDF-SECRETA");
+      // Escopo: outra empresa e gestor fora do time, 404; outros papéis, 403.
+      await get(`/v1/pdis/${pdi.id}/pdf`, rhB).expect(404);
+      await get(`/v1/pdis/${pdi.id}/pdf`, gestorA).expect(404);
+      await get(`/v1/pdis/pdf?ids=${pdi.id}`, gestorA).expect(404);
+      for (const [, c] of outrosPapeis)
+        await get(`/v1/pdis/${pdi.id}/pdf`, c).expect(403);
+      // O gestor exporta o PDI que acompanha (gestor responsável).
+      const meu = await criarPdi((await admitir(rhA, empresaA)).id, {
+        ...DADOS,
+        gestorResponsavelId: pessoaGestora.id,
+      });
+      await baixar(`/v1/pdis/${meu.id}/pdf`, gestorA).expect(200);
+      // Não deixa rastro para os testes do gestor a seguir.
+      await del(`/v1/pdis/${meu.id}`, rhA).expect(204);
+    });
+
     it("gestor: só o time; conduz e vê nota privada; não edita", async () => {
       const fora = await admitir(rhA, empresaA);
       const pdiFora = await pdiAtivo(fora);
@@ -781,20 +831,22 @@ describe("T218 — PDI (e2e)", () => {
         modeloId: ID_MODELO_INTEGRACAO,
         inicio: "2026-12-01",
       });
-      expect(pdi.titulo).toBe("Integração no novo cargo");
+      expect(pdi.titulo).toBe("Meus primeiros 90 dias no cargo");
       expect(pdi.foco).toBe("novo_no_cargo");
       expect(pdi.cadencia).toBe("mensal");
       // O fim é o mesmo dia 3 meses depois (P1-02).
       expect(pdi.fim).toBe("2027-03-01");
       expect(pdi.modeloOrigem).toEqual({
         id: ID_MODELO_INTEGRACAO,
-        nome: "Integração em novo cargo",
+        nome: "Primeiros 90 dias no cargo",
       });
-      expect(pontos(pdi).map((x) => x.titulo)).toHaveLength(4);
+      expect(pontos(pdi).map((x) => x.titulo)).toHaveLength(5);
       const prazos = pdi.categorias.flatMap(
         (c: { pontos: { prazo: string }[] }) => c.pontos.map((x) => x.prazo),
       );
+      // A categoria técnica vem primeiro (ordem das padrão).
       expect(prazos).toEqual([
+        "2027-02-28",
         "2026-12-31",
         "2026-12-31",
         "2027-01-31",
@@ -808,6 +860,7 @@ describe("T218 — PDI (e2e)", () => {
         (c: { pontos: { prazo: string }[] }) => c.pontos.map((x) => x.prazo),
       );
       expect(novos).toEqual([
+        "2027-03-31",
         "2027-01-31",
         "2027-01-31",
         "2027-02-28",
@@ -1290,8 +1343,25 @@ describe("T218 — PDI (e2e)", () => {
         .send()
         .expect(200);
       expect(arquivado.body.arquivado).toBe(true);
-      expect(arquivado.body.acoes).toEqual([]);
+      // Revisão T222 (menus, item 1): o arquivado só pode ser desarquivado.
+      expect(arquivado.body.acoes).toEqual(["desarquivar"]);
       await post(`/v1/pdis/${pdi.id}/arquivar`, rhA).send().expect(409);
+      // Desarquivar: o gestor e outros papéis não; o RH volta ao estado anterior.
+      await post(`/v1/pdis/${pdi.id}/desarquivar`, gestorA).send().expect(403);
+      await post(`/v1/pdis/${pdi.id}/desarquivar`, rhB).send().expect(404);
+      const volta = await post(`/v1/pdis/${pdi.id}/desarquivar`, rhA)
+        .send()
+        .expect(200);
+      expect(volta.body).toMatchObject({
+        arquivado: false,
+        estado: "cancelado",
+      });
+      expect(volta.body.acoes).toEqual(["arquivar"]);
+      await post(`/v1/pdis/${pdi.id}/desarquivar`, rhA).send().expect(409);
+      expect((await trilha(pdi.id)).map((e) => e.action)).toContain(
+        "desenvolvimento_pdi_desarquivado",
+      );
+      await post(`/v1/pdis/${pdi.id}/arquivar`, rhA).send().expect(200);
       const tipos = (
         await get(`/v1/pdis/${pdi.id}/eventos?grupo=pdi`, rhA).expect(200)
       ).body.map(
@@ -1299,6 +1369,8 @@ describe("T218 — PDI (e2e)", () => {
           `${x.tipo}:${x.de ?? ""}>${x.para ?? ""}`,
       );
       expect(tipos).toEqual([
+        "arquivado:cancelado>",
+        "desarquivado:>cancelado",
         "arquivado:cancelado>",
         "estado_alterado:em_andamento>cancelado",
         "estado_alterado:pausado>em_andamento",
@@ -2186,7 +2258,8 @@ describe("T218 — PDI (e2e)", () => {
         ).map((i) => i.id);
       expect(await ids("estado=rascunho")).toEqual([rascunho.id]);
       expect(await ids("alerta=ponto_vencido")).toEqual([ativo1.id]);
-      expect(await ids("alerta=sem_pontos")).toEqual([rascunho.id]);
+      // Revisão T222 (item 3): "sem pontos" vale só em andamento.
+      expect(await ids("alerta=sem_pontos")).toEqual([]);
       expect(await ids("busca=beta")).toEqual([ativo2.id]);
       expect(await ids(`colaboradorId=${pessoa1.id}`)).toEqual([ativo1.id]);
       expect(await ids("categoria=Idiomas&estado=em_andamento")).toEqual(
@@ -2238,7 +2311,8 @@ describe("T218 — PDI (e2e)", () => {
       );
       expect(lista.facetas.alertas).toMatchObject({
         ponto_vencido: 1,
-        sem_pontos: 1,
+        // Revisão T222 (item 3): o rascunho sem pontos não conta.
+        sem_pontos: 0,
       });
       expect(
         (lista.facetas.departamentos as { total: number }[]).reduce(
@@ -2294,11 +2368,11 @@ describe("T218 — PDI (e2e)", () => {
         lista
           .filter((m: { origem: string }) => m.origem === "sistema")
           .map((m: { nome: string }) => m.nome),
-      ).toEqual(["Integração em novo cargo", "Preparação para liderança"]);
+      ).toEqual(["Primeiros 90 dias no cargo", "Rumo à liderança"]);
       expect(lista[0]).toMatchObject({
         editavel: false,
-        pontos: 4,
-        entregaveis: 9,
+        pontos: 5,
+        entregaveis: 11,
         duracaoMeses: 3,
       });
       await put(`/v1/pdi-modelos/${ID_MODELO_INTEGRACAO}`, rhA)
@@ -2385,7 +2459,7 @@ describe("T218 — PDI (e2e)", () => {
       ).body;
       expect(copia).toMatchObject({
         origem: "empresa",
-        nome: "Integração em novo cargo (cópia)",
+        nome: "Primeiros 90 dias no cargo (cópia)",
       });
       await del(`/v1/pdi-modelos/${criado.id}`, rhA).expect(204);
       await get(`/v1/pdi-modelos/${criado.id}`, rhA).expect(404);

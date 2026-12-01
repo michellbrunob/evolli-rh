@@ -5406,14 +5406,15 @@ describe("T209 — contrato de CSS da listagem operacional e do menu (375 px)", 
     );
   });
 
-  it("página atual não depende só de cor; menu cabe na tela e fica abaixo do cabeçalho fixo", () => {
+  it("página atual não depende só de cor; menu cabe na tela, na camada dos menus", () => {
     expect(bloco).toMatch(
       /\.colaboradores-screen__pagina-numero\[aria-current="page"\] \{[^}]*font-weight: var\(--weight-strong\);[^}]*border-color: var\(--color-action\);/,
     );
-    // O menu é o da camada `src/ui` (portal do Radix): cabe na tela e fica
-    // numa camada abaixo do cabeçalho fixo (z-index 20 < 30).
+    // O menu é o da camada `src/ui` (portal do Radix) e cabe na tela. T222
+    // (bce0f764): a camada passou a 105, acima do menu lateral e das janelas
+    // no celular e no tablet (e abaixo da guarda de saída, 110).
     const menu = readFileSync("src/ui/DropdownMenu.tsx", "utf8");
-    expect(menu).toContain("ev:z-20");
+    expect(menu).toContain("ev:z-[105]");
     expect(menu).toContain("ev:max-w-[calc(100vw-2*var(--space-md))]");
     expect(menu).toContain("<RadixMenu.Portal>");
   });

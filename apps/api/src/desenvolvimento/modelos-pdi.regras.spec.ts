@@ -1,4 +1,5 @@
 import {
+  ID_MODELO_INTEGRACAO,
   MODELOS_DO_SISTEMA,
   modeloDoSistema,
   ID_MODELO_LIDERANCA,
@@ -52,9 +53,12 @@ describe("T218 — modelos de PDI", () => {
       expect(Math.max(...prazos)).toBeLessThanOrEqual(m.duracaoMeses);
       expect(m.id).toMatch(/^[0-9a-f-]{36}$/);
     }
-    expect(modeloDoSistema(ID_MODELO_LIDERANCA)?.nome).toBe(
-      "Preparação para liderança",
-    );
+    expect(modeloDoSistema(ID_MODELO_LIDERANCA)?.nome).toBe("Rumo à liderança");
+    // Revisão T222 (item 9): primeiros 90 dias com 4 categorias.
+    const integracao = modeloDoSistema(ID_MODELO_INTEGRACAO)!;
+    expect(integracao.nome).toBe("Primeiros 90 dias no cargo");
+    expect(integracao.duracaoMeses).toBe(3);
+    expect(integracao.categorias).toHaveLength(4);
     expect(modeloDoSistema("x")).toBeNull();
   });
 
@@ -143,6 +147,7 @@ describe("T218 — modelos de PDI", () => {
     const com = planoComPrazos(r.valor, "2026-12-01");
     const prazos = com.categorias.flatMap((c) => c.pontos.map((p) => p.prazo));
     expect(prazos).toEqual([
+      "2027-02-28",
       "2026-12-31",
       "2026-12-31",
       "2027-01-31",
@@ -150,7 +155,7 @@ describe("T218 — modelos de PDI", () => {
     ]);
     const sem = planoComPrazos(r.valor, null);
     expect(sem.categorias.flatMap((c) => c.pontos.map((p) => p.prazo))).toEqual(
-      [null, null, null, null],
+      [null, null, null, null, null],
     );
     // Ponto sem relativo mantém o prazo informado.
     const fixo = conferirPlano({

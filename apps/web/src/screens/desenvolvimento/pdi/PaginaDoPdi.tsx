@@ -32,6 +32,7 @@ import {
 } from "../../../ui/DropdownMenu";
 import {
   IconeArquivar,
+  IconeCancelar,
   IconeCalendario,
   IconeComentario,
   IconeCopiar,
@@ -87,6 +88,8 @@ import {
 } from "./regrasDoPdi";
 import { servicoDoPdiDoServidor, type ServicoDoPdi } from "./servicoDoPdi";
 import { mensagensDoErro } from "./AssistenteDoPdi";
+import { pdfDoPdi } from "../../../api/pdfDesenvolvimentoClient";
+import { baixarArquivo } from "../../dashboard/exportacao";
 import "./Pdi.css";
 
 export type AbaDoPdi = "plano" | "conversas" | "arquivos" | "historico";
@@ -123,6 +126,11 @@ export interface PaginaDoPdiProps {
   readonly onCriarProximo?: (anteriorId: string, colaboradorId: string) => void;
   readonly onAbrirFicha?: (colaboradorId: string) => void;
   readonly abaInicial?: AbaDoPdi;
+  /**
+   * Revisão T222: o que abre junto, pelo ⋯ da lista ("Registrar
+   * acompanhamento" abre o registro da conversa).
+   */
+  readonly janelaInicial?: "concluir" | "acompanhamento";
   readonly servico?: ServicoDoPdi;
   readonly hoje?: Dia;
 }
@@ -138,6 +146,7 @@ export function PaginaDoPdi({
   onCriarProximo,
   onAbrirFicha,
   abaInicial = "plano",
+  janelaInicial,
   servico = servicoDoPdiDoServidor,
   hoje = diaCivilDeHoje(),
 }: PaginaDoPdiProps) {
@@ -145,7 +154,25 @@ export function PaginaDoPdi({
   const [pdi, setPdi] = useState<PdiDetalhe | null>(null);
   const [falha, setFalha] = useState<"nao-encontrado" | "erro" | null>(null);
   const [aba, setAba] = useState<AbaDoPdi>(abaInicial);
-  const [janela, setJanela] = useState<Janela>(null);
+  const [janela, setJanela] = useState<Janela>(
+    janelaInicial === "concluir" ? "concluir" : null,
+  );
+  const abriuAcompanhamento = useRef(false);
+  // "Registrar acompanhamento" (⋯ da lista): o registro abre uma vez.
+  useEffect(() => {
+    if (
+      !pdi ||
+      janelaInicial !== "acompanhamento" ||
+      abriuAcompanhamento.current
+    )
+      return;
+    abriuAcompanhamento.current = true;
+    setFormulario({
+      aba: "registrar",
+      conversaId: pdi.proximaConversa?.id ?? null,
+    });
+    setAba("conversas");
+  }, [pdi, janelaInicial]);
   const [ocupado, setOcupado] = useState(false);
   const [erroDaJanela, setErroDaJanela] = useState<string | null>(null);
   const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
@@ -184,6 +211,17 @@ export function PaginaDoPdi({
     (a: Omit<ConteudoDoAviso, "id">) => setAviso({ ...a, id: Date.now() }),
     [],
   );
+
+  /** T222 — o PDF do PDI, gerado no servidor (sem a nota privada). */
+  const baixarPdf = async () => {
+    try {
+      const arquivo = await (servico.pdfDoPdi ?? pdfDoPdi)(pdiId);
+      baixarArquivo(arquivo.blob, arquivo.nome, "application/pdf");
+      avisar({ titulo: "PDF gerado" });
+    } catch {
+      avisar({ titulo: "Não foi possível gerar o PDF.", tom: "erro" });
+    }
+  };
 
   const atualizar = useCallback((d: PdiDetalhe) => {
     setPdi(d);
@@ -266,6 +304,7 @@ export function PaginaDoPdi({
     acoes.has("concluir") ||
     acoes.has("cancelar") ||
     acoes.has("arquivar") ||
+    acoes.has("desarquivar") ||
     acoes.has("excluir") ||
     pdi.permissoes.editar;
 
@@ -310,6 +349,16 @@ export function PaginaDoPdi({
     }, falhaTexto);
 
   /** P2-08: retomar não pede confirmação. */
+  const desarquivar = () =>
+    transicao(
+      () =>
+        (servico.desarquivarPdi ?? servicoDoPdiDoServidor.desarquivarPdi!)(
+          pdi.id,
+        ),
+      "PDI desarquivado",
+      "Não foi possível desarquivar o PDI.",
+    );
+
   const retomar = () =>
     transicao(
       () => servico.retomarPdi(pdi.id),
@@ -566,20 +615,13 @@ export function PaginaDoPdi({
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
+                  {/* Rodada final T222 (item 2): a ordem da referência. */}
                   {acoes.has("editar_dados") ? (
                     <ItemDoMenu
                       icone={<IconeEditar tamanho={16} />}
                       onSelect={() => abrirJanela("editar")}
                       titulo="Editar PDI"
                       descricao="Título, descrição, foco, período e cadência."
-                    />
-                  ) : null}
-                  {acoes.has("editar_dados") ? (
-                    <ItemDoMenu
-                      icone={<IconeEquipe tamanho={16} />}
-                      onSelect={() => abrirJanela("gestor")}
-                      titulo="Trocar gestor"
-                      descricao="Quem conduz as conversas deste PDI."
                     />
                   ) : null}
                   {pdi.permissoes.editar && pdi.estado !== "rascunho" ? (
@@ -597,15 +639,22 @@ export function PaginaDoPdi({
                   {pdi.estado !== "rascunho" ? (
                     <ItemDoMenu
                       icone={<IconeDocumento tamanho={16} />}
-                      disabled
+                      onSelect={() => void baixarPdf()}
                       titulo="Baixar PDF"
-                      descricao="O PDF chega numa próxima etapa do Evolli."
+                      descricao="Sem a nota privada."
+                    />
+                  ) : null}
+                  {acoes.has("editar_dados") ? (
+                    <ItemDoMenu
+                      icone={<IconeEquipe tamanho={16} />}
+                      onSelect={() => abrirJanela("gestor")}
+                      titulo="Trocar gestor"
+                      descricao="Quem conduz as conversas deste PDI."
                     />
                   ) : null}
                   {acoes.has("pausar") ||
                   acoes.has("retomar") ||
-                  acoes.has("concluir") ||
-                  acoes.has("cancelar") ? (
+                  acoes.has("concluir") ? (
                     <DropdownMenuSeparator />
                   ) : null}
                   {acoes.has("pausar") ? (
@@ -632,25 +681,40 @@ export function PaginaDoPdi({
                       descricao="Resultado por ponto e aprendizados."
                     />
                   ) : null}
+                  {pdi.permissoes.editar ? <DropdownMenuSeparator /> : null}
                   {acoes.has("cancelar") ? (
                     <ItemDoMenu
-                      icone={<IconeRemover tamanho={16} />}
+                      icone={<IconeCancelar tamanho={16} />}
+                      perigo
                       onSelect={() => abrirJanela("cancelar")}
                       titulo="Cancelar PDI"
                       descricao="Encerra sem resultado; fica no histórico."
                     />
                   ) : null}
-                  {acoes.has("arquivar") ? (
+                  {acoes.has("desarquivar") ? (
                     <ItemDoMenu
                       icone={<IconeArquivar tamanho={16} />}
+                      onSelect={desarquivar}
+                      titulo="Desarquivar"
+                      descricao="Volta à lista com o status de antes."
+                    />
+                  ) : pdi.permissoes.editar && pdi.estado !== "rascunho" ? (
+                    <ItemDoMenu
+                      icone={<IconeArquivar tamanho={16} />}
+                      disabled={!acoes.has("arquivar")}
                       onSelect={() => abrirJanela("arquivar")}
                       titulo="Arquivar"
-                      descricao="Sai da lista e continua guardado."
+                      descricao={
+                        acoes.has("arquivar")
+                          ? "Sai da lista e continua guardado."
+                          : "Só para PDI concluído ou cancelado."
+                      }
                     />
                   ) : null}
                   {acoes.has("excluir") ? (
                     <ItemDoMenu
                       icone={<IconeRemover tamanho={16} />}
+                      perigo
                       onSelect={() => abrirJanela("excluir")}
                       titulo="Excluir rascunho"
                       descricao="Apaga o rascunho e os anexos dele."
