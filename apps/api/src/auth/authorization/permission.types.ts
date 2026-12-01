@@ -279,6 +279,21 @@ export const DASHBOARD_RESOURCES = ["relatorio_anual"] as const;
 export type DashboardResource = (typeof DASHBOARD_RESOURCES)[number];
 
 /**
+ * T224 — Portal do colaborador, lado do RH: os convites (`portal_convite`) e
+ * a aprovação das alterações de dados pedidas pelo Portal
+ * (`portal_alteracao_dados`). `rh` e `dp` com empresa ativa, em `read`,
+ * `create` e `alter`; o `master_tecnico` pelo acesso total (T221). O próprio
+ * colaborador NÃO usa estes recursos: as rotas dele (`/v1/portal/eu`) passam
+ * pelo `PortalGuard`, que resolve a pessoa a partir da sessão.
+ */
+export const PORTAL_RESOURCES = [
+  "portal_convite",
+  "portal_alteracao_dados",
+] as const;
+
+export type PortalResource = (typeof PORTAL_RESOURCES)[number];
+
+/**
  * Recursos/ações desta fatia (matriz §3 da spec). Módulos futuros (Etapa 1+)
  * estendem este union — nunca reduzem o que já está aqui.
  */
@@ -309,7 +324,8 @@ export type AuthorizationResource =
   | PesquisaResource
   | PdiResource
   | ComentarioResource
-  | DashboardResource;
+  | DashboardResource
+  | PortalResource;
 
 export type AuthorizationAction =
   | "read"
@@ -444,6 +460,12 @@ export function isDashboardResource(
   resource: AuthorizationResource,
 ): resource is DashboardResource {
   return (DASHBOARD_RESOURCES as readonly string[]).includes(resource);
+}
+
+export function isPortalResource(
+  resource: AuthorizationResource,
+): resource is PortalResource {
+  return (PORTAL_RESOURCES as readonly string[]).includes(resource);
 }
 
 export function isPdiResource(

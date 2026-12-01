@@ -312,6 +312,42 @@ export class DocumentoColaboradorService {
   }
 
   /**
+   * T224 — os documentos da própria pessoa no Portal. Empresa e pessoa vêm
+   * do `PortalGuard`; os nomes de quem enviou não saem (o RH aparece como
+   * "RH").
+   */
+  async listarPeloPortal(alvo: Alvo): Promise<DocumentoColaboradorDto[]> {
+    const documentos = await this.prisma.documentoColaborador.findMany({
+      where: {
+        colaboradorId: alvo.colaboradorId,
+        empresaId: alvo.empresaId,
+        removidoEm: null,
+      },
+      include: {
+        versoes: {
+          orderBy: { numero: "desc" },
+          take: 1,
+          include: { enviadaPor: AUTOR_DA_VERSAO },
+        },
+        ...COM_TIPO,
+      },
+      orderBy: { criadoEm: "asc" },
+    });
+    return documentos
+      .filter((d) => d.versoes.length > 0)
+      .map((d) => this.dto(d, d.versoes[0]!, false));
+  }
+
+  /** T224 — baixa um documento da própria pessoa (de outra: 404). */
+  async baixarPeloPortal(
+    alvo: Alvo,
+    documentoId: string,
+    ctx: PessoasAuditContext,
+  ): Promise<ArquivoBaixado> {
+    return this.baixarNoAlvo(alvo, documentoId, ctx);
+  }
+
+  /**
    * T217 — a lista de documentos esperados pelo vínculo PRINCIPAL do
    * colaborador na empresa ativa, com os tipos próprios ativos da empresa.
    */
@@ -354,6 +390,14 @@ export class DocumentoColaboradorService {
       "conteudo_documento_colaborador",
       ctx,
     );
+    return this.baixarNoAlvo(alvo, documentoId, ctx);
+  }
+
+  private async baixarNoAlvo(
+    alvo: Alvo,
+    documentoId: string,
+    ctx: PessoasAuditContext,
+  ): Promise<ArquivoBaixado> {
     const { documento, atual } = await this.documentoAtivo(alvo, documentoId);
     // Quarentena: só o aprovado sai. T217 (R1-06): valor em texto não tem
     // arquivo para baixar.
@@ -399,6 +443,42 @@ export class DocumentoColaboradorService {
     ctx: PessoasAuditContext,
   ): Promise<ResultadoDoEnvio> {
     const alvo = await this.alvoDeEscrita(colaboradorId, "create", ctx);
+    return this.enviarNoAlvo(alvo, pedido, chaveIdempotencia, ctx, "rh");
+  }
+
+  /**
+   * T224 — a própria pessoa anexa um documento pelo Portal: a versão nasce
+   * com origem `portal`, aguardando a revisão do RH (T217). Empresa e pessoa
+   * vêm do `PortalGuard`.
+   */
+  async enviarPeloPortal(
+    alvo: Alvo,
+    pedido: {
+      readonly categoria: string | undefined;
+      readonly nome: string | undefined;
+      readonly arquivo: ArquivoDoDocumento;
+      readonly nomeOriginal?: string | null;
+    },
+    chaveIdempotencia: string | undefined,
+    ctx: PessoasAuditContext,
+  ): Promise<ResultadoDoEnvio> {
+    return this.enviarNoAlvo(alvo, pedido, chaveIdempotencia, ctx, "portal");
+  }
+
+  private async enviarNoAlvo(
+    alvo: Alvo,
+    pedido: {
+      readonly categoria: string | undefined;
+      readonly nome: string | undefined;
+      readonly tipoPersonalizadoId?: string | undefined;
+      readonly arquivo: ArquivoDoDocumento;
+      readonly nomeOriginal?: string | null;
+      readonly lado?: string | undefined;
+    },
+    chaveIdempotencia: string | undefined,
+    ctx: PessoasAuditContext,
+    origem: "rh" | "portal",
+  ): Promise<ResultadoDoEnvio> {
     await this.tentarLimpezasPendentes(alvo.empresaId);
 
     let identificacao: ReturnType<typeof conferirCategoriaENome>;
@@ -493,6 +573,7 @@ export class DocumentoColaboradorService {
           },
         });
         const criada = await this.criarVersao(tx, {
+          origem,
           versaoId,
           documentoId,
           numero: 1,
@@ -928,6 +1009,8 @@ export class DocumentoColaboradorService {
   private criarVersao(
     tx: Prisma.TransactionClient,
     dados: {
+      /** T224 — `portal`: enviada pela própria pessoa, aguarda o RH. */
+      origem?: "rh" | "portal";
       versaoId: string;
       documentoId: string;
       numero: number;
@@ -958,10 +1041,15 @@ export class DocumentoColaboradorService {
           enviadaPorId: dados.ctx.actor.id,
           chaveIdempotencia: dados.chaveIdempotencia ?? null,
           // T217 — o RH envia por aqui: a versão já entra aprovada por ele.
-          origem: "rh",
-          revisao: situacaoInicialDaRevisao("rh"),
-          revisadoEm: dados.verificacao.verificadoEm,
-          revisadoPorId: dados.ctx.actor.id,
+          // T224 — pelo Portal, entra aguardando a revisão do RH.
+          origem: dados.origem ?? "rh",
+          revisao: situacaoInicialDaRevisao(dados.origem ?? "rh"),
+          ...((dados.origem ?? "rh") === "rh"
+            ? {
+                revisadoEm: dados.verificacao.verificadoEm,
+                revisadoPorId: dados.ctx.actor.id,
+              }
+            : {}),
         },
         include: DOCUMENTO_COM_TIPO,
       })

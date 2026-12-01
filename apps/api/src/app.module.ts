@@ -20,6 +20,7 @@ import { DesenvolvimentoModule } from "./desenvolvimento/desenvolvimento.module"
 import { EmailModule } from "./email/email.module";
 import { SistemaModule } from "./sistema/sistema.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
+import { PortalModule } from "./portal/portal.module";
 
 @Module({
   imports: [
@@ -52,6 +53,8 @@ import { DashboardModule } from "./dashboard/dashboard.module";
     SistemaModule,
     // T223 — Dashboard: o relatório do ano em PDF.
     DashboardModule,
+    // T224 — Portal do colaborador.
+    PortalModule,
   ],
 })
 export class AppModule {}

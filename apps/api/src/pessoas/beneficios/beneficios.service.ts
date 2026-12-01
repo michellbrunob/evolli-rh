@@ -1250,6 +1250,107 @@ export class BeneficiosService {
     ctx: PessoasAuditContext,
   ): Promise<FichaDeBeneficiosApi> {
     const empresaId = this.empresaDaSessao(ctx, "leitura");
+    return this.daFichaNaEmpresa(colaboradorId, empresaId, competencia, ctx);
+  }
+
+  /**
+   * T224 — os benefícios da própria pessoa no Portal, no mês. Empresa e
+   * pessoa vêm do `PortalGuard`.
+   */
+  async doPortal(
+    alvo: { colaboradorId: string; empresaId: string },
+    competencia: string | undefined,
+    ctx: PessoasAuditContext,
+  ): Promise<FichaDeBeneficiosApi> {
+    return this.daFichaNaEmpresa(
+      alvo.colaboradorId,
+      alvo.empresaId,
+      competencia,
+      ctx,
+    );
+  }
+
+  /**
+   * T224 — o benefício da própria pessoa, mês a mês (os 12 meses até a
+   * competência). Benefício que não é dela: 404, como inexistente.
+   */
+  async detalheDoPortal(
+    alvo: { colaboradorId: string; empresaId: string },
+    beneficioId: string,
+    competencia: string | undefined,
+    ctx: PessoasAuditContext,
+  ): Promise<{
+    id: string;
+    nome: string;
+    categoria: BeneficioConferido["categoria"];
+    situacao: "ativo" | "pausado" | "encerrado";
+    desde: string;
+    meses: {
+      competencia: Competencia;
+      desconto: number;
+      empresa: number;
+      adicional: number;
+    }[];
+  }> {
+    const c = this.competencia(competencia);
+    const ligacoes = await this.prisma.beneficioPessoa.findMany({
+      where: {
+        beneficioId,
+        colaboradorId: alvo.colaboradorId,
+        empresaId: alvo.empresaId,
+        removidoEm: null,
+        beneficio: { excluidoEm: null, empresaId: alvo.empresaId },
+      },
+      orderBy: { aPartirDe: "asc" },
+      select: { aPartirDe: true, beneficio: true },
+    });
+    if (ligacoes.length === 0) {
+      return this.auditoria.negarAcesso(
+        ctx,
+        "beneficio",
+        beneficioId,
+        alvo.empresaId,
+      );
+    }
+    const b = ligacoes[0]!.beneficio;
+    const meses: {
+      competencia: Competencia;
+      desconto: number;
+      empresa: number;
+      adicional: number;
+    }[] = [];
+    const [ano, mes] = c.split("-").map(Number) as [number, number];
+    for (let i = 11; i >= 0; i -= 1) {
+      const d = new Date(Date.UTC(ano, mes - 1 - i, 1));
+      const ci = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+      if (!(await this.ativoEm(this.prisma, b, ci))) continue;
+      const [p] = await this.pessoasDoBeneficio(this.prisma, b, ci, [
+        alvo.colaboradorId,
+      ]);
+      if (!p) continue;
+      meses.push({
+        competencia: ci,
+        desconto: p.desconto,
+        empresa: p.empresa,
+        adicional: p.adicional,
+      });
+    }
+    return {
+      id: b.id,
+      nome: b.nome,
+      categoria: b.categoria,
+      situacao: b.situacao,
+      desde: ligacoes[0]!.aPartirDe.toISOString().slice(0, 10),
+      meses,
+    };
+  }
+
+  private async daFichaNaEmpresa(
+    colaboradorId: string,
+    empresaId: string,
+    competencia: string | undefined,
+    ctx: PessoasAuditContext,
+  ): Promise<FichaDeBeneficiosApi> {
     const c = this.competencia(competencia);
     const vinculo = await this.prisma.vinculoFuncional.findFirst({
       where: { colaboradorId, empresaId },

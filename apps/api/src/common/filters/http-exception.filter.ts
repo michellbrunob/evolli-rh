@@ -24,6 +24,14 @@ import {
   RecusaCsrfException,
   RecusaDeNegocioException,
 } from "../erros/recusa-por-campo";
+import {
+  RecusaDoPortalException,
+  type CodigoDoPortal,
+} from "../../portal/recusa-do-portal";
+import type {
+  BloqueioDoPedido,
+  RecusaDeCampo,
+} from "../../portal/regras-portal";
 
 interface ErrorBody {
   status_code: number;
@@ -38,7 +46,14 @@ interface ErrorBody {
     | CodigoDeConflitoDeReferencia
     | CodigoDeIndisponibilidade
     | ConflitoDeDocumentoException["codigo"]
-    | CodigoDeConflitoDoPdi;
+    | CodigoDeConflitoDoPdi
+    | CodigoDoPortal;
+  /** T224 — Portal: tentativas de CPF restantes no convite. */
+  restantes?: number;
+  /** T224 — Portal: campos recusados no "Editar meus dados" (sem valor). */
+  campos?: readonly RecusaDeCampo[];
+  /** T224 — Portal: regras que bloqueiam o pedido de férias ou ausência. */
+  bloqueios?: readonly BloqueioDoPedido[];
   /** T197 — a referência ativa da empresa que já tem o nome (`nome_em_uso`). */
   referencia?: ReferenciaExistente;
   /** T217 (R1-01) — o documento que já ocupa o tipo (`documento_tipo_ja_enviado`). */
@@ -136,6 +151,26 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ? {
             codigo: exception.codigo,
             ...(exception.pdiId ? { pdiId: exception.pdiId } : {}),
+          }
+        : {}),
+      // T224 — Portal: código fixo e os detalhes tipados que o próprio
+      // Portal monta (contagem, nomes de campo, regras). Nunca valor.
+      ...(exception instanceof RecusaDoPortalException
+        ? {
+            codigo: exception.codigo,
+            ...(exception.detalhes.restantes !== undefined
+              ? { restantes: exception.detalhes.restantes }
+              : {}),
+            ...(exception.detalhes.campos
+              ? {
+                  campos: exception.detalhes.campos.map(
+                    ({ campo, motivo }) => ({ campo, motivo }),
+                  ),
+                }
+              : {}),
+            ...(exception.detalhes.bloqueios
+              ? { bloqueios: exception.detalhes.bloqueios }
+              : {}),
           }
         : {}),
       // T197 — código do conflito e, no `nome_em_uso`, só id, código e nome

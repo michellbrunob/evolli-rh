@@ -160,5 +160,16 @@ import { ComentarioColaboradorService } from "./comentarios/comentario-colaborad
         new VerificadorComConfiguracaoDaTela(escolherVerificadorDeArquivos()),
     },
   ],
+  // T224 — o Portal do colaborador reaproveita as regras destes serviços,
+  // sempre com a pessoa e a empresa resolvidas pelo `PortalGuard`.
+  exports: [
+    AusenciasService,
+    BeneficiosService,
+    DependentesService,
+    DocumentoColaboradorService,
+    HistoricoSalarialService,
+    DadosPessoaisColaboradorService,
+    ContatoColaboradorService,
+  ],
 })
 export class PessoasModule {}

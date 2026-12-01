@@ -30,6 +30,7 @@ import { normalizeEmail } from "./normalize-email.util";
 import { AuditService } from "../audit/audit.service";
 import { MfaService } from "./mfa/mfa.service";
 import { MfaConfigService } from "./mfa/mfa-config.service";
+import { senhaDoPortalValida } from "../portal/regras-portal";
 
 const PASSWORD_RESET_TOKEN_TTL_MS = 20 * 60 * 1000; // 20 min (janela §4: 15–30 min)
 
@@ -268,7 +269,13 @@ export class AuthService {
       metadata.requestId,
     );
 
-    if (!this.passwordPolicyService.isValid(newPassword)) {
+    // T224 — a conta do Portal (`colaborador`) segue a regra do Portal (8+,
+    // letra e número, nunca senha comum); as demais, a política de sempre.
+    // Fraca para as duas regras: recusa aqui, antes de olhar o token.
+    if (
+      !this.passwordPolicyService.isValid(newPassword) &&
+      !senhaDoPortalValida(newPassword)
+    ) {
       await this.rateLimitService.recordAttempt(
         `pwreset-attempt:${metadata.ip ?? "unknown"}`,
         metadata.ip,
@@ -292,6 +299,20 @@ export class AuthService {
       );
       await this.auditFailedResetCompletion(metadata);
       throw new BadRequestException();
+    }
+
+    const valida =
+      resetToken.user.role === "colaborador"
+        ? senhaDoPortalValida(newPassword)
+        : this.passwordPolicyService.isValid(newPassword);
+    if (!valida) {
+      await this.rateLimitService.recordAttempt(
+        `pwreset-attempt:${metadata.ip ?? "unknown"}`,
+        metadata.ip,
+        false,
+      );
+      await this.auditFailedResetCompletion(metadata);
+      throw new UnprocessableEntityException();
     }
 
     await this.rateLimitService.recordAttempt(

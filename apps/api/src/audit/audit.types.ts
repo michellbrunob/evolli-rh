@@ -163,6 +163,21 @@ export const AUDIT_ACTIONS = [
   // T223 — Relatório do ano em PDF exportado pelo Dashboard: o `resourceId`
   // é o id da EMPRESA. Nunca número, nome ou dado do relatório.
   "dashboard_relatorio_anual_exportado",
+  // T224 — Portal do colaborador: o `resourceId` é o id do CONVITE, da
+  // ALTERAÇÃO de dados, da AUSÊNCIA ou da CONTA. Nunca e-mail, CPF, token,
+  // senha ou o conteúdo alterado.
+  "portal_convite_enviado",
+  "portal_convite_revogado",
+  "portal_acesso_ativado",
+  "portal_ativacao_recusada",
+  "portal_primeiro_acesso_pedido",
+  "portal_dados_alteracao_pedida",
+  "portal_dados_alteracao_aprovada",
+  "portal_dados_alteracao_recusada",
+  "portal_dados_alteracao_cancelada",
+  "portal_ausencia_pedida",
+  "portal_ausencia_cancelada",
+  "portal_senha_alterada",
   // T219 — Comentários da ficha: o `resourceId` é o id do COMENTÁRIO.
   // Nunca o conteúdo.
   "pessoas_comentario_criado",
@@ -484,7 +499,11 @@ export type AuditResource =
   | "configuracao_email"
   | "configuracao_armazenamento"
   | "configuracao_antivirus"
-  | "email_envio";
+  | "email_envio"
+  // T224 — Portal do colaborador: o convite e a alteração de dados pedida
+  // (o `resourceId` é o id do registro; nas negações, o do colaborador).
+  | "portal_convite"
+  | "portal_alteracao_dados";
 
 export type RecordAuditEventInput =
   | {

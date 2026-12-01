@@ -49,6 +49,11 @@ import {
   somarMeses,
 } from "./calculo-ausencias";
 import {
+  bloqueiosDoPedido,
+  type BloqueioDoPedido,
+} from "../../portal/regras-portal";
+import { RecusaDoPortalException } from "../../portal/recusa-do-portal";
+import {
   AlterarAusenciaDto,
   GrupoDeTipo,
   ListarAusenciasQueryDto,
@@ -59,6 +64,21 @@ import {
   SugerirAusenciaDto,
   SimularReinicioQueryDto,
 } from "./ausencias.dto";
+
+/** T224 — a pessoa e a empresa resolvidas pelo Portal (nunca do navegador). */
+export interface AlvoDaPessoa {
+  readonly colaboradorId: string;
+  readonly empresaId: string;
+}
+
+/** T224 — o pedido de férias ou ausência feito pela própria pessoa. */
+export interface PedidoDoPortal {
+  tipo: TipoAusencia;
+  inicio: Dia;
+  fim: Dia;
+  diasVendidos?: number;
+  observacao?: string | null;
+}
 
 /** A ausência como a tela a recebe. */
 export interface AusenciaApi {
@@ -1049,6 +1069,15 @@ export class AusenciasService {
       empresaId,
       ctx,
     );
+    return this.simularNoVinculo(query, empresaId, principal);
+  }
+
+  /** A simulação no vínculo principal já resolvido (RH ou Portal). */
+  private async simularNoVinculo(
+    query: SimularAusenciaQueryDto,
+    empresaId: string,
+    principal: VinculoDoSaldo,
+  ): Promise<SimulacaoDeAusencia> {
     if (query.fim && query.fim < query.inicio) {
       throw new CamposRecusadosException([
         { campo: "fim", motivo: "fim_antes_do_inicio" },
@@ -1195,6 +1224,15 @@ export class AusenciasService {
     ctx: PessoasAuditContext,
   ): Promise<FeriasDoColaborador> {
     const empresaId = this.empresaDaSessao(ctx, "leitura");
+    return this.feriasNaEmpresa(colaboradorId, empresaId, ctx);
+  }
+
+  /** O saldo e o histórico da pessoa na empresa já resolvida. */
+  private async feriasNaEmpresa(
+    colaboradorId: string,
+    empresaId: string,
+    ctx: PessoasAuditContext,
+  ): Promise<FeriasDoColaborador> {
     const principal = await this.vinculoPrincipal(
       colaboradorId,
       empresaId,
@@ -1254,6 +1292,241 @@ export class AusenciasService {
       reinicios:
         regraDeFerias === "calculada" ? reinicios.map(reinicioParaApi) : [],
     };
+  }
+
+  // ---- Portal do colaborador (T224) ---------------------------------------
+  //
+  // A pessoa e a empresa vêm do `PortalGuard` (sessão → ligação → vínculo
+  // ativo), nunca do navegador. As regras do registro valem iguais (forma,
+  // vínculo, sobreposição, saldo); por cima delas, o que bloqueia o pedido
+  // da própria pessoa (`bloqueiosDoPedido`: CLT e política). O pedido nasce
+  // aguardando o RH; a pessoa só cancela o que ela pediu e ainda aguarda.
+
+  /** Saldo e pedidos da própria pessoa (sem anexo: só o RH vê). */
+  async feriasPeloPortal(
+    alvo: AlvoDaPessoa,
+    ctx: PessoasAuditContext,
+  ): Promise<
+    FeriasDoColaborador & {
+      historico: (AusenciaApi & { pedidoPorVoce: boolean })[];
+    }
+  > {
+    const ferias = await this.feriasNaEmpresa(
+      alvo.colaboradorId,
+      alvo.empresaId,
+      ctx,
+    );
+    // Quais a própria pessoa pediu (só essas ela cancela).
+    const suas = new Set(
+      (
+        await this.prisma.ausencia.findMany({
+          where: {
+            colaboradorId: alvo.colaboradorId,
+            empresaId: alvo.empresaId,
+            registradoPorId: ctx.actor.id,
+          },
+          select: { id: true },
+        })
+      ).map((a) => a.id),
+    );
+    return {
+      ...ferias,
+      historico: ferias.historico.map((a) => ({
+        ...a,
+        pedidoPorVoce: suas.has(a.id),
+      })),
+    };
+  }
+
+  /** A simulação do pedido, com o que bloqueia o envio. */
+  async simularPeloPortal(
+    alvo: AlvoDaPessoa,
+    pedido: PedidoDoPortal,
+    ctx: PessoasAuditContext,
+  ): Promise<SimulacaoDeAusencia & { bloqueios: BloqueioDoPedido[] }> {
+    const principal = await this.vinculoPrincipal(
+      alvo.colaboradorId,
+      alvo.empresaId,
+      ctx,
+    );
+    const simulacao = await this.simularNoVinculo(
+      {
+        colaboradorId: alvo.colaboradorId,
+        tipo: pedido.tipo,
+        inicio: pedido.inicio,
+        fim: pedido.fim,
+        diasVendidos: pedido.tipo === "ferias" ? (pedido.diasVendidos ?? 0) : 0,
+      },
+      alvo.empresaId,
+      principal,
+    );
+    const bloqueios = bloqueiosDoPedido({
+      tipo: pedido.tipo,
+      hoje: hojeEmSaoPaulo(),
+      inicio: pedido.inicio,
+      observacao: pedido.observacao ?? null,
+      avisosClt: simulacao.avisosClt,
+      violacoes: simulacao.politica?.violacoes ?? [],
+    });
+    return { ...simulacao, bloqueios };
+  }
+
+  async pedirPeloPortal(
+    alvo: AlvoDaPessoa,
+    pedido: PedidoDoPortal,
+    ctx: PessoasAuditContext,
+  ): Promise<AusenciaApi> {
+    const { colaboradorId, empresaId } = alvo;
+    const principal = await this.vinculoPrincipal(
+      colaboradorId,
+      empresaId,
+      ctx,
+    );
+    const dto = {
+      colaboradorId,
+      tipo: pedido.tipo,
+      inicio: pedido.inicio,
+      fim: pedido.fim,
+      diasVendidos: pedido.tipo === "ferias" ? (pedido.diasVendidos ?? 0) : 0,
+      observacao: pedido.observacao ?? undefined,
+      aprovada: false,
+    } as RegistrarAusenciaDto;
+    // Primeiro o que bloqueia o pedido da pessoa (tipo, datas, CLT, política).
+    const simulacao = await this.simularPeloPortal(alvo, pedido, ctx);
+    if (simulacao.bloqueios.length > 0) {
+      throw new RecusaDoPortalException("pedido_bloqueado", {
+        bloqueios: simulacao.bloqueios,
+      });
+    }
+    // Depois as regras de sempre do registro.
+    const erros = validarForma(dto);
+    if (principal.situacao !== "ativo") {
+      erros.push({ campo: "colaboradorId", motivo: "indisponivel" });
+    } else if (erros.length === 0) {
+      erros.push(...foraDoVinculo(principal, dto.inicio, dto.fim ?? null));
+    }
+    const regra = regraDeFeriasDoTipo(principal.tipo);
+    if (dto.tipo === "ferias" && regra === "sem_ferias") {
+      erros.push({ campo: "tipo", motivo: "nao_se_aplica" });
+    }
+    if (
+      dto.tipo === "ferias" &&
+      regra === "sem_regra" &&
+      (dto.diasVendidos ?? 0) > 0
+    ) {
+      erros.push({ campo: "diasVendidos", motivo: "nao_se_aplica" });
+    }
+    if (erros.length > 0) throw new CamposRecusadosException(erros);
+
+    const linha = await this.prisma.$transaction(async (tx) => {
+      const periodoInicio = await this.conferirNoBanco(
+        tx,
+        dto,
+        empresaId,
+        principal,
+        regra,
+        null,
+      );
+      // A política de novo, sob a trava (outro pedido pode ter entrado).
+      const avaliacao =
+        dto.tipo === "ferias"
+          ? await this.avaliarPolitica(tx, {
+              ...dto,
+              fim: pedido.fim,
+              empresaId,
+              principal,
+              regra,
+            })
+          : null;
+      if (avaliacao && avaliacao.violacoes.length > 0) {
+        throw new RecusaDoPortalException("pedido_bloqueado", {
+          bloqueios: avaliacao.violacoes.map((violacao) => ({
+            regra: "politica" as const,
+            violacao,
+          })),
+        });
+      }
+      const criada = await tx.ausencia.create({
+        data: {
+          empresaId,
+          colaboradorId,
+          vinculoId: principal.id,
+          tipo: dto.tipo,
+          inicio: dataDoDia(pedido.inicio),
+          fim: dataDoDia(pedido.fim),
+          diasVendidos: dto.diasVendidos ?? 0,
+          periodoAquisitivoInicio: periodoInicio
+            ? dataDoDia(periodoInicio)
+            : null,
+          status: "aguardando_rh",
+          observacao: dto.observacao ?? null,
+          registradoPorId: ctx.actor.id,
+        },
+        include: INCLUSAO,
+      });
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        "portal_ausencia_pedida",
+        "ausencia",
+        criada.id,
+        empresaId,
+      );
+      return criada;
+    });
+    return paraApi(linha, new Map(), false);
+  }
+
+  /** Cancela o pedido da própria pessoa que ainda aguarda decisão. */
+  async cancelarPeloPortal(
+    alvo: AlvoDaPessoa,
+    ausenciaId: string,
+    ctx: PessoasAuditContext,
+  ): Promise<void> {
+    const atual = await this.prisma.ausencia.findFirst({
+      where: {
+        id: ausenciaId,
+        colaboradorId: alvo.colaboradorId,
+        empresaId: alvo.empresaId,
+        excluidaEm: null,
+      },
+      select: { id: true },
+    });
+    // De outra pessoa ou inexistente: o mesmo 404.
+    if (!atual) {
+      return this.auditoria.negarAcesso(
+        ctx,
+        "ausencia",
+        ausenciaId,
+        alvo.empresaId,
+      );
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await this.travarSaldo(tx, alvo.colaboradorId, alvo.empresaId);
+      // Só o que ela pediu e ainda aguarda: o predicado decide sob a trava.
+      const alteradas = await tx.ausencia.updateMany({
+        where: {
+          id: ausenciaId,
+          colaboradorId: alvo.colaboradorId,
+          empresaId: alvo.empresaId,
+          excluidaEm: null,
+          registradoPorId: ctx.actor.id,
+          status: { in: ["aguardando_rh", "aguardando_gestor"] },
+        },
+        data: { status: "cancelada" },
+      });
+      if (alteradas.count === 0) {
+        throw new RecusaDoPortalException("pedido_nao_cancelavel");
+      }
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        "portal_ausencia_cancelada",
+        "ausencia",
+        ausenciaId,
+        alvo.empresaId,
+      );
+    });
   }
 
   // ---- ajustar período (reinício da contagem) ------------------------------
