@@ -3694,12 +3694,20 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** agendamento, recorrência, calendário, PDF da 1:1 e vínculo com o PDI.
 
 120.  **T223 - Relatório do ano em PDF**
-      - **Estado:** em andamento na branch `codex/t223-relatorio-anual`, a partir do squash da T222
-        em `main` (`15a3506`, PR #213).
+      - **Estado:** **integrada** em `main` pela PR #214 (squash `a5f16cc`, 01/12/2026).
       - **Objetivo:** gerar pelo Dashboard o relatório anual do time em PDF, com janela de opções e
         janela de arquivo pronto, conforme o
         [documento de decisão](../docs/decisions/t223-relatorio-anual-pdf.md).
       - **Fora de escopo:** análise por IA, folha de pagamento e os novos indicadores nas abas.
+
+121.  **T224 - Portal do colaborador**
+      - **Estado:** em andamento na branch `codex/t224-portal`, a partir do squash da T223 em `main`
+        (`a5f16cc`, PR #214). Sem PR.
+      - **Objetivo:** portal do colaborador com convite, ativação e login únicos, início, dados
+        pessoais com edição aprovada pelo RH, documentos, holerite, férias e ausências, benefícios,
+        pesquisas, desenvolvimento (PDI e 1:1), escala e ponto e solicitações, conforme o
+        [documento de decisão](../docs/decisions/t224-portal-colaborador.md).
+      - **Fora de escopo:** mural de comunicados (fatia 2) e IA.
 
 ## Regra obrigatória para as próximas tarefas
 
