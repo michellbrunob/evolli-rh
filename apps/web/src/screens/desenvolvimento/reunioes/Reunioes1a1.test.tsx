@@ -171,10 +171,64 @@ describe("lista das 1:1 (R-02..R-07)", () => {
     const servico = servicoFalso();
     render(<ListaDe1a1 servico={servico} onNavegar={vi.fn()} />);
     await screen.findByRole("table", { name: "Reuniões 1:1" });
-    fireEvent.click(screen.getByRole("button", { name: "Exportar Excel" }));
+    // Revisão T222 (menus, item 7): o Excel fica no menu Exportar.
+    fireEvent.pointerDown(screen.getByRole("button", { name: /^Exportar/ }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    const menu = await screen.findByRole("menu");
+    expect(menu).toHaveTextContent("o colaborador vê a 1:1 no Portal");
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: "Excel da lista" }),
+    );
     await waitFor(() => expect(vi.mocked(baixarArquivo)).toHaveBeenCalled());
     expect(vi.mocked(servico.exportar)).toHaveBeenCalledWith(
       expect.objectContaining({ ordenar: "tempo" }),
+    );
+  });
+
+  it("revisão T222 (menus, item 7): ⋯ da linha com Ver, Registrar e Abrir cadastro", async () => {
+    const onNavegar = vi.fn();
+    render(<ListaDe1a1 servico={servicoFalso()} onNavegar={onNavegar} />);
+    await screen.findByRole("table", { name: "Reuniões 1:1" });
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Ações de Ana Sintética" }),
+      {
+        button: 0,
+        ctrlKey: false,
+      },
+    );
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent),
+    ).toEqual(["Ver 1:1 da pessoa", "Registrar 1:1", "Abrir cadastro"]);
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: "Registrar 1:1" }),
+    );
+    expect(onNavegar).toHaveBeenLastCalledWith({
+      tela: "novaReuniao",
+      colaboradorId: "p1",
+    });
+  });
+
+  it("revisão T222 (menus, item 3): Nova 1:1 com seta, descrição e rodapé", async () => {
+    render(<ListaDe1a1 servico={servicoFalso()} onNavegar={vi.fn()} />);
+    await screen.findByRole("table", { name: "Reuniões 1:1" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: /Nova 1:1/ }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu).getByRole("menuitem", { name: "Registrar 1:1" }),
+    ).toHaveAccessibleDescription(
+      "Uma conversa que já aconteceu, com entregáveis",
+    );
+    expect(menu.querySelectorAll(".pdi-menu-item__seta")).toHaveLength(2);
+    expect(menu).toHaveTextContent(
+      "O colaborador vê a 1:1 registrada no Portal.",
     );
   });
 });
@@ -218,6 +272,28 @@ describe("escolha de quem (R-08, revisão item 10)", () => {
       screen.getByRole("button", { name: "Registrar 1:1 com Ana Sintética" }),
     );
     expect(onRegistrar).toHaveBeenCalledWith("p1");
+  });
+
+  it("revisão T222 (menus, item 8): ordenar por nome A–Z", async () => {
+    render(
+      <EscolhaDaPessoa1a1
+        servico={servicoFalso()}
+        tituloId="t"
+        onRegistrar={vi.fn()}
+        onVoltar={vi.fn()}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("tab", { name: /Todos da empresa/ }),
+    );
+    const ordem = screen.getByRole("combobox", { name: "Ordenar" });
+    expect(ordem).toHaveTextContent("Mais tempo sem 1:1");
+    fireEvent.click(ordem);
+    fireEvent.click(await screen.findByRole("option", { name: /Nome A–Z/ }));
+    const linhas = within(
+      screen.getByRole("table", { name: "Pessoas para registrar 1:1" }),
+    ).getAllByRole("row");
+    expect(linhas[1]).toHaveTextContent("Ana Sintética");
   });
 
   it("ordena por mais tempo sem 1:1", () => {
@@ -279,13 +355,11 @@ describe("registrar 1:1 (R-09..R-18)", () => {
     });
     const servico = servicoFalso({
       lembrar,
-      preparo: vi
-        .fn()
-        .mockResolvedValue({
-          ...PREPARO,
-          podeLembrar: true,
-          emailDisponivel: true,
-        }),
+      preparo: vi.fn().mockResolvedValue({
+        ...PREPARO,
+        podeLembrar: true,
+        emailDisponivel: true,
+      }),
     });
     const onTrocarPessoa = vi.fn();
     montarAssistente(servico, { onTrocarPessoa });
@@ -525,9 +599,14 @@ describe("página da 1:1 (R-19..R-25)", () => {
       button: 0,
       ctrlKey: false,
     });
-    fireEvent.click(
-      await screen.findByRole("menuitem", { name: "Excluir 1:1" }),
+    const excluir = await screen.findByRole("menuitem", {
+      name: "Excluir 1:1",
+    });
+    // Revisão T222 (menus, item 7): separador antes de excluir.
+    expect(excluir.previousElementSibling?.getAttribute("role")).toBe(
+      "separator",
     );
+    fireEvent.click(excluir);
     expect(
       await screen.findByText(
         /A 1:1 de 01\/12\/2026 entre Ana Sintética e Gestora Exemplo sai do histórico, com 1 entregável, 0 comentários e a nota privada/,
@@ -571,8 +650,19 @@ describe("histórico da pessoa (R-26/R-27)", () => {
     ).toBeTruthy();
     expect(screen.getByText("Sem gestor no cadastro")).toBeTruthy();
     expect(screen.getByText("Sem PDI em andamento")).toBeTruthy();
+    // Revisão T222 (menus, item 7): ⋯ com Registrar 1:1 e Abrir cadastro.
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Mais ações" }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent),
+    ).toEqual(["Registrar 1:1", "Abrir cadastro"]);
     fireEvent.click(
-      screen.getAllByRole("button", { name: "Registrar 1:1" })[0]!,
+      within(menu).getByRole("menuitem", { name: "Registrar 1:1" }),
     );
     expect(onRegistrar).toHaveBeenCalledWith("p2");
   });

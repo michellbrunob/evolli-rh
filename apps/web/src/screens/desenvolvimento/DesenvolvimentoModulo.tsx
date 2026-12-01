@@ -281,6 +281,7 @@ function Tela({
           key={rota.id}
           tituloId={DESENVOLVIMENTO_TITULO_ID}
           pdiId={rota.id}
+          {...(rota.concluir ? { janelaInicial: "concluir" as const } : {})}
           onVoltar={() => onNavegar({ tela: "lista" })}
           onAbrirPdi={(id) => onNavegar({ tela: "pdi", id })}
           onAbrirRascunho={(id) => onNavegar({ tela: "rascunho", id })}

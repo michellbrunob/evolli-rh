@@ -3288,6 +3288,12 @@ a.pdi-chip-anexo__abrir:hover .pdi-chip-anexo__nome {
   gap: 1px;
   padding-block: var(--space-xxs);
 }
+/* T222 — a seta › do item que abre um fluxo, encostada à direita. */
+.pdi-menu-item__seta {
+  display: inline-flex;
+  margin-left: auto;
+  color: var(--color-ink-muted);
+}
 .pdi-menu-item__descricao {
   color: var(--color-ink-muted);
   font-size: var(--text-caption);

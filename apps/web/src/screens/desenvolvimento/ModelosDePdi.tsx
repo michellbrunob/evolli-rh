@@ -42,6 +42,7 @@ import type {
 import { DESENVOLVIMENTO_TITULO_ID } from "./ListaDePdis";
 import { JanelaDeArquivarModelo } from "./JanelaDeArquivarModelo";
 import { IconeDaCategoria } from "./pdi/EditorDoPlano";
+import { ItemDoMenu } from "./pdi/componentesDoPdi";
 
 const semAcento = (t: string) =>
   t.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
@@ -366,12 +367,13 @@ function CartaoDoModelo({
             <IconeMaisAcoes tamanho={18} />
           </DropdownMenuTrigger>
           <DropdownMenuContent className="desenvolvimento__menu">
-            <DropdownMenuItem
+            {/* Revisão T222 (item 5): a prévia primeiro, sem criar nada. */}
+            <ItemDoMenu
               icone={<IconeVer tamanho={16} />}
               onSelect={onAbrir}
-            >
-              Abrir página do modelo
-            </DropdownMenuItem>
+              titulo="Ver prévia"
+              descricao="O plano do modelo, sem criar nada"
+            />
             {podeEditar ? (
               <DropdownMenuItem
                 icone={<IconeModelo tamanho={16} />}
@@ -389,13 +391,17 @@ function CartaoDoModelo({
               </DropdownMenuItem>
             ) : null}
             {podeEditar ? (
-              <DropdownMenuItem
+              <ItemDoMenu
                 icone={<IconeCopiar tamanho={16} />}
                 onSelect={onDuplicar}
                 disabled={duplicando}
-              >
-                {m.editavel ? "Duplicar" : "Duplicar para a empresa"}
-              </DropdownMenuItem>
+                titulo={m.editavel ? "Duplicar" : "Duplicar para a empresa"}
+                descricao={
+                  m.editavel
+                    ? "Uma cópia deste modelo, para editar"
+                    : "Vira um modelo seu, que dá para editar"
+                }
+              />
             ) : null}
             {podeEditar && m.editavel ? (
               <>

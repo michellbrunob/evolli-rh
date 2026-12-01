@@ -29,11 +29,19 @@ import {
   IconeEnviar,
   IconeLink,
   IconeMais,
+  IconeMaisAcoes,
   IconeRemover,
   IconeTempo,
   IconeVisto,
 } from "../../../ui/icones";
 import type { ConteudoDoAviso } from "../../../ui/AvisoFlutuante";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../../ui/DropdownMenu";
 import {
   AnelDeProgresso,
   Avatar,
@@ -584,38 +592,44 @@ function CartaoDoPontoNaPagina({
             />
           </span>
           {podeEditar || podeAnexar ? (
+            // Revisão T222 (menus, item 9): as ações do ponto num ⋯.
             <span className="pdi-ponto__acoes">
-              {podeAnexar ? (
-                <button
-                  type="button"
+              <DropdownMenu>
+                <DropdownMenuTrigger
                   className="pdi-icone-botao"
-                  aria-label={`Anexar ao ponto ${ponto.titulo}`}
-                  title="Anexar arquivo ou link"
-                  onClick={() => onAnexar(ponto)}
+                  aria-label={`Ações do ponto ${ponto.titulo}`}
                 >
-                  <IconeLink tamanho={14} />
-                </button>
-              ) : null}
-              {podeEditar ? (
-                <>
-                  <button
-                    type="button"
-                    className="pdi-icone-botao"
-                    aria-label={`Editar o plano (${ponto.titulo})`}
-                    onClick={onEditarPlano}
-                  >
-                    <IconeEditar tamanho={14} />
-                  </button>
-                  <button
-                    type="button"
-                    className="pdi-icone-botao"
-                    aria-label={`Excluir o ponto ${ponto.titulo}`}
-                    onClick={() => onExcluirPonto(ponto)}
-                  >
-                    <IconeRemover tamanho={14} />
-                  </button>
-                </>
-              ) : null}
+                  <IconeMaisAcoes tamanho={16} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="desenvolvimento__menu">
+                  {podeAnexar ? (
+                    <DropdownMenuItem
+                      icone={<IconeLink tamanho={16} />}
+                      onSelect={() => onAnexar(ponto)}
+                    >
+                      Anexar arquivo ou link
+                    </DropdownMenuItem>
+                  ) : null}
+                  {podeEditar ? (
+                    <>
+                      <DropdownMenuItem
+                        icone={<IconeEditar tamanho={16} />}
+                        onSelect={onEditarPlano}
+                      >
+                        Editar no plano
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem
+                        className="desenvolvimento__menu-perigo"
+                        icone={<IconeRemover tamanho={16} />}
+                        onSelect={() => onExcluirPonto(ponto)}
+                      >
+                        Excluir ponto
+                      </DropdownMenuItem>
+                    </>
+                  ) : null}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </span>
           ) : null}
         </span>
@@ -906,6 +920,59 @@ function LinhaDoEntregavel({
           </span>
         ) : null}
         <span className="pdi-peso">{e.peso}%</span>
+        {(conduz && !encerrado) || onAnexar || comenta ? (
+          // Revisão T222 (menus, item 9): as ações do entregável num ⋯.
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className="pdi-icone-botao"
+              aria-label={`Ações do entregável ${e.titulo}`}
+            >
+              <IconeMaisAcoes tamanho={16} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="desenvolvimento__menu">
+              {conduz && !encerrado && podeMarcar ? (
+                <DropdownMenuItem
+                  icone={<IconeVisto tamanho={16} />}
+                  disabled={ocupado}
+                  onSelect={() =>
+                    void mudar(concluido ? "reabrir" : "concluir")
+                  }
+                >
+                  {concluido ? "Reabrir" : "Concluir"}
+                </DropdownMenuItem>
+              ) : null}
+              {conduz &&
+              !encerrado &&
+              (e.estado === "pendente" || e.estado === "para_conferir") ? (
+                <DropdownMenuItem
+                  icone={<IconeAviso tamanho={16} />}
+                  onSelect={() => {
+                    setAberto(true);
+                    setAjuste("");
+                  }}
+                >
+                  Pedir ajuste
+                </DropdownMenuItem>
+              ) : null}
+              {comenta ? (
+                <DropdownMenuItem
+                  icone={<IconeComentario tamanho={16} />}
+                  onSelect={() => setAberto(true)}
+                >
+                  Comentar
+                </DropdownMenuItem>
+              ) : null}
+              {onAnexar ? (
+                <DropdownMenuItem
+                  icone={<IconeLink tamanho={16} />}
+                  onSelect={onAnexar}
+                >
+                  Anexar ao ponto
+                </DropdownMenuItem>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
         <button
           type="button"
           className={
@@ -980,17 +1047,6 @@ function LinhaDoEntregavel({
                 onChange={(ev) => setTexto(ev.target.value)}
                 onKeyDown={aoTeclar}
               />
-              {onAnexar ? (
-                <button
-                  type="button"
-                  className="pdi-icone-botao"
-                  aria-label={`Anexar ao ponto de ${e.titulo}`}
-                  title="Anexar arquivo ou link ao ponto"
-                  onClick={onAnexar}
-                >
-                  <IconeLink tamanho={14} />
-                </button>
-              ) : null}
               <button
                 type="button"
                 className="pdi-icone-botao"

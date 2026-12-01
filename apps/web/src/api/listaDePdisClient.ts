@@ -41,6 +41,7 @@ export type AcaoPdi =
   | "concluir"
   | "cancelar"
   | "arquivar"
+  | "desarquivar"
   | "excluir"
   | "editar_dados"
   | "editar_plano"
@@ -320,6 +321,16 @@ export function duplicarPdi(
 
 export function arquivarPdi(pdiId: string): Promise<unknown> {
   return pedir(`/pdis/${id(pdiId)}/arquivar`, "POST");
+}
+
+/** Revisão T222 — o arquivado volta ao estado anterior. */
+export function desarquivarPdi(pdiId: string): Promise<unknown> {
+  return pedir(`/pdis/${id(pdiId)}/desarquivar`, "POST");
+}
+
+/** Revisão T222 — retomar o pausado pela linha da lista. */
+export function retomarPdiDaLista(pdiId: string): Promise<unknown> {
+  return pedir(`/pdis/${id(pdiId)}/retomar`, "POST");
 }
 
 export function excluirPdi(pdiId: string): Promise<void> {

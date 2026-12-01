@@ -585,6 +585,7 @@ enum AuditAction {
   desenvolvimento_pdi_concluido         @map("desenvolvimento.pdi.concluido")
   desenvolvimento_pdi_cancelado         @map("desenvolvimento.pdi.cancelado")
   desenvolvimento_pdi_arquivado         @map("desenvolvimento.pdi.arquivado")
+  desenvolvimento_pdi_desarquivado      @map("desenvolvimento.pdi.desarquivado")
   desenvolvimento_pdi_excluido          @map("desenvolvimento.pdi.excluido")
   desenvolvimento_pdi_duplicado         @map("desenvolvimento.pdi.duplicado")
   // T221 — lembrete manual do PDI por e-mail (só o id do PDI).

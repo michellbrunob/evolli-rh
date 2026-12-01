@@ -14,6 +14,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../../ui";
 import {
@@ -201,6 +202,7 @@ export function PaginaDa1a1({
                 >
                   Baixar PDF (sem a nota privada)
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem
                   icone={<IconeRemover tamanho={16} />}
                   className="desenvolvimento__menu-perigo"

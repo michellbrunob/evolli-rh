@@ -1343,8 +1343,25 @@ describe("T218 — PDI (e2e)", () => {
         .send()
         .expect(200);
       expect(arquivado.body.arquivado).toBe(true);
-      expect(arquivado.body.acoes).toEqual([]);
+      // Revisão T222 (menus, item 1): o arquivado só pode ser desarquivado.
+      expect(arquivado.body.acoes).toEqual(["desarquivar"]);
       await post(`/v1/pdis/${pdi.id}/arquivar`, rhA).send().expect(409);
+      // Desarquivar: o gestor e outros papéis não; o RH volta ao estado anterior.
+      await post(`/v1/pdis/${pdi.id}/desarquivar`, gestorA).send().expect(403);
+      await post(`/v1/pdis/${pdi.id}/desarquivar`, rhB).send().expect(404);
+      const volta = await post(`/v1/pdis/${pdi.id}/desarquivar`, rhA)
+        .send()
+        .expect(200);
+      expect(volta.body).toMatchObject({
+        arquivado: false,
+        estado: "cancelado",
+      });
+      expect(volta.body.acoes).toEqual(["arquivar"]);
+      await post(`/v1/pdis/${pdi.id}/desarquivar`, rhA).send().expect(409);
+      expect((await trilha(pdi.id)).map((e) => e.action)).toContain(
+        "desenvolvimento_pdi_desarquivado",
+      );
+      await post(`/v1/pdis/${pdi.id}/arquivar`, rhA).send().expect(200);
       const tipos = (
         await get(`/v1/pdis/${pdi.id}/eventos?grupo=pdi`, rhA).expect(200)
       ).body.map(
@@ -1352,6 +1369,8 @@ describe("T218 — PDI (e2e)", () => {
           `${x.tipo}:${x.de ?? ""}>${x.para ?? ""}`,
       );
       expect(tipos).toEqual([
+        "arquivado:cancelado>",
+        "desarquivado:>cancelado",
         "arquivado:cancelado>",
         "estado_alterado:em_andamento>cancelado",
         "estado_alterado:pausado>em_andamento",

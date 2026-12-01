@@ -313,6 +313,20 @@ export class PdisController {
     return this.service.arquivar(id, ctx(a, r));
   }
 
+  @Post(":pdiId/desarquivar")
+  @HttpCode(200)
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("pdi", "alter")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Desarquiva: volta ao estado anterior" })
+  desarquivar(
+    @Param("pdiId", ParseUUIDPipe) id: string,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.service.desarquivar(id, ctx(a, r));
+  }
+
   @Post(":pdiId/lembrete")
   @HttpCode(202)
   @UseGuards(CsrfGuard, AuthorizationGuard)

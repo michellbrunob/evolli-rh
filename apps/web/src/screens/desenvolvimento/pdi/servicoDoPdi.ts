@@ -5,6 +5,7 @@
 import * as pdi from "../../../api/pdiClient";
 import {
   arquivarPdi,
+  desarquivarPdi,
   duplicarPdi,
   excluirPdi,
 } from "../../../api/listaDePdisClient";
@@ -51,6 +52,8 @@ export interface ServicoDoPdi {
   readonly concluirPdi: typeof pdi.concluirPdi;
   readonly cancelarPdi: typeof pdi.cancelarPdi;
   readonly arquivarPdi: (pdiId: string) => Promise<pdi.PdiDetalhe>;
+  /** Revisão T222: o arquivado volta ao estado anterior. */
+  readonly desarquivarPdi?: (pdiId: string) => Promise<pdi.PdiDetalhe>;
   readonly duplicarPdi: (
     pdiId: string,
     colaboradorId: string,
@@ -98,6 +101,7 @@ export const servicoDoPdiDoServidor: ServicoDoPdi = {
   cancelarPdi: pdi.cancelarPdi,
   // A API devolve o detalhe do PDI arquivado (apêndice B.5).
   arquivarPdi: (pdiId) => arquivarPdi(pdiId) as Promise<pdi.PdiDetalhe>,
+  desarquivarPdi: (pdiId) => desarquivarPdi(pdiId) as Promise<pdi.PdiDetalhe>,
   duplicarPdi,
   mudarEntregavel: pdi.mudarEntregavel,
   pedirAjuste: pdi.pedirAjuste,

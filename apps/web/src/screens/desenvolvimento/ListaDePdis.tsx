@@ -26,6 +26,7 @@ import {
   IconeAviso,
   IconeBaixarArquivo,
   IconeBuscar,
+  IconeCancelar,
   IconeComentario,
   IconeCopiar,
   IconeDesativar,
@@ -40,6 +41,8 @@ import {
   IconeModelo,
   IconePlanilha,
   IconeRemover,
+  IconeRepetir,
+  IconeSucesso,
   IconeVer,
 } from "../../ui/icones";
 import { diaCivilDeHoje } from "../../format/data";
@@ -61,7 +64,7 @@ import { baixarArquivo } from "../dashboard/exportacao";
 import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
 import { PaginacaoSimples } from "../pessoas/PaginacaoSimples";
 import { useAvisar } from "../pesquisas/avisos";
-import { ItemDoMenu } from "./pdi/componentesDoPdi";
+import { ItemDoMenu, RodapeDoMenu } from "./pdi/componentesDoPdi";
 import { AbasDoDesenvolvimento } from "./AbasDoDesenvolvimento";
 import { JanelaDeCancelar, JanelaDePausar } from "./pdi/JanelasDoPdi";
 import { iniciais } from "./pdi/regrasDoPdi";
@@ -74,9 +77,11 @@ import {
   ROTULO_DO_FOCO,
   TOM_DO_ESTADO,
   textoDoLote,
+  type AcaoDoLote,
 } from "./regrasDeDesenvolvimento";
 import { enviarLembreteDoPdi } from "../../api/pdiClient";
 import { pdfDosPdis } from "../../api/pdfDesenvolvimentoClient";
+import { desarquivarPdi, retomarPdiDaLista } from "../../api/listaDePdisClient";
 import type {
   OpcaoSimples,
   ServicoDeDesenvolvimento,
@@ -249,6 +254,9 @@ export function ListaDePdis({
   const [cancelar, setCancelar] = useState<ItemDaListaDePdis | null>(null);
   const [cancelando, setCancelando] = useState(false);
   const [duplicar, setDuplicar] = useState<ItemDaListaDePdis | null>(null);
+  const [pausarDaLinha, setPausarDaLinha] = useState<ItemDaListaDePdis | null>(
+    null,
+  );
 
   const recarregar = useCallback(() => setVersao((v) => v + 1), []);
   const limparSelecao = useCallback(() => setSelecionados(new Map()), []);
@@ -365,7 +373,7 @@ export function ListaDePdis({
   }
 
   async function aplicarLote(
-    acao: "pausar" | "arquivar",
+    acao: AcaoDoLote,
     itens: readonly ItemDaListaDePdis[],
     executar: (id: string) => Promise<unknown>,
   ) {
@@ -629,6 +637,20 @@ export function ListaDePdis({
                       onExcluir={() => setExcluir(item)}
                       onCancelar={() => setCancelar(item)}
                       onPdf={() => void exportarPdf([item.id])}
+                      onPausar={() => setPausarDaLinha(item)}
+                      onRetomar={() =>
+                        void aplicarLote("retomar", [item], (id) =>
+                          (servico.retomarPdi ?? retomarPdiDaLista)(id),
+                        )
+                      }
+                      onConcluir={() =>
+                        onNavegar({ tela: "pdi", id: item.id, concluir: true })
+                      }
+                      onDesarquivar={() =>
+                        void aplicarLote("desarquivar", [item], (id) =>
+                          (servico.desarquivarPdi ?? desarquivarPdi)(id),
+                        )
+                      }
                     />
                   ))
                 )}
@@ -665,21 +687,34 @@ export function ListaDePdis({
         />
       ) : null}
       <JanelaDePausar
-        aberto={loteAberto === "pausar"}
+        aberto={loteAberto === "pausar" || pausarDaLinha !== null}
         hoje={diaCivilDeHoje()}
         ocupado={aplicandoLote}
-        titulo={`Pausar ${plural(lote.pausaveis.length, "PDI", "PDIs")}`}
-        nota={notaDosDeFora(
-          selecionados.size - lote.pausaveis.length,
-          "não está em andamento",
-          "não estão em andamento",
-        )}
-        onFechar={() => setLoteAberto(null)}
-        onConfirmar={(motivo, retomada) =>
-          void aplicarLote("pausar", lote.pausaveis, (id) =>
-            servico.pausarPdi(id, { motivo, retomadaPrevista: retomada }),
-          )
+        titulo={
+          pausarDaLinha
+            ? "Pausar PDI"
+            : `Pausar ${plural(lote.pausaveis.length, "PDI", "PDIs")}`
         }
+        nota={
+          pausarDaLinha
+            ? null
+            : notaDosDeFora(
+                selecionados.size - lote.pausaveis.length,
+                "não está em andamento",
+                "não estão em andamento",
+              )
+        }
+        onFechar={() => {
+          setLoteAberto(null);
+          setPausarDaLinha(null);
+        }}
+        onConfirmar={(motivo, retomada) => {
+          const itens = pausarDaLinha ? [pausarDaLinha] : lote.pausaveis;
+          setPausarDaLinha(null);
+          void aplicarLote("pausar", itens, (id) =>
+            servico.pausarPdi(id, { motivo, retomadaPrevista: retomada }),
+          );
+        }}
       />
       <JanelaDeArquivarEmMassa
         aberto={loteAberto === "arquivar"}
@@ -944,36 +979,29 @@ function MenuExportar({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="desenvolvimento__menu">
-        <DropdownMenuItem
+        <ItemDoMenu
           icone={<IconePlanilha tamanho={16} />}
           onSelect={onExcel}
-        >
-          <span className="desenvolvimento__menu-texto">
-            <span>Excel da lista</span>
-            <span className="desenvolvimento__suave">
-              Abas PDIs, Pontos e Entregáveis
-            </span>
-          </span>
-        </DropdownMenuItem>
-        <DropdownMenuItem
+          titulo="Excel da lista"
+          descricao="Abas PDIs, Pontos e Entregáveis, com os filtros aplicados"
+        />
+        {/* Revisão T222 (item 4): sem seleção, desabilitado com o motivo. */}
+        <ItemDoMenu
           icone={<IconeDocumento tamanho={16} />}
           disabled={selecionados === 0}
           onSelect={onPdf}
-        >
-          <span className="desenvolvimento__menu-texto">
-            <span>PDF dos PDIs selecionados</span>
-            <span className="desenvolvimento__suave">
-              {selecionados > 0
-                ? `${plural(selecionados, "PDI", "PDIs")}, um por página`
-                : "Selecione PDIs na lista"}
-            </span>
-          </span>
-        </DropdownMenuItem>
+          titulo="PDF dos PDIs selecionados"
+          descricao={
+            selecionados > 0
+              ? `${plural(selecionados, "PDI", "PDIs")}, um por página, sem a nota privada`
+              : "Selecione PDIs na lista para gerar o PDF"
+          }
+        />
         <DropdownMenuSeparator />
-        <p className="desenvolvimento__menu-nota">
-          <IconeInformacao tamanho={12} />
-          Usa os filtros aplicados na lista
-        </p>
+        <RodapeDoMenu>
+          <IconeInformacao tamanho={12} />A nota privada não entra; o
+          colaborador vê o PDI no Portal.
+        </RodapeDoMenu>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -996,16 +1024,22 @@ function BotaoNovoPdi({
       <DropdownMenuContent className="desenvolvimento__menu">
         <ItemDoMenu
           icone={<IconeModelo tamanho={16} />}
+          fluxo
           onSelect={() => onNavegar({ tela: "modelos", origem: "sistema" })}
           titulo="Usar um modelo"
-          descricao="Do sistema ou criado pela empresa"
+          descricao="Da biblioteca ou criado pela empresa"
         />
         <ItemDoMenu
           icone={<IconeEditar tamanho={16} />}
+          fluxo
           onSelect={() => onNavegar({ tela: "novoPdi", comecar: "zero" })}
           titulo="Do zero"
           descricao="Você monta as categorias, os pontos e os entregáveis"
         />
+        <DropdownMenuSeparator />
+        <RodapeDoMenu>
+          <IconeInformacao tamanho={12} />O colaborador vê o PDI no Portal.
+        </RodapeDoMenu>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -1216,6 +1250,10 @@ function LinhaDoPdi({
   onExcluir,
   onCancelar,
   onPdf,
+  onPausar,
+  onRetomar,
+  onConcluir,
+  onDesarquivar,
 }: {
   readonly item: ItemDaListaDePdis;
   readonly podeCriar: boolean;
@@ -1229,6 +1267,10 @@ function LinhaDoPdi({
   readonly onExcluir: () => void;
   readonly onCancelar: () => void;
   readonly onPdf: () => void;
+  readonly onPausar: () => void;
+  readonly onRetomar: () => void;
+  readonly onConcluir: () => void;
+  readonly onDesarquivar: () => void;
 }) {
   const estado: EstadoDaListaPdi = item.arquivado ? "arquivado" : item.estado;
   const titulo = item.titulo?.trim() || "PDI sem título";
@@ -1237,8 +1279,13 @@ function LinhaDoPdi({
   const acoes = item.acoes ?? [];
   const podeArquivar = acoes.includes("arquivar");
   const podeExcluir = acoes.includes("excluir");
-  // P2-07: no rascunho, "Cancelar PDI" fica no lugar de Duplicar.
-  const podeCancelar = rascunho && acoes.includes("cancelar");
+  // P2-07: no rascunho, "Cancelar PDI" fica no lugar de Duplicar. Revisão
+  // T222 (item 6): em andamento e pausado também cancelam pela linha.
+  const podeCancelar = acoes.includes("cancelar");
+  const podePausar = acoes.includes("pausar");
+  const podeRetomar = acoes.includes("retomar");
+  const podeConcluir = acoes.includes("concluir");
+  const podeDesarquivar = acoes.includes("desarquivar");
   const podeDuplicar = podeCriar && !rascunho;
   return (
     <tr
@@ -1387,13 +1434,50 @@ function LinhaDoPdi({
                   Duplicar para outra pessoa
                 </DropdownMenuItem>
               ) : null}
-              {podeArquivar || podeExcluir || podeCancelar ? (
+              {podeDesarquivar ? (
+                <DropdownMenuItem
+                  icone={<IconeArquivar tamanho={16} />}
+                  onSelect={onDesarquivar}
+                >
+                  Desarquivar
+                </DropdownMenuItem>
+              ) : null}
+              {podeArquivar ||
+              podeExcluir ||
+              podeCancelar ||
+              podePausar ||
+              podeRetomar ||
+              podeConcluir ? (
                 <DropdownMenuSeparator />
+              ) : null}
+              {podePausar ? (
+                <DropdownMenuItem
+                  icone={<IconeDesativar tamanho={16} />}
+                  onSelect={onPausar}
+                >
+                  Pausar
+                </DropdownMenuItem>
+              ) : null}
+              {podeRetomar ? (
+                <DropdownMenuItem
+                  icone={<IconeRepetir tamanho={16} />}
+                  onSelect={onRetomar}
+                >
+                  Retomar
+                </DropdownMenuItem>
+              ) : null}
+              {podeConcluir ? (
+                <DropdownMenuItem
+                  icone={<IconeSucesso tamanho={16} />}
+                  onSelect={onConcluir}
+                >
+                  Concluir
+                </DropdownMenuItem>
               ) : null}
               {podeCancelar ? (
                 <DropdownMenuItem
                   className="desenvolvimento__menu-perigo"
-                  icone={<IconeAviso tamanho={16} />}
+                  icone={<IconeCancelar tamanho={16} />}
                   onSelect={onCancelar}
                 >
                   Cancelar PDI

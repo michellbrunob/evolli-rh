@@ -136,6 +136,8 @@ export const AUDIT_ACTIONS = [
   "desenvolvimento_pdi_concluido",
   "desenvolvimento_pdi_cancelado",
   "desenvolvimento_pdi_arquivado",
+  // Revisão T222: o arquivado volta ao estado anterior. Só o id do PDI.
+  "desenvolvimento_pdi_desarquivado",
   "desenvolvimento_pdi_excluido",
   "desenvolvimento_pdi_duplicado",
   // T221 — lembrete manual do PDI por e-mail. Só o id do PDI.

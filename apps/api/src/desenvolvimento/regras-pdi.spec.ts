@@ -344,8 +344,11 @@ describe("T218 — regras do PDI", () => {
       expect(acaoPermitida("rascunho", false, "excluir")).toBe(true);
     });
 
-    it("arquivado não permite nada", () => {
-      expect(acoesPermitidas("concluido", true)).toEqual([]);
+    it("arquivado só permite desarquivar (revisão T222)", () => {
+      expect(acoesPermitidas("concluido", true)).toEqual(["desarquivar"]);
+      expect(acaoPermitida("cancelado", true, "desarquivar")).toBe(true);
+      expect(acaoPermitida("cancelado", false, "desarquivar")).toBe(false);
+      expect(acaoPermitida("em_andamento", true, "desarquivar")).toBe(false);
       expect(acaoPermitida("cancelado", true, "arquivar")).toBe(false);
       expect(acoesPermitidas("cancelado", false)).toEqual(["arquivar"]);
     });

@@ -64,6 +64,8 @@ export function EscolhaDaPessoa1a1({
   const [gestor, setGestor] = useState(TODOS);
   const [departamento, setDepartamento] = useState(TODOS);
   const [situacao, setSituacao] = useState<SituacaoDe1a1 | "">(TODOS);
+  // Revisão T222 (menus, item 8): a ordem escolhida pela pessoa.
+  const [ordem, setOrdem] = useState<"tempo" | "nome">("tempo");
 
   useEffect(() => {
     let vivo = true;
@@ -108,18 +110,22 @@ export function EscolhaDaPessoa1a1({
         .map(([valor, rotulo]) => ({ valor, rotulo })),
     ];
   };
-  const visiveis = ordenarPorTempoSem1a1(
-    daAba.filter(
-      (l) =>
-        sem(`${l.colaborador.nome} ${l.gestor?.nome ?? ""}`).includes(
-          sem(busca),
-        ) &&
-        (gestor === TODOS || (l.gestor?.id ?? NENHUM) === gestor) &&
-        (departamento === TODOS ||
-          (l.departamento?.id ?? NENHUM) === departamento) &&
-        (situacao === TODOS || l.situacao === situacao),
-    ),
+  const filtradas = daAba.filter(
+    (l) =>
+      sem(`${l.colaborador.nome} ${l.gestor?.nome ?? ""}`).includes(
+        sem(busca),
+      ) &&
+      (gestor === TODOS || (l.gestor?.id ?? NENHUM) === gestor) &&
+      (departamento === TODOS ||
+        (l.departamento?.id ?? NENHUM) === departamento) &&
+      (situacao === TODOS || l.situacao === situacao),
   );
+  const visiveis =
+    ordem === "tempo"
+      ? ordenarPorTempoSem1a1(filtradas)
+      : [...filtradas].sort((x, y) =>
+          x.colaborador.nome.localeCompare(y.colaborador.nome, "pt-BR"),
+        );
 
   return (
     <div className="desenvolvimento">
@@ -211,6 +217,19 @@ export function EscolhaDaPessoa1a1({
               />
             </label>
             <div className="desenvolvimento__ordenar">
+              <span id="escolha-ordem">Ordenar</span>
+              <ListaDeEscolha
+                aria-labelledby="escolha-ordem"
+                opcoes={[
+                  { valor: "tempo", rotulo: "Mais tempo sem 1:1" },
+                  { valor: "nome", rotulo: "Nome A–Z" },
+                ]}
+                valor={ordem}
+                direcao="abaixo"
+                onMudar={(v) => setOrdem(v as "tempo" | "nome")}
+              />
+            </div>
+            <div className="desenvolvimento__ordenar">
               <span id="escolha-gestor">Gestor</span>
               <ListaDeEscolha
                 aria-labelledby="escolha-gestor"
@@ -248,7 +267,7 @@ export function EscolhaDaPessoa1a1({
             </div>
           </div>
           <p className="desenvolvimento__suave" aria-live="polite">
-            {`${plural(visiveis.length, "pessoa", "pessoas")} · ordem: mais tempo sem 1:1`}
+            {plural(visiveis.length, "pessoa", "pessoas")}
           </p>
 
           <div className="desenvolvimento__tabela-caixa">

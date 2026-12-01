@@ -445,11 +445,16 @@ export function textoDoLembrete(r: {
 const PARTICIPIO_DO_LOTE = {
   pausar: ["pausado", "pausados"],
   arquivar: ["arquivado", "arquivados"],
+  // Revisão T222: as ações do ⋯ da linha.
+  retomar: ["retomado", "retomados"],
+  desarquivar: ["desarquivado", "desarquivados"],
 } as const;
+
+export type AcaoDoLote = keyof typeof PARTICIPIO_DO_LOTE;
 
 /** O aviso depois de um lote: quantos deram certo e quantos falharam. */
 export function textoDoLote(
-  acao: "pausar" | "arquivar",
+  acao: AcaoDoLote,
   feitos: number,
   falhas: number,
 ): string {

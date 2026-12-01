@@ -91,15 +91,30 @@ describe("galeria de modelos", () => {
     ).toBeInTheDocument();
   });
 
+  /** O nome de cada item (o título, sem a descrição). */
+  const nomes = () =>
+    screen.getAllByRole("menuitem").map((i) => {
+      const r = i.getAttribute("aria-labelledby");
+      return r ? document.getElementById(r)!.textContent : i.textContent;
+    });
+
   it("modelo do sistema: sem Editar nem Arquivar; Duplicar para a empresa abre a cópia", async () => {
     const { servico, onNavegar } = montar("sistema");
     await screen.findByRole("list", { name: "Modelos" });
     abrirMenu(`Ações do modelo ${MODELO_SISTEMA.nome}`);
     await waitFor(() =>
-      expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(
-        ["Abrir página do modelo", "Usar em um PDI", "Duplicar para a empresa"],
-      ),
+      expect(nomes()).toEqual([
+        "Ver prévia",
+        "Usar em um PDI",
+        "Duplicar para a empresa",
+      ]),
     );
+    expect(
+      screen.getByRole("menuitem", { name: "Duplicar para a empresa" }),
+    ).toHaveAccessibleDescription("Vira um modelo seu, que dá para editar");
+    expect(
+      screen.getByRole("menuitem", { name: "Ver prévia" }),
+    ).toHaveAccessibleDescription("O plano do modelo, sem criar nada");
     fireEvent.click(
       screen.getByRole("menuitem", { name: "Duplicar para a empresa" }),
     );
@@ -119,15 +134,13 @@ describe("galeria de modelos", () => {
     await screen.findByRole("list", { name: "Modelos" });
     abrirMenu(`Ações do modelo ${MODELO_EMPRESA.nome}`);
     await waitFor(() =>
-      expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(
-        [
-          "Abrir página do modelo",
-          "Usar em um PDI",
-          "Editar modelo",
-          "Duplicar",
-          "Arquivar modelo",
-        ],
-      ),
+      expect(nomes()).toEqual([
+        "Ver prévia",
+        "Usar em um PDI",
+        "Editar modelo",
+        "Duplicar",
+        "Arquivar modelo",
+      ]),
     );
     fireEvent.click(screen.getByRole("menuitem", { name: "Usar em um PDI" }));
     expect(onNavegar).toHaveBeenLastCalledWith({
@@ -165,11 +178,7 @@ describe("galeria de modelos", () => {
       screen.queryByRole("button", { name: /Novo modelo/ }),
     ).not.toBeInTheDocument();
     abrirMenu(`Ações do modelo ${MODELO_EMPRESA.nome}`);
-    await waitFor(() =>
-      expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual(
-        ["Abrir página do modelo"],
-      ),
-    );
+    await waitFor(() => expect(nomes()).toEqual(["Ver prévia"]));
   });
 
   it("abas trocam a origem no lugar (sem empilhar) e a busca filtra pelo nome sem acento", async () => {

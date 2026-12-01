@@ -158,3 +158,24 @@ valer (D6 revisto); os textos do Portal ficam (D7 revisto).
 - Gerado no servidor pelo mesmo gerador sem dependência do web (`apps/api/src/common/pdf`); a nota privada nunca
   entra (os tipos de entrada nem têm o campo; testes de conteúdo e e2e).
 - Escopo igual ao da página: fora do alcance, 404; papéis sem acesso, 403.
+
+## Revisão dos menus (01/12/2026)
+
+1. **Desarquivar** o PDI arquivado (volta ao estado de antes, concluído ou cancelado): `POST /v1/pdis/:id/desarquivar`
+   (RH, DP e master), no ⋯ da linha e do detalhe, com evento na linha do tempo e trilha
+   `desenvolvimento.pdi.desarquivado` (migration aditiva `20261202120000_pdi_desarquivado`).
+2. "Cancelar PDI" em vermelho, com separador antes, e o ícone de círculo com X (lista e detalhe).
+3. Menus Novo PDI, Exportar e Nova 1:1: seta › nos itens que abrem fluxo, descrição em segunda linha, separador e
+   rodapé com o que o colaborador vê no Portal; "Usar um modelo" com "Da biblioteca ou criado pela empresa".
+4. "PDF dos PDIs selecionados" desabilitado sem seleção, com o motivo.
+5. ⋯ do modelo: "Ver prévia" em 1º lugar (a página do modelo, sem criar nada) e a descrição de "Duplicar para a
+   empresa".
+6. ⋯ da linha do PDI por status: em andamento (Abrir, Exportar PDF, Enviar lembrete, Duplicar, separador, Pausar,
+   Concluir, Cancelar), pausado (Retomar no lugar de Pausar), arquivado (Abrir, Exportar PDF, Duplicar,
+   Desarquivar). "Concluir" abre o PDI com a janela de concluir (`?concluir=1`).
+7. 1:1: ⋯ por linha (Ver 1:1 da pessoa, Registrar 1:1, Abrir cadastro), Exportar como menu, separador antes de
+   "Excluir 1:1" e ⋯ no histórico (Registrar 1:1, Abrir cadastro).
+8. Escolha de quem: ordenação "Mais tempo sem 1:1" ou "Nome A–Z".
+9. Ponto e entregável: as ações num ⋯ (anexar, editar no plano, excluir ponto em vermelho com separador; no
+   entregável, concluir/reabrir, pedir ajuste, comentar e anexar ao ponto). O entregável não tem exclusão própria:
+   sai pelo editor do plano.

@@ -18,6 +18,9 @@ export interface ServicoDeDesenvolvimento {
   readonly listarPdis: typeof lista.listarPdis;
   readonly duplicarPdi: typeof lista.duplicarPdi;
   readonly arquivarPdi: typeof lista.arquivarPdi;
+  /** Revisão T222 — desarquivar e retomar pelo ⋯ da linha. */
+  readonly desarquivarPdi?: typeof lista.desarquivarPdi;
+  readonly retomarPdi?: typeof lista.retomarPdiDaLista;
   /** Pausar em massa pela barra da seleção (motivo único para todos). */
   readonly pausarPdi: (
     pdiId: string,
@@ -48,6 +51,8 @@ export const servicoDeDesenvolvimentoDoServidor: ServicoDeDesenvolvimento = {
   listarPdis: lista.listarPdis,
   duplicarPdi: lista.duplicarPdi,
   arquivarPdi: lista.arquivarPdi,
+  desarquivarPdi: lista.desarquivarPdi,
+  retomarPdi: lista.retomarPdiDaLista,
   pausarPdi: (pdiId, entrada) => pausarPdi(pdiId, entrada),
   enviarLembrete: enviarLembreteDoPdi,
   pdfDosPdis,

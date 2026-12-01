@@ -388,7 +388,8 @@ export class PdiService {
     if (!acaoPermitida(pdi.estado, pdi.arquivadoEm !== null, acao)) {
       throw new ConflitoDoPdiException("pdi_estado_nao_permite");
     }
-    if (acao === "arquivar" || acao === "excluir") return;
+    if (acao === "arquivar" || acao === "desarquivar" || acao === "excluir")
+      return;
     if (!(await this.colaboradorAtivo(db, pdi.colaboradorId, pdi.empresaId))) {
       throw new ConflitoDoPdiException("pdi_somente_leitura");
     }
@@ -1669,6 +1670,36 @@ export class PdiService {
         tx,
         ctx,
         "desenvolvimento_pdi_arquivado",
+        pdi.id,
+        pdi.empresaId,
+      );
+    });
+    return this.detalhe(id, ctx);
+  }
+
+  /**
+   * Revisão T222 (menus, item 1) — desarquivar: o PDI volta ao estado em que
+   * estava (concluído ou cancelado), com o evento e a trilha.
+   */
+  async desarquivar(id: string, ctx: PessoasAuditContext): Promise<PdiDetalhe> {
+    const acesso = await this.acessos.acesso(ctx);
+    await this.prisma.$transaction(async (tx) => {
+      const pdi = await this.pdiVisivel(tx, id, acesso, ctx, true);
+      await this.garantirAcao(tx, pdi, "desarquivar");
+      await tx.pdi.update({
+        where: { id: pdi.id },
+        data: { arquivadoEm: null, arquivadoPorId: null },
+      });
+      await this.registrarEvento(
+        tx,
+        pdi,
+        { tipo: "desarquivado", grupo: "pdi", para: pdi.estado },
+        ctx.actor.id,
+      );
+      await this.auditar(
+        tx,
+        ctx,
+        "desenvolvimento_pdi_desarquivado",
         pdi.id,
         pdi.empresaId,
       );

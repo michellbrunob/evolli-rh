@@ -10,20 +10,27 @@ import {
   Button,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   ListaDeEscolha,
   Sheet,
 } from "../../../ui";
 import {
+  IconeAbrir,
   IconeAviso,
+  IconeBaixarArquivo,
   IconeBuscar,
   IconeComentario,
   IconeEnviar,
   IconeFiltrar,
   IconeMais,
+  IconeMaisAcoes,
   IconeMediaGeral,
+  IconePerfil,
   IconePlanilha,
   IconeTempo,
+  IconeVer,
 } from "../../../ui/icones";
 import { diaCivilDeHoje } from "../../../format/data";
 import { plural } from "../../../format/plural";
@@ -39,7 +46,8 @@ import { baixarArquivo } from "../../dashboard/exportacao";
 import { TIPO_MIME_XLSX } from "../../pessoas/importacao/planilhaXlsx";
 import { PaginacaoSimples } from "../../pessoas/PaginacaoSimples";
 import { useAvisar } from "../../pesquisas/avisos";
-import { ItemDoMenu } from "../pdi/componentesDoPdi";
+import { ItemDoMenu, RodapeDoMenu } from "../pdi/componentesDoPdi";
+import { enderecoDaFicha } from "../pdi/enderecosDoPdi";
 import { iniciais } from "../pdi/regrasDoPdi";
 import { AbasDoDesenvolvimento } from "../AbasDoDesenvolvimento";
 import type { RotaDeDesenvolvimento } from "../rotasDeDesenvolvimento";
@@ -195,10 +203,28 @@ export function ListaDe1a1({
         </div>
         <div className="desenvolvimento__acoes-topo">
           {dados && !vazio ? (
-            <Button disabled={exportando} onClick={() => void exportarExcel()}>
-              <IconePlanilha tamanho={16} />
-              {exportando ? "Gerando…" : "Exportar Excel"}
-            </Button>
+            // Revisão T222 (menus, item 7): o Excel dentro do menu Exportar.
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button disabled={exportando}>
+                  <IconeBaixarArquivo tamanho={16} />
+                  {exportando ? "Gerando…" : "Exportar"}
+                  <IconeAbrir tamanho={12} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="desenvolvimento__menu">
+                <ItemDoMenu
+                  icone={<IconePlanilha tamanho={16} />}
+                  titulo="Excel da lista"
+                  descricao="Uma linha por pessoa, com a busca e os filtros"
+                  onSelect={() => void exportarExcel()}
+                />
+                <DropdownMenuSeparator />
+                <RodapeDoMenu>
+                  A nota privada não entra; o colaborador vê a 1:1 no Portal.
+                </RodapeDoMenu>
+              </DropdownMenuContent>
+            </DropdownMenu>
           ) : null}
           {dados?.podeRegistrar ? (
             <BotaoNovaReuniao
@@ -359,6 +385,7 @@ function BotaoNovaReuniao({
       <DropdownMenuContent className="desenvolvimento__menu">
         <ItemDoMenu
           icone={<IconeComentario tamanho={16} />}
+          fluxo
           titulo="Registrar 1:1"
           descricao="Uma conversa que já aconteceu, com entregáveis"
           onSelect={() => onNavegar({ tela: "novaReuniao" })}
@@ -366,11 +393,16 @@ function BotaoNovaReuniao({
         {podeLembrar ? (
           <ItemDoMenu
             icone={<IconeEnviar tamanho={16} />}
+            fluxo
             titulo="Lembrar gestores"
             descricao="E-mail para os gestores conversarem com o time"
             onSelect={() => onNavegar({ tela: "lembrete1a1" })}
           />
         ) : null}
+        <DropdownMenuSeparator />
+        <RodapeDoMenu>
+          O colaborador vê a 1:1 registrada no Portal.
+        </RodapeDoMenu>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -583,22 +615,45 @@ function LinhaDaPessoa({
         </span>
       </td>
       <td>
+        {/* Revisão T222 (menus, item 7): o ⋯ da linha, como no PDI. */}
         <div className="desenvolvimento__acoes-linha">
-          <Button variant="subtle" onClick={historico}>
-            Histórico
-          </Button>
-          {podeRegistrar ? (
-            <Button
-              onClick={() =>
-                onNavegar({
-                  tela: "novaReuniao",
-                  colaboradorId: l.colaborador.id,
-                })
-              }
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className="desenvolvimento__menu-botao"
+              aria-label={`Ações de ${l.colaborador.nome}`}
             >
-              Registrar
-            </Button>
-          ) : null}
+              <IconeMaisAcoes tamanho={18} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="desenvolvimento__menu">
+              <DropdownMenuItem
+                icone={<IconeVer tamanho={16} />}
+                onSelect={historico}
+              >
+                Ver 1:1 da pessoa
+              </DropdownMenuItem>
+              {podeRegistrar ? (
+                <DropdownMenuItem
+                  icone={<IconeComentario tamanho={16} />}
+                  onSelect={() =>
+                    onNavegar({
+                      tela: "novaReuniao",
+                      colaboradorId: l.colaborador.id,
+                    })
+                  }
+                >
+                  Registrar 1:1
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem
+                icone={<IconePerfil tamanho={16} />}
+                onSelect={() => {
+                  window.location.hash = enderecoDaFicha(l.colaborador.id);
+                }}
+              >
+                Abrir cadastro
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </td>
     </tr>

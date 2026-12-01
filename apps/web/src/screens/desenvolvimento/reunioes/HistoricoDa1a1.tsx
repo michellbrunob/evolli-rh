@@ -6,8 +6,18 @@
  */
 import { useEffect, useState } from "react";
 import { EmptyState, StatusBadge } from "../../../components";
-import { Button } from "../../../ui";
-import { IconeComentario } from "../../../ui/icones";
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "../../../ui";
+import {
+  IconeComentario,
+  IconeMaisAcoes,
+  IconePerfil,
+} from "../../../ui/icones";
 import { plural } from "../../../format/plural";
 import type { HistoricoDe1a1 } from "../../../api/reunioes1a1Client";
 import {
@@ -91,20 +101,30 @@ export function HistoricoDa1a1({
           </p>
         </div>
         <div className="desenvolvimento__acoes-topo">
-          <Button
-            variant="subtle"
-            onClick={() => onAbrirFicha(h.colaborador.id)}
-          >
-            Abrir cadastro
-          </Button>
-          {h.podeRegistrar ? (
-            <Button
-              variant="primary"
-              onClick={() => onRegistrar(h.colaborador.id)}
-            >
-              Registrar 1:1
-            </Button>
-          ) : null}
+          {/* Revisão T222 (menus, item 7): as ações da pessoa num ⋯. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button aria-label="Mais ações">
+                <IconeMaisAcoes tamanho={16} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="desenvolvimento__menu">
+              {h.podeRegistrar ? (
+                <DropdownMenuItem
+                  icone={<IconeComentario tamanho={16} />}
+                  onSelect={() => onRegistrar(h.colaborador.id)}
+                >
+                  Registrar 1:1
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem
+                icone={<IconePerfil tamanho={16} />}
+                onSelect={() => onAbrirFicha(h.colaborador.id)}
+              >
+                Abrir cadastro
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
 

@@ -56,7 +56,12 @@ export type RotaDeDesenvolvimento =
       readonly copiaDeId?: string;
     }
   | { readonly tela: "rascunho"; readonly id: string }
-  | { readonly tela: "pdi"; readonly id: string }
+  | {
+      readonly tela: "pdi";
+      readonly id: string;
+      /** Revisão T222: "Concluir" do ⋯ da linha abre a janela de concluir. */
+      readonly concluir?: true;
+    }
   // T222 — Reuniões 1:1.
   | { readonly tela: "reunioes" }
   | { readonly tela: "novaReuniao"; readonly colaboradorId?: string }
@@ -141,7 +146,10 @@ export function rotaDeDesenvolvimentoDoFragmento(
         ...(query.get("copia") ? { copiaDeId: query.get("copia")! } : {}),
       };
     }
-    if (p.length === 2) return { tela: "pdi", id: p[1]! };
+    if (p.length === 2)
+      return query.get("concluir") === "1"
+        ? { tela: "pdi", id: p[1]!, concluir: true }
+        : { tela: "pdi", id: p[1]! };
     if (p.length === 3 && p[2] === "rascunho" && p[1] !== "novo")
       return { tela: "rascunho", id: p[1]! };
     return null;
@@ -188,7 +196,7 @@ export function fragmentoDaRotaDeDesenvolvimento(
     case "rascunho":
       return `${PREFIXO}/pdis/${enc(rota.id)}/rascunho`;
     case "pdi":
-      return `${PREFIXO}/pdis/${enc(rota.id)}`;
+      return `${PREFIXO}/pdis/${enc(rota.id)}${rota.concluir ? "?concluir=1" : ""}`;
     case "reunioes":
       return `${PREFIXO}/1a1`;
     case "novaReuniao":

@@ -32,6 +32,7 @@ import {
 } from "../../../ui/DropdownMenu";
 import {
   IconeArquivar,
+  IconeCancelar,
   IconeCalendario,
   IconeComentario,
   IconeCopiar,
@@ -125,6 +126,8 @@ export interface PaginaDoPdiProps {
   readonly onCriarProximo?: (anteriorId: string, colaboradorId: string) => void;
   readonly onAbrirFicha?: (colaboradorId: string) => void;
   readonly abaInicial?: AbaDoPdi;
+  /** Revisão T222: a janela que abre junto (ex.: concluir, pelo ⋯ da lista). */
+  readonly janelaInicial?: "concluir";
   readonly servico?: ServicoDoPdi;
   readonly hoje?: Dia;
 }
@@ -140,6 +143,7 @@ export function PaginaDoPdi({
   onCriarProximo,
   onAbrirFicha,
   abaInicial = "plano",
+  janelaInicial,
   servico = servicoDoPdiDoServidor,
   hoje = diaCivilDeHoje(),
 }: PaginaDoPdiProps) {
@@ -147,7 +151,7 @@ export function PaginaDoPdi({
   const [pdi, setPdi] = useState<PdiDetalhe | null>(null);
   const [falha, setFalha] = useState<"nao-encontrado" | "erro" | null>(null);
   const [aba, setAba] = useState<AbaDoPdi>(abaInicial);
-  const [janela, setJanela] = useState<Janela>(null);
+  const [janela, setJanela] = useState<Janela>(janelaInicial ?? null);
   const [ocupado, setOcupado] = useState(false);
   const [erroDaJanela, setErroDaJanela] = useState<string | null>(null);
   const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
@@ -279,6 +283,7 @@ export function PaginaDoPdi({
     acoes.has("concluir") ||
     acoes.has("cancelar") ||
     acoes.has("arquivar") ||
+    acoes.has("desarquivar") ||
     acoes.has("excluir") ||
     pdi.permissoes.editar;
 
@@ -323,6 +328,16 @@ export function PaginaDoPdi({
     }, falhaTexto);
 
   /** P2-08: retomar não pede confirmação. */
+  const desarquivar = () =>
+    transicao(
+      () =>
+        (servico.desarquivarPdi ?? servicoDoPdiDoServidor.desarquivarPdi!)(
+          pdi.id,
+        ),
+      "PDI desarquivado",
+      "Não foi possível desarquivar o PDI.",
+    );
+
   const retomar = () =>
     transicao(
       () => servico.retomarPdi(pdi.id),
@@ -615,10 +630,17 @@ export function PaginaDoPdi({
                       descricao="Sem a nota privada."
                     />
                   ) : null}
+                  {acoes.has("desarquivar") ? (
+                    <ItemDoMenu
+                      icone={<IconeArquivar tamanho={16} />}
+                      onSelect={desarquivar}
+                      titulo="Desarquivar"
+                      descricao="Volta à lista com o status de antes."
+                    />
+                  ) : null}
                   {acoes.has("pausar") ||
                   acoes.has("retomar") ||
-                  acoes.has("concluir") ||
-                  acoes.has("cancelar") ? (
+                  acoes.has("concluir") ? (
                     <DropdownMenuSeparator />
                   ) : null}
                   {acoes.has("pausar") ? (
@@ -646,12 +668,17 @@ export function PaginaDoPdi({
                     />
                   ) : null}
                   {acoes.has("cancelar") ? (
-                    <ItemDoMenu
-                      icone={<IconeRemover tamanho={16} />}
-                      onSelect={() => abrirJanela("cancelar")}
-                      titulo="Cancelar PDI"
-                      descricao="Encerra sem resultado; fica no histórico."
-                    />
+                    // Revisão T222 (item 2): destrutivo, com separador antes.
+                    <>
+                      <DropdownMenuSeparator />
+                      <ItemDoMenu
+                        icone={<IconeCancelar tamanho={16} />}
+                        perigo
+                        onSelect={() => abrirJanela("cancelar")}
+                        titulo="Cancelar PDI"
+                        descricao="Encerra sem resultado; fica no histórico."
+                      />
+                    </>
                   ) : null}
                   {acoes.has("arquivar") ? (
                     <ItemDoMenu
@@ -664,6 +691,7 @@ export function PaginaDoPdi({
                   {acoes.has("excluir") ? (
                     <ItemDoMenu
                       icone={<IconeRemover tamanho={16} />}
+                      perigo
                       onSelect={() => abrirJanela("excluir")}
                       titulo="Excluir rascunho"
                       descricao="Apaga o rascunho e os anexos dele."

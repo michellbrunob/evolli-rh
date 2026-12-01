@@ -299,6 +299,8 @@ export type AcaoPdi =
   | "concluir"
   | "cancelar"
   | "arquivar"
+  // Revisão T222 (menus, item 1): o arquivado volta ao estado anterior.
+  | "desarquivar"
   | "excluir"
   | "editar_dados"
   | "editar_plano"
@@ -315,6 +317,7 @@ const ESTADOS_DA_ACAO: Readonly<Record<AcaoPdi, readonly EstadoPdi[]>> = {
   // P2-07: o rascunho também pode ser cancelado (fica no histórico).
   cancelar: ["rascunho", "em_andamento", "pausado"],
   arquivar: ["concluido", "cancelado"],
+  desarquivar: ["concluido", "cancelado"],
   excluir: ["rascunho"],
   editar_dados: ["rascunho", "em_andamento", "pausado"],
   editar_plano: ["rascunho", "em_andamento", "pausado"],
@@ -326,12 +329,14 @@ const ESTADOS_DA_ACAO: Readonly<Record<AcaoPdi, readonly EstadoPdi[]>> = {
   anexar: ["rascunho", "em_andamento", "pausado"],
 };
 
-/** A ação é permitida no estado? Arquivado: nenhuma. */
+/** A ação é permitida no estado? Arquivado: só desarquivar. */
 export function acaoPermitida(
   estado: EstadoPdi,
   arquivado: boolean,
   acao: AcaoPdi,
 ): boolean {
+  if (acao === "desarquivar")
+    return arquivado && ESTADOS_DA_ACAO.desarquivar.includes(estado);
   if (arquivado) return false;
   return ESTADOS_DA_ACAO[acao].includes(estado);
 }

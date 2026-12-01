@@ -504,6 +504,7 @@ const ACOES_DE_EDICAO: readonly AcaoPdi[] = [
   "concluir",
   "cancelar",
   "arquivar",
+  "desarquivar",
   "excluir",
   "editar_dados",
   "editar_plano",
@@ -523,7 +524,13 @@ export function acoesDoAtor(
   somenteLeitura: boolean,
 ): AcaoPdi[] {
   return acoesPermitidas(estado, arquivado).filter((a) => {
-    if (somenteLeitura && a !== "arquivar" && a !== "excluir") return false;
+    if (
+      somenteLeitura &&
+      a !== "arquivar" &&
+      a !== "desarquivar" &&
+      a !== "excluir"
+    )
+      return false;
     if (ACOES_DE_EDICAO.includes(a)) return permissoes.editar;
     if (ACOES_DE_CONDUCAO.includes(a)) return permissoes.conduzir;
     return false;
