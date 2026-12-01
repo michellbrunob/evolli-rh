@@ -14,6 +14,13 @@ export interface EstiloDoTexto {
 
 export const A4 = { largura: 595.28, altura: 841.89 } as const;
 
+/** T223 — comandos do caminho: mover, linha, curva (Bézier) e fechar. */
+export type ComandoDoCaminho =
+  | readonly ["m", number, number]
+  | readonly ["l", number, number]
+  | readonly ["c", number, number, number, number, number, number]
+  | readonly ["h"];
+
 /** Larguras da Helvetica (1/1000 em), caracteres 32 a 126. */
 const LARGURAS = [
   278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278,
@@ -172,6 +179,48 @@ export class PaginaPdf {
     this.operacoes.push(
       `${corPdf(cor)} RG ${numero(espessura)} w ${numero(x1)} ${numero(this.altura - y1)} m ${numero(x2)} ${numero(this.altura - y2)} l S`,
     );
+  }
+
+  /**
+   * T223 — um caminho livre (polígono, curva de Bézier), com as coordenadas a
+   * partir do topo. Preenchido, contornado ou os dois.
+   */
+  caminho(
+    comandos: readonly ComandoDoCaminho[],
+    estilo: {
+      readonly preenchimento?: Cor;
+      readonly contorno?: Cor;
+      readonly espessura?: number;
+    },
+  ): void {
+    if (comandos.length === 0) return;
+    const y = (v: number) => numero(this.altura - v);
+    const partes = comandos.map((c) => {
+      switch (c[0]) {
+        case "m":
+          return `${numero(c[1])} ${y(c[2])} m`;
+        case "l":
+          return `${numero(c[1])} ${y(c[2])} l`;
+        case "c":
+          return `${numero(c[1])} ${y(c[2])} ${numero(c[3])} ${y(c[4])} ${numero(c[5])} ${y(c[6])} c`;
+        default:
+          return "h";
+      }
+    });
+    const cores: string[] = [];
+    if (estilo.preenchimento) cores.push(`${corPdf(estilo.preenchimento)} rg`);
+    if (estilo.contorno) {
+      cores.push(
+        `${corPdf(estilo.contorno)} RG ${numero(estilo.espessura ?? 0.5)} w`,
+      );
+    }
+    const pintura =
+      estilo.preenchimento && estilo.contorno
+        ? "B"
+        : estilo.preenchimento
+          ? "f"
+          : "S";
+    this.operacoes.push(`${cores.join(" ")} ${partes.join(" ")} ${pintura}`);
   }
 
   /** Um círculo cheio (marcador de cor). */

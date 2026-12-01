@@ -19,6 +19,7 @@ import { PesquisasModule } from "./pesquisas/pesquisas.module";
 import { DesenvolvimentoModule } from "./desenvolvimento/desenvolvimento.module";
 import { EmailModule } from "./email/email.module";
 import { SistemaModule } from "./sistema/sistema.module";
+import { DashboardModule } from "./dashboard/dashboard.module";
 
 @Module({
   imports: [
@@ -49,6 +50,8 @@ import { SistemaModule } from "./sistema/sistema.module";
     DesenvolvimentoModule,
     // T221 — Administração do Sistema (só o master técnico).
     SistemaModule,
+    // T223 — Dashboard: o relatório do ano em PDF.
+    DashboardModule,
   ],
 })
 export class AppModule {}

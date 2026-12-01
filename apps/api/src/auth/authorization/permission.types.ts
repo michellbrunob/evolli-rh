@@ -270,6 +270,15 @@ export type DocumentosColaboradorResource =
   (typeof DOCUMENTOS_COLABORADOR_RESOURCES)[number];
 
 /**
+ * T223 — Dashboard: o relatório do ano em PDF (a prévia e o arquivo), só
+ * leitura. `rh` e `dp` com empresa ativa; o `master_tecnico` pelo acesso
+ * total (T221), também com empresa ativa; os demais papéis são negados.
+ */
+export const DASHBOARD_RESOURCES = ["relatorio_anual"] as const;
+
+export type DashboardResource = (typeof DASHBOARD_RESOURCES)[number];
+
+/**
  * Recursos/ações desta fatia (matriz §3 da spec). Módulos futuros (Etapa 1+)
  * estendem este union — nunca reduzem o que já está aqui.
  */
@@ -299,7 +308,8 @@ export type AuthorizationResource =
   | BeneficioResource
   | PesquisaResource
   | PdiResource
-  | ComentarioResource;
+  | ComentarioResource
+  | DashboardResource;
 
 export type AuthorizationAction =
   | "read"
@@ -428,6 +438,12 @@ export function isComentarioResource(
   resource: AuthorizationResource,
 ): resource is ComentarioResource {
   return (COMENTARIO_RESOURCES as readonly string[]).includes(resource);
+}
+
+export function isDashboardResource(
+  resource: AuthorizationResource,
+): resource is DashboardResource {
+  return (DASHBOARD_RESOURCES as readonly string[]).includes(resource);
 }
 
 export function isPdiResource(

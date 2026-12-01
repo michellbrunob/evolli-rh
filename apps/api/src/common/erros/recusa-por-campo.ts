@@ -259,6 +259,8 @@ export type CampoPublico =
   | "entregaveis"
   | "concluirEntregaveis"
   | "prazo"
+  // T223 — Relatório do ano: ano depois do corrente.
+  | "ano"
   | CaminhoDoPlano;
 
 /**

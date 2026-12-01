@@ -28,6 +28,8 @@ import { CurrentUser } from "../auth/session/current-user.decorator";
 import { extractRequestMetadata } from "../auth/request-metadata.util";
 import { lerCorpoLimitado } from "../users/perfil/foto-perfil.processamento";
 import { ANEXO_PDI_LIMITE_BYTES, disposicaoDoAnexo } from "./anexo-pdi.arquivo";
+// T223 — o envio do PDF ficou em comum (Dashboard também usa).
+import { enviarPdf } from "../common/pdf/enviar-pdf";
 import {
   AgendaPreviaQueryDto,
   AgendarConversaDto,
@@ -58,18 +60,6 @@ const ctx = (actor: AccessUser, req: Request) => ({
   actor,
   metadata: extractRequestMetadata(req),
 });
-
-/** T222 — envia o PDF gerado (download privado, sem cache). */
-function enviarPdf(res: Response, nome: string, bytes: Uint8Array): void {
-  res.set({
-    "Content-Type": "application/pdf",
-    "Content-Length": String(bytes.length),
-    "Cache-Control": "private, no-store",
-    "X-Content-Type-Options": "nosniff",
-    "Content-Disposition": disposicaoDoAnexo(nome),
-  });
-  res.status(200).end(Buffer.from(bytes));
-}
 
 export const CABECALHO_TIPO_DO_ANEXO = "x-evolli-anexo-tipo";
 export const CABECALHO_EXTENSAO_DO_ANEXO = "x-evolli-anexo-extensao";

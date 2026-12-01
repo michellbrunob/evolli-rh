@@ -608,6 +608,10 @@ enum AuditAction {
   desenvolvimento_reuniao_entregavel_alterado @map("desenvolvimento.reuniao.entregavel_alterado")
   desenvolvimento_reuniao_lembrete_criado     @map("desenvolvimento.reuniao.lembrete_criado")
 
+  // T223 — Relatório do ano em PDF exportado pelo Dashboard. Só ids: o
+  // `resource_id` é a empresa; nenhum número ou dado do relatório.
+  dashboard_relatorio_anual_exportado @map("dashboard.relatorio_anual.exportado")
+
   // T219 — aba Comentários da ficha: criar, editar e excluir (lógico). Só o
   // id do comentário; nunca o conteúdo.
   pessoas_comentario_criado   @map("pessoas.comentario.criado")
