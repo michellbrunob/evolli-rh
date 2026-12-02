@@ -138,7 +138,10 @@ const ROTA = /^#\/portal\/([a-z-]+)\/?(?:\?([^#]*))?$/;
 
 /** A tela do endereço (`#/portal/<id>`), ou `null`. */
 export function telaDaRota(hash: string): TelaDoPortal | null {
-  const id = ROTA.exec(hash)?.[1];
+  const bruto = ROTA.exec(hash)?.[1];
+  // O endereço do holerite é no plural (`#/portal/holerites`); o singular
+  // antigo continua abrindo a mesma tela.
+  const id = bruto === "holerites" ? "holerite" : bruto;
   return id && TELAS.has(id as TelaDoPortal) ? (id as TelaDoPortal) : null;
 }
 
@@ -151,7 +154,7 @@ export function abaDaRota(hash: string): string | null {
 }
 
 export function rotaDaTela(tela: TelaDoPortal): string {
-  return `#/portal/${tela}`;
+  return `#/portal/${tela === "holerite" ? "holerites" : tela}`;
 }
 
 export function rotuloDaTela(tela: TelaDoPortal): string {

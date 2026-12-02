@@ -83,7 +83,7 @@ export function rotuloDoGenero(g: string | null | undefined): string {
 export const ROTULO_DO_PARENTESCO: Readonly<Record<string, string>> = {
   conjuge: "Cônjuge",
   filho: "Filho(a)",
-  pai_mae: "Pai ou mãe",
+  pai_mae: "Pai / Mãe",
   irmao: "Irmão(ã)",
   grau_1: "Parente de 1º grau",
   grau_2: "Parente de 2º grau",

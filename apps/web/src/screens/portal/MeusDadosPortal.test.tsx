@@ -162,7 +162,7 @@ describe("MeusDadosPortal", () => {
       screen.getByRole("tab", { name: "Dependentes 1" }),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Dados acadêmicos" }));
-    expect(window.location.hash).toBe("#/portal/dados?aba=academicos");
+    expect(window.location.hash).toBe("#/portal/dados?aba=formacao");
   });
 
   it("Seu cadastro: 1 de 5 itens, 20%, pendentes levam à seção certa", async () => {
@@ -233,7 +233,7 @@ describe("MeusDadosPortal", () => {
     abrir("#/portal/dados?aba=salarios");
     expect(await screen.findByText("Último reajuste")).toBeInTheDocument();
     expect(screen.getAllByText("+25%")).toHaveLength(2);
-    expect(screen.getByText("2 registros")).toBeInTheDocument();
+    expect(screen.getByText(/^2 registros/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tabela" }));
     expect(screen.getByRole("table")).toHaveTextContent("Assistente");
   });
@@ -357,7 +357,7 @@ describe("MeusDadosPortal", () => {
 
   describe("dados acadêmicos", () => {
     it("Adicionar formação: erros por campo e datas no formato", async () => {
-      abrir("#/portal/dados?aba=academicos");
+      abrir("#/portal/dados?aba=formacao");
       fireEvent.click(
         await screen.findByRole("button", { name: "Adicionar formação" }),
       );
@@ -386,7 +386,7 @@ describe("MeusDadosPortal", () => {
         id: "doc-9",
       } as api.DocumentoDoPortal);
       fazerPedido.mockResolvedValue({ ...PEDIDO, tipo: "formacao" });
-      abrir("#/portal/dados?aba=academicos");
+      abrir("#/portal/dados?aba=formacao");
       fireEvent.click(
         await screen.findByRole("button", { name: "Adicionar formação" }),
       );
@@ -457,6 +457,13 @@ describe("MeusDadosPortal", () => {
       ).toBeInTheDocument();
       expect(
         within(gaveta).getByText("Escolha o parentesco."),
+      ).toBeInTheDocument();
+      // R-150 — "Pai / Mãe" é uma pílula só; nenhuma vem marcada.
+      expect(
+        within(gaveta).getByRole("radio", {
+          name: "Pai / Mãe",
+          checked: false,
+        }),
       ).toBeInTheDocument();
       expect(
         within(gaveta).getByText("Informe a data de nascimento."),

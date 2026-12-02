@@ -4,6 +4,7 @@
  * abre o arquivo numa aba nova e "Baixar" salva. Enquanto o arquivo passa
  * pela verificação, ele aparece sem as ações.
  */
+import { usePortal } from "./contextoDoPortal";
 import { useState } from "react";
 import { listarHolerites, urlDoDocumento } from "../../api/portalClient";
 import { StatusBadge } from "../../components";
@@ -21,13 +22,14 @@ import {
 import "./HoleritePortal.css";
 
 export function HoleritePortal() {
+  const { perfil } = usePortal();
   const { dados, estado, recarregar } = useCarga(listarHolerites);
   const [aviso, setAviso] = useState("");
   return (
     <div className="portal-holerite">
       <CabecalhoDaTela
         tela="holerite"
-        subtitulo="Seus holerites, mês a mês, como o RH enviar."
+        subtitulo={`Seus holerites mês a mês, do jeito que o RH da ${perfil.empresa.nome} enviou.`}
       />
       <p className="portal-so-leitor" role="status">
         {aviso}
@@ -42,8 +44,8 @@ export function HoleritePortal() {
             <IconeFolha tamanho={32} />
             <p className="portal-vazio__titulo">Nenhum holerite ainda</p>
             <p>
-              Quando o RH enviar os seus holerites, eles aparecem aqui, mês a
-              mês.
+              Quando o RH da {perfil.empresa.nome} disponibilizar o seu
+              holerite, ele aparece aqui.
             </p>
           </div>
         </Cartao>

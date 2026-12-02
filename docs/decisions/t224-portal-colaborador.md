@@ -96,6 +96,14 @@ marca Evolli.
 - Telas públicas: rodapé com Termos de uso, Privacidade e Central de ajuda (páginas simples); rótulos da
   ativação; "Não é <nome>? Avise o RH" cancela o link, registra na trilha e avisa o RH por e-mail.
 - Gênero "Outro" aparece como "Não binário" em todo o sistema (o código gravado não muda).
+- Captura ao vivo (R-142..R-154): holerite em `#/portal/holerites`; "Pai / Mãe" em pílula única; "Nova
+  formação" embutida com rótulo à esquerda; textos, placeholders e limites dos dados bancários e dependentes;
+  CEP com "O CEP tem 8 números." e os selos "Encontrado"/"Não encontrado"; cadeado "Só o RH pode remover" nos
+  documentos do RH; salários em linha do tempo e tabela (Período, Cargo, Contrato, Salário); medidas da
+  referência (menu 248/64 px, cabeçalho 64/60 px, coluna de 1080 px, barra inferior de 64 px, botão flutuante a
+  84 px), com os tokens do Evolli quando o valor coincide. Mantido: bancários, dependentes e formação passam
+  pela aprovação do RH (a referência grava direto); gênero e estado civil com o rótulo certo (sem o defeito da
+  referência em minúsculas).
 - Migrations aditivas `20261204110000_portal_paridade` e `20261204110100_portal_holerite_competencia`.
 
 ## Limitações

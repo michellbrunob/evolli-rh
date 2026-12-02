@@ -97,6 +97,11 @@ describe("T224 — Documentos do Portal", () => {
     expect(linha).toHaveTextContent("RH");
     expect(linha).toHaveTextContent("10/11/2026");
     expect(screen.getAllByRole("listitem")[1]).toHaveTextContent("Você");
+    // R-146 — documento do RH: cadeado com a dica (não é botão).
+    expect(linha).toHaveTextContent("Só o RH pode remover este documento");
+    expect(screen.getAllByRole("listitem")[1]).not.toHaveTextContent(
+      "Só o RH pode remover",
+    );
     fireEvent.click(screen.getAllByRole("button", { name: /^Ver / })[0]!);
     await waitFor(() =>
       expect(verArquivo).toHaveBeenCalledWith(

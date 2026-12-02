@@ -5,6 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { NoPortal } from "./portalDeTeste";
 import { describe, expect, it, vi } from "vitest";
 import { HoleritePortal } from "./HoleritePortal";
 
@@ -23,12 +24,16 @@ describe("T224 — Holerite", () => {
       itens: [],
       fonteDisponivel: true,
     });
-    render(<HoleritePortal />);
+    render(
+      <NoPortal>
+        <HoleritePortal />
+      </NoPortal>,
+    );
     expect(
       await screen.findByText("Nenhum holerite ainda"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/Quando o RH enviar os seus holerites/),
+      screen.getByText(/disponibilizar o seu holerite, ele aparece aqui/),
     ).toBeInTheDocument();
   });
 
@@ -52,7 +57,11 @@ describe("T224 — Holerite", () => {
         },
       ],
     });
-    render(<HoleritePortal />);
+    render(
+      <NoPortal>
+        <HoleritePortal />
+      </NoPortal>,
+    );
     const itens = await screen.findAllByRole("listitem");
     expect(itens).toHaveLength(2);
     expect(itens[0]).toHaveTextContent(/novembro de 2026/i);
@@ -80,7 +89,11 @@ describe("T224 — Holerite", () => {
 
   it("falha ao carregar: tentar de novo", async () => {
     vi.mocked(listarHolerites).mockRejectedValueOnce(new Error("x"));
-    render(<HoleritePortal />);
+    render(
+      <NoPortal>
+        <HoleritePortal />
+      </NoPortal>,
+    );
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Não foi possível carregar agora.",
     );

@@ -213,6 +213,28 @@ describe("EditarMeusDadosPortal", () => {
     ).toBeInTheDocument();
   });
 
+  it("R-153: CEP incompleto avisa ao sair; selos Encontrado e Não encontrado", async () => {
+    consultarCep.mockResolvedValueOnce({
+      cep: "20040002",
+      logradouro: "Rua Sintética Nova",
+      bairro: "Centro",
+      cidade: "Rio de Janeiro",
+      estado: "RJ",
+    });
+    montar();
+    const cep = await screen.findByLabelText("CEP");
+    fireEvent.change(cep, { target: { value: "2004000" } });
+    fireEvent.blur(cep);
+    expect(await screen.findByText("O CEP tem 8 números.")).toBeInTheDocument();
+    fireEvent.change(cep, { target: { value: "20040002" } });
+    expect(await screen.findByText("Encontrado")).toBeInTheDocument();
+    consultarCep.mockRejectedValueOnce(new api.ErroDoPortal(404, {}));
+    fireEvent.change(cep, { target: { value: "00000000" } });
+    expect(await screen.findByText("Não encontrado")).toBeInTheDocument();
+    // O resto do endereço não é apagado.
+    expect(screen.getByLabelText("Cidade")).toHaveValue("Rio de Janeiro");
+  });
+
   it("foto: só PNG ou JPG até 5 MB; troca direto, sem aprovação", async () => {
     expect(conferirFoto(new File(["x"], "a.gif", { type: "image/gif" }))).toBe(
       "Escolha uma imagem PNG ou JPG.",
@@ -246,7 +268,7 @@ describe("EditarMeusDadosPortal", () => {
     );
     expect(contexto.navegar).toHaveBeenCalledWith("dados");
     expect(consumirAbaPedida()).toEqual({
-      aba: "academicos",
+      aba: "formacao",
       abrirFormacao: true,
     });
   });

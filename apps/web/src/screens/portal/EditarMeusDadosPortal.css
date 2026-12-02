@@ -215,3 +215,20 @@
     border-radius: var(--radius-pill);
   }
 }
+
+/* R-153 — selo do CEP dentro do campo ("Encontrado" / "Não encontrado"). */
+.editar-dados__com-selo {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.editar-dados__com-selo > input {
+  padding-right: 150px;
+}
+
+.editar-dados__com-selo > :not(input) {
+  position: absolute;
+  right: var(--space-xs);
+  pointer-events: none;
+}

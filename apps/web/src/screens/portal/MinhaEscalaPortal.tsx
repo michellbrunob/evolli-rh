@@ -3,6 +3,7 @@
  * PUBLICOU (o rascunho nunca aparece), quatro semanas por vez, e o padrão
  * atual. "Ponto": as próprias marcações do mês.
  */
+import { usePortal } from "./contextoDoPortal";
 import { useState } from "react";
 import {
   obterEscala,
@@ -74,12 +75,13 @@ export function horariosDoDia(periodos: unknown): string | null {
 }
 
 export function MinhaEscalaPortal() {
+  const { perfil } = usePortal();
   const [aba, setAba] = useState<"escala" | "ponto">("escala");
   return (
     <div className="portal-escala">
       <CabecalhoDaTela
         tela="escala"
-        subtitulo="Seus turnos como o RH publicou e as suas marcações de ponto."
+        subtitulo={`Seus turnos, do jeito que o RH da ${perfil.empresa.nome} publicou, e as suas marcações de ponto.`}
       />
       <div className="portal-abas" role="tablist" aria-label="Escala e ponto">
         <button
@@ -115,6 +117,7 @@ export function MinhaEscalaPortal() {
 }
 
 function Escala() {
+  const { perfil } = usePortal();
   const hoje = diaCivilDeHoje();
   const [inicio, setInicio] = useState(hoje);
   const fim = somarDiasCivis(inicio, SEMANAS * 7 - 1);
@@ -168,9 +171,9 @@ function Escala() {
         </>
       )}
       <p className="portal-faixa">
-        <IconeInformacao tamanho={18} />A escala é publicada pelo RH. Para
-        trocar um turno ou pedir uma folga, use "Pedir troca": o pedido vai ao
-        seu gestor e ao RH.
+        <IconeInformacao tamanho={18} />A escala é publicada pelo RH da{" "}
+        {perfil.empresa.nome}. Para trocar um turno ou pedir folga, use "Pedir
+        troca" ou fale com o RH.
       </p>
     </>
   );
@@ -197,10 +200,7 @@ function ConteudoDaEscala({ escala }: { readonly escala: EscalaDoPortal }) {
             <p className="portal-vazio__titulo">
               Sua escala ainda não foi publicada
             </p>
-            <p>
-              Quando o RH publicar os seus turnos deste período, eles aparecem
-              aqui.
-            </p>
+            <p>Assim que o RH publicar, ela aparece aqui.</p>
           </div>
         </Cartao>
       ) : (

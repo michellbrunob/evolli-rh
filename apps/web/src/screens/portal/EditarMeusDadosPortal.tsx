@@ -225,6 +225,8 @@ function Formulario({
   const [buscaDoCep, setBuscaDoCep] = useState<{
     texto: string;
     erro: boolean;
+    /** R-153 — o selo no campo: encontrado ou não encontrado. */
+    selo?: "encontrado" | "nao_encontrado";
   } | null>(null);
   const cepBuscado = useRef<string>(somenteDigitos(inicial.cep));
 
@@ -239,7 +241,13 @@ function Formulario({
   // CEP completo (8 dígitos, diferente do último buscado): completa o resto.
   const cepDigitos = somenteDigitos(valores.cep);
   useEffect(() => {
-    if (cepDigitos.length !== 8 || cepDigitos === cepBuscado.current) return;
+    // CEP mudou para algo incompleto: o selo de antes não vale mais.
+    if (cepDigitos.length !== 8) {
+      setBuscaDoCep((b) => (b?.selo ? null : b));
+      cepBuscado.current = "";
+      return;
+    }
+    if (cepDigitos === cepBuscado.current) return;
     let vivo = true;
     const temporizador = window.setTimeout(() => {
       cepBuscado.current = cepDigitos;
@@ -257,11 +265,18 @@ function Formulario({
           setBuscaDoCep({
             texto: "Endereço preenchido pelo CEP. Confira e informe o número.",
             erro: false,
+            selo: "encontrado",
           });
         },
         (x) => {
           if (vivo)
-            setBuscaDoCep({ texto: mensagemDaBuscaDeCep(x), erro: true });
+            setBuscaDoCep({
+              texto: mensagemDaBuscaDeCep(x),
+              erro: true,
+              ...(x instanceof ErroDoPortal && x.status === 404
+                ? { selo: "nao_encontrado" as const }
+                : {}),
+            });
         },
       );
     }, 400);
@@ -373,30 +388,47 @@ function Formulario({
       auto?: string;
       mascara?: (v: string) => string;
       max?: number;
+      /** Ao sair do campo (ex.: CEP incompleto). */
+      aoSair?: () => void;
+      /** Selo dentro do campo (ex.: "Encontrado"). */
+      selo?: ReactNode;
     } = {},
     ajuda?: string,
   ) =>
     campo(
       nome,
-      (p) => (
-        <input
-          id={p.id}
-          type={opcoes.tipo ?? "text"}
-          inputMode={opcoes.modo}
-          autoComplete={opcoes.auto ?? "off"}
-          maxLength={opcoes.max}
-          value={valores[nome]}
-          disabled={bloqueado || enviando}
-          aria-invalid={p.ariaInvalid}
-          aria-describedby={p.descritoPor}
-          onChange={(e) =>
-            mudar(
-              nome,
-              opcoes.mascara ? opcoes.mascara(e.target.value) : e.target.value,
-            )
-          }
-        />
-      ),
+      (p) => {
+        const caixa = (
+          <input
+            id={p.id}
+            type={opcoes.tipo ?? "text"}
+            inputMode={opcoes.modo}
+            autoComplete={opcoes.auto ?? "off"}
+            maxLength={opcoes.max}
+            value={valores[nome]}
+            disabled={bloqueado || enviando}
+            aria-invalid={p.ariaInvalid}
+            aria-describedby={p.descritoPor}
+            onBlur={opcoes.aoSair}
+            onChange={(e) =>
+              mudar(
+                nome,
+                opcoes.mascara
+                  ? opcoes.mascara(e.target.value)
+                  : e.target.value,
+              )
+            }
+          />
+        );
+        return opcoes.selo ? (
+          <span className="editar-dados__com-selo">
+            {caixa}
+            {opcoes.selo}
+          </span>
+        ) : (
+          caixa
+        );
+      },
       ajuda,
     );
 
@@ -540,8 +572,29 @@ function Formulario({
                   modo: "numeric",
                   auto: "postal-code",
                   mascara: mascararCep,
+                  // R-153 — incompleto ao sair do campo: o CEP tem 8 números.
+                  aoSair: () => {
+                    const n = somenteDigitos(valores.cep).length;
+                    setErros((e) => ({
+                      ...e,
+                      cep: n > 0 && n < 8 ? "O CEP tem 8 números." : undefined,
+                    }));
+                  },
+                  // Sempre o mesmo invólucro: o campo não é recriado quando
+                  // o selo aparece ou some.
+                  selo: (
+                    <>
+                      {buscaDoCep?.selo === "encontrado" ? (
+                        <StatusBadge variant="success">Encontrado</StatusBadge>
+                      ) : buscaDoCep?.selo === "nao_encontrado" ? (
+                        <StatusBadge variant="warning">
+                          Não encontrado
+                        </StatusBadge>
+                      ) : null}
+                    </>
+                  ),
                 },
-                "Com o CEP completo, o endereço é preenchido.",
+                "Digite o CEP e completamos o resto para você.",
               )}
               {entrada("logradouro", { auto: "address-line1", max: 200 })}
               {entrada("numero", { max: 20 })}
@@ -598,7 +651,7 @@ function Formulario({
               type="button"
               variant="secondary"
               onClick={() => {
-                pedirAbaDeMeusDados("academicos", true);
+                pedirAbaDeMeusDados("formacao", true);
                 navegar("dados");
               }}
             >

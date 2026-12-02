@@ -145,3 +145,13 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* R-146 — cadeado do documento do RH (dica, não é ação). */
+.portal-documentos__cadeado {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  color: var(--color-ink-muted);
+}

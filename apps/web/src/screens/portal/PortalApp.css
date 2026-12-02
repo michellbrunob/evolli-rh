@@ -20,9 +20,10 @@
 .portal__conteudo {
   flex: 1 1 auto;
   width: 100%;
-  max-width: 1200px;
+  /* R-154/K — coluna central de até 1080 px. */
+  max-width: calc(1080px + 2 * 40px);
   margin: 0 auto;
-  padding: var(--space-xl) var(--space-xl) var(--space-3xl);
+  padding: var(--space-xl) 40px var(--space-2xl);
   outline: none;
   min-width: 0;
 }
@@ -32,7 +33,9 @@
   position: sticky;
   top: 0;
   display: flex;
-  flex: 0 0 256px;
+  /* K — menu de 248 px aberto, 64 px recolhido (transição curta). */
+  flex: 0 0 248px;
+  transition: flex-basis 0.2s var(--movimento-curva);
   flex-direction: column;
   height: 100vh;
   padding: var(--space-lg) var(--space-md);
@@ -75,7 +78,7 @@
 /* T224 — menu recolhido (como o trilho do painel, T206): só ícones, a
    sigla da empresa e um ponto no lugar do contador. */
 .portal-menu--recolhido {
-  flex-basis: 76px;
+  flex-basis: 64px;
   padding-inline: var(--space-sm);
 }
 
@@ -238,8 +241,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-md);
-  min-height: 64px;
-  padding: 0 var(--space-xl);
+  height: 64px;
+  padding: 10px var(--space-lg);
   border-bottom: var(--divisor);
   background: var(--surface-canvas);
 }
@@ -286,8 +289,8 @@
 }
 
 .portal-topo--celular {
-  padding: 0 var(--space-md);
-  min-height: 56px;
+  height: 60px;
+  padding: var(--space-sm) 20px var(--space-xs);
 }
 
 .portal-topo__empresa {
@@ -419,7 +422,7 @@
 }
 
 .portal--celular .portal__conteudo {
-  padding: var(--space-lg) var(--space-md) calc(88px + var(--space-lg));
+  padding: var(--space-xs) var(--space-md) 96px;
 }
 
 .portal-barra {
@@ -430,8 +433,10 @@
   z-index: 10;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  padding: var(--space-xxs) var(--space-xs)
-    calc(var(--space-xxs) + env(safe-area-inset-bottom, 0px));
+  /* K — barra inferior de 64 px. */
+  height: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding: 0 var(--space-xs)
+    calc(var(--space-xs) + env(safe-area-inset-bottom, 0px));
   border-top: var(--divisor);
   background: var(--surface-canvas);
 }
@@ -442,7 +447,7 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  min-height: 56px;
+  min-height: 55px;
   padding: var(--space-xxs) 0;
   border: 0;
   border-radius: var(--radius-md);

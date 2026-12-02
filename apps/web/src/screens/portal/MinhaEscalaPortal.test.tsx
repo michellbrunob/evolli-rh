@@ -5,6 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { NoPortal } from "./portalDeTeste";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { diaCivilDeHoje } from "../../format/data";
 import { expectSemIsoVisivel } from "../../test/semIsoVisivel";
@@ -65,7 +66,11 @@ describe("T224 — Minha escala e ponto", () => {
       empresaPublica: false,
       dias: [],
     });
-    render(<MinhaEscalaPortal />);
+    render(
+      <NoPortal>
+        <MinhaEscalaPortal />
+      </NoPortal>,
+    );
     expect(
       await screen.findByText("Sua escala ainda não foi publicada"),
     ).toBeInTheDocument();
@@ -110,7 +115,11 @@ describe("T224 — Minha escala e ponto", () => {
         },
       ],
     }));
-    render(<MinhaEscalaPortal />);
+    render(
+      <NoPortal>
+        <MinhaEscalaPortal />
+      </NoPortal>,
+    );
     expect(
       await screen.findByText("Trabalho · Manhã · 08:00 às 12:00"),
     ).toBeInTheDocument();
@@ -164,7 +173,11 @@ describe("T224 — Pedir troca na escala", () => {
       pedido({ id: "x", tipo: "conta_bancaria" }),
     ]);
     vi.mocked(cancelarMeuPedido).mockResolvedValue();
-    render(<MinhaEscalaPortal />);
+    render(
+      <NoPortal>
+        <MinhaEscalaPortal />
+      </NoPortal>,
+    );
     const lista = await screen.findByRole("region", {
       name: "Seus pedidos de troca",
     });
@@ -178,7 +191,11 @@ describe("T224 — Pedir troca na escala", () => {
 
   it("gaveta: erros por campo e envio", async () => {
     vi.mocked(fazerPedido).mockResolvedValue(pedido({ situacao: "pendente" }));
-    render(<MinhaEscalaPortal />);
+    render(
+      <NoPortal>
+        <MinhaEscalaPortal />
+      </NoPortal>,
+    );
     fireEvent.click(await screen.findByRole("button", { name: "Pedir troca" }));
     const enviar = await screen.findByRole("button", { name: "Enviar pedido" });
     fireEvent.click(enviar);
@@ -216,7 +233,11 @@ describe("T224 — Pedir troca na escala", () => {
         campos: [{ campo: "dia", motivo: "invalido" }],
       }),
     );
-    render(<MinhaEscalaPortal />);
+    render(
+      <NoPortal>
+        <MinhaEscalaPortal />
+      </NoPortal>,
+    );
     fireEvent.click(await screen.findByRole("button", { name: "Pedir troca" }));
     fireEvent.change(
       screen.getByLabelText("Dia", {

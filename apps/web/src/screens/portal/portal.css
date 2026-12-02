@@ -39,7 +39,8 @@
 
 .portal-cabecalho__titulo {
   margin: 0;
-  font-size: var(--text-title);
+  /* K — 28 px no computador (26 px, o token, no celular). */
+  font-size: 1.75rem;
   font-weight: var(--weight-strong);
   line-height: var(--leading-tight);
   color: var(--color-ink);
@@ -64,7 +65,8 @@
 .portal-cartao {
   background: var(--surface-canvas);
   border: var(--borda-card);
-  border-radius: var(--radius-lg);
+  /* K — raio 16 px (o token mais próximo é 18 px). */
+  border-radius: 16px;
   padding: var(--space-lg);
   min-width: 0;
 }
@@ -337,4 +339,10 @@
   border-bottom-color: var(--color-ink);
   color: var(--color-ink);
   font-weight: var(--weight-medium);
+}
+
+@media (max-width: 767px) {
+  .portal-cabecalho__titulo {
+    font-size: var(--text-title);
+  }
 }

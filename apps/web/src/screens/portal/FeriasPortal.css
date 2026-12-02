@@ -75,7 +75,8 @@
 .ferias-portal__flutuante {
   position: fixed;
   right: var(--space-md);
-  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  /* K — botão flutuante 84 px acima do fundo, 16 px da direita. */
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
   z-index: 9;
   display: inline-flex;
   align-items: center;

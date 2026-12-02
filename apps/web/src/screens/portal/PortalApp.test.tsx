@@ -20,7 +20,7 @@ import {
   definirLarguraDaJanela,
   redefinirLarguraDaJanela,
 } from "../../test/viewport";
-import { telaDaRota } from "./telasDoPortal";
+import { rotaDaTela, telaDaRota } from "./telasDoPortal";
 
 vi.mock("../../api/portalClient", async () => {
   const actual = await vi.importActual<typeof import("../../api/portalClient")>(
@@ -83,6 +83,10 @@ describe("T224 — rotas do Portal", () => {
     expect(telaDaRota("#/portal/ferias")).toBe("ferias");
     expect(telaDaRota("#/portal/editar-dados")).toBe("editar-dados");
     expect(telaDaRota("#/portal/qualquer")).toBeNull();
+    // K — o holerite mora no plural; o singular antigo ainda abre.
+    expect(telaDaRota("#/portal/holerites")).toBe("holerite");
+    expect(telaDaRota("#/portal/holerite")).toBe("holerite");
+    expect(rotaDaTela("holerite")).toBe("#/portal/holerites");
     expect(telaDaRota("#/pessoas/colaboradores")).toBeNull();
   });
 });

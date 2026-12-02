@@ -18,6 +18,7 @@ import { plural } from "../../format/plural";
 import { Dialog, ListaDeEscolha } from "../../ui";
 import {
   IconeBaixarArquivo,
+  IconeCadeado,
   IconeDocumento,
   IconeEnviarArquivo,
   IconeInformacao,
@@ -261,6 +262,18 @@ export function DocumentosPortal() {
                             <span>Baixar</span>
                           </a>
                         </>
+                      ) : null}
+                      {d.origem === "rh" ? (
+                        // R-146 — cadeado (não é botão): só o RH remove.
+                        <span
+                          className="portal-documentos__cadeado"
+                          title="Só o RH pode remover este documento"
+                        >
+                          <IconeCadeado tamanho={16} />
+                          <span className="portal-so-leitor">
+                            Só o RH pode remover este documento
+                          </span>
+                        </span>
                       ) : null}
                     </span>
                   </li>

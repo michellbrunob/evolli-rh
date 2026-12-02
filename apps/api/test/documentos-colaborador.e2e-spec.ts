@@ -496,6 +496,8 @@ describe("T213 — documentos do colaborador (e2e)", () => {
         verificadoEm: expect.any(String),
         // T217 — o que o RH envia já entra aprovado na revisão.
         tipoPersonalizadoId: null,
+        // T224 — só o holerite tem competência.
+        competencia: null,
         origem: "rh",
         revisao: {
           situacao: "aprovado",
@@ -656,6 +658,8 @@ describe("T213 — documentos do colaborador (e2e)", () => {
             "resposta",
             "valor",
             "lado",
+            // T224 — competência do holerite (nula nos demais tipos).
+            "competencia",
           ].sort(),
         );
       }

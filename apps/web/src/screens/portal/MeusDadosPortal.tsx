@@ -75,7 +75,7 @@ const ROTULO_DA_ABA: Record<AbaDeMeusDados, string> = {
   salarios: "Salários",
   dependentes: "Dependentes",
   bancarios: "Dados bancários",
-  academicos: "Dados acadêmicos",
+  formacao: "Dados acadêmicos",
 };
 
 interface Carga {
@@ -131,7 +131,7 @@ export function MeusDadosPortal() {
         salarios: d.salarios.length,
         dependentes: d.dependentes.length,
         bancarios: d.contasBancarias.length,
-        academicos: d.formacoes.length,
+        formacao: d.formacoes.length,
       }
     : {};
 
@@ -271,9 +271,7 @@ export function MeusDadosPortal() {
                   dados={d}
                   pedidos={carga.dados.pedidos}
                   onMudou={carga.recarregar}
-                  formAberto={
-                    inicio.aba === "academicos" && inicio.abrirFormacao
-                  }
+                  formAberto={inicio.aba === "formacao" && inicio.abrirFormacao}
                 />
               )}
             </div>
@@ -759,7 +757,8 @@ function Salarios({ dados }: { readonly dados: DadosDoPortal }) {
         acao={
           <div className="meus-dados__vistas">
             <span className="meus-dados__contagem">
-              {plural(linhas.length, "registro", "registros")}
+              {plural(linhas.length, "registro", "registros")} desde a sua
+              contratação
             </span>
             <div
               className="portal-pilulas meus-dados__alternancia"
@@ -787,25 +786,30 @@ function Salarios({ dados }: { readonly dados: DadosDoPortal }) {
         }
       >
         {vista === "linha" ? (
-          <ul className="portal-lista">
+          // R-152 — linha do tempo: ponto com fio vertical, cargo e "Atual",
+          // período; à direita o valor e o motivo.
+          <ul className="meus-dados__linha-do-tempo">
             {linhas.map((l) => (
-              <li key={l.id} className="portal-lista__item">
+              <li key={l.id} className="meus-dados__marco">
+                <span className="meus-dados__ponto" aria-hidden="true" />
                 <div className="portal-lista__texto">
                   <p className="portal-lista__titulo">
                     {l.cargo ?? "Salário"}{" "}
                     {l === atual ? (
-                      <StatusBadge variant="success">Atual</StatusBadge>
+                      <StatusBadge variant="info">Atual</StatusBadge>
                     ) : null}
                   </p>
                   <p className="portal-lista__sub">
                     {formatarDiaCivil(l.vigenciaInicio)} →{" "}
-                    {l.vigenciaFim ? formatarDiaCivil(l.vigenciaFim) : "atual"}{" "}
-                    · {motivo(l)}
+                    {l.vigenciaFim ? formatarDiaCivil(l.vigenciaFim) : "Atual"}
                   </p>
                 </div>
-                <strong className="meus-dados__valor">
-                  {reais(l.salarioBruto)}
-                </strong>
+                <div className="meus-dados__marco-valor">
+                  <strong className="meus-dados__valor">
+                    {reais(l.salarioBruto)}
+                  </strong>
+                  <span className="portal-lista__sub">{motivo(l)}</span>
+                </div>
               </li>
             ))}
           </ul>
@@ -815,9 +819,9 @@ function Salarios({ dados }: { readonly dados: DadosDoPortal }) {
               <caption className="portal-so-leitor">Histórico salarial</caption>
               <thead>
                 <tr>
-                  <th scope="col">Vigência</th>
+                  <th scope="col">Período</th>
                   <th scope="col">Cargo</th>
-                  <th scope="col">Motivo</th>
+                  <th scope="col">Contrato</th>
                   <th scope="col" className="meus-dados__num">
                     Salário
                   </th>
@@ -826,9 +830,14 @@ function Salarios({ dados }: { readonly dados: DadosDoPortal }) {
               <tbody>
                 {linhas.map((l) => (
                   <tr key={l.id}>
-                    <td>{formatarDiaCivil(l.vigenciaInicio)}</td>
+                    <td>
+                      {formatarDiaCivil(l.vigenciaInicio)} →{" "}
+                      {l.vigenciaFim
+                        ? formatarDiaCivil(l.vigenciaFim)
+                        : "Atual"}
+                    </td>
                     <td>{texto(l.cargo)}</td>
-                    <td>{motivo(l)}</td>
+                    <td>{texto(l.modeloContrato)}</td>
                     <td className="meus-dados__num">{reais(l.salarioBruto)}</td>
                   </tr>
                 ))}
@@ -838,7 +847,8 @@ function Salarios({ dados }: { readonly dados: DadosDoPortal }) {
         )}
         <p className="portal-faixa">
           <IconeCadeado tamanho={16} />
-          Só você e o RH veem estes valores. Holerites ficam na tela Holerite.
+          Somente você e o RH da sua empresa veem estas informações. Holerites e
+          informes de rendimento são entregues pelo RH.
         </p>
       </Cartao>
     </>

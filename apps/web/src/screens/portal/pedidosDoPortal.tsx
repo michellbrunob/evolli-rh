@@ -61,7 +61,7 @@ export function rotuloDaFormacao(tipo: string): string {
 const PARENTESCOS: readonly { valor: string; rotulo: string }[] = [
   { valor: "filho", rotulo: "Filho(a)" },
   { valor: "conjuge", rotulo: "Cônjuge" },
-  { valor: "pai_mae", rotulo: "Pai ou mãe" },
+  { valor: "pai_mae", rotulo: "Pai / Mãe" },
   { valor: "outro", rotulo: "Outro" },
 ];
 
@@ -364,6 +364,7 @@ function Entrada({
   modo,
   placeholder,
   sufixo,
+  maximo,
 }: {
   readonly id: string;
   readonly rotulo: string;
@@ -376,6 +377,8 @@ function Entrada({
   readonly modo?: "text" | "numeric" | "tel" | "email";
   readonly placeholder?: string;
   readonly sufixo?: string;
+  /** Limite de caracteres do campo (R-149..R-151). */
+  readonly maximo?: number;
 }) {
   return (
     <FormField
@@ -392,6 +395,7 @@ function Entrada({
             type={tipo}
             inputMode={modo}
             placeholder={placeholder}
+            {...(maximo ? { maxLength: maximo } : {})}
             value={valor}
             onChange={(e) => onMudar(e.target.value)}
           />
@@ -446,13 +450,14 @@ export function AbaDadosBancarios({
   );
   return (
     <Cartao
-      titulo="Dados bancários"
+      titulo="Seus dados bancários"
       rotuloId="meus-dados-bancarios"
       acao={contas.length > 0 ? acao : undefined}
     >
       <p className="meus-dados__nota">
-        A conta principal é a do pagamento do salário. Uma conta nova vale
-        depois que o RH aprovar; para remover uma conta, fale com o RH.
+        A conta principal é a usada para o seu pagamento. Uma conta nova vale
+        depois que o RH aprovar, e você recebe a resposta aqui. Para remover uma
+        conta, fale com o RH.
       </p>
       {enviado ? <Enviado /> : null}
       <PedidosDoTipo
@@ -466,7 +471,7 @@ export function AbaDadosBancarios({
       {contas.length === 0 ? (
         <Vazio
           titulo="Nenhuma conta cadastrada"
-          texto="Cadastre a conta que recebe o seu salário."
+          texto="Cadastre a conta em que você quer receber o salário."
           acao={acao}
         />
       ) : (
@@ -573,7 +578,7 @@ function GavetaDeConta({
     <Sheet
       aberto={aberta}
       titulo="Adicionar conta"
-      descricao="A conta entra no cadastro depois que o RH aprovar."
+      descricao="A conta vale depois que o RH aprovar. Você acompanha o pedido aqui."
       onFechar={onFechar}
       bloqueado={enviando}
       alterado={alterado}
@@ -601,7 +606,8 @@ function GavetaDeConta({
           valor={v.banco}
           onMudar={(x) => mudar("banco", x)}
           erro={erros.banco}
-          placeholder="Nome ou código do banco"
+          placeholder="Ex.: nome ou código do banco"
+          maximo={80}
         />
         <Pilulas
           rotulo="Tipo de conta"
@@ -622,11 +628,14 @@ function GavetaDeConta({
           onMudar={(x) => mudar("agencia", x)}
           erro={erros.agencia}
           placeholder="0000"
+          maximo={8}
         />
         <Entrada
           id={`${id}-conta`}
           rotulo="Conta com dígito"
           obrigatorio
+          modo="numeric"
+          maximo={22}
           valor={v.conta}
           onMudar={(x) => mudar("conta", x)}
           erro={erros.conta}
@@ -638,6 +647,8 @@ function GavetaDeConta({
           valor={v.pix}
           onMudar={(x) => mudar("pix", x)}
           erro={erros.pix}
+          placeholder="CPF, e-mail, telefone ou chave aleatória"
+          maximo={140}
         />
         <label className="meus-dados__marcar">
           <input
@@ -695,7 +706,8 @@ export function AbaDadosAcademicos({
       acao={formacoes.length > 0 ? acao : undefined}
     >
       <p className="meus-dados__nota">
-        O RH vê a sua formação. Uma formação nova entra depois que o RH aprovar.
+        Graduação, pós e cursos complementares. O que você cadastrar aqui
+        aparece para o RH da empresa depois da aprovação.
       </p>
       {enviado ? <Enviado /> : null}
       {aberto ? (
@@ -719,7 +731,7 @@ export function AbaDadosAcademicos({
       {formacoes.length === 0 && !aberto ? (
         <Vazio
           titulo="Nenhuma formação cadastrada"
-          texto="Registre graduação, pós, cursos e certificações. O certificado pode ir junto."
+          texto="Adicione sua graduação, pós ou cursos complementares e anexe os certificados. O RH da empresa vê o que você cadastrar."
           acao={acao}
         />
       ) : (
@@ -830,15 +842,20 @@ function FormularioDeFormacao({
 
   return (
     <form
-      className="meus-dados__form meus-dados__form--embutido"
+      className="meus-dados__form meus-dados__form--embutido meus-dados__form--linhas"
       aria-labelledby={`${id}-titulo`}
       onSubmit={(e) => void enviar(e)}
       noValidate
     >
       <div className="meus-dados__form-topo">
-        <h3 id={`${id}-titulo`} className="meus-dados__form-titulo">
-          Nova formação
-        </h3>
+        <div>
+          <h3 id={`${id}-titulo`} className="meus-dados__form-titulo">
+            Nova formação
+          </h3>
+          <p className="meus-dados__nota">
+            Preencha os dados do curso e anexe o certificado.
+          </p>
+        </div>
         <Button type="button" variant="subtle" onClick={onDescartar}>
           Descartar
         </Button>
@@ -854,7 +871,7 @@ function FormularioDeFormacao({
             id={c.id}
             opcoes={TIPOS_DE_FORMACAO}
             valor={v.tipo}
-            vazio="Escolha o tipo"
+            vazio="Selecione o tipo"
             aria-label="Tipo"
             {...(c["aria-describedby"]
               ? { "aria-describedby": c["aria-describedby"] }
@@ -871,6 +888,8 @@ function FormularioDeFormacao({
         valor={v.instituicao}
         onMudar={(x) => mudar("instituicao", x)}
         erro={erros.instituicao}
+        placeholder="Ex.: nome da universidade ou escola"
+        maximo={150}
       />
       <Entrada
         id={`${id}-curso`}
@@ -879,12 +898,15 @@ function FormularioDeFormacao({
         valor={v.curso}
         onMudar={(x) => mudar("curso", x)}
         erro={erros.curso}
+        placeholder="Ex.: Administração"
+        maximo={150}
       />
       <Entrada
         id={`${id}-carga`}
         rotulo="Carga horária"
         modo="numeric"
         sufixo="horas"
+        placeholder="0"
         valor={v.cargaHoraria}
         onMudar={(x) => mudar("cargaHoraria", x.replace(/\D/g, "").slice(0, 5))}
         erro={erros.cargaHoraria}
@@ -904,7 +926,7 @@ function FormularioDeFormacao({
           rotulo="Conclusão"
           modo="numeric"
           placeholder="dd/mm/aaaa"
-          ajuda="Em branco: cursando."
+          ajuda="Conclusão vazia se ainda estiver cursando."
           valor={v.conclusao}
           onMudar={(x) => mudar("conclusao", mascararDataDigitada(x))}
           erro={erros.conclusao}
@@ -912,8 +934,8 @@ function FormularioDeFormacao({
       </div>
       <FormField
         id={`${id}-certificado`}
-        label="Certificado (opcional)"
-        help="PDF, JPG ou PNG, até 10 MB."
+        label="Certificado"
+        help="Diploma ou certificado. PDF, JPG ou PNG."
         {...(erros.certificado ? { error: erros.certificado } : {})}
       >
         {(c) => (
@@ -971,13 +993,13 @@ export function AbaDependentes({
   );
   return (
     <Cartao
-      titulo="Dependentes"
+      titulo="Seus dependentes"
       rotuloId="meus-dados-dependentes"
       acao={deps.length > 0 ? acao : undefined}
     >
       <p className="meus-dados__nota">
-        Os dependentes são usados nos benefícios. Um dependente novo entra
-        depois que o RH aprovar; para remover, fale com o RH.
+        Usados pelo RH em benefícios como plano de saúde. Um dependente novo
+        entra depois que o RH aprovar. Para remover alguém, fale com o RH.
       </p>
       {enviado ? <Enviado /> : null}
       <PedidosDoTipo
@@ -989,7 +1011,7 @@ export function AbaDependentes({
       {deps.length === 0 ? (
         <Vazio
           titulo="Nenhum dependente cadastrado"
-          texto="Inclua filhos, cônjuge e outras pessoas que dependem de você."
+          texto="Adicione filhos ou cônjuge para o RH incluir nos seus benefícios."
           acao={acao}
         />
       ) : (
@@ -1093,7 +1115,7 @@ function GavetaDeDependente({
     <Sheet
       aberto={aberta}
       titulo="Adicionar dependente"
-      descricao="O RH confere e aprova antes de o dependente entrar no cadastro."
+      descricao="Informe os dados do seu dependente. O RH confere, aprova e decide em quais benefícios incluir."
       onFechar={onFechar}
       bloqueado={enviando}
       alterado={alterado}
@@ -1121,6 +1143,7 @@ function GavetaDeDependente({
           valor={v.nome}
           onMudar={(x) => mudar("nome", x)}
           erro={erros.nome}
+          maximo={150}
         />
         <Pilulas
           rotulo="Parentesco"
@@ -1150,7 +1173,10 @@ function GavetaDeDependente({
           erro={erros.cpf}
         />
         <fieldset className="meus-dados__grupo">
-          <legend>Contato (opcional)</legend>
+          <legend>Contato</legend>
+          <p className="meus-dados__nota">
+            Opcional. Útil para dependentes adultos.
+          </p>
           <Entrada
             id={`${id}-telefone`}
             rotulo="Telefone"
@@ -1166,6 +1192,7 @@ function GavetaDeDependente({
             rotulo="E-mail"
             tipo="email"
             modo="email"
+            placeholder="email@exemplo.com"
             valor={v.email}
             onMudar={(x) => mudar("email", x)}
             erro={erros.email}

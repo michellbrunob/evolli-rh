@@ -449,3 +449,80 @@
   padding: 0;
   font-weight: var(--weight-medium);
 }
+
+/* R-151 — "Nova formação": rótulo e ajuda à esquerda, campo à direita, linhas
+ * separadas por filete (no celular, empilha). */
+.meus-dados__form--linhas > .evolli-field,
+.meus-dados__form--linhas > .meus-dados__duas {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  column-gap: var(--space-lg);
+  align-items: start;
+  padding-top: var(--space-md);
+  border-top: var(--divisor);
+}
+
+.meus-dados__form--linhas > .evolli-field > .evolli-field__label {
+  grid-column: 1;
+}
+
+.meus-dados__form--linhas > .evolli-field > :not(.evolli-field__label) {
+  grid-column: 2;
+}
+
+@media (max-width: 767px) {
+  .meus-dados__form--linhas > .evolli-field,
+  .meus-dados__form--linhas > .meus-dados__duas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .meus-dados__form--linhas > .evolli-field > :not(.evolli-field__label) {
+    grid-column: 1;
+  }
+}
+
+/* R-152 — linha do tempo do histórico salarial. */
+.meus-dados__linha-do-tempo {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meus-dados__marco {
+  position: relative;
+  display: flex;
+  gap: var(--space-md);
+  padding: 0 0 var(--space-lg) var(--space-lg);
+}
+
+.meus-dados__marco::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 14px;
+  bottom: 0;
+  width: 2px;
+  background: var(--divisor-cor);
+}
+
+.meus-dados__marco:last-child::before {
+  display: none;
+}
+
+.meus-dados__ponto {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-action);
+  box-shadow: 0 0 0 4px var(--estado-selecao-superficie);
+}
+
+.meus-dados__marco-valor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: 0 0 auto;
+}
