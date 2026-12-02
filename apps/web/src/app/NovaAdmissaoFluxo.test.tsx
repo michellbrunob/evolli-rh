@@ -75,8 +75,10 @@ vi.mock("../api/contatosColaboradorClient");
 // T179 — fluxo integrado (App inteiro, admissão com confirmação, ficha): cada
 // teste passa de 0,3 s isolado, mas na suíte completa, com a máquina carregada,
 // alguns estouravam os 5 s padrão. O limite maior vale só para este arquivo;
-// as asserções não mudam.
-vi.setConfig({ testTimeout: 20_000 });
+// as asserções não mudam. T224: a ficha e o shell cresceram (Portal do RH)
+// e os testes do fluxo completo levam ~8 s isolados; com a suíte inteira em
+// paralelo, 20 s já não bastavam.
+vi.setConfig({ testTimeout: 40_000 });
 
 const ROTA = "#/pessoas/nova-admissao";
 
