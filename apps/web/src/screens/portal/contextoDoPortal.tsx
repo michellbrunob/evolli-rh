@@ -4,6 +4,7 @@
  * da T200) e as ações da conta. Nenhum id de pessoa circula aqui: a pessoa é
  * a da sessão, resolvida pelo servidor.
  */
+import { iniciaisDe } from "../pessoas/iniciais";
 import { createContext, useContext } from "react";
 import type { PerfilDoPortal } from "../../api/portalClient";
 import type { TelaDoPortal } from "./telasDoPortal";
@@ -30,17 +31,12 @@ export function usePortal(): ContextoDoPortal {
   return c;
 }
 
-/** "Ana Maria Souza" → "AS" (avatar de iniciais). */
+/**
+ * "Ana Maria Souza" → "AS" (avatar de iniciais). A função comum do sistema:
+ * só letras contam — número, pontuação e parênteses ficam fora.
+ */
 export function iniciais(nome: string): string {
-  // Só as palavras com letra ou número: pontuação e parênteses ficam fora.
-  const partes = nome
-    .split(/\s+/)
-    .map((p) => p.replace(/[^\p{L}\p{N}]/gu, ""))
-    .filter(Boolean);
-  if (partes.length === 0) return "?";
-  const primeira = partes[0]![0] ?? "";
-  const ultima = partes.length > 1 ? (partes[partes.length - 1]![0] ?? "") : "";
-  return `${primeira}${ultima}`.toUpperCase();
+  return iniciaisDe(nome) || "?";
 }
 
 /** "Ana Maria Souza" → "Ana". */

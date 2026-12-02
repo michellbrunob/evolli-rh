@@ -12,6 +12,8 @@ describe("iniciais do avatar", () => {
     expect(iniciais("E (Filial) Ltda.")).toBe("EL");
     expect(iniciais("(Teste) - Comércio & Cia.")).toBe("TC");
     expect(iniciais("José D'Ávila")).toBe("JD");
+    // Número não vira inicial.
+    expect(iniciais("Teste T209 Alfa Aprendiz 03")).toBe("TA");
   });
 
   it("sem letra: interrogação", () => {

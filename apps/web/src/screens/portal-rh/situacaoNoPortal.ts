@@ -2,6 +2,7 @@
  * T224 — a situação de cada pessoa no Portal, como o RH a vê (lista do
  * Portal e faixa da ficha). Rótulo e variante do `StatusBadge`.
  */
+import { iniciaisDe as iniciaisDoNome } from "../pessoas/iniciais";
 import type { StatusVariant } from "../../components";
 import type { SituacaoNoPortal } from "../../api/portalClient";
 
@@ -26,11 +27,12 @@ export function pronto(s: SituacaoNoPortal): boolean {
   return s === "nao_convidado" || s === "expirado";
 }
 
-/** "Ana Maria Souza" → "AS". */
+/**
+ * "Ana Maria Souza" → "AS"; "Teste T209 Alfa Aprendiz 03" → "TA". A função
+ * comum do sistema: só letras contam (número e pontuação ficam fora).
+ */
 export function iniciaisDe(nome: string): string {
-  const p = nome.trim().split(/\s+/).filter(Boolean);
-  if (p.length === 0) return "?";
-  return `${p[0]![0] ?? ""}${p.length > 1 ? (p[p.length - 1]![0] ?? "") : ""}`.toUpperCase();
+  return iniciaisDoNome(nome) || "?";
 }
 
 export function primeiroNomeDe(nome: string): string {
