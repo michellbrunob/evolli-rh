@@ -1883,12 +1883,18 @@ describe("T224 — Portal do colaborador (e2e)", () => {
     const semEmail = await admitir(empresaA, rhA, { semEmail: true });
     const comEmail = await admitir(empresaA, rhA);
     const lista = await get("/v1/portal/emails", rhA).expect(200);
-    const ids = lista.body.map((p: { colaboradorId: string }) => p.colaboradorId);
+    const ids = lista.body.map(
+      (p: { colaboradorId: string }) => p.colaboradorId,
+    );
     expect(ids).toContain(semEmail.id);
     expect(ids).not.toContain(pessoaDeB.id);
     await get("/v1/portal/emails", portalA).expect(403);
     const linhas = [
-      { linha: 2, colaboradorId: semEmail.id, email: "Planilha.Nova@Example.test" },
+      {
+        linha: 2,
+        colaboradorId: semEmail.id,
+        email: "Planilha.Nova@Example.test",
+      },
       // O e-mail de outra pessoa da empresa: recusado.
       { linha: 3, colaboradorId: comEmail.id, email: pessoaB.email },
       // De outra empresa: como se não existisse.
