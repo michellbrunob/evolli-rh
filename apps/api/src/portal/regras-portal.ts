@@ -237,7 +237,12 @@ export type Mudancas = Partial<
 
 export interface RecusaDeCampo {
   campo: string;
-  motivo: "nao_editavel" | "invalido" | "longo_demais" | "sem_alteracao";
+  motivo:
+    | "nao_editavel"
+    | "obrigatorio"
+    | "invalido"
+    | "longo_demais"
+    | "sem_alteracao";
 }
 
 const EMAIL_FORMA = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -363,6 +368,7 @@ export const TIPOS_DO_PORTAL = [
   "home_office",
   "licenca_maternidade",
   "licenca_paternidade",
+  "folga_compensatoria",
 ] as const;
 
 export type TipoDoPortal = (typeof TIPOS_DO_PORTAL)[number];

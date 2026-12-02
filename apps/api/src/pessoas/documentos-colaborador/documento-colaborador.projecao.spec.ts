@@ -38,6 +38,7 @@ describe("projetarDocumento (T217)", () => {
       // T217 (frente B) — sem tipo próprio e, sem revisão informada, do RH e
       // aprovado.
       tipoPersonalizadoId: null,
+      competencia: null,
       origem: "rh",
       revisao: { situacao: "aprovado", motivo: null, revisadoEm: null },
       // R1-06 — arquivo, sem lado.

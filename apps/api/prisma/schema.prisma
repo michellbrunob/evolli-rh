@@ -216,6 +216,8 @@ model AccessUser {
   portalConvitesCriados          PortalConvite[]              @relation("PortalConviteCriadoPor")
   portalAlteracoesPedidas        PortalAlteracaoDados[]       @relation("PortalAlteracaoPedidaPor")
   portalAlteracoesDecididas      PortalAlteracaoDados[]       @relation("PortalAlteracaoDecididaPor")
+  portalPedidosFeitos            PortalPedido[]               @relation("PortalPedidoFeitoPor")
+  portalPedidosDecididos         PortalPedido[]               @relation("PortalPedidoDecididoPor")
 
   @@index([companyId])
   @@map("access_user")
@@ -859,6 +861,13 @@ enum AuditAction {
   portal_ausencia_pedida           @map("portal.ausencia.pedida")
   portal_ausencia_cancelada        @map("portal.ausencia.cancelada")
   portal_senha_alterada            @map("portal.senha.alterada")
+  // T224 (paridade) — pedidos do Portal que o RH aprova (dependente, conta,
+  // formação, foto e troca na escala) e o "Não sou eu" da ativação.
+  portal_pedido_criado             @map("portal.pedido.criado")
+  portal_pedido_aprovado           @map("portal.pedido.aprovado")
+  portal_pedido_recusado           @map("portal.pedido.recusado")
+  portal_pedido_cancelado          @map("portal.pedido.cancelado")
+  portal_ativacao_contestada       @map("portal.ativacao.contestada")
 }
 
 enum AuditResult {
@@ -1062,6 +1071,9 @@ model Empresa {
   /// T224 — Portal do colaborador.
   portalConvites               PortalConvite[]
   portalAlteracoes             PortalAlteracaoDados[]
+  portalPedidos                PortalPedido[]
+  contasBancarias              ContaBancariaColaborador[]
+  formacoes                    FormacaoColaborador[]
   // T219 — comentários da ficha do colaborador.
   comentariosColaborador       ColaboradorComentario[]
 
@@ -1445,6 +1457,10 @@ model Colaborador {
   /// T224 — Portal do colaborador: convites e alterações de dados pedidas.
   portalConvites             PortalConvite[]
   portalAlteracoes           PortalAlteracaoDados[]
+  portalPedidos              PortalPedido[]
+  /// T224 — dados bancários e formação acadêmica (por empresa).
+  contasBancarias            ContaBancariaColaborador[]
+  formacoes                  FormacaoColaborador[]
 
   @@index([situacao])
   @@map("colaborador")
@@ -2965,6 +2981,8 @@ enum TipoAusencia {
   falta_sem_justificativa
   day_off
   home_office
+  /// T224 — pedida pelo Portal ("Outros tipos").
+  folga_compensatoria
 }
 
 /// T215 — motivo do afastamento (só para `afastamento`, e obrigatório nele).
@@ -3238,6 +3256,11 @@ enum CategoriaDocumentoColaborador {
   historico_escolar
   exame_medico
   personalizado
+  // T224 — holerite (um por competência, só o RH envia) e tipos do Portal.
+  holerite
+  cnh
+  diploma_certificado
+  atestado_medico
 }
 
 /// T217 — o grupo do documento na lista do vínculo.
@@ -3329,6 +3352,8 @@ enum FormatoDocumentoColaborador {
   doc
   docx
   webp
+  /// T224 — foto de documento tirada no celular.
+  heic
 }
 
 /// T213 — quarentena: toda versão nasce `em_verificacao`; só `aprovado` pode
@@ -3358,6 +3383,11 @@ model DocumentoColaborador {
   tipoPersonalizadoId String?                       @map("tipo_personalizado_id")
   /// T217 (R1-06) — só no tipo com frente e verso: um documento por lado.
   lado                LadoDocumento?
+  /// T224 — no holerite, o mês de referência (dia 1); nos demais, nulo.
+  competencia         DateTime?                     @db.Date
+  /// T224 — nome que a pessoa deu ao documento no Portal (fora de "outros",
+  /// cujo nome fica em `nomeOutros`).
+  nomeExibicao        String?                       @map("nome_exibicao") @db.VarChar(60)
 
   empresa           Empresa                      @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   colaborador       Colaborador                  @relation(fields: [colaboradorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
@@ -4803,4 +4833,90 @@ model PortalAlteracaoDados {
   @@index([pedidoPorId])
   @@index([decididoPorId])
   @@map("portal_alteracao_dados")
+}
+
+/// T224 (paridade) — pedido do Portal que vira registro depois da aprovação
+/// do RH: dependente, conta bancária, formação, foto ou troca na escala.
+/// `conteudo` guarda só o pedido (conferido pela aplicação); a foto vai como
+/// documento enviado (`documentoId`), nunca bytes aqui. `situacao`:
+/// aguardando_gestor | pendente | aprovada | recusada | cancelada.
+model PortalPedido {
+  id            String    @id @default(uuid())
+  empresaId     String    @map("empresa_id")
+  colaboradorId String    @map("colaborador_id")
+  /// dependente | conta_bancaria | formacao | foto | troca_escala
+  tipo          String    @db.VarChar(20)
+  situacao      String    @default("pendente") @db.VarChar(20)
+  conteudo      Json
+  documentoId   String?   @map("documento_id")
+  gestorId      String?   @map("gestor_id")
+  /// O registro criado na aprovação (dependente, conta ou formação).
+  registroId    String?   @map("registro_id")
+  pedidoPorId   String    @map("pedido_por_id")
+  decididoPorId String?   @map("decidido_por_id")
+  decididoEm    DateTime? @map("decidido_em")
+  motivoRecusa  String?   @map("motivo_recusa") @db.VarChar(500)
+  criadoEm      DateTime  @default(now()) @map("criado_em")
+  atualizadoEm  DateTime  @updatedAt @map("atualizado_em")
+
+  empresa     Empresa     @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  colaborador Colaborador @relation(fields: [colaboradorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  pedidoPor   AccessUser  @relation("PortalPedidoFeitoPor", fields: [pedidoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  decididoPor AccessUser? @relation("PortalPedidoDecididoPor", fields: [decididoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([empresaId, situacao])
+  @@index([colaboradorId, empresaId])
+  @@index([pedidoPorId])
+  @@index([decididoPorId])
+  @@map("portal_pedido")
+}
+
+/// T224 (paridade) — conta bancária do colaborador na empresa. Uma
+/// principal (a do salário). Remover é lógico.
+model ContaBancariaColaborador {
+  id            String    @id @default(uuid())
+  empresaId     String    @map("empresa_id")
+  colaboradorId String    @map("colaborador_id")
+  banco         String    @db.VarChar(80)
+  /// corrente | poupanca | salario | pagamento
+  tipo          String    @db.VarChar(20)
+  agencia       String    @db.VarChar(10)
+  conta         String    @db.VarChar(20)
+  pix           String?   @db.VarChar(140)
+  principal     Boolean   @default(false)
+  criadoPorId   String    @map("criado_por_id")
+  removidoEm    DateTime? @map("removido_em")
+  criadoEm      DateTime  @default(now()) @map("criado_em")
+
+  empresa     Empresa     @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  colaborador Colaborador @relation(fields: [colaboradorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([colaboradorId, empresaId])
+  @@map("conta_bancaria_colaborador")
+}
+
+/// T224 (paridade) — formação acadêmica do colaborador na empresa. Sem
+/// conclusão = cursando. O certificado é um documento do colaborador.
+model FormacaoColaborador {
+  id            String    @id @default(uuid())
+  empresaId     String    @map("empresa_id")
+  colaboradorId String    @map("colaborador_id")
+  /// graduacao | pos | mba | mestrado | doutorado | tecnico | tecnologo |
+  /// ensino_medio | curso_livre | certificacao | outro
+  tipo          String    @db.VarChar(20)
+  instituicao   String    @db.VarChar(160)
+  curso         String    @db.VarChar(160)
+  cargaHoraria  Int?      @map("carga_horaria")
+  inicio        DateTime? @db.Date
+  conclusao     DateTime? @db.Date
+  documentoId   String?   @map("documento_id")
+  criadoPorId   String    @map("criado_por_id")
+  removidoEm    DateTime? @map("removido_em")
+  criadoEm      DateTime  @default(now()) @map("criado_em")
+
+  empresa     Empresa     @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  colaborador Colaborador @relation(fields: [colaboradorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([colaboradorId, empresaId])
+  @@map("formacao_colaborador")
 }

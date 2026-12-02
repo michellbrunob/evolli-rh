@@ -35,6 +35,8 @@ export interface DocumentoColaboradorDto {
   readonly nome: string | null;
   /** T217 — só em "personalizado". */
   readonly tipoPersonalizadoId: string | null;
+  /** T224 — no holerite, a competência `AAAA-MM`; nos demais, nulo. */
+  readonly competencia: string | null;
   /** T217 — de onde veio a versão atual e a revisão dela. */
   readonly origem: OrigemEnvioDocumento;
   readonly revisao: RevisaoDoDocumentoDto;
@@ -120,6 +122,8 @@ export function projetarDocumento(
     readonly tipoPersonalizadoId?: string | null;
     readonly tipoPersonalizado?: { readonly nome: string } | null;
     readonly lado?: LadoDocumento | null;
+    readonly competencia?: Date | null;
+    readonly nomeExibicao?: string | null;
   },
   versao: {
     readonly estado: EstadoVerificacaoDocumento;
@@ -148,9 +152,12 @@ export function projetarDocumento(
       documento.categoria === "personalizado"
         ? (documento.tipoPersonalizado?.nome ?? null)
         : opcoes.mostrarNomes
-          ? documento.nomeOutros
+          ? (documento.nomeOutros ?? documento.nomeExibicao ?? null)
           : null,
     tipoPersonalizadoId: documento.tipoPersonalizadoId ?? null,
+    competencia: documento.competencia
+      ? documento.competencia.toISOString().slice(0, 7)
+      : null,
     origem: versao.origem ?? "rh",
     revisao: {
       situacao: versao.revisao ?? "aprovado",

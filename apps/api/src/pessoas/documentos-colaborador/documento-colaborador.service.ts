@@ -130,6 +130,15 @@ interface VerificacaoFeita {
   readonly verificadoEm: Date | null;
 }
 
+/** T224 — a competência do holerite (`AAAA-MM`) como o dia 1 do mês. */
+function competenciaDoHolerite(bruta: string | undefined): Date {
+  const c = (bruta ?? "").trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(c)) {
+    throw new DocumentoRecusado("documento_competencia_invalida");
+  }
+  return new Date(`${c}-01T00:00:00.000Z`);
+}
+
 const recusar = (erro: unknown): never => {
   if (erro instanceof DocumentoRecusado) {
     throw new RecusaDeNegocioException(erro.motivo);
@@ -322,6 +331,8 @@ export class DocumentoColaboradorService {
         colaboradorId: alvo.colaboradorId,
         empresaId: alvo.empresaId,
         removidoEm: null,
+        // O holerite tem tela própria no Portal.
+        categoria: { not: "holerite" },
       },
       include: {
         versoes: {
@@ -333,9 +344,45 @@ export class DocumentoColaboradorService {
       },
       orderBy: { criadoEm: "asc" },
     });
+    // Os próprios documentos: nome e arquivo saem; quem enviou, só pela
+    // origem (RH ou a pessoa), nunca o nome de quem do RH.
     return documentos
       .filter((d) => d.versoes.length > 0)
-      .map((d) => this.dto(d, d.versoes[0]!, false));
+      .map((d) => ({ ...this.dto(d, d.versoes[0]!, true), enviadoPor: null }));
+  }
+
+  /** T224 — os holerites da própria pessoa, do mês mais recente. */
+  async holeritesPeloPortal(alvo: Alvo): Promise<
+    {
+      id: string;
+      competencia: string;
+      formato: string | null;
+      disponivel: boolean;
+      enviadoEm: string;
+    }[]
+  > {
+    const linhas = await this.prisma.documentoColaborador.findMany({
+      where: {
+        colaboradorId: alvo.colaboradorId,
+        empresaId: alvo.empresaId,
+        removidoEm: null,
+        categoria: "holerite",
+      },
+      orderBy: { competencia: "desc" },
+      include: { versoes: { orderBy: { numero: "desc" }, take: 1 } },
+    });
+    return linhas
+      .filter((d) => d.versoes.length > 0 && d.competencia)
+      .map((d) => {
+        const v = d.versoes[0]!;
+        return {
+          id: d.id,
+          competencia: d.competencia!.toISOString().slice(0, 7),
+          formato: v.formato,
+          disponivel: v.estado === "aprovado" && v.chave !== null,
+          enviadoEm: v.criadoEm.toISOString(),
+        };
+      });
   }
 
   /** T224 — baixa um documento da própria pessoa (de outra: 404). */
@@ -438,6 +485,8 @@ export class DocumentoColaboradorService {
       readonly nomeOriginal?: string | null;
       /** T217 (R1-06) — o lado, no tipo próprio com frente e verso. */
       readonly lado?: string | undefined;
+      /** T224 — no holerite, a competência `AAAA-MM`. */
+      readonly competencia?: string | undefined;
     },
     chaveIdempotencia: string | undefined,
     ctx: PessoasAuditContext,
@@ -474,6 +523,7 @@ export class DocumentoColaboradorService {
       readonly arquivo: ArquivoDoDocumento;
       readonly nomeOriginal?: string | null;
       readonly lado?: string | undefined;
+      readonly competencia?: string | undefined;
     },
     chaveIdempotencia: string | undefined,
     ctx: PessoasAuditContext,
@@ -483,8 +533,20 @@ export class DocumentoColaboradorService {
 
     let identificacao: ReturnType<typeof conferirCategoriaENome>;
     let conferido: ArquivoConferido;
+    let competencia: Date | null = null;
     try {
-      identificacao = conferirCategoriaENome(pedido.categoria, pedido.nome);
+      identificacao = conferirCategoriaENome(
+        pedido.categoria,
+        pedido.nome,
+        origem === "portal",
+      );
+      // T224 — holerite: só o RH envia, sempre com a competência.
+      if (identificacao.categoria === "holerite") {
+        if (origem !== "rh") {
+          throw new DocumentoRecusado("documento_categoria_invalida");
+        }
+        competencia = competenciaDoHolerite(pedido.competencia);
+      }
       conferido = conferirArquivoDoDocumento(pedido.arquivo);
     } catch (erro) {
       return recusar(erro);
@@ -529,6 +591,7 @@ export class DocumentoColaboradorService {
       identificacao.categoria,
       tipoPersonalizadoId,
       lado,
+      competencia,
     );
     const verificacao = await this.verificarAntesDeGravar(pedido.arquivo.bytes);
 
@@ -559,6 +622,7 @@ export class DocumentoColaboradorService {
           identificacao.categoria,
           tipoPersonalizadoId,
           lado,
+          competencia,
         );
         await tx.documentoColaborador.create({
           data: {
@@ -566,9 +630,19 @@ export class DocumentoColaboradorService {
             empresaId: alvo.empresaId,
             colaboradorId: alvo.colaboradorId,
             categoria: identificacao.categoria,
-            nomeOutros: identificacao.nomeOutros,
             tipoPersonalizadoId,
             lado,
+            competencia,
+            // T224 — fora de "outros", o nome dado no Portal vai à parte
+            // (o banco só aceita `nome_outros` em "outros").
+            ...(identificacao.categoria !== "outros" &&
+            identificacao.nomeOutros !== null
+              ? { nomeExibicao: identificacao.nomeOutros }
+              : {}),
+            nomeOutros:
+              identificacao.categoria === "outros"
+                ? identificacao.nomeOutros
+                : null,
             criadoPorId: ctx.actor.id,
           },
         });
@@ -962,7 +1036,23 @@ export class DocumentoColaboradorService {
     categoria: CategoriaDocumentoColaborador,
     tipoPersonalizadoId: string | null,
     lado: LadoDocumento | null = null,
+    competencia: Date | null = null,
   ): Promise<void> {
+    // T224 — holerite: um por competência.
+    if (categoria === "holerite") {
+      const mesmo = await db.documentoColaborador.findFirst({
+        where: {
+          colaboradorId: alvo.colaboradorId,
+          empresaId: alvo.empresaId,
+          removidoEm: null,
+          categoria,
+          competencia,
+        },
+        select: { id: true },
+      });
+      if (mesmo) throw new ConflitoDeDocumentoException(mesmo.id);
+      return;
+    }
     if (aceitaVariosPorTipo(categoria)) return;
     const existente = await db.documentoColaborador.findFirst({
       where: {
@@ -994,6 +1084,8 @@ export class DocumentoColaboradorService {
       categoria === "personalizado"
         ? { categoria, tipoPersonalizadoId }
         : { categoria };
+    // T224 — holerite: um por mês, sem os limites dos demais tipos.
+    if (categoria === "holerite") return;
     const [total, naCategoria] = await Promise.all([
       db.documentoColaborador.count({ where: base }),
       db.documentoColaborador.count({ where: { ...base, ...doTipo } }),

@@ -2,6 +2,8 @@ import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
 import { AuditModule } from "../audit/audit.module";
 import { PessoasModule } from "../pessoas/pessoas.module";
+import { CepModule } from "../cep/cep.module";
+import { PortalPedidosService } from "./portal-pedidos.service";
 import {
   PortalEuController,
   PortalPublicoController,
@@ -17,7 +19,7 @@ import { PortalGuard } from "./portal.guard";
  * e o autoatendimento da própria pessoa.
  */
 @Module({
-  imports: [AuthModule, AuditModule, PessoasModule],
+  imports: [AuthModule, AuditModule, PessoasModule, CepModule],
   controllers: [
     PortalRhController,
     PortalPublicoController,
@@ -27,6 +29,7 @@ import { PortalGuard } from "./portal.guard";
     PortalConvitesService,
     PortalAlteracoesService,
     PortalEuService,
+    PortalPedidosService,
     PortalGuard,
   ],
 })

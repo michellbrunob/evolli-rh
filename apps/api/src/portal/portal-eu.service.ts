@@ -23,6 +23,7 @@ import { VALIDADE_DO_PASSE_MS } from "../pesquisas/pesquisa-publica.service";
 import type { AlvoDoPortal } from "./portal.guard";
 import { RecusaDoPortalException } from "./recusa-do-portal";
 import { senhaDoPortalValida } from "./regras-portal";
+import { minutosEstimados } from "./regras-pedidos";
 
 interface Contexto {
   actor: AccessUser;
@@ -105,7 +106,7 @@ export class PortalEuService {
         }),
         this.prisma.empresa.findUniqueOrThrow({
           where: { id: alvo.empresaId },
-          select: { nome: true, codigo: true },
+          select: { nome: true, codigo: true, cnpj: true },
         }),
         this.prisma.vinculoFuncional.findMany({
           where: {
@@ -125,11 +126,29 @@ export class PortalEuService {
         lotacoesVigentes(this.prisma, alvo.empresaId, [alvo.colaboradorId]),
       ]);
     const principal = escolherVinculoPrincipal(vinculos);
-    const pendencias = await this.pendencias(alvo);
+    const [pendencias, escalas, diasPublicados] = await Promise.all([
+      this.pendencias(alvo),
+      this.prisma.escalaColaborador.count({
+        where: { colaboradorId: alvo.colaboradorId, empresaId: alvo.empresaId },
+      }),
+      this.prisma.escalaDia.count({
+        where: {
+          colaboradorId: alvo.colaboradorId,
+          empresaId: alvo.empresaId,
+          camada: "publicado",
+        },
+      }),
+    ]);
     return {
       nome: colaborador.nome,
       emailLogin: conta.email,
-      empresa: { nome: empresa.nome, codigo: empresa.codigo },
+      empresa: {
+        nome: empresa.nome,
+        codigo: empresa.codigo,
+        cnpj: empresa.cnpj,
+      },
+      // "Minha escala" só no menu de quem tem escala publicada ou padrão.
+      temEscala: escalas > 0 || diasPublicados > 0,
       cargo: cargos.get(alvo.colaboradorId)?.nome ?? null,
       departamento:
         lotacoes.get(alvo.colaboradorId)?.departamento?.nome ?? null,
@@ -332,7 +351,67 @@ export class PortalEuService {
         fim: a.fim ? diaDe(a.fim) : null,
         status: a.status,
       })),
+      proximos: await this.proximos(alvo, aniversarios),
     };
+  }
+
+  /**
+   * "Próximos": até 4 itens a partir de hoje, atravessando os meses
+   * (feriados, aniversários e as próprias ausências), nos 120 dias seguintes.
+   */
+  private async proximos(
+    alvo: AlvoDoPortal,
+    aniversarios: { colaboradorId: string; nome: string; mesDia: string }[],
+  ) {
+    const hoje = hojeEmSaoPaulo();
+    const ate = somarDias(hoje, 120);
+    const [locais, ausencias] = await Promise.all([
+      this.feriadosLocais(alvo, hoje, ate),
+      this.prisma.ausencia.findMany({
+        where: {
+          colaboradorId: alvo.colaboradorId,
+          empresaId: alvo.empresaId,
+          excluidaEm: null,
+          status: {
+            in: [...STATUS_QUE_OCUPAM, "aguardando_rh", "aguardando_gestor"],
+          },
+          inicio: {
+            gte: new Date(`${hoje}T00:00:00.000Z`),
+            lte: new Date(`${ate}T00:00:00.000Z`),
+          },
+        },
+        select: { tipo: true, inicio: true },
+      }),
+    ]);
+    const ano = Number(hoje.slice(0, 4));
+    const itens: { dia: string; nome: string; tipo: string; voce?: boolean }[] =
+      [
+        ...this.feriadosNacionais(hoje, ate).map((f) => ({
+          ...f,
+          tipo: "feriado",
+        })),
+        ...locais.map((f) => ({ ...f, tipo: "feriado" })),
+        ...aniversarios.map((a) => {
+          const esteAno = `${ano}-${a.mesDia}`;
+          return {
+            dia: esteAno >= hoje ? esteAno : `${ano + 1}-${a.mesDia}`,
+            nome: a.nome,
+            tipo: "aniversario",
+            voce: a.colaboradorId === alvo.colaboradorId,
+          };
+        }),
+        ...ausencias.map((a) => ({
+          dia: diaDe(a.inicio),
+          nome: a.tipo,
+          tipo: "ausencia",
+        })),
+      ];
+    return itens
+      .filter((i) => i.dia >= hoje && i.dia <= ate)
+      .sort(
+        (a, b) => a.dia.localeCompare(b.dia) || a.nome.localeCompare(b.nome),
+      )
+      .slice(0, 4);
   }
 
   // ------------------------------------------------------------ escala e ponto
@@ -504,7 +583,15 @@ export class PortalEuService {
       }),
     ]);
     const principal = escolherVinculoPrincipal(vinculos);
+    const [colaborador, cargos] = await Promise.all([
+      this.prisma.colaborador.findUniqueOrThrow({
+        where: { id: alvo.colaboradorId },
+        select: { nome: true },
+      }),
+      cargosVigentes(this.prisma, alvo.empresaId, [alvo.colaboradorId]),
+    ]);
     return {
+      nomeCompleto: colaborador.nome,
       pessoais: {
         dataNascimento: perfil?.dataNascimento
           ? diaDe(perfil.dataNascimento)
@@ -527,6 +614,7 @@ export class PortalEuService {
       contrato: principal
         ? {
             tipo: principal.tipo,
+            cargo: cargos.get(alvo.colaboradorId)?.nome ?? null,
             admissao: diaDe(principal.dataAdmissao),
             matricula: principal.matricula,
             jornadaSemanalHoras:
@@ -574,6 +662,7 @@ export class PortalEuService {
         enviadaEm: p.publicadaEm?.toISOString() ?? null,
         encerraEm: p.encerraEm?.toISOString() ?? null,
         perguntas: perguntas(p.secoes),
+        minutosEstimados: minutosEstimados(perguntas(p.secoes)),
       })),
       respondidas: respondidas.map((r) => ({
         id: r.pesquisa.id,

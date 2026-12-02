@@ -4,6 +4,7 @@ import {
   aceitaVariosPorTipo,
   DocumentoRecusado,
   conferirArquivoDoDocumento,
+  formatoPeloConteudo,
   NOME_ORIGINAL_MAXIMO,
   conferirCategoriaENome,
   disposicaoDoDownload,
@@ -426,12 +427,66 @@ describe("aceitaVariosPorTipo (T217, R1-01)", () => {
   });
 
   it("os tipos da lista e o tipo próprio aceitam um só (o novo vira versão)", () => {
+    // T224 — o holerite aceita um por competência (conferido à parte).
     for (const categoria of CATEGORIAS_DO_DOCUMENTO.filter(
-      (c) => c !== "outros",
+      (c) => c !== "outros" && c !== "holerite",
     )) {
       expect(aceitaVariosPorTipo(categoria)).toBe(false);
     }
     expect(aceitaVariosPorTipo("rg")).toBe(false);
     expect(aceitaVariosPorTipo("personalizado")).toBe(false);
+  });
+});
+
+describe("T224 — HEIC, holerite e nome livre do Portal", () => {
+  const heic = () => {
+    const ftyp = Buffer.alloc(24);
+    ftyp.writeUInt32BE(24, 0);
+    ftyp.write("ftypheic", 4, "latin1");
+    return Buffer.concat([ftyp, Buffer.from("conteudo sintetico")]);
+  };
+
+  it("HEIC pelo conteúdo, extensão e tipo", () => {
+    expect(formatoPeloConteudo(heic())).toBe("heic");
+    expect(
+      conferirArquivoDoDocumento({
+        bytes: heic(),
+        extensao: "heic",
+        tipoDeclarado: "image/heic",
+      }).formato,
+    ).toBe("heic");
+  });
+
+  it("HEIC cortado (só a caixa ftyp) é recusado", () => {
+    const so = heic().subarray(0, 24);
+    expect(() =>
+      conferirArquivoDoDocumento({
+        bytes: so,
+        extensao: "heic",
+        tipoDeclarado: "image/heic",
+      }),
+    ).toThrow("documento_arquivo_malformado");
+  });
+
+  it("holerite aceita vários (um por competência, conferido à parte)", () => {
+    expect(aceitaVariosPorTipo("holerite")).toBe(true);
+    expect(aceitaVariosPorTipo("rg")).toBe(false);
+  });
+
+  it("nome: livre em todo tipo só no Portal", () => {
+    expect(() => conferirCategoriaENome("cnh", "CNH nova")).toThrow(
+      "documento_nome_nao_permitido",
+    );
+    expect(conferirCategoriaENome("cnh", "CNH nova", true)).toEqual({
+      categoria: "cnh",
+      nomeOutros: "CNH nova",
+    });
+    expect(conferirCategoriaENome("cnh", "", true)).toEqual({
+      categoria: "cnh",
+      nomeOutros: null,
+    });
+    expect(() => conferirCategoriaENome("outros", "", true)).toThrow(
+      "documento_nome_obrigatorio",
+    );
   });
 });

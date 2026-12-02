@@ -178,6 +178,11 @@ export const AUDIT_ACTIONS = [
   "portal_ausencia_pedida",
   "portal_ausencia_cancelada",
   "portal_senha_alterada",
+  "portal_pedido_criado",
+  "portal_pedido_aprovado",
+  "portal_pedido_recusado",
+  "portal_pedido_cancelado",
+  "portal_ativacao_contestada",
   // T219 — Comentários da ficha: o `resourceId` é o id do COMENTÁRIO.
   // Nunca o conteúdo.
   "pessoas_comentario_criado",
@@ -503,7 +508,9 @@ export type AuditResource =
   // T224 — Portal do colaborador: o convite e a alteração de dados pedida
   // (o `resourceId` é o id do registro; nas negações, o do colaborador).
   | "portal_convite"
-  | "portal_alteracao_dados";
+  | "portal_alteracao_dados"
+  // T224 (paridade) — pedido do Portal (dependente, conta, formação, troca).
+  | "portal_pedido";
 
 export type RecordAuditEventInput =
   | {

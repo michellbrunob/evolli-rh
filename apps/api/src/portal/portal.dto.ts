@@ -153,3 +153,16 @@ export class MesQueryDto {
   @Matches(COMPETENCIA)
   mes!: string;
 }
+
+/** T224 (paridade) — dependente, conta bancária, formação ou troca. */
+export class PedidoDoPortalDto {
+  @IsIn(["dependente", "conta_bancaria", "formacao", "troca_escala"])
+  tipo!: string;
+
+  @IsObject()
+  conteudo!: Record<string, unknown>;
+
+  @IsOptional()
+  @IsUUID()
+  documentoId?: string;
+}

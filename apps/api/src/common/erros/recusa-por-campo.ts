@@ -344,6 +344,8 @@ export type CodigoDeRecusa =
   | "documento_nome_obrigatorio"
   | "documento_nome_invalido"
   | "documento_nome_nao_permitido"
+  // T224 — holerite: competência (AAAA-MM) obrigatória e só o RH envia.
+  | "documento_competencia_invalida"
   | "documento_limite_categoria"
   | "documento_limite_colaborador"
   | "documento_nao_disponivel"

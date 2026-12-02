@@ -9,7 +9,7 @@ import { PrismaService } from "../database/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import { FilaDeEmail } from "../email/fila-de-email.service";
 import { ConfiguracaoEmailService } from "../email/configuracao-email.service";
-import { comEnderecoDoSistema } from "../email/modelo-email";
+import { comEnderecoDoSistema, montarEmail } from "../email/modelo-email";
 import { primeiroNome } from "../email/destinatarios";
 import {
   generateOpaqueToken,
@@ -807,6 +807,55 @@ export class PortalConvitesService {
         throw new RecusaDoPortalException("email_em_uso");
       }
       throw erro;
+    }
+  }
+
+  /**
+   * "Não é <nome>? Avise o RH": quem abriu o link diz que o convite não é
+   * dele. O link é cancelado na hora, a trilha registra (só ids) e o RH da
+   * empresa recebe um aviso por e-mail para conferir o cadastro.
+   */
+  async contestar(
+    token: string,
+    metadata: SessionRequestMetadata,
+  ): Promise<void> {
+    const c = await this.conviteAberto(token, metadata);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.portalConvite.updateMany({
+        where: { id: c.id, usadoEm: null, revogadoEm: null },
+        data: { revogadoEm: new Date() },
+      });
+      await this.auditar(
+        tx,
+        { actor: null, metadata },
+        "portal_ativacao_contestada",
+        "portal_convite",
+        c.id,
+        c.empresaId,
+      );
+    });
+    const rh = await this.prisma.accessUser.findMany({
+      where: { companyId: c.empresaId, role: "rh", status: "active" },
+      select: { email: true },
+      take: 20,
+    });
+    for (const conta of rh) {
+      await this.fila.enfileirar({
+        categoria: "aviso",
+        destinatario: conta.email,
+        assunto: "Convite do Portal cancelado: confira o cadastro",
+        conteudo: montarEmail({
+          empresa: c.empresa.nome,
+          titulo: "Convite do Portal contestado",
+          paragrafos: [
+            `Quem abriu o convite do Portal enviado para ${c.colaborador.nome} informou que não é essa pessoa.`,
+            "O link foi cancelado. Confira o e-mail cadastrado na ficha e, se estiver certo, envie um convite novo.",
+          ],
+        }),
+        empresaId: c.empresaId,
+        origem: "portal_contestacao",
+        origemId: c.id,
+      });
     }
   }
 

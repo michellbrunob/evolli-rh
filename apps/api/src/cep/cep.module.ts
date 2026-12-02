@@ -18,5 +18,7 @@ import { ViaCepAdapter } from "./viacep.adapter";
     CepService,
     { provide: FORNECEDOR_CEP, useFactory: () => new ViaCepAdapter() },
   ],
+  // T224 — o Portal consulta o CEP pela própria rota (só leitura).
+  exports: [CepService],
 })
 export class CepModule {}

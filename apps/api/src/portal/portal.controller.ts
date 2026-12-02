@@ -61,6 +61,7 @@ import {
   MesQueryDto,
   PedidoDeAusenciaDto,
   PedirAlteracaoDto,
+  PedidoDoPortalDto,
   PeriodoQueryDto,
   PreviaDoConviteQueryDto,
   PrimeiroAcessoDto,
@@ -70,6 +71,8 @@ import {
 import { PortalConvitesService } from "./portal-convites.service";
 import { PortalAlteracoesService } from "./portal-alteracoes.service";
 import { PortalEuService } from "./portal-eu.service";
+import { PortalPedidosService } from "./portal-pedidos.service";
+import { CepService } from "../cep/cep.service";
 import { AlvoPortal, PortalGuard, type AlvoDoPortal } from "./portal.guard";
 
 const ctx = (actor: AccessUser, req: Request) => ({
@@ -91,7 +94,65 @@ export class PortalRhController {
   constructor(
     private readonly convites: PortalConvitesService,
     private readonly alteracoes: PortalAlteracoesService,
+    private readonly pedidos: PortalPedidosService,
   ) {}
+
+  // ---- T224 (paridade): pedidos do Portal (dependente, conta, formação,
+  // troca na escala) e os registros gravados, para a ficha.
+
+  @Get("pedidos")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("portal_alteracao_dados", "read")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Pedidos do Portal que o RH decide" })
+  listarPedidos(
+    @Query() q: ListarAlteracoesQueryDto,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.pedidos.listar(q.situacao, ctx(a, r));
+  }
+
+  @Post("pedidos/:pedidoId/aprovar")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("portal_alteracao_dados", "alter")
+  @ApiOperation({ summary: "Aprova o pedido e grava o registro" })
+  aprovarPedido(
+    @Param("pedidoId", ParseUUIDPipe) pedidoId: string,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.pedidos.decidir(pedidoId, "aprovar", null, ctx(a, r));
+  }
+
+  @Post("pedidos/:pedidoId/recusar")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("portal_alteracao_dados", "alter")
+  @ApiOperation({ summary: "Recusa o pedido, com o motivo" })
+  recusarPedido(
+    @Param("pedidoId", ParseUUIDPipe) pedidoId: string,
+    @Body() dto: RecusarAlteracaoDto,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    const motivo = dto.motivo.trim().replace(/\s+/g, " ").slice(0, 500);
+    return this.pedidos.decidir(pedidoId, "recusar", motivo || null, ctx(a, r));
+  }
+
+  @Get("registros/:colaboradorId")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("portal_alteracao_dados", "read")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Contas bancárias e formações da pessoa (ficha)" })
+  registros(
+    @Param("colaboradorId", ParseUUIDPipe) colaboradorId: string,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.pedidos.registrosDoColaborador(colaboradorId, ctx(a, r));
+  }
 
   @Get("convites")
   @UseGuards(AuthorizationGuard)
@@ -254,6 +315,14 @@ export class PortalPublicoController {
     return { csrfToken: sessao.csrfToken };
   }
 
+  @Post("ativacao/nao-sou")
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({ summary: "Não é a pessoa: cancela o link e avisa o RH" })
+  async naoSou(@Body() dto: TokenDoConviteDto, @Req() r: Request) {
+    await this.convites.contestar(dto.token, extractRequestMetadata(r));
+    return { status: "ok" };
+  }
+
   @Post("primeiro-acesso")
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({ summary: "Primeiro acesso: reenvia o link (neutro)" })
@@ -280,7 +349,55 @@ export class PortalEuController {
     private readonly dependentes: DependentesService,
     private readonly salarios: HistoricoSalarialService,
     private readonly documentos: DocumentoColaboradorService,
+    private readonly pedidos: PortalPedidosService,
+    private readonly cep: CepService,
   ) {}
+
+  /** T224 — CEP para o "Editar meus dados" (só leitura, com limite). */
+  @Get("cep/:cep")
+  @Header("Cache-Control", "no-store")
+  consultarCep(
+    @Param("cep") cep: string,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.cep.consultar(cep, a.id, r.requestId);
+  }
+
+  @Get("pedidos")
+  @Header("Cache-Control", "no-store")
+  meusPedidos(@AlvoPortal() alvo: AlvoDoPortal) {
+    return this.pedidos.daPessoa(alvo);
+  }
+
+  @Post("pedidos")
+  @UseGuards(CsrfGuard)
+  pedirAoRh(
+    @AlvoPortal() alvo: AlvoDoPortal,
+    @Body() dto: PedidoDoPortalDto,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.pedidos.criar(
+      alvo,
+      dto.tipo,
+      dto.conteudo,
+      dto.documentoId,
+      ctx(a, r),
+    );
+  }
+
+  @Post("pedidos/:pedidoId/cancelar")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(CsrfGuard)
+  async cancelarMeuPedido(
+    @AlvoPortal() alvo: AlvoDoPortal,
+    @Param("pedidoId", ParseUUIDPipe) pedidoId: string,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ): Promise<void> {
+    await this.pedidos.cancelar(alvo, pedidoId, ctx(a, r));
+  }
 
   @Get()
   @Header("Cache-Control", "no-store")
@@ -317,17 +434,21 @@ export class PortalEuController {
   @Get("dados")
   @Header("Cache-Control", "no-store")
   async dados(@AlvoPortal() alvo: AlvoDoPortal) {
-    const [dados, alteracoes, salarios, dependentes] = await Promise.all([
-      this.eu.dados(alvo),
-      this.alteracoes.daPessoa(alvo),
-      this.salarios.consultarPeloPortal(alvo),
-      this.dependentes.listarPeloPortal(alvo),
-    ]);
+    const [dados, alteracoes, salarios, dependentes, registros] =
+      await Promise.all([
+        this.eu.dados(alvo),
+        this.alteracoes.daPessoa(alvo),
+        this.salarios.consultarPeloPortal(alvo),
+        this.dependentes.listarPeloPortal(alvo),
+        this.pedidos.registros(alvo),
+      ]);
     return {
       ...dados,
       ...alteracoes,
       salarios: salarios?.alteracoes ?? [],
       dependentes: dependentes.dependentes,
+      contasBancarias: registros.contas,
+      formacoes: registros.formacoes,
     };
   }
 
@@ -442,8 +563,13 @@ export class PortalEuController {
    */
   @Get("holerites")
   @Header("Cache-Control", "no-store")
-  holerites() {
-    return { itens: [] as never[], fonteDisponivel: false };
+  async holerites(@AlvoPortal() alvo: AlvoDoPortal) {
+    // O RH anexa o holerite de cada mês (Documentos, tipo "Holerite"); o
+    // arquivo sai pela rota dos documentos da própria pessoa.
+    return {
+      itens: await this.documentos.holeritesPeloPortal(alvo),
+      fonteDisponivel: true,
+    };
   }
 
   // ---- benefícios

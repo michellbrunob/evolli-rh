@@ -1241,6 +1241,253 @@ describe("T224 — Portal do colaborador (e2e)", () => {
   });
 
   // -----------------------------------------------------------------------
+  // -----------------------------------------------------------------------
+  describe("paridade (T224)", () => {
+    const pdf = (n: number) =>
+      Buffer.from(
+        `%PDF-1.4\n% sintetico holerite ${n}\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n`,
+      );
+    const holerite = (
+      colaboradorId: string,
+      competencia: string | null,
+      n: number,
+    ) => {
+      const req = post(`/v1/colaboradores/${colaboradorId}/documentos`, rhA)
+        .set("Content-Type", "application/octet-stream")
+        .set("x-evolli-documento-categoria", "holerite")
+        .set("x-evolli-documento-tipo", "application/pdf")
+        .set("x-evolli-documento-extensao", "pdf");
+      if (competencia) req.set("x-evolli-documento-competencia", competencia);
+      return req.send(pdf(n));
+    };
+
+    it("holerite: o RH anexa por competência; o Portal lista e baixa só os próprios", async () => {
+      const r1 = await holerite(pessoaA.id, "2026-10", 1).expect(201);
+      expect(r1.body.competencia).toBe("2026-10");
+      await holerite(pessoaA.id, "2026-11", 2).expect(201);
+      // Mesmo mês: conflito (vira versão nova); sem competência: recusado.
+      await holerite(pessoaA.id, "2026-10", 3).expect(409);
+      const sem = await holerite(pessoaA.id, null, 4).expect(422);
+      expect(sem.body.codigo).toBe("documento_competencia_invalida");
+      const deB = await holerite(pessoaB.id, "2026-11", 5).expect(201);
+      const lista = await get("/v1/portal/eu/holerites", portalA).expect(200);
+      expect(
+        lista.body.itens.map((h: { competencia: string }) => h.competencia),
+      ).toEqual(["2026-11", "2026-10"]);
+      await get(
+        `/v1/portal/eu/documentos/${r1.body.id}/arquivo`,
+        portalA,
+      ).expect(200);
+      await get(
+        `/v1/portal/eu/documentos/${deB.body.id}/arquivo`,
+        portalA,
+      ).expect(404);
+      // O holerite tem tela própria: fora da lista de documentos.
+      const docs = await get("/v1/portal/eu/documentos", portalA).expect(200);
+      expect(
+        docs.body.some(
+          (d: { categoria: string }) => d.categoria === "holerite",
+        ),
+      ).toBe(false);
+      // A pessoa não envia holerite.
+      const proprio = await post("/v1/portal/eu/documentos", portalA)
+        .set("Content-Type", "application/octet-stream")
+        .set("x-evolli-documento-categoria", "holerite")
+        .set("x-evolli-documento-tipo", "application/pdf")
+        .set("x-evolli-documento-extensao", "pdf")
+        .send(pdf(6))
+        .expect(422);
+      expect(proprio.body.codigo).toBe("documento_categoria_invalida");
+    });
+
+    it("documento do Portal: tipos novos e nome opcional em qualquer tipo", async () => {
+      const r = await post("/v1/portal/eu/documentos", portalA)
+        .set("Content-Type", "application/octet-stream")
+        .set("x-evolli-documento-categoria", "cnh")
+        .set("x-evolli-documento-nome", encodeURIComponent("CNH renovada"))
+        .set("x-evolli-documento-tipo", "application/pdf")
+        .set("x-evolli-documento-extensao", "pdf")
+        .send(pdf(7))
+        .expect(201);
+      expect(r.body).toMatchObject({ categoria: "cnh", nome: "CNH renovada" });
+    });
+
+    it("conta bancária: erros por campo; aprovada pelo RH, grava a conta principal", async () => {
+      const vazio = await post("/v1/portal/eu/pedidos", portalA)
+        .send({ tipo: "conta_bancaria", conteudo: {} })
+        .expect(422);
+      expect(vazio.body.campos).toEqual(
+        expect.arrayContaining([
+          { campo: "banco", motivo: "obrigatorio" },
+          { campo: "agencia", motivo: "obrigatorio" },
+          { campo: "conta", motivo: "obrigatorio" },
+        ]),
+      );
+      const pedido = await post("/v1/portal/eu/pedidos", portalA)
+        .send({
+          tipo: "conta_bancaria",
+          conteudo: {
+            banco: "Banco Sintético",
+            tipo: "corrente",
+            agencia: "0001",
+            conta: "12345-6",
+          },
+        })
+        .expect(201);
+      expect(pedido.body.situacao).toBe("pendente");
+      await post(`/v1/portal/pedidos/${pedido.body.id}/aprovar`, rhB)
+        .send()
+        .expect(404);
+      const lista = await get("/v1/portal/pedidos", rhA).expect(200);
+      expect(lista.body.itens.map((p: { id: string }) => p.id)).toContain(
+        pedido.body.id,
+      );
+      await post(`/v1/portal/pedidos/${pedido.body.id}/aprovar`, rhA)
+        .send()
+        .expect(200);
+      await post(`/v1/portal/pedidos/${pedido.body.id}/aprovar`, rhA)
+        .send()
+        .expect(409);
+      const dados = await get("/v1/portal/eu/dados", portalA).expect(200);
+      expect(dados.body.contasBancarias).toEqual([
+        expect.objectContaining({ banco: "Banco Sintético", principal: true }),
+      ]);
+      const ficha = await get(`/v1/portal/registros/${pessoaA.id}`, rhA).expect(
+        200,
+      );
+      expect(ficha.body.contas).toHaveLength(1);
+      await get(`/v1/portal/registros/${pessoaA.id}`, rhB).expect(404);
+    });
+
+    it("formação e dependente: aprovados viram registro; recusa não grava", async () => {
+      const formacao = await post("/v1/portal/eu/pedidos", portalA)
+        .send({
+          tipo: "formacao",
+          conteudo: {
+            tipo: "graduacao",
+            instituicao: "Faculdade Sintética",
+            curso: "Administração",
+            cargaHoraria: 3000,
+            inicio: "2015-02-01",
+            conclusao: "2019-12-01",
+          },
+        })
+        .expect(201);
+      await post(`/v1/portal/pedidos/${formacao.body.id}/aprovar`, dpA)
+        .send()
+        .expect(200);
+      const dependente = await post("/v1/portal/eu/pedidos", portalA)
+        .send({
+          tipo: "dependente",
+          conteudo: {
+            nome: "Filha Sintética",
+            parentesco: "filho",
+            dataNascimento: "2015-05-10",
+          },
+        })
+        .expect(201);
+      const recusado = await post(
+        `/v1/portal/pedidos/${dependente.body.id}/recusar`,
+        rhA,
+      )
+        .send({ motivo: "Envie a certidão de nascimento." })
+        .expect(200);
+      expect(recusado.body).toMatchObject({
+        situacao: "recusada",
+        motivoRecusa: "Envie a certidão de nascimento.",
+      });
+      const dados = await get("/v1/portal/eu/dados", portalA).expect(200);
+      expect(dados.body.formacoes).toEqual([
+        expect.objectContaining({
+          curso: "Administração",
+          conclusao: "2019-12-01",
+        }),
+      ]);
+      expect(dados.body.dependentes).toEqual([]);
+      const outro = await post("/v1/portal/eu/pedidos", portalA)
+        .send({
+          tipo: "dependente",
+          conteudo: {
+            nome: "Filho Sintético",
+            parentesco: "filho",
+            dataNascimento: "2018-03-01",
+          },
+        })
+        .expect(201);
+      await post(`/v1/portal/pedidos/${outro.body.id}/aprovar`, rhA)
+        .send()
+        .expect(200);
+      const depois = await get("/v1/portal/eu/dados", portalA).expect(200);
+      expect(
+        depois.body.dependentes.map((d: { nome: string }) => d.nome),
+      ).toEqual(["Filho Sintético"]);
+    });
+
+    it("troca na escala: pedido do colaborador ao RH (ou ao gestor); cancela o próprio", async () => {
+      const dia = somarDias(HOJE, 10);
+      const r = await post("/v1/portal/eu/pedidos", portalA)
+        .send({
+          tipo: "troca_escala",
+          conteudo: {
+            tipo: "folga",
+            dia,
+            mensagem: "Consulta médica sintética",
+          },
+        })
+        .expect(201);
+      expect(r.body.situacao).toBe("pendente");
+      const meus = await get("/v1/portal/eu/pedidos", portalA).expect(200);
+      expect(meus.body.map((p: { id: string }) => p.id)).toContain(r.body.id);
+      await post(`/v1/portal/eu/pedidos/${r.body.id}/cancelar`, portalA)
+        .send()
+        .expect(204);
+      await post(`/v1/portal/eu/pedidos/${r.body.id}/cancelar`, portalA)
+        .send()
+        .expect(409);
+      await post(
+        `/v1/portal/eu/pedidos/00000000-0000-4000-8000-000000000000/cancelar`,
+        portalA,
+      )
+        .send()
+        .expect(404);
+    });
+
+    it("calendário (próximos), pesquisas (tempo) e CEP pelo Portal", async () => {
+      const cal = await get(
+        `/v1/portal/eu/calendario?mes=${HOJE.slice(0, 7)}`,
+        portalA,
+      ).expect(200);
+      expect(Array.isArray(cal.body.proximos)).toBe(true);
+      expect(cal.body.proximos.length).toBeLessThanOrEqual(4);
+      for (const p of cal.body.proximos) expect(p.dia >= HOJE).toBe(true);
+      const perfil = await get("/v1/portal/eu", portalA).expect(200);
+      expect(perfil.body).toHaveProperty("temEscala", false);
+      // CEP fora da forma nunca vai ao fornecedor.
+      await get("/v1/portal/eu/cep/abc", portalA).expect(400);
+    });
+
+    it("ativação: 'Não é a pessoa' cancela o link e avisa o RH", async () => {
+      const pessoaE = await admitir(empresaA, rhA, { cpf: "15350946056" });
+      await post("/v1/portal/convites", rhA)
+        .send({ colaboradorIds: [pessoaE.id] })
+        .expect(200);
+      const token = await tokenDoUltimoConvite(pessoaE.id);
+      const antes = await prisma.emailEnvio.count({
+        where: { categoria: "aviso" },
+      });
+      await publico("/v1/portal/ativacao/nao-sou").send({ token }).expect(202);
+      await publico("/v1/portal/ativacao/abrir").send({ token }).expect(404);
+      expect(
+        await prisma.emailEnvio.count({ where: { categoria: "aviso" } }),
+      ).toBe(antes + 1);
+      const trilha = await prisma.auditEvent.findMany({
+        where: { action: "portal_ativacao_contestada" },
+      });
+      expect(trilha).toHaveLength(1);
+      expect(JSON.stringify(trilha)).not.toContain(pessoaE.email);
+    });
+  });
+
   it("desativado na empresa: o Portal fecha, mesmo com o vínculo ativo", async () => {
     await post(`/v1/colaboradores/${pessoaA.id}/desativar`, rhA)
       .send()
