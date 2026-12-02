@@ -14,7 +14,11 @@
  */
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { obterPerfil, type PerfilDoPortal } from "../../api/portalClient";
+import {
+  ErroDoPortal,
+  obterPerfil,
+  type PerfilDoPortal,
+} from "../../api/portalClient";
 import { useGuardaDeSaida } from "../../app/guardaDeSaida";
 import { MarcaEvolli } from "../../app/marca/MarcaEvolli";
 import { Button } from "../../components";
@@ -100,9 +104,37 @@ export interface PortalAppProps {
   readonly onSessaoEncerrada?: () => void;
 }
 
-export function PortalApp({ onSair }: PortalAppProps) {
+/**
+ * Por que o Portal não abriu: rede ou servidor (dá para tentar de novo), ou a
+ * conta sem cadastro ligado / sem vínculo ativo (403: só o RH resolve).
+ */
+export type FalhaDoPortal = "rede" | "sem_cadastro" | "sem_vinculo_ativo";
+
+export function falhaDoPerfil(erro: unknown): FalhaDoPortal | "sessao" {
+  if (erro instanceof ErroDoPortal) {
+    if (erro.status === 401) return "sessao";
+    if (erro.status === 403) {
+      return erro.codigo === "sem_vinculo_ativo"
+        ? "sem_vinculo_ativo"
+        : "sem_cadastro";
+    }
+  }
+  return "rede";
+}
+
+const TEXTO_DA_FALHA: Record<Exclude<FalhaDoPortal, "rede">, string> = {
+  sem_cadastro:
+    "Sua conta ainda não está ligada a um cadastro de colaborador. Fale com o RH da sua empresa.",
+  sem_vinculo_ativo:
+    "Seu cadastro não está ativo nesta empresa, então o Portal não está disponível. Fale com o RH da sua empresa.",
+};
+
+export function PortalApp({ onSair, onSessaoEncerrada }: PortalAppProps) {
   const [perfil, setPerfil] = useState<PerfilDoPortal | null>(null);
-  const [falhou, setFalhou] = useState(false);
+  const [falhou, setFalhou] = useState<FalhaDoPortal | null>(null);
+  // 401 ao abrir: a sessão acabou (a última versão das props).
+  const aoEncerrar = useRef(onSessaoEncerrada ?? onSair);
+  aoEncerrar.current = onSessaoEncerrada ?? onSair;
   const [vez, setVez] = useState(0);
   const [tela, setTela] = useState<TelaDoPortal>(
     () => telaDaRota(window.location.hash) ?? "inicio",
@@ -123,11 +155,15 @@ export function PortalApp({ onSair }: PortalAppProps) {
       (p) => {
         if (vivo) {
           setPerfil(p);
-          setFalhou(false);
+          setFalhou(null);
         }
       },
-      () => {
-        if (vivo) setFalhou(true);
+      (erro: unknown) => {
+        if (!vivo) return;
+        const falha = falhaDoPerfil(erro);
+        // 401: a sessão acabou — volta ao login.
+        if (falha === "sessao") aoEncerrar.current();
+        else setFalhou(falha);
       },
     );
     return () => {
@@ -187,6 +223,19 @@ export function PortalApp({ onSair }: PortalAppProps) {
     guarda.solicitarSaida({ executar: onSair });
   }, [guarda, onSair]);
 
+  if (falhou && falhou !== "rede" && !perfil) {
+    return (
+      <main className="portal-falha" role="alert">
+        <MarcaEvolli altura={28} />
+        <p>{TEXTO_DA_FALHA[falhou]}</p>
+        <div className="portal-falha__acoes">
+          <Button type="button" onClick={onSair}>
+            Sair
+          </Button>
+        </div>
+      </main>
+    );
+  }
   if (falhou && !perfil) {
     return (
       <main className="portal-falha" role="alert">

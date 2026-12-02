@@ -13,6 +13,10 @@ import { AuditService } from "../audit/audit.service";
 import { extractRequestMetadata } from "../auth/request-metadata.util";
 import { hojeEmSaoPaulo } from "../pessoas/ausencias/calculo-ausencias";
 import { semDesativacaoVigente } from "../pessoas/colaborador/desativacao";
+import {
+  RecusaDoPortalException,
+  type CodigoDoPortal,
+} from "./recusa-do-portal";
 
 /**
  * T224 — D4: quem a sessão do Portal é. Resolvido SÓ pelo servidor, a cada
@@ -54,7 +58,7 @@ export class PortalGuard implements CanActivate {
     const conta = req.authUser;
     if (!conta) throw new UnauthorizedException();
 
-    const negar = async (): Promise<never> => {
+    const negar = async (codigo?: CodigoDoPortal): Promise<never> => {
       const m = extractRequestMetadata(req);
       await this.auditService.record({
         actorType: "user",
@@ -69,6 +73,9 @@ export class PortalGuard implements CanActivate {
         result: "denied",
         requestId: m.requestId,
       });
+      // Só a própria conta colaborador recebe o motivo (dela, sem dado de
+      // ninguém); as demais contas recebem o 403 de sempre.
+      if (codigo) throw new RecusaDoPortalException(codigo);
       throw new ForbiddenException();
     };
 
@@ -83,7 +90,7 @@ export class PortalGuard implements CanActivate {
       },
       select: { colaboradorId: true, empresaId: true },
     });
-    if (!ligacao) return negar();
+    if (!ligacao) return negar("sem_cadastro");
     const ativo = await this.prisma.vinculoFuncional.findFirst({
       where: {
         colaboradorId: ligacao.colaboradorId,
@@ -95,7 +102,7 @@ export class PortalGuard implements CanActivate {
       },
       select: { id: true },
     });
-    if (!ativo) return negar();
+    if (!ativo) return negar("sem_vinculo_ativo");
 
     req.portal = {
       userId: conta.id,

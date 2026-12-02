@@ -51,7 +51,10 @@ export type CodigoDoPortal =
   | "alteracao_decidida"
   | "pedido_bloqueado"
   | "pedido_nao_cancelavel"
-  | "pesquisa_indisponivel";
+  | "pesquisa_indisponivel"
+  | "sem_sugestao"
+  | "sem_cadastro"
+  | "sem_vinculo_ativo";
 
 export interface CampoRecusado {
   campo: string;

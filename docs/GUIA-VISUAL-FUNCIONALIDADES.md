@@ -145,10 +145,10 @@ download — o portão de conteúdo (ADR 0011) segue fechado.
 | Minha jornada       | `Portal do Colaborador › Minha jornada`       | Demonstrativa | T067   |
 | Meus documentos     | `Portal do Colaborador › Meus documentos`     | Demonstrativa | T067   |
 
-**Bloqueada como capacidade.** O portal inteiro depende de `DP-23` — o vínculo
-autenticado entre conta de acesso e colaborador, deliberadamente não
-materializado. Entrar como `colaborador.alfa` **não** dá autoatendimento: a
-conta existe para demonstrar a negação por papel. Nada aqui é ESS.
+**Portal do colaborador (T224).** Entrar como `colaborador.alfa` abre o Portal:
+a conta é ligada (DP-23) à pessoa sintética `DEMO-A-0202` da Alfa e vê só os
+próprios dados. Uma conta colaborador sem ligação vigente, ou com o cadastro
+desligado ou desativado, vê uma mensagem para falar com o RH.
 
 ## Solicitações (Central do RH)
 

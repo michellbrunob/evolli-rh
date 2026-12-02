@@ -110,9 +110,9 @@ export const PERFIS_DEMO: readonly PerfilDemo[] = [
     papel: "colaborador",
     empresa: "alfa",
     finalidade:
-      "Conta de acesso com papel colaborador. Existe para demonstrar a negação.",
+      "Conta do Portal do colaborador (T224): ligada a uma pessoa sintética ativa da Alfa.",
     limitacoes:
-      "NÃO é autoatendimento: não há vínculo autenticado entre conta e colaborador (`DP-23`).",
+      "Vê só os próprios dados no Portal; as telas do painel continuam negadas.",
   },
 ];
 
@@ -766,6 +766,58 @@ async function garantirEscopoDeGestor(
   await conferirComposicaoDaEquipe(ctx, rh, alvo);
 }
 
+/**
+ * T224 — liga uma conta a uma pessoa sintética (ligação conta ↔ colaborador
+ * vigente, DP-23), pela matrícula — nunca pelo e-mail. Idempotente: se a
+ * conta já tem ligação vigente, nada muda. É o que faz a conta colaborador
+ * da demonstração abrir o Portal.
+ */
+async function garantirLigacaoDaConta(
+  ctx: Contexto,
+  rh: Sessao,
+  master: Sessao,
+  email: string,
+  matricula: string,
+): Promise<void> {
+  let userId: string | null = null;
+  await varrerUsuarios(ctx, master, (u) => {
+    if (u.email === email) userId = u.id;
+  });
+  if (!userId) {
+    throw new Error(`Conta ${email} não encontrada para a ligação.`);
+  }
+  const pessoa = await colaboradorPorMatricula(ctx, rh, matricula);
+  if (!pessoa) {
+    throw new Error(`Matrícula ${matricula} não encontrada para a ligação.`);
+  }
+  const ligacoes = await ler<{ userId: string; vigenciaFim: string | null }[]>(
+    ctx,
+    "/v1/gestor/administracao/ligacoes",
+    rh,
+  );
+  if (ligacoes.some((l) => l.userId === userId && l.vigenciaFim === null)) {
+    ctx.reaproveitados += 1;
+    return;
+  }
+  const res = await pedir(
+    ctx,
+    "POST",
+    "/v1/gestor/administracao/ligacoes",
+    rh,
+    {
+      userId,
+      colaboradorId: pessoa.colaboradorId,
+      vigenciaInicio: "2026-01-05",
+    },
+  );
+  if (!res.ok) {
+    throw new Error(
+      `Falha ao ligar a conta ${email} ao colaborador: a API respondeu ${res.status}.`,
+    );
+  }
+  ctx.criados += 1;
+}
+
 /** Alocação vigente como o seed precisa vê-la, ou `null` se não houver. */
 export interface AlocacaoConferida {
   readonly equipeId: string | null;
@@ -1259,6 +1311,17 @@ export async function semearDemonstracao(
       matriculaNaEquipe: MATRICULA_NA_EQUIPE,
       matriculaForaDaEquipe: MATRICULA_FORA_DA_EQUIPE,
     });
+
+    // --- Portal do colaborador (T224) --------------------------------------
+    // A conta colaborador abre o Portal: ligada à pessoa sintética de fora da
+    // equipe do gestor (ativa, só da Alfa).
+    await garantirLigacaoDaConta(
+      ctx,
+      rhAlfa,
+      master,
+      `colaborador.alfa@${DOMINIO}`,
+      MATRICULA_FORA_DA_EQUIPE,
+    );
 
     // --- Resumo -----------------------------------------------------------
     // Conta só o conjunto SINTÉTICO, varrendo todas as páginas: o número não

@@ -23,7 +23,9 @@ export type CodigoDoPortal =
   | "pedido_bloqueado"
   | "pedido_nao_cancelavel"
   | "pesquisa_indisponivel"
-  | "sem_sugestao";
+  | "sem_sugestao"
+  | "sem_cadastro"
+  | "sem_vinculo_ativo";
 
 const STATUS: Record<CodigoDoPortal, HttpStatus> = {
   convite_invalido: HttpStatus.NOT_FOUND,
@@ -43,6 +45,10 @@ const STATUS: Record<CodigoDoPortal, HttpStatus> = {
   pesquisa_indisponivel: HttpStatus.CONFLICT,
   // Sem sugestão de outras datas a responder (ou já respondida).
   sem_sugestao: HttpStatus.CONFLICT,
+  // A conta colaborador sem cadastro ligado, ou com o cadastro sem vínculo
+  // ativo (desligado ou desativado): a tela explica e só oferece Sair.
+  sem_cadastro: HttpStatus.FORBIDDEN,
+  sem_vinculo_ativo: HttpStatus.FORBIDDEN,
 };
 
 export class RecusaDoPortalException extends HttpException {

@@ -491,6 +491,22 @@ describe("Seed do ambiente local de demonstração (T141, e2e)", () => {
     expect(matriculas).not.toContain("DEMO-A-0001");
   });
 
+  it("a conta colaborador sintética abre o Portal, com a própria pessoa (T224)", async () => {
+    const { cookie } = await entrarComo("colaborador.alfa@evolli.local");
+    const res = await fetch(`${baseUrl}/v1/portal/eu`, {
+      headers: { Cookie: cookie, Accept: "application/json" },
+    });
+    expect(res.status).toBe(200);
+    const dados = await fetch(`${baseUrl}/v1/portal/eu/dados`, {
+      headers: { Cookie: cookie, Accept: "application/json" },
+    });
+    expect(dados.status).toBe(200);
+    const corpo = (await dados.json()) as {
+      contrato: { matricula: string | null } | null;
+    };
+    expect(corpo.contrato?.matricula).toBe("DEMO-A-0202");
+  });
+
   it("a consulta do gestor sintético recusa parâmetro de data", async () => {
     // A rota não aceita `dataReferencia` — ver ADR 0015, decisão 8. Recusar é
     // melhor que ignorar: um 200 faria o cliente acreditar na data enviada.

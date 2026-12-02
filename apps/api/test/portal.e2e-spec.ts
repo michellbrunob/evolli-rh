@@ -677,7 +677,9 @@ describe("T224 — Portal do colaborador (e2e)", () => {
   // -----------------------------------------------------------------------
   describe("escopo próprio (D4)", () => {
     it("o RH, o DP e o gestor não entram nas rotas do Portal", async () => {
-      await get("/v1/portal/eu", rhA).expect(403);
+      const rh = await get("/v1/portal/eu", rhA).expect(403);
+      // Quem não é colaborador recebe o 403 de sempre, sem código.
+      expect(rh.body.codigo).toBeUndefined();
       await get("/v1/portal/eu", dpA).expect(403);
       await get("/v1/portal/eu", outrosPapeis[0]![1]).expect(403);
     });
@@ -1756,7 +1758,8 @@ describe("T224 — Portal do colaborador (e2e)", () => {
         where: { colaboradorId: pessoaA.id, situacao: "ativo" },
       }),
     ).toBe(1);
-    await get("/v1/portal/eu", portalA).expect(403);
+    const fechado = await get("/v1/portal/eu", portalA).expect(403);
+    expect(fechado.body.codigo).toBe("sem_vinculo_ativo");
     await post(`/v1/colaboradores/${pessoaA.id}/reativar`, rhA)
       .send()
       .expect((r) => expect([200, 201, 204]).toContain(r.status));
@@ -1768,7 +1771,20 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       where: { colaboradorId: pessoaA.id, empresaId: empresaA },
       data: { situacao: "encerrado" },
     });
-    await get("/v1/portal/eu", portalA).expect(403);
+    const r = await get("/v1/portal/eu", portalA).expect(403);
+    expect(r.body.codigo).toBe("sem_vinculo_ativo");
+  });
+
+  it("conta colaborador sem cadastro ligado: 403 com sem_cadastro", async () => {
+    // O login único manda ao Portal toda conta colaborador; sem ligação
+    // vigente, a tela explica (sem "Tentar de novo").
+    const semLigacao = await criarDireto(
+      "colab.sem.ligacao@example.test",
+      "colaborador",
+      empresaA,
+    );
+    const r = await get("/v1/portal/eu", semLigacao).expect(403);
+    expect(r.body.codigo).toBe("sem_cadastro");
   });
 
   it("a pessoa de outra empresa (mesmo CPF) não aparece para o RH de A", async () => {

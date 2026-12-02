@@ -15,7 +15,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PortalApp } from "./PortalApp";
 import { PERFIL_DE_TESTE } from "./portalDeTeste";
-import { obterPerfil } from "../../api/portalClient";
+import { ErroDoPortal, obterPerfil } from "../../api/portalClient";
 import {
   definirLarguraDaJanela,
   redefinirLarguraDaJanela,
@@ -132,6 +132,62 @@ describe("T224 — shell do Portal (computador)", () => {
     expect(
       await screen.findByRole("heading", { name: "Tela ferias" }),
     ).toBeInTheDocument();
+  });
+
+  it("403 sem cadastro ligado: mensagem para falar com o RH, só Sair", async () => {
+    vi.mocked(obterPerfil).mockRejectedValue(
+      new ErroDoPortal(403, { codigo: "sem_cadastro" }),
+    );
+    const onSair = vi.fn();
+    render(<PortalApp onSair={onSair} />);
+    expect(
+      await screen.findByText(
+        "Sua conta ainda não está ligada a um cadastro de colaborador. Fale com o RH da sua empresa.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Tentar de novo" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Sair" }));
+    expect(onSair).toHaveBeenCalled();
+  });
+
+  it("403 sem vínculo ativo (desligado ou desativado): texto próprio", async () => {
+    vi.mocked(obterPerfil).mockRejectedValue(
+      new ErroDoPortal(403, { codigo: "sem_vinculo_ativo" }),
+    );
+    render(<PortalApp onSair={vi.fn()} />);
+    expect(
+      await screen.findByText(/Seu cadastro não está ativo nesta empresa/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Tentar de novo" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("rede ou 5xx: falha genérica com Tentar de novo", async () => {
+    vi.mocked(obterPerfil).mockRejectedValueOnce(new ErroDoPortal(503, {}));
+    render(<PortalApp onSair={vi.fn()} />);
+    expect(
+      await screen.findByText("Não foi possível abrir o Portal agora."),
+    ).toBeInTheDocument();
+    vi.mocked(obterPerfil).mockRejectedValueOnce(new TypeError("rede"));
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(
+      await screen.findByText("Não foi possível abrir o Portal agora."),
+    ).toBeInTheDocument();
+  });
+
+  it("401: a sessão acabou e volta ao login", async () => {
+    vi.mocked(obterPerfil).mockRejectedValue(new ErroDoPortal(401, {}));
+    const onSessaoEncerrada = vi.fn();
+    render(
+      <PortalApp onSair={vi.fn()} onSessaoEncerrada={onSessaoEncerrada} />,
+    );
+    await waitFor(() => expect(onSessaoEncerrada).toHaveBeenCalled());
+    expect(
+      screen.queryByText("Não foi possível abrir o Portal agora."),
+    ).not.toBeInTheDocument();
   });
 
   it("rota inexistente: 404 dentro do Portal, com link para o Início", async () => {

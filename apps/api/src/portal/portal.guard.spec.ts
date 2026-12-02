@@ -1,4 +1,5 @@
 import { ForbiddenException, UnauthorizedException } from "@nestjs/common";
+import { RecusaDoPortalException } from "./recusa-do-portal";
 import type { ExecutionContext } from "@nestjs/common";
 import { PortalGuard } from "./portal.guard";
 
@@ -80,11 +81,12 @@ describe("T224 — PortalGuard", () => {
     );
   });
 
-  it("sem ligação vigente: 403", async () => {
+  it("sem ligação vigente: 403 com o código sem_cadastro", async () => {
     const { guard, ctx } = montar({ conta: COLAB, ligacao: null });
-    await expect(guard.canActivate(ctx)).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    const erro = await guard.canActivate(ctx).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(RecusaDoPortalException);
+    expect((erro as RecusaDoPortalException).getStatus()).toBe(403);
+    expect((erro as RecusaDoPortalException).codigo).toBe("sem_cadastro");
   });
 
   it("sem vínculo ativo (desligado): 403", async () => {
@@ -93,9 +95,10 @@ describe("T224 — PortalGuard", () => {
       ligacao: { colaboradorId: "p1", empresaId: "emp-a" },
       ativo: false,
     });
-    await expect(guard.canActivate(ctx)).rejects.toBeInstanceOf(
-      ForbiddenException,
-    );
+    const erro = await guard.canActivate(ctx).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(RecusaDoPortalException);
+    expect((erro as RecusaDoPortalException).getStatus()).toBe(403);
+    expect((erro as RecusaDoPortalException).codigo).toBe("sem_vinculo_ativo");
   });
 
   it("o alvo é a pessoa da ligação na empresa da CONTA, nunca a do pedido", async () => {
