@@ -15,6 +15,7 @@ import {
   diaCivilDeHoje,
   formatarCompetenciaPorExtenso,
   formatarDiaCivil,
+  formatarCompetenciaNumerica,
 } from "../../format/data";
 import { formatarCentavos } from "../../format/moeda";
 import { plural } from "../../format/plural";
@@ -72,10 +73,8 @@ export function haQuanto(desde: string, hoje: string): string {
   return `há ${plural(Math.floor(meses / 12), "ano", "anos")}`;
 }
 
-/** P-24 — a competência como "12/2026". */
-export function competenciaNumerica(competencia: string): string {
-  return `${competencia.slice(5, 7)}/${competencia.slice(0, 4)}`;
-}
+/** P-24 — a competência como "12/2026" (formatador central). */
+export const competenciaNumerica = formatarCompetenciaNumerica;
 
 /** O valor em reais com o "R$" à parte (o número grande, o símbolo menor). */
 function ValorGrande({ centavos }: { readonly centavos: number }) {

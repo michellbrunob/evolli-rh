@@ -18,6 +18,7 @@ import {
   formatarCompetenciaPorExtenso,
   formatarIntervaloDeDias,
   numeroDoDia,
+  diaCurtoComSemana as diaCurtoComSemanaCentral,
 } from "../../format/data";
 import { plural } from "../../format/plural";
 import {
@@ -133,10 +134,8 @@ function semanaDoDia(dia: string): number {
   return new Date(`${dia}T00:00:00Z`).getUTCDay();
 }
 
-/** P-21 — "Qui, 10/12" (dia da semana abreviado e dd/mm). */
-export function diaCurtoComSemana(dia: string): string {
-  return `${SEMANA[semanaDoDia(dia)]}, ${dia.slice(8, 10)}/${dia.slice(5, 7)}`;
-}
+/** P-21 — "Qui, 10/12" (formatador central). */
+export const diaCurtoComSemana = diaCurtoComSemanaCentral;
 
 /** P-23 — "Sexta 25": o grupo da lista (o mês vem à parte, quando muda). */
 export function diaDaSemanaENumero(dia: string): string {

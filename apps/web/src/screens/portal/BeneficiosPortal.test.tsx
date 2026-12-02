@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BeneficiosDoPortal } from "../../api/portalClient";
-import { diaCivilDeHoje } from "../../format/data";
+import { diaCivilDeHoje, formatarCompetenciaNumerica } from "../../format/data";
 import { expectSemIsoVisivel } from "../../test/semIsoVisivel";
 import {
   BeneficiosPortal,
@@ -102,8 +102,9 @@ describe("T224 — Benefícios do Portal", () => {
     expect(legenda).not.toHaveTextContent("R$ 600,00");
     expect(screen.queryByText("Composição do mês")).toBeNull();
     // Competência como mm/aaaa.
-    const [ano, mes] = MES.split("-");
-    expect(screen.getAllByText(`${mes}/${ano}`).length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText(formatarCompetenciaNumerica(MES)).length,
+    ).toBeGreaterThan(0);
     // Os benefícios em grade de 2 colunas, direto na página.
     const grade = document.querySelector(".portal-beneficios__grade")!;
     expect(grade.closest(".portal-cartao")).toBeNull();

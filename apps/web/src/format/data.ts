@@ -558,3 +558,22 @@ export function formatarCompetenciaAbreviada(
   if (!c) return AUSENTE;
   return `${MESES_ABREVIADOS[c[1] - 1]}/${c[0]}`;
 }
+
+/** T224 (P-24) — competência (`AAAA-MM`) numérica: `12/2026`. */
+export function formatarCompetenciaNumerica(
+  valor: string | null | undefined,
+): string {
+  const c = competenciaDe(valor);
+  if (!c) return AUSENTE;
+  return `${String(c[1]).padStart(2, "0")}/${c[0]}`;
+}
+
+const SEMANA_ABREVIADA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+/** T224 (P-21) — "Qui, 10/12": dia da semana abreviado e dd/mm. */
+export function diaCurtoComSemana(valor: string): string {
+  const dm = diaMesComZero(valor);
+  if (!/^\d{2}\/\d{2}$/.test(dm)) return AUSENTE;
+  const semana = new Date(`${valor}T00:00:00Z`).getUTCDay();
+  return `${SEMANA_ABREVIADA[semana]}, ${dm}`;
+}
