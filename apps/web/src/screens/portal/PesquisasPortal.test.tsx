@@ -65,38 +65,59 @@ beforeEach(() => {
 });
 
 describe("T224 — Pesquisas no Portal", () => {
-  it("abas com contagem, cartão com modo, perguntas e privacidade", async () => {
+  it("P-30 — seções 'Para responder' e 'Respondidas', cartões com metadados e privacidade", async () => {
     render(
       <NoPortal>
         <PesquisasPortal />
       </NoPortal>,
     );
-    const aba = await screen.findByRole("tab", { name: "Para responder · 2" });
-    expect(aba).toHaveAttribute("aria-selected", "true");
-    const cartao = screen.getByRole("article", { name: "Pulso sintético" });
-    expect(within(cartao).getByText("1 pergunta")).toBeInTheDocument();
-    expect(within(cartao).getByText("Identificada")).toBeInTheDocument();
+    // Seção com contador (sem pílulas de aba).
+    const secao = await screen.findByRole("region", { name: /Para responder/ });
+    expect(secao).toHaveTextContent("2");
+    expect(screen.queryByRole("tab")).toBeNull();
+    const cartao = within(secao).getByRole("article", {
+      name: "Pulso sintético",
+    });
+    // Ícone acima do título; selo do tipo em contorno.
+    const topo = cartao.querySelector(".portal-pesquisas__topo")!;
+    expect(topo.firstElementChild).toHaveClass("portal-icone-quadro");
+    expect(within(cartao).getByText("Pulso")).toHaveClass(
+      "portal-pesquisas__selo",
+    );
+    // Metadados com ícone: tempo curto, modo e envio.
+    const meta = within(cartao).getByRole("list", {
+      name: "Sobre esta pesquisa",
+    });
+    expect(meta).toHaveTextContent("~2 min");
+    expect(meta).toHaveTextContent("Identificada");
+    expect(meta).toHaveTextContent("Enviada em 30/11/2026");
+    expect(meta.querySelectorAll("svg").length).toBeGreaterThanOrEqual(3);
+    expect(within(cartao).queryByText("1 pergunta")).toBeNull();
+    // Rodapé: a frase de privacidade e "Responder agora".
+    const rodape = cartao.querySelector(".portal-pesquisas__rodape")!;
+    expect(rodape).toHaveTextContent("O RH vê suas respostas com o seu nome.");
     expect(
-      within(cartao).getByText("Enviada em 30/11/2026"),
+      within(rodape as HTMLElement).getByRole("button", {
+        name: /Responder agora/,
+      }),
     ).toBeInTheDocument();
-    expect(
-      within(cartao).getByText("O RH vê suas respostas com o seu nome."),
-    ).toBeInTheDocument();
-    const anonima = screen.getByRole("article", { name: "Clima sintético" });
-    expect(within(anonima).getByText("12 perguntas")).toBeInTheDocument();
-    // T224 — tempo estimado no cartão: a MESMA função da introdução da
-    // resposta (minutos fixos do modelo ou a regra), não o número da lista.
-    expect(
-      within(anonima).getByText("Cerca de 15 minutos"),
-    ).toBeInTheDocument();
-    expect(within(cartao).getByText("Cerca de 2 minutos")).toBeInTheDocument();
-    expect(within(cartao).queryByText("Cerca de 1 minuto")).toBeNull();
+    const anonima = within(secao).getByRole("article", {
+      name: "Clima sintético",
+    });
+    // O mesmo cálculo do tempo da introdução (minutos do modelo).
+    expect(anonima).toHaveTextContent("~15 min");
     expect(
       within(anonima).getByText("Ninguém consegue ligar a resposta a você."),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Respondidas · 1" }));
-    expect(screen.getByText("eNPS antigo")).toBeInTheDocument();
-    expect(screen.getByText(/Respondida em 01\/10\/2026/)).toBeInTheDocument();
+    // "Respondidas" é seção abaixo.
+    const feitas = screen.getByRole("region", { name: /Respondidas/ });
+    expect(within(feitas).getByText("eNPS antigo")).toBeInTheDocument();
+    expect(
+      within(feitas).getByText(/Respondida em 01\/10\/2026/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Sua opinião ajuda a empresa a melhorar\./),
+    ).toBeInTheDocument();
   });
 
   it("Responder agora abre a resposta já identificada e Voltar relê tudo", async () => {
@@ -129,7 +150,7 @@ describe("T224 — Pesquisas no Portal", () => {
     });
     expect(voltar).toHaveFocus();
     fireEvent.click(voltar);
-    await screen.findByRole("tab", { name: "Para responder · 2" });
+    await screen.findByRole("region", { name: /Para responder/ });
     expect(api.listarPesquisas).toHaveBeenCalledTimes(2);
     expect(contexto.recarregarPerfil).toHaveBeenCalled();
   });
@@ -187,9 +208,7 @@ describe("T224 — Pesquisas no Portal", () => {
     expect(
       await screen.findByText("Nenhuma pesquisa para responder"),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Respondidas · 0" }));
-    expect(
-      screen.getByText("Você ainda não respondeu pesquisas"),
-    ).toBeInTheDocument();
+    // Sem nenhuma respondida, a seção "Respondidas" não aparece.
+    expect(screen.queryByRole("region", { name: /Respondidas/ })).toBeNull();
   });
 });

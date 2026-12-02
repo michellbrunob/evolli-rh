@@ -90,3 +90,52 @@
   color: var(--color-ink-muted);
   font-size: var(--text-caption);
 }
+
+/* P-31 — títulos dos cartões com ícone antes; nome do aniversariante numa
+   linha (com reticências); data em pílula cinza. */
+.portal-inicio__titulo-com-icone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  white-space: nowrap;
+}
+
+.portal-inicio__titulo-com-icone svg {
+  flex: 0 0 auto;
+  color: var(--color-ink-muted);
+}
+
+.portal-inicio__nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-inicio__dia {
+  padding: var(--space-xxs) var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+}
+
+/* "Para você" compacto: linhas mais baixas. */
+.portal-inicio__para-voce .portal-lista__item {
+  padding-block: var(--space-xs);
+}
+
+/* "Ver calendário": link de texto curto, para caber na linha do título. */
+.portal-inicio__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-action);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.portal-inicio__link:hover {
+  text-decoration: underline;
+}

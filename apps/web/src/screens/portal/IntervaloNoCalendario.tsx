@@ -29,6 +29,19 @@ function somarDias(dia: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** P-29 — "Dezembro de 2026" (o mês com inicial maiúscula). */
+export function tituloDoMes(mes: string): string {
+  const t = formatarCompetenciaPorExtenso(mes);
+  return t.charAt(0).toLocaleUpperCase("pt-BR") + t.slice(1);
+}
+
+/** Sábado ou domingo (dia civil, sem fuso). */
+function fimDeSemana(dia: string): boolean {
+  const [a, m, d] = dia.split("-").map(Number) as [number, number, number];
+  const semana = new Date(Date.UTC(a, m - 1, d)).getUTCDay();
+  return semana === 0 || semana === 6;
+}
+
 function somarMes(mes: string, n: number): string {
   const [a, m] = mes.split("-").map(Number) as [number, number];
   const d = new Date(Date.UTC(a, m - 1 + n, 1));
@@ -126,7 +139,7 @@ export function IntervaloNoCalendario({
           <IconeVoltar tamanho={16} />
         </button>
         <p className="intervalo-calendario__mes" aria-live="polite">
-          {formatarCompetenciaPorExtenso(mes)}
+          {tituloDoMes(mes)}
         </p>
         <button
           type="button"
@@ -167,6 +180,9 @@ export function IntervaloNoCalendario({
                 dentro ? "intervalo-calendario__dia--dentro" : "",
                 ponta ? "intervalo-calendario__dia--ponta" : "",
                 d === hoje ? "intervalo-calendario__dia--hoje" : "",
+                fimDeSemana(d)
+                  ? "intervalo-calendario__dia--fim-de-semana"
+                  : "",
               ]
                 .filter(Boolean)
                 .join(" ")}

@@ -140,3 +140,10 @@
     display: none;
   }
 }
+
+/* P-01 — o padrão da pessoa, numa linha própria dentro do vazio. */
+.portal-escala__padrao-vazio {
+  display: block;
+  margin-top: var(--space-xs);
+  color: var(--color-ink);
+}

@@ -75,7 +75,11 @@ describe("T224 — Minha escala e ponto", () => {
     expect(
       await screen.findByText("Sua escala ainda não foi publicada"),
     ).toBeInTheDocument();
-    expect(screen.getByText("5x2 · Comercial")).toBeInTheDocument();
+    // P-01 — o padrão vai dentro do vazio, em texto.
+    expect(
+      screen.getByText("Seu padrão hoje é 5x2 · Comercial."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Padrão atual/)).toBeNull();
     // O vazio avisa que chega um e-mail; sem escala publicada, sem "Pedir troca".
     expect(
       screen.getByText(
@@ -91,6 +95,29 @@ describe("T224 — Minha escala e ponto", () => {
     expect(document.querySelector(".portal-escala__barra")).toBeNull();
     const hoje = diaCivilDeHoje();
     expect(obterEscala).toHaveBeenCalledWith(hoje, somarDiasCivis(hoje, 27));
+  });
+
+  it("P-01: nunca mostra o valor cru do banco (semana_espanhola)", async () => {
+    vi.mocked(obterEscala).mockResolvedValue({
+      padrao: {
+        modelo: "semana_espanhola",
+        diasTrabalho: [1, 2, 3, 4, 5],
+        turno: "Comercial 44h",
+      },
+      empresaPublica: false,
+      dias: [],
+    });
+    render(
+      <NoPortal>
+        <MinhaEscalaPortal />
+      </NoPortal>,
+    );
+    expect(
+      await screen.findByText(
+        "Seu padrão hoje é Semana espanhola · Comercial 44h.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/semana_espanhola/)).toBeNull();
   });
 
   it("dias publicados com tipo, turno e horário; aba Ponto com as marcações", async () => {
@@ -227,13 +254,11 @@ describe("T224 — Pedir troca na escala", () => {
     expect(screen.getByText("Conte ao RH o motivo.")).toBeInTheDocument();
     expect(fazerPedido).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Folga" }));
+    // P-02 — campo de data próprio (dd/mm/aaaa), não o date nativo.
     fireEvent.change(
-      screen.getByLabelText("Dia", {
-        exact: false,
-        selector: "input[min]:not([id$='desejado'])",
-      }),
+      screen.getByRole("textbox", { name: /^Dia(?! desejado)/ }),
       {
-        target: { value: AMANHA },
+        target: { value: AMANHA.split("-").reverse().join("") },
       },
     );
     fireEvent.change(screen.getByLabelText(/Mensagem/), {
@@ -263,13 +288,11 @@ describe("T224 — Pedir troca na escala", () => {
       </NoPortal>,
     );
     fireEvent.click(await screen.findByRole("button", { name: "Pedir troca" }));
+    // P-02 — campo de data próprio (dd/mm/aaaa), não o date nativo.
     fireEvent.change(
-      screen.getByLabelText("Dia", {
-        exact: false,
-        selector: "input[min]:not([id$='desejado'])",
-      }),
+      screen.getByRole("textbox", { name: /^Dia(?! desejado)/ }),
       {
-        target: { value: AMANHA },
+        target: { value: AMANHA.split("-").reverse().join("") },
       },
     );
     fireEvent.change(screen.getByLabelText(/Mensagem/), {

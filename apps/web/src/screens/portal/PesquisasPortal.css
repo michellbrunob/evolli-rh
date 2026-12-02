@@ -110,3 +110,80 @@
     justify-content: center;
   }
 }
+
+/* P-30 — seções com contador e cartões em 2 colunas: ícone acima do
+   título, selo do tipo em contorno, metadados com ícone e rodapé com a
+   frase de privacidade à esquerda e "Responder agora" à direita. */
+.portal-pesquisas__secao + .portal-pesquisas__secao {
+  margin-top: var(--space-xl);
+}
+
+.portal-pesquisas__secao-titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-md);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.portal-pesquisas__contador {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-pesquisas {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.portal-pesquisas__topo {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.portal-pesquisas__selo {
+  border: var(--borda-espessura) solid var(--borda-controle);
+  background: none;
+  color: var(--color-ink-muted);
+}
+
+.portal-pesquisas__meta li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+}
+
+.portal-pesquisas__rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-top: auto;
+  padding-top: var(--space-sm);
+  border-top: var(--divisor);
+}
+
+.portal-pesquisas__rodape .portal-pesquisas__privacidade {
+  flex: 1 1 12rem;
+}
+
+@media (max-width: 767px) {
+  .portal-pesquisas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .portal-pesquisas__rodape .evolli-button {
+    width: 100%;
+    justify-content: center;
+  }
+}

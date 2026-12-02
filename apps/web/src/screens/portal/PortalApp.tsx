@@ -12,7 +12,14 @@
  * `#/portal/<tela>`; o perfil (nome, empresa, pendências) vem de
  * `GET /v1/portal/eu`.
  */
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 import {
   ErroDoPortal,
@@ -144,6 +151,8 @@ export function PortalApp({ onSair, onSessaoEncerrada }: PortalAppProps) {
     rotaInexistente(window.location.hash),
   );
   const [senhaAberta, setSenhaAberta] = useState(false);
+  /** Cada navegação pelo menu remonta a tela (volta ao começo dela). */
+  const [visita, setVisita] = useState(0);
   // T224 — menu recolhido: como o do painel (T206), só em memória.
   const [recolhido, setRecolhido] = useState(false);
   const celular = useCelular();
@@ -174,7 +183,7 @@ export function PortalApp({ onSair, onSessaoEncerrada }: PortalAppProps) {
   useEffect(() => {
     document.title = naoEncontrada
       ? "Página não encontrada · Portal do colaborador · Evolli"
-      : `${rotuloDaTela(tela)} · Portal do colaborador · Evolli`;
+      : `${tituloDaAba(tela)} · Portal do colaborador · Evolli`;
   }, [tela, naoEncontrada]);
 
   // A URL acompanha a tela; voltar/avançar do navegador troca de tela.
@@ -213,6 +222,9 @@ export function PortalApp({ onSair, onSessaoEncerrada }: PortalAppProps) {
           );
           setNaoEncontrada(false);
           setTela(destino);
+          // Clicar no menu sempre abre a tela do começo (ex.: do detalhe de
+          // um benefício, "Benefícios" volta à lista).
+          setVisita((v) => v + 1);
         },
       });
     },
@@ -295,13 +307,21 @@ export function PortalApp({ onSair, onSessaoEncerrada }: PortalAppProps) {
           {celular ? null : <Cabecalho telaAtual={atual} />}
           <main
             id="conteudo-principal"
-            className="portal__conteudo"
+            className={
+              !naoEncontrada && telaLarga(tela)
+                ? "portal__conteudo portal__conteudo--largo"
+                : "portal__conteudo"
+            }
             aria-labelledby={
               naoEncontrada ? ID_DO_TITULO_404 : tituloDaTela(tela)
             }
             tabIndex={-1}
           >
-            {naoEncontrada ? <TelaNaoEncontrada /> : TELAS[tela]()}
+            {naoEncontrada ? (
+              <TelaNaoEncontrada />
+            ) : (
+              <Fragment key={visita}>{TELAS[tela]()}</Fragment>
+            )}
           </main>
         </div>
         {celular ? <BarraInferior telaAtual={atual} /> : null}
@@ -315,6 +335,42 @@ export function PortalApp({ onSair, onSessaoEncerrada }: PortalAppProps) {
 }
 
 // ---------------------------------------------------------------- partes
+
+/**
+ * P-34 — a sigla da empresa: iniciais das duas primeiras palavras com letra
+ * ("Empresa Demo Alfa" → "ED"), como no painel do RH.
+ */
+export function siglaDaEmpresa(nome: string): string {
+  const palavras = nome
+    .split(/\s+/)
+    .map((p) => p.replace(/[^\p{L}]/gu, ""))
+    .filter(Boolean);
+  return palavras
+    .slice(0, 2)
+    .map((p) => p.charAt(0))
+    .join("")
+    .toLocaleUpperCase("pt-BR");
+}
+
+/** Título da aba do navegador (tabela L.2): "Meus holerites", etc. */
+const TITULO_DA_ABA: Partial<Record<TelaDoPortal, string>> = {
+  holerite: "Meus holerites",
+  ferias: "Minhas férias e ausências",
+  beneficios: "Meus benefícios",
+  pesquisas: "Minhas pesquisas",
+  dados: "Meus dados",
+  escala: "Minha escala",
+  solicitacoes: "Minhas solicitações",
+};
+
+export function tituloDaAba(tela: TelaDoPortal): string {
+  return TITULO_DA_ABA[tela] ?? rotuloDaTela(tela);
+}
+
+/** P-36 — telas com coluna mais larga (grade do mês, PDI). */
+export function telaLarga(tela: TelaDoPortal): boolean {
+  return tela === "calendario" || tela === "desenvolvimento";
+}
 
 /** `#/portal/<algo>` que não é tela do Portal. */
 export function rotaInexistente(hash: string): boolean {
@@ -439,7 +495,7 @@ function MenuLateral({
         tabIndex={recolhido ? 0 : undefined}
       >
         <span className="portal-menu__sigla" aria-hidden="true">
-          {iniciais(perfil.empresa.nome)}
+          {siglaDaEmpresa(perfil.empresa.nome)}
         </span>
         <span className="portal-menu__empresa-texto">
           <span className="portal-menu__empresa-nome">
@@ -607,27 +663,39 @@ function abrirAjuda() {
 }
 
 function Cabecalho({ telaAtual }: { readonly telaAtual: TelaDoPortal | null }) {
+  const { navegar } = usePortal();
   const Icone = telaAtual ? iconeDaTela(telaAtual) : IconePerfil;
   return (
     <header className="portal-topo">
       <nav aria-label="Trilha" className="portal-topo__trilha">
         <Icone tamanho={18} />
-        <span>Portal</span>
+        {/* P-35 — "Portal" leva ao Início. */}
+        <a
+          className="portal-topo__inicio"
+          href={rotaDaTela("inicio")}
+          onClick={(e) => {
+            e.preventDefault();
+            navegar("inicio");
+          }}
+        >
+          Portal
+        </a>
         <span aria-hidden="true">/</span>
         <span aria-current="page">
           {telaAtual ? rotuloDaTela(telaAtual) : "Página não encontrada"}
         </span>
       </nav>
       <div className="portal-topo__acoes">
+        {/* P-35 — Ajuda só com o ícone, com dica. */}
         <a
           className="portal-topo__ajuda"
           href={ROTA_DA_AJUDA}
           target="_blank"
           rel="noopener"
+          data-dica="Ajuda"
         >
           <IconeSuporte tamanho={18} />
-          Ajuda
-          <span className="portal-so-leitor"> (abre em outra aba)</span>
+          <span className="portal-so-leitor">Ajuda (abre em outra aba)</span>
         </a>
         <MenuDaConta />
       </div>
@@ -641,7 +709,7 @@ function TopoDoCelular() {
     <header className="portal-topo portal-topo--celular">
       <span className="portal-topo__empresa">
         <span className="portal-menu__sigla" aria-hidden="true">
-          {iniciais(perfil.empresa.nome)}
+          {siglaDaEmpresa(perfil.empresa.nome)}
         </span>
         <span className="portal-topo__empresa-nome">{perfil.empresa.nome}</span>
       </span>

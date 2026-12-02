@@ -134,6 +134,16 @@ describe("T224 — Meu desenvolvimento", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Reuniões 1:1" }));
     expect(screen.getByText("Nenhuma reunião 1:1 ainda")).toBeInTheDocument();
+    // P-33 — o vazio da 1:1 tem ícone (com halo) e o texto da tabela L.2.
+    expect(document.querySelector(".portal-vazio__icone--halo")).not.toBeNull();
+    expect(
+      screen.getByText(
+        "A 1:1 aparece aqui quando o seu gestor ou o RH registrar a conversa, com o que foi conversado e os entregáveis combinados.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("O seu PDI e as reuniões 1:1 com o seu gestor."),
+    ).toBeInTheDocument();
   });
 
   it("textoDoHtml: separa parágrafos e descarta marcação", () => {

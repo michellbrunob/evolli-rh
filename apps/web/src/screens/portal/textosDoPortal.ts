@@ -12,6 +12,7 @@ import type { AvisoCltApi, StatusAusencia } from "../../api/ausenciasClient";
 import { formatarDiaCivil } from "../../format/data";
 import { mascararTelefone, somenteDigitos } from "../../format/mascaras";
 import { plural } from "../../format/plural";
+import { OPCOES_ESCALA } from "../pessoas/opcoesDoCadastro";
 
 export const ROTULO_DO_VINCULO: Readonly<Record<string, string>> = {
   clt: "CLT",
@@ -27,7 +28,7 @@ export const ROTULO_DO_VINCULO: Readonly<Record<string, string>> = {
 
 export function rotuloDoVinculo(tipo: string | null | undefined): string {
   if (!tipo) return "—";
-  return ROTULO_DO_VINCULO[tipo] ?? tipo;
+  return ROTULO_DO_VINCULO[tipo] ?? codigoLegivel(tipo);
 }
 
 export const OPCOES_DE_GENERO = [
@@ -77,7 +78,9 @@ export const UFS = [
 
 export function rotuloDoGenero(g: string | null | undefined): string {
   if (!g) return "—";
-  return OPCOES_DE_GENERO.find((o) => o.valor === g)?.rotulo ?? g;
+  return (
+    OPCOES_DE_GENERO.find((o) => o.valor === g)?.rotulo ?? codigoLegivel(g)
+  );
 }
 
 export const ROTULO_DO_PARENTESCO: Readonly<Record<string, string>> = {
@@ -216,7 +219,7 @@ export const ROTULO_DO_TIPO: Readonly<Record<string, string>> = {
 };
 
 export function rotuloDoTipo(tipo: string): string {
-  return ROTULO_DO_TIPO[tipo] ?? tipo;
+  return ROTULO_DO_TIPO[tipo] ?? codigoLegivel(tipo);
 }
 
 const dias = (n: number) => plural(n, "dia", "dias");
@@ -317,4 +320,28 @@ export function valorLegivel(campo: string, valor: string | null): string {
   if (campo === "cep") return formatarCep(valor);
   if (campo === "genero") return rotuloDoGenero(valor);
   return valor;
+}
+
+/**
+ * P-01 — o nome legível do modelo de escala ("semana_espanhola" →
+ * "Semana espanhola"); o Portal nunca mostra o código do banco. Código
+ * desconhecido: sem "_" e com a primeira letra maiúscula.
+ */
+export function rotuloDoModeloDeEscala(
+  codigo: string | null | undefined,
+): string {
+  if (!codigo) return "";
+  const conhecido = OPCOES_ESCALA.find((o) => o.codigo === codigo);
+  if (conhecido) return conhecido.nome;
+  return codigoLegivel(codigo);
+}
+
+/**
+ * P-01 — último recurso para um código sem rótulo conhecido: nunca o valor
+ * cru do banco. Sem "_" e com a primeira letra maiúscula.
+ */
+export function codigoLegivel(codigo: string | null | undefined): string {
+  if (!codigo) return "";
+  const t = codigo.replace(/_/g, " ").trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }

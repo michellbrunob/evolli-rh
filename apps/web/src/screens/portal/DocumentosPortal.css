@@ -304,3 +304,108 @@
     width: auto;
   }
 }
+
+/* ---- T224 (P-05, P-15) ---- */
+
+/* Cabeçalho fora de cartão: títulos à esquerda, filtro + botão à direita. */
+.portal-documentos__cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.portal-documentos__titulos {
+  min-width: 0;
+}
+
+.portal-documentos__titulo {
+  margin: 0;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.portal-documentos__subtitulo {
+  margin: var(--space-xxs) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-body);
+}
+
+.portal-documentos__cabecalho .portal-documentos__barra {
+  justify-content: flex-end;
+  margin-bottom: 0;
+}
+
+.portal-documentos__conteudo {
+  padding: var(--space-lg);
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+  min-width: 0;
+}
+
+/* Área de soltar destacada: tracejada, fundo de destaque claro, ícone em
+   quadro branco, título colorido em negrito e a 2ª linha. */
+.portal-documentos__soltar {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: var(--space-md);
+  border-color: color-mix(in srgb, var(--color-action) 45%, transparent);
+  background: var(--estado-selecao-superficie);
+  text-align: left;
+}
+
+.portal-documentos__soltar-icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--altura-botao);
+  height: var(--altura-botao);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  color: var(--color-action);
+}
+
+.portal-documentos__soltar-texto {
+  display: grid;
+  gap: var(--space-xxs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-documentos__soltar-texto strong {
+  color: var(--color-action);
+  font-size: var(--text-ui);
+}
+
+/* Rodapé da gaveta: Cancelar à esquerda, o primário à direita. */
+.portal-documentos__rodape {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+@media (max-width: 767px) {
+  .portal-documentos__cabecalho .portal-documentos__barra {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .portal-documentos__conteudo {
+    padding: var(--space-md);
+  }
+
+  .portal-documentos__rodape {
+    flex-direction: column-reverse;
+  }
+
+  .portal-documentos__rodape > * {
+    width: 100%;
+    justify-content: center;
+  }
+}

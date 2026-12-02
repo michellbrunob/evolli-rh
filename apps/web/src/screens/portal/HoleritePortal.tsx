@@ -18,6 +18,7 @@ import {
   Cartao,
   FalhaAoCarregar,
   useCarga,
+  VazioDoPortal,
 } from "./componentesDoPortal";
 import "./HoleritePortal.css";
 
@@ -40,14 +41,13 @@ export function HoleritePortal() {
         <Carregando />
       ) : dados.itens.length === 0 ? (
         <Cartao>
-          <div className="portal-vazio">
-            <IconeFolha tamanho={32} />
-            <p className="portal-vazio__titulo">Nenhum holerite ainda</p>
-            <p>
-              Quando o RH da {perfil.empresa.nome} disponibilizar o seu
-              holerite, ele aparece aqui.
-            </p>
-          </div>
+          {/* P-37 — sem promessa de e-mail: o aviso de holerite por e-mail
+              ainda não existe. */}
+          <VazioDoPortal
+            icone={<IconeFolha tamanho={22} />}
+            titulo="Nenhum holerite ainda"
+            texto={`Quando o RH da ${perfil.empresa.nome} disponibilizar o seu holerite, ele aparece aqui.`}
+          />
         </Cartao>
       ) : (
         <Cartao

@@ -128,8 +128,21 @@ const TELAS = new Set<TelaDoPortal>([
 /** `#/portal/<id>`, com consulta opcional (`?aba=` em Meus dados). */
 const ROTA = /^#\/portal\/([a-z-]+)\/?(?:\?([^#]*))?$/;
 
+/** P-26 — o detalhe de um benefício tem endereço próprio. */
+const ROTA_DO_BENEFICIO = /^#\/portal\/beneficios\/([A-Za-z0-9-]{1,64})\/?$/;
+
+/** O id do benefício aberto (`#/portal/beneficios/<id>`), ou `null`. */
+export function beneficioDaRota(hash: string): string | null {
+  return ROTA_DO_BENEFICIO.exec(hash)?.[1] ?? null;
+}
+
+export function rotaDoBeneficio(id: string): string {
+  return `#/portal/beneficios/${encodeURIComponent(id)}`;
+}
+
 /** A tela do endereço (`#/portal/<id>`), ou `null`. */
 export function telaDaRota(hash: string): TelaDoPortal | null {
+  if (beneficioDaRota(hash) !== null) return "beneficios";
   const bruto = ROTA.exec(hash)?.[1];
   // O endereço do holerite é no plural (`#/portal/holerites`); o singular
   // antigo continua abrindo a mesma tela. Documentos é aba de Meus dados.

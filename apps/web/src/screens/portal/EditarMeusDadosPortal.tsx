@@ -60,25 +60,21 @@ import "./EditarMeusDadosPortal.css";
 
 type Valores = Record<CampoEditavel, string>;
 
-/** As seções da edição (navegação lateral) e os campos de cada uma. */
+/**
+ * As 4 seções da edição (navegação lateral) e os campos de cada uma. Foto e
+ * contato ficam em "Dados pessoais" (P-17).
+ */
 export const SECOES: readonly {
   id: SecaoDaEdicao;
   rotulo: string;
   icone: IconeDoEcossistema;
   campos: readonly CampoEditavel[];
 }[] = [
-  { id: "foto", rotulo: "Foto", icone: IconePerfil, campos: [] },
-  {
-    id: "contato",
-    rotulo: "Contato",
-    icone: IconeEmail,
-    campos: ["emailPessoal", "celular"],
-  },
   {
     id: "pessoais",
     rotulo: "Dados pessoais",
     icone: IconePerfil,
-    campos: ["genero", "estadoCivil"],
+    campos: ["emailPessoal", "celular", "genero", "estadoCivil"],
   },
   {
     id: "endereco",
@@ -102,15 +98,20 @@ export const SECOES: readonly {
   },
   {
     id: "formacao",
-    rotulo: "Formação acadêmica",
+    rotulo: "Formação",
     icone: IconeFormacao,
     campos: [],
   },
 ];
 
+/** A seção que mostra o pedido: foto e contato moram em "Dados pessoais". */
+function secaoQueMostra(secao: SecaoDaEdicao): SecaoDaEdicao {
+  return secao === "foto" || secao === "contato" ? "pessoais" : secao;
+}
+
 /** O id do título (h2) de cada seção: âncora da navegação lateral. */
 export function tituloDaSecao(secao: SecaoDaEdicao): string {
-  return `editar-dados-${secao}`;
+  return `editar-dados-${secaoQueMostra(secao)}`;
 }
 
 /** Mensagem da busca de CEP que falhou. */
@@ -138,18 +139,18 @@ export function mensagemDaBuscaDeCep(erro: unknown): string {
 
 const ROTULOS: Record<CampoEditavel, string> = {
   emailPessoal: "E-mail pessoal",
-  celular: "Celular",
+  celular: "Telefone pessoal",
   genero: "Gênero",
   estadoCivil: "Estado civil",
-  contatoEmergenciaNome: "Nome do contato",
-  contatoEmergenciaTelefone: "Telefone do contato",
+  contatoEmergenciaNome: "Nome",
+  contatoEmergenciaTelefone: "Telefone",
   cep: "CEP",
-  logradouro: "Logradouro",
+  logradouro: "Rua",
   numero: "Número",
   complemento: "Complemento",
   bairro: "Bairro",
   cidade: "Cidade",
-  estado: "UF",
+  estado: "Estado",
 };
 
 const MOTIVO: Record<string, string> = {
@@ -411,8 +412,11 @@ function Formulario({
       max?: number;
       /** Ao sair do campo (ex.: CEP incompleto). */
       aoSair?: () => void;
-      /** Selo dentro do campo (ex.: "Encontrado"). */
+      /** Selo ao lado do campo (ex.: "Encontrado"). */
       selo?: ReactNode;
+      placeholder?: string;
+      /** Ícone dentro do campo, à esquerda (e-mail, telefone). */
+      icone?: ReactNode;
     } = {},
     ajuda?: string,
   ) =>
@@ -426,6 +430,7 @@ function Formulario({
             inputMode={opcoes.modo}
             autoComplete={opcoes.auto ?? "off"}
             maxLength={opcoes.max}
+            placeholder={opcoes.placeholder}
             value={valores[nome]}
             disabled={bloqueado || enviando}
             aria-invalid={p.ariaInvalid}
@@ -441,6 +446,16 @@ function Formulario({
             }
           />
         );
+        if (opcoes.icone) {
+          return (
+            <span className="editar-dados__com-icone">
+              <span className="editar-dados__icone-do-campo" aria-hidden="true">
+                {opcoes.icone}
+              </span>
+              {caixa}
+            </span>
+          );
+        }
         return opcoes.selo ? (
           <span className="editar-dados__com-selo">
             {caixa}
@@ -477,7 +492,7 @@ function Formulario({
   );
 
   // Scroll-spy: a seção que está na tela fica marcada na navegação.
-  const [ativa, setAtiva] = useState<SecaoDaEdicao>("foto");
+  const [ativa, setAtiva] = useState<SecaoDaEdicao>("pessoais");
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
     const visiveis = new Set<SecaoDaEdicao>();
@@ -510,9 +525,46 @@ function Formulario({
     return () => observador.disconnect();
   }, []);
   const irPara = (secao: SecaoDaEdicao) => {
-    setAtiva(secao);
+    setAtiva(secaoQueMostra(secao));
     irParaSecao(secao);
   };
+
+  /** Dois campos numa linha, com o título da linha à esquerda (P-18). */
+  const par = (
+    titulo: string,
+    campos: ReactNode,
+    jeito: "metades" | "largo-estreito" = "metades",
+  ) => (
+    <div className="editar-dados__linha">
+      <div className="editar-dados__linha-rotulo">
+        <span className="editar-dados__linha-titulo">{titulo}</span>
+      </div>
+      <div
+        className={`editar-dados__linha-campos editar-dados__linha-campos--${jeito}`}
+      >
+        {campos}
+      </div>
+    </div>
+  );
+
+  /** Seção plana: título, ajuda e linhas separadas por filete (P-17). */
+  const secao = (
+    id: SecaoDaEdicao,
+    titulo: string,
+    ajuda: string | null,
+    conteudo: ReactNode,
+  ) => (
+    <section
+      className="editar-dados__secao"
+      aria-labelledby={tituloDaSecao(id)}
+    >
+      <h2 id={tituloDaSecao(id)} className="editar-dados__secao-titulo">
+        {titulo}
+      </h2>
+      {ajuda ? <p className="editar-dados__secao-ajuda">{ajuda}</p> : null}
+      {conteudo}
+    </section>
+  );
 
   return (
     <form className="editar-dados" onSubmit={(e) => void enviar(e)} noValidate>
@@ -573,8 +625,6 @@ function Formulario({
           </ul>
         </nav>
         <div className="editar-dados__secoes">
-          <SecaoDaFoto foto={foto} />
-
           {bloqueado && dados.pendente ? (
             <Cartao
               titulo="Você já tem um pedido aguardando o RH"
@@ -592,15 +642,12 @@ function Formulario({
             </Cartao>
           ) : null}
 
-          <Cartao
-            titulo="Contato"
-            rotuloId="editar-dados-contato"
-            className="editar-dados__secao"
-          >
-            <p className="editar-dados__secao-ajuda">
-              Por onde a empresa entra em contato com você.
-            </p>
+          {secao(
+            "pessoais",
+            "Dados pessoais",
+            "Como a empresa fala com você fora do trabalho.",
             <div className="editar-dados__campos">
+              <LinhaDaFoto foto={foto} />
               {entrada(
                 "emailPessoal",
                 {
@@ -608,8 +655,10 @@ function Formulario({
                   modo: "email",
                   auto: "email",
                   max: 254,
+                  placeholder: "nome@exemplo.com",
+                  icone: <IconeEmail tamanho={18} />,
                 },
-                "Um e-mail seu, não o da empresa.",
+                "Diferente do e-mail da empresa.",
               )}
               {entrada(
                 "celular",
@@ -618,123 +667,151 @@ function Formulario({
                   modo: "tel",
                   auto: "tel",
                   mascara: mascararTelefone,
+                  placeholder: "(00) 00000-0000",
+                  icone: <IconeTelefone tamanho={18} />,
                 },
-                "Informe com o DDD.",
+                "Com DDD.",
               )}
-            </div>
-          </Cartao>
-          <Cartao
-            titulo="Dados pessoais"
-            rotuloId="editar-dados-pessoais"
-            className="editar-dados__secao"
-          >
-            <div className="editar-dados__campos">
-              {lista(
-                "genero",
-                OPCOES_DE_GENERO.map((o) => ({ ...o })),
-                "Não informado",
+              {par(
+                "Gênero e estado civil",
+                <>
+                  {lista(
+                    "genero",
+                    OPCOES_DE_GENERO.map((o) => ({ ...o })),
+                    "Não informado",
+                  )}
+                  {lista(
+                    "estadoCivil",
+                    OPCOES_DE_ESTADO_CIVIL.map((v) => ({
+                      valor: v,
+                      rotulo: v,
+                    })),
+                    "Não informado",
+                  )}
+                </>,
               )}
-              {lista(
-                "estadoCivil",
-                OPCOES_DE_ESTADO_CIVIL.map((v) => ({ valor: v, rotulo: v })),
-                "Não informado",
-              )}
-            </div>
-          </Cartao>
-          <Cartao
-            titulo="Endereço"
-            rotuloId="editar-dados-endereco"
-            className="editar-dados__secao"
-          >
-            <div className="editar-dados__campos">
-              {entrada(
-                "cep",
-                {
-                  modo: "numeric",
-                  auto: "postal-code",
-                  mascara: mascararCep,
-                  // R-153 — incompleto ao sair do campo: o CEP tem 8 números.
-                  aoSair: () => {
-                    const n = somenteDigitos(valores.cep).length;
-                    setErros((e) => ({
-                      ...e,
-                      cep: n > 0 && n < 8 ? "O CEP tem 8 números." : undefined,
-                    }));
+            </div>,
+          )}
+          {secao(
+            "endereco",
+            "Endereço",
+            null,
+            <>
+              <div className="editar-dados__campos">
+                {entrada(
+                  "cep",
+                  {
+                    modo: "numeric",
+                    auto: "postal-code",
+                    mascara: mascararCep,
+                    placeholder: "00000-000",
+                    // R-153 — incompleto ao sair do campo: o CEP tem 8 números.
+                    aoSair: () => {
+                      const n = somenteDigitos(valores.cep).length;
+                      setErros((e) => ({
+                        ...e,
+                        cep:
+                          n > 0 && n < 8 ? "O CEP tem 8 números." : undefined,
+                      }));
+                    },
+                    // Sempre o mesmo invólucro: o campo não é recriado quando
+                    // o selo aparece ou some.
+                    selo: (
+                      <>
+                        {buscaDoCep?.selo === "encontrado" ? (
+                          <StatusBadge variant="success">
+                            Encontrado
+                          </StatusBadge>
+                        ) : buscaDoCep?.selo === "nao_encontrado" ? (
+                          <StatusBadge variant="warning">
+                            Não encontrado
+                          </StatusBadge>
+                        ) : null}
+                      </>
+                    ),
                   },
-                  // Sempre o mesmo invólucro: o campo não é recriado quando
-                  // o selo aparece ou some.
-                  selo: (
-                    <>
-                      {buscaDoCep?.selo === "encontrado" ? (
-                        <StatusBadge variant="success">Encontrado</StatusBadge>
-                      ) : buscaDoCep?.selo === "nao_encontrado" ? (
-                        <StatusBadge variant="warning">
-                          Não encontrado
-                        </StatusBadge>
-                      ) : null}
-                    </>
-                  ),
-                },
-                "Digite o CEP e completamos o resto para você.",
-              )}
-              {entrada("logradouro", { auto: "address-line1", max: 200 })}
-              {entrada("numero", { max: 20 })}
-              {entrada("complemento", { auto: "address-line2", max: 120 })}
-              {entrada("bairro", { max: 120 })}
-              {entrada("cidade", { auto: "address-level2", max: 120 })}
-              {lista(
-                "estado",
-                UFS.map((u) => ({ valor: u, rotulo: u })),
-                "UF",
-              )}
-            </div>
-            {buscaDoCep ? (
-              <p
-                className={
-                  buscaDoCep.erro
-                    ? "editar-dados__cep editar-dados__cep--erro"
-                    : "editar-dados__cep"
-                }
-                role="status"
-              >
-                {buscaDoCep.texto}
-              </p>
-            ) : null}
-          </Cartao>
-          <Cartao
-            titulo="Contato de emergência"
-            rotuloId="editar-dados-emergencia"
-            className="editar-dados__secao"
-          >
-            <p className="editar-dados__secao-ajuda">
-              A pessoa que a empresa deve chamar se algo acontecer com você.
-            </p>
+                  "Digite o CEP e completamos o resto para você.",
+                )}
+                {par(
+                  "Rua e número",
+                  <>
+                    {entrada("logradouro", {
+                      auto: "address-line1",
+                      max: 200,
+                      placeholder: "Rua, avenida…",
+                    })}
+                    {entrada("numero", { max: 20, placeholder: "Nº" })}
+                  </>,
+                  "largo-estreito",
+                )}
+                {par(
+                  "Complemento e bairro",
+                  <>
+                    {entrada("complemento", {
+                      auto: "address-line2",
+                      max: 120,
+                      placeholder: "Apto, bloco…",
+                    })}
+                    {entrada("bairro", { max: 120 })}
+                  </>,
+                )}
+                {par(
+                  "Cidade e estado",
+                  <>
+                    {entrada("cidade", { auto: "address-level2", max: 120 })}
+                    {lista(
+                      "estado",
+                      UFS.map((u) => ({ valor: u, rotulo: u })),
+                      "UF",
+                    )}
+                  </>,
+                  "largo-estreito",
+                )}
+              </div>
+              {buscaDoCep ? (
+                <p
+                  className={
+                    buscaDoCep.erro
+                      ? "editar-dados__cep editar-dados__cep--erro"
+                      : "editar-dados__cep"
+                  }
+                  role="status"
+                >
+                  {buscaDoCep.texto}
+                </p>
+              ) : null}
+            </>,
+          )}
+          {secao(
+            "emergencia",
+            "Contato de emergência",
+            "Quem avisar se algo acontecer com você no trabalho.",
             <div className="editar-dados__campos">
-              {entrada("contatoEmergenciaNome", { max: 150 })}
+              {entrada("contatoEmergenciaNome", {
+                max: 150,
+                placeholder: "Nome completo",
+              })}
               {entrada(
                 "contatoEmergenciaTelefone",
                 {
                   tipo: "tel",
                   modo: "tel",
                   mascara: mascararTelefone,
+                  placeholder: "(00) 00000-0000",
+                  icone: <IconeTelefone tamanho={18} />,
                 },
-                "Informe com o DDD.",
+                "Com DDD.",
               )}
-            </div>
-          </Cartao>
-          <Cartao
-            titulo="Formação acadêmica"
-            rotuloId="editar-dados-formacao"
-            className="editar-dados__secao"
-          >
-            <p className="meus-dados__nota">
-              {plural(
-                dados.formacoes.length,
-                "formação no cadastro",
-                "formações no cadastro",
-              )}
-              . Uma formação nova vai ao RH com o certificado, se você tiver.
-            </p>
+            </div>,
+          )}
+          {secao(
+            "formacao",
+            "Formação",
+            `${plural(
+              dados.formacoes.length,
+              "formação no cadastro",
+              "formações no cadastro",
+            )}. Uma formação nova vai ao RH com o certificado, se você tiver.`,
             <Button
               type="button"
               variant="secondary"
@@ -744,8 +821,8 @@ function Formulario({
               }}
             >
               Adicionar formação
-            </Button>
-          </Cartao>
+            </Button>,
+          )}
         </div>
       </div>
 
@@ -822,7 +899,7 @@ export function conferirFoto(arquivo: File): string | null {
  * Foto de perfil: a foto da própria conta (T208). Muda na hora, sem passar
  * pelo RH — esse cadastro não tem aprovação.
  */
-function SecaoDaFoto({ foto }: { readonly foto: FotoDaConta }) {
+function LinhaDaFoto({ foto }: { readonly foto: FotoDaConta }) {
   const { perfil } = usePortal();
   const entrada = useRef<HTMLInputElement | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -873,11 +950,14 @@ function SecaoDaFoto({ foto }: { readonly foto: FotoDaConta }) {
   }
 
   return (
-    <Cartao
-      titulo="Foto"
-      rotuloId="editar-dados-foto"
-      className="editar-dados__secao"
-    >
+    <div className="editar-dados__linha editar-dados__linha--foto">
+      <div className="editar-dados__linha-rotulo">
+        <span className="editar-dados__linha-titulo">Foto</span>
+        <span id={idAjuda} className="editar-dados__linha-ajuda">
+          Aparece no seu perfil do Portal. PNG ou JPG, até 5 MB; muda na hora,
+          sem passar pelo RH.
+        </span>
+      </div>
       <div className="editar-dados__foto">
         {foto.url ? (
           <img className="editar-dados__foto-imagem" src={foto.url} alt="" />
@@ -918,23 +998,20 @@ function SecaoDaFoto({ foto }: { readonly foto: FotoDaConta }) {
               Remover
             </Button>
           ) : null}
-          <p id={idAjuda} className="editar-dados__ajuda">
-            PNG ou JPG, até 5 MB. A foto muda na hora, sem passar pelo RH.
-          </p>
         </div>
+        {mensagem ? (
+          <p
+            className={
+              mensagem.erro
+                ? "editar-dados__cep editar-dados__cep--erro"
+                : "editar-dados__cep"
+            }
+            role={mensagem.erro ? "alert" : "status"}
+          >
+            {mensagem.texto}
+          </p>
+        ) : null}
       </div>
-      {mensagem ? (
-        <p
-          className={
-            mensagem.erro
-              ? "editar-dados__cep editar-dados__cep--erro"
-              : "editar-dados__cep"
-          }
-          role={mensagem.erro ? "alert" : "status"}
-        >
-          {mensagem.texto}
-        </p>
-      ) : null}
-    </Cartao>
+    </div>
   );
 }

@@ -32,6 +32,9 @@ describe("T224 — Holerite", () => {
     expect(
       await screen.findByText("Nenhum holerite ainda"),
     ).toBeInTheDocument();
+    // P-33 — ícone do vazio em quadro claro.
+    expect(document.querySelector(".portal-vazio__icone")).not.toBeNull();
+    expect(screen.getByText("Nenhum holerite ainda")).toBeInTheDocument();
     expect(
       screen.getByText(/disponibilizar o seu holerite, ele aparece aqui/),
     ).toBeInTheDocument();

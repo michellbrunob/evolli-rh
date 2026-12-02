@@ -9,6 +9,8 @@ import { diaCivilDeHoje } from "../../format/data";
 import { expectSemIsoVisivel } from "../../test/semIsoVisivel";
 import {
   CalendarioPortal,
+  diaCurtoComSemana,
+  diaDaSemanaENumero,
   diasDoMes,
   eventosDoMes,
   somarMes,
@@ -118,9 +120,14 @@ describe("T224 — Calendário do Portal", () => {
     expect(
       await within(proximos).findByText("Feriado do mês seguinte"),
     ).toBeInTheDocument();
+    // P-21 — o nome é o título; "Aniversário" só no detalhe, com o dia curto.
+    expect(within(proximos).getByText("Bruno Sintético")).toBeInTheDocument();
     expect(
-      within(proximos).getByText("Aniversário · Bruno Sintético"),
+      within(proximos).getByText(
+        `Aniversário · ${diaCurtoComSemana(`${somarMes(MES, 1)}-05`)}`,
+      ),
     ).toBeInTheDocument();
+    expect(within(proximos).queryByText(/Aniversário · Bruno/)).toBeNull();
     // O título fica fora do cartão.
     const titulo = within(proximos).getByRole("heading", { name: "Próximos" });
     expect(titulo.closest(".portal-cartao")).toBeNull();
@@ -154,6 +161,57 @@ describe("T224 — Calendário do Portal", () => {
       "aria-pressed",
       "true",
     );
+  });
+
+  it("dia curto e grupo da lista: 'Qui, 10/12' e 'Sexta 25'", () => {
+    expect(diaCurtoComSemana("2026-12-10")).toBe("Qui, 10/12");
+    expect(diaDaSemanaENumero("2026-12-25")).toBe("Sexta 25");
+    expect(diaDaSemanaENumero("2027-01-01")).toBe("Sexta 1");
+  });
+
+  it("P-20/P-22 — Próximos vem antes da grade; Hoje sempre ativo; aniversário só com o nome na célula", async () => {
+    montar();
+    await screen.findAllByText("Feriado sintético");
+    const proximos = screen.getByRole("region", { name: "Próximos" });
+    const grade = document.querySelector(".portal-calendario__quadro")!;
+    expect(
+      proximos.compareDocumentPosition(grade) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Hoje" })).toBeEnabled();
+    const marca = document.querySelector(
+      ".portal-calendario__marca--aniversario",
+    )!;
+    expect(marca).toHaveTextContent("Bruno Sintético");
+    expect(marca.textContent).not.toMatch(/Aniversário/);
+    // Sem "Eventos da empresa" (o Evolli não tem eventos da empresa).
+    expect(screen.queryByText("Eventos da empresa")).toBeNull();
+  });
+
+  it("P-23 — Lista: 'A partir de hoje', segue além do mês, 'Dia todo' e ícone por tipo", async () => {
+    montar();
+    await screen.findAllByText("Feriado sintético");
+    fireEvent.click(screen.getByRole("button", { name: "Lista" }));
+    expect(
+      await screen.findByRole("heading", { name: "A partir de hoje" }),
+    ).toBeInTheDocument();
+    // O mês seguinte também entra na lista.
+    expect(obterCalendario).toHaveBeenCalledWith(somarMes(MES, 1));
+    const seguinte = `${somarMes(MES, 1)}-28`;
+    expect(
+      await screen.findByText(diaDaSemanaENumero(seguinte)),
+    ).toBeInTheDocument();
+    const lista = document.querySelector(".portal-calendario__lista")!;
+    expect(
+      within(lista as HTMLElement).getAllByText("Dia todo").length,
+    ).toBeGreaterThan(0);
+    expect(
+      lista.querySelectorAll(".portal-calendario__icone--feriado").length,
+    ).toBeGreaterThan(0);
+    expect(
+      lista.querySelectorAll(".portal-calendario__icone--aniversario").length,
+    ).toBeGreaterThan(0);
+    expectSemIsoVisivel(document.body);
   });
 
   it("feriado: o nome ao lado do número e a célula hachurada", async () => {

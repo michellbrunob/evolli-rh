@@ -22,6 +22,7 @@ import {
 } from "./componentesDoPortal";
 import { usePortal } from "./contextoDoPortal";
 import {
+  codigoLegivel,
   ROTULO_DA_ALTERACAO,
   ROTULO_DO_STATUS,
   rotuloDoTipo,
@@ -181,14 +182,14 @@ export function SolicitacoesPortal() {
               <ul className="portal-lista">
                 {d.central.map((s) => {
                   const sit = SITUACAO_DA_CENTRAL[s.situacao] ?? {
-                    rotulo: s.situacao,
+                    rotulo: codigoLegivel(s.situacao),
                     variante: "neutral" as const,
                   };
                   return (
                     <li key={s.id} className="portal-lista__item">
                       <div className="portal-lista__texto">
                         <p className="portal-lista__titulo">
-                          {TIPO_DA_CENTRAL[s.tipo] ?? s.tipo}
+                          {TIPO_DA_CENTRAL[s.tipo] ?? codigoLegivel(s.tipo)}
                         </p>
                         <p className="portal-lista__sub">
                           Registrada em {formatarInstante(s.criadaEm)}

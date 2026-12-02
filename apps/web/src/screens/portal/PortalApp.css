@@ -26,6 +26,14 @@
   padding: var(--space-xl) var(--space-xl) var(--space-3xl);
   outline: none;
   min-width: 0;
+  /* P-36 — corpo de 16 px (token de texto de destaque); títulos e notas
+     seguem os próprios tokens. */
+  font-size: var(--text-lead);
+}
+
+/* P-36 — Calendário e Meu desenvolvimento: coluna mais larga. */
+.portal__conteudo--largo {
+  max-width: calc(1190px + 2 * var(--space-xl));
 }
 
 /* ---- menu lateral ---- */
@@ -83,9 +91,25 @@
   padding-inline: var(--space-sm);
 }
 
+/* P-35 — recolhido: o botão de expandir fica no lugar do símbolo e só
+   aparece ao passar o mouse ou com o foco do teclado. */
 .portal-menu--recolhido .portal-menu__marca {
-  flex-direction: column;
+  position: relative;
+  justify-content: center;
   padding-inline: 0;
+}
+
+.portal-menu--recolhido .portal-menu__recolher {
+  position: absolute;
+  inset: 0 auto auto 50%;
+  transform: translateX(-50%);
+  opacity: 0;
+  background: var(--surface-canvas);
+}
+
+.portal-menu--recolhido .portal-menu__marca:hover .portal-menu__recolher,
+.portal-menu--recolhido .portal-menu__recolher:focus-visible {
+  opacity: 1;
 }
 
 .portal-menu--recolhido .portal-menu__recolher-icone {
@@ -176,11 +200,16 @@
 .portal-menu__empresa-sub {
   color: var(--color-ink-muted);
   font-size: var(--text-caption);
+  /* P-34 — CNPJ numa linha, com reticências. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .portal-menu__lista {
   display: grid;
-  gap: var(--space-xxs);
+  /* P-35 — passo de 38 px (item de 36 + 2). */
+  gap: calc(var(--space-xxs) / 2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -196,6 +225,7 @@
   padding: 0 var(--space-xs);
   border-radius: var(--radius-md);
   color: var(--color-ink-muted);
+  font-weight: var(--weight-medium);
   text-decoration: none;
   transition: background var(--movimento-curto) var(--movimento-curva);
 }
@@ -277,12 +307,26 @@
   gap: var(--space-sm);
 }
 
+/* P-35 — "Portal" na trilha é link para o Início. */
+.portal-topo__inicio {
+  color: inherit;
+  text-decoration: none;
+}
+
+.portal-topo__inicio:hover {
+  color: var(--color-ink);
+  text-decoration: underline;
+}
+
+/* P-35 — Ajuda só com o ícone (dica no hover). */
 .portal-topo__ajuda {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--space-xs);
+  min-width: var(--botao-icone);
   min-height: var(--botao-icone);
-  padding: 0 var(--space-sm);
+  padding: 0;
   border-radius: var(--radius-botao);
   color: var(--color-ink);
   font-size: var(--text-ui);

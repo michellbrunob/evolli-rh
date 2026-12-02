@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api/portalClient";
 import type { AusenciaDoPortal, FeriasDoPortal } from "../../api/portalClient";
 import { FeriasPortal } from "./FeriasPortal";
-import { escolherNoIntervalo } from "./IntervaloNoCalendario";
+import { escolherNoIntervalo, tituloDoMes } from "./IntervaloNoCalendario";
 import { mensagemDoBloqueio } from "./textosDoPortal";
 import { comPortal, contextoFalso } from "./testeDoPortalB";
 
@@ -84,6 +84,67 @@ describe("FeriasPortal", () => {
     obterFerias.mockResolvedValue(FERIAS);
   });
 
+  it("P-27/P-28: planeje com balão das regras (sem escurecer) e nota fora do cartão", async () => {
+    render(comPortal(<FeriasPortal />));
+    const link = await screen.findByRole("button", {
+      name: /Entenda as regras/,
+    });
+    expect(link).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(link);
+    const balao = screen.getByRole("region", {
+      name: "Regras das férias (CLT)",
+    });
+    expect(balao).toHaveTextContent("O RH confirma as datas com você.");
+    // Não é janela modal: nada de diálogo nem botão "Entendi".
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Entendi" }),
+    ).not.toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("region", { name: /Regras/ })).toBeNull();
+    // A nota dos registros do RH fica fora do cartão "Seus pedidos".
+    const nota = screen.getByText(/Registros lançados pelo RH/);
+    expect(nota.closest("section")).toBeNull();
+    // Filtros em controle segmentado.
+    expect(
+      screen.getByRole("button", { name: "Em aberto" }).className,
+    ).toContain("portal-segmentado__opcao");
+  });
+
+  it("P-03/P-04: tipos em cartões com ícone e rodapé Cancelar | Enviar", async () => {
+    render(comPortal(<FeriasPortal />));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /Solicitar férias ou ausência/,
+      }),
+    );
+    const gaveta = await screen.findByRole("dialog");
+    expect(gaveta).toHaveTextContent(
+      "O pedido fica pendente até o RH responder.",
+    );
+    const ferias = within(gaveta).getByRole("button", { name: "Férias" });
+    expect(ferias.className).toContain("ferias-portal__tipo");
+    expect(ferias.querySelector("svg")).not.toBeNull();
+    expect(ferias).toHaveAttribute("aria-pressed", "true");
+    // Campos de data próprios (texto com máscara), nunca o date nativo.
+    expect(gaveta.querySelector('input[type="date"]')).toBeNull();
+    expect(within(gaveta).getByLabelText("Início")).toHaveAttribute(
+      "placeholder",
+      "dd/mm/aaaa",
+    );
+    expect(within(gaveta).getByLabelText(/Recado para o RH/)).toHaveAttribute(
+      "placeholder",
+      "Ex.: viagem em família já marcada",
+    );
+    const botoes = within(gaveta)
+      .getAllByRole("button")
+      .filter((b) => /^(Cancelar|Enviar pedido)$/.test(b.textContent ?? ""));
+    expect(botoes.map((b) => b.textContent)).toEqual([
+      "Cancelar",
+      "Enviar pedido",
+    ]);
+  });
+
   it("saldo, pedidos por ano e o filtro", async () => {
     render(comPortal(<FeriasPortal />));
     expect(await screen.findByText("30 dias")).toBeInTheDocument();
@@ -155,7 +216,10 @@ describe("FeriasPortal", () => {
     });
     const { unmount } = render(comPortal(<FeriasPortal />));
     expect(
-      await screen.findByText(/Período aquisitivo em andamento/),
+      await screen.findByText("Período aquisitivo em andamento"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Seus primeiros 30 dias de férias chegam em/),
     ).toHaveTextContent("01/01/2027");
     expect(screen.getByText("Nenhum pedido ainda")).toBeInTheDocument();
     unmount();
@@ -184,10 +248,10 @@ describe("FeriasPortal", () => {
     );
     const gaveta = await screen.findByRole("dialog");
     fireEvent.change(within(gaveta).getByLabelText("Início"), {
-      target: { value: "2027-01-11" },
+      target: { value: "11012027" },
     });
     fireEvent.change(within(gaveta).getByLabelText("Fim"), {
-      target: { value: "2027-01-13" },
+      target: { value: "13012027" },
     });
     expect(
       await within(gaveta).findByText(/pelo menos 5 dias \(este tem 3 dias\)/),
@@ -231,7 +295,7 @@ describe("FeriasPortal", () => {
       within(gaveta).getByRole("button", { name: "Day off de aniversário" }),
     );
     fireEvent.change(within(gaveta).getByLabelText("Início"), {
-      target: { value: "2027-02-01" },
+      target: { value: "01022027" },
     });
     const enviar = within(gaveta).getByRole("button", {
       name: "Enviar pedido",
@@ -302,9 +366,13 @@ describe("FeriasPortal", () => {
       .value;
     const fim = (within(gaveta).getByLabelText("Fim") as HTMLInputElement)
       .value;
-    expect(inicio).toMatch(/-10$/);
-    expect(fim).toMatch(/-12$/);
+    expect(inicio).toMatch(/^10\//);
+    expect(fim).toMatch(/^12\//);
     expect(dias[10]).toHaveAttribute("data-no-intervalo", "true");
+  });
+
+  it("P-29: título do mês com inicial maiúscula", () => {
+    expect(tituloDoMes("2026-12")).toBe("Dezembro de 2026");
   });
 
   it("regra do clique no intervalo", () => {

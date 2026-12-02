@@ -11,6 +11,7 @@ import {
 import { somarMes } from "./CalendarioPortal";
 import { NoPortal, contextoDeTeste } from "./portalDeTeste";
 import { haQuanto } from "./BeneficiosPortal";
+import { beneficioDaRota, rotaDoBeneficio, telaDaRota } from "./telasDoPortal";
 
 vi.mock("../../api/portalClient", () => ({
   listarBeneficios: vi.fn(),
@@ -57,6 +58,14 @@ describe("T224 — Benefícios do Portal", () => {
     );
   });
 
+  it("rota própria do detalhe", () => {
+    expect(telaDaRota("#/portal/beneficios/b1")).toBe("beneficios");
+    expect(beneficioDaRota("#/portal/beneficios/b1")).toBe("b1");
+    expect(beneficioDaRota("#/portal/beneficios")).toBeNull();
+    expect(rotaDoBeneficio("b1")).toBe("#/portal/beneficios/b1");
+    expect(telaDaRota("#/portal/ferias/x")).toBeNull();
+  });
+
   it("resumo e competências", () => {
     expect(resumoDosBeneficios(lista(MES).beneficios)).toEqual({
       desconto: 16000,
@@ -70,7 +79,56 @@ describe("T224 — Benefícios do Portal", () => {
     expect(c[11]).toBe(somarMes(MES, -11));
   });
 
-  it("cartão-resumo, cartões e o detalhe mês a mês", async () => {
+  it("P-24/P-25 — resumo sem títulos, cartões em 2 colunas fora de cartão", async () => {
+    window.history.replaceState(null, "", "/#/portal/beneficios");
+    render(
+      <NoPortal>
+        <BeneficiosPortal />
+      </NoPortal>,
+    );
+    // Um só cartão-resumo (sem título visível): os 3 valores e a barra.
+    const resumo = await screen.findByRole("region", { name: "Resumo do mês" });
+    expect(within(resumo).queryByRole("heading")).toBeNull();
+    const texto = (resumo.textContent ?? "").replace(/\s+/g, " ");
+    expect(texto).toContain("R$ 160,00");
+    expect(texto).toContain("1 de 2");
+    expect(texto).toContain("R$ 740,00");
+    // A legenda da barra mostra o desconto da pessoa, não o valor total.
+    const legenda = within(resumo).getByRole("list", {
+      name: "Composição do mês",
+    });
+    expect(legenda).toHaveTextContent("Vale-refeição sintético");
+    expect(legenda).toHaveTextContent("R$ 60,00");
+    expect(legenda).not.toHaveTextContent("R$ 600,00");
+    expect(screen.queryByText("Composição do mês")).toBeNull();
+    // Competência como mm/aaaa.
+    const [ano, mes] = MES.split("-");
+    expect(screen.getAllByText(`${mes}/${ano}`).length).toBeGreaterThan(0);
+    // Os benefícios em grade de 2 colunas, direto na página.
+    const grade = document.querySelector(".portal-beneficios__grade")!;
+    expect(grade.closest(".portal-cartao")).toBeNull();
+    const cartoes = grade.querySelectorAll(".portal-beneficios__cartao");
+    expect(cartoes).toHaveLength(2);
+    // Faixa inferior: "Seu desconto" e o botão "Ver detalhes".
+    const pe = cartoes[0]!.querySelector(".portal-beneficios__rodape")!;
+    expect(pe).toHaveTextContent("Seu desconto");
+    expect(pe).toHaveTextContent("R$ 60,00");
+    expect(
+      within(pe as HTMLElement).getByRole("button", {
+        name: "Ver detalhes de Vale-refeição sintético",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Pausado")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /Para incluir um dependente em um benefício, fale com o RH\./,
+      ),
+    ).toBeInTheDocument();
+    expectSemIsoVisivel(document.body);
+  });
+
+  it("P-26 — detalhe com rota própria, selos, um cartão de 3 colunas e a tabela", async () => {
+    window.history.replaceState(null, "", "/#/portal/beneficios");
     vi.mocked(obterBeneficio).mockResolvedValue({
       id: "b1",
       nome: "Vale-refeição sintético",
@@ -92,30 +150,8 @@ describe("T224 — Benefícios do Portal", () => {
         <BeneficiosPortal />
       </NoPortal>,
     );
-    // Um só cartão-resumo: os 3 valores e a barra.
-    const resumo = await screen.findByRole("region", { name: "Resumo do mês" });
-    expect(within(resumo).getByText("R$ 160,00")).toBeInTheDocument();
-    expect(within(resumo).getByText("1 de 2")).toBeInTheDocument();
-    expect(within(resumo).getByText("R$ 740,00")).toBeInTheDocument();
-    // A legenda da barra mostra o desconto da pessoa, não o valor total.
-    const legenda = within(resumo).getByRole("list", {
-      name: "Composição do mês",
-    });
-    expect(legenda).toHaveTextContent("Vale-refeição sintético");
-    expect(legenda).toHaveTextContent("R$ 60,00");
-    expect(legenda).not.toHaveTextContent("R$ 600,00");
-    expect(document.querySelectorAll(".portal-indicadores")).toHaveLength(0);
-    // Os benefícios em grade de cartões.
-    expect(screen.getByText("2 benefícios")).toBeInTheDocument();
-    const grade = document.querySelector(".portal-beneficios__grade")!;
-    expect(grade.querySelectorAll(".portal-beneficios__cartao")).toHaveLength(
-      2,
-    );
-    expect(screen.getByText("Pausado")).toBeInTheDocument();
-    expectSemIsoVisivel(document.body);
-
     fireEvent.click(
-      screen.getByRole("button", {
+      await screen.findByRole("button", {
         name: "Ver detalhes de Vale-refeição sintético",
       }),
     );
@@ -125,16 +161,55 @@ describe("T224 — Benefícios do Portal", () => {
         name: "Vale-refeição sintético",
       }),
     ).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/portal/beneficios/b1");
     expect(obterBeneficio).toHaveBeenCalledWith("b1", MES);
+    expect(screen.getByText("Ativo")).toBeInTheDocument();
+    // Um cartão só com os 3 números (sem os indicadores soltos).
+    const numeros = document.querySelector(".portal-beneficios__numeros")!;
+    expect(numeros).toHaveTextContent("Seu desconto");
+    expect(numeros).toHaveTextContent("Pago pela empresa");
+    expect(numeros).toHaveTextContent("Disponível desde");
+    expect(
+      numeros.querySelector(".portal-beneficios__empresa"),
+    ).toHaveTextContent("R$ 540,00");
     expect(screen.getByText("01/01/2026")).toBeInTheDocument();
     expect(screen.getByText(/^há /)).toBeInTheDocument();
+    expect(
+      screen.getByText("Valores descontados na folha de cada competência"),
+    ).toBeInTheDocument();
     expect(screen.getByText("Atual")).toBeInTheDocument();
     expect(screen.getAllByRole("row")).toHaveLength(3);
+    expect(screen.queryByText("Meses com o benefício")).toBeNull();
     expectSemIsoVisivel(document.body);
     fireEvent.click(
       screen.getByRole("button", { name: /Voltar para benefícios/ }),
     );
-    expect(await screen.findByText("2 benefícios")).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/portal/beneficios");
+    expect(
+      await screen.findByRole("region", { name: "Resumo do mês" }),
+    ).toBeInTheDocument();
+  });
+
+  it("P-26 — recarregar no endereço do detalhe abre o detalhe", async () => {
+    window.history.replaceState(null, "", "/#/portal/beneficios/b2");
+    vi.mocked(obterBeneficio).mockResolvedValue({
+      id: "b2",
+      nome: "Plano sintético",
+      categoria: "saude",
+      situacao: "pausado",
+      desde: "2026-01-01",
+      meses: [],
+    });
+    render(
+      <NoPortal>
+        <BeneficiosPortal />
+      </NoPortal>,
+    );
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Plano sintético" }),
+    ).toBeInTheDocument();
+    expect(obterBeneficio).toHaveBeenCalledWith("b2", MES);
+    window.history.replaceState(null, "", "/");
   });
 
   it("sem benefícios no mês: estado vazio", async () => {
@@ -164,6 +239,7 @@ describe("T224 — Benefícios no celular e o tempo relativo", () => {
   });
 
   it("celular: linha inteira clicável e a dica", async () => {
+    window.history.replaceState(null, "", "/#/portal/beneficios");
     vi.mocked(listarBeneficios).mockImplementation(async (c) =>
       lista(c ?? MES),
     );

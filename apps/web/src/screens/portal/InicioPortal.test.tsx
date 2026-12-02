@@ -91,7 +91,16 @@ describe("T224 — Início do Portal", () => {
     expect(navegar).toHaveBeenCalledWith("ferias");
     fireEvent.click(screen.getByRole("button", { name: /^Ver: Alteração/ }));
     expect(navegar).toHaveBeenCalledWith("dados");
-    expect(screen.getByText("Natal")).toBeInTheDocument();
+    // P-32 — feriados ficam no Calendário; aqui, só eventos da empresa.
+    expect(screen.queryByText("Natal")).toBeNull();
+    expect(
+      within(eventos).getByText("Nenhum evento agendado por enquanto."),
+    ).toBeInTheDocument();
+    // P-31 — data do aniversário em pílula, nome numa linha só.
+    expect(within(aniversarios_(screen)).getByText("10 dez")).toHaveClass(
+      "portal-inicio__dia",
+    );
+    expect(screen.getByText("Sua opinião ajuda a empresa")).toBeInTheDocument();
     const aniversarios = screen.getByRole("region", {
       name: "Aniversariantes",
     });
@@ -113,7 +122,7 @@ describe("T224 — Início do Portal", () => {
     montar();
     expect(await screen.findByText("Tudo em dia")).toBeInTheDocument();
     expect(
-      screen.getByText("Nenhum evento nos próximos dias."),
+      screen.getByText("Nenhum evento agendado por enquanto."),
     ).toBeInTheDocument();
   });
 
@@ -163,3 +172,7 @@ describe("T224 — datas do Início", () => {
     expect(diaDoAniversario("2027-01-07")).toBe("7 jan");
   });
 });
+
+function aniversarios_(tela: typeof screen) {
+  return tela.getByRole("region", { name: "Aniversariantes" });
+}

@@ -7,7 +7,7 @@
  * A aba fica no endereço (`#/portal/dados?aba=<id>`). Ao lado, "Seu
  * cadastro" (o que falta completar) e "Algo errado?".
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, StatusBadge } from "../../components";
 import {
   cancelarAlteracao,
@@ -19,7 +19,11 @@ import {
   type DocumentoDoPortal,
   type PedidoAoRh,
 } from "../../api/portalClient";
-import { diaCivilDeHoje, formatarDiaCivil } from "../../format/data";
+import {
+  diaCivilDeHoje,
+  formatarCompetenciaAbreviada,
+  formatarDiaCivil,
+} from "../../format/data";
 import { plural } from "../../format/plural";
 import {
   IconeAvancar,
@@ -33,7 +37,6 @@ import {
   IconeVisto,
 } from "../../ui/icones";
 import {
-  CabecalhoDaTela,
   Carregando,
   Cartao,
   FalhaAoCarregar,
@@ -53,12 +56,11 @@ import {
   AbaDadosBancarios,
   AbaDependentes,
 } from "./pedidosDoPortal";
-import { abaDaRota } from "./telasDoPortal";
+import { abaDaRota, tituloDaTela } from "./telasDoPortal";
 import {
   formatarCep,
   formatarCpf,
   formatarTelefone,
-  mesPorExtenso,
   reais,
   ROTULO_DA_ALTERACAO,
   rotuloDoGenero,
@@ -147,6 +149,11 @@ export function MeusDadosPortal() {
   }, []);
   // A aba ativa rola até ficar visível na barra (celular), sem mexer na
   // rolagem da página.
+  // A tela nova nasce com o foco no título (só para leitor de tela).
+  const tituloRef = useRef<HTMLHeadingElement | null>(null);
+  useEffect(() => {
+    tituloRef.current?.focus({ preventScroll: true });
+  }, []);
   const abasRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const barra = abasRef.current;
@@ -178,10 +185,16 @@ export function MeusDadosPortal() {
 
   return (
     <>
-      <CabecalhoDaTela
-        tela="dados"
-        subtitulo="Seus dados no cadastro da empresa. Para mudar algo, envie um pedido ao RH."
-      />
+      {/* P-06 — a página começa direto no cartão do perfil: o título fica
+          só para o leitor de tela e para o foco ao abrir a tela. */}
+      <h1
+        id={tituloDaTela("dados")}
+        ref={tituloRef}
+        tabIndex={-1}
+        className="portal-so-leitor"
+      >
+        Meus dados
+      </h1>
       <section className="meus-dados__perfil" aria-label="Seu perfil">
         <div className="meus-dados__faixa-cor" aria-hidden="true" />
         {foto.url ? (
@@ -196,19 +209,23 @@ export function MeusDadosPortal() {
           </span>
         )}
         <div className="meus-dados__identidade">
-          <p className="meus-dados__nome">{perfil.nome}</p>
-          <p className="meus-dados__selos">
-            <StatusBadge variant="success">Ativo</StatusBadge>
-            {perfil.tipoVinculo ? (
-              <StatusBadge>{rotuloDoVinculo(perfil.tipoVinculo)}</StatusBadge>
-            ) : null}
+          <p className="meus-dados__nome-linha">
+            <span className="meus-dados__nome">{perfil.nome}</span>
+            <span className="meus-dados__selos">
+              <StatusBadge variant="success">Ativo</StatusBadge>
+              {perfil.tipoVinculo ? (
+                <span className="meus-dados__selo-contorno">
+                  {rotuloDoVinculo(perfil.tipoVinculo)}
+                </span>
+              ) : null}
+            </span>
           </p>
           <p className="meus-dados__linha">
             {[
               perfil.cargo,
               perfil.empresa.nome,
               perfil.admissao
-                ? `desde ${mesPorExtenso(perfil.admissao)}`
+                ? `desde ${formatarCompetenciaAbreviada(perfil.admissao.slice(0, 7))}`
                 : null,
             ]
               .filter(Boolean)
@@ -224,28 +241,50 @@ export function MeusDadosPortal() {
           <IconeEditar tamanho={16} />
           Editar meus dados
         </Button>
+        {/* P-07 — 4 células com filetes: ícone à esquerda, rótulo em cima
+            e o valor em negrito embaixo (telefone e CPF em monoespaçada). */}
         <dl className="meus-dados__faixa">
-          <div>
+          <div className="meus-dados__celula">
             <dt>
-              <IconeEmail tamanho={16} /> E-mail de acesso
+              <span className="meus-dados__celula-icone" aria-hidden="true">
+                <IconeEmail tamanho={18} />
+              </span>
+              E-mail de acesso
             </dt>
-            <dd>{perfil.emailLogin}</dd>
+            <dd className="meus-dados__truncado" title={perfil.emailLogin}>
+              {perfil.emailLogin}
+            </dd>
           </div>
-          <div>
+          <div className="meus-dados__celula">
             <dt>
-              <IconeTelefone tamanho={16} /> Celular
+              <span className="meus-dados__celula-icone" aria-hidden="true">
+                <IconeTelefone tamanho={18} />
+              </span>
+              Telefone
             </dt>
-            <dd>{d ? formatarTelefone(d.contatos.celular) : "—"}</dd>
+            <dd className="meus-dados__mono">
+              {d
+                ? formatarTelefone(d.contatos.celular ?? d.contatos.telefone)
+                : "—"}
+            </dd>
           </div>
-          <div>
+          <div className="meus-dados__celula">
             <dt>
-              <IconePerfil tamanho={16} /> CPF
+              <span className="meus-dados__celula-icone" aria-hidden="true">
+                <IconePerfil tamanho={18} />
+              </span>
+              CPF
             </dt>
-            <dd>{d ? formatarCpf(d.pessoais.cpf) : "—"}</dd>
+            <dd className="meus-dados__mono">
+              {d ? formatarCpf(d.pessoais.cpf) : "—"}
+            </dd>
           </div>
-          <div>
+          <div className="meus-dados__celula">
             <dt>
-              <IconeMaleta tamanho={16} /> Tempo de casa
+              <span className="meus-dados__celula-icone" aria-hidden="true">
+                <IconeMaleta tamanho={18} />
+              </span>
+              Tempo de casa
             </dt>
             <dd>{tempoDeCasa(perfil.admissao, diaCivilDeHoje())}</dd>
           </div>
@@ -309,16 +348,24 @@ export function MeusDadosPortal() {
                     temFoto={foto.url !== null}
                     onAbrirDocumentos={() => abrirAba("documentos")}
                   />
-                  <Cartao
-                    titulo="Algo errado?"
-                    rotuloId="meus-dados-algo-errado"
+                  {/* P-10 — cartão cinza, sem borda, ícone antes do título. */}
+                  <section
+                    className="meus-dados__algo-errado"
+                    aria-labelledby="meus-dados-algo-errado"
                   >
-                    <p className="meus-dados__nota meus-dados__nota--final">
-                      <IconeInformacao tamanho={16} /> Contrato, salário e
-                      benefícios são mantidos pelo RH. Se algo não estiver
-                      certo, fale com o RH da sua empresa.
+                    <h2
+                      id="meus-dados-algo-errado"
+                      className="meus-dados__algo-errado-titulo"
+                    >
+                      <IconeInformacao tamanho={18} />
+                      Algo errado?
+                    </h2>
+                    <p className="meus-dados__nota">
+                      Dados contratuais, salário e benefícios são mantidos pelo
+                      RH. Se algo estiver diferente, fale com o RH da sua
+                      empresa.
                     </p>
-                  </Cartao>
+                  </section>
                 </aside>
               </div>
             ) : aba === "salarios" ? (
@@ -421,14 +468,14 @@ function SeuCadastro({
   const feitos = itens.filter((i) => i.feito).length;
   const percentual = Math.round((feitos / itens.length) * 100);
   return (
-    <Cartao titulo="Seu cadastro" rotuloId="meus-dados-seu-cadastro">
-      <p className="meus-dados__progresso-texto">
-        <span>
-          {/* "completos" concorda com "itens". */}
-          {feitos} de {itens.length} itens completos
-        </span>
-        <strong className="meus-dados__percentual">{percentual}%</strong>
-      </p>
+    // P-09 — percentual grande à direita do título; a contagem sob ele.
+    <Cartao
+      titulo="Seu cadastro"
+      rotuloId="meus-dados-seu-cadastro"
+      // "completos" concorda com "itens".
+      subtitulo={`${feitos} de ${itens.length} itens completos`}
+      acao={<strong className="meus-dados__percentual">{percentual}%</strong>}
+    >
       <div
         className="meus-dados__barra"
         role="progressbar"
@@ -613,17 +660,54 @@ function Par({
   );
 }
 
+/** P-08 — seção sem cartão: título, subtítulo e linhas, separada por filete. */
+function SecaoDeDados({
+  id,
+  titulo,
+  subtitulo,
+  acao,
+  children,
+}: {
+  readonly id: string;
+  readonly titulo: string;
+  readonly subtitulo?: string;
+  readonly acao?: ReactNode;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section className="meus-dados__secao" aria-labelledby={id}>
+      <div className="meus-dados__secao-topo">
+        <div>
+          <h2 id={id} className="meus-dados__secao-titulo">
+            {titulo}
+          </h2>
+          {subtitulo ? (
+            <p className="meus-dados__secao-subtitulo">{subtitulo}</p>
+          ) : null}
+        </div>
+        {acao}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** "44h semanais" a partir das horas por semana do contrato. */
+export function cargaHoraria(horas: number | null | undefined): string {
+  return horas ? `${horas}h semanais` : "—";
+}
+
 function DadosPessoais({ dados }: { readonly dados: DadosDoPortal }) {
   const e = dados.endereco;
   const c = dados.contrato;
   return (
-    <>
-      <Cartao
+    <div className="meus-dados__secoes">
+      <SecaoDeDados
+        id="meus-dados-pessoais"
         titulo="Dados pessoais"
-        subtitulo="Como você aparece no cadastro da empresa."
-        rotuloId="meus-dados-pessoais"
+        subtitulo="Você pode atualizar estas informações quando quiser."
       >
-        <dl className="portal-pares">
+        <dl className="portal-pares meus-dados__pares">
           <Par rotulo="Nome completo" valor={texto(dados.nomeCompleto)} />
           <Par
             rotulo="Data de nascimento"
@@ -639,24 +723,18 @@ function DadosPessoais({ dados }: { readonly dados: DadosDoPortal }) {
             valor={texto(dados.contatos.emailPessoal)}
           />
           <Par
-            rotulo="Celular"
-            valor={formatarTelefone(dados.contatos.celular)}
-          />
-          <Par
-            rotulo="Telefone"
-            valor={formatarTelefone(dados.contatos.telefone)}
+            rotulo="Telefone pessoal"
+            valor={formatarTelefone(
+              dados.contatos.celular ?? dados.contatos.telefone,
+            )}
           />
         </dl>
-      </Cartao>
-      <Cartao
-        titulo="Endereço"
-        subtitulo="Onde você mora hoje."
-        rotuloId="meus-dados-endereco"
-      >
-        <dl className="portal-pares">
+      </SecaoDeDados>
+      <SecaoDeDados id="meus-dados-endereco" titulo="Endereço">
+        <dl className="portal-pares meus-dados__pares">
           <Par rotulo="CEP" valor={formatarCep(e?.cep)} />
           <Par
-            rotulo="Logradouro e número"
+            rotulo="Endereço"
             valor={
               e?.logradouro
                 ? `${e.logradouro}${e.numero ? `, ${e.numero}` : ""}`
@@ -665,62 +743,52 @@ function DadosPessoais({ dados }: { readonly dados: DadosDoPortal }) {
           />
           <Par rotulo="Complemento" valor={texto(e?.complemento)} />
           <Par rotulo="Bairro" valor={texto(e?.bairro)} />
-          <Par
-            rotulo="Cidade"
-            valor={
-              e?.cidade ? `${e.cidade}${e.estado ? ` · ${e.estado}` : ""}` : "—"
-            }
-          />
+          <Par rotulo="Cidade" valor={texto(e?.cidade)} />
+          <Par rotulo="Estado" valor={texto(e?.estado)} />
         </dl>
-      </Cartao>
-      <Cartao
+      </SecaoDeDados>
+      <SecaoDeDados
+        id="meus-dados-emergencia"
         titulo="Contato de emergência"
-        subtitulo="Quem a empresa chama se algo acontecer com você."
-        rotuloId="meus-dados-emergencia"
+        subtitulo="Quem avisar se algo acontecer durante o trabalho."
       >
-        <dl className="portal-pares">
+        <dl className="portal-pares meus-dados__pares">
           <Par rotulo="Nome" valor={texto(dados.emergencia.nome)} />
           <Par
             rotulo="Telefone"
             valor={formatarTelefone(dados.emergencia.telefone)}
           />
         </dl>
-      </Cartao>
-      <Cartao
+      </SecaoDeDados>
+      <SecaoDeDados
+        id="meus-dados-contrato"
         titulo="Dados contratuais"
-        subtitulo="Seu vínculo com a empresa, mantido pelo RH."
-        rotuloId="meus-dados-contrato"
-        acao={<StatusBadge variant="info">Gerenciado pelo RH</StatusBadge>}
+        subtitulo="Para corrigir algo aqui, fale com o RH da sua empresa."
+        acao={
+          // P-10 — selo cinza com cadeado.
+          <span className="meus-dados__selo-rh">
+            <IconeCadeado tamanho={14} />
+            Gerenciado pelo RH
+          </span>
+        }
       >
-        <dl className="portal-pares">
+        <dl className="portal-pares meus-dados__pares">
           <Par rotulo="Cargo" valor={texto(c?.cargo)} />
           <Par rotulo="Modelo de contrato" valor={rotuloDoVinculo(c?.tipo)} />
-          <Par rotulo="Contratação" valor={formatarDiaCivil(c?.admissao)} />
-          <Par rotulo="Matrícula" valor={texto(c?.matricula)} />
           <Par
-            rotulo="Jornada"
-            valor={
-              c?.jornada
-                ? c.jornada
-                : c?.jornadaSemanalHoras
-                  ? plural(
-                      c.jornadaSemanalHoras,
-                      "hora por semana",
-                      "horas por semana",
-                    )
-                  : "—"
-            }
+            rotulo="Data de contratação"
+            valor={formatarDiaCivil(c?.admissao)}
           />
+          <Par
+            rotulo="Carga horária"
+            valor={cargaHoraria(c?.jornadaSemanalHoras)}
+          />
+          {c?.jornada ? <Par rotulo="Jornada" valor={c.jornada} /> : null}
           <Par rotulo="CPF" valor={formatarCpf(dados.pessoais.cpf)} />
           <Par rotulo="RG" valor={texto(dados.pessoais.rg)} />
         </dl>
-        <p className="portal-faixa">
-          <IconeCadeado tamanho={16} />
-          Contrato, cargo e documentos oficiais são mantidos pelo RH. Se algo
-          estiver errado, fale com o RH.
-        </p>
-      </Cartao>
-    </>
+      </SecaoDeDados>
+    </div>
   );
 }
 

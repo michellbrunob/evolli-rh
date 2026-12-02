@@ -15,23 +15,19 @@ import {
 import { Button, StatusBadge, type StatusVariant } from "../../components";
 import { formatarInstante } from "../../format/data";
 import { plural } from "../../format/plural";
-import { Dialog, ListaDeEscolha } from "../../ui";
+import { ListaDeEscolha, Sheet } from "../../ui";
 import {
   IconeBaixarArquivo,
   IconeCadeado,
   IconeDocumento,
+  IconeEnviar,
   IconeEnviarArquivo,
   IconeInformacao,
   IconeVer,
 } from "../../ui/icones";
 import { verArquivo } from "./arquivosDoPortal";
 import { ROTULO_DA_CATEGORIA } from "../pessoas/documentos/documentosDoColaborador";
-import {
-  Carregando,
-  Cartao,
-  FalhaAoCarregar,
-  useCarga,
-} from "./componentesDoPortal";
+import { Carregando, FalhaAoCarregar, useCarga } from "./componentesDoPortal";
 import "./DocumentosPortal.css";
 
 export type FiltroDeDocumentos = "todos" | "voce" | "rh";
@@ -139,15 +135,26 @@ export function DocumentosPortal({ onMudou }: DocumentosPortalProps = {}) {
     </Button>
   );
   return (
-    <div className="portal-documentos">
-      <Cartao
-        titulo="Seus documentos"
-        subtitulo="Os que o RH guardou e os que você anexou."
-        rotuloId="portal-documentos-titulo"
-      >
+    <section
+      className="portal-documentos"
+      aria-labelledby="portal-documentos-titulo"
+    >
+      <div className="portal-documentos__cabecalho">
+        <div className="portal-documentos__titulos">
+          <h2
+            id="portal-documentos-titulo"
+            className="portal-documentos__titulo"
+          >
+            Seus documentos
+          </h2>
+          <p className="portal-documentos__subtitulo">
+            Envie quantos arquivos precisar. Os documentos enviados pelo RH só o
+            RH pode remover.
+          </p>
+        </div>
         <div className="portal-documentos__barra">
           <div
-            className="portal-pilulas portal-documentos__filtros"
+            className="portal-segmentado portal-documentos__filtros"
             role="group"
             aria-label="Filtrar documentos"
           >
@@ -155,7 +162,7 @@ export function DocumentosPortal({ onMudou }: DocumentosPortalProps = {}) {
               <button
                 key={f.valor}
                 type="button"
-                className="portal-pilula"
+                className="portal-segmentado__opcao"
                 aria-pressed={filtro === f.valor}
                 onClick={() => setFiltro(f.valor)}
               >
@@ -165,6 +172,8 @@ export function DocumentosPortal({ onMudou }: DocumentosPortalProps = {}) {
           </div>
           {anexar}
         </div>
+      </div>
+      <div className="portal-documentos__conteudo">
         <p className="portal-so-leitor" role="status">
           {aviso}
         </p>
@@ -313,7 +322,7 @@ export function DocumentosPortal({ onMudou }: DocumentosPortalProps = {}) {
             </table>
           </>
         )}
-      </Cartao>
+      </div>
       <p className="portal-faixa">
         <IconeInformacao tamanho={18} />
         {FORMATOS_ACEITOS}, até 10 MB por arquivo. O que você anexa passa pela
@@ -330,7 +339,7 @@ export function DocumentosPortal({ onMudou }: DocumentosPortalProps = {}) {
           onMudou?.();
         }}
       />
-    </div>
+    </section>
   );
 }
 
@@ -424,15 +433,16 @@ export function JanelaDeAnexo({
   };
 
   return (
-    <Dialog
+    <Sheet
       aberto={aberto}
       titulo="Anexar documento"
-      descricao="O RH confere o documento antes de ele valer no seu cadastro."
+      subtitulo="Até 10 MB por arquivo; o RH confere antes de valer."
+      icone={<IconeEnviarArquivo tamanho={20} />}
       onFechar={fechar}
       bloqueado={enviando}
       alterado={tipo !== "" || arquivo !== null}
       rodape={
-        <>
+        <div className="portal-documentos__rodape">
           <Button
             type="button"
             variant="secondary"
@@ -446,9 +456,10 @@ export function JanelaDeAnexo({
             onClick={() => void enviar()}
             disabled={!pronto || enviando}
           >
+            <IconeEnviar tamanho={16} />
             {enviando ? "Enviando…" : "Enviar arquivo"}
           </Button>
-        </>
+        </div>
       }
     >
       <div className="portal-documentos__form">
@@ -481,15 +492,18 @@ export function JanelaDeAnexo({
             id={nomeId}
             type="text"
             maxLength={60}
+            placeholder="Ex.: Certificado do curso de planilhas"
             value={nome}
             onChange={(e) => setNome(e.target.value)}
             required={precisaNome}
           />
-          <p className="portal-documentos__dica">Aparece na lista.</p>
+          <p className="portal-documentos__dica">
+            Aparece assim na sua lista de documentos.
+          </p>
         </div>
         <div className="portal-documentos__campo">
           <label htmlFor={arquivoId}>
-            Arquivo <span aria-hidden="true">*</span>
+            Arquivos <span aria-hidden="true">*</span>
           </label>
           <div
             role="button"
@@ -518,8 +532,13 @@ export function JanelaDeAnexo({
               escolher(e.dataTransfer?.files?.[0] ?? null);
             }}
           >
-            <IconeEnviarArquivo tamanho={24} />
-            <span>Solte o arquivo aqui ou clique para escolher</span>
+            <span className="portal-documentos__soltar-icone">
+              <IconeEnviarArquivo tamanho={22} />
+            </span>
+            <span className="portal-documentos__soltar-texto">
+              <strong>Solte o arquivo aqui</strong>
+              <span>ou clique para escolher do seu aparelho</span>
+            </span>
           </div>
           <input
             ref={entradaRef}
@@ -542,6 +561,6 @@ export function JanelaDeAnexo({
           </p>
         ) : null}
       </div>
-    </Dialog>
+    </Sheet>
   );
 }

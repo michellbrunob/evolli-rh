@@ -150,7 +150,8 @@
   background: none;
   color: var(--color-action);
   font: inherit;
-  text-decoration: underline;
+  font-size: var(--text-caption);
+  text-decoration: none;
   cursor: pointer;
   min-height: var(--touch-target);
 }
@@ -183,7 +184,7 @@
 }
 
 .ferias-portal__contador {
-  align-self: flex-end;
+  align-self: flex-start;
   color: var(--color-ink-muted);
   font-size: var(--text-caption);
 }
@@ -238,7 +239,9 @@
 .ferias-portal__rodape {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  /* P-04 — Cancelar à esquerda, o primário à direita. */
+  justify-content: space-between;
+  width: 100%;
   gap: var(--space-sm);
 }
 
@@ -351,4 +354,171 @@
     justify-content: center;
     white-space: normal;
   }
+}
+
+/* ---- T224 (P-03, P-27, P-28, P-29) ---- */
+
+/* Tipos em cartões com ícone: grade 2×2 (uma coluna a 375 px). */
+.ferias-portal__tipos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.ferias-portal__tipo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--altura-botao);
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--borda-espessura) solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ferias-portal__tipo svg {
+  flex: 0 0 auto;
+  color: var(--color-ink-muted);
+}
+
+.ferias-portal__tipo:hover {
+  border-color: var(--borda-controle);
+}
+
+.ferias-portal__tipo[aria-pressed="true"] {
+  border-color: var(--color-action);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-weight: var(--weight-medium);
+}
+
+.ferias-portal__tipo[aria-pressed="true"] svg {
+  color: var(--color-action);
+}
+
+/* O recado respira depois do calendário. */
+.ferias-portal__campo--recado {
+  margin-top: var(--space-md);
+}
+
+/* Título com ícone em quadro (Saldo) e o ícone em si. */
+.ferias-portal__titulo-com-icone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.ferias-portal__icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.ferias-portal__icone--ideia {
+  background: var(--status-warning-surface);
+  color: var(--status-warning-ink);
+}
+
+.ferias-portal__texto--destaque {
+  color: var(--color-ink);
+  font-size: var(--text-lead);
+}
+
+/* "Planeje com antecedência": cartão cinza sem borda. */
+.ferias-portal__planeje {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  border-radius: var(--radius-lg);
+  background: var(--surface-neutral);
+  min-width: 0;
+}
+
+.ferias-portal__planeje-texto {
+  min-width: 0;
+}
+
+.ferias-portal__planeje-titulo {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.ferias-portal__ancora {
+  position: relative;
+}
+
+.ferias-portal__link-regras {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-action);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  min-height: var(--touch-target);
+  cursor: pointer;
+}
+
+/* O balão das regras: ancorado no link, sem escurecer a tela. */
+.ferias-portal__balao {
+  position: absolute;
+  z-index: 6;
+  top: 100%;
+  left: 0;
+  width: min(18rem, calc(100vw - 2 * var(--space-lg)));
+  padding: var(--space-md);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  box-shadow: var(--sombra-flutuante);
+  font-size: var(--text-caption);
+}
+
+.ferias-portal__balao .ferias-portal__regras {
+  margin-bottom: var(--space-sm);
+  padding-left: var(--space-md);
+}
+
+.ferias-portal__balao-nota {
+  margin: 0;
+  color: var(--color-ink-muted);
+}
+
+.ferias-portal__nota {
+  margin-top: var(--space-md);
+}
+
+@media (max-width: 767px) {
+  .ferias-portal__tipos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ferias-portal__rodape {
+    flex-direction: column-reverse;
+  }
+
+  .ferias-portal__rodape > * {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* O balão das regras passa por cima do cartão "Seus pedidos", que vem
+   depois no fluxo. */
+.ferias-portal__topo,
+.ferias-portal__planeje {
+  position: relative;
+  z-index: 2;
 }

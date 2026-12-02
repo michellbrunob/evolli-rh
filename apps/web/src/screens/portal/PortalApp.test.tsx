@@ -13,7 +13,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PortalApp } from "./PortalApp";
+import { PortalApp, siglaDaEmpresa, telaLarga, tituloDaAba } from "./PortalApp";
 import { PERFIL_DE_TESTE } from "./portalDeTeste";
 import { ErroDoPortal, obterPerfil } from "../../api/portalClient";
 import {
@@ -124,6 +124,21 @@ describe("T224 — shell do Portal (computador)", () => {
     expect(
       screen.getByRole("navigation", { name: "Trilha" }),
     ).toHaveTextContent("Portal/Benefícios");
+  });
+
+  it("clicar no menu na tela aberta remonta a tela (volta ao começo dela)", async () => {
+    window.history.replaceState(null, "", "/#/portal/beneficios/b1");
+    render(<PortalApp onSair={vi.fn()} />);
+    const antes = await screen.findByRole("heading", {
+      name: "Tela beneficios",
+    });
+    fireEvent.click(screen.getByRole("link", { name: "Benefícios" }));
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Tela beneficios" })).not.toBe(
+        antes,
+      ),
+    );
+    expect(window.location.hash).toBe("#/portal/beneficios");
   });
 
   it("recarregar numa rota abre a mesma tela", async () => {
@@ -295,12 +310,43 @@ describe("T224 — paridade do shell (computador)", () => {
     const ajuda = screen.getByRole("link", { name: /Ajuda/ });
     expect(ajuda).toHaveAttribute("href", "#/ajuda/portal");
     expect(ajuda).toHaveAttribute("target", "_blank");
+    // P-35 — Ajuda só com o ícone (dica e nome acessível).
+    expect(ajuda).toHaveAttribute("data-dica", "Ajuda");
+    const visivel = ajuda.cloneNode(true) as HTMLElement;
+    visivel.querySelectorAll(".portal-so-leitor").forEach((n) => n.remove());
+    expect(visivel.textContent?.trim()).toBe("");
+    // P-35 — "Portal" na trilha leva ao Início.
+    expect(
+      within(trilha).getByRole("link", { name: "Portal" }),
+    ).toHaveAttribute("href", "#/portal/inicio");
     fireEvent.click(
       screen.getByRole("button", { name: /Pessoa Sintética Exemplo/ }),
     );
     expect(
       screen.getByRole("menuitem", { name: "Sair" }).querySelector("svg"),
     ).not.toBeNull();
+  });
+});
+
+describe("P-34/P-35 — casca", () => {
+  it("sigla pelas duas primeiras palavras da empresa", () => {
+    expect(siglaDaEmpresa("Empresa Demo Alfa")).toBe("ED");
+    expect(siglaDaEmpresa("Acme")).toBe("A");
+    expect(siglaDaEmpresa("(Teste) 9 Ltda")).toBe("TL");
+  });
+
+  it("título da aba do navegador como na tabela L.2", () => {
+    expect(tituloDaAba("holerite")).toBe("Meus holerites");
+    expect(tituloDaAba("ferias")).toBe("Minhas férias e ausências");
+    expect(tituloDaAba("beneficios")).toBe("Meus benefícios");
+    expect(tituloDaAba("pesquisas")).toBe("Minhas pesquisas");
+    expect(tituloDaAba("inicio")).toBe("Início");
+  });
+
+  it("tela larga em Calendário e Meu desenvolvimento", () => {
+    expect(telaLarga("calendario")).toBe(true);
+    expect(telaLarga("desenvolvimento")).toBe(true);
+    expect(telaLarga("inicio")).toBe(false);
   });
 });
 

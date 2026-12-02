@@ -16,6 +16,10 @@ import {
 import { Button, StatusBadge, type StatusVariant } from "../../components";
 import { diaCivilDeHoje, diaPorExtensoComSemana } from "../../format/data";
 import { Sheet } from "../../ui";
+import { dataDigitadaParaIso } from "../../format/dataDigitada";
+import { IconeEnviar, IconeJornada } from "../../ui/icones";
+import { CampoDeData } from "./CampoDeData";
+import "./TrocaDeEscala.css";
 import { Cartao, useCarga } from "./componentesDoPortal";
 
 const LIMITE = 500;
@@ -160,8 +164,12 @@ function GavetaDeTroca({
 }) {
   const id = useId();
   const [tipo, setTipo] = useState<"turno" | "folga">("turno");
-  const [dia, setDia] = useState("");
-  const [diaDesejado, setDiaDesejado] = useState("");
+  // P-02 — o texto digitado (dd/mm/aaaa); o ISO sai dele.
+  const [textoDia, setTextoDia] = useState("");
+  const [textoDesejado, setTextoDesejado] = useState("");
+  const dia = dataDigitadaParaIso(textoDia) ?? (textoDia ? "invalido" : "");
+  const diaDesejado =
+    dataDigitadaParaIso(textoDesejado) ?? (textoDesejado ? "invalido" : "");
   const [mensagem, setMensagem] = useState("");
   const [erros, setErros] = useState<Erros>({});
   const [falha, setFalha] = useState<string | null>(null);
@@ -170,8 +178,8 @@ function GavetaDeTroca({
 
   const limpar = () => {
     setTipo("turno");
-    setDia("");
-    setDiaDesejado("");
+    setTextoDia("");
+    setTextoDesejado("");
     setMensagem("");
     setErros({});
     setFalha(null);
@@ -184,8 +192,9 @@ function GavetaDeTroca({
   const enviar = async () => {
     const novos: Erros = {};
     if (!dia) novos.dia = MENSAGEM_DO_CAMPO.dia.obrigatorio;
-    else if (dia < minimo) novos.dia = MENSAGEM_DO_CAMPO.dia.invalido;
-    if (diaDesejado && diaDesejado < minimo) {
+    else if (dia === "invalido" || dia < minimo)
+      novos.dia = MENSAGEM_DO_CAMPO.dia.invalido;
+    if (diaDesejado && (diaDesejado === "invalido" || diaDesejado < minimo)) {
       novos.diaDesejado = MENSAGEM_DO_CAMPO.diaDesejado.invalido;
     }
     if (!mensagem.trim())
@@ -241,12 +250,13 @@ function GavetaDeTroca({
     <Sheet
       aberto={aberto}
       titulo="Pedir troca"
-      descricao="O pedido vai ao seu gestor (se houver) e ao RH, que ajusta a escala."
+      subtitulo="Vai ao seu gestor (se houver) e ao RH."
+      icone={<IconeJornada tamanho={20} />}
       onFechar={fechar}
       bloqueado={enviando}
-      alterado={dia !== "" || mensagem !== ""}
+      alterado={textoDia !== "" || mensagem !== ""}
       rodape={
-        <>
+        <div className="portal-escala__rodape">
           <Button
             type="button"
             variant="secondary"
@@ -260,9 +270,10 @@ function GavetaDeTroca({
             onClick={() => void enviar()}
             disabled={enviando}
           >
+            <IconeEnviar tamanho={16} />
             {enviando ? "Enviando…" : "Enviar pedido"}
           </Button>
-        </>
+        </div>
       }
     >
       <div className="portal-escala__form">
@@ -282,34 +293,24 @@ function GavetaDeTroca({
             ))}
           </div>
         </fieldset>
-        <div className="portal-escala__campo">
-          <label htmlFor={`${id}-dia`}>
-            Dia <span aria-hidden="true">*</span>
-          </label>
-          <input
+        <div className="portal-escala__datas">
+          <CampoDeData
             id={`${id}-dia`}
-            type="date"
+            rotulo="Dia"
+            obrigatorio
+            valor={textoDia}
             min={minimo}
-            value={dia}
-            onChange={(e) => setDia(e.target.value)}
-            {...campo("dia")}
+            onMudar={setTextoDia}
+            {...(erros.dia ? { erro: erros.dia } : {})}
           />
-          <Erro nome="dia" />
-        </div>
-        <div className="portal-escala__campo">
-          <label htmlFor={`${id}-desejado`}>
-            Dia desejado{" "}
-            <span className="portal-escala__opcional">(opcional)</span>
-          </label>
-          <input
+          <CampoDeData
             id={`${id}-desejado`}
-            type="date"
+            rotulo="Dia desejado (opcional)"
+            valor={textoDesejado}
             min={minimo}
-            value={diaDesejado}
-            onChange={(e) => setDiaDesejado(e.target.value)}
-            {...campo("diaDesejado")}
+            onMudar={setTextoDesejado}
+            {...(erros.diaDesejado ? { erro: erros.diaDesejado } : {})}
           />
-          <Erro nome="diaDesejado" />
         </div>
         <div className="portal-escala__campo">
           <label htmlFor={`${id}-mensagem`}>

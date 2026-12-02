@@ -151,6 +151,15 @@ marca Evolli.
   pessoa que pode receber; e-mail com bloco de marca, celular e passos em linha; janela de convite da ficha com
   680 px, cabeçalho em faixa, cartões horizontais e lista curta com "Ver mais". Mantida a confirmação "Enviar N
   convites?".
+- Pente fino do Portal do colaborador (P-01..P-37): nenhum valor cru do banco na tela (padrão da escala pelo rótulo
+  do cadastro); campo de data próprio (`CampoDeData`, máscara dd/mm/aaaa e ícone) no lugar do `type=date`; gavetas
+  com ícone e subtítulo no cabeçalho e Cancelar à esquerda; tipos de pedido em grade 2×2; anexar documento em
+  gaveta com área de soltar; cabeçalho e faixa de Meus dados, vazios com ilustração própria e `VazioDoPortal`;
+  Editar em 4 seções planas com campos em pares; Calendário com "Próximos" em cima e lista além do mês; Benefícios
+  em 2 colunas com detalhe em `#/portal/beneficios/<id>`; Pesquisas em seções com cartões em 2 colunas; clicar no
+  menu remonta a tela. Holerite não promete e-mail (não há aviso de holerite). Venda de 1/3 continua nas regras
+  de férias (é regra do Evolli). O demo-seed dá à pessoa do `colaborador.alfa` salário, documentos, holerite,
+  escala publicada, férias e benefício.
 - Sugestão de outra data: a pessoa vê as datas sugeridas em Férias e ausências e aceita (o pedido passa às datas
   sugeridas e volta ao RH, com nova conferência de vínculo, sobreposição e saldo) ou recusa (o pedido é cancelado
   e o saldo volta); só a própria pessoa responde (404 para pedido de outra), com auditoria própria.

@@ -188,6 +188,10 @@ describe("Seed do ambiente local de demonstração (T141, e2e)", () => {
     );
 
     process.env.DATABASE_URL = appUrl;
+    // T224 — documentos e holerite da pessoa do Portal: armazenamento em
+    // memória e antivírus falso (só fora de produção), como na prévia local.
+    process.env.EVOLLI_DOCUMENTOS_ARMAZENAMENTO = "memoria";
+    process.env.EVOLLI_DOCUMENTOS_VERIFICADOR = "falso";
     app = await buildApp();
     // O seed fala HTTP como qualquer cliente, então precisa de um servidor
     // realmente escutando — não basta `app.init()`.
@@ -505,6 +509,40 @@ describe("Seed do ambiente local de demonstração (T141, e2e)", () => {
       contrato: { matricula: string | null } | null;
     };
     expect(corpo.contrato?.matricula).toBe("DEMO-A-0202");
+  });
+
+  it("a pessoa do Portal vê salário, documentos, holerite, escala, férias e benefício (T224)", async () => {
+    const { cookie } = await entrarComo("colaborador.alfa@evolli.local");
+    const ver = async <T>(rota: string): Promise<T> => {
+      const r = await fetch(`${baseUrl}/v1/portal/eu${rota}`, {
+        headers: { Cookie: cookie, Accept: "application/json" },
+      });
+      expect(r.status).toBe(200);
+      return (await r.json()) as T;
+    };
+    const dados = await ver<{ salarios: { salarioBruto: string }[] }>("/dados");
+    expect(dados.salarios).toHaveLength(2);
+    const docs = await ver<{ origem: string }[]>("/documentos");
+    expect(docs.map((d) => d.origem).sort()).toEqual(["portal", "rh"]);
+    const holerites = await ver<{ itens: unknown[] }>("/holerites");
+    expect(holerites.itens).toHaveLength(1);
+    const hoje = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Sao_Paulo",
+    }).format(new Date());
+    const fim = new Date(`${hoje}T00:00:00.000Z`);
+    fim.setUTCDate(fim.getUTCDate() + 13);
+    const escala = await ver<{ dias: unknown[] }>(
+      `/escala?inicio=${hoje}&fim=${fim.toISOString().slice(0, 10)}`,
+    );
+    expect(escala.dias.length).toBeGreaterThan(0);
+    const ferias = await ver<{ historico: { tipo: string; status: string }[] }>(
+      "/ferias",
+    );
+    const deFerias = ferias.historico.filter((a) => a.tipo === "ferias");
+    expect(deFerias).toHaveLength(2);
+    expect(deFerias.filter((a) => a.status === "aprovada")).toHaveLength(1);
+    const beneficios = await ver<{ beneficios: unknown[] }>("/beneficios");
+    expect(beneficios.beneficios).toHaveLength(1);
   });
 
   it("a consulta do gestor sintético recusa parâmetro de data", async () => {

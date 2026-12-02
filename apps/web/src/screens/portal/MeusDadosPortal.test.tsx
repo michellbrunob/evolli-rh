@@ -69,9 +69,13 @@ describe("MeusDadosPortal", () => {
 
   it("mostra o perfil, nome completo, cargo, contratação e o contrato gerenciado pelo RH", async () => {
     abrir();
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Meus dados" }),
-    ).toBeInTheDocument();
+    // P-06 — sem título visível: a página começa no cartão do perfil (o h1
+    // fica só para leitor de tela e para o foco).
+    const titulo = screen.getByRole("heading", {
+      level: 1,
+      name: "Meus dados",
+    });
+    expect(titulo).toHaveClass("portal-so-leitor");
     expect(
       await screen.findByRole("heading", { level: 2, name: "Dados pessoais" }),
     ).toBeInTheDocument();
@@ -81,12 +85,34 @@ describe("MeusDadosPortal", () => {
       0,
     );
     expect(screen.getByText("Cargo")).toBeInTheDocument();
-    expect(screen.getByText("Contratação")).toBeInTheDocument();
-    expect(screen.getByText("Gerenciado pelo RH")).toBeInTheDocument();
-    expect(screen.getByText("44 horas por semana")).toBeInTheDocument();
+    // P-11 — Data de contratação e Carga horária ("44h semanais").
+    expect(screen.getByText("Data de contratação")).toBeInTheDocument();
+    expect(screen.getByText("Carga horária")).toBeInTheDocument();
+    expect(screen.getByText("44h semanais")).toBeInTheDocument();
+    expect(screen.queryByText("Matrícula")).not.toBeInTheDocument();
     expect(
-      screen.getByText("Analista · Empresa Sintética · desde março de 2024"),
+      screen.getByText(
+        "Para corrigir algo aqui, fale com o RH da sua empresa.",
+      ),
     ).toBeInTheDocument();
+    expect(screen.getByText("Gerenciado pelo RH")).toBeInTheDocument();
+    expect(
+      screen.getByText("Analista · Empresa Sintética · desde mar/2024"),
+    ).toBeInTheDocument();
+    // P-07 — faixa: e-mail de acesso, telefone, CPF e tempo de casa.
+    const faixa = document.querySelector(".meus-dados__faixa")!;
+    expect(
+      within(faixa as HTMLElement).getByText("Telefone"),
+    ).toBeInTheDocument();
+    // Textos da seção (L.2).
+    expect(
+      screen.getByText("Você pode atualizar estas informações quando quiser."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Telefone pessoal")).toBeInTheDocument();
+    expect(
+      screen.getByText("Quem avisar se algo acontecer durante o trabalho."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Estado")).toBeInTheDocument();
   });
 
   it("Jornada: o turno da escala (ou a jornada da ficha) vindo da API", async () => {
@@ -250,9 +276,8 @@ describe("MeusDadosPortal", () => {
     expect(screen.getByText("Algo errado?")).toBeInTheDocument();
     // Subtítulos curtos nas seções de Dados pessoais.
     expect(
-      screen.getByText("Como você aparece no cadastro da empresa."),
+      screen.getByText("Você pode atualizar estas informações quando quiser."),
     ).toBeInTheDocument();
-    expect(screen.getByText("Onde você mora hoje.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Dados bancários" }));
     expect(screen.queryByText("Seu cadastro")).not.toBeInTheDocument();
     expect(screen.queryByText("Algo errado?")).not.toBeInTheDocument();
@@ -491,6 +516,87 @@ describe("MeusDadosPortal", () => {
     });
   });
 
+  describe("P-12/P-14/P-16 — abas de pedidos ao RH", () => {
+    it("Dependentes e Bancários: título fora do cartão e vazio ilustrado", async () => {
+      abrir("#/portal/dados?aba=dependentes");
+      const titulo = await screen.findByRole("heading", {
+        level: 2,
+        name: "Seus dependentes",
+      });
+      expect(titulo.closest(".portal-cartao")).toBeNull();
+      const vazio = screen
+        .getByText("Nenhum dependente cadastrado")
+        .closest(".portal-vazio")!;
+      expect(vazio.querySelector("svg.meus-dados__ilustracao")).not.toBeNull();
+      expect(
+        within(vazio as HTMLElement).getByRole("button", {
+          name: "Adicionar dependente",
+        }),
+      ).toHaveClass("evolli-button--secondary");
+      fireEvent.click(screen.getByRole("tab", { name: "Dados bancários" }));
+      const tituloConta = await screen.findByRole("heading", {
+        level: 2,
+        name: "Seus dados bancários",
+      });
+      expect(tituloConta.closest(".portal-cartao")).toBeNull();
+      expect(
+        screen
+          .getByText("Nenhuma conta cadastrada")
+          .closest(".portal-vazio")!
+          .querySelector("svg.meus-dados__ilustracao"),
+      ).not.toBeNull();
+    });
+
+    it("conta: agência e conta lado a lado; a 1ª conta é a principal (nota)", async () => {
+      abrir("#/portal/dados?aba=bancarios");
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Adicionar conta" }),
+      );
+      const gaveta = screen.getByRole("dialog", { name: "Adicionar conta" });
+      const agencia = within(gaveta).getByLabelText(/Agência/);
+      const conta = within(gaveta).getByLabelText(/Conta com dígito/);
+      expect(agencia.closest(".meus-dados__duas")).toBe(
+        conta.closest(".meus-dados__duas"),
+      );
+      expect(
+        within(gaveta).getByText(
+          "Esta é a sua conta principal, usada para o pagamento.",
+        ),
+      ).toBeInTheDocument();
+      expect(within(gaveta).queryByRole("checkbox")).not.toBeInTheDocument();
+      expect(within(gaveta).getByLabelText(/Banco/)).toHaveAttribute(
+        "placeholder",
+        "Ex.: nome do banco",
+      );
+      // Rodapé: Cancelar à esquerda, primário à direita (afastados).
+      const cancelar = within(gaveta).getByRole("button", { name: "Cancelar" });
+      expect(cancelar.closest(".meus-dados__rodape-gaveta")).not.toBeNull();
+    });
+
+    it("formação: botão no topo, vazio com capelo e sem botão", async () => {
+      abrir("#/portal/dados?aba=formacao");
+      const titulo = await screen.findByRole("heading", {
+        level: 2,
+        name: "Sua formação",
+      });
+      expect(titulo.closest(".portal-cartao")).toBeNull();
+      const vazio = screen
+        .getByText("Nenhuma formação cadastrada")
+        .closest(".portal-vazio")! as HTMLElement;
+      expect(within(vazio).queryByRole("button")).not.toBeInTheDocument();
+      expect(vazio.querySelector(".portal-vazio__icone")).not.toBeNull();
+      const botao = screen.getByRole("button", { name: "Adicionar formação" });
+      expect(botao).toHaveClass("evolli-button--primary");
+      fireEvent.click(botao);
+      const form = screen.getByRole("form", { name: "Nova formação" });
+      expect(form.querySelector(".meus-dados__form-icone")).not.toBeNull();
+      expect(within(form).getByLabelText(/Instituição/)).toHaveAttribute(
+        "placeholder",
+        "Ex.: nome da instituição",
+      );
+    });
+  });
+
   describe("dados acadêmicos", () => {
     it("Adicionar formação: erros por campo e datas no formato", async () => {
       abrir("#/portal/dados?aba=formacao");
@@ -593,6 +699,16 @@ describe("MeusDadosPortal", () => {
       ).toBeInTheDocument();
       expect(
         within(gaveta).getByText("Escolha o parentesco."),
+      ).toBeInTheDocument();
+      // P-13 — nascimento (campo de data com ícone) e CPF lado a lado;
+      // "Contato" como título após o filete.
+      const nasc = within(gaveta).getByLabelText(/Data de nascimento/);
+      expect(nasc.closest(".meus-dados__duas")).toBe(
+        within(gaveta).getByLabelText(/CPF/).closest(".meus-dados__duas"),
+      );
+      expect(nasc.closest(".portal-campo-data")).not.toBeNull();
+      expect(
+        within(gaveta).getByRole("heading", { level: 3, name: "Contato" }),
       ).toBeInTheDocument();
       // R-150 — "Pai / Mãe" é uma pílula só; nenhuma vem marcada.
       expect(

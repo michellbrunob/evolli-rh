@@ -1,7 +1,8 @@
 /**
  * T224 — Início do Portal (D5): a data por extenso, as boas-vindas, o bloco
  * "Para você" com as pendências da própria pessoa (cada uma leva à tela que
- * a resolve) e, ao lado, os próximos eventos (feriados) e os aniversariantes.
+ * a resolve) e, ao lado, os próximos eventos da empresa (feriados ficam no
+ * Calendário) e os aniversariantes.
  * O mural de comunicados fica para a fatia 2 (D6).
  */
 import { obterInicio, type InicioDoPortal } from "../../api/portalClient";
@@ -50,7 +51,7 @@ export function pendenciasDoInicio(
     lista.push({
       chave: "pesquisas",
       titulo: plural(p.pesquisas, "pesquisa aberta", "pesquisas abertas"),
-      texto: "Sua opinião ajuda a empresa a melhorar.",
+      texto: "Sua opinião ajuda a empresa",
       acao: "Responder",
       tela: "pesquisas",
       icone: IconePesquisas,
@@ -97,6 +98,16 @@ export function diaDoAniversario(dia: string): string {
   return d ? `${Number(d.dia)} ${d.mes}` : "—";
 }
 
+/**
+ * P-32 — o Início mostra só eventos da empresa; feriados ficam no
+ * Calendário. (Eventos da empresa chegam com o mural, na fatia 2.)
+ */
+export function eventosDaEmpresa<T extends { tipo: string }>(
+  eventos: readonly T[],
+): T[] {
+  return eventos.filter((e) => e.tipo !== "feriado");
+}
+
 export function InicioPortal() {
   const { perfil, navegar, celular } = usePortal();
   const { dados, estado, recarregar } = useCarga(obterInicio);
@@ -124,26 +135,31 @@ export function InicioPortal() {
           </div>
           <div className="portal-grade__lateral">
             <Cartao
-              titulo="Próximos eventos"
+              titulo={
+                <span className="portal-inicio__titulo-com-icone">
+                  <IconeCalendario tamanho={18} />
+                  Próximos eventos
+                </span>
+              }
               rotuloId="portal-inicio-eventos"
-              className="portal-cartao--acao-na-linha"
+              className="portal-cartao--acao-na-linha portal-cartao--suave"
               acao={
-                <Button
+                <button
                   type="button"
-                  variant="subtle"
+                  className="portal-inicio__link"
                   onClick={() => navegar("calendario")}
                 >
                   Ver calendário
-                </Button>
+                </button>
               }
             >
-              {dados.eventos.length === 0 ? (
+              {eventosDaEmpresa(dados.eventos).length === 0 ? (
                 <p className="portal-inicio__vazio">
-                  Nenhum evento nos próximos dias.
+                  Nenhum evento agendado por enquanto.
                 </p>
               ) : (
                 <ul className="portal-lista">
-                  {dados.eventos.map((e) => (
+                  {eventosDaEmpresa(dados.eventos).map((e) => (
                     <li
                       key={`${e.dia}-${e.nome}`}
                       className="portal-lista__item"
@@ -154,7 +170,7 @@ export function InicioPortal() {
                       <span className="portal-lista__texto">
                         <p className="portal-lista__titulo">{e.nome}</p>
                         <p className="portal-lista__sub">
-                          Feriado · {diaPorExtensoComSemana(e.dia)}
+                          {diaPorExtensoComSemana(e.dia)}
                         </p>
                       </span>
                     </li>
@@ -163,8 +179,14 @@ export function InicioPortal() {
               )}
             </Cartao>
             <Cartao
-              titulo="Aniversariantes"
+              titulo={
+                <span className="portal-inicio__titulo-com-icone">
+                  <IconeBolo tamanho={18} />
+                  Aniversariantes
+                </span>
+              }
               rotuloId="portal-inicio-aniversarios"
+              className="portal-cartao--suave"
             >
               <p className="portal-inicio__subtitulo">Próximos</p>
               {dados.aniversarios.length === 0 ? (
@@ -182,7 +204,7 @@ export function InicioPortal() {
                         {iniciais(a.nome)}
                       </span>
                       <span className="portal-lista__texto">
-                        <p className="portal-lista__titulo">
+                        <p className="portal-lista__titulo portal-inicio__nome">
                           {a.nome}
                           {a.voce ? (
                             <span className="portal-inicio__voce"> (você)</span>
@@ -190,7 +212,6 @@ export function InicioPortal() {
                         </p>
                       </span>
                       <span className="portal-inicio__dia">
-                        <IconeBolo tamanho={16} />
                         {diaDoAniversario(a.dia)}
                       </span>
                     </li>
@@ -245,6 +266,7 @@ function ParaVoce({
   return (
     <Cartao
       rotuloId="portal-inicio-para-voce"
+      className="portal-cartao--suave portal-inicio__para-voce"
       titulo={
         <>
           Para você

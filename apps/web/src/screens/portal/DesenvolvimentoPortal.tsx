@@ -11,13 +11,14 @@ import {
 import { StatusBadge, type StatusVariant } from "../../components";
 import { formatarDiaCivil, formatarInstante } from "../../format/data";
 import { plural } from "../../format/plural";
-import { IconeMediaGeral } from "../../ui/icones";
+import { IconeComentario, IconeMediaGeral } from "../../ui/icones";
 import {
   CabecalhoDaTela,
   Carregando,
   Cartao,
   FalhaAoCarregar,
   useCarga,
+  VazioDoPortal,
 } from "./componentesDoPortal";
 import { abaDaRota, rotaDaTela } from "./telasDoPortal";
 import "./DesenvolvimentoPortal.css";
@@ -284,7 +285,7 @@ export function DesenvolvimentoPortal() {
     <>
       <CabecalhoDaTela
         tela="desenvolvimento"
-        subtitulo="Seu plano de desenvolvimento e o registro das reuniões 1:1, como o gestor e o RH registraram."
+        subtitulo="O seu PDI e as reuniões 1:1 com o seu gestor."
       />
       {carga.estado === "falha" && !dados ? (
         <FalhaAoCarregar onTentar={carga.recarregar} />
@@ -332,31 +333,23 @@ export function DesenvolvimentoPortal() {
             {aba === "pdi" ? (
               dados.pdis.length === 0 ? (
                 <Cartao>
-                  <div className="portal-vazio">
-                    <IconeMediaGeral tamanho={32} />
-                    <p className="portal-vazio__titulo">
-                      Você ainda não tem um PDI
-                    </p>
-                    <p>
-                      Quando o seu gestor ou o RH criar o seu plano de
-                      desenvolvimento, ele aparece aqui.
-                    </p>
-                  </div>
+                  <VazioDoPortal
+                    icone={<IconeMediaGeral tamanho={22} />}
+                    titulo="Você ainda não tem um PDI"
+                    texto="Quando o seu gestor ou o RH criar o seu plano de desenvolvimento, ele aparece aqui."
+                  />
                 </Cartao>
               ) : (
                 dados.pdis.map((p) => <CartaoDoPdi key={p.id} pdi={p} />)
               )
             ) : dados.reunioes.length === 0 ? (
               <Cartao>
-                <div className="portal-vazio">
-                  <p className="portal-vazio__titulo">
-                    Nenhuma reunião 1:1 ainda
-                  </p>
-                  <p>
-                    Quando o gestor ou o RH registrar uma 1:1 com você, o que
-                    foi conversado e os entregáveis aparecem aqui.
-                  </p>
-                </div>
+                <VazioDoPortal
+                  icone={<IconeComentario tamanho={22} />}
+                  halo
+                  titulo="Nenhuma reunião 1:1 ainda"
+                  texto="A 1:1 aparece aqui quando o seu gestor ou o RH registrar a conversa, com o que foi conversado e os entregáveis combinados."
+                />
               </Cartao>
             ) : (
               <>

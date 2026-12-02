@@ -50,6 +50,47 @@ export function CabecalhoDaTela({
   );
 }
 
+/**
+ * P-33 — o vazio padrão do Portal: ícone em quadro claro (ou ilustração
+ * própria), título e texto curto, e uma ação opcional. `halo` põe o ícone num
+ * círculo com halo (ex.: 1:1).
+ */
+export function VazioDoPortal({
+  icone,
+  titulo,
+  texto,
+  acao,
+  ilustracao,
+  halo = false,
+}: {
+  readonly icone: ReactNode;
+  readonly titulo: string;
+  readonly texto?: ReactNode;
+  readonly acao?: ReactNode;
+  readonly ilustracao?: ReactNode;
+  readonly halo?: boolean;
+}) {
+  return (
+    <div className="portal-vazio">
+      {ilustracao ?? (
+        <span
+          className={
+            halo
+              ? "portal-vazio__icone portal-vazio__icone--halo"
+              : "portal-vazio__icone"
+          }
+          aria-hidden="true"
+        >
+          {icone}
+        </span>
+      )}
+      <p className="portal-vazio__titulo">{titulo}</p>
+      {texto ? <p className="portal-vazio__texto">{texto}</p> : null}
+      {acao ? <div className="portal-vazio__acao">{acao}</div> : null}
+    </div>
+  );
+}
+
 export function Carregando({
   texto = "Carregando…",
 }: {

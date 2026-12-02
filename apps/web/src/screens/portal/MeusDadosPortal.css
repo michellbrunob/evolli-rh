@@ -527,3 +527,379 @@
   align-items: flex-end;
   flex: 0 0 auto;
 }
+
+/* ---- T224 (pente fino 3) ---- */
+
+/* P-06 — faixa mais alta com pontilhado à direita; nome no token de título
+   (o mais próximo de 24 px) com os selos na mesma linha. */
+.meus-dados__faixa-cor {
+  height: 96px;
+}
+
+.meus-dados__faixa-cor::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 40%;
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--color-action) 24%, transparent) 1.5px,
+    transparent 1.6px
+  );
+  background-size: 14px 14px;
+}
+
+.meus-dados__avatar {
+  width: 88px;
+  height: 88px;
+  margin-top: var(--space-xl);
+}
+
+.meus-dados__nome-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  margin: 0;
+}
+
+.meus-dados__nome {
+  font-size: var(--text-title);
+  line-height: var(--leading-tight);
+}
+
+.meus-dados__nome-linha .meus-dados__selos {
+  margin: 0;
+}
+
+/* Selo de contrato só em contorno, sem ponto. */
+.meus-dados__selo-contorno {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 var(--space-xs);
+  border: var(--borda-espessura) solid var(--borda-controle);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+/* P-07 — 4 células iguais com filetes; ícone à esquerda nas duas linhas. */
+.meus-dados__faixa {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  padding-top: 0;
+}
+
+.meus-dados__celula {
+  position: relative;
+  min-width: 0;
+  padding: var(--space-md) var(--space-md) var(--space-xxs)
+    calc(var(--space-md) + 34px);
+}
+
+.meus-dados__celula + .meus-dados__celula {
+  border-left: var(--divisor);
+}
+
+.meus-dados__celula-icone {
+  position: absolute;
+  left: var(--space-md);
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  transform: translateY(-40%);
+  color: var(--color-ink-muted);
+}
+
+.meus-dados__faixa dd {
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.meus-dados__mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--text-ui);
+}
+
+.meus-dados__truncado {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* P-08 — seções planas, separadas por filete, em grade de 3 colunas. */
+.meus-dados__secoes {
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+}
+
+.meus-dados__secao {
+  padding: var(--space-lg);
+}
+
+.meus-dados__secao + .meus-dados__secao {
+  border-top: var(--divisor);
+}
+
+.meus-dados__secao-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.meus-dados__secao-titulo {
+  margin: 0;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.meus-dados__secao-subtitulo {
+  margin: var(--space-xxs) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-pares.meus-dados__pares {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+}
+
+/* P-09 — percentual grande, na cor de destaque. */
+.meus-dados__percentual {
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  line-height: 1;
+}
+
+/* P-10 — "Algo errado?" em cartão cinza sem borda; selo do RH com cadeado. */
+.meus-dados__algo-errado {
+  margin-top: var(--space-lg);
+  padding: var(--space-lg);
+  border-radius: var(--radius-lg);
+  /* Um tom acima do fundo da página (cinza sem borda). */
+  background: color-mix(in srgb, var(--color-ink) 5%, var(--surface-neutral));
+}
+
+.meus-dados__algo-errado-titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.meus-dados__algo-errado .meus-dados__nota {
+  margin: 0;
+}
+
+.meus-dados__selo-rh {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  min-height: 24px;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+/* P-12 — título e texto da aba fora do cartão. */
+.meus-dados__aba-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-lg);
+  margin-bottom: var(--space-md);
+}
+
+.meus-dados__aba-titulo {
+  margin: 0;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.meus-dados__aba-texto {
+  margin: var(--space-xxs) 0 0;
+  max-width: 68ch;
+  color: var(--color-ink-muted);
+}
+
+/* Ilustração própria dos vazios (só tokens). */
+.meus-dados__ilustracao-caixa {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 96px;
+}
+
+.meus-dados__ilustracao-atras {
+  fill: var(--surface-neutral);
+  stroke: var(--hairline);
+}
+
+.meus-dados__ilustracao-atras--2 {
+  fill: var(--divider-soft);
+}
+
+.meus-dados__ilustracao-frente {
+  fill: var(--surface-canvas);
+  stroke: var(--hairline);
+}
+
+.meus-dados__ilustracao-icone {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  transform: translate(-50%, -45%);
+}
+
+/* Botão contorno neutro com o "+" em quadradinho. */
+.evolli-button.meus-dados__botao-neutro {
+  border-color: var(--borda-controle);
+  color: var(--color-ink);
+}
+
+.meus-dados__mais {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: var(--borda-espessura) solid currentColor;
+  border-radius: var(--radius-caixa);
+}
+
+/* P-04 — gavetas: ícone em quadro claro; Cancelar à esquerda e o primário à
+   direita, afastados. */
+.meus-dados__gaveta-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.meus-dados__rodape-gaveta {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+/* P-13 — "Contato" como título após o filete; campo com ícone. */
+.meus-dados__grupo-titulo {
+  margin: 0;
+  font-size: var(--text-ui);
+  font-weight: var(--weight-strong);
+}
+
+.meus-dados__grupo .meus-dados__nota {
+  margin: calc(-1 * var(--space-sm)) 0 0;
+}
+
+.meus-dados__com-icone {
+  position: relative;
+  display: block;
+}
+
+.meus-dados__com-icone > input {
+  width: 100%;
+  padding-left: calc(var(--space-sm) + 24px);
+}
+
+.meus-dados__campo-icone {
+  position: absolute;
+  top: 50%;
+  left: var(--space-sm);
+  display: inline-flex;
+  color: var(--color-ink-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* P-14 — pílula marcada clara, com check. */
+.portal-pilula.meus-dados__pilula {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+}
+
+.portal-pilula.meus-dados__pilula[aria-checked="true"] {
+  border-color: var(--color-action);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+/* P-16 — "Nova formação" com o capelo em quadro claro. */
+.meus-dados__form-topo {
+  justify-content: flex-start;
+}
+
+.meus-dados__form-cabeca {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.meus-dados__form-icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+@media (max-width: 767px) {
+  .meus-dados__faixa {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+  }
+
+  .meus-dados__celula + .meus-dados__celula {
+    border-left: 0;
+    border-top: var(--divisor);
+  }
+
+  .meus-dados__nome-linha {
+    justify-content: center;
+  }
+
+  .meus-dados__secao {
+    padding: var(--space-md);
+  }
+
+  .meus-dados__aba-topo > .evolli-button {
+    width: 100%;
+    justify-content: center;
+  }
+}

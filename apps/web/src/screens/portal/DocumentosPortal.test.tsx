@@ -177,6 +177,37 @@ describe("T224 — Documentos do Portal", () => {
     ).toBeInTheDocument();
   });
 
+  it("P-05/P-15: cabeçalho fora de cartão, filtro segmentado e anexar em gaveta", async () => {
+    render(<DocumentosPortal />);
+    const titulo = await screen.findByRole("heading", {
+      level: 2,
+      name: "Seus documentos",
+    });
+    expect(titulo.closest(".portal-cartao")).toBeNull();
+    expect(screen.getByRole("button", { name: "Pelo RH" }).className).toContain(
+      "portal-segmentado__opcao",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Anexar documento/ }));
+    const gaveta = await screen.findByRole("dialog", {
+      name: "Anexar documento",
+    });
+    expect(gaveta).toHaveTextContent("até 10 MB");
+    expect(within(gaveta).getByLabelText(/^Arquivos/)).toBeInTheDocument();
+    expect(gaveta).toHaveTextContent("Solte o arquivo aqui");
+    expect(gaveta).toHaveTextContent("ou clique para escolher do seu aparelho");
+    expect(within(gaveta).getByLabelText(/Nome do documento/)).toHaveAttribute(
+      "placeholder",
+      "Ex.: Certificado do curso de planilhas",
+    );
+    const botoes = within(gaveta)
+      .getAllByRole("button")
+      .filter((b) => /^(Cancelar|Enviar arquivo)$/.test(b.textContent ?? ""));
+    expect(botoes.map((b) => b.textContent)).toEqual([
+      "Cancelar",
+      "Enviar arquivo",
+    ]);
+  });
+
   it("arquivo fora do formato ou grande demais é recusado na tela", async () => {
     render(<DocumentosPortal />);
     await screen.findByText("3 documentos");

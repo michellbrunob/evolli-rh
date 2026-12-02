@@ -13,13 +13,20 @@ import {
 } from "../../api/portalClient";
 import { Button } from "../../components";
 import { formatarDiaCivil, formatarInstante } from "../../format/data";
-import { plural } from "../../format/plural";
-import { IconeAvancar, IconePesquisas, IconeVoltar } from "../../ui/icones";
+import {
+  IconeAvancar,
+  IconeCalendario,
+  IconePesquisas,
+  IconeRelogio,
+  IconeVer,
+  IconeVoltar,
+} from "../../ui/icones";
 import { ResponderPesquisa } from "../publico/ResponderPesquisa";
 import { ROTULO_DO_MODELO } from "../pesquisas/textosDasPesquisas";
-import { tempoParaResponder } from "../pesquisas/tempoEstimado";
+import { minutosDaPesquisa } from "../pesquisas/tempoEstimado";
 import type { ModeloPesquisa } from "../../api/pesquisasClient";
 import {
+  VazioDoPortal,
   CabecalhoDaTela,
   Carregando,
   Cartao,
@@ -49,6 +56,14 @@ function nomeDoModelo(modelo: string): string {
   return ROTULO_DO_MODELO[modelo as ModeloPesquisa] ?? "Pesquisa";
 }
 
+/**
+ * P-30 — o tempo curto do cartão ("~2 min"): o mesmo cálculo da introdução
+ * da resposta (minutos do modelo ou a regra por pergunta).
+ */
+export function tempoCurto(modelo: string, perguntas: number): string {
+  return `~${Math.max(1, Math.round(minutosDaPesquisa(modelo, perguntas)))} min`;
+}
+
 function diaDoInstante(valor: string | null): string {
   return formatarInstante(valor).split(" às ")[0] ?? "—";
 }
@@ -62,7 +77,6 @@ interface Abertura {
 export function PesquisasPortal() {
   const { recarregarPerfil } = usePortal();
   const carga = useCarga(listarPesquisas);
-  const [aba, setAba] = useState<"abertas" | "respondidas">("abertas");
   const [abrindo, setAbrindo] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aberta, setAberta] = useState<Abertura | null>(null);
@@ -140,7 +154,7 @@ export function PesquisasPortal() {
     <>
       <CabecalhoDaTela
         tela="pesquisas"
-        subtitulo="Cada pesquisa diz se é identificada, confidencial ou anônima antes de você responder."
+        subtitulo="Sua opinião ajuda a empresa a melhorar. Cada pesquisa mostra se é anônima, confidencial ou identificada."
       />
       {carga.estado === "falha" && !dados ? (
         <FalhaAoCarregar onTentar={carga.recarregar} />
@@ -148,138 +162,128 @@ export function PesquisasPortal() {
         <Carregando />
       ) : (
         <>
-          <div className="portal-pilulas" role="tablist" aria-label="Pesquisas">
-            <button
-              type="button"
-              role="tab"
-              id="pesquisas-aba-abertas"
-              aria-selected={aba === "abertas"}
-              aria-controls="pesquisas-painel"
-              className="portal-pilula"
-              onClick={() => setAba("abertas")}
-            >
-              Para responder · {abertas.length}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="pesquisas-aba-respondidas"
-              aria-selected={aba === "respondidas"}
-              aria-controls="pesquisas-painel"
-              className="portal-pilula"
-              onClick={() => setAba("respondidas")}
-            >
-              Respondidas · {respondidas.length}
-            </button>
-          </div>
           {erro ? (
             <p className="portal-pesquisas__erro" role="alert">
               {erro}
             </p>
           ) : null}
-          <div
-            id="pesquisas-painel"
-            role="tabpanel"
-            aria-labelledby={
-              aba === "abertas"
-                ? "pesquisas-aba-abertas"
-                : "pesquisas-aba-respondidas"
-            }
+          {/* P-30 — seção "Para responder" com contador (sem pílulas). */}
+          <section
+            className="portal-pesquisas__secao"
+            aria-labelledby="pesquisas-para-responder"
           >
-            {aba === "abertas" ? (
-              abertas.length === 0 ? (
-                <Cartao>
-                  <div className="portal-vazio">
-                    <IconePesquisas tamanho={32} />
-                    <p className="portal-vazio__titulo">
-                      Nenhuma pesquisa para responder
-                    </p>
-                    <p>
-                      Quando a empresa enviar uma pesquisa para você, ela
-                      aparece aqui.
-                    </p>
-                  </div>
-                </Cartao>
-              ) : (
-                <ul className="portal-pesquisas">
-                  {abertas.map((p) => (
-                    <li key={p.id} className="portal-pesquisas__item">
-                      <article
-                        className="portal-cartao portal-pesquisas__cartao"
-                        aria-labelledby={`pesquisa-${p.id}`}
-                      >
-                        <div className="portal-pesquisas__topo">
-                          <span className="portal-icone-quadro">
-                            <IconePesquisas tamanho={20} />
-                          </span>
-                          <div className="portal-pesquisas__texto">
-                            <h2
-                              id={`pesquisa-${p.id}`}
-                              className="portal-pesquisas__nome"
-                            >
-                              {p.nome}
-                            </h2>
-                            <span className="portal-pesquisas__selo">
-                              {nomeDoModelo(p.modelo)}
-                            </span>
-                          </div>
-                        </div>
-                        {p.descricao ? (
-                          <p className="portal-pesquisas__descricao">
-                            {p.descricao}
-                          </p>
-                        ) : null}
-                        <ul
-                          className="portal-pesquisas__meta"
-                          aria-label="Sobre esta pesquisa"
+            <h2
+              id="pesquisas-para-responder"
+              className="portal-pesquisas__secao-titulo"
+            >
+              Para responder
+              <span className="portal-pesquisas__contador">
+                {abertas.length}
+              </span>
+            </h2>
+            {abertas.length === 0 ? (
+              <Cartao>
+                <VazioDoPortal
+                  icone={<IconePesquisas tamanho={24} />}
+                  titulo="Nenhuma pesquisa para responder"
+                  texto="Quando a empresa enviar uma pesquisa para você, ela aparece aqui."
+                />
+              </Cartao>
+            ) : (
+              <ul className="portal-pesquisas">
+                {abertas.map((p) => (
+                  <li key={p.id} className="portal-pesquisas__item">
+                    <article
+                      className="portal-cartao portal-pesquisas__cartao"
+                      aria-labelledby={`pesquisa-${p.id}`}
+                    >
+                      <div className="portal-pesquisas__topo">
+                        <span
+                          className="portal-icone-quadro"
+                          aria-hidden="true"
                         >
+                          <IconePesquisas tamanho={20} />
+                        </span>
+                        <span className="portal-pesquisas__selo">
+                          {nomeDoModelo(p.modelo)}
+                        </span>
+                      </div>
+                      <h3
+                        id={`pesquisa-${p.id}`}
+                        className="portal-pesquisas__nome"
+                      >
+                        {p.nome}
+                      </h3>
+                      {p.descricao ? (
+                        <p className="portal-pesquisas__descricao">
+                          {p.descricao}
+                        </p>
+                      ) : null}
+                      <ul
+                        className="portal-pesquisas__meta"
+                        aria-label="Sobre esta pesquisa"
+                      >
+                        <li>
+                          <IconeRelogio tamanho={14} />
+                          {tempoCurto(p.modelo, p.perguntas)}
+                        </li>
+                        <li>
+                          <IconeVer tamanho={14} />
+                          {MODO[p.identificacao]}
+                        </li>
+                        {p.enviadaEm ? (
                           <li>
-                            {plural(p.perguntas, "pergunta", "perguntas")}
+                            <IconeCalendario tamanho={14} />
+                            Enviada em {diaDoInstante(p.enviadaEm)}
                           </li>
-                          <li>{tempoParaResponder(p.modelo, p.perguntas)}</li>
-                          <li>{MODO[p.identificacao]}</li>
-                          {p.enviadaEm ? (
-                            <li>Enviada em {diaDoInstante(p.enviadaEm)}</li>
-                          ) : null}
-                          {p.encerraEm ? (
-                            <li>Até {diaDoInstante(p.encerraEm)}</li>
-                          ) : null}
-                        </ul>
+                        ) : null}
+                        {p.encerraEm ? (
+                          <li>
+                            <IconeCalendario tamanho={14} />
+                            Até {diaDoInstante(p.encerraEm)}
+                          </li>
+                        ) : null}
+                      </ul>
+                      <div className="portal-pesquisas__rodape">
                         <p className="portal-pesquisas__privacidade">
                           {PRIVACIDADE[p.identificacao]}
                         </p>
-                        <div className="portal-pesquisas__acao">
-                          <Button
-                            type="button"
-                            disabled={abrindo !== null}
-                            onClick={() => void responder(p.id)}
-                          >
-                            {abrindo === p.id ? "Abrindo…" : "Responder agora"}
-                            {abrindo === p.id ? null : (
-                              <IconeAvancar tamanho={16} />
-                            )}
-                          </Button>
-                        </div>
-                      </article>
-                    </li>
-                  ))}
-                </ul>
-              )
-            ) : respondidas.length === 0 ? (
-              <Cartao>
-                <div className="portal-vazio">
-                  <p className="portal-vazio__titulo">
-                    Você ainda não respondeu pesquisas
-                  </p>
-                  <p>As pesquisas que você responder ficam registradas aqui.</p>
-                </div>
-              </Cartao>
-            ) : (
+                        <Button
+                          type="button"
+                          disabled={abrindo !== null}
+                          onClick={() => void responder(p.id)}
+                        >
+                          {abrindo === p.id ? "Abrindo…" : "Responder agora"}
+                          {abrindo === p.id ? null : (
+                            <IconeAvancar tamanho={16} />
+                          )}
+                        </Button>
+                      </div>
+                    </article>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+          {respondidas.length > 0 ? (
+            <section
+              className="portal-pesquisas__secao"
+              aria-labelledby="pesquisas-respondidas"
+            >
+              <h2
+                id="pesquisas-respondidas"
+                className="portal-pesquisas__secao-titulo"
+              >
+                Respondidas
+                <span className="portal-pesquisas__contador">
+                  {respondidas.length}
+                </span>
+              </h2>
               <Cartao>
                 <ul className="portal-lista">
                   {respondidas.map((p) => (
                     <li key={p.id} className="portal-lista__item">
-                      <span className="portal-icone-quadro">
+                      <span className="portal-icone-quadro" aria-hidden="true">
                         <IconePesquisas tamanho={20} />
                       </span>
                       <div className="portal-lista__texto">
@@ -295,8 +299,8 @@ export function PesquisasPortal() {
                   ))}
                 </ul>
               </Cartao>
-            )}
-          </div>
+            </section>
+          ) : null}
         </>
       )}
     </>

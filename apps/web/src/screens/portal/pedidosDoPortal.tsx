@@ -23,13 +23,20 @@ import { diaCivilDeHoje, formatarDiaCivil } from "../../format/data";
 import {
   dataDigitadaParaIso,
   diaNoFuturo,
-  mascararDataDigitada,
   NASCIMENTO_NO_FUTURO,
 } from "../../format/dataDigitada";
 import { mascararTelefone, somenteDigitos } from "../../format/mascaras";
 import { plural } from "../../format/plural";
-import { IconeBanco, IconeFormacao, IconeMais } from "../../ui/icones";
-import { Cartao } from "./componentesDoPortal";
+import {
+  IconeBanco,
+  IconeFamilia,
+  IconeFormacao,
+  IconeMais,
+  IconeTelefone,
+  IconeVisto,
+} from "../../ui/icones";
+import { CampoDeData } from "./CampoDeData";
+import { Cartao, VazioDoPortal } from "./componentesDoPortal";
 import { iniciais } from "./contextoDoPortal";
 import { formatarCpf, ROTULO_DO_PARENTESCO } from "./textosDoPortal";
 
@@ -291,20 +298,91 @@ export function PedidosDoTipo({
   );
 }
 
-function Vazio({
+/**
+ * P-12 — ilustração própria do vazio: dois cartões inclinados atrás e um
+ * cartão branco na frente com o ícone da aba (só tokens).
+ */
+function IlustracaoDoVazio({ icone }: { readonly icone: ReactNode }) {
+  return (
+    <span className="meus-dados__ilustracao-caixa" aria-hidden="true">
+      <svg
+        className="meus-dados__ilustracao"
+        viewBox="0 0 120 96"
+        width="120"
+        height="96"
+        focusable="false"
+      >
+        <rect
+          x="22"
+          y="20"
+          width="64"
+          height="56"
+          rx="10"
+          transform="rotate(-10 54 48)"
+          className="meus-dados__ilustracao-atras"
+        />
+        <rect
+          x="36"
+          y="18"
+          width="64"
+          height="56"
+          rx="10"
+          transform="rotate(8 68 46)"
+          className="meus-dados__ilustracao-atras meus-dados__ilustracao-atras--2"
+        />
+        <rect
+          x="28"
+          y="22"
+          width="64"
+          height="56"
+          rx="10"
+          className="meus-dados__ilustracao-frente"
+        />
+      </svg>
+      <span className="meus-dados__ilustracao-icone">{icone}</span>
+    </span>
+  );
+}
+
+/** P-12 — título e texto da aba fora do cartão; ação no topo, à direita. */
+function TopoDaAba({
+  id,
   titulo,
   texto,
   acao,
 }: {
+  readonly id: string;
   readonly titulo: string;
   readonly texto: string;
   readonly acao?: ReactNode;
 }) {
   return (
-    <div className="portal-vazio">
-      <p className="portal-vazio__titulo">{titulo}</p>
-      <p>{texto}</p>
+    <div className="meus-dados__aba-topo">
+      <div>
+        <h2 id={id} className="meus-dados__aba-titulo">
+          {titulo}
+        </h2>
+        <p className="meus-dados__aba-texto">{texto}</p>
+      </div>
       {acao}
+    </div>
+  );
+}
+
+/** P-04 — rodapé das gavetas: Cancelar à esquerda, primário à direita. */
+function RodapeDaGaveta({
+  onCancelar,
+  children,
+}: {
+  readonly onCancelar: () => void;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className="meus-dados__rodape-gaveta">
+      <Button type="button" variant="secondary" onClick={onCancelar}>
+        Cancelar
+      </Button>
+      {children}
     </div>
   );
 }
@@ -344,9 +422,10 @@ function Pilulas({
             role="radio"
             aria-checked={valor === o.valor}
             aria-pressed={valor === o.valor}
-            className="portal-pilula"
+            className="portal-pilula meus-dados__pilula"
             onClick={() => onMudar(o.valor)}
           >
+            {valor === o.valor ? <IconeVisto tamanho={14} /> : null}
             {o.rotulo}
           </button>
         ))}
@@ -373,6 +452,7 @@ function Entrada({
   placeholder,
   sufixo,
   maximo,
+  icone,
 }: {
   readonly id: string;
   readonly rotulo: string;
@@ -387,6 +467,8 @@ function Entrada({
   readonly sufixo?: string;
   /** Limite de caracteres do campo (R-149..R-151). */
   readonly maximo?: number;
+  /** Ícone à esquerda dentro do campo (ex.: telefone). */
+  readonly icone?: ReactNode;
 }) {
   return (
     <FormField
@@ -408,6 +490,16 @@ function Entrada({
             onChange={(e) => onMudar(e.target.value)}
           />
         );
+        if (icone) {
+          return (
+            <span className="meus-dados__com-icone">
+              <span className="meus-dados__campo-icone" aria-hidden="true">
+                {icone}
+              </span>
+              {campo}
+            </span>
+          );
+        }
         return sufixo ? (
           <span className="meus-dados__com-sufixo">
             {campo}
@@ -447,70 +539,76 @@ export function AbaDadosBancarios({
     <Button
       type="button"
       variant="secondary"
+      className="meus-dados__botao-neutro"
       onClick={() => {
         setEnviado(false);
         setAberta(true);
       }}
     >
-      <IconeMais tamanho={16} />
+      <span className="meus-dados__mais" aria-hidden="true">
+        <IconeMais tamanho={12} />
+      </span>
       Adicionar conta
     </Button>
   );
   return (
-    <Cartao
-      titulo="Seus dados bancários"
-      rotuloId="meus-dados-bancarios"
-      acao={contas.length > 0 ? acao : undefined}
-    >
-      <p className="meus-dados__nota">
-        A conta principal é a usada para o seu pagamento. Uma conta nova vale
-        depois que o RH aprovar, e você recebe a resposta aqui. Para remover uma
-        conta, fale com o RH.
-      </p>
-      {enviado ? <Enviado /> : null}
-      <PedidosDoTipo
-        tipo="conta_bancaria"
-        pedidos={pedidos}
-        onMudou={onMudou}
-        descrever={(p) =>
-          `${String(p.conteudo.banco ?? "Conta")} · ${ROTULO_DO_TIPO_DE_CONTA[String(p.conteudo.tipo)] ?? ""}`
-        }
+    <section aria-labelledby="meus-dados-bancarios">
+      <TopoDaAba
+        id="meus-dados-bancarios"
+        titulo="Seus dados bancários"
+        texto="A conta principal é a usada para o seu pagamento. Uma conta nova vale depois que o RH aprovar. Para remover uma conta, fale com o RH."
+        {...(contas.length > 0 ? { acao } : {})}
       />
-      {contas.length === 0 ? (
-        <Vazio
-          titulo="Nenhuma conta cadastrada"
-          texto="Cadastre a conta em que você quer receber o salário."
-          acao={acao}
+      <Cartao>
+        {enviado ? <Enviado /> : null}
+        <PedidosDoTipo
+          tipo="conta_bancaria"
+          pedidos={pedidos}
+          onMudou={onMudou}
+          descrever={(p) =>
+            `${String(p.conteudo.banco ?? "Conta")} · ${ROTULO_DO_TIPO_DE_CONTA[String(p.conteudo.tipo)] ?? ""}`
+          }
         />
-      ) : (
-        <ul className="portal-lista">
-          {contas.map((c) => (
-            <li key={c.id} className="portal-lista__item">
-              <span className="portal-icone-quadro" aria-hidden="true">
-                <IconeBanco tamanho={20} />
-              </span>
-              <div className="portal-lista__texto">
-                <p className="portal-lista__titulo">
-                  {c.banco}{" "}
-                  {c.principal ? (
-                    <StatusBadge variant="success">Principal</StatusBadge>
-                  ) : null}
-                </p>
-                <p className="portal-lista__sub">
-                  {[
-                    `Conta ${ROTULO_DO_TIPO_DE_CONTA[c.tipo]?.toLowerCase() ?? c.tipo}`,
-                    `Agência ${c.agencia}`,
-                    `Conta ${c.conta}`,
-                    c.pix ? `PIX ${c.pix}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+        {contas.length === 0 ? (
+          <VazioDoPortal
+            icone={null}
+            ilustracao={
+              <IlustracaoDoVazio icone={<IconeBanco tamanho={24} />} />
+            }
+            titulo="Nenhuma conta cadastrada"
+            texto="Cadastre a conta em que você quer receber o salário."
+            acao={acao}
+          />
+        ) : (
+          <ul className="portal-lista">
+            {contas.map((c) => (
+              <li key={c.id} className="portal-lista__item">
+                <span className="portal-icone-quadro" aria-hidden="true">
+                  <IconeBanco tamanho={20} />
+                </span>
+                <div className="portal-lista__texto">
+                  <p className="portal-lista__titulo">
+                    {c.banco}{" "}
+                    {c.principal ? (
+                      <StatusBadge variant="success">Principal</StatusBadge>
+                    ) : null}
+                  </p>
+                  <p className="portal-lista__sub">
+                    {[
+                      `Conta ${ROTULO_DO_TIPO_DE_CONTA[c.tipo]?.toLowerCase() ?? c.tipo}`,
+                      `Agência ${c.agencia}`,
+                      `Conta ${c.conta}`,
+                      c.pix ? `PIX ${c.pix}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Cartao>
       <GavetaDeConta
         aberta={aberta}
         semContas={contas.length === 0}
@@ -521,7 +619,7 @@ export function AbaDadosBancarios({
           onMudou();
         }}
       />
-    </Cartao>
+    </section>
   );
 }
 
@@ -586,19 +684,21 @@ function GavetaDeConta({
     <Sheet
       aberto={aberta}
       titulo="Adicionar conta"
-      descricao="A conta vale depois que o RH aprovar. Você acompanha o pedido aqui."
+      subtitulo="A conta vale depois que o RH aprovar."
+      icone={
+        <span className="meus-dados__gaveta-icone">
+          <IconeBanco tamanho={20} />
+        </span>
+      }
       onFechar={onFechar}
       bloqueado={enviando}
       alterado={alterado}
       rodape={
-        <>
-          <Button type="button" variant="secondary" onClick={onFechar}>
-            Cancelar
-          </Button>
+        <RodapeDaGaveta onCancelar={onFechar}>
           <Button type="submit" form={`${id}-form`} disabled={enviando}>
             {enviando ? "Enviando…" : "Adicionar conta"}
           </Button>
-        </>
+        </RodapeDaGaveta>
       }
     >
       <form
@@ -614,7 +714,7 @@ function GavetaDeConta({
           valor={v.banco}
           onMudar={(x) => mudar("banco", x)}
           erro={erros.banco}
-          placeholder="Ex.: nome ou código do banco"
+          placeholder="Ex.: nome do banco"
           maximo={80}
         />
         <Pilulas
@@ -627,28 +727,30 @@ function GavetaDeConta({
           erro={erros.tipo}
           idErro={`${id}-tipo-erro`}
         />
-        <Entrada
-          id={`${id}-agencia`}
-          rotulo="Agência"
-          obrigatorio
-          modo="numeric"
-          valor={v.agencia}
-          onMudar={(x) => mudar("agencia", x)}
-          erro={erros.agencia}
-          placeholder="0000"
-          maximo={8}
-        />
-        <Entrada
-          id={`${id}-conta`}
-          rotulo="Conta com dígito"
-          obrigatorio
-          modo="numeric"
-          maximo={22}
-          valor={v.conta}
-          onMudar={(x) => mudar("conta", x)}
-          erro={erros.conta}
-          placeholder="00000-0"
-        />
+        <div className="meus-dados__duas">
+          <Entrada
+            id={`${id}-agencia`}
+            rotulo="Agência"
+            obrigatorio
+            modo="numeric"
+            valor={v.agencia}
+            onMudar={(x) => mudar("agencia", x)}
+            erro={erros.agencia}
+            placeholder="0000"
+            maximo={8}
+          />
+          <Entrada
+            id={`${id}-conta`}
+            rotulo="Conta com dígito"
+            obrigatorio
+            modo="numeric"
+            maximo={22}
+            valor={v.conta}
+            onMudar={(x) => mudar("conta", x)}
+            erro={erros.conta}
+            placeholder="00000-0"
+          />
+        </div>
         <Entrada
           id={`${id}-pix`}
           rotulo="Chave PIX (opcional)"
@@ -658,16 +760,21 @@ function GavetaDeConta({
           placeholder="CPF, e-mail, telefone ou chave aleatória"
           maximo={140}
         />
-        <label className="meus-dados__marcar">
-          <input
-            type="checkbox"
-            checked={principal}
-            onChange={(e) => setPrincipal(e.target.checked)}
-          />
-          {semContas
-            ? "Esta é a sua conta principal (a do salário)"
-            : "Usar como conta principal (a do salário)"}
-        </label>
+        {semContas ? (
+          // A 1ª conta é sempre a principal: só a nota.
+          <p className="meus-dados__nota">
+            Esta é a sua conta principal, usada para o pagamento.
+          </p>
+        ) : (
+          <label className="meus-dados__marcar">
+            <input
+              type="checkbox"
+              checked={principal}
+              onChange={(e) => setPrincipal(e.target.checked)}
+            />
+            Usar como conta principal, usada para o pagamento
+          </label>
+        )}
         {falha ? (
           <p className="meus-dados__erro" role="alert">
             {falha}
@@ -694,10 +801,10 @@ export function AbaDadosAcademicos({
   const [aberto, setAberto] = useState(formInicial);
   const [enviado, setEnviado] = useState(false);
   const formacoes = dados.formacoes;
+  // P-16 — o primário fica sempre no topo, à direita do título.
   const acao = aberto ? undefined : (
     <Button
       type="button"
-      variant="secondary"
       onClick={() => {
         setEnviado(false);
         setAberto(true);
@@ -708,69 +815,69 @@ export function AbaDadosAcademicos({
     </Button>
   );
   return (
-    <Cartao
-      titulo="Sua formação"
-      rotuloId="meus-dados-academicos"
-      acao={formacoes.length > 0 ? acao : undefined}
-    >
-      <p className="meus-dados__nota">
-        Graduação, pós e cursos complementares. O que você cadastrar aqui
-        aparece para o RH da empresa depois da aprovação.
-      </p>
-      {enviado ? <Enviado /> : null}
-      {aberto ? (
-        <FormularioDeFormacao
-          onDescartar={() => setAberto(false)}
-          onEnviado={() => {
-            setAberto(false);
-            setEnviado(true);
-            onMudou();
-          }}
-        />
-      ) : null}
-      <PedidosDoTipo
-        tipo="formacao"
-        pedidos={pedidos}
-        onMudou={onMudou}
-        descrever={(p) =>
-          `${rotuloDaFormacao(String(p.conteudo.tipo))} · ${String(p.conteudo.curso ?? "")}`
-        }
+    <section aria-labelledby="meus-dados-academicos">
+      <TopoDaAba
+        id="meus-dados-academicos"
+        titulo="Sua formação"
+        texto="Graduação, pós e cursos complementares. O que você cadastrar aqui aparece para o RH da empresa depois da aprovação."
+        {...(acao ? { acao } : {})}
       />
-      {formacoes.length === 0 && !aberto ? (
-        <Vazio
-          titulo="Nenhuma formação cadastrada"
-          texto="Adicione sua graduação, pós ou cursos complementares e anexe os certificados. O RH da empresa vê o que você cadastrar."
-          acao={acao}
+      <Cartao>
+        {enviado ? <Enviado /> : null}
+        {aberto ? (
+          <FormularioDeFormacao
+            onDescartar={() => setAberto(false)}
+            onEnviado={() => {
+              setAberto(false);
+              setEnviado(true);
+              onMudou();
+            }}
+          />
+        ) : null}
+        <PedidosDoTipo
+          tipo="formacao"
+          pedidos={pedidos}
+          onMudou={onMudou}
+          descrever={(p) =>
+            `${rotuloDaFormacao(String(p.conteudo.tipo))} · ${String(p.conteudo.curso ?? "")}`
+          }
         />
-      ) : (
-        <ul className="portal-lista">
-          {formacoes.map((f) => (
-            <li key={f.id} className="portal-lista__item">
-              <span className="portal-icone-quadro" aria-hidden="true">
-                <IconeFormacao tamanho={20} />
-              </span>
-              <div className="portal-lista__texto">
-                <p className="portal-lista__titulo">{f.curso}</p>
-                <p className="portal-lista__sub">
-                  {[
-                    rotuloDaFormacao(f.tipo),
-                    f.instituicao,
-                    f.cargaHoraria
-                      ? plural(f.cargaHoraria, "hora", "horas")
-                      : null,
-                    f.conclusao
-                      ? `concluída em ${formatarDiaCivil(f.conclusao)}`
-                      : "cursando",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Cartao>
+        {formacoes.length === 0 && !aberto ? (
+          <VazioDoPortal
+            icone={<IconeFormacao tamanho={24} />}
+            titulo="Nenhuma formação cadastrada"
+            texto="Adicione sua graduação, pós ou cursos complementares e anexe os certificados. O RH da empresa vê o que você cadastrar."
+          />
+        ) : (
+          <ul className="portal-lista">
+            {formacoes.map((f) => (
+              <li key={f.id} className="portal-lista__item">
+                <span className="portal-icone-quadro" aria-hidden="true">
+                  <IconeFormacao tamanho={20} />
+                </span>
+                <div className="portal-lista__texto">
+                  <p className="portal-lista__titulo">{f.curso}</p>
+                  <p className="portal-lista__sub">
+                    {[
+                      rotuloDaFormacao(f.tipo),
+                      f.instituicao,
+                      f.cargaHoraria
+                        ? plural(f.cargaHoraria, "hora", "horas")
+                        : null,
+                      f.conclusao
+                        ? `concluída em ${formatarDiaCivil(f.conclusao)}`
+                        : "cursando",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Cartao>
+    </section>
   );
 }
 
@@ -856,7 +963,10 @@ function FormularioDeFormacao({
       noValidate
     >
       <div className="meus-dados__form-topo">
-        <div>
+        <span className="meus-dados__form-icone" aria-hidden="true">
+          <IconeFormacao tamanho={20} />
+        </span>
+        <div className="meus-dados__form-cabeca">
           <h3 id={`${id}-titulo`} className="meus-dados__form-titulo">
             Nova formação
           </h3>
@@ -896,7 +1006,7 @@ function FormularioDeFormacao({
         valor={v.instituicao}
         onMudar={(x) => mudar("instituicao", x)}
         erro={erros.instituicao}
-        placeholder="Ex.: nome da universidade ou escola"
+        placeholder="Ex.: nome da instituição"
         maximo={150}
       />
       <Entrada
@@ -920,24 +1030,20 @@ function FormularioDeFormacao({
         erro={erros.cargaHoraria}
       />
       <div className="meus-dados__duas">
-        <Entrada
+        <CampoDeData
           id={`${id}-inicio`}
           rotulo="Início"
-          modo="numeric"
-          placeholder="dd/mm/aaaa"
           valor={v.inicio}
-          onMudar={(x) => mudar("inicio", mascararDataDigitada(x))}
-          erro={erros.inicio}
+          onMudar={(x) => mudar("inicio", x)}
+          {...(erros.inicio ? { erro: erros.inicio } : {})}
         />
-        <Entrada
+        <CampoDeData
           id={`${id}-conclusao`}
           rotulo="Conclusão"
-          modo="numeric"
-          placeholder="dd/mm/aaaa"
           ajuda="Conclusão vazia se ainda estiver cursando."
           valor={v.conclusao}
-          onMudar={(x) => mudar("conclusao", mascararDataDigitada(x))}
-          erro={erros.conclusao}
+          onMudar={(x) => mudar("conclusao", x)}
+          {...(erros.conclusao ? { erro: erros.conclusao } : {})}
         />
       </div>
       <FormField
@@ -990,63 +1096,70 @@ export function AbaDependentes({
     <Button
       type="button"
       variant="secondary"
+      className="meus-dados__botao-neutro"
       onClick={() => {
         setEnviado(false);
         setAberta(true);
       }}
     >
-      <IconeMais tamanho={16} />
+      <span className="meus-dados__mais" aria-hidden="true">
+        <IconeMais tamanho={12} />
+      </span>
       Adicionar dependente
     </Button>
   );
   return (
-    <Cartao
-      titulo="Seus dependentes"
-      rotuloId="meus-dados-dependentes"
-      acao={deps.length > 0 ? acao : undefined}
-    >
-      <p className="meus-dados__nota">
-        Usados pelo RH em benefícios como plano de saúde. Um dependente novo
-        entra depois que o RH aprovar. Para remover alguém, fale com o RH.
-      </p>
-      {enviado ? <Enviado /> : null}
-      <PedidosDoTipo
-        tipo="dependente"
-        pedidos={pedidos}
-        onMudou={onMudou}
-        descrever={(p) => String(p.conteudo.nome ?? "Dependente")}
+    <section aria-labelledby="meus-dados-dependentes">
+      <TopoDaAba
+        id="meus-dados-dependentes"
+        titulo="Seus dependentes"
+        texto="Usados pelo RH em benefícios como plano de saúde. Um dependente novo entra depois que o RH aprovar. Para remover alguém, fale com o RH."
+        {...(deps.length > 0 ? { acao } : {})}
       />
-      {deps.length === 0 ? (
-        <Vazio
-          titulo="Nenhum dependente cadastrado"
-          texto="Adicione filhos ou cônjuge para o RH incluir nos seus benefícios."
-          acao={acao}
+      <Cartao>
+        {enviado ? <Enviado /> : null}
+        <PedidosDoTipo
+          tipo="dependente"
+          pedidos={pedidos}
+          onMudou={onMudou}
+          descrever={(p) => String(p.conteudo.nome ?? "Dependente")}
         />
-      ) : (
-        <ul className="portal-lista">
-          {deps.map((dep) => (
-            <li key={dep.id} className="portal-lista__item">
-              <span className="portal-avatar" aria-hidden="true">
-                {iniciais(dep.nome)}
-              </span>
-              <div className="portal-lista__texto">
-                <p className="portal-lista__titulo">{dep.nome}</p>
-                <p className="portal-lista__sub">
-                  {[
-                    ROTULO_DO_PARENTESCO[dep.parentesco] ?? dep.parentesco,
-                    dep.dataNascimento
-                      ? `nascimento em ${formatarDiaCivil(dep.dataNascimento)}`
-                      : null,
-                    dep.cpf ? `CPF ${formatarCpf(dep.cpf)}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+        {deps.length === 0 ? (
+          <VazioDoPortal
+            icone={null}
+            ilustracao={
+              <IlustracaoDoVazio icone={<IconeFamilia tamanho={24} />} />
+            }
+            titulo="Nenhum dependente cadastrado"
+            texto="Adicione filhos ou cônjuge para o RH incluir nos seus benefícios."
+            acao={acao}
+          />
+        ) : (
+          <ul className="portal-lista">
+            {deps.map((dep) => (
+              <li key={dep.id} className="portal-lista__item">
+                <span className="portal-avatar" aria-hidden="true">
+                  {iniciais(dep.nome)}
+                </span>
+                <div className="portal-lista__texto">
+                  <p className="portal-lista__titulo">{dep.nome}</p>
+                  <p className="portal-lista__sub">
+                    {[
+                      ROTULO_DO_PARENTESCO[dep.parentesco] ?? dep.parentesco,
+                      dep.dataNascimento
+                        ? `nascimento em ${formatarDiaCivil(dep.dataNascimento)}`
+                        : null,
+                      dep.cpf ? `CPF ${formatarCpf(dep.cpf)}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Cartao>
       <GavetaDeDependente
         aberta={aberta}
         onFechar={() => setAberta(false)}
@@ -1056,7 +1169,7 @@ export function AbaDependentes({
           onMudou();
         }}
       />
-    </Cartao>
+    </section>
   );
 }
 
@@ -1123,19 +1236,21 @@ function GavetaDeDependente({
     <Sheet
       aberto={aberta}
       titulo="Adicionar dependente"
-      descricao="Informe os dados do seu dependente. O RH confere, aprova e decide em quais benefícios incluir."
+      subtitulo="O RH confere e aprova o pedido."
+      icone={
+        <span className="meus-dados__gaveta-icone">
+          <IconeFamilia tamanho={20} />
+        </span>
+      }
       onFechar={onFechar}
       bloqueado={enviando}
       alterado={alterado}
       rodape={
-        <>
-          <Button type="button" variant="secondary" onClick={onFechar}>
-            Cancelar
-          </Button>
+        <RodapeDaGaveta onCancelar={onFechar}>
           <Button type="submit" form={`${id}-form`} disabled={enviando}>
             {enviando ? "Enviando…" : "Adicionar dependente"}
           </Button>
-        </>
+        </RodapeDaGaveta>
       }
     >
       <form
@@ -1161,27 +1276,33 @@ function GavetaDeDependente({
           erro={erros.parentesco}
           idErro={`${id}-parentesco-erro`}
         />
-        <Entrada
-          id={`${id}-nascimento`}
-          rotulo="Data de nascimento"
-          obrigatorio
-          modo="numeric"
-          placeholder="dd/mm/aaaa"
-          valor={v.nascimento}
-          onMudar={(x) => mudar("nascimento", mascararDataDigitada(x))}
-          erro={erros.dataNascimento}
-        />
-        <Entrada
-          id={`${id}-cpf`}
-          rotulo="CPF (opcional)"
-          modo="numeric"
-          placeholder="000.000.000-00"
-          valor={v.cpf}
-          onMudar={(x) => mudar("cpf", mascararCpf(x))}
-          erro={erros.cpf}
-        />
-        <fieldset className="meus-dados__grupo">
-          <legend>Contato</legend>
+        {/* P-13 — nascimento e CPF lado a lado; a data no campo próprio. */}
+        <div className="meus-dados__duas">
+          <CampoDeData
+            id={`${id}-nascimento`}
+            rotulo="Data de nascimento"
+            obrigatorio
+            valor={v.nascimento}
+            onMudar={(x) => mudar("nascimento", x)}
+            {...(erros.dataNascimento ? { erro: erros.dataNascimento } : {})}
+          />
+          <Entrada
+            id={`${id}-cpf`}
+            rotulo="CPF (opcional)"
+            modo="numeric"
+            placeholder="000.000.000-00"
+            valor={v.cpf}
+            onMudar={(x) => mudar("cpf", mascararCpf(x))}
+            erro={erros.cpf}
+          />
+        </div>
+        <section
+          className="meus-dados__grupo"
+          aria-labelledby={`${id}-contato`}
+        >
+          <h3 id={`${id}-contato`} className="meus-dados__grupo-titulo">
+            Contato
+          </h3>
           <p className="meus-dados__nota">
             Opcional. Útil para dependentes adultos.
           </p>
@@ -1190,6 +1311,7 @@ function GavetaDeDependente({
             rotulo="Telefone"
             tipo="tel"
             modo="tel"
+            icone={<IconeTelefone tamanho={16} />}
             placeholder="(00) 00000-0000"
             valor={v.telefone}
             onMudar={(x) => mudar("telefone", mascararTelefone(x))}
@@ -1205,7 +1327,7 @@ function GavetaDeDependente({
             onMudar={(x) => mudar("email", x)}
             erro={erros.email}
           />
-        </fieldset>
+        </section>
         {falha ? (
           <p className="meus-dados__erro" role="alert">
             {falha}

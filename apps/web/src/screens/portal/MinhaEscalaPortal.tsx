@@ -31,8 +31,10 @@ import {
   Cartao,
   FalhaAoCarregar,
   useCarga,
+  VazioDoPortal,
 } from "./componentesDoPortal";
 import { somarMes } from "./CalendarioPortal";
+import { codigoLegivel, rotuloDoModeloDeEscala } from "./textosDoPortal";
 import { PedidosDeTroca } from "./TrocaDeEscala";
 import "./MinhaEscalaPortal.css";
 
@@ -182,31 +184,39 @@ function Escala() {
 }
 
 function ConteudoDaEscala({ escala }: { readonly escala: EscalaDoPortal }) {
+  // P-01 — o nome legível do modelo, nunca o código do banco.
   const padrao = escala.padrao
-    ? [escala.padrao.modelo, escala.padrao.turno].filter(Boolean).join(" · ")
+    ? [rotuloDoModeloDeEscala(escala.padrao.modelo), escala.padrao.turno]
+        .filter(Boolean)
+        .join(" · ")
     : null;
   return (
     <>
-      {padrao ? (
+      {padrao && escala.dias.length > 0 ? (
         <p className="portal-escala__padrao">
           <IconeRelogio tamanho={18} />
           <span>
-            Padrão atual: <strong>{padrao}</strong>
+            Seu padrão hoje é <strong>{padrao}</strong>.
           </span>
         </p>
       ) : null}
       {escala.dias.length === 0 ? (
         <Cartao>
-          <div className="portal-vazio">
-            <IconeCalendario tamanho={32} />
-            <p className="portal-vazio__titulo">
-              Sua escala ainda não foi publicada
-            </p>
-            <p>
-              Assim que o RH publicar, ela aparece aqui e você recebe um aviso
-              por e-mail.
-            </p>
-          </div>
+          <VazioDoPortal
+            icone={<IconeCalendario tamanho={22} />}
+            titulo="Sua escala ainda não foi publicada"
+            texto={
+              <>
+                Assim que o RH publicar, ela aparece aqui e você recebe um aviso
+                por e-mail.
+                {padrao ? (
+                  <span className="portal-escala__padrao-vazio">
+                    {`Seu padrão hoje é ${padrao}.`}
+                  </span>
+                ) : null}
+              </>
+            }
+          />
         </Cartao>
       ) : (
         <Cartao>
@@ -221,7 +231,7 @@ function ConteudoDaEscala({ escala }: { readonly escala: EscalaDoPortal }) {
                     </p>
                     <p className="portal-lista__sub">
                       {[
-                        ROTULO_DO_DIA[d.tipo] ?? d.tipo,
+                        ROTULO_DO_DIA[d.tipo] ?? codigoLegivel(d.tipo),
                         d.turno,
                         horarios,
                         d.intervaloMinutos > 0
@@ -308,7 +318,7 @@ function Ponto() {
                     {d.marcacoes.map((m, i) => (
                       <li key={i}>
                         <span className="portal-escala__hora">{m.hora}</span>{" "}
-                        {ROTULO_DA_MARCACAO[m.tipo] ?? m.tipo}
+                        {ROTULO_DA_MARCACAO[m.tipo] ?? codigoLegivel(m.tipo)}
                       </li>
                     ))}
                   </ul>

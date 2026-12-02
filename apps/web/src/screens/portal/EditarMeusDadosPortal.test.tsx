@@ -154,12 +154,10 @@ describe("EditarMeusDadosPortal", () => {
         .getAllByRole("button")
         .map((b) => b.textContent),
     ).toEqual([
-      "Foto",
-      "Contato",
       "Dados pessoais",
       "Endereço",
       "Contato de emergência",
-      "Formação acadêmica",
+      "Formação",
     ]);
     fireEvent.change(screen.getByLabelText("Bairro"), {
       target: { value: "Sé" },
@@ -168,7 +166,7 @@ describe("EditarMeusDadosPortal", () => {
       within(nav).getByRole("button", { name: /Endereço/ }),
     ).toHaveTextContent("(alterada)");
     expect(
-      within(nav).getByRole("button", { name: /^Contato$/ }),
+      within(nav).getByRole("button", { name: /Dados pessoais/ }),
     ).not.toHaveTextContent("(alterada)");
   });
 
@@ -191,17 +189,17 @@ describe("EditarMeusDadosPortal", () => {
   it("ajudas: da seção e dos campos de contato", async () => {
     montar();
     expect(
-      await screen.findByText("Por onde a empresa entra em contato com você."),
+      await screen.findByText("Como a empresa fala com você fora do trabalho."),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(
-        "A pessoa que a empresa deve chamar se algo acontecer com você.",
-      ),
+      screen.getByText("Quem avisar se algo acontecer com você no trabalho."),
     ).toBeInTheDocument();
     expect(screen.getByLabelText("E-mail pessoal")).toHaveAccessibleDescription(
-      "Um e-mail seu, não o da empresa.",
+      "Diferente do e-mail da empresa.",
     );
-    expect(screen.getAllByText("Informe com o DDD.")).toHaveLength(2);
+    expect(
+      screen.getByLabelText("Telefone pessoal"),
+    ).toHaveAccessibleDescription("Com DDD.");
   });
 
   it("CEP completo preenche o endereço; CEP inexistente avisa", async () => {
@@ -221,9 +219,7 @@ describe("EditarMeusDadosPortal", () => {
       expect(screen.getByLabelText("Cidade")).toHaveValue("Rio de Janeiro"),
     );
     expect(consultarCep).toHaveBeenCalledWith("20040002");
-    expect(screen.getByLabelText("Logradouro")).toHaveValue(
-      "Rua Sintética Nova",
-    );
+    expect(screen.getByLabelText("Rua")).toHaveValue("Rua Sintética Nova");
     expect(
       screen.getByText(/Endereço preenchido pelo CEP/),
     ).toBeInTheDocument();
@@ -271,7 +267,7 @@ describe("EditarMeusDadosPortal", () => {
     enviarFotoPropria.mockResolvedValue({} as never);
     montar();
     expect(
-      await screen.findByText(/A foto muda na hora, sem passar pelo RH/),
+      await screen.findByText(/muda na hora, sem passar pelo RH/),
     ).toBeInTheDocument();
     const arquivo = new File(["png"], "eu.png", { type: "image/png" });
     const entrada =
@@ -296,6 +292,75 @@ describe("EditarMeusDadosPortal", () => {
       aba: "formacao",
       abrirFormacao: true,
     });
+  });
+});
+
+describe("Editar meus dados — pente fino (P-17..P-19)", () => {
+  beforeEach(() => {
+    obterDados.mockResolvedValue(DADOS_SINTETICOS);
+    obterUsuarioAtual.mockResolvedValue({
+      fotoVersao: null,
+      perfilAtualizadoEm: null,
+    } as never);
+  });
+
+  it("4 seções planas, sem cartão; a seção pedida antiga (contato) vai a Dados pessoais", async () => {
+    pedirSecaoDaEdicao("contato");
+    montar();
+    const titulo = await screen.findByRole("heading", {
+      level: 2,
+      name: "Dados pessoais",
+    });
+    await vi.waitFor(() => expect(titulo).toHaveFocus());
+    const secoes = document.querySelectorAll("section.editar-dados__secao");
+    expect(secoes).toHaveLength(4);
+    for (const s of secoes) expect(s).not.toHaveClass("portal-cartao");
+    // Foto, e-mail, telefone, gênero e estado civil na mesma seção.
+    expect(titulo.closest("section")).toHaveTextContent("Trocar foto");
+    expect(titulo.closest("section")).toHaveTextContent(
+      "Gênero e estado civil",
+    );
+  });
+
+  it("pares na mesma linha, CEP com placeholder e ícones nos campos", async () => {
+    montar();
+    await screen.findByLabelText("CEP");
+    for (const par of [
+      "Gênero e estado civil",
+      "Rua e número",
+      "Complemento e bairro",
+      "Cidade e estado",
+    ]) {
+      const linha = screen.getByText(par).closest(".editar-dados__linha")!;
+      expect(linha.querySelectorAll(".evolli-field")).toHaveLength(2);
+    }
+    expect(screen.getByLabelText("CEP")).toHaveAttribute(
+      "placeholder",
+      "00000-000",
+    );
+    expect(screen.getByLabelText("Complemento")).toHaveAttribute(
+      "placeholder",
+      "Apto, bloco…",
+    );
+    for (const rotulo of ["E-mail pessoal", "Telefone pessoal", "Telefone"]) {
+      expect(
+        screen
+          .getByLabelText(rotulo)
+          .closest(".editar-dados__com-icone")
+          ?.querySelector("svg"),
+      ).toBeTruthy();
+    }
+    expect(
+      screen.getByText(/Aparece no seu perfil do Portal/),
+    ).toBeInTheDocument();
+  });
+
+  it("rodapé fixo na largura da área de conteúdo", async () => {
+    montar();
+    await screen.findByLabelText("CEP");
+    const rodape = screen.getByText("Nenhuma alteração").closest("div")!;
+    expect(rodape).toHaveClass("editar-dados__rodape");
+    expect(rodape.parentElement).toHaveClass("editar-dados");
   });
 });
 
@@ -359,10 +424,9 @@ describe("Editar meus dados — conferência visual (T224)", () => {
       const nav = await screen.findByRole("navigation", {
         name: "Seções da edição",
       });
-      expect(within(nav).getByRole("button", { name: /Foto/ })).toHaveAttribute(
-        "aria-current",
-        "true",
-      );
+      expect(
+        within(nav).getByRole("button", { name: /Dados pessoais/ }),
+      ).toHaveAttribute("aria-current", "true");
       const endereco = observados.find(
         (el) => el.getAttribute("aria-labelledby") === "editar-dados-endereco",
       )!;
@@ -384,7 +448,7 @@ describe("Editar meus dados — conferência visual (T224)", () => {
         within(nav).getByRole("button", { name: /Endereço/ }),
       ).toHaveAttribute("aria-current", "true");
       expect(
-        within(nav).getByRole("button", { name: /Foto/ }),
+        within(nav).getByRole("button", { name: /Dados pessoais/ }),
       ).not.toHaveAttribute("aria-current");
     } finally {
       Object.defineProperty(window, "scrollY", {

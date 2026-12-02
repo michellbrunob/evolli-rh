@@ -69,6 +69,13 @@
   min-width: 0;
 }
 
+/* P-31 — cartão cinza, sem borda (lateral e "Para você" do Início). Um tom
+   acima do fundo da página, para não sumir nele. */
+.portal-cartao--suave {
+  border: 0;
+  background: color-mix(in srgb, var(--color-ink) 4%, var(--surface-neutral));
+}
+
 .portal-cartao + .portal-cartao {
   margin-top: var(--space-lg);
 }
@@ -255,7 +262,30 @@
 .portal-vazio__titulo {
   margin: 0;
   color: var(--color-ink);
+  font-size: var(--text-lead);
   font-weight: var(--weight-strong);
+}
+
+/* P-33 — ícone do vazio sempre em quadro claro (ou círculo com halo). */
+.portal-vazio__icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.portal-vazio__icone--halo {
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 var(--space-xs)
+    color-mix(in srgb, var(--estado-selecao-superficie) 55%, transparent);
+}
+
+.portal-vazio__acao {
+  margin-top: var(--space-xs);
 }
 
 .portal-vazio p {
