@@ -870,6 +870,19 @@ enum AuditAction {
   portal_pedido_recusado           @map("portal.pedido.recusado")
   portal_pedido_cancelado          @map("portal.pedido.cancelado")
   portal_ativacao_contestada       @map("portal.ativacao.contestada")
+  // T225 — Mural do Portal. O `resourceId` é o id da PUBLICAÇÃO, do
+  // COMENTÁRIO (moderação) ou da EMPRESA (imagem fixada) — nunca texto, nome
+  // de arquivo ou e-mail.
+  portal_mural_publicada           @map("portal.mural.publicada")
+  portal_mural_editada             @map("portal.mural.editada")
+  portal_mural_fixada              @map("portal.mural.fixada")
+  portal_mural_desafixada          @map("portal.mural.desafixada")
+  portal_mural_enquete_encerrada   @map("portal.mural.enquete_encerrada")
+  portal_mural_enquete_reaberta    @map("portal.mural.enquete_reaberta")
+  portal_mural_excluida            @map("portal.mural.excluida")
+  portal_mural_comentario_moderado @map("portal.mural.comentario_moderado")
+  portal_mural_imagem_alterada     @map("portal.mural.imagem_alterada")
+  portal_mural_imagem_removida     @map("portal.mural.imagem_removida")
 }
 
 enum AuditResult {
@@ -1081,6 +1094,11 @@ model Empresa {
 
   @@index([status])
   @@map("empresa")
+
+  // T225 — Mural do Portal.
+  muralPublicacoes  MuralPublicacao[]
+  muralAnexos       MuralAnexo[]
+  muralImagemFixada MuralImagemFixada?
 }
 
 model UnidadeOrganizacional {
@@ -4921,4 +4939,206 @@ model FormacaoColaborador {
 
   @@index([colaboradorId, empresaId])
   @@map("formacao_colaborador")
+}
+
+/// T225 — Mural do Portal: tipo da publicação (D2).
+enum TipoPublicacaoMural {
+  comunicado
+  evento
+  enquete
+}
+
+/// T225 — o tipo do anexo único (D3): foto, vídeo ou PDF.
+enum TipoAnexoMural {
+  imagem
+  video
+  pdf
+}
+
+/// T225 — formato do evento (R-06).
+enum FormatoEventoMural {
+  local
+  online
+}
+
+/// T225 — resposta de presença (R-10).
+enum PresencaMural {
+  vou
+  talvez
+  nao_vou
+}
+
+/// T225 — publicação do mural, sempre em nome da empresa (D1). Excluir é
+/// lógico na linha (`excluidaEm`); curtidas, comentários, respostas, votos e
+/// visualizações saem junto e o arquivo é apagado do armazenamento.
+/// As contas (`criado_por_id`, `usuario_id`) ficam sem chave estrangeira: o
+/// mural não segura a exclusão de uma conta.
+model MuralPublicacao {
+  id                 String              @id @default(uuid())
+  empresaId          String              @map("empresa_id")
+  tipo               TipoPublicacaoMural
+  titulo             String?             @db.VarChar(200)
+  texto              String?             @db.VarChar(5000)
+  importante         Boolean             @default(false)
+  fixadaEm           DateTime?           @map("fixada_em")
+  anexoId            String?             @unique @map("anexo_id")
+  // Evento (R-06): início e término no fuso de São Paulo, gravados em UTC.
+  eventoInicio       DateTime?           @map("evento_inicio")
+  eventoFim          DateTime?           @map("evento_fim")
+  eventoFormato      FormatoEventoMural? @map("evento_formato")
+  eventoLocal        String?             @map("evento_local") @db.VarChar(120)
+  // Enquete (R-07).
+  enqueteMultipla    Boolean             @default(false) @map("enquete_multipla")
+  enqueteAnonima     Boolean             @default(true) @map("enquete_anonima")
+  enqueteEncerraEm   DateTime?           @map("enquete_encerra_em")
+  enqueteEncerradaEm DateTime?           @map("enquete_encerrada_em")
+  criadoPorId        String              @map("criado_por_id")
+  criadoEm           DateTime            @default(now()) @map("criado_em")
+  editadoEm          DateTime?           @map("editado_em")
+  excluidaEm         DateTime?           @map("excluida_em")
+  excluidaPorId      String?             @map("excluida_por_id")
+
+  empresa       Empresa             @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  anexo         MuralAnexo?         @relation(fields: [anexoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  opcoes        MuralOpcao[]
+  votos         MuralVoto[]
+  presencas     MuralPresenca[]
+  curtidas      MuralCurtida[]
+  visualizacoes MuralVisualizacao[]
+  comentarios   MuralComentario[]
+
+  @@index([empresaId, excluidaEm, criadoEm])
+  @@index([empresaId, tipo, eventoInicio])
+  @@map("mural_publicacao")
+}
+
+/// T225 — o arquivo enviado pelo compositor (R-04), conferido pelo conteúdo
+/// e aprovado pelo antivírus ANTES de gravar. Só ids na chave do objeto.
+model MuralAnexo {
+  id           String         @id @default(uuid())
+  empresaId    String         @map("empresa_id")
+  tipo         TipoAnexoMural
+  formato      String         @db.VarChar(10)
+  nome         String         @db.VarChar(120)
+  chave        String         @db.VarChar(300)
+  tamanhoBytes Int            @map("tamanho_bytes")
+  hashSha256   String         @map("hash_sha256") @db.VarChar(64)
+  enviadoPorId String         @map("enviado_por_id")
+  criadoEm     DateTime       @default(now()) @map("criado_em")
+  removidoEm   DateTime?      @map("removido_em")
+
+  empresa    Empresa          @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  publicacao MuralPublicacao?
+
+  @@index([empresaId])
+  @@map("mural_anexo")
+}
+
+/// T225 — opção da enquete (2 a 7, R-07).
+model MuralOpcao {
+  id           String @id @default(uuid())
+  publicacaoId String @map("publicacao_id")
+  ordem        Int
+  texto        String @db.VarChar(80)
+
+  publicacao MuralPublicacao @relation(fields: [publicacaoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  votos      MuralVoto[]
+
+  @@unique([publicacaoId, ordem])
+  @@map("mural_opcao")
+}
+
+/// T225 — voto do colaborador (R-11): um por opção e conta.
+model MuralVoto {
+  id           String   @id @default(uuid())
+  publicacaoId String   @map("publicacao_id")
+  opcaoId      String   @map("opcao_id")
+  usuarioId    String   @map("usuario_id")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  publicacao MuralPublicacao @relation(fields: [publicacaoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  opcao      MuralOpcao      @relation(fields: [opcaoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([opcaoId, usuarioId])
+  @@index([publicacaoId, usuarioId])
+  @@map("mural_voto")
+}
+
+/// T225 — resposta de presença no evento (R-10).
+model MuralPresenca {
+  publicacaoId String        @map("publicacao_id")
+  usuarioId    String        @map("usuario_id")
+  resposta     PresencaMural
+  respondidoEm DateTime      @default(now()) @map("respondido_em")
+
+  publicacao MuralPublicacao @relation(fields: [publicacaoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([publicacaoId, usuarioId])
+  @@map("mural_presenca")
+}
+
+/// T225 — curtida (R-14).
+model MuralCurtida {
+  publicacaoId String   @map("publicacao_id")
+  usuarioId    String   @map("usuario_id")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  publicacao MuralPublicacao @relation(fields: [publicacaoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([publicacaoId, usuarioId])
+  @@map("mural_curtida")
+}
+
+/// T225 — visualização, uma por conta (R-16).
+model MuralVisualizacao {
+  publicacaoId String   @map("publicacao_id")
+  usuarioId    String   @map("usuario_id")
+  criadoEm     DateTime @default(now()) @map("criado_em")
+
+  publicacao MuralPublicacao @relation(fields: [publicacaoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([publicacaoId, usuarioId])
+  @@map("mural_visualizacao")
+}
+
+/// T225 — comentário (R-15), até 1.000 caracteres. Excluir é lógico.
+model MuralComentario {
+  id            String    @id @default(uuid())
+  publicacaoId  String    @map("publicacao_id")
+  autorId       String    @map("autor_id")
+  texto         String    @db.VarChar(1000)
+  criadoEm      DateTime  @default(now()) @map("criado_em")
+  editadoEm     DateTime? @map("editado_em")
+  excluidoEm    DateTime? @map("excluido_em")
+  excluidoPorId String?   @map("excluido_por_id")
+
+  publicacao MuralPublicacao @relation(fields: [publicacaoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([publicacaoId, criadoEm])
+  @@map("mural_comentario")
+}
+
+/// T225 — a imagem fixada da empresa (R-17): uma por empresa, link opcional.
+model MuralImagemFixada {
+  empresaId       String   @id @map("empresa_id")
+  chave           String   @db.VarChar(300)
+  formato         String   @db.VarChar(10)
+  tamanhoBytes    Int      @map("tamanho_bytes")
+  link            String?  @db.VarChar(500)
+  atualizadoPorId String   @map("atualizado_por_id")
+  atualizadoEm    DateTime @default(now()) @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@map("mural_imagem_fixada")
+}
+
+/// T225 — a última visita da conta ao mural (contador de novidades, R-19).
+model MuralVisita {
+  usuarioId String   @map("usuario_id")
+  empresaId String   @map("empresa_id")
+  vistoEm   DateTime @default(now()) @map("visto_em")
+
+  @@id([usuarioId, empresaId])
+  @@map("mural_visita")
 }

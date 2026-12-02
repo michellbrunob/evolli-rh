@@ -1,0 +1,1254 @@
+import { randomUUID } from "node:crypto";
+import {
+  ForbiddenException,
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
+import { PrismaService } from "../../database/prisma.service";
+import {
+  IndisponibilidadeException,
+  RecusaDeNegocioException,
+} from "../../common/erros/recusa-por-campo";
+import { PessoasAuditoriaService } from "../../pessoas/pessoas-auditoria.service";
+import type { PessoasAuditContext } from "../../pessoas/pessoas.types";
+import { ARMAZENAMENTO_DE_DOCUMENTOS } from "../../pessoas/documentos-colaborador/armazenamento-de-documentos";
+import {
+  VERIFICADOR_DE_ARQUIVOS,
+  type VerificadorDeArquivos,
+} from "../../pessoas/documentos-colaborador/verificador-de-arquivos";
+import type { ArmazenamentoDeObjetos } from "../../pessoas/foto-colaborador/armazenamento-de-objetos";
+import { hojeEmSaoPaulo } from "../../pessoas/ausencias/calculo-ausencias";
+import { semDesativacaoVigente } from "../../pessoas/colaborador/desativacao";
+import { FilaDeEmail } from "../../email/fila-de-email.service";
+import { montarEmail } from "../../email/modelo-email";
+import { ligacaoVigente } from "../portal.guard";
+import {
+  FORMATOS_DA_IMAGEM_FIXADA,
+  TIPO_DO_FORMATO,
+  chaveDaImagemFixada,
+  chaveDoAnexo,
+  conferirAnexo,
+  nomeDoAnexo,
+  type FormatoDoMural,
+} from "./anexo-mural.arquivo";
+import {
+  LIMITES_DO_MURAL,
+  RecusaDoMural,
+  avisaPorEmail,
+  conferirComentario,
+  conferirEdicao,
+  conferirLink,
+  conferirPublicacao,
+  conferirVoto,
+  enqueteAberta,
+  eventoAconteceu,
+  podeEditarComentario,
+  podeExcluirComentario,
+  trechoParaEmail,
+  type PedidoDePublicacao,
+  type RespostaDePresenca,
+  type TipoDaPublicacao,
+} from "./regras-mural";
+
+/**
+ * Quem lê o mural. O RH (`moderador`) vem da empresa ativa; o colaborador
+ * (`votante`), do `PortalGuard`. Nunca do navegador.
+ */
+export interface LeitorDoMural {
+  readonly usuarioId: string;
+  readonly empresaId: string;
+  readonly moderador: boolean;
+  readonly votante: boolean;
+}
+
+export interface ArquivoEnviado {
+  bytes: Buffer;
+  tipoDeclarado: string;
+  extensao: string;
+  nome: string | undefined;
+}
+
+const ORIGEM_DO_EMAIL = "portal_mural";
+
+/** Converte a recusa pura no 422 com código. */
+function recusar<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (e) {
+    if (e instanceof RecusaDoMural)
+      throw new RecusaDeNegocioException(e.codigo);
+    throw e;
+  }
+}
+
+const INCLUIR = {
+  anexo: {
+    select: {
+      id: true,
+      tipo: true,
+      formato: true,
+      nome: true,
+      tamanhoBytes: true,
+    },
+  },
+  opcoes: {
+    orderBy: { ordem: "asc" },
+    select: { id: true, texto: true },
+  },
+  _count: {
+    select: {
+      curtidas: true,
+      visualizacoes: true,
+      comentarios: { where: { excluidoEm: null } },
+    },
+  },
+} satisfies Prisma.MuralPublicacaoInclude;
+
+type PublicacaoCarregada = Prisma.MuralPublicacaoGetPayload<{
+  include: typeof INCLUIR;
+}>;
+
+/**
+ * T225 — o Mural do Portal (D1..D5): publicar (RH), ler, curtir, comentar,
+ * votar e responder presença (colaborador), imagem fixada e próximos
+ * eventos. Toda consulta parte da empresa do leitor (R-20): publicação,
+ * comentário ou arquivo de outra empresa responde 404.
+ */
+@Injectable()
+export class MuralService {
+  private readonly logger = new Logger("MuralService");
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditoria: PessoasAuditoriaService,
+    private readonly fila: FilaDeEmail,
+    @Inject(ARMAZENAMENTO_DE_DOCUMENTOS)
+    private readonly armazenamento: ArmazenamentoDeObjetos,
+    @Inject(VERIFICADOR_DE_ARQUIVOS)
+    private readonly verificador: VerificadorDeArquivos,
+  ) {}
+
+  // ------------------------------------------------------------- leitura
+
+  async listar(
+    leitor: LeitorDoMural,
+    tipo: TipoDaPublicacao | undefined,
+    pagina: number,
+  ) {
+    const porPagina = LIMITES_DO_MURAL.porPagina;
+    const pular = (Math.max(1, pagina) - 1) * porPagina;
+    const [empresa, linhas] = await Promise.all([
+      this.prisma.empresa.findUnique({
+        where: { id: leitor.empresaId },
+        select: { nome: true },
+      }),
+      this.prisma.muralPublicacao.findMany({
+        where: {
+          empresaId: leitor.empresaId,
+          excluidaEm: null,
+          ...(tipo ? { tipo } : {}),
+        },
+        orderBy: [
+          { fixadaEm: { sort: "desc", nulls: "last" } },
+          { criadoEm: "desc" },
+          { id: "desc" },
+        ],
+        skip: pular,
+        take: porPagina + 1,
+        include: INCLUIR,
+      }),
+    ]);
+    const itens = await this.projetar(leitor, linhas.slice(0, porPagina));
+    return {
+      empresa: { nome: empresa?.nome ?? "" },
+      itens,
+      pagina: Math.max(1, pagina),
+      temMais: linhas.length > porPagina,
+    };
+  }
+
+  /** Uma publicação da empresa do leitor (404 fora dela ou excluída). */
+  async uma(leitor: LeitorDoMural, publicacaoId: string) {
+    const linha = await this.prisma.muralPublicacao.findFirst({
+      where: {
+        id: publicacaoId,
+        empresaId: leitor.empresaId,
+        excluidaEm: null,
+      },
+      include: INCLUIR,
+    });
+    if (!linha) throw new NotFoundException();
+    return (await this.projetar(leitor, [linha]))[0]!;
+  }
+
+  private async projetar(leitor: LeitorDoMural, linhas: PublicacaoCarregada[]) {
+    if (linhas.length === 0) return [];
+    const ids = linhas.map((l) => l.id);
+    const agora = new Date();
+    const [minhasCurtidas, votos, meusVotos, presencas, minhasPresencas] =
+      await Promise.all([
+        this.prisma.muralCurtida.findMany({
+          where: { publicacaoId: { in: ids }, usuarioId: leitor.usuarioId },
+          select: { publicacaoId: true },
+        }),
+        this.prisma.muralVoto.findMany({
+          where: { publicacaoId: { in: ids } },
+          select: { publicacaoId: true, opcaoId: true, usuarioId: true },
+        }),
+        this.prisma.muralVoto.findMany({
+          where: { publicacaoId: { in: ids }, usuarioId: leitor.usuarioId },
+          select: { opcaoId: true },
+        }),
+        this.prisma.muralPresenca.groupBy({
+          by: ["publicacaoId", "resposta"],
+          where: { publicacaoId: { in: ids } },
+          _count: { _all: true },
+        }),
+        this.prisma.muralPresenca.findMany({
+          where: { publicacaoId: { in: ids }, usuarioId: leitor.usuarioId },
+          select: { publicacaoId: true, resposta: true },
+        }),
+      ]);
+    const curti = new Set(minhasCurtidas.map((c) => c.publicacaoId));
+    const meus = new Set(meusVotos.map((v) => v.opcaoId));
+    return linhas.map((l) => {
+      let evento = null;
+      if (l.tipo === "evento" && l.eventoInicio) {
+        const respostas = { vou: 0, talvez: 0, nao_vou: 0 };
+        for (const p of presencas) {
+          if (p.publicacaoId === l.id) respostas[p.resposta] = p._count._all;
+        }
+        evento = {
+          inicio: l.eventoInicio.toISOString(),
+          fim: l.eventoFim?.toISOString() ?? null,
+          formato: l.eventoFormato ?? "local",
+          local: l.eventoLocal,
+          aconteceu: eventoAconteceu(l.eventoInicio, l.eventoFim, agora),
+          respostas,
+          minhaResposta:
+            minhasPresencas.find((p) => p.publicacaoId === l.id)?.resposta ??
+            null,
+        };
+      }
+      let enquete = null;
+      if (l.tipo === "enquete") {
+        const daqui = votos.filter((v) => v.publicacaoId === l.id);
+        const votantes = new Set(daqui.map((v) => v.usuarioId)).size;
+        const meusAqui = l.opcoes
+          .filter((o) => meus.has(o.id))
+          .map((o) => o.id);
+        const aberta = enqueteAberta(l, agora);
+        // R-11 — o resultado aparece depois de votar, com a enquete
+        // encerrada ou para o RH.
+        const verResultado = leitor.moderador || meusAqui.length > 0 || !aberta;
+        enquete = {
+          multipla: l.enqueteMultipla,
+          anonima: l.enqueteAnonima,
+          encerraEm: l.enqueteEncerraEm?.toISOString() ?? null,
+          encerrada: !aberta,
+          votantes,
+          meusVotos: meusAqui,
+          podeVotar: leitor.votante && aberta,
+          opcoes: l.opcoes.map((o) => ({
+            id: o.id,
+            texto: o.texto,
+            votos: verResultado
+              ? daqui.filter((v) => v.opcaoId === o.id).length
+              : null,
+          })),
+        };
+      }
+      return {
+        id: l.id,
+        tipo: l.tipo,
+        titulo: l.titulo,
+        texto: l.texto,
+        importante: l.importante,
+        fixada: l.fixadaEm !== null,
+        criadoEm: l.criadoEm.toISOString(),
+        editadoEm: l.editadoEm?.toISOString() ?? null,
+        anexo: l.anexo,
+        evento,
+        enquete,
+        curtidas: { total: l._count.curtidas, euCurti: curti.has(l.id) },
+        comentarios: l._count.comentarios,
+        visualizacoes: l._count.visualizacoes,
+      };
+    });
+  }
+
+  // ------------------------------------------------------------- publicar
+
+  /** Quem recebe o e-mail do comunicado importante: conta ativa no Portal. */
+  private async contasDoPortal(empresaId: string) {
+    const ligacoes = await this.prisma.accessUserColaborador.findMany({
+      where: {
+        empresaId,
+        ...ligacaoVigente(hojeEmSaoPaulo()),
+        user: { role: "colaborador", status: "active", companyId: empresaId },
+        colaborador: {
+          ...semDesativacaoVigente(empresaId),
+          vinculos: { some: { empresaId, situacao: "ativo" } },
+        },
+      },
+      select: { userId: true, user: { select: { email: true } } },
+    });
+    const vistos = new Map<string, string>();
+    for (const l of ligacoes) vistos.set(l.userId, l.user.email);
+    return [...vistos.values()];
+  }
+
+  /** Legenda do compositor: quantas pessoas têm conta no Portal. */
+  async alcance(empresaId: string) {
+    return { comConta: (await this.contasDoPortal(empresaId)).length };
+  }
+
+  async publicar(dto: PedidoDePublicacao, ctx: PessoasAuditContext) {
+    const empresaId = this.empresaDe(ctx);
+    const agora = new Date();
+    const dados = recusar(() => conferirPublicacao(dto, agora));
+    const criada = await this.prisma.$transaction(async (tx) => {
+      if (dados.anexoId) {
+        const anexo = await tx.muralAnexo.findFirst({
+          where: {
+            id: dados.anexoId,
+            empresaId,
+            removidoEm: null,
+            publicacao: null,
+          },
+          select: { id: true },
+        });
+        if (!anexo) {
+          throw new RecusaDeNegocioException("mural_anexo_indisponivel");
+        }
+      }
+      if (dados.tipo === "evento") {
+        const futuros = await tx.muralPublicacao.count({
+          where: {
+            empresaId,
+            tipo: "evento",
+            excluidaEm: null,
+            eventoInicio: { gt: agora },
+          },
+        });
+        if (futuros >= LIMITES_DO_MURAL.eventosFuturos) {
+          throw new RecusaDeNegocioException("mural_evento_limite");
+        }
+      }
+      const pub = await tx.muralPublicacao.create({
+        data: {
+          empresaId,
+          tipo: dados.tipo,
+          titulo: dados.titulo,
+          texto: dados.texto,
+          importante: dados.importante,
+          anexoId: dados.anexoId,
+          eventoInicio: dados.eventoInicio,
+          eventoFim: dados.eventoFim,
+          eventoFormato: dados.eventoFormato,
+          eventoLocal: dados.eventoLocal,
+          enqueteMultipla: dados.enqueteMultipla,
+          enqueteAnonima: dados.enqueteAnonima,
+          enqueteEncerraEm: dados.enqueteEncerraEm,
+          criadoPorId: ctx.actor.id,
+          opcoes: {
+            create: dados.opcoes.map((texto, ordem) => ({ texto, ordem })),
+          },
+        },
+        select: { id: true },
+      });
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        "portal_mural_publicada",
+        "portal_mural",
+        pub.id,
+        empresaId,
+      );
+      return pub;
+    });
+    let avisados = 0;
+    if (avisaPorEmail(dados)) {
+      avisados = await this.avisarPorEmail(criada.id, empresaId, dados);
+    }
+    const leitor = this.leitorDoRh(ctx);
+    return { publicacao: await this.uma(leitor, criada.id), avisados };
+  }
+
+  /**
+   * D5 — o comunicado importante vai por e-mail a cada pessoa com conta no
+   * Portal, pela fila da T221 (que aplica a cota de 24 h e a lista
+   * permitida fora da produção). Nunca espera o SMTP.
+   */
+  private async avisarPorEmail(
+    publicacaoId: string,
+    empresaId: string,
+    dados: { titulo: string | null; texto: string | null },
+  ): Promise<number> {
+    const [empresa, emails] = await Promise.all([
+      this.prisma.empresa.findUnique({
+        where: { id: empresaId },
+        select: { nome: true },
+      }),
+      this.contasDoPortal(empresaId),
+    ]);
+    const nome = empresa?.nome ?? "Evolli";
+    const titulo = dados.titulo ?? "Comunicado importante";
+    const trecho = trechoParaEmail(dados.texto);
+    const conteudo = montarEmail({
+      empresa: nome,
+      titulo,
+      paragrafos: [
+        `A ${nome} publicou um comunicado importante no mural do Portal.`,
+        ...(trecho ? [trecho] : []),
+      ],
+      acao: { rotulo: "Abrir o Portal", caminho: "#/portal/inicio" },
+    });
+    let n = 0;
+    for (const destinatario of emails) {
+      const r = await this.fila.enfileirar({
+        categoria: "aviso",
+        destinatario,
+        assunto: `Comunicado importante: ${titulo}`,
+        conteudo,
+        empresaId,
+        origem: ORIGEM_DO_EMAIL,
+        origemId: publicacaoId,
+      });
+      if (r) n += 1;
+    }
+    this.logger.log(`Mural ${publicacaoId}: ${n} e-mails na fila.`);
+    return n;
+  }
+
+  async enviarAnexo(arquivo: ArquivoEnviado, ctx: PessoasAuditContext) {
+    const empresaId = this.empresaDe(ctx);
+    const conferido = recusar(() => conferirAnexo(arquivo));
+    await this.verificar(arquivo.bytes);
+    const id = randomUUID();
+    const chave = chaveDoAnexo(empresaId, id);
+    await this.gravar(chave, arquivo.bytes, conferido.formato);
+    try {
+      return await this.prisma.muralAnexo.create({
+        data: {
+          id,
+          empresaId,
+          tipo: conferido.tipo,
+          formato: conferido.formato,
+          nome: nomeDoAnexo(arquivo.nome, conferido.formato),
+          chave,
+          tamanhoBytes: conferido.tamanhoBytes,
+          hashSha256: conferido.hashSha256,
+          enviadoPorId: ctx.actor.id,
+        },
+        select: {
+          id: true,
+          tipo: true,
+          formato: true,
+          nome: true,
+          tamanhoBytes: true,
+        },
+      });
+    } catch (e) {
+      await this.apagarSemFalhar(chave);
+      throw e;
+    }
+  }
+
+  /** "Remover anexo" antes de publicar: só o que ainda não foi usado. */
+  async descartarAnexo(anexoId: string, ctx: PessoasAuditContext) {
+    const empresaId = this.empresaDe(ctx);
+    const anexo = await this.prisma.muralAnexo.findFirst({
+      where: { id: anexoId, empresaId, removidoEm: null, publicacao: null },
+      select: { id: true, chave: true },
+    });
+    if (!anexo) throw new NotFoundException();
+    await this.prisma.muralAnexo.update({
+      where: { id: anexo.id },
+      data: { removidoEm: new Date() },
+    });
+    await this.apagarSemFalhar(anexo.chave);
+  }
+
+  /** O arquivo do anexo de uma publicação da empresa do leitor. */
+  async arquivoDoAnexo(leitor: LeitorDoMural, anexoId: string) {
+    const anexo = await this.prisma.muralAnexo.findFirst({
+      where: {
+        id: anexoId,
+        empresaId: leitor.empresaId,
+        removidoEm: null,
+        publicacao: { excluidaEm: null },
+      },
+      select: { chave: true, formato: true, nome: true, tipo: true },
+    });
+    if (!anexo) throw new NotFoundException();
+    const bytes = await this.ler(anexo.chave);
+    return {
+      bytes,
+      tipo: TIPO_DO_FORMATO[anexo.formato as FormatoDoMural],
+      nome: anexo.nome,
+      familia: anexo.tipo,
+    };
+  }
+
+  // --------------------------------------------------------- gestão (RH)
+
+  private async daEmpresa(
+    tx: Prisma.TransactionClient,
+    publicacaoId: string,
+    empresaId: string,
+  ) {
+    const pub = await tx.muralPublicacao.findFirst({
+      where: { id: publicacaoId, empresaId, excluidaEm: null },
+    });
+    if (!pub) throw new NotFoundException();
+    return pub;
+  }
+
+  async editar(
+    publicacaoId: string,
+    dto: { titulo?: unknown; texto?: unknown },
+    ctx: PessoasAuditContext,
+  ) {
+    const empresaId = this.empresaDe(ctx);
+    await this.prisma.$transaction(async (tx) => {
+      const pub = await this.daEmpresa(tx, publicacaoId, empresaId);
+      const novo = recusar(() => conferirEdicao(pub, dto));
+      await tx.muralPublicacao.update({
+        where: { id: pub.id },
+        data: {
+          ...(pub.tipo === "comunicado" ? { titulo: novo.titulo } : {}),
+          texto: novo.texto,
+          editadoEm: new Date(),
+        },
+      });
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        "portal_mural_editada",
+        "portal_mural",
+        pub.id,
+        empresaId,
+      );
+    });
+    return this.uma(this.leitorDoRh(ctx), publicacaoId);
+  }
+
+  async fixar(publicacaoId: string, fixada: boolean, ctx: PessoasAuditContext) {
+    const empresaId = this.empresaDe(ctx);
+    await this.prisma.$transaction(async (tx) => {
+      const pub = await this.daEmpresa(tx, publicacaoId, empresaId);
+      await tx.muralPublicacao.update({
+        where: { id: pub.id },
+        data: { fixadaEm: fixada ? new Date() : null },
+      });
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        fixada ? "portal_mural_fixada" : "portal_mural_desafixada",
+        "portal_mural",
+        pub.id,
+        empresaId,
+      );
+    });
+    return this.uma(this.leitorDoRh(ctx), publicacaoId);
+  }
+
+  async encerrarEnquete(
+    publicacaoId: string,
+    encerrada: boolean,
+    ctx: PessoasAuditContext,
+  ) {
+    const empresaId = this.empresaDe(ctx);
+    await this.prisma.$transaction(async (tx) => {
+      const pub = await this.daEmpresa(tx, publicacaoId, empresaId);
+      if (pub.tipo !== "enquete") {
+        throw new RecusaDeNegocioException("mural_nao_e_enquete");
+      }
+      const agora = new Date();
+      await tx.muralPublicacao.update({
+        where: { id: pub.id },
+        data: encerrada
+          ? { enqueteEncerradaEm: agora }
+          : {
+              enqueteEncerradaEm: null,
+              // Reaberta depois do prazo: fica sem prazo.
+              ...(pub.enqueteEncerraEm && pub.enqueteEncerraEm <= agora
+                ? { enqueteEncerraEm: null }
+                : {}),
+            },
+      });
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        encerrada
+          ? "portal_mural_enquete_encerrada"
+          : "portal_mural_enquete_reaberta",
+        "portal_mural",
+        pub.id,
+        empresaId,
+      );
+    });
+    return this.uma(this.leitorDoRh(ctx), publicacaoId);
+  }
+
+  /**
+   * R-12 — sai do mural para todo mundo, com curtidas, comentários,
+   * respostas, votos, visualizações e o arquivo. Não dá para desfazer.
+   */
+  async excluir(publicacaoId: string, ctx: PessoasAuditContext) {
+    const empresaId = this.empresaDe(ctx);
+    const agora = new Date();
+    const chave = await this.prisma.$transaction(async (tx) => {
+      const pub = await this.daEmpresa(tx, publicacaoId, empresaId);
+      await tx.muralPublicacao.update({
+        where: { id: pub.id },
+        data: {
+          excluidaEm: agora,
+          excluidaPorId: ctx.actor.id,
+          fixadaEm: null,
+        },
+      });
+      const onde = { publicacaoId: pub.id };
+      await tx.muralCurtida.deleteMany({ where: onde });
+      await tx.muralVoto.deleteMany({ where: onde });
+      await tx.muralPresenca.deleteMany({ where: onde });
+      await tx.muralVisualizacao.deleteMany({ where: onde });
+      await tx.muralComentario.updateMany({
+        where: { ...onde, excluidoEm: null },
+        data: { excluidoEm: agora, excluidoPorId: ctx.actor.id },
+      });
+      let chave: string | null = null;
+      if (pub.anexoId) {
+        const anexo = await tx.muralAnexo.update({
+          where: { id: pub.anexoId },
+          data: { removidoEm: agora },
+          select: { chave: true },
+        });
+        chave = anexo.chave;
+      }
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        "portal_mural_excluida",
+        "portal_mural",
+        pub.id,
+        empresaId,
+      );
+      return chave;
+    });
+    if (chave) await this.apagarSemFalhar(chave);
+  }
+
+  /** R-13 — quem interagiu (RH): curtiu, comentou, visualizou, presença, voto. */
+  async interacoes(publicacaoId: string, ctx: PessoasAuditContext) {
+    const empresaId = this.empresaDe(ctx);
+    const pub = await this.daEmpresa(this.prisma, publicacaoId, empresaId);
+    const onde = { publicacaoId: pub.id };
+    const [curtidas, comentarios, visualizacoes, presencas, votos] =
+      await Promise.all([
+        this.prisma.muralCurtida.findMany({ where: onde }),
+        this.prisma.muralComentario.findMany({
+          where: { ...onde, excluidoEm: null },
+          select: { autorId: true },
+        }),
+        this.prisma.muralVisualizacao.findMany({ where: onde }),
+        this.prisma.muralPresenca.findMany({ where: onde }),
+        pub.tipo === "enquete" && !pub.enqueteAnonima
+          ? this.prisma.muralVoto.findMany({
+              where: onde,
+              select: { usuarioId: true, opcao: { select: { texto: true } } },
+            })
+          : Promise.resolve([]),
+      ]);
+    const ids = new Set<string>([
+      ...curtidas.map((c) => c.usuarioId),
+      ...comentarios.map((c) => c.autorId),
+      ...visualizacoes.map((v) => v.usuarioId),
+      ...presencas.map((p) => p.usuarioId),
+      ...votos.map((v) => v.usuarioId),
+    ]);
+    const nomes = await this.nomesDasContas([...ids]);
+    const pessoas = [...ids].map((id) => ({
+      ...nomes.get(id)!,
+      curtiu: curtidas.some((c) => c.usuarioId === id),
+      comentou: comentarios.some((c) => c.autorId === id),
+      visualizou: visualizacoes.some((v) => v.usuarioId === id),
+      presenca: presencas.find((p) => p.usuarioId === id)?.resposta ?? null,
+      votos: votos.filter((v) => v.usuarioId === id).map((v) => v.opcao.texto),
+    }));
+    pessoas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    return {
+      anonima: pub.tipo === "enquete" ? pub.enqueteAnonima : null,
+      pessoas: pessoas.map(({ usuarioId: _u, ...resto }) => resto),
+    };
+  }
+
+  // --------------------------------------------------------- interações
+
+  private async visivel(leitor: LeitorDoMural, publicacaoId: string) {
+    return this.daEmpresa(this.prisma, publicacaoId, leitor.empresaId);
+  }
+
+  async curtir(leitor: LeitorDoMural, publicacaoId: string) {
+    const pub = await this.visivel(leitor, publicacaoId);
+    const chave = {
+      publicacaoId_usuarioId: {
+        publicacaoId: pub.id,
+        usuarioId: leitor.usuarioId,
+      },
+    };
+    const existe = await this.prisma.muralCurtida.findUnique({ where: chave });
+    if (existe) {
+      await this.prisma.muralCurtida.deleteMany({
+        where: { publicacaoId: pub.id, usuarioId: leitor.usuarioId },
+      });
+    } else {
+      await this.prisma.muralCurtida.createMany({
+        data: [{ publicacaoId: pub.id, usuarioId: leitor.usuarioId }],
+        skipDuplicates: true,
+      });
+    }
+    const total = await this.prisma.muralCurtida.count({
+      where: { publicacaoId: pub.id },
+    });
+    return { total, euCurti: !existe };
+  }
+
+  async comentarios(leitor: LeitorDoMural, publicacaoId: string) {
+    const pub = await this.visivel(leitor, publicacaoId);
+    const linhas = await this.prisma.muralComentario.findMany({
+      where: { publicacaoId: pub.id, excluidoEm: null },
+      orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
+      take: 500,
+    });
+    const nomes = await this.nomesDasContas(linhas.map((l) => l.autorId));
+    return linhas.map((l) => this.comentarioProjetado(leitor, l, nomes));
+  }
+
+  private comentarioProjetado(
+    leitor: LeitorDoMural,
+    l: {
+      id: string;
+      autorId: string;
+      texto: string;
+      criadoEm: Date;
+      editadoEm: Date | null;
+    },
+    nomes: Map<string, { nome: string; papel: string }>,
+  ) {
+    const autor = nomes.get(l.autorId);
+    return {
+      id: l.id,
+      texto: l.texto,
+      criadoEm: l.criadoEm.toISOString(),
+      editado: l.editadoEm !== null,
+      autor: { nome: autor?.nome ?? "Pessoa", papel: autor?.papel ?? "" },
+      meu: l.autorId === leitor.usuarioId,
+      podeEditar: podeEditarComentario(l, leitor.usuarioId),
+      podeExcluir: podeExcluirComentario(l, leitor.usuarioId, leitor.moderador),
+    };
+  }
+
+  async comentar(leitor: LeitorDoMural, publicacaoId: string, texto: unknown) {
+    const pub = await this.visivel(leitor, publicacaoId);
+    const conferido = recusar(() => conferirComentario(texto));
+    const criado = await this.prisma.muralComentario.create({
+      data: {
+        publicacaoId: pub.id,
+        autorId: leitor.usuarioId,
+        texto: conferido,
+      },
+    });
+    const nomes = await this.nomesDasContas([leitor.usuarioId]);
+    return this.comentarioProjetado(leitor, criado, nomes);
+  }
+
+  private async comentarioVisivel(leitor: LeitorDoMural, comentarioId: string) {
+    const c = await this.prisma.muralComentario.findFirst({
+      where: {
+        id: comentarioId,
+        excluidoEm: null,
+        publicacao: { empresaId: leitor.empresaId, excluidaEm: null },
+      },
+    });
+    if (!c) throw new NotFoundException();
+    return c;
+  }
+
+  async editarComentario(
+    leitor: LeitorDoMural,
+    comentarioId: string,
+    texto: unknown,
+  ) {
+    const c = await this.comentarioVisivel(leitor, comentarioId);
+    // D4 — só quem escreveu edita (nem o RH edita o de outra pessoa).
+    if (!podeEditarComentario(c, leitor.usuarioId)) {
+      throw new ForbiddenException();
+    }
+    const conferido = recusar(() => conferirComentario(texto));
+    const novo = await this.prisma.muralComentario.update({
+      where: { id: c.id },
+      data: { texto: conferido, editadoEm: new Date() },
+    });
+    const nomes = await this.nomesDasContas([c.autorId]);
+    return this.comentarioProjetado(leitor, novo, nomes);
+  }
+
+  async excluirComentario(
+    leitor: LeitorDoMural,
+    comentarioId: string,
+    ctx: PessoasAuditContext,
+  ) {
+    const c = await this.comentarioVisivel(leitor, comentarioId);
+    if (!podeExcluirComentario(c, leitor.usuarioId, leitor.moderador)) {
+      throw new ForbiddenException();
+    }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.muralComentario.update({
+        where: { id: c.id },
+        data: { excluidoEm: new Date(), excluidoPorId: leitor.usuarioId },
+      });
+      // D4 — a moderação (comentário de outra pessoa) fica na trilha.
+      if (c.autorId !== leitor.usuarioId) {
+        await this.auditoria.registrarMutacao(
+          tx,
+          ctx,
+          "portal_mural_comentario_moderado",
+          "portal_mural",
+          c.id,
+          leitor.empresaId,
+        );
+      }
+    });
+  }
+
+  async votar(leitor: LeitorDoMural, publicacaoId: string, opcaoIds: unknown) {
+    if (!leitor.votante) throw new ForbiddenException();
+    await this.prisma.$transaction(async (tx) => {
+      const pub = await tx.muralPublicacao.findFirst({
+        where: {
+          id: publicacaoId,
+          empresaId: leitor.empresaId,
+          excluidaEm: null,
+        },
+        include: { opcoes: { select: { id: true } } },
+      });
+      if (!pub) throw new NotFoundException();
+      if (pub.tipo !== "enquete") {
+        throw new RecusaDeNegocioException("mural_nao_e_enquete");
+      }
+      const escolhidas = recusar(() =>
+        conferirVoto(
+          { ...pub, opcaoIds: pub.opcoes.map((o) => o.id) },
+          opcaoIds,
+          new Date(),
+        ),
+      );
+      await tx.muralVoto.deleteMany({
+        where: { publicacaoId: pub.id, usuarioId: leitor.usuarioId },
+      });
+      if (escolhidas.length > 0) {
+        await tx.muralVoto.createMany({
+          data: escolhidas.map((opcaoId) => ({
+            publicacaoId: pub.id,
+            opcaoId,
+            usuarioId: leitor.usuarioId,
+          })),
+        });
+      }
+    });
+    return this.uma(leitor, publicacaoId);
+  }
+
+  async responderPresenca(
+    leitor: LeitorDoMural,
+    publicacaoId: string,
+    resposta: RespostaDePresenca | null,
+  ) {
+    if (!leitor.votante) throw new ForbiddenException();
+    const pub = await this.visivel(leitor, publicacaoId);
+    if (pub.tipo !== "evento" || !pub.eventoInicio) {
+      throw new RecusaDeNegocioException("mural_nao_e_evento");
+    }
+    if (eventoAconteceu(pub.eventoInicio, pub.eventoFim, new Date())) {
+      throw new RecusaDeNegocioException("mural_evento_aconteceu");
+    }
+    if (resposta === null) {
+      await this.prisma.muralPresenca.deleteMany({
+        where: { publicacaoId: pub.id, usuarioId: leitor.usuarioId },
+      });
+    } else {
+      await this.prisma.muralPresenca.upsert({
+        where: {
+          publicacaoId_usuarioId: {
+            publicacaoId: pub.id,
+            usuarioId: leitor.usuarioId,
+          },
+        },
+        create: { publicacaoId: pub.id, usuarioId: leitor.usuarioId, resposta },
+        update: { resposta, respondidoEm: new Date() },
+      });
+    }
+    return this.uma(leitor, publicacaoId);
+  }
+
+  /** R-16 — uma visualização por conta, só nas publicações da empresa. */
+  async visualizar(leitor: LeitorDoMural, ids: readonly string[]) {
+    const validos = await this.prisma.muralPublicacao.findMany({
+      where: {
+        id: { in: [...new Set(ids)].slice(0, 50) },
+        empresaId: leitor.empresaId,
+        excluidaEm: null,
+      },
+      select: { id: true },
+    });
+    if (validos.length === 0) return;
+    await this.prisma.muralVisualizacao.createMany({
+      data: validos.map((v) => ({
+        publicacaoId: v.id,
+        usuarioId: leitor.usuarioId,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  /** R-19 — publicações novas desde a última visita (até 99). */
+  async novidades(leitor: LeitorDoMural) {
+    const visita = await this.prisma.muralVisita.findUnique({
+      where: {
+        usuarioId_empresaId: {
+          usuarioId: leitor.usuarioId,
+          empresaId: leitor.empresaId,
+        },
+      },
+    });
+    const novas = await this.prisma.muralPublicacao.count({
+      where: {
+        empresaId: leitor.empresaId,
+        excluidaEm: null,
+        ...(visita ? { criadoEm: { gt: visita.vistoEm } } : {}),
+      },
+      take: 99,
+    });
+    return { novas };
+  }
+
+  async marcarVisita(leitor: LeitorDoMural) {
+    const agora = new Date();
+    await this.prisma.muralVisita.upsert({
+      where: {
+        usuarioId_empresaId: {
+          usuarioId: leitor.usuarioId,
+          empresaId: leitor.empresaId,
+        },
+      },
+      create: {
+        usuarioId: leitor.usuarioId,
+        empresaId: leitor.empresaId,
+        vistoEm: agora,
+      },
+      update: { vistoEm: agora },
+    });
+  }
+
+  // ------------------------------------------------- eventos e calendário
+
+  /** R-18 — os próximos eventos (de hoje em diante, ainda não acontecidos). */
+  async proximosEventos(leitor: LeitorDoMural, limite = 4) {
+    const agora = new Date();
+    const linhas = await this.prisma.muralPublicacao.findMany({
+      where: {
+        empresaId: leitor.empresaId,
+        tipo: "evento",
+        excluidaEm: null,
+        eventoInicio: { gte: new Date(agora.getTime() - 24 * 3600 * 1000) },
+      },
+      orderBy: [{ eventoInicio: "asc" }, { id: "asc" }],
+      take: limite + 10,
+      select: {
+        id: true,
+        titulo: true,
+        eventoInicio: true,
+        eventoFim: true,
+        eventoFormato: true,
+        eventoLocal: true,
+        presencas: {
+          where: { usuarioId: leitor.usuarioId },
+          select: { resposta: true },
+        },
+      },
+    });
+    return linhas
+      .filter((l) => !eventoAconteceu(l.eventoInicio!, l.eventoFim, agora))
+      .slice(0, limite)
+      .map((l) => ({
+        id: l.id,
+        titulo: l.titulo ?? "",
+        inicio: l.eventoInicio!.toISOString(),
+        fim: l.eventoFim?.toISOString() ?? null,
+        formato: l.eventoFormato ?? "local",
+        local: l.eventoLocal,
+        vou: l.presencas[0]?.resposta === "vou",
+      }));
+  }
+
+  /** Os eventos de um intervalo de instantes (calendário do Portal). */
+  async eventosEntre(empresaId: string, de: Date, ate: Date) {
+    const linhas = await this.prisma.muralPublicacao.findMany({
+      where: {
+        empresaId,
+        tipo: "evento",
+        excluidaEm: null,
+        eventoInicio: { gte: de, lt: ate },
+      },
+      orderBy: [{ eventoInicio: "asc" }, { id: "asc" }],
+      take: 100,
+      select: {
+        id: true,
+        titulo: true,
+        eventoInicio: true,
+        eventoFim: true,
+        eventoFormato: true,
+        eventoLocal: true,
+      },
+    });
+    return linhas.map((l) => ({
+      id: l.id,
+      titulo: l.titulo ?? "",
+      inicio: l.eventoInicio!.toISOString(),
+      fim: l.eventoFim?.toISOString() ?? null,
+      formato: l.eventoFormato ?? "local",
+      local: l.eventoLocal,
+    }));
+  }
+
+  // ---------------------------------------------------- imagem fixada
+
+  async imagemFixada(empresaId: string) {
+    const i = await this.prisma.muralImagemFixada.findUnique({
+      where: { empresaId },
+      select: { link: true, atualizadoEm: true, formato: true },
+    });
+    return {
+      imagem: i
+        ? {
+            link: i.link,
+            atualizadoEm: i.atualizadoEm.toISOString(),
+            formato: i.formato,
+          }
+        : null,
+    };
+  }
+
+  async arquivoDaImagemFixada(empresaId: string) {
+    const i = await this.prisma.muralImagemFixada.findUnique({
+      where: { empresaId },
+      select: { chave: true, formato: true },
+    });
+    if (!i) throw new NotFoundException();
+    return {
+      bytes: await this.ler(i.chave),
+      tipo: TIPO_DO_FORMATO[i.formato as FormatoDoMural],
+    };
+  }
+
+  async enviarImagemFixada(arquivo: ArquivoEnviado, ctx: PessoasAuditContext) {
+    const empresaId = this.empresaDe(ctx);
+    const conferido = recusar(() =>
+      conferirAnexo(arquivo, FORMATOS_DA_IMAGEM_FIXADA),
+    );
+    await this.verificar(arquivo.bytes);
+    const chave = chaveDaImagemFixada(empresaId, randomUUID());
+    await this.gravar(chave, arquivo.bytes, conferido.formato);
+    let anterior: string | null = null;
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        const atual = await tx.muralImagemFixada.findUnique({
+          where: { empresaId },
+          select: { chave: true },
+        });
+        anterior = atual?.chave ?? null;
+        await tx.muralImagemFixada.upsert({
+          where: { empresaId },
+          create: {
+            empresaId,
+            chave,
+            formato: conferido.formato,
+            tamanhoBytes: conferido.tamanhoBytes,
+            atualizadoPorId: ctx.actor.id,
+          },
+          update: {
+            chave,
+            formato: conferido.formato,
+            tamanhoBytes: conferido.tamanhoBytes,
+            atualizadoPorId: ctx.actor.id,
+            atualizadoEm: new Date(),
+          },
+        });
+        await this.auditoria.registrarMutacao(
+          tx,
+          ctx,
+          "portal_mural_imagem_alterada",
+          "portal_mural",
+          empresaId,
+          empresaId,
+        );
+      });
+    } catch (e) {
+      await this.apagarSemFalhar(chave);
+      throw e;
+    }
+    if (anterior) await this.apagarSemFalhar(anterior);
+    return this.imagemFixada(empresaId);
+  }
+
+  async linkDaImagemFixada(link: unknown, ctx: PessoasAuditContext) {
+    const empresaId = this.empresaDe(ctx);
+    const conferido = recusar(() => conferirLink(link));
+    await this.prisma.$transaction(async (tx) => {
+      const atual = await tx.muralImagemFixada.findUnique({
+        where: { empresaId },
+        select: { empresaId: true },
+      });
+      if (!atual) throw new NotFoundException();
+      await tx.muralImagemFixada.update({
+        where: { empresaId },
+        data: { link: conferido, atualizadoPorId: ctx.actor.id },
+      });
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        "portal_mural_imagem_alterada",
+        "portal_mural",
+        empresaId,
+        empresaId,
+      );
+    });
+    return this.imagemFixada(empresaId);
+  }
+
+  async removerImagemFixada(ctx: PessoasAuditContext) {
+    const empresaId = this.empresaDe(ctx);
+    const chave = await this.prisma.$transaction(async (tx) => {
+      const atual = await tx.muralImagemFixada.findUnique({
+        where: { empresaId },
+        select: { chave: true },
+      });
+      if (!atual) throw new NotFoundException();
+      await tx.muralImagemFixada.delete({ where: { empresaId } });
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        "portal_mural_imagem_removida",
+        "portal_mural",
+        empresaId,
+        empresaId,
+      );
+      return atual.chave;
+    });
+    await this.apagarSemFalhar(chave);
+  }
+
+  // ------------------------------------------------------------- apoio
+
+  leitorDoRh(ctx: PessoasAuditContext): LeitorDoMural {
+    return {
+      usuarioId: ctx.actor.id,
+      empresaId: this.empresaDe(ctx),
+      moderador: true,
+      votante: false,
+    };
+  }
+
+  private empresaDe(ctx: PessoasAuditContext): string {
+    if (!ctx.actor.companyId) throw new ForbiddenException();
+    return ctx.actor.companyId;
+  }
+
+  /** Nome e papel de cada conta, para comentários e "quem interagiu". */
+  private async nomesDasContas(ids: string[]) {
+    const unicos = [...new Set(ids)];
+    const [contas, ligacoes] = await Promise.all([
+      this.prisma.accessUser.findMany({
+        where: { id: { in: unicos } },
+        select: { id: true, role: true, nomeExibicao: true },
+      }),
+      this.prisma.accessUserColaborador.findMany({
+        where: { userId: { in: unicos } },
+        orderBy: { vigenciaInicio: "desc" },
+        select: { userId: true, colaborador: { select: { nome: true } } },
+      }),
+    ]);
+    const mapa = new Map<
+      string,
+      { usuarioId: string; nome: string; papel: string }
+    >();
+    for (const id of unicos) {
+      const conta = contas.find((c) => c.id === id);
+      const pessoa = ligacoes.find((l) => l.userId === id)?.colaborador.nome;
+      const colaborador = conta?.role === "colaborador";
+      mapa.set(id, {
+        usuarioId: id,
+        nome:
+          (colaborador ? pessoa : (conta?.nomeExibicao ?? pessoa)) ??
+          (colaborador ? "Colaborador" : "Equipe de RH"),
+        papel: colaborador
+          ? "Colaborador"
+          : conta?.role === "gestor"
+            ? "Gestor"
+            : "Equipe de RH",
+      });
+    }
+    return mapa;
+  }
+
+  private async verificar(bytes: Buffer): Promise<void> {
+    let resultado: Awaited<ReturnType<VerificadorDeArquivos["verificar"]>>;
+    try {
+      resultado = await this.verificador.verificar(bytes);
+    } catch {
+      throw new IndisponibilidadeException(
+        "mural_anexo_verificacao_indisponivel",
+      );
+    }
+    if (resultado !== "aprovado") {
+      throw new RecusaDeNegocioException("mural_anexo_reprovado_antivirus");
+    }
+  }
+
+  private async gravar(chave: string, bytes: Buffer, formato: FormatoDoMural) {
+    try {
+      await this.armazenamento.gravar(chave, bytes, TIPO_DO_FORMATO[formato]);
+    } catch {
+      await this.apagarSemFalhar(chave);
+      throw new IndisponibilidadeException(
+        "mural_anexo_armazenamento_indisponivel",
+      );
+    }
+  }
+
+  private async ler(chave: string): Promise<Buffer> {
+    let bytes: Buffer | null;
+    try {
+      bytes = await this.armazenamento.ler(chave);
+    } catch {
+      throw new IndisponibilidadeException(
+        "mural_anexo_armazenamento_indisponivel",
+      );
+    }
+    if (!bytes) throw new NotFoundException();
+    return bytes;
+  }
+
+  private async apagarSemFalhar(chave: string): Promise<void> {
+    try {
+      await this.armazenamento.apagar(chave);
+    } catch {
+      this.logger.warn("Objeto do mural não apagado (fica para a limpeza).");
+    }
+  }
+}

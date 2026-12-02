@@ -185,6 +185,18 @@ export const AUDIT_ACTIONS = [
   "portal_pedido_recusado",
   "portal_pedido_cancelado",
   "portal_ativacao_contestada",
+  // T225 — Mural do Portal: o `resourceId` é o id da PUBLICAÇÃO, do
+  // COMENTÁRIO (moderação) ou da EMPRESA (imagem fixada). Nunca o texto.
+  "portal_mural_publicada",
+  "portal_mural_editada",
+  "portal_mural_fixada",
+  "portal_mural_desafixada",
+  "portal_mural_enquete_encerrada",
+  "portal_mural_enquete_reaberta",
+  "portal_mural_excluida",
+  "portal_mural_comentario_moderado",
+  "portal_mural_imagem_alterada",
+  "portal_mural_imagem_removida",
   // T219 — Comentários da ficha: o `resourceId` é o id do COMENTÁRIO.
   // Nunca o conteúdo.
   "pessoas_comentario_criado",
@@ -512,7 +524,9 @@ export type AuditResource =
   | "portal_convite"
   | "portal_alteracao_dados"
   // T224 (paridade) — pedido do Portal (dependente, conta, formação, troca).
-  | "portal_pedido";
+  | "portal_pedido"
+  // T225 — Mural do Portal (publicação, comentário moderado, imagem fixada).
+  | "portal_mural";
 
 export type RecordAuditEventInput =
   | {

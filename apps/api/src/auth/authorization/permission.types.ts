@@ -285,10 +285,14 @@ export type DashboardResource = (typeof DASHBOARD_RESOURCES)[number];
  * `create` e `alter`; o `master_tecnico` pelo acesso total (T221). O próprio
  * colaborador NÃO usa estes recursos: as rotas dele (`/v1/portal/eu`) passam
  * pelo `PortalGuard`, que resolve a pessoa a partir da sessão.
+ *
+ * T225 — `portal_mural`: publicar e moderar o Mural do Portal, na mesma
+ * matriz (D1). O colaborador lê, curte, comenta e vota pelo `PortalGuard`.
  */
 export const PORTAL_RESOURCES = [
   "portal_convite",
   "portal_alteracao_dados",
+  "portal_mural",
 ] as const;
 
 export type PortalResource = (typeof PORTAL_RESOURCES)[number];

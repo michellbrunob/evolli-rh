@@ -26,6 +26,8 @@ const PAPEIS: AccessRole[] = [
 const RECURSOS: AuthorizationResource[] = [
   "portal_convite",
   "portal_alteracao_dados",
+  // T225 — o Mural do Portal (publicar e moderar): mesma matriz (D1).
+  "portal_mural",
 ];
 
 function pode(
