@@ -282,6 +282,11 @@ export function clienteDoMural(lado: LadoDoMural) {
 
 export type ClienteDoMural = ReturnType<typeof clienteDoMural>;
 
+/** A extensão do nome do arquivo, em minúsculas (ou vazio). */
+function extensaoDoArquivo(nome: string): string {
+  return (/\.([^.]+)$/.exec(nome)?.[1] ?? "").toLowerCase();
+}
+
 /**
  * Envia um arquivo (anexo ou imagem fixada) com progresso. `cancelar()`
  * interrompe o envio.
@@ -294,9 +299,7 @@ export function enviarArquivoDoMural(
   const xhr = new XMLHttpRequest();
   const promessa = (async () => {
     const token = await tokenCsrfParaGravacao();
-    const extensao = arquivo.name.includes(".")
-      ? arquivo.name.split(".").pop()!.toLowerCase()
-      : "";
+    const extensao = extensaoDoArquivo(arquivo.name);
     return new Promise<unknown>((resolve, reject) => {
       xhr.open(
         "POST",

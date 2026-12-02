@@ -1,6 +1,6 @@
 # T225 — Mural do Portal
 
-**Data:** 02/12/2026 · **Estado:** em andamento (branch `codex/t225-mural`).
+**Data:** 02/12/2026 · **Estado:** implementada (branch `codex/t225-mural`; sem PR).
 
 ## Objetivo
 
@@ -97,6 +97,22 @@ Mapeamento funcional (M-01..M-35) mantido fora do Git; abaixo, os requisitos der
 
 - **R-23** — Mural vazio (RH, com 3 atalhos; colaborador, com o que dá para fazer), filtro vazio, carregando e
   falha com "Tentar de novo"; plural correto em todos os contadores; celular em 375 px.
+
+## Implementação
+
+- **API** (`apps/api/src/portal/mural/`): regras puras (`regras-mural.ts`) e conferência do anexo
+  (`anexo-mural.arquivo.ts`) com testes; `MuralService` com rotas do RH (`/v1/portal/mural`, recurso
+  `portal_mural`) e do colaborador (`/v1/portal/eu/mural`, `PortalGuard`). Arquivos servidos `inline` com
+  `sandbox` e `nosniff`, com faixa (`Range`) para o vídeo. O contador de novidades vai também no perfil do
+  Portal (`pendencias.muralNovas`).
+- **Banco:** migration aditiva `20261205100000_mural_portal` (tipos e tabelas `mural_*` e valores novos de
+  `AuditAction`).
+- **Web** (`apps/web/src/screens/mural/`): o mesmo componente nos dois lados — no RH, na página Portal (abaixo
+  das aprovações; "Fixar uma imagem" e "Próximos eventos" na coluna); no Portal, no Início (abaixo do "Para
+  você"). Eventos no Calendário do Portal, com horário e local.
+- **Provas:** e2e `mural-portal.e2e-spec.ts` (PostgreSQL real) e prova por mutação nas regras de quem publica,
+  limite de opções, limites de anexo, edição só do próprio comentário, escopo por empresa e e-mail só no
+  comunicado importante.
 
 ## Fora de escopo
 
