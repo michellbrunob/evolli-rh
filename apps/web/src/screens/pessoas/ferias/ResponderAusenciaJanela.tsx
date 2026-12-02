@@ -8,9 +8,9 @@
  *   opcional. O pedido fica em "Ajuste sugerido".
  * - **Recusar:** o motivo é obrigatório.
  *
- * Sem o Portal, ninguém responde à sugestão: no "Ajuste sugerido" só cabe
- * recusar (ou editar a ausência com as novas datas). Mensagens e motivos
- * ficam registrados; não há aviso à pessoa.
+ * A sugestão espera a resposta de quem pediu, no Portal (T224): aceitar
+ * devolve o pedido ao RH com as novas datas; recusar cancela. Enquanto isso,
+ * no "Ajuste sugerido" só cabe recusar (ou editar a ausência).
  *
  * Os dias e a volta vêm sempre do servidor (a mesma simulação do registro).
  */
@@ -300,7 +300,7 @@ export function ResponderAusenciaJanela({
 
           {emAjuste ? (
             <p className="ausencias-gaveta__ajuda" role="note">
-              {`${sugerida ? `Você sugeriu ${sugerida}. ` : ""}Sem o Portal, ${nome} ainda não responde à sugestão: para ficar com as novas datas, edite a ausência; para encerrar o pedido, recuse.`}
+              {`${sugerida ? `Você sugeriu ${sugerida}. ` : ""}${nome} responde pelo Portal: aceitando, o pedido volta ao RH com as novas datas; recusando, ele é cancelado. Para não esperar, edite a ausência ou recuse.`}
             </p>
           ) : null}
 
@@ -414,7 +414,7 @@ export function ResponderAusenciaJanela({
               />
               <p className="ausencias-gaveta__ajuda">
                 {resposta === "sugerir"
-                  ? `A sugestão fica registrada. ${nome} poderá aceitar ou pedir outra data quando o Portal existir.`
+                  ? `${nome} vê a sugestão no Portal e aceita (o pedido volta ao RH com as novas datas) ou recusa (o pedido é cancelado).`
                   : "A mensagem fica registrada na ausência."}
               </p>
             </div>

@@ -276,6 +276,12 @@ function montar(props: Partial<Parameters<typeof FichaDoColaborador>[0]> = {}) {
 
 const cartao = (titulo: string) => screen.getByRole("region", { name: titulo });
 
+async function abrirMenu() {
+  const botao = await screen.findByRole("button", { name: "Mais ações" });
+  fireEvent.keyDown(botao, { key: "Enter" });
+  return screen.findByRole("menu");
+}
+
 describe("T215 — ficha: cabeçalho, faixa e Portal", () => {
   it("foto, nome, status, contrato, cargo e as ações do topo", async () => {
     montar();
@@ -393,18 +399,57 @@ describe("T215 — ficha: cabeçalho, faixa e Portal", () => {
       situacao: "no_portal",
       convidadoEm: null,
       expiraEm: null,
+      contaCriadaEm: "2026-11-30T13:00:00Z",
+      ultimoAcessoEm: null,
     });
     montar();
     const regiao = await screen.findByRole("region", {
       name: "Portal do colaborador",
     });
-    expect(await within(regiao).findByText("No Portal")).toBeInTheDocument();
+    expect(await within(regiao).findByText("Conta ativa")).toBeInTheDocument();
     expect(
-      within(regiao).getByText("A Maria já acessa o Portal do colaborador."),
+      within(regiao).getByText(
+        "Criou a conta em 30/11/2026 · ainda sem acesso",
+      ),
     ).toBeInTheDocument();
     expect(
       within(regiao).queryByRole("button", { name: /convite/ }),
     ).toBeNull();
+    // Já no Portal: o grupo "Portal do colaborador" some do menu ⋯.
+    const menu = await abrirMenu();
+    expect(menu).not.toHaveTextContent("Portal do colaborador");
+    expect(
+      within(menu).queryByRole("menuitem", { name: /convite do portal/ }),
+    ).toBeNull();
+  });
+
+  it("Portal: convite enviado, com data, e-mail e prazo (faixa e menu)", async () => {
+    const expiraEm = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000 - 60_000);
+    portal.obterConviteDaPessoa.mockResolvedValue({
+      colaboradorId: ID,
+      nome: "Maria Teste Santos",
+      cargo: null,
+      departamento: null,
+      email: "maria.teste@example.test",
+      situacao: "convidado",
+      convidadoEm: "2026-11-28T12:00:00Z",
+      expiraEm: expiraEm.toISOString(),
+    });
+    montar();
+    const regiao = await screen.findByRole("region", {
+      name: "Portal do colaborador",
+    });
+    expect(
+      await within(regiao).findByText(
+        "Enviado em 28/11/2026 para maria.teste@example.test · expira em 3 dias",
+      ),
+    ).toBeInTheDocument();
+    const menu = await abrirMenu();
+    expect(
+      within(menu).getByRole("menuitem", {
+        name: /Reenviar convite do portal/,
+      }),
+    ).toHaveTextContent("Expira em 3 dias");
   });
 
   it("Portal: sem e-mail, Adicionar e-mail leva à edição", async () => {
@@ -541,12 +586,6 @@ describe("T215 — ficha: aba Dados do colaborador", () => {
 });
 
 describe("T215 — ficha: Mais ações", () => {
-  async function abrirMenu() {
-    const botao = await screen.findByRole("button", { name: "Mais ações" });
-    fireEvent.keyDown(botao, { key: "Enter" });
-    return screen.findByRole("menu");
-  }
-
   it("grupos Portal do colaborador e Colaborador", async () => {
     montar();
     await screen.findByText("Analista de RH");

@@ -545,7 +545,7 @@ describe("T215 — aba Férias e ausências da ficha", () => {
     expect(within(proxima).getByText("13 dias úteis")).toBeInTheDocument();
   });
 
-  it("próxima ausência vazia: o texto diz o que o sistema faz hoje", async () => {
+  it("próxima ausência vazia: o pedido pelo Portal aparece aqui para decidir", async () => {
     montar(ferias({ proximaAusencia: null }));
     const proxima = await screen.findByRole("region", {
       name: "Próxima ausência",
@@ -558,7 +558,7 @@ describe("T215 — aba Férias e ausências da ficha", () => {
     ).toBeInTheDocument();
     expect(
       within(proxima).getByText(
-        "Quando houver férias ou outra ausência agendada, ela aparece aqui.",
+        "Quando Ana pedir férias ou day off pelo Portal, o pedido aparece aqui para você decidir.",
       ),
     ).toBeInTheDocument();
   });

@@ -53,7 +53,12 @@ import {
   statusInicialDoPedido,
   type BloqueioDoPedido,
 } from "../../portal/regras-portal";
+import { PortalAvisosService } from "../../portal/portal-avisos.service";
 import { RecusaDoPortalException } from "../../portal/recusa-do-portal";
+import {
+  destinoDaResposta,
+  type RespostaASugestao,
+} from "../../portal/regras-sugestao";
 import {
   AlterarAusenciaDto,
   GrupoDeTipo,
@@ -307,7 +312,39 @@ export class AusenciasService {
     private readonly prisma: PrismaService,
     private readonly auditoria: PessoasAuditoriaService,
     private readonly politicas: PoliticasFeriasService,
+    private readonly avisos: PortalAvisosService,
   ) {}
+
+  /**
+   * T224 — pedido feito pela própria pessoa no Portal (a conta que registrou
+   * é a dela): a decisão vai por e-mail. Falha no aviso não derruba nada.
+   */
+  private async avisarDecisaoDoPortal(
+    linha: {
+      id: string;
+      empresaId: string;
+      colaboradorId: string;
+      registradoPorId: string;
+    },
+    aprovado: boolean,
+  ): Promise<void> {
+    const doPortal = await this.prisma.accessUserColaborador.findFirst({
+      where: {
+        userId: linha.registradoPorId,
+        colaboradorId: linha.colaboradorId,
+        empresaId: linha.empresaId,
+      },
+      select: { id: true },
+    });
+    if (!doPortal) return;
+    await this.avisos.avisarPessoa(
+      linha.empresaId,
+      linha.colaboradorId,
+      "ferias",
+      aprovado,
+      linha.id,
+    );
+  }
 
   // ---- lista ---------------------------------------------------------------
 
@@ -923,8 +960,8 @@ export class AusenciasService {
           empresaId,
         );
       }
-      // Sem o Portal, quem pediu não responde à sugestão: aprovar aqui
-      // aprovaria as datas antigas. Para seguir, edita-se ou recusa-se.
+      // A sugestão aguarda a resposta de quem pediu (no Portal): aprovar
+      // aqui aprovaria as datas antigas. Para seguir, edita-se ou recusa-se.
       if (decisao === "aprovar" && atual.status === "ajuste_sugerido") {
         throw new CamposRecusadosException([
           { campo: "sugestao", motivo: "aguardando_resposta" },
@@ -963,6 +1000,12 @@ export class AusenciasService {
       if (desfaz) await this.desfazerEConferir(tx, ctx, atual.id, empresaId);
       return atualizada;
     });
+    if (
+      (decisao === "aprovar" && linha.status === "aprovada") ||
+      (decisao === "recusar" && linha.status === "recusada")
+    ) {
+      await this.avisarDecisaoDoPortal(linha, decisao === "aprovar");
+    }
     const fotos = await this.fotos(empresaId, [linha.colaboradorId]);
     return paraApi(linha, fotos, veAnexo(ctx));
   }
@@ -970,7 +1013,7 @@ export class AusenciasService {
   /**
    * "Sugerir outras datas" (como a referência): o pedido pendente fica em
    * "Ajuste sugerido", com o novo período e a mensagem; quem pediu aceita ou
-   * pede outra data (pelo Portal, quando ele existir).
+   * recusa pelo Portal (`responderSugestaoPeloPortal`).
    */
   async sugerir(
     ausenciaId: string,
@@ -1536,6 +1579,125 @@ export class AusenciasService {
         alvo.empresaId,
       );
     });
+  }
+
+  /**
+   * T224 — a pessoa responde à "sugestão de outras datas" (veja
+   * `regras-sugestao.ts`): aceitar troca as datas e devolve o pedido ao RH;
+   * recusar cancela. Só o pedido dela, em "Ajuste sugerido"; de outra
+   * pessoa ou inexistente, o mesmo 404.
+   */
+  async responderSugestaoPeloPortal(
+    alvo: AlvoDaPessoa,
+    ausenciaId: string,
+    resposta: RespostaASugestao,
+    ctx: PessoasAuditContext,
+  ): Promise<AusenciaApi> {
+    const existe = await this.prisma.ausencia.findFirst({
+      where: {
+        id: ausenciaId,
+        colaboradorId: alvo.colaboradorId,
+        empresaId: alvo.empresaId,
+        excluidaEm: null,
+      },
+      select: { id: true },
+    });
+    if (!existe) {
+      return this.auditoria.negarAcesso(
+        ctx,
+        "ausencia",
+        ausenciaId,
+        alvo.empresaId,
+      );
+    }
+    const principal =
+      resposta === "aceitar"
+        ? await this.vinculoPrincipal(alvo.colaboradorId, alvo.empresaId, ctx)
+        : null;
+    const linha = await this.prisma.$transaction(async (tx) => {
+      await this.travarSaldo(tx, alvo.colaboradorId, alvo.empresaId);
+      // Lido de novo sob a trava: o RH pode ter editado no meio.
+      const atual = await tx.ausencia.findFirstOrThrow({
+        where: { id: ausenciaId },
+        include: INCLUSAO,
+      });
+      const destino = destinoDaResposta(
+        {
+          status: atual.status,
+          sugestaoInicio: atual.sugestaoInicio
+            ? diaDe(atual.sugestaoInicio)
+            : null,
+          sugestaoFim: atual.sugestaoFim ? diaDe(atual.sugestaoFim) : null,
+          pedidoPelaPessoa: atual.registradoPorId === ctx.actor.id,
+        },
+        resposta,
+      );
+      if (destino === null) {
+        throw new RecusaDoPortalException("sem_sugestao");
+      }
+      if (destino.status === "cancelada") {
+        const cancelada = await tx.ausencia.update({
+          where: { id: atual.id },
+          data: { status: "cancelada" },
+          include: INCLUSAO,
+        });
+        await this.auditoria.registrarMutacao(
+          tx,
+          ctx,
+          "portal_ausencia_sugestao_recusada",
+          "ausencia",
+          atual.id,
+          alvo.empresaId,
+        );
+        return cancelada;
+      }
+      // Aceitar: as regras do registro valem para as novas datas
+      // (vínculo, sobreposição e saldo), sem contar o próprio pedido.
+      const dto = {
+        colaboradorId: alvo.colaboradorId,
+        tipo: atual.tipo,
+        inicio: destino.inicio,
+        fim: destino.fim,
+        diasVendidos: atual.diasVendidos,
+        aprovada: false,
+      } as RegistrarAusenciaDto;
+      const erros = foraDoVinculo(principal!, destino.inicio, destino.fim);
+      if (erros.length > 0) throw new CamposRecusadosException(erros);
+      const periodoInicio = await this.conferirNoBanco(
+        tx,
+        dto,
+        alvo.empresaId,
+        principal!,
+        regraDeFeriasDoTipo(principal!.tipo),
+        atual.id,
+      );
+      const aceita = await tx.ausencia.update({
+        where: { id: atual.id },
+        data: {
+          inicio: dataDoDia(destino.inicio),
+          fim: dataDoDia(destino.fim),
+          periodoAquisitivoInicio: periodoInicio
+            ? dataDoDia(periodoInicio)
+            : atual.periodoAquisitivoInicio,
+          sugestaoInicio: null,
+          sugestaoFim: null,
+          status: destino.status,
+          decididoPorId: null,
+          decididoEm: null,
+        },
+        include: INCLUSAO,
+      });
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        "portal_ausencia_sugestao_aceita",
+        "ausencia",
+        atual.id,
+        alvo.empresaId,
+      );
+      return aceita;
+    });
+    return paraApi(linha, new Map(), false);
   }
 
   // ---- ajustar período (reinício da contagem) ------------------------------
@@ -2138,7 +2300,7 @@ export function proximoStatus(
     case "aprovar":
       if (atual === "aprovada") return atual;
       // Ajuste sugerido: aprovar aprovaria as datas antigas, e quem pediu
-      // ainda não respondeu à sugestão (Portal, quando existir).
+      // ainda não respondeu à sugestão (no Portal).
       if (atual === "ajuste_sugerido") return null;
       return PENDENTES.includes(atual) ? "aprovada" : null;
     case "recusar":

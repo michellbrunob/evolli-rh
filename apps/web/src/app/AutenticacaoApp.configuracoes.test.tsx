@@ -145,7 +145,11 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Seu acesso" })).toBeNull();
     expect(valor("Papel")).toBe("RH");
-    expect(rede).not.toHaveBeenCalled();
+    // T224 — só o contador do Portal no menu (RH com empresa ativa).
+    const chamadas = rede.mock.calls.map((c) => String(c[0]));
+    expect(chamadas.filter((u) => !u.endsWith("/v1/portal/pendentes"))).toEqual(
+      [],
+    );
   });
 
   it("master técnico sem empresa ativa: 'Nenhuma empresa ativa'", async () => {

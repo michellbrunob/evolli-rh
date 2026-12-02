@@ -313,3 +313,42 @@
     margin: 0;
   }
 }
+
+/* T224 — sugestão de outras datas: a linha inteira, abaixo do pedido. */
+.ferias-portal__sugestao {
+  display: grid;
+  flex: 1 1 100%;
+  grid-column: 1 / -1;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+}
+
+.ferias-portal__sugestao-texto {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: flex-start;
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+
+.ferias-portal__sugestao-texto svg {
+  flex: 0 0 auto;
+  margin-top: var(--space-xxs);
+}
+
+.ferias-portal__sugestao-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+@media (max-width: 767px) {
+  .ferias-portal__sugestao-acoes .evolli-button {
+    width: 100%;
+    justify-content: center;
+    white-space: normal;
+  }
+}

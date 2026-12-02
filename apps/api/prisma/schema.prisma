@@ -860,6 +860,8 @@ enum AuditAction {
   portal_dados_alteracao_cancelada @map("portal.dados.alteracao_cancelada")
   portal_ausencia_pedida           @map("portal.ausencia.pedida")
   portal_ausencia_cancelada        @map("portal.ausencia.cancelada")
+  portal_ausencia_sugestao_aceita   @map("portal.ausencia.sugestao_aceita")
+  portal_ausencia_sugestao_recusada @map("portal.ausencia.sugestao_recusada")
   portal_senha_alterada            @map("portal.senha.alterada")
   // T224 (paridade) — pedidos do Portal que o RH aprova (dependente, conta,
   // formação, foto e troca na escala) e o "Não sou eu" da ativação.

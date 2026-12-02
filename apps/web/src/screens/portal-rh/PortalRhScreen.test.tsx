@@ -26,7 +26,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("../../api/portalClient", () => api);
 
-import { PortalRhScreen } from "./PortalRhScreen";
+import { PortalRhScreen, prazoDoConvite } from "./PortalRhScreen";
 
 const pessoa = (
   id: string,
@@ -58,6 +58,7 @@ const RESUMO: ResumoDosConvites = {
     pessoa("a", "Ana Sintética", "nao_convidado"),
     pessoa("b", "Bruno Sintético", "expirado"),
     pessoa("c", "Carla Sintética", "convidado", {
+      convidadoEm: "2026-12-01T12:00:00.000Z",
       expiraEm: "2026-12-08T12:00:00.000Z",
     }),
     pessoa("d", "Davi Sintético", "sem_email"),
@@ -145,7 +146,7 @@ describe("T224 — Portal do colaborador (RH)", () => {
     expect(await screen.findByText("2 convites enviados.")).toBeInTheDocument();
   });
 
-  it("seleção: uma pessoa; sem e-mail não se seleciona", async () => {
+  it("seleção: uma pessoa; sem e-mail fica sem caixa (só o aviso)", async () => {
     render(<PortalRhScreen />);
     fireEvent.click(
       await screen.findByRole("checkbox", {
@@ -153,8 +154,10 @@ describe("T224 — Portal do colaborador (RH)", () => {
       }),
     );
     expect(
-      screen.getByRole("checkbox", { name: "Selecionar Davi Sintético" }),
-    ).toBeDisabled();
+      screen.queryByRole("checkbox", { name: "Selecionar Davi Sintético" }),
+    ).toBeNull();
+    const davi = screen.getByText("Davi Sintético").closest("li")!;
+    expect(davi).toHaveTextContent("Sem e-mail");
     fireEvent.click(screen.getByRole("button", { name: "Convidar 1 pessoa" }));
     const janela = await screen.findByRole("dialog", {
       name: "Enviar 1 convite?",
@@ -163,6 +166,81 @@ describe("T224 — Portal do colaborador (RH)", () => {
       within(janela).getByRole("button", { name: "Enviar 1 convite" }),
     );
     await waitFor(() => expect(api.enviarConvites).toHaveBeenCalledWith(["c"]));
+  });
+
+  it("cada linha abre a ficha da pessoa", async () => {
+    render(<PortalRhScreen />);
+    const link = await screen.findByRole("link", { name: "Ana Sintética" });
+    expect(link).toHaveAttribute("href", "#/pessoas/colaboradores/a/dados");
+    // Clicar na linha (fora dos controles) também abre a ficha.
+    window.history.replaceState(null, "", "/#/portal");
+    fireEvent.click(link.closest("li")!.querySelector(".portal-rh__avatar")!);
+    expect(window.location.hash).toBe("#/pessoas/colaboradores/a/dados");
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("convidados: data do envio e o prazo, com plural", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-02T15:00:00.000Z"));
+    try {
+      render(<PortalRhScreen />);
+      const carla = (await screen.findByText("Carla Sintética")).closest("li")!;
+      expect(carla).toHaveTextContent(
+        "Convite enviado em 01/12 · expira em 6 dias",
+      );
+      expect(
+        prazoDoConvite(
+          "2026-12-03T12:00:00.000Z",
+          new Date("2026-12-02T15:00:00.000Z"),
+        ),
+      ).toBe("expira em 1 dia");
+      expect(
+        prazoDoConvite(
+          "2026-12-02T20:00:00.000Z",
+          new Date("2026-12-02T15:00:00.000Z"),
+        ),
+      ).toBe("expira hoje");
+      expect(
+        prazoDoConvite(
+          "2026-12-01T12:00:00.000Z",
+          new Date("2026-12-02T15:00:00.000Z"),
+        ),
+      ).toBe("vencido");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("busca por nome e paginação de 20", async () => {
+    const muitas = Array.from({ length: 25 }, (_, i) =>
+      pessoa(
+        `p${i}`,
+        `Pessoa ${String(i + 1).padStart(2, "0")}`,
+        "nao_convidado",
+      ),
+    );
+    api.obterConvites.mockResolvedValue({ ...RESUMO, pessoas: muitas });
+    render(<PortalRhScreen />);
+    expect(await screen.findByText("Pessoa 01")).toBeInTheDocument();
+    expect(screen.queryByText("Pessoa 21")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
+    expect(screen.getByText("Pessoa 21")).toBeInTheDocument();
+    expect(screen.queryByText("Pessoa 01")).toBeNull();
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: "Buscar por nome" }),
+      {
+        target: { value: "pessoa 03" },
+      },
+    );
+    expect(screen.getByText("Pessoa 03")).toBeInTheDocument();
+    expect(screen.queryByText("Pessoa 21")).toBeNull();
+    fireEvent.change(
+      screen.getByRole("searchbox", { name: "Buscar por nome" }),
+      {
+        target: { value: "ninguém" },
+      },
+    );
+    expect(screen.getByText("Ninguém com esse nome.")).toBeInTheDocument();
   });
 
   it("revogar o convite aberto", async () => {

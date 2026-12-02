@@ -182,7 +182,7 @@ describe("PoliticasFeriasScreen (T215) — lista", () => {
     expect(ativa).toHaveTextContent("Antecedência de 30 dias");
     expect(ativa).toHaveTextContent("Até 2 períodos · e mais 4");
     expect(ativa).toHaveTextContent("Avisa e deixa enviar");
-    expect(ativa).toHaveTextContent("Quando o Portal existir");
+    expect(ativa).toHaveTextContent("Nos pedidos pelo Portal");
     expect(inativa).toHaveTextContent("Inativa");
     expect(inativa).toHaveTextContent("CLT, Estágio");
     expect(inativa).toHaveTextContent("Todas as pessoas · 0 pessoas");
@@ -335,13 +335,15 @@ describe("PoliticasFeriasScreen (T215) — assistente", () => {
     // Aprovação pelo gestor depende do Portal: aparece, mas não se escolhe.
     const gestor = screen.getByRole("radio", { name: /^Só o gestor direto/ });
     expect(gestor).toBeDisabled();
-    expect(gestor).toHaveTextContent("Quando o Portal existir.");
+    expect(gestor).toHaveTextContent(
+      "Quando o gestor puder decidir pelo sistema.",
+    );
     fireEvent.click(gestor);
     // Lembrete: nada o usa hoje, não aparece.
     expect(screen.queryByText(/Lembrete/)).toBeNull();
     expect(
       screen.getByText(
-        "Vale para os pedidos do colaborador, quando o Portal existir. Hoje, o RH registra com motivo.",
+        "Vale para os pedidos do colaborador pelo Portal. O RH registra com motivo.",
       ),
     ).toBeInTheDocument();
     proxima();

@@ -568,6 +568,11 @@ export async function avisarQueNaoSou(token: string): Promise<void> {
 
 // ---- RH: pedidos do Portal e registros da ficha
 
+/** T224 — o contador do item "Portal" do menu (empresa ativa). */
+export function contarPendentesDoPortal(): Promise<{ pendentes: number }> {
+  return pedir("/portal/pendentes");
+}
+
 export function listarPedidosDoPortal(
   situacao: "pendente" | "decididas" = "pendente",
 ): Promise<{ itens: PedidoAoRh[]; pendentes: number }> {
@@ -695,6 +700,17 @@ export function cancelarPedido(id: string): Promise<void> {
   return pedir(`/portal/eu/ferias/${q(id)}/cancelar`, "POST");
 }
 
+/**
+ * T224 — resposta à sugestão de outras datas: aceitar troca as datas e o
+ * pedido volta ao RH; recusar cancela o pedido.
+ */
+export function responderSugestao(
+  id: string,
+  resposta: "aceitar" | "recusar",
+): Promise<AusenciaApi> {
+  return pedir(`/portal/eu/ferias/${q(id)}/sugestao/${resposta}`, "POST");
+}
+
 export interface PesquisasDoPortal {
   paraResponder: {
     id: string;
@@ -820,6 +836,9 @@ export interface PessoaDoConvite {
   situacao: SituacaoNoPortal;
   convidadoEm: string | null;
   expiraEm: string | null;
+  /** Só na ficha (`obterConviteDaPessoa`): quem está no Portal. */
+  contaCriadaEm?: string | null;
+  ultimoAcessoEm?: string | null;
 }
 
 export interface ResumoDosConvites {

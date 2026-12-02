@@ -14,12 +14,14 @@ vi.mock("../../api/portalClient", async (original) => ({
   simularPedido: vi.fn(),
   enviarPedido: vi.fn(),
   cancelarPedido: vi.fn(),
+  responderSugestao: vi.fn(),
 }));
 
 const obterFerias = vi.mocked(api.obterFerias);
 const simularPedido = vi.mocked(api.simularPedido);
 const enviarPedido = vi.mocked(api.enviarPedido);
 const cancelarPedido = vi.mocked(api.cancelarPedido);
+const responderSugestao = vi.mocked(api.responderSugestao);
 
 function ausencia(extra: Partial<AusenciaDoPortal>): AusenciaDoPortal {
   return {
@@ -102,6 +104,45 @@ describe("FeriasPortal", () => {
     expect(botoes).toHaveLength(1);
     fireEvent.click(botoes[0]!);
     expect(cancelarPedido).toHaveBeenCalledWith("a1");
+  });
+
+  it("sugestão de outras datas: a pessoa vê as datas e aceita ou recusa", async () => {
+    obterFerias.mockResolvedValue({
+      ...FERIAS,
+      historico: [
+        ausencia({
+          status: "ajuste_sugerido",
+          sugestao: { inicio: "2026-12-21", fim: "2026-12-22" },
+        }),
+        // Lançado pelo RH: sem resposta da pessoa.
+        ausencia({
+          id: "a3",
+          status: "ajuste_sugerido",
+          pedidoPorVoce: false,
+          sugestao: { inicio: "2026-12-28", fim: "2026-12-28" },
+        }),
+      ],
+    });
+    responderSugestao.mockResolvedValue(ausencia({}));
+    render(comPortal(<FeriasPortal />));
+    const caixa = await screen.findByRole("group", {
+      name: "Outras datas sugeridas",
+    });
+    expect(caixa).toHaveTextContent("21/12/2026 a 22/12/2026");
+    expect(
+      screen.getAllByRole("group", { name: "Outras datas sugeridas" }),
+    ).toHaveLength(1);
+    fireEvent.click(
+      within(caixa).getByRole("button", { name: "Aceitar as novas datas" }),
+    );
+    expect(responderSugestao).toHaveBeenCalledWith("a1", "aceitar");
+    await vi.waitFor(() => expect(obterFerias).toHaveBeenCalledTimes(2));
+    fireEvent.click(
+      within(
+        await screen.findByRole("group", { name: "Outras datas sugeridas" }),
+      ).getByRole("button", { name: "Recusar e cancelar o pedido" }),
+    );
+    expect(responderSugestao).toHaveBeenCalledWith("a1", "recusar");
   });
 
   it("período em andamento e contrato sem férias", async () => {

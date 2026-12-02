@@ -120,6 +120,23 @@ marca Evolli.
 - Férias, Minha escala, Início, Desenvolvimento (`?aba=reunioes`), ativação com link inválido e folha "Mais"
   ajustados; iniciais do avatar ignoram pontuação.
 
+### Avisos e menu (RH/DP)
+
+- Avisos por e-mail pela fila da T221 (categoria `aviso`; cota de 24 h e lista permitida): ao RH/DP da empresa
+  (contas `rh` e `dp` ativas com acesso à empresa) quando chega pelo Portal uma alteração de dados, um pedido ou
+  um pedido de férias; à pessoa (e-mail do cadastro) quando o RH aprova ou recusa uma alteração ou um pedido. Os
+  textos não levam o conteúdo do pedido; falha no aviso não derruba a operação.
+- Item "Portal" do menu lateral com selo "Beta" e contador de pendentes (alterações e pedidos abertos da empresa
+  ativa), por `GET /v1/portal/pendentes`. Férias pedidas no Portal: a decisão do RH (aprovar ou recusar) também
+  vai por e-mail à pessoa.
+- Lado do RH: lista de quem ainda não está no Portal com busca, páginas de 20 e linha que abre a ficha; "Convite
+  enviado em dd/mm · expira em N dias"; janela de convite com selo por pessoa e contagem com plural. Ficha: faixa
+  com "Conta ativa", criação da conta e último acesso (API devolve `contaCriadaEm` e `ultimoAcessoEm`) ou o convite
+  com e-mail e prazo; o grupo "Portal do colaborador" do menu ⋯ some para quem já está no Portal.
+- Sugestão de outra data: a pessoa vê as datas sugeridas em Férias e ausências e aceita (o pedido passa às datas
+  sugeridas e volta ao RH, com nova conferência de vínculo, sobreposição e saldo) ou recusa (o pedido é cancelado
+  e o saldo volta); só a própria pessoa responde (404 para pedido de outra), com auditoria própria.
+
 ## Limitações
 
 - Mural de comunicados, eventos, enquetes e curtidas ficam para a fatia 2 (D6).
@@ -131,7 +148,6 @@ marca Evolli.
   gestor. Aprovar a troca não altera o quadro da escala (o RH ajusta).
 - Dados bancários e formação: o RH só lê na edição do colaborador; incluir, editar e remover pelo RH ficam para
   a entrega do cadastro.
-- Sem avisos por e-mail ao RH sobre pedidos novos e à pessoa sobre a decisão; o RH vê as pendências nas telas.
 - Criação de solicitações da Central pelo Portal não entrou; os pedidos são feitos em Férias e ausências e em
   Editar meus dados.
 - Pesquisa anônima continua listada como aberta depois de respondida (por desenho, nada liga a pessoa à resposta).

@@ -14,6 +14,7 @@ import type {
   PerfilPessoalDto,
 } from "../pessoas/dados-pessoais/dados-pessoais.dto";
 import type { RegistrarContatosColaboradorDto } from "../pessoas/contatos/contato-colaborador.dto";
+import { PortalAvisosService } from "./portal-avisos.service";
 import type { AlvoDoPortal } from "./portal.guard";
 import { RecusaDoPortalException } from "./recusa-do-portal";
 import {
@@ -103,6 +104,7 @@ export class PortalAlteracoesService {
     private readonly auditService: AuditService,
     private readonly contatos: ContatoColaboradorService,
     private readonly dadosPessoais: DadosPessoaisColaboradorService,
+    private readonly avisos: PortalAvisosService,
   ) {}
 
   private async auditar(
@@ -243,8 +245,9 @@ export class PortalAlteracoesService {
     if (recusas.length > 0) {
       throw new RecusaDoPortalException("dados_recusados", { campos: recusas });
     }
+    let criadaApi: AlteracaoApi;
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      criadaApi = await this.prisma.$transaction(async (tx) => {
         const criada = await tx.portalAlteracaoDados.create({
           data: {
             empresaId: alvo.empresaId,
@@ -273,6 +276,9 @@ export class PortalAlteracoesService {
       }
       throw erro;
     }
+    // Depois do commit: o aviso ao RH (falha não derruba o pedido).
+    await this.avisos.avisarRh(alvo.empresaId, "alteracao_dados", criadaApi.id);
+    return criadaApi;
   }
 
   async cancelar(
@@ -389,7 +395,7 @@ export class PortalAlteracoesService {
     // Uma transação só: a decisão, contatos, dados pessoais, endereço e a
     // trilha. Qualquer falha no meio desfaz tudo — a alteração segue
     // pendente e nada fica gravado pela metade.
-    await this.prisma.$transaction(async (tx) => {
+    const colaboradorId = await this.prisma.$transaction(async (tx) => {
       const linha = await this.reservar(
         alteracaoId,
         empresaId,
@@ -411,7 +417,15 @@ export class PortalAlteracoesService {
         alteracaoId,
         empresaId,
       );
+      return linha.colaboradorId;
     });
+    await this.avisos.avisarPessoa(
+      empresaId,
+      colaboradorId,
+      "alteracao_dados",
+      true,
+      alteracaoId,
+    );
     return paraApi(
       await this.prisma.portalAlteracaoDados.findUniqueOrThrow({
         where: { id: alteracaoId },
@@ -427,13 +441,26 @@ export class PortalAlteracoesService {
   ): Promise<AlteracaoApi> {
     const empresaId = this.empresaDoRh(ctx);
     const texto = motivo.trim().replace(/\s+/g, " ").slice(0, 500);
-    await this.reservar(alteracaoId, empresaId, "recusada", texto || null, ctx);
+    const linha = await this.reservar(
+      alteracaoId,
+      empresaId,
+      "recusada",
+      texto || null,
+      ctx,
+    );
     await this.auditar(
       this.prisma,
       ctx,
       "portal_dados_alteracao_recusada",
       alteracaoId,
       empresaId,
+    );
+    await this.avisos.avisarPessoa(
+      empresaId,
+      linha.colaboradorId,
+      "alteracao_dados",
+      false,
+      alteracaoId,
     );
     return paraApi(
       await this.prisma.portalAlteracaoDados.findUniqueOrThrow({

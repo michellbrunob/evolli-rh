@@ -13,6 +13,9 @@ import {
   telaPublicaDoPortal,
   tokenDaPesquisaPublica,
 } from "./rotaPublica";
+// Os tokens valem para todas as páginas, públicas também (Termos,
+// Privacidade, Ajuda, ativação): sem eles, abertas direto, vinham sem estilo.
+import "./tokens.css";
 
 // T216 — cada lado num pacote próprio: o link público baixa só a página de
 // resposta (leve), sem o shell autenticado e as telas do sistema.

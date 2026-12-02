@@ -12,6 +12,7 @@ import {
   Query,
   Req,
   Res,
+  ForbiddenException,
   UnsupportedMediaTypeException,
   UseGuards,
 } from "@nestjs/common";
@@ -72,6 +73,7 @@ import { PortalConvitesService } from "./portal-convites.service";
 import { PortalAlteracoesService } from "./portal-alteracoes.service";
 import { PortalEuService } from "./portal-eu.service";
 import { PortalPedidosService } from "./portal-pedidos.service";
+import { PortalAvisosService } from "./portal-avisos.service";
 import { CepService } from "../cep/cep.service";
 import { AlvoPortal, PortalGuard, type AlvoDoPortal } from "./portal.guard";
 
@@ -95,7 +97,19 @@ export class PortalRhController {
     private readonly convites: PortalConvitesService,
     private readonly alteracoes: PortalAlteracoesService,
     private readonly pedidos: PortalPedidosService,
+    private readonly avisos: PortalAvisosService,
   ) {}
+
+  /** T224 — o contador do item "Portal" do menu: pendentes da empresa. */
+  @Get("pendentes")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("portal_alteracao_dados", "read")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Pendentes do Portal na empresa ativa" })
+  contarPendentes(@CurrentUser() a: AccessUser) {
+    if (a.companyId === null) throw new ForbiddenException();
+    return this.avisos.pendentes(a.companyId);
+  }
 
   // ---- T224 (paridade): pedidos do Portal (dependente, conta, formação,
   // troca na escala) e os registros gravados, para a ficha.
@@ -351,6 +365,7 @@ export class PortalEuController {
     private readonly documentos: DocumentoColaboradorService,
     private readonly pedidos: PortalPedidosService,
     private readonly cep: CepService,
+    private readonly avisos: PortalAvisosService,
   ) {}
 
   /** T224 — CEP para o "Editar meus dados" (só leitura, com limite). */
@@ -627,13 +642,16 @@ export class PortalEuController {
 
   @Post("ferias")
   @UseGuards(CsrfGuard)
-  pedir(
+  async pedir(
     @AlvoPortal() alvo: AlvoDoPortal,
     @Body() dto: PedidoDeAusenciaDto,
     @CurrentUser() a: AccessUser,
     @Req() r: Request,
   ) {
-    return this.ausencias.pedirPeloPortal(alvo, dto, ctx(a, r));
+    const pedido = await this.ausencias.pedirPeloPortal(alvo, dto, ctx(a, r));
+    // T224 — aviso ao RH depois do pedido gravado (falha não derruba).
+    await this.avisos.avisarRh(alvo.empresaId, "ferias", pedido.id);
+    return pedido;
   }
 
   @Post("ferias/:ausenciaId/cancelar")
@@ -646,6 +664,42 @@ export class PortalEuController {
     @Req() r: Request,
   ): Promise<void> {
     await this.ausencias.cancelarPeloPortal(alvo, ausenciaId, ctx(a, r));
+  }
+
+  /** T224 — aceitar as datas sugeridas pelo gestor ou pelo RH. */
+  @Post("ferias/:ausenciaId/sugestao/aceitar")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(CsrfGuard)
+  aceitarSugestao(
+    @AlvoPortal() alvo: AlvoDoPortal,
+    @Param("ausenciaId", ParseUUIDPipe) ausenciaId: string,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.ausencias.responderSugestaoPeloPortal(
+      alvo,
+      ausenciaId,
+      "aceitar",
+      ctx(a, r),
+    );
+  }
+
+  /** T224 — recusar a sugestão: o pedido é cancelado. */
+  @Post("ferias/:ausenciaId/sugestao/recusar")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(CsrfGuard)
+  recusarSugestao(
+    @AlvoPortal() alvo: AlvoDoPortal,
+    @Param("ausenciaId", ParseUUIDPipe) ausenciaId: string,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.ausencias.responderSugestaoPeloPortal(
+      alvo,
+      ausenciaId,
+      "recusar",
+      ctx(a, r),
+    );
   }
 
   // ---- pesquisas, desenvolvimento e solicitações

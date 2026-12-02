@@ -198,6 +198,7 @@ import {
   ID_NAVEGACAO_PAINEL,
   PainelNavigation,
 } from "./PainelNavigation";
+import { usePendentesDoPortal } from "./usePendentesDoPortal";
 import {
   SeletorEmpresaAtiva,
   type EmpresaAtivaExibida,
@@ -1215,6 +1216,12 @@ export function App({
     };
   });
   const [destinoAtivoId, setDestinoAtivoId] = useState(entradaDaUrl.destino);
+  // T224 — pendências do Portal no item do menu (só quem decide).
+  const contadoresDoMenu = usePendentesDoPortal(
+    papelDoAtor,
+    empresaAtiva !== null,
+    destinoAtivoId,
+  );
   /**
    * T198 — a ficha do colaborador aberta em Colaboradores (D17, D18): o
    * colaborador e a aba, sempre os da URL. `null` é a listagem.
@@ -2265,6 +2272,7 @@ export function App({
               papel={papelDoAtor}
               recolhido={trilho}
               onExpandir={expandirMenu}
+              contadores={contadoresDoMenu}
             />
 
             <DicaDoTrilho raizRef={sidebarRef} ativa={!modoGaveta} />

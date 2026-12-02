@@ -24,7 +24,13 @@ import {
   type ResumoDosConvites,
 } from "../../api/portalClient";
 import { Button, StatusBadge } from "../../components";
-import { formatarInstante } from "../../format/data";
+import {
+  diaCivilDeHoje,
+  diaMesComZero,
+  formatarInstante,
+} from "../../format/data";
+import { rotaDaFicha } from "../../app/rotasDoShell";
+import { PaginacaoSimples } from "../pessoas/PaginacaoSimples";
 import { plural } from "../../format/plural";
 import { Dialog } from "../../ui";
 import {
@@ -49,6 +55,48 @@ import "./PortalRh.css";
 export const PORTAL_RH_TITULO_ID = "portal-rh-titulo";
 
 type Filtro = "todos" | "nao_convidados" | "convidados" | "sem_email";
+
+/** Linhas por página na lista de quem ainda não está no Portal. */
+const POR_PAGINA = 20;
+
+/** Dias civis (fuso de negócio) entre dois instantes. */
+function diasEntre(de: Date, ate: Date): number {
+  const dia = (d: Date) => Date.parse(`${diaCivilDeHoje(d)}T00:00:00Z`);
+  return Math.round((dia(ate) - dia(de)) / 86_400_000);
+}
+
+/** O prazo do link: "expira em 6 dias", "expira em 1 dia", "expira hoje" ou "vencido". */
+export function prazoDoConvite(
+  expiraEm: string,
+  agora: Date = new Date(),
+): string {
+  const fim = new Date(expiraEm);
+  if (fim.getTime() <= agora.getTime()) return "vencido";
+  const dias = diasEntre(agora, fim);
+  return dias <= 0 ? "expira hoje" : `expira em ${plural(dias, "dia", "dias")}`;
+}
+
+/** "Convite enviado em 01/12 · expira em 6 dias" (convidados e vencidos). */
+function linhaDoConvite(p: PessoaDoConvite): string | null {
+  if (p.situacao !== "convidado" && p.situacao !== "expirado") return null;
+  const partes: string[] = [];
+  if (p.convidadoEm) {
+    partes.push(
+      `Convite enviado em ${diaMesComZero(diaCivilDeHoje(new Date(p.convidadoEm)))}`,
+    );
+  }
+  if (p.expiraEm) partes.push(prazoDoConvite(p.expiraEm));
+  return partes.length > 0 ? partes.join(" · ") : null;
+}
+
+/** Busca sem acento e sem caixa. */
+function semAcento(t: string): string {
+  return t
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .trim();
+}
 type Aba = "convites" | "alteracoes" | "pedidos";
 
 const GENERO: Readonly<Record<string, string>> = {
@@ -176,6 +224,8 @@ function Convites() {
   const [falhou, setFalhou] = useState(false);
   const [vez, setVez] = useState(0);
   const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [busca, setBusca] = useState("");
+  const [pagina, setPagina] = useState(1);
   const [selecionados, setSelecionados] = useState<ReadonlySet<string>>(
     new Set(),
   );
@@ -206,7 +256,16 @@ function Convites() {
     [dados],
   );
   const contagem = (f: Filtro) => fora.filter((p) => noFiltro(p, f)).length;
-  const visiveis = fora.filter((p) => noFiltro(p, filtro));
+  const termo = semAcento(busca);
+  const filtrados = fora.filter(
+    (p) => noFiltro(p, filtro) && (!termo || semAcento(p.nome).includes(termo)),
+  );
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const visiveis = filtrados.slice(
+    (paginaAtual - 1) * POR_PAGINA,
+    paginaAtual * POR_PAGINA,
+  );
   const prontos = fora
     .filter((p) => pronto(p.situacao))
     .map((p) => p.colaboradorId);
@@ -384,17 +443,35 @@ function Convites() {
               type="button"
               className="portal-rh__pilula"
               aria-pressed={filtro === f}
-              onClick={() => setFiltro(f)}
+              onClick={() => {
+                setFiltro(f);
+                setPagina(1);
+              }}
             >
               {`${rotulo} · ${contagem(f)}`}
             </button>
           ))}
         </div>
+        <label className="portal-rh__busca">
+          <span className="portal-rh__so-leitor">Buscar por nome</span>
+          <input
+            type="search"
+            value={busca}
+            placeholder="Buscar por nome"
+            aria-label="Buscar por nome"
+            onChange={(e) => {
+              setBusca(e.target.value);
+              setPagina(1);
+            }}
+          />
+        </label>
         {visiveis.length === 0 ? (
           <p className="portal-rh__vazio">
             {fora.length === 0
               ? "Todas as pessoas ativas já estão no Portal."
-              : "Ninguém neste filtro."}
+              : termo
+                ? "Ninguém com esse nome."
+                : "Ninguém neste filtro."}
           </p>
         ) : (
           <ul className="portal-rh__pessoas">
@@ -402,31 +479,55 @@ function Convites() {
               const st = SITUACAO_NO_PORTAL[p.situacao];
               const marcavel = podeConvidar(p.situacao);
               const caixaId = `portal-rh-sel-${p.colaboradorId}`;
+              const ficha = rotaDaFicha({
+                colaboradorId: p.colaboradorId,
+                aba: "dados",
+              });
+              const convite = linhaDoConvite(p);
               return (
-                <li key={p.colaboradorId} className="portal-rh__pessoa">
-                  <input
-                    type="checkbox"
-                    id={caixaId}
-                    disabled={!marcavel}
-                    checked={selecionados.has(p.colaboradorId)}
-                    onChange={() => alternar(p.colaboradorId)}
-                    aria-label={`Selecionar ${p.nome}`}
-                  />
+                <li
+                  key={p.colaboradorId}
+                  className="portal-rh__pessoa portal-rh__pessoa--clicavel"
+                  onClick={(e) => {
+                    // A linha abre a ficha; caixa, botões e link seguem os seus.
+                    if (
+                      (e.target as HTMLElement).closest(
+                        "a, button, input, label",
+                      )
+                    )
+                      return;
+                    window.location.hash = ficha;
+                  }}
+                >
+                  {marcavel ? (
+                    <input
+                      type="checkbox"
+                      id={caixaId}
+                      checked={selecionados.has(p.colaboradorId)}
+                      onChange={() => alternar(p.colaboradorId)}
+                      aria-label={`Selecionar ${p.nome}`}
+                    />
+                  ) : (
+                    // Sem caixa: quem não pode receber fica só com o aviso.
+                    <span className="portal-rh__sem-caixa" aria-hidden="true" />
+                  )}
                   <span className="portal-rh__avatar" aria-hidden="true">
                     {iniciaisDe(p.nome)}
                   </span>
                   <span className="portal-rh__pessoa-texto">
-                    <span className="portal-rh__pessoa-nome">{p.nome}</span>
+                    <a className="portal-rh__pessoa-nome" href={ficha}>
+                      {p.nome}
+                    </a>
                     <span className="portal-rh__pessoa-sub">
                       {p.situacao === "sem_email"
                         ? "Sem e-mail no cadastro"
                         : [p.cargo, p.departamento]
                             .filter(Boolean)
                             .join(" · ") || "Cargo não informado"}
-                      {p.situacao === "convidado" && p.expiraEm
-                        ? ` · link vale até ${formatarInstante(p.expiraEm).split(" às ")[0]}`
-                        : ""}
                     </span>
+                    {convite ? (
+                      <span className="portal-rh__pessoa-sub">{convite}</span>
+                    ) : null}
                   </span>
                   <StatusBadge variant={st.variante}>{st.rotulo}</StatusBadge>
                   <span className="portal-rh__pessoa-acoes">
@@ -465,6 +566,13 @@ function Convites() {
             })}
           </ul>
         )}
+        <PaginacaoSimples
+          rotulo="Páginas de quem ainda não está no Portal"
+          pagina={paginaAtual}
+          totalPaginas={totalPaginas}
+          focoEstavel
+          onIrPara={setPagina}
+        />
         {r.semEmail > 0 ? (
           <p className="portal-rh__nota">
             <IconeAviso tamanho={16} />

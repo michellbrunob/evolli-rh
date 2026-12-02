@@ -79,7 +79,7 @@ import {
   IconeSucesso,
   IconeVoltar,
 } from "../../../ui/icones";
-import { formatarDiaCivil, formatarInstante } from "../../../format/data";
+import { formatarDiaCivil } from "../../../format/data";
 import { exibirTelefone } from "../../../format/mascaras";
 import { exibirCep } from "../../../format/mascaras";
 import { imprimirSomente } from "../../dashboard/exportacao";
@@ -137,6 +137,11 @@ import {
   type PessoaDoConvite,
 } from "../../../api/portalClient";
 import { ConviteDoPortalJanela } from "../../portal-rh/ConviteDoPortalJanela";
+import {
+  textoDaConta,
+  textoDoConviteEnviado,
+  textoDoPrazo,
+} from "./portalNaFicha";
 
 export const FICHA_DO_COLABORADOR_TITULO_ID = "ficha-do-colaborador-titulo";
 
@@ -678,7 +683,9 @@ export function FichaDoColaborador({
     situacaoPortal === "no_portal"
       ? `${trato.pronome} já acessa o Portal`
       : situacaoPortal === "convidado"
-        ? `Convite enviado; ${trato.pronomeNaFrase} ainda não entrou`
+        ? noPortal?.expiraEm
+          ? textoDoPrazo(noPortal.expiraEm)
+          : `Convite enviado; ${trato.pronomeNaFrase} ainda não entrou`
         : situacaoPortal === "expirado"
           ? "O link do convite venceu"
           : situacaoPortal === "outra_conta"
@@ -905,30 +912,37 @@ export function FichaDoColaborador({
                   <IconeMaisAcoes tamanho={18} />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="ficha-ref__menu">
-                  <p className="ficha-ref__menu-grupo">Portal do colaborador</p>
-                  <DropdownMenuItem
-                    className="ficha-ref__menu-item ficha-ref__menu-item--destaque"
-                    {...(portalConvidavel
-                      ? { onSelect: () => setConviteAberto(true) }
-                      : {
-                          "aria-disabled": "true",
-                          onSelect: (e: Event) => e.preventDefault(),
-                        })}
-                  >
-                    <IconeEnviar tamanho={18} />
-                    <span className="ficha-ref__menu-textos">
-                      <span>
-                        {situacaoPortal === "convidado" ||
-                        situacaoPortal === "expirado"
-                          ? "Reenviar convite do portal"
-                          : "Enviar convite do portal"}
-                      </span>
-                      <span className="ficha-ref__menu-ajuda">
-                        {ajudaDoPortal}
-                      </span>
-                    </span>
-                  </DropdownMenuItem>
-                  <RadixMenu.Separator className="ficha-ref__menu-divisor" />
+                  {/* Já no Portal: o grupo do convite some. */}
+                  {situacaoPortal === "no_portal" ? null : (
+                    <>
+                      <p className="ficha-ref__menu-grupo">
+                        Portal do colaborador
+                      </p>
+                      <DropdownMenuItem
+                        className="ficha-ref__menu-item ficha-ref__menu-item--destaque"
+                        {...(portalConvidavel
+                          ? { onSelect: () => setConviteAberto(true) }
+                          : {
+                              "aria-disabled": "true",
+                              onSelect: (e: Event) => e.preventDefault(),
+                            })}
+                      >
+                        <IconeEnviar tamanho={18} />
+                        <span className="ficha-ref__menu-textos">
+                          <span>
+                            {situacaoPortal === "convidado" ||
+                            situacaoPortal === "expirado"
+                              ? "Reenviar convite do portal"
+                              : "Enviar convite do portal"}
+                          </span>
+                          <span className="ficha-ref__menu-ajuda">
+                            {ajudaDoPortal}
+                          </span>
+                        </span>
+                      </DropdownMenuItem>
+                      <RadixMenu.Separator className="ficha-ref__menu-divisor" />
+                    </>
+                  )}
                   <p className="ficha-ref__menu-grupo">Colaborador</p>
                   <DropdownMenuItem
                     className="ficha-ref__menu-item"
@@ -1123,7 +1137,7 @@ export function FichaDoColaborador({
                 </h2>
                 {dados ? (
                   situacaoPortal === "no_portal" ? (
-                    <StatusBadge variant="success">No Portal</StatusBadge>
+                    <StatusBadge variant="success">Conta ativa</StatusBadge>
                   ) : situacaoPortal === "convidado" ? (
                     <StatusBadge variant="info">
                       {trato.convidado.charAt(0).toUpperCase() +
@@ -1142,9 +1156,16 @@ export function FichaDoColaborador({
               </span>
               <span className="ficha-ref__portal-texto">
                 {situacaoPortal === "no_portal"
-                  ? `${trato.oNome} já acessa o Portal do colaborador.`
+                  ? (textoDaConta(
+                      noPortal?.contaCriadaEm,
+                      noPortal?.ultimoAcessoEm,
+                    ) ?? `${trato.oNome} já acessa o Portal do colaborador.`)
                   : situacaoPortal === "convidado"
-                    ? `O convite foi enviado${noPortal?.expiraEm ? ` e vale até ${formatarInstante(noPortal.expiraEm).split(" às ")[0]}` : ""}. ${trato.oNome} ainda não criou a conta.`
+                    ? textoDoConviteEnviado(
+                        noPortal?.convidadoEm,
+                        noPortal?.email ?? email,
+                        noPortal?.expiraEm,
+                      )
                     : situacaoPortal === "expirado"
                       ? `O link do convite venceu. Reenvie para ${trato.pronomeNaFrase} criar a conta.`
                       : situacaoPortal === "outra_conta"

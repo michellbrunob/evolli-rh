@@ -65,6 +65,12 @@ export interface PessoaDoConvite {
   expiraEm: string | null;
 }
 
+/** A situação na ficha: com a conta e o último acesso de quem está no Portal. */
+export interface PessoaDaFicha extends PessoaDoConvite {
+  contaCriadaEm: string | null;
+  ultimoAcessoEm: string | null;
+}
+
 export interface ResumoDosConvites {
   resumo: {
     ativos: number;
@@ -272,17 +278,46 @@ export class PortalConvitesService {
     };
   }
 
-  /** A faixa "Portal do colaborador" da ficha. De outra empresa: 404. */
+  /**
+   * A faixa "Portal do colaborador" da ficha. De outra empresa: 404. Quem já
+   * está no Portal leva também quando criou a conta e o último acesso (a
+   * atividade mais recente de uma sessão da conta). Só leitura.
+   */
   async daPessoa(
     colaboradorId: string,
     ctx: ContextoDoRh,
-  ): Promise<PessoaDoConvite> {
+  ): Promise<PessoaDaFicha> {
     const empresaId = this.empresaDoRh(ctx);
     const [pessoa] = await this.situacoes(this.prisma, empresaId, [
       colaboradorId,
     ]);
     if (!pessoa) return this.negar(ctx, colaboradorId, empresaId);
-    return pessoa;
+    if (pessoa.situacao !== "no_portal") {
+      return { ...pessoa, contaCriadaEm: null, ultimoAcessoEm: null };
+    }
+    const ligacao = await this.prisma.accessUserColaborador.findFirst({
+      where: {
+        empresaId,
+        colaboradorId,
+        ...ligacaoVigente(hojeEmSaoPaulo()),
+        user: { role: "colaborador" },
+      },
+      orderBy: { criadoEm: "desc" },
+      select: { userId: true, user: { select: { createdAt: true } } },
+    });
+    if (!ligacao) {
+      return { ...pessoa, contaCriadaEm: null, ultimoAcessoEm: null };
+    }
+    const ultima = await this.prisma.accessSession.findFirst({
+      where: { userId: ligacao.userId },
+      orderBy: { lastSeenAt: "desc" },
+      select: { lastSeenAt: true },
+    });
+    return {
+      ...pessoa,
+      contaCriadaEm: ligacao.user.createdAt.toISOString(),
+      ultimoAcessoEm: ultima?.lastSeenAt.toISOString() ?? null,
+    };
   }
 
   private async negar(

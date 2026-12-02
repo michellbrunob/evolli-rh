@@ -1,3 +1,4 @@
+import { PortalAvisosService } from "../portal/portal-avisos.service";
 import { Module } from "@nestjs/common";
 import { AuthModule } from "../auth/auth.module";
 import { AuditModule } from "../audit/audit.module";
@@ -117,6 +118,9 @@ import { ComentarioColaboradorService } from "./comentarios/comentario-colaborad
     FeriasDoColaboradorController,
   ],
   providers: [
+    // T224 — avisos por e-mail do Portal (só Prisma e a fila global da
+    // T221): aqui para as decisões de ausência; o PortalModule reusa.
+    PortalAvisosService,
     PessoasAuditoriaService,
     ComentarioColaboradorService,
     ColaboradorService,
@@ -163,6 +167,7 @@ import { ComentarioColaboradorService } from "./comentarios/comentario-colaborad
   // T224 — o Portal do colaborador reaproveita as regras destes serviços,
   // sempre com a pessoa e a empresa resolvidas pelo `PortalGuard`.
   exports: [
+    PortalAvisosService,
     AusenciasService,
     BeneficiosService,
     DependentesService,

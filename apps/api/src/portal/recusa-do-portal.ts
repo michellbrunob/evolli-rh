@@ -22,7 +22,8 @@ export type CodigoDoPortal =
   | "alteracao_decidida"
   | "pedido_bloqueado"
   | "pedido_nao_cancelavel"
-  | "pesquisa_indisponivel";
+  | "pesquisa_indisponivel"
+  | "sem_sugestao";
 
 const STATUS: Record<CodigoDoPortal, HttpStatus> = {
   convite_invalido: HttpStatus.NOT_FOUND,
@@ -40,6 +41,8 @@ const STATUS: Record<CodigoDoPortal, HttpStatus> = {
   pedido_bloqueado: HttpStatus.UNPROCESSABLE_ENTITY,
   pedido_nao_cancelavel: HttpStatus.CONFLICT,
   pesquisa_indisponivel: HttpStatus.CONFLICT,
+  // Sem sugestão de outras datas a responder (ou já respondida).
+  sem_sugestao: HttpStatus.CONFLICT,
 };
 
 export class RecusaDoPortalException extends HttpException {

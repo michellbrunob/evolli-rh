@@ -363,7 +363,11 @@ export function AbaFeriasEAusencias({
               ? { onAjustar: () => setAjustando(true) }
               : {})}
           />
-          <ProximaAusencia dados={dados} hoje={hoje} />
+          <ProximaAusencia
+            dados={dados}
+            hoje={hoje}
+            primeiroNome={pessoa.nome.split(" ")[0] ?? pessoa.nome}
+          />
         </div>
 
         <Historico
@@ -830,9 +834,11 @@ function Saldo({
 function ProximaAusencia({
   dados,
   hoje,
+  primeiroNome,
 }: {
   readonly dados: FeriasDoColaboradorApi;
   readonly hoje: string;
+  readonly primeiroNome: string;
 }) {
   const a = dados.proximaAusencia;
   const faltam = a ? diasAte(hoje, a.inicio) : null;
@@ -886,7 +892,7 @@ function ProximaAusencia({
               Nenhuma ausência agendada
             </span>
             <span className="ferias-ficha__suave">
-              Quando houver férias ou outra ausência agendada, ela aparece aqui.
+              {`Quando ${primeiroNome} pedir férias ou day off pelo Portal, o pedido aparece aqui para você decidir.`}
             </span>
           </span>
         )}

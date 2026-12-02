@@ -177,6 +177,8 @@ export const AUDIT_ACTIONS = [
   "portal_dados_alteracao_cancelada",
   "portal_ausencia_pedida",
   "portal_ausencia_cancelada",
+  "portal_ausencia_sugestao_aceita",
+  "portal_ausencia_sugestao_recusada",
   "portal_senha_alterada",
   "portal_pedido_criado",
   "portal_pedido_aprovado",

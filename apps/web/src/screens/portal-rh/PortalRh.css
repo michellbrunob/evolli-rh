@@ -512,3 +512,61 @@
   margin: var(--space-xxs) 0 0;
   overflow-wrap: anywhere;
 }
+
+/* T224 — a linha abre a ficha; o nome é o link. */
+.portal-rh__pessoa--clicavel {
+  cursor: pointer;
+}
+
+.portal-rh__pessoa--clicavel:hover {
+  background: var(--estado-hover-superficie);
+}
+
+a.portal-rh__pessoa-nome {
+  color: var(--color-ink);
+  text-decoration: none;
+}
+
+a.portal-rh__pessoa-nome:hover,
+a.portal-rh__pessoa-nome:focus-visible {
+  color: var(--color-action);
+  text-decoration: underline;
+}
+
+/* Sem caixa (sem e-mail ou outra conta): o espaço fica, a linha alinha. */
+.portal-rh__sem-caixa {
+  flex: 0 0 auto;
+  width: 1.125rem;
+}
+
+/* Busca por nome. */
+.portal-rh__busca {
+  display: block;
+  margin: 0 0 var(--space-sm);
+}
+
+.portal-rh__busca input {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 22rem;
+  min-height: var(--altura-botao);
+  padding: 0 var(--space-sm);
+  border: var(--borda-espessura) solid var(--borda-controle);
+  border-radius: var(--radius-caixa);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+@media (max-width: 767px) {
+  .portal-rh__busca input {
+    max-width: none;
+  }
+}
+
+/* T224 — "convidar mais": o nome ocupa o meio e o selo vai à direita. */
+.portal-rh-convite__nome {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

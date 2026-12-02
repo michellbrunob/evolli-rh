@@ -95,6 +95,8 @@ export interface EntradaDeModulo {
   readonly grupo: string;
   /** Nome na barra, quando difere do título do grupo (a trilha usa o título). */
   readonly rotulo?: string;
+  /** T224 — selo curto ao lado do nome (ex.: "Beta"), sem mudar o estado. */
+  readonly selo?: SeloDoMenu;
   /** T211 — papéis que veem a entrada no menu; ausente = todos. */
   readonly papeis?: readonly string[];
   /** Subitens em desenvolvimento acrescentados ao fim do submenu do módulo. */
@@ -146,6 +148,7 @@ export const MENU_LATERAL: readonly SecaoDoMenu[] = [
         tipo: "modulo",
         grupo: "Portal do colaborador",
         rotulo: "Portal",
+        selo: "Beta",
         papeis: PAPEIS_OPERACAO_DE_PESSOAS,
       },
     ],

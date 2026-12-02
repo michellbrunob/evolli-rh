@@ -14,7 +14,7 @@ import {
   revogarConvite,
   type PessoaDoConvite,
 } from "../../api/portalClient";
-import { Button } from "../../components";
+import { Button, StatusBadge } from "../../components";
 import { formatarInstante } from "../../format/data";
 import { plural } from "../../format/plural";
 import { Dialog } from "../../ui";
@@ -44,6 +44,28 @@ const ENCONTRA: readonly [typeof IconeBeneficios, string, string][] = [
   [IconePesquisas, "Pesquisas", "As que a empresa enviar"],
   [IconeAviao, "Férias e holerite", "Saldo, pedidos e holerites"],
 ];
+
+/**
+ * "3 ainda não acessaram; 2 têm e-mail e podem receber agora." — com plural
+ * e concordância ("1 ainda não acessou; 1 tem e-mail e pode receber agora.").
+ */
+export function textoDoConvidarMais(
+  foraDoPortal: number,
+  prontos: number,
+): string {
+  const acessar =
+    foraDoPortal === 1 ? "ainda não acessou" : "ainda não acessaram";
+  const receber =
+    prontos === 1
+      ? "tem e-mail e pode receber agora"
+      : "têm e-mail e podem receber agora";
+  return `${foraDoPortal} ${acessar}; ${prontos} ${receber}.`;
+}
+
+/** O selo de cada pessoa no "convidar mais" (sem gênero no cadastro: neutro). */
+function seloDoConvidarMais(p: PessoaDoConvite): string {
+  return p.situacao === "expirado" ? "Convite vencido" : "Não convidado(a)";
+}
 
 export function ConviteDoPortalJanela({
   aberto,
@@ -96,6 +118,13 @@ export function ConviteDoPortalJanela({
       ),
     [pessoas, colaboradorId],
   );
+  // Os outros que ainda não acessaram (sem conta no Portal, por qualquer motivo).
+  const foraDoPortal = (pessoas ?? []).filter(
+    (p) =>
+      p.colaboradorId !== colaboradorId &&
+      p.situacao !== "no_portal" &&
+      p.situacao !== "outra_conta",
+  ).length;
   const semEmail = (pessoas ?? []).filter(
     (p) => p.situacao === "sem_email",
   ).length;
@@ -258,12 +287,15 @@ export function ConviteDoPortalJanela({
                   <span>
                     {`Aproveitar e convidar mais ${plural(prontos.length, "pessoa", "pessoas")}`}
                     <span className="portal-rh__pessoa-sub">
-                      {`${plural(prontos.length, "pessoa com e-mail ainda não recebeu", "pessoas com e-mail ainda não receberam")} o convite.`}
+                      {textoDoConvidarMais(foraDoPortal, prontos.length)}
                     </span>
                   </span>
                 </label>
                 {aproveitar ? (
-                  <ul className="portal-rh-convite__lista">
+                  <ul
+                    className="portal-rh-convite__lista"
+                    aria-label="Pessoas para convidar"
+                  >
                     {prontos.map((p) => (
                       <li key={p.colaboradorId}>
                         <label className="portal-rh-convite__pessoa">
@@ -286,7 +318,16 @@ export function ConviteDoPortalJanela({
                           >
                             {iniciaisDe(p.nome)}
                           </span>
-                          <span>{p.nome}</span>
+                          <span className="portal-rh-convite__nome">
+                            {p.nome}
+                          </span>
+                          <StatusBadge
+                            variant={
+                              p.situacao === "expirado" ? "warning" : "neutral"
+                            }
+                          >
+                            {seloDoConvidarMais(p)}
+                          </StatusBadge>
                         </label>
                       </li>
                     ))}

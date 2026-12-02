@@ -8,6 +8,7 @@ import { PrismaService } from "../database/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { SessionRequestMetadata } from "../auth/session/session.service";
 import { hojeEmSaoPaulo } from "../pessoas/ausencias/calculo-ausencias";
+import { PortalAvisosService } from "./portal-avisos.service";
 import type { AlvoDoPortal } from "./portal.guard";
 import { RecusaDoPortalException } from "./recusa-do-portal";
 import {
@@ -88,6 +89,7 @@ export class PortalPedidosService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
+    private readonly avisos: PortalAvisosService,
   ) {}
 
   private async auditar(
@@ -167,7 +169,7 @@ export class PortalPedidosService {
       select: { contrato: { select: { gestorDiretoColaboradorId: true } } },
     });
     const gestorId = vinculo?.contrato?.gestorDiretoColaboradorId ?? null;
-    return this.prisma.$transaction(async (tx) => {
+    const criadoApi = await this.prisma.$transaction(async (tx) => {
       const criado = await tx.portalPedido.create({
         data: {
           empresaId: alvo.empresaId,
@@ -191,6 +193,9 @@ export class PortalPedidosService {
       );
       return paraApi(criado);
     });
+    // Depois do commit: o aviso ao RH (falha não derruba o pedido).
+    await this.avisos.avisarRh(alvo.empresaId, tipo, criadoApi.id);
+    return criadoApi;
   }
 
   async daPessoa(alvo: AlvoDoPortal): Promise<PedidoApi[]> {
@@ -323,7 +328,7 @@ export class PortalPedidosService {
     const empresaId = this.empresaDoRh(ctx);
     const existe = await this.prisma.portalPedido.findFirst({
       where: { id: pedidoId, empresaId },
-      select: { id: true },
+      select: { id: true, colaboradorId: true, tipo: true },
     });
     if (!existe) {
       await this.auditar(
@@ -374,6 +379,13 @@ export class PortalPedidosService {
         empresaId,
       );
     });
+    await this.avisos.avisarPessoa(
+      empresaId,
+      existe.colaboradorId,
+      existe.tipo as TipoDePedido,
+      decisao === "aprovar",
+      pedidoId,
+    );
     return paraApi(
       await this.prisma.portalPedido.findUniqueOrThrow({
         where: { id: pedidoId },

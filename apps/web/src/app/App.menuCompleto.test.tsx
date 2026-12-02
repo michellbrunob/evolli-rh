@@ -193,10 +193,12 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     }
   });
 
-  it("selos: Hub de Benefícios com 'Novo'; o Portal (T224) é módulo real", () => {
+  it("selos: Hub de Benefícios com 'Novo'; o Portal (T224) é módulo real, em Beta", () => {
     render(<App papelDoAtor="rh" />);
     expect(item("Portal")).not.toHaveAttribute("aria-disabled");
-    expect(item("Portal").querySelector(".painel-nav__selo")).toBeNull();
+    expect(item("Portal").querySelector(".painel-nav__selo")).toHaveTextContent(
+      "Beta",
+    );
     expect(
       item("Hub de Benefícios").querySelector(".painel-nav__selo"),
     ).toHaveTextContent("Novo");

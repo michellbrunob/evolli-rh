@@ -13,6 +13,7 @@ import {
   enviarPedido,
   ErroDoPortal,
   obterFerias,
+  responderSugestao,
   simularPedido,
   type AusenciaDoPortal,
   type FeriasDoPortal,
@@ -298,6 +299,23 @@ function Pedidos({
     return [...m.entries()].sort((a, b) => b[0].localeCompare(a[0]));
   }, [lista]);
 
+  // T224 — resposta à sugestão de outras datas (aceitar ou recusar).
+  const [respondendo, setRespondendo] = useState<string | null>(null);
+  async function responder(id: string, resposta: "aceitar" | "recusar") {
+    setRespondendo(id);
+    setErro(null);
+    try {
+      await responderSugestao(id, resposta);
+      onMudou();
+    } catch {
+      setErro(
+        "Não foi possível responder à sugestão. Ela pode já ter mudado; atualize a tela.",
+      );
+    } finally {
+      setRespondendo(null);
+    }
+  }
+
   async function cancelar(id: string) {
     setCancelando(id);
     setErro(null);
@@ -430,6 +448,48 @@ function Pedidos({
                       </Button>
                     ) : null}
                   </div>
+                  {a.pedidoPorVoce &&
+                  a.status === "ajuste_sugerido" &&
+                  a.sugestao ? (
+                    <div
+                      className="ferias-portal__sugestao"
+                      role="group"
+                      aria-label="Outras datas sugeridas"
+                    >
+                      <p className="ferias-portal__sugestao-texto">
+                        <IconeInformacao tamanho={16} />
+                        <span>
+                          Sugeriram outras datas para este pedido:{" "}
+                          <strong>
+                            {periodo({
+                              ...a,
+                              inicio: a.sugestao.inicio,
+                              fim: a.sugestao.fim,
+                            })}
+                          </strong>
+                          . Aceitando, o pedido volta ao RH com as novas datas;
+                          recusando, ele é cancelado.
+                        </span>
+                      </p>
+                      <div className="ferias-portal__sugestao-acoes">
+                        <Button
+                          type="button"
+                          disabled={respondendo === a.id}
+                          onClick={() => void responder(a.id, "aceitar")}
+                        >
+                          Aceitar as novas datas
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={respondendo === a.id}
+                          onClick={() => void responder(a.id, "recusar")}
+                        >
+                          Recusar e cancelar o pedido
+                        </Button>
+                      </div>
+                    </div>
+                  ) : null}
                 </li>
               ))}
             </ul>

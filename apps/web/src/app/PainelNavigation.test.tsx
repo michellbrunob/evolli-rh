@@ -792,3 +792,43 @@ describe("T211 — sem Demonstração e sem Operação no menu", () => {
     expect(navegacao().textContent).not.toMatch(/Nada aqui grava/);
   });
 });
+
+describe("T224 — item Portal: selo Beta e contador de pendências", () => {
+  it("o Portal mostra o selo Beta e o contador vindo do shell", () => {
+    render(
+      <PainelNavigation
+        destinoAtivoId="dashboard"
+        onSelecionar={vi.fn()}
+        papel="rh"
+        contadores={{ "portal-colaborador": 3 }}
+      />,
+    );
+    const item = within(navegacao()).getByRole("button", { name: /^Portal/ });
+    expect(item).toHaveTextContent("Beta");
+    expect(item).toHaveTextContent("3 pendentes");
+    expect(item.querySelector("[data-selo='beta']")).not.toBeNull();
+  });
+
+  it("sem pendências, sem contador; um pendente no singular", () => {
+    const { rerender } = render(
+      <PainelNavigation
+        destinoAtivoId="dashboard"
+        onSelecionar={vi.fn()}
+        papel="rh"
+      />,
+    );
+    const item = () =>
+      within(navegacao()).getByRole("button", { name: /^Portal/ });
+    expect(item().querySelector(".painel-nav__contador")).toBeNull();
+    rerender(
+      <PainelNavigation
+        destinoAtivoId="dashboard"
+        onSelecionar={vi.fn()}
+        papel="rh"
+        contadores={{ "portal-colaborador": 1 }}
+      />,
+    );
+    expect(item()).toHaveTextContent("1 pendente");
+    expect(item()).not.toHaveTextContent("1 pendentes");
+  });
+});

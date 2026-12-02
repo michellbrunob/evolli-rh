@@ -616,6 +616,25 @@ describe("T224 — Portal do colaborador (e2e)", () => {
         .send({ colaboradorIds: [pessoaA.id] })
         .expect(200);
       expect(de_novo.body.resultados[0].resultado).toBe("no_portal");
+      // A ficha mostra quando a conta foi criada e o último acesso.
+      const ficha = await get(`/v1/portal/convites/${pessoaA.id}`, rhA).expect(
+        200,
+      );
+      expect(ficha.body.situacao).toBe("no_portal");
+      expect(ficha.body.contaCriadaEm).toBe(conta.createdAt.toISOString());
+      expect(typeof ficha.body.ultimoAcessoEm).toBe("string");
+      expect(
+        new Date(ficha.body.ultimoAcessoEm).getTime(),
+      ).toBeGreaterThanOrEqual(conta.createdAt.getTime());
+      // Escopo: o RH de outra empresa não vê a conta nem o acesso.
+      await get(`/v1/portal/convites/${pessoaA.id}`, rhB).expect(404);
+      // Quem não está no Portal: sem conta nem acesso.
+      const semConta = await get(
+        `/v1/portal/convites/${pessoaSemEmail.id}`,
+        rhA,
+      ).expect(200);
+      expect(semConta.body.contaCriadaEm).toBeNull();
+      expect(semConta.body.ultimoAcessoEm).toBeNull();
     });
 
     it("primeiro acesso: resposta neutra; reenvia só a quem o RH convidou", async () => {
@@ -1140,6 +1159,28 @@ describe("T224 — Portal do colaborador (e2e)", () => {
         .expect(409);
     });
 
+    it("férias pedidas no Portal: a decisão do RH vai por e-mail à pessoa", async () => {
+      const ok = segundaDepoisDe(100);
+      const pedido = await post("/v1/portal/eu/ferias", portalA)
+        .send({ tipo: "ferias", inicio: ok, fim: somarDias(ok, 9) })
+        .expect(201);
+      // Pedido novo avisa o RH/DP.
+      expect(
+        await prisma.emailEnvio.count({
+          where: { origem: "portal_aviso_rh", origemId: pedido.body.id },
+        }),
+      ).toBe(2);
+      await post(`/v1/ausencias/${pedido.body.id}/recusar`, rhA)
+        .send({ motivo: "Período de fechamento sintético." })
+        .expect(200);
+      const aviso = await prisma.emailEnvio.findFirstOrThrow({
+        where: { origem: "portal_aviso_decisao", origemId: pedido.body.id },
+      });
+      expect(aviso.destinatario).toBe(pessoaA.email.toLowerCase());
+      expect(aviso.assunto).toBe("Seu pedido no Portal foi recusado");
+      expect(aviso.texto ?? "").toContain("férias ou ausência");
+    });
+
     it("com gestor direto, o pedido nasce aguardando o gestor", async () => {
       const vinculo = await prisma.vinculoFuncional.findFirstOrThrow({
         where: { colaboradorId: pessoaA.id, empresaId: empresaA },
@@ -1164,6 +1205,110 @@ describe("T224 — Portal do colaborador (e2e)", () => {
           data: { gestorDiretoColaboradorId: null },
         });
       }
+    });
+
+    it("sugestão de outras datas: aceitar move as datas e volta ao RH; recusar cancela; outra pessoa 404", async () => {
+      const dia = somarDias(HOJE, 150);
+      const pedir = async (d: string) =>
+        (
+          await post("/v1/portal/eu/ferias", portalA)
+            .send({ tipo: "day_off", inicio: d, fim: d })
+            .expect(201)
+        ).body.id as string;
+      const sugerir = (id: string, d: string) =>
+        post(`/v1/ausencias/${id}/sugerir`, rhA)
+          .send({ inicio: d, fim: d, mensagem: "Pode ser outro dia?" })
+          .expect(200);
+      const responder = (id: string, r: "aceitar" | "recusar") =>
+        post(`/v1/portal/eu/ferias/${id}/sugestao/${r}`, portalA).send();
+
+      // Sem sugestão: recusa de negócio, nada muda.
+      const primeiro = await pedir(dia);
+      const semSugestao = await responder(primeiro, "aceitar").expect(409);
+      expect(semSugestao.body.codigo).toBe("sem_sugestao");
+
+      // A pessoa vê a sugestão no Portal e aceita.
+      const sugerido = somarDias(dia, 1);
+      await sugerir(primeiro, sugerido);
+      const ferias = await get("/v1/portal/eu/ferias", portalA).expect(200);
+      expect(
+        ferias.body.historico.find((a: { id: string }) => a.id === primeiro),
+      ).toMatchObject({
+        status: "ajuste_sugerido",
+        sugestao: { inicio: sugerido, fim: sugerido },
+      });
+      const aceito = await responder(primeiro, "aceitar").expect(200);
+      expect(aceito.body).toMatchObject({
+        status: "aguardando_rh",
+        inicio: sugerido,
+        fim: sugerido,
+        sugestao: null,
+      });
+      expect(
+        await prisma.auditEvent.count({
+          where: {
+            resourceId: primeiro,
+            action: "portal_ausencia_sugestao_aceita",
+          },
+        }),
+      ).toBe(1);
+      // Já respondida: 409.
+      await responder(primeiro, "aceitar").expect(409);
+
+      // Recusar: o pedido é cancelado e a sugestão fica no registro.
+      const segundo = await pedir(somarDias(dia, 10));
+      await sugerir(segundo, somarDias(dia, 11));
+      const recusado = await responder(segundo, "recusar").expect(200);
+      expect(recusado.body.status).toBe("cancelada");
+      const linha = await prisma.ausencia.findUniqueOrThrow({
+        where: { id: segundo },
+      });
+      expect(linha.sugestaoInicio).not.toBeNull();
+      expect(
+        await prisma.auditEvent.count({
+          where: {
+            resourceId: segundo,
+            action: "portal_ausencia_sugestao_recusada",
+          },
+        }),
+      ).toBe(1);
+
+      // Pedido de outra pessoa: 404, nada muda.
+      const deB = await post("/v1/ausencias", rhA)
+        .send({
+          colaboradorId: pessoaB.id,
+          tipo: "day_off",
+          inicio: somarDias(dia, 20),
+          fim: somarDias(dia, 20),
+          aprovada: false,
+        })
+        .expect(201);
+      await sugerir(deB.body.id, somarDias(dia, 21));
+      await responder(deB.body.id, "aceitar").expect(404);
+      await responder(deB.body.id, "recusar").expect(404);
+      const deBDepois = await prisma.ausencia.findUniqueOrThrow({
+        where: { id: deB.body.id },
+      });
+      expect(deBDepois.status).toBe("ajuste_sugerido");
+
+      // O que o RH lançou para a pessoa (não foi ela quem pediu): 409.
+      const doRh = await post("/v1/ausencias", rhA)
+        .send({
+          colaboradorId: pessoaA.id,
+          tipo: "day_off",
+          inicio: somarDias(dia, 30),
+          fim: somarDias(dia, 30),
+          aprovada: false,
+        })
+        .expect(201);
+      await sugerir(doRh.body.id, somarDias(dia, 31));
+      await responder(doRh.body.id, "aceitar").expect(409);
+
+      // Limpa para os próximos testes.
+      await prisma.ausencia.updateMany({
+        where: { id: { in: [primeiro, doRh.body.id, deB.body.id] } },
+        data: { status: "cancelada" },
+      });
     });
 
     it("o que o RH lançou a pessoa não cancela", async () => {
@@ -1421,6 +1566,68 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       expect(
         depois.body.dependentes.map((d: { nome: string }) => d.nome),
       ).toEqual(["Filho Sintético"]);
+    });
+
+    it("avisos: pedido novo vai à fila do RH/DP da empresa; a decisão, à pessoa; contador por empresa", async () => {
+      const antesA = await get("/v1/portal/pendentes", rhA).expect(200);
+      const antesB = await get("/v1/portal/pendentes", rhB).expect(200);
+      await get("/v1/portal/pendentes", portalA).expect(403);
+      const pedido = await post("/v1/portal/eu/pedidos", portalA)
+        .send({
+          tipo: "dependente",
+          conteudo: {
+            nome: "Filho Avisado",
+            parentesco: "filho",
+            dataNascimento: "2019-04-02",
+          },
+        })
+        .expect(201);
+      // Na fila (sem enviar de verdade): um por conta rh/dp da empresa A.
+      const aoRh = await prisma.emailEnvio.findMany({
+        where: { origem: "portal_aviso_rh", origemId: pedido.body.id },
+        select: { destinatario: true, categoria: true, empresaId: true },
+      });
+      expect(aoRh.map((e) => e.destinatario).sort()).toEqual([
+        "dp.prta@example.test",
+        "rh.prta@example.test",
+      ]);
+      expect(aoRh.every((e) => e.categoria === "aviso")).toBe(true);
+      expect(aoRh.every((e) => e.empresaId === empresaA)).toBe(true);
+      // O contador sobe só na empresa A.
+      const depoisA = await get("/v1/portal/pendentes", rhA).expect(200);
+      expect(depoisA.body.pendentes).toBe(antesA.body.pendentes + 1);
+      const depoisB = await get("/v1/portal/pendentes", rhB).expect(200);
+      expect(depoisB.body.pendentes).toBe(antesB.body.pendentes);
+      // A decisão avisa a pessoa (e-mail do cadastro), sem dado do pedido.
+      await post(`/v1/portal/pedidos/${pedido.body.id}/recusar`, rhA)
+        .send({ motivo: "Envie a certidão." })
+        .expect(200);
+      const aPessoa = await prisma.emailEnvio.findFirstOrThrow({
+        where: { origem: "portal_aviso_decisao", origemId: pedido.body.id },
+      });
+      expect(aPessoa.destinatario).toBe(pessoaA.email.toLowerCase());
+      expect(aPessoa.assunto).toBe("Seu pedido no Portal foi recusado");
+      expect(aPessoa.texto ?? "").not.toContain("Filho Avisado");
+      expect(
+        (await get("/v1/portal/pendentes", rhA).expect(200)).body.pendentes,
+      ).toBe(antesA.body.pendentes);
+      // Alteração de dados também avisa o RH.
+      const alt = await post("/v1/portal/eu/dados/alteracoes", portalA)
+        .send({ mudancas: { celular: "(31) 96666-5555" } })
+        .expect(201);
+      expect(
+        await prisma.emailEnvio.count({
+          where: { origem: "portal_aviso_rh", origemId: alt.body.id },
+        }),
+      ).toBe(2);
+      await post(`/v1/portal/alteracoes/${alt.body.id}/aprovar`, rhA)
+        .send()
+        .expect(200);
+      expect(
+        await prisma.emailEnvio.count({
+          where: { origem: "portal_aviso_decisao", origemId: alt.body.id },
+        }),
+      ).toBe(1);
     });
 
     it("troca na escala: pedido do colaborador ao RH (ou ao gestor); cancela o próprio", async () => {
