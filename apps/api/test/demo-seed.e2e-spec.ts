@@ -17,6 +17,8 @@ import {
   MARCA_DEMO,
   PERFIS_DEMO,
   SENHA_DEMO,
+  diaDoReajuste,
+  recusaDeRegra,
   semearDemonstracao,
 } from "../src/seed/demo-seed";
 import type { ResumoSeed } from "../src/seed/demo-seed";
@@ -121,6 +123,8 @@ async function buildApp(): Promise<INestApplication> {
 describe("Seed do ambiente local de demonstração (T141, e2e)", () => {
   let container: StartedTestContainer;
   let appUrl: string;
+  /** Conexão de administrador do contêiner (só para simular banco antigo). */
+  let adminUrl: string;
   let app: INestApplication;
   let baseUrl: string;
   // Preparação explícita e idempotente: o seed roda DUAS vezes no beforeAll e
@@ -172,6 +176,7 @@ describe("Seed do ambiente local de demonstração (T141, e2e)", () => {
 
     const migratorUrl = `postgresql://evolli_migrator:${MIGRATOR_PASSWORD}@${host}:${port}/${ADMIN_DB}?schema=app`;
     appUrl = `postgresql://evolli_app:${APP_PASSWORD}@${host}:${port}/${ADMIN_DB}?schema=app`;
+    adminUrl = `postgresql://${ADMIN_USER}:${ADMIN_PASSWORD}@${host}:${port}/${ADMIN_DB}?schema=app`;
 
     execFileSync(
       process.execPath,
@@ -543,6 +548,46 @@ describe("Seed do ambiente local de demonstração (T141, e2e)", () => {
     expect(deFerias.filter((a) => a.status === "aprovada")).toHaveLength(1);
     const beneficios = await ver<{ beneficios: unknown[] }>("/beneficios");
     expect(beneficios.beneficios).toHaveLength(1);
+  });
+
+  it("banco antigo sem salário nem dados do Portal: o seed completa sem falhar (T224)", async () => {
+    // Simula a pessoa de um banco semeado por versões anteriores: sem
+    // nenhum salário (admitida antes da regra do salário obrigatório). Só o
+    // administrador do contêiner apaga (o app não tem DELETE).
+    const admin = new PrismaClient({ datasources: { db: { url: adminUrl } } });
+    try {
+      await admin.$executeRawUnsafe(
+        `DELETE FROM app.alteracao_salarial WHERE vinculo_id IN
+           (SELECT id FROM app.vinculo_funcional WHERE matricula = 'DEMO-A-0202')`,
+      );
+    } finally {
+      await admin.$disconnect();
+    }
+    // Rodar de novo (e de novo) não falha: completa o que falta e pula o que
+    // já existe ou conflita.
+    await semearDemonstracao(baseUrl, appUrl);
+    const quarta = await semearDemonstracao(baseUrl, appUrl);
+    expect(quarta.criados).toBe(0);
+    const { cookie } = await entrarComo("colaborador.alfa@evolli.local");
+    const r = await fetch(`${baseUrl}/v1/portal/eu/dados`, {
+      headers: { Cookie: cookie, Accept: "application/json" },
+    });
+    const dados = (await r.json()) as { salarios: unknown[] };
+    expect(dados.salarios.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("regras puras: recusa de regra e o dia do reajuste", () => {
+    expect(recusaDeRegra(422)).toBe(true);
+    expect(recusaDeRegra(409)).toBe(true);
+    expect(recusaDeRegra(403)).toBe(false);
+    expect(recusaDeRegra(500)).toBe(false);
+    expect(diaDoReajuste([], "2026-01-05", "2026-12-02")).toBe("2026-07-01");
+    expect(diaDoReajuste(["2026-08-01"], "2026-01-05", "2026-12-02")).toBe(
+      "2026-08-31",
+    );
+    expect(
+      diaDoReajuste(["2026-11-20"], "2026-01-05", "2026-12-02"),
+    ).toBeNull();
   });
 
   it("a consulta do gestor sintético recusa parâmetro de data", async () => {

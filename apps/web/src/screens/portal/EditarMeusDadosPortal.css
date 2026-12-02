@@ -170,13 +170,6 @@
   background: var(--estado-hover-superficie);
 }
 
-/* Fundo só na ativa e sob o mouse: foco por clique não pinta o item. */
-.editar-dados__nav-item:focus:not(:focus-visible):not(
-    [aria-current="true"]
-  ):not(:hover) {
-  background: none;
-}
-
 /* Scroll-spy: a seção na tela. */
 .editar-dados__nav-item[aria-current="true"] {
   background: var(--estado-selecao-superficie);

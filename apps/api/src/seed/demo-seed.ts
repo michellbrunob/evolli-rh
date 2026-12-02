@@ -484,26 +484,52 @@ async function documentoOuAviso(
   throw new Error(`Falha ao criar ${rotulo}: a API respondeu ${res.status}.`);
 }
 
-/** POST que precisa dar certo (o seed não segue pela metade). */
-
-async function criarOuFalhar(
+/**
+ * T224 — POST dos dados do Portal da demonstração, tolerante a banco já
+ * semeado: recusa de regra (400, 409, 422 — data em uso, fora de ordem,
+ * sobreposição...) só avisa e segue, como "já existe". Sessão negada (401,
+ * 403) ou erro do servidor ainda param o seed.
+ */
+async function criarOuPular(
   ctx: Contexto,
-
   rotulo: string,
-
   rota: string,
-
   sessao: Sessao,
-
   corpo: unknown,
-): Promise<void> {
+): Promise<boolean> {
   const res = await pedir(ctx, "POST", rota, sessao, corpo);
-
-  if (!res.ok) {
-    throw new Error(`Falha ao criar ${rotulo}: a API respondeu ${res.status}.`);
+  if (res.ok) {
+    ctx.criados += 1;
+    return true;
   }
+  if (recusaDeRegra(res.status)) {
+    console.warn(
+      `Seed: ${rotulo} ficou de fora (a API recusou com ${res.status}; o banco já tem dados que conflitam).`,
+    );
+    ctx.reaproveitados += 1;
+    return false;
+  }
+  throw new Error(`Falha ao criar ${rotulo}: a API respondeu ${res.status}.`);
+}
 
-  ctx.criados += 1;
+/** Recusa de regra de negócio (não é falha do ambiente nem da sessão). */
+export function recusaDeRegra(status: number): boolean {
+  return status === 400 || status === 409 || status === 422;
+}
+
+/**
+ * T224 — o dia do reajuste da demonstração: depois do último salário e até
+ * hoje (a API recusa data futura e fora de ordem). `null` = não cabe.
+ */
+export function diaDoReajuste(
+  vigencias: readonly string[],
+  admissao: string,
+  hoje: string,
+): string | null {
+  const ultimo = [admissao, ...vigencias].sort().at(-1)!;
+  const desejado = "2026-07-01";
+  const dia = desejado > ultimo ? desejado : somarDiasCivis(ultimo, 30);
+  return dia <= hoje ? dia : null;
 }
 
 /**
@@ -541,29 +567,46 @@ async function garantirPortalDaDemonstracao(
 
   const hoje = hojeEmSaoPaulo();
 
-  // 1. Reajuste salarial (o salário inicial é o da admissão).
-
-  const salarios = await ler<{ alteracoes: unknown[] }>(
+  // 1. Salário: o inicial (na admissão, se o banco antigo não tem nenhum —
+  //    a API só aceita o 1º na data de admissão) e um reajuste depois dele.
+  const salarios = await ler<{
+    alteracoes: { vigenciaInicio: string; origem: string }[];
+  }>(ctx, `/v1/colaboradores/${id}/salarios`, rh);
+  const alteracoes = salarios.alteracoes ?? [];
+  const vinculos = await ler<{ situacao?: string; dataAdmissao: string }[]>(
     ctx,
-
-    `/v1/colaboradores/${id}/salarios`,
-
+    `/v1/colaboradores/${id}/vinculos`,
     rh,
   );
-
-  if ((salarios.alteracoes ?? []).length >= 2) ctx.reaproveitados += 1;
-  else
-    await criarOuFalhar(
+  const admissao = (
+    vinculos.find((v) => v.situacao === "ativo") ?? vinculos[0]
+  )?.dataAdmissao?.slice(0, 10);
+  const vigencias = alteracoes.map((a) => a.vigenciaInicio.slice(0, 10));
+  let temInicial = alteracoes.length > 0;
+  if (!temInicial && admissao) {
+    temInicial = await criarOuPular(
       ctx,
-      "o reajuste",
+      "o salário inicial",
       `/v1/colaboradores/${id}/salarios`,
       rh,
-      {
-        vigenciaInicio: "2026-07-01",
-
-        salarioBruto: "1850.00",
-      },
+      { vigenciaInicio: admissao, salarioBruto: "1600.00" },
     );
+    if (temInicial) vigencias.push(admissao);
+  }
+  if (alteracoes.some((a) => a.origem === "alteracao")) {
+    ctx.reaproveitados += 1;
+  } else if (temInicial && admissao) {
+    const dia = diaDoReajuste(vigencias, admissao, hoje);
+    if (dia === null) ctx.reaproveitados += 1;
+    else
+      await criarOuPular(
+        ctx,
+        "o reajuste",
+        `/v1/colaboradores/${id}/salarios`,
+        rh,
+        { vigenciaInicio: dia, salarioBruto: "1850.00" },
+      );
+  }
 
   // 2. Documentos (o que a pessoa vê no Portal decide o que falta).
 
@@ -650,19 +693,13 @@ async function garantirPortalDaDemonstracao(
       (h) => h.nome === nomeDoHorario,
     );
 
-    await criarOuFalhar(
-      ctx,
-      "a escala",
-      `/v1/colaboradores/${id}/escalas`,
-      rh,
-      {
-        modelo: "5x2",
+    await criarOuPular(ctx, "a escala", `/v1/colaboradores/${id}/escalas`, rh, {
+      modelo: "5x2",
 
-        tabelaHorarioId: horario?.id ?? null,
+      tabelaHorarioId: horario?.id ?? null,
 
-        vigenciaInicio: "2026-01-05",
-      },
-    );
+      vigenciaInicio: "2026-01-05",
+    });
   }
 
   const fimDaEscala = somarDiasCivis(hoje, 13);
@@ -677,7 +714,7 @@ async function garantirPortalDaDemonstracao(
 
   if ((vista.dias ?? []).length > 0) ctx.reaproveitados += 1;
   else
-    await criarOuFalhar(
+    await criarOuPular(
       ctx,
       "a publicação da escala",
       "/v1/escala/publicar",
@@ -724,7 +761,7 @@ async function garantirPortalDaDemonstracao(
 
     const inicio = somarDiasCivis(base, deslocamento);
 
-    await criarOuFalhar(
+    await criarOuPular(
       ctx,
 
       `as férias ${aprovada ? "aprovadas" : "pendentes"}`,
@@ -764,7 +801,7 @@ async function garantirPortalDaDemonstracao(
   if ((lista.beneficios ?? []).some((b) => b.nome === nomeDoBeneficio)) {
     ctx.reaproveitados += 1;
   } else {
-    await criarOuFalhar(ctx, "o benefício", "/v1/beneficios", rh, {
+    await criarOuPular(ctx, "o benefício", "/v1/beneficios", rh, {
       nome: nomeDoBeneficio,
 
       categoria: "alimentacao",
