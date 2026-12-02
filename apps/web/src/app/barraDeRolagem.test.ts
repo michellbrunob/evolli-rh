@@ -23,6 +23,9 @@ function bloco(texto: string, seletor: string): string {
 describe("barra de rolagem ao travar a página", () => {
   it("o html reserva o espaço da barra", () => {
     expect(bloco(css(), "html")).toMatch(/scrollbar-gutter:\s*stable\s*;/);
+    expect(bloco(css(), "html")).toMatch(
+      /background:\s*var\(--surface-neutral\)\s*;/,
+    );
   });
 
   it("as janelas Radix não compensam a barra no body", () => {
