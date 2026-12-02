@@ -101,7 +101,7 @@ marca Evolli.
   CEP com "O CEP tem 8 números." e os selos "Encontrado"/"Não encontrado"; cadeado "Só o RH pode remover" nos
   documentos do RH; salários em linha do tempo e tabela (Período, Cargo, Contrato, Salário); medidas da
   referência (menu 248/64 px, cabeçalho 64/60 px, coluna de 1080 px, barra inferior de 64 px, botão flutuante a
-  84 px), com os tokens do Evolli quando o valor coincide. Mantido: bancários, dependentes e formação passam
+  84 px); raio, tipografia e espaçamentos sempre pelos tokens do Evolli (raio 18 px, título 26 px). Mantido: bancários, dependentes e formação passam
   pela aprovação do RH (a referência grava direto); gênero e estado civil com o rótulo certo (sem o defeito da
   referência em minúsculas).
 - Migrations aditivas `20261204110000_portal_paridade` e `20261204110100_portal_holerite_competencia`.
