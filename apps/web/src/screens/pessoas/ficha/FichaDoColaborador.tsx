@@ -6,14 +6,14 @@
  *   direita, ⋯ Mais ações, Exportar ficha e Editar colaborador.
  * - **Faixa de resumo:** E-mail, Telefone, Tempo de casa e Carga horária
  *   (e escala).
- * - **Portal do colaborador:** o estado do acesso (o Portal ainda não existe
- *   no Evolli: o convite fica indisponível, com o motivo dito).
+ * - **Portal do colaborador:** o estado do acesso (T224: sem e-mail, não
+ *   convidado, convidado, convite vencido ou já no Portal) e o convite.
  * - **Abas:** Dados do colaborador, Salários, Férias e ausências, Escala,
  *   Benefícios, Pesquisas, Documentos, Desenvolvimento e Comentários. Elas
  *   chegam uma a uma; a primeira é a de Dados, com os quatro cartões, cada
  *   um com "Editar" levando à seção certa da página Editar colaborador.
  *
- * Mais ações: Enviar convite do portal (indisponível), Registrar ausência,
+ * Mais ações: Enviar convite do portal (T224), Registrar ausência,
  * Alterar status, Desligar colaborador (movimentação de desligamento, com a
  * data) e Desativar colaborador (decisão de 2026-11-23: nada é apagado).
  */
@@ -132,6 +132,16 @@ import "./FichaDoColaborador.css";
 import { plural } from "../../../format/plural";
 import { consultarEscalas } from "../../../api/escalaClient";
 import { modeloDe } from "./escala/modelosDeEscala";
+import {
+  obterConviteDaPessoa,
+  type PessoaDoConvite,
+} from "../../../api/portalClient";
+import { ConviteDoPortalJanela } from "../../portal-rh/ConviteDoPortalJanela";
+import {
+  textoDaConta,
+  textoDoConviteEnviado,
+  textoDoPrazo,
+} from "./portalNaFicha";
 
 export const FICHA_DO_COLABORADOR_TITULO_ID = "ficha-do-colaborador-titulo";
 
@@ -478,6 +488,20 @@ export function FichaDoColaborador({
   const [trabalhando, setTrabalhando] = useState(false);
   const [aviso, setAviso] = useState("");
   const [registrarAberto, setRegistrarAberto] = useState(false);
+  // T224 — a situação no Portal (do servidor) e a janela do convite.
+  const [noPortal, setNoPortal] = useState<PessoaDoConvite | null>(null);
+  const [conviteAberto, setConviteAberto] = useState(false);
+  const [versaoDoPortal, setVersaoDoPortal] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    obterConviteDaPessoa(colaboradorId).then(
+      (p) => vivo && setNoPortal(p),
+      () => vivo && setNoPortal(null),
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [colaboradorId, versaoDoPortal]);
   const raizRef = useRef<HTMLDivElement | null>(null);
 
   const carregar = useCallback(async () => {
@@ -646,6 +670,29 @@ export function FichaDoColaborador({
           ? "em_admissao"
           : "ativo";
   const email = dados?.contatos?.emailPessoal ?? null;
+  // T224 — a situação no Portal vem do servidor; até chegar, vale o e-mail.
+  const situacaoPortal = noPortal?.situacao ?? null;
+  const portalConvidavel =
+    status !== "desligado" &&
+    (situacaoPortal === null
+      ? email !== null
+      : situacaoPortal === "nao_convidado" ||
+        situacaoPortal === "convidado" ||
+        situacaoPortal === "expirado");
+  const ajudaDoPortal =
+    situacaoPortal === "no_portal"
+      ? `${trato.pronome} já acessa o Portal`
+      : situacaoPortal === "convidado"
+        ? noPortal?.expiraEm
+          ? textoDoPrazo(noPortal.expiraEm)
+          : `Convite enviado; ${trato.pronomeNaFrase} ainda não entrou`
+        : situacaoPortal === "expirado"
+          ? "O link do convite venceu"
+          : situacaoPortal === "outra_conta"
+            ? "Acessa por outra conta"
+            : email
+              ? `${trato.pronome} ainda não tem acesso`
+              : "Cadastre um e-mail antes";
   const telefone = dados?.contatos?.celular ?? null;
   const escala = escalaDaFicha
     ? (modeloDe(escalaDaFicha)?.nome ?? escalaDaFicha)
@@ -865,23 +912,37 @@ export function FichaDoColaborador({
                   <IconeMaisAcoes tamanho={18} />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent className="ficha-ref__menu">
-                  <p className="ficha-ref__menu-grupo">Portal do colaborador</p>
-                  <DropdownMenuItem
-                    className="ficha-ref__menu-item ficha-ref__menu-item--destaque"
-                    aria-disabled="true"
-                    onSelect={(e) => e.preventDefault()}
-                  >
-                    <IconeEnviar tamanho={18} />
-                    <span className="ficha-ref__menu-textos">
-                      <span>Enviar convite do portal</span>
-                      <span className="ficha-ref__menu-ajuda">
-                        {email
-                          ? `${trato.pronome} ainda não tem acesso`
-                          : "Cadastre um e-mail antes"}
-                      </span>
-                    </span>
-                  </DropdownMenuItem>
-                  <RadixMenu.Separator className="ficha-ref__menu-divisor" />
+                  {/* Já no Portal: o grupo do convite some. */}
+                  {situacaoPortal === "no_portal" ? null : (
+                    <>
+                      <p className="ficha-ref__menu-grupo">
+                        Portal do colaborador
+                      </p>
+                      <DropdownMenuItem
+                        className="ficha-ref__menu-item ficha-ref__menu-item--destaque"
+                        {...(portalConvidavel
+                          ? { onSelect: () => setConviteAberto(true) }
+                          : {
+                              "aria-disabled": "true",
+                              onSelect: (e: Event) => e.preventDefault(),
+                            })}
+                      >
+                        <IconeEnviar tamanho={18} />
+                        <span className="ficha-ref__menu-textos">
+                          <span>
+                            {situacaoPortal === "convidado" ||
+                            situacaoPortal === "expirado"
+                              ? "Reenviar convite"
+                              : "Enviar convite do portal"}
+                          </span>
+                          <span className="ficha-ref__menu-ajuda">
+                            {ajudaDoPortal}
+                          </span>
+                        </span>
+                      </DropdownMenuItem>
+                      <RadixMenu.Separator className="ficha-ref__menu-divisor" />
+                    </>
+                  )}
                   <p className="ficha-ref__menu-grupo">Colaborador</p>
                   <DropdownMenuItem
                     className="ficha-ref__menu-item"
@@ -1075,7 +1136,15 @@ export function FichaDoColaborador({
                   Portal do colaborador
                 </h2>
                 {dados ? (
-                  email ? (
+                  situacaoPortal === "no_portal" ? (
+                    <StatusBadge variant="success">Conta ativa</StatusBadge>
+                  ) : situacaoPortal === "convidado" ? (
+                    <StatusBadge variant="warning">Convite enviado</StatusBadge>
+                  ) : situacaoPortal === "expirado" ? (
+                    <StatusBadge variant="warning">Convite vencido</StatusBadge>
+                  ) : situacaoPortal === "outra_conta" ? (
+                    <StatusBadge>Acessa por outra conta</StatusBadge>
+                  ) : email ? (
                     <StatusBadge>{`Não ${trato.convidado}`}</StatusBadge>
                   ) : (
                     <StatusBadge variant="danger">Sem e-mail</StatusBadge>
@@ -1083,23 +1152,40 @@ export function FichaDoColaborador({
                 ) : null}
               </span>
               <span className="ficha-ref__portal-texto">
-                {email
-                  ? `${trato.oNome} ainda não tem acesso. Envie o convite para ${trato.pronomeNaFrase} criar a conta.`
-                  : "Cadastre um e-mail para poder enviar o convite do portal."}
+                {situacaoPortal === "no_portal"
+                  ? (textoDaConta(
+                      noPortal?.contaCriadaEm,
+                      noPortal?.ultimoAcessoEm,
+                    ) ?? `${trato.oNome} já acessa o Portal do colaborador.`)
+                  : situacaoPortal === "convidado"
+                    ? textoDoConviteEnviado(
+                        noPortal?.convidadoEm,
+                        noPortal?.email ?? email,
+                        noPortal?.expiraEm,
+                      )
+                    : situacaoPortal === "expirado"
+                      ? `O link do convite venceu. Reenvie para ${trato.pronomeNaFrase} criar a conta.`
+                      : situacaoPortal === "outra_conta"
+                        ? `${trato.oNome} já acessa o sistema por outra conta.`
+                        : email
+                          ? `${trato.oNome} ainda não tem acesso. Envie o convite para ${trato.pronomeNaFrase} criar a conta.`
+                          : "Cadastre um e-mail para poder enviar o convite do portal."}
               </span>
             </span>
-            {email ? (
+            {email && portalConvidavel ? (
               <button
                 type="button"
                 className="ficha-ref__portal-botao"
-                aria-disabled="true"
-                title="O Portal do colaborador chega em uma próxima versão."
-                onClick={(e) => e.preventDefault()}
+                onClick={() => setConviteAberto(true)}
               >
                 <IconeEnviar tamanho={16} />
-                Enviar convite
+                {situacaoPortal === "convidado" || situacaoPortal === "expirado"
+                  ? "Reenviar convite"
+                  : "Enviar convite"}
               </button>
-            ) : podeEditar && onEditar && status !== "desligado" ? (
+            ) : email ? null : podeEditar &&
+              onEditar &&
+              status !== "desligado" ? (
               <button
                 type="button"
                 className="ficha-ref__botao"
@@ -1563,6 +1649,19 @@ export function FichaDoColaborador({
               : "Continua em Todos, com o status Inativo."}
           </p>
         </Dialog>
+
+        {conviteAberto ? (
+          <ConviteDoPortalJanela
+            aberto={conviteAberto}
+            colaboradorId={colaboradorId}
+            nome={nome}
+            onFechar={() => setConviteAberto(false)}
+            onConcluido={(mensagem) => {
+              setAviso(mensagem);
+              setVersaoDoPortal((v) => v + 1);
+            }}
+          />
+        ) : null}
 
         <RegistrarAusenciaGaveta
           aberta={registrarAberto}

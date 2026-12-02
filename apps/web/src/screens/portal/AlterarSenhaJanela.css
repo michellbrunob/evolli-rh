@@ -1,0 +1,128 @@
+/* T224 — Alterar senha do Portal. Só tokens. */
+
+.alterar-senha {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.alterar-senha__campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+}
+
+.alterar-senha__campo label {
+  font-weight: var(--weight-medium);
+}
+
+.alterar-senha__entrada {
+  position: relative;
+}
+
+.alterar-senha__entrada input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: var(--altura-botao);
+  padding-right: calc(var(--botao-icone) + var(--space-xs));
+  font: inherit;
+}
+
+.alterar-senha__olho {
+  position: absolute;
+  top: 50%;
+  right: var(--space-xxs);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: none;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.alterar-senha__forca {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.alterar-senha__barras {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-xxs);
+}
+
+.alterar-senha__barra {
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--divisor-cor);
+}
+
+.alterar-senha__barra--1 {
+  background: var(--status-danger-ink);
+}
+
+.alterar-senha__barra--2 {
+  background: var(--status-warning-ink);
+}
+
+.alterar-senha__barra--3,
+.alterar-senha__barra--4 {
+  background: var(--status-success-ink);
+}
+
+.alterar-senha__regras {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+  list-style: none;
+}
+
+.alterar-senha__regras li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.alterar-senha__regra--ok {
+  color: var(--status-success-ink);
+}
+
+.alterar-senha__circulo {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin: 1px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.alterar-senha__erro {
+  margin: 0;
+  color: var(--status-danger-ink);
+}
+
+.alterar-senha__sucesso {
+  display: flex;
+  gap: var(--space-sm);
+  margin: 0;
+  color: var(--status-success-ink);
+}
+
+.alterar-senha__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}

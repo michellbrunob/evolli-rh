@@ -1,0 +1,30 @@
+/* T224 (P-02, P-04) — gaveta "Pedir troca". Só tokens. */
+.portal-escala__datas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+/* Cancelar à esquerda, o primário à direita. */
+.portal-escala__rodape {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+@media (max-width: 767px) {
+  .portal-escala__datas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .portal-escala__rodape {
+    flex-direction: column-reverse;
+  }
+
+  .portal-escala__rodape > * {
+    width: 100%;
+    justify-content: center;
+  }
+}

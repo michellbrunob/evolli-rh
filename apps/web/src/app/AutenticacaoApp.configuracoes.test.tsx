@@ -113,10 +113,10 @@ const valor = (rotulo: string) =>
     .parentElement!.querySelector("dd")!.textContent;
 
 describe("T208 — Meu perfil a partir da sessão", () => {
-  it("colaborador com a rota de Meu perfil abre Configurações (T209: sem Hub nem cartão); o título recebe o foco", async () => {
+  it("financeiro com a rota de Meu perfil abre Configurações (T209: sem Hub nem cartão); o título recebe o foco", async () => {
     vi.mocked(obterUsuarioAtual).mockResolvedValue({
       ...ATOR,
-      role: "colaborador",
+      role: "financeiro",
       podeTrocarEmpresa: false,
     } as never);
     montar(ROTA);
@@ -127,7 +127,7 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     await waitFor(() => expect(document.activeElement).toBe(titulo));
     expect(window.location.hash).toBe(ROTA);
     expect(valor("E-mail de acesso")).toBe("pessoa.teste@example.test");
-    expect(valor("Papel")).toBe("Colaborador");
+    expect(valor("Papel")).toBe("Financeiro");
     expect(valor("Empresa ativa")).toBe("Empresa Alfa (ALFA)");
     expect(valor("Conta criada em")).toBe("10/01/2026");
     // Nenhuma leitura nova: só a do ator, e nada pela rede.
@@ -145,7 +145,11 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Seu acesso" })).toBeNull();
     expect(valor("Papel")).toBe("RH");
-    expect(rede).not.toHaveBeenCalled();
+    // T224 — só o contador do Portal no menu (RH com empresa ativa).
+    const chamadas = rede.mock.calls.map((c) => String(c[0]));
+    expect(chamadas.filter((u) => !u.endsWith("/v1/portal/pendentes"))).toEqual(
+      [],
+    );
   });
 
   it("master técnico sem empresa ativa: 'Nenhuma empresa ativa'", async () => {

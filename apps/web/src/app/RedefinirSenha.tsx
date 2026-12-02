@@ -15,13 +15,18 @@ import { MarcaEvolli } from "./marca/MarcaEvolli";
 import { tokenDaRedefinicao } from "./rotaPublica";
 import "./LoginScreen.css";
 
-/** Mínimo da política de senha (ADR 0003 §4; o servidor confere). */
-export const SENHA_MINIMA = 15;
+/**
+ * Mínimo que a tela confere antes de enviar. A regra de verdade é a da conta,
+ * que só o servidor conhece (ADR 0003 §4): no painel, 15 caracteres; no
+ * Portal do colaborador (T224), 8, com letra e número.
+ */
+export const SENHA_MINIMA = 8;
+export const SENHA_MINIMA_DO_PAINEL = 15;
 
 function mensagemDoErro(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.status === 422) {
-      return `A senha precisa ter pelo menos ${SENHA_MINIMA} caracteres e não pode ser uma senha comum.`;
+      return `A senha não atende às regras da sua conta: no painel, pelo menos ${SENHA_MINIMA_DO_PAINEL} caracteres; no Portal do colaborador, pelo menos ${SENHA_MINIMA}, com letra e número. Nunca uma senha comum.`;
     }
     if (e.status === 429) {
       return "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
@@ -108,7 +113,7 @@ export function RedefinirSenha({
           ) : (
             <>
               <p className="login-screen__subtitle">
-                {`Use pelo menos ${SENHA_MINIMA} caracteres. Uma frase fácil de lembrar funciona bem.`}
+                {`Contas do painel: pelo menos ${SENHA_MINIMA_DO_PAINEL} caracteres. Portal do colaborador: pelo menos ${SENHA_MINIMA}, com letra e número. Uma frase fácil de lembrar funciona bem.`}
               </p>
               <form
                 className="login-screen__form"

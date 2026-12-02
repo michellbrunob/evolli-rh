@@ -1,0 +1,468 @@
+/* T224 — Editar meus dados do Portal. Só tokens; uma coluna a 375 px. */
+
+.editar-dados {
+  padding-bottom: calc(var(--altura-rodape-pagina) + var(--space-lg));
+}
+
+/* Cabeçalho: voltar quadrado, a foto e o título; o aviso do cadeado à
+   direita, na mesma linha. */
+.editar-dados__topo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-bottom: var(--space-xl);
+  /* P-17 — filete sob o cabeçalho. */
+  padding-bottom: var(--space-lg);
+  border-bottom: var(--divisor);
+}
+
+.editar-dados__topo .portal-cabecalho {
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.editar-dados__voltar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  padding: 0;
+  border: var(--borda-card);
+  border-radius: var(--radius-botao);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.editar-dados__voltar:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.editar-dados__avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--altura-botao);
+  height: var(--altura-botao);
+  border-radius: 50%;
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-weight: var(--weight-strong);
+  object-fit: cover;
+}
+
+.editar-dados__aviso {
+  max-width: 44ch;
+  margin: 0;
+}
+
+.editar-dados__pendente {
+  margin-bottom: var(--space-lg);
+}
+
+.editar-dados__campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-md) var(--space-lg);
+}
+
+.editar-dados__campos input:not([type="file"]) {
+  width: 100%;
+  min-height: var(--altura-botao);
+  box-sizing: border-box;
+}
+
+/* P-19 — barra fixa na largura toda da área de conteúdo (vai até as bordas
+   do respiro da coluna), branca translúcida, com filete superior. */
+.editar-dados__rodape {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-md);
+  min-height: var(--altura-rodape-pagina);
+  margin: var(--space-lg) calc(-1 * var(--space-xl)) 0;
+  padding: var(--space-sm) var(--space-xl);
+  border-top: var(--divisor);
+  background: color-mix(in srgb, var(--surface-canvas) 88%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.editar-dados__estado {
+  margin: 0;
+  color: var(--color-ink-muted);
+}
+
+.editar-dados__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+@media (max-width: 767px) {
+  /* Logo acima da barra inferior (64 px + área segura). */
+  .editar-dados__rodape {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    margin-inline: calc(-1 * var(--space-md));
+    padding: var(--space-sm) var(--space-md);
+  }
+
+  /* Um botão por linha, a ação principal em cima: nada sai cortado. */
+  .editar-dados__acoes {
+    flex-direction: column-reverse;
+    width: 100%;
+  }
+
+  .editar-dados__acoes > * {
+    width: 100%;
+    justify-content: center;
+    white-space: normal;
+  }
+}
+
+/* ---- T224 (paridade): navegação por seções, foto e CEP ---- */
+.editar-dados__corpo {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.editar-dados__nav {
+  position: sticky;
+  top: calc(64px + var(--space-md));
+}
+
+.editar-dados__nav ul {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.editar-dados__nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.editar-dados__nav-item:hover {
+  background: var(--estado-hover-superficie);
+}
+
+/* Scroll-spy: a seção na tela. */
+.editar-dados__nav-item[aria-current="true"] {
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-weight: var(--weight-medium);
+}
+
+.editar-dados__nav-rotulo {
+  flex: 1 1 auto;
+}
+
+/* Ponto laranja: a seção tem alteração não enviada. */
+.editar-dados__ponto {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-warning-ink);
+}
+
+/* P-17 — página plana: filete vertical entre a navegação e o conteúdo;
+   seções sem cartão, separadas por filete. */
+.editar-dados__secoes {
+  min-width: 0;
+  padding-left: var(--space-xl);
+  border-left: var(--divisor);
+}
+
+.editar-dados__secao {
+  scroll-margin-top: calc(64px + var(--space-md));
+  padding-block: var(--space-lg);
+}
+
+.editar-dados__secao:first-of-type {
+  padding-top: 0;
+}
+
+.editar-dados__secao + .editar-dados__secao {
+  border-top: var(--divisor);
+}
+
+.editar-dados__secao-titulo {
+  margin: 0 0 var(--space-xxs);
+  color: var(--color-ink);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+  outline: none;
+}
+
+.editar-dados__secoes > .portal-cartao {
+  margin-bottom: var(--space-lg);
+}
+
+.editar-dados__foto {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-lg);
+}
+
+.editar-dados__foto-imagem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  object-fit: cover;
+}
+
+.editar-dados__foto-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.editar-dados__ajuda {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.editar-dados__cep {
+  margin: var(--space-md) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.editar-dados__cep--erro {
+  color: var(--status-danger-ink);
+}
+
+@media (max-width: 1023px) {
+  .editar-dados__corpo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .editar-dados__nav {
+    position: static;
+  }
+
+  .editar-dados__nav ul {
+    display: flex;
+    gap: var(--space-xs);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .editar-dados__nav-item {
+    width: auto;
+    white-space: nowrap;
+    border: var(--borda-espessura) solid var(--borda-controle);
+    border-radius: var(--radius-pill);
+  }
+}
+
+/* R-153 — CEP estreito, com o selo ("Encontrado" / "Não encontrado") ao
+   lado. */
+.editar-dados__com-selo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.editar-dados__campos .editar-dados__com-selo > input {
+  width: 9rem;
+  max-width: 100%;
+}
+
+/* P-18 — ícone dentro do campo (e-mail, telefone). */
+.editar-dados__com-icone {
+  position: relative;
+  display: block;
+}
+
+.editar-dados__icone-do-campo {
+  position: absolute;
+  top: 50%;
+  left: var(--space-sm);
+  display: inline-flex;
+  color: var(--color-ink-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.editar-dados__campos .editar-dados__com-icone > input {
+  padding-left: calc(var(--space-sm) + 18px + var(--space-xs));
+}
+
+/* P-18 — dois campos numa linha, com o título da linha à esquerda. */
+.editar-dados__linha {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.editar-dados__linha-rotulo {
+  display: grid;
+  gap: var(--space-xxs);
+}
+
+/* O mesmo peso e tamanho do rótulo dos campos de uma linha só. */
+.editar-dados__linha-titulo {
+  color: var(--color-ink);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+}
+
+.editar-dados__linha-ajuda {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.editar-dados__linha-campos {
+  display: grid;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.editar-dados__linha-campos--metades {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.editar-dados__linha-campos--largo-estreito {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.editar-dados__linha-campos .evolli-field__label {
+  color: var(--color-ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+/* T224 — a frase de ajuda de cada seção, logo abaixo do título. */
+.editar-dados__secao-ajuda {
+  margin: 0 0 var(--space-md);
+  color: var(--color-ink-muted);
+  font-size: var(--text-body);
+}
+
+/* Linhas: rótulo e ajuda à esquerda, campo à direita (no celular, empilha). */
+@media (min-width: 768px) {
+  .editar-dados__campos {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .editar-dados__campos > .evolli-field {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: var(--space-lg);
+    row-gap: var(--space-xxs);
+    align-items: start;
+    padding: var(--space-md) 0;
+    border-top: var(--divisor);
+  }
+
+  .editar-dados__campos > .evolli-field:first-child,
+  .editar-dados__campos > .editar-dados__linha:first-child {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .editar-dados__campos > .editar-dados__linha {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: var(--space-lg);
+    align-items: start;
+    padding: var(--space-md) 0;
+    border-top: var(--divisor);
+  }
+
+  .editar-dados__campos > .editar-dados__linha .editar-dados__linha-rotulo {
+    padding-top: var(--space-xs);
+  }
+
+  .editar-dados__campos > .evolli-field > .evolli-field__label,
+  .editar-dados__campos > .evolli-field > .evolli-field__help {
+    grid-column: 1;
+  }
+
+  .editar-dados__campos > .evolli-field > .evolli-field__label {
+    grid-row: 1;
+    padding-top: var(--space-xs);
+  }
+
+  .editar-dados__campos > .evolli-field > .evolli-field__help {
+    grid-row: 2;
+  }
+
+  .editar-dados__campos
+    > .evolli-field
+    > :not(.evolli-field__label):not(.evolli-field__help):not(
+      .evolli-field__error
+    ) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .editar-dados__campos > .evolli-field > .evolli-field__error {
+    grid-column: 2;
+  }
+}
+
+@media (max-width: 767px) {
+  .editar-dados__topo {
+    flex-wrap: wrap;
+  }
+
+  .editar-dados__topo .portal-cabecalho {
+    flex-basis: 100%;
+  }
+
+  .editar-dados__aviso {
+    max-width: none;
+  }
+
+  .editar-dados__campos > .editar-dados__linha {
+    padding-top: var(--space-xs);
+  }
+
+  .editar-dados__linha-campos--metades {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1023px) {
+  .editar-dados__secoes {
+    padding-left: 0;
+    border-left: 0;
+  }
+}

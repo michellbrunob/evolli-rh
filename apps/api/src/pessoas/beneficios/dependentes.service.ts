@@ -197,6 +197,32 @@ export class DependentesService {
     };
   }
 
+  /**
+   * T224 — os dependentes da própria pessoa no Portal (o CPF dela mesma
+   * sobre os seus dependentes vai mascarado: só os 3 últimos dígitos).
+   */
+  async listarPeloPortal(alvo: {
+    colaboradorId: string;
+    empresaId: string;
+  }): Promise<{ dependentes: DependenteApi[] }> {
+    const linhas = await this.prisma.dependenteColaborador.findMany({
+      where: {
+        empresaId: alvo.empresaId,
+        colaboradorId: alvo.colaboradorId,
+        removidoEm: null,
+      },
+      orderBy: [{ criadoEm: "asc" }],
+    });
+    return {
+      dependentes: linhas.map(paraApi).map((d) => ({
+        ...d,
+        cpf: d.cpf
+          ? `***.***.*${d.cpf.slice(-5, -2)}-${d.cpf.slice(-2)}`
+          : null,
+      })),
+    };
+  }
+
   async criar(
     colaboradorId: string,
     dto: DependenteInformado,

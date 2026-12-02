@@ -54,3 +54,54 @@ export function tokenDaPesquisaPublica(hash: string): string | null {
     return null;
   }
 }
+
+/**
+ * T224 — telas públicas do Portal do colaborador: a ativação pelo link do
+ * convite (`#/portal/ativar?token=...`) e o "Primeiro acesso"
+ * (`#/portal/primeiro-acesso`). O token fica no fragmento, que o navegador
+ * não manda ao servidor.
+ */
+const ROTA_DA_ATIVACAO = /^#\/portal\/ativar(?:\?token=([^&#]*))?$/;
+const ROTA_DO_PRIMEIRO_ACESSO = /^#\/portal\/primeiro-acesso\/?$/;
+
+export type TelaPublicaDoPortal = "ativar" | "primeiro-acesso";
+
+export function telaPublicaDoPortal(hash: string): TelaPublicaDoPortal | null {
+  if (ROTA_DA_ATIVACAO.test(hash)) return "ativar";
+  if (ROTA_DO_PRIMEIRO_ACESSO.test(hash)) return "primeiro-acesso";
+  return null;
+}
+
+/** T224 — páginas institucionais públicas (rodapé das telas públicas). */
+const PAGINAS_INSTITUCIONAIS = {
+  "#/termos": "termos",
+  "#/privacidade": "privacidade",
+  "#/ajuda": "ajuda",
+  // Aberta pelo Portal (sessão ativa): ajuda de uso e volta ao Portal.
+  "#/ajuda/portal": "ajuda-portal",
+} as const;
+
+export type PaginaInstitucionalDaRota =
+  (typeof PAGINAS_INSTITUCIONAIS)[keyof typeof PAGINAS_INSTITUCIONAIS];
+
+export function paginaInstitucional(
+  hash: string,
+): PaginaInstitucionalDaRota | null {
+  const limpo = hash.replace(/\/$/, "");
+  return (
+    (PAGINAS_INSTITUCIONAIS as Record<string, PaginaInstitucionalDaRota>)[
+      limpo
+    ] ?? null
+  );
+}
+
+/** O token do link de ativação, ou `null`. */
+export function tokenDaAtivacao(hash: string): string | null {
+  const t = ROTA_DA_ATIVACAO.exec(hash)?.[1];
+  if (!t) return null;
+  try {
+    return decodeURIComponent(t);
+  } catch {
+    return null;
+  }
+}

@@ -32,6 +32,8 @@ export const TIPOS_AUSENCIA: readonly TipoAusencia[] = [
   "falta_sem_justificativa",
   "day_off",
   "home_office",
+  // T224 — folga compensatória (pedida pelo Portal ou registrada pelo RH).
+  "folga_compensatoria",
 ];
 
 export const MOTIVOS_AFASTAMENTO: readonly MotivoAfastamento[] = [

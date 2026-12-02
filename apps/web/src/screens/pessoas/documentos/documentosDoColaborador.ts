@@ -1,3 +1,4 @@
+import { formatarMesReferencia } from "../../../format/data";
 import type {
   CategoriaDocumentoColaborador,
   EnviadoPorDocumentoApi,
@@ -56,6 +57,11 @@ export const ROTULO_DA_CATEGORIA: Readonly<
   historico_escolar: "Histórico escolar",
   exame_medico: "Exame médico",
   personalizado: "Tipo da empresa",
+  // T224 — holerite e tipos que a pessoa anexa pelo Portal.
+  holerite: "Holerite",
+  cnh: "CNH",
+  diploma_certificado: "Diploma ou certificado",
+  atestado_medico: "Atestado médico",
 };
 
 /**
@@ -109,7 +115,13 @@ export function nomeDoDocumento(d: {
   readonly categoria: CategoriaDocumentoColaborador;
   readonly nome: string | null | undefined;
   readonly lado?: LadoDocumento | null;
+  /** T224 — no holerite, a competência `AAAA-MM`. */
+  readonly competencia?: string | null;
 }): string {
+  // T224 — "Holerite — 10/2026": um por mês, o mês no nome.
+  if (d.categoria === "holerite" && d.competencia) {
+    return `${ROTULO_DA_CATEGORIA.holerite} — ${formatarMesReferencia(d.competencia)}`;
+  }
   return rotuloComLado(rotuloDoDocumento(d.categoria, d.nome), d.lado);
 }
 

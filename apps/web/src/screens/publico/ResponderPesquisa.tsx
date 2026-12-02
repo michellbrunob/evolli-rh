@@ -67,10 +67,13 @@ import {
   type PesquisaPublica,
   type Secao,
 } from "../../api/pesquisaPublicaClient";
+import { diaCivilDeHoje } from "../../format/data";
 import { plural } from "../../format/plural";
 import {
   dataDigitadaParaIso,
+  diaNoFuturo,
   mascararDataDigitada,
+  NASCIMENTO_NO_FUTURO,
 } from "../../format/dataDigitada";
 import { minutosDaPesquisa } from "../pesquisas/tempoEstimado";
 import { CampoDaPergunta } from "./CampoDaPergunta";
@@ -160,6 +163,21 @@ export type ResponderPesquisaProps =
       readonly token: string;
       /** Injetável nos testes; em produção, o cliente público de verdade. */
       readonly cliente?: ClientePesquisaPublica;
+      /**
+       * T224 — aberta pelo Portal do colaborador: a sessão já identificou a
+       * pessoa, e o servidor devolveu o passe. Começa identificada (sem
+       * pedir CPF e nascimento de novo).
+       */
+      readonly passeInicial?: {
+        readonly passe: string;
+        readonly primeiroNome: string;
+      };
+      /**
+       * T224 — dentro do Portal: sem a marca e o rodapé da página pública, e
+       * sem a abertura — começa direto na pergunta 1 (a abertura só aparece
+       * quando há grupo a escolher).
+       */
+      readonly noPortal?: boolean;
       readonly previa?: undefined;
       readonly aoSairDaPrevia?: undefined;
     }
@@ -174,6 +192,8 @@ export type ResponderPesquisaProps =
       readonly aoSairDaPrevia?: () => void;
       readonly token?: undefined;
       readonly cliente?: undefined;
+      readonly passeInicial?: undefined;
+      readonly noPortal?: undefined;
     };
 
 type Etapa =
@@ -388,8 +408,16 @@ export function ResponderPesquisa(props: ResponderPesquisaProps) {
   const [erroIdent, setErroIdent] = useState<string | null>(null);
   const [avisoIdent, setAvisoIdent] = useState<string | null>(null);
   const [identificando, setIdentificando] = useState(false);
-  const passeRef = useRef<string | null>(null);
-  const [primeiroNome, setPrimeiroNome] = useState("");
+  const passeInicial = props.passeInicial ?? null;
+  const passeRef = useRef<string | null>(passeInicial?.passe ?? null);
+  const [primeiroNome, setPrimeiroNome] = useState(
+    passeInicial?.primeiroNome ?? "",
+  );
+  /** T224 — passe do Portal ainda não usado para abrir a avaliação. */
+  const semeadoRef = useRef(passeInicial !== null);
+  const noPortal = !previa && props.noPortal === true;
+  /** T224 — no Portal, a abertura é pulada uma única vez. */
+  const pularAberturaRef = useRef(noPortal);
   /** Depois de reidentificar (passe vencido), volta à última tela. */
   const voltarAoFimRef = useRef(false);
 
@@ -528,6 +556,17 @@ export function ResponderPesquisa(props: ResponderPesquisaProps) {
       setFaltaGrupo(true);
       return;
     }
+    // T224 — veio do Portal já identificada: a avaliação abre direto.
+    if (
+      semeadoRef.current &&
+      passeRef.current !== null &&
+      pesquisa.modelo &&
+      ehAvaliacao(pesquisa.modelo)
+    ) {
+      semeadoRef.current = false;
+      aposIdentificar(passeRef.current, primeiroNome);
+      return;
+    }
     if (pesquisa.identificacao !== "anonima" && passeRef.current === null) {
       setErroIdent(null);
       setAvisoIdent(null);
@@ -536,6 +575,16 @@ export function ResponderPesquisa(props: ResponderPesquisaProps) {
     }
     irParaTela(telas[0]?.id);
   }
+
+  // T224 — no Portal, começa direto na pergunta 1 (sem grupo a escolher).
+  useEffect(() => {
+    if (!pularAberturaRef.current || etapa.tipo !== "abertura") return;
+    if (telas.length === 0 || gruposDaPesquisa.length > 0) return;
+    pularAberturaRef.current = false;
+    iniciar();
+    // `iniciar` lê o estado da mesma renderização.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [etapa.tipo, telas, gruposDaPesquisa]);
 
   function mudarResposta(id: string, valor: ValorRascunho) {
     setRespostas((r) => ({ ...r, [id]: valor }));
@@ -574,6 +623,8 @@ export function ResponderPesquisa(props: ResponderPesquisaProps) {
     if (iso === null) {
       errosNovos.nascimento =
         "Informe a data de nascimento no formato dd/mm/aaaa.";
+    } else if (diaNoFuturo(iso, diaCivilDeHoje())) {
+      errosNovos.nascimento = NASCIMENTO_NO_FUTURO;
     }
     setErrosIdent(errosNovos);
     setErroIdent(null);
@@ -1378,15 +1429,19 @@ export function ResponderPesquisa(props: ResponderPesquisaProps) {
           </div>
         ) : null}
       </div>
-      <header className="pesquisa-publica__topo">
-        <MarcaEvolli variante="horizontal" altura={32} />
-      </header>
+      {noPortal ? null : (
+        <header className="pesquisa-publica__topo">
+          <MarcaEvolli variante="horizontal" altura={32} />
+        </header>
+      )}
       <main className="pesquisa-publica__principal">
         <div className="pesquisa-publica__cartao">{conteudo}</div>
       </main>
-      <footer className="pesquisa-publica__rodape">
-        Pesquisa aplicada pelo Evolli RH em nome da empresa.
-      </footer>
+      {noPortal ? null : (
+        <footer className="pesquisa-publica__rodape">
+          Pesquisa aplicada pelo Evolli RH em nome da empresa.
+        </footer>
+      )}
       {previa ? (
         <Modal
           aberto={dialogoDaPrevia}

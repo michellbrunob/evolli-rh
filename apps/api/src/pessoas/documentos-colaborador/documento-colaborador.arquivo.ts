@@ -38,7 +38,8 @@ export const NOME_OUTROS_MAXIMO = 60;
 export function aceitaVariosPorTipo(
   categoria: CategoriaDocumentoColaborador,
 ): boolean {
-  return categoria === "outros";
+  // T224 — holerite: um por competência (conferido à parte).
+  return categoria === "outros" || categoria === "holerite";
 }
 
 /**
@@ -57,7 +58,8 @@ export type MotivoDaRecusaDoDocumento =
   | "documento_categoria_invalida"
   | "documento_nome_obrigatorio"
   | "documento_nome_invalido"
-  | "documento_nome_nao_permitido";
+  | "documento_nome_nao_permitido"
+  | "documento_competencia_invalida";
 
 export class DocumentoRecusado extends Error {
   constructor(readonly motivo: MotivoDaRecusaDoDocumento) {
@@ -74,6 +76,9 @@ const EXTENSOES: Readonly<Record<string, FormatoDocumentoColaborador>> = {
   doc: "doc",
   docx: "docx",
   webp: "webp",
+  // T224 — foto de documento tirada no celular.
+  heic: "heic",
+  heif: "heic",
 };
 
 const TIPOS: Readonly<Record<string, FormatoDocumentoColaborador>> = {
@@ -84,6 +89,8 @@ const TIPOS: Readonly<Record<string, FormatoDocumentoColaborador>> = {
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
     "docx",
   "image/webp": "webp",
+  "image/heic": "heic",
+  "image/heif": "heic",
 };
 
 export const TIPO_DO_FORMATO: Readonly<
@@ -95,6 +102,7 @@ export const TIPO_DO_FORMATO: Readonly<
   doc: "application/msword",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   webp: "image/webp",
+  heic: "image/heic",
 };
 
 const ASSINATURA_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -123,6 +131,9 @@ const MACRO_DOCX = Buffer.from("vbaProject.bin", "latin1");
 /** Registro de fim de diretório (22) + comentário máximo (65535). */
 const BUSCA_DO_FIM_ZIP = 22 + 0xffff;
 
+/** T224 — marcas de imagem HEIF na caixa `ftyp`. */
+const MARCAS_HEIF = new Set(["heic", "heix", "heif", "mif1", "msf1", "hevc"]);
+
 const comeca = (bytes: Buffer, assinatura: Buffer) =>
   bytes.length >= assinatura.length &&
   bytes.subarray(0, assinatura.length).equals(assinatura);
@@ -146,6 +157,14 @@ export function formatoPeloConteudo(
     bytes.subarray(8, 12).toString("latin1") === "WEBP"
   ) {
     return "webp";
+  }
+  // T224 — HEIC/HEIF: caixa `ftyp` com marca de imagem HEIF.
+  if (
+    bytes.length >= 12 &&
+    bytes.subarray(4, 8).toString("latin1") === "ftyp" &&
+    MARCAS_HEIF.has(bytes.subarray(8, 12).toString("latin1"))
+  ) {
+    return "heic";
   }
   if (
     bytes.length >= 8 &&
@@ -191,6 +210,11 @@ function estruturaCompleta(
     // O registro de fim do diretório central fecha o pacote.
     const fim = bytes.subarray(Math.max(0, bytes.length - BUSCA_DO_FIM_ZIP));
     return fim.includes(FIM_DO_DIRETORIO_ZIP);
+  }
+  if (formato === "heic") {
+    // A caixa `ftyp` declarada cabe no arquivo e há conteúdo depois dela.
+    const tamanho = bytes.readUInt32BE(0);
+    return tamanho >= 16 && tamanho < bytes.length;
   }
   if (formato === "webp") {
     // O tamanho declarado no RIFF cobre exatamente o resto do arquivo.
@@ -255,6 +279,8 @@ export function conferirArquivoDoDocumento(
 export function conferirCategoriaENome(
   categoriaBruta: string | undefined,
   nomeBruto: string | undefined,
+  /** T224 — no Portal, o nome é opcional em todo tipo. */
+  nomeLivre = false,
 ): {
   categoria: CategoriaDocumentoColaborador;
   nomeOutros: string | null;
@@ -267,11 +293,11 @@ export function conferirCategoriaENome(
   }
   const nome = (nomeBruto ?? "").trim();
   if (categoria !== "outros") {
-    if (nome !== "")
-      throw new DocumentoRecusado("documento_nome_nao_permitido");
-    return { categoria, nomeOutros: null };
+    if (nome === "") return { categoria, nomeOutros: null };
+    if (!nomeLivre) throw new DocumentoRecusado("documento_nome_nao_permitido");
+  } else if (nome === "") {
+    throw new DocumentoRecusado("documento_nome_obrigatorio");
   }
-  if (nome === "") throw new DocumentoRecusado("documento_nome_obrigatorio");
   if (
     [...nome].length > NOME_OUTROS_MAXIMO ||
     // eslint-disable-next-line no-control-regex
@@ -291,6 +317,7 @@ const EXTENSAO_DO_FORMATO: Readonly<
   doc: "doc",
   docx: "docx",
   webp: "webp",
+  heic: "heic",
 };
 
 /**

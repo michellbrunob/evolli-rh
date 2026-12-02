@@ -356,6 +356,29 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* Reserva o espaço da barra de rolagem: travar a página (janela aberta)
+     não faz o conteúdo saltar para o lado. */
+  scrollbar-gutter: stable;
+  /* O mesmo fundo do body: o espaço reservado acompanha a página. */
+  background: var(--surface-neutral);
+}
+
+/* As janelas Radix (react-remove-scroll-bar) compensam a barra que some com
+   margem (ou padding) no body. Com o espaço já reservado acima, isso
+   deslocaria a página em dobro: a compensação fica zerada. */
+html body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+  --removed-body-scroll-bar-size: 0px;
+}
+
+/* Páginas de fundo claro (entrada e páginas públicas): o espaço reservado da
+   barra pega a mesma cor, sem faixa cinza na borda direita. */
+html:has(#root .login-screen),
+html:has(#root .acesso-portal),
+body:has(> #root .login-screen),
+body:has(> #root .acesso-portal) {
+  background: var(--surface-canvas);
 }
 
 body {

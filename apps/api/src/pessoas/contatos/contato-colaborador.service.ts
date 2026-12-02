@@ -328,6 +328,8 @@ export class ContatoColaboradorService {
     colaboradorId: string,
     dto: RegistrarContatosColaboradorDto,
     ctx: PessoasAuditContext,
+    /** T224 — a transação de quem chama (aprovação do Portal); sem ela, a própria. */
+    db?: Prisma.TransactionClient,
   ): Promise<ContatosRegistrados> {
     const alvo = await this.resolverAlvo(colaboradorId, ctx, "alter");
     if (alvo.tipo === "ambiguo") {
@@ -352,7 +354,7 @@ export class ContatoColaboradorService {
     }
 
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      return await this.emTransacao(db, async (tx) => {
         // T179 — e-mail pessoal único na MESMA empresa: outro colaborador da
         // empresa já o usa? A restrição do banco é a garantia (corrida chega
         // como P2002, abaixo); a consulta só diz qual campo conflita. Só a
@@ -569,6 +571,14 @@ export class ContatoColaboradorService {
    * profundidade: com o filtro acima, ela não nega nenhum caso alcançável hoje.
    * Protege o dia em que o filtro mudar — e tem teste próprio que a isola.
    */
+  /** T224 — usa a transação recebida ou abre uma própria. */
+  private emTransacao<T>(
+    db: Prisma.TransactionClient | undefined,
+    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    return db ? fn(db) : this.prisma.$transaction(fn);
+  }
+
   private async resolverAlvo(
     colaboradorId: string,
     ctx: PessoasAuditContext,

@@ -129,6 +129,7 @@ import {
 import { SecaoDependentes } from "./SecaoDependentes";
 import "./SecaoDependentes.css";
 import { SecaoDadosProfissionais } from "./SecaoDadosProfissionais";
+import { RegistrosDoPortal } from "./RegistrosDoPortal";
 import {
   type StatusDoColaboradorValor,
   StatusDoColaborador,
@@ -1569,6 +1570,13 @@ export function EditarColaboradorScreen({
                     Carregando os dados profissionais…
                   </p>
                 )
+              ) : secao === "dados-bancarios" ||
+                secao === "formacao-academica" ? (
+                // T224 — o que a pessoa cadastrou pelo Portal e o RH aprovou.
+                <RegistrosDoPortal
+                  colaboradorId={colaboradorId}
+                  secao={secao}
+                />
               ) : (
                 <SecaoVazia secao={secao} />
               )}

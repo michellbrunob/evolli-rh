@@ -19,6 +19,7 @@ import {
   IconeBeneficios,
   IconeConfiguracoes,
   IconeDemonstracao,
+  IconePortal,
   IconeEstrutura,
   IconeJornada,
   IconeLideranca,
@@ -41,7 +42,9 @@ export type IconeModuloId =
   | "administracao"
   | "seguranca"
   | "configuracoes"
-  | "demonstracao";
+  | "demonstracao"
+  // T224 — Portal do colaborador (lado do RH).
+  | "portal";
 
 export interface IconeModuloProps {
   readonly nome: IconeModuloId;
@@ -59,6 +62,7 @@ const ICONES: Readonly<Record<IconeModuloId, IconeDoEcossistema>> = {
   seguranca: IconeSeguranca,
   configuracoes: IconeConfiguracoes,
   demonstracao: IconeDemonstracao,
+  portal: IconePortal,
 };
 
 export function IconeModulo({ nome }: IconeModuloProps) {

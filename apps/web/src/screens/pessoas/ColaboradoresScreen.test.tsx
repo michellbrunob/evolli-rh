@@ -2211,7 +2211,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
       within(within(gaveta).getByRole("group", { name: "Gênero" }))
         .getAllByRole("button")
         .map((b) => b.textContent),
-    ).toEqual(["Feminino", "Masculino", "Outro", "Prefiro não informar"]);
+    ).toEqual(["Feminino", "Masculino", "Não binário", "Prefiro não informar"]);
   });
 
   it("departamento vai ao servidor só em 'Ver N resultados', na página 1, e o filtro fica à vista", async () => {
@@ -2359,7 +2359,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
       ["Nível", "Sênior"],
       ["Tipo de contrato", "CLT"],
       ["Tipo de contrato", "PJ"],
-      ["Gênero", "Outro"],
+      ["Gênero", "Não binário"],
     );
     await waitFor(() =>
       expect(ultimaLeituraDaLista()).toEqual({
@@ -2389,7 +2389,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
       "Remover filtro Nível: Sênior",
       "Remover filtro Tipo: CLT",
       "Remover filtro Tipo: PJ",
-      "Remover filtro Gênero: Outro",
+      "Remover filtro Gênero: Não binário",
     ]);
     expect(
       screen.getByRole("button", { name: "Filtrar, 9 filtros ativos" }),

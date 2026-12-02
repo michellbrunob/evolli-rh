@@ -1,0 +1,29 @@
+/* T224 — F-27: a prévia do e-mail do convite. Só tokens. */
+
+/* 640 px (acima do padrão das janelas): o e-mail cabe sem rolagem lateral. */
+.ev-janela.portal-rh-previa {
+  max-width: 40rem;
+}
+
+/* O "De: … · Para: …" quebra em linhas em vez de cortar com reticências. */
+.portal-rh-previa header p {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* O e-mail de ponta a ponta: sem moldura própria dentro da janela. */
+.portal-rh-previa__quadro {
+  display: block;
+  border: 0;
+  margin: calc(-1 * var(--space-lg));
+  width: calc(100% + 2 * var(--space-lg));
+  height: min(70vh, 48rem);
+  background: var(--surface-neutral);
+}
+
+/* O assunto como título cabe numa linha na largura da janela. */
+.portal-rh-previa header h2 {
+  font-size: var(--text-body);
+}

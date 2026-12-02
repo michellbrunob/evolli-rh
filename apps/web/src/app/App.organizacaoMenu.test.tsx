@@ -83,11 +83,11 @@ function titulosDeSecao(): string[] {
 }
 
 describe("T211 — menu por papel (correção final)", () => {
-  it("gestor: só Liderança (Minha equipe e Desenvolvimento, T218) entre os destinos, além de Portal, Suporte, Segurança, Roadmap e Configurações", () => {
+  it("gestor: só Liderança (Minha equipe e Desenvolvimento, T218) entre os destinos, além de Suporte, Segurança, Roadmap e Configurações", () => {
     montarMenu("gestor", "equipe");
-    // T215 — Segurança (Sessões ativas) é de toda conta.
+    // T215 — Segurança (Sessões ativas) é de toda conta. T224 — o Portal
+    // (lado do RH) é só do RH, do DP e do master.
     expect(primeiroNivel()).toEqual([
-      "Portal",
       "Liderança",
       "Suporte",
       "Segurança",
@@ -305,6 +305,8 @@ describe("T211 — árvore do menu", () => {
     );
     expect(gruposNoMenu).toEqual([
       "Dashboard",
+      // T224 — Portal do colaborador (lado do RH).
+      "Portal do colaborador",
       "Gestão de Pessoas",
       // T216 — Pesquisas (Pessoas › Pesquisas).
       "Pesquisas",

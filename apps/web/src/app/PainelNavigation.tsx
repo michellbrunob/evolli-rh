@@ -114,6 +114,11 @@ export interface PainelNavigationProps {
   recolhido?: boolean;
   /** T206 — pedido ao shell para sair do trilho. */
   onExpandir?: () => void;
+  /**
+   * T224 — contadores de pendências por destino (ex.: o Portal), lidos pelo
+   * shell. Zero ou ausente: nada aparece.
+   */
+  contadores?: Readonly<Record<string, number>>;
 }
 
 /** Id da `<nav>`: alvo do `aria-controls` do botão de recolher do shell. */
@@ -202,6 +207,23 @@ interface BotaoDestinoProps {
    * é o sub-rótulo, que saiu de vista para o item caber numa linha.
    */
   readonly dica?: string;
+  /** T224 — selo ao lado do nome ("Beta"). */
+  readonly selo?: SeloDoMenu | undefined;
+  /** T224 — pendências do destino (zero: nada aparece). */
+  readonly contador?: number | undefined;
+}
+
+/** T224 — o contador de pendências de um item ("3 pendentes" ao leitor). */
+function ContadorDoMenu({ n }: { readonly n: number }) {
+  return (
+    <span className="painel-nav__contador">
+      <span aria-hidden="true">{n > 99 ? "99+" : n}</span>
+      <span className="painel-nav__oculto">
+        {" "}
+        {n === 1 ? "1 pendente" : `${n} pendentes`}
+      </span>
+    </span>
+  );
 }
 
 function BotaoDestino({
@@ -211,6 +233,8 @@ function BotaoDestino({
   icone,
   onSelecionar,
   dica,
+  selo,
+  contador,
 }: BotaoDestinoProps) {
   const textoDaDica = dica ?? destino.subRotulo;
   return (
@@ -229,7 +253,11 @@ function BotaoDestino({
     >
       {icone ? <IconeModulo nome={icone} /> : null}
       <span className="painel-nav__texto">
-        <span className="painel-nav__rotulo">{destino.label}</span>
+        {/* T224 — o selo ("Beta", "Novo") fica na mesma linha do nome. */}
+        <span className="painel-nav__rotulo">
+          {destino.label}
+          {selo ? <Selo texto={selo} /> : null}
+        </span>
         {destino.subRotulo ? (
           <span className="painel-nav__sub painel-nav__oculto">
             {" "}
@@ -237,6 +265,7 @@ function BotaoDestino({
           </span>
         ) : null}
       </span>
+      {contador && contador > 0 ? <ContadorDoMenu n={contador} /> : null}
     </button>
   );
 }
@@ -346,6 +375,8 @@ interface ModuloProps {
   readonly recolhido: boolean;
   readonly onAbrirNoMenuExpandido: () => void;
   readonly onAvisar: PedirAviso;
+  readonly selo?: SeloDoMenu | undefined;
+  readonly contadores?: Readonly<Record<string, number>> | undefined;
 }
 
 function Modulo({
@@ -361,6 +392,8 @@ function Modulo({
   recolhido,
   onAbrirNoMenuExpandido,
   onAvisar,
+  selo,
+  contadores,
 }: ModuloProps) {
   // T178 — espaços viram hífen: "Gestão de Pessoas" foi o primeiro título com
   // espaço, e `aria-labelledby`/`aria-controls` leem espaço como SEPARADOR de
@@ -398,6 +431,8 @@ function Modulo({
           icone={grupo.icone}
           onSelecionar={onSelecionar}
           {...(recolhido ? { dica: unico.label } : {})}
+          selo={selo}
+          contador={contadores?.[unico.id]}
         />
       </li>
     );
@@ -447,6 +482,7 @@ function Modulo({
                 ativo={destino.id === destinoAtivoId}
                 nivel="sub"
                 onSelecionar={onSelecionar}
+                contador={contadores?.[destino.id]}
               />
             </li>
           ))}
@@ -654,6 +690,7 @@ export function PainelNavigation({
   papel = null,
   recolhido = false,
   onExpandir,
+  contadores,
 }: PainelNavigationProps) {
   // Só o que a pessoa fechou (ou abriu) à mão entra aqui. Os módulos
   // funcionais começam abertos; Recrutamento (conteúdo futuro), a seção
@@ -785,6 +822,8 @@ export function PainelNavigation({
         recolhido={recolhido}
         onAbrirNoMenuExpandido={() => abrirNoMenuExpandido(chave)}
         onAvisar={avisar}
+        selo={entrada.selo}
+        contadores={contadores}
       />
     );
   }

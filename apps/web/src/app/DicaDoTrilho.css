@@ -1,0 +1,26 @@
+/*
+ * T206 — a dica do trilho recolhido. T224: própria do componente, para o
+ * menu do Portal usar a mesma dica do painel.
+ */
+
+/* Dica visual do trilho (`DicaDoTrilho`). Fixa, para não ser cortada pela
+   faixa que rola por dentro; o afastamento é desenhado por dentro dela, para
+   que o ponteiro possa passar do item para a dica sem que ela suma. */
+.dica-trilho {
+  position: fixed;
+  z-index: 50;
+  transform: translateY(-50%);
+  padding-left: var(--space-xs);
+}
+
+.dica-trilho__texto {
+  display: block;
+  max-width: 16rem;
+  padding: var(--space-xxs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--color-ink);
+  color: var(--surface-canvas);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+}

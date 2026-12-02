@@ -1,0 +1,96 @@
+/* T224 (D-06) — cartão "Aniversariantes" do Portal no RH. Só tokens. */
+
+.aniversariantes-rh {
+  padding: var(--space-lg);
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+  min-width: 0;
+}
+
+.aniversariantes-rh__topo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+/* F-12 — ícone em quadro cinza; "Próximos" abaixo do título. */
+.aniversariantes-rh__icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+}
+
+.aniversariantes-rh__cabeca {
+  display: grid;
+  min-width: 0;
+}
+
+.aniversariantes-rh__titulo {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.aniversariantes-rh__sub,
+.aniversariantes-rh__nota {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.aniversariantes-rh__nota {
+  margin: 0;
+}
+
+.aniversariantes-rh__lista {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aniversariantes-rh__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.aniversariantes-rh .aniversariantes-rh__avatar {
+  width: calc(var(--space-lg) + var(--space-xxs));
+  height: calc(var(--space-lg) + var(--space-xxs));
+  font-size: var(--text-caption);
+}
+
+.aniversariantes-rh__nome {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aniversariantes-rh__data {
+  flex: 0 0 auto;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A data em pílula cinza ("10 dez"). */
+.aniversariantes-rh__pilula {
+  padding: calc(var(--space-xxs) / 2) var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+}

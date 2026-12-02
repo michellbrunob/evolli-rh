@@ -1,0 +1,411 @@
+/* T224 — Documentos do Portal. Só tokens. */
+
+.portal-documentos__form {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.portal-documentos__campo {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.portal-documentos__campo label {
+  font-weight: var(--weight-medium);
+}
+
+.portal-documentos__campo input[type="text"],
+.portal-documentos__campo input[type="file"] {
+  min-height: var(--altura-botao);
+  max-width: 100%;
+  font: inherit;
+}
+
+.portal-documentos__campo input[type="text"] {
+  padding: 0 var(--space-sm);
+  border: var(--borda-espessura) solid var(--borda-controle);
+  border-radius: var(--radius-sm);
+}
+
+.portal-documentos__dica {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+
+.portal-documentos__erro {
+  margin: 0;
+  color: var(--status-danger-ink);
+}
+
+/* T224 — linha: formato, tipo, arquivo, quem enviou e data. */
+.portal-documentos__formato {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+}
+
+.portal-documentos__quem {
+  display: inline-block;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+}
+
+.portal-documentos__quem--rh {
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.portal-documentos__opcional {
+  color: var(--color-ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.portal-documentos__soltar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 112px;
+  padding: var(--space-md);
+  border: 2px dashed var(--divisor-cor-forte);
+  border-radius: var(--radius-md);
+  color: var(--color-ink-muted);
+  text-align: center;
+  cursor: pointer;
+}
+
+.portal-documentos__soltar:hover,
+.portal-documentos__soltar--sobre {
+  border-color: var(--color-action);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.portal-documentos__entrada {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* R-146 — cadeado do documento do RH (dica, não é ação). */
+.portal-documentos__cadeado {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  color: var(--color-ink-muted);
+}
+
+/* T224 — aba de Meus dados: filtros à esquerda, "Anexar documento" à direita. */
+.portal-documentos__barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.portal-documentos__filtros {
+  margin-bottom: 0;
+}
+
+.portal-documentos__total {
+  margin: 0 0 var(--space-xs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+/* Tabela: Documento, Enviado por, Data e ações em ícones. */
+.portal-documentos__tabela {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.portal-documentos__tabela th {
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: var(--divisor);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  text-align: left;
+}
+
+.portal-documentos__tabela th:first-child,
+.portal-documentos__tabela td:first-child {
+  width: 50%;
+  padding-left: 0;
+}
+
+.portal-documentos__tabela td {
+  padding: var(--space-sm);
+  border-bottom: var(--divisor);
+  vertical-align: middle;
+}
+
+.portal-documentos__tabela tr:last-child td {
+  border-bottom: 0;
+}
+
+.portal-documentos__tabela .portal-documentos__col-acoes,
+.portal-documentos__acoes {
+  width: calc(3 * var(--botao-icone) + var(--space-sm));
+  padding-right: 0;
+  text-align: right;
+}
+
+.portal-documentos__doc {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.portal-documentos__texto {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+/* Nome longo: reticências na célula, sem empurrar as ações. */
+.portal-documentos__tipo,
+.portal-documentos__arquivo {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-documentos__tipo {
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+}
+
+.portal-documentos__arquivo,
+.portal-documentos__motivo,
+.portal-documentos__data {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-documentos__rotulo-celular {
+  display: none;
+}
+
+.portal-documentos__acoes {
+  white-space: nowrap;
+}
+
+.portal-documentos__icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: none;
+  color: var(--color-action);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.portal-documentos__icone:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.portal-documentos__cadeado {
+  vertical-align: middle;
+}
+
+/* Celular: cada documento vira um cartão; os filtros quebram a linha. */
+@media (max-width: 767px) {
+  .portal-documentos__barra .evolli-button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .portal-documentos__tabela,
+  .portal-documentos__tabela tbody,
+  .portal-documentos__tabela tr,
+  .portal-documentos__tabela td {
+    display: block;
+    width: 100%;
+  }
+
+  .portal-documentos__tabela thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .portal-documentos__tabela tr {
+    position: relative;
+    padding: var(--space-sm) 0;
+    border-bottom: var(--divisor);
+  }
+
+  .portal-documentos__tabela tr:last-child {
+    border-bottom: 0;
+  }
+
+  .portal-documentos__tabela td,
+  .portal-documentos__tabela td:first-child {
+    width: 100%;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .portal-documentos__tabela td:first-child {
+    padding-right: calc(2 * var(--botao-icone));
+  }
+
+  .portal-documentos__tabela td.portal-documentos__por,
+  .portal-documentos__tabela td.portal-documentos__data {
+    display: inline-block;
+    width: auto;
+    margin-top: var(--space-xs);
+    margin-right: var(--space-sm);
+    font-size: var(--text-caption);
+  }
+
+  .portal-documentos__rotulo-celular {
+    display: inline;
+    color: var(--color-ink-muted);
+  }
+
+  .portal-documentos__tabela .portal-documentos__acoes {
+    position: absolute;
+    top: var(--space-xs);
+    right: 0;
+    width: auto;
+  }
+}
+
+/* ---- T224 (P-05, P-15) ---- */
+
+/* Cabeçalho fora de cartão: títulos à esquerda, filtro + botão à direita. */
+.portal-documentos__cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.portal-documentos__titulos {
+  min-width: 0;
+}
+
+.portal-documentos__titulo {
+  margin: 0;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.portal-documentos__subtitulo {
+  margin: var(--space-xxs) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-body);
+}
+
+.portal-documentos__cabecalho .portal-documentos__barra {
+  justify-content: flex-end;
+  margin-bottom: 0;
+}
+
+.portal-documentos__conteudo {
+  padding: var(--space-lg);
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+  min-width: 0;
+}
+
+/* Área de soltar destacada: tracejada, fundo de destaque claro, ícone em
+   quadro branco, título colorido em negrito e a 2ª linha. */
+.portal-documentos__soltar {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: var(--space-md);
+  border-color: color-mix(in srgb, var(--color-action) 45%, transparent);
+  background: var(--estado-selecao-superficie);
+  text-align: left;
+}
+
+.portal-documentos__soltar-icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--altura-botao);
+  height: var(--altura-botao);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  color: var(--color-action);
+}
+
+.portal-documentos__soltar-texto {
+  display: grid;
+  gap: var(--space-xxs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-documentos__soltar-texto strong {
+  color: var(--color-action);
+  font-size: var(--text-ui);
+}
+
+/* Rodapé da gaveta: Cancelar à esquerda, o primário à direita. */
+.portal-documentos__rodape {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+@media (max-width: 767px) {
+  .portal-documentos__cabecalho .portal-documentos__barra {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .portal-documentos__conteudo {
+    padding: var(--space-md);
+  }
+
+  .portal-documentos__rodape {
+    flex-direction: column-reverse;
+  }
+
+  .portal-documentos__rodape > * {
+    width: 100%;
+    justify-content: center;
+  }
+}

@@ -25,7 +25,9 @@ export type TipoAusencia =
   | "falta_justificada"
   | "falta_sem_justificativa"
   | "day_off"
-  | "home_office";
+  | "home_office"
+  // T224 — pedida pelo Portal (ou registrada pelo RH).
+  | "folga_compensatoria";
 
 export type MotivoAfastamento =
   | "auxilio_doenca"
@@ -253,6 +255,7 @@ export const ROTULO_DO_TIPO: Readonly<Record<TipoAusencia, string>> = {
   falta_sem_justificativa: "Falta sem justificativa",
   day_off: "Day off",
   home_office: "Home office",
+  folga_compensatoria: "Folga compensatória",
 };
 
 /** "19 dias de licença médica": o tipo em minúsculas, no meio da frase. */
@@ -266,6 +269,7 @@ export const TIPO_NA_FRASE: Readonly<Record<TipoAusencia, string>> = {
   falta_sem_justificativa: "falta sem justificativa",
   day_off: "day off",
   home_office: "home office",
+  folga_compensatoria: "folga compensatória",
 };
 
 export const TIPOS_DE_AUSENCIA = Object.keys(ROTULO_DO_TIPO) as TipoAusencia[];
@@ -388,6 +392,7 @@ const EXCLUSAO_NA_FRASE: Readonly<
   falta_sem_justificativa: { artigo: "A", verbo: "será removida" },
   day_off: { artigo: "O", verbo: "será removido" },
   home_office: { artigo: "O", verbo: "será removido" },
+  folga_compensatoria: { artigo: "A", verbo: "será removida" },
 };
 
 /**

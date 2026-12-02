@@ -166,7 +166,7 @@ describe("ResponderAusenciaJanela (T215)", () => {
     ).toBeInTheDocument();
     expect(
       within(janela()).getByText(
-        "A sugestão fica registrada. Pedro poderá aceitar ou pedir outra data quando o Portal existir.",
+        "Pedro vê a sugestão no Portal e aceita (o pedido volta ao RH com as novas datas) ou recusa (o pedido é cancelado).",
       ),
     ).toBeInTheDocument();
     fireEvent.change(within(janela()).getByLabelText("Por que outras datas?"), {
@@ -250,7 +250,7 @@ describe("ResponderAusenciaJanela (T215)", () => {
       />,
     );
     expect(within(janela()).getByRole("note")).toHaveTextContent(
-      "Você sugeriu 01/12/2026. Sem o Portal, Pedro ainda não responde à sugestão: para ficar com as novas datas, edite a ausência; para encerrar o pedido, recuse.",
+      "Você sugeriu 01/12/2026. Pedro responde pelo Portal: aceitando, o pedido volta ao RH com as novas datas; recusando, ele é cancelado. Para não esperar, edite a ausência ou recuse.",
     );
     const opcoes = within(janela()).getAllByRole("radio");
     expect(opcoes.map((o) => o.textContent)).toEqual([

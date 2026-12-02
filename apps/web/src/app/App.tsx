@@ -182,8 +182,10 @@ import { servicoDeDesenvolvimentoDoServidor } from "../screens/desenvolvimento/s
 import type { ColaboradorApi } from "../api/colaboradoresClient";
 import { PontoScreen } from "../screens/ponto/PontoScreen";
 import { VISAO_PERIODO_TITULO_ID } from "../screens/ponto/VisaoPeriodoScreen";
-import { PortalColaboradorScreen } from "../screens/portal-colaborador/PortalColaboradorScreen";
-import { VISAO_GERAL_PORTAL_TITULO_ID } from "../screens/portal-colaborador/VisaoGeralPortalScreen";
+import {
+  PORTAL_RH_TITULO_ID,
+  PortalRhScreen,
+} from "../screens/portal-rh/PortalRhScreen";
 import {
   EXCECOES_PONTO_TITULO_ID,
   RelatoriosScreen,
@@ -196,6 +198,7 @@ import {
   ID_NAVEGACAO_PAINEL,
   PainelNavigation,
 } from "./PainelNavigation";
+import { usePendentesDoPortal } from "./usePendentesDoPortal";
 import {
   SeletorEmpresaAtiva,
   type EmpresaAtivaExibida,
@@ -227,6 +230,7 @@ import {
   listagemDaRota,
   rotaDaFicha,
   rotaDaListagem,
+  paginaDoPortalRh,
   rotaDoDestino,
   anoCorrente,
   anoDoDashboardValido,
@@ -304,8 +308,20 @@ function rotaDoExibido(
   if (destinoId === "dashboard") return rotaDoDashboard(ano, abaDoDashboard);
   if (destinoId === "pessoas" && ficha !== null) return rotaDaFicha(ficha);
   if (destinoId === "pessoas") return rotaDaListagem(listagem);
+  // T224 — o Portal do RH tem duas páginas: a do endereço fica. A última
+  // página vista é lembrada: a remontagem do shell (StrictMode, em
+  // desenvolvimento) limpa a URL antes de reescrevê-la.
+  if (destinoId === "portal-colaborador") {
+    const atual = window.location.hash.replace(/\/$/, "");
+    if (paginaDoPortalRh(atual) !== null) paginaDoPortalRhVista = atual;
+    return paginaDoPortalRhVista ?? rotaDoDestino(destinoId);
+  }
+  paginaDoPortalRhVista = null;
   return rotaDoDestino(destinoId);
 }
+
+/** T224 — a página do Portal do RH na tela (inicial ou "Convidar o time"). */
+let paginaDoPortalRhVista: string | null = null;
 
 /**
  * T200 — dentro de Colaboradores, o que sai da tela quando a ficha e a
@@ -906,9 +922,7 @@ function conteudoDoDestino(
     return <DocumentosScreen onTituloIdChange={onDocumentosTituloIdChange} />;
   }
   if (destinoId === "portal-colaborador") {
-    return (
-      <PortalColaboradorScreen onTituloIdChange={onPortalTituloIdChange} />
-    );
+    return <PortalRhScreen onTituloIdChange={onPortalTituloIdChange} />;
   }
   if (destinoId === "solicitacoes-rh") {
     return <CentralSolicitacoesRHScreen />;
@@ -1215,6 +1229,12 @@ export function App({
     };
   });
   const [destinoAtivoId, setDestinoAtivoId] = useState(entradaDaUrl.destino);
+  // T224 — pendências do Portal no item do menu (só quem decide).
+  const contadoresDoMenu = usePendentesDoPortal(
+    papelDoAtor,
+    empresaAtiva !== null,
+    destinoAtivoId,
+  );
   /**
    * T198 — a ficha do colaborador aberta em Colaboradores (D17, D18): o
    * colaborador e a aba, sempre os da URL. `null` é a listagem.
@@ -1374,9 +1394,7 @@ export function App({
   const [documentosTituloId, setDocumentosTituloId] = useState(
     DOCUMENTOS_METADADOS_TITULO_ID,
   );
-  const [portalTituloId, setPortalTituloId] = useState(
-    VISAO_GERAL_PORTAL_TITULO_ID,
-  );
+  const [portalTituloId, setPortalTituloId] = useState(PORTAL_RH_TITULO_ID);
   const [relatoriosTituloId, setRelatoriosTituloId] = useState(
     EXCECOES_PONTO_TITULO_ID,
   );
@@ -2267,6 +2285,7 @@ export function App({
               papel={papelDoAtor}
               recolhido={trilho}
               onExpandir={expandirMenu}
+              contadores={contadoresDoMenu}
             />
 
             <DicaDoTrilho raizRef={sidebarRef} ativa={!modoGaveta} />

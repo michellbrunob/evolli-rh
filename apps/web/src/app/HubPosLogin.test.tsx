@@ -147,6 +147,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Administração da liderança",
         // T215 — Segurança (Sessões ativas) e Permissões de acesso (as
         // Contas de acesso, que saíram de Configurações).
+        // T224 — Portal do colaborador (lado do RH).
+        "Portal do colaborador",
         "Segurança",
         "Permissões de acesso",
         "Configurações",
@@ -184,6 +186,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Benefícios",
         // T216 — Pesquisas (grupo próprio, depois de Benefícios).
         "Pesquisas",
+        // T224 — Portal do colaborador (lado do RH).
+        "Portal do colaborador",
         "Segurança",
         "Permissões de acesso",
         "Configurações",
@@ -214,6 +218,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Pesquisas",
         "Minha equipe",
         "Administração da liderança",
+        // T224 — Portal do colaborador (lado do RH).
+        "Portal do colaborador",
         "Segurança",
         "Permissões de acesso",
         // T221 — Administração do Sistema e as seções (só master_tecnico).
@@ -597,8 +603,8 @@ describe("T162 — acessibilidade e estrutura", () => {
     // com Turnos (sub-página do quadro da escala).
     // T215 — mais Regras da escala, Planejar a transição, Aplicar modelo e
     // Políticas de férias e Benefícios: 20. T216 — e Pesquisas: 21.
-    // T218 — e Desenvolvimento: 22.
-    await waitFor(() => expect(cartoesVisiveis().length).toBe(22));
+    // T218 — e Desenvolvimento: 22. T224 — e o Portal do colaborador: 23.
+    await waitFor(() => expect(cartoesVisiveis().length).toBe(23));
     // T210 — Aparência fica fora do Hub (preferência de conta).
     for (const destino of capacidadeFuncionalDe("rh").filter(
       (d) => d.id !== "configuracoes-aparencia",

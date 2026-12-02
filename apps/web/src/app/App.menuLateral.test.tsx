@@ -759,7 +759,10 @@ describe("T206 — contrato de CSS do shell", () => {
     const botao = regra(shellCss, ".app-shell__recolher");
     expect(botao).toMatch(/width:\s*var\(--botao-icone\)/);
     expect(botao).toMatch(/height:\s*var\(--botao-icone\)/);
-    expect(regra(shellCss, ".dica-trilho")).toMatch(/position:\s*fixed/);
+    // T224 — a dica mora no CSS do próprio componente (o Portal também usa).
+    const dicaCss = readFileSync("src/app/DicaDoTrilho.css", "utf8");
+    expect(regra(dicaCss, ".dica-trilho")).toMatch(/position:\s*fixed/);
+    expect(dicaCss).not.toMatch(/translateX|translate3d/);
     expect(shellCss).not.toMatch(/translateX|translate3d/);
   });
 

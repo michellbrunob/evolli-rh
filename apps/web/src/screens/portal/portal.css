@@ -1,0 +1,438 @@
+/*
+ * T224 — peças comuns das telas do Portal (cabeçalho, cartão, estados,
+ * listas). Só tokens (`app/tokens.css`); a 375 px, uma coluna, sem rolagem
+ * horizontal.
+ */
+
+.portal-so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- cabeçalho da tela ---- */
+.portal-cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-md);
+  margin-bottom: var(--space-xl);
+}
+
+.portal-cabecalho__texto {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.portal-cabecalho__antes {
+  margin: 0 0 var(--space-xxs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-cabecalho__titulo {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+  color: var(--color-ink);
+  outline: none;
+}
+
+.portal-cabecalho__subtitulo {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  max-width: 68ch;
+}
+
+.portal-cabecalho__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+/* ---- cartão ---- */
+.portal-cartao {
+  background: var(--surface-canvas);
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+  min-width: 0;
+}
+
+/* P-31 — cartão cinza, sem borda (lateral e "Para você" do Início). Um tom
+   acima do fundo da página, para não sumir nele. */
+.portal-cartao--suave {
+  border: 0;
+  background: color-mix(in srgb, var(--color-ink) 4%, var(--surface-neutral));
+}
+
+.portal-cartao + .portal-cartao {
+  margin-top: var(--space-lg);
+}
+
+.portal-cartao__topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.portal-cartao__titulo {
+  margin: 0;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+  color: var(--color-ink);
+}
+
+/* ---- grade de duas colunas (conteúdo + lateral) ---- */
+.portal-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.portal-grade > * + .portal-cartao,
+.portal-grade .portal-cartao + .portal-cartao {
+  margin-top: 0;
+}
+
+.portal-grade__lateral {
+  display: grid;
+  gap: var(--space-lg);
+}
+
+@media (max-width: 1023px) {
+  .portal-grade {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- indicadores ---- */
+.portal-indicadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-md);
+  margin-bottom: var(--space-lg);
+}
+
+.portal-indicador {
+  background: var(--surface-canvas);
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md) var(--space-lg);
+  min-width: 0;
+}
+
+.portal-indicador__rotulo {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-indicador__valor {
+  margin: var(--space-xxs) 0 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink);
+}
+
+.portal-indicador__nota {
+  margin: var(--space-xxs) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+/* ---- listas de linhas ---- */
+.portal-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.portal-lista__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md) 0;
+  border-top: var(--divisor);
+  min-width: 0;
+}
+
+.portal-lista__item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.portal-lista__texto {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.portal-lista__titulo {
+  margin: 0;
+  font-weight: var(--weight-medium);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.portal-lista__sub {
+  margin: var(--space-xxs) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-icone-quadro {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+/* ---- pares rótulo/valor (dados) ---- */
+.portal-pares {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-md) var(--space-lg);
+  margin: 0;
+}
+
+.portal-pares dt {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-pares dd {
+  margin: var(--space-xxs) 0 0;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+/* ---- estados ---- */
+.portal-estado {
+  margin: var(--space-xl) 0;
+  color: var(--color-ink-muted);
+}
+
+.portal-estado--tela {
+  padding: var(--space-3xl) var(--space-md);
+  text-align: center;
+}
+
+.portal-estado--falha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  color: var(--color-ink);
+}
+
+.portal-estado--falha p {
+  margin: 0;
+}
+
+.portal-vazio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xl) var(--space-md);
+  text-align: center;
+  color: var(--color-ink-muted);
+}
+
+.portal-vazio__titulo {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+/* P-33 — ícone do vazio sempre em quadro claro (ou círculo com halo). */
+.portal-vazio__icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.portal-vazio__icone--halo {
+  border-radius: var(--radius-pill);
+  box-shadow: 0 0 0 var(--space-xs)
+    color-mix(in srgb, var(--estado-selecao-superficie) 55%, transparent);
+}
+
+.portal-vazio__acao {
+  margin-top: var(--space-xs);
+}
+
+.portal-vazio p {
+  margin: 0;
+  max-width: 48ch;
+}
+
+/* ---- faixa informativa ---- */
+.portal-faixa {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: flex-start;
+  margin: var(--space-lg) 0 0;
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+}
+
+.portal-faixa svg {
+  flex: 0 0 auto;
+}
+
+/* ---- pílulas de filtro ---- */
+.portal-pilulas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+
+.portal-pilula {
+  min-height: 36px;
+  padding: 0 var(--space-md);
+  border: var(--borda-espessura) solid var(--borda-controle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.portal-pilula[aria-pressed="true"],
+.portal-pilula[aria-selected="true"] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--surface-canvas);
+}
+
+/* ---- abas sublinhadas (celular: rolam na horizontal) ---- */
+.portal-abas {
+  display: flex;
+  gap: var(--space-lg);
+  margin-bottom: var(--space-lg);
+  border-bottom: var(--divisor);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.portal-abas [role="tab"] {
+  flex: 0 0 auto;
+  min-height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  border-top: var(--aba-indicador) solid transparent;
+  border-bottom: var(--aba-indicador) solid transparent;
+  background: none;
+  color: var(--color-ink-muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.portal-abas [role="tab"][aria-selected="true"] {
+  border-bottom-color: var(--color-ink);
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+}
+
+/* T224 — subtítulo curto sob o título do cartão. */
+.portal-cartao__cabeca {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.portal-cartao__subtitulo {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+}
+
+/* T224 — controle segmentado (ex.: Mês/Lista no Calendário). Só tokens. */
+.portal-segmentado {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: var(--space-xxs);
+  border-radius: var(--radius-botao);
+  background: var(--surface-neutral);
+}
+
+.portal-segmentado__opcao {
+  min-height: calc(var(--botao-icone) - 2 * var(--space-xxs));
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-size: var(--text-ui);
+  cursor: pointer;
+}
+
+.portal-segmentado__opcao[aria-pressed="true"] {
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+
+/* T224 — botão neutro (texto e borda na cor da tinta), para ações de lista
+   que não devem competir com a ação principal da tela. */
+.evolli-button.portal-botao-neutro {
+  border-color: var(--hairline);
+  color: var(--color-ink);
+}
+
+/* T224 — cartão com a ação sempre na linha do título (ex.: "Ver calendário"
+   ao lado de "Próximos eventos", mesmo na coluna estreita). */
+.portal-cartao--acao-na-linha .portal-cartao__topo {
+  flex-wrap: nowrap;
+}
+
+.portal-cartao--acao-na-linha .portal-cartao__titulo {
+  min-width: 0;
+}
+
+.portal-cartao--acao-na-linha .portal-cartao__acao {
+  flex: 0 0 auto;
+}
+
+.portal-cartao--acao-na-linha .portal-cartao__acao .evolli-button {
+  padding-inline: var(--space-xs);
+  white-space: nowrap;
+}

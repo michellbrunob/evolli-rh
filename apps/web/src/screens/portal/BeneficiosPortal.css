@@ -1,0 +1,431 @@
+/* T224 — Benefícios do Portal. Só tokens. */
+
+/* P-24 — "Competência" ao lado do seletor, com ícone de calendário. */
+.portal-beneficios__competencia {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.portal-beneficios__competencia label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.portal-beneficios__empresa {
+  color: var(--status-success-ink);
+}
+
+.portal-beneficios__item {
+  flex-wrap: wrap;
+}
+
+.portal-beneficios__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+
+.portal-beneficios__vazio,
+.portal-beneficios__nota {
+  margin: var(--space-sm) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-beneficios__tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-beneficios__tabela th,
+.portal-beneficios__tabela td {
+  padding: var(--space-sm) var(--space-xs);
+  border-top: var(--divisor);
+  text-align: left;
+  font-weight: var(--weight-regular);
+}
+
+/* P-26 — cabeçalho da tabela em faixa cinza; valores à direita. */
+.portal-beneficios__tabela thead th {
+  border-top: 0;
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+.portal-beneficios__tabela .portal-beneficios__num {
+  text-align: right;
+}
+
+.portal-beneficios__atual {
+  margin-left: var(--space-xs);
+}
+
+/* T224 — barra empilhada com legenda e a lista do celular. */
+.portal-beneficios__barra {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+}
+
+.portal-beneficios__trecho {
+  min-width: 4px;
+}
+
+.portal-beneficios__trecho--1 {
+  background: var(--grafico-1);
+}
+.portal-beneficios__trecho--2 {
+  background: var(--grafico-2);
+}
+.portal-beneficios__trecho--3 {
+  background: var(--grafico-3);
+}
+.portal-beneficios__trecho--4 {
+  background: var(--grafico-4);
+}
+.portal-beneficios__trecho--5 {
+  background: var(--grafico-5);
+}
+.portal-beneficios__trecho--6 {
+  background: var(--grafico-6);
+}
+.portal-beneficios__trecho--7 {
+  background: var(--grafico-7);
+}
+.portal-beneficios__trecho--8 {
+  background: var(--grafico-8);
+}
+
+/* P-24 — legenda: quadradinho, nome e valor em negrito, juntos. */
+.portal-beneficios__legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-lg);
+  margin: var(--space-md) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-beneficios__legenda li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.portal-beneficios__marca {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.portal-beneficios__legenda-nome {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.portal-beneficios__legenda-valor {
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-beneficios__dica {
+  margin: 0 0 var(--space-sm);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-beneficios__linha-item {
+  border-top: var(--divisor);
+}
+
+.portal-beneficios__linha-item:first-child {
+  border-top: 0;
+}
+
+.portal-beneficios__linha {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-sm) 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.portal-beneficios__linha .portal-lista__titulo,
+.portal-beneficios__linha .portal-lista__sub {
+  display: block;
+}
+
+/* T224 — cartão-resumo: os 3 valores lado a lado e a barra embaixo. */
+/* P-24 — três blocos compactos à esquerda, separados por filetes. */
+.portal-beneficios__resumo {
+  margin-bottom: var(--space-lg);
+}
+
+.portal-beneficios__valores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md) 0;
+  margin: 0;
+}
+
+.portal-beneficios__valores > div {
+  min-width: 0;
+  padding: 0 var(--space-xl);
+  border-left: var(--divisor);
+}
+
+.portal-beneficios__valores > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.portal-beneficios__valores dt {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-beneficios__valores dd {
+  margin: var(--space-xxs) 0 0;
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-beneficios__moeda,
+.portal-beneficios__de {
+  color: var(--color-ink-muted);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-medium);
+}
+
+.portal-beneficios__empresa .portal-beneficios__moeda {
+  color: inherit;
+}
+
+.portal-beneficios__numero {
+  font-size: var(--text-display);
+  line-height: var(--leading-tight);
+}
+
+.portal-beneficios__composicao {
+  margin-top: var(--space-lg);
+  padding-top: var(--space-md);
+  border-top: var(--divisor);
+}
+
+/* P-25 — benefícios em grade de 2 colunas, direto na página; ícone à
+   esquerda do nome, selo à direita e a faixa inferior com o desconto. */
+.portal-beneficios__grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-beneficios__cartao {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+}
+
+.portal-beneficios__cartao-corpo {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+}
+
+.portal-beneficios__cartao-corpo .portal-lista__texto {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.portal-beneficios__rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-top: auto;
+  padding: var(--space-sm) var(--space-lg);
+  border-top: var(--divisor);
+  background: var(--surface-neutral);
+}
+
+.portal-beneficios__desconto {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xxs);
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-beneficios__desconto strong {
+  margin-left: var(--space-xxs);
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+/* P-26 — detalhe: ícone grande, selos na linha e um cartão de 3 colunas. */
+.portal-beneficios__detalhe-topo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+}
+
+.portal-beneficios__detalhe-topo .portal-cabecalho {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.portal-beneficios__detalhe-icone {
+  width: 64px;
+  height: 64px;
+}
+
+.portal-beneficios__selos {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.portal-beneficios__categoria {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-xs);
+  border: var(--borda-espessura) solid var(--borda-controle);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-beneficios__numeros {
+  margin-bottom: var(--space-lg);
+}
+
+.portal-beneficios__colunas {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+.portal-beneficios__colunas > div {
+  min-width: 0;
+  padding: 0 var(--space-lg);
+  border-left: var(--divisor);
+}
+
+.portal-beneficios__colunas > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.portal-beneficios__colunas dt {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-beneficios__colunas dd {
+  margin: var(--space-xxs) 0 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-beneficios__colunas .portal-beneficios__nota-curta {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-regular);
+}
+
+.portal-beneficios__subtitulo {
+  margin: calc(-1 * var(--space-xs)) 0 var(--space-md);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-beneficios__ano {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+}
+
+.portal-beneficios__ano dt {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-beneficios__ano dd {
+  margin: var(--space-xxs) 0 0;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 767px) {
+  .portal-beneficios__valores {
+    flex-direction: column;
+    gap: var(--space-sm);
+  }
+
+  .portal-beneficios__valores > div {
+    padding: 0;
+    border-left: 0;
+  }
+
+  .portal-beneficios__numero {
+    font-size: var(--text-title);
+  }
+
+  .portal-beneficios__grade,
+  .portal-beneficios__colunas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .portal-beneficios__colunas > div {
+    padding: var(--space-sm) 0 0;
+    border-left: 0;
+  }
+
+  .portal-beneficios__colunas > div + div {
+    margin-top: var(--space-sm);
+    border-top: var(--divisor);
+  }
+
+  .portal-beneficios__competencia {
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,700 @@
+/*
+ * T224 — o shell do Portal: menu lateral + topo no computador; topo simples,
+ * barra inferior e folha "Mais" no celular (D9). Só tokens.
+ */
+
+.portal {
+  display: flex;
+  min-height: 100vh;
+  background: var(--surface-neutral);
+  color: var(--color-ink);
+}
+
+.portal__coluna {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.portal__conteudo {
+  flex: 1 1 auto;
+  width: 100%;
+  /* R-154/K — coluna central de até 1080 px. */
+  max-width: calc(1080px + 2 * var(--space-xl));
+  margin: 0 auto;
+  padding: var(--space-xl) var(--space-xl) var(--space-3xl);
+  outline: none;
+  min-width: 0;
+  /* P-36 — corpo de 16 px (token de texto de destaque); títulos e notas
+     seguem os próprios tokens. */
+  font-size: var(--text-lead);
+}
+
+/* P-36 — Calendário e Meu desenvolvimento: coluna mais larga. */
+.portal__conteudo--largo {
+  max-width: calc(1190px + 2 * var(--space-xl));
+}
+
+/* ---- menu lateral ---- */
+.portal-menu {
+  position: sticky;
+  top: 0;
+  display: flex;
+  /* K — menu de 248 px aberto, 64 px recolhido (transição curta). */
+  flex: 0 0 248px;
+  transition: flex-basis 0.2s var(--movimento-curva);
+  flex-direction: column;
+  height: 100vh;
+  /* Respiro lateral menor: "Meu desenvolvimento" cabe numa linha. */
+  padding: var(--space-lg) var(--space-sm);
+  border-right: var(--divisor);
+  background: var(--surface-canvas);
+  overflow-y: auto;
+}
+
+.portal-menu__marca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  padding: 0 var(--space-xs) var(--space-lg);
+}
+
+.portal-menu__recolher {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: none;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.portal-menu__recolher:hover {
+  background: var(--estado-hover-superficie);
+  color: var(--color-ink);
+}
+
+.portal-menu__recolher-icone {
+  transition: transform var(--movimento-curto) var(--movimento-curva);
+}
+
+/* T224 — menu recolhido (como o trilho do painel, T206): só ícones, a
+   sigla da empresa e um ponto no lugar do contador. */
+.portal-menu--recolhido {
+  flex-basis: 64px;
+  padding-inline: var(--space-sm);
+}
+
+/* P-35 — recolhido: o botão de expandir fica no lugar do símbolo e só
+   aparece ao passar o mouse ou com o foco do teclado. */
+.portal-menu--recolhido .portal-menu__marca {
+  position: relative;
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.portal-menu--recolhido .portal-menu__recolher {
+  position: absolute;
+  inset: 0 auto auto 50%;
+  transform: translateX(-50%);
+  opacity: 0;
+  background: var(--surface-canvas);
+}
+
+.portal-menu--recolhido .portal-menu__marca:hover .portal-menu__recolher,
+.portal-menu--recolhido .portal-menu__recolher:focus-visible {
+  opacity: 1;
+}
+
+.portal-menu--recolhido .portal-menu__recolher-icone {
+  transform: scaleX(-1);
+}
+
+.portal-menu--recolhido .portal-menu__empresa {
+  justify-content: center;
+  padding: var(--space-xs);
+  border: 0;
+}
+
+.portal-menu--recolhido .portal-menu__empresa-texto,
+.portal-menu--recolhido .portal-menu__rotulo,
+.portal-menu--recolhido .portal-menu__contador {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Recolhido: alvos de 40×40, centrados no trilho. */
+.portal-menu--recolhido .portal-menu__item {
+  justify-content: center;
+  width: var(--altura-botao);
+  height: var(--altura-botao);
+  min-height: 0;
+  margin-inline: auto;
+  padding: 0;
+}
+
+.portal-menu__ponto {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-action);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-menu__recolher-icone {
+    transition: none;
+  }
+}
+
+.portal-menu__empresa {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
+  padding: var(--space-sm);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+
+.portal-menu__sigla {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-weight: var(--weight-strong);
+  font-size: var(--text-caption);
+}
+
+.portal-menu__empresa-texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.portal-menu__empresa-nome {
+  font-weight: var(--weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-menu__empresa-sub {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  /* P-34 — CNPJ numa linha, com reticências. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-menu__lista {
+  display: grid;
+  /* P-35 — passo de 38 px (item de 36 + 2). */
+  gap: calc(var(--space-xxs) / 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-menu__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  /* Itens de 36 px (o mesmo token do botão de ícone). */
+  min-height: var(--botao-icone);
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-md);
+  color: var(--color-ink-muted);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  transition: background var(--movimento-curto) var(--movimento-curva);
+}
+
+.portal-menu__item:hover {
+  background: var(--estado-hover-superficie);
+  color: var(--color-ink);
+}
+
+.portal-menu__item--ativo {
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-weight: var(--weight-medium);
+}
+
+.portal-menu__item--ativo::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: var(--estado-ativo-espessura);
+  border-radius: var(--radius-pill);
+  background: var(--estado-ativo-cor);
+}
+
+.portal-menu__rotulo {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-menu__contador {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- topo ---- */
+.portal-topo {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  height: 64px;
+  padding: 0 var(--space-lg);
+  border-bottom: var(--divisor);
+  background: var(--surface-canvas);
+}
+
+.portal-topo__trilha {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-ui);
+  min-width: 0;
+}
+
+.portal-topo__trilha svg {
+  flex: 0 0 auto;
+  color: var(--color-ink-muted);
+}
+
+.portal-topo__acoes {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+/* P-35 — "Portal" na trilha é link para o Início. */
+.portal-topo__inicio {
+  color: inherit;
+  text-decoration: none;
+}
+
+.portal-topo__inicio:hover {
+  color: var(--color-ink);
+  text-decoration: underline;
+}
+
+/* P-35 — Ajuda só com o ícone (dica no hover). */
+.portal-topo__ajuda {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-width: var(--botao-icone);
+  min-height: var(--botao-icone);
+  padding: 0;
+  border-radius: var(--radius-botao);
+  color: var(--color-ink);
+  font-size: var(--text-ui);
+  text-decoration: none;
+}
+
+.portal-topo__ajuda:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.portal-topo__trilha [aria-current] {
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+}
+
+.portal-topo--celular {
+  height: 60px;
+  padding: 0 var(--space-md);
+}
+
+.portal-topo__empresa {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.portal-topo__empresa-nome {
+  font-weight: var(--weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- conta ---- */
+.portal-conta {
+  position: relative;
+}
+
+.portal-conta__botao {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-xs);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.portal-conta__botao:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.portal-conta__texto {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 220px;
+}
+
+.portal-conta__nome,
+.portal-conta__empresa {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-conta__nome {
+  font-weight: var(--weight-medium);
+}
+
+.portal-conta__empresa {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+}
+
+.portal-conta__menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--space-xs));
+  z-index: 20;
+  min-width: 240px;
+  max-width: calc(100vw - 2 * var(--space-md));
+  padding: var(--space-xs);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  box-shadow: var(--sombra-flutuante);
+}
+
+.portal-conta__email {
+  margin: 0;
+  padding: var(--space-xs) var(--space-sm) var(--space-sm);
+  border-bottom: var(--divisor);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+}
+
+.portal-conta__opcao {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.portal-conta__opcao:hover,
+.portal-conta__opcao:focus-visible {
+  background: var(--estado-hover-superficie);
+}
+
+.portal-conta__opcao--sair {
+  color: var(--status-danger-ink);
+}
+
+/* ---- celular ---- */
+.portal--celular {
+  flex-direction: column;
+}
+
+.portal--celular .portal__conteudo {
+  padding: var(--space-xs) var(--space-md) calc(64px + var(--space-xl));
+}
+
+.portal-barra {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* K — barra inferior de 64 px. */
+  height: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding: 0 var(--space-xs)
+    calc(var(--space-xs) + env(safe-area-inset-bottom, 0px));
+  border-top: var(--divisor);
+  background: var(--surface-canvas);
+}
+
+.portal-barra__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 55px;
+  padding: var(--space-xxs) 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.portal-barra__item--ativo {
+  color: var(--color-action);
+  background: var(--estado-selecao-superficie);
+  font-weight: var(--weight-medium);
+}
+
+.portal-barra__icone {
+  position: relative;
+  display: inline-flex;
+}
+
+.portal-barra__ponto {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--color-action);
+  border: 2px solid var(--surface-canvas);
+}
+
+.portal-folha__veu {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  background: var(--veu);
+}
+
+.portal-folha {
+  width: 100%;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: var(--space-xs) var(--space-md)
+    calc(var(--space-lg) + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface-canvas);
+  animation: portal-folha-entra var(--movimento-curto) var(--movimento-curva);
+}
+
+@keyframes portal-folha-entra {
+  from {
+    transform: translateY(24px);
+    opacity: 0.6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-folha {
+    animation: none;
+  }
+}
+
+.portal-folha__alca {
+  width: 40px;
+  height: 4px;
+  margin: var(--space-xs) auto var(--space-sm);
+  border-radius: var(--radius-pill);
+  background: var(--divisor-cor-forte);
+}
+
+.portal-folha__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.portal-folha__titulo {
+  margin: 0;
+  font-size: var(--text-lead);
+}
+
+.portal-folha__fechar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.portal-folha__lista {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-folha__lista--conta {
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: var(--divisor);
+}
+
+.portal-folha__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-xs) var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.portal-folha__item--ativo {
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.portal-folha__item--sair {
+  color: var(--status-danger-ink);
+}
+
+.portal-folha__icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.portal-folha__texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.portal-folha__rotulo {
+  font-weight: var(--weight-medium);
+}
+
+.portal-folha__descricao {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-folha__ajuda {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin: 0;
+  padding: var(--space-xs) var(--space-sm);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+/* ---- falha ao abrir ---- */
+.portal-falha {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-3xl) var(--space-md);
+  text-align: center;
+}
+
+.portal-falha__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-sm);
+}
+
+/* T224 — endereço inexistente: 404 dentro do Portal. */
+.portal-404 {
+  padding-block: var(--space-3xl);
+}
+
+.portal-404__codigo {
+  margin: 0;
+  color: var(--color-ink-subtle);
+  font-size: var(--text-display);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}

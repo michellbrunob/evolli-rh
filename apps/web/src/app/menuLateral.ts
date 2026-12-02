@@ -41,7 +41,6 @@ import {
   IconeCalendario,
   IconeFolha,
   IconeHubBeneficios,
-  IconePortal,
   IconeRecrutamento,
   IconeRoadmap,
   IconeSuporte,
@@ -96,6 +95,8 @@ export interface EntradaDeModulo {
   readonly grupo: string;
   /** Nome na barra, quando difere do título do grupo (a trilha usa o título). */
   readonly rotulo?: string;
+  /** T224 — selo curto ao lado do nome (ex.: "Beta"), sem mudar o estado. */
+  readonly selo?: SeloDoMenu;
   /** T211 — papéis que veem a entrada no menu; ausente = todos. */
   readonly papeis?: readonly string[];
   /** Subitens em desenvolvimento acrescentados ao fim do submenu do módulo. */
@@ -142,11 +143,13 @@ export const MENU_LATERAL: readonly SecaoDoMenu[] = [
     entradas: [
       { tipo: "modulo", grupo: "Dashboard" },
       {
-        tipo: "em-desenvolvimento",
-        id: "portal",
+        // T224 — o Portal do colaborador (lado do RH): convites e a
+        // aprovação das alterações de dados. RH, DP e o master técnico.
+        tipo: "modulo",
+        grupo: "Portal do colaborador",
         rotulo: "Portal",
-        icone: IconePortal,
         selo: "Beta",
+        papeis: PAPEIS_OPERACAO_DE_PESSOAS,
       },
     ],
   },

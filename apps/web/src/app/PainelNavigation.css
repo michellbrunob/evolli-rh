@@ -622,3 +622,36 @@
     min-height: var(--touch-target);
   }
 }
+
+/* T224 — contador de pendências ao fim da linha (ex.: Portal). */
+.painel-nav .painel-nav__contador {
+  flex: 0 0 auto;
+  min-width: 1.25rem;
+  margin-left: auto;
+  padding: 0 var(--space-xxs);
+  border-radius: var(--radius-pill);
+  background: var(--menu-indicador);
+  color: var(--color-on-action);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-body);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* No trilho, o contador vira um ponto no canto do ícone. */
+.painel-nav--trilho .painel-nav__destino {
+  position: relative;
+}
+
+.painel-nav--trilho .painel-nav__contador {
+  position: absolute;
+  top: var(--space-xxs);
+  right: var(--space-xxs);
+  min-width: 0;
+  width: var(--space-xs);
+  height: var(--space-xs);
+  padding: 0;
+  overflow: hidden;
+  color: transparent;
+}

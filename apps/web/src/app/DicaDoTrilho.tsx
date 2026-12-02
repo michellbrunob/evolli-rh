@@ -27,6 +27,7 @@
  * (recolher vira expandir): uma dica com o nome antigo mentiria.
  */
 import { useEffect, useRef, useState, type RefObject } from "react";
+import "./DicaDoTrilho.css";
 
 /** Distância visual entre o item e a dica, desenhada por dentro dela. */
 export const AFASTAMENTO_DA_DICA = 8;

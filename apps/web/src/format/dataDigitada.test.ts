@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { dataDigitadaParaIso, mascararDataDigitada } from "./dataDigitada";
+import {
+  dataDigitadaParaIso,
+  diaNoFuturo,
+  mascararDataDigitada,
+  NASCIMENTO_NO_FUTURO,
+} from "./dataDigitada";
 
 describe("T216 — data digitada (dd/mm/aaaa)", () => {
   it("mascara conforme a digitação e ignora o excedente", () => {
@@ -17,5 +22,14 @@ describe("T216 — data digitada (dd/mm/aaaa)", () => {
     expect(dataDigitadaParaIso("01/13/2024")).toBeNull();
     expect(dataDigitadaParaIso("01/01/1899")).toBeNull();
     expect(dataDigitadaParaIso("1/1/2024")).toBeNull();
+  });
+});
+
+describe("diaNoFuturo (T224)", () => {
+  it("só depois de hoje", () => {
+    expect(diaNoFuturo("2026-12-03", "2026-12-02")).toBe(true);
+    expect(diaNoFuturo("2026-12-02", "2026-12-02")).toBe(false);
+    expect(diaNoFuturo("1990-05-10", "2026-12-02")).toBe(false);
+    expect(NASCIMENTO_NO_FUTURO).toBe("A data não pode ser no futuro.");
   });
 });

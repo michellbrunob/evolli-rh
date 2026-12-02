@@ -1,0 +1,141 @@
+/* T224 — Início do Portal. Só tokens. */
+
+.portal-inicio__contador {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  margin-left: var(--space-xs);
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  vertical-align: middle;
+}
+
+.portal-inicio__nota {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-inicio__vazio {
+  margin: 0;
+  color: var(--color-ink-muted);
+}
+
+.portal-inicio__voce {
+  color: var(--color-ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.portal-inicio__dia {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-xxs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-inicio__seta {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+/* T224 — celular: pendências em linhas inteiras clicáveis. */
+.portal-inicio__linhas {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.portal-inicio__linha {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-md);
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.portal-inicio__linha .portal-lista__titulo,
+.portal-inicio__linha .portal-lista__sub {
+  display: block;
+}
+
+.portal-inicio__linha:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.portal-inicio__subtitulo {
+  margin: calc(-1 * var(--space-xs)) 0 var(--space-sm);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+/* P-31 — títulos dos cartões com ícone antes; nome do aniversariante numa
+   linha (com reticências); data em pílula cinza. */
+.portal-inicio__titulo-com-icone {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  white-space: nowrap;
+}
+
+.portal-inicio__titulo-com-icone svg {
+  flex: 0 0 auto;
+  color: var(--color-ink-muted);
+}
+
+.portal-inicio__nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-inicio__dia {
+  padding: var(--space-xxs) var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+}
+
+/* "Para você" compacto: linhas mais baixas. */
+.portal-inicio__para-voce .portal-lista__item {
+  padding-block: var(--space-xs);
+}
+
+/* "Ver calendário": link de texto curto, para caber na linha do título. */
+.portal-inicio__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-action);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.portal-inicio__link:hover {
+  text-decoration: underline;
+}

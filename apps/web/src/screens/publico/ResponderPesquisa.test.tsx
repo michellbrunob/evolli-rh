@@ -1,5 +1,11 @@
 import { readFileSync } from "node:fs";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ErroPesquisaPublica,
@@ -473,6 +479,16 @@ describe("T216 — identificação", () => {
       dataNascimento: "1990-04-15",
     });
     expect(screen.getByText(/Olá, Alex/)).toBeInTheDocument();
+  });
+
+  it("nascimento no futuro: mensagem própria, sem chamar o servidor", async () => {
+    const cliente = await irParaIdentificacao();
+    preencher(CPF_TESTE, "01012999");
+    continuar();
+    expect(
+      await screen.findByText("A data não pode ser no futuro."),
+    ).toBeInTheDocument();
+    expect(cliente.identificar).not.toHaveBeenCalled();
   });
 
   it("recusa CPF inválido e data inexistente sem chamar o servidor", async () => {
@@ -1480,5 +1496,51 @@ describe("T216 — pré-visualização do RH", () => {
     expect(
       screen.queryByRole("button", { name: "Sair da pré-visualização" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("T224 — aberta pelo Portal (já identificada)", () => {
+  it("passeInicial: não pede CPF e envia com o passe do Portal", async () => {
+    const cliente = criarCliente(pesquisaDeTeste("identificada"));
+    render(
+      <ResponderPesquisa
+        token={TOKEN}
+        cliente={cliente}
+        passeInicial={{ passe: "passe-portal", primeiroNome: "Alex" }}
+      />,
+    );
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Pulso do trimestre",
+    });
+    iniciar();
+    // Direto na primeira pergunta, sem o passo de identificação.
+    expect(screen.queryByLabelText(/CPF/)).not.toBeInTheDocument();
+    expect(idAtual()).toBe("q-conc");
+    irAoFim();
+    enviar();
+    await screen.findByText(/respostas foram enviadas|Obrigado/i);
+    expect(cliente.identificar).not.toHaveBeenCalled();
+    expect(cliente.enviarRespostas).toHaveBeenCalledWith(
+      TOKEN,
+      expect.objectContaining({ passe: "passe-portal" }),
+    );
+  });
+
+  it("noPortal: começa direto na pergunta 1, sem a marca e o rodapé", async () => {
+    const cliente = criarCliente(pesquisaDeTeste("identificada"));
+    render(
+      <ResponderPesquisa
+        token={TOKEN}
+        cliente={cliente}
+        noPortal
+        passeInicial={{ passe: "passe-portal", primeiroNome: "Alex" }}
+      />,
+    );
+    await waitFor(() => expect(idAtual()).toBe("q-conc"));
+    expect(
+      screen.queryByText(/Pesquisa aplicada pelo Evolli RH/),
+    ).not.toBeInTheDocument();
+    expect(document.querySelector(".pesquisa-publica__topo")).toBeNull();
   });
 });

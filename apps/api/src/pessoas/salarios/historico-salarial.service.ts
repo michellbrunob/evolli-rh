@@ -398,6 +398,28 @@ export class HistoricoSalarialService {
    * o master sem empresa). Sem vínculo no escopo: 404 auditado. Vínculos em
    * mais de uma empresa sem empresa ativa: 409.
    */
+  /**
+   * T224 — o histórico da própria pessoa no Portal: empresa e pessoa vêm do
+   * `PortalGuard`, nunca do navegador. Só leitura.
+   */
+  async consultarPeloPortal(alvo: {
+    colaboradorId: string;
+    empresaId: string;
+  }): Promise<HistoricoSalarial | null> {
+    const vinculos = await this.prisma.vinculoFuncional.findMany({
+      where: { colaboradorId: alvo.colaboradorId, empresaId: alvo.empresaId },
+      select: PROJECAO_VINCULO,
+    });
+    const principal = escolherVinculoPrincipal(vinculos);
+    if (!principal) return null;
+    return this.montar(
+      this.prisma,
+      alvo.colaboradorId,
+      alvo.empresaId,
+      principal,
+    );
+  }
+
   private async resolverPrincipal(
     colaboradorId: string,
     ctx: PessoasAuditContext,

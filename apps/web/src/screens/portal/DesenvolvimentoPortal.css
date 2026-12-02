@@ -1,0 +1,83 @@
+/* T224 — Meu desenvolvimento no Portal. Só tokens. */
+
+.portal-pdi__resumo {
+  margin-bottom: var(--space-md);
+}
+
+.portal-pdi__descricao,
+.portal-pdi__texto,
+.portal-pdi__ponto-descricao {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-ink);
+  line-height: var(--leading-body);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.portal-pdi__categoria {
+  margin-top: var(--space-lg);
+  padding-top: var(--space-md);
+  border-top: var(--divisor);
+}
+
+.portal-pdi__categoria-nome {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+}
+
+.portal-pdi__pontos {
+  display: grid;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-pdi__ponto-titulo {
+  margin: 0;
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.portal-pdi__entregaveis {
+  display: grid;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-pdi__entregavel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+}
+
+.portal-pdi__entregavel-titulo {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.portal-pdi__comentarios {
+  margin-top: var(--space-sm);
+  line-height: var(--leading-body);
+}
+
+.portal-pdi__comentarios p {
+  margin: 0 0 var(--space-xs);
+  overflow-wrap: anywhere;
+}
+
+.portal-pdi__contagem {
+  margin: 0 0 var(--space-md);
+}
+
+.portal-pdi__conversa {
+  align-items: flex-start;
+}

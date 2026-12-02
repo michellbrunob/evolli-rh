@@ -141,6 +141,8 @@ describe("T215 — Segurança no menu", () => {
     );
     expect(gruposNoMenu).toEqual([
       "Dashboard",
+      // T224 — Portal do colaborador (lado do RH).
+      "Portal do colaborador",
       "Gestão de Pessoas",
       // T216 — Pesquisas (Pessoas › Pesquisas).
       "Pesquisas",

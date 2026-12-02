@@ -381,7 +381,7 @@ function ListaDePoliticas({
                                 : "Não deixa enviar"}
                             </span>
                             <span className="politicas__suave">
-                              Quando o Portal existir
+                              Nos pedidos pelo Portal
                             </span>
                           </span>
                         </span>
@@ -1156,12 +1156,16 @@ function EditorDePolitica({
               [
                 "gestor_rh",
                 "Gestor direto e depois o RH",
-                "Quando o Portal existir.",
+                "Quando o gestor puder decidir pelo sistema.",
               ],
-              ["gestor", "Só o gestor direto", "Quando o Portal existir."],
+              [
+                "gestor",
+                "Só o gestor direto",
+                "Quando o gestor puder decidir pelo sistema.",
+              ],
             ] as const
           ).map(([valor, titulo, ajuda]) => {
-            // Sem o Portal, o gestor não responde: só o RH aprova hoje.
+            // O gestor ainda não decide pelo sistema: só o RH aprova hoje.
             const semPortal = valor !== "rh";
             return (
               <button
@@ -1182,7 +1186,7 @@ function EditorDePolitica({
       </LinhaDoCadastro>
       <LinhaDoCadastro
         rotulo="Pedido do colaborador fora da política"
-        ajuda="Vale para os pedidos do colaborador, quando o Portal existir. Hoje, o RH registra com motivo."
+        ajuda="Vale para os pedidos do colaborador pelo Portal. O RH registra com motivo."
       >
         <div
           role="radiogroup"
@@ -1427,8 +1431,8 @@ function Revisao({
           aprovacao.quem === "rh"
             ? "RH"
             : aprovacao.quem === "gestor_rh"
-              ? "Gestor direto e depois o RH (quando o Portal existir)"
-              : "Só o gestor direto (quando o Portal existir)",
+              ? "Gestor direto e depois o RH (quando o gestor puder decidir)"
+              : "Só o gestor direto (quando o gestor puder decidir)",
         ],
         [
           "Pedido do colaborador fora da política",
@@ -1436,7 +1440,7 @@ function Revisao({
             aprovacao.foraDaPolitica === "avisar"
               ? "Avisa e deixa enviar"
               : "Não deixa enviar"
-          } (quando o Portal existir)`,
+          } (pedidos pelo Portal)`,
         ],
         ["Registro pelo RH", "O RH registra com motivo"],
       ])}

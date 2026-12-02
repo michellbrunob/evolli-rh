@@ -208,7 +208,7 @@ export function DialogoPublicar({
             resumo?.pessoas ?? 0,
             "pessoa",
             "pessoas",
-          )}), se tiver e-mail no cadastro. O aviso pelo Portal chega quando o Portal estiver no Evolli.`}
+          )}), se tiver e-mail no cadastro. Quem usa o Portal também vê a escala nova em Minha escala.`}
         </p>
       </div>
       {erro ? (

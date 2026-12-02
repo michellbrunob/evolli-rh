@@ -134,7 +134,7 @@ describe("T221 — Criar senha nova pelo link", () => {
       target: { value: "curta" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Salvar senha nova" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("pelo menos 15");
+    expect(screen.getByRole("alert")).toHaveTextContent("pelo menos 8");
     fireEvent.change(screen.getByLabelText(/^Senha nova/), {
       target: { value: SENHA_NOVA },
     });

@@ -7,7 +7,15 @@
  * convivem.
  */
 import { Suspense, lazy, useEffect, useState } from "react";
-import { ehRedefinicaoDeSenha, tokenDaPesquisaPublica } from "./rotaPublica";
+import {
+  ehRedefinicaoDeSenha,
+  paginaInstitucional,
+  telaPublicaDoPortal,
+  tokenDaPesquisaPublica,
+} from "./rotaPublica";
+// Os tokens valem para todas as páginas, públicas também (Termos,
+// Privacidade, Ajuda, ativação): sem eles, abertas direto, vinham sem estilo.
+import "./tokens.css";
 
 // T216 — cada lado num pacote próprio: o link público baixa só a página de
 // resposta (leve), sem o shell autenticado e as telas do sistema.
@@ -17,6 +25,23 @@ const AutenticacaoApp = lazy(() =>
 // T221 — R-05: a tela de redefinição de senha (link do e-mail).
 const RedefinirSenha = lazy(() =>
   import("./RedefinirSenha").then((m) => ({ default: m.RedefinirSenha })),
+);
+// T224 — a ativação do acesso ao Portal e o "Primeiro acesso" (públicas).
+const AtivarAcessoDoPortal = lazy(() =>
+  import("../screens/publico/AtivarAcessoDoPortal").then((m) => ({
+    default: m.AtivarAcessoDoPortal,
+  })),
+);
+const PrimeiroAcessoDoPortal = lazy(() =>
+  import("../screens/publico/PrimeiroAcessoDoPortal").then((m) => ({
+    default: m.PrimeiroAcessoDoPortal,
+  })),
+);
+// T224 — Termos de uso, Privacidade e Central de ajuda (públicas).
+const PaginaInstitucional = lazy(() =>
+  import("../screens/publico/PaginaInstitucional").then((m) => ({
+    default: m.PaginaInstitucional,
+  })),
 );
 const ResponderPesquisa = lazy(() =>
   import("../screens/publico/ResponderPesquisa").then((m) => ({
@@ -31,11 +56,19 @@ export function RaizDaAplicacao() {
   const [redefinicao, setRedefinicao] = useState(() =>
     ehRedefinicaoDeSenha(window.location.hash),
   );
+  const [portal, setPortal] = useState(() =>
+    telaPublicaDoPortal(window.location.hash),
+  );
+  const [institucional, setInstitucional] = useState(() =>
+    paginaInstitucional(window.location.hash),
+  );
 
   useEffect(() => {
     const aoMudar = () => {
       setToken(tokenDaPesquisaPublica(window.location.hash));
       setRedefinicao(ehRedefinicaoDeSenha(window.location.hash));
+      setPortal(telaPublicaDoPortal(window.location.hash));
+      setInstitucional(paginaInstitucional(window.location.hash));
     };
     // Colar o link na barra troca só o fragmento: o navegador avisa com
     // `popstate` e `hashchange` (a ordem varia); os dois valem.
@@ -49,7 +82,13 @@ export function RaizDaAplicacao() {
 
   return (
     <Suspense fallback={null}>
-      {redefinicao ? (
+      {institucional !== null ? (
+        <PaginaInstitucional pagina={institucional} />
+      ) : portal === "ativar" ? (
+        <AtivarAcessoDoPortal />
+      ) : portal === "primeiro-acesso" ? (
+        <PrimeiroAcessoDoPortal />
+      ) : redefinicao ? (
         <RedefinirSenha />
       ) : token !== null ? (
         <ResponderPesquisa key={token} token={token} />

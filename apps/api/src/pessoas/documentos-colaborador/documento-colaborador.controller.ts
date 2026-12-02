@@ -58,6 +58,9 @@ export const CABECALHO_TIPO_PERSONALIZADO =
 
 /** T217 (R1-06) — o lado do documento (`frente` ou `verso`). */
 export const CABECALHO_LADO_DO_DOCUMENTO = "x-evolli-documento-lado";
+/** T224 — a competência (`AAAA-MM`) do holerite. */
+export const CABECALHO_COMPETENCIA_DO_DOCUMENTO =
+  "x-evolli-documento-competencia";
 
 /** T217 (R1-06) — a resposta em texto/número de um tipo próprio. */
 export class RespostaEmTextoBody {
@@ -147,6 +150,8 @@ export class DocumentoColaboradorController {
     tipoPersonalizadoId: string | undefined,
     @Headers(CABECALHO_LADO_DO_DOCUMENTO) lado: string | undefined,
     @Headers(CABECALHO_IDEMPOTENCIA) chave: string | undefined,
+    @Headers(CABECALHO_COMPETENCIA_DO_DOCUMENTO)
+    competencia: string | undefined,
     @CurrentUser() actor: AccessUser,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
@@ -166,6 +171,7 @@ export class DocumentoColaboradorController {
         },
         nomeOriginal: nomeOriginalDoCabecalho(arquivoOriginal),
         lado,
+        competencia,
       },
       chaveValida,
       { actor, metadata: extractRequestMetadata(req) },

@@ -10,6 +10,7 @@ import {
   isPdiResource,
   isComentarioResource,
   isDashboardResource,
+  isPortalResource,
   isContatosResource,
   isContratoResource,
   isDadosPessoaisResource,
@@ -125,6 +126,9 @@ export function evaluatePermission(
       }
       if (isDashboardResource(target.resource)) {
         return evaluateDashboard(subject, target);
+      }
+      if (isPortalResource(target.resource)) {
+        return evaluatePortal(subject, target);
       }
       if (isEscalaResource(target.resource)) {
         // T215 — mesma matriz das ausências (rh e dp operam na empresa
@@ -962,6 +966,24 @@ function evaluateDashboard(
   target: AuthorizationTarget,
 ): boolean {
   if (target.action !== "read") return false;
+  if (subject.role !== "rh" && subject.role !== "dp") return false;
+  if (subject.companyId === null) return false;
+  return target.targetCompanyId !== undefined
+    ? isSameCompany(subject, target)
+    : true;
+}
+
+/**
+ * T224 — Portal do colaborador, lado do RH (convites e aprovação das
+ * alterações de dados): só `rh` e `dp`, com empresa ativa, em `read`,
+ * `create` e `alter`. O `colaborador` é negado aqui: as rotas dele são as do
+ * próprio Portal, com o escopo resolvido pela sessão.
+ */
+function evaluatePortal(
+  subject: AuthorizationSubject,
+  target: AuthorizationTarget,
+): boolean {
+  if (!["read", "create", "alter"].includes(target.action)) return false;
   if (subject.role !== "rh" && subject.role !== "dp") return false;
   if (subject.companyId === null) return false;
   return target.targetCompanyId !== undefined

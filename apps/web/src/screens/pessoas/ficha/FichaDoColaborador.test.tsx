@@ -76,6 +76,15 @@ vi.mock("../../../api/movimentacaoClient");
 vi.mock("../../../api/escalaClient");
 vi.mock("../../../api/pesquisasClient");
 vi.mock("../../../api/pdiClient");
+// T224 — a situação no Portal e o convite.
+const portal = vi.hoisted(() => ({
+  obterConviteDaPessoa: vi.fn(),
+  obterConvites: vi.fn(),
+  enviarConvites: vi.fn(),
+  revogarConvite: vi.fn(),
+  previaDoConvite: vi.fn(),
+}));
+vi.mock("../../../api/portalClient", () => portal);
 vi.mock("../../../api/comentariosClient", async () => {
   const actual = await vi.importActual<
     typeof import("../../../api/comentariosClient")
@@ -237,6 +246,9 @@ function prepararServidor({
 }
 
 beforeEach(() => {
+  // T224 — sem resposta do Portal, a faixa usa o e-mail do cadastro.
+  for (const f of Object.values(portal)) f.mockReset();
+  portal.obterConviteDaPessoa.mockRejectedValue(new Error("sem portal"));
   vi.mocked(listarDocumentosDoColaborador).mockRejectedValue(
     new Error("sem documentos neste teste"),
   );
@@ -263,6 +275,12 @@ function montar(props: Partial<Parameters<typeof FichaDoColaborador>[0]> = {}) {
 }
 
 const cartao = (titulo: string) => screen.getByRole("region", { name: titulo });
+
+async function abrirMenu() {
+  const botao = await screen.findByRole("button", { name: "Mais ações" });
+  fireEvent.keyDown(botao, { key: "Enter" });
+  return screen.findByRole("menu");
+}
 
 describe("T215 — ficha: cabeçalho, faixa e Portal", () => {
   it("foto, nome, status, contrato, cargo e as ações do topo", async () => {
@@ -302,43 +320,161 @@ describe("T215 — ficha: cabeçalho, faixa e Portal", () => {
     );
   });
 
-  it("Portal: com e-mail, não convidada e o convite (em breve)", async () => {
+  it("Portal: com e-mail, não convidada; o convite abre a janela e envia", async () => {
+    const maria = {
+      colaboradorId: ID,
+      nome: "Maria Teste Santos",
+      cargo: "Analista de RH",
+      departamento: null,
+      email: "maria.teste@example.test",
+      situacao: "nao_convidado" as const,
+      convidadoEm: null,
+      expiraEm: null,
+    };
+    portal.obterConviteDaPessoa.mockResolvedValue(maria);
+    portal.obterConvites.mockResolvedValue({
+      resumo: {
+        ativos: 2,
+        comEmail: 2,
+        semEmail: 0,
+        noPortal: 0,
+        prontos: 2,
+        convidados: 0,
+      },
+      pessoas: [
+        maria,
+        {
+          ...maria,
+          colaboradorId: "outra",
+          nome: "Outra Pessoa",
+          email: "outra@example.test",
+        },
+      ],
+    });
+    portal.enviarConvites.mockResolvedValue({ enviados: 2, resultados: [] });
     montar();
-    const portal = await screen.findByRole("region", {
+    const regiaoPortal = await screen.findByRole("region", {
       name: "Portal do colaborador",
     });
     // T216 — o selo do portal é o status padrão (neutro).
     expect(
-      (await within(portal).findByText("Não convidada")).closest(
+      (await within(regiaoPortal).findByText("Não convidada")).closest(
         ".evolli-badge",
       ),
     ).toHaveClass("evolli-badge--neutral");
     expect(
-      within(portal).getByText(
+      within(regiaoPortal).getByText(
         "A Maria ainda não tem acesso. Envie o convite para ela criar a conta.",
       ),
     ).toBeInTheDocument();
+    const botao = within(regiaoPortal).getByRole("button", {
+      name: "Enviar convite",
+    });
+    expect(botao).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(botao);
+    const janela = await screen.findByRole("dialog", {
+      name: "Convidar Maria para o Portal",
+    });
     expect(
-      within(portal).getByRole("button", { name: "Enviar convite" }),
-    ).toHaveAttribute("aria-disabled", "true");
+      await within(janela).findByText("maria.teste@example.test"),
+    ).toBeInTheDocument();
+    expect(
+      within(janela).getByText("Aproveitar e convidar mais 1 pessoa"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Enviar 2 convites" }),
+    );
+    await waitFor(() =>
+      expect(portal.enviarConvites).toHaveBeenCalledWith([ID, "outra"]),
+    );
+  });
+
+  it("Portal: já no Portal, sem convite", async () => {
+    portal.obterConviteDaPessoa.mockResolvedValue({
+      colaboradorId: ID,
+      nome: "Maria Teste Santos",
+      cargo: null,
+      departamento: null,
+      email: "maria.teste@example.test",
+      situacao: "no_portal",
+      convidadoEm: null,
+      expiraEm: null,
+      contaCriadaEm: "2026-11-30T13:00:00Z",
+      ultimoAcessoEm: null,
+    });
+    montar();
+    const regiao = await screen.findByRole("region", {
+      name: "Portal do colaborador",
+    });
+    expect(await within(regiao).findByText("Conta ativa")).toBeInTheDocument();
+    expect(
+      within(regiao).getByText(
+        "Criou a conta em 30/11/2026 · ainda sem acesso",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(regiao).queryByRole("button", { name: /convite/ }),
+    ).toBeNull();
+    // Já no Portal: o grupo "Portal do colaborador" some do menu ⋯.
+    const menu = await abrirMenu();
+    expect(menu).not.toHaveTextContent("Portal do colaborador");
+    expect(
+      within(menu).queryByRole("menuitem", { name: /convite do portal/ }),
+    ).toBeNull();
+  });
+
+  it("Portal: convite enviado, com data, e-mail e prazo (faixa e menu)", async () => {
+    const expiraEm = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000 - 60_000);
+    portal.obterConviteDaPessoa.mockResolvedValue({
+      colaboradorId: ID,
+      nome: "Maria Teste Santos",
+      cargo: null,
+      departamento: null,
+      email: "maria.teste@example.test",
+      situacao: "convidado",
+      convidadoEm: "2026-11-28T12:00:00Z",
+      expiraEm: expiraEm.toISOString(),
+    });
+    montar();
+    const regiao = await screen.findByRole("region", {
+      name: "Portal do colaborador",
+    });
+    expect(
+      await within(regiao).findByText(
+        "Enviado em 28/11/2026 para maria.teste@example.test · expira em 3 dias",
+      ),
+    ).toBeInTheDocument();
+    // D-31 — selo "Convite enviado", na variante de atenção.
+    expect(
+      within(regiao).getByText("Convite enviado").closest(".evolli-badge"),
+    ).toHaveClass("evolli-badge--warning");
+    const menu = await abrirMenu();
+    // D-32 — "Reenviar convite", com o prazo na ajuda.
+    const item = within(menu).getByRole("menuitem", {
+      name: /Reenviar convite/,
+    });
+    expect(item).toHaveTextContent("Expira em 3 dias");
+    expect(item).not.toHaveTextContent("Reenviar convite do portal");
   });
 
   it("Portal: sem e-mail, Adicionar e-mail leva à edição", async () => {
     prepararServidor({ comEmail: false });
     const { onEditar } = montar();
-    const portal = await screen.findByRole("region", {
+    const regiaoPortal = await screen.findByRole("region", {
       name: "Portal do colaborador",
     });
     expect(
-      (await within(portal).findByText("Sem e-mail")).closest(".evolli-badge"),
+      (await within(regiaoPortal).findByText("Sem e-mail")).closest(
+        ".evolli-badge",
+      ),
     ).toHaveClass("evolli-badge--danger");
     expect(
-      within(portal).getByText(
+      within(regiaoPortal).getByText(
         "Cadastre um e-mail para poder enviar o convite do portal.",
       ),
     ).toBeInTheDocument();
     fireEvent.click(
-      within(portal).getByRole("button", { name: "Adicionar e-mail" }),
+      within(regiaoPortal).getByRole("button", { name: "Adicionar e-mail" }),
     );
     expect(onEditar).toHaveBeenCalledWith("dados-basicos");
   });
@@ -455,12 +591,6 @@ describe("T215 — ficha: aba Dados do colaborador", () => {
 });
 
 describe("T215 — ficha: Mais ações", () => {
-  async function abrirMenu() {
-    const botao = await screen.findByRole("button", { name: "Mais ações" });
-    fireEvent.keyDown(botao, { key: "Enter" });
-    return screen.findByRole("menu");
-  }
-
   it("grupos Portal do colaborador e Colaborador", async () => {
     montar();
     await screen.findByText("Analista de RH");

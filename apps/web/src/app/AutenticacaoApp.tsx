@@ -80,7 +80,14 @@
  * só para papéis a que o RBAC concede `empresa:read`.
  */
 import { aplicarTema } from "./aparencia";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 import "./tokens.css";
 import "./AutenticacaoApp.css";
@@ -117,6 +124,14 @@ import {
   obterUsuarioAtual,
   type SafeAccessUserApi,
 } from "../api/usersClient";
+
+/**
+ * T224 — o Portal do colaborador num pacote próprio: quem é RH não baixa as
+ * telas do Portal, e o colaborador não baixa o shell do RH.
+ */
+const PortalApp = lazy(() =>
+  import("../screens/portal/PortalApp").then((m) => ({ default: m.PortalApp })),
+);
 
 type EstadoSessao =
   /** Checando o cookie de sessão. Nada do shell existe. */
@@ -719,8 +734,24 @@ export function AutenticacaoApp() {
   // `gestor` — e os demais papéis veem só a tela neutra de acesso temporário.
   const destinoEfetivo = destinoAberto ?? destinoPosLoginPara(ator.role);
 
+  // T224 — D1: login único; o colaborador vai ao Portal, nunca ao shell do
+  // RH. A pessoa do Portal é resolvida pelo servidor a cada requisição.
   const arvore =
-    destinoEfetivo === null ? (
+    ator.role === "colaborador" ? (
+      <Suspense
+        fallback={
+          <div className="autenticacao-app__verificando" role="status">
+            Abrindo o Portal…
+          </div>
+        }
+      >
+        <PortalApp
+          key={chaveDaArvore}
+          onSair={() => void handleLogout()}
+          onSessaoEncerrada={encerrarSessaoPorFora}
+        />
+      </Suspense>
+    ) : destinoEfetivo === null ? (
       <AcessoTemporario
         key={chaveDaArvore}
         onSair={() => void handleLogout()}

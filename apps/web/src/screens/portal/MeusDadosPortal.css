@@ -1,0 +1,905 @@
+/* T224 — Meus dados do Portal. Só tokens; uma coluna a 375 px. */
+
+.meus-dados__perfil {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-md) var(--space-lg);
+  align-items: end;
+  margin-bottom: var(--space-lg);
+  padding: var(--space-lg);
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+  overflow: hidden;
+}
+
+/* A faixa colorida no alto; a foto grande fica por cima dela. */
+.meus-dados__faixa-cor {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 72px;
+  background: var(--estado-selecao-superficie);
+}
+
+.meus-dados__perfil > :not(.meus-dados__faixa-cor) {
+  position: relative;
+}
+
+.meus-dados__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 96px;
+  margin-top: var(--space-md);
+  border: 4px solid var(--surface-canvas);
+  border-radius: 50%;
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  object-fit: cover;
+}
+
+.meus-dados__identidade {
+  min-width: 0;
+}
+
+.meus-dados__nome {
+  margin: 0;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.meus-dados__selos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin: var(--space-xs) 0 0;
+}
+
+.meus-dados__linha {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.meus-dados__faixa {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+  padding-top: var(--space-md);
+  border-top: var(--divisor);
+}
+
+.meus-dados__faixa dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.meus-dados__faixa dd {
+  margin: var(--space-xxs) 0 0;
+  overflow-wrap: anywhere;
+}
+
+.meus-dados__pedido {
+  margin-bottom: var(--space-lg);
+}
+
+.meus-dados__nota {
+  margin: 0 0 var(--space-md);
+  color: var(--color-ink-muted);
+}
+
+.meus-dados__mudancas {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-md);
+  padding: 0;
+  list-style: none;
+}
+
+.meus-dados__mudancas li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+  padding: var(--space-xs) 0;
+  border-top: var(--divisor);
+}
+
+.meus-dados__mudanca-campo {
+  min-width: 160px;
+  color: var(--color-ink-muted);
+}
+
+.meus-dados__mudanca-valores {
+  overflow-wrap: anywhere;
+}
+
+.meus-dados__de {
+  color: var(--color-ink-muted);
+  text-decoration: line-through;
+}
+
+.meus-dados__decisao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-lg);
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  border: var(--borda-card);
+}
+
+.meus-dados__erro {
+  margin: 0 0 var(--space-sm);
+  color: var(--status-danger-ink);
+}
+
+.meus-dados__contagem {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.meus-dados__valor {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .meus-dados__perfil {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    align-items: center;
+    text-align: center;
+  }
+
+  .meus-dados__abas {
+    gap: var(--space-xs);
+    padding-bottom: var(--space-xxs);
+    border-bottom: 0;
+  }
+
+  .portal-abas.meus-dados__abas [role="tab"] {
+    min-height: 36px;
+    padding: 0 var(--space-md);
+    border: var(--borda-espessura) solid var(--borda-controle);
+    border-radius: var(--radius-pill);
+  }
+
+  /* Ativa: pílula escura com texto claro (vence a aba sublinhada). */
+  .portal-abas.meus-dados__abas [role="tab"][aria-selected="true"] {
+    border-color: var(--color-ink);
+    background: var(--color-ink);
+    color: var(--surface-canvas);
+  }
+
+  .meus-dados__selos {
+    justify-content: center;
+  }
+
+  .meus-dados__editar {
+    width: 100%;
+  }
+
+  .meus-dados__faixa {
+    justify-items: start;
+    text-align: left;
+    width: 100%;
+  }
+}
+
+/* ---- T224 (paridade): abas com contador ---- */
+.meus-dados__contador {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: var(--space-xs);
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.meus-dados__principal {
+  min-width: 0;
+}
+
+/* ---- seu cadastro ---- */
+.meus-dados__progresso-texto {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-xs);
+  color: var(--color-ink-muted);
+}
+
+.meus-dados__percentual {
+  color: var(--color-action);
+}
+
+.meus-dados__barra {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-xxs);
+  margin-bottom: var(--space-md);
+}
+
+.meus-dados__parte {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+}
+
+.meus-dados__parte--feita {
+  background: var(--color-action);
+}
+
+.meus-dados__checklist {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meus-dados__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--touch-target);
+}
+
+.meus-dados__item--feito {
+  color: var(--color-ink-muted);
+}
+
+.meus-dados__visto {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--status-success-surface);
+  color: var(--status-success-ink);
+}
+
+.meus-dados__pendente {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.meus-dados__pendente-rotulo {
+  flex: 1 1 auto;
+}
+
+.meus-dados__marca-vazia {
+  width: 20px;
+  height: 20px;
+  border: var(--borda-espessura) solid var(--borda-controle);
+  border-radius: 50%;
+}
+
+.meus-dados__nota--final {
+  display: flex;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+/* ---- salários ---- */
+.meus-dados__vistas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.meus-dados__alternancia {
+  margin: 0;
+}
+
+.meus-dados__tabela-rolagem {
+  overflow-x: auto;
+}
+
+.meus-dados__tabela {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.meus-dados__tabela th,
+.meus-dados__tabela td {
+  padding: var(--space-sm);
+  border-bottom: var(--divisor);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.meus-dados__tabela th {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+.meus-dados__tabela .meus-dados__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- pedidos ao RH (conta, formação, dependente) ---- */
+.meus-dados__pedidos-tipo {
+  margin-bottom: var(--space-md);
+}
+
+.meus-dados__enviado {
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--status-success-surface);
+  color: var(--status-success-ink);
+}
+
+.meus-dados__form {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.meus-dados__form input:not([type="checkbox"]):not([type="file"]) {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.meus-dados__form--embutido {
+  margin-bottom: var(--space-lg);
+  padding: var(--space-lg);
+  border: 1px solid var(--color-action);
+  border-radius: var(--radius-lg);
+}
+
+.meus-dados__form-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.meus-dados__form-titulo {
+  margin: 0;
+  font-size: var(--text-lead);
+}
+
+.meus-dados__form-acoes {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.meus-dados__duas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-md);
+}
+
+.meus-dados__campo {
+  display: grid;
+  gap: var(--space-xxs);
+}
+
+.meus-dados__rotulo {
+  margin: 0;
+  font-weight: var(--weight-medium);
+}
+
+.meus-dados__pilulas {
+  margin: 0;
+}
+
+.meus-dados__erro-campo {
+  margin: 0;
+  color: var(--status-danger-ink);
+  font-size: var(--text-caption);
+}
+
+.meus-dados__com-sufixo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.meus-dados__sufixo {
+  color: var(--color-ink-muted);
+}
+
+.meus-dados__marcar {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.meus-dados__grupo {
+  display: grid;
+  gap: var(--space-md);
+  margin: 0;
+  padding: var(--space-md) 0 0;
+  border: 0;
+  border-top: var(--divisor);
+}
+
+.meus-dados__grupo legend {
+  padding: 0;
+  font-weight: var(--weight-medium);
+}
+
+/* R-151 — "Nova formação": rótulo e ajuda à esquerda, campo à direita, linhas
+ * separadas por filete (no celular, empilha). */
+.meus-dados__form--linhas > .evolli-field,
+.meus-dados__form--linhas > .meus-dados__duas {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  column-gap: var(--space-lg);
+  align-items: start;
+  padding-top: var(--space-md);
+  border-top: var(--divisor);
+}
+
+.meus-dados__form--linhas > .evolli-field > .evolli-field__label {
+  grid-column: 1;
+}
+
+.meus-dados__form--linhas > .evolli-field > :not(.evolli-field__label) {
+  grid-column: 2;
+}
+
+@media (max-width: 767px) {
+  .meus-dados__form--linhas > .evolli-field,
+  .meus-dados__form--linhas > .meus-dados__duas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .meus-dados__form--linhas > .evolli-field > :not(.evolli-field__label) {
+    grid-column: 1;
+  }
+}
+
+/* R-152 — linha do tempo do histórico salarial. */
+.meus-dados__linha-do-tempo {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meus-dados__marco {
+  position: relative;
+  display: flex;
+  gap: var(--space-md);
+  padding: 0 0 var(--space-lg) var(--space-lg);
+}
+
+.meus-dados__marco::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 14px;
+  bottom: 0;
+  width: 2px;
+  background: var(--divisor-cor);
+}
+
+.meus-dados__marco:last-child::before {
+  display: none;
+}
+
+.meus-dados__ponto {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-action);
+  box-shadow: 0 0 0 4px var(--estado-selecao-superficie);
+}
+
+.meus-dados__marco-valor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: 0 0 auto;
+}
+
+/* ---- T224 (pente fino 3) ---- */
+
+/* P-06 — faixa mais alta com pontilhado à direita; nome no token de título
+   (o mais próximo de 24 px) com os selos na mesma linha. */
+.meus-dados__faixa-cor {
+  height: 96px;
+}
+
+.meus-dados__faixa-cor::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 40%;
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--color-action) 24%, transparent) 1.5px,
+    transparent 1.6px
+  );
+  background-size: 14px 14px;
+}
+
+.meus-dados__avatar {
+  width: 88px;
+  height: 88px;
+  margin-top: var(--space-xl);
+}
+
+.meus-dados__nome-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  margin: 0;
+}
+
+.meus-dados__nome {
+  font-size: var(--text-title);
+  line-height: var(--leading-tight);
+}
+
+.meus-dados__nome-linha .meus-dados__selos {
+  margin: 0;
+}
+
+/* Selo de contrato só em contorno, sem ponto. */
+.meus-dados__selo-contorno {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 var(--space-xs);
+  border: var(--borda-espessura) solid var(--borda-controle);
+  border-radius: var(--radius-pill);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+/* P-07 — 4 células iguais com filetes; ícone à esquerda nas duas linhas. */
+.meus-dados__faixa {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  padding-top: 0;
+}
+
+.meus-dados__celula {
+  position: relative;
+  min-width: 0;
+  padding: var(--space-md) var(--space-md) var(--space-xxs)
+    calc(var(--space-md) + 34px);
+}
+
+.meus-dados__celula + .meus-dados__celula {
+  border-left: var(--divisor);
+}
+
+.meus-dados__celula-icone {
+  position: absolute;
+  left: var(--space-md);
+  top: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  transform: translateY(-40%);
+  color: var(--color-ink-muted);
+}
+
+.meus-dados__faixa dd {
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.meus-dados__mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: var(--text-ui);
+}
+
+.meus-dados__truncado {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* P-08 — seções planas, separadas por filete, em grade de 3 colunas. */
+.meus-dados__secoes {
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+}
+
+.meus-dados__secao {
+  padding: var(--space-lg);
+}
+
+.meus-dados__secao + .meus-dados__secao {
+  border-top: var(--divisor);
+}
+
+.meus-dados__secao-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.meus-dados__secao-titulo {
+  margin: 0;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.meus-dados__secao-subtitulo {
+  margin: var(--space-xxs) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-pares.meus-dados__pares {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+}
+
+/* P-09 — percentual grande, na cor de destaque. */
+.meus-dados__percentual {
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  line-height: 1;
+}
+
+/* P-10 — "Algo errado?" em cartão cinza sem borda; selo do RH com cadeado. */
+.meus-dados__algo-errado {
+  margin-top: var(--space-lg);
+  padding: var(--space-lg);
+  border-radius: var(--radius-lg);
+  /* Um tom acima do fundo da página (cinza sem borda). */
+  background: color-mix(in srgb, var(--color-ink) 5%, var(--surface-neutral));
+}
+
+.meus-dados__algo-errado-titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.meus-dados__algo-errado .meus-dados__nota {
+  margin: 0;
+}
+
+.meus-dados__selo-rh {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  min-height: 24px;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+/* P-12 — título e texto da aba fora do cartão. */
+.meus-dados__aba-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm) var(--space-lg);
+  margin-bottom: var(--space-md);
+}
+
+.meus-dados__aba-titulo {
+  margin: 0;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.meus-dados__aba-texto {
+  margin: var(--space-xxs) 0 0;
+  max-width: 68ch;
+  color: var(--color-ink-muted);
+}
+
+/* Ilustração própria dos vazios (só tokens). */
+.meus-dados__ilustracao-caixa {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 96px;
+}
+
+.meus-dados__ilustracao-atras {
+  fill: var(--surface-neutral);
+  stroke: var(--hairline);
+}
+
+.meus-dados__ilustracao-atras--2 {
+  fill: var(--divider-soft);
+}
+
+.meus-dados__ilustracao-frente {
+  fill: var(--surface-canvas);
+  stroke: var(--hairline);
+}
+
+.meus-dados__ilustracao-icone {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  transform: translate(-50%, -45%);
+}
+
+/* Botão contorno neutro com o "+" em quadradinho. */
+.evolli-button.meus-dados__botao-neutro {
+  border-color: var(--borda-controle);
+  color: var(--color-ink);
+}
+
+.meus-dados__mais {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: var(--borda-espessura) solid currentColor;
+  border-radius: var(--radius-caixa);
+}
+
+/* P-04 — gavetas: ícone em quadro claro; Cancelar à esquerda e o primário à
+   direita, afastados. */
+.meus-dados__gaveta-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.meus-dados__rodape-gaveta {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+/* P-13 — "Contato" como título após o filete; campo com ícone. */
+.meus-dados__grupo-titulo {
+  margin: 0;
+  font-size: var(--text-ui);
+  font-weight: var(--weight-strong);
+}
+
+.meus-dados__grupo .meus-dados__nota {
+  margin: calc(-1 * var(--space-sm)) 0 0;
+}
+
+.meus-dados__com-icone {
+  position: relative;
+  display: block;
+}
+
+.meus-dados__com-icone > input {
+  width: 100%;
+  padding-left: calc(var(--space-sm) + 24px);
+}
+
+.meus-dados__campo-icone {
+  position: absolute;
+  top: 50%;
+  left: var(--space-sm);
+  display: inline-flex;
+  color: var(--color-ink-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+/* P-14 — pílula marcada clara, com check. */
+.portal-pilula.meus-dados__pilula {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+}
+
+.portal-pilula.meus-dados__pilula[aria-checked="true"] {
+  border-color: var(--color-action);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+/* P-16 — "Nova formação" com o capelo em quadro claro. */
+.meus-dados__form-topo {
+  justify-content: flex-start;
+}
+
+.meus-dados__form-cabeca {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.meus-dados__form-icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+@media (max-width: 767px) {
+  .meus-dados__faixa {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+  }
+
+  .meus-dados__celula + .meus-dados__celula {
+    border-left: 0;
+    border-top: var(--divisor);
+  }
+
+  .meus-dados__nome-linha {
+    justify-content: center;
+  }
+
+  .meus-dados__secao {
+    padding: var(--space-md);
+  }
+
+  .meus-dados__aba-topo > .evolli-button {
+    width: 100%;
+    justify-content: center;
+  }
+}

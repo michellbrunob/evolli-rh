@@ -502,6 +502,22 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
     ],
   },
   {
+    // T224 — Portal do colaborador, lado do RH: convites (individual e em
+    // lote) e a aprovação das alterações de dados pedidas pelo Portal. RH, DP
+    // e o master técnico; o servidor decide cada requisição.
+    titulo: "Portal do colaborador",
+    icone: "portal",
+    destinos: [
+      {
+        id: "portal-colaborador",
+        label: "Portal do colaborador",
+        subRotulo: "Convites e alterações de dados",
+        estado: "funcional",
+        papeis: ["rh", "dp", "master_tecnico"],
+      },
+    ],
+  },
+  {
     // T215 — Segurança: módulo próprio, no rodapé do menu, no desenho de
     // Configurações. Abre em Sessões ativas (de toda conta: `GET
     // /v1/auth/sessions` só devolve as da própria conta); as Contas de acesso
@@ -649,11 +665,6 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
       {
         id: "relatorios",
         label: "Relatórios",
-        estado: "demonstrativo",
-      },
-      {
-        id: "portal-colaborador",
-        label: "Portal do Colaborador",
         estado: "demonstrativo",
       },
     ],
@@ -845,6 +856,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "importar-colaboradores",
     "politicas-ferias",
     "beneficios",
+    // T224 — Portal do colaborador (convites e aprovação de dados).
+    "portal-colaborador",
     "pesquisas",
     // T218 — Desenvolvimento (PDI): RH e DP operam.
     "desenvolvimento",
@@ -871,6 +884,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "importar-colaboradores",
     "politicas-ferias",
     "beneficios",
+    // T224 — Portal do colaborador (convites e aprovação de dados).
+    "portal-colaborador",
     "pesquisas",
     // T218 — Desenvolvimento (PDI): RH e DP operam.
     "desenvolvimento",
@@ -897,6 +912,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "importar-colaboradores",
     "politicas-ferias",
     "beneficios",
+    // T224 — Portal do colaborador (convites e aprovação de dados).
+    "portal-colaborador",
     "pesquisas",
     "desenvolvimento",
     "cadastros",

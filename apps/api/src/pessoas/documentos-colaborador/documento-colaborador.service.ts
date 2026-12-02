@@ -130,6 +130,15 @@ interface VerificacaoFeita {
   readonly verificadoEm: Date | null;
 }
 
+/** T224 — a competência do holerite (`AAAA-MM`) como o dia 1 do mês. */
+function competenciaDoHolerite(bruta: string | undefined): Date {
+  const c = (bruta ?? "").trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(c)) {
+    throw new DocumentoRecusado("documento_competencia_invalida");
+  }
+  return new Date(`${c}-01T00:00:00.000Z`);
+}
+
 const recusar = (erro: unknown): never => {
   if (erro instanceof DocumentoRecusado) {
     throw new RecusaDeNegocioException(erro.motivo);
@@ -312,6 +321,80 @@ export class DocumentoColaboradorService {
   }
 
   /**
+   * T224 — os documentos da própria pessoa no Portal. Empresa e pessoa vêm
+   * do `PortalGuard`; os nomes de quem enviou não saem (o RH aparece como
+   * "RH").
+   */
+  async listarPeloPortal(alvo: Alvo): Promise<DocumentoColaboradorDto[]> {
+    const documentos = await this.prisma.documentoColaborador.findMany({
+      where: {
+        colaboradorId: alvo.colaboradorId,
+        empresaId: alvo.empresaId,
+        removidoEm: null,
+        // O holerite tem tela própria no Portal.
+        categoria: { not: "holerite" },
+      },
+      include: {
+        versoes: {
+          orderBy: { numero: "desc" },
+          take: 1,
+          include: { enviadaPor: AUTOR_DA_VERSAO },
+        },
+        ...COM_TIPO,
+      },
+      orderBy: { criadoEm: "asc" },
+    });
+    // Os próprios documentos: nome e arquivo saem; quem enviou, só pela
+    // origem (RH ou a pessoa), nunca o nome de quem do RH.
+    return documentos
+      .filter((d) => d.versoes.length > 0)
+      .map((d) => ({ ...this.dto(d, d.versoes[0]!, true), enviadoPor: null }));
+  }
+
+  /** T224 — os holerites da própria pessoa, do mês mais recente. */
+  async holeritesPeloPortal(alvo: Alvo): Promise<
+    {
+      id: string;
+      competencia: string;
+      formato: string | null;
+      disponivel: boolean;
+      enviadoEm: string;
+    }[]
+  > {
+    const linhas = await this.prisma.documentoColaborador.findMany({
+      where: {
+        colaboradorId: alvo.colaboradorId,
+        empresaId: alvo.empresaId,
+        removidoEm: null,
+        categoria: "holerite",
+      },
+      orderBy: { competencia: "desc" },
+      include: { versoes: { orderBy: { numero: "desc" }, take: 1 } },
+    });
+    return linhas
+      .filter((d) => d.versoes.length > 0 && d.competencia)
+      .map((d) => {
+        const v = d.versoes[0]!;
+        return {
+          id: d.id,
+          competencia: d.competencia!.toISOString().slice(0, 7),
+          formato: v.formato,
+          disponivel: v.estado === "aprovado" && v.chave !== null,
+          enviadoEm: v.criadoEm.toISOString(),
+        };
+      });
+  }
+
+  /** T224 — baixa um documento da própria pessoa (de outra: 404). */
+  async baixarPeloPortal(
+    alvo: Alvo,
+    documentoId: string,
+    ctx: PessoasAuditContext,
+  ): Promise<ArquivoBaixado> {
+    return this.baixarNoAlvo(alvo, documentoId, ctx);
+  }
+
+  /**
    * T217 — a lista de documentos esperados pelo vínculo PRINCIPAL do
    * colaborador na empresa ativa, com os tipos próprios ativos da empresa.
    */
@@ -354,6 +437,14 @@ export class DocumentoColaboradorService {
       "conteudo_documento_colaborador",
       ctx,
     );
+    return this.baixarNoAlvo(alvo, documentoId, ctx);
+  }
+
+  private async baixarNoAlvo(
+    alvo: Alvo,
+    documentoId: string,
+    ctx: PessoasAuditContext,
+  ): Promise<ArquivoBaixado> {
     const { documento, atual } = await this.documentoAtivo(alvo, documentoId);
     // Quarentena: só o aprovado sai. T217 (R1-06): valor em texto não tem
     // arquivo para baixar.
@@ -394,17 +485,68 @@ export class DocumentoColaboradorService {
       readonly nomeOriginal?: string | null;
       /** T217 (R1-06) — o lado, no tipo próprio com frente e verso. */
       readonly lado?: string | undefined;
+      /** T224 — no holerite, a competência `AAAA-MM`. */
+      readonly competencia?: string | undefined;
     },
     chaveIdempotencia: string | undefined,
     ctx: PessoasAuditContext,
   ): Promise<ResultadoDoEnvio> {
     const alvo = await this.alvoDeEscrita(colaboradorId, "create", ctx);
+    return this.enviarNoAlvo(alvo, pedido, chaveIdempotencia, ctx, "rh");
+  }
+
+  /**
+   * T224 — a própria pessoa anexa um documento pelo Portal: a versão nasce
+   * com origem `portal`, aguardando a revisão do RH (T217). Empresa e pessoa
+   * vêm do `PortalGuard`.
+   */
+  async enviarPeloPortal(
+    alvo: Alvo,
+    pedido: {
+      readonly categoria: string | undefined;
+      readonly nome: string | undefined;
+      readonly arquivo: ArquivoDoDocumento;
+      readonly nomeOriginal?: string | null;
+    },
+    chaveIdempotencia: string | undefined,
+    ctx: PessoasAuditContext,
+  ): Promise<ResultadoDoEnvio> {
+    return this.enviarNoAlvo(alvo, pedido, chaveIdempotencia, ctx, "portal");
+  }
+
+  private async enviarNoAlvo(
+    alvo: Alvo,
+    pedido: {
+      readonly categoria: string | undefined;
+      readonly nome: string | undefined;
+      readonly tipoPersonalizadoId?: string | undefined;
+      readonly arquivo: ArquivoDoDocumento;
+      readonly nomeOriginal?: string | null;
+      readonly lado?: string | undefined;
+      readonly competencia?: string | undefined;
+    },
+    chaveIdempotencia: string | undefined,
+    ctx: PessoasAuditContext,
+    origem: "rh" | "portal",
+  ): Promise<ResultadoDoEnvio> {
     await this.tentarLimpezasPendentes(alvo.empresaId);
 
     let identificacao: ReturnType<typeof conferirCategoriaENome>;
     let conferido: ArquivoConferido;
+    let competencia: Date | null = null;
     try {
-      identificacao = conferirCategoriaENome(pedido.categoria, pedido.nome);
+      identificacao = conferirCategoriaENome(
+        pedido.categoria,
+        pedido.nome,
+        origem === "portal",
+      );
+      // T224 — holerite: só o RH envia, sempre com a competência.
+      if (identificacao.categoria === "holerite") {
+        if (origem !== "rh") {
+          throw new DocumentoRecusado("documento_categoria_invalida");
+        }
+        competencia = competenciaDoHolerite(pedido.competencia);
+      }
       conferido = conferirArquivoDoDocumento(pedido.arquivo);
     } catch (erro) {
       return recusar(erro);
@@ -449,6 +591,7 @@ export class DocumentoColaboradorService {
       identificacao.categoria,
       tipoPersonalizadoId,
       lado,
+      competencia,
     );
     const verificacao = await this.verificarAntesDeGravar(pedido.arquivo.bytes);
 
@@ -479,6 +622,7 @@ export class DocumentoColaboradorService {
           identificacao.categoria,
           tipoPersonalizadoId,
           lado,
+          competencia,
         );
         await tx.documentoColaborador.create({
           data: {
@@ -486,13 +630,24 @@ export class DocumentoColaboradorService {
             empresaId: alvo.empresaId,
             colaboradorId: alvo.colaboradorId,
             categoria: identificacao.categoria,
-            nomeOutros: identificacao.nomeOutros,
             tipoPersonalizadoId,
             lado,
+            competencia,
+            // T224 — fora de "outros", o nome dado no Portal vai à parte
+            // (o banco só aceita `nome_outros` em "outros").
+            ...(identificacao.categoria !== "outros" &&
+            identificacao.nomeOutros !== null
+              ? { nomeExibicao: identificacao.nomeOutros }
+              : {}),
+            nomeOutros:
+              identificacao.categoria === "outros"
+                ? identificacao.nomeOutros
+                : null,
             criadoPorId: ctx.actor.id,
           },
         });
         const criada = await this.criarVersao(tx, {
+          origem,
           versaoId,
           documentoId,
           numero: 1,
@@ -881,7 +1036,23 @@ export class DocumentoColaboradorService {
     categoria: CategoriaDocumentoColaborador,
     tipoPersonalizadoId: string | null,
     lado: LadoDocumento | null = null,
+    competencia: Date | null = null,
   ): Promise<void> {
+    // T224 — holerite: um por competência.
+    if (categoria === "holerite") {
+      const mesmo = await db.documentoColaborador.findFirst({
+        where: {
+          colaboradorId: alvo.colaboradorId,
+          empresaId: alvo.empresaId,
+          removidoEm: null,
+          categoria,
+          competencia,
+        },
+        select: { id: true },
+      });
+      if (mesmo) throw new ConflitoDeDocumentoException(mesmo.id);
+      return;
+    }
     if (aceitaVariosPorTipo(categoria)) return;
     const existente = await db.documentoColaborador.findFirst({
       where: {
@@ -913,6 +1084,8 @@ export class DocumentoColaboradorService {
       categoria === "personalizado"
         ? { categoria, tipoPersonalizadoId }
         : { categoria };
+    // T224 — holerite: um por mês, sem os limites dos demais tipos.
+    if (categoria === "holerite") return;
     const [total, naCategoria] = await Promise.all([
       db.documentoColaborador.count({ where: base }),
       db.documentoColaborador.count({ where: { ...base, ...doTipo } }),
@@ -928,6 +1101,8 @@ export class DocumentoColaboradorService {
   private criarVersao(
     tx: Prisma.TransactionClient,
     dados: {
+      /** T224 — `portal`: enviada pela própria pessoa, aguarda o RH. */
+      origem?: "rh" | "portal";
       versaoId: string;
       documentoId: string;
       numero: number;
@@ -958,10 +1133,15 @@ export class DocumentoColaboradorService {
           enviadaPorId: dados.ctx.actor.id,
           chaveIdempotencia: dados.chaveIdempotencia ?? null,
           // T217 — o RH envia por aqui: a versão já entra aprovada por ele.
-          origem: "rh",
-          revisao: situacaoInicialDaRevisao("rh"),
-          revisadoEm: dados.verificacao.verificadoEm,
-          revisadoPorId: dados.ctx.actor.id,
+          // T224 — pelo Portal, entra aguardando a revisão do RH.
+          origem: dados.origem ?? "rh",
+          revisao: situacaoInicialDaRevisao(dados.origem ?? "rh"),
+          ...((dados.origem ?? "rh") === "rh"
+            ? {
+                revisadoEm: dados.verificacao.verificadoEm,
+                revisadoPorId: dados.ctx.actor.id,
+              }
+            : {}),
         },
         include: DOCUMENTO_COM_TIPO,
       })

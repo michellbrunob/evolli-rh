@@ -110,9 +110,9 @@ export const PERFIS_DEMO: readonly PerfilDemo[] = [
     papel: "colaborador",
     empresa: "alfa",
     finalidade:
-      "Conta de acesso com papel colaborador. Existe para demonstrar a negação.",
+      "Conta do Portal do colaborador (T224): ligada a uma pessoa sintética ativa da Alfa.",
     limitacoes:
-      "NÃO é autoatendimento: não há vínculo autenticado entre conta e colaborador (`DP-23`).",
+      "Vê só os próprios dados no Portal; as telas do painel continuam negadas.",
   },
 ];
 
@@ -357,6 +357,472 @@ interface HorarioApi extends ComId {
 interface MovimentacaoApi extends ComId {
   tipo: string;
   status: string;
+}
+
+// ---------------------------------------------------------------------------
+
+// T224 — o que a pessoa do Portal vê (conta colaborador.alfa)
+
+// ---------------------------------------------------------------------------
+
+/** Dia civil (`AAAA-MM-DD`) somado de N dias, em UTC. */
+
+function somarDiasCivis(dia: string, n: number): string {
+  const d = new Date(`${dia}T00:00:00.000Z`);
+
+  d.setUTCDate(d.getUTCDate() + n);
+
+  return d.toISOString().slice(0, 10);
+}
+
+/** O dia de hoje em São Paulo (o fuso de negócio do sistema). */
+
+function hojeEmSaoPaulo(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+  }).format(new Date());
+}
+
+/** A competência (`AAAA-MM`) anterior à do dia. */
+
+function competenciaAnterior(dia: string): string {
+  const [ano, mes] = dia.split("-").map(Number) as [number, number];
+
+  return mes === 1
+    ? `${ano - 1}-12`
+    : `${ano}-${String(mes - 1).padStart(2, "0")}`;
+}
+
+/** PDF mínimo válido, sintético, com uma marca para distinguir os arquivos. */
+
+function pdfSintetico(marca: string): Uint8Array {
+  return new TextEncoder().encode(
+    `%PDF-1.4\n% ${marca} sintetico\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n`,
+  );
+}
+
+/** Envia um PDF pelo contrato binário de documentos (cabeçalhos `x-evolli-*`). */
+
+async function enviarPdf(
+  ctx: Contexto,
+
+  rota: string,
+
+  sessao: Sessao,
+
+  categoria: string,
+
+  marca: string,
+
+  competencia?: string,
+): Promise<Response> {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+
+    Cookie: sessao.cookie,
+
+    "x-csrf-token": sessao.csrfToken,
+
+    "Content-Type": "application/octet-stream",
+
+    "x-evolli-documento-categoria": categoria,
+
+    "x-evolli-documento-tipo": "application/pdf",
+
+    "x-evolli-documento-extensao": "pdf",
+  };
+
+  if (competencia) headers["x-evolli-documento-competencia"] = competencia;
+
+  return fetch(`${ctx.baseUrl}${rota}`, {
+    method: "POST",
+
+    headers,
+
+    body: pdfSintetico(marca),
+  });
+}
+
+/**
+
+ * Documentos dependem do armazenamento privado e do antivírus do ambiente.
+
+ * Sem eles (ex.: prévia local sem R2), a API recusa o envio; o seed avisa e
+
+ * segue sem os documentos, em vez de deixar o resto da demonstração pela
+
+ * metade. Com `EVOLLI_DOCUMENTOS_ARMAZENAMENTO=memoria` e
+
+ * `EVOLLI_DOCUMENTOS_VERIFICADOR=falso` (só fora de produção), eles entram.
+
+ */
+
+async function documentoOuAviso(
+  ctx: Contexto,
+
+  rotulo: string,
+
+  envio: () => Promise<Response>,
+): Promise<void> {
+  const res = await envio();
+
+  if (res.ok) {
+    ctx.criados += 1;
+
+    return;
+  }
+
+  if (res.status >= 500) {
+    console.warn(
+      `Seed: ${rotulo} não entrou (a API respondeu ${res.status}; ` +
+        "armazenamento ou antivírus de documentos indisponível neste ambiente).",
+    );
+
+    return;
+  }
+
+  throw new Error(`Falha ao criar ${rotulo}: a API respondeu ${res.status}.`);
+}
+
+/**
+ * T224 — POST dos dados do Portal da demonstração, tolerante a banco já
+ * semeado: recusa de regra (400, 409, 422 — data em uso, fora de ordem,
+ * sobreposição...) só avisa e segue, como "já existe". Sessão negada (401,
+ * 403) ou erro do servidor ainda param o seed.
+ */
+async function criarOuPular(
+  ctx: Contexto,
+  rotulo: string,
+  rota: string,
+  sessao: Sessao,
+  corpo: unknown,
+): Promise<boolean> {
+  const res = await pedir(ctx, "POST", rota, sessao, corpo);
+  if (res.ok) {
+    ctx.criados += 1;
+    return true;
+  }
+  if (recusaDeRegra(res.status)) {
+    console.warn(
+      `Seed: ${rotulo} ficou de fora (a API recusou com ${res.status}; o banco já tem dados que conflitam).`,
+    );
+    ctx.reaproveitados += 1;
+    return false;
+  }
+  throw new Error(`Falha ao criar ${rotulo}: a API respondeu ${res.status}.`);
+}
+
+/** Recusa de regra de negócio (não é falha do ambiente nem da sessão). */
+export function recusaDeRegra(status: number): boolean {
+  return status === 400 || status === 409 || status === 422;
+}
+
+/**
+ * T224 — o dia do reajuste da demonstração: depois do último salário e até
+ * hoje (a API recusa data futura e fora de ordem). `null` = não cabe.
+ */
+export function diaDoReajuste(
+  vigencias: readonly string[],
+  admissao: string,
+  hoje: string,
+): string | null {
+  const ultimo = [admissao, ...vigencias].sort().at(-1)!;
+  const desejado = "2026-07-01";
+  const dia = desejado > ultimo ? desejado : somarDiasCivis(ultimo, 30);
+  return dia <= hoje ? dia : null;
+}
+
+/**
+
+ * T224 — a pessoa da conta `colaborador.alfa` ganha o que o Portal mostra:
+
+ * um reajuste salarial (o salário inicial vem da admissão), 2 documentos (1
+
+ * do RH e 1 anexado por ela, aguardando revisão), 1 holerite do mês anterior,
+
+ * escala 5x2 publicada nos próximos 14 dias, 1 pedido de férias pendente e 1
+
+ * aprovado e 1 benefício ativo. Idempotente: cada item é procurado antes.
+
+ */
+
+async function garantirPortalDaDemonstracao(
+  ctx: Contexto,
+
+  rh: Sessao,
+
+  colaborador: Sessao,
+
+  matricula: string,
+
+  nomeDoHorario: string,
+): Promise<void> {
+  const pessoa = await colaboradorPorMatricula(ctx, rh, matricula);
+
+  if (!pessoa) {
+    throw new Error(`Matrícula ${matricula} não encontrada para o Portal.`);
+  }
+
+  const id = pessoa.colaboradorId;
+
+  const hoje = hojeEmSaoPaulo();
+
+  // 1. Salário: o inicial (na admissão, se o banco antigo não tem nenhum —
+  //    a API só aceita o 1º na data de admissão) e um reajuste depois dele.
+  const salarios = await ler<{
+    alteracoes: { vigenciaInicio: string; origem: string }[];
+  }>(ctx, `/v1/colaboradores/${id}/salarios`, rh);
+  const alteracoes = salarios.alteracoes ?? [];
+  const vinculos = await ler<{ situacao?: string; dataAdmissao: string }[]>(
+    ctx,
+    `/v1/colaboradores/${id}/vinculos`,
+    rh,
+  );
+  const admissao = (
+    vinculos.find((v) => v.situacao === "ativo") ?? vinculos[0]
+  )?.dataAdmissao?.slice(0, 10);
+  const vigencias = alteracoes.map((a) => a.vigenciaInicio.slice(0, 10));
+  let temInicial = alteracoes.length > 0;
+  if (!temInicial && admissao) {
+    temInicial = await criarOuPular(
+      ctx,
+      "o salário inicial",
+      `/v1/colaboradores/${id}/salarios`,
+      rh,
+      { vigenciaInicio: admissao, salarioBruto: "1600.00" },
+    );
+    if (temInicial) vigencias.push(admissao);
+  }
+  if (alteracoes.some((a) => a.origem === "alteracao")) {
+    ctx.reaproveitados += 1;
+  } else if (temInicial && admissao) {
+    const dia = diaDoReajuste(vigencias, admissao, hoje);
+    if (dia === null) ctx.reaproveitados += 1;
+    else
+      await criarOuPular(
+        ctx,
+        "o reajuste",
+        `/v1/colaboradores/${id}/salarios`,
+        rh,
+        { vigenciaInicio: dia, salarioBruto: "1850.00" },
+      );
+  }
+
+  // 2. Documentos (o que a pessoa vê no Portal decide o que falta).
+
+  const docs = await ler<{ origem: string }[]>(
+    ctx,
+
+    "/v1/portal/eu/documentos",
+
+    colaborador,
+  );
+
+  if (docs.some((d) => d.origem === "rh")) ctx.reaproveitados += 1;
+  else
+    await documentoOuAviso(ctx, "o documento do RH", () =>
+      enviarPdf(ctx, `/v1/colaboradores/${id}/documentos`, rh, "rg", "rg"),
+    );
+
+  if (docs.some((d) => d.origem === "portal")) ctx.reaproveitados += 1;
+  else
+    await documentoOuAviso(ctx, "o documento anexado pela pessoa", () =>
+      enviarPdf(
+        ctx,
+
+        "/v1/portal/eu/documentos",
+
+        colaborador,
+
+        "comprovante_endereco",
+
+        "comprovante",
+      ),
+    );
+
+  // 3. Holerite do mês anterior.
+
+  const holerites = await ler<{ itens: unknown[] }>(
+    ctx,
+
+    "/v1/portal/eu/holerites",
+
+    colaborador,
+  );
+
+  if ((holerites.itens ?? []).length > 0) ctx.reaproveitados += 1;
+  else
+    await documentoOuAviso(ctx, "o holerite", () =>
+      enviarPdf(
+        ctx,
+
+        `/v1/colaboradores/${id}/documentos`,
+
+        rh,
+
+        "holerite",
+
+        "holerite",
+
+        competenciaAnterior(hoje),
+      ),
+    );
+
+  // 4. Escala 5x2 no turno comercial, publicada nos próximos 14 dias.
+
+  const { escalas } = await ler<{
+    escalas: { vigenciaFim: string | null }[];
+  }>(
+    ctx,
+
+    `/v1/colaboradores/${id}/escalas`,
+
+    rh,
+  );
+
+  if (escalas.some((e) => e.vigenciaFim === null)) {
+    ctx.reaproveitados += 1;
+  } else {
+    const horario = await procurarPaginado<HorarioApi>(
+      ctx,
+
+      "/v1/horarios",
+
+      rh,
+
+      (h) => h.nome === nomeDoHorario,
+    );
+
+    await criarOuPular(ctx, "a escala", `/v1/colaboradores/${id}/escalas`, rh, {
+      modelo: "5x2",
+
+      tabelaHorarioId: horario?.id ?? null,
+
+      vigenciaInicio: "2026-01-05",
+    });
+  }
+
+  const fimDaEscala = somarDiasCivis(hoje, 13);
+
+  const vista = await ler<{ dias: unknown[] }>(
+    ctx,
+
+    `/v1/portal/eu/escala?inicio=${hoje}&fim=${fimDaEscala}`,
+
+    colaborador,
+  );
+
+  if ((vista.dias ?? []).length > 0) ctx.reaproveitados += 1;
+  else
+    await criarOuPular(
+      ctx,
+      "a publicação da escala",
+      "/v1/escala/publicar",
+      rh,
+      {
+        inicio: hoje,
+
+        fim: fimDaEscala,
+
+        avisar: false,
+      },
+    );
+
+  // 5. Férias: 1 pendente e 1 aprovada, no período aquisitivo seguinte à
+
+  //    admissão (2026-01-05) e com folga de antecedência.
+
+  const ferias = await ler<{ historico: { tipo: string; status: string }[] }>(
+    ctx,
+
+    "/v1/portal/eu/ferias",
+
+    colaborador,
+  );
+
+  const deFerias = (ferias.historico ?? []).filter((a) => a.tipo === "ferias");
+
+  const base = hoje > "2026-11-01" ? hoje : "2026-11-01";
+
+  for (const [aprovada, deslocamento] of [
+    [false, 90],
+
+    [true, 150],
+  ] as const) {
+    const ja = deFerias.some((a) =>
+      aprovada ? a.status === "aprovada" : a.status !== "aprovada",
+    );
+
+    if (ja) {
+      ctx.reaproveitados += 1;
+
+      continue;
+    }
+
+    const inicio = somarDiasCivis(base, deslocamento);
+
+    await criarOuPular(
+      ctx,
+
+      `as férias ${aprovada ? "aprovadas" : "pendentes"}`,
+
+      "/v1/ausencias",
+
+      rh,
+
+      {
+        colaboradorId: id,
+
+        tipo: "ferias",
+
+        inicio,
+
+        fim: somarDiasCivis(inicio, 9),
+
+        aprovada,
+
+        motivoForaDaPolitica: "Demonstração local (dados sintéticos).",
+      },
+    );
+  }
+
+  // 6. Um benefício ativo (vale-refeição com desconto em folha).
+
+  const nomeDoBeneficio = `Vale-refeição ${MARCA_DEMO}`;
+
+  const lista = await ler<{ beneficios: { nome: string }[] }>(
+    ctx,
+
+    "/v1/beneficios",
+
+    rh,
+  );
+
+  if ((lista.beneficios ?? []).some((b) => b.nome === nomeDoBeneficio)) {
+    ctx.reaproveitados += 1;
+  } else {
+    await criarOuPular(ctx, "o benefício", "/v1/beneficios", rh, {
+      nome: nomeDoBeneficio,
+
+      categoria: "alimentacao",
+
+      folha: "desconto",
+
+      tipoValor: "dia_util",
+
+      inicio: "2026-01-01",
+
+      regras: {
+        valorDia: 30,
+
+        diasModo: "uteis",
+
+        quemPaga: { modo: "empresa_parte", calculo: "percentual", empresa: 80 },
+      },
+
+      pessoas: [{ colaboradorId: id }],
+    });
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -764,6 +1230,58 @@ async function garantirEscopoDeGestor(
   // promessa do guia em invariante: se alguém remover o `equipeId` da
   // admissão, o seed para aqui em vez de entregar um ambiente mudo.
   await conferirComposicaoDaEquipe(ctx, rh, alvo);
+}
+
+/**
+ * T224 — liga uma conta a uma pessoa sintética (ligação conta ↔ colaborador
+ * vigente, DP-23), pela matrícula — nunca pelo e-mail. Idempotente: se a
+ * conta já tem ligação vigente, nada muda. É o que faz a conta colaborador
+ * da demonstração abrir o Portal.
+ */
+async function garantirLigacaoDaConta(
+  ctx: Contexto,
+  rh: Sessao,
+  master: Sessao,
+  email: string,
+  matricula: string,
+): Promise<void> {
+  let userId: string | null = null;
+  await varrerUsuarios(ctx, master, (u) => {
+    if (u.email === email) userId = u.id;
+  });
+  if (!userId) {
+    throw new Error(`Conta ${email} não encontrada para a ligação.`);
+  }
+  const pessoa = await colaboradorPorMatricula(ctx, rh, matricula);
+  if (!pessoa) {
+    throw new Error(`Matrícula ${matricula} não encontrada para a ligação.`);
+  }
+  const ligacoes = await ler<{ userId: string; vigenciaFim: string | null }[]>(
+    ctx,
+    "/v1/gestor/administracao/ligacoes",
+    rh,
+  );
+  if (ligacoes.some((l) => l.userId === userId && l.vigenciaFim === null)) {
+    ctx.reaproveitados += 1;
+    return;
+  }
+  const res = await pedir(
+    ctx,
+    "POST",
+    "/v1/gestor/administracao/ligacoes",
+    rh,
+    {
+      userId,
+      colaboradorId: pessoa.colaboradorId,
+      vigenciaInicio: "2026-01-05",
+    },
+  );
+  if (!res.ok) {
+    throw new Error(
+      `Falha ao ligar a conta ${email} ao colaborador: a API respondeu ${res.status}.`,
+    );
+  }
+  ctx.criados += 1;
 }
 
 /** Alocação vigente como o seed precisa vê-la, ou `null` se não houver. */
@@ -1259,6 +1777,24 @@ export async function semearDemonstracao(
       matriculaNaEquipe: MATRICULA_NA_EQUIPE,
       matriculaForaDaEquipe: MATRICULA_FORA_DA_EQUIPE,
     });
+
+    // --- Portal do colaborador (T224) --------------------------------------
+    // A conta colaborador abre o Portal: ligada à pessoa sintética de fora da
+    // equipe do gestor (ativa, só da Alfa).
+    await garantirLigacaoDaConta(
+      ctx,
+      rhAlfa,
+      master,
+      `colaborador.alfa@${DOMINIO}`,
+      MATRICULA_FORA_DA_EQUIPE,
+    );
+    await garantirPortalDaDemonstracao(
+      ctx,
+      rhAlfa,
+      await entrar(ctx, `colaborador.alfa@${DOMINIO}`),
+      MATRICULA_FORA_DA_EQUIPE,
+      nomeHorario,
+    );
 
     // --- Resumo -----------------------------------------------------------
     // Conta só o conjunto SINTÉTICO, varrendo todas as páginas: o número não

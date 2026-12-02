@@ -8,6 +8,7 @@ import {
   IconeAviao,
   IconeBolo,
   IconeCasa,
+  IconeRelogio,
   type IconeDoEcossistema,
   IconeFaltaJustificada,
   IconeFaltaSemJustificativa,
@@ -28,6 +29,7 @@ export const ICONE_DO_TIPO: Readonly<Record<TipoAusencia, IconeDoEcossistema>> =
     falta_sem_justificativa: IconeFaltaSemJustificativa,
     day_off: IconeBolo,
     home_office: IconeCasa,
+    folga_compensatoria: IconeRelogio,
   };
 
 export const COR_DO_TIPO: Readonly<Record<TipoAusencia, string>> = {
@@ -40,4 +42,5 @@ export const COR_DO_TIPO: Readonly<Record<TipoAusencia, string>> = {
   falta_sem_justificativa: "var(--status-danger-ink)",
   day_off: "var(--turno-roxo)",
   home_office: "var(--turno-ciano)",
+  folga_compensatoria: "var(--turno-oliva)",
 };

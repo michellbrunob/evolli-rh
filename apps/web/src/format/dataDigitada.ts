@@ -37,3 +37,11 @@ export function dataDigitadaParaIso(valor: string): string | null {
   if (dia > limite) return null;
   return `${m[3]}-${m[2]}-${m[1]}`;
 }
+
+/** T224 — mensagem única de nascimento no futuro (dependente, identificação). */
+export const NASCIMENTO_NO_FUTURO = "A data não pode ser no futuro.";
+
+/** O dia (`AAAA-MM-DD`) é depois de hoje (comparação civil, sem `Date`). */
+export function diaNoFuturo(iso: string, hoje: string): boolean {
+  return iso > hoje;
+}

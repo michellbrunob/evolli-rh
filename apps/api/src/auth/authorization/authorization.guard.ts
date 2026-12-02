@@ -29,6 +29,7 @@ import {
   isPdiResource,
   isComentarioResource,
   isDashboardResource,
+  isPortalResource,
   isDocumentosColaboradorResource,
 } from "./permission.types";
 import { AuditResource } from "../../audit/audit.types";
@@ -118,6 +119,10 @@ function toAuditResource(resource: AuthorizationResource): AuditResource {
   }
   // T223 — o relatório do ano do Dashboard.
   if (isDashboardResource(resource)) {
+    return resource;
+  }
+  // T224 — Portal do colaborador (convites e aprovação de dados).
+  if (isPortalResource(resource)) {
     return resource;
   }
   // T221 — documentos do colaborador (leitura sensível do master).

@@ -31,6 +31,15 @@ export interface ItemDaTrilha {
 const MODULOS_DE_TRILHA_PROPRIA: ReadonlySet<string> = new Set(["Pesquisas"]);
 
 /**
+ * T224 — módulos que são uma página só no menu: a trilha é só o nome do item
+ * ("Portal"); as páginas internas ("Convidar o time") entram como
+ * complemento declarado pela própria tela.
+ */
+const MODULOS_SO_PELO_NOME: ReadonlySet<string> = new Set([
+  "Portal do colaborador",
+]);
+
+/**
  * A tela real atrás do destino, quando o rótulo do destino é o do módulo:
  * `#/configuracoes` abre em `#/configuracoes/meu-perfil` (T208).
  */
@@ -93,6 +102,7 @@ export function trilhaDoDestino(destinoId: string): ItemDaTrilha[] {
   if (propria) {
     return itens.map((item) => ({ ...item, discreto: true }));
   }
+  if (MODULOS_SO_PELO_NOME.has(grupo.titulo)) return itens;
   if (destino.agrupadoEm) {
     somar({ rotulo: base.label, destinoId: base.id });
     somar({ rotulo: destino.label });

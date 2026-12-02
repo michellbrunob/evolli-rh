@@ -55,6 +55,10 @@ export const ROTULO_DA_CATEGORIA: Readonly<
   historico_escolar: "Histórico escolar",
   exame_medico: "Exame médico",
   personalizado: "Tipo da empresa",
+  holerite: "Holerite",
+  cnh: "CNH",
+  diploma_certificado: "Diploma ou certificado",
+  atestado_medico: "Atestado médico",
 };
 
 interface ItemDeCodigo {

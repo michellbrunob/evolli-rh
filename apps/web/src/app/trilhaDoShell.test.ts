@@ -83,6 +83,12 @@ describe("trilha da barra superior", () => {
     }
   });
 
+  it('T224 — o Portal do RH é só "Portal" (a página interna é complemento)', () => {
+    expect(trilhaDoDestino("portal-colaborador")).toEqual([
+      { rotulo: "Portal" },
+    ]);
+  });
+
   it("destino desconhecido não inventa caminho", () => {
     expect(trilhaDoDestino("hub")).toEqual([]);
   });

@@ -222,7 +222,7 @@ function Janela({
                   {titulo}
                 </RadixDialog.Title>
                 {subtitulo ? (
-                  <p className="ev:m-0 ev:truncate ev:text-[length:var(--text-caption)] ev:text-[var(--color-ink-subtle)]">
+                  <p className="ev:m-0 ev:line-clamp-2 ev:text-[length:var(--text-caption)] ev:text-[var(--color-ink-subtle)]">
                     {subtitulo}
                   </p>
                 ) : null}
