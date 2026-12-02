@@ -7,7 +7,7 @@
  * A aba fica no endereço (`#/portal/dados?aba=<id>`). Ao lado, "Seu
  * cadastro" (o que falta completar) e "Algo errado?".
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, StatusBadge } from "../../components";
 import {
   cancelarAlteracao,
@@ -76,8 +76,8 @@ const ROTULO_DA_ABA: Record<AbaDeMeusDados, string> = {
   salarios: "Salários",
   dependentes: "Dependentes",
   bancarios: "Dados bancários",
-  formacao: "Dados acadêmicos",
   documentos: "Documentos",
+  formacao: "Dados acadêmicos",
 };
 
 interface Carga {
@@ -145,6 +145,21 @@ export function MeusDadosPortal() {
       window.removeEventListener("hashchange", aoMudar);
     };
   }, []);
+  // A aba ativa rola até ficar visível na barra (celular), sem mexer na
+  // rolagem da página.
+  const abasRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const barra = abasRef.current;
+    const ativa = barra?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!barra || !ativa || typeof barra.scrollTo !== "function") return;
+    const inicio = ativa.offsetLeft - barra.offsetLeft;
+    const fim = inicio + ativa.offsetWidth;
+    if (inicio < barra.scrollLeft) {
+      barra.scrollTo({ left: inicio, behavior: "smooth" });
+    } else if (fim > barra.scrollLeft + barra.clientWidth) {
+      barra.scrollTo({ left: fim - barra.clientWidth, behavior: "smooth" });
+    }
+  }, [aba, d]);
   const abrirAba = (nova: AbaDeMeusDados) => {
     if (nova === aba) return;
     window.history.pushState(window.history.state, "", enderecoDaAba(nova));
@@ -242,83 +257,95 @@ export function MeusDadosPortal() {
       ) : !d || !carga.dados ? (
         <Carregando />
       ) : (
-        <div className="portal-grade meus-dados__grade">
-          <div className="meus-dados__principal">
-            <Pedidos dados={d} onMudou={carga.recarregar} />
-            <div
-              className="portal-abas meus-dados__abas"
-              role="tablist"
-              aria-label="Seções dos seus dados"
-            >
-              {ABAS_DE_MEUS_DADOS.map((a) => {
-                const n = contagem[a];
-                return (
-                  <button
-                    key={a}
-                    type="button"
-                    role="tab"
-                    id={`meus-dados-aba-${a}`}
-                    aria-selected={aba === a}
-                    aria-controls={`meus-dados-painel-${a}`}
-                    className="evolli-aba"
-                    onClick={() => abrirAba(a)}
-                  >
-                    {ROTULO_DA_ABA[a]}
-                    {n !== undefined && n > 0 ? (
-                      <span className="meus-dados__contador">{n}</span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-            <div
-              role="tabpanel"
-              id={`meus-dados-painel-${aba}`}
-              aria-labelledby={`meus-dados-aba-${aba}`}
-            >
-              {aba === "pessoais" ? (
-                <DadosPessoais dados={d} />
-              ) : aba === "salarios" ? (
-                <Salarios dados={d} />
-              ) : aba === "dependentes" ? (
-                <AbaDependentes
-                  dados={d}
-                  pedidos={carga.dados.pedidos}
-                  onMudou={carga.recarregar}
-                />
-              ) : aba === "bancarios" ? (
-                <AbaDadosBancarios
-                  dados={d}
-                  pedidos={carga.dados.pedidos}
-                  onMudou={carga.recarregar}
-                />
-              ) : aba === "formacao" ? (
-                <AbaDadosAcademicos
-                  dados={d}
-                  pedidos={carga.dados.pedidos}
-                  onMudou={carga.recarregar}
-                  formAberto={inicio.aba === "formacao" && inicio.abrirFormacao}
-                />
-              ) : (
-                <DocumentosPortal onMudou={carga.recarregar} />
-              )}
-            </div>
+        <div className="meus-dados__corpo">
+          <Pedidos dados={d} onMudou={carga.recarregar} />
+          {/* As abas ocupam a largura toda, acima do conteúdo. */}
+          <div
+            ref={abasRef}
+            className="portal-abas meus-dados__abas"
+            role="tablist"
+            aria-label="Seções dos seus dados"
+          >
+            {ABAS_DE_MEUS_DADOS.map((a) => {
+              const n = contagem[a];
+              return (
+                <button
+                  key={a}
+                  type="button"
+                  role="tab"
+                  id={`meus-dados-aba-${a}`}
+                  aria-selected={aba === a}
+                  aria-controls={`meus-dados-painel-${a}`}
+                  className="evolli-aba"
+                  onClick={() => abrirAba(a)}
+                >
+                  {ROTULO_DA_ABA[a]}
+                  {n !== undefined && n > 0 ? (
+                    <span className="meus-dados__contador">{n}</span>
+                  ) : null}
+                </button>
+              );
+            })}
           </div>
-          <aside className="portal-grade__lateral" aria-label="Seu cadastro">
-            <SeuCadastro
-              dados={d}
-              documentos={carga.dados.documentos}
-              temFoto={foto.url !== null}
-              onAbrirDocumentos={() => abrirAba("documentos")}
-            />
-            <Cartao titulo="Algo errado?" rotuloId="meus-dados-algo-errado">
-              <p className="meus-dados__nota meus-dados__nota--final">
-                <IconeInformacao tamanho={16} /> Contrato, salário e benefícios
-                são mantidos pelo RH. Se algo não estiver certo, fale com o RH
-                da sua empresa.
-              </p>
-            </Cartao>
-          </aside>
+          <div
+            role="tabpanel"
+            id={`meus-dados-painel-${aba}`}
+            aria-labelledby={`meus-dados-aba-${aba}`}
+          >
+            {aba === "pessoais" ? (
+              // Só em Dados pessoais: "Seu cadastro" e "Algo errado?" ao
+              // lado; nas outras abas o conteúdo ocupa a largura toda.
+              <div className="portal-grade meus-dados__grade">
+                <div className="meus-dados__principal">
+                  <DadosPessoais dados={d} />
+                </div>
+                <aside
+                  className="portal-grade__lateral"
+                  aria-label="Seu cadastro"
+                >
+                  <SeuCadastro
+                    dados={d}
+                    documentos={carga.dados.documentos}
+                    temFoto={foto.url !== null}
+                    onAbrirDocumentos={() => abrirAba("documentos")}
+                  />
+                  <Cartao
+                    titulo="Algo errado?"
+                    rotuloId="meus-dados-algo-errado"
+                  >
+                    <p className="meus-dados__nota meus-dados__nota--final">
+                      <IconeInformacao tamanho={16} /> Contrato, salário e
+                      benefícios são mantidos pelo RH. Se algo não estiver
+                      certo, fale com o RH da sua empresa.
+                    </p>
+                  </Cartao>
+                </aside>
+              </div>
+            ) : aba === "salarios" ? (
+              <Salarios dados={d} />
+            ) : aba === "dependentes" ? (
+              <AbaDependentes
+                dados={d}
+                pedidos={carga.dados.pedidos}
+                onMudou={carga.recarregar}
+              />
+            ) : aba === "bancarios" ? (
+              <AbaDadosBancarios
+                dados={d}
+                pedidos={carga.dados.pedidos}
+                onMudou={carga.recarregar}
+              />
+            ) : aba === "formacao" ? (
+              <AbaDadosAcademicos
+                dados={d}
+                pedidos={carga.dados.pedidos}
+                onMudou={carga.recarregar}
+                formAberto={inicio.aba === "formacao" && inicio.abrirFormacao}
+              />
+            ) : (
+              <DocumentosPortal onMudou={carga.recarregar} />
+            )}
+          </div>
         </div>
       )}
     </>
@@ -397,8 +424,8 @@ function SeuCadastro({
     <Cartao titulo="Seu cadastro" rotuloId="meus-dados-seu-cadastro">
       <p className="meus-dados__progresso-texto">
         <span>
-          {feitos} de {itens.length} itens{" "}
-          {feitos === 1 ? "completo" : "completos"}
+          {/* "completos" concorda com "itens". */}
+          {feitos} de {itens.length} itens completos
         </span>
         <strong className="meus-dados__percentual">{percentual}%</strong>
       </p>
@@ -591,7 +618,11 @@ function DadosPessoais({ dados }: { readonly dados: DadosDoPortal }) {
   const c = dados.contrato;
   return (
     <>
-      <Cartao titulo="Dados pessoais" rotuloId="meus-dados-pessoais">
+      <Cartao
+        titulo="Dados pessoais"
+        subtitulo="Como você aparece no cadastro da empresa."
+        rotuloId="meus-dados-pessoais"
+      >
         <dl className="portal-pares">
           <Par rotulo="Nome completo" valor={texto(dados.nomeCompleto)} />
           <Par
@@ -617,7 +648,11 @@ function DadosPessoais({ dados }: { readonly dados: DadosDoPortal }) {
           />
         </dl>
       </Cartao>
-      <Cartao titulo="Endereço" rotuloId="meus-dados-endereco">
+      <Cartao
+        titulo="Endereço"
+        subtitulo="Onde você mora hoje."
+        rotuloId="meus-dados-endereco"
+      >
         <dl className="portal-pares">
           <Par rotulo="CEP" valor={formatarCep(e?.cep)} />
           <Par
@@ -638,7 +673,11 @@ function DadosPessoais({ dados }: { readonly dados: DadosDoPortal }) {
           />
         </dl>
       </Cartao>
-      <Cartao titulo="Contato de emergência" rotuloId="meus-dados-emergencia">
+      <Cartao
+        titulo="Contato de emergência"
+        subtitulo="Quem a empresa chama se algo acontecer com você."
+        rotuloId="meus-dados-emergencia"
+      >
         <dl className="portal-pares">
           <Par rotulo="Nome" valor={texto(dados.emergencia.nome)} />
           <Par
@@ -649,6 +688,7 @@ function DadosPessoais({ dados }: { readonly dados: DadosDoPortal }) {
       </Cartao>
       <Cartao
         titulo="Dados contratuais"
+        subtitulo="Seu vínculo com a empresa, mantido pelo RH."
         rotuloId="meus-dados-contrato"
         acao={<StatusBadge variant="info">Gerenciado pelo RH</StatusBadge>}
       >

@@ -211,142 +211,166 @@ export function CalendarioPortal() {
         tela="calendario"
         subtitulo="Feriados, aniversários do time e as suas férias e ausências."
       />
-      <Cartao titulo="Próximos" rotuloId="portal-calendario-proximos">
-        {!dados ? null : proximos.length === 0 ? (
-          <p className="portal-calendario__vazio">
-            Nada marcado nos próximos meses.
-          </p>
-        ) : (
-          <ul className="portal-lista">
-            {proximos.map((e) => (
-              <li
-                key={`${e.dia}-${e.tipo}-${e.titulo}`}
-                className="portal-lista__item"
-              >
-                <IconeDoEvento tipo={e.tipo} />
-                <span className="portal-lista__texto">
-                  <p className="portal-lista__titulo">{e.titulo}</p>
-                  <p className="portal-lista__sub">
-                    {ROTULO_DO_EVENTO[e.tipo]} · {diaPorExtensoComSemana(e.dia)}
-                  </p>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Cartao>
+      <div className="portal-calendario__corpo">
+        {/* Próximos: o título fica fora do cartão, que é estreito. */}
+        <section
+          className="portal-calendario__proximos"
+          aria-labelledby="portal-calendario-proximos"
+        >
+          <h2
+            className="portal-calendario__proximos-titulo"
+            id="portal-calendario-proximos"
+          >
+            Próximos
+          </h2>
+          <Cartao>
+            {!dados ? null : proximos.length === 0 ? (
+              <p className="portal-calendario__vazio">
+                Nada marcado nos próximos meses.
+              </p>
+            ) : (
+              <ul className="portal-lista">
+                {proximos.map((e) => (
+                  <li
+                    key={`${e.dia}-${e.tipo}-${e.titulo}`}
+                    className="portal-lista__item portal-calendario__proximo"
+                  >
+                    <span
+                      className={`portal-calendario__ponto portal-calendario__ponto--${e.tipo}`}
+                      aria-hidden="true"
+                    />
+                    <span className="portal-lista__texto">
+                      <p className="portal-lista__titulo">{e.titulo}</p>
+                      <p className="portal-lista__sub">
+                        {ROTULO_DO_EVENTO[e.tipo]} ·{" "}
+                        {diaPorExtensoComSemana(e.dia)}
+                      </p>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Cartao>
+        </section>
 
-      {celular ? (
-        <Cartao className="portal-calendario__quadro">
-          <FaixaDaSemana
-            semana={semana}
-            hoje={hoje}
-            eventos={eventos}
-            onMover={moverSemana}
-          />
-          {estado === "falha" && !atual ? (
-            <FalhaAoCarregar onTentar={recarregar} />
-          ) : !atual ? (
-            <Carregando />
-          ) : (
-            <ListaDoMes
-              dias={Array.from({ length: 7 }, (_, i) =>
-                somarDiasAoDia(semana, i),
-              ).filter((d) => (eventos.get(d) ?? []).length > 0)}
+        {celular ? (
+          <Cartao className="portal-calendario__quadro">
+            <FaixaDaSemana
+              semana={semana}
+              hoje={hoje}
               eventos={eventos}
-              titulo="Nesta semana"
+              onMover={moverSemana}
             />
-          )}
-        </Cartao>
-      ) : (
-        <Cartao className="portal-calendario__quadro">
-          <div className="portal-calendario__barra">
-            <h2
-              className="portal-cartao__titulo"
-              id="portal-calendario-mes"
-              aria-live="polite"
-            >
-              {nomeDoMes}
-            </h2>
-            <div className="portal-calendario__navegacao">
-              <button
-                type="button"
-                className="portal-calendario__seta"
-                aria-label="Mês anterior"
-                onClick={() => setMes((m) => somarMes(m, -1))}
+            {estado === "falha" && !atual ? (
+              <FalhaAoCarregar onTentar={recarregar} />
+            ) : !atual ? (
+              <Carregando />
+            ) : (
+              <ListaDoMes
+                dias={Array.from({ length: 7 }, (_, i) =>
+                  somarDiasAoDia(semana, i),
+                ).filter((d) => (eventos.get(d) ?? []).length > 0)}
+                eventos={eventos}
+                titulo="Nesta semana"
+              />
+            )}
+          </Cartao>
+        ) : (
+          <Cartao className="portal-calendario__quadro">
+            <div className="portal-calendario__barra">
+              <h2
+                className="portal-cartao__titulo"
+                id="portal-calendario-mes"
+                aria-live="polite"
               >
-                <IconeVoltar tamanho={18} />
-              </button>
-              <Button
-                type="button"
-                variant="secondary"
-                disabled={mes === mesDeHoje}
-                onClick={() => setMes(mesDeHoje)}
-              >
-                Hoje
-              </Button>
-              <button
-                type="button"
-                className="portal-calendario__seta"
-                aria-label="Próximo mês"
-                onClick={() => setMes((m) => somarMes(m, 1))}
-              >
-                <IconeAvancar tamanho={18} />
-              </button>
+                {nomeDoMes}
+              </h2>
+              <div className="portal-calendario__acoes">
+                <div
+                  className="portal-calendario__navegacao"
+                  role="group"
+                  aria-label="Navegar entre meses"
+                >
+                  <button
+                    type="button"
+                    className="portal-calendario__seta"
+                    aria-label="Mês anterior"
+                    onClick={() => setMes((m) => somarMes(m, -1))}
+                  >
+                    <IconeVoltar tamanho={18} />
+                  </button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={mes === mesDeHoje}
+                    onClick={() => setMes(mesDeHoje)}
+                  >
+                    Hoje
+                  </Button>
+                  <button
+                    type="button"
+                    className="portal-calendario__seta"
+                    aria-label="Próximo mês"
+                    onClick={() => setMes((m) => somarMes(m, 1))}
+                  >
+                    <IconeAvancar tamanho={18} />
+                  </button>
+                </div>
+                <div
+                  className="portal-segmentado portal-calendario__vistas"
+                  role="group"
+                  aria-label="Forma de ver"
+                >
+                  <button
+                    type="button"
+                    className="portal-segmentado__opcao"
+                    aria-pressed={vista === "mes"}
+                    onClick={() => setVista("mes")}
+                  >
+                    Mês
+                  </button>
+                  <button
+                    type="button"
+                    className="portal-segmentado__opcao"
+                    aria-pressed={vista === "lista"}
+                    onClick={() => setVista("lista")}
+                  >
+                    Lista
+                  </button>
+                </div>
+              </div>
             </div>
-            <div
-              className="portal-pilulas portal-calendario__vistas"
-              role="group"
-              aria-label="Forma de ver"
-            >
-              <button
-                type="button"
-                className="portal-pilula"
-                aria-pressed={vista === "mes"}
-                onClick={() => setVista("mes")}
-              >
-                Mês
-              </button>
-              <button
-                type="button"
-                className="portal-pilula"
-                aria-pressed={vista === "lista"}
-                onClick={() => setVista("lista")}
-              >
-                Lista
-              </button>
-            </div>
-          </div>
-          <ul className="portal-calendario__legenda" aria-label="Legenda">
-            {(["feriado", "aniversario", "ausencia"] as const).map((t) => (
-              <li key={t}>
-                <span
-                  className={`portal-calendario__ponto portal-calendario__ponto--${t}`}
-                  aria-hidden="true"
-                />
-                {t === "feriado"
-                  ? "Feriados"
-                  : t === "aniversario"
-                    ? "Aniversários"
-                    : ROTULO_DO_EVENTO.ausencia}
-              </li>
-            ))}
-          </ul>
-          {estado === "falha" && !atual ? (
-            <FalhaAoCarregar onTentar={recarregar} />
-          ) : !atual ? (
-            <Carregando />
-          ) : vista === "mes" ? (
-            <GradeDoMes mes={mes} hoje={hoje} eventos={eventos} />
-          ) : (
-            <ListaDoMes
-              dias={diasComEvento}
-              eventos={eventos}
-              titulo={mes === mesDeHoje ? "A partir de hoje" : nomeDoMes}
-            />
-          )}
-        </Cartao>
-      )}
+            <ul className="portal-calendario__legenda" aria-label="Legenda">
+              {(["feriado", "aniversario", "ausencia"] as const).map((t) => (
+                <li key={t}>
+                  <span
+                    className={`portal-calendario__ponto portal-calendario__ponto--${t}`}
+                    aria-hidden="true"
+                  />
+                  {t === "feriado"
+                    ? "Feriados"
+                    : t === "aniversario"
+                      ? "Aniversários"
+                      : ROTULO_DO_EVENTO.ausencia}
+                </li>
+              ))}
+            </ul>
+            {estado === "falha" && !atual ? (
+              <FalhaAoCarregar onTentar={recarregar} />
+            ) : !atual ? (
+              <Carregando />
+            ) : vista === "mes" ? (
+              <GradeDoMes mes={mes} hoje={hoje} eventos={eventos} />
+            ) : (
+              <ListaDoMes
+                dias={diasComEvento}
+                eventos={eventos}
+                titulo={mes === mesDeHoje ? "A partir de hoje" : nomeDoMes}
+              />
+            )}
+          </Cartao>
+        )}
+      </div>
     </div>
   );
 }
@@ -469,7 +493,8 @@ function GradeDoMes({
         {dias.map((d) => {
           const doDia = eventos.get(d) ?? [];
           const ehHoje = d === hoje;
-          const feriado = doDia.some((e) => e.tipo === "feriado");
+          const feriado = doDia.find((e) => e.tipo === "feriado");
+          const marcas = doDia.filter((e) => e.tipo !== "feriado");
           return (
             <li
               key={d}
@@ -487,17 +512,26 @@ function GradeDoMes({
                 .join(" ")}
             >
               <span
-                className={
-                  ehHoje
-                    ? "portal-calendario__numero portal-calendario__numero--hoje"
-                    : "portal-calendario__numero"
-                }
+                className="portal-calendario__celula-topo"
                 aria-hidden="true"
               >
-                {numeroDoDia(d)}
+                <span
+                  className={
+                    ehHoje
+                      ? "portal-calendario__numero portal-calendario__numero--hoje"
+                      : "portal-calendario__numero"
+                  }
+                >
+                  {numeroDoDia(d)}
+                </span>
+                {feriado ? (
+                  <span className="portal-calendario__feriado-nome">
+                    {feriado.titulo}
+                  </span>
+                ) : null}
               </span>
               <ul className="portal-calendario__marcas" aria-hidden="true">
-                {doDia.slice(0, 3).map((e, i) => (
+                {marcas.slice(0, 3).map((e, i) => (
                   <li
                     key={i}
                     className={`portal-calendario__marca portal-calendario__marca--${e.tipo}`}
@@ -510,9 +544,9 @@ function GradeDoMes({
                     </span>
                   </li>
                 ))}
-                {doDia.length > 3 ? (
+                {marcas.length > 3 ? (
                   <li className="portal-calendario__marca">
-                    +{doDia.length - 3}
+                    +{marcas.length - 3}
                   </li>
                 ) : null}
               </ul>

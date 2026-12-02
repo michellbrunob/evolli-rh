@@ -333,3 +333,39 @@ describe("T224 — Férias a 375 px", () => {
     expect(css).toMatch(/\.ferias-portal__filtros \{[^}]*flex-wrap: nowrap;/);
   });
 });
+
+describe("T224 — Férias no computador", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    obterFerias.mockResolvedValue(FERIAS);
+  });
+
+  it("Saldo largo e Planeje no topo; Seus pedidos embaixo, filtros ao lado do título e data em coluna", async () => {
+    render(comPortal(<FeriasPortal />, contextoFalso({ celular: false })));
+    const saldo = await screen.findByRole("region", {
+      name: "Saldo de férias",
+    });
+    const planeje = screen.getByRole("region", {
+      name: "Planeje com antecedência",
+    });
+    const pedidos = screen.getByRole("region", { name: "Seus pedidos" });
+    // Topo: saldo e planeje lado a lado, antes dos pedidos.
+    const topo = saldo.closest(".ferias-portal__topo");
+    expect(topo).not.toBeNull();
+    expect(topo).toContainElement(planeje);
+    expect(topo).not.toContainElement(pedidos);
+    expect(
+      planeje.compareDocumentPosition(pedidos) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // Filtros no cabeçalho do cartão, à direita do título.
+    const filtros = within(pedidos).getByRole("group", {
+      name: "Filtrar pedidos",
+    });
+    expect(filtros.closest(".portal-cartao__acao")).not.toBeNull();
+    // A data numa coluna própria.
+    const datas = pedidos.querySelectorAll(".ferias-portal__data");
+    expect(datas).toHaveLength(2);
+    expect(datas[1]).toHaveTextContent("01/07/2025 a 15/07/2025");
+  });
+});

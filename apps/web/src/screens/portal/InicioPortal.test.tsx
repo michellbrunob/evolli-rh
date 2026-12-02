@@ -73,6 +73,18 @@ describe("T224 — Início do Portal", () => {
       screen.getByRole("button", { name: "Responder: 2 pesquisas abertas" }),
     );
     expect(navegar).toHaveBeenCalledWith("pesquisas");
+    // "Responder" é um botão neutro (não o de ação colorido).
+    expect(
+      screen.getByRole("button", { name: "Responder: 2 pesquisas abertas" }),
+    ).toHaveClass("portal-botao-neutro");
+    // "Ver calendário" à direita do título "Próximos eventos", na mesma linha.
+    const eventos = screen.getByRole("region", { name: "Próximos eventos" });
+    expect(eventos).toHaveClass("portal-cartao--acao-na-linha");
+    expect(
+      within(eventos)
+        .getByRole("button", { name: "Ver calendário" })
+        .closest(".portal-cartao__acao"),
+    ).not.toBeNull();
     fireEvent.click(
       screen.getByRole("button", { name: /Acompanhar: 1 pedido/ }),
     );

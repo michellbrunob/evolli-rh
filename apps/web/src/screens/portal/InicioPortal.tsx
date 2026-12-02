@@ -126,6 +126,7 @@ export function InicioPortal() {
             <Cartao
               titulo="Próximos eventos"
               rotuloId="portal-inicio-eventos"
+              className="portal-cartao--acao-na-linha"
               acao={
                 <Button
                   type="button"
@@ -295,6 +296,7 @@ function ParaVoce({
                   <Button
                     type="button"
                     variant="secondary"
+                    className="portal-botao-neutro"
                     onClick={() => onIr(p.tela)}
                     aria-label={`${p.acao}: ${p.titulo}`}
                   >

@@ -227,12 +227,44 @@ describe("MeusDadosPortal", () => {
     ).toBeInTheDocument();
   });
 
+  it("abas: na ordem certa, acima do conteúdo; Seu cadastro só em Dados pessoais", async () => {
+    abrir("#/portal/dados?aba=pessoais");
+    const lista = await screen.findByRole("tablist", {
+      name: "Seções dos seus dados",
+    });
+    expect(
+      within(lista)
+        .getAllByRole("tab")
+        .map((t) => t.textContent?.replace(/\d+$/, "")),
+    ).toEqual([
+      "Dados pessoais",
+      "Salários",
+      "Dependentes",
+      "Dados bancários",
+      "Documentos",
+      "Dados acadêmicos",
+    ]);
+    // A barra de abas não fica dentro da coluna com "Seu cadastro".
+    expect(lista.closest(".portal-grade")).toBeNull();
+    expect(screen.getByText("Seu cadastro")).toBeInTheDocument();
+    expect(screen.getByText("Algo errado?")).toBeInTheDocument();
+    // Subtítulos curtos nas seções de Dados pessoais.
+    expect(
+      screen.getByText("Como você aparece no cadastro da empresa."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Onde você mora hoje.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Dados bancários" }));
+    expect(screen.queryByText("Seu cadastro")).not.toBeInTheDocument();
+    expect(screen.queryByText("Algo errado?")).not.toBeInTheDocument();
+  });
+
   it("Seu cadastro: 1 de 5 itens, 20%, pendentes levam à seção certa", async () => {
     const contexto = abrir();
     const cartao = (await screen.findByText("Seu cadastro")).closest(
       "section",
     )!;
-    expect(cartao).toHaveTextContent("1 de 5 itens completo");
+    // "completos" concorda com "itens".
+    expect(cartao).toHaveTextContent("1 de 5 itens completos");
     expect(cartao).toHaveTextContent("20%");
     expect(within(cartao).getByRole("progressbar")).toHaveAttribute(
       "aria-valuenow",
@@ -254,7 +286,8 @@ describe("MeusDadosPortal", () => {
       "aria-selected",
       "true",
     );
-    expect(screen.getByText("Algo errado?")).toBeInTheDocument();
+    // Fora de Dados pessoais, o conteúdo ocupa a largura toda.
+    expect(screen.queryByText("Algo errado?")).not.toBeInTheDocument();
   });
 
   it("itens do cadastro contam foto e comprovante", () => {

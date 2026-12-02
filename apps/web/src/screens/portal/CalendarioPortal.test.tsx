@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -111,7 +112,7 @@ describe("T224 — Calendário do Portal", () => {
     expectSemIsoVisivel(document.body);
   });
 
-  it("Próximos: até 4 itens do servidor, atravessando o mês, com ícone em quadro", async () => {
+  it("Próximos: título fora do cartão, cartão estreito com pontos coloridos", async () => {
     montar();
     const proximos = await screen.findByRole("region", { name: "Próximos" });
     expect(
@@ -120,8 +121,65 @@ describe("T224 — Calendário do Portal", () => {
     expect(
       within(proximos).getByText("Aniversário · Bruno Sintético"),
     ).toBeInTheDocument();
-    expect(proximos.querySelectorAll(".portal-calendario__icone").length).toBe(
-      2,
+    // O título fica fora do cartão.
+    const titulo = within(proximos).getByRole("heading", { name: "Próximos" });
+    expect(titulo.closest(".portal-cartao")).toBeNull();
+    // Pontos coloridos por tipo (não o ícone em quadro).
+    expect(proximos.querySelectorAll(".portal-calendario__icone")).toHaveLength(
+      0,
+    );
+    expect(
+      proximos.querySelectorAll(".portal-calendario__ponto--feriado"),
+    ).toHaveLength(1);
+    expect(
+      proximos.querySelectorAll(".portal-calendario__ponto--aniversario"),
+    ).toHaveLength(1);
+  });
+
+  it("Anterior, Hoje e Próximo à direita, com Mês/Lista num controle segmentado", async () => {
+    montar();
+    await screen.findAllByText("Feriado sintético");
+    const acoes = document.querySelector(".portal-calendario__acoes")!;
+    expect(acoes).not.toBeNull();
+    for (const nome of ["Mês anterior", "Hoje", "Próximo mês"]) {
+      expect(
+        within(acoes as HTMLElement).getByRole("button", { name: nome }),
+      ).toBeInTheDocument();
+    }
+    const vistas = within(acoes as HTMLElement).getByRole("group", {
+      name: "Forma de ver",
+    });
+    expect(vistas).toHaveClass("portal-segmentado");
+    expect(within(vistas).getByRole("button", { name: "Mês" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("feriado: o nome ao lado do número e a célula hachurada", async () => {
+    montar();
+    await screen.findAllByText("Feriado sintético");
+    const celula = document.querySelector(
+      ".portal-calendario__celula--feriado",
+    )!;
+    expect(celula).not.toBeNull();
+    const topo = celula.querySelector(".portal-calendario__celula-topo")!;
+    expect(topo.querySelector(".portal-calendario__numero")).toHaveTextContent(
+      "28",
+    );
+    expect(
+      topo.querySelector(".portal-calendario__feriado-nome"),
+    ).toHaveTextContent("Feriado sintético");
+    // O feriado não se repete na lista de marcas do dia.
+    expect(
+      celula.querySelectorAll(".portal-calendario__marca--feriado"),
+    ).toHaveLength(0);
+    const css = readFileSync(
+      "src/screens/portal/CalendarioPortal.css",
+      "utf8",
+    ).replace(/\r\n/g, "\n");
+    expect(css).toMatch(
+      /\.portal-calendario__celula--feriado \{[^}]*repeating-linear-gradient/,
     );
   });
 

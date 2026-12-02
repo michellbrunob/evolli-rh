@@ -125,39 +125,43 @@ function Escala() {
     () => obterEscala(inicio, fim),
     inicio,
   );
+  // Sem nada publicado a partir de hoje, não há período para navegar.
+  const vazia = dados !== null && dados.dias.length === 0 && inicio === hoje;
   return (
     <>
-      <div className="portal-escala__barra">
-        <p className="portal-escala__periodo" aria-live="polite">
-          {intervaloCurtoDeDias(inicio, fim)}
-        </p>
-        <div className="portal-escala__navegacao">
-          <button
-            type="button"
-            className="portal-escala__seta"
-            aria-label="Quatro semanas antes"
-            onClick={() => setInicio((d) => somarDiasCivis(d, -SEMANAS * 7))}
-          >
-            <IconeVoltar tamanho={18} />
-          </button>
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={inicio === hoje}
-            onClick={() => setInicio(hoje)}
-          >
-            Hoje
-          </Button>
-          <button
-            type="button"
-            className="portal-escala__seta"
-            aria-label="Quatro semanas depois"
-            onClick={() => setInicio((d) => somarDiasCivis(d, SEMANAS * 7))}
-          >
-            <IconeAvancar tamanho={18} />
-          </button>
+      {vazia ? null : (
+        <div className="portal-escala__barra">
+          <p className="portal-escala__periodo" aria-live="polite">
+            {intervaloCurtoDeDias(inicio, fim)}
+          </p>
+          <div className="portal-escala__navegacao">
+            <button
+              type="button"
+              className="portal-escala__seta"
+              aria-label="Quatro semanas antes"
+              onClick={() => setInicio((d) => somarDiasCivis(d, -SEMANAS * 7))}
+            >
+              <IconeVoltar tamanho={18} />
+            </button>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={inicio === hoje}
+              onClick={() => setInicio(hoje)}
+            >
+              Hoje
+            </Button>
+            <button
+              type="button"
+              className="portal-escala__seta"
+              aria-label="Quatro semanas depois"
+              onClick={() => setInicio((d) => somarDiasCivis(d, SEMANAS * 7))}
+            >
+              <IconeAvancar tamanho={18} />
+            </button>
+          </div>
         </div>
-      </div>
+      )}
       {estado === "falha" && !dados ? (
         <FalhaAoCarregar onTentar={recarregar} />
       ) : !dados ? (

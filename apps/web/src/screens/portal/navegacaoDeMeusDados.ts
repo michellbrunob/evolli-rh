@@ -9,16 +9,16 @@ export type AbaDeMeusDados =
   | "salarios"
   | "dependentes"
   | "bancarios"
-  | "formacao"
-  | "documentos";
+  | "documentos"
+  | "formacao";
 
 export const ABAS_DE_MEUS_DADOS: readonly AbaDeMeusDados[] = [
   "pessoais",
   "salarios",
   "dependentes",
   "bancarios",
-  "formacao",
   "documentos",
+  "formacao",
 ];
 
 export type SecaoDaEdicao =

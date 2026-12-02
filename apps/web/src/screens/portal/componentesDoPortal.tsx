@@ -82,12 +82,15 @@ export function FalhaAoCarregar({
 
 export function Cartao({
   titulo,
+  subtitulo,
   acao,
   children,
   className,
   rotuloId,
 }: {
   readonly titulo?: ReactNode;
+  /** Uma linha curta sob o título (o que a seção mostra). */
+  readonly subtitulo?: ReactNode;
   readonly acao?: ReactNode;
   readonly children: ReactNode;
   readonly className?: string;
@@ -102,9 +105,18 @@ export function Cartao({
       {titulo || acao ? (
         <div className="portal-cartao__topo">
           {titulo ? (
-            <h2 className="portal-cartao__titulo" id={rotuloId}>
-              {titulo}
-            </h2>
+            subtitulo ? (
+              <div className="portal-cartao__cabeca">
+                <h2 className="portal-cartao__titulo" id={rotuloId}>
+                  {titulo}
+                </h2>
+                <p className="portal-cartao__subtitulo">{subtitulo}</p>
+              </div>
+            ) : (
+              <h2 className="portal-cartao__titulo" id={rotuloId}>
+                {titulo}
+              </h2>
+            )
           ) : null}
           {acao ? <div className="portal-cartao__acao">{acao}</div> : null}
         </div>

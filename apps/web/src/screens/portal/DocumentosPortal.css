@@ -1,37 +1,5 @@
 /* T224 — Documentos do Portal. Só tokens. */
 
-.portal-documentos__item {
-  flex-wrap: wrap;
-}
-
-.portal-documentos__acoes {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-  margin-left: auto;
-}
-
-.portal-documentos__baixar {
-  border: 0;
-  background: none;
-  font: inherit;
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-height: var(--touch-target);
-  padding: 0 var(--space-sm);
-  border-radius: var(--radius-botao);
-  color: var(--color-action);
-  font-weight: var(--weight-medium);
-  text-decoration: none;
-}
-
-.portal-documentos__baixar:hover {
-  background: var(--estado-hover-superficie);
-}
-
 .portal-documentos__form {
   display: grid;
   gap: var(--space-md);
@@ -55,7 +23,7 @@
 
 .portal-documentos__campo input[type="text"] {
   padding: 0 var(--space-sm);
-  border: var(--borda-controle);
+  border: var(--borda-espessura) solid var(--borda-controle);
   border-radius: var(--radius-sm);
 }
 
@@ -84,16 +52,6 @@
   color: var(--color-action);
   font-size: var(--text-caption);
   font-weight: var(--weight-strong);
-}
-
-.portal-documentos__arquivo {
-  overflow-wrap: anywhere;
-}
-
-.portal-documentos__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs) var(--space-md);
 }
 
 .portal-documentos__quem {
@@ -156,7 +114,7 @@
   color: var(--color-ink-muted);
 }
 
-/* T224 — aba de Meus dados: texto e "Anexar documento" na mesma linha. */
+/* T224 — aba de Meus dados: filtros à esquerda, "Anexar documento" à direita. */
 .portal-documentos__barra {
   display: flex;
   flex-wrap: wrap;
@@ -166,31 +124,183 @@
   margin-bottom: var(--space-md);
 }
 
-.portal-documentos__intro {
-  margin: 0;
-  color: var(--color-ink-muted);
-  font-size: var(--text-body);
+.portal-documentos__filtros {
+  margin-bottom: 0;
 }
 
-/* Cabeçalho da lista, como o de uma tabela (some no celular). */
-.portal-documentos__colunas {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  padding: 0 0 var(--space-xs);
+.portal-documentos__total {
+  margin: 0 0 var(--space-xs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+/* Tabela: Documento, Enviado por, Data e ações em ícones. */
+.portal-documentos__tabela {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.portal-documentos__tabela th {
+  padding: var(--space-xs) var(--space-sm);
   border-bottom: var(--divisor);
   color: var(--color-ink-muted);
   font-size: var(--text-caption);
   font-weight: var(--weight-medium);
+  text-align: left;
 }
 
-@media (max-width: 767px) {
-  .portal-documentos__colunas {
-    display: none;
-  }
+.portal-documentos__tabela th:first-child,
+.portal-documentos__tabela td:first-child {
+  width: 50%;
+  padding-left: 0;
+}
 
+.portal-documentos__tabela td {
+  padding: var(--space-sm);
+  border-bottom: var(--divisor);
+  vertical-align: middle;
+}
+
+.portal-documentos__tabela tr:last-child td {
+  border-bottom: 0;
+}
+
+.portal-documentos__tabela .portal-documentos__col-acoes,
+.portal-documentos__acoes {
+  width: calc(3 * var(--botao-icone) + var(--space-sm));
+  padding-right: 0;
+  text-align: right;
+}
+
+.portal-documentos__doc {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.portal-documentos__texto {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+/* Nome longo: reticências na célula, sem empurrar as ações. */
+.portal-documentos__tipo,
+.portal-documentos__arquivo {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-documentos__tipo {
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+}
+
+.portal-documentos__arquivo,
+.portal-documentos__motivo,
+.portal-documentos__data {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-documentos__rotulo-celular {
+  display: none;
+}
+
+.portal-documentos__acoes {
+  white-space: nowrap;
+}
+
+.portal-documentos__icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: none;
+  color: var(--color-action);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.portal-documentos__icone:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.portal-documentos__cadeado {
+  vertical-align: middle;
+}
+
+/* Celular: cada documento vira um cartão; os filtros quebram a linha. */
+@media (max-width: 767px) {
   .portal-documentos__barra .evolli-button {
     width: 100%;
     justify-content: center;
+  }
+
+  .portal-documentos__tabela,
+  .portal-documentos__tabela tbody,
+  .portal-documentos__tabela tr,
+  .portal-documentos__tabela td {
+    display: block;
+    width: 100%;
+  }
+
+  .portal-documentos__tabela thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .portal-documentos__tabela tr {
+    position: relative;
+    padding: var(--space-sm) 0;
+    border-bottom: var(--divisor);
+  }
+
+  .portal-documentos__tabela tr:last-child {
+    border-bottom: 0;
+  }
+
+  .portal-documentos__tabela td,
+  .portal-documentos__tabela td:first-child {
+    width: 100%;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .portal-documentos__tabela td:first-child {
+    padding-right: calc(2 * var(--botao-icone));
+  }
+
+  .portal-documentos__tabela td.portal-documentos__por,
+  .portal-documentos__tabela td.portal-documentos__data {
+    display: inline-block;
+    width: auto;
+    margin-top: var(--space-xs);
+    margin-right: var(--space-sm);
+    font-size: var(--text-caption);
+  }
+
+  .portal-documentos__rotulo-celular {
+    display: inline;
+    color: var(--color-ink-muted);
+  }
+
+  .portal-documentos__tabela .portal-documentos__acoes {
+    position: absolute;
+    top: var(--space-xs);
+    right: 0;
+    width: auto;
   }
 }

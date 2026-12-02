@@ -30,7 +30,7 @@
   justify-content: center;
   width: var(--botao-icone);
   height: var(--botao-icone);
-  border: var(--borda-controle);
+  border: var(--borda-espessura) solid var(--borda-controle);
   border-radius: var(--radius-botao);
   background: var(--surface-canvas);
   color: var(--color-ink);
@@ -105,10 +105,6 @@
 
 .portal-calendario__celula--fora {
   background: var(--surface-neutral);
-}
-
-.portal-calendario__celula--feriado {
-  background: var(--status-success-surface);
 }
 
 .portal-calendario__numero {
@@ -276,4 +272,93 @@
   height: 5px;
   border-radius: 50%;
   background: currentColor;
+}
+
+/* T224 — conferência visual: o mês à esquerda e "Próximos" estreito à
+   direita (no celular, "Próximos" vem antes). */
+.portal-calendario__corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 18rem);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.portal-calendario__corpo > .portal-calendario__quadro {
+  grid-column: 1;
+  grid-row: 1;
+  margin-top: 0;
+}
+
+.portal-calendario__proximos {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+}
+
+.portal-calendario__proximos-titulo {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.portal-calendario__proximo {
+  align-items: baseline;
+}
+
+.portal-calendario__proximo .portal-calendario__ponto {
+  align-self: center;
+}
+
+/* Anterior, Hoje e Próximo à direita do título, com Mês/Lista ao lado. */
+.portal-calendario__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+
+/* Feriado: o nome ao lado do número e a célula hachurada. */
+.portal-calendario__celula-topo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.portal-calendario__feriado-nome {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--status-success-ink);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-calendario__celula--feriado {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--status-success-surface) 0 var(--space-xs),
+    color-mix(in srgb, var(--status-success-ink) 16%, var(--surface-canvas))
+      var(--space-xs) calc(2 * var(--space-xs))
+  );
+}
+
+@media (max-width: 1023px) {
+  .portal-calendario__corpo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .portal-calendario__proximos,
+  .portal-calendario__corpo > .portal-calendario__quadro {
+    grid-column: 1;
+    grid-row: auto;
+  }
+}
+
+@media (max-width: 767px) {
+  .portal-calendario__feriado-nome {
+    display: none;
+  }
 }

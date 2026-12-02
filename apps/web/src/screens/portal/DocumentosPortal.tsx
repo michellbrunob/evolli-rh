@@ -140,117 +140,134 @@ export function DocumentosPortal({ onMudou }: DocumentosPortalProps = {}) {
   );
   return (
     <div className="portal-documentos">
-      <div className="portal-documentos__barra">
-        <p className="portal-documentos__intro">
-          Os que o RH guardou e os que você anexou.
-        </p>
-        {anexar}
-      </div>
-      <p className="portal-so-leitor" role="status">
-        {aviso}
-      </p>
-      <div
-        className="portal-pilulas"
-        role="group"
-        aria-label="Filtrar documentos"
+      <Cartao
+        titulo="Seus documentos"
+        subtitulo="Os que o RH guardou e os que você anexou."
+        rotuloId="portal-documentos-titulo"
       >
-        {FILTROS.map((f) => (
-          <button
-            key={f.valor}
-            type="button"
-            className="portal-pilula"
-            aria-pressed={filtro === f.valor}
-            onClick={() => setFiltro(f.valor)}
+        <div className="portal-documentos__barra">
+          <div
+            className="portal-pilulas portal-documentos__filtros"
+            role="group"
+            aria-label="Filtrar documentos"
           >
-            {f.rotulo}
-          </button>
-        ))}
-      </div>
-      {estado === "falha" && !dados ? (
-        <FalhaAoCarregar onTentar={recarregar} />
-      ) : !dados ? (
-        <Carregando />
-      ) : (
-        <Cartao
-          titulo={plural(lista.length, "documento", "documentos")}
-          rotuloId="portal-documentos-lista"
-        >
-          {lista.length === 0 ? (
-            <div className="portal-vazio">
-              <IconeDocumento tamanho={32} />
-              <p className="portal-vazio__titulo">
-                {dados.length === 0
-                  ? "Nenhum documento ainda"
-                  : "Nenhum documento neste filtro"}
-              </p>
-              <p>
-                {dados.length === 0
-                  ? "Os documentos que o RH guardar e os que você anexar aparecem aqui."
-                  : "Troque o filtro para ver os demais."}
-              </p>
-            </div>
-          ) : (
-            <>
-              <div className="portal-documentos__colunas" aria-hidden="true">
-                <span>Documento</span>
-                <span>Situação e ações</span>
-              </div>
-              <ul className="portal-lista">
+            {FILTROS.map((f) => (
+              <button
+                key={f.valor}
+                type="button"
+                className="portal-pilula"
+                aria-pressed={filtro === f.valor}
+                onClick={() => setFiltro(f.valor)}
+              >
+                {f.rotulo}
+              </button>
+            ))}
+          </div>
+          {anexar}
+        </div>
+        <p className="portal-so-leitor" role="status">
+          {aviso}
+        </p>
+        {estado === "falha" && !dados ? (
+          <FalhaAoCarregar onTentar={recarregar} />
+        ) : !dados ? (
+          <Carregando />
+        ) : lista.length === 0 ? (
+          <div className="portal-vazio">
+            <IconeDocumento tamanho={32} />
+            <p className="portal-vazio__titulo">
+              {dados.length === 0
+                ? "Nenhum documento ainda"
+                : "Nenhum documento neste filtro"}
+            </p>
+            <p>
+              {dados.length === 0
+                ? "Os documentos que o RH guardar e os que você anexar aparecem aqui."
+                : "Troque o filtro para ver os demais."}
+            </p>
+          </div>
+        ) : (
+          <>
+            <p className="portal-documentos__total">
+              {plural(lista.length, "documento", "documentos")}
+            </p>
+            <table className="portal-documentos__tabela">
+              <caption className="portal-so-leitor">Seus documentos</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Documento</th>
+                  <th scope="col">Enviado por</th>
+                  <th scope="col">Data</th>
+                  <th scope="col" className="portal-documentos__col-acoes">
+                    Ações
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
                 {lista.map((d) => {
                   const selo = seloDoDocumento(d);
                   const baixavel = d.estado === "aprovado" && d.formato;
+                  const rotulo = rotuloDoTipo(d);
                   return (
-                    <li
-                      key={d.id}
-                      className="portal-lista__item portal-documentos__item"
-                    >
-                      <span className="portal-documentos__formato">
-                        {d.formato ? String(d.formato).toUpperCase() : "—"}
-                      </span>
-                      <span className="portal-lista__texto">
-                        <p className="portal-lista__titulo">
-                          {rotuloDoTipo(d)}
-                        </p>
-                        {d.nomeArquivo ? (
-                          <p className="portal-lista__sub portal-documentos__arquivo">
-                            {d.nomeArquivo}
-                          </p>
-                        ) : null}
-                        <p className="portal-lista__sub portal-documentos__meta">
-                          <span className="portal-documentos__por">
-                            Enviado por{" "}
-                            <span
-                              className={
-                                d.origem === "rh"
-                                  ? "portal-documentos__quem portal-documentos__quem--rh"
-                                  : "portal-documentos__quem"
-                              }
-                            >
-                              {d.origem === "rh" ? "RH" : "Você"}
-                            </span>
+                    <tr key={d.id} className="portal-documentos__linha">
+                      <td className="portal-documentos__celula-doc">
+                        <div className="portal-documentos__doc">
+                          <span className="portal-documentos__formato">
+                            {d.formato ? String(d.formato).toUpperCase() : "—"}
                           </span>
-                          {d.enviadoEm ? (
-                            <span>{formatarInstante(d.enviadoEm)}</span>
-                          ) : null}
-                        </p>
-                        {d.revisao?.motivo ? (
-                          <p className="portal-lista__sub">
-                            Motivo do RH: {d.revisao.motivo}
-                          </p>
-                        ) : null}
-                      </span>
-                      <span className="portal-documentos__acoes">
-                        {selo ? (
-                          <StatusBadge variant={selo.variante}>
-                            {selo.rotulo}
-                          </StatusBadge>
-                        ) : null}
+                          <span className="portal-documentos__texto">
+                            <span
+                              className="portal-documentos__tipo"
+                              title={rotulo}
+                            >
+                              {rotulo}
+                            </span>
+                            {d.nomeArquivo ? (
+                              <span
+                                className="portal-documentos__arquivo"
+                                title={d.nomeArquivo}
+                              >
+                                {d.nomeArquivo}
+                              </span>
+                            ) : null}
+                            {selo ? (
+                              <StatusBadge variant={selo.variante}>
+                                {selo.rotulo}
+                              </StatusBadge>
+                            ) : null}
+                            {d.revisao?.motivo ? (
+                              <span className="portal-documentos__motivo">
+                                Motivo do RH: {d.revisao.motivo}
+                              </span>
+                            ) : null}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="portal-documentos__por">
+                        <span className="portal-documentos__rotulo-celular">
+                          Enviado por{" "}
+                        </span>
+                        <span
+                          className={
+                            d.origem === "rh"
+                              ? "portal-documentos__quem portal-documentos__quem--rh"
+                              : "portal-documentos__quem"
+                          }
+                        >
+                          {d.origem === "rh" ? "RH" : "Você"}
+                        </span>
+                      </td>
+                      <td className="portal-documentos__data">
+                        {d.enviadoEm ? formatarInstante(d.enviadoEm) : "—"}
+                      </td>
+                      <td className="portal-documentos__acoes">
                         {baixavel ? (
                           <>
                             <button
                               type="button"
-                              className="portal-documentos__baixar"
-                              aria-label={`Ver ${rotuloDoTipo(d)}`}
+                              className="portal-documentos__icone"
+                              aria-label={`Ver ${rotulo}`}
+                              title="Ver"
                               onClick={() =>
                                 void verArquivo(urlDoDocumento(d.id)).then(
                                   (ok) => {
@@ -264,16 +281,15 @@ export function DocumentosPortal({ onMudou }: DocumentosPortalProps = {}) {
                               }
                             >
                               <IconeVer tamanho={18} />
-                              <span>Ver</span>
                             </button>
                             <a
-                              className="portal-documentos__baixar"
+                              className="portal-documentos__icone"
                               href={urlDoDocumento(d.id)}
                               download
-                              aria-label={`Baixar ${rotuloDoTipo(d)}`}
+                              aria-label={`Baixar ${rotulo}`}
+                              title="Baixar"
                             >
                               <IconeBaixarArquivo tamanho={18} />
-                              <span>Baixar</span>
                             </a>
                           </>
                         ) : null}
@@ -289,15 +305,15 @@ export function DocumentosPortal({ onMudou }: DocumentosPortalProps = {}) {
                             </span>
                           </span>
                         ) : null}
-                      </span>
-                    </li>
+                      </td>
+                    </tr>
                   );
                 })}
-              </ul>
-            </>
-          )}
-        </Cartao>
-      )}
+              </tbody>
+            </table>
+          </>
+        )}
+      </Cartao>
       <p className="portal-faixa">
         <IconeInformacao tamanho={18} />
         {FORMATOS_ACEITOS}, até 10 MB por arquivo. O que você anexa passa pela

@@ -110,39 +110,37 @@ export function FeriasPortal() {
       ) : !carga.dados ? (
         <Carregando />
       ) : (
-        <div className="portal-grade">
-          {celular ? <Saldo ferias={carga.dados} simples /> : null}
-          <div>
-            <Pedidos
-              ferias={carga.dados}
-              onMudou={carga.recarregar}
-              compacto={celular}
-            />
-          </div>
-          {celular ? null : (
-            <div className="portal-grade__lateral">
+        <div className="ferias-portal__corpo">
+          {celular ? (
+            <Saldo ferias={carga.dados} simples />
+          ) : (
+            // Topo: o saldo largo e, ao lado, "Planeje com antecedência".
+            <div className="ferias-portal__topo">
               <Saldo ferias={carga.dados} />
-              {
-                <Cartao
-                  titulo="Planeje com antecedência"
-                  rotuloId="ferias-planeje"
+              <Cartao
+                titulo="Planeje com antecedência"
+                rotuloId="ferias-planeje"
+              >
+                <p className="ferias-portal__texto">
+                  Peça com pelo menos 30 dias de antecedência. As férias podem
+                  ser divididas em até 3 períodos, e um deles precisa ter 14
+                  dias ou mais.
+                </p>
+                <Button
+                  type="button"
+                  variant="subtle"
+                  onClick={() => setRegras(true)}
                 >
-                  <p className="ferias-portal__texto">
-                    Peça com pelo menos 30 dias de antecedência. As férias podem
-                    ser divididas em até 3 períodos, e um deles precisa ter 14
-                    dias ou mais.
-                  </p>
-                  <Button
-                    type="button"
-                    variant="subtle"
-                    onClick={() => setRegras(true)}
-                  >
-                    Entenda as regras
-                  </Button>
-                </Cartao>
-              }
+                  Entenda as regras
+                </Button>
+              </Cartao>
             </div>
           )}
+          <Pedidos
+            ferias={carga.dados}
+            onMudou={carga.recarregar}
+            compacto={celular}
+          />
         </div>
       )}
       {celular ? (
@@ -258,6 +256,13 @@ function Saldo({
   );
 }
 
+/** "01/07/2025 a 15/07/2025" (ou o dia só, quando é um dia). */
+function periodo(a: AusenciaDoPortal): string {
+  return a.fim && a.fim !== a.inicio
+    ? `${formatarDiaCivil(a.inicio)} a ${formatarDiaCivil(a.fim)}`
+    : formatarDiaCivil(a.inicio);
+}
+
 function proximoDia(dia: string): string {
   const d = new Date(`${dia}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 1);
@@ -309,40 +314,47 @@ function Pedidos({
   }
 
   const total = ferias.historico.length;
+  const contagem = (
+    <span className="ferias-portal__contagem">
+      {plural(total, "registro", "registros")} · férias, licenças, faltas e day
+      offs
+    </span>
+  );
+  const filtros = (
+    <div
+      className="portal-pilulas ferias-portal__filtros"
+      role="group"
+      aria-label="Filtrar pedidos"
+    >
+      {(
+        [
+          ["todos", "Todos"],
+          ["abertos", "Em aberto"],
+          ["concluidos", "Concluídos"],
+        ] as const
+      ).map(([valor, rotulo]) => (
+        <button
+          key={valor}
+          type="button"
+          className="portal-pilula"
+          aria-pressed={filtro === valor}
+          onClick={() => setFiltro(valor)}
+        >
+          {rotulo}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <Cartao
       titulo="Seus pedidos"
       rotuloId="ferias-pedidos"
-      acao={
-        <span className="ferias-portal__contagem">
-          {plural(total, "registro", "registros")} · férias, licenças, faltas e
-          day offs
-        </span>
-      }
+      className="ferias-portal__pedidos"
+      // No computador, os filtros ficam à direita do título; no celular, a
+      // contagem fica ao lado e os filtros descem para a linha de baixo.
+      acao={compacto ? contagem : filtros}
     >
-      <div
-        className="portal-pilulas ferias-portal__filtros"
-        role="group"
-        aria-label="Filtrar pedidos"
-      >
-        {(
-          [
-            ["todos", "Todos"],
-            ["abertos", "Em aberto"],
-            ["concluidos", "Concluídos"],
-          ] as const
-        ).map(([valor, rotulo]) => (
-          <button
-            key={valor}
-            type="button"
-            className="portal-pilula"
-            aria-pressed={filtro === valor}
-            onClick={() => setFiltro(valor)}
-          >
-            {rotulo}
-          </button>
-        ))}
-      </div>
+      {compacto ? filtros : contagem}
       {erro ? (
         <p className="ferias-portal__erro" role="alert">
           {erro}
@@ -389,14 +401,15 @@ function Pedidos({
                   <div className="portal-lista__texto">
                     <p className="portal-lista__titulo">{nomeDoTipo(a.tipo)}</p>
                     <p className="portal-lista__sub">
-                      {formatarDiaCivil(a.inicio)}
-                      {a.fim && a.fim !== a.inicio
-                        ? ` a ${formatarDiaCivil(a.fim)}`
-                        : ""}
-                      {a.dias ? ` · ${dias(a.dias)}` : ""} ·{" "}
+                      {compacto ? `${periodo(a)} · ` : ""}
+                      {a.dias ? `${dias(a.dias)} · ` : ""}
                       {a.pedidoPorVoce ? "Pedido por você" : "Lançado pelo RH"}
                     </p>
                   </div>
+                  {compacto ? null : (
+                    // A data numa coluna própria (computador).
+                    <span className="ferias-portal__data">{periodo(a)}</span>
+                  )}
                   <div className="ferias-portal__lado">
                     <StatusBadge variant={VARIANTE_DO_STATUS[a.status]}>
                       {ROTULO_DO_STATUS[a.status]}

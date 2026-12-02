@@ -83,6 +83,12 @@ describe("T224 — Minha escala e ponto", () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pedir troca" })).toBeNull();
+    // Vazio: sem a navegação de período (nada para navegar).
+    expect(
+      screen.queryByRole("button", { name: "Quatro semanas antes" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hoje" })).toBeNull();
+    expect(document.querySelector(".portal-escala__barra")).toBeNull();
     const hoje = diaCivilDeHoje();
     expect(obterEscala).toHaveBeenCalledWith(hoje, somarDiasCivis(hoje, 27));
   });

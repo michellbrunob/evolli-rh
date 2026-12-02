@@ -8,7 +8,7 @@ import { MarcaEvolli } from "../../app/marca/MarcaEvolli";
 import { RodapePublico } from "./RodapePublico";
 import "./AcessoDoPortal.css";
 
-export type PaginaPublica = "termos" | "privacidade" | "ajuda";
+export type PaginaPublica = "termos" | "privacidade" | "ajuda" | "ajuda-portal";
 
 interface Conteudo {
   readonly titulo: string;
@@ -16,6 +16,39 @@ interface Conteudo {
 }
 
 const CONTEUDO: Record<PaginaPublica, Conteudo> = {
+  "ajuda-portal": {
+    titulo: "Central de ajuda",
+    secoes: [
+      {
+        titulo: "Um dado está errado",
+        paragrafos: [
+          "Em “Meus dados”, use “Editar meus dados”. O RH confere e aprova a mudança. Cargo, contrato e documentos oficiais só o RH altera.",
+        ],
+      },
+      {
+        titulo: "Férias e ausências",
+        paragrafos: [
+          "Em “Férias e ausências”, escolha as datas e envie o pedido. Você acompanha a resposta ali mesmo e em “Solicitações”.",
+        ],
+      },
+      {
+        titulo: "Holerite e documentos",
+        paragrafos: [
+          "O holerite do mês fica em “Holerite”. Os seus documentos ficam na aba “Documentos” de “Meus dados”, onde você também anexa os seus.",
+        ],
+      },
+      {
+        titulo: "Trocar a senha",
+        paragrafos: [
+          "No menu da sua conta (a sua foto ou as suas iniciais, no alto), use “Alterar senha”.",
+        ],
+      },
+      {
+        titulo: "Ainda com dúvida?",
+        paragrafos: ["Fale com o RH da sua empresa."],
+      },
+    ],
+  },
   termos: {
     titulo: "Termos de uso",
     secoes: [
@@ -106,9 +139,15 @@ export function PaginaInstitucional({
     <div className="acesso-portal">
       <header className="acesso-portal__topo">
         <MarcaEvolli altura={28} />
-        <a className="acesso-portal__voltar" href="#/">
-          Ir para a entrada
-        </a>
+        {pagina === "ajuda-portal" ? (
+          <a className="acesso-portal__voltar" href="#/portal/inicio">
+            Voltar ao Portal
+          </a>
+        ) : (
+          <a className="acesso-portal__voltar" href="#/">
+            Ir para a entrada
+          </a>
+        )}
       </header>
       <main
         className="acesso-portal__area acesso-portal__area--texto"

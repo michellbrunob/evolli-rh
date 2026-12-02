@@ -172,7 +172,7 @@
   .portal-abas.meus-dados__abas [role="tab"] {
     min-height: 36px;
     padding: 0 var(--space-md);
-    border: var(--borda-controle);
+    border: var(--borda-espessura) solid var(--borda-controle);
     border-radius: var(--radius-pill);
   }
 
@@ -298,7 +298,7 @@
 .meus-dados__marca-vazia {
   width: 20px;
   height: 20px;
-  border: var(--borda-controle);
+  border: var(--borda-espessura) solid var(--borda-controle);
   border-radius: 50%;
 }
 

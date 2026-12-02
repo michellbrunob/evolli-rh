@@ -77,6 +77,8 @@ const PAGINAS_INSTITUCIONAIS = {
   "#/termos": "termos",
   "#/privacidade": "privacidade",
   "#/ajuda": "ajuda",
+  // Aberta pelo Portal (sessão ativa): ajuda de uso e volta ao Portal.
+  "#/ajuda/portal": "ajuda-portal",
 } as const;
 
 export type PaginaInstitucionalDaRota =

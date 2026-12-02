@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api/portalClient";
 import {
@@ -296,5 +296,102 @@ describe("EditarMeusDadosPortal", () => {
       aba: "formacao",
       abrirFormacao: true,
     });
+  });
+});
+
+describe("Editar meus dados — conferência visual (T224)", () => {
+  beforeEach(() => {
+    obterDados.mockResolvedValue(DADOS_SINTETICOS);
+    obterUsuarioAtual.mockResolvedValue({
+      fotoVersao: null,
+      perfilAtualizadoEm: null,
+    } as never);
+  });
+
+  it("carrega os dados e a foto em paralelo (sem cascata)", async () => {
+    let soltar: (d: typeof DADOS_SINTETICOS) => void = () => {};
+    obterDados.mockReturnValue(
+      new Promise((r) => {
+        soltar = r;
+      }),
+    );
+    montar();
+    // Ainda carregando os dados, e a foto já foi pedida.
+    expect(screen.getByText("Carregando…")).toBeInTheDocument();
+    expect(obterUsuarioAtual).toHaveBeenCalled();
+    soltar(DADOS_SINTETICOS);
+    expect(
+      await screen.findByRole("button", { name: "Voltar para Meus dados" }),
+    ).toBeInTheDocument();
+  });
+
+  it("voltar quadrado junto ao título e o aviso do cadeado no cabeçalho", async () => {
+    const { contexto } = montar();
+    const voltar = await screen.findByRole("button", {
+      name: "Voltar para Meus dados",
+    });
+    expect(voltar).toHaveClass("editar-dados__voltar");
+    expect(voltar.textContent?.trim()).toBe("");
+    const cabecalho = screen
+      .getByRole("heading", { level: 1, name: "Editar meus dados" })
+      .closest("header")!;
+    expect(cabecalho).toHaveTextContent(/só o RH altera/);
+    fireEvent.click(voltar);
+    expect(contexto.navegar).toHaveBeenCalledWith("dados");
+  });
+
+  it("navegação lateral marca a seção ativa (scroll-spy)", async () => {
+    const observados: Element[] = [];
+    let avisar: (e: Partial<IntersectionObserverEntry>[]) => void = () => {};
+    class ObservadorFalso {
+      constructor(cb: (e: IntersectionObserverEntry[]) => void) {
+        avisar = (e) => cb(e as IntersectionObserverEntry[]);
+      }
+      observe(el: Element) {
+        observados.push(el);
+      }
+      disconnect() {}
+      unobserve() {}
+    }
+    vi.stubGlobal("IntersectionObserver", ObservadorFalso);
+    try {
+      montar();
+      const nav = await screen.findByRole("navigation", {
+        name: "Seções da edição",
+      });
+      expect(within(nav).getByRole("button", { name: /Foto/ })).toHaveAttribute(
+        "aria-current",
+        "true",
+      );
+      const endereco = observados.find(
+        (el) => el.getAttribute("aria-labelledby") === "editar-dados-endereco",
+      )!;
+      expect(endereco).toBeTruthy();
+      // Rolou a página (no topo, a primeira seção fica marcada).
+      Object.defineProperty(window, "scrollY", {
+        value: 400,
+        configurable: true,
+      });
+      act(() => {
+        avisar(
+          observados.map((el) => ({
+            target: el,
+            isIntersecting: el === endereco,
+          })),
+        );
+      });
+      expect(
+        within(nav).getByRole("button", { name: /Endereço/ }),
+      ).toHaveAttribute("aria-current", "true");
+      expect(
+        within(nav).getByRole("button", { name: /Foto/ }),
+      ).not.toHaveAttribute("aria-current");
+    } finally {
+      Object.defineProperty(window, "scrollY", {
+        value: 0,
+        configurable: true,
+      });
+      vi.unstubAllGlobals();
+    }
   });
 });

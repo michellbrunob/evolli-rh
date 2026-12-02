@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DocumentoDoPortal } from "../../api/portalClient";
 import { expectSemIsoVisivel } from "../../test/semIsoVisivel";
@@ -83,6 +89,21 @@ describe("T224 — Documentos do Portal", () => {
   it("lista com filtros; baixar só o verificado", async () => {
     render(<DocumentosPortal />);
     expect(await screen.findByText("3 documentos")).toBeInTheDocument();
+    // Título da seção com subtítulo; filtros e "Anexar" na mesma barra.
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Seus documentos" }),
+    ).toBeInTheDocument();
+    const barra = screen
+      .getByRole("group", { name: "Filtrar documentos" })
+      .closest(".portal-documentos__barra") as HTMLElement;
+    expect(
+      within(barra).getByRole("button", { name: /Anexar documento/ }),
+    ).toBeInTheDocument();
+    // Tabela: Documento, Enviado por, Data e ações.
+    expect(
+      screen.getAllByRole("columnheader").map((c) => c.textContent),
+    ).toEqual(["Documento", "Enviado por", "Data", "Ações"]);
+    const linhas = () => screen.getAllByRole("row").slice(1);
     const baixar = screen.getAllByRole("link", { name: /^Baixar/ });
     expect(baixar).toHaveLength(2);
     expect(baixar[0]).toHaveAttribute(
@@ -90,18 +111,16 @@ describe("T224 — Documentos do Portal", () => {
       "/v1/portal/eu/documentos/d1/arquivo",
     );
     // T224 — formato, tipo, nome do arquivo, enviado por e data; Ver.
-    const linha = screen.getAllByRole("listitem")[0]!;
+    const linha = linhas()[0]!;
     expect(linha).toHaveTextContent("PDF");
     expect(linha).toHaveTextContent("RG");
     expect(linha).toHaveTextContent("rg-frente.pdf");
     expect(linha).toHaveTextContent("RH");
     expect(linha).toHaveTextContent("10/11/2026");
-    expect(screen.getAllByRole("listitem")[1]).toHaveTextContent("Você");
+    expect(linhas()[1]).toHaveTextContent("Você");
     // R-146 — documento do RH: cadeado com a dica (não é botão).
     expect(linha).toHaveTextContent("Só o RH pode remover este documento");
-    expect(screen.getAllByRole("listitem")[1]).not.toHaveTextContent(
-      "Só o RH pode remover",
-    );
+    expect(linhas()[1]).not.toHaveTextContent("Só o RH pode remover");
     fireEvent.click(screen.getAllByRole("button", { name: /^Ver / })[0]!);
     await waitFor(() =>
       expect(verArquivo).toHaveBeenCalledWith(

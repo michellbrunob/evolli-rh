@@ -162,3 +162,98 @@
 .portal-beneficios__linha .portal-lista__sub {
   display: block;
 }
+
+/* T224 — cartão-resumo: os 3 valores lado a lado e a barra embaixo. */
+.portal-beneficios__valores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+}
+
+.portal-beneficios__valores > div {
+  min-width: 0;
+}
+
+.portal-beneficios__valores dt {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-beneficios__valores dd {
+  margin: var(--space-xxs) 0 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-beneficios__composicao {
+  margin-top: var(--space-lg);
+  padding-top: var(--space-md);
+  border-top: var(--divisor);
+}
+
+.portal-beneficios__composicao-titulo {
+  margin: 0 0 var(--space-sm);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-medium);
+}
+
+/* Benefícios em grade de cartões (computador). */
+.portal-beneficios__grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-beneficios__cartao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-md);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+}
+
+.portal-beneficios__cartao-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.portal-beneficios__desconto {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-beneficios__desconto strong {
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-beneficios__cartao .portal-beneficios__acoes {
+  margin-top: auto;
+  margin-left: 0;
+}
+
+@media (max-width: 767px) {
+  .portal-beneficios__valores {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-sm);
+  }
+
+  .portal-beneficios__valores dd {
+    font-size: var(--text-lead);
+  }
+}

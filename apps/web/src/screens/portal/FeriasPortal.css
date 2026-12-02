@@ -252,3 +252,64 @@
     justify-content: flex-start;
   }
 }
+
+/* T224 — computador: saldo largo e "Planeje" lado a lado no topo; "Seus
+   pedidos" embaixo, na largura toda. */
+.ferias-portal__corpo {
+  display: grid;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+
+.ferias-portal__topo {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-lg);
+  align-items: stretch;
+}
+
+/* O espaço entre os cartões vem do grid. */
+.ferias-portal__topo > .portal-cartao.portal-cartao,
+.ferias-portal__corpo > .portal-cartao.portal-cartao {
+  margin-top: 0;
+}
+
+/* Colunas alinhadas: situação e ação com largura fixa à direita. */
+.ferias-portal__pedido:not(.ferias-portal__pedido--compacto)
+  .ferias-portal__lado {
+  flex: 0 0 16rem;
+}
+
+.ferias-portal__pedidos .ferias-portal__contagem {
+  display: block;
+  margin: calc(-1 * var(--space-xs)) 0 var(--space-md);
+}
+
+/* A data numa coluna própria, entre o pedido e a situação. */
+.ferias-portal__pedido {
+  align-items: center;
+}
+
+.ferias-portal__data {
+  flex: 0 0 auto;
+  min-width: 14rem;
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 1023px) {
+  .ferias-portal__topo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ferias-portal__data {
+    min-width: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .ferias-portal__pedidos .ferias-portal__contagem {
+    margin: 0;
+  }
+}

@@ -38,7 +38,8 @@
   transition: flex-basis 0.2s var(--movimento-curva);
   flex-direction: column;
   height: 100vh;
-  padding: var(--space-lg) var(--space-md);
+  /* Respiro lateral menor: "Meu desenvolvimento" cabe numa linha. */
+  padding: var(--space-lg) var(--space-sm);
   border-right: var(--divisor);
   background: var(--surface-canvas);
   overflow-y: auto;
@@ -108,8 +109,13 @@
   white-space: nowrap;
 }
 
+/* Recolhido: alvos de 40×40, centrados no trilho. */
 .portal-menu--recolhido .portal-menu__item {
   justify-content: center;
+  width: var(--altura-botao);
+  height: var(--altura-botao);
+  min-height: 0;
+  margin-inline: auto;
   padding: 0;
 }
 
@@ -185,8 +191,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  min-height: var(--touch-target);
-  padding: 0 var(--space-sm);
+  /* Itens de 36 px (o mesmo token do botão de ícone). */
+  min-height: var(--botao-icone);
+  padding: 0 var(--space-xs);
   border-radius: var(--radius-md);
   color: var(--color-ink-muted);
   text-decoration: none;
@@ -218,6 +225,9 @@
 .portal-menu__rotulo {
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .portal-menu__contador {
@@ -630,4 +640,17 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-sm);
+}
+
+/* T224 — endereço inexistente: 404 dentro do Portal. */
+.portal-404 {
+  padding-block: var(--space-3xl);
+}
+
+.portal-404__codigo {
+  margin: 0;
+  color: var(--color-ink-subtle);
+  font-size: var(--text-display);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
 }

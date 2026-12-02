@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { BeneficiosDoPortal } from "../../api/portalClient";
 import { diaCivilDeHoje } from "../../format/data";
@@ -92,15 +92,26 @@ describe("T224 — Benefícios do Portal", () => {
         <BeneficiosPortal />
       </NoPortal>,
     );
-    expect(await screen.findByText("R$ 160,00")).toBeInTheDocument();
-    expect(screen.getByText("1 de 2")).toBeInTheDocument();
-    expect(screen.getByText("R$ 740,00")).toBeInTheDocument();
-    expect(screen.getByText("2 benefícios")).toBeInTheDocument();
-    expect(screen.getByText("Pausado")).toBeInTheDocument();
-    // T224 — barra empilhada com legenda (o valor de cada benefício).
-    const legenda = screen.getByRole("list", { name: "Composição do mês" });
+    // Um só cartão-resumo: os 3 valores e a barra.
+    const resumo = await screen.findByRole("region", { name: "Resumo do mês" });
+    expect(within(resumo).getByText("R$ 160,00")).toBeInTheDocument();
+    expect(within(resumo).getByText("1 de 2")).toBeInTheDocument();
+    expect(within(resumo).getByText("R$ 740,00")).toBeInTheDocument();
+    // A legenda da barra mostra o desconto da pessoa, não o valor total.
+    const legenda = within(resumo).getByRole("list", {
+      name: "Composição do mês",
+    });
     expect(legenda).toHaveTextContent("Vale-refeição sintético");
-    expect(legenda).toHaveTextContent("R$ 600,00");
+    expect(legenda).toHaveTextContent("R$ 60,00");
+    expect(legenda).not.toHaveTextContent("R$ 600,00");
+    expect(document.querySelectorAll(".portal-indicadores")).toHaveLength(0);
+    // Os benefícios em grade de cartões.
+    expect(screen.getByText("2 benefícios")).toBeInTheDocument();
+    const grade = document.querySelector(".portal-beneficios__grade")!;
+    expect(grade.querySelectorAll(".portal-beneficios__cartao")).toHaveLength(
+      2,
+    );
+    expect(screen.getByText("Pausado")).toBeInTheDocument();
     expectSemIsoVisivel(document.body);
 
     fireEvent.click(

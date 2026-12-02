@@ -332,11 +332,21 @@ describe("T224 — paridade das telas públicas", () => {
   it("páginas institucionais públicas", () => {
     expect(paginaInstitucional("#/termos")).toBe("termos");
     expect(paginaInstitucional("#/ajuda/")).toBe("ajuda");
+    expect(paginaInstitucional("#/ajuda/portal")).toBe("ajuda-portal");
     expect(paginaInstitucional("#/pessoas")).toBeNull();
     render(<PaginaInstitucional pagina="privacidade" />);
     expect(
       screen.getByRole("heading", { level: 1, name: "Privacidade" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/seguem a LGPD/)).toBeInTheDocument();
+  });
+
+  it("ajuda aberta pelo Portal: volta ao Portal, sem primeiro acesso", () => {
+    render(<PaginaInstitucional pagina="ajuda-portal" />);
+    expect(
+      screen.getByRole("link", { name: "Voltar ao Portal" }),
+    ).toHaveAttribute("href", "#/portal/inicio");
+    expect(screen.queryByText("Primeiro acesso")).not.toBeInTheDocument();
+    expect(screen.getByText("Trocar a senha")).toBeInTheDocument();
   });
 });

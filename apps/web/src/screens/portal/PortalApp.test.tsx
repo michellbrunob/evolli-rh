@@ -134,6 +134,28 @@ describe("T224 — shell do Portal (computador)", () => {
     ).toBeInTheDocument();
   });
 
+  it("rota inexistente: 404 dentro do Portal, com link para o Início", async () => {
+    window.history.replaceState(null, "", "/#/portal/nao-existe");
+    render(<PortalApp onSair={vi.fn()} />);
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Página não encontrada",
+      }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/portal/nao-existe");
+    // O menu continua lá, sem item marcado.
+    const menu = screen.getByRole("navigation", {
+      name: "Portal do colaborador",
+    });
+    expect(menu.querySelector("[aria-current]")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Ir para o Início" }));
+    expect(
+      await screen.findByRole("heading", { name: "Tela inicio" }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/portal/inicio");
+  });
+
   it("menu da conta: e-mail de login, Meus dados, Alterar senha e Sair", async () => {
     const onSair = vi.fn();
     render(<PortalApp onSair={onSair} />);
@@ -215,7 +237,7 @@ describe("T224 — paridade do shell (computador)", () => {
     const trilha = screen.getByRole("navigation", { name: "Trilha" });
     expect(trilha.querySelector("svg")).not.toBeNull();
     const ajuda = screen.getByRole("link", { name: /Ajuda/ });
-    expect(ajuda).toHaveAttribute("href", "#/ajuda");
+    expect(ajuda).toHaveAttribute("href", "#/ajuda/portal");
     expect(ajuda).toHaveAttribute("target", "_blank");
     fireEvent.click(
       screen.getByRole("button", { name: /Pessoa Sintética Exemplo/ }),
@@ -278,7 +300,7 @@ describe("T224 — shell do Portal (celular, 375 px)", () => {
       within(folha).getByRole("button", { name: /Precisa de ajuda/ }),
     );
     expect(abrir).toHaveBeenCalledWith(
-      expect.stringContaining("#/ajuda"),
+      expect.stringContaining("#/ajuda/portal"),
       "_blank",
       "noopener",
     );

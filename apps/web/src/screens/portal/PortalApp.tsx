@@ -107,6 +107,10 @@ export function PortalApp({ onSair }: PortalAppProps) {
   const [tela, setTela] = useState<TelaDoPortal>(
     () => telaDaRota(window.location.hash) ?? "inicio",
   );
+  // Endereço do Portal que não existe: tela 404 dentro do Portal.
+  const [naoEncontrada, setNaoEncontrada] = useState(() =>
+    rotaInexistente(window.location.hash),
+  );
   const [senhaAberta, setSenhaAberta] = useState(false);
   // T224 — menu recolhido: como o do painel (T206), só em memória.
   const [recolhido, setRecolhido] = useState(false);
@@ -132,11 +136,14 @@ export function PortalApp({ onSair }: PortalAppProps) {
   }, [vez]);
 
   useEffect(() => {
-    document.title = `${rotuloDaTela(tela)} · Portal do colaborador · Evolli`;
-  }, [tela]);
+    document.title = naoEncontrada
+      ? "Página não encontrada · Portal do colaborador · Evolli"
+      : `${rotuloDaTela(tela)} · Portal do colaborador · Evolli`;
+  }, [tela, naoEncontrada]);
 
   // A URL acompanha a tela; voltar/avançar do navegador troca de tela.
   useEffect(() => {
+    if (naoEncontrada) return;
     if (telaDaRota(window.location.hash) !== tela) {
       window.history.replaceState(
         window.history.state,
@@ -144,10 +151,11 @@ export function PortalApp({ onSair }: PortalAppProps) {
         `${window.location.pathname}${window.location.search}${rotaDaTela(tela)}`,
       );
     }
-  }, [tela]);
+  }, [tela, naoEncontrada]);
   useEffect(() => {
     const aoMudar = () => {
       const pedida = telaDaRota(window.location.hash);
+      setNaoEncontrada(rotaInexistente(window.location.hash));
       if (pedida) setTela(pedida);
     };
     window.addEventListener("popstate", aoMudar);
@@ -167,6 +175,7 @@ export function PortalApp({ onSair }: PortalAppProps) {
             "",
             `${window.location.pathname}${window.location.search}${rotaDaTela(destino)}`,
           );
+          setNaoEncontrada(false);
           setTela(destino);
         },
       });
@@ -202,6 +211,8 @@ export function PortalApp({ onSair }: PortalAppProps) {
     );
   }
 
+  // Na 404, nenhum item do menu fica marcado.
+  const atual = naoEncontrada ? null : tela;
   const contexto: ContextoDoPortal = {
     perfil,
     recarregarPerfil: () => setVez((v) => v + 1),
@@ -226,23 +237,25 @@ export function PortalApp({ onSair }: PortalAppProps) {
           <TopoDoCelular />
         ) : (
           <MenuLateral
-            telaAtual={tela}
+            telaAtual={atual}
             recolhido={recolhido}
             onRecolher={() => setRecolhido((r) => !r)}
           />
         )}
         <div className="portal__coluna">
-          {celular ? null : <Cabecalho telaAtual={tela} />}
+          {celular ? null : <Cabecalho telaAtual={atual} />}
           <main
             id="conteudo-principal"
             className="portal__conteudo"
-            aria-labelledby={tituloDaTela(tela)}
+            aria-labelledby={
+              naoEncontrada ? ID_DO_TITULO_404 : tituloDaTela(tela)
+            }
             tabIndex={-1}
           >
-            {TELAS[tela]()}
+            {naoEncontrada ? <TelaNaoEncontrada /> : TELAS[tela]()}
           </main>
         </div>
-        {celular ? <BarraInferior telaAtual={tela} /> : null}
+        {celular ? <BarraInferior telaAtual={atual} /> : null}
       </div>
       <AlterarSenhaJanela
         aberto={senhaAberta}
@@ -253,6 +266,40 @@ export function PortalApp({ onSair }: PortalAppProps) {
 }
 
 // ---------------------------------------------------------------- partes
+
+/** `#/portal/<algo>` que não é tela do Portal. */
+export function rotaInexistente(hash: string): boolean {
+  return /^#\/portal\/[^?#]+/.test(hash) && telaDaRota(hash) === null;
+}
+
+const ID_DO_TITULO_404 = "portal-titulo-nao-encontrada";
+
+function TelaNaoEncontrada() {
+  const { navegar } = usePortal();
+  return (
+    <div className="portal-vazio portal-404">
+      <p className="portal-404__codigo" aria-hidden="true">
+        404
+      </p>
+      <h1 id={ID_DO_TITULO_404} className="portal-cabecalho__titulo">
+        Página não encontrada
+      </h1>
+      <p>
+        Este endereço não existe no Portal. Confira o link ou volte ao início.
+      </p>
+      <a
+        className="evolli-button evolli-button--primary"
+        href={rotaDaTela("inicio")}
+        onClick={(e) => {
+          e.preventDefault();
+          navegar("inicio");
+        }}
+      >
+        Ir para o Início
+      </a>
+    </div>
+  );
+}
 
 function Contador({
   n,
@@ -296,7 +343,7 @@ function MenuLateral({
   recolhido,
   onRecolher,
 }: {
-  readonly telaAtual: TelaDoPortal;
+  readonly telaAtual: TelaDoPortal | null;
   readonly recolhido: boolean;
   readonly onRecolher: () => void;
 }) {
@@ -496,8 +543,11 @@ function iconeDaTela(tela: TelaDoPortal) {
   return MENU_DO_PORTAL.find((i) => i.id === id)?.icone ?? IconePerfil;
 }
 
-/** A Central de ajuda (página pública), numa aba nova. */
-export const ROTA_DA_AJUDA = "#/ajuda";
+/**
+ * A Central de ajuda numa aba nova, na versão de quem já está no Portal (uso
+ * do dia a dia e "Voltar ao Portal", sem primeiro acesso nem senha esquecida).
+ */
+export const ROTA_DA_AJUDA = "#/ajuda/portal";
 
 function abrirAjuda() {
   window.open(
@@ -507,15 +557,17 @@ function abrirAjuda() {
   );
 }
 
-function Cabecalho({ telaAtual }: { readonly telaAtual: TelaDoPortal }) {
-  const Icone = iconeDaTela(telaAtual);
+function Cabecalho({ telaAtual }: { readonly telaAtual: TelaDoPortal | null }) {
+  const Icone = telaAtual ? iconeDaTela(telaAtual) : IconePerfil;
   return (
     <header className="portal-topo">
       <nav aria-label="Trilha" className="portal-topo__trilha">
         <Icone tamanho={18} />
         <span>Portal</span>
         <span aria-hidden="true">/</span>
-        <span aria-current="page">{rotuloDaTela(telaAtual)}</span>
+        <span aria-current="page">
+          {telaAtual ? rotuloDaTela(telaAtual) : "Página não encontrada"}
+        </span>
       </nav>
       <div className="portal-topo__acoes">
         <a
@@ -549,11 +601,15 @@ function TopoDoCelular() {
   );
 }
 
-function BarraInferior({ telaAtual }: { readonly telaAtual: TelaDoPortal }) {
+function BarraInferior({
+  telaAtual,
+}: {
+  readonly telaAtual: TelaDoPortal | null;
+}) {
   const { perfil, navegar } = usePortal();
   const [maisAberto, setMaisAberto] = useState(false);
   const naBarra = BARRA_INFERIOR as readonly string[];
-  const ativoEmMais = !naBarra.includes(telaAtual);
+  const ativoEmMais = telaAtual !== null && !naBarra.includes(telaAtual);
   return (
     <>
       <nav className="portal-barra" aria-label="Atalhos do Portal">
@@ -625,7 +681,7 @@ function FolhaMais({
   telaAtual,
   onFechar,
 }: {
-  readonly telaAtual: TelaDoPortal;
+  readonly telaAtual: TelaDoPortal | null;
   readonly onFechar: () => void;
 }) {
   const { navegar, abrirAlterarSenha, sair } = usePortal();

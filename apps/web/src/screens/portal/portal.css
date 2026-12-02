@@ -292,7 +292,7 @@
 .portal-pilula {
   min-height: 36px;
   padding: 0 var(--space-md);
-  border: var(--borda-controle);
+  border: var(--borda-espessura) solid var(--borda-controle);
   border-radius: var(--radius-pill);
   background: var(--surface-canvas);
   color: var(--color-ink);
@@ -337,4 +337,72 @@
   border-bottom-color: var(--color-ink);
   color: var(--color-ink);
   font-weight: var(--weight-medium);
+}
+
+/* T224 — subtítulo curto sob o título do cartão. */
+.portal-cartao__cabeca {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.portal-cartao__subtitulo {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+}
+
+/* T224 — controle segmentado (ex.: Mês/Lista no Calendário). Só tokens. */
+.portal-segmentado {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: var(--space-xxs);
+  border-radius: var(--radius-botao);
+  background: var(--surface-neutral);
+}
+
+.portal-segmentado__opcao {
+  min-height: calc(var(--botao-icone) - 2 * var(--space-xxs));
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-size: var(--text-ui);
+  cursor: pointer;
+}
+
+.portal-segmentado__opcao[aria-pressed="true"] {
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--color-ink) 12%, transparent);
+}
+
+/* T224 — botão neutro (texto e borda na cor da tinta), para ações de lista
+   que não devem competir com a ação principal da tela. */
+.evolli-button.portal-botao-neutro {
+  border-color: var(--hairline);
+  color: var(--color-ink);
+}
+
+/* T224 — cartão com a ação sempre na linha do título (ex.: "Ver calendário"
+   ao lado de "Próximos eventos", mesmo na coluna estreita). */
+.portal-cartao--acao-na-linha .portal-cartao__topo {
+  flex-wrap: nowrap;
+}
+
+.portal-cartao--acao-na-linha .portal-cartao__titulo {
+  min-width: 0;
+}
+
+.portal-cartao--acao-na-linha .portal-cartao__acao {
+  flex: 0 0 auto;
+}
+
+.portal-cartao--acao-na-linha .portal-cartao__acao .evolli-button {
+  padding-inline: var(--space-xs);
+  white-space: nowrap;
 }

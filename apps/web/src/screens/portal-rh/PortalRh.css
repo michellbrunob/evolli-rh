@@ -160,7 +160,7 @@
 .portal-rh__pilula {
   min-height: 36px;
   padding: 0 var(--space-md);
-  border: var(--borda-controle);
+  border: var(--borda-espessura) solid var(--borda-controle);
   border-radius: var(--radius-pill);
   background: var(--surface-canvas);
   color: var(--color-ink);
@@ -352,7 +352,7 @@
   width: 100%;
   box-sizing: border-box;
   padding: var(--space-sm);
-  border: var(--borda-controle);
+  border: var(--borda-espessura) solid var(--borda-controle);
   border-radius: var(--radius-md);
   font: inherit;
   resize: vertical;

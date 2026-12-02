@@ -140,32 +140,35 @@ export function BeneficiosPortal() {
         </Cartao>
       ) : (
         <>
-          <div className="portal-indicadores">
-            <div className="portal-indicador">
-              <p className="portal-indicador__rotulo">
-                Descontado do seu salário em{" "}
-                {formatarCompetenciaAbreviada(competencia)}
-              </p>
-              <p className="portal-indicador__valor">
-                {formatarCentavos(resumo.desconto)}
-              </p>
-            </div>
-            <div className="portal-indicador">
-              <p className="portal-indicador__rotulo">Benefícios ativos</p>
-              <p className="portal-indicador__valor">
-                {resumo.ativos} de {resumo.total}
-              </p>
-            </div>
-            <div className="portal-indicador">
-              <p className="portal-indicador__rotulo">
-                A empresa investe por mês
-              </p>
-              <p className="portal-indicador__valor portal-beneficios__empresa">
-                {formatarCentavos(resumo.empresa)}
-              </p>
-            </div>
-          </div>
-          <BarraEmpilhada lista={lista} />
+          {/* Um cartão-resumo: os 3 valores e a barra do mês. */}
+          <Cartao
+            titulo="Resumo do mês"
+            rotuloId="portal-beneficios-resumo"
+            className="portal-beneficios__resumo"
+          >
+            <dl className="portal-beneficios__valores">
+              <div>
+                <dt>
+                  Descontado do seu salário em{" "}
+                  {formatarCompetenciaAbreviada(competencia)}
+                </dt>
+                <dd>{formatarCentavos(resumo.desconto)}</dd>
+              </div>
+              <div>
+                <dt>Benefícios ativos</dt>
+                <dd>
+                  {resumo.ativos} de {resumo.total}
+                </dd>
+              </div>
+              <div>
+                <dt>A empresa investe por mês</dt>
+                <dd className="portal-beneficios__empresa">
+                  {formatarCentavos(resumo.empresa)}
+                </dd>
+              </div>
+            </dl>
+            <BarraEmpilhada lista={lista} />
+          </Cartao>
           <Cartao
             titulo={plural(lista.length, "benefício", "benefícios")}
             rotuloId="portal-beneficios-lista"
@@ -175,7 +178,9 @@ export function BeneficiosPortal() {
                 Toque em um benefício para ver o histórico mês a mês.
               </p>
             ) : null}
-            <ul className="portal-lista">
+            <ul
+              className={celular ? "portal-lista" : "portal-beneficios__grade"}
+            >
               {lista.map((b) => {
                 const s = ROTULO_DA_SITUACAO[b.situacao];
                 if (celular) {
@@ -205,12 +210,12 @@ export function BeneficiosPortal() {
                   );
                 }
                 return (
-                  <li
-                    key={b.id}
-                    className="portal-lista__item portal-beneficios__item"
-                  >
-                    <span className="portal-icone-quadro" aria-hidden="true">
-                      <IconeBeneficios tamanho={20} />
+                  <li key={b.id} className="portal-beneficios__cartao">
+                    <span className="portal-beneficios__cartao-topo">
+                      <span className="portal-icone-quadro" aria-hidden="true">
+                        <IconeBeneficios tamanho={20} />
+                      </span>
+                      <StatusBadge variant={s.variante}>{s.rotulo}</StatusBadge>
                     </span>
                     <span className="portal-lista__texto">
                       <p className="portal-lista__titulo">{b.nome}</p>
@@ -218,12 +223,12 @@ export function BeneficiosPortal() {
                         {nomeDaCategoria(b.categoria)} · ref.{" "}
                         {formatarCompetenciaAbreviada(competencia)}
                       </p>
-                      <p className="portal-lista__sub">
-                        Seu desconto {formatarCentavos(b.desconto)}/mês
-                      </p>
                     </span>
+                    <p className="portal-beneficios__desconto">
+                      <span>Seu desconto</span>
+                      <strong>{formatarCentavos(b.desconto)}/mês</strong>
+                    </p>
                     <span className="portal-beneficios__acoes">
-                      <StatusBadge variant={s.variante}>{s.rotulo}</StatusBadge>
                       <Button
                         type="button"
                         variant="subtle"
@@ -393,7 +398,8 @@ function BarraEmpilhada({ lista }: { readonly lista: readonly Beneficio[] }) {
   const total = lista.reduce((t, b) => t + Math.max(0, b.valor), 0);
   if (total <= 0) return null;
   return (
-    <Cartao titulo="Composição do mês" rotuloId="portal-beneficios-composicao">
+    <div className="portal-beneficios__composicao">
+      <p className="portal-beneficios__composicao-titulo">Composição do mês</p>
       <div className="portal-beneficios__barra" aria-hidden="true">
         {lista.map((b, i) =>
           b.valor > 0 ? (
@@ -413,12 +419,14 @@ function BarraEmpilhada({ lista }: { readonly lista: readonly Beneficio[] }) {
               aria-hidden="true"
             />
             <span className="portal-beneficios__legenda-nome">{b.nome}</span>
+            {/* O desconto da pessoa (o valor total fica no detalhe). */}
             <span className="portal-beneficios__legenda-valor">
-              {formatarCentavos(b.valor)}
+              {formatarCentavos(b.desconto)}
+              <span className="portal-so-leitor"> de desconto</span>
             </span>
           </li>
         ))}
       </ul>
-    </Cartao>
+    </div>
   );
 }

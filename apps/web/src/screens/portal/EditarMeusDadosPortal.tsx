@@ -42,7 +42,7 @@ import {
   useCarga,
 } from "./componentesDoPortal";
 import { iniciais, usePortal } from "./contextoDoPortal";
-import { useFotoDaConta } from "./fotoDaConta";
+import { useFotoDaConta, type FotoDaConta } from "./fotoDaConta";
 import { ListaDeMudancas } from "./MeusDadosPortal";
 import {
   consumirSecaoPedida,
@@ -199,7 +199,9 @@ export function mudancasDe(
 }
 
 export function EditarMeusDadosPortal() {
+  // Os dados e a foto da conta saem juntos (sem cascata).
   const carga = useCarga(obterDados);
+  const foto = useFotoDaConta();
   return (
     <>
       {carga.estado === "falha" ? (
@@ -213,7 +215,11 @@ export function EditarMeusDadosPortal() {
           <Carregando />
         </>
       ) : (
-        <Formulario dados={carga.dados} onMudou={carga.recarregar} />
+        <Formulario
+          dados={carga.dados}
+          foto={foto}
+          onMudou={carga.recarregar}
+        />
       )}
     </>
   );
@@ -221,9 +227,11 @@ export function EditarMeusDadosPortal() {
 
 function Formulario({
   dados,
+  foto,
   onMudou,
 }: {
   readonly dados: DadosDoPortal;
+  readonly foto: FotoDaConta;
   readonly onMudou: () => void;
 }) {
   const { perfil, navegar } = usePortal();
@@ -468,27 +476,75 @@ function Formulario({
     SECOES.filter((s) => s.campos.some((c) => c in mudancas)).map((s) => s.id),
   );
 
-  const irPara = (secao: SecaoDaEdicao) => irParaSecao(secao);
+  // Scroll-spy: a seção que está na tela fica marcada na navegação.
+  const [ativa, setAtiva] = useState<SecaoDaEdicao>("foto");
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const visiveis = new Set<SecaoDaEdicao>();
+    const secaoDe = new Map<Element, SecaoDaEdicao>();
+    for (const s of SECOES) {
+      const el = document
+        .getElementById(tituloDaSecao(s.id))
+        ?.closest("section");
+      if (el) secaoDe.set(el, s.id);
+    }
+    const observador = new IntersectionObserver(
+      (entradas) => {
+        for (const e of entradas) {
+          const id = secaoDe.get(e.target);
+          if (!id) continue;
+          if (e.isIntersecting) visiveis.add(id);
+          else visiveis.delete(id);
+        }
+        // No topo da página, a primeira seção; senão, a primeira na faixa.
+        const primeira =
+          window.scrollY <= 0
+            ? SECOES[0]
+            : SECOES.find((s) => visiveis.has(s.id));
+        if (primeira) setAtiva(primeira.id);
+      },
+      // Conta a faixa logo abaixo do topo fixo.
+      { rootMargin: "-80px 0px -55% 0px" },
+    );
+    for (const el of secaoDe.keys()) observador.observe(el);
+    return () => observador.disconnect();
+  }, []);
+  const irPara = (secao: SecaoDaEdicao) => {
+    setAtiva(secao);
+    irParaSecao(secao);
+  };
 
   return (
     <form className="editar-dados" onSubmit={(e) => void enviar(e)} noValidate>
-      <button
-        type="button"
-        className="editar-dados__voltar"
-        onClick={() => navegar("dados")}
-      >
-        <IconeVoltar tamanho={16} />
-        Voltar para Meus dados
-      </button>
-      <CabecalhoDaTela
-        tela="editar-dados"
-        subtitulo={[perfil.nome, perfil.cargo].filter(Boolean).join(" · ")}
-      />
-      <p className="portal-faixa editar-dados__aviso">
-        <IconeCadeado tamanho={16} />
-        Cargo, contrato e documentos oficiais só o RH altera. O que você mudar
-        aqui vai para o RH aprovar antes de entrar no cadastro.
-      </p>
+      <div className="editar-dados__topo">
+        <button
+          type="button"
+          className="editar-dados__voltar"
+          aria-label="Voltar para Meus dados"
+          title="Voltar para Meus dados"
+          onClick={() => navegar("dados")}
+        >
+          <IconeVoltar tamanho={18} />
+        </button>
+        {foto.url ? (
+          <img className="editar-dados__avatar" src={foto.url} alt="" />
+        ) : (
+          <span className="editar-dados__avatar" aria-hidden="true">
+            {iniciais(perfil.nome)}
+          </span>
+        )}
+        <CabecalhoDaTela
+          tela="editar-dados"
+          subtitulo={[perfil.nome, perfil.cargo].filter(Boolean).join(" · ")}
+          acoes={
+            <p className="portal-faixa editar-dados__aviso">
+              <IconeCadeado tamanho={16} />
+              Cargo, contrato e documentos oficiais só o RH altera. O que você
+              mudar aqui vai para o RH aprovar.
+            </p>
+          }
+        />
+      </div>
 
       <div className="editar-dados__corpo">
         <nav className="editar-dados__nav" aria-label="Seções da edição">
@@ -500,6 +556,7 @@ function Formulario({
                   <button
                     type="button"
                     className="editar-dados__nav-item"
+                    aria-current={ativa === s.id ? "true" : undefined}
                     onClick={() => irPara(s.id)}
                   >
                     <Icone tamanho={18} />
@@ -516,7 +573,7 @@ function Formulario({
           </ul>
         </nav>
         <div className="editar-dados__secoes">
-          <SecaoDaFoto />
+          <SecaoDaFoto foto={foto} />
 
           {bloqueado && dados.pendente ? (
             <Cartao
@@ -765,9 +822,8 @@ export function conferirFoto(arquivo: File): string | null {
  * Foto de perfil: a foto da própria conta (T208). Muda na hora, sem passar
  * pelo RH — esse cadastro não tem aprovação.
  */
-function SecaoDaFoto() {
+function SecaoDaFoto({ foto }: { readonly foto: FotoDaConta }) {
   const { perfil } = usePortal();
-  const foto = useFotoDaConta();
   const entrada = useRef<HTMLInputElement | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [mensagem, setMensagem] = useState<{
