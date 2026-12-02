@@ -25,8 +25,10 @@ import {
   IconeAvancar,
   IconeAviao,
   IconeBolo,
+  IconeCalendario,
   IconeVoltar,
 } from "../../ui/icones";
+import { horaDe } from "../mural/regrasDoMural";
 import { ROTULO_DO_TIPO } from "../pessoas/ferias/tiposAusencia";
 import {
   CabecalhoDaTela,
@@ -38,19 +40,22 @@ import {
 import { usePortal } from "./contextoDoPortal";
 import "./CalendarioPortal.css";
 
-export type TipoDoEvento = "feriado" | "aniversario" | "ausencia";
+export type TipoDoEvento = "feriado" | "aniversario" | "ausencia" | "evento";
 
 export interface EventoDoDia {
   readonly tipo: TipoDoEvento;
   readonly dia: string;
   readonly titulo: string;
   readonly detalhe: string;
+  /** T225 — o horário do evento do mural (sem ele, "Dia todo"). */
+  readonly quando?: string;
 }
 
 const ROTULO_DO_EVENTO: Readonly<Record<TipoDoEvento, string>> = {
   feriado: "Feriado",
   aniversario: "Aniversário",
   ausencia: "Minhas férias e ausências",
+  evento: "Evento da empresa",
 };
 
 const dois = (n: number) => String(n).padStart(2, "0");
@@ -101,6 +106,24 @@ export function eventosDoMes(
       // P-21 — o nome é o título; "Aniversário" fica no detalhe.
       titulo: a.voce ? `Seu aniversário` : a.nome,
       detalhe: "Aniversário",
+    });
+  }
+  // T225 — R-18: os eventos publicados no mural.
+  for (const e of c.eventos ?? []) {
+    incluir({
+      tipo: "evento",
+      dia: e.dia,
+      titulo: e.titulo,
+      detalhe: e.local
+        ? e.formato === "online"
+          ? `Online · ${e.local}`
+          : e.local
+        : e.formato === "online"
+          ? "Online"
+          : "Evento da empresa",
+      quando: e.fim
+        ? `${horaDe(e.inicio)} – ${horaDe(e.fim)}`
+        : horaDe(e.inicio),
     });
   }
   for (const a of c.ausencias) {
@@ -178,7 +201,9 @@ function IconeDoEvento({ tipo }: { readonly tipo: TipoDoEvento }) {
       ? IconeBolo
       : tipo === "ausencia"
         ? IconeAviao
-        : IconeBandeira;
+        : tipo === "evento"
+          ? IconeCalendario
+          : IconeBandeira;
   return (
     <span
       className={`portal-calendario__icone portal-calendario__icone--${tipo}`}
@@ -274,7 +299,7 @@ export function CalendarioPortal() {
     <div className="portal-calendario">
       <CabecalhoDaTela
         tela="calendario"
-        subtitulo="Feriados, aniversários e as suas férias e ausências."
+        subtitulo="Feriados, aniversários, eventos da empresa e as suas férias e ausências."
       />
       <div className="portal-calendario__corpo">
         {/* Próximos: o título fica fora do cartão, que é estreito. */}
@@ -405,19 +430,23 @@ export function CalendarioPortal() {
               </div>
             </div>
             <ul className="portal-calendario__legenda" aria-label="Legenda">
-              {(["feriado", "aniversario", "ausencia"] as const).map((t) => (
-                <li key={t}>
-                  <span
-                    className={`portal-calendario__ponto portal-calendario__ponto--${t}`}
-                    aria-hidden="true"
-                  />
-                  {t === "feriado"
-                    ? "Feriados"
-                    : t === "aniversario"
-                      ? "Aniversários"
-                      : ROTULO_DO_EVENTO.ausencia}
-                </li>
-              ))}
+              {(["feriado", "aniversario", "ausencia", "evento"] as const).map(
+                (t) => (
+                  <li key={t}>
+                    <span
+                      className={`portal-calendario__ponto portal-calendario__ponto--${t}`}
+                      aria-hidden="true"
+                    />
+                    {t === "feriado"
+                      ? "Feriados"
+                      : t === "aniversario"
+                        ? "Aniversários"
+                        : t === "evento"
+                          ? "Eventos da empresa"
+                          : ROTULO_DO_EVENTO.ausencia}
+                  </li>
+                ),
+              )}
             </ul>
             {estado === "falha" && !atual ? (
               <FalhaAoCarregar onTentar={recarregar} />
@@ -695,12 +724,14 @@ function ListaDoMes({
                     key={i}
                     className="portal-lista__item portal-calendario__item"
                   >
-                    <span className="portal-calendario__quando">Dia todo</span>
+                    <span className="portal-calendario__quando">
+                      {e.quando ?? "Dia todo"}
+                    </span>
                     <IconeDoEvento tipo={e.tipo} />
                     <span className="portal-lista__texto">
                       <p className="portal-lista__titulo">{e.titulo}</p>
                       <p className="portal-lista__sub">
-                        {e.tipo === "ausencia"
+                        {e.tipo === "ausencia" || e.tipo === "evento"
                           ? e.detalhe
                           : ROTULO_DO_EVENTO[e.tipo]}
                       </p>

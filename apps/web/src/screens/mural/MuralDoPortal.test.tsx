@@ -1,0 +1,334 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { ComentarioDoMural } from "../../api/muralClient";
+import { clienteDeTeste, publicacaoDeTeste } from "./clienteDeTeste";
+import { MuralDoPortal } from "./MuralDoPortal";
+
+/** T225 — Mural do Portal (RH e colaborador). Dados sintéticos. */
+
+const comentario = (extra: Partial<ComentarioDoMural>): ComentarioDoMural => ({
+  id: "c1",
+  texto: "Que bom!",
+  criadoEm: new Date().toISOString(),
+  editado: false,
+  autor: { nome: "Ana Sintética", papel: "Colaborador" },
+  meu: false,
+  podeEditar: false,
+  podeExcluir: false,
+  ...extra,
+});
+
+describe("T225 — Mural do Portal", () => {
+  it("colaborador: lê, curte e registra a visualização; sem compositor nem menu", async () => {
+    const curtir = vi.fn().mockResolvedValue({ total: 1, euCurti: true });
+    const visualizar = vi.fn().mockResolvedValue(undefined);
+    const cliente = clienteDeTeste(
+      "colaborador",
+      { itens: [publicacaoDeTeste()] },
+      { curtir, visualizar },
+    );
+    render(<MuralDoPortal lado="colaborador" cliente={cliente} />);
+    const cartao = await screen.findByRole("article");
+    expect(within(cartao).getByText("time").tagName).toBe("STRONG");
+    expect(within(cartao).getByText("Empresa")).toBeInTheDocument();
+    expect(screen.queryByText("Compartilhe algo com o time…")).toBeNull();
+    expect(
+      within(cartao).queryByRole("button", { name: "Opções da publicação" }),
+    ).toBeNull();
+    expect(visualizar).toHaveBeenCalledWith(["p1"]);
+    fireEvent.click(within(cartao).getByRole("button", { name: "Curtir" }));
+    expect(await within(cartao).findByText("Você")).toBeInTheDocument();
+    expect(curtir).toHaveBeenCalledWith("p1");
+    expect(screen.getByText("Você está em dia")).toBeInTheDocument();
+  });
+
+  it("colaborador, mural vazio: o que dá para fazer", async () => {
+    render(
+      <MuralDoPortal
+        lado="colaborador"
+        cliente={clienteDeTeste("colaborador")}
+      />,
+    );
+    expect(
+      await screen.findByText("O mural ainda está vazio"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Você comenta")).toBeInTheDocument();
+  });
+
+  it("filtro sem publicações: vazio do tipo", async () => {
+    const listar = vi
+      .fn()
+      .mockResolvedValueOnce({
+        empresa: { nome: "Empresa Sintética" },
+        itens: [publicacaoDeTeste()],
+        pagina: 1,
+        temMais: false,
+      })
+      .mockResolvedValue({
+        empresa: { nome: "Empresa Sintética" },
+        itens: [],
+        pagina: 1,
+        temMais: false,
+      });
+    render(
+      <MuralDoPortal
+        lado="rh"
+        cliente={clienteDeTeste("rh", {}, { listar })}
+      />,
+    );
+    await screen.findByRole("article");
+    fireEvent.click(screen.getByRole("tab", { name: "Enquetes" }));
+    expect(
+      await screen.findByText(
+        "Quando você publicar uma enquete, ela aparece aqui.",
+      ),
+    ).toBeInTheDocument();
+    expect(listar).toHaveBeenLastCalledWith("enquete", 1);
+  });
+
+  it("RH: compositor com motivo no Publicar e enquete de 2 a 7 opções", async () => {
+    render(<MuralDoPortal lado="rh" cliente={clienteDeTeste("rh")} />);
+    expect(
+      await screen.findByText("Seu mural ainda está vazio"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Compartilhe algo com o time…"));
+    const publicar = screen.getByRole("button", { name: "Publicar" });
+    expect(publicar).toBeDisabled();
+    expect(publicar).toHaveAttribute(
+      "title",
+      "Escreva o comunicado ou anexe um arquivo.",
+    );
+    expect(
+      await screen.findByText(
+        "2 pessoas com conta no Portal recebem o aviso por e-mail.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Enquete" }));
+    expect(screen.getByLabelText("Opção 1")).toBeInTheDocument();
+    expect(screen.getByLabelText("Opção 2")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Remover opção 1" }),
+    ).toBeNull();
+    for (let i = 0; i < 5; i += 1) {
+      fireEvent.click(screen.getByRole("button", { name: /Adicionar opção/ }));
+    }
+    expect(screen.getByLabelText("Opção 7")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Adicionar opção/ }),
+    ).toBeNull();
+    // "Importante" é só do comunicado.
+    expect(screen.queryByText("Comunicado importante")).toBeNull();
+  });
+
+  it("RH: publica o comunicado importante e avisa quantos recebem", async () => {
+    const publicar = vi.fn().mockResolvedValue({
+      publicacao: publicacaoDeTeste({ importante: true }),
+      avisados: 2,
+    });
+    render(
+      <MuralDoPortal
+        lado="rh"
+        cliente={clienteDeTeste("rh", {}, { publicar })}
+      />,
+    );
+    await screen.findByText("Seu mural ainda está vazio");
+    fireEvent.click(screen.getByText("Compartilhe algo com o time…"));
+    fireEvent.change(screen.getByLabelText("Texto da publicação"), {
+      target: { value: "Aviso **geral**" },
+    });
+    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
+    expect(
+      await screen.findByText(
+        "Comunicado publicado! 2 pessoas recebem o aviso por e-mail.",
+      ),
+    ).toBeInTheDocument();
+    expect(publicar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tipo: "comunicado",
+        texto: "Aviso **geral**",
+        importante: true,
+      }),
+    );
+  });
+
+  it("enquete: o colaborador vota; o resultado aparece depois", async () => {
+    const enquete = {
+      multipla: false,
+      anonima: true,
+      encerraEm: null,
+      encerrada: false,
+      votantes: 0,
+      meusVotos: [],
+      podeVotar: true,
+      opcoes: [
+        { id: "o1", texto: "Café", votos: null },
+        { id: "o2", texto: "Chá", votos: null },
+      ],
+    };
+    const votar = vi.fn().mockResolvedValue(
+      publicacaoDeTeste({
+        tipo: "enquete",
+        titulo: "Café ou chá?",
+        enquete: {
+          ...enquete,
+          votantes: 1,
+          meusVotos: ["o2"],
+          opcoes: [
+            { id: "o1", texto: "Café", votos: 0 },
+            { id: "o2", texto: "Chá", votos: 1 },
+          ],
+        },
+      }),
+    );
+    render(
+      <MuralDoPortal
+        lado="colaborador"
+        cliente={clienteDeTeste(
+          "colaborador",
+          {
+            itens: [
+              publicacaoDeTeste({
+                tipo: "enquete",
+                titulo: "Café ou chá?",
+                texto: null,
+                enquete,
+              }),
+            ],
+          },
+          { votar },
+        )}
+      />,
+    );
+    const cartao = await screen.findByRole("article");
+    expect(
+      within(cartao).getByText("Ninguém votou ainda.", { exact: false }),
+    ).toBeInTheDocument();
+    fireEvent.click(within(cartao).getByLabelText("Chá"));
+    fireEvent.click(within(cartao).getByRole("button", { name: "Votar" }));
+    expect(await within(cartao).findByText("100% · 1")).toBeInTheDocument();
+    expect(votar).toHaveBeenCalledWith("p1", ["o2"]);
+    expect(within(cartao).getByText(/1 pessoa votou/)).toBeInTheDocument();
+    expect(
+      within(cartao).getByRole("button", { name: "Mudar voto" }),
+    ).toBeInTheDocument();
+  });
+
+  it("evento: responder presença e desmarcar clicando de novo", async () => {
+    const evento = {
+      inicio: new Date(Date.now() + 86400000).toISOString(),
+      fim: null,
+      formato: "online" as const,
+      local: null,
+      aconteceu: false,
+      respostas: { vou: 0, talvez: 0, nao_vou: 0 },
+      minhaResposta: "vou" as const,
+    };
+    const responderPresenca = vi.fn().mockResolvedValue(
+      publicacaoDeTeste({
+        tipo: "evento",
+        evento: { ...evento, minhaResposta: null },
+      }),
+    );
+    render(
+      <MuralDoPortal
+        lado="colaborador"
+        cliente={clienteDeTeste(
+          "colaborador",
+          { itens: [publicacaoDeTeste({ tipo: "evento", evento })] },
+          { responderPresenca },
+        )}
+      />,
+    );
+    const vou = await screen.findByRole("button", { name: "Vou participar" });
+    expect(vou).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(vou);
+    await waitFor(() =>
+      expect(responderPresenca).toHaveBeenCalledWith("p1", null),
+    );
+    expect(screen.getByText("Online")).toBeInTheDocument();
+  });
+
+  it("comentários: editar só o próprio; o RH só exclui", async () => {
+    const comentarios = vi.fn().mockResolvedValue([
+      comentario({
+        id: "c1",
+        meu: true,
+        podeEditar: true,
+        podeExcluir: true,
+      }),
+      comentario({ id: "c2", texto: "De outra pessoa" }),
+    ]);
+    const { unmount } = render(
+      <MuralDoPortal
+        lado="colaborador"
+        cliente={clienteDeTeste(
+          "colaborador",
+          { itens: [publicacaoDeTeste({ comentarios: 2 })] },
+          { comentarios },
+        )}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Ver comentários" }),
+    );
+    expect(await screen.findByText("De outra pessoa")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Editar" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Excluir" })).toHaveLength(1);
+    unmount();
+
+    const doRh = vi.fn().mockResolvedValue([
+      comentario({
+        id: "c3",
+        texto: "Comentário do time",
+        podeExcluir: true,
+      }),
+    ]);
+    render(
+      <MuralDoPortal
+        lado="rh"
+        cliente={clienteDeTeste(
+          "rh",
+          { itens: [publicacaoDeTeste({ comentarios: 1 })] },
+          { comentarios: doRh },
+        )}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Ver comentários" }),
+    );
+    expect(await screen.findByText("Comentário do time")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Excluir" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Opções da publicação" }),
+    ).toBeInTheDocument();
+  });
+
+  it("comentário acima de 1.000 caracteres não é enviado", async () => {
+    render(
+      <MuralDoPortal
+        lado="colaborador"
+        cliente={clienteDeTeste("colaborador", {
+          itens: [publicacaoDeTeste()],
+        })}
+      />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Comentar" }));
+    fireEvent.change(await screen.findByLabelText("Escreva um comentário"), {
+      target: { value: "x".repeat(1001) },
+    });
+    expect(
+      screen.getByText("O comentário passa de 1000 caracteres."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Enviar comentário" }),
+    ).toBeDisabled();
+  });
+});

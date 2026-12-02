@@ -35,6 +35,11 @@ vi.mock("./AniversariantesDoPortal", () => ({
   ),
 }));
 vi.mock("./AtualizarEmails", () => ({ AtualizarEmails: () => null }));
+// T225 — o mural da página fala com um cliente em memória.
+vi.mock("../../api/muralClient", async () => {
+  const { clienteDeTeste } = await import("../mural/clienteDeTeste");
+  return { clienteDoMural: () => clienteDeTeste("rh") };
+});
 
 import { PortalRhScreen, prazoDoConvite } from "./PortalRhScreen";
 import {
@@ -205,12 +210,22 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
     expect(
       within(lateral).getByRole("button", { name: "Convidar 3 pessoas" }),
     ).toBeEnabled();
-    // F-13 — Aniversariantes antes; Convites do Portal por último.
+    // F-13 / T225 — imagem fixada, próximos eventos, aniversariantes e,
+    // por último, Convites do Portal.
     const aside = lateral.closest("aside")!;
-    const ordem = [...aside.querySelectorAll(":scope > section")].map(
-      (s) => s.getAttribute("aria-label") ?? s.getAttribute("aria-labelledby"),
+    await waitFor(() =>
+      expect(
+        [...aside.querySelectorAll(":scope > section")].map(
+          (s) =>
+            s.getAttribute("aria-label") ?? s.getAttribute("aria-labelledby"),
+        ),
+      ).toEqual([
+        "Imagem fixada no mural",
+        "portal-rh-eventos-titulo",
+        "Aniversariantes",
+        "portal-rh-convites-titulo",
+      ]),
     );
-    expect(ordem).toEqual(["Aniversariantes", "portal-rh-convites-titulo"]);
   });
 
   it("singular nos números e saudação sem nome", async () => {

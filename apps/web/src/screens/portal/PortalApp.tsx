@@ -454,6 +454,12 @@ function MenuLateral({
 }) {
   const { perfil, navegar } = usePortal();
   const pesquisas = perfil.pendencias.pesquisas;
+  const novasNoMural = perfil.pendencias.muralNovas ?? 0;
+  const rotuloDoMural = plural(
+    novasNoMural,
+    "novidade no mural",
+    "novidades no mural",
+  );
   const raizRef = useRef<HTMLElement | null>(null);
   const rotuloPesquisas = plural(
     pesquisas,
@@ -536,6 +542,13 @@ function MenuLateral({
                   </span>
                 ) : item.id === "pesquisas" ? (
                   <Contador n={pesquisas} rotulo={rotuloPesquisas} />
+                ) : item.id === "inicio" && recolhido && novasNoMural > 0 ? (
+                  <span className="portal-menu__ponto">
+                    <span className="portal-so-leitor">{rotuloDoMural}</span>
+                  </span>
+                ) : item.id === "inicio" ? (
+                  // T225 — R-19: novidades do mural desde a última visita.
+                  <Contador n={novasNoMural} rotulo={rotuloDoMural} />
                 ) : null}
               </a>
             </li>
@@ -751,6 +764,17 @@ function BarraInferior({
             >
               <span className="portal-barra__icone">
                 <Icone tamanho={22} />
+                {id === "inicio" && (perfil.pendencias.muralNovas ?? 0) > 0 ? (
+                  <span className="portal-barra__ponto">
+                    <span className="portal-so-leitor">
+                      {plural(
+                        perfil.pendencias.muralNovas ?? 0,
+                        "novidade no mural",
+                        "novidades no mural",
+                      )}
+                    </span>
+                  </span>
+                ) : null}
                 {id === "pesquisas" && perfil.pendencias.pesquisas > 0 ? (
                   <span className="portal-barra__ponto">
                     <span className="portal-so-leitor">

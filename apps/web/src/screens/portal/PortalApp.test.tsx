@@ -113,6 +113,26 @@ describe("T224 — shell do Portal (computador)", () => {
     expect(window.location.hash).toBe("#/portal/inicio");
   });
 
+  it("T225 — novidades do mural no item Início, com plural", async () => {
+    vi.mocked(obterPerfil).mockResolvedValue({
+      ...PERFIL_DE_TESTE,
+      pendencias: {
+        pesquisas: 0,
+        pedidosEmAberto: 0,
+        alteracaoPendente: false,
+        muralNovas: 3,
+      },
+    });
+    render(<PortalApp onSair={vi.fn()} />);
+    await screen.findByRole("heading", { name: "Tela inicio" });
+    const menu = screen.getByRole("navigation", {
+      name: "Portal do colaborador",
+    });
+    expect(
+      within(menu).getByLabelText("3 novidades no mural"),
+    ).toHaveTextContent("3");
+  });
+
   it("navega pelo menu e a URL acompanha", async () => {
     render(<PortalApp onSair={vi.fn()} />);
     await screen.findByRole("heading", { name: "Tela inicio" });

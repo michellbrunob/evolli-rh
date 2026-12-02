@@ -228,6 +228,8 @@ export interface PendenciasDoPortal {
   pesquisas: number;
   pedidosEmAberto: number;
   alteracaoPendente: boolean;
+  /** T225 — publicações novas no mural desde a última visita. */
+  muralNovas?: number;
 }
 
 export function obterPerfil(): Promise<PerfilDoPortal> {
@@ -244,6 +246,17 @@ export function obterInicio(): Promise<InicioDoPortal> {
   return pedir("/portal/eu/inicio");
 }
 
+/** T225 — evento do mural no mês do calendário. */
+export interface EventoDoMuralNoCalendario {
+  id: string;
+  titulo: string;
+  dia: string;
+  inicio: string;
+  fim: string | null;
+  formato: "local" | "online";
+  local: string | null;
+}
+
 export interface CalendarioDoPortal {
   mes: string;
   feriados: { dia: string; nome: string }[];
@@ -255,11 +268,13 @@ export interface CalendarioDoPortal {
     fim: string | null;
     status: string;
   }[];
+  /** T225 — os eventos do mural no mês (opcional em respostas antigas). */
+  eventos?: EventoDoMuralNoCalendario[];
   /** Até 4 itens a partir de hoje, atravessando os meses. */
   proximos: {
     dia: string;
     nome: string;
-    tipo: "feriado" | "aniversario" | "ausencia";
+    tipo: "feriado" | "aniversario" | "ausencia" | "evento";
     voce?: boolean;
   }[];
 }

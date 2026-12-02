@@ -12,6 +12,11 @@ import {
 
 vi.mock("../../api/portalClient", () => ({ obterInicio: vi.fn() }));
 import { obterInicio } from "../../api/portalClient";
+// T225 — o mural do Início fala com um cliente em memória.
+vi.mock("../../api/muralClient", async () => {
+  const { clienteDeTeste } = await import("../mural/clienteDeTeste");
+  return { clienteDoMural: () => clienteDeTeste("colaborador") };
+});
 
 /** T224 — Início do Portal. Dados sintéticos. */
 const PERFIL: PerfilDoPortal = {
@@ -94,7 +99,11 @@ describe("T224 — Início do Portal", () => {
     // P-32 — feriados ficam no Calendário; aqui, só eventos da empresa.
     expect(screen.queryByText("Natal")).toBeNull();
     expect(
-      within(eventos).getByText("Nenhum evento agendado por enquanto."),
+      await within(eventos).findByText("Nenhum evento agendado por enquanto."),
+    ).toBeInTheDocument();
+    // T225 — o mural fica abaixo do "Para você".
+    expect(
+      await screen.findByRole("heading", { name: "Mural" }),
     ).toBeInTheDocument();
     // P-31 — data do aniversário em pílula, nome numa linha só.
     expect(within(aniversarios_(screen)).getByText("10 dez")).toHaveClass(
@@ -122,7 +131,7 @@ describe("T224 — Início do Portal", () => {
     montar();
     expect(await screen.findByText("Tudo em dia")).toBeInTheDocument();
     expect(
-      screen.getByText("Nenhum evento agendado por enquanto."),
+      await screen.findByText("Nenhum evento agendado por enquanto."),
     ).toBeInTheDocument();
   });
 
