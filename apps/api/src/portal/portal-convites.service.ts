@@ -568,6 +568,19 @@ export class PortalConvitesService {
       if (!p) return this.negar(ctx, colaboradorId, empresaId);
       nome = p.nome;
       para = p.email;
+    } else {
+      // F-27 — sem pessoa escolhida: a 1ª (em ordem de nome) que pode receber
+      // agora (com e-mail, sem conta e sem convite valendo); senão, a 1ª com
+      // convite enviado; só sem ninguém, o texto genérico.
+      const todas = await this.situacoes(this.prisma, empresaId);
+      const alvo =
+        todas.find(
+          (p) => p.situacao === "nao_convidado" || p.situacao === "expirado",
+        ) ?? todas.find((p) => p.situacao === "convidado");
+      if (alvo) {
+        nome = alvo.nome;
+        para = alvo.email;
+      }
     }
     const pn = primeiroNome(nome);
     const cfg = await this.configuracao.efetiva();

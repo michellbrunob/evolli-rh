@@ -16,7 +16,7 @@
  * O servidor decide cada requisição (`portal_convite`,
  * `portal_alteracao_dados`): RH, DP e o master técnico.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   enviarConvites,
   obterConvites,
@@ -31,6 +31,7 @@ import {
 } from "../../app/rotasDoShell";
 import { Button } from "../../components";
 import { plural } from "../../format/plural";
+import { useTrilhaComplementar } from "../../app/trilhaComplementar";
 import { Dialog } from "../../ui";
 import {
   IconeEnviar,
@@ -61,6 +62,8 @@ export function PortalRhScreen({
   readonly onTituloIdChange?: (id: string) => void;
 }) {
   const [pagina, setPagina] = useState<PaginaDoPortalRh>(paginaAtual);
+  const paginaRef = useRef(pagina);
+  paginaRef.current = pagina;
   const [dados, setDados] = useState<ResumoDosConvites | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [vez, setVez] = useState(0);
@@ -77,10 +80,16 @@ export function PortalRhScreen({
   }, [onTituloIdChange]);
 
   // A página vem do endereço: voltar e avançar do navegador trocam a página.
+  // F-05 — trocar de página fecha a gaveta e volta ao topo.
   useEffect(() => {
     const aoMudar = () => {
       const p = paginaDoPortalRh(window.location.hash);
-      if (p) setPagina(p);
+      if (!p) return;
+      if (p !== paginaRef.current) {
+        setGavetaAberta(false);
+        window.scrollTo?.(0, 0);
+      }
+      setPagina(p);
     };
     window.addEventListener("popstate", aoMudar);
     window.addEventListener("hashchange", aoMudar);
@@ -129,6 +138,24 @@ export function PortalRhScreen({
     setPagina(destino);
     window.scrollTo?.(0, 0);
   }, []);
+
+  // F-03 — a trilha fica só na barra do topo: "Portal" no início e
+  // "Portal / Convidar o time" na outra página (o "Portal" volta ao início).
+  useTrilhaComplementar(pagina === "convidar" ? "Convidar o time" : null, () =>
+    irPara("inicio"),
+  );
+
+  // F-04 — o título da aba do navegador acompanha a página.
+  useEffect(() => {
+    const antes = document.title;
+    document.title =
+      pagina === "convidar"
+        ? "Convidar o time para o Portal · Evolli"
+        : "Portal · Evolli";
+    return () => {
+      document.title = antes;
+    };
+  }, [pagina]);
 
   async function enviar(ids: string[]) {
     setEnviando(true);

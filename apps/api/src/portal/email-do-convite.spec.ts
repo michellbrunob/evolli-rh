@@ -2,8 +2,17 @@ import { MARCADOR_DA_URL } from "../email/modelo-email";
 import {
   assuntoDoConvite,
   caminhoDaAtivacao,
+  iniciaisDaEmpresa,
   montarEmailDoConvite,
 } from "./email-do-convite";
+
+/** O trecho do HTML dentro do elemento marcado com `data-evolli`. */
+function trechoDe(html: string, marca: string): string {
+  const i = html.indexOf(`data-evolli="${marca}"`);
+  if (i < 0) return "";
+  const fim = html.indexOf(`data-evolli="fim-${marca}"`, i);
+  return html.slice(i, fim < 0 ? undefined : fim);
+}
 
 /** T224 — o e-mail do convite (dados sintéticos). */
 describe("e-mail do convite do Portal", () => {
@@ -15,7 +24,7 @@ describe("e-mail do convite do Portal", () => {
 
   it("assunto com o primeiro nome e a empresa", () => {
     expect(assuntoDoConvite("Ana", "Empresa X")).toBe(
-      "Ana, a Empresa X liberou seu acesso ao Portal do Colaborador",
+      "Ana, a Empresa X convidou você para o Portal do Colaborador",
     );
   });
 
@@ -67,6 +76,49 @@ describe("e-mail do convite do Portal", () => {
     ]) {
       expect(email.html).toContain(t);
     }
+  });
+
+  it("F-28: o bloco colorido leva o celular (9:41, cantos arredondados, atalhos em lista com ícone), o título, o texto e o botão", () => {
+    const topo = trechoDe(email.html, "topo");
+    expect(topo).toMatch(/linear-gradient/);
+    // Círculos concêntricos decorativos em volta do celular.
+    expect(topo.match(/data-evolli="anel"/g)?.length).toBe(2);
+    const celular = trechoDe(email.html, "celular");
+    expect(celular).toContain("9:41");
+    expect(celular).toMatch(/border-radius:\s*\d+px/);
+    // Um atalho por linha, cada um com ícone.
+    const atalhos = celular.match(/data-evolli="atalho"/g) ?? [];
+    expect(atalhos).toHaveLength(4);
+    expect(celular.match(/data-evolli="icone"/g)?.length).toBe(4);
+    // Título, texto e botão dentro do bloco colorido.
+    expect(topo).toContain("Seu acesso ao Portal está pronto");
+    expect(topo).toContain("Confirmar meu e-mail");
+    expect(topo).toContain("liberou seu acesso ao Portal do Colaborador");
+  });
+
+  it("F-29: os 3 passos numa linha, ligados por traço; selos com ícone", () => {
+    const passos = trechoDe(email.html, "passos");
+    expect(passos.match(/data-evolli="passo"/g)?.length).toBe(3);
+    expect(passos.match(/data-evolli="traco"/g)?.length).toBe(2);
+    // O 1º círculo destacado (fundo cheio), os outros claros.
+    expect(passos).toMatch(/data-evolli="passo"[^>]*data-destaque="sim"/);
+    const selos = trechoDe(email.html, "selos");
+    expect(selos.match(/data-evolli="icone-selo"/g)?.length).toBe(2);
+  });
+
+  it("F-30: dúvidas à parte do aviso de segurança; assinatura com avatar da empresa", () => {
+    const aviso = trechoDe(email.html, "aviso");
+    expect(aviso).toContain("Não reconhece este convite?");
+    expect(aviso).not.toContain("Dúvidas sobre o Portal?");
+    expect(email.html).toContain(
+      "Dúvidas sobre o Portal? Fale com o RH da sua empresa.",
+    );
+    const assinatura = trechoDe(email.html, "assinatura");
+    expect(assinatura).toContain(">ES<");
+    expect(assinatura).toContain("RH da Empresa &lt;Sintética&gt;");
+    expect(assinatura).toContain("Enviado pelo Evolli");
+    expect(iniciaisDaEmpresa("Empresa Exemplo Ltda.")).toBe("EL");
+    expect(iniciaisDaEmpresa("123")).toBe("RH");
   });
 
   it("sem imagem nem rastreador", () => {

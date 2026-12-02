@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api/portalClient";
 
@@ -114,5 +120,19 @@ describe("AtualizarEmails", () => {
       await screen.findByText("Envie o modelo preenchido, em .xlsx."),
     ).toBeInTheDocument();
     expect(api.conferirEmailsDoTime).not.toHaveBeenCalled();
+  });
+
+  it("F-23: ação discreta (link) e a janela fecha pelo X, como as outras", async () => {
+    render(<AtualizarEmails onConcluido={vi.fn()} />);
+    const acao = screen.getByRole("button", { name: "Atualizar e-mails" });
+    expect(acao).toHaveClass("portal-rh__link");
+    fireEvent.click(acao);
+    const janela = await screen.findByRole("dialog", {
+      name: "Atualizar e-mails do time",
+    });
+    // O "Fechar" do cabeçalho é o X (só ícone), não um botão de texto.
+    const fechar = within(janela).getAllByRole("button", { name: "Fechar" });
+    expect(fechar).toHaveLength(1);
+    expect(fechar[0]!.textContent?.trim()).toBe("");
   });
 });

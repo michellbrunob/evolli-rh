@@ -11,10 +11,11 @@ import { rotaDaFicha } from "../../app/rotasDoShell";
 import { Button } from "../../components";
 import { plural } from "../../format/plural";
 import { Sheet } from "../../ui";
-import { IconeEnviar, IconeInformacao } from "../../ui/icones";
+import { IconeEnviar } from "../../ui/icones";
 import {
   FILTROS_DA_GAVETA,
   cargoEDepartamento,
+  classeDoAvatar,
   estadoDaLinha,
   loteDaGaveta,
   noFiltro,
@@ -58,7 +59,6 @@ export function GavetaQuemFalta({
         <div className="portal-rh-gaveta__rodape">
           {semEmail > 0 ? (
             <p className="portal-rh-gaveta__nota">
-              <IconeInformacao tamanho={16} />
               {`${semEmail === 1 ? "A pessoa sem e-mail fica" : `As ${semEmail} pessoas sem e-mail ficam`} de fora do envio. Cadastre o e-mail na ficha para convidar.`}
             </p>
           ) : null}
@@ -109,7 +109,10 @@ export function GavetaQuemFalta({
                 })}
                 onClick={onFechar}
               >
-                <span className="portal-rh__avatar" aria-hidden="true">
+                <span
+                  className={classeDoAvatar(p.colaboradorId)}
+                  aria-hidden="true"
+                >
                   {iniciaisDe(p.nome)}
                 </span>
                 <span className="portal-rh-gaveta__texto">

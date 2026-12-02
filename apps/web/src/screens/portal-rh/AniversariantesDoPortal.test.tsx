@@ -36,6 +36,22 @@ describe("D-06 — Aniversariantes no Portal do RH", () => {
     expect(itens[0]).toHaveTextContent("Ana Sintética Souza");
     expect(itens[0]).toHaveTextContent("10 dez");
     expect(itens[1]).toHaveTextContent("3 jan");
+    // F-12 — ícone de bolo em quadro, "Próximos" abaixo do título, data em
+    // pílula e avatar com tom por pessoa.
+    expect(
+      cartao.querySelector(".aniversariantes-rh__icone svg"),
+    ).not.toBeNull();
+    expect(
+      cartao.querySelector(
+        ".aniversariantes-rh__cabeca .aniversariantes-rh__sub",
+      ),
+    ).toHaveTextContent("Próximos");
+    expect(itens[0]!.querySelector(".aniversariantes-rh__data")).toHaveClass(
+      "aniversariantes-rh__pilula",
+    );
+    expect(
+      itens[0]!.querySelector("[class*='portal-rh__avatar--tom-']"),
+    ).not.toBeNull();
   });
 
   it("vazio: texto próprio", async () => {

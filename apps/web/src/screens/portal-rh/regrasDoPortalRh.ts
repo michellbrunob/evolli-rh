@@ -154,3 +154,29 @@ export function primeiroNomeDe(nome: string | null | undefined): string | null {
   const p = (nome ?? "").trim().split(/\s+/)[0];
   return p ? p : null;
 }
+
+/** Quantos tons de avatar há (os tokens `--grafico-1` a `--grafico-6`). */
+export const TONS_DE_AVATAR = 6;
+
+/**
+ * F-14 — o tom do avatar de iniciais de cada pessoa (1 a 6), sempre o mesmo
+ * para o mesmo id: a cor muda entre pessoas, não entre visitas.
+ */
+export function tomDoAvatar(id: string): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i += 1) {
+    h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  }
+  return (h % TONS_DE_AVATAR) + 1;
+}
+
+/** A classe do avatar de iniciais com o tom da pessoa. */
+export function classeDoAvatar(id: string, extra = ""): string {
+  return [
+    "portal-rh__avatar",
+    `portal-rh__avatar--tom-${tomDoAvatar(id)}`,
+    extra,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}

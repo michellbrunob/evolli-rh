@@ -807,6 +807,10 @@ describe("T224 — item Portal: selo Beta e contador de pendências", () => {
     expect(item).toHaveTextContent("Beta");
     expect(item).toHaveTextContent("3 pendentes");
     expect(item.querySelector("[data-selo='beta']")).not.toBeNull();
+    // F-01 — o selo na mesma linha do nome (dentro do rótulo).
+    expect(
+      item.querySelector(".painel-nav__rotulo [data-selo='beta']"),
+    ).not.toBeNull();
   });
 
   it("sem pendências, sem contador; um pendente no singular", () => {

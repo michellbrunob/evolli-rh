@@ -144,6 +144,13 @@ marca Evolli.
   "Conta ativa", criação e último acesso ou o convite (selo "Convite enviado") com e-mail e prazo; menu ⋯
   "Reenviar convite"; a janela de convite lista também os sem e-mail, com caixa bloqueada. Revogar e reenviar
   individual ficam na ficha; textos do Portal do RH neutros de gênero; mural fica para a fatia 2.
+- Pente fino do Portal do RH (F-01..F-35): conteúdo em 1080 px centralizado; trilha só na barra do topo ("Portal" e
+  "Portal / Convidar o time") e título da aba por página; selo "Beta" na linha do item; ilustração própria em SVG
+  no "Primeiros passos"; cor de avatar fixa por pessoa sobre os tokens de gráfico; "Como funciona" em 4 cartões
+  com miniaturas próprias; privacidade numa caixa só e regras em cartões horizontais; prévia de 640 px com a 1ª
+  pessoa que pode receber; e-mail com bloco de marca, celular e passos em linha; janela de convite da ficha com
+  680 px, cabeçalho em faixa, cartões horizontais e lista curta com "Ver mais". Mantida a confirmação "Enviar N
+  convites?".
 - Sugestão de outra data: a pessoa vê as datas sugeridas em Férias e ausências e aceita (o pedido passa às datas
   sugeridas e volta ao RH, com nova conferência de vínculo, sobreposição e saldo) ou recusa (o pedido é cancelado
   e o saldo volta); só a própria pessoa responde (404 para pedido de outra), com auditoria própria.

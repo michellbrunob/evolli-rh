@@ -13,7 +13,8 @@ import {
   type LinhaDaPlanilhaDeEmails,
   type PreviaDosEmails,
 } from "../../api/portalClient";
-import { Button, Modal } from "../../components";
+import { Button } from "../../components";
+import { Dialog } from "../../ui";
 import { plural } from "../../format/plural";
 import {
   IconeBaixarArquivo,
@@ -116,11 +117,16 @@ export function AtualizarEmails({
 
   return (
     <>
-      <Button type="button" variant="secondary" onClick={() => setAberto(true)}>
-        <IconeEmail tamanho={16} />
+      {/* F-23: ação discreta do cartão de cobertura (link de texto). */}
+      <button
+        type="button"
+        className="portal-rh__link"
+        onClick={() => setAberto(true)}
+      >
+        <IconeEmail tamanho={14} />
         Atualizar e-mails
-      </Button>
-      <Modal
+      </button>
+      <Dialog
         aberto={aberto}
         titulo="Atualizar e-mails do time"
         descricao="Complete os e-mails numa planilha e envie de volta. Só o e-mail muda no cadastro."
@@ -251,7 +257,7 @@ export function AtualizarEmails({
             {erro}
           </p>
         ) : null}
-      </Modal>
+      </Dialog>
     </>
   );
 }

@@ -468,6 +468,29 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       // D-26 — a moldura do celular com a saudação e os atalhos.
       expect(r.body.html).toContain("Holerite");
       expect(r.body.html).toContain("Novo");
+      // F-27 — sem pessoa escolhida, a prévia usa a 1ª que pode receber agora
+      // (com e-mail e sem conta), em ordem de nome: título e "Para" dela.
+      const lista = await get("/v1/portal/convites", rhA).expect(200);
+      const primeira = (
+        lista.body.pessoas as {
+          nome: string;
+          email: string | null;
+          situacao: string;
+        }[]
+      ).find(
+        (p) =>
+          p.email !== null &&
+          (p.situacao === "nao_convidado" || p.situacao === "expirado"),
+      );
+      const geral = await get("/v1/portal/convites/previa", rhA).expect(200);
+      if (primeira) {
+        expect(geral.body.para).toBe(primeira.email);
+        expect(geral.body.assunto).toBe(
+          `${primeira.nome.split(" ")[0]}, a Empresa PRTA convidou você para o Portal do Colaborador`,
+        );
+      } else {
+        expect(geral.body.para).toBeNull();
+      }
     });
 
     it("aniversariantes: só da empresa do RH, só dia e mês (sem o ano)", async () => {

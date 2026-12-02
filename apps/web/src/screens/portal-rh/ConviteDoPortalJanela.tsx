@@ -19,11 +19,12 @@ import { formatarInstante } from "../../format/data";
 import { plural } from "../../format/plural";
 import { Dialog } from "../../ui";
 import {
-  IconeAviao,
   IconeBeneficios,
+  IconeCasa,
   IconeEnviar,
+  IconeFolha,
+  IconeInformacao,
   IconePesquisas,
-  IconePortal,
   IconeRecomendacao,
 } from "../../ui/icones";
 import { PreviaDoConviteJanela } from "./PreviaDoConviteJanela";
@@ -40,11 +41,15 @@ export interface ConviteDoPortalJanelaProps {
   readonly onConcluido?: (mensagem: string) => void;
 }
 
+// F-32 — 3 cartões de uma linha (sem "Avisos": o mural fica para a fatia 2).
 const ENCONTRA: readonly [typeof IconeBeneficios, string, string][] = [
-  [IconeBeneficios, "Benefícios", "Os da pessoa e o desconto do mês"],
-  [IconePesquisas, "Pesquisas", "As que a empresa enviar"],
-  [IconeAviao, "Férias e holerite", "Saldo, pedidos e holerites"],
+  [IconeBeneficios, "Benefícios", "Os da própria pessoa"],
+  [IconePesquisas, "Pesquisas", "Enviadas pela empresa"],
+  [IconeFolha, "Férias e holerite", "Saldo, pedidos e holerites"],
 ];
+
+/** F-34 — a lista do "convidar mais" mostra os primeiros; o resto, sob pedido. */
+const PRIMEIROS_DA_LISTA = 5;
 
 /**
  * "3 ainda não acessaram; 2 têm e-mail e podem receber agora." — com plural
@@ -86,6 +91,7 @@ export function ConviteDoPortalJanela({
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [previa, setPrevia] = useState(false);
+  const [listaToda, setListaToda] = useState(false);
   const primeiro = primeiroNomeDe(nome);
 
   useEffect(() => {
@@ -94,6 +100,7 @@ export function ConviteDoPortalJanela({
     setPessoas(null);
     setFalhou(false);
     setErro(null);
+    setListaToda(false);
     obterConvites().then(
       (r) => {
         if (!vivo) return;
@@ -193,21 +200,18 @@ export function ConviteDoPortalJanela({
     <>
       <Dialog
         aberto={aberto && !previa}
+        className="convite-janela"
         titulo={`Convidar ${primeiro} para o Portal`}
-        descricao="A pessoa cria a própria conta e passa a ver as próprias informações."
-        icone={<IconePortal tamanho={24} />}
+        subtitulo="A pessoa cria a própria conta e passa a ver as próprias informações."
+        icone={<IconeCasa tamanho={26} />}
         bloqueado={enviando}
         onFechar={onFechar}
         rodape={
           <div className="portal-rh-convite__rodape">
             {semEmail > 0 ? (
-              <span className="portal-rh__pessoa-sub">
-                {plural(
-                  semEmail,
-                  "pessoa sem e-mail fica",
-                  "pessoas sem e-mail ficam",
-                )}{" "}
-                para depois
+              <span className="portal-rh-convite__nota">
+                <IconeInformacao tamanho={16} />
+                {`${semEmail} sem e-mail ${semEmail === 1 ? "fica" : "ficam"} para depois`}
               </span>
             ) : null}
             <span className="portal-rh-convite__rodape-acoes">
@@ -256,9 +260,16 @@ export function ConviteDoPortalJanela({
               <ul className="portal-rh-convite__cartoes">
                 {ENCONTRA.map(([Icone, titulo, texto]) => (
                   <li key={titulo} className="portal-rh-convite__cartao">
-                    <Icone tamanho={20} />
-                    <strong>{titulo}</strong>
-                    <span className="portal-rh__pessoa-sub">{texto}</span>
+                    <span
+                      className="portal-rh-convite__cartao-icone"
+                      aria-hidden="true"
+                    >
+                      <Icone tamanho={20} />
+                    </span>
+                    <span className="portal-rh-convite__cartao-texto">
+                      <strong>{titulo}</strong>
+                      <span className="portal-rh__pessoa-sub">{texto}</span>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -331,7 +342,10 @@ export function ConviteDoPortalJanela({
                       className="portal-rh-convite__lista"
                       aria-label="Pessoas para convidar"
                     >
-                      {naLista.map((p) => (
+                      {(listaToda
+                        ? naLista
+                        : naLista.slice(0, PRIMEIROS_DA_LISTA)
+                      ).map((p) => (
                         <li key={p.colaboradorId}>
                           <label
                             className={
@@ -382,6 +396,17 @@ export function ConviteDoPortalJanela({
                         </li>
                       ))}
                     </ul>
+                  ) : null}
+                  {(aproveitar || prontos.length === 0) &&
+                  !listaToda &&
+                  naLista.length > PRIMEIROS_DA_LISTA ? (
+                    <button
+                      type="button"
+                      className="portal-rh-convite__link portal-rh-convite__ver-mais"
+                      onClick={() => setListaToda(true)}
+                    >
+                      {`Ver mais ${naLista.length - PRIMEIROS_DA_LISTA}`}
+                    </button>
                   ) : null}
                 </div>
               ) : null}

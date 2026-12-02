@@ -5,6 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   AlteracaoDeDados,
@@ -29,11 +30,36 @@ const usuarios = vi.hoisted(() => ({ obterUsuarioAtual: vi.fn() }));
 vi.mock("../../api/usersClient", () => usuarios);
 // Os cartões que vêm de outras partes da tela têm testes próprios.
 vi.mock("./AniversariantesDoPortal", () => ({
-  AniversariantesDoPortal: () => null,
+  AniversariantesDoPortal: () => (
+    <section aria-label="Aniversariantes">Aniversariantes</section>
+  ),
 }));
 vi.mock("./AtualizarEmails", () => ({ AtualizarEmails: () => null }));
 
 import { PortalRhScreen, prazoDoConvite } from "./PortalRhScreen";
+import {
+  ProvedorDeTrilhaComplementar,
+  useComplementoDaTrilha,
+} from "../../app/trilhaComplementar";
+
+/** A trilha que a página declara para a barra do topo. */
+function TrilhaDeclarada() {
+  const c = useComplementoDaTrilha();
+  return (
+    <p data-testid="trilha">
+      {c ? c.niveis.map((n) => n.rotulo).join(" / ") : "(nenhuma)"}
+    </p>
+  );
+}
+
+function comTrilha(ui: ReactElement) {
+  return (
+    <ProvedorDeTrilhaComplementar>
+      {ui}
+      <TrilhaDeclarada />
+    </ProvedorDeTrilhaComplementar>
+  );
+}
 import { CHAVE_PRIMEIROS_PASSOS } from "./InicioDoPortalRh";
 
 const pessoa = (
@@ -131,7 +157,7 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Olá, Rita! Este é o Portal do colaborador.",
+        name: "Boas-vindas ao Portal, Rita!",
       }),
     ).toBeInTheDocument();
     expect(titulo).toHaveBeenCalledWith("portal-rh-titulo");
@@ -140,15 +166,28 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
         /^(Segunda|Terça|Quarta|Quinta|Sexta)-feira, |^(Sábado|Domingo), /,
       ),
     ).toBeInTheDocument();
+    expect(document.title).toBe("Portal · Evolli");
     const passos = screen.getByRole("region", {
-      name: /O Portal já está pronto/,
+      name: /O Portal está pronto/,
     });
     const numeros = within(passos).getByRole("list", {
       name: "Situação do time",
     });
-    expect(numeros).toHaveTextContent("2 com e-mailrecebem o convite agora");
-    expect(numeros).toHaveTextContent("1 sem e-mailcomplete o cadastro");
-    expect(numeros).toHaveTextContent("1 no Portalpessoa já entrou");
+    // F-08 — o número separado do rótulo (número grande, rótulo menor).
+    expect(numeros).toHaveTextContent("2com e-mailrecebem o convite agora");
+    expect(numeros).toHaveTextContent("1sem e-mailcomplete o cadastro");
+    expect(numeros).toHaveTextContent("1no Portalpessoa já entrou");
+    expect(numeros.querySelectorAll(".portal-rh-passos__numero")).toHaveLength(
+      3,
+    );
+    // F-11 — "Como funciona" é link (abre em outra aba também).
+    expect(
+      within(passos).getByRole("link", { name: "Como funciona" }),
+    ).toHaveAttribute("href", "#/portal-do-colaborador/convidar");
+    // F-06 — a ilustração (SVG próprio) com o contador do envelope.
+    expect(
+      passos.querySelector(".portal-rh-passos__ilustracao svg"),
+    ).not.toBeNull();
     expect(
       within(passos).getByRole("button", { name: "Convidar 2 colaboradores" }),
     ).toBeEnabled();
@@ -165,6 +204,34 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
     expect(lateral).toHaveTextContent("válido por 7 dias");
     expect(
       within(lateral).getByRole("button", { name: "Convidar 3 pessoas" }),
+    ).toBeEnabled();
+    // F-13 — Aniversariantes antes; Convites do Portal por último.
+    const aside = lateral.closest("aside")!;
+    const ordem = [...aside.querySelectorAll(":scope > section")].map(
+      (s) => s.getAttribute("aria-label") ?? s.getAttribute("aria-labelledby"),
+    );
+    expect(ordem).toEqual(["Aniversariantes", "portal-rh-convites-titulo"]);
+  });
+
+  it("singular nos números e saudação sem nome", async () => {
+    usuarios.obterUsuarioAtual.mockResolvedValue({ nomeExibicao: null });
+    api.obterConvites.mockResolvedValue({
+      ...RESUMO,
+      resumo: { ...RESUMO.resumo, comEmail: 1, prontos: 1, noPortal: 2 },
+      pessoas: RESUMO.pessoas.filter((p) => p.colaboradorId !== "b"),
+    });
+    render(<PortalRhScreen />);
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Boas-vindas ao Portal!",
+      }),
+    ).toBeInTheDocument();
+    const numeros = screen.getByRole("list", { name: "Situação do time" });
+    expect(numeros).toHaveTextContent("1com e-mailrecebe o convite agora");
+    expect(numeros).toHaveTextContent("2no Portalpessoas já entraram");
+    expect(
+      screen.getByRole("button", { name: "Convidar 1 colaborador" }),
     ).toBeEnabled();
   });
 
@@ -200,14 +267,14 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
       await screen.findByRole("button", { name: "Lembrar depois" }),
     );
     expect(
-      screen.queryByRole("region", { name: /O Portal já está pronto/ }),
+      screen.queryByRole("region", { name: /O Portal está pronto/ }),
     ).toBeNull();
     expect(window.localStorage.getItem(CHAVE_PRIMEIROS_PASSOS)).toBe("oculto");
     fireEvent.click(
       screen.getByRole("button", { name: "Mostrar os primeiros passos" }),
     );
     expect(
-      screen.getByRole("region", { name: /O Portal já está pronto/ }),
+      screen.getByRole("region", { name: /O Portal está pronto/ }),
     ).toBeInTheDocument();
   });
 
@@ -276,6 +343,12 @@ describe("T224 — gaveta Quem ainda não está no Portal", () => {
     expect(gaveta).toHaveTextContent(
       "A pessoa sem e-mail fica de fora do envio.",
     );
+    // F-14 — avatar com tom por pessoa.
+    expect(
+      within(gaveta)
+        .getAllByRole("link")[0]!
+        .querySelector("[class*='portal-rh__avatar--tom-']"),
+    ).not.toBeNull();
     // O mesmo N em qualquer filtro: todos com e-mail e sem conta.
     fireEvent.click(
       within(gaveta).getByRole("button", { name: "Convidar 3 pessoas" }),
@@ -297,10 +370,9 @@ describe("T224 — gaveta Quem ainda não está no Portal", () => {
 
 describe("T224 — Convidar o time para o Portal", () => {
   it("Como funciona abre a página; números, cobertura, passos e regras", async () => {
-    render(<PortalRhScreen />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Como funciona" }),
-    );
+    render(comTrilha(<PortalRhScreen />));
+    expect(await screen.findByTestId("trilha")).toHaveTextContent("(nenhuma)");
+    fireEvent.click(await screen.findByRole("link", { name: "Como funciona" }));
     expect(
       await screen.findByRole("heading", {
         level: 1,
@@ -308,15 +380,18 @@ describe("T224 — Convidar o time para o Portal", () => {
       }),
     ).toBeInTheDocument();
     expect(window.location.hash).toBe("#/portal-do-colaborador/convidar");
-    expect(
-      screen.getByRole("navigation", { name: "Trilha" }),
-    ).toHaveTextContent("Portal/Convidar o time");
+    // F-03 — a trilha fica só na barra do topo ("Portal / Convidar o time").
+    expect(screen.queryByRole("navigation", { name: "Trilha" })).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByTestId("trilha")).toHaveTextContent("Convidar o time"),
+    );
+    expect(document.title).toBe("Convidar o time para o Portal · Evolli");
     const numeros = screen.getByRole("list", { name: "Números do Portal" });
     expect(numeros).toHaveTextContent(
       "Colaboradores ativos6Base para o convite",
     );
     expect(numeros).toHaveTextContent("Com e-mail2Mais 1 já convidado");
-    expect(numeros).toHaveTextContent("Sem e-mail1Precisam de cadastro antes");
+    expect(numeros).toHaveTextContent("Sem e-mail1Precisa de cadastro antes");
     expect(numeros).toHaveTextContent("No Portal1Já criou a conta");
     expect(
       screen.getByRole("heading", {
@@ -345,10 +420,11 @@ describe("T224 — Convidar o time para o Portal", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: /Este é o Portal do colaborador/,
+        name: /Boas-vindas ao Portal/,
       }),
     ).toBeInTheDocument();
     expect(window.location.hash).toBe("#/portal-do-colaborador");
+    expect(screen.getByTestId("trilha")).toHaveTextContent("(nenhuma)");
   });
 
   it("o endereço abre direto a página e voltar do navegador troca de página", async () => {
@@ -365,9 +441,29 @@ describe("T224 — Convidar o time para o Portal", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: /Este é o Portal do colaborador/,
+        name: /Boas-vindas ao Portal/,
       }),
     ).toBeInTheDocument();
+  });
+
+  it("F-05 — trocar de página pelo endereço fecha a gaveta e volta ao topo", async () => {
+    const rolar = vi.fn();
+    window.scrollTo = rolar as unknown as typeof window.scrollTo;
+    render(<PortalRhScreen />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ver todos" }));
+    await screen.findByRole("dialog", {
+      name: "Quem ainda não está no Portal",
+    });
+    window.history.replaceState(null, "", "/#/portal-do-colaborador/convidar");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", {
+          name: "Quem ainda não está no Portal",
+        }),
+      ).toBeNull(),
+    );
+    expect(rolar).toHaveBeenCalled();
   });
 
   it("prazo do convite, com plural", () => {

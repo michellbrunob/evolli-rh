@@ -2,6 +2,8 @@
 
 .portal-rh {
   min-width: 0;
+  max-width: 1080px;
+  margin-inline: auto;
 }
 
 .portal-rh__cabecalho {
@@ -284,36 +286,6 @@
   white-space: nowrap;
 }
 
-/* ---- prévia do e-mail ---- */
-.portal-rh-previa__cabecalho {
-  display: grid;
-  gap: var(--space-xs);
-  margin: 0 0 var(--space-md);
-}
-
-.portal-rh-previa__cabecalho div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
-
-.portal-rh-previa__cabecalho dt {
-  color: var(--color-ink-muted);
-}
-
-.portal-rh-previa__cabecalho dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.portal-rh-previa__email {
-  width: 100%;
-  height: 60vh;
-  border: var(--borda-card);
-  border-radius: var(--radius-md);
-  background: var(--surface-canvas);
-}
-
 /* ---- janela de convite (ficha) ---- */
 .portal-rh-convite__cartoes {
   display: grid;
@@ -457,6 +429,11 @@
   cursor: pointer;
 }
 
+.portal-rh__link--discreto {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
 .portal-rh__link:hover {
   text-decoration: underline;
 }
@@ -537,11 +514,11 @@
 
 .portal-rh-passos {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: var(--space-lg);
   align-items: center;
   margin-bottom: var(--space-lg);
-  padding: var(--space-xl);
+  padding: calc(var(--space-xl) + var(--space-xxs));
   border: var(--borda-card);
   border-radius: var(--radius-lg);
   background: linear-gradient(
@@ -572,7 +549,7 @@
 
 .portal-rh-passos__titulo {
   margin: 0;
-  font-size: var(--text-title);
+  font-size: var(--text-display);
   font-weight: var(--weight-strong);
   line-height: var(--leading-tight);
 }
@@ -587,9 +564,9 @@
 .portal-rh-passos__numeros {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-sm);
   margin: 0 0 var(--space-lg);
-  padding: var(--space-md);
+  padding: 0;
+  border: var(--borda-card);
   border-radius: var(--radius-md);
   background: var(--surface-canvas);
   list-style: none;
@@ -597,13 +574,36 @@
 
 .portal-rh-passos__numeros li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto auto minmax(0, 1fr);
   column-gap: var(--space-xs);
-  align-items: center;
+  align-items: baseline;
+  padding: var(--space-sm) var(--space-md);
 }
 
-.portal-rh-passos__numeros li > span:last-child {
-  grid-column: 2;
+.portal-rh-passos__numeros li + li {
+  border-left: var(--divisor);
+}
+
+.portal-rh-passos__numeros .portal-rh__bolinha {
+  align-self: center;
+}
+
+.portal-rh-passos__numero {
+  color: var(--color-ink);
+  font-size: calc(var(--text-lead) * 1.25);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
+}
+
+.portal-rh-passos__rotulo {
+  color: var(--color-ink);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+.portal-rh-passos__nota {
+  grid-column: 2 / -1;
   color: var(--color-ink-muted);
   font-size: var(--text-caption);
 }
@@ -618,65 +618,174 @@
 .portal-rh-passos__ilustracao {
   display: grid;
   justify-items: center;
-  gap: var(--space-md);
+  gap: var(--space-sm);
+  min-width: 0;
 }
 
-.portal-rh-passos__envelope {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 88px;
-  height: 64px;
-  border: var(--borda-card);
-  border-radius: var(--radius-md);
-  background: var(--surface-canvas);
-  color: var(--color-action);
+.portal-rh-arte {
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  overflow: visible;
 }
 
-.portal-rh-passos__contagem {
-  position: absolute;
-  top: calc(-1 * var(--space-xs));
-  right: calc(-1 * var(--space-xs));
-  min-width: 24px;
-  padding: 0 var(--space-xs);
-  border-radius: var(--radius-pill);
-  background: var(--color-action);
-  color: var(--color-on-action);
+.portal-rh-arte__linha {
+  fill: none;
+  stroke: var(--borda-controle);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 5;
+}
+
+.portal-rh-arte__aviao path {
+  fill: none;
+  stroke: var(--color-action);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.portal-rh-arte__aviao .portal-rh-arte__rastro {
+  stroke: var(--borda-controle);
+  stroke-dasharray: 3 5;
+}
+
+.portal-rh-arte__sombra {
+  fill: color-mix(in srgb, var(--color-ink) 8%, transparent);
+}
+
+.portal-rh-arte__envelope {
+  fill: var(--surface-canvas);
+  stroke: var(--borda-controle);
+  stroke-width: 1.5;
+}
+
+.portal-rh-arte__aba {
+  fill: none;
+  stroke: var(--borda-controle);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.portal-rh-arte__contador {
+  fill: var(--color-action);
+  stroke: var(--surface-canvas);
+  stroke-width: 3;
+}
+
+.portal-rh-arte__numero {
+  fill: var(--color-on-action);
   font-size: var(--text-caption);
   font-weight: var(--weight-strong);
-  text-align: center;
 }
 
-.portal-rh-passos__rostos {
-  display: flex;
+.portal-rh-arte__rosto > circle {
+  fill: var(--estado-selecao-superficie);
+  stroke: var(--surface-canvas);
+  stroke-width: 3;
 }
 
-.portal-rh-passos__rostos .portal-rh__avatar {
-  border: 2px solid var(--surface-canvas);
+.portal-rh-arte__rosto > text {
+  fill: var(--color-action);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
 }
 
-.portal-rh-passos__rostos .portal-rh__avatar + .portal-rh__avatar {
-  margin-left: calc(-1 * var(--space-xs));
+.portal-rh-arte__visto circle {
+  fill: var(--status-success-ink);
+  stroke: var(--surface-canvas);
+  stroke-width: 2;
 }
 
-.portal-rh__avatar--entrou {
-  background: var(--status-success-surface);
-  color: var(--status-success-ink);
+.portal-rh-arte__visto path {
+  fill: none;
+  stroke: var(--color-on-action);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
+/* F-14 — tom por pessoa (os tokens de gráfico, suavizados). */
+.portal-rh-arte__rosto--tom-1 > circle {
+  fill: color-mix(in srgb, var(--grafico-1) 18%, var(--surface-canvas));
+}
+.portal-rh-arte__rosto--tom-2 > circle {
+  fill: color-mix(in srgb, var(--grafico-2) 18%, var(--surface-canvas));
+}
+.portal-rh-arte__rosto--tom-3 > circle {
+  fill: color-mix(in srgb, var(--grafico-3) 18%, var(--surface-canvas));
+}
+.portal-rh-arte__rosto--tom-4 > circle {
+  fill: color-mix(in srgb, var(--grafico-4) 18%, var(--surface-canvas));
+}
+.portal-rh-arte__rosto--tom-5 > circle {
+  fill: color-mix(in srgb, var(--grafico-7) 18%, var(--surface-canvas));
+}
+.portal-rh-arte__rosto--tom-6 > circle {
+  fill: color-mix(in srgb, var(--grafico-6) 18%, var(--surface-canvas));
+}
+.portal-rh-arte__rosto--tom-1 > text {
+  fill: color-mix(in srgb, var(--grafico-1) 70%, var(--color-ink));
+}
+.portal-rh-arte__rosto--tom-2 > text {
+  fill: color-mix(in srgb, var(--grafico-2) 70%, var(--color-ink));
+}
+.portal-rh-arte__rosto--tom-3 > text {
+  fill: color-mix(in srgb, var(--grafico-3) 70%, var(--color-ink));
+}
+.portal-rh-arte__rosto--tom-4 > text {
+  fill: color-mix(in srgb, var(--grafico-4) 70%, var(--color-ink));
+}
+.portal-rh-arte__rosto--tom-5 > text {
+  fill: color-mix(in srgb, var(--grafico-7) 70%, var(--color-ink));
+}
+.portal-rh-arte__rosto--tom-6 > text {
+  fill: color-mix(in srgb, var(--grafico-6) 70%, var(--color-ink));
+}
+
+.portal-rh__avatar--tom-1 {
+  background: color-mix(in srgb, var(--grafico-1) 16%, var(--surface-canvas));
+  color: color-mix(in srgb, var(--grafico-1) 70%, var(--color-ink));
+}
+.portal-rh__avatar--tom-2 {
+  background: color-mix(in srgb, var(--grafico-2) 16%, var(--surface-canvas));
+  color: color-mix(in srgb, var(--grafico-2) 70%, var(--color-ink));
+}
+.portal-rh__avatar--tom-3 {
+  background: color-mix(in srgb, var(--grafico-3) 16%, var(--surface-canvas));
+  color: color-mix(in srgb, var(--grafico-3) 70%, var(--color-ink));
+}
+.portal-rh__avatar--tom-4 {
+  background: color-mix(in srgb, var(--grafico-4) 16%, var(--surface-canvas));
+  color: color-mix(in srgb, var(--grafico-4) 70%, var(--color-ink));
+}
+.portal-rh__avatar--tom-5 {
+  background: color-mix(in srgb, var(--grafico-7) 16%, var(--surface-canvas));
+  color: color-mix(in srgb, var(--grafico-7) 70%, var(--color-ink));
+}
+.portal-rh__avatar--tom-6 {
+  background: color-mix(in srgb, var(--grafico-6) 16%, var(--surface-canvas));
+  color: color-mix(in srgb, var(--grafico-6) 70%, var(--color-ink));
+}
+
+/* F-07 — o fluxo em 2 linhas (2 + 1 ao centro), pílulas brancas com ícone;
+   a do passo atual só muda a cor da borda e do ícone. */
 .portal-rh-passos__fluxo {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: var(--space-xs);
+  max-width: 320px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .portal-rh-passos__etapa {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
   padding: var(--space-xxs) var(--space-sm);
+  border: var(--borda-espessura) solid var(--hairline);
   border-radius: var(--radius-pill);
   background: var(--surface-canvas);
   color: var(--color-ink-muted);
@@ -684,8 +793,12 @@
 }
 
 .portal-rh-passos__etapa--atual {
-  background: var(--color-action);
-  color: var(--color-on-action);
+  border-color: var(--color-action);
+  color: var(--color-ink);
+}
+
+.portal-rh-passos__etapa--atual svg {
+  color: var(--color-action);
 }
 
 .portal-rh-inicio__grade {
@@ -808,6 +921,10 @@
   width: 100%;
 }
 
+.portal-rh-gaveta h2 {
+  font-size: calc(var(--text-lead) * 1.2);
+}
+
 .portal-rh-gaveta__nota {
   display: flex;
   gap: var(--space-xs);
@@ -867,12 +984,6 @@
 .portal-rh__barra--dupla {
   display: flex;
   background: var(--status-neutral-surface);
-}
-
-.portal-rh__barra-sem {
-  display: block;
-  height: 100%;
-  background: var(--status-warning-ink);
 }
 
 .portal-rh__legenda-bolinhas {
@@ -961,62 +1072,6 @@
   color: var(--color-ink-muted);
 }
 
-.portal-rh-regras__faixa {
-  display: flex;
-  gap: var(--space-sm);
-  margin: var(--space-md) 0;
-  padding: var(--space-md);
-  border-radius: var(--radius-md);
-  background: var(--status-success-surface);
-  color: var(--status-success-ink);
-  line-height: var(--leading-body);
-}
-
-.portal-rh-regras__faixa svg {
-  flex: 0 0 auto;
-}
-
-.portal-rh-regras__lista {
-  display: grid;
-  gap: var(--space-xs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.portal-rh-regras__lista li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-}
-
-.portal-rh-regras__lista svg {
-  flex: 0 0 auto;
-  color: var(--status-success-ink);
-}
-
-.portal-rh-regras__lista--nao svg {
-  color: var(--status-danger-ink);
-}
-
-.portal-rh-regras__cartoes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-md);
-  margin: var(--space-lg) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.portal-rh-regras__cartao {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xs);
-  padding: var(--space-md);
-  border: var(--borda-card);
-  border-radius: var(--radius-md);
-}
-
 .portal-rh-chamada {
   display: flex;
   flex-wrap: wrap;
@@ -1052,9 +1107,27 @@
     padding: var(--space-lg) var(--space-md);
   }
 
+  .portal-rh-inicio__grade,
+  .portal-rh-inicio__lateral {
+    gap: var(--space-md);
+  }
+
+  .portal-rh-inicio__principal {
+    margin-bottom: 0;
+  }
+
+  .portal-rh__abas {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .portal-rh-passos__numeros li + li {
+    border-left: 0;
+    border-top: var(--divisor);
+  }
+
   .portal-rh-passos__numeros,
   .portal-rh-passo__lista,
-  .portal-rh-regras__cartoes,
   .portal-rh__ve {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -253,8 +253,11 @@ function BotaoDestino({
     >
       {icone ? <IconeModulo nome={icone} /> : null}
       <span className="painel-nav__texto">
-        <span className="painel-nav__rotulo">{destino.label}</span>
-        {selo ? <Selo texto={selo} /> : null}
+        {/* T224 — o selo ("Beta", "Novo") fica na mesma linha do nome. */}
+        <span className="painel-nav__rotulo">
+          {destino.label}
+          {selo ? <Selo texto={selo} /> : null}
+        </span>
         {destino.subRotulo ? (
           <span className="painel-nav__sub painel-nav__oculto">
             {" "}

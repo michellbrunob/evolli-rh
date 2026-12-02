@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PessoaDoConvite } from "../../api/portalClient";
 import {
   cargoEDepartamento,
+  classeDoAvatar,
   comDiaDaSemanaCompleto,
   estadoDaLinha,
   loteDaGaveta,
@@ -10,6 +11,7 @@ import {
   pessoasDaGaveta,
   prazoDoConvite,
   resumoDoEnvio,
+  tomDoAvatar,
 } from "./regrasDoPortalRh";
 
 const p = (
@@ -104,6 +106,23 @@ describe("gaveta do Portal no RH", () => {
     );
     expect(comDiaDaSemanaCompleto("Sábado, 5 de dezembro")).toBe(
       "Sábado, 5 de dezembro",
+    );
+  });
+});
+
+describe("F-14 — tom do avatar por pessoa", () => {
+  it("determinístico, de 1 a 6, e varia entre pessoas", () => {
+    expect(tomDoAvatar("a")).toBe(tomDoAvatar("a"));
+    const tons = new Set(
+      ["a", "b", "c", "d", "e", "f", "g", "h"].map(tomDoAvatar),
+    );
+    for (const t of tons) {
+      expect(t).toBeGreaterThanOrEqual(1);
+      expect(t).toBeLessThanOrEqual(6);
+    }
+    expect(tons.size).toBeGreaterThan(1);
+    expect(classeDoAvatar("a", "x")).toBe(
+      `portal-rh__avatar portal-rh__avatar--tom-${tomDoAvatar("a")} x`,
     );
   });
 });

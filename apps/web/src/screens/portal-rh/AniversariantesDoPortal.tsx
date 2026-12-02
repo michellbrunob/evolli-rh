@@ -10,7 +10,9 @@ import {
   type AniversarianteDoPortal,
 } from "../../api/portalClient";
 import { diaEMesAbreviado } from "../../format/data";
+import { IconeBolo } from "../../ui/icones";
 import { iniciaisDe } from "../pessoas/iniciais";
+import { classeDoAvatar } from "./regrasDoPortalRh";
 import "./AniversariantesDoPortal.css";
 
 /** "12-10" → "10 dez". */
@@ -38,10 +40,15 @@ export function AniversariantesDoPortal() {
   return (
     <section className="aniversariantes-rh" aria-labelledby={tituloId}>
       <div className="aniversariantes-rh__topo">
-        <h2 id={tituloId} className="aniversariantes-rh__titulo">
-          Aniversariantes
-        </h2>
-        <span className="aniversariantes-rh__sub">Próximos</span>
+        <span className="aniversariantes-rh__icone" aria-hidden="true">
+          <IconeBolo tamanho={18} />
+        </span>
+        <div className="aniversariantes-rh__cabeca">
+          <h2 id={tituloId} className="aniversariantes-rh__titulo">
+            Aniversariantes
+          </h2>
+          <span className="aniversariantes-rh__sub">Próximos</span>
+        </div>
       </div>
       {falhou ? (
         <p className="aniversariantes-rh__nota" role="status">
@@ -59,11 +66,17 @@ export function AniversariantesDoPortal() {
         <ul className="aniversariantes-rh__lista">
           {lista.map((p) => (
             <li key={p.colaboradorId} className="aniversariantes-rh__item">
-              <span className="aniversariantes-rh__avatar" aria-hidden="true">
+              <span
+                className={classeDoAvatar(
+                  p.colaboradorId,
+                  "aniversariantes-rh__avatar",
+                )}
+                aria-hidden="true"
+              >
                 {iniciaisDe(p.nome) || "?"}
               </span>
               <span className="aniversariantes-rh__nome">{p.nome}</span>
-              <span className="aniversariantes-rh__data">
+              <span className="aniversariantes-rh__data aniversariantes-rh__pilula">
                 {dataCurtaDoAniversario(p.mesDia)}
               </span>
             </li>

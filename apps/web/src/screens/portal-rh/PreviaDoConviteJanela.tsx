@@ -1,12 +1,15 @@
 /**
- * T224 — prévia do e-mail do convite (R-31, D-25): o título da janela é o
- * assunto do e-mail e o subtítulo, "De: … · Para: …"; só o X fecha. O HTML
+ * T224 — prévia do e-mail do convite (R-31, D-25, F-27): janela de 640 px;
+ * o título é o assunto do e-mail (com o nome da 1ª pessoa que pode receber,
+ * escolhida pela API) e o subtítulo, "De: … · Para: …", quebra em linhas em
+ * vez de cortar; só o X fecha; o e-mail vai de ponta a ponta. O HTML
  * vai num `iframe` isolado (`sandbox` vazio: sem script, sem formulário, sem
  * navegação). O link da prévia é de exemplo e não ativa nada.
  */
 import { useEffect, useState } from "react";
 import { previaDoConvite } from "../../api/portalClient";
 import { Dialog } from "../../ui";
+import "./PreviaDoConviteJanela.css";
 
 export function PreviaDoConviteJanela({
   aberto,
@@ -61,7 +64,7 @@ export function PreviaDoConviteJanela({
         <p role="status">Montando a prévia…</p>
       ) : (
         <iframe
-          className="portal-rh-previa__email"
+          className="portal-rh-previa__quadro"
           title="E-mail do convite"
           sandbox=""
           srcDoc={previa.html}

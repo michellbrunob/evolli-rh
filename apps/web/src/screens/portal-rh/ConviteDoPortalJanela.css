@@ -3,9 +3,51 @@
  * a janela não depende do layout da tela do Portal do RH. Só tokens.
  */
 
+/* F-31 — janela larga (680 px) com o cabeçalho em faixa: degradê suave,
+   ícone de casa em quadro claro, título maior e o subtítulo dentro dele. */
+.ev-janela.convite-janela {
+  max-width: 680px;
+}
+
+.convite-janela > header {
+  align-items: flex-start;
+  padding: var(--space-lg);
+  background: linear-gradient(
+    135deg,
+    var(--status-info-surface),
+    var(--surface-canvas)
+  );
+}
+
+.convite-janela > header > div:first-child {
+  align-items: flex-start;
+}
+
+.convite-janela > header > div:first-child > span[aria-hidden="true"] {
+  width: 52px;
+  height: 52px;
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+}
+
+.convite-janela > header h2 {
+  /* 20 px: um degrau acima do título de seção (16 px). */
+  font-size: calc(var(--text-lead) * 1.25);
+}
+
+.convite-janela > header p {
+  margin-top: var(--space-xxs);
+  white-space: normal;
+  overflow: visible;
+  font-size: var(--text-body);
+  color: var(--color-ink-muted);
+}
+
+/* F-32 — 3 cartões numa linha: ícone em quadro tingido à esquerda. */
 .portal-rh-convite__cartoes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-sm);
   margin: 0 0 var(--space-md);
   padding: 0;
@@ -14,11 +56,30 @@
 
 .portal-rh-convite__cartao {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-xxs);
-  padding: var(--space-sm) var(--space-md);
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-sm);
   border: var(--borda-card);
   border-radius: var(--radius-md);
+}
+
+.portal-rh-convite__cartao-icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  border-radius: var(--radius-md);
+  background: var(--status-info-surface);
+  color: var(--color-action);
+}
+
+.portal-rh-convite__cartao-texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .portal-rh-convite__faixa {
@@ -51,14 +112,25 @@
   background: none;
   color: var(--color-action);
   font: inherit;
-  text-decoration: underline;
+  font-weight: var(--weight-medium);
   cursor: pointer;
 }
 
+.portal-rh-convite__link:hover {
+  text-decoration: underline;
+}
+
+/* F-34 — bloco "Aproveitar e convidar mais" tingido, com borda. */
 .portal-rh-convite__mais {
   padding: var(--space-md);
+  border: var(--borda-espessura) solid
+    color-mix(in srgb, var(--color-action) 25%, transparent);
   border-radius: var(--radius-md);
-  background: var(--surface-neutral);
+  background: var(--estado-selecao-superficie);
+}
+
+.portal-rh-convite__ver-mais {
+  margin-top: var(--space-xs);
 }
 
 .portal-rh-convite__mais-cabeca {
@@ -84,18 +156,33 @@
   gap: var(--space-sm);
 }
 
+/* F-35 — rodapé numa linha: a nota à esquerda, as ações à direita. */
 .portal-rh-convite__rodape {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
   width: 100%;
 }
 
+.portal-rh-convite__nota {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-rh-convite__nota svg {
+  flex: 0 0 auto;
+}
+
 .portal-rh-convite__rodape-acoes {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-sm);
   margin-left: auto;
 }
@@ -144,11 +231,15 @@
   font-size: var(--text-body);
 }
 
-/* D-30 — destino: avatar, texto e "Ver e-mail" à direita. */
+/* D-30/F-33 — destino numa linha: avatar, texto e "Ver e-mail" à direita. */
 .convite-janela__destino {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
+}
+
+.convite-janela__destino-texto p + p {
+  margin-top: var(--space-xxs);
 }
 
 .convite-janela__destino-texto {
@@ -173,5 +264,28 @@
 @media (max-width: 767px) {
   .convite-janela__destino {
     flex-wrap: wrap;
+  }
+
+  .convite-janela > header {
+    padding: var(--space-md);
+  }
+
+  .portal-rh-convite__cartoes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* No celular, a nota fica em cima e as ações embaixo, de ponta a ponta. */
+  .portal-rh-convite__rodape {
+    flex-wrap: wrap;
+  }
+
+  .portal-rh-convite__rodape-acoes {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .portal-rh-convite__rodape-acoes > * {
+    flex: 1 1 auto;
+    justify-content: center;
   }
 }

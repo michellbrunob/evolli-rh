@@ -10,10 +10,27 @@
 
 .aniversariantes-rh__topo {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: var(--space-sm);
-  margin-bottom: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+/* F-12 — ícone em quadro cinza; "Próximos" abaixo do título. */
+.aniversariantes-rh__icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+}
+
+.aniversariantes-rh__cabeca {
+  display: grid;
+  min-width: 0;
 }
 
 .aniversariantes-rh__titulo {
@@ -48,18 +65,10 @@
   min-width: 0;
 }
 
-.aniversariantes-rh__avatar {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: var(--botao-icone);
-  height: var(--botao-icone);
-  border-radius: var(--radius-pill);
-  background: var(--estado-selecao-superficie);
-  color: var(--color-action);
+.aniversariantes-rh .aniversariantes-rh__avatar {
+  width: calc(var(--space-lg) + var(--space-xxs));
+  height: calc(var(--space-lg) + var(--space-xxs));
   font-size: var(--text-caption);
-  font-weight: var(--weight-strong);
 }
 
 .aniversariantes-rh__nome {
@@ -77,4 +86,11 @@
   color: var(--color-ink-muted);
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
+}
+
+/* A data em pílula cinza ("10 dez"). */
+.aniversariantes-rh__pilula {
+  padding: calc(var(--space-xxs) / 2) var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
 }

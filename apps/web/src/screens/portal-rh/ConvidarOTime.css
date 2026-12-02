@@ -1,0 +1,462 @@
+/* T224 — "Convidar o time para o Portal": pente fino (F-17..F-25). Só tokens;
+   o desenho das miniaturas é próprio do Evolli. */
+
+/* ---- cobertura: dois trechos com vão (F-24) ---- */
+.convidar-barra {
+  display: flex;
+  gap: var(--space-xxs);
+  height: 10px;
+  margin-top: var(--space-md);
+}
+
+.convidar-barra__com,
+.convidar-barra__sem {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+}
+
+.convidar-barra__com {
+  background: var(--status-success-ink);
+}
+
+.convidar-barra__sem,
+.convidar-barra__bolinha-sem {
+  background: var(--status-warning-border);
+}
+
+/* ---- como funciona: 4 cartões (F-17, F-18) ---- */
+.convidar-passos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-md);
+  margin: var(--space-md) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.convidar-passo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+}
+
+.convidar-passo__cena {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 170px;
+  overflow: hidden;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: linear-gradient(
+    160deg,
+    var(--status-info-surface),
+    var(--surface-pearl)
+  );
+  color: var(--color-action);
+}
+
+.convidar-passo__texto {
+  display: grid;
+  gap: var(--space-xxs);
+  padding: var(--space-md);
+}
+
+.convidar-passo__selo {
+  justify-self: start;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+.convidar-passo__titulo {
+  color: var(--color-ink);
+  font-size: var(--text-ui);
+}
+
+/* Seta redonda, sobreposta à borda entre dois cartões. */
+.convidar-passo__seta {
+  position: absolute;
+  top: 85px;
+  right: calc(-1 * (var(--space-md) / 2) - 14px);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: var(--borda-card);
+  border-radius: var(--radius-pill);
+  background: var(--surface-canvas);
+  box-shadow: var(--sombra-cartao);
+  color: var(--color-ink-muted);
+  transform: translateY(-50%);
+}
+
+/* Miniatura 1: botão "Convidar N", cursor e envelopes. */
+.convidar-cena__botao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--altura-botao);
+  padding: 0 var(--space-md);
+  border-radius: var(--radius-botao);
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.convidar-cena__botao--pequeno {
+  min-height: 0;
+  padding: var(--space-xxs) var(--space-sm);
+  font-size: var(--text-caption);
+}
+
+.convidar-cena__cursor {
+  position: absolute;
+  top: calc(50% + 6px);
+  left: calc(50% + 28px);
+}
+
+.convidar-cena__envelope {
+  position: absolute;
+  color: var(--color-action);
+  opacity: 0.55;
+}
+
+.convidar-cena__envelope--1 {
+  top: 22px;
+  right: 22px;
+  transform: rotate(12deg);
+}
+
+.convidar-cena__envelope--2 {
+  top: 46px;
+  right: 58px;
+  transform: rotate(-8deg) scale(0.8);
+}
+
+/* Miniatura 2: o e-mail. */
+.convidar-cena__papel {
+  display: grid;
+  gap: 6px;
+  width: 72%;
+  padding: var(--space-sm);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  box-shadow: var(--sombra-cartao);
+}
+
+.convidar-cena__papel-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-xxs);
+}
+
+/* A marca na miniatura fica pequena (a marca tem altura mínima própria). */
+.convidar-cena__papel-topo img {
+  width: auto;
+  height: 14px;
+}
+
+.convidar-cena__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  background: var(--status-warning-surface);
+  color: var(--status-warning-ink);
+  font-size: 10px;
+  font-weight: var(--weight-strong);
+}
+
+.convidar-cena__linha {
+  display: block;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--status-neutral-border);
+}
+
+.convidar-cena__linha--media {
+  width: 80%;
+}
+
+.convidar-cena__linha--curta {
+  width: 55%;
+}
+
+.convidar-cena__papel .convidar-cena__botao {
+  justify-self: start;
+  margin-top: var(--space-xxs);
+}
+
+/* Miniatura 3: o celular com CPF, senha e "Criar conta". */
+.convidar-cena__celular {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  width: 112px;
+  margin-top: var(--space-lg);
+  padding: var(--space-md) var(--space-sm) var(--space-sm);
+  border: 2px solid var(--color-ink);
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+  background: var(--surface-canvas);
+  align-self: flex-end;
+}
+
+.convidar-cena__cadeado {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-canvas);
+  box-shadow: var(--sombra-cartao);
+  color: var(--color-ink);
+}
+
+.convidar-cena__rotulo {
+  color: var(--color-ink-muted);
+  font-size: 10px;
+}
+
+.convidar-cena__campo {
+  padding: 2px 6px;
+  border: var(--borda-espessura) solid var(--borda-controle);
+  border-radius: var(--radius-caixa);
+  color: var(--color-ink);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.convidar-cena__celular .convidar-cena__botao {
+  justify-content: center;
+  margin-top: 4px;
+}
+
+/* Miniatura 4: a tela de boas-vindas do Portal. */
+.convidar-cena__tela {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  width: 72%;
+  padding: var(--space-sm);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  box-shadow: var(--sombra-cartao);
+}
+
+.convidar-cena__ok {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-pill);
+  background: var(--status-success-ink);
+  color: var(--surface-canvas);
+}
+
+.convidar-cena__ola {
+  color: var(--color-ink);
+  font-size: var(--text-caption);
+}
+
+.convidar-cena__atalho {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: var(--radius-caixa);
+  background: var(--surface-neutral);
+  color: var(--color-ink);
+  font-size: 10px;
+}
+
+/* ---- privacidade: uma caixa só, faixa com escudo (F-19, F-20) ---- */
+.convidar-privacidade {
+  margin-top: var(--space-md);
+  overflow: hidden;
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+}
+
+.convidar-privacidade__faixa {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  background: var(--status-success-surface);
+}
+
+.convidar-privacidade__escudo {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  color: var(--status-success-ink);
+}
+
+.convidar-privacidade__titulo {
+  margin: 0 0 var(--space-xxs);
+  color: var(--color-ink);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-strong);
+}
+
+.convidar-privacidade__texto {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-body);
+}
+
+.convidar-ve {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.convidar-ve__coluna {
+  padding: var(--space-md);
+}
+
+.convidar-ve__coluna + .convidar-ve__coluna {
+  border-left: var(--divisor);
+}
+
+.convidar-ve__titulo {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-strong);
+}
+
+.convidar-ve__titulo--ve {
+  color: var(--status-success-ink);
+}
+
+.convidar-ve__titulo--nao {
+  color: var(--status-danger-ink);
+}
+
+.convidar-ve__lista {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+
+.convidar-ve__lista li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.convidar-ve__lista svg {
+  flex: 0 0 auto;
+}
+
+.convidar-ve__lista--ve svg {
+  color: var(--status-success-ink);
+}
+
+.convidar-ve__lista--nao svg {
+  color: var(--status-danger-ink);
+}
+
+/* ---- regras: cartões horizontais e baixos (F-21) ---- */
+.convidar-regras {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-md);
+  margin: var(--space-md) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.convidar-regra {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-md);
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+}
+
+.convidar-regra__icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.convidar-regra__texto {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--color-ink);
+  font-size: var(--text-ui);
+}
+
+/* ---- telas médias e celular ---- */
+@media (max-width: 1100px) {
+  .convidar-passos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .convidar-passo:nth-child(2) .convidar-passo__seta {
+    display: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .convidar-passos,
+  .convidar-regras,
+  .convidar-ve {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .convidar-passo__seta {
+    display: none;
+  }
+
+  .convidar-ve__coluna + .convidar-ve__coluna {
+    border-top: var(--divisor);
+    border-left: 0;
+  }
+}
