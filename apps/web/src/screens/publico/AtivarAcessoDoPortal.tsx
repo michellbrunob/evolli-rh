@@ -253,6 +253,28 @@ export function AtivarAcessoDoPortal({
   );
 }
 
+/** Os 2 cartões de ajuda do convite (etapa 1 e link inválido). */
+function AjudasDoConvite() {
+  return (
+    <div className="acesso-portal__ajudas">
+      <p className="acesso-portal__ajuda">
+        <IconeInformacao tamanho={20} />
+        <span>
+          <strong>Já criou sua senha?</strong> Entre normalmente pela{" "}
+          <a href="#/">tela de login</a>.
+        </span>
+      </p>
+      <p className="acesso-portal__ajuda">
+        <IconeInformacao tamanho={20} />
+        <span>
+          <strong>Não precisa criar outra conta.</strong> O acesso ao Portal
+          nasce deste convite, ligado ao seu cadastro na empresa.
+        </span>
+      </p>
+    </div>
+  );
+}
+
 function LinkInvalido({
   motivo,
 }: {
@@ -306,6 +328,7 @@ function LinkInvalido({
           Entrar com e-mail e senha
         </a>
       </div>
+      <AjudasDoConvite />
     </section>
   );
 }
@@ -538,22 +561,7 @@ function EtapaIdentidade({
           </p>
         )}
       </div>
-      <div className="acesso-portal__ajudas">
-        <p className="acesso-portal__ajuda">
-          <IconeInformacao tamanho={20} />
-          <span>
-            <strong>Já criou sua senha?</strong> Entre normalmente pela{" "}
-            <a href="#/">tela de login</a>.
-          </span>
-        </p>
-        <p className="acesso-portal__ajuda">
-          <IconeInformacao tamanho={20} />
-          <span>
-            <strong>Não precisa criar outra conta.</strong> O acesso ao Portal
-            nasce deste convite, ligado ao seu cadastro na empresa.
-          </span>
-        </p>
-      </div>
+      <AjudasDoConvite />
     </>
   );
 }

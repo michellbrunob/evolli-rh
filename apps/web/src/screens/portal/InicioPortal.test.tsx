@@ -3,7 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { InicioDoPortal, PerfilDoPortal } from "../../api/portalClient";
 import { expectSemIsoVisivel } from "../../test/semIsoVisivel";
 import { ProvedorDoPortal, type ContextoDoPortal } from "./contextoDoPortal";
-import { InicioPortal, pendenciasDoInicio } from "./InicioPortal";
+import {
+  dataDoCabecalho,
+  diaDoAniversario,
+  InicioPortal,
+  pendenciasDoInicio,
+} from "./InicioPortal";
 
 vi.mock("../../api/portalClient", () => ({ obterInicio: vi.fn() }));
 import { obterInicio } from "../../api/portalClient";
@@ -79,7 +84,7 @@ describe("T224 — Início do Portal", () => {
       name: "Aniversariantes",
     });
     expect(within(aniversarios).getByText("(você)")).toBeInTheDocument();
-    expect(within(aniversarios).getByText("10/12")).toBeInTheDocument();
+    expect(within(aniversarios).getByText("10 dez")).toBeInTheDocument();
     expectSemIsoVisivel(document.body);
   });
 
@@ -134,5 +139,15 @@ describe("T224 — Início do Portal", () => {
         alteracaoPendente: false,
       })[0]!.titulo,
     ).toBe("1 pesquisa aberta");
+  });
+});
+
+describe("T224 — datas do Início", () => {
+  it('cabeçalho com o dia da semana completo; aniversário em "10 dez"', () => {
+    expect(dataDoCabecalho("2026-12-02")).toBe("Quarta-feira, 2 de dezembro");
+    expect(dataDoCabecalho("2026-12-05")).toBe("Sábado, 5 de dezembro");
+    expect(dataDoCabecalho("2026-12-06")).toBe("Domingo, 6 de dezembro");
+    expect(diaDoAniversario("2026-12-10")).toBe("10 dez");
+    expect(diaDoAniversario("2027-01-07")).toBe("7 jan");
   });
 });

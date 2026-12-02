@@ -169,14 +169,15 @@
     border-bottom: 0;
   }
 
-  .meus-dados__abas [role="tab"] {
+  .portal-abas.meus-dados__abas [role="tab"] {
     min-height: 36px;
     padding: 0 var(--space-md);
     border: var(--borda-controle);
     border-radius: var(--radius-pill);
   }
 
-  .meus-dados__abas [role="tab"][aria-selected="true"] {
+  /* Ativa: pílula escura com texto claro (vence a aba sublinhada). */
+  .portal-abas.meus-dados__abas [role="tab"][aria-selected="true"] {
     border-color: var(--color-ink);
     background: var(--color-ink);
     color: var(--surface-canvas);

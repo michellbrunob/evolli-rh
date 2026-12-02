@@ -114,6 +114,18 @@ export function tituloDaSecao(secao: SecaoDaEdicao): string {
 }
 
 /** Mensagem da busca de CEP que falhou. */
+/** A sigla da UF devolvida pelo CEP, se for uma das 27. */
+export function ufDoCep(e: {
+  uf?: string | null;
+  estado?: string | null;
+}): string | null {
+  for (const v of [e.uf, e.estado]) {
+    const sigla = (v ?? "").trim().toUpperCase();
+    if ((UFS as readonly string[]).includes(sigla)) return sigla;
+  }
+  return null;
+}
+
 export function mensagemDaBuscaDeCep(erro: unknown): string {
   if (erro instanceof ErroDoPortal && erro.status === 404) {
     return "CEP não encontrado. Confira o número ou preencha o endereço à mão.";
@@ -260,7 +272,8 @@ function Formulario({
             ...(e.logradouro ? { logradouro: e.logradouro } : {}),
             ...(e.bairro ? { bairro: e.bairro } : {}),
             ...(e.cidade ? { cidade: e.cidade } : {}),
-            ...(e.estado ? { estado: e.estado } : {}),
+            // A UF vai como sigla ("SP"), a mesma da lista.
+            ...(ufDoCep(e) ? { estado: ufDoCep(e)! } : {}),
           }));
           setBuscaDoCep({
             texto: "Endereço preenchido pelo CEP. Confira e informe o número.",
@@ -527,19 +540,30 @@ function Formulario({
             rotuloId="editar-dados-contato"
             className="editar-dados__secao"
           >
+            <p className="editar-dados__secao-ajuda">
+              Por onde a empresa entra em contato com você.
+            </p>
             <div className="editar-dados__campos">
-              {entrada("emailPessoal", {
-                tipo: "email",
-                modo: "email",
-                auto: "email",
-                max: 254,
-              })}
-              {entrada("celular", {
-                tipo: "tel",
-                modo: "tel",
-                auto: "tel",
-                mascara: mascararTelefone,
-              })}
+              {entrada(
+                "emailPessoal",
+                {
+                  tipo: "email",
+                  modo: "email",
+                  auto: "email",
+                  max: 254,
+                },
+                "Um e-mail seu, não o da empresa.",
+              )}
+              {entrada(
+                "celular",
+                {
+                  tipo: "tel",
+                  modo: "tel",
+                  auto: "tel",
+                  mascara: mascararTelefone,
+                },
+                "Informe com o DDD.",
+              )}
             </div>
           </Cartao>
           <Cartao
@@ -625,13 +649,20 @@ function Formulario({
             rotuloId="editar-dados-emergencia"
             className="editar-dados__secao"
           >
+            <p className="editar-dados__secao-ajuda">
+              A pessoa que a empresa deve chamar se algo acontecer com você.
+            </p>
             <div className="editar-dados__campos">
               {entrada("contatoEmergenciaNome", { max: 150 })}
-              {entrada("contatoEmergenciaTelefone", {
-                tipo: "tel",
-                modo: "tel",
-                mascara: mascararTelefone,
-              })}
+              {entrada(
+                "contatoEmergenciaTelefone",
+                {
+                  tipo: "tel",
+                  modo: "tel",
+                  mascara: mascararTelefone,
+                },
+                "Informe com o DDD.",
+              )}
             </div>
           </Cartao>
           <Cartao

@@ -12,7 +12,7 @@ import {
 } from "./EditarMeusDadosPortal";
 import { comPortal, contextoFalso, DADOS_SINTETICOS } from "./testeDoPortalB";
 import * as usuarios from "../../api/usersClient";
-import { conferirFoto } from "./EditarMeusDadosPortal";
+import { conferirFoto, ufDoCep } from "./EditarMeusDadosPortal";
 import { consumirAbaPedida, pedirSecaoDaEdicao } from "./navegacaoDeMeusDados";
 
 vi.mock("../../api/portalClient", async (original) => ({
@@ -181,13 +181,37 @@ describe("EditarMeusDadosPortal", () => {
     await vi.waitFor(() => expect(titulo).toHaveFocus());
   });
 
+  it("a UF do CEP vem como sigla", () => {
+    expect(ufDoCep({ uf: "sp", estado: "São Paulo" })).toBe("SP");
+    expect(ufDoCep({ uf: null, estado: "RJ" })).toBe("RJ");
+    expect(ufDoCep({ uf: null, estado: "Rio de Janeiro" })).toBeNull();
+    expect(ufDoCep({ uf: "XX", estado: null })).toBeNull();
+  });
+
+  it("ajudas: da seção e dos campos de contato", async () => {
+    montar();
+    expect(
+      await screen.findByText("Por onde a empresa entra em contato com você."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "A pessoa que a empresa deve chamar se algo acontecer com você.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("E-mail pessoal")).toHaveAccessibleDescription(
+      "Um e-mail seu, não o da empresa.",
+    );
+    expect(screen.getAllByText("Informe com o DDD.")).toHaveLength(2);
+  });
+
   it("CEP completo preenche o endereço; CEP inexistente avisa", async () => {
     consultarCep.mockResolvedValueOnce({
       cep: "20040002",
       logradouro: "Rua Sintética Nova",
       bairro: "Centro",
       cidade: "Rio de Janeiro",
-      estado: "RJ",
+      uf: "RJ",
+      estado: "Rio de Janeiro",
     });
     montar();
     const cep = await screen.findByLabelText("CEP");
@@ -219,7 +243,8 @@ describe("EditarMeusDadosPortal", () => {
       logradouro: "Rua Sintética Nova",
       bairro: "Centro",
       cidade: "Rio de Janeiro",
-      estado: "RJ",
+      uf: "RJ",
+      estado: null,
     });
     montar();
     const cep = await screen.findByLabelText("CEP");

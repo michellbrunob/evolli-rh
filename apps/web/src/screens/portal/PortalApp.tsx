@@ -53,7 +53,6 @@ import { CalendarioPortal } from "./CalendarioPortal";
 import { MinhaEscalaPortal } from "./MinhaEscalaPortal";
 import { MeusDadosPortal } from "./MeusDadosPortal";
 import { EditarMeusDadosPortal } from "./EditarMeusDadosPortal";
-import { DocumentosPortal } from "./DocumentosPortal";
 import { HoleritePortal } from "./HoleritePortal";
 import { BeneficiosPortal } from "./BeneficiosPortal";
 import { FeriasPortal } from "./FeriasPortal";
@@ -69,7 +68,6 @@ const TELAS: Record<TelaDoPortal, () => ReactNode> = {
   escala: () => <MinhaEscalaPortal />,
   dados: () => <MeusDadosPortal />,
   "editar-dados": () => <EditarMeusDadosPortal />,
-  documentos: () => <DocumentosPortal />,
   holerite: () => <HoleritePortal />,
   beneficios: () => <BeneficiosPortal />,
   ferias: () => <FeriasPortal />,

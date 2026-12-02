@@ -132,3 +132,11 @@
   color: var(--status-danger-ink);
   font-size: var(--text-caption);
 }
+
+/* T224 — no celular, sem o subtítulo e sem a faixa do pé. */
+@media (max-width: 767px) {
+  .portal-escala .portal-cabecalho__subtitulo,
+  .portal-faixa.portal-escala__pe {
+    display: none;
+  }
+}

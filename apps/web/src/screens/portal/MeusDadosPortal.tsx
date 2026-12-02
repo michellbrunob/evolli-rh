@@ -68,6 +68,7 @@ import {
   valorLegivel,
   VARIANTE_DA_ALTERACAO,
 } from "./textosDoPortal";
+import { DocumentosPortal } from "./DocumentosPortal";
 import "./MeusDadosPortal.css";
 
 const ROTULO_DA_ABA: Record<AbaDeMeusDados, string> = {
@@ -76,6 +77,7 @@ const ROTULO_DA_ABA: Record<AbaDeMeusDados, string> = {
   dependentes: "Dependentes",
   bancarios: "Dados bancários",
   formacao: "Dados acadêmicos",
+  documentos: "Documentos",
 };
 
 interface Carga {
@@ -94,16 +96,22 @@ async function carregar(): Promise<Carga> {
   return { dados, pedidos, documentos };
 }
 
+/** A aba do endereço (`?aba=`); sem aba válida, "Dados pessoais". */
+export function abaDoEndereco(hash: string): AbaDeMeusDados {
+  const daRota = abaDaRota(hash);
+  return (ABAS_DE_MEUS_DADOS as readonly string[]).includes(daRota ?? "")
+    ? (daRota as AbaDeMeusDados)
+    : "pessoais";
+}
+
 function abaInicial(): { aba: AbaDeMeusDados; abrirFormacao: boolean } {
   const pedida = consumirAbaPedida();
   if (pedida) return pedida;
-  const daRota = abaDaRota(window.location.hash);
-  return {
-    aba: (ABAS_DE_MEUS_DADOS as readonly string[]).includes(daRota ?? "")
-      ? (daRota as AbaDeMeusDados)
-      : "pessoais",
-    abrirFormacao: false,
-  };
+  return { aba: abaDoEndereco(window.location.hash), abrirFormacao: false };
+}
+
+function enderecoDaAba(aba: AbaDeMeusDados): string {
+  return `${window.location.pathname}${window.location.search}#/portal/dados?aba=${aba}`;
 }
 
 export function MeusDadosPortal() {
@@ -114,17 +122,34 @@ export function MeusDadosPortal() {
   const [aba, setAba] = useState<AbaDeMeusDados>(inicio.aba);
   const d = carga.dados?.dados ?? null;
 
-  // A aba vai para o endereço (recarregar volta nela).
+  // O endereço manda na aba: a aberta vai para a URL (sem nova entrada no
+  // histórico), e mudar a URL ou usar Voltar/Avançar troca a aba.
   useEffect(() => {
-    const destino = `#/portal/dados?aba=${aba}`;
-    if (window.location.hash !== destino) {
+    if (window.location.hash !== `#/portal/dados?aba=${inicio.aba}`) {
       window.history.replaceState(
         window.history.state,
         "",
-        `${window.location.pathname}${window.location.search}${destino}`,
+        enderecoDaAba(inicio.aba),
       );
     }
-  }, [aba]);
+  }, [inicio.aba]);
+  useEffect(() => {
+    const aoMudar = () => {
+      if (!window.location.hash.startsWith("#/portal/dados")) return;
+      setAba(abaDoEndereco(window.location.hash));
+    };
+    window.addEventListener("popstate", aoMudar);
+    window.addEventListener("hashchange", aoMudar);
+    return () => {
+      window.removeEventListener("popstate", aoMudar);
+      window.removeEventListener("hashchange", aoMudar);
+    };
+  }, []);
+  const abrirAba = (nova: AbaDeMeusDados) => {
+    if (nova === aba) return;
+    window.history.pushState(window.history.state, "", enderecoDaAba(nova));
+    setAba(nova);
+  };
 
   const contagem: Partial<Record<AbaDeMeusDados, number>> = d
     ? {
@@ -132,6 +157,7 @@ export function MeusDadosPortal() {
         dependentes: d.dependentes.length,
         bancarios: d.contasBancarias.length,
         formacao: d.formacoes.length,
+        documentos: carga.dados?.documentos.length ?? 0,
       }
     : {};
 
@@ -235,7 +261,7 @@ export function MeusDadosPortal() {
                     aria-selected={aba === a}
                     aria-controls={`meus-dados-painel-${a}`}
                     className="evolli-aba"
-                    onClick={() => setAba(a)}
+                    onClick={() => abrirAba(a)}
                   >
                     {ROTULO_DA_ABA[a]}
                     {n !== undefined && n > 0 ? (
@@ -266,13 +292,15 @@ export function MeusDadosPortal() {
                   pedidos={carga.dados.pedidos}
                   onMudou={carga.recarregar}
                 />
-              ) : (
+              ) : aba === "formacao" ? (
                 <AbaDadosAcademicos
                   dados={d}
                   pedidos={carga.dados.pedidos}
                   onMudou={carga.recarregar}
                   formAberto={inicio.aba === "formacao" && inicio.abrirFormacao}
                 />
+              ) : (
+                <DocumentosPortal onMudou={carga.recarregar} />
               )}
             </div>
           </div>
@@ -281,6 +309,7 @@ export function MeusDadosPortal() {
               dados={d}
               documentos={carga.dados.documentos}
               temFoto={foto.url !== null}
+              onAbrirDocumentos={() => abrirAba("documentos")}
             />
             <Cartao titulo="Algo errado?" rotuloId="meus-dados-algo-errado">
               <p className="meus-dados__nota meus-dados__nota--final">
@@ -353,10 +382,12 @@ function SeuCadastro({
   dados,
   documentos,
   temFoto,
+  onAbrirDocumentos,
 }: {
   readonly dados: DadosDoPortal;
   readonly documentos: readonly DocumentoDoPortal[];
   readonly temFoto: boolean;
+  readonly onAbrirDocumentos: () => void;
 }) {
   const { navegar } = usePortal();
   const itens = itensDoCadastro(dados, documentos, temFoto);
@@ -415,7 +446,7 @@ function SeuCadastro({
                 className="meus-dados__pendente"
                 onClick={() => {
                   if (i.id === "comprovante") {
-                    navegar("documentos");
+                    onAbrirDocumentos();
                   } else {
                     pedirSecaoDaEdicao(SECAO_DO_ITEM[i.id]);
                     navegar("editar-dados");
@@ -629,13 +660,15 @@ function DadosPessoais({ dados }: { readonly dados: DadosDoPortal }) {
           <Par
             rotulo="Jornada"
             valor={
-              c?.jornadaSemanalHoras
-                ? plural(
-                    c.jornadaSemanalHoras,
-                    "hora por semana",
-                    "horas por semana",
-                  )
-                : "—"
+              c?.jornada
+                ? c.jornada
+                : c?.jornadaSemanalHoras
+                  ? plural(
+                      c.jornadaSemanalHoras,
+                      "hora por semana",
+                      "horas por semana",
+                    )
+                  : "—"
             }
           />
           <Par rotulo="CPF" valor={formatarCpf(dados.pessoais.cpf)} />
@@ -709,8 +742,14 @@ function Salarios({ dados }: { readonly dados: DadosDoPortal }) {
     );
   }
   const atual = ind.atual;
+  // O registro mais antigo é sempre o salário inicial.
   const motivo = (l: LinhaDeSalario) =>
-    l.origem === "admissao" ? "Salário inicial" : "Alteração salarial";
+    l.origem === "admissao" || l === linhas[linhas.length - 1]
+      ? "Salário inicial"
+      : "Alteração salarial";
+  // O título de cada marco é o cargo (sem cargo gravado, o cargo atual).
+  const cargoDe = (l: LinhaDeSalario) =>
+    l.cargo ?? dados.contrato?.cargo ?? "Cargo não informado";
   return (
     <>
       <div className="portal-indicadores">
@@ -794,7 +833,7 @@ function Salarios({ dados }: { readonly dados: DadosDoPortal }) {
                 <span className="meus-dados__ponto" aria-hidden="true" />
                 <div className="portal-lista__texto">
                   <p className="portal-lista__titulo">
-                    {l.cargo ?? "Salário"}{" "}
+                    {cargoDe(l)}{" "}
                     {l === atual ? (
                       <StatusBadge variant="info">Atual</StatusBadge>
                     ) : null}

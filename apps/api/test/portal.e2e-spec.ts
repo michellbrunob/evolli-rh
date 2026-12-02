@@ -1466,6 +1466,58 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       await get("/v1/portal/eu/cep/abc", portalA).expect(400);
     });
 
+    it("Jornada em Meus dados: turno da escala vigente ou jornada da ficha", async () => {
+      const dados = await get("/v1/portal/eu/dados", portalA).expect(200);
+      // O turno da escala vigente (a mesma fonte de Minha escala);
+      // sem escala, a jornada atribuída na ficha (vínculo de horário).
+      expect(dados.body.contrato.jornada).toBeNull();
+      const autor = await prisma.accessUser.findFirstOrThrow({
+        where: { role: "rh", companyId: empresaA },
+        select: { id: true },
+      });
+      const jornada = await prisma.tabelaHorario.create({
+        data: {
+          empresaId: empresaA,
+          nome: "Comercial sintética",
+          criadoPorUserId: autor.id,
+        },
+      });
+      const turno = await prisma.tabelaHorario.create({
+        data: {
+          empresaId: empresaA,
+          nome: "Turno sintético da escala",
+          criadoPorUserId: autor.id,
+        },
+      });
+      await prisma.vinculoHorario.create({
+        data: {
+          colaboradorId: pessoaA.id,
+          empresaId: empresaA,
+          tabelaHorarioId: jornada.id,
+          vigenciaInicio: new Date("2026-01-01T00:00:00.000Z"),
+          criadoPorUserId: autor.id,
+        },
+      });
+      const comJornada = await get("/v1/portal/eu/dados", portalA).expect(200);
+      expect(comJornada.body.contrato.jornada).toBe("Comercial sintética");
+      const escala = await prisma.escalaColaborador.create({
+        data: {
+          colaboradorId: pessoaA.id,
+          empresaId: empresaA,
+          modelo: "5x2",
+          tabelaHorarioId: turno.id,
+          vigenciaInicio: new Date("2026-01-01T00:00:00.000Z"),
+          criadoPorUserId: autor.id,
+        },
+      });
+      const comEscala = await get("/v1/portal/eu/dados", portalA).expect(200);
+      expect(comEscala.body.contrato.jornada).toBe("Turno sintético da escala");
+      await prisma.escalaColaborador.update({
+        where: { id: escala.id },
+        data: { vigenciaFim: new Date("2026-01-02T00:00:00.000Z") },
+      });
+    });
+
     it("ativação: 'Não é a pessoa' cancela o link e avisa o RH", async () => {
       const pessoaE = await admitir(empresaA, rhA, { cpf: "15350946056" });
       await post("/v1/portal/convites", rhA)

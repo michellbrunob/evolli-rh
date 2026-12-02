@@ -5,6 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { NoPortal } from "./portalDeTeste";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { diaCivilDeHoje } from "../../format/data";
@@ -75,6 +76,13 @@ describe("T224 — Minha escala e ponto", () => {
       await screen.findByText("Sua escala ainda não foi publicada"),
     ).toBeInTheDocument();
     expect(screen.getByText("5x2 · Comercial")).toBeInTheDocument();
+    // O vazio avisa que chega um e-mail; sem escala publicada, sem "Pedir troca".
+    expect(
+      screen.getByText(
+        "Assim que o RH publicar, ela aparece aqui e você recebe um aviso por e-mail.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pedir troca" })).toBeNull();
     const hoje = diaCivilDeHoje();
     expect(obterEscala).toHaveBeenCalledWith(hoje, somarDiasCivis(hoje, 27));
   });
@@ -151,10 +159,20 @@ describe("T224 — Pedir troca na escala", () => {
   });
 
   beforeEach(() => {
+    // "Pedir troca" só existe com escala publicada.
     vi.mocked(obterEscala).mockResolvedValue({
       padrao: { modelo: "5x2", diasTrabalho: [1, 2, 3, 4, 5], turno: null },
-      empresaPublica: false,
-      dias: [],
+      empresaPublica: true,
+      dias: [
+        {
+          dia: diaCivilDeHoje(),
+          tipo: "trabalho",
+          turno: null,
+          periodos: [{ inicio: "08:00", fim: "17:00" }],
+          intervaloMinutos: 60,
+          observacao: null,
+        },
+      ],
     });
     vi.mocked(listarMeusPedidos).mockReset();
     vi.mocked(listarMeusPedidos).mockResolvedValue([]);
@@ -255,5 +273,34 @@ describe("T224 — Pedir troca na escala", () => {
     expect(
       await screen.findByText("Escolha um dia a partir de amanhã."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("T224 — Minha escala a 375 px", () => {
+  it("esconde o subtítulo e a faixa do pé no celular (CSS)", () => {
+    const css = readFileSync(
+      "src/screens/portal/MinhaEscalaPortal.css",
+      "utf8",
+    ).replace(/\r\n/g, "\n");
+    const celular = /@media \(max-width: 767px\) \{([\s\S]*?)\n\}/.exec(css);
+    expect(celular).not.toBeNull();
+    expect(celular![1]).toMatch(
+      /\.portal-escala \.portal-cabecalho__subtitulo,\s*\.portal-faixa\.portal-escala__pe \{\s*display: none;/,
+    );
+  });
+
+  it("a faixa do pé tem a classe que o celular esconde", async () => {
+    vi.mocked(obterEscala).mockResolvedValue({
+      padrao: null,
+      empresaPublica: false,
+      dias: [],
+    });
+    const { container } = render(
+      <NoPortal>
+        <MinhaEscalaPortal />
+      </NoPortal>,
+    );
+    await screen.findByText("Sua escala ainda não foi publicada");
+    expect(container.querySelector(".portal-escala__pe")).not.toBeNull();
   });
 });

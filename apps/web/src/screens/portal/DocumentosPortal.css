@@ -155,3 +155,42 @@
   height: var(--botao-icone);
   color: var(--color-ink-muted);
 }
+
+/* T224 — aba de Meus dados: texto e "Anexar documento" na mesma linha. */
+.portal-documentos__barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.portal-documentos__intro {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-body);
+}
+
+/* Cabeçalho da lista, como o de uma tabela (some no celular). */
+.portal-documentos__colunas {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: 0 0 var(--space-xs);
+  border-bottom: var(--divisor);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+@media (max-width: 767px) {
+  .portal-documentos__colunas {
+    display: none;
+  }
+
+  .portal-documentos__barra .evolli-button {
+    width: 100%;
+    justify-content: center;
+  }
+}

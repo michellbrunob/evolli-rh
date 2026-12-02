@@ -111,31 +111,38 @@ export function FeriasPortal() {
         <Carregando />
       ) : (
         <div className="portal-grade">
+          {celular ? <Saldo ferias={carga.dados} simples /> : null}
           <div>
-            <Pedidos ferias={carga.dados} onMudou={carga.recarregar} />
+            <Pedidos
+              ferias={carga.dados}
+              onMudou={carga.recarregar}
+              compacto={celular}
+            />
           </div>
-          <div className="portal-grade__lateral">
-            <Saldo ferias={carga.dados} />
-            {celular ? null : (
-              <Cartao
-                titulo="Planeje com antecedência"
-                rotuloId="ferias-planeje"
-              >
-                <p className="ferias-portal__texto">
-                  Peça com pelo menos 30 dias de antecedência. As férias podem
-                  ser divididas em até 3 períodos, e um deles precisa ter 14
-                  dias ou mais.
-                </p>
-                <Button
-                  type="button"
-                  variant="subtle"
-                  onClick={() => setRegras(true)}
+          {celular ? null : (
+            <div className="portal-grade__lateral">
+              <Saldo ferias={carga.dados} />
+              {
+                <Cartao
+                  titulo="Planeje com antecedência"
+                  rotuloId="ferias-planeje"
                 >
-                  Entenda as regras
-                </Button>
-              </Cartao>
-            )}
-          </div>
+                  <p className="ferias-portal__texto">
+                    Peça com pelo menos 30 dias de antecedência. As férias podem
+                    ser divididas em até 3 períodos, e um deles precisa ter 14
+                    dias ou mais.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="subtle"
+                    onClick={() => setRegras(true)}
+                  >
+                    Entenda as regras
+                  </Button>
+                </Cartao>
+              }
+            </div>
+          )}
         </div>
       )}
       {celular ? (
@@ -186,7 +193,17 @@ export function FeriasPortal() {
   );
 }
 
-function Saldo({ ferias }: { readonly ferias: FeriasDoPortal }) {
+/**
+ * O saldo. `simples` (celular): só o número e a frase, num cartão acima dos
+ * pedidos, sem a lista dos períodos.
+ */
+function Saldo({
+  ferias,
+  simples = false,
+}: {
+  readonly ferias: FeriasDoPortal;
+  readonly simples?: boolean;
+}) {
   if (ferias.regraDeFerias === "sem_ferias") {
     return (
       <Cartao titulo="Saldo de férias" rotuloId="ferias-saldo">
@@ -210,21 +227,23 @@ function Saldo({ ferias }: { readonly ferias: FeriasDoPortal }) {
         <>
           <p className="ferias-portal__saldo">{dias(saldo)}</p>
           <p className="ferias-portal__texto">disponíveis para pedir</p>
-          <ul className="portal-lista ferias-portal__periodos">
-            {disponiveis.map((p) => (
-              <li key={p.inicio} className="portal-lista__item">
-                <div className="portal-lista__texto">
-                  <p className="portal-lista__titulo">
-                    {formatarDiaCivil(p.inicio)} a {formatarDiaCivil(p.fim)}
-                  </p>
-                  <p className="portal-lista__sub">
-                    {dias(p.disponiveis)} · tirar até{" "}
-                    {formatarDiaCivil(p.prazoGozo)}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          {simples ? null : (
+            <ul className="portal-lista ferias-portal__periodos">
+              {disponiveis.map((p) => (
+                <li key={p.inicio} className="portal-lista__item">
+                  <div className="portal-lista__texto">
+                    <p className="portal-lista__titulo">
+                      {formatarDiaCivil(p.inicio)} a {formatarDiaCivil(p.fim)}
+                    </p>
+                    <p className="portal-lista__sub">
+                      {dias(p.disponiveis)} · tirar até{" "}
+                      {formatarDiaCivil(p.prazoGozo)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       ) : (
         <p className="ferias-portal__texto">
@@ -248,9 +267,12 @@ function proximoDia(dia: string): string {
 function Pedidos({
   ferias,
   onMudou,
+  compacto = false,
 }: {
   readonly ferias: FeriasDoPortal;
   readonly onMudou: () => void;
+  /** Celular: cartões compactos, sem o quadro do ícone. */
+  readonly compacto?: boolean;
 }) {
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [cancelando, setCancelando] = useState<string | null>(null);
@@ -298,7 +320,11 @@ function Pedidos({
         </span>
       }
     >
-      <div className="portal-pilulas" role="group" aria-label="Filtrar pedidos">
+      <div
+        className="portal-pilulas ferias-portal__filtros"
+        role="group"
+        aria-label="Filtrar pedidos"
+      >
         {(
           [
             ["todos", "Todos"],
@@ -349,11 +375,17 @@ function Pedidos({
               {itens.map((a) => (
                 <li
                   key={a.id}
-                  className="portal-lista__item ferias-portal__pedido"
+                  className={
+                    compacto
+                      ? "portal-lista__item ferias-portal__pedido ferias-portal__pedido--compacto"
+                      : "portal-lista__item ferias-portal__pedido"
+                  }
                 >
-                  <span className="portal-icone-quadro" aria-hidden="true">
-                    <IconeAviao tamanho={20} />
-                  </span>
+                  {compacto ? null : (
+                    <span className="portal-icone-quadro" aria-hidden="true">
+                      <IconeAviao tamanho={20} />
+                    </span>
+                  )}
                   <div className="portal-lista__texto">
                     <p className="portal-lista__titulo">{nomeDoTipo(a.tipo)}</p>
                     <p className="portal-lista__sub">

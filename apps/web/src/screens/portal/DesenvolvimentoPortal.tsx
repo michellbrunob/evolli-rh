@@ -3,7 +3,7 @@
  * própria pessoa, só leitura. Sem IA. A nota privada da 1:1 e da conversa do
  * PDI nunca chega aqui (o servidor não a manda).
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   obterDesenvolvimento,
   type DesenvolvimentoDoPortal,
@@ -19,6 +19,7 @@ import {
   FalhaAoCarregar,
   useCarga,
 } from "./componentesDoPortal";
+import { abaDaRota, rotaDaTela } from "./telasDoPortal";
 import "./DesenvolvimentoPortal.css";
 
 type Pdi = DesenvolvimentoDoPortal["pdis"][number];
@@ -249,9 +250,35 @@ function CartaoDaReuniao({ r }: { readonly r: Reuniao }) {
   );
 }
 
+/** A aba 1:1 no endereço: `#/portal/desenvolvimento?aba=reunioes`. */
+const ABA_DA_1A1 = "reunioes";
+
+function abaDoEndereco(): "pdi" | "1a1" {
+  return abaDaRota(window.location.hash) === ABA_DA_1A1 ? "1a1" : "pdi";
+}
+
 export function DesenvolvimentoPortal() {
   const carga = useCarga(obterDesenvolvimento);
-  const [aba, setAba] = useState<"pdi" | "1a1">("pdi");
+  const [aba, setAbaLocal] = useState<"pdi" | "1a1">(abaDoEndereco);
+  // O endereço manda na aba: Voltar/Avançar e link com `?aba=reunioes`.
+  useEffect(() => {
+    const aoMudar = () => setAbaLocal(abaDoEndereco());
+    window.addEventListener("popstate", aoMudar);
+    window.addEventListener("hashchange", aoMudar);
+    return () => {
+      window.removeEventListener("popstate", aoMudar);
+      window.removeEventListener("hashchange", aoMudar);
+    };
+  }, []);
+  const setAba = (nova: "pdi" | "1a1") => {
+    if (nova === aba) return;
+    setAbaLocal(nova);
+    window.history.pushState(
+      window.history.state,
+      "",
+      `${rotaDaTela("desenvolvimento")}${nova === "1a1" ? `?aba=${ABA_DA_1A1}` : ""}`,
+    );
+  };
   const dados = carga.dados;
   return (
     <>

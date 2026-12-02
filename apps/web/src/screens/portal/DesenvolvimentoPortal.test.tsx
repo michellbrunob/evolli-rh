@@ -76,6 +76,7 @@ const DADOS: DesenvolvimentoDoPortal = {
 };
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "/");
   api.obterDesenvolvimento.mockReset().mockResolvedValue(DADOS);
 });
 
@@ -138,5 +139,39 @@ describe("T224 — Meu desenvolvimento", () => {
   it("textoDoHtml: separa parágrafos e descarta marcação", () => {
     expect(textoDoHtml("<p>a</p><p>b<br>c</p>")).toEqual(["a", "b", "c"]);
     expect(textoDoHtml(null)).toEqual([]);
+  });
+});
+
+describe("T224 — aba 1:1 no endereço", () => {
+  beforeEach(() => {
+    api.obterDesenvolvimento.mockResolvedValue(DADOS);
+  });
+
+  it("?aba=reunioes abre a 1:1; trocar de aba muda o endereço", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/#/portal/desenvolvimento?aba=reunioes",
+    );
+    render(
+      <NoPortal>
+        <DesenvolvimentoPortal />
+      </NoPortal>,
+    );
+    expect(
+      await screen.findByRole("tab", { name: "Reuniões 1:1" }),
+    ).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("tab", { name: "PDI" }));
+    expect(window.location.hash).toBe("#/portal/desenvolvimento");
+    fireEvent.click(screen.getByRole("tab", { name: "Reuniões 1:1" }));
+    expect(window.location.hash).toBe("#/portal/desenvolvimento?aba=reunioes");
+    // Voltar/Avançar (ou endereço digitado) mandam na aba.
+    window.history.replaceState(null, "", "/#/portal/desenvolvimento");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    expect(await screen.findByRole("tab", { name: "PDI" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    window.history.replaceState(null, "", "/");
   });
 });

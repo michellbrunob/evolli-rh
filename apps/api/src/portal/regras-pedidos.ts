@@ -11,6 +11,9 @@ import {
   type DependenteInformado,
 } from "../pessoas/beneficios/dependentes.service";
 import type { RecusaDeCampo } from "./regras-portal";
+import { totalDePerguntas } from "../pesquisas/estrutura-pesquisa";
+import { minutosDaPesquisa } from "../pesquisas/regras-pesquisa";
+import type { Modelo, Secao } from "../pesquisas/pesquisas.types";
 import { SEM_CONTROLE } from "../pessoas/dados-pessoais/normalizacao-dados-pessoais.util";
 
 export const TIPOS_DE_PEDIDO = [
@@ -182,7 +185,13 @@ export function conferirDependenteDoPortal(e: Record<string, unknown>): {
   );
   const recusas: Recusa[] = erros.map((x) => ({
     campo: x.campo,
-    motivo: x.motivo === "obrigatorio" ? "obrigatorio" : "invalido",
+    // Nascimento no futuro tem mensagem própria.
+    motivo:
+      x.motivo === "obrigatorio"
+        ? "obrigatorio"
+        : x.motivo === "futura"
+          ? "futura"
+          : "invalido",
   }));
   // Nascimento é obrigatório no pedido do Portal (o RH confere a idade).
   if (dados && !dados.dataNascimento) {
@@ -247,7 +256,24 @@ export function situacaoInicialDoPedido(
     : "pendente";
 }
 
-/** Estimativa simples do tempo de uma pesquisa (≈ 20 s por pergunta). */
-export function minutosEstimados(perguntas: number): number {
-  return Math.max(1, Math.ceil((perguntas * 20) / 60));
+/**
+ * Perguntas e tempo estimado de uma pesquisa no Portal: a mesma conta da
+ * página pública de resposta (`totalDePerguntas` + `minutosDaPesquisa`),
+ * para o cartão da lista e a introdução dizerem o mesmo número.
+ */
+export function tempoDaPesquisaNoPortal(
+  modelo: string | null,
+  secoes: unknown,
+): { perguntas: number; minutos: number } {
+  const lista = Array.isArray(secoes)
+    ? (secoes as Secao[]).filter((s) => Array.isArray(s?.perguntas))
+    : [];
+  const perguntas = totalDePerguntas(lista);
+  return {
+    perguntas,
+    minutos: minutosDaPesquisa(
+      (modelo ?? "personalizada") as Modelo,
+      perguntas,
+    ),
+  };
 }

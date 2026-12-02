@@ -106,6 +106,20 @@ marca Evolli.
   referência em minúsculas).
 - Migrations aditivas `20261204110000_portal_paridade` e `20261204110100_portal_holerite_competencia`.
 
+### Comparação final (3ª rodada)
+
+- Meus dados: o endereço manda na aba (`?aba=`; Voltar/Avançar troca a aba); Documentos virou aba com contador
+  (`?aba=documentos`; o endereço antigo `#/portal/documentos` abre a aba) e saiu do menu; aba ativa no celular em
+  pílula escura; Jornada vem do turno da escala vigente ou da jornada da ficha; linha do tempo de salários com o
+  cargo no título e o registro mais antigo como "Salário inicial".
+- Editar meus dados: ajudas de seção e de campo; UF do CEP como sigla; rodapé com um botão por linha no celular.
+- Nascimento no futuro (dependente e identificação da pesquisa): "A data não pode ser no futuro.", também
+  recusado no servidor (`futura`). O campo é texto com máscara dd/mm/aaaa, então o limite é pela validação.
+- Pesquisa no Portal: tela cheia por cima do Portal, direto na pergunta 1 (a abertura só aparece quando há grupo
+  a escolher); o tempo estimado usa uma só função no cartão, na introdução e na API.
+- Férias, Minha escala, Início, Desenvolvimento (`?aba=reunioes`), ativação com link inválido e folha "Mais"
+  ajustados; iniciais do avatar ignoram pontuação.
+
 ## Limitações
 
 - Mural de comunicados, eventos, enquetes e curtidas ficam para a fatia 2 (D6).

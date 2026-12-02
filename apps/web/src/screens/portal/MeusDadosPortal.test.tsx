@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api/portalClient";
 import * as usuarios from "../../api/usersClient";
@@ -89,6 +89,18 @@ describe("MeusDadosPortal", () => {
     ).toBeInTheDocument();
   });
 
+  it("Jornada: o turno da escala (ou a jornada da ficha) vindo da API", async () => {
+    obterDados.mockResolvedValue({
+      ...DADOS_SINTETICOS,
+      contrato: {
+        ...DADOS_SINTETICOS.contrato!,
+        jornada: "Comercial 08h–17h",
+      },
+    });
+    abrir();
+    expect(await screen.findByText("Comercial 08h–17h")).toBeInTheDocument();
+  });
+
   it("Editar meus dados navega para a edição", async () => {
     const contexto = abrir();
     fireEvent.click(screen.getByRole("button", { name: "Editar meus dados" }));
@@ -165,6 +177,56 @@ describe("MeusDadosPortal", () => {
     expect(window.location.hash).toBe("#/portal/dados?aba=formacao");
   });
 
+  it("o endereço manda na aba: mudar a URL ou Voltar troca a aba", async () => {
+    abrir("#/portal/dados?aba=pessoais");
+    await screen.findByRole("tab", { name: "Dados pessoais" });
+    // Clicar empilha no histórico (Voltar volta à aba anterior).
+    fireEvent.click(screen.getByRole("tab", { name: "Salários" }));
+    expect(window.location.hash).toBe("#/portal/dados?aba=salarios");
+    // Voltar: o navegador muda a URL e avisa.
+    act(() => {
+      window.history.replaceState(null, "", "/#/portal/dados?aba=pessoais");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(screen.getByRole("tab", { name: "Dados pessoais" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    // Mudar a URL à mão.
+    act(() => {
+      window.history.replaceState(null, "", "/#/portal/dados?aba=bancarios");
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(
+      screen.getByRole("tab", { name: "Dados bancários" }),
+    ).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("Documentos é aba de Meus dados, com contador e ?aba=documentos", async () => {
+    expect(telaDaRota("#/portal/documentos")).toBe("dados");
+    expect(abaDaRota("#/portal/documentos")).toBe("documentos");
+    listarDocumentos.mockResolvedValue([
+      {
+        id: "doc1",
+        categoria: "rg",
+        nome: null,
+        origem: "portal",
+        revisao: { situacao: "pendente" },
+        nomeArquivo: "rg.pdf",
+        formato: "pdf",
+        estado: "aguardando_revisao",
+        enviadoEm: "2026-11-30T12:00:00Z",
+      },
+    ]);
+    abrir("#/portal/dados?aba=documentos");
+    expect(
+      await screen.findByRole("tab", { name: "Documentos 1" }),
+    ).toHaveAttribute("aria-selected", "true");
+    expect(
+      await screen.findByRole("button", { name: /Anexar documento/ }),
+    ).toBeInTheDocument();
+  });
+
   it("Seu cadastro: 1 de 5 itens, 20%, pendentes levam à seção certa", async () => {
     const contexto = abrir();
     const cartao = (await screen.findByText("Seu cadastro")).closest(
@@ -186,7 +248,12 @@ describe("MeusDadosPortal", () => {
     fireEvent.click(
       within(cartao).getByRole("button", { name: /Comprovante de endereço/ }),
     );
-    expect(contexto.navegar).toHaveBeenCalledWith("documentos");
+    // O comprovante abre a aba Documentos (sem sair de Meus dados).
+    expect(window.location.hash).toBe("#/portal/dados?aba=documentos");
+    expect(screen.getByRole("tab", { name: /^Documentos/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     expect(screen.getByText("Algo errado?")).toBeInTheDocument();
   });
 
@@ -236,6 +303,42 @@ describe("MeusDadosPortal", () => {
     expect(screen.getByText(/^2 registros/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tabela" }));
     expect(screen.getByRole("table")).toHaveTextContent("Assistente");
+  });
+
+  it("linha do tempo: o título é o cargo e o mais antigo é o salário inicial", async () => {
+    obterDados.mockResolvedValue({
+      ...DADOS_SINTETICOS,
+      salarios: [
+        {
+          id: "s2",
+          vigenciaInicio: "2025-06-01",
+          salarioBruto: "2000.00",
+          cargo: "Analista",
+          modeloContrato: null,
+          origem: "alteracao",
+        },
+        {
+          id: "s1",
+          vigenciaInicio: "2024-03-10",
+          salarioBruto: "1600.00",
+          cargo: null,
+          modeloContrato: null,
+          origem: "alteracao",
+        },
+      ],
+    });
+    abrir("#/portal/dados?aba=salarios");
+    const marcos = await screen.findAllByRole("listitem");
+    const doTempo = marcos.filter((m) =>
+      m.classList.contains("meus-dados__marco"),
+    );
+    expect(doTempo).toHaveLength(2);
+    expect(doTempo[0]).toHaveTextContent("Analista");
+    expect(doTempo[0]).toHaveTextContent("Alteração salarial");
+    expect(doTempo[1]).toHaveTextContent(
+      DADOS_SINTETICOS.contrato?.cargo ?? "Cargo não informado",
+    );
+    expect(doTempo[1]).toHaveTextContent("Salário inicial");
   });
 
   it("salário único: sem reajuste nem histórico para comparar", async () => {
@@ -472,6 +575,17 @@ describe("MeusDadosPortal", () => {
         target: { value: "Filha Sintética" },
       });
       fireEvent.click(within(gaveta).getByRole("radio", { name: "Filho(a)" }));
+      // Nascimento no futuro: recusa com mensagem própria.
+      fireEvent.change(within(gaveta).getByLabelText(/Data de nascimento/), {
+        target: { value: "01012999" },
+      });
+      fireEvent.click(
+        within(gaveta).getByRole("button", { name: "Adicionar dependente" }),
+      );
+      expect(
+        within(gaveta).getByText("A data não pode ser no futuro."),
+      ).toBeInTheDocument();
+      expect(fazerPedido).not.toHaveBeenCalled();
       fireEvent.change(within(gaveta).getByLabelText(/Data de nascimento/), {
         target: { value: "10052015" },
       });

@@ -13,9 +13,10 @@ vi.mock("../publico/ResponderPesquisa", () => ({
   ResponderPesquisa: (p: {
     token: string;
     passeInicial?: { passe: string; primeiroNome: string };
+    noPortal?: boolean;
   }) => (
     <p>
-      {`Respondendo ${p.token} ${p.passeInicial ? `com passe ${p.passeInicial.passe}` : "sem passe"}`}
+      {`Respondendo ${p.token} ${p.passeInicial ? `com passe ${p.passeInicial.passe}` : "sem passe"}${p.noPortal ? " no Portal" : ""}`}
     </p>
   ),
 }));
@@ -83,9 +84,13 @@ describe("T224 — Pesquisas no Portal", () => {
     ).toBeInTheDocument();
     const anonima = screen.getByRole("article", { name: "Clima sintético" });
     expect(within(anonima).getByText("12 perguntas")).toBeInTheDocument();
-    // T224 — tempo estimado no cartão.
-    expect(within(anonima).getByText("Cerca de 4 minutos")).toBeInTheDocument();
-    expect(within(cartao).getByText("Cerca de 1 minuto")).toBeInTheDocument();
+    // T224 — tempo estimado no cartão: a MESMA função da introdução da
+    // resposta (minutos fixos do modelo ou a regra), não o número da lista.
+    expect(
+      within(anonima).getByText("Cerca de 15 minutos"),
+    ).toBeInTheDocument();
+    expect(within(cartao).getByText("Cerca de 2 minutos")).toBeInTheDocument();
+    expect(within(cartao).queryByText("Cerca de 1 minuto")).toBeNull();
     expect(
       within(anonima).getByText("Ninguém consegue ligar a resposta a você."),
     ).toBeInTheDocument();
@@ -113,8 +118,11 @@ describe("T224 — Pesquisas no Portal", () => {
       within(cartao).getByRole("button", { name: "Responder agora" }),
     );
     expect(
-      await screen.findByText("Respondendo tok com passe passe-1"),
+      await screen.findByText("Respondendo tok com passe passe-1 no Portal"),
     ).toBeInTheDocument();
+    // Tela cheia: fora da tela do Portal (direto no body).
+    const cheia = screen.getByRole("dialog", { name: "Responder pesquisa" });
+    expect(cheia.parentElement).toBe(document.body);
     expect(api.abrirPesquisa).toHaveBeenCalledWith("p1");
     const voltar = screen.getByRole("button", {
       name: "Voltar para pesquisas",
@@ -144,7 +152,7 @@ describe("T224 — Pesquisas no Portal", () => {
       within(cartao).getByRole("button", { name: "Responder agora" }),
     );
     expect(
-      await screen.findByText("Respondendo tok2 sem passe"),
+      await screen.findByText("Respondendo tok2 sem passe no Portal"),
     ).toBeInTheDocument();
   });
 

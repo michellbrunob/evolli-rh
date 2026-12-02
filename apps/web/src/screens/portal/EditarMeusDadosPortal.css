@@ -66,17 +66,22 @@
 }
 
 @media (max-width: 767px) {
+  /* Logo acima da barra inferior (64 px + área segura). */
   .editar-dados__rodape {
-    bottom: 72px;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
     padding: var(--space-sm) var(--space-md);
   }
 
+  /* Um botão por linha, a ação principal em cima: nada sai cortado. */
   .editar-dados__acoes {
+    flex-direction: column-reverse;
     width: 100%;
   }
 
   .editar-dados__acoes > * {
-    flex: 1 1 0;
+    width: 100%;
+    justify-content: center;
+    white-space: normal;
   }
 }
 
@@ -231,4 +236,11 @@
   position: absolute;
   right: var(--space-xs);
   pointer-events: none;
+}
+
+/* T224 — a frase de ajuda de cada seção, logo abaixo do título. */
+.editar-dados__secao-ajuda {
+  margin: calc(-1 * var(--space-xs)) 0 var(--space-md);
+  color: var(--color-ink-muted);
+  font-size: var(--text-body);
 }

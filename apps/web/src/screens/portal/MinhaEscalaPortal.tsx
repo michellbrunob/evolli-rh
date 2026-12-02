@@ -164,13 +164,11 @@ function Escala() {
         <Carregando />
       ) : (
         <>
-          <PedidosDeTroca
-            podePedir={dados.padrao !== null || dados.dias.length > 0}
-          />
+          <PedidosDeTroca podePedir={dados.dias.length > 0} />
           <ConteudoDaEscala escala={dados} />
         </>
       )}
-      <p className="portal-faixa">
+      <p className="portal-faixa portal-escala__pe">
         <IconeInformacao tamanho={18} />A escala é publicada pelo RH da{" "}
         {perfil.empresa.nome}. Para trocar um turno ou pedir folga, use "Pedir
         troca" ou fale com o RH.
@@ -200,7 +198,10 @@ function ConteudoDaEscala({ escala }: { readonly escala: EscalaDoPortal }) {
             <p className="portal-vazio__titulo">
               Sua escala ainda não foi publicada
             </p>
-            <p>Assim que o RH publicar, ela aparece aqui.</p>
+            <p>
+              Assim que o RH publicar, ela aparece aqui e você recebe um aviso
+              por e-mail.
+            </p>
           </div>
         </Cartao>
       ) : (

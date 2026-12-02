@@ -19,10 +19,12 @@ import {
   type PedidoAoRh,
   type TipoDePedidoDoPortal,
 } from "../../api/portalClient";
-import { formatarDiaCivil } from "../../format/data";
+import { diaCivilDeHoje, formatarDiaCivil } from "../../format/data";
 import {
   dataDigitadaParaIso,
+  diaNoFuturo,
   mascararDataDigitada,
+  NASCIMENTO_NO_FUTURO,
 } from "../../format/dataDigitada";
 import { mascararTelefone, somenteDigitos } from "../../format/mascaras";
 import { plural } from "../../format/plural";
@@ -109,6 +111,7 @@ const MENSAGENS: Readonly<
   dataNascimento: {
     obrigatorio: "Informe a data de nascimento.",
     invalido: "Informe a data de nascimento no formato dd/mm/aaaa.",
+    futura: NASCIMENTO_NO_FUTURO,
   },
   cpf: { invalido: "Confira o CPF." },
   telefone: { invalido: "Confira o telefone com DDD." },
@@ -171,20 +174,25 @@ export function conferirFormacao(v: {
   return e;
 }
 
-export function conferirDependente(v: {
-  nome: string;
-  parentesco: string;
-  nascimento: string;
-  cpf: string;
-  telefone: string;
-  email: string;
-}): Erros {
+export function conferirDependente(
+  v: {
+    nome: string;
+    parentesco: string;
+    nascimento: string;
+    cpf: string;
+    telefone: string;
+    email: string;
+  },
+  hoje: string = diaCivilDeHoje(),
+): Erros {
   const e: Erros = {};
   if (!v.nome.trim()) e.nome = MENSAGENS.nome!.obrigatorio;
   if (!v.parentesco) e.parentesco = MENSAGENS.parentesco!.obrigatorio;
+  const nascimento = dataDigitadaParaIso(v.nascimento);
   if (!v.nascimento) e.dataNascimento = MENSAGENS.dataNascimento!.obrigatorio;
-  else if (!dataDigitadaParaIso(v.nascimento))
-    e.dataNascimento = MENSAGENS.dataNascimento!.invalido;
+  else if (!nascimento) e.dataNascimento = MENSAGENS.dataNascimento!.invalido;
+  else if (diaNoFuturo(nascimento, hoje))
+    e.dataNascimento = MENSAGENS.dataNascimento!.futura;
   if (v.cpf && somenteDigitos(v.cpf).length !== 11)
     e.cpf = MENSAGENS.cpf!.invalido;
   const tel = somenteDigitos(v.telefone);

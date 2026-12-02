@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api/portalClient";
 import type { AusenciaDoPortal, FeriasDoPortal } from "../../api/portalClient";
@@ -295,5 +296,40 @@ describe("FeriasPortal", () => {
     ).toBe(
       "A empresa pede o pedido com pelo menos 30 dias de antecedência (falta 1 dia para o início).",
     );
+  });
+});
+
+describe("T224 — Férias a 375 px", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    obterFerias.mockResolvedValue(FERIAS);
+  });
+
+  it("saldo em cartão simples acima dos pedidos; pedidos sem o ícone", async () => {
+    render(comPortal(<FeriasPortal />, contextoFalso({ celular: true })));
+    const saldo = await screen.findByRole("region", {
+      name: "Saldo de férias",
+    });
+    const pedidos = screen.getByRole("region", { name: "Seus pedidos" });
+    // Saldo vem antes dos pedidos no documento.
+    expect(
+      saldo.compareDocumentPosition(pedidos) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // Cartão simples: o número e a frase, sem a lista de períodos.
+    expect(within(saldo).getByText("30 dias")).toBeInTheDocument();
+    expect(within(saldo).queryByRole("list")).toBeNull();
+    // Pedido compacto: sem o quadro do ícone.
+    expect(pedidos.querySelector(".portal-icone-quadro")).toBeNull();
+    expect(
+      pedidos.querySelectorAll(".ferias-portal__pedido--compacto").length,
+    ).toBe(2);
+  });
+
+  it("filtros numa linha só (CSS do celular)", () => {
+    const css = readFileSync(
+      "src/screens/portal/FeriasPortal.css",
+      "utf8",
+    ).replace(/\r\n/g, "\n");
+    expect(css).toMatch(/\.ferias-portal__filtros \{[^}]*flex-wrap: nowrap;/);
   });
 });

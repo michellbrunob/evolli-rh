@@ -5,6 +5,7 @@
  * passe): sem pedir CPF e nascimento de novo. Na anônima, só o link.
  */
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   abrirPesquisa,
   listarPesquisas,
@@ -16,6 +17,7 @@ import { plural } from "../../format/plural";
 import { IconeAvancar, IconePesquisas, IconeVoltar } from "../../ui/icones";
 import { ResponderPesquisa } from "../publico/ResponderPesquisa";
 import { ROTULO_DO_MODELO } from "../pesquisas/textosDasPesquisas";
+import { tempoParaResponder } from "../pesquisas/tempoEstimado";
 import type { ModeloPesquisa } from "../../api/pesquisasClient";
 import {
   CabecalhoDaTela,
@@ -92,7 +94,8 @@ export function PesquisasPortal() {
   }
 
   if (aberta) {
-    return (
+    // Tela cheia por cima do Portal (fora do menu e do cabeçalho).
+    return createPortal(
       <div
         className="portal-pesquisa-cheia"
         role="dialog"
@@ -113,6 +116,7 @@ export function PesquisasPortal() {
         <div className="portal-pesquisa-cheia__corpo">
           <ResponderPesquisa
             token={aberta.token}
+            noPortal
             {...(aberta.passe
               ? {
                   passeInicial: {
@@ -123,7 +127,8 @@ export function PesquisasPortal() {
               : {})}
           />
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   }
 
@@ -231,12 +236,7 @@ export function PesquisasPortal() {
                           <li>
                             {plural(p.perguntas, "pergunta", "perguntas")}
                           </li>
-                          {p.minutosEstimados ? (
-                            <li>
-                              Cerca de{" "}
-                              {plural(p.minutosEstimados, "minuto", "minutos")}
-                            </li>
-                          ) : null}
+                          <li>{tempoParaResponder(p.modelo, p.perguntas)}</li>
                           <li>{MODO[p.identificacao]}</li>
                           {p.enviadaEm ? (
                             <li>Enviada em {diaDoInstante(p.enviadaEm)}</li>

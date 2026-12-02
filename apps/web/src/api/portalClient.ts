@@ -60,7 +60,8 @@ export interface CampoRecusado {
     | "obrigatorio"
     | "invalido"
     | "longo_demais"
-    | "sem_alteracao";
+    | "sem_alteracao"
+    | "futura";
 }
 
 export type ViolacaoDaPoliticaApi =
@@ -403,6 +404,8 @@ export interface DadosDoPortal {
     admissao: string;
     matricula: string | null;
     jornadaSemanalHoras: number | null;
+    /** O turno da escala vigente ou a jornada da ficha. */
+    jornada?: string | null;
     escala: string | null;
   } | null;
   pendente: AlteracaoDeDados | null;
@@ -547,6 +550,9 @@ export interface EnderecoDoCep {
   logradouro: string | null;
   bairro: string | null;
   cidade: string | null;
+  /** A sigla da UF ("SP"). */
+  uf: string | null;
+  /** O nome do estado ("São Paulo"), quando o fornecedor informa. */
   estado: string | null;
   [chave: string]: unknown;
 }

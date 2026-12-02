@@ -32,7 +32,11 @@ export function usePortal(): ContextoDoPortal {
 
 /** "Ana Maria Souza" → "AS" (avatar de iniciais). */
 export function iniciais(nome: string): string {
-  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  // Só as palavras com letra ou número: pontuação e parênteses ficam fora.
+  const partes = nome
+    .split(/\s+/)
+    .map((p) => p.replace(/[^\p{L}\p{N}]/gu, ""))
+    .filter(Boolean);
   if (partes.length === 0) return "?";
   const primeira = partes[0]![0] ?? "";
   const ultima = partes.length > 1 ? (partes[partes.length - 1]![0] ?? "") : "";

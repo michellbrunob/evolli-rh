@@ -43,9 +43,6 @@ vi.mock("./MeusDadosPortal", () => ({ MeusDadosPortal: marcador("dados") }));
 vi.mock("./EditarMeusDadosPortal", () => ({
   EditarMeusDadosPortal: marcador("editar-dados"),
 }));
-vi.mock("./DocumentosPortal", () => ({
-  DocumentosPortal: marcador("documentos"),
-}));
 vi.mock("./HoleritePortal", () => ({ HoleritePortal: marcador("holerite") }));
 vi.mock("./BeneficiosPortal", () => ({
   BeneficiosPortal: marcador("beneficios"),
@@ -265,7 +262,6 @@ describe("T224 — shell do Portal (celular, 375 px)", () => {
       "Calendário",
       "Minha escala",
       "Meus dados",
-      "Documentos",
       "Férias e ausências",
       "Meu desenvolvimento",
       "Solicitações",

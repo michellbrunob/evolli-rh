@@ -54,6 +54,44 @@
   flex-wrap: wrap;
 }
 
+/* T224 — filtros numa linha só (no celular, rolam de lado se faltar espaço). */
+.portal-pilulas.ferias-portal__filtros {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.ferias-portal__filtros .portal-pilula {
+  flex: 0 0 auto;
+  padding: 0 var(--space-sm);
+}
+
+/* T224 — no celular, o pedido é um cartão compacto: título e selo na mesma
+   linha, as datas embaixo, sem o quadro do ícone. */
+.portal-lista__item.ferias-portal__pedido--compacto {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-xxs) var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+}
+
+.portal-lista__item.ferias-portal__pedido--compacto
+  + .ferias-portal__pedido--compacto {
+  margin-top: var(--space-xs);
+}
+
+/* O selo fica ao lado do título; "Cancelar pedido" desce para baixo das datas. */
+.ferias-portal__pedido--compacto .ferias-portal__lado {
+  display: contents;
+}
+
+.ferias-portal__pedido--compacto .ferias-portal__lado > :not(:first-child) {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
 .ferias-portal__lado {
   display: flex;
   flex-wrap: wrap;

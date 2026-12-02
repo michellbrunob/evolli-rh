@@ -1,5 +1,5 @@
 /**
- * T224 — Documentos (D5): os documentos da própria pessoa, os que o RH
+ * T224 — Documentos (D5), aba de Meus dados: os da própria pessoa, os que o RH
  * enviou e os que ela anexou pelo Portal (que entram aguardando a revisão do
  * RH). Filtros Todos / Enviados por você / Pelo RH; baixar só o que passou
  * pela verificação. Remover fica com o RH.
@@ -27,7 +27,6 @@ import {
 import { verArquivo } from "./arquivosDoPortal";
 import { ROTULO_DA_CATEGORIA } from "../pessoas/documentos/documentosDoColaborador";
 import {
-  CabecalhoDaTela,
   Carregando,
   Cartao,
   FalhaAoCarregar,
@@ -120,25 +119,33 @@ export function seloDoDocumento(
   }
 }
 
-export function DocumentosPortal() {
+/** A aba "Documentos" de Meus dados (`#/portal/dados?aba=documentos`). */
+export interface DocumentosPortalProps {
+  /** Depois de anexar (Meus dados recarrega o contador da aba). */
+  readonly onMudou?: () => void;
+}
+
+export function DocumentosPortal({ onMudou }: DocumentosPortalProps = {}) {
   const { dados, estado, recarregar } = useCarga(listarDocumentos);
   const [filtro, setFiltro] = useState<FiltroDeDocumentos>("todos");
   const [anexando, setAnexando] = useState(false);
   const [aviso, setAviso] = useState("");
   const lista = dados ? filtrar(dados, filtro) : [];
 
+  const anexar = (
+    <Button type="button" onClick={() => setAnexando(true)}>
+      <IconeEnviarArquivo tamanho={16} />
+      Anexar documento
+    </Button>
+  );
   return (
     <div className="portal-documentos">
-      <CabecalhoDaTela
-        tela="documentos"
-        subtitulo="Os seus documentos: os que o RH guardou e os que você anexou."
-        acoes={
-          <Button type="button" onClick={() => setAnexando(true)}>
-            <IconeEnviarArquivo tamanho={16} />
-            Anexar documento
-          </Button>
-        }
-      />
+      <div className="portal-documentos__barra">
+        <p className="portal-documentos__intro">
+          Os que o RH guardou e os que você anexou.
+        </p>
+        {anexar}
+      </div>
       <p className="portal-so-leitor" role="status">
         {aviso}
       </p>
@@ -183,103 +190,111 @@ export function DocumentosPortal() {
               </p>
             </div>
           ) : (
-            <ul className="portal-lista">
-              {lista.map((d) => {
-                const selo = seloDoDocumento(d);
-                const baixavel = d.estado === "aprovado" && d.formato;
-                return (
-                  <li
-                    key={d.id}
-                    className="portal-lista__item portal-documentos__item"
-                  >
-                    <span className="portal-documentos__formato">
-                      {d.formato ? String(d.formato).toUpperCase() : "—"}
-                    </span>
-                    <span className="portal-lista__texto">
-                      <p className="portal-lista__titulo">{rotuloDoTipo(d)}</p>
-                      {d.nomeArquivo ? (
-                        <p className="portal-lista__sub portal-documentos__arquivo">
-                          {d.nomeArquivo}
+            <>
+              <div className="portal-documentos__colunas" aria-hidden="true">
+                <span>Documento</span>
+                <span>Situação e ações</span>
+              </div>
+              <ul className="portal-lista">
+                {lista.map((d) => {
+                  const selo = seloDoDocumento(d);
+                  const baixavel = d.estado === "aprovado" && d.formato;
+                  return (
+                    <li
+                      key={d.id}
+                      className="portal-lista__item portal-documentos__item"
+                    >
+                      <span className="portal-documentos__formato">
+                        {d.formato ? String(d.formato).toUpperCase() : "—"}
+                      </span>
+                      <span className="portal-lista__texto">
+                        <p className="portal-lista__titulo">
+                          {rotuloDoTipo(d)}
                         </p>
-                      ) : null}
-                      <p className="portal-lista__sub portal-documentos__meta">
-                        <span className="portal-documentos__por">
-                          Enviado por{" "}
-                          <span
-                            className={
-                              d.origem === "rh"
-                                ? "portal-documentos__quem portal-documentos__quem--rh"
-                                : "portal-documentos__quem"
-                            }
-                          >
-                            {d.origem === "rh" ? "RH" : "Você"}
-                          </span>
-                        </span>
-                        {d.enviadoEm ? (
-                          <span>{formatarInstante(d.enviadoEm)}</span>
+                        {d.nomeArquivo ? (
+                          <p className="portal-lista__sub portal-documentos__arquivo">
+                            {d.nomeArquivo}
+                          </p>
                         ) : null}
-                      </p>
-                      {d.revisao?.motivo ? (
-                        <p className="portal-lista__sub">
-                          Motivo do RH: {d.revisao.motivo}
-                        </p>
-                      ) : null}
-                    </span>
-                    <span className="portal-documentos__acoes">
-                      {selo ? (
-                        <StatusBadge variant={selo.variante}>
-                          {selo.rotulo}
-                        </StatusBadge>
-                      ) : null}
-                      {baixavel ? (
-                        <>
-                          <button
-                            type="button"
-                            className="portal-documentos__baixar"
-                            aria-label={`Ver ${rotuloDoTipo(d)}`}
-                            onClick={() =>
-                              void verArquivo(urlDoDocumento(d.id)).then(
-                                (ok) => {
-                                  if (!ok) {
-                                    setAviso(
-                                      "Não foi possível abrir o documento agora.",
-                                    );
-                                  }
-                                },
-                              )
-                            }
-                          >
-                            <IconeVer tamanho={18} />
-                            <span>Ver</span>
-                          </button>
-                          <a
-                            className="portal-documentos__baixar"
-                            href={urlDoDocumento(d.id)}
-                            download
-                            aria-label={`Baixar ${rotuloDoTipo(d)}`}
-                          >
-                            <IconeBaixarArquivo tamanho={18} />
-                            <span>Baixar</span>
-                          </a>
-                        </>
-                      ) : null}
-                      {d.origem === "rh" ? (
-                        // R-146 — cadeado (não é botão): só o RH remove.
-                        <span
-                          className="portal-documentos__cadeado"
-                          title="Só o RH pode remover este documento"
-                        >
-                          <IconeCadeado tamanho={16} />
-                          <span className="portal-so-leitor">
-                            Só o RH pode remover este documento
+                        <p className="portal-lista__sub portal-documentos__meta">
+                          <span className="portal-documentos__por">
+                            Enviado por{" "}
+                            <span
+                              className={
+                                d.origem === "rh"
+                                  ? "portal-documentos__quem portal-documentos__quem--rh"
+                                  : "portal-documentos__quem"
+                              }
+                            >
+                              {d.origem === "rh" ? "RH" : "Você"}
+                            </span>
                           </span>
-                        </span>
-                      ) : null}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+                          {d.enviadoEm ? (
+                            <span>{formatarInstante(d.enviadoEm)}</span>
+                          ) : null}
+                        </p>
+                        {d.revisao?.motivo ? (
+                          <p className="portal-lista__sub">
+                            Motivo do RH: {d.revisao.motivo}
+                          </p>
+                        ) : null}
+                      </span>
+                      <span className="portal-documentos__acoes">
+                        {selo ? (
+                          <StatusBadge variant={selo.variante}>
+                            {selo.rotulo}
+                          </StatusBadge>
+                        ) : null}
+                        {baixavel ? (
+                          <>
+                            <button
+                              type="button"
+                              className="portal-documentos__baixar"
+                              aria-label={`Ver ${rotuloDoTipo(d)}`}
+                              onClick={() =>
+                                void verArquivo(urlDoDocumento(d.id)).then(
+                                  (ok) => {
+                                    if (!ok) {
+                                      setAviso(
+                                        "Não foi possível abrir o documento agora.",
+                                      );
+                                    }
+                                  },
+                                )
+                              }
+                            >
+                              <IconeVer tamanho={18} />
+                              <span>Ver</span>
+                            </button>
+                            <a
+                              className="portal-documentos__baixar"
+                              href={urlDoDocumento(d.id)}
+                              download
+                              aria-label={`Baixar ${rotuloDoTipo(d)}`}
+                            >
+                              <IconeBaixarArquivo tamanho={18} />
+                              <span>Baixar</span>
+                            </a>
+                          </>
+                        ) : null}
+                        {d.origem === "rh" ? (
+                          // R-146 — cadeado (não é botão): só o RH remove.
+                          <span
+                            className="portal-documentos__cadeado"
+                            title="Só o RH pode remover este documento"
+                          >
+                            <IconeCadeado tamanho={16} />
+                            <span className="portal-so-leitor">
+                              Só o RH pode remover este documento
+                            </span>
+                          </span>
+                        ) : null}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
         </Cartao>
       )}
@@ -296,6 +311,7 @@ export function DocumentosPortal() {
           setFiltro("todos");
           setAviso("Documento enviado. Ele aguarda a revisão do RH.");
           recarregar();
+          onMudou?.();
         }}
       />
     </div>

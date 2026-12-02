@@ -99,6 +99,15 @@ describe("T224 — ativação", () => {
     expect(
       screen.getByRole("link", { name: "Pedir um link novo" }),
     ).toHaveAttribute("href", "#/portal/primeiro-acesso");
+    // Os 2 cartões de ajuda também aparecem com o link inválido.
+    expect(screen.getByText("Já criou sua senha?")).toBeInTheDocument();
+    expect(
+      screen.getByText("Não precisa criar outra conta."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "tela de login" })).toHaveAttribute(
+      "href",
+      "#/",
+    );
   });
 
   it("vencido e já usado têm textos próprios", async () => {

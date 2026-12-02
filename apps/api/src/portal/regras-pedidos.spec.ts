@@ -3,7 +3,7 @@ import {
   conferirDependenteDoPortal,
   conferirFormacao,
   conferirTroca,
-  minutosEstimados,
+  tempoDaPesquisaNoPortal,
   situacaoInicialDoPedido,
   TIPOS_DE_FORMACAO,
 } from "./regras-pedidos";
@@ -130,6 +130,16 @@ describe("dependente", () => {
     expect(r.recusas).toEqual([]);
     expect(r.valor).toMatchObject({ nome: "Filha Sintética" });
   });
+
+  it("nascimento no futuro: recusa própria", () => {
+    const r = conferirDependenteDoPortal({
+      nome: "Filha Sintética",
+      parentesco: "filho",
+      dataNascimento: "2999-01-01",
+    });
+    expect(r.valor).toBeNull();
+    expect(r.recusas).toEqual([{ campo: "dataNascimento", motivo: "futura" }]);
+  });
 });
 
 describe("troca na escala", () => {
@@ -165,8 +175,20 @@ describe("troca na escala", () => {
   });
 });
 
-it("tempo estimado da pesquisa", () => {
-  expect(minutosEstimados(0)).toBe(1);
-  expect(minutosEstimados(5)).toBe(2);
-  expect(minutosEstimados(30)).toBe(10);
+it("tempo estimado da pesquisa: o mesmo da página pública (modelo ou regra)", () => {
+  const secoes = (n: number) => [
+    { perguntas: Array.from({ length: n }, () => ({})) },
+  ];
+  // Pulso tem minutos fixos (2), mesmo com mais perguntas.
+  expect(tempoDaPesquisaNoPortal("pulso", secoes(11))).toEqual({
+    perguntas: 11,
+    minutos: 2,
+  });
+  // Fora do mapa: 0,3 min por pergunta, no mínimo 3.
+  expect(tempoDaPesquisaNoPortal("personalizada", secoes(5))).toEqual({
+    perguntas: 5,
+    minutos: 3,
+  });
+  expect(tempoDaPesquisaNoPortal(null, secoes(30)).minutos).toBe(9);
+  expect(tempoDaPesquisaNoPortal("clima", "lixo").perguntas).toBe(0);
 });

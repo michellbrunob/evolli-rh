@@ -8,7 +8,7 @@ import { obterInicio, type InicioDoPortal } from "../../api/portalClient";
 import { Button } from "../../components";
 import {
   diaCivilDeHoje,
-  diaMesCurto,
+  diaEMesAbreviado,
   diaPorExtensoComSemana,
 } from "../../format/data";
 import { plural } from "../../format/plural";
@@ -83,6 +83,20 @@ export function pendenciasDoInicio(
   return lista;
 }
 
+/** "Quarta-feira, 2 de dezembro": o dia da semana completo no cabeçalho. */
+export function dataDoCabecalho(dia: string): string {
+  return diaPorExtensoComSemana(dia).replace(
+    /^(Segunda|Terça|Quarta|Quinta|Sexta)(?=,)/,
+    "$1-feira",
+  );
+}
+
+/** "10 dez": o dia do aniversário, sem zero à esquerda. */
+export function diaDoAniversario(dia: string): string {
+  const d = diaEMesAbreviado(dia);
+  return d ? `${Number(d.dia)} ${d.mes}` : "—";
+}
+
 export function InicioPortal() {
   const { perfil, navegar, celular } = usePortal();
   const { dados, estado, recarregar } = useCarga(obterInicio);
@@ -92,7 +106,7 @@ export function InicioPortal() {
     <div className="portal-inicio">
       <CabecalhoDaTela
         tela="inicio"
-        antes={diaPorExtensoComSemana(hoje)}
+        antes={dataDoCabecalho(hoje)}
         titulo={`Boas-vindas ao portal, ${primeiroNome(perfil.nome)}!`}
       />
       {estado === "carregando" && !dados ? <Carregando /> : null}
@@ -176,7 +190,7 @@ export function InicioPortal() {
                       </span>
                       <span className="portal-inicio__dia">
                         <IconeBolo tamanho={16} />
-                        {diaMesCurto(a.dia)}
+                        {diaDoAniversario(a.dia)}
                       </span>
                     </li>
                   ))}

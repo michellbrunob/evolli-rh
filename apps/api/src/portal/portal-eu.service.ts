@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { AccessUser, Prisma } from "@prisma/client";
+import { AccessUser } from "@prisma/client";
 import { PrismaService } from "../database/prisma.service";
 import { AuditService } from "../audit/audit.service";
 import type { SessionRequestMetadata } from "../auth/session/session.service";
@@ -23,7 +23,7 @@ import { VALIDADE_DO_PASSE_MS } from "../pesquisas/pesquisa-publica.service";
 import type { AlvoDoPortal } from "./portal.guard";
 import { RecusaDoPortalException } from "./recusa-do-portal";
 import { senhaDoPortalValida } from "./regras-portal";
-import { minutosEstimados } from "./regras-pedidos";
+import { tempoDaPesquisaNoPortal } from "./regras-pedidos";
 
 interface Contexto {
   actor: AccessUser;
@@ -583,12 +583,13 @@ export class PortalEuService {
       }),
     ]);
     const principal = escolherVinculoPrincipal(vinculos);
-    const [colaborador, cargos] = await Promise.all([
+    const [colaborador, cargos, jornada] = await Promise.all([
       this.prisma.colaborador.findUniqueOrThrow({
         where: { id: alvo.colaboradorId },
         select: { nome: true },
       }),
       cargosVigentes(this.prisma, alvo.empresaId, [alvo.colaboradorId]),
+      this.jornadaVigente(alvo),
     ]);
     return {
       nomeCompleto: colaborador.nome,
@@ -619,10 +620,39 @@ export class PortalEuService {
             matricula: principal.matricula,
             jornadaSemanalHoras:
               principal.contrato?.jornadaSemanalHoras ?? null,
+            jornada,
             escala: principal.contrato?.escala ?? null,
           }
         : null,
     };
+  }
+
+  /**
+   * A jornada de hoje: o turno do padrão de escala vigente (a mesma fonte
+   * de Minha escala) ou, sem escala com turno, a jornada atribuída na ficha
+   * (vínculo de horário vigente). `null` quando não há nenhuma.
+   */
+  private async jornadaVigente(alvo: AlvoDoPortal): Promise<string | null> {
+    const hoje = new Date(`${hojeEmSaoPaulo()}T00:00:00.000Z`);
+    const vigente = {
+      colaboradorId: alvo.colaboradorId,
+      empresaId: alvo.empresaId,
+      vigenciaInicio: { lte: hoje },
+      OR: [{ vigenciaFim: null }, { vigenciaFim: { gt: hoje } }],
+    };
+    const [escala, horario] = await Promise.all([
+      this.prisma.escalaColaborador.findFirst({
+        where: { ...vigente, tabelaHorarioId: { not: null } },
+        orderBy: { vigenciaInicio: "desc" },
+        select: { turno: { select: { nome: true } } },
+      }),
+      this.prisma.vinculoHorario.findFirst({
+        where: vigente,
+        orderBy: { vigenciaInicio: "desc" },
+        select: { tabela: { select: { nome: true } } },
+      }),
+    ]);
+    return escala?.turno?.nome ?? horario?.tabela.nome ?? null;
   }
 
   // ------------------------------------------------------------ pesquisas
@@ -645,13 +675,6 @@ export class PortalEuService {
         },
       },
     });
-    const perguntas = (secoes: Prisma.JsonValue) =>
-      Array.isArray(secoes)
-        ? (secoes as { perguntas?: unknown[] }[]).reduce(
-            (n, s) => n + (Array.isArray(s.perguntas) ? s.perguntas.length : 0),
-            0,
-          )
-        : 0;
     return {
       paraResponder: abertas.map((p) => ({
         id: p.id,
@@ -661,8 +684,8 @@ export class PortalEuService {
         identificacao: p.identificacao,
         enviadaEm: p.publicadaEm?.toISOString() ?? null,
         encerraEm: p.encerraEm?.toISOString() ?? null,
-        perguntas: perguntas(p.secoes),
-        minutosEstimados: minutosEstimados(perguntas(p.secoes)),
+        perguntas: tempoDaPesquisaNoPortal(p.modelo, p.secoes).perguntas,
+        minutosEstimados: tempoDaPesquisaNoPortal(p.modelo, p.secoes).minutos,
       })),
       respondidas: respondidas.map((r) => ({
         id: r.pesquisa.id,

@@ -242,7 +242,8 @@ export interface RecusaDeCampo {
     | "obrigatorio"
     | "invalido"
     | "longo_demais"
-    | "sem_alteracao";
+    | "sem_alteracao"
+    | "futura";
 }
 
 const EMAIL_FORMA = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;

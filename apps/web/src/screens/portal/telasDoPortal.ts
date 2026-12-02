@@ -10,7 +10,6 @@ import {
   IconeBeneficios,
   IconeCalendario,
   IconeCasa,
-  IconeDocumento,
   IconeFaltaJustificada,
   IconeFolha,
   IconeJornada,
@@ -25,7 +24,6 @@ export type TelaDoPortal =
   | "escala"
   | "dados"
   | "editar-dados"
-  | "documentos"
   | "holerite"
   | "beneficios"
   | "ferias"
@@ -51,26 +49,20 @@ export const MENU_DO_PORTAL: readonly ItemDoMenuDoPortal[] = [
   {
     id: "calendario",
     rotulo: "Calendário",
-    descricao: "Feriados, aniversários e suas férias",
+    descricao: "Feriados e aniversários",
     icone: IconeCalendario,
   },
   {
     id: "escala",
     rotulo: "Minha escala",
-    descricao: "Turnos publicados e ponto",
+    descricao: "Turnos publicados",
     icone: IconeJornada,
   },
   {
     id: "dados",
     rotulo: "Meus dados",
-    descricao: "Endereço, contatos e contrato",
+    descricao: "Endereço, documentos e contatos",
     icone: IconePerfil,
-  },
-  {
-    id: "documentos",
-    rotulo: "Documentos",
-    descricao: "Seus documentos e anexos",
-    icone: IconeDocumento,
   },
   {
     id: "holerite",
@@ -140,13 +132,20 @@ const ROTA = /^#\/portal\/([a-z-]+)\/?(?:\?([^#]*))?$/;
 export function telaDaRota(hash: string): TelaDoPortal | null {
   const bruto = ROTA.exec(hash)?.[1];
   // O endereço do holerite é no plural (`#/portal/holerites`); o singular
-  // antigo continua abrindo a mesma tela.
-  const id = bruto === "holerites" ? "holerite" : bruto;
+  // antigo continua abrindo a mesma tela. Documentos é aba de Meus dados.
+  const id =
+    bruto === "holerites"
+      ? "holerite"
+      : bruto === "documentos"
+        ? "dados"
+        : bruto;
   return id && TELAS.has(id as TelaDoPortal) ? (id as TelaDoPortal) : null;
 }
 
 /** A aba pedida no endereço (`?aba=<id>`), ou `null`. */
 export function abaDaRota(hash: string): string | null {
+  // O endereço antigo de Documentos abre a aba em Meus dados.
+  if (ROTA.exec(hash)?.[1] === "documentos") return "documentos";
   const consulta = ROTA.exec(hash)?.[2];
   if (!consulta) return null;
   const aba = new URLSearchParams(consulta).get("aba");
