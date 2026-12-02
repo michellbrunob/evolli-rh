@@ -1,0 +1,105 @@
+# T225 — Mural do Portal
+
+**Data:** 02/12/2026 · **Estado:** em andamento (branch `codex/t225-mural`).
+
+## Objetivo
+
+Dar à empresa um mural no Portal: o RH publica comunicados, eventos e enquetes em nome da empresa, e cada
+colaborador vê, curte, comenta, vota e responde presença no início do próprio Portal.
+
+## Decisões da usuária
+
+- **D1** — Só o RH publica (e o DP e o master técnico, conforme o RBAC do Portal do RH), sempre em nome da
+  empresa. Sem rascunho, sem agendamento e sem escolha de público: o público é a empresa inteira com conta no
+  Portal.
+- **D2** — Três tipos: Comunicado, Evento (aparece no calendário do Portal e no Início) e Enquete (2 a 7 opções;
+  voto do colaborador; resultado por opção).
+- **D3** — Anexo único por publicação: foto até 10 MB, vídeo até 100 MB, PDF até 20 MB, pelo armazenamento
+  privado e pelo antivírus já usados nos documentos. "Fixar uma imagem": uma imagem por empresa, com link
+  opcional.
+- **D4** — Curtidas e comentários (até 1.000 caracteres); o colaborador edita e exclui só os próprios; o RH
+  exclui qualquer comentário (moderação registrada na trilha).
+- **D5** — E-mail ao time só para o comunicado marcado como "importante", pela fila de e-mail da T221 (cota de
+  100 envios em 24 h e lista permitida fora da produção); nenhum e-mail nos demais. Contador de novidades no
+  Portal.
+- **D6** — Sem IA.
+
+## Requisitos
+
+Mapeamento funcional (M-01..M-35) mantido fora do Git; abaixo, os requisitos derivados, com textos próprios.
+
+### Publicar (D1, D2, D3, D5)
+
+- **R-01** — Publicar, editar, fixar, encerrar enquete, ver quem interagiu e excluir: só `rh`, `dp` (empresa
+  ativa) e `master_tecnico`, pelo recurso RBAC `portal_mural`. Colaborador e demais papéis recebem 403. O autor
+  mostrado é sempre a empresa.
+- **R-02** — Compositor fechado ("Compartilhe algo com o time…") com atalhos Foto, Evento e Enquete; aberto, o
+  seletor "Tipo de publicação" (Comunicado | Evento | Enquete), Cancelar e Publicar (desabilitado com o motivo).
+- **R-03** — Comunicado: título opcional (até 120), texto até 5.000 com `**negrito**` e links automáticos; exige
+  texto ou anexo ("Escreva o comunicado ou anexe um arquivo.").
+- **R-04** — Anexo único: foto PNG, JPG, WEBP ou GIF (até 10 MB), vídeo MP4, WEBM ou MOV (até 100 MB) e PDF
+  (até 20 MB). O formato é conferido pelo conteúdo, o antivírus roda antes de gravar (reprovado: 422; fora do ar: 503) e o arquivo fica no armazenamento privado, servido só a quem é da empresa. "Remover anexo" antes de
+  publicar.
+- **R-05** — Chave "Comunicado importante" (só no comunicado): o selo "Importante" no cartão e um e-mail a cada
+  pessoa com conta ativa no Portal, pela fila da T221 (categoria aviso), que aplica a cota e a lista permitida.
+  Evento e enquete nunca enviam e-mail.
+- **R-06** — Evento: nome (até 80) obrigatório, data e início obrigatórios, término opcional (término igual ou
+  antes do início vira "sem término"), formato Local (local até 120) ou Online (detalhe opcional até 120), texto
+  opcional. Até 50 eventos futuros por empresa ("Limite de eventos futuros atingido.").
+- **R-07** — Enquete: pergunta obrigatória (até 200), de 2 a 7 opções (até 80 cada; vazias descartadas),
+  "Várias respostas" (desligada), "Voto anônimo" (ligado por padrão) e "Encerra em" Sem prazo | 1 dia | 3 dias
+  (padrão) | 7 dias.
+
+### Lista e cartão
+
+- **R-08** — Filtros Tudo | Comunicados | Eventos | Enquetes (abas no computador, menu no celular). Fixadas no
+  topo, depois as mais recentes; 6 por página com "Carregar mais" e, no fim, "Você está em dia".
+- **R-09** — Cartão: a empresa com o selo "Empresa", a data, o título, o texto (cortado em 420 caracteres com
+  "Ver mais"), a mídia (imagem, vídeo com alternativa de download, PDF), curtidas, comentários e visualizações.
+- **R-10** — Evento no cartão: data, horário, local ou "Online"; respostas Vou participar | Talvez | Não vou
+  (clicar de novo desmarca); depois do fim (ou do início + 2 h sem término) "Este evento já aconteceu." e sem
+  respostas.
+- **R-11** — Enquete no cartão: votar e mudar o voto enquanto aberta; resultado por opção depois de votar ou
+  quando encerrada; "N pessoa votou / pessoas votaram", "encerra amanhã / em N dias", "Voto anônimo" ou "Voto
+  identificado". Só o colaborador vota.
+- **R-12** — Menu da publicação (RH): Editar texto (título e texto), Fixar no topo / Desafixar, Encerrar /
+  Reabrir enquete, Ver quem interagiu e Excluir (diálogo; sai com curtidas, comentários, respostas, votos e o
+  arquivo; não dá para desfazer).
+- **R-13** — "Quem interagiu" (gaveta, RH): Todos | Responderam presença | Votos; selos Curtiu, Comentou,
+  Visualizou; quem votou só em enquete identificada.
+
+### Interações (D4)
+
+- **R-14** — Curtir e descurtir (RH e colaborador); "Você e mais N".
+- **R-15** — Comentários até 1.000 caracteres; editar só o autor; excluir o autor ou o RH (moderação na trilha,
+  só ids). "Seja a primeira pessoa a comentar."
+- **R-16** — Visualização registrada uma vez por conta, quando o cartão aparece para o colaborador.
+
+### Lateral, Início e calendário
+
+- **R-17** — Fixar uma imagem (RH): PNG, JPG ou WEBP até 10 MB, antivírus, uma por empresa; link opcional
+  `http(s)` ("Link inválido."); trocar e remover. O colaborador vê a imagem (clicável quando há link); sem
+  imagem, nada aparece para ele.
+- **R-18** — Próximos eventos (RH e Portal) a partir dos eventos do mural, com "Ver calendário" no Portal; os
+  eventos entram no Calendário do Portal.
+- **R-19** — Contador de novidades: publicações novas desde a última visita ao mural aparecem no item "Início" do
+  menu do Portal e zeram quando a pessoa abre o Início.
+
+### Segurança e trilha
+
+- **R-20** — Escopo pela sessão: o RH vê a empresa ativa; o colaborador, a empresa do vínculo (PortalGuard).
+  Publicação, comentário ou arquivo de outra empresa respondem 404.
+- **R-21** — Trilha (`portal.mural.*`) só com ids: publicar, editar, fixar, encerrar/reabrir, excluir, imagem
+  fixada e exclusão de comentário de outra pessoa. Nunca texto, nome de arquivo ou e-mail.
+- **R-22** — Migration só aditiva.
+
+### Estados
+
+- **R-23** — Mural vazio (RH, com 3 atalhos; colaborador, com o que dá para fazer), filtro vazio, carregando e
+  falha com "Tentar de novo"; plural correto em todos os contadores; celular em 375 px.
+
+## Fora de escopo
+
+Confirmação de leitura, respostas e curtidas em comentários, ordenação por relevância, publicações automáticas
+de aniversário e boas-vindas, identidade própria do mural (logo e nome), conversão de vídeo no navegador, aviso
+de novas publicações em tempo real, rascunho, agendamento, escolha de público e IA.

@@ -3701,13 +3701,21 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** análise por IA, folha de pagamento e os novos indicadores nas abas.
 
 121.  **T224 - Portal do colaborador**
-      - **Estado:** em andamento na branch `codex/t224-portal`, a partir do squash da T223 em `main`
-        (`a5f16cc`, PR #214). Sem PR.
+      - **Estado:** **integrada** em `main` pela PR #215 (squash `8f5b014`, 02/12/2026).
       - **Objetivo:** portal do colaborador com convite, ativação e login únicos, início, dados
         pessoais com edição aprovada pelo RH, documentos, holerite, férias e ausências, benefícios,
         pesquisas, desenvolvimento (PDI e 1:1), escala e ponto e solicitações, conforme o
         [documento de decisão](../docs/decisions/t224-portal-colaborador.md).
       - **Fora de escopo:** mural de comunicados (fatia 2) e IA.
+
+122.  **T225 - Mural do Portal**
+      - **Estado:** em andamento na branch `codex/t225-mural`, a partir do squash da T224 em `main`
+        (`8f5b014`, PR #215). Sem PR.
+      - **Objetivo:** mural da empresa no Portal: o RH publica comunicados, eventos e enquetes (anexo
+        único, imagem fixada, comunicado importante com e-mail ao time) e o colaborador curte, comenta,
+        vota e responde presença, conforme o
+        [documento de decisão](../docs/decisions/t225-mural-portal.md).
+      - **Fora de escopo:** rascunho, agendamento, escolha de público, confirmação de leitura e IA.
 
 ## Regra obrigatória para as próximas tarefas
 

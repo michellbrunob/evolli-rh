@@ -3530,10 +3530,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t223-relatorio-anual-pdf.md](../docs/decisions/t223-relatorio-anual-pdf.md).
 
-## Portal do colaborador — T224 (em andamento; sem PR)
+## Portal do colaborador — T224 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                  |
-| ------ | ---------------- | ----------------------------------------------------------------------- |
-| T224   | **Em andamento** | Portal do colaborador: convite, ativação, autoatendimento e aprovações. |
+| Tarefa | Estado                                    | Escopo                                                                  |
+| ------ | ----------------------------------------- | ----------------------------------------------------------------------- |
+| T224   | **Integrada** (PR #215, squash `8f5b014`) | Portal do colaborador: convite, ativação, autoatendimento e aprovações. |
 
 **Decisão:** [t224-portal-colaborador.md](../docs/decisions/t224-portal-colaborador.md).
+
+## Mural do Portal — T225 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                        |
+| ------ | ---------------- | ----------------------------------------------------------------------------- |
+| T225   | **Em andamento** | Mural do Portal: comunicados, eventos e enquetes, curtidas e comentários, RH. |
+
+**Decisão:** [t225-mural-portal.md](../docs/decisions/t225-mural-portal.md).
