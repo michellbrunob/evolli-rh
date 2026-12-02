@@ -151,6 +151,7 @@ export function InicioPortal() {
               titulo="Aniversariantes"
               rotuloId="portal-inicio-aniversarios"
             >
+              <p className="portal-inicio__subtitulo">Próximos</p>
               {dados.aniversarios.length === 0 ? (
                 <p className="portal-inicio__vazio">
                   Nenhum aniversário nos próximos dias.
@@ -198,6 +199,34 @@ function ParaVoce({
   readonly onIr: (tela: TelaDoPortal) => void;
   readonly compacto: boolean;
 }) {
+  // Celular: sem o título "Para você"; cada pendência é uma linha inteira
+  // que leva à tela dela (contador e seta à direita).
+  if (compacto && pendencias.length > 0) {
+    return (
+      <section aria-label="Pendências" className="portal-inicio__linhas">
+        {pendencias.map((p) => {
+          const Icone = p.icone;
+          return (
+            <button
+              key={p.chave}
+              type="button"
+              className="portal-inicio__linha"
+              onClick={() => onIr(p.tela)}
+            >
+              <span className="portal-icone-quadro" aria-hidden="true">
+                <Icone tamanho={20} />
+              </span>
+              <span className="portal-lista__texto">
+                <span className="portal-lista__titulo">{p.titulo}</span>
+                <span className="portal-lista__sub">{p.texto}</span>
+              </span>
+              <IconeAvancar tamanho={20} />
+            </button>
+          );
+        })}
+      </section>
+    );
+  }
   return (
     <Cartao
       rotuloId="portal-inicio-para-voce"

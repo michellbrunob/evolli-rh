@@ -41,13 +41,21 @@ import {
   rotuloDoTipo,
   VARIANTE_DO_STATUS,
 } from "./textosDoPortal";
+import { IntervaloNoCalendario } from "./IntervaloNoCalendario";
 import "./FeriasPortal.css";
 
 type Filtro = "todos" | "abertos" | "concluidos";
 
+/** Os rótulos do Portal (os nomes novos antes da lista comum). */
+function nomeDoTipo(tipo: string): string {
+  if (tipo === "day_off") return "Day off de aniversário";
+  if (tipo === "folga_compensatoria") return "Folga compensatória";
+  return rotuloDoTipo(tipo);
+}
+
 const PRINCIPAIS: readonly { tipo: TipoDoPortal; rotulo: string }[] = [
   { tipo: "ferias", rotulo: "Férias" },
-  { tipo: "day_off", rotulo: "Day off" },
+  { tipo: "day_off", rotulo: "Day off de aniversário" },
   { tipo: "licenca_medica", rotulo: "Licença médica" },
   { tipo: "falta_justificada", rotulo: "Falta justificada" },
 ];
@@ -55,6 +63,7 @@ const OUTROS: readonly { tipo: TipoDoPortal; rotulo: string }[] = [
   { tipo: "home_office", rotulo: "Home office" },
   { tipo: "licenca_maternidade", rotulo: "Licença maternidade" },
   { tipo: "licenca_paternidade", rotulo: "Licença paternidade" },
+  { tipo: "folga_compensatoria", rotulo: "Folga compensatória" },
 ];
 
 const LIMITE_DO_RECADO = 500;
@@ -346,9 +355,7 @@ function Pedidos({
                     <IconeAviao tamanho={20} />
                   </span>
                   <div className="portal-lista__texto">
-                    <p className="portal-lista__titulo">
-                      {rotuloDoTipo(a.tipo)}
-                    </p>
+                    <p className="portal-lista__titulo">{nomeDoTipo(a.tipo)}</p>
                     <p className="portal-lista__sub">
                       {formatarDiaCivil(a.inicio)}
                       {a.fim && a.fim !== a.inicio
@@ -369,7 +376,7 @@ function Pedidos({
                         type="button"
                         variant="subtle"
                         disabled={cancelando === a.id}
-                        aria-label={`Cancelar o pedido de ${rotuloDoTipo(a.tipo).toLowerCase()} de ${formatarDiaCivil(a.inicio)}`}
+                        aria-label={`Cancelar o pedido de ${nomeDoTipo(a.tipo).toLowerCase()} de ${formatarDiaCivil(a.inicio)}`}
                         onClick={() => void cancelar(a.id)}
                       >
                         {cancelando === a.id
@@ -586,7 +593,7 @@ export function GavetaDoPedido({
             className="ferias-portal__link"
             onClick={() => setOutros(true)}
           >
-            Outros tipos (home office e licenças)
+            Outros tipos (home office, folga e licenças)
           </button>
         )}
       </fieldset>
@@ -616,6 +623,16 @@ export function GavetaDoPedido({
           />
         </label>
       </div>
+
+      <IntervaloNoCalendario
+        inicio={inicio}
+        fim={fim}
+        {...(ehFerias ? { minimo: diaCivilDeHoje() } : {})}
+        onEscolher={(i) => {
+          setInicio(i.inicio);
+          setFim(i.fim);
+        }}
+      />
 
       {simulacao && datasValidas && !fimAntes ? (
         <div className="ferias-portal__resumo" role="status">

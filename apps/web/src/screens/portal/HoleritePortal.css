@@ -1,0 +1,32 @@
+/* T224 — Holerite do Portal. Só tokens. */
+
+.portal-holerite__item {
+  flex-wrap: wrap;
+}
+
+.portal-holerite__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-left: auto;
+}
+
+.portal-holerite__acao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: none;
+  color: var(--color-action);
+  font: inherit;
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.portal-holerite__acao:hover {
+  background: var(--estado-hover-superficie);
+}

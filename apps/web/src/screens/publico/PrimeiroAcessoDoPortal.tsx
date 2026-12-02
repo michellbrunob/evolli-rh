@@ -11,12 +11,8 @@ import type { FormEvent } from "react";
 import { ErroDoPortal, pedirPrimeiroAcesso } from "../../api/portalClient";
 import { MarcaEvolli } from "../../app/marca/MarcaEvolli";
 import { Button } from "../../components";
-import {
-  IconeEmail,
-  IconeInformacao,
-  IconeSeguranca,
-  IconeVisto,
-} from "../../ui/icones";
+import { IconeEmail, IconeInformacao, IconeVisto } from "../../ui/icones";
+import { RodapePublico } from "./RodapePublico";
 import "./AcessoDoPortal.css";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -151,14 +147,7 @@ export function PrimeiroAcessoDoPortal() {
           </>
         )}
       </main>
-      <footer className="acesso-portal__rodape">
-        <span>© {new Date().getFullYear()} Evolli</span>
-        <span className="acesso-portal__rodape-seguro">
-          <IconeSeguranca tamanho={16} />
-          Ambiente seguro: seus dados servem só para confirmar o vínculo com a
-          empresa.
-        </span>
-      </footer>
+      <RodapePublico />
     </div>
   );
 }

@@ -1,29 +1,45 @@
 /* T224 — Meus dados do Portal. Só tokens; uma coluna a 375 px. */
 
 .meus-dados__perfil {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: var(--space-md) var(--space-lg);
-  align-items: center;
+  align-items: end;
   margin-bottom: var(--space-lg);
   padding: var(--space-lg);
   border: var(--borda-card);
   border-radius: var(--radius-lg);
   background: var(--surface-canvas);
-  border-top: var(--space-xs) solid var(--estado-selecao-superficie);
+  overflow: hidden;
+}
+
+/* A faixa colorida no alto; a foto grande fica por cima dela. */
+.meus-dados__faixa-cor {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 72px;
+  background: var(--estado-selecao-superficie);
+}
+
+.meus-dados__perfil > :not(.meus-dados__faixa-cor) {
+  position: relative;
 }
 
 .meus-dados__avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 72px;
-  height: 72px;
+  width: 96px;
+  height: 96px;
+  margin-top: var(--space-md);
+  border: 4px solid var(--surface-canvas);
   border-radius: 50%;
   background: var(--estado-selecao-superficie);
   color: var(--color-action);
-  font-size: var(--text-lead);
+  font-size: var(--text-title);
   font-weight: var(--weight-strong);
+  object-fit: cover;
 }
 
 .meus-dados__identidade {
@@ -143,7 +159,27 @@
   .meus-dados__perfil {
     grid-template-columns: minmax(0, 1fr);
     justify-items: center;
+    align-items: center;
     text-align: center;
+  }
+
+  .meus-dados__abas {
+    gap: var(--space-xs);
+    padding-bottom: var(--space-xxs);
+    border-bottom: 0;
+  }
+
+  .meus-dados__abas [role="tab"] {
+    min-height: 36px;
+    padding: 0 var(--space-md);
+    border: var(--borda-controle);
+    border-radius: var(--radius-pill);
+  }
+
+  .meus-dados__abas [role="tab"][aria-selected="true"] {
+    border-color: var(--color-ink);
+    background: var(--color-ink);
+    color: var(--surface-canvas);
   }
 
   .meus-dados__selos {
@@ -159,4 +195,257 @@
     text-align: left;
     width: 100%;
   }
+}
+
+/* ---- T224 (paridade): abas com contador ---- */
+.meus-dados__contador {
+  display: inline-block;
+  min-width: 20px;
+  margin-left: var(--space-xs);
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.meus-dados__principal {
+  min-width: 0;
+}
+
+/* ---- seu cadastro ---- */
+.meus-dados__progresso-texto {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-xs);
+  color: var(--color-ink-muted);
+}
+
+.meus-dados__percentual {
+  color: var(--color-action);
+}
+
+.meus-dados__barra {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: var(--space-xxs);
+  margin-bottom: var(--space-md);
+}
+
+.meus-dados__parte {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+}
+
+.meus-dados__parte--feita {
+  background: var(--color-action);
+}
+
+.meus-dados__checklist {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meus-dados__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--touch-target);
+}
+
+.meus-dados__item--feito {
+  color: var(--color-ink-muted);
+}
+
+.meus-dados__visto {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--status-success-surface);
+  color: var(--status-success-ink);
+}
+
+.meus-dados__pendente {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--touch-target);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.meus-dados__pendente-rotulo {
+  flex: 1 1 auto;
+}
+
+.meus-dados__marca-vazia {
+  width: 20px;
+  height: 20px;
+  border: var(--borda-controle);
+  border-radius: 50%;
+}
+
+.meus-dados__nota--final {
+  display: flex;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+/* ---- salários ---- */
+.meus-dados__vistas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.meus-dados__alternancia {
+  margin: 0;
+}
+
+.meus-dados__tabela-rolagem {
+  overflow-x: auto;
+}
+
+.meus-dados__tabela {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.meus-dados__tabela th,
+.meus-dados__tabela td {
+  padding: var(--space-sm);
+  border-bottom: var(--divisor);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.meus-dados__tabela th {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+.meus-dados__tabela .meus-dados__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- pedidos ao RH (conta, formação, dependente) ---- */
+.meus-dados__pedidos-tipo {
+  margin-bottom: var(--space-md);
+}
+
+.meus-dados__enviado {
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--status-success-surface);
+  color: var(--status-success-ink);
+}
+
+.meus-dados__form {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.meus-dados__form input:not([type="checkbox"]):not([type="file"]) {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.meus-dados__form--embutido {
+  margin-bottom: var(--space-lg);
+  padding: var(--space-lg);
+  border: 1px solid var(--color-action);
+  border-radius: var(--radius-lg);
+}
+
+.meus-dados__form-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.meus-dados__form-titulo {
+  margin: 0;
+  font-size: var(--text-lead);
+}
+
+.meus-dados__form-acoes {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.meus-dados__duas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-md);
+}
+
+.meus-dados__campo {
+  display: grid;
+  gap: var(--space-xxs);
+}
+
+.meus-dados__rotulo {
+  margin: 0;
+  font-weight: var(--weight-medium);
+}
+
+.meus-dados__pilulas {
+  margin: 0;
+}
+
+.meus-dados__erro-campo {
+  margin: 0;
+  color: var(--status-danger-ink);
+  font-size: var(--text-caption);
+}
+
+.meus-dados__com-sufixo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.meus-dados__sufixo {
+  color: var(--color-ink-muted);
+}
+
+.meus-dados__marcar {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.meus-dados__grupo {
+  display: grid;
+  gap: var(--space-md);
+  margin: 0;
+  padding: var(--space-md) 0 0;
+  border: 0;
+  border-top: var(--divisor);
+}
+
+.meus-dados__grupo legend {
+  padding: 0;
+  font-weight: var(--weight-medium);
 }

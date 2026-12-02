@@ -10,7 +10,8 @@ import { ProvedorDoPortal, type ContextoDoPortal } from "./contextoDoPortal";
 export const PERFIL_SINTETICO: PerfilDoPortal = {
   nome: "Ana Sintética Souza",
   emailLogin: "ana.sintetica@example.test",
-  empresa: { nome: "Empresa Sintética", codigo: "SIN" },
+  empresa: { nome: "Empresa Sintética", codigo: "SIN", cnpj: null },
+  temEscala: false,
   cargo: "Analista",
   departamento: "Operações",
   tipoVinculo: "clt",
@@ -38,6 +39,9 @@ export function comPortal(ui: ReactNode, contexto = contextoFalso()) {
 }
 
 export const DADOS_SINTETICOS: DadosDoPortal = {
+  nomeCompleto: "Ana Sintética Souza",
+  contasBancarias: [],
+  formacoes: [],
   pessoais: {
     dataNascimento: "1990-01-15",
     genero: "feminino",
@@ -62,6 +66,7 @@ export const DADOS_SINTETICOS: DadosDoPortal = {
   emergencia: { nome: null, telefone: null },
   contrato: {
     tipo: "clt",
+    cargo: "Analista",
     admissao: "2024-03-10",
     matricula: "001",
     jornadaSemanalHoras: 44,

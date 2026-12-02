@@ -72,6 +72,27 @@ export function telaPublicaDoPortal(hash: string): TelaPublicaDoPortal | null {
   return null;
 }
 
+/** T224 — páginas institucionais públicas (rodapé das telas públicas). */
+const PAGINAS_INSTITUCIONAIS = {
+  "#/termos": "termos",
+  "#/privacidade": "privacidade",
+  "#/ajuda": "ajuda",
+} as const;
+
+export type PaginaInstitucionalDaRota =
+  (typeof PAGINAS_INSTITUCIONAIS)[keyof typeof PAGINAS_INSTITUCIONAIS];
+
+export function paginaInstitucional(
+  hash: string,
+): PaginaInstitucionalDaRota | null {
+  const limpo = hash.replace(/\/$/, "");
+  return (
+    (PAGINAS_INSTITUCIONAIS as Record<string, PaginaInstitucionalDaRota>)[
+      limpo
+    ] ?? null
+  );
+}
+
 /** O token do link de ativação, ou `null`. */
 export function tokenDaAtivacao(hash: string): string | null {
   const t = ROTA_DA_ATIVACAO.exec(hash)?.[1];

@@ -110,6 +110,16 @@ export const MENU_DO_PORTAL: readonly ItemDoMenuDoPortal[] = [
   },
 ];
 
+/**
+ * T224 — os itens do menu da pessoa: "Minha escala" só aparece para quem tem
+ * escala publicada ou padrão de escala.
+ */
+export function itensDoMenu(temEscala: boolean): readonly ItemDoMenuDoPortal[] {
+  return temEscala
+    ? MENU_DO_PORTAL
+    : MENU_DO_PORTAL.filter((i) => i.id !== "escala");
+}
+
 /** Celular: os 4 atalhos da barra inferior (o quinto é "Mais"). */
 export const BARRA_INFERIOR: readonly ItemDoMenuDoPortal["id"][] = [
   "inicio",
@@ -123,12 +133,21 @@ const TELAS = new Set<TelaDoPortal>([
   "editar-dados",
 ]);
 
-const ROTA = /^#\/portal\/([a-z-]+)\/?$/;
+/** `#/portal/<id>`, com consulta opcional (`?aba=` em Meus dados). */
+const ROTA = /^#\/portal\/([a-z-]+)\/?(?:\?([^#]*))?$/;
 
 /** A tela do endereço (`#/portal/<id>`), ou `null`. */
 export function telaDaRota(hash: string): TelaDoPortal | null {
   const id = ROTA.exec(hash)?.[1];
   return id && TELAS.has(id as TelaDoPortal) ? (id as TelaDoPortal) : null;
+}
+
+/** A aba pedida no endereço (`?aba=<id>`), ou `null`. */
+export function abaDaRota(hash: string): string | null {
+  const consulta = ROTA.exec(hash)?.[2];
+  if (!consulta) return null;
+  const aba = new URLSearchParams(consulta).get("aba");
+  return aba && /^[a-z-]+$/.test(aba) ? aba : null;
 }
 
 export function rotaDaTela(tela: TelaDoPortal): string {

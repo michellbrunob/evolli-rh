@@ -1,25 +1,36 @@
 /**
- * T224 — Meus dados (D5): os dados da própria pessoa, só leitura. Mudar
- * contatos, endereço e dados pessoais é um pedido ao RH ("Editar meus
- * dados"); cargo, contrato e salário são mantidos pelo RH.
+ * T224 — Meus dados (D5): os dados da própria pessoa. Mudar contatos,
+ * endereço e dados pessoais é um pedido ao RH ("Editar meus dados"); incluir
+ * conta bancária, formação ou dependente também (abas próprias). Cargo,
+ * contrato e salário são mantidos pelo RH.
+ *
+ * A aba fica no endereço (`#/portal/dados?aba=<id>`). Ao lado, "Seu
+ * cadastro" (o que falta completar) e "Algo errado?".
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, StatusBadge } from "../../components";
 import {
   cancelarAlteracao,
+  listarDocumentos,
+  listarMeusPedidos,
   obterDados,
   type AlteracaoDeDados,
   type DadosDoPortal,
+  type DocumentoDoPortal,
+  type PedidoAoRh,
 } from "../../api/portalClient";
 import { diaCivilDeHoje, formatarDiaCivil } from "../../format/data";
 import { plural } from "../../format/plural";
 import {
+  IconeAvancar,
   IconeCadeado,
   IconeEditar,
   IconeEmail,
+  IconeInformacao,
   IconeMaleta,
-  IconeTelefone,
   IconePerfil,
+  IconeTelefone,
+  IconeVisto,
 } from "../../ui/icones";
 import {
   CabecalhoDaTela,
@@ -29,6 +40,20 @@ import {
   useCarga,
 } from "./componentesDoPortal";
 import { iniciais, usePortal } from "./contextoDoPortal";
+import { useFotoDaConta } from "./fotoDaConta";
+import {
+  ABAS_DE_MEUS_DADOS,
+  consumirAbaPedida,
+  pedirSecaoDaEdicao,
+  type AbaDeMeusDados,
+  type SecaoDaEdicao,
+} from "./navegacaoDeMeusDados";
+import {
+  AbaDadosAcademicos,
+  AbaDadosBancarios,
+  AbaDependentes,
+} from "./pedidosDoPortal";
+import { abaDaRota } from "./telasDoPortal";
 import {
   formatarCep,
   formatarCpf,
@@ -36,7 +61,6 @@ import {
   mesPorExtenso,
   reais,
   ROTULO_DA_ALTERACAO,
-  ROTULO_DO_PARENTESCO,
   rotuloDoGenero,
   rotuloDoVinculo,
   tempoDeCasa,
@@ -46,19 +70,70 @@ import {
 } from "./textosDoPortal";
 import "./MeusDadosPortal.css";
 
-type Aba = "pessoais" | "salarios" | "dependentes";
+const ROTULO_DA_ABA: Record<AbaDeMeusDados, string> = {
+  pessoais: "Dados pessoais",
+  salarios: "Salários",
+  dependentes: "Dependentes",
+  bancarios: "Dados bancários",
+  academicos: "Dados acadêmicos",
+};
 
-const ABAS: readonly { id: Aba; rotulo: string }[] = [
-  { id: "pessoais", rotulo: "Dados pessoais" },
-  { id: "salarios", rotulo: "Salários" },
-  { id: "dependentes", rotulo: "Dependentes" },
-];
+interface Carga {
+  dados: DadosDoPortal;
+  pedidos: PedidoAoRh[];
+  documentos: DocumentoDoPortal[];
+}
+
+/** Os pedidos e os documentos são complemento: falha deles não derruba a tela. */
+async function carregar(): Promise<Carga> {
+  const [dados, pedidos, documentos] = await Promise.all([
+    obterDados(),
+    listarMeusPedidos().catch(() => [] as PedidoAoRh[]),
+    listarDocumentos().catch(() => [] as DocumentoDoPortal[]),
+  ]);
+  return { dados, pedidos, documentos };
+}
+
+function abaInicial(): { aba: AbaDeMeusDados; abrirFormacao: boolean } {
+  const pedida = consumirAbaPedida();
+  if (pedida) return pedida;
+  const daRota = abaDaRota(window.location.hash);
+  return {
+    aba: (ABAS_DE_MEUS_DADOS as readonly string[]).includes(daRota ?? "")
+      ? (daRota as AbaDeMeusDados)
+      : "pessoais",
+    abrirFormacao: false,
+  };
+}
 
 export function MeusDadosPortal() {
   const { perfil, navegar, celular } = usePortal();
-  const carga = useCarga(obterDados);
-  const [aba, setAba] = useState<Aba>("pessoais");
-  const d = carga.dados;
+  const carga = useCarga(carregar);
+  const foto = useFotoDaConta();
+  const [inicio] = useState(abaInicial);
+  const [aba, setAba] = useState<AbaDeMeusDados>(inicio.aba);
+  const d = carga.dados?.dados ?? null;
+
+  // A aba vai para o endereço (recarregar volta nela).
+  useEffect(() => {
+    const destino = `#/portal/dados?aba=${aba}`;
+    if (window.location.hash !== destino) {
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `${window.location.pathname}${window.location.search}${destino}`,
+      );
+    }
+  }, [aba]);
+
+  const contagem: Partial<Record<AbaDeMeusDados, number>> = d
+    ? {
+        salarios: d.salarios.length,
+        dependentes: d.dependentes.length,
+        bancarios: d.contasBancarias.length,
+        academicos: d.formacoes.length,
+      }
+    : {};
 
   return (
     <>
@@ -67,9 +142,18 @@ export function MeusDadosPortal() {
         subtitulo="Seus dados no cadastro da empresa. Para mudar algo, envie um pedido ao RH."
       />
       <section className="meus-dados__perfil" aria-label="Seu perfil">
-        <span className="meus-dados__avatar" aria-hidden="true">
-          {iniciais(perfil.nome)}
-        </span>
+        <div className="meus-dados__faixa-cor" aria-hidden="true" />
+        {foto.url ? (
+          <img
+            className="meus-dados__avatar meus-dados__avatar--foto"
+            src={foto.url}
+            alt=""
+          />
+        ) : (
+          <span className="meus-dados__avatar" aria-hidden="true">
+            {iniciais(perfil.nome)}
+          </span>
+        )}
         <div className="meus-dados__identidade">
           <p className="meus-dados__nome">{perfil.nome}</p>
           <p className="meus-dados__selos">
@@ -129,49 +213,231 @@ export function MeusDadosPortal() {
 
       {carga.estado === "falha" ? (
         <FalhaAoCarregar onTentar={carga.recarregar} />
-      ) : !d ? (
+      ) : !d || !carga.dados ? (
         <Carregando />
       ) : (
-        <>
-          <Pedidos dados={d} onMudou={carga.recarregar} />
-          <div
-            className="portal-abas"
-            role="tablist"
-            aria-label="Seções dos seus dados"
-          >
-            {ABAS.map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                role="tab"
-                id={`meus-dados-aba-${a.id}`}
-                aria-selected={aba === a.id}
-                aria-controls={`meus-dados-painel-${a.id}`}
-                className="evolli-aba"
-                onClick={() => setAba(a.id)}
-              >
-                {a.rotulo}
-              </button>
-            ))}
+        <div className="portal-grade meus-dados__grade">
+          <div className="meus-dados__principal">
+            <Pedidos dados={d} onMudou={carga.recarregar} />
+            <div
+              className="portal-abas meus-dados__abas"
+              role="tablist"
+              aria-label="Seções dos seus dados"
+            >
+              {ABAS_DE_MEUS_DADOS.map((a) => {
+                const n = contagem[a];
+                return (
+                  <button
+                    key={a}
+                    type="button"
+                    role="tab"
+                    id={`meus-dados-aba-${a}`}
+                    aria-selected={aba === a}
+                    aria-controls={`meus-dados-painel-${a}`}
+                    className="evolli-aba"
+                    onClick={() => setAba(a)}
+                  >
+                    {ROTULO_DA_ABA[a]}
+                    {n !== undefined && n > 0 ? (
+                      <span className="meus-dados__contador">{n}</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              role="tabpanel"
+              id={`meus-dados-painel-${aba}`}
+              aria-labelledby={`meus-dados-aba-${aba}`}
+            >
+              {aba === "pessoais" ? (
+                <DadosPessoais dados={d} />
+              ) : aba === "salarios" ? (
+                <Salarios dados={d} />
+              ) : aba === "dependentes" ? (
+                <AbaDependentes
+                  dados={d}
+                  pedidos={carga.dados.pedidos}
+                  onMudou={carga.recarregar}
+                />
+              ) : aba === "bancarios" ? (
+                <AbaDadosBancarios
+                  dados={d}
+                  pedidos={carga.dados.pedidos}
+                  onMudou={carga.recarregar}
+                />
+              ) : (
+                <AbaDadosAcademicos
+                  dados={d}
+                  pedidos={carga.dados.pedidos}
+                  onMudou={carga.recarregar}
+                  formAberto={
+                    inicio.aba === "academicos" && inicio.abrirFormacao
+                  }
+                />
+              )}
+            </div>
           </div>
-          <div
-            role="tabpanel"
-            id={`meus-dados-painel-${aba}`}
-            aria-labelledby={`meus-dados-aba-${aba}`}
-          >
-            {aba === "pessoais" ? (
-              <DadosPessoais dados={d} />
-            ) : aba === "salarios" ? (
-              <Salarios dados={d} />
-            ) : (
-              <Dependentes dados={d} />
-            )}
-          </div>
-        </>
+          <aside className="portal-grade__lateral" aria-label="Seu cadastro">
+            <SeuCadastro
+              dados={d}
+              documentos={carga.dados.documentos}
+              temFoto={foto.url !== null}
+            />
+            <Cartao titulo="Algo errado?" rotuloId="meus-dados-algo-errado">
+              <p className="meus-dados__nota meus-dados__nota--final">
+                <IconeInformacao tamanho={16} /> Contrato, salário e benefícios
+                são mantidos pelo RH. Se algo não estiver certo, fale com o RH
+                da sua empresa.
+              </p>
+            </Cartao>
+          </aside>
+        </div>
       )}
     </>
   );
 }
+
+// ---------------------------------------------------------------- seu cadastro
+
+export interface ItemDoCadastro {
+  readonly id: "pessoais" | "endereco" | "foto" | "emergencia" | "comprovante";
+  readonly rotulo: string;
+  readonly feito: boolean;
+}
+
+export function itensDoCadastro(
+  d: DadosDoPortal,
+  documentos: readonly DocumentoDoPortal[],
+  temFoto: boolean,
+): ItemDoCadastro[] {
+  const e = d.endereco;
+  return [
+    {
+      id: "pessoais",
+      rotulo: "Dados pessoais",
+      feito: Boolean(
+        d.pessoais.dataNascimento &&
+        d.pessoais.genero &&
+        d.pessoais.estadoCivil,
+      ),
+    },
+    {
+      id: "endereco",
+      rotulo: "Endereço",
+      feito: Boolean(e?.cep && e.logradouro && e.cidade && e.estado),
+    },
+    { id: "foto", rotulo: "Foto de perfil", feito: temFoto },
+    {
+      id: "emergencia",
+      rotulo: "Contato de emergência",
+      feito: Boolean(d.emergencia.nome && d.emergencia.telefone),
+    },
+    {
+      id: "comprovante",
+      rotulo: "Comprovante de endereço",
+      feito: documentos.some((x) => x.categoria === "comprovante_endereco"),
+    },
+  ];
+}
+
+const SECAO_DO_ITEM: Record<
+  Exclude<ItemDoCadastro["id"], "comprovante">,
+  SecaoDaEdicao
+> = {
+  pessoais: "pessoais",
+  endereco: "endereco",
+  foto: "foto",
+  emergencia: "emergencia",
+};
+
+function SeuCadastro({
+  dados,
+  documentos,
+  temFoto,
+}: {
+  readonly dados: DadosDoPortal;
+  readonly documentos: readonly DocumentoDoPortal[];
+  readonly temFoto: boolean;
+}) {
+  const { navegar } = usePortal();
+  const itens = itensDoCadastro(dados, documentos, temFoto);
+  const feitos = itens.filter((i) => i.feito).length;
+  const percentual = Math.round((feitos / itens.length) * 100);
+  return (
+    <Cartao titulo="Seu cadastro" rotuloId="meus-dados-seu-cadastro">
+      <p className="meus-dados__progresso-texto">
+        <span>
+          {feitos} de {itens.length} itens{" "}
+          {feitos === 1 ? "completo" : "completos"}
+        </span>
+        <strong className="meus-dados__percentual">{percentual}%</strong>
+      </p>
+      <div
+        className="meus-dados__barra"
+        role="progressbar"
+        aria-label="Cadastro completo"
+        aria-valuemin={0}
+        aria-valuemax={itens.length}
+        aria-valuenow={feitos}
+        aria-valuetext={`${feitos} de ${itens.length}`}
+      >
+        {itens.map((i, n) => (
+          <span
+            key={i.id}
+            className={
+              n < feitos
+                ? "meus-dados__parte meus-dados__parte--feita"
+                : "meus-dados__parte"
+            }
+          />
+        ))}
+      </div>
+      <ul className="meus-dados__checklist">
+        {itens.map((i) => (
+          <li
+            key={i.id}
+            className={
+              i.feito
+                ? "meus-dados__item meus-dados__item--feito"
+                : "meus-dados__item"
+            }
+          >
+            {i.feito ? (
+              <>
+                <span className="meus-dados__visto" aria-hidden="true">
+                  <IconeVisto tamanho={14} />
+                </span>
+                <s>{i.rotulo}</s>
+                <span className="portal-so-leitor"> (completo)</span>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="meus-dados__pendente"
+                onClick={() => {
+                  if (i.id === "comprovante") {
+                    navegar("documentos");
+                  } else {
+                    pedirSecaoDaEdicao(SECAO_DO_ITEM[i.id]);
+                    navegar("editar-dados");
+                  }
+                }}
+              >
+                <span className="meus-dados__marca-vazia" aria-hidden="true" />
+                <span className="meus-dados__pendente-rotulo">{i.rotulo}</span>
+                <span className="portal-so-leitor"> (completar)</span>
+                <IconeAvancar tamanho={14} />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </Cartao>
+  );
+}
+
+// ---------------------------------------------------------------- pedido de alteração
 
 function Pedidos({
   dados,
@@ -298,6 +564,7 @@ function DadosPessoais({ dados }: { readonly dados: DadosDoPortal }) {
     <>
       <Cartao titulo="Dados pessoais" rotuloId="meus-dados-pessoais">
         <dl className="portal-pares">
+          <Par rotulo="Nome completo" valor={texto(dados.nomeCompleto)} />
           <Par
             rotulo="Data de nascimento"
             valor={formatarDiaCivil(dados.pessoais.dataNascimento)}
@@ -357,8 +624,9 @@ function DadosPessoais({ dados }: { readonly dados: DadosDoPortal }) {
         acao={<StatusBadge variant="info">Gerenciado pelo RH</StatusBadge>}
       >
         <dl className="portal-pares">
+          <Par rotulo="Cargo" valor={texto(c?.cargo)} />
           <Par rotulo="Modelo de contrato" valor={rotuloDoVinculo(c?.tipo)} />
-          <Par rotulo="Admissão" valor={formatarDiaCivil(c?.admissao)} />
+          <Par rotulo="Contratação" valor={formatarDiaCivil(c?.admissao)} />
           <Par rotulo="Matrícula" valor={texto(c?.matricula)} />
           <Par
             rotulo="Jornada"
@@ -385,12 +653,53 @@ function DadosPessoais({ dados }: { readonly dados: DadosDoPortal }) {
   );
 }
 
-function Salarios({ dados }: { readonly dados: DadosDoPortal }) {
-  const linhas = dados.salarios as (DadosDoPortal["salarios"][number] & {
-    vigente?: boolean;
-    vigenciaFim?: string | null;
-  })[];
+// ---------------------------------------------------------------- salários
+
+type LinhaDeSalario = DadosDoPortal["salarios"][number] & {
+  vigente?: boolean;
+  vigenciaFim?: string | null;
+};
+
+/** Variação percentual com uma casa ("+12,5%"), ou `null`. */
+export function variacao(de: number, para: number): string | null {
+  if (!Number.isFinite(de) || !Number.isFinite(para) || de <= 0) return null;
+  const p = ((para - de) / de) * 100;
+  const texto = Math.abs(p).toFixed(1).replace(".", ",").replace(/,0$/, "");
+  return `${p >= 0 ? "+" : "−"}${texto}%`;
+}
+
+/**
+ * Os três indicadores: salário atual, último reajuste (contra o salário
+ * anterior) e crescimento desde a contratação (contra o primeiro).
+ */
+export function indicadoresDoSalario(linhas: readonly LinhaDeSalario[]): {
+  atual: LinhaDeSalario | null;
+  ultimoReajuste: { variacao: string; desde: string } | null;
+  crescimento: string | null;
+} {
+  // Do servidor: da mais nova para a mais antiga.
   const atual = linhas.find((l) => l.vigente) ?? linhas[0] ?? null;
+  if (!atual) return { atual: null, ultimoReajuste: null, crescimento: null };
+  const i = linhas.indexOf(atual);
+  const anterior = linhas[i + 1] ?? null;
+  const primeiro = linhas[linhas.length - 1] ?? null;
+  const v = (l: LinhaDeSalario) => Number(l.salarioBruto);
+  const reajuste = anterior ? variacao(v(anterior), v(atual)) : null;
+  return {
+    atual,
+    ultimoReajuste:
+      anterior && reajuste
+        ? { variacao: reajuste, desde: atual.vigenciaInicio }
+        : null,
+    crescimento:
+      primeiro && primeiro !== atual ? variacao(v(primeiro), v(atual)) : null,
+  };
+}
+
+function Salarios({ dados }: { readonly dados: DadosDoPortal }) {
+  const linhas = dados.salarios as LinhaDeSalario[];
+  const [vista, setVista] = useState<"linha" | "tabela">("linha");
+  const ind = indicadoresDoSalario(linhas);
   if (linhas.length === 0) {
     return (
       <Cartao>
@@ -401,113 +710,137 @@ function Salarios({ dados }: { readonly dados: DadosDoPortal }) {
       </Cartao>
     );
   }
+  const atual = ind.atual;
+  const motivo = (l: LinhaDeSalario) =>
+    l.origem === "admissao" ? "Salário inicial" : "Alteração salarial";
   return (
     <>
       <div className="portal-indicadores">
         <div className="portal-indicador">
-          <p className="portal-indicador__rotulo">
-            Salário atual (bruto mensal)
-          </p>
+          <p className="portal-indicador__rotulo">Salário atual</p>
           <p className="portal-indicador__valor">
             {reais(atual?.salarioBruto)}
           </p>
           <p className="portal-indicador__nota">
-            desde {formatarDiaCivil(atual?.vigenciaInicio)}
+            Bruto mensal · {rotuloDoVinculo(dados.contrato?.tipo)}
           </p>
         </div>
         <div className="portal-indicador">
-          <p className="portal-indicador__rotulo">Registros no histórico</p>
-          <p className="portal-indicador__valor">{linhas.length}</p>
+          <p className="portal-indicador__rotulo">Último reajuste</p>
+          {ind.ultimoReajuste ? (
+            <>
+              <p className="portal-indicador__valor">
+                {ind.ultimoReajuste.variacao}
+              </p>
+              <p className="portal-indicador__nota">
+                em {formatarDiaCivil(ind.ultimoReajuste.desde)}
+              </p>
+            </>
+          ) : (
+            <p className="portal-indicador__nota">Nenhum reajuste registrado</p>
+          )}
+        </div>
+        <div className="portal-indicador">
+          <p className="portal-indicador__rotulo">
+            Crescimento desde a contratação
+          </p>
+          {ind.crescimento ? (
+            <p className="portal-indicador__valor">{ind.crescimento}</p>
+          ) : (
+            <p className="portal-indicador__nota">
+              Ainda sem histórico para comparar
+            </p>
+          )}
         </div>
       </div>
       <Cartao
         titulo="Histórico salarial"
         rotuloId="meus-dados-historico"
         acao={
-          <span className="meus-dados__contagem">
-            {plural(linhas.length, "registro", "registros")}
-          </span>
+          <div className="meus-dados__vistas">
+            <span className="meus-dados__contagem">
+              {plural(linhas.length, "registro", "registros")}
+            </span>
+            <div
+              className="portal-pilulas meus-dados__alternancia"
+              role="group"
+              aria-label="Como mostrar o histórico"
+            >
+              <button
+                type="button"
+                className="portal-pilula"
+                aria-pressed={vista === "linha"}
+                onClick={() => setVista("linha")}
+              >
+                Linha do tempo
+              </button>
+              <button
+                type="button"
+                className="portal-pilula"
+                aria-pressed={vista === "tabela"}
+                onClick={() => setVista("tabela")}
+              >
+                Tabela
+              </button>
+            </div>
+          </div>
         }
       >
-        <ul className="portal-lista">
-          {linhas.map((l) => (
-            <li key={l.id} className="portal-lista__item">
-              <div className="portal-lista__texto">
-                <p className="portal-lista__titulo">
-                  {l.cargo ?? "Salário"}{" "}
-                  {l === atual ? (
-                    <StatusBadge variant="success">Atual</StatusBadge>
-                  ) : null}
-                </p>
-                <p className="portal-lista__sub">
-                  {formatarDiaCivil(l.vigenciaInicio)} →{" "}
-                  {l.vigenciaFim ? formatarDiaCivil(l.vigenciaFim) : "atual"} ·{" "}
-                  {l.origem === "admissao"
-                    ? "Salário inicial"
-                    : "Alteração salarial"}
-                </p>
-              </div>
-              <strong className="meus-dados__valor">
-                {reais(l.salarioBruto)}
-              </strong>
-            </li>
-          ))}
-        </ul>
-        <p className="portal-faixa">
-          <IconeCadeado tamanho={16} />
-          Só você e o RH veem estes valores.
-        </p>
-      </Cartao>
-    </>
-  );
-}
-
-function Dependentes({ dados }: { readonly dados: DadosDoPortal }) {
-  return (
-    <Cartao
-      titulo="Dependentes"
-      rotuloId="meus-dados-dependentes"
-      acao={
-        <span className="meus-dados__contagem">
-          {plural(dados.dependentes.length, "dependente", "dependentes")}
-        </span>
-      }
-    >
-      {dados.dependentes.length === 0 ? (
-        <div className="portal-vazio">
-          <p className="portal-vazio__titulo">Nenhum dependente cadastrado</p>
-          <p>Para incluir ou remover um dependente, fale com o RH.</p>
-        </div>
-      ) : (
-        <>
+        {vista === "linha" ? (
           <ul className="portal-lista">
-            {dados.dependentes.map((dep) => (
-              <li key={dep.id} className="portal-lista__item">
-                <span className="portal-avatar" aria-hidden="true">
-                  {iniciais(dep.nome)}
-                </span>
+            {linhas.map((l) => (
+              <li key={l.id} className="portal-lista__item">
                 <div className="portal-lista__texto">
-                  <p className="portal-lista__titulo">{dep.nome}</p>
+                  <p className="portal-lista__titulo">
+                    {l.cargo ?? "Salário"}{" "}
+                    {l === atual ? (
+                      <StatusBadge variant="success">Atual</StatusBadge>
+                    ) : null}
+                  </p>
                   <p className="portal-lista__sub">
-                    {[
-                      ROTULO_DO_PARENTESCO[dep.parentesco] ?? dep.parentesco,
-                      dep.dataNascimento
-                        ? `nascimento em ${formatarDiaCivil(dep.dataNascimento)}`
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
+                    {formatarDiaCivil(l.vigenciaInicio)} →{" "}
+                    {l.vigenciaFim ? formatarDiaCivil(l.vigenciaFim) : "atual"}{" "}
+                    · {motivo(l)}
                   </p>
                 </div>
+                <strong className="meus-dados__valor">
+                  {reais(l.salarioBruto)}
+                </strong>
               </li>
             ))}
           </ul>
-          <p className="portal-faixa">
-            Os dependentes são usados nos benefícios. Para incluir ou remover,
-            fale com o RH.
-          </p>
-        </>
-      )}
-    </Cartao>
+        ) : (
+          <div className="meus-dados__tabela-rolagem">
+            <table className="meus-dados__tabela">
+              <caption className="portal-so-leitor">Histórico salarial</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Vigência</th>
+                  <th scope="col">Cargo</th>
+                  <th scope="col">Motivo</th>
+                  <th scope="col" className="meus-dados__num">
+                    Salário
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {linhas.map((l) => (
+                  <tr key={l.id}>
+                    <td>{formatarDiaCivil(l.vigenciaInicio)}</td>
+                    <td>{texto(l.cargo)}</td>
+                    <td>{motivo(l)}</td>
+                    <td className="meus-dados__num">{reais(l.salarioBruto)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="portal-faixa">
+          <IconeCadeado tamanho={16} />
+          Só você e o RH veem estes valores. Holerites ficam na tela Holerite.
+        </p>
+      </Cartao>
+    </>
   );
 }

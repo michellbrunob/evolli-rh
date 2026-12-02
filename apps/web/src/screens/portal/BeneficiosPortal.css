@@ -57,3 +57,108 @@
 .portal-beneficios__atual {
   margin-left: var(--space-xs);
 }
+
+/* T224 — barra empilhada com legenda e a lista do celular. */
+.portal-beneficios__barra {
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+}
+
+.portal-beneficios__trecho {
+  min-width: 4px;
+}
+
+.portal-beneficios__trecho--1 {
+  background: var(--grafico-1);
+}
+.portal-beneficios__trecho--2 {
+  background: var(--grafico-2);
+}
+.portal-beneficios__trecho--3 {
+  background: var(--grafico-3);
+}
+.portal-beneficios__trecho--4 {
+  background: var(--grafico-4);
+}
+.portal-beneficios__trecho--5 {
+  background: var(--grafico-5);
+}
+.portal-beneficios__trecho--6 {
+  background: var(--grafico-6);
+}
+.portal-beneficios__trecho--7 {
+  background: var(--grafico-7);
+}
+.portal-beneficios__trecho--8 {
+  background: var(--grafico-8);
+}
+
+.portal-beneficios__legenda {
+  display: grid;
+  gap: var(--space-xs);
+  margin: var(--space-md) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.portal-beneficios__legenda li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.portal-beneficios__marca {
+  flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.portal-beneficios__legenda-nome {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.portal-beneficios__legenda-valor {
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-beneficios__dica {
+  margin: 0 0 var(--space-sm);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-beneficios__linha-item {
+  border-top: var(--divisor);
+}
+
+.portal-beneficios__linha-item:first-child {
+  border-top: 0;
+}
+
+.portal-beneficios__linha {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-sm) 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.portal-beneficios__linha .portal-lista__titulo,
+.portal-beneficios__linha .portal-lista__sub {
+  display: block;
+}

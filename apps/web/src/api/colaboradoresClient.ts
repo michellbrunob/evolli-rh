@@ -819,7 +819,12 @@ export type CategoriaDocumentoColaborador =
   | "comprovante_matricula"
   | "historico_escolar"
   | "exame_medico"
-  | "personalizado";
+  | "personalizado"
+  // T224 — holerite (o RH anexa, um por competência) e tipos do Portal.
+  | "holerite"
+  | "cnh"
+  | "diploma_certificado"
+  | "atestado_medico";
 
 /** T217 — revisão humana do arquivo (independe do antivírus). */
 export type SituacaoRevisaoDocumento =
@@ -832,7 +837,7 @@ export type EstadoDocumentoColaborador =
 
 /** T217 — formatos aceitos (DOC, DOCX e WebP desde a T217). */
 export type FormatoDocumentoColaborador =
-  "pdf" | "jpg" | "png" | "doc" | "docx" | "webp";
+  "pdf" | "jpg" | "png" | "doc" | "docx" | "webp" | "heic";
 
 /** T217 (R1-06) — o lado do documento no tipo que pede frente e verso. */
 export type LadoDocumento = "frente" | "verso";
@@ -849,6 +854,8 @@ export interface EnviadoPorDocumentoApi {
 export interface DocumentoColaboradorApi {
   readonly id: string;
   readonly categoria: CategoriaDocumentoColaborador;
+  /** T224 — no holerite, a competência `AAAA-MM`. */
+  readonly competencia?: string | null;
   /** Nome curto de "outros" (nunca para o `master_tecnico`). */
   readonly nome: string | null;
   /** T217 — nome original do arquivo (nunca para o `master_tecnico`). */
@@ -928,11 +935,16 @@ export function enviarDocumentoDoColaborador(
     readonly tipoPersonalizadoId?: string;
     /** T217 (R1-06) — o lado, no tipo com frente e verso. */
     readonly lado?: LadoDocumento;
+    /** T224 — no holerite, a competência `AAAA-MM` (obrigatória). */
+    readonly competencia?: string;
     readonly arquivo: File;
     readonly chaveIdempotencia: string;
   },
 ): Promise<DocumentoColaboradorApi> {
   return enviarBinario(rotaDosDocumentos(colaboradorId), pedido.arquivo, {
+    ...(pedido.competencia
+      ? { "x-evolli-documento-competencia": pedido.competencia }
+      : {}),
     "x-evolli-documento-categoria": pedido.categoria,
     ...(pedido.nome
       ? { "x-evolli-documento-nome": encodeURIComponent(pedido.nome) }

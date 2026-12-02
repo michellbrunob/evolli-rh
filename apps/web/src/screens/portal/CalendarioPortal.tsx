@@ -17,7 +17,13 @@ import {
   numeroDoDia,
 } from "../../format/data";
 import { plural } from "../../format/plural";
-import { IconeAvancar, IconeVoltar } from "../../ui/icones";
+import {
+  IconeAvancar,
+  IconeAviao,
+  IconeBolo,
+  IconeCalendario,
+  IconeVoltar,
+} from "../../ui/icones";
 import { ROTULO_DO_TIPO } from "../pessoas/ferias/tiposAusencia";
 import {
   CabecalhoDaTela,
@@ -100,7 +106,7 @@ export function eventosDoMes(
         incluir({
           tipo: "ausencia",
           dia: d,
-          titulo: ROTULO_DO_TIPO[a.tipo],
+          titulo: nomeDaAusencia(a.tipo),
           detalhe: formatarIntervaloDeDias(a.inicio, a.fim),
         });
       }
@@ -110,6 +116,45 @@ export function eventosDoMes(
 }
 
 const SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"] as const;
+
+/** O nome de um tipo de ausência (o código só se não houver rótulo). */
+function nomeDaAusencia(tipo: string): string {
+  if (tipo === "folga_compensatoria") return "Folga compensatória";
+  return (
+    (ROTULO_DO_TIPO as Readonly<Record<string, string>>)[tipo] ?? "Ausência"
+  );
+}
+
+/** O ícone do evento, num quadrado com a cor do tipo. */
+function IconeDoEvento({ tipo }: { readonly tipo: TipoDoEvento }) {
+  const Icone =
+    tipo === "aniversario"
+      ? IconeBolo
+      : tipo === "ausencia"
+        ? IconeAviao
+        : IconeCalendario;
+  return (
+    <span
+      className={`portal-calendario__icone portal-calendario__icone--${tipo}`}
+      aria-hidden="true"
+    >
+      <Icone tamanho={18} />
+    </span>
+  );
+}
+
+/** `AAAA-MM-DD` somado de `n` dias. */
+export function somarDiasAoDia(dia: string, n: number): string {
+  const d = new Date(`${dia}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** O domingo da semana do dia. */
+export function inicioDaSemana(dia: string): string {
+  const semana = new Date(`${dia}T00:00:00Z`).getUTCDay();
+  return somarDiasAoDia(dia, -semana);
+}
 
 function maiuscula(texto: string): string {
   return texto.charAt(0).toUpperCase() + texto.slice(1);
@@ -136,17 +181,29 @@ export function CalendarioPortal() {
   const diasComEvento = [...eventos.keys()]
     .filter((d) => mes !== mesDeHoje || d >= hoje)
     .sort();
-  const proximos = diasComEvento
-    .flatMap((d) =>
-      eventos
-        .get(d)!
-        .filter(
-          (e, i, todos) =>
-            e.tipo !== "ausencia" ||
-            todos.findIndex((x) => x.tipo === "ausencia") === i,
-        ),
-    )
-    .slice(0, 4);
+  // Próximos: do servidor (até 4, a partir de hoje, atravessando o mês).
+  const proximos: EventoDoDia[] = (dados?.proximos ?? [])
+    .slice(0, 4)
+    .map((p) => ({
+      tipo: p.tipo,
+      dia: p.dia,
+      titulo:
+        p.tipo === "aniversario"
+          ? p.voce
+            ? "Seu aniversário"
+            : `Aniversário · ${p.nome}`
+          : p.tipo === "ausencia"
+            ? nomeDaAusencia(p.nome)
+            : p.nome,
+      detalhe: ROTULO_DO_EVENTO[p.tipo],
+    }));
+  const [semana, setSemana] = useState(() => inicioDaSemana(hoje));
+  const moverSemana = (n: number) => {
+    const nova = somarDiasAoDia(semana, n * 7);
+    setSemana(nova);
+    // A lista acompanha o mês da semana (o do meio dela).
+    setMes(somarDiasAoDia(nova, 3).slice(0, 7));
+  };
 
   return (
     <div className="portal-calendario">
@@ -155,9 +212,9 @@ export function CalendarioPortal() {
         subtitulo="Feriados, aniversários do time e as suas férias e ausências."
       />
       <Cartao titulo="Próximos" rotuloId="portal-calendario-proximos">
-        {proximos.length === 0 ? (
+        {!dados ? null : proximos.length === 0 ? (
           <p className="portal-calendario__vazio">
-            Nada marcado {mes === mesDeHoje ? "até o fim do mês" : "neste mês"}.
+            Nada marcado nos próximos meses.
           </p>
         ) : (
           <ul className="portal-lista">
@@ -166,10 +223,7 @@ export function CalendarioPortal() {
                 key={`${e.dia}-${e.tipo}-${e.titulo}`}
                 className="portal-lista__item"
               >
-                <span
-                  className={`portal-calendario__ponto portal-calendario__ponto--${e.tipo}`}
-                  aria-hidden="true"
-                />
+                <IconeDoEvento tipo={e.tipo} />
                 <span className="portal-lista__texto">
                   <p className="portal-lista__titulo">{e.titulo}</p>
                   <p className="portal-lista__sub">
@@ -182,93 +236,196 @@ export function CalendarioPortal() {
         )}
       </Cartao>
 
-      <Cartao className="portal-calendario__quadro">
-        <div className="portal-calendario__barra">
-          <h2
-            className="portal-cartao__titulo"
-            id="portal-calendario-mes"
-            aria-live="polite"
-          >
-            {nomeDoMes}
-          </h2>
-          <div className="portal-calendario__navegacao">
-            <button
-              type="button"
-              className="portal-calendario__seta"
-              aria-label="Mês anterior"
-              onClick={() => setMes((m) => somarMes(m, -1))}
-            >
-              <IconeVoltar tamanho={18} />
-            </button>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={mes === mesDeHoje}
-              onClick={() => setMes(mesDeHoje)}
-            >
-              Hoje
-            </Button>
-            <button
-              type="button"
-              className="portal-calendario__seta"
-              aria-label="Próximo mês"
-              onClick={() => setMes((m) => somarMes(m, 1))}
-            >
-              <IconeAvancar tamanho={18} />
-            </button>
-          </div>
-          <div
-            className="portal-pilulas portal-calendario__vistas"
-            role="group"
-            aria-label="Forma de ver"
-          >
-            <button
-              type="button"
-              className="portal-pilula"
-              aria-pressed={vista === "mes"}
-              onClick={() => setVista("mes")}
-            >
-              Mês
-            </button>
-            <button
-              type="button"
-              className="portal-pilula"
-              aria-pressed={vista === "lista"}
-              onClick={() => setVista("lista")}
-            >
-              Lista
-            </button>
-          </div>
-        </div>
-        <ul className="portal-calendario__legenda" aria-label="Legenda">
-          {(["feriado", "aniversario", "ausencia"] as const).map((t) => (
-            <li key={t}>
-              <span
-                className={`portal-calendario__ponto portal-calendario__ponto--${t}`}
-                aria-hidden="true"
-              />
-              {t === "feriado"
-                ? "Feriados"
-                : t === "aniversario"
-                  ? "Aniversários"
-                  : ROTULO_DO_EVENTO.ausencia}
-            </li>
-          ))}
-        </ul>
-        {estado === "falha" && !atual ? (
-          <FalhaAoCarregar onTentar={recarregar} />
-        ) : !atual ? (
-          <Carregando />
-        ) : vista === "mes" ? (
-          <GradeDoMes mes={mes} hoje={hoje} eventos={eventos} />
-        ) : (
-          <ListaDoMes
-            dias={diasComEvento}
+      {celular ? (
+        <Cartao className="portal-calendario__quadro">
+          <FaixaDaSemana
+            semana={semana}
+            hoje={hoje}
             eventos={eventos}
-            titulo={mes === mesDeHoje ? "A partir de hoje" : nomeDoMes}
+            onMover={moverSemana}
           />
-        )}
-      </Cartao>
+          {estado === "falha" && !atual ? (
+            <FalhaAoCarregar onTentar={recarregar} />
+          ) : !atual ? (
+            <Carregando />
+          ) : (
+            <ListaDoMes
+              dias={Array.from({ length: 7 }, (_, i) =>
+                somarDiasAoDia(semana, i),
+              ).filter((d) => (eventos.get(d) ?? []).length > 0)}
+              eventos={eventos}
+              titulo="Nesta semana"
+            />
+          )}
+        </Cartao>
+      ) : (
+        <Cartao className="portal-calendario__quadro">
+          <div className="portal-calendario__barra">
+            <h2
+              className="portal-cartao__titulo"
+              id="portal-calendario-mes"
+              aria-live="polite"
+            >
+              {nomeDoMes}
+            </h2>
+            <div className="portal-calendario__navegacao">
+              <button
+                type="button"
+                className="portal-calendario__seta"
+                aria-label="Mês anterior"
+                onClick={() => setMes((m) => somarMes(m, -1))}
+              >
+                <IconeVoltar tamanho={18} />
+              </button>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={mes === mesDeHoje}
+                onClick={() => setMes(mesDeHoje)}
+              >
+                Hoje
+              </Button>
+              <button
+                type="button"
+                className="portal-calendario__seta"
+                aria-label="Próximo mês"
+                onClick={() => setMes((m) => somarMes(m, 1))}
+              >
+                <IconeAvancar tamanho={18} />
+              </button>
+            </div>
+            <div
+              className="portal-pilulas portal-calendario__vistas"
+              role="group"
+              aria-label="Forma de ver"
+            >
+              <button
+                type="button"
+                className="portal-pilula"
+                aria-pressed={vista === "mes"}
+                onClick={() => setVista("mes")}
+              >
+                Mês
+              </button>
+              <button
+                type="button"
+                className="portal-pilula"
+                aria-pressed={vista === "lista"}
+                onClick={() => setVista("lista")}
+              >
+                Lista
+              </button>
+            </div>
+          </div>
+          <ul className="portal-calendario__legenda" aria-label="Legenda">
+            {(["feriado", "aniversario", "ausencia"] as const).map((t) => (
+              <li key={t}>
+                <span
+                  className={`portal-calendario__ponto portal-calendario__ponto--${t}`}
+                  aria-hidden="true"
+                />
+                {t === "feriado"
+                  ? "Feriados"
+                  : t === "aniversario"
+                    ? "Aniversários"
+                    : ROTULO_DO_EVENTO.ausencia}
+              </li>
+            ))}
+          </ul>
+          {estado === "falha" && !atual ? (
+            <FalhaAoCarregar onTentar={recarregar} />
+          ) : !atual ? (
+            <Carregando />
+          ) : vista === "mes" ? (
+            <GradeDoMes mes={mes} hoje={hoje} eventos={eventos} />
+          ) : (
+            <ListaDoMes
+              dias={diasComEvento}
+              eventos={eventos}
+              titulo={mes === mesDeHoje ? "A partir de hoje" : nomeDoMes}
+            />
+          )}
+        </Cartao>
+      )}
+    </div>
+  );
+}
+
+/** Celular: os 7 dias da semana, com setas para a anterior e a próxima. */
+function FaixaDaSemana({
+  semana,
+  hoje,
+  eventos,
+  onMover,
+}: {
+  readonly semana: string;
+  readonly hoje: string;
+  readonly eventos: Map<string, EventoDoDia[]>;
+  readonly onMover: (n: number) => void;
+}) {
+  const dias = Array.from({ length: 7 }, (_, i) => somarDiasAoDia(semana, i));
+  const rotulo = `Semana de ${diaPorExtensoComSemana(dias[0]!)} a ${diaPorExtensoComSemana(dias[6]!)}`;
+  return (
+    <div className="portal-calendario__faixa-semana">
+      <button
+        type="button"
+        className="portal-calendario__seta"
+        aria-label="Semana anterior"
+        onClick={() => onMover(-1)}
+      >
+        <IconeVoltar tamanho={18} />
+      </button>
+      <div
+        className="portal-calendario__semana-dias"
+        role="group"
+        aria-label={rotulo}
+      >
+        {dias.map((d) => {
+          const temEvento = (eventos.get(d) ?? []).length > 0;
+          return (
+            <button
+              key={d}
+              type="button"
+              className={
+                d === hoje
+                  ? "portal-calendario__dia-semana portal-calendario__dia-semana--hoje"
+                  : "portal-calendario__dia-semana"
+              }
+              aria-current={d === hoje ? "date" : undefined}
+              aria-label={`${diaPorExtensoComSemana(d)}${temEvento ? ", com eventos" : ""}`}
+              onClick={() =>
+                document
+                  .getElementById(`portal-calendario-dia-${d}`)
+                  ?.scrollIntoView({ block: "nearest" })
+              }
+            >
+              <span aria-hidden="true">
+                {SEMANA[new Date(`${d}T00:00:00Z`).getUTCDay()]}
+              </span>
+              <span
+                className="portal-calendario__dia-numero"
+                aria-hidden="true"
+              >
+                {numeroDoDia(d)}
+              </span>
+              {temEvento ? (
+                <span
+                  className="portal-calendario__dia-ponto"
+                  aria-hidden="true"
+                />
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        className="portal-calendario__seta"
+        aria-label="Próxima semana"
+        onClick={() => onMover(1)}
+      >
+        <IconeAvancar tamanho={18} />
+      </button>
     </div>
   );
 }
@@ -297,13 +454,18 @@ function GradeDoMes({
         className="portal-calendario__dias"
         aria-labelledby="portal-calendario-mes"
       >
-        {Array.from({ length: vazios }, (_, i) => (
-          <li
-            key={`v${i}`}
-            aria-hidden="true"
-            className="portal-calendario__celula portal-calendario__celula--fora"
-          />
-        ))}
+        {Array.from({ length: vazios }, (_, i) => {
+          const d = somarDiasAoDia(`${mes}-01`, i - vazios);
+          return (
+            <li
+              key={`a${d}`}
+              aria-hidden="true"
+              className="portal-calendario__celula portal-calendario__celula--fora"
+            >
+              {numeroDoDia(d)}
+            </li>
+          );
+        })}
         {dias.map((d) => {
           const doDia = eventos.get(d) ?? [];
           const ehHoje = d === hoje;
@@ -357,6 +519,18 @@ function GradeDoMes({
             </li>
           );
         })}
+        {Array.from(
+          { length: (7 - ((vazios + dias.length) % 7)) % 7 },
+          (_, i) => (
+            <li
+              key={`d${i}`}
+              aria-hidden="true"
+              className="portal-calendario__celula portal-calendario__celula--fora"
+            >
+              {i + 1}
+            </li>
+          ),
+        )}
       </ol>
     </div>
   );
@@ -390,17 +564,18 @@ function ListaDoMes({
       </h3>
       <ul className="portal-lista">
         {dias.map((d) => (
-          <li key={d} className="portal-calendario__grupo">
+          <li
+            key={d}
+            className="portal-calendario__grupo"
+            id={`portal-calendario-dia-${d}`}
+          >
             <p className="portal-calendario__grupo-dia">
               {diaPorExtensoComSemana(d)}
             </p>
             <ul className="portal-lista">
               {eventos.get(d)!.map((e, i) => (
                 <li key={i} className="portal-lista__item">
-                  <span
-                    className={`portal-calendario__ponto portal-calendario__ponto--${e.tipo}`}
-                    aria-hidden="true"
-                  />
+                  <IconeDoEvento tipo={e.tipo} />
                   <span className="portal-lista__texto">
                     <p className="portal-lista__titulo">{e.titulo}</p>
                     <p className="portal-lista__sub">

@@ -9,6 +9,7 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import {
   ehRedefinicaoDeSenha,
+  paginaInstitucional,
   telaPublicaDoPortal,
   tokenDaPesquisaPublica,
 } from "./rotaPublica";
@@ -33,6 +34,12 @@ const PrimeiroAcessoDoPortal = lazy(() =>
     default: m.PrimeiroAcessoDoPortal,
   })),
 );
+// T224 — Termos de uso, Privacidade e Central de ajuda (públicas).
+const PaginaInstitucional = lazy(() =>
+  import("../screens/publico/PaginaInstitucional").then((m) => ({
+    default: m.PaginaInstitucional,
+  })),
+);
 const ResponderPesquisa = lazy(() =>
   import("../screens/publico/ResponderPesquisa").then((m) => ({
     default: m.ResponderPesquisa,
@@ -49,12 +56,16 @@ export function RaizDaAplicacao() {
   const [portal, setPortal] = useState(() =>
     telaPublicaDoPortal(window.location.hash),
   );
+  const [institucional, setInstitucional] = useState(() =>
+    paginaInstitucional(window.location.hash),
+  );
 
   useEffect(() => {
     const aoMudar = () => {
       setToken(tokenDaPesquisaPublica(window.location.hash));
       setRedefinicao(ehRedefinicaoDeSenha(window.location.hash));
       setPortal(telaPublicaDoPortal(window.location.hash));
+      setInstitucional(paginaInstitucional(window.location.hash));
     };
     // Colar o link na barra troca só o fragmento: o navegador avisa com
     // `popstate` e `hashchange` (a ordem varia); os dois valem.
@@ -68,7 +79,9 @@ export function RaizDaAplicacao() {
 
   return (
     <Suspense fallback={null}>
-      {portal === "ativar" ? (
+      {institucional !== null ? (
+        <PaginaInstitucional pagina={institucional} />
+      ) : portal === "ativar" ? (
         <AtivarAcessoDoPortal />
       ) : portal === "primeiro-acesso" ? (
         <PrimeiroAcessoDoPortal />

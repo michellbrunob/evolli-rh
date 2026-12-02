@@ -1,28 +1,74 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api/portalClient";
-import { MeusDadosPortal } from "./MeusDadosPortal";
+import * as usuarios from "../../api/usersClient";
+import {
+  indicadoresDoSalario,
+  itensDoCadastro,
+  MeusDadosPortal,
+  variacao,
+} from "./MeusDadosPortal";
+import { consumirSecaoPedida } from "./navegacaoDeMeusDados";
+import { abaDaRota, telaDaRota } from "./telasDoPortal";
 import { comPortal, contextoFalso, DADOS_SINTETICOS } from "./testeDoPortalB";
 
 vi.mock("../../api/portalClient", async (original) => ({
   ...(await original<typeof import("../../api/portalClient")>()),
   obterDados: vi.fn(),
   cancelarAlteracao: vi.fn(),
+  listarMeusPedidos: vi.fn(),
+  listarDocumentos: vi.fn(),
+  fazerPedido: vi.fn(),
+  cancelarMeuPedido: vi.fn(),
+  anexarDocumento: vi.fn(),
+}));
+vi.mock("../../api/usersClient", async (original) => ({
+  ...(await original<typeof import("../../api/usersClient")>()),
+  obterUsuarioAtual: vi.fn(),
 }));
 
 const obterDados = vi.mocked(api.obterDados);
 const cancelarAlteracao = vi.mocked(api.cancelarAlteracao);
+const listarMeusPedidos = vi.mocked(api.listarMeusPedidos);
+const listarDocumentos = vi.mocked(api.listarDocumentos);
+const fazerPedido = vi.mocked(api.fazerPedido);
+const cancelarMeuPedido = vi.mocked(api.cancelarMeuPedido);
+const anexarDocumento = vi.mocked(api.anexarDocumento);
+const obterUsuarioAtual = vi.mocked(usuarios.obterUsuarioAtual);
 
-/** T224 — Meus dados (só leitura; editar é um pedido ao RH). */
+const PEDIDO: api.PedidoAoRh = {
+  id: "ped-1",
+  tipo: "conta_bancaria",
+  situacao: "pendente",
+  conteudo: { banco: "Banco Sintético", tipo: "corrente" },
+  colaborador: { id: "c1", nome: "Ana" },
+  documentoId: null,
+  pedidoEm: "2026-12-01T12:00:00.000Z",
+  decididoEm: null,
+  motivoRecusa: null,
+};
+
+function abrir(hash = "#/portal/dados", contexto = contextoFalso()) {
+  window.history.replaceState(null, "", `/${hash}`);
+  render(comPortal(<MeusDadosPortal />, contexto));
+  return contexto;
+}
+
+/** T224 — Meus dados (pedidos ao RH; cargo, contrato e salário são do RH). */
 describe("MeusDadosPortal", () => {
   beforeEach(() => {
-    obterDados.mockReset();
-    cancelarAlteracao.mockReset();
+    vi.clearAllMocks();
+    obterDados.mockResolvedValue(DADOS_SINTETICOS);
+    listarMeusPedidos.mockResolvedValue([]);
+    listarDocumentos.mockResolvedValue([]);
+    obterUsuarioAtual.mockResolvedValue({ fotoVersao: null } as never);
+  });
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
   });
 
-  it("mostra o perfil, os dados pessoais e o contrato gerenciado pelo RH", async () => {
-    obterDados.mockResolvedValue(DADOS_SINTETICOS);
-    render(comPortal(<MeusDadosPortal />));
+  it("mostra o perfil, nome completo, cargo, contratação e o contrato gerenciado pelo RH", async () => {
+    abrir();
     expect(
       screen.getByRole("heading", { level: 1, name: "Meus dados" }),
     ).toBeInTheDocument();
@@ -30,7 +76,12 @@ describe("MeusDadosPortal", () => {
       await screen.findByRole("heading", { level: 2, name: "Dados pessoais" }),
     ).toBeInTheDocument();
     expect(screen.getAllByText("529.982.247-25").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("(11) 90000-0000").length).toBeGreaterThan(0);
+    expect(screen.getByText("Nome completo")).toBeInTheDocument();
+    expect(screen.getAllByText("Ana Sintética Souza").length).toBeGreaterThan(
+      0,
+    );
+    expect(screen.getByText("Cargo")).toBeInTheDocument();
+    expect(screen.getByText("Contratação")).toBeInTheDocument();
     expect(screen.getByText("Gerenciado pelo RH")).toBeInTheDocument();
     expect(screen.getByText("44 horas por semana")).toBeInTheDocument();
     expect(
@@ -39,14 +90,12 @@ describe("MeusDadosPortal", () => {
   });
 
   it("Editar meus dados navega para a edição", async () => {
-    obterDados.mockResolvedValue(DADOS_SINTETICOS);
-    const contexto = contextoFalso();
-    render(comPortal(<MeusDadosPortal />, contexto));
+    const contexto = abrir();
     fireEvent.click(screen.getByRole("button", { name: "Editar meus dados" }));
     expect(contexto.navegar).toHaveBeenCalledWith("editar-dados");
   });
 
-  it("pedido pendente: mostra de/para e cancela", async () => {
+  it("pedido pendente de alteração: mostra de/para e cancela", async () => {
     obterDados.mockResolvedValue({
       ...DADOS_SINTETICOS,
       pendente: {
@@ -60,7 +109,7 @@ describe("MeusDadosPortal", () => {
       },
     });
     cancelarAlteracao.mockResolvedValue(undefined);
-    render(comPortal(<MeusDadosPortal />));
+    abrir();
     const cartao = (
       await screen.findByText("Alteração aguardando o RH")
     ).closest("section")!;
@@ -84,13 +133,112 @@ describe("MeusDadosPortal", () => {
         motivoRecusa: "Envie o comprovante.",
       },
     });
-    render(comPortal(<MeusDadosPortal />));
+    abrir();
     expect(
       await screen.findByText(/foi recusado: Envie o comprovante\./),
     ).toBeInTheDocument();
   });
 
-  it("abas: salários com plural e dependentes vazio", async () => {
+  it("a aba vem do endereço e vai para ele; contador nas abas", async () => {
+    expect(telaDaRota("#/portal/dados?aba=bancarios")).toBe("dados");
+    expect(abaDaRota("#/portal/dados?aba=bancarios")).toBe("bancarios");
+    obterDados.mockResolvedValue({
+      ...DADOS_SINTETICOS,
+      dependentes: [
+        {
+          id: "d1",
+          nome: "Filha Sintética",
+          parentesco: "filho",
+          dataNascimento: "2015-05-10",
+          cpf: null,
+        },
+      ],
+    });
+    abrir("#/portal/dados?aba=bancarios");
+    expect(
+      await screen.findByRole("tab", { name: "Dados bancários" }),
+    ).toHaveAttribute("aria-selected", "true");
+    expect(
+      screen.getByRole("tab", { name: "Dependentes 1" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Dados acadêmicos" }));
+    expect(window.location.hash).toBe("#/portal/dados?aba=academicos");
+  });
+
+  it("Seu cadastro: 1 de 5 itens, 20%, pendentes levam à seção certa", async () => {
+    const contexto = abrir();
+    const cartao = (await screen.findByText("Seu cadastro")).closest(
+      "section",
+    )!;
+    expect(cartao).toHaveTextContent("1 de 5 itens completo");
+    expect(cartao).toHaveTextContent("20%");
+    expect(within(cartao).getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "1",
+    );
+    // Endereço feito: riscado.
+    expect(within(cartao).getByText("Endereço").tagName).toBe("S");
+    fireEvent.click(
+      within(cartao).getByRole("button", { name: /Contato de emergência/ }),
+    );
+    expect(contexto.navegar).toHaveBeenCalledWith("editar-dados");
+    expect(consumirSecaoPedida()).toBe("emergencia");
+    fireEvent.click(
+      within(cartao).getByRole("button", { name: /Comprovante de endereço/ }),
+    );
+    expect(contexto.navegar).toHaveBeenCalledWith("documentos");
+    expect(screen.getByText("Algo errado?")).toBeInTheDocument();
+  });
+
+  it("itens do cadastro contam foto e comprovante", () => {
+    const itens = itensDoCadastro(
+      {
+        ...DADOS_SINTETICOS,
+        pessoais: { ...DADOS_SINTETICOS.pessoais, estadoCivil: "Casado(a)" },
+        emergencia: { nome: "Mãe", telefone: "+5511911112222" },
+      },
+      [{ id: "x", categoria: "comprovante_endereco" } as api.DocumentoDoPortal],
+      true,
+    );
+    expect(itens.every((i) => i.feito)).toBe(true);
+  });
+
+  it("salários: indicadores (atual, reajuste e crescimento) e tabela", async () => {
+    expect(variacao(1600, 2000)).toBe("+25%");
+    expect(variacao(2000, 2050)).toBe("+2,5%");
+    const linhas = [
+      {
+        id: "s2",
+        vigenciaInicio: "2025-06-01",
+        salarioBruto: "2000.00",
+        cargo: "Analista",
+        modeloContrato: null,
+        origem: "reajuste",
+        vigente: true,
+      },
+      {
+        id: "s1",
+        vigenciaInicio: "2024-03-10",
+        salarioBruto: "1600.00",
+        cargo: "Assistente",
+        modeloContrato: null,
+        origem: "admissao",
+      },
+    ];
+    expect(indicadoresDoSalario(linhas).ultimoReajuste).toEqual({
+      variacao: "+25%",
+      desde: "2025-06-01",
+    });
+    obterDados.mockResolvedValue({ ...DADOS_SINTETICOS, salarios: linhas });
+    abrir("#/portal/dados?aba=salarios");
+    expect(await screen.findByText("Último reajuste")).toBeInTheDocument();
+    expect(screen.getAllByText("+25%")).toHaveLength(2);
+    expect(screen.getByText("2 registros")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tabela" }));
+    expect(screen.getByRole("table")).toHaveTextContent("Assistente");
+  });
+
+  it("salário único: sem reajuste nem histórico para comparar", async () => {
     obterDados.mockResolvedValue({
       ...DADOS_SINTETICOS,
       salarios: [
@@ -104,14 +252,239 @@ describe("MeusDadosPortal", () => {
         },
       ],
     });
-    render(comPortal(<MeusDadosPortal />));
-    fireEvent.click(await screen.findByRole("tab", { name: "Salários" }));
-    expect(screen.getAllByText("R$ 1.621,00").length).toBeGreaterThan(0);
-    expect(screen.getByText("1 registro")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Dependentes" }));
+    abrir("#/portal/dados?aba=salarios");
     expect(
-      screen.getByText("Nenhum dependente cadastrado"),
+      await screen.findByText("Nenhum reajuste registrado"),
     ).toBeInTheDocument();
-    expect(screen.getByText("0 dependentes")).toBeInTheDocument();
+    expect(
+      screen.getByText("Ainda sem histórico para comparar"),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("R$ 1.621,00").length).toBeGreaterThan(0);
+  });
+
+  describe("dados bancários", () => {
+    it("Adicionar conta: erros por campo e pedido ao RH", async () => {
+      fazerPedido.mockResolvedValue(PEDIDO);
+      abrir("#/portal/dados?aba=bancarios");
+      expect(
+        await screen.findByText("Nenhuma conta cadastrada"),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Adicionar conta" }));
+      const gaveta = screen.getByRole("dialog", { name: "Adicionar conta" });
+      expect(
+        within(gaveta).getByRole("radio", { name: "Corrente" }),
+      ).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(
+        within(gaveta).getByRole("button", { name: "Adicionar conta" }),
+      );
+      expect(within(gaveta).getByText("Informe o banco.")).toBeInTheDocument();
+      expect(
+        within(gaveta).getByText("Confira a agência."),
+      ).toBeInTheDocument();
+      expect(
+        within(gaveta).getByText("Confira o número da conta."),
+      ).toBeInTheDocument();
+      expect(within(gaveta).getByLabelText(/Banco/)).toHaveAttribute(
+        "aria-invalid",
+        "true",
+      );
+      expect(fazerPedido).not.toHaveBeenCalled();
+      fireEvent.change(within(gaveta).getByLabelText(/Banco/), {
+        target: { value: "Banco Sintético" },
+      });
+      fireEvent.click(within(gaveta).getByRole("radio", { name: "Poupança" }));
+      fireEvent.change(within(gaveta).getByLabelText(/Agência/), {
+        target: { value: "0001" },
+      });
+      fireEvent.change(within(gaveta).getByLabelText(/Conta com dígito/), {
+        target: { value: "12345-6" },
+      });
+      fireEvent.click(
+        within(gaveta).getByRole("button", { name: "Adicionar conta" }),
+      );
+      await vi.waitFor(() =>
+        expect(fazerPedido).toHaveBeenCalledWith("conta_bancaria", {
+          banco: "Banco Sintético",
+          tipo: "poupanca",
+          agencia: "0001",
+          conta: "12345-6",
+          principal: true,
+        }),
+      );
+      expect(
+        await screen.findByText(/Enviado ao RH para aprovação/),
+      ).toBeInTheDocument();
+    });
+
+    it("recusa do servidor marca o campo", async () => {
+      fazerPedido.mockRejectedValue(
+        new api.ErroDoPortal(422, {
+          codigo: "dados_recusados",
+          campos: [{ campo: "agencia", motivo: "invalido" }],
+        }),
+      );
+      abrir("#/portal/dados?aba=bancarios");
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Adicionar conta" }),
+      );
+      const gaveta = screen.getByRole("dialog", { name: "Adicionar conta" });
+      fireEvent.change(within(gaveta).getByLabelText(/Banco/), {
+        target: { value: "B" },
+      });
+      fireEvent.change(within(gaveta).getByLabelText(/Agência/), {
+        target: { value: "1" },
+      });
+      fireEvent.change(within(gaveta).getByLabelText(/Conta com dígito/), {
+        target: { value: "1-1" },
+      });
+      fireEvent.click(
+        within(gaveta).getByRole("button", { name: "Adicionar conta" }),
+      );
+      expect(
+        await within(gaveta).findByText("Confira a agência."),
+      ).toBeInTheDocument();
+    });
+
+    it("pedido em aberto aparece com o selo e cancela", async () => {
+      listarMeusPedidos.mockResolvedValue([PEDIDO]);
+      cancelarMeuPedido.mockResolvedValue(undefined);
+      abrir("#/portal/dados?aba=bancarios");
+      expect(await screen.findByText("Aguardando o RH")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+      expect(cancelarMeuPedido).toHaveBeenCalledWith("ped-1");
+    });
+  });
+
+  describe("dados acadêmicos", () => {
+    it("Adicionar formação: erros por campo e datas no formato", async () => {
+      abrir("#/portal/dados?aba=academicos");
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Adicionar formação" }),
+      );
+      const form = screen.getByRole("form", { name: "Nova formação" });
+      fireEvent.change(within(form).getByLabelText(/Início/), {
+        target: { value: "31022020" },
+      });
+      fireEvent.click(
+        within(form).getByRole("button", { name: "Enviar para aprovação" }),
+      );
+      expect(within(form).getByText("Escolha o tipo.")).toBeInTheDocument();
+      expect(
+        within(form).getByText("Informe a instituição."),
+      ).toBeInTheDocument();
+      expect(
+        within(form).getByText("Informe o nome do curso."),
+      ).toBeInTheDocument();
+      expect(
+        within(form).getByText("Use o formato dd/mm/aaaa."),
+      ).toBeInTheDocument();
+      expect(fazerPedido).not.toHaveBeenCalled();
+    });
+
+    it("com certificado: anexa o documento e manda o pedido com ele", async () => {
+      anexarDocumento.mockResolvedValue({
+        id: "doc-9",
+      } as api.DocumentoDoPortal);
+      fazerPedido.mockResolvedValue({ ...PEDIDO, tipo: "formacao" });
+      abrir("#/portal/dados?aba=academicos");
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Adicionar formação" }),
+      );
+      const form = screen.getByRole("form", { name: "Nova formação" });
+      fireEvent.click(within(form).getByRole("combobox", { name: "Tipo" }));
+      expect(screen.getAllByRole("option")).toHaveLength(11);
+      fireEvent.click(screen.getByRole("option", { name: "Graduação" }));
+      fireEvent.change(within(form).getByLabelText(/Instituição/), {
+        target: { value: "Faculdade Sintética" },
+      });
+      fireEvent.change(within(form).getByLabelText(/Curso/), {
+        target: { value: "Administração" },
+      });
+      fireEvent.change(within(form).getByLabelText(/Carga horária/), {
+        target: { value: "3000" },
+      });
+      fireEvent.change(within(form).getByLabelText(/Conclusão/), {
+        target: { value: "01122019" },
+      });
+      const arquivo = new File(["%PDF-1.4"], "diploma.pdf", {
+        type: "application/pdf",
+      });
+      fireEvent.change(within(form).getByLabelText(/Certificado/), {
+        target: { files: [arquivo] },
+      });
+      fireEvent.click(
+        within(form).getByRole("button", { name: "Enviar para aprovação" }),
+      );
+      await vi.waitFor(() =>
+        expect(fazerPedido).toHaveBeenCalledWith(
+          "formacao",
+          {
+            tipo: "graduacao",
+            instituicao: "Faculdade Sintética",
+            curso: "Administração",
+            cargaHoraria: 3000,
+            conclusao: "2019-12-01",
+          },
+          "doc-9",
+        ),
+      );
+      expect(anexarDocumento).toHaveBeenCalledWith({
+        categoria: "diploma_certificado",
+        nome: "Administração",
+        arquivo,
+      });
+    });
+  });
+
+  describe("dependentes", () => {
+    it("Adicionar dependente: erros por campo e pedido com nascimento e CPF", async () => {
+      fazerPedido.mockResolvedValue({ ...PEDIDO, tipo: "dependente" });
+      abrir("#/portal/dados?aba=dependentes");
+      expect(
+        await screen.findByText("Nenhum dependente cadastrado"),
+      ).toBeInTheDocument();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Adicionar dependente" }),
+      );
+      const gaveta = screen.getByRole("dialog", {
+        name: "Adicionar dependente",
+      });
+      fireEvent.click(
+        within(gaveta).getByRole("button", { name: "Adicionar dependente" }),
+      );
+      expect(
+        within(gaveta).getByText("Informe o nome completo."),
+      ).toBeInTheDocument();
+      expect(
+        within(gaveta).getByText("Escolha o parentesco."),
+      ).toBeInTheDocument();
+      expect(
+        within(gaveta).getByText("Informe a data de nascimento."),
+      ).toBeInTheDocument();
+      fireEvent.change(within(gaveta).getByLabelText(/Nome completo/), {
+        target: { value: "Filha Sintética" },
+      });
+      fireEvent.click(within(gaveta).getByRole("radio", { name: "Filho(a)" }));
+      fireEvent.change(within(gaveta).getByLabelText(/Data de nascimento/), {
+        target: { value: "10052015" },
+      });
+      fireEvent.change(within(gaveta).getByLabelText(/CPF/), {
+        target: { value: "52998224725" },
+      });
+      expect(within(gaveta).getByLabelText(/CPF/)).toHaveValue(
+        "529.982.247-25",
+      );
+      fireEvent.click(
+        within(gaveta).getByRole("button", { name: "Adicionar dependente" }),
+      );
+      await vi.waitFor(() =>
+        expect(fazerPedido).toHaveBeenCalledWith("dependente", {
+          nome: "Filha Sintética",
+          parentesco: "filho",
+          dataNascimento: "2015-05-10",
+          cpf: "52998224725",
+        }),
+      );
+    });
   });
 });

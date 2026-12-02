@@ -192,3 +192,88 @@
     display: none;
   }
 }
+
+/* T224 — ícones em quadro colorido, dias de outros meses e a faixa semanal. */
+.portal-calendario__icone {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+}
+
+.portal-calendario__icone--feriado {
+  background: var(--modelo-verde-fundo);
+  color: var(--modelo-verde);
+}
+
+.portal-calendario__icone--aniversario {
+  background: var(--modelo-teal-fundo);
+  color: var(--modelo-teal);
+}
+
+.portal-calendario__icone--ausencia {
+  background: var(--modelo-laranja-fundo);
+  color: var(--modelo-laranja);
+}
+
+.portal-calendario__celula--fora {
+  color: var(--color-ink-subtle);
+  font-size: var(--text-caption);
+}
+
+.portal-calendario__faixa-semana {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-md);
+}
+
+.portal-calendario__semana-dias {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  min-width: 0;
+}
+
+.portal-calendario__dia-semana {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--touch-target);
+  padding: var(--space-xxs) 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.portal-calendario__dia-numero {
+  color: var(--color-ink);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-medium);
+}
+
+.portal-calendario__dia-semana--hoje {
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+
+.portal-calendario__dia-semana--hoje .portal-calendario__dia-numero {
+  color: var(--color-on-action);
+}
+
+.portal-calendario__dia-ponto {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}

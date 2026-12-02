@@ -231,6 +231,12 @@ export function PesquisasPortal() {
                           <li>
                             {plural(p.perguntas, "pergunta", "perguntas")}
                           </li>
+                          {p.minutosEstimados ? (
+                            <li>
+                              Cerca de{" "}
+                              {plural(p.minutosEstimados, "minuto", "minutos")}
+                            </li>
+                          ) : null}
                           <li>{MODO[p.identificacao]}</li>
                           {p.enviadaEm ? (
                             <li>Enviada em {diaDoInstante(p.enviadaEm)}</li>

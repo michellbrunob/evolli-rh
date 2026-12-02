@@ -75,15 +75,40 @@ marca Evolli.
 - Migration aditiva `20261204100000_portal_colaborador`: `portal_convite` e `portal_alteracao_dados`, valores
   novos de `AuditAction`, índices parciais e `REVOKE DELETE` das duas tabelas.
 
+### Paridade com a referência (2ª rodada)
+
+- Holerite: o RH anexa por mês (tipo "Holerite" nos documentos da ficha, com a competência; um por mês); o Portal
+  lista mês a mês com Ver e Baixar.
+- Meus dados: abas Dados bancários, Dados acadêmicos e Dependentes com "Adicionar" e erros por campo; os três
+  passam pela aprovação do RH (`portal_pedido`) e viram registro (contas e formações em tabelas novas; o RH as vê
+  na edição do colaborador). Cartões "Seu cadastro" e "Algo errado?", indicadores de salário com linha do tempo ou
+  tabela, nome completo, cargo e contratação, aba no endereço (`?aba=`), contadores e foto grande.
+- Editar meus dados: seções com ponto na alterada, foto da conta (T208, troca direta), CEP que preenche o
+  endereço (rota própria do Portal, só leitura) e formação.
+- Minha escala: "Pedir troca" (turno ou folga) como pedido ao gestor (se houver) e ao RH, decidido na página do
+  Portal do RH; o menu só mostra a escala para quem tem escala ou padrão.
+- Documentos: lista com formato, tipo, arquivo, "Enviado por" e data; anexar com área de soltar, DOC/DOCX, WebP
+  e HEIC, tipos CNH, Diploma ou certificado e Atestado médico, nome opcional em todo tipo.
+- Férias: "Folga compensatória", "Day off de aniversário" e calendário embutido para o intervalo.
+- Calendário (próximos atravessando o mês, dias de outro mês em cinza, faixa semanal no celular), benefícios
+  (barra empilhada e linha clicável no celular), início no celular, tempo estimado das pesquisas.
+- Shell: menu recolhível (como a T206), "Ajuda", trilha com ícone, "Sair" com porta, CNPJ da empresa.
+- Telas públicas: rodapé com Termos de uso, Privacidade e Central de ajuda (páginas simples); rótulos da
+  ativação; "Não é <nome>? Avise o RH" cancela o link, registra na trilha e avisa o RH por e-mail.
+- Gênero "Outro" aparece como "Não binário" em todo o sistema (o código gravado não muda).
+- Migrations aditivas `20261204110000_portal_paridade` e `20261204110100_portal_holerite_competencia`.
+
 ## Limitações
 
 - Mural de comunicados, eventos, enquetes e curtidas ficam para a fatia 2 (D6).
-- Holerite sem fonte: a tela mostra o estado vazio.
 - Uma conta por pessoa: quem já acessa o sistema por outra conta (ex.: gestor) ou cujo e-mail já é login de outra
-  conta não recebe convite; troca entre várias empresas do mesmo colaborador não existe.
+  conta não recebe convite; sem troca de empresa no Portal (uma conta por empresa; o cartão mostra o CNPJ).
 - Feriados móveis (Carnaval, Sexta-feira Santa, Corpus Christi) não aparecem, como no resto do sistema.
-- Foto, formação acadêmica, dados bancários e inclusão de dependentes não são editáveis pelo Portal (só o RH).
-- Busca de CEP não é usada no Portal (a rota é do RH); o endereço é digitado.
+- A foto é a da conta (T208), trocada direto, sem aprovação; a foto do cadastro do RH continua do RH.
+- O gestor ainda não tem tela para decidir trocas na escala e pedidos de férias: o RH decide os que aguardam o
+  gestor. Aprovar a troca não altera o quadro da escala (o RH ajusta).
+- Dados bancários e formação: o RH só lê na edição do colaborador; incluir, editar e remover pelo RH ficam para
+  a entrega do cadastro.
 - Sem avisos por e-mail ao RH sobre pedidos novos e à pessoa sobre a decisão; o RH vê as pendências nas telas.
 - Criação de solicitações da Central pelo Portal não entrou; os pedidos são feitos em Férias e ausências e em
   Editar meus dados.

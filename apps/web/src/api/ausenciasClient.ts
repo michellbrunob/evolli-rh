@@ -20,7 +20,8 @@ export type TipoAusencia =
   | "falta_justificada"
   | "falta_sem_justificativa"
   | "day_off"
-  | "home_office";
+  | "home_office"
+  | "folga_compensatoria";
 
 export type MotivoAfastamento =
   | "auxilio_doenca"

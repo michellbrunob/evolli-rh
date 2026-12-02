@@ -12,7 +12,8 @@ import { obterInicio } from "../../api/portalClient";
 const PERFIL: PerfilDoPortal = {
   nome: "Ana Sintética Souza",
   emailLogin: "ana@example.test",
-  empresa: { nome: "Empresa Sintética", codigo: "SIN" },
+  empresa: { nome: "Empresa Sintética", codigo: "SIN", cnpj: null },
+  temEscala: false,
   cargo: "Analista",
   departamento: "RH",
   tipoVinculo: "clt",
@@ -107,6 +108,22 @@ describe("T224 — Início do Portal", () => {
       await screen.findByRole("button", { name: /Tentar de novo/ }),
     );
     expect(await screen.findByText("2 pesquisas abertas")).toBeInTheDocument();
+  });
+
+  it("celular: pendência em linha inteira clicável, sem o título Para você", async () => {
+    vi.mocked(obterInicio).mockResolvedValue(INICIO);
+    const navegar = montar(vi.fn(), true);
+    const linha = await screen.findByRole("button", {
+      name: /2 pesquisas abertas/,
+    });
+    expect(linha).toHaveTextContent("Sua opinião");
+    fireEvent.click(linha);
+    expect(navegar).toHaveBeenCalledWith("pesquisas");
+    expect(screen.queryByRole("heading", { name: /Para você/ })).toBeNull();
+    const aniversarios = screen.getByRole("region", {
+      name: "Aniversariantes",
+    });
+    expect(within(aniversarios).getByText("Próximos")).toBeInTheDocument();
   });
 
   it("uma pesquisa: singular", () => {

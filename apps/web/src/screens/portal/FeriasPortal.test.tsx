@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api/portalClient";
 import type { AusenciaDoPortal, FeriasDoPortal } from "../../api/portalClient";
 import { FeriasPortal } from "./FeriasPortal";
+import { escolherNoIntervalo } from "./IntervaloNoCalendario";
 import { mensagemDoBloqueio } from "./textosDoPortal";
 import { comPortal, contextoFalso } from "./testeDoPortalB";
 
@@ -184,7 +185,9 @@ describe("FeriasPortal", () => {
       }),
     );
     const gaveta = await screen.findByRole("dialog");
-    fireEvent.click(within(gaveta).getByRole("button", { name: "Day off" }));
+    fireEvent.click(
+      within(gaveta).getByRole("button", { name: "Day off de aniversário" }),
+    );
     fireEvent.change(within(gaveta).getByLabelText("Início"), {
       target: { value: "2027-02-01" },
     });
@@ -201,6 +204,83 @@ describe("FeriasPortal", () => {
       inicio: "2027-02-01",
       fim: "2027-02-01",
     });
+  });
+
+  it("outros tipos têm a folga compensatória", async () => {
+    render(comPortal(<FeriasPortal />));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /Solicitar férias ou ausência/,
+      }),
+    );
+    const gaveta = await screen.findByRole("dialog");
+    expect(
+      within(gaveta).queryByRole("button", { name: "Folga compensatória" }),
+    ).toBeNull();
+    fireEvent.click(
+      within(gaveta).getByRole("button", { name: /Outros tipos/ }),
+    );
+    fireEvent.click(
+      within(gaveta).getByRole("button", { name: "Folga compensatória" }),
+    );
+    expect(
+      within(gaveta).getByRole("button", { name: "Folga compensatória" }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("calendário embutido: clicar no início e no fim preenche as datas", async () => {
+    simularPedido.mockResolvedValue({
+      dias: 3,
+      diasUteis: 3,
+      volta: null,
+      saldoAntes: 30,
+      saldoDepois: 27,
+      maxVendaveis: 10,
+      bloqueios: [],
+    });
+    render(comPortal(<FeriasPortal />));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /Solicitar férias ou ausência/,
+      }),
+    );
+    const gaveta = await screen.findByRole("dialog");
+    const calendario = within(gaveta).getByRole("group", {
+      name: /Escolha as datas no calendário/,
+    });
+    fireEvent.click(
+      within(calendario).getByRole("button", { name: "Próximo mês" }),
+    );
+    const dias = within(calendario).getAllByRole("button", {
+      name: /^\d+ de /,
+    });
+    fireEvent.click(dias[9]!);
+    fireEvent.click(dias[11]!);
+    const inicio = (within(gaveta).getByLabelText("Início") as HTMLInputElement)
+      .value;
+    const fim = (within(gaveta).getByLabelText("Fim") as HTMLInputElement)
+      .value;
+    expect(inicio).toMatch(/-10$/);
+    expect(fim).toMatch(/-12$/);
+    expect(dias[10]).toHaveAttribute("data-no-intervalo", "true");
+  });
+
+  it("regra do clique no intervalo", () => {
+    expect(escolherNoIntervalo("", "", "2027-01-10")).toEqual({
+      inicio: "2027-01-10",
+      fim: "",
+    });
+    expect(escolherNoIntervalo("2027-01-10", "", "2027-01-12")).toEqual({
+      inicio: "2027-01-10",
+      fim: "2027-01-12",
+    });
+    expect(escolherNoIntervalo("2027-01-10", "", "2027-01-05")).toEqual({
+      inicio: "2027-01-05",
+      fim: "",
+    });
+    expect(
+      escolherNoIntervalo("2027-01-10", "2027-01-12", "2027-01-20"),
+    ).toEqual({ inicio: "2027-01-20", fim: "" });
   });
 
   it("as mensagens das regras falam em português", () => {

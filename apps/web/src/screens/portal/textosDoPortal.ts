@@ -33,7 +33,7 @@ export function rotuloDoVinculo(tipo: string | null | undefined): string {
 export const OPCOES_DE_GENERO = [
   { valor: "feminino", rotulo: "Feminino" },
   { valor: "masculino", rotulo: "Masculino" },
-  { valor: "outro", rotulo: "Outro" },
+  { valor: "outro", rotulo: "Não binário" },
   { valor: "prefiro_nao_informar", rotulo: "Prefiro não informar" },
 ] as const;
 
@@ -210,8 +210,9 @@ export const ROTULO_DO_TIPO: Readonly<Record<string, string>> = {
   afastamento: "Afastamento",
   falta_justificada: "Falta justificada",
   falta_sem_justificativa: "Falta sem justificativa",
-  day_off: "Day off",
+  day_off: "Day off de aniversário",
   home_office: "Home office",
+  folga_compensatoria: "Folga compensatória",
 };
 
 export function rotuloDoTipo(tipo: string): string {

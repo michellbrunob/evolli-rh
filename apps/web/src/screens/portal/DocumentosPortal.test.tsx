@@ -14,6 +14,8 @@ vi.mock("../../api/portalClient", async () => {
     anexarDocumento: vi.fn(),
   };
 });
+vi.mock("./arquivosDoPortal", () => ({ verArquivo: vi.fn(async () => true) }));
+import { verArquivo } from "./arquivosDoPortal";
 import {
   anexarDocumento,
   ErroDoPortal,
@@ -27,7 +29,7 @@ const doc = (extra: Partial<DocumentoDoPortal>): DocumentoDoPortal => ({
   nome: null,
   origem: "rh",
   revisao: { situacao: "aprovado", motivo: null },
-  nomeArquivo: null,
+  nomeArquivo: "rg-frente.pdf",
   formato: "pdf",
   estado: "aprovado",
   enviadoEm: "2026-11-10T13:00:00.000Z",
@@ -86,6 +88,20 @@ describe("T224 — Documentos do Portal", () => {
     expect(baixar[0]).toHaveAttribute(
       "href",
       "/v1/portal/eu/documentos/d1/arquivo",
+    );
+    // T224 — formato, tipo, nome do arquivo, enviado por e data; Ver.
+    const linha = screen.getAllByRole("listitem")[0]!;
+    expect(linha).toHaveTextContent("PDF");
+    expect(linha).toHaveTextContent("RG");
+    expect(linha).toHaveTextContent("rg-frente.pdf");
+    expect(linha).toHaveTextContent("RH");
+    expect(linha).toHaveTextContent("10/11/2026");
+    expect(screen.getAllByRole("listitem")[1]).toHaveTextContent("Você");
+    fireEvent.click(screen.getAllByRole("button", { name: /^Ver / })[0]!);
+    await waitFor(() =>
+      expect(verArquivo).toHaveBeenCalledWith(
+        "/v1/portal/eu/documentos/d1/arquivo",
+      ),
     );
     fireEvent.click(screen.getByRole("button", { name: "Pelo RH" }));
     expect(screen.getByText("1 documento")).toBeInTheDocument();
@@ -146,8 +162,13 @@ describe("T224 — Documentos do Portal", () => {
       target: { files: [new File(["x"], "planilha.xlsx")] },
     });
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Envie um arquivo PDF, JPG ou PNG.",
+      "Envie PDF, DOC, DOCX, JPG, PNG, WebP ou HEIC.",
     );
+    // T224 — DOCX, WebP e HEIC são aceitos.
+    for (const nome of ["carta.docx", "foto.webp", "foto.heic"]) {
+      fireEvent.change(campo, { target: { files: [new File(["x"], nome)] } });
+      expect(screen.queryByRole("alert")).toBeNull();
+    }
     const grande = new File(["x"], "grande.pdf", { type: "application/pdf" });
     Object.defineProperty(grande, "size", { value: 11 * 1024 * 1024 });
     fireEvent.change(campo, { target: { files: [grande] } });
@@ -173,5 +194,44 @@ describe("T224 — Documentos do Portal", () => {
       target: { value: "Certificado sintético" },
     });
     expect(enviar).toBeEnabled();
+  });
+});
+
+describe("T224 — anexar: tipos novos, nome opcional e área de soltar", () => {
+  beforeEach(() => {
+    vi.mocked(listarDocumentos).mockResolvedValue([]);
+    vi.mocked(anexarDocumento).mockReset();
+    vi.mocked(anexarDocumento).mockResolvedValue(DOCS[0]!);
+  });
+
+  it("CNH com nome opcional e arquivo solto na área", async () => {
+    render(<DocumentosPortal />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Anexar documento/ }),
+    );
+    fireEvent.click(
+      await screen.findByRole("combobox", { name: /Tipo de documento/ }),
+    );
+    for (const nome of ["CNH", "Diploma ou certificado", "Atestado médico"]) {
+      expect(screen.getByRole("option", { name: nome })).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("option", { name: "CNH" }));
+    const nome = screen.getByLabelText(/Nome do documento/);
+    expect(nome).not.toBeRequired();
+    fireEvent.change(nome, { target: { value: "CNH renovada" } });
+    const area = screen.getByRole("button", {
+      name: /Solte o arquivo aqui ou clique para escolher/,
+    });
+    const arquivo = new File(["%PDF"], "cnh.pdf", { type: "application/pdf" });
+    fireEvent.drop(area, { dataTransfer: { files: [arquivo] } });
+    expect(screen.getByText("Escolhido: cnh.pdf")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Enviar arquivo" }));
+    await waitFor(() =>
+      expect(anexarDocumento).toHaveBeenCalledWith({
+        categoria: "cnh",
+        nome: "CNH renovada",
+        arquivo,
+      }),
+    );
   });
 });

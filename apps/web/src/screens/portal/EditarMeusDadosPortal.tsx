@@ -4,17 +4,19 @@
  * Só os campos alterados vão no pedido. Com alteração não salva, a guarda
  * global de saída (T200) pergunta antes de sair.
  */
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Button, FormField, StatusBadge } from "../../components";
 import { ListaDeEscolha } from "../../ui";
 import {
+  consultarCep,
   ErroDoPortal,
   obterDados,
   pedirAlteracao,
   type CampoEditavel,
   type DadosDoPortal,
 } from "../../api/portalClient";
+import { enviarFotoPropria, removerFotoPropria } from "../../api/usersClient";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import {
   mascararCep,
@@ -22,7 +24,16 @@ import {
   somenteDigitos,
 } from "../../format/mascaras";
 import { plural } from "../../format/plural";
-import { IconeCadeado, IconeVoltar } from "../../ui/icones";
+import type { IconeDoEcossistema } from "../../ui/icones";
+import {
+  IconeCadeado,
+  IconeCasa,
+  IconeEmail,
+  IconeFormacao,
+  IconePerfil,
+  IconeTelefone,
+  IconeVoltar,
+} from "../../ui/icones";
 import {
   CabecalhoDaTela,
   Carregando,
@@ -30,8 +41,14 @@ import {
   FalhaAoCarregar,
   useCarga,
 } from "./componentesDoPortal";
-import { usePortal } from "./contextoDoPortal";
+import { iniciais, usePortal } from "./contextoDoPortal";
+import { useFotoDaConta } from "./fotoDaConta";
 import { ListaDeMudancas } from "./MeusDadosPortal";
+import {
+  consumirSecaoPedida,
+  pedirAbaDeMeusDados,
+  type SecaoDaEdicao,
+} from "./navegacaoDeMeusDados";
 import {
   formatarTelefone,
   OPCOES_DE_ESTADO_CIVIL,
@@ -42,6 +59,70 @@ import "./MeusDadosPortal.css";
 import "./EditarMeusDadosPortal.css";
 
 type Valores = Record<CampoEditavel, string>;
+
+/** As seções da edição (navegação lateral) e os campos de cada uma. */
+export const SECOES: readonly {
+  id: SecaoDaEdicao;
+  rotulo: string;
+  icone: IconeDoEcossistema;
+  campos: readonly CampoEditavel[];
+}[] = [
+  { id: "foto", rotulo: "Foto", icone: IconePerfil, campos: [] },
+  {
+    id: "contato",
+    rotulo: "Contato",
+    icone: IconeEmail,
+    campos: ["emailPessoal", "celular"],
+  },
+  {
+    id: "pessoais",
+    rotulo: "Dados pessoais",
+    icone: IconePerfil,
+    campos: ["genero", "estadoCivil"],
+  },
+  {
+    id: "endereco",
+    rotulo: "Endereço",
+    icone: IconeCasa,
+    campos: [
+      "cep",
+      "logradouro",
+      "numero",
+      "complemento",
+      "bairro",
+      "cidade",
+      "estado",
+    ],
+  },
+  {
+    id: "emergencia",
+    rotulo: "Contato de emergência",
+    icone: IconeTelefone,
+    campos: ["contatoEmergenciaNome", "contatoEmergenciaTelefone"],
+  },
+  {
+    id: "formacao",
+    rotulo: "Formação acadêmica",
+    icone: IconeFormacao,
+    campos: [],
+  },
+];
+
+/** O id do título (h2) de cada seção: âncora da navegação lateral. */
+export function tituloDaSecao(secao: SecaoDaEdicao): string {
+  return `editar-dados-${secao}`;
+}
+
+/** Mensagem da busca de CEP que falhou. */
+export function mensagemDaBuscaDeCep(erro: unknown): string {
+  if (erro instanceof ErroDoPortal && erro.status === 404) {
+    return "CEP não encontrado. Confira o número ou preencha o endereço à mão.";
+  }
+  if (erro instanceof ErroDoPortal && erro.status === 429) {
+    return "Muitas buscas seguidas. Preencha o endereço à mão.";
+  }
+  return "Busca indisponível, preencha à mão.";
+}
 
 const ROTULOS: Record<CampoEditavel, string> = {
   emailPessoal: "E-mail pessoal",
@@ -141,8 +222,54 @@ function Formulario({
   const [aviso, setAviso] = useState<string | null>(null);
   const [enviado, setEnviado] = useState(false);
   const base = useId();
+  const [buscaDoCep, setBuscaDoCep] = useState<{
+    texto: string;
+    erro: boolean;
+  } | null>(null);
+  const cepBuscado = useRef<string>(somenteDigitos(inicial.cep));
 
   useEffect(() => setValores(inicial), [inicial]);
+
+  // A seção pedida por "Seu cadastro" (Meus dados) recebe o foco.
+  useEffect(() => {
+    const pedida = consumirSecaoPedida();
+    if (pedida) window.setTimeout(() => irParaSecao(pedida), 0);
+  }, []);
+
+  // CEP completo (8 dígitos, diferente do último buscado): completa o resto.
+  const cepDigitos = somenteDigitos(valores.cep);
+  useEffect(() => {
+    if (cepDigitos.length !== 8 || cepDigitos === cepBuscado.current) return;
+    let vivo = true;
+    const temporizador = window.setTimeout(() => {
+      cepBuscado.current = cepDigitos;
+      setBuscaDoCep({ texto: "Buscando o endereço…", erro: false });
+      consultarCep(cepDigitos).then(
+        (e) => {
+          if (!vivo) return;
+          setValores((v) => ({
+            ...v,
+            ...(e.logradouro ? { logradouro: e.logradouro } : {}),
+            ...(e.bairro ? { bairro: e.bairro } : {}),
+            ...(e.cidade ? { cidade: e.cidade } : {}),
+            ...(e.estado ? { estado: e.estado } : {}),
+          }));
+          setBuscaDoCep({
+            texto: "Endereço preenchido pelo CEP. Confira e informe o número.",
+            erro: false,
+          });
+        },
+        (x) => {
+          if (vivo)
+            setBuscaDoCep({ texto: mensagemDaBuscaDeCep(x), erro: true });
+        },
+      );
+    }, 400);
+    return () => {
+      vivo = false;
+      window.clearTimeout(temporizador);
+    };
+  }, [cepDigitos]);
 
   const mudancas = mudancasDe(inicial, valores);
   const quantas = Object.keys(mudancas).length;
@@ -247,26 +374,31 @@ function Formulario({
       mascara?: (v: string) => string;
       max?: number;
     } = {},
+    ajuda?: string,
   ) =>
-    campo(nome, (p) => (
-      <input
-        id={p.id}
-        type={opcoes.tipo ?? "text"}
-        inputMode={opcoes.modo}
-        autoComplete={opcoes.auto ?? "off"}
-        maxLength={opcoes.max}
-        value={valores[nome]}
-        disabled={bloqueado || enviando}
-        aria-invalid={p.ariaInvalid}
-        aria-describedby={p.descritoPor}
-        onChange={(e) =>
-          mudar(
-            nome,
-            opcoes.mascara ? opcoes.mascara(e.target.value) : e.target.value,
-          )
-        }
-      />
-    ));
+    campo(
+      nome,
+      (p) => (
+        <input
+          id={p.id}
+          type={opcoes.tipo ?? "text"}
+          inputMode={opcoes.modo}
+          autoComplete={opcoes.auto ?? "off"}
+          maxLength={opcoes.max}
+          value={valores[nome]}
+          disabled={bloqueado || enviando}
+          aria-invalid={p.ariaInvalid}
+          aria-describedby={p.descritoPor}
+          onChange={(e) =>
+            mudar(
+              nome,
+              opcoes.mascara ? opcoes.mascara(e.target.value) : e.target.value,
+            )
+          }
+        />
+      ),
+      ajuda,
+    );
 
   const lista = (
     nome: CampoEditavel,
@@ -286,6 +418,12 @@ function Formulario({
         onMudar={(v) => mudar(nome, v)}
       />
     ));
+
+  const alteradas = new Set(
+    SECOES.filter((s) => s.campos.some((c) => c in mudancas)).map((s) => s.id),
+  );
+
+  const irPara = (secao: SecaoDaEdicao) => irParaSecao(secao);
 
   return (
     <form className="editar-dados" onSubmit={(e) => void enviar(e)} noValidate>
@@ -307,80 +445,168 @@ function Formulario({
         aqui vai para o RH aprovar antes de entrar no cadastro.
       </p>
 
-      {bloqueado && dados.pendente ? (
-        <Cartao
-          titulo="Você já tem um pedido aguardando o RH"
-          rotuloId="editar-dados-pendente"
-          className="editar-dados__pendente"
-          acao={<StatusBadge variant="warning">Aguardando o RH</StatusBadge>}
-        >
-          <p className="meus-dados__nota">
-            Para pedir outra mudança, espere a resposta ou cancele este pedido
-            em Meus dados.
-          </p>
-          <ListaDeMudancas alteracao={dados.pendente} />
-        </Cartao>
-      ) : null}
+      <div className="editar-dados__corpo">
+        <nav className="editar-dados__nav" aria-label="Seções da edição">
+          <ul>
+            {SECOES.map((s) => {
+              const Icone = s.icone;
+              return (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    className="editar-dados__nav-item"
+                    onClick={() => irPara(s.id)}
+                  >
+                    <Icone tamanho={18} />
+                    <span className="editar-dados__nav-rotulo">{s.rotulo}</span>
+                    {alteradas.has(s.id) ? (
+                      <span className="editar-dados__ponto">
+                        <span className="portal-so-leitor">(alterada)</span>
+                      </span>
+                    ) : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <div className="editar-dados__secoes">
+          <SecaoDaFoto />
 
-      <Cartao titulo="Contato" rotuloId="editar-dados-contato">
-        <div className="editar-dados__campos">
-          {entrada("emailPessoal", {
-            tipo: "email",
-            modo: "email",
-            auto: "email",
-            max: 254,
-          })}
-          {entrada("celular", {
-            tipo: "tel",
-            modo: "tel",
-            auto: "tel",
-            mascara: mascararTelefone,
-          })}
+          {bloqueado && dados.pendente ? (
+            <Cartao
+              titulo="Você já tem um pedido aguardando o RH"
+              rotuloId="editar-dados-pendente"
+              className="editar-dados__pendente"
+              acao={
+                <StatusBadge variant="warning">Aguardando o RH</StatusBadge>
+              }
+            >
+              <p className="meus-dados__nota">
+                Para pedir outra mudança, espere a resposta ou cancele este
+                pedido em Meus dados.
+              </p>
+              <ListaDeMudancas alteracao={dados.pendente} />
+            </Cartao>
+          ) : null}
+
+          <Cartao
+            titulo="Contato"
+            rotuloId="editar-dados-contato"
+            className="editar-dados__secao"
+          >
+            <div className="editar-dados__campos">
+              {entrada("emailPessoal", {
+                tipo: "email",
+                modo: "email",
+                auto: "email",
+                max: 254,
+              })}
+              {entrada("celular", {
+                tipo: "tel",
+                modo: "tel",
+                auto: "tel",
+                mascara: mascararTelefone,
+              })}
+            </div>
+          </Cartao>
+          <Cartao
+            titulo="Dados pessoais"
+            rotuloId="editar-dados-pessoais"
+            className="editar-dados__secao"
+          >
+            <div className="editar-dados__campos">
+              {lista(
+                "genero",
+                OPCOES_DE_GENERO.map((o) => ({ ...o })),
+                "Não informado",
+              )}
+              {lista(
+                "estadoCivil",
+                OPCOES_DE_ESTADO_CIVIL.map((v) => ({ valor: v, rotulo: v })),
+                "Não informado",
+              )}
+            </div>
+          </Cartao>
+          <Cartao
+            titulo="Endereço"
+            rotuloId="editar-dados-endereco"
+            className="editar-dados__secao"
+          >
+            <div className="editar-dados__campos">
+              {entrada(
+                "cep",
+                {
+                  modo: "numeric",
+                  auto: "postal-code",
+                  mascara: mascararCep,
+                },
+                "Com o CEP completo, o endereço é preenchido.",
+              )}
+              {entrada("logradouro", { auto: "address-line1", max: 200 })}
+              {entrada("numero", { max: 20 })}
+              {entrada("complemento", { auto: "address-line2", max: 120 })}
+              {entrada("bairro", { max: 120 })}
+              {entrada("cidade", { auto: "address-level2", max: 120 })}
+              {lista(
+                "estado",
+                UFS.map((u) => ({ valor: u, rotulo: u })),
+                "UF",
+              )}
+            </div>
+            {buscaDoCep ? (
+              <p
+                className={
+                  buscaDoCep.erro
+                    ? "editar-dados__cep editar-dados__cep--erro"
+                    : "editar-dados__cep"
+                }
+                role="status"
+              >
+                {buscaDoCep.texto}
+              </p>
+            ) : null}
+          </Cartao>
+          <Cartao
+            titulo="Contato de emergência"
+            rotuloId="editar-dados-emergencia"
+            className="editar-dados__secao"
+          >
+            <div className="editar-dados__campos">
+              {entrada("contatoEmergenciaNome", { max: 150 })}
+              {entrada("contatoEmergenciaTelefone", {
+                tipo: "tel",
+                modo: "tel",
+                mascara: mascararTelefone,
+              })}
+            </div>
+          </Cartao>
+          <Cartao
+            titulo="Formação acadêmica"
+            rotuloId="editar-dados-formacao"
+            className="editar-dados__secao"
+          >
+            <p className="meus-dados__nota">
+              {plural(
+                dados.formacoes.length,
+                "formação no cadastro",
+                "formações no cadastro",
+              )}
+              . Uma formação nova vai ao RH com o certificado, se você tiver.
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                pedirAbaDeMeusDados("academicos", true);
+                navegar("dados");
+              }}
+            >
+              Adicionar formação
+            </Button>
+          </Cartao>
         </div>
-      </Cartao>
-      <Cartao titulo="Dados pessoais" rotuloId="editar-dados-pessoais">
-        <div className="editar-dados__campos">
-          {lista(
-            "genero",
-            OPCOES_DE_GENERO.map((o) => ({ ...o })),
-            "Não informado",
-          )}
-          {lista(
-            "estadoCivil",
-            OPCOES_DE_ESTADO_CIVIL.map((v) => ({ valor: v, rotulo: v })),
-            "Não informado",
-          )}
-        </div>
-      </Cartao>
-      <Cartao titulo="Endereço" rotuloId="editar-dados-endereco">
-        <div className="editar-dados__campos">
-          {entrada("cep", {
-            modo: "numeric",
-            auto: "postal-code",
-            mascara: mascararCep,
-          })}
-          {entrada("logradouro", { auto: "address-line1", max: 200 })}
-          {entrada("numero", { max: 20 })}
-          {entrada("complemento", { auto: "address-line2", max: 120 })}
-          {entrada("bairro", { max: 120 })}
-          {entrada("cidade", { auto: "address-level2", max: 120 })}
-          {lista(
-            "estado",
-            UFS.map((u) => ({ valor: u, rotulo: u })),
-            "UF",
-          )}
-        </div>
-      </Cartao>
-      <Cartao titulo="Contato de emergência" rotuloId="editar-dados-emergencia">
-        <div className="editar-dados__campos">
-          {entrada("contatoEmergenciaNome", { max: 150 })}
-          {entrada("contatoEmergenciaTelefone", {
-            tipo: "tel",
-            modo: "tel",
-            mascara: mascararTelefone,
-          })}
-        </div>
-      </Cartao>
+      </div>
 
       <div className="editar-dados__rodape">
         <p className="editar-dados__estado" role="status">
@@ -424,5 +650,151 @@ function Formulario({
         </div>
       </div>
     </form>
+  );
+}
+
+/** Rola até a seção e leva o foco ao título dela. */
+function irParaSecao(secao: SecaoDaEdicao): void {
+  const titulo = document.getElementById(tituloDaSecao(secao));
+  titulo?.closest("section")?.scrollIntoView?.({
+    block: "start",
+    behavior: "smooth",
+  });
+  if (titulo) {
+    titulo.setAttribute("tabindex", "-1");
+    titulo.focus({ preventScroll: true });
+  }
+}
+
+const FOTO_LIMITE_BYTES = 5 * 1024 * 1024;
+
+/** Confere a foto escolhida antes de enviar (o servidor confere de novo). */
+export function conferirFoto(arquivo: File): string | null {
+  if (!["image/png", "image/jpeg"].includes(arquivo.type)) {
+    return "Escolha uma imagem PNG ou JPG.";
+  }
+  if (arquivo.size > FOTO_LIMITE_BYTES) return "A foto pode ter até 5 MB.";
+  return null;
+}
+
+/**
+ * Foto de perfil: a foto da própria conta (T208). Muda na hora, sem passar
+ * pelo RH — esse cadastro não tem aprovação.
+ */
+function SecaoDaFoto() {
+  const { perfil } = usePortal();
+  const foto = useFotoDaConta();
+  const entrada = useRef<HTMLInputElement | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [mensagem, setMensagem] = useState<{
+    texto: string;
+    erro: boolean;
+  } | null>(null);
+  const idAjuda = useId();
+
+  async function trocar(arquivo: File) {
+    const problema = conferirFoto(arquivo);
+    if (problema) {
+      setMensagem({ texto: problema, erro: true });
+      return;
+    }
+    setOcupado(true);
+    setMensagem(null);
+    try {
+      await enviarFotoPropria(arquivo, foto.perfilAtualizadoEm);
+      foto.recarregar();
+      setMensagem({ texto: "Foto atualizada.", erro: false });
+    } catch {
+      setMensagem({
+        texto: "Não foi possível trocar a foto. Tente outra imagem.",
+        erro: true,
+      });
+    } finally {
+      setOcupado(false);
+      if (entrada.current) entrada.current.value = "";
+    }
+  }
+
+  async function remover() {
+    setOcupado(true);
+    setMensagem(null);
+    try {
+      await removerFotoPropria(foto.perfilAtualizadoEm);
+      foto.recarregar();
+      setMensagem({ texto: "Foto removida.", erro: false });
+    } catch {
+      setMensagem({
+        texto: "Não foi possível remover a foto agora.",
+        erro: true,
+      });
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <Cartao
+      titulo="Foto"
+      rotuloId="editar-dados-foto"
+      className="editar-dados__secao"
+    >
+      <div className="editar-dados__foto">
+        {foto.url ? (
+          <img className="editar-dados__foto-imagem" src={foto.url} alt="" />
+        ) : (
+          <span className="editar-dados__foto-imagem" aria-hidden="true">
+            {iniciais(perfil.nome)}
+          </span>
+        )}
+        <div className="editar-dados__foto-acoes">
+          <input
+            ref={entrada}
+            type="file"
+            accept="image/png,image/jpeg"
+            className="portal-so-leitor"
+            tabIndex={-1}
+            aria-hidden="true"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void trocar(f);
+            }}
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={ocupado}
+            aria-describedby={idAjuda}
+            onClick={() => entrada.current?.click()}
+          >
+            Trocar foto
+          </Button>
+          {foto.url ? (
+            <Button
+              type="button"
+              variant="subtle"
+              disabled={ocupado}
+              onClick={() => void remover()}
+            >
+              Remover
+            </Button>
+          ) : null}
+          <p id={idAjuda} className="editar-dados__ajuda">
+            PNG ou JPG, até 5 MB. A foto muda na hora, sem passar pelo RH.
+          </p>
+        </div>
+      </div>
+      {mensagem ? (
+        <p
+          className={
+            mensagem.erro
+              ? "editar-dados__cep editar-dados__cep--erro"
+              : "editar-dados__cep"
+          }
+          role={mensagem.erro ? "alert" : "status"}
+        >
+          {mensagem.texto}
+        </p>
+      ) : null}
+    </Cartao>
   );
 }

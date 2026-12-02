@@ -23,9 +23,13 @@ import {
   IconeCadeado,
   IconeFechar,
   IconeMaisAcoes,
+  IconeNovaAba,
   IconePerfil,
+  IconeSair,
   IconeSuporte,
 } from "../../ui/icones";
+import { formatarCnpj } from "../../format/cnpj";
+import { DicaDoTrilho } from "../../app/DicaDoTrilho";
 import { plural } from "../../format/plural";
 import {
   ProvedorDoPortal,
@@ -36,6 +40,7 @@ import {
 import {
   BARRA_INFERIOR,
   MENU_DO_PORTAL,
+  itensDoMenu,
   rotaDaTela,
   rotuloDaTela,
   telaDaRota,
@@ -105,6 +110,8 @@ export function PortalApp({ onSair }: PortalAppProps) {
     () => telaDaRota(window.location.hash) ?? "inicio",
   );
   const [senhaAberta, setSenhaAberta] = useState(false);
+  // T224 — menu recolhido: como o do painel (T206), só em memória.
+  const [recolhido, setRecolhido] = useState(false);
   const celular = useCelular();
   const guarda = useGuardaDeSaida();
 
@@ -208,8 +215,24 @@ export function PortalApp({ onSair }: PortalAppProps) {
 
   return (
     <ProvedorDoPortal value={contexto}>
-      <div className={celular ? "portal portal--celular" : "portal"}>
-        {celular ? <TopoDoCelular /> : <MenuLateral telaAtual={tela} />}
+      <div
+        className={
+          celular
+            ? "portal portal--celular"
+            : recolhido
+              ? "portal portal--recolhido"
+              : "portal"
+        }
+      >
+        {celular ? (
+          <TopoDoCelular />
+        ) : (
+          <MenuLateral
+            telaAtual={tela}
+            recolhido={recolhido}
+            onRecolher={() => setRecolhido((r) => !r)}
+          />
+        )}
         <div className="portal__coluna">
           {celular ? null : <Cabecalho telaAtual={tela} />}
           <main
@@ -248,15 +271,79 @@ function Contador({
   );
 }
 
-function MenuLateral({ telaAtual }: { readonly telaAtual: TelaDoPortal }) {
+/** O ícone do recolher (o mesmo desenho do painel, T206). */
+function IconeRecolher() {
+  return (
+    <svg
+      className="portal-menu__recolher-icone"
+      viewBox="0 0 20 20"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2" />
+      <path d="M7.25 3.75v12.5M13.25 7.75 11 10l2.25 2.25" />
+    </svg>
+  );
+}
+
+function MenuLateral({
+  telaAtual,
+  recolhido,
+  onRecolher,
+}: {
+  readonly telaAtual: TelaDoPortal;
+  readonly recolhido: boolean;
+  readonly onRecolher: () => void;
+}) {
   const { perfil, navegar } = usePortal();
   const pesquisas = perfil.pendencias.pesquisas;
+  const raizRef = useRef<HTMLElement | null>(null);
+  const rotuloPesquisas = plural(
+    pesquisas,
+    "pesquisa para responder",
+    "pesquisas para responder",
+  );
+  const cnpj = perfil.empresa.cnpj ? formatarCnpj(perfil.empresa.cnpj) : null;
   return (
-    <nav className="portal-menu" aria-label="Portal do colaborador">
+    <nav
+      ref={raizRef}
+      className={
+        recolhido ? "portal-menu portal-menu--recolhido" : "portal-menu"
+      }
+      aria-label="Portal do colaborador"
+    >
       <div className="portal-menu__marca">
-        <MarcaEvolli altura={28} />
+        <MarcaEvolli
+          variante={recolhido ? "simbolo" : "horizontal"}
+          altura={28}
+        />
+        <button
+          type="button"
+          className="portal-menu__recolher"
+          aria-expanded={!recolhido}
+          data-dica={recolhido ? "Expandir menu" : "Recolher menu"}
+          onClick={onRecolher}
+        >
+          <IconeRecolher />
+          <span className="portal-so-leitor">
+            {recolhido ? "Expandir menu" : "Recolher menu"}
+          </span>
+        </button>
       </div>
-      <div className="portal-menu__empresa" title={perfil.empresa.nome}>
+      {/* Uma conta por empresa: o cartão mostra a empresa da conta e o CNPJ
+          (não há outra empresa para trocar). */}
+      <div
+        className="portal-menu__empresa"
+        data-dica={recolhido ? perfil.empresa.nome : undefined}
+        tabIndex={recolhido ? 0 : undefined}
+      >
         <span className="portal-menu__sigla" aria-hidden="true">
           {iniciais(perfil.empresa.nome)}
         </span>
@@ -265,12 +352,12 @@ function MenuLateral({ telaAtual }: { readonly telaAtual: TelaDoPortal }) {
             {perfil.empresa.nome}
           </span>
           <span className="portal-menu__empresa-sub">
-            Portal do colaborador
+            {cnpj ? `CNPJ ${cnpj}` : "Portal do colaborador"}
           </span>
         </span>
       </div>
       <ul className="portal-menu__lista">
-        {MENU_DO_PORTAL.map((item) => {
+        {itensDoMenu(perfil.temEscala).map((item) => {
           const ativo =
             item.id === telaAtual ||
             (item.id === "dados" && telaAtual === "editar-dados");
@@ -285,6 +372,7 @@ function MenuLateral({ telaAtual }: { readonly telaAtual: TelaDoPortal }) {
                     : "portal-menu__item"
                 }
                 aria-current={ativo ? "page" : undefined}
+                data-dica={recolhido ? item.rotulo : undefined}
                 onClick={(e) => {
                   e.preventDefault();
                   navegar(item.id);
@@ -292,21 +380,19 @@ function MenuLateral({ telaAtual }: { readonly telaAtual: TelaDoPortal }) {
               >
                 <Icone tamanho={20} />
                 <span className="portal-menu__rotulo">{item.rotulo}</span>
-                {item.id === "pesquisas" ? (
-                  <Contador
-                    n={pesquisas}
-                    rotulo={plural(
-                      pesquisas,
-                      "pesquisa para responder",
-                      "pesquisas para responder",
-                    )}
-                  />
+                {item.id === "pesquisas" && recolhido && pesquisas > 0 ? (
+                  <span className="portal-menu__ponto">
+                    <span className="portal-so-leitor">{rotuloPesquisas}</span>
+                  </span>
+                ) : item.id === "pesquisas" ? (
+                  <Contador n={pesquisas} rotulo={rotuloPesquisas} />
                 ) : null}
               </a>
             </li>
           );
         })}
       </ul>
+      <DicaDoTrilho raizRef={raizRef} ativa={recolhido} />
     </nav>
   );
 }
@@ -397,7 +483,7 @@ function MenuDaConta({ compacto = false }: { readonly compacto?: boolean }) {
             className="portal-conta__opcao portal-conta__opcao--sair"
             onClick={() => escolher(sair)}
           >
-            <IconeFechar tamanho={18} />
+            <IconeSair tamanho={18} />
             Sair
           </button>
         </div>
@@ -406,15 +492,46 @@ function MenuDaConta({ compacto = false }: { readonly compacto?: boolean }) {
   );
 }
 
+/** O ícone da tela (Editar meus dados usa o de Meus dados). */
+function iconeDaTela(tela: TelaDoPortal) {
+  const id = tela === "editar-dados" ? "dados" : tela;
+  return MENU_DO_PORTAL.find((i) => i.id === id)?.icone ?? IconePerfil;
+}
+
+/** A Central de ajuda (página pública), numa aba nova. */
+export const ROTA_DA_AJUDA = "#/ajuda";
+
+function abrirAjuda() {
+  window.open(
+    `${window.location.pathname}${ROTA_DA_AJUDA}`,
+    "_blank",
+    "noopener",
+  );
+}
+
 function Cabecalho({ telaAtual }: { readonly telaAtual: TelaDoPortal }) {
+  const Icone = iconeDaTela(telaAtual);
   return (
     <header className="portal-topo">
       <nav aria-label="Trilha" className="portal-topo__trilha">
+        <Icone tamanho={18} />
         <span>Portal</span>
         <span aria-hidden="true">/</span>
         <span aria-current="page">{rotuloDaTela(telaAtual)}</span>
       </nav>
-      <MenuDaConta />
+      <div className="portal-topo__acoes">
+        <a
+          className="portal-topo__ajuda"
+          href={ROTA_DA_AJUDA}
+          target="_blank"
+          rel="noopener"
+        >
+          <IconeSuporte tamanho={18} />
+          Ajuda
+          <span className="portal-so-leitor"> (abre em outra aba)</span>
+        </a>
+        <MenuDaConta />
+      </div>
     </header>
   );
 }
@@ -543,8 +660,11 @@ function FolhaMais({
       anterior?.focus?.();
     };
   }, [onFechar]);
+  const { perfil } = usePortal();
   const naBarra = BARRA_INFERIOR as readonly string[];
-  const itens = MENU_DO_PORTAL.filter((i) => !naBarra.includes(i.id));
+  const itens = itensDoMenu(perfil.temEscala).filter(
+    (i) => !naBarra.includes(i.id),
+  );
   const ir = (acao: () => void) => {
     onFechar();
     acao();
@@ -619,10 +739,22 @@ function FolhaMais({
             </button>
           </li>
           <li>
-            <p className="portal-folha__ajuda">
-              <IconeSuporte tamanho={22} />
-              Precisa de ajuda? Fale com o RH da sua empresa.
-            </p>
+            <button
+              type="button"
+              className="portal-folha__item"
+              onClick={() => ir(abrirAjuda)}
+            >
+              <span className="portal-folha__icone">
+                <IconeSuporte tamanho={22} />
+              </span>
+              <span className="portal-folha__texto">
+                <span className="portal-folha__rotulo">Precisa de ajuda?</span>
+                <span className="portal-folha__descricao">
+                  Central de ajuda, em outra aba
+                </span>
+              </span>
+              <IconeNovaAba tamanho={16} />
+            </button>
           </li>
           <li>
             <button
@@ -631,7 +763,7 @@ function FolhaMais({
               onClick={() => ir(sair)}
             >
               <span className="portal-folha__icone">
-                <IconeFechar tamanho={22} />
+                <IconeSair tamanho={22} />
               </span>
               <span className="portal-folha__rotulo">Sair</span>
             </button>

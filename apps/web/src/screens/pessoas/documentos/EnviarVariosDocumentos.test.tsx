@@ -199,6 +199,34 @@ describe("EnviarVariosDocumentos (T217)", () => {
     expect(onFechar).toHaveBeenCalled();
   });
 
+  it("T224: holerite pede o mês e vai com a competência", async () => {
+    vi.mocked(enviarDocumentoDoColaborador).mockResolvedValueOnce({
+      ...gravado("h"),
+      categoria: "holerite",
+      competencia: "2026-10",
+    });
+    const { onEnviados } = montar();
+    await escolher(pdf("contracheque.pdf"));
+    fireEvent.change(seletorDe("contracheque.pdf"), {
+      target: { value: "holerite" },
+    });
+    // Sem o mês, fica "sem tipo" e não envia.
+    expect(botaoEnviar()).toBeDisabled();
+    fireEvent.change(
+      screen.getByLabelText("Mês do holerite contracheque.pdf"),
+      { target: { value: "2026-10" } },
+    );
+    expect(botaoEnviar()).toBeEnabled();
+    fireEvent.click(botaoEnviar());
+    await waitFor(() => expect(onEnviados).toHaveBeenCalledWith(1));
+    expect(
+      vi.mocked(enviarDocumentoDoColaborador).mock.calls[0]![1],
+    ).toMatchObject({
+      categoria: "holerite",
+      competencia: "2026-10",
+    });
+  });
+
   it("falha de um não impede os outros: o que falhou fica com o motivo e pode ir de novo com a mesma chave", async () => {
     vi.mocked(enviarDocumentoDoColaborador)
       .mockRejectedValueOnce(new ApiError(503, "x"))

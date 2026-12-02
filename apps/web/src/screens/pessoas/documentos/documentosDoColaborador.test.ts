@@ -16,6 +16,7 @@ import {
   quemEnviou,
   resumoDosDocumentos,
   rotuloDoDocumento,
+  nomeDoDocumento,
   tamanhoLegivel,
   tipoDoArquivo,
 } from "./documentosDoColaborador";
@@ -309,5 +310,19 @@ describe("foco pedido pela ficha (T217, R1-12)", () => {
     pedirFocoNoDocumento("c1", "d1");
     pedirFocoNoDocumento("c1", "d2");
     expect(consumirFocoNoDocumento("c1")).toBe("d2");
+  });
+});
+
+describe("T224 — holerite e tipos do Portal", () => {
+  it("o holerite leva o mês no nome", () => {
+    expect(
+      nomeDoDocumento({
+        categoria: "holerite",
+        nome: null,
+        competencia: "2026-10",
+      }),
+    ).toBe("Holerite — 10/2026");
+    expect(rotuloDoDocumento("cnh", null)).toBe("CNH");
+    expect(rotuloDoDocumento("atestado_medico", null)).toBe("Atestado médico");
   });
 });

@@ -1,0 +1,81 @@
+/* T224 — calendário embutido do pedido (intervalo). Só tokens. */
+
+.intervalo-calendario {
+  padding: var(--space-sm);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+}
+
+.intervalo-calendario__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.intervalo-calendario__mes {
+  margin: 0;
+  font-weight: var(--weight-medium);
+}
+
+.intervalo-calendario__seta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: none;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.intervalo-calendario__semana,
+.intervalo-calendario__dias {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.intervalo-calendario__semana {
+  margin: var(--space-xs) 0 2px;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  text-align: center;
+}
+
+.intervalo-calendario__dia {
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.intervalo-calendario__dia:hover:not(:disabled) {
+  background: var(--estado-hover-superficie);
+}
+
+.intervalo-calendario__dia:disabled {
+  color: var(--color-ink-subtle);
+  cursor: not-allowed;
+}
+
+.intervalo-calendario__dia--hoje {
+  font-weight: var(--weight-strong);
+  text-decoration: underline;
+}
+
+.intervalo-calendario__dia--dentro {
+  background: var(--estado-selecao-superficie);
+}
+
+.intervalo-calendario__dia--ponta,
+.intervalo-calendario__dia--ponta:hover:not(:disabled) {
+  background: var(--color-action);
+  color: var(--color-on-action);
+}

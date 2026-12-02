@@ -494,3 +494,21 @@
   gap: var(--space-sm);
   margin-left: auto;
 }
+
+/* T224 (paridade) — o conteúdo do pedido do Portal (rótulo e valor). */
+.portal-rh__pares {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
+  gap: var(--space-sm) var(--space-lg);
+  margin: var(--space-md) 0 0;
+}
+
+.portal-rh__pares dt {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-rh__pares dd {
+  margin: var(--space-xxs) 0 0;
+  overflow-wrap: anywhere;
+}

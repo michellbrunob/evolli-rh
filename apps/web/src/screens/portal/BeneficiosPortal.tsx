@@ -35,6 +35,7 @@ import {
   FalhaAoCarregar,
   useCarga,
 } from "./componentesDoPortal";
+import { usePortal } from "./contextoDoPortal";
 import "./BeneficiosPortal.css";
 
 type Beneficio = BeneficiosDoPortal["beneficios"][number];
@@ -58,6 +59,20 @@ export function resumoDosBeneficios(lista: readonly Beneficio[]) {
   };
 }
 
+/** "há 3 meses", "há 1 ano" — meses completos entre `desde` e `hoje`. */
+export function haQuanto(desde: string, hoje: string): string {
+  const [a1, m1, d1] = desde.split("-").map(Number) as [number, number, number];
+  const [a2, m2, d2] = hoje.split("-").map(Number) as [number, number, number];
+  let meses = (a2 - a1) * 12 + (m2 - m1);
+  if (d2 < d1) meses -= 1;
+  if (meses < 1) return "há menos de um mês";
+  if (meses < 12) return `há ${plural(meses, "mês", "meses")}`;
+  return `há ${plural(Math.floor(meses / 12), "ano", "anos")}`;
+}
+
+/** Cores da barra empilhada: as do gráfico do sistema, em rodízio. */
+const CORES = 8;
+
 /** As 12 competências até a de hoje, da mais nova para a mais antiga. */
 export function competenciasRecentes(hoje: string): string[] {
   const atual = hoje.slice(0, 7);
@@ -65,6 +80,7 @@ export function competenciasRecentes(hoje: string): string[] {
 }
 
 export function BeneficiosPortal() {
+  const { celular } = usePortal();
   const atual = diaCivilDeHoje().slice(0, 7);
   const [competencia, setCompetencia] = useState(atual);
   const [aberto, setAberto] = useState<string | null>(null);
@@ -149,13 +165,45 @@ export function BeneficiosPortal() {
               </p>
             </div>
           </div>
+          <BarraEmpilhada lista={lista} />
           <Cartao
             titulo={plural(lista.length, "benefício", "benefícios")}
             rotuloId="portal-beneficios-lista"
           >
+            {celular ? (
+              <p className="portal-beneficios__dica">
+                Toque em um benefício para ver o histórico mês a mês.
+              </p>
+            ) : null}
             <ul className="portal-lista">
               {lista.map((b) => {
                 const s = ROTULO_DA_SITUACAO[b.situacao];
+                if (celular) {
+                  return (
+                    <li key={b.id} className="portal-beneficios__linha-item">
+                      <button
+                        type="button"
+                        className="portal-beneficios__linha"
+                        onClick={() => setAberto(b.id)}
+                      >
+                        <span
+                          className="portal-icone-quadro"
+                          aria-hidden="true"
+                        >
+                          <IconeBeneficios tamanho={20} />
+                        </span>
+                        <span className="portal-lista__texto">
+                          <span className="portal-lista__titulo">{b.nome}</span>
+                          <span className="portal-lista__sub">
+                            {s.rotulo} · Seu desconto{" "}
+                            {formatarCentavos(b.desconto)}/mês
+                          </span>
+                        </span>
+                        <IconeAvancar tamanho={18} />
+                      </button>
+                    </li>
+                  );
+                }
                 return (
                   <li
                     key={b.id}
@@ -268,6 +316,9 @@ function DetalheDoBeneficio({
               <p className="portal-indicador__valor">
                 {formatarDiaCivil(dados.desde)}
               </p>
+              <p className="portal-indicador__nota">
+                {haQuanto(dados.desde, diaCivilDeHoje())}
+              </p>
             </div>
           </div>
           <div className="portal-grade">
@@ -334,5 +385,40 @@ function DetalheDoBeneficio({
         </>
       )}
     </div>
+  );
+}
+
+/** A composição do mês: uma barra com um trecho por benefício e a legenda. */
+function BarraEmpilhada({ lista }: { readonly lista: readonly Beneficio[] }) {
+  const total = lista.reduce((t, b) => t + Math.max(0, b.valor), 0);
+  if (total <= 0) return null;
+  return (
+    <Cartao titulo="Composição do mês" rotuloId="portal-beneficios-composicao">
+      <div className="portal-beneficios__barra" aria-hidden="true">
+        {lista.map((b, i) =>
+          b.valor > 0 ? (
+            <span
+              key={b.id}
+              className={`portal-beneficios__trecho portal-beneficios__trecho--${(i % CORES) + 1}`}
+              style={{ flexGrow: b.valor }}
+            />
+          ) : null,
+        )}
+      </div>
+      <ul className="portal-beneficios__legenda" aria-label="Composição do mês">
+        {lista.map((b, i) => (
+          <li key={b.id}>
+            <span
+              className={`portal-beneficios__marca portal-beneficios__trecho--${(i % CORES) + 1}`}
+              aria-hidden="true"
+            />
+            <span className="portal-beneficios__legenda-nome">{b.nome}</span>
+            <span className="portal-beneficios__legenda-valor">
+              {formatarCentavos(b.valor)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Cartao>
   );
 }

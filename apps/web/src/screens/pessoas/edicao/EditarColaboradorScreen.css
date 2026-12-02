@@ -297,3 +297,35 @@
 .editar-colaborador__cep {
   max-width: 12rem;
 }
+
+/* T224 — contas e formações aprovadas pelo Portal (só leitura). */
+.editar-colaborador__registros {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-md);
+  padding: 0;
+  list-style: none;
+}
+
+.editar-colaborador__registro {
+  padding: var(--space-md);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  min-width: 0;
+}
+
+.editar-colaborador__registro-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  font-weight: var(--weight-medium);
+}
+
+.editar-colaborador__registro-sub {
+  margin: var(--space-xxs) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  overflow-wrap: anywhere;
+}

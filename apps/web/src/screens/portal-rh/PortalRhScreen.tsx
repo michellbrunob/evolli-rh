@@ -37,6 +37,7 @@ import {
   IconeTentarDeNovo,
 } from "../../ui/icones";
 import { PreviaDoConviteJanela } from "./PreviaDoConviteJanela";
+import { PedidosDoPortal } from "./PedidosDoPortal";
 import {
   SITUACAO_NO_PORTAL,
   iniciaisDe,
@@ -48,12 +49,12 @@ import "./PortalRh.css";
 export const PORTAL_RH_TITULO_ID = "portal-rh-titulo";
 
 type Filtro = "todos" | "nao_convidados" | "convidados" | "sem_email";
-type Aba = "convites" | "alteracoes";
+type Aba = "convites" | "alteracoes" | "pedidos";
 
 const GENERO: Readonly<Record<string, string>> = {
   feminino: "Feminino",
   masculino: "Masculino",
-  outro: "Outro",
+  outro: "Não binário",
   prefiro_nao_informar: "Prefiro não informar",
 };
 
@@ -139,17 +140,30 @@ export function PortalRhScreen({
         >
           Alterações de dados
         </button>
+        <button
+          type="button"
+          role="tab"
+          id="portal-rh-aba-pedidos"
+          aria-selected={aba === "pedidos"}
+          aria-controls="portal-rh-painel"
+          className="evolli-aba"
+          onClick={() => setAba("pedidos")}
+        >
+          Pedidos do Portal
+        </button>
       </div>
       <div
         id="portal-rh-painel"
         role="tabpanel"
-        aria-labelledby={
-          aba === "convites"
-            ? "portal-rh-aba-convites"
-            : "portal-rh-aba-alteracoes"
-        }
+        aria-labelledby={`portal-rh-aba-${aba}`}
       >
-        {aba === "convites" ? <Convites /> : <Alteracoes />}
+        {aba === "convites" ? (
+          <Convites />
+        ) : aba === "alteracoes" ? (
+          <Alteracoes />
+        ) : (
+          <PedidosDoPortal />
+        )}
       </div>
     </div>
   );

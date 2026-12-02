@@ -1,4 +1,10 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { diaCivilDeHoje } from "../../format/data";
 import { expectSemIsoVisivel } from "../../test/semIsoVisivel";
@@ -8,11 +14,27 @@ import {
   somarDiasCivis,
 } from "./MinhaEscalaPortal";
 
-vi.mock("../../api/portalClient", () => ({
-  obterEscala: vi.fn(),
-  obterPonto: vi.fn(),
-}));
-import { obterEscala, obterPonto } from "../../api/portalClient";
+vi.mock("../../api/portalClient", async () => {
+  const real = await vi.importActual<typeof import("../../api/portalClient")>(
+    "../../api/portalClient",
+  );
+  return {
+    ErroDoPortal: real.ErroDoPortal,
+    obterEscala: vi.fn(),
+    obterPonto: vi.fn(),
+    listarMeusPedidos: vi.fn(async () => []),
+    fazerPedido: vi.fn(),
+    cancelarMeuPedido: vi.fn(),
+  };
+});
+import {
+  cancelarMeuPedido,
+  ErroDoPortal,
+  fazerPedido,
+  listarMeusPedidos,
+  obterEscala,
+  obterPonto,
+} from "../../api/portalClient";
 
 /** T224 — Minha escala e ponto. Dados sintéticos. */
 describe("T224 — Minha escala e ponto", () => {
@@ -101,5 +123,116 @@ describe("T224 — Minha escala e ponto", () => {
     // O mês que vem ainda não tem ponto: não dá para avançar.
     expect(screen.getByRole("button", { name: "Próximo mês" })).toBeDisabled();
     expectSemIsoVisivel(document.body);
+  });
+});
+
+describe("T224 — Pedir troca na escala", () => {
+  const AMANHA = somarDiasCivis(diaCivilDeHoje(), 1);
+  const pedido = (extra: Record<string, unknown> = {}) => ({
+    id: "t1",
+    tipo: "troca_escala" as const,
+    situacao: "aguardando_gestor" as const,
+    conteudo: { tipo: "folga", dia: AMANHA, mensagem: "Consulta sintética" },
+    colaborador: { id: "c1", nome: "Pessoa" },
+    documentoId: null,
+    pedidoEm: "2026-12-01T12:00:00.000Z",
+    decididoEm: null,
+    motivoRecusa: null,
+    ...extra,
+  });
+
+  beforeEach(() => {
+    vi.mocked(obterEscala).mockResolvedValue({
+      padrao: { modelo: "5x2", diasTrabalho: [1, 2, 3, 4, 5], turno: null },
+      empresaPublica: false,
+      dias: [],
+    });
+    vi.mocked(listarMeusPedidos).mockReset();
+    vi.mocked(listarMeusPedidos).mockResolvedValue([]);
+    vi.mocked(fazerPedido).mockReset();
+    vi.mocked(cancelarMeuPedido).mockReset();
+  });
+
+  it("mostra os pedidos de troca com o selo e cancela o aberto", async () => {
+    vi.mocked(listarMeusPedidos).mockResolvedValue([
+      pedido(),
+      pedido({
+        id: "t2",
+        situacao: "recusada",
+        motivoRecusa: "Equipe completa.",
+      }),
+      pedido({ id: "x", tipo: "conta_bancaria" }),
+    ]);
+    vi.mocked(cancelarMeuPedido).mockResolvedValue();
+    render(<MinhaEscalaPortal />);
+    const lista = await screen.findByRole("region", {
+      name: "Seus pedidos de troca",
+    });
+    expect(within(lista).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(lista).getByText("Aguardando o gestor")).toBeInTheDocument();
+    expect(within(lista).getByText("Recusada")).toBeInTheDocument();
+    expect(within(lista).getByText(/Equipe completa\./)).toBeInTheDocument();
+    fireEvent.click(within(lista).getByRole("button", { name: /Cancelar/ }));
+    await waitFor(() => expect(cancelarMeuPedido).toHaveBeenCalledWith("t1"));
+  });
+
+  it("gaveta: erros por campo e envio", async () => {
+    vi.mocked(fazerPedido).mockResolvedValue(pedido({ situacao: "pendente" }));
+    render(<MinhaEscalaPortal />);
+    fireEvent.click(await screen.findByRole("button", { name: "Pedir troca" }));
+    const enviar = await screen.findByRole("button", { name: "Enviar pedido" });
+    fireEvent.click(enviar);
+    expect(await screen.findByText("Escolha o dia.")).toBeInTheDocument();
+    expect(screen.getByText("Conte ao RH o motivo.")).toBeInTheDocument();
+    expect(fazerPedido).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Folga" }));
+    fireEvent.change(
+      screen.getByLabelText("Dia", {
+        exact: false,
+        selector: "input[min]:not([id$='desejado'])",
+      }),
+      {
+        target: { value: AMANHA },
+      },
+    );
+    fireEvent.change(screen.getByLabelText(/Mensagem/), {
+      target: { value: "Consulta sintética" },
+    });
+    expect(screen.getByText("18/500")).toBeInTheDocument();
+    fireEvent.click(enviar);
+    await waitFor(() =>
+      expect(fazerPedido).toHaveBeenCalledWith("troca_escala", {
+        tipo: "folga",
+        dia: AMANHA,
+        mensagem: "Consulta sintética",
+      }),
+    );
+  });
+
+  it("recusa do servidor vira erro no campo", async () => {
+    vi.mocked(fazerPedido).mockRejectedValue(
+      new ErroDoPortal(422, {
+        codigo: "dados_recusados",
+        campos: [{ campo: "dia", motivo: "invalido" }],
+      }),
+    );
+    render(<MinhaEscalaPortal />);
+    fireEvent.click(await screen.findByRole("button", { name: "Pedir troca" }));
+    fireEvent.change(
+      screen.getByLabelText("Dia", {
+        exact: false,
+        selector: "input[min]:not([id$='desejado'])",
+      }),
+      {
+        target: { value: AMANHA },
+      },
+    );
+    fireEvent.change(screen.getByLabelText(/Mensagem/), {
+      target: { value: "x" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
+    expect(
+      await screen.findByText("Escolha um dia a partir de amanhã."),
+    ).toBeInTheDocument();
   });
 });

@@ -20,6 +20,9 @@ const api = vi.hoisted(() => ({
   listarAlteracoes: vi.fn(),
   aprovarAlteracao: vi.fn(),
   recusarAlteracao: vi.fn(),
+  listarPedidosDoPortal: vi.fn(),
+  aprovarPedidoDoPortal: vi.fn(),
+  recusarPedidoDoPortal: vi.fn(),
 }));
 vi.mock("../../api/portalClient", () => api);
 
@@ -241,5 +244,93 @@ describe("T224 — Portal do colaborador (RH)", () => {
         "Alteração de Ana Sintética aprovada e gravada no cadastro.",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("pedidos do Portal: conteúdo legível, aprovar e recusar com motivo", async () => {
+    const conta = {
+      id: "p1",
+      tipo: "conta_bancaria" as const,
+      situacao: "pendente" as const,
+      conteudo: {
+        banco: "Banco Sintético",
+        tipo: "corrente",
+        agencia: "0001",
+        conta: "12345-6",
+        pix: null,
+        principal: true,
+      },
+      colaborador: { id: "c1", nome: "Ana Sintética" },
+      documentoId: null,
+      pedidoEm: "2026-12-01T12:00:00.000Z",
+      decididoEm: null,
+      motivoRecusa: null,
+    };
+    const troca = {
+      ...conta,
+      id: "p2",
+      tipo: "troca_escala" as const,
+      situacao: "aguardando_gestor" as const,
+      conteudo: {
+        tipo: "folga",
+        dia: "2026-12-10",
+        diaDesejado: null,
+        mensagem: "Consulta sintética",
+      },
+    };
+    api.listarPedidosDoPortal.mockResolvedValue({
+      itens: [conta, troca],
+      pendentes: 2,
+    });
+    api.aprovarPedidoDoPortal.mockResolvedValue({
+      ...conta,
+      situacao: "aprovada",
+    });
+    api.recusarPedidoDoPortal.mockResolvedValue({
+      ...troca,
+      situacao: "recusada",
+    });
+    render(<PortalRhScreen />);
+    fireEvent.click(screen.getByRole("tab", { name: "Pedidos do Portal" }));
+    const cartao = await screen.findByRole("article", {
+      name: "Conta bancária · Ana Sintética",
+    });
+    expect(cartao).toHaveTextContent("Banco Sintético");
+    expect(cartao).toHaveTextContent("Corrente");
+    expect(
+      screen.getByRole("button", { name: "Pendentes · 2" }),
+    ).toBeInTheDocument();
+    const outro = screen.getByRole("article", {
+      name: "Troca na escala · Ana Sintética",
+    });
+    expect(outro).toHaveTextContent("Troca de folga");
+    expect(outro).toHaveTextContent("10/12/2026");
+    expect(outro).toHaveTextContent("Aguardando o gestor");
+    fireEvent.click(within(cartao).getByRole("button", { name: "Aprovar" }));
+    await waitFor(() =>
+      expect(api.aprovarPedidoDoPortal).toHaveBeenCalledWith("p1"),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Pedido de conta bancária de Ana Sintética aprovado e gravado no cadastro.",
+    );
+    fireEvent.click(within(outro).getByRole("button", { name: "Recusar" }));
+    const janela = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Recusar pedido" }),
+    );
+    expect(within(janela).getByRole("alert")).toHaveTextContent(
+      "Diga o motivo",
+    );
+    fireEvent.change(within(janela).getByLabelText(/Motivo/), {
+      target: { value: "Sem cobertura no dia." },
+    });
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Recusar pedido" }),
+    );
+    await waitFor(() =>
+      expect(api.recusarPedidoDoPortal).toHaveBeenCalledWith(
+        "p2",
+        "Sem cobertura no dia.",
+      ),
+    );
   });
 });

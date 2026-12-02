@@ -17,7 +17,10 @@ import {
   confirmarIdentidade,
   ErroDoPortal,
   pedirPrimeiroAcesso,
+  avisarQueNaoSou,
 } from "../../api/portalClient";
+import { PaginaInstitucional } from "./PaginaInstitucional";
+import { paginaInstitucional } from "../../app/rotaPublica";
 import { telaPublicaDoPortal, tokenDaAtivacao } from "../../app/rotaPublica";
 
 vi.mock("../../api/portalClient", async () => {
@@ -30,6 +33,7 @@ vi.mock("../../api/portalClient", async () => {
     confirmarIdentidade: vi.fn(),
     concluirAtivacao: vi.fn(),
     pedirPrimeiroAcesso: vi.fn(),
+    avisarQueNaoSou: vi.fn(),
   };
 });
 
@@ -167,10 +171,10 @@ describe("T224 — ativação", () => {
       "tok-sintetico",
       "52998224725",
     );
-    expect(screen.getByLabelText("E-mail para avisos")).toHaveValue(
+    expect(screen.getByLabelText("E-mail pessoal")).toHaveValue(
       "pessoa@example.test",
     );
-    expect(screen.getByLabelText("Celular")).toHaveValue("(11) 90000-0000");
+    expect(screen.getByLabelText("Telefone")).toHaveValue("(11) 90000-0000");
 
     const criar = screen.getByRole("button", { name: "Criar conta e entrar" });
     expect(criar).toBeDisabled();
@@ -180,7 +184,9 @@ describe("T224 — ativação", () => {
     fireEvent.change(screen.getByLabelText("Senha"), {
       target: { value: "Sintetica9" },
     });
-    expect(screen.getByText("Força da senha: Razoável")).toBeInTheDocument();
+    expect(
+      document.querySelector(".acesso-portal__forca-rotulo"),
+    ).toHaveTextContent("Força da senha: Razoável");
     expect(
       screen.getByText("Confirme a senha para continuar."),
     ).toBeInTheDocument();
@@ -261,5 +267,67 @@ describe("T224 — primeiro acesso", () => {
       "Informe um e-mail válido.",
     );
     expect(pedirPrimeiroAcesso).not.toHaveBeenCalled();
+  });
+});
+
+describe("T224 — paridade das telas públicas", () => {
+  it("Não é a pessoa: confirma, avisa o RH e o link sai de uso", async () => {
+    vi.mocked(avisarQueNaoSou).mockResolvedValue();
+    render(<AtivarAcessoDoPortal hashInicial={HASH} />);
+    await screen.findByRole("heading", { name: "Olá, Pessoa!" });
+    fireEvent.click(screen.getByRole("button", { name: "Avise o RH" }));
+    expect(avisarQueNaoSou).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Sim, avisar o RH" }));
+    expect(
+      await screen.findByRole("heading", { name: "Avisamos o RH" }),
+    ).toBeInTheDocument();
+    expect(avisarQueNaoSou).toHaveBeenCalledWith("tok-sintetico");
+  });
+
+  it("a força da senha mostra só o rótulo", async () => {
+    vi.mocked(confirmarIdentidade).mockResolvedValue({
+      emailLogin: "pessoa@example.test",
+      telefone: null,
+    });
+    render(<AtivarAcessoDoPortal hashInicial={HASH} />);
+    fireEvent.change(await screen.findByLabelText("CPF"), {
+      target: { value: "52998224725" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    fireEvent.change(await screen.findByLabelText("Senha"), {
+      target: { value: "Sintetica9!xyz" },
+    });
+    const rotulo = document.querySelector(".acesso-portal__forca-rotulo")!;
+    expect(rotulo).toHaveTextContent("Forte");
+    // A frase completa fica só para o leitor de tela.
+    expect(rotulo.querySelector(".acesso-portal__so-leitor")).toHaveTextContent(
+      "Força da senha:",
+    );
+  });
+
+  it("rodapé com Termos de uso, Privacidade e Central de ajuda", () => {
+    render(<PrimeiroAcessoDoPortal />);
+    const links = screen.getByRole("navigation", { name: "Informações" });
+    expect(
+      [...links.querySelectorAll("a")].map((a) => [
+        a.textContent,
+        a.getAttribute("href"),
+      ]),
+    ).toEqual([
+      ["Termos de uso", "#/termos"],
+      ["Privacidade", "#/privacidade"],
+      ["Central de ajuda", "#/ajuda"],
+    ]);
+  });
+
+  it("páginas institucionais públicas", () => {
+    expect(paginaInstitucional("#/termos")).toBe("termos");
+    expect(paginaInstitucional("#/ajuda/")).toBe("ajuda");
+    expect(paginaInstitucional("#/pessoas")).toBeNull();
+    render(<PaginaInstitucional pagina="privacidade" />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Privacidade" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/seguem a LGPD/)).toBeInTheDocument();
   });
 });

@@ -62,3 +62,73 @@
   font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
 }
+
+/* T224 — "Pedir troca": botão, lista e gaveta. */
+.portal-escala__troca {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-md);
+}
+
+.portal-escala__troca + .portal-cartao,
+.portal-escala__troca-item {
+  flex-wrap: wrap;
+}
+
+.portal-escala__troca ~ .portal-cartao {
+  margin-bottom: var(--space-md);
+}
+
+.portal-escala__form {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.portal-escala__campo {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.portal-escala__campo label,
+.portal-escala__campo legend {
+  padding: 0;
+  font-weight: var(--weight-medium);
+}
+
+.portal-escala__campo input,
+.portal-escala__campo textarea {
+  width: 100%;
+  min-height: var(--altura-botao);
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--borda-controle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.portal-escala__campo [aria-invalid="true"] {
+  border-color: var(--status-danger-ink);
+}
+
+.portal-escala__opcional {
+  color: var(--color-ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.portal-escala__contador {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  text-align: right;
+}
+
+.portal-escala__erro {
+  margin: 0;
+  color: var(--status-danger-ink);
+  font-size: var(--text-caption);
+}

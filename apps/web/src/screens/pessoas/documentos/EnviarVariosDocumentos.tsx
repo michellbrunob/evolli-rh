@@ -53,6 +53,8 @@ import { EstadoDoDocumento } from "./PecasDosDocumentos";
 
 /** "Outro documento", com nome dado aqui. */
 const OUTRO = "outros";
+/** T224 — o holerite do mês: o RH escolhe a competência (mês/ano). */
+const HOLERITE = "holerite";
 const SEPARADOR_DO_LADO = "#";
 
 interface ArquivoDoLote {
@@ -61,6 +63,8 @@ interface ArquivoDoLote {
   /** Opção escolhida: chave do item (com `#frente`/`#verso`) ou "outros". */
   readonly chave: string | null;
   readonly nomeOutro: string;
+  /** T224 — no holerite, a competência `AAAA-MM`. */
+  readonly competencia: string;
   readonly erro: string | null;
   /** Recusa definitiva do servidor neste arquivo (R1-11). */
   readonly erroDoEnvio: string | null;
@@ -96,7 +100,7 @@ function alvoDaOpcao(
   itens: readonly DocumentoEsperadoApi[],
 ): Alvo | null {
   if (chave === null) return null;
-  if (chave === OUTRO) return { item: null, lado: null };
+  if (chave === OUTRO || chave === HOLERITE) return { item: null, lado: null };
   const [chaveDoItem, lado] = chave.split(SEPARADOR_DO_LADO);
   const item = itens.find((i) => i.chave === chaveDoItem);
   if (!item) return null;
@@ -167,9 +171,14 @@ export function EnviarVariosDocumentos({
     return null;
   }
 
-  /** Sem tipo: nenhum escolhido, ou "Outro documento" ainda sem nome. */
+  /**
+   * Sem tipo: nenhum escolhido, "Outro documento" ainda sem nome ou o
+   * holerite ainda sem o mês.
+   */
   const semTipo = (a: ArquivoDoLote) =>
-    a.chave === null || (a.chave === OUTRO && a.nomeOutro.trim() === "");
+    a.chave === null ||
+    (a.chave === OUTRO && a.nomeOutro.trim() === "") ||
+    (a.chave === HOLERITE && !/^\d{4}-\d{2}$/.test(a.competencia));
 
   const resumo = resumoDoLote(
     pendentes.map((a) => ({
@@ -201,6 +210,7 @@ export function EnviarVariosDocumentos({
         arquivo,
         chave: opcaoSugerida(arquivo),
         nomeOutro: "",
+        competencia: "",
         erro:
           conferirArquivoEscolhido(arquivo) ??
           (await conferirConteudoDoArquivo(arquivo)),
@@ -235,7 +245,9 @@ export function EnviarVariosDocumentos({
             : {}),
           ...(alvo.lado ? { lado: alvo.lado } : {}),
         }
-      : { categoria: "outros" as const, nome: a.nomeOutro.trim() };
+      : a.chave === HOLERITE
+        ? { categoria: "holerite" as const, competencia: a.competencia }
+        : { categoria: "outros" as const, nome: a.nomeOutro.trim() };
     try {
       return await enviarDocumentoDoColaborador(colaboradorId, {
         ...pedido,
@@ -473,6 +485,9 @@ export function EnviarVariosDocumentos({
                       </optgroup>
                     ))}
                     <optgroup label="Fora da lista">
+                      <option value={HOLERITE}>
+                        Holerite (escolher o mês)
+                      </option>
                       <option value={OUTRO}>Outro documento (dar nome)</option>
                     </optgroup>
                   </Select>
@@ -488,6 +503,21 @@ export function EnviarVariosDocumentos({
                     onChange={(e) =>
                       mudar(a.id, {
                         nomeOutro: e.target.value,
+                        erroDoEnvio: null,
+                      })
+                    }
+                  />
+                ) : null}
+                {a.chave === HOLERITE && editavel ? (
+                  <Input
+                    type="month"
+                    aria-label={`Mês do holerite ${a.arquivo.name}`}
+                    value={a.competencia}
+                    disabled={enviando}
+                    className="documentos__lote-nome"
+                    onChange={(e) =>
+                      mudar(a.id, {
+                        competencia: e.target.value,
                         erroDoEnvio: null,
                       })
                     }

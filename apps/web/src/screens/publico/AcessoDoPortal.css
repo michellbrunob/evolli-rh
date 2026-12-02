@@ -379,6 +379,15 @@
   color: var(--color-action);
 }
 
+.acesso-portal__acoes--centro {
+  justify-content: center;
+  margin-top: var(--space-sm);
+}
+
+.acesso-portal__nao-sou p {
+  margin: 0;
+}
+
 .acesso-portal__acoes {
   display: flex;
   flex-wrap: wrap;
@@ -400,6 +409,34 @@
   border-top: var(--divisor);
   color: var(--color-ink-muted);
   font-size: var(--text-caption);
+}
+
+.acesso-portal__rodape-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+.acesso-portal__rodape-links a {
+  color: var(--color-ink-muted);
+}
+
+.acesso-portal__rodape-links a:hover {
+  color: var(--color-ink);
+}
+
+.acesso-portal__area--texto {
+  max-width: 40rem;
+}
+
+.acesso-portal__secao + .acesso-portal__secao {
+  margin-top: var(--space-md);
+}
+
+.acesso-portal__subtitulo {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
 }
 
 .acesso-portal__rodape-seguro {

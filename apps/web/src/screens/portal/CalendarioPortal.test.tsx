@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   CalendarioDoPortal,
@@ -21,7 +21,8 @@ import { obterCalendario } from "../../api/portalClient";
 const PERFIL = {
   nome: "Ana Sintética",
   emailLogin: "ana@example.test",
-  empresa: { nome: "Empresa Sintética", codigo: "SIN" },
+  empresa: { nome: "Empresa Sintética", codigo: "SIN", cnpj: null },
+  temEscala: false,
   cargo: null,
   departamento: null,
   tipoVinculo: "clt",
@@ -44,6 +45,19 @@ function calendario(mes: string): CalendarioDoPortal {
         inicio: `${mes}-27`,
         fim: `${mes}-28`,
         status: "aprovada",
+      },
+    ],
+    proximos: [
+      {
+        dia: `${somarMes(mes, 1)}-02`,
+        nome: "Feriado do mês seguinte",
+        tipo: "feriado",
+      },
+      {
+        dia: `${somarMes(mes, 1)}-05`,
+        nome: "Bruno Sintético",
+        tipo: "aniversario",
+        voce: false,
       },
     ],
   };
@@ -97,17 +111,38 @@ describe("T224 — Calendário do Portal", () => {
     expectSemIsoVisivel(document.body);
   });
 
-  it("no celular, a lista vem primeiro, agrupada por dia", async () => {
+  it("Próximos: até 4 itens do servidor, atravessando o mês, com ícone em quadro", async () => {
+    montar();
+    const proximos = await screen.findByRole("region", { name: "Próximos" });
+    expect(
+      await within(proximos).findByText("Feriado do mês seguinte"),
+    ).toBeInTheDocument();
+    expect(
+      within(proximos).getByText("Aniversário · Bruno Sintético"),
+    ).toBeInTheDocument();
+    expect(proximos.querySelectorAll(".portal-calendario__icone").length).toBe(
+      2,
+    );
+  });
+
+  it("dias de outros meses aparecem em cinza na grade", async () => {
+    montar();
+    await screen.findAllByText("Feriado sintético");
+    const fora = document.querySelectorAll(".portal-calendario__celula--fora");
+    const total = fora.length + diasDoMes(MES).length;
+    expect(total % 7).toBe(0);
+    for (const c of fora) expect(c.textContent).toMatch(/^\d{1,2}$/);
+  });
+
+  it("no celular, a faixa da semana com setas e a lista dos dias", async () => {
     montar(true);
-    expect(
-      await screen.findByRole("button", { name: "Lista" }),
-    ).toHaveAttribute("aria-pressed", "true");
-    // No mês seguinte, tudo vem na lista (no atual, só a partir de hoje).
-    fireEvent.click(screen.getByRole("button", { name: "Próximo mês" }));
-    expect(
-      await screen.findAllByText("Aniversário · Bruno Sintético"),
-    ).not.toHaveLength(0);
-    expect(screen.getAllByText(/^Dia todo/).length).toBeGreaterThan(0);
+    const faixa = await screen.findByRole("group", { name: /Semana de/ });
+    expect(within(faixa).getAllByRole("button")).toHaveLength(7);
+    expect(faixa.querySelector("[aria-current='date']")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Próxima semana" }));
+    fireEvent.click(screen.getByRole("button", { name: "Semana anterior" }));
+    fireEvent.click(screen.getByRole("button", { name: "Semana anterior" }));
+    expect(screen.queryByRole("button", { name: "Mês" })).toBeNull();
     expectSemIsoVisivel(document.body);
   });
 });

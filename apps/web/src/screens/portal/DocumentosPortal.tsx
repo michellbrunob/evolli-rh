@@ -21,7 +21,9 @@ import {
   IconeDocumento,
   IconeEnviarArquivo,
   IconeInformacao,
+  IconeVer,
 } from "../../ui/icones";
+import { verArquivo } from "./arquivosDoPortal";
 import { ROTULO_DA_CATEGORIA } from "../pessoas/documentos/documentosDoColaborador";
 import {
   CabecalhoDaTela,
@@ -44,17 +46,38 @@ const FILTROS: readonly { valor: FiltroDeDocumentos; rotulo: string }[] = [
 export const TIPOS_DO_PORTAL = [
   "rg",
   "cpf",
+  "cnh",
   "comprovante_endereco",
   "carteira_trabalho",
   "certidoes",
+  "diploma_certificado",
   "comprovante_escolaridade",
+  "atestado_medico",
   "exame_medico",
   "outros",
 ] as const;
 
+/** T224 — tipos do Portal que a lista da ficha ainda não nomeia. */
+const ROTULOS_DO_PORTAL: Readonly<Record<string, string>> = {
+  cnh: "CNH",
+  diploma_certificado: "Diploma ou certificado",
+  atestado_medico: "Atestado médico",
+  holerite: "Holerite",
+};
+
+export function rotuloDaCategoria(categoria: string): string {
+  return (
+    ROTULOS_DO_PORTAL[categoria] ??
+    ROTULO_DA_CATEGORIA[categoria as keyof typeof ROTULO_DA_CATEGORIA] ??
+    "Documento"
+  );
+}
+
 export const LIMITE_DO_ARQUIVO = 10 * 1024 * 1024;
-const ACEITOS = ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png";
-const EXTENSOES = /\.(pdf|jpe?g|png)$/i;
+const ACEITOS =
+  ".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,.heic,.heif,application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const EXTENSOES = /\.(pdf|docx?|jpe?g|png|webp|heic|heif)$/i;
+const FORMATOS_ACEITOS = "PDF, DOC, DOCX, JPG, PNG, WebP ou HEIC";
 
 export function filtrar(
   docs: readonly DocumentoDoPortal[],
@@ -67,9 +90,7 @@ export function filtrar(
 }
 
 function rotuloDoTipo(d: DocumentoDoPortal): string {
-  const base =
-    ROTULO_DA_CATEGORIA[d.categoria as keyof typeof ROTULO_DA_CATEGORIA] ??
-    "Documento";
+  const base = rotuloDaCategoria(d.categoria);
   return d.nome ? `${base} · ${d.nome}` : base;
 }
 
@@ -170,21 +191,32 @@ export function DocumentosPortal() {
                     key={d.id}
                     className="portal-lista__item portal-documentos__item"
                   >
-                    <span className="portal-icone-quadro" aria-hidden="true">
-                      <IconeDocumento tamanho={20} />
+                    <span className="portal-documentos__formato">
+                      {d.formato ? String(d.formato).toUpperCase() : "—"}
                     </span>
                     <span className="portal-lista__texto">
                       <p className="portal-lista__titulo">{rotuloDoTipo(d)}</p>
-                      <p className="portal-lista__sub">
-                        {[
-                          d.origem === "rh"
-                            ? "Enviado pelo RH"
-                            : "Enviado por você",
-                          d.enviadoEm ? formatarInstante(d.enviadoEm) : null,
-                          d.formato ? String(d.formato).toUpperCase() : null,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
+                      {d.nomeArquivo ? (
+                        <p className="portal-lista__sub portal-documentos__arquivo">
+                          {d.nomeArquivo}
+                        </p>
+                      ) : null}
+                      <p className="portal-lista__sub portal-documentos__meta">
+                        <span className="portal-documentos__por">
+                          Enviado por{" "}
+                          <span
+                            className={
+                              d.origem === "rh"
+                                ? "portal-documentos__quem portal-documentos__quem--rh"
+                                : "portal-documentos__quem"
+                            }
+                          >
+                            {d.origem === "rh" ? "RH" : "Você"}
+                          </span>
+                        </span>
+                        {d.enviadoEm ? (
+                          <span>{formatarInstante(d.enviadoEm)}</span>
+                        ) : null}
                       </p>
                       {d.revisao?.motivo ? (
                         <p className="portal-lista__sub">
@@ -199,15 +231,36 @@ export function DocumentosPortal() {
                         </StatusBadge>
                       ) : null}
                       {baixavel ? (
-                        <a
-                          className="portal-documentos__baixar"
-                          href={urlDoDocumento(d.id)}
-                          download
-                          aria-label={`Baixar ${rotuloDoTipo(d)}`}
-                        >
-                          <IconeBaixarArquivo tamanho={18} />
-                          <span>Baixar</span>
-                        </a>
+                        <>
+                          <button
+                            type="button"
+                            className="portal-documentos__baixar"
+                            aria-label={`Ver ${rotuloDoTipo(d)}`}
+                            onClick={() =>
+                              void verArquivo(urlDoDocumento(d.id)).then(
+                                (ok) => {
+                                  if (!ok) {
+                                    setAviso(
+                                      "Não foi possível abrir o documento agora.",
+                                    );
+                                  }
+                                },
+                              )
+                            }
+                          >
+                            <IconeVer tamanho={18} />
+                            <span>Ver</span>
+                          </button>
+                          <a
+                            className="portal-documentos__baixar"
+                            href={urlDoDocumento(d.id)}
+                            download
+                            aria-label={`Baixar ${rotuloDoTipo(d)}`}
+                          >
+                            <IconeBaixarArquivo tamanho={18} />
+                            <span>Baixar</span>
+                          </a>
+                        </>
                       ) : null}
                     </span>
                   </li>
@@ -219,7 +272,7 @@ export function DocumentosPortal() {
       )}
       <p className="portal-faixa">
         <IconeInformacao tamanho={18} />
-        PDF, JPG ou PNG, até 10 MB por arquivo. O que você anexa passa pela
+        {FORMATOS_ACEITOS}, até 10 MB por arquivo. O que você anexa passa pela
         revisão do RH; documentos enviados pelo RH só o RH remove.
       </p>
       <JanelaDeAnexo
@@ -243,7 +296,7 @@ function mensagemDoErro(e: unknown): string {
     }
     if (e.status === 413) return "O arquivo passa de 10 MB.";
     if (e.status === 415 || e.status === 422) {
-      return "Não foi possível aceitar este arquivo. Envie um PDF, JPG ou PNG.";
+      return `Não foi possível aceitar este arquivo. Envie ${FORMATOS_ACEITOS}.`;
     }
     if (e.status === 503) {
       return "A verificação de arquivos está fora do ar. Tente de novo mais tarde.";
@@ -270,6 +323,7 @@ export function JanelaDeAnexo({
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [sobre, setSobre] = useState(false);
   const entradaRef = useRef<HTMLInputElement | null>(null);
 
   const limpar = () => {
@@ -294,7 +348,7 @@ export function JanelaDeAnexo({
     }
     if (!EXTENSOES.test(f.name)) {
       setArquivo(null);
-      setErro("Envie um arquivo PDF, JPG ou PNG.");
+      setErro(`Envie ${FORMATOS_ACEITOS}.`);
       return;
     }
     if (f.size > LIMITE_DO_ARQUIVO) {
@@ -312,7 +366,7 @@ export function JanelaDeAnexo({
     try {
       await anexarDocumento({
         categoria: tipo,
-        ...(precisaNome ? { nome: nome.trim() } : {}),
+        ...(nome.trim() ? { nome: nome.trim() } : {}),
         arquivo,
       });
       limpar();
@@ -365,33 +419,68 @@ export function JanelaDeAnexo({
             onMudar={setTipo}
             opcoes={TIPOS_DO_PORTAL.map((t) => ({
               valor: t,
-              rotulo: ROTULO_DA_CATEGORIA[t],
+              rotulo: rotuloDaCategoria(t),
             }))}
           />
         </div>
-        {precisaNome ? (
-          <div className="portal-documentos__campo">
-            <label htmlFor={nomeId}>
-              Nome do documento <span aria-hidden="true">*</span>
-            </label>
-            <input
-              id={nomeId}
-              type="text"
-              maxLength={60}
-              value={nome}
-              onChange={(e) => setNome(e.target.value)}
-              required
-            />
-          </div>
-        ) : null}
+        <div className="portal-documentos__campo">
+          <label htmlFor={nomeId}>
+            Nome do documento{" "}
+            {precisaNome ? (
+              <span aria-hidden="true">*</span>
+            ) : (
+              <span className="portal-documentos__opcional">(opcional)</span>
+            )}
+          </label>
+          <input
+            id={nomeId}
+            type="text"
+            maxLength={60}
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+            required={precisaNome}
+          />
+          <p className="portal-documentos__dica">Aparece na lista.</p>
+        </div>
         <div className="portal-documentos__campo">
           <label htmlFor={arquivoId}>
             Arquivo <span aria-hidden="true">*</span>
           </label>
+          <div
+            role="button"
+            tabIndex={0}
+            className={
+              sobre
+                ? "portal-documentos__soltar portal-documentos__soltar--sobre"
+                : "portal-documentos__soltar"
+            }
+            aria-describedby={dicaId}
+            onClick={() => entradaRef.current?.click()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                entradaRef.current?.click();
+              }
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setSobre(true);
+            }}
+            onDragLeave={() => setSobre(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setSobre(false);
+              escolher(e.dataTransfer?.files?.[0] ?? null);
+            }}
+          >
+            <IconeEnviarArquivo tamanho={24} />
+            <span>Solte o arquivo aqui ou clique para escolher</span>
+          </div>
           <input
             ref={entradaRef}
             id={arquivoId}
             type="file"
+            className="portal-documentos__entrada"
             accept={ACEITOS}
             aria-describedby={dicaId}
             onChange={(e) => escolher(e.target.files?.[0] ?? null)}
@@ -399,7 +488,7 @@ export function JanelaDeAnexo({
           <p id={dicaId} className="portal-documentos__dica">
             {arquivo
               ? `Escolhido: ${arquivo.name}`
-              : "PDF, JPG ou PNG, até 10 MB."}
+              : `${FORMATOS_ACEITOS}, até 10 MB.`}
           </p>
         </div>
         {erro ? (

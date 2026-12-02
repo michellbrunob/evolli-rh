@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api/portalClient";
 import {
@@ -11,12 +11,25 @@ import {
   valoresIniciais,
 } from "./EditarMeusDadosPortal";
 import { comPortal, contextoFalso, DADOS_SINTETICOS } from "./testeDoPortalB";
+import * as usuarios from "../../api/usersClient";
+import { conferirFoto } from "./EditarMeusDadosPortal";
+import { consumirAbaPedida, pedirSecaoDaEdicao } from "./navegacaoDeMeusDados";
 
 vi.mock("../../api/portalClient", async (original) => ({
   ...(await original<typeof import("../../api/portalClient")>()),
   obterDados: vi.fn(),
   pedirAlteracao: vi.fn(),
+  consultarCep: vi.fn(),
 }));
+vi.mock("../../api/usersClient", async (original) => ({
+  ...(await original<typeof import("../../api/usersClient")>()),
+  obterUsuarioAtual: vi.fn(),
+  enviarFotoPropria: vi.fn(),
+  removerFotoPropria: vi.fn(),
+}));
+const consultarCep = vi.mocked(api.consultarCep);
+const obterUsuarioAtual = vi.mocked(usuarios.obterUsuarioAtual);
+const enviarFotoPropria = vi.mocked(usuarios.enviarFotoPropria);
 
 const obterDados = vi.mocked(api.obterDados);
 const pedirAlteracao = vi.mocked(api.pedirAlteracao);
@@ -36,7 +49,13 @@ describe("EditarMeusDadosPortal", () => {
   beforeEach(() => {
     obterDados.mockReset();
     pedirAlteracao.mockReset();
+    consultarCep.mockReset();
+    enviarFotoPropria.mockReset();
     obterDados.mockResolvedValue(DADOS_SINTETICOS);
+    obterUsuarioAtual.mockResolvedValue({
+      fotoVersao: null,
+      perfilAtualizadoEm: "2026-11-01T00:00:00.000Z",
+    } as never);
   });
 
   it("só os campos alterados entram no pedido (máscara não conta)", () => {
@@ -123,5 +142,112 @@ describe("EditarMeusDadosPortal", () => {
     expect(
       screen.getByRole("button", { name: "Enviar para aprovação" }),
     ).toBeDisabled();
+  });
+
+  it("navegação por seções: ponto na seção alterada", async () => {
+    montar();
+    const nav = await screen.findByRole("navigation", {
+      name: "Seções da edição",
+    });
+    expect(
+      within(nav)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual([
+      "Foto",
+      "Contato",
+      "Dados pessoais",
+      "Endereço",
+      "Contato de emergência",
+      "Formação acadêmica",
+    ]);
+    fireEvent.change(screen.getByLabelText("Bairro"), {
+      target: { value: "Sé" },
+    });
+    expect(
+      within(nav).getByRole("button", { name: /Endereço/ }),
+    ).toHaveTextContent("(alterada)");
+    expect(
+      within(nav).getByRole("button", { name: /^Contato$/ }),
+    ).not.toHaveTextContent("(alterada)");
+  });
+
+  it("a seção pedida por Seu cadastro recebe o foco", async () => {
+    pedirSecaoDaEdicao("emergencia");
+    montar();
+    const titulo = await screen.findByRole("heading", {
+      name: "Contato de emergência",
+    });
+    await vi.waitFor(() => expect(titulo).toHaveFocus());
+  });
+
+  it("CEP completo preenche o endereço; CEP inexistente avisa", async () => {
+    consultarCep.mockResolvedValueOnce({
+      cep: "20040002",
+      logradouro: "Rua Sintética Nova",
+      bairro: "Centro",
+      cidade: "Rio de Janeiro",
+      estado: "RJ",
+    });
+    montar();
+    const cep = await screen.findByLabelText("CEP");
+    fireEvent.change(cep, { target: { value: "20040002" } });
+    expect(cep).toHaveValue("20040-002");
+    await vi.waitFor(() =>
+      expect(screen.getByLabelText("Cidade")).toHaveValue("Rio de Janeiro"),
+    );
+    expect(consultarCep).toHaveBeenCalledWith("20040002");
+    expect(screen.getByLabelText("Logradouro")).toHaveValue(
+      "Rua Sintética Nova",
+    );
+    expect(
+      screen.getByText(/Endereço preenchido pelo CEP/),
+    ).toBeInTheDocument();
+    consultarCep.mockRejectedValueOnce(new api.ErroDoPortal(404, {}));
+    fireEvent.change(cep, { target: { value: "99999999" } });
+    expect(await screen.findByText(/CEP não encontrado/)).toBeInTheDocument();
+    consultarCep.mockRejectedValueOnce(new api.ErroDoPortal(503, {}));
+    fireEvent.change(cep, { target: { value: "88888888" } });
+    expect(
+      await screen.findByText("Busca indisponível, preencha à mão."),
+    ).toBeInTheDocument();
+  });
+
+  it("foto: só PNG ou JPG até 5 MB; troca direto, sem aprovação", async () => {
+    expect(conferirFoto(new File(["x"], "a.gif", { type: "image/gif" }))).toBe(
+      "Escolha uma imagem PNG ou JPG.",
+    );
+    const grande = new File([new Uint8Array(5 * 1024 * 1024 + 1)], "a.png", {
+      type: "image/png",
+    });
+    expect(conferirFoto(grande)).toBe("A foto pode ter até 5 MB.");
+    enviarFotoPropria.mockResolvedValue({} as never);
+    montar();
+    expect(
+      await screen.findByText(/A foto muda na hora, sem passar pelo RH/),
+    ).toBeInTheDocument();
+    const arquivo = new File(["png"], "eu.png", { type: "image/png" });
+    const entrada =
+      document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    fireEvent.change(entrada, { target: { files: [arquivo] } });
+    await vi.waitFor(() =>
+      expect(enviarFotoPropria).toHaveBeenCalledWith(
+        arquivo,
+        "2026-11-01T00:00:00.000Z",
+      ),
+    );
+    expect(await screen.findByText("Foto atualizada.")).toBeInTheDocument();
+  });
+
+  it("Formação acadêmica leva ao formulário de Dados acadêmicos", async () => {
+    const { contexto } = montar();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Adicionar formação" }),
+    );
+    expect(contexto.navegar).toHaveBeenCalledWith("dados");
+    expect(consumirAbaPedida()).toEqual({
+      aba: "academicos",
+      abrirFormacao: true,
+    });
   });
 });

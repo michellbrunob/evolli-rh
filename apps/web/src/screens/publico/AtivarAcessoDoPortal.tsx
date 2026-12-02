@@ -16,6 +16,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
   abrirConvite,
+  avisarQueNaoSou,
   concluirAtivacao,
   confirmarIdentidade,
   ErroDoPortal,
@@ -31,12 +32,12 @@ import {
   IconeInformacao,
   IconeMostrarSenha,
   IconeOcultarSenha,
-  IconeSeguranca,
   IconeTelefone,
   IconeVoltar,
   IconeAvancar,
   IconeVisto,
 } from "../../ui/icones";
+import { RodapePublico } from "./RodapePublico";
 import "./AcessoDoPortal.css";
 
 // ---------------------------------------------------------------- regras
@@ -97,7 +98,9 @@ type Etapa =
   | { tipo: "invalido"; motivo: "invalido" | "expirado" | "usado" | "falha" }
   | { tipo: "identidade" }
   | { tipo: "acesso"; emailLogin: string }
-  | { tipo: "pronto" };
+  | { tipo: "pronto" }
+  /** "Não é <nome>?": o link foi cancelado e o RH avisado. */
+  | { tipo: "contestado" };
 
 function motivoDoErro(e: unknown): "invalido" | "expirado" | "usado" | "falha" {
   if (e instanceof ErroDoPortal) {
@@ -190,7 +193,27 @@ export function AtivarAcessoDoPortal({
           setEtapa({ tipo: "acesso", emailLogin: r.emailLogin });
         }}
         onLinkInvalido={(m) => setEtapa({ tipo: "invalido", motivo: m })}
+        onContestado={() => setEtapa({ tipo: "contestado" })}
       />
+    );
+  } else if (etapa.tipo === "contestado") {
+    conteudo = (
+      <section
+        className="acesso-portal__invalido"
+        aria-labelledby="ativar-contestado"
+        role="status"
+      >
+        <span className="acesso-portal__selo acesso-portal__selo--ok">
+          <IconeVisto tamanho={28} />
+        </span>
+        <h1 id="ativar-contestado" className="acesso-portal__titulo">
+          Avisamos o RH
+        </h1>
+        <p className="acesso-portal__texto">
+          Este link foi cancelado e ninguém mais consegue usá-lo. O RH da
+          empresa vai conferir o cadastro. Você pode fechar esta página.
+        </p>
+      </section>
     );
   } else if (etapa.tipo === "acesso" && token) {
     conteudo = (
@@ -225,21 +248,8 @@ export function AtivarAcessoDoPortal({
         {etapa.tipo === "pronto" ? null : voltar}
       </header>
       <main className="acesso-portal__area">{conteudo}</main>
-      <RodapeSeguro />
+      <RodapePublico />
     </div>
-  );
-}
-
-function RodapeSeguro() {
-  return (
-    <footer className="acesso-portal__rodape">
-      <span>© {new Date().getFullYear()} Evolli</span>
-      <span className="acesso-portal__rodape-seguro">
-        <IconeSeguranca tamanho={16} />
-        Ambiente seguro: seus dados servem só para confirmar o vínculo com a
-        empresa.
-      </span>
-    </footer>
   );
 }
 
@@ -340,6 +350,7 @@ function EtapaIdentidade({
   onCpf,
   onConfirmada,
   onLinkInvalido,
+  onContestado,
 }: {
   readonly token: string;
   readonly convite: { primeiroNome: string; empresa: string };
@@ -352,9 +363,31 @@ function EtapaIdentidade({
   readonly onLinkInvalido: (
     m: "invalido" | "expirado" | "usado" | "falha",
   ) => void;
+  readonly onContestado: () => void;
 }) {
   const id = useId();
   const dicaId = `${id}-dica`;
+  const [confirmarAviso, setConfirmarAviso] = useState(false);
+  const [avisando, setAvisando] = useState(false);
+  const [erroDoAviso, setErroDoAviso] = useState<string | null>(null);
+
+  async function avisarRh() {
+    if (avisando) return;
+    setAvisando(true);
+    setErroDoAviso(null);
+    try {
+      await avisarQueNaoSou(token);
+      onContestado();
+    } catch (x) {
+      if (x instanceof ErroDoPortal && x.codigo?.startsWith("convite_")) {
+        onLinkInvalido(motivoDoErro(x));
+        return;
+      }
+      setErroDoAviso("Não foi possível avisar agora. Tente de novo.");
+    } finally {
+      setAvisando(false);
+    }
+  }
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const campoRef = useRef<HTMLInputElement | null>(null);
@@ -461,9 +494,50 @@ function EtapaIdentidade({
           {enviando ? null : <IconeAvancar tamanho={16} />}
         </Button>
       </form>
-      <p className="acesso-portal__nao-sou">
-        Não é {convite.primeiroNome}? Não continue: avise o RH da sua empresa.
-      </p>
+      <div className="acesso-portal__nao-sou">
+        {confirmarAviso ? (
+          <div role="group" aria-label="Confirmar o aviso ao RH">
+            <p>
+              Vamos cancelar este link e avisar o RH da empresa para conferir o
+              cadastro. Confirma?
+            </p>
+            <div className="acesso-portal__acoes acesso-portal__acoes--centro">
+              <Button
+                type="button"
+                variant="primary"
+                disabled={avisando}
+                onClick={() => void avisarRh()}
+              >
+                {avisando ? "Avisando…" : "Sim, avisar o RH"}
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={avisando}
+                onClick={() => setConfirmarAviso(false)}
+              >
+                Voltar
+              </Button>
+            </div>
+            {erroDoAviso ? (
+              <p className="acesso-portal__erro" role="alert">
+                {erroDoAviso}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <p>
+            Não é {convite.primeiroNome}?{" "}
+            <button
+              type="button"
+              className="acesso-portal__link"
+              onClick={() => setConfirmarAviso(true)}
+            >
+              Avise o RH
+            </button>
+          </p>
+        )}
+      </div>
       <div className="acesso-portal__ajudas">
         <p className="acesso-portal__ajuda">
           <IconeInformacao tamanho={20} />
@@ -679,7 +753,7 @@ function EtapaAcesso({
         noValidate
       >
         <div className="acesso-portal__campo">
-          <label htmlFor={`${id}-email`}>E-mail para avisos</label>
+          <label htmlFor={`${id}-email`}>E-mail pessoal</label>
           <div className="acesso-portal__com-icone">
             <IconeEmail tamanho={18} />
             <input
@@ -697,7 +771,7 @@ function EtapaAcesso({
           </p>
         </div>
         <div className="acesso-portal__campo">
-          <label htmlFor={`${id}-tel`}>Celular</label>
+          <label htmlFor={`${id}-tel`}>Telefone</label>
           <div className="acesso-portal__com-icone">
             <IconeTelefone tamanho={18} />
             <input
@@ -740,7 +814,8 @@ function EtapaAcesso({
               ))}
             </div>
             <span className="acesso-portal__forca-rotulo">
-              Força da senha: {ROTULO_DA_FORCA[forca]}
+              <span className="acesso-portal__so-leitor">Força da senha: </span>
+              {ROTULO_DA_FORCA[forca]}
             </span>
           </div>
         ) : null}

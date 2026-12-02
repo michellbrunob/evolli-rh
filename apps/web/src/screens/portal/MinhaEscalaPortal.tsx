@@ -32,6 +32,7 @@ import {
   useCarga,
 } from "./componentesDoPortal";
 import { somarMes } from "./CalendarioPortal";
+import { PedidosDeTroca } from "./TrocaDeEscala";
 import "./MinhaEscalaPortal.css";
 
 const SEMANAS = 4;
@@ -159,12 +160,17 @@ function Escala() {
       ) : !dados ? (
         <Carregando />
       ) : (
-        <ConteudoDaEscala escala={dados} />
+        <>
+          <PedidosDeTroca
+            podePedir={dados.padrao !== null || dados.dias.length > 0}
+          />
+          <ConteudoDaEscala escala={dados} />
+        </>
       )}
       <p className="portal-faixa">
         <IconeInformacao tamanho={18} />A escala é publicada pelo RH. Para
-        trocar um turno ou pedir uma folga, fale com o RH ou use Férias e
-        ausências.
+        trocar um turno ou pedir uma folga, use "Pedir troca": o pedido vai ao
+        seu gestor e ao RH.
       </p>
     </>
   );

@@ -42,7 +42,88 @@
 }
 
 .portal-menu__marca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
   padding: 0 var(--space-xs) var(--space-lg);
+}
+
+.portal-menu__recolher {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: none;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.portal-menu__recolher:hover {
+  background: var(--estado-hover-superficie);
+  color: var(--color-ink);
+}
+
+.portal-menu__recolher-icone {
+  transition: transform var(--movimento-curto) var(--movimento-curva);
+}
+
+/* T224 — menu recolhido (como o trilho do painel, T206): só ícones, a
+   sigla da empresa e um ponto no lugar do contador. */
+.portal-menu--recolhido {
+  flex-basis: 76px;
+  padding-inline: var(--space-sm);
+}
+
+.portal-menu--recolhido .portal-menu__marca {
+  flex-direction: column;
+  padding-inline: 0;
+}
+
+.portal-menu--recolhido .portal-menu__recolher-icone {
+  transform: scaleX(-1);
+}
+
+.portal-menu--recolhido .portal-menu__empresa {
+  justify-content: center;
+  padding: var(--space-xs);
+  border: 0;
+}
+
+.portal-menu--recolhido .portal-menu__empresa-texto,
+.portal-menu--recolhido .portal-menu__rotulo,
+.portal-menu--recolhido .portal-menu__contador {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.portal-menu--recolhido .portal-menu__item {
+  justify-content: center;
+  padding: 0;
+}
+
+.portal-menu__ponto {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-action);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-menu__recolher-icone {
+    transition: none;
+  }
 }
 
 .portal-menu__empresa {
@@ -165,10 +246,38 @@
 
 .portal-topo__trilha {
   display: flex;
+  align-items: center;
   gap: var(--space-xs);
   color: var(--color-ink-muted);
   font-size: var(--text-ui);
   min-width: 0;
+}
+
+.portal-topo__trilha svg {
+  flex: 0 0 auto;
+  color: var(--color-ink-muted);
+}
+
+.portal-topo__acoes {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.portal-topo__ajuda {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--botao-icone);
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-botao);
+  color: var(--color-ink);
+  font-size: var(--text-ui);
+  text-decoration: none;
+}
+
+.portal-topo__ajuda:hover {
+  background: var(--estado-hover-superficie);
 }
 
 .portal-topo__trilha [aria-current] {

@@ -5583,7 +5583,7 @@ describe("T209 — etapa 1: dados básicos", () => {
       "Selecione",
       "Feminino",
       "Masculino",
-      "Outro",
+      "Não binário",
       "Prefiro não informar",
     ]);
     expect(opcoes("Estado civil")).toEqual([

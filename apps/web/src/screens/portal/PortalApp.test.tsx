@@ -168,6 +168,63 @@ describe("T224 — shell do Portal (computador)", () => {
   });
 });
 
+describe("T224 — paridade do shell (computador)", () => {
+  it("recolher o menu: só ícones com dica, a sigla e um ponto no lugar do contador", async () => {
+    render(<PortalApp onSair={vi.fn()} />);
+    await screen.findByRole("heading", { name: "Tela inicio" });
+    const menu = screen.getByRole("navigation", {
+      name: "Portal do colaborador",
+    });
+    expect(
+      within(menu).getByText("CNPJ 11.222.333/0001-81"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(menu).getByRole("button", { name: "Recolher menu" }),
+    );
+    expect(menu.className).toContain("portal-menu--recolhido");
+    const botao = within(menu).getByRole("button", { name: "Expandir menu" });
+    expect(botao).toHaveAttribute("aria-expanded", "false");
+    expect(
+      within(menu).getByRole("link", { name: "Benefícios" }),
+    ).toHaveAttribute("data-dica", "Benefícios");
+    // O ponto substitui o contador (o nome continua para o leitor de tela).
+    expect(menu.querySelector(".portal-menu__contador")).toBeNull();
+    expect(menu.querySelector(".portal-menu__ponto")).toHaveTextContent(
+      "2 pesquisas para responder",
+    );
+    fireEvent.click(botao);
+    expect(menu.className).not.toContain("portal-menu--recolhido");
+  });
+
+  it("Minha escala só aparece com escala ou padrão", async () => {
+    vi.mocked(obterPerfil).mockResolvedValue({
+      ...PERFIL_DE_TESTE,
+      temEscala: false,
+    });
+    render(<PortalApp onSair={vi.fn()} />);
+    await screen.findByRole("heading", { name: "Tela inicio" });
+    expect(
+      screen.queryByRole("link", { name: "Minha escala" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("trilha com o ícone da tela, Ajuda em outra aba e Sair com porta", async () => {
+    render(<PortalApp onSair={vi.fn()} />);
+    await screen.findByRole("heading", { name: "Tela inicio" });
+    const trilha = screen.getByRole("navigation", { name: "Trilha" });
+    expect(trilha.querySelector("svg")).not.toBeNull();
+    const ajuda = screen.getByRole("link", { name: /Ajuda/ });
+    expect(ajuda).toHaveAttribute("href", "#/ajuda");
+    expect(ajuda).toHaveAttribute("target", "_blank");
+    fireEvent.click(
+      screen.getByRole("button", { name: /Pessoa Sintética Exemplo/ }),
+    );
+    expect(
+      screen.getByRole("menuitem", { name: "Sair" }).querySelector("svg"),
+    ).not.toBeNull();
+  });
+});
+
 describe("T224 — shell do Portal (celular, 375 px)", () => {
   beforeEach(() => {
     act(() => definirLarguraDaJanela(375));
@@ -215,6 +272,18 @@ describe("T224 — shell do Portal (celular, 375 px)", () => {
         within(folha).getByRole("button", { name: new RegExp(nome) }),
       ).toBeInTheDocument();
     }
+    // "Precisa de ajuda?" é uma ação (abre a Central de ajuda).
+    const abrir = vi.spyOn(window, "open").mockReturnValue(null);
+    fireEvent.click(
+      within(folha).getByRole("button", { name: /Precisa de ajuda/ }),
+    );
+    expect(abrir).toHaveBeenCalledWith(
+      expect.stringContaining("#/ajuda"),
+      "_blank",
+      "noopener",
+    );
+    abrir.mockRestore();
+    fireEvent.click(screen.getByRole("button", { name: "Mais" }));
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() =>
       expect(

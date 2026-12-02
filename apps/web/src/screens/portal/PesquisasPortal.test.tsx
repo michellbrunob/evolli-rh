@@ -33,6 +33,7 @@ const DADOS: PesquisasDoPortal = {
       enviadaEm: "2026-11-30T12:00:00.000Z",
       encerraEm: null,
       perguntas: 1,
+      minutosEstimados: 1,
     },
     {
       id: "p2",
@@ -43,6 +44,7 @@ const DADOS: PesquisasDoPortal = {
       enviadaEm: null,
       encerraEm: null,
       perguntas: 12,
+      minutosEstimados: 4,
     },
   ],
   respondidas: [
@@ -81,6 +83,9 @@ describe("T224 — Pesquisas no Portal", () => {
     ).toBeInTheDocument();
     const anonima = screen.getByRole("article", { name: "Clima sintético" });
     expect(within(anonima).getByText("12 perguntas")).toBeInTheDocument();
+    // T224 — tempo estimado no cartão.
+    expect(within(anonima).getByText("Cerca de 4 minutos")).toBeInTheDocument();
+    expect(within(cartao).getByText("Cerca de 1 minuto")).toBeInTheDocument();
     expect(
       within(anonima).getByText("Ninguém consegue ligar a resposta a você."),
     ).toBeInTheDocument();

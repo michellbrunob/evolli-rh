@@ -55,7 +55,12 @@ export type CodigoDoPortal =
 
 export interface CampoRecusado {
   campo: string;
-  motivo: "nao_editavel" | "invalido" | "longo_demais" | "sem_alteracao";
+  motivo:
+    | "nao_editavel"
+    | "obrigatorio"
+    | "invalido"
+    | "longo_demais"
+    | "sem_alteracao";
 }
 
 export type ViolacaoDaPoliticaApi =
@@ -204,7 +209,9 @@ export type TipoVinculoApi =
 export interface PerfilDoPortal {
   nome: string;
   emailLogin: string;
-  empresa: { nome: string; codigo: string };
+  empresa: { nome: string; codigo: string; cnpj: string | null };
+  /** "Minha escala" só no menu de quem tem escala ou padrão. */
+  temEscala: boolean;
   cargo: string | null;
   departamento: string | null;
   tipoVinculo: TipoVinculoApi | null;
@@ -243,6 +250,13 @@ export interface CalendarioDoPortal {
     inicio: string;
     fim: string | null;
     status: string;
+  }[];
+  /** Até 4 itens a partir de hoje, atravessando os meses. */
+  proximos: {
+    dia: string;
+    nome: string;
+    tipo: "feriado" | "aniversario" | "ausencia";
+    voce?: boolean;
   }[];
 }
 
@@ -336,7 +350,31 @@ export interface DependenteDoPortal {
   cpf: string | null;
 }
 
+export interface ContaBancariaDoPortal {
+  id: string;
+  banco: string;
+  tipo: "corrente" | "poupanca" | "salario" | "pagamento";
+  agencia: string;
+  conta: string;
+  pix: string | null;
+  principal: boolean;
+}
+
+export interface FormacaoDoPortal {
+  id: string;
+  tipo: string;
+  instituicao: string;
+  curso: string;
+  cargaHoraria: number | null;
+  inicio: string | null;
+  conclusao: string | null;
+  documentoId: string | null;
+}
+
 export interface DadosDoPortal {
+  nomeCompleto: string;
+  contasBancarias: ContaBancariaDoPortal[];
+  formacoes: FormacaoDoPortal[];
   pessoais: {
     dataNascimento: string | null;
     genero: string | null;
@@ -361,6 +399,7 @@ export interface DadosDoPortal {
   emergencia: { nome: string | null; telefone: string | null };
   contrato: {
     tipo: TipoVinculoApi;
+    cargo: string | null;
     admissao: string;
     matricula: string | null;
     jornadaSemanalHoras: number | null;
@@ -445,11 +484,106 @@ export async function anexarDocumento(dados: {
   return res.json() as Promise<DocumentoDoPortal>;
 }
 
+export interface HoleriteDoPortal {
+  id: string;
+  /** `AAAA-MM`. */
+  competencia: string;
+  formato: string | null;
+  /** Verificado pelo antivírus: dá para ver e baixar. */
+  disponivel: boolean;
+  enviadoEm: string;
+}
+
 export function listarHolerites(): Promise<{
-  itens: { id: string; competencia: string }[];
+  itens: HoleriteDoPortal[];
   fonteDisponivel: boolean;
 }> {
   return pedir("/portal/eu/holerites");
+}
+
+// ---- T224 (paridade): pedidos que o RH aprova e o CEP
+
+export type TipoDePedidoDoPortal =
+  "dependente" | "conta_bancaria" | "formacao" | "troca_escala";
+
+export type SituacaoDoPedidoDoPortal =
+  "aguardando_gestor" | "pendente" | "aprovada" | "recusada" | "cancelada";
+
+export interface PedidoAoRh {
+  id: string;
+  tipo: TipoDePedidoDoPortal;
+  situacao: SituacaoDoPedidoDoPortal;
+  conteudo: Record<string, unknown>;
+  colaborador: { id: string; nome: string };
+  documentoId: string | null;
+  pedidoEm: string;
+  decididoEm: string | null;
+  motivoRecusa: string | null;
+}
+
+/** Dependente, conta bancária, formação ou troca na escala (CSRF). */
+export function fazerPedido(
+  tipo: TipoDePedidoDoPortal,
+  conteudo: Record<string, unknown>,
+  documentoId?: string,
+): Promise<PedidoAoRh> {
+  return pedir("/portal/eu/pedidos", "POST", {
+    tipo,
+    conteudo,
+    ...(documentoId ? { documentoId } : {}),
+  });
+}
+
+export function listarMeusPedidos(): Promise<PedidoAoRh[]> {
+  return pedir("/portal/eu/pedidos");
+}
+
+export function cancelarMeuPedido(id: string): Promise<void> {
+  return pedir(`/portal/eu/pedidos/${q(id)}/cancelar`, "POST");
+}
+
+export interface EnderecoDoCep {
+  cep: string;
+  logradouro: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  estado: string | null;
+  [chave: string]: unknown;
+}
+
+export function consultarCep(cep: string): Promise<EnderecoDoCep> {
+  return pedir(`/portal/eu/cep/${q(cep.replace(/\D/g, ""))}`);
+}
+
+/** "Não é <nome>? Avise o RH": cancela o link e avisa o RH (público). */
+export async function avisarQueNaoSou(token: string): Promise<void> {
+  await pedir("/portal/ativacao/nao-sou", "POST", { token }, { publico: true });
+}
+
+// ---- RH: pedidos do Portal e registros da ficha
+
+export function listarPedidosDoPortal(
+  situacao: "pendente" | "decididas" = "pendente",
+): Promise<{ itens: PedidoAoRh[]; pendentes: number }> {
+  return pedir(`/portal/pedidos?situacao=${situacao}`);
+}
+
+export function aprovarPedidoDoPortal(id: string): Promise<PedidoAoRh> {
+  return pedir(`/portal/pedidos/${q(id)}/aprovar`, "POST");
+}
+
+export function recusarPedidoDoPortal(
+  id: string,
+  motivo: string,
+): Promise<PedidoAoRh> {
+  return pedir(`/portal/pedidos/${q(id)}/recusar`, "POST", { motivo });
+}
+
+export function registrosDoColaborador(colaboradorId: string): Promise<{
+  contas: ContaBancariaDoPortal[];
+  formacoes: FormacaoDoPortal[];
+}> {
+  return pedir(`/portal/registros/${q(colaboradorId)}`);
 }
 
 export interface BeneficiosDoPortal {
@@ -515,7 +649,8 @@ export type TipoDoPortal =
   | "falta_justificada"
   | "home_office"
   | "licenca_maternidade"
-  | "licenca_paternidade";
+  | "licenca_paternidade"
+  | "folga_compensatoria";
 
 export interface PedidoDoPortal {
   tipo: TipoDoPortal;
@@ -564,6 +699,7 @@ export interface PesquisasDoPortal {
     enviadaEm: string | null;
     encerraEm: string | null;
     perguntas: number;
+    minutosEstimados: number;
   }[];
   respondidas: {
     id: string;

@@ -13,6 +13,10 @@
 }
 
 .portal-documentos__baixar {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
@@ -65,4 +69,79 @@
 .portal-documentos__erro {
   margin: 0;
   color: var(--status-danger-ink);
+}
+
+/* T224 — linha: formato, tipo, arquivo, quem enviou e data. */
+.portal-documentos__formato {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+}
+
+.portal-documentos__arquivo {
+  overflow-wrap: anywhere;
+}
+
+.portal-documentos__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-md);
+}
+
+.portal-documentos__quem {
+  display: inline-block;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+}
+
+.portal-documentos__quem--rh {
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.portal-documentos__opcional {
+  color: var(--color-ink-muted);
+  font-weight: var(--weight-regular);
+}
+
+.portal-documentos__soltar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: 112px;
+  padding: var(--space-md);
+  border: 2px dashed var(--divisor-cor-forte);
+  border-radius: var(--radius-md);
+  color: var(--color-ink-muted);
+  text-align: center;
+  cursor: pointer;
+}
+
+.portal-documentos__soltar:hover,
+.portal-documentos__soltar--sobre {
+  border-color: var(--color-action);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.portal-documentos__entrada {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

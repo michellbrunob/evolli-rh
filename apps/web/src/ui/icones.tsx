@@ -14,6 +14,7 @@
  */
 import {
   Add,
+  LogoutCurve,
   ArchiveBox,
   ArrowDown2,
   ArrowLeft2,
@@ -295,6 +296,8 @@ export const IconeMostrarSenha = decorativo(Eye, "Linear");
 export const IconeOcultarSenha = decorativo(EyeSlash, "Linear");
 export const IconeEntrar = decorativo(ArrowRight, "Linear");
 export const IconeCadeado = decorativo(Lock, "Linear");
+/** T224 — "Sair" (porta). */
+export const IconeSair = decorativo(LogoutCurve, "Linear");
 /** T216 — os indicadores dos resultados de uma pesquisa. */
 export const IconeMediaGeral = decorativo(Chart2, "Bulk");
 export const IconeRecomendacao = decorativo(ShieldTick, "Bulk");

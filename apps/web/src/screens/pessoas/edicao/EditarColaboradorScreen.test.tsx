@@ -46,6 +46,14 @@ import {
   registrarContatosDoColaborador,
 } from "../../../api/contatosColaboradorClient";
 
+// T224 — contas e formações aprovadas pelo Portal.
+vi.mock("../../../api/portalClient", async () => ({
+  ...(await vi.importActual<typeof import("../../../api/portalClient")>(
+    "../../../api/portalClient",
+  )),
+  registrosDoColaborador: vi.fn(async () => ({ contas: [], formacoes: [] })),
+}));
+
 vi.mock("../../../api/colaboradoresClient", async () => {
   const actual = await vi.importActual<
     typeof import("../../../api/colaboradoresClient")
@@ -1150,5 +1158,34 @@ describe("T215 — Editar colaborador: CPF já cadastrado, ao digitar", () => {
     );
     await waitFor(() => expect(campo("CPF")).toHaveFocus());
     expect(registrarDadosPessoaisDoColaborador).not.toHaveBeenCalled();
+  });
+});
+
+describe("T224 — Dados bancários e Formação: o que veio do Portal", () => {
+  it("lista as contas aprovadas e diz como entram", async () => {
+    const { registrosDoColaborador } =
+      await import("../../../api/portalClient");
+    vi.mocked(registrosDoColaborador).mockResolvedValueOnce({
+      contas: [
+        {
+          id: "c1",
+          banco: "Banco Sintético",
+          tipo: "corrente",
+          agencia: "0001",
+          conta: "12345-6",
+          pix: null,
+          principal: true,
+        },
+      ],
+      formacoes: [],
+    });
+    montar("dados-bancarios");
+    expect(await screen.findByText("Banco Sintético")).toBeInTheDocument();
+    expect(
+      screen.getByText("Conta corrente · Agência 0001 · Conta 12345-6"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/aprova em Portal do colaborador/),
+    ).toBeInTheDocument();
   });
 });

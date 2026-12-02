@@ -7,7 +7,8 @@ import { ProvedorDoPortal, type ContextoDoPortal } from "./contextoDoPortal";
 export const PERFIL_DE_TESTE: PerfilDoPortal = {
   nome: "Pessoa Sintética Exemplo",
   emailLogin: "pessoa@example.test",
-  empresa: { nome: "Empresa Exemplo", codigo: "EXE" },
+  empresa: { nome: "Empresa Exemplo", codigo: "EXE", cnpj: "11222333000181" },
+  temEscala: true,
   cargo: "Analista",
   departamento: "Operações",
   tipoVinculo: "clt",

@@ -857,9 +857,9 @@ describe("T220 — conferência dos campos novos", () => {
     ],
     [
       "gênero fora da lista",
-      { genero: "não binário" },
+      { genero: "agênero" },
       "Gênero",
-      "não é uma das opções aceitas (Feminino, Masculino, Outro, Prefiro não informar)",
+      "não é uma das opções aceitas (Feminino, Masculino, Não binário, Prefiro não informar)",
     ],
     [
       "estado civil fora da lista",

@@ -177,7 +177,7 @@ export const OPCOES_ESCALA = [
 export const OPCOES_GENERO = [
   { codigo: "feminino", rotulo: "Feminino" },
   { codigo: "masculino", rotulo: "Masculino" },
-  { codigo: "outro", rotulo: "Outro" },
+  { codigo: "outro", rotulo: "Não binário" },
   { codigo: "prefiro_nao_informar", rotulo: "Prefiro não informar" },
 ] as const;
 
