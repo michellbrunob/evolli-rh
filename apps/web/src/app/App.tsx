@@ -230,6 +230,7 @@ import {
   listagemDaRota,
   rotaDaFicha,
   rotaDaListagem,
+  paginaDoPortalRh,
   rotaDoDestino,
   anoCorrente,
   anoDoDashboardValido,
@@ -307,8 +308,20 @@ function rotaDoExibido(
   if (destinoId === "dashboard") return rotaDoDashboard(ano, abaDoDashboard);
   if (destinoId === "pessoas" && ficha !== null) return rotaDaFicha(ficha);
   if (destinoId === "pessoas") return rotaDaListagem(listagem);
+  // T224 — o Portal do RH tem duas páginas: a do endereço fica. A última
+  // página vista é lembrada: a remontagem do shell (StrictMode, em
+  // desenvolvimento) limpa a URL antes de reescrevê-la.
+  if (destinoId === "portal-colaborador") {
+    const atual = window.location.hash.replace(/\/$/, "");
+    if (paginaDoPortalRh(atual) !== null) paginaDoPortalRhVista = atual;
+    return paginaDoPortalRhVista ?? rotaDoDestino(destinoId);
+  }
+  paginaDoPortalRhVista = null;
   return rotaDoDestino(destinoId);
 }
+
+/** T224 — a página do Portal do RH na tela (inicial ou "Convidar o time"). */
+let paginaDoPortalRhVista: string | null = null;
 
 /**
  * T200 — dentro de Colaboradores, o que sai da tela quando a ficha e a

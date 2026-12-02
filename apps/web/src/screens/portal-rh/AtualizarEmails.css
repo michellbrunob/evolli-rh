@@ -1,0 +1,90 @@
+/* T224 — D-20: "Atualizar e-mails" do Portal (só tokens). */
+.atualizar-emails__passos {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.atualizar-emails__passo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+}
+
+.atualizar-emails__numero {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  border-radius: var(--radius-pill);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-weight: var(--weight-strong);
+}
+
+.atualizar-emails__texto {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.atualizar-emails__titulo {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+}
+
+.atualizar-emails__ajuda {
+  margin: var(--space-xxs) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.atualizar-emails__estado:empty {
+  display: none;
+}
+
+.atualizar-emails__estado {
+  margin-top: var(--space-md);
+  color: var(--color-ink-muted);
+}
+
+.atualizar-emails__previa {
+  margin-top: var(--space-md);
+  padding: var(--space-md);
+  border-radius: var(--radius-lg);
+  background: var(--surface-neutral);
+}
+
+.atualizar-emails__resumo {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+}
+
+.atualizar-emails__erros {
+  margin: var(--space-xs) 0 0;
+  padding-left: var(--space-lg);
+  color: var(--color-ink);
+  font-size: var(--text-body);
+}
+
+.atualizar-emails__erro {
+  margin: var(--space-md) 0 0;
+  color: var(--status-danger-ink);
+}
+
+@media (max-width: 767px) {
+  .atualizar-emails__passo .evolli-button {
+    width: 100%;
+    justify-content: center;
+  }
+}

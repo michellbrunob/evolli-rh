@@ -33,6 +33,10 @@ import {
   TELEFONE_NORMALIZADO,
 } from "../pessoas/contatos/normalizacao-contatos.util";
 import { assuntoDoConvite, montarEmailDoConvite } from "./email-do-convite";
+import {
+  proximosAniversariantes,
+  type Aniversariante,
+} from "./aniversariantes";
 import { ligacaoVigente } from "./portal.guard";
 import { RecusaDoPortalException } from "./recusa-do-portal";
 import {
@@ -74,18 +78,34 @@ export interface PessoaDaFicha extends PessoaDoConvite {
 export interface ResumoDosConvites {
   resumo: {
     ativos: number;
+    /**
+     * "Com e-mail" do indicador: quem pode receber o convite AGORA (com
+     * e-mail, sem conta e sem convite valendo). Os já convidados vão na nota
+     * ("Mais N já convidados").
+     */
     comEmail: number;
+    /** Todos com e-mail no cadastro (cobertura), inclusive quem já entrou. */
+    comEmailNoCadastro: number;
     semEmail: number;
     noPortal: number;
     /** Com e-mail e sem convite valendo: o "Convidar N" (R-05). */
     prontos: number;
+    /** Com convite enviado e valendo (entram no lote da gaveta: reenvio). */
     convidados: number;
   };
   pessoas: PessoaDoConvite[];
 }
 
 export type ResultadoDoConvite =
-  "enviado" | "sem_email" | "no_portal" | "outra_conta" | "indisponivel";
+  | "enviado"
+  | "sem_email"
+  | "no_portal"
+  | "outra_conta"
+  | "indisponivel"
+  /** Convite enviado há menos de 5 minutos: o reenvio espera (cota). */
+  | "recente"
+  /** A fila de e-mail recusou (cota de 24 h ou lista permitida). */
+  | "nao_enfileirado";
 
 const ORIGEM_DO_EMAIL = "portal_convite";
 /** Limite do "Primeiro acesso" só por IP (a chave é fixa; o IP separa). */
@@ -268,7 +288,8 @@ export class PortalConvitesService {
     return {
       resumo: {
         ativos: pessoas.length,
-        comEmail: pessoas.filter((p) => p.email !== null).length,
+        comEmail: conta(["nao_convidado", "expirado"]),
+        comEmailNoCadastro: pessoas.filter((p) => p.email !== null).length,
         semEmail: pessoas.filter((p) => p.email === null).length,
         noPortal: conta(["no_portal"]),
         prontos: conta(["nao_convidado", "expirado"]),
@@ -440,6 +461,16 @@ export class PortalConvitesService {
         });
         continue;
       }
+      // Reenvio (convite valendo): só depois do intervalo mínimo, para não
+      // gastar a cota de e-mails com cliques repetidos.
+      if (
+        p.situacao === "convidado" &&
+        p.convidadoEm !== null &&
+        !podeGerarLinkNovo({ criadoEm: new Date(p.convidadoEm) }, new Date())
+      ) {
+        resultados.push({ colaboradorId: id, resultado: "recente" });
+        continue;
+      }
       const convite = await this.prisma.$transaction(async (tx) => {
         const c = await this.criarConvite(tx, {
           empresaId,
@@ -468,7 +499,7 @@ export class PortalConvitesService {
           where: { id: convite.id },
           data: { revogadoEm: new Date() },
         });
-        resultados.push({ colaboradorId: id, resultado: "sem_email" });
+        resultados.push({ colaboradorId: id, resultado: "nao_enfileirado" });
         continue;
       }
       resultados.push({ colaboradorId: id, resultado: "enviado" });
@@ -516,7 +547,13 @@ export class PortalConvitesService {
   async previa(
     colaboradorId: string | undefined,
     ctx: ContextoDoRh,
-  ): Promise<{ assunto: string; para: string | null; html: string }> {
+  ): Promise<{
+    assunto: string;
+    /** O remetente configurado (T221), para o "De:" da prévia. */
+    de: string | null;
+    para: string | null;
+    html: string;
+  }> {
     const empresaId = this.empresaDoRh(ctx);
     const empresa = await this.prisma.empresa.findUniqueOrThrow({
       where: { id: empresaId },
@@ -539,10 +576,53 @@ export class PortalConvitesService {
       empresa: empresa.nome,
       token: "exemplo",
     });
+    const smtp = cfg.smtp;
     return {
       assunto: assuntoDoConvite(pn, empresa.nome),
+      de: smtp
+        ? smtp.remetenteNome
+          ? `${smtp.remetenteNome} <${smtp.remetenteEndereco}>`
+          : smtp.remetenteEndereco
+        : null,
       para,
       html: comEnderecoDoSistema(email.html, cfg.urlDoSistema ?? "", "html"),
+    };
+  }
+
+  /**
+   * D-06 — os próximos aniversariantes ativos da empresa do RH (cartão do
+   * Portal). Só id, nome e dia/mês: o ano de nascimento nunca sai.
+   */
+  async aniversariantes(
+    ctx: ContextoDoRh,
+    limite = 5,
+  ): Promise<{ aniversariantes: Aniversariante[] }> {
+    const empresaId = this.empresaDoRh(ctx);
+    const perfis = await this.prisma.perfilPessoalColaborador.findMany({
+      where: {
+        empresaId,
+        dataNascimento: { not: null },
+        colaborador: {
+          ...semDesativacaoVigente(empresaId),
+          vinculos: { some: { empresaId, situacao: "ativo" } },
+        },
+      },
+      select: {
+        colaboradorId: true,
+        dataNascimento: true,
+        colaborador: { select: { nome: true } },
+      },
+    });
+    return {
+      aniversariantes: proximosAniversariantes(
+        perfis.map((p) => ({
+          colaboradorId: p.colaboradorId,
+          nome: p.colaborador.nome,
+          mesDia: p.dataNascimento!.toISOString().slice(5, 10),
+        })),
+        hojeEmSaoPaulo(),
+        limite,
+      ),
     };
   }
 

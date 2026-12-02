@@ -1,11 +1,11 @@
 /**
- * T224 — prévia do e-mail do convite (R-31): o HTML num `iframe` isolado
- * (`sandbox` vazio: sem script, sem formulário, sem navegação), com o
- * assunto e o destinatário. O link da prévia é de exemplo e não ativa nada.
+ * T224 — prévia do e-mail do convite (R-31, D-25): o título da janela é o
+ * assunto do e-mail e o subtítulo, "De: … · Para: …"; só o X fecha. O HTML
+ * vai num `iframe` isolado (`sandbox` vazio: sem script, sem formulário, sem
+ * navegação). O link da prévia é de exemplo e não ativa nada.
  */
 import { useEffect, useState } from "react";
 import { previaDoConvite } from "../../api/portalClient";
-import { Button } from "../../components";
 import { Dialog } from "../../ui";
 
 export function PreviaDoConviteJanela({
@@ -19,6 +19,7 @@ export function PreviaDoConviteJanela({
 }) {
   const [previa, setPrevia] = useState<{
     assunto: string;
+    de?: string | null;
     para: string | null;
     html: string;
   } | null>(null);
@@ -37,41 +38,34 @@ export function PreviaDoConviteJanela({
     };
   }, [aberto, colaboradorId]);
 
+  const subtitulo = previa
+    ? [
+        previa.de ? `De: ${previa.de}` : null,
+        `Para: ${previa.para ?? "o e-mail de cada pessoa"}`,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : undefined;
+
   return (
     <Dialog
       aberto={aberto}
-      titulo="Prévia do e-mail do convite"
+      titulo={previa?.assunto ?? "Prévia do e-mail do convite"}
+      {...(subtitulo ? { subtitulo } : {})}
       onFechar={onFechar}
       className="portal-rh-previa"
-      rodape={
-        <Button type="button" variant="secondary" onClick={onFechar}>
-          Fechar
-        </Button>
-      }
     >
       {falhou ? (
         <p role="alert">Não foi possível montar a prévia agora.</p>
       ) : !previa ? (
         <p role="status">Montando a prévia…</p>
       ) : (
-        <>
-          <dl className="portal-rh-previa__cabecalho">
-            <div>
-              <dt>Para</dt>
-              <dd>{previa.para ?? "o e-mail de cada pessoa"}</dd>
-            </div>
-            <div>
-              <dt>Assunto</dt>
-              <dd>{previa.assunto}</dd>
-            </div>
-          </dl>
-          <iframe
-            className="portal-rh-previa__email"
-            title="E-mail do convite"
-            sandbox=""
-            srcDoc={previa.html}
-          />
-        </>
+        <iframe
+          className="portal-rh-previa__email"
+          title="E-mail do convite"
+          sandbox=""
+          srcDoc={previa.html}
+        />
       )}
     </Dialog>
   );

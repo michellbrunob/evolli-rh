@@ -5,7 +5,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   AlteracaoDeDados,
   PessoaDoConvite,
@@ -25,8 +25,16 @@ const api = vi.hoisted(() => ({
   recusarPedidoDoPortal: vi.fn(),
 }));
 vi.mock("../../api/portalClient", () => api);
+const usuarios = vi.hoisted(() => ({ obterUsuarioAtual: vi.fn() }));
+vi.mock("../../api/usersClient", () => usuarios);
+// Os cartões que vêm de outras partes da tela têm testes próprios.
+vi.mock("./AniversariantesDoPortal", () => ({
+  AniversariantesDoPortal: () => null,
+}));
+vi.mock("./AtualizarEmails", () => ({ AtualizarEmails: () => null }));
 
 import { PortalRhScreen, prazoDoConvite } from "./PortalRhScreen";
+import { CHAVE_PRIMEIROS_PASSOS } from "./InicioDoPortalRh";
 
 const pessoa = (
   id: string,
@@ -45,24 +53,31 @@ const pessoa = (
   ...extra,
 });
 
+// 6 ativos: 2 podem receber agora (a, b), 1 já convidada (c), 1 sem e-mail,
+// 1 no Portal e 1 que acessa por outra conta (fora da gaveta).
 const RESUMO: ResumoDosConvites = {
   resumo: {
-    ativos: 5,
-    comEmail: 4,
+    ativos: 6,
+    comEmail: 2,
+    comEmailNoCadastro: 5,
     semEmail: 1,
     noPortal: 1,
     prontos: 2,
     convidados: 1,
   },
   pessoas: [
-    pessoa("a", "Ana Sintética", "nao_convidado"),
     pessoa("b", "Bruno Sintético", "expirado"),
+    pessoa("a", "Ana Sintética", "nao_convidado"),
     pessoa("c", "Carla Sintética", "convidado", {
       convidadoEm: "2026-12-01T12:00:00.000Z",
       expiraEm: "2026-12-08T12:00:00.000Z",
     }),
-    pessoa("d", "Davi Sintético", "sem_email"),
+    pessoa("d", "Davi Sintético", "sem_email", {
+      cargo: null,
+      departamento: null,
+    }),
     pessoa("e", "Eva Sintética", "no_portal"),
+    pessoa("f", "Fábio Sintético", "outra_conta"),
   ],
 };
 
@@ -81,10 +96,14 @@ const ALTERACAO: AlteracaoDeDados = {
 
 beforeEach(() => {
   for (const f of Object.values(api)) f.mockReset();
+  usuarios.obterUsuarioAtual.mockReset();
+  usuarios.obterUsuarioAtual.mockResolvedValue({
+    nomeExibicao: "Rita Sintética",
+  });
   api.obterConvites.mockResolvedValue(RESUMO);
   api.enviarConvites.mockResolvedValue({ enviados: 2, resultados: [] });
-  api.revogarConvite.mockResolvedValue({ revogados: 1 });
   api.listarAlteracoes.mockResolvedValue({ itens: [ALTERACAO], pendentes: 1 });
+  api.listarPedidosDoPortal.mockResolvedValue({ itens: [], pendentes: 3 });
   api.aprovarAlteracao.mockResolvedValue({
     ...ALTERACAO,
     situacao: "aprovada",
@@ -93,47 +112,74 @@ beforeEach(() => {
     ...ALTERACAO,
     situacao: "recusada",
   });
+  window.history.replaceState(null, "", "/#/portal-do-colaborador");
+  try {
+    window.localStorage.removeItem(CHAVE_PRIMEIROS_PASSOS);
+  } catch {
+    // sem armazenamento
+  }
 });
 
-describe("T224 — Portal do colaborador (RH)", () => {
-  it("indicadores, cobertura e quem ainda não está no Portal, com filtros", async () => {
+afterEach(() => {
+  window.history.replaceState(null, "", "/");
+});
+
+describe("T224 — Portal do colaborador (RH): página inicial", () => {
+  it("data, saudação, primeiros passos e o cartão Convites do Portal", async () => {
     const titulo = vi.fn();
     render(<PortalRhScreen onTituloIdChange={titulo} />);
     expect(
-      screen.getByRole("heading", { level: 1, name: "Portal do colaborador" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Olá, Rita! Este é o Portal do colaborador.",
+      }),
     ).toBeInTheDocument();
     expect(titulo).toHaveBeenCalledWith("portal-rh-titulo");
-    const numeros = await screen.findByRole("list", {
-      name: "Números do Portal",
-    });
-    expect(numeros).toHaveTextContent("Colaboradores ativos5");
-    expect(numeros).toHaveTextContent("No Portal1");
-    expect(screen.getByText("80% do time já tem e-mail")).toBeInTheDocument();
-    // Quem já está no Portal não aparece na lista.
-    expect(screen.queryByText("Eva Sintética")).toBeNull();
-    expect(screen.getByRole("button", { name: "Todos · 4" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Convidados · 2" }));
-    expect(screen.getByText("Bruno Sintético")).toBeInTheDocument();
-    expect(screen.getByText("Carla Sintética")).toBeInTheDocument();
-    expect(screen.queryByText("Ana Sintética")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Sem e-mail · 1" }));
-    expect(screen.getByText("Sem e-mail no cadastro")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "1 pessoa sem e-mail fica fora do envio. Cadastre o e-mail na ficha para convidar depois.",
+        /^(Segunda|Terça|Quarta|Quinta|Sexta)-feira, |^(Sábado|Domingo), /,
       ),
     ).toBeInTheDocument();
+    const passos = screen.getByRole("region", {
+      name: /O Portal já está pronto/,
+    });
+    const numeros = within(passos).getByRole("list", {
+      name: "Situação do time",
+    });
+    expect(numeros).toHaveTextContent("2 com e-mailrecebem o convite agora");
+    expect(numeros).toHaveTextContent("1 sem e-mailcomplete o cadastro");
+    expect(numeros).toHaveTextContent("1 no Portalpessoa já entrou");
+    expect(
+      within(passos).getByRole("button", { name: "Convidar 2 colaboradores" }),
+    ).toBeEnabled();
+    // Lateral: com e-mail e sem conta, inclusive quem já tem convite.
+    const lateral = screen.getByRole("region", { name: "Convites do Portal" });
+    const nomes = within(lateral)
+      .getAllByRole("listitem")
+      .map((li) => li.textContent);
+    expect(nomes).toEqual([
+      "ASAna SintéticaAnalista · Operações",
+      "BSBruno SintéticoAnalista · Operações",
+      "CSCarla SintéticaAnalista · Operações",
+    ]);
+    expect(lateral).toHaveTextContent("válido por 7 dias");
+    expect(
+      within(lateral).getByRole("button", { name: "Convidar 3 pessoas" }),
+    ).toBeEnabled();
   });
 
-  it("Convidar N pessoas: os prontos, com confirmação (plural)", async () => {
-    render(<PortalRhScreen />);
-    const botao = await screen.findByRole("button", {
-      name: "Convidar 2 pessoas",
+  it("Convidar N colaboradores: só os prontos, com confirmação e o resultado", async () => {
+    api.enviarConvites.mockResolvedValue({
+      enviados: 1,
+      resultados: [
+        { colaboradorId: "a", resultado: "enviado" },
+        { colaboradorId: "b", resultado: "nao_enfileirado" },
+      ],
     });
-    fireEvent.click(botao);
+    render(<PortalRhScreen />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Convidar 2 colaboradores" }),
+    );
     const janela = await screen.findByRole("dialog", {
       name: "Enviar 2 convites?",
     });
@@ -143,116 +189,196 @@ describe("T224 — Portal do colaborador (RH)", () => {
     await waitFor(() =>
       expect(api.enviarConvites).toHaveBeenCalledWith(["a", "b"]),
     );
-    expect(await screen.findByText("2 convites enviados.")).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "1 convite enviado. 1 convite ficou para depois",
+    );
   });
 
-  it("seleção: uma pessoa; sem e-mail fica sem caixa (só o aviso)", async () => {
+  it("Lembrar depois esconde os primeiros passos (e dá para mostrar de novo)", async () => {
     render(<PortalRhScreen />);
     fireEvent.click(
-      await screen.findByRole("checkbox", {
-        name: "Selecionar Carla Sintética",
-      }),
+      await screen.findByRole("button", { name: "Lembrar depois" }),
     );
     expect(
-      screen.queryByRole("checkbox", { name: "Selecionar Davi Sintético" }),
+      screen.queryByRole("region", { name: /O Portal já está pronto/ }),
     ).toBeNull();
-    const davi = screen.getByText("Davi Sintético").closest("li")!;
-    expect(davi).toHaveTextContent("Sem e-mail");
-    fireEvent.click(screen.getByRole("button", { name: "Convidar 1 pessoa" }));
-    const janela = await screen.findByRole("dialog", {
-      name: "Enviar 1 convite?",
-    });
+    expect(window.localStorage.getItem(CHAVE_PRIMEIROS_PASSOS)).toBe("oculto");
     fireEvent.click(
-      within(janela).getByRole("button", { name: "Enviar 1 convite" }),
+      screen.getByRole("button", { name: "Mostrar os primeiros passos" }),
     );
-    await waitFor(() => expect(api.enviarConvites).toHaveBeenCalledWith(["c"]));
+    expect(
+      screen.getByRole("region", { name: /O Portal já está pronto/ }),
+    ).toBeInTheDocument();
   });
 
-  it("cada linha abre a ficha da pessoa", async () => {
+  it("aprovações com contador nas abas", async () => {
     render(<PortalRhScreen />);
-    const link = await screen.findByRole("link", { name: "Ana Sintética" });
-    expect(link).toHaveAttribute("href", "#/pessoas/colaboradores/a/dados");
-    // Clicar na linha (fora dos controles) também abre a ficha.
-    window.history.replaceState(null, "", "/#/portal");
-    fireEvent.click(link.closest("li")!.querySelector(".portal-rh__avatar")!);
-    expect(window.location.hash).toBe("#/pessoas/colaboradores/a/dados");
-    window.history.replaceState(null, "", "/");
-  });
-
-  it("convidados: data do envio e o prazo, com plural", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date("2026-12-02T15:00:00.000Z"));
-    try {
-      render(<PortalRhScreen />);
-      const carla = (await screen.findByText("Carla Sintética")).closest("li")!;
-      expect(carla).toHaveTextContent(
-        "Convite enviado em 01/12 · expira em 6 dias",
-      );
-      expect(
-        prazoDoConvite(
-          "2026-12-03T12:00:00.000Z",
-          new Date("2026-12-02T15:00:00.000Z"),
-        ),
-      ).toBe("expira em 1 dia");
-      expect(
-        prazoDoConvite(
-          "2026-12-02T20:00:00.000Z",
-          new Date("2026-12-02T15:00:00.000Z"),
-        ),
-      ).toBe("expira hoje");
-      expect(
-        prazoDoConvite(
-          "2026-12-01T12:00:00.000Z",
-          new Date("2026-12-02T15:00:00.000Z"),
-        ),
-      ).toBe("vencido");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("busca por nome e paginação de 20", async () => {
-    const muitas = Array.from({ length: 25 }, (_, i) =>
-      pessoa(
-        `p${i}`,
-        `Pessoa ${String(i + 1).padStart(2, "0")}`,
-        "nao_convidado",
+    const alteracoes = await screen.findByRole("tab", {
+      name: /Alterações de dados/,
+    });
+    await waitFor(() =>
+      expect(within(alteracoes).getByLabelText("1 pendente")).toHaveTextContent(
+        "1",
       ),
     );
-    api.obterConvites.mockResolvedValue({ ...RESUMO, pessoas: muitas });
+    expect(
+      within(
+        screen.getByRole("tab", { name: /Pedidos do Portal/ }),
+      ).getByLabelText("3 pendentes"),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("T224 — gaveta Quem ainda não está no Portal", () => {
+  it("linhas limpas, estado em texto, filtros e o lote que reenvia", async () => {
+    api.enviarConvites.mockResolvedValue({
+      enviados: 2,
+      resultados: [
+        { colaboradorId: "a", resultado: "enviado" },
+        { colaboradorId: "b", resultado: "enviado" },
+        { colaboradorId: "c", resultado: "recente" },
+      ],
+    });
     render(<PortalRhScreen />);
-    expect(await screen.findByText("Pessoa 01")).toBeInTheDocument();
-    expect(screen.queryByText("Pessoa 21")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Próxima" }));
-    expect(screen.getByText("Pessoa 21")).toBeInTheDocument();
-    expect(screen.queryByText("Pessoa 01")).toBeNull();
-    fireEvent.change(
-      screen.getByRole("searchbox", { name: "Buscar por nome" }),
-      {
-        target: { value: "pessoa 03" },
-      },
+    fireEvent.click(await screen.findByRole("button", { name: "Ver todos" }));
+    const gaveta = await screen.findByRole("dialog", {
+      name: "Quem ainda não está no Portal",
+    });
+    expect(gaveta).toHaveTextContent("4 pessoas ainda não criaram a conta");
+    // Sem caixa, sem busca, sem paginação, sem botões por linha.
+    expect(within(gaveta).queryByRole("checkbox")).toBeNull();
+    expect(within(gaveta).queryByRole("searchbox")).toBeNull();
+    const linhas = within(gaveta).getAllByRole("link");
+    expect(linhas.map((l) => l.textContent)).toEqual([
+      "ASAna SintéticaAnalista · OperaçõesAinda não convidado",
+      "BSBruno SintéticoAnalista · OperaçõesAinda não convidado",
+      "CSCarla SintéticaAnalista · OperaçõesConvite enviado em 01/12",
+      "DSDavi SintéticoNão informadoSem e-mail no cadastro",
+    ]);
+    expect(linhas[0]).toHaveAttribute(
+      "href",
+      "#/pessoas/colaboradores/a/dados",
     );
-    expect(screen.getByText("Pessoa 03")).toBeInTheDocument();
-    expect(screen.queryByText("Pessoa 21")).toBeNull();
-    fireEvent.change(
-      screen.getByRole("searchbox", { name: "Buscar por nome" }),
-      {
-        target: { value: "ninguém" },
-      },
+    for (const [nome, n] of [
+      ["Todos", 4],
+      ["Não convidados", 2],
+      ["Convite enviado", 1],
+      ["Sem e-mail", 1],
+    ] as const) {
+      expect(
+        within(gaveta).getByRole("button", { name: `${nome} · ${n}` }),
+      ).toBeInTheDocument();
+    }
+    fireEvent.click(
+      within(gaveta).getByRole("button", { name: "Convite enviado · 1" }),
     );
-    expect(screen.getByText("Ninguém com esse nome.")).toBeInTheDocument();
+    expect(within(gaveta).getAllByRole("link")).toHaveLength(1);
+    expect(gaveta).toHaveTextContent(
+      "A pessoa sem e-mail fica de fora do envio.",
+    );
+    // O mesmo N em qualquer filtro: todos com e-mail e sem conta.
+    fireEvent.click(
+      within(gaveta).getByRole("button", { name: "Convidar 3 pessoas" }),
+    );
+    const janela = await screen.findByRole("dialog", {
+      name: "Enviar 3 convites?",
+    });
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Enviar 3 convites" }),
+    );
+    await waitFor(() =>
+      expect(api.enviarConvites).toHaveBeenCalledWith(["a", "b", "c"]),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "2 convites enviados. 1 pessoa recebeu o convite há menos de 5 minutos e fica para depois.",
+    );
+  });
+});
+
+describe("T224 — Convidar o time para o Portal", () => {
+  it("Como funciona abre a página; números, cobertura, passos e regras", async () => {
+    render(<PortalRhScreen />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Como funciona" }),
+    );
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Convidar o time para o Portal",
+      }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/portal-do-colaborador/convidar");
+    expect(
+      screen.getByRole("navigation", { name: "Trilha" }),
+    ).toHaveTextContent("Portal/Convidar o time");
+    const numeros = screen.getByRole("list", { name: "Números do Portal" });
+    expect(numeros).toHaveTextContent(
+      "Colaboradores ativos6Base para o convite",
+    );
+    expect(numeros).toHaveTextContent("Com e-mail2Mais 1 já convidado");
+    expect(numeros).toHaveTextContent("Sem e-mail1Precisam de cadastro antes");
+    expect(numeros).toHaveTextContent("No Portal1Já criou a conta");
+    expect(
+      screen.getByRole("heading", {
+        name: "83% do time já tem e-mail cadastrado",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("5 com e-mail")).toBeInTheDocument();
+    for (let i = 1; i <= 4; i += 1) {
+      expect(screen.getByText(`Passo ${i}`)).toBeInTheDocument();
+    }
+    for (const regra of [
+      "O link vale 7 dias",
+      "E-mail é obrigatório",
+      "Dá para reenviar",
+    ]) {
+      expect(screen.getByText(regra)).toBeInTheDocument();
+    }
+    expect(
+      screen.getByRole("heading", {
+        name: "Tudo pronto para convidar 2 pessoas",
+      }),
+    ).toBeInTheDocument();
+    // Sem lista de pessoas nesta página.
+    expect(screen.queryByText("Ana Sintética")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Agora não" }));
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: /Este é o Portal do colaborador/,
+      }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/portal-do-colaborador");
   });
 
-  it("revogar o convite aberto", async () => {
+  it("o endereço abre direto a página e voltar do navegador troca de página", async () => {
+    window.history.replaceState(null, "", "/#/portal-do-colaborador/convidar");
     render(<PortalRhScreen />);
-    const linha = (await screen.findByText("Carla Sintética")).closest("li")!;
-    fireEvent.click(
-      within(linha as HTMLElement).getByRole("button", { name: "Revogar" }),
-    );
-    await waitFor(() => expect(api.revogarConvite).toHaveBeenCalledWith("c"));
     expect(
-      await screen.findByText("O convite de Carla Sintética foi cancelado."),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Convidar o time para o Portal",
+      }),
     ).toBeInTheDocument();
+    window.history.replaceState(null, "", "/#/portal-do-colaborador");
+    fireEvent(window, new PopStateEvent("popstate"));
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: /Este é o Portal do colaborador/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("prazo do convite, com plural", () => {
+    const agora = new Date("2026-12-02T12:00:00.000Z");
+    expect(prazoDoConvite("2026-12-08T12:00:00.000Z", agora)).toBe(
+      "expira em 6 dias",
+    );
+    expect(prazoDoConvite("2026-12-03T12:00:00.000Z", agora)).toBe(
+      "expira em 1 dia",
+    );
+    expect(prazoDoConvite("2026-12-01T12:00:00.000Z", agora)).toBe("vencido");
   });
 
   it("prévia do e-mail num iframe isolado", async () => {
@@ -261,21 +387,25 @@ describe("T224 — Portal do colaborador (RH)", () => {
       para: null,
       html: "<p>oi</p>",
     });
+    window.history.replaceState(null, "", "/#/portal-do-colaborador/convidar");
     render(<PortalRhScreen />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Ver prévia do e-mail" }),
+      (
+        await screen.findAllByRole("button", { name: "Ver prévia do e-mail" })
+      )[0]!,
     );
-    const janela = await screen.findByRole("dialog", {
-      name: "Prévia do e-mail do convite",
-    });
+    const janela = await screen.findByRole("dialog");
     const quadro = await within(janela).findByTitle("E-mail do convite");
     expect(quadro).toHaveAttribute("sandbox", "");
-    expect(within(janela).getByText("Assunto sintético")).toBeInTheDocument();
+    expect(
+      within(janela).getAllByText("Assunto sintético").length,
+    ).toBeGreaterThan(0);
   });
+});
 
+describe("T224 — aprovações no Portal do RH", () => {
   it("alterações de dados: aprovar e recusar (motivo obrigatório)", async () => {
     render(<PortalRhScreen />);
-    fireEvent.click(screen.getByRole("tab", { name: "Alterações de dados" }));
     const cartao = await screen.findByRole("article", {
       name: "Ana Sintética",
     });
@@ -309,7 +439,6 @@ describe("T224 — Portal do colaborador (RH)", () => {
 
   it("aprovar grava e avisa", async () => {
     render(<PortalRhScreen />);
-    fireEvent.click(screen.getByRole("tab", { name: "Alterações de dados" }));
     const cartao = await screen.findByRole("article", {
       name: "Ana Sintética",
     });
@@ -368,7 +497,9 @@ describe("T224 — Portal do colaborador (RH)", () => {
       situacao: "recusada",
     });
     render(<PortalRhScreen />);
-    fireEvent.click(screen.getByRole("tab", { name: "Pedidos do Portal" }));
+    fireEvent.click(
+      await screen.findByRole("tab", { name: /Pedidos do Portal/ }),
+    );
     const cartao = await screen.findByRole("article", {
       name: "Conta bancária · Ana Sintética",
     });
@@ -387,9 +518,11 @@ describe("T224 — Portal do colaborador (RH)", () => {
     await waitFor(() =>
       expect(api.aprovarPedidoDoPortal).toHaveBeenCalledWith("p1"),
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Pedido de conta bancária de Ana Sintética aprovado e gravado no cadastro.",
-    );
+    expect(
+      await screen.findByText(
+        "Pedido de conta bancária de Ana Sintética aprovado e gravado no cadastro.",
+      ),
+    ).toBeInTheDocument();
     fireEvent.click(within(outro).getByRole("button", { name: "Recusar" }));
     const janela = await screen.findByRole("dialog");
     fireEvent.click(

@@ -50,6 +50,25 @@ describe("e-mail do convite do Portal", () => {
     expect(email.texto).toContain("Vale por 7 dias · Uso único");
   });
 
+  it("D-26: topo da marca e o celular com a saudação e os 4 atalhos", () => {
+    // Topo colorido com a marca (texto, sem imagem).
+    expect(email.html).toMatch(/data-evolli="topo"[^>]*>[\s\S]*Evolli/);
+    // Moldura do celular: saudação, empresa e os atalhos, com o selo Novo.
+    expect(email.html).toContain('data-evolli="celular"');
+    expect(email.html).toContain("Olá, Ana");
+    for (const t of [
+      "Holerite",
+      "Todo mês, com o PDF",
+      "Novo",
+      "Férias",
+      "Saldo e pedidos",
+      "Benefícios",
+      "Pesquisas",
+    ]) {
+      expect(email.html).toContain(t);
+    }
+  });
+
   it("sem imagem nem rastreador", () => {
     expect(email.html).not.toMatch(/<img/i);
     expect(email.html).not.toMatch(/utm_/i);

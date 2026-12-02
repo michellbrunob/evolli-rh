@@ -847,10 +847,14 @@ export interface PessoaDoConvite {
 export interface ResumoDosConvites {
   resumo: {
     ativos: number;
+    /** Pode receber o convite agora (com e-mail, sem conta, sem convite valendo). */
     comEmail: number;
+    /** Todos com e-mail no cadastro, inclusive quem já entrou (cobertura). */
+    comEmailNoCadastro: number;
     semEmail: number;
     noPortal: number;
     prontos: number;
+    /** Com convite enviado e valendo ("Mais N já convidados"; reenvio no lote). */
     convidados: number;
   };
   pessoas: PessoaDoConvite[];
@@ -868,6 +872,8 @@ export function obterConviteDaPessoa(
 
 export function previaDoConvite(colaboradorId?: string): Promise<{
   assunto: string;
+  /** O remetente configurado (T221), para o "De:" da prévia. */
+  de?: string | null;
   para: string | null;
   html: string;
 }> {
@@ -876,8 +882,30 @@ export function previaDoConvite(colaboradorId?: string): Promise<{
   );
 }
 
+/** D-06 — próximos aniversariantes ativos da empresa (só dia e mês). */
+export interface AniversarianteDoPortal {
+  colaboradorId: string;
+  nome: string;
+  /** "MM-DD". */
+  mesDia: string;
+}
+
+export function obterAniversariantesDoPortal(): Promise<{
+  aniversariantes: AniversarianteDoPortal[];
+}> {
+  return pedir("/portal/aniversariantes");
+}
+
 export type ResultadoDoConvite =
-  "enviado" | "sem_email" | "no_portal" | "outra_conta" | "indisponivel";
+  | "enviado"
+  | "sem_email"
+  | "no_portal"
+  | "outra_conta"
+  | "indisponivel"
+  /** Convite enviado há menos de 5 minutos: o reenvio espera. */
+  | "recente"
+  /** A fila de e-mail recusou (cota de 24 h ou lista permitida). */
+  | "nao_enfileirado";
 
 export function enviarConvites(colaboradorIds: string[]): Promise<{
   enviados: number;
@@ -907,4 +935,50 @@ export function recusarAlteracao(
   motivo: string,
 ): Promise<AlteracaoDeDados> {
   return pedir(`/portal/alteracoes/${q(id)}/recusar`, "POST", { motivo });
+}
+
+// ---- T224 (D-20): e-mails do time por planilha
+
+export interface PessoaDaPlanilhaDeEmails {
+  colaboradorId: string;
+  nome: string;
+  matricula: string | null;
+  email: string | null;
+}
+
+export interface LinhaDaPlanilhaDeEmails {
+  linha: number;
+  colaboradorId: string;
+  email: string | null;
+}
+
+export type MotivoDaLinhaDeEmail =
+  | "formato"
+  | "pessoa_nao_encontrada"
+  | "em_uso"
+  | "repetido_na_planilha"
+  | "pessoa_repetida";
+
+export interface PreviaDosEmails {
+  novos: number;
+  alterados: number;
+  iguais: number;
+  vazios: number;
+  erros: { linha: number; motivo: MotivoDaLinhaDeEmail }[];
+}
+
+export function listarEmailsDoTime(): Promise<PessoaDaPlanilhaDeEmails[]> {
+  return pedir("/portal/emails");
+}
+
+export function conferirEmailsDoTime(
+  linhas: readonly LinhaDaPlanilhaDeEmails[],
+): Promise<PreviaDosEmails> {
+  return pedir("/portal/emails/conferir", "POST", { linhas });
+}
+
+export function gravarEmailsDoTime(
+  linhas: readonly LinhaDaPlanilhaDeEmails[],
+): Promise<{ gravados: number; erros: PreviaDosEmails["erros"] }> {
+  return pedir("/portal/emails", "POST", { linhas });
 }

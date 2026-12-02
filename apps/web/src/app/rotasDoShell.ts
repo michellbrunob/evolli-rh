@@ -114,6 +114,22 @@ const ROTAS_ALTERNATIVAS: Readonly<Record<string, string>> = {
   "#/estrutura/jornadas-trabalho": "jornadas-trabalho",
 };
 
+/**
+ * T224 — as páginas do Portal no painel do RH: a inicial
+ * (`#/portal-do-colaborador`) e "Convidar o time"
+ * (`#/portal-do-colaborador/convidar`). As duas são o destino
+ * `portal-colaborador`; a tela escolhe a página pelo endereço.
+ */
+export const ROTA_DO_CONVIDAR_O_TIME = "#/portal-do-colaborador/convidar";
+export type PaginaDoPortalRh = "inicio" | "convidar";
+
+export function paginaDoPortalRh(fragmento: string): PaginaDoPortalRh | null {
+  const limpo = fragmento.replace(/\/$/, "");
+  if (limpo === ROTA_POR_DESTINO["portal-colaborador"]) return "inicio";
+  if (limpo === ROTA_DO_CONVIDAR_O_TIME) return "convidar";
+  return null;
+}
+
 /** O fragmento da URL do destino, ou `null` se ele não tem rota própria. */
 export function rotaDoDestino(destinoId: string): string | null {
   return ROTA_POR_DESTINO[destinoId] ?? null;
@@ -744,6 +760,8 @@ export function destinoDaRota(fragmento: string): string | null {
   if (rotaDeDesenvolvimentoDoFragmento(fragmento) !== null)
     return "desenvolvimento";
   if (fragmento === ROTA_DO_MODULO_CONFIGURACOES) return "configuracoes";
+  // T224 — as duas páginas do Portal do RH.
+  if (paginaDoPortalRh(fragmento) !== null) return "portal-colaborador";
   const alternativa = ROTAS_ALTERNATIVAS[fragmento];
   if (alternativa) return alternativa;
   if (fichaDaRota(fragmento) !== null) return "pessoas";

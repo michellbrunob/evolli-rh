@@ -116,7 +116,12 @@ function Situacao({ s }: { readonly s: PedidoAoRh["situacao"] }) {
   }
 }
 
-export function PedidosDoPortal() {
+export function PedidosDoPortal({
+  onPendentes,
+}: {
+  /** O número de pendentes, para o contador da aba. */
+  readonly onPendentes?: (n: number) => void;
+} = {}) {
   const [situacao, setSituacao] = useState<"pendente" | "decididas">(
     "pendente",
   );
@@ -141,12 +146,15 @@ export function PedidosDoPortal() {
         if (!vivo) return;
         setDados(d);
         setFalhou(false);
+        onPendentes?.(d.pendentes);
       },
       () => vivo && setFalhou(true),
     );
     return () => {
       vivo = false;
     };
+    // `onPendentes` é só aviso para fora: não recarrega a lista.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [situacao, vez]);
 
   async function aprovar(p: PedidoAoRh) {

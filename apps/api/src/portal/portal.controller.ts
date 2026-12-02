@@ -190,6 +190,17 @@ export class PortalRhController {
     return this.convites.previa(q.colaboradorId, ctx(a, r));
   }
 
+  @Get("aniversariantes")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("portal_convite", "read")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    summary: "Próximos aniversariantes ativos da empresa (sem o ano)",
+  })
+  aniversariantes(@CurrentUser() a: AccessUser, @Req() r: Request) {
+    return this.convites.aniversariantes(ctx(a, r));
+  }
+
   @Get("convites/:colaboradorId")
   @UseGuards(AuthorizationGuard)
   @RequirePermission("portal_convite", "read")

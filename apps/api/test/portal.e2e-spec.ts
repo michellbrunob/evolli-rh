@@ -391,6 +391,7 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       expect(r.body.resumo).toMatchObject({
         ativos: 4,
         comEmail: 3,
+        comEmailNoCadastro: 3,
         semEmail: 1,
         noPortal: 0,
         prontos: 3,
@@ -462,10 +463,68 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       expect(r.body.para).toBe(pessoaA.email);
       expect(r.body.html).toContain("token=exemplo");
       expect(r.body.html).toContain("Confirmar meu e-mail");
+      // D-25 — o "De:" da janela (remetente configurado, ou nulo).
+      expect(r.body).toHaveProperty("de");
+      // D-26 — a moldura do celular com a saudação e os atalhos.
+      expect(r.body.html).toContain("Holerite");
+      expect(r.body.html).toContain("Novo");
     });
 
-    it("reenviar revoga o link anterior (uso único por convite aberto)", async () => {
+    it("aniversariantes: só da empresa do RH, só dia e mês (sem o ano)", async () => {
+      const r = await get("/v1/portal/aniversariantes", rhA).expect(200);
+      expect(r.headers["cache-control"]).toBe("no-store");
+      const lista = r.body.aniversariantes as {
+        colaboradorId: string;
+        nome: string;
+        mesDia: string;
+      }[];
+      expect(lista.length).toBeGreaterThan(0);
+      expect(lista.length).toBeLessThanOrEqual(5);
+      for (const p of lista) {
+        expect(Object.keys(p).sort()).toEqual([
+          "colaboradorId",
+          "mesDia",
+          "nome",
+        ]);
+        expect(p.mesDia).toMatch(/^\d{2}-\d{2}$/);
+      }
+      expect(JSON.stringify(r.body)).not.toContain("1990");
+      const ids = lista.map((p) => p.colaboradorId);
+      expect(ids).not.toContain(pessoaDeB.id);
+      const deB = await get("/v1/portal/aniversariantes", rhB).expect(200);
+      expect(
+        deB.body.aniversariantes.map(
+          (p: { colaboradorId: string }) => p.colaboradorId,
+        ),
+      ).not.toContain(pessoaA.id);
+      for (const [, cred] of outrosPapeis) {
+        await get("/v1/portal/aniversariantes", cred).expect(403);
+      }
+    });
+
+    it("reenviar: espera 5 minutos e revoga o link anterior (uso único)", async () => {
       const antigo = await tokenDoUltimoConvite(pessoaB.id);
+      // O lote da gaveta inclui quem já tem convite; logo depois do envio, o
+      // reenvio espera o intervalo mínimo (protege a cota de e-mails).
+      const cedo = await post("/v1/portal/convites", rhA)
+        .send({ colaboradorIds: [pessoaB.id] })
+        .expect(200);
+      expect(cedo.body.resultados).toEqual([
+        { colaboradorId: pessoaB.id, resultado: "recente" },
+      ]);
+      expect(await tokenDoUltimoConvite(pessoaB.id)).toBe(antigo);
+      // O resumo: "Com e-mail" = quem pode receber agora; os convidados à parte.
+      const lista = await get("/v1/portal/convites", rhA).expect(200);
+      expect(lista.body.resumo.comEmail).toBe(lista.body.resumo.prontos);
+      expect(lista.body.resumo.convidados).toBeGreaterThanOrEqual(1);
+      expect(lista.body.resumo.comEmailNoCadastro).toBeGreaterThanOrEqual(
+        lista.body.resumo.comEmail + lista.body.resumo.convidados,
+      );
+      // Passado o intervalo, o reenvio sai.
+      await prisma.portalConvite.updateMany({
+        where: { colaboradorId: pessoaB.id, usadoEm: null, revogadoEm: null },
+        data: { criadoEm: new Date(Date.now() - 6 * 60 * 1000) },
+      });
       await post("/v1/portal/convites", rhA)
         .send({ colaboradorIds: [pessoaB.id] })
         .expect(200);
@@ -1795,5 +1854,66 @@ describe("T224 — Portal do colaborador (e2e)", () => {
     ).not.toContain(pessoaDeB.id);
     const deB = await get("/v1/portal/convites", rhB).expect(200);
     expect(deB.body.resumo.ativos).toBe(1);
+  });
+
+  it("e-mails por planilha (D-20): prévia, só o e-mail muda, duplicado recusado, escopo da empresa", async () => {
+    const semEmail = await admitir(empresaA, rhA, { semEmail: true });
+    const comEmail = await admitir(empresaA, rhA);
+    const lista = await get("/v1/portal/emails", rhA).expect(200);
+    const ids = lista.body.map((p: { colaboradorId: string }) => p.colaboradorId);
+    expect(ids).toContain(semEmail.id);
+    expect(ids).not.toContain(pessoaDeB.id);
+    await get("/v1/portal/emails", portalA).expect(403);
+    const linhas = [
+      { linha: 2, colaboradorId: semEmail.id, email: "Planilha.Nova@Example.test" },
+      // O e-mail de outra pessoa da empresa: recusado.
+      { linha: 3, colaboradorId: comEmail.id, email: pessoaB.email },
+      // De outra empresa: como se não existisse.
+      { linha: 4, colaboradorId: pessoaDeB.id, email: "fora@example.test" },
+    ];
+    const previa = await post("/v1/portal/emails/conferir", rhA)
+      .send({ linhas })
+      .expect(200);
+    expect(previa.body).toMatchObject({ novos: 1, alterados: 0 });
+    expect(previa.body.erros).toEqual([
+      { linha: 3, motivo: "em_uso" },
+      { linha: 4, motivo: "pessoa_nao_encontrada" },
+    ]);
+    expect(previa.body.mudancas).toBeUndefined();
+    // A prévia não grava.
+    expect(
+      await prisma.contatoColaborador.findFirst({
+        where: { colaboradorId: semEmail.id, emailPessoal: { not: null } },
+      }),
+    ).toBeNull();
+    const antes = await prisma.contatoColaborador.findFirstOrThrow({
+      where: { colaboradorId: semEmail.id, empresaId: empresaA },
+    });
+    const r = await post("/v1/portal/emails", rhA).send({ linhas }).expect(200);
+    expect(r.body.gravados).toBe(1);
+    const depois = await prisma.contatoColaborador.findFirstOrThrow({
+      where: { colaboradorId: semEmail.id, empresaId: empresaA },
+    });
+    expect(depois.emailPessoal).toBe("planilha.nova@example.test");
+    // Só o e-mail muda.
+    expect(depois.celular).toBe(antes.celular);
+    expect(depois.telefone).toBe(antes.telefone);
+    // O de outra pessoa ficou como estava; o de outra empresa, intocado.
+    const doOutro = await prisma.contatoColaborador.findFirstOrThrow({
+      where: { colaboradorId: comEmail.id, empresaId: empresaA },
+    });
+    expect(doOutro.emailPessoal).toBe(comEmail.email.toLowerCase());
+    // A trilha tem o evento do contato, sem o valor.
+    const trilha = await prisma.auditEvent.findMany({
+      where: { action: "pessoas_contato_atualizado", resourceId: semEmail.id },
+    });
+    expect(trilha.length).toBeGreaterThan(0);
+    expect(JSON.stringify(trilha)).not.toContain("planilha.nova");
+    // A pessoa passa a poder receber o convite.
+    const convites = await get("/v1/portal/convites", rhA).expect(200);
+    const situacao = convites.body.pessoas.find(
+      (p: { colaboradorId: string }) => p.colaboradorId === semEmail.id,
+    ).situacao;
+    expect(situacao).toBe("nao_convidado");
   });
 });

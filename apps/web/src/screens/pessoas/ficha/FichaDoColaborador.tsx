@@ -932,7 +932,7 @@ export function FichaDoColaborador({
                           <span>
                             {situacaoPortal === "convidado" ||
                             situacaoPortal === "expirado"
-                              ? "Reenviar convite do portal"
+                              ? "Reenviar convite"
                               : "Enviar convite do portal"}
                           </span>
                           <span className="ficha-ref__menu-ajuda">
@@ -1139,10 +1139,7 @@ export function FichaDoColaborador({
                   situacaoPortal === "no_portal" ? (
                     <StatusBadge variant="success">Conta ativa</StatusBadge>
                   ) : situacaoPortal === "convidado" ? (
-                    <StatusBadge variant="info">
-                      {trato.convidado.charAt(0).toUpperCase() +
-                        trato.convidado.slice(1)}
-                    </StatusBadge>
+                    <StatusBadge variant="warning">Convite enviado</StatusBadge>
                   ) : situacaoPortal === "expirado" ? (
                     <StatusBadge variant="warning">Convite vencido</StatusBadge>
                   ) : situacaoPortal === "outra_conta" ? (

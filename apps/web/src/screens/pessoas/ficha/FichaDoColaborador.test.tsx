@@ -444,12 +444,17 @@ describe("T215 — ficha: cabeçalho, faixa e Portal", () => {
         "Enviado em 28/11/2026 para maria.teste@example.test · expira em 3 dias",
       ),
     ).toBeInTheDocument();
-    const menu = await abrirMenu();
+    // D-31 — selo "Convite enviado", na variante de atenção.
     expect(
-      within(menu).getByRole("menuitem", {
-        name: /Reenviar convite do portal/,
-      }),
-    ).toHaveTextContent("Expira em 3 dias");
+      within(regiao).getByText("Convite enviado").closest(".evolli-badge"),
+    ).toHaveClass("evolli-badge--warning");
+    const menu = await abrirMenu();
+    // D-32 — "Reenviar convite", com o prazo na ajuda.
+    const item = within(menu).getByRole("menuitem", {
+      name: /Reenviar convite/,
+    });
+    expect(item).toHaveTextContent("Expira em 3 dias");
+    expect(item).not.toHaveTextContent("Reenviar convite do portal");
   });
 
   it("Portal: sem e-mail, Adicionar e-mail leva à edição", async () => {

@@ -29,6 +29,7 @@ import {
 import { PreviaDoConviteJanela } from "./PreviaDoConviteJanela";
 import { iniciaisDe, primeiroNomeDe, pronto } from "./situacaoNoPortal";
 import "./PortalRh.css";
+import "./ConviteDoPortalJanela.css";
 
 export interface ConviteDoPortalJanelaProps {
   readonly aberto: boolean;
@@ -40,7 +41,7 @@ export interface ConviteDoPortalJanelaProps {
 }
 
 const ENCONTRA: readonly [typeof IconeBeneficios, string, string][] = [
-  [IconeBeneficios, "Benefícios", "Os que são dela e o desconto do mês"],
+  [IconeBeneficios, "Benefícios", "Os da pessoa e o desconto do mês"],
   [IconePesquisas, "Pesquisas", "As que a empresa enviar"],
   [IconeAviao, "Férias e holerite", "Saldo, pedidos e holerites"],
 ];
@@ -55,6 +56,9 @@ export function textoDoConvidarMais(
 ): string {
   const acessar =
     foraDoPortal === 1 ? "ainda não acessou" : "ainda não acessaram";
+  if (prontos === 0) {
+    return `${foraDoPortal} ${acessar}; nenhuma pode receber agora.`;
+  }
   const receber =
     prontos === 1
       ? "tem e-mail e pode receber agora"
@@ -62,8 +66,9 @@ export function textoDoConvidarMais(
   return `${foraDoPortal} ${acessar}; ${prontos} ${receber}.`;
 }
 
-/** O selo de cada pessoa no "convidar mais" (sem gênero no cadastro: neutro). */
+/** O selo de cada pessoa no "convidar mais" (textos neutros de gênero). */
 function seloDoConvidarMais(p: PessoaDoConvite): string {
+  if (p.situacao === "sem_email") return "Sem e-mail";
   return p.situacao === "expirado" ? "Convite vencido" : "Não convidado(a)";
 }
 
@@ -117,6 +122,18 @@ export function ConviteDoPortalJanela({
         (p) => p.colaboradorId !== colaboradorId && pronto(p.situacao),
       ),
     [pessoas, colaboradorId],
+  );
+  // D-27 — a lista mostra também quem não tem e-mail (caixa bloqueada): os
+  // prontos primeiro, depois os sem e-mail. Quem já tem convite valendo fica
+  // fora (reenvio é pela lista do Portal ou pela ficha de cada pessoa).
+  const naLista = useMemo(
+    () => [
+      ...prontos,
+      ...(pessoas ?? []).filter(
+        (p) => p.colaboradorId !== colaboradorId && p.situacao === "sem_email",
+      ),
+    ],
+    [pessoas, prontos, colaboradorId],
   );
   // Os outros que ainda não acessaram (sem conta no Portal, por qualquer motivo).
   const foraDoPortal = (pessoas ?? []).filter(
@@ -177,7 +194,7 @@ export function ConviteDoPortalJanela({
       <Dialog
         aberto={aberto && !previa}
         titulo={`Convidar ${primeiro} para o Portal`}
-        descricao="A pessoa cria a própria conta e passa a ver as informações dela."
+        descricao="A pessoa cria a própria conta e passa a ver as próprias informações."
         icone={<IconePortal tamanho={24} />}
         bloqueado={enviando}
         onFechar={onFechar}
@@ -226,122 +243,156 @@ export function ConviteDoPortalJanela({
           </div>
         }
       >
-        {falhou ? (
-          <p role="alert">Não foi possível carregar o convite agora.</p>
-        ) : !pessoas ? (
-          <p role="status">Carregando…</p>
-        ) : (
-          <>
-            <h3 className="portal-rh__ve-titulo">
-              O que {primeiro} vai encontrar
-            </h3>
-            <ul className="portal-rh-convite__cartoes">
-              {ENCONTRA.map(([Icone, titulo, texto]) => (
-                <li key={titulo} className="portal-rh-convite__cartao">
-                  <Icone tamanho={20} />
-                  <strong>{titulo}</strong>
-                  <span className="portal-rh__pessoa-sub">{texto}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="portal-rh-convite__faixa">
-              <IconeRecomendacao tamanho={18} />
-              Acesso individual: {primeiro} vê só as próprias informações, nunca
-              as de outras pessoas.
-            </p>
-            {situacao === "no_portal" ? (
-              <p role="status">{`${primeiro} já acessa o Portal.`}</p>
-            ) : situacao === "sem_email" || !esta ? (
-              <p role="status">
-                {`${primeiro} não tem e-mail no cadastro. Cadastre o e-mail na edição do colaborador para enviar o convite.`}
+        <div className="portal-rh-convite__corpo">
+          {falhou ? (
+            <p role="alert">Não foi possível carregar o convite agora.</p>
+          ) : !pessoas ? (
+            <p role="status">Carregando…</p>
+          ) : (
+            <>
+              <h3 className="portal-rh__ve-titulo">
+                O que {primeiro} vai encontrar
+              </h3>
+              <ul className="portal-rh-convite__cartoes">
+                {ENCONTRA.map(([Icone, titulo, texto]) => (
+                  <li key={titulo} className="portal-rh-convite__cartao">
+                    <Icone tamanho={20} />
+                    <strong>{titulo}</strong>
+                    <span className="portal-rh__pessoa-sub">{texto}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="portal-rh-convite__faixa">
+                <IconeRecomendacao tamanho={18} />
+                Acesso individual: {primeiro} vê só as próprias informações,
+                nunca as de outras pessoas.
               </p>
-            ) : situacao === "outra_conta" ? (
-              <p role="status">{`${primeiro} já acessa o sistema por outra conta.`}</p>
-            ) : (
-              <div className="portal-rh-convite__destino">
-                <p>
-                  O convite vai para <strong>{esta.email}</strong>
+              {situacao === "no_portal" ? (
+                <p role="status">{`${primeiro} já acessa o Portal.`}</p>
+              ) : situacao === "sem_email" || !esta ? (
+                <p role="status">
+                  {`${primeiro} não tem e-mail no cadastro. Cadastre o e-mail na edição do colaborador para enviar o convite.`}
                 </p>
-                <p className="portal-rh__pessoa-sub">
-                  {situacao === "convidado" && esta.expiraEm
-                    ? `Já há um convite valendo até ${formatarInstante(esta.expiraEm).split(" às ")[0]}. Reenviar gera um link novo e o anterior deixa de valer.`
-                    : "Link válido por 7 dias · pode ser reenviado depois"}
-                </p>
-                <button
-                  type="button"
-                  className="portal-rh-convite__link"
-                  onClick={() => setPrevia(true)}
-                >
-                  Ver e-mail
-                </button>
-              </div>
-            )}
-            {prontos.length > 0 ? (
-              <div className="portal-rh-convite__mais">
-                <label className="portal-rh-convite__mais-cabeca">
-                  <input
-                    type="checkbox"
-                    checked={aproveitar}
-                    onChange={(e) => setAproveitar(e.target.checked)}
-                  />
-                  <span>
-                    {`Aproveitar e convidar mais ${plural(prontos.length, "pessoa", "pessoas")}`}
-                    <span className="portal-rh__pessoa-sub">
-                      {textoDoConvidarMais(foraDoPortal, prontos.length)}
-                    </span>
+              ) : situacao === "outra_conta" ? (
+                <p role="status">{`${primeiro} já acessa o sistema por outra conta.`}</p>
+              ) : (
+                <div className="portal-rh-convite__destino convite-janela__destino">
+                  <span className="portal-rh__avatar" aria-hidden="true">
+                    {iniciaisDe(nome)}
                   </span>
-                </label>
-                {aproveitar ? (
-                  <ul
-                    className="portal-rh-convite__lista"
-                    aria-label="Pessoas para convidar"
+                  <span className="convite-janela__destino-texto">
+                    <p>
+                      O convite vai para <strong>{esta.email}</strong>
+                    </p>
+                    <p className="portal-rh__pessoa-sub">
+                      {situacao === "convidado" && esta.expiraEm
+                        ? `Já há um convite valendo até ${formatarInstante(esta.expiraEm).split(" às ")[0]}. Reenviar gera um link novo e o anterior deixa de valer.`
+                        : "Link válido por 7 dias · pode ser reenviado depois"}
+                    </p>
+                  </span>
+                  <button
+                    type="button"
+                    className="portal-rh-convite__link convite-janela__ver"
+                    onClick={() => setPrevia(true)}
                   >
-                    {prontos.map((p) => (
-                      <li key={p.colaboradorId}>
-                        <label className="portal-rh-convite__pessoa">
-                          <input
-                            type="checkbox"
-                            checked={outros.has(p.colaboradorId)}
-                            onChange={() =>
-                              setOutros((s) => {
-                                const n = new Set(s);
-                                if (n.has(p.colaboradorId))
-                                  n.delete(p.colaboradorId);
-                                else n.add(p.colaboradorId);
-                                return n;
-                              })
+                    Ver e-mail
+                  </button>
+                </div>
+              )}
+              {naLista.length > 0 ? (
+                <div className="portal-rh-convite__mais">
+                  {prontos.length > 0 ? (
+                    <label className="portal-rh-convite__mais-cabeca">
+                      <input
+                        type="checkbox"
+                        checked={aproveitar}
+                        onChange={(e) => setAproveitar(e.target.checked)}
+                      />
+                      <span>
+                        {`Aproveitar e convidar mais ${plural(prontos.length, "pessoa", "pessoas")}`}
+                        <span className="portal-rh__pessoa-sub">
+                          {textoDoConvidarMais(foraDoPortal, prontos.length)}
+                        </span>
+                      </span>
+                    </label>
+                  ) : (
+                    // Só gente sem e-mail: nada a marcar, só a lista.
+                    <p className="portal-rh-convite__mais-cabeca">
+                      <span>
+                        Ainda não acessaram
+                        <span className="portal-rh__pessoa-sub">
+                          {textoDoConvidarMais(foraDoPortal, 0)}
+                        </span>
+                      </span>
+                    </p>
+                  )}
+                  {aproveitar || prontos.length === 0 ? (
+                    <ul
+                      className="portal-rh-convite__lista"
+                      aria-label="Pessoas para convidar"
+                    >
+                      {naLista.map((p) => (
+                        <li key={p.colaboradorId}>
+                          <label
+                            className={
+                              p.situacao === "sem_email"
+                                ? "portal-rh-convite__pessoa convite-janela__pessoa--bloqueada"
+                                : "portal-rh-convite__pessoa"
                             }
-                          />
-                          <span
-                            className="portal-rh__avatar"
-                            aria-hidden="true"
                           >
-                            {iniciaisDe(p.nome)}
-                          </span>
-                          <span className="portal-rh-convite__nome">
-                            {p.nome}
-                          </span>
-                          <StatusBadge
-                            variant={
-                              p.situacao === "expirado" ? "warning" : "neutral"
-                            }
-                          >
-                            {seloDoConvidarMais(p)}
-                          </StatusBadge>
-                        </label>
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-            ) : null}
-            {erro ? (
-              <p className="portal-rh__erro" role="alert">
-                {erro}
-              </p>
-            ) : null}
-          </>
-        )}
+                            <input
+                              type="checkbox"
+                              // Sem e-mail: não dá para convidar (caixa bloqueada).
+                              disabled={p.situacao === "sem_email"}
+                              checked={
+                                p.situacao !== "sem_email" &&
+                                outros.has(p.colaboradorId)
+                              }
+                              onChange={() =>
+                                setOutros((s) => {
+                                  const n = new Set(s);
+                                  if (n.has(p.colaboradorId))
+                                    n.delete(p.colaboradorId);
+                                  else n.add(p.colaboradorId);
+                                  return n;
+                                })
+                              }
+                            />
+                            <span
+                              className="portal-rh__avatar"
+                              aria-hidden="true"
+                            >
+                              {iniciaisDe(p.nome)}
+                            </span>
+                            <span className="portal-rh-convite__nome">
+                              {p.nome}
+                            </span>
+                            <StatusBadge
+                              variant={
+                                p.situacao === "sem_email"
+                                  ? "danger"
+                                  : p.situacao === "expirado"
+                                    ? "warning"
+                                    : "neutral"
+                              }
+                            >
+                              {seloDoConvidarMais(p)}
+                            </StatusBadge>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              ) : null}
+              {erro ? (
+                <p className="portal-rh__erro" role="alert">
+                  {erro}
+                </p>
+              ) : null}
+            </>
+          )}
+        </div>
       </Dialog>
       <PreviaDoConviteJanela
         aberto={aberto && previa}

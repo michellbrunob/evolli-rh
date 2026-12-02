@@ -129,10 +129,21 @@ marca Evolli.
 - Item "Portal" do menu lateral com selo "Beta" e contador de pendentes (alterações e pedidos abertos da empresa
   ativa), por `GET /v1/portal/pendentes`. Férias pedidas no Portal: a decisão do RH (aprovar ou recusar) também
   vai por e-mail à pessoa.
-- Lado do RH: lista de quem ainda não está no Portal com busca, páginas de 20 e linha que abre a ficha; "Convite
-  enviado em dd/mm · expira em N dias"; janela de convite com selo por pessoa e contagem com plural. Ficha: faixa
-  com "Conta ativa", criação da conta e último acesso (API devolve `contaCriadaEm` e `ultimoAcessoEm`) ou o convite
-  com e-mail e prazo; o grupo "Portal do colaborador" do menu ⋯ some para quem já está no Portal.
+- Lado do RH (refeito na 4ª rodada, D-01..D-32 do mapa do RH): página inicial do Portal
+  (`#/portal-do-colaborador`) com data e saudação, cartão "Primeiros passos" (3 indicadores, "Convidar N
+  colaboradores", "Como funciona", "Lembrar depois"), coluna principal com as telas de aprovação mantidas
+  ("Alterações de dados" e "Pedidos do Portal", com contador) e coluna lateral com "Convites do Portal" e
+  Aniversariantes (`GET /v1/portal/aniversariantes`, só dia e mês); página "Convidar o time"
+  (`#/portal-do-colaborador/convidar`) com 4 indicadores ("Com e-mail" = quem pode receber agora, nota "Mais N já
+  convidados"; `resumo.comEmailNoCadastro` para a cobertura), cobertura em duas cores com "Atualizar e-mails",
+  "Como funciona" em 4 passos, "Privacidade e regras" com 3 cartões de regra e a faixa final; gaveta "Quem ainda
+  não está no Portal" com linhas limpas que abrem a ficha e lote que inclui os já convidados (reenvio só depois de
+  5 minutos: `recente`; recusa da fila: `nao_enfileirado`). E-mails por planilha: modelo .xlsx (Nome, Matrícula,
+  E-mail, id técnico; sem CPF), prévia e gravação só do e-mail pessoal (`/v1/portal/emails`, unicidade por empresa
+  e auditoria). Prévia com o assunto como título e "De · Para"; e-mail com moldura de celular. Ficha: faixa com
+  "Conta ativa", criação e último acesso ou o convite (selo "Convite enviado") com e-mail e prazo; menu ⋯
+  "Reenviar convite"; a janela de convite lista também os sem e-mail, com caixa bloqueada. Revogar e reenviar
+  individual ficam na ficha; textos do Portal do RH neutros de gênero; mural fica para a fatia 2.
 - Sugestão de outra data: a pessoa vê as datas sugeridas em Férias e ausências e aceita (o pedido passa às datas
   sugeridas e volta ao RH, com nova conferência de vínculo, sobreposição e saldo) ou recusa (o pedido é cancelado
   e o saldo volta); só a própria pessoa responde (404 para pedido de outra), com auditoria própria.

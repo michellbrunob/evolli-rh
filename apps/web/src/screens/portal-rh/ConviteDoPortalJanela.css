@@ -1,0 +1,177 @@
+/**
+ * T224 — janela "Convidar <nome> para o Portal" (ficha). Estilos próprios:
+ * a janela não depende do layout da tela do Portal do RH. Só tokens.
+ */
+
+.portal-rh-convite__cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-md);
+  padding: 0;
+  list-style: none;
+}
+
+.portal-rh-convite__cartao {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+  padding: var(--space-sm) var(--space-md);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+}
+
+.portal-rh-convite__faixa {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--status-success-surface);
+  color: var(--status-success-ink);
+  font-size: var(--text-caption);
+}
+
+.portal-rh-convite__destino {
+  margin: 0 0 var(--space-md);
+  padding: var(--space-md);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+}
+
+.portal-rh-convite__destino p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.portal-rh-convite__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-action);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.portal-rh-convite__mais {
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+}
+
+.portal-rh-convite__mais-cabeca {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  font-weight: var(--weight-medium);
+}
+
+.portal-rh-convite__lista {
+  display: grid;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.portal-rh-convite__pessoa {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.portal-rh-convite__rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+.portal-rh-convite__rodape-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-left: auto;
+}
+
+.portal-rh-convite__nome {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Classes compartilhadas, só dentro da janela. */
+.portal-rh-convite__corpo .portal-rh__erro {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0 0 var(--space-md);
+}
+
+.portal-rh-convite__corpo .portal-rh__erro {
+  color: var(--status-danger-ink);
+}
+
+.portal-rh-convite__corpo .portal-rh__avatar {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+}
+
+.portal-rh-convite__corpo .portal-rh__pessoa-sub {
+  display: block;
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.portal-rh-convite__corpo .portal-rh__ve-titulo {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-body);
+}
+
+/* D-30 — destino: avatar, texto e "Ver e-mail" à direita. */
+.convite-janela__destino {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.convite-janela__destino-texto {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.convite-janela__ver {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* D-27 — sem e-mail: a linha fica esmaecida e a caixa, bloqueada. */
+.convite-janela__pessoa--bloqueada {
+  color: var(--color-ink-muted);
+}
+
+.convite-janela__pessoa--bloqueada input {
+  cursor: not-allowed;
+}
+
+@media (max-width: 767px) {
+  .convite-janela__destino {
+    flex-wrap: wrap;
+  }
+}

@@ -13,6 +13,8 @@ import { PortalConvitesService } from "./portal-convites.service";
 import { PortalAlteracoesService } from "./portal-alteracoes.service";
 import { PortalEuService } from "./portal-eu.service";
 import { PortalGuard } from "./portal.guard";
+import { PortalEmailsController } from "./portal-emails.controller";
+import { PortalEmailsService } from "./portal-emails.service";
 
 /**
  * T224 — Portal do colaborador: convites e aprovação (RH), ativação pública
@@ -24,6 +26,7 @@ import { PortalGuard } from "./portal.guard";
     PortalRhController,
     PortalPublicoController,
     PortalEuController,
+    PortalEmailsController,
   ],
   providers: [
     PortalConvitesService,
@@ -31,6 +34,7 @@ import { PortalGuard } from "./portal.guard";
     PortalEuService,
     PortalPedidosService,
     PortalGuard,
+    PortalEmailsService,
   ],
 })
 export class PortalModule {}
