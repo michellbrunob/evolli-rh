@@ -1,12 +1,15 @@
 import { randomUUID } from "node:crypto";
 import {
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
   Logger,
   NotFoundException,
+  type OnModuleDestroy,
+  type OnModuleInit,
 } from "@nestjs/common";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../database/prisma.service";
 import {
   IndisponibilidadeException,
@@ -27,6 +30,7 @@ import { montarEmail } from "../../email/modelo-email";
 import { ligacaoVigente } from "../portal.guard";
 import {
   FORMATOS_DA_IMAGEM_FIXADA,
+  faixaPedida,
   TIPO_DO_FORMATO,
   chaveDaImagemFixada,
   chaveDoAnexo,
@@ -73,6 +77,26 @@ export interface ArquivoEnviado {
 
 const ORIGEM_DO_EMAIL = "portal_mural";
 
+/** O anexo não publicado é limpo depois disto (R-04). */
+export const ORFAO_DEPOIS_DE_MS = 24 * 60 * 60 * 1000;
+
+/** O arquivo (ou o pedaço pedido) para entregar ao navegador. */
+export interface ArquivoParaEntregar {
+  readonly tipo: string;
+  readonly nome?: string;
+  readonly total: number;
+  /** `null`: o arquivo inteiro; `"invalido"`: faixa fora do arquivo (416). */
+  readonly faixa: { inicio: number; fim: number } | "invalido" | null;
+  readonly bytes: Buffer;
+}
+
+/** Corrida perdida num índice único (ex.: dois votos ao mesmo tempo). */
+function ehUnicidade(e: unknown): boolean {
+  return (
+    e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002"
+  );
+}
+
 /** Converte a recusa pura no 422 com código. */
 function recusar<T>(fn: () => T): T {
   try {
@@ -118,8 +142,10 @@ type PublicacaoCarregada = Prisma.MuralPublicacaoGetPayload<{
  * comentário ou arquivo de outra empresa responde 404.
  */
 @Injectable()
-export class MuralService {
+export class MuralService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger("MuralService");
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private limpando = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -130,6 +156,81 @@ export class MuralService {
     @Inject(VERIFICADOR_DE_ARQUIVOS)
     private readonly verificador: VerificadorDeArquivos,
   ) {}
+
+  /**
+   * A limpeza dos anexos órfãos, a cada `MURAL_LIMPEZA_INTERVALO_MS`
+   * (padrão 1 h; 0 nos testes), como os demais agendadores do sistema.
+   */
+  onModuleInit(): void {
+    const bruto = process.env.MURAL_LIMPEZA_INTERVALO_MS;
+    const ms =
+      bruto !== undefined && /^\d+$/.test(bruto)
+        ? Number(bruto)
+        : process.env.NODE_ENV === "test"
+          ? 0
+          : 60 * 60_000;
+    if (ms === 0) return;
+    this.timer = setInterval(() => void this.limparSemFalhar(), ms);
+    this.timer.unref?.();
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  private async limparSemFalhar(): Promise<void> {
+    try {
+      await this.limparAnexosOrfaos();
+    } catch (e) {
+      this.logger.error(`Falha na limpeza do mural: ${(e as Error).name}`);
+    }
+  }
+
+  /**
+   * R-04 — anexo enviado e não publicado há mais de 24 h: marca
+   * `removidoEm` e apaga o objeto. Cada linha é travada (`FOR UPDATE`) e
+   * conferida de novo antes de marcar, na mesma ordem de trava da
+   * publicação: um anexo publicado no meio da limpeza não é removido. Uma
+   * rodada por vez nesta instância; entre instâncias, a trava da linha.
+   */
+  async limparAnexosOrfaos(agora: Date = new Date()): Promise<number> {
+    if (this.limpando) return 0;
+    this.limpando = true;
+    try {
+      const limite = new Date(agora.getTime() - ORFAO_DEPOIS_DE_MS);
+      const candidatos = await this.prisma.muralAnexo.findMany({
+        where: { removidoEm: null, publicacao: null, criadoEm: { lt: limite } },
+        select: { id: true },
+        orderBy: { criadoEm: "asc" },
+        take: 200,
+      });
+      let n = 0;
+      for (const { id } of candidatos) {
+        const chave = await this.prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT id FROM mural_anexo WHERE id = ${id} FOR UPDATE`;
+          const ainda = await tx.muralAnexo.findFirst({
+            where: { id, removidoEm: null, publicacao: null },
+            select: { chave: true },
+          });
+          if (!ainda) return null;
+          await tx.muralAnexo.update({
+            where: { id },
+            data: { removidoEm: agora },
+          });
+          return ainda.chave;
+        });
+        if (chave) {
+          n += 1;
+          await this.apagarSemFalhar(chave);
+        }
+      }
+      if (n > 0) this.logger.log(`Limpeza do mural: ${n} anexos órfãos.`);
+      return n;
+    } finally {
+      this.limpando = false;
+    }
+  }
 
   // ------------------------------------------------------------- leitura
 
@@ -312,6 +413,8 @@ export class MuralService {
     const dados = recusar(() => conferirPublicacao(dto, agora));
     const criada = await this.prisma.$transaction(async (tx) => {
       if (dados.anexoId) {
+        // A mesma trava da limpeza dos órfãos (a linha do anexo).
+        await tx.$queryRaw`SELECT id FROM mural_anexo WHERE id = ${dados.anexoId} FOR UPDATE`;
         const anexo = await tx.muralAnexo.findFirst({
           where: {
             id: dados.anexoId,
@@ -326,6 +429,10 @@ export class MuralService {
         }
       }
       if (dados.tipo === "evento") {
+        // Dois eventos ao mesmo tempo não passam do limite: a contagem e a
+        // criação ficam sob uma trava da empresa, até o fim da transação.
+        const trava = `mural_eventos:${empresaId}`;
+        await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(${trava}))) AS t`;
         const futuros = await tx.muralPublicacao.count({
           where: {
             empresaId,
@@ -372,7 +479,15 @@ export class MuralService {
     });
     let avisados = 0;
     if (avisaPorEmail(dados)) {
-      avisados = await this.avisarPorEmail(criada.id, empresaId, dados);
+      // A publicação já está gravada: falha no aviso nunca a desfaz (nem
+      // leva o RH a publicar de novo).
+      try {
+        avisados = await this.avisarPorEmail(criada.id, empresaId, dados);
+      } catch (e) {
+        this.logger.error(
+          `Mural ${criada.id}: aviso por e-mail falhou (${(e as Error).name}).`,
+        );
+      }
     }
     const leitor = this.leitorDoRh(ctx);
     return { publicacao: await this.uma(leitor, criada.id), avisados };
@@ -381,20 +496,30 @@ export class MuralService {
   /**
    * D5 — o comunicado importante vai por e-mail a cada pessoa com conta no
    * Portal, pela fila da T221 (que aplica a cota de 24 h e a lista
-   * permitida fora da produção). Nunca espera o SMTP.
+   * permitida fora da produção). Nunca espera o SMTP. Quem já tem e-mail
+   * desta publicação na fila não recebe de novo; `avisados` conta só os
+   * que ficaram pendentes de envio (nunca os bloqueados pelo modo de teste).
    */
-  private async avisarPorEmail(
+  async avisarPorEmail(
     publicacaoId: string,
     empresaId: string,
     dados: { titulo: string | null; texto: string | null },
   ): Promise<number> {
-    const [empresa, emails] = await Promise.all([
+    const [empresa, contas, jaNaFila] = await Promise.all([
       this.prisma.empresa.findUnique({
         where: { id: empresaId },
         select: { nome: true },
       }),
       this.contasDoPortal(empresaId),
+      this.prisma.emailEnvio.findMany({
+        where: { origem: ORIGEM_DO_EMAIL, origemId: publicacaoId },
+        select: { destinatario: true },
+      }),
     ]);
+    const enviados = new Set(
+      jaNaFila.map((e) => e.destinatario.trim().toLowerCase()),
+    );
+    const emails = contas.filter((e) => !enviados.has(e.trim().toLowerCase()));
     const nome = empresa?.nome ?? "Evolli";
     const titulo = dados.titulo ?? "Comunicado importante";
     const trecho = trechoParaEmail(dados.texto);
@@ -408,17 +533,27 @@ export class MuralService {
       acao: { rotulo: "Abrir o Portal", caminho: "#/portal/inicio" },
     });
     let n = 0;
+    let falhas = 0;
     for (const destinatario of emails) {
-      const r = await this.fila.enfileirar({
-        categoria: "aviso",
-        destinatario,
-        assunto: `Comunicado importante: ${titulo}`,
-        conteudo,
-        empresaId,
-        origem: ORIGEM_DO_EMAIL,
-        origemId: publicacaoId,
-      });
-      if (r) n += 1;
+      try {
+        const r = await this.fila.enfileirar({
+          categoria: "aviso",
+          destinatario,
+          assunto: `Comunicado importante: ${titulo}`,
+          conteudo,
+          empresaId,
+          origem: ORIGEM_DO_EMAIL,
+          origemId: publicacaoId,
+        });
+        if (r?.situacao === "pendente") n += 1;
+      } catch {
+        falhas += 1;
+      }
+    }
+    if (falhas > 0) {
+      this.logger.warn(
+        `Mural ${publicacaoId}: ${falhas} avisos não enfileirados.`,
+      );
     }
     this.logger.log(`Mural ${publicacaoId}: ${n} e-mails na fila.`);
     return n;
@@ -474,7 +609,11 @@ export class MuralService {
   }
 
   /** O arquivo do anexo de uma publicação da empresa do leitor. */
-  async arquivoDoAnexo(leitor: LeitorDoMural, anexoId: string) {
+  async arquivoDoAnexo(
+    leitor: LeitorDoMural,
+    anexoId: string,
+    range?: string,
+  ): Promise<ArquivoParaEntregar> {
     const anexo = await this.prisma.muralAnexo.findFirst({
       where: {
         id: anexoId,
@@ -482,16 +621,45 @@ export class MuralService {
         removidoEm: null,
         publicacao: { excluidaEm: null },
       },
-      select: { chave: true, formato: true, nome: true, tipo: true },
+      select: { chave: true, formato: true, nome: true, tamanhoBytes: true },
     });
     if (!anexo) throw new NotFoundException();
-    const bytes = await this.ler(anexo.chave);
     return {
-      bytes,
+      ...(await this.lerParaEntregar(anexo.chave, anexo.tamanhoBytes, range)),
       tipo: TIPO_DO_FORMATO[anexo.formato as FormatoDoMural],
       nome: anexo.nome,
-      familia: anexo.tipo,
     };
+  }
+
+  /**
+   * Lê só o que vai ser entregue: com faixa (`Range`), só aquele pedaço no
+   * armazenamento; sem faixa, o arquivo inteiro.
+   */
+  private async lerParaEntregar(
+    chave: string,
+    total: number,
+    range: string | undefined,
+  ): Promise<Omit<ArquivoParaEntregar, "tipo" | "nome">> {
+    const faixa = faixaPedida(range, total);
+    if (faixa === "invalido") {
+      return { total, faixa, bytes: Buffer.alloc(0) };
+    }
+    if (!faixa) return { total, faixa, bytes: await this.ler(chave) };
+    let bytes: Buffer | null;
+    try {
+      bytes = this.armazenamento.lerFaixa
+        ? await this.armazenamento.lerFaixa(chave, faixa.inicio, faixa.fim)
+        : ((await this.armazenamento.ler(chave))?.subarray(
+            faixa.inicio,
+            faixa.fim + 1,
+          ) ?? null);
+    } catch {
+      throw new IndisponibilidadeException(
+        "mural_anexo_armazenamento_indisponivel",
+      );
+    }
+    if (!bytes) throw new NotFoundException();
+    return { total, faixa, bytes };
   }
 
   // --------------------------------------------------------- gestão (RH)
@@ -828,7 +996,25 @@ export class MuralService {
 
   async votar(leitor: LeitorDoMural, publicacaoId: string, opcaoIds: unknown) {
     if (!leitor.votante) throw new ForbiddenException();
+    try {
+      await this.votarNaTransacao(leitor, publicacaoId, opcaoIds);
+    } catch (e) {
+      // Corrida que escapou da trava (não deveria): recusa, nunca 500.
+      if (ehUnicidade(e)) throw new ConflictException();
+      throw e;
+    }
+    return this.uma(leitor, publicacaoId);
+  }
+
+  private async votarNaTransacao(
+    leitor: LeitorDoMural,
+    publicacaoId: string,
+    opcaoIds: unknown,
+  ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
+      // Dois votos ao mesmo tempo saem um depois do outro: a linha da
+      // publicação fica travada até o fim da transação.
+      await tx.$queryRaw`SELECT id FROM mural_publicacao WHERE id = ${publicacaoId} FOR UPDATE`;
       const pub = await tx.muralPublicacao.findFirst({
         where: {
           id: publicacaoId,
@@ -861,7 +1047,6 @@ export class MuralService {
         });
       }
     });
-    return this.uma(leitor, publicacaoId);
   }
 
   async responderPresenca(
@@ -1044,14 +1229,17 @@ export class MuralService {
     };
   }
 
-  async arquivoDaImagemFixada(empresaId: string) {
+  async arquivoDaImagemFixada(
+    empresaId: string,
+    range?: string,
+  ): Promise<ArquivoParaEntregar> {
     const i = await this.prisma.muralImagemFixada.findUnique({
       where: { empresaId },
-      select: { chave: true, formato: true },
+      select: { chave: true, formato: true, tamanhoBytes: true },
     });
     if (!i) throw new NotFoundException();
     return {
-      bytes: await this.ler(i.chave),
+      ...(await this.lerParaEntregar(i.chave, i.tamanhoBytes, range)),
       tipo: TIPO_DO_FORMATO[i.formato as FormatoDoMural],
     };
   }
@@ -1248,7 +1436,10 @@ export class MuralService {
     try {
       await this.armazenamento.apagar(chave);
     } catch {
-      this.logger.warn("Objeto do mural não apagado (fica para a limpeza).");
+      // A linha já está marcada como removida; o objeto fica no
+      // armazenamento sem uso (a limpeza periódica cobre só os anexos
+      // nunca publicados).
+      this.logger.warn("Objeto do mural não apagado do armazenamento.");
     }
   }
 }

@@ -151,6 +151,7 @@ export class ArmazenamentoR2 implements ArmazenamentoDeObjetos {
     chave: string,
     corpo?: Buffer,
     tipo?: string,
+    faixa?: string,
   ): Promise<Response> {
     const cfg = configuracao();
     const caminho = codificarCaminho(`/${cfg.bucket}/${chave}`);
@@ -177,6 +178,8 @@ export class ArmazenamentoR2 implements ArmazenamentoDeObjetos {
           ...cabecalhos,
           authorization: autorizacao,
           ...(tipo ? { "content-type": tipo } : {}),
+          // T225 — a faixa vai fora da assinatura (cabeçalho não assinado).
+          ...(faixa ? { range: faixa } : {}),
         },
         ...(corpo ? { body: corpo } : {}),
         signal: AbortSignal.timeout(TEMPO_LIMITE_MS),
@@ -204,6 +207,32 @@ export class ArmazenamentoR2 implements ArmazenamentoDeObjetos {
       throw new ArmazenamentoIndisponivel();
     }
     return Buffer.from(await r.arrayBuffer());
+  }
+
+  /** T225 — só a faixa pedida (`Range: bytes=a-b`), sem baixar o resto. */
+  async lerFaixa(
+    chave: string,
+    inicio: number,
+    fim: number,
+  ): Promise<Buffer | null> {
+    const r = await this.pedir(
+      "GET",
+      chave,
+      undefined,
+      undefined,
+      `bytes=${inicio}-${fim}`,
+    );
+    if (r.status === 404) {
+      await r.arrayBuffer().catch(() => undefined);
+      return null;
+    }
+    if (!r.ok) {
+      await r.arrayBuffer().catch(() => undefined);
+      throw new ArmazenamentoIndisponivel();
+    }
+    const bytes = Buffer.from(await r.arrayBuffer());
+    // Servidor que ignora a faixa (200 com tudo): corta aqui.
+    return r.status === 206 ? bytes : bytes.subarray(inicio, fim + 1);
   }
 
   async apagar(chave: string): Promise<void> {

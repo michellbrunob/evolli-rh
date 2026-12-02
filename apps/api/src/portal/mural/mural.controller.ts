@@ -26,7 +26,6 @@ import { CurrentUser } from "../../auth/session/current-user.decorator";
 import { extractRequestMetadata } from "../../auth/request-metadata.util";
 import { lerCorpoLimitado } from "../../users/perfil/foto-perfil.processamento";
 import { AlvoPortal, PortalGuard, type AlvoDoPortal } from "../portal.guard";
-import { faixaPedida } from "./anexo-mural.arquivo";
 import {
   ComentarioDto,
   EditarPublicacaoDto,
@@ -42,6 +41,7 @@ import {
 import {
   MuralService,
   type ArquivoEnviado,
+  type ArquivoParaEntregar,
   type LeitorDoMural,
 } from "./mural.service";
 import { LIMITE_DO_ANEXO } from "./regras-mural";
@@ -81,12 +81,8 @@ async function lerArquivo(
  * Entrega o arquivo para ver no próprio navegador (imagem, vídeo e PDF),
  * isolado (`sandbox`, `nosniff`), com faixa (`Range`) para o vídeo.
  */
-function entregar(
-  r: Request,
-  res: Response,
-  arquivo: { bytes: Buffer; tipo: string; nome?: string },
-) {
-  const total = arquivo.bytes.length;
+function entregar(res: Response, arquivo: ArquivoParaEntregar) {
+  const { total, faixa } = arquivo;
   res.set({
     "Content-Type": arquivo.tipo,
     "Cache-Control": "private, no-store",
@@ -99,22 +95,18 @@ function entregar(
         }
       : {}),
   });
-  const faixa = faixaPedida(r.headers.range, total);
   if (faixa === "invalido") {
     res.set("Content-Range", `bytes */${total}`);
     res.status(416).end();
     return;
   }
+  // O serviço já leu só o pedaço pedido (ou o arquivo inteiro, sem faixa).
+  res.set("Content-Length", String(arquivo.bytes.length));
   if (faixa) {
-    const pedaco = arquivo.bytes.subarray(faixa.inicio, faixa.fim + 1);
-    res.set({
-      "Content-Range": `bytes ${faixa.inicio}-${faixa.fim}/${total}`,
-      "Content-Length": String(pedaco.length),
-    });
-    res.status(206).end(pedaco);
+    res.set("Content-Range", `bytes ${faixa.inicio}-${faixa.fim}/${total}`);
+    res.status(206).end(arquivo.bytes);
     return;
   }
-  res.set("Content-Length", String(total));
   res.status(200).end(arquivo.bytes);
 }
 
@@ -213,9 +205,12 @@ export class MuralRhController {
     @Res() res: Response,
   ) {
     entregar(
-      r,
       res,
-      await this.mural.arquivoDoAnexo(this.leitor(a, r), anexoId),
+      await this.mural.arquivoDoAnexo(
+        this.leitor(a, r),
+        anexoId,
+        r.headers.range,
+      ),
     );
   }
 
@@ -366,9 +361,11 @@ export class MuralRhController {
     @Res() res: Response,
   ) {
     entregar(
-      r,
       res,
-      await this.mural.arquivoDaImagemFixada(this.leitor(a, r).empresaId),
+      await this.mural.arquivoDaImagemFixada(
+        this.leitor(a, r).empresaId,
+        r.headers.range,
+      ),
     );
   }
 
@@ -478,9 +475,12 @@ export class MuralEuController {
     @Res() res: Response,
   ) {
     entregar(
-      r,
       res,
-      await this.mural.arquivoDoAnexo(this.leitor(alvo), anexoId),
+      await this.mural.arquivoDoAnexo(
+        this.leitor(alvo),
+        anexoId,
+        r.headers.range,
+      ),
     );
   }
 
@@ -582,6 +582,9 @@ export class MuralEuController {
     @Req() r: Request,
     @Res() res: Response,
   ) {
-    entregar(r, res, await this.mural.arquivoDaImagemFixada(alvo.empresaId));
+    entregar(
+      res,
+      await this.mural.arquivoDaImagemFixada(alvo.empresaId, r.headers.range),
+    );
   }
 }

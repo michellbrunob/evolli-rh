@@ -39,10 +39,12 @@ Mapeamento funcional (M-01..M-35) mantido fora do Git; abaixo, os requisitos der
   texto ou anexo ("Escreva o comunicado ou anexe um arquivo.").
 - **R-04** — Anexo único: foto PNG, JPG, WEBP ou GIF (até 10 MB), vídeo MP4, WEBM ou MOV (até 100 MB) e PDF
   (até 20 MB). O formato é conferido pelo conteúdo, o antivírus roda antes de gravar (reprovado: 422; fora do ar: 503) e o arquivo fica no armazenamento privado, servido só a quem é da empresa. "Remover anexo" antes de
-  publicar.
+  publicar. Anexo enviado e não publicado há mais de 24 h é removido por uma limpeza periódica (a cada 1 h:
+  marca a remoção e apaga o objeto); a vista do vídeo lê do armazenamento só a faixa pedida.
 - **R-05** — Chave "Comunicado importante" (só no comunicado): o selo "Importante" no cartão e um e-mail a cada
   pessoa com conta ativa no Portal, pela fila da T221 (categoria aviso), que aplica a cota e a lista permitida.
-  Evento e enquete nunca enviam e-mail.
+  Evento e enquete nunca enviam e-mail. Falha da fila não desfaz a publicação; quem já tem o e-mail desta
+  publicação não recebe de novo; "avisados" conta só os e-mails pendentes de envio.
 - **R-06** — Evento: nome (até 80) obrigatório, data e início obrigatórios, término opcional (término igual ou
   antes do início vira "sem término"), formato Local (local até 120) ou Online (detalhe opcional até 120), texto
   opcional. Até 50 eventos futuros por empresa ("Limite de eventos futuros atingido.").
@@ -61,7 +63,8 @@ Mapeamento funcional (M-01..M-35) mantido fora do Git; abaixo, os requisitos der
   respostas.
 - **R-11** — Enquete no cartão: votar e mudar o voto enquanto aberta; resultado por opção depois de votar ou
   quando encerrada; "N pessoa votou / pessoas votaram", "encerra amanhã / em N dias", "Voto anônimo" ou "Voto
-  identificado". Só o colaborador vota.
+  identificado". Só o colaborador vota. Votos ao mesmo tempo saem um depois do outro (trava da publicação),
+  assim como a contagem do limite de eventos futuros (trava da empresa).
 - **R-12** — Menu da publicação (RH): Editar texto (título e texto), Fixar no topo / Desafixar, Encerrar /
   Reabrir enquete, Ver quem interagiu e Excluir (diálogo; sai com curtidas, comentários, respostas, votos e o
   arquivo; não dá para desfazer).

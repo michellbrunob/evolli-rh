@@ -12,6 +12,8 @@ import cookieParser from "cookie-parser";
 import request from "supertest";
 import { GenericContainer, StartedTestContainer, Wait } from "testcontainers";
 import { AppModule } from "../src/app.module";
+import { FilaDeEmail } from "../src/email/fila-de-email.service";
+import { MuralService } from "../src/portal/mural/mural.service";
 import { ArmazenamentoEmMemoria } from "../src/pessoas/foto-colaborador/armazenamento-de-objetos";
 import { ARMAZENAMENTO_DE_DOCUMENTOS } from "../src/pessoas/documentos-colaborador/armazenamento-de-documentos";
 import {
@@ -916,6 +918,174 @@ describe("T225 — Mural do Portal (e2e)", () => {
       await get(`${EU}/imagem-fixada/arquivo`, portalB).expect(404);
       await post("/v1/portal/mural/imagem-fixada/remover", rhA).expect(204);
       await get(`${EU}/imagem-fixada/arquivo`, portalA1).expect(404);
+    });
+  });
+
+  describe("revisão: corrida, órfãos, e-mail e faixa", () => {
+    it("dois votos ao mesmo tempo: no máximo um voto da pessoa, sem 500", async () => {
+      const r = await post(PUB, rhA)
+        .send({
+          tipo: "enquete",
+          pergunta: "Corrida?",
+          opcoes: ["Sim", "Não"],
+        })
+        .expect(201);
+      const id = r.body.publicacao.id as string;
+      const [a, b] = r.body.publicacao.enquete.opcoes as { id: string }[];
+      for (let i = 0; i < 5; i += 1) {
+        const respostas = await Promise.all([
+          post(`${EU}/publicacoes/${id}/voto`, portalA1).send({
+            opcaoIds: [a!.id],
+          }),
+          post(`${EU}/publicacoes/${id}/voto`, portalA1).send({
+            opcaoIds: [b!.id],
+          }),
+          post(`${EU}/publicacoes/${id}/voto`, portalA1).send({
+            opcaoIds: [a!.id],
+          }),
+        ]);
+        for (const resp of respostas) {
+          expect([200, 409]).toContain(resp.status);
+        }
+        expect(
+          await prisma.muralVoto.count({ where: { publicacaoId: id } }),
+        ).toBe(1);
+      }
+    });
+
+    it("anexo órfão com mais de 24 h é removido pela limpeza; o recente fica", async () => {
+      const velho = await enviar(
+        "/v1/portal/mural/anexos",
+        rhA,
+        PNG,
+        "image/png",
+        "png",
+      ).expect(201);
+      const novo = await enviar(
+        "/v1/portal/mural/anexos",
+        rhA,
+        PNG,
+        "image/png",
+        "png",
+      ).expect(201);
+      await prisma.muralAnexo.update({
+        where: { id: velho.body.id },
+        data: { criadoEm: new Date(Date.now() - 25 * 3600 * 1000) },
+      });
+      const removidos = await app.get(MuralService).limparAnexosOrfaos();
+      expect(removidos).toBeGreaterThanOrEqual(1);
+      const linhaVelha = await prisma.muralAnexo.findUniqueOrThrow({
+        where: { id: velho.body.id },
+      });
+      expect(linhaVelha.removidoEm).not.toBeNull();
+      expect(armazenamento.objetos.has(linhaVelha.chave)).toBe(false);
+      const linhaNova = await prisma.muralAnexo.findUniqueOrThrow({
+        where: { id: novo.body.id },
+      });
+      expect(linhaNova.removidoEm).toBeNull();
+      expect(armazenamento.objetos.has(linhaNova.chave)).toBe(true);
+      // O órfão removido não serve mais para publicar.
+      await post(PUB, rhA)
+        .send({ tipo: "comunicado", anexoId: velho.body.id })
+        .expect(422);
+    });
+
+    it("e-mail: falha da fila não derruba a publicação; sem duplicar; só pendentes contam", async () => {
+      const fila = app.get(FilaDeEmail);
+      const espiao = jest
+        .spyOn(fila, "enfileirar")
+        .mockRejectedValueOnce(new Error("fila fora do ar"));
+      const r = await post(PUB, rhA)
+        .send({ tipo: "comunicado", texto: "Falha na fila", importante: true })
+        .expect(201);
+      expect(r.body.avisados).toBeLessThanOrEqual(1);
+      espiao.mockRestore();
+
+      const ok = await post(PUB, rhA)
+        .send({ tipo: "comunicado", texto: "Sem repetir", importante: true })
+        .expect(201);
+      const id = ok.body.publicacao.id as string;
+      expect(ok.body.avisados).toBe(2);
+      // Repetir o aviso não enfileira de novo para quem já recebeu.
+      const mural = app.get(MuralService);
+      expect(
+        await mural.avisarPorEmail(id, empresaA, {
+          titulo: null,
+          texto: "Sem repetir",
+        }),
+      ).toBe(0);
+      expect(
+        await prisma.emailEnvio.count({
+          where: { origem: "portal_mural", origemId: id },
+        }),
+      ).toBe(2);
+
+      // Bloqueado (lista permitida) não conta como avisado.
+      const bloqueio = jest
+        .spyOn(fila, "enfileirar")
+        .mockResolvedValue({ id: "x", situacao: "bloqueado_teste" });
+      const b = await post(PUB, rhA)
+        .send({ tipo: "comunicado", texto: "Bloqueado", importante: true })
+        .expect(201);
+      expect(b.body.avisados).toBe(0);
+      bloqueio.mockRestore();
+    });
+
+    it("faixa do arquivo: 206 com só os bytes pedidos, sem ler o arquivo inteiro", async () => {
+      const anexo = await enviar(
+        "/v1/portal/mural/anexos",
+        rhA,
+        PNG,
+        "image/png",
+        "png",
+      ).expect(201);
+      await post(PUB, rhA)
+        .send({ tipo: "comunicado", anexoId: anexo.body.id })
+        .expect(201);
+      const inteiro = jest.spyOn(armazenamento, "ler");
+      const r = await get(`${EU}/anexos/${anexo.body.id}/arquivo`, portalA1)
+        .set("Range", "bytes=0-7")
+        .buffer(true)
+        .parse((res, cb) => {
+          const partes: Buffer[] = [];
+          res.on("data", (c: Buffer) => partes.push(c));
+          res.on("end", () => cb(null, Buffer.concat(partes)));
+        })
+        .expect(206);
+      expect(r.headers["content-range"]).toBe(`bytes 0-7/${PNG.length}`);
+      expect((r.body as Buffer).equals(PNG.subarray(0, 8))).toBe(true);
+      expect(inteiro).not.toHaveBeenCalled();
+      inteiro.mockRestore();
+      await get(`${EU}/anexos/${anexo.body.id}/arquivo`, portalA1)
+        .set("Range", `bytes=${PNG.length}-`)
+        .expect(416);
+    });
+
+    it("eventos ao mesmo tempo não passam do limite de 50 futuros", async () => {
+      const futuros = () =>
+        prisma.muralPublicacao.count({
+          where: {
+            empresaId: empresaA,
+            tipo: "evento",
+            excluidaEm: null,
+            eventoInicio: { gt: new Date() },
+          },
+        });
+      const corpo = {
+        tipo: "evento",
+        nome: "Evento em série",
+        data: somarDias(HOJE, 20),
+        inicio: "10:00",
+      };
+      while ((await futuros()) < 48) {
+        await post(PUB, rhA).send(corpo).expect(201);
+      }
+      const respostas = await Promise.all(
+        [0, 1, 2, 3].map(() => post(PUB, rhA).send(corpo)),
+      );
+      expect(respostas.filter((r) => r.status === 201)).toHaveLength(2);
+      expect(respostas.filter((r) => r.status === 422)).toHaveLength(2);
+      expect(await futuros()).toBe(50);
     });
   });
 });
