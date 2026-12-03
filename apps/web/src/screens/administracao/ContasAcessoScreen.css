@@ -98,3 +98,46 @@
   color: var(--color-ink-subtle);
   font-style: italic;
 }
+
+/* T226 — D6: como a pessoa vai entrar (convite por e-mail ou senha agora). */
+.contas-acesso-screen__forma {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.contas-acesso-screen__forma legend {
+  margin-bottom: var(--space-sm);
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.contas-acesso-screen__forma-opcao {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  cursor: pointer;
+}
+
+.contas-acesso-screen__forma-opcao > span {
+  display: flex;
+  flex-direction: column;
+}
+
+.contas-acesso-screen__forma-rotulo {
+  color: var(--color-ink);
+}
+
+.contas-acesso-screen__forma-ajuda {
+  font-size: 0.875rem;
+  color: var(--color-ink-subtle);
+}
+
+.contas-acesso-screen__aviso-criacao {
+  margin: 0;
+  color: var(--color-ink);
+}

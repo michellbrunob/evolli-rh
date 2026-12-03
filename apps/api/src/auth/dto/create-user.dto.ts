@@ -11,9 +11,14 @@ export class CreateUserDto {
   @IsEmail()
   email!: string;
 
+  /**
+   * T226 — D6: sem senha, a conta nasce sem senha utilizável e a pessoa
+   * recebe o convite por e-mail para criar a própria (7 dias, uso único).
+   */
+  @IsOptional()
   @IsString()
   @MinLength(1)
-  password!: string;
+  password?: string;
 
   @IsIn(ACCESS_ROLES)
   role!: (typeof ACCESS_ROLES)[number];

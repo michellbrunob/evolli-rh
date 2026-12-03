@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
   UnprocessableEntityException,
 } from "@nestjs/common";
+import type { AccessUser } from "@prisma/client";
 import { PrismaService } from "../database/prisma.service";
 import { PasswordHashService } from "./password/password-hash.service";
 import { PasswordPolicyService } from "./password/password-policy.service";
@@ -21,6 +22,7 @@ import {
 import {
   EMAIL_NOTIFIER,
   EmailNotifier,
+  VALIDADE_DO_LINK_DE_SENHA_MS,
 } from "./email/email-notifier.interface";
 import {
   generateOpaqueToken,
@@ -32,7 +34,11 @@ import { MfaService } from "./mfa/mfa.service";
 import { MfaConfigService } from "./mfa/mfa-config.service";
 import { senhaDoPortalValida } from "../portal/regras-portal";
 
-const PASSWORD_RESET_TOKEN_TTL_MS = 20 * 60 * 1000; // 20 min (janela §4: 15–30 min)
+// T226 — D1: 30 min (janela §4: 15–30 min), uso único, só o mais novo vale.
+const PASSWORD_RESET_TOKEN_TTL_MS = VALIDADE_DO_LINK_DE_SENHA_MS;
+
+/** O token deixou de valer entre a leitura e o consumo (uso simultâneo). */
+class TokenJaUsado extends Error {}
 
 /**
  * Desfecho do login (T125): ou uma sessão plena (conta sem MFA ativo), ou um
@@ -204,13 +210,22 @@ export class AuthService {
 
     if (user) {
       const token = generateOpaqueToken();
-      await this.prisma.accessPasswordResetToken.create({
-        data: {
-          userId: user.id,
-          tokenHash: hashOpaqueToken(token),
-          expiresAt: new Date(Date.now() + PASSWORD_RESET_TOKEN_TTL_MS),
-        },
-      });
+      const agora = new Date();
+      // T226 — R-02: só o link mais novo vale. Os anteriores ainda abertos
+      // (inclusive o de um convite de conta) são anulados antes.
+      await this.prisma.$transaction([
+        this.prisma.accessPasswordResetToken.updateMany({
+          where: { userId: user.id, usedAt: null, expiresAt: { gt: agora } },
+          data: { usedAt: agora },
+        }),
+        this.prisma.accessPasswordResetToken.create({
+          data: {
+            userId: user.id,
+            tokenHash: hashOpaqueToken(token),
+            expiresAt: new Date(agora.getTime() + PASSWORD_RESET_TOKEN_TTL_MS),
+          },
+        }),
+      ]);
       await this.emailNotifier.notifyPasswordResetRequested(user.email, token);
     }
 
@@ -327,14 +342,40 @@ export class AuthService {
     // TODAS as sessões ativas e os dois eventos correspondentes
     // (password_reset_completed, session_revoked) na mesma transação
     // (ADR 0004 §2) — ou tudo persiste, ou nada.
+    try {
+      await this.concluirRedefinicao(resetToken, passwordHash, metadata);
+    } catch (e) {
+      if (!(e instanceof TokenJaUsado)) throw e;
+      // T226 — R-02: dois usos ao mesmo tempo — só o primeiro vale.
+      await this.auditFailedResetCompletion(metadata);
+      throw new BadRequestException();
+    }
+  }
+
+  private async concluirRedefinicao(
+    resetToken: {
+      id: string;
+      userId: string;
+      user: { id: string; role: AccessUser["role"]; companyId: string | null };
+    },
+    passwordHash: string,
+    metadata: SessionRequestMetadata,
+  ): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
+      // T226 — R-02: o consumo é condicional (uso único mesmo com dois
+      // pedidos simultâneos): quem chega depois não troca a senha.
+      const consumido = await tx.accessPasswordResetToken.updateMany({
+        where: {
+          id: resetToken.id,
+          usedAt: null,
+          expiresAt: { gt: new Date() },
+        },
+        data: { usedAt: new Date() },
+      });
+      if (consumido.count !== 1) throw new TokenJaUsado();
       await tx.accessUser.update({
         where: { id: resetToken.userId },
         data: { passwordHash },
-      });
-      await tx.accessPasswordResetToken.update({
-        where: { id: resetToken.id },
-        data: { usedAt: new Date() },
       });
       await this.auditService.record(
         {

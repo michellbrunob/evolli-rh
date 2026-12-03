@@ -110,6 +110,8 @@ interface FormularioErros {
 
 interface FormularioContaState {
   email: string;
+  /** T226 — D6: convite por e-mail (padrão) ou senha definida agora. */
+  forma: "convite" | "senha";
   password: string;
   role: PapelComum | "";
   empresaId: string;
@@ -186,6 +188,8 @@ export function ContasAcessoScreen({
     null,
   );
   const [edicaoPapel, setEdicaoPapel] = useState<EdicaoPapelState | null>(null);
+  // T226 — D6: o resultado da criação (convite enviado ou conta criada).
+  const [avisoCriacao, setAvisoCriacao] = useState<string | null>(null);
   // T189 — formulário aberto conta como edição em andamento, e envio como
   // salvamento: a troca de empresa pergunta antes de descartar, e espera
   // o envio terminar.
@@ -325,12 +329,14 @@ export function ContasAcessoScreen({
 
   async function abrirFormularioCriacao() {
     if (ator === null) return;
+    setAvisoCriacao(null);
     setEdicaoPapel(null);
     setConfirmacaoDesativacao(null);
 
     if (ator.role === "master_tecnico") {
       setFormulario({
         email: "",
+        forma: "convite",
         password: "",
         role: "",
         empresaId: "",
@@ -374,6 +380,7 @@ export function ContasAcessoScreen({
     // nunca escolhida no navegador.
     setFormulario({
       email: "",
+      forma: "convite",
       password: "",
       role: "",
       empresaId: ator.companyId ?? "",
@@ -391,7 +398,7 @@ export function ContasAcessoScreen({
   function validarFormulario(f: FormularioContaState): FormularioErros {
     const erros: FormularioErros = {};
     if (!f.email.trim()) erros.email = "Informe o e-mail.";
-    if (f.password.length < 15) {
+    if (f.forma === "senha" && f.password.length < 15) {
       erros.password = "A senha deve ter pelo menos 15 caracteres.";
     }
     if (f.role === "") erros.role = "Selecione um papel.";
@@ -426,13 +433,20 @@ export function ContasAcessoScreen({
       prev ? { ...prev, salvando: true, erros: {} } : prev,
     );
     try {
+      const email = formulario.email.trim();
+      const convite = formulario.forma === "convite";
       await criarConta({
-        email: formulario.email.trim(),
-        password: formulario.password,
+        email,
+        ...(convite ? {} : { password: formulario.password }),
         role: formulario.role as PapelComum,
         companyId: formulario.empresaId,
       });
       setFormulario(null);
+      setAvisoCriacao(
+        convite
+          ? `Conta criada. O convite para criar a senha foi enviado para ${email}.`
+          : "Conta criada.",
+      );
       setCursorAtual(null);
       setPilhaCursors([]);
       await carregarLista(null);
@@ -708,6 +722,12 @@ export function ContasAcessoScreen({
         </p>
       </Surface>
 
+      {avisoCriacao ? (
+        <p className="contas-acesso-screen__aviso-criacao" role="status">
+          {avisoCriacao}
+        </p>
+      ) : null}
+
       {statusAtor === "carregando" ? (
         <p className="contas-acesso-screen__carregando" role="status">
           Carregando…
@@ -903,31 +923,76 @@ export function ContasAcessoScreen({
               )}
             </FormField>
 
-            <FormField
-              id="contas-acesso-form-senha"
-              label="Senha inicial"
-              required
-              help="Mínimo de 15 caracteres."
-              {...(formulario.erros.password
-                ? { error: formulario.erros.password }
-                : {})}
-            >
-              {(control) => (
-                <input
-                  type="password"
-                  autoComplete="new-password"
-                  value={formulario.password}
-                  onChange={(e) =>
-                    setFormulario((prev) =>
-                      prev
-                        ? { ...prev, password: e.target.value, erros: {} }
-                        : prev,
-                    )
-                  }
-                  {...control}
-                />
-              )}
-            </FormField>
+            <fieldset className="contas-acesso-screen__forma">
+              <legend>Como a pessoa vai entrar</legend>
+              {(
+                [
+                  [
+                    "convite",
+                    "Enviar convite por e-mail",
+                    "A pessoa recebe um link para criar a própria senha. O link vale por 7 dias.",
+                  ],
+                  [
+                    "senha",
+                    "Definir a senha agora",
+                    "Você informa a senha inicial e a passa para a pessoa.",
+                  ],
+                ] as const
+              ).map(([valor, rotulo, ajuda]) => (
+                <label
+                  key={valor}
+                  className="contas-acesso-screen__forma-opcao"
+                >
+                  <input
+                    type="radio"
+                    name="contas-acesso-forma"
+                    value={valor}
+                    checked={formulario.forma === valor}
+                    onChange={() =>
+                      setFormulario((prev) =>
+                        prev ? { ...prev, forma: valor, erros: {} } : prev,
+                      )
+                    }
+                  />
+                  <span>
+                    <span className="contas-acesso-screen__forma-rotulo">
+                      {rotulo}
+                    </span>
+                    <span className="contas-acesso-screen__forma-ajuda">
+                      {ajuda}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+
+            {formulario.forma === "senha" ? (
+              <FormField
+                id="contas-acesso-form-senha"
+                label="Senha inicial"
+                required
+                help="Mínimo de 15 caracteres."
+                {...(formulario.erros.password
+                  ? { error: formulario.erros.password }
+                  : {})}
+              >
+                {(control) => (
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={formulario.password}
+                    onChange={(e) =>
+                      setFormulario((prev) =>
+                        prev
+                          ? { ...prev, password: e.target.value, erros: {} }
+                          : prev,
+                      )
+                    }
+                    {...control}
+                  />
+                )}
+              </FormField>
+            ) : null}
 
             <FormField
               id="contas-acesso-form-papel"

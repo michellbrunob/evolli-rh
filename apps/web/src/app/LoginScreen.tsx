@@ -423,7 +423,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
               <>
                 <p className="login-screen__subtitle" role="status">
                   Se houver uma conta com este e-mail, você vai receber um link
-                  para criar uma senha nova. O link vale por 20 minutos.
+                  para criar uma senha nova. O link vale por 30 minutos.
                 </p>
                 <div className="login-screen__mfa-acoes">
                   <Button

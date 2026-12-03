@@ -9,12 +9,15 @@ import { PrismaService } from "../database/prisma.service";
 import { ConfiguracaoEmailService } from "./configuracao-email.service";
 import { comEnderecoDoSistema, type EmailMontado } from "./modelo-email";
 import {
+  cabeNaJanela,
   codigoDoErro,
   depoisDaFalha,
   destinoPermitido,
   ENVIANDO_PRESO_MS,
   enderecoValido,
+  fimDaJanelaDeAgrupamento,
   inicioDaJanela,
+  JANELA_DE_AGRUPAMENTO_MS,
   normalizarEndereco,
   prioridadeDe,
   vagasNaJanela,
@@ -52,7 +55,20 @@ export interface PedidoDeEmail {
   origemId?: string;
   /** Depois disto, o e-mail não sai mais (ex.: link de senha vencido). */
   expiraEm?: Date;
+  /**
+   * T226 — R-12: com `origem` e `origemId`, não entra de novo se já houver
+   * um e-mail da mesma origem para o mesmo destinatário (devolve o que já
+   * existe). Sem origem, é ignorado.
+   */
+  unico?: boolean;
+  /** T226 — R-12: não sai antes deste instante (ex.: aviso agrupado). */
+  enviarApos?: Date;
 }
+
+/** T226 — o conteúdo do aviso agrupado, montado com o início da janela. */
+export type MontagemAgrupada = (
+  inicioDaJanela: Date,
+) => Promise<{ assunto: string; conteudo: EmailMontado }>;
 
 export interface DesfechoDoEmail {
   emailId: string;
@@ -117,6 +133,14 @@ export class FilaDeEmail implements OnModuleInit, OnModuleDestroy {
   ): Promise<{ id: string; situacao: SituacaoDoEmail } | null> {
     const destinatario = normalizarEndereco(p.destinatario);
     if (!enderecoValido(destinatario)) return null;
+    if (p.unico && p.origem && p.origemId) {
+      const ja = await this.prisma.emailEnvio.findFirst({
+        where: { origem: p.origem, origemId: p.origemId, destinatario },
+        select: { id: true, situacao: true },
+        orderBy: { criadoEm: "asc" },
+      });
+      if (ja) return { id: ja.id, situacao: ja.situacao as SituacaoDoEmail };
+    }
     const cfg = await this.configuracao.efetiva();
     // Sem configuração, nada se decide ainda: fica pendente (D2); a lista
     // permitida é conferida de novo no envio.
@@ -137,6 +161,7 @@ export class FilaDeEmail implements OnModuleInit, OnModuleDestroy {
         texto: permitido ? p.conteudo.texto : null,
         situacao,
         expiraEm: p.expiraEm ?? null,
+        ...(p.enviarApos ? { proximaTentativaEm: p.enviarApos } : {}),
         origem: p.origem ?? null,
         origemId: p.origemId ?? null,
       },
@@ -147,10 +172,69 @@ export class FilaDeEmail implements OnModuleInit, OnModuleDestroy {
     );
     if (!permitido) {
       await this.avisarOrigem(linha.id, p, "bloqueado_teste");
-    } else if (this.processaAoEnfileirar()) {
+    } else if (!p.enviarApos && this.processaAoEnfileirar()) {
       setImmediate(() => void this.processarSemFalhar());
     }
     return { id: linha.id, situacao };
+  }
+
+  /**
+   * T226 — R-12/D8: o aviso agrupado. Se já há um e-mail da mesma origem
+   * para o destinatário esperando o fim da janela, o conteúdo é refeito
+   * (com o início da janela dele) e nada novo entra; senão, abre uma janela
+   * nova, que sai em `janelaMs`.
+   */
+  async enfileirarAgrupado(
+    p: Omit<PedidoDeEmail, "assunto" | "conteudo" | "unico" | "enviarApos"> & {
+      origem: string;
+      origemId: string;
+    },
+    montar: MontagemAgrupada,
+    agora: Date = new Date(),
+    janelaMs: number = JANELA_DE_AGRUPAMENTO_MS,
+  ): Promise<{
+    id: string;
+    situacao: SituacaoDoEmail;
+    agrupado: boolean;
+  } | null> {
+    const destinatario = normalizarEndereco(p.destinatario);
+    if (!enderecoValido(destinatario)) return null;
+    const aberta = await this.prisma.emailEnvio.findFirst({
+      where: {
+        origem: p.origem,
+        origemId: p.origemId,
+        destinatario,
+        situacao: "pendente",
+        tentativas: 0,
+        proximaTentativaEm: { gt: agora },
+      },
+      select: { id: true, criadoEm: true, proximaTentativaEm: true },
+      orderBy: { criadoEm: "desc" },
+    });
+    if (aberta && cabeNaJanela(aberta.proximaTentativaEm, agora)) {
+      const m = await montar(aberta.criadoEm);
+      const x = await this.prisma.emailEnvio.updateMany({
+        where: { id: aberta.id, situacao: "pendente", tentativas: 0 },
+        data: {
+          assunto: m.assunto.slice(0, 200),
+          html: m.conteudo.html,
+          texto: m.conteudo.texto,
+        },
+      });
+      if (x.count > 0) {
+        this.logger.log(`E-mail ${aberta.id} (agrupado) atualizado.`);
+        return { id: aberta.id, situacao: "pendente", agrupado: true };
+      }
+    }
+    const m = await montar(agora);
+    const r = await this.enfileirar({
+      ...p,
+      destinatario,
+      assunto: m.assunto,
+      conteudo: m.conteudo,
+      enviarApos: fimDaJanelaDeAgrupamento(agora, janelaMs),
+    });
+    return r ? { ...r, agrupado: false } : null;
   }
 
   private processaAoEnfileirar(): boolean {

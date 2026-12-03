@@ -1,6 +1,8 @@
 import {
   ConflictException,
+  Inject,
   Injectable,
+  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from "@nestjs/common";
@@ -9,6 +11,15 @@ import { AccessRole, AccessUser, Prisma } from "@prisma/client";
 import { PrismaService } from "../database/prisma.service";
 import { PasswordHashService } from "../auth/password/password-hash.service";
 import { PasswordPolicyService } from "../auth/password/password-policy.service";
+import {
+  EMAIL_NOTIFIER,
+  VALIDADE_DO_CONVITE_DE_CONTA_MS,
+  type EmailNotifier,
+} from "../auth/email/email-notifier.interface";
+import {
+  generateOpaqueToken,
+  hashOpaqueToken,
+} from "../auth/crypto/opaque-token.util";
 import {
   SessionRequestMetadata,
   SessionService,
@@ -33,7 +44,8 @@ export interface ListarUsuariosResultado {
 
 export interface CreateUserInput {
   email: string;
-  password: string;
+  /** T226 — D6: sem senha, a conta é convidada por e-mail. */
+  password?: string | undefined;
   role: AccessRole;
   companyId?: string;
   unitId?: string;
@@ -60,27 +72,49 @@ export interface PerfilProprio {
   perfilAtualizadoEm: Date | null;
 }
 
+/** T226 — D6: o papel como aparece no convite. */
+const PAPEL_NO_CONVITE: Record<AccessRole, string> = {
+  admin_tecnico: "Administração técnica",
+  master_tecnico: "Administração técnica",
+  rh: "RH",
+  dp: "DP",
+  gestor: "Gestor",
+  financeiro: "Financeiro",
+  colaborador: "Colaborador",
+  auditor: "Auditoria",
+  dpo: "Encarregado de dados (DPO)",
+};
+
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger("UsersService");
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly passwordHashService: PasswordHashService,
     private readonly passwordPolicyService: PasswordPolicyService,
     private readonly sessionService: SessionService,
     private readonly auditService: AuditService,
+    @Inject(EMAIL_NOTIFIER) private readonly emailNotifier: EmailNotifier,
   ) {}
 
   async createUser(
     input: CreateUserInput,
     auditCtx: AuditActorContext,
-  ): Promise<SafeAccessUser> {
+  ): Promise<SafeAccessUser & { convite?: true }> {
     // Autorização já aplicada pelo AuthorizationGuard (RequirePermission
     // "user_role"/"create") antes deste método rodar.
-    if (!this.passwordPolicyService.isValid(input.password)) {
+    const convidar = input.password === undefined;
+    if (!convidar && !this.passwordPolicyService.isValid(input.password!)) {
       throw new UnprocessableEntityException();
     }
 
-    const passwordHash = await this.passwordHashService.hash(input.password);
+    // T226 — D6: no convite, a senha guardada é aleatória e ninguém a
+    // conhece; a pessoa cria a dela pelo link (7 dias, uso único).
+    const passwordHash = await this.passwordHashService.hash(
+      convidar ? generateOpaqueToken() : input.password!,
+    );
+    const tokenDoConvite = convidar ? generateOpaqueToken() : null;
 
     const user = await this.prisma.$transaction(async (tx) => {
       const created = await tx.accessUser.create({
@@ -113,17 +147,70 @@ export class UsersService {
         tx,
       );
 
+      if (tokenDoConvite) {
+        await tx.accessPasswordResetToken.create({
+          data: {
+            userId: created.id,
+            tokenHash: hashOpaqueToken(tokenDoConvite),
+            expiresAt: new Date(Date.now() + VALIDADE_DO_CONVITE_DE_CONTA_MS),
+          },
+        });
+        await this.auditService.record(
+          {
+            actorType: "user",
+            actorUserId: auditCtx.actor.id,
+            actorRole: auditCtx.actor.role,
+            companyId: auditCtx.actor.companyId,
+            action: "conta_convite_enviado",
+            resource: "access_user",
+            resourceId: created.id,
+            ip: auditCtx.metadata.ip,
+            userAgent: auditCtx.metadata.userAgent,
+            result: "success",
+            requestId: auditCtx.metadata.requestId,
+          },
+          tx,
+        );
+      }
+
       return created;
     });
 
-    return toSafeUser(user);
+    if (tokenDoConvite) {
+      // Depois do commit: a falha da fila não desfaz a conta (o RH pode
+      // pedir "Esqueci minha senha" pela pessoa, ou ela mesma).
+      try {
+        const empresa = user.companyId
+          ? await this.prisma.empresa.findUnique({
+              where: { id: user.companyId },
+              select: { nome: true },
+            })
+          : null;
+        await this.emailNotifier.notifyAccountInvitation(
+          user.email,
+          tokenDoConvite,
+          {
+            empresa: empresa?.nome ?? null,
+            papel: PAPEL_NO_CONVITE[user.role],
+          },
+        );
+      } catch (erro) {
+        this.logger.warn(
+          `Convite da conta ${user.id} não entrou na fila: ${(erro as Error).name}.`,
+        );
+      }
+    }
+
+    return tokenDoConvite
+      ? { ...toSafeUser(user), convite: true }
+      : toSafeUser(user);
   }
 
   async updateRole(
     targetUserId: string,
     role: AccessRole,
     auditCtx: AuditActorContext,
-  ): Promise<SafeAccessUser> {
+  ): Promise<SafeAccessUser & { convite?: true }> {
     // Autorização já aplicada pelo AuthorizationGuard (RequirePermission
     // "user_role"/"alter") antes deste método rodar.
     //

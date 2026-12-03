@@ -486,7 +486,7 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       if (primeira) {
         expect(geral.body.para).toBe(primeira.email);
         expect(geral.body.assunto).toBe(
-          `${primeira.nome.split(" ")[0]}, a Empresa PRTA convidou você para o Portal do Colaborador`,
+          `${primeira.nome.split(" ")[0]}, a Empresa PRTA liberou seu acesso ao Portal do Colaborador`,
         );
       } else {
         expect(geral.body.para).toBeNull();
