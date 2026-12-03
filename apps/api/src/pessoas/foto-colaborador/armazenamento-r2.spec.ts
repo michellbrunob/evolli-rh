@@ -62,6 +62,19 @@ describe("ArmazenamentoR2", () => {
     expect(await new ArmazenamentoR2().ler(CHAVE)).toBeNull();
   });
 
+  it("T225 — faixa: GET com Range e só os bytes pedidos", async () => {
+    responder(206, "byt");
+    const r2 = new ArmazenamentoR2();
+    expect((await r2.lerFaixa(CHAVE, 0, 2))?.toString()).toBe("byt");
+    const cabecalhos = chamadas[0]!.init.headers as Record<string, string>;
+    expect(cabecalhos.range).toBe("bytes=0-2");
+    // Servidor que ignora a faixa (200 com tudo): corta no lado da API.
+    responder(200, "bytes");
+    expect((await r2.lerFaixa(CHAVE, 1, 2))?.toString()).toBe("yt");
+    responder(404);
+    expect(await r2.lerFaixa(CHAVE, 0, 2)).toBeNull();
+  });
+
   it("DELETE aceita 204 e 404 (idempotente)", async () => {
     responder(204);
     await expect(new ArmazenamentoR2().apagar(CHAVE)).resolves.toBeUndefined();

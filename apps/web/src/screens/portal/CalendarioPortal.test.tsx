@@ -88,6 +88,32 @@ describe("T224 — Calendário do Portal", () => {
     vi.mocked(obterCalendario).mockImplementation(async (m) => calendario(m));
   });
 
+  it("T225 — evento do mural entra no dia, com o horário e o local", () => {
+    const mapa = eventosDoMes({
+      ...calendario(MES),
+      eventos: [
+        {
+          id: "e1",
+          titulo: "Café com o RH",
+          dia: `${MES}-10`,
+          inicio: `${MES}-10T13:00:00.000Z`,
+          fim: `${MES}-10T14:00:00.000Z`,
+          formato: "local",
+          local: "Sala 2",
+        },
+      ],
+    });
+    expect(mapa.get(`${MES}-10`)).toEqual([
+      {
+        tipo: "evento",
+        dia: `${MES}-10`,
+        titulo: "Café com o RH",
+        detalhe: "Sala 2",
+        quando: "10:00 – 11:00",
+      },
+    ]);
+  });
+
   it("contas de mês: virada de ano e dias do mês", () => {
     expect(somarMes("2026-12", 1)).toBe("2027-01");
     expect(somarMes("2026-01", -1)).toBe("2025-12");
@@ -184,8 +210,16 @@ describe("T224 — Calendário do Portal", () => {
     )!;
     expect(marca).toHaveTextContent("Bruno Sintético");
     expect(marca.textContent).not.toMatch(/Aniversário/);
-    // Sem "Eventos da empresa" (o Evolli não tem eventos da empresa).
-    expect(screen.queryByText("Eventos da empresa")).toBeNull();
+    // T225 (C-06) — os eventos da empresa abrem a legenda.
+    const legenda = screen.getByRole("list", { name: "Legenda" });
+    expect(within(legenda).getAllByRole("listitem")[0]).toHaveTextContent(
+      "Eventos da empresa",
+    );
+    expect(
+      screen.getByText(
+        "Eventos da Empresa Sintética, feriados, aniversários e as suas férias e ausências.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("P-23 — Lista: 'A partir de hoje', segue além do mês, 'Dia todo' e ícone por tipo", async () => {

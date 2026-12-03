@@ -35,6 +35,11 @@ vi.mock("./AniversariantesDoPortal", () => ({
   ),
 }));
 vi.mock("./AtualizarEmails", () => ({ AtualizarEmails: () => null }));
+// T225 — o mural da página fala com um cliente em memória.
+vi.mock("../../api/muralClient", async () => {
+  const { clienteDeTeste } = await import("../mural/clienteDeTeste");
+  return { clienteDoMural: () => clienteDeTeste("rh") };
+});
 
 import { PortalRhScreen, prazoDoConvite } from "./PortalRhScreen";
 import {
@@ -157,7 +162,7 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Boas-vindas ao Portal, Rita!",
+        name: "Boas-vindas ao mural, Rita!",
       }),
     ).toBeInTheDocument();
     expect(titulo).toHaveBeenCalledWith("portal-rh-titulo");
@@ -168,7 +173,7 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
     ).toBeInTheDocument();
     expect(document.title).toBe("Portal · Evolli");
     const passos = screen.getByRole("region", {
-      name: /O Portal está pronto/,
+      name: /Seu mural está pronto/,
     });
     const numeros = within(passos).getByRole("list", {
       name: "Situação do time",
@@ -205,12 +210,22 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
     expect(
       within(lateral).getByRole("button", { name: "Convidar 3 pessoas" }),
     ).toBeEnabled();
-    // F-13 — Aniversariantes antes; Convites do Portal por último.
+    // F-13 / T225 — imagem fixada, próximos eventos, aniversariantes e,
+    // por último, Convites do Portal.
     const aside = lateral.closest("aside")!;
-    const ordem = [...aside.querySelectorAll(":scope > section")].map(
-      (s) => s.getAttribute("aria-label") ?? s.getAttribute("aria-labelledby"),
+    await waitFor(() =>
+      expect(
+        [...aside.querySelectorAll(":scope > section")].map(
+          (s) =>
+            s.getAttribute("aria-label") ?? s.getAttribute("aria-labelledby"),
+        ),
+      ).toEqual([
+        "Imagem fixada no mural",
+        "portal-rh-eventos-titulo",
+        "Aniversariantes",
+        "portal-rh-convites-titulo",
+      ]),
     );
-    expect(ordem).toEqual(["Aniversariantes", "portal-rh-convites-titulo"]);
   });
 
   it("singular nos números e saudação sem nome", async () => {
@@ -224,7 +239,7 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Boas-vindas ao Portal!",
+        name: "Boas-vindas ao mural!",
       }),
     ).toBeInTheDocument();
     const numeros = screen.getByRole("list", { name: "Situação do time" });
@@ -267,14 +282,14 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
       await screen.findByRole("button", { name: "Lembrar depois" }),
     );
     expect(
-      screen.queryByRole("region", { name: /O Portal está pronto/ }),
+      screen.queryByRole("region", { name: /Seu mural está pronto/ }),
     ).toBeNull();
     expect(window.localStorage.getItem(CHAVE_PRIMEIROS_PASSOS)).toBe("oculto");
     fireEvent.click(
       screen.getByRole("button", { name: "Mostrar os primeiros passos" }),
     );
     expect(
-      screen.getByRole("region", { name: /O Portal está pronto/ }),
+      screen.getByRole("region", { name: /Seu mural está pronto/ }),
     ).toBeInTheDocument();
   });
 
@@ -312,13 +327,28 @@ describe("T224 — gaveta Quem ainda não está no Portal", () => {
       name: "Quem ainda não está no Portal",
     });
     expect(gaveta).toHaveTextContent("4 pessoas ainda não criaram a conta");
+    // Organização da referência: avião no cabeçalho; filtros logo abaixo,
+    // em pílulas de texto, nesta ordem.
+    expect(gaveta.querySelector(".portal-rh-gaveta__icone svg")).not.toBeNull();
+    const filtros = gaveta.querySelector(".portal-rh-gaveta__filtros")!;
+    expect(
+      [...filtros.querySelectorAll("button")].map((b) => b.textContent),
+    ).toEqual([
+      "Todos · 4",
+      "Não convidados · 2",
+      "Convite enviado · 1",
+      "Sem e-mail · 1",
+    ]);
+    expect(filtros.querySelector("[aria-pressed='true']")).toHaveClass(
+      "portal-rh-gaveta__filtro",
+    );
     // Sem caixa, sem busca, sem paginação, sem botões por linha.
     expect(within(gaveta).queryByRole("checkbox")).toBeNull();
     expect(within(gaveta).queryByRole("searchbox")).toBeNull();
     const linhas = within(gaveta).getAllByRole("link");
     expect(linhas.map((l) => l.textContent)).toEqual([
-      "ASAna SintéticaAnalista · OperaçõesAinda não convidado",
-      "BSBruno SintéticoAnalista · OperaçõesAinda não convidado",
+      "ASAna SintéticaAnalista · OperaçõesAinda sem convite",
+      "BSBruno SintéticoAnalista · OperaçõesAinda sem convite",
       "CSCarla SintéticaAnalista · OperaçõesConvite enviado em 01/12",
       "DSDavi SintéticoNão informadoSem e-mail no cadastro",
     ]);
@@ -420,7 +450,7 @@ describe("T224 — Convidar o time para o Portal", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: /Boas-vindas ao Portal/,
+        name: /Boas-vindas ao mural/,
       }),
     ).toBeInTheDocument();
     expect(window.location.hash).toBe("#/portal-do-colaborador");
@@ -441,7 +471,7 @@ describe("T224 — Convidar o time para o Portal", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: /Boas-vindas ao Portal/,
+        name: /Boas-vindas ao mural/,
       }),
     ).toBeInTheDocument();
   });

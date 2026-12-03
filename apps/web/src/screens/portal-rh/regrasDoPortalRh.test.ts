@@ -61,8 +61,8 @@ describe("gaveta do Portal no RH", () => {
 
   it("estado em texto e cargo · departamento", () => {
     expect(estadoDaLinha(PESSOAS[0]!)).toBe("Convite enviado em 01/12");
-    expect(estadoDaLinha(PESSOAS[1]!)).toBe("Ainda não convidado");
-    expect(estadoDaLinha(PESSOAS[2]!)).toBe("Ainda não convidado");
+    expect(estadoDaLinha(PESSOAS[1]!)).toBe("Ainda sem convite");
+    expect(estadoDaLinha(PESSOAS[2]!)).toBe("Ainda sem convite");
     expect(estadoDaLinha(PESSOAS[3]!)).toBe("Sem e-mail no cadastro");
     expect(cargoEDepartamento(PESSOAS[1]!)).toBe("Analista · Operações");
     expect(cargoEDepartamento(PESSOAS[3]!)).toBe("Não informado");

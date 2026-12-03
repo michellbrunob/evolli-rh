@@ -74,6 +74,11 @@
   background: var(--status-warning-ink);
 }
 
+/* T225 — eventos do mural. */
+.portal-calendario__ponto--evento {
+  background: var(--color-action);
+}
+
 .portal-calendario__semana,
 .portal-calendario__dias {
   margin: 0;
@@ -221,6 +226,11 @@
 .portal-calendario__icone--ausencia {
   background: var(--modelo-laranja-fundo);
   color: var(--modelo-laranja);
+}
+
+.portal-calendario__icone--evento {
+  background: var(--modelo-azul-fundo);
+  color: var(--modelo-azul);
 }
 
 .portal-calendario__celula--fora {

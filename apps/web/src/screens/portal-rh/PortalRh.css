@@ -814,6 +814,17 @@
   min-width: 0;
 }
 
+/* T225 — a coluna principal: aprovações e, abaixo, o mural. */
+.portal-rh-inicio__coluna {
+  display: grid;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+
+.portal-rh-inicio__coluna > .portal-rh__cartao {
+  margin-bottom: 0;
+}
+
 .portal-rh-inicio__lateral .portal-rh__cartao {
   margin-bottom: 0;
 }
@@ -1139,4 +1150,50 @@
     width: 100%;
     justify-content: center;
   }
+}
+
+/* T225 (V-20) — a coluna da direita só em telas largas, como o mural. */
+@media (max-width: 1023px) {
+  .portal-rh-inicio__lateral {
+    display: none;
+  }
+}
+
+/* T225 — gaveta "Quem ainda não está no Portal" organizada como a
+ * referência: filtros em pílulas de texto logo abaixo do cabeçalho,
+ * separados por um filete; a ativa com fundo suave e a cor de destaque. */
+.portal-rh-gaveta__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xxs) var(--space-xs);
+  margin: 0 0 var(--space-sm);
+  padding: 0 0 var(--space-sm);
+  border-bottom: var(--divisor);
+}
+
+.portal-rh-gaveta__filtro {
+  min-height: 36px;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.portal-rh-gaveta__filtro:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.portal-rh-gaveta__filtro[aria-pressed="true"] {
+  background: var(--evolli-azul-suave);
+  color: var(--color-action);
+}
+
+.portal-rh-gaveta__nome {
+  font-weight: var(--weight-strong);
 }

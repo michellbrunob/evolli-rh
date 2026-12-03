@@ -14,6 +14,11 @@ export interface ArmazenamentoDeObjetos {
   ler(chave: string): Promise<Buffer | null>;
   /** Idempotente: apagar o que não existe não é erro. */
   apagar(chave: string): Promise<void>;
+  /**
+   * T225 — só os bytes de `inicio` a `fim` (inclusive), para a faixa
+   * (`Range`) do vídeo do mural; `null` quando o objeto não existe.
+   */
+  lerFaixa?(chave: string, inicio: number, fim: number): Promise<Buffer | null>;
 }
 
 /** O armazenamento não respondeu, recusou ou não está configurado. */
@@ -46,5 +51,15 @@ export class ArmazenamentoEmMemoria implements ArmazenamentoDeObjetos {
   async apagar(chave: string): Promise<void> {
     if (this.falhar("apagar", chave)) throw new ArmazenamentoIndisponivel();
     this.objetos.delete(chave);
+  }
+
+  async lerFaixa(
+    chave: string,
+    inicio: number,
+    fim: number,
+  ): Promise<Buffer | null> {
+    if (this.falhar("ler", chave)) throw new ArmazenamentoIndisponivel();
+    const corpo = this.objetos.get(chave)?.corpo;
+    return corpo ? Buffer.from(corpo.subarray(inicio, fim + 1)) : null;
   }
 }

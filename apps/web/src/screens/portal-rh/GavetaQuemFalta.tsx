@@ -11,7 +11,7 @@ import { rotaDaFicha } from "../../app/rotasDoShell";
 import { Button } from "../../components";
 import { plural } from "../../format/plural";
 import { Sheet } from "../../ui";
-import { IconeEnviar } from "../../ui/icones";
+import { IconeAviao, IconeEnviar } from "../../ui/icones";
 import {
   FILTROS_DA_GAVETA,
   cargoEDepartamento,
@@ -49,8 +49,11 @@ export function GavetaQuemFalta({
       titulo="Quem ainda não está no Portal"
       subtitulo={`${plural(todas.length, "pessoa ainda não criou", "pessoas ainda não criaram")} a conta`}
       icone={
-        <span className="portal-rh__icone-quadro" aria-hidden="true">
-          <IconeEnviar tamanho={20} />
+        <span
+          className="portal-rh__icone-quadro portal-rh-gaveta__icone"
+          aria-hidden="true"
+        >
+          <IconeAviao tamanho={20} />
         </span>
       }
       onFechar={onFechar}
@@ -75,7 +78,7 @@ export function GavetaQuemFalta({
       }
     >
       <div
-        className="portal-rh__pilulas"
+        className="portal-rh-gaveta__filtros"
         role="group"
         aria-label="Filtrar quem ainda não está no Portal"
       >
@@ -83,7 +86,7 @@ export function GavetaQuemFalta({
           <button
             key={f}
             type="button"
-            className="portal-rh__pilula"
+            className="portal-rh-gaveta__filtro"
             aria-pressed={filtro === f}
             onClick={() => setFiltro(f)}
           >

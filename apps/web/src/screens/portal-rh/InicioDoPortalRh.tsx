@@ -4,8 +4,17 @@
  * de e-mail e quem já entrou), as aprovações que chegam pelo Portal
  * (alterações de dados e pedidos, com contador) e, ao lado, o cartão
  * "Convites do Portal" e os aniversariantes.
+ *
+ * T225 — o Mural do Portal (compositor, filtros e publicações) abaixo das
+ * aprovações; na coluna, "Fixar uma imagem" e "Próximos eventos".
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { clienteDoMural } from "../../api/muralClient";
+import { MuralDoPortal } from "../mural/MuralDoPortal";
+import {
+  ImagemFixadaDoMural,
+  ProximosEventosDoMural,
+} from "../mural/LateralDoMural";
 import {
   listarAlteracoes,
   listarPedidosDoPortal,
@@ -15,7 +24,12 @@ import { Button } from "../../components";
 import { diaCivilDeHoje, diaPorExtensoComSemana } from "../../format/data";
 import { plural } from "../../format/plural";
 import { ROTA_DO_CONVIDAR_O_TIME } from "../../app/rotasDoShell";
-import { IconeCadeado, IconeEmail, IconeEnviar } from "../../ui/icones";
+import {
+  IconeCadeado,
+  IconeCalendario,
+  IconeEmail,
+  IconeEnviar,
+} from "../../ui/icones";
 import { AlteracoesDoPortal } from "./AlteracoesDoPortal";
 import { AniversariantesDoPortal } from "./AniversariantesDoPortal";
 import { PedidosDoPortal } from "./PedidosDoPortal";
@@ -69,6 +83,8 @@ export function InicioDoPortalRh({
   readonly onComoFunciona: () => void;
 }) {
   const [oculto, setOculto] = useState(lerOculto);
+  const mural = useMemo(() => clienteDoMural("rh"), []);
+  const [vezDosEventos, setVezDosEventos] = useState(0);
   const [aba, setAba] = useState<Aprovacao>("alteracoes");
   const [pendentes, setPendentes] = useState<Record<Aprovacao, number>>({
     alteracoes: 0,
@@ -105,8 +121,8 @@ export function InicioDoPortalRh({
         <p className="portal-rh-inicio__data">{hoje}</p>
         <h1 id={PORTAL_RH_TITULO_ID} className="portal-rh__titulo">
           {primeiroNome
-            ? `Boas-vindas ao Portal, ${primeiroNome}!`
-            : "Boas-vindas ao Portal!"}
+            ? `Boas-vindas ao mural, ${primeiroNome}!`
+            : "Boas-vindas ao mural!"}
         </h1>
         {oculto ? (
           <button
@@ -136,13 +152,13 @@ export function InicioDoPortalRh({
               id="portal-rh-passos-titulo"
               className="portal-rh-passos__titulo"
             >
-              O Portal está pronto.
+              Seu mural está pronto.
               <br />
               Agora, chame o time.
             </h2>
             <p className="portal-rh-passos__descricao">
               Cada pessoa recebe um e-mail, cria a própria senha e passa a ver
-              os próprios dados, os benefícios e as pesquisas da empresa.
+              as publicações, os benefícios e as pesquisas da empresa.
             </p>
             <ul
               className="portal-rh-passos__numeros"
@@ -213,66 +229,107 @@ export function InicioDoPortalRh({
       )}
 
       <div className="portal-rh-inicio__grade">
-        <section
-          className="portal-rh__cartao portal-rh-inicio__principal"
-          aria-labelledby="portal-rh-aprovacoes"
-        >
-          <h2 id="portal-rh-aprovacoes" className="portal-rh__cartao-titulo">
-            Pedidos que chegam pelo Portal
-          </h2>
-          <div
-            className="portal-rh__abas"
-            role="tablist"
-            aria-label="Pedidos que chegam pelo Portal"
-          >
-            {(
-              [
-                ["alteracoes", "Alterações de dados"],
-                ["pedidos", "Pedidos do Portal"],
-              ] as const
-            ).map(([id, rotulo]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                id={`portal-rh-aba-${id}`}
-                aria-selected={aba === id}
-                aria-controls="portal-rh-painel"
-                className="evolli-aba"
-                onClick={() => setAba(id)}
-              >
-                {rotulo}
-                {pendentes[id] > 0 ? (
-                  <span
-                    className="portal-rh__contador"
-                    aria-label={plural(pendentes[id], "pendente", "pendentes")}
-                  >
-                    {pendentes[id]}
-                  </span>
-                ) : null}
-              </button>
-            ))}
+        <div className="portal-rh-inicio__coluna">
+          <div className="portal-rh-inicio__mural">
+            <MuralDoPortal
+              lado="rh"
+              cliente={mural}
+              onMudou={() => setVezDosEventos((v) => v + 1)}
+            />
           </div>
-          <div
-            id="portal-rh-painel"
-            role="tabpanel"
-            aria-labelledby={`portal-rh-aba-${aba}`}
+          <section
+            className="portal-rh__cartao portal-rh-inicio__principal"
+            aria-labelledby="portal-rh-aprovacoes"
           >
-            {aba === "alteracoes" ? (
-              <AlteracoesDoPortal
-                onPendentes={(n) =>
-                  setPendentes((p) => ({ ...p, alteracoes: n }))
-                }
-              />
-            ) : (
-              <PedidosDoPortal
-                onPendentes={(n) => setPendentes((p) => ({ ...p, pedidos: n }))}
-              />
-            )}
-          </div>
-        </section>
+            <h2 id="portal-rh-aprovacoes" className="portal-rh__cartao-titulo">
+              Pedidos que chegam pelo Portal
+            </h2>
+            <div
+              className="portal-rh__abas"
+              role="tablist"
+              aria-label="Pedidos que chegam pelo Portal"
+            >
+              {(
+                [
+                  ["alteracoes", "Alterações de dados"],
+                  ["pedidos", "Pedidos do Portal"],
+                ] as const
+              ).map(([id, rotulo]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`portal-rh-aba-${id}`}
+                  aria-selected={aba === id}
+                  aria-controls="portal-rh-painel"
+                  className="evolli-aba"
+                  onClick={() => setAba(id)}
+                >
+                  {rotulo}
+                  {pendentes[id] > 0 ? (
+                    <span
+                      className="portal-rh__contador"
+                      aria-label={plural(
+                        pendentes[id],
+                        "pendente",
+                        "pendentes",
+                      )}
+                    >
+                      {pendentes[id]}
+                    </span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+            <div
+              id="portal-rh-painel"
+              role="tabpanel"
+              aria-labelledby={`portal-rh-aba-${aba}`}
+            >
+              {aba === "alteracoes" ? (
+                <AlteracoesDoPortal
+                  onPendentes={(n) =>
+                    setPendentes((p) => ({ ...p, alteracoes: n }))
+                  }
+                />
+              ) : (
+                <PedidosDoPortal
+                  onPendentes={(n) =>
+                    setPendentes((p) => ({ ...p, pedidos: n }))
+                  }
+                />
+              )}
+            </div>
+          </section>
+        </div>
 
         <aside className="portal-rh-inicio__lateral" aria-label="Convites">
+          <ImagemFixadaDoMural
+            cliente={mural}
+            embrulho={(c) => (
+              <section
+                className="portal-rh__cartao"
+                aria-label="Imagem fixada no mural"
+              >
+                {c}
+              </section>
+            )}
+          />
+          <section
+            className="portal-rh__cartao"
+            aria-labelledby="portal-rh-eventos-titulo"
+          >
+            <h2
+              id="portal-rh-eventos-titulo"
+              className="portal-rh__cartao-titulo"
+            >
+              <span className="portal-rh__icone-quadro" aria-hidden="true">
+                <IconeCalendario tamanho={16} />
+              </span>
+              Próximos eventos
+            </h2>
+            <ProximosEventosDoMural cliente={mural} vez={vezDosEventos} />
+          </section>
           <AniversariantesDoPortal />
           <section
             className="portal-rh__cartao"

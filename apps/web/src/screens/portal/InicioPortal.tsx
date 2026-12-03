@@ -3,9 +3,18 @@
  * "Para você" com as pendências da própria pessoa (cada uma leva à tela que
  * a resolve) e, ao lado, os próximos eventos da empresa (feriados ficam no
  * Calendário) e os aniversariantes.
- * O mural de comunicados fica para a fatia 2 (D6).
+ * T225 — o Mural do Portal entra abaixo do "Para você"; ao lado, a imagem
+ * fixada pela empresa e os próximos eventos do mural. Abrir o Início zera o
+ * contador de novidades do menu.
  */
+import { useEffect, useMemo } from "react";
 import { obterInicio, type InicioDoPortal } from "../../api/portalClient";
+import { clienteDoMural } from "../../api/muralClient";
+import { MuralDoPortal } from "../mural/MuralDoPortal";
+import {
+  ImagemFixadaDoMural,
+  ProximosEventosDoMural,
+} from "../mural/LateralDoMural";
 import { Button } from "../../components";
 import {
   diaCivilDeHoje,
@@ -109,9 +118,17 @@ export function eventosDaEmpresa<T extends { tipo: string }>(
 }
 
 export function InicioPortal() {
-  const { perfil, navegar, celular } = usePortal();
+  const { perfil, navegar, celular, recarregarPerfil } = usePortal();
   const { dados, estado, recarregar } = useCarga(obterInicio);
   const hoje = diaCivilDeHoje();
+  const mural = useMemo(() => clienteDoMural("colaborador"), []);
+  const novas = perfil.pendencias.muralNovas ?? 0;
+
+  // R-19 — abrir o Início é ver o mural: zera o contador do menu.
+  useEffect(() => {
+    if (novas === 0) return;
+    void mural.marcarVisita().then(recarregarPerfil, () => undefined);
+  }, [mural, novas, recarregarPerfil]);
 
   return (
     <div className="portal-inicio">
@@ -132,8 +149,15 @@ export function InicioPortal() {
               onIr={navegar}
               compacto={celular}
             />
+            <MuralDoPortal lado="colaborador" cliente={mural} />
           </div>
           <div className="portal-grade__lateral">
+            <ImagemFixadaDoMural
+              cliente={mural}
+              embrulho={(c) => (
+                <Cartao className="portal-cartao--suave">{c}</Cartao>
+              )}
+            />
             <Cartao
               titulo={
                 <span className="portal-inicio__titulo-com-icone">
@@ -153,30 +177,7 @@ export function InicioPortal() {
                 </button>
               }
             >
-              {eventosDaEmpresa(dados.eventos).length === 0 ? (
-                <p className="portal-inicio__vazio">
-                  Nenhum evento agendado por enquanto.
-                </p>
-              ) : (
-                <ul className="portal-lista">
-                  {eventosDaEmpresa(dados.eventos).map((e) => (
-                    <li
-                      key={`${e.dia}-${e.nome}`}
-                      className="portal-lista__item"
-                    >
-                      <span className="portal-icone-quadro" aria-hidden="true">
-                        <IconeCalendario tamanho={20} />
-                      </span>
-                      <span className="portal-lista__texto">
-                        <p className="portal-lista__titulo">{e.nome}</p>
-                        <p className="portal-lista__sub">
-                          {diaPorExtensoComSemana(e.dia)}
-                        </p>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <ProximosEventosDoMural cliente={mural} />
             </Cartao>
             <Cartao
               titulo={
@@ -191,7 +192,7 @@ export function InicioPortal() {
               <p className="portal-inicio__subtitulo">Próximos</p>
               {dados.aniversarios.length === 0 ? (
                 <p className="portal-inicio__vazio">
-                  Nenhum aniversário nos próximos dias.
+                  Ninguém faz aniversário nos próximos 30 dias.
                 </p>
               ) : (
                 <ul className="portal-lista">
@@ -206,9 +207,6 @@ export function InicioPortal() {
                       <span className="portal-lista__texto">
                         <p className="portal-lista__titulo portal-inicio__nome">
                           {a.nome}
-                          {a.voce ? (
-                            <span className="portal-inicio__voce"> (você)</span>
-                          ) : null}
                         </p>
                       </span>
                       <span className="portal-inicio__dia">

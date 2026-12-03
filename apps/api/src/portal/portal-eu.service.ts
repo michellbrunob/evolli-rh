@@ -22,6 +22,8 @@ import { motivoIndisponivel } from "../pesquisas/regras-pesquisa";
 import { VALIDADE_DO_PASSE_MS } from "../pesquisas/pesquisa-publica.service";
 import type { AlvoDoPortal } from "./portal.guard";
 import { RecusaDoPortalException } from "./recusa-do-portal";
+import { MuralService } from "./mural/mural.service";
+import { aniversariosDoInicio } from "./aniversariantes";
 import { senhaDoPortalValida } from "./regras-portal";
 import { tempoDaPesquisaNoPortal } from "./regras-pedidos";
 
@@ -89,6 +91,7 @@ export class PortalEuService {
     private readonly auditService: AuditService,
     private readonly sessoes: SessionService,
     private readonly hash: PasswordHashService,
+    private readonly mural: MuralService,
   ) {}
 
   // ------------------------------------------------------------ perfil
@@ -195,7 +198,7 @@ export class PortalEuService {
   }
 
   async pendencias(alvo: AlvoDoPortal) {
-    const [pesquisas, pedidos, alteracao] = await Promise.all([
+    const [pesquisas, pedidos, alteracao, mural] = await Promise.all([
       this.pesquisasAbertas(alvo),
       this.prisma.ausencia.count({
         where: {
@@ -215,11 +218,19 @@ export class PortalEuService {
           situacao: "pendente",
         },
       }),
+      // T225 — R-19: publicações novas no mural desde a última visita.
+      this.mural.novidades({
+        usuarioId: alvo.userId,
+        empresaId: alvo.empresaId,
+        moderador: false,
+        votante: true,
+      }),
     ]);
     return {
       pesquisas: pesquisas.length,
       pedidosEmAberto: pedidos,
       alteracaoPendente: alteracao > 0,
+      muralNovas: mural.novas,
     };
   }
 
@@ -281,25 +292,12 @@ export class PortalEuService {
       this.aniversarios(alvo),
       this.feriadosLocais(alvo, hoje, ate),
     ]);
-    const proximosAniversarios = aniversarios
-      .map((a) => {
-        const esteAno = `${hoje.slice(0, 4)}-${a.mesDia}`;
-        const dia =
-          esteAno >= hoje
-            ? esteAno
-            : `${Number(hoje.slice(0, 4)) + 1}-${a.mesDia}`;
-        return {
-          nome: a.nome,
-          dia,
-          voce: a.colaboradorId === alvo.colaboradorId,
-        };
-      })
-      .filter((a) => a.dia <= somarDias(hoje, 45))
-      .sort(
-        (a, b) =>
-          a.dia.localeCompare(b.dia) || a.nome.localeCompare(b.nome, "pt-BR"),
-      )
-      .slice(0, 8);
+    // T225 (C-01) — próximos 30 dias, até 4.
+    const proximosAniversarios = aniversariosDoInicio(
+      aniversarios,
+      hoje,
+      alvo.colaboradorId,
+    );
     const eventos = [...this.feriadosNacionais(hoje, ate), ...locais]
       .sort((a, b) => a.dia.localeCompare(b.dia))
       .slice(0, 4)
@@ -351,6 +349,14 @@ export class PortalEuService {
         fim: a.fim ? diaDe(a.fim) : null,
         status: a.status,
       })),
+      // T225 — R-18: os eventos do mural no mês.
+      eventos: (
+        await this.mural.eventosEntre(
+          alvo.empresaId,
+          new Date(`${de}T00:00:00.000-03:00`),
+          new Date(`${somarDias(ate, 1)}T00:00:00.000-03:00`),
+        )
+      ).map((e) => ({ ...e, dia: diaEmSaoPaulo(e.inicio) })),
       proximos: await this.proximos(alvo, aniversarios),
     };
   }
@@ -404,6 +410,18 @@ export class PortalEuService {
           dia: diaDe(a.inicio),
           nome: a.tipo,
           tipo: "ausencia",
+        })),
+        // T225 — os eventos do mural também entram nos próximos.
+        ...(
+          await this.mural.eventosEntre(
+            alvo.empresaId,
+            new Date(`${hoje}T00:00:00.000-03:00`),
+            new Date(`${somarDias(ate, 1)}T00:00:00.000-03:00`),
+          )
+        ).map((e) => ({
+          dia: diaEmSaoPaulo(e.inicio),
+          nome: e.titulo,
+          tipo: "evento",
         })),
       ];
     return itens
@@ -969,4 +987,11 @@ export class PortalEuService {
       );
     });
   }
+}
+
+/** T225 — o dia civil de São Paulo (UTC−3) de um instante ISO. */
+function diaEmSaoPaulo(iso: string): string {
+  return new Date(new Date(iso).getTime() - 3 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
 }

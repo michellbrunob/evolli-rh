@@ -5,6 +5,7 @@ import {
   UnprocessableEntityException,
 } from "@nestjs/common";
 import type { CaminhoDoPlano } from "../../desenvolvimento/regras-pdi";
+import type { CodigoDoMural } from "../../portal/mural/regras-mural";
 
 /**
  * T179 — erro por campo no contrato HTTP, **sem refletir o valor** enviado
@@ -398,7 +399,9 @@ export type CodigoDeRecusa =
   | "chave_de_segredos_ausente"
   // T221 — desligar o antivírus pede confirmação explícita.
   | "confirmacao_necessaria"
-  | "sem_email_no_cadastro";
+  | "sem_email_no_cadastro"
+  // T225 — Mural do Portal (publicação, anexo, voto, comentário, link).
+  | CodigoDoMural;
 
 /**
  * 422 com um código estável. Hoje só um caso: a mesma chave de idempotência
@@ -425,7 +428,10 @@ export type CodigoDeIndisponibilidade =
   | "evidencia_armazenamento_indisponivel"
   // T218 — anexo do ponto do PDI.
   | "pdi_anexo_verificacao_indisponivel"
-  | "pdi_anexo_armazenamento_indisponivel";
+  | "pdi_anexo_armazenamento_indisponivel"
+  // T225 — anexo do mural e imagem fixada.
+  | "mural_anexo_verificacao_indisponivel"
+  | "mural_anexo_armazenamento_indisponivel";
 
 export class IndisponibilidadeException extends ServiceUnavailableException {
   constructor(readonly codigo: CodigoDeIndisponibilidade) {

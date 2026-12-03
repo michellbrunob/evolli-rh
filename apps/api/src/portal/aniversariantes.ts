@@ -34,3 +34,40 @@ export function proximosAniversariantes(
       mesDia: p.mesDia,
     }));
 }
+
+/** T225 (C-01) — a janela e o limite do Início do Portal. */
+export const JANELA_DE_ANIVERSARIOS_DIAS = 30;
+export const LIMITE_DE_ANIVERSARIOS = 4;
+
+/**
+ * Os aniversários do Início do Portal: dos próximos 30 dias (contando
+ * hoje), até 4, com o dia no ano em que caem e se é a própria pessoa.
+ */
+export function aniversariosDoInicio(
+  pessoas: readonly Aniversariante[],
+  hoje: string,
+  colaboradorId: string,
+): { nome: string; dia: string; voce: boolean }[] {
+  const ano = Number(hoje.slice(0, 4));
+  const base = Date.parse(`${hoje}T00:00:00Z`);
+  return pessoas
+    .map((p) => {
+      const esteAno = `${ano}-${p.mesDia}`;
+      const dia = esteAno >= hoje ? esteAno : `${ano + 1}-${p.mesDia}`;
+      const dias = Math.round((Date.parse(`${dia}T00:00:00Z`) - base) / 864e5);
+      return { p, dia, dias };
+    })
+    .filter(
+      (x) => Number.isFinite(x.dias) && x.dias <= JANELA_DE_ANIVERSARIOS_DIAS,
+    )
+    .sort(
+      (a, b) =>
+        a.dia.localeCompare(b.dia) || a.p.nome.localeCompare(b.p.nome, "pt-BR"),
+    )
+    .slice(0, LIMITE_DE_ANIVERSARIOS)
+    .map((x) => ({
+      nome: x.p.nome,
+      dia: x.dia,
+      voce: x.p.colaboradorId === colaboradorId,
+    }));
+}

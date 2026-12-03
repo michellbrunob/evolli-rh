@@ -9,7 +9,8 @@ import {
   obterAniversariantesDoPortal,
   type AniversarianteDoPortal,
 } from "../../api/portalClient";
-import { diaEMesAbreviado } from "../../format/data";
+import { diaCivilDeHoje, diaEMesAbreviado } from "../../format/data";
+import { proximosAniversariantes } from "../mural/regrasDoMural";
 import { IconeBolo } from "../../ui/icones";
 import { iniciaisDe } from "../pessoas/iniciais";
 import { classeDoAvatar } from "./regrasDoPortalRh";
@@ -30,12 +31,18 @@ export function AniversariantesDoPortal() {
     let vivo = true;
     obterAniversariantesDoPortal().then(
       (r) => vivo && setLista(r.aniversariantes),
+
       () => vivo && setFalhou(true),
     );
     return () => {
       vivo = false;
     };
   }, []);
+
+  // V-21 — até 4, nos próximos 30 dias.
+  const proximos = lista
+    ? proximosAniversariantes(lista, diaCivilDeHoje())
+    : [];
 
   return (
     <section className="aniversariantes-rh" aria-labelledby={tituloId}>
@@ -62,9 +69,13 @@ export function AniversariantesDoPortal() {
         <p className="aniversariantes-rh__nota">
           Nenhuma data de nascimento cadastrada nas pessoas ativas.
         </p>
+      ) : proximos.length === 0 ? (
+        <p className="aniversariantes-rh__nota">
+          Ninguém faz aniversário nos próximos 30 dias.
+        </p>
       ) : (
         <ul className="aniversariantes-rh__lista">
-          {lista.map((p) => (
+          {proximos.map((p) => (
             <li key={p.colaboradorId} className="aniversariantes-rh__item">
               <span
                 className={classeDoAvatar(
