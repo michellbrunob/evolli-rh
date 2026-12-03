@@ -67,7 +67,11 @@ export function MuralDoPortal({
   const [carregandoMais, setCarregandoMais] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
   const [vez, setVez] = useState(0);
-  const [quem, setQuem] = useState<string | null>(null);
+  const [quem, setQuem] = useState<{
+    id: string;
+    tipo: TipoDaPublicacao;
+    aba: AbaDaGaveta;
+  } | null>(null);
   const [abrirCom, setAbrirCom] = useState<{
     tipo: TipoDaPublicacao;
     vez: number;
@@ -144,7 +148,11 @@ export function MuralDoPortal({
       setItens((lista) => lista.filter((x) => x.id !== id));
       onMudou?.();
     },
-    onQuemInteragiu: (id: string) => setQuem(id),
+    onQuemInteragiu: (
+      id: string,
+      tipo: TipoDaPublicacao,
+      aba: AbaDaGaveta = "todos",
+    ) => setQuem({ id, tipo, aba }),
     onAviso: (t: string) => setAviso(t),
   };
 
@@ -172,38 +180,42 @@ export function MuralDoPortal({
         <h2 id="mural-titulo" className="mural__titulo">
           Mural
         </h2>
-        <div
-          className="mural__filtros"
-          role="tablist"
-          aria-label="Filtrar mural"
-        >
-          {FILTROS.map(([tipo, rotulo]) => (
-            <button
-              key={rotulo}
-              type="button"
-              role="tab"
-              className="mural__filtro"
-              aria-selected={filtro === tipo}
-              onClick={() => setFiltro(tipo)}
+        {vazioTotal ? null : (
+          <>
+            <div
+              className="mural__filtros"
+              role="tablist"
+              aria-label="Filtrar mural"
             >
-              {rotulo}
-            </button>
-          ))}
-        </div>
-        <select
-          className="mural__filtro-celular"
-          aria-label="Filtrar mural"
-          value={filtro ?? ""}
-          onChange={(e) =>
-            setFiltro((e.target.value || null) as TipoDaPublicacao | null)
-          }
-        >
-          {FILTROS.map(([tipo, rotulo]) => (
-            <option key={rotulo} value={tipo ?? ""}>
-              {rotulo}
-            </option>
-          ))}
-        </select>
+              {FILTROS.map(([tipo, rotulo]) => (
+                <button
+                  key={rotulo}
+                  type="button"
+                  role="tab"
+                  className="mural__filtro"
+                  aria-selected={filtro === tipo}
+                  onClick={() => setFiltro(tipo)}
+                >
+                  {rotulo}
+                </button>
+              ))}
+            </div>
+            <select
+              className="mural__filtro-celular"
+              aria-label="Filtrar mural"
+              value={filtro ?? ""}
+              onChange={(e) =>
+                setFiltro((e.target.value || null) as TipoDaPublicacao | null)
+              }
+            >
+              {FILTROS.map(([tipo, rotulo]) => (
+                <option key={rotulo} value={tipo ?? ""}>
+                  {rotulo}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
       </div>
 
       <div aria-live="polite">
@@ -283,7 +295,7 @@ export function MuralDoPortal({
 
       {rh ? (
         <GavetaQuemInteragiu
-          publicacaoId={quem}
+          alvo={quem}
           cliente={cliente}
           onFechar={() => setQuem(null)}
         />
@@ -315,7 +327,7 @@ function MuralVazio({
         <p className="mural-vazio__titulo">Seu mural ainda está vazio</p>
         <p className="mural-vazio__texto">
           Faça a primeira publicação. Tudo o que você publicar aqui aparece no
-          início do Portal de cada colaborador.
+          início do portal de cada colaborador.
         </p>
         <ul className="mural-vazio__atalhos">
           {atalhos.map(([tipo, titulo, sub]) => (
@@ -366,31 +378,36 @@ type AbaDaGaveta = "todos" | "presenca" | "votos";
 
 /** R-13 — quem interagiu com a publicação (só RH). */
 function GavetaQuemInteragiu({
-  publicacaoId,
+  alvo,
   cliente,
   onFechar,
 }: {
-  readonly publicacaoId: string | null;
+  readonly alvo: {
+    id: string;
+    tipo: TipoDaPublicacao;
+    aba: AbaDaGaveta;
+  } | null;
   readonly cliente: ClienteDoMural;
   readonly onFechar: () => void;
 }) {
   const [dados, setDados] = useState<QuemInteragiu | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [aba, setAba] = useState<AbaDaGaveta>("todos");
+  const publicacaoId = alvo?.id ?? null;
   useEffect(() => {
-    if (!publicacaoId) return;
+    if (!alvo) return;
     let vivo = true;
     setDados(null);
     setFalhou(false);
-    setAba("todos");
-    cliente.interacoes(publicacaoId).then(
+    setAba(alvo.aba);
+    cliente.interacoes(alvo.id).then(
       (d) => vivo && setDados(d),
       () => vivo && setFalhou(true),
     );
     return () => {
       vivo = false;
     };
-  }, [cliente, publicacaoId]);
+  }, [cliente, alvo]);
 
   const pessoas = (dados?.pessoas ?? []).filter((p) =>
     aba === "presenca"
@@ -411,8 +428,13 @@ function GavetaQuemInteragiu({
           {(
             [
               ["todos", "Todos"],
-              ["presenca", "Responderam presença"],
-              ["votos", "Votos"],
+              // V-17 — as abas conforme o tipo da publicação.
+              ...(alvo?.tipo === "evento"
+                ? ([["presenca", "Responderam presença"]] as const)
+                : []),
+              ...(alvo?.tipo === "enquete"
+                ? ([["votos", "Votos"]] as const)
+                : []),
             ] as const
           ).map(([id, rotulo]) => (
             <button

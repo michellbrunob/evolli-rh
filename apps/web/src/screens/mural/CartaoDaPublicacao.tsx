@@ -14,6 +14,7 @@ import {
 import { Button } from "../../components";
 import { plural } from "../../format/plural";
 import {
+  Button as BotaoUi,
   Dialog,
   DropdownMenu,
   DropdownMenuContent,
@@ -23,6 +24,10 @@ import {
 } from "../../ui";
 import {
   IconeBaixarArquivo,
+  IconeCadeado,
+  IconeDescer,
+  IconeSubir,
+  IconeTentarDeNovo,
   IconeComentario,
   IconeDocumento,
   IconeEditar,
@@ -106,7 +111,12 @@ function TextoLongo({ texto }: { readonly texto: string }) {
 export interface AcoesDoCartao {
   readonly onAtualizar: (p: PublicacaoDoMural) => void;
   readonly onExcluida: (id: string) => void;
-  readonly onQuemInteragiu: (id: string) => void;
+  /** V-16/V-17 — a gaveta abre já na aba pedida (ex.: "votos"). */
+  readonly onQuemInteragiu: (
+    id: string,
+    tipo: PublicacaoDoMural["tipo"],
+    aba?: "todos" | "presenca" | "votos",
+  ) => void;
   readonly onAviso: (texto: string) => void;
 }
 
@@ -200,7 +210,7 @@ export function CartaoDaPublicacao({
                 );
               }, "Não foi possível alterar a enquete.")
             }
-            onQuem={() => acoes.onQuemInteragiu(p.id)}
+            onQuem={() => acoes.onQuemInteragiu(p.id, p.tipo)}
             onExcluir={() => setExcluir(true)}
           />
         ) : null}
@@ -245,6 +255,11 @@ export function CartaoDaPublicacao({
         <EnqueteDoCartao
           p={p}
           ocupado={ocupado}
+          onVerQuemVotou={
+            rh && !p.enquete.anonima
+              ? () => acoes.onQuemInteragiu(p.id, p.tipo, "votos")
+              : undefined
+          }
           onVotar={(ids) =>
             executar(async () => {
               acoes.onAtualizar(await cliente.votar(p.id, ids));
@@ -261,7 +276,18 @@ export function CartaoDaPublicacao({
       ) : null}
 
       <div className="mural-cartao__numeros">
-        <span>{rotuloDasCurtidas(p.curtidas.total, p.curtidas.euCurti)}</span>
+        <span className="mural-curtidas">
+          {(p.curtidas.recentes ?? []).length > 0 ? (
+            <span className="mural-curtidas__avatares" aria-hidden="true">
+              {(p.curtidas.recentes ?? []).map((r, i) => (
+                <span key={i} className="mural-curtidas__avatar">
+                  {iniciaisDaEmpresa(r.nome)}
+                </span>
+              ))}
+            </span>
+          ) : null}
+          {rotuloDasCurtidas(p.curtidas.total, p.curtidas.euCurti)}
+        </span>
         {p.comentarios > 0 ? (
           <span>{plural(p.comentarios, "comentário", "comentários")}</span>
         ) : null}
@@ -290,16 +316,62 @@ export function CartaoDaPublicacao({
           onClick={() => setComentariosAbertos((v) => !v)}
         >
           <IconeComentario tamanho={18} />
-          {p.comentarios > 0 && !comentariosAbertos
-            ? "Ver comentários"
-            : "Comentar"}
+          Comentar
         </button>
       </div>
+      {!comentariosAbertos && p.comentarios > 0 ? (
+        <div className="mural-comentarios">
+          {p.comentarioEmDestaque ? (
+            <div className="mural-comentario mural-comentario--previa">
+              <span
+                className="mural-avatar mural-avatar--pequeno"
+                aria-hidden="true"
+              >
+                {iniciaisDaEmpresa(p.comentarioEmDestaque.autor.nome)}
+              </span>
+              <div className="mural-comentario__balao">
+                <span className="mural-comentario__autor">
+                  {p.comentarioEmDestaque.autor.nome}
+                  <span className="mural-comentario__papel">
+                    {p.comentarioEmDestaque.autor.papel}
+                  </span>
+                </span>
+                <p className="mural-comentario__texto mural-comentario__texto--previa">
+                  {p.comentarioEmDestaque.texto}
+                </p>
+              </div>
+            </div>
+          ) : null}
+          {p.comentarios > 1 ? (
+            <button
+              type="button"
+              className="mural-link"
+              onClick={() => setComentariosAbertos(true)}
+            >
+              {`Ver os ${p.comentarios} comentários`}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="mural-link"
+              onClick={() => setComentariosAbertos(true)}
+            >
+              Ver o comentário
+            </button>
+          )}
+        </div>
+      ) : null}
       {comentariosAbertos ? (
         <ComentariosDaPublicacao
           publicacaoId={p.id}
           cliente={cliente}
-          onTotal={(n) => acoes.onAtualizar({ ...p, comentarios: n })}
+          onTotal={(n, ultimo) =>
+            acoes.onAtualizar({
+              ...p,
+              comentarios: n,
+              comentarioEmDestaque: ultimo,
+            })
+          }
           onAviso={acoes.onAviso}
         />
       ) : null}
@@ -308,6 +380,7 @@ export function CartaoDaPublicacao({
         aberto={excluir}
         titulo="Excluir esta publicação?"
         destrutiva
+        papel="alertdialog"
         bloqueado={ocupado}
         onFechar={() => setExcluir(false)}
         rodape={
@@ -321,8 +394,9 @@ export function CartaoDaPublicacao({
             >
               Manter
             </Button>
-            <Button
+            <BotaoUi
               type="button"
+              variant="danger"
               disabled={ocupado}
               onClick={() =>
                 void executar(async () => {
@@ -335,13 +409,14 @@ export function CartaoDaPublicacao({
             >
               <IconeRemover tamanho={16} />
               Excluir
-            </Button>
+            </BotaoUi>
           </>
         }
       >
         <p>
-          Ela sai do mural para todo mundo, com as curtidas, os comentários, as
-          respostas e o arquivo anexado. Não dá para desfazer.
+          Ela sai do mural para todo mundo, junto com as curtidas, os
+          comentários, as respostas de presença e o arquivo anexado. Não dá para
+          desfazer.
         </p>
         {erro ? (
           <p className="mural__erro" role="alert">
@@ -386,11 +461,29 @@ function MenuDaPublicacao({
         >
           Editar texto
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={onFixar}>
+        <DropdownMenuItem
+          icone={
+            p.fixada ? (
+              <IconeDescer tamanho={16} />
+            ) : (
+              <IconeSubir tamanho={16} />
+            )
+          }
+          onSelect={onFixar}
+        >
           {p.fixada ? "Desafixar" : "Fixar no topo"}
         </DropdownMenuItem>
         {p.enquete ? (
-          <DropdownMenuItem onSelect={onEnquete}>
+          <DropdownMenuItem
+            icone={
+              p.enquete.encerrada ? (
+                <IconeTentarDeNovo tamanho={16} />
+              ) : (
+                <IconeCadeado tamanho={16} />
+              )
+            }
+            onSelect={onEnquete}
+          >
             {p.enquete.encerrada ? "Reabrir enquete" : "Encerrar enquete"}
           </DropdownMenuItem>
         ) : null}
@@ -498,14 +591,14 @@ function MidiaDoCartao({
   const url = cliente.urlDoAnexo(a.id);
   if (a.tipo === "imagem") {
     return (
-      <div className="mural-midia">
+      <div className="mural-midia mural-midia--imagem">
         <img src={url} alt="Imagem da publicação" loading="lazy" />
       </div>
     );
   }
   if (a.tipo === "video") {
     return (
-      <div className="mural-midia">
+      <div className="mural-midia mural-midia--video">
         <video controls preload="metadata" src={url}>
           <p className="mural-nota">
             Seu navegador não consegue reproduzir este vídeo.{" "}
@@ -604,7 +697,17 @@ function EventoDoCartao({
       {e.aconteceu ? (
         <p className="mural-nota">Este evento já aconteceu.</p>
       ) : rh ? null : (
-        <div className="mural-presenca" role="group" aria-label="Sua presença">
+        <div
+          className="mural-presenca"
+          role="group"
+          aria-labelledby={`mural-presenca-${p.id}`}
+        >
+          <span
+            id={`mural-presenca-${p.id}`}
+            className="mural-presenca__rotulo"
+          >
+            Sua presença
+          </span>
           {(["vou", "talvez", "nao_vou"] as const).map((r) => (
             <button
               key={r}
@@ -620,9 +723,16 @@ function EventoDoCartao({
         </div>
       )}
       <p className="mural-nota">
-        {total === 0
-          ? "Ninguém respondeu presença ainda."
-          : `${plural(e.respostas.vou, "pessoa vai", "pessoas vão")} · ${e.respostas.talvez} talvez · ${plural(e.respostas.nao_vou, "não vai", "não vão")}`}
+        {total === 0 ? (
+          "Ninguém respondeu presença ainda."
+        ) : (
+          <>
+            <strong className="mural-presenca__total">
+              {plural(total, "respondeu presença", "responderam presença")}
+            </strong>
+            {` · ${plural(e.respostas.vou, "vai", "vão")}, ${e.respostas.talvez} talvez, ${plural(e.respostas.nao_vou, "não vai", "não vão")}`}
+          </>
+        )}
       </p>
     </div>
   );
@@ -632,10 +742,13 @@ function EnqueteDoCartao({
   p,
   ocupado,
   onVotar,
+  onVerQuemVotou,
 }: {
   readonly p: PublicacaoDoMural;
   readonly ocupado: boolean;
   readonly onVotar: (ids: string[]) => void;
+  /** V-16 — só o RH, na enquete identificada. */
+  readonly onVerQuemVotou?: (() => void) | undefined;
 }) {
   const e = p.enquete!;
   const [mudando, setMudando] = useState(false);
@@ -698,6 +811,11 @@ function EnqueteDoCartao({
             <span className="mural-enquete__numero">
               {o.votos === null ? "" : `${pct}% · ${votos}`}
             </span>
+            {o.votos === 0 ? (
+              <span className="mural-enquete__ninguem">
+                Ninguém escolheu esta opção.
+              </span>
+            ) : null}
           </div>
         );
       })}
@@ -733,6 +851,11 @@ function EnqueteDoCartao({
           {` · ${e.anonima ? "Voto anônimo" : "Voto identificado"}`}
           {e.multipla ? " · Várias respostas" : ""}
         </span>
+        {onVerQuemVotou ? (
+          <button type="button" className="mural-link" onClick={onVerQuemVotou}>
+            Ver quem votou
+          </button>
+        ) : null}
       </div>
     </fieldset>
   );

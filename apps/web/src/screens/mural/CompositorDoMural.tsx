@@ -19,10 +19,16 @@ import { dataDigitadaParaIso } from "../../format/dataDigitada";
 import { plural } from "../../format/plural";
 import {
   IconeCalendario,
+  IconeComentario,
+  IconeDocumento,
   IconeEnviarArquivo,
-  IconeEscolhaUnica,
+  IconeLink,
+  IconeLocal,
   IconeMais,
+  IconeMediaGeral,
   IconeRemover,
+  IconeVer,
+  IconeVisto,
 } from "../../ui/icones";
 import { CampoDeData } from "../portal/CampoDeData";
 import { iniciaisDaEmpresa } from "./CartaoDaPublicacao";
@@ -32,10 +38,19 @@ import {
   mensagemDoErro,
   motivoParaNaoPublicar,
   tamanhoLegivel,
+  tipoDoArquivo,
 } from "./regrasDoMural";
 
 const ACEITOS =
   ".png,.jpg,.jpeg,.webp,.gif,.mp4,.m4v,.webm,.mov,.pdf,image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,application/pdf";
+
+/** V-01 — cada botão do rodapé abre o seletor já no tipo dele. */
+const ACEITOS_POR_TIPO = {
+  imagem:
+    ".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif",
+  video: ".mp4,.m4v,.webm,.mov,video/mp4,video/webm,video/quicktime",
+  pdf: ".pdf,application/pdf",
+} as const;
 
 type Prazo = NonNullable<PedidoDePublicacao["encerraEm"]>;
 
@@ -125,8 +140,14 @@ export function CompositorDoMural({
   function abrir(t: TipoDaPublicacao, comFoto = false) {
     setAberto(true);
     trocarTipo(t);
-    if (comFoto) setTimeout(() => arquivoRef.current?.click(), 0);
-    else setTimeout(() => textoRef.current?.focus(), 0);
+    if (comFoto) {
+      setTimeout(() => {
+        const input = arquivoRef.current;
+        if (!input) return;
+        input.accept = ACEITOS_POR_TIPO.imagem;
+        input.click();
+      }, 0);
+    } else setTimeout(() => textoRef.current?.focus(), 0);
   }
 
   function trocarTipo(t: TipoDaPublicacao) {
@@ -174,7 +195,11 @@ export function CompositorDoMural({
       setErro(
         status === -1
           ? "Envio cancelado."
-          : mensagemDoErro(falha, "Não foi possível enviar o arquivo."),
+          : mensagemDoErro(
+              falha,
+              "Não foi possível enviar o arquivo.",
+              tipoDoArquivo(arquivo.name) ?? undefined,
+            ),
       );
       if (previa) URL.revokeObjectURL(previa);
       setPrevia(null);
@@ -224,7 +249,6 @@ export function CompositorDoMural({
             }
           : {
               tipo,
-              texto,
               pergunta,
               opcoes: opcoes.filter((o) => o.trim() !== ""),
               multipla,
@@ -261,6 +285,14 @@ export function CompositorDoMural({
   }
 
   const iniciais = iniciaisDaEmpresa(empresa);
+  const idDoMotivo = "mural-compositor-motivo";
+
+  function escolherTipoDeArquivo(t: "imagem" | "video" | "pdf") {
+    const input = arquivoRef.current;
+    if (!input) return;
+    input.accept = ACEITOS_POR_TIPO[t];
+    input.click();
+  }
 
   if (!aberto) {
     return (
@@ -276,38 +308,63 @@ export function CompositorDoMural({
           >
             Compartilhe algo com o time…
           </button>
-        </div>
-        <div className="mural-compositor__atalhos">
-          <button
-            type="button"
-            className="mural-compositor__atalho"
-            onClick={() => abrir("comunicado", true)}
-          >
-            <IconeEnviarArquivo tamanho={16} />
-            Foto
-          </button>
-          <button
-            type="button"
-            className="mural-compositor__atalho"
-            onClick={() => abrir("evento")}
-          >
-            <IconeCalendario tamanho={16} />
-            Evento
-          </button>
-          <button
-            type="button"
-            className="mural-compositor__atalho"
-            onClick={() => abrir("enquete")}
-          >
-            <IconeEscolhaUnica tamanho={16} />
-            Enquete
-          </button>
+          <div className="mural-compositor__atalhos">
+            <button
+              type="button"
+              className="mural-compositor__atalho mural-compositor__atalho--foto"
+              onClick={() => abrir("comunicado", true)}
+            >
+              <IconeEnviarArquivo tamanho={16} />
+              Foto
+            </button>
+            <button
+              type="button"
+              className="mural-compositor__atalho mural-compositor__atalho--evento"
+              onClick={() => abrir("evento")}
+            >
+              <IconeCalendario tamanho={16} />
+              Evento
+            </button>
+            <button
+              type="button"
+              className="mural-compositor__atalho mural-compositor__atalho--enquete"
+              onClick={() => abrir("enquete")}
+            >
+              <IconeMediaGeral tamanho={16} />
+              Enquete
+            </button>
+          </div>
         </div>
       </section>
     );
   }
 
   const longo = [...texto].length > LIMITES.texto;
+  const campoDeTexto = (
+    <>
+      <label className="mural-rotulo">
+        <span className="mural-so-leitor">Texto da publicação</span>
+        <textarea
+          ref={textoRef}
+          className="mural-campo mural-campo--sem-borda"
+          rows={tipo === "comunicado" ? 5 : 2}
+          value={texto}
+          placeholder={
+            tipo === "comunicado"
+              ? "Escreva o comunicado. Use **negrito** para destacar."
+              : "Conte do que se trata o evento (opcional)"
+          }
+          onChange={(e) => setTexto(e.target.value)}
+        />
+      </label>
+      {longo ? (
+        <p className="mural__erro" role="alert">
+          O texto passa de 5000 caracteres.
+        </p>
+      ) : null}
+    </>
+  );
+
   return (
     <section className="mural-compositor" aria-label="Nova publicação">
       <div className="mural-compositor__cabeca">
@@ -322,11 +379,11 @@ export function CompositorDoMural({
         >
           {(
             [
-              ["comunicado", "Comunicado"],
-              ["evento", "Evento"],
-              ["enquete", "Enquete"],
+              ["comunicado", "Comunicado", IconeComentario],
+              ["evento", "Evento", IconeCalendario],
+              ["enquete", "Enquete", IconeMediaGeral],
             ] as const
-          ).map(([t, rotulo]) => (
+          ).map(([t, rotulo, Icone]) => (
             <button
               key={t}
               type="button"
@@ -334,6 +391,7 @@ export function CompositorDoMural({
               aria-checked={tipo === t}
               onClick={() => trocarTipo(t)}
             >
+              <Icone tamanho={16} />
               {rotulo}
             </button>
           ))}
@@ -341,111 +399,128 @@ export function CompositorDoMural({
       </div>
 
       {tipo === "comunicado" ? (
-        <label className="mural-rotulo">
-          Título (opcional)
+        <>
           <input
-            className="mural-campo"
+            className="mural-campo mural-campo--titulo"
+            aria-label="Título (opcional)"
+            placeholder="Título (opcional)"
             value={titulo}
             maxLength={LIMITES.titulo}
             onChange={(e) => setTitulo(e.target.value)}
           />
-        </label>
+          {campoDeTexto}
+        </>
       ) : null}
 
       {tipo === "evento" ? (
         <>
-          <label className="mural-rotulo">
-            Nome do evento
-            <input
-              className="mural-campo"
-              value={nome}
-              maxLength={LIMITES.nomeDoEvento}
-              placeholder="Ex.: Treinamento de boas práticas"
-              onChange={(e) => setNome(e.target.value)}
-            />
-          </label>
-          <div className="mural-grade">
-            <CampoDeData
-              id="mural-evento-data"
-              rotulo="Data"
-              valor={data}
-              onMudar={setData}
-              obrigatorio
-            />
+          {campoDeTexto}
+          <div className="mural-painel">
             <label className="mural-rotulo">
-              Início
+              Nome do evento
               <input
                 className="mural-campo"
-                type="time"
-                value={inicio}
-                onChange={(e) => setInicio(e.target.value)}
+                value={nome}
+                maxLength={LIMITES.nomeDoEvento}
+                placeholder="Treinamento de boas práticas"
+                onChange={(e) => setNome(e.target.value)}
               />
             </label>
-            <label className="mural-rotulo">
-              Término (opcional)
-              <input
-                className="mural-campo"
-                type="time"
-                value={termino}
-                onChange={(e) => setTermino(e.target.value)}
+            <div className="mural-grade">
+              <CampoDeData
+                id="mural-evento-data"
+                rotulo="Data"
+                valor={data}
+                onMudar={setData}
               />
-            </label>
+              <label className="mural-rotulo">
+                Início
+                <input
+                  className="mural-campo"
+                  type="time"
+                  aria-label="Início"
+                  value={inicio}
+                  onChange={(e) => setInicio(e.target.value)}
+                />
+              </label>
+              <label className="mural-rotulo">
+                Término
+                <input
+                  className="mural-campo"
+                  type="time"
+                  aria-label="Término"
+                  value={termino}
+                  onChange={(e) => setTermino(e.target.value)}
+                />
+              </label>
+            </div>
+            <div className="mural-local">
+              <label className="mural-rotulo mural-local__campo">
+                {formato === "local" ? "Local" : "Detalhe (opcional)"}
+                <input
+                  className="mural-campo"
+                  value={local}
+                  maxLength={LIMITES.local}
+                  placeholder={
+                    formato === "local" ? "Sala de reuniões" : "link no dia"
+                  }
+                  onChange={(e) => setLocal(e.target.value)}
+                />
+              </label>
+              <div className="mural-rotulo">
+                <span id="mural-evento-formato">Formato</span>
+                <div
+                  className="mural-segmentos mural-segmentos--compacto"
+                  role="radiogroup"
+                  aria-labelledby="mural-evento-formato"
+                >
+                  {(
+                    [
+                      ["local", "Local", IconeLocal],
+                      ["online", "Online", IconeLink],
+                    ] as const
+                  ).map(([f, rotulo, Icone]) => (
+                    <button
+                      key={f}
+                      type="button"
+                      role="radio"
+                      aria-checked={formato === f}
+                      onClick={() => setFormato(f)}
+                    >
+                      <Icone tamanho={14} />
+                      {rotulo}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
-          <div
-            className="mural-pilulas"
-            role="radiogroup"
-            aria-label="Formato do evento"
-          >
-            {(
-              [
-                ["local", "Local"],
-                ["online", "Online"],
-              ] as const
-            ).map(([f, rotulo]) => (
-              <button
-                key={f}
-                type="button"
-                role="radio"
-                className="mural-pilula"
-                aria-checked={formato === f}
-                onClick={() => setFormato(f)}
-              >
-                {rotulo}
-              </button>
-            ))}
-          </div>
-          <label className="mural-rotulo">
-            {formato === "local" ? "Local" : "Detalhe (opcional)"}
-            <input
-              className="mural-campo"
-              value={local}
-              maxLength={LIMITES.local}
-              placeholder={
-                formato === "local"
-                  ? "Ex.: Sala de reuniões"
-                  : "Ex.: link no dia"
-              }
-              onChange={(e) => setLocal(e.target.value)}
-            />
-          </label>
         </>
       ) : null}
 
       {tipo === "enquete" ? (
         <>
-          <label className="mural-rotulo">
-            Qual é a pergunta?
-            <input
-              className="mural-campo"
-              aria-label="Pergunta da enquete"
-              value={pergunta}
-              maxLength={LIMITES.pergunta}
-              onChange={(e) => setPergunta(e.target.value)}
-            />
-          </label>
+          <textarea
+            ref={textoRef}
+            className="mural-campo mural-campo--sem-borda mural-campo--titulo"
+            aria-label="Pergunta da enquete"
+            placeholder="Qual é a pergunta?"
+            rows={2}
+            value={pergunta}
+            maxLength={LIMITES.pergunta}
+            onChange={(e) => setPergunta(e.target.value)}
+          />
           <div className="mural-opcoes">
             {opcoes.map((o, i) => (
               <div key={i} className="mural-opcoes__linha">
+                <span
+                  className={
+                    multipla
+                      ? "mural-opcoes__marcador mural-opcoes__marcador--quadrado"
+                      : "mural-opcoes__marcador"
+                  }
+                  aria-hidden="true"
+                />
                 <input
                   className="mural-campo"
                   aria-label={`Opção ${i + 1}`}
@@ -475,20 +550,29 @@ export function CompositorDoMural({
             {opcoes.length < LIMITES.opcoesMaximo ? (
               <button
                 type="button"
-                className="mural-link"
-                onClick={() => setOpcoes((lista) => [...lista, ""])}
+                className="mural-link mural-opcoes__adicionar"
+                onClick={() =>
+                  // V-07 — o limite vale também com cliques rápidos: a
+                  // conta parte da lista atual, não da que a tela mostrou.
+                  setOpcoes((lista) =>
+                    lista.length >= LIMITES.opcoesMaximo
+                      ? lista
+                      : [...lista, ""],
+                  )
+                }
               >
                 <IconeMais tamanho={14} /> Adicionar opção
               </button>
             ) : null}
           </div>
-          <div className="mural-pilulas">
+          <div className="mural-pilulas mural-pilulas--linha">
             <button
               type="button"
               className="mural-pilula"
               aria-pressed={multipla}
               onClick={() => setMultipla((v) => !v)}
             >
+              {multipla ? <IconeVisto tamanho={14} /> : null}
               Várias respostas
             </button>
             <button
@@ -497,52 +581,33 @@ export function CompositorDoMural({
               aria-pressed={anonima}
               onClick={() => setAnonima((v) => !v)}
             >
+              {anonima ? <IconeVisto tamanho={14} /> : null}
               {anonima ? "Voto anônimo" : "Voto identificado"}
             </button>
-          </div>
-          <div
-            className="mural-pilulas"
-            role="radiogroup"
-            aria-label="Encerra em"
-          >
-            <span className="mural-nota">Encerra em</span>
-            {PRAZOS.map(([valor, rotulo]) => (
-              <button
-                key={valor}
-                type="button"
-                role="radio"
-                className="mural-pilula"
-                aria-checked={encerraEm === valor}
-                onClick={() => setEncerraEm(valor)}
-              >
-                {rotulo}
-              </button>
-            ))}
+            <span className="mural-pilulas__divisa" aria-hidden="true" />
+            <div
+              className="mural-pilulas"
+              role="radiogroup"
+              aria-labelledby="mural-enquete-prazo"
+            >
+              <span id="mural-enquete-prazo" className="mural-nota">
+                Encerra em
+              </span>
+              {PRAZOS.map(([valor, rotulo]) => (
+                <button
+                  key={valor}
+                  type="button"
+                  role="radio"
+                  className="mural-pilula"
+                  aria-checked={encerraEm === valor}
+                  onClick={() => setEncerraEm(valor)}
+                >
+                  {rotulo}
+                </button>
+              ))}
+            </div>
           </div>
         </>
-      ) : null}
-
-      <label className="mural-rotulo">
-        <span className="mural-so-leitor">Texto da publicação</span>
-        <textarea
-          ref={textoRef}
-          className="mural-campo"
-          rows={tipo === "comunicado" ? 5 : 3}
-          value={texto}
-          placeholder={
-            tipo === "comunicado"
-              ? "Escreva o comunicado. Use **negrito** para destacar."
-              : tipo === "evento"
-                ? "Conte do que se trata o evento (opcional)"
-                : "Explique a enquete (opcional)"
-          }
-          onChange={(e) => setTexto(e.target.value)}
-        />
-      </label>
-      {longo ? (
-        <p className="mural__erro" role="alert">
-          O texto passa de 5000 caracteres.
-        </p>
       ) : null}
 
       {tipo === "comunicado" ? (
@@ -594,21 +659,7 @@ export function CompositorDoMural({
                 {anexo ? "Remover anexo" : "Cancelar envio"}
               </button>
             </div>
-          ) : (
-            <div className="mural-compositor__atalhos">
-              <button
-                type="button"
-                className="mural-compositor__atalho"
-                onClick={() => arquivoRef.current?.click()}
-              >
-                <IconeEnviarArquivo tamanho={16} />
-                Anexar foto, vídeo ou PDF
-              </button>
-              <span className="mural-nota">
-                Foto até 10 MB, vídeo até 100 MB e PDF até 20 MB.
-              </span>
-            </div>
-          )}
+          ) : null}
           <label
             className={
               importante ? "mural-chave mural-chave--ligada" : "mural-chave"
@@ -641,6 +692,40 @@ export function CompositorDoMural({
       ) : null}
 
       <div className="mural-compositor__rodape">
+        {tipo === "comunicado" ? (
+          <div className="mural-compositor__anexos">
+            <button
+              type="button"
+              className="mural-compositor__atalho mural-compositor__atalho--foto"
+              title="Foto até 10 MB"
+              disabled={progresso !== null}
+              onClick={() => escolherTipoDeArquivo("imagem")}
+            >
+              <IconeEnviarArquivo tamanho={16} />
+              Foto
+            </button>
+            <button
+              type="button"
+              className="mural-compositor__atalho mural-compositor__atalho--video"
+              title="Vídeo até 100 MB"
+              disabled={progresso !== null}
+              onClick={() => escolherTipoDeArquivo("video")}
+            >
+              <IconeVer tamanho={16} />
+              Vídeo
+            </button>
+            <button
+              type="button"
+              className="mural-compositor__atalho mural-compositor__atalho--pdf"
+              title="PDF até 20 MB"
+              disabled={progresso !== null}
+              onClick={() => escolherTipoDeArquivo("pdf")}
+            >
+              <IconeDocumento tamanho={16} />
+              PDF
+            </button>
+          </div>
+        ) : null}
         <Button
           type="button"
           variant="secondary"
@@ -658,10 +743,16 @@ export function CompositorDoMural({
           type="button"
           disabled={publicando || motivo !== null}
           title={motivo ?? undefined}
+          {...(motivo ? { "aria-describedby": idDoMotivo } : {})}
           onClick={() => void publicar()}
         >
           {publicando ? "Publicando…" : "Publicar"}
         </Button>
+        {motivo ? (
+          <span id={idDoMotivo} className="mural-so-leitor">
+            {motivo}
+          </span>
+        ) : null}
       </div>
     </section>
   );

@@ -1028,3 +1028,274 @@ button.mural-vazio__atalho {
 .portal-inicio .mural {
   margin-top: var(--space-lg);
 }
+
+/* ---- T225 — conferência ao vivo (V-01..V-23) */
+
+/* V-08 — compositor fechado: atalhos na mesma linha, com cor. */
+.mural-compositor__fechado {
+  flex-wrap: wrap;
+}
+
+.mural-compositor__fechado .mural-compositor__convite {
+  flex: 1 1 240px;
+}
+
+.mural-compositor__atalho--foto svg {
+  color: var(--modelo-verde);
+}
+
+.mural-compositor__atalho--evento svg {
+  color: var(--modelo-laranja);
+}
+
+.mural-compositor__atalho--enquete svg {
+  color: var(--modelo-roxo);
+}
+
+.mural-compositor__atalho--video svg {
+  color: var(--modelo-azul);
+}
+
+.mural-compositor__atalho--pdf svg {
+  color: var(--modelo-coral);
+}
+
+.mural-compositor__atalho:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* V-01 — Foto · Vídeo · PDF na linha de Cancelar/Publicar. */
+.mural-compositor__anexos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xxs);
+  margin-right: auto;
+}
+
+.mural-segmentos button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+}
+
+.mural-segmentos--compacto {
+  margin-left: 0;
+}
+
+/* V-02 — título e texto sem moldura, como numa folha. */
+.mural-campo--sem-borda {
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 0;
+}
+
+.mural-campo--titulo {
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 0;
+  font-size: var(--text-lead);
+  font-weight: var(--weight-medium);
+}
+
+/* V-04 — os campos do evento num painel. */
+.mural-painel {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+}
+
+.mural-local {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm);
+}
+
+.mural-local__campo {
+  flex: 1 1 220px;
+}
+
+/* V-06 — marcador da opção (círculo; quadrado com várias respostas). */
+.mural-opcoes__marcador {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border: var(--borda-espessura) solid var(--borda-controle);
+  border-radius: var(--radius-pill);
+}
+
+.mural-opcoes__marcador--quadrado {
+  border-radius: 4px;
+}
+
+.mural-opcoes__adicionar {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.mural-pilulas--linha {
+  align-items: center;
+}
+
+.mural-pilulas__divisa {
+  width: 1px;
+  height: 24px;
+  background: var(--divisor-cor-forte);
+}
+
+.mural-pilula svg {
+  flex: 0 0 auto;
+}
+
+/* V-11 — Excluir em vermelho nos menus. */
+.mural-menu__excluir,
+.mural-menu__excluir svg {
+  color: var(--status-danger-ink);
+}
+
+/* V-13 — quem curtiu. */
+.mural-curtidas {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.mural-curtidas__avatares {
+  display: inline-flex;
+}
+
+.mural-curtidas__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: -6px;
+  border: 2px solid var(--surface-canvas);
+  border-radius: var(--radius-pill);
+  background: var(--evolli-azul-suave);
+  color: var(--color-action);
+  font-size: 10px;
+  font-weight: var(--weight-strong);
+}
+
+.mural-curtidas__avatar:first-child {
+  margin-left: 0;
+}
+
+/* V-14 — prévia do comentário, menu e aviso com Desfazer. */
+.mural-comentario__texto--previa {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.mural-comentario__menu {
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+}
+
+.mural-comentario__autor {
+  align-items: center;
+}
+
+.mural-desfazer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--surface-dark);
+  color: var(--color-on-dark);
+}
+
+.mural-desfazer .mural-link {
+  color: var(--color-on-dark);
+  text-decoration: underline;
+}
+
+/* V-15 — presença com rótulo e sem quebrar no celular. */
+.mural-presenca {
+  align-items: center;
+}
+
+.mural-presenca__rotulo {
+  flex: 1 0 100%;
+  color: var(--color-ink);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+.mural-presenca__opcao {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 var(--space-xs);
+  white-space: nowrap;
+}
+
+.mural-presenca__total {
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+}
+
+/* V-16 — opção sem voto. */
+.mural-enquete__opcao--resultado {
+  flex-wrap: wrap;
+}
+
+.mural-enquete__ninguem {
+  position: relative;
+  flex: 1 0 100%;
+  padding-bottom: var(--space-xxs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+/* V-18 — espaço reservado para a mídia (o cartão não pula). */
+.mural-midia--imagem,
+.mural-midia--video {
+  aspect-ratio: 16 / 9;
+}
+
+.mural-midia--imagem img,
+.mural-midia--video video {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+
+/* V-19 — ações da imagem fixada como botões, sem quebrar. */
+.mural-fixada__acao {
+  min-height: 36px;
+  padding: 0 var(--space-sm);
+  border: var(--borda-espessura) solid var(--borda-controle);
+  border-radius: var(--radius-botao);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-caption);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+@media (max-width: 767px) {
+  .mural-compositor__anexos {
+    flex: 1 0 100%;
+  }
+
+  .mural-presenca__opcao {
+    font-size: var(--text-caption);
+    white-space: normal;
+  }
+}

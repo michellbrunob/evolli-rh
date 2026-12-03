@@ -117,6 +117,27 @@ Mapeamento funcional (M-01..M-35) mantido fora do Git; abaixo, os requisitos der
   limite de opções, limites de anexo, edição só do próprio comentário, escopo por empresa e e-mail só no
   comunicado importante.
 
+## Conferência ao vivo (V-01..V-23)
+
+Ajustes feitos depois da comparação lado a lado, com textos próprios:
+
+- Compositor: anexo por três botões com ícone (Foto, Vídeo e PDF) no rodapé, ao lado de Cancelar e Publicar;
+  título e texto sem moldura; tipos com ícone; atalhos coloridos na mesma linha do campo fechado.
+- Evento: texto no topo e os campos num painel; rótulos Data, Início e Término; Local com o seletor "Formato"
+  (Local | Online, com ícone) ao lado.
+- Enquete: pergunta sem rótulo visível; opções com marcador (círculo, ou quadrado com várias respostas); sem
+  campo de texto extra; o limite de 7 opções vale também com cliques rápidos (e no servidor).
+- Publicar: o nome acessível é sempre "Publicar"; o motivo do bloqueio vai na descrição (`aria-describedby`).
+- Lista e cartão: sem abas de filtro com o mural vazio; menu com ícone em todos os itens e "Excluir" em
+  vermelho; a janela de exclusão usa a variante destrutiva; avatares de quem curtiu; prévia do comentário mais
+  recente com "Ver os N comentários"; menu "Opções do comentário"; "Desfazer" ao publicar comentário e ao
+  excluir (a exclusão vai ao servidor depois de alguns segundos); "Sua presença" e "N responderam presença";
+  "Ver quem votou" (RH, enquete identificada) e "Ninguém escolheu esta opção."; espaço reservado para a mídia.
+- "Quem interagiu": abas conforme o tipo (presença só no evento; votos só na enquete).
+- Página Portal do RH: "Boas-vindas ao mural, {nome}!"; o mural vem logo após os primeiros passos; a coluna
+  da direita só em telas largas; aniversariantes até 4, nos próximos 30 dias.
+- Erro de tamanho vindo do servidor diz o limite do tipo ("Arquivo maior que o limite de N MB.").
+
 ## Fora de escopo
 
 Confirmação de leitura, respostas e curtidas em comentários, ordenação por relevância, publicações automáticas

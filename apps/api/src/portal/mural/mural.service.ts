@@ -315,6 +315,31 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
       ]);
     const curti = new Set(minhasCurtidas.map((c) => c.publicacaoId));
     const meus = new Set(meusVotos.map((v) => v.opcaoId));
+    // V-13/V-14 — quem curtiu por último (até 3) e o comentário mais recente.
+    const [ultimasCurtidas, destaques] = await Promise.all([
+      this.prisma.muralCurtida.findMany({
+        where: { publicacaoId: { in: ids } },
+        orderBy: { criadoEm: "desc" },
+        take: 120,
+        select: { publicacaoId: true, usuarioId: true },
+      }),
+      this.prisma.muralComentario.findMany({
+        where: { publicacaoId: { in: ids }, excluidoEm: null },
+        orderBy: [{ criadoEm: "desc" }, { id: "desc" }],
+        distinct: ["publicacaoId"],
+        select: { publicacaoId: true, autorId: true, texto: true },
+      }),
+    ]);
+    const recentes = new Map<string, string[]>();
+    for (const c of ultimasCurtidas) {
+      const lista = recentes.get(c.publicacaoId) ?? [];
+      if (lista.length < 3) lista.push(c.usuarioId);
+      recentes.set(c.publicacaoId, lista);
+    }
+    const nomes = await this.nomesDasContas([
+      ...[...recentes.values()].flat(),
+      ...destaques.map((d) => d.autorId),
+    ]);
     return linhas.map((l) => {
       let evento = null;
       if (l.tipo === "evento" && l.eventoInicio) {
@@ -374,7 +399,22 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
         anexo: l.anexo,
         evento,
         enquete,
-        curtidas: { total: l._count.curtidas, euCurti: curti.has(l.id) },
+        curtidas: {
+          total: l._count.curtidas,
+          euCurti: curti.has(l.id),
+          recentes: (recentes.get(l.id) ?? []).map((u) => ({
+            nome: nomes.get(u)?.nome ?? "Pessoa",
+          })),
+        },
+        comentarioEmDestaque: (() => {
+          const d = destaques.find((x) => x.publicacaoId === l.id);
+          if (!d) return null;
+          const autor = nomes.get(d.autorId);
+          return {
+            texto: d.texto,
+            autor: { nome: autor?.nome ?? "Pessoa", papel: autor?.papel ?? "" },
+          };
+        })(),
         comentarios: l._count.comentarios,
         visualizacoes: l._count.visualizacoes,
       };
@@ -883,7 +923,20 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
     const total = await this.prisma.muralCurtida.count({
       where: { publicacaoId: pub.id },
     });
-    return { total, euCurti: !existe };
+    const ultimas = await this.prisma.muralCurtida.findMany({
+      where: { publicacaoId: pub.id },
+      orderBy: { criadoEm: "desc" },
+      take: 3,
+      select: { usuarioId: true },
+    });
+    const nomes = await this.nomesDasContas(ultimas.map((u) => u.usuarioId));
+    return {
+      total,
+      euCurti: !existe,
+      recentes: ultimas.map((u) => ({
+        nome: nomes.get(u.usuarioId)?.nome ?? "Pessoa",
+      })),
+    };
   }
 
   async comentarios(leitor: LeitorDoMural, publicacaoId: string) {

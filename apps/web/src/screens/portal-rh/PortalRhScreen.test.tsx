@@ -162,7 +162,7 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Boas-vindas ao Portal, Rita!",
+        name: "Boas-vindas ao mural, Rita!",
       }),
     ).toBeInTheDocument();
     expect(titulo).toHaveBeenCalledWith("portal-rh-titulo");
@@ -173,7 +173,7 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
     ).toBeInTheDocument();
     expect(document.title).toBe("Portal · Evolli");
     const passos = screen.getByRole("region", {
-      name: /O Portal está pronto/,
+      name: /Seu mural está pronto/,
     });
     const numeros = within(passos).getByRole("list", {
       name: "Situação do time",
@@ -239,7 +239,7 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Boas-vindas ao Portal!",
+        name: "Boas-vindas ao mural!",
       }),
     ).toBeInTheDocument();
     const numeros = screen.getByRole("list", { name: "Situação do time" });
@@ -282,14 +282,14 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
       await screen.findByRole("button", { name: "Lembrar depois" }),
     );
     expect(
-      screen.queryByRole("region", { name: /O Portal está pronto/ }),
+      screen.queryByRole("region", { name: /Seu mural está pronto/ }),
     ).toBeNull();
     expect(window.localStorage.getItem(CHAVE_PRIMEIROS_PASSOS)).toBe("oculto");
     fireEvent.click(
       screen.getByRole("button", { name: "Mostrar os primeiros passos" }),
     );
     expect(
-      screen.getByRole("region", { name: /O Portal está pronto/ }),
+      screen.getByRole("region", { name: /Seu mural está pronto/ }),
     ).toBeInTheDocument();
   });
 
@@ -435,7 +435,7 @@ describe("T224 — Convidar o time para o Portal", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: /Boas-vindas ao Portal/,
+        name: /Boas-vindas ao mural/,
       }),
     ).toBeInTheDocument();
     expect(window.location.hash).toBe("#/portal-do-colaborador");
@@ -456,7 +456,7 @@ describe("T224 — Convidar o time para o Portal", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: /Boas-vindas ao Portal/,
+        name: /Boas-vindas ao mural/,
       }),
     ).toBeInTheDocument();
   });

@@ -681,12 +681,13 @@ describe("T225 — Mural do Portal (e2e)", () => {
       const c1 = await post(`${EU}/publicacoes/${id}/curtida`, portalA1).expect(
         200,
       );
-      expect(c1.body).toEqual({ total: 1, euCurti: true });
+      expect(c1.body).toMatchObject({ total: 1, euCurti: true });
+      expect(c1.body.recentes).toHaveLength(1);
       await post(`${PUB}/${id}/curtida`, rhA).expect(200);
       const c2 = await post(`${EU}/publicacoes/${id}/curtida`, portalA1).expect(
         200,
       );
-      expect(c2.body).toEqual({ total: 1, euCurti: false });
+      expect(c2.body).toMatchObject({ total: 1, euCurti: false });
     });
 
     it("comentário até 1.000 caracteres", async () => {
@@ -698,6 +699,14 @@ describe("T225 — Mural do Portal (e2e)", () => {
         .send({ texto: "Ótima notícia!" })
         .expect(201);
       doA1 = r.body.id;
+      // V-13/V-14 — a lista traz a prévia do comentário e quem curtiu.
+      const lista = await get(`${EU}/publicacoes`, portalA2).expect(200);
+      const item = lista.body.itens.find((i: { id: string }) => i.id === id);
+      expect(item.comentarioEmDestaque).toMatchObject({
+        texto: "Ótima notícia!",
+        autor: { papel: "Colaborador" },
+      });
+      expect(item.curtidas.recentes).toEqual([{ nome: "Equipe de RH" }]);
       expect(r.body).toMatchObject({
         meu: true,
         podeEditar: true,

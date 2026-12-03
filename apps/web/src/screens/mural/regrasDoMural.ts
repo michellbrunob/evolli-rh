@@ -361,14 +361,50 @@ const MENSAGENS: Readonly<Record<string, string>> = {
 };
 
 /** A mensagem do erro do servidor (ou a de reserva). */
-export function mensagemDoErro(erro: unknown, reserva: string): string {
+export function mensagemDoErro(
+  erro: unknown,
+  reserva: string,
+  /** V-23 — o tipo do arquivo enviado, para dizer o limite dele. */
+  tipoDoAnexo?: TipoDoAnexo,
+): string {
   const e = erro as { codigo?: unknown; status?: unknown };
   if (e && e.status === 401) {
     return "Sessão expirada. Entre novamente para enviar.";
   }
   if (e && e.status === 0) return "Falha de conexão durante o envio.";
-  if (e && e.status === 413) return "O arquivo passa do limite do tipo.";
+  if (
+    (e && e.status === 413) ||
+    (e && e.codigo === "mural_anexo_grande_demais")
+  ) {
+    return tipoDoAnexo
+      ? `Arquivo maior que o limite de ${LIMITE_DO_ANEXO[tipoDoAnexo] / MB} MB.`
+      : "O arquivo passa do limite do tipo.";
+  }
   return (typeof e?.codigo === "string" && MENSAGENS[e.codigo]) || reserva;
+}
+
+/**
+ * V-21 — aniversariantes: só os dos próximos 30 dias (contando hoje), até
+ * 4, na ordem do calendário a partir de hoje (dezembro antes de janeiro).
+ */
+export function proximosAniversariantes<T extends { mesDia: string }>(
+  lista: readonly T[],
+  hoje: string,
+): T[] {
+  const base = Date.parse(`${hoje}T00:00:00Z`);
+  const ano = Number(hoje.slice(0, 4));
+  const dias = (mesDia: string) => {
+    let d = Date.parse(`${ano}-${mesDia}T00:00:00Z`);
+    if (Number.isNaN(d)) return Infinity;
+    if (d < base) d = Date.parse(`${ano + 1}-${mesDia}T00:00:00Z`);
+    return Math.round((d - base) / 86400000);
+  };
+  return lista
+    .map((p) => ({ p, d: dias(p.mesDia) }))
+    .filter((x) => x.d <= 30)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 4)
+    .map((x) => x.p);
 }
 
 export function tamanhoLegivel(bytes: number): string {

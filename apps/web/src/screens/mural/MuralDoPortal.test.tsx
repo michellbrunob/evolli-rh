@@ -265,6 +265,12 @@ describe("T225 — Mural do Portal", () => {
       }),
       comentario({ id: "c2", texto: "De outra pessoa" }),
     ]);
+    const abrirMenus = async () => {
+      const menus = screen.queryAllByRole("button", {
+        name: "Opções do comentário",
+      });
+      return menus;
+    };
     const { unmount } = render(
       <MuralDoPortal
         lado="colaborador"
@@ -276,11 +282,19 @@ describe("T225 — Mural do Portal", () => {
       />,
     );
     fireEvent.click(
-      await screen.findByRole("button", { name: "Ver comentários" }),
+      await screen.findByRole("button", { name: "Ver os 2 comentários" }),
     );
     expect(await screen.findByText("De outra pessoa")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Editar" })).toHaveLength(1);
-    expect(screen.getAllByRole("button", { name: "Excluir" })).toHaveLength(1);
+    // Só o próprio comentário tem o menu.
+    const menus = await abrirMenus();
+    expect(menus).toHaveLength(1);
+    fireEvent.pointerDown(menus[0]!, { button: 0, ctrlKey: false });
+    expect(
+      await screen.findByRole("menuitem", { name: "Editar" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: "Excluir" }),
+    ).toBeInTheDocument();
     unmount();
 
     const doRh = vi.fn().mockResolvedValue([
@@ -301,11 +315,17 @@ describe("T225 — Mural do Portal", () => {
       />,
     );
     fireEvent.click(
-      await screen.findByRole("button", { name: "Ver comentários" }),
+      await screen.findByRole("button", { name: "Ver o comentário" }),
     );
     expect(await screen.findByText("Comentário do time")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Excluir" })).toBeInTheDocument();
+    fireEvent.pointerDown(
+      screen.getByRole("button", { name: "Opções do comentário" }),
+      { button: 0, ctrlKey: false },
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: "Excluir" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Editar" })).toBeNull();
     expect(
       screen.getByRole("button", { name: "Opções da publicação" }),
     ).toBeInTheDocument();

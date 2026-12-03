@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AniversarianteDoPortal } from "../../api/portalClient";
 import { AniversariantesDoPortal } from "./AniversariantesDoPortal";
 
@@ -15,9 +15,51 @@ vi.mock("../../api/portalClient", async (original) => ({
 describe("D-06 — Aniversariantes no Portal do RH", () => {
   beforeEach(() => {
     responder = () => Promise.resolve({ aniversariantes: [] });
+    // V-21 — "próximos 30 dias" depende do dia de hoje.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-03T12:00:00.000Z"));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("V-21 — só os próximos 30 dias, até 4", async () => {
+    responder = () =>
+      Promise.resolve({
+        aniversariantes: [
+          "12-04",
+          "12-10",
+          "12-20",
+          "12-28",
+          "12-30",
+          "04-01",
+        ].map((mesDia, i) => ({
+          colaboradorId: `c${i}`,
+          nome: `Pessoa ${i}`,
+          mesDia,
+        })),
+      });
+    render(<AniversariantesDoPortal />);
+    const itens = await screen.findAllByRole("listitem");
+    expect(itens.map((i) => i.textContent)).toEqual([
+      expect.stringContaining("4 dez"),
+      expect.stringContaining("10 dez"),
+      expect.stringContaining("20 dez"),
+      expect.stringContaining("28 dez"),
+    ]);
+  });
+
+  it("V-21 — ninguém nos próximos 30 dias", async () => {
+    responder = () =>
+      Promise.resolve({
+        aniversariantes: [{ colaboradorId: "x", nome: "X", mesDia: "04-01" }],
+      });
+    render(<AniversariantesDoPortal />);
+    expect(
+      await screen.findByText("Ninguém faz aniversário nos próximos 30 dias."),
+    ).toBeInTheDocument();
   });
 
   it("próximos: iniciais, nome e data curta", async () => {
+    vi.setSystemTime(new Date("2026-12-09T12:00:00.000Z"));
     responder = () =>
       Promise.resolve({
         aniversariantes: [

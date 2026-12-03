@@ -1151,3 +1151,10 @@
     justify-content: center;
   }
 }
+
+/* T225 (V-20) — a coluna da direita só em telas largas, como o mural. */
+@media (max-width: 1023px) {
+  .portal-rh-inicio__lateral {
+    display: none;
+  }
+}

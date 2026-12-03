@@ -71,6 +71,7 @@ export function ImagemFixadaDoMural({
   async function salvarLink() {
     setOcupado(true);
     setErro(null);
+    setAviso(null);
     try {
       const r = await cliente.linkDaImagem(link.trim() || null);
       setImagem(r.imagem);
@@ -86,6 +87,7 @@ export function ImagemFixadaDoMural({
   async function remover() {
     setOcupado(true);
     setErro(null);
+    setAviso(null);
     try {
       await cliente.removerImagem();
       setImagem(null);
@@ -140,7 +142,7 @@ export function ImagemFixadaDoMural({
           <div className="mural-fixada__acoes">
             <button
               type="button"
-              className="mural-link"
+              className="mural-fixada__acao"
               disabled={ocupado}
               onClick={() => {
                 setLink(imagem.link ?? "");
@@ -151,7 +153,7 @@ export function ImagemFixadaDoMural({
             </button>
             <button
               type="button"
-              className="mural-link"
+              className="mural-fixada__acao"
               disabled={ocupado}
               onClick={() => arquivoRef.current?.click()}
             >
@@ -159,7 +161,7 @@ export function ImagemFixadaDoMural({
             </button>
             <button
               type="button"
-              className="mural-link"
+              className="mural-fixada__acao"
               disabled={ocupado}
               onClick={() => void remover()}
             >

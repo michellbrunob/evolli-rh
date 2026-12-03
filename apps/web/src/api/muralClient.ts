@@ -65,6 +65,12 @@ export interface EnqueteDaPublicacao {
   opcoes: { id: string; texto: string; votos: number | null }[];
 }
 
+export interface CurtidasDaPublicacao {
+  total: number;
+  euCurti: boolean;
+  recentes?: { nome: string }[];
+}
+
 export interface PublicacaoDoMural {
   id: string;
   tipo: TipoDaPublicacao;
@@ -77,8 +83,14 @@ export interface PublicacaoDoMural {
   anexo: AnexoDoMural | null;
   evento: EventoDaPublicacao | null;
   enquete: EnqueteDaPublicacao | null;
-  curtidas: { total: number; euCurti: boolean };
+  /** `recentes`: até 3 pessoas que curtiram por último (V-13). */
+  curtidas: CurtidasDaPublicacao;
   comentarios: number;
+  /** V-14 — o comentário mais recente, para a prévia no cartão. */
+  comentarioEmDestaque?:
+    | { texto: string; autor: { nome: string; papel: string } }
+    | null
+    | undefined;
   visualizacoes: number;
 }
 
@@ -197,7 +209,7 @@ export function clienteDoMural(lado: LadoDoMural) {
     eventos: () => pedir<EventoProximo[]>(`${base}/eventos`),
     urlDoAnexo: (anexoId: string) => `${base}/anexos/${q(anexoId)}/arquivo`,
     curtir: (id: string) =>
-      pedir<{ total: number; euCurti: boolean }>(
+      pedir<CurtidasDaPublicacao>(
         `${base}/publicacoes/${q(id)}/curtida`,
         "POST",
       ),

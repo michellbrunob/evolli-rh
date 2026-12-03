@@ -121,8 +121,8 @@ export function InicioDoPortalRh({
         <p className="portal-rh-inicio__data">{hoje}</p>
         <h1 id={PORTAL_RH_TITULO_ID} className="portal-rh__titulo">
           {primeiroNome
-            ? `Boas-vindas ao Portal, ${primeiroNome}!`
-            : "Boas-vindas ao Portal!"}
+            ? `Boas-vindas ao mural, ${primeiroNome}!`
+            : "Boas-vindas ao mural!"}
         </h1>
         {oculto ? (
           <button
@@ -152,13 +152,13 @@ export function InicioDoPortalRh({
               id="portal-rh-passos-titulo"
               className="portal-rh-passos__titulo"
             >
-              O Portal está pronto.
+              Seu mural está pronto.
               <br />
               Agora, chame o time.
             </h2>
             <p className="portal-rh-passos__descricao">
               Cada pessoa recebe um e-mail, cria a própria senha e passa a ver
-              os próprios dados, os benefícios e as pesquisas da empresa.
+              as publicações, os benefícios e as pesquisas da empresa.
             </p>
             <ul
               className="portal-rh-passos__numeros"
@@ -230,6 +230,13 @@ export function InicioDoPortalRh({
 
       <div className="portal-rh-inicio__grade">
         <div className="portal-rh-inicio__coluna">
+          <div className="portal-rh-inicio__mural">
+            <MuralDoPortal
+              lado="rh"
+              cliente={mural}
+              onMudou={() => setVezDosEventos((v) => v + 1)}
+            />
+          </div>
           <section
             className="portal-rh__cartao portal-rh-inicio__principal"
             aria-labelledby="portal-rh-aprovacoes"
@@ -294,14 +301,6 @@ export function InicioDoPortalRh({
               )}
             </div>
           </section>
-
-          <div className="portal-rh-inicio__mural">
-            <MuralDoPortal
-              lado="rh"
-              cliente={mural}
-              onMudou={() => setVezDosEventos((v) => v + 1)}
-            />
-          </div>
         </div>
 
         <aside className="portal-rh-inicio__lateral" aria-label="Convites">
