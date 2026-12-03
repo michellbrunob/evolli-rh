@@ -23,6 +23,8 @@ import {
   TransporteFalso,
 } from "../src/email/transporte-email";
 import { PdiAvisosService } from "../src/desenvolvimento/pdi-avisos.service";
+import { FilaDeEmail } from "../src/email/fila-de-email.service";
+import { montarEmail } from "../src/email/modelo-email";
 import { AllExceptionsFilter } from "../src/common/filters/http-exception.filter";
 import { requestIdMiddleware } from "../src/common/request-id";
 import { aplicarLimiteDoCorpo } from "../src/common/corpo-json";
@@ -824,6 +826,43 @@ describe("T226 — E-mails do sistema (e2e)", () => {
       });
       expect(depois).toHaveLength(2);
       expect(depois[1]!.texto).toContain("1 comentário novo em entregável");
+    });
+
+    it("revisão: corrida forçada — dois eventos concorrentes, com atraso entre achar e criar, abrem uma janela só", async () => {
+      const fila = app.get(FilaDeEmail);
+      const base = {
+        categoria: "aviso" as const,
+        destinatario: "corrida@example.test",
+        empresaId: empresaA,
+        origem: "teste_corrida",
+        origemId: "gestor-corrida",
+      };
+      const vistos: string[] = [];
+      // O atraso fica entre a busca da janela aberta e a criação: sem a
+      // trava, os dois eventos não acham janela e criam dois e-mails.
+      const montarCom = (evento: string) => async () => {
+        vistos.push(evento);
+        await new Promise((r) => setTimeout(r, 400));
+        return {
+          assunto: "Corrida",
+          conteudo: montarEmail({
+            empresa: "Empresa EMLA",
+            titulo: "Corrida",
+            paragrafos: [`eventos: ${vistos.join(",")}`],
+          }),
+        };
+      };
+      const [a, b] = await Promise.all([
+        fila.enfileirarAgrupado(base, montarCom("A")),
+        fila.enfileirarAgrupado(base, montarCom("B")),
+      ]);
+      const linhas = await prisma.emailEnvio.findMany({
+        where: { origem: "teste_corrida" },
+      });
+      expect(linhas).toHaveLength(1);
+      expect([a?.agrupado, b?.agrupado].sort()).toEqual([false, true]);
+      // O e-mail final foi refeito pelo segundo evento: leva os dois.
+      expect(linhas[0]!.texto).toMatch(/eventos: (A,B|B,A)/);
     });
 
     it("revisão: dois eventos ao mesmo tempo geram um e-mail só, com os dois", async () => {
