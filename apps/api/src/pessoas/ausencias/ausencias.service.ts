@@ -71,6 +71,17 @@ import {
   SimularReinicioQueryDto,
 } from "./ausencias.dto";
 
+/** T226 — D3: a ação da trilha para a escolha do comunicado. */
+export function acaoDoComunicado(
+  enviar: boolean,
+):
+  | "pessoas_ferias_comunicado_enviado"
+  | "pessoas_ferias_comunicado_nao_enviado" {
+  return enviar
+    ? "pessoas_ferias_comunicado_enviado"
+    : "pessoas_ferias_comunicado_nao_enviado";
+}
+
 /** T224 — a pessoa e a empresa resolvidas pelo Portal (nunca do navegador). */
 export interface AlvoDaPessoa {
   readonly colaboradorId: string;
@@ -575,6 +586,17 @@ export class AusenciasService {
         criada.id,
         empresaId,
       );
+      // T226 — D3: a escolha da janela do comunicado fica na trilha.
+      if (dto.tipo === "ferias" && dto.comunicarPorEmail !== undefined) {
+        await this.auditoria.registrarMutacao(
+          tx,
+          ctx,
+          acaoDoComunicado(dto.comunicarPorEmail),
+          "ausencia",
+          criada.id,
+          empresaId,
+        );
+      }
       if (coletiva && !jaReiniciado) {
         await this.criarReinicioDaColetiva(tx, ctx, criada.id, {
           empresaId,
@@ -586,7 +608,23 @@ export class AusenciasService {
       return criada;
     });
     const fotos = await this.fotos(empresaId, [linha.colaboradorId]);
-    return paraApi(linha, fotos, veAnexo(ctx));
+    const api = paraApi(linha, fotos, veAnexo(ctx));
+    // T226 — D3: só "Enviar" manda o comunicado (depois do commit; falha
+    // no e-mail não desfaz o registro).
+    if (dto.tipo === "ferias" && dto.comunicarPorEmail === true && api.fim) {
+      await this.avisos.comunicarFerias(
+        empresaId,
+        linha.colaboradorId,
+        {
+          inicio: api.inicio,
+          fim: api.fim,
+          dias: api.dias,
+          aprovada: api.status === "aprovada",
+        },
+        linha.id,
+      );
+    }
+    return api;
   }
 
   /**
@@ -945,6 +983,8 @@ export class AusenciasService {
     decisao: DecisaoDeAusencia,
     motivo: string | undefined,
     ctx: PessoasAuditContext,
+    /** T226 — D3: a resposta da janela do comunicado (só férias). */
+    comunicarPorEmail?: boolean,
   ): Promise<AusenciaApi> {
     const empresaId = this.empresaDaSessao(ctx, "escrita");
     const linha = await this.prisma.$transaction(async (tx) => {
@@ -996,6 +1036,20 @@ export class AusenciasService {
         atual.id,
         empresaId,
       );
+      if (
+        atual.tipo === "ferias" &&
+        comunicarPorEmail !== undefined &&
+        (destino === "aprovada" || destino === "recusada")
+      ) {
+        await this.auditoria.registrarMutacao(
+          tx,
+          ctx,
+          acaoDoComunicado(comunicarPorEmail),
+          "ausencia",
+          atual.id,
+          empresaId,
+        );
+      }
       // Recusada ou cancelada, a coletiva desfaz o reinício que abriu.
       if (desfaz) await this.desfazerEConferir(tx, ctx, atual.id, empresaId);
       return atualizada;
@@ -1004,7 +1058,20 @@ export class AusenciasService {
       (decisao === "aprovar" && linha.status === "aprovada") ||
       (decisao === "recusar" && linha.status === "recusada")
     ) {
-      await this.avisarDecisaoDoPortal(linha, decisao === "aprovar");
+      if (linha.tipo === "ferias" && comunicarPorEmail !== undefined) {
+        // T226 — D3: vale a escolha, qualquer que seja a origem do pedido.
+        if (comunicarPorEmail) {
+          await this.avisos.avisarPessoa(
+            linha.empresaId,
+            linha.colaboradorId,
+            "ferias",
+            decisao === "aprovar",
+            linha.id,
+          );
+        }
+      } else {
+        await this.avisarDecisaoDoPortal(linha, decisao === "aprovar");
+      }
     }
     const fotos = await this.fotos(empresaId, [linha.colaboradorId]);
     return paraApi(linha, fotos, veAnexo(ctx));
@@ -1527,6 +1594,27 @@ export class AusenciasService {
       return criada;
     });
     return paraApi(linha, new Map(), false);
+  }
+
+  /**
+   * T226 — D7: o gestor direto (contrato do vínculo) de um pedido que
+   * aguarda o gestor, ou `null`.
+   */
+  async gestorDoPedido(
+    ausenciaId: string,
+    empresaId: string,
+  ): Promise<string | null> {
+    const a = await this.prisma.ausencia.findFirst({
+      where: { id: ausenciaId, empresaId, status: "aguardando_gestor" },
+      select: {
+        colaboradorId: true,
+        vinculo: {
+          select: { contrato: { select: { gestorDiretoColaboradorId: true } } },
+        },
+      },
+    });
+    const g = a?.vinculo?.contrato?.gestorDiretoColaboradorId ?? null;
+    return g !== null && g !== a?.colaboradorId ? g : null;
   }
 
   /** Cancela o pedido da própria pessoa que ainda aguarda decisão. */

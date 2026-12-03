@@ -1541,7 +1541,7 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       expect(r.body).toMatchObject({ categoria: "cnh", nome: "CNH renovada" });
     });
 
-    it("conta bancária: erros por campo; aprovada pelo RH, grava a conta principal", async () => {
+    it("conta bancária: erros por campo; grava na hora (T226 — D2), sem decisão do RH", async () => {
       const vazio = await post("/v1/portal/eu/pedidos", portalA)
         .send({ tipo: "conta_bancaria", conteudo: {} })
         .expect(422);
@@ -1563,17 +1563,15 @@ describe("T224 — Portal do colaborador (e2e)", () => {
           },
         })
         .expect(201);
-      expect(pedido.body.situacao).toBe("pendente");
+      expect(pedido.body.situacao).toBe("aprovada");
       await post(`/v1/portal/pedidos/${pedido.body.id}/aprovar`, rhB)
         .send()
         .expect(404);
+      // Já decidida: não fica na fila do RH e não se aprova de novo.
       const lista = await get("/v1/portal/pedidos", rhA).expect(200);
-      expect(lista.body.itens.map((p: { id: string }) => p.id)).toContain(
+      expect(lista.body.itens.map((p: { id: string }) => p.id)).not.toContain(
         pedido.body.id,
       );
-      await post(`/v1/portal/pedidos/${pedido.body.id}/aprovar`, rhA)
-        .send()
-        .expect(200);
       await post(`/v1/portal/pedidos/${pedido.body.id}/aprovar`, rhA)
         .send()
         .expect(409);

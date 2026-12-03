@@ -424,7 +424,7 @@ describe("MeusDadosPortal", () => {
   });
 
   describe("dados bancários", () => {
-    it("Adicionar conta: erros por campo e pedido ao RH", async () => {
+    it("Adicionar conta: erros por campo e conta salva na hora (T226 — D2)", async () => {
       fazerPedido.mockResolvedValue(PEDIDO);
       abrir("#/portal/dados?aba=bancarios");
       expect(
@@ -473,8 +473,11 @@ describe("MeusDadosPortal", () => {
         }),
       );
       expect(
-        await screen.findByText(/Enviado ao RH para aprovação/),
+        await screen.findByText("Conta salva. Ela já vale no seu cadastro."),
       ).toBeInTheDocument();
+      expect(
+        screen.queryByText(/Enviado ao RH para aprovação/),
+      ).not.toBeInTheDocument();
     });
 
     it("recusa do servidor marca o campo", async () => {

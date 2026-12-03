@@ -144,6 +144,8 @@ export interface RegistrarAusenciaDto {
   feriasColetivas?: boolean;
   /** T215 — por que registrar fora da política de férias. */
   motivoForaDaPolitica?: string;
+  /** T226 — D3: a resposta da janela do comunicado (só férias). */
+  comunicarPorEmail?: boolean;
 }
 
 export interface SimularAusenciaQuery {
@@ -356,10 +358,16 @@ export function registrarAusencia(
 export function aprovarAusencia(
   ausenciaId: string,
   mensagem?: string,
+  /** T226 — D3: a resposta da janela do comunicado (só férias). */
+  comunicarPorEmail?: boolean,
 ): Promise<AusenciaApi> {
+  const corpo = {
+    ...(mensagem ? { mensagem } : {}),
+    ...(comunicarPorEmail !== undefined ? { comunicarPorEmail } : {}),
+  };
   return gravar(
     `${BASE}/ausencias/${encodeURIComponent(ausenciaId)}/aprovar`,
-    ...(mensagem ? [{ mensagem }] : []),
+    ...(Object.keys(corpo).length > 0 ? [corpo] : []),
   );
 }
 
@@ -377,11 +385,13 @@ export function sugerirAusencia(
 export function recusarAusencia(
   ausenciaId: string,
   motivo?: string,
+  /** T226 — D3: a resposta da janela do comunicado (só férias). */
+  comunicarPorEmail?: boolean,
 ): Promise<AusenciaApi> {
-  return gravar(
-    `${BASE}/ausencias/${encodeURIComponent(ausenciaId)}/recusar`,
-    motivo ? { motivo } : {},
-  );
+  return gravar(`${BASE}/ausencias/${encodeURIComponent(ausenciaId)}/recusar`, {
+    ...(motivo ? { motivo } : {}),
+    ...(comunicarPorEmail !== undefined ? { comunicarPorEmail } : {}),
+  });
 }
 
 export function cancelarAusencia(ausenciaId: string): Promise<AusenciaApi> {

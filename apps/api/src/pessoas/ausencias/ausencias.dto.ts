@@ -192,6 +192,14 @@ export class RegistrarAusenciaDto {
   @MaxLength(1000)
   @Matches(SEM_CONTROLE_COM_LINHA)
   observacao?: string;
+
+  /**
+   * T226 — D3: a resposta da janela "Enviar o comunicado por e-mail ao
+   * colaborador?" (só férias). Ausente: o comportamento de antes.
+   */
+  @IsOptional()
+  @IsBoolean()
+  comunicarPorEmail?: boolean;
 }
 
 /**
@@ -257,6 +265,14 @@ export class RecusarAusenciaDto {
   @MaxLength(1000)
   @Matches(SEM_CONTROLE_COM_LINHA)
   motivo!: string;
+
+  /**
+   * T226 — D3: a resposta da janela "Enviar o comunicado por e-mail ao
+   * colaborador?" (só férias). Ausente: o comportamento de antes.
+   */
+  @IsOptional()
+  @IsBoolean()
+  comunicarPorEmail?: boolean;
 }
 
 /** T215 — aprovar: a mensagem para quem pediu é opcional. */
@@ -267,6 +283,14 @@ export class AprovarAusenciaDto {
   @MaxLength(1000)
   @Matches(SEM_CONTROLE_COM_LINHA)
   mensagem?: string;
+
+  /**
+   * T226 — D3: a resposta da janela "Enviar o comunicado por e-mail ao
+   * colaborador?" (só férias). Ausente: o comportamento de antes.
+   */
+  @IsOptional()
+  @IsBoolean()
+  comunicarPorEmail?: boolean;
 }
 
 /** T215 — sugerir outras datas: o novo período e, opcional, o porquê. */

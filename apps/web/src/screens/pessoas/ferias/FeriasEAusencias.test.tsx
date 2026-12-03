@@ -101,6 +101,18 @@ beforeEach(() => {
   servico = servicoFalso();
 });
 
+/** T226 — D3: responde a janela "Enviar o comunicado por e-mail…". */
+async function responderComunicado(enviar: boolean) {
+  const pergunta = await screen.findByRole("alertdialog", {
+    name: "Enviar o comunicado por e-mail ao colaborador?",
+  });
+  fireEvent.click(
+    within(pergunta).getByRole("button", {
+      name: enviar ? "Enviar" : "Não enviar",
+    }),
+  );
+}
+
 describe("T215 — Férias e ausências: como a referência (2026-11-26)", () => {
   it("cartões no singular com 1", () => {
     render(
@@ -297,8 +309,9 @@ describe("T215 — Férias e ausências: lista", () => {
     fireEvent.click(
       within(janela).getByRole("button", { name: "Aprovar pedido" }),
     );
+    await responderComunicado(false);
     await waitFor(() =>
-      expect(servico.aprovar).toHaveBeenCalledWith("a-1", undefined),
+      expect(servico.aprovar).toHaveBeenCalledWith("a-1", undefined, false),
     );
     await waitFor(() =>
       expect(vi.mocked(servico.listar).mock.calls.length).toBeGreaterThan(
@@ -590,10 +603,12 @@ describe("T215 — Registrar ausência (gaveta)", () => {
       expect.anything(),
     );
     fireEvent.click(screen.getByRole("button", { name: "Registrar ausência" }));
+    await responderComunicado(true);
     await waitFor(() =>
       expect(servico.registrar).toHaveBeenCalledWith(
         expect.objectContaining({
           tipo: "ferias",
+          comunicarPorEmail: true,
           feriasColetivas: true,
           periodoAquisitivoInicio: "2026-02-16",
         }),
@@ -694,9 +709,11 @@ describe("T215 — Registrar ausência (gaveta)", () => {
     fireEvent.change(motivo, { target: { value: " Combinado com a gestão " } });
     expect(botao).toBeEnabled();
     fireEvent.click(botao);
+    await responderComunicado(false);
     await waitFor(() =>
       expect(servico.registrar).toHaveBeenCalledWith(
         expect.objectContaining({
+          comunicarPorEmail: false,
           motivoForaDaPolitica: "Combinado com a gestão",
         }),
       ),
@@ -773,6 +790,10 @@ describe("T215 — Registrar ausência (gaveta)", () => {
       target: { value: "viagem" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Registrar ausência" }));
+    // T226 — D3: a janela pergunta; nada é gravado antes da resposta.
+    await screen.findByRole("alertdialog");
+    expect(servico.registrar).not.toHaveBeenCalled();
+    await responderComunicado(true);
     await waitFor(() =>
       expect(servico.registrar).toHaveBeenCalledWith({
         colaboradorId: MARIA.id,
@@ -783,6 +804,7 @@ describe("T215 — Registrar ausência (gaveta)", () => {
         periodoAquisitivoInicio: "2026-01-01",
         aprovada: false,
         observacao: "viagem",
+        comunicarPorEmail: true,
       }),
     );
     await waitFor(() => expect(onRegistrada).toHaveBeenCalled());

@@ -146,10 +146,13 @@ export class AusenciasController {
     @CurrentUser() actor: AccessUser,
     @Req() req: Request,
   ) {
-    return this.service.decidir(ausenciaId, "aprovar", dto.mensagem, {
-      actor,
-      metadata: extractRequestMetadata(req),
-    });
+    return this.service.decidir(
+      ausenciaId,
+      "aprovar",
+      dto.mensagem,
+      { actor, metadata: extractRequestMetadata(req) },
+      dto.comunicarPorEmail,
+    );
   }
 
   @Post(":ausenciaId/sugerir")
@@ -184,10 +187,13 @@ export class AusenciasController {
     @CurrentUser() actor: AccessUser,
     @Req() req: Request,
   ) {
-    return this.service.decidir(ausenciaId, "recusar", dto.motivo, {
-      actor,
-      metadata: extractRequestMetadata(req),
-    });
+    return this.service.decidir(
+      ausenciaId,
+      "recusar",
+      dto.motivo,
+      { actor, metadata: extractRequestMetadata(req) },
+      dto.comunicarPorEmail,
+    );
   }
 
   @Post(":ausenciaId/cancelar")

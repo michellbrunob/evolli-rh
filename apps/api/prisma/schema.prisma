@@ -473,6 +473,12 @@ enum AuditAction {
   // propria senha foi para a fila). So o id da conta; nunca o token.
   conta_convite_enviado @map("conta.convite.enviado")
 
+  // T226 — etapa 2: conta bancaria salva pelo Portal (grava na hora, D2) e
+  // a escolha do comunicado de ferias (D3). So ids.
+  portal_conta_bancaria_gravada         @map("portal.conta_bancaria.gravada")
+  pessoas_ferias_comunicado_enviado     @map("pessoas.ferias.comunicado_enviado")
+  pessoas_ferias_comunicado_nao_enviado @map("pessoas.ferias.comunicado_nao_enviado")
+
   // T208 — foto de perfil da propria conta (ADR 0018): envio (inclui
   // substituicao) e remocao. Sem conteudo, hash, nome, tamanho ou dimensoes.
   conta_foto_enviada  @map("conta.foto.enviada")

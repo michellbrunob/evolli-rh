@@ -27,9 +27,10 @@ export const servicoDeAusenciasDoServidor: ServicoDeAusencias = {
   listar: (consulta) => listarAusencias(consulta),
   registrar: (nova) => registrarAusencia(nova),
   simular: (consulta) => simularAusencia(consulta),
-  aprovar: (id, mensagem) => aprovarAusencia(id, mensagem),
+  aprovar: (id, mensagem, comunicar) =>
+    aprovarAusencia(id, mensagem, comunicar),
   sugerir: (id, sugestao) => sugerirAusencia(id, sugestao),
-  recusar: (id, motivo) => recusarAusencia(id, motivo),
+  recusar: (id, motivo, comunicar) => recusarAusencia(id, motivo, comunicar),
   cancelar: (id) => cancelarAusencia(id),
   alterar: (id, alteracao) => alterarAusencia(id, alteracao),
   excluir: (id) => excluirAusencia(id),

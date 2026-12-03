@@ -107,6 +107,7 @@ import {
 } from "./tiposAusencia";
 import "./FeriasEAusencias.css";
 import { plural } from "../../../format/plural";
+import { PerguntaDoComunicado } from "./PerguntaDoComunicado";
 
 function primeiroNome(nome: string): string {
   return nome.trim().split(/\s+/)[0] ?? nome;
@@ -423,7 +424,18 @@ export function RegistrarAusenciaGaveta({
     original.motivoFora !== motivoFora.trim() ||
     arquivo !== null;
 
-  async function registrar() {
+  // T226 — D3: registrar férias pergunta antes se o comunicado vai por e-mail.
+  const [perguntando, setPerguntando] = useState(false);
+  const perguntaDoComunicado = ferias && !editando;
+
+  function aoRegistrar() {
+    if (!completo || !mudou || !pessoa || !tipo || enviando) return;
+    if (perguntaDoComunicado) setPerguntando(true);
+    else void registrar();
+  }
+
+  async function registrar(comunicarPorEmail?: boolean) {
+    setPerguntando(false);
     if (!completo || !mudou || !pessoa || !tipo || enviando) return;
     setEnviando(true);
     setFalha(null);
@@ -447,7 +459,13 @@ export function RegistrarAusenciaGaveta({
       const nova =
         editando && servico.alterar
           ? await servico.alterar(editando.id, respostas)
-          : await servico.registrar({ colaboradorId: pessoa.id, ...respostas });
+          : await servico.registrar({
+              colaboradorId: pessoa.id,
+              ...respostas,
+              ...(perguntaDoComunicado && comunicarPorEmail !== undefined
+                ? { comunicarPorEmail }
+                : {}),
+            });
       // O anexo vai depois do registro; se falhar, a ausência fica.
       let aviso: string | undefined;
       if (arquivo && servico.enviarAnexo) {
@@ -483,231 +501,283 @@ export function RegistrarAusenciaGaveta({
   const jaVendidos = simulacao?.vendidosNoPeriodo ?? 0;
 
   return (
-    <Sheet
-      aberto={aberta}
-      titulo={editando ? "Editar ausência" : "Registrar ausência"}
-      subtitulo="Responda as perguntas abaixo."
-      icone={<IconeRegistrarAusencia tamanho={20} />}
-      onFechar={onFechar}
-      bloqueado={enviando}
-      alterado={alterado}
-      className="ausencias-gaveta"
-      rodape={
-        <FormActions>
-          <Button type="button" variant="secondary" onClick={onFechar}>
-            Cancelar
-          </Button>
-          <Button
-            type="button"
-            disabled={!completo || !mudou || enviando}
-            onClick={() => void registrar()}
-          >
-            {editando
-              ? enviando
-                ? "Salvando…"
-                : "Salvar alterações"
-              : enviando
-                ? "Registrando…"
-                : foraDaPolitica
-                  ? "Registrar mesmo assim"
-                  : "Registrar ausência"}
-          </Button>
-        </FormActions>
-      }
-    >
-      <ol className="ausencias-gaveta__perguntas">
-        {/* 1 — quem */}
-        <li className="ausencias-gaveta__pergunta">
-          <h3 className="ausencias-gaveta__titulo">Quem vai se ausentar?</h3>
-          {pessoa && !escolhendo ? (
-            <div className="ausencias-gaveta__pessoa">
-              <span className="ausencias-gaveta__avatar" aria-hidden="true">
-                {iniciais(pessoa.nome)}
-              </span>
-              <span className="ausencias-gaveta__pessoa-texto">
-                <span className="ausencias-gaveta__pessoa-nome">
-                  {pessoa.nome}
-                </span>
-                {pessoa.cargo ? (
-                  <span className="ausencias-gaveta__ajuda">
-                    {pessoa.cargo}
-                  </span>
-                ) : null}
-              </span>
-              {editando ? null : (
-                <button
-                  type="button"
-                  className="ausencias-gaveta__link"
-                  onClick={() => setEscolhendo(true)}
-                >
-                  Trocar
-                </button>
-              )}
-            </div>
-          ) : escolhendo ? (
-            <div className="ausencias-gaveta__escolha">
-              <input
-                ref={campoBuscaRef}
-                type="search"
-                className="ausencias-gaveta__campo"
-                placeholder="Buscar por nome ou cargo"
-                aria-label="Buscar por nome ou cargo"
-                aria-controls={`${base}-pessoas`}
-                value={termo}
-                onChange={(e) => setTermo(e.target.value)}
-              />
-              <ul
-                id={`${base}-pessoas`}
-                role="listbox"
-                aria-label="Colaboradores"
-                className="ausencias-gaveta__lista"
-              >
-                {opcoes.map((o) => (
-                  <li
-                    key={o.id}
-                    role="option"
-                    aria-selected={pessoa?.id === o.id}
-                    tabIndex={0}
-                    className="ausencias-gaveta__opcao-pessoa"
-                    onClick={() => {
-                      setPessoa(o);
-                      setEscolhendo(false);
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setPessoa(o);
-                        setEscolhendo(false);
-                      }
-                    }}
-                  >
-                    <span
-                      className="ausencias-gaveta__avatar"
-                      aria-hidden="true"
-                    >
-                      {iniciais(o.nome)}
-                    </span>
-                    <span className="ausencias-gaveta__pessoa-texto">
-                      <span className="ausencias-gaveta__pessoa-nome">
-                        {o.nome}
-                      </span>
-                      <span className="ausencias-gaveta__ajuda">
-                        {o.cargo ?? "Sem cargo"}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : (
-            <button
+    <>
+      <Sheet
+        aberto={aberta}
+        titulo={editando ? "Editar ausência" : "Registrar ausência"}
+        subtitulo="Responda as perguntas abaixo."
+        icone={<IconeRegistrarAusencia tamanho={20} />}
+        onFechar={onFechar}
+        bloqueado={enviando}
+        alterado={alterado}
+        className="ausencias-gaveta"
+        rodape={
+          <FormActions>
+            <Button type="button" variant="secondary" onClick={onFechar}>
+              Cancelar
+            </Button>
+            <Button
               type="button"
-              className="ausencias-gaveta__escolher"
-              onClick={() => setEscolhendo(true)}
+              disabled={!completo || !mudou || enviando}
+              onClick={aoRegistrar}
             >
-              Escolher colaborador
-            </button>
-          )}
-        </li>
-
-        {/* 2 — tipo */}
-        <li className="ausencias-gaveta__pergunta">
-          <h3 className="ausencias-gaveta__titulo" id={`${base}-tipo`}>
-            Qual o tipo de ausência?
-          </h3>
-          <div
-            role="radiogroup"
-            aria-labelledby={`${base}-tipo`}
-            className="ausencias-gaveta__tipos"
-          >
-            {TIPOS_DE_AUSENCIA.map((t) => {
-              const Icone = ICONE_DO_TIPO[t];
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  role="radio"
-                  aria-checked={tipo === t}
-                  aria-disabled={t === "ferias" && semFerias ? true : undefined}
-                  className="ausencias-gaveta__tipo"
-                  onClick={() => {
-                    if (t === "ferias" && semFerias) return;
-                    setTipo(t);
-                    if (t !== "ferias") setVender(false);
-                  }}
-                >
-                  <span
-                    className="ausencias-gaveta__tipo-icone"
-                    aria-hidden="true"
-                  >
-                    <Icone tamanho={18} />
+              {editando
+                ? enviando
+                  ? "Salvando…"
+                  : "Salvar alterações"
+                : enviando
+                  ? "Registrando…"
+                  : foraDaPolitica
+                    ? "Registrar mesmo assim"
+                    : "Registrar ausência"}
+            </Button>
+          </FormActions>
+        }
+      >
+        <ol className="ausencias-gaveta__perguntas">
+          {/* 1 — quem */}
+          <li className="ausencias-gaveta__pergunta">
+            <h3 className="ausencias-gaveta__titulo">Quem vai se ausentar?</h3>
+            {pessoa && !escolhendo ? (
+              <div className="ausencias-gaveta__pessoa">
+                <span className="ausencias-gaveta__avatar" aria-hidden="true">
+                  {iniciais(pessoa.nome)}
+                </span>
+                <span className="ausencias-gaveta__pessoa-texto">
+                  <span className="ausencias-gaveta__pessoa-nome">
+                    {pessoa.nome}
                   </span>
-                  <span className="ausencias-gaveta__tipo-rotulo">
-                    {ROTULO_DO_TIPO[t]}
-                  </span>
-                  {tipo === t ? (
-                    <span
-                      className="ausencias-gaveta__visto"
-                      aria-hidden="true"
-                    >
-                      <IconeSucesso tamanho={20} />
+                  {pessoa.cargo ? (
+                    <span className="ausencias-gaveta__ajuda">
+                      {pessoa.cargo}
                     </span>
                   ) : null}
-                </button>
-              );
-            })}
-          </div>
-          {semFerias ? (
-            <p className="ausencias-gaveta__ajuda" role="note">
-              Este contrato não tem férias (PJ e Freelancer).
-            </p>
-          ) : null}
-        </li>
+                </span>
+                {editando ? null : (
+                  <button
+                    type="button"
+                    className="ausencias-gaveta__link"
+                    onClick={() => setEscolhendo(true)}
+                  >
+                    Trocar
+                  </button>
+                )}
+              </div>
+            ) : escolhendo ? (
+              <div className="ausencias-gaveta__escolha">
+                <input
+                  ref={campoBuscaRef}
+                  type="search"
+                  className="ausencias-gaveta__campo"
+                  placeholder="Buscar por nome ou cargo"
+                  aria-label="Buscar por nome ou cargo"
+                  aria-controls={`${base}-pessoas`}
+                  value={termo}
+                  onChange={(e) => setTermo(e.target.value)}
+                />
+                <ul
+                  id={`${base}-pessoas`}
+                  role="listbox"
+                  aria-label="Colaboradores"
+                  className="ausencias-gaveta__lista"
+                >
+                  {opcoes.map((o) => (
+                    <li
+                      key={o.id}
+                      role="option"
+                      aria-selected={pessoa?.id === o.id}
+                      tabIndex={0}
+                      className="ausencias-gaveta__opcao-pessoa"
+                      onClick={() => {
+                        setPessoa(o);
+                        setEscolhendo(false);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setPessoa(o);
+                          setEscolhendo(false);
+                        }
+                      }}
+                    >
+                      <span
+                        className="ausencias-gaveta__avatar"
+                        aria-hidden="true"
+                      >
+                        {iniciais(o.nome)}
+                      </span>
+                      <span className="ausencias-gaveta__pessoa-texto">
+                        <span className="ausencias-gaveta__pessoa-nome">
+                          {o.nome}
+                        </span>
+                        <span className="ausencias-gaveta__ajuda">
+                          {o.cargo ?? "Sem cargo"}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="ausencias-gaveta__escolher"
+                onClick={() => setEscolhendo(true)}
+              >
+                Escolher colaborador
+              </button>
+            )}
+          </li>
 
-        {/* 3 — motivo (afastamento) */}
-        {afastamento ? (
+          {/* 2 — tipo */}
           <li className="ausencias-gaveta__pergunta">
-            <h3 className="ausencias-gaveta__titulo" id={`${base}-motivo`}>
-              Qual o motivo do afastamento?
+            <h3 className="ausencias-gaveta__titulo" id={`${base}-tipo`}>
+              Qual o tipo de ausência?
             </h3>
             <div
               role="radiogroup"
-              aria-labelledby={`${base}-motivo`}
-              className="ausencias-gaveta__escolhas"
+              aria-labelledby={`${base}-tipo`}
+              className="ausencias-gaveta__tipos"
             >
-              {MOTIVOS_DE_AFASTAMENTO.map((m) => (
+              {TIPOS_DE_AUSENCIA.map((t) => {
+                const Icone = ICONE_DO_TIPO[t];
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    role="radio"
+                    aria-checked={tipo === t}
+                    aria-disabled={
+                      t === "ferias" && semFerias ? true : undefined
+                    }
+                    className="ausencias-gaveta__tipo"
+                    onClick={() => {
+                      if (t === "ferias" && semFerias) return;
+                      setTipo(t);
+                      if (t !== "ferias") setVender(false);
+                    }}
+                  >
+                    <span
+                      className="ausencias-gaveta__tipo-icone"
+                      aria-hidden="true"
+                    >
+                      <Icone tamanho={18} />
+                    </span>
+                    <span className="ausencias-gaveta__tipo-rotulo">
+                      {ROTULO_DO_TIPO[t]}
+                    </span>
+                    {tipo === t ? (
+                      <span
+                        className="ausencias-gaveta__visto"
+                        aria-hidden="true"
+                      >
+                        <IconeSucesso tamanho={20} />
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+            {semFerias ? (
+              <p className="ausencias-gaveta__ajuda" role="note">
+                Este contrato não tem férias (PJ e Freelancer).
+              </p>
+            ) : null}
+          </li>
+
+          {/* 3 — motivo (afastamento) */}
+          {afastamento ? (
+            <li className="ausencias-gaveta__pergunta">
+              <h3 className="ausencias-gaveta__titulo" id={`${base}-motivo`}>
+                Qual o motivo do afastamento?
+              </h3>
+              <div
+                role="radiogroup"
+                aria-labelledby={`${base}-motivo`}
+                className="ausencias-gaveta__escolhas"
+              >
+                {MOTIVOS_DE_AFASTAMENTO.map((m) => (
+                  <button
+                    key={m.valor}
+                    type="button"
+                    role="radio"
+                    aria-checked={motivo === m.valor}
+                    className="ausencias-gaveta__escolha-opcao"
+                    onClick={() => setMotivo(m.valor)}
+                  >
+                    <span className="ausencias-gaveta__escolha-titulo">
+                      {m.rotulo}
+                    </span>
+                    <span className="ausencias-gaveta__ajuda">{m.ajuda}</span>
+                  </button>
+                ))}
+              </div>
+            </li>
+          ) : null}
+
+          {/* 3/4 — quando */}
+          <li className="ausencias-gaveta__pergunta">
+            <h3 className="ausencias-gaveta__titulo">Quando?</h3>
+            <div className="ausencias-gaveta__datas">
+              <label className="ausencias-gaveta__data">
+                <span>Primeiro dia</span>
+                <input
+                  type="date"
+                  className="ausencias-gaveta__campo"
+                  value={inicio}
+                  onChange={(e) => setInicio(e.target.value)}
+                />
+              </label>
+              {!afastamento ? (
+                <label className="ausencias-gaveta__data">
+                  <span>Último dia</span>
+                  <input
+                    type="date"
+                    className="ausencias-gaveta__campo"
+                    min={inicio || undefined}
+                    value={fim}
+                    onChange={(e) => setFim(e.target.value)}
+                  />
+                </label>
+              ) : null}
+            </div>
+            {afastamento ? (
+              <div
+                role="radiogroup"
+                aria-label="Volta ao trabalho"
+                className="ausencias-gaveta__escolhas ausencias-gaveta__escolhas--dupla"
+              >
                 <button
-                  key={m.valor}
                   type="button"
                   role="radio"
-                  aria-checked={motivo === m.valor}
+                  aria-checked={!comVolta}
                   className="ausencias-gaveta__escolha-opcao"
-                  onClick={() => setMotivo(m.valor)}
+                  onClick={() => setComVolta(false)}
                 >
                   <span className="ausencias-gaveta__escolha-titulo">
-                    {m.rotulo}
+                    Sem data de volta
                   </span>
-                  <span className="ausencias-gaveta__ajuda">{m.ajuda}</span>
+                  <span className="ausencias-gaveta__ajuda">
+                    Fica em aberto até você registrar a volta
+                  </span>
                 </button>
-              ))}
-            </div>
-          </li>
-        ) : null}
-
-        {/* 3/4 — quando */}
-        <li className="ausencias-gaveta__pergunta">
-          <h3 className="ausencias-gaveta__titulo">Quando?</h3>
-          <div className="ausencias-gaveta__datas">
-            <label className="ausencias-gaveta__data">
-              <span>Primeiro dia</span>
-              <input
-                type="date"
-                className="ausencias-gaveta__campo"
-                value={inicio}
-                onChange={(e) => setInicio(e.target.value)}
-              />
-            </label>
-            {!afastamento ? (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={comVolta}
+                  className="ausencias-gaveta__escolha-opcao"
+                  onClick={() => setComVolta(true)}
+                >
+                  <span className="ausencias-gaveta__escolha-titulo">
+                    Já tem data de volta
+                  </span>
+                  <span className="ausencias-gaveta__ajuda">
+                    Informe o dia em que volta ao trabalho
+                  </span>
+                </button>
+              </div>
+            ) : null}
+            {afastamento && comVolta ? (
               <label className="ausencias-gaveta__data">
                 <span>Último dia</span>
                 <input
@@ -719,421 +789,383 @@ export function RegistrarAusenciaGaveta({
                 />
               </label>
             ) : null}
-          </div>
-          {afastamento ? (
-            <div
-              role="radiogroup"
-              aria-label="Volta ao trabalho"
-              className="ausencias-gaveta__escolhas ausencias-gaveta__escolhas--dupla"
-            >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={!comVolta}
-                className="ausencias-gaveta__escolha-opcao"
-                onClick={() => setComVolta(false)}
-              >
-                <span className="ausencias-gaveta__escolha-titulo">
-                  Sem data de volta
-                </span>
-                <span className="ausencias-gaveta__ajuda">
-                  Fica em aberto até você registrar a volta
-                </span>
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={comVolta}
-                className="ausencias-gaveta__escolha-opcao"
-                onClick={() => setComVolta(true)}
-              >
-                <span className="ausencias-gaveta__escolha-titulo">
-                  Já tem data de volta
-                </span>
-                <span className="ausencias-gaveta__ajuda">
-                  Informe o dia em que volta ao trabalho
-                </span>
-              </button>
-            </div>
-          ) : null}
-          {afastamento && comVolta ? (
-            <label className="ausencias-gaveta__data">
-              <span>Último dia</span>
-              <input
-                type="date"
-                className="ausencias-gaveta__campo"
-                min={inicio || undefined}
-                value={fim}
-                onChange={(e) => setFim(e.target.value)}
-              />
-            </label>
-          ) : null}
 
-          {simulacao &&
-          tipo &&
-          simulacao.dias !== null &&
-          simulacao.volta !== null ? (
-            <div className="ausencias-gaveta__resumo" role="status">
-              <p className="ausencias-gaveta__resumo-titulo">
-                {`${plural(simulacao.dias, "dia", "dias")} de ${TIPO_NA_FRASE[tipo]} (${plural(simulacao.diasUteis ?? 0, "dia útil", "dias úteis")})${
-                  vendidos > 0
-                    ? ` + ${plural(vendidos, "vendido", "vendidos")}`
-                    : ""
-                }`}
-              </p>
-              <p className="ausencias-gaveta__ajuda">
-                {`Volta ao trabalho em ${formatarDiaCivil(simulacao.volta ?? "")}${
-                  ferias && simulacao.saldoDepois !== null
-                    ? simulacao.saldoDepois < 0
-                      ? ` · passa ${plural(-simulacao.saldoDepois, "dia", "dias")} do saldo`
-                      : ` · ${simulacao.saldoDepois === 1 ? "resta" : "restam"} ${plural(simulacao.saldoDepois, "dia", "dias")} de saldo`
-                    : ""
-                }`}
-              </p>
-              {ferias && ano ? (
+            {simulacao &&
+            tipo &&
+            simulacao.dias !== null &&
+            simulacao.volta !== null ? (
+              <div className="ausencias-gaveta__resumo" role="status">
+                <p className="ausencias-gaveta__resumo-titulo">
+                  {`${plural(simulacao.dias, "dia", "dias")} de ${TIPO_NA_FRASE[tipo]} (${plural(simulacao.diasUteis ?? 0, "dia útil", "dias úteis")})${
+                    vendidos > 0
+                      ? ` + ${plural(vendidos, "vendido", "vendidos")}`
+                      : ""
+                  }`}
+                </p>
                 <p className="ausencias-gaveta__ajuda">
-                  <span>
-                    {`Desconta do período ${ano} (${periodoEscolhido ? "escolhido" : "automático"})`}
-                  </span>
-                  {(simulacao.periodosDisponiveis?.length ?? 0) > 1 ? (
-                    <>
-                      {" · "}
+                  {`Volta ao trabalho em ${formatarDiaCivil(simulacao.volta ?? "")}${
+                    ferias && simulacao.saldoDepois !== null
+                      ? simulacao.saldoDepois < 0
+                        ? ` · passa ${plural(-simulacao.saldoDepois, "dia", "dias")} do saldo`
+                        : ` · ${simulacao.saldoDepois === 1 ? "resta" : "restam"} ${plural(simulacao.saldoDepois, "dia", "dias")} de saldo`
+                      : ""
+                  }`}
+                </p>
+                {ferias && ano ? (
+                  <p className="ausencias-gaveta__ajuda">
+                    <span>
+                      {`Desconta do período ${ano} (${periodoEscolhido ? "escolhido" : "automático"})`}
+                    </span>
+                    {(simulacao.periodosDisponiveis?.length ?? 0) > 1 ? (
+                      <>
+                        {" · "}
+                        <button
+                          type="button"
+                          className="ausencias-gaveta__link"
+                          aria-expanded={trocandoPeriodo}
+                          onClick={() => setTrocandoPeriodo((v) => !v)}
+                        >
+                          trocar
+                        </button>
+                      </>
+                    ) : null}
+                  </p>
+                ) : null}
+                {ferias && trocandoPeriodo && simulacao.periodosDisponiveis ? (
+                  <div
+                    role="radiogroup"
+                    aria-label="De que período descontar"
+                    className="ausencias-gaveta__escolhas"
+                  >
+                    {simulacao.periodosDisponiveis.map((p) => (
+                      <button
+                        key={p.inicio}
+                        type="button"
+                        role="radio"
+                        aria-checked={simulacao.periodo?.inicio === p.inicio}
+                        className="ausencias-gaveta__escolha-opcao"
+                        onClick={() => {
+                          setPeriodoEscolhido(p.inicio);
+                          setTrocandoPeriodo(false);
+                        }}
+                      >
+                        {`Período ${nomeDoPeriodo(p)} · ${formatarIntervaloDeDias(p.inicio, p.fim)} · ${plural(p.disponiveis, "dia", "dias")}`}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {ferias &&
+            simulacao?.avisosClt &&
+            simulacao.avisosClt.length > 0 ? (
+              <div
+                className="ausencias-gaveta__clt"
+                role="note"
+                aria-labelledby={`${base}-clt`}
+              >
+                <p className="ausencias-gaveta__clt-titulo" id={`${base}-clt`}>
+                  Regras da CLT
+                </p>
+                <ul>
+                  {simulacao.avisosClt.map((a) => (
+                    <li key={`${a.regra}-${"dia" in a ? a.dia : ""}`}>
+                      {textoDoAvisoClt(a, inicio)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {estouraSaldo ? (
+              <p className="ausencias-gaveta__falha" role="alert">
+                Esses dias passam do saldo de férias do período. Escolha menos
+                dias.
+              </p>
+            ) : null}
+
+            {foraDaPolitica && simulacao?.politica ? (
+              <div
+                className="ausencias-gaveta__clt"
+                role="note"
+                aria-labelledby={`${base}-fora`}
+              >
+                <p className="ausencias-gaveta__clt-titulo" id={`${base}-fora`}>
+                  {`Fora da política ${simulacao.politica.nome}`}
+                </p>
+                <ul>
+                  {simulacao.politica.violacoes.map((v, i) => (
+                    <li key={`${v.regra}-${i}`}>
+                      {textoDaViolacao(v, inicio)}
+                    </li>
+                  ))}
+                </ul>
+                <p className="ausencias-gaveta__ajuda">
+                  Dá para registrar mesmo assim, com o motivo abaixo.
+                </p>
+              </div>
+            ) : null}
+
+            {ferias && semRegra ? (
+              <p className="ausencias-gaveta__ajuda" role="note">
+                Contrato sem regra automática de férias: o saldo não é
+                calculado. Confira os dias antes de registrar.
+              </p>
+            ) : null}
+
+            {ferias && !semRegra && !semFerias ? (
+              <>
+                {simulacao?.podeSerColetiva ? (
+                  <div className="ausencias-gaveta__venda">
+                    <div className="ausencias-gaveta__venda-cabeca">
+                      <span className="ausencias-gaveta__venda-texto">
+                        <span
+                          className="ausencias-gaveta__escolha-titulo"
+                          id={`${base}-coletiva`}
+                        >
+                          São férias coletivas?
+                        </span>
+                        <span className="ausencias-gaveta__ajuda">
+                          {coletiva && simulacao.coletiva
+                            ? `Pela CLT (art. 140), ${nome || "a pessoa"} tira ${plural(simulacao.coletiva.dias, "dia", "dias")} proporcionais e começa um novo período aquisitivo em ${formatarDiaCivil(simulacao.coletiva.novoPeriodo)}.`
+                            : `${nome || "A pessoa"} tem menos de 12 meses de casa. Na coletiva, a CLT (art. 140) dá férias proporcionais e recomeça o período aquisitivo.`}
+                        </span>
+                      </span>
                       <button
                         type="button"
-                        className="ausencias-gaveta__link"
-                        aria-expanded={trocandoPeriodo}
-                        onClick={() => setTrocandoPeriodo((v) => !v)}
+                        role="switch"
+                        aria-checked={coletiva}
+                        aria-labelledby={`${base}-coletiva`}
+                        className="ausencias-gaveta__interruptor"
+                        onClick={() => setColetiva((v) => !v)}
                       >
-                        trocar
+                        <span aria-hidden="true" />
                       </button>
-                    </>
-                  ) : null}
-                </p>
-              ) : null}
-              {ferias && trocandoPeriodo && simulacao.periodosDisponiveis ? (
-                <div
-                  role="radiogroup"
-                  aria-label="De que período descontar"
-                  className="ausencias-gaveta__escolhas"
-                >
-                  {simulacao.periodosDisponiveis.map((p) => (
-                    <button
-                      key={p.inicio}
-                      type="button"
-                      role="radio"
-                      aria-checked={simulacao.periodo?.inicio === p.inicio}
-                      className="ausencias-gaveta__escolha-opcao"
-                      onClick={() => {
-                        setPeriodoEscolhido(p.inicio);
-                        setTrocandoPeriodo(false);
-                      }}
-                    >
-                      {`Período ${nomeDoPeriodo(p)} · ${formatarIntervaloDeDias(p.inicio, p.fim)} · ${plural(p.disponiveis, "dia", "dias")}`}
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          ) : null}
-
-          {ferias && simulacao?.avisosClt && simulacao.avisosClt.length > 0 ? (
-            <div
-              className="ausencias-gaveta__clt"
-              role="note"
-              aria-labelledby={`${base}-clt`}
-            >
-              <p className="ausencias-gaveta__clt-titulo" id={`${base}-clt`}>
-                Regras da CLT
-              </p>
-              <ul>
-                {simulacao.avisosClt.map((a) => (
-                  <li key={`${a.regra}-${"dia" in a ? a.dia : ""}`}>
-                    {textoDoAvisoClt(a, inicio)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
-
-          {estouraSaldo ? (
-            <p className="ausencias-gaveta__falha" role="alert">
-              Esses dias passam do saldo de férias do período. Escolha menos
-              dias.
-            </p>
-          ) : null}
-
-          {foraDaPolitica && simulacao?.politica ? (
-            <div
-              className="ausencias-gaveta__clt"
-              role="note"
-              aria-labelledby={`${base}-fora`}
-            >
-              <p className="ausencias-gaveta__clt-titulo" id={`${base}-fora`}>
-                {`Fora da política ${simulacao.politica.nome}`}
-              </p>
-              <ul>
-                {simulacao.politica.violacoes.map((v, i) => (
-                  <li key={`${v.regra}-${i}`}>{textoDaViolacao(v, inicio)}</li>
-                ))}
-              </ul>
-              <p className="ausencias-gaveta__ajuda">
-                Dá para registrar mesmo assim, com o motivo abaixo.
-              </p>
-            </div>
-          ) : null}
-
-          {ferias && semRegra ? (
-            <p className="ausencias-gaveta__ajuda" role="note">
-              Contrato sem regra automática de férias: o saldo não é calculado.
-              Confira os dias antes de registrar.
-            </p>
-          ) : null}
-
-          {ferias && !semRegra && !semFerias ? (
-            <>
-              {simulacao?.podeSerColetiva ? (
-                <div className="ausencias-gaveta__venda">
-                  <div className="ausencias-gaveta__venda-cabeca">
-                    <span className="ausencias-gaveta__venda-texto">
-                      <span
-                        className="ausencias-gaveta__escolha-titulo"
-                        id={`${base}-coletiva`}
-                      >
-                        São férias coletivas?
-                      </span>
-                      <span className="ausencias-gaveta__ajuda">
-                        {coletiva && simulacao.coletiva
-                          ? `Pela CLT (art. 140), ${nome || "a pessoa"} tira ${plural(simulacao.coletiva.dias, "dia", "dias")} proporcionais e começa um novo período aquisitivo em ${formatarDiaCivil(simulacao.coletiva.novoPeriodo)}.`
-                          : `${nome || "A pessoa"} tem menos de 12 meses de casa. Na coletiva, a CLT (art. 140) dá férias proporcionais e recomeça o período aquisitivo.`}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={coletiva}
-                      aria-labelledby={`${base}-coletiva`}
-                      className="ausencias-gaveta__interruptor"
-                      onClick={() => setColetiva((v) => !v)}
-                    >
-                      <span aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-              {simulacao?.maxVendaveis === 0 &&
-              (simulacao.vendidosNoPeriodo ?? 0) > 0 ? (
-                <p className="ausencias-gaveta__ajuda" role="note">
-                  {`A venda deste período já chegou ao limite: ${plural(
-                    simulacao.vendidosNoPeriodo ?? 0,
-                    "dia vendido",
-                    "dias vendidos",
-                  )}.`}
-                </p>
-              ) : null}
-              {(simulacao?.maxVendaveis ?? 10) > 0 ? (
-                <div className="ausencias-gaveta__venda">
-                  <div className="ausencias-gaveta__venda-cabeca">
-                    <span className="ausencias-gaveta__venda-texto">
-                      <span
-                        className="ausencias-gaveta__escolha-titulo"
-                        id={`${base}-vender`}
-                      >
-                        Vender dias destas férias?
-                      </span>
-                      <span className="ausencias-gaveta__ajuda">
-                        {`Abono pecuniário: ${nome || "a pessoa"} pode trocar até ${plural(
-                          podeVender,
-                          "dia",
-                          "dias",
-                        )} por dinheiro (CLT art. 143, 1/3 das férias).${
-                          jaVendidos > 0
-                            ? ` Já ${jaVendidos === 1 ? "foi vendido" : "foram vendidos"} ${plural(jaVendidos, "dia", "dias")} neste período.`
-                            : ""
-                        }`}
-                      </span>
-                    </span>
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={vender}
-                      aria-labelledby={`${base}-vender`}
-                      className="ausencias-gaveta__interruptor"
-                      onClick={() => setVender((v) => !v)}
-                    >
-                      <span aria-hidden="true" />
-                    </button>
-                  </div>
-                  {vender ? (
-                    <div className="ausencias-gaveta__venda-corpo">
-                      <label className="ausencias-gaveta__data">
-                        <span>Dias vendidos</span>
-                        <input
-                          type="number"
-                          min={1}
-                          max={podeVender}
-                          className="ausencias-gaveta__campo"
-                          value={diasVendidos}
-                          onChange={(e) => setDiasVendidos(e.target.value)}
-                        />
-                      </label>
-                      <p className="ausencias-gaveta__ajuda">
-                        {`Pela CLT, dá para vender até ${plural(
-                          podeVender,
-                          "dia",
-                          "dias",
-                        )} deste período (1/3 do direito${
-                          jaVendidos > 0
-                            ? `, menos ${plural(jaVendidos, "dia", "dias")} já ${jaVendidos === 1 ? "vendido" : "vendidos"}`
-                            : ""
-                        }).`}
-                      </p>
-                      {simulacao?.prazoAbono ? (
-                        <p className="ausencias-gaveta__ajuda">
-                          {`Se ${nome} pedir até ${formatarDiaCivil(
-                            simulacao.prazoAbono,
-                          )}, a empresa não pode negar (CLT art. 143, § 1º). Férias e abono são pagos até 2 dias antes do início (art. 145).`}
-                        </p>
-                      ) : null}
                     </div>
-                  ) : null}
-                </div>
-              ) : null}
-            </>
-          ) : null}
-        </li>
-
-        {/* 4 — aprovação (não para afastamento) */}
-        {!afastamento ? (
-          <li className="ausencias-gaveta__pergunta">
-            <h3 className="ausencias-gaveta__titulo" id={`${base}-aprovada`}>
-              Essa ausência já está aprovada?
-            </h3>
-            <div
-              role="radiogroup"
-              aria-labelledby={`${base}-aprovada`}
-              className="ausencias-gaveta__escolhas ausencias-gaveta__escolhas--dupla"
-            >
-              <button
-                type="button"
-                role="radio"
-                aria-checked={aprovada}
-                className="ausencias-gaveta__escolha-opcao"
-                onClick={() => setAprovada(true)}
-              >
-                <span className="ausencias-gaveta__escolha-titulo">
-                  Sim, já aprovada
-                </span>
-                <span className="ausencias-gaveta__ajuda">
-                  Entra direto no calendário
-                </span>
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={!aprovada}
-                className="ausencias-gaveta__escolha-opcao"
-                onClick={() => setAprovada(false)}
-              >
-                <span className="ausencias-gaveta__escolha-titulo">
-                  Ainda não
-                </span>
-                <span className="ausencias-gaveta__ajuda">
-                  Fica aguardando aprovação
-                </span>
-              </button>
-            </div>
+                  </div>
+                ) : null}
+                {simulacao?.maxVendaveis === 0 &&
+                (simulacao.vendidosNoPeriodo ?? 0) > 0 ? (
+                  <p className="ausencias-gaveta__ajuda" role="note">
+                    {`A venda deste período já chegou ao limite: ${plural(
+                      simulacao.vendidosNoPeriodo ?? 0,
+                      "dia vendido",
+                      "dias vendidos",
+                    )}.`}
+                  </p>
+                ) : null}
+                {(simulacao?.maxVendaveis ?? 10) > 0 ? (
+                  <div className="ausencias-gaveta__venda">
+                    <div className="ausencias-gaveta__venda-cabeca">
+                      <span className="ausencias-gaveta__venda-texto">
+                        <span
+                          className="ausencias-gaveta__escolha-titulo"
+                          id={`${base}-vender`}
+                        >
+                          Vender dias destas férias?
+                        </span>
+                        <span className="ausencias-gaveta__ajuda">
+                          {`Abono pecuniário: ${nome || "a pessoa"} pode trocar até ${plural(
+                            podeVender,
+                            "dia",
+                            "dias",
+                          )} por dinheiro (CLT art. 143, 1/3 das férias).${
+                            jaVendidos > 0
+                              ? ` Já ${jaVendidos === 1 ? "foi vendido" : "foram vendidos"} ${plural(jaVendidos, "dia", "dias")} neste período.`
+                              : ""
+                          }`}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={vender}
+                        aria-labelledby={`${base}-vender`}
+                        className="ausencias-gaveta__interruptor"
+                        onClick={() => setVender((v) => !v)}
+                      >
+                        <span aria-hidden="true" />
+                      </button>
+                    </div>
+                    {vender ? (
+                      <div className="ausencias-gaveta__venda-corpo">
+                        <label className="ausencias-gaveta__data">
+                          <span>Dias vendidos</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={podeVender}
+                            className="ausencias-gaveta__campo"
+                            value={diasVendidos}
+                            onChange={(e) => setDiasVendidos(e.target.value)}
+                          />
+                        </label>
+                        <p className="ausencias-gaveta__ajuda">
+                          {`Pela CLT, dá para vender até ${plural(
+                            podeVender,
+                            "dia",
+                            "dias",
+                          )} deste período (1/3 do direito${
+                            jaVendidos > 0
+                              ? `, menos ${plural(jaVendidos, "dia", "dias")} já ${jaVendidos === 1 ? "vendido" : "vendidos"}`
+                              : ""
+                          }).`}
+                        </p>
+                        {simulacao?.prazoAbono ? (
+                          <p className="ausencias-gaveta__ajuda">
+                            {`Se ${nome} pedir até ${formatarDiaCivil(
+                              simulacao.prazoAbono,
+                            )}, a empresa não pode negar (CLT art. 143, § 1º). Férias e abono são pagos até 2 dias antes do início (art. 145).`}
+                          </p>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </>
+            ) : null}
           </li>
-        ) : null}
 
-        {/* Fora da política: o porquê, antes da observação */}
-        {foraDaPolitica ? (
+          {/* 4 — aprovação (não para afastamento) */}
+          {!afastamento ? (
+            <li className="ausencias-gaveta__pergunta">
+              <h3 className="ausencias-gaveta__titulo" id={`${base}-aprovada`}>
+                Essa ausência já está aprovada?
+              </h3>
+              <div
+                role="radiogroup"
+                aria-labelledby={`${base}-aprovada`}
+                className="ausencias-gaveta__escolhas ausencias-gaveta__escolhas--dupla"
+              >
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={aprovada}
+                  className="ausencias-gaveta__escolha-opcao"
+                  onClick={() => setAprovada(true)}
+                >
+                  <span className="ausencias-gaveta__escolha-titulo">
+                    Sim, já aprovada
+                  </span>
+                  <span className="ausencias-gaveta__ajuda">
+                    Entra direto no calendário
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={!aprovada}
+                  className="ausencias-gaveta__escolha-opcao"
+                  onClick={() => setAprovada(false)}
+                >
+                  <span className="ausencias-gaveta__escolha-titulo">
+                    Ainda não
+                  </span>
+                  <span className="ausencias-gaveta__ajuda">
+                    Fica aguardando aprovação
+                  </span>
+                </button>
+              </div>
+            </li>
+          ) : null}
+
+          {/* Fora da política: o porquê, antes da observação */}
+          {foraDaPolitica ? (
+            <li className="ausencias-gaveta__pergunta">
+              <h3 className="ausencias-gaveta__titulo">
+                Por que registrar fora da política?{" "}
+                <span className="ausencias-gaveta__opcional">Obrigatório</span>
+              </h3>
+              <textarea
+                className="ausencias-gaveta__campo ausencias-gaveta__observacao"
+                aria-label="Por que registrar fora da política?"
+                maxLength={500}
+                value={motivoFora}
+                onChange={(e) => setMotivoFora(e.target.value)}
+              />
+            </li>
+          ) : null}
+
+          {/* 5 — observação */}
           <li className="ausencias-gaveta__pergunta">
             <h3 className="ausencias-gaveta__titulo">
-              Por que registrar fora da política?{" "}
-              <span className="ausencias-gaveta__opcional">Obrigatório</span>
+              Quer deixar uma observação?{" "}
+              <span className="ausencias-gaveta__opcional">Opcional</span>
             </h3>
             <textarea
               className="ausencias-gaveta__campo ausencias-gaveta__observacao"
-              aria-label="Por que registrar fora da política?"
-              maxLength={500}
-              value={motivoFora}
-              onChange={(e) => setMotivoFora(e.target.value)}
+              aria-label="Observação"
+              placeholder="Ex.: viagem em família"
+              maxLength={1000}
+              value={observacao}
+              onChange={(e) => setObservacao(e.target.value)}
             />
-          </li>
-        ) : null}
-
-        {/* 5 — observação */}
-        <li className="ausencias-gaveta__pergunta">
-          <h3 className="ausencias-gaveta__titulo">
-            Quer deixar uma observação?{" "}
-            <span className="ausencias-gaveta__opcional">Opcional</span>
-          </h3>
-          <textarea
-            className="ausencias-gaveta__campo ausencias-gaveta__observacao"
-            aria-label="Observação"
-            placeholder="Ex.: viagem em família"
-            maxLength={1000}
-            value={observacao}
-            onChange={(e) => setObservacao(e.target.value)}
-          />
-          {servico.enviarAnexo ? (
-            <div className="ausencias-gaveta__anexo">
-              <input
-                ref={campoArquivoRef}
-                type="file"
-                hidden
-                accept={FORMATOS_DO_ANEXO}
-                aria-label="Arquivo do atestado ou documento"
-                onChange={(e) => {
-                  const escolhido = e.target.files?.[0] ?? null;
-                  e.target.value = "";
-                  if (!escolhido) return;
-                  const recusa = recusaDoArquivo(escolhido);
-                  setRecusaDoAnexo(recusa);
-                  setArquivo(recusa ? null : escolhido);
-                }}
-              />
-              {arquivo ? (
-                <span className="ausencias-gaveta__arquivo">
-                  <span className="ausencias-gaveta__arquivo-nome">
-                    {arquivo.name}
+            {servico.enviarAnexo ? (
+              <div className="ausencias-gaveta__anexo">
+                <input
+                  ref={campoArquivoRef}
+                  type="file"
+                  hidden
+                  accept={FORMATOS_DO_ANEXO}
+                  aria-label="Arquivo do atestado ou documento"
+                  onChange={(e) => {
+                    const escolhido = e.target.files?.[0] ?? null;
+                    e.target.value = "";
+                    if (!escolhido) return;
+                    const recusa = recusaDoArquivo(escolhido);
+                    setRecusaDoAnexo(recusa);
+                    setArquivo(recusa ? null : escolhido);
+                  }}
+                />
+                {arquivo ? (
+                  <span className="ausencias-gaveta__arquivo">
+                    <span className="ausencias-gaveta__arquivo-nome">
+                      {arquivo.name}
+                    </span>
+                    <span className="ausencias-gaveta__ajuda">
+                      {tamanhoLegivel(arquivo.size)}
+                    </span>
+                    <button
+                      type="button"
+                      className="ausencias-gaveta__arquivo-tirar"
+                      aria-label={`Tirar o arquivo ${arquivo.name}`}
+                      onClick={() => setArquivo(null)}
+                    >
+                      <IconeFechar tamanho={14} />
+                    </button>
                   </span>
-                  <span className="ausencias-gaveta__ajuda">
-                    {tamanhoLegivel(arquivo.size)}
-                  </span>
+                ) : (
                   <button
                     type="button"
-                    className="ausencias-gaveta__arquivo-tirar"
-                    aria-label={`Tirar o arquivo ${arquivo.name}`}
-                    onClick={() => setArquivo(null)}
+                    className="ausencias-gaveta__anexar"
+                    onClick={() => campoArquivoRef.current?.click()}
                   >
-                    <IconeFechar tamanho={14} />
+                    <IconeEnviarArquivo tamanho={16} />
+                    Anexar atestado ou documento
                   </button>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  className="ausencias-gaveta__anexar"
-                  onClick={() => campoArquivoRef.current?.click()}
-                >
-                  <IconeEnviarArquivo tamanho={16} />
-                  Anexar atestado ou documento
-                </button>
-              )}
-              {recusaDoAnexo ? (
-                <p className="ausencias-gaveta__falha" role="alert">
-                  {recusaDoAnexo}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-        </li>
-      </ol>
-      {falha ? (
-        <p className="ausencias-gaveta__falha" role="alert">
-          {falha}
-        </p>
-      ) : null}
-    </Sheet>
+                )}
+                {recusaDoAnexo ? (
+                  <p className="ausencias-gaveta__falha" role="alert">
+                    {recusaDoAnexo}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </li>
+        </ol>
+        {falha ? (
+          <p className="ausencias-gaveta__falha" role="alert">
+            {falha}
+          </p>
+        ) : null}
+      </Sheet>
+      <PerguntaDoComunicado
+        aberta={perguntando}
+        nome={nome}
+        onEscolher={(enviar) => void registrar(enviar)}
+        onFechar={() => setPerguntando(false)}
+      />
+    </>
   );
 }

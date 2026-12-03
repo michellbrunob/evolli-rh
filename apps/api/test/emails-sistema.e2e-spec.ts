@@ -26,7 +26,10 @@ import { AllExceptionsFilter } from "../src/common/filters/http-exception.filter
 import { requestIdMiddleware } from "../src/common/request-id";
 import { aplicarLimiteDoCorpo } from "../src/common/corpo-json";
 import {
+  dataDoDia,
+  ehFeriadoNacional,
   hojeEmSaoPaulo,
+  somarDias,
   somarMeses,
 } from "../src/pessoas/ausencias/calculo-ausencias";
 import {
@@ -65,6 +68,9 @@ const MIGRATOR_PASSWORD = "migrator_test_pw";
 const APP_PASSWORD = "app_test_pw";
 const SENHA_PADRAO = "Uma1!Sintetica#2026";
 const SENHA_NOVA = "uma frase sintetica bem longa 2027";
+const SENHA_DO_PORTAL = "Portal2026sintetica";
+/** CPF sintético válido (dígitos verificadores corretos). */
+const CPF_A = "52998224725";
 
 const HOJE = hojeEmSaoPaulo();
 const ADMISSAO = somarMeses(HOJE, -14);
@@ -134,6 +140,8 @@ describe("T226 — E-mails do sistema (e2e)", () => {
   const comCsrf = (t: request.Test, c: Credencial) =>
     t.set("Cookie", c.cookie).set("x-csrf-token", c.csrfToken);
   const post = (rota: string, c: Credencial) => comCsrf(agent().post(rota), c);
+  const get = (rota: string, c: Credencial) =>
+    agent().get(rota).set("Cookie", c.cookie);
   const publico = (rota: string) => agent().post(rota);
 
   async function criarDireto(
@@ -159,7 +167,7 @@ describe("T226 — E-mails do sistema (e2e)", () => {
   async function admitir(
     empresaId: string,
     cred: Credencial,
-    extra: { email?: string } = {},
+    extra: { email?: string; cpf?: string } = {},
   ): Promise<{ id: string; email: string; nome: string }> {
     const base = camposObrigatoriosAdmissao();
     const email = extra.email ?? base.contatos.emailPessoal;
@@ -169,6 +177,9 @@ describe("T226 — E-mails do sistema (e2e)", () => {
         ...base,
         ...(await lotacaoMinima(appUrl, empresaId)),
         contatos: { ...base.contatos, emailPessoal: email },
+        ...(extra.cpf
+          ? { perfilPessoal: { dataNascimento: "1990-01-15", cpf: extra.cpf } }
+          : {}),
         nome,
         empresaId,
         tipo: "clt",
@@ -195,6 +206,33 @@ describe("T226 — E-mails do sistema (e2e)", () => {
       e.texto ?? "",
     );
     return decodeURIComponent(casado![1]!);
+  }
+
+  /** Convida a pessoa e ativa a conta do Portal (CPF + senha). */
+  async function contaDoPortal(pessoa: {
+    id: string;
+    email: string;
+    cpf: string;
+  }): Promise<Credencial> {
+    await post("/v1/portal/convites", rhA)
+      .send({ colaboradorIds: [pessoa.id] })
+      .expect(200);
+    const e = await prisma.emailEnvio.findFirstOrThrow({
+      where: { destinatario: pessoa.email, categoria: "convite" },
+      orderBy: { criadoEm: "desc" },
+    });
+    const token = decodeURIComponent(
+      /#\/portal\/ativar\?token=([A-Za-z0-9_%-]+)/.exec(e.texto ?? "")![1]!,
+    );
+    const r = await publico("/v1/portal/ativacao/concluir")
+      .send({
+        token,
+        cpf: pessoa.cpf,
+        senha: SENHA_DO_PORTAL,
+        aceiteTermos: true,
+      })
+      .expect(200);
+    return credencialDe(r);
   }
 
   beforeAll(async () => {
@@ -488,6 +526,204 @@ describe("T226 — E-mails do sistema (e2e)", () => {
       );
       expect(e.html).toContain('data-evolli="rodape"');
       expect(e.html).toContain("Enviado pelo Evolli em nome da Empresa EMLA.");
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  describe("2. Aprovações", () => {
+    let pessoa: { id: string; email: string; nome: string; cpf: string };
+    let portal: Credencial;
+    let gestor: { id: string; email: string; nome: string };
+
+    /** Uma segunda-feira daqui a `dias` (ou depois), sem feriado na semana. */
+    function segunda(dias: number): string {
+      let d = somarDias(HOJE, dias);
+      for (;;) {
+        if (
+          dataDoDia(d).getUTCDay() === 1 &&
+          [0, 1, 2, 3, 4].every((k) => !ehFeriadoNacional(somarDias(d, k)))
+        ) {
+          return d;
+        }
+        d = somarDias(d, 1);
+      }
+    }
+
+    beforeAll(async () => {
+      pessoa = {
+        ...(await admitir(empresaA, rhA, { cpf: CPF_A })),
+        cpf: CPF_A,
+      };
+      portal = await contaDoPortal(pessoa);
+      gestor = await admitir(empresaA, rhA);
+    });
+
+    it("R-04: conta bancária do Portal grava na hora e avisa a pessoa e o RH, sem os dados da conta", async () => {
+      const r = await post("/v1/portal/eu/pedidos", portal)
+        .send({
+          tipo: "conta_bancaria",
+          conteudo: {
+            banco: "Banco Sintético",
+            tipo: "corrente",
+            agencia: "0001",
+            conta: "12345-6",
+          },
+        })
+        .expect(201);
+      expect(r.body.situacao).toBe("aprovada");
+      const dados = await get("/v1/portal/eu/dados", portal).expect(200);
+      expect(dados.body.contasBancarias).toEqual([
+        expect.objectContaining({ banco: "Banco Sintético", principal: true }),
+      ]);
+      const emails = await prisma.emailEnvio.findMany({
+        where: { origem: "portal_conta_bancaria", origemId: r.body.id },
+      });
+      const para = emails.map((e) => e.destinatario);
+      expect(para).toContain(pessoa.email.toLowerCase());
+      expect(para).toContain("rh.emla@example.test");
+      // Nada do aviso de "pedido novo" (não há o que decidir).
+      expect(
+        await prisma.emailEnvio.count({
+          where: { origem: "portal_aviso_rh", origemId: r.body.id },
+        }),
+      ).toBe(0);
+      for (const e of emails) {
+        expect(`${e.assunto} ${e.html ?? ""} ${e.texto ?? ""}`).not.toMatch(
+          /Banco Sintético|0001|12345/,
+        );
+      }
+      const trilha = await prisma.auditEvent.findMany({
+        where: { resourceId: r.body.id },
+      });
+      expect(trilha.map((t) => t.action)).toEqual(
+        expect.arrayContaining([
+          "portal_pedido_criado",
+          "portal_conta_bancaria_gravada",
+        ]),
+      );
+    });
+
+    it("R-05: registrar férias — 'Enviar' manda o comunicado; 'Não enviar' não manda; a escolha fica na trilha", async () => {
+      const registrar = async (
+        inicio: string,
+        comunicarPorEmail: boolean | undefined,
+      ) =>
+        (
+          await post("/v1/ausencias", rhA)
+            .send({
+              colaboradorId: pessoa.id,
+              tipo: "ferias",
+              inicio,
+              fim: somarDias(inicio, 4),
+              aprovada: true,
+              ...(comunicarPorEmail !== undefined ? { comunicarPorEmail } : {}),
+            })
+            .expect(201)
+        ).body.id as string;
+      const comEmail = await registrar(segunda(40), true);
+      const semEmail = await registrar(segunda(60), false);
+      const antigo = await registrar(segunda(80), undefined);
+      const comunicado = await prisma.emailEnvio.findMany({
+        where: { origem: "ferias_comunicado" },
+      });
+      expect(comunicado.map((e) => e.origemId)).toEqual([comEmail]);
+      expect(comunicado[0]!.destinatario).toBe(pessoa.email.toLowerCase());
+      expect(comunicado[0]!.assunto).toBe("Suas férias foram registradas");
+      expect(comunicado[0]!.texto).toContain("(5 dias)");
+      const acoes = async (id: string) =>
+        (await prisma.auditEvent.findMany({ where: { resourceId: id } })).map(
+          (t) => t.action,
+        );
+      expect(await acoes(comEmail)).toContain(
+        "pessoas_ferias_comunicado_enviado",
+      );
+      expect(await acoes(semEmail)).toContain(
+        "pessoas_ferias_comunicado_nao_enviado",
+      );
+      const doAntigo = await acoes(antigo);
+      expect(doAntigo).not.toContain("pessoas_ferias_comunicado_enviado");
+      expect(doAntigo).not.toContain("pessoas_ferias_comunicado_nao_enviado");
+    });
+
+    it("R-06: decidir férias respeita a escolha, qualquer que seja a origem", async () => {
+      const pendente = async (inicio: string) =>
+        (
+          await post("/v1/ausencias", rhA)
+            .send({
+              colaboradorId: pessoa.id,
+              tipo: "ferias",
+              inicio,
+              fim: somarDias(inicio, 4),
+              aprovada: false,
+            })
+            .expect(201)
+        ).body.id as string;
+      const a = await pendente(segunda(100));
+      const b = await pendente(segunda(120));
+      await post(`/v1/ausencias/${a}/aprovar`, rhA)
+        .send({ comunicarPorEmail: false })
+        .expect(200);
+      await post(`/v1/ausencias/${b}/recusar`, rhA)
+        .send({ motivo: "Equipe desfalcada", comunicarPorEmail: true })
+        .expect(200);
+      expect(await prisma.emailEnvio.count({ where: { origemId: a } })).toBe(0);
+      const recusa = await prisma.emailEnvio.findFirstOrThrow({
+        where: { origemId: b },
+      });
+      expect(recusa.assunto).toContain("recusado");
+      expect(recusa.texto).not.toContain("Equipe desfalcada");
+    });
+
+    it("R-07: pedido do Portal que aguarda o gestor avisa o gestor (uma vez)", async () => {
+      const vinculo = await prisma.vinculoFuncional.findFirstOrThrow({
+        where: { colaboradorId: pessoa.id, empresaId: empresaA },
+      });
+      await prisma.contratoVinculo.update({
+        where: { vinculoId: vinculo.id },
+        data: { gestorDiretoColaboradorId: gestor.id },
+      });
+      try {
+        const inicio = segunda(140);
+        const r = await post("/v1/portal/eu/ferias", portal)
+          .send({ tipo: "day_off", inicio, fim: inicio })
+          .expect(201);
+        expect(r.body.status).toBe("aguardando_gestor");
+        const aviso = await prisma.emailEnvio.findMany({
+          where: { origem: "ferias_aviso_gestor", origemId: r.body.id },
+        });
+        expect(aviso.map((e) => e.destinatario)).toEqual([
+          gestor.email.toLowerCase(),
+        ]);
+        // Day off: "ausência" (férias: "Pedido de férias…", no unitário).
+        expect(aviso[0]!.assunto).toBe(
+          "Pedido de ausência aguardando a sua decisão",
+        );
+        expect(aviso[0]!.texto).toContain(pessoa.nome);
+        // O RH também recebe o de sempre.
+        expect(
+          await prisma.emailEnvio.count({
+            where: { origem: "portal_aviso_rh", origemId: r.body.id },
+          }),
+        ).toBeGreaterThan(0);
+      } finally {
+        await prisma.contratoVinculo.update({
+          where: { vinculoId: vinculo.id },
+          data: { gestorDiretoColaboradorId: null },
+        });
+      }
+    });
+
+    it("R-07: sem gestor, o pedido vai só ao RH", async () => {
+      const inicio = segunda(170);
+      const r = await post("/v1/portal/eu/ferias", portal)
+        .send({ tipo: "day_off", inicio, fim: inicio })
+        .expect(201);
+      expect(r.body.status).toBe("aguardando_rh");
+      expect(
+        await prisma.emailEnvio.count({
+          where: { origem: "ferias_aviso_gestor", origemId: r.body.id },
+        }),
+      ).toBe(0);
     });
   });
 });
