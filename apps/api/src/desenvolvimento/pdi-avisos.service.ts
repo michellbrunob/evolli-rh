@@ -8,6 +8,7 @@ import { PrismaService } from "../database/prisma.service";
 import {
   destinatariosDosColaboradores,
   primeiroNome,
+  type Destinatario,
 } from "../email/destinatarios";
 import { FilaDeEmail } from "../email/fila-de-email.service";
 import type { EmailMontado } from "../email/modelo-email";
@@ -112,12 +113,19 @@ export class PdiAvisosService implements OnModuleInit, OnModuleDestroy {
     pdi: PdiDoAviso,
     papeis: readonly PapelNoPdi[],
   ): Promise<{ alvos: Alvo[]; pessoa: string; empresa: string }> {
-    const ids = [
-      pdi.colaboradorId,
-      ...(pdi.gestorResponsavelId ? [pdi.gestorResponsavelId] : []),
-    ];
-    const [mapa, empresa, pessoa, rh] = await Promise.all([
-      destinatariosDosColaboradores(this.prisma, pdi.empresaId, ids),
+    const [doColaborador, doGestor, empresa, pessoa, rh] = await Promise.all([
+      destinatariosDosColaboradores(this.prisma, pdi.empresaId, [
+        pdi.colaboradorId,
+      ]),
+      // Revisão: o gestor desligado não recebe.
+      pdi.gestorResponsavelId
+        ? destinatariosDosColaboradores(
+            this.prisma,
+            pdi.empresaId,
+            [pdi.gestorResponsavelId],
+            { comVinculoAtivo: true },
+          )
+        : Promise.resolve(new Map<string, Destinatario>()),
       this.prisma.empresa.findUnique({
         where: { id: pdi.empresaId },
         select: { nome: true },
@@ -132,7 +140,11 @@ export class PdiAvisosService implements OnModuleInit, OnModuleDestroy {
     ]);
     const alvos: Alvo[] = [];
     const de = (id: string | null, papel: PapelNoPdi) => {
-      const d = id ? mapa.get(id) : undefined;
+      const d = !id
+        ? undefined
+        : papel === "gestor"
+          ? doGestor.get(id)
+          : doColaborador.get(id);
       if (d)
         alvos.push({
           email: d.email,
@@ -339,7 +351,7 @@ export class PdiAvisosService implements OnModuleInit, OnModuleDestroy {
         (d): d is PapelNoPdi =>
           d === "colaborador" || d === "gestor" || d === "rh",
       );
-      r.enviados += await this.semFalhar("lembrete", () =>
+      const n = await this.semFalhar("lembrete", () =>
         this.enviar(
           pdi,
           papeis,
@@ -350,6 +362,17 @@ export class PdiAvisosService implements OnModuleInit, OnModuleDestroy {
           (b) => montarLembreteAutomatico({ ...b, tipo: l.tipo, dataPrevista }),
         ),
       );
+      if (n === 0) {
+        // Revisão: nada entrou na fila (falha ou sem destinatário) — o
+        // lembrete volta para a espera e é tentado de novo na próxima
+        // rodada; o pedido "único" da fila impede o e-mail repetido.
+        await this.prisma.pdiLembrete.updateMany({
+          where: { id: l.id, situacao: "enviado" },
+          data: { situacao: "aguardando_email" },
+        });
+        continue;
+      }
+      r.enviados += n;
     }
     return r;
   }

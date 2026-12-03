@@ -716,6 +716,42 @@ describe("T226 — E-mails do sistema (e2e)", () => {
       }
     });
 
+    it("revisão: gestor desligado não recebe o aviso do pedido", async () => {
+      const desligado = await admitir(empresaA, rhA);
+      await prisma.vinculoFuncional.updateMany({
+        where: { colaboradorId: desligado.id, empresaId: empresaA },
+        data: { situacao: "encerrado", dataDesligamento: dataDoDia(HOJE) },
+      });
+      const vinculo = await prisma.vinculoFuncional.findFirstOrThrow({
+        where: { colaboradorId: pessoa.id, empresaId: empresaA },
+      });
+      await prisma.contratoVinculo.update({
+        where: { vinculoId: vinculo.id },
+        data: { gestorDiretoColaboradorId: desligado.id },
+      });
+      try {
+        const inicio = segunda(155);
+        const r = await post("/v1/portal/eu/ferias", portal)
+          .send({ tipo: "day_off", inicio, fim: inicio })
+          .expect(201);
+        expect(
+          await prisma.emailEnvio.count({
+            where: { destinatario: desligado.email.toLowerCase() },
+          }),
+        ).toBe(0);
+        expect(
+          await prisma.emailEnvio.count({
+            where: { origem: "ferias_aviso_gestor", origemId: r.body.id },
+          }),
+        ).toBe(0);
+      } finally {
+        await prisma.contratoVinculo.update({
+          where: { vinculoId: vinculo.id },
+          data: { gestorDiretoColaboradorId: null },
+        });
+      }
+    });
+
     it("R-07: sem gestor, o pedido vai só ao RH", async () => {
       const inicio = segunda(170);
       const r = await post("/v1/portal/eu/ferias", portal)
@@ -788,6 +824,63 @@ describe("T226 — E-mails do sistema (e2e)", () => {
       });
       expect(depois).toHaveLength(2);
       expect(depois[1]!.texto).toContain("1 comentário novo em entregável");
+    });
+
+    it("revisão: dois eventos ao mesmo tempo geram um e-mail só, com os dois", async () => {
+      const g = await admitir(empresaA, rhA);
+      const r = await post("/v1/reunioes-1a1", rhA)
+        .send({
+          colaboradorId: pessoa.id,
+          gestorId: g.id,
+          data: HOJE,
+          entregaveis: [{ titulo: "Entrega sintética", responsavel: "gestor" }],
+        })
+        .expect(201);
+      const d = (await get(`/v1/reunioes-1a1/${r.body.id}`, rhA).expect(200))
+        .body;
+      const base = `/v1/reunioes-1a1/${r.body.id}/entregaveis/${d.entregaveis[0].id}`;
+      await Promise.all([
+        post(`${base}/comentarios`, rhA)
+          .send({ texto: "Simultâneo A", avisar: false })
+          .expect(201),
+        post(`${base}/comentarios`, rhA)
+          .send({ texto: "Simultâneo B", avisar: false })
+          .expect(201),
+      ]);
+      const ao = await prisma.emailEnvio.findMany({
+        where: { origem: "reuniao_1a1_gestor", origemId: g.id },
+      });
+      expect(ao).toHaveLength(1);
+      expect(ao[0]!.texto).toContain("2 comentários novos em entregáveis");
+    });
+
+    it("revisão: gestor desligado não recebe o aviso da 1:1", async () => {
+      const g = await admitir(empresaA, rhA);
+      const r = await post("/v1/reunioes-1a1", rhA)
+        .send({
+          colaboradorId: pessoa.id,
+          gestorId: g.id,
+          data: HOJE,
+          entregaveis: [{ titulo: "Entrega sintética", responsavel: "gestor" }],
+        })
+        .expect(201);
+      await prisma.vinculoFuncional.updateMany({
+        where: { colaboradorId: g.id, empresaId: empresaA },
+        data: { situacao: "encerrado", dataDesligamento: dataDoDia(HOJE) },
+      });
+      const d = (await get(`/v1/reunioes-1a1/${r.body.id}`, rhA).expect(200))
+        .body;
+      await post(
+        `/v1/reunioes-1a1/${r.body.id}/entregaveis/${d.entregaveis[0].id}/comentarios`,
+        rhA,
+      )
+        .send({ texto: "Depois do desligamento", avisar: false })
+        .expect(201);
+      expect(
+        await prisma.emailEnvio.count({
+          where: { origem: "reuniao_1a1_gestor", origemId: g.id },
+        }),
+      ).toBe(0);
     });
 
     describe("PDI", () => {

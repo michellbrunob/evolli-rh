@@ -54,6 +54,7 @@ import {
   type BloqueioDoPedido,
 } from "../../portal/regras-portal";
 import { PortalAvisosService } from "../../portal/portal-avisos.service";
+import { filtroDeVinculoAtivo } from "../../email/destinatarios";
 import { RecusaDoPortalException } from "../../portal/recusa-do-portal";
 import {
   destinoDaResposta,
@@ -1614,7 +1615,15 @@ export class AusenciasService {
       },
     });
     const g = a?.vinculo?.contrato?.gestorDiretoColaboradorId ?? null;
-    return g !== null && g !== a?.colaboradorId ? g : null;
+    if (g === null || g === a?.colaboradorId) return null;
+    // Revisão: gestor desligado (sem vínculo ativo na empresa) não é avisado.
+    const ativo = await this.prisma.colaborador.count({
+      where: {
+        id: g,
+        vinculos: filtroDeVinculoAtivo(empresaId, dataDoDia(hojeEmSaoPaulo())),
+      },
+    });
+    return ativo > 0 ? g : null;
   }
 
   /** Cancela o pedido da própria pessoa que ainda aguarda decisão. */

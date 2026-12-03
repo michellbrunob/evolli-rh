@@ -5,6 +5,7 @@ import {
   type OnModuleDestroy,
   type OnModuleInit,
 } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
 import { PrismaService } from "../database/prisma.service";
 import { ConfiguracaoEmailService } from "./configuracao-email.service";
 import { comEnderecoDoSistema, type EmailMontado } from "./modelo-email";
@@ -130,11 +131,13 @@ export class FilaDeEmail implements OnModuleInit, OnModuleDestroy {
    */
   async enfileirar(
     p: PedidoDeEmail,
+    /** T226 — dentro da transação do aviso agrupado (trava por origem). */
+    db: Pick<Prisma.TransactionClient, "emailEnvio"> = this.prisma,
   ): Promise<{ id: string; situacao: SituacaoDoEmail } | null> {
     const destinatario = normalizarEndereco(p.destinatario);
     if (!enderecoValido(destinatario)) return null;
     if (p.unico && p.origem && p.origemId) {
-      const ja = await this.prisma.emailEnvio.findFirst({
+      const ja = await db.emailEnvio.findFirst({
         where: { origem: p.origem, origemId: p.origemId, destinatario },
         select: { id: true, situacao: true },
         orderBy: { criadoEm: "asc" },
@@ -150,7 +153,7 @@ export class FilaDeEmail implements OnModuleInit, OnModuleDestroy {
     const situacao: SituacaoDoEmail = permitido
       ? "pendente"
       : "bloqueado_teste";
-    const linha = await this.prisma.emailEnvio.create({
+    const linha = await db.emailEnvio.create({
       data: {
         empresaId: p.empresaId ?? null,
         categoria: p.categoria,
@@ -199,45 +202,54 @@ export class FilaDeEmail implements OnModuleInit, OnModuleDestroy {
   } | null> {
     const destinatario = normalizarEndereco(p.destinatario);
     if (!enderecoValido(destinatario)) return null;
-    const aberta = await this.prisma.emailEnvio.findFirst({
-      where: {
-        origem: p.origem,
-        origemId: p.origemId,
-        destinatario,
-        situacao: "pendente",
-        tentativas: 0,
-        proximaTentativaEm: { gt: agora },
-      },
-      select: { id: true, criadoEm: true, proximaTentativaEm: true },
-      orderBy: { criadoEm: "desc" },
-    });
-    if (aberta && cabeNaJanela(aberta.proximaTentativaEm, agora)) {
-      // O início da janela é o do primeiro evento (fim − janela).
-      const m = await montar(
-        new Date(aberta.proximaTentativaEm.getTime() - janelaMs),
-      );
-      const x = await this.prisma.emailEnvio.updateMany({
-        where: { id: aberta.id, situacao: "pendente", tentativas: 0 },
-        data: {
-          assunto: m.assunto.slice(0, 200),
-          html: m.conteudo.html,
-          texto: m.conteudo.texto,
+    // T226 (revisão) — dois eventos ao mesmo tempo não abrem duas janelas:
+    // uma trava por origem + id + destinatário serializa o "achar ou criar".
+    const chave = `email-agrupado:${p.origem}:${p.origemId}:${destinatario}`;
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 AS ok FROM (SELECT pg_advisory_xact_lock(hashtext(${chave}))) AS trava`;
+      const aberta = await tx.emailEnvio.findFirst({
+        where: {
+          origem: p.origem,
+          origemId: p.origemId,
+          destinatario,
+          situacao: "pendente",
+          tentativas: 0,
+          proximaTentativaEm: { gt: agora },
         },
+        select: { id: true, criadoEm: true, proximaTentativaEm: true },
+        orderBy: { criadoEm: "desc" },
       });
-      if (x.count > 0) {
-        this.logger.log(`E-mail ${aberta.id} (agrupado) atualizado.`);
-        return { id: aberta.id, situacao: "pendente", agrupado: true };
+      if (aberta && cabeNaJanela(aberta.proximaTentativaEm, agora)) {
+        // O início da janela é o do primeiro evento (fim − janela).
+        const m = await montar(
+          new Date(aberta.proximaTentativaEm.getTime() - janelaMs),
+        );
+        const x = await tx.emailEnvio.updateMany({
+          where: { id: aberta.id, situacao: "pendente", tentativas: 0 },
+          data: {
+            assunto: m.assunto.slice(0, 200),
+            html: m.conteudo.html,
+            texto: m.conteudo.texto,
+          },
+        });
+        if (x.count > 0) {
+          this.logger.log(`E-mail ${aberta.id} (agrupado) atualizado.`);
+          return { id: aberta.id, situacao: "pendente", agrupado: true };
+        }
       }
-    }
-    const m = await montar(agora);
-    const r = await this.enfileirar({
-      ...p,
-      destinatario,
-      assunto: m.assunto,
-      conteudo: m.conteudo,
-      enviarApos: fimDaJanelaDeAgrupamento(agora, janelaMs),
+      const m = await montar(agora);
+      const r = await this.enfileirar(
+        {
+          ...p,
+          destinatario,
+          assunto: m.assunto,
+          conteudo: m.conteudo,
+          enviarApos: fimDaJanelaDeAgrupamento(agora, janelaMs),
+        },
+        tx,
+      );
+      return r ? { ...r, agrupado: false } : null;
     });
-    return r ? { ...r, agrupado: false } : null;
   }
 
   private processaAoEnfileirar(): boolean {

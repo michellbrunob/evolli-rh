@@ -1036,7 +1036,10 @@ export class ReunioesService {
       // O próprio gestor não se avisa.
       if (contas.includes(ctx.actor.id)) return;
       const [destinos, empresa] = await Promise.all([
-        destinatariosDosColaboradores(this.prisma, r.empresaId, [gestorId]),
+        // Revisão: o gestor desligado não recebe.
+        destinatariosDosColaboradores(this.prisma, r.empresaId, [gestorId], {
+          comVinculoAtivo: true,
+        }),
         this.prisma.empresa.findUnique({
           where: { id: r.empresaId },
           select: { nome: true },

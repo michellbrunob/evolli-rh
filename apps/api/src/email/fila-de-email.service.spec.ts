@@ -67,7 +67,19 @@ function bancoEmMemoria(relogio: { agora: Date }) {
       },
     ),
   };
-  return { linhas, prisma: { emailEnvio } };
+  const travas: string[] = [];
+  const prisma: Record<string, unknown> & { travas: string[] } = {
+    emailEnvio,
+    travas,
+    $queryRaw: jest.fn(async (_t: TemplateStringsArray, chave: string) => {
+      travas.push(chave);
+      return [{ ok: 1 }];
+    }),
+    $transaction: jest.fn(
+      async (fn: (tx: unknown) => unknown): Promise<unknown> => fn(prisma),
+    ),
+  };
+  return { linhas, prisma };
 }
 
 function montar(
@@ -208,6 +220,19 @@ describe("T226 — fila: aviso agrupado em 30 min (R-12, D8)", () => {
     t.linhas[0]!.tentativas = 1;
     await t.fila.enfileirarAgrupado(base, m, minutos(10));
     expect(t.linhas).toHaveLength(2);
+  });
+
+  it("revisão: o achar-ou-criar roda numa transação com trava por origem + id + destinatário", async () => {
+    const t = montar(["gestor@example.test"]);
+    await t.fila.enfileirarAgrupado(
+      base,
+      async () => ({ assunto: "x", conteudo: CONTEUDO }),
+      minutos(0),
+    );
+    expect(t.prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(t.prisma.travas).toEqual([
+      "email-agrupado:reuniao_1a1_gestor:gestor-1:gestor@example.test",
+    ]);
   });
 
   it("fora da lista permitida: bloqueado, nunca pendente", async () => {

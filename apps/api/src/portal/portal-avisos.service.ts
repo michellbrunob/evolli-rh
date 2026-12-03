@@ -257,14 +257,15 @@ export class PortalAvisosService {
     origemId: string,
   ): Promise<boolean> {
     try {
-      const [mapa, empresa] = await Promise.all([
-        destinatariosDosColaboradores(this.prisma, empresaId, [
-          gestorId,
-          colaboradorId,
-        ]),
+      const [mapa, doGestor, empresa] = await Promise.all([
+        destinatariosDosColaboradores(this.prisma, empresaId, [colaboradorId]),
+        // Revisão: o gestor desligado não recebe.
+        destinatariosDosColaboradores(this.prisma, empresaId, [gestorId], {
+          comVinculoAtivo: true,
+        }),
         this.nomeDaEmpresa(empresaId),
       ]);
-      const gestor = mapa.get(gestorId);
+      const gestor = doGestor.get(gestorId);
       if (!gestor) return false;
       const nome =
         mapa.get(colaboradorId)?.nome ??
