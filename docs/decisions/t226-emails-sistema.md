@@ -85,3 +85,33 @@ permitida fora da produção, novas tentativas e conteúdo apagado ao fim.
   quando tiver, o RH recebe o aviso.
 - **Confirmação de cadastro, boas-vindas e marketing (A6, A9):** fora de escopo (sem auto-cadastro,
   sem marketing).
+
+## Etapa 4 — o restante do mapa
+
+- **Escala publicada (D1 do mapa):** já existe (T221 R-11) e segue igual.
+- **Mural (C1):** integrado pela T225 (aviso ao time por publicação); sem mudança aqui.
+- **Pesquisas, 1:1 e decisões do Portal (C2, C5, C6, B5, B6):** já existiam; sem mudança.
+- **Aniversários, Documentos e Benefícios (D5, D6):** a referência não manda e-mail.
+- **Holerite (D2), resumo diário de prazos (D3) e admissão digital (B8):** sem módulo no Evolli;
+  ficam pendentes (ver acima).
+
+## O que foi feito
+
+- **Etapa 1 — acesso:** senha em 30 min, consumo condicional (uso único com usos simultâneos) e
+  anulação dos links anteriores ao pedir um novo (`auth.service.ts`); convite de conta do painel
+  (`POST /v1/users` sem `password`, `notifyAccountInvitation`, tela "Nova conta" com "Enviar
+  convite por e-mail" ou "Definir a senha agora", tela de senha com "Criar sua senha" pelo
+  `&convite=1`); convite do Portal com assunto e rodapé novos; fila com pedido único e aviso
+  agrupado (`fila-de-email.service.ts`). Migration `20261206100000_convite_de_conta`.
+- **Etapa 2 — aprovações:** conta bancária gravada na hora com avisos (`portal-pedidos.service.ts`,
+  `portal-avisos.service.ts`); `comunicarPorEmail` no registro e na decisão de férias, com a janela
+  `PerguntaDoComunicado` na gaveta de registro e em "Responder solicitação"; aviso ao gestor direto
+  no pedido do Portal. Migration `20261206110000_emails_aprovacoes`.
+- **Etapa 3 — engajamento:** assunto do lembrete da avaliação pelo que falta; aviso agrupado ao
+  gestor da 1:1; `PdiAvisosService` (agendador `PDI_LEMBRETES_INTERVALO_MS`, padrão 15 min,
+  desligado nos testes) com lembrete automático, ativação, conferência e remarcação.
+- **Prévias:** cada modelo gerado em HTML local e conferido em 600 px e 375 px, sem rolagem
+  horizontal; o modelo único ganhou `meta viewport`.
+- **Testes:** unitários das regras (fila, senha, convite, avisos, PDI, avaliação, 1:1) com prova
+  por mutação (validade de 30 min, uso único, anulação, escolha da janela, gestor certo, janela de
+  30 min, pedido único, lista permitida) e o e2e `test/emails-sistema.e2e-spec.ts`.
