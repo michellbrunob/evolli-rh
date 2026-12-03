@@ -19,9 +19,12 @@ colaborador vê, curte, comenta, vota e responde presença no início do própri
   opcional.
 - **D4** — Curtidas e comentários (até 1.000 caracteres); o colaborador edita e exclui só os próprios; o RH
   exclui qualquer comentário (moderação registrada na trilha).
-- **D5** — E-mail ao time só para o comunicado marcado como "importante", pela fila de e-mail da T221 (cota de
-  100 envios em 24 h e lista permitida fora da produção); nenhum e-mail nos demais. Contador de novidades no
-  Portal.
+- **D5** — (revista em 03/12/2026) Chave "Avisar o time por e-mail" nos três tipos, ligada por padrão, pela fila
+  de e-mail da T221 (cota de 100 envios em 24 h e lista permitida fora da produção). A marca "importante" saiu
+  por completo (interruptor, selo e textos); a coluna `importante` de `mural_publicacao` fica sem uso, pela
+  regra de migration só aditiva. Contador de novidades no Portal.
+- **D7** — (03/12/2026) Confirmação de leitura, como na referência: só no Comunicado (o mapa não registra a
+  chave em Evento e Enquete), com prazo opcional.
 - **D6** — Sem IA.
 
 ## Requisitos
@@ -41,10 +44,23 @@ Mapeamento funcional (M-01..M-35) mantido fora do Git; abaixo, os requisitos der
   (até 20 MB). O formato é conferido pelo conteúdo, o antivírus roda antes de gravar (reprovado: 422; fora do ar: 503) e o arquivo fica no armazenamento privado, servido só a quem é da empresa. "Remover anexo" antes de
   publicar. Anexo enviado e não publicado há mais de 24 h é removido por uma limpeza periódica (a cada 1 h:
   marca a remoção e apaga o objeto); a vista do vídeo lê do armazenamento só a faixa pedida.
-- **R-05** — Chave "Comunicado importante" (só no comunicado): o selo "Importante" no cartão e um e-mail a cada
-  pessoa com conta ativa no Portal, pela fila da T221 (categoria aviso), que aplica a cota e a lista permitida.
-  Evento e enquete nunca enviam e-mail. Falha da fila não desfaz a publicação; quem já tem o e-mail desta
-  publicação não recebe de novo; "avisados" conta só os e-mails pendentes de envio.
+- **R-05** — Chave "Avisar o time por e-mail" (os três tipos, ligada por padrão): a prévia da publicação (texto
+  próprio e link para o Portal) a cada pessoa com conta ativa no Portal da empresa, pela fila da T221 (categoria
+  aviso), que aplica a cota e a lista permitida. Legenda "N pessoa recebe / N pessoas recebem a prévia por
+  e-mail." ou "Ninguém do time tem conta no Portal ainda."; quando as vagas da janela de 24 h (limite menos
+  enviados e pendentes) não bastam, a legenda diz quantos ficam sem o aviso agora, e a publicação sai mesmo
+  assim. Chave desligada: nenhum e-mail. Falha da fila não desfaz a publicação; sem repetir por
+  `origem`/`origemId`; "avisados" conta só os pendentes. A publicação guarda quando e quantos
+  (`aviso_email_em`, `aviso_email_quantos`) e a trilha registra `portal.mural.aviso_enviado` (só ids).
+- **R-24** — Confirmação de leitura (D7): no Comunicado, "Pedir confirmação de leitura" (desligada por padrão,
+  acima da chave do e-mail; legenda "Cada pessoa do público confirma com “Li e estou ciente”."; prazo
+  opcional). O colaborador vê a faixa "O RH pediu que todos confirmem a leitura" e o botão "Li e estou ciente";
+  confirmado, "Você confirmou a leitura em {data e hora}" — não se desfaz. Uma confirmação por pessoa (chave
+  primária composta em `mural_leitura`; repetir e a corrida não duplicam); trilha
+  `portal.mural.leitura_confirmada` na primeira (só ids). O RH vê "N de M já confirmou/confirmaram", o prazo e
+  "Ver quem leu" (aba "Confirmaram leitura" em "Quem interagiu", com a data, e "Ainda não confirmaram"). **M
+  = pessoas com conta ativa no Portal na empresa na data atual** (quem entra depois passa a contar; quem sai
+  deixa de contar). Escopo pela empresa da sessão (outra empresa: 404).
 - **R-06** — Evento: nome (até 80) obrigatório, data e início obrigatórios, término opcional (término igual ou
   antes do início vira "sem término"), formato Local (local até 120) ou Online (detalhe opcional até 120), texto
   opcional. Até 50 eventos futuros por empresa ("Limite de eventos futuros atingido.").
@@ -114,8 +130,8 @@ Mapeamento funcional (M-01..M-35) mantido fora do Git; abaixo, os requisitos der
   das aprovações; "Fixar uma imagem" e "Próximos eventos" na coluna); no Portal, no Início (abaixo do "Para
   você"). Eventos no Calendário do Portal, com horário e local.
 - **Provas:** e2e `mural-portal.e2e-spec.ts` (PostgreSQL real) e prova por mutação nas regras de quem publica,
-  limite de opções, limites de anexo, edição só do próprio comentário, escopo por empresa e e-mail só no
-  comunicado importante.
+  limite de opções, limites de anexo, edição só do próprio comentário, escopo por empresa, sem e-mail com a
+  chave desligada, confirmação de leitura duplicada, de outra empresa e sem pedido.
 
 ## Conferência ao vivo (V-01..V-23)
 
@@ -151,6 +167,6 @@ Ajustes feitos depois da comparação lado a lado, com textos próprios:
 
 ## Fora de escopo
 
-Confirmação de leitura, respostas e curtidas em comentários, ordenação por relevância, publicações automáticas
+Respostas e curtidas em comentários, ordenação por relevância, publicações automáticas
 de aniversário e boas-vindas, identidade própria do mural (logo e nome), conversão de vídeo no navegador, aviso
 de novas publicações em tempo real, rascunho, agendamento, escolha de público e IA.

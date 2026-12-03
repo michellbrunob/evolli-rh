@@ -26,6 +26,7 @@ import type { ArmazenamentoDeObjetos } from "../../pessoas/foto-colaborador/arma
 import { hojeEmSaoPaulo } from "../../pessoas/ausencias/calculo-ausencias";
 import { semDesativacaoVigente } from "../../pessoas/colaborador/desativacao";
 import { FilaDeEmail } from "../../email/fila-de-email.service";
+import { ConfiguracaoEmailService } from "../../email/configuracao-email.service";
 import { montarEmail } from "../../email/modelo-email";
 import { ligacaoVigente } from "../portal.guard";
 import {
@@ -47,6 +48,7 @@ import {
   conferirLink,
   conferirPublicacao,
   conferirVoto,
+  foraDaCota,
   enqueteAberta,
   eventoAconteceu,
   podeEditarComentario,
@@ -151,6 +153,7 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly auditoria: PessoasAuditoriaService,
     private readonly fila: FilaDeEmail,
+    private readonly configuracaoEmail: ConfiguracaoEmailService,
     @Inject(ARMAZENAMENTO_DE_DOCUMENTOS)
     private readonly armazenamento: ArmazenamentoDeObjetos,
     @Inject(VERIFICADOR_DE_ARQUIVOS)
@@ -314,6 +317,29 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
         }),
       ]);
     const curti = new Set(minhasCurtidas.map((c) => c.publicacaoId));
+    // M-16 — confirmação de leitura: a própria e, para o RH, N de M.
+    const comLeitura = linhas.filter((l) => l.pedirLeitura).map((l) => l.id);
+    const [minhasLeituras, contagemDeLeituras, publico] = comLeitura.length
+      ? await Promise.all([
+          this.prisma.muralLeitura.findMany({
+            where: {
+              publicacaoId: { in: comLeitura },
+              usuarioId: leitor.usuarioId,
+            },
+            select: { publicacaoId: true, confirmadaEm: true },
+          }),
+          leitor.moderador
+            ? this.prisma.muralLeitura.groupBy({
+                by: ["publicacaoId"],
+                where: { publicacaoId: { in: comLeitura } },
+                _count: { _all: true },
+              })
+            : Promise.resolve([]),
+          leitor.moderador
+            ? this.contasDoPortal(leitor.empresaId).then((c) => c.length)
+            : Promise.resolve(null),
+        ])
+      : [[], [], null];
     const meus = new Set(meusVotos.map((v) => v.opcaoId));
     // V-13/V-14 — quem curtiu por último (até 3) e o comentário mais recente.
     const [ultimasCurtidas, destaques] = await Promise.all([
@@ -392,7 +418,21 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
         tipo: l.tipo,
         titulo: l.titulo,
         texto: l.texto,
-        importante: l.importante,
+        leitura: l.pedirLeitura
+          ? {
+              pedida: true,
+              prazo: l.leituraPrazo?.toISOString().slice(0, 10) ?? null,
+              confirmadaEm:
+                minhasLeituras
+                  .find((m) => m.publicacaoId === l.id)
+                  ?.confirmadaEm.toISOString() ?? null,
+              confirmados: leitor.moderador
+                ? (contagemDeLeituras.find((c) => c.publicacaoId === l.id)
+                    ?._count._all ?? 0)
+                : null,
+              publico,
+            }
+          : null,
         fixada: l.fixadaEm !== null,
         criadoEm: l.criadoEm.toISOString(),
         editadoEm: l.editadoEm?.toISOString() ?? null,
@@ -423,7 +463,10 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
 
   // ------------------------------------------------------------- publicar
 
-  /** Quem recebe o e-mail do comunicado importante: conta ativa no Portal. */
+  /**
+   * Quem tem conta ativa no Portal na empresa, hoje: recebe o aviso por
+   * e-mail e é o público da confirmação de leitura (M de "N de M").
+   */
   private async contasDoPortal(empresaId: string) {
     const ligacoes = await this.prisma.accessUserColaborador.findMany({
       where: {
@@ -439,12 +482,26 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
     });
     const vistos = new Map<string, string>();
     for (const l of ligacoes) vistos.set(l.userId, l.user.email);
-    return [...vistos.values()];
+    return [...vistos.entries()].map(([userId, email]) => ({ userId, email }));
   }
 
   /** Legenda do compositor: quantas pessoas têm conta no Portal. */
   async alcance(empresaId: string) {
-    return { comConta: (await this.contasDoPortal(empresaId)).length };
+    const [contas, cfg, numeros] = await Promise.all([
+      this.contasDoPortal(empresaId),
+      this.configuracaoEmail.efetiva(),
+      this.fila.numeros(),
+    ]);
+    // M-09 — as vagas que sobram na janela de 24 h (os pendentes já ocupam).
+    const vagas = Math.max(
+      0,
+      cfg.limite24h - numeros.usados24h - numeros.pendentes,
+    );
+    return {
+      comConta: contas.length,
+      vagas,
+      foraDaCota: foraDaCota(contas.length, vagas),
+    };
   }
 
   async publicar(dto: PedidoDePublicacao, ctx: PessoasAuditContext) {
@@ -491,7 +548,9 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
           tipo: dados.tipo,
           titulo: dados.titulo,
           texto: dados.texto,
-          importante: dados.importante,
+          avisarPorEmail: dados.avisar,
+          pedirLeitura: dados.pedirLeitura,
+          leituraPrazo: dados.leituraPrazo,
           anexoId: dados.anexoId,
           eventoInicio: dados.eventoInicio,
           eventoFim: dados.eventoFim,
@@ -522,7 +581,7 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
       // A publicação já está gravada: falha no aviso nunca a desfaz (nem
       // leva o RH a publicar de novo).
       try {
-        avisados = await this.avisarPorEmail(criada.id, empresaId, dados);
+        avisados = await this.avisarPorEmail(criada.id, empresaId, ctx);
       } catch (e) {
         this.logger.error(
           `Mural ${criada.id}: aviso por e-mail falhou (${(e as Error).name}).`,
@@ -534,21 +593,34 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * D5 — o comunicado importante vai por e-mail a cada pessoa com conta no
-   * Portal, pela fila da T221 (que aplica a cota de 24 h e a lista
-   * permitida fora da produção). Nunca espera o SMTP. Quem já tem e-mail
-   * desta publicação na fila não recebe de novo; `avisados` conta só os
-   * que ficaram pendentes de envio (nunca os bloqueados pelo modo de teste).
+   * D5 (M-09) — com a chave "Avisar o time por e-mail", a prévia da
+   * publicação vai a cada pessoa com conta ativa no Portal, pela fila da
+   * T221 (cota de 24 h e lista permitida fora da produção). Nunca espera o
+   * SMTP. Quem já tem e-mail desta publicação não recebe de novo;
+   * `avisados` conta só os pendentes de envio. A publicação guarda quando e
+   * quantos; a trilha registra o aviso (só ids).
    */
   async avisarPorEmail(
     publicacaoId: string,
     empresaId: string,
-    dados: { titulo: string | null; texto: string | null },
+    ctx?: PessoasAuditContext,
   ): Promise<number> {
-    const [empresa, contas, jaNaFila] = await Promise.all([
+    const [empresa, pub, contas, jaNaFila] = await Promise.all([
       this.prisma.empresa.findUnique({
         where: { id: empresaId },
         select: { nome: true },
+      }),
+      this.prisma.muralPublicacao.findFirst({
+        where: { id: publicacaoId, empresaId, excluidaEm: null },
+        select: {
+          tipo: true,
+          titulo: true,
+          texto: true,
+          eventoInicio: true,
+          eventoLocal: true,
+          eventoFormato: true,
+          avisoEmailQuantos: true,
+        },
       }),
       this.contasDoPortal(empresaId),
       this.prisma.emailEnvio.findMany({
@@ -556,21 +628,20 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
         select: { destinatario: true },
       }),
     ]);
+    if (!pub) return 0;
     const enviados = new Set(
       jaNaFila.map((e) => e.destinatario.trim().toLowerCase()),
     );
-    const emails = contas.filter((e) => !enviados.has(e.trim().toLowerCase()));
+    const emails = contas
+      .map((c) => c.email)
+      .filter((e) => !enviados.has(e.trim().toLowerCase()));
     const nome = empresa?.nome ?? "Evolli";
-    const titulo = dados.titulo ?? "Comunicado importante";
-    const trecho = trechoParaEmail(dados.texto);
+    const previa = previaDoEmail(pub, nome);
     const conteudo = montarEmail({
       empresa: nome,
-      titulo,
-      paragrafos: [
-        `A ${nome} publicou um comunicado importante no mural do Portal.`,
-        ...(trecho ? [trecho] : []),
-      ],
-      acao: { rotulo: "Abrir o Portal", caminho: "#/portal/inicio" },
+      titulo: previa.titulo,
+      paragrafos: previa.paragrafos,
+      acao: { rotulo: "Ver no Portal", caminho: "#/portal/inicio" },
     });
     let n = 0;
     let falhas = 0;
@@ -579,7 +650,7 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
         const r = await this.fila.enfileirar({
           categoria: "aviso",
           destinatario,
-          assunto: `Comunicado importante: ${titulo}`,
+          assunto: previa.assunto,
           conteudo,
           empresaId,
           origem: ORIGEM_DO_EMAIL,
@@ -594,6 +665,27 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
       this.logger.warn(
         `Mural ${publicacaoId}: ${falhas} avisos não enfileirados.`,
       );
+    }
+    if (emails.length > 0) {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.muralPublicacao.update({
+          where: { id: publicacaoId },
+          data: {
+            avisoEmailEm: new Date(),
+            avisoEmailQuantos: (pub.avisoEmailQuantos ?? 0) + n,
+          },
+        });
+        if (ctx) {
+          await this.auditoria.registrarMutacao(
+            tx,
+            ctx,
+            "portal_mural_aviso_enviado",
+            "portal_mural",
+            publicacaoId,
+            empresaId,
+          );
+        }
+      });
     }
     this.logger.log(`Mural ${publicacaoId}: ${n} e-mails na fila.`);
     return n;
@@ -856,7 +948,7 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
     const empresaId = this.empresaDe(ctx);
     const pub = await this.daEmpresa(this.prisma, publicacaoId, empresaId);
     const onde = { publicacaoId: pub.id };
-    const [curtidas, comentarios, visualizacoes, presencas, votos] =
+    const [curtidas, comentarios, visualizacoes, presencas, votos, leituras] =
       await Promise.all([
         this.prisma.muralCurtida.findMany({ where: onde }),
         this.prisma.muralComentario.findMany({
@@ -871,6 +963,9 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
               select: { usuarioId: true, opcao: { select: { texto: true } } },
             })
           : Promise.resolve([]),
+        pub.pedirLeitura
+          ? this.prisma.muralLeitura.findMany({ where: onde })
+          : Promise.resolve([]),
       ]);
     const ids = new Set<string>([
       ...curtidas.map((c) => c.usuarioId),
@@ -878,8 +973,15 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
       ...visualizacoes.map((v) => v.usuarioId),
       ...presencas.map((p) => p.usuarioId),
       ...votos.map((v) => v.usuarioId),
+      ...leituras.map((l) => l.usuarioId),
     ]);
-    const nomes = await this.nomesDasContas([...ids]);
+    // M-16 — quem do público (conta ativa no Portal hoje) ainda não leu.
+    const faltam = pub.pedirLeitura
+      ? (await this.contasDoPortal(empresaId))
+          .map((c) => c.userId)
+          .filter((u) => !leituras.some((l) => l.usuarioId === u))
+      : [];
+    const nomes = await this.nomesDasContas([...ids, ...faltam]);
     const pessoas = [...ids].map((id) => ({
       ...nomes.get(id)!,
       curtiu: curtidas.some((c) => c.usuarioId === id),
@@ -887,11 +989,18 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
       visualizou: visualizacoes.some((v) => v.usuarioId === id),
       presenca: presencas.find((p) => p.usuarioId === id)?.resposta ?? null,
       votos: votos.filter((v) => v.usuarioId === id).map((v) => v.opcao.texto),
+      leituraEm:
+        leituras.find((l) => l.usuarioId === id)?.confirmadaEm.toISOString() ??
+        null,
     }));
     pessoas.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
     return {
       anonima: pub.tipo === "enquete" ? pub.enqueteAnonima : null,
       pessoas: pessoas.map(({ usuarioId: _u, ...resto }) => resto),
+      leitura: pub.pedirLeitura,
+      naoConfirmaram: faltam
+        .map((u) => ({ nome: nomes.get(u)?.nome ?? "Pessoa" }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
     };
   }
 
@@ -899,6 +1008,40 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
 
   private async visivel(leitor: LeitorDoMural, publicacaoId: string) {
     return this.daEmpresa(this.prisma, publicacaoId, leitor.empresaId);
+  }
+
+  /**
+   * M-16 — "Li e estou ciente": uma vez por pessoa (chave primária
+   * composta; repetir ou a corrida não duplicam) e não se desfaz. Só onde o
+   * RH pediu a confirmação; a trilha registra a primeira (só ids).
+   */
+  async confirmarLeitura(
+    leitor: LeitorDoMural,
+    publicacaoId: string,
+    ctx: PessoasAuditContext,
+  ) {
+    if (!leitor.votante) throw new ForbiddenException();
+    const pub = await this.visivel(leitor, publicacaoId);
+    if (!pub.pedirLeitura) {
+      throw new RecusaDeNegocioException("mural_leitura_nao_pedida");
+    }
+    await this.prisma.$transaction(async (tx) => {
+      const r = await tx.muralLeitura.createMany({
+        data: [{ publicacaoId: pub.id, usuarioId: leitor.usuarioId }],
+        skipDuplicates: true,
+      });
+      if (r.count === 1) {
+        await this.auditoria.registrarMutacao(
+          tx,
+          ctx,
+          "portal_mural_leitura_confirmada",
+          "portal_mural",
+          pub.id,
+          leitor.empresaId,
+        );
+      }
+    });
+    return this.uma(leitor, publicacaoId);
   }
 
   async curtir(leitor: LeitorDoMural, publicacaoId: string) {
@@ -1495,4 +1638,65 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
       this.logger.warn("Objeto do mural não apagado do armazenamento.");
     }
   }
+}
+
+/** A prévia do e-mail do mural (M-09): assunto, título e parágrafos. */
+function previaDoEmail(
+  pub: {
+    tipo: TipoDaPublicacao;
+    titulo: string | null;
+    texto: string | null;
+    eventoInicio: Date | null;
+    eventoLocal: string | null;
+    eventoFormato: string | null;
+  },
+  empresa: string,
+): { assunto: string; titulo: string; paragrafos: string[] } {
+  const trecho = trechoParaEmail(pub.texto);
+  if (pub.tipo === "evento") {
+    const titulo = pub.titulo ?? "Evento";
+    const quando = pub.eventoInicio
+      ? new Intl.DateTimeFormat("pt-BR", {
+          timeZone: "America/Sao_Paulo",
+          dateStyle: "full",
+          timeStyle: "short",
+        }).format(pub.eventoInicio)
+      : null;
+    const onde =
+      pub.eventoFormato === "online"
+        ? `Online${pub.eventoLocal ? ` · ${pub.eventoLocal}` : ""}`
+        : pub.eventoLocal;
+    return {
+      assunto: `Novo evento: ${titulo}`,
+      titulo,
+      paragrafos: [
+        `A ${empresa} publicou um evento no mural do Portal.`,
+        ...(quando ? [`Quando: ${quando}.`] : []),
+        ...(onde ? [`Onde: ${onde}.`] : []),
+        ...(trecho ? [trecho] : []),
+        "Responda sua presença pelo Portal.",
+      ],
+    };
+  }
+  if (pub.tipo === "enquete") {
+    const titulo = pub.titulo ?? "Enquete";
+    return {
+      assunto: `Nova enquete: ${titulo}`,
+      titulo,
+      paragrafos: [
+        `A ${empresa} quer ouvir o time no mural do Portal.`,
+        ...(trecho ? [trecho] : []),
+        "Vote pelo Portal.",
+      ],
+    };
+  }
+  const titulo = pub.titulo ?? "Novo comunicado";
+  return {
+    assunto: pub.titulo ? `Novo comunicado: ${pub.titulo}` : "Novo comunicado",
+    titulo,
+    paragrafos: [
+      `A ${empresa} publicou um comunicado no mural do Portal.`,
+      ...(trecho ? [trecho] : []),
+    ],
+  };
 }

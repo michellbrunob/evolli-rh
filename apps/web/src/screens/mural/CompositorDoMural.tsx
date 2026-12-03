@@ -2,7 +2,8 @@
  * T225 — o compositor do mural (só RH, R-02..R-07): fechado, o convite
  * "Compartilhe algo com o time…" e os atalhos Foto, Evento e Enquete;
  * aberto, o tipo (Comunicado | Evento | Enquete), os campos do tipo, o anexo
- * único com progresso, o "Comunicado importante" (e-mail ao time) e
+ * único com progresso, "Pedir confirmação de leitura" (só comunicado),
+ * "Avisar o time por e-mail" (os três tipos, ligada por padrão) e
  * Cancelar / Publicar. Sem rascunho, agendamento ou escolha de público.
  */
 import { useEffect, useRef, useState } from "react";
@@ -44,6 +45,18 @@ import {
 const ACEITOS =
   ".png,.jpg,.jpeg,.webp,.gif,.mp4,.m4v,.webm,.mov,.pdf,image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,application/pdf";
 
+/** M-09 — a legenda da chave "Avisar o time por e-mail". */
+export function legendaDoAviso(alcance: { comConta: number } | null): string {
+  if (!alcance) return "Quem tem conta no Portal recebe a prévia por e-mail.";
+  if (alcance.comConta === 0)
+    return "Ninguém do time tem conta no Portal ainda.";
+  return `${plural(
+    alcance.comConta,
+    "pessoa com conta no Portal recebe",
+    "pessoas com conta no Portal recebem",
+  )} a prévia por e-mail.`;
+}
+
 /** V-01 — cada botão do rodapé abre o seletor já no tipo dele. */
 const ACEITOS_POR_TIPO = {
   imagem:
@@ -77,7 +90,9 @@ export function CompositorDoMural({
   const [tipo, setTipo] = useState<TipoDaPublicacao>("comunicado");
   const [titulo, setTitulo] = useState("");
   const [texto, setTexto] = useState("");
-  const [importante, setImportante] = useState(false);
+  const [pedirLeitura, setPedirLeitura] = useState(false);
+  const [prazoLeitura, setPrazoLeitura] = useState("");
+  const [avisar, setAvisar] = useState(true);
   const [nome, setNome] = useState("");
   const [data, setData] = useState("");
   const [inicio, setInicio] = useState("");
@@ -92,7 +107,11 @@ export function CompositorDoMural({
   const [anexo, setAnexo] = useState<AnexoDoMural | null>(null);
   const [previa, setPrevia] = useState<string | null>(null);
   const [progresso, setProgresso] = useState<number | null>(null);
-  const [comConta, setComConta] = useState<number | null>(null);
+  const [alcance, setAlcance] = useState<{
+    comConta: number;
+    foraDaCota: number;
+  } | null>(null);
+  const comConta = alcance?.comConta ?? null;
   const [publicando, setPublicando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const envio = useRef<{ cancelar: () => void } | null>(null);
@@ -102,7 +121,7 @@ export function CompositorDoMural({
   useEffect(() => {
     if (!aberto || comConta !== null) return;
     cliente.alcance().then(
-      (a) => setComConta(a.comConta),
+      (a) => setAlcance(a),
       () => undefined,
     );
   }, [aberto, cliente, comConta]);
@@ -122,7 +141,9 @@ export function CompositorDoMural({
   function limpar() {
     setTitulo("");
     setTexto("");
-    setImportante(false);
+    setPedirLeitura(false);
+    setPrazoLeitura("");
+    setAvisar(true);
     setNome("");
     setData("");
     setInicio("");
@@ -233,13 +254,18 @@ export function CompositorDoMural({
             tipo,
             titulo,
             texto,
-            importante,
+            avisar,
+            pedirLeitura,
+            ...(pedirLeitura && dataDigitadaParaIso(prazoLeitura)
+              ? { prazoLeitura: dataDigitadaParaIso(prazoLeitura)! }
+              : {}),
             ...(anexo ? { anexoId: anexo.id } : {}),
           }
         : tipo === "evento"
           ? {
               tipo,
               texto,
+              avisar,
               nome,
               data: dataDigitadaParaIso(data) ?? "",
               inicio,
@@ -249,6 +275,7 @@ export function CompositorDoMural({
             }
           : {
               tipo,
+              avisar,
               pergunta,
               opcoes: opcoes.filter((o) => o.trim() !== ""),
               multipla,
@@ -268,7 +295,7 @@ export function CompositorDoMural({
       onPublicado(
         r.publicacao,
         r.avisados > 0
-          ? `${base} ${plural(r.avisados, "pessoa recebe", "pessoas recebem")} o aviso por e-mail.`
+          ? `${base} ${plural(r.avisados, "pessoa recebe", "pessoas recebem")} a prévia por e-mail.`
           : base,
       );
       limpar();
@@ -662,28 +689,50 @@ export function CompositorDoMural({
           ) : null}
           <label
             className={
-              importante ? "mural-chave mural-chave--ligada" : "mural-chave"
+              pedirLeitura ? "mural-chave mural-chave--ligada" : "mural-chave"
             }
           >
             <input
               type="checkbox"
               role="switch"
-              checked={importante}
-              onChange={(e) => setImportante(e.target.checked)}
+              checked={pedirLeitura}
+              onChange={(e) => setPedirLeitura(e.target.checked)}
             />
             <span className="mural-chave__texto">
-              <strong>Comunicado importante</strong>
+              <strong>Pedir confirmação de leitura</strong>
               <span className="mural-nota">
-                {comConta === null
-                  ? "Quem tem conta no Portal recebe o aviso por e-mail."
-                  : comConta === 0
-                    ? "Ninguém do time tem conta no Portal ainda."
-                    : `${plural(comConta, "pessoa com conta no Portal recebe", "pessoas com conta no Portal recebem")} o aviso por e-mail.`}
+                Cada pessoa do público confirma com “Li e estou ciente”.
               </span>
             </span>
           </label>
+          {pedirLeitura ? (
+            <CampoDeData
+              id="mural-leitura-prazo"
+              rotulo="Prazo (opcional)"
+              valor={prazoLeitura}
+              onMudar={setPrazoLeitura}
+            />
+          ) : null}
         </>
       ) : null}
+
+      <label className="mural-chave">
+        <input
+          type="checkbox"
+          role="switch"
+          checked={avisar}
+          onChange={(e) => setAvisar(e.target.checked)}
+        />
+        <span className="mural-chave__texto">
+          <strong>Avisar o time por e-mail</strong>
+          <span className="mural-nota">{legendaDoAviso(alcance)}</span>
+          {avisar && alcance && alcance.foraDaCota > 0 ? (
+            <span className="mural-nota mural-nota--atencao">
+              {`A cota de e-mails de hoje não alcança todos: ${plural(alcance.foraDaCota, "pessoa fica", "pessoas ficam")} sem o aviso agora. A publicação sai mesmo assim.`}
+            </span>
+          ) : null}
+        </span>
+      </label>
 
       {erro ? (
         <p className="mural__erro" role="alert">

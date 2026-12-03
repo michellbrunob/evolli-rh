@@ -106,7 +106,7 @@ describe("T225 — Mural do Portal", () => {
     );
     expect(
       await screen.findByText(
-        "2 pessoas com conta no Portal recebem o aviso por e-mail.",
+        "2 pessoas com conta no Portal recebem a prévia por e-mail.",
       ),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "Enquete" }));
@@ -122,14 +122,14 @@ describe("T225 — Mural do Portal", () => {
     expect(
       screen.queryByRole("button", { name: /Adicionar opção/ }),
     ).toBeNull();
-    // "Importante" é só do comunicado.
-    expect(screen.queryByText("Comunicado importante")).toBeNull();
+    // A marca "importante" saiu do compositor.
+    expect(screen.queryByText(/importante/i)).toBeNull();
   });
 
-  it("RH: publica o comunicado importante e avisa quantos recebem", async () => {
+  it("RH: publica com o aviso desligado e não avisa ninguém", async () => {
     const publicar = vi.fn().mockResolvedValue({
-      publicacao: publicacaoDeTeste({ importante: true }),
-      avisados: 2,
+      publicacao: publicacaoDeTeste(),
+      avisados: 0,
     });
     render(
       <MuralDoPortal
@@ -142,18 +142,18 @@ describe("T225 — Mural do Portal", () => {
     fireEvent.change(screen.getByLabelText("Texto da publicação"), {
       target: { value: "Aviso **geral**" },
     });
-    fireEvent.click(screen.getByRole("switch"));
+    fireEvent.click(
+      screen.getByRole("switch", { name: /Avisar o time por e-mail/ }),
+    );
     fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
     expect(
-      await screen.findByText(
-        "Comunicado publicado! 2 pessoas recebem o aviso por e-mail.",
-      ),
+      await screen.findByText("Comunicado publicado!"),
     ).toBeInTheDocument();
     expect(publicar).toHaveBeenCalledWith(
       expect.objectContaining({
         tipo: "comunicado",
         texto: "Aviso **geral**",
-        importante: true,
+        avisar: false,
       }),
     );
   });

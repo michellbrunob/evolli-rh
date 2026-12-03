@@ -62,7 +62,9 @@ export type CodigoDoMural =
   | "mural_anexo_vazio"
   | "mural_anexo_formato_invalido"
   | "mural_anexo_grande_demais"
-  | "mural_anexo_reprovado_antivirus";
+  | "mural_anexo_reprovado_antivirus"
+  | "mural_leitura_prazo_invalido"
+  | "mural_leitura_nao_pedida";
 
 export class RecusaDoMural extends Error {
   constructor(readonly codigo: CodigoDoMural) {
@@ -97,7 +99,12 @@ export interface PedidoDePublicacao {
   titulo?: unknown;
   texto?: unknown;
   anexoId?: unknown;
-  importante?: unknown;
+  /** M-09 — "Avisar o time por e-mail" (só `true` liga). */
+  avisar?: unknown;
+  /** M-08 — "Pedir confirmação de leitura" (só no comunicado). */
+  pedirLeitura?: unknown;
+  /** M-08 — prazo opcional da leitura (`AAAA-MM-DD`). */
+  prazoLeitura?: unknown;
   // evento
   nome?: unknown;
   data?: unknown;
@@ -118,7 +125,9 @@ export interface PublicacaoConferida {
   titulo: string | null;
   texto: string | null;
   anexoId: string | null;
-  importante: boolean;
+  avisar: boolean;
+  pedirLeitura: boolean;
+  leituraPrazo: Date | null;
   eventoInicio: Date | null;
   eventoFim: Date | null;
   eventoFormato: FormatoDoEvento | null;
@@ -180,7 +189,9 @@ export function conferirPublicacao(
     titulo: null,
     texto: texto || null,
     anexoId: null,
-    importante: false,
+    avisar: p.avisar === true,
+    pedirLeitura: false,
+    leituraPrazo: null,
     eventoInicio: null,
     eventoFim: null,
     eventoFormato: null,
@@ -197,12 +208,25 @@ export function conferirPublicacao(
       throw new RecusaDoMural("mural_titulo_longo");
     }
     if (!texto && !anexoId) throw new RecusaDoMural("mural_sem_conteudo");
+    // M-08 — a confirmação de leitura é só do comunicado; o prazo, opcional.
+    const pedirLeitura = p.pedirLeitura === true;
+    let leituraPrazo: Date | null = null;
+    if (
+      pedirLeitura &&
+      p.prazoLeitura !== undefined &&
+      p.prazoLeitura !== null &&
+      p.prazoLeitura !== ""
+    ) {
+      leituraPrazo = diaValido(p.prazoLeitura);
+      if (!leituraPrazo)
+        throw new RecusaDoMural("mural_leitura_prazo_invalido");
+    }
     return {
       ...base,
       titulo: titulo || null,
       anexoId,
-      // D5 — só o comunicado pode ser importante (e só ele avisa por e-mail).
-      importante: p.importante === true,
+      pedirLeitura,
+      leituraPrazo,
     };
   }
 
@@ -276,12 +300,23 @@ export function conferirPublicacao(
   };
 }
 
-/** R-05 / D5 — só o comunicado marcado como importante avisa por e-mail. */
-export function avisaPorEmail(p: {
-  tipo: TipoDaPublicacao;
-  importante: boolean;
-}): boolean {
-  return p.tipo === "comunicado" && p.importante;
+/** R-05 / D5 (M-09) — avisa por e-mail quando a chave está ligada. */
+export function avisaPorEmail(p: { avisar: boolean }): boolean {
+  return p.avisar;
+}
+
+/** M-09 — quantos ficam sem o aviso agora, pela cota de e-mails de 24 h. */
+export function foraDaCota(comConta: number, vagas: number): number {
+  return Math.max(0, comConta - Math.max(0, vagas));
+}
+
+/** Um dia civil (`AAAA-MM-DD`) que existe, como data UTC; senão, `null`. */
+function diaValido(valor: unknown): Date | null {
+  if (typeof valor !== "string" || !DIA.test(valor)) return null;
+  const d = new Date(`${valor}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === valor
+    ? d
+    : null;
 }
 
 /** R-12 — a edição do texto (título e texto); comunicado sem os dois, não. */

@@ -28,7 +28,8 @@ import {
   IconeSucesso,
   IconeTentarDeNovo,
 } from "../../ui/icones";
-import { CartaoDaPublicacao } from "./CartaoDaPublicacao";
+import { CartaoDaPublicacao, iniciaisDaEmpresa } from "./CartaoDaPublicacao";
+import { formatarInstante } from "../../format/data";
 import { CompositorDoMural } from "./CompositorDoMural";
 import { ROTULO_DA_PRESENCA, vazioDoFiltro } from "./regrasDoMural";
 import "./Mural.css";
@@ -447,7 +448,7 @@ function ArteDoMuralVazio() {
   );
 }
 
-type AbaDaGaveta = "todos" | "presenca" | "votos";
+type AbaDaGaveta = "todos" | "presenca" | "votos" | "leitura";
 
 /** R-13 — quem interagiu com a publicação (só RH). */
 function GavetaQuemInteragiu({
@@ -483,11 +484,13 @@ function GavetaQuemInteragiu({
   }, [cliente, alvo]);
 
   const pessoas = (dados?.pessoas ?? []).filter((p) =>
-    aba === "presenca"
-      ? p.presenca !== null
-      : aba === "votos"
-        ? p.votos.length > 0
-        : true,
+    aba === "leitura"
+      ? Boolean(p.leituraEm)
+      : aba === "presenca"
+        ? p.presenca !== null
+        : aba === "votos"
+          ? p.votos.length > 0
+          : true,
   );
   return (
     <Sheet
@@ -502,6 +505,9 @@ function GavetaQuemInteragiu({
             [
               ["todos", "Todos"],
               // V-17 — as abas conforme o tipo da publicação.
+              ...(dados?.leitura || alvo?.aba === "leitura"
+                ? ([["leitura", "Confirmaram leitura"]] as const)
+                : []),
               ...(alvo?.tipo === "evento"
                 ? ([["presenca", "Responderam presença"]] as const)
                 : []),
@@ -574,12 +580,37 @@ function GavetaQuemInteragiu({
                         Votou: {v}
                       </span>
                     ))}
+                    {p.leituraEm ? (
+                      <span className="mural-selo">
+                        {`Leu em ${formatarInstante(p.leituraEm)}`}
+                      </span>
+                    ) : null}
                   </span>
                 </span>
               </li>
             ))}
           </ul>
         )}
+        {aba === "leitura" &&
+        dados &&
+        (dados.naoConfirmaram ?? []).length > 0 ? (
+          <>
+            <h3 className="mural-quem__subtitulo">Ainda não confirmaram</h3>
+            <ul className="mural-quem__lista">
+              {(dados.naoConfirmaram ?? []).map((p, i) => (
+                <li key={`${p.nome}-${i}`} className="mural-quem__pessoa">
+                  <span
+                    className="mural-avatar mural-avatar--pequeno"
+                    aria-hidden="true"
+                  >
+                    {iniciaisDaEmpresa(p.nome)}
+                  </span>
+                  <span className="mural-quem__texto">{p.nome}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
       </div>
     </Sheet>
   );

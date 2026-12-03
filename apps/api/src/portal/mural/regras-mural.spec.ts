@@ -8,6 +8,7 @@ import {
   conferirPublicacao,
   conferirVoto,
   enqueteAberta,
+  foraDaCota,
   eventoAconteceu,
   instanteEmSaoPaulo,
   podeEditarComentario,
@@ -87,44 +88,86 @@ describe("T225 — regras do mural", () => {
     });
   });
 
-  describe("e-mail só no comunicado importante (D5)", () => {
-    it("comunicado importante avisa; os demais, não", () => {
-      const c = conferirPublicacao(
-        { tipo: "comunicado", texto: "x", importante: true },
-        AGORA,
-      );
-      expect(avisaPorEmail(c)).toBe(true);
-      expect(
-        avisaPorEmail(
-          conferirPublicacao({ tipo: "comunicado", texto: "x" }, AGORA),
-        ),
-      ).toBe(false);
-      // "importante" num evento ou enquete é ignorado.
-      const ev = conferirPublicacao(
-        {
-          tipo: "evento",
-          nome: "Treino",
-          data: "2026-12-10",
-          inicio: "09:00",
-          importante: true,
-        },
-        AGORA,
-      );
-      expect(ev.importante).toBe(false);
-      expect(avisaPorEmail(ev)).toBe(false);
-      expect(avisaPorEmail({ tipo: "enquete", importante: true })).toBe(false);
-      expect(avisaPorEmail({ tipo: "evento", importante: true })).toBe(false);
+  describe("aviso por e-mail pela chave (D5, M-09)", () => {
+    it("com a chave ligada, os três tipos avisam; desligada, nenhum", () => {
+      for (const p of [
+        { tipo: "comunicado", texto: "x" },
+        { tipo: "evento", nome: "Treino", data: "2026-12-10", inicio: "09:00" },
+        { tipo: "enquete", pergunta: "?", opcoes: ["A", "B"] },
+      ] as PedidoDePublicacao[]) {
+        expect(
+          avisaPorEmail(conferirPublicacao({ ...p, avisar: true }, AGORA)),
+        ).toBe(true);
+        expect(
+          avisaPorEmail(conferirPublicacao({ ...p, avisar: false }, AGORA)),
+        ).toBe(false);
+        expect(avisaPorEmail(conferirPublicacao(p, AGORA))).toBe(false);
+      }
     });
 
-    it("só `true` liga a marcação", () => {
+    it("só `true` liga a chave", () => {
       for (const v of ["true", 1, "sim", null]) {
         expect(
           conferirPublicacao(
-            { tipo: "comunicado", texto: "x", importante: v },
+            { tipo: "comunicado", texto: "x", avisar: v },
             AGORA,
-          ).importante,
+          ).avisar,
         ).toBe(false);
       }
+    });
+
+    it("cota: quantos ficam de fora quando as vagas não bastam", () => {
+      expect(foraDaCota(10, 100)).toBe(0);
+      expect(foraDaCota(120, 100)).toBe(20);
+      expect(foraDaCota(5, 0)).toBe(5);
+    });
+  });
+
+  describe("confirmação de leitura (M-08)", () => {
+    it("só no comunicado; prazo opcional e válido", () => {
+      const c = conferirPublicacao(
+        {
+          tipo: "comunicado",
+          texto: "x",
+          pedirLeitura: true,
+          prazoLeitura: "2026-12-20",
+        },
+        AGORA,
+      );
+      expect(c.pedirLeitura).toBe(true);
+      expect(c.leituraPrazo?.toISOString().slice(0, 10)).toBe("2026-12-20");
+      expect(
+        conferirPublicacao(
+          {
+            tipo: "evento",
+            nome: "T",
+            data: "2026-12-10",
+            inicio: "09:00",
+            pedirLeitura: true,
+          },
+          AGORA,
+        ).pedirLeitura,
+      ).toBe(false);
+      expect(
+        recusa(() =>
+          conferirPublicacao(
+            {
+              tipo: "comunicado",
+              texto: "x",
+              pedirLeitura: true,
+              prazoLeitura: "2026-02-31",
+            },
+            AGORA,
+          ),
+        ),
+      ).toBe("mural_leitura_prazo_invalido");
+      // Sem pedir leitura, o prazo é ignorado.
+      expect(
+        conferirPublicacao(
+          { tipo: "comunicado", texto: "x", prazoLeitura: "2026-12-20" },
+          AGORA,
+        ).leituraPrazo,
+      ).toBeNull();
     });
   });
 

@@ -249,11 +249,6 @@ button.mural-vazio__atalho {
   font-weight: var(--weight-medium);
 }
 
-.mural-selo--importante {
-  background: var(--status-warning-surface);
-  color: var(--status-warning-ink);
-}
-
 .mural-selo--fixada {
   background: var(--evolli-azul-suave);
   color: var(--color-action);
@@ -1362,4 +1357,46 @@ button.mural-vazio__atalho {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+}
+
+/* M-16 — confirmação de leitura no cartão. */
+.mural-leitura {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  margin: 0;
+  padding: var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--surface-pearl);
+}
+
+.mural-leitura--pedida {
+  border: var(--borda-espessura) solid var(--status-warning-border);
+  background: var(--status-warning-surface);
+}
+
+.mural-leitura--feita {
+  color: var(--status-success-ink);
+  font-weight: var(--weight-medium);
+}
+
+.mural-leitura__titulo {
+  display: inline-flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: var(--space-xxs);
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+}
+
+.mural-nota--atencao {
+  color: var(--status-warning-ink);
+}
+
+.mural-quem__subtitulo {
+  margin: var(--space-sm) 0 0;
+  color: var(--color-ink);
+  font-size: var(--text-ui);
+  font-weight: var(--weight-medium);
 }

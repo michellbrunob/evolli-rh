@@ -71,13 +71,25 @@ export interface CurtidasDaPublicacao {
   recentes?: { nome: string }[];
 }
 
+export interface LeituraDaPublicacao {
+  pedida: true;
+  /** `AAAA-MM-DD`, opcional. */
+  prazo: string | null;
+  /** A própria confirmação (ISO), ou nula. */
+  confirmadaEm: string | null;
+  /** Só para o RH: quantos confirmaram e o público (contas ativas). */
+  confirmados: number | null;
+  publico: number | null;
+}
+
 export interface PublicacaoDoMural {
   id: string;
   tipo: TipoDaPublicacao;
   titulo: string | null;
   texto: string | null;
-  importante: boolean;
   fixada: boolean;
+  /** M-16 — a confirmação de leitura (nula quando não foi pedida). */
+  leitura: LeituraDaPublicacao | null;
   criadoEm: string;
   editadoEm: string | null;
   anexo: AnexoDoMural | null;
@@ -138,7 +150,12 @@ export interface QuemInteragiu {
     visualizou: boolean;
     presenca: RespostaDePresenca | null;
     votos: string[];
+    leituraEm?: string | null;
   }[];
+  /** M-16 — se a publicação pediu confirmação de leitura. */
+  leitura?: boolean;
+  /** M-16 — quem do público ainda não confirmou a leitura. */
+  naoConfirmaram?: { nome: string }[];
 }
 
 export interface PedidoDePublicacao {
@@ -146,7 +163,9 @@ export interface PedidoDePublicacao {
   titulo?: string;
   texto?: string;
   anexoId?: string;
-  importante?: boolean;
+  avisar?: boolean;
+  pedirLeitura?: boolean;
+  prazoLeitura?: string;
   nome?: string;
   data?: string;
   inicio?: string;
@@ -246,11 +265,19 @@ export function clienteDoMural(lado: LadoDoMural) {
         "POST",
         { resposta },
       ),
+    confirmarLeitura: (id: string) =>
+      pedir<PublicacaoDoMural>(
+        `${BASE.colaborador}/publicacoes/${q(id)}/leitura`,
+        "POST",
+      ),
     visualizar: (ids: string[]) =>
       pedir<void>(`${BASE.colaborador}/visualizacoes`, "POST", { ids }),
     marcarVisita: () => pedir<void>(`${BASE.colaborador}/visita`, "POST"),
     // ---- só do RH
-    alcance: () => pedir<{ comConta: number }>(`${BASE.rh}/alcance`),
+    alcance: () =>
+      pedir<{ comConta: number; vagas: number; foraDaCota: number }>(
+        `${BASE.rh}/alcance`,
+      ),
     publicar: (p: PedidoDePublicacao) =>
       pedir<{ publicacao: PublicacaoDoMural; avisados: number }>(
         `${BASE.rh}/publicacoes`,

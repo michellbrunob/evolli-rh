@@ -37,7 +37,8 @@ import {
 /**
  * T225 — Mural do Portal: quem publica (D1), tipos e limites (D2), anexo
  * único com antivírus (D3), curtidas e comentários com moderação (D4), e-mail
- * só no comunicado importante (D5) e o escopo pela empresa da sessão.
+ * pela chave "Avisar o time por e-mail" (D5), confirmação de leitura e o
+ * escopo pela empresa da sessão.
  * PostgreSQL real e efêmero (Testcontainers). **Dados sintéticos**
  * (`example.test`).
  */
@@ -372,8 +373,9 @@ describe("T225 — Mural do Portal (e2e)", () => {
       expect(r.body.publicacao).toMatchObject({
         tipo: "comunicado",
         texto: "Bom dia, time!",
-        importante: false,
+        leitura: null,
       });
+      expect(r.body.publicacao).not.toHaveProperty("importante");
       // O colaborador não usa as rotas do RH (nem para ler).
       await get(PUB, portalA1).expect(403);
     });
@@ -547,19 +549,20 @@ describe("T225 — Mural do Portal (e2e)", () => {
     });
   });
 
-  describe("e-mail só no comunicado importante (D5)", () => {
+  describe("aviso por e-mail pela chave (D5, M-09)", () => {
     const emailsDe = (origemId: string) =>
       prisma.emailEnvio.count({ where: { origem: "portal_mural", origemId } });
 
-    it("importante: um e-mail por conta ativa no Portal da empresa", async () => {
+    it("chave ligada: um e-mail com a prévia por conta ativa no Portal", async () => {
       const alcance = await get("/v1/portal/mural/alcance", rhA).expect(200);
-      expect(alcance.body.comConta).toBe(2);
+      expect(alcance.body).toMatchObject({ comConta: 2, foraDaCota: 0 });
+      expect(alcance.body.vagas).toBeGreaterThanOrEqual(2);
       const r = await post(PUB, rhA)
         .send({
           tipo: "comunicado",
           titulo: "Mudança de horário",
           texto: "A partir de **segunda**, entrada às 8h.",
-          importante: true,
+          avisar: true,
         })
         .expect(201);
       expect(r.body.avisados).toBe(2);
@@ -570,6 +573,7 @@ describe("T225 — Mural do Portal (e2e)", () => {
       expect(email.categoria).toBe("aviso");
       expect(email.texto).toContain("entrada às 8h");
       expect(email.texto).not.toContain("**");
+      expect(email.texto).toContain("#/portal/inicio");
       // Só contas da empresa A.
       const destinos = (
         await prisma.emailEnvio.findMany({
@@ -581,38 +585,144 @@ describe("T225 — Mural do Portal (e2e)", () => {
         "portal.a1@example.test",
         "portal.a2@example.test",
       ]);
+      // A trilha registra que avisou e quantos (na publicação).
+      const pub = await prisma.muralPublicacao.findUniqueOrThrow({
+        where: { id: r.body.publicacao.id },
+      });
+      expect(pub.avisoEmailQuantos).toBe(2);
+      expect(pub.avisoEmailEm).not.toBeNull();
+      expect(
+        (
+          await prisma.auditEvent.findMany({
+            where: { resource: "portal_mural", resourceId: pub.id },
+          })
+        ).map((e) => e.action),
+      ).toContain("portal_mural_aviso_enviado");
     });
 
-    it("comunicado comum, evento e enquete não mandam e-mail", async () => {
-      const comum = await post(PUB, rhA)
-        .send({ tipo: "comunicado", texto: "Lembrete" })
-        .expect(201);
-      expect(comum.body.avisados).toBe(0);
+    it("evento e enquete também avisam; chave desligada não manda nada", async () => {
       const evento = await post(PUB, rhA)
         .send({
           tipo: "evento",
           nome: "Treinamento",
           data: somarDias(HOJE, 5),
           inicio: "09:00",
-          importante: true,
+          avisar: true,
         })
         .expect(201);
+      expect(evento.body.avisados).toBe(2);
+      const email = await prisma.emailEnvio.findFirstOrThrow({
+        where: { origemId: evento.body.publicacao.id },
+      });
+      expect(email.texto).toContain("Treinamento");
       const enquete = await post(PUB, rhA)
         .send({
           tipo: "enquete",
           pergunta: "Pizza?",
           opcoes: ["Sim", "Não"],
-          importante: true,
+          avisar: true,
         })
         .expect(201);
+      expect(enquete.body.avisados).toBe(2);
+      const desligada = await post(PUB, rhA)
+        .send({ tipo: "comunicado", texto: "Lembrete", avisar: false })
+        .expect(201);
+      const semChave = await post(PUB, rhA)
+        .send({ tipo: "comunicado", texto: "Lembrete" })
+        .expect(201);
       for (const id of [
-        comum.body.publicacao.id,
-        evento.body.publicacao.id,
-        enquete.body.publicacao.id,
+        desligada.body.publicacao.id,
+        semChave.body.publicacao.id,
       ]) {
         expect(await emailsDe(id)).toBe(0);
+        const linha = await prisma.muralPublicacao.findUniqueOrThrow({
+          where: { id },
+        });
+        expect(linha.avisoEmailEm).toBeNull();
       }
-      expect(evento.body.publicacao.importante).toBe(false);
+      // A marca "importante" saiu da API.
+      await post(PUB, rhA)
+        .send({ tipo: "comunicado", texto: "x", importante: true })
+        .expect(400);
+    });
+  });
+
+  describe("confirmação de leitura (M-08, M-16)", () => {
+    let id: string;
+
+    beforeAll(async () => {
+      id = (
+        await post(PUB, rhA)
+          .send({
+            tipo: "comunicado",
+            texto: "Leia o novo regulamento.",
+            pedirLeitura: true,
+            prazoLeitura: somarDias(HOJE, 7),
+          })
+          .expect(201)
+      ).body.publicacao.id;
+    });
+
+    it("o colaborador confirma uma vez; repetir e corrida não duplicam", async () => {
+      const antes = await get(`${EU}/publicacoes`, portalA1).expect(200);
+      const item = antes.body.itens.find((i: { id: string }) => i.id === id);
+      expect(item.leitura).toMatchObject({
+        pedida: true,
+        prazo: somarDias(HOJE, 7),
+        confirmadaEm: null,
+      });
+      const respostas = await Promise.all(
+        [0, 1, 2].map(() =>
+          post(`${EU}/publicacoes/${id}/leitura`, portalA1).send(),
+        ),
+      );
+      for (const r of respostas) expect(r.status).toBe(200);
+      expect(respostas[0]!.body.leitura.confirmadaEm).not.toBeNull();
+      await post(`${EU}/publicacoes/${id}/leitura`, portalA1).expect(200);
+      expect(
+        await prisma.muralLeitura.count({ where: { publicacaoId: id } }),
+      ).toBe(1);
+      const trilha = await prisma.auditEvent.findMany({
+        where: { action: "portal_mural_leitura_confirmada", resourceId: id },
+      });
+      expect(trilha).toHaveLength(1);
+    });
+
+    it("outra empresa: 404; publicação sem pedido de leitura: 422; RH não confirma", async () => {
+      await post(`${EU}/publicacoes/${id}/leitura`, portalB).expect(404);
+      const sem = await post(PUB, rhA)
+        .send({ tipo: "comunicado", texto: "Sem leitura" })
+        .expect(201);
+      expect(sem.body.publicacao.leitura).toBeNull();
+      const r = await post(
+        `${EU}/publicacoes/${sem.body.publicacao.id}/leitura`,
+        portalA1,
+      ).expect(422);
+      expect(r.body.codigo).toBe("mural_leitura_nao_pedida");
+      await post(`${EU}/publicacoes/${id}/leitura`, rhA).expect(403);
+    });
+
+    it("RH: N de M confirmaram e quem falta, com data", async () => {
+      const lista = await get(PUB, rhA).expect(200);
+      const item = lista.body.itens.find((i: { id: string }) => i.id === id);
+      expect(item.leitura).toMatchObject({ confirmados: 1, publico: 2 });
+      const quem = await get(`${PUB}/${id}/interacoes`, rhA).expect(200);
+      expect(
+        quem.body.pessoas.filter(
+          (p: { leituraEm: string | null }) => p.leituraEm,
+        ),
+      ).toHaveLength(1);
+      expect(quem.body.naoConfirmaram).toHaveLength(1);
+      expect(quem.body.naoConfirmaram[0].nome).toContain("Pessoa Mural");
+      // O colaborador não vê os números do público.
+      const doColaborador = await get(`${EU}/publicacoes`, portalA2).expect(
+        200,
+      );
+      const visto = doColaborador.body.itens.find(
+        (i: { id: string }) => i.id === id,
+      );
+      expect(visto.leitura).toMatchObject({ pedida: true, confirmadaEm: null });
+      expect(visto.leitura.publico).toBeNull();
     });
   });
 
@@ -1005,24 +1115,19 @@ describe("T225 — Mural do Portal (e2e)", () => {
         .spyOn(fila, "enfileirar")
         .mockRejectedValueOnce(new Error("fila fora do ar"));
       const r = await post(PUB, rhA)
-        .send({ tipo: "comunicado", texto: "Falha na fila", importante: true })
+        .send({ tipo: "comunicado", texto: "Falha na fila", avisar: true })
         .expect(201);
       expect(r.body.avisados).toBeLessThanOrEqual(1);
       espiao.mockRestore();
 
       const ok = await post(PUB, rhA)
-        .send({ tipo: "comunicado", texto: "Sem repetir", importante: true })
+        .send({ tipo: "comunicado", texto: "Sem repetir", avisar: true })
         .expect(201);
       const id = ok.body.publicacao.id as string;
       expect(ok.body.avisados).toBe(2);
       // Repetir o aviso não enfileira de novo para quem já recebeu.
       const mural = app.get(MuralService);
-      expect(
-        await mural.avisarPorEmail(id, empresaA, {
-          titulo: null,
-          texto: "Sem repetir",
-        }),
-      ).toBe(0);
+      expect(await mural.avisarPorEmail(id, empresaA)).toBe(0);
       expect(
         await prisma.emailEnvio.count({
           where: { origem: "portal_mural", origemId: id },
@@ -1034,7 +1139,7 @@ describe("T225 — Mural do Portal (e2e)", () => {
         .spyOn(fila, "enfileirar")
         .mockResolvedValue({ id: "x", situacao: "bloqueado_teste" });
       const b = await post(PUB, rhA)
-        .send({ tipo: "comunicado", texto: "Bloqueado", importante: true })
+        .send({ tipo: "comunicado", texto: "Bloqueado", avisar: true })
         .expect(201);
       expect(b.body.avisados).toBe(0);
       bloqueio.mockRestore();

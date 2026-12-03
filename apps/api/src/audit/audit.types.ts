@@ -197,6 +197,8 @@ export const AUDIT_ACTIONS = [
   "portal_mural_comentario_moderado",
   "portal_mural_imagem_alterada",
   "portal_mural_imagem_removida",
+  "portal_mural_aviso_enviado",
+  "portal_mural_leitura_confirmada",
   // T219 — Comentários da ficha: o `resourceId` é o id do COMENTÁRIO.
   // Nunca o conteúdo.
   "pessoas_comentario_criado",

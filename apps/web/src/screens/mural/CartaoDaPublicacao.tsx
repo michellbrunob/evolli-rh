@@ -12,6 +12,7 @@ import {
   type RespostaDePresenca,
 } from "../../api/muralClient";
 import { Button } from "../../components";
+import { formatarDiaCivil, formatarInstante } from "../../format/data";
 import { plural } from "../../format/plural";
 import {
   Button as BotaoUi,
@@ -32,11 +33,11 @@ import {
   IconeDocumento,
   IconeEditar,
   IconeEquipe,
-  IconeEstrela,
   IconeLocal,
   IconeMaisAcoes,
   IconeRemover,
   IconeSucesso,
+  IconeVisto,
 } from "../../ui/icones";
 import { iniciaisDe } from "../pessoas/iniciais";
 import { ComentariosDaPublicacao } from "./ComentariosDaPublicacao";
@@ -114,7 +115,7 @@ export interface AcoesDoCartao {
   readonly onQuemInteragiu: (
     id: string,
     tipo: PublicacaoDoMural["tipo"],
-    aba?: "todos" | "presenca" | "votos",
+    aba?: "todos" | "presenca" | "votos" | "leitura",
   ) => void;
   readonly onAviso: (texto: string) => void;
 }
@@ -177,12 +178,6 @@ export function CartaoDaPublicacao({
             {p.fixada ? (
               <span className="mural-selo mural-selo--fixada">Fixada</span>
             ) : null}
-            {p.importante ? (
-              <span className="mural-selo mural-selo--importante">
-                <IconeEstrela tamanho={12} />
-                Importante
-              </span>
-            ) : null}
           </span>
           <span className="mural-cartao__meta">
             {ROTULO_DO_TIPO[p.tipo]} · {quandoFoiPublicado(p.criadoEm)}
@@ -236,6 +231,20 @@ export function CartaoDaPublicacao({
         </>
       )}
 
+      {p.leitura ? (
+        <LeituraDoCartao
+          p={p}
+          rh={rh}
+          ocupado={ocupado}
+          onVerQuemLeu={() => acoes.onQuemInteragiu(p.id, p.tipo, "leitura")}
+          onConfirmar={() =>
+            executar(async () => {
+              acoes.onAtualizar(await cliente.confirmarLeitura(p.id));
+              acoes.onAviso("Leitura confirmada. Obrigado!");
+            }, "Não foi possível confirmar.")
+          }
+        />
+      ) : null}
       {p.anexo ? <MidiaDoCartao p={p} cliente={cliente} /> : null}
       {p.evento ? (
         <EventoDoCartao
@@ -857,5 +866,65 @@ function EnqueteDoCartao({
         ) : null}
       </div>
     </fieldset>
+  );
+}
+
+/**
+ * M-16 — confirmação de leitura no cartão. RH: "Leitura obrigatória", "N de
+ * M já confirmou/confirmaram", o prazo e "Ver quem leu". Colaborador: a
+ * faixa com "Li e estou ciente" e, depois, a data da confirmação (que não
+ * se desfaz).
+ */
+function LeituraDoCartao({
+  p,
+  rh,
+  ocupado,
+  onConfirmar,
+  onVerQuemLeu,
+}: {
+  readonly p: PublicacaoDoMural;
+  readonly rh: boolean;
+  readonly ocupado: boolean;
+  readonly onConfirmar: () => void;
+  readonly onVerQuemLeu: () => void;
+}) {
+  const l = p.leitura!;
+  const prazo = l.prazo ? `Prazo: ${formatarDiaCivil(l.prazo)}` : null;
+  if (rh) {
+    const n = l.confirmados ?? 0;
+    return (
+      <div className="mural-leitura">
+        <strong className="mural-leitura__titulo">
+          <IconeVisto tamanho={16} />
+          Leitura obrigatória para o público
+        </strong>
+        <span className="mural-nota">
+          {`${n} de ${l.publico ?? 0} já ${n === 1 ? "confirmou" : "confirmaram"}`}
+        </span>
+        {prazo ? <span className="mural-nota">{prazo}</span> : null}
+        <button type="button" className="mural-link" onClick={onVerQuemLeu}>
+          Ver quem leu
+        </button>
+      </div>
+    );
+  }
+  if (l.confirmadaEm) {
+    return (
+      <p className="mural-leitura mural-leitura--feita">
+        <IconeSucesso tamanho={16} />
+        {`Você confirmou a leitura em ${formatarInstante(l.confirmadaEm)}`}
+      </p>
+    );
+  }
+  return (
+    <div className="mural-leitura mural-leitura--pedida">
+      <span className="mural-leitura__titulo">
+        O RH pediu que todos confirmem a leitura
+      </span>
+      {prazo ? <span className="mural-nota">{prazo}</span> : null}
+      <Button type="button" disabled={ocupado} onClick={onConfirmar}>
+        Li e estou ciente
+      </Button>
+    </div>
   );
 }

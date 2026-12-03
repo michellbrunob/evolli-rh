@@ -883,6 +883,8 @@ enum AuditAction {
   portal_mural_comentario_moderado @map("portal.mural.comentario_moderado")
   portal_mural_imagem_alterada     @map("portal.mural.imagem_alterada")
   portal_mural_imagem_removida     @map("portal.mural.imagem_removida")
+  portal_mural_aviso_enviado       @map("portal.mural.aviso_enviado")
+  portal_mural_leitura_confirmada  @map("portal.mural.leitura_confirmada")
 }
 
 enum AuditResult {
@@ -4979,7 +4981,18 @@ model MuralPublicacao {
   tipo               TipoPublicacaoMural
   titulo             String?             @db.VarChar(200)
   texto              String?             @db.VarChar(5000)
+  /// Sem uso desde 03/12/2026: a marca "importante" saiu e o aviso por
+  /// e-mail passou à chave `avisarPorEmail`. Fica pela regra de migration só
+  /// aditiva.
   importante         Boolean             @default(false)
+  /// "Avisar o time por e-mail" (M-09): o pedido e quando e quantos e-mails
+  /// entraram na fila.
+  avisarPorEmail     Boolean             @default(false) @map("avisar_por_email")
+  avisoEmailEm       DateTime?           @map("aviso_email_em")
+  avisoEmailQuantos  Int?                @map("aviso_email_quantos")
+  /// "Pedir confirmação de leitura" (M-08), só no comunicado; prazo opcional.
+  pedirLeitura       Boolean             @default(false) @map("pedir_leitura")
+  leituraPrazo       DateTime?           @map("leitura_prazo") @db.Date
   fixadaEm           DateTime?           @map("fixada_em")
   anexoId            String?             @unique @map("anexo_id")
   // Evento (R-06): início e término no fuso de São Paulo, gravados em UTC.
@@ -5007,6 +5020,7 @@ model MuralPublicacao {
   visualizacoes MuralVisualizacao[]
   comentarios   MuralComentario[]
 
+  leituras      MuralLeitura[]
   @@index([empresaId, excluidaEm, criadoEm])
   @@index([empresaId, tipo, eventoInicio])
   @@map("mural_publicacao")
@@ -5141,4 +5155,17 @@ model MuralVisita {
 
   @@id([usuarioId, empresaId])
   @@map("mural_visita")
+}
+
+/// T225 — "Li e estou ciente" (M-16): uma confirmação por conta e
+/// publicação (chave primária composta); não se desfaz.
+model MuralLeitura {
+  publicacaoId String   @map("publicacao_id")
+  usuarioId    String   @map("usuario_id")
+  confirmadaEm DateTime @default(now()) @map("confirmada_em")
+
+  publicacao MuralPublicacao @relation(fields: [publicacaoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([publicacaoId, usuarioId])
+  @@map("mural_leitura")
 }

@@ -26,7 +26,11 @@ export class PublicarDto {
   @Allow() titulo?: unknown;
   @Allow() texto?: unknown;
   @IsOptional() @IsUUID() anexoId?: string;
-  @IsOptional() @IsBoolean() importante?: boolean;
+  /** M-09 — "Avisar o time por e-mail". */
+  @IsOptional() @IsBoolean() avisar?: boolean;
+  /** M-08 — "Pedir confirmação de leitura" (comunicado) e o prazo. */
+  @IsOptional() @IsBoolean() pedirLeitura?: boolean;
+  @Allow() prazoLeitura?: unknown;
   @Allow() nome?: unknown;
   @Allow() data?: unknown;
   @Allow() inicio?: unknown;

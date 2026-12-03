@@ -505,6 +505,23 @@ export class MuralEuController {
     return this.mural.votar(this.leitor(alvo), publicacaoId, dto.opcaoIds);
   }
 
+  /** M-16 — "Li e estou ciente" (uma vez; não se desfaz). */
+  @Post("publicacoes/:publicacaoId/leitura")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(CsrfGuard)
+  confirmarLeitura(
+    @AlvoPortal() alvo: AlvoDoPortal,
+    @Param("publicacaoId", ParseUUIDPipe) publicacaoId: string,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.mural.confirmarLeitura(
+      this.leitor(alvo),
+      publicacaoId,
+      ctx(a, r),
+    );
+  }
+
   @Post("publicacoes/:publicacaoId/presenca")
   @HttpCode(HttpStatus.OK)
   @UseGuards(CsrfGuard)
