@@ -69,6 +69,8 @@ export function montarEmail(c: ConteudoDoEmail): EmailMontado {
     `<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#1f2937">${escaparHtml(t)}</p>`;
   const html = [
     '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">',
+    // T226 — no celular, a largura do aparelho (prévia em 375 px).
+    '<meta name="viewport" content="width=device-width,initial-scale=1">',
     `<title>${escaparHtml(c.titulo)}</title></head>`,
     `<body style="margin:0;padding:24px;background:${fundo};font-family:Arial,Helvetica,sans-serif">`,
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #e5e7eb;border-top:4px solid ${principal}">`,

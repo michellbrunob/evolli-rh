@@ -184,7 +184,8 @@ describe("T226 — fila: aviso agrupado em 30 min (R-12, D8)", () => {
     expect(r).toMatchObject({ agrupado: true, id: t.linhas[0]!.id });
     expect(t.linhas).toHaveLength(1);
     expect(t.linhas[0]!.assunto).toBe("n=2");
-    expect(inicios[1]!.toISOString()).toBe(t.linhas[0]!.criadoEm.toISOString());
+    // O início da janela é o do primeiro evento (12:00), não o de agora.
+    expect(inicios[1]!.toISOString()).toBe(minutos(0).toISOString());
   });
 
   it("depois da janela, o evento abre outra", async () => {

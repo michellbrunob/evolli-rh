@@ -11,6 +11,7 @@ import { statusEfetivo } from "../regras-pesquisa";
 import { feriadosLocais, pessoasAtivas } from "./pessoas-ativas";
 import {
   NOTIFICADOR_DE_PESQUISAS,
+  pendenciaDosPapeis,
   type NotificadorDePesquisas,
 } from "./notificador-de-pesquisas";
 import {
@@ -263,9 +264,17 @@ export class ProcessadorDePesquisas {
       }),
       this.prisma.pesquisaAvaliacaoPar.findMany({
         where: { pesquisaId, respostaId: null },
-        select: { avaliadorId: true },
+        select: { avaliadorId: true, papel: true },
       }),
     ]);
+    // T226 — D10: o que falta a cada avaliador (autoavaliação, time ou os dois).
+    const papeisEmAberto = new Map<string, string[]>();
+    for (const x of pendentes) {
+      papeisEmAberto.set(x.avaliadorId, [
+        ...(papeisEmAberto.get(x.avaliadorId) ?? []),
+        x.papel,
+      ]);
+    }
     const temEmail = new Map(pessoas.map((x) => [x.id, x.temEmail]));
     const ja = new Set(envios.map((e) => `${e.colaboradorId}:${e.rodada}`));
     const comPendencia = new Set(pendentes.map((x) => x.avaliadorId));
@@ -325,6 +334,13 @@ export class ProcessadorDePesquisas {
             rodada: a.marco,
             link: `#/p/${p.token}`,
             envioId: envio.id,
+            ...(a.tipo === "lembrete"
+              ? {
+                  pendencia: pendenciaDosPapeis(
+                    papeisEmAberto.get(a.colaboradorId) ?? [],
+                  ),
+                }
+              : {}),
           });
           if (!entrou) {
             await this.prisma.pesquisaEnvio.updateMany({

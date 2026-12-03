@@ -18,6 +18,7 @@ import {
   PdisDoColaboradorController,
 } from "./pdi.controller";
 import { PdiLembreteService } from "./pdi-lembrete.service";
+import { PdiAvisosService } from "./pdi-avisos.service";
 import { PdiService } from "./pdi.service";
 import { PdiAcessoService } from "./pdi-acesso.service";
 import { PdiAnexosService } from "./pdi-anexos.service";
@@ -49,6 +50,8 @@ import { ReunioesLembreteService } from "./reunioes/reunioes-lembrete.service";
     PdiService,
     // T221 — lembrete do PDI por e-mail.
     PdiLembreteService,
+    // T226 — D9: avisos e lembrete automático do PDI.
+    PdiAvisosService,
     PdiAcessoService,
     PdiAnexosService,
     PdiModelosService,

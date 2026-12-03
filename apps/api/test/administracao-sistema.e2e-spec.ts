@@ -736,7 +736,8 @@ describe("T221 — E-mail e Administração do Sistema (e2e)", () => {
         .post("/v1/auth/password/forgot")
         .send({ email: "dp.sisa@example.test" })
         .expect(202);
-      await fila.processar(new Date(Date.now() + 21 * 60 * 1000));
+      // T226 — D1: o link vale 30 min.
+      await fila.processar(new Date(Date.now() + 31 * 60 * 1000));
       expect(transporte.enviadas).toHaveLength(0);
       const e = await prisma.emailEnvio.findFirstOrThrow({
         where: { categoria: "senha" },

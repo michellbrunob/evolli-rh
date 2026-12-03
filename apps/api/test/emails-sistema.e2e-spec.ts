@@ -22,6 +22,7 @@ import {
   TRANSPORTE_DE_EMAIL,
   TransporteFalso,
 } from "../src/email/transporte-email";
+import { PdiAvisosService } from "../src/desenvolvimento/pdi-avisos.service";
 import { AllExceptionsFilter } from "../src/common/filters/http-exception.filter";
 import { requestIdMiddleware } from "../src/common/request-id";
 import { aplicarLimiteDoCorpo } from "../src/common/corpo-json";
@@ -140,6 +141,8 @@ describe("T226 — E-mails do sistema (e2e)", () => {
   const comCsrf = (t: request.Test, c: Credencial) =>
     t.set("Cookie", c.cookie).set("x-csrf-token", c.csrfToken);
   const post = (rota: string, c: Credencial) => comCsrf(agent().post(rota), c);
+  const patch = (rota: string, c: Credencial) =>
+    comCsrf(agent().patch(rota), c);
   const get = (rota: string, c: Credencial) =>
     agent().get(rota).set("Cookie", c.cookie);
   const publico = (rota: string) => agent().post(rota);
@@ -724,6 +727,159 @@ describe("T226 — E-mails do sistema (e2e)", () => {
           where: { origem: "ferias_aviso_gestor", origemId: r.body.id },
         }),
       ).toBe(0);
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  describe("3. Engajamento", () => {
+    let pessoa: { id: string; email: string; nome: string };
+    let gestor: { id: string; email: string; nome: string };
+
+    beforeAll(async () => {
+      pessoa = await admitir(empresaA, rhA);
+      gestor = await admitir(empresaA, rhA);
+    });
+
+    it("R-09: comentários e entregáveis da 1:1 vão ao gestor num e-mail só, a cada 30 min", async () => {
+      const r = await post("/v1/reunioes-1a1", rhA)
+        .send({
+          colaboradorId: pessoa.id,
+          gestorId: gestor.id,
+          data: HOJE,
+          entregaveis: [
+            { titulo: "Ler o guia sintético", responsavel: "colaborador" },
+          ],
+        })
+        .expect(201);
+      const d = (await get(`/v1/reunioes-1a1/${r.body.id}`, rhA).expect(200))
+        .body;
+      const base = `/v1/reunioes-1a1/${r.body.id}/entregaveis/${d.entregaveis[0].id}`;
+      const antes = Date.now();
+      await post(`${base}/comentarios`, rhA)
+        .send({ texto: "Comentário sintético 1", avisar: false })
+        .expect(201);
+      await post(`${base}/comentarios`, rhA)
+        .send({ texto: "Comentário sintético 2", avisar: false })
+        .expect(201);
+      await post(`${base}/concluir`, rhA).send().expect(200);
+      const ao = await prisma.emailEnvio.findMany({
+        where: { origem: "reuniao_1a1_gestor", origemId: gestor.id },
+      });
+      expect(ao).toHaveLength(1);
+      expect(ao[0]!.destinatario).toBe(gestor.email.toLowerCase());
+      expect(ao[0]!.texto).toContain(
+        "2 comentários novos em entregáveis e 1 entregável concluído",
+      );
+      expect(ao[0]!.texto).not.toContain("Comentário sintético");
+      const minutos = (ao[0]!.proximaTentativaEm.getTime() - antes) / 60_000;
+      expect(minutos).toBeGreaterThan(29.5);
+      expect(minutos).toBeLessThan(30.5);
+      // A janela fechou (o e-mail saiu da espera): o próximo abre outra.
+      await prisma.emailEnvio.update({
+        where: { id: ao[0]!.id },
+        data: { proximaTentativaEm: new Date(Date.now() - 1000) },
+      });
+      await post(`${base}/comentarios`, rhA)
+        .send({ texto: "Comentário sintético 3", avisar: false })
+        .expect(201);
+      const depois = await prisma.emailEnvio.findMany({
+        where: { origem: "reuniao_1a1_gestor", origemId: gestor.id },
+        orderBy: { criadoEm: "asc" },
+      });
+      expect(depois).toHaveLength(2);
+      expect(depois[1]!.texto).toContain("1 comentário novo em entregável");
+    });
+
+    describe("PDI", () => {
+      let pdiId: string;
+      let conversaId: string;
+      const DATA = somarDias(HOJE, 2);
+
+      beforeAll(async () => {
+        const rh = await prisma.accessUser.findUniqueOrThrow({
+          where: { email: "rh.emla@example.test" },
+        });
+        const pdi = await prisma.pdi.create({
+          data: {
+            empresaId: empresaA,
+            colaboradorId: pessoa.id,
+            gestorResponsavelId: gestor.id,
+            titulo: "Plano sintético",
+            estado: "em_andamento",
+            ativadoEm: new Date(),
+            criadoPorId: rh.id,
+            lembreteRh: true,
+          },
+        });
+        pdiId = pdi.id;
+        const conversa = await prisma.pdiConversa.create({
+          data: {
+            pdiId,
+            empresaId: empresaA,
+            origem: "agendada",
+            dataPrevista: dataDoDia(DATA),
+          },
+        });
+        conversaId = conversa.id;
+        await prisma.pdiLembrete.create({
+          data: {
+            pdiId,
+            empresaId: empresaA,
+            conversaId,
+            tipo: "antes_da_conversa",
+            data: dataDoDia(HOJE),
+            destinatarios: ["gestor", "colaborador", "rh"],
+          },
+        });
+      });
+
+      it("R-10: o lembrete de 2 dias antes sai para colaborador, gestor e RH, uma vez só", async () => {
+        const avisos = app.get(PdiAvisosService);
+        await avisos.processarLembretes();
+        const chave = `${conversaId}:antes_da_conversa:${DATA}`;
+        const emails = await prisma.emailEnvio.findMany({
+          where: { origem: "pdi_lembrete_auto", origemId: chave },
+        });
+        const para = emails.map((e) => e.destinatario);
+        expect(para).toEqual(
+          expect.arrayContaining([
+            pessoa.email.toLowerCase(),
+            gestor.email.toLowerCase(),
+            "rh.emla@example.test",
+          ]),
+        );
+        expect(emails[0]!.categoria).toBe("lembrete");
+        expect(emails[0]!.assunto).toBe(
+          "Lembrete: conversa do PDI Plano sintético",
+        );
+        // A agenda refeita grava o lembrete de novo: a fila não duplica.
+        await prisma.pdiLembrete.updateMany({
+          where: { pdiId },
+          data: { situacao: "aguardando_email" },
+        });
+        await avisos.processarLembretes();
+        expect(
+          await prisma.emailEnvio.count({
+            where: { origem: "pdi_lembrete_auto", origemId: chave },
+          }),
+        ).toBe(emails.length);
+      });
+
+      it("R-11: remarcar a conversa avisa colaborador e gestor", async () => {
+        const nova = somarDias(HOJE, 9);
+        await patch(`/v1/pdis/${pdiId}/conversas/${conversaId}`, rhA)
+          .send({ dataPrevista: nova })
+          .expect(200);
+        const emails = await prisma.emailEnvio.findMany({
+          where: { origem: "pdi_remarcado", origemId: `${conversaId}:${nova}` },
+        });
+        expect(emails.map((e) => e.destinatario).sort()).toEqual(
+          [pessoa.email.toLowerCase(), gestor.email.toLowerCase()].sort(),
+        );
+        expect(emails[0]!.assunto).toBe(
+          "Conversa do PDI remarcada: Plano sintético",
+        );
+      });
     });
   });
 });

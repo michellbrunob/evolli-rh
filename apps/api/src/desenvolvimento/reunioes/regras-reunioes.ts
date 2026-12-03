@@ -153,3 +153,31 @@ export function alcancaReuniao(
     r.colaboradorId !== alcance.gestorColaboradorId
   );
 }
+
+/**
+ * T226 — D8: o resumo do aviso agrupado ao gestor (janela de 30 min):
+ * comentários em entregáveis e entregáveis concluídos por outra conta.
+ */
+export function resumoParaOGestor(
+  comentarios: number,
+  concluidos: number,
+): string {
+  const partes = [
+    comentarios > 0
+      ? comentarios === 1
+        ? "1 comentário novo em entregável"
+        : `${comentarios} comentários novos em entregáveis`
+      : null,
+    concluidos > 0
+      ? concluidos === 1
+        ? "1 entregável concluído"
+        : `${concluidos} entregáveis concluídos`
+      : null,
+  ].filter((x): x is string => x !== null);
+  if (partes.length === 0)
+    return "Há novidades nas conversas 1:1 da sua equipe.";
+  return `Nos últimos 30 minutos: ${partes.join(" e ")} nas conversas 1:1 da sua equipe.`;
+}
+
+export const ASSUNTO_DO_RESUMO_AO_GESTOR =
+  "Novidades nas conversas 1:1 da sua equipe";

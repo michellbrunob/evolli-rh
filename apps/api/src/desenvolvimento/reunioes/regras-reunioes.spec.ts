@@ -9,6 +9,7 @@ import {
   situacaoDaPessoa,
   situacaoDoGestor,
   alcancaReuniao,
+  resumoParaOGestor,
 } from "./regras-reunioes";
 
 /** T222 — as regras puras das Reuniões 1:1 (dados sintéticos). */
@@ -171,5 +172,19 @@ describe("T222 — regras das Reuniões 1:1", () => {
         alcancaReuniao(alcance, { colaboradorId: "g1", gestorId: "g1" }),
       ).toBe(false);
     });
+  });
+});
+
+describe("T226 — D8: resumo agrupado ao gestor", () => {
+  it("plural pela quantidade, só o que houve", () => {
+    expect(resumoParaOGestor(1, 0)).toBe(
+      "Nos últimos 30 minutos: 1 comentário novo em entregável nas conversas 1:1 da sua equipe.",
+    );
+    expect(resumoParaOGestor(3, 2)).toBe(
+      "Nos últimos 30 minutos: 3 comentários novos em entregáveis e 2 entregáveis concluídos nas conversas 1:1 da sua equipe.",
+    );
+    expect(resumoParaOGestor(0, 1)).toBe(
+      "Nos últimos 30 minutos: 1 entregável concluído nas conversas 1:1 da sua equipe.",
+    );
   });
 });

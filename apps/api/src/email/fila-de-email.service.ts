@@ -212,7 +212,10 @@ export class FilaDeEmail implements OnModuleInit, OnModuleDestroy {
       orderBy: { criadoEm: "desc" },
     });
     if (aberta && cabeNaJanela(aberta.proximaTentativaEm, agora)) {
-      const m = await montar(aberta.criadoEm);
+      // O início da janela é o do primeiro evento (fim − janela).
+      const m = await montar(
+        new Date(aberta.proximaTentativaEm.getTime() - janelaMs),
+      );
       const x = await this.prisma.emailEnvio.updateMany({
         where: { id: aberta.id, situacao: "pendente", tentativas: 0 },
         data: {
