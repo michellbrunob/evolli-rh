@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 224,
-  "lastRecordedTask": 225,
+  "lastIntegratedTask": 225,
+  "lastRecordedTask": 226,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T225",
-    "status": "mural_portal_em_andamento",
-    "reason": "T224 integrada em main pela PR #215 (squash 8f5b014), com a CI de push verde; convergida no primeiro commit da T225. T225 (Mural do Portal) em andamento na branch codex/t225-mural, conforme docs/decisions/t225-mural-portal.md. Sem PR."
+    "id": "T226",
+    "status": "emails_sistema_em_andamento",
+    "reason": "T225 integrada em main pela PR #216 (squash d6a7d22); convergida no primeiro commit da T226. T226 (E-mails do sistema) em andamento na branch codex/t226-emails, conforme docs/decisions/t226-emails-sistema.md. Sem PR."
   },
   "openDeliveries": [
     {
-      "id": "T225",
+      "id": "T226",
       "pullRequest": null,
-      "status": "mural_portal_em_andamento"
+      "status": "emails_sistema_em_andamento"
     }
   ],
   "requiredArtifacts": [

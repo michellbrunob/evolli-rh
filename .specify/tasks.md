@@ -3709,13 +3709,23 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** mural de comunicados (fatia 2) e IA.
 
 122.  **T225 - Mural do Portal**
-      - **Estado:** em andamento na branch `codex/t225-mural`, a partir do squash da T224 em `main`
-        (`8f5b014`, PR #215). Sem PR.
+      - **Estado:** **integrada** em `main` pela PR #216 (squash `d6a7d22`, 03/12/2026).
       - **Objetivo:** mural da empresa no Portal: o RH publica comunicados, eventos e enquetes (anexo
         único, imagem fixada, comunicado importante com e-mail ao time) e o colaborador curte, comenta,
         vota e responde presença, conforme o
         [documento de decisão](../docs/decisions/t225-mural-portal.md).
       - **Fora de escopo:** rascunho, agendamento, escolha de público, confirmação de leitura e IA.
+
+123.  **T226 - E-mails do sistema (paridade com a referência)**
+      - **Estado:** em andamento na branch `codex/t226-emails`, a partir do squash da T225 em `main`
+        (`d6a7d22`, PR #216). Sem PR.
+      - **Objetivo:** completar os e-mails do sistema pela fila da T221, na ordem do mapa: acesso
+        (convite do Portal, senha em 30 min de uso único, convite de usuário do painel), aprovações
+        (conta bancária do Portal, comunicado de férias com escolha, aviso ao gestor), engajamento
+        (avaliação, 1:1 agrupada, PDI), conforme o
+        [documento de decisão](../docs/decisions/t226-emails-sistema.md).
+      - **Fora de escopo:** código de 2 etapas por e-mail, admissão digital, holerite, resumo diário de
+        prazos, lembrete da política de férias e marketing.
 
 ## Regra obrigatória para as próximas tarefas
 
