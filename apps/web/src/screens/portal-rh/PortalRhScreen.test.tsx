@@ -327,13 +327,28 @@ describe("T224 — gaveta Quem ainda não está no Portal", () => {
       name: "Quem ainda não está no Portal",
     });
     expect(gaveta).toHaveTextContent("4 pessoas ainda não criaram a conta");
+    // Organização da referência: avião no cabeçalho; filtros logo abaixo,
+    // em pílulas de texto, nesta ordem.
+    expect(gaveta.querySelector(".portal-rh-gaveta__icone svg")).not.toBeNull();
+    const filtros = gaveta.querySelector(".portal-rh-gaveta__filtros")!;
+    expect(
+      [...filtros.querySelectorAll("button")].map((b) => b.textContent),
+    ).toEqual([
+      "Todos · 4",
+      "Não convidados · 2",
+      "Convite enviado · 1",
+      "Sem e-mail · 1",
+    ]);
+    expect(filtros.querySelector("[aria-pressed='true']")).toHaveClass(
+      "portal-rh-gaveta__filtro",
+    );
     // Sem caixa, sem busca, sem paginação, sem botões por linha.
     expect(within(gaveta).queryByRole("checkbox")).toBeNull();
     expect(within(gaveta).queryByRole("searchbox")).toBeNull();
     const linhas = within(gaveta).getAllByRole("link");
     expect(linhas.map((l) => l.textContent)).toEqual([
-      "ASAna SintéticaAnalista · OperaçõesAinda não convidado",
-      "BSBruno SintéticoAnalista · OperaçõesAinda não convidado",
+      "ASAna SintéticaAnalista · OperaçõesAinda sem convite",
+      "BSBruno SintéticoAnalista · OperaçõesAinda sem convite",
       "CSCarla SintéticaAnalista · OperaçõesConvite enviado em 01/12",
       "DSDavi SintéticoNão informadoSem e-mail no cadastro",
     ]);

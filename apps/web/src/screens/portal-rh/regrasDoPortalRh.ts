@@ -83,7 +83,8 @@ export function estadoDaLinha(p: PessoaDoConvite): string {
   if (p.situacao === "convidado" && p.convidadoEm) {
     return `Convite enviado em ${diaMesComZero(diaCivilDeHoje(new Date(p.convidadoEm)))}`;
   }
-  return "Ainda não convidado";
+  // Texto neutro de gênero (decisão do projeto).
+  return "Ainda sem convite";
 }
 
 /** "Cargo · Departamento", ou "Não informado". */
