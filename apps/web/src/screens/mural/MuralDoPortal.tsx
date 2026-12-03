@@ -321,9 +321,7 @@ function MuralVazio({
     ];
     return (
       <div className="mural-vazio">
-        <span className="mural-vazio__icone" aria-hidden="true">
-          <IconePortal tamanho={28} />
-        </span>
+        <ArteDoMuralVazio />
         <p className="mural-vazio__titulo">Seu mural ainda está vazio</p>
         <p className="mural-vazio__texto">
           Faça a primeira publicação. Tudo o que você publicar aqui aparece no
@@ -353,24 +351,99 @@ function MuralVazio({
   ];
   return (
     <div className="mural-vazio">
-      <span className="mural-vazio__icone" aria-hidden="true">
-        <IconePortal tamanho={28} />
-      </span>
+      <ArteDoMuralVazio />
       <p className="mural-vazio__titulo">O mural ainda está vazio</p>
       <p className="mural-vazio__texto">
         Quando {empresa || "a empresa"} publicar comunicados, eventos ou
         enquetes, eles aparecem aqui.
       </p>
       <ul className="mural-vazio__atalhos">
-        {itens.map(([Icone, titulo, sub]) => (
+        {itens.map(([Icone, titulo, sub], i) => (
           <li key={titulo} className="mural-vazio__atalho">
-            <Icone tamanho={18} />
+            <span
+              className={`mural-vazio__item-icone mural-vazio__item-icone--${i + 1}`}
+              aria-hidden="true"
+            >
+              <Icone tamanho={18} />
+            </span>
             <strong>{titulo}</strong>
             <span>{sub}</span>
           </li>
         ))}
       </ul>
     </div>
+  );
+}
+
+/**
+ * C-05 — a ilustração do mural vazio (desenho próprio, só tokens): cartões
+ * empilhados, o da frente com um coração.
+ */
+function ArteDoMuralVazio() {
+  return (
+    <svg
+      className="mural-vazio__arte"
+      viewBox="0 0 160 112"
+      width="160"
+      height="112"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <rect
+        className="mural-vazio__arte-fundo"
+        x="34"
+        y="6"
+        width="96"
+        height="70"
+        rx="12"
+        transform="rotate(-8 82 41)"
+      />
+      <rect
+        className="mural-vazio__arte-meio"
+        x="30"
+        y="18"
+        width="100"
+        height="72"
+        rx="12"
+        transform="rotate(5 80 54)"
+      />
+      <rect
+        className="mural-vazio__arte-frente"
+        x="24"
+        y="30"
+        width="112"
+        height="76"
+        rx="12"
+      />
+      <rect
+        className="mural-vazio__arte-linha"
+        x="40"
+        y="46"
+        width="52"
+        height="8"
+        rx="4"
+      />
+      <rect
+        className="mural-vazio__arte-linha mural-vazio__arte-linha--fraca"
+        x="40"
+        y="62"
+        width="76"
+        height="6"
+        rx="3"
+      />
+      <rect
+        className="mural-vazio__arte-linha mural-vazio__arte-linha--fraca"
+        x="40"
+        y="74"
+        width="56"
+        height="6"
+        rx="3"
+      />
+      <path
+        className="mural-vazio__arte-coracao"
+        d="M114 98c-6-4.6-11-8.6-11-13.4a5.6 5.6 0 0 1 11-1.6 5.6 5.6 0 0 1 11 1.6c0 4.8-5 8.8-11 13.4z"
+      />
+    </svg>
   );
 }
 

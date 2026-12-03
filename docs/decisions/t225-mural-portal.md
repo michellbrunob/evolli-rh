@@ -138,6 +138,17 @@ Ajustes feitos depois da comparação lado a lado, com textos próprios:
   da direita só em telas largas; aniversariantes até 4, nos próximos 30 dias.
 - Erro de tamanho vindo do servidor diz o limite do tipo ("Arquivo maior que o limite de N MB.").
 
+## Conferência ao vivo do colaborador (C-01..C-07)
+
+- Aniversários no Início do Portal: próximos 30 dias, até 4, sem marca no nome da própria pessoa; vazio
+  "Ninguém faz aniversário nos próximos 30 dias." (regra pura `aniversariosDoInicio`, com teste).
+- Iniciais dos avatares do mural pela função comum do sistema (primeira e última palavra).
+- Presença ("Vou participar", "Talvez", "Não vou") numa linha em 375 px; título do próximo evento em até 2
+  linhas, com reticências.
+- Comentário único: "Ver o comentário" (com 2 ou mais, "Ver os N comentários").
+- Mural vazio com ilustração própria em SVG (só tokens) e ícones coloridos nos três itens.
+- Calendário: subtítulo começa pelos eventos da empresa e a legenda abre com "Eventos da empresa".
+
 ## Fora de escopo
 
 Confirmação de leitura, respostas e curtidas em comentários, ordenação por relevância, publicações automáticas

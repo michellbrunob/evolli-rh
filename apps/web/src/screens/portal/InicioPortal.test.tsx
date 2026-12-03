@@ -113,7 +113,8 @@ describe("T224 — Início do Portal", () => {
     const aniversarios = screen.getByRole("region", {
       name: "Aniversariantes",
     });
-    expect(within(aniversarios).getByText("(você)")).toBeInTheDocument();
+    // C-01 — o nome da própria pessoa sem marca.
+    expect(within(aniversarios).queryByText("(você)")).toBeNull();
     expect(within(aniversarios).getByText("10 dez")).toBeInTheDocument();
     expectSemIsoVisivel(document.body);
   });
@@ -132,6 +133,9 @@ describe("T224 — Início do Portal", () => {
     expect(await screen.findByText("Tudo em dia")).toBeInTheDocument();
     expect(
       await screen.findByText("Nenhum evento agendado por enquanto."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Ninguém faz aniversário nos próximos 30 dias."),
     ).toBeInTheDocument();
   });
 

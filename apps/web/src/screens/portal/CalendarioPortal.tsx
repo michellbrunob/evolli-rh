@@ -232,7 +232,7 @@ function maiuscula(texto: string): string {
 }
 
 export function CalendarioPortal() {
-  const { celular } = usePortal();
+  const { celular, perfil } = usePortal();
   const hoje = diaCivilDeHoje();
   const mesDeHoje = hoje.slice(0, 7);
   const [mes, setMes] = useState(mesDeHoje);
@@ -299,7 +299,7 @@ export function CalendarioPortal() {
     <div className="portal-calendario">
       <CabecalhoDaTela
         tela="calendario"
-        subtitulo="Feriados, aniversários, eventos da empresa e as suas férias e ausências."
+        subtitulo={`Eventos da ${perfil.empresa.nome}, feriados, aniversários e as suas férias e ausências.`}
       />
       <div className="portal-calendario__corpo">
         {/* Próximos: o título fica fora do cartão, que é estreito. */}
@@ -430,7 +430,7 @@ export function CalendarioPortal() {
               </div>
             </div>
             <ul className="portal-calendario__legenda" aria-label="Legenda">
-              {(["feriado", "aniversario", "ausencia", "evento"] as const).map(
+              {(["evento", "feriado", "aniversario", "ausencia"] as const).map(
                 (t) => (
                   <li key={t}>
                     <span

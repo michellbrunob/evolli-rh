@@ -210,8 +210,16 @@ describe("T224 — Calendário do Portal", () => {
     )!;
     expect(marca).toHaveTextContent("Bruno Sintético");
     expect(marca.textContent).not.toMatch(/Aniversário/);
-    // T225 — os eventos do mural têm a própria cor na legenda.
-    expect(screen.getByText("Eventos da empresa")).toBeInTheDocument();
+    // T225 (C-06) — os eventos da empresa abrem a legenda.
+    const legenda = screen.getByRole("list", { name: "Legenda" });
+    expect(within(legenda).getAllByRole("listitem")[0]).toHaveTextContent(
+      "Eventos da empresa",
+    );
+    expect(
+      screen.getByText(
+        "Eventos da Empresa Sintética, feriados, aniversários e as suas férias e ausências.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("P-23 — Lista: 'A partir de hoje', segue além do mês, 'Dia todo' e ícone por tipo", async () => {

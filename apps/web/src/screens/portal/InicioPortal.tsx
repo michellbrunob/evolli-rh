@@ -192,7 +192,7 @@ export function InicioPortal() {
               <p className="portal-inicio__subtitulo">Próximos</p>
               {dados.aniversarios.length === 0 ? (
                 <p className="portal-inicio__vazio">
-                  Nenhum aniversário nos próximos dias.
+                  Ninguém faz aniversário nos próximos 30 dias.
                 </p>
               ) : (
                 <ul className="portal-lista">
@@ -207,9 +207,6 @@ export function InicioPortal() {
                       <span className="portal-lista__texto">
                         <p className="portal-lista__titulo portal-inicio__nome">
                           {a.nome}
-                          {a.voce ? (
-                            <span className="portal-inicio__voce"> (você)</span>
-                          ) : null}
                         </p>
                       </span>
                       <span className="portal-inicio__dia">

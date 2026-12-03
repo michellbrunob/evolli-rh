@@ -23,6 +23,7 @@ import { VALIDADE_DO_PASSE_MS } from "../pesquisas/pesquisa-publica.service";
 import type { AlvoDoPortal } from "./portal.guard";
 import { RecusaDoPortalException } from "./recusa-do-portal";
 import { MuralService } from "./mural/mural.service";
+import { aniversariosDoInicio } from "./aniversariantes";
 import { senhaDoPortalValida } from "./regras-portal";
 import { tempoDaPesquisaNoPortal } from "./regras-pedidos";
 
@@ -291,25 +292,12 @@ export class PortalEuService {
       this.aniversarios(alvo),
       this.feriadosLocais(alvo, hoje, ate),
     ]);
-    const proximosAniversarios = aniversarios
-      .map((a) => {
-        const esteAno = `${hoje.slice(0, 4)}-${a.mesDia}`;
-        const dia =
-          esteAno >= hoje
-            ? esteAno
-            : `${Number(hoje.slice(0, 4)) + 1}-${a.mesDia}`;
-        return {
-          nome: a.nome,
-          dia,
-          voce: a.colaboradorId === alvo.colaboradorId,
-        };
-      })
-      .filter((a) => a.dia <= somarDias(hoje, 45))
-      .sort(
-        (a, b) =>
-          a.dia.localeCompare(b.dia) || a.nome.localeCompare(b.nome, "pt-BR"),
-      )
-      .slice(0, 8);
+    // T225 (C-01) — próximos 30 dias, até 4.
+    const proximosAniversarios = aniversariosDoInicio(
+      aniversarios,
+      hoje,
+      alvo.colaboradorId,
+    );
     const eventos = [...this.feriadosNacionais(hoje, ate), ...locais]
       .sort((a, b) => a.dia.localeCompare(b.dia))
       .slice(0, 4)

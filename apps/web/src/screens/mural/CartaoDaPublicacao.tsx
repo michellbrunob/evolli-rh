@@ -38,6 +38,7 @@ import {
   IconeRemover,
   IconeSucesso,
 } from "../../ui/icones";
+import { iniciaisDe } from "../pessoas/iniciais";
 import { ComentariosDaPublicacao } from "./ComentariosDaPublicacao";
 import {
   LIMITES,
@@ -56,14 +57,12 @@ import {
   textoCortado,
 } from "./regrasDoMural";
 
+/**
+ * C-02 — as iniciais do avatar: a função comum do sistema (primeira e
+ * última palavra), a mesma do cabeçalho e dos aniversariantes.
+ */
 export function iniciaisDaEmpresa(nome: string): string {
-  const palavras = nome
-    .replace(/[^\p{L}\s]/gu, " ")
-    .split(/\s+/)
-    .filter(Boolean);
-  return (
-    ((palavras[0]?.[0] ?? "") + (palavras[1]?.[0] ?? "")).toUpperCase() || "E"
-  );
+  return iniciaisDe(nome) || "E";
 }
 
 /** O texto com `**negrito**` e links, sem HTML vindo de fora. */

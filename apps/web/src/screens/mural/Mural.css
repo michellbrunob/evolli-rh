@@ -1294,8 +1294,72 @@ button.mural-vazio__atalho {
     flex: 1 0 100%;
   }
 
+  /* C-03 — os três numa linha, sem quebrar: largura pelo texto. */
   .mural-presenca__opcao {
+    flex: 1 1 auto;
+    padding: 0 var(--space-xs);
     font-size: var(--text-caption);
-    white-space: normal;
+    white-space: nowrap;
   }
+}
+
+/* C-05 — a ilustração do mural vazio e os ícones coloridos. */
+.mural-vazio__arte-fundo {
+  fill: var(--modelo-azul-fundo);
+}
+
+.mural-vazio__arte-meio {
+  fill: var(--modelo-roxo-fundo);
+}
+
+.mural-vazio__arte-frente {
+  fill: var(--surface-canvas);
+  stroke: var(--divisor-cor-forte);
+  stroke-width: 1.5;
+}
+
+.mural-vazio__arte-linha {
+  fill: var(--color-action);
+}
+
+.mural-vazio__arte-linha--fraca {
+  fill: var(--surface-neutral);
+}
+
+.mural-vazio__arte-coracao {
+  fill: var(--modelo-coral);
+}
+
+.mural-vazio__item-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+}
+
+.mural-vazio__item-icone--1 {
+  background: var(--modelo-azul-fundo);
+  color: var(--modelo-azul);
+}
+
+.mural-vazio__item-icone--2 {
+  background: var(--modelo-coral-fundo);
+  color: var(--modelo-coral);
+}
+
+.mural-vazio__item-icone--3 {
+  background: var(--modelo-verde-fundo);
+  color: var(--modelo-verde);
+}
+
+/* C-07 — o título do evento em até 2 linhas, com reticências. */
+.mural-eventos__titulo {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }

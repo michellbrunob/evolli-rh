@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ComentarioDoMural } from "../../api/muralClient";
 import { clienteDeTeste, publicacaoDeTeste } from "./clienteDeTeste";
 import { MuralDoPortal } from "./MuralDoPortal";
+import { iniciaisDaEmpresa } from "./CartaoDaPublicacao";
 import { mensagemDoErro, proximosAniversariantes } from "./regrasDoMural";
 
 /**
@@ -91,6 +92,26 @@ describe("T225 — conferência ao vivo", () => {
     ).toBeNull();
     expect(document.querySelectorAll(".mural-opcoes__marcador")).toHaveLength(
       7,
+    );
+  });
+
+  it("C-02: as iniciais saem da função comum (primeira e última palavra)", () => {
+    expect(iniciaisDaEmpresa("Pessoa Demo Alfa Turno B")).toBe("PB");
+    expect(iniciaisDaEmpresa("Empresa")).toBe("E");
+    expect(iniciaisDaEmpresa("")).toBe("E");
+  });
+
+  it("C-05: mural vazio do colaborador com ilustração própria", async () => {
+    render(
+      <MuralDoPortal
+        lado="colaborador"
+        cliente={clienteDeTeste("colaborador")}
+      />,
+    );
+    await screen.findByText("O mural ainda está vazio");
+    expect(document.querySelector("svg.mural-vazio__arte")).not.toBeNull();
+    expect(document.querySelectorAll(".mural-vazio__item-icone")).toHaveLength(
+      3,
     );
   });
 
