@@ -17,6 +17,7 @@ import {
   camposObrigatoriosAdmissao,
   lotacaoMinima,
 } from "./admissao-obrigatoria";
+import { serializarSemIds } from "./serializar-sem-ids";
 
 /**
  * T038 — Cadastros: Tabelas de Horario e vinculo historico ao colaborador.
@@ -1068,7 +1069,7 @@ describe("Cadastros: Horarios e vinculo ao colaborador (e2e)", () => {
         expect(consulta?.result).toBe("success");
 
         for (const evento of [criada, consulta]) {
-          const serializado = JSON.stringify(evento);
+          const serializado = serializarSemIds(evento);
           expect(serializado).not.toContain("Auditavel Secreta");
           expect(serializado).not.toContain("08:00");
         }

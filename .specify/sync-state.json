@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 226,
-  "lastRecordedTask": 227,
+  "lastIntegratedTask": 227,
+  "lastRecordedTask": 228,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T227",
-    "status": "versao_novidades_em_andamento",
-    "reason": "T226 integrada em main pela PR #217 (squash 2cea5b7); convergida no primeiro commit da T227. T227 (Versão e novidades) em andamento na branch codex/t227-versao-novidades, conforme docs/decisions/t227-versao-novidades.md. Sem PR."
+    "id": "T228",
+    "status": "e2e_auditoria_sem_falso_positivo_em_andamento",
+    "reason": "T227 integrada em main pela PR #218 (squash cad4838); convergida no primeiro commit da T228. T228 (E2E de auditoria sem falso positivo de UUID) em andamento na branch claude/t228-e2e-auditoria-sem-falso-positivo, conforme .specify/tasks.md. Sem PR."
   },
   "openDeliveries": [
     {
-      "id": "T227",
+      "id": "T228",
       "pullRequest": null,
-      "status": "versao_novidades_em_andamento"
+      "status": "e2e_auditoria_sem_falso_positivo_em_andamento"
     }
   ],
   "requiredArtifacts": [

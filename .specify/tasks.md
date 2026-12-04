@@ -3727,14 +3727,26 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         prazos, lembrete da política de férias e marketing.
 
 124.  **T227 - Versão e novidades**
-      - **Estado:** em andamento na branch `codex/t227-versao-novidades`, a partir do squash da T226
-        em `main` (`2cea5b7`, PR #217). Sem PR.
+      - **Estado:** **integrada** em `main` pela PR #218 (squash `cad4838`, 04/12/2026).
       - **Objetivo:** versão v1.0.0 discreta no menu lateral e no acesso, "Sobre o Evolli" no menu da
         conta, Configurações › Novidades com o histórico versionado no repositório e aviso de versão
         nova (Atualizar agora, Depois, Ver novidades) que respeita a guarda de saída, conforme o
         [documento de decisão](../docs/decisions/t227-versao-novidades.md) e o
         [planejamento](../docs/decisions/planejamento-operacao-versoes-e-novidades.md).
       - **Fora de escopo:** SSE, webhook de publicação, editor de novidades, service worker e IA.
+
+125.  **T228 - E2E de auditoria sem falso positivo de UUID**
+      - **Estado:** em andamento na branch `claude/t228-e2e-auditoria-sem-falso-positivo`, a partir
+        do squash da T227 em `main` (`cad4838`, PR #218). Sem PR.
+      - **Objetivo:** as provas e2e de "valor não vazou" (`not.toContain` de valor curto sobre o
+        evento inteiro) deixam de oscilar quando um UUID aleatório ou um instante ISO contém a
+        sequência procurada (CI run 47359387174): o helper `apps/api/test/serializar-sem-ids.ts`
+        mascara só strings que são exatamente UUID e instantes ISO dos campos de carimbo de tempo;
+        todo o resto do evento continua comparado. Aplicado ao histórico salarial (que passa a
+        checar também o valor da edição), ao Portal (aniversariantes e trilha da alteração de
+        dados), a Horários e a Ponto (`08:00`). Prova por mutação.
+      - **Fora de escopo:** mudança de código de produção e checagens com valor longo ou não
+        hexadecimal (CPF, CEP de 8 dígitos, datas com hífen), cujo risco é desprezível.
 
 ## Regra obrigatória para as próximas tarefas
 
