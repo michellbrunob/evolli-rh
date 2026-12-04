@@ -121,6 +121,10 @@ import {
   AparenciaScreen,
 } from "../screens/configuracoes/AparenciaScreen";
 import {
+  NOVIDADES_TITULO_ID,
+  NovidadesScreen,
+} from "../screens/configuracoes/NovidadesScreen";
+import {
   EMPRESAS_TITULO_ID,
   EmpresasScreen,
 } from "../screens/configuracoes/EmpresasScreen";
@@ -400,6 +404,7 @@ const TITULO_ID_POR_DESTINO: Record<string, string> = {
   "modelo-escala": MODELO_ESCALA_TITULO_ID,
   configuracoes: CONFIGURACOES_TITULO_ID,
   "configuracoes-aparencia": APARENCIA_TITULO_ID,
+  "configuracoes-novidades": NOVIDADES_TITULO_ID,
   "configuracoes-empresas": EMPRESAS_TITULO_ID,
   "nova-empresa": NOVA_EMPRESA_TITULO_ID,
 };
@@ -661,6 +666,9 @@ function conteudoDoDestino(
         mostrarEmpresas={empresas.podeVer}
       />
     );
+  }
+  if (destinoId === "configuracoes-novidades") {
+    return <NovidadesScreen mostrarEmpresas={empresas.podeVer} />;
   }
   if (destinoId === "configuracoes-empresas") {
     return (

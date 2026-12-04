@@ -40,6 +40,12 @@
   max-width: 44ch;
 }
 
+/* T227 — a versão em uso, discreta, no pé da tela de falha. */
+.autenticacao-app__falha .autenticacao-app__versao {
+  margin-top: var(--space-md);
+  font-size: 0.75rem;
+}
+
 .autenticacao-app__falha p + p {
   color: var(--color-ink-subtle);
   font-size: var(--text-caption);

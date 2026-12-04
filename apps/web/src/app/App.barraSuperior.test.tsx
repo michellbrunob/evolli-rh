@@ -195,7 +195,7 @@ describe("T209 — barra superior: conta", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((i) => i.textContent),
-    ).toEqual(["Meu perfil", "Sessões ativas", "Sair"]);
+    ).toEqual(["Meu perfil", "Sessões ativas", "Sobre o Evolli", "Sair"]);
     expect(botaoConta()).toHaveAttribute("aria-expanded", "true");
     fireEvent.keyDown(menu, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
@@ -209,7 +209,13 @@ describe("T209 — barra superior: conta", () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((i) => i.textContent),
-    ).toEqual(["Meu perfil", "Segurança", "Sessões ativas", "Sair"]);
+    ).toEqual([
+      "Meu perfil",
+      "Segurança",
+      "Sessões ativas",
+      "Sobre o Evolli",
+      "Sair",
+    ]);
   });
 
   it("'Meu perfil' abre Configurações › Meu perfil", async () => {

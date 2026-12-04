@@ -130,9 +130,14 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     expect(valor("Papel")).toBe("Financeiro");
     expect(valor("Empresa ativa")).toBe("Empresa Alfa (ALFA)");
     expect(valor("Conta criada em")).toBe("10/01/2026");
-    // Nenhuma leitura nova: só a do ator, e nada pela rede.
+    // Nenhuma leitura nova: só a do ator, e nada pela rede além da
+    // conferência pública de versão (T227).
     expect(obterUsuarioAtual).toHaveBeenCalledTimes(1);
-    expect(rede).not.toHaveBeenCalled();
+    expect(
+      rede.mock.calls
+        .map((c) => String(c[0]))
+        .filter((u) => !u.endsWith("/v1/versao")),
+    ).toEqual([]);
     expect(document.body.textContent).not.toContain(
       "ator-sintetico-id-interno",
     );
@@ -145,11 +150,14 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Seu acesso" })).toBeNull();
     expect(valor("Papel")).toBe("RH");
-    // T224 — só o contador do Portal no menu (RH com empresa ativa).
+    // T224 — só o contador do Portal no menu (RH com empresa ativa); T227 —
+    // e a conferência pública de versão.
     const chamadas = rede.mock.calls.map((c) => String(c[0]));
-    expect(chamadas.filter((u) => !u.endsWith("/v1/portal/pendentes"))).toEqual(
-      [],
-    );
+    expect(
+      chamadas.filter(
+        (u) => !u.endsWith("/v1/portal/pendentes") && !u.endsWith("/v1/versao"),
+      ),
+    ).toEqual([]);
   });
 
   it("master técnico sem empresa ativa: 'Nenhuma empresa ativa'", async () => {

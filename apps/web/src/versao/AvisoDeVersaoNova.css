@@ -1,0 +1,101 @@
+/* T227 — aviso de versão nova: no fluxo da página, acima do shell (não cobre
+   rodapé fixo nem ação de salvar). Só tokens do Evolli. */
+
+.aviso-versao__anuncio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.aviso-versao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-sm) var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border-bottom: 1px solid var(--status-info-border);
+  background: var(--status-info-surface);
+  color: var(--status-info-ink);
+  animation: ev-aviso-entra var(--movimento-aviso) var(--movimento-curva-suave);
+}
+
+.aviso-versao__icone {
+  display: inline-flex;
+  flex: none;
+  margin-top: 0.125rem;
+}
+
+.aviso-versao__textos {
+  flex: 1 1 18rem;
+  min-width: 0;
+}
+
+.aviso-versao__titulo {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+}
+
+.aviso-versao__titulo:focus-visible {
+  outline: var(--focus-width) solid currentColor;
+  outline-offset: var(--focus-offset);
+}
+
+.aviso-versao__texto {
+  margin: var(--space-xxs) 0 0;
+  font-size: var(--text-caption);
+}
+
+.aviso-versao__explicacao {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+}
+
+.aviso-versao__explicacao:empty {
+  margin: 0;
+}
+
+.aviso-versao__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+/* Escondido ("Depois"): só a linha discreta que traz o aviso de volta. */
+.aviso-versao--escondido {
+  justify-content: flex-end;
+  padding: 0 var(--space-md);
+  animation: none;
+}
+
+@media (max-width: 480px) {
+  .aviso-versao__acoes {
+    width: 100%;
+  }
+
+  .aviso-versao__acoes > * {
+    flex: 1 1 auto;
+  }
+
+  .aviso-versao--escondido {
+    justify-content: stretch;
+  }
+
+  .aviso-versao--escondido .aviso-versao__reabrir {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aviso-versao {
+    animation: none;
+  }
+}

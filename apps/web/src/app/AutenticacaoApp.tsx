@@ -102,6 +102,9 @@ import { duracaoMinimaDaAbertura } from "./abertura/duracaoDaAbertura";
 import { LoginScreen } from "./LoginScreen";
 import { ProvedorDeEdicoes, useRegistroDeEdicoes } from "./edicoesPendentes";
 import { ProvedorDeGuarda } from "./guardaDeSaida";
+import { AvisoDeVersaoNova } from "../versao/AvisoDeVersaoNova";
+import { sinalizarTrocaDeRota } from "../versao/conferenciaDeVersao";
+import { RELEASE_DO_BUNDLE, rotuloDaVersao } from "../versao/release";
 import { ProvedorDeEmpresasDoContexto } from "./SeletorEmpresaAtiva";
 import {
   abrirCanalDeContexto,
@@ -706,6 +709,10 @@ export function AutenticacaoApp() {
             Sair
           </button>
         </div>
+        {/* T227 — a versão em uso, para quem for pedir ajuda. */}
+        <p className="autenticacao-app__versao">
+          Evolli {rotuloDaVersao(RELEASE_DO_BUNDLE.versao)}
+        </p>
       </div>,
     );
   }
@@ -792,6 +799,8 @@ export function AutenticacaoApp() {
         onEmpresaTrocada={aoTrocarEmpresa}
         onDestinoAlterado={(destinoId) => {
           destinoExibidoRef.current = destinoId;
+          // T227 — trocar de tela também confere se saiu versão nova.
+          sinalizarTrocaDeRota();
         }}
         focarTituloAoAbrir={focarTitulo}
         destinoInicial={destinoEfetivo}
@@ -825,6 +834,13 @@ export function AutenticacaoApp() {
             voltar/avançar e o aviso nativo do navegador. Fica suspensa
             enquanto o aviso de empresa trocada (T189) está na tela. */}
         <ProvedorDeGuarda suspensa={contextoAlterado !== null}>
+          {/* T227 — o aviso de versão nova, no fluxo, acima do shell. Sempre
+              montado antes da árvore: a posição dela não muda. */}
+          <AvisoDeVersaoNova
+            mostrarNovidades={
+              ator.role !== "colaborador" && destinoEfetivo !== null
+            }
+          />
           {arvore}
         </ProvedorDeGuarda>
       </div>

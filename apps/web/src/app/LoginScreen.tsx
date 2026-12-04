@@ -52,6 +52,7 @@ import {
   IconeRelogio,
 } from "../ui/icones";
 import { MarcaEvolli } from "./marca/MarcaEvolli";
+import { RELEASE_DO_BUNDLE, rotuloDaVersao } from "../versao/release";
 import "./LoginScreen.css";
 
 export const LOGIN_TITULO_ID = "login-titulo";
@@ -540,6 +541,10 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         <p className="login-screen__rodape">
           <IconeCadeado tamanho={16} />
           Acesso restrito a contas autorizadas.
+        </p>
+        {/* T227 — a versão em uso, discreta. */}
+        <p className="login-screen__versao">
+          Evolli {rotuloDaVersao(RELEASE_DO_BUNDLE.versao)}
         </p>
       </main>
 

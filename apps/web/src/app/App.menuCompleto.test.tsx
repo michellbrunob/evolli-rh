@@ -144,8 +144,12 @@ describe("T209 — menu completo no desktop (expandido)", () => {
       ),
       // T215 — Segurança, logo acima de Roadmap.
     ).toEqual(["Suporte", "Segurança", "Roadmap", "Configurações"]);
-    // O rodapé é a última lista da navegação.
-    expect(navegacao().lastElementChild).toBe(rodape);
+    // O rodapé é a última lista da navegação; T227 — só a versão em uso,
+    // discreta, vem depois dele.
+    const versao = navegacao().lastElementChild;
+    expect(versao).toHaveClass("painel-nav__versao");
+    expect(versao).toHaveTextContent(/^Evolli v\d+\.\d+\.\d+$/);
+    expect(versao?.previousElementSibling).toBe(rodape);
   });
 
   it("a ordem dos itens de primeiro nível segue a estrutura pedida", () => {

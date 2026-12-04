@@ -65,6 +65,7 @@ import { IconeRelogio, type IconeDoEcossistema } from "../ui/icones";
 import "./PainelNavigation.css";
 
 import { IconeModulo } from "./IconeModulo";
+import { RELEASE_DO_BUNDLE, rotuloDaVersao } from "../versao/release";
 import {
   DESTINOS,
   GRUPOS,
@@ -916,6 +917,12 @@ export function PainelNavigation({
         <AvisoEmDesenvolvimento aviso={aviso} onFechar={fecharAviso} />
       ) : null}
       {MENU_LATERAL.map(renderizarSecao)}
+      {/* T227 — a versão em uso, discreta no pé da faixa (no trilho, não). */}
+      {recolhido ? null : (
+        <p className="painel-nav__versao">
+          Evolli {rotuloDaVersao(RELEASE_DO_BUNDLE.versao)}
+        </p>
+      )}
     </nav>
   );
 }

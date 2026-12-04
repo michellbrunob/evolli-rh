@@ -148,6 +148,13 @@
   font-size: var(--text-caption);
 }
 
+/* T227 — a versão em uso, discreta, abaixo do aviso de acesso restrito. */
+.login-screen__versao {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: 0.75rem;
+}
+
 /* Ações da 2ª etapa (T126): "Voltar" e "Verificar" lado a lado, empilhando
    no mobile. */
 .login-screen__mfa-acoes {

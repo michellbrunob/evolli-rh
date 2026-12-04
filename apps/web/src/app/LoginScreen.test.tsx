@@ -412,6 +412,11 @@ describe("LoginScreen — composição institucional (T160)", () => {
     );
   });
 
+  it("T227 — a versão em uso, discreta, no pé do acesso", () => {
+    render(<LoginScreen onLoginSuccess={vi.fn()} />);
+    expect(screen.getByRole("main")).toHaveTextContent(/Evolli v\d+\.\d+\.\d+/);
+  });
+
   it("mostrar a senha: alterna o tipo do campo, diz o estado e volta a esconder ao entrar", async () => {
     vi.mocked(login).mockRejectedValueOnce(new ApiError(401, "nao importa"));
     render(<LoginScreen onLoginSuccess={vi.fn()} />);

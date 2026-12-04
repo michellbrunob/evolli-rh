@@ -160,7 +160,11 @@ const DESCRICAO_DO_DESTINO: Readonly<Record<string, string>> = {
  * da conta, aberta pela navegação interna de Configurações (o cartão de
  * Configurações já leva lá).
  */
-const FORA_DO_HUB: ReadonlySet<string> = new Set(["configuracoes-aparencia"]);
+const FORA_DO_HUB: ReadonlySet<string> = new Set([
+  "configuracoes-aparencia",
+  // T227 — Novidades: o histórico de versões, também fora do Hub.
+  "configuracoes-novidades",
+]);
 
 /** Ícone do grupo a que o destino pertence — mesma identidade da barra lateral. */
 const ICONE_DO_DESTINO: Readonly<Record<string, IconeModuloId>> =
