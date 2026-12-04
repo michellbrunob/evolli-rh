@@ -594,29 +594,29 @@ enum AuditAction {
 
   /// T218 — Desenvolvimento (PDI): o `resourceId` é o id do PDI (ou do
   /// MODELO). Nunca título, plano, comentário, conversa ou nota privada.
-  desenvolvimento_pdi_criado            @map("desenvolvimento.pdi.criado")
-  desenvolvimento_pdi_alterado          @map("desenvolvimento.pdi.alterado")
-  desenvolvimento_pdi_ativado           @map("desenvolvimento.pdi.ativado")
-  desenvolvimento_pdi_pausado           @map("desenvolvimento.pdi.pausado")
-  desenvolvimento_pdi_retomado          @map("desenvolvimento.pdi.retomado")
-  desenvolvimento_pdi_concluido         @map("desenvolvimento.pdi.concluido")
-  desenvolvimento_pdi_cancelado         @map("desenvolvimento.pdi.cancelado")
-  desenvolvimento_pdi_arquivado         @map("desenvolvimento.pdi.arquivado")
-  desenvolvimento_pdi_desarquivado      @map("desenvolvimento.pdi.desarquivado")
-  desenvolvimento_pdi_excluido          @map("desenvolvimento.pdi.excluido")
-  desenvolvimento_pdi_duplicado         @map("desenvolvimento.pdi.duplicado")
+  desenvolvimento_pdi_criado                  @map("desenvolvimento.pdi.criado")
+  desenvolvimento_pdi_alterado                @map("desenvolvimento.pdi.alterado")
+  desenvolvimento_pdi_ativado                 @map("desenvolvimento.pdi.ativado")
+  desenvolvimento_pdi_pausado                 @map("desenvolvimento.pdi.pausado")
+  desenvolvimento_pdi_retomado                @map("desenvolvimento.pdi.retomado")
+  desenvolvimento_pdi_concluido               @map("desenvolvimento.pdi.concluido")
+  desenvolvimento_pdi_cancelado               @map("desenvolvimento.pdi.cancelado")
+  desenvolvimento_pdi_arquivado               @map("desenvolvimento.pdi.arquivado")
+  desenvolvimento_pdi_desarquivado            @map("desenvolvimento.pdi.desarquivado")
+  desenvolvimento_pdi_excluido                @map("desenvolvimento.pdi.excluido")
+  desenvolvimento_pdi_duplicado               @map("desenvolvimento.pdi.duplicado")
   // T221 — lembrete manual do PDI por e-mail (só o id do PDI).
-  desenvolvimento_pdi_lembrete_enviado  @map("desenvolvimento.pdi.lembrete_enviado")
-  desenvolvimento_entregavel_alterado   @map("desenvolvimento.entregavel.alterado")
-  desenvolvimento_comentario_registrado @map("desenvolvimento.comentario.registrado")
-  desenvolvimento_conversa_registrada   @map("desenvolvimento.conversa.registrada")
-  desenvolvimento_conversa_alterada     @map("desenvolvimento.conversa.alterada")
-  desenvolvimento_anexo_enviado         @map("desenvolvimento.anexo.enviado")
-  desenvolvimento_anexo_removido        @map("desenvolvimento.anexo.removido")
-  desenvolvimento_anexo_baixado         @map("desenvolvimento.anexo.baixado")
-  desenvolvimento_modelo_criado         @map("desenvolvimento.modelo.criado")
-  desenvolvimento_modelo_alterado       @map("desenvolvimento.modelo.alterado")
-  desenvolvimento_modelo_excluido       @map("desenvolvimento.modelo.excluido")
+  desenvolvimento_pdi_lembrete_enviado        @map("desenvolvimento.pdi.lembrete_enviado")
+  desenvolvimento_entregavel_alterado         @map("desenvolvimento.entregavel.alterado")
+  desenvolvimento_comentario_registrado       @map("desenvolvimento.comentario.registrado")
+  desenvolvimento_conversa_registrada         @map("desenvolvimento.conversa.registrada")
+  desenvolvimento_conversa_alterada           @map("desenvolvimento.conversa.alterada")
+  desenvolvimento_anexo_enviado               @map("desenvolvimento.anexo.enviado")
+  desenvolvimento_anexo_removido              @map("desenvolvimento.anexo.removido")
+  desenvolvimento_anexo_baixado               @map("desenvolvimento.anexo.baixado")
+  desenvolvimento_modelo_criado               @map("desenvolvimento.modelo.criado")
+  desenvolvimento_modelo_alterado             @map("desenvolvimento.modelo.alterado")
+  desenvolvimento_modelo_excluido             @map("desenvolvimento.modelo.excluido")
   // T222 — Reuniões 1:1: só o id da 1:1 (ou do lembrete).
   desenvolvimento_reuniao_registrada          @map("desenvolvimento.reuniao.registrada")
   desenvolvimento_reuniao_alterada            @map("desenvolvimento.reuniao.alterada")
@@ -754,8 +754,8 @@ enum AuditAction {
   sistema_armazenamento_configuracao_alterada @map("sistema.armazenamento.configuracao_alterada")
   sistema_armazenamento_conexao_testada       @map("sistema.armazenamento.conexao_testada")
   // T221 — Administração do Sistema › Antivírus (só ids).
-  sistema_antivirus_configuracao_alterada @map("sistema.antivirus.configuracao_alterada")
-  sistema_antivirus_conexao_testada       @map("sistema.antivirus.conexao_testada")
+  sistema_antivirus_configuracao_alterada     @map("sistema.antivirus.configuracao_alterada")
+  sistema_antivirus_conexao_testada           @map("sistema.antivirus.conexao_testada")
 
   // T038 — Cadastros: Horarios e vinculo historico ao colaborador. Mesma
   // convencao: valor persistido em portugues por ponto
@@ -859,42 +859,70 @@ enum AuditAction {
   // T224 — Portal do colaborador. O `resourceId` é o id do CONVITE, da
   // ALTERAÇÃO de dados, da AUSÊNCIA ou da CONTA — nunca e-mail, CPF, token,
   // senha ou o conteúdo alterado.
-  portal_convite_enviado           @map("portal.convite.enviado")
-  portal_convite_revogado          @map("portal.convite.revogado")
-  portal_acesso_ativado            @map("portal.acesso.ativado")
-  portal_ativacao_recusada         @map("portal.ativacao.recusada")
-  portal_primeiro_acesso_pedido    @map("portal.primeiro_acesso.pedido")
-  portal_dados_alteracao_pedida    @map("portal.dados.alteracao_pedida")
-  portal_dados_alteracao_aprovada  @map("portal.dados.alteracao_aprovada")
-  portal_dados_alteracao_recusada  @map("portal.dados.alteracao_recusada")
-  portal_dados_alteracao_cancelada @map("portal.dados.alteracao_cancelada")
-  portal_ausencia_pedida           @map("portal.ausencia.pedida")
-  portal_ausencia_cancelada        @map("portal.ausencia.cancelada")
-  portal_ausencia_sugestao_aceita   @map("portal.ausencia.sugestao_aceita")
-  portal_ausencia_sugestao_recusada @map("portal.ausencia.sugestao_recusada")
-  portal_senha_alterada            @map("portal.senha.alterada")
+  portal_convite_enviado                       @map("portal.convite.enviado")
+  portal_convite_revogado                      @map("portal.convite.revogado")
+  portal_acesso_ativado                        @map("portal.acesso.ativado")
+  portal_ativacao_recusada                     @map("portal.ativacao.recusada")
+  portal_primeiro_acesso_pedido                @map("portal.primeiro_acesso.pedido")
+  portal_dados_alteracao_pedida                @map("portal.dados.alteracao_pedida")
+  portal_dados_alteracao_aprovada              @map("portal.dados.alteracao_aprovada")
+  portal_dados_alteracao_recusada              @map("portal.dados.alteracao_recusada")
+  portal_dados_alteracao_cancelada             @map("portal.dados.alteracao_cancelada")
+  portal_ausencia_pedida                       @map("portal.ausencia.pedida")
+  portal_ausencia_cancelada                    @map("portal.ausencia.cancelada")
+  portal_ausencia_sugestao_aceita              @map("portal.ausencia.sugestao_aceita")
+  portal_ausencia_sugestao_recusada            @map("portal.ausencia.sugestao_recusada")
+  portal_senha_alterada                        @map("portal.senha.alterada")
   // T224 (paridade) — pedidos do Portal que o RH aprova (dependente, conta,
   // formação, foto e troca na escala) e o "Não sou eu" da ativação.
-  portal_pedido_criado             @map("portal.pedido.criado")
-  portal_pedido_aprovado           @map("portal.pedido.aprovado")
-  portal_pedido_recusado           @map("portal.pedido.recusado")
-  portal_pedido_cancelado          @map("portal.pedido.cancelado")
-  portal_ativacao_contestada       @map("portal.ativacao.contestada")
+  portal_pedido_criado                         @map("portal.pedido.criado")
+  portal_pedido_aprovado                       @map("portal.pedido.aprovado")
+  portal_pedido_recusado                       @map("portal.pedido.recusado")
+  portal_pedido_cancelado                      @map("portal.pedido.cancelado")
+  portal_ativacao_contestada                   @map("portal.ativacao.contestada")
   // T225 — Mural do Portal. O `resourceId` é o id da PUBLICAÇÃO, do
   // COMENTÁRIO (moderação) ou da EMPRESA (imagem fixada) — nunca texto, nome
   // de arquivo ou e-mail.
-  portal_mural_publicada           @map("portal.mural.publicada")
-  portal_mural_editada             @map("portal.mural.editada")
-  portal_mural_fixada              @map("portal.mural.fixada")
-  portal_mural_desafixada          @map("portal.mural.desafixada")
-  portal_mural_enquete_encerrada   @map("portal.mural.enquete_encerrada")
-  portal_mural_enquete_reaberta    @map("portal.mural.enquete_reaberta")
-  portal_mural_excluida            @map("portal.mural.excluida")
-  portal_mural_comentario_moderado @map("portal.mural.comentario_moderado")
-  portal_mural_imagem_alterada     @map("portal.mural.imagem_alterada")
-  portal_mural_imagem_removida     @map("portal.mural.imagem_removida")
-  portal_mural_aviso_enviado       @map("portal.mural.aviso_enviado")
-  portal_mural_leitura_confirmada  @map("portal.mural.leitura_confirmada")
+  portal_mural_publicada                       @map("portal.mural.publicada")
+  portal_mural_editada                         @map("portal.mural.editada")
+  portal_mural_fixada                          @map("portal.mural.fixada")
+  portal_mural_desafixada                      @map("portal.mural.desafixada")
+  portal_mural_enquete_encerrada               @map("portal.mural.enquete_encerrada")
+  portal_mural_enquete_reaberta                @map("portal.mural.enquete_reaberta")
+  portal_mural_excluida                        @map("portal.mural.excluida")
+  portal_mural_comentario_moderado             @map("portal.mural.comentario_moderado")
+  portal_mural_imagem_alterada                 @map("portal.mural.imagem_alterada")
+  portal_mural_imagem_removida                 @map("portal.mural.imagem_removida")
+  portal_mural_aviso_enviado                   @map("portal.mural.aviso_enviado")
+  portal_mural_leitura_confirmada              @map("portal.mural.leitura_confirmada")
+  // T229 — Recrutamento. O `resourceId` é o id da VAGA, da CANDIDATURA, do
+  // TALENTO, da ANOTAÇÃO, do CURRÍCULO ou do MOTIVO — nunca nome, e-mail,
+  // CPF, motivo escolhido ou texto.
+  recrutamento_vaga_criada                     @map("recrutamento.vaga.criada")
+  recrutamento_vaga_editada                    @map("recrutamento.vaga.editada")
+  recrutamento_vaga_publicada                  @map("recrutamento.vaga.publicada")
+  recrutamento_vaga_encerrada                  @map("recrutamento.vaga.encerrada")
+  recrutamento_vaga_reaberta                   @map("recrutamento.vaga.reaberta")
+  recrutamento_vaga_duplicada                  @map("recrutamento.vaga.duplicada")
+  recrutamento_vaga_excluida                   @map("recrutamento.vaga.excluida")
+  recrutamento_candidatura_recebida            @map("recrutamento.candidatura.recebida")
+  recrutamento_candidatura_adicionada          @map("recrutamento.candidatura.adicionada")
+  recrutamento_candidatura_movida              @map("recrutamento.candidatura.movida")
+  recrutamento_candidatura_reprovada           @map("recrutamento.candidatura.reprovada")
+  recrutamento_candidatura_reprovacao_desfeita @map("recrutamento.candidatura.reprovacao_desfeita")
+  recrutamento_candidatura_contratada          @map("recrutamento.candidatura.contratada")
+  recrutamento_candidatura_dados_corrigidos    @map("recrutamento.candidatura.dados_corrigidos")
+  recrutamento_anotacao_criada                 @map("recrutamento.anotacao.criada")
+  recrutamento_anotacao_removida               @map("recrutamento.anotacao.removida")
+  recrutamento_curriculo_baixado               @map("recrutamento.curriculo.baixado")
+  recrutamento_curriculo_trocado               @map("recrutamento.curriculo.trocado")
+  recrutamento_curriculo_verificado            @map("recrutamento.curriculo.verificado")
+  recrutamento_motivo_criado                   @map("recrutamento.motivo.criado")
+  recrutamento_motivo_arquivado                @map("recrutamento.motivo.arquivado")
+  recrutamento_talento_cadastrado              @map("recrutamento.talento.cadastrado")
+  recrutamento_talento_adicionado_a_vaga       @map("recrutamento.talento.adicionado_a_vaga")
+  recrutamento_talento_excluido                @map("recrutamento.talento.excluido")
+  recrutamento_talento_purgado                 @map("recrutamento.talento.purgado")
 }
 
 enum AuditResult {
@@ -1037,6 +1065,12 @@ model Empresa {
   beneficioVersoes     BeneficioVersao[]
   beneficioPausas      BeneficioPausa[]
   dependentes          DependenteColaborador[]
+  /// T229 — Recrutamento.
+  paginaCarreiras      PaginaCarreiras?
+  vagas                Vaga[]
+  talentos             Talento[]
+  candidaturas         Candidatura[]
+  motivosReprovacao    MotivoReprovacaoProprio[]
   diasDeEscala         EscalaDia[]
   publicacoesDeEscala  EscalaPublicacao[]
   regrasDeEscala       EscalaRegras?
@@ -1104,13 +1138,13 @@ model Empresa {
   // T219 — comentários da ficha do colaborador.
   comentariosColaborador       ColaboradorComentario[]
 
-  @@index([status])
-  @@map("empresa")
-
   // T225 — Mural do Portal.
   muralPublicacoes  MuralPublicacao[]
   muralAnexos       MuralAnexo[]
   muralImagemFixada MuralImagemFixada?
+
+  @@index([status])
+  @@map("empresa")
 }
 
 model UnidadeOrganizacional {
@@ -4781,19 +4815,19 @@ model Reuniao1a1Comentario {
 /// com `reenviar`, sai de novo no fim do prazo para quem ainda não está em
 /// dia. `situacao`: agendado | enviado | concluido | cancelado.
 model Lembrete1a1 {
-  id           String    @id @default(uuid())
-  empresaId    String    @map("empresa_id")
-  gestorIds    String[]  @map("gestor_ids")
+  id             String    @id @default(uuid())
+  empresaId      String    @map("empresa_id")
+  gestorIds      String[]  @map("gestor_ids")
   /// Revisão T222 (item 11): o lembrete de uma pessoa só (vazio = o time).
-  colaboradorIds String[] @default([]) @map("colaborador_ids")
-  prazoSemanas Int       @map("prazo_semanas")
-  reenviar     Boolean   @default(true)
-  enviarEm     DateTime  @map("enviar_em")
-  situacao     String    @default("agendado") @db.VarChar(20)
-  enviadoEm    DateTime? @map("enviado_em")
-  reenviadoEm  DateTime? @map("reenviado_em")
-  criadoPorId  String    @map("criado_por_id")
-  criadoEm     DateTime  @default(now()) @map("criado_em")
+  colaboradorIds String[]  @default([]) @map("colaborador_ids")
+  prazoSemanas   Int       @map("prazo_semanas")
+  reenviar       Boolean   @default(true)
+  enviarEm       DateTime  @map("enviar_em")
+  situacao       String    @default("agendado") @db.VarChar(20)
+  enviadoEm      DateTime? @map("enviado_em")
+  reenviadoEm    DateTime? @map("reenviado_em")
+  criadoPorId    String    @map("criado_por_id")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
@@ -5030,7 +5064,8 @@ model MuralPublicacao {
   visualizacoes MuralVisualizacao[]
   comentarios   MuralComentario[]
 
-  leituras      MuralLeitura[]
+  leituras MuralLeitura[]
+
   @@index([empresaId, excluidaEm, criadoEm])
   @@index([empresaId, tipo, eventoInicio])
   @@map("mural_publicacao")
@@ -5178,4 +5213,321 @@ model MuralLeitura {
 
   @@id([publicacaoId, usuarioId])
   @@map("mural_leitura")
+}
+
+// ============================================================================
+// T229 — Recrutamento (fatia 1). Vagas, funil de candidaturas, banco de
+// talentos (uma linha por pessoa por empresa), currículos no armazenamento
+// privado (ADR 0021) e os envios públicos pendentes (candidatura e cadastro
+// em dois passos). `empresa_id` em toda tabela: é a fronteira de acesso.
+// ============================================================================
+
+enum SituacaoVaga {
+  rascunho
+  publicada
+  encerrada
+}
+
+enum ModeloTrabalhoVaga {
+  presencial
+  hibrido
+  remoto
+  outro
+}
+
+enum RegimeVaga {
+  clt
+  pj
+  estagio
+  temporario
+  freelancer
+  outro
+}
+
+/// As 5 etapas fixas do funil (sem tela de edição: lista fechada).
+enum EtapaCandidatura {
+  inscritos
+  triagem
+  entrevista
+  aprovados
+  reprovados
+}
+
+enum OrigemTalento {
+  candidatura
+  cadastro_aberto
+  importado
+  cadastrado_rh
+}
+
+enum OrigemCandidatura {
+  formulario
+  banco_de_talentos
+}
+
+enum ExperienciaCandidato {
+  sem_experiencia
+  ate_2_anos
+  de_3_a_5_anos
+  mais_de_5_anos
+}
+
+enum SituacaoCurriculo {
+  em_verificacao
+  aprovado
+  reprovado
+}
+
+enum TipoEventoCandidatura {
+  inscricao
+  mudanca_etapa
+  reprovacao
+  reprovacao_desfeita
+  contratacao
+  dados_corrigidos
+  curriculo_trocado
+}
+
+/// A página de carreiras da empresa: código curto (3 dígitos, sequencial) e
+/// endereço tirado do nome. Criada sozinha na primeira publicação.
+model PaginaCarreiras {
+  id          String   @id @default(uuid())
+  empresaId   String   @unique @map("empresa_id")
+  codigo      String   @unique @db.VarChar(8)
+  slug        String   @db.VarChar(80)
+  bancoAberto Boolean  @default(true) @map("banco_aberto")
+  criadoEm    DateTime @default(now()) @map("criado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@map("pagina_carreiras")
+}
+
+model Vaga {
+  id                     String             @id @default(uuid())
+  empresaId              String             @map("empresa_id")
+  /// Código público de 6 caracteres; nasce na primeira publicação.
+  codigo                 String?            @unique @db.VarChar(6)
+  slug                   String?            @db.VarChar(120)
+  situacao               SituacaoVaga       @default(rascunho)
+  titulo                 String             @db.VarChar(200)
+  area                   String?            @db.VarChar(40)
+  nivel                  String?            @db.VarChar(40)
+  modeloTrabalho         ModeloTrabalhoVaga @default(presencial) @map("modelo_trabalho")
+  modeloTrabalhoOutro    String?            @map("modelo_trabalho_outro") @db.VarChar(80)
+  cidade                 String?            @db.VarChar(100)
+  uf                     String?            @db.VarChar(2)
+  regime                 RegimeVaga         @default(clt)
+  regimeOutro            String?            @map("regime_outro") @db.VarChar(80)
+  descricao              String?            @db.VarChar(5000)
+  responsabilidades      String[]           @default([])
+  requisitosObrigatorios String[]           @default([]) @map("requisitos_obrigatorios")
+  requisitosDesejaveis   String[]           @default([]) @map("requisitos_desejaveis")
+  formacaoMinima         String?            @map("formacao_minima") @db.VarChar(200)
+  salarioMinimo          Decimal?           @map("salario_minimo") @db.Decimal(12, 2)
+  salarioMaximo          Decimal?           @map("salario_maximo") @db.Decimal(12, 2)
+  mostrarSalario         Boolean            @default(true) @map("mostrar_salario")
+  /// [{ beneficioId: string | null, nome: string, detalhe: string | null }]
+  beneficios             Json               @default("[]")
+  /// Só o RH vê (nunca vai ao público).
+  perfilDesejado         String?            @map("perfil_desejado") @db.VarChar(3000)
+  /// [{ nome: string, indicador: string }] — só o RH vê.
+  competencias           Json               @default("[]")
+  /// Rascunho: a maior etapa alcançada (1 a 5).
+  etapaAlcancada         Int                @default(1) @map("etapa_alcancada")
+  metaDias               Int?               @map("meta_dias")
+  publicadaEm            DateTime?          @map("publicada_em")
+  encerradaEm            DateTime?          @map("encerrada_em")
+  primeiraContratacaoEm  DateTime?          @map("primeira_contratacao_em")
+  criadoPorId            String             @map("criado_por_id")
+  atualizadoPorId        String             @map("atualizado_por_id")
+  atualizadoPorNome      String?            @map("atualizado_por_nome") @db.VarChar(120)
+  criadoEm               DateTime           @default(now()) @map("criado_em")
+  atualizadoEm           DateTime           @updatedAt @map("atualizado_em")
+
+  empresa      Empresa       @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  candidaturas Candidatura[]
+
+  @@unique([empresaId, slug])
+  @@index([empresaId, situacao])
+  @@map("vaga")
+}
+
+/// Uma linha por pessoa por empresa (unificada pelo CPF e, sem ele igual,
+/// pelo e-mail). `excluidoEm`: exclusão a pedido (LGPD) — some na hora e é
+/// apagado de vez depois de 90 dias.
+model Talento {
+  id              String                @id @default(uuid())
+  empresaId       String                @map("empresa_id")
+  nome            String                @db.VarChar(100)
+  sobrenome       String?               @db.VarChar(100)
+  email           String                @db.VarChar(160)
+  cpf             String                @db.VarChar(11)
+  telefone        String                @db.VarChar(20)
+  cep             String?               @db.VarChar(8)
+  cidade          String?               @db.VarChar(100)
+  uf              String?               @db.VarChar(2)
+  bairro          String?               @db.VarChar(100)
+  cargoDesejado   String?               @map("cargo_desejado") @db.VarChar(140)
+  experiencia     ExperienciaCandidato?
+  sobre           String?               @db.VarChar(1200)
+  origem          OrigemTalento
+  consentimentoEm DateTime              @map("consentimento_em")
+  colaboradorId   String?               @map("colaborador_id")
+  excluidoEm      DateTime?             @map("excluido_em")
+  excluidoPorId   String?               @map("excluido_por_id")
+  criadoEm        DateTime              @default(now()) @map("criado_em")
+  atualizadoEm    DateTime              @updatedAt @map("atualizado_em")
+
+  empresa      Empresa              @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  candidaturas Candidatura[]
+  anotacoes    TalentoAnotacao[]
+  curriculos   CurriculoCandidato[]
+
+  @@index([empresaId, cpf])
+  @@index([empresaId, email])
+  @@map("talento")
+}
+
+model Candidatura {
+  id                     String                @id @default(uuid())
+  empresaId              String                @map("empresa_id")
+  vagaId                 String                @map("vaga_id")
+  talentoId              String                @map("talento_id")
+  etapa                  EtapaCandidatura      @default(inscritos)
+  etapaDesde             DateTime              @default(now()) @map("etapa_desde")
+  origem                 OrigemCandidatura
+  nome                   String                @db.VarChar(100)
+  sobrenome              String?               @db.VarChar(100)
+  email                  String                @db.VarChar(160)
+  telefone               String                @db.VarChar(20)
+  cpf                    String                @db.VarChar(11)
+  cep                    String?               @db.VarChar(8)
+  cidade                 String?               @db.VarChar(100)
+  uf                     String?               @db.VarChar(2)
+  bairro                 String?               @db.VarChar(100)
+  experiencia            ExperienciaCandidato?
+  mensagem               String?               @db.VarChar(1000)
+  /// Código do motivo padrão (`outro_candidato_selecionado`…) ou nulo.
+  motivoReprovacao       String?               @map("motivo_reprovacao") @db.VarChar(60)
+  motivoProprioId        String?               @map("motivo_proprio_id")
+  comentarioReprovacao   String?               @map("comentario_reprovacao") @db.VarChar(2000)
+  reprovadaEm            DateTime?             @map("reprovada_em")
+  reprovadaPorId         String?               @map("reprovada_por_id")
+  etapaAntesDaReprovacao EtapaCandidatura?     @map("etapa_antes_da_reprovacao")
+  colaboradorId          String?               @map("colaborador_id")
+  contratadaEm           DateTime?             @map("contratada_em")
+  criadoEm               DateTime              @default(now()) @map("criado_em")
+  atualizadoEm           DateTime              @updatedAt @map("atualizado_em")
+
+  empresa       Empresa                  @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  vaga          Vaga                     @relation(fields: [vagaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  talento       Talento                  @relation(fields: [talentoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  motivoProprio MotivoReprovacaoProprio? @relation(fields: [motivoProprioId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  eventos       CandidaturaEvento[]
+
+  @@unique([vagaId, talentoId])
+  @@index([empresaId, vagaId, etapa])
+  @@index([talentoId])
+  @@map("candidatura")
+}
+
+/// O histórico na vaga. `dados` leva só códigos (motivo, origem, aviso).
+model CandidaturaEvento {
+  id            String                @id @default(uuid())
+  empresaId     String                @map("empresa_id")
+  candidaturaId String                @map("candidatura_id")
+  tipo          TipoEventoCandidatura
+  etapaDe       EtapaCandidatura?     @map("etapa_de")
+  etapaPara     EtapaCandidatura?     @map("etapa_para")
+  autorId       String?               @map("autor_id")
+  autorNome     String?               @map("autor_nome") @db.VarChar(120)
+  dados         Json?
+  criadoEm      DateTime              @default(now()) @map("criado_em")
+
+  candidatura Candidatura @relation(fields: [candidaturaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([candidaturaId, criadoEm])
+  @@map("candidatura_evento")
+}
+
+/// Anotação interna do RH sobre a pessoa (o candidato nunca vê); `vagaId`
+/// diz em que vaga foi escrita.
+model TalentoAnotacao {
+  id        String   @id @default(uuid())
+  empresaId String   @map("empresa_id")
+  talentoId String   @map("talento_id")
+  vagaId    String?  @map("vaga_id")
+  texto     String   @db.VarChar(2000)
+  autorId   String   @map("autor_id")
+  autorNome String?  @map("autor_nome") @db.VarChar(120)
+  criadoEm  DateTime @default(now()) @map("criado_em")
+
+  talento Talento @relation(fields: [talentoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([talentoId, criadoEm])
+  @@map("talento_anotacao")
+}
+
+/// Cada versão do currículo (o anterior continua guardado). Só ids na chave.
+model CurriculoCandidato {
+  id            String                      @id @default(uuid())
+  empresaId     String                      @map("empresa_id")
+  talentoId     String                      @map("talento_id")
+  candidaturaId String?                     @map("candidatura_id")
+  chave         String                      @db.VarChar(200)
+  formato       FormatoDocumentoColaborador
+  tamanhoBytes  Int                         @map("tamanho_bytes")
+  hashSha256    String                      @map("hash_sha256") @db.VarChar(64)
+  nomeOriginal  String?                     @map("nome_original") @db.VarChar(255)
+  situacao      SituacaoCurriculo
+  verificadoEm  DateTime?                   @map("verificado_em")
+  /// `candidato` (link público) ou `rh`.
+  enviadoPor    String                      @map("enviado_por") @db.VarChar(10)
+  criadoEm      DateTime                    @default(now()) @map("criado_em")
+
+  talento Talento @relation(fields: [talentoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([talentoId, criadoEm])
+  @@map("curriculo_candidato")
+}
+
+/// Motivos de reprovação criados pelo RH da empresa (arquiváveis).
+model MotivoReprovacaoProprio {
+  id          String    @id @default(uuid())
+  empresaId   String    @map("empresa_id")
+  nome        String    @db.VarChar(80)
+  arquivadoEm DateTime? @map("arquivado_em")
+  usadoEm     DateTime? @map("usado_em")
+  criadoPorId String    @map("criado_por_id")
+  criadoEm    DateTime  @default(now()) @map("criado_em")
+
+  empresa      Empresa       @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  candidaturas Candidatura[]
+
+  @@index([empresaId])
+  @@map("motivo_reprovacao_proprio")
+}
+
+/// Envio público em dois passos (dados → currículo). `dados` some quando o
+/// envio termina ou vence; a linha fica 24 h para o limite por rede e por
+/// e-mail (só resumos criptográficos, nunca o endereço em claro).
+model RecrutamentoEnvioPendente {
+  id          String    @id @default(uuid())
+  empresaId   String    @map("empresa_id")
+  /// `candidatura` ou `banco`.
+  tipo        String    @db.VarChar(20)
+  vagaId      String?   @map("vaga_id")
+  dados       Json?
+  tokenHash   String    @map("token_hash") @db.VarChar(64)
+  ipHash      String    @map("ip_hash") @db.VarChar(64)
+  emailHash   String    @map("email_hash") @db.VarChar(64)
+  expiraEm    DateTime  @map("expira_em")
+  concluidoEm DateTime? @map("concluido_em")
+  criadoEm    DateTime  @default(now()) @map("criado_em")
+
+  @@index([ipHash, criadoEm])
+  @@index([emailHash, criadoEm])
+  @@index([expiraEm])
+  @@map("recrutamento_envio_pendente")
 }

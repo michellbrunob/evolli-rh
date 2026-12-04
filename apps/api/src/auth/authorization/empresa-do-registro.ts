@@ -15,6 +15,22 @@ type Busca = (
 ) => Promise<{ empresaId: string } | null>;
 
 const POR_PARAMETRO: readonly [string, Busca][] = [
+  // T229 — Recrutamento.
+  [
+    "candidaturaId",
+    (p, id) =>
+      p.candidatura.findUnique({ where: { id }, select: { empresaId: true } }),
+  ],
+  [
+    "talentoId",
+    (p, id) =>
+      p.talento.findUnique({ where: { id }, select: { empresaId: true } }),
+  ],
+  [
+    "vagaId",
+    (p, id) =>
+      p.vaga.findUnique({ where: { id }, select: { empresaId: true } }),
+  ],
   [
     "reuniaoId",
     (p, id) =>

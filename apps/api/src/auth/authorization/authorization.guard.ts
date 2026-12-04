@@ -30,6 +30,7 @@ import {
   isComentarioResource,
   isDashboardResource,
   isPortalResource,
+  isRecrutamentoResource,
   isDocumentosColaboradorResource,
 } from "./permission.types";
 import { AuditResource } from "../../audit/audit.types";
@@ -123,6 +124,10 @@ function toAuditResource(resource: AuthorizationResource): AuditResource {
   }
   // T224 — Portal do colaborador (convites e aprovação de dados).
   if (isPortalResource(resource)) {
+    return resource;
+  }
+  // T229 — Recrutamento (e o download do currículo).
+  if (isRecrutamentoResource(resource)) {
     return resource;
   }
   // T221 — documentos do colaborador (leitura sensível do master).
@@ -334,6 +339,10 @@ function idDoRecurso(params: Record<string, string>): string | null {
     params.ausenciaId ??
     params.beneficioId ??
     params.pontoId ??
+    // T229 — Recrutamento.
+    params.candidaturaId ??
+    params.talentoId ??
+    params.vagaId ??
     params.id ??
     null
   );
@@ -346,6 +355,8 @@ export function leituraSensivel(resource: AuthorizationResource): boolean {
     isDadosPessoaisResource(resource) ||
     isContratoResource(resource) ||
     isContatosResource(resource) ||
-    isAusenciaResource(resource)
+    isAusenciaResource(resource) ||
+    // T229 — dados de candidatos e currículos.
+    isRecrutamentoResource(resource)
   );
 }
