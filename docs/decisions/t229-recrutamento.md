@@ -1,4 +1,4 @@
-# T228 — Recrutamento (fatia 1)
+# T229 — Recrutamento (fatia 1)
 
 **Data:** 04/12/2026 · **Estado:** em andamento na branch `codex/t228-recrutamento` (sem PR).
 
@@ -53,7 +53,7 @@ de talentos com uma linha por pessoa — tudo com as regras de LGPD do Evolli e 
   o currículo em seguida, com um passe de envio de uso único válido por 2 horas. A candidatura só
   existe para o RH depois que o currículo chega; se o arquivo não subir, a pessoa reenvia só o
   arquivo. Dados pendentes que vencem são apagados.
-- **D-12 — Antiabuso:** até 20 envios por hora por endereço de rede e 5 por hora por e-mail (os
+- **D-12 — Antiabuso:** até 30 envios por hora por endereço de rede e 5 por hora por e-mail (os
   dois guardados só como resumo criptográfico, nunca em claro); campo-armadilha invisível que, se
   preenchido, recebe uma resposta de sucesso falsa e não grava nada; uma candidatura por pessoa
   por vaga (mesmo CPF ou e-mail), recusada com aviso claro.
@@ -197,5 +197,8 @@ de talentos com uma linha por pessoa — tudo com as regras de LGPD do Evolli e 
   perfis prontos (tarefa futura); hoje não há papel de leitura no Recrutamento.
 - **Gestor da área:** se o gestor deve ver as vagas da própria área.
 - **Cópia de segurança de 90 dias** depois da exclusão a pedido: confirmar o prazo com o DPO.
-- **Limites antiabuso** (20 por hora por rede e 5 por hora por e-mail): ajustar se a operação real
+- **Limites antiabuso** (30 por hora por rede e 5 por hora por e-mail): ajustar se a operação real
   pedir.
+- **Endereço de rede atrás de proxy:** a API não declara proxy confiável; atrás de um proxy reverso,
+  todos os envios podem parecer vir do mesmo endereço e o limite por rede vale para todos juntos (por
+  isso 30 por hora, folgado). Configurar o proxy confiável na publicação é pendência de operação.

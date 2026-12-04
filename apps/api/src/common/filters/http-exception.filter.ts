@@ -28,6 +28,11 @@ import {
   RecusaDoPortalException,
   type CodigoDoPortal,
 } from "../../portal/recusa-do-portal";
+import {
+  RecusaDoRecrutamentoException,
+  type CodigoDoRecrutamento,
+} from "../../recrutamento/recusa-do-recrutamento";
+import type { ErroDoCampo as ErroDoCampoDoRecrutamento } from "../../recrutamento/regras-recrutamento";
 import type {
   BloqueioDoPedido,
   RecusaDeCampo,
@@ -47,7 +52,10 @@ interface ErrorBody {
     | CodigoDeIndisponibilidade
     | ConflitoDeDocumentoException["codigo"]
     | CodigoDeConflitoDoPdi
-    | CodigoDoPortal;
+    | CodigoDoPortal
+    | CodigoDoRecrutamento;
+  /** T229 — Recrutamento: campos recusados (nome e motivo, sem valor). */
+  camposRecusados?: readonly ErroDoCampoDoRecrutamento[];
   /** T224 — Portal: tentativas de CPF restantes no convite. */
   restantes?: number;
   /** T224 — Portal: campos recusados no "Editar meus dados" (sem valor). */
@@ -170,6 +178,20 @@ export class AllExceptionsFilter implements ExceptionFilter {
               : {}),
             ...(exception.detalhes.bloqueios
               ? { bloqueios: exception.detalhes.bloqueios }
+              : {}),
+          }
+        : {}),
+      // T229 — Recrutamento: código fixo e os campos recusados (nome e
+      // motivo de listas fechadas). Nunca valor enviado.
+      ...(exception instanceof RecusaDoRecrutamentoException
+        ? {
+            codigo: exception.codigo,
+            ...(exception.campos.length > 0
+              ? {
+                  camposRecusados: exception.campos.map(
+                    ({ campo, motivo }) => ({ campo, motivo }),
+                  ),
+                }
               : {}),
           }
         : {}),
