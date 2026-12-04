@@ -3562,8 +3562,16 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t227-versao-novidades.md](../docs/decisions/t227-versao-novidades.md).
 
-## E2E de auditoria sem falso positivo — T228 (em andamento; sem PR)
+## E2E de auditoria sem falso positivo — T228 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                                     |
-| ------ | ---------------- | ------------------------------------------------------------------------------------------ |
-| T228   | **Em andamento** | Provas e2e de "valor não vazou" sem oscilar por UUID ou instante ISO (CI run 47359387174). |
+| Tarefa | Estado                                    | Escopo                                                                                     |
+| ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------ |
+| T228   | **Integrada** (PR #219, squash `1b402cf`) | Provas e2e de "valor não vazou" sem oscilar por UUID ou instante ISO (CI run 47359387174). |
+
+## Recrutamento — T229 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                  |
+| ------ | ---------------- | --------------------------------------------------------------------------------------- |
+| T229   | **Em andamento** | Vagas, funil de candidatos, páginas públicas, e-mails ao candidato e banco de talentos. |
+
+**Decisão:** [t229-recrutamento.md](../docs/decisions/t229-recrutamento.md).

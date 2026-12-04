@@ -36,3 +36,6 @@ Thumbs.db
 
 # Skill de apoio visual instalada localmente (T142): consultiva, fora do versionamento.
 .claude/skills/
+
+# Material de apoio local (mapas e rascunhos de levantamento): fora do versionamento.
+.tmp/
