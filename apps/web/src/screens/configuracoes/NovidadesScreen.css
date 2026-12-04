@@ -1,0 +1,57 @@
+/* T227 — Configurações › Novidades. Só tokens; cada versão separada da
+   anterior por um filete, como as seções de Meu perfil. */
+
+.novidades__lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.novidades__versao {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: var(--space-lg) 0;
+  border-top: 1px solid var(--divider-soft);
+}
+
+.novidades__cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+}
+
+.novidades__titulo {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+  color: var(--color-ink);
+}
+
+.novidades__data {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+}
+
+.novidades__resumo {
+  margin: 0;
+  color: var(--color-ink);
+}
+
+.novidades__subtitulo {
+  margin: var(--space-xs) 0 0;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+  color: var(--color-ink-muted);
+}
+
+.novidades__impactos {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding-left: 1.25rem;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}

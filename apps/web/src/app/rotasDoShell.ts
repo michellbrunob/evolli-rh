@@ -74,6 +74,8 @@ const ROTA_POR_DESTINO: Readonly<Record<string, string>> = {
   configuracoes: "#/configuracoes/meu-perfil",
   // T210 — Configurações › Aparência (o tema da própria conta).
   "configuracoes-aparencia": "#/configuracoes/aparencia",
+  // T227 — Configurações › Novidades (o histórico de versões).
+  "configuracoes-novidades": "#/configuracoes/novidades",
   // T209 — Configurações › Empresas e a Nova empresa.
   "configuracoes-empresas": "#/configuracoes/empresas",
   "nova-empresa": "#/configuracoes/empresas/nova",

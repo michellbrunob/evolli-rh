@@ -109,6 +109,13 @@ describe("estrutura dos grupos", () => {
         "configuracoes",
       ],
       [
+        "configuracoes-novidades",
+        "Novidades",
+        "funcional",
+        undefined,
+        "configuracoes",
+      ],
+      [
         "configuracoes-empresas",
         "Empresas",
         "funcional",
@@ -171,6 +178,8 @@ describe("o estado declarado bate com o código", () => {
     configuracoes: "src/screens/configuracoes/MeuPerfilScreen.tsx",
     // T210 — Configurações › Aparência.
     "configuracoes-aparencia": "src/screens/configuracoes/AparenciaScreen.tsx",
+    // T227 — Configurações › Novidades (conteúdo versionado no bundle).
+    "configuracoes-novidades": "src/screens/configuracoes/NovidadesScreen.tsx",
     // T209 — Configurações › Empresas e Nova empresa.
     "configuracoes-empresas": "src/screens/configuracoes/EmpresasScreen.tsx",
     "nova-empresa": "src/screens/configuracoes/NovaEmpresaScreen.tsx",
@@ -220,6 +229,14 @@ describe("o estado declarado bate com o código", () => {
     "sistema-contas-internas": "src/screens/sistema/AdministracaoDoSistema.tsx",
   };
 
+  /**
+   * T227 — funcionais sem servidor: Novidades mostra o histórico de versões,
+   * conteúdo real publicado no próprio bundle (não é maquete nem fixture).
+   */
+  const FUNCIONAIS_SEM_API: ReadonlySet<string> = new Set([
+    "configuracoes-novidades",
+  ]);
+
   it("cobre todos os destinos do mapa", () => {
     expect(Object.keys(TELA_PADRAO).sort()).toEqual(
       DESTINOS.map((d) => d.id).sort(),
@@ -228,6 +245,11 @@ describe("o estado declarado bate com o código", () => {
 
   for (const destino of DESTINOS) {
     it(`${destino.id}: declarado ${destino.estado} e a tela confirma`, () => {
+      if (FUNCIONAIS_SEM_API.has(destino.id)) {
+        expect(destino.estado).toBe("funcional");
+        expect(usaApi(TELA_PADRAO[destino.id]!)).toBe(false);
+        return;
+      }
       expect(usaApi(TELA_PADRAO[destino.id]!)).toBe(
         destino.estado === "funcional",
       );

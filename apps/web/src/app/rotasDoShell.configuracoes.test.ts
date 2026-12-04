@@ -47,4 +47,17 @@ describe("T208 — rota de Configurações", () => {
       "configuracoes-aparencia",
     );
   });
+
+  it("T227 — Novidades tem rota própria; trocar de empresa nela fica nela", () => {
+    expect(rotaDoDestino("configuracoes-novidades")).toBe(
+      "#/configuracoes/novidades",
+    );
+    expect(destinoDaRota("#/configuracoes/novidades")).toBe(
+      "configuracoes-novidades",
+    );
+    expect(destinoDaRota("#/configuracoes/novidades/1.0.0")).toBeNull();
+    expect(destinoAposTrocaDeEmpresa("configuracoes-novidades")).toBe(
+      "configuracoes-novidades",
+    );
+  });
 });

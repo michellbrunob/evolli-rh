@@ -597,6 +597,16 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
         agrupadoEm: "configuracoes",
       },
       {
+        // T227 — Configurações › Novidades: o histórico de versões, para
+        // todo papel (como Aparência). Abre pela navegação interna e pelo
+        // "Ver novidades" do aviso de versão nova.
+        id: "configuracoes-novidades",
+        label: "Novidades",
+        subRotulo: "Histórico de versões",
+        estado: "funcional",
+        agrupadoEm: "configuracoes",
+      },
+      {
         // T209 — Configurações › Empresas: abre pela navegação interna de
         // Configurações e pelo "Gerenciar empresas" do seletor.
         id: "configuracoes-empresas",
@@ -815,6 +825,7 @@ export function destinoPosLoginPara(papel: string | null): string | null {
  * | `contas-acesso`           | `other_account` read    | `rh`, `dp`, `master_tecnico`     |
  * | `configuracoes` (T208)    | `own_account` read      | todos os papéis                  |
  * | `configuracoes-aparencia` | `own_account` manage    | todos os papéis (T210)           |
+ * | `configuracoes-novidades` | nenhum (conteúdo do bundle) | todos os papéis (T227)       |
  * | `seguranca` (T215)        | sessões da própria conta| todos os papéis                  |
  *
  * Os dois casos que surpreendem, e por isso valem dito:
@@ -873,6 +884,7 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "contas-acesso",
     "configuracoes",
     "configuracoes-aparencia",
+    "configuracoes-novidades",
     "seguranca",
     "configuracoes-empresas",
     "nova-empresa",
@@ -899,6 +911,7 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "contas-acesso",
     "configuracoes",
     "configuracoes-aparencia",
+    "configuracoes-novidades",
     "seguranca",
     "configuracoes-empresas",
   ],
@@ -928,6 +941,7 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "contas-acesso",
     "configuracoes",
     "configuracoes-aparencia",
+    "configuracoes-novidades",
     "seguranca",
     "configuracoes-empresas",
     "nova-empresa",
@@ -945,13 +959,39 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "desenvolvimento",
     "configuracoes",
     "configuracoes-aparencia",
+    "configuracoes-novidades",
     "seguranca",
   ],
-  financeiro: ["configuracoes", "configuracoes-aparencia", "seguranca"],
-  colaborador: ["configuracoes", "configuracoes-aparencia", "seguranca"],
-  auditor: ["configuracoes", "configuracoes-aparencia", "seguranca"],
-  dpo: ["configuracoes", "configuracoes-aparencia", "seguranca"],
-  admin_tecnico: ["configuracoes", "configuracoes-aparencia", "seguranca"],
+  financeiro: [
+    "configuracoes",
+    "configuracoes-aparencia",
+    "configuracoes-novidades",
+    "seguranca",
+  ],
+  colaborador: [
+    "configuracoes",
+    "configuracoes-aparencia",
+    "configuracoes-novidades",
+    "seguranca",
+  ],
+  auditor: [
+    "configuracoes",
+    "configuracoes-aparencia",
+    "configuracoes-novidades",
+    "seguranca",
+  ],
+  dpo: [
+    "configuracoes",
+    "configuracoes-aparencia",
+    "configuracoes-novidades",
+    "seguranca",
+  ],
+  admin_tecnico: [
+    "configuracoes",
+    "configuracoes-aparencia",
+    "configuracoes-novidades",
+    "seguranca",
+  ],
 };
 
 /**

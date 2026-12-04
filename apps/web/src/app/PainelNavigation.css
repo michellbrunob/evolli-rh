@@ -655,3 +655,11 @@
   overflow: hidden;
   color: transparent;
 }
+
+/* T227 — a versão em uso, discreta no pé da faixa. */
+.painel-nav__versao {
+  margin: var(--space-xs) 0 0;
+  padding: 0 var(--space-sm);
+  font-size: 0.75rem;
+  color: var(--menu-texto-suave);
+}

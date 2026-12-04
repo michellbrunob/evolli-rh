@@ -240,17 +240,20 @@ describe("T208 — o que Meu perfil mostra", () => {
     ).toBeNull();
   });
 
-  it("navegação interna com Meu perfil e Aparência (T210), no grupo Sua conta — nenhum item sem tela", () => {
+  it("navegação interna com Meu perfil e Aparência (T210), no grupo Sua conta, e Novidades (T227) — nenhum item sem tela", () => {
     render(<MeuPerfilScreen conta={CONTA} />);
     const interna = screen.getByRole("navigation", { name: "Configurações" });
     const links = within(interna).getAllByRole("link");
     expect(links.map((l) => l.textContent)).toEqual([
       "Meu perfil",
       "Aparência",
+      "Novidades",
     ]);
     expect(links[0]).toHaveAttribute("aria-current", "page");
     expect(links[1]).not.toHaveAttribute("aria-current");
-    expect(within(interna).getByRole("list")).toHaveAccessibleName("Sua conta");
+    const [suaConta, evolli] = within(interna).getAllByRole("list");
+    expect(suaConta).toHaveAccessibleName("Sua conta");
+    expect(evolli).toHaveAccessibleName("Evolli");
     expect(interna).not.toHaveTextContent(
       /Segurança|Empresas|Equipe|Permiss|Sessões/,
     );

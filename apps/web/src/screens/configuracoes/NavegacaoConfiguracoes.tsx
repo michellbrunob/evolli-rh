@@ -3,16 +3,23 @@
  * desde a T210, Aparência) e,
  * para quem alcança empresas, "Empresa" (Empresas). Só itens com tela; links
  * pela rota, como o resto do shell. T215 — as permissões de acesso saíram
- * daqui para o módulo Segurança.
+ * daqui para o módulo Segurança. T227 — "Evolli" (Novidades), para todos.
  */
 import type { ReactNode } from "react";
-import { IconeAparencia, IconeEmpresa, IconePerfil } from "../../ui/icones";
+import {
+  IconeAparencia,
+  IconeEmpresa,
+  IconePerfil,
+  IconeRoadmap,
+} from "../../ui/icones";
 import "./NavegacaoConfiguracoes.css";
 
-export type ItemDeConfiguracoes = "meu-perfil" | "aparencia" | "empresas";
+export type ItemDeConfiguracoes =
+  "meu-perfil" | "aparencia" | "empresas" | "novidades";
 
 const GRUPO_SUA_CONTA_ID = "configuracoes-grupo-sua-conta";
 const GRUPO_EMPRESA_ID = "configuracoes-grupo-empresa";
+const GRUPO_EVOLLI_ID = "configuracoes-grupo-evolli";
 
 function Item({
   href,
@@ -93,6 +100,21 @@ export function NavegacaoConfiguracoes({
           </ul>
         </>
       ) : null}
+      <p
+        className="configuracoes__grupo configuracoes__grupo--seguinte"
+        id={GRUPO_EVOLLI_ID}
+      >
+        Evolli
+      </p>
+      <ul className="configuracoes__itens" aria-labelledby={GRUPO_EVOLLI_ID}>
+        <Item
+          href="#/configuracoes/novidades"
+          atual={atual === "novidades"}
+          icone={<IconeRoadmap />}
+        >
+          Novidades
+        </Item>
+      </ul>
     </nav>
   );
 }

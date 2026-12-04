@@ -39,6 +39,12 @@ Cada etapa exige especificação aprovada, testes automatizados, revisão de seg
 > cada uma é decisão de Produto/RH. "Reserva Fiscal" é o **nome da empresa**, não
 > uma etapa/módulo (ver [glossário](decisions/glossario-reserva-fiscal.md)).
 
+> **Preparação de produção (T227, em andamento).** A experiência de versão, aviso de
+> atualização disponível e histórico de novidades está definida em
+> [planejamento de versões e novidades](decisions/planejamento-operacao-versoes-e-novidades.md)
+> e é entregue pela T227 ([decisão](decisions/t227-versao-novidades.md)), antes da operação
+> real diária, sem substituir os gates de segurança e homologação.
+
 > **Nota de convergência Spec Kit (T140, 29/09/2026).** O estado integrado chega à T139;
 > `PD-SOL-01..05` estão aprovadas e a ADR 0013 define o Cloudflare R2 como provedor privado futuro,
 > sem habilitar upload. T137 não foi iniciada e foi substituída pela T139, cuja fundação backend da

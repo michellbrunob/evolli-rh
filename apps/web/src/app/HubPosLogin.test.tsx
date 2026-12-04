@@ -605,9 +605,12 @@ describe("T162 — acessibilidade e estrutura", () => {
     // Políticas de férias e Benefícios: 20. T216 — e Pesquisas: 21.
     // T218 — e Desenvolvimento: 22. T224 — e o Portal do colaborador: 23.
     await waitFor(() => expect(cartoesVisiveis().length).toBe(23));
-    // T210 — Aparência fica fora do Hub (preferência de conta).
+    // T210 — Aparência fica fora do Hub (preferência de conta); T227 —
+    // Novidades também.
     for (const destino of capacidadeFuncionalDe("rh").filter(
-      (d) => d.id !== "configuracoes-aparencia",
+      (d) =>
+        d.id !== "configuracoes-aparencia" &&
+        d.id !== "configuracoes-novidades",
     )) {
       // T182 — "Jornada" também casa com "Jornadas de trabalho".
       expect(

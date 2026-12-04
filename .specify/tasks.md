@@ -3717,8 +3717,7 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** rascunho, agendamento, escolha de público, confirmação de leitura e IA.
 
 123.  **T226 - E-mails do sistema (paridade com a referência)**
-      - **Estado:** em andamento na branch `codex/t226-emails`, a partir do squash da T225 em `main`
-        (`d6a7d22`, PR #216). Sem PR.
+      - **Estado:** **integrada** em `main` pela PR #217 (squash `2cea5b7`, 04/12/2026).
       - **Objetivo:** completar os e-mails do sistema pela fila da T221, na ordem do mapa: acesso
         (convite do Portal, senha em 30 min de uso único, convite de usuário do painel), aprovações
         (conta bancária do Portal, comunicado de férias com escolha, aviso ao gestor), engajamento
@@ -3726,6 +3725,16 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         [documento de decisão](../docs/decisions/t226-emails-sistema.md).
       - **Fora de escopo:** código de 2 etapas por e-mail, admissão digital, holerite, resumo diário de
         prazos, lembrete da política de férias e marketing.
+
+124.  **T227 - Versão e novidades**
+      - **Estado:** em andamento na branch `codex/t227-versao-novidades`, a partir do squash da T226
+        em `main` (`2cea5b7`, PR #217). Sem PR.
+      - **Objetivo:** versão v1.0.0 discreta no menu lateral e no acesso, "Sobre o Evolli" no menu da
+        conta, Configurações › Novidades com o histórico versionado no repositório e aviso de versão
+        nova (Atualizar agora, Depois, Ver novidades) que respeita a guarda de saída, conforme o
+        [documento de decisão](../docs/decisions/t227-versao-novidades.md) e o
+        [planejamento](../docs/decisions/planejamento-operacao-versoes-e-novidades.md).
+      - **Fora de escopo:** SSE, webhook de publicação, editor de novidades, service worker e IA.
 
 ## Regra obrigatória para as próximas tarefas
 

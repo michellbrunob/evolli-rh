@@ -226,7 +226,10 @@ describe("T208 — menu, histórico e foco", () => {
     // "Aparência", em Sua conta.
     // T211 — "Equipe e permissões" entrou no grupo Empresa; T215 — saiu
     // para o módulo Segurança (Permissões de acesso).
-    expect(links).toHaveLength(3);
+    // T227 — e "Novidades", no grupo Evolli, por último.
+    expect(links).toHaveLength(4);
+    expect(links[3]).toHaveAccessibleName("Novidades");
+    expect(links[3]).toHaveAttribute("href", "#/configuracoes/novidades");
     expect(links[1]).toHaveAccessibleName("Aparência");
     expect(links[1]).toHaveAttribute("href", "#/configuracoes/aparencia");
     expect(links[2]).toHaveAccessibleName("Empresas");

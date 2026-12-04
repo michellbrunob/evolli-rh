@@ -1,0 +1,45 @@
+/* T227 — Sobre o Evolli. Só tokens: rótulo à esquerda e valor à direita,
+   empilhando em telas estreitas. */
+
+.sobre-evolli__dados {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.sobre-evolli__linha {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-xxs);
+  padding: var(--space-xs) 0;
+  border-bottom: 1px solid var(--divider-soft);
+}
+
+@media (min-width: 480px) {
+  .sobre-evolli__linha {
+    grid-template-columns: minmax(0, 12rem) minmax(0, 1fr);
+    gap: var(--space-md);
+  }
+}
+
+.sobre-evolli__linha dt {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.sobre-evolli__linha dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.sobre-evolli__codigo {
+  font: inherit;
+}
+
+.sobre-evolli__nota {
+  margin: var(--space-md) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}

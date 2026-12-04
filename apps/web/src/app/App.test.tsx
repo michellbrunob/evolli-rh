@@ -802,7 +802,14 @@ describe("App — cabeçalho enxuto (T159 — evolução visual)", () => {
       within(await screen.findByRole("menu"))
         .getAllByRole("menuitem")
         .map((i) => i.textContent),
-    ).toEqual(["Meu perfil", "Segurança", "Sessões ativas", "Sair"]);
+    ).toEqual([
+      "Meu perfil",
+      "Segurança",
+      "Sessões ativas",
+      // T227 — a versão em uso, para o suporte.
+      "Sobre o Evolli",
+      "Sair",
+    ]);
   });
 
   it("não inventa marketplace, busca global, notificação, favorito nem suporte", () => {

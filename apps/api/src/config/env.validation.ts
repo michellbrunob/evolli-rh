@@ -7,6 +7,11 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3000),
   DATABASE_URL: z.string().min(1, "DATABASE_URL é obrigatório"),
   APP_VERSION: z.string().min(1).default("0.0.0"),
+  // T227 — identificador e data da release publicada (definidos pelo deploy).
+  // Opcionais e sem forma aqui: `releaseAtual` recusa o que estiver fora da
+  // forma (vira null), sem derrubar a API por um metadado de exibição.
+  EVOLLI_RELEASE_ID: z.string().optional(),
+  EVOLLI_RELEASE_DATE: z.string().optional(),
   LOG_LEVEL: z
     .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
     .default("info"),

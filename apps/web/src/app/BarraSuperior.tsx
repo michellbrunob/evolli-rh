@@ -7,7 +7,8 @@
  * - **Direita:** só a conta — avatar (a foto da própria conta, pela rota
  *   autenticada da T208, ou as iniciais do nome; sem nome, um avatar neutro),
  *   o nome de exibição e um menu (Radix) com Meu perfil, Segurança (quando o
- *   servidor informa MFA), Sessões ativas e Sair. Nunca e-mail, papel
+ *   servidor informa MFA), Sessões ativas, Sobre o Evolli (T227) e Sair.
+ *   Nunca e-mail, papel
  *   técnico, empresa ou identificador. Não há ajuda nem notificações no
  *   produto, então não há controles para eles.
  *
@@ -27,6 +28,7 @@ import {
 import { MarcaEvolli } from "./marca/MarcaEvolli";
 import type { ItemDaTrilha } from "./trilhaDoShell";
 import { useComplementoDaTrilha } from "./trilhaComplementar";
+import { SobreOEvolli } from "../versao/SobreOEvolli";
 import "./BarraSuperior.css";
 
 /** O nome mostrado quando a conta não tem nome de exibição. */
@@ -119,6 +121,8 @@ export function BarraSuperior({
       ]
     : trilhaDaRota;
   const nome = conta?.nomeExibicao ?? NOME_SEM_EXIBICAO;
+  // T227 — "Sobre o Evolli": a versão em uso, para o suporte.
+  const [sobreAberto, setSobreAberto] = useState(false);
   return (
     <header className="barra-superior app-shell__topbar" {...inerte}>
       <div className="barra-superior__grupo barra-superior__grupo--inicio">
@@ -214,9 +218,16 @@ export function BarraSuperior({
               <DropdownMenuItem onSelect={onSessoesAtivas}>
                 Sessões ativas
               </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setSobreAberto(true)}>
+                Sobre o Evolli
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={onSair}>Sair</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <SobreOEvolli
+            aberto={sobreAberto}
+            onFechar={() => setSobreAberto(false)}
+          />
         </div>
       ) : null}
     </header>
