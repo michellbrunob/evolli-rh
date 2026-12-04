@@ -169,17 +169,25 @@ export class PortalPedidosService {
       select: { contrato: { select: { gestorDiretoColaboradorId: true } } },
     });
     const gestorId = vinculo?.contrato?.gestorDiretoColaboradorId ?? null;
+    // T226 — D2: a conta bancária grava na hora (sem aprovação do RH).
+    const gravaNaHora = tipo === "conta_bancaria";
     const criadoApi = await this.prisma.$transaction(async (tx) => {
+      const agora = new Date();
       const criado = await tx.portalPedido.create({
         data: {
           empresaId: alvo.empresaId,
           colaboradorId: alvo.colaboradorId,
           tipo,
-          situacao: situacaoInicialDoPedido(tipo, gestorId, alvo.colaboradorId),
+          situacao: gravaNaHora
+            ? "aprovada"
+            : situacaoInicialDoPedido(tipo, gestorId, alvo.colaboradorId),
           conteudo: conferido.valor as Prisma.InputJsonValue,
           documentoId: documentoId ?? null,
           gestorId: tipo === "troca_escala" ? gestorId : null,
           pedidoPorId: ctx.actor.id,
+          ...(gravaNaHora
+            ? { decididoPorId: ctx.actor.id, decididoEm: agora }
+            : {}),
         },
         select: SELECAO,
       });
@@ -191,10 +199,42 @@ export class PortalPedidosService {
         criado.id,
         alvo.empresaId,
       );
+      if (!gravaNaHora) return paraApi(criado);
+      const registroId = await this.gravar(
+        tx,
+        {
+          tipo,
+          empresaId: alvo.empresaId,
+          colaboradorId: alvo.colaboradorId,
+          conteudo: conferido.valor as Prisma.JsonValue,
+          documentoId: null,
+        },
+        ctx,
+      );
+      await tx.portalPedido.update({
+        where: { id: criado.id },
+        data: { registroId },
+      });
+      await this.auditar(
+        tx,
+        ctx,
+        "portal_conta_bancaria_gravada",
+        "portal_pedido",
+        criado.id,
+        alvo.empresaId,
+      );
       return paraApi(criado);
     });
-    // Depois do commit: o aviso ao RH (falha não derruba o pedido).
-    await this.avisos.avisarRh(alvo.empresaId, tipo, criadoApi.id);
+    // Depois do commit: os avisos (falha não derruba o pedido).
+    if (gravaNaHora) {
+      await this.avisos.avisarContaBancaria(
+        alvo.empresaId,
+        alvo.colaboradorId,
+        criadoApi.id,
+      );
+    } else {
+      await this.avisos.avisarRh(alvo.empresaId, tipo, criadoApi.id);
+    }
     return criadoApi;
   }
 

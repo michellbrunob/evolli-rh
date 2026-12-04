@@ -38,7 +38,7 @@ export function assuntoDoConvite(
   primeiroNome: string,
   empresa: string,
 ): string {
-  return `${primeiroNome}, a ${empresa} convidou você para o Portal do Colaborador`;
+  return `${primeiroNome}, a ${empresa} liberou seu acesso ao Portal do Colaborador`;
 }
 
 /** Iniciais da empresa para o avatar da assinatura (só letras; sem letra, "RH"). */
@@ -78,7 +78,55 @@ function anel(conteudo: string, espaco: number, opacidade: number): string {
   return `<div data-evolli="anel" style="display:inline-block;padding:${espaco}px;border-radius:999px;border:1px solid rgba(255,255,255,${opacidade})">${conteudo}</div>`;
 }
 
+/** T226 — D5: o que é o Evolli, no rodapé (texto próprio). */
+const SOBRE_O_EVOLLI =
+  "Evolli: RH e departamento pessoal da sua empresa num lugar só.";
+const LGPD =
+  "Seus dados são tratados pela sua empresa conforme a LGPD (Lei 13.709/2018).";
+
+/**
+ * T226 — D5: o rodapé do convite — o bloco do Evolli (o sistema, o botão
+ * para acessar e a LGPD), em nome de quem o e-mail sai, o motivo do
+ * recebimento e o ano. Sem redes sociais, telefone ou selos de terceiros.
+ */
+function rodapeDoEvolli(empresaBruta: string, ano: number): string {
+  const empresa = escaparHtml(empresaBruta);
+  const acessar = `${MARCADOR_DA_URL}/#/`;
+  return (
+    `<tr><td data-evolli="rodape" style="padding:20px 24px;border-top:1px solid ${BORDA};background:${FUNDO};font-size:12px;line-height:1.5;color:${TEXTO_FRACO}">` +
+    `<p style="margin:0 0 4px;font-size:14px;font-weight:bold;color:${TEXTO}">Evolli</p>` +
+    `<p style="margin:0 0 12px">${escaparHtml(SOBRE_O_EVOLLI)}</p>` +
+    `<p style="margin:0 0 12px"><a href="${acessar}" style="color:${AZUL};font-weight:bold;text-decoration:none">Acessar o Evolli &rarr;</a></p>` +
+    `<p style="margin:0 0 12px">${escaparHtml(LGPD)}</p>` +
+    `<p style="margin:0 0 4px">Enviado pelo Evolli em nome da ${empresa}. Você recebeu este e-mail porque a ${empresa} cadastrou você no Evolli. Este é um e-mail automático: não é preciso responder.</p>` +
+    `<p style="margin:0">&copy; ${ano} Evolli</p>` +
+    `<span data-evolli="fim-rodape"></span></td></tr>`
+  );
+}
+
+function rodapeEmTexto(empresa: string, ano: number): string[] {
+  return [
+    "--",
+    "Evolli",
+    SOBRE_O_EVOLLI,
+    `Acessar o Evolli: ${MARCADOR_DA_URL}/#/`,
+    LGPD,
+    `Enviado pelo Evolli em nome da ${empresa}. Você recebeu este e-mail porque a ${empresa} cadastrou você no Evolli. Este é um e-mail automático: não é preciso responder.`,
+    `© ${ano} Evolli`,
+  ];
+}
+
+/** O ano de hoje em São Paulo. */
+function anoAtual(): number {
+  return Number(
+    new Date()
+      .toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })
+      .slice(0, 4),
+  );
+}
+
 export function montarEmailDoConvite(d: DadosDoConvite): EmailMontado {
+  const ano = anoAtual();
   const link = `${MARCADOR_DA_URL}/${caminhoDaAtivacao(d.token)}`;
   const nome = escaparHtml(d.primeiroNome);
   const empresa = escaparHtml(d.empresa);
@@ -145,7 +193,7 @@ export function montarEmailDoConvite(d: DadosDoConvite): EmailMontado {
     `<td width="44" valign="middle"><span style="display:inline-block;width:36px;height:36px;line-height:36px;border-radius:999px;text-align:center;background:${AZUL_CLARO};color:${AZUL_ESCURO};font-weight:bold;font-size:13px">${escaparHtml(iniciaisDaEmpresa(d.empresa))}</span></td>`,
     `<td valign="middle"><p style="margin:0;font-size:14px;font-weight:bold;color:${TEXTO}">RH da ${empresa}</p><p style="margin:2px 0 0;font-size:12px;color:${TEXTO_FRACO}">Enviado pelo Evolli</p></td>`,
     `</tr></table><span data-evolli="fim-assinatura"></span></td></tr>`,
-    `<tr><td style="padding:16px 24px;border-top:1px solid ${BORDA};font-size:12px;line-height:1.5;color:${TEXTO_FRACO}">Enviado pelo Evolli em nome da ${empresa}. Você recebeu este e-mail porque a ${empresa} cadastrou você no Evolli. Este é um e-mail automático: não é preciso responder.</td></tr>`,
+    rodapeDoEvolli(d.empresa, ano),
     "</table></body></html>",
   ].join("");
   const texto = [
@@ -168,8 +216,7 @@ export function montarEmailDoConvite(d: DadosDoConvite): EmailMontado {
     "",
     `RH da ${d.empresa}`,
     "Enviado pelo Evolli",
-    "--",
-    `Enviado pelo Evolli em nome da ${d.empresa}. Este é um e-mail automático: não é preciso responder.`,
+    ...rodapeEmTexto(d.empresa, ano),
   ].join("\n");
   return { html, texto };
 }

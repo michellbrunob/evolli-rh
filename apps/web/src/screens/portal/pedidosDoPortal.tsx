@@ -513,10 +513,14 @@ function Entrada({
   );
 }
 
-function Enviado() {
+function Enviado({
+  texto = "Enviado ao RH para aprovação. Você acompanha o pedido aqui.",
+}: {
+  readonly texto?: string;
+}) {
   return (
     <p className="meus-dados__enviado" role="status">
-      Enviado ao RH para aprovação. Você acompanha o pedido aqui.
+      {texto}
     </p>
   );
 }
@@ -556,11 +560,13 @@ export function AbaDadosBancarios({
       <TopoDaAba
         id="meus-dados-bancarios"
         titulo="Seus dados bancários"
-        texto="A conta principal é a usada para o seu pagamento. Uma conta nova vale depois que o RH aprovar. Para remover uma conta, fale com o RH."
+        texto="A conta principal é a usada para o seu pagamento. Uma conta nova passa a valer assim que você salva, e um aviso por e-mail vai para você e para o RH. Para remover uma conta, fale com o RH."
         {...(contas.length > 0 ? { acao } : {})}
       />
       <Cartao>
-        {enviado ? <Enviado /> : null}
+        {enviado ? (
+          <Enviado texto="Conta salva. Ela já vale no seu cadastro." />
+        ) : null}
         <PedidosDoTipo
           tipo="conta_bancaria"
           pedidos={pedidos}
@@ -684,7 +690,7 @@ function GavetaDeConta({
     <Sheet
       aberto={aberta}
       titulo="Adicionar conta"
-      subtitulo="A conta vale depois que o RH aprovar."
+      subtitulo="A conta passa a valer assim que você salvar."
       icone={
         <span className="meus-dados__gaveta-icone">
           <IconeBanco tamanho={20} />
@@ -696,7 +702,7 @@ function GavetaDeConta({
       rodape={
         <RodapeDaGaveta onCancelar={onFechar}>
           <Button type="submit" form={`${id}-form`} disabled={enviando}>
-            {enviando ? "Enviando…" : "Adicionar conta"}
+            {enviando ? "Salvando…" : "Adicionar conta"}
           </Button>
         </RodapeDaGaveta>
       }

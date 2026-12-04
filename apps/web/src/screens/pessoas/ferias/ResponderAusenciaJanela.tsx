@@ -28,6 +28,7 @@ import {
   type ServicoDeAusencias,
   ROTULO_NA_LISTA,
 } from "./tiposAusencia";
+import { PerguntaDoComunicado } from "./PerguntaDoComunicado";
 import "./FeriasEAusencias.css";
 
 type Resposta = "aprovar" | "sugerir" | "recusar";
@@ -176,16 +177,33 @@ export function ResponderAusenciaJanela({
       (resposta === "recusar" && motivo.trim() !== "") ||
       (resposta === "sugerir" && datasValidas && !igualAoPedido));
 
-  async function enviar() {
+  // T226 — D3: decidir férias pergunta antes se o comunicado vai por e-mail.
+  const [perguntando, setPerguntando] = useState(false);
+  const perguntaDoComunicado =
+    a?.tipo === "ferias" && (resposta === "aprovar" || resposta === "recusar");
+
+  function aoEnviar() {
+    if (!a || !podeEnviar) return;
+    if (perguntaDoComunicado) setPerguntando(true);
+    else void enviar();
+  }
+
+  async function enviar(comunicarPorEmail?: boolean) {
+    setPerguntando(false);
     if (!a || !podeEnviar) return;
     setEnviando(true);
     setFalha(null);
     try {
       if (resposta === "aprovar") {
-        await servico.aprovar(a.id, mensagem.trim() || undefined);
+        const texto = mensagem.trim() || undefined;
+        await (comunicarPorEmail === undefined
+          ? servico.aprovar(a.id, texto)
+          : servico.aprovar(a.id, texto, comunicarPorEmail));
         onRespondida("Ausência aprovada.");
       } else if (resposta === "recusar") {
-        await servico.recusar(a.id, motivo.trim());
+        await (comunicarPorEmail === undefined
+          ? servico.recusar(a.id, motivo.trim())
+          : servico.recusar(a.id, motivo.trim(), comunicarPorEmail));
         onRespondida("Ausência recusada.");
       } else if (servico.sugerir) {
         await servico.sugerir(a.id, {
@@ -246,187 +264,199 @@ export function ResponderAusenciaJanela({
   const desloc = a && simulacao ? deslocamento(a.inicio, inicio) : null;
 
   return (
-    <Sheet
-      aberto={a !== null}
-      titulo="Responder solicitação"
-      subtitulo={
-        a
-          ? `Registrada pelo RH em ${formatarDiaCivil(a.registradoEm.slice(0, 10))}`
-          : ""
-      }
-      icone={<IconeRegistrarAusencia tamanho={20} />}
-      onFechar={onFechar}
-      bloqueado={enviando}
-      alterado={mensagem !== "" || motivo !== ""}
-      className="ausencias-gaveta responder"
-      rodape={
-        <FormActions>
-          <Button type="button" variant="secondary" onClick={onFechar}>
-            Cancelar
-          </Button>
-          <Button
-            type="button"
-            disabled={!podeEnviar}
-            onClick={() => void enviar()}
-          >
-            {enviando ? "Enviando…" : rotuloDoBotao}
-          </Button>
-        </FormActions>
-      }
-    >
-      {a ? (
-        <>
-          <div className="responder__pedido">
-            {data ? (
-              <span className="responder__calendario" aria-hidden="true">
-                <span className="responder__mes">{data.mes}</span>
-                <span className="responder__dia">{data.dia}</span>
+    <>
+      <Sheet
+        aberto={a !== null}
+        titulo="Responder solicitação"
+        subtitulo={
+          a
+            ? `Registrada pelo RH em ${formatarDiaCivil(a.registradoEm.slice(0, 10))}`
+            : ""
+        }
+        icone={<IconeRegistrarAusencia tamanho={20} />}
+        onFechar={onFechar}
+        bloqueado={enviando}
+        alterado={mensagem !== "" || motivo !== ""}
+        className="ausencias-gaveta responder"
+        rodape={
+          <FormActions>
+            <Button type="button" variant="secondary" onClick={onFechar}>
+              Cancelar
+            </Button>
+            <Button type="button" disabled={!podeEnviar} onClick={aoEnviar}>
+              {enviando ? "Enviando…" : rotuloDoBotao}
+            </Button>
+          </FormActions>
+        }
+      >
+        {a ? (
+          <>
+            <div className="responder__pedido">
+              {data ? (
+                <span className="responder__calendario" aria-hidden="true">
+                  <span className="responder__mes">{data.mes}</span>
+                  <span className="responder__dia">{data.dia}</span>
+                </span>
+              ) : null}
+              <span className="responder__pedido-textos">
+                <span className="responder__tipo">
+                  {ROTULO_NA_LISTA[a.tipo]}
+                </span>
+                {a.dias !== null && a.diasUteis !== null ? (
+                  <span className="ausencias-gaveta__ajuda">
+                    {`${dias(a.dias)} · ${diasUteis(a.diasUteis)}`}
+                  </span>
+                ) : null}
+                {voltaDoPedido ? (
+                  <span className="ausencias-gaveta__ajuda">
+                    {`Volta em ${formatarDiaCivil(voltaDoPedido)}`}
+                  </span>
+                ) : null}
               </span>
+            </div>
+
+            {emAjuste ? (
+              <p className="ausencias-gaveta__ajuda" role="note">
+                {`${sugerida ? `Você sugeriu ${sugerida}. ` : ""}${nome} responde pelo Portal: aceitando, o pedido volta ao RH com as novas datas; recusando, ele é cancelado. Para não esperar, edite a ausência ou recuse.`}
+              </p>
             ) : null}
-            <span className="responder__pedido-textos">
-              <span className="responder__tipo">{ROTULO_NA_LISTA[a.tipo]}</span>
-              {a.dias !== null && a.diasUteis !== null ? (
-                <span className="ausencias-gaveta__ajuda">
-                  {`${dias(a.dias)} · ${diasUteis(a.diasUteis)}`}
-                </span>
-              ) : null}
-              {voltaDoPedido ? (
-                <span className="ausencias-gaveta__ajuda">
-                  {`Volta em ${formatarDiaCivil(voltaDoPedido)}`}
-                </span>
-              ) : null}
-            </span>
-          </div>
 
-          {emAjuste ? (
-            <p className="ausencias-gaveta__ajuda" role="note">
-              {`${sugerida ? `Você sugeriu ${sugerida}. ` : ""}${nome} responde pelo Portal: aceitando, o pedido volta ao RH com as novas datas; recusando, ele é cancelado. Para não esperar, edite a ausência ou recuse.`}
-            </p>
-          ) : null}
+            <h3
+              className="ausencias-gaveta__titulo responder__pergunta"
+              id={`${base}-r`}
+            >
+              Qual a sua resposta?
+            </h3>
+            <div
+              role="radiogroup"
+              aria-labelledby={`${base}-r`}
+              className="ausencias-gaveta__escolhas"
+            >
+              {opcoes.map((o) => (
+                <button
+                  key={o.valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={resposta === o.valor}
+                  className="ausencias-gaveta__escolha-opcao"
+                  onClick={() => {
+                    setResposta(o.valor);
+                    setFalha(null);
+                  }}
+                >
+                  <span className="ausencias-gaveta__escolha-titulo">
+                    {o.titulo}
+                  </span>
+                  <span className="ausencias-gaveta__ajuda">{o.ajuda}</span>
+                </button>
+              ))}
+            </div>
 
-          <h3
-            className="ausencias-gaveta__titulo responder__pergunta"
-            id={`${base}-r`}
-          >
-            Qual a sua resposta?
-          </h3>
-          <div
-            role="radiogroup"
-            aria-labelledby={`${base}-r`}
-            className="ausencias-gaveta__escolhas"
-          >
-            {opcoes.map((o) => (
-              <button
-                key={o.valor}
-                type="button"
-                role="radio"
-                aria-checked={resposta === o.valor}
-                className="ausencias-gaveta__escolha-opcao"
-                onClick={() => {
-                  setResposta(o.valor);
-                  setFalha(null);
-                }}
-              >
-                <span className="ausencias-gaveta__escolha-titulo">
-                  {o.titulo}
-                </span>
-                <span className="ausencias-gaveta__ajuda">{o.ajuda}</span>
-              </button>
-            ))}
-          </div>
-
-          {resposta === "sugerir" ? (
-            <div className="responder__bloco">
-              <h4 className="responder__subtitulo">Novo período sugerido</h4>
-              <div className="ausencias-gaveta__datas">
-                <label className="ausencias-gaveta__data">
-                  <span>Primeiro dia</span>
-                  <input
-                    type="date"
-                    className="ausencias-gaveta__campo"
-                    value={inicio}
-                    onChange={(e) => setInicio(e.target.value)}
-                  />
-                </label>
-                <label className="ausencias-gaveta__data">
-                  <span>Último dia</span>
-                  <input
-                    type="date"
-                    className="ausencias-gaveta__campo"
-                    min={inicio || undefined}
-                    value={fim}
-                    onChange={(e) => setFim(e.target.value)}
-                  />
-                </label>
-              </div>
-              {igualAoPedido ? (
-                <p className="ausencias-gaveta__ajuda">
-                  Escolha datas diferentes das que foram pedidas.
-                </p>
-              ) : simulacao &&
-                simulacao.dias !== null &&
-                simulacao.diasUteis !== null ? (
-                <div className="ausencias-gaveta__resumo" role="status">
-                  <p>
-                    {`${dias(simulacao.dias)} (${diasUteis(simulacao.diasUteis)})${desloc ? ` · ${desloc}` : ""}`}
-                  </p>
-                  {simulacao.volta ? (
-                    <p>{`Volta ao trabalho em ${formatarDiaCivil(simulacao.volta)}`}</p>
-                  ) : null}
+            {resposta === "sugerir" ? (
+              <div className="responder__bloco">
+                <h4 className="responder__subtitulo">Novo período sugerido</h4>
+                <div className="ausencias-gaveta__datas">
+                  <label className="ausencias-gaveta__data">
+                    <span>Primeiro dia</span>
+                    <input
+                      type="date"
+                      className="ausencias-gaveta__campo"
+                      value={inicio}
+                      onChange={(e) => setInicio(e.target.value)}
+                    />
+                  </label>
+                  <label className="ausencias-gaveta__data">
+                    <span>Último dia</span>
+                    <input
+                      type="date"
+                      className="ausencias-gaveta__campo"
+                      min={inicio || undefined}
+                      value={fim}
+                      onChange={(e) => setFim(e.target.value)}
+                    />
+                  </label>
                 </div>
-              ) : null}
-            </div>
-          ) : null}
+                {igualAoPedido ? (
+                  <p className="ausencias-gaveta__ajuda">
+                    Escolha datas diferentes das que foram pedidas.
+                  </p>
+                ) : simulacao &&
+                  simulacao.dias !== null &&
+                  simulacao.diasUteis !== null ? (
+                  <div className="ausencias-gaveta__resumo" role="status">
+                    <p>
+                      {`${dias(simulacao.dias)} (${diasUteis(simulacao.diasUteis)})${desloc ? ` · ${desloc}` : ""}`}
+                    </p>
+                    {simulacao.volta ? (
+                      <p>{`Volta ao trabalho em ${formatarDiaCivil(simulacao.volta)}`}</p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
 
-          {resposta === "recusar" ? (
-            <div className="responder__bloco">
-              <label className="responder__rotulo" htmlFor={`${base}-motivo`}>
-                Motivo da recusa{" "}
-                <span className="ausencias-gaveta__opcional">Obrigatório</span>
-              </label>
-              <textarea
-                id={`${base}-motivo`}
-                className="ausencias-gaveta__campo ausencias-gaveta__observacao"
-                aria-label="Motivo da recusa"
-                maxLength={1000}
-                value={motivo}
-                onChange={(e) => setMotivo(e.target.value)}
-              />
-              <p className="ausencias-gaveta__ajuda">
-                O motivo fica registrado na ausência.
-              </p>
-            </div>
-          ) : (
-            <div className="responder__bloco">
-              <label className="responder__rotulo" htmlFor={`${base}-msg`}>
-                {resposta === "sugerir" ? "Por que outras datas?" : "Mensagem"}{" "}
-                <span className="ausencias-gaveta__opcional">Opcional</span>
-              </label>
-              <textarea
-                id={`${base}-msg`}
-                className="ausencias-gaveta__campo ausencias-gaveta__observacao"
-                aria-label={
-                  resposta === "sugerir" ? "Por que outras datas?" : "Mensagem"
-                }
-                maxLength={1000}
-                value={mensagem}
-                onChange={(e) => setMensagem(e.target.value)}
-              />
-              <p className="ausencias-gaveta__ajuda">
-                {resposta === "sugerir"
-                  ? `${nome} vê a sugestão no Portal e aceita (o pedido volta ao RH com as novas datas) ou recusa (o pedido é cancelado).`
-                  : "A mensagem fica registrada na ausência."}
-              </p>
-            </div>
-          )}
+            {resposta === "recusar" ? (
+              <div className="responder__bloco">
+                <label className="responder__rotulo" htmlFor={`${base}-motivo`}>
+                  Motivo da recusa{" "}
+                  <span className="ausencias-gaveta__opcional">
+                    Obrigatório
+                  </span>
+                </label>
+                <textarea
+                  id={`${base}-motivo`}
+                  className="ausencias-gaveta__campo ausencias-gaveta__observacao"
+                  aria-label="Motivo da recusa"
+                  maxLength={1000}
+                  value={motivo}
+                  onChange={(e) => setMotivo(e.target.value)}
+                />
+                <p className="ausencias-gaveta__ajuda">
+                  O motivo fica registrado na ausência.
+                </p>
+              </div>
+            ) : (
+              <div className="responder__bloco">
+                <label className="responder__rotulo" htmlFor={`${base}-msg`}>
+                  {resposta === "sugerir"
+                    ? "Por que outras datas?"
+                    : "Mensagem"}{" "}
+                  <span className="ausencias-gaveta__opcional">Opcional</span>
+                </label>
+                <textarea
+                  id={`${base}-msg`}
+                  className="ausencias-gaveta__campo ausencias-gaveta__observacao"
+                  aria-label={
+                    resposta === "sugerir"
+                      ? "Por que outras datas?"
+                      : "Mensagem"
+                  }
+                  maxLength={1000}
+                  value={mensagem}
+                  onChange={(e) => setMensagem(e.target.value)}
+                />
+                <p className="ausencias-gaveta__ajuda">
+                  {resposta === "sugerir"
+                    ? `${nome} vê a sugestão no Portal e aceita (o pedido volta ao RH com as novas datas) ou recusa (o pedido é cancelado).`
+                    : "A mensagem fica registrada na ausência."}
+                </p>
+              </div>
+            )}
 
-          {falha ? (
-            <p className="ausencias-gaveta__falha" role="alert">
-              {falha}
-            </p>
-          ) : null}
-        </>
-      ) : null}
-    </Sheet>
+            {falha ? (
+              <p className="ausencias-gaveta__falha" role="alert">
+                {falha}
+              </p>
+            ) : null}
+          </>
+        ) : null}
+      </Sheet>
+      <PerguntaDoComunicado
+        aberta={perguntando}
+        nome={nome}
+        onEscolher={(enviar_) => void enviar(enviar_)}
+        onFechar={() => setPerguntando(false)}
+      />
+    </>
   );
 }

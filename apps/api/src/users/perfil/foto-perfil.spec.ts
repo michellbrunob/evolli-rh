@@ -341,6 +341,8 @@ function montar({ versao = 1, removidas = 1 } = {}) {
     {} as never,
     sessoes as never,
     audit as never,
+
+    {} as never, // emailNotifier (T226, não usado)
   );
   return { servico, tx, audit };
 }

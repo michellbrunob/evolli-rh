@@ -109,7 +109,7 @@ const CONTEUDO: Record<PaginaPublica, Conteudo> = {
       {
         titulo: "Esqueci a senha",
         paragrafos: [
-          "Na tela de entrada, use “Esqueci minha senha”. O link chega no e-mail da sua conta e vale por 20 minutos.",
+          "Na tela de entrada, use “Esqueci minha senha”. O link chega no e-mail da sua conta e vale por 30 minutos.",
         ],
       },
       {

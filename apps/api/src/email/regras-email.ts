@@ -179,3 +179,26 @@ export function codigoDoErro(e: unknown): string {
   }
   return "ERRO_DESCONHECIDO";
 }
+
+/**
+ * T226 — D8/R-12: a janela do aviso agrupado (ex.: comentários da 1:1 ao
+ * gestor). O primeiro evento abre a janela; os seguintes, até o fim dela,
+ * entram no mesmo e-mail, que sai no fim da janela.
+ */
+export const JANELA_DE_AGRUPAMENTO_MS = 30 * 60 * 1000;
+
+/** Quando sai o e-mail agrupado aberto em `inicio`. */
+export function fimDaJanelaDeAgrupamento(
+  inicio: Date,
+  janelaMs: number = JANELA_DE_AGRUPAMENTO_MS,
+): Date {
+  return new Date(inicio.getTime() + janelaMs);
+}
+
+/**
+ * O evento de `agora` ainda entra no e-mail agrupado que sai em `saiEm`?
+ * Só enquanto a janela está aberta (antes do envio).
+ */
+export function cabeNaJanela(saiEm: Date, agora: Date): boolean {
+  return agora.getTime() < saiEm.getTime();
+}

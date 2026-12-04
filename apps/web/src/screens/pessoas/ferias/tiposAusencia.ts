@@ -134,6 +134,11 @@ export interface NovaAusencia {
   readonly feriasColetivas?: boolean;
   /** T215 — por que registrar fora da política de férias. */
   readonly motivoForaDaPolitica?: string;
+  /**
+   * T226 — D3: a resposta da janela do comunicado (só férias e só no
+   * registro; a edição não leva).
+   */
+  readonly comunicarPorEmail?: boolean;
 }
 
 export interface SimulacaoDeAusencia {
@@ -206,13 +211,23 @@ export interface ServicoDeAusencias {
     consulta: ConsultaDeSimulacao,
     opcoes?: { readonly signal?: AbortSignal },
   ) => Promise<SimulacaoDeAusencia>;
-  readonly aprovar: (id: string, mensagem?: string) => Promise<AusenciaApi>;
+  readonly aprovar: (
+    id: string,
+    mensagem?: string,
+    /** T226 — D3: a resposta da janela do comunicado (só férias). */
+    comunicarPorEmail?: boolean,
+  ) => Promise<AusenciaApi>;
   /** T215 — "Sugerir outras datas" (Responder solicitação). */
   readonly sugerir?: (
     id: string,
     sugestao: { inicio: string; fim: string; mensagem?: string },
   ) => Promise<AusenciaApi>;
-  readonly recusar: (id: string, motivo?: string) => Promise<AusenciaApi>;
+  readonly recusar: (
+    id: string,
+    motivo?: string,
+    /** T226 — D3: a resposta da janela do comunicado (só férias). */
+    comunicarPorEmail?: boolean,
+  ) => Promise<AusenciaApi>;
   readonly cancelar: (id: string) => Promise<AusenciaApi>;
   /** T215 — editar e excluir, como a referência. */
   readonly alterar?: (

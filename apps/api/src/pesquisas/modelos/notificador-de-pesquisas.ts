@@ -37,6 +37,38 @@ export interface AvisoDePesquisa {
   link: string;
   /** O convite (`pesquisa_envio`) que recebe o desfecho do e-mail. */
   envioId?: string;
+  /** T226 — D10: na avaliação, o que ainda falta a quem recebe. */
+  pendencia?: PendenciaDaAvaliacao | undefined;
+}
+
+/** T226 — D10: o que falta na avaliação 90°/180°. */
+export type PendenciaDaAvaliacao = "autoavaliacao" | "time" | "ambos";
+
+/** T226 — D10: a pendência pelos papéis em aberto de quem avalia. */
+export function pendenciaDosPapeis(
+  papeis: readonly string[],
+): PendenciaDaAvaliacao | undefined {
+  const auto = papeis.includes("autoavaliacao");
+  const time = papeis.some((p) => p !== "autoavaliacao");
+  if (auto && time) return "ambos";
+  if (auto) return "autoavaliacao";
+  if (time) return "time";
+  return undefined;
+}
+
+/** T226 — D10: o assunto do lembrete da avaliação pelo que falta. */
+export function assuntoDoLembreteDaAvaliacao(
+  pendencia: PendenciaDaAvaliacao,
+  pesquisa: string,
+): string {
+  switch (pendencia) {
+    case "autoavaliacao":
+      return `Lembrete: sua autoavaliação em ${pesquisa} está esperando`;
+    case "time":
+      return `Lembrete: a avaliação do seu time em ${pesquisa} está esperando`;
+    case "ambos":
+      return `Lembrete: sua autoavaliação e a do seu time em ${pesquisa} estão esperando`;
+  }
 }
 
 export interface NotificadorDePesquisas {
@@ -91,6 +123,8 @@ export function conteudoDoAviso(a: {
   prazo: string | null;
   caminho: string;
   proprio?: TextoProprio | null;
+  /** T226 — D10: na avaliação, o que falta (só no lembrete). */
+  pendencia?: PendenciaDaAvaliacao;
 }): { assunto: string; conteudo: ConteudoDoEmail } {
   const convite = a.tipo === "convite";
   const proprio = a.proprio ?? {};
@@ -112,7 +146,9 @@ export function conteudoDoAviso(a: {
         : `Lembrete: ${assuntoProprio}`
       : convite
         ? `Convite: ${a.pesquisa}`
-        : `Lembrete: ${a.pesquisa}`,
+        : a.pendencia
+          ? assuntoDoLembreteDaAvaliacao(a.pendencia, a.pesquisa)
+          : `Lembrete: ${a.pesquisa}`,
     conteudo: {
       empresa: a.empresa,
       titulo:
@@ -195,6 +231,9 @@ export class NotificadorPorEmail
       pessoa: pessoa.nome,
       prazo,
       caminho: linkComClique(aviso.link, aviso.envioId),
+      ...(aviso.tipo === "lembrete" && aviso.pendencia
+        ? { pendencia: aviso.pendencia }
+        : {}),
       proprio:
         pesquisa.modelo === "onboarding"
           ? configDoOnboarding(pesquisa.configModelo).email

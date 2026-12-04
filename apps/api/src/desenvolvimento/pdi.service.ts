@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { AuditAction, Prisma } from "@prisma/client";
 import { PrismaService } from "../database/prisma.service";
@@ -77,6 +78,7 @@ import {
   type LinhaDePontoExportada,
 } from "./lista-pdi";
 import { cargosVigentes } from "./cargo-vigente";
+import { PdiAvisosService } from "./pdi-avisos.service";
 import { PdiModelosService } from "./pdi-modelos.service";
 import { cancelarPdi } from "./desligamento-pdi";
 
@@ -242,6 +244,8 @@ export class PdiService {
     private readonly modelos: PdiModelosService,
     @Inject(ARMAZENAMENTO_DE_DOCUMENTOS)
     private readonly armazenamento: ArmazenamentoDeObjetos,
+    /** T226 — D9: ativação, conferência e remarcação por e-mail. */
+    private readonly avisos: PdiAvisosService,
   ) {}
 
   hoje(): Dia {
@@ -1429,6 +1433,8 @@ export class PdiService {
       }
       throw e;
     }
+    // T226 — D9: depois do commit (falha no aviso não desfaz a ativação).
+    await this.avisos.aoAtivar(id);
     return this.detalhe(id, ctx);
   }
 
@@ -1842,6 +1848,7 @@ export class PdiService {
     ctx: PessoasAuditContext,
   ): Promise<PdiDetalhe> {
     const acesso = await this.acessos.acesso(ctx);
+    let conferido: { id: string; titulo: string } | null = null;
     await this.prisma.$transaction(async (tx) => {
       const pdi = await this.pdiVisivel(tx, id, acesso, ctx, true);
       const e = pdi.entregaveis.find((x) => x.id === entregavelId);
@@ -1871,6 +1878,12 @@ export class PdiService {
                 entregueEm: null,
               },
       });
+      if (
+        (acao === "concluir" || acao === "pedir_ajuste") &&
+        (novo !== e.estado || acao === "pedir_ajuste")
+      ) {
+        conferido = { id: e.id, titulo: e.titulo };
+      }
       if (novo !== e.estado) {
         await this.registrarEvento(
           tx,
@@ -1927,6 +1940,11 @@ export class PdiService {
         pdi.empresaId,
       );
     });
+    // T226 — D9: a conferência vai ao colaborador (depois do commit).
+    const c = conferido as { id: string; titulo: string } | null;
+    if (c && (acao === "concluir" || acao === "pedir_ajuste")) {
+      await this.avisos.aoConferir(id, c, acao, randomUUID());
+    }
     return this.detalhe(id, ctx);
   }
 
@@ -2205,6 +2223,7 @@ export class PdiService {
     ctx: PessoasAuditContext,
   ): Promise<PdiDetalhe> {
     const acesso = await this.acessos.acesso(ctx);
+    let remarcada: { de: string | null; para: string } | null = null;
     await this.prisma.$transaction(async (tx) => {
       const pdi = await this.pdiVisivel(tx, id, acesso, ctx, true);
       const c = pdi.conversas.find((x) => x.id === conversaId);
@@ -2235,6 +2254,9 @@ export class PdiService {
         );
       }
       await tx.pdiConversa.update({ where: { id: c.id }, data: dados });
+      if (!c.realizadaEm && dto.dataPrevista) {
+        remarcada = { de: DIA_OU_NULO(c.dataPrevista), para: dto.dataPrevista };
+      }
       if (!c.realizadaEm) await this.regerarLembretes(tx, pdi.id);
       await this.registrarEvento(
         tx,
@@ -2257,6 +2279,9 @@ export class PdiService {
         pdi.empresaId,
       );
     });
+    // T226 — D9: a remarcação vai ao colaborador e ao gestor.
+    const m = remarcada as { de: string | null; para: string } | null;
+    if (m) await this.avisos.aoRemarcar(id, conversaId, m.de, m.para);
     return this.detalhe(id, ctx);
   }
 

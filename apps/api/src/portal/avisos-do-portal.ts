@@ -105,3 +105,97 @@ export function montarAvisoDaDecisao(
     acao: { rotulo: "Abrir o Portal", caminho: CAMINHO_DO_PORTAL },
   });
 }
+
+// ---------------------------------------------------------------- T226
+
+/** "2027-01-04" → "04/01/2027". */
+export function diaBrasileiro(dia: string): string {
+  const [a, m, d] = dia.slice(0, 10).split("-");
+  return `${d}/${m}/${a}`;
+}
+
+const diasPorExtenso = (n: number) => (n === 1 ? "1 dia" : `${n} dias`);
+
+/** T226 — D2: a conta bancária salva pelo Portal (vale na hora). */
+export const ASSUNTO_CONTA_A_PESSOA = "Sua conta bancária foi salva";
+export const ASSUNTO_CONTA_AO_RH = "Conta bancária salva pelo Portal";
+
+export function montarAvisoDeContaAPessoa(
+  empresa: string,
+  primeiroNome: string,
+): EmailMontado {
+  return montarEmail({
+    empresa,
+    titulo: ASSUNTO_CONTA_A_PESSOA,
+    paragrafos: [
+      `Olá, ${primeiroNome}! A conta bancária que você informou no Portal do colaborador foi salva e já vale no seu cadastro.`,
+      "O RH da empresa também recebeu um aviso. Se não foi você quem fez essa mudança, fale com o RH agora.",
+    ],
+    acao: { rotulo: "Abrir o Portal", caminho: "#/portal/dados" },
+  });
+}
+
+export function montarAvisoDeContaAoRh(
+  empresa: string,
+  nomeDaPessoa: string,
+): EmailMontado {
+  return montarEmail({
+    empresa,
+    titulo: ASSUNTO_CONTA_AO_RH,
+    paragrafos: [
+      `${nomeDaPessoa} salvou uma conta bancária pelo Portal do colaborador. A conta já vale no cadastro.`,
+      "Os dados da conta ficam no Evolli, na ficha da pessoa.",
+    ],
+    acao: { rotulo: "Abrir no Evolli", caminho: "#/pessoas/colaboradores" },
+  });
+}
+
+/** T226 — D3: o comunicado de férias registradas pelo RH/DP. */
+export function assuntoDoComunicadoDeFerias(): string {
+  return "Suas férias foram registradas";
+}
+
+export function montarComunicadoDeFerias(
+  empresa: string,
+  primeiroNome: string,
+  f: { inicio: string; fim: string; dias: number | null; aprovada: boolean },
+): EmailMontado {
+  const periodo = `de ${diaBrasileiro(f.inicio)} a ${diaBrasileiro(f.fim)}${
+    f.dias !== null ? ` (${diasPorExtenso(f.dias)})` : ""
+  }`;
+  return montarEmail({
+    empresa,
+    titulo: assuntoDoComunicadoDeFerias(),
+    paragrafos: [
+      f.aprovada
+        ? `Olá, ${primeiroNome}! O RH da ${empresa} registrou as suas férias ${periodo}.`
+        : `Olá, ${primeiroNome}! O RH da ${empresa} registrou as suas férias ${periodo}, aguardando aprovação.`,
+      "Os detalhes estão no Portal, em Férias e ausências. Se algo estiver diferente do combinado, fale com o RH.",
+    ],
+    acao: { rotulo: "Abrir o Portal", caminho: "#/portal/ferias" },
+  });
+}
+
+/** T226 — D7: o pedido de férias do Portal que aguarda o gestor. */
+export function assuntoAoGestor(ferias: boolean): string {
+  return ferias
+    ? "Pedido de férias aguardando a sua decisão"
+    : "Pedido de ausência aguardando a sua decisão";
+}
+
+export function montarAvisoAoGestor(
+  empresa: string,
+  primeiroNomeDoGestor: string,
+  nomeDaPessoa: string,
+  f: { inicio: string; fim: string; ferias: boolean },
+): EmailMontado {
+  return montarEmail({
+    empresa,
+    titulo: assuntoAoGestor(f.ferias),
+    paragrafos: [
+      `Olá, ${primeiroNomeDoGestor}! ${nomeDaPessoa} pediu ${f.ferias ? "férias" : "uma ausência"} de ${diaBrasileiro(f.inicio)} a ${diaBrasileiro(f.fim)} pelo Portal do colaborador.`,
+      "O pedido aguarda a sua decisão. Depois dela, o RH conclui o registro.",
+    ],
+    acao: { rotulo: "Abrir no Evolli", caminho: "#/pessoas/colaboradores" },
+  });
+}

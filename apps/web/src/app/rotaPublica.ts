@@ -21,7 +21,13 @@ export function conviteDaPesquisaPublica(hash: string): string | null {
 }
 
 /** T221 — R-05: a tela de redefinição de senha, aberta pelo link do e-mail. */
-const ROTA_DA_REDEFINICAO = /^#\/redefinir-senha(?:\?token=([^&#]*))?$/;
+const ROTA_DA_REDEFINICAO =
+  /^#\/redefinir-senha(?:\?token=([^&#]*)(&convite=1)?)?$/;
+
+/** T226 — D6: o link é o convite de uma conta nova (criar a 1ª senha)? */
+export function ehConviteDeConta(hash: string): boolean {
+  return ROTA_DA_REDEFINICAO.exec(hash)?.[2] !== undefined;
+}
 
 export function ehRedefinicaoDeSenha(hash: string): boolean {
   return ROTA_DA_REDEFINICAO.test(hash);

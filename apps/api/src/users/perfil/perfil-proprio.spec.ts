@@ -229,6 +229,8 @@ function montarServico(contagem: number) {
     {} as never,
     {} as never,
     audit as never,
+
+    {} as never, // emailNotifier (T226, não usado)
   );
   return { servico, tx, audit };
 }

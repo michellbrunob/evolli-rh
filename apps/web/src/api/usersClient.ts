@@ -346,7 +346,8 @@ export async function listarUsuarios(
 
 export interface CriarContaDto {
   email: string;
-  password: string;
+  /** T226 — D6: sem senha, a pessoa recebe o convite por e-mail. */
+  password?: string;
   role: PapelComum;
   /** Sempre resolvida pela tela antes de chamar — nunca digitada livremente
    * pelo `rh` (que só tem a própria empresa) nem deixada em aberto para o

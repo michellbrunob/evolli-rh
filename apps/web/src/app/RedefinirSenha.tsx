@@ -12,7 +12,7 @@ import { Button, FormField } from "../components";
 import { ApiError, redefinirSenha } from "../api/authClient";
 import { IconeCadeado } from "../ui/icones";
 import { MarcaEvolli } from "./marca/MarcaEvolli";
-import { tokenDaRedefinicao } from "./rotaPublica";
+import { ehConviteDeConta, tokenDaRedefinicao } from "./rotaPublica";
 import "./LoginScreen.css";
 
 /**
@@ -49,6 +49,9 @@ export function RedefinirSenha({
     }
     return t;
   });
+  // T226 — D6: o convite de conta nova usa a mesma tela, para a 1ª senha.
+  const [convite] = useState(() => ehConviteDeConta(hashInicial));
+  const titulo = convite ? "Criar sua senha" : "Criar senha nova";
   const [senha, setSenha] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -89,12 +92,13 @@ export function RedefinirSenha({
           <MarcaEvolli altura={32} />
         </div>
         <div className="login-screen__card">
-          <h1 className="login-screen__title">Criar senha nova</h1>
+          <h1 className="login-screen__title">{titulo}</h1>
           {pronto ? (
             <>
               <p className="login-screen__subtitle" role="status">
-                Senha alterada. Por segurança, as sessões abertas foram
-                encerradas.
+                {convite
+                  ? "Senha criada. Entre com o seu e-mail e a senha que você acabou de criar."
+                  : "Senha alterada. Por segurança, as sessões abertas foram encerradas."}
               </p>
               <a className="evolli-button evolli-button--primary" href="#/">
                 Ir para a entrada
@@ -117,7 +121,7 @@ export function RedefinirSenha({
               </p>
               <form
                 className="login-screen__form"
-                aria-label="Criar senha nova"
+                aria-label={titulo}
                 onSubmit={(e) => void enviar(e)}
               >
                 <FormField id={senhaId} label="Senha nova" required>

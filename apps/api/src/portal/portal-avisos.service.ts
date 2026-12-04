@@ -7,6 +7,14 @@ import {
 } from "../email/destinatarios";
 import { FilaDeEmail } from "../email/fila-de-email.service";
 import {
+  assuntoAoGestor,
+  ASSUNTO_CONTA_AO_RH,
+  ASSUNTO_CONTA_A_PESSOA,
+  assuntoDoComunicadoDeFerias,
+  montarAvisoAoGestor,
+  montarAvisoDeContaAoRh,
+  montarAvisoDeContaAPessoa,
+  montarComunicadoDeFerias,
   assuntoDaDecisao,
   assuntoDoAvisoAoRh,
   montarAvisoAoRh,
@@ -138,6 +146,155 @@ export class PortalAvisosService {
     } catch (erro) {
       this.logger.warn(
         `Aviso da decisão ${origemId} não entrou na fila: ${(erro as Error).name}.`,
+      );
+      return false;
+    }
+  }
+
+  /**
+   * T226 — D2: a conta bancária salva pelo Portal — aviso à pessoa e ao
+   * RH/DP. Único por pedido e destinatário. Devolve quantos entraram.
+   */
+  async avisarContaBancaria(
+    empresaId: string,
+    colaboradorId: string,
+    origemId: string,
+  ): Promise<number> {
+    try {
+      const [mapa, rh, empresa] = await Promise.all([
+        destinatariosDosColaboradores(this.prisma, empresaId, [colaboradorId]),
+        emailsDoRhDaEmpresa(this.prisma, empresaId),
+        this.nomeDaEmpresa(empresaId),
+      ]);
+      const pessoa = mapa.get(colaboradorId);
+      const base = {
+        categoria: "aviso" as const,
+        empresaId,
+        origem: "portal_conta_bancaria",
+        origemId,
+        unico: true,
+      };
+      let n = 0;
+      if (pessoa) {
+        const r = await this.fila.enfileirar({
+          ...base,
+          destinatario: pessoa.email,
+          assunto: ASSUNTO_CONTA_A_PESSOA,
+          conteudo: montarAvisoDeContaAPessoa(
+            empresa,
+            primeiroNome(pessoa.nome),
+          ),
+        });
+        if (r) n += 1;
+      }
+      const nome =
+        pessoa?.nome ??
+        (
+          await this.prisma.colaborador.findUnique({
+            where: { id: colaboradorId },
+            select: { nome: true },
+          })
+        )?.nome ??
+        "Uma pessoa";
+      const conteudo = montarAvisoDeContaAoRh(empresa, nome);
+      for (const destinatario of rh) {
+        const r = await this.fila.enfileirar({
+          ...base,
+          destinatario,
+          assunto: ASSUNTO_CONTA_AO_RH,
+          conteudo,
+        });
+        if (r) n += 1;
+      }
+      return n;
+    } catch (erro) {
+      this.logger.warn(
+        `Aviso da conta ${origemId} não entrou na fila: ${(erro as Error).name}.`,
+      );
+      return 0;
+    }
+  }
+
+  /** T226 — D3: o comunicado das férias registradas pelo RH/DP. */
+  async comunicarFerias(
+    empresaId: string,
+    colaboradorId: string,
+    f: { inicio: string; fim: string; dias: number | null; aprovada: boolean },
+    origemId: string,
+  ): Promise<boolean> {
+    try {
+      const [mapa, empresa] = await Promise.all([
+        destinatariosDosColaboradores(this.prisma, empresaId, [colaboradorId]),
+        this.nomeDaEmpresa(empresaId),
+      ]);
+      const d = mapa.get(colaboradorId);
+      if (!d) return false;
+      const r = await this.fila.enfileirar({
+        categoria: "aviso",
+        destinatario: d.email,
+        assunto: assuntoDoComunicadoDeFerias(),
+        conteudo: montarComunicadoDeFerias(empresa, primeiroNome(d.nome), f),
+        empresaId,
+        origem: "ferias_comunicado",
+        origemId,
+        unico: true,
+      });
+      return r !== null;
+    } catch (erro) {
+      this.logger.warn(
+        `Comunicado de férias ${origemId} não entrou na fila: ${(erro as Error).name}.`,
+      );
+      return false;
+    }
+  }
+
+  /** T226 — D7: o pedido de férias do Portal que aguarda o gestor. */
+  async avisarGestor(
+    empresaId: string,
+    colaboradorId: string,
+    gestorId: string,
+    f: { inicio: string; fim: string; ferias: boolean },
+    origemId: string,
+  ): Promise<boolean> {
+    try {
+      const [mapa, doGestor, empresa] = await Promise.all([
+        destinatariosDosColaboradores(this.prisma, empresaId, [colaboradorId]),
+        // Revisão: o gestor desligado não recebe.
+        destinatariosDosColaboradores(this.prisma, empresaId, [gestorId], {
+          comVinculoAtivo: true,
+        }),
+        this.nomeDaEmpresa(empresaId),
+      ]);
+      const gestor = doGestor.get(gestorId);
+      if (!gestor) return false;
+      const nome =
+        mapa.get(colaboradorId)?.nome ??
+        (
+          await this.prisma.colaborador.findUnique({
+            where: { id: colaboradorId },
+            select: { nome: true },
+          })
+        )?.nome ??
+        "Uma pessoa da equipe";
+      const r = await this.fila.enfileirar({
+        categoria: "aviso",
+        destinatario: gestor.email,
+        assunto: assuntoAoGestor(f.ferias),
+        conteudo: montarAvisoAoGestor(
+          empresa,
+          primeiroNome(gestor.nome),
+          nome,
+          f,
+        ),
+        empresaId,
+        origem: "ferias_aviso_gestor",
+        origemId,
+        unico: true,
+      });
+      return r !== null;
+    } catch (erro) {
+      this.logger.warn(
+        `Aviso ao gestor ${origemId} não entrou na fila: ${(erro as Error).name}.`,
       );
       return false;
     }

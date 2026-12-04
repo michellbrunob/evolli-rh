@@ -662,6 +662,26 @@ export class PortalEuController {
     const pedido = await this.ausencias.pedirPeloPortal(alvo, dto, ctx(a, r));
     // T224 — aviso ao RH depois do pedido gravado (falha não derruba).
     await this.avisos.avisarRh(alvo.empresaId, "ferias", pedido.id);
+    // T226 — D7: o pedido que aguarda o gestor avisa o gestor direto.
+    if (pedido.status === "aguardando_gestor" && pedido.fim) {
+      const gestorId = await this.ausencias.gestorDoPedido(
+        pedido.id,
+        alvo.empresaId,
+      );
+      if (gestorId) {
+        await this.avisos.avisarGestor(
+          alvo.empresaId,
+          alvo.colaboradorId,
+          gestorId,
+          {
+            inicio: pedido.inicio,
+            fim: pedido.fim,
+            ferias: pedido.tipo === "ferias",
+          },
+          pedido.id,
+        );
+      }
+    }
     return pedido;
   }
 

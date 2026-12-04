@@ -1,5 +1,8 @@
 import {
+  cabeNaJanela,
   codigoDoErro,
+  fimDaJanelaDeAgrupamento,
+  JANELA_DE_AGRUPAMENTO_MS,
   depoisDaFalha,
   destinoPermitido,
   esperaDepoisDaFalha,
@@ -130,6 +133,27 @@ describe("T221 — regras do e-mail", () => {
     );
     expect(codigoDoErro({ code: "mensagem com espaço" })).toBe(
       "ERRO_DESCONHECIDO",
+    );
+  });
+});
+
+describe("T226 — agrupamento (R-12)", () => {
+  it("a janela tem 30 minutos, contados do primeiro evento", () => {
+    const inicio = new Date(Date.UTC(2026, 11, 3, 12, 0));
+    expect(JANELA_DE_AGRUPAMENTO_MS).toBe(30 * 60 * 1000);
+    expect(fimDaJanelaDeAgrupamento(inicio).toISOString()).toBe(
+      "2026-12-03T12:30:00.000Z",
+    );
+  });
+
+  it("o evento entra até o último instante antes do envio, não depois", () => {
+    const saiEm = new Date(Date.UTC(2026, 11, 3, 12, 30));
+    expect(
+      cabeNaJanela(saiEm, new Date(Date.UTC(2026, 11, 3, 12, 29, 59))),
+    ).toBe(true);
+    expect(cabeNaJanela(saiEm, saiEm)).toBe(false);
+    expect(cabeNaJanela(saiEm, new Date(Date.UTC(2026, 11, 3, 12, 31)))).toBe(
+      false,
     );
   });
 });

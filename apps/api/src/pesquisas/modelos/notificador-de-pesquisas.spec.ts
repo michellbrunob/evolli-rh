@@ -1,6 +1,7 @@
 import {
   conteudoDoAviso,
   linkComClique,
+  pendenciaDosPapeis,
   situacaoDoConvite,
 } from "./notificador-de-pesquisas";
 
@@ -86,5 +87,43 @@ describe("T221 — conteúdo do convite e do lembrete", () => {
       "Segundo parágrafo.",
       base.prazo,
     ]);
+  });
+});
+
+describe("T226 — D10: lembrete da avaliação 90°/180° pelo que falta", () => {
+  it("a pendência sai dos papéis em aberto de quem avalia", () => {
+    expect(pendenciaDosPapeis(["autoavaliacao"])).toBe("autoavaliacao");
+    expect(pendenciaDosPapeis(["gestor", "gestor"])).toBe("time");
+    expect(pendenciaDosPapeis(["gestor", "autoavaliacao"])).toBe("ambos");
+    expect(pendenciaDosPapeis([])).toBeUndefined();
+  });
+
+  it("assunto próprio para cada caso; o convite não muda", () => {
+    const base = {
+      empresa: "Empresa X",
+      pesquisa: "Avaliação 2026",
+      pessoa: "Ana Souza",
+      prazo: null,
+      caminho: "#/p/t",
+    };
+    const assunto = (p?: "autoavaliacao" | "time" | "ambos") =>
+      conteudoDoAviso({
+        ...base,
+        tipo: "lembrete",
+        ...(p ? { pendencia: p } : {}),
+      }).assunto;
+    expect(assunto("autoavaliacao")).toBe(
+      "Lembrete: sua autoavaliação em Avaliação 2026 está esperando",
+    );
+    expect(assunto("time")).toBe(
+      "Lembrete: a avaliação do seu time em Avaliação 2026 está esperando",
+    );
+    expect(assunto("ambos")).toBe(
+      "Lembrete: sua autoavaliação e a do seu time em Avaliação 2026 estão esperando",
+    );
+    expect(assunto()).toBe("Lembrete: Avaliação 2026");
+    expect(
+      conteudoDoAviso({ ...base, tipo: "convite", pendencia: "time" }).assunto,
+    ).toBe("Convite: Avaliação 2026");
   });
 });

@@ -22,9 +22,30 @@ describe("e-mail do convite do Portal", () => {
     token: "tok+en/1",
   });
 
-  it("assunto com o primeiro nome e a empresa", () => {
+  it("T226 — D4: assunto com o primeiro nome, a empresa e o Portal (texto próprio)", () => {
     expect(assuntoDoConvite("Ana", "Empresa X")).toBe(
-      "Ana, a Empresa X convidou você para o Portal do Colaborador",
+      "Ana, a Empresa X liberou seu acesso ao Portal do Colaborador",
+    );
+  });
+
+  it("T226 — D5: rodapé do Evolli (o sistema, acesso, LGPD, em nome da empresa, motivo e ano)", () => {
+    const rodape = trechoDe(email.html, "rodape");
+    expect(rodape).toContain("Evolli");
+    expect(rodape).toContain("Acessar o Evolli");
+    expect(rodape).toContain(`href="${MARCADOR_DA_URL}/#/"`);
+    expect(rodape).toContain("LGPD");
+    expect(rodape).toContain(
+      "Enviado pelo Evolli em nome da Empresa &lt;Sintética&gt;.",
+    );
+    expect(rodape).toContain(
+      "Você recebeu este e-mail porque a Empresa &lt;Sintética&gt; cadastrou você no Evolli.",
+    );
+    expect(rodape).toMatch(/&copy; \d{4} Evolli/);
+    expect(email.texto).toContain("Acessar o Evolli:");
+    expect(email.texto).toMatch(/© \d{4} Evolli/);
+    // Nada de terceiros: sem redes sociais, telefone ou selos de certificação.
+    expect(rodape).not.toMatch(
+      /linkedin|instagram|youtube|wa\.me|whatsapp|ISO \d|SOC \d/i,
     );
   });
 

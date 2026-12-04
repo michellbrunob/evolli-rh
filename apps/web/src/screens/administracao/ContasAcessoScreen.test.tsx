@@ -451,6 +451,7 @@ describe("ContasAcessoScreen (T121)", () => {
       fireEvent.change(screen.getByLabelText(/^E-mail/), {
         target: { value: "novo@example.test" },
       });
+      fireEvent.click(screen.getByLabelText(/Definir a senha agora/));
       fireEvent.change(screen.getByLabelText(/^Senha inicial/), {
         target: { value: "curta" },
       });
@@ -481,6 +482,7 @@ describe("ContasAcessoScreen (T121)", () => {
       fireEvent.change(screen.getByLabelText(/^E-mail/), {
         target: { value: "novo@example.test" },
       });
+      fireEvent.click(screen.getByLabelText(/Definir a senha agora/));
       fireEvent.change(screen.getByLabelText(/^Senha inicial/), {
         target: { value: "senha-sintetica-bem-longa" },
       });
@@ -508,6 +510,42 @@ describe("ContasAcessoScreen (T121)", () => {
       ).toBeInTheDocument();
     });
 
+    it("T226 — D6: por padrão, convite por e-mail — sem senha no corpo e aviso de convite enviado", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      vi.mocked(listarUsuarios)
+        .mockResolvedValueOnce({ items: [], nextCursor: null })
+        .mockResolvedValueOnce({ items: [contaAtiva], nextCursor: null });
+      vi.mocked(criarConta).mockResolvedValue(contaAtiva);
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("Nenhuma conta encontrada");
+      fireEvent.click(screen.getByRole("button", { name: "Nova conta" }));
+      await screen.findByRole("heading", { name: "Nova conta de acesso" });
+
+      expect(screen.getByLabelText(/Enviar convite por e-mail/)).toBeChecked();
+      expect(screen.queryByLabelText(/^Senha inicial/)).not.toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText(/^E-mail/), {
+        target: { value: "novo@example.test" },
+      });
+      fireEvent.change(screen.getByLabelText(/^Papel da nova conta/), {
+        target: { value: "gestor" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+
+      await waitFor(() =>
+        expect(criarConta).toHaveBeenCalledWith({
+          email: "novo@example.test",
+          role: "gestor",
+          companyId: "empresa-a",
+        }),
+      );
+      expect(
+        await screen.findByText(
+          "Conta criada. O convite para criar a senha foi enviado para novo@example.test.",
+        ),
+      ).toBeInTheDocument();
+    });
+
     it("erro 422 mostra mensagem genérica sobre política de senha", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
       mockListaVazia();
@@ -521,6 +559,7 @@ describe("ContasAcessoScreen (T121)", () => {
       fireEvent.change(screen.getByLabelText(/^E-mail/), {
         target: { value: "novo@example.test" },
       });
+      fireEvent.click(screen.getByLabelText(/Definir a senha agora/));
       fireEvent.change(screen.getByLabelText(/^Senha inicial/), {
         target: { value: "senha-sintetica-bem-longa" },
       });
@@ -989,6 +1028,10 @@ describe("ContasAcessoScreen (T121)", () => {
       fireEvent.click(screen.getByRole("button", { name: "Nova conta" }));
 
       expect(await screen.findByLabelText(/^E-mail/)).toBeInTheDocument();
+      expect(
+        screen.getByLabelText(/Enviar convite por e-mail/),
+      ).toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText(/Definir a senha agora/));
       expect(screen.getByLabelText(/^Senha inicial/)).toBeInTheDocument();
       expect(screen.getByLabelText(/^Papel da nova conta/)).toBeInTheDocument();
     });

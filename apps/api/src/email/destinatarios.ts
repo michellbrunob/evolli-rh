@@ -1,4 +1,8 @@
 import type { Prisma } from "@prisma/client";
+import {
+  dataDoDia,
+  hojeEmSaoPaulo,
+} from "../pessoas/ausencias/calculo-ausencias";
 
 type Db = Prisma.TransactionClient;
 
@@ -12,10 +16,32 @@ export interface Destinatario {
  * contatos, ativo, na empresa). Quem não tem fica fora do mapa. O endereço
  * só sai daqui para a fila — nunca para log ou resposta.
  */
+/**
+ * T226 (revisão) — vínculo funcional ativo na empresa: situação "ativo" e
+ * sem desligamento, ou com desligamento só no futuro (depois de `hoje`).
+ */
+export function filtroDeVinculoAtivo(
+  empresaId: string,
+  hoje: Date,
+): Prisma.VinculoFuncionalListRelationFilter {
+  return {
+    some: {
+      empresaId,
+      situacao: "ativo",
+      OR: [{ dataDesligamento: null }, { dataDesligamento: { gt: hoje } }],
+    },
+  };
+}
+
 export async function destinatariosDosColaboradores(
   db: Db,
   empresaId: string,
   colaboradorIds: readonly string[],
+  /**
+   * T226 (revisão) — avisos ao gestor: só quem ainda tem vínculo ativo na
+   * empresa (o gestor desligado não recebe).
+   */
+  opcoes: { comVinculoAtivo?: boolean; hoje?: Date } = {},
 ): Promise<Map<string, Destinatario>> {
   const mapa = new Map<string, Destinatario>();
   if (colaboradorIds.length === 0) return mapa;
@@ -25,6 +51,16 @@ export async function destinatariosDosColaboradores(
       colaboradorId: { in: [...new Set(colaboradorIds)] },
       ativo: true,
       emailPessoal: { not: null },
+      ...(opcoes.comVinculoAtivo
+        ? {
+            colaborador: {
+              vinculos: filtroDeVinculoAtivo(
+                empresaId,
+                opcoes.hoje ?? dataDoDia(hojeEmSaoPaulo()),
+              ),
+            },
+          }
+        : {}),
     },
     select: {
       colaboradorId: true,

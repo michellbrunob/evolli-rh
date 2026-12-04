@@ -3538,10 +3538,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t224-portal-colaborador.md](../docs/decisions/t224-portal-colaborador.md).
 
-## Mural do Portal — T225 (em andamento; sem PR)
+## Mural do Portal — T225 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                        |
-| ------ | ---------------- | ----------------------------------------------------------------------------- |
-| T225   | **Em andamento** | Mural do Portal: comunicados, eventos e enquetes, curtidas e comentários, RH. |
+| Tarefa | Estado                                    | Escopo                                                                        |
+| ------ | ----------------------------------------- | ----------------------------------------------------------------------------- |
+| T225   | **Integrada** (PR #216, squash `d6a7d22`) | Mural do Portal: comunicados, eventos e enquetes, curtidas e comentários, RH. |
 
 **Decisão:** [t225-mural-portal.md](../docs/decisions/t225-mural-portal.md).
+
+## E-mails do sistema — T226 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                            |
+| ------ | ---------------- | --------------------------------------------------------------------------------- |
+| T226   | **Em andamento** | E-mails do sistema em paridade com a referência: acesso, aprovações, engajamento. |
+
+**Decisão:** [t226-emails-sistema.md](../docs/decisions/t226-emails-sistema.md).

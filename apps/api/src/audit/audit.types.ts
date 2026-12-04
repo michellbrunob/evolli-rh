@@ -199,6 +199,12 @@ export const AUDIT_ACTIONS = [
   "portal_mural_imagem_removida",
   "portal_mural_aviso_enviado",
   "portal_mural_leitura_confirmada",
+  // T226 — convite de conta do painel (só o id da conta).
+  "conta_convite_enviado",
+  // T226 — etapa 2 (aprovações).
+  "portal_conta_bancaria_gravada",
+  "pessoas_ferias_comunicado_enviado",
+  "pessoas_ferias_comunicado_nao_enviado",
   // T219 — Comentários da ficha: o `resourceId` é o id do COMENTÁRIO.
   // Nunca o conteúdo.
   "pessoas_comentario_criado",

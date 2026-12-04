@@ -65,6 +65,8 @@ import { AuditModule } from "../audit/audit.module";
     // GET /users/me) refletirem o mesmo interruptor de servidor.
     MfaConfigService,
     MfaEnabledGuard,
+    // T226 — D6: o convite de conta do painel (UsersModule).
+    EMAIL_NOTIFIER,
   ],
 })
 export class AuthModule {}

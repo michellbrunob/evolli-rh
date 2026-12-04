@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable } from "@nestjs/common";
+import { ForbiddenException, Injectable, Logger } from "@nestjs/common";
 import type { AuditAction, Prisma } from "@prisma/client";
 import { PrismaService } from "../../database/prisma.service";
 import {
@@ -49,6 +49,8 @@ import {
   situacaoDaPessoa,
   type AlcanceDoGestor,
   type SituacaoDe1a1,
+  ASSUNTO_DO_RESUMO_AO_GESTOR,
+  resumoParaOGestor,
 } from "./regras-reunioes";
 import {
   conferirComentarioDeEntregavel,
@@ -209,6 +211,7 @@ type ReuniaoCarregada = Prisma.Reuniao1a1GetPayload<{
  */
 @Injectable()
 export class ReunioesService {
+  private readonly logger = new Logger("Reunioes1a1");
   constructor(
     private readonly prisma: PrismaService,
     private readonly gestor: GestorConsultaService,
@@ -1009,6 +1012,94 @@ export class ReunioesService {
     return { acesso, r, e };
   }
 
+  /**
+   * T226 — D8: comentário ou entregável concluído por outra conta que não a
+   * do gestor da 1:1 avisa o gestor; o que acontece numa janela de 30 min
+   * (contada do primeiro) sai num e-mail só, com as contagens. Falha no
+   * aviso não derruba a ação.
+   */
+  private async avisarGestorAgrupado(
+    r: { empresaId: string; gestorId: string | null },
+    ctx: PessoasAuditContext,
+    /** O instante da ação (antes de gravar): o início de uma janela nova. */
+    desde: Date,
+  ): Promise<void> {
+    const gestorId = r.gestorId;
+    if (!gestorId) return;
+    try {
+      const contas = (
+        await this.prisma.accessUserColaborador.findMany({
+          where: { colaboradorId: gestorId },
+          select: { userId: true },
+        })
+      ).map((x) => x.userId);
+      // O próprio gestor não se avisa.
+      if (contas.includes(ctx.actor.id)) return;
+      const [destinos, empresa] = await Promise.all([
+        // Revisão: o gestor desligado não recebe.
+        destinatariosDosColaboradores(this.prisma, r.empresaId, [gestorId], {
+          comVinculoAtivo: true,
+        }),
+        this.prisma.empresa.findUnique({
+          where: { id: r.empresaId },
+          select: { nome: true },
+        }),
+      ]);
+      const gestor = destinos.get(gestorId);
+      if (!gestor) return;
+      await this.fila.enfileirarAgrupado(
+        {
+          categoria: "aviso",
+          destinatario: gestor.email,
+          empresaId: r.empresaId,
+          origem: "reuniao_1a1_gestor",
+          origemId: gestorId,
+        },
+        async (inicio) => {
+          const reunioes = (
+            await this.prisma.reuniao1a1.findMany({
+              where: { gestorId, empresaId: r.empresaId },
+              select: { id: true },
+            })
+          ).map((x) => x.id);
+          const [comentarios, concluidos] = await Promise.all([
+            this.prisma.reuniao1a1Comentario.count({
+              where: {
+                reuniaoId: { in: reunioes },
+                criadoEm: { gte: inicio },
+                autorId: { notIn: contas },
+              },
+            }),
+            this.prisma.reuniao1a1Entregavel.count({
+              where: {
+                reuniaoId: { in: reunioes },
+                concluidoEm: { gte: inicio },
+                concluidoPorId: { notIn: contas },
+              },
+            }),
+          ]);
+          return {
+            assunto: ASSUNTO_DO_RESUMO_AO_GESTOR,
+            conteudo: montarEmail({
+              empresa: empresa?.nome ?? "Evolli",
+              titulo: ASSUNTO_DO_RESUMO_AO_GESTOR,
+              paragrafos: [
+                `Olá, ${primeiroNome(gestor.nome)}.`,
+                resumoParaOGestor(comentarios, concluidos),
+              ],
+              acao: { rotulo: "Abrir o Evolli", caminho: "#/" },
+            }),
+          };
+        },
+        desde,
+      );
+    } catch (erro) {
+      this.logger.warn(
+        `Aviso agrupado ao gestor não entrou na fila: ${(erro as Error).name}.`,
+      );
+    }
+  }
+
   private async mudarEntregavel(
     reuniaoId: string,
     entregavelId: string,
@@ -1041,10 +1132,20 @@ export class ReunioesService {
     entregavelId: string,
     ctx: PessoasAuditContext,
   ) {
-    return this.mudarEntregavel(reuniaoId, entregavelId, ctx, {
-      concluidoEm: new Date(),
+    const desde = new Date();
+    const detalhe = await this.mudarEntregavel(reuniaoId, entregavelId, ctx, {
+      concluidoEm: desde,
       concluidoPorId: ctx.actor.id,
     });
+    await this.avisarGestorAgrupado(
+      await this.prisma.reuniao1a1.findUniqueOrThrow({
+        where: { id: reuniaoId },
+        select: { empresaId: true, gestorId: true },
+      }),
+      ctx,
+      desde,
+    );
+    return detalhe;
   }
 
   async reabrirEntregavel(
@@ -1102,6 +1203,7 @@ export class ReunioesService {
         { campo: "texto", motivo: "obrigatorio" },
       ]);
     const { r, e } = await this.entregavelDa(reuniaoId, entregavelId, ctx);
+    const desde = new Date();
     await this.prisma.$transaction(async (tx) => {
       await tx.reuniao1a1Comentario.create({
         data: {
@@ -1120,6 +1222,7 @@ export class ReunioesService {
         r.empresaId,
       );
     });
+    await this.avisarGestorAgrupado(r, ctx, desde);
     const aviso =
       dto.avisar === false
         ? null

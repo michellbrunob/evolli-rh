@@ -8,6 +8,7 @@ import { LoginScreen } from "./LoginScreen";
 import { RedefinirSenha } from "./RedefinirSenha";
 import {
   conviteDaPesquisaPublica,
+  ehConviteDeConta,
   ehRedefinicaoDeSenha,
   tokenDaPesquisaPublica,
   tokenDaRedefinicao,
@@ -164,5 +165,40 @@ describe("T221 — Criar senha nova pelo link", () => {
   it("sem token: explica e leva de volta", () => {
     render(<RedefinirSenha hashInicial="#/redefinir-senha" />);
     expect(screen.getByRole("alert")).toHaveTextContent("não está completo");
+  });
+});
+
+describe("T226 — D6: convite de conta do painel (criar a 1ª senha)", () => {
+  it("o link do convite é reconhecido e o token é lido", () => {
+    const h = "#/redefinir-senha?token=a%2Db&convite=1";
+    expect(ehRedefinicaoDeSenha(h)).toBe(true);
+    expect(tokenDaRedefinicao(h)).toBe("a-b");
+    expect(ehConviteDeConta(h)).toBe(true);
+    expect(ehConviteDeConta("#/redefinir-senha?token=a")).toBe(false);
+  });
+
+  it("mostra 'Criar sua senha', tira o token do endereço e confirma a criação", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "#/redefinir-senha?token=tok-convite&convite=1",
+    );
+    vi.mocked(redefinirSenha).mockResolvedValue();
+    render(<RedefinirSenha />);
+    expect(
+      screen.getByRole("heading", { name: "Criar sua senha" }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/redefinir-senha");
+    fireEvent.change(screen.getByLabelText(/^Senha nova/), {
+      target: { value: SENHA_NOVA },
+    });
+    fireEvent.change(screen.getByLabelText(/Repita a senha nova/), {
+      target: { value: SENHA_NOVA },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar senha nova" }));
+    await waitFor(() =>
+      expect(redefinirSenha).toHaveBeenCalledWith("tok-convite", SENHA_NOVA),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent("Senha criada");
   });
 });
