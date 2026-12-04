@@ -117,6 +117,12 @@ async function ler<T>(res: Response): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** A extensão do nome do arquivo, em minúsculas (vazia se não houver). */
+function extensaoDoArquivo(nome: string): string {
+  const ponto = nome.lastIndexOf(".");
+  return ponto < 0 ? "" : nome.slice(ponto + 1).toLowerCase();
+}
+
 export function criarClientePublicoDoRecrutamento(buscar: Buscar = fetch) {
   const get = <T>(rota: string) =>
     buscar(`${BASE}${rota}`, {
@@ -151,9 +157,7 @@ export function criarClientePublicoDoRecrutamento(buscar: Buscar = fetch) {
         dados,
       ),
     enviarCurriculo: (passe: PasseDoEnvio, arquivo: File) => {
-      const extensao = arquivo.name.includes(".")
-        ? (arquivo.name.split(".").pop() ?? "").toLowerCase()
-        : "";
+      const extensao = extensaoDoArquivo(arquivo.name);
       return buscar(
         `${BASE}/envios/${encodeURIComponent(passe.envioId)}/curriculo`,
         {

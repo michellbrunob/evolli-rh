@@ -33,6 +33,7 @@ import {
   type SituacaoDaVaga,
 } from "../../api/recrutamentoClient";
 import { useAvisar } from "../pesquisas/avisos";
+import { formatarInteiro, formatarReaisDoCampo } from "../../format/moeda";
 import {
   apagarRascunhoLocal,
   AREAS,
@@ -109,12 +110,7 @@ export function lerValor(texto: string): number | null {
 }
 
 const valorEmTexto = (n: number | null) =>
-  n === null
-    ? ""
-    : n.toLocaleString("pt-BR", {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2,
-      });
+  n === null ? "" : formatarReaisDoCampo(n);
 
 export function NovaVaga({
   cliente,
@@ -802,8 +798,8 @@ export function NovaVaga({
               {...invalido("descricao")}
             />
             <span className="recrut__contador">
-              {[...(dados.descricao ?? "")].length.toLocaleString("pt-BR")}/
-              {LIMITES.descricao.toLocaleString("pt-BR")}
+              {formatarInteiro([...(dados.descricao ?? "")].length)}/
+              {formatarInteiro(LIMITES.descricao)}
             </span>
             {erro("descricao")}
           </div>
@@ -1035,8 +1031,8 @@ export function NovaVaga({
             {...invalido("perfilDesejado")}
           />
           <span className="recrut__contador">
-            {[...(dados.perfilDesejado ?? "")].length.toLocaleString("pt-BR")}/
-            {LIMITES.perfilDesejado.toLocaleString("pt-BR")}
+            {formatarInteiro([...(dados.perfilDesejado ?? "")].length)}/
+            {formatarInteiro(LIMITES.perfilDesejado)}
           </span>
           {erro("perfilDesejado")}
         </div>
