@@ -42,6 +42,9 @@ vi.mock("../../api/colaboradoresClient", async () => {
   >("../../api/colaboradoresClient");
   return { ...actual, listarColaboradores: vi.fn() };
 });
+vi.mock("./organograma/OrganogramaAba", () => ({
+  OrganogramaAba: () => <div>Quadro do organograma</div>,
+}));
 vi.mock("../../api/organizacaoClient");
 vi.mock("../../api/cargoClient");
 vi.mock("../../api/vinculoHorarioClient");
@@ -163,6 +166,15 @@ beforeEach(() => {
   vi.mocked(baixarArquivo).mockReset();
 });
 
+/** T230 — a aba Organograma aparece com o serviço (o quadro é dublê). */
+const servicoDoOrganogramaDeTeste = {
+  consultar: vi.fn(),
+  definirGestor: vi.fn(),
+  definirPosicao: vi.fn(),
+  definirSeloGestor: vi.fn(),
+  reorganizar: vi.fn(),
+};
+
 function render(ui: Parameters<typeof renderSemGuarda>[0]) {
   return renderSemGuarda(ui, { wrapper: ComGuardaDeSaida });
 }
@@ -175,7 +187,7 @@ function montar(
       empresaAtiva={EMPRESA}
       onNovaAdmissao={vi.fn()}
       onAbrirFicha={vi.fn()}
-      onAbrirOrganograma={vi.fn()}
+      servicoDoOrganograma={servicoDoOrganogramaDeTeste}
       {...props}
     />,
   );

@@ -597,7 +597,9 @@ describe("T178 — rota própria da listagem (#/pessoas/colaboradores)", () => {
     render(<App papelDoAtor="rh" />);
     await screen.findByRole("heading", { level: 1, name: "Colaboradores" });
     abrirSecoesFechadasDoMenu();
-    fireEvent.click(screen.getByRole("button", { name: /^Organograma/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
     await screen.findByRole("heading", {
       level: 1,
       name: "Estrutura organizacional",
@@ -998,7 +1000,9 @@ describe("T176/T178 — da página à listagem e à ficha do admitido", () => {
     await screen.findByRole("heading", { level: 1, name: "Colaboradores" });
     expect(window.location.hash).toBe(ROTA_COLABORADORES);
     abrirSecoesFechadasDoMenu();
-    fireEvent.click(screen.getByRole("button", { name: /^Organograma/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
     fireEvent.click(itemColaboradoresNaBarra());
     await screen.findByRole("heading", { level: 1, name: "Colaboradores" });
     expect(document.querySelector(".ficha-ref")).toBeNull();

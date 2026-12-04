@@ -181,12 +181,14 @@ describe("T199 — listagemDaRota", () => {
     ).toBe(`${ROTA}?aba=ferias`);
   });
 
-  it("T215 — a ordem das abas: Ativos, Em admissão, Férias e ausências, Escala de trabalho, Desligados, Todos", () => {
+  it("T215 — a ordem das abas: Ativos, Em admissão, Férias e ausências, Escala de trabalho, Organograma, Desligados, Todos", () => {
     expect([...ABAS_DA_LISTAGEM]).toEqual([
       "ativos",
       "em-admissao",
       "ferias",
       "jornada",
+      // T230 — o Organograma, aba de verdade.
+      "organograma",
       "desligados",
       "todos",
     ]);

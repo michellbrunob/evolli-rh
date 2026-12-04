@@ -119,6 +119,8 @@ import type {
   ServicoDeAusencias,
 } from "./ferias/tiposAusencia";
 import { FotoDoColaborador } from "./FotoDoColaborador";
+import { OrganogramaAba } from "./organograma/OrganogramaAba";
+import type { ServicoDoOrganograma } from "../../api/organogramaClient";
 import { plural } from "../../format/plural";
 
 export const COLABORADORES_TITULO_ID = "colaboradores-titulo";
@@ -162,6 +164,7 @@ const ROTULO_DA_ABA: Readonly<Record<AbaDaListagem, string>> = {
   "em-admissao": "Em admissão",
   ferias: "Férias e ausências",
   jornada: "Escala de trabalho",
+  organograma: "Organograma",
   desligados: "Desligados",
   todos: "Todos",
 };
@@ -388,10 +391,11 @@ export interface ColaboradoresScreenProps {
   /** T215 — "Editar colaborador" no ⋯ da linha: só para quem edita. */
   readonly onEditarColaborador?: (colaboradorId: string) => void;
   /**
-   * T215 — a aba "Organograma" leva à estrutura (outra tela, decidida pelo
-   * shell). Sem esta prop, a aba não aparece.
+   * T230 — a aba "Organograma" (a árvore de pessoas pelo gestor direto). Sem
+   * o serviço (papel que não lê o organograma), a aba não aparece.
    */
-  readonly onAbrirOrganograma?: () => void;
+  readonly servicoDoOrganograma?: ServicoDoOrganograma;
+  readonly podeEditarOrganograma?: boolean;
   /**
    * T198 — muda quando a pessoa volta da ficha: o dashboard (que ficou
    * montado, com busca, filtros e página) relê a página atual.
@@ -616,7 +620,8 @@ export function ColaboradoresScreen({
   onImportarArquivo,
   onAbrirFicha,
   onEditarColaborador,
-  onAbrirOrganograma,
+  servicoDoOrganograma,
+  podeEditarOrganograma = false,
   atualizacao = 0,
   estado: estadoControlado,
   onEstadoChange,
@@ -1753,7 +1758,9 @@ export function ColaboradoresScreen({
           className="colaboradores-screen__abas"
         >
           {ABAS_DA_LISTAGEM.filter(
-            (a) => a !== "em-admissao" || aba === "em-admissao",
+            (a) =>
+              (a !== "em-admissao" || aba === "em-admissao") &&
+              (a !== "organograma" || servicoDoOrganograma !== undefined),
           ).map((a) => {
             const selecionada = a === aba;
             const numero =
@@ -1792,20 +1799,6 @@ export function ColaboradoresScreen({
                     </span>
                   ) : null}
                 </TabsTrigger>
-                {a === "jornada" && onAbrirOrganograma ? (
-                  // T215 — atalho: abre a estrutura (outra tela); nunca fica
-                  // selecionado nem controla o painel.
-                  <TabsTrigger
-                    data-aba="organograma"
-                    selected={false}
-                    controls={idDoPainel}
-                    aria-controls={undefined}
-                    className="colaboradores-screen__aba"
-                    onClick={onAbrirOrganograma}
-                  >
-                    Organograma
-                  </TabsTrigger>
-                ) : null}
               </Fragment>
             );
           })}
@@ -1835,6 +1828,19 @@ export function ColaboradoresScreen({
                 próxima versão.
               </p>
             </div>
+          ) : aba === "organograma" ? (
+            /* T230 — a árvore de pessoas pelo gestor direto. */
+            servicoDoOrganograma ? (
+              <OrganogramaAba
+                servico={servicoDoOrganograma}
+                podeEditar={podeEditarOrganograma}
+              />
+            ) : (
+              <div className="colaboradores-screen__aba-em-breve">
+                <h2>Organograma</h2>
+                <p>O organograma não está disponível para o seu perfil.</p>
+              </div>
+            )
           ) : aba === "jornada" ? (
             /* D-5, N-4 — a mesma visão de jornadas da empresa, com as mesmas
                permissões: só o RH opera. */

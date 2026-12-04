@@ -25,6 +25,7 @@ import {
   DefinirGestorDto,
   DefinirPosicaoDto,
   DefinirSeloGestorDto,
+  LocalizarGestorPorCpfDto,
 } from "./organograma.dto";
 
 /**
@@ -48,6 +49,30 @@ export class OrganogramaController {
   })
   async consultar(@CurrentUser() actor: AccessUser, @Req() req: Request) {
     return this.service.consultar({
+      actor,
+      metadata: extractRequestMetadata(req),
+    });
+  }
+
+  /**
+   * T230 — a importação localiza o gestor pelo CPF. `POST` para o CPF ir no
+   * corpo, fora da URL e dos logs de acesso. Só devolve o id.
+   */
+  @Post("gestor-por-cpf")
+  @HttpCode(200)
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("organograma", "read")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    summary:
+      "Id de quem pode ser gestor na empresa ativa com o CPF informado (ou null)",
+  })
+  async gestorPorCpf(
+    @Body() dto: LocalizarGestorPorCpfDto,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.service.gestorPorCpf(dto.cpf, {
       actor,
       metadata: extractRequestMetadata(req),
     });

@@ -298,6 +298,33 @@ export class OrganogramaService {
     });
   }
 
+  /**
+   * T230 — a coluna "Gestor direto" da importação: quem pode ser gestor na
+   * empresa ativa (vínculo ativo ou em admissão, sem desativação) com este
+   * CPF. Só o id: nome e CPF não voltam. `POST`, para o CPF ir no corpo.
+   */
+  async gestorPorCpf(
+    cpf: string,
+    ctx: PessoasAuditContext,
+  ): Promise<{ colaboradorId: string | null }> {
+    const empresaId = this.empresaDaSessao(ctx);
+    if (!podeAcessarPessoas(ctx.actor, "organograma", "read", empresaId)) {
+      return this.auditoria.negarAcesso(ctx, "organograma", null, empresaId);
+    }
+    const achados = await this.prisma.colaborador.findMany({
+      where: {
+        perfisPessoais: { some: { empresaId, cpf } },
+        vinculos: {
+          some: { empresaId, situacao: { in: ["ativo", "previsto"] } },
+        },
+        ...semDesativacaoVigente(empresaId),
+      },
+      select: { id: true },
+      take: 2,
+    });
+    return { colaboradorId: achados.length === 1 ? achados[0]!.id : null };
+  }
+
   /** A empresa ativa da sessão; o master sem empresa não grava nada. */
   private empresaDaSessao(ctx: PessoasAuditContext): string {
     const escopo = resolverEscopoContatos(ctx.actor);

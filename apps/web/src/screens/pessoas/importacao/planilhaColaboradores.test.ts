@@ -16,7 +16,11 @@ import {
   LIMITE_DE_LINHAS,
   NOME_DA_LINHA_DE_EXEMPLO,
   ROTULOS_DO_CABECALHO,
+  colunasDoCabecalhoEmBlocos,
+  COLUNAS_DO_MODELO_T220,
   conferirPlanilha,
+  ordemDeEnvio,
+  resolverGestoresDaPlanilha,
   gerarModelo,
   lerSalarioDaPlanilha,
   lerPlanilha,
@@ -1194,7 +1198,8 @@ describe("T220 — o .xlsx em blocos salvo como CSV", () => {
 
   it("título alterado (ou faltando) não vale como cabeçalho: o arquivo é recusado", () => {
     const linhas = topo();
-    linhas[4] = ROTULOS_DO_CABECALHO.slice(0, -1).join(";");
+    // T230 — sem só a última ("Gestor direto") é o modelo da T220, aceito.
+    linhas[4] = ROTULOS_DO_CABECALHO.slice(0, -2).join(";");
     const lida = lerPlanilha([...linhas, linhaT220(COMPLETA)].join("\r\n"));
     expect(lida).toHaveProperty("erro");
   });
@@ -1218,5 +1223,94 @@ describe("T220 — chave de idempotência sem mudança (reenvio entre modelos)",
     expect(await chaveDaLinha("emp-1", atual!.admissao!)).toBe(
       await chaveDaLinha("emp-1", anterior!.admissao!),
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T230 — coluna "Gestor direto"
+// ---------------------------------------------------------------------------
+describe("T230 — coluna Gestor direto", () => {
+  it("é a última coluna, opcional; o cabeçalho da T220 (sem ela) continua aceito", () => {
+    expect(COLUNAS_DO_MODELO[COLUNAS_DO_MODELO.length - 1]).toBe(
+      "gestor_direto",
+    );
+    expect(COLUNAS_OBRIGATORIAS as readonly string[]).not.toContain(
+      "gestor_direto",
+    );
+    expect(colunasDoCabecalhoEmBlocos([...ROTULOS_DO_CABECALHO])).toBe(
+      COLUNAS_DO_MODELO,
+    );
+    expect(colunasDoCabecalhoEmBlocos(ROTULOS_DO_CABECALHO.slice(0, -1))).toBe(
+      COLUNAS_DO_MODELO_T220,
+    );
+    expect(
+      colunasDoCabecalhoEmBlocos(ROTULOS_DO_CABECALHO.slice(0, -2)),
+    ).toBeNull();
+  });
+
+  const linhas = [
+    { numero: 2, nome: "Ana Gestora", cpf: "52998224725" },
+    { numero: 3, nome: "Bruno Time", gestorDireto: "ana gestora" },
+    { numero: 4, nome: "Carla Time", gestorDireto: "529.982.247-25" },
+    { numero: 5, nome: "Davi Time", gestorDireto: "Rita Antiga" },
+    { numero: 6, nome: "Eva Time", gestorDireto: "111.444.777-35" },
+    { numero: 7, nome: "Fábio Time", gestorDireto: "Ninguém Existe" },
+    { numero: 8, nome: "Gil Time", gestorDireto: "José Repetido" },
+    { numero: 9, nome: "Hugo Time", gestorDireto: "Hugo Time" },
+    { numero: 10, nome: "Ivo Laço", gestorDireto: "Júlia Laço" },
+    { numero: 11, nome: "Júlia Laço", gestorDireto: "Ivo Laço" },
+    { numero: 12, nome: "Kátia Time", gestorDireto: "000.000.000-00" },
+  ];
+  const existentes = [
+    { id: "id-rita", nome: "Rita Antiga" },
+    { id: "id-jose-1", nome: "José Repetido" },
+    { id: "id-jose-2", nome: "Jose Repetido" },
+  ];
+  const porCpf = new Map([["11144477735", "id-eva-gestor"]]);
+
+  it("resolve por nome ou CPF (linha ou empresa) e avisa o que fica em branco", () => {
+    const { gestores, avisos } = resolverGestoresDaPlanilha(
+      linhas,
+      existentes,
+      porCpf,
+    );
+    expect(gestores.get(3)).toEqual({ tipo: "linha", numero: 2 });
+    expect(gestores.get(4)).toEqual({ tipo: "linha", numero: 2 });
+    expect(gestores.get(5)).toEqual({ tipo: "existente", id: "id-rita" });
+    expect(gestores.get(6)).toEqual({ tipo: "existente", id: "id-eva-gestor" });
+    expect(gestores.has(2)).toBe(false);
+    expect(avisos.get(7)).toMatch(/não foi encontrado/);
+    expect(avisos.get(8)).toMatch(/mais de uma pessoa.*use o CPF/);
+    expect(avisos.get(9)).toMatch(/gestora de si mesma/);
+    expect(avisos.get(10)).toMatch(/ciclo/);
+    expect(avisos.get(11)).toMatch(/ciclo/);
+    expect(gestores.has(10) || gestores.has(11)).toBe(false);
+    expect(avisos.get(12)).toMatch(/CPF/);
+    for (const aviso of avisos.values()) expect(aviso).toMatch(/sem gestor/);
+  });
+
+  it("o gestor da planilha é enviado antes do subordinado", () => {
+    const gestores = new Map([
+      [3, { tipo: "linha" as const, numero: 4 }],
+      [4, { tipo: "linha" as const, numero: 2 }],
+    ]);
+    const ordem = ordemDeEnvio(
+      [{ numero: 3 }, { numero: 4 }, { numero: 2 }, { numero: 5 }],
+      gestores,
+    ).map((l) => l.numero);
+    expect(ordem).toEqual([2, 4, 3, 5]);
+  });
+
+  it("conferência guarda o texto do gestor aparado, só na linha válida", () => {
+    const planilha = lerPlanilha(
+      [
+        "nome;tipo_vinculo;data_admissao;data_nascimento;departamento_codigo;cargo_codigo;salario;gestor_direto",
+        "Maria Teste;CLT;01/02/2026;10/05/1990;ADM;ANALISTA;1621,00;  Ana   Gestora ",
+      ].join("\n"),
+    );
+    if ("erro" in planilha) throw new Error(planilha.erro);
+    const [linha] = conferirPlanilha(planilha, REFERENCIAS, HOJE);
+    expect(linha!.erros).toEqual([]);
+    expect(linha!.gestorDireto).toBe("Ana Gestora");
   });
 });

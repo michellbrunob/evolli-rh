@@ -1,11 +1,20 @@
+import { Transform } from "class-transformer";
 import {
   IsBoolean,
   IsNumber,
+  IsString,
   IsUUID,
+  Matches,
   Max,
   Min,
+  Validate,
   ValidateIf,
 } from "class-validator";
+import { CpfValido } from "../dados-pessoais/dados-pessoais.dto";
+import {
+  CPF_GRAVADO,
+  normalizarCpf,
+} from "../dados-pessoais/normalizacao-dados-pessoais.util";
 
 /** Limite da coordenada do cartão (pixels do quadro, em valor absoluto). */
 export const COORDENADA_MAXIMA = 1_000_000;
@@ -38,4 +47,16 @@ export class DefinirPosicaoDto {
 export class DefinirSeloGestorDto {
   @IsBoolean()
   ocultar!: boolean;
+}
+
+/**
+ * T230 — corpo de `POST /v1/organograma/gestor-por-cpf` (a coluna "Gestor
+ * direto" da importação). O CPF vai no corpo, nunca na URL.
+ */
+export class LocalizarGestorPorCpfDto {
+  @Transform(({ value }) => normalizarCpf(value))
+  @IsString()
+  @Matches(CPF_GRAVADO)
+  @Validate(CpfValido)
+  cpf!: string;
 }

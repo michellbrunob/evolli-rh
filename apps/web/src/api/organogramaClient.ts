@@ -91,6 +91,22 @@ export function reorganizarOrganograma(): Promise<{ posicoes: number }> {
   return enviar("POST", `${BASE}/reorganizar`);
 }
 
+/**
+ * T230 — a importação localiza o gestor pelo CPF (só dígitos ou com
+ * máscara): o id de quem pode ser gestor na empresa ativa, ou `null`. O CPF
+ * vai no corpo, nunca na URL.
+ */
+export async function localizarGestorPorCpf(
+  cpf: string,
+): Promise<string | null> {
+  const r = await enviar<{ colaboradorId: string | null }>(
+    "POST",
+    `${BASE}/gestor-por-cpf`,
+    { cpf },
+  );
+  return r.colaboradorId;
+}
+
 /** O motivo da recusa do gestor (422), quando houver. */
 export function motivoDaRecusaDoGestor(
   erro: unknown,

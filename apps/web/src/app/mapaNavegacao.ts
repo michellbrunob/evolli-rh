@@ -161,6 +161,9 @@ export const PAPEIS_EMPRESAS_DA_CONTA: readonly string[] = [
 ];
 export const PAPEIS_NOVA_EMPRESA: readonly string[] = ["rh", "master_tecnico"];
 
+/** T230 — o item do menu que abre a listagem na aba Organograma. */
+export const DESTINO_DO_ORGANOGRAMA = "organograma";
+
 /**
  * T181 — papéis que EDITAM, na ficha do colaborador, dados pessoais, endereço
  * e contatos: só `rh` e `dp`, na empresa ativa (decisão da proprietária de
@@ -377,11 +380,21 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
         agrupadoEm: "jornadas-trabalho",
       },
       {
-        // T182 — sem a aba Horários, o contêiner abre na Estrutura
-        // organizacional. T211 — no submenu de Colaboradores, como
-        // "Organograma" (rótulo de navegação; a tela mantém o título dela).
-        id: "cadastros",
+        // T230 — a aba Organograma da listagem de Colaboradores (a árvore de
+        // pessoas pelo gestor direto). Não tem tela própria: o shell abre a
+        // listagem nessa aba. Quem lê é quem edita a ficha.
+        id: DESTINO_DO_ORGANOGRAMA,
         label: "Organograma",
+        subRotulo: "Hierarquia pelo gestor direto",
+        estado: "funcional",
+        papeis: PAPEIS_EDICAO_FICHA,
+      },
+      {
+        // T182 — sem a aba Horários, o contêiner abre na Estrutura
+        // organizacional. T211 — no submenu de Colaboradores. T230 — volta a
+        // se chamar Estrutura organizacional (o Organograma é a árvore).
+        id: "cadastros",
+        label: "Estrutura organizacional",
         subRotulo: "Unidades, cargos e centros de custo",
         estado: "funcional",
       },
@@ -898,6 +911,7 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "pesquisas",
     // T218 — Desenvolvimento (PDI): RH e DP operam.
     "desenvolvimento",
+    "organograma",
     "cadastros",
     "jornadas-trabalho",
     "turnos-escala",
@@ -927,6 +941,7 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "pesquisas",
     // T218 — Desenvolvimento (PDI): RH e DP operam.
     "desenvolvimento",
+    "organograma",
     "cadastros",
     "jornadas-trabalho",
     "turnos-escala",
@@ -957,6 +972,7 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "banco-de-talentos",
     "pesquisas",
     "desenvolvimento",
+    "organograma",
     "cadastros",
     "jornadas-trabalho",
     "turnos-escala",

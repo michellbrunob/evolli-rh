@@ -131,6 +131,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         // T215 — Aplicar modelo (quem opera a escala).
         "Aplicar modelo",
         "Organograma",
+        // T230 — a Estrutura organizacional volta ao próprio nome.
+        "Estrutura organizacional",
         // T218 — Desenvolvimento (PDI), no grupo de Colaboradores.
         "Desenvolvimento",
         "Novo colaborador",
@@ -177,6 +179,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         // T215 — Aplicar modelo (quem opera a escala).
         "Aplicar modelo",
         "Organograma",
+        // T230 — a Estrutura organizacional volta ao próprio nome.
+        "Estrutura organizacional",
         // T218 — Desenvolvimento (PDI), no grupo de Colaboradores.
         "Desenvolvimento",
         "Novo colaborador",
@@ -212,6 +216,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Planejar a transição",
         "Aplicar modelo",
         "Organograma",
+        // T230 — a Estrutura organizacional volta ao próprio nome.
+        "Estrutura organizacional",
         "Desenvolvimento",
         "Novo colaborador",
         "Importar planilha",
@@ -610,8 +616,8 @@ describe("T162 — acessibilidade e estrutura", () => {
     // T215 — mais Regras da escala, Planejar a transição, Aplicar modelo e
     // Políticas de férias e Benefícios: 20. T216 — e Pesquisas: 21.
     // T218 — e Desenvolvimento: 22. T224 — e o Portal do colaborador: 23.
-    // T229 — e Vagas e Banco de talentos: 25.
-    await waitFor(() => expect(cartoesVisiveis().length).toBe(25));
+    // T229 — e Vagas e Banco de talentos: 25. T230 — e o Organograma: 26.
+    await waitFor(() => expect(cartoesVisiveis().length).toBe(26));
     // T210 — Aparência fica fora do Hub (preferência de conta); T227 —
     // Novidades também.
     for (const destino of capacidadeFuncionalDe("rh").filter(

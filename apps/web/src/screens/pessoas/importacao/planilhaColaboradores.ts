@@ -89,7 +89,9 @@ export type Coluna =
   | "complemento"
   | "bairro"
   | "cidade"
-  | "uf";
+  | "uf"
+  // T230 — o gestor direto (nome completo ou CPF), no fim do modelo.
+  | "gestor_direto";
 
 /** T220 — os blocos do modelo, na ordem (títulos próprios do Evolli). */
 export type BlocoDoModelo =
@@ -98,7 +100,8 @@ export type BlocoDoModelo =
   | "Vínculo"
   | "Lotação (códigos)"
   | "Contrato"
-  | "Endereço";
+  | "Endereço"
+  | "Hierarquia";
 
 export interface DefinicaoDaColuna {
   readonly chave: Coluna;
@@ -359,6 +362,17 @@ export const DEFINICAO_DAS_COLUNAS: readonly DefinicaoDaColuna[] = [
     obrigatoria: false,
     formato: "Sigla do estado (ex.: SP)",
     largura: 8,
+  },
+  {
+    // T230 — opcional: o gestor fica em branco (com aviso na conferência)
+    // quando não é encontrado, é homônimo ou fecharia ciclo.
+    chave: "gestor_direto",
+    rotulo: "Gestor direto",
+    bloco: "Hierarquia",
+    obrigatoria: false,
+    formato:
+      "Nome completo ou CPF de quem já trabalha na empresa ou está nesta planilha (homônimo: use o CPF)",
+    largura: 30,
   },
 ];
 
@@ -695,10 +709,20 @@ export function tituloComparavel(texto: string): string {
 const TITULOS_DO_MODELO = ROTULOS_DO_CABECALHO.map(tituloComparavel);
 
 /**
- * T220 — as células são exatamente os títulos do modelo atual, na ordem
- * (sem diferença de caixa, acento, espaços nas pontas e `*`)?
+ * T230 — as colunas do modelo da T220 (sem "Gestor direto", que entrou no
+ * fim): o arquivo baixado antes continua aceito.
  */
-export function ehCabecalhoDoModelo(celulas: readonly string[]): boolean {
+export const COLUNAS_DO_MODELO_T220: readonly Coluna[] =
+  COLUNAS_DO_MODELO.filter((c) => c !== "gestor_direto");
+
+/**
+ * T220 — as colunas do cabeçalho em blocos, quando as células são
+ * exatamente os títulos do modelo atual, na ordem (sem diferença de caixa,
+ * acento, espaços nas pontas e `*`). T230 — ou os do modelo da T220.
+ */
+export function colunasDoCabecalhoEmBlocos(
+  celulas: readonly string[],
+): readonly Coluna[] | null {
   const preenchidas = [...celulas];
   while (
     preenchidas.length > 0 &&
@@ -706,12 +730,19 @@ export function ehCabecalhoDoModelo(celulas: readonly string[]): boolean {
   ) {
     preenchidas.pop();
   }
-  return (
-    preenchidas.length === TITULOS_DO_MODELO.length &&
+  const iguais = (quantas: number) =>
+    preenchidas.length === quantas &&
     preenchidas.every(
       (celula, i) => tituloComparavel(celula) === TITULOS_DO_MODELO[i],
-    )
-  );
+    );
+  if (iguais(TITULOS_DO_MODELO.length)) return COLUNAS_DO_MODELO;
+  if (iguais(COLUNAS_DO_MODELO_T220.length)) return COLUNAS_DO_MODELO_T220;
+  return null;
+}
+
+/** T220 — a linha é um cabeçalho em blocos aceito (atual ou da T220)? */
+export function ehCabecalhoDoModelo(celulas: readonly string[]): boolean {
+  return colunasDoCabecalhoEmBlocos(celulas) !== null;
 }
 
 function linhasDeDados(
@@ -758,7 +789,10 @@ export function lerPlanilha(conteudo: string): PlanilhaLida {
     .slice(0, LINHAS_ANTES_DO_CABECALHO)
     .findIndex((registro) => ehCabecalhoDoModelo(registro.campos));
   if (emBlocos >= 0) {
-    return linhasDeDados(COLUNAS_DO_MODELO, lidos.slice(emBlocos + 1));
+    return linhasDeDados(
+      colunasDoCabecalhoEmBlocos(lidos[emBlocos]!.campos)!,
+      lidos.slice(emBlocos + 1),
+    );
   }
 
   const [cabecalho, ...resto] = lidos;
@@ -865,6 +899,11 @@ export interface LinhaConferida {
   readonly erros: readonly ErroDaLinha[];
   /** `null` quando há qualquer erro: a linha não é enviada. */
   readonly admissao: AdmissaoDaLinha | null;
+  /**
+   * T230 — o texto da coluna "Gestor direto" (nome ou CPF), aparado; a
+   * resolução é da tela (`resolverGestoresDaPlanilha`).
+   */
+  readonly gestorDireto?: string;
 }
 
 /** `DD/MM/AAAA` ou `AAAA-MM-DD` de um dia que existe → `AAAA-MM-DD`. */
@@ -1267,9 +1306,11 @@ export function conferirPlanilha(
     ) {
       return { numero: lida.numero, erros, admissao: null };
     }
+    const gestorDireto = textoLimpo(v("gestor_direto"));
     return {
       numero: lida.numero,
       erros,
+      ...(gestorDireto !== "" ? { gestorDireto } : {}),
       admissao: {
         nome,
         tipo,
@@ -1446,4 +1487,185 @@ export function relatorioDeErros(itens: readonly ItemDoRelatorio[]): string {
     ].join(FIM_DE_LINHA) +
     FIM_DE_LINHA
   );
+}
+
+// ---------------------------------------------------------------- gestor direto
+
+/** T230 — quem já trabalha na empresa (o organograma: vínculo ativo). */
+export interface PessoaExistente {
+  readonly id: string;
+  readonly nome: string;
+}
+
+/** T230 — o gestor de uma linha: alguém da empresa ou outra linha. */
+export type GestorDaLinha =
+  | { readonly tipo: "existente"; readonly id: string }
+  | { readonly tipo: "linha"; readonly numero: number };
+
+/** Uma linha que vai ser importada, com o texto do gestor. */
+export interface LinhaComGestor {
+  readonly numero: number;
+  readonly nome: string;
+  /** Só os dígitos. */
+  readonly cpf?: string;
+  readonly gestorDireto?: string;
+}
+
+/** O CPF (só dígitos) que o texto do gestor traz, se for um CPF. */
+export function cpfDoGestor(texto: string): string | null {
+  if (!/^[\d.\-\s]+$/.test(texto)) return null;
+  const digitos = texto.replace(/\D/g, "");
+  return digitos.length === 11 ? digitos : null;
+}
+
+/** Nome para comparar: sem caixa, sem acento, espaços colapsados. */
+function nomeComparavel(nome: string): string {
+  return nome
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLocaleLowerCase("pt-BR")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+const SEM_GESTOR = "A linha entra sem gestor.";
+
+/**
+ * T230 — resolve a coluna "Gestor direto" das linhas que vão ser importadas.
+ * CPF: outra linha com esse CPF ou quem já está na empresa (`porCpf`, que a
+ * tela consulta antes). Nome completo: outra linha ou alguém da empresa, sem
+ * homônimo. Não encontrado, homônimo, a própria pessoa ou ciclo entre linhas
+ * deixam o gestor em branco, com o aviso; a linha entra mesmo assim.
+ */
+export function resolverGestoresDaPlanilha(
+  linhas: readonly LinhaComGestor[],
+  existentes: readonly PessoaExistente[],
+  porCpf: ReadonlyMap<string, string>,
+): {
+  gestores: Map<number, GestorDaLinha>;
+  avisos: Map<number, string>;
+} {
+  const gestores = new Map<number, GestorDaLinha>();
+  const avisos = new Map<number, string>();
+  const linhaPorCpf = new Map<string, number>();
+  const linhasPorNome = new Map<string, number[]>();
+  for (const l of linhas) {
+    if (l.cpf) linhaPorCpf.set(l.cpf, l.numero);
+    const chave = nomeComparavel(l.nome);
+    linhasPorNome.set(chave, [...(linhasPorNome.get(chave) ?? []), l.numero]);
+  }
+  const existentesPorNome = new Map<string, string[]>();
+  for (const p of existentes) {
+    const chave = nomeComparavel(p.nome);
+    existentesPorNome.set(chave, [
+      ...(existentesPorNome.get(chave) ?? []),
+      p.id,
+    ]);
+  }
+  const propriaPessoa = (numero: number) =>
+    avisos.set(
+      numero,
+      `Gestor direto: a pessoa não pode ser gestora de si mesma. ${SEM_GESTOR}`,
+    );
+
+  for (const l of linhas) {
+    const texto = l.gestorDireto?.trim() ?? "";
+    if (texto === "") continue;
+    const cpf = cpfDoGestor(texto);
+    let achado: GestorDaLinha;
+    if (cpf !== null) {
+      const numero = linhaPorCpf.get(cpf);
+      const id = porCpf.get(cpf);
+      if (numero !== undefined) achado = { tipo: "linha", numero };
+      else if (id !== undefined) achado = { tipo: "existente", id };
+      else {
+        avisos.set(
+          l.numero,
+          `Gestor direto: nenhum colaborador ativo nem linha desta planilha tem o CPF ${texto}. ${SEM_GESTOR}`,
+        );
+        continue;
+      }
+    } else {
+      const chave = nomeComparavel(texto);
+      const daPlanilha = (linhasPorNome.get(chave) ?? []).filter(
+        (n) => n !== l.numero,
+      );
+      const daEmpresa = existentesPorNome.get(chave) ?? [];
+      const total = daPlanilha.length + daEmpresa.length;
+      if (total === 0) {
+        if (nomeComparavel(l.nome) === chave) propriaPessoa(l.numero);
+        else
+          avisos.set(
+            l.numero,
+            `Gestor direto: “${texto}” não foi encontrado entre os colaboradores ativos nem nesta planilha. ${SEM_GESTOR}`,
+          );
+        continue;
+      }
+      if (total > 1) {
+        avisos.set(
+          l.numero,
+          `Gestor direto: há mais de uma pessoa chamada “${texto}”; use o CPF. ${SEM_GESTOR}`,
+        );
+        continue;
+      }
+      achado =
+        daPlanilha.length === 1
+          ? { tipo: "linha", numero: daPlanilha[0]! }
+          : { tipo: "existente", id: daEmpresa[0]! };
+    }
+    if (achado.tipo === "linha" && achado.numero === l.numero) {
+      propriaPessoa(l.numero);
+      continue;
+    }
+    gestores.set(l.numero, achado);
+  }
+
+  // Ciclo entre linhas (A gestor de B e B gestor de A, em qualquer
+  // profundidade): as linhas do ciclo ficam sem gestor.
+  for (const inicio of [...gestores.keys()]) {
+    const caminho: number[] = [];
+    let atual: number | undefined = inicio;
+    while (atual !== undefined && !caminho.includes(atual)) {
+      caminho.push(atual);
+      const g = gestores.get(atual);
+      atual = g?.tipo === "linha" ? g.numero : undefined;
+    }
+    if (atual === undefined) continue;
+    for (const numero of caminho.slice(caminho.indexOf(atual))) {
+      gestores.delete(numero);
+      avisos.set(
+        numero,
+        `Gestor direto: as linhas formariam um ciclo na hierarquia. ${SEM_GESTOR}`,
+      );
+    }
+  }
+  return { gestores, avisos };
+}
+
+/**
+ * T230 — a ordem de envio: quem é gestor de outra linha entra antes (o id
+ * dele vai na admissão do subordinado). Sem ciclos (já removidos).
+ */
+export function ordemDeEnvio<T extends { readonly numero: number }>(
+  linhas: readonly T[],
+  gestores: ReadonlyMap<number, GestorDaLinha>,
+): T[] {
+  const porNumero = new Map(linhas.map((l) => [l.numero, l]));
+  const feitas = new Set<number>();
+  const saida: T[] = [];
+  const visitar = (numero: number, pilha: Set<number>) => {
+    if (feitas.has(numero) || pilha.has(numero)) return;
+    pilha.add(numero);
+    const g = gestores.get(numero);
+    if (g?.tipo === "linha" && porNumero.has(g.numero)) {
+      visitar(g.numero, pilha);
+    }
+    const linha = porNumero.get(numero);
+    if (linha) {
+      feitas.add(numero);
+      saida.push(linha);
+    }
+  };
+  for (const l of linhas) visitar(l.numero, new Set());
+  return saida;
 }

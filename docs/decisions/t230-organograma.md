@@ -15,7 +15,10 @@ reorganização por IA (R-19), que fica fora da v1.
 - **D1 — Aba de verdade (R-01).** `#/pessoas/colaboradores?aba=organograma`, depois de Escala de
   trabalho, sem contador. Os indicadores do topo ficam; a busca, a gaveta Filtrar, a paginação e a
   exportação da tabela não aparecem nela. O item **Organograma** do menu de Colaboradores abre esta
-  aba; a Estrutura organizacional volta a se chamar assim no menu.
+  aba (sem tela própria: o shell abre a listagem nela e marca o item). A Estrutura organizacional
+  (unidades, departamentos, cargos, centros de custo) volta a se chamar assim e fica no menu de
+  Colaboradores, logo abaixo — muda a regra da T211 de "nada de Estrutura no menu": sem o item,
+  ela ficaria sem caminho. A aba só existe para RH, DP e master técnico.
 - **D2 — Quem entra (R-02, R-18).** Toda pessoa com vínculo **ativo** na empresa ativa e sem
   desativação vigente nela — inclusive quem está de férias ou afastado (diferença consciente: a
   ausência não tira ninguém da estrutura). Leitura sem teto de página (R-14).
@@ -62,7 +65,11 @@ reorganização por IA (R-19), que fica fora da v1.
 - **D16 — Importação (R-17).** Coluna opcional "Gestor direto" no modelo: nome completo ou CPF de
   quem já está cadastrado na empresa ou de outra pessoa da mesma planilha (homônimo → usar o CPF).
   Gestor não encontrado, desligado, ambíguo ou que formaria ciclo fica em branco, com aviso na
-  revisão; a linha é importada mesmo assim. O gestor é gravado depois que todas as linhas entram.
+  revisão; a linha é importada mesmo assim. O gestor vai na própria admissão
+  (`contrato.gestorDiretoId`): quem é gestor de outra linha é enviado antes. O modelo ganha a coluna
+  no fim (bloco "Hierarquia"); o modelo da T220, sem ela, continua aceito. Para achar pelo CPF quem
+  já trabalha na empresa, `POST /v1/organograma/gestor-por-cpf` (CPF no corpo, nunca na URL; devolve
+  só o id, ou `null`; permissão de leitura do organograma).
 - **D17 — Auditoria.** Trocar o gestor registra `pessoas_colaborador_atualizado` no contrato do
   vínculo (id do vínculo); posição, selo e "Reorganizar automaticamente" registram a mesma ação no
   recurso `organograma_colaborador`. Sem nome, cargo ou posição na trilha.

@@ -546,7 +546,57 @@ describe("T230 — organograma (e2e)", () => {
         .send({ x: 1, y: 1 })
         .expect(403);
       await post("/v1/organograma/reorganizar", cred).send().expect(403);
+      await post("/v1/organograma/gestor-por-cpf", cred)
+        .send({ cpf: "52998224725" })
+        .expect(403);
     }
+  });
+
+  it("gestor por CPF (importação): só o id, na empresa ativa, sem desligado nem CPF inválido", async () => {
+    const admitirComCpf = async (nome: string, cpf: string) => {
+      const obrigatorios = camposObrigatoriosAdmissao();
+      const r = await post("/v1/colaboradores", rhA)
+        .send({
+          ...obrigatorios,
+          ...(await lotacaoMinima(appUrl, empresaA)),
+          perfilPessoal: { ...obrigatorios.perfilPessoal, cpf },
+          nome,
+          empresaId: empresaA,
+          tipo: "clt",
+          dataAdmissao: ADMISSAO,
+          motivoCodigo: "admissao_inicial",
+        })
+        .expect(201);
+      return {
+        id: r.body.id as string,
+        vinculoId: r.body.vinculo.id as string,
+        movimentacaoId: r.body.movimentacao.id as string,
+      };
+    };
+    // Em admissão (previsto) já pode ser gestor.
+    const quem = await admitirComCpf("Org Lia Cpf", "52998224725");
+    const r = await post("/v1/organograma/gestor-por-cpf", rhA)
+      .send({ cpf: "529.982.247-25" })
+      .expect(200);
+    expect(r.body).toEqual({ colaboradorId: quem.id });
+    expect(r.headers["cache-control"]).toContain("no-store");
+    // Outra empresa: não acha (e não diz por quê).
+    await post("/v1/organograma/gestor-por-cpf", rhB)
+      .send({ cpf: "52998224725" })
+      .expect(200, { colaboradorId: null });
+    // Desligado: não acha.
+    const saiu = await admitirComCpf("Org Rui Cpf", "11144477735");
+    await post(`/v1/movimentacoes/${saiu.movimentacaoId}/efetivar`, rhA)
+      .send()
+      .expect(201);
+    await desligar(rhA, saiu.vinculoId);
+    await post("/v1/organograma/gestor-por-cpf", rhA)
+      .send({ cpf: "11144477735" })
+      .expect(200, { colaboradorId: null });
+    // CPF inválido: 400.
+    await post("/v1/organograma/gestor-por-cpf", rhA)
+      .send({ cpf: "12345678900" })
+      .expect(400);
   });
 
   it("sem CSRF: 403 e nada gravado", async () => {
