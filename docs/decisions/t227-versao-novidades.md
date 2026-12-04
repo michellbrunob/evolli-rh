@@ -27,6 +27,8 @@ documento diverge do planejamento, vale este (decisões da proprietária de 04/1
 - **D7 — Detecção pela solução mais simples e confiável:** conferência periódica de um endpoint
   público só com metadados. SSE e webhook de publicação ficam fora agora.
 - **D8 — Cache:** a página de entrada sem cache longo; ativos com hash com cache longo.
+- **Data de publicação da v1.0.0:** 10/11/2026 (definida pela proprietária; é a data mostrada em
+  Novidades).
 
 ## Decisões da entrega
 
@@ -115,7 +117,5 @@ location /             { try_files $uri /index.html; add_header Cache-Control "n
   "Ver novidades" (D13).
 - **Sobre o Evolli no Portal do colaborador:** o menu da conta do Portal é outro componente; a
   versão aparece no acesso (login), e "Sobre o Evolli" fica para quando o Portal for revisto.
-- **Data da v1.0.0 em Novidades:** a entrada usa a data prevista da publicação; ajustar no dia, se
-  mudar.
 - **Telas que enviam arquivo sem declarar pendência no registro da T189** (ex.: compositor do Mural,
   documentos do Portal): a guarda só conhece o que é declarado; ligar quando cada tela for revista.

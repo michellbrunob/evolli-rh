@@ -26,7 +26,7 @@ export interface Novidade {
 export const NOVIDADES: readonly Novidade[] = [
   {
     versao: "1.0.0",
-    data: "2026-12-09",
+    data: "2026-11-10",
     resumo:
       "Primeira versão do Evolli em operação: a rotina de RH e DP num só lugar, com o Portal para os colaboradores.",
     impactos: [
