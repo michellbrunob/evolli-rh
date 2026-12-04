@@ -1,0 +1,181 @@
+/**
+ * T229 — Recrutamento público, sem login (`/v1/publico/recrutamento/...`):
+ * página de carreiras, página da vaga, candidatura e cadastro no banco de
+ * talentos. Nunca envia cookie (`credentials: "omit"`) nem token CSRF: um RH
+ * logado no mesmo navegador não "empresta" a sessão a quem se candidata.
+ *
+ * O envio é em dois passos (D-11): os dados primeiro (o servidor devolve um
+ * passe de uso único) e o currículo em seguida, com o passe. O passe vive só
+ * na memória da tela.
+ */
+
+const BASE = "/v1/publico/recrutamento";
+
+export class ErroPublicoDoRecrutamento extends Error {
+  readonly codigo: string | null;
+  readonly campos: readonly { campo: string; motivo: string }[];
+  constructor(
+    readonly status: number,
+    corpo: unknown,
+  ) {
+    super("Erro na página pública do Recrutamento.");
+    this.name = "ErroPublicoDoRecrutamento";
+    const c = (typeof corpo === "object" && corpo !== null ? corpo : {}) as {
+      codigo?: unknown;
+      camposRecusados?: unknown;
+    };
+    this.codigo = typeof c.codigo === "string" ? c.codigo : null;
+    this.campos = Array.isArray(c.camposRecusados)
+      ? (c.camposRecusados as { campo: string; motivo: string }[])
+      : [];
+  }
+}
+
+export interface EmpresaPublica {
+  nome: string;
+  cidade: string | null;
+  uf: string | null;
+  porte: string | null;
+}
+
+export interface PaginaPublica {
+  codigo: string;
+  slug: string;
+  bancoAberto: boolean;
+}
+
+export interface ResumoDaVagaPublica {
+  codigo: string;
+  slug: string;
+  titulo: string;
+  area: string | null;
+  areaNome: string | null;
+  nivelNome: string | null;
+  modeloNome: string;
+  regimeNome: string;
+  cidade: string | null;
+  uf: string | null;
+  publicadaEm: string | null;
+}
+
+export interface VagaPublica extends ResumoDaVagaPublica {
+  nivel: string | null;
+  modeloTrabalho: string;
+  regime: string;
+  descricao: string | null;
+  responsabilidades: string[];
+  requisitosObrigatorios: string[];
+  requisitosDesejaveis: string[];
+  formacaoMinima: string | null;
+  salario: { minimo: number | null; maximo: number | null } | null;
+  beneficios: string[];
+}
+
+export interface CarreirasPublicas {
+  empresa: EmpresaPublica;
+  pagina: PaginaPublica;
+  vagas: ResumoDaVagaPublica[];
+}
+
+export type PaginaDaVagaPublica =
+  | {
+      encerrada: false;
+      vaga: VagaPublica;
+      empresa: EmpresaPublica;
+      pagina: PaginaPublica | null;
+      outras: ResumoDaVagaPublica[];
+    }
+  | {
+      encerrada: true;
+      vaga: { titulo: string };
+      empresa: EmpresaPublica;
+      pagina: PaginaPublica | null;
+      outras: [];
+    };
+
+export interface PasseDoEnvio {
+  envioId: string;
+  token: string;
+  validoAte: string;
+}
+
+export interface EnderecoDoCep {
+  cidade: string | null;
+  uf: string | null;
+  bairro: string | null;
+}
+
+type Buscar = typeof fetch;
+
+async function ler<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    throw new ErroPublicoDoRecrutamento(
+      res.status,
+      await res.json().catch(() => ({})),
+    );
+  }
+  return res.json() as Promise<T>;
+}
+
+export function criarClientePublicoDoRecrutamento(buscar: Buscar = fetch) {
+  const get = <T>(rota: string) =>
+    buscar(`${BASE}${rota}`, {
+      credentials: "omit",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    }).then((r) => ler<T>(r));
+  const post = <T>(rota: string, corpo: unknown) =>
+    buscar(`${BASE}${rota}`, {
+      method: "POST",
+      credentials: "omit",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(corpo),
+    }).then((r) => ler<T>(r));
+  return {
+    carreiras: (codigo: string) =>
+      get<CarreirasPublicas>(`/carreiras/${encodeURIComponent(codigo)}`),
+    vaga: (codigoVaga: string) =>
+      get<PaginaDaVagaPublica>(`/vagas/${encodeURIComponent(codigoVaga)}`),
+    candidatar: (codigoVaga: string, dados: Record<string, unknown>) =>
+      post<PasseDoEnvio>(
+        `/vagas/${encodeURIComponent(codigoVaga)}/candidaturas`,
+        dados,
+      ),
+    cadastrar: (codigo: string, dados: Record<string, unknown>) =>
+      post<PasseDoEnvio>(
+        `/carreiras/${encodeURIComponent(codigo)}/banco-de-talentos`,
+        dados,
+      ),
+    enviarCurriculo: (passe: PasseDoEnvio, arquivo: File) => {
+      const extensao = arquivo.name.includes(".")
+        ? (arquivo.name.split(".").pop() ?? "").toLowerCase()
+        : "";
+      return buscar(
+        `${BASE}/envios/${encodeURIComponent(passe.envioId)}/curriculo`,
+        {
+          method: "POST",
+          credentials: "omit",
+          cache: "no-store",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/octet-stream",
+            "x-evolli-envio": passe.token,
+            "x-evolli-arquivo-tipo": arquivo.type || "application/octet-stream",
+            "x-evolli-arquivo-extensao": extensao,
+            "x-evolli-arquivo-nome": encodeURIComponent(arquivo.name),
+          },
+          body: arquivo,
+        },
+      ).then((r) => ler<{ ok: true; curriculo: string }>(r));
+    },
+    cep: (cep: string) => get<EnderecoDoCep>(`/cep/${encodeURIComponent(cep)}`),
+  };
+}
+
+export type ClientePublicoDoRecrutamento = ReturnType<
+  typeof criarClientePublicoDoRecrutamento
+>;
