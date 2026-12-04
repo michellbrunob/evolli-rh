@@ -33,6 +33,7 @@ import {
   camposObrigatoriosAdmissao,
   lotacaoMinima,
 } from "./admissao-obrigatoria";
+import { serializarSemIds } from "./serializar-sem-ids";
 
 /**
  * T224 — Portal do colaborador: convite (uso único, 7 dias, só o hash),
@@ -511,7 +512,7 @@ describe("T224 — Portal do colaborador (e2e)", () => {
         ]);
         expect(p.mesDia).toMatch(/^\d{2}-\d{2}$/);
       }
-      expect(JSON.stringify(r.body)).not.toContain("1990");
+      expect(serializarSemIds(r.body)).not.toContain("1990");
       const ids = lista.map((p) => p.colaboradorId);
       expect(ids).not.toContain(pessoaDeB.id);
       const deB = await get("/v1/portal/aniversariantes", rhB).expect(200);
@@ -1050,7 +1051,7 @@ describe("T224 — Portal do colaborador (e2e)", () => {
           "portal_dados_alteracao_aprovada",
         ]),
       );
-      expect(JSON.stringify(trilha)).not.toContain("97777");
+      expect(serializarSemIds(trilha)).not.toContain("97777");
     });
 
     it("o RH recusa com motivo: nada muda no cadastro", async () => {

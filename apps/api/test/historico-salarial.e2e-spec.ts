@@ -18,6 +18,7 @@ import {
   camposObrigatoriosAdmissao,
   lotacaoMinima,
 } from "./admissao-obrigatoria";
+import { serializarSemIds } from "./serializar-sem-ids";
 
 /**
  * T215 — Salários: a linha do tempo salarial do vínculo (aba Salários da
@@ -857,8 +858,9 @@ describe("T215 — histórico salarial (e2e)", () => {
           companyId: empresaA,
         });
       }
-      const texto = JSON.stringify(eventos);
+      const texto = serializarSemIds(eventos);
       expect(texto).not.toContain("2777");
+      expect(texto).not.toContain("2778");
       expect(texto).not.toContain("Cargo Sigiloso");
     });
 

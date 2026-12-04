@@ -17,6 +17,7 @@ import {
   camposObrigatoriosAdmissao,
   lotacaoMinima,
 } from "./admissao-obrigatoria";
+import { serializarSemIds } from "./serializar-sem-ids";
 
 /**
  * Etapa 3 — Jornada e Ponto Rastreável V1 (ADR 0008, Baseline Jornada V1).
@@ -1277,7 +1278,7 @@ describe("Jornada e Ponto Rastreavel (e2e)", () => {
         // A trilha nao guarda o conteudo do ato — so o ato. Serializar a linha
         // inteira e procurar o horario/matricula prova que nao vazou por
         // nenhum campo.
-        const serializado = JSON.stringify(auditRegistro);
+        const serializado = serializarSemIds(auditRegistro);
         expect(serializado).not.toContain("MAT-PONTO-A");
         expect(serializado).not.toContain("Pessoa Sintetica");
         expect(serializado).not.toContain("08:00");

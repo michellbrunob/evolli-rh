@@ -3554,10 +3554,16 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t226-emails-sistema.md](../docs/decisions/t226-emails-sistema.md).
 
-## Versão e novidades — T227 (em andamento; sem PR)
+## Versão e novidades — T227 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                           |
-| ------ | ---------------- | -------------------------------------------------------------------------------- |
-| T227   | **Em andamento** | Versão v1.0.0, Sobre o Evolli, Configurações › Novidades e aviso de versão nova. |
+| Tarefa | Estado                                    | Escopo                                                                           |
+| ------ | ----------------------------------------- | -------------------------------------------------------------------------------- |
+| T227   | **Integrada** (PR #218, squash `cad4838`) | Versão v1.0.0, Sobre o Evolli, Configurações › Novidades e aviso de versão nova. |
 
 **Decisão:** [t227-versao-novidades.md](../docs/decisions/t227-versao-novidades.md).
+
+## E2E de auditoria sem falso positivo — T228 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                     |
+| ------ | ---------------- | ------------------------------------------------------------------------------------------ |
+| T228   | **Em andamento** | Provas e2e de "valor não vazou" sem oscilar por UUID ou instante ISO (CI run 47359387174). |
