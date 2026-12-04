@@ -6024,6 +6024,8 @@ describe("T215 — abas da listagem", () => {
     ).toBeInTheDocument();
     expect(within(painel).queryByRole("table")).toBeNull();
     expect(within(painel).queryByRole("search")).toBeNull();
+    // D1: sem exportação nesta aba.
+    expect(screen.queryByRole("button", { name: /Exportar/ })).toBeNull();
   });
 
   it("Férias e ausências: painel próprio, sem tabela, busca nem filtros; não relê a listagem por grupo", async () => {

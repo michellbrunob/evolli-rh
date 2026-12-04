@@ -1609,48 +1609,51 @@ export function ColaboradoresScreen({
         description="Gerencie contratos, dados e documentos do time."
         actions={
           <div className="colaboradores-screen__acoes-do-topo">
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                className="colaboradores-screen__exportar"
-                disabled={exportando}
-              >
-                <IconeBaixarArquivo tamanho={18} />
-                Exportar
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="colaboradores-screen__menu-exportar">
-                <DropdownMenuItem
-                  className="colaboradores-screen__opcao-exportar"
-                  onSelect={() => void exportarPdf()}
+            {/* T230 — o organograma não tem lista para exportar. */}
+            {aba !== "organograma" ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  className="colaboradores-screen__exportar"
+                  disabled={exportando}
                 >
-                  <IconePlanilha tamanho={20} />
-                  <span className="colaboradores-screen__opcao-texto">
-                    <span className="colaboradores-screen__opcao-titulo">
-                      Exportar em PDF
+                  <IconeBaixarArquivo tamanho={18} />
+                  Exportar
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="colaboradores-screen__menu-exportar">
+                  <DropdownMenuItem
+                    className="colaboradores-screen__opcao-exportar"
+                    onSelect={() => void exportarPdf()}
+                  >
+                    <IconePlanilha tamanho={20} />
+                    <span className="colaboradores-screen__opcao-texto">
+                      <span className="colaboradores-screen__opcao-titulo">
+                        Exportar em PDF
+                      </span>
+                      <span className="colaboradores-screen__opcao-descricao">
+                        Relatório para impressão
+                      </span>
                     </span>
-                    <span className="colaboradores-screen__opcao-descricao">
-                      Relatório para impressão
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="colaboradores-screen__opcao-exportar"
+                    onSelect={() => void exportarExcel()}
+                  >
+                    <IconePlanilha tamanho={20} />
+                    <span className="colaboradores-screen__opcao-texto">
+                      <span className="colaboradores-screen__opcao-titulo">
+                        Exportar em Excel
+                      </span>
+                      <span className="colaboradores-screen__opcao-descricao">
+                        Planilha com todas as colunas
+                      </span>
                     </span>
-                  </span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="colaboradores-screen__opcao-exportar"
-                  onSelect={() => void exportarExcel()}
-                >
-                  <IconePlanilha tamanho={20} />
-                  <span className="colaboradores-screen__opcao-texto">
-                    <span className="colaboradores-screen__opcao-titulo">
-                      Exportar em Excel
-                    </span>
-                    <span className="colaboradores-screen__opcao-descricao">
-                      Planilha com todas as colunas
-                    </span>
-                  </span>
-                </DropdownMenuItem>
-                <p className="colaboradores-screen__nota-exportar">
-                  Busca e filtros atuais são respeitados.
-                </p>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  </DropdownMenuItem>
+                  <p className="colaboradores-screen__nota-exportar">
+                    Busca e filtros atuais são respeitados.
+                  </p>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
             {/* T194 — "Novo colaborador" abre o painel das formas de
                 entrada (cadastro e planilha). */}
             {onNovaAdmissao ? (

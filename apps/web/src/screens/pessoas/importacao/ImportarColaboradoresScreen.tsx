@@ -492,7 +492,9 @@ export function ImportarColaboradoresScreen({
         if (gestor?.tipo === "linha" && gestorDiretoId === undefined) {
           avisosNovos.set(
             linha.numero,
-            `Gestor direto: a linha ${gestor.numero} (o gestor) não entrou; a pessoa entrou sem gestor.`,
+            resultado.get(gestor.numero)?.estado === "incerta"
+              ? `Gestor direto: a linha ${gestor.numero} (o gestor) ficou sem confirmação; a pessoa entrou sem gestor. Confira e ajuste no organograma.`
+              : `Gestor direto: a linha ${gestor.numero} (o gestor) não entrou; a pessoa entrou sem gestor.`,
           );
         }
         const corpo = montarAdmissao(linha.admissao, empresa.id);
@@ -503,6 +505,14 @@ export function ImportarColaboradoresScreen({
           { chaveIdempotencia: linha.chave },
         );
         idsDasLinhasRef.current.set(linha.numero, admissao.id);
+        // Reenvio devolve a admissão de antes, como estava: um gestor
+        // incluído só agora na planilha não é aplicado.
+        if (reenvio && gestorDiretoId) {
+          avisosNovos.set(
+            linha.numero,
+            "Gestor direto: a linha já tinha sido importada e o gestor da planilha não foi aplicado. Se ela entrou sem gestor, ajuste no organograma.",
+          );
+        }
         resultado.set(linha.numero, {
           estado: reenvio ? "ja_importada" : "admitida",
         });
@@ -830,7 +840,7 @@ export function ImportarColaboradoresScreen({
           ) : null}
           {avisosDoEnvio.size > 0 ? (
             <TabelaDeAvisos
-              titulo="Entraram sem o gestor direto"
+              titulo="Gestor direto a conferir no organograma"
               avisos={avisosDoEnvio}
             />
           ) : null}

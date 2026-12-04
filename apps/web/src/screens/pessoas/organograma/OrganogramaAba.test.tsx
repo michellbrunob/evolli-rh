@@ -37,9 +37,13 @@ interface PropsDoQuadro {
     e: MouseEvent,
     edge: { id: string; source: string; target: string },
   ) => void;
-  onNodeDragStop: (
-    e: unknown,
-    no: { id: string; position: { x: number; y: number } },
+  onNodesChange: (
+    mudancas: {
+      type: string;
+      id: string;
+      position?: { x: number; y: number };
+      dragging?: boolean;
+    }[],
   ) => void;
   children?: ReactNode;
 }
@@ -152,6 +156,8 @@ function servico(
 async function abrir(s = servico(), podeEditar = true) {
   render(<OrganogramaAba servico={s} podeEditar={podeEditar} />);
   await screen.findByTestId("quadro");
+  // Os cartões entram num efeito depois do quadro.
+  await screen.findByTestId(`no-${ANA}`);
   return s;
 }
 
@@ -175,7 +181,7 @@ describe("OrganogramaAba — leitura", () => {
       "Carregando organograma...",
     );
     await screen.findByTestId("quadro");
-    const ana = within(screen.getByTestId(`no-${ANA}`));
+    const ana = within(await screen.findByTestId(`no-${ANA}`));
     expect(ana.getByText("Liderança máxima")).toBeInTheDocument();
     expect(ana.getByText("Ana Diretora")).toBeInTheDocument();
     expect(ana.getByText("Diretoria")).toBeInTheDocument();
@@ -401,20 +407,53 @@ describe("OrganogramaAba — edição", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("arrastar grava a posição arredondada; falha avisa", async () => {
+  it("posição final (arraste em grupo ou setas) é gravada arredondada; falha avisa", async () => {
     const s = await abrir();
     await entrarNaEdicao();
+    // Durante o arraste nada vai ao servidor.
     await act(async () =>
-      props().onNodeDragStop(null, {
-        id: CARLA,
-        position: { x: 10.6, y: 20.2 },
-      }),
+      props().onNodesChange([
+        {
+          type: "position",
+          id: CARLA,
+          position: { x: 5, y: 5 },
+          dragging: true,
+        },
+      ]),
+    );
+    expect(s.definirPosicao).not.toHaveBeenCalled();
+    // Fim do arraste de um grupo: grava cada cartão.
+    await act(async () =>
+      props().onNodesChange([
+        {
+          type: "position",
+          id: CARLA,
+          position: { x: 10.6, y: 20.2 },
+          dragging: false,
+        },
+        {
+          type: "position",
+          id: ANA,
+          position: { x: 1.4, y: 2.5 },
+          dragging: false,
+        },
+        { type: "select", id: ANA },
+      ]),
     );
     expect(s.definirPosicao).toHaveBeenCalledWith(CARLA, { x: 11, y: 20 });
+    expect(s.definirPosicao).toHaveBeenCalledWith(ANA, { x: 1, y: 3 });
+    expect(s.definirPosicao).toHaveBeenCalledTimes(2);
 
     s.definirPosicao.mockRejectedValueOnce(new ApiError(500, "x"));
     await act(async () =>
-      props().onNodeDragStop(null, { id: CARLA, position: { x: 1, y: 2 } }),
+      props().onNodesChange([
+        {
+          type: "position",
+          id: CARLA,
+          position: { x: 1, y: 2 },
+          dragging: false,
+        },
+      ]),
     );
     expect(
       await screen.findByText("Não foi possível salvar a nova posição"),

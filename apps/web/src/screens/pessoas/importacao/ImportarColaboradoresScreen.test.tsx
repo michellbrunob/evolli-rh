@@ -993,6 +993,47 @@ describe("T230 — gestor direto na importação", () => {
     ]);
   });
 
+  it("reimportar a linha só para incluir o gestor avisa que ele não foi aplicado", async () => {
+    vi.mocked(consultarOrganograma).mockResolvedValue({
+      empresaId: "emp-1",
+      gestorForaDoOrganograma: 0,
+      pessoas: [
+        {
+          id: "id-rita",
+          nome: "Rita Antiga",
+          cargo: null,
+          departamento: null,
+          foto: null,
+          gestorId: null,
+          posicao: null,
+          ocultarSeloGestor: false,
+        },
+      ],
+    });
+    vi.mocked(enviarAdmissao).mockImplementation(async (dto) => ({
+      ...admitida(dto.nome),
+      reenvio: true,
+    }));
+    montar();
+    await escolherArquivo(
+      [
+        COM_GESTOR,
+        "Ana Souza;clt;01/12/2026;15/05/1990;ADM;ANALISTA;1.621,00;;;Rita Antiga",
+      ].join("\r\n"),
+    );
+    await screen.findByRole("heading", { level: 2, name: "Conferência" });
+    await confirmarImportacao(1);
+    await screen.findByRole("heading", { level: 2, name: "Resultado" });
+    const avisos = screen.getByRole("table", {
+      name: "Gestor direto a conferir no organograma",
+    });
+    expect(
+      within(avisos).getByText(
+        /já tinha sido importada e o gestor da planilha não foi aplicado/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("sem nenhuma linha com gestor, nada do organograma é consultado", async () => {
     vi.mocked(enviarAdmissao).mockImplementation(async (dto) =>
       admitida(dto.nome),

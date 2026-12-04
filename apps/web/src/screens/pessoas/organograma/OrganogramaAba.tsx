@@ -4,7 +4,6 @@ import {
   Controls,
   type Edge,
   MiniMap,
-  type Node,
   type NodeChange,
   ReactFlow,
   ReactFlowProvider,
@@ -41,7 +40,11 @@ import {
   type DadosDoCartao,
   type NoDoCartao,
 } from "./CartaoDoOrganograma";
-import { formariaCiclo, montarQuadro } from "./regrasDoOrganograma";
+import {
+  formariaCiclo,
+  montarQuadro,
+  type Posicao,
+} from "./regrasDoOrganograma";
 import { SeletorDeGestor } from "./SeletorDeGestor";
 import "./OrganogramaAba.css";
 
@@ -249,29 +252,53 @@ function QuadroDoOrganograma({ servico, podeEditar }: OrganogramaAbaProps) {
     [quadro, editando],
   );
 
-  const aoMudarNos = useCallback((mudancas: NodeChange<NoDoCartao>[]) => {
-    setNos((atuais) => applyNodeChanges(mudancas, atuais));
-  }, []);
-
-  const aoSoltarCartao = useCallback(
-    async (_evento: unknown, no: Node) => {
-      const posicao = {
-        x: Math.round(no.position.x),
-        y: Math.round(no.position.y),
-      };
-      try {
-        await servico.definirPosicao(no.id, posicao);
-      } catch {
-        avisar("Não foi possível salvar a nova posição", "erro");
-        // Volta à posição que o servidor tem.
-        atualizarPessoas((lista) => [...lista]);
-        return;
+  // Grava as posições finais: as do arraste (um cartão ou um grupo) e as das
+  // setas do teclado. Falhou uma? Volta tudo à posição que o servidor tem.
+  const gravarPosicoes = useCallback(
+    async (movidos: readonly { id: string; posicao: Posicao }[]) => {
+      if (movidos.length === 0) return;
+      const gravados: { id: string; posicao: Posicao }[] = [];
+      let falhou = false;
+      for (const { id, posicao } of movidos) {
+        try {
+          await servico.definirPosicao(id, posicao);
+          gravados.push({ id, posicao });
+        } catch {
+          falhou = true;
+        }
       }
+      if (falhou) avisar("Não foi possível salvar a nova posição", "erro");
+      const porId = new Map(gravados.map((g) => [g.id, g.posicao]));
       atualizarPessoas((lista) =>
-        lista.map((p) => (p.id === no.id ? { ...p, posicao } : p)),
+        lista.map((p) => {
+          const posicao = porId.get(p.id);
+          return posicao ? { ...p, posicao } : p;
+        }),
       );
     },
     [servico, avisar, atualizarPessoas],
+  );
+
+  const aoMudarNos = useCallback(
+    (mudancas: NodeChange<NoDoCartao>[]) => {
+      setNos((atuais) => applyNodeChanges(mudancas, atuais));
+      // `dragging: false` com posição = fim do arraste ou passo das setas.
+      const finais = mudancas.flatMap((m) =>
+        m.type === "position" && m.dragging === false && m.position
+          ? [
+              {
+                id: m.id,
+                posicao: {
+                  x: Math.round(m.position.x),
+                  y: Math.round(m.position.y),
+                },
+              },
+            ]
+          : [],
+      );
+      void gravarPosicoes(finais);
+    },
+    [gravarPosicoes],
   );
 
   const aoLigar = useCallback(
@@ -469,7 +496,6 @@ function QuadroDoOrganograma({ servico, podeEditar }: OrganogramaAbaProps) {
           edges={ligacoes}
           nodeTypes={TIPOS_DE_NO}
           onNodesChange={aoMudarNos}
-          onNodeDragStop={(evento, no) => void aoSoltarCartao(evento, no)}
           onConnect={aoLigar}
           onEdgeClick={aoClicarLigacao}
           onPaneClick={() => setLigacaoClicada(null)}
