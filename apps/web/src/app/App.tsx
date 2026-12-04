@@ -1286,7 +1286,7 @@ export function App({
       destino: organograma ? "pessoas" : destino,
       ficha: null,
       listagem: organograma
-        ? { ...ESTADO_INICIAL_DA_LISTAGEM, aba: "organograma" }
+        ? { ...ESTADO_INICIAL_DA_LISTAGEM, aba: "organograma" as const }
         : ESTADO_INICIAL_DA_LISTAGEM,
       ano: anoCorrente(),
       abaDoDashboard: ABA_INICIAL_DO_DASHBOARD,
@@ -1576,7 +1576,7 @@ export function App({
     setFicha(null);
     setListagem(
       organograma
-        ? { ...ESTADO_INICIAL_DA_LISTAGEM, aba: "organograma" }
+        ? { ...ESTADO_INICIAL_DA_LISTAGEM, aba: "organograma" as const }
         : ESTADO_INICIAL_DA_LISTAGEM,
     );
     // T205 — o Dashboard abre pelo menu no ano corrente.

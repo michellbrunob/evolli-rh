@@ -13,7 +13,7 @@ import {
   within,
 } from "@testing-library/react";
 import type { ComponentType, MouseEvent, ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, type Mock, vi } from "vitest";
 import { ApiError } from "../../../api/colaboradoresClient";
 import type {
   OrganogramaApi,
@@ -137,9 +137,9 @@ function organograma(extra: Partial<OrganogramaApi> = {}): OrganogramaApi {
   };
 }
 
-function servico(
-  dados: OrganogramaApi | Error = organograma(),
-): ServicoDoOrganograma & Record<string, ReturnType<typeof vi.fn>> {
+function servico(dados: OrganogramaApi | Error = organograma()): {
+  [K in keyof ServicoDoOrganograma]: Mock<ServicoDoOrganograma[K]>;
+} {
   return {
     consultar: vi.fn(() =>
       dados instanceof Error ? Promise.reject(dados) : Promise.resolve(dados),

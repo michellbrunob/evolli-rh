@@ -1593,6 +1593,7 @@ function abrirAba(
     | "Em admissão"
     | "Férias e ausências"
     | "Escala de trabalho"
+    | "Organograma"
     | "Desligados"
     | "Todos",
 ) {
