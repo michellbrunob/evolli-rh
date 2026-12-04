@@ -37,6 +37,8 @@ export type MotivoDoCampo =
   | "fora_de_ordem"
   | "ja_encerrada"
   | "sobreposta"
+  // T230 — gestor direto que já é subordinado (direto ou indireto) da pessoa.
+  | "ciclo"
   // T215 — Férias e ausências.
   | "obrigatorio"
   | "nao_se_aplica"

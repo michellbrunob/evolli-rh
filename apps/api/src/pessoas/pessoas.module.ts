@@ -7,6 +7,8 @@ import { ColaboradorController } from "./colaborador/colaborador.controller";
 import { ColaboradorService } from "./colaborador/colaborador.service";
 import { ContratoColaboradorController } from "./colaborador/contrato-colaborador.controller";
 import { ContratoColaboradorService } from "./colaborador/contrato-colaborador.service";
+import { OrganogramaController } from "./organograma/organograma.controller";
+import { OrganogramaService } from "./organograma/organograma.service";
 import { DesativacaoColaboradorController } from "./colaborador/desativacao-colaborador.controller";
 import { DesativacaoColaboradorService } from "./colaborador/desativacao-colaborador.service";
 import {
@@ -103,6 +105,8 @@ import { ComentarioColaboradorService } from "./comentarios/comentario-colaborad
     TipoDocumentoPersonalizadoController,
     // T215 — contrato do vínculo na edição do colaborador.
     ContratoColaboradorController,
+    // T230 — o organograma da empresa ativa.
+    OrganogramaController,
     DesativacaoColaboradorController,
     // T215 — Férias e ausências.
     AusenciasController,
@@ -133,6 +137,7 @@ import { ComentarioColaboradorService } from "./comentarios/comentario-colaborad
     DocumentoColaboradorService,
     TipoDocumentoPersonalizadoService,
     ContratoColaboradorService,
+    OrganogramaService,
     DesativacaoColaboradorService,
     AusenciasService,
     BeneficiosService,

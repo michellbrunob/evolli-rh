@@ -31,8 +31,8 @@ reorganização por IA (R-19), que fica fora da v1.
 - **D6 — Gestor fora da árvore (R-05).** Gestor sem vínculo ativo (desligado, desativado ou de
   outra empresa) não entra; o subordinado aparece sem gestor e um aviso discreto conta quantas
   pessoas estão nessa situação.
-- **D7 — Regras do gestor, no servidor (R-06).** Não pode ser a própria pessoa; precisa ter vínculo
-  ativo e sem desativação na mesma empresa; não pode formar ciclo (A gestor de B e B gestor de A,
+- **D7 — Regras do gestor, no servidor (R-06).** Não pode ser a própria pessoa; não pode estar
+  desligado nem desativado na mesma empresa (vínculo ativo ou em admissão); não pode formar ciclo (A gestor de B e B gestor de A,
   em qualquer profundidade). Vale no organograma e em Dados profissionais — ali, o gestor já gravado
   continua aceito quando o resto do contrato é salvo. O seletor da ficha também deixa de oferecer os
   subordinados diretos e indiretos.

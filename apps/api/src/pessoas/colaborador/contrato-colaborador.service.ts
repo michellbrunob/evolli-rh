@@ -17,6 +17,10 @@ import {
 } from "./contrato-admissao";
 import { RegistrarContratoColaboradorDto } from "./contrato-colaborador.dto";
 import { escolherVinculoPrincipal } from "./vinculo-principal";
+import {
+  travarHierarquia,
+  validarGestorDireto,
+} from "../organograma/gestor-direto";
 import { DesativacaoColaboradorService } from "./desativacao-colaborador.service";
 import {
   decidirSalarioDoContrato,
@@ -187,19 +191,6 @@ export class ContratoColaboradorService {
     }
 
     const enviado = contratoEnviado(dto);
-    if (enviado.gestorDiretoId !== null) {
-      const gestorValido =
-        enviado.gestorDiretoId !== colaboradorId &&
-        (await this.prisma.vinculoFuncional.findFirst({
-          where: { colaboradorId: enviado.gestorDiretoId, empresaId },
-          select: { id: true },
-        })) !== null;
-      if (!gestorValido) {
-        throw new CamposRecusadosException([
-          { campo: "gestorDiretoId", motivo: "indisponivel" },
-        ]);
-      }
-    }
 
     const novaMatricula =
       dto.matricula === undefined ? principal.matricula : dto.matricula;
@@ -207,6 +198,28 @@ export class ContratoColaboradorService {
     const estado = await this.desativacao.estado(colaboradorId, empresaId);
     try {
       return await this.prisma.$transaction(async (tx) => {
+        // T230 — gestor novo: a própria pessoa não, nem quem está desligado
+        // ou desativado na empresa, e sem fechar ciclo. O gestor já gravado
+        // continua aceito (pode ter saído depois).
+        if (enviado.gestorDiretoId !== null) {
+          const gravado = await tx.contratoVinculo.findUnique({
+            where: { vinculoId: principal.id },
+            select: { gestorDiretoColaboradorId: true },
+          });
+          if (enviado.gestorDiretoId !== gravado?.gestorDiretoColaboradorId) {
+            await travarHierarquia(tx, empresaId);
+            const recusa = await validarGestorDireto(tx, {
+              empresaId,
+              colaboradorId,
+              gestorId: enviado.gestorDiretoId,
+            });
+            if (recusa !== null) {
+              throw new CamposRecusadosException([
+                { campo: "gestorDiretoId", motivo: recusa },
+              ]);
+            }
+          }
+        }
         let vinculo = principal;
         if (novaMatricula !== principal.matricula) {
           if (novaMatricula !== null) {

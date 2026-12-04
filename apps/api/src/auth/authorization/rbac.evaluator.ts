@@ -14,6 +14,7 @@ import {
   isRecrutamentoResource,
   isContatosResource,
   isContratoResource,
+  isOrganogramaResource,
   isDadosPessoaisResource,
   isDocumentosColaboradorResource,
   isDocumentosResource,
@@ -104,6 +105,10 @@ export function evaluatePermission(
       if (isContratoResource(target.resource)) {
         // T215 — mesma matriz dos dados pessoais: rh e dp leem e editam na
         // empresa ativa; master_tecnico so le; os demais, negados.
+        return evaluateDadosPessoais(subject, target);
+      }
+      if (isOrganogramaResource(target.resource)) {
+        // T230 — a matriz do contrato (o gestor direto é dele).
         return evaluateDadosPessoais(subject, target);
       }
       if (isDocumentosColaboradorResource(target.resource)) {

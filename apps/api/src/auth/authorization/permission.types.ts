@@ -158,6 +158,16 @@ export const CONTRATO_RESOURCES = ["contrato_vinculo"] as const;
 export type ContratoResource = (typeof CONTRATO_RESOURCES)[number];
 
 /**
+ * T230 — o organograma da empresa: a árvore por gestor direto, a posição dos
+ * cartões e o selo de gestor. Mesma matriz do contrato (o gestor direto é
+ * dele): `rh` e `dp` leem e editam na empresa ativa; o `master_tecnico` tem
+ * acesso total (T221); os demais papéis são negados.
+ */
+export const ORGANOGRAMA_RESOURCES = ["organograma"] as const;
+
+export type OrganogramaResource = (typeof ORGANOGRAMA_RESOURCES)[number];
+
+/**
  * T215 — Férias e ausências: a lista, o saldo e a simulação (`read`), o
  * registro (`create`) e as decisões (`alter`: aprovar, recusar,
  * cancelar). `rh` e `dp` fazem tudo na empresa ativa; o `master_tecnico`
@@ -338,6 +348,7 @@ export type AuthorizationResource =
   | DadosPessoaisResource
   | DocumentosColaboradorResource
   | ContratoResource
+  | OrganogramaResource
   | AusenciaResource
   | EscalaResource
   | BeneficioResource
@@ -463,6 +474,12 @@ export function isContratoResource(
   resource: AuthorizationResource,
 ): resource is ContratoResource {
   return (CONTRATO_RESOURCES as readonly string[]).includes(resource);
+}
+
+export function isOrganogramaResource(
+  resource: AuthorizationResource,
+): resource is OrganogramaResource {
+  return (ORGANOGRAMA_RESOURCES as readonly string[]).includes(resource);
 }
 
 export function isDadosPessoaisResource(

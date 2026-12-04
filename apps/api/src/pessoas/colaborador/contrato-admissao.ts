@@ -17,6 +17,7 @@ import {
 } from "class-validator";
 import { CamposRecusadosException } from "../../common/erros/recusa-por-campo";
 import { registrarSalarioDaAdmissao } from "../salarios/salario-vigente";
+import { podeSerGestorNaEmpresa } from "../organograma/gestor-direto";
 
 /**
  * T209 — contrato da admissão (etapa 2 do Novo colaborador, decisão de
@@ -278,15 +279,16 @@ export async function gravarContratoNaAdmissao(
 ): Promise<ContratoDaAdmissao | null> {
   const enviado = contratoEnviado(dto);
   if (!contratoTemValor(enviado)) return null;
+  // T230 — o gestor não pode estar desligado nem desativado na empresa. A
+  // pessoa admitida ainda não tem subordinados: sem ciclo possível.
   if (enviado.gestorDiretoId !== null) {
-    const doGestor = await tx.vinculoFuncional.findFirst({
-      where: {
-        colaboradorId: enviado.gestorDiretoId,
-        empresaId: alvo.empresaId,
-      },
-      select: { id: true },
-    });
-    if (!doGestor) {
+    if (
+      !(await podeSerGestorNaEmpresa(
+        tx,
+        enviado.gestorDiretoId,
+        alvo.empresaId,
+      ))
+    ) {
       throw new CamposRecusadosException([
         { campo: "contrato.gestorDiretoId", motivo: "indisponivel" },
       ]);
