@@ -42,6 +42,10 @@
 
 import { rotaDePesquisasDoFragmento } from "../screens/pesquisas/rotasDePesquisas";
 import { rotaDeDesenvolvimentoDoFragmento } from "../screens/desenvolvimento/rotasDeDesenvolvimento";
+import {
+  destinoDaRotaDeRecrutamento,
+  rotaDeRecrutamentoDoFragmento,
+} from "../screens/recrutamento/rotasDeRecrutamento";
 
 /** Destinos com URL própria. Fechada: destino fora dela não tem rota. */
 const ROTA_POR_DESTINO: Readonly<Record<string, string>> = {
@@ -62,6 +66,10 @@ const ROTA_POR_DESTINO: Readonly<Record<string, string>> = {
   pesquisas: "#/pesquisas",
   // T218 — o módulo Desenvolvimento (as subtelas vivem dentro dele).
   desenvolvimento: "#/desenvolvimento",
+  // T229 — o módulo Recrutamento: Vagas e o Banco de talentos (as subtelas
+  // vivem dentro dele).
+  recrutamento: "#/recrutamento",
+  "banco-de-talentos": "#/recrutamento/banco-de-talentos",
   // T182 — tela própria do catálogo de jornadas: recarregar volta a ela.
   // T215 — o quadro da escala (o id fica `jornadas-trabalho`) e os turnos,
   // sub-página dele.
@@ -761,6 +769,10 @@ export function destinoDaRota(fragmento: string): string | null {
   // T218 — toda tela do módulo Desenvolvimento (lista, modelos, PDI...).
   if (rotaDeDesenvolvimentoDoFragmento(fragmento) !== null)
     return "desenvolvimento";
+  // T229 — toda tela do Recrutamento (o banco e o perfil marcam o Banco).
+  const rotaDeRecrutamento = rotaDeRecrutamentoDoFragmento(fragmento);
+  if (rotaDeRecrutamento !== null)
+    return destinoDaRotaDeRecrutamento(rotaDeRecrutamento);
   if (fragmento === ROTA_DO_MODULO_CONFIGURACOES) return "configuracoes";
   // T224 — as duas páginas do Portal do RH.
   if (paginaDoPortalRh(fragmento) !== null) return "portal-colaborador";

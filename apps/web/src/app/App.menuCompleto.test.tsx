@@ -55,12 +55,6 @@ const ITENS_EM_DESENVOLVIMENTO = [
   "Roadmap",
 ];
 
-/** Subitens indisponíveis: [cabeçalho que os revela, subitem]. */
-const SUBITENS_EM_DESENVOLVIMENTO: ReadonlyArray<readonly [string, string]> = [
-  ["Recrutamento", "Vagas"],
-  ["Recrutamento", "Banco de talentos"],
-];
-
 const navegacao = () =>
   screen.getByRole("navigation", { name: "Navegação do painel" });
 
@@ -259,30 +253,18 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     },
   );
 
-  it.each(SUBITENS_EM_DESENVOLVIMENTO)(
-    "subitem %s › %s pelo teclado (Enter/Espaço = click): aviso, Escape e foco devolvido",
-    async (pai, rotulo) => {
-      render(<App papelDoAtor="rh" destinoInicial="dashboard" />);
-      abrirCabecalho(pai);
-      const hash = window.location.hash;
-      const titulo = tituloDaTela();
-      const botao = item(rotulo);
-      expect(botao).toHaveAttribute("aria-disabled", "true");
-      expect(botao).toHaveAccessibleDescription(MENSAGEM);
-      act(() => botao.focus());
-      fireEvent.click(botao, { detail: 0 });
-
-      expect(aviso()).toHaveTextContent(MENSAGEM);
-      expect(window.location.hash).toBe(hash);
-      expect(tituloDaTela()).toBe(titulo);
-      await waitFor(() =>
-        expect(aviso()!.contains(document.activeElement)).toBe(true),
-      );
-      fireEvent.keyDown(document.activeElement!, { key: "Escape" });
-      expect(aviso()).toBeNull();
-      expect(botao).toHaveFocus();
-    },
-  );
+  it("T229 — Recrutamento é módulo: Vagas e Banco de talentos navegam pela URL própria", () => {
+    render(<App papelDoAtor="rh" destinoInicial="dashboard" />);
+    abrirCabecalho("Recrutamento");
+    const vagas = item("Vagas");
+    expect(vagas).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(vagas);
+    expect(window.location.hash).toBe("#/recrutamento");
+    expect(item("Vagas")).toHaveAttribute("aria-current", "page");
+    fireEvent.click(item("Banco de talentos"));
+    expect(window.location.hash).toBe("#/recrutamento/banco-de-talentos");
+    expect(item("Banco de talentos")).toHaveAttribute("aria-current", "page");
+  });
 
   it("o foco só entra no aviso já posicionado e visível (o navegador ignora foco em elemento oculto)", async () => {
     const original = HTMLElement.prototype.focus;
@@ -344,7 +326,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     expect(desenvolvimento).not.toHaveAttribute("aria-current");
   });
 
-  it("Recrutamento começa fechado (expansão futura) e, aberto, mostra Vagas e Banco de talentos; fecha de novo", () => {
+  it("Recrutamento (T229: módulo real) começa fechado e, aberto, mostra Vagas e Banco de talentos; fecha de novo", () => {
     render(<App papelDoAtor="rh" />);
     const botao = within(navegacao()).getByRole("button", {
       name: "Recrutamento",
@@ -354,7 +336,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
       document.getElementById(botao.getAttribute("aria-controls")!),
     ).not.toBeVisible();
     expect(botao).not.toHaveAttribute("aria-disabled");
-    expect(botao).toHaveAccessibleDescription(MENSAGEM);
+    expect(botao).not.toHaveAccessibleDescription(MENSAGEM);
     fireEvent.click(botao);
     expect(botao).toHaveAttribute("aria-expanded", "true");
     const regiao = document.getElementById(
@@ -494,14 +476,11 @@ describe("T209 — menu compacto: uma linha por item", () => {
     );
   });
 
-  it.each([...ITENS_EM_DESENVOLVIMENTO, "Recrutamento"])(
+  it.each(ITENS_EM_DESENVOLVIMENTO)(
     "%s: marca compacta de 'em desenvolvimento' na mesma linha, oculta do leitor de tela",
     (rotulo) => {
       render(<App papelDoAtor="rh" />);
-      const botao =
-        rotulo === "Recrutamento"
-          ? within(navegacao()).getByRole("button", { name: "Recrutamento" })
-          : item(rotulo);
+      const botao = item(rotulo);
       const marca = botao.querySelector(
         ".painel-nav__marca-em-desenvolvimento",
       );
@@ -597,7 +576,8 @@ describe("T209 — contrato do menu completo", () => {
     const ids = new Set(DESTINOS.map((d) => d.id));
     const entradas = entradasEmDesenvolvimento();
     // T218 — Desenvolvimento saiu dos subitens em desenvolvimento.
-    expect(entradas.length).toBe(ITENS_EM_DESENVOLVIMENTO.length + 3);
+    // T229 — Recrutamento (e os subitens dele) também.
+    expect(entradas.length).toBe(ITENS_EM_DESENVOLVIMENTO.length);
     for (const entrada of entradas) {
       expect(ids.has(entrada.id)).toBe(false);
       expect(rotaDoDestino(entrada.id)).toBeNull();
@@ -622,7 +602,7 @@ describe("T209 — contrato do menu completo", () => {
     const indisponiveis = navegacao().querySelectorAll<HTMLElement>(
       '[aria-disabled="true"]',
     );
-    expect(indisponiveis).toHaveLength(ITENS_EM_DESENVOLVIMENTO.length + 2);
+    expect(indisponiveis).toHaveLength(ITENS_EM_DESENVOLVIMENTO.length);
     for (const botao of indisponiveis) {
       expect(botao.tagName).toBe("BUTTON");
       expect(botao.textContent?.trim()).not.toBe("");

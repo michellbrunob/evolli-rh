@@ -1,0 +1,132 @@
+/**
+ * T229 — as rotas do Recrutamento: cada tela tem endereço próprio, ida e
+ * volta (fragmento ⇄ rota), e o que não é do módulo ou é inválido não vira
+ * tela. As páginas públicas decidem pelo código, não pelos textos.
+ */
+import { describe, expect, it } from "vitest";
+import {
+  destinoDaRotaDeRecrutamento,
+  enderecoDaCarreira,
+  enderecoDaVaga,
+  enderecoDoCadastro,
+  fragmentoDaRotaDeRecrutamento,
+  rotaDeRecrutamentoDoFragmento,
+  rotaPublicaDeRecrutamento,
+  type RotaDeRecrutamento,
+} from "./rotasDeRecrutamento";
+
+const VAGA = "11111111-1111-4111-8111-111111111111";
+const CAND = "22222222-2222-4222-8222-222222222222";
+const TAL = "33333333-3333-4333-8333-333333333333";
+
+describe("T229 — rotas do RH (#/recrutamento…)", () => {
+  const rotas: readonly RotaDeRecrutamento[] = [
+    { tela: "lista", aba: "abertas" },
+    { tela: "lista", aba: "rascunhos" },
+    { tela: "lista", aba: "encerradas" },
+    { tela: "novaVaga" },
+    { tela: "publicada", vagaId: VAGA },
+    { tela: "vaga", vagaId: VAGA, aba: "candidatos", vista: "quadro" },
+    { tela: "vaga", vagaId: VAGA, aba: "sobre", vista: "lista" },
+    { tela: "editar", vagaId: VAGA, secao: 3 },
+    { tela: "candidato", vagaId: VAGA, candidaturaId: CAND },
+    { tela: "contratar", vagaId: VAGA, candidaturaId: CAND },
+    { tela: "banco" },
+    { tela: "talento", talentoId: TAL },
+  ];
+
+  it.each(rotas.map((r) => [fragmentoDaRotaDeRecrutamento(r), r] as const))(
+    "%s vai e volta sem perda",
+    (fragmento, rota) => {
+      expect(rotaDeRecrutamentoDoFragmento(fragmento)).toEqual(rota);
+    },
+  );
+
+  it("a lista é o endereço curto; a aba padrão não aparece", () => {
+    expect(
+      fragmentoDaRotaDeRecrutamento({ tela: "lista", aba: "abertas" }),
+    ).toBe("#/recrutamento");
+    expect(rotaDeRecrutamentoDoFragmento("#/recrutamento?aba=xyz")).toEqual({
+      tela: "lista",
+      aba: "abertas",
+    });
+  });
+
+  it.each([
+    "#/recrutamentos",
+    "#/colaboradores",
+    "#/recrutamento/vaga/nao-e-uuid",
+    "#/recrutamento/vaga-publicada?vaga=abc",
+    `#/recrutamento/vaga/${VAGA}/candidato/xyz`,
+    `#/recrutamento/vaga/${VAGA}/candidato/${CAND}/outra`,
+    "#/recrutamento/banco-de-talentos/123",
+    "#/recrutamento/qualquer",
+  ])("%s não é tela do módulo", (fragmento) => {
+    expect(rotaDeRecrutamentoDoFragmento(fragmento)).toBeNull();
+  });
+
+  it("seção da edição fora de 1..5 volta para a 1", () => {
+    expect(
+      rotaDeRecrutamentoDoFragmento(
+        `#/recrutamento/vaga/${VAGA}/editar?secao=9`,
+      ),
+    ).toEqual({ tela: "editar", vagaId: VAGA, secao: 1 });
+  });
+
+  it("Banco e perfil marcam o item Banco de talentos; o resto, Vagas", () => {
+    expect(destinoDaRotaDeRecrutamento({ tela: "banco" })).toBe(
+      "banco-de-talentos",
+    );
+    expect(
+      destinoDaRotaDeRecrutamento({ tela: "talento", talentoId: TAL }),
+    ).toBe("banco-de-talentos");
+    expect(destinoDaRotaDeRecrutamento({ tela: "novaVaga" })).toBe(
+      "recrutamento",
+    );
+    expect(
+      destinoDaRotaDeRecrutamento({
+        tela: "candidato",
+        vagaId: VAGA,
+        candidaturaId: CAND,
+      }),
+    ).toBe("recrutamento");
+  });
+});
+
+describe("T229 — rotas públicas (sem login)", () => {
+  it("carreiras, cadastro e vaga: o código decide", () => {
+    expect(
+      rotaPublicaDeRecrutamento(enderecoDaCarreira("1234", "empresa-teste")),
+    ).toEqual({
+      tela: "carreiras",
+      codigo: "1234",
+    });
+    expect(
+      rotaPublicaDeRecrutamento(enderecoDoCadastro("1234", "empresa-teste")),
+    ).toEqual({
+      tela: "cadastro",
+      codigo: "1234",
+    });
+    expect(
+      rotaPublicaDeRecrutamento(
+        enderecoDaVaga("empresa-teste", "ab12cd", "analista"),
+      ),
+    ).toEqual({ tela: "vaga", codigoVaga: "ab12cd", candidatura: false });
+    expect(
+      rotaPublicaDeRecrutamento(
+        enderecoDaVaga("empresa-teste", "ab12cd", "analista", true),
+      ),
+    ).toEqual({ tela: "vaga", codigoVaga: "ab12cd", candidatura: true });
+  });
+
+  it.each([
+    "#/carreiras/ab/empresa",
+    "#/carreiras/1234/empresa/outra-coisa",
+    "#/vaga/empresa/AB12CD/analista",
+    "#/vaga/empresa/ab12/analista",
+    "#/recrutamento",
+    "#/inicio",
+  ])("%s não é página pública do Recrutamento", (hash) => {
+    expect(rotaPublicaDeRecrutamento(hash)).toBeNull();
+  });
+});

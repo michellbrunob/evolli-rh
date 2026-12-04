@@ -1,0 +1,246 @@
+/**
+ * T229 — o módulo Recrutamento: recebe a rota do shell (`#/recrutamento…`)
+ * e mostra a tela dela (vagas, nova vaga, divulgação, detalhe e funil,
+ * ficha do candidato, contratar, banco de talentos e perfil). Só RH e
+ * master; quem grava ou recusa é sempre o servidor.
+ */
+import { useEffect } from "react";
+import {
+  useTrilhaComplementar,
+  type NivelDaTrilha,
+} from "../../app/trilhaComplementar";
+import type { NovaAdmissaoScreenProps } from "../pessoas/NovaAdmissaoScreen";
+import { GarantirAvisos } from "../pesquisas/avisos";
+import { voltarAoTopo } from "../pesquisas/voltarAoTopo";
+import {
+  recrutamentoClient,
+  type ClienteDoRecrutamento,
+} from "../../api/recrutamentoClient";
+import { ListaDeVagas } from "./ListaDeVagas";
+import { NovaVaga } from "./NovaVaga";
+import { VagaPublicada } from "./VagaPublicada";
+import { DetalheDaVaga } from "./DetalheDaVaga";
+import { FichaDoCandidato } from "./FichaDoCandidato";
+import { ContratarCandidato } from "./ContratarCandidato";
+import { BancoDeTalentos, PerfilDoTalento } from "./BancoDeTalentos";
+import {
+  RECRUTAMENTO_TITULO_ID,
+  type RotaDeRecrutamento,
+} from "./rotasDeRecrutamento";
+import "./Recrutamento.css";
+
+export { RECRUTAMENTO_TITULO_ID };
+
+export interface OpcoesDaNavegacaoDeRecrutamento {
+  /** Troca a entrada do histórico em vez de criar outra (abas, correções). */
+  readonly substituir?: boolean;
+}
+
+export function RecrutamentoModulo({
+  rota,
+  onNavegar,
+  semEmpresa = false,
+  empresaId,
+  empresaNome,
+  papel,
+  onAbrirAdmitido,
+  cliente = recrutamentoClient,
+}: {
+  readonly rota: RotaDeRecrutamento;
+  readonly onNavegar: (
+    rota: RotaDeRecrutamento,
+    opcoes?: OpcoesDaNavegacaoDeRecrutamento,
+  ) => void;
+  /** Acesso global sem empresa ativa: pede a escolha. */
+  readonly semEmpresa?: boolean;
+  readonly empresaId: string | null;
+  readonly empresaNome: string;
+  readonly papel: string | null;
+  readonly onAbrirAdmitido: NovaAdmissaoScreenProps["onAbrirAdmitido"];
+  /** As chamadas ao servidor (os testes passam um falso). */
+  readonly cliente?: ClienteDoRecrutamento;
+}) {
+  useTrilhaComplementar(niveisDaTrilha(rota, onNavegar), () =>
+    onNavegar(
+      rota.tela === "banco" || rota.tela === "talento"
+        ? { tela: "banco" }
+        : { tela: "lista", aba: "abertas" },
+    ),
+  );
+  const chave =
+    rota.tela === "lista" || rota.tela === "vaga"
+      ? `${rota.tela}:${"vagaId" in rota ? rota.vagaId : ""}`
+      : JSON.stringify(rota);
+  useEffect(() => {
+    voltarAoTopo();
+  }, [chave]);
+
+  if (semEmpresa) {
+    return (
+      <div className="recrut">
+        <h1 id={RECRUTAMENTO_TITULO_ID} tabIndex={-1}>
+          Recrutamento
+        </h1>
+        <p className="recrut__mudo" role="status">
+          Escolha uma empresa ativa no menu para ver as vagas e o banco de
+          talentos.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <GarantirAvisos>
+      <Tela
+        key={chave}
+        rota={rota}
+        cliente={cliente}
+        empresaId={empresaId}
+        empresaNome={empresaNome}
+        papel={papel}
+        onAbrirAdmitido={onAbrirAdmitido}
+        onNavegar={onNavegar}
+      />
+    </GarantirAvisos>
+  );
+}
+
+/** Os níveis da trilha depois de "Recrutamento", por tela. */
+export function niveisDaTrilha(
+  rota: RotaDeRecrutamento,
+  onNavegar: (rota: RotaDeRecrutamento) => void,
+): readonly NivelDaTrilha[] | null {
+  const vagas: NivelDaTrilha = {
+    rotulo: "Vagas",
+    onSelecionar: () => onNavegar({ tela: "lista", aba: "abertas" }),
+  };
+  switch (rota.tela) {
+    case "lista":
+      return null;
+    case "banco":
+      return null;
+    case "novaVaga":
+      return [vagas, { rotulo: "Nova vaga" }];
+    case "publicada":
+      return [vagas, { rotulo: "Vaga publicada" }];
+    case "editar":
+      return [vagas, { rotulo: "Editar vaga" }];
+    case "vaga":
+      return [vagas, { rotulo: "Vaga" }];
+    case "candidato":
+    case "contratar": {
+      const vaga: NivelDaTrilha = {
+        rotulo: "Vaga",
+        onSelecionar: () =>
+          onNavegar({
+            tela: "vaga",
+            vagaId: rota.vagaId,
+            aba: "candidatos",
+            vista: "quadro",
+          }),
+      };
+      return rota.tela === "candidato"
+        ? [vagas, vaga, { rotulo: "Candidato" }]
+        : [vagas, vaga, { rotulo: "Contratar" }];
+    }
+    case "talento":
+      return [{ rotulo: "Perfil" }];
+  }
+}
+
+function Tela({
+  rota,
+  cliente,
+  empresaId,
+  empresaNome,
+  papel,
+  onAbrirAdmitido,
+  onNavegar,
+}: {
+  readonly rota: RotaDeRecrutamento;
+  readonly cliente: ClienteDoRecrutamento;
+  readonly empresaId: string | null;
+  readonly empresaNome: string;
+  readonly papel: string | null;
+  readonly onAbrirAdmitido: NovaAdmissaoScreenProps["onAbrirAdmitido"];
+  readonly onNavegar: (
+    rota: RotaDeRecrutamento,
+    opcoes?: OpcoesDaNavegacaoDeRecrutamento,
+  ) => void;
+}) {
+  switch (rota.tela) {
+    case "lista":
+      return (
+        <ListaDeVagas cliente={cliente} aba={rota.aba} onNavegar={onNavegar} />
+      );
+    case "novaVaga":
+      return (
+        <NovaVaga
+          cliente={cliente}
+          empresaId={empresaId}
+          empresaNome={empresaNome}
+          onNavegar={onNavegar}
+        />
+      );
+    case "editar":
+      return (
+        <NovaVaga
+          cliente={cliente}
+          empresaId={empresaId}
+          empresaNome={empresaNome}
+          vagaId={rota.vagaId}
+          secaoInicial={rota.secao}
+          onNavegar={onNavegar}
+        />
+      );
+    case "publicada":
+      return (
+        <VagaPublicada
+          cliente={cliente}
+          vagaId={rota.vagaId}
+          empresaNome={empresaNome}
+          onNavegar={onNavegar}
+        />
+      );
+    case "vaga":
+      return (
+        <DetalheDaVaga
+          cliente={cliente}
+          vagaId={rota.vagaId}
+          aba={rota.aba}
+          vista={rota.vista}
+          onNavegar={onNavegar}
+        />
+      );
+    case "candidato":
+      return (
+        <FichaDoCandidato
+          cliente={cliente}
+          vagaId={rota.vagaId}
+          candidaturaId={rota.candidaturaId}
+          onNavegar={onNavegar}
+        />
+      );
+    case "contratar":
+      return (
+        <ContratarCandidato
+          cliente={cliente}
+          vagaId={rota.vagaId}
+          candidaturaId={rota.candidaturaId}
+          papel={papel}
+          onAbrirAdmitido={onAbrirAdmitido}
+          onNavegar={onNavegar}
+        />
+      );
+    case "banco":
+      return <BancoDeTalentos cliente={cliente} onNavegar={onNavegar} />;
+    case "talento":
+      return (
+        <PerfilDoTalento
+          cliente={cliente}
+          talentoId={rota.talentoId}
+          onNavegar={onNavegar}
+        />
+      );
+  }
+}
