@@ -21,6 +21,7 @@ import { EmailModule } from "./email/email.module";
 import { SistemaModule } from "./sistema/sistema.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
 import { PortalModule } from "./portal/portal.module";
+import { VersaoModule } from "./versao/versao.module";
 
 @Module({
   imports: [
@@ -55,6 +56,8 @@ import { PortalModule } from "./portal/portal.module";
     DashboardModule,
     // T224 — Portal do colaborador.
     PortalModule,
+    // T227 — a release em execução, para o aviso de versão nova.
+    VersaoModule,
   ],
 })
 export class AppModule {}
