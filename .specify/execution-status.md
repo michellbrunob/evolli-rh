@@ -3546,10 +3546,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t225-mural-portal.md](../docs/decisions/t225-mural-portal.md).
 
-## E-mails do sistema — T226 (em andamento; sem PR)
+## E-mails do sistema — T226 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                            |
-| ------ | ---------------- | --------------------------------------------------------------------------------- |
-| T226   | **Em andamento** | E-mails do sistema em paridade com a referência: acesso, aprovações, engajamento. |
+| Tarefa | Estado                                    | Escopo                                                                            |
+| ------ | ----------------------------------------- | --------------------------------------------------------------------------------- |
+| T226   | **Integrada** (PR #217, squash `2cea5b7`) | E-mails do sistema em paridade com a referência: acesso, aprovações, engajamento. |
 
 **Decisão:** [t226-emails-sistema.md](../docs/decisions/t226-emails-sistema.md).
+
+## Versão e novidades — T227 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                           |
+| ------ | ---------------- | -------------------------------------------------------------------------------- |
+| T227   | **Em andamento** | Versão v1.0.0, Sobre o Evolli, Configurações › Novidades e aviso de versão nova. |
+
+**Decisão:** [t227-versao-novidades.md](../docs/decisions/t227-versao-novidades.md).
