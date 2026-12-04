@@ -3727,14 +3727,26 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         prazos, lembrete da política de férias e marketing.
 
 124.  **T227 - Versão e novidades**
-      - **Estado:** em andamento na branch `codex/t227-versao-novidades`, a partir do squash da T226
-        em `main` (`2cea5b7`, PR #217). Sem PR.
+      - **Estado:** **integrada** em `main` pela PR #218 (squash `cad4838`, 04/12/2026).
       - **Objetivo:** versão v1.0.0 discreta no menu lateral e no acesso, "Sobre o Evolli" no menu da
         conta, Configurações › Novidades com o histórico versionado no repositório e aviso de versão
         nova (Atualizar agora, Depois, Ver novidades) que respeita a guarda de saída, conforme o
         [documento de decisão](../docs/decisions/t227-versao-novidades.md) e o
         [planejamento](../docs/decisions/planejamento-operacao-versoes-e-novidades.md).
       - **Fora de escopo:** SSE, webhook de publicação, editor de novidades, service worker e IA.
+
+125.  **T228 - Recrutamento (fatia 1)**
+      - **Estado:** em andamento na branch `codex/t228-recrutamento`, a partir do squash da T227 em
+        `main` (`cad4838`, PR #218). Sem PR.
+      - **Objetivo:** módulo Recrutamento com vagas (lista por situação, Nova vaga em 5 etapas com
+        rascunho, publicar, editar, encerrar, reabrir, duplicar e excluir, tela "Vaga publicada"),
+        funil de 5 etapas fixas em quadro e lista, ficha do candidato, reprovação com motivos,
+        aprovação e contratação pela Nova admissão, páginas públicas (vaga, carreiras, candidatura e
+        cadastro no banco de talentos), e-mails ao candidato pela fila e banco de talentos básico com
+        exclusão a pedido, conforme o
+        [documento de decisão](../docs/decisions/t228-recrutamento.md).
+      - **Fora de escopo:** indicadores da vaga, editor da página de carreiras, importação de
+        currículos, QR code e cartaz, exportação, envio de pesquisa, admissão digital e IA.
 
 ## Regra obrigatória para as próximas tarefas
 

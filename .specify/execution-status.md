@@ -3554,10 +3554,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t226-emails-sistema.md](../docs/decisions/t226-emails-sistema.md).
 
-## Versão e novidades — T227 (em andamento; sem PR)
+## Versão e novidades — T227 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                           |
-| ------ | ---------------- | -------------------------------------------------------------------------------- |
-| T227   | **Em andamento** | Versão v1.0.0, Sobre o Evolli, Configurações › Novidades e aviso de versão nova. |
+| Tarefa | Estado                                    | Escopo                                                                           |
+| ------ | ----------------------------------------- | -------------------------------------------------------------------------------- |
+| T227   | **Integrada** (PR #218, squash `cad4838`) | Versão v1.0.0, Sobre o Evolli, Configurações › Novidades e aviso de versão nova. |
 
 **Decisão:** [t227-versao-novidades.md](../docs/decisions/t227-versao-novidades.md).
+
+## Recrutamento — T228 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                  |
+| ------ | ---------------- | --------------------------------------------------------------------------------------- |
+| T228   | **Em andamento** | Vagas, funil de candidatos, páginas públicas, e-mails ao candidato e banco de talentos. |
+
+**Decisão:** [t228-recrutamento.md](../docs/decisions/t228-recrutamento.md).
