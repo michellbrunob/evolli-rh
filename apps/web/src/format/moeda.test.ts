@@ -6,6 +6,7 @@ import {
   lerReais,
 } from "./moeda";
 import { completarReais, mascararReais } from "./moeda";
+import { formatarInteiro, formatarReais } from "./moeda";
 import {
   formatarCompetenciaAbreviada,
   formatarCompetenciaPorExtenso,
@@ -71,5 +72,17 @@ describe("T215 — digitação de valores em reais (como em Benefícios)", () =>
     expect(completarReais("0,5")).toBe("0,50");
     expect(completarReais("")).toBe("");
     expect(completarReais("3.520,")).toBe("3.520,00");
+  });
+});
+
+describe("T229 — reais e inteiros", () => {
+  it("formatarReais leva ao formato R$ com centavos", () => {
+    expect(formatarReais(3000)).toBe("R$ 3.000,00");
+    expect(formatarReais(1234.5)).toBe("R$ 1.234,50");
+  });
+  it("formatarInteiro separa milhar com ponto", () => {
+    expect(formatarInteiro(5000)).toBe("5.000");
+    expect(formatarInteiro(999)).toBe("999");
+    expect(formatarInteiro(1234567)).toBe("1.234.567");
   });
 });

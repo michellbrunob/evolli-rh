@@ -67,3 +67,17 @@ export function completarReais(texto: string): string {
   const [inteiro, centavos = ""] = mascarado.split(",");
   return `${inteiro || "0"},${centavos.padEnd(2, "0")}`;
 }
+
+/** T229 — reais (número) → `R$ 1.234,56`. */
+export function formatarReais(reais: number): string {
+  return formatarCentavos(Math.round(reais * 100));
+}
+
+/** T229 — inteiro com separador de milhar (`5.000`), sem depender do navegador. */
+export function formatarInteiro(n: number): string {
+  const sinal = n < 0 ? "−" : "";
+  return (
+    sinal +
+    String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ".")
+  );
+}

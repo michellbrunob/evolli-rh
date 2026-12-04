@@ -577,3 +577,14 @@ export function diaCurtoComSemana(valor: string): string {
   const semana = new Date(`${valor}T00:00:00Z`).getUTCDay();
   return `${SEMANA_ABREVIADA[semana]}, ${dm}`;
 }
+
+/**
+ * T229 — instante → só o dia (`DD/MM/AAAA`), no fuso de negócio. Ausente ou
+ * inválido devolve `—`, como `formatarInstante`.
+ */
+export function formatarDiaDoInstante(
+  valor: string | null | undefined,
+): string {
+  const texto = formatarInstante(valor);
+  return texto === AUSENTE ? AUSENTE : texto.slice(0, 10);
+}

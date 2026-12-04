@@ -13,6 +13,8 @@ import type {
   SituacaoDoTalento,
 } from "../../api/recrutamentoClient";
 import { plural } from "../../format/plural";
+import { formatarInteiro, formatarReais } from "../../format/moeda";
+import { formatarDiaDoInstante, formatarInstante } from "../../format/data";
 
 export const AREAS: Readonly<Record<string, string>> = {
   comercial: "Comercial",
@@ -213,7 +215,7 @@ export function errosDaEtapa(etapa: number, d: DadosDaVaga): ErrosDaVaga {
   if (etapa === 2) {
     if (!preenchido(d.descricao)) e.descricao = "Escreva a descrição da vaga.";
     else if (tamanho(d.descricao!) > LIMITES.descricao)
-      e.descricao = `Use até ${LIMITES.descricao.toLocaleString("pt-BR")} caracteres.`;
+      e.descricao = `Use até ${formatarInteiro(LIMITES.descricao)} caracteres.`;
     if (itens(d.responsabilidades).length === 0)
       e.responsabilidades = "Inclua ao menos uma responsabilidade.";
     if (itens(d.requisitosObrigatorios).length === 0)
@@ -242,7 +244,7 @@ export function errosDaEtapa(etapa: number, d: DadosDaVaga): ErrosDaVaga {
   }
   if (etapa === 4) {
     if (tamanho(d.perfilDesejado ?? "") > LIMITES.perfilDesejado)
-      e.perfilDesejado = `Use até ${LIMITES.perfilDesejado.toLocaleString("pt-BR")} caracteres.`;
+      e.perfilDesejado = `Use até ${formatarInteiro(LIMITES.perfilDesejado)} caracteres.`;
     if (
       d.competencias.some((c) => !preenchido(c.nome) && preenchido(c.indicador))
     )
@@ -430,7 +432,7 @@ export function diasDesde(iso: string, agora: Date = new Date()): number {
 // ------------------------------------------------------------- texto
 
 export function moeda(valor: number): string {
-  return valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return formatarReais(valor);
 }
 
 export function faixaSalarial(min: number | null, max: number | null): string {
@@ -488,26 +490,17 @@ export function cpfLegivel(cpf: string): string {
 
 export function tamanhoLegivel(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
+  const decimos = Math.round((bytes / (1024 * 1024)) * 10);
+  const resto = decimos % 10;
+  return `${Math.floor(decimos / 10)}${resto ? `,${resto}` : ""} MB`;
 }
 
 export function dataCurta(iso: string | null): string {
-  if (!iso) return "—";
-  return new Date(iso).toLocaleDateString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
+  return formatarDiaDoInstante(iso);
 }
 
 export function dataEHora(iso: string): string {
-  return new Date(iso).toLocaleString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatarInstante(iso);
 }
 
 // ------------------------------------------------- divulgação (R-10)

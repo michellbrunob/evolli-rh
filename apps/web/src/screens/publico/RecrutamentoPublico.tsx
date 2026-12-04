@@ -35,6 +35,8 @@ import {
   enderecoDoCadastro,
 } from "../recrutamento/rotasDeRecrutamento";
 import { ROTAS_INSTITUCIONAIS, RodapePublico } from "./RodapePublico";
+import { formatarReais } from "../../format/moeda";
+import { formatarInstante } from "../../format/data";
 import "./AcessoDoPortal.css";
 import "./RecrutamentoPublico.css";
 
@@ -51,7 +53,7 @@ const EXPERIENCIAS = [
 ] as const;
 
 function moeda(n: number): string {
-  return n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  return formatarReais(n);
 }
 
 function faixa(s: { minimo: number | null; maximo: number | null }): string {
@@ -846,11 +848,7 @@ function FormularioDoCandidato({
               {tipo === "vaga" ? "Candidatura recebida" : "Currículo recebido"}
             </strong>
             <div className="recrut-pub__mudo">
-              Hoje,{" "}
-              {enviadoEm.toLocaleTimeString("pt-BR", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
+              Hoje às {formatarInstante(enviadoEm.toISOString()).slice(-5)}
             </div>
           </li>
           <li>

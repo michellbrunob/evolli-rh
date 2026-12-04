@@ -53,6 +53,8 @@ export const ROTA_DA_LISTA_DE_VAGAS: RotaDeRecrutamento = {
 export const ROTA_DO_BANCO: RotaDeRecrutamento = { tela: "banco" };
 
 const PREFIXO = "#/recrutamento";
+const PREFIXO_COM_CAMINHO = PREFIXO + "/";
+const PREFIXO_COM_BUSCA = PREFIXO + "?";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ABAS: readonly AbaDaLista[] = ["abertas", "rascunhos", "encerradas"];
 
@@ -62,8 +64,8 @@ export function rotaDeRecrutamentoDoFragmento(
 ): RotaDeRecrutamento | null {
   if (
     fragmento !== PREFIXO &&
-    !fragmento.startsWith(`${PREFIXO}/`) &&
-    !fragmento.startsWith(`${PREFIXO}?`)
+    !fragmento.startsWith(PREFIXO_COM_CAMINHO) &&
+    !fragmento.startsWith(PREFIXO_COM_BUSCA)
   )
     return null;
   const [caminho = "", busca = ""] = fragmento.slice(PREFIXO.length).split("?");

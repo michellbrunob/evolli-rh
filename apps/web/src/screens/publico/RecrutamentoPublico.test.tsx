@@ -45,13 +45,11 @@ function falso(p: Partial<Cliente> = {}): Cliente {
     candidatar: vi.fn().mockResolvedValue(PASSE),
     cadastrar: vi.fn().mockResolvedValue(PASSE),
     enviarCurriculo: vi.fn().mockResolvedValue({ ok: true, curriculo: "c1" }),
-    cep: vi
-      .fn()
-      .mockResolvedValue({
-        cidade: "Cidade do CEP",
-        uf: "MG",
-        bairro: "Bairro do CEP",
-      }),
+    cep: vi.fn().mockResolvedValue({
+      cidade: "Cidade do CEP",
+      uf: "MG",
+      bairro: "Bairro do CEP",
+    }),
     ...p,
   } as Cliente;
 }
@@ -87,6 +85,10 @@ async function preencher(
   fireEvent.change(screen.getByLabelText(/^CEP/), {
     target: { value: "30140071" },
   });
+  // O CEP preenche a cidade (resposta assíncrona do cliente falso).
+  await waitFor(() =>
+    expect(screen.getByLabelText(/^Cidade/)).toHaveValue("Cidade do CEP"),
+  );
   fireEvent.change(screen.getByLabelText(/^Cargo que você procura/), {
     target: { value: "Analista" },
   });
@@ -211,14 +213,12 @@ describe("T229 — cadastro público no banco de talentos", () => {
 
   it("recusa do servidor por campo marca o campo", async () => {
     const api = falso({
-      cadastrar: vi
-        .fn()
-        .mockRejectedValue(
-          new ErroPublicoDoRecrutamento(400, {
-            codigo: "dados_invalidos",
-            camposRecusados: [{ campo: "cpf", motivo: "invalido" }],
-          }),
-        ),
+      cadastrar: vi.fn().mockRejectedValue(
+        new ErroPublicoDoRecrutamento(400, {
+          codigo: "dados_invalidos",
+          camposRecusados: [{ campo: "cpf", motivo: "invalido" }],
+        }),
+      ),
     });
     await preencher(api);
     enviar();
@@ -229,12 +229,10 @@ describe("T229 — cadastro público no banco de talentos", () => {
 
   it("banco fechado não mostra formulário", async () => {
     const api = falso({
-      carreiras: vi
-        .fn()
-        .mockResolvedValue({
-          ...CARREIRAS,
-          pagina: { ...CARREIRAS.pagina, bancoAberto: false },
-        }),
+      carreiras: vi.fn().mockResolvedValue({
+        ...CARREIRAS,
+        pagina: { ...CARREIRAS.pagina, bancoAberto: false },
+      }),
     });
     render(<CadastroNoBancoDeTalentos codigo="1234" api={api} />);
     expect(
