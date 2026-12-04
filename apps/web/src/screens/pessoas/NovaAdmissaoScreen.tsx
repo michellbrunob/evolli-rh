@@ -2543,6 +2543,7 @@ export function NovaAdmissaoScreen({
         onAbrirAdmitido={onAbrirAdmitido}
         onRecomecar={recomecar}
         onSair={onSair}
+        daCandidatura={preenchimento !== undefined}
         foto={foto}
         envioDaFoto={envioDaFoto}
         onTentarFotoDeNovo={() => {
@@ -2603,11 +2604,21 @@ export function NovaAdmissaoScreen({
         className="nova-admissao"
         tituloId={NOVA_ADMISSAO_TITULO_ID}
         titulo="Novo colaborador"
-        descricao="Preencha os dados em 4 etapas. Você pode salvar e continuar depois."
-        rotuloVoltar="Voltar para Colaboradores"
+        descricao={
+          // T229 — aberta pela candidatura: sem rascunho (o da conta é de
+          // outra admissão e não recebe os dados do candidato).
+          preenchimento
+            ? "Confira os dados do candidato e complete em 4 etapas."
+            : "Preencha os dados em 4 etapas. Você pode salvar e continuar depois."
+        }
+        rotuloVoltar={
+          preenchimento
+            ? "Voltar para o candidato"
+            : "Voltar para Colaboradores"
+        }
         onVoltarDaPagina={pedirCancelamento}
         acaoDoCabecalho={
-          admissao === null ? (
+          admissao === null && !preenchimento ? (
             <Button
               type="button"
               variant="secondary"
@@ -3816,6 +3827,11 @@ export function NovaAdmissaoScreen({
  */
 /** T195 — rótulo e valor, só os preenchidos, sem espaços nas pontas. */
 interface ConfirmacaoProps {
+  /**
+   * T229 — admissão aberta pela candidatura: sem "Registrar outra admissão"
+   * (repetiria o candidato) e o voltar leva ao candidato.
+   */
+  readonly daCandidatura?: boolean;
   /** O cargo digitado na admissão (criado agora, fora da lista carregada). */
   readonly cargoDigitado?: string;
   admissao: AdmissaoRegistradaApi;
@@ -3907,6 +3923,7 @@ function ConfirmacaoDaAdmissao({
   onAbrirAdmitido,
   onRecomecar,
   onSair,
+  daCandidatura = false,
   foto,
   envioDaFoto,
   onTentarFotoDeNovo,
@@ -4170,22 +4187,26 @@ function ConfirmacaoDaAdmissao({
           >
             Revisar contatos
           </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={onRecomecar}
-            // T213 — com documento subindo, recomeçar perderia o envio.
-            disabled={algumEnviando(documentos, enviosDosDocumentos)}
-            aria-describedby={
-              algumEnviando(documentos, enviosDosDocumentos)
-                ? "nova-admissao-documentos-aguarde"
-                : undefined
-            }
-          >
-            Registrar outra admissão
-          </Button>
+          {daCandidatura ? null : (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={onRecomecar}
+              // T213 — com documento subindo, recomeçar perderia o envio.
+              disabled={algumEnviando(documentos, enviosDosDocumentos)}
+              aria-describedby={
+                algumEnviando(documentos, enviosDosDocumentos)
+                  ? "nova-admissao-documentos-aguarde"
+                  : undefined
+              }
+            >
+              Registrar outra admissão
+            </Button>
+          )}
           <Button type="button" variant="secondary" onClick={onSair}>
-            Voltar para Colaboradores
+            {daCandidatura
+              ? "Voltar para o candidato"
+              : "Voltar para Colaboradores"}
           </Button>
         </FormActions>
       </Surface>
