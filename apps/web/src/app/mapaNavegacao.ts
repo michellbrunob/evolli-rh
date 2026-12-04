@@ -464,6 +464,29 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
     ],
   },
   {
+    // T229 — Recrutamento (Pessoas › Recrutamento): vagas com funil e o
+    // banco de talentos. Só RH e o master técnico (dados de candidatos);
+    // o DP não entra. O servidor decide cada requisição.
+    titulo: "Recrutamento",
+    icone: "recrutamento",
+    destinos: [
+      {
+        id: "recrutamento",
+        label: "Vagas",
+        subRotulo: "Vagas abertas, rascunhos e encerradas",
+        estado: "funcional",
+        papeis: ["rh", "master_tecnico"],
+      },
+      {
+        id: "banco-de-talentos",
+        label: "Banco de talentos",
+        subRotulo: "Quem se candidatou ou se cadastrou",
+        estado: "funcional",
+        papeis: ["rh", "master_tecnico"],
+      },
+    ],
+  },
+  {
     // T216 — Pesquisas (Pessoas › Pesquisas): lista por status, galeria de
     // modelos, assistente em 5 etapas e resultados. RH e DP operam; o master
     // técnico só lê. O servidor decide cada requisição.
@@ -869,6 +892,9 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "beneficios",
     // T224 — Portal do colaborador (convites e aprovação de dados).
     "portal-colaborador",
+    // T229 — Recrutamento: só RH e o master técnico.
+    "recrutamento",
+    "banco-de-talentos",
     "pesquisas",
     // T218 — Desenvolvimento (PDI): RH e DP operam.
     "desenvolvimento",
@@ -927,6 +953,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "beneficios",
     // T224 — Portal do colaborador (convites e aprovação de dados).
     "portal-colaborador",
+    "recrutamento",
+    "banco-de-talentos",
     "pesquisas",
     "desenvolvimento",
     "cadastros",

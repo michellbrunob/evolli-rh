@@ -169,7 +169,11 @@ import {
   falhaPorTokenDesatualizado,
 } from "../../api/csrfClient";
 import { formatarDiaCivil, formatarInstante } from "../../format/data";
-import { exibirCep, exibirTelefone } from "../../format/mascaras";
+import {
+  exibirCep,
+  exibirTelefone,
+  mascararTelefone,
+} from "../../format/mascaras";
 import {
   CAMPOS_ENDERECO,
   type ChaveEndereco,
@@ -876,6 +880,24 @@ export interface NovaAdmissaoScreenProps {
    * concede nada: quem grava ou recusa é o servidor.
    */
   readonly papelDoAtor?: string | null;
+  /**
+   * T229 — "Contratar" no Recrutamento: o cadastro abre já com nome, e-mail,
+   * telefone e CPF da candidatura (tudo editável). Nesse modo, o rascunho
+   * da Nova admissão comum não é recuperado nem descartado.
+   */
+  readonly preenchimento?: PreenchimentoDaAdmissao;
+  /** T229 — avisado com o id do colaborador assim que o servidor o cria. */
+  readonly onAdmitido?: (colaboradorId: string) => void;
+}
+
+/** T229 — os dados da candidatura que abrem a Nova admissão. */
+export interface PreenchimentoDaAdmissao {
+  readonly nome: string;
+  readonly email: string;
+  /** Só os dígitos, com DDD. */
+  readonly telefone: string;
+  /** Só os 11 dígitos. */
+  readonly cpf: string;
 }
 
 // ---- T209 — foto opcional do colaborador (ADR 0020) ------------------------
@@ -1086,22 +1108,40 @@ export function NovaAdmissaoScreen({
   onSair,
   onAbrirAdmitido,
   papelDoAtor = null,
+  preenchimento,
+  onAdmitido,
 }: NovaAdmissaoScreenProps) {
   const [opcoes, setOpcoes] = useState<Opcoes>(OPCOES_VAZIAS);
   const [carregandoOpcoes, setCarregandoOpcoes] = useState(true);
   const [areas, setAreas] = useState<AreaApi[]>([]);
   const [carregandoAreas, setCarregandoAreas] = useState(false);
-  const [campos, setCampos] = useState<Campos>(CAMPOS_VAZIOS);
+  const [campos, setCampos] = useState<Campos>(() =>
+    preenchimento
+      ? { ...CAMPOS_VAZIOS, nome: preenchimento.nome }
+      : CAMPOS_VAZIOS,
+  );
   // T177 — Módulo 1. País começa sugerido como Brasil, e é editável.
   const [perfil, setPerfil] = useState<ValoresPerfil>(PERFIL_VAZIO);
   const [endereco, setEndereco] = useState<ValoresEndereco>(ENDERECO_INICIAL);
-  const [contatos, setContatos] = useState<ValoresContatos>(CONTATOS_VAZIOS);
+  const [contatos, setContatos] = useState<ValoresContatos>(() =>
+    preenchimento
+      ? {
+          ...CONTATOS_VAZIOS,
+          emailPessoal: preenchimento.email,
+          celular: mascararTelefone(preenchimento.telefone),
+        }
+      : CONTATOS_VAZIOS,
+  );
   /** T209 — etapa 2: as pessoas da empresa para "Gestor direto". */
   const [gestores, setGestores] = useState<OpcaoDeGestor[]>([]);
   const [dicaDaMatricula, setDicaDaMatricula] = useState(false);
   /** T209 — CPF, RG, gênero e contato de emergência (etapa 1). */
-  const [identificacao, setIdentificacao] =
-    useState<ValoresIdentificacao>(IDENTIFICACAO_VAZIA);
+  const [identificacao, setIdentificacao] = useState<ValoresIdentificacao>(
+    () =>
+      preenchimento
+        ? { ...IDENTIFICACAO_VAZIA, cpf: mascararCpf(preenchimento.cpf) }
+        : IDENTIFICACAO_VAZIA,
+  );
   const [erros, setErros] = useState<Erros>({});
   // T215 — o CPF repetido aparece enquanto se digita, não só ao gravar.
   const cpfEmUso = useCpfEmUso(identificacao.cpf, cpfValido);
@@ -2102,6 +2142,8 @@ export function NovaAdmissaoScreen({
       setLimpezaDosAvisos((n) => n + 1);
       setConfirmando(false);
       setAdmissao(resposta);
+      // T229 — a candidatura que abriu o cadastro registra a contratação.
+      onAdmitido?.(resposta.id);
       // T209 — a foto vai só agora, para o colaborador já criado; a falha
       // dela nunca desfaz a admissão.
       if (foto) void enviarFoto(resposta.id, foto.arquivo);
@@ -2111,7 +2153,9 @@ export function NovaAdmissaoScreen({
       // T209 — concluída a admissão, o rascunho deixa de existir.
       setRascunho(null);
       setAssinaturaSalva(null);
-      void descartarRascunhoAdmissao().catch(() => undefined);
+      if (!preenchimento) {
+        void descartarRascunhoAdmissao().catch(() => undefined);
+      }
     } catch (erro: unknown) {
       // Os dados digitados ficam: só as mensagens e o estado de envio mudam.
       // A chave também fica — a próxima confirmação é o MESMO envio.
@@ -2153,7 +2197,8 @@ export function NovaAdmissaoScreen({
   // opções carregarem (para as referências escolhidas aparecerem). Falha na
   // leitura: a página começa vazia, como antes.
   useEffect(() => {
-    if (carregandoOpcoes) return;
+    // T229 — aberta pela candidatura: começa com os dados dela.
+    if (carregandoOpcoes || preenchimento) return;
     let vigente = true;
     void (async () => {
       let salvo: RascunhoAdmissaoApi | null | undefined;

@@ -183,6 +183,19 @@ import {
   type RotaDeDesenvolvimento,
 } from "../screens/desenvolvimento/rotasDeDesenvolvimento";
 import { servicoDeDesenvolvimentoDoServidor } from "../screens/desenvolvimento/servicoDeDesenvolvimento";
+import {
+  RECRUTAMENTO_TITULO_ID,
+  RecrutamentoModulo,
+} from "../screens/recrutamento/RecrutamentoModulo";
+import {
+  destinoDaRotaDeRecrutamento,
+  fragmentoDaRotaDeRecrutamento,
+  ROTA_DA_LISTA_DE_VAGAS,
+  ROTA_DO_BANCO,
+  rotaDeRecrutamentoDoFragmento,
+  rotaPublicaDeRecrutamento,
+  type RotaDeRecrutamento,
+} from "../screens/recrutamento/rotasDeRecrutamento";
 import type { ColaboradorApi } from "../api/colaboradoresClient";
 import { PontoScreen } from "../screens/ponto/PontoScreen";
 import { VISAO_PERIODO_TITULO_ID } from "../screens/ponto/VisaoPeriodoScreen";
@@ -300,6 +313,7 @@ function rotaDoExibido(
   abaDoDashboard: AbaDoDashboard = ABA_INICIAL_DO_DASHBOARD,
   rotaDePesquisas: RotaDePesquisas = ROTA_DA_LISTA_DE_PESQUISAS,
   rotaDeDesenvolvimento: RotaDeDesenvolvimento = ROTA_DA_LISTA_DE_PDIS,
+  rotaDeRecrutamento: RotaDeRecrutamento = ROTA_DA_LISTA_DE_VAGAS,
 ): string | null {
   // T216 — Pesquisas: cada tela do módulo tem endereço próprio.
   if (destinoId === "pesquisas")
@@ -307,6 +321,15 @@ function rotaDoExibido(
   // T218 — Desenvolvimento: idem.
   if (destinoId === "desenvolvimento")
     return fragmentoDaRotaDeDesenvolvimento(rotaDeDesenvolvimento);
+  // T229 — Recrutamento: idem (Vagas e Banco de talentos, a mesma rota).
+  if (destinoId === "recrutamento" || destinoId === "banco-de-talentos")
+    return fragmentoDaRotaDeRecrutamento(
+      destinoDaRotaDeRecrutamento(rotaDeRecrutamento) === destinoId
+        ? rotaDeRecrutamento
+        : destinoId === "banco-de-talentos"
+          ? ROTA_DO_BANCO
+          : ROTA_DA_LISTA_DE_VAGAS,
+    );
   // T205 — o Dashboard leva sempre o ano consultado (forma canônica).
   // T207 — e a aba (a Visão Geral, sem caminho).
   if (destinoId === "dashboard") return rotaDoDashboard(ano, abaDoDashboard);
@@ -396,6 +419,8 @@ const TITULO_ID_POR_DESTINO: Record<string, string> = {
   beneficios: BENEFICIOS_TITULO_ID,
   pesquisas: PESQUISAS_TITULO_ID,
   desenvolvimento: DESENVOLVIMENTO_TITULO_ID,
+  recrutamento: RECRUTAMENTO_TITULO_ID,
+  "banco-de-talentos": RECRUTAMENTO_TITULO_ID,
   // T215 — "Escala de trabalho" abre o quadro; Turnos é sub-página dele.
   "jornadas-trabalho": QUADRO_ESCALA_TITULO_ID,
   "turnos-escala": TURNOS_TITULO_ID,
@@ -648,6 +673,14 @@ function conteudoDoDestino(
       opcoes?: { readonly substituir?: boolean },
     ) => void;
   } = { rota: ROTA_DA_LISTA_DE_PDIS, onNavegar: () => undefined },
+  // T229 — a tela do módulo Recrutamento (da URL) e como trocá-la.
+  recrutamento: {
+    readonly rota: RotaDeRecrutamento;
+    readonly onNavegar: (
+      rota: RotaDeRecrutamento,
+      opcoes?: { readonly substituir?: boolean },
+    ) => void;
+  } = { rota: ROTA_DA_LISTA_DE_VAGAS, onNavegar: () => undefined },
 ) {
   if (destinoId === "configuracoes") {
     return (
@@ -866,6 +899,21 @@ function conteudoDoDestino(
         // os modelos (o servidor decide cada requisição).
         podeEditar={podeEditarFicha(admissao.papelDoAtor)}
         semEmpresa={empresaAtiva === null}
+      />
+    );
+  }
+  if (destinoId === "recrutamento" || destinoId === "banco-de-talentos") {
+    return (
+      <RecrutamentoModulo
+        rota={recrutamento.rota}
+        onNavegar={recrutamento.onNavegar}
+        semEmpresa={empresaAtiva === null}
+        empresaId={empresaAtiva?.codigo ?? null}
+        empresaNome={empresaAtiva?.nome ?? ""}
+        papel={admissao.papelDoAtor}
+        onAbrirAdmitido={(colaborador, foco) =>
+          admissao.onAbrirAdmitido({ colaborador, foco })
+        }
       />
     );
   }
@@ -1224,6 +1272,12 @@ export function App({
         rotaDeDesenvolvimento:
           rotaDeDesenvolvimentoDoFragmento(window.location.hash) ??
           ROTA_DA_LISTA_DE_PDIS,
+        // T229 — a tela do Recrutamento da URL.
+        rotaDeRecrutamento:
+          rotaDeRecrutamentoDoFragmento(window.location.hash) ??
+          (pedidoDaRota === "banco-de-talentos"
+            ? ROTA_DO_BANCO
+            : ROTA_DA_LISTA_DE_VAGAS),
       };
     }
     return {
@@ -1234,6 +1288,7 @@ export function App({
       abaDoDashboard: ABA_INICIAL_DO_DASHBOARD,
       rotaDePesquisas: ROTA_DA_LISTA_DE_PESQUISAS,
       rotaDeDesenvolvimento: ROTA_DA_LISTA_DE_PDIS,
+      rotaDeRecrutamento: ROTA_DA_LISTA_DE_VAGAS,
     };
   });
   const [destinoAtivoId, setDestinoAtivoId] = useState(entradaDaUrl.destino);
@@ -1290,6 +1345,21 @@ export function App({
     ) => {
       correcaoDeDesenvolvimentoRef.current = opcoes?.substituir ? rota : null;
       setRotaDeDesenvolvimento(rota);
+    },
+    [],
+  );
+  /** T229 — a tela do módulo Recrutamento, sempre a da URL. */
+  const [rotaDeRecrutamento, setRotaDeRecrutamento] =
+    useState<RotaDeRecrutamento>(entradaDaUrl.rotaDeRecrutamento);
+  /** T229 — a tela do Recrutamento que, exibida, corrige a URL no lugar. */
+  const correcaoDeRecrutamentoRef = useRef<RotaDeRecrutamento | null>(null);
+  const navegarEmRecrutamento = useCallback(
+    (rota: RotaDeRecrutamento, opcoes?: { readonly substituir?: boolean }) => {
+      correcaoDeRecrutamentoRef.current = opcoes?.substituir ? rota : null;
+      setRotaDeRecrutamento(rota);
+      // Vagas e Banco de talentos são dois itens do menu: o marcado segue a
+      // tela (o perfil do talento marca o Banco).
+      setDestinoAtivoId(destinoDaRotaDeRecrutamento(rota));
     },
     [],
   );
@@ -1507,6 +1577,12 @@ export function App({
     setRotaDePesquisas(ROTA_DA_LISTA_DE_PESQUISAS);
     // T218 — Desenvolvimento abre pelo menu na lista.
     setRotaDeDesenvolvimento(ROTA_DA_LISTA_DE_PDIS);
+    // T229 — Recrutamento abre pelo menu na lista (Vagas) ou no Banco.
+    setRotaDeRecrutamento(
+      destinoId === "banco-de-talentos"
+        ? ROTA_DO_BANCO
+        : ROTA_DA_LISTA_DE_VAGAS,
+    );
     setFocarContatosNaFicha(false);
     setDestinoAtivoId(destinoId);
     setGavetaAberta(false);
@@ -1725,6 +1801,7 @@ export function App({
       abaDoDashboard,
       rotaDePesquisas,
       rotaDeDesenvolvimento,
+      rotaDeRecrutamento,
     );
     const atual = window.location.hash;
     const vinhaDeRota = rotaExibidaRef.current !== null;
@@ -1743,6 +1820,10 @@ export function App({
       correcaoDeDesenvolvimentoRef.current === rotaDeDesenvolvimento;
     if (substituirEmDesenvolvimento)
       correcaoDeDesenvolvimentoRef.current = null;
+    const substituirEmRecrutamento =
+      correcaoDeRecrutamentoRef.current !== null &&
+      correcaoDeRecrutamentoRef.current === rotaDeRecrutamento;
+    if (substituirEmRecrutamento) correcaoDeRecrutamentoRef.current = null;
     destinoAtivoRef.current = destinoAtivoId;
     rotaExibidaRef.current = rota;
     if (rota === null) {
@@ -1760,7 +1841,8 @@ export function App({
         primeiraExibicao ||
         substituir ||
         substituirEmPesquisas ||
-        substituirEmDesenvolvimento
+        substituirEmDesenvolvimento ||
+        substituirEmRecrutamento
       ) {
         escreverNoHistorico("replace", rota);
       } else {
@@ -1775,6 +1857,7 @@ export function App({
     abaDoDashboard,
     rotaDePesquisas,
     rotaDeDesenvolvimento,
+    rotaDeRecrutamento,
     escreverNoHistorico,
   ]);
 
@@ -1872,6 +1955,8 @@ export function App({
       // T216 — a rota pública (`#/p/<token>`) é da raiz da aplicação: o
       // shell nunca a corrige nem a reescreve, e a raiz troca a árvore.
       if (tokenDaPesquisaPublica(window.location.hash) !== null) return;
+      // T229 — idem para as páginas públicas do Recrutamento.
+      if (rotaPublicaDeRecrutamento(window.location.hash) !== null) return;
       const fragmento = window.location.hash;
       const urlPedida = window.location.href;
       const indiceLido = indiceDoEstado(window.history.state);
@@ -1977,6 +2062,16 @@ export function App({
           ? (rotaDeDesenvolvimentoDoFragmento(fragmento) ??
             ROTA_DA_LISTA_DE_PDIS)
           : ROTA_DA_LISTA_DE_PDIS;
+      // T229 — no Recrutamento, a URL diz a tela do módulo.
+      const noRecrutamento =
+        (exibido === "recrutamento" || exibido === "banco-de-talentos") &&
+        pedido === exibido;
+      const rotaDeRecrutamentoExibida = noRecrutamento
+        ? (rotaDeRecrutamentoDoFragmento(fragmento) ??
+          (exibido === "banco-de-talentos"
+            ? ROTA_DO_BANCO
+            : ROTA_DA_LISTA_DE_VAGAS))
+        : ROTA_DA_LISTA_DE_VAGAS;
       // T200 — com edição pendente no que esta navegação desmontaria (ou com
       // a guarda já perguntando), a URL volta ao que a tela descreve e a
       // guarda pergunta; só a escolha explícita refaz o mesmo passo.
@@ -2027,6 +2122,7 @@ export function App({
       setAbaDoDashboard(abaExibida);
       setRotaDePesquisas(rotaDePesquisasExibida);
       setRotaDeDesenvolvimento(rotaDeDesenvolvimentoExibida);
+      setRotaDeRecrutamento(rotaDeRecrutamentoExibida);
       const rotaExibida = rotaDoExibido(
         exibido,
         fichaExibida,
@@ -2035,6 +2131,7 @@ export function App({
         abaExibida,
         rotaDePesquisasExibida,
         rotaDeDesenvolvimentoExibida,
+        rotaDeRecrutamentoExibida,
       );
       if (rotaExibida !== null) {
         if (fragmento !== rotaExibida) {
@@ -2434,6 +2531,7 @@ export function App({
                   rota: rotaDeDesenvolvimento,
                   onNavegar: navegarEmDesenvolvimento,
                 },
+                { rota: rotaDeRecrutamento, onNavegar: navegarEmRecrutamento },
               )}
             </main>
 

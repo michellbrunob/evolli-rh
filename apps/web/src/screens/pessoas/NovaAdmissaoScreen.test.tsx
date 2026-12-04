@@ -6299,3 +6299,62 @@ describe("T215 — textos das etapas 2 a 4 iguais aos da referência", () => {
     ]);
   });
 });
+
+describe("T229 — Nova admissão aberta pela candidatura (preenchida)", () => {
+  const PREENCHIMENTO = {
+    nome: "Pessoa Candidata Sintética",
+    email: "candidata@exemplo.test",
+    telefone: "31999990000",
+    cpf: "52998224725",
+  };
+
+  function montarPreenchida() {
+    const onAdmitido = vi.fn();
+    render(
+      <NovaAdmissaoScreen
+        onSair={vi.fn()}
+        onAbrirAdmitido={vi.fn()}
+        papelDoAtor="rh"
+        preenchimento={PREENCHIMENTO}
+        onAdmitido={onAdmitido}
+      />,
+    );
+    return { onAdmitido };
+  }
+
+  it("começa com nome, CPF, e-mail e telefone da candidatura, tudo editável", async () => {
+    montarPreenchida();
+    await aguardarEmpresa();
+    expect(nome()).toHaveValue("Pessoa Candidata Sintética");
+    expect(cpf()).toHaveValue("529.982.247-25");
+    expect(emailPessoal()).toHaveValue("candidata@exemplo.test");
+    expect((celular() as HTMLInputElement).value.replace(/\D/g, "")).toContain(
+      "31999990000",
+    );
+    fireEvent.change(nome(), { target: { value: "Nome Corrigido Sintético" } });
+    expect(nome()).toHaveValue("Nome Corrigido Sintético");
+  });
+
+  it("não recupera o rascunho geral da conta por cima dos dados da candidatura", async () => {
+    montarPreenchida();
+    await aguardarEmpresa();
+    await waitFor(() => expect(listarDepartamentos).toHaveBeenCalled());
+    expect(obterRascunhoAdmissao).not.toHaveBeenCalled();
+    expect(nome()).toHaveValue("Pessoa Candidata Sintética");
+  });
+
+  it("avisa a candidatura com o id do colaborador criado pelo servidor", async () => {
+    const { onAdmitido } = montarPreenchida();
+    await aguardarEmpresa();
+    fireEvent.change(dataNascimento(), { target: { value: "1990-05-20" } });
+    fireEvent.change(tipo(), { target: { value: "clt" } });
+    fireEvent.change(data(), { target: { value: "2026-11-03" } });
+    await preencherLotacao();
+    await salvarEConfirmar();
+    await screen.findByText("Admissão registrada");
+    expect(onAdmitido).toHaveBeenCalledTimes(1);
+    expect(onAdmitido).toHaveBeenCalledWith(resposta.id);
+    // O rascunho geral da conta não é descartado pela admissão da vaga.
+    expect(descartarRascunhoAdmissao).not.toHaveBeenCalled();
+  });
+});
