@@ -14,8 +14,9 @@ const RELEASE = {
 };
 
 function valor(rotulo: string) {
-  return screen.getByText(rotulo, { selector: "dt" }).parentElement!
-    .querySelector("dd")!.textContent;
+  return screen
+    .getByText(rotulo, { selector: "dt" })
+    .parentElement!.querySelector("dd")!.textContent;
 }
 
 describe("SobreOEvolli", () => {
@@ -44,9 +45,7 @@ describe("SobreOEvolli", () => {
   it("sem release explícita, usa a do bundle (injetada no build)", () => {
     render(<SobreOEvolli aberto onFechar={() => {}} />);
     expect(valor("Versão")).toBe(`v${RELEASE_DO_BUNDLE.versao}`);
-    expect(valor("Identificador da release")).toBe(
-      RELEASE_DO_BUNDLE.releaseId,
-    );
+    expect(valor("Identificador da release")).toBe(RELEASE_DO_BUNDLE.releaseId);
     expect(RELEASE_DO_BUNDLE.releaseId).toMatch(
       /^v\d+\.\d+\.\d+\+[0-9A-Za-z._-]+$/,
     );

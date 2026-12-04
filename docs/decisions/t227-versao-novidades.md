@@ -51,6 +51,19 @@ documento diverge do planejamento, vale este (decisões da proprietária de 04/1
   Atualizar agora e Depois.
 - **D14 — Novidades para todo papel com shell:** destino `configuracoes-novidades`, na navegação
   interna de Configurações (grupo "Evolli"), fora do Hub, como Aparência.
+- **D15 — Aviso no fluxo, acima do shell:** não é camada fixa, para não cobrir rodapé fixo nem a ação
+  de salvar e caber em 375 px. Por estar no topo, os botões do aviso vêm antes do "Pular para o
+  conteúdo" na ordem do Tab enquanto ele está na tela. A chegada é anunciada por região de status;
+  o foco não é roubado. "Depois" põe o foco no acesso discreto; reabrir, no título do aviso.
+- **D16 — "Atualizar agora" com pendência não abre o "Sair sem salvar":** a guarda é consultada
+  (`exigeConfirmacao`) e, havendo pendência, o aviso só explica, listando as telas; sem pendência, a
+  recarga passa por `solicitarSaida`. Assim o aviso nunca descarta nada nem dispara o aviso nativo
+  do navegador.
+- **D17 — Troca de rota no shell:** como `pushState` não dispara `hashchange`, o shell sinaliza a
+  troca de destino (`sinalizarTrocaDeRota`); o Portal e a rota digitada usam `hashchange` e
+  `popstate`.
+- **D18 — Versão e SHA curto são públicos:** a tela de acesso já mostra a versão e o endpoint não
+  exige sessão; o identificador não revela nada além do commit publicado.
 
 ## Requisitos
 
@@ -71,9 +84,11 @@ documento diverge do planejamento, vale este (decisões da proprietária de 04/1
 
 O repositório não tem configuração de servidor estático (nginx, Caddy ou similar). A VPS precisa:
 
+0. **Versão:** subir o `version` de `apps/web/package.json` e acrescentar a entrada no topo de
+   `apps/web/src/versao/novidades.ts` (um teste confere que as duas batem).
 1. **Build do web** com as variáveis da release:
    `EVOLLI_RELEASE_ID=v<versão>+<sha-curto> EVOLLI_RELEASE_DATE=<AAAA-MM-DD> pnpm --filter @evolli/web build`.
-2. **API** com as mesmas variáveis no ambiente do processo: `APP_VERSION=<versão>`,
+2. **API** com as mesmas variáveis no ambiente do processo: `APP_VERSION=<versão do package.json>`,
    `EVOLLI_RELEASE_ID=<o mesmo do build>`, `EVOLLI_RELEASE_DATE=<a mesma data>`. A API só deve
    passar a responder com o `releaseId` novo depois que o `dist` novo estiver publicado (trocar o
    `dist` antes de reiniciar a API).
@@ -98,6 +113,8 @@ location /             { try_files $uri /index.html; add_header Cache-Control "n
   5 min de atraso.
 - **Novidades no Portal do colaborador:** o Portal não tem Configurações; o aviso aparece lá sem
   "Ver novidades" (D13).
+- **Sobre o Evolli no Portal do colaborador:** o menu da conta do Portal é outro componente; a
+  versão aparece no acesso (login), e "Sobre o Evolli" fica para quando o Portal for revisto.
 - **Data da v1.0.0 em Novidades:** a entrada usa a data prevista da publicação; ajustar no dia, se
   mudar.
 - **Telas que enviam arquivo sem declarar pendência no registro da T189** (ex.: compositor do Mural,

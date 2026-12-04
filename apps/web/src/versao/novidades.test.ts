@@ -22,9 +22,9 @@ function maisNova(a: string, b: string): boolean {
 
 describe("NOVIDADES", () => {
   it("a primeira entrada é a versão do package.json (a do bundle)", () => {
-    const pacote = JSON.parse(
-      readFileSync("package.json", "utf8"),
-    ) as { version: string };
+    const pacote = JSON.parse(readFileSync("package.json", "utf8")) as {
+      version: string;
+    };
     expect(RELEASE_DO_BUNDLE.versao).toBe(pacote.version);
     expect(NOVIDADES[0]!.versao).toBe(pacote.version);
   });
