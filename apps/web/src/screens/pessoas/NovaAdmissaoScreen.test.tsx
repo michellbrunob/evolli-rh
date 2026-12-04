@@ -6341,6 +6341,13 @@ describe("T229 — Nova admissão aberta pela candidatura (preenchida)", () => {
     await waitFor(() => expect(listarDepartamentos).toHaveBeenCalled());
     expect(obterRascunhoAdmissao).not.toHaveBeenCalled();
     expect(nome()).toHaveValue("Pessoa Candidata Sintética");
+    // Nem grava por cima dele: sem "Salvar rascunho" nesta trilha.
+    expect(
+      screen.queryByRole("button", { name: "Salvar rascunho" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Voltar para o candidato" }),
+    ).toBeInTheDocument();
   });
 
   it("avisa a candidatura com o id do colaborador criado pelo servidor", async () => {
@@ -6356,5 +6363,12 @@ describe("T229 — Nova admissão aberta pela candidatura (preenchida)", () => {
     expect(onAdmitido).toHaveBeenCalledWith(resposta.id);
     // O rascunho geral da conta não é descartado pela admissão da vaga.
     expect(descartarRascunhoAdmissao).not.toHaveBeenCalled();
+    // Sem "Registrar outra admissão" (repetiria o candidato).
+    expect(
+      screen.queryByRole("button", { name: "Registrar outra admissão" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Voltar para o candidato" }),
+    ).toBeInTheDocument();
   });
 });
