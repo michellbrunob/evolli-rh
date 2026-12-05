@@ -23,6 +23,8 @@ import { DetalheDaVaga } from "./DetalheDaVaga";
 import { FichaDoCandidato } from "./FichaDoCandidato";
 import { ContratarCandidato } from "./ContratarCandidato";
 import { BancoDeTalentos, PerfilDoTalento } from "./BancoDeTalentos";
+import { PaginaDeCarreiras } from "./PaginaDeCarreiras";
+import { ImportarCurriculos } from "./ImportarCurriculos";
 import {
   RECRUTAMENTO_TITULO_ID,
   type RotaDeRecrutamento,
@@ -62,7 +64,9 @@ export function RecrutamentoModulo({
 }) {
   useTrilhaComplementar(niveisDaTrilha(rota, onNavegar), () =>
     onNavegar(
-      rota.tela === "banco" || rota.tela === "talento"
+      rota.tela === "banco" ||
+        rota.tela === "talento" ||
+        (rota.tela === "importar" && rota.vagaId === null)
         ? { tela: "banco" }
         : { tela: "lista", aba: "abertas" },
     ),
@@ -145,6 +149,25 @@ export function niveisDaTrilha(
     }
     case "talento":
       return [{ rotulo: "Perfil" }];
+    case "carreiras":
+      return [vagas, { rotulo: "Página de carreiras" }];
+    case "importar":
+      return rota.vagaId
+        ? [
+            vagas,
+            {
+              rotulo: "Vaga",
+              onSelecionar: () =>
+                onNavegar({
+                  tela: "vaga",
+                  vagaId: rota.vagaId!,
+                  aba: "candidatos",
+                  vista: "quadro",
+                }),
+            },
+            { rotulo: "Importar currículos" },
+          ]
+        : [{ rotulo: "Importar currículos" }];
   }
 }
 
@@ -209,6 +232,7 @@ function Tela({
           vagaId={rota.vagaId}
           aba={rota.aba}
           vista={rota.vista}
+          empresaNome={empresaNome}
           onNavegar={onNavegar}
         />
       );
@@ -239,6 +263,16 @@ function Tela({
         <PerfilDoTalento
           cliente={cliente}
           talentoId={rota.talentoId}
+          onNavegar={onNavegar}
+        />
+      );
+    case "carreiras":
+      return <PaginaDeCarreiras cliente={cliente} onNavegar={onNavegar} />;
+    case "importar":
+      return (
+        <ImportarCurriculos
+          cliente={cliente}
+          vagaId={rota.vagaId}
           onNavegar={onNavegar}
         />
       );

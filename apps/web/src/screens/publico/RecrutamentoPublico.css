@@ -248,3 +248,53 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* T231 — a marca da página de carreiras (logo, capa, cor e links). A cor
+   vem do editor da página, em variáveis próprias. */
+.recrut-pub__empresa {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.recrut-pub__logo {
+  width: auto;
+  max-width: 8rem;
+  height: 2rem;
+  object-fit: contain;
+}
+
+.recrut-pub__capa {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 1;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+}
+
+.recrut-pub__faixa {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--cor-da-marca, var(--color-action));
+  color: var(--cor-sobre-a-marca, var(--surface-canvas));
+}
+
+.recrut-pub__faixa .recrut-pub__titulo,
+.recrut-pub__faixa .recrut-pub__texto {
+  color: inherit;
+}
+
+.recrut-pub__quebras {
+  white-space: pre-line;
+}
+
+.recrut-pub__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

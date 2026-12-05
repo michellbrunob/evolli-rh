@@ -60,6 +60,10 @@ const RecrutamentoPublico = lazy(() =>
         return <m.CarreirasDaEmpresa codigo={rota.codigo} />;
       if (rota.tela === "cadastro")
         return <m.CadastroNoBancoDeTalentos codigo={rota.codigo} />;
+      // T231 — o atalho com o endereço escolhido pela empresa.
+      if (rota.tela === "endereco")
+        return <m.CarreirasPorEndereco slug={rota.slug} />;
+      if (rota.tela !== "vaga") return null;
       return (
         <m.VagaPublicaDaEmpresa
           codigoVaga={rota.codigoVaga}
@@ -67,6 +71,12 @@ const RecrutamentoPublico = lazy(() =>
         />
       );
     },
+  })),
+);
+// T231 — a pesquisa enviada ao candidato (pacote próprio).
+const PesquisaDoCandidato = lazy(() =>
+  import("../screens/publico/PesquisaDoCandidato").then((m) => ({
+    default: m.PesquisaDoCandidato,
   })),
 );
 const ResponderPesquisa = lazy(() =>
@@ -112,7 +122,12 @@ export function RaizDaAplicacao() {
 
   return (
     <Suspense fallback={null}>
-      {recrutamento !== null ? (
+      {recrutamento?.tela === "pesquisa" ? (
+        <PesquisaDoCandidato
+          key={recrutamento.token}
+          token={recrutamento.token}
+        />
+      ) : recrutamento !== null ? (
         <RecrutamentoPublico
           key={JSON.stringify(recrutamento)}
           rota={recrutamento}

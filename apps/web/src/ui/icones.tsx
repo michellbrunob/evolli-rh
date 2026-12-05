@@ -126,6 +126,7 @@ import {
   MedalStar,
   UserOctagon,
   Magicpen,
+  ScanBarcode,
   Note,
   Chart,
 } from "iconsax-react";
@@ -346,3 +347,6 @@ export const IconeFatoPerfis = decorativo(UserOctagon, "Bulk");
 export const IconeFatoPersonalizada = decorativo(Magicpen, "Bulk");
 /** O escudo do quadro "Precisa cumprir a NR-1?". */
 export const IconeEscudoNr1 = decorativo(ShieldTick, "Bulk");
+
+/** T231 — QR Code e cartaz da vaga. */
+export const IconeQrCode = decorativo(ScanBarcode, "Bulk");

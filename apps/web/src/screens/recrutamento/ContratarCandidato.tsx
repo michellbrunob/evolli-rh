@@ -132,6 +132,13 @@ export function ContratarCandidato({
       "A contratação começa quando o candidato vai para a etapa Aprovados da vaga.",
     );
   }
+  // T231 — D-38: quem veio do RH sem CPF não tem como ser ligado.
+  if (!c.cpf && ligacao === null) {
+    return indisponivel(
+      `Falta o CPF de ${nomeCompleto(c)}`,
+      "A contratação liga a candidatura ao colaborador pelo CPF. Informe o CPF em Corrigir dados, na ficha do candidato, e volte aqui.",
+    );
+  }
 
   return (
     <div className="recrut">
@@ -154,8 +161,8 @@ export function ContratarCandidato({
         preenchimento={{
           nome: nomeCompleto(c),
           email: c.email,
-          telefone: c.telefone,
-          cpf: c.cpf,
+          telefone: c.telefone ?? "",
+          cpf: c.cpf ?? "",
         }}
         onAdmitido={(id) => void ligar(id)}
         onSair={voltarParaFicha}

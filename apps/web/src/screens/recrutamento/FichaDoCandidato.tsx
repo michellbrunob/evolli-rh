@@ -59,6 +59,11 @@ import {
   JanelaDeReprovar,
   type AlvoDoFunil,
 } from "./JanelasDoFunil";
+import {
+  JanelaDeEnviarPesquisa,
+  PesquisasDaFicha,
+  resumoDoEnvio,
+} from "./PesquisaAoCandidato";
 
 const ACEITOS = ".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp";
 const DEZ_MB = 10 * 1024 * 1024;
@@ -100,6 +105,10 @@ export function textoDoEvento(e: EventoDaCandidatura, origem: string): string {
       return "Dados corrigidos pelo RH";
     case "curriculo_trocado":
       return "Currículo trocado";
+    case "pesquisa_enviada":
+      return "Pesquisa enviada por e-mail";
+    case "pesquisa_respondida":
+      return "Pesquisa respondida";
   }
 }
 
@@ -129,6 +138,8 @@ export function FichaDoCandidato({
   const [nota, setNota] = useState("");
   const [salvandoNota, setSalvandoNota] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [pesquisa, setPesquisa] = useState(false);
+  const [versaoDasPesquisas, setVersaoDasPesquisas] = useState(0);
 
   const carregar = useCallback(() => {
     cliente
@@ -252,7 +263,11 @@ export function FichaDoCandidato({
   const origem =
     c.origem === "banco_de_talentos"
       ? "Banco de talentos"
-      : "formulário de candidatura";
+      : c.origem === "importacao"
+        ? "currículo importado pelo RH"
+        : "formulário de candidatura";
+  const podeEnviarPesquisa =
+    c.vaga.situacao === "publicada" && c.etapa !== "reprovados" && !contratado;
 
   async function mover(etapa: Etapa) {
     if (etapa === c.etapa) return;
@@ -617,6 +632,15 @@ export function FichaDoCandidato({
             ))}
           </section>
 
+          <PesquisasDaFicha
+            cliente={cliente}
+            candidaturaId={c.id}
+            versao={versaoDasPesquisas}
+            {...(podeEnviarPesquisa
+              ? { onEnviar: () => setPesquisa(true) }
+              : {})}
+          />
+
           <section className="recrut__secao" aria-labelledby="ficha-historico">
             <h2 id="ficha-historico">Histórico na vaga</h2>
             <ul className="recrut__linha-do-tempo">
@@ -746,6 +770,18 @@ export function FichaDoCandidato({
           carregarVizinhos();
         }}
       />
+      <JanelaDeEnviarPesquisa
+        cliente={cliente}
+        vagaId={vagaId}
+        alvos={pesquisa ? [{ id: c.id, nome }] : null}
+        onFechar={() => setPesquisa(false)}
+        onFeito={(r) => {
+          setPesquisa(false);
+          avisar(resumoDoEnvio(r));
+          setVersaoDasPesquisas((n) => n + 1);
+          carregar();
+        }}
+      />
       <JanelaDeCorrigirDados
         cliente={cliente}
         ficha={editar ? f : null}
@@ -840,8 +876,8 @@ function JanelaDeCorrigirDados({
       nome: c.nome,
       sobrenome: c.sobrenome ?? "",
       email: c.email,
-      telefone: telefoneLegivel(c.telefone),
-      cpf: cpfLegivel(c.cpf),
+      telefone: c.telefone ? telefoneLegivel(c.telefone) : "",
+      cpf: c.cpf ? cpfLegivel(c.cpf) : "",
       cep: c.cep ?? "",
       cidade: c.cidade ?? "",
       uf: c.uf ?? "",

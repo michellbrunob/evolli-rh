@@ -4,23 +4,40 @@
  * (nome, e-mail, cargo e CPF a partir de 3 dígitos), segmentos, filtros,
  * 20 por página, link do cadastro aberto, levar para uma vaga aberta e a
  * exclusão pela LGPD.
+ *
+ * T231 — R-26 e D-28, D-39: importar currículos, cadastrar pessoa, a
+ * planilha do banco (sem CPF) e o segmento "Adicionados pelo RH".
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EmptyState, StatusBadge } from "../../components";
 import {
   Button,
   Dialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  IconButton,
   ListaDeEscolha,
   TabsList,
   TabsTrigger,
 } from "../../ui";
 import {
+  IconeAdicionarPessoa,
   IconeBaixarArquivo,
   IconeBuscar,
   IconeCopiar,
+  IconeEnviarArquivo,
+  IconeMaisAcoes,
+  IconePlanilha,
   IconeVer,
   IconeVoltar,
 } from "../../ui/icones";
+import { diaCivilDeHoje } from "../../format/data";
+import { baixarArquivo, nomeDoArquivo } from "../dashboard/exportacao";
+import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
+import { planilhaDoBanco } from "./arquivosDoRecrutamento";
+import { JanelaDeCadastrarPessoa } from "./ImportarCurriculos";
 import { FormActions } from "../../components";
 import {
   type ClienteDoRecrutamento,
@@ -58,6 +75,7 @@ const SEGMENTOS: readonly { valor: string; rotulo: string }[] = [
   { valor: "em_processo", rotulo: "Em processo" },
   { valor: "ja_participaram", rotulo: "Já participaram" },
   { valor: "cadastro_aberto", rotulo: "Cadastro aberto" },
+  { valor: "pelo_rh", rotulo: "Adicionados pelo RH" },
 ];
 
 const VARIANTE_DA_SITUACAO: Readonly<
@@ -87,6 +105,7 @@ export function BancoDeTalentos({
   const [p, setP] = useState<PaginaDoBanco | null>(null);
   const [falhou, setFalhou] = useState(false);
   const pedido = useRef(0);
+  const [cadastrar, setCadastrar] = useState(false);
 
   // A busca espera a pessoa parar de digitar (300 ms).
   useEffect(() => {
@@ -122,6 +141,24 @@ export function BancoDeTalentos({
     }
   }
 
+  async function exportar() {
+    try {
+      const r = await cliente.exportarBanco();
+      baixarArquivo(
+        planilhaDoBanco(r.talentos),
+        nomeDoArquivo(["banco-de-talentos", diaCivilDeHoje()], "xlsx"),
+        TIPO_MIME_XLSX,
+      );
+      avisar("Planilha do banco gerada.", {
+        texto: "Sem CPF e sem endereço. Guarde só enquanto for necessária.",
+      });
+    } catch {
+      avisar("Não foi possível gerar a planilha. Tente de novo.", {
+        tom: "erro",
+      });
+    }
+  }
+
   const mudar = (parcial: FiltrosDoBanco) =>
     setF((x) => ({ ...x, ...parcial, pagina: 1 }));
   const comFiltro = !!(
@@ -152,12 +189,56 @@ export function BancoDeTalentos({
           >
             Ver vagas
           </Button>
-          <Button variant="primary" onClick={() => void copiarCadastro()}>
+          <Button variant="secondary" onClick={() => void copiarCadastro()}>
             <IconeCopiar tamanho={16} />
             Copiar link do cadastro
           </Button>
+          <Button
+            variant="primary"
+            onClick={() => onNavegar({ tela: "importar", vagaId: null })}
+          >
+            <IconeEnviarArquivo tamanho={16} />
+            Importar currículos
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                label="Mais ações do banco"
+                icon={<IconeMaisAcoes tamanho={16} />}
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem
+                icone={<IconeAdicionarPessoa tamanho={16} />}
+                onSelect={() => setCadastrar(true)}
+              >
+                Cadastrar pessoa
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                icone={<IconePlanilha tamanho={16} />}
+                onSelect={() => void exportar()}
+              >
+                Exportar planilha (Excel)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
+      <JanelaDeCadastrarPessoa
+        cliente={cliente}
+        aberta={cadastrar}
+        onFechar={() => setCadastrar(false)}
+        onFeito={(r) => {
+          setCadastrar(false);
+          avisar(
+            r.jaNoBanco
+              ? "Esta pessoa já estava no banco."
+              : "Pessoa cadastrada no banco.",
+          );
+          if (r.jaNoBanco) onNavegar({ tela: "talento", talentoId: r.id });
+          else carregar();
+        }}
+      />
 
       {p ? (
         <section className="recrut__resumo" aria-label="Resumo do banco">
