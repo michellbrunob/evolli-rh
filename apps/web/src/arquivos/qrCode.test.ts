@@ -219,7 +219,7 @@ describe("QR Code próprio (D-40)", () => {
       "link de vaga",
       "https://rh.example.test/#/vaga/empresa/abc123/analista-de-rh",
     ],
-    ["com acento", `https://rh.example.test/#/vaga/${"ç".repeat(30)}/x`],
+    ["com acento", "https://rh.example.test/#/vaga/" + "ç".repeat(30) + "/x"],
     ["longo", "https://rh.example.test/#/" + "x".repeat(140)],
     ["versão 10", "https://rh.example.test/#/" + "y".repeat(170)],
   ])("%s: o leitor independente devolve o mesmo texto", (_n, texto) => {
