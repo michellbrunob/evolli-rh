@@ -20,7 +20,7 @@
  *
  * Um item por linha: o sub-rótulo dos destinos vira a dica (e segue no nome
  * acessível); o estado "Em desenvolvimento" vira uma marca compacta na mesma
- * linha (e segue no nome e na descrição). Recrutamento começa fechado.
+ * linha (e segue no nome e na descrição).
  *
  * ## T211 — organização
  *
@@ -41,7 +41,6 @@ import {
   IconeCalendario,
   IconeFolha,
   IconeHubBeneficios,
-  IconeRecrutamento,
   IconeRoadmap,
   IconeSuporte,
   type IconeDoEcossistema,
@@ -168,15 +167,14 @@ export const MENU_LATERAL: readonly SecaoDoMenu[] = [
         // T218 — Desenvolvimento virou destino do grupo (mapaNavegacao).
       },
       {
-        tipo: "em-desenvolvimento",
-        id: "recrutamento",
+        // T229 — Recrutamento: módulo real (Vagas e Banco de talentos). Só
+        // RH e o master técnico (o DP não vê dados de candidatos).
+        tipo: "modulo",
+        grupo: "Recrutamento",
         rotulo: "Recrutamento",
-        icone: IconeRecrutamento,
-        papeis: PAPEIS_OPERACAO_DE_PESSOAS,
-        subitens: [
-          { id: "vagas", rotulo: "Vagas" },
-          { id: "banco-de-talentos", rotulo: "Banco de talentos" },
-        ],
+        papeis: ["rh", "master_tecnico"],
+        // Começa fechado (salvo com a tela dele aberta), como antes.
+        fechadoPorPadrao: true,
       },
       {
         // T216 — Pesquisas: módulo real (RH e DP operam; master técnico lê).

@@ -11,6 +11,7 @@ import {
   isComentarioResource,
   isDashboardResource,
   isPortalResource,
+  isRecrutamentoResource,
   isContatosResource,
   isContratoResource,
   isDadosPessoaisResource,
@@ -129,6 +130,9 @@ export function evaluatePermission(
       }
       if (isPortalResource(target.resource)) {
         return evaluatePortal(subject, target);
+      }
+      if (isRecrutamentoResource(target.resource)) {
+        return evaluateRecrutamento(subject, target);
       }
       if (isEscalaResource(target.resource)) {
         // T215 — mesma matriz das ausências (rh e dp operam na empresa
@@ -985,6 +989,29 @@ function evaluatePortal(
 ): boolean {
   if (!["read", "create", "alter"].includes(target.action)) return false;
   if (subject.role !== "rh" && subject.role !== "dp") return false;
+  if (subject.companyId === null) return false;
+  return target.targetCompanyId !== undefined
+    ? isSameCompany(subject, target)
+    : true;
+}
+
+/**
+ * T229 — Recrutamento (D-05): só `rh`, com empresa ativa. `recrutamento` em
+ * `read`, `create` e `alter`; `curriculo_candidato` só em `read`. O
+ * `master_tecnico` já passou pelo acesso total no topo. Duas fases, como os
+ * demais ramos: o service confere a empresa de cada vaga, candidatura ou
+ * talento contra a empresa ativa.
+ */
+function evaluateRecrutamento(
+  subject: AuthorizationSubject,
+  target: AuthorizationTarget,
+): boolean {
+  const acoes =
+    target.resource === "curriculo_candidato"
+      ? ["read"]
+      : ["read", "create", "alter"];
+  if (!acoes.includes(target.action)) return false;
+  if (subject.role !== "rh") return false;
   if (subject.companyId === null) return false;
   return target.targetCompanyId !== undefined
     ? isSameCompany(subject, target)

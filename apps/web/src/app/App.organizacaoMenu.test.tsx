@@ -121,13 +121,12 @@ describe("T211 — menu por papel (correção final)", () => {
     expect(submenuDe("Liderança")).toEqual(["Minha equipe", "Desenvolvimento"]);
   });
 
-  it("dp: a árvore aprovada, sem Liderança", () => {
+  it("dp: a árvore aprovada, sem Liderança (T229: e sem Recrutamento)", () => {
     montarMenu("dp");
     expect(primeiroNivel()).toEqual([
       "Dashboard",
       "Portal",
       "Colaboradores",
-      "Recrutamento",
       "Pesquisas",
       "Calendário",
       "Folha de Pagamento",
@@ -308,6 +307,8 @@ describe("T211 — árvore do menu", () => {
       // T224 — Portal do colaborador (lado do RH).
       "Portal do colaborador",
       "Gestão de Pessoas",
+      // T229 — Recrutamento (Vagas e Banco de talentos).
+      "Recrutamento",
       // T216 — Pesquisas (Pessoas › Pesquisas).
       "Pesquisas",
       "Liderança",

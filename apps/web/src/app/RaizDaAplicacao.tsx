@@ -13,6 +13,10 @@ import {
   telaPublicaDoPortal,
   tokenDaPesquisaPublica,
 } from "./rotaPublica";
+import {
+  rotaPublicaDeRecrutamento,
+  type RotaPublicaDeRecrutamento,
+} from "../screens/recrutamento/rotasDeRecrutamento";
 // Os tokens valem para todas as páginas, públicas também (Termos,
 // Privacidade, Ajuda, ativação): sem eles, abertas direto, vinham sem estilo.
 import "./tokens.css";
@@ -43,6 +47,28 @@ const PaginaInstitucional = lazy(() =>
     default: m.PaginaInstitucional,
   })),
 );
+// T229 — Recrutamento público: carreiras, vaga, candidatura e cadastro no
+// banco de talentos (um pacote leve, sem o shell).
+const RecrutamentoPublico = lazy(() =>
+  import("../screens/publico/RecrutamentoPublico").then((m) => ({
+    default: function PaginaPublicaDoRecrutamento({
+      rota,
+    }: {
+      readonly rota: RotaPublicaDeRecrutamento;
+    }) {
+      if (rota.tela === "carreiras")
+        return <m.CarreirasDaEmpresa codigo={rota.codigo} />;
+      if (rota.tela === "cadastro")
+        return <m.CadastroNoBancoDeTalentos codigo={rota.codigo} />;
+      return (
+        <m.VagaPublicaDaEmpresa
+          codigoVaga={rota.codigoVaga}
+          candidatura={rota.candidatura}
+        />
+      );
+    },
+  })),
+);
 const ResponderPesquisa = lazy(() =>
   import("../screens/publico/ResponderPesquisa").then((m) => ({
     default: m.ResponderPesquisa,
@@ -62,6 +88,9 @@ export function RaizDaAplicacao() {
   const [institucional, setInstitucional] = useState(() =>
     paginaInstitucional(window.location.hash),
   );
+  const [recrutamento, setRecrutamento] = useState(() =>
+    rotaPublicaDeRecrutamento(window.location.hash),
+  );
 
   useEffect(() => {
     const aoMudar = () => {
@@ -69,6 +98,7 @@ export function RaizDaAplicacao() {
       setRedefinicao(ehRedefinicaoDeSenha(window.location.hash));
       setPortal(telaPublicaDoPortal(window.location.hash));
       setInstitucional(paginaInstitucional(window.location.hash));
+      setRecrutamento(rotaPublicaDeRecrutamento(window.location.hash));
     };
     // Colar o link na barra troca só o fragmento: o navegador avisa com
     // `popstate` e `hashchange` (a ordem varia); os dois valem.
@@ -82,7 +112,12 @@ export function RaizDaAplicacao() {
 
   return (
     <Suspense fallback={null}>
-      {institucional !== null ? (
+      {recrutamento !== null ? (
+        <RecrutamentoPublico
+          key={JSON.stringify(recrutamento)}
+          rota={recrutamento}
+        />
+      ) : institucional !== null ? (
         <PaginaInstitucional pagina={institucional} />
       ) : portal === "ativar" ? (
         <AtivarAcessoDoPortal />

@@ -144,6 +144,8 @@ describe("T215 — Segurança no menu", () => {
       // T224 — Portal do colaborador (lado do RH).
       "Portal do colaborador",
       "Gestão de Pessoas",
+      // T229 — Recrutamento (Vagas e Banco de talentos).
+      "Recrutamento",
       // T216 — Pesquisas (Pessoas › Pesquisas).
       "Pesquisas",
       "Liderança",

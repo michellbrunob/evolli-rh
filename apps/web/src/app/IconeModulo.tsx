@@ -25,6 +25,7 @@ import {
   IconeLideranca,
   IconePainel,
   IconePesquisas,
+  IconeRecrutamento,
   IconePessoas,
   IconeSeguranca,
   type IconeDoEcossistema,
@@ -39,6 +40,7 @@ export type IconeModuloId =
   | "lideranca"
   | "beneficios"
   | "pesquisas"
+  | "recrutamento"
   | "administracao"
   | "seguranca"
   | "configuracoes"
@@ -58,6 +60,7 @@ const ICONES: Readonly<Record<IconeModuloId, IconeDoEcossistema>> = {
   lideranca: IconeLideranca,
   beneficios: IconeBeneficios,
   pesquisas: IconePesquisas,
+  recrutamento: IconeRecrutamento,
   administracao: IconeAdministracao,
   seguranca: IconeSeguranca,
   configuracoes: IconeConfiguracoes,

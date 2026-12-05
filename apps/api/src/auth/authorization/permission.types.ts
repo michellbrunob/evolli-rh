@@ -298,6 +298,22 @@ export const PORTAL_RESOURCES = [
 export type PortalResource = (typeof PORTAL_RESOURCES)[number];
 
 /**
+ * T229 — Recrutamento (fatia 1): `recrutamento` cobre vagas, funil,
+ * candidaturas, motivos, anotações e banco de talentos (`read`, `create` e
+ * `alter`); `curriculo_candidato` é baixar o arquivo do currículo (`read`) —
+ * decisão distinta da lista, como o conteúdo dos documentos (T213). Só `rh`
+ * com empresa ativa; o `master_tecnico` pelo acesso total (T221). DP, gestor
+ * e os demais papéis são negados (D-05). As páginas públicas (vaga,
+ * carreiras, candidatura) não passam pelo RBAC: não têm sessão.
+ */
+export const RECRUTAMENTO_RESOURCES = [
+  "recrutamento",
+  "curriculo_candidato",
+] as const;
+
+export type RecrutamentoResource = (typeof RECRUTAMENTO_RESOURCES)[number];
+
+/**
  * Recursos/ações desta fatia (matriz §3 da spec). Módulos futuros (Etapa 1+)
  * estendem este union — nunca reduzem o que já está aqui.
  */
@@ -329,7 +345,8 @@ export type AuthorizationResource =
   | PdiResource
   | ComentarioResource
   | DashboardResource
-  | PortalResource;
+  | PortalResource
+  | RecrutamentoResource;
 
 export type AuthorizationAction =
   | "read"
@@ -464,6 +481,12 @@ export function isDashboardResource(
   resource: AuthorizationResource,
 ): resource is DashboardResource {
   return (DASHBOARD_RESOURCES as readonly string[]).includes(resource);
+}
+
+export function isRecrutamentoResource(
+  resource: AuthorizationResource,
+): resource is RecrutamentoResource {
+  return (RECRUTAMENTO_RESOURCES as readonly string[]).includes(resource);
 }
 
 export function isPortalResource(

@@ -3736,8 +3736,7 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** SSE, webhook de publicação, editor de novidades, service worker e IA.
 
 125.  **T228 - E2E de auditoria sem falso positivo de UUID**
-      - **Estado:** em andamento na branch `claude/t228-e2e-auditoria-sem-falso-positivo`, a partir
-        do squash da T227 em `main` (`cad4838`, PR #218). Sem PR.
+      - **Estado:** **integrada** em `main` pela PR #219 (squash `1b402cf`, 04/12/2026).
       - **Objetivo:** as provas e2e de "valor não vazou" (`not.toContain` de valor curto sobre o
         evento inteiro) deixam de oscilar quando um UUID aleatório ou um instante ISO contém a
         sequência procurada (CI run 47359387174): o helper `apps/api/test/serializar-sem-ids.ts`
@@ -3747,6 +3746,19 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         dados), a Horários e a Ponto (`08:00`). Prova por mutação.
       - **Fora de escopo:** mudança de código de produção e checagens com valor longo ou não
         hexadecimal (CPF, CEP de 8 dígitos, datas com hífen), cujo risco é desprezível.
+
+126.  **T229 - Recrutamento (fatia 1)**
+      - **Estado:** em andamento na branch `codex/t229-recrutamento`, a partir do squash da T228 em
+        `main` (`1b402cf`, PR #219). Sem PR.
+      - **Objetivo:** módulo Recrutamento com vagas (lista por situação, Nova vaga em 5 etapas com
+        rascunho, publicar, editar, encerrar, reabrir, duplicar e excluir, tela "Vaga publicada"),
+        funil de 5 etapas fixas em quadro e lista, ficha do candidato, reprovação com motivos,
+        aprovação e contratação pela Nova admissão, páginas públicas (vaga, carreiras, candidatura e
+        cadastro no banco de talentos), e-mails ao candidato pela fila e banco de talentos básico com
+        exclusão a pedido, conforme o
+        [documento de decisão](../docs/decisions/t229-recrutamento.md).
+      - **Fora de escopo:** indicadores da vaga, editor da página de carreiras, importação de
+        currículos, QR code e cartaz, exportação, envio de pesquisa, admissão digital e IA.
 
 ## Regra obrigatória para as próximas tarefas
 

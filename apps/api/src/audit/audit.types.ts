@@ -395,6 +395,33 @@ export const AUDIT_ACTIONS = [
   "pessoas_dados_pessoais_criados",
   "pessoas_dados_pessoais_atualizados",
   "pessoas_dados_pessoais_consultados",
+  // T229 — Recrutamento: só ids (vaga, candidatura, talento, anotação,
+  // currículo ou motivo) — nunca nome, e-mail, CPF, motivo escolhido ou texto.
+  "recrutamento_vaga_criada",
+  "recrutamento_vaga_editada",
+  "recrutamento_vaga_publicada",
+  "recrutamento_vaga_encerrada",
+  "recrutamento_vaga_reaberta",
+  "recrutamento_vaga_duplicada",
+  "recrutamento_vaga_excluida",
+  "recrutamento_candidatura_recebida",
+  "recrutamento_candidatura_adicionada",
+  "recrutamento_candidatura_movida",
+  "recrutamento_candidatura_reprovada",
+  "recrutamento_candidatura_reprovacao_desfeita",
+  "recrutamento_candidatura_contratada",
+  "recrutamento_candidatura_dados_corrigidos",
+  "recrutamento_anotacao_criada",
+  "recrutamento_anotacao_removida",
+  "recrutamento_curriculo_baixado",
+  "recrutamento_curriculo_trocado",
+  "recrutamento_curriculo_verificado",
+  "recrutamento_motivo_criado",
+  "recrutamento_motivo_arquivado",
+  "recrutamento_talento_cadastrado",
+  "recrutamento_talento_adicionado_a_vaga",
+  "recrutamento_talento_excluido",
+  "recrutamento_talento_purgado",
 ] as const satisfies readonly AuditAction[];
 
 /**
@@ -534,7 +561,17 @@ export type AuditResource =
   // T224 (paridade) — pedido do Portal (dependente, conta, formação, troca).
   | "portal_pedido"
   // T225 — Mural do Portal (publicação, comentário moderado, imagem fixada).
-  | "portal_mural";
+  | "portal_mural"
+  // T229 — Recrutamento: o recurso do RBAC (negações do guard) e cada
+  // entidade (o `resourceId` é o id dela). Nunca dado pessoal.
+  | "recrutamento"
+  | "curriculo_candidato"
+  | "recrutamento_vaga"
+  | "recrutamento_candidatura"
+  | "recrutamento_talento"
+  | "recrutamento_anotacao"
+  | "recrutamento_curriculo"
+  | "recrutamento_motivo";
 
 export type RecordAuditEventInput =
   | {

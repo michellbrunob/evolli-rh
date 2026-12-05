@@ -21,6 +21,7 @@ import { EmailModule } from "./email/email.module";
 import { SistemaModule } from "./sistema/sistema.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
 import { PortalModule } from "./portal/portal.module";
+import { RecrutamentoModule } from "./recrutamento/recrutamento.module";
 import { VersaoModule } from "./versao/versao.module";
 
 @Module({
@@ -56,6 +57,7 @@ import { VersaoModule } from "./versao/versao.module";
     DashboardModule,
     // T224 — Portal do colaborador.
     PortalModule,
+    RecrutamentoModule,
     // T227 — a release em execução, para o aviso de versão nova.
     VersaoModule,
   ],
