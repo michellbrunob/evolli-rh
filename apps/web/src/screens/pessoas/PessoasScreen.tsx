@@ -65,6 +65,10 @@ import {
 import type { ColaboradoresScreenProps } from "./ColaboradoresScreen";
 import { servicoDeAusenciasDoServidor } from "./ferias/servicoDeAusenciasDoServidor";
 import {
+  type ServicoDoOrganograma,
+  servicoDoOrganogramaDoServidor,
+} from "../../api/organogramaClient";
+import {
   EDITAR_COLABORADOR_TITULO_ID,
   EditarColaboradorScreen,
 } from "./edicao/EditarColaboradorScreen";
@@ -234,8 +238,12 @@ export interface PessoasScreenProps {
   onAbrirJornadas?: () => void;
   /** T203 — a aba Solicitações da ficha existe para este papel (não o DP). */
   podeVerSolicitacoes?: boolean;
-  /** T215 — a aba "Organograma" da listagem leva à estrutura. */
-  onAbrirOrganograma?: ColaboradoresScreenProps["onAbrirOrganograma"];
+  /**
+   * T230 — o serviço da aba "Organograma" (os testes trocam por dublê). A aba
+   * só existe para quem edita a ficha (RH, DP e master técnico), os mesmos
+   * papéis que leem e editam o organograma no servidor.
+   */
+  servicoDoOrganograma?: ServicoDoOrganograma;
   /** T215 — a engrenagem de Férias e ausências leva às Políticas de férias. */
   onAbrirPoliticasDeFerias?: () => void;
   /**
@@ -272,7 +280,7 @@ export function PessoasScreen({
   podeOperarEscala = false,
   onAbrirJornadas,
   podeVerSolicitacoes: _podeVerSolicitacoes = false,
-  onAbrirOrganograma,
+  servicoDoOrganograma = servicoDoOrganogramaDoServidor,
   onAbrirPoliticasDeFerias,
   listagem,
   onListagemChange,
@@ -503,7 +511,9 @@ export function PessoasScreen({
                   {...(onNovaAdmissao ? { onNovaAdmissao } : {})}
                   {...(onImportarPlanilha ? { onImportarPlanilha } : {})}
                   {...(onImportarArquivo ? { onImportarArquivo } : {})}
-                  {...(onAbrirOrganograma ? { onAbrirOrganograma } : {})}
+                  {...(podeEditarFicha
+                    ? { servicoDoOrganograma, podeEditarOrganograma: true }
+                    : {})}
                   {...(onAbrirPoliticasDeFerias
                     ? { onPoliticasDeFerias: onAbrirPoliticasDeFerias }
                     : {})}

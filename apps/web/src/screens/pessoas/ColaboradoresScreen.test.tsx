@@ -109,6 +109,7 @@ import {
   RegistroDeEdicoes,
 } from "../../app/edicoesPendentes";
 
+import type { ServicoDoOrganograma } from "../../api/organogramaClient";
 vi.mock("../../api/colaboradoresClient");
 
 /** T209 — a listagem de Colaboradores passa o sinal de cancelamento. */
@@ -126,6 +127,9 @@ vi.mock("../../api/movimentacaoClient");
 vi.mock("../../api/vinculoContratualClient");
 // T190 — os filtros de lotação leem os catálogos de departamentos e cargos.
 vi.mock("../../api/organizacaoClient");
+vi.mock("./organograma/OrganogramaAba", () => ({
+  OrganogramaAba: () => <div>Quadro do organograma</div>,
+}));
 vi.mock("../../api/cargoClient");
 
 /**
@@ -1589,6 +1593,7 @@ function abrirAba(
     | "Em admissão"
     | "Férias e ausências"
     | "Escala de trabalho"
+    | "Organograma"
     | "Desligados"
     | "Todos",
 ) {
@@ -3475,10 +3480,20 @@ describe("T199 — ids de lotação da URL conferidos nos catálogos", () => {
 // ---------------------------------------------------------------------------
 
 /** O dashboard com o estado guardado por fora, como o shell faz com a URL. */
+/** T230 — a aba Organograma aparece com o serviço (o quadro é dublê). */
+const servicoDoOrganogramaDeTeste: ServicoDoOrganograma = {
+  consultar: vi.fn(),
+  definirGestor: vi.fn(),
+  definirPosicao: vi.fn(),
+  definirSeloGestor: vi.fn(),
+  reorganizar: vi.fn(),
+};
+
 function DashboardComEstado({
   inicial,
   onMudanca,
   atualizacao = 0,
+  servicoDoOrganograma,
 }: {
   readonly inicial: EstadoDaListagem;
   readonly onMudanca: (
@@ -3486,12 +3501,14 @@ function DashboardComEstado({
     opcoes?: OpcoesDaMudancaDaListagem,
   ) => void;
   readonly atualizacao?: number;
+  readonly servicoDoOrganograma?: ServicoDoOrganograma;
 }) {
   const [estado, setEstado] = useState(inicial);
   return (
     <ColaboradoresScreen
       estado={estado}
       atualizacao={atualizacao}
+      {...(servicoDoOrganograma ? { servicoDoOrganograma } : {})}
       onEstadoChange={(novo, opcoes) => {
         if (opcoes) onMudanca(novo, opcoes);
         else onMudanca(novo);
@@ -5952,7 +5969,7 @@ describe("T209 — foto na listagem de Colaboradores", () => {
 
 // ---------------------------------------------------------------------------
 // T215 — as abas da listagem: Ativos, Em admissão, Férias e ausências, Escala
-// de trabalho, Organograma (atalho para a estrutura), Desligados e Todos.
+// de trabalho, Organograma (T230: aba de verdade), Desligados e Todos.
 // ---------------------------------------------------------------------------
 describe("T215 — abas da listagem", () => {
   const nomesDasAbas = () =>
@@ -5960,8 +5977,12 @@ describe("T215 — abas da listagem", () => {
       .getAllByRole("tab")
       .map((t) => t.textContent?.replace(/\d+$/, ""));
 
-  it("com destino para o Organograma: seis abas, na ordem (T215: sem Em admissão)", async () => {
-    render(<ColaboradoresScreen onAbrirOrganograma={vi.fn()} />);
+  it("com o serviço do Organograma: seis abas, na ordem (T215: sem Em admissão)", async () => {
+    render(
+      <ColaboradoresScreen
+        servicoDoOrganograma={servicoDoOrganogramaDeTeste}
+      />,
+    );
     await screen.findByRole("table", { name: /^Colaboradores — Ativos/ });
     expect(nomesDasAbas()).toEqual([
       "Ativos",
@@ -5973,26 +5994,39 @@ describe("T215 — abas da listagem", () => {
     ]);
   });
 
-  it("Organograma abre a estrutura: chama o destino e não troca a aba", async () => {
-    const onAbrirOrganograma = vi.fn();
+  it("sem o serviço do Organograma (papel que não lê), a aba não aparece", async () => {
+    render(<ColaboradoresScreen />);
+    await screen.findByRole("table", { name: /^Colaboradores — Ativos/ });
+    expect(nomesDasAbas()).not.toContain("Organograma");
+  });
+
+  it("T230 — Organograma é aba: troca a aba e mostra o quadro, sem tabela, busca nem filtros", async () => {
     const onMudanca = vi.fn();
     render(
-      <ColaboradoresScreen
-        estado={ESTADO_PADRAO}
-        onEstadoChange={onMudanca}
-        onAbrirOrganograma={onAbrirOrganograma}
+      <DashboardComEstado
+        inicial={ESTADO_PADRAO}
+        onMudanca={onMudanca}
+        servicoDoOrganograma={servicoDoOrganogramaDeTeste}
       />,
     );
     await screen.findByRole("table", { name: /^Colaboradores — Ativos/ });
-    const organograma = screen.getByRole("tab", { name: "Organograma" });
-    expect(organograma).toHaveAttribute("aria-selected", "false");
-    fireEvent.click(organograma);
-    expect(onAbrirOrganograma).toHaveBeenCalledTimes(1);
-    expect(onMudanca).not.toHaveBeenCalled();
-    expect(screen.getByRole("tab", { name: /^Ativos/ })).toHaveAttribute(
+    abrirAba("Organograma");
+    expect(onMudanca).toHaveBeenLastCalledWith({
+      ...ESTADO_PADRAO,
+      aba: "organograma",
+    });
+    expect(screen.getByRole("tab", { name: "Organograma" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
+    const painel = screen.getByRole("tabpanel");
+    expect(
+      within(painel).getByText("Quadro do organograma"),
+    ).toBeInTheDocument();
+    expect(within(painel).queryByRole("table")).toBeNull();
+    expect(within(painel).queryByRole("search")).toBeNull();
+    // D1: sem exportação nesta aba.
+    expect(screen.queryByRole("button", { name: /Exportar/ })).toBeNull();
   });
 
   it("Férias e ausências: painel próprio, sem tabela, busca nem filtros; não relê a listagem por grupo", async () => {

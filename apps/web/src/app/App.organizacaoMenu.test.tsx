@@ -261,6 +261,9 @@ describe("T211 — árvore do menu", () => {
       "Colaboradores",
       "Escala de trabalho",
       "Organograma",
+      // T230 — o Organograma virou a árvore de pessoas; a Estrutura
+      // organizacional (unidades, cargos, centros de custo) volta ao nome.
+      "Estrutura organizacional",
       "Desenvolvimento",
     ]);
     const item = within(navegacao()).getByRole("button", {
@@ -278,17 +281,24 @@ describe("T211 — árvore do menu", () => {
     fireEvent.click(
       within(navegacao()).getByRole("button", { name: /^Organograma/ }),
     );
+    fireEvent.click(
+      within(navegacao()).getByRole("button", {
+        name: /^Estrutura organizacional/,
+      }),
+    );
     expect(onSelecionar.mock.calls).toEqual([
       ["jornadas-trabalho"],
+      ["organograma"],
       ["cadastros"],
     ]);
   });
 
-  it("nada de Estrutura, Jornada, Operação, Contas de acesso, Administração da liderança ou Demonstração no menu", () => {
+  it("nada de Jornada, Operação, Contas de acesso, Administração da liderança ou Demonstração no menu", () => {
     montarMenu("rh");
     const texto = navegacao().textContent ?? "";
+    // T230 — a Estrutura organizacional voltou ao menu (o Organograma é a
+    // árvore de pessoas); sem ela, unidades e cargos ficariam sem caminho.
     for (const ausente of [
-      "Estrutura organizacional",
       "Jornadas de trabalho",
       "Operação",
       "Contas de acesso",
@@ -344,10 +354,19 @@ describe("T211 — árvore do menu", () => {
   });
 
   it("Organograma aberto: Colaboradores fica marcado e expandido, com Organograma atual", () => {
-    montarMenu("rh", "cadastros");
+    montarMenu("rh", "organograma");
     expect(submenuDe("Colaboradores")).toContain("Organograma");
     expect(
       within(navegacao()).getByRole("button", { name: /^Organograma/ }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("T230 — Estrutura organizacional aberta: é o item atual", () => {
+    montarMenu("rh", "cadastros");
+    expect(
+      within(navegacao()).getByRole("button", {
+        name: /^Estrutura organizacional/,
+      }),
     ).toHaveAttribute("aria-current", "page");
   });
 });
@@ -391,7 +410,8 @@ describe("T211 — trilha", () => {
       "turnos-escala",
       ["Pessoas", "Colaboradores", "Escala de trabalho", "Turnos"],
     ],
-    ["cadastros", ["Pessoas", "Colaboradores", "Organograma"]],
+    ["cadastros", ["Pessoas", "Colaboradores", "Estrutura organizacional"]],
+    ["organograma", ["Pessoas", "Colaboradores", "Organograma"]],
     ["equipe", ["Pessoas", "Liderança", "Minha equipe"]],
     // T215 — em Segurança.
     ["contas-acesso", ["Segurança", "Permissões de acesso"]],

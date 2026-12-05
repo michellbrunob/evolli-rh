@@ -21,7 +21,8 @@ describe("trilha da barra superior", () => {
     ["configuracoes", ["Configurações", "Meu perfil"]],
     // T211 — Escala de trabalho e Organograma em Colaboradores; Liderança em
     // Pessoas; Ponto fora do menu. T215 — Permissões de acesso em Segurança.
-    ["cadastros", ["Pessoas", "Colaboradores", "Organograma"]],
+    ["cadastros", ["Pessoas", "Colaboradores", "Estrutura organizacional"]],
+    ["organograma", ["Pessoas", "Colaboradores", "Organograma"]],
     ["jornadas-trabalho", ["Pessoas", "Colaboradores", "Escala de trabalho"]],
     ["ponto", ["Jornada"]],
     ["equipe", ["Pessoas", "Liderança", "Minha equipe"]],

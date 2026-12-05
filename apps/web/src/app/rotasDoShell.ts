@@ -350,13 +350,16 @@ export function rotaDaFicha(ficha: RotaDaFicha): string {
  * "jornada" mostra a visão de jornadas que já existia (N-4).
  * T215 — na ordem da tela: Ativos, Em admissão, Férias e ausências
  * ("ferias"), Escala de trabalho (o id "jornada" fica, para endereços
- * salvos), Desligados e Todos. O Organograma é atalho, não aba com estado.
+ * salvos), Desligados e Todos.
+ * T230 — "organograma": a árvore de pessoas pelo gestor direto, depois da
+ * Escala de trabalho (antes era atalho para a Estrutura organizacional).
  */
 export const ABAS_DA_LISTAGEM = [
   "ativos",
   "em-admissao",
   "ferias",
   "jornada",
+  "organograma",
   "desligados",
   "todos",
 ] as const;
@@ -364,10 +367,11 @@ export type AbaDaListagem = (typeof ABAS_DA_LISTAGEM)[number];
 
 /**
  * T215 — abas com a tabela de colaboradores. Escala de trabalho e Férias e
- * ausências são outras visões, com conteúdo e filtros próprios.
+ * ausências são outras visões, com conteúdo e filtros próprios. T230 — o
+ * Organograma também.
  */
 export function abaTemTabela(aba: AbaDaListagem): boolean {
-  return aba !== "jornada" && aba !== "ferias";
+  return aba !== "jornada" && aba !== "ferias" && aba !== "organograma";
 }
 
 /**

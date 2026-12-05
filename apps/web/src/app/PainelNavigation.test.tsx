@@ -200,6 +200,8 @@ describe("o estado declarado bate com o código", () => {
     "politicas-ferias":
       "src/screens/pessoas/ferias/politicas/PoliticasFeriasScreen.tsx",
     cadastros: "src/screens/horarios/EstruturaOrganizacionalScreen.tsx",
+    // T230 — a aba Organograma da listagem de Colaboradores.
+    organograma: "src/screens/pessoas/organograma/OrganogramaAba.tsx",
     // T215 — "Escala de trabalho" abre o quadro; Turnos é sub-página dele.
     "jornadas-trabalho": "src/screens/horarios/quadro/QuadroDaEscalaScreen.tsx",
     "turnos-escala": "src/screens/horarios/turnos/TurnosScreen.tsx",
@@ -459,7 +461,11 @@ describe("semântica de item ativo, seleção e teclado", () => {
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: /^Organograma/ }));
-    expect(onSelecionar).toHaveBeenCalledWith("cadastros");
+    expect(onSelecionar).toHaveBeenCalledWith("organograma");
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
+    expect(onSelecionar).toHaveBeenLastCalledWith("cadastros");
   });
 
   it("os sub-rótulos situam o destino sem repetir o grupo", () => {
@@ -477,7 +483,12 @@ describe("semântica de item ativo, seleção e teclado", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
-        name: /Organograma.*Unidades, cargos e centros de custo/,
+        name: /Organograma.*Hierarquia pelo gestor direto/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: /Estrutura organizacional.*Unidades, cargos e centros de custo/,
       }),
     ).toBeInTheDocument();
   });
@@ -623,7 +634,9 @@ describe("módulo, submenu e destino ativo (T159 — evolução visual)", () => 
       ).toEqual([
         "Colaboradores Consulta, ficha e vida funcional",
         "Escala de trabalho Quadro da semana e do mês",
-        "Organograma Unidades, cargos e centros de custo",
+        // T230 — o Organograma é a árvore de pessoas; a Estrutura volta ao nome.
+        "Organograma Hierarquia pelo gestor direto",
+        "Estrutura organizacional Unidades, cargos e centros de custo",
         // T218 — Desenvolvimento virou destino (era subitem em desenvolvimento).
         "Desenvolvimento Planos de desenvolvimento individual",
       ]);

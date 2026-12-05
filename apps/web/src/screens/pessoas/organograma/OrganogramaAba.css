@@ -1,0 +1,391 @@
+/* T230 — aba Organograma de Colaboradores (design system do Evolli). */
+
+.organograma {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.organograma--tela-cheia {
+  /* Acima do menu lateral (31/40), abaixo das janelas (100), dos menus
+     (105) e dos avisos (120). */
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  grid-template-rows: auto 1fr;
+  padding: var(--space-md);
+  background: var(--surface-canvas);
+}
+
+.organograma__barra,
+.organograma__faixa-edicao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.organograma__faixa-edicao {
+  padding: var(--space-sm) var(--space-md);
+  border: var(--divisor-forte);
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie, var(--surface-pearl));
+}
+
+.organograma__instrucoes,
+.organograma__aviso {
+  margin: 0;
+  max-width: 72ch;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.organograma__instrucoes strong {
+  color: var(--color-ink);
+}
+
+.organograma__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.organograma__acoes button {
+  gap: var(--space-xs);
+}
+
+.organograma__quadro {
+  position: relative;
+  height: 70vh;
+  min-height: 420px;
+  border: var(--divisor-forte);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--surface-canvas);
+}
+
+.organograma--tela-cheia .organograma__quadro {
+  height: auto;
+  min-height: 0;
+}
+
+.organograma__estado {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-2xl) var(--space-md);
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+.organograma__estado p {
+  margin: 0;
+}
+
+/* Ligações em degrau; em edição, clicáveis. */
+.organograma .react-flow__edge-path {
+  stroke: var(--borda-controle, var(--hairline));
+  stroke-width: 1.5;
+}
+
+.organograma .react-flow__edge:hover .react-flow__edge-path,
+.organograma .react-flow__edge.selected .react-flow__edge-path {
+  stroke: var(--color-action);
+}
+
+.organograma .react-flow__controls {
+  border-radius: var(--radius-botao);
+  overflow: hidden;
+  box-shadow: var(--sombra-cartao);
+}
+
+.organograma .react-flow__minimap {
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--sombra-cartao);
+}
+
+/* A pergunta "Remover conexão…?", no ponto do clique. */
+.organograma__pergunta {
+  position: absolute;
+  z-index: 10;
+  display: grid;
+  gap: var(--space-xs);
+  max-width: 320px;
+  padding: var(--space-sm);
+  border: var(--divisor-forte);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  box-shadow: var(--sombra-flutuante);
+  transform: translate(-50%, 8px);
+}
+
+.organograma__pergunta p {
+  margin: 0;
+  font-size: var(--text-ui);
+}
+
+.organograma__pergunta-acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+}
+
+/* O cartão. A cor do departamento vem do par do design system. */
+.organograma-cartao {
+  --cor: var(--modelo-cinza);
+  --cor-fundo: var(--modelo-cinza-fundo);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  box-sizing: border-box;
+  padding: var(--space-sm);
+  border: var(--borda-espessura, 1px) solid var(--divisor-cor-forte);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  box-shadow: var(--sombra-cartao);
+  color: var(--color-ink);
+}
+
+.organograma-cartao[data-cor="azul"] {
+  --cor: var(--modelo-azul);
+  --cor-fundo: var(--modelo-azul-fundo);
+}
+.organograma-cartao[data-cor="roxo"] {
+  --cor: var(--modelo-roxo);
+  --cor-fundo: var(--modelo-roxo-fundo);
+}
+.organograma-cartao[data-cor="teal"] {
+  --cor: var(--modelo-teal);
+  --cor-fundo: var(--modelo-teal-fundo);
+}
+.organograma-cartao[data-cor="rosa"] {
+  --cor: var(--modelo-rosa);
+  --cor-fundo: var(--modelo-rosa-fundo);
+}
+.organograma-cartao[data-cor="laranja"] {
+  --cor: var(--modelo-laranja);
+  --cor-fundo: var(--modelo-laranja-fundo);
+}
+.organograma-cartao[data-cor="verde"] {
+  --cor: var(--modelo-verde);
+  --cor-fundo: var(--modelo-verde-fundo);
+}
+.organograma-cartao[data-cor="celeste"] {
+  --cor: var(--modelo-celeste);
+  --cor-fundo: var(--modelo-celeste-fundo);
+}
+.organograma-cartao[data-cor="coral"] {
+  --cor: var(--modelo-coral);
+  --cor-fundo: var(--modelo-coral-fundo);
+}
+.organograma-cartao[data-cor="ambar"] {
+  --cor: var(--modelo-ambar);
+  --cor-fundo: var(--modelo-ambar-fundo);
+}
+.organograma-cartao[data-cor="esmeralda"] {
+  --cor: var(--modelo-esmeralda);
+  --cor-fundo: var(--modelo-esmeralda-fundo);
+}
+
+.organograma-cartao--gestor {
+  border-color: var(--cor);
+  border-width: 2px;
+}
+
+.organograma-cartao--topo {
+  border-color: var(--color-action);
+  border-width: 2px;
+}
+
+.organograma-cartao__avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--cor-fundo);
+  color: var(--cor);
+  font-size: var(--text-ui);
+  font-weight: 600;
+}
+
+.organograma-cartao--topo .organograma-cartao__avatar {
+  width: 52px;
+  height: 52px;
+}
+
+.organograma-cartao__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.organograma-cartao__texto {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.organograma-cartao__selo {
+  justify-self: start;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--cor-fundo);
+  color: var(--cor);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.organograma-cartao--topo .organograma-cartao__selo {
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+
+.organograma-cartao__nome,
+.organograma-cartao__cargo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.organograma-cartao__nome {
+  font-size: var(--text-ui);
+  font-weight: 600;
+}
+
+.organograma-cartao__cargo {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.organograma-cartao__departamento {
+  justify-self: start;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--cor-fundo);
+  color: var(--cor);
+  font-size: 0.6875rem;
+  line-height: 1.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.organograma-cartao__menu {
+  position: absolute;
+  top: var(--space-xxs);
+  right: var(--space-xxs);
+}
+
+.organograma-cartao__mais {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: transparent;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.organograma-cartao__mais:hover,
+.organograma-cartao__mais:focus-visible {
+  background: var(--surface-pearl);
+  color: var(--color-ink);
+}
+
+.organograma-cartao .organograma-cartao__bolinha {
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface-canvas);
+  background: var(--borda-controle, var(--hairline));
+}
+
+.react-flow__node.connectable .organograma-cartao__bolinha {
+  background: var(--color-action);
+}
+
+/* O seletor de gestor. */
+.organograma-seletor__rotulo {
+  display: block;
+  margin-bottom: var(--space-xxs);
+  font-size: var(--text-ui);
+  font-weight: 600;
+}
+
+.organograma-seletor__aviso {
+  margin: var(--space-xs) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.organograma-seletor__lista {
+  display: grid;
+  gap: var(--space-xxs);
+  max-height: 340px;
+  margin-top: var(--space-sm);
+  overflow-y: auto;
+}
+
+.organograma-seletor__opcao {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--touch-target, 44px);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.organograma-seletor__opcao:hover,
+.organograma-seletor__opcao:has(input:checked) {
+  background: var(--estado-selecao-superficie, var(--surface-pearl));
+}
+
+.organograma-seletor__avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-pearl);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+.organograma-seletor__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.organograma-seletor__opcao-texto {
+  display: grid;
+  min-width: 0;
+}
+
+.organograma-seletor__opcao-nome {
+  font-size: var(--text-ui);
+}
+
+.organograma-seletor__opcao-detalhe,
+.organograma-seletor__vazio {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.organograma-seletor__vazio {
+  margin: 0;
+  padding: var(--space-sm);
+  text-align: center;
+}

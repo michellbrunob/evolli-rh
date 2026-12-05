@@ -14,6 +14,7 @@
  */
 import {
   Add,
+  Maximize4,
   LogoutCurve,
   ArchiveBox,
   ArrowDown2,
@@ -265,6 +266,8 @@ export const IconeRemover = decorativo(Trash, "Bulk");
 export const IconeTentarDeNovo = decorativo(Refresh2, "Linear");
 /** Os três pontos de "mais ações". */
 export const IconeMaisAcoes = decorativo(More, "Linear");
+/** T230 — "Tela cheia" do organograma. */
+export const IconeTelaCheia = decorativo(Maximize4, "Linear");
 
 // ---- Glifos de interface (Linear) ----------------------------------------
 export const IconeVoltar = decorativo(ArrowLeft2, "Linear");

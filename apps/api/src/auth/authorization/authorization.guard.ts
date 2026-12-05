@@ -22,6 +22,7 @@ import {
   isContatosResource,
   isDadosPessoaisResource,
   isContratoResource,
+  isOrganogramaResource,
   isAusenciaResource,
   isEscalaResource,
   isBeneficioResource,
@@ -88,6 +89,10 @@ function toAuditResource(resource: AuthorizationResource): AuditResource {
   }
   // T215 — o contrato do vinculo, pelo mesmo motivo.
   if (isContratoResource(resource)) {
+    return resource;
+  }
+  // T230 — o organograma, pelo mesmo motivo.
+  if (isOrganogramaResource(resource)) {
     return resource;
   }
   // T215 — Férias e ausências.
