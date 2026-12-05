@@ -3568,10 +3568,24 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 | ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------ |
 | T228   | **Integrada** (PR #219, squash `1b402cf`) | Provas e2e de "valor não vazou" sem oscilar por UUID ou instante ISO (CI run 47359387174). |
 
-## Recrutamento — T229 (em andamento; sem PR)
+## Recrutamento — T229 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                                  |
-| ------ | ---------------- | --------------------------------------------------------------------------------------- |
-| T229   | **Em andamento** | Vagas, funil de candidatos, páginas públicas, e-mails ao candidato e banco de talentos. |
+| Tarefa | Estado                                    | Escopo                                                                                  |
+| ------ | ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| T229   | **Integrada** (PR #220, squash `6c1696c`) | Vagas, funil de candidatos, páginas públicas, e-mails ao candidato e banco de talentos. |
 
 **Decisão:** [t229-recrutamento.md](../docs/decisions/t229-recrutamento.md).
+
+## Organograma — T230 (reservada)
+
+| Tarefa | Estado        | Escopo                                                                             |
+| ------ | ------------- | ---------------------------------------------------------------------------------- |
+| T230   | **Reservada** | Em andamento em outra branch (`claude/t230-organograma`), não integrada em `main`. |
+
+## Recrutamento (fatia 2) — T231 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                                        |
+| ------ | ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| T231   | **Em andamento** | Indicadores da vaga, editor da página de carreiras, importação de currículos, QR code, exportação e pesquisa. |
+
+**Decisão:** [t231-recrutamento-fatia-2.md](../docs/decisions/t231-recrutamento-fatia-2.md).

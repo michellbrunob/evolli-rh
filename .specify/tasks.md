@@ -3748,8 +3748,7 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         hexadecimal (CPF, CEP de 8 dígitos, datas com hífen), cujo risco é desprezível.
 
 126.  **T229 - Recrutamento (fatia 1)**
-      - **Estado:** em andamento na branch `codex/t229-recrutamento`, a partir do squash da T228 em
-        `main` (`1b402cf`, PR #219). Sem PR.
+      - **Estado:** **integrada** em `main` pela PR #220 (squash `6c1696c`, 04/12/2026).
       - **Objetivo:** módulo Recrutamento com vagas (lista por situação, Nova vaga em 5 etapas com
         rascunho, publicar, editar, encerrar, reabrir, duplicar e excluir, tela "Vaga publicada"),
         funil de 5 etapas fixas em quadro e lista, ficha do candidato, reprovação com motivos,
@@ -3759,6 +3758,23 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         [documento de decisão](../docs/decisions/t229-recrutamento.md).
       - **Fora de escopo:** indicadores da vaga, editor da página de carreiras, importação de
         currículos, QR code e cartaz, exportação, envio de pesquisa, admissão digital e IA.
+
+127.  **T230 - Organograma (reservada)**
+      - **Estado:** reservada; em andamento em outra branch (`claude/t230-organograma`), não
+        integrada. O número fica guardado para ela; a entrada é ajustada quando a branch for
+        rebaseada sobre `main`.
+
+128.  **T231 - Recrutamento (fatia 2)**
+      - **Estado:** em andamento na branch `codex/t231-recrutamento-fatia2`, a partir do squash da
+        T229 em `main` (`6c1696c`, PR #220). Sem PR.
+      - **Objetivo:** completar o Recrutamento com os indicadores da vaga e as exportações
+        (candidatos, indicadores e relatório em PDF), o editor da página de carreiras com endereço
+        próprio, logo, capa, cor, textos, redes, vagas visíveis e ordem, a importação de currículos
+        (para o banco ou para a vaga) e o cadastro manual pelo RH, a exportação do banco de
+        talentos, o QR code e o cartaz da vaga e o envio de pesquisa ao candidato, ligado ao módulo
+        Pesquisas, conforme o
+        [documento de decisão](../docs/decisions/t231-recrutamento-fatia-2.md).
+      - **Fora de escopo:** IA, admissão digital, distância até a vaga e importação por planilha.
 
 ## Regra obrigatória para as próximas tarefas
 
