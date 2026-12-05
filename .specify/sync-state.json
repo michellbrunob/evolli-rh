@@ -13,7 +13,7 @@
   "nextTask": {
     "id": "T231",
     "status": "recrutamento_fatia2_em_andamento",
-    "reason": "T229 integrada em main pela PR #220 (squash 6c1696c); convergida no primeiro commit da T231. T231 (Recrutamento, fatia 2) em andamento na branch codex/t231-recrutamento-fatia2, conforme docs/decisions/t231-recrutamento-fatia-2.md. Sem PR."
+    "reason": "T229 integrada em main pela PR #220 (squash 6c1696c); convergida no primeiro commit da T231. T231 (Recrutamento, fatia 2) implementada na branch codex/t231-recrutamento-fatia2 (API e telas), conforme docs/decisions/t231-recrutamento-fatia-2.md. Sem PR; a PR só com ordem."
   },
   "openDeliveries": [
     {

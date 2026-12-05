@@ -321,7 +321,7 @@ export function resumoDosIndicadores(i: IndicadoresDaVaga): [string, string][] {
         ? `${NOME_DA_ETAPA[i.gargalo.etapa]} (${diasOuTraco(i.gargalo.dias)})`
         : "—",
     ],
-    ["Dias sem nova candidatura", String(i.diasSemCandidatura)],
+    ["Dias sem candidatura no período", String(i.diasSemCandidatura)],
     ["Vaga aberta há", diasOuTraco(i.tempoAberta.dias)],
     [
       "Média da empresa para contratar",

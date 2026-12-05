@@ -169,7 +169,7 @@ export function IndicadoresDaVaga({
           </button>
         ))}
       </div>
-      <div style={{ marginLeft: "auto" }}>
+      <div className="recrut__empurrar">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="secondary" disabled={!d}>
@@ -278,8 +278,8 @@ export function IndicadoresDaVaga({
           <h2 id="ind-chegada">Chegada de candidaturas</h2>
           <p className="recrut__mudo">
             {d.diasSemCandidatura === 0
-              ? "Chegou candidatura hoje."
-              : `${dias(d.diasSemCandidatura)} sem nova candidatura.`}
+              ? "Chegou candidatura em todos os dias do período."
+              : `${dias(d.diasSemCandidatura)} sem candidatura no período.`}
             {d.melhorDia
               ? ` Dia com mais inscrições: ${diaMesCurto(d.melhorDia.dia)} (${candidatos(d.melhorDia.total)}).`
               : ""}

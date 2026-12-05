@@ -374,6 +374,22 @@ describe("perfil, tempo parado e reprovações", () => {
     expect(r.esperando).toHaveLength(4);
   });
 
+  it("tempo parado: 2, 5 e 10 dias ficam na faixa de baixo", () => {
+    const r = calcularIndicadores(
+      entrada([
+        cand({ etapa: "triagem", etapaDesde: antes(2) }),
+        cand({ etapa: "triagem", etapaDesde: antes(5) }),
+        cand({ etapa: "triagem", etapaDesde: antes(10) }),
+      ]),
+    );
+    expect(r.parados.triagem).toEqual({
+      ate2: 1,
+      de3a5: 1,
+      de6a10: 1,
+      mais10: 0,
+    });
+  });
+
   it("reprovações: motivos, etapa em que reprovam, retorno por e-mail e a lista", () => {
     const a = cand({
       etapa: "reprovados",

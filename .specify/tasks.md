@@ -3765,8 +3765,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         rebaseada sobre `main`.
 
 128.  **T231 - Recrutamento (fatia 2)**
-      - **Estado:** em andamento na branch `codex/t231-recrutamento-fatia2`, a partir do squash da
-        T229 em `main` (`6c1696c`, PR #220). Sem PR.
+      - **Estado:** implementada na branch `codex/t231-recrutamento-fatia2` (API e telas), a
+        partir do squash da T229 em `main` (`6c1696c`, PR #220). Sem PR; a PR só com ordem.
       - **Objetivo:** completar o Recrutamento com os indicadores da vaga e as exportações
         (candidatos, indicadores e relatório em PDF), o editor da página de carreiras com endereço
         próprio, logo, capa, cor, textos, redes, vagas visíveis e ordem, a importação de currículos

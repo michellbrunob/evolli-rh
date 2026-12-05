@@ -3582,10 +3582,10 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 | ------ | ------------- | ---------------------------------------------------------------------------------- |
 | T230   | **Reservada** | Em andamento em outra branch (`claude/t230-organograma`), não integrada em `main`. |
 
-## Recrutamento (fatia 2) — T231 (em andamento; sem PR)
+## Recrutamento (fatia 2) — T231 (implementada; sem PR)
 
-| Tarefa | Estado           | Escopo                                                                                                        |
-| ------ | ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| T231   | **Em andamento** | Indicadores da vaga, editor da página de carreiras, importação de currículos, QR code, exportação e pesquisa. |
+| Tarefa | Estado                          | Escopo                                                                                                        |
+| ------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| T231   | **Implementada** (aguarda a PR) | Indicadores da vaga, editor da página de carreiras, importação de currículos, QR code, exportação e pesquisa. |
 
 **Decisão:** [t231-recrutamento-fatia-2.md](../docs/decisions/t231-recrutamento-fatia-2.md).

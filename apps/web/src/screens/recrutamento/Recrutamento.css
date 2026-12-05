@@ -669,3 +669,8 @@
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: var(--space-sm);
 }
+
+/* T231 — empurra o bloco para a direita da linha (ex.: Exportar). */
+.recrut__empurrar {
+  margin-left: auto;
+}

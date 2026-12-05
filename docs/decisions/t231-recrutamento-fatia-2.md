@@ -142,6 +142,13 @@ digital.
   topo do banco e no menu da vaga publicada; "Cadastrar pessoa" e "Exportar planilha" no menu de
   mais ações do banco; "QR Code e cartaz" e "Exportar candidatos" no menu da vaga.
 
+## Verificação
+
+- Prova de mutação: 34 mutações, 34 mortas (22 nas regras da API, 8 nas telas e 4 nos testes
+  ponta a ponta), ao menos uma por regra de negócio desta fatia.
+- Bateria completa na branch: lint, typecheck e build (API e web), testes da API, testes da web
+  e ponta a ponta (`--runInBand`).
+
 ## Pendentes
 
 - Filtro e indicador de distância até a vaga (exige base de coordenadas das cidades).

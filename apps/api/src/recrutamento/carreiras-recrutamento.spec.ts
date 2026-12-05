@@ -182,6 +182,30 @@ describe("ordenarVagasDaPagina (D-29)", () => {
     ).toEqual(["A", "C", "B"]);
   });
 
+  it("por área vence a data: a mais antiga de área anterior vem antes", () => {
+    const outras = [
+      {
+        titulo: "Nova",
+        area: "ti",
+        cidade: null,
+        publicadaEm: new Date("2026-12-04"),
+      },
+      {
+        titulo: "Antiga",
+        area: "comercial",
+        cidade: null,
+        publicadaEm: new Date("2026-11-01"),
+      },
+    ];
+    expect(ordenarVagasDaPagina(outras, "area").map((v) => v.titulo)).toEqual([
+      "Antiga",
+      "Nova",
+    ]);
+    expect(ordenarVagasDaPagina(outras, "cidade").map((v) => v.titulo)).toEqual(
+      ["Nova", "Antiga"],
+    );
+  });
+
   it("por área (nome da área) e por cidade, sem acento", () => {
     expect(ordenarVagasDaPagina(vagas, "area").map((v) => v.titulo)).toEqual([
       "A",
