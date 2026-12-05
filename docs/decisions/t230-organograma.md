@@ -1,6 +1,6 @@
 # T230 — Organograma de colaboradores
 
-**Data:** 04/12/2026 · **Estado:** em andamento na branch `claude/t230-organograma` (sem PR).
+**Data:** 04/12/2026 · **Estado:** integrada em `main` pela PR #221 (squash `c881e72`, 05/12/2026).
 
 ## Objetivo
 

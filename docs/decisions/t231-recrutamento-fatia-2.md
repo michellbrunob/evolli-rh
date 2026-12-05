@@ -1,0 +1,135 @@
+# T231 — Recrutamento (fatia 2)
+
+**Data:** 05/12/2026 · **Estado:** em andamento na branch `codex/t231-recrutamento-fatia2` (sem PR).
+
+## Objetivo
+
+Fechar o módulo Recrutamento com o que a fatia 1 (T229, PR #220) deixou de fora: indicadores da
+vaga com exportações, editor da página de carreiras, importação de currículos e cadastro manual
+pelo RH, exportação do banco de talentos, QR code e cartaz da vaga e envio de pesquisa ao
+candidato, ligado ao módulo Pesquisas (T216). Continua sem IA em nada (D-02) e sem admissão
+digital.
+
+## Escopo
+
+| Item | O que entra                                                                                                                                         |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R-17 | Envio de pesquisa ao candidato (em lote pela lista e um a um pela ficha), resposta pública com o CPF e resultado na ficha.                          |
+| R-18 | Aba Indicadores do detalhe da vaga (`?aba=indicadores`), com período e exportações (candidatos em .xlsx, indicadores em .xlsx e relatório em PDF).  |
+| R-21 | Configurações do Recrutamento: o editor da página de carreiras (`#/recrutamento/carreiras`) e o atalho público `#/carreiras/{endereço}` sem código. |
+| R-24 | Complementos do banco: segmento "Importados", exportação .xlsx e cadastro manual pelo RH.                                                           |
+| R-26 | Importar currículos (`#/recrutamento/banco-de-talentos/importar`, com `?vaga={id}` para levar à vaga).                                              |
+| R-10 | QR code da vaga (copiar imagem, baixar PNG) e cartaz A4 em PDF, na tela "Vaga publicada" e no detalhe.                                              |
+
+## Decisões da entrega
+
+- **D-26 — Indicadores calculados no servidor:** uma leitura (`GET …/vagas/{id}/indicadores`)
+  devolve tudo de uma vez, por período (desde a abertura, últimos 30 dias, últimos 7 dias). O
+  período filtra quem se inscreveu nele; a situação atual (onde estão agora, parados na etapa) é
+  sempre a de hoje. Rascunho não tem indicadores. Com menos de 3 candidatos no período, a tela
+  mostra só o aviso de que os gráficos aparecem a partir do terceiro.
+- **D-27 — O que entra nos indicadores (sem IA):** candidatos (com as barras dos últimos 14 dias e
+  quantos chegaram nos últimos 7), em andamento (e quantos ainda sem triagem), taxa de aprovação
+  (aprovados ÷ decididos), tempo até decidir (média de dias entre a inscrição e a aprovação ou
+  reprovação), destaques de gargalo (etapa com mais tempo médio) e para triar, candidaturas por
+  dia (total, últimos 7 dias, melhor dia e dias sem candidatura), funil de conversão (quantos
+  chegaram a cada etapa, % que seguiu, tempo médio na etapa e onde estão agora), tempo de vaga
+  aberta comparado às vagas da empresa encerradas com contratação nos últimos 12 meses (média da
+  empresa, média da mesma área e a mais rápida), experiência dos candidatos, tempo parado na
+  etapa (faixas de dias e quem espera há mais tempo) e reprovações (motivos, etapa em que
+  reprovam, retorno por e-mail em % e a tabela com busca e paginação). A meta da vaga aparece
+  como "N dias restantes" ou "N dias de atraso". A distância até a vaga fica de fora (sem base de
+  coordenadas; ver Pendentes).
+- **D-28 — Exportações com LGPD:** a planilha de candidatos sai de uma leitura própria do servidor,
+  registrada na trilha (só ids e a quantidade), e leva só o necessário para o processo: nome,
+  e-mail, telefone, cidade/UF, etapa, dias na etapa, dias no processo, data da inscrição, origem,
+  experiência, motivo e data da reprovação e se foi contratado. Nunca CPF, CEP, bairro, mensagem
+  ou comentário interno. A exportação do banco segue a mesma regra (nome, e-mail, telefone,
+  cidade/UF, cargo desejado, experiência, origem, situação, última vaga, etapa atual, quantas
+  vagas e data de entrada). A planilha de indicadores e o PDF não levam nome de ninguém: só
+  números e motivos agregados. Os arquivos são montados no navegador pelos módulos de .xlsx e
+  PDF que o sistema já tem.
+- **D-29 — Editor da página de carreiras:** seções Sobre a empresa (endereço, nome na página,
+  frase curta, logo, capa, cor da marca, texto de apresentação e informações adicionais), Site e
+  redes (site, LinkedIn, Instagram, YouTube e contato) e Vagas e banco (vagas visíveis uma a uma,
+  ordem — mais recentes, por área ou por cidade —, convite do banco de talentos ligado ou não e o
+  texto do convite). Um só "Salvar alterações", com guarda de saída. Sem página ainda, a tela
+  mostra o convite para criar, com o endereço sugerido e a conferência de disponibilidade.
+- **D-30 — Endereço próprio:** de 3 a 60 caracteres, só letras minúsculas, números e hífen, com
+  pelo menos uma letra, único entre as empresas (também contra os endereços antigos de outras
+  empresas). Trocar não quebra nada: os links públicos são achados pelo código; o atalho
+  `#/carreiras/{endereço}` aceita o endereço atual e os antigos da mesma empresa e leva à forma
+  com código.
+- **D-31 — Textos sem HTML:** o texto de apresentação (até 5.000 caracteres) e as informações
+  adicionais (uma por linha, até 20) são texto simples, com parágrafos preservados, como a
+  descrição da vaga (D-09). Nada de HTML do usuário na página pública.
+- **D-32 — Imagens da página:** logo (PNG, JPG ou WebP, até 2 MB) e capa (PNG, JPG ou WebP, até 5
+  MB), conferidas pelo conteúdo e regravadas pelo servidor (sem metadados, tamanho limitado: logo
+  até 512 px, capa até 1600 × 400 px), guardadas no armazenamento privado e servidas pela API
+  pública da página. SVG não é aceito (pode carregar script).
+- **D-33 — Cor da marca:** hexadecimal de 6 dígitos. A cor do texto sobre ela (claro ou escuro) é
+  escolhida pelo contraste, para ficar sempre legível. Sem cor, valem as cores do Evolli.
+- **D-34 — Links da página:** endereços `https://` (até 300 caracteres); LinkedIn, Instagram e
+  YouTube só nos domínios da rede. O contato (até 120 caracteres) é texto ou e-mail.
+- **D-35 — Vaga fora da página:** desligar uma vaga só a tira da lista da página de carreiras; o
+  link dela continua funcionando.
+- **D-36 — Importar currículos sem leitura automática:** sem IA, o RH escolhe até 50 arquivos (PDF,
+  DOC, DOCX, JPG, PNG, WebP ou HEIC, até 10 MB cada) e preenche os dados de cada pessoa numa
+  tabela (o nome vem sugerido pelo nome do arquivo). Obrigatórios: nome e e-mail; telefone, CPF,
+  cidade/UF e cargo desejado são opcionais. A conferência separa Prontos, "Já no banco" (mesmo CPF
+  ou e-mail: só completa o que faltava e guarda o arquivo como nova versão do currículo) e "Com
+  problema" (dado inválido ou repetido no lote), com filtros e busca. O RH confirma que as pessoas
+  enviaram o currículo à empresa e concordaram com o uso nos processos seletivos (base do
+  consentimento). Cada arquivo passa pela mesma conferência e antivírus do currículo (D-13).
+  Origem "Importado".
+- **D-37 — Importar para a vaga:** aberta pela vaga (só publicada), a importação também põe cada
+  pessoa em Inscritos naquela vaga (quem já está nela não é duplicado), com a origem "Importação"
+  no histórico.
+- **D-38 — CPF e telefone opcionais para quem entra pelo RH:** importados e cadastrados pelo RH
+  podem ficar sem CPF e telefone (as colunas deixam de ser obrigatórias no banco, sem apagar nada).
+  Os formulários públicos continuam exigindo os dois. Sem CPF, não dá para enviar pesquisa nem
+  contratar: a tela pede para completar os dados antes.
+- **D-39 — Cadastro manual:** "Cadastrar pessoa" no banco de talentos, com os mesmos campos da
+  importação, experiência e currículo opcional. Origem "Cadastrado pelo RH".
+- **D-40 — QR code próprio:** gerado no navegador por um codificador próprio (sem biblioteca
+  externa e sem serviço de terceiros), com correção de erro média. Copiar a imagem, baixar em PNG
+  e o cartaz A4 em PDF com chamada, título, empresa, local, o QR e a instrução de leitura, nas
+  cores do Evolli. Só para vaga publicada.
+- **D-41 — Pesquisa ao candidato:** vale qualquer pesquisa ativa da empresa, identificada, que não
+  seja de avaliação 90°/180° nem de onboarding (essas dependem de colaborador). As respostas de
+  candidatos ficam separadas das respostas dos colaboradores: não entram nos resultados da
+  pesquisa nem no módulo Pesquisas; só aparecem na ficha do candidato.
+- **D-42 — Envio e resposta:** cada pessoa recebe o próprio link por e-mail, pela fila (T221/T226),
+  com pedido único por candidatura e pesquisa. Quem já recebeu a mesma pesquisa naquela
+  candidatura não recebe de novo; sem CPF ou sem e-mail, não é enviada. O link pede o CPF da
+  candidatura (no máximo 5 tentativas erradas em 15 minutos por link); depois, a pessoa responde
+  com a mesma página de resposta das pesquisas. Uma resposta por envio. O link vale enquanto a
+  pesquisa estiver ativa.
+- **D-43 — Permissões:** tudo desta fatia segue o RBAC da fatia 1 (D-05): só RH e master técnico,
+  com empresa ativa. As páginas públicas (carreiras, imagens, atalho e resposta da pesquisa) não
+  têm sessão e conferem tudo no servidor.
+- **D-44 — Auditoria:** salvar a página de carreiras (e trocar logo ou capa), importar e cadastrar
+  pessoa, exportar candidatos ou banco e enviar pesquisa, sempre com só ids e a empresa. A resposta
+  da pesquisa pelo link é evento do sistema. A exclusão a pedido (D-15) também apaga os envios e as
+  respostas de pesquisa da pessoa ao fim dos 90 dias; enquanto isso, nada dela aparece.
+- **D-45 — Endereços:** `#/recrutamento/vaga/{id}?aba=indicadores`, `#/recrutamento/carreiras`,
+  `#/recrutamento/banco-de-talentos/importar[?vaga={id}]`; públicas em `#/carreiras/{endereço}`
+  (atalho) e `#/pesquisa-candidato/{token}` (resposta do candidato).
+
+## Decisões a confirmar (lacunas do levantamento)
+
+- **C-01 — Período dos indicadores:** filtra pela data de inscrição. Confirmar se o RH espera o
+  filtro pelas mudanças de etapa no período.
+- **C-02 — Importação por planilha:** não entra; a importação é por arquivo de currículo. Se a
+  operação pedir, vira tarefa própria.
+- **C-03 — Convite do banco:** desligar o convite também fecha o cadastro pelo link (o mesmo
+  interruptor da fatia 1). Confirmar se a empresa quer esconder o convite sem fechar o link.
+- **C-04 — Pesquisas aceitas:** qualquer pesquisa identificada ativa (exceto avaliação e
+  onboarding). Não há catálogo próprio de pesquisas para candidatos.
+
+## Pendentes
+
+- Filtro e indicador de distância até a vaga (exige base de coordenadas das cidades).
+- Roteiro de entrevista com perguntas próprias, documentos extras da candidatura, ficha e roteiro
+  em PDF e menções com @ nas anotações (itens da ficha do candidato fora desta fatia).
+- Admissão digital pelo Portal.

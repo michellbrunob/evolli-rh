@@ -1,6 +1,6 @@
 # T229 — Recrutamento (fatia 1)
 
-**Data:** 04/12/2026 · **Estado:** em andamento na branch `codex/t229-recrutamento` (sem PR).
+**Data:** 04/12/2026 · **Estado:** integrada em `main` pela PR #220 (squash `6c1696c`). A fatia 2 segue na [T231](t231-recrutamento-fatia-2.md).
 
 ## Objetivo
 

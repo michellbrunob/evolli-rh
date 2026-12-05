@@ -3576,10 +3576,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t229-recrutamento.md](../docs/decisions/t229-recrutamento.md).
 
-## Organograma de colaboradores — T230 (em andamento; sem PR)
+## Organograma de colaboradores — T230 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                                 |
-| ------ | ---------------- | -------------------------------------------------------------------------------------- |
-| T230   | **Em andamento** | Aba Organograma com a árvore por gestor direto, modo de edição e gestor na importação. |
+| Tarefa | Estado                                    | Escopo                                                                                 |
+| ------ | ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| T230   | **Integrada** (PR #221, squash `c881e72`) | Aba Organograma com a árvore por gestor direto, modo de edição e gestor na importação. |
 
 **Decisão:** [t230-organograma.md](../docs/decisions/t230-organograma.md).
+
+## Recrutamento (fatia 2) — T231 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                                        |
+| ------ | ---------------- | ------------------------------------------------------------------------------------------------------------- |
+| T231   | **Em andamento** | Indicadores da vaga, editor da página de carreiras, importação de currículos, QR code, exportação e pesquisa. |
+
+**Decisão:** [t231-recrutamento-fatia-2.md](../docs/decisions/t231-recrutamento-fatia-2.md).
