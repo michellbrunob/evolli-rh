@@ -516,3 +516,156 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* T231 — indicadores da vaga, editor da página e importação. */
+
+.recrut__grade-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: var(--space-md);
+  align-items: start;
+}
+
+.recrut__detalhe {
+  display: block;
+  margin-top: var(--space-xxs);
+}
+
+.recrut__subtitulo-secao {
+  margin: var(--space-sm) 0 0;
+  font-size: var(--text-body);
+}
+
+.recrut__barras {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut__barras-item {
+  display: grid;
+  grid-template-columns: minmax(96px, 40%) 1fr auto;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.recrut__barras-rotulo {
+  overflow-wrap: anywhere;
+}
+
+.recrut__barras-trilho {
+  height: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-neutral);
+  overflow: hidden;
+}
+
+.recrut__barras-valor {
+  display: block;
+  height: 100%;
+  background: var(--color-action);
+}
+
+.recrut__barras-numero {
+  min-width: 2ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.recrut__colunas {
+  display: grid;
+  grid-template-columns: repeat(14, 1fr);
+  gap: var(--space-xxs);
+  align-items: end;
+  height: 140px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut__colunas-item {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  height: 100%;
+  align-items: end;
+  justify-items: center;
+}
+
+.recrut__colunas-valor {
+  width: 100%;
+  min-height: 2px;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--color-action);
+}
+
+.recrut__colunas-dia {
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+}
+
+.recrut__qr {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-sm);
+}
+
+.recrut__qr svg {
+  width: min(240px, 100%);
+  height: auto;
+  border: var(--borda-card);
+}
+
+.recrut__qr-fundo {
+  fill: var(--qr-fundo);
+}
+
+.recrut__qr-modulo {
+  fill: var(--qr-modulo);
+}
+
+.recrut__imagem-da-pagina {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.recrut__imagem-da-pagina img {
+  max-width: 220px;
+  max-height: 80px;
+  object-fit: contain;
+  border: var(--borda-card);
+  border-radius: var(--radius-sm);
+  background: var(--surface-canvas);
+}
+
+.recrut__imagem-da-pagina img[data-tipo="capa"] {
+  max-width: 320px;
+  max-height: 80px;
+  object-fit: cover;
+}
+
+.recrut__arquivos {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut__arquivo {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+}
+
+.recrut__arquivo-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-sm);
+}

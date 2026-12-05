@@ -456,6 +456,26 @@ export function local(v: {
   return lugar ? `${modelo} · ${lugar}` : modelo;
 }
 
+/** T231 — D-40: a linha de detalhes do cartaz (sem datas). */
+export function detalhesDoCartaz(v: {
+  area: string | null;
+  nivel: string | null;
+  modeloTrabalho: string;
+  modeloTrabalhoOutro?: string | null;
+  cidade: string | null;
+  uf: string | null;
+  regime: string;
+}): string {
+  return [
+    AREAS[v.area ?? ""],
+    NIVEIS[v.nivel ?? ""],
+    local(v),
+    REGIMES[v.regime],
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export function nomeCompleto(p: {
   nome: string;
   sobrenome: string | null;
@@ -472,7 +492,11 @@ export function iniciais(p: {
   ).toLocaleUpperCase("pt-BR");
 }
 
-export function telefoneLegivel(digitos: string): string {
+/** T231 — quem veio do RH pode não ter telefone nem CPF (D-38). */
+export const NAO_INFORMADO = "Não informado";
+
+export function telefoneLegivel(digitos: string | null): string {
+  if (!digitos) return NAO_INFORMADO;
   const d = digitos.replace(/\D/g, "");
   if (d.length === 11)
     return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
@@ -481,7 +505,8 @@ export function telefoneLegivel(digitos: string): string {
   return digitos;
 }
 
-export function cpfLegivel(cpf: string): string {
+export function cpfLegivel(cpf: string | null): string {
+  if (!cpf) return NAO_INFORMADO;
   const d = cpf.replace(/\D/g, "");
   return d.length === 11
     ? `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`

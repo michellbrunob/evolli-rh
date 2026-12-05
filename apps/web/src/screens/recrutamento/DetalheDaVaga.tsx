@@ -6,6 +6,9 @@
  * lista (seleção com Shift, ações em lote). Soltar em Reprovados pede o
  * motivo; em Aprovados, a escolha da contratação; nas outras etapas, move
  * na hora com "Desfazer".
+ *
+ * T231 — a aba Indicadores (R-18), a planilha de candidatos (D-28), o QR
+ * Code e o cartaz (D-40) e o envio de pesquisa em lote (R-17).
  */
 import {
   useCallback,
@@ -33,8 +36,12 @@ import {
   IconeBuscar,
   IconeCopiar,
   IconeEditar,
+  IconeEnviarArquivo,
   IconeMaisAcoes,
   IconeNovaAba,
+  IconePesquisas,
+  IconePlanilha,
+  IconeQrCode,
   IconeRemover,
   IconeRepetir,
   IconeVoltar,
@@ -48,6 +55,7 @@ import {
 } from "../../api/recrutamentoClient";
 import { useAvisar } from "../pesquisas/avisos";
 import {
+  detalhesDoCartaz,
   AREAS,
   candidatos,
   dataCurta,
@@ -83,6 +91,13 @@ import {
   JanelaDeReprovar,
   type AlvoDoFunil,
 } from "./JanelasDoFunil";
+import { diaCivilDeHoje } from "../../format/data";
+import { baixarArquivo, nomeDoArquivo } from "../dashboard/exportacao";
+import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
+import { planilhaDeCandidatos } from "./arquivosDoRecrutamento";
+import { IndicadoresDaVaga } from "./IndicadoresDaVaga";
+import { JanelaDeEnviarPesquisa, resumoDoEnvio } from "./PesquisaAoCandidato";
+import { JanelaDoQrCode } from "./QrCodeDaVaga";
 
 const POR_COLUNA = 40;
 const EM_ANDAMENTO: readonly Etapa[] = ["inscritos", "triagem", "entrevista"];
@@ -135,12 +150,15 @@ export function DetalheDaVaga({
   vagaId,
   aba,
   vista,
+  empresaNome = "",
   onNavegar,
 }: {
   readonly cliente: ClienteDoRecrutamento;
   readonly vagaId: string;
   readonly aba: AbaDaVaga;
   readonly vista: VistaDoFunil;
+  /** T231 — no PDF dos indicadores e no cartaz. */
+  readonly empresaNome?: string;
   readonly onNavegar: (
     rota: RotaDeRecrutamento,
     opcoes?: { substituir?: boolean },
@@ -164,6 +182,8 @@ export function DetalheDaVaga({
   const [duplicar, setDuplicar] = useState(false);
   const [excluir, setExcluir] = useState(false);
   const [meta, setMeta] = useState(false);
+  const [qr, setQr] = useState(false);
+  const [pesquisa, setPesquisa] = useState<AlvoDoFunil[] | null>(null);
 
   const carregarVaga = useCallback(() => {
     cliente
@@ -220,6 +240,24 @@ export function DetalheDaVaga({
           enderecoDaVaga(d.carreiras.slug, d.vaga.codigo, d.vaga.slug),
         )
       : null;
+
+  async function exportarCandidatos() {
+    try {
+      const r = await cliente.exportarCandidatos(vagaId);
+      baixarArquivo(
+        planilhaDeCandidatos(r.vaga.titulo, r.candidatos),
+        nomeDoArquivo(["candidatos", r.vaga.titulo, diaCivilDeHoje()], "xlsx"),
+        TIPO_MIME_XLSX,
+      );
+      avisar("Planilha de candidatos gerada.", {
+        texto: "Sem CPF e sem endereço. Guarde só pelo tempo do processo.",
+      });
+    } catch {
+      avisar("Não foi possível gerar a planilha. Tente de novo.", {
+        tom: "erro",
+      });
+    }
+  }
 
   async function copiarLink() {
     if (!link) return;
@@ -559,6 +597,30 @@ export function DetalheDaVaga({
                   Ver página pública
                 </DropdownMenuItem>
               ) : null}
+              {v.situacao === "publicada" && link ? (
+                <DropdownMenuItem
+                  icone={<IconeQrCode tamanho={16} />}
+                  onSelect={() => setQr(true)}
+                >
+                  QR Code e cartaz
+                </DropdownMenuItem>
+              ) : null}
+              {v.situacao === "publicada" ? (
+                <DropdownMenuItem
+                  icone={<IconeEnviarArquivo tamanho={16} />}
+                  onSelect={() => onNavegar({ tela: "importar", vagaId: v.id })}
+                >
+                  Importar currículos
+                </DropdownMenuItem>
+              ) : null}
+              {v.situacao !== "rascunho" && d.candidatos.total > 0 ? (
+                <DropdownMenuItem
+                  icone={<IconePlanilha tamanho={16} />}
+                  onSelect={() => void exportarCandidatos()}
+                >
+                  Exportar candidatos (Excel)
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuItem
                 icone={<IconeRepetir tamanho={16} />}
                 onSelect={() => setDuplicar(true)}
@@ -586,6 +648,36 @@ export function DetalheDaVaga({
 
   const janelas = (
     <>
+      <JanelaDoQrCode
+        vaga={
+          qr && link
+            ? {
+                titulo: v.titulo,
+                detalhes: detalhesDoCartaz(v),
+                link,
+                empresa: empresaNome,
+                cor: null,
+              }
+            : null
+        }
+        onFechar={() => setQr(false)}
+      />
+      <JanelaDeEnviarPesquisa
+        cliente={cliente}
+        vagaId={v.id}
+        alvos={pesquisa}
+        onFechar={() => setPesquisa(null)}
+        onFeito={(r) => {
+          setPesquisa(null);
+          setSelecao(new Set());
+          avisar(
+            resumoDoEnvio(r),
+            r.enviadas > 0
+              ? { texto: "As respostas aparecem na ficha de cada candidato." }
+              : {},
+          );
+        }}
+      />
       <JanelaDeEncerrar
         cliente={cliente}
         vaga={encerrar ? vagaDaJanela : null}
@@ -707,8 +799,44 @@ export function DetalheDaVaga({
       >
         Sobre a vaga
       </TabsTrigger>
+      {v.situacao !== "rascunho" ? (
+        <TabsTrigger
+          id="vaga-aba-indicadores"
+          selected={aba === "indicadores"}
+          controls="vaga-painel"
+          onClick={() => irPara("indicadores")}
+        >
+          Indicadores
+        </TabsTrigger>
+      ) : null}
     </TabsList>
   );
+
+  if (aba === "indicadores" && v.situacao !== "rascunho") {
+    return (
+      <div className="recrut">
+        {cabecalho}
+        {abas}
+        <div
+          id="vaga-painel"
+          role="tabpanel"
+          aria-labelledby="vaga-aba-indicadores"
+          className="recrut"
+        >
+          <IndicadoresDaVaga
+            cliente={cliente}
+            vagaId={v.id}
+            titulo={v.titulo}
+            empresaNome={empresaNome}
+            onAbrirCandidato={(id) =>
+              onNavegar({ tela: "candidato", vagaId: v.id, candidaturaId: id })
+            }
+          />
+        </div>
+        {janelas}
+      </div>
+    );
+  }
 
   if (aba === "sobre") {
     const secao = (titulo: string, s: number, conteudo: React.ReactNode) => (
@@ -956,6 +1084,9 @@ export function DetalheDaVaga({
       {c.origem === "banco_de_talentos" ? (
         <StatusBadge variant="info">Do banco</StatusBadge>
       ) : null}
+      {c.origem === "importacao" ? (
+        <StatusBadge variant="info">Importado</StatusBadge>
+      ) : null}
     </div>
   );
 
@@ -1160,6 +1291,19 @@ export function DetalheDaVaga({
             >
               Reprovar
             </Button>
+            {v.situacao === "publicada" ? (
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  setPesquisa(
+                    marcados.map((c) => ({ id: c.id, nome: nomeCompleto(c) })),
+                  )
+                }
+              >
+                <IconePesquisas tamanho={16} />
+                Enviar pesquisa
+              </Button>
+            ) : null}
             <Button variant="subtle" onClick={() => setSelecao(new Set())}>
               Limpar seleção
             </Button>

@@ -174,6 +174,12 @@ export function ListaDeVagas({
         >
           Banco de talentos
         </Button>
+        <Button
+          onClick={() => onNavegar({ tela: "carreiras" })}
+          variant="secondary"
+        >
+          Página de carreiras
+        </Button>
         <Button onClick={() => onNavegar({ tela: "novaVaga" })}>
           <IconeMais tamanho={16} />
           Nova vaga

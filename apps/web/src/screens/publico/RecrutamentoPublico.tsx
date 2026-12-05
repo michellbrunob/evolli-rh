@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { MarcaEvolli } from "../../app/marca/MarcaEvolli";
@@ -24,6 +25,7 @@ import { IconeEnviarArquivo, IconeVisto } from "../../ui/icones";
 import {
   criarClientePublicoDoRecrutamento,
   ErroPublicoDoRecrutamento,
+  imagemDaPagina,
   type CarreirasPublicas,
   type PaginaDaVagaPublica,
   type PasseDoEnvio,
@@ -74,15 +76,21 @@ function mascararCpf(texto: string): string {
 
 function Moldura({
   empresa,
+  logo = null,
   children,
 }: {
   readonly empresa: string | null;
+  /** T231 — a logo da página de carreiras, quando houver. */
+  readonly logo?: string | null;
   readonly children: ReactNode;
 }) {
   return (
     <div className="recrut-pub">
       <header className="recrut-pub__topo">
-        <p className="recrut-pub__empresa">{empresa ?? "Vagas"}</p>
+        <p className="recrut-pub__empresa">
+          {logo ? <img className="recrut-pub__logo" src={logo} alt="" /> : null}
+          {empresa ?? "Vagas"}
+        </p>
         <MarcaEvolli altura={22} />
       </header>
       <main className="recrut-pub__area">{children}</main>
@@ -147,6 +155,70 @@ function ListaDeVagas({
 
 // ---------------------------------------------------------- carreiras
 
+/** T231 — a logo da página (endereço com a versão), se houver. */
+export function logoDaPagina(
+  pagina: {
+    codigo: string;
+    marca?: { logo: boolean; versao: string } | null;
+  } | null,
+): string | null {
+  return pagina?.marca?.logo
+    ? imagemDaPagina(pagina.codigo, "logo", pagina.marca.versao)
+    : null;
+}
+
+const REDES = [
+  ["site", "Site"],
+  ["linkedin", "LinkedIn"],
+  ["instagram", "Instagram"],
+  ["youtube", "YouTube"],
+] as const;
+
+/** T231 — D-30: o atalho `#/carreiras/<endereço>` acha a página. */
+export function CarreirasPorEndereco({
+  slug,
+  api = cliente,
+}: {
+  readonly slug: string;
+  readonly api?: Cliente;
+}) {
+  const [codigo, setCodigo] = useState<string | null>(null);
+  const [falha, setFalha] = useState<"404" | "erro" | null>(null);
+  useEffect(() => {
+    api
+      .porEndereco(slug)
+      .then((r) => setCodigo(r.codigo))
+      .catch((e) =>
+        setFalha(
+          e instanceof ErroPublicoDoRecrutamento && e.status === 404
+            ? "404"
+            : "erro",
+        ),
+      );
+  }, [api, slug]);
+  if (falha === "404")
+    return (
+      <Indisponivel
+        titulo="Página não encontrada"
+        texto="Confira o endereço com a empresa."
+      />
+    );
+  if (falha)
+    return (
+      <Indisponivel
+        titulo="Não foi possível abrir a página"
+        texto="Tente de novo em instantes."
+      />
+    );
+  if (!codigo)
+    return (
+      <Moldura empresa={null}>
+        <p className="recrut-pub__mudo">Carregando…</p>
+      </Moldura>
+    );
+  return <CarreirasDaEmpresa codigo={codigo} api={api} />;
+}
+
 export function CarreirasDaEmpresa({
   codigo,
   api = cliente,
@@ -192,11 +264,37 @@ export function CarreirasDaEmpresa({
         {<p className="recrut-pub__mudo">Carregando…</p>}
       </Moldura>
     );
+  const marca = d.pagina.marca ?? null;
+  const nome = marca?.nome ?? d.empresa.nome;
+  const informacoes = d.pagina.informacoes ?? [];
+  const links = REDES.flatMap(([campo, rotulo]) => {
+    const href = d.pagina[campo];
+    return href ? [{ campo, rotulo, href }] : [];
+  });
+  const corDaMarca = marca?.cor
+    ? ({
+        "--cor-da-marca": marca.cor,
+        ...(marca.corTexto ? { "--cor-sobre-a-marca": marca.corTexto } : {}),
+      } as CSSProperties)
+    : undefined;
   return (
-    <Moldura empresa={d.empresa.nome}>
-      <div>
-        <h1 className="recrut-pub__titulo">Trabalhe na {d.empresa.nome}</h1>
-        <p className="recrut-pub__mudo">
+    <Moldura empresa={nome} logo={logoDaPagina(d.pagina)}>
+      {marca?.capa ? (
+        <img
+          className="recrut-pub__capa"
+          src={imagemDaPagina(d.pagina.codigo, "capa", marca.versao)}
+          alt=""
+        />
+      ) : null}
+      <div
+        className={corDaMarca ? "recrut-pub__faixa" : undefined}
+        style={corDaMarca}
+      >
+        <h1 className="recrut-pub__titulo">Trabalhe na {nome}</h1>
+        {marca?.frase ? (
+          <p className="recrut-pub__texto">{marca.frase}</p>
+        ) : null}
+        <p className={corDaMarca ? undefined : "recrut-pub__mudo"}>
           {d.vagas.length === 0
             ? "Nenhuma vaga aberta agora."
             : d.vagas.length === 1
@@ -205,6 +303,23 @@ export function CarreirasDaEmpresa({
           {d.empresa.cidade ? ` · ${lugar(d.empresa)}` : ""}
         </p>
       </div>
+      {d.pagina.apresentacao || informacoes.length > 0 ? (
+        <section className="recrut-pub__cartao">
+          <h2>Sobre a {nome}</h2>
+          {d.pagina.apresentacao ? (
+            <p className="recrut-pub__texto recrut-pub__quebras">
+              {d.pagina.apresentacao}
+            </p>
+          ) : null}
+          {informacoes.length > 0 ? (
+            <ul className="recrut-pub__texto">
+              {informacoes.map((i) => (
+                <li key={i}>{i}</li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
+      ) : null}
       {d.vagas.length > 0 ? (
         <ListaDeVagas vagas={d.vagas} slug={d.pagina.slug} />
       ) : null}
@@ -212,8 +327,8 @@ export function CarreirasDaEmpresa({
         <section className="recrut-pub__cartao">
           <h2>Não achou sua vaga?</h2>
           <p className="recrut-pub__texto recrut-pub__mudo">
-            Deixe seu currículo no banco de talentos da {d.empresa.nome} e seja
-            lembrado nas próximas vagas.
+            {d.pagina.textoConvite ??
+              `Deixe seu currículo no banco de talentos da ${nome} e seja lembrado nas próximas vagas.`}
           </p>
           <div>
             <a
@@ -223,6 +338,25 @@ export function CarreirasDaEmpresa({
               Deixar meu currículo
             </a>
           </div>
+        </section>
+      ) : null}
+      {d.pagina.contato || links.length > 0 ? (
+        <section className="recrut-pub__cartao">
+          <h2>Contato</h2>
+          {d.pagina.contato ? (
+            <p className="recrut-pub__texto">{d.pagina.contato}</p>
+          ) : null}
+          {links.length > 0 ? (
+            <ul className="recrut-pub__links">
+              {links.map((l) => (
+                <li key={l.campo}>
+                  <a href={l.href} target="_blank" rel="noopener noreferrer">
+                    {l.rotulo}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </section>
       ) : null}
     </Moldura>
@@ -288,7 +422,10 @@ export function VagaPublicaDaEmpresa({
     : null;
   if (d.encerrada) {
     return (
-      <Moldura empresa={d.empresa.nome}>
+      <Moldura
+        empresa={d.pagina?.marca?.nome ?? d.empresa.nome}
+        logo={logoDaPagina(d.pagina)}
+      >
         <section className="recrut-pub__cartao">
           <h1 className="recrut-pub__titulo" ref={titulo} tabIndex={-1}>
             {d.vaga.titulo}
@@ -316,7 +453,10 @@ export function VagaPublicaDaEmpresa({
 
   if (candidatura) {
     return (
-      <Moldura empresa={d.empresa.nome}>
+      <Moldura
+        empresa={d.pagina?.marca?.nome ?? d.empresa.nome}
+        logo={logoDaPagina(d.pagina)}
+      >
         <a
           className="acesso-portal__voltar"
           href={enderecoDaVaga(slugEmpresa, v.codigo, v.slug)}
@@ -356,7 +496,10 @@ export function VagaPublicaDaEmpresa({
     ) : null;
 
   return (
-    <Moldura empresa={d.empresa.nome}>
+    <Moldura
+      empresa={d.pagina?.marca?.nome ?? d.empresa.nome}
+      logo={logoDaPagina(d.pagina)}
+    >
       <div className="recrut-pub__duas">
         <article className="recrut-pub__cartao">
           <h1 className="recrut-pub__titulo" ref={titulo} tabIndex={-1}>
@@ -461,7 +604,10 @@ export function CadastroNoBancoDeTalentos({
     );
   if (!d.pagina.bancoAberto) {
     return (
-      <Moldura empresa={d.empresa.nome}>
+      <Moldura
+        empresa={d.pagina?.marca?.nome ?? d.empresa.nome}
+        logo={logoDaPagina(d.pagina)}
+      >
         <section className="recrut-pub__cartao">
           <h1 className="recrut-pub__titulo">Cadastro fechado</h1>
           <p className="recrut-pub__texto">
@@ -473,7 +619,10 @@ export function CadastroNoBancoDeTalentos({
     );
   }
   return (
-    <Moldura empresa={d.empresa.nome}>
+    <Moldura
+      empresa={d.pagina?.marca?.nome ?? d.empresa.nome}
+      logo={logoDaPagina(d.pagina)}
+    >
       <a
         className="acesso-portal__voltar"
         href={enderecoDaCarreira(d.pagina.codigo, d.pagina.slug)}

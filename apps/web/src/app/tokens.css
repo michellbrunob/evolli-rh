@@ -27,6 +27,10 @@
   --color-action-hover: #004f9e;
   /* T210 — foco de teclado (≥ 3:1 contra o entorno em todos os temas). */
   --focus-color: #0066cc;
+  /* T231 — o QR Code: sempre escuro sobre claro, em qualquer tema (a câmera
+     do celular precisa do contraste máximo). */
+  --qr-fundo: #ffffff;
+  --qr-modulo: #000000;
 
   /* Tinta e texto (contraste AA sobre superfícies claras). */
   --color-ink: #1d1d1f; /* texto principal (~16:1 no branco) */

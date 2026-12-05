@@ -49,11 +49,13 @@ digital.
   vagas e data de entrada). A planilha de indicadores e o PDF não levam nome de ninguém: só
   números e motivos agregados. Os arquivos são montados no navegador pelos módulos de .xlsx e
   PDF que o sistema já tem.
-- **D-29 — Editor da página de carreiras:** seções Sobre a empresa (endereço, nome na página,
-  frase curta, logo, capa, cor da marca, texto de apresentação e informações adicionais), Site e
-  redes (site, LinkedIn, Instagram, YouTube e contato) e Vagas e banco (vagas visíveis uma a uma,
-  ordem — mais recentes, por área ou por cidade —, convite do banco de talentos ligado ou não e o
-  texto do convite). Um só "Salvar alterações", com guarda de saída. Sem página ainda, a tela
+- **D-29 — Editor da página de carreiras:** página com seções (menu lateral padrão): Endereço,
+  Marca (nome na página, frase curta, cor, logo e capa), Conteúdo (apresentação, informações
+  adicionais, contato, site, LinkedIn, Instagram e YouTube) e Vagas e banco (vagas visíveis uma a
+  uma, ordem — mais recentes, por área ou por cidade —, convite do banco de talentos ligado ou
+  não e o texto do convite). Um só "Salvar página" no rodapé fixo, com Descartar e guarda de
+  saída; logo e capa gravam na hora (são arquivos). Em vez de uma pré-visualização embutida, "Ver
+  página pública" abre a página real em outra aba. Sem página ainda, a tela
   mostra o convite para criar, com o endereço sugerido e a conferência de disponibilidade.
 - **D-30 — Endereço próprio:** de 3 a 60 caracteres, só letras minúsculas, números e hífen, com
   pelo menos uma letra, único entre as empresas (também contra os endereços antigos de outras
@@ -78,7 +80,8 @@ digital.
   tabela (o nome vem sugerido pelo nome do arquivo). Obrigatórios: nome e e-mail; telefone, CPF,
   cidade/UF e cargo desejado são opcionais. A conferência separa Prontos, "Já no banco" (mesmo CPF
   ou e-mail: só completa o que faltava e guarda o arquivo como nova versão do currículo) e "Com
-  problema" (dado inválido ou repetido no lote), com filtros e busca. O RH confirma que as pessoas
+  problema" (dado inválido ou repetido no lote), com a contagem de cada grupo; mudar um dado pede
+  nova conferência e só Prontos e "Já no banco" são importados, um arquivo de cada vez. O RH confirma que as pessoas
   enviaram o currículo à empresa e concordaram com o uso nos processos seletivos (base do
   consentimento). Cada arquivo passa pela mesma conferência e antivírus do currículo (D-13).
   Origem "Importado".
@@ -90,10 +93,12 @@ digital.
   Os formulários públicos continuam exigindo os dois. Sem CPF, não dá para enviar pesquisa nem
   contratar: a tela pede para completar os dados antes.
 - **D-39 — Cadastro manual:** "Cadastrar pessoa" no banco de talentos, com os mesmos campos da
-  importação, experiência e currículo opcional. Origem "Cadastrado pelo RH".
+  importação e a experiência, sem arquivo (o currículo entra pela importação, que completa a mesma
+  pessoa). Se a pessoa já está no banco, não duplica: abre o perfil dela. Origem "Cadastrado pelo
+  RH".
 - **D-40 — QR code próprio:** gerado no navegador por um codificador próprio (sem biblioteca
-  externa e sem serviço de terceiros), com correção de erro média. Copiar a imagem, baixar em PNG
-  e o cartaz A4 em PDF com chamada, título, empresa, local, o QR e a instrução de leitura, nas
+  externa e sem serviço de terceiros), com correção de erro média, sempre escuro sobre claro em
+  qualquer tema. Baixar em PNG e o cartaz A4 em PDF com chamada, título, empresa, local, o QR e a instrução de leitura, nas
   cores do Evolli. Só para vaga publicada.
 - **D-41 — Pesquisa ao candidato:** vale qualquer pesquisa ativa da empresa, identificada, que não
   seja de avaliação 90°/180° nem de onboarding (essas dependem de colaborador). As respostas de
@@ -127,9 +132,21 @@ digital.
 - **C-04 — Pesquisas aceitas:** qualquer pesquisa identificada ativa (exceto avaliação e
   onboarding). Não há catálogo próprio de pesquisas para candidatos.
 
+- **C-05 — Passe vencido na pesquisa do candidato:** o passe vale 12 horas. Se vencer no meio da
+  resposta, a tela padrão de resposta pede a identificação de novo com CPF e data de nascimento;
+  o servidor do Recrutamento confere só o CPF (a data é ignorada). Confirmar se vale uma tela
+  própria só com o CPF também nesse caso.
+- **C-06 — Nome sugerido na importação:** o nome e o sobrenome vêm do nome do arquivo, sem números
+  e sem palavras como "cv" e "currículo"; o RH confere antes de conferir o lote.
+- **C-07 — Menus:** "Página de carreiras" fica no topo da lista de vagas; "Importar currículos" no
+  topo do banco e no menu da vaga publicada; "Cadastrar pessoa" e "Exportar planilha" no menu de
+  mais ações do banco; "QR Code e cartaz" e "Exportar candidatos" no menu da vaga.
+
 ## Pendentes
 
 - Filtro e indicador de distância até a vaga (exige base de coordenadas das cidades).
 - Roteiro de entrevista com perguntas próprias, documentos extras da candidatura, ficha e roteiro
   em PDF e menções com @ nas anotações (itens da ficha do candidato fora desta fatia).
 - Admissão digital pelo Portal.
+- Copiar a imagem do QR direto para a área de transferência (hoje: baixar PNG ou cartaz).
+- Filtros e busca na lista da importação (hoje: contagem por grupo e selo em cada arquivo).
