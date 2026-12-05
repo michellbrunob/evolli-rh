@@ -408,7 +408,8 @@ export interface ErroDoCampo {
     | "muitos"
     | "abaixo_do_minimo"
     | "maximo_menor"
-    | "incompleto";
+    | "incompleto"
+    | "repetido";
 }
 
 // ---------------------------------------------------------------- vaga
@@ -928,7 +929,10 @@ const LETRAS = /\p{L}/gu;
 export function conferirPessoa(
   c: Record<string, unknown>,
   erros: ErroDoCampo[],
-  { exigirCep = true }: { exigirCep?: boolean } = {},
+  {
+    exigirCep = true,
+    exigirCpfETelefone = true,
+  }: { exigirCep?: boolean; exigirCpfETelefone?: boolean } = {},
 ): DadosDaPessoa {
   const nome = textoLimpo(c.nome);
   if (nome === "") erros.push({ campo: "nome", motivo: "obrigatorio" });
@@ -947,15 +951,19 @@ export function conferirPessoa(
     erros.push({ campo: "email", motivo: "invalido" });
   }
   const telefone = textoLimpo(c.telefone).replace(/\D/g, "");
-  if (telefone === "") erros.push({ campo: "telefone", motivo: "obrigatorio" });
-  else if (telefone.length < 10) {
+  if (telefone === "") {
+    if (exigirCpfETelefone)
+      erros.push({ campo: "telefone", motivo: "obrigatorio" });
+  } else if (telefone.length < 10) {
     erros.push({ campo: "telefone", motivo: "incompleto" });
   } else if (telefone.length > 11) {
     erros.push({ campo: "telefone", motivo: "invalido" });
   }
   const cpf = textoLimpo(c.cpf).replace(/\D/g, "");
-  if (cpf === "") erros.push({ campo: "cpf", motivo: "obrigatorio" });
-  else if (cpf.length < 11) erros.push({ campo: "cpf", motivo: "incompleto" });
+  if (cpf === "") {
+    if (exigirCpfETelefone) erros.push({ campo: "cpf", motivo: "obrigatorio" });
+  } else if (cpf.length < 11)
+    erros.push({ campo: "cpf", motivo: "incompleto" });
   else if (!cpfValido(cpf)) erros.push({ campo: "cpf", motivo: "invalido" });
   const cep = textoLimpo(c.cep).replace(/\D/g, "");
   if (cep === "") {

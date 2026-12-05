@@ -97,3 +97,35 @@ export function emailDoCandidato(
       };
   }
 }
+
+/**
+ * T231 — R-17/D-42: o convite para responder uma pesquisa. Pedido único por
+ * envio (`origem` + id do envio da pesquisa). O link leva só o código do
+ * envio; a pessoa confirma o CPF antes das perguntas.
+ */
+export const ORIGEM_DA_PESQUISA = "recrutamento_pesquisa";
+
+export function emailDaPesquisaAoCandidato(d: {
+  readonly primeiroNome: string;
+  readonly vaga: string;
+  readonly empresa: string;
+  readonly pesquisa: string;
+  readonly token: string;
+}): EmailDoCandidato {
+  return {
+    assunto: `Uma etapa do processo seletivo · ${d.vaga}`,
+    conteudo: montarEmail({
+      empresa: d.empresa,
+      titulo: "Responda a uma pesquisa",
+      paragrafos: [
+        `Olá, ${d.primeiroNome}. Como parte do processo seletivo da vaga ${d.vaga}, a ${d.empresa} pede que você responda à pesquisa ${d.pesquisa}.`,
+        "Para começar, confirme o seu CPF. A pesquisa aceita uma única resposta.",
+      ],
+      acao: {
+        rotulo: "Responder a pesquisa",
+        caminho: `#/pesquisa-candidato/${d.token}`,
+      },
+      observacao: `Você recebeu este e-mail porque se candidatou a uma vaga da ${d.empresa}. Este endereço não recebe respostas.`,
+    }),
+  };
+}

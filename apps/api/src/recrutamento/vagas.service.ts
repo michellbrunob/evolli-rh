@@ -7,6 +7,7 @@ import {
   type ContextoDoRh,
 } from "./auditoria-recrutamento";
 import { AvisosAoCandidato } from "./avisos-ao-candidato.service";
+import { enderecosDeOutras } from "./carreiras.service";
 import {
   emailDoCandidato,
   type TipoDeEmailDoCandidato,
@@ -311,11 +312,16 @@ export class VagasService {
       where: { id: empresaId },
       select: { nome: true },
     });
+    // T231 — D-30: o endereço sugerido não repete o de outra empresa.
+    const base = slugDe(empresa.nome, 50);
     return tx.paginaCarreiras.create({
       data: {
         empresaId,
         codigo: codigoDaPagina(maior),
-        slug: slugDe(empresa.nome, 60),
+        slug: slugLivre(
+          base.length >= 3 ? base : `${base}-carreiras`,
+          await enderecosDeOutras(tx, empresaId),
+        ),
       },
     });
   }

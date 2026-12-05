@@ -13,6 +13,12 @@ import type { ArquivoDoDocumento } from "../pessoas/documentos-colaborador/docum
 import { AuditoriaDoRecrutamento } from "./auditoria-recrutamento";
 import { AvisosAoCandidato } from "./avisos-ao-candidato.service";
 import { CurriculosService } from "./curriculos.service";
+import { marcaDaPagina } from "./carreiras.service";
+import {
+  ORDENS_DAS_VAGAS,
+  ordenarVagasDaPagina,
+  type OrdemDasVagas,
+} from "./carreiras-recrutamento";
 import {
   RecusaDoRecrutamentoException,
   recusarSeHouverErros,
@@ -97,12 +103,20 @@ export class PublicoService {
         where: { id: empresaId },
         select: { nome: true, cidade: true, uf: true, porte: true },
       }),
-      this.prisma.paginaCarreiras.findUnique({
-        where: { empresaId },
-        select: { codigo: true, slug: true, bancoAberto: true },
-      }),
+      this.prisma.paginaCarreiras.findUnique({ where: { empresaId } }),
     ]);
-    return { empresa: e, pagina: p };
+    return {
+      empresa: e,
+      pagina: p
+        ? {
+            codigo: p.codigo,
+            slug: p.slug,
+            bancoAberto: p.bancoAberto,
+            // T231 — a marca da página (nome, frase, cor, logo e capa).
+            marca: marcaDaPagina(p),
+          }
+        : null,
+    };
   }
 
   private resumoDaVaga(
@@ -132,19 +146,41 @@ export class PublicoService {
     const [{ empresa }, vagas] = await Promise.all([
       this.empresaPublica(pagina.empresaId),
       this.prisma.vaga.findMany({
-        where: { empresaId: pagina.empresaId, situacao: "publicada" },
+        where: {
+          empresaId: pagina.empresaId,
+          situacao: "publicada",
+          // T231 — D-35: a vaga desligada sai só desta lista.
+          ocultaNaCarreira: false,
+        },
         orderBy: { publicadaEm: "desc" },
         select: CAMPOS_PUBLICOS,
       }),
     ]);
+    const ordem = (ORDENS_DAS_VAGAS as readonly string[]).includes(
+      pagina.ordemVagas,
+    )
+      ? (pagina.ordemVagas as OrdemDasVagas)
+      : "recentes";
     return {
       empresa,
       pagina: {
         codigo: pagina.codigo,
         slug: pagina.slug,
         bancoAberto: pagina.bancoAberto,
+        // T231 — o que o RH escreveu no editor (texto simples, sem HTML).
+        marca: marcaDaPagina(pagina),
+        apresentacao: pagina.apresentacao,
+        informacoes: pagina.informacoes,
+        site: pagina.site,
+        linkedin: pagina.linkedin,
+        instagram: pagina.instagram,
+        youtube: pagina.youtube,
+        contato: pagina.contato,
+        textoConvite: pagina.textoConvite,
       },
-      vagas: vagas.map((v) => this.resumoDaVaga(v)),
+      vagas: ordenarVagasDaPagina(vagas, ordem).map((v) =>
+        this.resumoDaVaga(v),
+      ),
     };
   }
 
@@ -168,6 +204,7 @@ export class PublicoService {
       where: {
         empresaId: v.empresaId,
         situacao: "publicada",
+        ocultaNaCarreira: false,
         id: { not: v.id },
       },
       orderBy: { publicadaEm: "desc" },

@@ -620,6 +620,8 @@ export class CandidaturasService {
       if (c.etapa !== "aprovados") {
         throw new RecusaDoRecrutamentoException("candidatura_nao_aprovada");
       }
+      // T231 — D-38: sem CPF (pessoa vinda do RH) não há como ligar.
+      if (!c.cpf) throw new RecusaDoRecrutamentoException("cpf_ausente");
       const perfil = await tx.perfilPessoalColaborador.findFirst({
         where: { empresaId, colaboradorId, cpf: c.cpf },
         select: { id: true },
@@ -664,14 +666,20 @@ export class CandidaturasService {
   ) {
     const empresaId = empresaDoRh(ctx);
     const erros: ErroDoCampo[] = [];
-    const d = conferirPessoa(corpoDe(corpo), erros, { exigirCep: false });
+    // T231 — D-38: CPF e telefone só são exigidos de quem já os tinha (quem
+    // veio do RH pode ficar sem eles; nunca se apaga o que existia).
+    const atual = await this.daEmpresa(candidaturaId, empresaId);
+    const d = conferirPessoa(corpoDe(corpo), erros, {
+      exigirCep: false,
+      exigirCpfETelefone: atual.cpf !== null || atual.telefone !== null,
+    });
     recusarSeHouverErros(erros);
     const dados = {
       nome: d.nome,
       sobrenome: d.sobrenome,
       email: d.email,
-      telefone: d.telefone,
-      cpf: d.cpf,
+      telefone: d.telefone === "" ? null : d.telefone,
+      cpf: d.cpf === "" ? null : d.cpf,
       cep: d.cep === "" ? null : d.cep,
       cidade: d.cidade,
       uf: d.uf,
@@ -681,11 +689,11 @@ export class CandidaturasService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const c = await this.daEmpresa(candidaturaId, empresaId, tx);
-        if (d.cpf !== c.cpf) {
+        if (dados.cpf !== null && dados.cpf !== c.cpf) {
           const outra = await tx.candidatura.findFirst({
             where: {
               vagaId: c.vagaId,
-              cpf: d.cpf,
+              cpf: dados.cpf,
               id: { not: c.id },
               ...ATIVA,
             },
