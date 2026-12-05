@@ -422,6 +422,16 @@ export const AUDIT_ACTIONS = [
   "recrutamento_talento_adicionado_a_vaga",
   "recrutamento_talento_excluido",
   "recrutamento_talento_purgado",
+  // T231 — Recrutamento (fatia 2): página de carreiras, importação, cadastro
+  // pelo RH, exportações e pesquisa ao candidato. Só ids e a empresa.
+  "recrutamento_carreiras_atualizada",
+  "recrutamento_carreiras_imagem_trocada",
+  "recrutamento_talento_importado",
+  "recrutamento_talento_criado_pelo_rh",
+  "recrutamento_candidatos_exportados",
+  "recrutamento_talentos_exportados",
+  "recrutamento_pesquisa_enviada",
+  "recrutamento_pesquisa_respondida",
 ] as const satisfies readonly AuditAction[];
 
 /**
@@ -577,7 +587,10 @@ export type AuditResource =
   | "recrutamento_talento"
   | "recrutamento_anotacao"
   | "recrutamento_curriculo"
-  | "recrutamento_motivo";
+  | "recrutamento_motivo"
+  // T231 — a página de carreiras e o envio de pesquisa ao candidato.
+  | "recrutamento_carreiras"
+  | "recrutamento_pesquisa";
 
 export type RecordAuditEventInput =
   | {

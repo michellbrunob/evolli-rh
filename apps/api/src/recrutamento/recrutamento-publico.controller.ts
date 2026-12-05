@@ -11,10 +11,13 @@ import {
   ParseUUIDPipe,
   Post,
   Req,
+  Res,
 } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
-import type { Request } from "express";
+import type { Request, Response } from "express";
 import { extractRequestMetadata } from "../auth/request-metadata.util";
+import { CarreirasService } from "./carreiras.service";
+import { PesquisasDoCandidatoService } from "./pesquisas-do-candidato.service";
 import { PublicoService } from "./publico.service";
 import {
   CABECALHO_EXTENSAO_DO_ARQUIVO,
@@ -41,7 +44,11 @@ function exigir(valor: string, forma: RegExp): string {
 @ApiTags("recrutamento-publico")
 @Controller("publico/recrutamento")
 export class RecrutamentoPublicoController {
-  constructor(private readonly publico: PublicoService) {}
+  constructor(
+    private readonly publico: PublicoService,
+    private readonly carreirasDoRh: CarreirasService,
+    private readonly pesquisas: PesquisasDoCandidatoService,
+  ) {}
 
   @Get("carreiras/:codigo")
   @Header("Cache-Control", "no-store")
@@ -108,6 +115,67 @@ export class RecrutamentoPublicoController {
       arquivo,
       extractRequestMetadata(r),
     );
+  }
+
+  // ------------------------------------------------- T231 (fatia 2)
+
+  @Get("carreiras/:codigo/imagem/:tipo")
+  @ApiOperation({ summary: "Logo ou capa da página de carreiras" })
+  async imagem(
+    @Param("codigo") codigo: string,
+    @Param("tipo") tipo: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    if (tipo !== "logo" && tipo !== "capa") throw new NotFoundException();
+    const img = await this.carreirasDoRh.imagemPublica(
+      exigir(codigo, CODIGO_DA_PAGINA),
+      tipo,
+    );
+    res.set({
+      "Content-Type": img.tipo,
+      // O endereço muda a cada troca (`?v=`): pode ficar em cache.
+      "Cache-Control": "public, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; sandbox",
+      "Content-Length": String(img.bytes.length),
+    });
+    res.status(200).end(img.bytes);
+  }
+
+  @Get("enderecos/:endereco")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "O código da página pelo endereço (atalho)" })
+  endereco(@Param("endereco") endereco: string) {
+    return this.carreirasDoRh.porEndereco(endereco);
+  }
+
+  @Get("pesquisas/:token")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Pesquisa enviada ao candidato: abertura" })
+  abrirPesquisa(@Param("token") token: string) {
+    return this.pesquisas.abrir(token);
+  }
+
+  @Post("pesquisas/:token/identificar")
+  @HttpCode(HttpStatus.OK)
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Pesquisa do candidato: confirma o CPF" })
+  identificarNaPesquisa(
+    @Param("token") token: string,
+    @Body() corpo: Record<string, unknown>,
+  ) {
+    return this.pesquisas.identificar(token, corpo);
+  }
+
+  @Post("pesquisas/:token/respostas")
+  @HttpCode(HttpStatus.OK)
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Pesquisa do candidato: as respostas" })
+  responderPesquisa(
+    @Param("token") token: string,
+    @Body() corpo: Record<string, unknown>,
+  ) {
+    return this.pesquisas.responder(token, corpo);
   }
 
   @Get("cep/:cep")

@@ -38,7 +38,10 @@ export const SEGMENTOS = [
   "em_processo",
   "ja_participaram",
   "cadastro_aberto",
+  // T231 — importados ou cadastrados pelo RH (R-26).
+  "pelo_rh",
 ] as const;
+const PELO_RH: readonly string[] = ["importado", "cadastrado_rh"];
 const POR_PAGINA = 20;
 const ORIGENS = [
   "candidatura",
@@ -64,7 +67,7 @@ export function casaComBusca(
     nome: string;
     sobrenome: string | null;
     email: string;
-    cpf: string;
+    cpf: string | null;
     cargoDesejado: string | null;
   },
   busca: string,
@@ -73,7 +76,7 @@ export function casaComBusca(
   if (termo === "") return true;
   const digitos = termo.replace(/\D/g, "");
   if (digitos.length >= 3 && /^[\d.\-\s]+$/.test(termo))
-    return t.cpf.includes(digitos);
+    return t.cpf?.includes(digitos) ?? false;
   const texto = semAcento(
     [t.nome, t.sobrenome ?? "", t.email, t.cargoDesejado ?? ""].join(" "),
   );
@@ -204,6 +207,7 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
         .length,
       cadastroAberto: linhas.filter((t) => t.origem === "cadastro_aberto")
         .length,
+      peloRh: linhas.filter((t) => PELO_RH.includes(t.origem)).length,
     };
     const segmento = (SEGMENTOS as readonly string[]).includes(
       filtros.segmento ?? "",
@@ -218,6 +222,7 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
         return false;
       if (segmento === "cadastro_aberto" && t.origem !== "cadastro_aberto")
         return false;
+      if (segmento === "pelo_rh" && !PELO_RH.includes(t.origem)) return false;
       if (filtros.situacao && t.situacao !== filtros.situacao) return false;
       if (
         filtros.origem &&
@@ -434,13 +439,19 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
         id: true,
         empresaId: true,
         curriculos: { select: { chave: true } },
-        candidaturas: { select: { id: true } },
+        candidaturas: {
+          select: { id: true, pesquisas: { select: { id: true } } },
+        },
       },
       take: 500,
     });
     const requestId = randomUUID();
     for (const t of vencidos) {
-      const candidaturaIds = t.candidaturas.map((c) => c.id);
+      // T231 — os convites de pesquisa usam o id do envio como origem.
+      const candidaturaIds = t.candidaturas.flatMap((c) => [
+        c.id,
+        ...c.pesquisas.map((p) => p.id),
+      ]);
       await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         if (candidaturaIds.length > 0) {
           await tx.emailEnvio.deleteMany({

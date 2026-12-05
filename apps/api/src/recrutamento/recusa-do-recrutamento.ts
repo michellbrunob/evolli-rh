@@ -35,7 +35,15 @@ export type CodigoDoRecrutamento =
   | "curriculo_com_macro"
   | "curriculo_reprovado_antivirus"
   | "curriculo_em_verificacao"
-  | "curriculo_armazenamento_indisponivel";
+  | "curriculo_armazenamento_indisponivel"
+  // T231 — fatia 2.
+  | "endereco_em_uso"
+  | "pagina_inexistente"
+  | "imagem_invalida"
+  | "imagem_pequena"
+  | "imagem_grande_demais"
+  | "cpf_ausente"
+  | "pesquisa_indisponivel";
 
 const STATUS: Record<CodigoDoRecrutamento, HttpStatus> = {
   dados_invalidos: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -67,6 +75,13 @@ const STATUS: Record<CodigoDoRecrutamento, HttpStatus> = {
   curriculo_reprovado_antivirus: HttpStatus.UNPROCESSABLE_ENTITY,
   curriculo_em_verificacao: HttpStatus.CONFLICT,
   curriculo_armazenamento_indisponivel: HttpStatus.SERVICE_UNAVAILABLE,
+  endereco_em_uso: HttpStatus.CONFLICT,
+  pagina_inexistente: HttpStatus.CONFLICT,
+  imagem_invalida: HttpStatus.UNPROCESSABLE_ENTITY,
+  imagem_pequena: HttpStatus.UNPROCESSABLE_ENTITY,
+  imagem_grande_demais: HttpStatus.PAYLOAD_TOO_LARGE,
+  cpf_ausente: HttpStatus.CONFLICT,
+  pesquisa_indisponivel: HttpStatus.CONFLICT,
 };
 
 export class RecusaDoRecrutamentoException extends HttpException {
