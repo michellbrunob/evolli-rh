@@ -68,7 +68,6 @@ import {
   ETAPAS,
   EXPERIENCIAS,
   faixaSalarial,
-  local,
   MODELOS,
   NIVEIS,
   NOME_DA_ETAPA,
