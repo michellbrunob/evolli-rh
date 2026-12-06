@@ -31,6 +31,10 @@ import {
 } from "../../../api/organizacaoClient";
 import { listarCargos } from "../../../api/cargoClient";
 import {
+  consultarOrganograma,
+  localizarGestorPorCpf,
+} from "../../../api/organogramaClient";
+import {
   IMPORTAR_COLABORADORES_TITULO_ID,
   ImportarColaboradoresScreen,
 } from "./ImportarColaboradoresScreen";
@@ -52,6 +56,11 @@ vi.mock("../../../api/organizacaoClient", async (original) => ({
   listarUnidades: vi.fn(),
   listarAreas: vi.fn(),
   listarCentrosCusto: vi.fn(),
+}));
+vi.mock("../../../api/organogramaClient", async (original) => ({
+  ...(await original<typeof import("../../../api/organogramaClient")>()),
+  consultarOrganograma: vi.fn(),
+  localizarGestorPorCpf: vi.fn(),
 }));
 vi.mock("../../../api/cargoClient", async (original) => ({
   ...(await original<typeof import("../../../api/cargoClient")>()),
@@ -917,5 +926,122 @@ describe("T220 — modelo atual (em blocos)", () => {
     );
     expect(erros).not.toHaveTextContent("600.000.006-56");
     expect(enviarAdmissao).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T230 — coluna "Gestor direto"
+// ---------------------------------------------------------------------------
+describe("T230 — gestor direto na importação", () => {
+  const COM_GESTOR = `${CABECALHO};gestor_direto`;
+
+  it("resolve pela planilha e pela empresa, envia o gestor antes e avisa o que fica em branco", async () => {
+    vi.mocked(consultarOrganograma).mockResolvedValue({
+      empresaId: "emp-1",
+      gestorForaDoOrganograma: 0,
+      pessoas: [
+        {
+          id: "id-rita",
+          nome: "Rita Antiga",
+          cargo: null,
+          departamento: null,
+          foto: null,
+          gestorId: null,
+          posicao: null,
+          ocultarSeloGestor: false,
+        },
+      ],
+    });
+    vi.mocked(localizarGestorPorCpf).mockResolvedValue(null);
+    const ordem: string[] = [];
+    vi.mocked(enviarAdmissao).mockImplementation(async (dto) => {
+      ordem.push(dto.nome);
+      return admitida(dto.nome);
+    });
+    montar();
+    await escolherArquivo(
+      [
+        COM_GESTOR,
+        // Bia é subordinada de Ana, que vem depois na planilha.
+        "Bia Lima;clt;01/12/2026;20/03/1990;ADM;ANALISTA;1.621,00;;;Ana Souza",
+        "Ana Souza;clt;01/12/2026;15/05/1990;ADM;ANALISTA;1.621,00;;;rita antiga",
+        "Caio Reis;clt;01/12/2026;15/05/1991;ADM;ANALISTA;1.621,00;;;Ninguém Existe",
+        "Davi Melo;clt;01/12/2026;15/05/1992;ADM;ANALISTA;1.621,00;;;529.982.247-25",
+      ].join("\r\n"),
+    );
+    await screen.findByRole("heading", { level: 2, name: "Conferência" });
+    const avisos = screen.getByRole("table", {
+      name: "Avisos do gestor direto",
+    });
+    expect(
+      within(avisos).getByText(/“Ninguém Existe” não foi encontrado/),
+    ).toBeInTheDocument();
+    expect(within(avisos).getByText(/CPF 529.982.247-25/)).toBeInTheDocument();
+    expect(localizarGestorPorCpf).toHaveBeenCalledWith("52998224725");
+
+    await confirmarImportacao(4);
+    await screen.findByRole("heading", { level: 2, name: "Resultado" });
+    expect(ordem).toEqual(["Ana Souza", "Bia Lima", "Caio Reis", "Davi Melo"]);
+    const corpos = vi
+      .mocked(enviarAdmissao)
+      .mock.calls.map(([dto]) => [dto.nome, dto.contrato?.gestorDiretoId]);
+    expect(corpos).toEqual([
+      ["Ana Souza", "id-rita"],
+      ["Bia Lima", "col-Ana Souza"],
+      ["Caio Reis", undefined],
+      ["Davi Melo", undefined],
+    ]);
+  });
+
+  it("reimportar a linha só para incluir o gestor avisa que ele não foi aplicado", async () => {
+    vi.mocked(consultarOrganograma).mockResolvedValue({
+      empresaId: "emp-1",
+      gestorForaDoOrganograma: 0,
+      pessoas: [
+        {
+          id: "id-rita",
+          nome: "Rita Antiga",
+          cargo: null,
+          departamento: null,
+          foto: null,
+          gestorId: null,
+          posicao: null,
+          ocultarSeloGestor: false,
+        },
+      ],
+    });
+    vi.mocked(enviarAdmissao).mockImplementation(async (dto) => ({
+      ...admitida(dto.nome),
+      reenvio: true,
+    }));
+    montar();
+    await escolherArquivo(
+      [
+        COM_GESTOR,
+        "Ana Souza;clt;01/12/2026;15/05/1990;ADM;ANALISTA;1.621,00;;;Rita Antiga",
+      ].join("\r\n"),
+    );
+    await screen.findByRole("heading", { level: 2, name: "Conferência" });
+    await confirmarImportacao(1);
+    await screen.findByRole("heading", { level: 2, name: "Resultado" });
+    const avisos = screen.getByRole("table", {
+      name: "Gestor direto a conferir no organograma",
+    });
+    expect(
+      within(avisos).getByText(
+        /já tinha sido importada e o gestor da planilha não foi aplicado/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("sem nenhuma linha com gestor, nada do organograma é consultado", async () => {
+    vi.mocked(enviarAdmissao).mockImplementation(async (dto) =>
+      admitida(dto.nome),
+    );
+    await ateConferencia(ANA);
+    expect(consultarOrganograma).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("table", { name: "Avisos do gestor direto" }),
+    ).toBeNull();
   });
 });

@@ -3748,8 +3748,7 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         hexadecimal (CPF, CEP de 8 dígitos, datas com hífen), cujo risco é desprezível.
 
 126.  **T229 - Recrutamento (fatia 1)**
-      - **Estado:** em andamento na branch `codex/t229-recrutamento`, a partir do squash da T228 em
-        `main` (`1b402cf`, PR #219). Sem PR.
+      - **Estado:** **integrada** em `main` pela PR #220 (squash `6c1696c`, 04/12/2026).
       - **Objetivo:** módulo Recrutamento com vagas (lista por situação, Nova vaga em 5 etapas com
         rascunho, publicar, editar, encerrar, reabrir, duplicar e excluir, tela "Vaga publicada"),
         funil de 5 etapas fixas em quadro e lista, ficha do candidato, reprovação com motivos,
@@ -3759,6 +3758,19 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         [documento de decisão](../docs/decisions/t229-recrutamento.md).
       - **Fora de escopo:** indicadores da vaga, editor da página de carreiras, importação de
         currículos, QR code e cartaz, exportação, envio de pesquisa, admissão digital e IA.
+
+127.  **T230 - Organograma de colaboradores**
+      - **Estado:** em andamento na branch `claude/t230-organograma`, a partir do squash da T229 em
+        `main` (`6c1696c`). Sem PR.
+      - **Objetivo:** a aba Organograma de Colaboradores passa a ser uma aba de verdade, com a árvore
+        de pessoas montada pelo gestor direto (topo, gestor e membro), cartões com foto, cargo e
+        departamento, tela cheia, zoom e minimapa; modo de edição para quem edita (arrastar cartões
+        com posição salva, ligar gestor e subordinado, remover ligação, seletor de gestor sem
+        subordinados, reorganizar automaticamente, selo de gestor); regra de gestor sem ciclo e só
+        com vínculo ativo também na ficha; coluna "Gestor direto" na importação, conforme o
+        [documento de decisão](../docs/decisions/t230-organograma.md).
+      - **Fora de escopo:** reorganização por IA, expandir/recolher, árvore deitada, busca e filtros
+        no organograma.
 
 ## Regra obrigatória para as próximas tarefas
 

@@ -114,6 +114,8 @@ describe("T220 — modelo .xlsx em blocos", () => {
       "Lotação (códigos)",
       "Contrato",
       "Endereço",
+      // T230 — o gestor direto, no fim.
+      "Hierarquia",
     ]);
     DEFINICAO_DAS_COLUNAS.forEach((definicao, i) => {
       const inicioDoBloco =
@@ -166,8 +168,8 @@ describe("T220 — modelo .xlsx em blocos", () => {
   it("blocos mesclados, painel congelado nos títulos e na 1ª coluna, colunas de texto e listas da aba Listas", async () => {
     const { arquivos } = await lerAbasXlsx.cru(gerarModeloXlsx());
     const folha = arquivos["xl/worksheets/sheet1.xml"]!;
-    expect(folha).toContain('<mergeCell ref="A1:AD1"/>');
-    expect(folha).toContain('<mergeCell ref="A2:AD2"/>');
+    expect(folha).toContain('<mergeCell ref="A1:AE1"/>');
+    expect(folha).toContain('<mergeCell ref="A2:AE2"/>');
     expect(folha).toContain('<mergeCell ref="A4:F4"/>'); // Pessoa
     expect(folha).toContain('<mergeCell ref="X4:AD4"/>'); // Endereço
     expect(folha).toMatch(

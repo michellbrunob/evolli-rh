@@ -28,6 +28,7 @@ import {
   NOME_DA_LINHA_DE_EXEMPLO,
   ROTULOS_DO_CABECALHO,
   TIPOS_ACEITOS,
+  colunasDoCabecalhoEmBlocos,
   ehCabecalhoDoModelo,
   type BlocoDoModelo,
   type Coluna,
@@ -1270,7 +1271,13 @@ function localizarCabecalho(
   const indice = candidatas.findIndex((linha) =>
     ehCabecalhoDoModelo(textosDaLinha(linha)),
   );
-  if (indice >= 0) return { indice, colunas: COLUNAS_DO_MODELO };
+  if (indice >= 0) {
+    // T230 — o modelo atual ou o da T220 (sem "Gestor direto").
+    const colunas = colunasDoCabecalhoEmBlocos(
+      textosDaLinha(candidatas[indice]!),
+    )!;
+    return { indice, colunas };
+  }
 
   // Um dos cabeçalhos conhecidos, com colunas a mais no fim?
   const comColunasAMais = candidatas.some((linha, i) => {

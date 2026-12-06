@@ -152,7 +152,11 @@ export function errosDaRecusaDoContrato(
           ? "Esta matrícula já é usada por outra pessoa da empresa."
           : "Confira a matrícula.";
     } else if (campo === "gestorDiretoId") {
-      saida.gestorDiretoId = "Escolha outra pessoa como gestor direto.";
+      // T230 — o gestor não pode ser subordinado (direto ou indireto).
+      saida.gestorDiretoId =
+        motivo === "ciclo"
+          ? "Esta pessoa é subordinada (direta ou indireta) de quem está sendo editado. Escolha outro gestor direto."
+          : "Escolha outra pessoa como gestor direto.";
     } else if (campo === "salarioBruto") {
       saida.salarioBruto =
         motivo === "nao_se_aplica"

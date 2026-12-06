@@ -413,7 +413,9 @@ describe("T207 — abas do Dashboard no shell (V-3, V-4)", () => {
     montar("#/dashboard/pessoas?ano=2024");
     await screen.findByRole("tab", { name: "Pessoas" });
     const nav = screen.getByRole("navigation", { name: "Navegação do painel" });
-    fireEvent.click(within(nav).getByRole("button", { name: /^Organograma/ }));
+    fireEvent.click(
+      within(nav).getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
     await screen.findByRole("heading", {
       level: 1,
       name: "Estrutura organizacional",

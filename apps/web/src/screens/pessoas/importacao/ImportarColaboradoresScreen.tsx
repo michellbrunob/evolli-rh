@@ -21,6 +21,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, enviarAdmissao } from "../../../api/colaboradoresClient";
 import { listarCargos } from "../../../api/cargoClient";
 import {
+  consultarOrganograma,
+  localizarGestorPorCpf,
+} from "../../../api/organogramaClient";
+import {
   listarAreas,
   listarCentrosCusto,
   listarDepartamentos,
@@ -40,12 +44,16 @@ import {
   LIMITE_DE_LINHAS,
   chaveDaLinha,
   conferirPlanilha,
+  cpfDoGestor,
   gerarModelo,
   lerPlanilha,
   montarAdmissao,
+  ordemDeEnvio,
   relatorioDeErros,
+  resolverGestoresDaPlanilha,
   verificarTamanho,
   type AdmissaoDaLinha,
+  type GestorDaLinha,
   type ItemDoRelatorio,
   type LinhaConferida,
   type ReferenciaDoCatalogo,
@@ -234,6 +242,19 @@ export function ImportarColaboradoresScreen({
   const [nomeDoArquivo, setNomeDoArquivo] = useState<string | null>(null);
   const [conferidas, setConferidas] = useState<readonly LinhaConferida[]>([]);
   const [prontas, setProntas] = useState<readonly LinhaPronta[]>([]);
+  // T230 — a coluna "Gestor direto": o gestor resolvido de cada linha e os
+  // avisos (na conferência e, se o gestor da planilha não entrou, no envio).
+  const [gestores, setGestores] = useState<ReadonlyMap<number, GestorDaLinha>>(
+    new Map(),
+  );
+  const [avisosDoGestor, setAvisosDoGestor] = useState<
+    ReadonlyMap<number, string>
+  >(new Map());
+  const [avisosDoEnvio, setAvisosDoEnvio] = useState<
+    ReadonlyMap<number, string>
+  >(new Map());
+  /** O id de quem entrou, por linha (vale entre as tentativas). */
+  const idsDasLinhasRef = useRef(new Map<number, string>());
   const [confirmando, setConfirmando] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [progresso, setProgresso] = useState({ feitas: 0, total: 0 });
@@ -296,6 +317,10 @@ export function ImportarColaboradoresScreen({
     setNomeDoArquivo(null);
     setConferidas([]);
     setProntas([]);
+    setGestores(new Map());
+    setAvisosDoGestor(new Map());
+    setAvisosDoEnvio(new Map());
+    idsDasLinhasRef.current = new Map();
     setEnvios(new Map());
     setInterrupcao(null);
     setProgresso({ feitas: 0, total: 0 });
@@ -356,6 +381,7 @@ export function ImportarColaboradoresScreen({
         centrosCusto,
       };
       const linhas = conferirPlanilha(lida, referencias, hojeLocal());
+      const gestoresResolvidos = await resolverGestores(linhas);
       setNomeDoArquivo(arquivo.name);
       setConferidas(linhas);
       setProntas(
@@ -374,6 +400,10 @@ export function ImportarColaboradoresScreen({
           }),
         ),
       );
+      setGestores(gestoresResolvidos.gestores);
+      setAvisosDoGestor(gestoresResolvidos.avisos);
+      setAvisosDoEnvio(new Map());
+      idsDasLinhasRef.current = new Map();
       setEnvios(new Map());
       irPara("conferencia");
     } catch {
@@ -385,7 +415,58 @@ export function ImportarColaboradoresScreen({
     }
   }
 
-  async function enviar(linhas: readonly LinhaPronta[]) {
+  /**
+   * T230 — a coluna "Gestor direto" das linhas prontas: quem já trabalha na
+   * empresa vem do organograma (nome) e da consulta por CPF; quem está na
+   * planilha, das próprias linhas. Sem nenhuma linha com gestor, nada é
+   * consultado.
+   */
+  async function resolverGestores(linhas: readonly LinhaConferida[]) {
+    const comGestor = linhas.flatMap((l) =>
+      l.admissao
+        ? [
+            {
+              numero: l.numero,
+              nome: l.admissao.nome,
+              ...(l.admissao.cpf ? { cpf: l.admissao.cpf } : {}),
+              ...(l.gestorDireto ? { gestorDireto: l.gestorDireto } : {}),
+            },
+          ]
+        : [],
+    );
+    if (!comGestor.some((l) => l.gestorDireto)) {
+      return { gestores: new Map(), avisos: new Map() };
+    }
+    const cpfsDaPlanilha = new Set(comGestor.flatMap((l) => l.cpf ?? []));
+    const cpfsDeFora = [
+      ...new Set(
+        comGestor.flatMap((l) => {
+          const cpf = l.gestorDireto ? cpfDoGestor(l.gestorDireto) : null;
+          return cpf !== null && !cpfsDaPlanilha.has(cpf) ? [cpf] : [];
+        }),
+      ),
+    ];
+    const [organograma, achados] = await Promise.all([
+      consultarOrganograma(),
+      Promise.all(
+        cpfsDeFora.map(
+          async (cpf) => [cpf, await localizarGestorPorCpf(cpf)] as const,
+        ),
+      ),
+    ]);
+    const porCpf = new Map<string, string>();
+    for (const [cpf, id] of achados) if (id !== null) porCpf.set(cpf, id);
+    return resolverGestoresDaPlanilha(
+      comGestor,
+      organograma.pessoas.map((p) => ({ id: p.id, nome: p.nome })),
+      porCpf,
+    );
+  }
+
+  async function enviar(linhasPedidas: readonly LinhaPronta[]) {
+    // T230 — quem é gestor de outra linha entra antes (o id vai na admissão).
+    const linhas = ordemDeEnvio(linhasPedidas, gestores);
+    const avisosNovos = new Map(avisosDoEnvio);
     if (enviandoRef.current || !empresa || linhas.length === 0) return;
     enviandoRef.current = true;
     setConfirmando(false);
@@ -401,10 +482,37 @@ export function ImportarColaboradoresScreen({
       }
       setProgresso({ feitas: indice, total: linhas.length });
       try {
-        const { reenvio } = await enviarAdmissao(
-          montarAdmissao(linha.admissao, empresa.id),
+        const gestor = gestores.get(linha.numero);
+        const gestorDiretoId =
+          gestor?.tipo === "existente"
+            ? gestor.id
+            : gestor?.tipo === "linha"
+              ? idsDasLinhasRef.current.get(gestor.numero)
+              : undefined;
+        if (gestor?.tipo === "linha" && gestorDiretoId === undefined) {
+          avisosNovos.set(
+            linha.numero,
+            resultado.get(gestor.numero)?.estado === "incerta"
+              ? `Gestor direto: a linha ${gestor.numero} (o gestor) ficou sem confirmação; a pessoa entrou sem gestor. Confira e ajuste no organograma.`
+              : `Gestor direto: a linha ${gestor.numero} (o gestor) não entrou; a pessoa entrou sem gestor.`,
+          );
+        }
+        const corpo = montarAdmissao(linha.admissao, empresa.id);
+        const { admissao, reenvio } = await enviarAdmissao(
+          gestorDiretoId
+            ? { ...corpo, contrato: { ...corpo.contrato, gestorDiretoId } }
+            : corpo,
           { chaveIdempotencia: linha.chave },
         );
+        idsDasLinhasRef.current.set(linha.numero, admissao.id);
+        // Reenvio devolve a admissão de antes, como estava: um gestor
+        // incluído só agora na planilha não é aplicado.
+        if (reenvio && gestorDiretoId) {
+          avisosNovos.set(
+            linha.numero,
+            "Gestor direto: a linha já tinha sido importada e o gestor da planilha não foi aplicado. Se ela entrou sem gestor, ajuste no organograma.",
+          );
+        }
         resultado.set(linha.numero, {
           estado: reenvio ? "ja_importada" : "admitida",
         });
@@ -433,6 +541,7 @@ export function ImportarColaboradoresScreen({
       }
     }
     setEnvios(resultado);
+    setAvisosDoEnvio(avisosNovos);
     setInterrupcao(parada);
     setProgresso({ feitas: linhas.length, total: linhas.length });
     setEnviando(false);
@@ -667,6 +776,12 @@ export function ImportarColaboradoresScreen({
             </div>
           ) : null}
           {comErro.length > 0 ? <TabelaDeErros linhas={comErro} /> : null}
+          {avisosDoGestor.size > 0 ? (
+            <TabelaDeAvisos
+              titulo="Avisos do gestor direto"
+              avisos={avisosDoGestor}
+            />
+          ) : null}
           {prontas.length > 0 ? <TabelaDeProntas linhas={prontas} /> : null}
           <div className="importar-colaboradores__acoes">
             <Button variant="secondary" onClick={recomecar} disabled={enviando}>
@@ -722,6 +837,12 @@ export function ImportarColaboradoresScreen({
                 {progresso.total}…
               </p>
             </div>
+          ) : null}
+          {avisosDoEnvio.size > 0 ? (
+            <TabelaDeAvisos
+              titulo="Gestor direto a conferir no organograma"
+              avisos={avisosDoEnvio}
+            />
           ) : null}
           {pendentes.length > 0 ? (
             <div className="importar-colaboradores__tabela-rolagem">
@@ -801,6 +922,39 @@ export function ImportarColaboradoresScreen({
           ficha e pelo Histórico funcional. Linhas com erro não são enviadas.
         </p>
       </Dialog>
+    </div>
+  );
+}
+
+/** T230 — avisos que não impedem a linha de entrar (gestor direto). */
+function TabelaDeAvisos({
+  titulo,
+  avisos,
+}: {
+  readonly titulo: string;
+  readonly avisos: ReadonlyMap<number, string>;
+}) {
+  return (
+    <div className="importar-colaboradores__tabela-rolagem">
+      <table className="importar-colaboradores__tabela">
+        <caption>{titulo}</caption>
+        <thead>
+          <tr>
+            <th scope="col">Linha</th>
+            <th scope="col">Aviso</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[...avisos]
+            .sort(([a], [b]) => a - b)
+            .map(([numero, aviso]) => (
+              <tr key={numero}>
+                <td>{numero}</td>
+                <td>{aviso}</td>
+              </tr>
+            ))}
+        </tbody>
+      </table>
     </div>
   );
 }

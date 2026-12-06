@@ -225,6 +225,7 @@ import {
   destinoInicialPara,
   destinoPorId,
   capacidadeFuncionalDe,
+  DESTINO_DO_ORGANOGRAMA,
   fichaParaOPapel,
   podeEditarFicha,
   podeLerSolicitacoesPessoas,
@@ -851,8 +852,6 @@ function conteudoDoDestino(
         onAbrirJornadas={escala.onAbrirQuadro}
         // T203 — a aba Solicitações só existe para quem a lê (não o DP).
         podeVerSolicitacoes={podeLerSolicitacoesPessoas(admissao.papelDoAtor)}
-        // T215 — a aba Organograma da listagem abre a estrutura.
-        onAbrirOrganograma={() => onNavegar("cadastros")}
         // T215 — a engrenagem de Férias e ausências abre as políticas.
         {...(podeEditarFicha(admissao.papelDoAtor)
           ? { onAbrirPoliticasDeFerias: () => onNavegar("politicas-ferias") }
@@ -1280,10 +1279,15 @@ export function App({
             : ROTA_DA_LISTA_DE_VAGAS),
       };
     }
+    const destino = resolverEntrada(destinoInicial, papelDoAtor);
+    // T230 — o Organograma (Hub, entrada inicial) é a listagem na aba dele.
+    const organograma = destino === DESTINO_DO_ORGANOGRAMA;
     return {
-      destino: resolverEntrada(destinoInicial, papelDoAtor),
+      destino: organograma ? "pessoas" : destino,
       ficha: null,
-      listagem: ESTADO_INICIAL_DA_LISTAGEM,
+      listagem: organograma
+        ? { ...ESTADO_INICIAL_DA_LISTAGEM, aba: "organograma" as const }
+        : ESTADO_INICIAL_DA_LISTAGEM,
       ano: anoCorrente(),
       abaDoDashboard: ABA_INICIAL_DO_DASHBOARD,
       rotaDePesquisas: ROTA_DA_LISTA_DE_PESQUISAS,
@@ -1567,8 +1571,14 @@ export function App({
   const irParaDireto = useCallback((destinoId: string) => {
     // T198 — navegar pela barra sai da ficha: Colaboradores abre na listagem.
     // T199 — e a listagem abre no estado inicial (Ativos, sem filtros).
+    // T230 — o item "Organograma" do menu abre a listagem na aba dele.
+    const organograma = destinoId === DESTINO_DO_ORGANOGRAMA;
     setFicha(null);
-    setListagem(ESTADO_INICIAL_DA_LISTAGEM);
+    setListagem(
+      organograma
+        ? { ...ESTADO_INICIAL_DA_LISTAGEM, aba: "organograma" as const }
+        : ESTADO_INICIAL_DA_LISTAGEM,
+    );
     // T205 — o Dashboard abre pelo menu no ano corrente.
     // T207 — e na Visão Geral.
     setAnoDoDashboard(anoCorrente());
@@ -1584,7 +1594,7 @@ export function App({
         : ROTA_DA_LISTA_DE_VAGAS,
     );
     setFocarContatosNaFicha(false);
-    setDestinoAtivoId(destinoId);
+    setDestinoAtivoId(organograma ? "pessoas" : destinoId);
     setGavetaAberta(false);
   }, []);
   // T200 — menu, atalhos e as navegações das telas passam pela guarda: com
@@ -2385,7 +2395,14 @@ export function App({
               mapa. Antes a lista de capacidades era remontada aqui, longe dos
               destinos, e já havia divergido deles. */}
             <PainelNavigation
-              destinoAtivoId={destinoAtivoId}
+              destinoAtivoId={
+                // T230 — na aba Organograma, o item ativo do menu é o dele.
+                destinoAtivoId === "pessoas" &&
+                ficha === null &&
+                listagem.aba === "organograma"
+                  ? DESTINO_DO_ORGANOGRAMA
+                  : destinoAtivoId
+              }
               onSelecionar={irPara}
               papel={papelDoAtor}
               recolhido={trilho}

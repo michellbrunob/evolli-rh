@@ -1109,6 +1109,8 @@ model Empresa {
   rascunhosAdmissao            RascunhoAdmissao[]
   // T209 — fotos de colaborador e limpezas pendentes no armazenamento.
   fotosColaborador             FotoColaborador[]
+  /// T230 — posição e selo de gestor no organograma desta empresa.
+  organogramaColaboradores     OrganogramaColaborador[]
   desativacoesColaborador      DesativacaoColaborador[]
   // T215 — Férias e ausências.
   ausencias                    Ausencia[]
@@ -1496,6 +1498,8 @@ model Colaborador {
 
   // T209 — foto do colaborador, por empresa (ADR 0020).
   fotos                      FotoColaborador[]
+  /// T230 — posição e selo de gestor no organograma, por empresa.
+  organograma                OrganogramaColaborador[]
   /// T215 — desativações NA EMPRESA (lixeira do Editar colaborador).
   desativacoes               DesativacaoColaborador[]
   // T213 — documentos do colaborador.
@@ -5530,4 +5534,25 @@ model RecrutamentoEnvioPendente {
   @@index([emailHash, criadoEm])
   @@index([expiraEm])
   @@map("recrutamento_envio_pendente")
+}
+
+/// T230 — o que o organograma guarda da pessoa NA EMPRESA além da hierarquia
+/// (que é o gestor direto do contrato, `contrato_vinculo`): a posição manual
+/// do cartão (nula = layout automático) e o selo de gestor oculto. Uma linha
+/// por pessoa e empresa; "Reorganizar automaticamente" zera as posições da
+/// empresa. Nenhum dado pessoal.
+model OrganogramaColaborador {
+  colaboradorId     String   @map("colaborador_id")
+  empresaId         String   @map("empresa_id")
+  posicaoX          Float?   @map("posicao_x")
+  posicaoY          Float?   @map("posicao_y")
+  ocultarSeloGestor Boolean  @default(false) @map("ocultar_selo_gestor")
+  atualizadoEm      DateTime @updatedAt @map("atualizado_em")
+
+  colaborador Colaborador @relation(fields: [colaboradorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  empresa     Empresa     @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([empresaId, colaboradorId])
+  @@index([colaboradorId])
+  @@map("organograma_colaborador")
 }

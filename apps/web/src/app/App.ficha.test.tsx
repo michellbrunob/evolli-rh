@@ -546,7 +546,9 @@ describe("T198 — abrir, trocar de aba, voltar (App)", () => {
     window.history.replaceState(null, "", `/${rotaDe(ana)}`);
     render(<App papelDoAtor="rh" />);
     await esperarFicha(ana.nome);
-    fireEvent.click(screen.getByRole("button", { name: /^Organograma/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
     const barra = screen.getByRole("navigation", {
       name: "Navegação do painel",
     });
@@ -952,7 +954,9 @@ describe("T199 — o estado do dashboard na URL (App)", () => {
     );
     render(<App papelDoAtor="rh" />);
     await screen.findByRole("table", { name: /^Colaboradores — Desligados/ });
-    fireEvent.click(screen.getByRole("button", { name: /^Organograma/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
     fireEvent.click(
       within(
         screen.getByRole("navigation", { name: "Navegação do painel" }),
@@ -1923,7 +1927,7 @@ describe("T200 — guarda de saída no App", () => {
         // Um destino do shell sem rota: a URL fica sem hash (índice 1).
         fireEvent.click(
           within(barra()).getByRole("button", {
-            name: /^Organograma/,
+            name: /^Estrutura organizacional/,
           }),
         );
         await screen.findByRole("heading", {
@@ -2284,8 +2288,8 @@ describe("T209 — tamanho da página e atalhos da linha no shell", () => {
   });
 });
 
-describe("T215 — aba Organograma da listagem no shell", () => {
-  it("abre a estrutura (o item Organograma do menu fica atual) e sai da listagem", async () => {
+describe("T230 — aba Organograma da listagem no shell", () => {
+  it("é aba da listagem: o item Organograma do menu fica atual e a URL guarda a aba", async () => {
     window.history.replaceState(null, "", `/${LISTAGEM}`);
     render(<App papelDoAtor="rh" />);
     await screen.findByRole("table", { name: /^Colaboradores — Ativos/ });
@@ -2304,5 +2308,24 @@ describe("T215 — aba Organograma da listagem no shell", () => {
     expect(
       screen.queryByRole("table", { name: /^Colaboradores — / }),
     ).toBeNull();
+    expect(window.location.hash).toBe(`${LISTAGEM}?aba=organograma`);
+  });
+
+  it("o item Organograma do menu abre a listagem nessa aba", async () => {
+    window.history.replaceState(null, "", "/#/dashboard");
+    render(<App papelDoAtor="rh" />);
+    const barra = screen.getByRole("navigation", {
+      name: "Navegação do painel",
+    });
+    fireEvent.click(
+      within(barra).getByRole("button", { name: /^Organograma/ }),
+    );
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`${LISTAGEM}?aba=organograma`),
+    );
+    expect(screen.getByRole("tab", { name: "Organograma" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 });

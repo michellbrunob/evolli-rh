@@ -524,7 +524,7 @@ describe("T209 — menu compacto: uma linha por item", () => {
   });
 
   it("T211 — a tela aberta nunca fica escondida: Organograma abre Colaboradores já aberto e marcado", () => {
-    render(<App papelDoAtor="rh" destinoInicial="cadastros" />);
+    render(<App papelDoAtor="rh" destinoInicial="organograma" />);
     expect(
       within(navegacao()).getByRole("button", { name: "Colaboradores" }),
     ).toHaveAttribute("aria-expanded", "true");

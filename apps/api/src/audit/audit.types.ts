@@ -507,6 +507,12 @@ export type AuditResource =
   // T215 — contrato do vinculo (edicao do colaborador): o `resourceId` e o
   // id do VINCULO. Nunca salario, nivel, registro ou qualquer valor.
   | "contrato_vinculo"
+  // T230 — o organograma da empresa: posição do cartão e selo de gestor (o
+  // `resourceId` é o id do COLABORADOR) e "Reorganizar automaticamente" (o id
+  // da EMPRESA). Leituras e negações usam `organograma`. Nunca nome, cargo ou
+  // posição.
+  | "organograma_colaborador"
+  | "organograma"
   // T215 — Férias e ausências: o `resourceId` é o id da AUSÊNCIA (no
   // registro e nas decisões) ou do COLABORADOR (consultas negadas). Nunca
   // tipo, datas, motivo ou observação.

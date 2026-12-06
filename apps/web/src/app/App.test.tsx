@@ -126,13 +126,17 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
 
   it("Estrutura não tem mais a aba Horários: ela virou Jornadas de trabalho (T182)", () => {
     render(<App papelDoAtor="rh" />);
-    fireEvent.click(screen.getByRole("button", { name: /^Organograma/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
     expect(screen.queryByRole("tab", { name: "Horários" })).toBeNull();
   });
 
   it("Cadastros > aba local 'Estrutura organizacional' continua acessível, sem regressão em Horários (T043/T073)", () => {
     render(<App papelDoAtor="rh" />);
-    fireEvent.click(screen.getByRole("button", { name: /^Organograma/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
 
     fireEvent.click(
       screen.getByRole("tab", { name: "Estrutura organizacional" }),
@@ -161,7 +165,9 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
     // O que se prova aqui é o roteamento: cada conjunto no seu destino.
     const { unmount } = render(<App papelDoAtor="rh" />);
 
-    fireEvent.click(screen.getByRole("button", { name: /^Organograma/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
     for (const demonstrativa of [
       "Calendário de feriados",
       "Políticas de Banco de Horas",
@@ -191,7 +197,9 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
 
   it("Cadastros volta para 'Estrutura organizacional' ao sair e voltar ao destino (T073/T182)", () => {
     render(<App papelDoAtor="rh" />);
-    fireEvent.click(screen.getByRole("button", { name: /^Organograma/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
 
     fireEvent.click(screen.getByRole("tab", { name: "Funções e cargos" }));
     expect(
@@ -203,7 +211,9 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
         name: "Colaboradores Consulta, ficha e vida funcional",
       }),
     );
-    fireEvent.click(screen.getByRole("button", { name: /^Organograma/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
 
     expect(
       screen.getByRole("heading", {
@@ -242,7 +252,9 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
     for (const nome of [
       "Colaboradores Consulta, ficha e vida funcional",
       "Escala de trabalho Quadro da semana e do mês",
-      "Organograma Unidades, cargos e centros de custo",
+      // T230 — o Organograma é a árvore; a Estrutura volta ao nome.
+      "Organograma Hierarquia pelo gestor direto",
+      "Estrutura organizacional Unidades, cargos e centros de custo",
       "Liderança Consulta do gestor",
     ]) {
       expect(
@@ -270,7 +282,9 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
   it("troca o conteúdo do <main> ao selecionar outro destino, com h1 único", () => {
     render(<App papelDoAtor="rh" />);
 
-    fireEvent.click(screen.getByRole("button", { name: /^Organograma/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(
@@ -282,7 +296,7 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
     expect(screen.queryByText("Módulo em preparação")).not.toBeInTheDocument();
 
     expect(
-      screen.getByRole("button", { name: /^Organograma/ }),
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
     ).toHaveAttribute("aria-current", "page");
     expect(
       screen.getByRole("button", { name: /^Colaboradores Consulta/ }),
@@ -468,7 +482,9 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
       }),
     );
     // T215 — sem a faixa de seções: sai direto do destino.
-    fireEvent.click(screen.getByRole("button", { name: /^Organograma/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
     fireEvent.click(
       screen.getByRole("button", {
         name: "Colaboradores Consulta, ficha e vida funcional",
@@ -724,7 +740,8 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
     // Folha, Benefícios, Hub, Suporte, Roadmap e Configurações: 19. Sem
     // Operação, Estrutura, Jornada, Administração e Demonstração.
     // T215 — + Segurança (item único, no rodapé): 20.
-    expect(botoes).toHaveLength(20);
+    // T230 — mais o Organograma (a Estrutura organizacional volta ao nome).
+    expect(botoes).toHaveLength(21);
     expect(
       botoes
         .filter((b) => b.hasAttribute("aria-expanded"))
@@ -934,7 +951,9 @@ describe("App — gaveta de navegação do mobile (T159 — evolução visual)",
   it("escolher um destino fecha a gaveta e troca o conteúdo", () => {
     render(<App papelDoAtor="rh" />);
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
-    fireEvent.click(screen.getByRole("button", { name: /^Organograma/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
 
     expect(botaoMenu()).toHaveAttribute("aria-expanded", "false");
     expect(
@@ -1513,7 +1532,9 @@ describe("T189 — empresa ativa no topo do menu lateral", () => {
       />,
     );
     expect(onDestinoAlterado).toHaveBeenLastCalledWith("pessoas");
-    fireEvent.click(screen.getByRole("button", { name: /^Organograma/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /^Estrutura organizacional/ }),
+    );
     expect(onDestinoAlterado).toHaveBeenLastCalledWith("cadastros");
   });
 

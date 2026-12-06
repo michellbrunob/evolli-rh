@@ -19,6 +19,7 @@
  */
 import { type ReactNode, useEffect, useState } from "react";
 import { listarColaboradores } from "../../../api/colaboradoresClient";
+import { consultarOrganograma } from "../../../api/organogramaClient";
 import type { ContratoDoColaboradorApi } from "../../../api/edicaoColaboradorClient";
 import { listarAlocacoesVinculo } from "../../../api/vinculoContratualClient";
 import { buscarCargo } from "../../../api/cargoClient";
@@ -51,6 +52,7 @@ import {
   MATRICULA_MAXIMO,
   ROTULO_DO_TIPO_DE_VINCULO,
 } from "./dadosProfissionais";
+import { subordinadosDe } from "../organograma/regrasDoOrganograma";
 
 interface Lotacao {
   readonly cargo: string;
@@ -140,7 +142,10 @@ export function SecaoDadosProfissionais({
     };
   }, [vinculoId]);
 
-  // Gestor direto: as pessoas da empresa ativa, menos a própria.
+  // Gestor direto: as pessoas da empresa ativa, menos a própria. T230 — e
+  // menos os subordinados dela (diretos e indiretos), que fechariam um ciclo
+  // na hierarquia; sem o organograma, a lista segue sem esse corte (o
+  // servidor recusa de novo).
   useEffect(() => {
     let vivo = true;
     void (async () => {
@@ -158,9 +163,14 @@ export function SecaoDadosProfissionais({
       }
       return todos;
     })()
-      .then((lista) => {
+      .then(async (lista) => {
+        const fora = await consultarOrganograma()
+          .then((o) => subordinadosDe(o.pessoas, colaboradorId))
+          .catch(() => new Set<string>());
         if (!vivo) return;
-        setGestores(lista.filter((c) => c.id !== colaboradorId));
+        setGestores(
+          lista.filter((c) => c.id !== colaboradorId && !fora.has(c.id)),
+        );
       })
       .catch(() => {
         if (vivo) setGestores([]);
