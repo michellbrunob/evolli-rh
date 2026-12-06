@@ -411,6 +411,10 @@
   gap: var(--space-lg);
 }
 
+.recrut__ficha > .recrut__secao {
+  align-content: start;
+}
+
 .recrut__secao {
   display: grid;
   gap: var(--space-sm);

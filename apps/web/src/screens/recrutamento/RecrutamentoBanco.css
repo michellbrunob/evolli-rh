@@ -344,6 +344,7 @@
 .recrut-perfil__topo {
   display: grid;
   gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
 }
 
 .recrut-perfil__identidade {
