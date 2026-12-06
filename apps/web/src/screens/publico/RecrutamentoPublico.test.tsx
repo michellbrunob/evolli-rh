@@ -534,10 +534,10 @@ describe("T231 — páginas públicas no desenho da referência", () => {
   it("cadastro: as três garantias a quem deixa o currículo", async () => {
     render(<CadastroNoBancoDeTalentos codigo="1234" api={falso()} />);
     expect(
-      await screen.findByText("Seu currículo fica com a empresa"),
+      await screen.findByText("Só a empresa vê seu currículo"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Você é lembrado nas próximas vagas"),
+      screen.getByText("Entra na lista das próximas vagas"),
     ).toBeInTheDocument();
     expect(screen.getByText("Seus dados são seus")).toBeInTheDocument();
   });

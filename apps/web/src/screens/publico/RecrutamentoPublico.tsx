@@ -732,7 +732,7 @@ export function CarreirasDaEmpresa({
           )}
           {cadastro ? (
             <section className="recrut-pub__convite">
-              <h3>Não achou a vaga certa?</h3>
+              <h3>Nenhuma vaga combina com você?</h3>
               <p className="recrut-pub__texto recrut-pub__mudo">
                 {d.pagina.textoConvite ??
                   `Deixe seu currículo no banco de talentos da ${nome}. Quando abrir uma vaga com o seu perfil, o RH já encontra você.`}
@@ -1079,7 +1079,7 @@ export function VagaPublicaDaEmpresa({
               className="recrut-pub__botao-contorno"
             />
             <span className="recrut-pub__pequeno">
-              Leva cerca de 3 minutos · não precisa criar conta
+              Rápido de preencher e sem cadastro de senha
             </span>
           </div>
         </div>
@@ -1180,15 +1180,15 @@ export function VagaPublicaDaEmpresa({
             <ul className="recrut-pub__garantias recrut-pub__garantias--linha">
               <li>
                 <IconeRelogio tamanho={14} />
-                Cerca de 3 minutos
+                Poucos minutos
               </li>
               <li>
                 <IconeCadeado tamanho={14} />
-                Sem criar conta
+                Sem senha
               </li>
               <li>
                 <IconeEmail tamanho={14} />
-                Retorno por e-mail
+                Resposta por e-mail
               </li>
             </ul>
           </section>
@@ -1216,15 +1216,15 @@ export function VagaPublicaDaEmpresa({
             <ul className="recrut-pub__garantias">
               <li>
                 <IconeDocumento tamanho={14} />
-                Currículo em PDF, Word ou imagem
+                Aceita PDF, Word ou foto do currículo
               </li>
               <li>
                 <IconeRelogio tamanho={14} />
-                Cerca de 3 minutos, sem criar conta
+                Poucos minutos, sem cadastro de senha
               </li>
               <li>
                 <IconeEmail tamanho={14} />
-                Retorno por e-mail, aprovado ou não
+                Resposta por e-mail em qualquer resultado
               </li>
             </ul>
           </section>
@@ -1232,11 +1232,11 @@ export function VagaPublicaDaEmpresa({
             <section className="recrut-pub__cartao recrut-pub__acao">
               <h3 className="recrut-pub__linha">
                 <IconeAdicionarPessoa tamanho={16} />
-                Não é bem o que procura?
+                Procura outra oportunidade?
               </h3>
               <p className="recrut-pub__texto recrut-pub__mudo recrut-pub__pequeno">
-                Deixe seu currículo no banco de talentos da {nome} e seja
-                lembrado nas próximas vagas.
+                Cadastre seu currículo no banco de talentos da {nome} para as
+                próximas oportunidades.
               </p>
               <a className="recrut-pub__link-marca" href={cadastro}>
                 Entrar no banco de talentos
@@ -1332,7 +1332,7 @@ export function CadastroNoBancoDeTalentos({
                 <IconeVisto tamanho={12} />
               </span>
               <span>
-                <strong>Seu currículo fica com a empresa</strong>
+                <strong>Só a empresa vê seu currículo</strong>
                 <span className="recrut-pub__mudo recrut-pub__pequeno">
                   Só o RH da {nome} tem acesso.
                 </span>
@@ -1343,7 +1343,7 @@ export function CadastroNoBancoDeTalentos({
                 <IconeVisto tamanho={12} />
               </span>
               <span>
-                <strong>Você é lembrado nas próximas vagas</strong>
+                <strong>Entra na lista das próximas vagas</strong>
                 <span className="recrut-pub__mudo recrut-pub__pequeno">
                   A empresa pode chamar você sem uma nova candidatura.
                 </span>
@@ -2092,7 +2092,7 @@ function FormularioDoCandidato({
         </button>
       </div>
       <p className="recrut-pub__ajuda" style={{ margin: 0 }}>
-        Seus dados ficam só com a empresa · Leva cerca de 3 minutos
+        Seus dados são usados só por esta empresa
       </p>
     </form>
   );
@@ -2105,23 +2105,21 @@ function FormularioDoCandidato({
           <h2 className="recrut-pub__cartao-titulo">Depois de enviar</h2>
           <ol className="recrut-pub__passos">
             <li>
-              <strong>Você recebe a confirmação por e-mail</strong>
-              <div className="recrut-pub__mudo">
-                Na hora, no e-mail que informou.
-              </div>
+              <strong>Chega um e-mail de confirmação</strong>
+              <div className="recrut-pub__mudo">Assim que você enviar.</div>
             </li>
             <li>
               <strong>O RH analisa seu currículo</strong>
             </li>
             <li>
-              <strong>Se avançar, a empresa entra em contato</strong>
+              <strong>Se seguir no processo, a empresa chama você</strong>
               <div className="recrut-pub__mudo">Por e-mail ou telefone.</div>
             </li>
             {tipo === "vaga" ? (
               <li>
                 <strong>Se não avançar, você também recebe um aviso</strong>
                 <div className="recrut-pub__mudo">
-                  Ninguém fica sem resposta.
+                  Você sempre sabe o resultado.
                 </div>
               </li>
             ) : null}

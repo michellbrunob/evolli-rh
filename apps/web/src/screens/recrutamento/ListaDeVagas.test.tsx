@@ -197,7 +197,7 @@ describe("T229 — lista de vagas", () => {
     expect(within(tabela).getByText("2 há mais de 5 dias")).toBeInTheDocument();
     expect(screen.getByText(/de 2 vagas · 1 rascunho/)).toBeInTheDocument();
     expect(
-      screen.getByText("Na etapa Inscritos das vagas abertas"),
+      screen.getByText("Inscritos aguardando triagem nas vagas abertas"),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/“Para triar” conta quem está/),

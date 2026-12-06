@@ -656,7 +656,12 @@ export function BancoDeTalentos({
         aberta={excluirLote}
         quantidade={marcados.length}
         onFechar={() => setExcluirLote(false)}
-        excluir={() => cliente.excluirTalentos(marcados.map((t) => t.id))}
+        excluir={(confirmacao) =>
+          cliente.excluirTalentos(
+            marcados.map((t) => t.id),
+            confirmacao,
+          )
+        }
         onFeito={(n) => {
           setExcluirLote(false);
           setSelecao(new Set());
@@ -681,15 +686,15 @@ function JanelaDeExcluirDoBanco({
   readonly aberta: boolean;
   readonly quantidade: number;
   readonly onFechar: () => void;
-  readonly excluir: () => Promise<{ excluidos: number }>;
+  readonly excluir: (confirmacao: string) => Promise<{ excluidos: number }>;
   readonly onFeito: (excluidos: number) => void;
 }) {
-  const [ciente, setCiente] = useState(false);
+  const [texto, setTexto] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
   useEffect(() => {
     if (!aberta) return;
-    setCiente(false);
+    setTexto("");
     setErro("");
   }, [aberta]);
 
@@ -697,7 +702,7 @@ function JanelaDeExcluirDoBanco({
     setOcupado(true);
     setErro("");
     try {
-      const r = await excluir();
+      const r = await excluir(texto.trim());
       onFeito(r.excluidos);
     } catch {
       setErro(
@@ -709,6 +714,7 @@ function JanelaDeExcluirDoBanco({
   }
 
   const quem = plural(quantidade, "pessoa", "pessoas");
+  const confere = texto.trim() === String(quantidade);
   return (
     <Dialog
       aberto={aberta}
@@ -731,21 +737,22 @@ function JanelaDeExcluirDoBanco({
           <Button
             variant="danger"
             onClick={() => void confirmar()}
-            disabled={ocupado || !ciente || quantidade === 0}
+            disabled={ocupado || !confere || quantidade === 0}
           >
             {`Excluir ${quem}`}
           </Button>
         </FormActions>
       }
     >
-      <label className="recrut__opcao">
+      <label className="recrut__campo">
+        <span>Para confirmar, escreva {quantidade}</span>
         <input
-          type="checkbox"
-          checked={ciente}
+          value={texto}
+          inputMode="numeric"
           disabled={ocupado}
-          onChange={(e) => setCiente(e.target.checked)}
+          onChange={(e) => setTexto(e.target.value)}
+          autoComplete="off"
         />
-        <span>Entendo que não dá para desfazer a exclusão pela tela.</span>
       </label>
       {erro ? (
         <p className="recrut__erro" role="alert">

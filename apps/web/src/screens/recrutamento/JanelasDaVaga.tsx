@@ -182,10 +182,28 @@ export function JanelaDeEncerrar({
   );
 }
 
+const NOMES_SEM_EMAIL = 5;
+
+/** R-122 — até cinco nomes de quem fica sem e-mail; o resto em "e mais N". */
+export function frasesSemEmail(nomes: readonly string[]): string {
+  if (nomes.length === 1) {
+    return `${nomes[0]} está sem e-mail válido e não recebe o aviso.`;
+  }
+  const vistos = nomes.slice(0, NOMES_SEM_EMAIL);
+  const resto = nomes.length - vistos.length;
+  const lista =
+    resto > 0
+      ? `${vistos.join(", ")} e mais ${resto}`
+      : `${vistos.slice(0, -1).join(", ")} e ${vistos[vistos.length - 1]}`;
+  return `${lista} estão sem e-mail válido e não recebem o aviso.`;
+}
+
 /** R-122 — por etapa, quem fica sem e-mail e quem não recebe. */
 function QuemRecebe({ resumo }: { readonly resumo: PreviaDoEncerramento }) {
   const etapas = (resumo.porEtapa ?? []).filter((e) => e.total > 0);
   const semEmail = resumo.semEmail ?? [];
+  const repetidos = resumo.emailRepetido ?? 0;
+  const contratados = resumo.contratados ?? 0;
   const aprovados = resumo.aprovados ?? 0;
   const reprovados = resumo.reprovados ?? 0;
   return (
@@ -207,15 +225,33 @@ function QuemRecebe({ resumo }: { readonly resumo: PreviaDoEncerramento }) {
       ) : null}
       {semEmail.length > 0 ? (
         <p className="recrut__alerta" style={{ margin: 0 }}>
-          {semEmail.length === 1
-            ? `${semEmail[0]} está sem e-mail válido e não recebe o aviso.`
-            : `${semEmail.slice(0, -1).join(", ")} e ${semEmail[semEmail.length - 1]} estão sem e-mail válido e não recebem o aviso.`}
+          {frasesSemEmail(semEmail)}
         </p>
       ) : null}
-      {aprovados + reprovados > 0 ? (
+      {contratados + repetidos + aprovados + reprovados > 0 ? (
         <div>
           <strong className="recrut__contador">Não recebem</strong>
           <ul className="recrut-vagas__quem">
+            {contratados > 0 ? (
+              <li>
+                <span>Contratados</span>
+                <span>
+                  {contratados === 1
+                    ? "1 já foi contratado"
+                    : `${contratados} já foram contratados`}
+                </span>
+              </li>
+            ) : null}
+            {repetidos > 0 ? (
+              <li>
+                <span>E-mail repetido</span>
+                <span>
+                  {repetidos === 1
+                    ? "1 divide o e-mail com outra pessoa · o aviso vai uma vez"
+                    : `${repetidos} dividem o e-mail com outra pessoa · o aviso vai uma vez`}
+                </span>
+              </li>
+            ) : null}
             {aprovados > 0 ? (
               <li>
                 <span>Aprovados</span>

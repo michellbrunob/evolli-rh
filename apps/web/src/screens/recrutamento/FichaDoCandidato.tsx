@@ -987,7 +987,7 @@ export function FichaDoCandidato({
 }
 
 /**
- * R-123 — "Buscar candidato nesta vaga": nome ou e-mail, sem acento. Quem
+ * R-123 — "Nome do candidato": nome ou e-mail, sem acento. Quem
  * está na mesma etapa vem primeiro; depois, "Outras etapas". Setas escolhem,
  * Enter abre, Esc fecha a lista.
  */
@@ -1044,7 +1044,7 @@ export function BuscaNaVaga({
   return (
     <div className="recrut-vagas__busca-na-vaga">
       <label className="recrut__busca">
-        <span className="recrut__so-leitor">Buscar candidato nesta vaga</span>
+        <span className="recrut__so-leitor">Nome do candidato</span>
         <IconeBuscar tamanho={16} />
         <input
           type="search"
@@ -1055,7 +1055,7 @@ export function BuscaNaVaga({
           {...(mostrar && todos[ativo]
             ? { "aria-activedescendant": `${id}-${todos[ativo]!.id}` }
             : {})}
-          placeholder="Buscar candidato nesta vaga"
+          placeholder="Nome do candidato"
           value={termo}
           onChange={(e) => {
             setTermo(e.target.value);
@@ -1093,7 +1093,7 @@ export function BuscaNaVaga({
         >
           {todos.length === 0 ? (
             <li role="presentation" className="recrut-vagas__resultados-grupo">
-              Ninguém com esse nome nesta vaga.
+              Nenhum candidato encontrado.
             </li>
           ) : null}
           {achados.mesma.length > 0 ? (

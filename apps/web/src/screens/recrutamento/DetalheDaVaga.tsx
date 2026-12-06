@@ -1376,8 +1376,10 @@ export function DetalheDaVaga({
     );
   } else {
     const marcados = filtrados.filter((c) => selecao.has(c.id));
-    const todos = filtrados.length > 0 && marcados.length === filtrados.length;
     const visiveis = filtrados.slice(0, naLista);
+    // "Marcar todos" vale só para quem está na tela (os 50 já mostrados).
+    const todos =
+      visiveis.length > 0 && visiveis.every((c) => selecao.has(c.id));
     conteudo = (
       <div
         className="recrut"
@@ -1466,11 +1468,11 @@ export function DetalheDaVaga({
                 <th scope="col" style={{ width: 40 }}>
                   <input
                     type="checkbox"
-                    aria-label="Marcar todos"
+                    aria-label="Marcar todos da lista"
                     checked={todos}
                     onChange={() =>
                       setSelecao(
-                        todos ? new Set() : new Set(filtrados.map((c) => c.id)),
+                        todos ? new Set() : new Set(visiveis.map((c) => c.id)),
                       )
                     }
                   />

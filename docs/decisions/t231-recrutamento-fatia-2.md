@@ -181,6 +181,10 @@ correção entrar nesta branch.
 
 - Prova de mutação: 34 mutações, 34 mortas (22 nas regras da API, 8 nas telas e 4 nos testes
   ponta a ponta), ao menos uma por regra de negócio desta fatia.
+- Revisão lado a lado (agente separado): textos próprios no lugar das frases da referência,
+  "Marcar todos" só dos que estão na lista, exclusão em lote confirmada pela quantidade digitada
+  (conferida no servidor) e prévia do encerramento com contratados, e-mail repetido e até cinco
+  nomes sem e-mail.
 - Bateria completa na branch: lint, typecheck e build (API e web), testes da API, testes da web
   e ponta a ponta (`--runInBand`).
 
@@ -192,3 +196,7 @@ correção entrar nesta branch.
 - Admissão digital pelo Portal.
 - Copiar a imagem do QR direto para a área de transferência (hoje: baixar PNG ou cartaz).
 - Filtros e busca na lista da importação (hoje: contagem por grupo e selo em cada arquivo).
+- Visualizador de currículo: o PDF usa o leitor do navegador (sem paginação e zoom próprios) e o
+  Word não mostra o texto extraído, só o link para baixar.
+- Aviso de acesso só de leitura nas ações em lote do banco e da vaga: segue o comportamento da
+  fatia 1 (as ações somem para quem não pode editar, sem aviso).

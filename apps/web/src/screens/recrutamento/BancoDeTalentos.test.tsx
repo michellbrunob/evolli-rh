@@ -153,14 +153,13 @@ describe("R-106 e R-114 — banco de talentos", () => {
       name: "Excluir 3 pessoas",
     });
     expect(excluir).toBeDisabled();
-    fireEvent.click(
-      screen.getByLabelText(
-        "Entendo que não dá para desfazer a exclusão pela tela.",
-      ),
-    );
+    const campo = screen.getByLabelText("Para confirmar, escreva 3");
+    fireEvent.change(campo, { target: { value: "2" } });
+    expect(excluir).toBeDisabled();
+    fireEvent.change(campo, { target: { value: " 3 " } });
     fireEvent.click(excluir);
     await waitFor(() =>
-      expect(excluirTalentos).toHaveBeenCalledWith(["t1", "t2", "t3"]),
+      expect(excluirTalentos).toHaveBeenCalledWith(["t1", "t2", "t3"], "3"),
     );
   });
 

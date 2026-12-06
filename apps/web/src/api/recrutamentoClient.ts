@@ -163,6 +163,8 @@ export interface PreviaDoEncerramento {
     total: number;
   }[];
   semEmail?: string[];
+  emailRepetido?: number;
+  contratados?: number;
   aprovados?: number;
   reprovados?: number;
 }
@@ -788,10 +790,10 @@ export const recrutamentoClient = {
       confirmacao,
     }),
   // R-106 e R-107 — lote do banco, edição e anotação no perfil.
-  excluirTalentos: (talentoIds: string[]) =>
+  excluirTalentos: (talentoIds: string[], confirmacao: string) =>
     pedir<{ excluidos: number }>("/talentos/exclusao", "POST", {
       talentoIds,
-      confirmado: true,
+      confirmacao,
     }),
   corrigirTalento: (id: string, dados: PessoaDoRh) =>
     pedir<{ id: string }>(`/talentos/${q(id)}/dados`, "POST", dados),

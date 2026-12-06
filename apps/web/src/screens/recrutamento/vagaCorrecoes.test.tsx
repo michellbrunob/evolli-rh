@@ -9,7 +9,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ClienteDoRecrutamento } from "../../api/recrutamentoClient";
 import { NovaVaga } from "./NovaVaga";
-import { JanelaDeEncerrar } from "./JanelasDaVaga";
+import { JanelaDeEncerrar, frasesSemEmail } from "./JanelasDaVaga";
 import { JanelaDeOutraVaga, resumoDaOutraVaga } from "./JanelaDeOutraVaga";
 import { niveisDaTrilha } from "./RecrutamentoModulo";
 
@@ -239,5 +239,19 @@ describe("T231 — trilha com o título da vaga (R-124)", () => {
       ),
     ).toEqual(["Vagas", "Analista de testes", "Candidato"]);
     expect(niveisDaTrilha(rota, vi.fn())?.[1]?.rotulo).toBe("Vaga");
+  });
+});
+
+describe("R-122 — quem fica sem o aviso do encerramento", () => {
+  it("lista até cinco nomes e resume o resto em e mais N", () => {
+    expect(frasesSemEmail(["Ana"])).toBe(
+      "Ana está sem e-mail válido e não recebe o aviso.",
+    );
+    expect(frasesSemEmail(["Ana", "Bia"])).toBe(
+      "Ana e Bia estão sem e-mail válido e não recebem o aviso.",
+    );
+    expect(frasesSemEmail(["A", "B", "C", "D", "E", "F", "G"])).toBe(
+      "A, B, C, D, E e mais 2 estão sem e-mail válido e não recebem o aviso.",
+    );
   });
 });

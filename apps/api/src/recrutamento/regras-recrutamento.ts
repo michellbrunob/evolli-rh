@@ -903,7 +903,8 @@ export function destinatariosDoEncerramento<T extends CandidaturaParaAviso>(
 /**
  * R-122 — a prévia do encerramento: por etapa em andamento, quantos recebem
  * de quantos estão lá; quem fica sem o aviso por não ter e-mail válido (só
- * o nome); e quem não recebe por regra (aprovados e reprovados).
+ * o nome); quantos dividem o e-mail com outra pessoa (recebe uma vez só); e
+ * quem não recebe por regra (contratados, aprovados e reprovados).
  */
 export function resumoDoEncerramento(
   candidaturas: readonly (CandidaturaParaAviso & {
@@ -934,10 +935,24 @@ export function resumoDoEncerramento(
         !enderecoValido(normalizarEndereco(c.email)),
     )
     .map((c) => [c.nome, c.sobrenome].filter(Boolean).join(" "));
+  const emEtapaAberta = candidaturas.filter(
+    (c) =>
+      ["inscritos", "triagem", "entrevista"].includes(c.etapa) &&
+      !c.colaboradorId,
+  );
+  const emailRepetido =
+    emEtapaAberta.filter((c) => enderecoValido(normalizarEndereco(c.email)))
+      .length - recebem.size;
   return {
     avisados: recebem.size,
     porEtapa,
     semEmail,
+    emailRepetido,
+    contratados: candidaturas.filter(
+      (c) =>
+        ["inscritos", "triagem", "entrevista"].includes(c.etapa) &&
+        c.colaboradorId,
+    ).length,
     aprovados: candidaturas.filter((c) => c.etapa === "aprovados").length,
     reprovados: candidaturas.filter((c) => c.etapa === "reprovados").length,
   };

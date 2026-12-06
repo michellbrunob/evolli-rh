@@ -128,7 +128,7 @@ export function JanelaDeOutraVaga({
     <Dialog
       aberto={aberta}
       titulo="Adicionar a outra vaga"
-      descricao={`${candidatos(n)} ${n === 1 ? "entra" : "entram"} em Inscritos na vaga escolhida e ${n === 1 ? "continua" : "continuam"} nesta.`}
+      descricao={`${candidatos(n)} também ${n === 1 ? "passa" : "passam"} a participar da vaga escolhida, na etapa Inscritos, sem sair desta.`}
       bloqueado={ocupado}
       onFechar={onFechar}
       rodape={
@@ -198,7 +198,7 @@ export function JanelaDeOutraVaga({
           </ul>
         </fieldset>
         <p className="recrut__contador" style={{ margin: 0 }}>
-          Quem já está na vaga escolhida não é duplicado.
+          Quem já participa da vaga escolhida fica como está.
         </p>
         {erro ? (
           <p className="recrut__erro" role="alert">

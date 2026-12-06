@@ -1407,7 +1407,7 @@ export function NovaVaga({
       titulo="Sair sem publicar a vaga?"
       descricao={
         valeGuardar(dados)
-          ? "O rascunho fica guardado neste navegador e você continua de onde parou. Descartar apaga o que não foi salvo."
+          ? "O que você preencheu fica salvo neste navegador para continuar depois. Descartar apaga o que ainda não foi salvo."
           : "Ainda não há o que guardar como rascunho. Descartar apaga o que foi preenchido."
       }
       onFechar={() => setPerguntaSaida(false)}

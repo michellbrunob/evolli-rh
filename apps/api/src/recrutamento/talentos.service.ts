@@ -431,7 +431,8 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
         },
       ]);
     }
-    if (c.confirmado !== true) {
+    // Confirma digitando quantas pessoas saem: evita apagar o lote errado.
+    if (String(c.confirmacao ?? "").trim() !== String(ids.length)) {
       throw new RecusaDoRecrutamentoException("confirmacao_necessaria");
     }
     return this.prisma.$transaction(async (tx) => {

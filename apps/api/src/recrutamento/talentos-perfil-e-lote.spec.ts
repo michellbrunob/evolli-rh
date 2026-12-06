@@ -76,8 +76,14 @@ describe("R-106 — excluir do banco em lote", () => {
     expect((semConfirmar as RecusaDoRecrutamentoException).codigo).toBe(
       "confirmacao_necessaria",
     );
+    const quantidadeErrada = await recusa(
+      s.excluirVarios({ talentoIds: [ID1, ID2], confirmacao: "1" }, ctx),
+    );
+    expect((quantidadeErrada as RecusaDoRecrutamentoException).codigo).toBe(
+      "confirmacao_necessaria",
+    );
     const vazio = await recusa(
-      s.excluirVarios({ talentoIds: [], confirmado: true }, ctx),
+      s.excluirVarios({ talentoIds: [], confirmacao: "0" }, ctx),
     );
     expect((vazio as RecusaDoRecrutamentoException).codigo).toBe(
       "dados_invalidos",
@@ -87,7 +93,10 @@ describe("R-106 — excluir do banco em lote", () => {
       (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
     );
     const grande = await recusa(
-      s.excluirVarios({ talentoIds: muitos, confirmado: true }, ctx),
+      s.excluirVarios(
+        { talentoIds: muitos, confirmacao: String(muitos.length) },
+        ctx,
+      ),
     );
     expect((grande as RecusaDoRecrutamentoException).campos[0]?.motivo).toBe(
       "muitos",
@@ -98,7 +107,7 @@ describe("R-106 — excluir do banco em lote", () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 2 });
     const { s, registrar } = montar({ talento: { updateMany } });
     await expect(
-      s.excluirVarios({ talentoIds: [ID1, ID2], confirmado: true }, ctx),
+      s.excluirVarios({ talentoIds: [ID1, ID2], confirmacao: "2" }, ctx),
     ).resolves.toEqual({ excluidos: 2 });
     expect(updateMany.mock.calls[0][0].where).toEqual({
       id: { in: [ID1, ID2] },
@@ -117,7 +126,7 @@ describe("R-106 — excluir do banco em lote", () => {
       talento: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
     });
     await expect(
-      s.excluirVarios({ talentoIds: [ID1, ID2], confirmado: true }, ctx),
+      s.excluirVarios({ talentoIds: [ID1, ID2], confirmacao: "2" }, ctx),
     ).rejects.toBeInstanceOf(NotFoundException);
     expect(registrar).not.toHaveBeenCalled();
   });

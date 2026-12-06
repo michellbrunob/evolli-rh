@@ -400,6 +400,8 @@ describe("resumoDoEncerramento (R-122)", () => {
       { etapa: "entrevista", recebem: 1, total: 1 },
     ]);
     expect(r.semEmail).toEqual(["Ana Teste"]);
+    expect(r.emailRepetido).toBe(1);
+    expect(r.contratados).toBe(1);
     expect(r.aprovados).toBe(1);
     expect(r.reprovados).toBe(1);
   });

@@ -183,7 +183,7 @@ export function ListaDeVagas({
   async function reabrir(v: ItemDaListaDeVagas) {
     try {
       await cliente.reabrir(v.id);
-      onAviso(`${v.titulo} reaberta. Ela volta a receber candidatos.`);
+      onAviso(`${v.titulo} reaberta e aceitando candidaturas de novo.`);
       carregar();
     } catch {
       onAviso("Não foi possível reabrir a vaga. Tente de novo.", "erro");
@@ -198,7 +198,7 @@ export function ListaDeVagas({
       onAviso("Link da vaga copiado.");
     } catch {
       onAviso(
-        "Não deu para copiar. Abra a página pública e copie da barra de endereço.",
+        "O link não foi copiado. Abra a página pública e copie o endereço do navegador.",
         "erro",
       );
     }
@@ -349,8 +349,8 @@ export function ListaDeVagas({
           </span>
           <span className="recrut-vagas__indicador-extra">
             {resumo.paraTriar === 0
-              ? "Ninguém esperando na etapa Inscritos"
-              : "Na etapa Inscritos das vagas abertas"}
+              ? "Nenhum inscrito aguardando triagem"
+              : "Inscritos aguardando triagem nas vagas abertas"}
           </span>
           {resumo.paraTriarAntigos > 0 ? (
             <p className="recrut__alerta" style={{ margin: 0 }}>
@@ -403,7 +403,7 @@ export function ListaDeVagas({
             <IconeBuscar tamanho={16} />
             <input
               type="search"
-              placeholder="Buscar vaga por título, área ou cidade"
+              placeholder="Título, área ou cidade da vaga"
               value={filtros.busca}
               onChange={(e) =>
                 setFiltros({ ...filtros, busca: e.target.value })
@@ -479,7 +479,7 @@ export function ListaDeVagas({
               ? {
                   description:
                     nFiltros === 0
-                      ? `Não encontramos vagas para “${filtros.busca.trim()}”. Busque pelo título, pela área ou pela cidade.`
+                      ? `Nenhuma vaga encontrada para “${filtros.busca.trim()}”. Tente o título, a área ou a cidade.`
                       : "Mude a busca ou limpe os filtros.",
                 }
               : {})}
@@ -822,7 +822,7 @@ function GavetaDeFiltrosDeVagas({
     <Sheet
       aberto={aberta}
       titulo="Filtrar vagas"
-      descricao="Combine os filtros para achar a vaga."
+      descricao="Escolha um ou mais filtros."
       onFechar={onFechar}
       rodape={
         <>
@@ -845,7 +845,7 @@ function GavetaDeFiltrosDeVagas({
       }
     >
       {daAba.length === 0 ? (
-        <p className="recrut__mudo">Nenhuma vaga nesta aba para filtrar.</p>
+        <p className="recrut__mudo">Esta aba ainda não tem vagas.</p>
       ) : (
         <div className="recrut-vagas__gaveta">
           {GRUPOS.map(({ grupo, rotulo, opcoes }) => (
