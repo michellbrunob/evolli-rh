@@ -174,13 +174,11 @@ describe("T231 — página de carreiras", () => {
       paginaDeCarreiras: vi
         .fn()
         .mockResolvedValue({ ...EDITOR, pagina: null, sugestao: "usada" }),
-      enderecoDisponivel: vi
-        .fn()
-        .mockResolvedValue({
-          slug: "usada",
-          disponivel: false,
-          motivo: "em_uso",
-        }),
+      enderecoDisponivel: vi.fn().mockResolvedValue({
+        slug: "usada",
+        disponivel: false,
+        motivo: "em_uso",
+      }),
     } as unknown as ClienteDoRecrutamento;
     render(<PaginaDeCarreiras cliente={cliente} onNavegar={vi.fn()} />);
     expect(
