@@ -83,6 +83,16 @@ públicas — e corrige até zerar as diferenças.
   classe entre telas (tabela da lista de vagas, busca da página de carreiras, ícones do QR), a aba
   Sobre que vazava para a direita, ações do currículo com o raio do botão e o título da aba que
   ficava preso depois de uma página pública.
+- Segunda passada visual: respiro interno no cabeçalho do perfil do talento e seções da ficha
+  alinhadas ao topo (sem faixa vazia esticada).
+- Guarda de tokens (T210): as cores prontas da marca da página de carreiras saíram do TSX para
+  `coresDaMarca.ts`, como os demais dados de cor.
+- Prova por mutação nas regras alteradas: 99 mutações, 99 mortas.
+- Bateria completa: lint, typecheck, build, testes da API, testes do web e e2e. No e2e, a suíte de
+  horários falhou uma vez por tempo limite de transação do banco (P2028) com a máquina carregada e
+  passou inteira ao rodar de novo, isolada; não tem ligação com o Recrutamento.
+  No web, um caso do Portal (edição dos dados, fora desta tarefa) falhou uma vez na suíte inteira
+  e passou nas três vezes em que rodou isolado.
 
 ## Pendentes
 
