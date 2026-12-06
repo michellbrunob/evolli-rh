@@ -59,6 +59,7 @@ import {
   type RotaDeRecrutamento,
 } from "./rotasDeRecrutamento";
 import "./RecrutamentoCarreiras.css";
+import { CORES_DA_MARCA, EXEMPLO_DE_COR } from "./coresDaMarca";
 
 /** Os limites do editor (iguais aos do servidor; T232: os da referência). */
 export const LIMITES_DO_EDITOR = {
@@ -81,19 +82,6 @@ const ROTULO_DA_EDICAO = "Página de carreiras";
 /** O convite padrão (o texto de exemplo quando o RH deixa em branco). */
 export const CONVITE_PADRAO =
   "Não encontrou a vaga certa? Deixe seu currículo e a empresa chama você quando abrir uma oportunidade com o seu perfil.";
-
-/** As cores prontas da marca (a primeira, vazia, é a cor do tema). */
-export const CORES_DA_MARCA: readonly string[] = [
-  "",
-  "#1D4ED8",
-  "#0F766E",
-  "#15803D",
-  "#B45309",
-  "#B91C1C",
-  "#7C3AED",
-  "#BE185D",
-  "#374151",
-];
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -296,7 +284,7 @@ export function errosDaEdicao(f: EdicaoDaPagina): Record<string, string> {
   const endereco = motivoLocalDoEndereco(f.slug);
   if (endereco) e.slug = textoDoEndereco(endereco);
   if (f.corMarca && !HEX.test(f.corMarca))
-    e.corMarca = "Use um código como #1D4ED8.";
+    e.corMarca = `Use um código como ${EXEMPLO_DE_COR}.`;
   if (tamanho(f.apresentacao) > L.apresentacao)
     e.apresentacao = `Até ${formatarInteiro(L.apresentacao)} caracteres.`;
   const linhas = f.informacoes.split("\n").filter((l) => l.trim());
