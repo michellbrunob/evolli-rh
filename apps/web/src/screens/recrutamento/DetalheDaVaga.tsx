@@ -8,7 +8,11 @@
  * na hora com "Desfazer".
  *
  * T231 — a aba Indicadores (R-18), a planilha de candidatos (D-28), o QR
- * Code e o cartaz (D-40) e o envio de pesquisa em lote (R-17).
+ * Code e o cartaz (D-40) e o envio de pesquisa em lote (R-17). R-103: a
+ * ordem dos candidatos na URL (recentes, antigos, nome). R-104: "Adicionar
+ * a outra vaga" em lote. R-115: a lista em páginas de 50 com "Mostrar mais"
+ * e a etapa filtrada na URL ("Só Triagem"). R-126: o subtítulo com o modelo
+ * e a meta aberta pela URL (`meta=1`).
  */
 import {
   useCallback,
@@ -69,6 +73,7 @@ import {
   NIVEIS,
   NOME_DA_ETAPA,
   nomeCompleto,
+  ordenarCandidatos,
   REGIMES,
   semAcento,
 } from "./regrasDoRecrutamento";
@@ -77,9 +82,13 @@ import {
   linkCompleto,
   RECRUTAMENTO_TITULO_ID,
   type AbaDaVaga,
+  type EtapaDoFiltro,
+  type OrdemDoFunil,
   type RotaDeRecrutamento,
   type VistaDoFunil,
 } from "./rotasDeRecrutamento";
+import { JanelaDeOutraVaga, resumoDaOutraVaga } from "./JanelaDeOutraVaga";
+import "./RecrutamentoVagas.css";
 import {
   JanelaDaMeta,
   JanelaDeDuplicar,
@@ -100,6 +109,13 @@ import { JanelaDeEnviarPesquisa, resumoDoEnvio } from "./PesquisaAoCandidato";
 import { JanelaDoQrCode } from "./QrCodeDaVaga";
 
 const POR_COLUNA = 40;
+/** R-115 — a lista mostra 50 por vez ("Mostrar mais"). */
+const POR_PAGINA_DA_LISTA = 50;
+const ORDENS_DO_FUNIL: readonly { valor: OrdemDoFunil; rotulo: string }[] = [
+  { valor: "recentes", rotulo: "Mais recentes" },
+  { valor: "antigos", rotulo: "Mais antigos" },
+  { valor: "nome", rotulo: "Nome (A–Z)" },
+];
 const EM_ANDAMENTO: readonly Etapa[] = ["inscritos", "triagem", "entrevista"];
 
 const SELO_DA_SITUACAO = {
@@ -150,15 +166,27 @@ export function DetalheDaVaga({
   vagaId,
   aba,
   vista,
+  ordem = "recentes",
+  etapa: etapaFiltrada = null,
+  abrirMeta = false,
   empresaNome = "",
+  onTitulo,
   onNavegar,
 }: {
   readonly cliente: ClienteDoRecrutamento;
   readonly vagaId: string;
   readonly aba: AbaDaVaga;
   readonly vista: VistaDoFunil;
+  /** R-103 — a ordem dos candidatos (da URL). */
+  readonly ordem?: OrdemDoFunil;
+  /** R-115 — a etapa filtrada (da URL). */
+  readonly etapa?: EtapaDoFiltro | null;
+  /** R-126 — `meta=1`: abre a meta para fechar. */
+  readonly abrirMeta?: boolean;
   /** T231 — no PDF dos indicadores e no cartaz. */
   readonly empresaNome?: string;
+  /** R-124 — o título da vaga, para a trilha. */
+  readonly onTitulo?: (vagaId: string, titulo: string) => void;
   readonly onNavegar: (
     rota: RotaDeRecrutamento,
     opcoes?: { substituir?: boolean },
@@ -184,6 +212,8 @@ export function DetalheDaVaga({
   const [meta, setMeta] = useState(false);
   const [qr, setQr] = useState(false);
   const [pesquisa, setPesquisa] = useState<AlvoDoFunil[] | null>(null);
+  const [outraVaga, setOutraVaga] = useState<string[] | null>(null);
+  const [naLista, setNaLista] = useState(POR_PAGINA_DA_LISTA);
 
   const carregarVaga = useCallback(() => {
     cliente
@@ -209,9 +239,26 @@ export function DetalheDaVaga({
   }, [carregarVaga, carregarFunil]);
 
   const filtrados = useMemo(
-    () => filtrarCandidatos(lista ?? [], filtros),
-    [lista, filtros],
+    () =>
+      ordenarCandidatos(
+        filtrarCandidatos(lista ?? [], filtros).filter(
+          (c) => !etapaFiltrada || c.etapa === etapaFiltrada,
+        ),
+        ordem,
+      ),
+    [lista, filtros, etapaFiltrada, ordem],
   );
+  useEffect(() => {
+    if (d) onTitulo?.(d.vaga.id, d.vaga.titulo);
+  }, [d, onTitulo]);
+  // R-126 — `meta=1` abre a meta (na aba Sobre) quando a vaga chega.
+  useEffect(() => {
+    if (abrirMeta && d) setMeta(true);
+  }, [abrirMeta, d]);
+  // R-115 — novo filtro ou nova ordem: a lista volta às primeiras 50.
+  useEffect(() => {
+    setNaLista(POR_PAGINA_DA_LISTA);
+  }, [filtros, etapaFiltrada, ordem]);
   const porEtapa = useMemo(() => {
     const m = Object.fromEntries(
       ETAPAS.map((e) => [e, [] as CandidaturaDoFunil[]]),
@@ -503,11 +550,15 @@ export function DetalheDaVaga({
       : v.situacao === "encerrada" && v.encerradaEm
         ? `encerrada há ${dias(diasDesde(v.encerradaEm))}`
         : `editada em ${dataCurta(v.atualizadoEm)}`;
+  // R-126 — Área · Nível · Cidade, UF · Modelo · Contrato · aberta há X.
   const subtitulo = [
     AREAS[v.area ?? ""],
     NIVEIS[v.nivel ?? ""],
-    local(v),
-    REGIMES[v.regime],
+    [v.cidade, v.uf].filter(Boolean).join(", "),
+    v.modeloTrabalho === "outro" && v.modeloTrabalhoOutro
+      ? v.modeloTrabalhoOutro
+      : MODELOS[v.modeloTrabalho],
+    v.regime === "outro" && v.regimeOutro ? v.regimeOutro : REGIMES[v.regime],
     quando,
   ]
     .filter(Boolean)
@@ -518,11 +569,29 @@ export function DetalheDaVaga({
     situacao: v.situacao,
     candidatos: { total: d.candidatos.total },
   };
-  const irPara = (a: AbaDaVaga, vi: VistaDoFunil = vista) =>
+  /** A mesma vaga com outra aba, vista, ordem ou etapa (troca no histórico). */
+  const naVaga = (m: {
+    aba?: AbaDaVaga;
+    vista?: VistaDoFunil;
+    ordem?: OrdemDoFunil;
+    etapa?: EtapaDoFiltro | null;
+  }) => {
+    const o = m.ordem ?? ordem;
+    const e = m.etapa === undefined ? etapaFiltrada : m.etapa;
     onNavegar(
-      { tela: "vaga", vagaId: v.id, aba: a, vista: vi },
+      {
+        tela: "vaga",
+        vagaId: v.id,
+        aba: m.aba ?? aba,
+        vista: m.vista ?? vista,
+        ...(o !== "recentes" ? { ordem: o } : {}),
+        ...(e ? { etapa: e } : {}),
+      },
       { substituir: true },
     );
+  };
+  const irPara = (a: AbaDaVaga, vi: VistaDoFunil = vista) =>
+    naVaga({ aba: a, vista: vi });
   const abrirFicha = (c: CandidaturaDoFunil) =>
     onNavegar({ tela: "candidato", vagaId: v.id, candidaturaId: c.id });
 
@@ -678,6 +747,30 @@ export function DetalheDaVaga({
           );
         }}
       />
+      <JanelaDeOutraVaga
+        cliente={cliente}
+        vagaAtualId={v.id}
+        talentoIds={outraVaga}
+        onFechar={() => setOutraVaga(null)}
+        onFeito={(r) => {
+          setOutraVaga(null);
+          setSelecao(new Set());
+          const { titulo, texto } = resumoDaOutraVaga(r);
+          avisar(titulo, {
+            ...(texto ? { texto } : {}),
+            acao: {
+              rotulo: "Ver a vaga",
+              onClick: () =>
+                onNavegar({
+                  tela: "vaga",
+                  vagaId: r.vagaId,
+                  aba: "candidatos",
+                  vista: "quadro",
+                }),
+            },
+          });
+        }}
+      />
       <JanelaDeEncerrar
         cliente={cliente}
         vaga={encerrar ? vagaDaJanela : null}
@@ -721,9 +814,13 @@ export function DetalheDaVaga({
         vagaId={v.id}
         atual={v.metaDias}
         aberta={meta}
-        onFechar={() => setMeta(false)}
+        onFechar={() => {
+          setMeta(false);
+          if (abrirMeta) naVaga({});
+        }}
         onFeito={(m) => {
           setMeta(false);
+          if (abrirMeta) naVaga({});
           avisar(m === null ? "Meta retirada" : `Meta de ${dias(m)} salva`);
           carregarVaga();
         }}
@@ -828,6 +925,15 @@ export function DetalheDaVaga({
             vagaId={v.id}
             titulo={v.titulo}
             empresaNome={empresaNome}
+            onTriar={() =>
+              onNavegar({
+                tela: "vaga",
+                vagaId: v.id,
+                aba: "candidatos",
+                vista: "lista",
+                etapa: "inscritos",
+              })
+            }
             onAbrirCandidato={(id) =>
               onNavegar({ tela: "candidato", vagaId: v.id, candidaturaId: id })
             }
@@ -1040,11 +1146,46 @@ export function DetalheDaVaga({
           onMudar={(cidade) => setFiltros({ ...filtros, cidade })}
         />
       ) : null}
-      {comFiltro ? (
-        <Button variant="subtle" onClick={() => setFiltros(SEM_FILTRO)}>
+      <ListaDeEscolha
+        className="recrut__filtro"
+        aria-label="Etapa"
+        opcoes={[
+          { valor: "", rotulo: "Etapa: Todas" },
+          ...ETAPAS.map((e) => ({ valor: e, rotulo: NOME_DA_ETAPA[e] })),
+        ]}
+        valor={etapaFiltrada ?? ""}
+        onMudar={(e) => naVaga({ etapa: (e || null) as EtapaDoFiltro | null })}
+      />
+      {etapaFiltrada ? (
+        <Button
+          variant="secondary"
+          aria-label={`Remover filtro Só ${NOME_DA_ETAPA[etapaFiltrada]}`}
+          onClick={() => naVaga({ etapa: null })}
+        >
+          Só {NOME_DA_ETAPA[etapaFiltrada]} <span aria-hidden="true">×</span>
+        </Button>
+      ) : null}
+      {comFiltro || etapaFiltrada ? (
+        <Button
+          variant="subtle"
+          onClick={() => {
+            setFiltros(SEM_FILTRO);
+            if (etapaFiltrada) naVaga({ etapa: null });
+          }}
+        >
           Limpar filtros
         </Button>
       ) : null}
+      <ListaDeEscolha
+        className="recrut__filtro"
+        aria-label="Ordenar"
+        opcoes={ORDENS_DO_FUNIL.map((o) => ({
+          valor: o.valor,
+          rotulo: `Ordenar: ${o.rotulo}`,
+        }))}
+        valor={ordem}
+        onMudar={(o) => naVaga({ ordem: o as OrdemDoFunil })}
+      />
       <div
         className="recrut__escolhas"
         role="group"
@@ -1129,111 +1270,114 @@ export function DetalheDaVaga({
           lista.
         </p>
         <div className="recrut__quadro">
-          {ETAPAS.map((etapa) => {
-            const cards = porEtapa[etapa];
-            const limite = mostrar[etapa] ?? POR_COLUNA;
-            const alvo =
-              (pego?.alvo === etapa && pego !== null) || colunaAlvo === etapa;
-            return (
-              <section
-                key={etapa}
-                className="recrut__coluna"
-                aria-label={`${NOME_DA_ETAPA[etapa]}, ${candidatos(cards.length)}`}
-                data-alvo={alvo ? "true" : undefined}
-                onDragOver={(e) => {
-                  if (!arrastando) return;
-                  e.preventDefault();
-                  setColunaAlvo(etapa);
-                }}
-                onDragLeave={() =>
-                  setColunaAlvo((c) => (c === etapa ? null : c))
-                }
-                onDrop={(e) => {
-                  e.preventDefault();
-                  const c = (lista ?? []).find((x) => x.id === arrastando);
-                  setArrastando(null);
-                  setColunaAlvo(null);
-                  if (c) soltar(c, etapa);
-                }}
-              >
-                <h3>
-                  <span>{NOME_DA_ETAPA[etapa]}</span>
-                  <span className="recrut__mudo">{cards.length}</span>
-                </h3>
-                {cards.slice(0, limite).map((c) => (
-                  <article
-                    key={c.id}
-                    className="recrut__card"
-                    draggable={!c.colaboradorId}
-                    data-pego={pego?.id === c.id ? "true" : undefined}
-                    onDragStart={(e) => {
-                      e.dataTransfer.effectAllowed = "move";
-                      e.dataTransfer.setData("text/plain", c.id);
-                      setArrastando(c.id);
-                    }}
-                    onDragEnd={() => {
-                      setArrastando(null);
-                      setColunaAlvo(null);
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        gap: "var(--space-xs)",
-                        alignItems: "flex-start",
+          {ETAPAS.filter((e) => !etapaFiltrada || e === etapaFiltrada).map(
+            (etapa) => {
+              const cards = porEtapa[etapa];
+              const limite = mostrar[etapa] ?? POR_COLUNA;
+              const alvo =
+                (pego?.alvo === etapa && pego !== null) || colunaAlvo === etapa;
+              return (
+                <section
+                  key={etapa}
+                  className="recrut__coluna"
+                  aria-label={`${NOME_DA_ETAPA[etapa]}, ${candidatos(cards.length)}`}
+                  data-alvo={alvo ? "true" : undefined}
+                  onDragOver={(e) => {
+                    if (!arrastando) return;
+                    e.preventDefault();
+                    setColunaAlvo(etapa);
+                  }}
+                  onDragLeave={() =>
+                    setColunaAlvo((c) => (c === etapa ? null : c))
+                  }
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const c = (lista ?? []).find((x) => x.id === arrastando);
+                    setArrastando(null);
+                    setColunaAlvo(null);
+                    if (c) soltar(c, etapa);
+                  }}
+                >
+                  <h3>
+                    <span>{NOME_DA_ETAPA[etapa]}</span>
+                    <span className="recrut__mudo">{cards.length}</span>
+                  </h3>
+                  {cards.slice(0, limite).map((c) => (
+                    <article
+                      key={c.id}
+                      className="recrut__card"
+                      draggable={!c.colaboradorId}
+                      data-pego={pego?.id === c.id ? "true" : undefined}
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.setData("text/plain", c.id);
+                        setArrastando(c.id);
+                      }}
+                      onDragEnd={() => {
+                        setArrastando(null);
+                        setColunaAlvo(null);
                       }}
                     >
-                      <button
-                        type="button"
-                        className="recrut__link recrut__card-nome"
-                        style={{ flex: 1 }}
-                        onClick={() => abrirFicha(c)}
+                      <div
+                        style={{
+                          display: "flex",
+                          gap: "var(--space-xs)",
+                          alignItems: "flex-start",
+                        }}
                       >
-                        {nomeCompleto(c)}
-                      </button>
-                      {!c.colaboradorId ? (
-                        <IconButton
-                          label={`Mover ${nomeCompleto(c)}, em ${NOME_DA_ETAPA[c.etapa]}`}
-                          icon={<IconeArrastar tamanho={16} />}
-                          variant="subtle"
-                          aria-describedby="funil-instrucoes"
-                          aria-pressed={pego?.id === c.id}
-                          onKeyDown={(e) => teclaNoCartao(e, c)}
-                          onBlur={() => {
-                            if (pego?.id === c.id) {
-                              setPego(null);
-                              setAnuncio("Movimento cancelado.");
-                            }
-                          }}
-                        />
-                      ) : null}
-                    </div>
-                    {meta_(c)}
-                  </article>
-                ))}
-                {cards.length > limite ? (
-                  <Button
-                    variant="subtle"
-                    onClick={() =>
-                      setMostrar((m) => ({
-                        ...m,
-                        [etapa]: limite + POR_COLUNA,
-                      }))
-                    }
-                  >
-                    Mostrar mais {Math.min(POR_COLUNA, cards.length - limite)}{" "}
-                    de {cards.length - limite}
-                  </Button>
-                ) : null}
-              </section>
-            );
-          })}
+                        <button
+                          type="button"
+                          className="recrut__link recrut__card-nome"
+                          style={{ flex: 1 }}
+                          onClick={() => abrirFicha(c)}
+                        >
+                          {nomeCompleto(c)}
+                        </button>
+                        {!c.colaboradorId ? (
+                          <IconButton
+                            label={`Mover ${nomeCompleto(c)}, em ${NOME_DA_ETAPA[c.etapa]}`}
+                            icon={<IconeArrastar tamanho={16} />}
+                            variant="subtle"
+                            aria-describedby="funil-instrucoes"
+                            aria-pressed={pego?.id === c.id}
+                            onKeyDown={(e) => teclaNoCartao(e, c)}
+                            onBlur={() => {
+                              if (pego?.id === c.id) {
+                                setPego(null);
+                                setAnuncio("Movimento cancelado.");
+                              }
+                            }}
+                          />
+                        ) : null}
+                      </div>
+                      {meta_(c)}
+                    </article>
+                  ))}
+                  {cards.length > limite ? (
+                    <Button
+                      variant="subtle"
+                      onClick={() =>
+                        setMostrar((m) => ({
+                          ...m,
+                          [etapa]: limite + POR_COLUNA,
+                        }))
+                      }
+                    >
+                      Mostrar mais {Math.min(POR_COLUNA, cards.length - limite)}{" "}
+                      de {cards.length - limite}
+                    </Button>
+                  ) : null}
+                </section>
+              );
+            },
+          )}
         </div>
       </>
     );
   } else {
     const marcados = filtrados.filter((c) => selecao.has(c.id));
     const todos = filtrados.length > 0 && marcados.length === filtrados.length;
+    const visiveis = filtrados.slice(0, naLista);
     conteudo = (
       <div
         className="recrut"
@@ -1304,6 +1448,12 @@ export function DetalheDaVaga({
                 Enviar pesquisa
               </Button>
             ) : null}
+            <Button
+              variant="secondary"
+              onClick={() => setOutraVaga(marcados.map((c) => c.talentoId))}
+            >
+              Adicionar a outra vaga
+            </Button>
             <Button variant="subtle" onClick={() => setSelecao(new Set())}>
               Limpar seleção
             </Button>
@@ -1332,7 +1482,7 @@ export function DetalheDaVaga({
               </tr>
             </thead>
             <tbody>
-              {filtrados.map((c) => (
+              {visiveis.map((c) => (
                 <tr key={c.id}>
                   <td>
                     <input
@@ -1341,7 +1491,7 @@ export function DetalheDaVaga({
                       checked={selecao.has(c.id)}
                       onClick={(e) => {
                         e.preventDefault();
-                        marcar(c, e.shiftKey, filtrados);
+                        marcar(c, e.shiftKey, visiveis);
                       }}
                       onChange={() => undefined}
                     />
@@ -1389,6 +1539,24 @@ export function DetalheDaVaga({
             </p>
           ) : null}
         </div>
+        {filtrados.length > visiveis.length ? (
+          <div className="recrut__acoes" style={{ justifyContent: "center" }}>
+            <Button
+              variant="secondary"
+              onClick={() => setNaLista((n) => n + POR_PAGINA_DA_LISTA)}
+            >
+              Mostrar mais{" "}
+              {Math.min(
+                POR_PAGINA_DA_LISTA,
+                filtrados.length - visiveis.length,
+              )}{" "}
+              de {filtrados.length - visiveis.length}
+            </Button>
+          </div>
+        ) : null}
+        <p className="recrut__contador" style={{ margin: 0 }}>
+          Mostrando {visiveis.length} de {candidatos(filtrados.length)}
+        </p>
       </div>
     );
   }

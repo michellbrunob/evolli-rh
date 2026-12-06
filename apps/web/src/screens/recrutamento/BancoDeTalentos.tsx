@@ -7,8 +7,20 @@
  *
  * T231 — R-26 e D-28, D-39: importar currículos, cadastrar pessoa, a
  * planilha do banco (sem CPF) e o segmento "Adicionados pelo RH".
+ *
+ * T231 — R-106: seleção de linhas com ações em lote (levar a uma vaga,
+ * excluir do banco, limpar com Esc). R-107: no perfil, editar dados, copiar
+ * o link do perfil e escrever anotação. R-110: o currículo visto na tela.
+ * R-114: filtro por cidade, cartão "Cadastro aberto", estado vazio com ações
+ * e "Mostrando a–b de N".
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { EmptyState, StatusBadge } from "../../components";
 import {
   Button,
@@ -27,19 +39,29 @@ import {
   IconeBaixarArquivo,
   IconeBuscar,
   IconeCopiar,
+  IconeEditar,
   IconeEnviarArquivo,
+  IconeLink,
   IconeMaisAcoes,
   IconePlanilha,
-  IconeVer,
+  IconeRemover,
   IconeVoltar,
 } from "../../ui/icones";
 import { diaCivilDeHoje } from "../../format/data";
+import { plural } from "../../format/plural";
 import { baixarArquivo, nomeDoArquivo } from "../dashboard/exportacao";
 import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
 import { planilhaDoBanco } from "./arquivosDoRecrutamento";
-import { JanelaDeCadastrarPessoa } from "./ImportarCurriculos";
+import {
+  CamposDaPessoa,
+  JanelaDeCadastrarPessoa,
+  pessoaDoRh,
+  textoDoMotivo,
+  type DadosDigitados,
+} from "./ImportarCurriculos";
 import { FormActions } from "../../components";
 import {
+  ErroDoRecrutamento,
   type ClienteDoRecrutamento,
   type FiltrosDoBanco,
   type PaginaDoBanco,
@@ -52,11 +74,11 @@ import {
   dataCurta,
   dataEHora,
   EXPERIENCIAS,
+  LIMITES,
   NOME_DA_ETAPA,
   nomeCompleto,
   ORIGEM_DO_TALENTO,
   SITUACAO_DO_TALENTO,
-  talentos,
   tamanhoLegivel,
   telefoneLegivel,
   UFS,
@@ -64,11 +86,15 @@ import {
 } from "./regrasDoRecrutamento";
 import {
   enderecoDoCadastro,
+  fragmentoDaRotaDeRecrutamento,
   linkCompleto,
   RECRUTAMENTO_TITULO_ID,
   type RotaDeRecrutamento,
 } from "./rotasDeRecrutamento";
 import { JanelaDeExcluirPessoa } from "./FichaDoCandidato";
+import { PaginacaoMostrando } from "./PaginacaoMostrando";
+import { VisualizadorDeCurriculo } from "./VisualizadorDeCurriculo";
+import "./RecrutamentoBanco.css";
 
 const SEGMENTOS: readonly { valor: string; rotulo: string }[] = [
   { valor: "todos", rotulo: "Todos" },
@@ -92,6 +118,36 @@ const opcoesDe = (mapa: Readonly<Record<string, string>>, todas: string) => [
   ...Object.entries(mapa).map(([valor, rotulo]) => ({ valor, rotulo })),
 ];
 
+/** "1 pessoa selecionada", "3 pessoas selecionadas". */
+export function textoDaSelecao(n: number): string {
+  return plural(n, "pessoa selecionada", "pessoas selecionadas");
+}
+
+/** O aviso depois de levar pessoas a uma vaga (uma ou várias). */
+export function avisoDeLevarAVaga(
+  r: { adicionados: number; jaEstavam: number },
+  nome: string | null,
+): { titulo: string; texto?: string } {
+  if (nome) {
+    return {
+      titulo:
+        r.adicionados > 0
+          ? `${nome} entrou em Inscritos na vaga`
+          : `${nome} já estava nesta vaga`,
+    };
+  }
+  const titulo =
+    r.adicionados > 0
+      ? `${plural(r.adicionados, "pessoa entrou", "pessoas entraram")} em Inscritos na vaga`
+      : "Ninguém novo entrou na vaga";
+  return r.jaEstavam > 0
+    ? {
+        titulo,
+        texto: `${plural(r.jaEstavam, "já estava", "já estavam")} na vaga e não ${r.jaEstavam === 1 ? "foi duplicada" : "foram duplicadas"}.`,
+      }
+    : { titulo };
+}
+
 export function BancoDeTalentos({
   cliente,
   onNavegar,
@@ -102,19 +158,28 @@ export function BancoDeTalentos({
   const avisar = useAvisar();
   const [f, setF] = useState<FiltrosDoBanco>({ segmento: "todos", pagina: 1 });
   const [busca, setBusca] = useState("");
+  const [cidade, setCidade] = useState("");
   const [p, setP] = useState<PaginaDoBanco | null>(null);
   const [falhou, setFalhou] = useState(false);
   const pedido = useRef(0);
   const [cadastrar, setCadastrar] = useState(false);
+  const [selecao, setSelecao] = useState<ReadonlySet<string>>(new Set());
+  const [levarLote, setLevarLote] = useState(false);
+  const [excluirLote, setExcluirLote] = useState(false);
 
-  // A busca espera a pessoa parar de digitar (300 ms).
+  // A busca e a cidade esperam a pessoa parar de digitar (300 ms).
   useEffect(() => {
     const t = window.setTimeout(
-      () => setF((x) => (x.busca === busca ? x : { ...x, busca, pagina: 1 })),
+      () =>
+        setF((x) =>
+          (x.busca ?? "") === busca && (x.cidade ?? "") === cidade
+            ? x
+            : { ...x, busca, cidade, pagina: 1 },
+        ),
       300,
     );
     return () => window.clearTimeout(t);
-  }, [busca]);
+  }, [busca, cidade]);
 
   const carregar = useCallback(() => {
     const n = ++pedido.current;
@@ -125,6 +190,20 @@ export function BancoDeTalentos({
       .catch(() => n === pedido.current && setFalhou(true));
   }, [cliente, f]);
   useEffect(carregar, [carregar]);
+  // Trocar filtro ou página limpa a seleção (ela vale para o que se vê).
+  useEffect(() => setSelecao(new Set()), [f]);
+
+  // R-106: Esc limpa a seleção (com nenhuma janela aberta).
+  const janelaAberta = cadastrar || levarLote || excluirLote;
+  useEffect(() => {
+    if (selecao.size === 0 || janelaAberta) return;
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      setSelecao(new Set());
+    };
+    document.addEventListener("keydown", tecla);
+    return () => document.removeEventListener("keydown", tecla);
+  }, [selecao, janelaAberta]);
 
   async function copiarCadastro() {
     try {
@@ -134,7 +213,7 @@ export function BancoDeTalentos({
       );
       avisar("Link do cadastro copiado", {
         texto:
-          "Quem abrir entra no banco de talentos da empresa, sem vaga específica.",
+          "Quem se cadastrar por ele entra no banco com a origem Cadastro aberto.",
       });
     } catch {
       avisar("Não foi possível copiar o link. Tente de novo.", { tom: "erro" });
@@ -169,6 +248,19 @@ export function BancoDeTalentos({
     f.uf ||
     f.cidade
   );
+
+  const marcar = (id: string) =>
+    setSelecao((s) => {
+      const n = new Set(s);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const daPagina = p?.itens ?? [];
+  const marcados = daPagina.filter((t) => selecao.has(t.id));
+  const todos = daPagina.length > 0 && marcados.length === daPagina.length;
+  const nomeDoUnico =
+    marcados.length === 1 && marcados[0] ? nomeCompleto(marcados[0]) : null;
 
   return (
     <div className="recrut">
@@ -247,19 +339,32 @@ export function BancoDeTalentos({
             <span className="recrut__indicador-rotulo">
               {p.resumo.total === 1 ? "pessoa no banco" : "pessoas no banco"}
             </span>
+            {p.resumo.ultimos30 !== undefined ? (
+              <span className="recrut__mudo recrut__detalhe">
+                {p.resumo.ultimos30 === 1
+                  ? "1 entrou nos últimos 30 dias"
+                  : `${p.resumo.ultimos30} entraram nos últimos 30 dias`}
+              </span>
+            ) : null}
           </div>
           <div className="recrut__indicador">
             <span className="recrut__indicador-valor">
               {p.resumo.emProcesso}
             </span>
-            <span className="recrut__indicador-rotulo">em processo</span>
+            <span className="recrut__indicador-rotulo">em processo agora</span>
+            <span className="recrut__mudo recrut__detalhe">
+              Participando de alguma vaga aberta
+            </span>
           </div>
           <div className="recrut__indicador">
-            <span className="recrut__indicador-valor">{p.resumo.novos}</span>
+            <span className="recrut__indicador-valor">
+              {p.resumo.cadastroAberto}
+            </span>
             <span className="recrut__indicador-rotulo">
-              {p.resumo.novos === 1
-                ? "nova nas últimas 48 horas"
-                : "novas nas últimas 48 horas"}
+              pelo cadastro aberto
+            </span>
+            <span className="recrut__mudo recrut__detalhe">
+              Chegaram pelo link da página de carreiras
             </span>
           </div>
         </section>
@@ -317,6 +422,16 @@ export function BancoDeTalentos({
             valor={f.experiencia ?? ""}
             onMudar={(experiencia) => mudar({ experiencia })}
           />
+          <label className="recrut__busca recrut-banco__busca-cidade">
+            <span className="recrut__so-leitor">Cidade</span>
+            <input
+              type="search"
+              placeholder="Cidade"
+              maxLength={LIMITES.cidade}
+              value={cidade}
+              onChange={(e) => setCidade(e.target.value)}
+            />
+          </label>
           <ListaDeEscolha
             aria-label="UF"
             opcoes={[
@@ -331,6 +446,7 @@ export function BancoDeTalentos({
               variant="subtle"
               onClick={() => {
                 setBusca("");
+                setCidade("");
                 setF({ segmento: f.segmento ?? "todos", pagina: 1 });
               }}
             >
@@ -339,10 +455,29 @@ export function BancoDeTalentos({
           ) : null}
         </div>
 
+        {marcados.length > 0 ? (
+          <div
+            className="recrut__barra-lote"
+            role="region"
+            aria-label="Ações das pessoas selecionadas"
+          >
+            <strong>{textoDaSelecao(marcados.length)}</strong>
+            <Button variant="primary" onClick={() => setLevarLote(true)}>
+              Levar a uma vaga
+            </Button>
+            <Button variant="danger" onClick={() => setExcluirLote(true)}>
+              Excluir do banco
+            </Button>
+            <Button variant="subtle" onClick={() => setSelecao(new Set())}>
+              Limpar seleção (Esc)
+            </Button>
+          </div>
+        ) : null}
+
         {falhou ? (
           <EmptyState
             title="Não foi possível carregar o banco"
-            description="Confira a conexão e tente de novo."
+            description="Pode ser a conexão. Ninguém foi apagado; tente de novo."
             action={<Button onClick={carregar}>Tentar de novo</Button>}
           />
         ) : !p ? (
@@ -350,118 +485,294 @@ export function BancoDeTalentos({
             Carregando…
           </p>
         ) : p.total === 0 ? (
-          <EmptyState
-            headingLevel={2}
-            title={
-              comFiltro || f.segmento !== "todos"
-                ? "Ninguém com esses filtros"
-                : "O banco ainda está vazio"
-            }
-            description={
-              comFiltro || f.segmento !== "todos"
-                ? "Mude a busca ou limpe os filtros."
-                : "Quem se candidatar às vagas entra aqui. Divulgue também o link do cadastro aberto."
-            }
-          />
+          comFiltro || f.segmento !== "todos" ? (
+            <EmptyState
+              headingLevel={2}
+              title="Ninguém com esses filtros"
+              description="Mude a busca ou limpe os filtros."
+            />
+          ) : (
+            <EmptyState
+              headingLevel={2}
+              title="O banco de talentos começa aqui"
+              description="Quem se candidata a uma vaga entra no banco automaticamente. Você também pode divulgar o link do cadastro aberto ou importar os currículos que já guarda."
+              action={
+                <span className="recrut__acoes">
+                  <Button
+                    variant="secondary"
+                    onClick={() => void copiarCadastro()}
+                  >
+                    <IconeCopiar tamanho={16} />
+                    Copiar link do cadastro
+                  </Button>
+                  <Button
+                    variant="primary"
+                    onClick={() =>
+                      onNavegar({ tela: "importar", vagaId: null })
+                    }
+                  >
+                    <IconeEnviarArquivo tamanho={16} />
+                    Importar currículos
+                  </Button>
+                </span>
+              }
+            />
+          )
         ) : (
-          <>
-            <p className="recrut__mudo" role="status" style={{ margin: 0 }}>
-              {talentos(p.total)}
-            </p>
-            <div className="recrut__cartao recrut__rolagem">
-              <table className="recrut__tabela">
-                <thead>
-                  <tr>
-                    <th scope="col">Pessoa</th>
-                    <th scope="col">Cargo desejado</th>
-                    <th scope="col">Cidade</th>
-                    <th scope="col">Situação</th>
-                    <th scope="col">Última vaga</th>
-                    <th scope="col">Entrou em</th>
+          <div className="recrut__cartao recrut__rolagem">
+            <table className="recrut__tabela">
+              <thead>
+                <tr>
+                  <th scope="col" className="recrut-banco__marca">
+                    <input
+                      type="checkbox"
+                      aria-label="Marcar todas desta página"
+                      checked={todos}
+                      ref={(el) => {
+                        if (el)
+                          el.indeterminate = marcados.length > 0 && !todos;
+                      }}
+                      onChange={() =>
+                        setSelecao(
+                          todos
+                            ? new Set()
+                            : new Set(daPagina.map((t) => t.id)),
+                        )
+                      }
+                    />
+                  </th>
+                  <th scope="col">Pessoa</th>
+                  <th scope="col">Cargo desejado</th>
+                  <th scope="col">Cidade</th>
+                  <th scope="col">Situação</th>
+                  <th scope="col">Última vaga</th>
+                  <th scope="col">Entrou em</th>
+                </tr>
+              </thead>
+              <tbody>
+                {p.itens.map((t) => (
+                  <tr
+                    key={t.id}
+                    className={
+                      selecao.has(t.id)
+                        ? "recrut-banco__linha--marcada"
+                        : undefined
+                    }
+                  >
+                    <td className="recrut-banco__marca">
+                      <input
+                        type="checkbox"
+                        aria-label={`Selecionar ${nomeCompleto(t)}`}
+                        checked={selecao.has(t.id)}
+                        onChange={() => marcar(t.id)}
+                      />
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="recrut__link"
+                        onClick={() =>
+                          onNavegar({ tela: "talento", talentoId: t.id })
+                        }
+                      >
+                        {nomeCompleto(t)}
+                      </button>
+                      {t.novo ? (
+                        <>
+                          {" "}
+                          <StatusBadge variant="info">Novo</StatusBadge>
+                        </>
+                      ) : null}
+                      <div className="recrut__mudo">{t.email}</div>
+                    </td>
+                    <td>{t.cargoDesejado ?? "Sem cargo informado"}</td>
+                    <td>
+                      {[t.cidade, t.uf].filter(Boolean).join(" – ") || "—"}
+                    </td>
+                    <td>
+                      <StatusBadge variant={VARIANTE_DA_SITUACAO[t.situacao]}>
+                        {SITUACAO_DO_TALENTO[t.situacao]}
+                      </StatusBadge>
+                    </td>
+                    <td>
+                      {t.ultimaVaga ? (
+                        <>
+                          {t.ultimaVaga.titulo}
+                          <div className="recrut__mudo">
+                            {NOME_DA_ETAPA[t.ultimaVaga.etapa]}
+                            {t.vagas > 1 ? ` · ${qtdVagas(t.vagas)}` : ""}
+                          </div>
+                        </>
+                      ) : (
+                        ORIGEM_DO_TALENTO[t.origem]
+                      )}
+                    </td>
+                    <td>{dataCurta(t.criadoEm)}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {p.itens.map((t) => (
-                    <tr key={t.id}>
-                      <td>
-                        <button
-                          type="button"
-                          className="recrut__link"
-                          onClick={() =>
-                            onNavegar({ tela: "talento", talentoId: t.id })
-                          }
-                        >
-                          {nomeCompleto(t)}
-                        </button>
-                        {t.novo ? (
-                          <>
-                            {" "}
-                            <StatusBadge variant="info">Novo</StatusBadge>
-                          </>
-                        ) : null}
-                        <div className="recrut__mudo">{t.email}</div>
-                      </td>
-                      <td>{t.cargoDesejado ?? "—"}</td>
-                      <td>
-                        {[t.cidade, t.uf].filter(Boolean).join(" – ") || "—"}
-                      </td>
-                      <td>
-                        <StatusBadge variant={VARIANTE_DA_SITUACAO[t.situacao]}>
-                          {SITUACAO_DO_TALENTO[t.situacao]}
-                        </StatusBadge>
-                      </td>
-                      <td>
-                        {t.ultimaVaga ? (
-                          <>
-                            {t.ultimaVaga.titulo}
-                            <div className="recrut__mudo">
-                              {NOME_DA_ETAPA[t.ultimaVaga.etapa]}
-                              {t.vagas > 1 ? ` · ${qtdVagas(t.vagas)}` : ""}
-                            </div>
-                          </>
-                        ) : (
-                          ORIGEM_DO_TALENTO[t.origem]
-                        )}
-                      </td>
-                      <td>{dataCurta(t.criadoEm)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {p.paginas > 1 ? (
-                <nav
-                  className="recrut__paginacao"
-                  aria-label="Páginas do banco"
-                >
-                  <Button
-                    variant="subtle"
-                    disabled={p.pagina <= 1}
-                    onClick={() =>
-                      setF((x) => ({ ...x, pagina: p.pagina - 1 }))
-                    }
-                  >
-                    Anterior
-                  </Button>
-                  <span>
-                    Página {p.pagina} de {p.paginas}
-                  </span>
-                  <Button
-                    variant="subtle"
-                    disabled={p.pagina >= p.paginas}
-                    onClick={() =>
-                      setF((x) => ({ ...x, pagina: p.pagina + 1 }))
-                    }
-                  >
-                    Próxima
-                  </Button>
-                </nav>
-              ) : null}
-            </div>
-          </>
+                ))}
+              </tbody>
+            </table>
+            <PaginacaoMostrando
+              rotulo="Páginas do banco"
+              pagina={p.pagina}
+              porPagina={p.porPagina}
+              total={p.total}
+              onIrPara={(pagina) => setF((x) => ({ ...x, pagina }))}
+            />
+          </div>
         )}
       </div>
+      <JanelaDeLevarParaVaga
+        cliente={cliente}
+        aberta={levarLote}
+        talentoIds={marcados.map((t) => t.id)}
+        titulo={
+          nomeDoUnico
+            ? `Levar ${nomeDoUnico} para uma vaga`
+            : `Levar ${plural(marcados.length, "pessoa", "pessoas")} para uma vaga`
+        }
+        onFechar={() => setLevarLote(false)}
+        onFeito={(r, vagaId) => {
+          setLevarLote(false);
+          setSelecao(new Set());
+          const a = avisoDeLevarAVaga(r, nomeDoUnico);
+          avisar(a.titulo, {
+            ...(a.texto ? { texto: a.texto } : {}),
+            acao: {
+              rotulo: "Ver vaga",
+              onClick: () =>
+                onNavegar({
+                  tela: "vaga",
+                  vagaId,
+                  aba: "candidatos",
+                  vista: "quadro",
+                }),
+            },
+          });
+          carregar();
+        }}
+      />
+      <JanelaDeExcluirDoBanco
+        aberta={excluirLote}
+        quantidade={marcados.length}
+        onFechar={() => setExcluirLote(false)}
+        excluir={() => cliente.excluirTalentos(marcados.map((t) => t.id))}
+        onFeito={(n) => {
+          setExcluirLote(false);
+          setSelecao(new Set());
+          avisar(
+            `${plural(n, "pessoa excluída", "pessoas excluídas")} do banco`,
+          );
+          carregar();
+        }}
+      />
     </div>
   );
+}
+
+/** R-106: a confirmação da exclusão em lote (LGPD). */
+function JanelaDeExcluirDoBanco({
+  aberta,
+  quantidade,
+  onFechar,
+  excluir,
+  onFeito,
+}: {
+  readonly aberta: boolean;
+  readonly quantidade: number;
+  readonly onFechar: () => void;
+  readonly excluir: () => Promise<{ excluidos: number }>;
+  readonly onFeito: (excluidos: number) => void;
+}) {
+  const [ciente, setCiente] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState("");
+  useEffect(() => {
+    if (!aberta) return;
+    setCiente(false);
+    setErro("");
+  }, [aberta]);
+
+  async function confirmar() {
+    setOcupado(true);
+    setErro("");
+    try {
+      const r = await excluir();
+      onFeito(r.excluidos);
+    } catch {
+      setErro(
+        "Não foi possível excluir. Ninguém foi apagado; atualize a lista e tente de novo.",
+      );
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const quem = plural(quantidade, "pessoa", "pessoas");
+  return (
+    <Dialog
+      aberto={aberta}
+      titulo={`Excluir ${quem} do banco?`}
+      descricao="Para pedidos de exclusão (LGPD). Saem na hora das listas, quadros e buscas, com candidaturas, currículos e anotações. A cópia de segurança fica 90 dias e depois é apagada de vez."
+      bloqueado={ocupado}
+      destrutiva
+      papel="alertdialog"
+      onFechar={onFechar}
+      rodape={
+        <FormActions>
+          <Button
+            variant="secondary"
+            onClick={onFechar}
+            disabled={ocupado}
+            data-acao-segura
+          >
+            Cancelar
+          </Button>
+          <Button
+            variant="danger"
+            onClick={() => void confirmar()}
+            disabled={ocupado || !ciente || quantidade === 0}
+          >
+            {`Excluir ${quem}`}
+          </Button>
+        </FormActions>
+      }
+    >
+      <label className="recrut__opcao">
+        <input
+          type="checkbox"
+          checked={ciente}
+          disabled={ocupado}
+          onChange={(e) => setCiente(e.target.checked)}
+        />
+        <span>Entendo que não dá para desfazer a exclusão pela tela.</span>
+      </label>
+      {erro ? (
+        <p className="recrut__erro" role="alert">
+          {erro}
+        </p>
+      ) : null}
+    </Dialog>
+  );
+}
+
+/** CPF com a máscara, para editar. */
+const cpfParaEditar = (cpf: string | null) =>
+  cpf && cpf.length === 11 ? cpfLegivel(cpf) : (cpf ?? "");
+
+/** R-107: os dados do perfil no formato dos campos do cadastro manual. */
+export function dadosDoTalento(t: Perfil["talento"]): DadosDigitados {
+  return {
+    nome: t.nome,
+    sobrenome: t.sobrenome ?? "",
+    email: t.email,
+    cpf: cpfParaEditar(t.cpf),
+    telefone: t.telefone ? telefoneLegivel(t.telefone) : "",
+    cidade: t.cidade ?? "",
+    uf: t.uf ?? "",
+    cargoDesejado: t.cargoDesejado ?? "",
+    experiencia: t.experiencia ?? "",
+  };
 }
 
 export function PerfilDoTalento({
@@ -481,6 +792,9 @@ export function PerfilDoTalento({
   const [falha, setFalha] = useState(false);
   const [levar, setLevar] = useState(false);
   const [excluir, setExcluir] = useState(false);
+  const [editar, setEditar] = useState(false);
+  const [nota, setNota] = useState("");
+  const [salvandoNota, setSalvandoNota] = useState(false);
 
   const carregar = useCallback(() => {
     cliente
@@ -489,6 +803,50 @@ export function PerfilDoTalento({
       .catch(() => setFalha(true));
   }, [cliente, talentoId]);
   useEffect(carregar, [carregar]);
+
+  async function copiarLink() {
+    try {
+      await navigator.clipboard.writeText(
+        linkCompleto(
+          fragmentoDaRotaDeRecrutamento({ tela: "talento", talentoId }),
+        ),
+      );
+      avisar("Link do perfil copiado", {
+        texto:
+          "Só quem tem acesso ao Recrutamento desta empresa consegue abrir.",
+      });
+    } catch {
+      avisar("Não foi possível copiar o link. Tente de novo.", { tom: "erro" });
+    }
+  }
+
+  async function anotar(e: FormEvent) {
+    e.preventDefault();
+    if (!nota.trim()) return;
+    setSalvandoNota(true);
+    try {
+      await cliente.anotarTalento(talentoId, nota.trim());
+      setNota("");
+      avisar("Anotação salva");
+      carregar();
+    } catch {
+      avisar("Não foi possível salvar a anotação. Tente de novo.", {
+        tom: "erro",
+      });
+    } finally {
+      setSalvandoNota(false);
+    }
+  }
+
+  async function apagarNota(id: string) {
+    try {
+      await cliente.excluirAnotacao(id);
+      avisar("Anotação apagada");
+      carregar();
+    } catch {
+      avisar("Não foi possível apagar a anotação.", { tom: "erro" });
+    }
+  }
 
   const voltar = (
     <button
@@ -513,7 +871,7 @@ export function PerfilDoTalento({
         </h1>
         <EmptyState
           title="Pessoa não encontrada"
-          description="Ela pode ter sido excluída do banco de talentos."
+          description="Ela pode ter saído do banco de talentos, ou o link está incompleto."
         />
       </div>
     );
@@ -558,6 +916,44 @@ export function PerfilDoTalento({
           <Button variant="primary" onClick={() => setLevar(true)}>
             Levar para uma vaga
           </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <IconButton
+                label="Mais ações do perfil"
+                icon={<IconeMaisAcoes tamanho={16} />}
+              />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem
+                icone={<IconeEditar tamanho={16} />}
+                onSelect={() => setEditar(true)}
+              >
+                Editar dados
+              </DropdownMenuItem>
+              {atual ? (
+                <DropdownMenuItem
+                  icone={<IconeBaixarArquivo tamanho={16} />}
+                  onSelect={() => {
+                    window.location.href = cliente.urlDoCurriculo(atual.id);
+                  }}
+                >
+                  Baixar currículo
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuItem
+                icone={<IconeLink tamanho={16} />}
+                onSelect={() => void copiarLink()}
+              >
+                Copiar link do perfil
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                icone={<IconeRemover tamanho={16} />}
+                onSelect={() => setExcluir(true)}
+              >
+                Excluir do banco
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
       <div className="recrut__ficha">
@@ -566,8 +962,8 @@ export function PerfilDoTalento({
             <h2 id="talento-vagas">Vagas</h2>
             {p.candidaturas.length === 0 ? (
               <p className="recrut__mudo" style={{ margin: 0 }}>
-                Entrou pelo cadastro aberto e ainda não participou de nenhuma
-                vaga.
+                Ainda não participou de nenhuma vaga. Leve a pessoa a uma vaga
+                aberta: ela entra em Inscritos.
               </p>
             ) : (
               <ul className="recrut__linha-do-tempo">
@@ -589,6 +985,9 @@ export function PerfilDoTalento({
                     <div className="recrut__mudo">
                       {c.colaboradorId ? "Contratado" : NOME_DA_ETAPA[c.etapa]}{" "}
                       · desde {dataCurta(c.criadoEm)}
+                      {c.vaga.situacao === "encerrada"
+                        ? " · vaga encerrada"
+                        : ""}
                     </div>
                   </li>
                 ))}
@@ -601,27 +1000,18 @@ export function PerfilDoTalento({
           >
             <h2 id="talento-curriculo">Currículo</h2>
             {atual ? (
-              <div className="recrut__acoes">
+              <>
                 <span className="recrut__mudo">
                   {atual.formato.toUpperCase()} ·{" "}
                   {tamanhoLegivel(atual.tamanhoBytes)} ·{" "}
                   {dataCurta(atual.criadoEm)}
                 </span>
-                <a
-                  className="recrut__chip"
-                  href={cliente.urlDoCurriculo(atual.id, true)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <IconeVer tamanho={16} /> Abrir em outra aba
-                </a>
-                <a
-                  className="recrut__chip"
-                  href={cliente.urlDoCurriculo(atual.id)}
-                >
-                  <IconeBaixarArquivo tamanho={16} /> Baixar
-                </a>
-              </div>
+                <VisualizadorDeCurriculo
+                  cliente={cliente}
+                  curriculo={atual}
+                  nome={nome}
+                />
+              </>
             ) : (
               <p className="recrut__mudo" style={{ margin: 0 }}>
                 {p.curriculos.length > 0
@@ -635,24 +1025,58 @@ export function PerfilDoTalento({
               </p>
             ) : null}
           </section>
-          {p.anotacoes.length > 0 ? (
-            <section
-              className="recrut__secao"
-              aria-labelledby="talento-anotacoes"
-            >
-              <h2 id="talento-anotacoes">Anotações</h2>
-              {p.anotacoes.map((a) => (
-                <div key={a.id} className="recrut__nota">
-                  <div className="recrut__card-meta">
-                    <span>{a.autorNome ?? "RH"}</span>
-                    <span>{dataEHora(a.criadoEm)}</span>
-                    {a.vagaTitulo ? <span>na vaga {a.vagaTitulo}</span> : null}
-                  </div>
-                  {a.texto}
+          <section
+            className="recrut__secao"
+            aria-labelledby="talento-anotacoes"
+          >
+            <h2 id="talento-anotacoes">Anotações</h2>
+            <form onSubmit={(e) => void anotar(e)} className="recrut__campo">
+              <label className="recrut__so-leitor" htmlFor="talento-nota">
+                Nova anotação
+              </label>
+              <textarea
+                id="talento-nota"
+                className="recrut__campo-texto"
+                rows={3}
+                maxLength={LIMITES.anotacao}
+                placeholder="Escreva uma anotação sobre a pessoa…"
+                value={nota}
+                onChange={(e) => setNota(e.target.value)}
+              />
+              <span className="recrut__contador">
+                Só o RH vê. A pessoa nunca vê as anotações.
+              </span>
+              <div>
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  disabled={salvandoNota || !nota.trim()}
+                >
+                  Salvar anotação
+                </Button>
+              </div>
+            </form>
+            {p.anotacoes.map((a) => (
+              <div key={a.id} className="recrut__nota">
+                <div className="recrut__card-meta">
+                  <span>{a.autorNome ?? "RH"}</span>
+                  <span>{dataEHora(a.criadoEm)}</span>
+                  {a.vagaTitulo ? <span>na vaga {a.vagaTitulo}</span> : null}
                 </div>
-              ))}
-            </section>
-          ) : null}
+                {a.texto}
+                {a.minha ? (
+                  <div>
+                    <IconButton
+                      label="Apagar esta anotação"
+                      icon={<IconeRemover tamanho={16} />}
+                      variant="subtle"
+                      onClick={() => void apagarNota(a.id)}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            ))}
+          </section>
         </div>
         <aside className="recrut">
           <section className="recrut__secao" aria-labelledby="talento-dados">
@@ -671,16 +1095,10 @@ export function PerfilDoTalento({
               <dt>Origem</dt>
               <dd>{ORIGEM_DO_TALENTO[t.origem]}</dd>
             </dl>
-          </section>
-          <section className="recrut__secao" aria-labelledby="talento-lgpd">
-            <h2 id="talento-lgpd">Excluir dados (LGPD)</h2>
-            <p className="recrut__mudo" style={{ margin: 0 }}>
-              Apaga a pessoa do banco, as candidaturas, os currículos e as
-              anotações. Use para pedidos de exclusão.
-            </p>
             <div>
-              <Button variant="danger" onClick={() => setExcluir(true)}>
-                Excluir do banco
+              <Button variant="subtle" onClick={() => setEditar(true)}>
+                <IconeEditar tamanho={16} />
+                Editar dados
               </Button>
             </div>
           </section>
@@ -689,28 +1107,34 @@ export function PerfilDoTalento({
       <JanelaDeLevarParaVaga
         cliente={cliente}
         aberta={levar}
-        talentoId={t.id}
-        nome={nome}
+        talentoIds={[t.id]}
+        titulo={`Levar ${nome} para uma vaga`}
         onFechar={() => setLevar(false)}
         onFeito={(r, vagaId) => {
           setLevar(false);
-          avisar(
-            r.adicionados > 0
-              ? `${nome} entrou em Inscritos na vaga`
-              : `${nome} já estava nesta vaga`,
-            {
-              acao: {
-                rotulo: "Ver vaga",
-                onClick: () =>
-                  onNavegar({
-                    tela: "vaga",
-                    vagaId,
-                    aba: "candidatos",
-                    vista: "quadro",
-                  }),
-              },
+          avisar(avisoDeLevarAVaga(r, nome).titulo, {
+            acao: {
+              rotulo: "Ver vaga",
+              onClick: () =>
+                onNavegar({
+                  tela: "vaga",
+                  vagaId,
+                  aba: "candidatos",
+                  vista: "quadro",
+                }),
             },
-          );
+          });
+          carregar();
+        }}
+      />
+      <JanelaDeEditarTalento
+        cliente={cliente}
+        aberta={editar}
+        talento={t}
+        onFechar={() => setEditar(false)}
+        onFeito={() => {
+          setEditar(false);
+          avisar("Dados atualizados");
           carregar();
         }}
       />
@@ -729,18 +1153,114 @@ export function PerfilDoTalento({
   );
 }
 
-function JanelaDeLevarParaVaga({
+/** R-107: "Editar dados" — os mesmos campos e regras do cadastro manual. */
+function JanelaDeEditarTalento({
   cliente,
   aberta,
-  talentoId,
-  nome,
+  talento,
   onFechar,
   onFeito,
 }: {
   readonly cliente: ClienteDoRecrutamento;
   readonly aberta: boolean;
-  readonly talentoId: string;
-  readonly nome: string;
+  readonly talento: Perfil["talento"];
+  readonly onFechar: () => void;
+  readonly onFeito: () => void;
+}) {
+  const [inicial, setInicial] = useState<DadosDigitados>(() =>
+    dadosDoTalento(talento),
+  );
+  const [d, setD] = useState<DadosDigitados>(inicial);
+  const [erros, setErros] = useState<Record<string, string>>({});
+  const [ocupado, setOcupado] = useState(false);
+  const [geral, setGeral] = useState("");
+
+  useEffect(() => {
+    if (!aberta) return;
+    const base = dadosDoTalento(talento);
+    setInicial(base);
+    setD(base);
+    setErros({});
+    setGeral("");
+    // Só ao abrir: recarregar o perfil não apaga o que está sendo digitado.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aberta]);
+
+  async function salvar() {
+    setOcupado(true);
+    setErros({});
+    setGeral("");
+    try {
+      await cliente.corrigirTalento(talento.id, pessoaDoRh(d, true));
+      onFeito();
+    } catch (e) {
+      if (e instanceof ErroDoRecrutamento && e.campos.length > 0) {
+        setErros(
+          Object.fromEntries(
+            e.campos.map((x) => [x.campo, textoDoMotivo(x.motivo)]),
+          ),
+        );
+      } else setGeral("Não foi possível salvar. Nada mudou; tente de novo.");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const alterado = JSON.stringify(d) !== JSON.stringify(inicial);
+  return (
+    <Dialog
+      aberto={aberta}
+      titulo={`Editar dados de ${nomeCompleto(talento)}`}
+      descricao="Corrige o que veio errado. O currículo e as candidaturas já feitas não mudam."
+      icone={<IconeEditar tamanho={20} />}
+      bloqueado={ocupado}
+      alterado={alterado}
+      onFechar={onFechar}
+      rodape={
+        <FormActions>
+          <Button variant="secondary" onClick={onFechar} disabled={ocupado}>
+            Cancelar
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => void salvar()}
+            disabled={ocupado || !alterado}
+          >
+            Salvar dados
+          </Button>
+        </FormActions>
+      }
+    >
+      <div className="recrut">
+        <CamposDaPessoa
+          dados={d}
+          erros={erros}
+          bloqueado={ocupado}
+          rotulo="edição"
+          onMudar={(k, v) => setD((x) => ({ ...x, [k]: v }))}
+        />
+        {geral ? (
+          <p className="recrut__erro" role="alert">
+            {geral}
+          </p>
+        ) : null}
+      </div>
+    </Dialog>
+  );
+}
+
+function JanelaDeLevarParaVaga({
+  cliente,
+  aberta,
+  talentoIds,
+  titulo,
+  onFechar,
+  onFeito,
+}: {
+  readonly cliente: ClienteDoRecrutamento;
+  readonly aberta: boolean;
+  readonly talentoIds: readonly string[];
+  readonly titulo: string;
   readonly onFechar: () => void;
   readonly onFeito: (
     r: { adicionados: number; jaEstavam: number },
@@ -770,11 +1290,14 @@ function JanelaDeLevarParaVaga({
   }, [aberta, cliente]);
 
   async function confirmar() {
-    if (!vagaId) return;
+    if (!vagaId || talentoIds.length === 0) return;
     setOcupado(true);
     setErro("");
     try {
-      const r = await cliente.adicionarAVaga(talentoId, vagaId);
+      const r =
+        talentoIds.length === 1 && talentoIds[0]
+          ? await cliente.adicionarAVaga(talentoIds[0], vagaId)
+          : await cliente.adicionarDoBanco(vagaId, [...talentoIds]);
       onFeito(r, vagaId);
     } catch {
       setErro(
@@ -788,8 +1311,8 @@ function JanelaDeLevarParaVaga({
   return (
     <Dialog
       aberto={aberta}
-      titulo={`Levar ${nome} para uma vaga`}
-      descricao="A pessoa entra em Inscritos na vaga escolhida. Quem já está na vaga não é duplicado."
+      titulo={titulo}
+      descricao="Entra em Inscritos na vaga escolhida. Quem já está na vaga não é duplicado."
       bloqueado={ocupado}
       onFechar={onFechar}
       rodape={

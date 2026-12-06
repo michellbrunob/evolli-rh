@@ -8,6 +8,8 @@
  *   #/recrutamento/nova-vaga                               Nova vaga (5 etapas)
  *   #/recrutamento/vaga-publicada?vaga=<id>                divulgação
  *   #/recrutamento/vaga/<id>[?aba=candidatos|sobre|indicadores][&vista=quadro|lista]
+ *       [&ordem=antigos|nome][&etapa=<etapa>][&meta=1]
+ *   #/recrutamento/vaga/<id>/indicadores                   atalho da aba Indicadores
  *   #/recrutamento/vaga/<id>/editar?secao=1..5             editar por seção
  *   #/recrutamento/vaga/<id>/candidato/<candidaturaId>     ficha do candidato
  *   #/recrutamento/vaga/<id>/candidato/<candidaturaId>/contratar
@@ -23,6 +25,11 @@ export const RECRUTAMENTO_TITULO_ID = "recrutamento-titulo";
 export type AbaDaLista = "abertas" | "rascunhos" | "encerradas";
 export type AbaDaVaga = "candidatos" | "sobre" | "indicadores";
 export type VistaDoFunil = "quadro" | "lista";
+/** R-103 — a ordem dos candidatos no funil (sem nota: o padrão é recentes). */
+export type OrdemDoFunil = "recentes" | "antigos" | "nome";
+/** R-115 — a etapa filtrada no funil ("Só Triagem"). */
+export type EtapaDoFiltro =
+  "inscritos" | "triagem" | "entrevista" | "aprovados" | "reprovados";
 
 export type RotaDeRecrutamento =
   | { readonly tela: "lista"; readonly aba: AbaDaLista }
@@ -33,6 +40,11 @@ export type RotaDeRecrutamento =
       readonly vagaId: string;
       readonly aba: AbaDaVaga;
       readonly vista: VistaDoFunil;
+      /** Fora do padrão ("recentes"), vai na URL. */
+      readonly ordem?: OrdemDoFunil;
+      readonly etapa?: EtapaDoFiltro;
+      /** R-126 — abre a meta para fechar (aba Sobre). */
+      readonly meta?: true;
     }
   | { readonly tela: "editar"; readonly vagaId: string; readonly secao: number }
   | {
@@ -61,6 +73,18 @@ const PREFIXO_COM_CAMINHO = PREFIXO + "/";
 const PREFIXO_COM_BUSCA = PREFIXO + "?";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ABAS: readonly AbaDaLista[] = ["abertas", "rascunhos", "encerradas"];
+const ORDENS_DO_FUNIL: readonly OrdemDoFunil[] = [
+  "recentes",
+  "antigos",
+  "nome",
+];
+const ETAPAS_DO_FILTRO: readonly EtapaDoFiltro[] = [
+  "inscritos",
+  "triagem",
+  "entrevista",
+  "aprovados",
+  "reprovados",
+];
 
 /** A rota do fragmento, ou `null` se ele não é do módulo (ou é inválido). */
 export function rotaDeRecrutamentoDoFragmento(
@@ -99,6 +123,8 @@ export function rotaDeRecrutamentoDoFragmento(
   if (p[0] === "vaga" && p[1] && UUID.test(p[1])) {
     const vagaId = p[1];
     if (p.length === 2) {
+      const ordem = q.get("ordem") as OrdemDoFunil | null;
+      const etapa = q.get("etapa") as EtapaDoFiltro | null;
       return {
         tela: "vaga",
         vagaId,
@@ -109,7 +135,16 @@ export function rotaDeRecrutamentoDoFragmento(
               ? "indicadores"
               : "candidatos",
         vista: q.get("vista") === "lista" ? "lista" : "quadro",
+        ...(ordem && ordem !== "recentes" && ORDENS_DO_FUNIL.includes(ordem)
+          ? { ordem }
+          : {}),
+        ...(etapa && ETAPAS_DO_FILTRO.includes(etapa) ? { etapa } : {}),
+        ...(q.get("meta") === "1" ? { meta: true as const } : {}),
       };
+    }
+    // R-126 — o atalho da aba Indicadores (o shell grava o endereço canônico).
+    if (p.length === 3 && p[2] === "indicadores") {
+      return { tela: "vaga", vagaId, aba: "indicadores", vista: "quadro" };
     }
     if (p.length === 3 && p[2] === "editar") {
       const n = Number(q.get("secao") ?? "1");
@@ -144,6 +179,9 @@ export function fragmentoDaRotaDeRecrutamento(r: RotaDeRecrutamento): string {
       const q = new URLSearchParams();
       if (r.aba !== "candidatos") q.set("aba", r.aba);
       if (r.vista !== "quadro") q.set("vista", r.vista);
+      if (r.ordem && r.ordem !== "recentes") q.set("ordem", r.ordem);
+      if (r.etapa) q.set("etapa", r.etapa);
+      if (r.meta) q.set("meta", "1");
       const s = q.toString();
       return `${PREFIXO}/vaga/${r.vagaId}${s ? `?${s}` : ""}`;
     }

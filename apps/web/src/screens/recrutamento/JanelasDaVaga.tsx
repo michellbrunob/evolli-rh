@@ -2,6 +2,9 @@
  * T229 — R-11: as janelas do ciclo de vida da vaga. Encerrar (avisando ou
  * não quem está em andamento), duplicar como rascunho, excluir (com a
  * confirmação dos candidatos e a sugestão de encerrar) e a meta de dias.
+ *
+ * T231 — R-122: no encerrar, quem recebe por etapa ("X de Y"), o alerta de
+ * quem está sem e-mail e o bloco "Não recebem" (aprovados e reprovados).
  */
 import { useEffect, useState } from "react";
 import { FormActions } from "../../components";
@@ -10,9 +13,11 @@ import { IconeArquivar, IconeRemover, IconeRepetir } from "../../ui/icones";
 import {
   ErroDoRecrutamento,
   type ClienteDoRecrutamento,
+  type PreviaDoEncerramento,
   type SituacaoDaVaga,
 } from "../../api/recrutamentoClient";
-import { candidatos, LIMITES } from "./regrasDoRecrutamento";
+import { candidatos, LIMITES, NOME_DA_ETAPA } from "./regrasDoRecrutamento";
+import "./RecrutamentoVagas.css";
 
 /** O mínimo que as janelas precisam da vaga (lista ou detalhe). */
 export interface VagaDaJanela {
@@ -33,7 +38,8 @@ export function JanelaDeEncerrar({
   readonly onFechar: () => void;
   readonly onFeito: (avisados: number) => void;
 }) {
-  const [avisados, setAvisados] = useState<number | null>(null);
+  const [resumo, setResumo] = useState<PreviaDoEncerramento | null>(null);
+  const avisados = resumo?.avisados ?? null;
   const [avisar, setAvisar] = useState(true);
   const [previa, setPrevia] = useState<{
     assunto: string;
@@ -42,15 +48,15 @@ export function JanelaDeEncerrar({
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
   useEffect(() => {
-    setAvisados(null);
+    setResumo(null);
     setAvisar(true);
     setPrevia(null);
     setErro("");
     if (!vaga) return;
     cliente
       .previaDoEncerramento(vaga.id)
-      .then((r) => setAvisados(r.avisados))
-      .catch(() => setAvisados(0));
+      .then(setResumo)
+      .catch(() => setResumo({ avisados: 0 }));
   }, [cliente, vaga]);
 
   async function confirmar() {
@@ -97,9 +103,13 @@ export function JanelaDeEncerrar({
         {avisados === null ? (
           <p className="recrut__mudo">Conferindo quem está no processo…</p>
         ) : n === 0 ? (
-          <p className="recrut__mudo">
-            Ninguém em Inscritos, Triagem ou Entrevista: nenhum e-mail sai.
-          </p>
+          <>
+            <p className="recrut__mudo">
+              Ninguém em Inscritos, Triagem ou Entrevista com e-mail: nenhum
+              e-mail sai.
+            </p>
+            {resumo ? <QuemRecebe resumo={resumo} /> : null}
+          </>
         ) : (
           <>
             <label className="recrut__opcao">
@@ -132,6 +142,7 @@ export function JanelaDeEncerrar({
                 <span className="recrut__mudo">Ninguém recebe e-mail.</span>
               </span>
             </label>
+            {resumo ? <QuemRecebe resumo={resumo} /> : null}
             {avisar ? (
               previa ? (
                 <div
@@ -168,6 +179,68 @@ export function JanelaDeEncerrar({
         ) : null}
       </div>
     </Dialog>
+  );
+}
+
+/** R-122 — por etapa, quem fica sem e-mail e quem não recebe. */
+function QuemRecebe({ resumo }: { readonly resumo: PreviaDoEncerramento }) {
+  const etapas = (resumo.porEtapa ?? []).filter((e) => e.total > 0);
+  const semEmail = resumo.semEmail ?? [];
+  const aprovados = resumo.aprovados ?? 0;
+  const reprovados = resumo.reprovados ?? 0;
+  return (
+    <>
+      {etapas.length > 0 ? (
+        <div>
+          <strong className="recrut__contador">Recebem o e-mail</strong>
+          <ul className="recrut-vagas__quem">
+            {etapas.map((e) => (
+              <li key={e.etapa}>
+                <span>{NOME_DA_ETAPA[e.etapa]}</span>
+                <span className="recrut-vagas__numero">
+                  {e.recebem} de {e.total}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {semEmail.length > 0 ? (
+        <p className="recrut__alerta" style={{ margin: 0 }}>
+          {semEmail.length === 1
+            ? `${semEmail[0]} está sem e-mail válido e não recebe o aviso.`
+            : `${semEmail.slice(0, -1).join(", ")} e ${semEmail[semEmail.length - 1]} estão sem e-mail válido e não recebem o aviso.`}
+        </p>
+      ) : null}
+      {aprovados + reprovados > 0 ? (
+        <div>
+          <strong className="recrut__contador">Não recebem</strong>
+          <ul className="recrut-vagas__quem">
+            {aprovados > 0 ? (
+              <li>
+                <span>Aprovados</span>
+                <span>
+                  {aprovados === 1
+                    ? "1 foi aprovado"
+                    : `${aprovados} foram aprovados`}
+                </span>
+              </li>
+            ) : null}
+            {reprovados > 0 ? (
+              <li>
+                <span>Reprovados</span>
+                <span>
+                  {reprovados === 1
+                    ? "1 reprovado"
+                    : `${reprovados} reprovados`}{" "}
+                  · a reprovação tem retorno próprio
+                </span>
+              </li>
+            ) : null}
+          </ul>
+        </div>
+      ) : null}
+    </>
   );
 }
 

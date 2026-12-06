@@ -107,7 +107,13 @@ export interface ItemDaListaDeVagas {
   criadoEm: string;
   atualizadoEm: string;
   atualizadoPorNome: string | null;
-  candidatos: { total: number; novos: number; etapas: ContagemPorEtapa };
+  candidatos: {
+    total: number;
+    novos: number;
+    etapas: ContagemPorEtapa;
+    /** R-105 — em Inscritos há mais de 5 dias (só vagas abertas). */
+    paraTriarAntigos?: number;
+  };
 }
 
 export interface PaginaDeCarreiras {
@@ -146,6 +152,19 @@ export interface DetalheDaVaga {
   faltas: { etapa: number; campo: string }[];
   candidatos: { total: number; etapas: ContagemPorEtapa };
   carreiras: PaginaDeCarreiras | null;
+}
+
+/** R-122 — quem recebe o aviso de encerramento, por etapa. */
+export interface PreviaDoEncerramento {
+  avisados: number;
+  porEtapa?: {
+    etapa: "inscritos" | "triagem" | "entrevista";
+    recebem: number;
+    total: number;
+  }[];
+  semEmail?: string[];
+  aprovados?: number;
+  reprovados?: number;
 }
 
 export interface ResultadoDaPublicacao {
@@ -284,6 +303,8 @@ export interface PaginaDoBanco {
     cadastroAberto: number;
     /** T231 — importados ou cadastrados pelo RH. */
     peloRh: number;
+    /** R-114 — quem entrou nos últimos 30 dias. */
+    ultimos30?: number;
   };
   total: number;
   pagina: number;
@@ -626,9 +647,18 @@ export const recrutamentoClient = {
   listarVagas: () => pedir<ListaDeVagas>("/vagas"),
   vaga: (id: string) => pedir<DetalheDaVaga>(`/vagas/${q(id)}`),
   beneficiosDisponiveis: () =>
-    pedir<{ id: string; nome: string; categoria: string }[]>(
-      "/beneficios-disponiveis",
-    ),
+    pedir<
+      {
+        id: string;
+        nome: string;
+        categoria: string;
+        /** R-119 — "R$ 30,00 por dia útil · coparticipação" (ou nada). */
+        detalhe?: string | null;
+      }[]
+    >("/beneficios-disponiveis"),
+  /** R-117 — a cidade e a UF do cadastro da empresa ativa. */
+  localDaEmpresa: () =>
+    pedir<{ cidade: string | null; uf: string | null }>("/local-da-empresa"),
   previaDoEmail: (tipo: "reprovacao" | "encerramento", vagaId: string) =>
     pedir<{ assunto: string; texto: string }>(
       `/emails/previa?tipo=${tipo}&vagaId=${q(vagaId)}`,
@@ -656,7 +686,7 @@ export const recrutamentoClient = {
   publicar: (id: string) =>
     pedir<ResultadoDaPublicacao>(`/vagas/${q(id)}/publicar`, "POST"),
   previaDoEncerramento: (id: string) =>
-    pedir<{ avisados: number }>(`/vagas/${q(id)}/encerramento`),
+    pedir<PreviaDoEncerramento>(`/vagas/${q(id)}/encerramento`),
   encerrar: (id: string, avisar: boolean) =>
     pedir<{ avisados: number }>(`/vagas/${q(id)}/encerrar`, "POST", { avisar }),
   reabrir: (id: string) =>
@@ -757,6 +787,25 @@ export const recrutamentoClient = {
     pedir<{ id: string }>(`/talentos/${q(id)}/excluir`, "POST", {
       confirmacao,
     }),
+  // R-106 e R-107 — lote do banco, edição e anotação no perfil.
+  excluirTalentos: (talentoIds: string[]) =>
+    pedir<{ excluidos: number }>("/talentos/exclusao", "POST", {
+      talentoIds,
+      confirmado: true,
+    }),
+  corrigirTalento: (id: string, dados: PessoaDoRh) =>
+    pedir<{ id: string }>(`/talentos/${q(id)}/dados`, "POST", dados),
+  anotarTalento: (id: string, texto: string) =>
+    pedir<{ id: string }>(`/talentos/${q(id)}/anotacoes`, "POST", { texto }),
+  /** R-110 — os bytes do currículo, para o visualizador (blob local). */
+  arquivoDoCurriculo: async (curriculoId: string): Promise<Blob> => {
+    const res = await fetch(`${BASE}/curriculos/${q(curriculoId)}/arquivo`, {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    if (!res.ok) throw new ErroDoRecrutamento(res.status, {});
+    return res.blob();
+  },
   adicionarAVaga: (talentoId: string, vagaId: string) =>
     pedir<{ adicionados: number; jaEstavam: number }>(
       `/talentos/${q(talentoId)}/vagas`,

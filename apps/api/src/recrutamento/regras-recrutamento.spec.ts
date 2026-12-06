@@ -6,12 +6,14 @@ import {
   conferirCandidaturaPublica,
   conferirVaga,
   destinatariosDoEncerramento,
+  detalheDoBeneficio,
   faltasDaVaga,
   LIMITES,
   motivoPadraoValido,
   nomeDeMotivoValido,
   nomeDoMotivoPadrao,
   projetarVagaPublica,
+  resumoDoEncerramento,
   semAcento,
   slugDe,
   slugLivre,
@@ -363,5 +365,58 @@ describe("motivos e textos (D-20)", () => {
   it("texto longo guarda parágrafos e tira caracteres de controle", () => {
     expect(textoLongo("a\r\n\r\n\r\n\r\nb\u0007")).toBe("a\n\nb");
     expect(semAcento("Técnico")).toBe("tecnico");
+  });
+});
+
+describe("resumoDoEncerramento (R-122)", () => {
+  it("divide por etapa, nomeia quem está sem e-mail e conta quem não recebe", () => {
+    const c = (
+      id: string,
+      etapa:
+        "inscritos" | "triagem" | "entrevista" | "aprovados" | "reprovados",
+      email: string,
+      extra: { colaboradorId?: string; nome?: string } = {},
+    ) => ({
+      id,
+      etapa,
+      email,
+      nome: extra.nome ?? "Pessoa",
+      sobrenome: "Teste",
+      colaboradorId: extra.colaboradorId ?? null,
+    });
+    const r = resumoDoEncerramento([
+      c("1", "inscritos", "a@example.test"),
+      c("2", "inscritos", "sem-arroba", { nome: "Ana" }),
+      c("3", "triagem", "a@example.test"),
+      c("4", "entrevista", "b@example.test"),
+      c("5", "aprovados", "c@example.test"),
+      c("6", "reprovados", "d@example.test"),
+      c("7", "entrevista", "e@example.test", { colaboradorId: "x" }),
+    ]);
+    expect(r.avisados).toBe(2);
+    expect(r.porEtapa).toEqual([
+      { etapa: "inscritos", recebem: 1, total: 2 },
+      { etapa: "triagem", recebem: 0, total: 1 },
+      { etapa: "entrevista", recebem: 1, total: 1 },
+    ]);
+    expect(r.semEmail).toEqual(["Ana Teste"]);
+    expect(r.aprovados).toBe(1);
+    expect(r.reprovados).toBe(1);
+  });
+});
+
+describe("detalheDoBeneficio (R-119)", () => {
+  it("valor por dia útil, por mês, faixa etária e coparticipação", () => {
+    expect(detalheDoBeneficio("dia_util", { valorDia: 30 })).toBe(
+      "R$ 30,00 por dia útil",
+    );
+    expect(detalheDoBeneficio("fixo", { valorMensal: 1500.5 })).toBe(
+      "R$ 1.500,50 por mês",
+    );
+    expect(detalheDoBeneficio("faixa_etaria", { coparticipacao: true })).toBe(
+      "Valor por faixa etária · coparticipação",
+    );
+    expect(detalheDoBeneficio("individual", {})).toBeNull();
+    expect(detalheDoBeneficio("fixo", null)).toBeNull();
   });
 });

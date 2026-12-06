@@ -153,6 +153,108 @@ describe("T229 — lista de vagas", () => {
     expect(onNavegar).toHaveBeenCalledWith({ tela: "novaVaga" });
   });
 
+  it("R-105/R-113: colunas da aba Abertas, subtextos do resumo e dica", async () => {
+    montar(
+      vi.fn().mockResolvedValue({
+        ...LISTA,
+        vagas: [
+          vaga({
+            id: "v1",
+            titulo: "Técnico Sintético",
+            candidatos: {
+              total: 3,
+              novos: 1,
+              paraTriarAntigos: 2,
+              etapas: {
+                inscritos: 2,
+                triagem: 1,
+                entrevista: 0,
+                aprovados: 0,
+                reprovados: 0,
+              },
+            },
+          }),
+          vaga({ id: "v3", situacao: "rascunho", titulo: "Rascunho" }),
+        ],
+      }),
+    );
+    const tabela = await screen.findByRole("table");
+    for (const c of [
+      "Modelo e contrato",
+      "Candidatos",
+      "Para triar",
+      "Aberta há",
+    ])
+      expect(
+        within(tabela).getByRole("columnheader", { name: c }),
+      ).toBeInTheDocument();
+    expect(within(tabela).getByText("Presencial · CLT")).toBeInTheDocument();
+    expect(
+      within(tabela).getByRole("img", {
+        name: "Candidatos por etapa: Inscritos 2, Triagem 1",
+      }),
+    ).toBeInTheDocument();
+    expect(within(tabela).getByText("2 há mais de 5 dias")).toBeInTheDocument();
+    expect(screen.getByText(/de 2 vagas · 1 rascunho/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Na etapa Inscritos das vagas abertas"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/“Para triar” conta quem está/),
+    ).toBeInTheDocument();
+  });
+
+  it("R-105: rascunho com a etapa alcançada e quem editou; encerrada com aprovados", async () => {
+    const listarVagas = vi.fn().mockResolvedValue({
+      ...LISTA,
+      vagas: [
+        vaga({
+          id: "r",
+          situacao: "rascunho",
+          titulo: "Rascunho",
+          etapaAlcancada: 2,
+          atualizadoEm: new Date().toISOString(),
+          atualizadoPorNome: "Pessoa Teste",
+        }),
+      ],
+    });
+    montar(listarVagas, "rascunhos");
+    expect(
+      await screen.findByText("Etapa 2 de 5 · Descrição"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("hoje por Pessoa Teste")).toBeInTheDocument();
+  });
+
+  it("R-112: gaveta com vários valores, 'Ver N vagas' e chip removível", async () => {
+    montar(
+      vi.fn().mockResolvedValue({
+        ...LISTA,
+        vagas: [
+          vaga({ id: "a", titulo: "Vaga Remota", modeloTrabalho: "remoto" }),
+          vaga({ id: "b", titulo: "Vaga Híbrida", modeloTrabalho: "hibrido" }),
+          vaga({ id: "c", titulo: "Vaga Presencial" }),
+        ],
+      }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Filtrar" }));
+    const gaveta = await screen.findByRole("dialog", { name: "Filtrar vagas" });
+    fireEvent.click(within(gaveta).getByRole("checkbox", { name: "Remoto" }));
+    fireEvent.click(within(gaveta).getByRole("checkbox", { name: "Híbrido" }));
+    fireEvent.click(
+      within(gaveta).getByRole("button", { name: "Ver 2 vagas" }),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("2 vagas");
+    expect(
+      screen.queryByRole("button", { name: "Vaga Presencial" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Remover filtro Modelo de trabalho: Remoto",
+      }),
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("1 vaga");
+  });
+
   it("falha ao carregar: mensagem e Tentar de novo", async () => {
     const listarVagas = vi
       .fn()

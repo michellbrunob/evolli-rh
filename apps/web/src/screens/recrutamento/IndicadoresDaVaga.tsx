@@ -2,9 +2,10 @@
  * T231 — R-18: a aba Indicadores da vaga (D-26, D-27). Os números vêm
  * prontos do servidor (pessoas excluídas a pedido nunca contam); a tela só
  * mostra e exporta (planilha e PDF sem nomes de pessoas). Com menos de 3
- * candidatos no período, um aviso: os números ainda variam muito.
+ * candidatos no período, só o aviso, sem gráficos (D-26). R-108: tabela das
+ * reprovações com busca e paginação; R-109: destaque "Para triar".
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { EmptyState } from "../../components";
 import {
   Button,
@@ -30,12 +31,16 @@ import { plural } from "../../format/plural";
 import { baixarArquivo, nomeDoArquivo } from "../dashboard/exportacao";
 import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
 import { useAvisar } from "../pesquisas/avisos";
+import { IconeBuscar } from "../../ui/icones";
+import { PaginacaoMostrando } from "./PaginacaoMostrando";
+import "./RecrutamentoBanco.css";
 import {
   pdfDosIndicadores,
   planilhaDosIndicadores,
 } from "./arquivosDoRecrutamento";
 import {
   candidatos,
+  dataCurta,
   dias,
   EXPERIENCIAS,
   NOME_DA_ETAPA,
@@ -116,12 +121,15 @@ export function IndicadoresDaVaga({
   titulo,
   empresaNome,
   onAbrirCandidato,
+  onTriar,
 }: {
   readonly cliente: ClienteDoRecrutamento;
   readonly vagaId: string;
   readonly titulo: string;
   readonly empresaNome: string;
   readonly onAbrirCandidato: (candidaturaId: string) => void;
+  /** R-109 — "Triar agora": o funil em lista, só com Inscritos. */
+  readonly onTriar?: () => void;
 }) {
   const avisar = useAvisar();
   const [periodo, setPeriodo] = useState<PeriodoDosIndicadores>("tudo");
@@ -231,16 +239,50 @@ export function IndicadoresDaVaga({
     );
   }
 
+  const triar = () => {
+    if (onTriar) onTriar();
+    else
+      window.location.hash = `#/recrutamento/vaga/${encodeURIComponent(vagaId)}?vista=lista&etapa=inscritos`;
+  };
+  const paraTriar =
+    d.semTriagem > 0 ? (
+      <section className="recrut-destaque" aria-labelledby="ind-triar">
+        <div className="recrut-destaque__texto">
+          <h2 id="ind-triar" className="recrut__so-leitor">
+            Para triar
+          </h2>
+          <strong aria-hidden="true">Para triar</strong>
+          <span className="recrut__mudo">
+            {d.semTriagem === 1
+              ? "1 candidato esperando a triagem"
+              : `${d.semTriagem} candidatos esperando a triagem`}
+          </span>
+        </div>
+        <Button variant="primary" onClick={triar}>
+          Triar agora
+        </Button>
+      </section>
+    ) : null;
+
+  // D-26: com menos de 3 candidatos no período, só o aviso (sem gráficos).
+  if (d.poucos) {
+    return (
+      <div className="recrut">
+        {barra}
+        {paraTriar}
+        <EmptyState
+          headingLevel={2}
+          title="Os gráficos chegam com a vaga andando"
+          description={`${d.total === 1 ? "Há 1 candidato" : `Há ${d.total} candidatos`} no período. Os indicadores aparecem a partir do terceiro: antes disso, os números mudam demais para orientar decisões.`}
+        />
+      </div>
+    );
+  }
+
   const tempo = d.tempoAberta;
   return (
     <div className="recrut">
       {barra}
-      {d.poucos ? (
-        <p className="recrut__nota" role="status">
-          Com poucos candidatos, os números ainda variam bastante. Use-os como
-          referência inicial.
-        </p>
-      ) : null}
 
       <section className="recrut__resumo" aria-label="Resumo">
         <Numero
@@ -272,6 +314,7 @@ export function IndicadoresDaVaga({
           }
         />
       </section>
+      {paraTriar}
 
       <div className="recrut__grade-2">
         <section className="recrut__secao" aria-labelledby="ind-chegada">
@@ -466,9 +509,117 @@ export function IndicadoresDaVaga({
                 }))}
               />
             </div>
+            <TabelaDeReprovacoes
+              lista={d.reprovacoes.lista}
+              onAbrirCandidato={onAbrirCandidato}
+            />
           </>
         )}
       </section>
+    </div>
+  );
+}
+
+const POR_PAGINA_REPROVACOES = 10;
+
+/** Busca sem acento e sem caixa (nome ou motivo). */
+const normalizar = (t: string) =>
+  t
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+
+/** R-108: as reprovações uma a uma, com busca por nome ou motivo. */
+export function TabelaDeReprovacoes({
+  lista,
+  onAbrirCandidato,
+}: {
+  readonly lista: Indicadores["reprovacoes"]["lista"];
+  readonly onAbrirCandidato: (candidaturaId: string) => void;
+}) {
+  const [busca, setBusca] = useState("");
+  const [pagina, setPagina] = useState(1);
+  const filtradas = useMemo(() => {
+    const termo = normalizar(busca);
+    if (!termo) return lista;
+    return lista.filter((r) =>
+      normalizar(`${r.nome} ${r.motivo ?? ""}`).includes(termo),
+    );
+  }, [lista, busca]);
+  const paginas = Math.max(
+    1,
+    Math.ceil(filtradas.length / POR_PAGINA_REPROVACOES),
+  );
+  const atual = Math.min(pagina, paginas);
+  const itens = filtradas.slice(
+    (atual - 1) * POR_PAGINA_REPROVACOES,
+    atual * POR_PAGINA_REPROVACOES,
+  );
+  return (
+    <div className="recrut">
+      <h3 className="recrut__subtitulo-secao">Quem foi reprovado</h3>
+      <div className="recrut__filtros">
+        <label className="recrut__busca">
+          <span className="recrut__so-leitor">Buscar nas reprovações</span>
+          <IconeBuscar tamanho={16} />
+          <input
+            type="search"
+            placeholder="Buscar por nome ou motivo"
+            value={busca}
+            onChange={(e) => {
+              setBusca(e.target.value);
+              setPagina(1);
+            }}
+          />
+        </label>
+      </div>
+      {filtradas.length === 0 ? (
+        <p className="recrut__mudo">Nenhuma reprovação com essa busca.</p>
+      ) : (
+        <div className="recrut__cartao recrut__rolagem">
+          <table className="recrut__tabela">
+            <thead>
+              <tr>
+                <th scope="col">Candidato</th>
+                <th scope="col">Motivo</th>
+                <th scope="col">Comentário</th>
+                <th scope="col">Data</th>
+              </tr>
+            </thead>
+            <tbody>
+              {itens.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    <button
+                      type="button"
+                      className="recrut__link"
+                      onClick={() => onAbrirCandidato(r.id)}
+                    >
+                      {r.nome}
+                    </button>
+                    {r.etapa && r.etapa !== "reprovados" ? (
+                      <div className="recrut__mudo">
+                        Em {NOME_DA_ETAPA[r.etapa]}
+                      </div>
+                    ) : null}
+                  </td>
+                  <td>{r.motivo ?? "—"}</td>
+                  <td>{r.comentario || "—"}</td>
+                  <td>{dataCurta(r.data)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <PaginacaoMostrando
+            rotulo="Páginas das reprovações"
+            pagina={atual}
+            porPagina={POR_PAGINA_REPROVACOES}
+            total={filtradas.length}
+            onIrPara={setPagina}
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -931,6 +931,7 @@ enum AuditAction {
   recrutamento_talentos_exportados             @map("recrutamento.talentos.exportados")
   recrutamento_pesquisa_enviada                @map("recrutamento.pesquisa.enviada")
   recrutamento_pesquisa_respondida             @map("recrutamento.pesquisa.respondida")
+  recrutamento_talento_dados_corrigidos        @map("recrutamento.talento.dados_corrigidos")
 }
 
 enum AuditResult {

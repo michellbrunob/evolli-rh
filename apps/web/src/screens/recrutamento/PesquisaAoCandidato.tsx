@@ -181,6 +181,7 @@ export function PesquisasDaFicha({
   candidaturaId,
   versao,
   onEnviar,
+  semCpf,
 }: {
   readonly cliente: ClienteDoRecrutamento;
   readonly candidaturaId: string;
@@ -188,6 +189,11 @@ export function PesquisasDaFicha({
   readonly versao: number;
   /** Sem ela (vaga fechada, fora do processo), não há o botão. */
   readonly onEnviar?: () => void;
+  /**
+   * R-123 — a pessoa ainda não tem CPF: o envio dá lugar a "Cadastrar CPF"
+   * (sem CPF não há como responder).
+   */
+  readonly semCpf?: { readonly nome: string; readonly onCadastrar: () => void };
 }) {
   const [lista, setLista] = useState<PesquisaDaCandidatura[] | null>(null);
   const [falha, setFalha] = useState(false);
@@ -205,13 +211,23 @@ export function PesquisasDaFicha({
     <section className="recrut__secao" aria-labelledby="ficha-pesquisas">
       <div className="recrut__cabecalho">
         <h2 id="ficha-pesquisas">Pesquisas</h2>
-        {onEnviar ? (
+        {semCpf ? (
+          <Button variant="secondary" onClick={semCpf.onCadastrar}>
+            Cadastrar CPF
+          </Button>
+        ) : onEnviar ? (
           <Button variant="secondary" onClick={onEnviar}>
             <IconePesquisas tamanho={16} />
             Enviar pesquisa
           </Button>
         ) : null}
       </div>
+      {semCpf ? (
+        <p className="recrut__alerta" style={{ margin: 0 }}>
+          Cadastre o CPF de {semCpf.nome} para enviar pesquisas. Sem ele, não dá
+          para responder pelo link.
+        </p>
+      ) : null}
       {falha ? (
         <p className="recrut__erro" role="alert">
           Não foi possível carregar as pesquisas.

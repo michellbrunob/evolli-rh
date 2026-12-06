@@ -43,7 +43,9 @@ export function VagaPublicada({
   const avisar = useAvisar();
   const [d, setD] = useState<DetalheDaVaga | null>(null);
   const [falha, setFalha] = useState<"nao_encontrada" | "erro" | null>(null);
-  const [estilo, setEstilo] = useState<EstiloDoTexto>("direto");
+  const [estilo, setEstilo] = useState<EstiloDoTexto>("curto");
+  // R-121 — "Gerar outro" passa ao modelo seguinte do estilo.
+  const [modelo, setModelo] = useState(0);
   const [qr, setQr] = useState(false);
   useEffect(() => {
     cliente
@@ -84,8 +86,9 @@ export function VagaPublicada({
       },
       estilo,
       "whatsapp",
+      modelo,
     );
-  }, [d, link, estilo, empresaNome]);
+  }, [d, link, estilo, modelo, empresaNome]);
 
   async function copiar(valor: string, ok: string) {
     try {
@@ -284,7 +287,10 @@ export function VagaPublicada({
               type="button"
               className="recrut__chip"
               aria-pressed={estilo === e}
-              onClick={() => setEstilo(e)}
+              onClick={() => {
+                setEstilo(e);
+                setModelo(0);
+              }}
             >
               {ESTILOS[e]}
             </button>
@@ -315,6 +321,9 @@ export function VagaPublicada({
           >
             Abrir no WhatsApp
           </a>
+          <Button variant="subtle" onClick={() => setModelo((m) => m + 1)}>
+            Gerar outro
+          </Button>
         </div>
       </section>
 

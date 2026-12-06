@@ -164,6 +164,60 @@ describe("T231 — rotas novas", () => {
     ).toEqual({ tela: "pesquisa", token: "a".repeat(32) });
   });
 
+  it("R-103/R-115/R-126: ordem, etapa e meta na URL (padrões omitidos)", () => {
+    const r: RotaDeRecrutamento = {
+      tela: "vaga",
+      vagaId: VAGA,
+      aba: "candidatos",
+      vista: "lista",
+      ordem: "nome",
+      etapa: "triagem",
+    };
+    const f = fragmentoDaRotaDeRecrutamento(r);
+    expect(f).toBe(
+      `#/recrutamento/vaga/${VAGA}?vista=lista&ordem=nome&etapa=triagem`,
+    );
+    expect(rotaDeRecrutamentoDoFragmento(f)).toEqual(r);
+    expect(
+      rotaDeRecrutamentoDoFragmento(
+        `#/recrutamento/vaga/${VAGA}?ordem=recentes&etapa=xyz&ordem2=1`,
+      ),
+    ).toEqual({
+      tela: "vaga",
+      vagaId: VAGA,
+      aba: "candidatos",
+      vista: "quadro",
+    });
+    const comMeta = rotaDeRecrutamentoDoFragmento(
+      `#/recrutamento/vaga/${VAGA}?aba=sobre&meta=1`,
+    );
+    expect(comMeta).toEqual({
+      tela: "vaga",
+      vagaId: VAGA,
+      aba: "sobre",
+      vista: "quadro",
+      meta: true,
+    });
+    expect(fragmentoDaRotaDeRecrutamento(comMeta!)).toBe(
+      `#/recrutamento/vaga/${VAGA}?aba=sobre&meta=1`,
+    );
+  });
+
+  it("R-126: vaga/<id>/indicadores leva à aba Indicadores", () => {
+    const r = rotaDeRecrutamentoDoFragmento(
+      `#/recrutamento/vaga/${VAGA}/indicadores`,
+    );
+    expect(r).toEqual({
+      tela: "vaga",
+      vagaId: VAGA,
+      aba: "indicadores",
+      vista: "quadro",
+    });
+    expect(fragmentoDaRotaDeRecrutamento(r!)).toBe(
+      `#/recrutamento/vaga/${VAGA}?aba=indicadores`,
+    );
+  });
+
   it.each([
     "#/carreiras/12345678901",
     "#/carreiras/ab",

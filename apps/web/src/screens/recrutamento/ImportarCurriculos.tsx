@@ -141,6 +141,7 @@ const MOTIVO_DO_CAMPO: Readonly<Record<string, string>> = {
   invalido: "Confira o valor.",
   incompleto: "Está incompleto.",
   repetido: "Repetido em outro arquivo deste lote.",
+  em_uso: "Já é de outra pessoa do banco de talentos.",
 };
 
 export function textoDoMotivo(motivo: string): string {
@@ -576,8 +577,8 @@ function LinhaDoArquivo({
   );
 }
 
-/** Os campos da pessoa (importação e cadastro). */
-function CamposDaPessoa({
+/** Os campos da pessoa (importação, cadastro e edição no perfil). */
+export function CamposDaPessoa({
   dados,
   erros,
   bloqueado,

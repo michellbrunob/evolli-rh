@@ -364,23 +364,48 @@ export function apagarRascunhoLocal(chave: string): void {
 
 // ---------------------------------------------------- lista de vagas
 
-export type OrdemDasVagas = "recentes" | "antigas" | "titulo" | "candidatos";
+/**
+ * R-111 — a ordem da lista. O padrão é "mais candidatos novos". As datas
+ * seguem a aba: abertas pela publicação, rascunhos pela última edição e
+ * encerradas pelo encerramento.
+ */
+export type OrdemDasVagas =
+  "novos" | "candidatos" | "recentes" | "antigas" | "titulo";
 
+/** R-112 — cada filtro aceita vários valores (lista vazia: todos). */
 export interface FiltrosDasVagas {
   busca: string;
-  area: string;
-  modelo: string;
-  regime: string;
-  nivel: string;
+  area: readonly string[];
+  modelo: readonly string[];
+  regime: readonly string[];
+  nivel: readonly string[];
 }
+
+export type GrupoDoFiltroDeVagas = Exclude<keyof FiltrosDasVagas, "busca">;
 
 export const FILTROS_VAZIOS: FiltrosDasVagas = {
   busca: "",
-  area: "",
-  modelo: "",
-  regime: "",
-  nivel: "",
+  area: [],
+  modelo: [],
+  regime: [],
+  nivel: [],
 };
+
+/** Quantos valores de filtro estão marcados (a busca não conta). */
+export function quantosFiltros(f: FiltrosDasVagas): number {
+  return f.area.length + f.modelo.length + f.regime.length + f.nivel.length;
+}
+
+/** A data que ordena a vaga na aba dela (R-111). */
+export function dataDaOrdem(v: ItemDaListaDeVagas): number {
+  const iso =
+    v.situacao === "publicada"
+      ? (v.publicadaEm ?? v.atualizadoEm)
+      : v.situacao === "encerrada"
+        ? (v.encerradaEm ?? v.atualizadoEm)
+        : v.atualizadoEm;
+  return new Date(iso).getTime();
+}
 
 /** Busca sem acento por título, área, cidade e nível (R-03). */
 export function filtrarVagas(
@@ -389,11 +414,13 @@ export function filtrarVagas(
   ordem: OrdemDasVagas,
 ): ItemDaListaDeVagas[] {
   const termo = semAcento(f.busca.trim());
+  const fora = (escolhidos: readonly string[], valor: string | null) =>
+    escolhidos.length > 0 && !escolhidos.includes(valor ?? "");
   const saida = lista.filter((v) => {
-    if (f.area && v.area !== f.area) return false;
-    if (f.modelo && v.modeloTrabalho !== f.modelo) return false;
-    if (f.regime && v.regime !== f.regime) return false;
-    if (f.nivel && v.nivel !== f.nivel) return false;
+    if (fora(f.area, v.area)) return false;
+    if (fora(f.modelo, v.modeloTrabalho)) return false;
+    if (fora(f.regime, v.regime)) return false;
+    if (fora(f.nivel, v.nivel)) return false;
     if (!termo) return true;
     const texto = semAcento(
       [
@@ -405,8 +432,7 @@ export function filtrarVagas(
     );
     return texto.includes(termo);
   });
-  const data = (v: ItemDaListaDeVagas) =>
-    new Date(v.publicadaEm ?? v.atualizadoEm).getTime();
+  const data = dataDaOrdem;
   return saida.sort((a, b) => {
     switch (ordem) {
       case "antigas":
@@ -414,11 +440,180 @@ export function filtrarVagas(
       case "titulo":
         return a.titulo.localeCompare(b.titulo, "pt-BR");
       case "candidatos":
-        return b.candidatos.total - a.candidatos.total;
+        return b.candidatos.total - a.candidatos.total || data(b) - data(a);
+      case "novos":
+        return (
+          b.candidatos.novos - a.candidatos.novos ||
+          b.candidatos.total - a.candidatos.total ||
+          data(b) - data(a)
+        );
       default:
         return data(b) - data(a);
     }
   });
+}
+
+/** R-105 — "Etapa 3 de 5 · Salário e benefícios" (o rascunho na lista). */
+export const NOMES_DAS_ETAPAS_DA_VAGA = [
+  "Sobre a vaga",
+  "Descrição",
+  "Salário e benefícios",
+  "Perfil ideal",
+  "Revisão",
+] as const;
+
+export function progressoDoRascunho(etapaAlcancada: number): string {
+  const n = Math.min(5, Math.max(1, Math.trunc(etapaAlcancada) || 1));
+  return `Etapa ${n} de 5 · ${NOMES_DAS_ETAPAS_DA_VAGA[n - 1]}`;
+}
+
+/** R-105 — "há 3 dias por Ana" / "hoje por Ana" (última edição). */
+export function editadoHa(
+  iso: string,
+  nome: string | null,
+  agora: Date = new Date(),
+): string {
+  const n = diasDesde(iso, agora);
+  const quando = n === 0 ? "hoje" : `há ${dias(n)}`;
+  return nome ? `${quando} por ${nome}` : quando;
+}
+
+/** R-105 — dias da publicação até a primeira contratação (encerradas). */
+export function diasAteContratar(v: {
+  publicadaEm: string | null;
+  primeiraContratacaoEm: string | null;
+}): number | null {
+  if (!v.publicadaEm || !v.primeiraContratacaoEm) return null;
+  return Math.max(
+    0,
+    Math.round(
+      (new Date(v.primeiraContratacaoEm).getTime() -
+        new Date(v.publicadaEm).getTime()) /
+        86_400_000,
+    ),
+  );
+}
+
+// ----------------------------------------------------------- funil
+
+/** R-103 — a ordem dos candidatos no funil (sem nota: sem IA). */
+export function ordenarCandidatos<
+  T extends { nome: string; sobrenome: string | null; criadoEm: string },
+>(lista: readonly T[], ordem: "recentes" | "antigos" | "nome"): T[] {
+  const data = (c: T) => new Date(c.criadoEm).getTime();
+  return [...lista].sort((a, b) => {
+    if (ordem === "nome")
+      return nomeCompleto(a).localeCompare(nomeCompleto(b), "pt-BR", {
+        sensitivity: "base",
+      });
+    return ordem === "antigos" ? data(a) - data(b) : data(b) - data(a);
+  });
+}
+
+// ------------------------------------------------- guarda da edição (R-116)
+
+const SECAO_DO_CAMPO: Readonly<
+  Partial<Record<keyof DadosDaVaga, { secao: string; nome: string }>>
+> = {
+  titulo: { secao: "Sobre a vaga", nome: "título" },
+  area: { secao: "Sobre a vaga", nome: "área" },
+  nivel: { secao: "Sobre a vaga", nome: "nível" },
+  modeloTrabalho: { secao: "Sobre a vaga", nome: "modelo de trabalho" },
+  modeloTrabalhoOutro: { secao: "Sobre a vaga", nome: "modelo de trabalho" },
+  cidade: { secao: "Sobre a vaga", nome: "cidade" },
+  uf: { secao: "Sobre a vaga", nome: "UF" },
+  regime: { secao: "Sobre a vaga", nome: "tipo de contrato" },
+  regimeOutro: { secao: "Sobre a vaga", nome: "tipo de contrato" },
+  descricao: { secao: "Descrição", nome: "descrição" },
+  formacaoMinima: { secao: "Requisitos", nome: "formação mínima" },
+  salarioMinimo: { secao: "Salário e benefícios", nome: "faixa salarial" },
+  salarioMaximo: { secao: "Salário e benefícios", nome: "faixa salarial" },
+  mostrarSalario: { secao: "Salário e benefícios", nome: "mostrar a faixa" },
+  beneficios: { secao: "Salário e benefícios", nome: "benefícios" },
+  perfilDesejado: { secao: "Perfil ideal", nome: "perfil desejado" },
+  competencias: { secao: "Perfil ideal", nome: "competências" },
+};
+
+const SECAO_DA_LISTA = {
+  responsabilidades: "Responsabilidades",
+  requisitosObrigatorios: "Requisitos obrigatórios",
+  requisitosDesejaveis: "Requisitos desejáveis",
+} as const;
+
+export interface MudancaDaVaga {
+  readonly secao: string;
+  readonly detalhe: string;
+}
+
+const igualJson = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * R-116 — o que mudou entre o salvo e o editado, por seção: "Sobre a vaga —
+ * Mudou título e cidade"; nas listas, "Novo item: “…”" e "Item removido:
+ * “…”". `total` conta os campos alterados ("3 alterações não salvas").
+ */
+export function mudancasDaVaga(
+  antes: DadosDaVaga,
+  depois: DadosDaVaga,
+): { total: number; itens: MudancaDaVaga[] } {
+  const porSecao = new Map<string, string[]>();
+  let total = 0;
+  for (const campo of Object.keys(SECAO_DO_CAMPO) as (keyof DadosDaVaga)[]) {
+    if (igualJson(antes[campo], depois[campo])) continue;
+    const { secao, nome } = SECAO_DO_CAMPO[campo]!;
+    const nomes = porSecao.get(secao) ?? [];
+    if (!nomes.includes(nome)) {
+      nomes.push(nome);
+      total += 1;
+    }
+    porSecao.set(secao, nomes);
+  }
+  const itens: MudancaDaVaga[] = [...porSecao].map(([secao, nomes]) => ({
+    secao,
+    detalhe: `Mudou ${listaComE(nomes)}`,
+  }));
+  for (const campo of Object.keys(
+    SECAO_DA_LISTA,
+  ) as (keyof typeof SECAO_DA_LISTA)[]) {
+    const a = itens_(antes[campo]);
+    const d = itens_(depois[campo]);
+    if (igualJson(a, d)) continue;
+    total += 1;
+    const novos = d.filter((x) => !a.includes(x));
+    const fora = a.filter((x) => !d.includes(x));
+    const partes = [
+      ...novos.map((x) => `Novo item: “${x}”`),
+      ...fora.map((x) => `Item removido: “${x}”`),
+    ];
+    itens.push({
+      secao: SECAO_DA_LISTA[campo],
+      detalhe: partes.length > 0 ? partes.join(" · ") : "Mudou a ordem",
+    });
+  }
+  return { total, itens };
+}
+
+const itens_ = (l: readonly string[]) =>
+  l.map((i) => i.trim()).filter((i) => i !== "");
+
+function listaComE(nomes: readonly string[]): string {
+  return nomes.length <= 1
+    ? (nomes[0] ?? "")
+    : `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
+}
+
+/** R-118 — move o item `de` para a posição `para` (sem sair dos limites). */
+export function moverItem<T>(
+  lista: readonly T[],
+  de: number,
+  para: number,
+): T[] {
+  if (para < 0 || para >= lista.length || de === para) return [...lista];
+  const nova = [...lista];
+  const [item] = nova.splice(de, 1);
+  nova.splice(para, 0, item!);
+  return nova;
 }
 
 /** Dias desde a data (para "Aberta há 12 dias"). */
@@ -530,13 +725,21 @@ export function dataEHora(iso: string): string {
 
 // ------------------------------------------------- divulgação (R-10)
 
-export type EstiloDoTexto = "direto" | "acolhedor" | "objetivo";
+/**
+ * R-121 — 4 estilos, cada um com 3 modelos. "Gerar outro" passa ao modelo
+ * seguinte do mesmo estilo. Sem IA: tudo sai dos dados da vaga.
+ */
+export type EstiloDoTexto = "curto" | "topicos" | "completo" | "cordial";
 
 export const ESTILOS: Readonly<Record<EstiloDoTexto, string>> = {
-  direto: "Direto",
-  acolhedor: "Acolhedor",
-  objetivo: "Em tópicos",
+  curto: "Curto",
+  topicos: "Em tópicos",
+  completo: "Completo",
+  cordial: "Cordial",
 };
+
+/** Quantos modelos cada estilo tem ("Gerar outro" dá a volta). */
+export const MODELOS_POR_ESTILO = 3;
 
 export interface VagaParaDivulgar {
   readonly titulo: string;
@@ -553,11 +756,16 @@ export interface VagaParaDivulgar {
   readonly link: string;
 }
 
-/** Texto pronto para WhatsApp ou redes, montado só com os dados da vaga. */
+/**
+ * Texto pronto para WhatsApp ou redes, montado só com os dados da vaga. O
+ * link vai sempre na última linha. `modelo` escolhe a variação do estilo
+ * (qualquer inteiro; dá a volta em `MODELOS_POR_ESTILO`).
+ */
 export function textoDeDivulgacao(
   v: VagaParaDivulgar,
   estilo: EstiloDoTexto,
   canal: "whatsapp" | "redes",
+  modelo = 0,
 ): string {
   const contrato =
     v.regime === "outro" && v.regimeOutro
@@ -568,27 +776,80 @@ export function textoDeDivulgacao(
     ? faixaSalarial(v.salarioMinimo, v.salarioMaximo)
     : null;
   const negrito = (t: string) => (canal === "whatsapp" ? `*${t}*` : t);
-  if (estilo === "objetivo") {
-    return [
-      `${negrito(`Vaga: ${v.titulo}`)} – ${v.empresa}`,
-      `• Local: ${onde}`,
-      `• Contrato: ${contrato}`,
-      ...(salario ? [`• Salário: ${salario}`] : []),
-      `Candidate-se: ${v.link}`,
-    ].join("\n");
-  }
-  if (estilo === "acolhedor") {
-    return [
-      `A ${v.empresa} está crescendo e procura alguém para a vaga de ${negrito(v.titulo)}.`,
-      `É uma oportunidade ${onde.toLocaleLowerCase("pt-BR")}, com contrato ${contrato}${salario ? ` e salário de ${salario.toLocaleLowerCase("pt-BR")}` : ""}.`,
-      `Conhece alguém com esse perfil? Compartilhe! Para se candidatar: ${v.link}`,
-    ].join("\n\n");
-  }
-  return [
-    `${negrito(`Estamos contratando: ${v.titulo}`)}`,
-    `${v.empresa} · ${onde} · ${contrato}${salario ? ` · ${salario}` : ""}`,
-    `Envie seu currículo: ${v.link}`,
-  ].join("\n");
+  const m =
+    ((Math.trunc(modelo) % MODELOS_POR_ESTILO) + MODELOS_POR_ESTILO) %
+    MODELOS_POR_ESTILO;
+  const minusculo = (t: string) => t.toLocaleLowerCase("pt-BR");
+  const linhas = (() => {
+    switch (estilo) {
+      case "topicos": {
+        const cabeca = [
+          `${negrito(`Vaga: ${v.titulo}`)} – ${v.empresa}`,
+          `${negrito(v.titulo)} | ${v.empresa}`,
+          `${negrito("Oportunidade aberta")}: ${v.titulo} (${v.empresa})`,
+        ][m]!;
+        const pe = [
+          `Candidate-se: ${v.link}`,
+          `Inscrições pelo link: ${v.link}`,
+          `Para participar: ${v.link}`,
+        ][m]!;
+        return [
+          cabeca,
+          `• Local: ${onde}`,
+          `• Contrato: ${contrato}`,
+          ...(salario ? [`• Salário: ${salario}`] : []),
+          pe,
+        ];
+      }
+      case "completo":
+        return [
+          [
+            `${negrito(`Vaga aberta: ${v.titulo}`)}`,
+            `${negrito(`${v.empresa} contrata: ${v.titulo}`)}`,
+            `${negrito(`Processo seletivo – ${v.titulo}`)}`,
+          ][m]!,
+          `Empresa: ${v.empresa}`,
+          `Modelo e local: ${onde}`,
+          `Contrato: ${contrato}`,
+          ...(salario ? [`Faixa salarial: ${salario}`] : []),
+          [
+            "Veja a descrição completa, os requisitos e os benefícios na página da vaga.",
+            "Na página da vaga estão as atividades, os requisitos e os benefícios.",
+            "Leia todos os detalhes da vaga antes de se candidatar.",
+          ][m]!,
+          `Candidate-se: ${v.link}`,
+        ];
+      case "cordial":
+        return [
+          [
+            `A ${v.empresa} está crescendo e procura alguém para a vaga de ${negrito(v.titulo)}.`,
+            `Que tal fazer parte da ${v.empresa}? Abrimos a vaga de ${negrito(v.titulo)}.`,
+            `Temos uma vaga de ${negrito(v.titulo)} na ${v.empresa} e queremos conhecer você.`,
+          ][m]!,
+          `É uma oportunidade ${minusculo(onde)}, com contrato ${contrato}${salario ? ` e salário de ${minusculo(salario)}` : ""}.`,
+          [
+            `Conhece alguém com esse perfil? Compartilhe! Para se candidatar: ${v.link}`,
+            `Se combina com você, candidate-se: ${v.link}`,
+            `Indique para quem tem o perfil. Inscrições: ${v.link}`,
+          ][m]!,
+        ];
+      default:
+        return [
+          [
+            `${negrito(`Estamos contratando: ${v.titulo}`)}`,
+            `${negrito(`Vaga: ${v.titulo}`)}`,
+            `${negrito(`Contratamos: ${v.titulo}`)}`,
+          ][m]!,
+          `${v.empresa} · ${onde} · ${contrato}${salario ? ` · ${salario}` : ""}`,
+          [
+            `Envie seu currículo: ${v.link}`,
+            `Candidate-se: ${v.link}`,
+            `Inscreva-se: ${v.link}`,
+          ][m]!,
+        ];
+    }
+  })();
+  return linhas.join(estilo === "cordial" ? "\n\n" : "\n");
 }
 
 // ------------------------------------------------------- currículo

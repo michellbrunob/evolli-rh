@@ -20,9 +20,14 @@ import {
   SecaoDoCadastro,
   type EtapaDoCadastro,
 } from "../../components/cadastro/CadastroEmEtapas";
-import { EmptyState, StatusBadge } from "../../components";
-import { Button, IconButton, ListaDeEscolha } from "../../ui";
-import { IconeMais, IconeRemover } from "../../ui/icones";
+import { EmptyState, FormActions, StatusBadge } from "../../components";
+import { Button, Dialog, IconButton, ListaDeEscolha } from "../../ui";
+import {
+  IconeDescer,
+  IconeMais,
+  IconeRemover,
+  IconeSubir,
+} from "../../ui/icones";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import { useGuardaDeSaida } from "../../app/guardaDeSaida";
 import {
@@ -34,6 +39,7 @@ import {
 } from "../../api/recrutamentoClient";
 import { useAvisar } from "../pesquisas/avisos";
 import { formatarInteiro, formatarReaisDoCampo } from "../../format/moeda";
+import { plural } from "../../format/plural";
 import {
   apagarRascunhoLocal,
   AREAS,
@@ -46,6 +52,8 @@ import {
   LIMITES,
   lerRascunhoLocal,
   MODELOS,
+  moverItem,
+  mudancasDaVaga,
   NIVEIS,
   REGIMES,
   resumoDosErros,
@@ -58,6 +66,7 @@ import {
   RECRUTAMENTO_TITULO_ID,
   type RotaDeRecrutamento,
 } from "./rotasDeRecrutamento";
+import "./RecrutamentoVagas.css";
 
 const ETAPAS: readonly EtapaDoCadastro[] = [
   {
@@ -149,11 +158,13 @@ export function NovaVaga({
   const [naoEncontrada, setNaoEncontrada] = useState(false);
   const [continuando, setContinuando] = useState(false);
   const [disponiveis, setDisponiveis] = useState<
-    { id: string; nome: string }[] | null
+    { id: string; nome: string; detalhe?: string | null }[] | null
   >(null);
   const [beneficioAvulso, setBeneficioAvulso] = useState("");
   const [textoMin, setTextoMin] = useState("");
   const [textoMax, setTextoMax] = useState("");
+  /** R-116 — a pergunta da saída com algo não salvo. */
+  const [perguntaSaida, setPerguntaSaida] = useState(false);
 
   const editandoPublicada = situacao !== "rascunho";
   const chave = chaveDoRascunho(empresaId, idDaVaga);
@@ -190,6 +201,18 @@ export function NovaVaga({
         setAtual(r.etapa - 1);
         setAlcancada(r.alcancada - 1);
         setContinuando(true);
+      } else {
+        // R-117 — a vaga nova já começa com a cidade e a UF da empresa.
+        Promise.resolve()
+          .then(() => cliente.localDaEmpresa())
+          .then((l) => {
+            if (!vivo || !l || (!l.cidade && !l.uf)) return;
+            const comLocal = (d: DadosDaVaga): DadosDaVaga =>
+              d.cidade || d.uf ? d : { ...d, cidade: l.cidade, uf: l.uf };
+            setDados(comLocal);
+            setSalvo(comLocal);
+          })
+          .catch(() => undefined);
       }
       return () => {
         vivo = false;
@@ -262,9 +285,11 @@ export function NovaVaga({
     if (vagaId || marcouPadrao.current || !disponiveis || continuando) return;
     marcouPadrao.current = true;
     if (disponiveis.length === 0) return;
-    const padrao = disponiveis
-      .slice(0, LIMITES.beneficios)
-      .map((b) => ({ beneficioId: b.id, nome: b.nome, detalhe: null }));
+    const padrao = disponiveis.slice(0, LIMITES.beneficios).map((b) => ({
+      beneficioId: b.id,
+      nome: b.nome,
+      detalhe: b.detalhe ?? null,
+    }));
     setDados((d) =>
       d.beneficios.length === 0 ? { ...d, beneficios: padrao } : d,
     );
@@ -314,21 +339,56 @@ export function NovaVaga({
     }
   }
 
+  function irParaFora() {
+    if (idDaVaga && editandoPublicada)
+      onNavegar({
+        tela: "vaga",
+        vagaId: idDaVaga,
+        aba: "sobre",
+        vista: "quadro",
+      });
+    else
+      onNavegar({
+        tela: "lista",
+        aba: idDaVaga ? "rascunhos" : "abertas",
+      });
+  }
+
+  /**
+   * R-116 — com algo não salvo, a própria tela pergunta: no rascunho,
+   * manter o rascunho ou descartar; na vaga publicada, salvar e sair ou
+   * sair sem salvar, com a lista do que mudou. Salvando, quem pergunta é a
+   * guarda global.
+   */
   function sair() {
-    guarda.solicitarSaida({
-      executar: () =>
-        idDaVaga && editandoPublicada
-          ? onNavegar({
-              tela: "vaga",
-              vagaId: idDaVaga,
-              aba: "sobre",
-              vista: "quadro",
-            })
-          : onNavegar({
-              tela: "lista",
-              aba: idDaVaga ? "rascunhos" : "abertas",
-            }),
-    });
+    if (pendente && !ocupado) {
+      setPerguntaSaida(true);
+      return;
+    }
+    guarda.solicitarSaida({ executar: irParaFora });
+  }
+
+  function sairMantendoRascunho() {
+    if (valeGuardar(dados))
+      gravarRascunhoLocal(chave, {
+        dados,
+        etapa: atual + 1,
+        alcancada: alcancada + 1,
+      });
+    setPerguntaSaida(false);
+    irParaFora();
+  }
+
+  function sairDescartando() {
+    if (usaRascunhoLocal) apagarRascunhoLocal(chave);
+    setPerguntaSaida(false);
+    irParaFora();
+  }
+
+  async function salvarESair() {
+    const ok = await salvarAlteracoes();
+    setPerguntaSaida(false);
+    if (ok) irParaFora();
   }
 
   function irPara(indice: number) {
@@ -396,13 +456,13 @@ export function NovaVaga({
     }
   }
 
-  async function salvarAlteracoes() {
-    if (!idDaVaga) return;
+  async function salvarAlteracoes(): Promise<boolean> {
+    if (!idDaVaga) return false;
     const pend = etapaComPendencia(dados);
     if (pend !== null) {
       setAtual(pend - 1);
       conferir(pend - 1);
-      return;
+      return false;
     }
     setOcupado(true);
     setMensagem("");
@@ -415,6 +475,7 @@ export function NovaVaga({
             ? "Os candidatos já veem a vaga atualizada."
             : "A vaga continua encerrada.",
       });
+      return true;
     } catch (e) {
       setMensagem(
         mensagemDoServidor(
@@ -422,6 +483,7 @@ export function NovaVaga({
           "Não foi possível salvar as alterações. Nada mudou; tente de novo.",
         ),
       );
+      return false;
     } finally {
       setOcupado(false);
     }
@@ -553,6 +615,22 @@ export function NovaVaga({
                 )
               }
             />
+            <span className="recrut-vagas__ordem">
+              <IconButton
+                label={`Subir ${rotulo.toLocaleLowerCase("pt-BR")} ${i + 1}`}
+                icon={<IconeSubir tamanho={16} />}
+                variant="subtle"
+                disabled={i === 0}
+                onClick={() => mudar(campo, moverItem(lista, i, i - 1))}
+              />
+              <IconButton
+                label={`Descer ${rotulo.toLocaleLowerCase("pt-BR")} ${i + 1}`}
+                icon={<IconeDescer tamanho={16} />}
+                variant="subtle"
+                disabled={i === lista.length - 1}
+                onClick={() => mudar(campo, moverItem(lista, i, i + 1))}
+              />
+            </span>
             <IconButton
               label={`Remover ${rotulo.toLocaleLowerCase("pt-BR")} ${i + 1}`}
               icon={<IconeRemover tamanho={16} />}
@@ -591,14 +669,18 @@ export function NovaVaga({
   );
   const marcado = (id: string) =>
     dados.beneficios.some((b) => b.beneficioId === id);
-  const alternarBeneficio = (b: { id: string; nome: string }) =>
+  const alternarBeneficio = (b: {
+    id: string;
+    nome: string;
+    detalhe?: string | null;
+  }) =>
     mudar(
       "beneficios",
       marcado(b.id)
         ? dados.beneficios.filter((x) => x.beneficioId !== b.id)
         : [
             ...dados.beneficios,
-            { beneficioId: b.id, nome: b.nome, detalhe: null },
+            { beneficioId: b.id, nome: b.nome, detalhe: b.detalhe ?? null },
           ],
     );
   const incluirAvulso = () => {
@@ -951,7 +1033,12 @@ export function NovaVaga({
                     }
                     onChange={() => alternarBeneficio(b)}
                   />
-                  <span>{b.nome}</span>
+                  <span>
+                    {b.nome}
+                    {b.detalhe ? (
+                      <span className="recrut-vagas__detalhe">{b.detalhe}</span>
+                    ) : null}
+                  </span>
                 </label>
               ))
             )}
@@ -1145,10 +1232,19 @@ export function NovaVaga({
     <div className="recrut__revisao">
       <div className="recrut__revisao-cartao">
         <header>
-          <h3>{dados.titulo.trim() || "Sem título"}</h3>
-          <StatusBadge variant={pronta ? "success" : "warning"}>
-            {pronta ? "Pronta para publicar" : "Falta completar"}
-          </StatusBadge>
+          <h3>
+            {dados.titulo.trim() || "Sem título"}{" "}
+            <StatusBadge variant={pronta ? "success" : "warning"}>
+              {pronta ? "Pronta para publicar" : "Falta completar"}
+            </StatusBadge>
+          </h3>
+          <Button
+            variant="subtle"
+            aria-label="Editar sobre a vaga"
+            onClick={() => irPara(0)}
+          >
+            Editar
+          </Button>
         </header>
         <p className="recrut__mudo" style={{ marginTop: 0 }}>
           {[AREAS[dados.area ?? ""], NIVEIS[dados.nivel ?? ""], empresaNome]
@@ -1214,7 +1310,9 @@ export function NovaVaga({
           <dt>Benefícios</dt>
           <dd>
             {dados.beneficios.length
-              ? dados.beneficios.map((b) => b.nome).join(", ")
+              ? dados.beneficios
+                  .map((b) => (b.detalhe ? `${b.nome} (${b.detalhe})` : b.nome))
+                  .join(", ")
               : "—"}
           </dd>
         </dl>,
@@ -1249,86 +1347,173 @@ export function NovaVaga({
       : "Nova vaga";
   const proximo =
     atual < 4 ? `Próximo: ${ETAPAS[atual + 1]!.titulo}` : undefined;
-  const alteracoes = pendente ? "Há alterações não salvas" : "Tudo salvo";
-
-  return (
-    <CadastroEmEtapas
-      tituloId={RECRUTAMENTO_TITULO_ID}
-      titulo={titulo}
-      descricao={
-        editandoPublicada
-          ? `Salvar não muda a situação: a vaga continua ${situacao === "publicada" ? "publicada" : "encerrada"}${
-              totalCandidatos > 0
-                ? " e os candidatos continuam no processo"
-                : ""
-            }.`
-          : "Descreva a vaga em 5 etapas. Ela ganha um link próprio ao publicar."
-      }
-      rotuloVoltar={
-        editandoPublicada ? "Voltar para a vaga" : "Voltar para as vagas"
-      }
-      onVoltarDaPagina={sair}
-      etapas={ETAPAS}
-      atual={atual}
-      alcancada={alcancada}
-      onIrParaEtapa={irPara}
-      onSubmit={onSubmit}
-      rotuloConcluir={editandoPublicada ? "Salvar alterações" : "Publicar vaga"}
-      {...(proximo ? { rotuloDoProximo: proximo } : {})}
-      ocupado={ocupado}
-      cancelarEmTodaEtapa
-      rotuloDoFormulario={titulo}
-      paineis={[etapa1, etapa2, etapa3, etapa4, etapa5]}
-      {...(mensagem
-        ? {
-            mensagem: (
-              <p className="recrut__erro" role="alert" style={{ margin: 0 }}>
-                {mensagem}
-              </p>
-            ),
-          }
-        : {})}
-      {...(continuando
-        ? {
-            aposCabecalho: (
-              <div className="recrut__aviso-rascunho" role="status">
-                <span>
-                  <strong>Continuando de onde você parou.</strong> O rascunho
-                  desta vaga estava guardado neste navegador.
-                </span>
-                <Button variant="secondary" onClick={comecarDoZero}>
-                  {idDaVaga
-                    ? "Descartar o que não foi salvo"
-                    : "Começar do zero"}
-                </Button>
-              </div>
-            ),
-          }
-        : {})}
-      acoesDoProgresso={
-        editandoPublicada ? (
-          <>
-            <span className="recrut__mudo">{alteracoes}</span>
-            {atual < 4 ? (
-              <Button
-                variant="secondary"
-                onClick={() => void salvarAlteracoes()}
-                disabled={ocupado || !pendente}
-              >
-                Salvar alterações
-              </Button>
-            ) : null}
-          </>
-        ) : (
+  const mudancas = mudancasDaVaga(salvo, dados);
+  const alteracoes =
+    mudancas.total > 0
+      ? plural(mudancas.total, "alteração não salva", "alterações não salvas")
+      : pendente
+        ? "Há alterações não salvas"
+        : "Tudo salvo";
+  const janelaDeSaida = editandoPublicada ? (
+    <Dialog
+      aberto={perguntaSaida}
+      titulo="Sair sem salvar as alterações?"
+      descricao="O que mudou nesta vaga ainda não foi salvo. Os candidatos continuam vendo a versão anterior."
+      bloqueado={ocupado}
+      onFechar={() => setPerguntaSaida(false)}
+      rodape={
+        <FormActions>
           <Button
             variant="secondary"
-            onClick={() => void salvarRascunho()}
+            onClick={() => {
+              setPerguntaSaida(false);
+              irParaFora();
+            }}
             disabled={ocupado}
           >
-            Salvar rascunho
+            Sair sem salvar
           </Button>
-        )
+          <Button
+            variant="secondary"
+            onClick={() => setPerguntaSaida(false)}
+            disabled={ocupado}
+          >
+            Continuar editando
+          </Button>
+          <Button onClick={() => void salvarESair()} disabled={ocupado}>
+            {ocupado ? "Salvando…" : "Salvar e sair"}
+          </Button>
+        </FormActions>
       }
-    />
+    >
+      {mudancas.itens.length > 0 ? (
+        <>
+          <p style={{ marginTop: 0 }}>
+            <strong>O que mudou</strong>
+          </p>
+          <ul className="recrut-vagas__mudancas">
+            {mudancas.itens.map((m) => (
+              <li key={`${m.secao}-${m.detalhe}`}>
+                <strong>{m.secao}</strong> — {m.detalhe}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+    </Dialog>
+  ) : (
+    <Dialog
+      aberto={perguntaSaida}
+      titulo="Sair sem publicar a vaga?"
+      descricao={
+        valeGuardar(dados)
+          ? "O rascunho fica guardado neste navegador e você continua de onde parou. Descartar apaga o que não foi salvo."
+          : "Ainda não há o que guardar como rascunho. Descartar apaga o que foi preenchido."
+      }
+      onFechar={() => setPerguntaSaida(false)}
+      rodape={
+        <FormActions>
+          <Button variant="secondary" onClick={sairDescartando}>
+            Descartar mudanças
+          </Button>
+          <Button variant="secondary" onClick={() => setPerguntaSaida(false)}>
+            Continuar editando
+          </Button>
+          {valeGuardar(dados) ? (
+            <Button onClick={sairMantendoRascunho}>
+              Sair e manter rascunho
+            </Button>
+          ) : null}
+        </FormActions>
+      }
+    >
+      {null}
+    </Dialog>
+  );
+
+  return (
+    <>
+      {janelaDeSaida}
+      <CadastroEmEtapas
+        tituloId={RECRUTAMENTO_TITULO_ID}
+        titulo={titulo}
+        descricao={
+          editandoPublicada
+            ? `Salvar não muda a situação: a vaga continua ${situacao === "publicada" ? "publicada" : "encerrada"}${
+                totalCandidatos > 0
+                  ? " e os candidatos continuam no processo"
+                  : ""
+              }.`
+            : "Descreva a vaga em 5 etapas. Ela ganha um link próprio ao publicar."
+        }
+        rotuloVoltar={
+          editandoPublicada ? "Voltar para a vaga" : "Voltar para as vagas"
+        }
+        onVoltarDaPagina={sair}
+        etapas={ETAPAS}
+        atual={atual}
+        alcancada={alcancada}
+        onIrParaEtapa={irPara}
+        onSubmit={onSubmit}
+        rotuloConcluir={
+          editandoPublicada ? "Salvar alterações" : "Publicar vaga"
+        }
+        {...(proximo ? { rotuloDoProximo: proximo } : {})}
+        ocupado={ocupado}
+        cancelarEmTodaEtapa
+        rotuloDoFormulario={titulo}
+        paineis={[etapa1, etapa2, etapa3, etapa4, etapa5]}
+        {...(mensagem
+          ? {
+              mensagem: (
+                <p className="recrut__erro" role="alert" style={{ margin: 0 }}>
+                  {mensagem}
+                </p>
+              ),
+            }
+          : {})}
+        {...(continuando
+          ? {
+              aposCabecalho: (
+                <div className="recrut__aviso-rascunho" role="status">
+                  <span>
+                    <strong>Continuando de onde você parou.</strong> O rascunho
+                    desta vaga estava guardado neste navegador.
+                  </span>
+                  <Button variant="secondary" onClick={comecarDoZero}>
+                    {idDaVaga
+                      ? "Descartar o que não foi salvo"
+                      : "Começar do zero"}
+                  </Button>
+                </div>
+              ),
+            }
+          : {})}
+        acoesDoProgresso={
+          editandoPublicada ? (
+            <>
+              <span className="recrut__mudo">{alteracoes}</span>
+              {atual < 4 ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => void salvarAlteracoes()}
+                  disabled={ocupado || !pendente}
+                >
+                  Salvar alterações
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <Button
+              variant="secondary"
+              onClick={() => void salvarRascunho()}
+              disabled={ocupado}
+            >
+              Salvar rascunho
+            </Button>
+          )
+        }
+      />
+    </>
   );
 }

@@ -409,7 +409,9 @@ export interface ErroDoCampo {
     | "abaixo_do_minimo"
     | "maximo_menor"
     | "incompleto"
-    | "repetido";
+    | "repetido"
+    // R-107 — o CPF ou o e-mail já é de outra pessoa do banco.
+    | "em_uso";
 }
 
 // ---------------------------------------------------------------- vaga
@@ -896,6 +898,89 @@ export function destinatariosDoEncerramento<T extends CandidaturaParaAviso>(
     saida.push(c);
   }
   return saida;
+}
+
+/**
+ * R-122 — a prévia do encerramento: por etapa em andamento, quantos recebem
+ * de quantos estão lá; quem fica sem o aviso por não ter e-mail válido (só
+ * o nome); e quem não recebe por regra (aprovados e reprovados).
+ */
+export function resumoDoEncerramento(
+  candidaturas: readonly (CandidaturaParaAviso & {
+    readonly nome: string;
+    readonly sobrenome: string | null;
+  })[],
+) {
+  const recebem = new Set(
+    destinatariosDoEncerramento(candidaturas).map((c) => c.id),
+  );
+  const porEtapa = (["inscritos", "triagem", "entrevista"] as const).map(
+    (etapa) => {
+      const daEtapa = candidaturas.filter(
+        (c) => c.etapa === etapa && !c.colaboradorId,
+      );
+      return {
+        etapa,
+        recebem: daEtapa.filter((c) => recebem.has(c.id)).length,
+        total: daEtapa.length,
+      };
+    },
+  );
+  const semEmail = candidaturas
+    .filter(
+      (c) =>
+        ["inscritos", "triagem", "entrevista"].includes(c.etapa) &&
+        !c.colaboradorId &&
+        !enderecoValido(normalizarEndereco(c.email)),
+    )
+    .map((c) => [c.nome, c.sobrenome].filter(Boolean).join(" "));
+  return {
+    avisados: recebem.size,
+    porEtapa,
+    semEmail,
+    aprovados: candidaturas.filter((c) => c.etapa === "aprovados").length,
+    reprovados: candidaturas.filter((c) => c.etapa === "reprovados").length,
+  };
+}
+
+// ------------------------------------------- benefício na vaga (R-119)
+
+const REAIS = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/**
+ * R-119 — o detalhe do valor do benefício do módulo Benefícios, como a vaga
+ * mostra: "R$ 30,00 por dia útil", "R$ 500,00 por mês", "Valor por faixa
+ * etária · coparticipação". Sem valor conhecido: `null`.
+ */
+export function detalheDoBeneficio(
+  tipoValor: string,
+  regras: unknown,
+): string | null {
+  const r = (typeof regras === "object" && regras !== null ? regras : {}) as {
+    valorMensal?: unknown;
+    valorDia?: unknown;
+    coparticipacao?: unknown;
+  };
+  const valor = (v: unknown) =>
+    typeof v === "number" && Number.isFinite(v) && v > 0
+      ? `R$ ${REAIS.format(v)}`
+      : null;
+  const base =
+    tipoValor === "fixo"
+      ? valor(r.valorMensal) && `${valor(r.valorMensal)} por mês`
+      : tipoValor === "dia_util"
+        ? valor(r.valorDia) && `${valor(r.valorDia)} por dia útil`
+        : tipoValor === "faixa_etaria"
+          ? "Valor por faixa etária"
+          : null;
+  const partes = [
+    base,
+    r.coparticipacao === true ? "coparticipação" : null,
+  ].filter((p): p is string => !!p);
+  return partes.length > 0 ? partes.join(" · ") : null;
 }
 
 // ------------------------------------------------------ envios públicos

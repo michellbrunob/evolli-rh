@@ -4,7 +4,7 @@
  * ficha do candidato, contratar, banco de talentos e perfil). Só RH e
  * master; quem grava ou recusa é sempre o servidor.
  */
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   useTrilhaComplementar,
   type NivelDaTrilha,
@@ -62,7 +62,16 @@ export function RecrutamentoModulo({
   /** As chamadas ao servidor (os testes passam um falso). */
   readonly cliente?: ClienteDoRecrutamento;
 }) {
-  useTrilhaComplementar(niveisDaTrilha(rota, onNavegar), () =>
+  // R-124 — o título de cada vaga vista, para a trilha ("Vagas / {título}").
+  const [titulos, setTitulos] = useState<Readonly<Record<string, string>>>({});
+  const anotarTitulo = useCallback(
+    (vagaId: string, titulo: string) =>
+      setTitulos((m) =>
+        m[vagaId] === titulo ? m : { ...m, [vagaId]: titulo },
+      ),
+    [],
+  );
+  useTrilhaComplementar(niveisDaTrilha(rota, onNavegar, titulos), () =>
     onNavegar(
       rota.tela === "banco" ||
         rota.tela === "talento" ||
@@ -103,6 +112,7 @@ export function RecrutamentoModulo({
         empresaNome={empresaNome}
         papel={papel}
         onAbrirAdmitido={onAbrirAdmitido}
+        onTitulo={anotarTitulo}
         onNavegar={onNavegar}
       />
     </GarantirAvisos>
@@ -113,7 +123,10 @@ export function RecrutamentoModulo({
 export function niveisDaTrilha(
   rota: RotaDeRecrutamento,
   onNavegar: (rota: RotaDeRecrutamento) => void,
+  /** R-124 — os títulos já conhecidos, por vaga ("Vaga" enquanto carrega). */
+  titulos: Readonly<Record<string, string>> = {},
 ): readonly NivelDaTrilha[] | null {
+  const tituloDa = (vagaId: string) => titulos[vagaId] ?? "Vaga";
   const vagas: NivelDaTrilha = {
     rotulo: "Vagas",
     onSelecionar: () => onNavegar({ tela: "lista", aba: "abertas" }),
@@ -130,11 +143,11 @@ export function niveisDaTrilha(
     case "editar":
       return [vagas, { rotulo: "Editar vaga" }];
     case "vaga":
-      return [vagas, { rotulo: "Vaga" }];
+      return [vagas, { rotulo: tituloDa(rota.vagaId) }];
     case "candidato":
     case "contratar": {
       const vaga: NivelDaTrilha = {
-        rotulo: "Vaga",
+        rotulo: tituloDa(rota.vagaId),
         onSelecionar: () =>
           onNavegar({
             tela: "vaga",
@@ -156,7 +169,7 @@ export function niveisDaTrilha(
         ? [
             vagas,
             {
-              rotulo: "Vaga",
+              rotulo: tituloDa(rota.vagaId!),
               onSelecionar: () =>
                 onNavegar({
                   tela: "vaga",
@@ -178,9 +191,11 @@ function Tela({
   empresaNome,
   papel,
   onAbrirAdmitido,
+  onTitulo,
   onNavegar,
 }: {
   readonly rota: RotaDeRecrutamento;
+  readonly onTitulo: (vagaId: string, titulo: string) => void;
   readonly cliente: ClienteDoRecrutamento;
   readonly empresaId: string | null;
   readonly empresaNome: string;
@@ -232,7 +247,11 @@ function Tela({
           vagaId={rota.vagaId}
           aba={rota.aba}
           vista={rota.vista}
+          ordem={rota.ordem ?? "recentes"}
+          etapa={rota.etapa ?? null}
+          abrirMeta={rota.meta === true}
           empresaNome={empresaNome}
+          onTitulo={onTitulo}
           onNavegar={onNavegar}
         />
       );
@@ -242,6 +261,7 @@ function Tela({
           cliente={cliente}
           vagaId={rota.vagaId}
           candidaturaId={rota.candidaturaId}
+          onTitulo={onTitulo}
           onNavegar={onNavegar}
         />
       );

@@ -131,30 +131,30 @@ correção entrar nesta branch.
 | ----- | ---- | ----------------------------------------------------------------------------------------------------------------------------------- | ------- | --------- |
 | R-101 | R-22 | Página de carreiras: capa, cabeçalho com logo/porte/redes, duas colunas, busca e filtro por área, cartões com salário e "há X".     | Alto    | corrigida |
 | R-102 | R-19 | Página da vaga: topo na cor da marca, Compartilhar, abas âncora, cartão lateral (salário, local, modelo, contrato, nível), convite. | Alto    | corrigida |
-| R-103 | R-13 | Funil sem ordenação (mais recentes, mais antigos, nome) na URL.                                                                     | Médio   | aberta    |
-| R-104 | R-13 | "Adicionar a outra vaga" em lote no funil e na ficha, sem duplicar.                                                                 | Médio   | aberta    |
-| R-105 | R-03 | Colunas da lista de vagas por aba (modelo/contrato, barra por etapa, para triar; etapa do rascunho; aprovados e dias).              | Médio   | aberta    |
-| R-106 | R-24 | Banco de talentos sem seleção de linhas e ações em lote (levar a uma vaga, excluir, limpar com Esc).                                | Médio   | aberta    |
-| R-107 | R-25 | Perfil do talento: editar dados, copiar link do perfil, escrever anotação.                                                          | Médio   | aberta    |
-| R-108 | R-18 | Indicadores sem a tabela de reprovações com busca e paginação.                                                                      | Médio   | aberta    |
-| R-109 | R-18 | Indicadores com menos de 3 candidatos mostram gráficos; falta o destaque "Para triar".                                              | Médio   | aberta    |
-| R-110 | R-15 | Ficha sem visualizador do currículo (páginas e zoom).                                                                               | Médio   | aberta    |
-| R-111 | R-03 | Ordenação da lista de vagas (padrão "mais candidatos novos"; encerradas pelo encerramento).                                         | Baixo   | aberta    |
-| R-112 | R-03 | Filtros da lista de vagas com multisseleção e chips removíveis.                                                                     | Baixo   | aberta    |
-| R-113 | R-03 | Cartões do resumo com os subtextos; menu da vaga com "Ver página pública".                                                          | Baixo   | aberta    |
-| R-114 | R-24 | Banco: filtro por cidade, cartão "Cadastro aberto", estado vazio com ações, "Mostrando a–b de N".                                   | Baixo   | aberta    |
-| R-115 | R-13 | Lista do funil com "Mostrar mais" de 50 e filtro de etapa na URL.                                                                   | Baixo   | aberta    |
-| R-116 | R-04 | Guarda de saída da vaga: manter rascunho, salvar e sair, lista do que mudou.                                                        | Baixo   | aberta    |
-| R-117 | R-05 | Cidade da vaga já preenchida com a da empresa.                                                                                      | Baixo   | aberta    |
-| R-118 | R-06 | Reordenar responsabilidades e requisitos.                                                                                           | Baixo   | aberta    |
-| R-119 | R-07 | Benefício do módulo com o detalhe de valor.                                                                                         | Baixo   | aberta    |
-| R-120 | R-09 | Revisão: "Editar" no cartão do topo (etapa 1).                                                                                      | Baixo   | aberta    |
-| R-121 | R-10 | Texto de divulgação com 4 estilos e "Gerar outro".                                                                                  | Baixo   | aberta    |
-| R-122 | R-11 | Encerrar: divisão por etapa, alerta de quem está sem e-mail e quem não recebe.                                                      | Baixo   | aberta    |
-| R-123 | R-15 | Ficha: busca de candidato, filtro da linha do tempo, e-mail completo da reprovação, "Cadastrar CPF".                                | Baixo   | aberta    |
-| R-124 | R-01 | Trilha do detalhe com o título da vaga.                                                                                             | Baixo   | aberta    |
+| R-103 | R-13 | Funil sem ordenação (mais recentes, mais antigos, nome) na URL.                                                                     | Médio   | corrigida |
+| R-104 | R-13 | "Adicionar a outra vaga" em lote no funil e na ficha, sem duplicar.                                                                 | Médio   | corrigida |
+| R-105 | R-03 | Colunas da lista de vagas por aba (modelo/contrato, barra por etapa, para triar; etapa do rascunho; aprovados e dias).              | Médio   | corrigida |
+| R-106 | R-24 | Banco de talentos sem seleção de linhas e ações em lote (levar a uma vaga, excluir, limpar com Esc).                                | Médio   | corrigida |
+| R-107 | R-25 | Perfil do talento: editar dados, copiar link do perfil, escrever anotação.                                                          | Médio   | corrigida |
+| R-108 | R-18 | Indicadores sem a tabela de reprovações com busca e paginação.                                                                      | Médio   | corrigida |
+| R-109 | R-18 | Indicadores com menos de 3 candidatos mostram gráficos; falta o destaque "Para triar".                                              | Médio   | corrigida |
+| R-110 | R-15 | Ficha sem visualizador do currículo (páginas e zoom).                                                                               | Médio   | corrigida |
+| R-111 | R-03 | Ordenação da lista de vagas (padrão "mais candidatos novos"; encerradas pelo encerramento).                                         | Baixo   | corrigida |
+| R-112 | R-03 | Filtros da lista de vagas com multisseleção e chips removíveis.                                                                     | Baixo   | corrigida |
+| R-113 | R-03 | Cartões do resumo com os subtextos; menu da vaga com "Ver página pública".                                                          | Baixo   | corrigida |
+| R-114 | R-24 | Banco: filtro por cidade, cartão "Cadastro aberto", estado vazio com ações, "Mostrando a–b de N".                                   | Baixo   | corrigida |
+| R-115 | R-13 | Lista do funil com "Mostrar mais" de 50 e filtro de etapa na URL.                                                                   | Baixo   | corrigida |
+| R-116 | R-04 | Guarda de saída da vaga: manter rascunho, salvar e sair, lista do que mudou.                                                        | Baixo   | corrigida |
+| R-117 | R-05 | Cidade da vaga já preenchida com a da empresa.                                                                                      | Baixo   | corrigida |
+| R-118 | R-06 | Reordenar responsabilidades e requisitos.                                                                                           | Baixo   | corrigida |
+| R-119 | R-07 | Benefício do módulo com o detalhe de valor.                                                                                         | Baixo   | corrigida |
+| R-120 | R-09 | Revisão: "Editar" no cartão do topo (etapa 1).                                                                                      | Baixo   | corrigida |
+| R-121 | R-10 | Texto de divulgação com 4 estilos e "Gerar outro".                                                                                  | Baixo   | corrigida |
+| R-122 | R-11 | Encerrar: divisão por etapa, alerta de quem está sem e-mail e quem não recebe.                                                      | Baixo   | corrigida |
+| R-123 | R-15 | Ficha: busca de candidato, filtro da linha do tempo, e-mail completo da reprovação, "Cadastrar CPF".                                | Baixo   | corrigida |
+| R-124 | R-01 | Trilha do detalhe com o título da vaga.                                                                                             | Baixo   | corrigida |
 | R-125 | R-23 | Cadastro público com os 3 pontos de garantia.                                                                                       | Baixo   | corrigida |
-| R-126 | R-12 | Subtítulo do detalhe com o modelo; `vaga/{id}/indicadores` redireciona; `meta=1` na URL.                                            | Baixo   | aberta    |
+| R-126 | R-12 | Subtítulo do detalhe com o modelo; `vaga/{id}/indicadores` redireciona; `meta=1` na URL.                                            | Baixo   | corrigida |
 
 ## Decisões a confirmar (lacunas do levantamento)
 

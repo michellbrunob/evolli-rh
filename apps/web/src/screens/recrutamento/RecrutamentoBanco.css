@@ -1,0 +1,79 @@
+/*
+ * T231 — R-106 a R-110 e R-114: seleção do banco, perfil do talento,
+ * destaque "Para triar", tabela de reprovações e visualizador do currículo.
+ * Só tokens; botões e caixas de seleção pelos padrões do sistema.
+ */
+
+.recrut-banco__marca {
+  width: 40px;
+}
+
+.recrut-banco__marca input {
+  margin: 0;
+}
+
+.recrut-banco__linha--marcada {
+  background: var(--estado-selecao-superficie);
+}
+
+.recrut-banco__busca-cidade {
+  max-width: 220px;
+}
+
+/* Destaque "Para triar" (indicadores). */
+.recrut-destaque {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-md);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+}
+
+.recrut-destaque__texto {
+  display: grid;
+  gap: var(--space-xxs);
+}
+
+.recrut-destaque__texto strong {
+  font-size: var(--text-lead);
+}
+
+/* Visualizador do currículo (PDF e imagem). */
+.recrut-visualizador {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.recrut-visualizador__quadro {
+  width: 100%;
+  height: min(80vh, 900px);
+  min-height: 480px;
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+}
+
+.recrut-visualizador__imagem {
+  overflow: auto;
+  max-height: min(80vh, 900px);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+}
+
+.recrut-visualizador__imagem img {
+  display: block;
+  max-width: none;
+  height: auto;
+  margin: 0 auto;
+}
+
+.recrut-visualizador__zoom {
+  min-width: 56px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

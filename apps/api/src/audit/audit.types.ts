@@ -432,6 +432,8 @@ export const AUDIT_ACTIONS = [
   "recrutamento_talentos_exportados",
   "recrutamento_pesquisa_enviada",
   "recrutamento_pesquisa_respondida",
+  // R-107 — o RH corrige os dados da pessoa no perfil do banco.
+  "recrutamento_talento_dados_corrigidos",
 ] as const satisfies readonly AuditAction[];
 
 /**
