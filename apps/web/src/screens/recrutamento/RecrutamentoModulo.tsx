@@ -127,23 +127,20 @@ export function niveisDaTrilha(
   titulos: Readonly<Record<string, string>> = {},
 ): readonly NivelDaTrilha[] | null {
   const tituloDa = (vagaId: string) => titulos[vagaId] ?? "Vaga";
-  const vagas: NivelDaTrilha = {
-    rotulo: "Vagas",
-    onSelecionar: () => onNavegar({ tela: "lista", aba: "abertas" }),
-  };
+  // O menu já põe "Vagas" na trilha: aqui só os níveis abaixo dele.
   switch (rota.tela) {
     case "lista":
       return null;
     case "banco":
       return null;
     case "novaVaga":
-      return [vagas, { rotulo: "Nova vaga" }];
+      return [{ rotulo: "Nova vaga" }];
     case "publicada":
-      return [vagas, { rotulo: "Vaga publicada" }];
+      return [{ rotulo: "Vaga publicada" }];
     case "editar":
-      return [vagas, { rotulo: "Editar vaga" }];
+      return [{ rotulo: "Editar vaga" }];
     case "vaga":
-      return [vagas, { rotulo: tituloDa(rota.vagaId) }];
+      return [{ rotulo: tituloDa(rota.vagaId) }];
     case "candidato":
     case "contratar": {
       const vaga: NivelDaTrilha = {
@@ -157,17 +154,16 @@ export function niveisDaTrilha(
           }),
       };
       return rota.tela === "candidato"
-        ? [vagas, vaga, { rotulo: "Candidato" }]
-        : [vagas, vaga, { rotulo: "Contratar" }];
+        ? [vaga, { rotulo: "Candidato" }]
+        : [vaga, { rotulo: "Contratar" }];
     }
     case "talento":
       return [{ rotulo: "Perfil" }];
     case "carreiras":
-      return [vagas, { rotulo: "Página de carreiras" }];
+      return [{ rotulo: "Página de carreiras" }];
     case "importar":
       return rota.vagaId
         ? [
-            vagas,
             {
               rotulo: tituloDa(rota.vagaId!),
               onSelecionar: () =>

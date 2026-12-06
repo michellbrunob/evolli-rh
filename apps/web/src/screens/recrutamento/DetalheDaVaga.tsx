@@ -878,7 +878,7 @@ export function DetalheDaVaga({
   );
 
   const abas = (
-    <TabsList label="Seções da vaga">
+    <TabsList label="Seções da vaga" className="recrut__abas">
       <TabsTrigger
         id="vaga-aba-candidatos"
         selected={aba === "candidatos"}

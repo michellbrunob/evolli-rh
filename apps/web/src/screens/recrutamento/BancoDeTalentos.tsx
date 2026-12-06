@@ -370,7 +370,7 @@ export function BancoDeTalentos({
         </section>
       ) : null}
 
-      <TabsList label="Segmentos do banco">
+      <TabsList label="Segmentos do banco" className="recrut__abas">
         {SEGMENTOS.map((s) => (
           <TabsTrigger
             key={s.valor}

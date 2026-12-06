@@ -377,7 +377,7 @@ export function ListaDeVagas({
         </div>
       </section>
 
-      <TabsList label="Situação das vagas">
+      <TabsList label="Situação das vagas" className="recrut__abas">
         {(Object.keys(ROTULO_DA_ABA) as AbaDaLista[]).map((a) => (
           <TabsTrigger
             key={a}

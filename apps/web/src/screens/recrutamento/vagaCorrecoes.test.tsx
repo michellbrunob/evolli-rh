@@ -237,8 +237,8 @@ describe("T231 — trilha com o título da vaga (R-124)", () => {
       niveisDaTrilha(rota, vi.fn(), { v1: "Analista de testes" })?.map(
         (n) => n.rotulo,
       ),
-    ).toEqual(["Vagas", "Analista de testes", "Candidato"]);
-    expect(niveisDaTrilha(rota, vi.fn())?.[1]?.rotulo).toBe("Vaga");
+    ).toEqual(["Analista de testes", "Candidato"]);
+    expect(niveisDaTrilha(rota, vi.fn())?.[0]?.rotulo).toBe("Vaga");
   });
 });
 

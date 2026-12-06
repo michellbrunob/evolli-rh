@@ -47,12 +47,15 @@ export function JanelaDeEncerrar({
   } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
+  // Janela estável: ao fechar, o conteúdo fica como estava até sumir.
+  const [exibida, setExibida] = useState(vaga);
   useEffect(() => {
+    if (!vaga) return;
+    setExibida(vaga);
     setResumo(null);
     setAvisar(true);
     setPrevia(null);
     setErro("");
-    if (!vaga) return;
     cliente
       .previaDoEncerramento(vaga.id)
       .then(setResumo)
@@ -77,7 +80,7 @@ export function JanelaDeEncerrar({
   return (
     <Dialog
       aberto={vaga !== null}
-      titulo={`Encerrar ${vaga?.titulo ?? "vaga"}`}
+      titulo={`Encerrar ${(vaga ?? exibida)?.titulo ?? "vaga"}`}
       descricao="A vaga sai da página de carreiras. Candidatos, anotações e histórico continuam aqui."
       icone={<IconeArquivar tamanho={20} />}
       bloqueado={ocupado}
@@ -297,7 +300,8 @@ export function JanelaDeDuplicar({
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
   useEffect(() => {
-    setTitulo(vaga?.titulo ?? "");
+    if (!vaga) return;
+    setTitulo(vaga.titulo);
     setLevarSalario(true);
     setLevarPerfil(true);
     setErro("");
@@ -414,11 +418,15 @@ export function JanelaDeExcluirVaga({
   const [entendi, setEntendi] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
+  // Janela estável: ao fechar, o conteúdo fica como estava até sumir.
+  const [exibida, setExibida] = useState(vaga);
   useEffect(() => {
+    if (!vaga) return;
+    setExibida(vaga);
     setEntendi(false);
     setErro("");
   }, [vaga]);
-  const total = vaga?.candidatos.total ?? 0;
+  const total = (vaga ?? exibida)?.candidatos.total ?? 0;
 
   async function confirmar() {
     if (!vaga) return;
@@ -441,7 +449,7 @@ export function JanelaDeExcluirVaga({
   return (
     <Dialog
       aberto={vaga !== null}
-      titulo={`Excluir ${vaga?.titulo ?? "vaga"}?`}
+      titulo={`Excluir ${(vaga ?? exibida)?.titulo ?? "vaga"}?`}
       icone={<IconeRemover tamanho={20} />}
       destrutiva
       bloqueado={ocupado}

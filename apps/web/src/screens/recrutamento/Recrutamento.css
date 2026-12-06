@@ -91,7 +91,7 @@
   box-sizing: border-box;
   min-height: var(--altura-botao);
   padding: 0 var(--space-md) 0 calc(var(--space-md) + 24px);
-  border: var(--borda-controle);
+  border: 1px solid var(--borda-controle);
   border-radius: var(--radius-botao);
   font: inherit;
   background: var(--surface-canvas);
@@ -220,7 +220,7 @@
   gap: var(--space-xs);
   min-height: 32px;
   padding: 0 var(--space-sm);
-  border: var(--borda-controle);
+  border: 1px solid var(--borda-controle);
   border-radius: var(--radius-pill);
   background: var(--surface-canvas);
   color: var(--color-ink);
@@ -302,7 +302,7 @@
   min-width: 0;
   min-height: var(--altura-botao);
   padding: 0 var(--space-md);
-  border: var(--borda-controle);
+  border: 1px solid var(--borda-controle);
   border-radius: var(--radius-botao);
   font: inherit;
   background: var(--surface-neutral);
@@ -314,7 +314,7 @@
   box-sizing: border-box;
   min-height: 140px;
   padding: var(--space-sm) var(--space-md);
-  border: var(--borda-controle);
+  border: 1px solid var(--borda-controle);
   border-radius: var(--radius-md);
   font: inherit;
   white-space: pre-wrap;
@@ -450,7 +450,7 @@
   width: 100%;
   box-sizing: border-box;
   padding: var(--space-sm) var(--space-md);
-  border: var(--borda-controle);
+  border: 1px solid var(--borda-controle);
   border-radius: var(--radius-md);
   font: inherit;
   background: var(--surface-canvas);
@@ -466,7 +466,7 @@
 .recrut__campo textarea {
   min-height: var(--altura-botao);
   padding: 0 var(--space-md);
-  border: var(--borda-controle);
+  border: 1px solid var(--borda-controle);
   border-radius: var(--radius-botao);
   font: inherit;
   background: var(--surface-canvas);
@@ -673,4 +673,27 @@
 /* T231 — empurra o bloco para a direita da linha (ex.: Exportar). */
 .recrut__empurrar {
   margin-left: auto;
+}
+
+/* Abas sublinhadas das telas do Recrutamento (lista, vaga e banco). */
+.recrut__abas {
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  border-bottom: 1px solid var(--divisor-cor);
+}
+
+.recrut__abas button {
+  padding: var(--space-xs) var(--space-sm);
+  border: 0;
+  border-bottom: var(--aba-indicador) solid transparent;
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.recrut__abas button[aria-selected="true"] {
+  border-bottom-color: var(--color-action);
+  color: var(--color-ink);
+  font-weight: var(--weight-strong);
 }
