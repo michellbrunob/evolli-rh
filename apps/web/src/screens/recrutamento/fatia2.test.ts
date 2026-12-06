@@ -74,7 +74,7 @@ describe("T231 — endereço da página de carreiras", () => {
     expect(textoDoEndereco("curto")).toMatch(/pelo menos 3/);
     expect(textoDoEndereco("longo")).toMatch(/no máximo 60/);
     expect(textoDoEndereco("sem_letra")).toMatch(/letra/);
-    expect(textoDoEndereco("em_uso")).toMatch(/outra página/);
+    expect(textoDoEndereco("em_uso")).toMatch(/em uso/);
   });
 
   it("o formulário traz o guardado, as informações uma por linha e as vagas fora", () => {
@@ -260,6 +260,80 @@ describe("T231 — cartaz e planilhas", () => {
     expect(linha[0]).toBe("Ana Teste");
     expect(linha).toContain("Importação");
     expect(banco["Banco de talentos"]![1]).toContain("Cadastrado pelo RH");
+  });
+
+  it("T232 — planilha do banco: uma linha por candidatura e a aba Resumo", async () => {
+    const base: TalentoParaExportar = {
+      nome: "Caio",
+      sobrenome: "Teste",
+      email: "caio@exemplo.test",
+      telefone: null,
+      cidade: "Curitiba",
+      uf: "PR",
+      cargoDesejado: null,
+      experiencia: null,
+      origem: "candidatura",
+      criadoEm: "2026-10-01T12:00:00.000Z",
+      situacao: "ja_participou",
+      ultimaVaga: null,
+      etapaAtual: null,
+      vagas: 2,
+      candidaturas: [
+        {
+          vaga: "Vaga A",
+          vagaCidade: "Curitiba",
+          vagaUf: "PR",
+          vagaSituacao: "publicada",
+          etapa: "reprovados",
+          etapaDesde: "2026-11-01T12:00:00.000Z",
+          criadoEm: "2026-10-30T12:00:00.000Z",
+          reprovadaEm: "2026-11-05T12:00:00.000Z",
+          contratado: false,
+          motivo: "Perfil diferente",
+        },
+        {
+          vaga: "Vaga B",
+          vagaCidade: null,
+          vagaUf: null,
+          vagaSituacao: "encerrada",
+          etapa: "entrevista",
+          etapaDesde: "2026-11-08T12:00:00.000Z",
+          criadoEm: "2026-11-01T12:00:00.000Z",
+          reprovadaEm: null,
+          contratado: false,
+          motivo: null,
+        },
+      ],
+    };
+    const semVaga: TalentoParaExportar = {
+      ...base,
+      nome: "Dani",
+      email: "dani@exemplo.test",
+      candidaturas: [],
+    };
+    const agora = new Date("2026-11-11T12:00:00.000Z");
+    const abas = await lerAbasXlsx(planilhaDoBanco([base, semVaga], agora));
+    const linhas = abas["Banco de talentos"]!;
+    expect(linhas).toHaveLength(4);
+    const cab = linhas[0]!;
+    const col = (l: readonly unknown[], nome: string) => l[cab.indexOf(nome)];
+    const [a, b, d] = [linhas[1]!, linhas[2]!, linhas[3]!];
+    expect(col(a, "Vaga")).toBe("Vaga A");
+    expect(col(a, "Local da vaga")).toBe("Curitiba, PR");
+    expect(col(a, "Resultado")).toBe("Reprovado");
+    expect(col(a, "Motivo da reprovação")).toBe("Perfil diferente");
+    // Até a reprovação: 4 dias na etapa, 6 no processo.
+    expect(String(col(a, "Dias na etapa"))).toBe("4");
+    expect(String(col(a, "Dias no processo"))).toBe("6");
+    expect(col(b, "Situação da vaga")).toBe("Encerrada");
+    expect(col(b, "Resultado")).toBe("Vaga encerrada");
+    expect(String(col(b, "Dias na etapa"))).toBe("3");
+    expect(col(d, "Nome")).toBe("Dani Teste");
+    expect(col(d, "Vaga")).toBe("Banco de talentos");
+    const resumo = abas["Resumo"]!.map((l) => l.map(String).join("|"));
+    expect(resumo).toContain("Talentos únicos|2");
+    expect(resumo).toContain("Total de candidaturas|2");
+    expect(resumo).toContain("Etapa: Entrevista|1");
   });
 
   it("o resumo dos indicadores usa traço sem dado e plural nos dias", () => {

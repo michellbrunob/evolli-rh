@@ -4,6 +4,10 @@
  * continua nesta. Busca sem acento entre as vagas abertas (menos esta);
  * quem já está na vaga escolhida não é duplicado (o servidor confere).
  * Janela de altura estável: a lista tem altura fixa.
+ *
+ * T232 — como na referência: cada vaga mostra área · cidade · quantos
+ * candidatos já tem; o botão diz quantos entram ("Adicionar 3") ou pede a
+ * escolha; o vazio diferencia "não há outra vaga" de "a busca não achou".
  */
 import { useEffect, useMemo, useState } from "react";
 import { FormActions } from "../../components";
@@ -85,7 +89,11 @@ export function JanelaDeOutraVaga({
             .map((v) => ({
               id: v.id,
               titulo: v.titulo,
-              detalhe: [AREAS[v.area ?? ""], local(v)]
+              detalhe: [
+                AREAS[v.area ?? ""],
+                local(v),
+                candidatos(v.candidatos.total),
+              ]
                 .filter(Boolean)
                 .join(" · "),
             })),
@@ -123,12 +131,12 @@ export function JanelaDeOutraVaga({
     }
   }
 
-  const n = talentoIds?.length ?? 0;
+  const n = new Set(talentoIds ?? []).size;
   return (
     <Dialog
       aberto={aberta}
       titulo="Adicionar a outra vaga"
-      descricao={`${candidatos(n)} também ${n === 1 ? "passa" : "passam"} a participar da vaga escolhida, na etapa Inscritos, sem sair desta.`}
+      descricao={`${candidatos(n)} ${n === 1 ? "entra" : "entram"} em Inscritos na vaga escolhida e ${n === 1 ? "continua" : "continuam"} nesta.`}
       bloqueado={ocupado}
       onFechar={onFechar}
       rodape={
@@ -141,7 +149,7 @@ export function JanelaDeOutraVaga({
             onClick={() => void confirmar()}
             disabled={ocupado || !escolhida}
           >
-            Adicionar
+            {escolhida ? `Adicionar ${n}` : "Escolha a vaga"}
           </Button>
         </FormActions>
       }
@@ -166,11 +174,11 @@ export function JanelaDeOutraVaga({
               </li>
             ) : vagas && vagas.length === 0 ? (
               <li className="recrut-vagas__destinos-vazio">
-                Nenhuma outra vaga aberta agora.
+                Não há outra vaga aberta nesta empresa.
               </li>
             ) : vagas && visiveis.length === 0 ? (
               <li className="recrut-vagas__destinos-vazio">
-                Nenhuma vaga aberta com esse nome.
+                Nenhuma vaga aberta com “{busca.trim()}”.
               </li>
             ) : (
               visiveis.map((v) => (

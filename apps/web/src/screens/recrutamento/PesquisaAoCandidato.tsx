@@ -182,9 +182,12 @@ export function PesquisasDaFicha({
   versao,
   onEnviar,
   semCpf,
+  primeiroNome,
 }: {
   readonly cliente: ClienteDoRecrutamento;
   readonly candidaturaId: string;
+  /** T232 — "Enviadas para {nome}", com as contagens. */
+  readonly primeiroNome?: string;
   /** Muda depois de um envio: recarrega a lista. */
   readonly versao: number;
   /** Sem ela (vaga fechada, fora do processo), não há o botão. */
@@ -206,11 +209,23 @@ export function PesquisasDaFicha({
       .then(setLista)
       .catch(() => setFalha(true));
   }, [cliente, candidaturaId, versao]);
+  const respondidas = lista?.filter((p) => p.respondidaEm).length ?? 0;
+  const aguardando = (lista?.length ?? 0) - respondidas;
 
   return (
     <section className="recrut__secao" aria-labelledby="ficha-pesquisas">
       <div className="recrut__cabecalho">
-        <h2 id="ficha-pesquisas">Pesquisas</h2>
+        <div>
+          <h2 id="ficha-pesquisas">
+            {primeiroNome ? `Enviadas para ${primeiroNome}` : "Pesquisas"}
+          </h2>
+          {primeiroNome && lista && lista.length > 0 ? (
+            <p className="recrut__mudo" style={{ margin: 0 }}>
+              {plural(respondidas, "respondida", "respondidas")} ·{" "}
+              {plural(aguardando, "aguardando", "aguardando")}
+            </p>
+          ) : null}
+        </div>
         {semCpf ? (
           <Button variant="secondary" onClick={semCpf.onCadastrar}>
             Cadastrar CPF
@@ -235,7 +250,11 @@ export function PesquisasDaFicha({
       ) : lista === null ? (
         <p className="recrut__mudo">Carregando…</p>
       ) : lista.length === 0 ? (
-        <p className="recrut__mudo">Nenhuma pesquisa enviada a esta pessoa.</p>
+        <p className="recrut__mudo">
+          {primeiroNome
+            ? `Nenhuma pesquisa enviada para ${primeiroNome}.`
+            : "Nenhuma pesquisa enviada a esta pessoa."}
+        </p>
       ) : (
         <ul className="recrut__linha-do-tempo">
           {lista.map((p) => (

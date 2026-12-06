@@ -5,11 +5,23 @@
  *
  * T231 — R-122: no encerrar, quem recebe por etapa ("X de Y"), o alerta de
  * quem está sem e-mail e o bloco "Não recebem" (aprovados e reprovados).
+ *
+ * T232 — Encerrar em painel lateral (como a referência); Duplicar com o
+ * cartão da original e a descrição do que vai para a cópia (nome
+ * obrigatório, Enter confirma); Excluir com os textos de rascunho, vaga sem
+ * candidatos e com candidatos, e "Encerrar em vez disso" no lugar de
+ * Cancelar quando a vaga está publicada.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FormActions } from "../../components";
-import { Button, Dialog } from "../../ui";
-import { IconeArquivar, IconeRemover, IconeRepetir } from "../../ui/icones";
+import { Button, Dialog, Sheet } from "../../ui";
+import {
+  IconeArquivar,
+  IconeInformacao,
+  IconeMaleta,
+  IconeRemover,
+  IconeRepetir,
+} from "../../ui/icones";
 import {
   ErroDoRecrutamento,
   type ClienteDoRecrutamento,
@@ -78,7 +90,7 @@ export function JanelaDeEncerrar({
 
   const n = avisados ?? 0;
   return (
-    <Dialog
+    <Sheet
       aberto={vaga !== null}
       titulo={`Encerrar ${(vaga ?? exibida)?.titulo ?? "vaga"}`}
       descricao="A vaga sai da página de carreiras. Candidatos, anotações e histórico continuam aqui."
@@ -181,7 +193,7 @@ export function JanelaDeEncerrar({
           </p>
         ) : null}
       </div>
-    </Dialog>
+    </Sheet>
   );
 }
 
@@ -286,14 +298,23 @@ function QuemRecebe({ resumo }: { readonly resumo: PreviaDoEncerramento }) {
 export function JanelaDeDuplicar({
   cliente,
   vaga,
+  linhaDaVaga,
+  resumoDoSalario,
   onFechar,
   onFeito,
 }: {
   readonly cliente: ClienteDoRecrutamento;
   readonly vaga: VagaDaJanela | null;
+  /** T232 — "Área · Nível · Modelo · Contrato", no cartão da original. */
+  readonly linhaDaVaga?: string;
+  /** T232 — a faixa salarial e os benefícios que vão para a cópia. */
+  readonly resumoDoSalario?: string;
   readonly onFechar: () => void;
   readonly onFeito: (novaId: string) => void;
 }) {
+  const campoDoNome = useRef<HTMLInputElement | null>(null);
+  // Janela estável: ao fechar, o conteúdo fica como estava até sumir.
+  const [exibida, setExibida] = useState(vaga);
   const [titulo, setTitulo] = useState("");
   const [levarSalario, setLevarSalario] = useState(true);
   const [levarPerfil, setLevarPerfil] = useState(true);
@@ -301,14 +322,16 @@ export function JanelaDeDuplicar({
   const [erro, setErro] = useState("");
   useEffect(() => {
     if (!vaga) return;
+    setExibida(vaga);
     setTitulo(vaga.titulo);
     setLevarSalario(true);
     setLevarPerfil(true);
     setErro("");
   }, [vaga]);
+  const original = vaga ?? exibida;
 
   async function confirmar() {
-    if (!vaga) return;
+    if (!vaga || ocupado) return;
     if (titulo.trim() === "") {
       setErro("Dê um nome ao rascunho.");
       return;
@@ -337,6 +360,7 @@ export function JanelaDeDuplicar({
       descricao="Cria um rascunho com base nesta vaga. Nada é publicado até você revisar."
       icone={<IconeRepetir tamanho={20} />}
       bloqueado={ocupado}
+      focoInicialRef={campoDoNome}
       onFechar={onFechar}
       rodape={
         <FormActions>
@@ -346,31 +370,55 @@ export function JanelaDeDuplicar({
           <Button
             variant="primary"
             onClick={() => void confirmar()}
-            disabled={ocupado}
+            disabled={ocupado || titulo.trim() === ""}
           >
-            Duplicar e revisar
+            {ocupado ? "Duplicando…" : "Duplicar e revisar"}
           </Button>
         </FormActions>
       }
     >
       <div className="recrut__grupo-motivos" style={{ maxHeight: "none" }}>
+        {original ? (
+          <div className="recrut-vagas__original">
+            <span className="recrut-vagas__vaga-icone" aria-hidden="true">
+              <IconeMaleta tamanho={18} />
+            </span>
+            <span className="recrut-vagas__vaga-texto">
+              <strong>{original.titulo}</strong>
+              {linhaDaVaga ? (
+                <span className="recrut__mudo">{linhaDaVaga}</span>
+              ) : null}
+            </span>
+            <span className="recrut__mudo">Original</span>
+          </div>
+        ) : null}
         <label className="recrut__campo">
           <span>Nome do rascunho</span>
           <input
+            ref={campoDoNome}
             value={titulo}
             maxLength={LIMITES.titulo}
             onChange={(e) => setTitulo(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") void confirmar();
+            }}
             aria-describedby="duplicar-ajuda"
+            aria-invalid={titulo.trim() === "" ? true : undefined}
           />
           <span id="duplicar-ajuda" className="recrut__contador">
             Pode ser o mesmo nome. Dá para trocar depois.
           </span>
         </label>
-        <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+        <fieldset className="recrut-vagas__levar">
           <legend>Levar para a cópia</legend>
           <label className="recrut__opcao">
             <input type="checkbox" checked disabled />
-            <span>Descrição, responsabilidades e requisitos</span>
+            <span className="recrut-vagas__item">
+              <span>Descrição, responsabilidades e requisitos</span>
+              <span className="recrut-vagas__item-descricao">
+                Sempre vai junto
+              </span>
+            </span>
           </label>
           <label className="recrut__opcao">
             <input
@@ -378,7 +426,12 @@ export function JanelaDeDuplicar({
               checked={levarSalario}
               onChange={(e) => setLevarSalario(e.target.checked)}
             />
-            <span>Salário e benefícios</span>
+            <span className="recrut-vagas__item">
+              <span>Salário e benefícios</span>
+              <span className="recrut-vagas__item-descricao">
+                {resumoDoSalario ?? "A faixa salarial e os benefícios da vaga"}
+              </span>
+            </span>
           </label>
           <label className="recrut__opcao">
             <input
@@ -386,11 +439,18 @@ export function JanelaDeDuplicar({
               checked={levarPerfil}
               onChange={(e) => setLevarPerfil(e.target.checked)}
             />
-            <span>Perfil ideal e competências</span>
+            <span className="recrut-vagas__item">
+              <span>Perfil ideal e competências</span>
+              <span className="recrut-vagas__item-descricao">Só o RH vê</span>
+            </span>
           </label>
         </fieldset>
-        <p className="recrut__mudo" style={{ margin: 0 }}>
-          Candidatos, anotações e o link público ficam só na vaga original.
+        <p className="recrut-vagas__dica">
+          <IconeInformacao tamanho={14} />
+          <span>
+            Candidatos, anotações, indicadores e o link público ficam só na vaga
+            original.
+          </span>
         </p>
         {erro ? (
           <p className="recrut__erro" role="alert">
@@ -426,7 +486,10 @@ export function JanelaDeExcluirVaga({
     setEntendi(false);
     setErro("");
   }, [vaga]);
-  const total = (vaga ?? exibida)?.candidatos.total ?? 0;
+  const atual = vaga ?? exibida;
+  const total = atual?.candidatos.total ?? 0;
+  const rascunho = atual?.situacao === "rascunho";
+  const publicada = atual?.situacao === "publicada";
 
   async function confirmar() {
     if (!vaga) return;
@@ -449,30 +512,52 @@ export function JanelaDeExcluirVaga({
   return (
     <Dialog
       aberto={vaga !== null}
-      titulo={`Excluir ${(vaga ?? exibida)?.titulo ?? "vaga"}?`}
+      titulo={`Excluir ${rascunho ? "rascunho " : ""}${atual?.titulo ?? "vaga"}?`}
       icone={<IconeRemover tamanho={20} />}
       destrutiva
+      papel="alertdialog"
       bloqueado={ocupado}
       onFechar={onFechar}
       rodape={
         <FormActions>
-          <Button variant="secondary" onClick={onFechar} disabled={ocupado}>
-            Cancelar
-          </Button>
+          {publicada ? (
+            <Button
+              variant="secondary"
+              data-acao-segura
+              onClick={() => vaga && onEncerrarEmVez(vaga)}
+              disabled={ocupado}
+            >
+              Encerrar em vez disso
+            </Button>
+          ) : (
+            <Button
+              variant="secondary"
+              data-acao-segura
+              onClick={onFechar}
+              disabled={ocupado}
+            >
+              Cancelar
+            </Button>
+          )}
           <Button
             variant="danger"
             onClick={() => void confirmar()}
             disabled={ocupado || (total > 0 && !entendi)}
           >
-            Excluir vaga
+            {ocupado
+              ? "Excluindo…"
+              : rascunho
+                ? "Excluir rascunho"
+                : "Excluir vaga"}
           </Button>
         </FormActions>
       }
     >
       <div className="recrut__grupo-motivos" style={{ maxHeight: "none" }}>
-        {vaga?.situacao === "rascunho" ? (
+        {rascunho ? (
           <p style={{ margin: 0 }}>
-            O rascunho some da lista. Não dá para desfazer.
+            O rascunho some da lista. Ele ainda não foi publicado e não tem
+            candidatos.
           </p>
         ) : total > 0 ? (
           <>
@@ -481,7 +566,8 @@ export function JanelaDeExcluirVaga({
               {total === 1
                 ? "o candidato dela"
                 : `os ${candidatos(total)} dela`}
-              , as anotações da vaga e o histórico. Não dá para desfazer.
+              , as anotações, os documentos e os currículos. Não dá para
+              desfazer.
             </p>
             <label className="recrut__opcao">
               <input
@@ -499,23 +585,14 @@ export function JanelaDeExcluirVaga({
           </>
         ) : (
           <p style={{ margin: 0 }}>
-            A vaga some da lista e o link deixa de funcionar. Não dá para
-            desfazer.
+            Some a vaga e o link público dela. Não dá para desfazer.
           </p>
         )}
-        {vaga?.situacao === "publicada" ? (
-          <div className="recrut__aviso-rascunho">
-            <span>
-              Prefere guardar o histórico? Encerre a vaga em vez de excluir.
-            </span>
-            <Button
-              variant="secondary"
-              onClick={() => vaga && onEncerrarEmVez(vaga)}
-              disabled={ocupado}
-            >
-              Encerrar em vez disso
-            </Button>
-          </div>
+        {publicada ? (
+          <p className="recrut__nota" style={{ margin: 0 }}>
+            Prefere guardar o histórico? Encerre a vaga em vez de excluir: ela
+            sai do ar e os dados continuam.
+          </p>
         ) : null}
         {erro ? (
           <p className="recrut__erro" role="alert">

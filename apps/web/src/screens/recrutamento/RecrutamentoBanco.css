@@ -16,10 +16,6 @@
   background: var(--estado-selecao-superficie);
 }
 
-.recrut-banco__busca-cidade {
-  max-width: 220px;
-}
-
 /* Destaque "Para triar" (indicadores). */
 .recrut-destaque {
   display: flex;
@@ -76,4 +72,622 @@
   min-width: 56px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+/*
+ * T232 — R-24 a R-26: lista do banco (cartões, busca, tabela, seleção),
+ * janela de filtros, perfil da pessoa, cadastro e importação em etapas.
+ */
+
+/* Lista: vazio, busca e contador do "Filtrar". */
+.recrut-banco__vazio {
+  padding: var(--space-xl) var(--space-md);
+}
+
+.recrut-banco__busca {
+  flex: 1 1 280px;
+  max-width: 420px;
+}
+
+.recrut-banco__total {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--space-xxs);
+  border-radius: var(--radius-pill);
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.recrut-banco__item-menu {
+  display: grid;
+  gap: var(--space-xxs);
+}
+
+.recrut-banco__item-perigo {
+  color: var(--status-danger-ink);
+}
+
+/* Cartões do topo. */
+.recrut-banco__indicador {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.recrut-banco__indicador-topo {
+  display: flex;
+  gap: var(--space-xs);
+  align-items: center;
+  color: var(--color-ink-muted);
+}
+
+.recrut-banco__indicador-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+/* Tabela: pessoa com iniciais, linha clicável e lixeira ao passar o mouse. */
+.recrut-banco__linha {
+  cursor: pointer;
+}
+
+.recrut-banco__linha:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.recrut-banco__linha--marcada:hover {
+  background: var(--estado-selecao-superficie);
+}
+
+.recrut-banco__pessoa {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  min-width: 0;
+}
+
+.recrut-banco__pessoa-texto {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.recrut-banco__pessoa-texto > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recrut-banco__avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+  color: var(--color-ink);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+}
+
+.recrut-banco__avatar--grande {
+  width: 56px;
+  height: 56px;
+  font-size: var(--text-lead);
+}
+
+.recrut-banco__nome {
+  text-align: left;
+  font-weight: var(--weight-medium);
+}
+
+.recrut-banco__acao {
+  width: 48px;
+  text-align: right;
+}
+
+.recrut-banco__excluir {
+  opacity: 0;
+  transition: opacity var(--movimento-curto);
+}
+
+.recrut-banco__linha:hover .recrut-banco__excluir,
+.recrut-banco__linha:focus-within .recrut-banco__excluir {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .recrut-banco__excluir {
+    opacity: 1;
+  }
+}
+
+/* Barra da seleção, fixa no pé da tela enquanto houver alguém marcado. */
+.recrut-banco__lote {
+  position: sticky;
+  bottom: var(--space-md);
+  z-index: 2;
+  box-shadow: var(--sombra-flutuante);
+}
+
+/* Janela de filtros e janela "Adicionar a uma vaga". */
+.recrut-banco__gaveta {
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.recrut-banco__grupo {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.recrut-banco__grupo > legend {
+  margin-bottom: var(--space-xs);
+  padding: 0;
+  font-weight: var(--weight-medium);
+}
+
+.recrut-banco__opcoes,
+.recrut-banco__destinos {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-banco__opcoes label,
+.recrut-banco__destinos label {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  min-height: var(--touch-target);
+  padding: var(--space-xxs) var(--space-xs);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.recrut-banco__opcoes label:hover,
+.recrut-banco__destinos label:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.recrut-banco__destinos label {
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--borda-card);
+}
+
+.recrut-banco__destinos label[aria-disabled="true"] {
+  color: var(--color-ink-muted);
+  cursor: default;
+}
+
+.recrut-banco__destinos-vazio {
+  padding: var(--space-sm);
+  color: var(--color-ink-muted);
+}
+
+.recrut-banco__opcao-texto {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.recrut-banco__pilulas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.recrut-banco__ja-no-banco {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--status-warning-border);
+  border-radius: var(--radius-md);
+  background: var(--status-warning-surface);
+  color: var(--status-warning-ink);
+}
+
+/* Campos da pessoa nas janelas (duas colunas, como a referência). */
+.recrut-campos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm) var(--space-md);
+}
+
+.recrut-campos__inteiro {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 560px) {
+  .recrut-campos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Perfil da pessoa. */
+.recrut-perfil__navegacao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.recrut-perfil__passos {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.recrut-perfil__topo {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.recrut-perfil__identidade {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  align-items: center;
+}
+
+.recrut-perfil__nome {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.recrut-perfil__nome h1 {
+  margin: 0;
+}
+
+.recrut-perfil__contato {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-sm) var(--space-md);
+  margin: 0;
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--divisor-cor);
+}
+
+.recrut-perfil__contato dt,
+.recrut-perfil__linhas dt {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.recrut-perfil__contato dd {
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recrut-perfil__linhas {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+}
+
+.recrut-perfil__linhas > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.recrut-perfil__linhas dd {
+  margin: 0;
+  text-align: right;
+}
+
+.recrut-perfil__processos {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-perfil__processos > li {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-sm);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+}
+
+.recrut-perfil__nota {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.recrut-perfil__texto {
+  margin: 0;
+}
+
+/* Importar currículos: etapas. */
+.recrut-importar__etapas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.recrut-importar__etapa {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+}
+
+.recrut-importar__etapa--atual {
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+}
+
+.recrut-importar__numero {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--radius-pill);
+  font-variant-numeric: tabular-nums;
+}
+
+.recrut-importar__etapa--atual .recrut-importar__numero {
+  border-color: var(--color-action);
+  background: var(--color-action);
+  color: var(--color-on-action);
+}
+
+.recrut-importar__etapa--feita .recrut-importar__numero {
+  border-color: var(--status-success-border);
+  background: var(--status-success-surface);
+  color: var(--status-success-ink);
+}
+
+/* Área de arrastar e soltar. */
+.recrut-importar__soltar {
+  display: grid;
+  gap: var(--space-xs);
+  place-items: center;
+  width: 100%;
+  padding: var(--space-2xl) var(--space-md);
+  border: 2px dashed var(--borda-controle);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color var(--movimento-curto),
+    background var(--movimento-curto);
+}
+
+.recrut-importar__soltar:hover,
+.recrut-importar__soltar--ativo {
+  border-color: var(--color-action);
+  background: var(--estado-selecao-superficie);
+}
+
+.recrut-importar__soltar:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.recrut-importar__soltar:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.recrut-importar__soltar-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+/* Lista dos arquivos escolhidos. */
+.recrut-importar__cabecalho-lista {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.recrut-importar__arquivos {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-importar__arquivos > li {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  padding: var(--space-xs) 0;
+  border-top: 1px solid var(--divisor-cor);
+}
+
+.recrut-importar__arquivos > li > .recrut-banco__pessoa-texto {
+  flex: 1;
+}
+
+.recrut-importar__arquivo-icone {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+}
+
+.recrut-importar__arquivo--fora .recrut-importar__arquivo-icone {
+  background: var(--status-danger-surface);
+  color: var(--status-danger-ink);
+}
+
+.recrut-importar__mais {
+  justify-self: start;
+}
+
+/* Rodapé fixo com o aviso e a ação da etapa. */
+.recrut-importar__rodape {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-sm) var(--space-md);
+  border-top: 1px solid var(--divisor-cor);
+  background: var(--surface-canvas);
+}
+
+.recrut-importar__aviso {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+/* Conferência: resumo, filtros e tabela. */
+.recrut-importar__total {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.recrut-importar__total p {
+  margin: 0;
+}
+
+.recrut-importar__barra {
+  display: flex;
+  gap: 2px;
+  overflow: hidden;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+}
+
+.recrut-importar__barra--pronto {
+  background: var(--status-success-ink);
+}
+
+.recrut-importar__barra--ja_no_banco {
+  background: var(--status-info-ink);
+}
+
+.recrut-importar__barra--com_problema {
+  background: var(--status-danger-ink);
+}
+
+.recrut-importar__grupos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-sm);
+}
+
+.recrut-importar__grupo {
+  padding: var(--space-xs) var(--space-sm);
+  border-left: 3px solid var(--divisor-cor);
+}
+
+.recrut-importar__grupo--pronto {
+  border-left-color: var(--status-success-ink);
+}
+
+.recrut-importar__grupo--ja_no_banco {
+  border-left-color: var(--status-info-ink);
+}
+
+.recrut-importar__grupo--com_problema {
+  border-left-color: var(--status-danger-ink);
+}
+
+.recrut-importar__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.recrut-importar__busca {
+  flex: 0 1 280px;
+}
+
+.recrut-importar__nada {
+  margin: 0;
+  padding: var(--space-md) 0;
+}
+
+.recrut-importar__nome-arquivo {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recrut-importar__acoes {
+  justify-content: flex-end;
+}
+
+.recrut-importar__arquivo-da-janela {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+  padding: var(--space-sm);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+}
+
+.recrut-importar__arquivo-da-janela > .recrut-banco__pessoa-texto {
+  flex: 1;
+}
+
+.recrut-importar__consentimento {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: flex-start;
 }

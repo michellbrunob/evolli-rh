@@ -62,7 +62,7 @@ import {
 import { ROTAS_INSTITUCIONAIS, RodapePublico } from "./RodapePublico";
 import { formatarInteiro, formatarReais } from "../../format/moeda";
 import { plural } from "../../format/plural";
-import { formatarInstante } from "../../format/data";
+import { formatarDiaDoInstante, formatarInstante } from "../../format/data";
 import "./AcessoDoPortal.css";
 import "./RecrutamentoPublico.css";
 
@@ -80,14 +80,6 @@ const EXPERIENCIAS = [
 
 function moeda(n: number): string {
   return formatarReais(n);
-}
-
-function faixa(s: { minimo: number | null; maximo: number | null }): string {
-  if (s.minimo !== null && s.maximo !== null)
-    return `${moeda(s.minimo)} a ${moeda(s.maximo)} por mês`;
-  if (s.minimo !== null) return `A partir de ${moeda(s.minimo)} por mês`;
-  if (s.maximo !== null) return `Até ${moeda(s.maximo)} por mês`;
-  return "A combinar";
 }
 
 function mascararCpf(texto: string): string {
@@ -109,6 +101,19 @@ const PORTES: Readonly<Record<string, string>> = {
 };
 
 /** T231 — R-101/R-102: "Publicada hoje", "há 3 dias", "há 2 meses". */
+/**
+ * T232 — a página pública troca o título da aba; ao sair dela (no mesmo
+ * navegador do painel), o título anterior volta.
+ */
+export function useTituloRestaurado(): void {
+  useEffect(() => {
+    const antes = document.title;
+    return () => {
+      document.title = antes;
+    };
+  }, []);
+}
+
 export function publicadaHa(
   iso: string | null,
   agora: Date = new Date(),
@@ -183,16 +188,58 @@ interface Cabecalho {
   readonly rolar?: (secao: "sobre" | "vagas") => void;
 }
 
+/** T232 — o rodapé das páginas da empresa: ano, nome, contato e a marca. */
+function RodapeDaEmpresa({
+  empresa,
+  contato,
+}: {
+  readonly empresa: string;
+  readonly contato: string | null;
+}) {
+  const email = contato?.trim();
+  return (
+    <footer className="recrut-pub__rodape">
+      <div className="recrut-pub__largura recrut-pub__rodape-linha">
+        <span className="recrut-pub__rodape-textos">
+          <span>
+            © {new Date().getFullYear()} {empresa}
+          </span>
+          {email ? <a href={`mailto:${email}`}>Dúvidas: {email}</a> : null}
+          <a
+            href={ROTAS_INSTITUCIONAIS.privacidade}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Privacidade
+          </a>
+        </span>
+        <span className="recrut-pub__rodape-marca">
+          Vagas com <MarcaEvolli altura={16} />
+        </span>
+      </div>
+    </footer>
+  );
+}
+
 function Moldura({
   cabecalho = null,
   marca = null,
   larga = false,
+  semTopo = false,
+  rodape = null,
   children,
 }: {
   readonly cabecalho?: Cabecalho | null;
   readonly marca?: MarcaDaPagina | null;
   /** As páginas com faixa de topo e capa ocupam a largura toda. */
   readonly larga?: boolean;
+  /** T232 — a página de carreiras abre direto na capa, sem a barra. */
+  readonly semTopo?: boolean;
+  /** T232 — o rodapé da empresa (sem ele, o rodapé institucional). */
+  readonly rodape?: {
+    readonly empresa: string;
+    readonly contato: string | null;
+  } | null;
   readonly children: ReactNode;
 }) {
   const c = cabecalho;
@@ -212,43 +259,49 @@ function Moldura({
     ) : null;
   return (
     <div className="recrut-pub" style={estiloDaMarca(marca)}>
-      <header className="recrut-pub__topo">
-        {c ? (
-          <>
-            <a
-              className="recrut-pub__identidade"
-              href={c.carreira ?? undefined}
-              aria-label={`Página de carreiras da ${c.nome}`}
-            >
-              <SeloDaEmpresa nome={c.nome} logo={c.logo} tamanho="sm" />
-              <span>
-                <strong>{c.nome}</strong>
-                <span className="recrut-pub__mudo">Carreiras</span>
-              </span>
-            </a>
-            <nav className="recrut-pub__nav" aria-label="Página de carreiras">
-              {link("Sobre", "sobre")}
-              {link(
-                c.total === null
-                  ? "Vagas abertas"
-                  : `Vagas abertas · ${c.total}`,
-                "vagas",
-              )}
-              {c.botao ? (
-                <a className="recrut-pub__botao-claro" href={c.botao.href}>
-                  {c.botao.rotulo}
-                </a>
-              ) : null}
-            </nav>
-          </>
-        ) : (
-          <MarcaEvolli altura={22} />
-        )}
-      </header>
+      {semTopo ? null : (
+        <header className="recrut-pub__topo">
+          {c ? (
+            <>
+              <a
+                className="recrut-pub__identidade"
+                href={c.carreira ?? undefined}
+                aria-label={`Página de carreiras da ${c.nome}`}
+              >
+                <SeloDaEmpresa nome={c.nome} logo={c.logo} tamanho="sm" />
+                <span>
+                  <strong>{c.nome}</strong>
+                  <span className="recrut-pub__mudo">Carreiras</span>
+                </span>
+              </a>
+              <nav className="recrut-pub__nav" aria-label="Página de carreiras">
+                {link("Sobre", "sobre")}
+                {link(
+                  c.total === null
+                    ? "Vagas abertas"
+                    : `Vagas abertas · ${c.total}`,
+                  "vagas",
+                )}
+                {c.botao ? (
+                  <a className="recrut-pub__botao-claro" href={c.botao.href}>
+                    {c.botao.rotulo}
+                  </a>
+                ) : null}
+              </nav>
+            </>
+          ) : (
+            <MarcaEvolli altura={22} />
+          )}
+        </header>
+      )}
       <main className={larga ? "recrut-pub__corpo" : "recrut-pub__area"}>
         {children}
       </main>
-      <RodapePublico />
+      {rodape ? (
+        <RodapeDaEmpresa empresa={rodape.empresa} contato={rodape.contato} />
+      ) : (
+        <RodapePublico />
+      )}
     </div>
   );
 }
@@ -256,9 +309,12 @@ function Moldura({
 function Indisponivel({
   titulo,
   texto,
+  onTentar,
 }: {
   readonly titulo: string;
   readonly texto: string;
+  /** T232 — na falha de rede, tentar de novo sem recarregar. */
+  readonly onTentar?: () => void;
 }) {
   useEffect(() => {
     document.title = `${titulo} · Evolli`;
@@ -268,8 +324,69 @@ function Indisponivel({
       <section className="recrut-pub__cartao">
         <h1 className="recrut-pub__titulo">{titulo}</h1>
         <p className="recrut-pub__texto recrut-pub__mudo">{texto}</p>
+        {onTentar ? (
+          <div>
+            <button
+              type="button"
+              className="recrut-pub__botao"
+              onClick={onTentar}
+            >
+              Tentar de novo
+            </button>
+          </div>
+        ) : null}
       </section>
     </Moldura>
+  );
+}
+
+/** T232 — 404 vira "não encontrada"; o resto, "tente de novo". */
+function Falha({
+  falha,
+  oQue,
+  onTentar,
+}: {
+  readonly falha: "404" | "erro";
+  readonly oQue: "pagina" | "vaga";
+  readonly onTentar: () => void;
+}) {
+  if (falha === "404")
+    return oQue === "vaga" ? (
+      <Indisponivel
+        titulo="Vaga não encontrada"
+        texto="O link pode estar incompleto. Confira com a empresa."
+      />
+    ) : (
+      <Indisponivel
+        titulo="Página não encontrada"
+        texto="Confira o endereço com a empresa."
+      />
+    );
+  return (
+    <Indisponivel
+      titulo={
+        oQue === "vaga"
+          ? "Não foi possível abrir a vaga"
+          : "Não foi possível abrir a página"
+      }
+      texto="Pode ser a conexão. Confira sua internet e tente de novo."
+      onTentar={onTentar}
+    />
+  );
+}
+
+/**
+ * T232 — o endereço certo na barra: o atalho ou um nome antigo da página
+ * viram o endereço atual, sem recarregar (a busca do endereço fica).
+ */
+function corrigirEndereco(canonico: string) {
+  const [caminho, busca] = window.location.hash.split("?");
+  if (!/^#\/(carreiras|vaga)\//.test(caminho ?? "") || caminho === canonico)
+    return;
+  window.history.replaceState(
+    window.history.state,
+    "",
+    `${canonico}${busca ? `?${busca}` : ""}`,
   );
 }
 
@@ -404,11 +521,45 @@ export function logoDaPagina(
 }
 
 const REDES = [
-  ["site", "Site", IconeLink],
-  ["linkedin", "LinkedIn", IconeLink],
-  ["instagram", "Instagram", IconeLink],
-  ["youtube", "YouTube", IconeLink],
+  ["site", "Site"],
+  ["linkedin", "LinkedIn"],
+  ["instagram", "Instagram"],
+  ["youtube", "YouTube"],
+  ["facebook", "Facebook"],
 ] as const;
+
+/** T232 — o ícone de cada linha de "Como trabalhamos", pelo rótulo. */
+function iconeDoRotulo(rotulo: string) {
+  const r = normalizar(rotulo);
+  if (/benef|vale|plano|aux/.test(r)) return IconePresente;
+  if (/hor|jornada|escala|turno/.test(r)) return IconeRelogio;
+  if (/local|endere|onde|sede|escrit|modelo/.test(r)) return IconeLocal;
+  if (/salar|remunera|pagamento|bonus|comiss/.test(r)) return IconeDinheiro;
+  if (/equipe|time|pessoas|cultura/.test(r)) return IconeEquipe;
+  if (/processo|seleti|etapa|contrat/.test(r)) return IconeDocumento;
+  if (/forma|curso|treina|desenvolv/.test(r)) return IconeFormacao;
+  return IconeInformacao;
+}
+
+/**
+ * T232 — "Como trabalhamos": de 2 a 8 linhas, todas no formato
+ * "Rótulo: texto" (rótulo de 2 a 40 caracteres), viram uma grade. Fora
+ * disso, `null` (a página mostra a lista de informações adicionais).
+ */
+export function comoTrabalhamos(
+  informacoes: readonly string[],
+): { rotulo: string; valor: string }[] | null {
+  const linhas = informacoes.map((i) => i.trim()).filter(Boolean);
+  if (linhas.length < 2 || linhas.length > 8) return null;
+  const itens: { rotulo: string; valor: string }[] = [];
+  for (const l of linhas) {
+    const m = /^([^:]{2,40}):\s*(\S.*)$/.exec(l);
+    const rotulo = m?.[1]?.trim() ?? "";
+    if (!m || rotulo.length < 2) return null;
+    itens.push({ rotulo, valor: m[2]!.trim() });
+  }
+  return itens;
+}
 
 /** T231 — D-30: o atalho `#/carreiras/<endereço>` acha a página. */
 export function CarreirasPorEndereco({
@@ -418,8 +569,10 @@ export function CarreirasPorEndereco({
   readonly slug: string;
   readonly api?: Cliente;
 }) {
+  useTituloRestaurado();
   const [codigo, setCodigo] = useState<string | null>(null);
   const [falha, setFalha] = useState<"404" | "erro" | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     api
       .porEndereco(slug)
@@ -431,19 +584,16 @@ export function CarreirasPorEndereco({
             : "erro",
         ),
       );
-  }, [api, slug]);
-  if (falha === "404")
-    return (
-      <Indisponivel
-        titulo="Página não encontrada"
-        texto="Confira o endereço com a empresa."
-      />
-    );
+  }, [api, slug, tentativa]);
   if (falha)
     return (
-      <Indisponivel
-        titulo="Não foi possível abrir a página"
-        texto="Tente de novo em instantes."
+      <Falha
+        falha={falha}
+        oQue="pagina"
+        onTentar={() => {
+          setFalha(null);
+          setTentativa((t) => t + 1);
+        }}
       />
     );
   if (!codigo) return <Carregando />;
@@ -464,11 +614,12 @@ export function CarreirasDaEmpresa({
   readonly codigo: string;
   readonly api?: Cliente;
 }) {
+  useTituloRestaurado();
   const [d, setD] = useState<CarreirasPublicas | null>(null);
   const [falha, setFalha] = useState<"404" | "erro" | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   const [busca, setBusca] = useState("");
-  const [areas, setAreas] = useState<string[]>([]);
-  const [areasAbertas, setAreasAbertas] = useState(false);
+  const [area, setArea] = useState("");
   const sobre = useRef<HTMLElement>(null);
   const vagasRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -476,6 +627,7 @@ export function CarreirasDaEmpresa({
       .carreiras(codigo)
       .then((r) => {
         setD(r);
+        corrigirEndereco(enderecoDaCarreira(r.pagina.codigo, r.pagina.slug));
         document.title = `Vagas na ${r.pagina.marca?.nome ?? r.empresa.nome}`;
       })
       .catch((e) =>
@@ -485,7 +637,7 @@ export function CarreirasDaEmpresa({
             : "erro",
         ),
       );
-  }, [api, codigo]);
+  }, [api, codigo, tentativa]);
   const rolar = (secao: "sobre" | "vagas") =>
     (secao === "sobre" ? sobre : vagasRef).current?.scrollIntoView?.({
       behavior: "smooth",
@@ -502,18 +654,15 @@ export function CarreirasDaEmpresa({
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
   }, [d]);
 
-  if (falha === "404")
-    return (
-      <Indisponivel
-        titulo="Página não encontrada"
-        texto="Confira o endereço com a empresa."
-      />
-    );
   if (falha)
     return (
-      <Indisponivel
-        titulo="Não foi possível abrir a página"
-        texto="Tente de novo em instantes."
+      <Falha
+        falha={falha}
+        oQue="pagina"
+        onTentar={() => {
+          setFalha(null);
+          setTentativa((t) => t + 1);
+        }}
       />
     );
   if (!d) return <Carregando />;
@@ -521,30 +670,28 @@ export function CarreirasDaEmpresa({
   const nome = marca?.nome ?? d.empresa.nome;
   const logo = logoDaPagina(d.pagina);
   const informacoes = d.pagina.informacoes ?? [];
-  const links = REDES.flatMap(([campo, rotulo, Icone]) => {
+  const grade = comoTrabalhamos(informacoes);
+  const links = REDES.flatMap(([campo, rotulo]) => {
     const href = d.pagina[campo];
-    return href ? [{ campo, rotulo, href, Icone }] : [];
+    return href ? [{ campo, rotulo, href }] : [];
   });
-  const filtradas = filtrarVagasPublicas(d.vagas, busca, areas);
+  const filtradas = filtrarVagasPublicas(d.vagas, busca, area ? [area] : []);
   const total = d.vagas.length;
   const porte = d.empresa.porte ? PORTES[d.empresa.porte] : null;
   const cadastro = d.pagina.bancoAberto
     ? enderecoDoCadastro(d.pagina.codigo, d.pagina.slug)
     : null;
+  const temSobre = Boolean(d.pagina.apresentacao) || informacoes.length > 0;
+  const limpar = () => {
+    setBusca("");
+    setArea("");
+  };
   return (
     <Moldura
       larga
+      semTopo
       marca={marca}
-      cabecalho={{
-        nome,
-        logo,
-        carreira: enderecoDaCarreira(d.pagina.codigo, d.pagina.slug),
-        total,
-        botao: cadastro
-          ? { rotulo: "Banco de talentos", href: cadastro }
-          : null,
-        rolar,
-      }}
+      rodape={{ empresa: nome, contato: d.pagina.contato ?? null }}
     >
       <div className="recrut-pub__capa" aria-hidden="true">
         {marca?.capa ? (
@@ -559,13 +706,18 @@ export function CarreirasDaEmpresa({
           <SeloDaEmpresa nome={nome} logo={logo} tamanho="lg" />
           <div className="recrut-pub__empresa-dados">
             <h1 className="recrut-pub__titulo">{nome}</h1>
-            {marca?.frase ? (
-              <p className="recrut-pub__texto">{marca.frase}</p>
-            ) : null}
-            <p className="recrut-pub__mudo">
-              {total === 0
-                ? "Nenhuma vaga aberta agora"
-                : plural(total, "vaga aberta", "vagas abertas")}
+            <p className="recrut-pub__linha recrut-pub__mudo">
+              {marca?.frase ? (
+                <>
+                  <span>{marca.frase}</span>
+                  <span aria-hidden="true">·</span>
+                </>
+              ) : null}
+              <span>
+                {total === 0
+                  ? "Nenhuma vaga aberta agora"
+                  : plural(total, "vaga aberta", "vagas abertas")}
+              </span>
             </p>
             <p className="recrut-pub__chips recrut-pub__chips--soltos">
               {d.empresa.cidade ? (
@@ -590,71 +742,85 @@ export function CarreirasDaEmpresa({
                 href={l.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={l.rotulo}
+                aria-label={`${l.rotulo} da ${nome}`}
                 title={l.rotulo}
               >
-                <l.Icone tamanho={16} />
+                <IconeLink tamanho={16} />
               </a>
             ))}
-            <button
-              type="button"
-              className="recrut-pub__botao"
-              onClick={() => rolar("vagas")}
-            >
-              Ver vagas abertas
-              <IconeDescer tamanho={14} />
-            </button>
+            {total > 0 ? (
+              <button
+                type="button"
+                className="recrut-pub__botao"
+                onClick={() => rolar("vagas")}
+              >
+                Ver vagas abertas
+                <IconeDescer tamanho={14} />
+              </button>
+            ) : cadastro ? (
+              <a className="recrut-pub__botao" href={cadastro}>
+                Banco de talentos
+              </a>
+            ) : null}
           </div>
         </div>
       </section>
-      <div className="recrut-pub__largura recrut-pub__colunas">
-        <section
-          ref={sobre}
-          className="recrut-pub__coluna"
-          aria-labelledby="pub-sobre"
-        >
-          <div className="recrut-pub__bloco">
-            <span className="recrut-pub__sobretitulo">A empresa</span>
-            <h2 id="pub-sobre">Sobre a {nome}</h2>
-            {d.pagina.apresentacao ? (
-              <p className="recrut-pub__texto recrut-pub__quebras">
-                {d.pagina.apresentacao}
-              </p>
-            ) : (
-              <p className="recrut-pub__texto recrut-pub__mudo">
-                Conheça as vagas abertas da {nome}.
-              </p>
-            )}
-          </div>
-          {informacoes.length > 0 ? (
-            <section className="recrut-pub__cartao recrut-pub__cartao--secao">
-              <h3 className="recrut-pub__cartao-titulo">
-                <span className="recrut-pub__icone-marca" aria-hidden="true">
-                  <IconeInformacao tamanho={14} />
-                </span>
-                Informações adicionais
-              </h3>
-              <ul className="recrut-pub__texto recrut-pub__cartao-corpo">
-                {informacoes.map((i) => (
-                  <li key={i}>{i}</li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-          {d.pagina.contato ? (
-            <section className="recrut-pub__cartao recrut-pub__cartao--secao">
-              <h3 className="recrut-pub__cartao-titulo">
-                <span className="recrut-pub__icone-marca" aria-hidden="true">
-                  <IconeEmail tamanho={14} />
-                </span>
-                Contato
-              </h3>
-              <p className="recrut-pub__texto recrut-pub__cartao-corpo">
-                {d.pagina.contato}
-              </p>
-            </section>
-          ) : null}
-        </section>
+      <div
+        className={`recrut-pub__largura recrut-pub__colunas${temSobre ? "" : " recrut-pub__colunas--uma"}`}
+      >
+        {temSobre ? (
+          <section
+            ref={sobre}
+            className="recrut-pub__coluna"
+            aria-labelledby="pub-sobre"
+          >
+            <div className="recrut-pub__bloco">
+              <span className="recrut-pub__sobretitulo">A empresa</span>
+              <h2 id="pub-sobre">Sobre a {nome}</h2>
+              {d.pagina.apresentacao ? (
+                <p className="recrut-pub__texto recrut-pub__quebras">
+                  {d.pagina.apresentacao}
+                </p>
+              ) : null}
+            </div>
+            {grade ? (
+              <section className="recrut-pub__cartao recrut-pub__cartao--secao">
+                <h3 className="recrut-pub__cartao-titulo">Como trabalhamos</h3>
+                <dl className="recrut-pub__como">
+                  {grade.map((g) => {
+                    const Icone = iconeDoRotulo(g.rotulo);
+                    return (
+                      <div key={g.rotulo}>
+                        <span
+                          className="recrut-pub__icone-marca"
+                          aria-hidden="true"
+                        >
+                          <Icone tamanho={14} />
+                        </span>
+                        <dt>{g.rotulo}</dt>
+                        <dd>{g.valor}</dd>
+                      </div>
+                    );
+                  })}
+                </dl>
+              </section>
+            ) : informacoes.length > 0 ? (
+              <section className="recrut-pub__cartao recrut-pub__cartao--secao">
+                <h3 className="recrut-pub__cartao-titulo">
+                  <span className="recrut-pub__icone-marca" aria-hidden="true">
+                    <IconeInformacao tamanho={14} />
+                  </span>
+                  Informações adicionais
+                </h3>
+                <ul className="recrut-pub__texto recrut-pub__cartao-corpo">
+                  {informacoes.map((i) => (
+                    <li key={i}>{i}</li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </section>
+        ) : null}
         <section
           ref={vagasRef}
           className="recrut-pub__coluna recrut-pub__coluna--vagas"
@@ -667,7 +833,7 @@ export function CarreirasDaEmpresa({
               <span className="recrut-pub__contador">{total}</span>
             </h2>
           </div>
-          {total > 0 ? (
+          {total > 2 ? (
             <div className="recrut-pub__busca">
               <label className="recrut-pub__busca-campo">
                 <IconeBuscar tamanho={16} />
@@ -675,64 +841,68 @@ export function CarreirasDaEmpresa({
                   type="search"
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
-                  placeholder="Buscar vaga"
+                  placeholder="Buscar por cargo, área ou cidade"
                   aria-label="Buscar vaga"
                 />
               </label>
+              {busca ? (
+                <button
+                  type="button"
+                  className="recrut-pub__limpar"
+                  onClick={() => setBusca("")}
+                >
+                  Limpar busca
+                </button>
+              ) : null}
               {opcoesDeArea.length > 1 ? (
-                <div className="recrut-pub__areas">
-                  <button
-                    type="button"
-                    className="recrut-pub__botao-claro"
-                    aria-expanded={areasAbertas}
-                    onClick={() => setAreasAbertas((x) => !x)}
-                  >
-                    {areas.length === 0
-                      ? "Áreas"
-                      : plural(areas.length, "área", "áreas")}
-                    <IconeDescer tamanho={14} />
-                  </button>
-                  {areasAbertas ? (
-                    <fieldset className="recrut-pub__areas-lista">
-                      <legend className="recrut-pub__mudo">
-                        Filtrar por área
-                      </legend>
-                      {opcoesDeArea.map(([valor, rotulo]) => (
-                        <label key={valor} className="recrut-pub__opcao">
-                          <input
-                            type="checkbox"
-                            checked={areas.includes(valor)}
-                            onChange={(e) =>
-                              setAreas((xs) =>
-                                e.target.checked
-                                  ? [...xs, valor]
-                                  : xs.filter((x) => x !== valor),
-                              )
-                            }
-                          />
-                          {rotulo}
-                        </label>
-                      ))}
-                    </fieldset>
-                  ) : null}
-                </div>
+                <select
+                  className="recrut-pub__filtro-area"
+                  aria-label="Área"
+                  value={area}
+                  onChange={(e) => setArea(e.target.value)}
+                >
+                  <option value="">Todas as áreas</option>
+                  {opcoesDeArea.map(([valor, rotulo]) => (
+                    <option key={valor} value={valor}>
+                      {rotulo}
+                    </option>
+                  ))}
+                </select>
               ) : null}
             </div>
           ) : null}
           {total === 0 ? (
-            <p className="recrut-pub__cartao recrut-pub__mudo">
-              Nenhuma vaga aberta agora. Volte em breve.
-            </p>
+            <div className="recrut-pub__cartao recrut-pub__vazio">
+              <strong>Nenhuma vaga aberta agora</strong>
+              <p className="recrut-pub__texto recrut-pub__mudo">
+                {cadastro
+                  ? "Deixe seu currículo no banco de talentos e a empresa lembra de você quando abrir uma vaga."
+                  : "Volte em breve para ver as novas vagas."}
+              </p>
+            </div>
           ) : filtradas.length === 0 ? (
-            <p className="recrut-pub__cartao recrut-pub__mudo">
-              Nenhuma vaga encontrada. Tente outra busca ou outra área.
-            </p>
+            <div className="recrut-pub__cartao recrut-pub__vazio">
+              <strong>Nenhuma vaga com essa busca.</strong>
+              <div>
+                <button
+                  type="button"
+                  className="recrut-pub__botao-claro"
+                  onClick={limpar}
+                >
+                  Ver todas as vagas
+                </button>
+              </div>
+            </div>
           ) : (
             <ListaDeVagas vagas={filtradas} slug={d.pagina.slug} />
           )}
           {cadastro ? (
             <section className="recrut-pub__convite">
-              <h3>Nenhuma vaga combina com você?</h3>
+              <h3>
+                {total === 0
+                  ? "Quer ser lembrado quando abrir uma vaga?"
+                  : "Não achou a vaga certa?"}
+              </h3>
               <p className="recrut-pub__texto recrut-pub__mudo">
                 {d.pagina.textoConvite ??
                   `Deixe seu currículo no banco de talentos da ${nome}. Quando abrir uma vaga com o seu perfil, o RH já encontra você.`}
@@ -752,9 +922,13 @@ export function CarreirasDaEmpresa({
 
 // -------------------------------------------------------------- vaga
 
-/** O cartão lateral da vaga: salário e a grade local/modelo/contrato/nível. */
+/**
+ * O cartão lateral da vaga. T232: o bloco do salário só aparece quando a
+ * empresa mostra o salário; a grade sempre tem os quatro itens ("—" quando
+ * falta).
+ */
 function ResumoLateral({ v }: { readonly v: VagaPublica }) {
-  const salario = v.salario ? faixa(v.salario) : null;
+  const salario = salarioCurto(v.salario);
   const itens = [
     ["Local", lugar(v), IconeLocal],
     ["Modelo", v.modeloNome, IconeEmpresa],
@@ -766,37 +940,40 @@ function ResumoLateral({ v }: { readonly v: VagaPublica }) {
       className="recrut-pub__cartao recrut-pub__resumo"
       aria-label="Resumo da vaga"
     >
-      <div className="recrut-pub__resumo-salario">
-        <span className="recrut-pub__linha recrut-pub__mudo">
-          <span className="recrut-pub__icone-marca" aria-hidden="true">
-            <IconeDinheiro tamanho={14} />
+      {salario ? (
+        <div className="recrut-pub__resumo-salario">
+          <span className="recrut-pub__linha recrut-pub__mudo">
+            <span className="recrut-pub__icone-marca" aria-hidden="true">
+              <IconeDinheiro tamanho={14} />
+            </span>
+            Salário mensal
           </span>
-          Salário mensal
-        </span>
-        <strong className="recrut-pub__valor">
-          {salario
-            ? salarioCurto(v.salario)!.replace(" – ", " a ")
-            : "A combinar"}
-        </strong>
-        <span className="recrut-pub__mudo recrut-pub__pequeno">
-          {[v.beneficios.length > 0 ? "Mais benefícios" : null, v.regimeNome]
-            .filter(Boolean)
-            .join(" · ")}
-        </span>
-      </div>
+          <strong className="recrut-pub__valor">
+            {salario.replace(" – ", " a ")}
+          </strong>
+          <span className="recrut-pub__mudo recrut-pub__pequeno">
+            {[v.beneficios.length > 0 ? "Mais benefícios" : null, v.regimeNome]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        </div>
+      ) : null}
       <dl className="recrut-pub__grade">
-        {itens.map(([rotulo, valor, Icone]) =>
-          valor ? (
-            <div key={rotulo}>
-              <Icone tamanho={14} />
-              <dt>{rotulo}</dt>
-              <dd>{valor}</dd>
-            </div>
-          ) : null,
-        )}
+        {itens.map(([rotulo, valor, Icone]) => (
+          <div key={rotulo}>
+            <Icone tamanho={14} />
+            <dt>{rotulo}</dt>
+            <dd>{valor || "—"}</dd>
+          </div>
+        ))}
       </dl>
     </section>
   );
+}
+
+/** T232 — o compartilhar do sistema só no celular; no computador, copia. */
+function noCelular(): boolean {
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
 }
 
 /** T231 — R-102: copia o link (ou usa o compartilhar do celular). */
@@ -804,35 +981,255 @@ function BotaoCompartilhar({
   titulo,
   className,
   rotulo = "Compartilhar",
+  soIcone = false,
 }: {
   readonly titulo: string;
   readonly className: string;
   readonly rotulo?: string;
+  /** Na barra do celular: só o ícone, com o nome para leitores de tela. */
+  readonly soIcone?: boolean;
 }) {
-  const [copiado, setCopiado] = useState(false);
+  const [estado, setEstado] = useState<"" | "copiado" | "erro">("");
   async function compartilhar() {
     const url = window.location.href.split("?")[0]!;
-    try {
-      if (typeof navigator.share === "function") {
+    if (noCelular() && typeof navigator.share === "function") {
+      try {
         await navigator.share({ title: titulo, url });
-        return;
+      } catch {
+        // A pessoa cancelou o compartilhamento: nada a fazer.
       }
-      await navigator.clipboard.writeText(url);
-      setCopiado(true);
-      window.setTimeout(() => setCopiado(false), 2500);
-    } catch {
-      // A pessoa cancelou o compartilhamento: nada a fazer.
+      return;
     }
+    try {
+      await navigator.clipboard.writeText(url);
+      setEstado("copiado");
+    } catch {
+      setEstado("erro");
+    }
+    window.setTimeout(() => setEstado(""), 2500);
   }
+  const texto =
+    estado === "copiado"
+      ? "Link da vaga copiado"
+      : estado === "erro"
+        ? "Não deu para copiar. Copie o endereço do navegador."
+        : rotulo;
   return (
     <button
       type="button"
       className={className}
       onClick={() => void compartilhar()}
+      {...(soIcone ? { "aria-label": "Compartilhar a vaga" } : {})}
     >
       <IconeLink tamanho={14} />
-      <span aria-live="polite">{copiado ? "Link copiado" : rotulo}</span>
+      {soIcone ? (
+        <span className="recrut-pub__aviso-flutuante" aria-live="polite">
+          {estado ? texto : ""}
+        </span>
+      ) : (
+        <span aria-live="polite">{texto}</span>
+      )}
     </button>
+  );
+}
+
+/** T232 — a lista curta de vagas (até 5 linhas) com "Ver todas". */
+function ListaCurtaDeVagas({
+  titulo,
+  vagas,
+  slug,
+  todas,
+}: {
+  readonly titulo: string;
+  readonly vagas: readonly ResumoDaVagaPublica[];
+  readonly slug: string;
+  readonly todas: string | null;
+}) {
+  if (vagas.length === 0) return null;
+  return (
+    <section className="recrut-pub__cartao recrut-pub__curta">
+      <div className="recrut-pub__curta-topo">
+        <h2 className="recrut-pub__cartao-titulo">{titulo}</h2>
+        {todas ? (
+          <a className="recrut-pub__link-marca" href={todas}>
+            Ver todas
+          </a>
+        ) : null}
+      </div>
+      <ul>
+        {vagas.slice(0, 5).map((v) => (
+          <li key={v.codigo}>
+            <span>
+              <strong>{v.titulo}</strong>
+              <span className="recrut-pub__mudo recrut-pub__pequeno">
+                {[lugar(v), v.modeloNome, v.regimeNome]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            </span>
+            <a
+              className="recrut-pub__link-marca"
+              href={enderecoDaVaga(slug, v.codigo, v.slug)}
+              aria-label={`Ver a vaga ${v.titulo}`}
+            >
+              Ver vaga <IconeAvancar tamanho={12} />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** A faixa de topo com o selo, um sobretítulo e o título. */
+function FaixaComTitulo({
+  nome,
+  logo,
+  rotulo,
+  titulo,
+  tituloRef,
+}: {
+  readonly nome: string;
+  readonly logo: string | null;
+  readonly rotulo: string;
+  readonly titulo: string;
+  readonly tituloRef?: React.Ref<HTMLHeadingElement>;
+}) {
+  return (
+    <section className="recrut-pub__faixa">
+      <div className="recrut-pub__largura recrut-pub__faixa-conteudo">
+        <div className="recrut-pub__faixa-titulo">
+          <SeloDaEmpresa nome={nome} logo={logo} />
+          <div>
+            <span className="recrut-pub__pequeno">{rotulo}</span>
+            <h1 className="recrut-pub__titulo" ref={tituloRef} tabIndex={-1}>
+              {titulo}
+            </h1>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** O que chega de volta quando o envio termina. */
+interface EnvioFeito {
+  readonly nome: string;
+  readonly email: string;
+  readonly quando: Date;
+}
+
+/** A linha do tempo da confirmação: feito, em andamento e próximo. */
+function LinhaDoTempo({
+  itens,
+}: {
+  readonly itens: readonly {
+    titulo: string;
+    texto: string;
+    estado: "feito" | "agora" | "depois";
+  }[];
+}) {
+  return (
+    <ol className="recrut-pub__tempo">
+      {itens.map((i) => (
+        <li key={i.titulo} data-estado={i.estado}>
+          <span className="recrut-pub__tempo-ponto" aria-hidden="true">
+            {i.estado === "feito" ? <IconeVisto tamanho={12} /> : null}
+          </span>
+          <span>
+            <strong>{i.titulo}</strong>
+            <span className="recrut-pub__mudo recrut-pub__pequeno">
+              {i.texto}
+            </span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] ?? "";
+const horaDe = (d: Date) => formatarInstante(d.toISOString()).slice(-5);
+
+/** T232 — a página de "candidatura enviada" (a página inteira). */
+function CandidaturaEnviada({
+  envio,
+  titulo,
+  nome,
+  logo,
+  outras,
+  slugEmpresa,
+  carreira,
+}: {
+  readonly envio: EnvioFeito;
+  readonly titulo: string;
+  readonly nome: string;
+  readonly logo: string | null;
+  readonly outras: readonly ResumoDaVagaPublica[];
+  readonly slugEmpresa: string;
+  readonly carreira: string | null;
+}) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return (
+    <>
+      <FaixaComTitulo
+        nome={nome}
+        logo={logo}
+        rotulo="Candidatura enviada para"
+        titulo={titulo}
+      />
+      <div className="recrut-pub__largura recrut-pub__confirmacao">
+        <section className="recrut-pub__cartao" aria-labelledby="pub-ok">
+          <span className="recrut-pub__ok" aria-hidden="true">
+            <IconeVisto tamanho={22} />
+          </span>
+          <h2 id="pub-ok" ref={ref} tabIndex={-1}>
+            Candidatura enviada, {primeiroNome(envio.nome)}!
+          </h2>
+          <p className="recrut-pub__texto">
+            Enviamos a confirmação para {envio.email}.
+          </p>
+          <p className="recrut-pub__texto recrut-pub__mudo">
+            Se não encontrar o e-mail, olhe também a caixa de spam.
+          </p>
+          <LinhaDoTempo
+            itens={[
+              {
+                titulo: "Candidatura recebida",
+                texto: `Hoje às ${horaDe(envio.quando)}`,
+                estado: "feito",
+              },
+              {
+                titulo: "O RH analisa seu currículo",
+                texto: "Nos próximos dias úteis.",
+                estado: "agora",
+              },
+              {
+                titulo: "Você recebe a resposta",
+                texto: "Por e-mail ou telefone, avançando ou não.",
+                estado: "depois",
+              },
+            ]}
+          />
+        </section>
+        <section className="recrut-pub__cartao recrut-pub__aviso">
+          <IconeInformacao tamanho={16} />
+          <p className="recrut-pub__texto">
+            A empresa pode pedir que você responda uma pesquisa. Use o mesmo CPF
+            que informou na candidatura.
+          </p>
+        </section>
+        <ListaCurtaDeVagas
+          titulo={`Outras vagas da ${nome}`}
+          vagas={outras}
+          slug={slugEmpresa}
+          todas={carreira ? `${carreira}?secao=vagas` : null}
+        />
+      </div>
+    </>
   );
 }
 
@@ -845,13 +1242,20 @@ export function VagaPublicaDaEmpresa({
   readonly candidatura: boolean;
   readonly api?: Cliente;
 }) {
+  useTituloRestaurado();
   const [d, setD] = useState<PaginaDaVagaPublica | null>(null);
   const [falha, setFalha] = useState<"404" | "erro" | null>(null);
+  const [tentativa, setTentativa] = useState(0);
+  const [envio, setEnvio] = useState<EnvioFeito | null>(null);
   useEffect(() => {
     api
       .vaga(codigoVaga)
       .then((r) => {
         setD(r);
+        if (!r.encerrada && r.pagina)
+          corrigirEndereco(
+            enderecoDaVaga(r.pagina.slug, r.vaga.codigo, r.vaga.slug),
+          );
         document.title = r.encerrada
           ? `${r.vaga.titulo} · ${r.empresa.nome}`
           : `${r.vaga.titulo}${r.vaga.cidade ? ` — ${[r.vaga.cidade, r.vaga.uf].filter(Boolean).join(" - ")}` : ""} · ${r.empresa.nome}`;
@@ -863,24 +1267,21 @@ export function VagaPublicaDaEmpresa({
             : "erro",
         ),
       );
-  }, [api, codigoVaga]);
+  }, [api, codigoVaga, tentativa]);
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     titulo.current?.focus();
   }, [candidatura, d]);
 
-  if (falha === "404")
-    return (
-      <Indisponivel
-        titulo="Vaga não encontrada"
-        texto="O link pode estar incompleto. Confira com a empresa."
-      />
-    );
   if (falha)
     return (
-      <Indisponivel
-        titulo="Não foi possível abrir a vaga"
-        texto="Tente de novo em instantes."
+      <Falha
+        falha={falha}
+        oQue="vaga"
+        onTentar={() => {
+          setFalha(null);
+          setTentativa((t) => t + 1);
+        }}
       />
     );
   if (!d) return <Carregando />;
@@ -901,35 +1302,74 @@ export function VagaPublicaDaEmpresa({
     total: d.encerrada ? null : (d.totalAbertas ?? null),
     botao: cadastro ? { rotulo: "Banco de talentos", href: cadastro } : null,
   };
+  const rodape = { empresa: nome, contato: d.pagina?.contato ?? null };
+  const slugEmpresa = d.pagina?.slug ?? "empresa";
   if (d.encerrada) {
     return (
-      <Moldura cabecalho={cabecalho} marca={marca}>
-        <section className="recrut-pub__cartao">
-          <h1 className="recrut-pub__titulo" ref={titulo} tabIndex={-1}>
-            {d.vaga.titulo}
-          </h1>
-          <p className="recrut-pub__texto">
-            Esta vaga foi encerrada e não recebe mais candidaturas.
-          </p>
-          {linkDaCarreira ? (
-            <div>
-              <a className="recrut-pub__botao" href={linkDaCarreira}>
-                Ver outras vagas da {nome}
-              </a>
-            </div>
+      <Moldura cabecalho={cabecalho} marca={marca} larga rodape={rodape}>
+        <FaixaComTitulo
+          nome={nome}
+          logo={logo}
+          rotulo="Vaga encerrada"
+          titulo={d.vaga.titulo}
+          tituloRef={titulo}
+        />
+        <div className="recrut-pub__largura recrut-pub__confirmacao">
+          <section className="recrut-pub__cartao">
+            <h2>Esta vaga não recebe mais candidaturas</h2>
+            <p className="recrut-pub__texto recrut-pub__mudo">
+              {d.vaga.titulo} foi encerrada
+              {d.encerradaEm
+                ? ` em ${formatarDiaDoInstante(d.encerradaEm)}`
+                : ""}
+              . Veja abaixo as vagas abertas da {nome}.
+            </p>
+          </section>
+          <ListaCurtaDeVagas
+            titulo={`Vagas abertas na ${nome}`}
+            vagas={d.outras}
+            slug={slugEmpresa}
+            todas={linkDaCarreira ? `${linkDaCarreira}?secao=vagas` : null}
+          />
+          {cadastro ? (
+            <section className="recrut-pub__cartao recrut-pub__acao">
+              <h2>Não achou sua vaga?</h2>
+              <p className="recrut-pub__texto recrut-pub__mudo">
+                Deixe seu currículo no banco de talentos da {nome} e seja
+                lembrado nas próximas oportunidades.
+              </p>
+              <div>
+                <a className="recrut-pub__botao" href={cadastro}>
+                  Deixar meu currículo
+                </a>
+              </div>
+            </section>
           ) : null}
-        </section>
+        </div>
       </Moldura>
     );
   }
 
   const v = d.vaga;
-  const slugEmpresa = d.pagina?.slug ?? "empresa";
   const quando = publicadaHa(v.publicadaEm);
 
   if (candidatura) {
+    if (envio)
+      return (
+        <Moldura cabecalho={cabecalho} marca={marca} larga rodape={rodape}>
+          <CandidaturaEnviada
+            envio={envio}
+            titulo={v.titulo}
+            nome={nome}
+            logo={logo}
+            outras={d.outras}
+            slugEmpresa={slugEmpresa}
+            carreira={linkDaCarreira}
+          />
+        </Moldura>
+      );
     return (
-      <Moldura cabecalho={cabecalho} marca={marca} larga>
+      <Moldura cabecalho={cabecalho} marca={marca} larga rodape={rodape}>
         <section className="recrut-pub__faixa">
           <div className="recrut-pub__largura recrut-pub__faixa-conteudo">
             <a
@@ -972,9 +1412,7 @@ export function VagaPublicaDaEmpresa({
             tipo="vaga"
             codigo={v.codigo}
             empresa={nome}
-            outras={d.outras}
-            slugEmpresa={slugEmpresa}
-            cadastro={cadastro}
+            onEnviado={setEnvio}
             lado={<ResumoLateral v={v} />}
           />
         </div>
@@ -1014,9 +1452,12 @@ export function VagaPublicaDaEmpresa({
         </ul>
       </div>
     ) : null;
+  const linhaDaEmpresa = [marca?.frase, lugar(d.empresa)]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <Moldura cabecalho={cabecalho} marca={marca} larga>
+    <Moldura cabecalho={cabecalho} marca={marca} larga rodape={rodape}>
       <section className="recrut-pub__faixa">
         <div className="recrut-pub__largura recrut-pub__faixa-conteudo">
           <nav className="recrut-pub__caminho" aria-label="Caminho">
@@ -1036,8 +1477,8 @@ export function VagaPublicaDaEmpresa({
             <SeloDaEmpresa nome={nome} logo={logo} />
             <span>
               <strong>{nome}</strong>
-              {d.empresa.cidade ? (
-                <span className="recrut-pub__pequeno">{lugar(d.empresa)}</span>
+              {linhaDaEmpresa ? (
+                <span className="recrut-pub__pequeno">{linhaDaEmpresa}</span>
               ) : null}
             </span>
           </div>
@@ -1099,7 +1540,14 @@ export function VagaPublicaDaEmpresa({
             <span className="recrut-pub__sobretitulo">A vaga</span>
             <h2>Sobre a vaga</h2>
             {v.descricao ? (
-              <p className="recrut-pub__texto">{v.descricao}</p>
+              <p className="recrut-pub__texto recrut-pub__quebras">
+                {v.descricao}
+              </p>
+            ) : v.responsabilidades.length === 0 ? (
+              <p className="recrut-pub__texto recrut-pub__mudo">
+                A empresa ainda não escreveu uma descrição para esta vaga.
+                Candidate-se para saber mais.
+              </p>
             ) : null}
             {v.responsabilidades.length ? (
               <>
@@ -1192,12 +1640,6 @@ export function VagaPublicaDaEmpresa({
               </li>
             </ul>
           </section>
-          {d.outras.length > 0 ? (
-            <section className="recrut-pub__bloco">
-              <h2>Outras vagas da {nome}</h2>
-              <ListaDeVagas vagas={d.outras} slug={slugEmpresa} />
-            </section>
-          ) : null}
         </div>
         <aside className="recrut-pub__coluna recrut-pub__lateral">
           <ResumoLateral v={v} />
@@ -1245,6 +1687,20 @@ export function VagaPublicaDaEmpresa({
           ) : null}
         </aside>
       </div>
+      {/* T232 — no celular, compartilhar e candidatar ficam presos embaixo. */}
+      <div className="recrut-pub__barra-celular">
+        <BotaoCompartilhar
+          titulo={v.titulo}
+          soIcone
+          className="recrut-pub__botao-claro"
+        />
+        <a
+          className="recrut-pub__botao recrut-pub__botao--largo"
+          href={candidatar}
+        >
+          Candidatar-se <IconeAvancar tamanho={14} />
+        </a>
+      </div>
     </Moldura>
   );
 }
@@ -1258,13 +1714,18 @@ export function CadastroNoBancoDeTalentos({
   readonly codigo: string;
   readonly api?: Cliente;
 }) {
+  useTituloRestaurado();
   const [d, setD] = useState<CarreirasPublicas | null>(null);
   const [falha, setFalha] = useState<"404" | "erro" | null>(null);
+  const [tentativa, setTentativa] = useState(0);
+  const [envio, setEnvio] = useState<EnvioFeito | null>(null);
+  const okRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     api
       .carreiras(codigo)
       .then((r) => {
         setD(r);
+        corrigirEndereco(enderecoDoCadastro(r.pagina.codigo, r.pagina.slug));
         document.title = `Banco de talentos · ${r.pagina.marca?.nome ?? r.empresa.nome}`;
       })
       .catch((e) =>
@@ -1274,46 +1735,114 @@ export function CadastroNoBancoDeTalentos({
             : "erro",
         ),
       );
-  }, [api, codigo]);
-  if (falha === "404")
-    return (
-      <Indisponivel
-        titulo="Página não encontrada"
-        texto="Confira o endereço com a empresa."
-      />
-    );
+  }, [api, codigo, tentativa]);
+  useEffect(() => {
+    if (envio) okRef.current?.focus();
+  }, [envio]);
   if (falha)
     return (
-      <Indisponivel
-        titulo="Não foi possível abrir a página"
-        texto="Tente de novo em instantes."
+      <Falha
+        falha={falha}
+        oQue="pagina"
+        onTentar={() => {
+          setFalha(null);
+          setTentativa((t) => t + 1);
+        }}
       />
     );
   if (!d) return <Carregando />;
   const marca = d.pagina.marca ?? null;
   const nome = marca?.nome ?? d.empresa.nome;
+  const logo = logoDaPagina(d.pagina);
   const carreira = enderecoDaCarreira(d.pagina.codigo, d.pagina.slug);
   const cabecalho: Cabecalho = {
     nome,
-    logo: logoDaPagina(d.pagina),
+    logo,
     carreira,
     total: d.vagas.length,
     botao: { rotulo: "Vagas", href: `${carreira}?secao=vagas` },
   };
+  const rodape = { empresa: nome, contato: d.pagina.contato ?? null };
+  const temVagas = d.vagas.length > 0;
   if (!d.pagina.bancoAberto) {
     return (
-      <Moldura cabecalho={cabecalho} marca={marca}>
+      <Moldura cabecalho={cabecalho} marca={marca} rodape={rodape}>
         <section className="recrut-pub__cartao">
-          <h1 className="recrut-pub__titulo">Cadastro fechado</h1>
+          <h1 className="recrut-pub__titulo">Banco de talentos fechado</h1>
           <p className="recrut-pub__texto">
             A {nome} não está recebendo currículos fora das vagas agora.
           </p>
+          <div>
+            <a
+              className="recrut-pub__botao"
+              href={temVagas ? `${carreira}?secao=vagas` : carreira}
+            >
+              {temVagas
+                ? "Ver vagas abertas"
+                : "Voltar para a página de carreiras"}
+            </a>
+          </div>
         </section>
       </Moldura>
     );
   }
+  if (envio) {
+    return (
+      <Moldura cabecalho={cabecalho} marca={marca} larga rodape={rodape}>
+        <FaixaComTitulo
+          nome={nome}
+          logo={logo}
+          rotulo="Banco de talentos"
+          titulo={nome}
+        />
+        <div className="recrut-pub__largura recrut-pub__confirmacao">
+          <section className="recrut-pub__cartao" aria-labelledby="pub-ok">
+            <span className="recrut-pub__ok" aria-hidden="true">
+              <IconeVisto tamanho={22} />
+            </span>
+            <h2 id="pub-ok" ref={okRef} tabIndex={-1}>
+              Cadastro recebido, {primeiroNome(envio.nome)}!
+            </h2>
+            <p className="recrut-pub__texto">
+              Enviamos a confirmação para {envio.email}.
+            </p>
+            <LinhaDoTempo
+              itens={[
+                {
+                  titulo: "Currículo recebido",
+                  texto: `Hoje às ${horaDe(envio.quando)}`,
+                  estado: "feito",
+                },
+                {
+                  titulo: "Você fica no banco de talentos",
+                  texto: `O RH da ${nome} consulta o banco quando abre uma vaga.`,
+                  estado: "agora",
+                },
+                {
+                  titulo: "A empresa chama você",
+                  texto:
+                    "Por e-mail ou telefone, se surgir uma vaga com o seu perfil.",
+                  estado: "depois",
+                },
+              ]}
+            />
+            {temVagas ? (
+              <div>
+                <a
+                  className="recrut-pub__botao"
+                  href={`${carreira}?secao=vagas`}
+                >
+                  Ver vagas abertas
+                </a>
+              </div>
+            ) : null}
+          </section>
+        </div>
+      </Moldura>
+    );
+  }
   return (
-    <Moldura cabecalho={cabecalho} marca={marca} larga>
+    <Moldura cabecalho={cabecalho} marca={marca} larga rodape={rodape}>
       <div className="recrut-pub__largura recrut-pub__cadastro">
         <div className="recrut-pub__cadastro-texto">
           <span className="recrut-pub__sobretitulo">Banco de talentos</span>
@@ -1321,9 +1850,8 @@ export function CadastroNoBancoDeTalentos({
             Faça parte do time da {nome}
           </h1>
           <p className="recrut-pub__texto recrut-pub__mudo recrut-pub__lead">
-            Não encontrou uma vaga aberta para você? Deixe seu currículo e a{" "}
-            {nome} lembra de você quando surgir uma oportunidade com o seu
-            perfil.
+            {d.pagina.textoConvite ??
+              `Não encontrou uma vaga aberta para você? Deixe seu currículo e a ${nome} lembra de você quando surgir uma oportunidade com o seu perfil.`}
           </p>
           {/* T231 — R-125: as três garantias a quem se cadastra. */}
           <ul className="recrut-pub__pontos">
@@ -1367,9 +1895,7 @@ export function CadastroNoBancoDeTalentos({
           tipo="cadastro"
           codigo={d.pagina.codigo}
           empresa={nome}
-          outras={d.vagas}
-          slugEmpresa={d.pagina.slug}
-          cadastro={null}
+          onEnviado={setEnvio}
         />
       </div>
     </Moldura>
@@ -1396,7 +1922,11 @@ const MENSAGENS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     incompleto: "CPF incompleto.",
     invalido: "CPF inválido. Confira os números.",
   },
-  cep: { obrigatorio: "Escreva seu CEP.", incompleto: "CEP incompleto." },
+  cep: {
+    obrigatorio: "Escreva seu CEP.",
+    incompleto: "CEP incompleto.",
+    nao_achou: "Não achamos esse CEP. Confira os números.",
+  },
   cidade: { longo: "Cidade muito longa." },
   bairro: { longo: "Bairro muito longo." },
   uf: { invalido: "Confira o estado." },
@@ -1466,6 +1996,8 @@ export function errosDoFormulario(
   d: Dados,
   tipo: "vaga" | "cadastro",
   arquivo: File | null,
+  /** T232 — CEP que a busca não achou trava o envio (como a referência). */
+  cepNaoAchado = false,
 ): Record<string, string> {
   const e: Record<string, string> = {};
   if (!arquivo) e.arquivo = "Envie seu currículo para continuar.";
@@ -1485,6 +2017,7 @@ export function errosDoFormulario(
   const cep = d.cep.replace(/\D/g, "");
   if (!cep) e.cep = MENSAGENS.cep!.obrigatorio!;
   else if (cep.length !== 8) e.cep = MENSAGENS.cep!.incompleto!;
+  else if (cepNaoAchado) e.cep = MENSAGENS.cep!.nao_achou!;
   if (tipo === "cadastro") {
     if (!d.cargoDesejado.trim())
       e.cargoDesejado = MENSAGENS.cargoDesejado!.obrigatorio!;
@@ -1495,14 +2028,40 @@ export function errosDoFormulario(
   return e;
 }
 
+/** "820 KB", "1,4 MB" (formatação própria do sistema). */
+export function tamanhoDoArquivo(bytes: number): string {
+  if (bytes < 1024 * 1024)
+    return `${formatarInteiro(Math.max(1, Math.round(bytes / 1024)))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(".", ",")} MB`;
+}
+
+/** Uma parte do formulário, numerada na candidatura. */
+function Parte({
+  n,
+  titulo,
+  children,
+}: {
+  readonly n?: number;
+  readonly titulo: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section className="recrut-pub__parte">
+      <h3 className="recrut-pub__passo">
+        {n ? <span aria-hidden="true">{n}</span> : null}
+        {titulo}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
 function FormularioDoCandidato({
   api,
   tipo,
   codigo,
   empresa,
-  outras,
-  slugEmpresa,
-  cadastro,
+  onEnviado,
   lado = null,
 }: {
   readonly api: Cliente;
@@ -1510,9 +2069,8 @@ function FormularioDoCandidato({
   /** Código da vaga (6) ou da página de carreiras. */
   readonly codigo: string;
   readonly empresa: string;
-  readonly outras: readonly ResumoDaVagaPublica[];
-  readonly slugEmpresa: string;
-  readonly cadastro: string | null;
+  /** T232 — a confirmação é uma página própria (quem chama a mostra). */
+  readonly onEnviado: (e: EnvioFeito) => void;
   /** T231 — R-102: o resumo da vaga, no alto da coluna lateral. */
   readonly lado?: ReactNode;
 }) {
@@ -1524,11 +2082,24 @@ function FormularioDoCandidato({
   const [ocupado, setOcupado] = useState(false);
   const [passe, setPasse] = useState<PasseDoEnvio | null>(null);
   const [cepEstado, setCepEstado] = useState<
-    "" | "buscando" | "nao_achou" | "indisponivel"
+    "" | "buscando" | "ok" | "nao_achou" | "indisponivel"
   >("");
-  const [enviadoEm, setEnviadoEm] = useState<Date | null>(null);
   const ultimoCep = useRef("");
   const resumoRef = useRef<HTMLDivElement>(null);
+  const enviado = useRef(false);
+  const mexeu = d !== VAZIO || arquivo !== null;
+
+  // T232 — no cadastro, sair com dados preenchidos pede confirmação.
+  useEffect(() => {
+    if (tipo !== "cadastro" || !mexeu) return;
+    const aviso = (e: BeforeUnloadEvent) => {
+      if (enviado.current) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", aviso);
+    return () => window.removeEventListener("beforeunload", aviso);
+  }, [tipo, mexeu]);
 
   const mudar = <K extends keyof Dados>(k: K, v: Dados[K]) => {
     setD((x) => ({ ...x, [k]: v }));
@@ -1540,30 +2111,36 @@ function FormularioDoCandidato({
     });
   };
 
-  // CEP: com 8 dígitos, preenche cidade, bairro e UF.
+  // CEP: com 8 dígitos, busca cidade, bairro e UF (mostrados na ajuda).
   useEffect(() => {
     const cep = d.cep.replace(/\D/g, "");
-    if (cep.length !== 8 || cep === ultimoCep.current) return;
+    if (cep.length !== 8) {
+      ultimoCep.current = "";
+      setCepEstado("");
+      return;
+    }
+    if (cep === ultimoCep.current) return;
     ultimoCep.current = cep;
     setCepEstado("buscando");
     api
       .cep(cep)
       .then((r) => {
-        setCepEstado("");
+        setCepEstado("ok");
         setD((x) => ({
           ...x,
-          cidade: r.cidade ?? x.cidade,
-          uf: r.uf ?? x.uf,
-          bairro: r.bairro ?? x.bairro,
+          cidade: r.cidade ?? "",
+          uf: r.uf ?? "",
+          bairro: r.bairro ?? "",
         }));
       })
-      .catch((e) =>
+      .catch((e) => {
+        setD((x) => ({ ...x, cidade: "", uf: "", bairro: "" }));
         setCepEstado(
           e instanceof ErroPublicoDoRecrutamento && e.status === 404
             ? "nao_achou"
             : "indisponivel",
-        ),
-      );
+        );
+      });
   }, [d.cep, api]);
 
   function escolher(f: File | undefined | null) {
@@ -1581,7 +2158,12 @@ function FormularioDoCandidato({
     try {
       await api.enviarCurriculo(p, f);
       setPasse(null);
-      setEnviadoEm(new Date());
+      enviado.current = true;
+      onEnviado({
+        nome: d.nome.trim(),
+        email: d.email.trim(),
+        quando: new Date(),
+      });
     } catch (e) {
       const codigoErro =
         e instanceof ErroPublicoDoRecrutamento ? e.codigo : null;
@@ -1619,7 +2201,7 @@ function FormularioDoCandidato({
       setOcupado(false);
       return;
     }
-    const e = errosDoFormulario(d, tipo, arquivo);
+    const e = errosDoFormulario(d, tipo, arquivo, cepEstado === "nao_achou");
     setErros(e);
     if (Object.keys(e).length > 0) {
       setGeral(
@@ -1698,75 +2280,16 @@ function FormularioDoCandidato({
     }
   }
 
-  const outrasVagas = useMemo(
-    () => outras.filter((v) => v.codigo !== codigo).slice(0, 5),
-    [outras, codigo],
-  );
-
-  if (enviadoEm) {
-    return (
-      <section
-        className="recrut-pub__cartao"
-        aria-labelledby="pub-ok"
-        role="status"
-      >
-        <span aria-hidden="true">
-          <IconeVisto tamanho={28} />
-        </span>
-        <h2 id="pub-ok">
-          {tipo === "vaga" ? "Candidatura enviada" : "Cadastro feito"}
-        </h2>
-        <p className="recrut-pub__texto">
-          Enviamos a confirmação para {d.email.trim()}.
-        </p>
-        <ol className="recrut-pub__passos">
-          <li>
-            <strong>
-              {tipo === "vaga" ? "Candidatura recebida" : "Currículo recebido"}
-            </strong>
-            <div className="recrut-pub__mudo">
-              Hoje às {formatarInstante(enviadoEm.toISOString()).slice(-5)}
-            </div>
-          </li>
-          <li>
-            <strong>
-              {tipo === "vaga"
-                ? "O RH analisa seu currículo"
-                : "O RH consulta o banco quando abrir vagas"}
-            </strong>
-          </li>
-          <li>
-            <strong>A empresa entra em contato se você avançar</strong>
-            <div className="recrut-pub__mudo">
-              Por e-mail ou telefone.
-              {tipo === "vaga"
-                ? " Se não avançar, você também recebe um aviso."
-                : ""}
-            </div>
-          </li>
-        </ol>
-        {outrasVagas.length > 0 ? (
-          <>
-            <h3>Outras vagas da {empresa}</h3>
-            <ListaDeVagas vagas={outrasVagas} slug={slugEmpresa} />
-          </>
-        ) : null}
-        {cadastro ? (
-          <p className="recrut-pub__texto">
-            Não achou sua vaga?{" "}
-            <a href={cadastro}>Deixe seu currículo no banco de talentos</a> e
-            seja lembrado nas próximas.
-          </p>
-        ) : null}
-      </section>
-    );
-  }
-
   const campo = (
     k: keyof Dados,
     rotulo: string,
     props: Record<string, unknown> = {},
-    extra?: { ajuda?: string; largo?: boolean; obrigatorio?: boolean },
+    extra?: {
+      ajuda?: string;
+      largo?: boolean;
+      obrigatorio?: boolean;
+      opcional?: boolean;
+    },
   ) => (
     <div
       className={`recrut-pub__campo${extra?.largo ? " recrut-pub__campo--largo" : ""}`}
@@ -1774,6 +2297,9 @@ function FormularioDoCandidato({
       <label htmlFor={`pub-${k}`}>
         {rotulo}
         {extra?.obrigatorio ? " *" : ""}
+        {extra?.opcional ? (
+          <span className="recrut-pub__mudo"> (opcional)</span>
+        ) : null}
       </label>
       <input
         id={`pub-${k}`}
@@ -1804,6 +2330,274 @@ function FormularioDoCandidato({
     </div>
   );
 
+  const ajudaDoCep =
+    cepEstado === "buscando"
+      ? "Buscando endereço…"
+      : cepEstado === "ok" && d.cidade
+        ? [[d.cidade, d.uf].filter(Boolean).join(", "), d.bairro]
+            .filter(Boolean)
+            .join(" · ")
+        : cepEstado === "indisponivel"
+          ? "Não deu para buscar o endereço agora. Seguimos só com o CEP."
+          : "Preenchemos cidade e bairro para você.";
+  const erroDoCep =
+    erros.cep ??
+    (cepEstado === "nao_achou"
+      ? "Não achamos esse CEP. Confira os números."
+      : undefined);
+
+  const dados = (
+    <div className="recrut-pub__campos">
+      {campo(
+        "nome",
+        "Nome",
+        { autoComplete: "given-name", maxLength: 100, placeholder: "Seu nome" },
+        { obrigatorio: true },
+      )}
+      {campo(
+        "sobrenome",
+        "Sobrenome",
+        {
+          autoComplete: "family-name",
+          maxLength: 120,
+          placeholder: "Seu sobrenome",
+        },
+        { opcional: true },
+      )}
+      {campo(
+        "email",
+        "E-mail",
+        {
+          type: "email",
+          autoComplete: "email",
+          maxLength: 254,
+          placeholder: "voce@email.com",
+        },
+        { obrigatorio: true },
+      )}
+      <div className="recrut-pub__campo">
+        <label htmlFor="pub-telefone">Telefone com DDD *</label>
+        <CampoMascarado
+          id="pub-telefone"
+          mascara="telefone"
+          value={d.telefone}
+          onValorChange={(v) => mudar("telefone", v)}
+          autoComplete="tel"
+          aria-required
+          aria-invalid={erros.telefone ? true : undefined}
+          {...(erros.telefone
+            ? { "aria-describedby": "pub-telefone-erro" }
+            : {})}
+        />
+        {erros.telefone ? (
+          <span id="pub-telefone-erro" className="recrut-pub__erro">
+            {erros.telefone}
+          </span>
+        ) : null}
+      </div>
+      {campo(
+        "cpf",
+        "CPF",
+        {
+          inputMode: "numeric",
+          autoComplete: "off",
+          placeholder: "000.000.000-00",
+          value: d.cpf,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            mudar("cpf", mascararCpf(e.target.value)),
+        },
+        {
+          obrigatorio: true,
+          ajuda:
+            "A empresa pode pedir que você responda uma pesquisa usando o CPF.",
+        },
+      )}
+      <div className="recrut-pub__campo">
+        <label htmlFor="pub-cep">CEP *</label>
+        <CampoMascarado
+          id="pub-cep"
+          mascara="cep"
+          value={d.cep}
+          onValorChange={(v) => mudar("cep", v)}
+          autoComplete="postal-code"
+          aria-required
+          aria-invalid={erroDoCep ? true : undefined}
+          aria-describedby={
+            erroDoCep ? "pub-cep-erro pub-cep-ajuda" : "pub-cep-ajuda"
+          }
+        />
+        <span
+          id="pub-cep-ajuda"
+          className="recrut-pub__ajuda"
+          aria-live="polite"
+        >
+          {ajudaDoCep}
+        </span>
+        {erroDoCep ? (
+          <span id="pub-cep-erro" className="recrut-pub__erro">
+            {erroDoCep}
+          </span>
+        ) : null}
+      </div>
+      {tipo === "cadastro"
+        ? campo(
+            "cargoDesejado",
+            "Cargo que você procura",
+            { maxLength: 140, placeholder: "Ex.: Auxiliar administrativo" },
+            { obrigatorio: true, largo: true },
+          )
+        : null}
+    </div>
+  );
+
+  const experiencia = (
+    <div>
+      <div
+        className="recrut-pub__experiencias"
+        role="radiogroup"
+        aria-label={`Tempo de experiência na área${tipo === "cadastro" ? " (obrigatório)" : ""}`}
+        aria-describedby={erros.experiencia ? "pub-exp-erro" : undefined}
+      >
+        {EXPERIENCIAS.map((x) => {
+          const marcado = d.experiencia === x.valor;
+          return (
+            <button
+              key={x.valor}
+              type="button"
+              role="radio"
+              aria-checked={marcado}
+              className="recrut-pub__experiencia"
+              onClick={() => mudar("experiencia", marcado ? "" : x.valor)}
+            >
+              <span
+                aria-hidden="true"
+                className="recrut-pub__experiencia-ponto"
+              />
+              {x.rotulo}
+            </button>
+          );
+        })}
+      </div>
+      {erros.experiencia ? (
+        <span id="pub-exp-erro" className="recrut-pub__erro">
+          {erros.experiencia}
+        </span>
+      ) : null}
+    </div>
+  );
+
+  const curriculo = (
+    <div>
+      <p className="recrut-pub__ajuda">
+        PDF, Word, JPG, PNG ou WebP, até 10 MB.
+      </p>
+      <input
+        id="pub-arquivo"
+        type="file"
+        accept={ACEITOS}
+        className="recrut-pub__arquivo-entrada"
+        aria-label={arquivo ? "Trocar o currículo" : "Escolher o currículo"}
+        aria-describedby="pub-arquivo-ajuda"
+        onChange={(e) => {
+          escolher(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      {arquivo ? (
+        <div className="recrut-pub__arquivo-cartao">
+          <IconeDocumento tamanho={18} />
+          <span className="recrut-pub__arquivo-nome">
+            <strong>{arquivo.name}</strong>
+            <span
+              id="pub-arquivo-ajuda"
+              className="recrut-pub__mudo recrut-pub__pequeno"
+            >
+              {tamanhoDoArquivo(arquivo.size)} ·{" "}
+              {passe ? "falta enviar" : "pronto para enviar"}
+            </span>
+          </span>
+          <label htmlFor="pub-arquivo" className="recrut-pub__botao-claro">
+            Trocar
+          </label>
+        </div>
+      ) : (
+        <label
+          htmlFor="pub-arquivo"
+          className="recrut-pub__arquivo"
+          data-arrastando={arrastando ? "true" : undefined}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setArrastando(true);
+          }}
+          onDragLeave={() => setArrastando(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setArrastando(false);
+            escolher(e.dataTransfer.files?.[0]);
+          }}
+        >
+          <IconeEnviarArquivo tamanho={22} />
+          <strong>
+            <span className="recrut-pub__so-computador">
+              Arraste o currículo para cá ou clique para escolher
+            </span>
+            <span className="recrut-pub__so-celular">
+              Toque para escolher o currículo
+            </span>
+          </strong>
+          <span
+            id="pub-arquivo-ajuda"
+            className="recrut-pub__mudo recrut-pub__pequeno"
+          >
+            No celular, você pode fotografar o currículo
+          </span>
+        </label>
+      )}
+      {erros.arquivo ? (
+        <span className="recrut-pub__erro">{erros.arquivo}</span>
+      ) : null}
+    </div>
+  );
+
+  const limiteDoTexto = tipo === "vaga" ? 1000 : 1200;
+  const texto = tipo === "vaga" ? d.mensagem : d.sobre;
+  const textoLivre = (
+    <div className="recrut-pub__campo recrut-pub__campo--largo">
+      <label
+        htmlFor={tipo === "vaga" ? "pub-mensagem" : "pub-sobre"}
+        className={tipo === "vaga" ? "recrut-pub__so-leitor" : undefined}
+      >
+        {tipo === "vaga" ? "Mensagem para o RH" : "Conte um pouco sobre você"}
+      </label>
+      <textarea
+        id={tipo === "vaga" ? "pub-mensagem" : "pub-sobre"}
+        rows={4}
+        maxLength={limiteDoTexto}
+        value={texto}
+        placeholder={
+          tipo === "vaga"
+            ? "Conte em poucas linhas por que esta vaga combina com você."
+            : "Sua experiência e o que você busca."
+        }
+        onChange={(e) =>
+          mudar(tipo === "vaga" ? "mensagem" : "sobre", e.target.value)
+        }
+        aria-describedby="pub-texto-ajuda"
+      />
+      <span id="pub-texto-ajuda" className="recrut-pub__ajuda">
+        Opcional · até {formatarInteiro(limiteDoTexto)} caracteres
+        {[...texto].length > limiteDoTexto * 0.8
+          ? ` · ${formatarInteiro([...texto].length)}/${formatarInteiro(limiteDoTexto)}`
+          : ""}
+      </span>
+      {erros.mensagem || erros.sobre ? (
+        <span className="recrut-pub__erro">
+          {erros.mensagem ?? erros.sobre}
+        </span>
+      ) : null}
+    </div>
+  );
+
   const formulario = (
     <form
       className="recrut-pub__cartao recrut-pub__formulario"
@@ -1823,210 +2617,41 @@ function FormularioDoCandidato({
         {geral ? <p className="recrut-pub__alerta">{geral}</p> : null}
       </div>
 
-      <h3 className="recrut-pub__passo">
-        <span aria-hidden="true">1</span>Currículo *
-      </h3>
-      <div
-        className="recrut-pub__arquivo"
-        data-arrastando={arrastando ? "true" : undefined}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setArrastando(true);
-        }}
-        onDragLeave={() => setArrastando(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setArrastando(false);
-          escolher(e.dataTransfer.files?.[0]);
-        }}
-      >
-        <label htmlFor="pub-arquivo" className="recrut-pub__botao">
-          <IconeEnviarArquivo tamanho={16} />
-          {arquivo ? "Trocar arquivo" : "Escolher arquivo"}
-        </label>
-        <input
-          id="pub-arquivo"
-          type="file"
-          accept={ACEITOS}
-          style={{ position: "absolute", width: 1, height: 1, opacity: 0 }}
-          aria-describedby="pub-arquivo-ajuda"
-          onChange={(e) => {
-            escolher(e.target.files?.[0]);
-            e.target.value = "";
-          }}
-        />
-        <span id="pub-arquivo-ajuda" className="recrut-pub__ajuda">
-          {arquivo
-            ? `${arquivo.name}`
-            : "Arraste o arquivo aqui ou clique para escolher. PDF, Word, JPG, PNG ou WebP, até 10 MB."}
-        </span>
-        {erros.arquivo ? (
-          <span className="recrut-pub__erro">{erros.arquivo}</span>
-        ) : null}
-      </div>
-
       {passe ? (
-        <p className="recrut-pub__texto recrut-pub__mudo">
-          Seus dados já foram registrados. Falta só o currículo.
-        </p>
+        <>
+          <Parte {...(tipo === "vaga" ? { n: 1 } : {})} titulo="Currículo *">
+            {curriculo}
+          </Parte>
+          <p className="recrut-pub__texto recrut-pub__mudo">
+            Seus dados já foram registrados. Falta só o currículo.
+          </p>
+        </>
+      ) : tipo === "vaga" ? (
+        <>
+          <Parte n={1} titulo="Currículo *">
+            {curriculo}
+          </Parte>
+          <Parte n={2} titulo="Seus dados">
+            {dados}
+          </Parte>
+          <Parte n={3} titulo="Tempo de experiência na área">
+            {experiencia}
+          </Parte>
+          <Parte n={4} titulo="Mensagem para o RH">
+            {textoLivre}
+          </Parte>
+        </>
       ) : (
         <>
-          <h3 className="recrut-pub__passo">
-            <span aria-hidden="true">2</span>Seus dados
-          </h3>
-          <div className="recrut-pub__campos">
-            {campo(
-              "nome",
-              "Nome",
-              { autoComplete: "given-name", maxLength: 100 },
-              { obrigatorio: true },
-            )}
-            {campo("sobrenome", "Sobrenome", {
-              autoComplete: "family-name",
-              maxLength: 120,
-            })}
-            {campo(
-              "email",
-              "E-mail",
-              { type: "email", autoComplete: "email", maxLength: 254 },
-              { obrigatorio: true, largo: true },
-            )}
-            <div className="recrut-pub__campo">
-              <label htmlFor="pub-telefone">Telefone com DDD *</label>
-              <CampoMascarado
-                id="pub-telefone"
-                mascara="telefone"
-                value={d.telefone}
-                onValorChange={(v) => mudar("telefone", v)}
-                autoComplete="tel"
-                aria-required
-                aria-invalid={erros.telefone ? true : undefined}
-                {...(erros.telefone
-                  ? { "aria-describedby": "pub-telefone-erro" }
-                  : {})}
-              />
-              {erros.telefone ? (
-                <span id="pub-telefone-erro" className="recrut-pub__erro">
-                  {erros.telefone}
-                </span>
-              ) : null}
-            </div>
-            {campo(
-              "cpf",
-              "CPF",
-              {
-                inputMode: "numeric",
-                autoComplete: "off",
-                value: d.cpf,
-                onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
-                  mudar("cpf", mascararCpf(e.target.value)),
-              },
-              {
-                obrigatorio: true,
-                ajuda:
-                  "A empresa pode pedir que você responda uma pesquisa usando o CPF.",
-              },
-            )}
-            <div className="recrut-pub__campo">
-              <label htmlFor="pub-cep">CEP *</label>
-              <CampoMascarado
-                id="pub-cep"
-                mascara="cep"
-                value={d.cep}
-                onValorChange={(v) => mudar("cep", v)}
-                autoComplete="postal-code"
-                aria-required
-                aria-invalid={erros.cep ? true : undefined}
-                aria-describedby="pub-cep-ajuda"
-              />
-              <span
-                id="pub-cep-ajuda"
-                className="recrut-pub__ajuda"
-                aria-live="polite"
-              >
-                {cepEstado === "buscando"
-                  ? "Buscando endereço…"
-                  : cepEstado === "nao_achou"
-                    ? "Não achamos esse CEP. Confira os números."
-                    : cepEstado === "indisponivel"
-                      ? "Não deu para buscar o endereço agora. Seguimos só com o CEP."
-                      : "Preenchemos cidade e bairro para você."}
-              </span>
-              {erros.cep ? (
-                <span className="recrut-pub__erro">{erros.cep}</span>
-              ) : null}
-            </div>
-            {campo("bairro", "Bairro", {
-              autoComplete: "address-level3",
-              maxLength: 100,
-            })}
-            {campo("cidade", "Cidade", {
-              autoComplete: "address-level2",
-              maxLength: 100,
-            })}
-          </div>
+          {dados}
+          <Parte titulo="Tempo de experiência na área *">{experiencia}</Parte>
+          <Parte titulo="Currículo *">{curriculo}</Parte>
+          {textoLivre}
+        </>
+      )}
 
-          {tipo === "cadastro"
-            ? campo(
-                "cargoDesejado",
-                "Cargo que você procura",
-                { maxLength: 140 },
-                { obrigatorio: true, largo: true },
-              )
-            : null}
-
-          <fieldset
-            style={{ border: 0, padding: 0, margin: 0 }}
-            aria-describedby={erros.experiencia ? "pub-exp-erro" : undefined}
-          >
-            <legend>
-              Tempo de experiência na área{tipo === "cadastro" ? " *" : ""}
-            </legend>
-            {EXPERIENCIAS.map((x) => (
-              <label key={x.valor} className="recrut-pub__opcao">
-                <input
-                  type="radio"
-                  name="experiencia"
-                  value={x.valor}
-                  checked={d.experiencia === x.valor}
-                  onChange={() => mudar("experiencia", x.valor)}
-                />
-                <span>{x.rotulo}</span>
-              </label>
-            ))}
-            {erros.experiencia ? (
-              <span id="pub-exp-erro" className="recrut-pub__erro">
-                {erros.experiencia}
-              </span>
-            ) : null}
-          </fieldset>
-
-          <div className="recrut-pub__campo recrut-pub__campo--largo">
-            <label htmlFor={tipo === "vaga" ? "pub-mensagem" : "pub-sobre"}>
-              {tipo === "vaga" ? "Mensagem para o RH" : "Sobre você"}
-            </label>
-            <textarea
-              id={tipo === "vaga" ? "pub-mensagem" : "pub-sobre"}
-              rows={4}
-              maxLength={tipo === "vaga" ? 1000 : 1200}
-              value={tipo === "vaga" ? d.mensagem : d.sobre}
-              onChange={(e) =>
-                mudar(tipo === "vaga" ? "mensagem" : "sobre", e.target.value)
-              }
-              aria-describedby="pub-texto-ajuda"
-            />
-            <span id="pub-texto-ajuda" className="recrut-pub__ajuda">
-              {tipo === "vaga"
-                ? "Opcional. Conte em poucas linhas por que esta vaga combina com você."
-                : "Opcional. Sua experiência e o que você busca."}
-            </span>
-            {erros.mensagem || erros.sobre ? (
-              <span className="recrut-pub__erro">
-                {erros.mensagem ?? erros.sobre}
-              </span>
-            ) : null}
-          </div>
-
+      {passe ? null : (
+        <>
           {/* Campo-armadilha: fora da tela; pessoas não o veem nem o alcançam. */}
           <div className="recrut-pub__armadilha" aria-hidden="true">
             <label htmlFor="pub-site">Site</label>
@@ -2040,7 +2665,10 @@ function FormularioDoCandidato({
             />
           </div>
 
-          <label className="recrut-pub__opcao">
+          <label
+            className="recrut-pub__aceite"
+            data-erro={erros.consentimento ? "true" : undefined}
+          >
             <input
               type="checkbox"
               checked={d.consentimento}
@@ -2051,9 +2679,9 @@ function FormularioDoCandidato({
               }
             />
             <span>
-              Concordo com o uso dos meus dados{" "}
-              {tipo === "vaga" ? "nesta vaga e " : ""}no banco de talentos da{" "}
-              {empresa}.{" "}
+              {tipo === "vaga"
+                ? `Concordo com o uso dos meus dados nesta vaga e no banco de talentos da ${empresa}.`
+                : `Autorizo a ${empresa} a guardar meus dados e meu currículo no banco de talentos.`}{" "}
               <a
                 href={ROTAS_INSTITUCIONAIS.privacidade}
                 target="_blank"
@@ -2075,25 +2703,36 @@ function FormularioDoCandidato({
         </>
       )}
 
-      <div>
+      <div className="recrut-pub__enviar">
         <button
           type="submit"
-          className="recrut-pub__botao"
+          className="recrut-pub__botao recrut-pub__botao--largo"
           style={{ border: 0, cursor: "pointer" }}
           disabled={ocupado}
         >
           {ocupado
-            ? "Enviando…"
+            ? passe
+              ? "Reenviando currículo…"
+              : tipo === "vaga"
+                ? "Enviando candidatura…"
+                : "Enviando cadastro…"
             : passe
               ? "Reenviar currículo"
               : tipo === "vaga"
                 ? "Enviar candidatura"
-                : "Entrar no banco de talentos"}
+                : "Enviar meu cadastro"}
         </button>
+        <span className="recrut-pub__enviar-garantias">
+          <span>
+            <IconeCadeado tamanho={13} />
+            Seus dados ficam só com a empresa
+          </span>
+          <span>
+            <IconeRelogio tamanho={13} />
+            Leva uns 3 minutos
+          </span>
+        </span>
       </div>
-      <p className="recrut-pub__ajuda" style={{ margin: 0 }}>
-        Seus dados são usados só por esta empresa
-      </p>
     </form>
   );
   if (tipo === "cadastro") return formulario;
@@ -2106,23 +2745,22 @@ function FormularioDoCandidato({
           <ol className="recrut-pub__passos">
             <li>
               <strong>Chega um e-mail de confirmação</strong>
-              <div className="recrut-pub__mudo">Assim que você enviar.</div>
+              <div className="recrut-pub__mudo">
+                Na hora, no e-mail que você informar.
+              </div>
             </li>
             <li>
               <strong>O RH analisa seu currículo</strong>
+              <div className="recrut-pub__mudo">Nos próximos dias úteis.</div>
             </li>
             <li>
               <strong>Se seguir no processo, a empresa chama você</strong>
               <div className="recrut-pub__mudo">Por e-mail ou telefone.</div>
             </li>
-            {tipo === "vaga" ? (
-              <li>
-                <strong>Se não avançar, você também recebe um aviso</strong>
-                <div className="recrut-pub__mudo">
-                  Você sempre sabe o resultado.
-                </div>
-              </li>
-            ) : null}
+            <li>
+              <strong>Se não avançar, você também recebe um aviso</strong>
+              <div className="recrut-pub__mudo">Ninguém fica sem resposta.</div>
+            </li>
           </ol>
         </section>
       </aside>

@@ -5,7 +5,13 @@
  * CEP preenche a cidade; a recusa do arquivo deixa reenviar só o arquivo; e
  * a página da vaga nunca mostra dado interno. Dados sintéticos.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   ErroPublicoDoRecrutamento,
@@ -16,10 +22,13 @@ import {
 import {
   CadastroNoBancoDeTalentos,
   CarreirasDaEmpresa,
+  comoTrabalhamos,
   errosDoFormulario,
   filtrarVagasPublicas,
   publicadaHa,
   salarioCurto,
+  tamanhoDoArquivo,
+  useTituloRestaurado,
   VagaPublicaDaEmpresa,
 } from "./RecrutamentoPublico";
 
@@ -89,14 +98,14 @@ async function preencher(
   fireEvent.change(screen.getByLabelText(/^CEP/), {
     target: { value: "30140071" },
   });
-  // O CEP preenche a cidade (resposta assíncrona do cliente falso).
-  await waitFor(() =>
-    expect(screen.getByLabelText(/^Cidade/)).toHaveValue("Cidade do CEP"),
-  );
+  // O CEP traz cidade, UF e bairro (mostrados na ajuda do campo).
+  expect(
+    await screen.findByText("Cidade do CEP, MG · Bairro do CEP"),
+  ).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText(/^Cargo que você procura/), {
     target: { value: "Analista" },
   });
-  fireEvent.click(screen.getByLabelText("Até 2 anos"));
+  fireEvent.click(screen.getByRole("radio", { name: "Até 2 anos" }));
   if (opcoes.armadilha) {
     fireEvent.change(document.getElementById("pub-site")!, {
       target: { value: opcoes.armadilha },
@@ -106,9 +115,7 @@ async function preencher(
 }
 
 const enviar = () =>
-  fireEvent.click(
-    screen.getByRole("button", { name: "Entrar no banco de talentos" }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: "Enviar meu cadastro" }));
 
 describe("T229 — cadastro público no banco de talentos", () => {
   it("sem consentimento não envia nada ao servidor", async () => {
@@ -133,12 +140,11 @@ describe("T229 — cadastro público no banco de talentos", () => {
   it("envia em dois passos (dados → passe → arquivo) e confirma; sem o campo-armadilha", async () => {
     const api = falso();
     await preencher(api);
-    await waitFor(() =>
-      expect(screen.getByLabelText(/^Cidade/)).toHaveValue("Cidade do CEP"),
-    );
     enviar();
     expect(
-      await screen.findByRole("heading", { name: "Cadastro feito" }),
+      await screen.findByRole("heading", {
+        name: "Cadastro recebido, Pessoa!",
+      }),
     ).toBeInTheDocument();
     expect(api.cadastrar).toHaveBeenCalledTimes(1);
     const [codigo, corpo] = vi.mocked(api.cadastrar).mock.calls[0]!;
@@ -191,7 +197,9 @@ describe("T229 — cadastro público no banco de talentos", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Reenviar currículo" }));
     expect(
-      await screen.findByRole("heading", { name: "Cadastro feito" }),
+      await screen.findByRole("heading", {
+        name: "Cadastro recebido, Pessoa!",
+      }),
     ).toBeInTheDocument();
     expect(api.cadastrar).toHaveBeenCalledTimes(1);
     expect(enviarCurriculo).toHaveBeenCalledTimes(2);
@@ -240,9 +248,12 @@ describe("T229 — cadastro público no banco de talentos", () => {
     });
     render(<CadastroNoBancoDeTalentos codigo="1234" api={api} />);
     expect(
-      await screen.findByRole("heading", { name: "Cadastro fechado" }),
+      await screen.findByRole("heading", { name: "Banco de talentos fechado" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Voltar para a página de carreiras" }),
+    ).toHaveAttribute("href", "#/carreiras/1234/empresa-teste");
   });
 });
 
@@ -322,7 +333,7 @@ describe("T229 — página pública da vaga", () => {
         api={api}
       />,
     );
-    await screen.findByText(/Analista Sintético/);
+    await screen.findByRole("heading", { name: "Analista Sintético" });
     expect(
       screen.queryByRole("button", { name: "Enviar candidatura" }),
     ).not.toBeInTheDocument();
@@ -466,6 +477,7 @@ describe("T231 — páginas públicas no desenho da referência", () => {
         vagas: [
           RESUMO(),
           RESUMO({ codigo: "x2", titulo: "Outra Vaga", salario: null }),
+          RESUMO({ codigo: "x3", titulo: "Terceira Vaga" }),
         ],
       }),
     });
@@ -474,8 +486,8 @@ describe("T231 — páginas públicas no desenho da referência", () => {
       await screen.findByRole("heading", { name: "Empresa Teste" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Até 10 pessoas")).toBeInTheDocument();
-    expect(screen.getByText("2 vagas abertas")).toBeInTheDocument();
-    expect(screen.getByText("R$ 4.000 – 6.000")).toBeInTheDocument();
+    expect(screen.getByText("3 vagas abertas")).toBeInTheDocument();
+    expect(screen.getAllByText("R$ 4.000 – 6.000")).toHaveLength(2);
     expect(screen.getByText("Salário a combinar")).toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox", { name: "Buscar vaga" }), {
       target: { value: "outra" },
@@ -519,7 +531,9 @@ describe("T231 — páginas públicas no desenho da referência", () => {
         api={api}
       />,
     );
-    expect(await screen.findByText("A combinar")).toBeInTheDocument();
+    expect(await screen.findByText("Contrato")).toBeInTheDocument();
+    // T232 — sem salário à mostra, nada de bloco de salário.
+    expect(screen.queryByText("Salário mensal")).not.toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Vagas abertas · 4" }),
     ).toBeInTheDocument();
@@ -540,5 +554,334 @@ describe("T231 — páginas públicas no desenho da referência", () => {
       screen.getByText("Entra na lista das próximas vagas"),
     ).toBeInTheDocument();
     expect(screen.getByText("Seus dados são seus")).toBeInTheDocument();
+  });
+});
+
+// T232 — pente fino das páginas públicas contra a referência.
+const VAGA_ABERTA = (extra: Record<string, unknown> = {}) => ({
+  encerrada: false,
+  vaga: {
+    ...RESUMO(),
+    nivel: "analista_pleno",
+    modeloTrabalho: "remoto",
+    regime: "clt",
+    descricao: null,
+    responsabilidades: [],
+    requisitosObrigatorios: [],
+    requisitosDesejaveis: [],
+    formacaoMinima: null,
+    salario: { minimo: 4000, maximo: 6000 },
+    beneficios: [],
+  },
+  empresa: CARREIRAS.empresa,
+  pagina: { ...CARREIRAS.pagina, contato: "vagas@exemplo.test" },
+  outras: [RESUMO({ codigo: "x9", titulo: "Vaga Vizinha" })],
+  totalAbertas: 2,
+  ...extra,
+});
+
+describe("T232 — páginas públicas: pente fino", () => {
+  it('como trabalhamos: 2 a 8 linhas, todas "Rótulo: texto"', () => {
+    expect(
+      comoTrabalhamos(["Benefícios: VR e plano", "Horário: 8h às 17h"]),
+    ).toEqual([
+      { rotulo: "Benefícios", valor: "VR e plano" },
+      { rotulo: "Horário", valor: "8h às 17h" },
+    ]);
+    expect(comoTrabalhamos(["Benefícios: VR"])).toBeNull();
+    expect(
+      comoTrabalhamos(Array.from({ length: 9 }, (_, i) => `Item ${i}: x`)),
+    ).toBeNull();
+    expect(
+      comoTrabalhamos(Array.from({ length: 8 }, (_, i) => `Item ${i}: x`)),
+    ).toHaveLength(8);
+    expect(comoTrabalhamos(["Benefícios: VR", "sem rótulo"])).toBeNull();
+    expect(comoTrabalhamos(["A: x", "Horário: y"])).toBeNull();
+    expect(comoTrabalhamos(["A : x", "Horário: y"])).toBeNull();
+    expect(comoTrabalhamos([`${"a".repeat(41)}: x`, "Horário: y"])).toBeNull();
+  });
+
+  it("tamanho do arquivo em KB ou MB", () => {
+    expect(tamanhoDoArquivo(820 * 1024)).toBe("820 KB");
+    expect(tamanhoDoArquivo(1.4 * 1024 * 1024)).toBe("1,4 MB");
+  });
+
+  it("carreiras sem vagas e sem textos: uma coluna, convite e rodapé com contato e redes", async () => {
+    const api = falso({
+      carreiras: vi.fn().mockResolvedValue({
+        ...CARREIRAS,
+        pagina: {
+          ...CARREIRAS.pagina,
+          contato: "vagas@exemplo.test",
+          facebook: "https://facebook.com/empresa-teste",
+        },
+      }),
+    });
+    render(<CarreirasDaEmpresa codigo="1234" api={api} />);
+    expect(
+      await screen.findByRole("heading", { name: "Empresa Teste" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Sobre a/ })).toBeNull();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(
+      screen.getByRole("heading", {
+        name: "Quer ser lembrado quando abrir uma vaga?",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Banco de talentos" }),
+    ).toHaveAttribute(
+      "href",
+      "#/carreiras/1234/empresa-teste/banco-de-talentos",
+    );
+    expect(
+      screen.getByRole("link", { name: "Dúvidas: vagas@exemplo.test" }),
+    ).toHaveAttribute("href", "mailto:vagas@exemplo.test");
+    expect(
+      screen.getByRole("link", { name: "Facebook da Empresa Teste" }),
+    ).toHaveAttribute("href", "https://facebook.com/empresa-teste");
+  });
+
+  it('carreiras: grade "Como trabalhamos", busca sem resultado e "Ver todas"', async () => {
+    const api = falso({
+      carreiras: vi.fn().mockResolvedValue({
+        ...CARREIRAS,
+        pagina: {
+          ...CARREIRAS.pagina,
+          informacoes: ["Benefícios: VR", "Horário: 8h às 17h"],
+        },
+        vagas: [
+          RESUMO(),
+          RESUMO({ codigo: "x2", titulo: "Outra Vaga" }),
+          RESUMO({ codigo: "x3", titulo: "Terceira Vaga" }),
+        ],
+      }),
+    });
+    render(<CarreirasDaEmpresa codigo="1234" api={api} />);
+    expect(await screen.findByText("Como trabalhamos")).toBeInTheDocument();
+    expect(screen.getByText("Horário")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Não achou a vaga certa?" }),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar vaga" }), {
+      target: { value: "nada parecido" },
+    });
+    expect(
+      screen.getByText("Nenhuma vaga com essa busca."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ver todas as vagas" }));
+    expect(screen.getByText("Terceira Vaga")).toBeInTheDocument();
+  });
+
+  it("endereço antigo vira o atual na barra, sem recarregar", async () => {
+    window.location.hash = "#/carreiras/1234/nome-antigo?secao=vagas";
+    render(<CarreirasDaEmpresa codigo="1234" api={falso()} />);
+    await screen.findByRole("heading", { name: "Empresa Teste" });
+    expect(window.location.hash).toBe(
+      "#/carreiras/1234/empresa-teste?secao=vagas",
+    );
+    window.location.hash = "";
+  });
+
+  it("falha de rede oferece tentar de novo", async () => {
+    const carreiras = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("rede"))
+      .mockResolvedValue(CARREIRAS);
+    render(<CarreirasDaEmpresa codigo="1234" api={falso({ carreiras })} />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Tentar de novo" }),
+    );
+    expect(
+      await screen.findByRole("heading", { name: "Empresa Teste" }),
+    ).toBeInTheDocument();
+    expect(carreiras).toHaveBeenCalledTimes(2);
+  });
+
+  it("vaga encerrada: data, vagas abertas da empresa e convite ao banco", async () => {
+    const api = falso({
+      vaga: vi.fn().mockResolvedValue({
+        encerrada: true,
+        vaga: { titulo: "Analista Sintético" },
+        encerradaEm: "2026-12-01T15:00:00.000Z",
+        empresa: CARREIRAS.empresa,
+        pagina: CARREIRAS.pagina,
+        outras: [RESUMO({ codigo: "x9", titulo: "Vaga Vizinha" })],
+      }),
+    });
+    render(
+      <VagaPublicaDaEmpresa
+        codigoVaga="ab12cd"
+        candidatura={false}
+        api={api}
+      />,
+    );
+    expect(
+      await screen.findByRole("heading", {
+        name: "Esta vaga não recebe mais candidaturas",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/foi encerrada em 01\/12\/2026/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Vagas abertas na Empresa Teste" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Vaga Vizinha")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Deixar meu currículo" }),
+    ).toHaveAttribute(
+      "href",
+      "#/carreiras/1234/empresa-teste/banco-de-talentos",
+    );
+  });
+
+  it("vaga sem descrição avisa; com salário mostra o bloco; sem outras vagas na página", async () => {
+    const api = falso({ vaga: vi.fn().mockResolvedValue(VAGA_ABERTA()) });
+    render(
+      <VagaPublicaDaEmpresa
+        codigoVaga="ab12cd"
+        candidatura={false}
+        api={api}
+      />,
+    );
+    expect(
+      await screen.findByText(/ainda não escreveu uma descrição/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Salário mensal")).toBeInTheDocument();
+    expect(screen.queryByText("Vaga Vizinha")).not.toBeInTheDocument();
+  });
+
+  it("no computador, compartilhar copia o link (não abre o compartilhar do sistema)", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const share = vi.fn();
+    Object.assign(navigator, { clipboard: { writeText }, share });
+    const api = falso({ vaga: vi.fn().mockResolvedValue(VAGA_ABERTA()) });
+    render(
+      <VagaPublicaDaEmpresa
+        codigoVaga="ab12cd"
+        candidatura={false}
+        api={api}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Compartilhar" }),
+    );
+    expect(await screen.findByText("Link da vaga copiado")).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalled();
+    expect(share).not.toHaveBeenCalled();
+  });
+
+  it("candidatura: partes numeradas, CEP não achado trava e a confirmação é uma página", async () => {
+    const cep = vi
+      .fn()
+      .mockRejectedValueOnce(new ErroPublicoDoRecrutamento(404, {}))
+      .mockResolvedValue({ cidade: "Cidade do CEP", uf: "MG", bairro: null });
+    const api = falso({ vaga: vi.fn().mockResolvedValue(VAGA_ABERTA()), cep });
+    render(
+      <VagaPublicaDaEmpresa codigoVaga="ab12cd" candidatura={true} api={api} />,
+    );
+    expect(
+      await screen.findByRole("heading", {
+        name: "Tempo de experiência na área",
+      }),
+    ).toHaveTextContent(/^3/);
+    fireEvent.change(document.getElementById("pub-arquivo")!, {
+      target: { files: [pdf()] },
+    });
+    expect(screen.getByText(/pronto para enviar/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/^Nome/), {
+      target: { value: "Pessoa Sintética" },
+    });
+    fireEvent.change(screen.getByLabelText(/^E-mail/), {
+      target: { value: "pessoa@exemplo.test" },
+    });
+    fireEvent.change(screen.getByLabelText(/^Telefone com DDD/), {
+      target: { value: "31999990000" },
+    });
+    fireEvent.change(screen.getByLabelText(/^CPF/), {
+      target: { value: "52998224725" },
+    });
+    fireEvent.change(screen.getByLabelText(/^CEP/), {
+      target: { value: "30140071" },
+    });
+    expect(
+      await screen.findByText("Não achamos esse CEP. Confira os números."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar candidatura" }));
+    expect(
+      await screen.findByText("Confira o campo destacado."),
+    ).toBeInTheDocument();
+    expect(api.candidatar).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText(/^CEP/), {
+      target: { value: "30140072" },
+    });
+    expect(await screen.findByText("Cidade do CEP, MG")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Enviar candidatura" }));
+    expect(
+      await screen.findByRole("heading", {
+        name: "Candidatura enviada, Pessoa!",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Enviamos a confirmação para pessoa@exemplo.test."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Outras vagas da Empresa Teste" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Enviar candidatura" }),
+    ).toBeNull();
+  });
+
+  it("CEP não achado entra na conferência local", () => {
+    const base = {
+      nome: "Pessoa Sintética",
+      sobrenome: "",
+      email: "pessoa@exemplo.test",
+      telefone: "31999990000",
+      cpf: "52998224725",
+      cep: "30140071",
+      cidade: "",
+      uf: "",
+      bairro: "",
+      experiencia: "",
+      mensagem: "",
+      cargoDesejado: "",
+      sobre: "",
+      consentimento: true,
+      site: "",
+    };
+    expect(errosDoFormulario(base, "vaga", pdf(), false)).toEqual({});
+    expect(errosDoFormulario(base, "vaga", pdf(), true).cep).toBe(
+      "Não achamos esse CEP. Confira os números.",
+    );
+  });
+
+  it("cadastro: lead com o convite da empresa e a experiência desmarca no segundo clique", async () => {
+    const api = falso({
+      carreiras: vi.fn().mockResolvedValue({
+        ...CARREIRAS,
+        pagina: { ...CARREIRAS.pagina, textoConvite: "Convite sintético." },
+      }),
+    });
+    render(<CadastroNoBancoDeTalentos codigo="1234" api={api} />);
+    expect(await screen.findByText("Convite sintético.")).toBeInTheDocument();
+    const exp = screen.getByRole("radio", { name: "3 a 5 anos" });
+    fireEvent.click(exp);
+    expect(exp).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(exp);
+    expect(exp).toHaveAttribute("aria-checked", "false");
+  });
+});
+
+describe("T232 — título da aba ao sair da página pública", () => {
+  it("devolve o título anterior quando a página pública sai da tela", () => {
+    document.title = "Painel";
+    const h = renderHook(() => useTituloRestaurado());
+    document.title = "Vaga pública";
+    h.unmount();
+    expect(document.title).toBe("Painel");
   });
 });

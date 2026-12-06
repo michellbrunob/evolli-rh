@@ -30,6 +30,27 @@ export type OrdemDoFunil = "recentes" | "antigos" | "nome";
 /** R-115 — a etapa filtrada no funil ("Só Triagem"). */
 export type EtapaDoFiltro =
   "inscritos" | "triagem" | "entrevista" | "aprovados" | "reprovados";
+/**
+ * T232 — a seção aberta na ficha do candidato (`?aba=`). Sem ela, a ficha
+ * abre na reprovação (quem está em Reprovados) ou no roteiro.
+ */
+export type AbaDaFicha =
+  | "reprovacao"
+  | "roteiro"
+  | "curriculo"
+  | "pesquisas"
+  | "anotacoes"
+  | "documentos"
+  | "dados";
+export const ABAS_DA_FICHA: readonly AbaDaFicha[] = [
+  "reprovacao",
+  "roteiro",
+  "curriculo",
+  "pesquisas",
+  "anotacoes",
+  "documentos",
+  "dados",
+];
 
 export type RotaDeRecrutamento =
   | { readonly tela: "lista"; readonly aba: AbaDaLista }
@@ -51,6 +72,8 @@ export type RotaDeRecrutamento =
       readonly tela: "candidato";
       readonly vagaId: string;
       readonly candidaturaId: string;
+      /** T232 — fora do padrão, vai na URL. */
+      readonly aba?: AbaDaFicha;
     }
   | {
       readonly tela: "contratar";
@@ -58,7 +81,12 @@ export type RotaDeRecrutamento =
       readonly candidaturaId: string;
     }
   | { readonly tela: "banco" }
-  | { readonly tela: "talento"; readonly talentoId: string }
+  | {
+      readonly tela: "talento";
+      readonly talentoId: string;
+      /** T232 — R-25: a aba do perfil (fora do padrão "resumo", vai na URL). */
+      readonly aba?: AbaDoTalento;
+    }
   | { readonly tela: "carreiras" }
   | { readonly tela: "importar"; readonly vagaId: string | null };
 
@@ -67,6 +95,17 @@ export const ROTA_DA_LISTA_DE_VAGAS: RotaDeRecrutamento = {
   aba: "abertas",
 };
 export const ROTA_DO_BANCO: RotaDeRecrutamento = { tela: "banco" };
+
+/** T232 — R-25: as abas do perfil do talento. */
+export type AbaDoTalento =
+  "resumo" | "curriculo" | "vagas" | "anotacoes" | "dados";
+export const ABAS_DO_TALENTO: readonly AbaDoTalento[] = [
+  "resumo",
+  "curriculo",
+  "vagas",
+  "anotacoes",
+  "dados",
+];
 
 const PREFIXO = "#/recrutamento";
 const PREFIXO_COM_CAMINHO = PREFIXO + "/";
@@ -116,7 +155,10 @@ export function rotaDeRecrutamentoDoFragmento(
       return { tela: "importar", vagaId: UUID.test(vaga) ? vaga : null };
     }
     if (p.length === 2 && UUID.test(p[1]!)) {
-      return { tela: "talento", talentoId: p[1]! };
+      const aba = q.get("aba") as AbaDoTalento | null;
+      return aba && aba !== "resumo" && ABAS_DO_TALENTO.includes(aba)
+        ? { tela: "talento", talentoId: p[1]!, aba }
+        : { tela: "talento", talentoId: p[1]! };
     }
     return null;
   }
@@ -156,7 +198,13 @@ export function rotaDeRecrutamentoDoFragmento(
     }
     if (p[2] === "candidato" && p[3] && UUID.test(p[3])) {
       if (p.length === 4) {
-        return { tela: "candidato", vagaId, candidaturaId: p[3] };
+        const aba = q.get("aba") as AbaDaFicha | null;
+        return {
+          tela: "candidato",
+          vagaId,
+          candidaturaId: p[3],
+          ...(aba && ABAS_DA_FICHA.includes(aba) ? { aba } : {}),
+        };
       }
       if (p.length === 5 && p[4] === "contratar") {
         return { tela: "contratar", vagaId, candidaturaId: p[3] };
@@ -188,13 +236,13 @@ export function fragmentoDaRotaDeRecrutamento(r: RotaDeRecrutamento): string {
     case "editar":
       return `${PREFIXO}/vaga/${r.vagaId}/editar?secao=${r.secao}`;
     case "candidato":
-      return `${PREFIXO}/vaga/${r.vagaId}/candidato/${r.candidaturaId}`;
+      return `${PREFIXO}/vaga/${r.vagaId}/candidato/${r.candidaturaId}${r.aba ? `?aba=${r.aba}` : ""}`;
     case "contratar":
       return `${PREFIXO}/vaga/${r.vagaId}/candidato/${r.candidaturaId}/contratar`;
     case "banco":
       return `${PREFIXO}/banco-de-talentos`;
     case "talento":
-      return `${PREFIXO}/banco-de-talentos/${r.talentoId}`;
+      return `${PREFIXO}/banco-de-talentos/${r.talentoId}${r.aba && r.aba !== "resumo" ? `?aba=${r.aba}` : ""}`;
     case "carreiras":
       return `${PREFIXO}/carreiras`;
     case "importar":

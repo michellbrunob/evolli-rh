@@ -1132,3 +1132,392 @@ ul.recrut-pub__cartao-corpo {
     display: none;
   }
 }
+
+/* T232 — pente fino: rodapé da empresa, uma coluna sem "Sobre", "Como
+   trabalhamos", busca, confirmação em página própria, vaga encerrada,
+   formulário (arquivo, experiência, aceite) e a barra do celular. */
+.recrut-pub__rodape {
+  margin-top: var(--space-2xl);
+  border-top: 1px solid var(--divisor-cor);
+  background: var(--surface-canvas);
+}
+
+.recrut-pub__rodape-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding-top: var(--space-lg);
+  padding-bottom: var(--space-lg);
+}
+
+.recrut-pub__rodape-textos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xxs) var(--space-md);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.recrut-pub__rodape-textos a,
+.recrut-pub__rodape-marca {
+  color: var(--color-ink-muted);
+}
+
+.recrut-pub__rodape-marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-caption);
+}
+
+.recrut-pub__colunas--uma {
+  grid-template-columns: minmax(0, 47.5rem);
+  justify-content: center;
+}
+
+.recrut-pub__como {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+  margin: 0;
+}
+
+.recrut-pub__como > div {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-xxs) var(--space-sm);
+  align-items: start;
+}
+
+.recrut-pub__como dt {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.recrut-pub__como dd {
+  grid-column: 2;
+  margin: 0;
+  font-size: var(--text-ui);
+}
+
+.recrut-pub__como .recrut-pub__icone-marca {
+  grid-row: span 2;
+}
+
+.recrut-pub__limpar {
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: transparent;
+  color: var(--marca);
+  font: inherit;
+  font-size: var(--text-ui);
+  cursor: pointer;
+}
+
+.recrut-pub__filtro-area {
+  min-height: var(--touch-target);
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--radius-botao);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.recrut-pub__vazio {
+  display: grid;
+  gap: var(--space-xs);
+  justify-items: start;
+}
+
+.recrut-pub__confirmacao {
+  display: grid;
+  gap: var(--space-md);
+  max-width: 47.5rem;
+  padding-top: var(--space-xl);
+}
+
+.recrut-pub__confirmacao h2 {
+  margin: 0;
+}
+
+.recrut-pub__ok {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--status-success-surface);
+  color: var(--status-success-ink);
+}
+
+.recrut-pub__tempo {
+  display: grid;
+  gap: var(--space-md);
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-pub__tempo li {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: var(--space-sm);
+  align-items: start;
+}
+
+.recrut-pub__tempo li > span:last-child {
+  display: grid;
+  gap: var(--space-xxs);
+}
+
+.recrut-pub__tempo-ponto {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--divisor-cor-forte, var(--divisor-cor));
+  border-radius: 50%;
+  background: var(--surface-canvas);
+}
+
+.recrut-pub__tempo li[data-estado="feito"] .recrut-pub__tempo-ponto {
+  border-color: var(--status-success-ink);
+  background: var(--status-success-ink);
+  color: var(--surface-canvas);
+}
+
+.recrut-pub__tempo li[data-estado="agora"] .recrut-pub__tempo-ponto {
+  border-color: var(--marca);
+}
+
+.recrut-pub__tempo li[data-estado="depois"] strong {
+  color: var(--color-ink-muted);
+}
+
+.recrut-pub__aviso {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  background: var(--marca-tenue);
+}
+
+.recrut-pub__aviso p {
+  margin: 0;
+}
+
+.recrut-pub__curta {
+  gap: 0;
+  padding: 0;
+}
+
+.recrut-pub__curta-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-md) var(--space-lg);
+}
+
+.recrut-pub__curta ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-pub__curta li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-lg);
+  border-top: 1px solid var(--divisor-cor);
+}
+
+.recrut-pub__curta li > span {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.recrut-pub__parte {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.recrut-pub__arquivo-entrada {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.recrut-pub__arquivo {
+  width: 100%;
+  cursor: pointer;
+}
+
+.recrut-pub__arquivo-entrada:focus-visible + .recrut-pub__arquivo,
+.recrut-pub__arquivo-entrada:focus-visible + .recrut-pub__arquivo-cartao {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.recrut-pub__arquivo-cartao {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--marca-borda);
+  border-radius: var(--radius-md);
+  background: var(--marca-tenue);
+}
+
+.recrut-pub__arquivo-nome {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--space-xxs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.recrut-pub__so-celular {
+  display: none;
+}
+
+.recrut-pub__experiencias {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.recrut-pub__experiencia {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 3rem;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--radius-botao);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.recrut-pub__experiencia-ponto {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border: 1.5px solid var(--borda-controle);
+  border-radius: 50%;
+}
+
+.recrut-pub__experiencia[aria-checked="true"] {
+  border-color: var(--marca);
+  background: var(--marca-tenue);
+  color: var(--marca);
+  font-weight: 600;
+}
+
+.recrut-pub__experiencia[aria-checked="true"] .recrut-pub__experiencia-ponto {
+  border-color: var(--marca);
+  box-shadow: inset 0 0 0 3px var(--surface-canvas);
+  background: var(--marca);
+}
+
+.recrut-pub__experiencia:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.recrut-pub__aceite {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+  font-size: var(--text-ui);
+}
+
+.recrut-pub__aceite[data-erro="true"] {
+  border-color: var(--status-danger-border);
+  background: var(--status-danger-surface);
+}
+
+.recrut-pub__enviar {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.recrut-pub__enviar-garantias {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-xxs) var(--space-lg);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.recrut-pub__enviar-garantias > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.recrut-pub__so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.recrut-pub__aviso-flutuante:empty {
+  display: none;
+}
+
+.recrut-pub__barra-celular {
+  display: none;
+}
+
+@media (max-width: 960px) {
+  .recrut-pub__experiencias {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .recrut-pub__como,
+  .recrut-pub__experiencias {
+    grid-template-columns: 1fr;
+  }
+
+  .recrut-pub__so-computador {
+    display: none;
+  }
+
+  .recrut-pub__so-celular {
+    display: inline;
+  }
+
+  .recrut-pub__barra-celular {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    gap: var(--space-sm);
+    padding: var(--space-sm) var(--space-md);
+    border-top: 1px solid var(--divisor-cor);
+    background: var(--surface-canvas);
+  }
+}

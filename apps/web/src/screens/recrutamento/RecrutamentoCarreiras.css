@@ -1,0 +1,506 @@
+/*
+ * T232 — editor e primeira vez da página de carreiras. Só tokens; os
+ * controles seguem o padrão do sistema (interruptor `role="switch"`, pílulas,
+ * campo com prefixo).
+ */
+
+/* ---------- Cabeçalho do editor ---------- */
+.recrut-carreiras__topo {
+  align-items: flex-start;
+}
+
+.recrut-carreiras__topo-textos {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.recrut-carreiras__topo-titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+}
+
+.recrut-carreiras__topo-link {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-ui);
+}
+
+.recrut-carreiras__topo-endereco {
+  overflow-wrap: anywhere;
+  color: var(--color-ink);
+}
+
+/* ---------- Campo do endereço ---------- */
+.recrut-carreiras__endereco > input {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: calc(var(--touch-target) - 2px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  outline: none;
+}
+
+.recrut-carreiras__situacao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-caption);
+}
+
+.recrut-carreiras__situacao-ponto {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.recrut-carreiras__situacao--neutral {
+  color: var(--status-neutral-ink);
+}
+
+.recrut-carreiras__situacao--success {
+  color: var(--status-success-ink);
+}
+
+.recrut-carreiras__situacao--danger {
+  color: var(--status-danger-ink);
+}
+
+.recrut-carreiras__situacao--warning {
+  color: var(--status-warning-ink);
+}
+
+/* ---------- Interruptor ---------- */
+.recrut-carreiras__chave {
+  position: relative;
+  flex: none;
+  width: 2.75rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--divisor-cor-forte, var(--color-ink-subtle));
+  cursor: pointer;
+}
+
+.recrut-carreiras__chave span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 50%;
+  background: var(--surface-canvas);
+  transition: transform var(--duracao-curta, 150ms) ease;
+}
+
+.recrut-carreiras__chave[aria-checked="true"] {
+  background: var(--color-action);
+}
+
+.recrut-carreiras__chave[aria-checked="true"] span {
+  transform: translateX(1.25rem);
+}
+
+.recrut-carreiras__chave:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.recrut-carreiras__chave:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+/* ---------- Logo, capa e cor ---------- */
+.recrut-carreiras__logo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+.recrut-carreiras__logo-quadro {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  overflow: hidden;
+  border: 1px solid var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+}
+
+.recrut-carreiras__logo-quadro img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.recrut-carreiras__logo-inicial {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font-size: var(--text-title);
+  font-weight: 600;
+}
+
+.recrut-carreiras__logo-texto {
+  flex: 1 1 12rem;
+  color: var(--color-ink-muted);
+  font-size: var(--text-ui);
+}
+
+.recrut-carreiras__capa {
+  position: relative;
+  display: grid;
+  min-height: 8rem;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--color-action);
+  aspect-ratio: 4 / 1;
+}
+
+.recrut-carreiras__capa img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.recrut-carreiras__capa-acoes {
+  position: absolute;
+  right: var(--space-sm);
+  bottom: var(--space-sm);
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.recrut-carreiras__capa-enviando {
+  position: absolute;
+  top: var(--space-sm);
+  left: var(--space-sm);
+  padding: var(--space-xxs) var(--space-xs);
+  border-radius: var(--radius-sm);
+  background: var(--surface-canvas);
+  font-size: var(--text-caption);
+}
+
+.recrut-carreiras__cores {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.recrut-carreiras__cor {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 2px solid var(--surface-canvas);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--borda-controle);
+  color: var(--color-on-action);
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+
+.recrut-carreiras__cor[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--color-ink);
+}
+
+.recrut-carreiras__cor:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.recrut-carreiras__hex {
+  width: 9rem;
+  margin-left: var(--space-xs);
+}
+
+.recrut-carreiras__hex > input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-transform: uppercase;
+  outline: none;
+}
+
+.recrut-carreiras__hex > .recrut-carreiras__hex-amostra {
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-action);
+}
+
+/* ---------- Vagas e banco ---------- */
+.recrut-carreiras__vagas {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--borda-card);
+  border-radius: var(--radius-md);
+}
+
+.recrut-carreiras__vagas li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+}
+
+.recrut-carreiras__vagas li + li {
+  border-top: 1px solid var(--borda-card);
+}
+
+.recrut-carreiras__vaga {
+  display: grid;
+  gap: var(--space-xxs);
+  min-width: 0;
+}
+
+.recrut-carreiras__vaga strong[data-desligada] {
+  color: var(--color-ink-muted);
+}
+
+.recrut-carreiras__vazio {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: 1px dashed var(--borda-controle);
+  border-radius: var(--radius-md);
+  color: var(--color-ink-muted);
+}
+
+.recrut-carreiras__ordem[aria-checked="true"] {
+  border-color: var(--color-action);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.recrut-carreiras__banco {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.recrut-carreiras__convite-pe {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  font-size: var(--text-caption);
+}
+
+.recrut__campo[data-desligado] {
+  opacity: 0.6;
+}
+
+.recrut-carreiras__estado {
+  margin: 0 auto 0 0;
+}
+
+/* ---------- Primeira vez ---------- */
+.recrut-carreiras__inicio {
+  display: grid;
+  gap: var(--space-xl);
+}
+
+.recrut-carreiras__convite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  overflow: hidden;
+  border: 1px solid var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+}
+
+.recrut-carreiras__convite-texto {
+  display: grid;
+  align-content: center;
+  gap: var(--space-md);
+  padding: var(--space-2xl);
+}
+
+.recrut-carreiras__convite-texto h1 {
+  margin: 0;
+}
+
+.recrut-carreiras__sobretitulo {
+  color: var(--color-action);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.recrut-carreiras__lead {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-lead);
+}
+
+.recrut-carreiras__previa-fundo {
+  display: grid;
+  place-items: center;
+  padding: var(--space-xl);
+  background: var(--surface-pearl);
+}
+
+.recrut-carreiras__previa {
+  width: 100%;
+  max-width: 26rem;
+  overflow: hidden;
+  border: 1px solid var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  font-size: var(--text-caption);
+}
+
+.recrut-carreiras__previa-barra {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: 1px solid var(--borda-card);
+  background: var(--surface-neutral);
+}
+
+.recrut-carreiras__previa-pontos {
+  display: flex;
+  gap: 4px;
+}
+
+.recrut-carreiras__previa-pontos span {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--borda-controle);
+}
+
+.recrut-carreiras__previa-url {
+  overflow: hidden;
+  color: var(--color-ink-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recrut-carreiras__previa-capa {
+  height: 4rem;
+  background: var(--color-action);
+}
+
+.recrut-carreiras__previa-empresa {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-sm);
+  margin-top: calc(-1 * var(--space-lg));
+  padding: 0 var(--space-md);
+}
+
+.recrut-carreiras__previa-empresa > span:last-child {
+  display: grid;
+}
+
+.recrut-carreiras__previa-selo {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 2px solid var(--surface-canvas);
+  border-radius: var(--radius-md);
+  background: var(--color-ink);
+  color: var(--color-on-dark);
+  font-size: var(--text-ui);
+  font-weight: 600;
+}
+
+.recrut-carreiras__previa-vagas {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-md);
+}
+
+.recrut-carreiras__previa-linha {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.recrut-carreiras__previa-vaga {
+  display: grid;
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--borda-card);
+  border-radius: var(--radius-sm);
+}
+
+.recrut-carreiras__previa-vazia {
+  padding: var(--space-md);
+  border: 1px dashed var(--borda-controle);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+.recrut-carreiras__previa-banco {
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+}
+
+.recrut-carreiras__passos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-carreiras__passos li {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xs);
+}
+
+.recrut-carreiras__passo-numero {
+  color: var(--color-action);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+@media (max-width: 860px) {
+  .recrut-carreiras__convite,
+  .recrut-carreiras__passos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .recrut-carreiras__convite-texto {
+    padding: var(--space-lg);
+  }
+}

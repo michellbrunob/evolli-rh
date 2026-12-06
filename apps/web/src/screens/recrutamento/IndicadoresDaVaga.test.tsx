@@ -2,6 +2,10 @@
  * T231 — R-18: a aba Indicadores mostra o que o servidor calculou, com o
  * aviso de poucos dados, troca o período e abre o candidato parado. Dados
  * sintéticos.
+ *
+ * T232 — cartões do topo, destaques (gargalo e para triar), exportar com
+ * três saídas, poucos candidatos (cartões de candidatos, tempo e meta) e o
+ * período sem candidatura.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -22,18 +26,48 @@ const DADOS: Indicadores = {
     dia: `2026-11-${String(i + 1).padStart(2, "0")}`,
     total: i === 13 ? 2 : 0,
   })),
+  porDia: Array.from({ length: 14 }, (_, i) => ({
+    dia: `2026-11-${String(i + 1).padStart(2, "0")}`,
+    total: i === 13 ? 2 : i === 2 ? 2 : 0,
+  })),
   emAndamento: 1,
   semTriagem: 1,
-  taxaAprovacao: 50,
+  paraTriar: { total: 1, id: "c1", dias: 12 },
+  aprovados: 1,
+  taxaAprovacao: 25,
   tempoAteDecidir: 3,
   gargalo: { etapa: "triagem", dias: 4 },
   melhorDia: { dia: "2026-11-14", total: 2 },
   diasSemCandidatura: 0,
   funil: [
-    { etapa: "inscritos", chegaram: 2, seguiram: 50, diasMedios: 1 },
-    { etapa: "triagem", chegaram: 1, seguiram: 100, diasMedios: 4 },
-    { etapa: "entrevista", chegaram: 1, seguiram: 100, diasMedios: 1 },
-    { etapa: "aprovados", chegaram: 1, seguiram: null, diasMedios: null },
+    {
+      etapa: "inscritos",
+      chegaram: 2,
+      seguiram: 50,
+      diasMedios: 1,
+      maisLenta: false,
+    },
+    {
+      etapa: "triagem",
+      chegaram: 1,
+      seguiram: 100,
+      diasMedios: 4,
+      maisLenta: true,
+    },
+    {
+      etapa: "entrevista",
+      chegaram: 1,
+      seguiram: 100,
+      diasMedios: 1,
+      maisLenta: false,
+    },
+    {
+      etapa: "aprovados",
+      chegaram: 1,
+      seguiram: null,
+      diasMedios: null,
+      maisLenta: false,
+    },
   ],
   ondeEstao: {
     inscritos: 1,
@@ -66,9 +100,10 @@ const DADOS: Indicadores = {
 };
 
 describe("T231 — aba Indicadores", () => {
-  it("mostra os números e troca o período", async () => {
+  it("cartões do topo, destaques e troca do período", async () => {
     const indicadores = vi.fn().mockResolvedValue(DADOS);
     const onAbrirCandidato = vi.fn();
+    const onVerEtapa = vi.fn();
     render(
       <IndicadoresDaVaga
         cliente={{ indicadores } as unknown as ClienteDoRecrutamento}
@@ -76,18 +111,48 @@ describe("T231 — aba Indicadores", () => {
         titulo="Vaga Teste"
         empresaNome="Empresa Teste"
         onAbrirCandidato={onAbrirCandidato}
+        onVerEtapa={onVerEtapa}
       />,
     );
+    const taxa = await screen.findByRole("region", {
+      name: "Taxa de aprovação",
+    });
+    expect(taxa).toHaveTextContent("25%");
+    expect(taxa).toHaveTextContent("1 aprovado de 4");
     expect(
-      (await screen.findByText("taxa de aprovação")).previousSibling,
-    ).toHaveTextContent("50%");
+      screen.getByRole("region", { name: "Candidatos" }),
+    ).toHaveTextContent("+1 nos últimos 7 dias");
     expect(
-      screen.getByText(/Etapa mais lenta: Triagem \(4 dias\)/),
-    ).toBeInTheDocument();
+      screen.getByRole("region", { name: "Em andamento" }),
+    ).toHaveTextContent("1 ainda sem triagem");
+    expect(
+      screen.getByRole("region", { name: "Tempo até decidir" }),
+    ).toHaveTextContent("da inscrição à decisão");
     expect(indicadores).toHaveBeenLastCalledWith("v1", "tudo");
 
+    // Gargalo: leva à lista só com a etapa.
+    expect(
+      screen.getByText("Triagem é a etapa mais lenta"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ver quem está em Triagem" }),
+    );
+    expect(onVerEtapa).toHaveBeenCalledWith("triagem");
+    // Para triar: abre quem espera há mais tempo.
+    expect(
+      screen.getByText("O mais antigo se inscreveu há 12 dias."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Triar agora" }));
+    expect(onAbrirCandidato).toHaveBeenLastCalledWith("c1");
+    // A etapa mais lenta marcada no funil; atração com dias sem candidatura.
+    expect(screen.getByText("Etapa mais lenta")).toBeInTheDocument();
+    expect(screen.getByText("0 de 14")).toBeInTheDocument();
+    expect(
+      screen.getByText("Candidaturas por dia", { selector: "h3" }),
+    ).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: /Ana Teste/ }));
-    expect(onAbrirCandidato).toHaveBeenCalledWith("c1");
+    expect(onAbrirCandidato).toHaveBeenLastCalledWith("c1");
 
     fireEvent.click(screen.getByRole("button", { name: "Últimos 7 dias" }));
     await waitFor(() =>
@@ -95,9 +160,80 @@ describe("T231 — aba Indicadores", () => {
     );
   });
 
-  it("R-109 — com menos de 3 candidatos, só o aviso; Triar agora leva ao funil", async () => {
-    const onTriar = vi.fn();
+  it("sem gargalo nem fila de triagem, sem destaques; sem decisão, o aviso no cartão", async () => {
     render(
+      <IndicadoresDaVaga
+        cliente={
+          {
+            indicadores: vi.fn().mockResolvedValue({
+              ...DADOS,
+              gargalo: null,
+              paraTriar: null,
+              tempoAteDecidir: null,
+              ultimos7: 0,
+              emAndamento: 0,
+            }),
+          } as unknown as ClienteDoRecrutamento
+        }
+        vagaId="v1"
+        titulo="Vaga Teste"
+        empresaNome="Empresa Teste"
+        onAbrirCandidato={vi.fn()}
+      />,
+    );
+    expect(
+      await screen.findByText(
+        "Aparece quando alguém for aprovado ou reprovado",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Nenhum nos últimos 7 dias")).toBeInTheDocument();
+    expect(screen.getByText("Ninguém em andamento")).toBeInTheDocument();
+    expect(screen.queryByText(/é a etapa mais lenta$/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Triar agora" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("exportar: candidatos, indicadores e o relatório em PDF", async () => {
+    const onExportarCandidatos = vi.fn();
+    render(
+      <IndicadoresDaVaga
+        cliente={
+          {
+            indicadores: vi.fn().mockResolvedValue(DADOS),
+          } as unknown as ClienteDoRecrutamento
+        }
+        vagaId="v1"
+        titulo="Vaga Teste"
+        empresaNome="Empresa Teste"
+        onAbrirCandidato={vi.fn()}
+        onExportarCandidatos={onExportarCandidatos}
+      />,
+    );
+    await screen.findByRole("region", { name: "Taxa de aprovação" });
+    const gatilho = screen.getByRole("button", { name: /Exportar/ });
+    fireEvent.pointerDown(gatilho, {
+      button: 0,
+      ctrlKey: false,
+      pointerType: "mouse",
+    });
+    expect(
+      await screen.findByRole("menuitem", { name: /Indicadores \(\.xlsx\)/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", {
+        name: /Relatório de indicadores \(PDF\)/,
+      }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: /Candidatos da vaga \(\.xlsx\)/ }),
+    );
+    expect(onExportarCandidatos).toHaveBeenCalledTimes(1);
+  });
+
+  it("com menos de 3 candidatos na vaga: candidatos, tempo e a meta (sem gráficos)", async () => {
+    const onDefinirMeta = vi.fn();
+    const { unmount } = render(
       <IndicadoresDaVaga
         cliente={
           {
@@ -109,21 +245,52 @@ describe("T231 — aba Indicadores", () => {
         vagaId="v1"
         titulo="Vaga Teste"
         empresaNome="Empresa Teste"
+        publicadaEm="2026-11-01T12:00:00.000Z"
         onAbrirCandidato={vi.fn()}
-        onTriar={onTriar}
+        onDefinirMeta={onDefinirMeta}
       />,
     );
     expect(
-      await screen.findByText("Os gráficos chegam com a vaga andando"),
+      await screen.findByText("Os gráficos aparecem conforme a vaga anda"),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Há 2 candidatos no período/)).toBeInTheDocument();
-    expect(screen.queryByText("taxa de aprovação")).not.toBeInTheDocument();
-    expect(screen.queryByText("Funil")).not.toBeInTheDocument();
     expect(
-      screen.getByText("1 candidato esperando a triagem"),
+      screen.getByText(/Desde a abertura em 01\/11\/2026/),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Triar agora" }));
-    expect(onTriar).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole("region", { name: "Tempo no processo" }),
+    ).toHaveTextContent("13 dias");
+    expect(screen.queryByText("Taxa de aprovação")).not.toBeInTheDocument();
+    expect(screen.queryByText("Funil de conversão")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Últimos 7 dias" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Definir meta" }));
+    expect(onDefinirMeta).toHaveBeenCalledTimes(1);
+    unmount();
+
+    render(
+      <IndicadoresDaVaga
+        cliente={
+          {
+            indicadores: vi.fn().mockResolvedValue({
+              ...DADOS,
+              poucos: true,
+              total: 1,
+              meta: { metaDias: 30, restantes: -2 },
+            }),
+          } as unknown as ClienteDoRecrutamento
+        }
+        vagaId="v1"
+        titulo="Vaga Teste"
+        empresaNome="Empresa Teste"
+        onAbrirCandidato={vi.fn()}
+      />,
+    );
+    const meta = await screen.findByRole("region", {
+      name: "Meta para fechar",
+    });
+    expect(meta).toHaveTextContent("2 dias de atraso");
+    expect(meta).toHaveTextContent("30 de 30 dias");
   });
 
   it("R-108 — tabela de reprovações com busca e paginação", async () => {
@@ -168,22 +335,35 @@ describe("T231 — aba Indicadores", () => {
     expect(onAbrirCandidato).toHaveBeenCalledWith("r12");
   });
 
-  it("sem candidatos no período, o estado vazio", async () => {
+  it("período sem candidatura: o aviso, Ver desde a abertura e a situação de hoje", async () => {
+    const indicadores = vi
+      .fn()
+      .mockResolvedValueOnce(DADOS)
+      .mockResolvedValueOnce({ ...DADOS, periodo: "7", total: 0 })
+      .mockResolvedValue(DADOS);
     render(
       <IndicadoresDaVaga
-        cliente={
-          {
-            indicadores: vi.fn().mockResolvedValue({ ...DADOS, total: 0 }),
-          } as unknown as ClienteDoRecrutamento
-        }
+        cliente={{ indicadores } as unknown as ClienteDoRecrutamento}
         vagaId="v1"
         titulo="Vaga Teste"
         empresaNome="Empresa Teste"
         onAbrirCandidato={vi.fn()}
       />,
     );
+    await screen.findByRole("region", { name: "Taxa de aprovação" });
+    fireEvent.click(screen.getByRole("button", { name: "Últimos 7 dias" }));
     expect(
-      await screen.findByText("Nenhum candidato no período"),
+      await screen.findByText("Nenhuma candidatura nos últimos 7 dias"),
     ).toBeInTheDocument();
+    expect(screen.getByText("Situação de hoje")).toBeInTheDocument();
+    expect(
+      screen.getByText("Ainda não há vagas fechadas para comparar."),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Ver desde a abertura" }),
+    );
+    await waitFor(() =>
+      expect(indicadores).toHaveBeenLastCalledWith("v1", "tudo"),
+    );
   });
 });

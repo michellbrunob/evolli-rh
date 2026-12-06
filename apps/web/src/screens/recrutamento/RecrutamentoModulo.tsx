@@ -80,10 +80,16 @@ export function RecrutamentoModulo({
         : { tela: "lista", aba: "abertas" },
     ),
   );
+  // T232 — R-25: trocar a aba do perfil não recarrega a pessoa (nem a da
+  // ficha do candidato, R-15).
   const chave =
     rota.tela === "lista" || rota.tela === "vaga"
       ? `${rota.tela}:${"vagaId" in rota ? rota.vagaId : ""}`
-      : JSON.stringify(rota);
+      : rota.tela === "talento"
+        ? `talento:${rota.talentoId}`
+        : rota.tela === "candidato"
+          ? `candidato:${rota.candidaturaId}`
+          : JSON.stringify(rota);
   useEffect(() => {
     voltarAoTopo();
   }, [chave]);
@@ -257,6 +263,7 @@ function Tela({
           cliente={cliente}
           vagaId={rota.vagaId}
           candidaturaId={rota.candidaturaId}
+          aba={rota.aba ?? null}
           onTitulo={onTitulo}
           onNavegar={onNavegar}
         />
@@ -279,6 +286,7 @@ function Tela({
         <PerfilDoTalento
           cliente={cliente}
           talentoId={rota.talentoId}
+          aba={rota.aba ?? "resumo"}
           onNavegar={onNavegar}
         />
       );

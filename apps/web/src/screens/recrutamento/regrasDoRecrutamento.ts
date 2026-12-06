@@ -261,33 +261,82 @@ export function etapaComPendencia(d: DadosDaVaga): number | null {
   return null;
 }
 
-/** "Faltam: Área, Nível e Cidade." — a mensagem agregada da etapa. */
+/**
+ * T232 — a mensagem agregada do topo da etapa, como na referência: "Faltam
+ * 5 campos para seguir: título da vaga, área, nível, cidade e UF." (nomes
+ * sem repetir, plural pela quantidade).
+ */
 const NOME_DO_CAMPO: Readonly<Record<string, string>> = {
-  titulo: "Título",
-  area: "Área",
-  nivel: "Nível",
-  modeloTrabalhoOutro: "Modelo de trabalho",
-  cidade: "Cidade",
+  titulo: "título da vaga",
+  area: "área",
+  nivel: "nível",
+  modeloTrabalhoOutro: "descrição do modelo de trabalho",
+  cidade: "cidade",
   uf: "UF",
-  regimeOutro: "Tipo de contrato",
-  descricao: "Descrição",
-  responsabilidades: "Responsabilidades",
-  requisitosObrigatorios: "Requisitos obrigatórios",
-  listas: "Itens das listas",
-  salario: "Faixa salarial",
-  beneficios: "Benefícios",
-  perfilDesejado: "Perfil desejado",
-  competencias: "Competências",
+  regimeOutro: "descrição do tipo de contrato",
+  descricao: "descrição",
+  responsabilidades: "responsabilidades",
+  requisitosObrigatorios: "requisitos obrigatórios",
+  listas: "itens das listas",
+  salario: "faixa salarial",
+  beneficios: "benefícios",
+  perfilDesejado: "perfil desejado",
+  competencias: "competências",
 };
 
 export function resumoDosErros(erros: ErrosDaVaga): string {
-  const nomes = Object.keys(erros).map((c) => NOME_DO_CAMPO[c] ?? c);
+  const nomes = [
+    ...new Set(
+      Object.keys(erros)
+        .filter((c) => erros[c])
+        .map((c) => NOME_DO_CAMPO[c] ?? c),
+    ),
+  ];
   if (nomes.length === 0) return "";
-  const lista =
-    nomes.length === 1
-      ? nomes[0]
-      : `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
-  return `Confira ${nomes.length === 1 ? "o campo" : "os campos"}: ${lista}.`;
+  const quantos =
+    nomes.length === 1 ? "Falta 1 campo" : `Faltam ${nomes.length} campos`;
+  return `${quantos} para seguir: ${listaComE(nomes)}.`;
+}
+
+/** T232 — o rascunho do servidor reabre na 1ª etapa incompleta (1 a 4). */
+export function etapaParaContinuar(d: DadosDaVaga): number {
+  for (const etapa of [1, 2, 3, 4]) {
+    if (Object.keys(errosDaEtapa(etapa, d)).length > 0) return etapa;
+  }
+  return 5;
+}
+
+/**
+ * T232 — pular adiante pela trilha (de `de` para `para`, 1 a 5) confere as
+ * etapas do caminho: devolve a primeira com pendência ou `null`.
+ */
+export function etapaQueBarra(
+  de: number,
+  para: number,
+  d: DadosDaVaga,
+): number | null {
+  for (let etapa = de; etapa < para; etapa += 1) {
+    if (Object.keys(errosDaEtapa(etapa, d)).length > 0) return etapa;
+  }
+  return null;
+}
+
+/**
+ * T232 — item novo numa lista (responsabilidades, requisitos): sem vazio,
+ * sem repetir (sem diferença de maiúsculas) e dentro do limite.
+ */
+export function incluirItem(
+  lista: readonly string[],
+  texto: string,
+  limite: number,
+): string[] {
+  const novo = texto.trim();
+  const repetido = lista.some(
+    (i) =>
+      i.trim().toLocaleLowerCase("pt-BR") === novo.toLocaleLowerCase("pt-BR"),
+  );
+  if (novo === "" || repetido || lista.length >= limite) return [...lista];
+  return [...lista, novo];
 }
 
 /** Os dados como vão ao servidor (listas sem itens vazios). */
@@ -327,6 +376,8 @@ export interface RascunhoLocal {
   readonly dados: DadosDaVaga;
   readonly etapa: number;
   readonly alcancada: number;
+  /** T232 — quando a cópia foi gravada no navegador (ISO). */
+  readonly salvoEm?: string;
 }
 
 export function lerRascunhoLocal(chave: string): RascunhoLocal | null {
@@ -340,6 +391,7 @@ export function lerRascunhoLocal(chave: string): RascunhoLocal | null {
       dados: { ...VAGA_VAZIA, ...r.dados },
       etapa: Math.min(5, Math.max(1, Number(r.etapa) || 1)),
       alcancada: Math.min(5, Math.max(1, Number(r.alcancada) || 1)),
+      ...(typeof r.salvoEm === "string" ? { salvoEm: r.salvoEm } : {}),
     };
   } catch {
     return null;
@@ -348,10 +400,29 @@ export function lerRascunhoLocal(chave: string): RascunhoLocal | null {
 
 export function gravarRascunhoLocal(chave: string, r: RascunhoLocal): void {
   try {
-    window.localStorage.setItem(chave, JSON.stringify(r));
+    window.localStorage.setItem(
+      chave,
+      JSON.stringify({ ...r, salvoEm: new Date().toISOString() }),
+    );
   } catch {
     // Armazenamento cheio ou bloqueado: segue sem rascunho local.
   }
+}
+
+/**
+ * T232 — ao abrir um rascunho do servidor, a cópia do navegador só vale se
+ * foi gravada depois da última gravação no servidor e se difere dela (senão
+ * o servidor, salvo de outro lugar, ganharia de uma cópia velha).
+ */
+export function usarRascunhoLocal(
+  local: RascunhoLocal | null,
+  doServidor: DadosDaVaga,
+  atualizadoEm: string,
+): boolean {
+  if (!local || !local.salvoEm) return false;
+  if (new Date(local.salvoEm).getTime() <= new Date(atualizadoEm).getTime())
+    return false;
+  return JSON.stringify(local.dados) !== JSON.stringify(doServidor);
 }
 
 export function apagarRascunhoLocal(chave: string): void {
@@ -391,9 +462,32 @@ export const FILTROS_VAZIOS: FiltrosDasVagas = {
   nivel: [],
 };
 
-/** Quantos valores de filtro estão marcados (a busca não conta). */
+/** T232 — quantos grupos têm filtro marcado (a busca não conta). */
 export function quantosFiltros(f: FiltrosDasVagas): number {
-  return f.area.length + f.modelo.length + f.regime.length + f.nivel.length;
+  return [f.area, f.modelo, f.regime, f.nivel].filter((g) => g.length > 0)
+    .length;
+}
+
+/**
+ * T232 — as ordens de cada aba (a primeira é a padrão). Rascunhos só pela
+ * última edição ou pelo título; encerradas pelo encerramento, candidatos ou
+ * título.
+ */
+export const ORDENS_DA_ABA: Readonly<
+  Record<ItemDaListaDeVagas["situacao"], readonly OrdemDasVagas[]>
+> = {
+  publicada: ["novos", "candidatos", "recentes", "antigas", "titulo"],
+  rascunho: ["recentes", "titulo"],
+  encerrada: ["recentes", "candidatos", "titulo"],
+};
+
+/** T232 — a ordem que vale na aba: fora da lista dela, a primeira. */
+export function ordemDaAba(
+  situacao: ItemDaListaDeVagas["situacao"],
+  ordem: OrdemDasVagas,
+): OrdemDasVagas {
+  const validas = ORDENS_DA_ABA[situacao];
+  return validas.includes(ordem) ? ordem : validas[0]!;
 }
 
 /** A data que ordena a vaga na aba dela (R-111). */
@@ -440,12 +534,17 @@ export function filtrarVagas(
       case "titulo":
         return a.titulo.localeCompare(b.titulo, "pt-BR");
       case "candidatos":
-        return b.candidatos.total - a.candidatos.total || data(b) - data(a);
-      case "novos":
         return (
-          b.candidatos.novos - a.candidatos.novos ||
           b.candidatos.total - a.candidatos.total ||
-          data(b) - data(a)
+          a.titulo.localeCompare(b.titulo, "pt-BR")
+        );
+      case "novos":
+        // T232 — "novos" é quem espera triagem (Inscritos).
+        return (
+          (b.candidatos.etapas.inscritos ?? 0) -
+            (a.candidatos.etapas.inscritos ?? 0) ||
+          b.candidatos.total - a.candidatos.total ||
+          a.titulo.localeCompare(b.titulo, "pt-BR")
         );
       default:
         return data(b) - data(a);
@@ -462,9 +561,35 @@ export const NOMES_DAS_ETAPAS_DA_VAGA = [
   "Revisão",
 ] as const;
 
-export function progressoDoRascunho(etapaAlcancada: number): string {
-  const n = Math.min(5, Math.max(1, Math.trunc(etapaAlcancada) || 1));
-  return `Etapa ${n} de 5 · ${NOMES_DAS_ETAPAS_DA_VAGA[n - 1]}`;
+const etapaDoRascunho = (etapa: number) =>
+  Math.min(5, Math.max(1, Math.trunc(etapa) || 1));
+
+/** T232 — "Falta preencher": a etapa pendente; na 5, pronto para publicar. */
+export function progressoDoRascunho(etapa: number): string {
+  const n = etapaDoRascunho(etapa);
+  return n === 5
+    ? "Pronto para publicar"
+    : `Etapa ${n} de 5 · ${NOMES_DAS_ETAPAS_DA_VAGA[n - 1]}`;
+}
+
+/** T232 — quanto da barra do rascunho está cheio (0 a 1). */
+export function fracaoDoRascunho(etapa: number): number {
+  const n = etapaDoRascunho(etapa);
+  return n === 5 ? 1 : (n - 1) / 5;
+}
+
+/** T232 — "hoje", "ontem", "há 3 dias", "há 2 meses", "há 1 ano". */
+export function quandoFoiEditado(
+  iso: string,
+  agora: Date = new Date(),
+): string {
+  const n = diasDesde(iso, agora);
+  if (n === 0) return "hoje";
+  if (n === 1) return "ontem";
+  if (n < 30) return `há ${dias(n)}`;
+  const meses = Math.floor(n / 30);
+  if (meses < 12) return `há ${plural(meses, "mês", "meses")}`;
+  return `há ${plural(Math.floor(meses / 12), "ano", "anos")}`;
 }
 
 /** R-105 — "há 3 dias por Ana" / "hoje por Ana" (última edição). */
@@ -473,22 +598,25 @@ export function editadoHa(
   nome: string | null,
   agora: Date = new Date(),
 ): string {
-  const n = diasDesde(iso, agora);
-  const quando = n === 0 ? "hoje" : `há ${dias(n)}`;
+  const quando = quandoFoiEditado(iso, agora);
   return nome ? `${quando} por ${nome}` : quando;
 }
 
-/** R-105 — dias da publicação até a primeira contratação (encerradas). */
+/**
+ * T232 — "Tempo até contratar" da encerrada: dias da publicação (ou da
+ * criação) até o encerramento. Só faz sentido quando houve contratação.
+ */
 export function diasAteContratar(v: {
   publicadaEm: string | null;
-  primeiraContratacaoEm: string | null;
+  criadoEm: string;
+  encerradaEm: string | null;
 }): number | null {
-  if (!v.publicadaEm || !v.primeiraContratacaoEm) return null;
+  if (!v.encerradaEm) return null;
   return Math.max(
     0,
     Math.round(
-      (new Date(v.primeiraContratacaoEm).getTime() -
-        new Date(v.publicadaEm).getTime()) /
+      (new Date(v.encerradaEm).getTime() -
+        new Date(v.publicadaEm ?? v.criadoEm).getTime()) /
         86_400_000,
     ),
   );
@@ -512,35 +640,9 @@ export function ordenarCandidatos<
 
 // ------------------------------------------------- guarda da edição (R-116)
 
-const SECAO_DO_CAMPO: Readonly<
-  Partial<Record<keyof DadosDaVaga, { secao: string; nome: string }>>
-> = {
-  titulo: { secao: "Sobre a vaga", nome: "título" },
-  area: { secao: "Sobre a vaga", nome: "área" },
-  nivel: { secao: "Sobre a vaga", nome: "nível" },
-  modeloTrabalho: { secao: "Sobre a vaga", nome: "modelo de trabalho" },
-  modeloTrabalhoOutro: { secao: "Sobre a vaga", nome: "modelo de trabalho" },
-  cidade: { secao: "Sobre a vaga", nome: "cidade" },
-  uf: { secao: "Sobre a vaga", nome: "UF" },
-  regime: { secao: "Sobre a vaga", nome: "tipo de contrato" },
-  regimeOutro: { secao: "Sobre a vaga", nome: "tipo de contrato" },
-  descricao: { secao: "Descrição", nome: "descrição" },
-  formacaoMinima: { secao: "Requisitos", nome: "formação mínima" },
-  salarioMinimo: { secao: "Salário e benefícios", nome: "faixa salarial" },
-  salarioMaximo: { secao: "Salário e benefícios", nome: "faixa salarial" },
-  mostrarSalario: { secao: "Salário e benefícios", nome: "mostrar a faixa" },
-  beneficios: { secao: "Salário e benefícios", nome: "benefícios" },
-  perfilDesejado: { secao: "Perfil ideal", nome: "perfil desejado" },
-  competencias: { secao: "Perfil ideal", nome: "competências" },
-};
-
-const SECAO_DA_LISTA = {
-  responsabilidades: "Responsabilidades",
-  requisitosObrigatorios: "Requisitos obrigatórios",
-  requisitosDesejaveis: "Requisitos desejáveis",
-} as const;
-
 export interface MudancaDaVaga {
+  /** A etapa (seção) onde está o que mudou: o "Ver" leva até ela. */
+  readonly etapa: number;
   readonly secao: string;
   readonly detalhe: string;
 }
@@ -549,49 +651,132 @@ const igualJson = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * R-116 — o que mudou entre o salvo e o editado, por seção: "Sobre a vaga —
- * Mudou título e cidade"; nas listas, "Novo item: “…”" e "Item removido:
- * “…”". `total` conta os campos alterados ("3 alterações não salvas").
+ * T232 — o resumo da mudança numa lista, como na referência: "Ordem
+ * alterada", "Novo item: “…”", "Removido: “…”" ou "2 novos, 1 removido".
+ */
+function mudancaDaLista(
+  antes: readonly string[],
+  depois: readonly string[],
+): string | null {
+  const novos = depois.filter((x) => !antes.includes(x));
+  const fora = antes.filter((x) => !depois.includes(x));
+  if (novos.length === 0 && fora.length === 0)
+    return igualJson(antes, depois) ? null : "Ordem alterada";
+  if (novos.length === 1 && fora.length === 0)
+    return `Novo item: “${novos[0]}”`;
+  if (fora.length === 1 && novos.length === 0) return `Removido: “${fora[0]}”`;
+  const partes: string[] = [];
+  if (novos.length > 0)
+    partes.push(`${novos.length} ${novos.length === 1 ? "novo" : "novos"}`);
+  if (fora.length > 0)
+    partes.push(
+      `${fora.length} ${fora.length === 1 ? "removido" : "removidos"}`,
+    );
+  return partes.join(", ");
+}
+
+const valorOuNada = (v: number | null) => (v === null ? "sem valor" : moeda(v));
+
+/**
+ * R-116 / T232 — o que mudou entre o salvo e o editado, uma linha por parte
+ * da vaga (como na referência): "Sobre a vaga — Mudou título, cidade";
+ * "Descrição — Texto da descrição reescrito"; listas com "Novo item: “…”";
+ * "Faixa salarial — R$ 3.000,00 a R$ 4.000,00". `total` conta as linhas
+ * ("2 alterações não salvas").
  */
 export function mudancasDaVaga(
   antes: DadosDaVaga,
   depois: DadosDaVaga,
 ): { total: number; itens: MudancaDaVaga[] } {
-  const porSecao = new Map<string, string[]>();
-  let total = 0;
-  for (const campo of Object.keys(SECAO_DO_CAMPO) as (keyof DadosDaVaga)[]) {
-    if (igualJson(antes[campo], depois[campo])) continue;
-    const { secao, nome } = SECAO_DO_CAMPO[campo]!;
-    const nomes = porSecao.get(secao) ?? [];
-    if (!nomes.includes(nome)) {
-      nomes.push(nome);
-      total += 1;
-    }
-    porSecao.set(secao, nomes);
-  }
-  const itens: MudancaDaVaga[] = [...porSecao].map(([secao, nomes]) => ({
-    secao,
-    detalhe: `Mudou ${listaComE(nomes)}`,
-  }));
-  for (const campo of Object.keys(
-    SECAO_DA_LISTA,
-  ) as (keyof typeof SECAO_DA_LISTA)[]) {
-    const a = itens_(antes[campo]);
-    const d = itens_(depois[campo]);
-    if (igualJson(a, d)) continue;
-    total += 1;
-    const novos = d.filter((x) => !a.includes(x));
-    const fora = a.filter((x) => !d.includes(x));
-    const partes = [
-      ...novos.map((x) => `Novo item: “${x}”`),
-      ...fora.map((x) => `Item removido: “${x}”`),
-    ];
+  const itens: MudancaDaVaga[] = [];
+  const texto = (v: string | null) => (v ?? "").trim();
+  const sobre: string[] = [];
+  if (texto(antes.titulo) !== texto(depois.titulo)) sobre.push("título");
+  if (antes.area !== depois.area || antes.nivel !== depois.nivel)
+    sobre.push("área e nível");
+  if (
+    antes.modeloTrabalho !== depois.modeloTrabalho ||
+    texto(antes.modeloTrabalhoOutro) !== texto(depois.modeloTrabalhoOutro)
+  )
+    sobre.push("modelo de trabalho");
+  if (texto(antes.cidade) !== texto(depois.cidade) || antes.uf !== depois.uf)
+    sobre.push("cidade");
+  if (
+    antes.regime !== depois.regime ||
+    texto(antes.regimeOutro) !== texto(depois.regimeOutro)
+  )
+    sobre.push("tipo de contrato");
+  if (sobre.length > 0)
     itens.push({
-      secao: SECAO_DA_LISTA[campo],
-      detalhe: partes.length > 0 ? partes.join(" · ") : "Mudou a ordem",
+      etapa: 1,
+      secao: "Sobre a vaga",
+      detalhe: `Mudou ${sobre.join(", ")}`,
     });
+  if ((antes.descricao ?? "") !== (depois.descricao ?? ""))
+    itens.push({
+      etapa: 2,
+      secao: "Descrição",
+      detalhe: "Texto da descrição reescrito",
+    });
+  for (const [campo, secao] of [
+    ["responsabilidades", "Responsabilidades"],
+    ["requisitosObrigatorios", "Requisitos obrigatórios"],
+    ["requisitosDesejaveis", "Requisitos desejáveis"],
+  ] as const) {
+    const detalhe = mudancaDaLista(itens_(antes[campo]), itens_(depois[campo]));
+    if (detalhe) itens.push({ etapa: 2, secao, detalhe });
   }
-  return { total, itens };
+  if (texto(antes.formacaoMinima) !== texto(depois.formacaoMinima))
+    itens.push({
+      etapa: 2,
+      secao: "Formação mínima",
+      detalhe: texto(depois.formacaoMinima) || "Removida",
+    });
+  if (
+    antes.salarioMinimo !== depois.salarioMinimo ||
+    antes.salarioMaximo !== depois.salarioMaximo
+  )
+    itens.push({
+      etapa: 3,
+      secao: "Faixa salarial",
+      detalhe: `${valorOuNada(depois.salarioMinimo)} a ${valorOuNada(depois.salarioMaximo)}`,
+    });
+  if (antes.mostrarSalario !== depois.mostrarSalario)
+    itens.push({
+      etapa: 3,
+      secao: "Salário na vaga",
+      detalhe: depois.mostrarSalario
+        ? "Volta a aparecer para o candidato"
+        : "Fica visível só para o RH",
+    });
+  const beneficios = mudancaDaLista(
+    antes.beneficios.map((b) => b.nome),
+    depois.beneficios.map((b) => b.nome),
+  );
+  if (beneficios)
+    itens.push({ etapa: 3, secao: "Benefícios", detalhe: beneficios });
+  if ((antes.perfilDesejado ?? "") !== (depois.perfilDesejado ?? ""))
+    itens.push({
+      etapa: 4,
+      secao: "Perfil desejado",
+      detalhe: "Texto do perfil reescrito",
+    });
+  // Nome e indicador juntos (mudar só o indicador também conta); no texto,
+  // só o nome aparece.
+  const SEPARADOR = "⁣";
+  const chave = (c: { nome: string; indicador: string }) =>
+    `${c.nome.trim()}${SEPARADOR}${c.indicador.trim()}`;
+  const competencias = mudancaDaLista(
+    antes.competencias.filter((c) => c.nome.trim()).map(chave),
+    depois.competencias.filter((c) => c.nome.trim()).map(chave),
+  );
+  if (competencias)
+    itens.push({
+      etapa: 4,
+      secao: "Competências",
+      detalhe: competencias.replace(new RegExp(`${SEPARADOR}[^”]*”`, "g"), "”"),
+    });
+  return { total: itens.length, itens };
 }
 
 const itens_ = (l: readonly string[]) =>

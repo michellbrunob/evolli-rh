@@ -244,17 +244,103 @@ export function planilhaDeCandidatos(
   ]);
 }
 
-/** D-28 — a planilha do banco de talentos (sem CPF, CEP ou bairro). */
+const SITUACAO_DA_VAGA_NA_PLANILHA: Readonly<Record<string, string>> = {
+  rascunho: "Rascunho",
+  publicada: "Aberta",
+  encerrada: "Encerrada",
+};
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+/** Dias inteiros entre dois instantes (nunca negativo). */
+export function diasEntre(de: string, ate: Date): number {
+  return Math.max(0, Math.floor((ate.getTime() - Date.parse(de)) / DIA_MS));
+}
+
+type CandidaturaParaExportar = NonNullable<
+  TalentoParaExportar["candidaturas"]
+>[number];
+
+/** O resultado da candidatura na planilha. */
+export function resultadoNaPlanilha(c: CandidaturaParaExportar): string {
+  if (c.contratado) return "Contratado";
+  if (c.etapa === "reprovados") return "Reprovado";
+  if (c.vagaSituacao === "encerrada") return "Vaga encerrada";
+  return "Em andamento";
+}
+
+/**
+ * D-28 e T232 (R-24) — a planilha do banco de talentos (sem CPF, CEP ou
+ * bairro): uma linha por candidatura e uma linha para quem ainda não
+ * participou de vaga; a aba "Resumo" traz os totais por etapa.
+ */
 export function planilhaDoBanco(
   talentos: readonly TalentoParaExportar[],
   agora: Date = new Date(),
 ): Uint8Array {
+  const linhas: (string | number)[][] = [];
+  const porEtapa = new Map<string, number>();
+  let candidaturas = 0;
+  for (const t of talentos) {
+    const pessoa = [
+      nome(t),
+      t.email,
+      t.telefone ?? "",
+      t.cidade ?? "",
+      t.uf ?? "",
+      t.cargoDesejado ?? "",
+      t.experiencia ? EXPERIENCIAS[t.experiencia] : "",
+      ORIGEM_DO_TALENTO[t.origem],
+      SITUACAO_DO_TALENTO[t.situacao],
+    ];
+    const lista = t.candidaturas ?? [];
+    if (lista.length === 0) {
+      linhas.push([
+        ...pessoa,
+        "Banco de talentos",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "",
+        data(t.criadoEm),
+      ]);
+      continue;
+    }
+    for (const c of lista) {
+      candidaturas++;
+      const etapa = NOME_DA_ETAPA[c.etapa];
+      porEtapa.set(etapa, (porEtapa.get(etapa) ?? 0) + 1);
+      const fim = c.reprovadaEm ? new Date(c.reprovadaEm) : agora;
+      linhas.push([
+        ...pessoa,
+        c.vaga,
+        [c.vagaCidade, c.vagaUf].filter(Boolean).join(", "),
+        SITUACAO_DA_VAGA_NA_PLANILHA[c.vagaSituacao] ?? "",
+        data(c.criadoEm),
+        etapa,
+        diasEntre(c.etapaDesde, fim),
+        diasEntre(c.criadoEm, fim),
+        resultadoNaPlanilha(c),
+        c.motivo ?? "",
+        data(c.reprovadaEm),
+        data(t.criadoEm),
+      ]);
+    }
+  }
   return montarXlsx([
     {
       nome: "Banco de talentos",
       cabecalho: true,
       colunasTexto: true,
-      larguras: [32, 32, 16, 22, 6, 26, 18, 20, 18, 30, 14, 10, 14],
+      larguras: [
+        32, 32, 16, 22, 6, 26, 18, 20, 18, 30, 22, 14, 14, 16, 10, 12, 16, 28,
+        14, 14,
+      ],
       linhas: [
         [
           "Nome",
@@ -264,38 +350,33 @@ export function planilhaDoBanco(
           "UF",
           "Cargo desejado",
           "Experiência",
-          "Origem",
-          "Situação",
-          "Última vaga",
+          "Origem do cadastro",
+          "Situação no banco",
+          "Vaga",
+          "Local da vaga",
+          "Situação da vaga",
+          "Data da candidatura",
           "Etapa atual",
-          "Vagas",
+          "Dias na etapa",
+          "Dias no processo",
+          "Resultado",
+          "Motivo da reprovação",
+          "Data da reprovação",
           "No banco desde",
         ],
-        ...talentos.map((t) => [
-          nome(t),
-          t.email,
-          t.telefone ?? "",
-          t.cidade ?? "",
-          t.uf ?? "",
-          t.cargoDesejado ?? "",
-          t.experiencia ? EXPERIENCIAS[t.experiencia] : "",
-          ORIGEM_DO_TALENTO[t.origem],
-          SITUACAO_DO_TALENTO[t.situacao],
-          t.ultimaVaga ?? "",
-          t.etapaAtual ? NOME_DA_ETAPA[t.etapaAtual] : "",
-          t.vagas,
-          data(t.criadoEm),
-        ]),
+        ...linhas,
       ],
     },
     {
-      nome: "Sobre",
+      nome: "Resumo",
+      larguras: [40, 14],
       linhas: [
-        [`Gerada em ${formatarDiaDoInstante(agora.toISOString())}`],
-        [plural(talentos.length, "pessoa", "pessoas")],
-        ["Uso interno. Não compartilhe fora da empresa."],
+        [`Gerada em ${formatarDiaDoInstante(agora.toISOString())}`, ""],
+        ["Talentos únicos", talentos.length],
+        ["Total de candidaturas", candidaturas],
+        ...[...porEtapa.entries()].map(([e, n]) => [`Etapa: ${e}`, n]),
+        ["Uso interno. Não compartilhe fora da empresa.", ""],
       ],
-      larguras: [80],
     },
   ]);
 }
@@ -333,7 +414,7 @@ export function resumoDosIndicadores(i: IndicadoresDaVaga): [string, string][] {
 }
 
 const NOME_DO_PERIODO = {
-  tudo: "Desde a publicação",
+  tudo: "Desde a abertura",
   "30": "Últimos 30 dias",
   "7": "Últimos 7 dias",
 } as const;

@@ -39,7 +39,56 @@ describe("T229 — rotas do RH (#/recrutamento…)", () => {
     { tela: "carreiras" },
     { tela: "importar", vagaId: null },
     { tela: "importar", vagaId: VAGA },
+    // T232 — a seção da ficha na URL.
+    { tela: "candidato", vagaId: VAGA, candidaturaId: CAND, aba: "roteiro" },
+    { tela: "candidato", vagaId: VAGA, candidaturaId: CAND, aba: "dados" },
+    // T232 — R-25: a aba do perfil do talento na URL.
+    { tela: "talento", talentoId: TAL, aba: "vagas" },
+    { tela: "talento", talentoId: TAL, aba: "anotacoes" },
   ];
+
+  it("T232 — perfil do talento: aba na URL; Resumo e aba inválida somem", () => {
+    expect(
+      fragmentoDaRotaDeRecrutamento({
+        tela: "talento",
+        talentoId: TAL,
+        aba: "curriculo",
+      }),
+    ).toBe(`#/recrutamento/banco-de-talentos/${TAL}?aba=curriculo`);
+    expect(
+      fragmentoDaRotaDeRecrutamento({
+        tela: "talento",
+        talentoId: TAL,
+        aba: "resumo",
+      }),
+    ).toBe(`#/recrutamento/banco-de-talentos/${TAL}`);
+    expect(
+      rotaDeRecrutamentoDoFragmento(
+        `#/recrutamento/banco-de-talentos/${TAL}?aba=documentos`,
+      ),
+    ).toEqual({ tela: "talento", talentoId: TAL });
+    expect(
+      rotaDeRecrutamentoDoFragmento(
+        `#/recrutamento/banco-de-talentos/${TAL}?aba=resumo`,
+      ),
+    ).toEqual({ tela: "talento", talentoId: TAL });
+  });
+
+  it("T232 — ficha: seção na URL (?aba=); seção inválida cai no padrão", () => {
+    expect(
+      fragmentoDaRotaDeRecrutamento({
+        tela: "candidato",
+        vagaId: VAGA,
+        candidaturaId: CAND,
+        aba: "documentos",
+      }),
+    ).toBe(`#/recrutamento/vaga/${VAGA}/candidato/${CAND}?aba=documentos`);
+    expect(
+      rotaDeRecrutamentoDoFragmento(
+        `#/recrutamento/vaga/${VAGA}/candidato/${CAND}?aba=avaliacao`,
+      ),
+    ).toEqual({ tela: "candidato", vagaId: VAGA, candidaturaId: CAND });
+  });
 
   it.each(rotas.map((r) => [fragmentoDaRotaDeRecrutamento(r), r] as const))(
     "%s vai e volta sem perda",

@@ -1,0 +1,360 @@
+/*
+ * T232 — R-15: a ficha do candidato na vaga (barra do topo, cartão com a
+ * faixa de contato, abas e as seções). Só tokens do design system.
+ */
+
+.recrut-ficha__topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+/* [<] "X de N em {etapa}" [>] e a busca nesta vaga. */
+.recrut-ficha__navegador {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.recrut-ficha__popover {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + var(--space-xxs));
+  right: 0;
+  display: grid;
+  gap: var(--space-xs);
+  width: min(340px, calc(100vw - 2 * var(--space-md)));
+  padding: var(--space-sm);
+  border: var(--borda-painel);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  box-shadow: var(--sombra-flutuante);
+}
+
+.recrut-ficha__resultados {
+  max-height: 300px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.recrut-ficha__rodape-popover {
+  margin: 0;
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--divisor-cor);
+}
+
+/* O cartão do cabeçalho. */
+.recrut-ficha__cartao {
+  display: grid;
+  gap: var(--space-md);
+  padding: var(--space-md);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+}
+
+.recrut-ficha__identidade {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.recrut-ficha__avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-pill);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+  font-weight: 600;
+}
+
+.recrut-ficha__nome {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.recrut-ficha__nome h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.recrut-ficha__acoes {
+  justify-content: flex-end;
+}
+
+.recrut-ficha__dividido {
+  display: inline-flex;
+  gap: 1px;
+}
+
+.recrut-ficha__item-menu {
+  display: grid;
+}
+
+.recrut-ficha__perigo {
+  color: var(--status-danger-ink);
+}
+
+.recrut-ficha__faixa {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-sm) var(--space-md);
+  margin: 0;
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--divisor-cor);
+}
+
+.recrut-ficha__faixa dt {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.recrut-ficha__faixa dd {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.recrut-ficha__dica {
+  display: block;
+}
+
+/* Seção com a coluna lateral. */
+.recrut-ficha__duas-colunas {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+/* Linha do tempo (anotações e atividade). */
+.recrut-ficha__linha {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-ficha__item {
+  display: grid;
+  gap: var(--space-xxs);
+  padding-left: var(--space-sm);
+  border-left: var(--estado-ativo-espessura) solid var(--divisor-cor);
+}
+
+.recrut-ficha__item--nota {
+  border-left-color: var(--color-action);
+}
+
+.recrut-ficha__acao-da-nota {
+  margin-left: auto;
+}
+
+.recrut-ficha__texto-da-nota {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.recrut-ficha__confirmar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.recrut-ficha__participantes {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-ficha__participantes li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+/* Roteiro de entrevista. */
+.recrut-ficha__titulo-com-icone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.recrut-ficha__subtitulo {
+  margin: 0;
+  font-size: var(--text-ui);
+}
+
+.recrut-ficha__perguntas {
+  display: grid;
+  gap: var(--space-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-ficha__pergunta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-sm);
+  padding-bottom: var(--space-md);
+  border-bottom: 1px solid var(--divisor-cor);
+}
+
+.recrut-ficha__numero {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.recrut-ficha__texto-pergunta {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.recrut-ficha__sinais {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-sm);
+}
+
+.recrut-ficha__sinais ul {
+  margin: var(--space-xxs) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-ficha__anotacao {
+  display: grid;
+  gap: var(--space-xxs);
+}
+
+.recrut-ficha__criar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px dashed var(--borda-controle);
+  border-radius: var(--radius-botao);
+  background: none;
+  color: var(--color-action);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recrut-ficha__criar:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.recrut-ficha__formulario {
+  gap: var(--space-md);
+}
+
+.recrut-ficha__grade-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-md);
+}
+
+.recrut-ficha__lista-sinais {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.recrut-ficha__rodape-formulario {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.recrut-ficha__aviso-legal {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--status-warning-border);
+  border-radius: var(--radius-md);
+  background: var(--status-warning-surface);
+}
+
+/* Documentos e versões do currículo. */
+.recrut-ficha__anexar {
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+}
+
+.recrut-ficha__arquivos {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-ficha__arquivos li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  border-bottom: 1px solid var(--divisor-cor);
+}
+
+.recrut-ficha__arquivos li > div {
+  display: grid;
+  min-width: 0;
+}
+
+.recrut-visualizador__arquivo {
+  margin-right: auto;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .recrut-ficha__duas-colunas {
+    grid-template-columns: 1fr;
+  }
+
+  .recrut-ficha__acoes {
+    justify-content: flex-start;
+  }
+}
