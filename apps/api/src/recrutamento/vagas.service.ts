@@ -7,6 +7,7 @@ import {
   type ContextoDoRh,
 } from "./auditoria-recrutamento";
 import { AvisosAoCandidato } from "./avisos-ao-candidato.service";
+import { enderecosDeOutras } from "./carreiras.service";
 import {
   emailDoCandidato,
   type TipoDeEmailDoCandidato,
@@ -20,11 +21,13 @@ import {
   codigoDaVaga,
   conferirVaga,
   destinatariosDoEncerramento,
+  detalheDoBeneficio,
   ETAPAS,
   faltasDaVaga,
   LIMITES,
   NOVO_MS,
   nomeDoAutor,
+  resumoDoEncerramento,
   slugDe,
   slugLivre,
   textoLimpo,
@@ -154,7 +157,9 @@ export class VagasService {
         },
         _count: { _all: true },
       }),
-      this.prisma.candidatura.count({
+      // R-105 — por vaga, para o alerta da coluna "Para triar".
+      this.prisma.candidatura.groupBy({
+        by: ["vagaId"],
         where: {
           empresaId,
           ...ATIVA,
@@ -162,6 +167,7 @@ export class VagasService {
           etapaDesde: { lt: new Date(agora - TRIAR_ANTIGO_MS) },
           vaga: { situacao: "publicada" },
         },
+        _count: { _all: true },
       }),
       this.prisma.paginaCarreiras.findUnique({ where: { empresaId } }),
     ]);
@@ -177,6 +183,9 @@ export class VagasService {
       porVaga.set(c.vagaId, linha);
     }
     const novosPorVaga = new Map(novos.map((n) => [n.vagaId, n._count._all]));
+    const antigosPorVaga = new Map(
+      antigos.map((n) => [n.vagaId, n._count._all]),
+    );
     const anoAtual = new Date().getFullYear();
     const dias: number[] = [];
     let paraTriar = 0;
@@ -206,14 +215,19 @@ export class VagasService {
       }
       return {
         ...v,
-        candidatos: { total, novos: novosPorVaga.get(v.id) ?? 0, etapas },
+        candidatos: {
+          total,
+          novos: novosPorVaga.get(v.id) ?? 0,
+          etapas,
+          paraTriarAntigos: antigosPorVaga.get(v.id) ?? 0,
+        },
       };
     });
     return {
       resumo: {
         abertas: vagas.filter((v) => v.situacao === "publicada").length,
         paraTriar,
-        paraTriarAntigos: antigos,
+        paraTriarAntigos: antigos.reduce((s, n) => s + n._count._all, 0),
         diasAteContratar:
           dias.length === 0
             ? null
@@ -257,11 +271,36 @@ export class VagasService {
   /** Benefícios ativos do módulo Benefícios, para escolher na etapa 3. */
   async beneficiosDisponiveis(ctx: ContextoDoRh) {
     const empresaId = empresaDoRh(ctx);
-    return this.prisma.beneficio.findMany({
+    const lista = await this.prisma.beneficio.findMany({
       where: { empresaId, excluidoEm: null, situacao: "ativo" },
-      select: { id: true, nome: true, categoria: true },
+      select: {
+        id: true,
+        nome: true,
+        categoria: true,
+        tipoValor: true,
+        regras: true,
+      },
       orderBy: { nome: "asc" },
     });
+    // R-119 — o detalhe do valor ("R$ 30,00 por dia útil · coparticipação").
+    return lista.map(({ tipoValor, regras, ...b }) => ({
+      ...b,
+      detalhe: detalheDoBeneficio(tipoValor, regras),
+    }));
+  }
+
+  /** R-117 — a cidade e a UF do cadastro da empresa ativa. */
+  async localDaEmpresa(ctx: ContextoDoRh) {
+    const empresaId = empresaDoRh(ctx);
+    const e = await this.prisma.empresa.findUnique({
+      where: { id: empresaId },
+      select: { cidade: true, uf: true },
+    });
+    const uf = (e?.uf ?? "").trim().toUpperCase();
+    return {
+      cidade: (e?.cidade ?? "").trim().slice(0, LIMITES.cidade) || null,
+      uf: /^[A-Z]{2}$/.test(uf) ? uf : null,
+    };
   }
 
   /** Prévia do e-mail ao candidato (sem dado de pessoa). */
@@ -311,11 +350,16 @@ export class VagasService {
       where: { id: empresaId },
       select: { nome: true },
     });
+    // T231 — D-30: o endereço sugerido não repete o de outra empresa.
+    const base = slugDe(empresa.nome, 50);
     return tx.paginaCarreiras.create({
       data: {
         empresaId,
         codigo: codigoDaPagina(maior),
-        slug: slugDe(empresa.nome, 60),
+        slug: slugLivre(
+          base.length >= 3 ? base : `${base}-carreiras`,
+          await enderecosDeOutras(tx, empresaId),
+        ),
       },
     });
   }
@@ -485,26 +529,33 @@ export class VagasService {
     });
   }
 
-  /** Quem receberia o aviso de encerramento (só a quantidade). */
+  /**
+   * Quem receberia o aviso de encerramento. R-122: por etapa ("X de Y"), os
+   * nomes de quem está sem e-mail válido e quantos não recebem por regra.
+   */
   async previaDoEncerramento(vagaId: string, ctx: ContextoDoRh) {
     const empresaId = empresaDoRh(ctx);
     await this.daEmpresa(vagaId, empresaId);
-    return { avisados: (await this.paraAvisarNoEncerramento(vagaId)).length };
+    return resumoDoEncerramento(await this.candidaturasDoAviso(vagaId));
   }
 
-  private async paraAvisarNoEncerramento(vagaId: string) {
-    const cands = await this.prisma.candidatura.findMany({
+  private candidaturasDoAviso(vagaId: string) {
+    return this.prisma.candidatura.findMany({
       where: { vagaId, ...ATIVA },
       select: {
         id: true,
         etapa: true,
         email: true,
         nome: true,
+        sobrenome: true,
         colaboradorId: true,
       },
       orderBy: { criadoEm: "asc" },
     });
-    return destinatariosDoEncerramento(cands);
+  }
+
+  private async paraAvisarNoEncerramento(vagaId: string) {
+    return destinatariosDoEncerramento(await this.candidaturasDoAviso(vagaId));
   }
 
   async encerrar(

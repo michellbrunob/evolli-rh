@@ -408,7 +408,10 @@ export interface ErroDoCampo {
     | "muitos"
     | "abaixo_do_minimo"
     | "maximo_menor"
-    | "incompleto";
+    | "incompleto"
+    | "repetido"
+    // R-107 — o CPF ou o e-mail já é de outra pessoa do banco.
+    | "em_uso";
 }
 
 // ---------------------------------------------------------------- vaga
@@ -897,6 +900,104 @@ export function destinatariosDoEncerramento<T extends CandidaturaParaAviso>(
   return saida;
 }
 
+/**
+ * R-122 — a prévia do encerramento: por etapa em andamento, quantos recebem
+ * de quantos estão lá; quem fica sem o aviso por não ter e-mail válido (só
+ * o nome); quantos dividem o e-mail com outra pessoa (recebe uma vez só); e
+ * quem não recebe por regra (contratados, aprovados e reprovados).
+ */
+export function resumoDoEncerramento(
+  candidaturas: readonly (CandidaturaParaAviso & {
+    readonly nome: string;
+    readonly sobrenome: string | null;
+  })[],
+) {
+  const recebem = new Set(
+    destinatariosDoEncerramento(candidaturas).map((c) => c.id),
+  );
+  const porEtapa = (["inscritos", "triagem", "entrevista"] as const).map(
+    (etapa) => {
+      const daEtapa = candidaturas.filter(
+        (c) => c.etapa === etapa && !c.colaboradorId,
+      );
+      return {
+        etapa,
+        recebem: daEtapa.filter((c) => recebem.has(c.id)).length,
+        total: daEtapa.length,
+      };
+    },
+  );
+  const semEmail = candidaturas
+    .filter(
+      (c) =>
+        ["inscritos", "triagem", "entrevista"].includes(c.etapa) &&
+        !c.colaboradorId &&
+        !enderecoValido(normalizarEndereco(c.email)),
+    )
+    .map((c) => [c.nome, c.sobrenome].filter(Boolean).join(" "));
+  const emEtapaAberta = candidaturas.filter(
+    (c) =>
+      ["inscritos", "triagem", "entrevista"].includes(c.etapa) &&
+      !c.colaboradorId,
+  );
+  const emailRepetido =
+    emEtapaAberta.filter((c) => enderecoValido(normalizarEndereco(c.email)))
+      .length - recebem.size;
+  return {
+    avisados: recebem.size,
+    porEtapa,
+    semEmail,
+    emailRepetido,
+    contratados: candidaturas.filter(
+      (c) =>
+        ["inscritos", "triagem", "entrevista"].includes(c.etapa) &&
+        c.colaboradorId,
+    ).length,
+    aprovados: candidaturas.filter((c) => c.etapa === "aprovados").length,
+    reprovados: candidaturas.filter((c) => c.etapa === "reprovados").length,
+  };
+}
+
+// ------------------------------------------- benefício na vaga (R-119)
+
+const REAIS = new Intl.NumberFormat("pt-BR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+/**
+ * R-119 — o detalhe do valor do benefício do módulo Benefícios, como a vaga
+ * mostra: "R$ 30,00 por dia útil", "R$ 500,00 por mês", "Valor por faixa
+ * etária · coparticipação". Sem valor conhecido: `null`.
+ */
+export function detalheDoBeneficio(
+  tipoValor: string,
+  regras: unknown,
+): string | null {
+  const r = (typeof regras === "object" && regras !== null ? regras : {}) as {
+    valorMensal?: unknown;
+    valorDia?: unknown;
+    coparticipacao?: unknown;
+  };
+  const valor = (v: unknown) =>
+    typeof v === "number" && Number.isFinite(v) && v > 0
+      ? `R$ ${REAIS.format(v)}`
+      : null;
+  const base =
+    tipoValor === "fixo"
+      ? valor(r.valorMensal) && `${valor(r.valorMensal)} por mês`
+      : tipoValor === "dia_util"
+        ? valor(r.valorDia) && `${valor(r.valorDia)} por dia útil`
+        : tipoValor === "faixa_etaria"
+          ? "Valor por faixa etária"
+          : null;
+  const partes = [
+    base,
+    r.coparticipacao === true ? "coparticipação" : null,
+  ].filter((p): p is string => !!p);
+  return partes.length > 0 ? partes.join(" · ") : null;
+}
+
 // ------------------------------------------------------ envios públicos
 
 export interface DadosDaPessoa {
@@ -928,7 +1029,10 @@ const LETRAS = /\p{L}/gu;
 export function conferirPessoa(
   c: Record<string, unknown>,
   erros: ErroDoCampo[],
-  { exigirCep = true }: { exigirCep?: boolean } = {},
+  {
+    exigirCep = true,
+    exigirCpfETelefone = true,
+  }: { exigirCep?: boolean; exigirCpfETelefone?: boolean } = {},
 ): DadosDaPessoa {
   const nome = textoLimpo(c.nome);
   if (nome === "") erros.push({ campo: "nome", motivo: "obrigatorio" });
@@ -947,15 +1051,19 @@ export function conferirPessoa(
     erros.push({ campo: "email", motivo: "invalido" });
   }
   const telefone = textoLimpo(c.telefone).replace(/\D/g, "");
-  if (telefone === "") erros.push({ campo: "telefone", motivo: "obrigatorio" });
-  else if (telefone.length < 10) {
+  if (telefone === "") {
+    if (exigirCpfETelefone)
+      erros.push({ campo: "telefone", motivo: "obrigatorio" });
+  } else if (telefone.length < 10) {
     erros.push({ campo: "telefone", motivo: "incompleto" });
   } else if (telefone.length > 11) {
     erros.push({ campo: "telefone", motivo: "invalido" });
   }
   const cpf = textoLimpo(c.cpf).replace(/\D/g, "");
-  if (cpf === "") erros.push({ campo: "cpf", motivo: "obrigatorio" });
-  else if (cpf.length < 11) erros.push({ campo: "cpf", motivo: "incompleto" });
+  if (cpf === "") {
+    if (exigirCpfETelefone) erros.push({ campo: "cpf", motivo: "obrigatorio" });
+  } else if (cpf.length < 11)
+    erros.push({ campo: "cpf", motivo: "incompleto" });
   else if (!cpfValido(cpf)) erros.push({ campo: "cpf", motivo: "invalido" });
   const cep = textoLimpo(c.cep).replace(/\D/g, "");
   if (cep === "") {

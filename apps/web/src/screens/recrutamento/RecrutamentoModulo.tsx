@@ -4,7 +4,7 @@
  * ficha do candidato, contratar, banco de talentos e perfil). Só RH e
  * master; quem grava ou recusa é sempre o servidor.
  */
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   useTrilhaComplementar,
   type NivelDaTrilha,
@@ -23,6 +23,8 @@ import { DetalheDaVaga } from "./DetalheDaVaga";
 import { FichaDoCandidato } from "./FichaDoCandidato";
 import { ContratarCandidato } from "./ContratarCandidato";
 import { BancoDeTalentos, PerfilDoTalento } from "./BancoDeTalentos";
+import { PaginaDeCarreiras } from "./PaginaDeCarreiras";
+import { ImportarCurriculos } from "./ImportarCurriculos";
 import {
   RECRUTAMENTO_TITULO_ID,
   type RotaDeRecrutamento,
@@ -60,9 +62,20 @@ export function RecrutamentoModulo({
   /** As chamadas ao servidor (os testes passam um falso). */
   readonly cliente?: ClienteDoRecrutamento;
 }) {
-  useTrilhaComplementar(niveisDaTrilha(rota, onNavegar), () =>
+  // R-124 — o título de cada vaga vista, para a trilha ("Vagas / {título}").
+  const [titulos, setTitulos] = useState<Readonly<Record<string, string>>>({});
+  const anotarTitulo = useCallback(
+    (vagaId: string, titulo: string) =>
+      setTitulos((m) =>
+        m[vagaId] === titulo ? m : { ...m, [vagaId]: titulo },
+      ),
+    [],
+  );
+  useTrilhaComplementar(niveisDaTrilha(rota, onNavegar, titulos), () =>
     onNavegar(
-      rota.tela === "banco" || rota.tela === "talento"
+      rota.tela === "banco" ||
+        rota.tela === "talento" ||
+        (rota.tela === "importar" && rota.vagaId === null)
         ? { tela: "banco" }
         : { tela: "lista", aba: "abertas" },
     ),
@@ -99,6 +112,7 @@ export function RecrutamentoModulo({
         empresaNome={empresaNome}
         papel={papel}
         onAbrirAdmitido={onAbrirAdmitido}
+        onTitulo={anotarTitulo}
         onNavegar={onNavegar}
       />
     </GarantirAvisos>
@@ -109,28 +123,28 @@ export function RecrutamentoModulo({
 export function niveisDaTrilha(
   rota: RotaDeRecrutamento,
   onNavegar: (rota: RotaDeRecrutamento) => void,
+  /** R-124 — os títulos já conhecidos, por vaga ("Vaga" enquanto carrega). */
+  titulos: Readonly<Record<string, string>> = {},
 ): readonly NivelDaTrilha[] | null {
-  const vagas: NivelDaTrilha = {
-    rotulo: "Vagas",
-    onSelecionar: () => onNavegar({ tela: "lista", aba: "abertas" }),
-  };
+  const tituloDa = (vagaId: string) => titulos[vagaId] ?? "Vaga";
+  // O menu já põe "Vagas" na trilha: aqui só os níveis abaixo dele.
   switch (rota.tela) {
     case "lista":
       return null;
     case "banco":
       return null;
     case "novaVaga":
-      return [vagas, { rotulo: "Nova vaga" }];
+      return [{ rotulo: "Nova vaga" }];
     case "publicada":
-      return [vagas, { rotulo: "Vaga publicada" }];
+      return [{ rotulo: "Vaga publicada" }];
     case "editar":
-      return [vagas, { rotulo: "Editar vaga" }];
+      return [{ rotulo: "Editar vaga" }];
     case "vaga":
-      return [vagas, { rotulo: "Vaga" }];
+      return [{ rotulo: tituloDa(rota.vagaId) }];
     case "candidato":
     case "contratar": {
       const vaga: NivelDaTrilha = {
-        rotulo: "Vaga",
+        rotulo: tituloDa(rota.vagaId),
         onSelecionar: () =>
           onNavegar({
             tela: "vaga",
@@ -140,11 +154,29 @@ export function niveisDaTrilha(
           }),
       };
       return rota.tela === "candidato"
-        ? [vagas, vaga, { rotulo: "Candidato" }]
-        : [vagas, vaga, { rotulo: "Contratar" }];
+        ? [vaga, { rotulo: "Candidato" }]
+        : [vaga, { rotulo: "Contratar" }];
     }
     case "talento":
       return [{ rotulo: "Perfil" }];
+    case "carreiras":
+      return [{ rotulo: "Página de carreiras" }];
+    case "importar":
+      return rota.vagaId
+        ? [
+            {
+              rotulo: tituloDa(rota.vagaId!),
+              onSelecionar: () =>
+                onNavegar({
+                  tela: "vaga",
+                  vagaId: rota.vagaId!,
+                  aba: "candidatos",
+                  vista: "quadro",
+                }),
+            },
+            { rotulo: "Importar currículos" },
+          ]
+        : [{ rotulo: "Importar currículos" }];
   }
 }
 
@@ -155,9 +187,11 @@ function Tela({
   empresaNome,
   papel,
   onAbrirAdmitido,
+  onTitulo,
   onNavegar,
 }: {
   readonly rota: RotaDeRecrutamento;
+  readonly onTitulo: (vagaId: string, titulo: string) => void;
   readonly cliente: ClienteDoRecrutamento;
   readonly empresaId: string | null;
   readonly empresaNome: string;
@@ -209,6 +243,11 @@ function Tela({
           vagaId={rota.vagaId}
           aba={rota.aba}
           vista={rota.vista}
+          ordem={rota.ordem ?? "recentes"}
+          etapa={rota.etapa ?? null}
+          abrirMeta={rota.meta === true}
+          empresaNome={empresaNome}
+          onTitulo={onTitulo}
           onNavegar={onNavegar}
         />
       );
@@ -218,6 +257,7 @@ function Tela({
           cliente={cliente}
           vagaId={rota.vagaId}
           candidaturaId={rota.candidaturaId}
+          onTitulo={onTitulo}
           onNavegar={onNavegar}
         />
       );
@@ -239,6 +279,16 @@ function Tela({
         <PerfilDoTalento
           cliente={cliente}
           talentoId={rota.talentoId}
+          onNavegar={onNavegar}
+        />
+      );
+    case "carreiras":
+      return <PaginaDeCarreiras cliente={cliente} onNavegar={onNavegar} />;
+    case "importar":
+      return (
+        <ImportarCurriculos
+          cliente={cliente}
+          vagaId={rota.vagaId}
           onNavegar={onNavegar}
         />
       );

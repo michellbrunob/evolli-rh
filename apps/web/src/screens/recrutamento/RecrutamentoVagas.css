@@ -1,0 +1,246 @@
+/* T231 — R-1xx: lista de vagas, funil, ficha e Nova vaga (ajustes da
+   comparação com a referência). Só tokens de app/tokens.css. */
+
+/* R-113 — subtextos dos cartões do resumo. */
+.recrut-vagas__indicador-extra {
+  display: block;
+  margin-top: var(--space-xxs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+/* R-112 — filtros ativos (chips removíveis) e o total no botão "Filtrar". */
+.recrut-vagas__ativos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.recrut-vagas__total {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 var(--space-xxs);
+  border-radius: var(--radius-pill);
+  background: var(--color-action);
+  color: var(--color-on-action);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.recrut-vagas__gaveta {
+  display: grid;
+  gap: var(--space-lg);
+  min-width: 0;
+}
+
+.recrut-vagas__grupo {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.recrut-vagas__grupo legend {
+  margin-bottom: var(--space-sm);
+  padding: 0;
+  font-weight: var(--weight-strong);
+}
+
+.recrut-vagas__opcoes {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-vagas__opcoes label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--touch-target);
+  cursor: pointer;
+}
+
+/* R-105 — candidatos por etapa (barra empilhada). */
+.recrut-vagas__barra {
+  display: flex;
+  width: 100%;
+  max-width: 160px;
+  height: 6px;
+  margin-top: var(--space-xxs);
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+  overflow: hidden;
+}
+
+.recrut-vagas__barra span {
+  display: block;
+  height: 100%;
+}
+
+.recrut-vagas__barra [data-etapa="inscritos"] {
+  background: var(--status-neutral-ink);
+}
+.recrut-vagas__barra [data-etapa="triagem"] {
+  background: var(--status-info-ink);
+}
+.recrut-vagas__barra [data-etapa="entrevista"] {
+  background: var(--status-warning-ink);
+}
+.recrut-vagas__barra [data-etapa="aprovados"] {
+  background: var(--status-success-ink);
+}
+.recrut-vagas__barra [data-etapa="reprovados"] {
+  background: var(--status-danger-ink);
+}
+
+.recrut-vagas__numero {
+  font-variant-numeric: tabular-nums;
+}
+
+.recrut-vagas__dica {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+/* R-104 — escolha da vaga de destino: altura estável. */
+.recrut-vagas__destinos {
+  display: grid;
+  gap: var(--space-xxs);
+  height: 280px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+}
+
+.recrut-vagas__destinos label {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  min-height: var(--touch-target);
+  padding: var(--space-xs) var(--space-sm);
+  cursor: pointer;
+}
+
+.recrut-vagas__destinos input {
+  margin-top: 3px;
+}
+
+.recrut-vagas__destinos-vazio {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  padding: var(--space-md);
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+/* R-123 — busca de candidato na vaga (na ficha). */
+.recrut-vagas__busca-na-vaga {
+  position: relative;
+  min-width: 220px;
+}
+
+.recrut-vagas__resultados {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + var(--space-xxs));
+  left: 0;
+  right: 0;
+  max-height: 280px;
+  margin: 0;
+  padding: var(--space-xxs);
+  overflow-y: auto;
+  list-style: none;
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  box-shadow: var(--sombra-flutuante);
+}
+
+.recrut-vagas__resultados-grupo {
+  padding: var(--space-xs) var(--space-sm) var(--space-xxs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.recrut-vagas__resultado {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  align-items: center;
+}
+
+.recrut-vagas__resultado[aria-selected="true"],
+.recrut-vagas__resultado:hover {
+  background: var(--estado-selecao-superficie);
+}
+
+/* R-118 — subir e descer itens da lista. */
+.recrut-vagas__ordem {
+  display: inline-flex;
+  gap: var(--space-xxs);
+}
+
+/* R-119 — o valor do benefício, embaixo do nome. */
+.recrut-vagas__detalhe {
+  display: block;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+/* R-116 — o que mudou, na guarda de saída da edição. */
+.recrut-vagas__mudancas {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-vagas__mudancas li {
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--surface-neutral);
+  overflow-wrap: anywhere;
+}
+
+/* R-122 — quem recebe o aviso de encerramento, por etapa. */
+.recrut-vagas__quem {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-vagas__quem li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.recrut-vagas__email {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

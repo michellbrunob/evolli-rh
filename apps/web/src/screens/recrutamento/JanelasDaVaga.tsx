@@ -2,6 +2,9 @@
  * T229 — R-11: as janelas do ciclo de vida da vaga. Encerrar (avisando ou
  * não quem está em andamento), duplicar como rascunho, excluir (com a
  * confirmação dos candidatos e a sugestão de encerrar) e a meta de dias.
+ *
+ * T231 — R-122: no encerrar, quem recebe por etapa ("X de Y"), o alerta de
+ * quem está sem e-mail e o bloco "Não recebem" (aprovados e reprovados).
  */
 import { useEffect, useState } from "react";
 import { FormActions } from "../../components";
@@ -10,9 +13,11 @@ import { IconeArquivar, IconeRemover, IconeRepetir } from "../../ui/icones";
 import {
   ErroDoRecrutamento,
   type ClienteDoRecrutamento,
+  type PreviaDoEncerramento,
   type SituacaoDaVaga,
 } from "../../api/recrutamentoClient";
-import { candidatos, LIMITES } from "./regrasDoRecrutamento";
+import { candidatos, LIMITES, NOME_DA_ETAPA } from "./regrasDoRecrutamento";
+import "./RecrutamentoVagas.css";
 
 /** O mínimo que as janelas precisam da vaga (lista ou detalhe). */
 export interface VagaDaJanela {
@@ -33,7 +38,8 @@ export function JanelaDeEncerrar({
   readonly onFechar: () => void;
   readonly onFeito: (avisados: number) => void;
 }) {
-  const [avisados, setAvisados] = useState<number | null>(null);
+  const [resumo, setResumo] = useState<PreviaDoEncerramento | null>(null);
+  const avisados = resumo?.avisados ?? null;
   const [avisar, setAvisar] = useState(true);
   const [previa, setPrevia] = useState<{
     assunto: string;
@@ -41,16 +47,19 @@ export function JanelaDeEncerrar({
   } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
+  // Janela estável: ao fechar, o conteúdo fica como estava até sumir.
+  const [exibida, setExibida] = useState(vaga);
   useEffect(() => {
-    setAvisados(null);
+    if (!vaga) return;
+    setExibida(vaga);
+    setResumo(null);
     setAvisar(true);
     setPrevia(null);
     setErro("");
-    if (!vaga) return;
     cliente
       .previaDoEncerramento(vaga.id)
-      .then((r) => setAvisados(r.avisados))
-      .catch(() => setAvisados(0));
+      .then(setResumo)
+      .catch(() => setResumo({ avisados: 0 }));
   }, [cliente, vaga]);
 
   async function confirmar() {
@@ -71,7 +80,7 @@ export function JanelaDeEncerrar({
   return (
     <Dialog
       aberto={vaga !== null}
-      titulo={`Encerrar ${vaga?.titulo ?? "vaga"}`}
+      titulo={`Encerrar ${(vaga ?? exibida)?.titulo ?? "vaga"}`}
       descricao="A vaga sai da página de carreiras. Candidatos, anotações e histórico continuam aqui."
       icone={<IconeArquivar tamanho={20} />}
       bloqueado={ocupado}
@@ -97,9 +106,13 @@ export function JanelaDeEncerrar({
         {avisados === null ? (
           <p className="recrut__mudo">Conferindo quem está no processo…</p>
         ) : n === 0 ? (
-          <p className="recrut__mudo">
-            Ninguém em Inscritos, Triagem ou Entrevista: nenhum e-mail sai.
-          </p>
+          <>
+            <p className="recrut__mudo">
+              Ninguém em Inscritos, Triagem ou Entrevista com e-mail: nenhum
+              e-mail sai.
+            </p>
+            {resumo ? <QuemRecebe resumo={resumo} /> : null}
+          </>
         ) : (
           <>
             <label className="recrut__opcao">
@@ -132,6 +145,7 @@ export function JanelaDeEncerrar({
                 <span className="recrut__mudo">Ninguém recebe e-mail.</span>
               </span>
             </label>
+            {resumo ? <QuemRecebe resumo={resumo} /> : null}
             {avisar ? (
               previa ? (
                 <div
@@ -171,6 +185,104 @@ export function JanelaDeEncerrar({
   );
 }
 
+const NOMES_SEM_EMAIL = 5;
+
+/** R-122 — até cinco nomes de quem fica sem e-mail; o resto em "e mais N". */
+export function frasesSemEmail(nomes: readonly string[]): string {
+  if (nomes.length === 1) {
+    return `${nomes[0]} está sem e-mail válido e não recebe o aviso.`;
+  }
+  const vistos = nomes.slice(0, NOMES_SEM_EMAIL);
+  const resto = nomes.length - vistos.length;
+  const lista =
+    resto > 0
+      ? `${vistos.join(", ")} e mais ${resto}`
+      : `${vistos.slice(0, -1).join(", ")} e ${vistos[vistos.length - 1]}`;
+  return `${lista} estão sem e-mail válido e não recebem o aviso.`;
+}
+
+/** R-122 — por etapa, quem fica sem e-mail e quem não recebe. */
+function QuemRecebe({ resumo }: { readonly resumo: PreviaDoEncerramento }) {
+  const etapas = (resumo.porEtapa ?? []).filter((e) => e.total > 0);
+  const semEmail = resumo.semEmail ?? [];
+  const repetidos = resumo.emailRepetido ?? 0;
+  const contratados = resumo.contratados ?? 0;
+  const aprovados = resumo.aprovados ?? 0;
+  const reprovados = resumo.reprovados ?? 0;
+  return (
+    <>
+      {etapas.length > 0 ? (
+        <div>
+          <strong className="recrut__contador">Recebem o e-mail</strong>
+          <ul className="recrut-vagas__quem">
+            {etapas.map((e) => (
+              <li key={e.etapa}>
+                <span>{NOME_DA_ETAPA[e.etapa]}</span>
+                <span className="recrut-vagas__numero">
+                  {e.recebem} de {e.total}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {semEmail.length > 0 ? (
+        <p className="recrut__alerta" style={{ margin: 0 }}>
+          {frasesSemEmail(semEmail)}
+        </p>
+      ) : null}
+      {contratados + repetidos + aprovados + reprovados > 0 ? (
+        <div>
+          <strong className="recrut__contador">Não recebem</strong>
+          <ul className="recrut-vagas__quem">
+            {contratados > 0 ? (
+              <li>
+                <span>Contratados</span>
+                <span>
+                  {contratados === 1
+                    ? "1 já foi contratado"
+                    : `${contratados} já foram contratados`}
+                </span>
+              </li>
+            ) : null}
+            {repetidos > 0 ? (
+              <li>
+                <span>E-mail repetido</span>
+                <span>
+                  {repetidos === 1
+                    ? "1 divide o e-mail com outra pessoa · o aviso vai uma vez"
+                    : `${repetidos} dividem o e-mail com outra pessoa · o aviso vai uma vez`}
+                </span>
+              </li>
+            ) : null}
+            {aprovados > 0 ? (
+              <li>
+                <span>Aprovados</span>
+                <span>
+                  {aprovados === 1
+                    ? "1 foi aprovado"
+                    : `${aprovados} foram aprovados`}
+                </span>
+              </li>
+            ) : null}
+            {reprovados > 0 ? (
+              <li>
+                <span>Reprovados</span>
+                <span>
+                  {reprovados === 1
+                    ? "1 reprovado"
+                    : `${reprovados} reprovados`}{" "}
+                  · a reprovação tem retorno próprio
+                </span>
+              </li>
+            ) : null}
+          </ul>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export function JanelaDeDuplicar({
   cliente,
   vaga,
@@ -188,7 +300,8 @@ export function JanelaDeDuplicar({
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
   useEffect(() => {
-    setTitulo(vaga?.titulo ?? "");
+    if (!vaga) return;
+    setTitulo(vaga.titulo);
     setLevarSalario(true);
     setLevarPerfil(true);
     setErro("");
@@ -305,11 +418,15 @@ export function JanelaDeExcluirVaga({
   const [entendi, setEntendi] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
+  // Janela estável: ao fechar, o conteúdo fica como estava até sumir.
+  const [exibida, setExibida] = useState(vaga);
   useEffect(() => {
+    if (!vaga) return;
+    setExibida(vaga);
     setEntendi(false);
     setErro("");
   }, [vaga]);
-  const total = vaga?.candidatos.total ?? 0;
+  const total = (vaga ?? exibida)?.candidatos.total ?? 0;
 
   async function confirmar() {
     if (!vaga) return;
@@ -332,7 +449,7 @@ export function JanelaDeExcluirVaga({
   return (
     <Dialog
       aberto={vaga !== null}
-      titulo={`Excluir ${vaga?.titulo ?? "vaga"}?`}
+      titulo={`Excluir ${(vaga ?? exibida)?.titulo ?? "vaga"}?`}
       icone={<IconeRemover tamanho={20} />}
       destrutiva
       bloqueado={ocupado}

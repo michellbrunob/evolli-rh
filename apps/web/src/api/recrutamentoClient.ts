@@ -107,7 +107,13 @@ export interface ItemDaListaDeVagas {
   criadoEm: string;
   atualizadoEm: string;
   atualizadoPorNome: string | null;
-  candidatos: { total: number; novos: number; etapas: ContagemPorEtapa };
+  candidatos: {
+    total: number;
+    novos: number;
+    etapas: ContagemPorEtapa;
+    /** R-105 — em Inscritos há mais de 5 dias (só vagas abertas). */
+    paraTriarAntigos?: number;
+  };
 }
 
 export interface PaginaDeCarreiras {
@@ -148,6 +154,21 @@ export interface DetalheDaVaga {
   carreiras: PaginaDeCarreiras | null;
 }
 
+/** R-122 — quem recebe o aviso de encerramento, por etapa. */
+export interface PreviaDoEncerramento {
+  avisados: number;
+  porEtapa?: {
+    etapa: "inscritos" | "triagem" | "entrevista";
+    recebem: number;
+    total: number;
+  }[];
+  semEmail?: string[];
+  emailRepetido?: number;
+  contratados?: number;
+  aprovados?: number;
+  reprovados?: number;
+}
+
 export interface ResultadoDaPublicacao {
   id: string;
   situacao: SituacaoDaVaga;
@@ -162,13 +183,14 @@ export interface CandidaturaDoFunil {
   nome: string;
   sobrenome: string | null;
   email: string;
-  telefone: string;
+  /** T231 — quem veio do RH pode não ter telefone nem CPF (D-38). */
+  telefone: string | null;
   cidade: string | null;
   uf: string | null;
   experiencia: Experiencia | null;
   etapa: Etapa;
   etapaDesde: string;
-  origem: "formulario" | "banco_de_talentos";
+  origem: "formulario" | "banco_de_talentos" | "importacao";
   criadoEm: string;
   colaboradorId: string | null;
   contratadaEm: string | null;
@@ -207,7 +229,9 @@ export interface EventoDaCandidatura {
     | "reprovacao_desfeita"
     | "contratacao"
     | "dados_corrigidos"
-    | "curriculo_trocado";
+    | "curriculo_trocado"
+    | "pesquisa_enviada"
+    | "pesquisa_respondida";
   etapaDe: Etapa | null;
   etapaPara: Etapa | null;
   autorNome: string | null;
@@ -223,7 +247,7 @@ export interface EmailDaCandidatura {
 export interface FichaDoCandidato {
   candidatura: CandidaturaDoFunil & {
     vagaId: string;
-    cpf: string;
+    cpf: string | null;
     cep: string | null;
     bairro: string | null;
     mensagem: string | null;
@@ -259,7 +283,7 @@ export interface ItemDoBanco {
   nome: string;
   sobrenome: string | null;
   email: string;
-  telefone: string;
+  telefone: string | null;
   cidade: string | null;
   uf: string | null;
   cargoDesejado: string | null;
@@ -279,6 +303,10 @@ export interface PaginaDoBanco {
     emProcesso: number;
     novos: number;
     cadastroAberto: number;
+    /** T231 — importados ou cadastrados pelo RH. */
+    peloRh: number;
+    /** R-114 — quem entrou nos últimos 30 dias. */
+    ultimos30?: number;
   };
   total: number;
   pagina: number;
@@ -304,8 +332,8 @@ export interface PerfilDoTalento {
     nome: string;
     sobrenome: string | null;
     email: string;
-    cpf: string;
-    telefone: string;
+    cpf: string | null;
+    telefone: string | null;
     cep: string | null;
     cidade: string | null;
     uf: string | null;
@@ -330,6 +358,217 @@ export interface PerfilDoTalento {
   }[];
   curriculos: CurriculoDoTalento[];
   anotacoes: AnotacaoDoTalento[];
+}
+
+// ------------------------------------------------------------ T231
+
+export type PeriodoDosIndicadores = "tudo" | "30" | "7";
+export type EtapaEmAndamento = "inscritos" | "triagem" | "entrevista";
+export type EtapaDeAvanco = Exclude<Etapa, "reprovados">;
+
+export interface FaixasDeParado {
+  ate2: number;
+  de3a5: number;
+  de6a10: number;
+  mais10: number;
+}
+
+/** R-18 — os indicadores da vaga (D-26, D-27), calculados no servidor. */
+export interface IndicadoresDaVaga {
+  periodo: PeriodoDosIndicadores;
+  poucos: boolean;
+  total: number;
+  ultimos7: number;
+  serie14: { dia: string; total: number }[];
+  emAndamento: number;
+  semTriagem: number;
+  taxaAprovacao: number | null;
+  tempoAteDecidir: number | null;
+  gargalo: { etapa: EtapaEmAndamento; dias: number } | null;
+  melhorDia: { dia: string; total: number } | null;
+  diasSemCandidatura: number;
+  funil: {
+    etapa: EtapaDeAvanco;
+    chegaram: number;
+    seguiram: number | null;
+    diasMedios: number | null;
+  }[];
+  ondeEstao: Record<Etapa, number>;
+  tempoAberta: {
+    dias: number | null;
+    mediaEmpresa: number | null;
+    mediaArea: number | null;
+    maisRapida: number | null;
+  };
+  meta: { metaDias: number; restantes: number } | null;
+  experiencia: Record<string, number>;
+  parados: Record<EtapaEmAndamento, FaixasDeParado>;
+  esperando: {
+    id: string;
+    nome: string;
+    etapa: EtapaEmAndamento;
+    dias: number;
+  }[];
+  reprovacoes: {
+    total: number;
+    porMotivo: { nome: string; total: number }[];
+    porEtapa: Record<EtapaDeAvanco, number>;
+    retornoPorEmail: number | null;
+    lista: {
+      id: string;
+      nome: string;
+      motivo: string | null;
+      comentario: string | null;
+      etapa: Etapa | null;
+      data: string;
+    }[];
+  };
+}
+
+/** D-28 — a linha da planilha de candidatos (nunca CPF, CEP ou bairro). */
+export interface CandidatoParaExportar {
+  nome: string;
+  sobrenome: string | null;
+  email: string;
+  telefone: string | null;
+  cidade: string | null;
+  uf: string | null;
+  etapa: Etapa;
+  etapaDesde: string;
+  criadoEm: string;
+  origem: CandidaturaDoFunil["origem"];
+  experiencia: Experiencia | null;
+  reprovadaEm: string | null;
+  motivo: string | null;
+  contratado: boolean;
+}
+
+/** D-28 — a linha da planilha do banco. */
+export interface TalentoParaExportar {
+  nome: string;
+  sobrenome: string | null;
+  email: string;
+  telefone: string | null;
+  cidade: string | null;
+  uf: string | null;
+  cargoDesejado: string | null;
+  experiencia: Experiencia | null;
+  origem: OrigemDoTalento;
+  criadoEm: string;
+  situacao: SituacaoDoTalento;
+  ultimaVaga: string | null;
+  etapaAtual: Etapa | null;
+  vagas: number;
+}
+
+export type OrdemDaPagina = "recentes" | "area" | "cidade";
+
+/** R-21 — o que o editor da página de carreiras grava (D-29..D-35). */
+export interface EdicaoDaPagina {
+  slug: string;
+  nomeNaPagina: string;
+  frase: string;
+  apresentacao: string;
+  /** Uma por linha. */
+  informacoes: string;
+  corMarca: string;
+  site: string;
+  linkedin: string;
+  instagram: string;
+  youtube: string;
+  contato: string;
+  ordemVagas: OrdemDaPagina;
+  bancoAberto: boolean;
+  textoConvite: string;
+  vagasOcultas: string[];
+}
+
+export interface PaginaDoEditor {
+  pagina: {
+    codigo: string;
+    slug: string;
+    nomeNaPagina: string | null;
+    frase: string | null;
+    apresentacao: string | null;
+    informacoes: string[];
+    corMarca: string | null;
+    site: string | null;
+    linkedin: string | null;
+    instagram: string | null;
+    youtube: string | null;
+    contato: string | null;
+    ordemVagas: OrdemDaPagina;
+    bancoAberto: boolean;
+    textoConvite: string | null;
+    logo: boolean;
+    capa: boolean;
+    versao: string;
+  } | null;
+  sugestao: string;
+  vagas: {
+    id: string;
+    titulo: string;
+    area: string | null;
+    cidade: string | null;
+    uf: string | null;
+    publicadaEm: string | null;
+    ocultaNaCarreira: boolean;
+  }[];
+}
+
+export type MotivoDoEndereco =
+  "curto" | "longo" | "sem_letra" | "invalido" | "em_uso";
+
+/** R-26 — os dados que o RH preenche de quem entra pelo RH (D-36, D-38). */
+export interface PessoaDoRh {
+  nome: string;
+  sobrenome?: string;
+  email: string;
+  cpf?: string;
+  telefone?: string;
+  cidade?: string;
+  uf?: string;
+  cargoDesejado?: string;
+  experiencia?: Experiencia | "";
+  consentimento: boolean;
+}
+
+export type SituacaoDaConferencia = "pronto" | "ja_no_banco" | "com_problema";
+
+export interface ResultadoDaImportacao {
+  talentoId: string;
+  jaNoBanco: boolean;
+  candidaturaId: string | null;
+  curriculo: SituacaoDoCurriculo;
+}
+
+export interface PesquisaParaCandidato {
+  id: string;
+  nome: string;
+  modelo: string;
+}
+
+export interface ResultadoDoEnvioDaPesquisa {
+  enviadas: number;
+  jaTinham: number;
+  semCpf: number;
+  foraDoProcesso: number;
+  naFila: number;
+}
+
+export interface PesquisaDaCandidatura {
+  id: string;
+  pesquisaId: string;
+  nome: string;
+  modelo: string;
+  enviadaEm: string;
+  enviadaPorNome: string | null;
+  /** A situação do e-mail do convite na fila. */
+  email: string | null;
+  respondidaEm: string | null;
+  /** Só depois da resposta (o formato da página pública de Pesquisas). */
+  secoes: unknown[] | null;
+  valores: { perguntaId: string; valor: unknown }[] | null;
 }
 
 const q = encodeURIComponent;
@@ -366,8 +605,15 @@ async function pedir<T>(
   return res.json() as Promise<T>;
 }
 
-/** Envia o currículo (octet-stream) com o CSRF da sessão. */
-async function enviarArquivo<T>(rota: string, arquivo: File): Promise<T> {
+/**
+ * Envia o arquivo (octet-stream) com o CSRF da sessão. T231 — cabeçalhos a
+ * mais (os dados da pessoa na importação).
+ */
+async function enviarArquivo<T>(
+  rota: string,
+  arquivo: File,
+  extras: Record<string, string> = {},
+): Promise<T> {
   const extensao = arquivo.name.includes(".")
     ? (arquivo.name.split(".").pop() ?? "").toLowerCase()
     : "";
@@ -383,6 +629,7 @@ async function enviarArquivo<T>(rota: string, arquivo: File): Promise<T> {
         "x-evolli-arquivo-tipo": arquivo.type || "application/octet-stream",
         "x-evolli-arquivo-extensao": extensao,
         "x-evolli-arquivo-nome": encodeURIComponent(arquivo.name),
+        ...extras,
       },
       body: arquivo,
     });
@@ -402,9 +649,18 @@ export const recrutamentoClient = {
   listarVagas: () => pedir<ListaDeVagas>("/vagas"),
   vaga: (id: string) => pedir<DetalheDaVaga>(`/vagas/${q(id)}`),
   beneficiosDisponiveis: () =>
-    pedir<{ id: string; nome: string; categoria: string }[]>(
-      "/beneficios-disponiveis",
-    ),
+    pedir<
+      {
+        id: string;
+        nome: string;
+        categoria: string;
+        /** R-119 — "R$ 30,00 por dia útil · coparticipação" (ou nada). */
+        detalhe?: string | null;
+      }[]
+    >("/beneficios-disponiveis"),
+  /** R-117 — a cidade e a UF do cadastro da empresa ativa. */
+  localDaEmpresa: () =>
+    pedir<{ cidade: string | null; uf: string | null }>("/local-da-empresa"),
   previaDoEmail: (tipo: "reprovacao" | "encerramento", vagaId: string) =>
     pedir<{ assunto: string; texto: string }>(
       `/emails/previa?tipo=${tipo}&vagaId=${q(vagaId)}`,
@@ -432,7 +688,7 @@ export const recrutamentoClient = {
   publicar: (id: string) =>
     pedir<ResultadoDaPublicacao>(`/vagas/${q(id)}/publicar`, "POST"),
   previaDoEncerramento: (id: string) =>
-    pedir<{ avisados: number }>(`/vagas/${q(id)}/encerramento`),
+    pedir<PreviaDoEncerramento>(`/vagas/${q(id)}/encerramento`),
   encerrar: (id: string, avisar: boolean) =>
     pedir<{ avisados: number }>(`/vagas/${q(id)}/encerrar`, "POST", { avisar }),
   reabrir: (id: string) =>
@@ -533,6 +789,25 @@ export const recrutamentoClient = {
     pedir<{ id: string }>(`/talentos/${q(id)}/excluir`, "POST", {
       confirmacao,
     }),
+  // R-106 e R-107 — lote do banco, edição e anotação no perfil.
+  excluirTalentos: (talentoIds: string[], confirmacao: string) =>
+    pedir<{ excluidos: number }>("/talentos/exclusao", "POST", {
+      talentoIds,
+      confirmacao,
+    }),
+  corrigirTalento: (id: string, dados: PessoaDoRh) =>
+    pedir<{ id: string }>(`/talentos/${q(id)}/dados`, "POST", dados),
+  anotarTalento: (id: string, texto: string) =>
+    pedir<{ id: string }>(`/talentos/${q(id)}/anotacoes`, "POST", { texto }),
+  /** R-110 — os bytes do currículo, para o visualizador (blob local). */
+  arquivoDoCurriculo: async (curriculoId: string): Promise<Blob> => {
+    const res = await fetch(`${BASE}/curriculos/${q(curriculoId)}/arquivo`, {
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    if (!res.ok) throw new ErroDoRecrutamento(res.status, {});
+    return res.blob();
+  },
   adicionarAVaga: (talentoId: string, vagaId: string) =>
     pedir<{ adicionados: number; jaEstavam: number }>(
       `/talentos/${q(talentoId)}/vagas`,
@@ -550,6 +825,83 @@ export const recrutamentoClient = {
     pedir<{ situacao: SituacaoDoCurriculo }>(
       `/curriculos/${q(curriculoId)}/verificacao`,
       "POST",
+    ),
+  // -------------------------------------------------------------- T231
+  indicadores: (vagaId: string, periodo: PeriodoDosIndicadores) =>
+    pedir<IndicadoresDaVaga>(
+      `/vagas/${q(vagaId)}/indicadores?periodo=${periodo}`,
+    ),
+  exportarCandidatos: (vagaId: string) =>
+    pedir<{ vaga: { titulo: string }; candidatos: CandidatoParaExportar[] }>(
+      `/vagas/${q(vagaId)}/exportacao`,
+    ),
+  paginaDeCarreiras: () => pedir<PaginaDoEditor>("/carreiras"),
+  enderecoDisponivel: (slug: string) =>
+    pedir<{
+      slug: string;
+      disponivel: boolean;
+      motivo: MotivoDoEndereco | null;
+    }>(`/carreiras/endereco?slug=${q(slug)}`),
+  criarPaginaDeCarreiras: (slug: string) =>
+    pedir<{ codigo: string; slug: string; criada: boolean }>(
+      "/carreiras/criar",
+      "POST",
+      { slug },
+    ),
+  salvarPaginaDeCarreiras: (dados: EdicaoDaPagina) =>
+    pedir<{ alterou: boolean; codigo: string; slug: string }>(
+      "/carreiras/salvar",
+      "POST",
+      dados,
+    ),
+  trocarImagemDaPagina: (tipo: "logo" | "capa", arquivo: File) =>
+    enviarArquivo<{ tipo: string; ok: true }>(
+      `/carreiras/imagem?tipo=${tipo}`,
+      arquivo,
+    ),
+  removerImagemDaPagina: (tipo: "logo" | "capa") =>
+    pedir<{ tipo: string; ok: true }>(
+      `/carreiras/imagem/remover?tipo=${tipo}`,
+      "POST",
+    ),
+  conferirImportacao: (itens: PessoaDoRh[]) =>
+    pedir<{
+      itens: {
+        situacao: SituacaoDaConferencia;
+        talentoId: string | null;
+        erros: CampoRecusado[];
+      }[];
+    }>("/banco/importacao/conferir", "POST", { itens }),
+  importarCurriculo: (
+    dados: PessoaDoRh,
+    arquivo: File,
+    vagaId: string | null,
+  ) =>
+    enviarArquivo<ResultadoDaImportacao>(
+      `/banco/importacao${vagaId ? `?vagaId=${q(vagaId)}` : ""}`,
+      arquivo,
+      {
+        "x-evolli-importacao-dados": encodeURIComponent(JSON.stringify(dados)),
+      },
+    ),
+  cadastrarPessoa: (dados: PessoaDoRh) =>
+    pedir<{ id: string; jaNoBanco: boolean }>("/banco/pessoas", "POST", dados),
+  exportarBanco: () =>
+    pedir<{ talentos: TalentoParaExportar[] }>("/banco/exportacao"),
+  pesquisasDisponiveis: () =>
+    pedir<PesquisaParaCandidato[]>("/pesquisas-disponiveis"),
+  enviarPesquisa: (
+    vagaId: string,
+    candidaturaIds: string[],
+    pesquisaId: string,
+  ) =>
+    pedir<ResultadoDoEnvioDaPesquisa>(`/vagas/${q(vagaId)}/pesquisas`, "POST", {
+      candidaturaIds,
+      pesquisaId,
+    }),
+  pesquisasDaCandidatura: (candidaturaId: string) =>
+    pedir<PesquisaDaCandidatura[]>(
+      `/candidaturas/${q(candidaturaId)}/pesquisas`,
     ),
 };
 

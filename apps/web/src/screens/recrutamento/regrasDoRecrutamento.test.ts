@@ -8,11 +8,20 @@ import { describe, expect, it } from "vitest";
 import type { ItemDaListaDeVagas } from "../../api/recrutamentoClient";
 import {
   candidatos,
+  dataDaOrdem,
+  diasAteContratar,
+  editadoHa,
   errosDaEtapa,
   etapaComPendencia,
   FILTROS_VAZIOS,
   filtrarVagas,
   mensagemDoArquivo,
+  MODELOS_POR_ESTILO,
+  moverItem,
+  mudancasDaVaga,
+  ordenarCandidatos,
+  progressoDoRascunho,
+  quantosFiltros,
   resumoDosErros,
   textoDeDivulgacao,
   VAGA_VAZIA,
@@ -188,6 +197,153 @@ describe("T229 — lista de vagas: busca e ordem", () => {
     expect(ids("antigas")).toEqual(["a", "b"]);
     expect(ids("titulo")).toEqual(["b", "a"]);
     expect(ids("candidatos")).toEqual(["b", "a"]);
+    expect(ids("novos")).toEqual(["b", "a"]);
+  });
+
+  it("R-111: padrão por candidatos novos; rascunho pela edição e encerrada pelo encerramento", () => {
+    const l = [
+      vaga({
+        id: "x",
+        candidatos: { total: 9, novos: 1, etapas: {} as never },
+      }),
+      vaga({
+        id: "y",
+        candidatos: { total: 1, novos: 4, etapas: {} as never },
+      }),
+    ];
+    expect(filtrarVagas(l, FILTROS_VAZIOS, "novos").map((v) => v.id)).toEqual([
+      "y",
+      "x",
+    ]);
+    expect(
+      dataDaOrdem(
+        vaga({
+          situacao: "encerrada",
+          publicadaEm: "2026-01-01T00:00:00.000Z",
+          encerradaEm: "2026-03-01T00:00:00.000Z",
+        }),
+      ),
+    ).toBe(new Date("2026-03-01T00:00:00.000Z").getTime());
+    expect(
+      dataDaOrdem(
+        vaga({
+          situacao: "rascunho",
+          publicadaEm: null,
+          atualizadoEm: "2026-02-01T00:00:00.000Z",
+        }),
+      ),
+    ).toBe(new Date("2026-02-01T00:00:00.000Z").getTime());
+  });
+
+  it("R-112: filtros com vários valores (lista vazia = todos)", () => {
+    const l = [
+      vaga({ id: "p", modeloTrabalho: "presencial", area: "ti" }),
+      vaga({ id: "r", modeloTrabalho: "remoto", area: "rh" }),
+      vaga({ id: "h", modeloTrabalho: "hibrido", area: "ti" }),
+    ];
+    const f = { ...FILTROS_VAZIOS, modelo: ["presencial", "remoto"] };
+    expect(
+      filtrarVagas(l, f, "titulo")
+        .map((v) => v.id)
+        .sort(),
+    ).toEqual(["p", "r"]);
+    expect(
+      filtrarVagas(l, { ...f, area: ["ti"] }, "titulo").map((v) => v.id),
+    ).toEqual(["p"]);
+    expect(quantosFiltros({ ...f, area: ["ti"] })).toBe(3);
+  });
+
+  it("R-105: progresso do rascunho, edição e dias até contratar", () => {
+    expect(progressoDoRascunho(3)).toBe("Etapa 3 de 5 · Salário e benefícios");
+    expect(progressoDoRascunho(9)).toBe("Etapa 5 de 5 · Revisão");
+    const agora = new Date("2026-11-10T12:00:00.000Z");
+    expect(editadoHa("2026-11-07T12:00:00.000Z", "Ana", agora)).toBe(
+      "há 3 dias por Ana",
+    );
+    expect(editadoHa("2026-11-10T08:00:00.000Z", null, agora)).toBe("hoje");
+    expect(editadoHa("2026-11-09T11:00:00.000Z", "Ana", agora)).toBe(
+      "há 1 dia por Ana",
+    );
+    expect(
+      diasAteContratar({
+        publicadaEm: "2026-11-01T12:00:00.000Z",
+        primeiraContratacaoEm: "2026-11-15T12:00:00.000Z",
+      }),
+    ).toBe(14);
+    expect(
+      diasAteContratar({ publicadaEm: null, primeiraContratacaoEm: null }),
+    ).toBeNull();
+  });
+});
+
+describe("R-103 — ordem do funil", () => {
+  const c = (nome: string, criadoEm: string) => ({
+    nome,
+    sobrenome: null,
+    criadoEm,
+  });
+  const l = [
+    c("Bruno", "2026-11-02T00:00:00.000Z"),
+    c("álvaro", "2026-11-03T00:00:00.000Z"),
+    c("Carla", "2026-11-01T00:00:00.000Z"),
+  ];
+  it("recentes, antigos e nome (sem acento nem caixa)", () => {
+    expect(ordenarCandidatos(l, "recentes").map((x) => x.nome)).toEqual([
+      "álvaro",
+      "Bruno",
+      "Carla",
+    ]);
+    expect(ordenarCandidatos(l, "antigos").map((x) => x.nome)).toEqual([
+      "Carla",
+      "Bruno",
+      "álvaro",
+    ]);
+    expect(ordenarCandidatos(l, "nome").map((x) => x.nome)).toEqual([
+      "álvaro",
+      "Bruno",
+      "Carla",
+    ]);
+  });
+});
+
+describe("R-116 — o que mudou na vaga", () => {
+  it("lista por seção, com itens novos e removidos, e conta os campos", () => {
+    const depois = {
+      ...VALIDA,
+      titulo: "Outro título",
+      cidade: "Outra",
+      requisitosObrigatorios: ["Saber algo", "Novo requisito"],
+      responsabilidades: [],
+    };
+    const r = mudancasDaVaga(VALIDA, depois);
+    expect(r.total).toBe(4);
+    expect(r.itens).toEqual([
+      { secao: "Sobre a vaga", detalhe: "Mudou título e cidade" },
+      { secao: "Responsabilidades", detalhe: "Item removido: “Fazer algo”" },
+      {
+        secao: "Requisitos obrigatórios",
+        detalhe: "Novo item: “Novo requisito”",
+      },
+    ]);
+    expect(mudancasDaVaga(VALIDA, VALIDA)).toEqual({ total: 0, itens: [] });
+  });
+
+  it("R-118: mover item na lista", () => {
+    expect(moverItem(["a", "b", "c"], 0, 1)).toEqual(["b", "a", "c"]);
+    expect(moverItem(["a", "b", "c"], 2, 1)).toEqual(["a", "c", "b"]);
+    expect(moverItem(["a", "b"], 0, -1)).toEqual(["a", "b"]);
+    const r = mudancasDaVaga(VALIDA, {
+      ...VALIDA,
+      responsabilidades: ["Fazer algo"],
+      requisitosObrigatorios: ["Saber algo"],
+    });
+    expect(r.total).toBe(0);
+    expect(
+      mudancasDaVaga(
+        { ...VALIDA, responsabilidades: ["a", "b"] },
+        { ...VALIDA, responsabilidades: ["b", "a"] },
+      ).itens,
+    ).toEqual([{ secao: "Responsabilidades", detalhe: "Mudou a ordem" }]);
   });
 
   it("plural por quantidade", () => {
@@ -212,7 +368,7 @@ describe("T229 — texto de divulgação", () => {
     link: "https://exemplo.test/#/vaga/empresa/ab12cd/analista",
   };
 
-  it.each(["direto", "acolhedor", "objetivo"] as const)(
+  it.each(["curto", "topicos", "completo", "cordial"] as const)(
     "estilo %s leva título, empresa e link; sem salário quando oculto",
     (estilo) => {
       const t = textoDeDivulgacao(v, estilo, "redes");
@@ -226,11 +382,24 @@ describe("T229 — texto de divulgação", () => {
   it("WhatsApp usa negrito com asteriscos; salário aparece quando mostrado", () => {
     const t = textoDeDivulgacao(
       { ...v, mostrarSalario: true },
-      "direto",
+      "curto",
       "whatsapp",
     );
     expect(t).toMatch(/^\*Estamos contratando: Analista Sintético\*/);
     expect(t).toMatch(/A partir de R\$\s?3\.000,00/);
+  });
+
+  it("R-121: 'Gerar outro' alterna os modelos do estilo; o link fica no fim", () => {
+    for (const estilo of ["curto", "topicos", "completo", "cordial"] as const) {
+      const textos = Array.from({ length: MODELOS_POR_ESTILO }, (_, m) =>
+        textoDeDivulgacao(v, estilo, "redes", m),
+      );
+      expect(new Set(textos).size).toBe(MODELOS_POR_ESTILO);
+      for (const t of textos) expect(t.trimEnd().endsWith(v.link)).toBe(true);
+      expect(textoDeDivulgacao(v, estilo, "redes", MODELOS_POR_ESTILO)).toBe(
+        textos[0],
+      );
+    }
   });
 });
 

@@ -38,10 +38,36 @@ export interface EmpresaPublica {
   porte: string | null;
 }
 
+/** T231 — a marca escolhida no editor da página (D-32, D-33). */
+export interface MarcaDaPagina {
+  nome: string | null;
+  frase: string | null;
+  cor: string | null;
+  corTexto: string | null;
+  logo: boolean;
+  capa: boolean;
+  /** Muda a cada troca: entra no endereço da imagem. */
+  versao: string;
+}
+
 export interface PaginaPublica {
   codigo: string;
   slug: string;
   bancoAberto: boolean;
+  /** T231 — ausente numa API anterior à fatia 2. */
+  marca?: MarcaDaPagina | null;
+}
+
+/** T231 — o conteúdo da página de carreiras (texto simples). */
+export interface ConteudoDaPagina extends PaginaPublica {
+  apresentacao?: string | null;
+  informacoes?: string[];
+  site?: string | null;
+  linkedin?: string | null;
+  instagram?: string | null;
+  youtube?: string | null;
+  contato?: string | null;
+  textoConvite?: string | null;
 }
 
 export interface ResumoDaVagaPublica {
@@ -56,9 +82,11 @@ export interface ResumoDaVagaPublica {
   cidade: string | null;
   uf: string | null;
   publicadaEm: string | null;
+  /** T231 — R-101: a faixa do cartão; `null` = a combinar (oculta). */
+  salario?: { minimo: number | null; maximo: number | null } | null;
 }
 
-export interface VagaPublica extends ResumoDaVagaPublica {
+export interface VagaPublica extends Omit<ResumoDaVagaPublica, "salario"> {
   nivel: string | null;
   modeloTrabalho: string;
   regime: string;
@@ -73,7 +101,7 @@ export interface VagaPublica extends ResumoDaVagaPublica {
 
 export interface CarreirasPublicas {
   empresa: EmpresaPublica;
-  pagina: PaginaPublica;
+  pagina: ConteudoDaPagina;
   vagas: ResumoDaVagaPublica[];
 }
 
@@ -84,6 +112,8 @@ export type PaginaDaVagaPublica =
       empresa: EmpresaPublica;
       pagina: PaginaPublica | null;
       outras: ResumoDaVagaPublica[];
+      /** T231 — R-102: quantas vagas a empresa tem abertas. */
+      totalAbertas?: number;
     }
   | {
       encerrada: true;
@@ -177,7 +207,21 @@ export function criarClientePublicoDoRecrutamento(buscar: Buscar = fetch) {
       ).then((r) => ler<{ ok: true; curriculo: string }>(r));
     },
     cep: (cep: string) => get<EnderecoDoCep>(`/cep/${encodeURIComponent(cep)}`),
+    /** T231 — o atalho `#/carreiras/<endereço>` (D-30). */
+    porEndereco: (slug: string) =>
+      get<{ codigo: string; slug: string }>(
+        `/enderecos/${encodeURIComponent(slug)}`,
+      ),
   };
+}
+
+/** T231 — a imagem pública da página (logo ou capa), com a versão. */
+export function imagemDaPagina(
+  codigo: string,
+  tipo: "logo" | "capa",
+  versao: string,
+): string {
+  return `${BASE}/carreiras/${encodeURIComponent(codigo)}/imagem/${tipo}?v=${encodeURIComponent(versao)}`;
 }
 
 export type ClientePublicoDoRecrutamento = ReturnType<

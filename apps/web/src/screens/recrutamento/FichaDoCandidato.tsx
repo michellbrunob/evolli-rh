@@ -4,10 +4,15 @@
  * a escolha da contratação), currículo (ver, baixar, trocar, versões e
  * verificar de novo), dados com correção, histórico, anotações internas,
  * exclusão pela LGPD e "Contratar" para quem está em Aprovados.
+ *
+ * T231 — R-104: "Adicionar a outra vaga". R-123: busca de candidato nesta
+ * vaga, filtro da linha do tempo, o e-mail completo da reprovação e
+ * "Cadastrar CPF" quando falta o CPF para as pesquisas.
  */
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useState,
   type FormEvent,
@@ -18,6 +23,7 @@ import { Button, Dialog, IconButton, ListaDeEscolha } from "../../ui";
 import {
   IconeAdicionarPessoa,
   IconeBaixarArquivo,
+  IconeBuscar,
   IconeEmVerificacao,
   IconeEnviarArquivo,
   IconeRemover,
@@ -46,6 +52,7 @@ import {
   NOME_DA_ETAPA,
   nomeCompleto,
   ORIGEM_DO_TALENTO,
+  semAcento,
   tamanhoLegivel,
   telefoneLegivel,
   UFS,
@@ -59,6 +66,14 @@ import {
   JanelaDeReprovar,
   type AlvoDoFunil,
 } from "./JanelasDoFunil";
+import {
+  JanelaDeEnviarPesquisa,
+  PesquisasDaFicha,
+  resumoDoEnvio,
+} from "./PesquisaAoCandidato";
+import { JanelaDeOutraVaga, resumoDaOutraVaga } from "./JanelaDeOutraVaga";
+import { VisualizadorDeCurriculo } from "./VisualizadorDeCurriculo";
+import "./RecrutamentoVagas.css";
 
 const ACEITOS = ".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp";
 const DEZ_MB = 10 * 1024 * 1024;
@@ -84,6 +99,47 @@ const TIPO_DO_EMAIL = {
   encerramento: "Aviso de vaga encerrada",
 } as const;
 
+/** R-123 — o filtro da linha do tempo. */
+export type FiltroDaLinhaDoTempo =
+  "tudo" | "etapas" | "pesquisas" | "dados" | "emails";
+
+export const FILTROS_DA_LINHA_DO_TEMPO: readonly {
+  valor: FiltroDaLinhaDoTempo;
+  rotulo: string;
+}[] = [
+  { valor: "tudo", rotulo: "Tudo" },
+  { valor: "etapas", rotulo: "Etapas e decisões" },
+  { valor: "pesquisas", rotulo: "Pesquisas" },
+  { valor: "dados", rotulo: "Dados e currículo" },
+  { valor: "emails", rotulo: "E-mails" },
+];
+
+const GRUPO_DO_EVENTO: Readonly<
+  Record<
+    EventoDaCandidatura["tipo"],
+    Exclude<FiltroDaLinhaDoTempo, "tudo" | "emails">
+  >
+> = {
+  inscricao: "etapas",
+  mudanca_etapa: "etapas",
+  reprovacao: "etapas",
+  reprovacao_desfeita: "etapas",
+  contratacao: "etapas",
+  pesquisa_enviada: "pesquisas",
+  pesquisa_respondida: "pesquisas",
+  dados_corrigidos: "dados",
+  curriculo_trocado: "dados",
+};
+
+export function eventosDoFiltro(
+  eventos: readonly EventoDaCandidatura[],
+  filtro: FiltroDaLinhaDoTempo,
+): EventoDaCandidatura[] {
+  if (filtro === "tudo") return [...eventos];
+  if (filtro === "emails") return [];
+  return eventos.filter((e) => GRUPO_DO_EVENTO[e.tipo] === filtro);
+}
+
 export function textoDoEvento(e: EventoDaCandidatura, origem: string): string {
   switch (e.tipo) {
     case "inscricao":
@@ -100,6 +156,10 @@ export function textoDoEvento(e: EventoDaCandidatura, origem: string): string {
       return "Dados corrigidos pelo RH";
     case "curriculo_trocado":
       return "Currículo trocado";
+    case "pesquisa_enviada":
+      return "Pesquisa enviada por e-mail";
+    case "pesquisa_respondida":
+      return "Pesquisa respondida";
   }
 }
 
@@ -107,11 +167,14 @@ export function FichaDoCandidato({
   cliente,
   vagaId,
   candidaturaId,
+  onTitulo,
   onNavegar,
 }: {
   readonly cliente: ClienteDoRecrutamento;
   readonly vagaId: string;
   readonly candidaturaId: string;
+  /** R-124 — o título da vaga, para a trilha. */
+  readonly onTitulo?: (vagaId: string, titulo: string) => void;
   readonly onNavegar: (
     rota: RotaDeRecrutamento,
     opcoes?: { substituir?: boolean },
@@ -129,6 +192,19 @@ export function FichaDoCandidato({
   const [nota, setNota] = useState("");
   const [salvandoNota, setSalvandoNota] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [pesquisa, setPesquisa] = useState(false);
+  const [versaoDasPesquisas, setVersaoDasPesquisas] = useState(0);
+  const [outraVaga, setOutraVaga] = useState(false);
+  const [filtroDoTempo, setFiltroDoTempo] =
+    useState<FiltroDaLinhaDoTempo>("tudo");
+  const [emailCompleto, setEmailCompleto] = useState<{
+    assunto: string;
+    texto: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (f) onTitulo?.(f.candidatura.vaga.id, f.candidatura.vaga.titulo);
+  }, [f, onTitulo]);
 
   const carregar = useCallback(() => {
     cliente
@@ -252,7 +328,11 @@ export function FichaDoCandidato({
   const origem =
     c.origem === "banco_de_talentos"
       ? "Banco de talentos"
-      : "formulário de candidatura";
+      : c.origem === "importacao"
+        ? "currículo importado pelo RH"
+        : "formulário de candidatura";
+  const podeEnviarPesquisa =
+    c.vaga.situacao === "publicada" && c.etapa !== "reprovados" && !contratado;
 
   async function mover(etapa: Etapa) {
     if (etapa === c.etapa) return;
@@ -371,6 +451,23 @@ export function FichaDoCandidato({
 
   const ultimoEmailDeReprovacao = f.emails.find((e) => e.tipo === "reprovacao");
 
+  /** R-123 — o e-mail de retorno, com o primeiro nome da pessoa. */
+  async function verEmailCompleto() {
+    try {
+      const e = await cliente.previaDoEmail("reprovacao", vagaId);
+      const trocar = (t: string) => t.split("(primeiro nome)").join(c.nome);
+      setEmailCompleto({ assunto: trocar(e.assunto), texto: trocar(e.texto) });
+    } catch {
+      avisar("Não foi possível mostrar o e-mail. Tente de novo.", {
+        tom: "erro",
+      });
+    }
+  }
+  const eventos = eventosDoFiltro(f.historico, filtroDoTempo);
+  const mostrarEmails =
+    f.emails.length > 0 &&
+    (filtroDoTempo === "tudo" || filtroDoTempo === "emails");
+
   return (
     <div className="recrut">
       {voltar}
@@ -396,6 +493,17 @@ export function FichaDoCandidato({
           </p>
         </div>
         <div className="recrut__acoes">
+          <BuscaNaVaga
+            candidatos={vizinhos}
+            atual={c.id}
+            etapaAtual={c.etapa}
+            onAbrir={(id) =>
+              onNavegar(
+                { tela: "candidato", vagaId, candidaturaId: id },
+                { substituir: true },
+              )
+            }
+          />
           <Button
             variant="subtle"
             onClick={() => irPara(-1)}
@@ -434,6 +542,9 @@ export function FichaDoCandidato({
               Contratar
             </Button>
           ) : null}
+          <Button variant="secondary" onClick={() => setOutraVaga(true)}>
+            Adicionar a outra vaga
+          </Button>
         </div>
       </div>
       <p className="recrut__contador" style={{ margin: 0 }}>
@@ -468,6 +579,17 @@ export function FichaDoCandidato({
                   {ultimoEmailDeReprovacao
                     ? `${SITUACAO_DO_EMAIL[ultimoEmailDeReprovacao.situacao] ?? ultimoEmailDeReprovacao.situacao} · ${dataEHora(ultimoEmailDeReprovacao.em)}`
                     : "Não enviado"}
+                  {ultimoEmailDeReprovacao ? (
+                    <>
+                      {" "}
+                      <Button
+                        variant="subtle"
+                        onClick={() => void verEmailCompleto()}
+                      >
+                        Ver e-mail completo
+                      </Button>
+                    </>
+                  ) : null}
                 </dd>
               </dl>
               <div>
@@ -512,7 +634,13 @@ export function FichaDoCandidato({
                         em {dataCurta(cv.criadoEm)}
                       </div>
                       <div className="recrut__acoes">
-                        {cv.situacao === "aprovado" ? (
+                        {cv.situacao === "aprovado" && i === 0 ? (
+                          <VisualizadorDeCurriculo
+                            cliente={cliente}
+                            curriculo={cv}
+                            nome={nome}
+                          />
+                        ) : cv.situacao === "aprovado" ? (
                           <>
                             <a
                               className="recrut__chip"
@@ -617,10 +745,36 @@ export function FichaDoCandidato({
             ))}
           </section>
 
+          <PesquisasDaFicha
+            cliente={cliente}
+            candidaturaId={c.id}
+            versao={versaoDasPesquisas}
+            {...(podeEnviarPesquisa
+              ? { onEnviar: () => setPesquisa(true) }
+              : {})}
+            {...(podeEnviarPesquisa && !c.cpf
+              ? { semCpf: { nome, onCadastrar: () => setEditar(true) } }
+              : {})}
+          />
+
           <section className="recrut__secao" aria-labelledby="ficha-historico">
-            <h2 id="ficha-historico">Histórico na vaga</h2>
+            <div className="recrut__cabecalho">
+              <h2 id="ficha-historico">Histórico na vaga</h2>
+              <ListaDeEscolha
+                className="recrut__filtro"
+                aria-label="Filtrar a linha do tempo"
+                opcoes={FILTROS_DA_LINHA_DO_TEMPO}
+                valor={filtroDoTempo}
+                onMudar={(v) => setFiltroDoTempo(v as FiltroDaLinhaDoTempo)}
+              />
+            </div>
+            {eventos.length === 0 && !mostrarEmails ? (
+              <p className="recrut__mudo" style={{ margin: 0 }}>
+                Nada deste tipo na linha do tempo.
+              </p>
+            ) : null}
             <ul className="recrut__linha-do-tempo">
-              {f.historico.map((e) => (
+              {eventos.map((e) => (
                 <li key={e.id}>
                   <div>{textoDoEvento(e, origem)}</div>
                   <div className="recrut__mudo">
@@ -630,7 +784,7 @@ export function FichaDoCandidato({
                 </li>
               ))}
             </ul>
-            {f.emails.length > 0 ? (
+            {mostrarEmails ? (
               <>
                 <h3 style={{ margin: 0, fontSize: "var(--text-ui)" }}>
                   E-mails ao candidato
@@ -746,6 +900,62 @@ export function FichaDoCandidato({
           carregarVizinhos();
         }}
       />
+      <JanelaDeEnviarPesquisa
+        cliente={cliente}
+        vagaId={vagaId}
+        alvos={pesquisa ? [{ id: c.id, nome }] : null}
+        onFechar={() => setPesquisa(false)}
+        onFeito={(r) => {
+          setPesquisa(false);
+          avisar(resumoDoEnvio(r));
+          setVersaoDasPesquisas((n) => n + 1);
+          carregar();
+        }}
+      />
+      <JanelaDeOutraVaga
+        cliente={cliente}
+        vagaAtualId={vagaId}
+        talentoIds={outraVaga ? [f.talento.id] : null}
+        onFechar={() => setOutraVaga(false)}
+        onFeito={(r) => {
+          setOutraVaga(false);
+          const { titulo, texto } = resumoDaOutraVaga(r);
+          avisar(titulo, {
+            ...(texto ? { texto } : {}),
+            acao: {
+              rotulo: "Ver a vaga",
+              onClick: () =>
+                onNavegar({
+                  tela: "vaga",
+                  vagaId: r.vagaId,
+                  aba: "candidatos",
+                  vista: "quadro",
+                }),
+            },
+          });
+          carregar();
+        }}
+      />
+      <Dialog
+        aberto={emailCompleto !== null}
+        titulo="E-mail de retorno"
+        descricao="O que a pessoa recebeu ao ser reprovada. O motivo e o comentário nunca vão no e-mail."
+        onFechar={() => setEmailCompleto(null)}
+        rodape={
+          <FormActions>
+            <Button variant="secondary" onClick={() => setEmailCompleto(null)}>
+              Fechar
+            </Button>
+          </FormActions>
+        }
+      >
+        {emailCompleto ? (
+          <div className="recrut__nota">
+            <strong>{emailCompleto.assunto}</strong>
+            <p className="recrut-vagas__email">{emailCompleto.texto}</p>
+          </div>
+        ) : null}
+      </Dialog>
       <JanelaDeCorrigirDados
         cliente={cliente}
         ficha={editar ? f : null}
@@ -772,6 +982,134 @@ export function FichaDoCandidato({
           );
         }}
       />
+    </div>
+  );
+}
+
+/**
+ * R-123 — "Nome do candidato": nome ou e-mail, sem acento. Quem
+ * está na mesma etapa vem primeiro; depois, "Outras etapas". Setas escolhem,
+ * Enter abre, Esc fecha a lista.
+ */
+export function BuscaNaVaga({
+  candidatos: lista,
+  atual,
+  etapaAtual,
+  onAbrir,
+}: {
+  readonly candidatos: readonly CandidaturaDoFunil[];
+  readonly atual: string;
+  readonly etapaAtual: Etapa;
+  readonly onAbrir: (candidaturaId: string) => void;
+}) {
+  const id = useId();
+  const [termo, setTermo] = useState("");
+  const [aberta, setAberta] = useState(false);
+  const [ativo, setAtivo] = useState(0);
+  const t = semAcento(termo.trim());
+  const achados = useMemo(() => {
+    if (!t) return { mesma: [], outras: [] };
+    const bate = lista.filter(
+      (c) =>
+        c.id !== atual &&
+        semAcento(`${nomeCompleto(c)} ${c.email}`).includes(t),
+    );
+    return {
+      mesma: bate.filter((c) => c.etapa === etapaAtual),
+      outras: bate.filter((c) => c.etapa !== etapaAtual),
+    };
+  }, [lista, atual, etapaAtual, t]);
+  const todos = [...achados.mesma, ...achados.outras];
+  const mostrar = aberta && t !== "";
+  const opcao = (c: CandidaturaDoFunil) => {
+    const i = todos.indexOf(c);
+    return (
+      <li key={c.id} role="presentation">
+        <button
+          type="button"
+          id={`${id}-${c.id}`}
+          role="option"
+          aria-selected={i === ativo}
+          tabIndex={-1}
+          className="recrut-vagas__resultado"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onAbrir(c.id)}
+        >
+          <span>{nomeCompleto(c)}</span>
+          <span className="recrut__mudo">{NOME_DA_ETAPA[c.etapa]}</span>
+        </button>
+      </li>
+    );
+  };
+  return (
+    <div className="recrut-vagas__busca-na-vaga">
+      <label className="recrut__busca">
+        <span className="recrut__so-leitor">Nome do candidato</span>
+        <IconeBuscar tamanho={16} />
+        <input
+          type="search"
+          role="combobox"
+          aria-expanded={mostrar}
+          aria-controls={`${id}-lista`}
+          aria-autocomplete="list"
+          {...(mostrar && todos[ativo]
+            ? { "aria-activedescendant": `${id}-${todos[ativo]!.id}` }
+            : {})}
+          placeholder="Nome do candidato"
+          value={termo}
+          onChange={(e) => {
+            setTermo(e.target.value);
+            setAtivo(0);
+            setAberta(true);
+          }}
+          onFocus={() => setAberta(true)}
+          onBlur={() => setAberta(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setAberta(false);
+              return;
+            }
+            if (!mostrar || todos.length === 0) return;
+            if (e.key === "ArrowDown") {
+              e.preventDefault();
+              setAtivo((a) => Math.min(todos.length - 1, a + 1));
+            } else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              setAtivo((a) => Math.max(0, a - 1));
+            } else if (e.key === "Enter") {
+              e.preventDefault();
+              const alvo = todos[ativo];
+              if (alvo) onAbrir(alvo.id);
+            }
+          }}
+        />
+      </label>
+      {mostrar ? (
+        <ul
+          id={`${id}-lista`}
+          role="listbox"
+          aria-label="Candidatos desta vaga"
+          className="recrut-vagas__resultados"
+        >
+          {todos.length === 0 ? (
+            <li role="presentation" className="recrut-vagas__resultados-grupo">
+              Nenhum candidato encontrado.
+            </li>
+          ) : null}
+          {achados.mesma.length > 0 ? (
+            <li role="presentation" className="recrut-vagas__resultados-grupo">
+              Em {NOME_DA_ETAPA[etapaAtual]}
+            </li>
+          ) : null}
+          {achados.mesma.map(opcao)}
+          {achados.outras.length > 0 ? (
+            <li role="presentation" className="recrut-vagas__resultados-grupo">
+              Outras etapas
+            </li>
+          ) : null}
+          {achados.outras.map(opcao)}
+        </ul>
+      ) : null}
     </div>
   );
 }
@@ -840,8 +1178,8 @@ function JanelaDeCorrigirDados({
       nome: c.nome,
       sobrenome: c.sobrenome ?? "",
       email: c.email,
-      telefone: telefoneLegivel(c.telefone),
-      cpf: cpfLegivel(c.cpf),
+      telefone: c.telefone ? telefoneLegivel(c.telefone) : "",
+      cpf: c.cpf ? cpfLegivel(c.cpf) : "",
       cep: c.cep ?? "",
       cidade: c.cidade ?? "",
       uf: c.uf ?? "",

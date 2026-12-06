@@ -113,6 +113,14 @@ export class RecrutamentoController {
     return this.vagas.beneficiosDisponiveis(ctx(a, r));
   }
 
+  /** R-117 — a cidade da empresa: o ponto de partida da Nova vaga. */
+  @Get("local-da-empresa")
+  @RequirePermission("recrutamento", "read")
+  @Header("Cache-Control", "no-store")
+  localDaEmpresa(@CurrentUser() a: AccessUser, @Req() r: Request) {
+    return this.vagas.localDaEmpresa(ctx(a, r));
+  }
+
   @Get("emails/previa")
   @RequirePermission("recrutamento", "read")
   @Header("Cache-Control", "no-store")
@@ -477,6 +485,46 @@ export class RecrutamentoController {
     @Req() r: Request,
   ) {
     return this.talentos.excluir(talentoId, corpo, ctx(a, r));
+  }
+
+  /** R-106: "Excluir do banco" para as pessoas selecionadas. */
+  @Post("talentos/exclusao")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(CsrfGuard)
+  @RequirePermission("recrutamento", "alter")
+  excluirTalentos(
+    @Body() corpo: Record<string, unknown>,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.talentos.excluirVarios(corpo, ctx(a, r));
+  }
+
+  /** R-107: o RH corrige os dados da pessoa no perfil. */
+  @Post("talentos/:talentoId/dados")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(CsrfGuard)
+  @RequirePermission("recrutamento", "alter")
+  corrigirTalento(
+    @Param("talentoId", ParseUUIDPipe) talentoId: string,
+    @Body() corpo: Record<string, unknown>,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.talentos.corrigirDados(talentoId, corpo, ctx(a, r));
+  }
+
+  /** R-107: anotação no perfil, sem vaga. */
+  @Post("talentos/:talentoId/anotacoes")
+  @UseGuards(CsrfGuard)
+  @RequirePermission("recrutamento", "alter")
+  anotarTalento(
+    @Param("talentoId", ParseUUIDPipe) talentoId: string,
+    @Body() corpo: Record<string, unknown>,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.talentos.anotar(talentoId, corpo, ctx(a, r));
   }
 
   @Post("talentos/:talentoId/vagas")

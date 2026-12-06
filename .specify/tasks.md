@@ -3760,8 +3760,7 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         currículos, QR code e cartaz, exportação, envio de pesquisa, admissão digital e IA.
 
 127.  **T230 - Organograma de colaboradores**
-      - **Estado:** em andamento na branch `claude/t230-organograma`, a partir do squash da T229 em
-        `main` (`6c1696c`). Sem PR.
+      - **Estado:** **integrada** em `main` pela PR #221 (squash `c881e72`, 05/12/2026).
       - **Objetivo:** a aba Organograma de Colaboradores passa a ser uma aba de verdade, com a árvore
         de pessoas montada pelo gestor direto (topo, gestor e membro), cartões com foto, cargo e
         departamento, tela cheia, zoom e minimapa; modo de edição para quem edita (arrastar cartões
@@ -3771,6 +3770,18 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         [documento de decisão](../docs/decisions/t230-organograma.md).
       - **Fora de escopo:** reorganização por IA, expandir/recolher, árvore deitada, busca e filtros
         no organograma.
+
+128.  **T231 - Recrutamento (fatia 2)**
+      - **Estado:** em andamento, a partir do squash da T230 em `main` (`c881e72`, PR #221). Sem PR.
+      - **Objetivo:** completar o Recrutamento com os indicadores da vaga e as exportações
+        (candidatos, indicadores e relatório em PDF), o editor da página de carreiras com endereço
+        próprio, logo, capa, cor, textos, redes, vagas visíveis e ordem, a importação de currículos
+        (para o banco ou para a vaga) e o cadastro manual pelo RH, a exportação do banco de
+        talentos, o QR code e o cartaz da vaga e o envio de pesquisa ao candidato, ligado ao módulo
+        Pesquisas, conforme o
+        [documento de decisão](../docs/decisions/t231-recrutamento-fatia-2.md); e fechar as
+        divergências contra a referência (lista R-xx do mesmo documento).
+      - **Fora de escopo:** IA, admissão digital, distância até a vaga e importação por planilha.
 
 ## Regra obrigatória para as próximas tarefas
 

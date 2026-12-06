@@ -16,16 +16,53 @@ import {
 } from "./auditoria-recrutamento";
 import { CandidaturasService } from "./candidaturas.service";
 import { CurriculosService } from "./curriculos.service";
-import { RecusaDoRecrutamentoException } from "./recusa-do-recrutamento";
+import { conferirPessoaDoRh } from "./importacao-recrutamento";
+import {
+  RecusaDoRecrutamentoException,
+  recusarSeHouverErros,
+} from "./recusa-do-recrutamento";
 import {
   EXPERIENCIAS,
+  LIMITES,
   NOVO_MS,
   nomeDoAutor,
   RETENCAO_EXCLUIDO_MS,
   semAcento,
   textoLimpo,
+  textoLongo,
   UFS,
+  type ErroDoCampo,
 } from "./regras-recrutamento";
+
+/** R-106: até 100 pessoas por vez na exclusão em lote. */
+export const LOTE_DA_EXCLUSAO = 100;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Ids válidos e sem repetição do lote. */
+export function idsDoLote(bruto: unknown): string[] {
+  if (!Array.isArray(bruto)) return [];
+  return [
+    ...new Set(
+      bruto.filter((i): i is string => typeof i === "string" && UUID.test(i)),
+    ),
+  ];
+}
+
+/**
+ * R-107 (D-38): a correção nunca apaga o CPF ou o telefone que a pessoa já
+ * tinha; o resto segue as regras do cadastro manual (D-39).
+ */
+export function errosDaCorrecao(
+  atual: { cpf: string | null; telefone: string | null },
+  novo: { cpf: string | null; telefone: string | null },
+): ErroDoCampo[] {
+  const erros: ErroDoCampo[] = [];
+  if (atual.cpf && !novo.cpf)
+    erros.push({ campo: "cpf", motivo: "obrigatorio" });
+  if (atual.telefone && !novo.telefone)
+    erros.push({ campo: "telefone", motivo: "obrigatorio" });
+  return erros;
+}
 
 const corpoDe = (c: unknown): Record<string, unknown> =>
   (typeof c === "object" && c !== null ? c : {}) as Record<string, unknown>;
@@ -38,7 +75,10 @@ export const SEGMENTOS = [
   "em_processo",
   "ja_participaram",
   "cadastro_aberto",
+  // T231 — importados ou cadastrados pelo RH (R-26).
+  "pelo_rh",
 ] as const;
+const PELO_RH: readonly string[] = ["importado", "cadastrado_rh"];
 const POR_PAGINA = 20;
 const ORIGENS = [
   "candidatura",
@@ -64,7 +104,7 @@ export function casaComBusca(
     nome: string;
     sobrenome: string | null;
     email: string;
-    cpf: string;
+    cpf: string | null;
     cargoDesejado: string | null;
   },
   busca: string,
@@ -73,7 +113,7 @@ export function casaComBusca(
   if (termo === "") return true;
   const digitos = termo.replace(/\D/g, "");
   if (digitos.length >= 3 && /^[\d.\-\s]+$/.test(termo))
-    return t.cpf.includes(digitos);
+    return t.cpf?.includes(digitos) ?? false;
   const texto = semAcento(
     [t.nome, t.sobrenome ?? "", t.email, t.cargoDesejado ?? ""].join(" "),
   );
@@ -202,8 +242,13 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
       emProcesso: linhas.filter((t) => t.situacao === "em_processo").length,
       novos: linhas.filter((t) => agora - t.criadoEm.getTime() < NOVO_MS)
         .length,
+      // R-114 — quem entrou nos últimos 30 dias (subtexto do total).
+      ultimos30: linhas.filter(
+        (t) => agora - t.criadoEm.getTime() < 30 * 24 * 60 * 60 * 1000,
+      ).length,
       cadastroAberto: linhas.filter((t) => t.origem === "cadastro_aberto")
         .length,
+      peloRh: linhas.filter((t) => PELO_RH.includes(t.origem)).length,
     };
     const segmento = (SEGMENTOS as readonly string[]).includes(
       filtros.segmento ?? "",
@@ -218,6 +263,7 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
         return false;
       if (segmento === "cadastro_aberto" && t.origem !== "cadastro_aberto")
         return false;
+      if (segmento === "pelo_rh" && !PELO_RH.includes(t.origem)) return false;
       if (filtros.situacao && t.situacao !== filtros.situacao) return false;
       if (
         filtros.origem &&
@@ -368,6 +414,145 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
     return { id: t.id };
   }
 
+  /**
+   * R-106: "Excluir do banco" para as pessoas selecionadas, com a mesma regra
+   * da exclusão de uma (D-15). A janela pede a confirmação explícita; a
+   * trilha leva um registro por pessoa, só com o id.
+   */
+  async excluirVarios(corpo: unknown, ctx: ContextoDoRh) {
+    const empresaId = empresaDoRh(ctx);
+    const c = corpoDe(corpo);
+    const ids = idsDoLote(c.talentoIds);
+    if (ids.length === 0 || ids.length > LOTE_DA_EXCLUSAO) {
+      throw new RecusaDoRecrutamentoException("dados_invalidos", [
+        {
+          campo: "talentoIds",
+          motivo: ids.length === 0 ? "obrigatorio" : "muitos",
+        },
+      ]);
+    }
+    // Confirma digitando quantas pessoas saem: evita apagar o lote errado.
+    if (String(c.confirmacao ?? "").trim() !== String(ids.length)) {
+      throw new RecusaDoRecrutamentoException("confirmacao_necessaria");
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const r = await tx.talento.updateMany({
+        where: { id: { in: ids }, empresaId, excluidoEm: null },
+        data: { excluidoEm: new Date(), excluidoPorId: ctx.actor.id },
+      });
+      // Alguém de fora da empresa, inexistente ou já excluído: nada muda.
+      if (r.count !== ids.length) throw new NotFoundException();
+      for (const id of ids) {
+        await this.auditoria.registrar(
+          tx,
+          ctx,
+          "recrutamento_talento_excluido",
+          "recrutamento_talento",
+          id,
+          empresaId,
+        );
+      }
+      return { excluidos: ids.length };
+    });
+  }
+
+  /**
+   * R-107: "Editar dados" no perfil — os campos e as regras do cadastro
+   * manual (D-39). O CPF e o e-mail não podem ser de outra pessoa do banco
+   * (uma linha por pessoa, D-14). As candidaturas guardam os dados de quando
+   * a pessoa se inscreveu; a correção de uma candidatura é feita na ficha.
+   */
+  async corrigirDados(talentoId: string, corpo: unknown, ctx: ContextoDoRh) {
+    const empresaId = empresaDoRh(ctx);
+    const atual = await this.daEmpresa(talentoId, empresaId);
+    const { dados, erros } = conferirPessoaDoRh(corpo);
+    erros.push(...errosDaCorrecao(atual, dados));
+    recusarSeHouverErros(erros);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"recrutamento_talento:" + empresaId}))`;
+      const t = await tx.talento.findFirst({
+        where: { id: talentoId, empresaId, excluidoEm: null },
+        select: { id: true, cidade: true, uf: true },
+      });
+      if (!t) throw new NotFoundException();
+      const outro = await tx.talento.findFirst({
+        where: {
+          empresaId,
+          excluidoEm: null,
+          id: { not: t.id },
+          OR: [
+            { email: { equals: dados.email, mode: "insensitive" } },
+            ...(dados.cpf ? [{ cpf: dados.cpf }] : []),
+          ],
+        },
+        select: { cpf: true },
+      });
+      if (outro) {
+        throw new RecusaDoRecrutamentoException("dados_invalidos", [
+          {
+            campo: dados.cpf && outro.cpf === dados.cpf ? "cpf" : "email",
+            motivo: "em_uso",
+          },
+        ]);
+      }
+      // Trocou a cidade: o CEP e o bairro antigos deixam de valer.
+      const mudouLocal = t.cidade !== dados.cidade || t.uf !== dados.uf;
+      await tx.talento.update({
+        where: { id: t.id },
+        data: {
+          ...dados,
+          ...(mudouLocal ? { cep: null, bairro: null } : {}),
+        },
+      });
+      await this.auditoria.registrar(
+        tx,
+        ctx,
+        "recrutamento_talento_dados_corrigidos",
+        "recrutamento_talento",
+        t.id,
+        empresaId,
+      );
+      return { id: t.id };
+    });
+  }
+
+  /** R-107: anotação escrita no perfil (sem vaga). O candidato nunca vê. */
+  async anotar(talentoId: string, corpo: unknown, ctx: ContextoDoRh) {
+    const empresaId = empresaDoRh(ctx);
+    const texto = textoLongo(corpoDe(corpo).texto);
+    if (texto === "" || [...texto].length > LIMITES.anotacao) {
+      throw new RecusaDoRecrutamentoException("dados_invalidos", [
+        { campo: "texto", motivo: texto === "" ? "obrigatorio" : "longo" },
+      ]);
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const t = await tx.talento.findFirst({
+        where: { id: talentoId, empresaId, excluidoEm: null },
+        select: { id: true },
+      });
+      if (!t) throw new NotFoundException();
+      const a = await tx.talentoAnotacao.create({
+        data: {
+          empresaId,
+          talentoId: t.id,
+          vagaId: null,
+          texto,
+          autorId: ctx.actor.id,
+          autorNome: nomeDoAutor(ctx.actor),
+        },
+      });
+      await this.auditoria.registrar(
+        tx,
+        ctx,
+        "recrutamento_anotacao_criada",
+        "recrutamento_anotacao",
+        a.id,
+        empresaId,
+      );
+      return { id: a.id, criadoEm: a.criadoEm };
+    });
+  }
+
   /** O RH envia outro currículo (o anterior fica como versão). */
   async trocarCurriculo(
     talentoId: string,
@@ -434,13 +619,19 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
         id: true,
         empresaId: true,
         curriculos: { select: { chave: true } },
-        candidaturas: { select: { id: true } },
+        candidaturas: {
+          select: { id: true, pesquisas: { select: { id: true } } },
+        },
       },
       take: 500,
     });
     const requestId = randomUUID();
     for (const t of vencidos) {
-      const candidaturaIds = t.candidaturas.map((c) => c.id);
+      // T231 — os convites de pesquisa usam o id do envio como origem.
+      const candidaturaIds = t.candidaturas.flatMap((c) => [
+        c.id,
+        ...c.pesquisas.map((p) => p.id),
+      ]);
       await this.prisma.$transaction(async (tx: Prisma.TransactionClient) => {
         if (candidaturaIds.length > 0) {
           await tx.emailEnvio.deleteMany({

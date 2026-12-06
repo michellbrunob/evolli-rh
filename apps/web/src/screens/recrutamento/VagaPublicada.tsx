@@ -2,11 +2,14 @@
  * T229 — R-10: a vaga acabou de ser publicada. O link próprio (copiar),
  * compartilhar direto pelos links padrão das redes e do e-mail e textos
  * prontos montados só com os dados da vaga (sem IA).
+ *
+ * T231 — D-40: o QR Code da vaga, com a imagem (PNG) e o cartaz (PDF).
  */
 import { useEffect, useMemo, useState } from "react";
 import { EmptyState } from "../../components";
 import { Button } from "../../ui";
-import { IconeCopiar, IconeSucesso } from "../../ui/icones";
+import { IconeCopiar, IconeQrCode, IconeSucesso } from "../../ui/icones";
+import { DesenhoDoQr, JanelaDoQrCode } from "./QrCodeDaVaga";
 import {
   ErroDoRecrutamento,
   type ClienteDoRecrutamento,
@@ -14,6 +17,7 @@ import {
 } from "../../api/recrutamentoClient";
 import { useAvisar } from "../pesquisas/avisos";
 import {
+  detalhesDoCartaz,
   ESTILOS,
   textoDeDivulgacao,
   type EstiloDoTexto,
@@ -39,7 +43,10 @@ export function VagaPublicada({
   const avisar = useAvisar();
   const [d, setD] = useState<DetalheDaVaga | null>(null);
   const [falha, setFalha] = useState<"nao_encontrada" | "erro" | null>(null);
-  const [estilo, setEstilo] = useState<EstiloDoTexto>("direto");
+  const [estilo, setEstilo] = useState<EstiloDoTexto>("curto");
+  // R-121 — "Gerar outro" passa ao modelo seguinte do estilo.
+  const [modelo, setModelo] = useState(0);
+  const [qr, setQr] = useState(false);
   useEffect(() => {
     cliente
       .vaga(vagaId)
@@ -79,8 +86,9 @@ export function VagaPublicada({
       },
       estilo,
       "whatsapp",
+      modelo,
     );
-  }, [d, link, estilo, empresaNome]);
+  }, [d, link, estilo, modelo, empresaNome]);
 
   async function copiar(valor: string, ok: string) {
     try {
@@ -231,6 +239,38 @@ export function VagaPublicada({
         </div>
       </section>
 
+      <section className="recrut__secao" aria-labelledby="publicada-qr">
+        <h2 id="publicada-qr">QR Code</h2>
+        <p className="recrut__mudo">
+          Para murais, eventos e materiais impressos: a câmera do celular abre a
+          vaga.
+        </p>
+        <div className="recrut__qr">
+          <DesenhoDoQr
+            texto={link}
+            rotulo={`QR Code da vaga ${d.vaga.titulo}`}
+          />
+          <Button variant="secondary" onClick={() => setQr(true)}>
+            <IconeQrCode tamanho={16} />
+            Baixar imagem ou cartaz
+          </Button>
+        </div>
+        <JanelaDoQrCode
+          vaga={
+            qr
+              ? {
+                  titulo: d.vaga.titulo,
+                  detalhes: detalhesDoCartaz(d.vaga),
+                  link,
+                  empresa: empresaNome,
+                  cor: null,
+                }
+              : null
+          }
+          onFechar={() => setQr(false)}
+        />
+      </section>
+
       <section className="recrut__secao" aria-labelledby="publicada-texto">
         <h2 id="publicada-texto">Texto para WhatsApp e redes</h2>
         <p className="recrut__mudo" style={{ margin: 0 }}>
@@ -247,7 +287,10 @@ export function VagaPublicada({
               type="button"
               className="recrut__chip"
               aria-pressed={estilo === e}
-              onClick={() => setEstilo(e)}
+              onClick={() => {
+                setEstilo(e);
+                setModelo(0);
+              }}
             >
               {ESTILOS[e]}
             </button>
@@ -278,6 +321,9 @@ export function VagaPublicada({
           >
             Abrir no WhatsApp
           </a>
+          <Button variant="subtle" onClick={() => setModelo((m) => m + 1)}>
+            Gerar outro
+          </Button>
         </div>
       </section>
 
