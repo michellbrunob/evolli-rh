@@ -135,6 +135,8 @@ export class PublicoService {
       cidade: p.cidade,
       uf: p.uf,
       publicadaEm: p.publicadaEm,
+      // T231 — R-101: o cartão mostra a faixa (ou "a combinar", se oculta).
+      salario: p.salario,
     };
   }
 
@@ -211,12 +213,21 @@ export class PublicoService {
       take: 4,
       select: CAMPOS_PUBLICOS,
     });
+    // T231 — R-102: o topo da página mostra quantas vagas a empresa tem.
+    const totalAbertas = await this.prisma.vaga.count({
+      where: {
+        empresaId: v.empresaId,
+        situacao: "publicada",
+        ocultaNaCarreira: false,
+      },
+    });
     return {
       encerrada: false,
       vaga: projetarVagaPublica(v),
       empresa,
       pagina,
       outras: outras.map((o) => this.resumoDaVaga(o)),
+      totalAbertas,
     };
   }
 

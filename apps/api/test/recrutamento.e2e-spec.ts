@@ -587,7 +587,23 @@ describe("T229 — Recrutamento (e2e)", () => {
       const v = await criarVagaPublicada(rhA, { mostrarSalario: false });
       const r = await agent().get(`${P}/vagas/${v.codigo}`).expect(200);
       expect(r.body.vaga.salario).toBeNull();
-      expect(JSON.stringify(r.body)).not.toContain("4000");
+      expect(JSON.stringify(r.body.vaga)).not.toContain("4000");
+      // T231 — R-101/R-102: o cartão da página de carreiras também esconde a
+      // faixa (as outras vagas mostram a delas); o topo leva o total aberto.
+      const c = await agent()
+        .get(`${P}/carreiras/${v.carreiras.codigo}`)
+        .expect(200);
+      const resumo = c.body.vagas.find(
+        (x: { codigo: string }) => x.codigo === v.codigo,
+      );
+      expect(resumo.salario).toBeNull();
+      expect(
+        c.body.vagas.find(
+          (x: { codigo: string; salario: unknown }) =>
+            x.codigo !== v.codigo && x.salario !== null,
+        )?.salario,
+      ).toEqual({ minimo: 4000, maximo: 5000 });
+      expect(r.body.totalAbertas).toBe(c.body.vagas.length);
       await agent().get(`${P}/vagas/XYZ`).expect(404);
       await agent().get(`${P}/vagas/zzzzzz`).expect(404);
     });

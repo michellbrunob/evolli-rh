@@ -82,9 +82,11 @@ export interface ResumoDaVagaPublica {
   cidade: string | null;
   uf: string | null;
   publicadaEm: string | null;
+  /** T231 — R-101: a faixa do cartão; `null` = a combinar (oculta). */
+  salario?: { minimo: number | null; maximo: number | null } | null;
 }
 
-export interface VagaPublica extends ResumoDaVagaPublica {
+export interface VagaPublica extends Omit<ResumoDaVagaPublica, "salario"> {
   nivel: string | null;
   modeloTrabalho: string;
   regime: string;
@@ -110,6 +112,8 @@ export type PaginaDaVagaPublica =
       empresa: EmpresaPublica;
       pagina: PaginaPublica | null;
       outras: ResumoDaVagaPublica[];
+      /** T231 — R-102: quantas vagas a empresa tem abertas. */
+      totalAbertas?: number;
     }
   | {
       encerrada: true;

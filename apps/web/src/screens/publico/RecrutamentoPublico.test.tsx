@@ -15,7 +15,11 @@ import {
 } from "../../api/recrutamentoPublicoClient";
 import {
   CadastroNoBancoDeTalentos,
+  CarreirasDaEmpresa,
   errosDoFormulario,
+  filtrarVagasPublicas,
+  publicadaHa,
+  salarioCurto,
   VagaPublicaDaEmpresa,
 } from "./RecrutamentoPublico";
 
@@ -65,7 +69,7 @@ async function preencher(
 ) {
   render(<CadastroNoBancoDeTalentos codigo="1234" api={api} />);
   await screen.findByRole("heading", {
-    name: "Banco de talentos da Empresa Teste",
+    name: "Faça parte do time da Empresa Teste",
   });
   fireEvent.change(document.getElementById("pub-arquivo")!, {
     target: { files: [pdf()] },
@@ -286,10 +290,11 @@ describe("T229 — página pública da vaga", () => {
     expect(
       await screen.findByText("Descrição pública sintética."),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Candidatar-se" })).toHaveAttribute(
-      "href",
-      "#/vaga/empresa-teste/ab12cd/analista-sintetico?candidatura=1",
-    );
+    for (const link of screen.getAllByRole("link", { name: "Candidatar-se" }))
+      expect(link).toHaveAttribute(
+        "href",
+        "#/vaga/empresa-teste/ab12cd/analista-sintetico?candidatura=1",
+      );
     expect(document.body.textContent).not.toContain("PERFIL INTERNO SINTÉTICO");
     unmount();
     render(
@@ -384,5 +389,156 @@ describe("T229 — conferência local do formulário público", () => {
       "email",
       "telefone",
     ]);
+  });
+});
+
+// T231 — R-101/R-102/R-125: o desenho da referência nas páginas públicas.
+const RESUMO = (extra: Record<string, unknown> = {}) => ({
+  codigo: "ab12cd",
+  slug: "analista-sintetico",
+  titulo: "Analista Sintético",
+  area: "ti",
+  areaNome: "TI",
+  nivelNome: "Analista Pleno",
+  modeloNome: "Remoto",
+  regimeNome: "CLT",
+  cidade: "Cidade Teste",
+  uf: "MG",
+  publicadaEm: "2026-11-01T12:00:00.000Z",
+  salario: { minimo: 4000, maximo: 6000 },
+  ...extra,
+});
+
+describe("T231 — páginas públicas no desenho da referência", () => {
+  it("publicada há: hoje, dias, semanas, meses e anos, com concordância", () => {
+    const agora = new Date("2026-12-06T12:00:00.000Z");
+    const ha = (dias: number) =>
+      publicadaHa(
+        new Date(agora.getTime() - dias * 864e5).toISOString(),
+        agora,
+      );
+    expect(ha(0)).toBe("Publicada hoje");
+    expect(ha(1)).toBe("Publicada há 1 dia");
+    expect(ha(3)).toBe("Publicada há 3 dias");
+    expect(ha(8)).toBe("Publicada há 1 semana");
+    expect(ha(40)).toBe("Publicada há 1 mês");
+    expect(ha(70)).toBe("Publicada há 2 meses");
+    expect(ha(400)).toBe("Publicada há 1 ano");
+    expect(publicadaHa(null)).toBeNull();
+  });
+
+  it("salário curto: faixa, valor único, a partir de e a combinar", () => {
+    expect(salarioCurto({ minimo: 4000, maximo: 8000 })).toBe(
+      "R$ 4.000 – 8.000",
+    );
+    expect(salarioCurto({ minimo: 4500, maximo: 4500 })).toBe("R$ 4.500");
+    expect(salarioCurto({ minimo: null, maximo: 3000 })).toBe("R$ 3.000");
+    expect(salarioCurto({ minimo: 5000, maximo: null })).toBe(
+      "A partir de R$ 5.000",
+    );
+    expect(salarioCurto(null)).toBeNull();
+  });
+
+  it("a busca ignora acentos e casa título, área, nível e cidade; filtra por área", () => {
+    const vagas = [
+      RESUMO(),
+      RESUMO({
+        codigo: "x1",
+        titulo: "Gestão de Pessoas",
+        area: "rh",
+        areaNome: "RH",
+      }),
+    ] as never;
+    expect(
+      filtrarVagasPublicas(vagas, "gestao", []).map((v) => v.codigo),
+    ).toEqual(["x1"]);
+    expect(filtrarVagasPublicas(vagas, "cidade teste", [])).toHaveLength(2);
+    expect(
+      filtrarVagasPublicas(vagas, "", ["ti"]).map((v) => v.codigo),
+    ).toEqual(["ab12cd"]);
+  });
+
+  it("carreiras: porte, contador, cartões com salário ou a combinar e convite ao banco", async () => {
+    const api = falso({
+      carreiras: vi.fn().mockResolvedValue({
+        ...CARREIRAS,
+        empresa: { ...CARREIRAS.empresa, porte: "1_10" },
+        vagas: [
+          RESUMO(),
+          RESUMO({ codigo: "x2", titulo: "Outra Vaga", salario: null }),
+        ],
+      }),
+    });
+    render(<CarreirasDaEmpresa codigo="1234" api={api} />);
+    expect(
+      await screen.findByRole("heading", { name: "Empresa Teste" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Até 10 pessoas")).toBeInTheDocument();
+    expect(screen.getByText("2 vagas abertas")).toBeInTheDocument();
+    expect(screen.getByText("R$ 4.000 – 6.000")).toBeInTheDocument();
+    expect(screen.getByText("Salário a combinar")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar vaga" }), {
+      target: { value: "outra" },
+    });
+    expect(screen.queryByText("Analista Sintético")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Entrar no banco de talentos" }),
+    ).toHaveAttribute(
+      "href",
+      "#/carreiras/1234/empresa-teste/banco-de-talentos",
+    );
+  });
+
+  it("vaga: resumo lateral, compartilhar e convite ao banco; salário oculto = a combinar", async () => {
+    const api = falso({
+      vaga: vi.fn().mockResolvedValue({
+        encerrada: false,
+        vaga: {
+          ...RESUMO(),
+          nivel: "analista_pleno",
+          modeloTrabalho: "remoto",
+          regime: "clt",
+          descricao: "Descrição.",
+          responsabilidades: [],
+          requisitosObrigatorios: [],
+          requisitosDesejaveis: [],
+          formacaoMinima: null,
+          salario: null,
+          beneficios: [],
+        },
+        empresa: CARREIRAS.empresa,
+        pagina: CARREIRAS.pagina,
+        outras: [],
+        totalAbertas: 4,
+      }),
+    });
+    render(
+      <VagaPublicaDaEmpresa
+        codigoVaga="ab12cd"
+        candidatura={false}
+        api={api}
+      />,
+    );
+    expect(await screen.findByText("A combinar")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Vagas abertas · 4" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Compartilhar" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Entrar no banco de talentos" }),
+    ).toBeInTheDocument();
+  });
+
+  it("cadastro: as três garantias a quem deixa o currículo", async () => {
+    render(<CadastroNoBancoDeTalentos codigo="1234" api={falso()} />);
+    expect(
+      await screen.findByText("Seu currículo fica com a empresa"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Você é lembrado nas próximas vagas"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Seus dados são seus")).toBeInTheDocument();
   });
 });
