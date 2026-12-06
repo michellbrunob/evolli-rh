@@ -7,6 +7,8 @@ import {
   conferirVaga,
   destinatariosDoEncerramento,
   detalheDoBeneficio,
+  diasAteEncerrar,
+  etapaPendenteDoRascunho,
   faltasDaVaga,
   LIMITES,
   motivoPadraoValido,
@@ -17,6 +19,7 @@ import {
   semAcento,
   slugDe,
   slugLivre,
+  tempoMedioAteContratar,
   textoLongo,
   transicaoPermitida,
   type VagaParaProjetar,
@@ -420,5 +423,72 @@ describe("detalheDoBeneficio (R-119)", () => {
     );
     expect(detalheDoBeneficio("individual", {})).toBeNull();
     expect(detalheDoBeneficio("fixo", null)).toBeNull();
+  });
+});
+
+describe("T232 — lista de vagas: falta preencher e tempo até contratar", () => {
+  it("o rascunho mostra a primeira etapa com falta; 4 sem perfil; 5 pronto", () => {
+    expect(
+      etapaPendenteDoRascunho(conferirVaga({ titulo: "Só o título" }).dados),
+    ).toBe(1);
+    expect(
+      etapaPendenteDoRascunho(
+        conferirVaga({ ...VAGA_COMPLETA, descricao: "" }).dados,
+      ),
+    ).toBe(2);
+    expect(
+      etapaPendenteDoRascunho(
+        conferirVaga({
+          ...VAGA_COMPLETA,
+          salarioMinimo: null,
+          salarioMaximo: null,
+        }).dados,
+      ),
+    ).toBe(3);
+    expect(
+      etapaPendenteDoRascunho(
+        conferirVaga({
+          ...VAGA_COMPLETA,
+          perfilDesejado: "",
+          competencias: [],
+        }).dados,
+      ),
+    ).toBe(4);
+    expect(
+      etapaPendenteDoRascunho(
+        conferirVaga({ ...VAGA_COMPLETA, perfilDesejado: "" }).dados,
+      ),
+    ).toBe(5);
+    expect(etapaPendenteDoRascunho(conferirVaga(VAGA_COMPLETA).dados)).toBe(5);
+  });
+
+  it("média só das encerradas no ano com contratação, da publicação ao encerramento", () => {
+    const d = (iso: string) => new Date(iso);
+    const base = {
+      situacao: "encerrada" as const,
+      publicadaEm: d("2026-03-01T12:00:00Z"),
+      criadoEm: d("2026-02-01T12:00:00Z"),
+      encerradaEm: d("2026-03-11T12:00:00Z"),
+      contratou: true,
+    };
+    expect(diasAteEncerrar(base)).toBe(10);
+    expect(diasAteEncerrar({ ...base, publicadaEm: null })).toBe(38);
+    expect(diasAteEncerrar({ ...base, encerradaEm: null })).toBeNull();
+    expect(
+      tempoMedioAteContratar(
+        [
+          base,
+          { ...base, encerradaEm: d("2026-03-21T12:00:00Z") },
+          // sem contratação, aberta ou de outro ano: fora da média
+          { ...base, contratou: false, encerradaEm: d("2026-12-01T12:00:00Z") },
+          { ...base, situacao: "publicada" as const },
+          { ...base, encerradaEm: d("2025-12-30T12:00:00Z") },
+        ],
+        2026,
+      ),
+    ).toBe(15);
+    expect(tempoMedioAteContratar([{ ...base, contratou: false }], 2026)).toBe(
+      null,
+    );
   });
 });

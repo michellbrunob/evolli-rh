@@ -26,6 +26,7 @@ import {
   LIMITES,
   NOVO_MS,
   nomeDoAutor,
+  nomeDoMotivoPadrao,
   RETENCAO_EXCLUIDO_MS,
   semAcento,
   textoLimpo,
@@ -75,7 +76,9 @@ export const SEGMENTOS = [
   "em_processo",
   "ja_participaram",
   "cadastro_aberto",
-  // T231 — importados ou cadastrados pelo RH (R-26).
+  // T232 — R-24: o segmento da tela é "Importados" (só a origem importado).
+  "importados",
+  // T231 — importados ou cadastrados pelo RH (mantido para links antigos).
   "pelo_rh",
 ] as const;
 const PELO_RH: readonly string[] = ["importado", "cadastrado_rh"];
@@ -86,16 +89,192 @@ const ORIGENS = [
   "importado",
   "cadastrado_rh",
 ] as const;
+/** T232 — R-24: as três situações do filtro (sem vaga = já participou ou nunca). */
+export const SITUACOES_DO_FILTRO = [
+  "em_processo",
+  "sem_vaga",
+  "contratado",
+] as const;
+export type SituacaoDoFiltro = (typeof SITUACOES_DO_FILTRO)[number];
+/** T232 — R-24: até 60 cidades na lista "Local" do filtro. */
+export const LOCAIS_DO_FILTRO = 60;
 
 export interface FiltrosDoBanco {
   busca?: string | undefined;
   segmento?: string | undefined;
+  /** T232 — um ou mais valores, separados por vírgula. */
   situacao?: string | undefined;
+  /** T232 — um ou mais valores, separados por vírgula. */
   origem?: string | undefined;
+  /** T232 — um ou mais valores, separados por vírgula. */
   experiencia?: string | undefined;
+  /** T232 — a cidade escolhida no filtro ("UF|cidade sem acento"). */
+  local?: string | undefined;
   uf?: string | undefined;
   cidade?: string | undefined;
   pagina?: number | undefined;
+}
+
+/** A linha do banco que os filtros conferem (uma por pessoa). */
+export interface LinhaDoBanco {
+  nome: string;
+  sobrenome: string | null;
+  email: string;
+  cpf: string | null;
+  cidade: string | null;
+  uf: string | null;
+  cargoDesejado: string | null;
+  experiencia: string | null;
+  origem: string;
+  situacao: SituacaoDoTalento;
+  candidaturas: readonly unknown[];
+}
+
+const valoresDaLista = (v: string | undefined): string[] =>
+  (v ?? "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+/** T232 — a situação do filtro (as duas "sem vaga" viram uma). */
+export function situacaoDoFiltro(s: SituacaoDoTalento): SituacaoDoFiltro {
+  if (s === "em_processo" || s === "contratado") return s;
+  return "sem_vaga";
+}
+
+/** T232 — a chave da cidade no filtro "Local": "UF|cidade sem acento". */
+export function chaveDoLocal(
+  cidade: string | null,
+  uf: string | null,
+): string | null {
+  const c = semAcento((cidade ?? "").trim());
+  return c ? `${uf ?? ""}|${c}` : null;
+}
+
+/** O segmento (atalho acima da lista). */
+export function estaNoSegmento(t: LinhaDoBanco, segmento: string): boolean {
+  switch (segmento) {
+    case "em_processo":
+      return t.situacao === "em_processo";
+    case "ja_participaram":
+      return t.candidaturas.length > 0;
+    case "cadastro_aberto":
+      return t.origem === "cadastro_aberto";
+    case "importados":
+      return t.origem === "importado";
+    case "pelo_rh":
+      return PELO_RH.includes(t.origem);
+    default:
+      return true;
+  }
+}
+
+/**
+ * T232 — R-24: os filtros da janela "Filtrar" (vários valores por grupo; um
+ * grupo vazio não filtra). Valores desconhecidos são ignorados.
+ */
+export function passaNosFiltros(t: LinhaDoBanco, f: FiltrosDoBanco): boolean {
+  const situacoes = valoresDaLista(f.situacao);
+  if (
+    situacoes.length > 0 &&
+    !situacoes.includes(t.situacao) &&
+    !situacoes.includes(situacaoDoFiltro(t.situacao))
+  ) {
+    return false;
+  }
+  const origens = valoresDaLista(f.origem).filter((o) =>
+    (ORIGENS as readonly string[]).includes(o),
+  );
+  if (origens.length > 0 && !origens.includes(t.origem)) return false;
+  const experiencias = valoresDaLista(f.experiencia).filter(
+    (e) => e in EXPERIENCIAS,
+  );
+  if (
+    experiencias.length > 0 &&
+    (!t.experiencia || !experiencias.includes(t.experiencia))
+  ) {
+    return false;
+  }
+  const local = textoLimpo(f.local);
+  if (
+    local &&
+    semAcento(chaveDoLocal(t.cidade, t.uf) ?? "") !== semAcento(local)
+  )
+    return false;
+  if (f.uf && (UFS as readonly string[]).includes(f.uf) && t.uf !== f.uf)
+    return false;
+  const cidade = semAcento(textoLimpo(f.cidade));
+  if (cidade && !semAcento(t.cidade ?? "").includes(cidade)) return false;
+  return true;
+}
+
+/** Segmento, busca e filtros juntos (a lista e a planilha usam a mesma). */
+export function filtrarBanco<T extends LinhaDoBanco>(
+  linhas: readonly T[],
+  f: FiltrosDoBanco,
+): T[] {
+  const segmento = (SEGMENTOS as readonly string[]).includes(f.segmento ?? "")
+    ? (f.segmento as string)
+    : "todos";
+  return linhas.filter(
+    (t) =>
+      estaNoSegmento(t, segmento) &&
+      passaNosFiltros(t, f) &&
+      casaComBusca(t, f.busca ?? ""),
+  );
+}
+
+/**
+ * T232 — R-24: as contagens da tela. Os atalhos contam sobre a busca; as
+ * opções da janela "Filtrar" contam sobre o atalho e a busca (sem os filtros),
+ * e a lista "Local" traz as cidades mais frequentes.
+ */
+export function contagensDoBanco(
+  linhas: readonly LinhaDoBanco[],
+  f: FiltrosDoBanco,
+) {
+  const daBusca = linhas.filter((t) => casaComBusca(t, f.busca ?? ""));
+  const segmentos = {
+    todos: daBusca.length,
+    em_processo: daBusca.filter((t) => estaNoSegmento(t, "em_processo")).length,
+    ja_participaram: daBusca.filter((t) => estaNoSegmento(t, "ja_participaram"))
+      .length,
+    cadastro_aberto: daBusca.filter((t) => estaNoSegmento(t, "cadastro_aberto"))
+      .length,
+    importados: daBusca.filter((t) => estaNoSegmento(t, "importados")).length,
+  };
+  const base = filtrarBanco(linhas, {
+    busca: f.busca,
+    segmento: f.segmento,
+  });
+  const situacao = Object.fromEntries(
+    SITUACOES_DO_FILTRO.map((s) => [
+      s,
+      base.filter((t) => situacaoDoFiltro(t.situacao) === s).length,
+    ]),
+  ) as Record<SituacaoDoFiltro, number>;
+  const origem = Object.fromEntries(
+    ORIGENS.map((o) => [o, base.filter((t) => t.origem === o).length]),
+  ) as Record<(typeof ORIGENS)[number], number>;
+  const porLocal = new Map<
+    string,
+    { valor: string; rotulo: string; n: number }
+  >();
+  for (const t of base) {
+    const valor = chaveDoLocal(t.cidade, t.uf);
+    if (!valor || !t.cidade) continue;
+    const rotulo = `${t.cidade.trim()}${t.uf ? `, ${t.uf}` : ""}`;
+    const atual = porLocal.get(valor) ?? { valor, rotulo, n: 0 };
+    // Prefere o rótulo com acento ("São Paulo" no lugar de "Sao Paulo").
+    if (/[À-ÿ]/.test(rotulo) && !/[À-ÿ]/.test(atual.rotulo))
+      atual.rotulo = rotulo;
+    atual.n++;
+    porLocal.set(valor, atual);
+  }
+  const locais = [...porLocal.values()]
+    .sort((a, b) => b.n - a.n || a.rotulo.localeCompare(b.rotulo, "pt-BR"))
+    .slice(0, LOCAIS_DO_FILTRO);
+  return { segmentos, facetas: { situacao, origem, locais } };
 }
 
 /** Busca sem acento por nome, cargo, e-mail ou CPF (a partir de 3 dígitos). */
@@ -153,6 +332,46 @@ export function situacaoDoTalento(t: {
     return "em_processo";
   }
   return t.candidaturas.length > 0 ? "ja_participou" : "sem_processo";
+}
+
+/**
+ * T232 — R-24 ("Em processo agora"): quantas vagas abertas diferentes têm
+ * alguém do banco em andamento (fora contratados e reprovados).
+ */
+export function vagasEmProcesso(
+  linhas: readonly {
+    colaboradorId: string | null;
+    candidaturas: readonly {
+      etapa: string;
+      colaboradorId: string | null;
+      vaga: { id: string; situacao: string };
+    }[];
+  }[],
+): number {
+  const vagas = new Set<string>();
+  for (const t of linhas) {
+    if (t.colaboradorId) continue;
+    for (const c of t.candidaturas) {
+      if (
+        c.etapa !== "reprovados" &&
+        !c.colaboradorId &&
+        c.vaga.situacao === "publicada"
+      ) {
+        vagas.add(c.vaga.id);
+      }
+    }
+  }
+  return vagas.size;
+}
+
+/** T232 — R-24 ("Atualizado"): a entrada no banco ou a última candidatura. */
+export function atualizadoEm(t: {
+  criadoEm: Date;
+  candidaturas: readonly { criadoEm: Date }[];
+}): Date {
+  let maior = t.criadoEm;
+  for (const c of t.candidaturas) if (c.criadoEm > maior) maior = c.criadoEm;
+  return maior;
 }
 
 /**
@@ -240,6 +459,8 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
     const resumo = {
       total: linhas.length,
       emProcesso: linhas.filter((t) => t.situacao === "em_processo").length,
+      // T232 — R-24: em quantas vagas abertas há gente do banco em processo.
+      vagasEmProcesso: vagasEmProcesso(linhas),
       novos: linhas.filter((t) => agora - t.criadoEm.getTime() < NOVO_MS)
         .length,
       // R-114 — quem entrou nos últimos 30 dias (subtexto do total).
@@ -248,46 +469,11 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
       ).length,
       cadastroAberto: linhas.filter((t) => t.origem === "cadastro_aberto")
         .length,
+      importados: linhas.filter((t) => t.origem === "importado").length,
       peloRh: linhas.filter((t) => PELO_RH.includes(t.origem)).length,
     };
-    const segmento = (SEGMENTOS as readonly string[]).includes(
-      filtros.segmento ?? "",
-    )
-      ? filtros.segmento
-      : "todos";
-    const cidade = semAcento(textoLimpo(filtros.cidade));
-    const filtradas = linhas.filter((t) => {
-      if (segmento === "em_processo" && t.situacao !== "em_processo")
-        return false;
-      if (segmento === "ja_participaram" && t.candidaturas.length === 0)
-        return false;
-      if (segmento === "cadastro_aberto" && t.origem !== "cadastro_aberto")
-        return false;
-      if (segmento === "pelo_rh" && !PELO_RH.includes(t.origem)) return false;
-      if (filtros.situacao && t.situacao !== filtros.situacao) return false;
-      if (
-        filtros.origem &&
-        (ORIGENS as readonly string[]).includes(filtros.origem) &&
-        t.origem !== filtros.origem
-      ) {
-        return false;
-      }
-      if (
-        filtros.experiencia &&
-        filtros.experiencia in EXPERIENCIAS &&
-        t.experiencia !== filtros.experiencia
-      ) {
-        return false;
-      }
-      if (
-        filtros.uf &&
-        (UFS as readonly string[]).includes(filtros.uf) &&
-        t.uf !== filtros.uf
-      )
-        return false;
-      if (cidade && !semAcento(t.cidade ?? "").includes(cidade)) return false;
-      return casaComBusca(t, filtros.busca ?? "");
-    });
+    const filtradas = filtrarBanco(linhas, filtros);
+    const { segmentos, facetas } = contagensDoBanco(linhas, filtros);
     const total = filtradas.length;
     const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
     const pagina = Math.min(
@@ -319,8 +505,26 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
             }
           : null,
         vagas: t.candidaturas.length,
+        // T232 — R-24: a coluna "Vagas" e o "Atualizado" da lista.
+        processos: t.candidaturas.map((c) => ({
+          vagaId: c.vaga.id,
+          titulo: c.vaga.titulo,
+          etapa: c.etapa,
+          aberta: c.vaga.situacao === "publicada",
+          contratada: c.colaboradorId !== null,
+        })),
+        atualizadoEm: atualizadoEm(t),
       }));
-    return { resumo, total, pagina, paginas, porPagina: POR_PAGINA, itens };
+    return {
+      resumo,
+      segmentos,
+      facetas,
+      total,
+      pagina,
+      paginas,
+      porPagina: POR_PAGINA,
+      itens,
+    };
   }
 
   async perfil(talentoId: string, ctx: ContextoDoRh) {
@@ -338,7 +542,19 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
             contratadaEm: true,
             reprovadaEm: true,
             criadoEm: true,
-            vaga: { select: { id: true, titulo: true, situacao: true } },
+            // T232 — R-25: o "Resultado" e o local da vaga no perfil.
+            motivoReprovacao: true,
+            motivoProprio: { select: { nome: true } },
+            vaga: {
+              select: {
+                id: true,
+                titulo: true,
+                situacao: true,
+                cidade: true,
+                uf: true,
+                encerradaEm: true,
+              },
+            },
           },
         },
         curriculos: {
@@ -375,8 +591,19 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
     delete pessoa.excluidoEm;
     delete pessoa.excluidoPorId;
     return {
-      talento: { ...pessoa, situacao: situacaoDoTalento(t) },
-      candidaturas,
+      talento: {
+        ...pessoa,
+        situacao: situacaoDoTalento(t),
+        atualizadoEm: atualizadoEm({ criadoEm: t.criadoEm, candidaturas }),
+      },
+      candidaturas: candidaturas.map(
+        ({ motivoReprovacao, motivoProprio, ...c }) => ({
+          ...c,
+          motivo:
+            motivoProprio?.nome ??
+            (motivoReprovacao ? nomeDoMotivoPadrao(motivoReprovacao) : null),
+        }),
+      ),
       curriculos,
       anotacoes: anotacoes.map((a) => ({
         ...a,
@@ -619,6 +846,8 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
         id: true,
         empresaId: true,
         curriculos: { select: { chave: true } },
+        // T232 — os documentos extras saem do armazenamento junto.
+        documentos: { select: { chave: true } },
         candidaturas: {
           select: { id: true, pesquisas: { select: { id: true } } },
         },
@@ -652,7 +881,10 @@ export class TalentosService implements OnModuleInit, OnModuleDestroy {
           tx,
         );
       });
-      await this.curriculos.apagarObjetos(t.curriculos.map((c) => c.chave));
+      await this.curriculos.apagarObjetos([
+        ...t.curriculos.map((c) => c.chave),
+        ...t.documentos.map((d) => d.chave),
+      ]);
     }
     const envios = await this.prisma.recrutamentoEnvioPendente.deleteMany({
       where: {

@@ -238,8 +238,26 @@ export class FerramentasDoRecrutamentoController {
   @RequirePermission("recrutamento", "read")
   @Header("Cache-Control", "no-store")
   @ApiOperation({ summary: "Dados da planilha do banco (sem CPF)" })
-  exportarBanco(@CurrentUser() a: AccessUser, @Req() r: Request) {
-    return this.importacao.exportarBanco(ctx(a, r));
+  exportarBanco(
+    @Query() q: Record<string, unknown>,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    // T232 — R-24: a planilha segue a busca, o atalho e os filtros da tela.
+    const texto = (v: unknown) => (typeof v === "string" ? v : undefined);
+    return this.importacao.exportarBanco(
+      {
+        busca: texto(q.busca),
+        segmento: texto(q.segmento),
+        situacao: texto(q.situacao),
+        origem: texto(q.origem),
+        experiencia: texto(q.experiencia),
+        local: texto(q.local),
+        uf: texto(q.uf),
+        cidade: texto(q.cidade),
+      },
+      ctx(a, r),
+    );
   }
 
   // -------------------------------------------- pesquisa ao candidato

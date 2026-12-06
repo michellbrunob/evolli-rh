@@ -747,6 +747,66 @@ export function faltasDaVaga(d: DadosDaVaga): {
   return f;
 }
 
+/**
+ * T232 — o rascunho na lista ("Falta preencher"): a primeira etapa com dado
+ * obrigatório faltando (1 a 3); 4 quando falta só o perfil ideal (opcional);
+ * 5 quando está pronto para publicar.
+ */
+export function etapaPendenteDoRascunho(d: DadosDaVaga): 1 | 2 | 3 | 4 | 5 {
+  const faltas = faltasDaVaga(d);
+  if (faltas.length > 0) {
+    return Math.min(...faltas.map((f) => f.etapa)) as 1 | 2 | 3;
+  }
+  return !d.perfilDesejado && d.competencias.length === 0 ? 4 : 5;
+}
+
+export interface VagaParaTempoAteContratar {
+  readonly situacao: SituacaoDaVaga;
+  readonly publicadaEm: Date | null;
+  readonly criadoEm: Date;
+  readonly encerradaEm: Date | null;
+  /** Teve contratado ou aprovado. */
+  readonly contratou: boolean;
+}
+
+/** T232 — dias da publicação (ou da criação) até o encerramento. */
+export function diasAteEncerrar(v: {
+  readonly publicadaEm: Date | null;
+  readonly criadoEm: Date;
+  readonly encerradaEm: Date | null;
+}): number | null {
+  if (!v.encerradaEm) return null;
+  const inicio = v.publicadaEm ?? v.criadoEm;
+  return Math.max(
+    0,
+    Math.round((v.encerradaEm.getTime() - inicio.getTime()) / 86_400_000),
+  );
+}
+
+/**
+ * T232 — "Tempo até contratar" do resumo: a média, em dias, das vagas
+ * encerradas no ano com contratação (contratado ou aprovado), da publicação
+ * ao encerramento. Sem nenhuma: nulo.
+ */
+export function tempoMedioAteContratar(
+  vagas: readonly VagaParaTempoAteContratar[],
+  ano: number,
+): number | null {
+  const dias = vagas
+    .filter(
+      (v) =>
+        v.situacao === "encerrada" &&
+        v.contratou &&
+        v.encerradaEm !== null &&
+        v.encerradaEm.getFullYear() === ano,
+    )
+    .map(diasAteEncerrar)
+    .filter((n): n is number => n !== null);
+  return dias.length === 0
+    ? null
+    : Math.round(dias.reduce((a, b) => a + b, 0) / dias.length);
+}
+
 // --------------------------------------------------------- transições
 
 export type SituacaoDaVaga = "rascunho" | "publicada" | "encerrada";

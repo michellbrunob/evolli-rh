@@ -31,6 +31,7 @@ import {
   textoLongo,
   type ErroDoCampo,
 } from "./regras-recrutamento";
+import { motivosRecentes } from "./motivos-recentes";
 import { ATIVA, VagasService } from "./vagas.service";
 
 type Tx = Prisma.TransactionClient;
@@ -184,12 +185,19 @@ export class CandidaturasService {
         reprovadaEm: true,
         motivoReprovacao: true,
         motivoProprio: { select: { nome: true } },
-        talento: { select: { _count: { select: { curriculos: true } } } },
+        talento: {
+          select: {
+            cargoDesejado: true,
+            _count: { select: { curriculos: true } },
+          },
+        },
       },
     });
     return {
       candidaturas: linhas.map(({ talento, motivoProprio, ...c }) => ({
         ...c,
+        // T232 — o cartão do funil mostra o cargo da pessoa e a cidade.
+        cargoDesejado: talento.cargoDesejado,
         motivoNome:
           motivoProprio?.nome ??
           (c.motivoReprovacao ? nomeDoMotivoPadrao(c.motivoReprovacao) : null),
@@ -245,6 +253,8 @@ export class CandidaturasService {
                 autorId: true,
                 autorNome: true,
                 criadoEm: true,
+                // T232 — "editada" na anotação corrigida.
+                editadoEm: true,
               },
             },
             _count: { select: { candidaturas: true } },
@@ -791,7 +801,15 @@ export class CandidaturasService {
       orderBy: [{ usadoEm: { sort: "desc", nulls: "last" } }, { nome: "asc" }],
       select: { id: true, nome: true, usadoEm: true },
     });
-    return { padrao: MOTIVOS_PADRAO, proprios };
+    // T232 — "Usados recentemente": os mais usados nas últimas reprovações.
+    const ultimas = await this.prisma.candidatura.findMany({
+      where: { empresaId, ...ATIVA, reprovadaEm: { not: null } },
+      orderBy: { reprovadaEm: "desc" },
+      take: 200,
+      select: { motivoReprovacao: true, motivoProprioId: true },
+    });
+    const recentes = motivosRecentes(ultimas, proprios, nomeDoMotivoPadrao);
+    return { padrao: MOTIVOS_PADRAO, proprios, recentes };
   }
 
   private async criarMotivoNaTransacao(
