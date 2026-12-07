@@ -22,6 +22,7 @@ import {
 import {
   CadastroNoBancoDeTalentos,
   CarreirasDaEmpresa,
+  CarreirasDeExemplo,
   comoTrabalhamos,
   errosDoFormulario,
   filtrarVagasPublicas,
@@ -883,5 +884,33 @@ describe("T232 — título da aba ao sair da página pública", () => {
     document.title = "Vaga pública";
     h.unmount();
     expect(document.title).toBe("Painel");
+  });
+});
+
+describe("T232 — página de carreiras de exemplo", () => {
+  it("mostra empresa e vagas fictícias sem chamar o servidor e sem sair da página", async () => {
+    const buscar = vi.spyOn(globalThis, "fetch");
+    window.location.hash = "#/carreiras-exemplo";
+    render(<CarreirasDeExemplo />);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Empresa Exemplo" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent(/fictícias/);
+    expect(
+      screen.getAllByRole("link", { name: /Analista de/ }).length,
+    ).toBeGreaterThan(0);
+    // fireEvent.click devolve false quando o clique foi barrado.
+    expect(
+      fireEvent.click(screen.getAllByRole("link", { name: /Analista de/ })[0]!),
+    ).toBe(false);
+    expect(
+      fireEvent.click(
+        screen.getByRole("link", { name: "Entrar no banco de talentos" }),
+      ),
+    ).toBe(false);
+    expect(window.location.hash).toBe("#/carreiras-exemplo");
+    expect(document.title).toBe("Exemplo de página de carreiras");
+    expect(buscar).not.toHaveBeenCalled();
+    buscar.mockRestore();
   });
 });

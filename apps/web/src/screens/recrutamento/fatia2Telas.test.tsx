@@ -490,6 +490,10 @@ describe("T232 — página de carreiras: primeira vez", () => {
     expect(screen.getByLabelText("Seu endereço")).toHaveValue("nova");
     expect(screen.getByText("Empresa Teste")).toBeInTheDocument();
     expect(screen.getByText("O banco de talentos cresce")).toBeInTheDocument();
+    // T232 — "Ver um exemplo" abre a página de exemplo numa aba nova.
+    const exemplo = screen.getByRole("link", { name: /Ver um exemplo/ });
+    expect(exemplo).toHaveAttribute("href", "#/carreiras-exemplo");
+    expect(exemplo).toHaveAttribute("target", "_blank");
     expect(criar).toBeDisabled();
     expect(await screen.findByText("Disponível", {}, { timeout: 2000 }));
     await waitFor(() => expect(criar).toBeEnabled());

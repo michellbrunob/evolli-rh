@@ -1521,3 +1521,20 @@ ul.recrut-pub__cartao-corpo {
     background: var(--surface-canvas);
   }
 }
+
+/* T232 — a página de exemplo ("Ver um exemplo"). */
+.recrut-pub__raiz-do-exemplo {
+  display: contents;
+}
+.recrut-pub__faixa-exemplo {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  margin: 0;
+  padding: 10px 16px;
+  text-align: center;
+  font-size: 13.5px;
+  color: var(--status-warning-ink);
+  background: var(--status-warning-surface);
+  border-bottom: 1px solid var(--status-warning-border);
+}

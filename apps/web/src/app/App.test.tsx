@@ -746,7 +746,8 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
     // Operação, Estrutura, Jornada, Administração e Demonstração.
     // T215 — + Segurança (item único, no rodapé): 20.
     // T230 — mais o Organograma (a Estrutura organizacional volta ao nome).
-    expect(botoes).toHaveLength(21);
+    // T232 — mais a Página de carreiras (Recrutamento).
+    expect(botoes).toHaveLength(22);
     expect(
       botoes
         .filter((b) => b.hasAttribute("aria-expanded"))

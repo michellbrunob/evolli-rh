@@ -196,6 +196,7 @@ describe("o estado declarado bate com o código", () => {
     desenvolvimento: "src/screens/desenvolvimento/ListaDePdis.tsx",
     // T229 — Recrutamento: a lista de vagas e o banco de talentos.
     recrutamento: "src/screens/recrutamento/ListaDeVagas.tsx",
+    "pagina-de-carreiras": "src/screens/recrutamento/PaginaDeCarreiras.tsx",
     "banco-de-talentos": "src/screens/recrutamento/BancoDeTalentos.tsx",
     "politicas-ferias":
       "src/screens/pessoas/ferias/politicas/PoliticasFeriasScreen.tsx",

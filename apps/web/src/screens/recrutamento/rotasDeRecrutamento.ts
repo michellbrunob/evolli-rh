@@ -251,12 +251,40 @@ export function fragmentoDaRotaDeRecrutamento(r: RotaDeRecrutamento): string {
 }
 
 /** O destino do menu dono da rota (Vagas ou Banco de talentos). */
+/** T232 — os itens do menu do módulo (Vagas, Página de carreiras, Banco). */
+export type DestinoDoRecrutamento =
+  "recrutamento" | "pagina-de-carreiras" | "banco-de-talentos";
+
+export const ROTA_DAS_CARREIRAS: RotaDeRecrutamento = { tela: "carreiras" };
+
 export function destinoDaRotaDeRecrutamento(
   r: RotaDeRecrutamento,
-): "recrutamento" | "banco-de-talentos" {
+): DestinoDoRecrutamento {
+  if (r.tela === "carreiras") return "pagina-de-carreiras";
   return r.tela === "banco" || r.tela === "talento" || r.tela === "importar"
     ? "banco-de-talentos"
     : "recrutamento";
+}
+
+export function ehDestinoDoRecrutamento(
+  id: string,
+): id is DestinoDoRecrutamento {
+  return (
+    id === "recrutamento" ||
+    id === "pagina-de-carreiras" ||
+    id === "banco-de-talentos"
+  );
+}
+
+/** A tela que cada item do menu abre. */
+export function rotaDoDestinoDoRecrutamento(
+  id: DestinoDoRecrutamento,
+): RotaDeRecrutamento {
+  return id === "banco-de-talentos"
+    ? ROTA_DO_BANCO
+    : id === "pagina-de-carreiras"
+      ? ROTA_DAS_CARREIRAS
+      : ROTA_DA_LISTA_DE_VAGAS;
 }
 
 // ------------------------------------------------------------- públicas
@@ -272,7 +300,12 @@ export type RotaPublicaDeRecrutamento =
   /** T231 — o atalho pelo endereço escolhido (D-30). */
   | { readonly tela: "endereco"; readonly slug: string }
   /** T231 — a pesquisa enviada ao candidato (D-45). */
-  | { readonly tela: "pesquisa"; readonly token: string };
+  | { readonly tela: "pesquisa"; readonly token: string }
+  /** T232 — a página de exemplo, com empresa e vagas fictícias. */
+  | { readonly tela: "exemplo" };
+
+/** T232 — "Ver um exemplo" na criação da página de carreiras. */
+export const ENDERECO_DO_EXEMPLO = "#/carreiras-exemplo";
 
 /**
  * Páginas públicas (sem login):
@@ -281,6 +314,7 @@ export type RotaPublicaDeRecrutamento =
  *   #/vaga/<empresa>/<códigoDaVaga>/<título>[?candidatura=1]
  *   #/carreiras/<endereço>              atalho (o endereço tem uma letra)
  *   #/pesquisa-candidato/<código>       pesquisa enviada ao candidato
+ *   #/carreiras-exemplo                 página de exemplo (dados fictícios)
  * O código decide; os textos do endereço são só legibilidade.
  */
 export function rotaPublicaDeRecrutamento(
@@ -288,6 +322,8 @@ export function rotaPublicaDeRecrutamento(
 ): RotaPublicaDeRecrutamento | null {
   const [caminho = "", busca = ""] = hash.split("?");
   const p = caminho.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (p[0] === "carreiras-exemplo")
+    return p.length === 1 ? { tela: "exemplo" } : null;
   if (p[0] === "carreiras" && p[1] && /^\d{3,8}$/.test(p[1])) {
     if (p.length <= 3) return { tela: "carreiras", codigo: p[1] };
     if (p.length === 4 && p[3] === "banco-de-talentos") {

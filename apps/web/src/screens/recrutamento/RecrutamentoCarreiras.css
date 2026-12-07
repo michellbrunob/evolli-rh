@@ -504,3 +504,20 @@
     padding: var(--space-lg);
   }
 }
+
+/* T232 — "Ver um exemplo", ao lado de "Criar minha página". */
+.recrut-carreiras__exemplo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.recrut-carreiras__exemplo:hover {
+  color: var(--color-ink);
+}

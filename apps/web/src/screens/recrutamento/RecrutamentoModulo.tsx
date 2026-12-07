@@ -166,7 +166,8 @@ export function niveisDaTrilha(
     case "talento":
       return [{ rotulo: "Perfil" }];
     case "carreiras":
-      return [{ rotulo: "Página de carreiras" }];
+      // T232 — item próprio do menu: o menu já põe o nome na trilha.
+      return null;
     case "importar":
       return rota.vagaId
         ? [

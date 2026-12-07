@@ -64,6 +64,7 @@ import { formatarInteiro, formatarReais } from "../../format/moeda";
 import { plural } from "../../format/plural";
 import { formatarDiaDoInstante, formatarInstante } from "../../format/data";
 import { TextoFormatado } from "../recrutamento/EditorDeTextoFormatado";
+import { carreirasDeExemplo } from "./carreirasDeExemplo";
 import "./AcessoDoPortal.css";
 import "./RecrutamentoPublico.css";
 
@@ -608,12 +609,27 @@ function secaoDoEndereco(): "sobre" | "vagas" | null {
   return s === "sobre" || s === "vagas" ? s : null;
 }
 
+/**
+ * T232 — "Ver um exemplo": a mesma página, com empresa e vagas fictícias
+ * montadas no navegador. Uma faixa avisa que é exemplo e os links ficam
+ * parados (não há vaga real para abrir).
+ */
+export function CarreirasDeExemplo() {
+  const api = useMemo<Cliente>(() => {
+    const dados = carreirasDeExemplo();
+    return { ...cliente, carreiras: () => Promise.resolve(dados) };
+  }, []);
+  return <CarreirasDaEmpresa codigo="exemplo" api={api} exemplo />;
+}
+
 export function CarreirasDaEmpresa({
   codigo,
   api = cliente,
+  exemplo = false,
 }: {
   readonly codigo: string;
   readonly api?: Cliente;
+  readonly exemplo?: boolean;
 }) {
   useTituloRestaurado();
   const [d, setD] = useState<CarreirasPublicas | null>(null);
@@ -628,6 +644,10 @@ export function CarreirasDaEmpresa({
       .carreiras(codigo)
       .then((r) => {
         setD(r);
+        if (exemplo) {
+          document.title = "Exemplo de página de carreiras";
+          return;
+        }
         corrigirEndereco(enderecoDaCarreira(r.pagina.codigo, r.pagina.slug));
         document.title = `Vagas na ${r.pagina.marca?.nome ?? r.empresa.nome}`;
       })
@@ -638,7 +658,7 @@ export function CarreirasDaEmpresa({
             : "erro",
         ),
       );
-  }, [api, codigo, tentativa]);
+  }, [api, codigo, tentativa, exemplo]);
   const rolar = (secao: "sobre" | "vagas") =>
     (secao === "sobre" ? sobre : vagasRef).current?.scrollIntoView?.({
       behavior: "smooth",
@@ -688,236 +708,259 @@ export function CarreirasDaEmpresa({
     setArea("");
   };
   return (
-    <Moldura
-      larga
-      semTopo
-      marca={marca}
-      rodape={{ empresa: nome, contato: d.pagina.contato ?? null }}
+    <div
+      className="recrut-pub__raiz-do-exemplo"
+      onClickCapture={
+        exemplo
+          ? (e) => {
+              // No exemplo, nenhum link sai da página.
+              if ((e.target as HTMLElement).closest("a")) e.preventDefault();
+            }
+          : undefined
+      }
     >
-      <div className="recrut-pub__capa" aria-hidden="true">
-        {marca?.capa ? (
-          <img
-            src={imagemDaPagina(d.pagina.codigo, "capa", marca.versao)}
-            alt=""
-          />
-        ) : null}
-      </div>
-      <section className="recrut-pub__empresa-topo">
-        <div className="recrut-pub__largura recrut-pub__empresa-linha">
-          <SeloDaEmpresa nome={nome} logo={logo} tamanho="lg" />
-          <div className="recrut-pub__empresa-dados">
-            <h1 className="recrut-pub__titulo">{nome}</h1>
-            <p className="recrut-pub__linha recrut-pub__mudo">
-              {marca?.frase ? (
-                <>
-                  <span>{marca.frase}</span>
-                  <span aria-hidden="true">·</span>
-                </>
-              ) : null}
-              <span>
-                {total === 0
-                  ? "Nenhuma vaga aberta agora"
-                  : plural(total, "vaga aberta", "vagas abertas")}
-              </span>
-            </p>
-            <p className="recrut-pub__chips recrut-pub__chips--soltos">
-              {d.empresa.cidade ? (
-                <span>
-                  <IconeLocal tamanho={14} />
-                  {lugar(d.empresa)}
-                </span>
-              ) : null}
-              {porte ? (
-                <span>
-                  <IconeEquipe tamanho={14} />
-                  {porte}
-                </span>
-              ) : null}
-            </p>
-          </div>
-          <div className="recrut-pub__empresa-acoes">
-            {links.map((l) => (
-              <a
-                key={l.campo}
-                className="recrut-pub__rede"
-                href={l.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`${l.rotulo} da ${nome}`}
-                title={l.rotulo}
-              >
-                <IconeLink tamanho={16} />
-              </a>
-            ))}
-            {total > 0 ? (
-              <button
-                type="button"
-                className="recrut-pub__botao"
-                onClick={() => rolar("vagas")}
-              >
-                Ver vagas abertas
-                <IconeDescer tamanho={14} />
-              </button>
-            ) : cadastro ? (
-              <a className="recrut-pub__botao" href={cadastro}>
-                Banco de talentos
-              </a>
-            ) : null}
-          </div>
-        </div>
-      </section>
-      <div
-        className={`recrut-pub__largura recrut-pub__colunas${temSobre ? "" : " recrut-pub__colunas--uma"}`}
+      <Moldura
+        larga
+        semTopo
+        marca={marca}
+        rodape={{ empresa: nome, contato: d.pagina.contato ?? null }}
       >
-        {temSobre ? (
-          <section
-            ref={sobre}
-            className="recrut-pub__coluna"
-            aria-labelledby="pub-sobre"
-          >
-            <div className="recrut-pub__bloco">
-              <span className="recrut-pub__sobretitulo">A empresa</span>
-              <h2 id="pub-sobre">Sobre a {nome}</h2>
-              {d.pagina.apresentacao ? (
-                <p className="recrut-pub__texto recrut-pub__quebras">
-                  {d.pagina.apresentacao}
-                </p>
+        {exemplo ? (
+          <p className="recrut-pub__faixa-exemplo" role="note">
+            Página de exemplo: a empresa e as vagas são fictícias, e os links
+            não abrem. A sua página fica assim, com a sua marca e as suas vagas.
+          </p>
+        ) : null}
+        <div className="recrut-pub__capa" aria-hidden="true">
+          {marca?.capa ? (
+            <img
+              src={imagemDaPagina(d.pagina.codigo, "capa", marca.versao)}
+              alt=""
+            />
+          ) : null}
+        </div>
+        <section className="recrut-pub__empresa-topo">
+          <div className="recrut-pub__largura recrut-pub__empresa-linha">
+            <SeloDaEmpresa nome={nome} logo={logo} tamanho="lg" />
+            <div className="recrut-pub__empresa-dados">
+              <h1 className="recrut-pub__titulo">{nome}</h1>
+              <p className="recrut-pub__linha recrut-pub__mudo">
+                {marca?.frase ? (
+                  <>
+                    <span>{marca.frase}</span>
+                    <span aria-hidden="true">·</span>
+                  </>
+                ) : null}
+                <span>
+                  {total === 0
+                    ? "Nenhuma vaga aberta agora"
+                    : plural(total, "vaga aberta", "vagas abertas")}
+                </span>
+              </p>
+              <p className="recrut-pub__chips recrut-pub__chips--soltos">
+                {d.empresa.cidade ? (
+                  <span>
+                    <IconeLocal tamanho={14} />
+                    {lugar(d.empresa)}
+                  </span>
+                ) : null}
+                {porte ? (
+                  <span>
+                    <IconeEquipe tamanho={14} />
+                    {porte}
+                  </span>
+                ) : null}
+              </p>
+            </div>
+            <div className="recrut-pub__empresa-acoes">
+              {links.map((l) => (
+                <a
+                  key={l.campo}
+                  className="recrut-pub__rede"
+                  href={l.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`${l.rotulo} da ${nome}`}
+                  title={l.rotulo}
+                >
+                  <IconeLink tamanho={16} />
+                </a>
+              ))}
+              {total > 0 ? (
+                <button
+                  type="button"
+                  className="recrut-pub__botao"
+                  onClick={() => rolar("vagas")}
+                >
+                  Ver vagas abertas
+                  <IconeDescer tamanho={14} />
+                </button>
+              ) : cadastro ? (
+                <a className="recrut-pub__botao" href={cadastro}>
+                  Banco de talentos
+                </a>
               ) : null}
             </div>
-            {grade ? (
-              <section className="recrut-pub__cartao recrut-pub__cartao--secao">
-                <h3 className="recrut-pub__cartao-titulo">Como trabalhamos</h3>
-                <dl className="recrut-pub__como">
-                  {grade.map((g) => {
-                    const Icone = iconeDoRotulo(g.rotulo);
-                    return (
-                      <div key={g.rotulo}>
-                        <span
-                          className="recrut-pub__icone-marca"
-                          aria-hidden="true"
-                        >
-                          <Icone tamanho={14} />
-                        </span>
-                        <dt>{g.rotulo}</dt>
-                        <dd>{g.valor}</dd>
-                      </div>
-                    );
-                  })}
-                </dl>
-              </section>
-            ) : informacoes.length > 0 ? (
-              <section className="recrut-pub__cartao recrut-pub__cartao--secao">
-                <h3 className="recrut-pub__cartao-titulo">
-                  <span className="recrut-pub__icone-marca" aria-hidden="true">
-                    <IconeInformacao tamanho={14} />
-                  </span>
-                  Informações adicionais
+          </div>
+        </section>
+        <div
+          className={`recrut-pub__largura recrut-pub__colunas${temSobre ? "" : " recrut-pub__colunas--uma"}`}
+        >
+          {temSobre ? (
+            <section
+              ref={sobre}
+              className="recrut-pub__coluna"
+              aria-labelledby="pub-sobre"
+            >
+              <div className="recrut-pub__bloco">
+                <span className="recrut-pub__sobretitulo">A empresa</span>
+                <h2 id="pub-sobre">Sobre a {nome}</h2>
+                {d.pagina.apresentacao ? (
+                  <p className="recrut-pub__texto recrut-pub__quebras">
+                    {d.pagina.apresentacao}
+                  </p>
+                ) : null}
+              </div>
+              {grade ? (
+                <section className="recrut-pub__cartao recrut-pub__cartao--secao">
+                  <h3 className="recrut-pub__cartao-titulo">
+                    Como trabalhamos
+                  </h3>
+                  <dl className="recrut-pub__como">
+                    {grade.map((g) => {
+                      const Icone = iconeDoRotulo(g.rotulo);
+                      return (
+                        <div key={g.rotulo}>
+                          <span
+                            className="recrut-pub__icone-marca"
+                            aria-hidden="true"
+                          >
+                            <Icone tamanho={14} />
+                          </span>
+                          <dt>{g.rotulo}</dt>
+                          <dd>{g.valor}</dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                </section>
+              ) : informacoes.length > 0 ? (
+                <section className="recrut-pub__cartao recrut-pub__cartao--secao">
+                  <h3 className="recrut-pub__cartao-titulo">
+                    <span
+                      className="recrut-pub__icone-marca"
+                      aria-hidden="true"
+                    >
+                      <IconeInformacao tamanho={14} />
+                    </span>
+                    Informações adicionais
+                  </h3>
+                  <ul className="recrut-pub__texto recrut-pub__cartao-corpo">
+                    {informacoes.map((i) => (
+                      <li key={i}>{i}</li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+            </section>
+          ) : null}
+          <section
+            ref={vagasRef}
+            className="recrut-pub__coluna recrut-pub__coluna--vagas"
+            aria-labelledby="pub-vagas"
+          >
+            <div className="recrut-pub__bloco recrut-pub__bloco--justo">
+              <span className="recrut-pub__sobretitulo">Vagas</span>
+              <h2 id="pub-vagas" className="recrut-pub__titulo-contador">
+                Vagas abertas
+                <span className="recrut-pub__contador">{total}</span>
+              </h2>
+            </div>
+            {total > 2 ? (
+              <div className="recrut-pub__busca">
+                <label className="recrut-pub__busca-campo">
+                  <IconeBuscar tamanho={16} />
+                  <input
+                    type="search"
+                    value={busca}
+                    onChange={(e) => setBusca(e.target.value)}
+                    placeholder="Buscar por cargo, área ou cidade"
+                    aria-label="Buscar vaga"
+                  />
+                </label>
+                {busca ? (
+                  <button
+                    type="button"
+                    className="recrut-pub__limpar"
+                    onClick={() => setBusca("")}
+                  >
+                    Limpar busca
+                  </button>
+                ) : null}
+                {opcoesDeArea.length > 1 ? (
+                  <select
+                    className="recrut-pub__filtro-area"
+                    aria-label="Área"
+                    value={area}
+                    onChange={(e) => setArea(e.target.value)}
+                  >
+                    <option value="">Todas as áreas</option>
+                    {opcoesDeArea.map(([valor, rotulo]) => (
+                      <option key={valor} value={valor}>
+                        {rotulo}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+              </div>
+            ) : null}
+            {total === 0 ? (
+              <div className="recrut-pub__cartao recrut-pub__vazio">
+                <strong>Nenhuma vaga aberta agora</strong>
+                <p className="recrut-pub__texto recrut-pub__mudo">
+                  {cadastro
+                    ? "Deixe seu currículo no banco de talentos e a empresa lembra de você quando abrir uma vaga."
+                    : "Volte em breve para ver as novas vagas."}
+                </p>
+              </div>
+            ) : filtradas.length === 0 ? (
+              <div className="recrut-pub__cartao recrut-pub__vazio">
+                <strong>Nenhuma vaga com essa busca.</strong>
+                <div>
+                  <button
+                    type="button"
+                    className="recrut-pub__botao-claro"
+                    onClick={limpar}
+                  >
+                    Ver todas as vagas
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <ListaDeVagas vagas={filtradas} slug={d.pagina.slug} />
+            )}
+            {cadastro ? (
+              <section className="recrut-pub__convite">
+                <h3>
+                  {total === 0
+                    ? "Quer ser lembrado quando abrir uma vaga?"
+                    : "Não achou a vaga certa?"}
                 </h3>
-                <ul className="recrut-pub__texto recrut-pub__cartao-corpo">
-                  {informacoes.map((i) => (
-                    <li key={i}>{i}</li>
-                  ))}
-                </ul>
+                <p className="recrut-pub__texto recrut-pub__mudo">
+                  {d.pagina.textoConvite ??
+                    `Deixe seu currículo no banco de talentos da ${nome}. Quando abrir uma vaga com o seu perfil, o RH já encontra você.`}
+                </p>
+                <div>
+                  <a className="recrut-pub__botao" href={cadastro}>
+                    Entrar no banco de talentos
+                  </a>
+                </div>
               </section>
             ) : null}
           </section>
-        ) : null}
-        <section
-          ref={vagasRef}
-          className="recrut-pub__coluna recrut-pub__coluna--vagas"
-          aria-labelledby="pub-vagas"
-        >
-          <div className="recrut-pub__bloco recrut-pub__bloco--justo">
-            <span className="recrut-pub__sobretitulo">Vagas</span>
-            <h2 id="pub-vagas" className="recrut-pub__titulo-contador">
-              Vagas abertas
-              <span className="recrut-pub__contador">{total}</span>
-            </h2>
-          </div>
-          {total > 2 ? (
-            <div className="recrut-pub__busca">
-              <label className="recrut-pub__busca-campo">
-                <IconeBuscar tamanho={16} />
-                <input
-                  type="search"
-                  value={busca}
-                  onChange={(e) => setBusca(e.target.value)}
-                  placeholder="Buscar por cargo, área ou cidade"
-                  aria-label="Buscar vaga"
-                />
-              </label>
-              {busca ? (
-                <button
-                  type="button"
-                  className="recrut-pub__limpar"
-                  onClick={() => setBusca("")}
-                >
-                  Limpar busca
-                </button>
-              ) : null}
-              {opcoesDeArea.length > 1 ? (
-                <select
-                  className="recrut-pub__filtro-area"
-                  aria-label="Área"
-                  value={area}
-                  onChange={(e) => setArea(e.target.value)}
-                >
-                  <option value="">Todas as áreas</option>
-                  {opcoesDeArea.map(([valor, rotulo]) => (
-                    <option key={valor} value={valor}>
-                      {rotulo}
-                    </option>
-                  ))}
-                </select>
-              ) : null}
-            </div>
-          ) : null}
-          {total === 0 ? (
-            <div className="recrut-pub__cartao recrut-pub__vazio">
-              <strong>Nenhuma vaga aberta agora</strong>
-              <p className="recrut-pub__texto recrut-pub__mudo">
-                {cadastro
-                  ? "Deixe seu currículo no banco de talentos e a empresa lembra de você quando abrir uma vaga."
-                  : "Volte em breve para ver as novas vagas."}
-              </p>
-            </div>
-          ) : filtradas.length === 0 ? (
-            <div className="recrut-pub__cartao recrut-pub__vazio">
-              <strong>Nenhuma vaga com essa busca.</strong>
-              <div>
-                <button
-                  type="button"
-                  className="recrut-pub__botao-claro"
-                  onClick={limpar}
-                >
-                  Ver todas as vagas
-                </button>
-              </div>
-            </div>
-          ) : (
-            <ListaDeVagas vagas={filtradas} slug={d.pagina.slug} />
-          )}
-          {cadastro ? (
-            <section className="recrut-pub__convite">
-              <h3>
-                {total === 0
-                  ? "Quer ser lembrado quando abrir uma vaga?"
-                  : "Não achou a vaga certa?"}
-              </h3>
-              <p className="recrut-pub__texto recrut-pub__mudo">
-                {d.pagina.textoConvite ??
-                  `Deixe seu currículo no banco de talentos da ${nome}. Quando abrir uma vaga com o seu perfil, o RH já encontra você.`}
-              </p>
-              <div>
-                <a className="recrut-pub__botao" href={cadastro}>
-                  Entrar no banco de talentos
-                </a>
-              </div>
-            </section>
-          ) : null}
-        </section>
-      </div>
-    </Moldura>
+        </div>
+      </Moldura>
+    </div>
   );
 }
 

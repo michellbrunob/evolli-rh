@@ -131,6 +131,12 @@ describe("T231 — trilha com o título da vaga (R-124)", () => {
   });
 });
 
+describe("T232 — a Página de carreiras é item do menu", () => {
+  it("a trilha não repete o nome que o menu já pôs", () => {
+    expect(niveisDaTrilha({ tela: "carreiras" }, vi.fn())).toBeNull();
+  });
+});
+
 describe("R-122 — quem fica sem o aviso do encerramento", () => {
   it("lista até cinco nomes e resume o resto em e mais N", () => {
     expect(frasesSemEmail(["Ana"])).toBe(

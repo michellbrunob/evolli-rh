@@ -491,6 +491,14 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
         papeis: ["rh", "master_tecnico"],
       },
       {
+        // T232 — o endereço público com as vagas da empresa.
+        id: "pagina-de-carreiras",
+        label: "Página de carreiras",
+        subRotulo: "O endereço público com as vagas abertas",
+        estado: "funcional",
+        papeis: ["rh", "master_tecnico"],
+      },
+      {
         id: "banco-de-talentos",
         label: "Banco de talentos",
         subRotulo: "Quem se candidatou ou se cadastrou",
@@ -907,6 +915,7 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "portal-colaborador",
     // T229 — Recrutamento: só RH e o master técnico.
     "recrutamento",
+    "pagina-de-carreiras",
     "banco-de-talentos",
     "pesquisas",
     // T218 — Desenvolvimento (PDI): RH e DP operam.
@@ -969,6 +978,7 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     // T224 — Portal do colaborador (convites e aprovação de dados).
     "portal-colaborador",
     "recrutamento",
+    "pagina-de-carreiras",
     "banco-de-talentos",
     "pesquisas",
     "desenvolvimento",

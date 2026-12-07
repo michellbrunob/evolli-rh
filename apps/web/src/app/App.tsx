@@ -189,10 +189,11 @@ import {
 } from "../screens/recrutamento/RecrutamentoModulo";
 import {
   destinoDaRotaDeRecrutamento,
+  ehDestinoDoRecrutamento,
   fragmentoDaRotaDeRecrutamento,
   ROTA_DA_LISTA_DE_VAGAS,
-  ROTA_DO_BANCO,
   rotaDeRecrutamentoDoFragmento,
+  rotaDoDestinoDoRecrutamento,
   rotaPublicaDeRecrutamento,
   type RotaDeRecrutamento,
 } from "../screens/recrutamento/rotasDeRecrutamento";
@@ -323,13 +324,11 @@ function rotaDoExibido(
   if (destinoId === "desenvolvimento")
     return fragmentoDaRotaDeDesenvolvimento(rotaDeDesenvolvimento);
   // T229 — Recrutamento: idem (Vagas e Banco de talentos, a mesma rota).
-  if (destinoId === "recrutamento" || destinoId === "banco-de-talentos")
+  if (ehDestinoDoRecrutamento(destinoId))
     return fragmentoDaRotaDeRecrutamento(
       destinoDaRotaDeRecrutamento(rotaDeRecrutamento) === destinoId
         ? rotaDeRecrutamento
-        : destinoId === "banco-de-talentos"
-          ? ROTA_DO_BANCO
-          : ROTA_DA_LISTA_DE_VAGAS,
+        : rotaDoDestinoDoRecrutamento(destinoId),
     );
   // T205 — o Dashboard leva sempre o ano consultado (forma canônica).
   // T207 — e a aba (a Visão Geral, sem caminho).
@@ -421,6 +420,7 @@ const TITULO_ID_POR_DESTINO: Record<string, string> = {
   pesquisas: PESQUISAS_TITULO_ID,
   desenvolvimento: DESENVOLVIMENTO_TITULO_ID,
   recrutamento: RECRUTAMENTO_TITULO_ID,
+  "pagina-de-carreiras": RECRUTAMENTO_TITULO_ID,
   "banco-de-talentos": RECRUTAMENTO_TITULO_ID,
   // T215 — "Escala de trabalho" abre o quadro; Turnos é sub-página dele.
   "jornadas-trabalho": QUADRO_ESCALA_TITULO_ID,
@@ -901,7 +901,7 @@ function conteudoDoDestino(
       />
     );
   }
-  if (destinoId === "recrutamento" || destinoId === "banco-de-talentos") {
+  if (ehDestinoDoRecrutamento(destinoId)) {
     return (
       <RecrutamentoModulo
         rota={recrutamento.rota}
@@ -1274,8 +1274,8 @@ export function App({
         // T229 — a tela do Recrutamento da URL.
         rotaDeRecrutamento:
           rotaDeRecrutamentoDoFragmento(window.location.hash) ??
-          (pedidoDaRota === "banco-de-talentos"
-            ? ROTA_DO_BANCO
+          (pedidoDaRota !== null && ehDestinoDoRecrutamento(pedidoDaRota)
+            ? rotaDoDestinoDoRecrutamento(pedidoDaRota)
             : ROTA_DA_LISTA_DE_VAGAS),
       };
     }
@@ -1589,8 +1589,8 @@ export function App({
     setRotaDeDesenvolvimento(ROTA_DA_LISTA_DE_PDIS);
     // T229 — Recrutamento abre pelo menu na lista (Vagas) ou no Banco.
     setRotaDeRecrutamento(
-      destinoId === "banco-de-talentos"
-        ? ROTA_DO_BANCO
+      ehDestinoDoRecrutamento(destinoId)
+        ? rotaDoDestinoDoRecrutamento(destinoId)
         : ROTA_DA_LISTA_DE_VAGAS,
     );
     setFocarContatosNaFicha(false);
@@ -2074,12 +2074,11 @@ export function App({
           : ROTA_DA_LISTA_DE_PDIS;
       // T229 — no Recrutamento, a URL diz a tela do módulo.
       const noRecrutamento =
-        (exibido === "recrutamento" || exibido === "banco-de-talentos") &&
-        pedido === exibido;
+        ehDestinoDoRecrutamento(exibido) && pedido === exibido;
       const rotaDeRecrutamentoExibida = noRecrutamento
         ? (rotaDeRecrutamentoDoFragmento(fragmento) ??
-          (exibido === "banco-de-talentos"
-            ? ROTA_DO_BANCO
+          (ehDestinoDoRecrutamento(exibido)
+            ? rotaDoDestinoDoRecrutamento(exibido)
             : ROTA_DA_LISTA_DE_VAGAS))
         : ROTA_DA_LISTA_DE_VAGAS;
       // T200 — com edição pendente no que esta navegação desmontaria (ou com

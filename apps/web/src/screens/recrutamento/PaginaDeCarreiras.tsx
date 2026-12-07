@@ -28,11 +28,11 @@ import { Button } from "../../ui";
 import {
   IconeAparencia,
   IconeAvancar,
+  IconeNovaAba,
   IconeDocumento,
   IconeEnviarArquivo,
   IconeLink,
   IconeMaleta,
-  IconeNovaAba,
   IconeRemover,
 } from "../../ui/icones";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
@@ -53,6 +53,7 @@ import { formatarInteiro } from "../../format/moeda";
 import { AREAS } from "./regrasDoRecrutamento";
 import {
   atalhoDaCarreira,
+  ENDERECO_DO_EXEMPLO,
   enderecoDaCarreira,
   linkCompleto,
   RECRUTAMENTO_TITULO_ID,
@@ -679,6 +680,15 @@ function CriarPagina({
                 {ocupado ? "Criando…" : "Criar minha página"}
                 {ocupado ? null : <IconeAvancar tamanho={16} />}
               </Button>
+              <a
+                className="recrut-carreiras__exemplo"
+                href={ENDERECO_DO_EXEMPLO}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Ver um exemplo
+                <IconeNovaAba tamanho={14} />
+              </a>
             </div>
           </form>
         </div>

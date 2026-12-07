@@ -326,7 +326,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     expect(desenvolvimento).not.toHaveAttribute("aria-current");
   });
 
-  it("Recrutamento (T229: módulo real) começa fechado e, aberto, mostra Vagas e Banco de talentos; fecha de novo", () => {
+  it("Recrutamento (T229: módulo real) começa fechado e, aberto, mostra Vagas, Página de carreiras e Banco de talentos; fecha de novo", () => {
     render(<App papelDoAtor="rh" />);
     const botao = within(navegacao()).getByRole("button", {
       name: "Recrutamento",
@@ -349,7 +349,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
           (b) =>
             b.querySelector(".painel-nav__rotulo")?.firstChild?.textContent,
         ),
-    ).toEqual(["Vagas", "Banco de talentos"]);
+    ).toEqual(["Vagas", "Página de carreiras", "Banco de talentos"]);
     fireEvent.click(botao);
     expect(botao).toHaveAttribute("aria-expanded", "false");
     expect(regiao).not.toBeVisible();

@@ -69,6 +69,7 @@ const ROTA_POR_DESTINO: Readonly<Record<string, string>> = {
   // T229 — o módulo Recrutamento: Vagas e o Banco de talentos (as subtelas
   // vivem dentro dele).
   recrutamento: "#/recrutamento",
+  "pagina-de-carreiras": "#/recrutamento/carreiras",
   "banco-de-talentos": "#/recrutamento/banco-de-talentos",
   // T182 — tela própria do catálogo de jornadas: recarregar volta a ela.
   // T215 — o quadro da escala (o id fica `jornadas-trabalho`) e os turnos,
