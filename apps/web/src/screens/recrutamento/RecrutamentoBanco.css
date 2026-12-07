@@ -81,7 +81,16 @@
 
 /* Lista: vazio, busca e contador do "Filtrar". */
 .recrut-banco__vazio {
+  display: grid;
+  place-items: center;
+  min-height: 420px;
   padding: var(--space-xl) var(--space-md);
+}
+
+/* O cartão já tem borda: o estado vazio dentro dele não repete a moldura. */
+.recrut-banco__vazio .evolli-empty-state {
+  border: 0;
+  background: transparent;
 }
 
 .recrut-banco__busca {

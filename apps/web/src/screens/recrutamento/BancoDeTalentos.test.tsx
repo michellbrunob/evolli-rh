@@ -329,7 +329,7 @@ describe("R-24 — banco de talentos", () => {
     } as unknown as ClienteDoRecrutamento;
     render(<BancoDeTalentos cliente={cliente} onNavegar={onNavegar} />);
     expect(
-      await screen.findByText("Seu banco de talentos começa aqui"),
+      await screen.findByText("Nenhuma pessoa no banco ainda"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Filtrar" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Exportar" })).toBeNull();

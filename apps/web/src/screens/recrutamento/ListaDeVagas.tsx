@@ -313,8 +313,7 @@ export function ListaDeVagas({
           Vagas
         </h1>
         <p className="recrut__subtitulo">
-          Acompanhe cada vaga e quem se candidatou, do primeiro currículo à
-          contratação.
+          Abra vagas, divulgue o link e siga cada candidato até a contratação.
         </p>
       </div>
       {vazio ? null : (

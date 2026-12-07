@@ -438,7 +438,7 @@ export function BancoDeTalentos({
             Banco de talentos
           </h1>
           <p className="recrut__subtitulo">
-            Todas as pessoas que já se candidataram ou se cadastraram, uma linha
+            Quem já se candidatou ou se cadastrou na empresa, reunido numa linha
             por pessoa.
           </p>
         </div>
@@ -511,7 +511,7 @@ export function BancoDeTalentos({
           <EmptyState
             headingLevel={2}
             icon={<IconePessoas tamanho={26} />}
-            title="Seu banco de talentos começa aqui"
+            title="Nenhuma pessoa no banco ainda"
             description="Quem se candidata a uma vaga entra no banco sozinho. Você também pode importar os currículos que já guarda."
             action={
               <span className="recrut__acoes">
