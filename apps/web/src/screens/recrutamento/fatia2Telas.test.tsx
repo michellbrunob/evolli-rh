@@ -191,6 +191,19 @@ describe("T232 — importar currículos (R-26)", () => {
     expect(
       await screen.findByRole("dialog", { name: "Corrigir dados" }),
     ).toHaveClass("ev-janela--lateral");
+    // T232 — CPF e telefone com máscara, também no que veio sem pontuação.
+    fireEvent.change(screen.getByLabelText("CPF (correção)"), {
+      target: { value: "52998224725" },
+    });
+    expect(screen.getByLabelText("CPF (correção)")).toHaveValue(
+      "529.982.247-25",
+    );
+    fireEvent.change(screen.getByLabelText("Telefone com DDD (correção)"), {
+      target: { value: "31999990000" },
+    });
+    expect(screen.getByLabelText("Telefone com DDD (correção)")).toHaveValue(
+      "(31) 99999-0000",
+    );
     fireEvent.change(await screen.findByLabelText("E-mail * (correção)"), {
       target: { value: "ana@exemplo.test" },
     });

@@ -16,6 +16,13 @@ import { textoSemFormatacao } from "./textoFormatado";
 import { plural } from "../../format/plural";
 import { formatarInteiro, formatarReais } from "../../format/moeda";
 import { formatarDiaDoInstante, formatarInstante } from "../../format/data";
+import {
+  digitosNacionaisDoTelefone,
+  mascararCep,
+  mascararTelefone,
+} from "../../format/mascaras";
+
+export { mascararCep };
 
 export const AREAS: Readonly<Record<string, string>> = {
   comercial: "Comercial",
@@ -1060,4 +1067,22 @@ export function mensagemDoArquivo(codigo: string | null): string {
     default:
       return "Não foi possível enviar o arquivo. Tente de novo.";
   }
+}
+
+/** T232 — CPF com máscara progressiva (`000.000.000-00`). */
+export function mascararCpf(texto: string): string {
+  const d = texto.replace(/\D/g, "").slice(0, 11);
+  if (d.length <= 3) return d;
+  if (d.length <= 6) return `${d.slice(0, 3)}.${d.slice(3)}`;
+  if (d.length <= 9) return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6)}`;
+  return `${d.slice(0, 3)}.${d.slice(3, 6)}.${d.slice(6, 9)}-${d.slice(9)}`;
+}
+
+/**
+ * T232 — telefone no campo: com até 11 dígitos nacionais, `(00) 00000-0000`;
+ * outra forma (estrangeiro, legado) aparece como veio.
+ */
+export function telefoneNoCampo(texto: string): string {
+  const d = digitosNacionaisDoTelefone(texto);
+  return d.length <= 11 ? mascararTelefone(d) : texto;
 }

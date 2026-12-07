@@ -14,7 +14,7 @@
  * "Cadastrar pessoa" (com currículo e vaga opcionais) fica aqui também.
  */
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { FormActions, StatusBadge } from "../../components";
+import { CampoMascarado, FormActions, StatusBadge } from "../../components";
 import { Button, Dialog, IconButton, ListaDeEscolha, Sheet } from "../../ui";
 import {
   IconeAdicionarPessoa,
@@ -42,7 +42,13 @@ import {
 } from "../../api/recrutamentoClient";
 import { plural } from "../../format/plural";
 import { useAvisar } from "../pesquisas/avisos";
-import { EXPERIENCIAS, tamanhoLegivel, UFS } from "./regrasDoRecrutamento";
+import {
+  EXPERIENCIAS,
+  mascararCpf,
+  tamanhoLegivel,
+  telefoneNoCampo,
+  UFS,
+} from "./regrasDoRecrutamento";
 import {
   RECRUTAMENTO_TITULO_ID,
   type RotaDeRecrutamento,
@@ -1277,7 +1283,7 @@ export function CamposDaPessoa({
   readonly onMudar: (campo: keyof DadosDigitados, valor: string) => void;
 }) {
   const campo = (
-    k: Exclude<keyof DadosDigitados, "uf" | "experiencia">,
+    k: Exclude<keyof DadosDigitados, "uf" | "experiencia" | "cpf" | "telefone">,
     texto: string,
     extra: Record<string, unknown> = {},
     classe?: string,
@@ -1297,6 +1303,50 @@ export function CamposDaPessoa({
       {erros[k] ? (
         <span className="recrut__erro" role="alert">
           {erros[k]}
+        </span>
+      ) : null}
+    </label>
+  );
+  // T232 — CPF e telefone sempre com máscara, inclusive no que chegou
+  // sem pontuação; a API grava só os dígitos.
+  const cpf = (classe?: string) => (
+    <label className={classe ? `recrut__campo ${classe}` : "recrut__campo"}>
+      <span>CPF</span>
+      <input
+        className="recrut__campo-texto"
+        value={mascararCpf(dados.cpf)}
+        disabled={bloqueado}
+        autoComplete="off"
+        inputMode="numeric"
+        maxLength={14}
+        placeholder="000.000.000-00"
+        aria-label={`CPF (${rotulo})`}
+        aria-invalid={erros.cpf ? true : undefined}
+        onChange={(e) => onMudar("cpf", mascararCpf(e.target.value))}
+      />
+      {erros.cpf ? (
+        <span className="recrut__erro" role="alert">
+          {erros.cpf}
+        </span>
+      ) : null}
+    </label>
+  );
+  const telefone = (
+    <label className="recrut__campo">
+      <span>Telefone com DDD</span>
+      <CampoMascarado
+        className="recrut__campo-texto"
+        mascara="telefone"
+        value={telefoneNoCampo(dados.telefone)}
+        onValorChange={(v) => onMudar("telefone", v)}
+        disabled={bloqueado}
+        placeholder="(00) 00000-0000"
+        aria-label={`Telefone com DDD (${rotulo})`}
+        aria-invalid={erros.telefone ? true : undefined}
+      />
+      {erros.telefone ? (
+        <span className="recrut__erro" role="alert">
+          {erros.telefone}
         </span>
       ) : null}
     </label>
@@ -1323,14 +1373,8 @@ export function CamposDaPessoa({
         {campo("nome", "Nome *")}
         {campo("sobrenome", "Sobrenome")}
         {campo("email", "E-mail *", { type: "email" }, inteiro)}
-        {campo("cpf", "CPF", {
-          inputMode: "numeric",
-          placeholder: "000.000.000-00",
-        })}
-        {campo("telefone", "Telefone com DDD", {
-          inputMode: "tel",
-          placeholder: "(00) 00000-0000",
-        })}
+        {cpf()}
+        {telefone}
         {campo("cidade", "Cidade")}
         {uf}
         {campo(
@@ -1372,8 +1416,8 @@ export function CamposDaPessoa({
       {campo("nome", "Nome *")}
       {campo("sobrenome", "Sobrenome")}
       {campo("email", "E-mail *", { type: "email" })}
-      {campo("cpf", "CPF", { inputMode: "numeric" })}
-      {campo("telefone", "Telefone com DDD", { inputMode: "tel" })}
+      {cpf()}
+      {telefone}
       {campo("cidade", "Cidade")}
       {uf}
       {campo("cargoDesejado", "Cargo desejado")}

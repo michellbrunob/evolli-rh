@@ -309,9 +309,23 @@ describe("T232 — ficha do candidato em abas", () => {
         "Necessário para o candidato responder pesquisas.",
       ),
     ).toBeInTheDocument();
+    // T232 — CPF, telefone e CEP com máscara enquanto digita.
     fireEvent.change(within(dialogo).getByLabelText(/^CPF/), {
-      target: { value: "529.982.247-25" },
+      target: { value: "52998224725" },
     });
+    expect(within(dialogo).getByLabelText(/^CPF/)).toHaveValue(
+      "529.982.247-25",
+    );
+    fireEvent.change(within(dialogo).getByLabelText(/^Telefone com DDD/), {
+      target: { value: "31999990000" },
+    });
+    expect(within(dialogo).getByLabelText(/^Telefone com DDD/)).toHaveValue(
+      "(31) 99999-0000",
+    );
+    fireEvent.change(within(dialogo).getByLabelText(/^CEP/), {
+      target: { value: "30140072" },
+    });
+    expect(within(dialogo).getByLabelText(/^CEP/)).toHaveValue("30140-072");
     expect(salvar).toBeEnabled();
     fireEvent.click(salvar);
     await waitFor(() =>

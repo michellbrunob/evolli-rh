@@ -79,8 +79,11 @@ import {
   nomeCompleto,
   ORIGEM_DO_TALENTO,
   semAcento,
+  mascararCep,
+  mascararCpf,
   tamanhoLegivel,
   telefoneLegivel,
+  telefoneNoCampo,
   UFS,
 } from "./regrasDoRecrutamento";
 import {
@@ -1781,13 +1784,25 @@ export function JanelaDeCorrigirDados({
         {campo(
           "cpf",
           "CPF",
-          { inputMode: "numeric", autoComplete: "off" },
+          {
+            inputMode: "numeric",
+            autoComplete: "off",
+            maxLength: 14,
+            placeholder: "000.000.000-00",
+            value: mascararCpf(d?.cpf ?? ""),
+            onChange: (e: { target: HTMLInputElement }) =>
+              d && setD({ ...d, cpf: mascararCpf(e.target.value) }),
+          },
           "Necessário para o candidato responder pesquisas.",
         )}
         {campo("email", "E-mail", { type: "email", autoComplete: "off" })}
         {campo("telefone", "Telefone com DDD", {
           inputMode: "tel",
           autoComplete: "off",
+          placeholder: "(00) 00000-0000",
+          value: telefoneNoCampo(d?.telefone ?? ""),
+          onChange: (e: { target: HTMLInputElement }) =>
+            d && setD({ ...d, telefone: telefoneNoCampo(e.target.value) }),
         })}
         {campo(
           "cep",
@@ -1795,6 +1810,10 @@ export function JanelaDeCorrigirDados({
           {
             inputMode: "numeric",
             autoComplete: "off",
+            placeholder: "00000-000",
+            value: mascararCep(d?.cep ?? ""),
+            onChange: (e: { target: HTMLInputElement }) =>
+              d && setD({ ...d, cep: mascararCep(e.target.value) }),
             onBlur: (e: { target: HTMLInputElement }) =>
               buscarCep(e.target.value),
           },
