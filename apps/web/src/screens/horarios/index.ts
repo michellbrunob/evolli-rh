@@ -21,10 +21,6 @@ export {
 } from "./CalendarioFeriadosScreen";
 export { CadastrosScreen } from "./CadastrosScreen";
 export {
-  CENTROS_CUSTO_TITULO_ID,
-  CentrosCustoScreen,
-} from "./CentrosCustoScreen";
-export {
   CIDADES_LOCALIDADES_TITULO_ID,
   CidadesLocalidadesScreen,
 } from "./CidadesLocalidadesScreen";
@@ -36,10 +32,6 @@ export {
   ESTRUTURA_ORGANIZACIONAL_TITULO_ID,
   EstruturaOrganizacionalScreen,
 } from "./EstruturaOrganizacionalScreen";
-export {
-  FUNCOES_CARGOS_TITULO_ID,
-  FuncoesCargosScreen,
-} from "./FuncoesCargosScreen";
 export {
   MOTIVOS_AUSENCIA_JUSTIFICATIVAS_TITULO_ID,
   MotivosAusenciaJustificativasScreen,

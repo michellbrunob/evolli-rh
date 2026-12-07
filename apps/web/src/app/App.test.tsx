@@ -132,14 +132,10 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
     expect(screen.queryByRole("tab", { name: "Horários" })).toBeNull();
   });
 
-  it("Cadastros > aba local 'Estrutura organizacional' continua acessível, sem regressão em Horários (T043/T073)", () => {
+  it("Cadastros abre a Estrutura organizacional numa página só, com abas próprias (T073/T233)", () => {
     render(<App papelDoAtor="rh" />);
     fireEvent.click(
       screen.getByRole("button", { name: /^Estrutura organizacional/ }),
-    );
-
-    fireEvent.click(
-      screen.getByRole("tab", { name: "Estrutura organizacional" }),
     );
 
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
@@ -149,7 +145,11 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
         name: "Estrutura organizacional",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Somente RH")).toBeInTheDocument();
+    expect(screen.queryByText("Somente RH")).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Funções e cargos" })).toBeNull();
+    expect(
+      screen.getByRole("tablist", { name: "Cadastros da estrutura" }),
+    ).toBeInTheDocument();
 
     const main = screen.getByRole("main");
     const rotuloId = main.getAttribute("aria-labelledby");
@@ -195,16 +195,17 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
-  it("Cadastros volta para 'Estrutura organizacional' ao sair e voltar ao destino (T073/T182)", () => {
+  it("Cadastros volta para a primeira aba da Estrutura ao sair e voltar ao destino (T073/T233)", () => {
     render(<App papelDoAtor="rh" />);
     fireEvent.click(
       screen.getByRole("button", { name: /^Estrutura organizacional/ }),
     );
 
-    fireEvent.click(screen.getByRole("tab", { name: "Funções e cargos" }));
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Funções e cargos" }),
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Unidades" }));
+    expect(screen.getByRole("tab", { name: "Unidades" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
     fireEvent.click(
       screen.getByRole("button", {
@@ -221,6 +222,10 @@ describe("App — shell administrativo + navegação visual (T044)", () => {
         name: "Estrutura organizacional",
       }),
     ).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Cargos" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   it("não referencia autenticação, sessão real ou dado sensível no shell", () => {
@@ -1352,34 +1357,38 @@ describe("T162 — entrada vinda do Hub é validada no shell", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("T182 — dp entra em Estrutura só para consultar: nenhum controle de escrita", () => {
+  it("T182/T233 — dp entra em Estrutura só para consultar: nenhum controle de escrita", () => {
     render(<App papelDoAtor="dp" destinoInicial="cadastros" />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Estrutura organizacional",
     );
-    expect(screen.getByText("Somente consulta")).toBeInTheDocument();
     const main = screen.getByRole("main");
-    for (const aba of ["Funções e cargos", "Centros de custo"]) {
-      fireEvent.click(screen.getByRole("tab", { name: aba }));
-      expect(within(main).getByText("Somente consulta")).toBeInTheDocument();
-    }
     expect(
-      within(main)
-        .queryAllByRole("button")
-        .filter((b) =>
-          /^(Nova|Novo|Editar|Inativar|Reativar)\b/.test(
-            b.textContent?.trim() ?? "",
+      within(main).getByText(/Só o RH altera esta estrutura\./),
+    ).toBeInTheDocument();
+    for (const aba of ["Cargos", "Centros de custo", "Unidades"]) {
+      fireEvent.click(screen.getByRole("tab", { name: aba }));
+      expect(
+        within(main)
+          .queryAllByRole("button")
+          .filter((b) =>
+            /^(Nova|Novo|Editar|Inativar|Reativar)\b/.test(
+              b.textContent?.trim() ?? "",
+            ),
           ),
-        ),
-    ).toEqual([]);
+      ).toEqual([]);
+      expect(
+        within(main).queryByRole("button", { name: /^Ações d/ }),
+      ).toBeNull();
+    }
   });
 
-  it("T182 — rh segue com a criação em Estrutura", () => {
+  it("T182/T233 — rh segue com a criação em Estrutura", () => {
     render(<App papelDoAtor="rh" destinoInicial="cadastros" />);
     expect(
-      screen.getByRole("button", { name: "Nova unidade" }),
+      screen.getByRole("button", { name: "Novo cargo" }),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Somente consulta")).toBeNull();
+    expect(screen.queryByText(/Só o RH altera/)).toBeNull();
   });
 
   it("destino funcional NÃO concedido ao papel cai na aterrissagem do papel", () => {

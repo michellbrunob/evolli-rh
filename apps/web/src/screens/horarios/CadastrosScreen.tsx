@@ -1,6 +1,7 @@
 /**
  * Cadastros (T073) — wrapper de navegação local entre "Estrutura
- * organizacional" (padrão, T073), "Calendário de feriados" (T076),
+ * organizacional" (padrão, T073; desde a T233 uma página só, com Cargos e
+ * Centros de custo dentro dela), "Calendário de feriados" (T076),
  * "Políticas de Banco de Horas" (T078), "Funções e cargos" (T080),
  * "Motivos de ausência e justificativas" (T081), "Centros de custo" (T083),
  * "Tipos de documento" (T084), "Motivos de desligamento" (T085),
@@ -17,8 +18,7 @@
  * e do "Pessoas" — T072). Como só a aba ativa é renderizada por vez, existe
  * sempre exatamente um `h1` na página — cada tela
  * (`EstruturaOrganizacionalScreen`, `CalendarioFeriadosScreen`,
- * `PoliticasBancoHorasScreen`, `FuncoesCargosScreen`,
- * `MotivosAusenciaJustificativasScreen`, `CentrosCustoScreen`,
+ * `PoliticasBancoHorasScreen`, `MotivosAusenciaJustificativasScreen`,
  * `TiposDocumentoScreen`, `MotivosDesligamentoScreen`, `EscolaridadeScreen`,
  * `CidadesLocalidadesScreen`) já traz o seu próprio.
  *
@@ -37,10 +37,6 @@ import {
   CalendarioFeriadosScreen,
 } from "./CalendarioFeriadosScreen";
 import {
-  CENTROS_CUSTO_TITULO_ID,
-  CentrosCustoScreen,
-} from "./CentrosCustoScreen";
-import {
   CIDADES_LOCALIDADES_TITULO_ID,
   CidadesLocalidadesScreen,
 } from "./CidadesLocalidadesScreen";
@@ -52,10 +48,6 @@ import {
   ESTRUTURA_ORGANIZACIONAL_TITULO_ID,
   EstruturaOrganizacionalScreen,
 } from "./EstruturaOrganizacionalScreen";
-import {
-  FUNCOES_CARGOS_TITULO_ID,
-  FuncoesCargosScreen,
-} from "./FuncoesCargosScreen";
 import {
   MOTIVOS_AUSENCIA_JUSTIFICATIVAS_TITULO_ID,
   MotivosAusenciaJustificativasScreen,
@@ -78,9 +70,7 @@ type AbaCadastros =
   | "estrutura"
   | "feriados"
   | "politicas_bh"
-  | "funcoes_cargos"
   | "motivos_ausencia_justificativas"
-  | "centros_custo"
   | "tipos_documento"
   | "motivos_desligamento"
   | "escolaridade"
@@ -114,22 +104,10 @@ const ABAS: readonly AbaDefinicao[] = [
     estado: "demonstrativo",
   },
   {
-    id: "funcoes_cargos",
-    rotulo: "Funções e cargos",
-    tituloId: FUNCOES_CARGOS_TITULO_ID,
-    estado: "funcional",
-  },
-  {
     id: "motivos_ausencia_justificativas",
     rotulo: "Motivos de ausência e justificativas",
     tituloId: MOTIVOS_AUSENCIA_JUSTIFICATIVAS_TITULO_ID,
     estado: "demonstrativo",
-  },
-  {
-    id: "centros_custo",
-    rotulo: "Centros de custo",
-    tituloId: CENTROS_CUSTO_TITULO_ID,
-    estado: "funcional",
   },
   {
     id: "tipos_documento",
@@ -175,8 +153,8 @@ export interface CadastrosScreenProps {
    * destino. Não é navegação real — só sincroniza o rótulo de acessibilidade. */
   onTituloIdChange?: (tituloId: string) => void;
   /**
-   * T182 — o perfil opera as abas funcionais (Estrutura organizacional,
-   * Funções e cargos, Centros de custo). Sem isso elas são só consulta.
+   * T182 — o perfil opera a Estrutura organizacional (T233: cargos,
+   * departamentos, áreas, centros de custo e unidades). Sem isso, só consulta.
    * Padrão `false`: quem não diz o papel não recebe controle de escrita.
    */
   podeOperar?: boolean;
@@ -199,6 +177,21 @@ export function CadastrosScreen({
   useEffect(() => {
     onTituloIdChange?.(definicaoAtiva.tituloId);
   }, [definicaoAtiva.tituloId, onTituloIdChange]);
+
+  // T233 — no modo funcional a Estrutura organizacional é uma página só
+  // (cargos, departamentos, áreas, centros de custo e unidades em abas
+  // próprias): sem a fileira de abas do contêiner.
+  if (abas.length === 1) {
+    return (
+      <div className="cadastros-screen">
+        <AreaDeEdicao id={AREAS_DE_EDICAO.painelCadastros}>
+          {abaAtiva === "estrutura" ? (
+            <EstruturaOrganizacionalScreen podeOperar={podeOperar} />
+          ) : null}
+        </AreaDeEdicao>
+      </div>
+    );
+  }
 
   return (
     <div className="cadastros-screen">
@@ -252,12 +245,8 @@ export function CadastrosScreen({
             <CalendarioFeriadosScreen />
           ) : abaAtiva === "politicas_bh" ? (
             <PoliticasBancoHorasScreen />
-          ) : abaAtiva === "funcoes_cargos" ? (
-            <FuncoesCargosScreen podeOperar={podeOperar} />
           ) : abaAtiva === "motivos_ausencia_justificativas" ? (
             <MotivosAusenciaJustificativasScreen />
-          ) : abaAtiva === "centros_custo" ? (
-            <CentrosCustoScreen podeOperar={podeOperar} />
           ) : abaAtiva === "tipos_documento" ? (
             <TiposDocumentoScreen />
           ) : abaAtiva === "motivos_desligamento" ? (

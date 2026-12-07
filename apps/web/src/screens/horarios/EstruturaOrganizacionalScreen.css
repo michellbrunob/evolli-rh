@@ -1,154 +1,316 @@
-/**
- * Cadastros > Estrutura organizacional (T104) — só tokens já existentes
- * (tokens.css); sem hexadecimal novo, sem sombra, sem gradiente. Layout
- * responsivo: pilha vertical de seções.
+/*
+ * T233 — Estrutura organizacional no padrão dos módulos: abas sublinhadas,
+ * barra com busca e filtro em pílula, tabela num cartão, menu ⋯ e janelas.
+ * Só tokens de `tokens.css`.
  */
 
-.estrutura-organizacional-screen {
+.estrutura {
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
   min-width: 0;
 }
 
-/* Sem `min-width: 0` aqui, a tabela (mais larga que o viewport em telas
-   estreitas) vazaria rolagem horizontal para a página inteira — mesma técnica
-   já usada em `CadastroHorariosScreen`/`ColaboradoresScreen`. */
-.estrutura-organizacional-screen > * {
+.estrutura > * {
   min-width: 0;
 }
 
-.estrutura-organizacional-screen__section-title {
-  margin: 0 0 var(--space-sm);
-  font-size: var(--text-lead);
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-tight);
-  font-weight: var(--weight-strong);
+/* ---- abas sublinhadas (R-01) ------------------------------------------- */
+.estrutura__abas {
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  border-bottom: 1px solid var(--divisor-cor);
+}
+
+.estrutura__aba {
+  padding: var(--space-xs) var(--space-sm);
+  border: 0;
+  border-bottom: var(--aba-indicador) solid transparent;
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--movimento-curto) ease;
+}
+
+.estrutura__aba:hover {
   color: var(--color-ink);
 }
 
-.estrutura-organizacional-screen__aviso {
+.estrutura__aba[aria-selected="true"] {
+  border-bottom-color: var(--color-action);
+  color: var(--color-ink);
+  font-weight: var(--weight-strong);
+}
+
+.estrutura__aba:focus-visible {
+  outline: var(--focus-width) solid var(--color-action);
+  outline-offset: var(--focus-offset);
+}
+
+.estrutura__painel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+/* ---- barra: busca e pílula (R-04) -------------------------------------- */
+.estrutura__barra {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-sm);
-  background: var(--status-info-surface);
-  border-color: var(--status-info-border);
 }
 
-.estrutura-organizacional-screen__aviso--auditado {
-  background: var(--status-warning-surface);
-  border-color: var(--status-warning-border);
+.estrutura__busca {
+  position: relative;
+  flex: 0 1 20rem;
+  min-width: 12rem;
 }
 
-.estrutura-organizacional-screen__aviso-texto {
-  margin: 0;
-  color: var(--color-ink);
-  flex: 1 1 16rem;
-}
-
-.estrutura-organizacional-screen__erro {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  background: var(--status-danger-surface);
-  border-color: var(--status-danger-border);
-}
-
-/* Filtros — enviados à API como query param `status`. */
-.estrutura-organizacional-screen__filtros {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-md);
-  margin-bottom: var(--space-sm);
-}
-
-.estrutura-organizacional-screen__filtros > .evolli-field {
-  flex: 1 1 12rem;
-  min-width: 0;
-}
-
-.estrutura-organizacional-screen__carregando {
-  margin: 0;
+.estrutura__busca-icone {
+  position: absolute;
+  left: var(--space-sm);
+  top: 50%;
+  display: inline-flex;
+  transform: translateY(-50%);
   color: var(--color-ink-subtle);
-  font-size: var(--text-caption);
+  pointer-events: none;
 }
 
-/* Painel do formulário de criação/edição de unidade. */
-.estrutura-organizacional-screen__formulario {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
+.estrutura__campo {
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-sm) 0 2.25rem;
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
 }
 
-.estrutura-organizacional-screen__form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-lg);
-  max-width: 32rem;
-}
-
-.estrutura-organizacional-screen__form-erro {
-  margin: 0;
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-sm);
-  background: var(--status-danger-surface);
-  color: var(--status-danger-ink);
-}
-
-/* Navegação por abas — Unidades / Departamentos */
-.estrutura-organizacional-screen__abas {
-  display: flex;
-  gap: 0;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.estrutura-organizacional-screen__aba {
-  padding: var(--space-xs) var(--space-md);
-  border: none;
-  border-bottom: var(--aba-indicador) solid transparent;
-  margin-bottom: -1px;
-  background: none;
+.estrutura__filtro {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-md);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.estrutura__filtro[data-state="open"] {
+  border-color: var(--color-action);
+}
+
+.estrutura__filtro-rotulo {
+  color: var(--color-ink-muted);
+}
+
+.estrutura__seta {
   color: var(--color-ink-subtle);
-  font-size: var(--text-body);
-  line-height: var(--leading-normal);
 }
 
-.estrutura-organizacional-screen__aba:hover {
+.estrutura__campo:focus-visible,
+.estrutura__filtro:focus-visible,
+.estrutura__acoes:focus-visible,
+.estrutura__link:focus-visible {
+  outline: var(--focus-width) solid var(--color-action);
+  outline-offset: var(--focus-offset);
+}
+
+.estrutura__lista {
+  min-width: 13rem;
+  padding: var(--space-xs);
+  box-shadow: var(--sombra-flutuante);
+}
+
+.estrutura__opcao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: var(--touch-target);
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-sm);
   color: var(--color-ink);
+  cursor: pointer;
+  outline: none;
 }
 
-.estrutura-organizacional-screen__aba--ativa {
-  color: var(--color-action);
-  border-bottom-color: var(--color-action);
+.estrutura__opcao[data-highlighted] {
+  background: var(--surface-neutral);
+}
+
+.estrutura__opcao[data-state="checked"] {
   font-weight: var(--weight-strong);
 }
 
-@media (max-width: 640px) {
-  .estrutura-organizacional-screen__filtros {
-    flex-direction: column;
-    align-items: stretch;
-  }
+.estrutura__visto {
+  color: var(--color-action);
 }
 
-/* T158 — ações de situação e aviso de resultado. Só tokens existentes. */
-.estrutura-organizacional-screen__acoes {
+/* ---- tabela (R-05) ------------------------------------------------------ */
+.estrutura__tabela {
+  transition: opacity var(--movimento-curto) ease;
+}
+
+.estrutura__tabela[data-carregando] {
+  opacity: 0.6;
+}
+
+.estrutura__item {
+  display: grid;
+  gap: 0.125rem;
+}
+
+.estrutura__nome {
+  font-weight: var(--weight-strong);
+  color: var(--color-ink);
+}
+
+.estrutura__codigo {
+  font-size: var(--text-caption);
+  color: var(--color-ink-subtle);
+}
+
+.estrutura__numero {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.estrutura__celula-acoes {
+  width: calc(var(--botao-icone) + var(--space-md));
+  text-align: right;
+}
+
+.estrutura__acoes {
+  display: inline-grid;
+  place-items: center;
+  width: var(--botao-icone);
+  height: var(--botao-icone);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: transparent;
+  color: var(--color-ink-subtle);
+  cursor: pointer;
+}
+
+.estrutura__acoes:hover,
+.estrutura__acoes[data-state="open"] {
+  background: var(--surface-neutral);
+  color: var(--color-ink);
+}
+
+.estrutura__menu-perigo {
+  color: var(--status-danger-ink);
+}
+
+.estrutura__so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.estrutura__vazio {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-lg);
+  padding: var(--space-xl) var(--space-md);
+}
+
+.estrutura__rodape {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-xs);
-  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
 }
 
-.estrutura-organizacional-screen__resultado {
+.estrutura__resultados,
+.estrutura__aviso,
+.estrutura__aviso-erro,
+.estrutura__carregando {
   margin: 0;
-  min-width: 0;
-  padding: var(--space-xs) var(--space-sm);
-  border: 1px solid var(--status-success-border);
-  border-radius: var(--radius-sm);
-  background: var(--status-success-surface);
-  color: var(--status-success-ink);
   font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+}
+
+.estrutura__aviso-erro {
+  color: var(--status-danger-ink);
+}
+
+.estrutura__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-action);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.estrutura__falha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.estrutura__falha p {
+  margin: 0;
+}
+
+/* ---- janelas (R-07, R-13) ---------------------------------------------- */
+.estrutura-janela__form {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.estrutura-janela__campo {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.estrutura-janela__rotulo {
+  font-weight: var(--weight-strong);
+  color: var(--color-ink);
+}
+
+.estrutura-janela__leitura {
+  display: grid;
+  gap: var(--space-xxs);
+  color: var(--color-ink-muted);
+}
+
+.estrutura-janela__ajuda {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-ink-subtle);
+}
+
+.estrutura-janela__erro-campo,
+.estrutura-janela__erro {
+  margin: 0;
+  color: var(--status-danger-ink);
+}
+
+.estrutura-janela__erro-campo {
+  font-size: var(--text-caption);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .estrutura__aba,
+  .estrutura__tabela {
+    transition: none;
+  }
 }

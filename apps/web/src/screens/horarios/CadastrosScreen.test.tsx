@@ -1,10 +1,11 @@
 /**
  * CadastrosScreen → módulo Estrutura (T073…T087, separado por modo na T159).
  *
- * A T159 dividiu as abas por ESTADO: as que falam com o servidor — hoje
- * Estrutura organizacional, Funções e cargos e Centros de custo — e sete
+ * A T159 dividiu as abas por ESTADO: as que falam com o servidor e sete
  * catálogos de apoio que só desenham exemplos. A T182 tirou daqui a aba
- * Horários: ela virou a tela própria Estrutura › Jornadas de trabalho.
+ * Horários: ela virou a tela própria Estrutura › Jornadas de trabalho. A T233
+ * juntou Funções e cargos e Centros de custo à Estrutura organizacional: o
+ * modo funcional é uma página só, com abas próprias.
  *
  * ## Por que os onze testes de "sem regressão" viraram dois
  *
@@ -23,12 +24,8 @@ import { describe, expect, it, vi } from "vitest";
 import { CadastrosScreen } from "./CadastrosScreen";
 
 /**
- * Abas DESTE contêiner, não as de telas aninhadas.
- *
- * `Estrutura organizacional` tem um tablist próprio (unidades, departamentos,
- * áreas, equipes). Uma busca global por `role="tab"` encontra os dois níveis e
- * acusa duas abas selecionadas — o que seria um falso positivo, porque cada
- * tablist tem a sua seleção.
+ * Abas DESTE contêiner (só no modo demonstrativo desde a T233), não as de
+ * telas aninhadas.
  */
 function abasDoContainer() {
   return within(
@@ -36,23 +33,17 @@ function abasDoContainer() {
   ).getAllByRole("tab");
 }
 
-const FUNCIONAIS = [
-  {
-    aba: "Estrutura organizacional",
-    titulo: "Estrutura organizacional",
-    id: "estrutura-organizacional-titulo",
-  },
-  {
-    aba: "Funções e cargos",
-    titulo: "Funções e cargos",
-    id: "funcoes-cargos-titulo",
-  },
-  {
-    aba: "Centros de custo",
-    titulo: "Centros de custo",
-    id: "centros-custo-titulo",
-  },
-] as const;
+/** T233 — as abas de topo que viraram abas dentro da Estrutura. */
+const ABAS_ANTIGAS = ["Funções e cargos", "Centros de custo"] as const;
+
+/** T233 — a ordem do bloco "Cargo e estrutura" da ficha. */
+const ABAS_DA_ESTRUTURA = [
+  "Cargos",
+  "Departamentos",
+  "Áreas",
+  "Centros de custo",
+  "Unidades",
+];
 
 const DEMONSTRATIVAS = [
   {
@@ -88,7 +79,7 @@ const DEMONSTRATIVAS = [
   },
 ] as const;
 
-describe("CadastrosScreen — modo funcional (T073/T080/T083/T182)", () => {
+describe("CadastrosScreen — modo funcional (T073/T182/T233)", () => {
   it("mostra 'Estrutura organizacional' por padrão, com h1 único", () => {
     render(<CadastrosScreen />);
 
@@ -106,23 +97,31 @@ describe("CadastrosScreen — modo funcional (T073/T080/T083/T182)", () => {
     expect(screen.queryByRole("tab", { name: "Horários" })).toBeNull();
   });
 
-  it("expõe as três abas funcionais, na ordem, com aria-selected correto", () => {
+  it("T233 — uma página só: sem a fileira de abas do contêiner", () => {
     render(<CadastrosScreen />);
-
     expect(
-      screen.getByRole("tablist", { name: "Seções de Cadastros" }),
-    ).toBeInTheDocument();
-    const abas = abasDoContainer();
-    expect(abas.map((a) => a.textContent)).toEqual(
-      FUNCIONAIS.map((f) => f.aba),
+      screen.queryByRole("tablist", { name: "Seções de Cadastros" }),
+    ).toBeNull();
+    // "Centros de custo" continua, mas como aba da própria página.
+    expect(screen.queryByRole("tab", { name: "Funções e cargos" })).toBeNull();
+  });
+
+  it("T233 — as abas da página seguem o bloco 'Cargo e estrutura', sem Equipes", () => {
+    render(<CadastrosScreen />);
+    expect(
+      within(screen.getByRole("tablist", { name: "Cadastros da estrutura" }))
+        .getAllByRole("tab")
+        .map((a) => a.textContent),
+    ).toEqual(ABAS_DA_ESTRUTURA);
+    expect(screen.queryByRole("tab", { name: "Equipes" })).toBeNull();
+  });
+
+  it("informa o titleId da Estrutura organizacional", () => {
+    const onTituloIdChange = vi.fn();
+    render(<CadastrosScreen onTituloIdChange={onTituloIdChange} />);
+    expect(onTituloIdChange).toHaveBeenCalledWith(
+      "estrutura-organizacional-titulo",
     );
-    for (const aba of abas) {
-      expect(aba.tagName).toBe("BUTTON");
-      expect(aba).toHaveAttribute(
-        "aria-selected",
-        aba.textContent === "Estrutura organizacional" ? "true" : "false",
-      );
-    }
   });
 
   it("NÃO oferece nenhum catálogo de apoio demonstrativo", () => {
@@ -141,60 +140,21 @@ describe("CadastrosScreen — modo funcional (T073/T080/T083/T182)", () => {
     }
   });
 
-  for (const { aba, titulo, id } of FUNCIONAIS) {
-    it(`troca para '${aba}' com h1 único e informa o titleId`, () => {
-      const onTituloIdChange = vi.fn();
-      render(<CadastrosScreen onTituloIdChange={onTituloIdChange} />);
-
+  it("percorrer as abas da página mantém um h1 só", () => {
+    render(<CadastrosScreen />);
+    for (const aba of ABAS_DA_ESTRUTURA) {
       fireEvent.click(screen.getByRole("tab", { name: aba }));
-
-      expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-      expect(
-        screen.getByRole("heading", { level: 1, name: titulo }),
-      ).toBeInTheDocument();
       expect(screen.getByRole("tab", { name: aba })).toHaveAttribute(
         "aria-selected",
         "true",
       );
-      expect(
-        abasDoContainer().filter(
-          (t) => t.getAttribute("aria-selected") === "true",
-        ),
-      ).toHaveLength(1);
-      expect(onTituloIdChange).toHaveBeenCalledWith(id);
-    });
-  }
-
-  it("percorrer todas as abas e voltar não deixa resíduo", () => {
-    render(<CadastrosScreen />);
-    for (const { aba, titulo } of FUNCIONAIS) {
-      fireEvent.click(screen.getByRole("tab", { name: aba }));
-      const titulos = screen.getAllByRole("heading", { level: 1 });
-      expect(titulos).toHaveLength(1);
-      expect(titulos[0]!.textContent).toBe(titulo);
+      expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     }
-    fireEvent.click(
-      screen.getByRole("tab", { name: "Estrutura organizacional" }),
-    );
-    expect(
-      screen.getByRole("heading", {
-        level: 1,
-        name: "Estrutura organizacional",
-      }),
-    ).toBeInTheDocument();
-  });
-
-  it("clicar de novo na aba ativa não duplica o h1", () => {
-    render(<CadastrosScreen />);
-    fireEvent.click(
-      screen.getByRole("tab", { name: "Estrutura organizacional" }),
-    );
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
   it("não referencia autenticação, sessão, razão social nem dado real", () => {
     render(<CadastrosScreen />);
-    for (const { aba } of FUNCIONAIS) {
+    for (const aba of ABAS_DA_ESTRUTURA) {
       fireEvent.click(screen.getByRole("tab", { name: aba }));
     }
 
@@ -228,7 +188,7 @@ describe("CadastrosScreen — modo demonstrativo (T076/T078/T081/T084/T085/T086/
 
   it("NÃO oferece nenhuma aba funcional", () => {
     render(<CadastrosScreen modo="demonstrativo" />);
-    for (const { aba } of FUNCIONAIS) {
+    for (const aba of ["Estrutura organizacional", ...ABAS_ANTIGAS]) {
       expect(screen.queryByRole("tab", { name: aba })).toBeNull();
     }
   });
