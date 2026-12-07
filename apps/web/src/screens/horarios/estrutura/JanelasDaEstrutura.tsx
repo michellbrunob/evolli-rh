@@ -74,13 +74,20 @@ export function mensagemDaSituacao(inativando: boolean, erro: unknown): string {
   }
   if (status === 409) {
     return inativando
-      ? "O servidor recusou a inativação: a situação já mudou ou ainda há colaborador ou área ativa ligada a este item. Atualize a lista e confira."
+      ? "O servidor recusou a inativação: a situação já mudou ou ainda há colaborador, área ou equipe ativa ligada a este item. Atualize a lista e confira."
       : "O servidor recusou a reativação: a situação já mudou. Atualize a lista e confira.";
   }
   if (status === 422 && !inativando) {
     return "Reative primeiro o departamento desta área.";
   }
   return "Não foi possível concluir. Tente de novo.";
+}
+
+/** Um departamento ou uma empresa, como as janelas os mostram. */
+export interface OpcaoDeVinculo {
+  readonly id: string;
+  readonly nome: string;
+  readonly status: string;
 }
 
 /** O item exibido: o atual ou, enquanto a janela fecha, o último aberto. */
@@ -101,16 +108,27 @@ export function JanelaDoItem({
   def,
   pedido,
   departamentos,
+  empresas,
   onSalvar,
   onFechar,
 }: {
   readonly def: DefinicaoDoTipo;
   readonly pedido: PedidoDoItem | null;
-  /** Departamentos ativos, para a área. */
-  readonly departamentos: readonly { id: string; nome: string }[];
+  /**
+   * Departamentos (para a área); `null` quando a leitura falhou e `undefined`
+   * enquanto carrega.
+   */
+  readonly departamentos: readonly OpcaoDeVinculo[] | null | undefined;
+  /**
+   * Empresas em que o perfil cria; `null` quando a leitura falhou. Com mais de
+   * uma, a criação pede a empresa (a área herda a do departamento).
+   * `undefined` enquanto carrega.
+   */
+  readonly empresas: readonly OpcaoDeVinculo[] | null | undefined;
   readonly onSalvar: (dados: {
     readonly nome: string;
     readonly departamentoId: string;
+    readonly empresaId: string;
   }) => Promise<void>;
   readonly onFechar: () => void;
 }) {
@@ -118,28 +136,54 @@ export function JanelaDoItem({
   const editando = exibido?.item ?? null;
   const [nome, setNome] = useState("");
   const [departamentoId, setDepartamentoId] = useState("");
+  const [empresaId, setEmpresaId] = useState("");
   const [erroNome, setErroNome] = useState<string | null>(null);
   const [erroDepartamento, setErroDepartamento] = useState<string | null>(null);
+  const [erroEmpresa, setErroEmpresa] = useState<string | null>(null);
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const idBase = useId();
   const rotuloDepartamentoId = `${idBase}-departamento-rotulo`;
+  const rotuloEmpresaId = `${idBase}-empresa-rotulo`;
 
   useEffect(() => {
     if (!pedido) return;
     setNome(pedido.item?.nome ?? "");
     setDepartamentoId(pedido.item?.departamentoId ?? "");
+    setEmpresaId("");
     setErroNome(null);
     setErroDepartamento(null);
+    setErroEmpresa(null);
     setErroGeral(null);
     setSalvando(false);
   }, [pedido]);
 
   const nomeLimpo = nome.trim().replace(/\s+/g, " ");
+  // A área herda a empresa do departamento; os demais tipos pedem a empresa
+  // só quando o perfil cria em mais de uma.
+  const criando = pedido !== null && pedido.item === null;
+  const pedeEmpresa =
+    !editando && !def.pedeDepartamento && (empresas?.length ?? 0) > 1;
+  const empresaEscolhida =
+    empresas && empresas.length === 1 ? empresas[0]!.id : empresaId;
+  const semEmpresa =
+    !editando &&
+    !def.pedeDepartamento &&
+    empresas !== undefined &&
+    (empresas?.length ?? 0) === 0;
+  const semDepartamentos =
+    !editando && def.pedeDepartamento && departamentos === null;
+  // Enquanto as listas chegam, Criar espera (sem aviso: é rápido).
+  const aguardando =
+    !editando &&
+    (def.pedeDepartamento
+      ? departamentos === undefined
+      : empresas === undefined);
   const alterado =
     pedido !== null &&
     (nomeLimpo !== (editando?.nome ?? "") ||
-      (!editando && def.pedeDepartamento && departamentoId !== ""));
+      (criando && def.pedeDepartamento && departamentoId !== "") ||
+      (criando && pedeEmpresa && empresaId !== ""));
 
   async function salvar(e: FormEvent) {
     e.preventDefault();
@@ -153,11 +197,19 @@ export function JanelaDoItem({
       setErroDepartamento("Escolha o departamento.");
       invalido = true;
     }
-    if (invalido) return;
+    if (pedeEmpresa && !empresaId) {
+      setErroEmpresa("Escolha a empresa.");
+      invalido = true;
+    }
+    if (invalido || semEmpresa || semDepartamentos || aguardando) return;
     setSalvando(true);
     setErroGeral(null);
     try {
-      await onSalvar({ nome: nomeLimpo, departamentoId });
+      await onSalvar({
+        nome: nomeLimpo,
+        departamentoId,
+        empresaId: empresaEscolhida,
+      });
     } catch (erro) {
       setErroGeral(mensagemDaGravacao(def, erro));
     } finally {
@@ -167,8 +219,11 @@ export function JanelaDoItem({
 
   const formId = `${idBase}-form`;
   const departamentoDoItem = editando?.departamentoId
-    ? departamentos.find((d) => d.id === editando.departamentoId)?.nome
+    ? departamentos?.find((d) => d.id === editando.departamentoId)?.nome
     : undefined;
+  const departamentosAtivos = (departamentos ?? []).filter(
+    (d) => d.status === "ativo",
+  );
 
   return (
     <Dialog
@@ -193,7 +248,11 @@ export function JanelaDoItem({
           >
             Cancelar
           </Button>
-          <Button type="submit" form={formId} disabled={salvando}>
+          <Button
+            type="submit"
+            form={formId}
+            disabled={salvando || semEmpresa || semDepartamentos || aguardando}
+          >
             {salvando ? "Salvando…" : editando ? "Salvar" : "Criar"}
           </Button>
         </FormActions>
@@ -243,7 +302,7 @@ export function JanelaDoItem({
               </span>
               <ListaDeEscolha
                 aria-labelledby={rotuloDepartamentoId}
-                opcoes={departamentos.map((d) => ({
+                opcoes={departamentosAtivos.map((d) => ({
                   valor: d.id,
                   rotulo: d.nome,
                 }))}
@@ -269,13 +328,64 @@ export function JanelaDoItem({
                 >
                   {erroDepartamento}
                 </p>
-              ) : departamentos.length === 0 ? (
+              ) : semDepartamentos ? (
+                <p role="alert" className="estrutura-janela__erro-campo">
+                  Não foi possível carregar os departamentos. Feche a janela e
+                  tente de novo.
+                </p>
+              ) : departamentos !== undefined &&
+                departamentosAtivos.length === 0 ? (
                 <p className="estrutura-janela__ajuda">
                   Nenhum departamento ativo. Crie um na aba Departamentos.
                 </p>
               ) : null}
             </div>
           )
+        ) : null}
+
+        {pedeEmpresa ? (
+          <div className="evolli-field estrutura-janela__campo">
+            <span id={rotuloEmpresaId} className="estrutura-janela__rotulo">
+              Empresa <span aria-hidden="true">*</span>
+            </span>
+            <ListaDeEscolha
+              aria-labelledby={rotuloEmpresaId}
+              opcoes={(empresas ?? []).map((e) => ({
+                valor: e.id,
+                rotulo: e.nome,
+              }))}
+              valor={empresaId}
+              vazio="Escolha a empresa"
+              direcao="abaixo"
+              {...(erroEmpresa
+                ? {
+                    "aria-invalid": true,
+                    "aria-describedby": `${idBase}-empresa-erro`,
+                  }
+                : {})}
+              onMudar={(v) => {
+                setEmpresaId(v);
+                setErroEmpresa(null);
+                setErroGeral(null);
+              }}
+            />
+            {erroEmpresa ? (
+              <p
+                id={`${idBase}-empresa-erro`}
+                className="estrutura-janela__erro-campo"
+              >
+                {erroEmpresa}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+
+        {semEmpresa ? (
+          <p role="alert" className="estrutura-janela__erro">
+            {empresas === null
+              ? "Não foi possível carregar as empresas. Feche a janela e tente de novo."
+              : "Nenhuma empresa disponível para o seu perfil."}
+          </p>
         ) : null}
 
         {editando ? (

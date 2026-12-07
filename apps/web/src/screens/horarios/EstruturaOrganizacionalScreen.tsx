@@ -11,7 +11,6 @@
  * servidor (R-12) e janelas estáveis para criar, editar, inativar e reativar
  * (R-07, R-13). A tela só orienta: quem recusa é o servidor.
  */
-import * as RadixMenu from "@radix-ui/react-dropdown-menu";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, EmptyState, PageHeader, StatusBadge } from "../../components";
 import {
@@ -19,6 +18,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Input,
+  ListaDeEscolha,
   Table,
   TableBody,
   TableCaption,
@@ -30,17 +31,12 @@ import {
   TabsList,
   TabsTrigger,
 } from "../../ui";
-import {
-  IconeAbrir,
-  IconeBuscar,
-  IconeMais,
-  IconeMaisAcoes,
-} from "../../ui/icones";
+import { IconeBuscar, IconeMais, IconeMaisAcoes } from "../../ui/icones";
 import {
   type ColaboradoresPorItemApi,
   contarColaboradoresPorItem,
   listarDepartamentosParaArea,
-  listarEmpresas,
+  listarEmpresasMulti,
 } from "../../api/organizacaoClient";
 import { PaginacaoSimples } from "../pessoas/PaginacaoSimples";
 import {
@@ -56,6 +52,7 @@ import {
 import {
   JanelaDaSituacao,
   JanelaDoItem,
+  type OpcaoDeVinculo,
   type PedidoDoItem,
 } from "./estrutura/JanelasDaEstrutura";
 import "./EstruturaOrganizacionalScreen.css";
@@ -100,46 +97,62 @@ export function EstruturaOrganizacionalScreen({
   const [carregando, setCarregando] = useState(true);
   const [falhou, setFalhou] = useState(false);
 
-  const [empresaId, setEmpresaId] = useState<string | null>(null);
+  // Empresas em que o perfil cria (`null` = a leitura falhou; `undefined` =
+  // ainda carregando).
+  const [empresas, setEmpresas] = useState<
+    readonly OpcaoDeVinculo[] | null | undefined
+  >(undefined);
   const [contagem, setContagem] = useState<ColaboradoresPorItemApi | null>(
     null,
   );
+  // Departamentos, ativos e inativos (`null` = a leitura falhou; `undefined`
+  // = ainda não carregados).
   const [departamentos, setDepartamentos] = useState<
-    readonly { id: string; nome: string; status: string }[]
-  >([]);
+    readonly OpcaoDeVinculo[] | null | undefined
+  >(undefined);
 
   const [pedido, setPedido] = useState<PedidoDoItem | null>(null);
   const [mudandoSituacao, setMudandoSituacao] =
     useState<ItemDaEstrutura | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
 
-  // Empresa ativa (para criar) e a contagem de colaboradores por item. Sem
-  // leitura de colaboradores, a contagem falha e a coluna não aparece.
-  const recarregarContagem = useCallback(async (empresa: string | null) => {
+  // Contagem de colaboradores por item, no escopo da sessão (o mesmo das
+  // listas). Sem leitura de colaboradores ela falha e a coluna não aparece.
+  // Só a resposta do último pedido vale.
+  const pedidoDaContagem = useRef(0);
+  const recarregarContagem = useCallback(async () => {
+    const numero = ++pedidoDaContagem.current;
+    let nova: ColaboradoresPorItemApi | null;
     try {
-      setContagem(await contarColaboradoresPorItem(empresa ?? undefined));
+      nova = await contarColaboradoresPorItem();
     } catch {
-      setContagem(null);
+      nova = null;
     }
+    if (numero === pedidoDaContagem.current) setContagem(nova);
   }, []);
 
   useEffect(() => {
+    void recarregarContagem();
+  }, [recarregarContagem]);
+
+  // Empresas em que o perfil cria: com mais de uma, a janela pede a escolha.
+  useEffect(() => {
     let vivo = true;
     void (async () => {
-      let empresa: string | null = null;
+      let lidas: readonly OpcaoDeVinculo[] | null;
       try {
-        empresa = (await listarEmpresas()).itens[0]?.id ?? null;
+        lidas = (await listarEmpresasMulti()).itens
+          .filter((e) => e.status === "ativo")
+          .map((e) => ({ id: e.id, nome: e.nome, status: e.status }));
       } catch {
-        empresa = null;
+        lidas = null;
       }
-      if (!vivo) return;
-      setEmpresaId(empresa);
-      await recarregarContagem(empresa);
+      if (vivo) setEmpresas(lidas);
     })();
     return () => {
       vivo = false;
     };
-  }, [recarregarContagem]);
+  }, []);
 
   // Departamentos: o nome na coluna das áreas e a lista da janela de área.
   const recarregarDepartamentos = useCallback(async () => {
@@ -149,7 +162,7 @@ export function EstruturaOrganizacionalScreen({
         r.itens.map((d) => ({ id: d.id, nome: d.nome, status: d.status })),
       );
     } catch {
-      setDepartamentos([]);
+      setDepartamentos(null);
     }
   }, []);
 
@@ -183,6 +196,12 @@ export function EstruturaOrganizacionalScreen({
       })
       .then((r) => {
         if (numero !== pedidoAtual.current) return;
+        // A página ficou vazia (o último item dela saiu do filtro): volta para
+        // a última página que ainda tem itens.
+        if (r.itens.length === 0 && pagina > 1 && r.total > 0) {
+          setPagina(Math.ceil(r.total / TAMANHO_DA_PAGINA));
+          return;
+        }
         setLista({ itens: r.itens, total: r.total });
       })
       .catch(() => {
@@ -199,6 +218,7 @@ export function EstruturaOrganizacionalScreen({
     setTipo(novo);
     setBusca("");
     setBuscaAplicada("");
+    setSituacao("");
     setPagina(1);
     setLista(null);
     setAviso(null);
@@ -206,17 +226,14 @@ export function EstruturaOrganizacionalScreen({
 
   const contagemDoTipo = contagem ? contagem[def.chaveDaContagem] : null;
   const nomeDoDepartamento = useMemo(
-    () => new Map(departamentos.map((d) => [d.id, d.nome])),
-    [departamentos],
-  );
-  const departamentosAtivos = useMemo(
-    () => departamentos.filter((d) => d.status === "ativo"),
+    () => new Map((departamentos ?? []).map((d) => [d.id, d.nome])),
     [departamentos],
   );
 
   async function salvarItem(dados: {
     readonly nome: string;
     readonly departamentoId: string;
+    readonly empresaId: string;
   }) {
     const editando = pedido?.item ?? null;
     if (editando) {
@@ -225,7 +242,7 @@ export function EstruturaOrganizacionalScreen({
     } else {
       await def.criar({
         nome: dados.nome,
-        empresaId: empresaId ?? "",
+        empresaId: dados.empresaId,
         departamentoId: dados.departamentoId,
       });
       setAviso(`${dados.nome} foi ${g(def, "criado", "criada")}.`);
@@ -248,7 +265,7 @@ export function EstruturaOrganizacionalScreen({
     );
     setMudandoSituacao(null);
     setVersao((v) => v + 1);
-    void recarregarContagem(empresaId);
+    void recarregarContagem();
     if (tipo === "departamentos") void recarregarDepartamentos();
   }
 
@@ -257,13 +274,11 @@ export function EstruturaOrganizacionalScreen({
   const semFiltro = buscaAplicada === "" && situacao === "";
   const painelId = `estrutura-painel-${tipo}`;
 
-  const opcoesDaSituacao: readonly { valor: Situacao; rotulo: string }[] = [
-    { valor: "", rotulo: g(def, "Todos", "Todas") },
+  const opcoesDaSituacao = [
+    { valor: "", rotulo: `Situação: ${g(def, "Todos", "Todas")}` },
     { valor: "ativo", rotulo: g(def, "Ativos", "Ativas") },
     { valor: "inativo", rotulo: g(def, "Inativos", "Inativas") },
   ];
-  const situacaoAtual =
-    opcoesDaSituacao.find((o) => o.valor === situacao) ?? opcoesDaSituacao[0]!;
 
   return (
     <div className="estrutura">
@@ -278,10 +293,7 @@ export function EstruturaOrganizacionalScreen({
         }
         actions={
           podeOperar ? (
-            <Button
-              onClick={() => setPedido({ item: null })}
-              disabled={!empresaId && !def.pedeDepartamento}
-            >
+            <Button onClick={() => setPedido({ item: null })}>
               <IconeMais tamanho={16} />
               {rotuloDeNovo(def)}
             </Button>
@@ -296,15 +308,25 @@ export function EstruturaOrganizacionalScreen({
             id={`estrutura-aba-${t.tipo}`}
             selected={t.tipo === tipo}
             controls={`estrutura-painel-${t.tipo}`}
-            tabIndex={t.tipo === tipo ? 0 : -1}
             className="estrutura__aba"
             onClick={() => trocarDeAba(t.tipo)}
-            onFocus={() => trocarDeAba(t.tipo)}
           >
             {t.aba}
           </TabsTrigger>
         ))}
       </TabsList>
+
+      {/* Os painéis das abas não selecionadas existem vazios e ocultos, para
+          o `aria-controls` de cada aba apontar para um elemento real. */}
+      {TIPOS_DA_ESTRUTURA.filter((t) => t.tipo !== tipo).map((t) => (
+        <section
+          key={t.tipo}
+          id={`estrutura-painel-${t.tipo}`}
+          role="tabpanel"
+          aria-labelledby={`estrutura-aba-${t.tipo}`}
+          hidden
+        />
+      ))}
 
       <section
         id={painelId}
@@ -317,9 +339,10 @@ export function EstruturaOrganizacionalScreen({
             <span className="estrutura__busca-icone" aria-hidden="true">
               <IconeBuscar tamanho={16} />
             </span>
-            <input
+            <Input
               type="search"
               className="estrutura__campo"
+              autoComplete="off"
               aria-label={`Buscar ${def.plural} por nome ou código`}
               placeholder="Buscar por nome ou código"
               value={busca}
@@ -327,38 +350,16 @@ export function EstruturaOrganizacionalScreen({
             />
           </label>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              className="estrutura__filtro"
-              aria-label={`Situação: ${situacaoAtual.rotulo}`}
-            >
-              <span className="estrutura__filtro-rotulo">Situação:</span>
-              <strong>{situacaoAtual.rotulo}</strong>
-              <IconeAbrir className="estrutura__seta" tamanho={14} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="estrutura__lista">
-              <RadixMenu.RadioGroup
-                value={situacao}
-                onValueChange={(v) => {
-                  setSituacao(v as Situacao);
-                  setPagina(1);
-                }}
-              >
-                {opcoesDaSituacao.map((o) => (
-                  <RadixMenu.RadioItem
-                    key={o.valor || "todas"}
-                    value={o.valor}
-                    className="estrutura__opcao"
-                  >
-                    {o.rotulo}
-                    <RadixMenu.ItemIndicator className="estrutura__visto">
-                      ✓
-                    </RadixMenu.ItemIndicator>
-                  </RadixMenu.RadioItem>
-                ))}
-              </RadixMenu.RadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <ListaDeEscolha
+            className="estrutura__filtro"
+            aria-label="Situação"
+            opcoes={opcoesDaSituacao}
+            valor={situacao}
+            onMudar={(v) => {
+              setSituacao(v as Situacao);
+              setPagina(1);
+            }}
+          />
         </div>
 
         {aviso ? (
@@ -515,7 +516,8 @@ export function EstruturaOrganizacionalScreen({
           <JanelaDoItem
             def={def}
             pedido={pedido}
-            departamentos={departamentosAtivos}
+            departamentos={departamentos}
+            empresas={empresas}
             onSalvar={salvarItem}
             onFechar={() => setPedido(null)}
           />

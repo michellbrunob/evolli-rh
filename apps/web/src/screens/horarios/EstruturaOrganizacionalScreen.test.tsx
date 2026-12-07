@@ -46,7 +46,7 @@ import {
   listarCentrosCusto,
   listarDepartamentos,
   listarDepartamentosParaArea,
-  listarEmpresas,
+  listarEmpresasMulti,
   listarUnidades,
 } from "../../api/organizacaoClient";
 
@@ -116,14 +116,12 @@ const CONTAGEM: ColaboradoresPorItemApi = {
 };
 
 beforeEach(() => {
-  vi.mocked(listarEmpresas).mockResolvedValue({
-    itens: [
+  vi.clearAllMocks();
+  vi.mocked(listarEmpresasMulti).mockResolvedValue(
+    pagina([
       { id: EMPRESA, codigo: "EMP", nome: "Empresa (teste)", status: "ativo" },
-    ],
-    total: 1,
-    pagina: 1,
-    tamanhoPagina: 100,
-  } as never);
+    ]) as never,
+  );
   vi.mocked(contarColaboradoresPorItem).mockResolvedValue(CONTAGEM);
   vi.mocked(listarCargos).mockResolvedValue(pagina([analista, auxiliar]));
   vi.mocked(listarDepartamentos).mockResolvedValue(pagina([financeiro]));
@@ -144,6 +142,11 @@ function aba(nome: string) {
   return within(
     screen.getByRole("tablist", { name: "Cadastros da estrutura" }),
   ).getByRole("tab", { name: nome });
+}
+
+function escolherSituacao(rotulo: string) {
+  fireEvent.click(screen.getByRole("combobox", { name: "Situação" }));
+  fireEvent.click(screen.getByRole("option", { name: rotulo }));
 }
 
 async function abrirAcoes(rotulo: string) {
@@ -226,8 +229,45 @@ describe("T233 — Estrutura organizacional", () => {
       screen.getByRole("button", { name: "Nova área" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Situação: Todas" }),
-    ).toBeInTheDocument();
+      screen.getByRole("combobox", { name: "Situação" }),
+    ).toHaveTextContent("Situação: Todas");
+  });
+
+  it("trocar de aba limpa a busca e a situação", async () => {
+    await montar();
+    escolherSituacao("Inativos");
+    await waitFor(() =>
+      expect(listarCargos).toHaveBeenLastCalledWith({
+        pagina: 1,
+        tamanhoPagina: TAMANHO_DA_PAGINA,
+        status: "inativo",
+      }),
+    );
+    fireEvent.click(aba("Unidades"));
+    await waitFor(() =>
+      expect(listarUnidades).toHaveBeenLastCalledWith({
+        pagina: 1,
+        tamanhoPagina: TAMANHO_DA_PAGINA,
+      }),
+    );
+    expect(
+      screen.getByRole("combobox", { name: "Situação" }),
+    ).toHaveTextContent("Situação: Todas");
+  });
+
+  it("as setas só movem o foco entre as abas; a troca é no clique ou Enter", async () => {
+    await montar();
+    vi.mocked(listarDepartamentos).mockClear();
+    aba("Cargos").focus();
+    fireEvent.keyDown(aba("Cargos"), { key: "ArrowRight" });
+    expect(aba("Departamentos")).toHaveFocus();
+    expect(aba("Cargos")).toHaveAttribute("aria-selected", "true");
+    expect(listarDepartamentos).not.toHaveBeenCalled();
+    for (const t of screen.getAllByRole("tab")) {
+      expect(
+        document.getElementById(t.getAttribute("aria-controls") ?? ""),
+      ).not.toBeNull();
+    }
   });
 
   it("aba vazia sem filtro convida a criar; com busca diz que não encontrou", async () => {
@@ -270,21 +310,15 @@ describe("T233 — Estrutura organizacional", () => {
 
   it("filtro de situação em pílula manda o status ao servidor", async () => {
     await montar();
-    const pilula = screen.getByRole("button", { name: "Situação: Todos" });
-    fireEvent.pointerDown(pilula, {
-      button: 0,
-      ctrlKey: false,
-      pointerType: "mouse",
-    });
-    const menu = await screen.findByRole("menu");
+    const pilula = screen.getByRole("combobox", { name: "Situação" });
+    expect(pilula).toHaveTextContent("Situação: Todos");
+    fireEvent.click(pilula);
     expect(
-      within(menu)
-        .getAllByRole("menuitemradio")
+      within(screen.getByRole("listbox"))
+        .getAllByRole("option")
         .map((o) => o.textContent),
-    ).toEqual(["Todos✓", "Ativos", "Inativos"]);
-    fireEvent.click(
-      within(menu).getByRole("menuitemradio", { name: "Inativos" }),
-    );
+    ).toEqual(["Situação: Todos", "Ativos", "Inativos"]);
+    fireEvent.click(screen.getByRole("option", { name: "Inativos" }));
     await waitFor(() =>
       expect(listarCargos).toHaveBeenLastCalledWith({
         pagina: 1,
@@ -292,9 +326,36 @@ describe("T233 — Estrutura organizacional", () => {
         status: "inativo",
       }),
     );
-    expect(
-      screen.getByRole("button", { name: "Situação: Inativos" }),
-    ).toBeInTheDocument();
+    expect(pilula).toHaveTextContent("Inativos");
+  });
+
+  it("página que ficou vazia volta para a última com itens", async () => {
+    vi.mocked(listarCargos).mockImplementation(async (q) =>
+      q?.pagina === 3
+        ? pagina([], 40)
+        : pagina(
+            Array.from({ length: TAMANHO_DA_PAGINA }, (_, i) => cargo(i + 1)),
+            q?.pagina === 2 ? 40 : 41,
+          ),
+    );
+    render(<EstruturaOrganizacionalScreen podeOperar />);
+    expect(await screen.findByText("41 cargos")).toBeInTheDocument();
+    const paginas = screen.getByRole("navigation", {
+      name: "Páginas de cargos",
+    });
+    fireEvent.click(within(paginas).getByRole("button", { name: /Próxima/ }));
+    await waitFor(() =>
+      expect(listarCargos).toHaveBeenLastCalledWith(
+        expect.objectContaining({ pagina: 2 }),
+      ),
+    );
+    fireEvent.click(within(paginas).getByRole("button", { name: /Próxima/ }));
+    await waitFor(() =>
+      expect(listarCargos).toHaveBeenLastCalledWith(
+        expect.objectContaining({ pagina: 2 }),
+      ),
+    );
+    expect(await screen.findByText("40 cargos")).toBeInTheDocument();
   });
 
   it("paginação pelo total do servidor", async () => {
@@ -474,7 +535,7 @@ describe("T233 — Estrutura organizacional", () => {
     expect(
       await screen.findByText("Analista (teste) foi inativado."),
     ).toBeInTheDocument();
-    expect(contarColaboradoresPorItem).toHaveBeenCalledWith(EMPRESA);
+    expect(contarColaboradoresPorItem).toHaveBeenCalledWith();
   });
 
   it("reativar um inativo", async () => {
@@ -506,6 +567,87 @@ describe("T233 — Estrutura organizacional", () => {
       within(alerta).getByRole("button", { name: "Tentar novamente" }),
     );
     expect(await screen.findByText("Analista (teste)")).toBeInTheDocument();
+  });
+
+  it("com mais de uma empresa, a criação pede a empresa", async () => {
+    const OUTRA = "00000000-0000-0000-0000-000000000002";
+    vi.mocked(listarEmpresasMulti).mockResolvedValue(
+      pagina([
+        {
+          id: EMPRESA,
+          codigo: "EMP",
+          nome: "Empresa (teste)",
+          status: "ativo",
+        },
+        { id: OUTRA, codigo: "OUT", nome: "Outra (teste)", status: "ativo" },
+      ]) as never,
+    );
+    vi.mocked(criarCargo).mockResolvedValue(cargo(9));
+    await montar();
+    fireEvent.click(screen.getByRole("button", { name: "Novo cargo" }));
+    const janela = await screen.findByRole("dialog", { name: "Novo cargo" });
+    await within(janela).findByRole("combobox", { name: /Empresa/ });
+    fireEvent.change(within(janela).getByLabelText(/Nome/), {
+      target: { value: "Supervisor" },
+    });
+    fireEvent.click(within(janela).getByRole("button", { name: "Criar" }));
+    expect(await within(janela).findByText("Escolha a empresa.")).toBeVisible();
+    expect(criarCargo).not.toHaveBeenCalled();
+    fireEvent.click(within(janela).getByRole("combobox", { name: /Empresa/ }));
+    fireEvent.click(screen.getByRole("option", { name: "Outra (teste)" }));
+    fireEvent.click(within(janela).getByRole("button", { name: "Criar" }));
+    await waitFor(() =>
+      expect(criarCargo).toHaveBeenCalledWith({
+        nome: "Supervisor",
+        empresaId: OUTRA,
+      }),
+    );
+  });
+
+  it("sem conseguir ler as empresas, a janela avisa e não cria", async () => {
+    vi.mocked(listarEmpresasMulti).mockRejectedValue(new Error("rede"));
+    await montar();
+    fireEvent.click(screen.getByRole("button", { name: "Novo cargo" }));
+    const janela = await screen.findByRole("dialog", { name: "Novo cargo" });
+    expect(
+      await within(janela).findByText(
+        "Não foi possível carregar as empresas. Feche a janela e tente de novo.",
+      ),
+    ).toBeVisible();
+    expect(
+      within(janela).getByRole("button", { name: "Criar" }),
+    ).toBeDisabled();
+  });
+
+  it("área: falha ao ler os departamentos não finge lista vazia", async () => {
+    vi.mocked(listarDepartamentosParaArea).mockRejectedValue(new Error("rede"));
+    await montar();
+    fireEvent.click(aba("Áreas"));
+    await screen.findByText("Contas a pagar (teste)");
+    fireEvent.click(screen.getByRole("button", { name: "Nova área" }));
+    const janela = await screen.findByRole("dialog", { name: "Nova área" });
+    expect(
+      await within(janela).findByText(
+        /Não foi possível carregar os departamentos\./,
+      ),
+    ).toBeVisible();
+    expect(within(janela).queryByText(/Nenhum departamento ativo/)).toBeNull();
+    expect(
+      within(janela).getByRole("button", { name: "Criar" }),
+    ).toBeDisabled();
+  });
+
+  it("editar área de departamento inativo mostra o nome do departamento", async () => {
+    vi.mocked(listarDepartamentosParaArea).mockResolvedValue(
+      pagina([{ ...financeiro, status: "inativo" }]),
+    );
+    await montar();
+    fireEvent.click(aba("Áreas"));
+    await screen.findByText("Contas a pagar (teste)");
+    const menu = await abrirAcoes("Ações da área Contas a pagar (teste)");
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Editar" }));
+    const janela = await screen.findByRole("dialog", { name: "Editar área" });
+    expect(within(janela).getByText("Financeiro (teste)")).toBeVisible();
   });
 
   it("modo consulta: nenhum controle de escrita em nenhuma aba", async () => {

@@ -80,81 +80,20 @@
   pointer-events: none;
 }
 
+/* O campo é o `Input` do sistema; aqui só o espaço do ícone. */
 .estrutura__campo {
-  width: 100%;
-  min-height: var(--touch-target);
-  padding: 0 var(--space-sm) 0 2.25rem;
-  border: 1px solid var(--borda-controle);
-  border-radius: var(--radius-md);
-  background: var(--surface-canvas);
-  color: var(--color-ink);
-  font: inherit;
+  padding-left: 2.25rem;
 }
 
+/* O filtro é a `ListaDeEscolha` do sistema, em pílula como no Recrutamento. */
 .estrutura__filtro {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-height: var(--touch-target);
-  padding: 0 var(--space-md);
-  border: 1px solid var(--borda-controle);
-  border-radius: var(--radius-pill);
-  background: var(--surface-canvas);
-  color: var(--color-ink);
-  font: inherit;
-  white-space: nowrap;
-  cursor: pointer;
+  min-width: 170px;
 }
 
-.estrutura__filtro[data-state="open"] {
-  border-color: var(--color-action);
-}
-
-.estrutura__filtro-rotulo {
-  color: var(--color-ink-muted);
-}
-
-.estrutura__seta {
-  color: var(--color-ink-subtle);
-}
-
-.estrutura__campo:focus-visible,
-.estrutura__filtro:focus-visible,
 .estrutura__acoes:focus-visible,
 .estrutura__link:focus-visible {
   outline: var(--focus-width) solid var(--color-action);
   outline-offset: var(--focus-offset);
-}
-
-.estrutura__lista {
-  min-width: 13rem;
-  padding: var(--space-xs);
-  box-shadow: var(--sombra-flutuante);
-}
-
-.estrutura__opcao {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-  min-height: var(--touch-target);
-  padding: 0 var(--space-sm);
-  border-radius: var(--radius-sm);
-  color: var(--color-ink);
-  cursor: pointer;
-  outline: none;
-}
-
-.estrutura__opcao[data-highlighted] {
-  background: var(--surface-neutral);
-}
-
-.estrutura__opcao[data-state="checked"] {
-  font-weight: var(--weight-strong);
-}
-
-.estrutura__visto {
-  color: var(--color-action);
 }
 
 /* ---- tabela (R-05) ------------------------------------------------------ */
