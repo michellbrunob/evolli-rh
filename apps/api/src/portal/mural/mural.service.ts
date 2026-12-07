@@ -54,6 +54,7 @@ import {
   podeEditarComentario,
   podeExcluirComentario,
   trechoParaEmail,
+  type FormatoDoEvento,
   type PedidoDePublicacao,
   type RespostaDePresenca,
   type TipoDaPublicacao,
@@ -504,7 +505,15 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  async publicar(dto: PedidoDePublicacao, ctx: PessoasAuditContext) {
+  /**
+   * T234 (D6) — `limiteDeEventosFuturos`: o Calendário do RH publica com o
+   * teto dele (20), contado sob a mesma trava da empresa.
+   */
+  async publicar(
+    dto: PedidoDePublicacao,
+    ctx: PessoasAuditContext,
+    opcoes: { limiteDeEventosFuturos?: number } = {},
+  ) {
     const empresaId = this.empresaDe(ctx);
     const agora = new Date();
     const dados = recusar(() => conferirPublicacao(dto, agora));
@@ -538,7 +547,11 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
             eventoInicio: { gt: agora },
           },
         });
-        if (futuros >= LIMITES_DO_MURAL.eventosFuturos) {
+        const teto = Math.min(
+          LIMITES_DO_MURAL.eventosFuturos,
+          opcoes.limiteDeEventosFuturos ?? LIMITES_DO_MURAL.eventosFuturos,
+        );
+        if (futuros >= teto) {
           throw new RecusaDeNegocioException("mural_evento_limite");
         }
       }
@@ -835,6 +848,74 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
       );
     });
     return this.uma(this.leitorDoRh(ctx), publicacaoId);
+  }
+
+  /**
+   * T234 (D6) — o Calendário do RH edita o evento do Mural por inteiro:
+   * nome, início, término, formato, local e texto (já conferidos pelo
+   * calendário). Levar um evento passado para o futuro respeita o teto de
+   * eventos futuros, sob a mesma trava da publicação.
+   */
+  async editarEvento(
+    publicacaoId: string,
+    dados: {
+      titulo: string;
+      eventoInicio: Date;
+      eventoFim: Date | null;
+      eventoFormato: FormatoDoEvento;
+      eventoLocal: string | null;
+      texto: string | null;
+    },
+    ctx: PessoasAuditContext,
+    limiteDeEventosFuturos: number = LIMITES_DO_MURAL.eventosFuturos,
+  ): Promise<void> {
+    const empresaId = this.empresaDe(ctx);
+    const agora = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      const pub = await this.daEmpresa(tx, publicacaoId, empresaId);
+      if (pub.tipo !== "evento") {
+        throw new RecusaDeNegocioException("mural_nao_e_evento");
+      }
+      const futuroAntes = pub.eventoInicio !== null && pub.eventoInicio > agora;
+      if (!futuroAntes && dados.eventoInicio > agora) {
+        const trava = `mural_eventos:${empresaId}`;
+        await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(${trava}))) AS t`;
+        const futuros = await tx.muralPublicacao.count({
+          where: {
+            empresaId,
+            tipo: "evento",
+            excluidaEm: null,
+            eventoInicio: { gt: agora },
+          },
+        });
+        if (
+          futuros >=
+          Math.min(LIMITES_DO_MURAL.eventosFuturos, limiteDeEventosFuturos)
+        ) {
+          throw new RecusaDeNegocioException("mural_evento_limite");
+        }
+      }
+      await tx.muralPublicacao.update({
+        where: { id: pub.id },
+        data: {
+          titulo: dados.titulo,
+          texto: dados.texto,
+          eventoInicio: dados.eventoInicio,
+          eventoFim: dados.eventoFim,
+          eventoFormato: dados.eventoFormato,
+          eventoLocal: dados.eventoLocal,
+          editadoEm: agora,
+        },
+      });
+      await this.auditoria.registrarMutacao(
+        tx,
+        ctx,
+        "portal_mural_editada",
+        "portal_mural",
+        pub.id,
+        empresaId,
+      );
+    });
   }
 
   async fixar(publicacaoId: string, fixada: boolean, ctx: PessoasAuditContext) {

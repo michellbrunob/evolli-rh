@@ -219,6 +219,12 @@ model AccessUser {
   portalPedidosFeitos            PortalPedido[]               @relation("PortalPedidoFeitoPor")
   portalPedidosDecididos         PortalPedido[]               @relation("PortalPedidoDecididoPor")
 
+  // T234 — Calendário do RH: eventos que a conta criou, em que participa,
+  // e as preferências da tela (por empresa).
+  calendarioEventos       CalendarioEvento[]       @relation("CalendarioEventoAutor")
+  calendarioParticipacoes CalendarioParticipante[] @relation("CalendarioParticipanteConta")
+  calendarioPreferencias  CalendarioPreferencia[]  @relation("CalendarioPreferenciaDaConta")
+
   @@index([companyId])
   @@map("access_user")
 }
@@ -939,6 +945,15 @@ enum AuditAction {
   recrutamento_documento_baixado               @map("recrutamento.documento.baixado")
   recrutamento_anotacao_editada                @map("recrutamento.anotacao.editada")
   recrutamento_reprovacao_avisada              @map("recrutamento.reprovacao.avisada")
+  // T234 — Calendário do RH: só ids (evento, empresa) — nunca título,
+  // anotação, local, pessoas ou datas.
+  calendario_evento_criado                     @map("calendario.evento.criado")
+  calendario_evento_alterado                   @map("calendario.evento.alterado")
+  calendario_evento_arquivado                  @map("calendario.evento.arquivado")
+  calendario_ocorrencia_alterada               @map("calendario.ocorrencia.alterada")
+  calendario_serie_dividida                    @map("calendario.serie.dividida")
+  calendario_pendencia_marcada                 @map("calendario.pendencia.marcada")
+  calendario_limite_alterado                   @map("calendario.limite.alterado")
 }
 
 enum AuditResult {
@@ -1160,6 +1175,12 @@ model Empresa {
   muralPublicacoes  MuralPublicacao[]
   muralAnexos       MuralAnexo[]
   muralImagemFixada MuralImagemFixada?
+
+  // T234 — Calendário do RH.
+  calendarioEventos      CalendarioEvento[]
+  calendarioPendencias   CalendarioPendenciaEstado[]
+  calendarioConfig       CalendarioConfigEmpresa?
+  calendarioPreferencias CalendarioPreferencia[]
 
   @@index([status])
   @@map("empresa")
@@ -1547,6 +1568,8 @@ model Colaborador {
   /// T224 — dados bancários e formação acadêmica (por empresa).
   contasBancarias            ContaBancariaColaborador[]
   formacoes                  FormacaoColaborador[]
+  /// T234 — eventos do calendário em que a pessoa participa.
+  calendarioParticipacoes    CalendarioParticipante[]
 
   @@index([situacao])
   @@map("colaborador")
@@ -5697,4 +5720,135 @@ model OrganogramaColaborador {
   @@id([empresaId, colaboradorId])
   @@index([colaboradorId])
   @@map("organograma_colaborador")
+}
+
+/// T234 — evento do Calendário do RH (D3): reunião, evento ou tarefa da
+/// equipe. `visibilidade`: `privado` (só o autor) ou `equipe` (quem lê o
+/// calendário na empresa); "Toda a empresa" é publicação do Mural (D6), não
+/// linha aqui. Horas `HH:MM` no fuso de São Paulo (nulas = dia inteiro).
+/// Repetição: `nenhuma | diaria | semanal | mensal | anual`, intervalo 1–12,
+/// dias da semana (só na semanal), fim por data OU vezes (1–500); "a cada
+/// 15 dias" = semanal com intervalo 2. `serieOrigemId`: a série de onde esta
+/// nasceu ao dividir ("Este e os seguintes"). Excluir arquiva (o registro
+/// fica).
+model CalendarioEvento {
+  id             String    @id @default(uuid())
+  empresaId      String    @map("empresa_id")
+  autorId        String    @map("autor_id")
+  tipo           String
+  titulo         String    @db.VarChar(200)
+  data           DateTime  @db.Date
+  horaInicio     String?   @map("hora_inicio") @db.VarChar(5)
+  horaFim        String?   @map("hora_fim") @db.VarChar(5)
+  local          String?   @db.VarChar(300)
+  anotacao       String?   @db.VarChar(2000)
+  visibilidade   String
+  prioridade     String?
+  concluida      Boolean   @default(false)
+  repeticao      String    @default("nenhuma")
+  intervalo      Int       @default(1)
+  diasDaSemana   Int[]     @default([]) @map("dias_da_semana")
+  repeteAte      DateTime? @map("repete_ate") @db.Date
+  repeteVezes    Int?      @map("repete_vezes")
+  serieOrigemId  String?   @map("serie_origem_id")
+  arquivadoEm    DateTime? @map("arquivado_em")
+  arquivadoPorId String?   @map("arquivado_por_id")
+  criadoEm       DateTime  @default(now()) @map("criado_em")
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  empresa       Empresa                  @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  autor         AccessUser               @relation("CalendarioEventoAutor", fields: [autorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  excecoes      CalendarioExcecao[]
+  participantes CalendarioParticipante[]
+
+  @@index([empresaId, data])
+  @@index([autorId])
+  @@map("calendario_evento")
+}
+
+/// T234 — uma data da série com tratamento próprio ("Só este", R-12):
+/// cancelada, concluída (tarefa) ou com campos alterados só nela (`campos`,
+/// JSON conferido no serviço: título, data, início, fim, local, anotação).
+/// `dataNova` repete `campos.data`, para achar pela janela a data movida.
+model CalendarioExcecao {
+  id             String    @id @default(uuid())
+  eventoId       String    @map("evento_id")
+  dataOcorrencia DateTime  @map("data_ocorrencia") @db.Date
+  cancelada      Boolean   @default(false)
+  concluida      Boolean?
+  campos         Json?
+  dataNova       DateTime? @map("data_nova") @db.Date
+  atualizadoEm   DateTime  @updatedAt @map("atualizado_em")
+
+  evento CalendarioEvento @relation(fields: [eventoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([eventoId, dataOcorrencia])
+  @@index([dataNova])
+  @@map("calendario_excecao")
+}
+
+/// T234 — participante do evento: uma conta da equipe (RH, DP, master) OU
+/// um colaborador (exatamente um dos dois, por CHECK).
+model CalendarioParticipante {
+  id            String  @id @default(uuid())
+  eventoId      String  @map("evento_id")
+  usuarioId     String? @map("usuario_id")
+  colaboradorId String? @map("colaborador_id")
+
+  evento      CalendarioEvento @relation(fields: [eventoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  usuario     AccessUser?      @relation("CalendarioParticipanteConta", fields: [usuarioId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  colaborador Colaborador?     @relation(fields: [colaboradorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@unique([eventoId, usuarioId])
+  @@unique([eventoId, colaboradorId])
+  @@index([usuarioId])
+  @@index([colaboradorId])
+  @@map("calendario_participante")
+}
+
+/// T234 — estado de um prazo das Pendências (D12), da empresa toda. A chave
+/// é `tipo|colaborador|data` (colaborador vazio no prazo sem pessoa).
+/// Resolver ou adiar não apaga o prazo do calendário.
+model CalendarioPendenciaEstado {
+  empresaId       String    @map("empresa_id")
+  chave           String    @db.VarChar(120)
+  resolvidaEm     DateTime? @map("resolvida_em")
+  resolvidaPorId  String?   @map("resolvida_por_id")
+  adiadoPara      DateTime? @map("adiado_para") @db.Date
+  atualizadoPorId String    @map("atualizado_por_id")
+  atualizadoEm    DateTime  @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([empresaId, chave])
+  @@map("calendario_pendencia_estado")
+}
+
+/// T234 — configuração do calendário por empresa (D14): o limite de fora por
+/// departamento, em % (10 a 50, de 10 em 10; padrão 30).
+model CalendarioConfigEmpresa {
+  empresaId     String   @id @map("empresa_id")
+  limiteForaPct Int      @default(30) @map("limite_fora_pct")
+  atualizadoEm  DateTime @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@map("calendario_config_empresa")
+}
+
+/// T234 — preferências da tela do calendário por conta e empresa (D13):
+/// visão, camadas, fim de semana e início da semana (JSON conferido no
+/// serviço). Nenhum dado pessoal.
+model CalendarioPreferencia {
+  userId       String   @map("user_id")
+  empresaId    String   @map("empresa_id")
+  preferencias Json
+  atualizadoEm DateTime @updatedAt @map("atualizado_em")
+
+  user    AccessUser @relation("CalendarioPreferenciaDaConta", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  empresa Empresa    @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@id([userId, empresaId])
+  @@index([empresaId])
+  @@map("calendario_preferencia")
 }

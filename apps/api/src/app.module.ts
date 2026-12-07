@@ -23,6 +23,7 @@ import { DashboardModule } from "./dashboard/dashboard.module";
 import { PortalModule } from "./portal/portal.module";
 import { RecrutamentoModule } from "./recrutamento/recrutamento.module";
 import { VersaoModule } from "./versao/versao.module";
+import { CalendarioModule } from "./calendario/calendario.module";
 
 @Module({
   imports: [
@@ -58,6 +59,8 @@ import { VersaoModule } from "./versao/versao.module";
     // T224 — Portal do colaborador.
     PortalModule,
     RecrutamentoModule,
+    // T234 — Calendário do RH.
+    CalendarioModule,
     // T227 — a release em execução, para o aviso de versão nova.
     VersaoModule,
   ],

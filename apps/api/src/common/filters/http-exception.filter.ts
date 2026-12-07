@@ -33,6 +33,11 @@ import {
   type CodigoDoRecrutamento,
 } from "../../recrutamento/recusa-do-recrutamento";
 import type { ErroDoCampo as ErroDoCampoDoRecrutamento } from "../../recrutamento/regras-recrutamento";
+import {
+  RecusaDoCalendarioException,
+  type CodigoDoCalendario,
+} from "../../calendario/recusa-do-calendario";
+import type { ErroDoEvento } from "../../calendario/regras-evento";
 import type {
   BloqueioDoPedido,
   RecusaDeCampo,
@@ -53,7 +58,12 @@ interface ErrorBody {
     | ConflitoDeDocumentoException["codigo"]
     | CodigoDeConflitoDoPdi
     | CodigoDoPortal
-    | CodigoDoRecrutamento;
+    | CodigoDoRecrutamento
+    | CodigoDoCalendario;
+  /** T234 — Calendário: a mensagem própria (texto fixo do código). */
+  mensagem?: string;
+  /** T234 — Calendário: campos recusados com a mensagem fixa (sem valor). */
+  camposDoCalendario?: readonly ErroDoEvento[];
   /** T229 — Recrutamento: campos recusados (nome e motivo, sem valor). */
   camposRecusados?: readonly ErroDoCampoDoRecrutamento[];
   /** T224 — Portal: tentativas de CPF restantes no convite. */
@@ -190,6 +200,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
               ? {
                   camposRecusados: exception.campos.map(
                     ({ campo, motivo }) => ({ campo, motivo }),
+                  ),
+                }
+              : {}),
+          }
+        : {}),
+      // T234 — Calendário: código, mensagem fixa e os campos (caminho e
+      // mensagem de listas fechadas). Nunca valor enviado.
+      ...(exception instanceof RecusaDoCalendarioException
+        ? {
+            codigo: exception.codigo,
+            mensagem: exception.mensagem,
+            ...(exception.campos.length > 0
+              ? {
+                  camposDoCalendario: exception.campos.map(
+                    ({ campo, mensagem }) => ({ campo, mensagem }),
                   ),
                 }
               : {}),

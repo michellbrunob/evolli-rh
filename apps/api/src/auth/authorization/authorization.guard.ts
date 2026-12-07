@@ -32,6 +32,7 @@ import {
   isDashboardResource,
   isPortalResource,
   isRecrutamentoResource,
+  isCalendarioResource,
   isDocumentosColaboradorResource,
 } from "./permission.types";
 import { AuditResource } from "../../audit/audit.types";
@@ -133,6 +134,9 @@ function toAuditResource(resource: AuthorizationResource): AuditResource {
   }
   // T229 — Recrutamento (e o download do currículo).
   if (isRecrutamentoResource(resource)) {
+    return resource;
+  }
+  if (isCalendarioResource(resource)) {
     return resource;
   }
   // T221 — documentos do colaborador (leitura sensível do master).
@@ -362,6 +366,8 @@ export function leituraSensivel(resource: AuthorizationResource): boolean {
     isContatosResource(resource) ||
     isAusenciaResource(resource) ||
     // T229 — dados de candidatos e currículos.
-    isRecrutamentoResource(resource)
+    isRecrutamentoResource(resource) ||
+    // T234 — o calendário mostra quem está fora e o tipo da ausência.
+    isCalendarioResource(resource)
   );
 }
