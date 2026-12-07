@@ -826,11 +826,28 @@ describe("T232 — páginas públicas: pente fino", () => {
       }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Enviamos a confirmação para pessoa@exemplo.test."),
+      screen.getByText(
+        "Enviamos a confirmação para pessoa@exemplo.test. É por esse e-mail que a Empresa Teste vai falar com você.",
+      ),
     ).toBeInTheDocument();
+    // T232 — os passos seguintes levam o número; o feito leva o visto.
+    const passos = screen
+      .getAllByRole("listitem")
+      .filter((li) => li.closest(".recrut-pub__tempo"));
+    expect(passos.map((li) => li.getAttribute("data-estado"))).toEqual([
+      "feito",
+      "agora",
+      "depois",
+    ]);
+    expect(passos[1]).toHaveTextContent(/^2/);
+    expect(passos[2]).toHaveTextContent(/^3/);
+    expect(passos[0]).toHaveTextContent(/^Candidatura recebidaHoje, \d\d:\d\d$/);
     expect(
       screen.getByRole("heading", { name: "Outras vagas da Empresa Teste" }),
     ).toBeInTheDocument();
+    // "Ver vaga" é botão de contorno, como nos cartões de vaga.
+    for (const l of screen.getAllByRole("link", { name: /^Ver a vaga / }))
+      expect(l).toHaveClass("recrut-pub__botao-claro");
     expect(
       screen.queryByRole("button", { name: "Enviar candidatura" }),
     ).toBeNull();

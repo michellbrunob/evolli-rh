@@ -18,6 +18,7 @@ import {
   type FormEvent,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { MarcaEvolli } from "../../app/marca/MarcaEvolli";
 import { CampoMascarado } from "../../components";
@@ -1103,6 +1104,9 @@ function ListaCurtaDeVagas({
       <ul>
         {vagas.slice(0, 5).map((v) => (
           <li key={v.codigo}>
+            <span className="recrut-pub__curta-icone" aria-hidden="true">
+              <IconeMaleta tamanho={16} />
+            </span>
             <span>
               <strong>{v.titulo}</strong>
               <span className="recrut-pub__mudo recrut-pub__pequeno">
@@ -1112,7 +1116,7 @@ function ListaCurtaDeVagas({
               </span>
             </span>
             <a
-              className="recrut-pub__link-marca"
+              className="recrut-pub__botao-claro"
               href={enderecoDaVaga(slug, v.codigo, v.slug)}
               aria-label={`Ver a vaga ${v.titulo}`}
             >
@@ -1175,10 +1179,10 @@ function LinhaDoTempo({
 }) {
   return (
     <ol className="recrut-pub__tempo">
-      {itens.map((i) => (
+      {itens.map((i, n) => (
         <li key={i.titulo} data-estado={i.estado}>
           <span className="recrut-pub__tempo-ponto" aria-hidden="true">
-            {i.estado === "feito" ? <IconeVisto tamanho={12} /> : null}
+            {i.estado === "feito" ? <MarcaDeFeito /> : n + 1}
           </span>
           <span>
             <strong>{i.titulo}</strong>
@@ -1192,8 +1196,59 @@ function LinhaDoTempo({
   );
 }
 
+/** O visto simples do passo concluído e do selo da confirmação. */
+function MarcaDeFeito({ tamanho = 12 }: { readonly tamanho?: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      focusable="false"
+      width={tamanho}
+      height={tamanho}
+      viewBox="0 0 24 24"
+      fill="none"
+    >
+      <path
+        d="M5 12.5l4.5 4.5L19 7.5"
+        stroke="currentColor"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** T232 — o topo do cartão de confirmação: selo ao lado do título e do texto. */
+function TopoDaConfirmacao({
+  tituloRef,
+  titulo,
+  texto,
+}: {
+  readonly tituloRef: RefObject<HTMLHeadingElement>;
+  readonly titulo: string;
+  readonly texto: string;
+}) {
+  return (
+    <div className="recrut-pub__confirmado-topo">
+      <span className="recrut-pub__ok" aria-hidden="true">
+        <span>
+          <MarcaDeFeito tamanho={14} />
+        </span>
+      </span>
+      <div>
+        <h2 id="pub-ok" ref={tituloRef} tabIndex={-1}>
+          {titulo}
+        </h2>
+        <p className="recrut-pub__texto">{texto}</p>
+      </div>
+    </div>
+  );
+}
+
 const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] ?? "";
 const horaDe = (d: Date) => formatarInstante(d.toISOString()).slice(-5);
+/** "Hoje, 10:05". */
+const hojeAs = (d: Date) => `Hoje, ${horaDe(d)}`;
 
 /** T232 — a página de "candidatura enviada" (a página inteira). */
 function CandidaturaEnviada({
@@ -1226,44 +1281,43 @@ function CandidaturaEnviada({
         titulo={titulo}
       />
       <div className="recrut-pub__largura recrut-pub__confirmacao">
-        <section className="recrut-pub__cartao" aria-labelledby="pub-ok">
-          <span className="recrut-pub__ok" aria-hidden="true">
-            <IconeVisto tamanho={22} />
-          </span>
-          <h2 id="pub-ok" ref={ref} tabIndex={-1}>
-            Candidatura enviada, {primeiroNome(envio.nome)}!
-          </h2>
-          <p className="recrut-pub__texto">
-            Enviamos a confirmação para {envio.email}.
-          </p>
-          <p className="recrut-pub__texto recrut-pub__mudo">
-            Se não encontrar o e-mail, olhe também a caixa de spam.
-          </p>
-          <LinhaDoTempo
-            itens={[
-              {
-                titulo: "Candidatura recebida",
-                texto: `Hoje às ${horaDe(envio.quando)}`,
-                estado: "feito",
-              },
-              {
-                titulo: "O RH analisa seu currículo",
-                texto: "Nos próximos dias úteis.",
-                estado: "agora",
-              },
-              {
-                titulo: "Você recebe a resposta",
-                texto: "Por e-mail ou telefone, avançando ou não.",
-                estado: "depois",
-              },
-            ]}
+        <section
+          className="recrut-pub__cartao recrut-pub__confirmado"
+          aria-labelledby="pub-ok"
+        >
+          <TopoDaConfirmacao
+            tituloRef={ref}
+            titulo={`Candidatura enviada, ${primeiroNome(envio.nome)}!`}
+            texto={`Enviamos a confirmação para ${envio.email}. É por esse e-mail que a ${nome} vai falar com você.`}
           />
+          <div className="recrut-pub__confirmado-passos">
+            <LinhaDoTempo
+              itens={[
+                {
+                  titulo: "Candidatura recebida",
+                  texto: hojeAs(envio.quando),
+                  estado: "feito",
+                },
+                {
+                  titulo: "O RH analisa seu currículo",
+                  texto: "Costuma levar alguns dias úteis.",
+                  estado: "agora",
+                },
+                {
+                  titulo: "A empresa fala com você se avançar",
+                  texto:
+                    "Por e-mail ou telefone. Se não avançar, a empresa também pode avisar por e-mail.",
+                  estado: "depois",
+                },
+              ]}
+            />
+          </div>
         </section>
         <section className="recrut-pub__cartao recrut-pub__aviso">
           <IconeInformacao tamanho={16} />
           <p className="recrut-pub__texto">
-            A empresa pode pedir que você responda uma pesquisa. Use o mesmo CPF
-            que informou na candidatura.
+            A empresa pode pedir que você responda uma pesquisa curta. O convite
+            chega por e-mail, e você entra com o mesmo CPF da candidatura.
           </p>
         </section>
         <ListaCurtaDeVagas
@@ -1841,36 +1895,37 @@ export function CadastroNoBancoDeTalentos({
           titulo={nome}
         />
         <div className="recrut-pub__largura recrut-pub__confirmacao">
-          <section className="recrut-pub__cartao" aria-labelledby="pub-ok">
-            <span className="recrut-pub__ok" aria-hidden="true">
-              <IconeVisto tamanho={22} />
-            </span>
-            <h2 id="pub-ok" ref={okRef} tabIndex={-1}>
-              Cadastro recebido, {primeiroNome(envio.nome)}!
-            </h2>
-            <p className="recrut-pub__texto">
-              Enviamos a confirmação para {envio.email}.
-            </p>
-            <LinhaDoTempo
-              itens={[
-                {
-                  titulo: "Currículo recebido",
-                  texto: `Hoje às ${horaDe(envio.quando)}`,
-                  estado: "feito",
-                },
-                {
-                  titulo: "Você fica no banco de talentos",
-                  texto: `O RH da ${nome} consulta o banco quando abre uma vaga.`,
-                  estado: "agora",
-                },
-                {
-                  titulo: "A empresa chama você",
-                  texto:
-                    "Por e-mail ou telefone, se surgir uma vaga com o seu perfil.",
-                  estado: "depois",
-                },
-              ]}
+          <section
+            className="recrut-pub__cartao recrut-pub__confirmado"
+            aria-labelledby="pub-ok"
+          >
+            <TopoDaConfirmacao
+              tituloRef={okRef}
+              titulo={`Cadastro recebido, ${primeiroNome(envio.nome)}!`}
+              texto={`Enviamos a confirmação para ${envio.email}.`}
             />
+            <div className="recrut-pub__confirmado-passos">
+              <LinhaDoTempo
+                itens={[
+                  {
+                    titulo: "Currículo recebido",
+                    texto: hojeAs(envio.quando),
+                    estado: "feito",
+                  },
+                  {
+                    titulo: "Você fica no banco de talentos",
+                    texto: `O RH da ${nome} consulta o banco quando abre uma vaga.`,
+                    estado: "agora",
+                  },
+                  {
+                    titulo: "A empresa chama você",
+                    texto:
+                      "Por e-mail ou telefone, se surgir uma vaga com o seu perfil.",
+                    estado: "depois",
+                  },
+                ]}
+              />
+            </div>
             {temVagas ? (
               <div>
                 <a

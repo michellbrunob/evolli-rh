@@ -1236,8 +1236,41 @@ ul.recrut-pub__cartao-corpo {
 .recrut-pub__confirmacao {
   display: grid;
   gap: var(--space-md);
-  max-width: 47.5rem;
+  max-width: 40rem;
   padding-top: var(--space-xl);
+}
+
+/* T232 — cartão da confirmação: selo ao lado do título, passos abaixo
+   de um divisor. */
+.recrut-pub__confirmado {
+  gap: 0;
+  padding: 0;
+}
+
+.recrut-pub__confirmado-topo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: start;
+  padding: var(--space-lg);
+}
+
+.recrut-pub__confirmado-topo h2 {
+  font-size: 1.375rem;
+  line-height: 1.3;
+}
+
+.recrut-pub__confirmado-topo p {
+  margin: var(--space-xxs) 0 0;
+}
+
+.recrut-pub__confirmado-passos {
+  padding: var(--space-lg);
+  border-top: 1px solid var(--divisor-cor);
+}
+
+.recrut-pub__confirmado > div:last-child:not(.recrut-pub__confirmado-passos) {
+  padding: 0 var(--space-lg) var(--space-lg);
 }
 
 .recrut-pub__confirmacao h2 {
@@ -1247,26 +1280,47 @@ ul.recrut-pub__cartao-corpo {
 .recrut-pub__ok {
   display: inline-grid;
   place-items: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: 50%;
   background: var(--status-success-surface);
-  color: var(--status-success-ink);
+}
+
+.recrut-pub__ok > span {
+  display: inline-grid;
+  place-items: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 50%;
+  background: var(--status-success-ink);
+  color: var(--surface-canvas);
 }
 
 .recrut-pub__tempo {
   display: grid;
   gap: var(--space-md);
-  margin: var(--space-sm) 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .recrut-pub__tempo li {
+  position: relative;
   display: grid;
   grid-template-columns: 1.25rem minmax(0, 1fr);
   gap: var(--space-sm);
   align-items: start;
+}
+
+/* A linha que liga um passo ao seguinte. */
+.recrut-pub__tempo li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 1.5rem;
+  bottom: calc(-1 * var(--space-md) + 0.25rem);
+  left: calc(0.625rem - 0.5px);
+  width: 1px;
+  background: var(--divisor-cor);
 }
 
 .recrut-pub__tempo li > span:last-child {
@@ -1279,9 +1333,13 @@ ul.recrut-pub__cartao-corpo {
   place-items: center;
   width: 1.25rem;
   height: 1.25rem;
-  border: 2px solid var(--divisor-cor-forte, var(--divisor-cor));
+  border: 1px solid var(--divisor-cor-forte, var(--divisor-cor));
   border-radius: 50%;
   background: var(--surface-canvas);
+  color: var(--color-ink-muted);
+  font-size: 0.6875rem;
+  font-weight: var(--weight-medium);
+  line-height: 1;
 }
 
 .recrut-pub__tempo li[data-estado="feito"] .recrut-pub__tempo-ponto {
@@ -1292,10 +1350,7 @@ ul.recrut-pub__cartao-corpo {
 
 .recrut-pub__tempo li[data-estado="agora"] .recrut-pub__tempo-ponto {
   border-color: var(--marca);
-}
-
-.recrut-pub__tempo li[data-estado="depois"] strong {
-  color: var(--color-ink-muted);
+  color: var(--marca);
 }
 
 .recrut-pub__aviso {
@@ -1303,7 +1358,8 @@ ul.recrut-pub__cartao-corpo {
   flex-direction: row;
   align-items: flex-start;
   gap: var(--space-sm);
-  background: var(--marca-tenue);
+  padding: var(--space-md) var(--space-lg);
+  color: var(--color-ink-muted);
 }
 
 .recrut-pub__aviso p {
@@ -1321,6 +1377,28 @@ ul.recrut-pub__cartao-corpo {
   justify-content: space-between;
   gap: var(--space-sm);
   padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background: var(--surface-pearl);
+}
+
+.recrut-pub__curta-topo h2 {
+  font-size: var(--text-ui);
+}
+
+.recrut-pub__curta-icone {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-pearl);
+  color: var(--color-ink-muted);
+}
+
+.recrut-pub__curta li > a {
+  flex: none;
+  margin-left: auto;
 }
 
 .recrut-pub__curta ul {
@@ -1332,7 +1410,6 @@ ul.recrut-pub__cartao-corpo {
 .recrut-pub__curta li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-md);
   padding: var(--space-sm) var(--space-lg);
   border-top: 1px solid var(--divisor-cor);
