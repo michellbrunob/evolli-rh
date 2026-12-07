@@ -5,8 +5,10 @@
  * ficam de fora. Puro: o serviço lê as reprovações e os motivos ativos.
  */
 
-export type MotivoRecente =
-  { codigo: string; nome: string } | { proprioId: string; nome: string };
+/** `vezes`: quantas reprovações recentes usaram o motivo ("3 vezes"). */
+export type MotivoRecente = (
+  { codigo: string; nome: string } | { proprioId: string; nome: string }
+) & { vezes?: number };
 
 export function motivosRecentes(
   /** As reprovações, da mais recente para a mais antiga. */
@@ -45,5 +47,5 @@ export function motivosRecentes(
   return [...contagem.values()]
     .sort((a, b) => b.vezes - a.vezes || a.ordem - b.ordem)
     .slice(0, limite)
-    .map((x) => x.motivo);
+    .map((x) => ({ ...x.motivo, vezes: x.vezes }));
 }

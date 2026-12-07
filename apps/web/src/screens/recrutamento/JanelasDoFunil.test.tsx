@@ -21,7 +21,7 @@ const MOTIVOS = {
     },
   ],
   proprios: [{ id: "p1", nome: "Motivo local" }],
-  recentes: [{ codigo: "salario", nome: "Pretensão salarial" }],
+  recentes: [{ codigo: "salario", nome: "Pretensão salarial", vezes: 2 }],
 };
 
 describe("T232 — reprovar", () => {
@@ -66,13 +66,13 @@ describe("T232 — reprovar", () => {
     expect(reprovar).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: /Motivo/ }));
-    const recentes = await screen.findByRole("group", {
-      name: "Usados recentemente",
-    });
-    expect(recentes).toHaveTextContent("Pretensão salarial");
+    expect(await screen.findByText("Usados recentemente")).toBeInTheDocument();
+    expect(screen.getByText("2 vezes")).toBeInTheDocument();
     fireEvent.click(
-      screen.getAllByRole("option", { name: "Pretensão salarial" })[0]!,
+      screen.getAllByRole("option", { name: /Pretensão salarial/ })[0]!,
     );
+    // O campo mostra o grupo do motivo escolhido.
+    expect(screen.getByText("Perfil")).toBeInTheDocument();
     expect(screen.queryByText(/Escolha um motivo para reprovar/)).toBeNull();
 
     // Desligar o aviso troca o botão.
@@ -124,12 +124,10 @@ describe("T232 — reprovar", () => {
     const busca = await screen.findByPlaceholderText(
       "Buscar ou escrever o motivo",
     );
-    fireEvent.change(busca, { target: { value: "x" } });
+    fireEvent.change(busca, { target: { value: "q" } });
     expect(screen.getByText(/pelo menos 2 letras/)).toBeInTheDocument();
     fireEvent.change(busca, { target: { value: "Fora da região" } });
-    expect(
-      screen.queryByRole("group", { name: "Usados recentemente" }),
-    ).toBeNull();
+    expect(screen.queryByText("Usados recentemente")).toBeNull();
     fireEvent.click(
       screen.getByRole("option", { name: /Usar “Fora da região”/ }),
     );
@@ -143,6 +141,56 @@ describe("T232 — reprovar", () => {
         false,
       ),
     );
+  });
+});
+
+describe("T232 — reprovar: e-mail", () => {
+  const cliente = (extra: object = {}) =>
+    ({
+      motivos: vi.fn().mockResolvedValue(MOTIVOS),
+      reprovar: vi.fn(),
+      ...extra,
+    }) as unknown as ClienteDoRecrutamento;
+
+  it("sem e-mail na candidatura, o aviso fica desligado e travado", () => {
+    render(
+      <JanelaDeReprovar
+        cliente={cliente()}
+        vagaId="v1"
+        alvos={[{ id: "c1", nome: "Ana Teste", email: "" }]}
+        onFechar={vi.fn()}
+        onFeito={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("switch")).toBeDisabled();
+    expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByText(/Ninguém é avisado/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Reprovar" }),
+    ).toBeInTheDocument();
+  });
+
+  it("Ver e-mail abre a prévia com o destinatário e o primeiro nome", async () => {
+    const previaDoEmail = vi.fn().mockResolvedValue({
+      assunto: "Sobre a vaga",
+      texto: "Olá, (primeiro nome). Obrigado.",
+    });
+    render(
+      <JanelaDeReprovar
+        cliente={cliente({ previaDoEmail })}
+        vagaId="v1"
+        alvos={[{ id: "c1", nome: "Ana Teste", email: "ana@exemplo.test" }]}
+        onFechar={vi.fn()}
+        onFeito={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Ver e-mail" }));
+    expect(await screen.findByText("Prévia do e-mail")).toBeInTheDocument();
+    expect(previaDoEmail).toHaveBeenCalledWith("reprovacao", "v1");
+    expect(
+      screen.getByText("Ana Teste <ana@exemplo.test>"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Olá, Ana. Obrigado.")).toBeInTheDocument();
   });
 });
 

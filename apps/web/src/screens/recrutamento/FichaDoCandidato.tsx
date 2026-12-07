@@ -344,6 +344,14 @@ export function FichaDoCandidato({
 
   const c = f.candidatura;
   const nome = nomeCompleto(c);
+  // O resumo da janela de reprovar mostra a vaga, a inscrição e a etapa atual.
+  const alvoDaFicha: AlvoDoFunil = {
+    id: c.id,
+    nome,
+    email: c.email,
+    etapa: c.etapa,
+    criadoEm: c.criadoEm,
+  };
   const contratado = !!c.colaboradorId;
   const reprovado = c.etapa === "reprovados";
   const atual = abaInicial(aba, reprovado);
@@ -382,7 +390,7 @@ export function FichaDoCandidato({
   async function mover(etapa: Etapa) {
     if (etapa === c.etapa) return;
     if (etapa === "reprovados") {
-      setReprovar([{ id: c.id, nome }]);
+      setReprovar([alvoDaFicha]);
       return;
     }
     if (etapa === "aprovados") {
@@ -1048,7 +1056,7 @@ export function FichaDoCandidato({
               <>
                 <Button
                   variant="secondary"
-                  onClick={() => setReprovar([{ id: c.id, nome }])}
+                  onClick={() => setReprovar([alvoDaFicha])}
                 >
                   Reprovar
                 </Button>
@@ -1134,6 +1142,7 @@ export function FichaDoCandidato({
       <JanelaDeReprovar
         cliente={cliente}
         vagaId={vagaId}
+        vagaTitulo={c.vaga.titulo}
         alvos={reprovar}
         onFechar={() => setReprovar(null)}
         onFeito={(r) => {

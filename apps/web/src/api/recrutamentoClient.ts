@@ -320,9 +320,9 @@ export interface MotivosDeReprovacao {
   padrao: { grupo: string; motivos: { codigo: string; nome: string }[] }[];
   proprios: { id: string; nome: string; usadoEm: string | null }[];
   /** T232 — os mais usados nas últimas reprovações da empresa (até 3). */
-  recentes?: (
+  recentes?: ((
     { codigo: string; nome: string } | { proprioId: string; nome: string }
-  )[];
+  ) & { vezes?: number })[];
 }
 
 export type MotivoEscolhido =

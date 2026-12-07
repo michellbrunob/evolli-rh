@@ -18,9 +18,13 @@ describe("T232 — motivos usados recentemente (reprovar)", () => {
       nome,
     );
     expect(r).toEqual([
-      { codigo: "falta_certificacao", nome: "Motivo falta_certificacao" },
-      { codigo: "vaga_cancelada", nome: "Motivo vaga_cancelada" },
-      { codigo: "sobrequalificado", nome: "Motivo sobrequalificado" },
+      {
+        codigo: "falta_certificacao",
+        nome: "Motivo falta_certificacao",
+        vezes: 3,
+      },
+      { codigo: "vaga_cancelada", nome: "Motivo vaga_cancelada", vezes: 2 },
+      { codigo: "sobrequalificado", nome: "Motivo sobrequalificado", vezes: 1 },
     ]);
   });
 
@@ -37,7 +41,7 @@ describe("T232 — motivos usados recentemente (reprovar)", () => {
       nome,
     );
     expect(r).toEqual([
-      { proprioId: "p1", nome: "Sem disponibilidade aos sábados" },
+      { proprioId: "p1", nome: "Sem disponibilidade aos sábados", vezes: 1 },
     ]);
   });
 });
