@@ -934,6 +934,7 @@ describe("T229 — Recrutamento (e2e)", () => {
       expect(m.body.recentes).toContainEqual({
         proprioId: proprios[0].id,
         nome: "Fora do perfil local",
+        vezes: 2,
       });
       await post(`${R}/motivos/${proprios[0].id}/arquivar`, rhA)
         .send()
