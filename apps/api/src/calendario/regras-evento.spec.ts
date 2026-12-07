@@ -4,6 +4,7 @@ import {
   conferirEvento,
   conferirEventoDoMural,
   ehLink,
+  participantesNovos,
 } from "./regras-evento";
 
 const U1 = "11111111-1111-4111-8111-111111111111";
@@ -304,5 +305,34 @@ describe("T234 — validação do evento (R-10, R-11, R-14)", () => {
       const t = conferirCamposDaOcorrencia({ inicio: "10:00" }, "tarefa");
       expect(t.ok).toBe(false);
     });
+  });
+});
+
+describe("T234 — participantes novos (quem já estava continua)", () => {
+  const U2 = "33333333-3333-4333-8333-333333333333";
+  const C2 = "44444444-4444-4444-8444-444444444444";
+  it("só os que não estavam no evento são conferidos", () => {
+    expect(
+      participantesNovos(
+        { usuarioIds: [U1], colaboradorIds: [C1] },
+        { usuarioIds: [U1, U2], colaboradorIds: [C1, C2] },
+      ),
+    ).toEqual({ usuarioIds: [U2], colaboradorIds: [C2] });
+  });
+  it("sem mudança de pessoas: nada a conferir", () => {
+    expect(
+      participantesNovos(
+        { usuarioIds: [U1], colaboradorIds: [C1] },
+        { usuarioIds: [U1], colaboradorIds: [C1] },
+      ),
+    ).toEqual({ usuarioIds: [], colaboradorIds: [] });
+  });
+  it("conta e colaborador são listas separadas", () => {
+    expect(
+      participantesNovos(
+        { usuarioIds: [C1], colaboradorIds: [U1] },
+        { usuarioIds: [U1], colaboradorIds: [C1] },
+      ),
+    ).toEqual({ usuarioIds: [U1], colaboradorIds: [C1] });
   });
 });

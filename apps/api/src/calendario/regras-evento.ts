@@ -124,6 +124,27 @@ function horaOuNulo(
 }
 
 /** Local ou link: começa com `http://` ou `https://`. */
+export interface ParticipantesDoEvento {
+  usuarioIds: string[];
+  colaboradorIds: string[];
+}
+
+/**
+ * T234 — na edição, só as pessoas que entram agora são conferidas contra a
+ * lista do seletor; quem já estava (mesmo desligado ou sem acesso) continua.
+ */
+export function participantesNovos(
+  atuais: ParticipantesDoEvento,
+  pedidos: ParticipantesDoEvento,
+): ParticipantesDoEvento {
+  const contas = new Set(atuais.usuarioIds);
+  const pessoas = new Set(atuais.colaboradorIds);
+  return {
+    usuarioIds: pedidos.usuarioIds.filter((id) => !contas.has(id)),
+    colaboradorIds: pedidos.colaboradorIds.filter((id) => !pessoas.has(id)),
+  };
+}
+
 export function ehLink(local: string | null): boolean {
   return local !== null && /^https?:\/\/\S+$/i.test(local);
 }

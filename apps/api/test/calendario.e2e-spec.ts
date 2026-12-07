@@ -568,6 +568,37 @@ describe("T234 — Calendário do RH (e2e)", () => {
         .expect(422);
       expect(JSON.stringify(comMaster.body)).toContain("participantes");
     });
+
+    it("T234 — quem saiu continua no evento: só as pessoas novas são conferidas", async () => {
+      await criarUsuarioDireto("dp.saiu.cal@example.test", "dp", empresaA);
+      const saiu = await idDaConta("dp.saiu.cal@example.test");
+      const dp = await idDaConta("dp.cala@example.test");
+      const id = await criarEvento(rhA, {
+        titulo: "Com quem vai sair",
+        data: "2030-03-11",
+        participantes: { usuarioIds: [saiu], colaboradorIds: [] },
+      });
+      await prisma.accessUser.update({
+        where: { id: saiu },
+        data: { status: "disabled" },
+      });
+      // Mantém quem saiu e acrescenta alguém da lista: grava.
+      await patch(`/v1/calendario/eventos/${id}`, rhA)
+        .send({
+          titulo: "Ainda com quem saiu",
+          participantes: { usuarioIds: [saiu, dp], colaboradorIds: [] },
+        })
+        .expect(200);
+      // Quem saiu não pode ENTRAR de novo num evento sem ele.
+      const outro = await criarEvento(rhA, {
+        titulo: "Sem quem saiu",
+        data: "2030-03-12",
+      });
+      const recusado = await patch(`/v1/calendario/eventos/${outro}`, rhA)
+        .send({ participantes: { usuarioIds: [saiu], colaboradorIds: [] } })
+        .expect(422);
+      expect(JSON.stringify(recusado.body)).toContain("participantes");
+    });
   });
 
   describe("privado e equipe", () => {

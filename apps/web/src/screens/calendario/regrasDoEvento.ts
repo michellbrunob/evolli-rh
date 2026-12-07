@@ -564,11 +564,10 @@ export function pedidoDeEdicao(
     return { acao: "editar-serie", id: e.id, corpo };
   }
   const desde = dataDaOcorrencia(e);
-  if (
-    escolha === "so_este" ||
-    (escolha === "seguintes" &&
-      ehUltimaDataDaSerie(e.dataSerie, e.recorrencia, desde))
-  ) {
+  // Na última data, "os seguintes" divide mesmo assim: a nova série tem uma
+  // data só e guarda tudo o que mudou (tipo, quem vê, pessoas, repetição),
+  // o que a ocorrência sozinha não guardaria.
+  if (escolha === "so_este") {
     return {
       acao: "ocorrencia",
       id: e.id,

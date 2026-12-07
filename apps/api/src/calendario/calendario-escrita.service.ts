@@ -36,8 +36,10 @@ import {
   conferirCamposDaOcorrencia,
   conferirEvento,
   conferirEventoDoMural,
+  participantesNovos,
   type EventoConferido,
   type EventoDoMuralConferido,
+  type ParticipantesDoEvento,
   type TipoDeEvento,
 } from "./regras-evento";
 import { TIPOS_DE_PRAZO, chaveDoPrazo } from "./regras-prazos";
@@ -150,7 +152,7 @@ export class CalendarioEscritaService {
   ): Promise<{ id: string }> {
     const empresaId = empresaParaEscrever(ctx.actor, empresaIdPedida);
     const v = this.conferir(corpo);
-    await this.conferirParticipantes(empresaId, v);
+    await this.conferirParticipantes(empresaId, v.participantes);
     const criado = await this.prisma.$transaction(async (tx) => {
       const e = await tx.calendarioEvento.create({
         data: {
@@ -201,7 +203,12 @@ export class CalendarioEscritaService {
       concluida = corpo.concluida as boolean;
     }
     const trocaParticipantes = "participantes" in corpo;
-    if (trocaParticipantes) await this.conferirParticipantes(empresaId, v);
+    if (trocaParticipantes) {
+      await this.conferirParticipantes(
+        empresaId,
+        participantesNovos(base.participantes, v.participantes),
+      );
+    }
     await this.prisma.$transaction(async (tx) => {
       await tx.calendarioEvento.update({
         where: { id: atual.id },
@@ -428,7 +435,13 @@ export class CalendarioEscritaService {
             recorrencia: partes.seguinte,
           });
     if (corpo.nova !== undefined && corpo.nova !== null) {
-      await this.conferirParticipantes(empresaId, nova);
+      await this.conferirParticipantes(
+        empresaId,
+        participantesNovos(
+          corpoDoEvento(atual).participantes,
+          nova.participantes,
+        ),
+      );
     }
     const criada = await this.prisma.$transaction(async (tx) => {
       await tx.calendarioEvento.update({
@@ -929,9 +942,14 @@ export class CalendarioEscritaService {
     return e;
   }
 
-  /** As pessoas têm de ser da lista do seletor (equipe e ativos). */
-  private async conferirParticipantes(empresaId: string, v: EventoConferido) {
-    const { usuarioIds, colaboradorIds } = v.participantes;
+  /**
+   * As pessoas têm de ser da lista do seletor (equipe e ativos). Na edição,
+   * só as novas chegam aqui (quem já estava continua).
+   */
+  private async conferirParticipantes(
+    empresaId: string,
+    { usuarioIds, colaboradorIds }: ParticipantesDoEvento,
+  ) {
     if (usuarioIds.length === 0 && colaboradorIds.length === 0) return;
     const [equipe, ativas] = await Promise.all([
       usuarioIds.length > 0

@@ -442,7 +442,7 @@ describe("T234 — o que cada ação pede ao servidor (R-12, R-14)", () => {
     ).toBe("editar-serie");
   });
 
-  it("T234 — Este e os seguintes na última data vale como Só este", () => {
+  it("T234 — na última data: editar os seguintes divide (nova de uma data só); excluir é Só este", () => {
     // 10 segundas a partir de 07/12/2026: a última é 08/02/2027.
     const ultima = evento({
       ...serie,
@@ -450,13 +450,43 @@ describe("T234 — o que cada ação pede ao servidor (R-12, R-14)", () => {
       dataOcorrencia: "2027-02-08",
     });
     const antes = rascunhoDoEvento(ultima);
-    expect(
-      pedidoDeEdicao(ultima, antes, { ...antes, titulo: "X" }, "seguintes"),
-    ).toEqual({
-      acao: "ocorrencia",
+    // Mudanças que a ocorrência não guarda (tipo, quem vê) não se perdem.
+    const depois = {
+      ...antes,
+      titulo: "X",
+      tipo: "evento" as const,
+      visibilidade: "privado" as const,
+    };
+    const pedido = pedidoDeEdicao(ultima, antes, depois, "seguintes");
+    expect(pedido).toMatchObject({
+      acao: "dividir",
       id: "s1",
-      dataOcorrencia: "2027-02-08",
-      corpo: { campos: { titulo: "X" } },
+      corpo: {
+        desde: "2027-02-08",
+        nova: {
+          titulo: "X",
+          tipo: "evento",
+          visibilidade: "privado",
+          recorrencia: { ...SEMANAL, vezes: 1 },
+        },
+      },
+    });
+    // Com data final: a nova vai até a própria data final (uma data só).
+    const fimNaData = evento({
+      ...serie,
+      data: "2026-12-21",
+      dataOcorrencia: "2026-12-21",
+      recorrencia: { ...SEMANAL, vezes: null, ate: "2026-12-21" },
+    });
+    const a2 = rascunhoDoEvento(fimNaData);
+    expect(
+      pedidoDeEdicao(fimNaData, a2, { ...a2, titulo: "Y" }, "seguintes"),
+    ).toMatchObject({
+      acao: "dividir",
+      corpo: {
+        desde: "2026-12-21",
+        nova: { recorrencia: { ...SEMANAL, vezes: null, ate: "2026-12-21" } },
+      },
     });
     expect(pedidoDeExclusao(ultima, "seguintes")).toEqual({
       acao: "ocorrencia",
