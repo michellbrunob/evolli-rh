@@ -177,7 +177,20 @@ describe("T232 — importar currículos (R-26)", () => {
       screen.getByRole("button", { name: "Conferir 2 currículos" }),
     );
 
+    // T232 — o resumo destaca quantos estão prontos (número grande).
+    await screen.findByRole("group", { name: "Mostrar" });
+    expect(
+      document.querySelector(".recrut-importar__total-numero"),
+    ).toHaveTextContent(/^\d+$/);
+    // Os filtros são um seletor segmentado dentro do cartão da lista.
+    expect(screen.getByRole("group", { name: "Mostrar" })).toHaveClass(
+      "recrut-importar__segmentos",
+    );
     fireEvent.click(await screen.findByRole("button", { name: "Corrigir" }));
+    // A correção abre no painel lateral, com o arquivo ao lado dos campos.
+    expect(
+      await screen.findByRole("dialog", { name: "Corrigir dados" }),
+    ).toHaveClass("ev-janela--lateral");
     fireEvent.change(await screen.findByLabelText("E-mail * (correção)"), {
       target: { value: "ana@exemplo.test" },
     });

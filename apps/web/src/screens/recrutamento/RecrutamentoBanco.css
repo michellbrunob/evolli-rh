@@ -534,6 +534,7 @@
   gap: var(--space-sm);
   align-items: center;
   justify-content: space-between;
+  padding: var(--space-sm) var(--space-md);
 }
 
 .recrut-importar__arquivos {
@@ -547,7 +548,7 @@
   display: flex;
   gap: var(--space-sm);
   align-items: center;
-  padding: var(--space-xs) 0;
+  padding: var(--space-sm) var(--space-md);
   border-top: 1px solid var(--divisor-cor);
 }
 
@@ -573,6 +574,7 @@
 
 .recrut-importar__mais {
   justify-self: start;
+  margin: 0 var(--space-md) var(--space-sm);
 }
 
 /* Rodapé fixo com o aviso e a ação da etapa. */
@@ -601,18 +603,31 @@
 /* Conferência: resumo, filtros e tabela. */
 .recrut-importar__total {
   display: grid;
-  gap: var(--space-xs);
+  gap: var(--space-sm);
+  padding: var(--space-lg) var(--space-lg) var(--space-md);
 }
 
 .recrut-importar__total p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xs);
   margin: 0;
+  font-size: 1.0625rem;
+}
+
+/* T232 — o número de prontos em destaque, como na referência. */
+.recrut-importar__total-numero {
+  font-size: 2rem;
+  font-weight: var(--weight-strong);
+  line-height: 1;
 }
 
 .recrut-importar__barra {
   display: flex;
   gap: 2px;
   overflow: hidden;
-  height: 8px;
+  height: 6px;
   border-radius: var(--radius-pill);
   background: var(--surface-neutral);
 }
@@ -631,25 +646,47 @@
 
 .recrut-importar__grupos {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--space-sm);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  border-top: 1px solid var(--divisor-cor);
 }
 
 .recrut-importar__grupo {
-  padding: var(--space-xs) var(--space-sm);
-  border-left: 3px solid var(--divisor-cor);
+  display: flex;
+  gap: var(--space-sm);
+  align-items: flex-start;
+  padding: var(--space-md) var(--space-lg);
 }
 
-.recrut-importar__grupo--pronto {
-  border-left-color: var(--status-success-ink);
+.recrut-importar__grupo + .recrut-importar__grupo {
+  border-left: 1px solid var(--divisor-cor);
 }
 
-.recrut-importar__grupo--ja_no_banco {
-  border-left-color: var(--status-info-ink);
+.recrut-importar__grupo strong {
+  font-size: 1.125rem;
 }
 
-.recrut-importar__grupo--com_problema {
-  border-left-color: var(--status-danger-ink);
+.recrut-importar__grupo-icone {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+}
+
+.recrut-importar__grupo--pronto .recrut-importar__grupo-icone {
+  background: var(--status-success-surface);
+  color: var(--status-success-ink);
+}
+
+.recrut-importar__grupo--ja_no_banco .recrut-importar__grupo-icone {
+  background: var(--status-info-surface);
+  color: var(--status-info-ink);
+}
+
+.recrut-importar__grupo--com_problema .recrut-importar__grupo-icone {
+  background: var(--status-danger-surface);
+  color: var(--status-danger-ink);
 }
 
 .recrut-importar__filtros {
@@ -658,6 +695,42 @@
   gap: var(--space-sm);
   align-items: center;
   justify-content: space-between;
+  padding: var(--space-md) var(--space-lg);
+  border-bottom: 1px solid var(--divisor-cor);
+}
+
+/* T232 — filtros como seletor segmentado (fundo neutro, ativo em branco). */
+.recrut-importar__segmentos {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-botao);
+  background: var(--surface-neutral);
+}
+
+.recrut-importar__segmento {
+  min-height: 34px;
+  padding: 0 var(--space-sm);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-size: var(--text-ui);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+}
+
+.recrut-importar__segmento[aria-pressed="true"] {
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  box-shadow: var(--sombra-cartao);
+}
+
+.recrut-importar__segmento:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 1px;
 }
 
 .recrut-importar__busca {

@@ -15,16 +15,19 @@
  */
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { FormActions, StatusBadge } from "../../components";
-import { Button, Dialog, IconButton, ListaDeEscolha } from "../../ui";
+import { Button, Dialog, IconButton, ListaDeEscolha, Sheet } from "../../ui";
 import {
   IconeAdicionarPessoa,
+  IconeAviso,
   IconeBuscar,
   IconeDocumento,
+  IconeEditar,
   IconeEnviarArquivo,
   IconeFechar,
   IconeInformacao,
   IconeNaoEnviado,
   IconeRemover,
+  IconeRepetir,
   IconeVisto,
 } from "../../ui/icones";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
@@ -850,7 +853,10 @@ export function ImportarCurriculos({
           >
             <div className="recrut-importar__total">
               <p>
-                <strong>{prontosParaSalvar}</strong> de{" "}
+                <strong className="recrut-importar__total-numero">
+                  {prontosParaSalvar}
+                </strong>{" "}
+                de{" "}
                 {plural(
                   pendentes.length,
                   "currículo pronto",
@@ -882,19 +888,31 @@ export function ImportarCurriculos({
             <div className="recrut-importar__grupos">
               {(
                 [
-                  ["pronto", "Novos", "vão entrar no banco"],
+                  ["pronto", "Novos", "vão entrar no banco", IconeVisto],
                   [
                     "ja_no_banco",
                     "Já estavam no banco",
                     "mesmo CPF ou e-mail · completamos o que faltava",
+                    IconeRepetir,
                   ],
-                  ["com_problema", "Com problema", "precisam de revisão"],
+                  [
+                    "com_problema",
+                    "Com problema",
+                    "precisam de revisão",
+                    IconeAviso,
+                  ],
                 ] as const
-              ).map(([g, rotulo, texto]) => (
+              ).map(([g, rotulo, texto, Icone]) => (
                 <div
                   key={g}
                   className={`recrut-importar__grupo recrut-importar__grupo--${g}`}
                 >
+                  <span
+                    className="recrut-importar__grupo-icone"
+                    aria-hidden="true"
+                  >
+                    <Icone tamanho={18} />
+                  </span>
                   <span className="recrut-banco__pessoa-texto">
                     <span>
                       <strong>{contagem[g]}</strong> {rotulo}
@@ -912,7 +930,7 @@ export function ImportarCurriculos({
           >
             <div className="recrut-importar__filtros">
               <div
-                className="recrut-banco__pilulas"
+                className="recrut-importar__segmentos"
                 role="group"
                 aria-label="Mostrar"
               >
@@ -927,7 +945,7 @@ export function ImportarCurriculos({
                   <button
                     key={v}
                     type="button"
-                    className="recrut__chip"
+                    className="recrut-importar__segmento"
                     aria-pressed={filtro === v}
                     onClick={() => setFiltro(v)}
                   >
@@ -1150,23 +1168,24 @@ function JanelaDeCorrigirDados({
     (item?.erros ?? []).map((e) => [e.campo, textoDoMotivo(e.motivo)]),
   );
   return (
-    <Dialog
+    <Sheet
       aberto={item !== null}
       titulo="Corrigir dados"
-      descricao="Ajuste os dados com o arquivo ao lado antes de salvar no banco."
+      descricao="Confira com o arquivo e ajuste antes de salvar no banco."
+      icone={<IconeEditar tamanho={20} />}
       alterado={
         item !== null && JSON.stringify(d) !== JSON.stringify(item.dados)
       }
       onFechar={onFechar}
       rodape={
-        <FormActions>
+        <>
           <Button variant="secondary" onClick={onFechar}>
             Cancelar
           </Button>
           <Button variant="primary" onClick={() => onGuardar(d)}>
             Guardar dados
           </Button>
-        </FormActions>
+        </>
       }
     >
       {item ? (
@@ -1193,7 +1212,7 @@ function JanelaDeCorrigirDados({
           />
         </div>
       ) : null}
-    </Dialog>
+    </Sheet>
   );
 }
 
