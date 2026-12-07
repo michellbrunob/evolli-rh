@@ -3784,8 +3784,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** IA, admissão digital, distância até a vaga e importação por planilha.
 
 129.  **T232 - Recrutamento (pente fino contra a referência)**
-      - **Estado:** concluída na própria branch, rebaseada sobre o squash da T233 em `main`
-        (`a56c35a`, PR #223); PR aberta para integração.
+      - **Estado:** integrada em `main` pela PR #224 (squash `6d624d7`, 07/12/2026). Convergida no primeiro
+        commit da T234.
       - **Objetivo:** comparar tela por tela o módulo Recrutamento (Vagas, Banco de talentos e tudo
         o que sai deles, inclusive as páginas públicas) com a referência e corrigir até zerar as
         diferenças de fluxo, regras, campos, posição e hierarquia, registradas como R-127 em
@@ -3803,6 +3803,17 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         [documento de decisão](../docs/decisions/t233-estrutura-organizacional.md) (lista R-xx).
       - **Fora de escopo:** Equipes na tela (dados e API ficam), área sem departamento e lista
         pronta de departamentos sugeridos.
+
+131.  **T234 - Calendário do RH**
+      - **Estado:** em andamento na própria branch, a partir do squash da T233 em `main` (`a56c35a`,
+        PR #223). Sem PR.
+      - **Objetivo:** Pessoas › Calendário com as visões Mês, Semana, Lista e Ausências, o dia,
+        eventos, reuniões e tarefas com repetição, "Toda a empresa" publicado no Mural, quem está
+        fora com limite por departamento, prazos trabalhistas com Pendências, aniversários e tempo
+        de casa, obrigações do DP, feriados e datas; e o pente fino do calendário do Portal,
+        conforme o [documento de decisão](../docs/decisions/t234-calendario.md) (lista R-xx).
+      - **Fora de escopo:** IA, convite por e-mail, agendas externas e cadastro próprio de ASO e
+        reajuste.
 
 ## Regra obrigatória para as próximas tarefas
 
