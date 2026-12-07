@@ -74,7 +74,7 @@ export function mensagemDaSituacao(inativando: boolean, erro: unknown): string {
   }
   if (status === 409) {
     return inativando
-      ? "O servidor recusou a inativação: a situação já mudou ou ainda há colaborador, área ou equipe ativa ligada a este item. Atualize a lista e confira."
+      ? "O servidor recusou a inativação: a situação já mudou ou ainda há colaborador ou área ativa ligada a este item. Atualize a lista e confira."
       : "O servidor recusou a reativação: a situação já mudou. Atualize a lista e confira.";
   }
   if (status === 422 && !inativando) {
@@ -409,6 +409,7 @@ export function JanelaDaSituacao({
   def,
   item,
   colaboradores,
+  equipes = 0,
   onConfirmar,
   onFechar,
 }: {
@@ -416,6 +417,8 @@ export function JanelaDaSituacao({
   readonly item: ItemDaEstrutura | null;
   /** Colaboradores ativos lotados no item; `null` quando não se sabe. */
   readonly colaboradores: number | null;
+  /** Equipes ativas que o servidor inativa junto (T233, D2). */
+  readonly equipes?: number;
   readonly onConfirmar: (item: ItemDaEstrutura) => Promise<void>;
   readonly onFechar: () => void;
 }) {
@@ -456,7 +459,7 @@ export function JanelaDaSituacao({
         bloqueadoPorPessoas
           ? `${exibido?.nome ?? ""} tem ${plural(colaboradores ?? 0, "colaborador ativo lotado", "colaboradores ativos lotados")}. Mude a lotação ${colaboradores === 1 ? "dele" : "deles"} antes de inativar.`
           : inativando
-            ? `${exibido?.nome ?? ""} deixa de aparecer nas listas de escolha. Nada é excluído: ${artigo} ${def.singular} continua aqui e pode ser ${g(def, "reativado", "reativada")}.`
+            ? `${exibido?.nome ?? ""} deixa de aparecer nas listas de escolha. Nada é excluído: ${artigo} ${def.singular} continua aqui e pode ser ${g(def, "reativado", "reativada")}.${equipes > 0 ? ` Também inativa ${plural(equipes, "equipe ligada", "equipes ligadas")}.` : ""}`
             : `${exibido?.nome ?? ""} volta a aparecer nas listas de escolha.`
       }
       onFechar={onFechar}

@@ -2054,6 +2054,7 @@ describe("Núcleo Organizacional Interno (e2e)", () => {
         areas: { [area]: 2 },
         centrosCusto: { [centro]: 2 },
         unidades: { [lotacao.unidadeOrganizacionalId]: 2 },
+        equipesAtivas: { departamentos: {}, unidades: {} },
       });
       expect(JSON.stringify(r.body)).not.toContain("Pessoa Sintetica");
     });
@@ -2069,6 +2070,7 @@ describe("Núcleo Organizacional Interno (e2e)", () => {
         areas: {},
         centrosCusto: {},
         unidades: {},
+        equipesAtivas: { departamentos: {}, unidades: {} },
       });
       await get(
         "/v1/estrutura-organizacional/colaboradores",
@@ -2077,6 +2079,63 @@ describe("Núcleo Organizacional Interno (e2e)", () => {
       await agent()
         .get("/v1/estrutura-organizacional/colaboradores")
         .expect(401);
+    });
+
+    it("inativar departamento ou unidade inativa junto as equipes ativas (D2)", async () => {
+      const departamento = (
+        await post("/v1/departamentos", rhE)
+          .send({ empresaId: empresaE, nome: "Depósito Sintético" })
+          .expect(201)
+      ).body.id as string;
+      const unidade = (
+        await post("/v1/unidades-organizacionais", master)
+          .send({ empresaId: empresaE, codigo: "UNI_EQ", nome: "Unidade Eq" })
+          .expect(201)
+      ).body.id as string;
+      async function equipe(codigo: string, unidadeId?: string) {
+        return (
+          await post("/v1/equipes", master)
+            .send({
+              departamentoId: departamento,
+              ...(unidadeId ? { unidadeOrganizacionalId: unidadeId } : {}),
+              codigo,
+              nome: `Equipe ${codigo}`,
+            })
+            .expect(201)
+        ).body.id as string;
+      }
+      const daUnidade = await equipe("EQ_U", unidade);
+      const soDoDepartamento = await equipe("EQ_D");
+
+      const contagem = await get(
+        `/v1/estrutura-organizacional/colaboradores?empresaId=${empresaE}`,
+        rhE,
+      ).expect(200);
+      expect(contagem.body.equipesAtivas).toMatchObject({
+        departamentos: { [departamento]: 2 },
+        unidades: { [unidade]: 1 },
+      });
+
+      // Unidade: só a equipe dela sai junto.
+      await post(`/v1/unidades-organizacionais/${unidade}/inativar`, master)
+        .send()
+        .expect(201);
+      expect(
+        (await get(`/v1/equipes/${daUnidade}`, master).expect(200)).body.status,
+      ).toBe("inativo");
+      expect(
+        (await get(`/v1/equipes/${soDoDepartamento}`, master).expect(200)).body
+          .status,
+      ).toBe("ativo");
+
+      // Departamento: a equipe que restava sai junto.
+      await post(`/v1/departamentos/${departamento}/inativar`, rhE)
+        .send()
+        .expect(201);
+      expect(
+        (await get(`/v1/equipes/${soDoDepartamento}`, master).expect(200)).body
+          .status,
+      ).toBe("inativo");
     });
   });
 });

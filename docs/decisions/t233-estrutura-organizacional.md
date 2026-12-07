@@ -23,9 +23,10 @@ lugar de manutenção, enxuta.
   ficha: **Cargos · Departamentos · Áreas · Centros de custo · Unidades**. O modo demonstrativo do
   contêiner não muda.
 - **D2 — Sem Equipes na tela.** Os dados, a API e o uso na lotação continuam; só a aba sai.
-  Limitação conhecida: o servidor não deixa inativar departamento ou unidade com equipe ativa, e a
-  tela não tem mais onde inativar a equipe. A mensagem da recusa cita a equipe; liberar esse caso
-  (ignorar equipes na regra ou inativá-las junto) depende de decisão da proprietária.
+  Decisão da proprietária (07/12/2026): ao inativar departamento ou unidade, as equipes ativas
+  ligadas são inativadas junto, na mesma transação e com um evento de auditoria por equipe. A
+  janela avisa quantas saem junto. Área ativa e colaborador lotado (inclusive nas equipes)
+  continuam bloqueando.
 - **D3 — Código gerado pelo servidor.** A janela de criar pede só o nome (e o departamento, na área);
   o servidor gera o código e recusa nome repetido na empresa, como na criação pela ficha (T197). A
   área passa a aceitar a criação sem código, com o prefixo `ARE` e a unicidade por departamento. O

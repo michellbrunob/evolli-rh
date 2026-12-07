@@ -596,6 +596,11 @@ export interface ColaboradoresPorItemApi {
   areas: Record<string, number>;
   centrosCusto: Record<string, number>;
   unidades: Record<string, number>;
+  /** Equipes ativas que saem junto ao inativar o departamento ou a unidade. */
+  equipesAtivas?: {
+    departamentos: Record<string, number>;
+    unidades: Record<string, number>;
+  };
 }
 
 export async function contarColaboradoresPorItem(

@@ -232,6 +232,10 @@ export function EstruturaOrganizacionalScreen({
   }
 
   const contagemDoTipo = contagem ? contagem[def.chaveDaContagem] : null;
+  const equipesDoTipo =
+    def.chaveDasEquipes && contagem?.equipesAtivas
+      ? contagem.equipesAtivas[def.chaveDasEquipes]
+      : null;
   const nomeDoDepartamento = useMemo(
     () => new Map((departamentos ?? []).map((d) => [d.id, d.nome])),
     [departamentos],
@@ -564,6 +568,11 @@ export function EstruturaOrganizacionalScreen({
               mudandoSituacao && contagemDoTipo
                 ? (contagemDoTipo[mudandoSituacao.id] ?? 0)
                 : null
+            }
+            equipes={
+              mudandoSituacao && equipesDoTipo
+                ? (equipesDoTipo[mudandoSituacao.id] ?? 0)
+                : 0
             }
             onConfirmar={mudarSituacao}
             onFechar={() => setMudandoSituacao(null)}

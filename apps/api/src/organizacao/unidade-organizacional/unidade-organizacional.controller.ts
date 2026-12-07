@@ -98,7 +98,8 @@ export class UnidadeOrganizacionalController {
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("unidade_organizacional", "manage")
   @ApiOperation({
-    summary: "Inativa a unidade; recusa se houver equipe ativa vinculada",
+    summary:
+      "Inativa a unidade e as equipes ativas dela; recusa se houver colaborador lotado",
   })
   async inativar(
     @Param("unidadeId", ParseUUIDPipe) unidadeId: string,

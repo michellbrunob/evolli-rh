@@ -77,7 +77,12 @@ export interface DefinicaoDoTipo {
   readonly plural: string;
   readonly feminino: boolean;
   /** Onde a contagem de colaboradores deste tipo mora na resposta. */
-  readonly chaveDaContagem: keyof ColaboradoresPorItemApi;
+  readonly chaveDaContagem: Exclude<
+    keyof ColaboradoresPorItemApi,
+    "equipesAtivas"
+  >;
+  /** Onde moram as equipes ativas que saem junto ao inativar (T233, D2). */
+  readonly chaveDasEquipes: "departamentos" | "unidades" | null;
   readonly pedeDepartamento: boolean;
   readonly listar: (c: ConsultaDaEstrutura) => Promise<PaginaDaEstrutura>;
   readonly criar: (d: DadosDeCriacao) => Promise<ItemDaEstrutura>;
@@ -104,6 +109,7 @@ export const TIPOS_DA_ESTRUTURA: readonly DefinicaoDoTipo[] = [
     plural: "cargos",
     feminino: false,
     chaveDaContagem: "cargos",
+    chaveDasEquipes: null,
     pedeDepartamento: false,
     listar: (c) => listarCargos(consulta(c)),
     criar: (d) => criarCargo({ nome: d.nome, empresaId: d.empresaId }),
@@ -118,6 +124,7 @@ export const TIPOS_DA_ESTRUTURA: readonly DefinicaoDoTipo[] = [
     plural: "departamentos",
     feminino: false,
     chaveDaContagem: "departamentos",
+    chaveDasEquipes: "departamentos",
     pedeDepartamento: false,
     listar: (c) => listarDepartamentos(consulta(c)),
     criar: (d) => criarDepartamento({ nome: d.nome, empresaId: d.empresaId }),
@@ -132,6 +139,7 @@ export const TIPOS_DA_ESTRUTURA: readonly DefinicaoDoTipo[] = [
     plural: "áreas",
     feminino: true,
     chaveDaContagem: "areas",
+    chaveDasEquipes: null,
     pedeDepartamento: true,
     listar: (c) => listarAreas(consulta(c)),
     criar: (d) =>
@@ -147,6 +155,7 @@ export const TIPOS_DA_ESTRUTURA: readonly DefinicaoDoTipo[] = [
     plural: "centros de custo",
     feminino: false,
     chaveDaContagem: "centrosCusto",
+    chaveDasEquipes: null,
     pedeDepartamento: false,
     listar: (c) => listarCentrosCusto(consulta(c)),
     criar: (d) => criarCentroCusto({ nome: d.nome, empresaId: d.empresaId }),
@@ -161,6 +170,7 @@ export const TIPOS_DA_ESTRUTURA: readonly DefinicaoDoTipo[] = [
     plural: "unidades",
     feminino: true,
     chaveDaContagem: "unidades",
+    chaveDasEquipes: "unidades",
     pedeDepartamento: false,
     listar: (c) => listarUnidades(consulta(c)),
     criar: (d) => criarUnidade({ nome: d.nome, empresaId: d.empresaId }),

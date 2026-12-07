@@ -538,6 +538,26 @@ describe("T233 — Estrutura organizacional", () => {
     expect(contarColaboradoresPorItem).toHaveBeenCalledWith();
   });
 
+  it("inativar departamento avisa as equipes ativas que saem junto (D2)", async () => {
+    vi.mocked(contarColaboradoresPorItem).mockResolvedValue({
+      ...CONTAGEM,
+      departamentos: {},
+      equipesAtivas: { departamentos: { [financeiro.id]: 2 }, unidades: {} },
+    });
+    await montar();
+    fireEvent.click(aba("Departamentos"));
+    await screen.findByText("Financeiro (teste)");
+    const menu = await abrirAcoes("Ações do departamento Financeiro (teste)");
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Inativar" }));
+    const janela = await screen.findByRole("alertdialog", {
+      name: "Inativar departamento?",
+    });
+    expect(janela).toHaveTextContent("Também inativa 2 equipes ligadas.");
+    expect(
+      within(janela).getByRole("button", { name: "Inativar" }),
+    ).toBeEnabled();
+  });
+
   it("reativar um inativo", async () => {
     vi.mocked(reativarCargo).mockResolvedValue({
       ...auxiliar,

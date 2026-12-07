@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { AccessUser, Prisma } from "@prisma/client";
+import { AccessUser, Prisma, StatusOrganizacional } from "@prisma/client";
 import { PrismaService } from "../../database/prisma.service";
 import { intersectarEmpresaSolicitada, resolverEscopo } from "../escopo.util";
 
@@ -12,6 +12,14 @@ export interface ColaboradoresPorItem {
   readonly areas: ContagemPorId;
   readonly centrosCusto: ContagemPorId;
   readonly unidades: ContagemPorId;
+  /**
+   * Equipes ativas por departamento e por unidade: saem junto quando o item é
+   * inativado (T233, D2), e a janela de inativar avisa quantas.
+   */
+  readonly equipesAtivas: {
+    readonly departamentos: ContagemPorId;
+    readonly unidades: ContagemPorId;
+  };
 }
 
 const VAZIO: ColaboradoresPorItem = {
@@ -20,6 +28,7 @@ const VAZIO: ColaboradoresPorItem = {
   areas: {},
   centrosCusto: {},
   unidades: {},
+  equipesAtivas: { departamentos: {}, unidades: {} },
 };
 
 /** `groupBy` do Prisma em mapa `id → total`, sem as linhas sem o campo. */
@@ -71,34 +80,56 @@ export class ColaboradoresPorItemService {
     const contagem = { _count: { _all: true } } as const;
     const tabela = this.prisma.alocacaoOrganizacional;
 
-    const [cargos, departamentos, areas, centrosCusto, unidades] =
-      await Promise.all([
-        tabela.groupBy({
-          by: ["cargoId"],
-          where: { ...where, cargoId: { not: null } },
-          ...contagem,
-        }),
-        tabela.groupBy({
-          by: ["departamentoId"],
-          where: { ...where, departamentoId: { not: null } },
-          ...contagem,
-        }),
-        tabela.groupBy({
-          by: ["areaId"],
-          where: { ...where, areaId: { not: null } },
-          ...contagem,
-        }),
-        tabela.groupBy({
-          by: ["centroCustoId"],
-          where: { ...where, centroCustoId: { not: null } },
-          ...contagem,
-        }),
-        tabela.groupBy({
-          by: ["unidadeOrganizacionalId"],
-          where: { ...where, unidadeOrganizacionalId: { not: null } },
-          ...contagem,
-        }),
-      ]);
+    const equipeAtiva: Prisma.EquipeWhereInput = {
+      ...filtro,
+      status: StatusOrganizacional.ativo,
+    };
+
+    const [
+      cargos,
+      departamentos,
+      areas,
+      centrosCusto,
+      unidades,
+      equipesPorDepartamento,
+      equipesPorUnidade,
+    ] = await Promise.all([
+      tabela.groupBy({
+        by: ["cargoId"],
+        where: { ...where, cargoId: { not: null } },
+        ...contagem,
+      }),
+      tabela.groupBy({
+        by: ["departamentoId"],
+        where: { ...where, departamentoId: { not: null } },
+        ...contagem,
+      }),
+      tabela.groupBy({
+        by: ["areaId"],
+        where: { ...where, areaId: { not: null } },
+        ...contagem,
+      }),
+      tabela.groupBy({
+        by: ["centroCustoId"],
+        where: { ...where, centroCustoId: { not: null } },
+        ...contagem,
+      }),
+      tabela.groupBy({
+        by: ["unidadeOrganizacionalId"],
+        where: { ...where, unidadeOrganizacionalId: { not: null } },
+        ...contagem,
+      }),
+      this.prisma.equipe.groupBy({
+        by: ["departamentoId"],
+        where: equipeAtiva,
+        ...contagem,
+      }),
+      this.prisma.equipe.groupBy({
+        by: ["unidadeOrganizacionalId"],
+        where: { ...equipeAtiva, unidadeOrganizacionalId: { not: null } },
+        ...contagem,
+      }),
+    ]);
 
     return {
       cargos: emMapa(cargos, "cargoId"),
@@ -106,6 +137,10 @@ export class ColaboradoresPorItemService {
       areas: emMapa(areas, "areaId"),
       centrosCusto: emMapa(centrosCusto, "centroCustoId"),
       unidades: emMapa(unidades, "unidadeOrganizacionalId"),
+      equipesAtivas: {
+        departamentos: emMapa(equipesPorDepartamento, "departamentoId"),
+        unidades: emMapa(equipesPorUnidade, "unidadeOrganizacionalId"),
+      },
     };
   }
 }
