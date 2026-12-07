@@ -159,7 +159,7 @@ export function clienteFalso(
     excluirDoMural: vi.fn<C["excluirDoMural"]>((publicacaoId) =>
       Promise.resolve({ publicacaoId }),
     ),
-    pendencias: vi.fn(() =>
+    pendencias: vi.fn<C["pendencias"]>(() =>
       Promise.resolve({
         itens: [
           {

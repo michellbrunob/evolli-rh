@@ -205,8 +205,8 @@ export interface DataDoMesApi {
 }
 
 export interface CampanhaDoMesApi {
-  /** `AAAA-MM`. */
-  readonly mes: string;
+  /** O número do mês (1 a 12), um por mês que a janela toca. */
+  readonly mes: number;
   readonly titulo: string;
 }
 

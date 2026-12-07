@@ -148,7 +148,7 @@ export function somarMeses(mes: string, n: number): string {
   return `${data.getUTCFullYear()}-${dois(data.getUTCMonth() + 1)}`;
 }
 
-function ultimoDiaDoMes(mes: string): string {
+export function ultimoDiaDoMes(mes: string): string {
   return somarDias(`${somarMeses(mes, 1)}-01`, -1);
 }
 
@@ -232,14 +232,40 @@ function mesEAno(mes: string): [string, string] {
   return [nome ?? "", ano ?? ""];
 }
 
-/** "7 – 13 de dezembro de 2026", entre meses ou entre anos por extenso. */
+/** Os meses abreviados ("maio" fica inteiro). */
+const MESES_ABREVIADOS = [
+  "jan.",
+  "fev.",
+  "mar.",
+  "abr.",
+  "maio",
+  "jun.",
+  "jul.",
+  "ago.",
+  "set.",
+  "out.",
+  "nov.",
+  "dez.",
+];
+
+function mesAbreviado(dia: string): string {
+  return MESES_ABREVIADOS[Number(dia.split("-")[1]) - 1] ?? "";
+}
+
+/**
+ * "7 – 13 de dezembro de 2026"; entre meses, abreviados ("30 de nov. – 6 de
+ * dez. de 2026"); entre anos, com os dois anos.
+ */
 export function tituloDaSemana(de: string, ate: string): string {
-  const [m1, a1] = mesEAno(mesDe(de));
   const [m2, a2] = mesEAno(mesDe(ate));
+  const a1 = de.split("-")[0];
   const d1 = Number(de.split("-")[2]);
   const d2 = Number(ate.split("-")[2]);
-  if (a1 !== a2) return `${d1} de ${m1} de ${a1} – ${d2} de ${m2} de ${a2}`;
-  if (m1 !== m2) return `${d1} de ${m1} – ${d2} de ${m2} de ${a2}`;
+  const c1 = mesAbreviado(de);
+  const c2 = mesAbreviado(ate);
+  if (a1 !== a2) return `${d1} de ${c1} de ${a1} – ${d2} de ${c2} de ${a2}`;
+  if (mesDe(de) !== mesDe(ate))
+    return `${d1} de ${c1} – ${d2} de ${c2} de ${a2}`;
   return `${d1} – ${d2} de ${m2} de ${a2}`;
 }
 
@@ -264,7 +290,7 @@ export function tituloDoPeriodo(
 }
 
 /** Feriados que fecham o dia (os pontos facultativos são dias úteis). */
-function ehFeriadoQueFecha(f: FeriadoApi): boolean {
+export function ehFeriadoQueFecha(f: FeriadoApi): boolean {
   return f.tipo === "nacional" || f.tipo === "municipal";
 }
 
@@ -284,24 +310,30 @@ export function diasUteisDoMes(
   return total;
 }
 
-/** A linha de resumo sob o título (R-03), já em partes. */
+export interface ResumoDoPeriodo {
+  readonly partes: readonly string[];
+  /** A campanha de saúde do mês da âncora, com ícone na barra. */
+  readonly campanha: string | null;
+}
+
+/** A linha de resumo sob o título (R-03): as partes e a campanha do mês. */
 export function resumoDoPeriodo(
   visao: VisaoDoCalendario,
   ancora: string,
   periodo: PeriodoDoCalendarioApi | null,
-): readonly string[] {
-  if (periodo === null) return [];
-  const campanha = periodo.campanhas.find(
-    (c) => c.mes === mesDe(ancora),
-  )?.titulo;
+): ResumoDoPeriodo {
+  if (periodo === null) return { partes: [], campanha: null };
+  // A API manda o número do mês (1 a 12) de cada mês que a janela toca.
+  const numeroDoMes = Number(mesDe(ancora).split("-")[1]);
+  const campanha =
+    periodo.campanhas.find((c) => c.mes === numeroDoMes)?.titulo ?? null;
   const partes: string[] = [];
   if (visao === "mes") {
+    const mes = mesDe(ancora);
+    const [nome] = mesEAno(mes);
     partes.push(
-      plural(
-        diasUteisDoMes(mesDe(ancora), periodo.feriados),
-        "dia útil",
-        "dias úteis",
-      ),
+      `1 – ${Number(ultimoDiaDoMes(mes).split("-")[2])} de ${nome}`,
+      plural(diasUteisDoMes(mes, periodo.feriados), "dia útil", "dias úteis"),
     );
   } else if (visao === "lista") {
     partes.push(`Próximos ${DIAS_DA_LISTA} dias`);
@@ -317,11 +349,12 @@ export function resumoDoPeriodo(
       doMes.map((f) => f.departamento ?? SEM_DEPARTAMENTO),
     ).size;
     partes.push(
-      `${plural(pessoas, "pessoa", "pessoas")} em ${plural(departamentos, "departamento", "departamentos")}`,
+      pessoas === 0
+        ? "Ninguém fora neste mês"
+        : `${plural(pessoas, "pessoa", "pessoas")} em ${plural(departamentos, "departamento", "departamentos")}`,
     );
   }
-  if (campanha) partes.push(campanha);
-  return partes;
+  return { partes, campanha };
 }
 
 // ---------------------------------------------------------------- filtros
@@ -705,13 +738,21 @@ export function posicaoDoAgora(
 
 // ---------------------------------------------------------------- Fora e limite
 
-/** O departamento passa do limite: pessoas fora / ativos > limite%. */
+/**
+ * O limite do departamento em pessoas: o percentual dos ativos, arredondado
+ * para baixo, e no mínimo 1 (R-08).
+ */
+export function limiteEmPessoas(ativos: number, limitePct: number): number {
+  return Math.max(1, Math.floor((ativos * limitePct) / 100));
+}
+
+/** O departamento passa (estritamente) do limite em pessoas. */
 export function acimaDoLimite(
   fora: number,
   ativos: number,
   limitePct: number,
 ): boolean {
-  return ativos > 0 && fora * 100 > limitePct * ativos;
+  return ativos > 0 && fora > limiteEmPessoas(ativos, limitePct);
 }
 
 export interface GrupoDeFora {

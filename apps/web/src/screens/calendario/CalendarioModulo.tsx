@@ -14,10 +14,10 @@
  * ausência com o registro de Férias e ausências (R-19). Depois de cada
  * gravação, o período é lido de novo.
  *
- * Pontos de extensão das próximas fatias: Pendências (R-15) em
- * `AcoesDoCalendario`; a Semana (R-06) e o mapa de Ausências (R-08) entram
- * em `VISOES_PRONTAS`; `registrarAusencia` já aceita a pessoa e o tipo
- * (Pendências › Registrar férias).
+ * Fatia 3 (web): a Semana (R-06) com arrastar para criar, o mapa de
+ * Ausências (R-08) com o limite e o resumo da ausência (Abrir na ficha e
+ * Editar), e a janela de Pendências (R-15), que o botão do cabeçalho abre
+ * (com o número de vencidas dos próximos 30 dias).
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -39,6 +39,7 @@ import {
 } from "../../api/organizacaoClient";
 import { AvisoFlutuante, type ConteudoDoAviso } from "../../ui/AvisoFlutuante";
 import { DialogoFeriado } from "../horarios/quadro/RegrasDaEscalaScreen";
+import type { AusenciaApi } from "../pessoas/ferias/tiposAusencia";
 import { RegistrarAusenciaGaveta } from "../pessoas/ferias/RegistrarAusenciaGaveta";
 import { servicoDeAusenciasDoServidor } from "../pessoas/ferias/servicoDeAusenciasDoServidor";
 import type {
@@ -46,7 +47,6 @@ import type {
   ServicoDeAusencias,
   TipoAusencia,
 } from "../pessoas/ferias/tiposAusencia";
-import { MENSAGEM_EM_DESENVOLVIMENTO } from "../../app/menuLateral";
 import { EmptyState, PageHeader } from "../../components";
 import { diaCivilDeHoje } from "../../format/data";
 import { plural } from "../../format/plural";
@@ -61,7 +61,6 @@ import {
 import {
   IconeAbrir,
   IconeAviso,
-  IconeCalendario,
   IconeMais,
   IconeTentarDeNovo,
 } from "../../ui/icones";
@@ -73,6 +72,7 @@ import { DetalheDoEvento } from "./DetalheDoEvento";
 import { EscolhaDaSerie } from "./EscolhaDaSerie";
 import { avisoDoPedido, executarPedido } from "./gravacaoDoEvento";
 import { origemDe, type OrigemDaJanela } from "./JanelaAncorada";
+import { JanelaDePendencias } from "./JanelaDePendencias";
 import { JanelaDoDia, type SecaoDoDia } from "./JanelaDoDia";
 import { JanelaDoEvento, type ModoDaJanela } from "./JanelaDoEvento";
 import {
@@ -103,9 +103,13 @@ import {
   type PedidoDoCalendario,
   type RascunhoDoEvento,
 } from "./regrasDoEvento";
+import type { BarraDaAusencia } from "./regrasDasAusencias";
+import { ResumoDaAusenciaAncorado } from "./ResumoDaAusencia";
 import { usePreferenciasDoCalendario } from "./usePreferenciasDoCalendario";
+import { VisaoAusencias } from "./VisaoAusencias";
 import { VisaoLista } from "./VisaoLista";
 import { VisaoMes } from "./VisaoMes";
+import { VisaoSemana } from "./VisaoSemana";
 import "./Calendario.css";
 
 export const CALENDARIO_TITULO_ID = "calendario-titulo";
@@ -113,19 +117,13 @@ export const CALENDARIO_TITULO_ID = "calendario-titulo";
 /** Até 767 px a tela usa sempre a Lista, compacta (R-07). */
 export const CONSULTA_DO_CELULAR = "(max-width: 767px)";
 
-/** As visões com tela nesta fatia; as outras mostram "em desenvolvimento". */
-const VISOES_PRONTAS: ReadonlySet<VisaoDoCalendario> = new Set([
-  "mes",
-  "lista",
-]);
-
-/**
- * As ações que as próximas fatias implementam. Ausentes, aparecem
- * indisponíveis.
- */
+/** Os atalhos para fora do calendário (o shell decide a rota). */
 export interface AcoesDoCalendario {
-  /** TODO fatia 4 — a janela de Pendências (R-15). */
-  readonly abrirPendencias?: () => void;
+  /** "Abrir na ficha" / "Abrir ficha": a ficha do colaborador. */
+  readonly abrirFicha?: (
+    colaboradorId: string,
+    aba?: "dados" | "ferias",
+  ) => void;
 }
 
 /** R-18 — o cadastro de feriado local da Escala (unidades e gravação). */
@@ -142,10 +140,14 @@ const servicoDeFeriadosDoServidor: ServicoDeFeriados = {
   criar: (dto) => criarFeriadoLocal(dto),
 };
 
-/** R-19 — a pessoa e o tipo já escolhidos, quando vêm (ex.: Pendências). */
+/**
+ * R-19 — a pessoa e o tipo já escolhidos, quando vêm (ex.: Pendências), ou
+ * a ausência em edição (resumo da ausência › Editar).
+ */
 export interface OpcoesDaAusencia {
   readonly pessoa?: PessoaParaAusencia;
   readonly tipo?: TipoAusencia;
+  readonly editando?: AusenciaApi;
 }
 
 const MURAL_DESLIGADO: MuralNoCalendarioApi = {
@@ -171,7 +173,12 @@ type Aberto =
       readonly evento: EventoDoCalendarioApi;
       readonly origem: OrigemDaJanela;
     }
-  | { readonly tipo: "excluir"; readonly evento: EventoDoCalendarioApi };
+  | { readonly tipo: "excluir"; readonly evento: EventoDoCalendarioApi }
+  | {
+      readonly tipo: "ausencia";
+      readonly barra: BarraDaAusencia;
+      readonly origem: OrigemDaJanela;
+    };
 
 export interface CalendarioModuloProps {
   readonly cliente?: ClienteDoCalendario;
@@ -315,6 +322,13 @@ function CalendarioDaEmpresa({
   const [unidades, setUnidades] = useState<readonly UnidadeOrganizacionalApi[]>(
     [],
   );
+  const [pendenciasAbertas, setPendenciasAbertas] = useState(false);
+  const [salvandoLimite, setSalvandoLimite] = useState(false);
+  /** A linha de "agora" da Semana lê o relógio a cada minuto. */
+  const relogioDaSemana = useCallback(
+    () => horaDe(agora().toISOString()),
+    [agora],
+  );
 
   const janela = janelaDaVisao(visao, ancora, preferencias.inicioSemana);
 
@@ -359,12 +373,20 @@ function CalendarioDaEmpresa({
     [periodo, preferencias.camadas, filtros, busca],
   );
 
+  /** O mapa de Ausências vale com a camada desligada (filtro e busca valem). */
+  const foraDoMapa = useMemo(
+    () =>
+      periodo === null
+        ? []
+        : dadosVisiveis(periodo, ["ausencias"], filtros, busca).fora,
+    [periodo, filtros, busca],
+  );
   const mural = periodo?.mural ?? MURAL_DESLIGADO;
   const relogio = { hoje, agora: horaAgora };
 
   const avisar = (
     titulo: string,
-    extra: Pick<ConteudoDoAviso, "texto" | "tom"> = {},
+    extra: Pick<ConteudoDoAviso, "texto" | "tom" | "acao"> = {},
   ) => setAviso({ id: Date.now(), titulo, ...extra });
 
   /** Grava, fecha a janela, avisa e lê o período de novo. */
@@ -406,6 +428,24 @@ function CalendarioDaEmpresa({
       rascunho: rascunhoNovo("reuniao", dia, relogio),
       origem: origemDe(elemento),
     });
+  /** R-06 — arrastar (ou clicar) na coluna da Semana: o horário escolhido. */
+  const criarNoHorario = useCallback(
+    (
+      dia: string,
+      horario: { readonly inicio: string; readonly fim: string },
+      elemento: HTMLElement,
+    ) =>
+      setAberto({
+        tipo: "rapida",
+        rascunho: {
+          ...rascunhoNovo("reuniao", dia, { hoje: dia, agora: "00:00" }),
+          inicio: horario.inicio,
+          fim: horario.fim,
+        },
+        origem: origemDe(elemento),
+      }),
+    [],
+  );
   const abrirDia = useCallback((dia: string, secao?: SecaoDoDia) => {
     setAberto(null);
     setDiaAberto({ dia, secao: secao ?? null });
@@ -422,6 +462,42 @@ function CalendarioDaEmpresa({
   const registrarAusencia = (opcoes: OpcoesDaAusencia = {}) => {
     setAberto(null);
     setAusencia(opcoes);
+  };
+  /** R-08 — o resumo da ausência, ancorado na barra. */
+  const abrirAusencia = (barra: BarraDaAusencia, elemento: HTMLElement) =>
+    setAberto({ tipo: "ausencia", barra, origem: origemDe(elemento) });
+  /** R-08 › Editar — o registro de ausência em edição. */
+  const editarAusencia = (f: { ausenciaId: string; nome: string }) => {
+    setAberto(null);
+    servicoDeAusencias
+      .listar({ pagina: 1, tamanhoPagina: 100, busca: f.nome })
+      .then((r) => {
+        const achada = r.itens.find((a) => a.id === f.ausenciaId);
+        if (!achada) throw new Error("ausência fora da lista");
+        setAusencia({ editando: achada });
+      })
+      .catch(() =>
+        avisar("Não foi possível abrir a ausência para editar.", {
+          texto: "Tente de novo ou edite em Férias e ausências.",
+          tom: "erro",
+        }),
+      );
+  };
+  /** R-08 / D14 — o limite de fora por departamento. */
+  const mudarLimite = (pct: number) => {
+    setSalvandoLimite(true);
+    cliente
+      .definirLimite(pct)
+      .then((r) => {
+        avisar(`Limite de fora: ${r.pct}% por departamento.`);
+        setVersao((v) => v + 1);
+      })
+      .catch((e: unknown) =>
+        avisar(mensagemDoErro(e, "Não foi possível mudar o limite."), {
+          tom: "erro",
+        }),
+      )
+      .finally(() => setSalvandoLimite(false));
   };
   /** R-18 — o cadastro de feriado local da Escala. */
   const novoFeriado = () => {
@@ -444,11 +520,6 @@ function CalendarioDaEmpresa({
       .finally(() => setExcluindo(false));
   };
 
-  const indisponivel = {
-    "aria-disabled": true,
-    title: MENSAGEM_EM_DESENVOLVIMENTO,
-  };
-
   const cabecalho = (
     <PageHeader
       headingLevel={1}
@@ -458,8 +529,11 @@ function CalendarioDaEmpresa({
       actions={
         <div className="calendario__acoes">
           <Button
-            onClick={() => acoes.abrirPendencias?.()}
-            {...(acoes.abrirPendencias ? {} : indisponivel)}
+            onClick={() => {
+              setAberto(null);
+              setDiaAberto(null);
+              setPendenciasAbertas(true);
+            }}
           >
             Pendências
             {vencidas !== null && vencidas > 0 ? (
@@ -595,12 +669,32 @@ function CalendarioDaEmpresa({
           </div>
         ) : dados === null ? (
           <Esqueleto visao={visao} />
-        ) : !VISOES_PRONTAS.has(visao) ? (
-          <EmptyState
-            headingLevel={3}
-            icon={<IconeCalendario tamanho={32} />}
-            title="Em desenvolvimento"
-            description={MENSAGEM_EM_DESENVOLVIMENTO}
+        ) : visao === "semana" ? (
+          <VisaoSemana
+            ancora={ancora}
+            hoje={hoje}
+            relogio={relogioDaSemana}
+            inicioSemana={preferencias.inicioSemana}
+            fimDeSemana={preferencias.fimDeSemana}
+            dados={dados}
+            podeEditar={podeEditar}
+            onAbrirDia={abrirDia}
+            onAbrirEvento={abrirEvento}
+            onCriarNoHorario={criarNoHorario}
+          />
+        ) : visao === "ausencias" && periodo !== null ? (
+          <VisaoAusencias
+            mes={mesDe(ancora)}
+            hoje={hoje}
+            fora={foraDoMapa}
+            feriados={periodo.feriados}
+            departamentos={periodo.departamentos}
+            limitePct={periodo.limiteForaPct}
+            podeEditar={podeEditar}
+            salvandoLimite={salvandoLimite}
+            onLimite={mudarLimite}
+            onRegistrarAusencia={() => registrarAusencia()}
+            onAbrirAusencia={abrirAusencia}
           />
         ) : visao === "mes" ? (
           <VisaoMes
@@ -653,7 +747,7 @@ function CalendarioDaEmpresa({
 
       {aberto?.tipo === "rapida" ? (
         <CriacaoRapida
-          key={`${aberto.rascunho.data}-${aberto.origem.retangulo?.top ?? 0}`}
+          key={`${aberto.rascunho.data}-${aberto.rascunho.inicio}-${aberto.origem.retangulo?.top ?? 0}`}
           origem={aberto.origem}
           rascunhoInicial={aberto.rascunho}
           mural={mural}
@@ -719,6 +813,54 @@ function CalendarioDaEmpresa({
         />
       ) : null}
 
+      {aberto?.tipo === "ausencia" && periodo !== null ? (
+        <ResumoDaAusenciaAncorado
+          key={aberto.barra.chave}
+          barra={aberto.barra}
+          origem={aberto.origem}
+          todas={periodo.fora}
+          departamentos={periodo.departamentos}
+          limitePct={periodo.limiteForaPct}
+          feriados={periodo.feriados}
+          podeEditar={podeEditar}
+          onAbrirFicha={
+            acoes.abrirFicha
+              ? (id) => acoes.abrirFicha?.(id, "ferias")
+              : undefined
+          }
+          onEditar={editarAusencia}
+          onFechar={() => setAberto(null)}
+        />
+      ) : null}
+
+      <JanelaDePendencias
+        aberta={pendenciasAbertas}
+        cliente={cliente}
+        hoje={hoje}
+        podeEditar={podeEditar}
+        departamentos={(periodo?.departamentos ?? []).map((d) => d.nome)}
+        onFechar={() => setPendenciasAbertas(false)}
+        onMudou={() => setVersao((v) => v + 1)}
+        avisar={({ titulo, ...extra }) => avisar(titulo, extra)}
+        onRegistrarFerias={(item) => {
+          setPendenciasAbertas(false);
+          registrarAusencia({
+            pessoa: {
+              id: item.colaboradorId!,
+              nome: item.nome ?? "",
+              cargo: item.cargo,
+            },
+            tipo: "ferias",
+          });
+        }}
+        onAbrirFicha={
+          acoes.abrirFicha
+            ? (id, deFerias) =>
+                acoes.abrirFicha?.(id, deFerias ? "ferias" : "dados")
+            : undefined
+        }
+      />
+
       <EscolhaDaSerie
         aberta={aberto?.tipo === "excluir"}
         modo="excluir"
@@ -748,6 +890,19 @@ function CalendarioDaEmpresa({
           servico={servicoDeAusencias}
           {...(ausencia.pessoa ? { pessoaInicial: ausencia.pessoa } : {})}
           {...(ausencia.tipo ? { tipoInicial: ausencia.tipo } : {})}
+          {...(ausencia.editando
+            ? {
+                editando: ausencia.editando,
+                onAlterada: (_a: AusenciaApi, avisoDoAnexo?: string) => {
+                  setAusencia(null);
+                  avisar(
+                    "Ausência alterada.",
+                    avisoDoAnexo ? { texto: avisoDoAnexo } : {},
+                  );
+                  setVersao((v) => v + 1);
+                },
+              }
+            : {})}
           onFechar={() => setAusencia(null)}
           onRegistrada={(_ausencia, avisoDoAnexo) => {
             setAusencia(null);

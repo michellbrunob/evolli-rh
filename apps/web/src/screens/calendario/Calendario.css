@@ -156,9 +156,20 @@ p.calendario__faixa {
 }
 
 .calendario-barra__resumo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xxs) var(--space-sm);
   margin: 2px 0 0;
   color: var(--color-ink-subtle);
   font-size: var(--text-caption);
+}
+
+.calendario-barra__campanha {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  color: var(--camada-datas-texto);
 }
 
 .calendario-barra__controles {
@@ -1598,4 +1609,699 @@ p.calendario__faixa {
   .calendario-campos-do-quando__horas {
     grid-template-columns: 1fr;
   }
+}
+
+/* ---- fatia 3: Semana (R-06) ---------------------------------------- */
+
+.calendario-semana {
+  display: grid;
+  border: var(--borda-espessura) solid var(--divisor-cor);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+  overflow: hidden;
+}
+
+.calendario-semana__cabecalho,
+.calendario-semana__dia-inteiro,
+.calendario-semana__grade {
+  display: grid;
+}
+
+.calendario-semana__cabecalho {
+  border-bottom: var(--divisor);
+}
+
+.calendario-semana__fuso,
+.calendario-semana__rotulo-linha {
+  align-self: center;
+  padding: 0 var(--space-xxs);
+  color: var(--color-ink-subtle);
+  font-size: 0.6875rem;
+  text-align: right;
+}
+
+.calendario-semana__dia {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-xs) 2px;
+  border-left: var(--divisor);
+}
+
+.calendario-semana__numero {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px var(--space-xs);
+  border: 0;
+  border-radius: var(--radius-botao);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-caption);
+  cursor: pointer;
+}
+
+.calendario-semana__numero abbr {
+  color: var(--color-ink-subtle);
+  text-decoration: none;
+}
+
+.calendario-semana__numero:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.calendario-semana__numero-dia {
+  font-size: var(--text-lead);
+  font-weight: var(--weight-strong);
+}
+
+.calendario-semana__dia--hoje .calendario-semana__numero-dia {
+  color: var(--color-action);
+}
+
+.calendario-semana__feriado {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--camada-datas-texto);
+  font-size: 0.6875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendario-semana__dia-inteiro {
+  border-bottom: var(--divisor);
+}
+
+.calendario-semana__pilulas {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  min-height: 1.75rem;
+  margin: 0;
+  padding: 2px;
+  border-left: var(--divisor);
+  list-style: none;
+}
+
+.calendario-semana__rolagem {
+  max-height: 34rem;
+  overflow-y: auto;
+}
+
+.calendario-semana__grade {
+  position: relative;
+}
+
+.calendario-semana__horas {
+  display: grid;
+  grid-template-rows: repeat(16, 3rem);
+  margin: 0;
+  padding: 0;
+  color: var(--color-ink-subtle);
+  font-size: 0.6875rem;
+  list-style: none;
+}
+
+.calendario-semana__horas li {
+  padding: 0 var(--space-xxs);
+  text-align: right;
+  transform: translateY(-0.45em);
+}
+
+.calendario-semana__horas li:first-child {
+  transform: none;
+}
+
+.calendario-semana__coluna {
+  position: relative;
+  height: 48rem;
+  border-left: var(--divisor);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(3rem - 1px),
+    var(--divisor-cor) calc(3rem - 1px) 3rem
+  );
+}
+
+.calendario-semana__coluna--cria {
+  cursor: copy;
+}
+
+.calendario-semana__coluna--estreita {
+  background-color: var(--surface-pearl);
+  cursor: pointer;
+}
+
+.calendario-semana__evento {
+  position: absolute;
+  display: grid;
+  align-content: start;
+  gap: 0;
+  min-height: 1.25rem;
+  padding: 2px 4px;
+  overflow: hidden;
+  border: 0;
+  border-left: 3px solid var(--camada-agenda);
+  border-radius: var(--radius-caixa);
+  background: var(--camada-agenda-fundo);
+  color: var(--camada-agenda-texto);
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: var(--leading-tight);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px var(--surface-canvas);
+}
+
+.calendario-semana__evento--privado {
+  border-left-color: var(--color-ink-subtle);
+}
+
+.calendario-semana__evento--empresa {
+  border-left-color: var(--color-action);
+}
+
+.calendario-semana__evento--concluido .calendario-semana__evento-titulo {
+  text-decoration: line-through;
+}
+
+.calendario-semana__evento:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.calendario-semana__evento-hora {
+  font-weight: var(--weight-strong);
+}
+
+.calendario-semana__evento-titulo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calendario-semana__previa {
+  position: absolute;
+  right: 2px;
+  left: 2px;
+  padding: 2px 4px;
+  border: var(--borda-espessura) dashed var(--color-action);
+  border-radius: var(--radius-caixa);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-ink);
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+
+.calendario-semana__agora {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 0;
+  border-top: 2px solid var(--status-danger-ink);
+  pointer-events: none;
+}
+
+.calendario-semana__agora::before {
+  position: absolute;
+  top: -5px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--status-danger-ink);
+  content: "";
+}
+
+/* ---- Ausências (R-08) --------------------------------------------- */
+
+.calendario-ausencias {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.calendario-ausencias__topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.calendario-ausencias__legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-sm);
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-caption);
+  list-style: none;
+}
+
+.calendario-ausencias__legenda li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+}
+
+.calendario-ausencias__cor {
+  display: inline-block;
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: var(--radius-sm);
+}
+
+.calendario-ausencias__cor--ferias,
+.calendario-ausencias__barra--ferias {
+  background: var(--ausencia-ferias);
+}
+
+.calendario-ausencias__cor--licenca,
+.calendario-ausencias__barra--licenca {
+  background: var(--ausencia-licenca);
+}
+
+.calendario-ausencias__cor--afastamento,
+.calendario-ausencias__barra--afastamento {
+  background: var(--ausencia-afastamento);
+}
+
+.calendario-ausencias__cor--folga,
+.calendario-ausencias__barra--folga {
+  background: var(--ausencia-folga);
+}
+
+.calendario-ausencias__total {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.calendario-ausencias__acoes,
+.calendario-ausencias__limite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  font-size: var(--text-caption);
+}
+
+.calendario-ausencias__rolagem {
+  overflow-x: auto;
+  border: var(--borda-espessura) solid var(--divisor-cor);
+  border-radius: var(--radius-lg);
+}
+
+.calendario-ausencias__mapa {
+  width: 100%;
+  min-width: 56rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--text-caption);
+}
+
+.calendario-ausencias__mapa th,
+.calendario-ausencias__mapa td {
+  padding: 2px;
+  border-bottom: var(--divisor);
+  text-align: center;
+}
+
+.calendario-ausencias__mapa .calendario-ausencias__nome {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 13rem;
+  padding: var(--space-xxs) var(--space-xs);
+  background: var(--surface-canvas);
+  font-weight: var(--weight-regular);
+  text-align: left;
+}
+
+.calendario-ausencias__mapa thead th {
+  color: var(--color-ink-subtle);
+  font-weight: var(--weight-medium);
+}
+
+.calendario-ausencias__mapa thead th span {
+  display: block;
+}
+
+.calendario-ausencias__dia--fim-de-semana {
+  background: var(--surface-pearl);
+}
+
+.calendario-ausencias__dia--feriado {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--camada-datas-fundo) 0 4px,
+    transparent 4px 8px
+  );
+}
+
+.calendario-ausencias__dia--hoje {
+  box-shadow: inset 0 -2px 0 var(--color-action);
+  color: var(--color-action);
+  font-weight: var(--weight-strong);
+}
+
+.calendario-ausencias__fora-no-dia th,
+.calendario-ausencias__fora-no-dia td {
+  font-weight: var(--weight-strong);
+}
+
+.calendario-ausencias__cabeca-do-grupo th,
+.calendario-ausencias__cabeca-do-grupo td {
+  background-color: var(--surface-neutral);
+}
+
+.calendario-ausencias__mapa .calendario-ausencias__dia--acima {
+  background-color: var(--status-danger-surface);
+  color: var(--status-danger-ink);
+  font-weight: var(--weight-strong);
+}
+
+.calendario-ausencias__alternar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.calendario-ausencias__resumo-do-grupo,
+.calendario-ausencias__detalhe {
+  display: block;
+  overflow: hidden;
+  color: var(--color-ink-subtle);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendario-ausencias__rotulo {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendario-ausencias__mapa .calendario-ausencias__faixa {
+  position: relative;
+  height: 2.25rem;
+  padding: 0;
+}
+
+.calendario-ausencias__barra {
+  position: absolute;
+  top: 50%;
+  height: 1.125rem;
+  padding: 0 var(--space-xxs);
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--color-on-action);
+  font: inherit;
+  font-size: 0.6875rem;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.calendario-ausencias__barra--antes {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.calendario-ausencias__barra--depois {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.calendario-ausencias__barra:focus-visible {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.calendario-ausencias__texto-da-barra {
+  font-weight: var(--weight-strong);
+}
+
+.calendario-resumo-ausencia__nota,
+.calendario-resumo-ausencia__acima {
+  display: block;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.calendario-resumo-ausencia__acima {
+  color: var(--status-danger-ink);
+  font-weight: var(--weight-strong);
+}
+
+/* ---- Pendências (R-15) -------------------------------------------- */
+
+.calendario-pendencias__abas {
+  display: flex;
+  gap: var(--space-xxs);
+  border-bottom: var(--divisor);
+}
+
+.calendario-pendencias__aba {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  padding: var(--space-xs) var(--space-sm);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-size: var(--text-ui);
+  cursor: pointer;
+}
+
+.calendario-pendencias__aba[aria-selected="true"] {
+  border-bottom-color: var(--color-action);
+  color: var(--color-ink);
+  font-weight: var(--weight-strong);
+}
+
+.calendario-pendencias__contagem {
+  min-width: 1.25rem;
+  padding: 0 var(--space-xxs);
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  text-align: center;
+}
+
+.calendario-pendencias__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0;
+}
+
+.calendario-pendencias__busca {
+  display: flex;
+  flex: 1 1 12rem;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: 0 var(--space-sm);
+  border: var(--borda-espessura) solid var(--borda-controle);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink-subtle);
+}
+
+.calendario-pendencias__busca input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.calendario-pendencias__busca input:focus {
+  outline: none;
+}
+
+.calendario-pendencias__busca:focus-within {
+  outline: var(--focus-width) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+.calendario-pendencias__lote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-bottom: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+}
+
+.calendario-pendencias__selecionadas {
+  font-weight: var(--weight-strong);
+}
+
+.calendario-pendencias__outra-data {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+}
+
+.calendario-pendencias__outra-data input {
+  min-height: 2.25rem;
+  padding: 0 var(--space-xs);
+  border: var(--borda-espessura) solid var(--borda-controle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.calendario-pendencias__painel {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.calendario-pendencias__grupo {
+  --marca: var(--camada-prazos);
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.calendario-pendencias__grupo--ferias {
+  --marca: var(--ausencia-ferias);
+}
+
+.calendario-pendencias__grupo--saude {
+  --marca: var(--camada-aniversarios);
+}
+
+.calendario-pendencias__grupo--dinheiro {
+  --marca: var(--camada-dp);
+}
+
+.calendario-pendencias__grupo--documento {
+  --marca: var(--color-ink-subtle);
+}
+
+.calendario-pendencias__grupo--tarefa {
+  --marca: var(--camada-agenda);
+}
+
+.calendario-pendencias__titulo-do-grupo {
+  margin: 0;
+  font-size: var(--text-ui);
+}
+
+.calendario-pendencias__titulo-do-grupo button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  width: 100%;
+  padding: var(--space-xs) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-align: left;
+  cursor: pointer;
+}
+
+.calendario-pendencias__marca {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+  color: var(--marca);
+}
+
+.calendario-pendencias__vencidos {
+  margin-left: auto;
+  color: var(--status-danger-ink);
+  font-size: var(--text-caption);
+}
+
+.calendario-pendencias__itens {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calendario-pendencias__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-xs) var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--borda-espessura) solid var(--divisor-cor);
+  border-left: 3px solid var(--marca);
+  border-radius: var(--radius-md);
+}
+
+.calendario-pendencias__textos {
+  display: grid;
+  min-width: 0;
+}
+
+.calendario-pendencias__titulo {
+  font-weight: var(--weight-medium);
+}
+
+.calendario-pendencias__quem,
+.calendario-pendencias__situacao {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.calendario-pendencias__item--vencida .calendario-pendencias__situacao {
+  color: var(--status-danger-ink);
+  font-weight: var(--weight-strong);
+}
+
+.calendario-pendencias__item--resolvida .calendario-pendencias__titulo {
+  color: var(--color-ink-muted);
+  text-decoration: line-through;
+}
+
+.calendario-pendencias__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: var(--space-xxs);
+}
+
+.calendario-pendencias__vazio {
+  margin: var(--space-md) 0;
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+.calendario-pendencias__nota {
+  margin-top: var(--space-md);
+  font-size: var(--text-caption);
 }

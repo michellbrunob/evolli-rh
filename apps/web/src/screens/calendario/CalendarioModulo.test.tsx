@@ -43,7 +43,7 @@ vi.mock("../dashboard/exportacao", async () => {
 const agora = () => new Date("2026-12-07T13:00:00Z");
 
 const DEZEMBRO = periodo({
-  campanhas: [{ mes: "2026-12", titulo: "Campanha do mês" }],
+  campanhas: [{ mes: 12, titulo: "Dezembro Teste · campanha" }],
   eventos: [
     ...Array.from({ length: 6 }, (_, i) =>
       evento({
@@ -156,8 +156,12 @@ describe("T234 — Mês, cabeçalho e barra do período", () => {
       screen.getByRole("heading", { name: "Dezembro de 2026" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("22 dias úteis · Campanha do mês"),
+      screen.getByText("1 – 31 de dezembro · 22 dias úteis"),
     ).toBeInTheDocument();
+    // A campanha do mês, com ícone e o nome lido por leitor de tela.
+    expect(
+      screen.getByText("Dezembro Teste · campanha").closest("span"),
+    ).toHaveTextContent("Campanha do mês: Dezembro Teste · campanha");
   });
 
   it("célula: '+N eventos', feriado com nome, hoje em destaque, dias de fora do mês", async () => {
@@ -261,16 +265,32 @@ describe("T234 — Mês, cabeçalho e barra do período", () => {
     await screen.findByRole("heading", { name: "Dezembro de 2026" });
   });
 
-  it("Semana e Ausências ainda estão em desenvolvimento", async () => {
-    montar();
+  it("Semana e Ausências abrem as visões delas, na mesma janela de datas", async () => {
+    const { cliente } = montar();
     await screen.findByRole("table");
     fireEvent.click(screen.getByRole("radio", { name: "Semana" }));
     expect(
-      await screen.findByRole("heading", { name: "Em desenvolvimento" }),
+      await screen.findByRole("heading", {
+        name: "6 – 12 de dezembro de 2026",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("GMT-3")).toBeInTheDocument();
+    expect(cliente.periodo).toHaveBeenLastCalledWith(
+      "2026-12-06",
+      "2026-12-12",
+    );
+    fireEvent.click(screen.getByRole("radio", { name: "Ausências" }));
+    expect(
+      await screen.findByRole("heading", {
+        name: "Ausências · dezembro de 2026",
+      }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "6 – 12 de dezembro de 2026" }),
+      await screen.findByRole("rowheader", { name: "Fora no dia" }),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Em desenvolvimento" }),
+    ).toBeNull();
   });
 });
 
@@ -392,9 +412,9 @@ describe("T234 — Lista (R-07)", () => {
       "2026-12-07",
       "2027-01-05",
     );
-    expect(
-      screen.getByText("Próximos 30 dias · Campanha do mês"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Próximos 30 dias")).toBeInTheDocument();
+    // Fora do Mês a campanha continua na barra.
+    expect(screen.getByText("Dezembro Teste · campanha")).toBeInTheDocument();
     const bloco = screen
       .getByRole("button", { name: /Segunda, 7 de dezembro/ })
       .closest("tbody")!;

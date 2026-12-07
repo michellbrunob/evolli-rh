@@ -24,10 +24,11 @@ import {
   IconeBuscar,
   IconeFechar,
   IconeMaisAcoes,
+  IconeSaude,
   IconeVisto,
   IconeVoltar,
 } from "../../ui/icones";
-import { VISOES } from "./regrasDoCalendario";
+import { VISOES, type ResumoDoPeriodo } from "./regrasDoCalendario";
 
 const OPCOES_DO_FIM_DE_SEMANA: readonly {
   readonly valor: FimDeSemanaDaVisao;
@@ -41,7 +42,7 @@ const OPCOES_DO_FIM_DE_SEMANA: readonly {
 export interface BarraDoPeriodoProps {
   readonly hoje: string;
   readonly titulo: string;
-  readonly resumo: readonly string[];
+  readonly resumo: ResumoDoPeriodo;
   readonly visao: VisaoDoCalendario;
   /** Celular: sempre a Lista, sem seletor nem opções. */
   readonly compacta: boolean;
@@ -119,8 +120,19 @@ export function BarraDoPeriodo({
           <h2 className="calendario-barra__titulo" aria-live="polite">
             {titulo}
           </h2>
-          {resumo.length > 0 ? (
-            <p className="calendario-barra__resumo">{resumo.join(" · ")}</p>
+          {resumo.partes.length > 0 || resumo.campanha ? (
+            <p className="calendario-barra__resumo">
+              {resumo.partes.length > 0 ? (
+                <span>{resumo.partes.join(" · ")}</span>
+              ) : null}
+              {resumo.campanha ? (
+                <span className="calendario-barra__campanha">
+                  <IconeSaude tamanho={14} />
+                  <span className="calendario-oculto">Campanha do mês: </span>
+                  {resumo.campanha}
+                </span>
+              ) : null}
+            </p>
           ) : null}
         </div>
       </div>

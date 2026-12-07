@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import {
   acimaDoLimite,
+  limiteEmPessoas,
   ativosConsiderados,
   blocosDaLista,
   chaveDasPreferencias,
@@ -115,11 +116,16 @@ describe("T234 — títulos e resumo do período (R-03)", () => {
     expect(tituloDaSemana("2026-12-07", "2026-12-13")).toBe(
       "7 – 13 de dezembro de 2026",
     );
+    // Meses diferentes: abreviados.
     expect(tituloDaSemana("2026-11-30", "2026-12-06")).toBe(
-      "30 de novembro – 6 de dezembro de 2026",
+      "30 de nov. – 6 de dez. de 2026",
     );
     expect(tituloDaSemana("2026-12-28", "2027-01-03")).toBe(
-      "28 de dezembro de 2026 – 3 de janeiro de 2027",
+      "28 de dez. de 2026 – 3 de jan. de 2027",
+    );
+    // Maio não se abrevia.
+    expect(tituloDaSemana("2027-04-26", "2027-05-02")).toBe(
+      "26 de abr. – 2 de maio de 2027",
     );
   });
 
@@ -152,20 +158,34 @@ describe("T234 — títulos e resumo do período (R-03)", () => {
     ).toBe(21);
   });
 
-  it("resumo: dias úteis e campanha do mês; Lista diz os próximos 30 dias", () => {
+  it("resumo: o mês de ponta a ponta com os dias úteis; a campanha do mês em todas as visões", () => {
+    // A API manda o número do mês (1 a 12) de cada mês da janela.
     const p = periodo({
-      campanhas: [{ mes: "2026-12", titulo: "Campanha X" }],
+      campanhas: [
+        { mes: 11, titulo: "Campanha de novembro" },
+        { mes: 12, titulo: "Campanha X" },
+      ],
     });
-    expect(resumoDoPeriodo("mes", "2026-12-07", p)).toEqual([
-      "23 dias úteis",
-      "Campanha X",
-    ]);
-    expect(resumoDoPeriodo("lista", "2026-12-07", p)).toEqual([
-      "Próximos 30 dias",
-      "Campanha X",
-    ]);
-    expect(resumoDoPeriodo("mes", "2027-01-07", p)).toEqual(["21 dias úteis"]);
-    expect(resumoDoPeriodo("mes", "2026-12-07", null)).toEqual([]);
+    expect(resumoDoPeriodo("mes", "2026-12-07", p)).toEqual({
+      partes: ["1 – 31 de dezembro", "23 dias úteis"],
+      campanha: "Campanha X",
+    });
+    expect(resumoDoPeriodo("lista", "2026-12-07", p)).toEqual({
+      partes: ["Próximos 30 dias"],
+      campanha: "Campanha X",
+    });
+    expect(resumoDoPeriodo("semana", "2026-11-30", p)).toEqual({
+      partes: [],
+      campanha: "Campanha de novembro",
+    });
+    expect(resumoDoPeriodo("mes", "2027-02-07", p)).toEqual({
+      partes: ["1 – 28 de fevereiro", "20 dias úteis"],
+      campanha: null,
+    });
+    expect(resumoDoPeriodo("mes", "2026-12-07", null)).toEqual({
+      partes: [],
+      campanha: null,
+    });
   });
 
   it("resumo de Ausências: pessoas e departamentos do mês", () => {
@@ -177,9 +197,12 @@ describe("T234 — títulos e resumo do período (R-03)", () => {
         fora({ colaboradorId: "c3", inicio: "2027-01-02", fim: "2027-01-05" }),
       ],
     });
-    expect(resumoDoPeriodo("ausencias", "2026-12-07", p)).toEqual([
+    expect(resumoDoPeriodo("ausencias", "2026-12-07", p).partes).toEqual([
       "2 pessoas em 2 departamentos",
     ]);
+    expect(
+      resumoDoPeriodo("ausencias", "2026-12-07", periodo()).partes,
+    ).toEqual(["Ninguém fora neste mês"]);
   });
 });
 
@@ -435,7 +458,18 @@ describe("T234 — Lista e resumo do dia (R-07)", () => {
 });
 
 describe("T234 — quem está fora e o limite (R-09)", () => {
-  it("acima do limite só quando passa (estritamente) do percentual", () => {
+  it("o limite em pessoas: o percentual do departamento, arredondado para baixo, no mínimo 1", () => {
+    expect(limiteEmPessoas(10, 30)).toBe(3);
+    expect(limiteEmPessoas(9, 30)).toBe(2);
+    expect(limiteEmPessoas(3, 30)).toBe(1);
+    expect(limiteEmPessoas(1, 10)).toBe(1);
+    expect(limiteEmPessoas(20, 50)).toBe(10);
+  });
+
+  it("acima do limite só quando passa (estritamente) do limite em pessoas", () => {
+    // 3 ativos a 30%: o limite é 1 pessoa (não 0,9).
+    expect(acimaDoLimite(1, 3, 30)).toBe(false);
+    expect(acimaDoLimite(2, 3, 30)).toBe(true);
     expect(acimaDoLimite(3, 10, 30)).toBe(false);
     expect(acimaDoLimite(4, 10, 30)).toBe(true);
     expect(acimaDoLimite(1, 0, 30)).toBe(false);

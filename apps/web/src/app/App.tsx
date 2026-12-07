@@ -901,6 +901,11 @@ function conteudoDoDestino(
         empresaId={empresaAtiva?.codigo ?? null}
         onCadastrarColaboradores={() => onNavegar("pessoas")}
         onVerNoMural={() => onNavegar("portal-colaborador")}
+        acoes={{
+          abrirFicha: (colaboradorId, aba = "dados") => {
+            window.location.hash = rotaDaFicha({ colaboradorId, aba });
+          },
+        }}
       />
     );
   }
