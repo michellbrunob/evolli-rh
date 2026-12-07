@@ -635,6 +635,26 @@ describe("T233 — Estrutura organizacional", () => {
     expect(
       within(janela).getByRole("button", { name: "Criar" }),
     ).toBeDisabled();
+    expect(
+      screen.getByText(
+        /Não foi possível carregar os nomes dos departamentos\./,
+      ),
+    ).toBeInTheDocument();
+
+    // Fechar e abrir de novo refaz a leitura.
+    vi.mocked(listarDepartamentosParaArea).mockResolvedValue(
+      pagina([financeiro]),
+    );
+    fireEvent.click(within(janela).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Nova área" }));
+    const outra = await screen.findByRole("dialog", { name: "Nova área" });
+    await waitFor(() =>
+      expect(
+        within(outra).getByRole("button", { name: "Criar" }),
+      ).toBeEnabled(),
+    );
+    expect(screen.queryByText(/Não foi possível carregar os nomes/)).toBeNull();
   });
 
   it("editar área de departamento inativo mostra o nome do departamento", async () => {

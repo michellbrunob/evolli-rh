@@ -12,8 +12,8 @@
   },
   "nextTask": {
     "id": "T233",
-    "status": "estrutura_organizacional_em_andamento",
-    "reason": "T231 (Recrutamento, fatia 2) integrada em main pela PR #222 (squash ae8e54c); convergida no primeiro commit da T233. T232 (pente fino do Recrutamento) segue na própria branch. T233 (Estrutura organizacional no padrão dos módulos) em andamento, conforme docs/decisions/t233-estrutura-organizacional.md. Sem PR."
+    "status": "estrutura_organizacional_implementada",
+    "reason": "T231 (Recrutamento, fatia 2) integrada em main pela PR #222 (squash ae8e54c); convergida no primeiro commit da T233. T232 (pente fino do Recrutamento) segue na própria branch. T233 (Estrutura organizacional no padrão dos módulos) implementada na própria branch, com R-01..R-16 concluídos, conforme docs/decisions/t233-estrutura-organizacional.md. Sem PR."
   },
   "openDeliveries": [
     {
@@ -24,7 +24,7 @@
     {
       "id": "T233",
       "pullRequest": null,
-      "status": "estrutura_organizacional_em_andamento"
+      "status": "estrutura_organizacional_implementada"
     }
   ],
   "requiredArtifacts": [

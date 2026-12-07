@@ -3791,7 +3791,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** IA, admissão digital e textos, marca ou layout literal da referência.
 
 130.  **T233 - Estrutura organizacional no padrão dos módulos**
-      - **Estado:** em andamento, a partir do squash da T231 em `main` (`ae8e54c`, PR #222). Sem PR.
+      - **Estado:** implementada na própria branch, a partir do squash da T231 em `main` (`ae8e54c`,
+        PR #222), com a lista R-01..R-16 concluída e duas revisões. Sem PR.
       - **Objetivo:** a Estrutura organizacional (Pessoas › Colaboradores) vira uma página só, com
         abas sublinhadas para Cargos, Departamentos, Áreas, Centros de custo e Unidades, busca,
         filtro de situação em pílula, tabela com o número de colaboradores e menu ⋯, janelas

@@ -3598,10 +3598,10 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 | ------ | ------------------------------------ | ------------------------------------------------------------- |
 | T232   | **Em andamento** (na própria branch) | Pente fino tela por tela do Recrutamento contra a referência. |
 
-## Estrutura organizacional — T233 (em andamento; sem PR)
+## Estrutura organizacional — T233 (implementada; sem PR)
 
-| Tarefa | Estado           | Escopo                                                                                                   |
-| ------ | ---------------- | -------------------------------------------------------------------------------------------------------- |
-| T233   | **Em andamento** | Estrutura organizacional numa página só, no padrão de lista, janela, filtro e pílula dos demais módulos. |
+| Tarefa | Estado                    | Escopo                                                                                                   |
+| ------ | ------------------------- | -------------------------------------------------------------------------------------------------------- |
+| T233   | **Implementada (sem PR)** | Estrutura organizacional numa página só, no padrão de lista, janela, filtro e pílula dos demais módulos. |
 
 **Decisão:** [t233-estrutura-organizacional.md](../docs/decisions/t233-estrutura-organizacional.md).

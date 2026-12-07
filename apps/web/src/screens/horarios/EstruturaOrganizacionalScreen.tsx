@@ -136,23 +136,28 @@ export function EstruturaOrganizacionalScreen({
   }, [recarregarContagem]);
 
   // Empresas em que o perfil cria: com mais de uma, a janela pede a escolha.
+  const montada = useRef(true);
   useEffect(() => {
-    let vivo = true;
-    void (async () => {
-      let lidas: readonly OpcaoDeVinculo[] | null;
-      try {
-        lidas = (await listarEmpresasMulti()).itens
-          .filter((e) => e.status === "ativo")
-          .map((e) => ({ id: e.id, nome: e.nome, status: e.status }));
-      } catch {
-        lidas = null;
-      }
-      if (vivo) setEmpresas(lidas);
-    })();
+    montada.current = true;
     return () => {
-      vivo = false;
+      montada.current = false;
     };
   }, []);
+  const recarregarEmpresas = useCallback(async () => {
+    let lidas: readonly OpcaoDeVinculo[] | null;
+    try {
+      lidas = (await listarEmpresasMulti()).itens
+        .filter((e) => e.status === "ativo")
+        .map((e) => ({ id: e.id, nome: e.nome, status: e.status }));
+    } catch {
+      lidas = null;
+    }
+    if (montada.current) setEmpresas(lidas);
+  }, []);
+
+  useEffect(() => {
+    void recarregarEmpresas();
+  }, [recarregarEmpresas]);
 
   // Departamentos: o nome na coluna das áreas e a lista da janela de área.
   const recarregarDepartamentos = useCallback(async () => {
@@ -162,7 +167,8 @@ export function EstruturaOrganizacionalScreen({
         r.itens.map((d) => ({ id: d.id, nome: d.nome, status: d.status })),
       );
     } catch {
-      setDepartamentos(null);
+      if (montada.current) setDepartamentos(null);
+      return;
     }
   }, []);
 
@@ -198,8 +204,9 @@ export function EstruturaOrganizacionalScreen({
         if (numero !== pedidoAtual.current) return;
         // A página ficou vazia (o último item dela saiu do filtro): volta para
         // a última página que ainda tem itens.
-        if (r.itens.length === 0 && pagina > 1 && r.total > 0) {
-          setPagina(Math.ceil(r.total / TAMANHO_DA_PAGINA));
+        const ultima = Math.ceil(r.total / TAMANHO_DA_PAGINA);
+        if (r.itens.length === 0 && r.total > 0 && ultima < pagina) {
+          setPagina(ultima);
           return;
         }
         setLista({ itens: r.itens, total: r.total });
@@ -229,6 +236,19 @@ export function EstruturaOrganizacionalScreen({
     () => new Map((departamentos ?? []).map((d) => [d.id, d.nome])),
     [departamentos],
   );
+
+  // Abrir a janela de criação refaz a leitura que tinha falhado.
+  function abrirCriacao() {
+    if (def.pedeDepartamento && departamentos === null) {
+      setDepartamentos(undefined);
+      void recarregarDepartamentos();
+    }
+    if (!def.pedeDepartamento && empresas === null) {
+      setEmpresas(undefined);
+      void recarregarEmpresas();
+    }
+    setPedido({ item: null });
+  }
 
   async function salvarItem(dados: {
     readonly nome: string;
@@ -293,7 +313,7 @@ export function EstruturaOrganizacionalScreen({
         }
         actions={
           podeOperar ? (
-            <Button onClick={() => setPedido({ item: null })}>
+            <Button onClick={abrirCriacao}>
               <IconeMais tamanho={16} />
               {rotuloDeNovo(def)}
             </Button>
@@ -362,6 +382,22 @@ export function EstruturaOrganizacionalScreen({
           />
         </div>
 
+        {def.pedeDepartamento && departamentos === null ? (
+          <p className="estrutura__aviso-erro" role="alert">
+            Não foi possível carregar os nomes dos departamentos.{" "}
+            <button
+              type="button"
+              className="estrutura__link"
+              onClick={() => {
+                setDepartamentos(undefined);
+                void recarregarDepartamentos();
+              }}
+            >
+              Tentar novamente
+            </button>
+          </p>
+        ) : null}
+
         {aviso ? (
           <p className="estrutura__aviso" role="status">
             {aviso}
@@ -397,7 +433,7 @@ export function EstruturaOrganizacionalScreen({
                   ? {
                       description: `Crie aqui ou pela ficha do colaborador, ao escolher ${g(def, "o", "a")} ${def.singular}.`,
                       action: (
-                        <Button onClick={() => setPedido({ item: null })}>
+                        <Button onClick={abrirCriacao}>
                           <IconeMais tamanho={16} />
                           {rotuloDeNovo(def)}
                         </Button>
