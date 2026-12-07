@@ -446,6 +446,33 @@ describe("T232 — listas, benefícios e competências", () => {
   });
 });
 
+describe("T232 — máscara da faixa salarial", () => {
+  it("separa o milhar ao digitar e completa os centavos ao sair", async () => {
+    render(
+      <NovaVaga
+        cliente={clienteDaVaga()}
+        empresaId="e-232m"
+        empresaNome="Empresa Teste"
+        vagaId="v1"
+        secaoInicial={3}
+        onNavegar={vi.fn()}
+      />,
+    );
+    const minimo = await screen.findByLabelText("Salário mínimo em reais");
+    const maximo = screen.getByLabelText("Salário máximo em reais");
+    fireEvent.change(minimo, { target: { value: "2000" } });
+    expect(minimo).toHaveValue("2.000");
+    fireEvent.blur(minimo);
+    expect(minimo).toHaveValue("2.000,00");
+    fireEvent.change(maximo, { target: { value: "5000,5" } });
+    expect(maximo).toHaveValue("5.000,5");
+    fireEvent.blur(maximo);
+    expect(maximo).toHaveValue("5.000,50");
+    fireEvent.change(maximo, { target: { value: "abc" } });
+    expect(maximo).toHaveValue("");
+  });
+});
+
 describe("T232 — rascunho do servidor e falha ao carregar", () => {
   it("o rascunho reabre na primeira etapa incompleta e ignora a cópia velha do navegador", async () => {
     const chave = chaveDoRascunho("e-232h", "v1");

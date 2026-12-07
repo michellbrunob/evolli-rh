@@ -476,7 +476,8 @@ input.recrut__campo-texto {
   gap: var(--space-xxs);
 }
 
-.recrut__campo input,
+/* T232 — só campos de texto: checkbox e radio seguem o padrão global. */
+.recrut__campo input:where(:not([type="checkbox"], [type="radio"])),
 .recrut__campo textarea {
   min-height: var(--altura-botao);
   padding: 0 var(--space-md);

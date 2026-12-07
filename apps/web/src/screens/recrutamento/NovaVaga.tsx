@@ -45,7 +45,12 @@ import {
   type SituacaoDaVaga,
 } from "../../api/recrutamentoClient";
 import { useAvisar } from "../pesquisas/avisos";
-import { formatarInteiro, formatarReaisDoCampo } from "../../format/moeda";
+import {
+  completarReais,
+  formatarInteiro,
+  formatarReaisDoCampo,
+  mascararReais,
+} from "../../format/moeda";
 import { formatarDiaDoInstante } from "../../format/data";
 import { plural } from "../../format/plural";
 import {
@@ -1263,10 +1268,13 @@ export function NovaVaga({
         placeholder={placeholder}
         value={texto}
         onChange={(e) => {
-          setTexto(e.target.value);
-          const n = lerValor(e.target.value);
+          // T232 — máscara de reais: milhar com ponto, até 2 casas.
+          const mascarado = mascararReais(e.target.value);
+          setTexto(mascarado);
+          const n = lerValor(mascarado);
           mudar(campo, n === null || Number.isNaN(n) ? null : n);
         }}
+        onBlur={() => setTexto(completarReais(texto))}
         {...invalido("salario")}
       />
     </div>
