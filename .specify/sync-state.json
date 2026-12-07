@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 230,
-  "lastRecordedTask": 231,
+  "lastIntegratedTask": 231,
+  "lastRecordedTask": 233,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,20 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T231",
-    "status": "recrutamento_fatia2_em_andamento",
-    "reason": "T230 (Organograma) integrada em main pela PR #221 (squash c881e72); convergida no primeiro commit da T231. T231 (Recrutamento, fatia 2) em andamento, conforme docs/decisions/t231-recrutamento-fatia-2.md. Sem PR."
+    "id": "T233",
+    "status": "estrutura_organizacional_em_andamento",
+    "reason": "T231 (Recrutamento, fatia 2) integrada em main pela PR #222 (squash ae8e54c); convergida no primeiro commit da T233. T232 (pente fino do Recrutamento) segue na própria branch. T233 (Estrutura organizacional no padrão dos módulos) em andamento, conforme docs/decisions/t233-estrutura-organizacional.md. Sem PR."
   },
   "openDeliveries": [
     {
-      "id": "T231",
+      "id": "T232",
       "pullRequest": null,
-      "status": "recrutamento_fatia2_em_andamento"
+      "status": "recrutamento_pente_fino_em_andamento"
+    },
+    {
+      "id": "T233",
+      "pullRequest": null,
+      "status": "estrutura_organizacional_em_andamento"
     }
   ],
   "requiredArtifacts": [

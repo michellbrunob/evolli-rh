@@ -3584,10 +3584,24 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t230-organograma.md](../docs/decisions/t230-organograma.md).
 
-## Recrutamento (fatia 2) — T231 (em andamento; sem PR)
+## Recrutamento (fatia 2) — T231 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                                                        |
-| ------ | ---------------- | ------------------------------------------------------------------------------------------------------------- |
-| T231   | **Em andamento** | Indicadores da vaga, editor da página de carreiras, importação de currículos, QR code, exportação e pesquisa. |
+| Tarefa | Estado                                    | Escopo                                                                                                        |
+| ------ | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| T231   | **Integrada** (PR #222, squash `ae8e54c`) | Indicadores da vaga, editor da página de carreiras, importação de currículos, QR code, exportação e pesquisa. |
 
 **Decisão:** [t231-recrutamento-fatia-2.md](../docs/decisions/t231-recrutamento-fatia-2.md).
+
+## Recrutamento (pente fino) — T232 (em andamento; sem PR)
+
+| Tarefa | Estado                               | Escopo                                                        |
+| ------ | ------------------------------------ | ------------------------------------------------------------- |
+| T232   | **Em andamento** (na própria branch) | Pente fino tela por tela do Recrutamento contra a referência. |
+
+## Estrutura organizacional — T233 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                                   |
+| ------ | ---------------- | -------------------------------------------------------------------------------------------------------- |
+| T233   | **Em andamento** | Estrutura organizacional numa página só, no padrão de lista, janela, filtro e pílula dos demais módulos. |
+
+**Decisão:** [t233-estrutura-organizacional.md](../docs/decisions/t233-estrutura-organizacional.md).

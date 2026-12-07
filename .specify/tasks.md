@@ -3772,7 +3772,7 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         no organograma.
 
 128.  **T231 - Recrutamento (fatia 2)**
-      - **Estado:** em andamento, a partir do squash da T230 em `main` (`c881e72`, PR #221). Sem PR.
+      - **Estado:** **integrada** em `main` pela PR #222 (squash `ae8e54c`, 06/12/2026).
       - **Objetivo:** completar o Recrutamento com os indicadores da vaga e as exportações
         (candidatos, indicadores e relatório em PDF), o editor da página de carreiras com endereço
         próprio, logo, capa, cor, textos, redes, vagas visíveis e ordem, a importação de currículos
@@ -3782,6 +3782,24 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         [documento de decisão](../docs/decisions/t231-recrutamento-fatia-2.md); e fechar as
         divergências contra a referência (lista R-xx do mesmo documento).
       - **Fora de escopo:** IA, admissão digital, distância até a vaga e importação por planilha.
+
+129.  **T232 - Recrutamento (pente fino contra a referência)**
+      - **Estado:** em andamento na própria branch, a partir do squash da T231 em `main` (`ae8e54c`,
+        PR #222). Sem PR.
+      - **Objetivo:** comparar tela por tela o módulo Recrutamento com a referência e corrigir as
+        diferenças de fluxo, regras, campos, posição e hierarquia.
+      - **Fora de escopo:** IA, admissão digital e textos, marca ou layout literal da referência.
+
+130.  **T233 - Estrutura organizacional no padrão dos módulos**
+      - **Estado:** em andamento, a partir do squash da T231 em `main` (`ae8e54c`, PR #222). Sem PR.
+      - **Objetivo:** a Estrutura organizacional (Pessoas › Colaboradores) vira uma página só, com
+        abas sublinhadas para Cargos, Departamentos, Áreas, Centros de custo e Unidades, busca,
+        filtro de situação em pílula, tabela com o número de colaboradores e menu ⋯, janelas
+        estáveis para criar, editar, inativar e reativar, código gerado pelo servidor e
+        paginação, conforme o
+        [documento de decisão](../docs/decisions/t233-estrutura-organizacional.md) (lista R-xx).
+      - **Fora de escopo:** Equipes na tela (dados e API ficam), área sem departamento e lista
+        pronta de departamentos sugeridos.
 
 ## Regra obrigatória para as próximas tarefas
 
