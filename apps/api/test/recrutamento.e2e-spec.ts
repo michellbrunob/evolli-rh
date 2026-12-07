@@ -630,7 +630,18 @@ describe("T229 — Recrutamento (e2e)", () => {
       });
       expect(c.etapa).toBe("inscritos");
       expect(c.origem).toBe("formulario");
-      expect(await emailsDe(c.id)).toBe(1);
+      // Confirmação ao candidato + aviso a quem criou a vaga (T235).
+      expect(await emailsDe(c.id)).toBe(2);
+      const aviso = await prisma.emailEnvio.findMany({
+        where: { origemId: c.id, origem: "recrutamento_nova_candidatura" },
+      });
+      expect(aviso.map((a) => a.destinatario)).toEqual([
+        "rh.reca@example.test",
+      ]);
+      expect(aviso[0]!.assunto).toBe(`Novo candidato para ${VAGA.titulo}`);
+      expect(aviso[0]!.texto).toContain(dados.nome);
+      for (const dado of [dados.email, dados.telefone, dados.cpf])
+        expect(aviso[0]!.texto).not.toContain(dado);
       // Passe de uso único.
       await enviarCurriculo(r1.body.envioId, r1.body.token).expect(404);
       const envio = await prisma.recrutamentoEnvioPendente.findUniqueOrThrow({
@@ -641,6 +652,51 @@ describe("T229 — Recrutamento (e2e)", () => {
         where: { id: c.talentoId },
       });
       expect(t.origem).toBe("candidatura");
+    });
+
+    it("T235: criador da vaga desativado, o aviso vai ao RH e ao DP da empresa", async () => {
+      const email = "rh2.reca@example.test";
+      await post("/v1/users", master)
+        .send({
+          email,
+          password: SENHA_PADRAO,
+          role: "rh",
+          companyId: empresaA,
+        })
+        .expect(201);
+      const v = await criarVagaPublicada(await login(email));
+      await prisma.accessUser.update({
+        where: { email },
+        data: { status: "disabled" },
+      });
+      const c = await candidatar(v.codigo);
+      const aviso = await prisma.emailEnvio.findMany({
+        where: { origemId: c.id, origem: "recrutamento_nova_candidatura" },
+        orderBy: { destinatario: "asc" },
+      });
+      expect(aviso.map((a) => a.destinatario)).toEqual([
+        "dp.reca@example.test",
+        "rh.reca@example.test",
+      ]);
+    });
+
+    it("T235: pessoa levada do banco de talentos pelo RH não gera o aviso", async () => {
+      const c = await candidatar((await criarVagaPublicada()).codigo);
+      const v = await criarVagaPublicada();
+      await post(`${R}/vagas/${v.id}/candidaturas`, rhA)
+        .send({ talentoIds: [c.talentoId] })
+        .expect((r) => expect(r.status).toBeLessThan(300));
+      const nova = await prisma.candidatura.findFirstOrThrow({
+        where: { vagaId: v.id, talentoId: c.talentoId },
+      });
+      expect(
+        await prisma.emailEnvio.count({
+          where: {
+            origem: "recrutamento_nova_candidatura",
+            origemId: nova.id,
+          },
+        }),
+      ).toBe(0);
     });
 
     it("validação no servidor e consentimento obrigatório", async () => {
