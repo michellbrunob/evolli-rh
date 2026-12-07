@@ -16,6 +16,8 @@ import { CargoController } from "./cargo/cargo.controller";
 import { CargoService } from "./cargo/cargo.service";
 import { CentroCustoController } from "./centro-custo/centro-custo.controller";
 import { CentroCustoService } from "./centro-custo/centro-custo.service";
+import { ColaboradoresPorItemController } from "./estrutura/colaboradores-por-item.controller";
+import { ColaboradoresPorItemService } from "./estrutura/colaboradores-por-item.service";
 
 /**
  * Etapa 1 — Fatia 1: Núcleo Organizacional Interno (ADR 0006, Baseline V1).
@@ -35,6 +37,7 @@ import { CentroCustoService } from "./centro-custo/centro-custo.service";
     EquipeController,
     CargoController,
     CentroCustoController,
+    ColaboradoresPorItemController,
   ],
   providers: [
     OrganizacaoAuditoriaService,
@@ -45,6 +48,7 @@ import { CentroCustoService } from "./centro-custo/centro-custo.service";
     EquipeService,
     CargoService,
     CentroCustoService,
+    ColaboradoresPorItemService,
   ],
 })
 export class OrganizacaoModule {}
