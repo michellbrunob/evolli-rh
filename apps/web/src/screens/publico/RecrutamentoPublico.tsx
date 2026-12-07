@@ -63,6 +63,7 @@ import { ROTAS_INSTITUCIONAIS, RodapePublico } from "./RodapePublico";
 import { formatarInteiro, formatarReais } from "../../format/moeda";
 import { plural } from "../../format/plural";
 import { formatarDiaDoInstante, formatarInstante } from "../../format/data";
+import { TextoFormatado } from "../recrutamento/EditorDeTextoFormatado";
 import "./AcessoDoPortal.css";
 import "./RecrutamentoPublico.css";
 
@@ -1540,9 +1541,10 @@ export function VagaPublicaDaEmpresa({
             <span className="recrut-pub__sobretitulo">A vaga</span>
             <h2>Sobre a vaga</h2>
             {v.descricao ? (
-              <p className="recrut-pub__texto recrut-pub__quebras">
-                {v.descricao}
-              </p>
+              <TextoFormatado
+                texto={v.descricao}
+                className="recrut-pub__texto"
+              />
             ) : v.responsabilidades.length === 0 ? (
               <p className="recrut-pub__texto recrut-pub__mudo">
                 A empresa ainda não escreveu uma descrição para esta vaga.

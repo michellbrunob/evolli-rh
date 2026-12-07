@@ -33,12 +33,7 @@ import {
 } from "../../components/cadastro/CadastroEmEtapas";
 import { EmptyState, FormActions, StatusBadge } from "../../components";
 import { Button, Dialog, IconButton, ListaDeEscolha } from "../../ui";
-import {
-  IconeDescer,
-  IconeMais,
-  IconeRemover,
-  IconeSubir,
-} from "../../ui/icones";
+import { IconeMais, IconeRemover } from "../../ui/icones";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import { useGuardaDeSaida } from "../../app/guardaDeSaida";
 import {
@@ -86,7 +81,26 @@ import {
   RECRUTAMENTO_TITULO_ID,
   type RotaDeRecrutamento,
 } from "./rotasDeRecrutamento";
+import {
+  EditorDeTextoFormatado,
+  TextoFormatado,
+} from "./EditorDeTextoFormatado";
+import { textoSemFormatacao } from "./textoFormatado";
 import "./RecrutamentoVagas.css";
+
+/** Alça de arrastar: seis pontos. */
+function IconeAlca() {
+  return (
+    <svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true">
+      {[3, 8, 13].map((y) => (
+        <g key={y}>
+          <circle cx="3.5" cy={y} r="1.4" fill="currentColor" />
+          <circle cx="8.5" cy={y} r="1.4" fill="currentColor" />
+        </g>
+      ))}
+    </svg>
+  );
+}
 
 const ETAPAS: readonly EtapaDoCadastro[] = [
   {
@@ -207,6 +221,10 @@ export function NovaVaga({
     { id: string; nome: string; detalhe?: string | null }[] | null
   >(null);
   /** O item novo de cada lista (aberto quando não é `null`). */
+  const [arrasto, setArrasto] = useState<{
+    campo: CampoDeLista;
+    de: number;
+  } | null>(null);
   const [novoItem, setNovoItem] = useState<
     Partial<Record<CampoDeLista, string>>
   >({});
@@ -763,64 +781,27 @@ export function NovaVaga({
       else setNovoItem((n) => ({ ...n, [campo]: "" }));
     };
     const minusculo = rotulo.toLocaleLowerCase("pt-BR");
+    const mover = (de: number, para: number) => {
+      if (para < 0 || para >= lista.length || de === para) return;
+      mudar(campo, moverItem(lista, de, para));
+    };
     return (
       <div className="recrut__campo">
         <div
           className="recrut-vagas__lista"
           data-invalido={erros[campo] ? "true" : undefined}
         >
-          {lista.map((item, i) => (
-            <div className="recrut-vagas__lista-item" key={i}>
-              <input
-                className="recrut-vagas__lista-item-texto"
-                aria-label={`${rotulo} ${i + 1}`}
-                value={item}
-                maxLength={LIMITES.itemDeLista}
-                onChange={(e) =>
-                  mudar(
-                    campo,
-                    lista.map((x, j) => (j === i ? e.target.value : x)),
-                  )
-                }
-              />
-              <span className="recrut-vagas__ordem">
-                <IconButton
-                  label={`Subir ${minusculo} ${i + 1}`}
-                  icon={<IconeSubir tamanho={16} />}
-                  variant="subtle"
-                  disabled={i === 0}
-                  onClick={() => mudar(campo, moverItem(lista, i, i - 1))}
-                />
-                <IconButton
-                  label={`Descer ${minusculo} ${i + 1}`}
-                  icon={<IconeDescer tamanho={16} />}
-                  variant="subtle"
-                  disabled={i === lista.length - 1}
-                  onClick={() => mudar(campo, moverItem(lista, i, i + 1))}
-                />
+          {cheia ? null : (
+            <div className="recrut-vagas__lista-nova">
+              <span className="recrut-vagas__alca" aria-hidden="true">
+                <IconeAlca />
               </span>
-              <IconButton
-                label={`Remover ${minusculo} ${i + 1}`}
-                icon={<IconeRemover tamanho={16} />}
-                variant="subtle"
-                onClick={() =>
-                  mudar(
-                    campo,
-                    lista.filter((_, j) => j !== i),
-                  )
-                }
-              />
-            </div>
-          ))}
-          {novo !== undefined ? (
-            <div className="recrut-vagas__lista-item recrut-vagas__lista-item--nova">
               <input
                 className="recrut-vagas__lista-item-texto"
                 aria-label={rotuloNovo}
                 placeholder={exemplo}
                 maxLength={LIMITES.itemDeLista}
-                autoFocus
-                value={novo}
+                value={novo ?? ""}
                 onChange={(e) =>
                   setNovoItem((n) => ({ ...n, [campo]: e.target.value }))
                 }
@@ -831,31 +812,101 @@ export function NovaVaga({
                   } else if (e.key === "Escape") {
                     e.preventDefault();
                     fechar();
+                    e.currentTarget.blur();
                   }
                 }}
                 onBlur={() => {
-                  if ((novo ?? "").trim()) incluir(false);
+                  if ((novo ?? "").trim()) incluir(true);
                 }}
               />
-              <span className="recrut-vagas__tecla" aria-hidden="true">
-                Enter adiciona · Esc cancela
-              </span>
-            </div>
-          ) : (
-            <div className="recrut-vagas__lista-rodape">
-              <Button
-                variant="subtle"
-                disabled={cheia}
-                onClick={() => setNovoItem((n) => ({ ...n, [campo]: "" }))}
-              >
-                <IconeMais tamanho={16} />
-                {cheia ? "Limite da lista atingido" : botao}
-              </Button>
-              <span className="recrut__contador">
-                {lista.length} de {limite}
+              <span className="recrut-vagas__teclas" aria-hidden="true">
+                <kbd>Enter</kbd> adiciona <kbd>Esc</kbd> cancela
               </span>
             </div>
           )}
+          {lista.length > 0 ? (
+            <ol className="recrut-vagas__lista-itens" aria-label={botao}>
+              {lista.map((item, i) => (
+                <li
+                  className="recrut-vagas__lista-item"
+                  key={i}
+                  data-arrastando={
+                    arrasto?.campo === campo && arrasto.de === i
+                      ? "true"
+                      : undefined
+                  }
+                  onDragOver={(e) => {
+                    if (arrasto?.campo !== campo) return;
+                    e.preventDefault();
+                    if (arrasto.de !== i) {
+                      mover(arrasto.de, i);
+                      setArrasto({ campo, de: i });
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setArrasto(null);
+                  }}
+                >
+                  <span
+                    className="recrut-vagas__alca recrut-vagas__alca--item"
+                    draggable
+                    title="Arraste para mudar a ordem"
+                    aria-hidden="true"
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = "move";
+                      setArrasto({ campo, de: i });
+                    }}
+                    onDragEnd={() => setArrasto(null)}
+                  >
+                    <IconeAlca />
+                  </span>
+                  <input
+                    className="recrut-vagas__lista-item-texto"
+                    aria-label={`${rotulo} ${i + 1}`}
+                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                    title="Alt + seta para cima ou para baixo muda a ordem"
+                    value={item}
+                    maxLength={LIMITES.itemDeLista}
+                    onChange={(e) =>
+                      mudar(
+                        campo,
+                        lista.map((x, j) => (j === i ? e.target.value : x)),
+                      )
+                    }
+                    onKeyDown={(e) => {
+                      if (!e.altKey) return;
+                      if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        mover(i, i - 1);
+                      } else if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        mover(i, i + 1);
+                      }
+                    }}
+                  />
+                  <IconButton
+                    label={`Remover ${minusculo} ${i + 1}`}
+                    icon={<IconeRemover tamanho={16} />}
+                    variant="subtle"
+                    onClick={() =>
+                      mudar(
+                        campo,
+                        lista.filter((_, j) => j !== i),
+                      )
+                    }
+                  />
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          <div className="recrut-vagas__lista-rodape">
+            <span className="recrut__contador">
+              {cheia
+                ? `Limite atingido: ${limite} de ${limite}`
+                : `${lista.length} de ${limite}`}
+            </span>
+          </div>
         </div>
         {erro(campo)}
       </div>
@@ -1118,18 +1169,19 @@ export function NovaVaga({
           paraId="vaga-descricao"
         >
           <div className="recrut__campo">
-            <textarea
+            <EditorDeTextoFormatado
               id="vaga-descricao"
-              className="recrut__campo-texto"
-              rows={6}
               placeholder="Buscamos uma pessoa para…"
-              value={dados.descricao ?? ""}
-              onChange={(e) => mudar("descricao", e.target.value || null)}
-              {...invalido("descricao")}
+              valor={dados.descricao ?? ""}
+              onMudar={(t) => mudar("descricao", t || null)}
+              invalido={Boolean(erros.descricao)}
+              descritoPor={erros.descricao ? "vaga-erro-descricao" : undefined}
             />
             <span className="recrut__contador">
-              {formatarInteiro([...(dados.descricao ?? "")].length)} de{" "}
-              {formatarInteiro(LIMITES.descricao)} caracteres
+              {formatarInteiro(
+                [...textoSemFormatacao(dados.descricao ?? "")].length,
+              )}{" "}
+              de {formatarInteiro(LIMITES.descricao)} caracteres
             </span>
             {erro("descricao")}
           </div>
@@ -1695,7 +1747,7 @@ export function NovaVaga({
         1,
         Boolean(dados.descricao?.trim()),
         dados.descricao?.trim() ? (
-          <p style={{ margin: 0, whiteSpace: "pre-line" }}>{dados.descricao}</p>
+          <TextoFormatado texto={dados.descricao} />
         ) : (
           falta("Falta escrever a descrição.")
         ),

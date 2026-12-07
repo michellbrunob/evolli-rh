@@ -12,6 +12,7 @@ import type {
   OrigemDoTalento,
   SituacaoDoTalento,
 } from "../../api/recrutamentoClient";
+import { textoSemFormatacao } from "./textoFormatado";
 import { plural } from "../../format/plural";
 import { formatarInteiro, formatarReais } from "../../format/moeda";
 import { formatarDiaDoInstante, formatarInstante } from "../../format/data";
@@ -214,7 +215,7 @@ export function errosDaEtapa(etapa: number, d: DadosDaVaga): ErrosDaVaga {
   }
   if (etapa === 2) {
     if (!preenchido(d.descricao)) e.descricao = "Escreva a descrição da vaga.";
-    else if (tamanho(d.descricao!) > LIMITES.descricao)
+    else if (tamanho(textoSemFormatacao(d.descricao!)) > LIMITES.descricao)
       e.descricao = `Use até ${formatarInteiro(LIMITES.descricao)} caracteres.`;
     if (itens(d.responsabilidades).length === 0)
       e.responsabilidades = "Inclua ao menos uma responsabilidade.";

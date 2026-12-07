@@ -348,6 +348,34 @@ export function textoLongo(valor: unknown): string {
 
 const tamanho = (t: string) => [...t].length;
 
+/**
+ * T232 — Texto da descrição sem as marcas de formatação (`**negrito**`,
+ * `*itálico*`, `__sublinhado__`, `- ` e `1. ` no começo da linha; `\`
+ * escapa). Espelha `textoFormatado.ts` da web; é o que conta no limite.
+ */
+export function textoSemFormatacao(texto: string): string {
+  return texto
+    .split("\n")
+    .filter((l) => l.trim())
+    .map((l) => l.replace(/^- /, "").replace(/^\d+\. /, ""))
+    .map((l) => {
+      let saida = "";
+      for (let i = 0; i < l.length;) {
+        if (l[i] === "\\" && i + 1 < l.length) {
+          saida += l[i + 1];
+          i += 2;
+        } else if (l.startsWith("**", i) || l.startsWith("__", i)) i += 2;
+        else if (l[i] === "*") i += 1;
+        else {
+          saida += l[i];
+          i += 1;
+        }
+      }
+      return saida;
+    })
+    .join("\n");
+}
+
 /** Sem acento e em minúsculas, para a busca. */
 export function semAcento(valor: string): string {
   return valor.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("pt-BR");
@@ -555,9 +583,11 @@ export function conferirVaga(corpo: unknown): {
           limitar("regimeOutro", textoLimpo(c.regimeOutro), LIMITES.outro),
         )
       : null;
-  const descricao = opcional(
-    limitar("descricao", textoLongo(c.descricao), LIMITES.descricao),
-  );
+  // T232 — a descrição pode ter marcas de formatação; o limite conta o texto.
+  const descricaoBruta = textoLongo(c.descricao);
+  if (tamanho(textoSemFormatacao(descricaoBruta)) > LIMITES.descricao)
+    erros.push({ campo: "descricao", motivo: "longo" });
+  const descricao = opcional(descricaoBruta);
   const responsabilidades = lista(
     c.responsabilidades,
     "responsabilidades",

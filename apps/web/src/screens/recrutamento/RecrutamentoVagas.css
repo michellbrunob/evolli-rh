@@ -346,25 +346,89 @@
   border-color: var(--status-danger-ink);
 }
 
+/* T232 — Campo novo sempre aberto no topo, com a linha de destaque ao
+   focar; itens abaixo, cada um com a alça de arrastar. */
+.recrut-vagas__lista-nova {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xxs) var(--space-sm);
+  border-bottom: 1px solid var(--divisor-cor);
+}
+
+.recrut-vagas__lista-nova:focus-within {
+  box-shadow: inset 0 -2px 0 var(--color-action);
+}
+
+.recrut-vagas__lista-nova .recrut-vagas__lista-item-texto:focus-visible {
+  outline: 0;
+}
+
+.recrut-vagas__lista-itens {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: var(--space-sm);
+  list-style: none;
+}
+
 .recrut-vagas__lista-item {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
   margin: 0;
-  padding: var(--space-xxs) var(--space-sm);
-  border-bottom: 1px solid var(--divisor-cor);
+  padding: 0 var(--space-xxs) 0 var(--space-xs);
+  border: 1px solid var(--divisor-cor);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
 }
 
-.recrut-vagas__lista-item--nova {
-  box-shadow: inset 0 -2px 0 var(--color-action);
+.recrut-vagas__lista-item:hover {
+  border-color: var(--borda-controle);
 }
 
-.recrut-vagas__lista-item-texto {
+.recrut-vagas__lista-item[data-arrastando="true"] {
+  border-color: var(--color-action);
+  box-shadow: var(--sombra-flutuante);
+  opacity: 0.85;
+}
+
+.recrut-vagas__alca {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  color: var(--color-ink-subtle);
+}
+
+.recrut-vagas__alca--item {
+  height: 32px;
+  border-radius: var(--radius-botao);
+  cursor: grab;
+}
+
+.recrut-vagas__alca--item:hover {
+  background: var(--surface-neutral);
+  color: var(--color-ink);
+}
+
+.recrut-vagas__alca--item:active {
+  cursor: grabbing;
+}
+
+/* Dentro da lista o campo não tem moldura própria (vence .recrut__campo input). */
+.recrut-vagas__lista .recrut-vagas__lista-item-texto {
   flex: 1;
+  width: auto;
   min-width: 0;
   min-height: var(--touch-target);
   padding: 0 var(--space-xs);
   border: 0;
+  border-radius: 0;
   background: transparent;
   color: var(--color-ink);
   font: inherit;
@@ -376,11 +440,29 @@
   border-radius: var(--radius-sm);
 }
 
-.recrut-vagas__tecla {
+.recrut-vagas__teclas {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: var(--space-xxs);
   color: var(--color-ink-muted);
   font-size: var(--text-caption);
   white-space: nowrap;
+}
+
+.recrut-vagas__teclas kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-neutral);
+  color: var(--color-ink);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-caption);
+}
+
+.recrut-vagas__lista-itens + .recrut-vagas__lista-rodape,
+.recrut-vagas__lista-nova + .recrut-vagas__lista-rodape {
+  border-top: 0;
 }
 
 .recrut-vagas__lista-rodape {

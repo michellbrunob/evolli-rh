@@ -121,6 +121,7 @@ import {
   type VistaDoFunil,
 } from "./rotasDeRecrutamento";
 import { JanelaDeOutraVaga, resumoDaOutraVaga } from "./JanelaDeOutraVaga";
+import { TextoFormatado } from "./EditorDeTextoFormatado";
 import "./RecrutamentoVagas.css";
 import "./RecrutamentoDetalhe.css";
 import {
@@ -2015,7 +2016,7 @@ function SobreAVaga({
           2,
           <>
             {v.descricao?.trim() ? (
-              <p style={{ margin: 0, whiteSpace: "pre-line" }}>{v.descricao}</p>
+              <TextoFormatado texto={v.descricao} />
             ) : (
               vazio("Sem descrição.", 2)
             )}

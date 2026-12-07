@@ -1,0 +1,105 @@
+/* T232 — Editor e exibição da descrição formatada da vaga. */
+/* T232 — Editor da descrição: barra de formatação em cima da área. */
+.recrut-editor {
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  overflow: hidden;
+}
+
+.recrut-editor:focus-within {
+  border-color: var(--color-action);
+}
+
+.recrut-editor[data-invalido="true"] {
+  border-color: var(--status-danger-ink);
+}
+
+.recrut-editor__barra {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-xxs) var(--space-xs);
+  border-bottom: 1px solid var(--divisor-cor);
+  background: var(--surface-neutral);
+}
+
+.recrut-editor__grupo {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.recrut-editor__divisor {
+  width: 1px;
+  height: 18px;
+  margin: 0 var(--space-xxs);
+  background: var(--divisor-cor-forte);
+}
+
+.recrut-editor__botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 var(--space-xxs);
+  border: 1px solid transparent;
+  border-radius: var(--radius-botao);
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-ui);
+  cursor: pointer;
+}
+
+.recrut-editor__botao:hover {
+  background: var(--surface-canvas);
+  border-color: var(--borda-controle);
+}
+
+.recrut-editor__botao[aria-pressed="true"] {
+  background: var(--estado-selecao-superficie);
+  border-color: var(--color-action);
+  color: var(--color-action);
+}
+
+.recrut-editor__botao:focus-visible {
+  outline: var(--focus-width) solid var(--color-action);
+  outline-offset: var(--focus-offset);
+}
+
+.recrut-editor__area {
+  min-height: 140px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: var(--space-sm) var(--space-md);
+  color: var(--color-ink);
+  line-height: var(--leading-body, 1.5);
+  outline: 0;
+}
+
+.recrut-editor__area[data-vazio="true"]::before {
+  content: attr(data-placeholder);
+  color: var(--color-ink-subtle);
+  pointer-events: none;
+  position: absolute;
+}
+
+.recrut-editor__area ul,
+.recrut-editor__area ol,
+.recrut-texto-formatado ul,
+.recrut-texto-formatado ol {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.recrut-texto-formatado {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.recrut-texto-formatado p {
+  margin: 0;
+  white-space: pre-line;
+}

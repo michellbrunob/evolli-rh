@@ -21,6 +21,7 @@ import {
   slugLivre,
   tempoMedioAteContratar,
   textoLongo,
+  textoSemFormatacao,
   transicaoPermitida,
   type VagaParaProjetar,
 } from "./regras-recrutamento";
@@ -81,6 +82,23 @@ describe("conferirVaga e faltasDaVaga (R-04..R-08)", () => {
       "cidade",
       "regimeOutro",
     ]);
+  });
+
+  it("descrição formatada: as marcas não contam no limite, o texto sim", () => {
+    const noLimite = "**" + "a".repeat(LIMITES.descricao) + "**";
+    expect(
+      conferirVaga({ ...VAGA_COMPLETA, descricao: noLimite }).erros,
+    ).toEqual([]);
+    expect(
+      conferirVaga({ ...VAGA_COMPLETA, descricao: noLimite }).dados.descricao,
+    ).toBe(noLimite);
+    const passou = "- " + "a".repeat(LIMITES.descricao) + "\n- b";
+    expect(
+      conferirVaga({ ...VAGA_COMPLETA, descricao: passou }).erros,
+    ).toContainEqual({
+      campo: "descricao",
+      motivo: "longo",
+    });
   });
 
   it("limites: título, descrição, listas e benefícios", () => {
@@ -367,6 +385,7 @@ describe("motivos e textos (D-20)", () => {
 
   it("texto longo guarda parágrafos e tira caracteres de controle", () => {
     expect(textoLongo("a\r\n\r\n\r\n\r\nb\u0007")).toBe("a\n\nb");
+    expect(textoSemFormatacao("- **ab**\n1. *c* \\* __d__")).toBe("ab\nc * d");
     expect(semAcento("Técnico")).toBe("tecnico");
   });
 });

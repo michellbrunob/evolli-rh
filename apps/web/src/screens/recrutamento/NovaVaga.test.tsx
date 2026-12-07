@@ -118,12 +118,12 @@ describe("T231 — nova vaga e edição", () => {
     );
     const primeira = await screen.findByLabelText("Responsabilidade 1");
     expect(primeira).toHaveValue("Escrever casos");
-    expect(
-      screen.getByRole("button", { name: "Subir responsabilidade 1" }),
-    ).toBeDisabled();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Descer responsabilidade 1" }),
+    // A primeira não sobe; Alt + seta para baixo a desce.
+    fireEvent.keyDown(primeira, { key: "ArrowUp", altKey: true });
+    expect(screen.getByLabelText("Responsabilidade 1")).toHaveValue(
+      "Escrever casos",
     );
+    fireEvent.keyDown(primeira, { key: "ArrowDown", altKey: true });
     expect(screen.getByLabelText("Responsabilidade 1")).toHaveValue(
       "Rodar testes",
     );
@@ -352,9 +352,7 @@ describe("T232 — listas, benefícios e competências", () => {
       />,
     );
     await screen.findByLabelText("Responsabilidade 1");
-    fireEvent.click(
-      screen.getByRole("button", { name: "Adicionar responsabilidade" }),
-    );
+    // O campo novo fica sempre aberto no topo da lista.
     const novo = screen.getByLabelText("Nova responsabilidade");
     fireEvent.change(novo, { target: { value: "  Revisar entregas " } });
     fireEvent.keyDown(novo, { key: "Enter" });
@@ -368,10 +366,15 @@ describe("T232 — listas, benefícios e competências", () => {
       key: "Enter",
     });
     expect(screen.queryByLabelText("Responsabilidade 4")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Nova responsabilidade"), {
+      target: { value: "Rascunho" },
+    });
     fireEvent.keyDown(screen.getByLabelText("Nova responsabilidade"), {
       key: "Escape",
     });
-    expect(screen.queryByLabelText("Nova responsabilidade")).toBeNull();
+    // Esc desiste do texto, sem incluir.
+    expect(screen.getByLabelText("Nova responsabilidade")).toHaveValue("");
+    expect(screen.queryByLabelText("Responsabilidade 4")).toBeNull();
     expect(screen.getAllByText("3 de 8").length).toBeGreaterThan(0);
   });
 
