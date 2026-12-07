@@ -968,6 +968,56 @@ export function CarreirasDaEmpresa({
 // -------------------------------------------------------------- vaga
 
 /**
+ * T232 — as abas da vaga (A vaga, Requisitos, Benefícios): a marcada segue
+ * o clique e a rolagem, como na referência.
+ */
+function AbasDaVaga({
+  partes,
+  onIr,
+}: {
+  readonly partes: readonly (readonly [string, string])[];
+  readonly onIr: (id: string) => void;
+}) {
+  const [ativa, setAtiva] = useState(partes[0]?.[0] ?? "");
+  const ids = partes.map(([id]) => id).join(",");
+  useEffect(() => {
+    const lista = ids.split(",");
+    const medir = () => {
+      let atual = lista[0] ?? "";
+      for (const id of lista) {
+        const el = document.getElementById(`parte-${id}`);
+        if (el && el.getBoundingClientRect().top <= 120) atual = id;
+      }
+      // No fim da página, a última parte (mesmo curta) fica marcada.
+      const fim =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 4;
+      if (fim && window.scrollY > 0) atual = lista[lista.length - 1] ?? atual;
+      setAtiva(atual);
+    };
+    window.addEventListener("scroll", medir, { passive: true });
+    return () => window.removeEventListener("scroll", medir);
+  }, [ids]);
+  return (
+    <nav className="recrut-pub__abas" aria-label="Partes da vaga">
+      {partes.map(([id, rotulo]) => (
+        <button
+          key={id}
+          type="button"
+          aria-current={ativa === id ? "true" : undefined}
+          onClick={() => {
+            setAtiva(id);
+            onIr(id);
+          }}
+        >
+          {rotulo}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+/**
  * O cartão lateral da vaga. T232: o bloco do salário só aparece quando a
  * empresa mostra o salário; a grade sempre tem os quatro itens ("—" quando
  * falta).
@@ -1314,7 +1364,9 @@ function CandidaturaEnviada({
           </div>
         </section>
         <section className="recrut-pub__cartao recrut-pub__aviso">
-          <IconeInformacao tamanho={16} />
+          <span className="recrut-pub__aviso-icone" aria-hidden="true">
+            <IconeInformacao tamanho={18} />
+          </span>
           <p className="recrut-pub__texto">
             A empresa pode pedir que você responda uma pesquisa curta. O convite
             chega por e-mail, e você entra com o mesmo CPF da candidatura.
@@ -1532,9 +1584,20 @@ export function VagaPublicaDaEmpresa({
       .getElementById(`parte-${id}`)
       ?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   const candidatar = enderecoDaVaga(slugEmpresa, v.codigo, v.slug, true);
-  const requisitos = (t: string, selo: string, itens: readonly string[]) =>
+  const requisitos = (
+    t: string,
+    selo: string,
+    itens: readonly string[],
+    desejaveis = false,
+  ) =>
     itens.length ? (
-      <div className="recrut-pub__cartao recrut-pub__requisitos">
+      <div
+        className={
+          desejaveis
+            ? "recrut-pub__cartao recrut-pub__requisitos recrut-pub__requisitos--desejaveis"
+            : "recrut-pub__cartao recrut-pub__requisitos"
+        }
+      >
         <h4>
           {t} <span className="recrut-pub__pilula">{selo}</span>
         </h4>
@@ -1556,7 +1619,7 @@ export function VagaPublicaDaEmpresa({
 
   return (
     <Moldura cabecalho={cabecalho} marca={marca} larga rodape={rodape}>
-      <section className="recrut-pub__faixa">
+      <section className="recrut-pub__faixa recrut-pub__faixa--vaga">
         <div className="recrut-pub__largura recrut-pub__faixa-conteudo">
           <nav className="recrut-pub__caminho" aria-label="Caminho">
             {linkDaCarreira ? (
@@ -1626,13 +1689,7 @@ export function VagaPublicaDaEmpresa({
       <div className="recrut-pub__largura recrut-pub__colunas recrut-pub__colunas--vaga">
         <div className="recrut-pub__coluna">
           {partes.length > 1 ? (
-            <nav className="recrut-pub__abas" aria-label="Partes da vaga">
-              {partes.map(([id, rotulo]) => (
-                <button key={id} type="button" onClick={() => irPara(id)}>
-                  {rotulo}
-                </button>
-              ))}
-            </nav>
+            <AbasDaVaga partes={partes} onIr={irPara} />
           ) : null}
           <section id="parte-vaga" className="recrut-pub__bloco">
             <span className="recrut-pub__sobretitulo">A vaga</span>
@@ -1678,6 +1735,7 @@ export function VagaPublicaDaEmpresa({
                   "Diferenciais",
                   "Desejável",
                   v.requisitosDesejaveis,
+                  true,
                 )}
               </div>
               {v.formacaoMinima ? (

@@ -11,6 +11,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -841,7 +842,9 @@ describe("T232 — páginas públicas: pente fino", () => {
     ]);
     expect(passos[1]).toHaveTextContent(/^2/);
     expect(passos[2]).toHaveTextContent(/^3/);
-    expect(passos[0]).toHaveTextContent(/^Candidatura recebidaHoje, \d\d:\d\d$/);
+    expect(passos[0]).toHaveTextContent(
+      /^Candidatura recebidaHoje, \d\d:\d\d$/,
+    );
     expect(
       screen.getByRole("heading", { name: "Outras vagas da Empresa Teste" }),
     ).toBeInTheDocument();
@@ -929,5 +932,42 @@ describe("T232 — página de carreiras de exemplo", () => {
     expect(document.title).toBe("Exemplo de página de carreiras");
     expect(buscar).not.toHaveBeenCalled();
     buscar.mockRestore();
+  });
+});
+
+describe("T232 — página da vaga: abas e requisitos como a referência", () => {
+  it("a aba marcada segue o clique; desejáveis têm cartão próprio", async () => {
+    const pagina = VAGA_ABERTA();
+    const vaga = {
+      ...pagina.vaga,
+      descricao: "Descrição sintética.",
+      requisitosObrigatorios: ["Obrigatório sintético"],
+      requisitosDesejaveis: ["Desejável sintético"],
+    };
+    const api = falso({
+      vaga: vi.fn().mockResolvedValue({ ...pagina, vaga }),
+    });
+    render(
+      <VagaPublicaDaEmpresa
+        codigoVaga="ab12cd"
+        candidatura={false}
+        api={api}
+      />,
+    );
+    const abas = await screen.findByRole("navigation", {
+      name: "Partes da vaga",
+    });
+    const aVaga = within(abas).getByRole("button", { name: "A vaga" });
+    const req = within(abas).getByRole("button", { name: "Requisitos" });
+    expect(aVaga).toHaveAttribute("aria-current", "true");
+    expect(req).not.toHaveAttribute("aria-current");
+    fireEvent.click(req);
+    expect(req).toHaveAttribute("aria-current", "true");
+    expect(aVaga).not.toHaveAttribute("aria-current");
+    expect(
+      screen
+        .getByText("Desejável sintético")
+        .closest(".recrut-pub__requisitos"),
+    ).toHaveClass("recrut-pub__requisitos--desejaveis");
   });
 });
