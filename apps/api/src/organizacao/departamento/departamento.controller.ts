@@ -100,7 +100,8 @@ export class DepartamentoController {
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("departamento", "manage")
   @ApiOperation({
-    summary: "Inativa o departamento; recusa se houver area ou equipe ativa",
+    summary:
+      "Inativa o departamento e as equipes ativas dele; recusa se houver area ativa ou colaborador lotado",
   })
   async inativar(
     @Param("departamentoId", ParseUUIDPipe) departamentoId: string,

@@ -9,7 +9,8 @@ import { traduzirErroPrisma } from "./prisma-erro.util";
  * T197 — criação inline de referência na Nova admissão: o RH digita só o
  * nome, e o SERVIDOR decide o código, a unicidade e a empresa (a da sessão,
  * já resolvida por quem chama). Vale para Departamento, Unidade, Cargo e
- * Centro de custo; Área e Equipe ficam fora.
+ * Centro de custo; desde a T233 também para Área, cujo escopo é o
+ * departamento (a área não tem empresa própria). Equipe fica fora.
  *
  * Nada aqui grava ou registra o nome, o código gerado ou o termo em log ou
  * auditoria: a trilha recebe só ids, pelo `auditar` de quem chama.
@@ -28,7 +29,7 @@ export const LIMITE_DE_CODIGOS_CANDIDATOS = 50;
 const TENTATIVAS_DA_TRANSACAO = 5;
 
 /** Prefixo do código quando o nome não rende ao menos 2 caracteres. */
-export type PrefixoDoTipo = "DEP" | "CAR" | "UNI" | "CC" | "EMP";
+export type PrefixoDoTipo = "DEP" | "CAR" | "UNI" | "CC" | "EMP" | "ARE";
 
 // eslint-disable-next-line no-control-regex
 const CARACTERE_DE_CONTROLE = /[\u0000-\u001F\u007F]/;

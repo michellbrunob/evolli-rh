@@ -52,7 +52,7 @@ interface PrismaDuble {
     count: jest.Mock;
   };
   area: { count: jest.Mock };
-  equipe: { count: jest.Mock };
+  equipe: { findMany: jest.Mock; updateMany: jest.Mock };
   /**
    * RI-O1 (Etapa 1 — Fatia 2): a inativação passou a consultar também as
    * alocações vigentes de vínculo ativo. O dublê ganha o colaborador novo; o
@@ -77,7 +77,10 @@ function criarPrisma(): PrismaDuble {
       count: jest.fn().mockResolvedValue(0),
     },
     area: { count: jest.fn().mockResolvedValue(0) },
-    equipe: { count: jest.fn().mockResolvedValue(0) },
+    equipe: {
+      findMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
     alocacaoOrganizacional: { count: jest.fn().mockResolvedValue(0) },
     // Executa o callback com o próprio dublê, imitando o client de transação.
     $transaction: jest.fn(async (cb: (tx: unknown) => Promise<unknown>) =>
@@ -204,15 +207,57 @@ describe("DepartamentoService", () => {
       expect(prisma.departamento.update).not.toHaveBeenCalled();
     });
 
-    it("bloqueia quando há equipe ativa vinculada", async () => {
+    it("inativa junto as equipes ativas, com um evento por equipe (T233, D2)", async () => {
       const prisma = criarPrisma();
       prisma.departamento.findFirst.mockResolvedValue(DEPARTAMENTO_ATIVO);
-      prisma.equipe.count.mockResolvedValue(2);
+      prisma.equipe.findMany.mockResolvedValue([
+        { id: "eq-1", empresaId: "empresa-a" },
+        { id: "eq-2", empresaId: "empresa-a" },
+      ]);
+      prisma.departamento.update.mockResolvedValue({
+        ...DEPARTAMENTO_ATIVO,
+        status: "inativo",
+      });
+      const { service, auditoria } = montar(prisma);
+
+      await service.inativar("dep-1", contexto());
+
+      expect(prisma.equipe.updateMany).toHaveBeenCalledWith({
+        where: { id: { in: ["eq-1", "eq-2"] }, status: "ativo" },
+        data: { status: "inativo" },
+      });
+      expect(prisma.alocacaoOrganizacional.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          OR: [
+            { departamentoId: "dep-1" },
+            { equipeId: { in: ["eq-1", "eq-2"] } },
+          ],
+        }),
+      });
+      const acoes = auditoria.registrarMutacao.mock.calls.map((c) => [
+        c[2],
+        c[4],
+      ]);
+      expect(acoes).toEqual([
+        ["organizacao_equipe_inativada", "eq-1"],
+        ["organizacao_equipe_inativada", "eq-2"],
+        ["organizacao_departamento_inativado", "dep-1"],
+      ]);
+    });
+
+    it("não inativa nada quando a equipe tem colaborador lotado", async () => {
+      const prisma = criarPrisma();
+      prisma.departamento.findFirst.mockResolvedValue(DEPARTAMENTO_ATIVO);
+      prisma.equipe.findMany.mockResolvedValue([
+        { id: "eq-1", empresaId: "empresa-a" },
+      ]);
+      prisma.alocacaoOrganizacional.count.mockResolvedValue(1);
       const { service } = montar(prisma);
 
       await expect(
         service.inativar("dep-1", contexto()),
       ).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.equipe.updateMany).not.toHaveBeenCalled();
       expect(prisma.departamento.update).not.toHaveBeenCalled();
     });
 
@@ -250,7 +295,7 @@ describe("DepartamentoService", () => {
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
-    it("nunca inativa em cascata: só a própria entidade é atualizada", async () => {
+    it("sem equipe ativa, só a própria entidade é atualizada (área nunca em cascata)", async () => {
       const prisma = criarPrisma();
       prisma.departamento.findFirst.mockResolvedValue(DEPARTAMENTO_ATIVO);
       prisma.departamento.update.mockResolvedValue({
@@ -262,9 +307,9 @@ describe("DepartamentoService", () => {
       await service.inativar("dep-1", contexto());
 
       expect(prisma.departamento.update).toHaveBeenCalledTimes(1);
-      // Nenhum update em área ou equipe existe sequer como capacidade aqui.
+      // Área nunca sai em cascata: nem existe update de área aqui.
       expect(Object.keys(prisma.area)).toEqual(["count"]);
-      expect(Object.keys(prisma.equipe)).toEqual(["count"]);
+      expect(prisma.equipe.updateMany).not.toHaveBeenCalled();
     });
   });
 

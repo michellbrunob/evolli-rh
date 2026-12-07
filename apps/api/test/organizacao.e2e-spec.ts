@@ -13,6 +13,10 @@ import { GenericContainer, StartedTestContainer, Wait } from "testcontainers";
 import { AppModule } from "../src/app.module";
 import { AllExceptionsFilter } from "../src/common/filters/http-exception.filter";
 import { requestIdMiddleware } from "../src/common/request-id";
+import {
+  camposObrigatoriosAdmissao,
+  lotacaoMinima,
+} from "./admissao-obrigatoria";
 
 /**
  * Etapa 1 — Fatia 1: Núcleo Organizacional Interno (ADR 0006, Baseline V1).
@@ -1923,6 +1927,215 @@ describe("Núcleo Organizacional Interno (e2e)", () => {
           .expect(409);
         expect(repetido.body).not.toHaveProperty("codigo");
       });
+    });
+  });
+
+  describe("T233 — Estrutura organizacional: área com código automático, busca e colaboradores por item", () => {
+    let empresaE: string;
+    let rhE: Credencial;
+    let financeiroE: Credencial;
+    let departamentoE: string;
+
+    beforeAll(async () => {
+      empresaE = (
+        await post("/v1/empresas", master)
+          .send({ codigo: "T233E", nome: "Empresa Estrutura T233" })
+          .expect(201)
+      ).body.id as string;
+      rhE = await criarUsuario("rh.e@example.test", "rh", empresaE);
+      financeiroE = await criarUsuario(
+        "fin.e@example.test",
+        "financeiro",
+        empresaE,
+      );
+      departamentoE = (
+        await post("/v1/departamentos", rhE)
+          .send({ empresaId: empresaE, nome: "Operações Sintéticas" })
+          .expect(201)
+      ).body.id as string;
+    });
+
+    it("área sem código: código ARE gerado pelo nome, sem empresa na resposta", async () => {
+      const r = await post("/v1/areas", rhE)
+        .send({ departamentoId: departamentoE, nome: "  Expedição   Norte " })
+        .expect(201);
+      expect(r.body).toMatchObject({
+        departamentoId: departamentoE,
+        nome: "Expedição Norte",
+        codigo: "EXPEDICAO_NORTE",
+        status: "ativo",
+      });
+      expect(r.body).not.toHaveProperty("empresaId");
+    });
+
+    it("área com o mesmo nome no mesmo departamento: 409 nome_em_uso; noutro departamento, cria", async () => {
+      const r = await post("/v1/areas", rhE)
+        .send({ departamentoId: departamentoE, nome: "EXPEDIÇÃO norte" })
+        .expect(409);
+      expect(r.body).toMatchObject({
+        codigo: "nome_em_uso",
+        referencia: { codigo: "EXPEDICAO_NORTE", nome: "Expedição Norte" },
+      });
+      const outro = (
+        await post("/v1/departamentos", rhE)
+          .send({ empresaId: empresaE, nome: "Logística Sintética" })
+          .expect(201)
+      ).body.id as string;
+      const r2 = await post("/v1/areas", rhE)
+        .send({ departamentoId: outro, nome: "Expedição Norte" })
+        .expect(201);
+      expect(r2.body.codigo).toBe("EXPEDICAO_NORTE");
+    });
+
+    it("listagem de áreas aceita busca por nome ou código", async () => {
+      await post("/v1/areas", rhE)
+        .send({ departamentoId: departamentoE, nome: "Faturamento Sul" })
+        .expect(201);
+      const porNome = await get("/v1/areas?busca=faturamento", rhE).expect(200);
+      expect(porNome.body.itens.map((a: { nome: string }) => a.nome)).toEqual([
+        "Faturamento Sul",
+      ]);
+      const porCodigo = await get(
+        `/v1/areas?busca=EXPEDICAO&departamentoId=${departamentoE}`,
+        rhE,
+      ).expect(200);
+      expect(porCodigo.body.total).toBe(1);
+    });
+
+    it("colaboradores por item: só alocação vigente de vínculo ativo, por tipo", async () => {
+      const lotacao = await lotacaoMinima(appUrl, empresaE);
+      const area = (
+        await post("/v1/areas", rhE)
+          .send({ departamentoId: departamentoE, nome: "Separação" })
+          .expect(201)
+      ).body.id as string;
+      const centro = (
+        await post("/v1/centros-de-custo", rhE)
+          .send({ empresaId: empresaE, nome: "Centro Sintético" })
+          .expect(201)
+      ).body.id as string;
+
+      async function admitir(matricula: string, efetivar: boolean) {
+        const r = await post("/v1/colaboradores", rhE)
+          .send({
+            ...camposObrigatoriosAdmissao(),
+            ...lotacao,
+            nome: `Pessoa Sintetica ${matricula}`,
+            empresaId: empresaE,
+            matricula,
+            tipo: "clt",
+            dataAdmissao: "2026-01-05",
+            motivoCodigo: "admissao_inicial",
+            departamentoId: departamentoE,
+            areaId: area,
+            centroCustoId: centro,
+          })
+          .expect(201);
+        if (efetivar) {
+          await post(
+            `/v1/movimentacoes/${r.body.movimentacao.id as string}/efetivar`,
+            rhE,
+          )
+            .send()
+            .expect(201);
+        }
+      }
+      await admitir("T233-1", true);
+      await admitir("T233-2", true);
+      await admitir("T233-3", false);
+
+      const r = await get(
+        `/v1/estrutura-organizacional/colaboradores?empresaId=${empresaE}`,
+        rhE,
+      ).expect(200);
+      expect(r.body).toEqual({
+        cargos: { [lotacao.cargoId]: 2 },
+        departamentos: { [departamentoE]: 2 },
+        areas: { [area]: 2 },
+        centrosCusto: { [centro]: 2 },
+        unidades: { [lotacao.unidadeOrganizacionalId]: 2 },
+        equipesAtivas: { departamentos: {}, unidades: {} },
+      });
+      expect(JSON.stringify(r.body)).not.toContain("Pessoa Sintetica");
+    });
+
+    it("colaboradores por item: outra empresa vem vazia; sem leitura de colaboradores, 403; sem sessão, 401", async () => {
+      const fora = await get(
+        `/v1/estrutura-organizacional/colaboradores?empresaId=${empresaE}`,
+        rhA,
+      ).expect(200);
+      expect(fora.body).toEqual({
+        cargos: {},
+        departamentos: {},
+        areas: {},
+        centrosCusto: {},
+        unidades: {},
+        equipesAtivas: { departamentos: {}, unidades: {} },
+      });
+      await get(
+        "/v1/estrutura-organizacional/colaboradores",
+        financeiroE,
+      ).expect(403);
+      await agent()
+        .get("/v1/estrutura-organizacional/colaboradores")
+        .expect(401);
+    });
+
+    it("inativar departamento ou unidade inativa junto as equipes ativas (D2)", async () => {
+      const departamento = (
+        await post("/v1/departamentos", rhE)
+          .send({ empresaId: empresaE, nome: "Depósito Sintético" })
+          .expect(201)
+      ).body.id as string;
+      const unidade = (
+        await post("/v1/unidades-organizacionais", master)
+          .send({ empresaId: empresaE, codigo: "UNI_EQ", nome: "Unidade Eq" })
+          .expect(201)
+      ).body.id as string;
+      async function equipe(codigo: string, unidadeId?: string) {
+        return (
+          await post("/v1/equipes", master)
+            .send({
+              departamentoId: departamento,
+              ...(unidadeId ? { unidadeOrganizacionalId: unidadeId } : {}),
+              codigo,
+              nome: `Equipe ${codigo}`,
+            })
+            .expect(201)
+        ).body.id as string;
+      }
+      const daUnidade = await equipe("EQ_U", unidade);
+      const soDoDepartamento = await equipe("EQ_D");
+
+      const contagem = await get(
+        `/v1/estrutura-organizacional/colaboradores?empresaId=${empresaE}`,
+        rhE,
+      ).expect(200);
+      expect(contagem.body.equipesAtivas).toMatchObject({
+        departamentos: { [departamento]: 2 },
+        unidades: { [unidade]: 1 },
+      });
+
+      // Unidade: só a equipe dela sai junto.
+      await post(`/v1/unidades-organizacionais/${unidade}/inativar`, master)
+        .send()
+        .expect(201);
+      expect(
+        (await get(`/v1/equipes/${daUnidade}`, master).expect(200)).body.status,
+      ).toBe("inativo");
+      expect(
+        (await get(`/v1/equipes/${soDoDepartamento}`, master).expect(200)).body
+          .status,
+      ).toBe("ativo");
+
+      // Departamento: a equipe que restava sai junto.
+      await post(`/v1/departamentos/${departamento}/inativar`, rhE)
+        .send()
+        .expect(201);
+      expect(
+        (await get(`/v1/equipes/${soDoDepartamento}`, master).expect(200)).body
+          .status,
+      ).toBe("inativo");
     });
   });
 });

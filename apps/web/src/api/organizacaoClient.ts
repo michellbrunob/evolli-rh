@@ -236,10 +236,13 @@ export interface ListarAreasQuery {
   tamanhoPagina?: number;
   status?: string;
   departamentoId?: string;
+  /** T233 — busca por código ou nome, no servidor, antes da paginação. */
+  busca?: string;
 }
 
 export interface CriarAreaDto {
-  codigo: string;
+  /** T233 — ausente: o servidor gera o código a partir do nome. */
+  codigo?: string;
   nome: string;
   departamentoId: string;
 }
@@ -264,6 +267,7 @@ export async function listarAreas(
     params.set("tamanhoPagina", String(query.tamanhoPagina));
   if (query.status) params.set("status", query.status);
   if (query.departamentoId) params.set("departamentoId", query.departamentoId);
+  if (query.busca) params.set("busca", query.busca);
   const qs = params.toString();
   const res = await apiFetch(`/areas${qs ? `?${qs}` : ""}`);
   return jsonOrThrow(res);
@@ -580,4 +584,29 @@ export async function inativarCentroCusto(id: string): Promise<CentroCustoApi> {
 
 export async function reativarCentroCusto(id: string): Promise<CentroCustoApi> {
   return transicao(`/centros-de-custo/${encodeURIComponent(id)}/reativar`);
+}
+
+/**
+ * T233 — quantos colaboradores ativos estão lotados em cada item da estrutura
+ * (por id). Só números; a rota exige leitura de colaboradores (403 sem ela).
+ */
+export interface ColaboradoresPorItemApi {
+  cargos: Record<string, number>;
+  departamentos: Record<string, number>;
+  areas: Record<string, number>;
+  centrosCusto: Record<string, number>;
+  unidades: Record<string, number>;
+  /** Equipes ativas que saem junto ao inativar o departamento ou a unidade. */
+  equipesAtivas?: {
+    departamentos: Record<string, number>;
+    unidades: Record<string, number>;
+  };
+}
+
+export async function contarColaboradoresPorItem(
+  empresaId?: string,
+): Promise<ColaboradoresPorItemApi> {
+  const qs = empresaId ? `?empresaId=${encodeURIComponent(empresaId)}` : "";
+  const res = await apiFetch(`/estrutura-organizacional/colaboradores${qs}`);
+  return jsonOrThrow(res);
 }

@@ -217,7 +217,11 @@ export class CriarDepartamentoDto extends CodigoOpcionalNomeDto {
   empresaId!: string;
 }
 
-export class CriarAreaDto extends CodigoNomeDto {
+/**
+ * T233 — sem `codigo`, o servidor gera o código (prefixo `ARE`, único no
+ * departamento) e recusa nome repetido no departamento, como na T197.
+ */
+export class CriarAreaDto extends CodigoOpcionalNomeDto {
   @IsUUID()
   departamentoId!: string;
 }
@@ -292,7 +296,16 @@ export class ListarReferenciasQueryDto extends ListarPorEmpresaQueryDto {
   busca?: string;
 }
 
+/** T233 — com a mesma busca por código ou nome das demais referências. */
 export class ListarAreasQueryDto extends ListarNosOrganizacionaisQueryDto {
+  @Transform(({ value }) => normalizarBusca(value))
+  @IsOptional()
+  @IsString()
+  @MaxLength(LIMITE_BUSCA)
+  // eslint-disable-next-line no-control-regex
+  @Matches(/^[^\u0000-\u001F\u007F]*$/)
+  busca?: string;
+
   @IsOptional()
   @IsUUID()
   departamentoId?: string;

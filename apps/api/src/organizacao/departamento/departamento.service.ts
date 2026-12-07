@@ -14,6 +14,10 @@ import {
 } from "../escopo.util";
 import { podeAcessar } from "../autorizacao.util";
 import { traduzirErroPrisma } from "../prisma-erro.util";
+import {
+  inativarEquipesJunto,
+  lerEquipesAtivas,
+} from "../equipe/inativar-equipes-junto";
 import { criarComCodigoAutomatico } from "../criacao-automatica";
 import {
   assertAindaAtivo,
@@ -236,27 +240,37 @@ export class DepartamentoService {
     );
     assertAindaAtivo(departamento.status);
 
-    // Áreas e equipes ativas bloqueiam — sem cascata (R-INA-2).
-    const status = StatusOrganizacional.ativo;
-    const [areasAtivas, equipesAtivas] = await Promise.all([
+    // Áreas ativas bloqueiam — sem cascata (R-INA-2). Equipes ativas saem
+    // junto (T233, D2): a tela não tem mais onde inativá-las.
+    const [areasAtivas, equipes] = await Promise.all([
       this.prisma.area.count({
-        where: { departamentoId: departamento.id, status },
+        where: {
+          departamentoId: departamento.id,
+          status: StatusOrganizacional.ativo,
+        },
       }),
-      this.prisma.equipe.count({
-        where: { departamentoId: departamento.id, status },
-      }),
+      lerEquipesAtivas(this.prisma, { departamentoId: departamento.id }),
     ]);
-    assertSemFilhosAtivos(areasAtivas + equipesAtivas);
-    // RI-O1 (Fatia 2): alocacao vigente de vinculo ativo tambem bloqueia.
-    // Mesma regra da ADR 0006 d.7 aplicada a uma classe nova de dependente
-    // — bloqueia, nunca cascateia. A recusa nao revela o dependente.
+    assertSemFilhosAtivos(areasAtivas);
+    // RI-O1 (Fatia 2): alocacao vigente de vinculo ativo tambem bloqueia,
+    // inclusive nas equipes que sairiam junto. A recusa nao revela o
+    // dependente.
     assertSemFilhosAtivos(
-      await contarDependentesFuncionaisAtivos(this.prisma, {
-        departamentoId: departamento.id,
-      }),
+      await contarDependentesFuncionaisAtivos(
+        this.prisma,
+        equipes.length === 0
+          ? { departamentoId: departamento.id }
+          : {
+              OR: [
+                { departamentoId: departamento.id },
+                { equipeId: { in: equipes.map((e) => e.id) } },
+              ],
+            },
+      ),
     );
 
     return this.prisma.$transaction(async (tx) => {
+      await inativarEquipesJunto(tx, this.auditoria, ctx, equipes);
       const inativado = await tx.departamento.update({
         where: { id: departamento.id },
         data: { status: StatusOrganizacional.inativo },

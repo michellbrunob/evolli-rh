@@ -13,6 +13,8 @@ import {
 } from "../escopo.util";
 import { podeAcessar } from "../autorizacao.util";
 import { traduzirErroPrisma } from "../prisma-erro.util";
+import { criarComCodigoAutomatico } from "../criacao-automatica";
+import { filtroDeBuscaPorCodigoOuNome } from "../busca-referencias.util";
 import {
   assertAindaAtivo,
   assertAindaInativo,
@@ -66,12 +68,62 @@ export class AreaService {
       );
     }
 
+    // T233 — sem código, como na T197: o servidor gera o código e recusa
+    // nome repetido. O escopo da unicidade é o DEPARTAMENTO (a área não tem
+    // empresa própria): o campo `empresaId` da criação automática recebe o
+    // id do departamento, e o resultado volta como `Area` pura.
+    if (dto.codigo === undefined) {
+      const criada = await criarComCodigoAutomatico<
+        Area & { empresaId: string }
+      >({
+        prisma: this.prisma,
+        tipo: "area",
+        prefixo: "ARE",
+        empresaId: departamento.id,
+        nome: dto.nome,
+        porNome: async (tx, filtro) =>
+          (
+            await tx.area.findMany({
+              where: { departamentoId: filtro.empresaId, nome: filtro.nome },
+            })
+          ).map((a) => ({ ...a, empresaId: a.departamentoId })),
+        codigosUsados: (tx, departamentoId, codigos) =>
+          tx.area.findMany({
+            where: { departamentoId, codigo: { in: codigos } },
+            select: { codigo: true },
+          }),
+        criar: async (tx, dados) => {
+          const area = await tx.area.create({
+            data: {
+              departamentoId: dados.empresaId,
+              codigo: dados.codigo,
+              nome: dados.nome,
+            },
+          });
+          return { ...area, empresaId: area.departamentoId };
+        },
+        auditar: (tx, criada) =>
+          this.auditoria.registrarMutacao(
+            tx,
+            ctx,
+            "organizacao_area_criada",
+            "area",
+            criada.id,
+            departamento.empresaId,
+          ),
+      });
+      const { empresaId: _escopo, ...area } = criada;
+      void _escopo;
+      return area;
+    }
+    const codigo = dto.codigo;
+
     try {
       return await this.prisma.$transaction(async (tx) => {
         const criada = await tx.area.create({
           data: {
             departamentoId: departamento.id,
-            codigo: dto.codigo,
+            codigo,
             nome: dto.nome,
           },
         });
@@ -102,6 +154,8 @@ export class AreaService {
       ...filtroEmpresaViaDepartamento(escopo),
       ...(query.departamentoId ? { departamentoId: query.departamentoId } : {}),
       ...(query.status ? { status: query.status } : {}),
+      // T233 — busca por código ou nome, antes da paginação.
+      ...filtroDeBuscaPorCodigoOuNome(query.busca),
     };
 
     const [itens, total] = await Promise.all([
