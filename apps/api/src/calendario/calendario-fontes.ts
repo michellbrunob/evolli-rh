@@ -14,7 +14,6 @@ import { semDesativacaoVigente } from "../pessoas/colaborador/desativacao";
 import { escolherVinculoPrincipal } from "../pessoas/colaborador/vinculo-principal";
 import {
   chaveDoPrazo,
-  prazosDaEmpresa,
   prazosDoVinculo,
   situacaoDoPrazo,
   type Janela,
@@ -260,11 +259,7 @@ export async function prazosDaJanela(
       calculados.push({ prazo, pessoa: p });
     }
   }
-  if (pessoas.length > 0) {
-    for (const prazo of prazosDaEmpresa(janela)) {
-      calculados.push({ prazo, pessoa: null });
-    }
-  }
+  // T234 (D9) — o 13º fica só nas Obrigações do DP, sem repetir aqui.
 
   return calculados
     .map(({ prazo, pessoa }) => {
@@ -303,4 +298,33 @@ export async function prazosDaJanela(
 /** Um dia civil como `@db.Date` para filtros do Prisma. */
 export function dia(d: Dia): Date {
   return dataDoDia(d);
+}
+
+/**
+ * T234 — os eventos que podem ter data na janela: sem repetição, a data
+ * dentro dela; a série que começa até o fim e não terminou antes do início
+ * (data final nula ou depois); e a que tem uma data movida para dentro.
+ */
+export function filtroDaJanela(janela: {
+  de: Dia;
+  ate: Dia;
+}): Prisma.CalendarioEventoWhereInput {
+  return {
+    OR: [
+      {
+        repeticao: "nenhuma",
+        data: { gte: dia(janela.de), lte: dia(janela.ate) },
+      },
+      {
+        repeticao: { not: "nenhuma" },
+        data: { lte: dia(janela.ate) },
+        OR: [{ repeteAte: null }, { repeteAte: { gte: dia(janela.de) } }],
+      },
+      {
+        excecoes: {
+          some: { dataNova: { gte: dia(janela.de), lte: dia(janela.ate) } },
+        },
+      },
+    ],
+  };
 }

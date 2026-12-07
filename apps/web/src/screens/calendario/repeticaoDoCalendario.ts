@@ -43,7 +43,7 @@ export const SEM_REPETICAO: RecorrenciaApi = {
 export const MENSAGENS_DA_REPETICAO = {
   intervalo: "O intervalo da repetição vai de 1 a 12.",
   dias: "Escolha ao menos um dia da semana.",
-  ate: "A data final da repetição precisa ser depois do início.",
+  ate: "A data final da repetição não pode ser antes do início.",
   vezes: "A repetição pode ter de 1 a 500 vezes.",
 } as const;
 
@@ -152,6 +152,22 @@ export function partesDaSerie(
     anterior: { ...rec, ate: somarDias(desde, -1), vezes: null },
     seguinte: { ...rec, ate: rec.ate, vezes: null },
   };
+}
+
+/**
+ * T234 — a data é a última de uma série que termina (data final ou vezes):
+ * ali, "este e os seguintes" vale como "Só este".
+ */
+export function ehUltimaDataDaSerie(
+  inicio: string,
+  rec: RecorrenciaApi,
+  dia: string,
+): boolean {
+  if (rec.tipo === "nenhuma" || (rec.ate === null && rec.vezes === null)) {
+    return false;
+  }
+  const datas = datasDaSerie(inicio, rec);
+  return datas.length > 0 && datas[datas.length - 1] === dia;
 }
 
 // ---------------------------------------------------------- predefinições
@@ -318,7 +334,7 @@ export function errosDaRepeticao(
   if (rec.tipo === "semanal" && (rec.dias === null || rec.dias.length === 0)) {
     erros.dias = MENSAGENS_DA_REPETICAO.dias;
   }
-  if (rec.ate !== null && (rec.ate === "" || rec.ate <= data)) {
+  if (rec.ate !== null && (rec.ate === "" || rec.ate < data)) {
     erros.ate = MENSAGENS_DA_REPETICAO.ate;
   }
   if (

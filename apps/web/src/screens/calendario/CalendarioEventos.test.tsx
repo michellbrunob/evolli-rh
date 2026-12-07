@@ -379,7 +379,7 @@ describe("T234 — janela completa, pessoas e repetição (R-10, R-11)", () => {
     });
   });
 
-  it("a data final da repetição precisa ser depois do início", async () => {
+  it("a data final da repetição precisa ser escolhida (no início ou depois)", async () => {
     const { cliente } = montar();
     const janela = await abrirJanelaNova();
     fireEvent.change(within(janela).getByLabelText(/^Título/), {
@@ -393,7 +393,7 @@ describe("T234 — janela completa, pessoas e repetição (R-10, R-11)", () => {
     fireEvent.click(within(janela).getByRole("button", { name: "Salvar" }));
     expect(
       within(janela).getAllByText(
-        "A data final da repetição precisa ser depois do início.",
+        "A data final da repetição não pode ser antes do início.",
       ).length,
     ).toBeGreaterThan(0);
     expect(cliente.criarEvento).not.toHaveBeenCalled();
@@ -702,6 +702,61 @@ describe("T234 — detalhe do evento (R-13)", () => {
     expect(cliente.publicarNoMural.mock.calls[0]![0]).toMatchObject({
       arquivarEventoId: "orc",
     });
+    expect(cliente.editarEvento).not.toHaveBeenCalled();
+  });
+});
+
+describe("T234 — série para Toda a empresa (R-12, R-14)", () => {
+  async function paraTodaAEmpresa() {
+    const montado = montar();
+    const detalhe = await abrirDetalhe("Comitê semanal", "2026-12-14");
+    fireEvent.click(within(detalhe).getByRole("button", { name: "Editar" }));
+    const janela = await screen.findByRole("dialog", { name: "Editar evento" });
+    fireEvent.click(
+      within(janela).getByRole("radio", { name: "Toda a empresa" }),
+    );
+    fireEvent.click(within(janela).getByRole("button", { name: "Salvar" }));
+    const pergunta = await screen.findByRole("dialog", {
+      name: "Salvar a mudança",
+    });
+    return { ...montado, pergunta };
+  }
+
+  it("pergunta onde aplicar, com as três opções disponíveis", async () => {
+    const { cliente, pergunta } = await paraTodaAEmpresa();
+    expect(cliente.publicarNoMural).not.toHaveBeenCalled();
+    for (const nome of [/Só este/, /Este e os seguintes/, /Todos/]) {
+      expect(within(pergunta).getByRole("radio", { name: nome })).toBeEnabled();
+    }
+    expect(pergunta).toHaveTextContent(
+      "Só esta data vai para o Mural; as outras seguem como estão.",
+    );
+  });
+
+  it("Só este: publica a data e cancela só ela na série", async () => {
+    const { cliente, pergunta } = await paraTodaAEmpresa();
+    fireEvent.click(within(pergunta).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(cliente.publicarNoMural).toHaveBeenCalled());
+    expect(cliente.publicarNoMural.mock.calls[0]![0]).toMatchObject({
+      arquivarEventoId: "comite",
+      arquivarEscopo: "so_este",
+      arquivarData: "2026-12-14",
+    });
+  });
+
+  it("Este e os seguintes: a série termina na véspera e só a data nova vai ao Mural", async () => {
+    const { cliente, pergunta } = await paraTodaAEmpresa();
+    fireEvent.click(
+      within(pergunta).getByRole("radio", { name: /Este e os seguintes/ }),
+    );
+    fireEvent.click(within(pergunta).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(cliente.publicarNoMural).toHaveBeenCalled());
+    expect(cliente.publicarNoMural.mock.calls[0]![0]).toMatchObject({
+      arquivarEventoId: "comite",
+      arquivarEscopo: "seguintes",
+      arquivarData: "2026-12-14",
+    });
+    expect(cliente.dividirSerie).not.toHaveBeenCalled();
     expect(cliente.editarEvento).not.toHaveBeenCalled();
   });
 });

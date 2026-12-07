@@ -260,16 +260,19 @@ describe("T234 — validações da repetição", () => {
     });
   });
 
-  it("data final depois do início", () => {
-    expect(errosDaRepeticao(rec({ tipo: "mensal", ate: d }), d)).toEqual({
-      ate: "A data final da repetição precisa ser depois do início.",
+  it("data final no início ou depois (a série de uma data só vale)", () => {
+    expect(errosDaRepeticao(rec({ tipo: "mensal", ate: d }), d)).toEqual({});
+    expect(
+      errosDaRepeticao(rec({ tipo: "mensal", ate: "2026-12-06" }), d),
+    ).toEqual({
+      ate: "A data final da repetição não pode ser antes do início.",
     });
     expect(
       errosDaRepeticao(rec({ tipo: "mensal", ate: "2026-12-08" }), d),
     ).toEqual({});
     // "Termina em" sem a data escolhida.
     expect(errosDaRepeticao(rec({ tipo: "mensal", ate: "" }), d)).toEqual({
-      ate: "A data final da repetição precisa ser depois do início.",
+      ate: "A data final da repetição não pode ser antes do início.",
     });
   });
 

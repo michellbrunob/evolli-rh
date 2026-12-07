@@ -131,7 +131,8 @@ export function eventosDoMes(
       tipo: "feriado",
       dia: f.dia,
       titulo: f.nome,
-      detalhe: "Feriado",
+      // T234 — o ponto facultativo não fecha: dito como tal.
+      detalhe: f.fecha === false ? "Ponto facultativo" : "Feriado",
     });
   }
   for (const a of c.aniversarios) {
@@ -677,7 +678,10 @@ function BlocoDosProximos({
               {d.tipo === "aniversario" && d.voce ? "Seu aniversário" : d.nome}
             </p>
             <p className="portal-lista__sub">
-              {ROTULO_DO_EVENTO[d.tipo]} · {diaCurtoComSemana(d.dia)}
+              {d.tipo === "feriado" && d.fecha === false
+                ? "Ponto facultativo"
+                : ROTULO_DO_EVENTO[d.tipo]}{" "}
+              · {diaCurtoComSemana(d.dia)}
             </p>
           </span>
         </li>
@@ -869,11 +873,7 @@ function ListaDoMes({
                     <IconeDoEvento tipo={e.tipo} />
                     <span className="portal-lista__texto">
                       <p className="portal-lista__titulo">{e.titulo}</p>
-                      <p className="portal-lista__sub">
-                        {e.tipo === "feriado"
-                          ? ROTULO_DO_EVENTO[e.tipo]
-                          : e.detalhe}
-                      </p>
+                      <p className="portal-lista__sub">{e.detalhe}</p>
                     </span>
                   </li>
                 ))}

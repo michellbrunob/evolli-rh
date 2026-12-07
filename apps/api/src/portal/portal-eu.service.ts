@@ -26,6 +26,7 @@ import { MuralService } from "./mural/mural.service";
 import { aniversariosDoInicio } from "./aniversariantes";
 import {
   JANELA_DOS_PROXIMOS_DIAS,
+  aniversariosDoMes,
   feriadosDaUnidade,
   proximosDoCalendario,
 } from "./proximos-do-calendario";
@@ -307,6 +308,7 @@ export class PortalEuService {
       .map((d) => ({
         dia: d,
         nome: NOMES_DOS_FERIADOS[d.slice(5)] ?? "Feriado",
+        fecha: true,
       }));
   }
 
@@ -337,7 +339,7 @@ export class PortalEuService {
     const ate = ultimoDiaDoMes(mes);
     const [aniversarios, locais, ausencias] = await Promise.all([
       this.aniversarios(alvo),
-      this.feriadosLocais(alvo, de, ate),
+      this.feriadosLocaisComTipo(alvo, de, ate),
       this.prisma.ausencia.findMany({
         where: {
           colaboradorId: alvo.colaboradorId,
@@ -360,14 +362,7 @@ export class PortalEuService {
       feriados: [...this.feriadosNacionais(de, ate), ...locais].sort((a, b) =>
         a.dia.localeCompare(b.dia),
       ),
-      aniversarios: aniversarios
-        .filter((a) => a.mesDia.slice(0, 2) === mes.slice(5))
-        .map((a) => ({
-          nome: a.nome,
-          dia: `${mes.slice(0, 4)}-${a.mesDia}`,
-          voce: a.colaboradorId === alvo.colaboradorId,
-        }))
-        .sort((a, b) => a.dia.localeCompare(b.dia)),
+      aniversarios: aniversariosDoMes(aniversarios, mes, alvo.colaboradorId),
       ausencias: ausencias.map((a) => ({
         id: a.id,
         tipo: a.tipo,
@@ -436,9 +431,7 @@ export class PortalEuService {
       colaboradorId: alvo.colaboradorId,
       feriados: [
         ...this.feriadosNacionais(hoje, ate),
-        ...locais
-          .filter((f) => f.dia <= ate)
-          .map((f) => ({ dia: f.dia, nome: f.nome })),
+        ...locais.filter((f) => f.dia <= ate),
       ],
       aniversarios,
       eventos: primeiro

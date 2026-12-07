@@ -451,9 +451,18 @@ describe("T234 — Lista (R-07)", () => {
       screen.queryByRole("radiogroup", { name: "Visão do calendário" }),
     ).toBeNull();
     await screen.findByRole("table");
+    // T234 — sem o cabeçalho Horário · Item no celular.
+    expect(screen.queryAllByRole("columnheader")).toEqual([]);
+  });
+
+  it("celular: o bloco de hoje sempre aparece, mesmo sem nada", async () => {
+    act(() => definirLarguraDaJanela(375));
+    montar(periodo());
+    expect(await screen.findByText("Hoje")).toBeInTheDocument();
+    expect(screen.getByText("Nada marcado para hoje.")).toBeInTheDocument();
     expect(
-      screen.getAllByRole("columnheader").map((c) => c.textContent),
-    ).toEqual(["Horário", "Item"]);
+      screen.queryByRole("heading", { name: "Nada nos próximos 30 dias" }),
+    ).toBeNull();
   });
 
   it("vazio: convite para ligar camadas e criar evento", async () => {

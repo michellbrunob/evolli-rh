@@ -310,8 +310,15 @@ export interface CorpoDoEventoNoMural {
   readonly fim?: string | null;
   readonly local?: string | null;
   readonly texto?: string | null;
-  /** O evento da equipe trocado para "Toda a empresa" (arquivado depois). */
+  /** O evento da equipe trocado para "Toda a empresa" (sai na mesma gravação). */
   readonly arquivarEventoId?: string;
+  /**
+   * T234 — da série: só a data (`so_este`), a data em diante (`seguintes`:
+   * a série termina na véspera) ou a série toda (`todos`, o padrão).
+   */
+  readonly arquivarEscopo?: "so_este" | "seguintes" | "todos";
+  /** A data da série que vai ao Mural (com `so_este` e `seguintes`). */
+  readonly arquivarData?: string;
 }
 
 export interface PendenciaApi extends PrazoApi {

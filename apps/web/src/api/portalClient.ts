@@ -259,7 +259,8 @@ export interface EventoDoMuralNoCalendario {
 
 export interface CalendarioDoPortal {
   mes: string;
-  feriados: { dia: string; nome: string }[];
+  /** T234 — `fecha: false` é ponto facultativo (opcional em respostas antigas). */
+  feriados: { dia: string; nome: string; fecha?: boolean }[];
   aniversarios: { nome: string; dia: string; voce: boolean }[];
   ausencias: {
     id: string;
@@ -288,6 +289,8 @@ export interface ProximosDoPortal {
     nome: string;
     tipo: "feriado" | "aniversario";
     voce: boolean;
+    /** O dia fecha (ponto facultativo e aniversário, não). */
+    fecha?: boolean;
   }[];
 }
 

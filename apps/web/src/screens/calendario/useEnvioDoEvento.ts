@@ -80,7 +80,8 @@ export function useEnvioDoEvento({
       void gravar(pedidoDeCriacao(r));
       return;
     }
-    if (ehSerie(evento) && r.visibilidade !== "empresa") {
+    // Também para "Toda a empresa": a pergunta diz o que sai da série.
+    if (ehSerie(evento)) {
       setAEscolher(r);
       return;
     }

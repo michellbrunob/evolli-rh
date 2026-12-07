@@ -227,6 +227,19 @@ describe("T234 — validações e limites (R-10, R-14)", () => {
     expect(validarRascunho(base({ anotacao: "x".repeat(2000) }))).toEqual({});
   });
 
+  it("T234 — no Mural, o texto vai até 5.000 (o limite do Mural)", () => {
+    const mural = (n: number) =>
+      validarRascunho(
+        base({
+          visibilidade: "empresa",
+          inicio: "09:00",
+          anotacao: "x".repeat(n),
+        }),
+      ).anotacao;
+    expect(mural(5000)).toBeUndefined();
+    expect(mural(5001)).toBe("O texto pode ter até 5.000 caracteres.");
+  });
+
   it("até 50 pessoas", () => {
     const pessoas = (n: number) =>
       Array.from({ length: n }, (_, i) => ({
@@ -240,12 +253,17 @@ describe("T234 — validações e limites (R-10, R-14)", () => {
     ).toBe("Até 50 pessoas por evento.");
   });
 
-  it("repetição: a data final depois do início", () => {
+  it("repetição: a data final no início ou depois", () => {
+    expect(
+      validarRascunho(
+        base({ recorrencia: { ...SEMANAL, vezes: null, ate: "2026-12-09" } }),
+      ).recorrencia,
+    ).toBe("A data final da repetição não pode ser antes do início.");
     expect(
       validarRascunho(
         base({ recorrencia: { ...SEMANAL, vezes: null, ate: "2026-12-10" } }),
       ).recorrencia,
-    ).toBe("A data final da repetição precisa ser depois do início.");
+    ).toBeUndefined();
   });
 
   it("Toda a empresa: precisa de horário e não se repete", () => {
@@ -333,7 +351,7 @@ describe("T234 — corpos enviados", () => {
     expect(
       corpoDoMural(
         base({ visibilidade: "empresa", anotacao: "Venham!", fim: "" }),
-        "e1",
+        { id: "e1" },
       ),
     ).toEqual({
       titulo: "Alinhamento",
@@ -424,6 +442,67 @@ describe("T234 — o que cada ação pede ao servidor (R-12, R-14)", () => {
     ).toBe("editar-serie");
   });
 
+  it("T234 — Este e os seguintes na última data vale como Só este", () => {
+    // 10 segundas a partir de 07/12/2026: a última é 08/02/2027.
+    const ultima = evento({
+      ...serie,
+      data: "2027-02-08",
+      dataOcorrencia: "2027-02-08",
+    });
+    const antes = rascunhoDoEvento(ultima);
+    expect(
+      pedidoDeEdicao(ultima, antes, { ...antes, titulo: "X" }, "seguintes"),
+    ).toEqual({
+      acao: "ocorrencia",
+      id: "s1",
+      dataOcorrencia: "2027-02-08",
+      corpo: { campos: { titulo: "X" } },
+    });
+    expect(pedidoDeExclusao(ultima, "seguintes")).toEqual({
+      acao: "ocorrencia",
+      id: "s1",
+      dataOcorrencia: "2027-02-08",
+      corpo: { cancelada: true },
+    });
+    // Série com data final: a última é a própria data final.
+    const comFim = evento({
+      ...serie,
+      recorrencia: { ...SEMANAL, vezes: null, ate: "2026-12-21" },
+    });
+    expect(pedidoDeExclusao(comFim, "seguintes")).toMatchObject({
+      acao: "ocorrencia",
+      corpo: { cancelada: true },
+    });
+  });
+
+  it("T234 — excluir os seguintes a partir da 2ª data deixa a série de uma data só", () => {
+    const diaria = evento({
+      ...serie,
+      data: "2026-12-08",
+      dataOcorrencia: "2026-12-08",
+      recorrencia: {
+        tipo: "diaria",
+        intervalo: 1,
+        dias: null,
+        ate: "2026-12-11",
+        vezes: null,
+      },
+    });
+    expect(pedidoDeExclusao(diaria, "seguintes")).toEqual({
+      acao: "editar-serie",
+      id: "s1",
+      corpo: {
+        recorrencia: {
+          tipo: "diaria",
+          intervalo: 1,
+          dias: null,
+          ate: "2026-12-07",
+          vezes: null,
+        },
+      },
+    });
+  });
+
   it("Todos: a série inteira, com a data de início movida junto", () => {
     const antes = rascunhoDoEvento(serie);
     const depois = { ...antes, data: "2026-12-22" };
@@ -466,6 +545,60 @@ describe("T234 — o que cada ação pede ao servidor (R-12, R-14)", () => {
       acao: "publicar",
       corpo: { arquivarEventoId: "e9" },
     });
+  });
+
+  it("T234 — série para Toda a empresa: o escopo do que sai da série vai junto", () => {
+    const antes = rascunhoDoEvento(serie);
+    const depois = { ...antes, visibilidade: "empresa" as const };
+    const escopo = (
+      e: typeof serie,
+      escolha: "so_este" | "seguintes" | "todos",
+    ) => {
+      const p = pedidoDeEdicao(e, rascunhoDoEvento(e), depois, escolha);
+      return p.acao === "publicar"
+        ? {
+            escopo: p.corpo.arquivarEscopo,
+            data: p.corpo.arquivarData,
+            id: p.corpo.arquivarEventoId,
+          }
+        : p.acao;
+    };
+    expect(escopo(serie, "so_este")).toEqual({
+      escopo: "so_este",
+      data: "2026-12-21",
+      id: "s1",
+    });
+    expect(escopo(serie, "seguintes")).toEqual({
+      escopo: "seguintes",
+      data: "2026-12-21",
+      id: "s1",
+    });
+    expect(escopo(serie, "todos")).toEqual({
+      escopo: "todos",
+      data: undefined,
+      id: "s1",
+    });
+    // Na primeira data, os seguintes são todos; na última, só ela.
+    const primeira = evento({
+      ...serie,
+      data: "2026-12-07",
+      dataOcorrencia: "2026-12-07",
+    });
+    expect(escopo(primeira, "seguintes")).toMatchObject({ escopo: "todos" });
+    const ultima = evento({
+      ...serie,
+      data: "2027-02-08",
+      dataOcorrencia: "2027-02-08",
+    });
+    expect(escopo(ultima, "seguintes")).toMatchObject({ escopo: "so_este" });
+    // Todas as opções valem: a data vai ao Mural, a série fica.
+    expect(
+      escolhasDaSerie(depois, antes).map((o) => [o.valor, o.disponivel]),
+    ).toEqual([
+      ["so_este", true],
+      ["seguintes", true],
+      ["todos", true],
+    ]);
   });
 
   it("excluir: só a data cancela; os seguintes encurtam a série; todos arquiva", () => {

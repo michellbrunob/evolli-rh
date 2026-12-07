@@ -545,6 +545,28 @@ describe("T234 — Calendário do RH (e2e)", () => {
       );
       const deB = await idDaConta("rh.calb@example.test");
       expect(lista.some((p) => p.id === deB)).toBe(false);
+      // T234 — o master técnico não entra como participante.
+      for (const email of [
+        "master.calendario@example.test",
+        "master.calendario.a@example.test",
+      ]) {
+        const id = await idDaConta(email);
+        expect(lista.some((p) => p.id === id)).toBe(false);
+      }
+      const comMaster = await post("/v1/calendario/eventos", rhA)
+        .send({
+          tipo: "reuniao",
+          titulo: "Com o master",
+          data: "2030-03-04",
+          inicio: "09:00",
+          visibilidade: "equipe",
+          participantes: {
+            usuarioIds: [await idDaConta("master.calendario.a@example.test")],
+            colaboradorIds: [],
+          },
+        })
+        .expect(422);
+      expect(JSON.stringify(comMaster.body)).toContain("participantes");
     });
   });
 
@@ -739,6 +761,45 @@ describe("T234 — Calendário do RH (e2e)", () => {
         .expect(409);
     });
 
+    it("T234 — excluir os seguintes a partir da 2ª data deixa uma data só; Todos segue editável", async () => {
+      // Diária de segunda (2030-04-01) a sexta, com data final.
+      const serie = await criarEvento(rhA, {
+        titulo: "Semana sintética",
+        data: "2030-04-01",
+        recorrencia: { tipo: "diaria", intervalo: 1, ate: "2030-04-05" },
+      });
+      await patch(`/v1/calendario/eventos/${serie}`, rhA)
+        .send({
+          recorrencia: { tipo: "diaria", intervalo: 1, ate: "2030-04-01" },
+        })
+        .expect(200);
+      const sobra = await eventosDe(rhA, serie, "2030-04-01", "2030-04-30");
+      expect(sobra.map((o) => o.data)).toEqual(["2030-04-01"]);
+      // "Todos" depois da divisão: a série de uma data aceita a edição.
+      await patch(`/v1/calendario/eventos/${serie}`, rhA)
+        .send({
+          titulo: "Semana ajustada",
+          recorrencia: { tipo: "diaria", intervalo: 1, ate: "2030-04-01" },
+        })
+        .expect(200);
+      // Dividir na última data de uma série com data final: a nova vale.
+      const outra = await criarEvento(rhA, {
+        titulo: "Três dias",
+        data: "2030-04-08",
+        recorrencia: { tipo: "diaria", intervalo: 1, ate: "2030-04-10" },
+      });
+      await post(`/v1/calendario/eventos/${outra}/dividir`, rhA)
+        .send({ desde: "2030-04-10" })
+        .expect(201);
+      // Antes do início continua recusado.
+      const antes = await patch(`/v1/calendario/eventos/${serie}`, rhA)
+        .send({
+          recorrencia: { tipo: "diaria", intervalo: 1, ate: "2030-03-31" },
+        })
+        .expect(422);
+      expect(JSON.stringify(antes.body)).toContain("recorrencia.ate");
+    });
+
     it("auditoria: ids e ações, sem título nem anotação", async () => {
       const id = await criarEvento(rhA, {
         titulo: "Título que não vai para a trilha",
@@ -761,6 +822,96 @@ describe("T234 — Calendário do RH (e2e)", () => {
       ]);
       const texto = JSON.stringify(trilha);
       expect(texto).not.toContain("não vai para a trilha");
+    });
+  });
+
+  describe("T234 — série para Toda a empresa", () => {
+    const publicar = (corpo: Record<string, unknown>) =>
+      post("/v1/calendario/mural", rhA).send({
+        titulo: "Da série para o Mural",
+        inicio: "10:00",
+        ...corpo,
+      });
+
+    it("Só este cancela a data; os seguintes encurtam; Todos arquiva", async () => {
+      // Quatro segundas a partir de 2030-07-01.
+      const serie = await criarEvento(rhA, {
+        titulo: "Série que vai ao Mural",
+        data: "2030-07-01",
+        recorrencia: { tipo: "semanal", intervalo: 1, dias: [1], vezes: 4 },
+      });
+      const soEste = await publicar({
+        data: "2030-07-08",
+        arquivarEventoId: serie,
+        arquivarEscopo: "so_este",
+        arquivarData: "2030-07-08",
+      }).expect(201);
+      let datas = (await eventosDe(rhA, serie, "2030-07-01", "2030-07-31")).map(
+        (o) => o.data,
+      );
+      expect(datas).toEqual(["2030-07-01", "2030-07-15", "2030-07-22"]);
+      expect(
+        await prisma.muralPublicacao.count({
+          where: { id: soEste.body.publicacaoId },
+        }),
+      ).toBe(1);
+
+      await publicar({
+        data: "2030-07-15",
+        arquivarEventoId: serie,
+        arquivarEscopo: "seguintes",
+        arquivarData: "2030-07-15",
+      }).expect(201);
+      datas = (await eventosDe(rhA, serie, "2030-07-01", "2030-07-31")).map(
+        (o) => o.data,
+      );
+      expect(datas).toEqual(["2030-07-01"]);
+      const linha = await prisma.calendarioEvento.findUniqueOrThrow({
+        where: { id: serie },
+      });
+      expect(linha.arquivadoEm).toBeNull();
+
+      await publicar({
+        data: "2030-07-01",
+        arquivarEventoId: serie,
+        arquivarEscopo: "todos",
+      }).expect(201);
+      expect(
+        (
+          await prisma.calendarioEvento.findUniqueOrThrow({
+            where: { id: serie },
+          })
+        ).arquivadoEm,
+      ).not.toBeNull();
+    });
+
+    it("data fora da série ou escopo inválido: 422 e nada é publicado", async () => {
+      const serie = await criarEvento(rhA, {
+        titulo: "Série intacta",
+        data: "2030-08-05",
+        recorrencia: { tipo: "semanal", intervalo: 1, dias: [1], vezes: 2 },
+      });
+      const antes = await prisma.muralPublicacao.count({
+        where: { empresaId: empresaA },
+      });
+      await publicar({
+        data: "2030-08-06",
+        arquivarEventoId: serie,
+        arquivarEscopo: "so_este",
+        arquivarData: "2030-08-06",
+      }).expect(422);
+      await publicar({
+        data: "2030-08-05",
+        arquivarEventoId: serie,
+        arquivarEscopo: "metade",
+      }).expect(422);
+      expect(
+        await prisma.muralPublicacao.count({ where: { empresaId: empresaA } }),
+      ).toBe(antes);
+      const datas = (
+        await eventosDe(rhA, serie, "2030-08-01", "2030-08-31")
+      ).map((o) => o.data);
+      expect(datas).toEqual(["2030-08-05", "2030-08-12"]);
     });
   });
 
@@ -945,6 +1096,24 @@ describe("T234 — Calendário do RH (e2e)", () => {
       expect(itens[itens.length - 1]!.tipo).toBe("tarefa");
 
       await get("/v1/calendario/pendencias?dias=15", rhA).expect(400);
+    });
+  });
+
+  describe("T234 — 13º", () => {
+    it("só nas Obrigações do DP, não repetido nos Prazos", async () => {
+      const r = await periodo(rhA, "2030-12-01", "2030-12-31");
+      const prazos = r.prazos as { tipo: string }[];
+      const dp = r.dp as { id: string }[];
+      expect(prazos.some((p) => p.tipo === "decimo_terceiro")).toBe(false);
+      expect(dp.some((o) => o.id.startsWith("decimo_terceiro_2:"))).toBe(true);
+      const pend = await get("/v1/calendario/pendencias?dias=90", rhA).expect(
+        200,
+      );
+      expect(
+        (pend.body.itens as { tipo: string }[]).some(
+          (i) => i.tipo === "decimo_terceiro",
+        ),
+      ).toBe(false);
     });
   });
 

@@ -196,6 +196,17 @@ describe("T234 — validação do evento (R-10, R-11, R-14)", () => {
       });
     });
 
+    it("T234 — data final igual ao início: a série de uma data só vale", () => {
+      const r = comRec({ tipo: "diaria", ate: "2026-12-07" });
+      expect(r.ok && r.valor.recorrencia).toEqual({
+        tipo: "diaria",
+        intervalo: 1,
+        dias: null,
+        ate: "2026-12-07",
+        vezes: null,
+      });
+    });
+
     it("recusa tipo, intervalo, dias, data final, vezes e os dois fins", () => {
       expect(campos(comRec({ tipo: "quinzenal" }))).toEqual([
         "recorrencia.tipo",
@@ -212,7 +223,7 @@ describe("T234 — validação do evento (R-10, R-11, R-14)", () => {
       expect(campos(comRec({ tipo: "semanal", dias: [7] }))).toEqual([
         "recorrencia.dias",
       ]);
-      expect(campos(comRec({ tipo: "diaria", ate: "2026-12-07" }))).toEqual([
+      expect(campos(comRec({ tipo: "diaria", ate: "2026-12-06" }))).toEqual([
         "recorrencia.ate",
       ]);
       expect(campos(comRec({ tipo: "diaria", vezes: 501 }))).toEqual([

@@ -218,15 +218,22 @@ function useCelular(): boolean {
   return celular;
 }
 
+/** `janela` diz de qual período (de|até) são os dados guardados. */
 type Carga =
   | {
       readonly estado: "carregando";
       readonly periodo: PeriodoDoCalendarioApi | null;
+      readonly janela: string | null;
     }
-  | { readonly estado: "pronto"; readonly periodo: PeriodoDoCalendarioApi }
+  | {
+      readonly estado: "pronto";
+      readonly periodo: PeriodoDoCalendarioApi;
+      readonly janela: string;
+    }
   | {
       readonly estado: "erro";
       readonly periodo: PeriodoDoCalendarioApi | null;
+      readonly janela: string | null;
     };
 
 const relogioDoSistema = () => new Date();
@@ -310,6 +317,7 @@ function CalendarioDaEmpresa({
   const [carga, setCarga] = useState<Carga>({
     estado: "carregando",
     periodo: null,
+    janela: null,
   });
   const [vencidas, setVencidas] = useState<number | null>(null);
   /** Muda a cada gravação: o período e as Pendências são lidos de novo. */
@@ -334,14 +342,20 @@ function CalendarioDaEmpresa({
 
   useEffect(() => {
     let vivo = true;
-    setCarga((c) => ({ estado: "carregando", periodo: c.periodo }));
+    setCarga((c) => ({ ...c, estado: "carregando" }));
     Promise.resolve()
       .then(() => cliente.periodo(janela.de, janela.ate))
       .then((periodo) => {
-        if (vivo) setCarga({ estado: "pronto", periodo });
+        if (vivo) {
+          setCarga({
+            estado: "pronto",
+            periodo,
+            janela: `${janela.de}|${janela.ate}`,
+          });
+        }
       })
       .catch(() => {
-        if (vivo) setCarga((c) => ({ estado: "erro", periodo: c.periodo }));
+        if (vivo) setCarga((c) => ({ ...c, estado: "erro" }));
       });
     return () => {
       vivo = false;
@@ -363,6 +377,15 @@ function CalendarioDaEmpresa({
     };
   }, [cliente, versao]);
 
+  /**
+   * T234 — a recarga do MESMO período falhou: os dados ficam na tela, com um
+   * aviso discreto. Período novo que falha não mostra os dados do anterior.
+   */
+  const recargaFalhou =
+    carga.estado === "erro" &&
+    carga.periodo !== null &&
+    carga.janela === `${janela.de}|${janela.ate}`;
+  const falhou = carga.estado === "erro" && !recargaFalhou;
   const periodo = carga.periodo;
   const podeEditar = periodo?.podeEditar ?? false;
   const dados = useMemo(
@@ -635,7 +658,7 @@ function CalendarioDaEmpresa({
           visao,
           ancora,
           // Sem os dados do período (falhou), nada de resumo do anterior.
-          carga.estado === "erro" ? null : periodo,
+          falhou ? null : periodo,
         )}
         visao={visao}
         compacta={celular}
@@ -663,7 +686,16 @@ function CalendarioDaEmpresa({
         className={`calendario__visao${carga.estado === "carregando" && periodo !== null ? " calendario__visao--carregando" : ""}`}
         aria-busy={carga.estado === "carregando"}
       >
-        {carga.estado === "erro" ? (
+        {recargaFalhou ? (
+          <div className="calendario__aviso-de-recarga" role="status">
+            <span>Não foi possível atualizar o calendário.</span>
+            <Button onClick={() => setTentativa((t) => t + 1)}>
+              <IconeTentarDeNovo tamanho={16} />
+              Tentar de novo
+            </Button>
+          </div>
+        ) : null}
+        {falhou ? (
           <div className="calendario__erro" role="alert">
             <p>Não foi possível carregar o calendário deste período.</p>
             <Button onClick={() => setTentativa((t) => t + 1)}>

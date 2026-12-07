@@ -436,6 +436,43 @@ describe("T234 — Lista e resumo do dia (R-07)", () => {
     expect(blocos[1]!.ehHoje).toBe(true);
   });
 
+  it("T234 — no celular, o bloco de hoje sempre aparece (mesmo vazio)", () => {
+    const todas = [
+      "agenda",
+      "ausencias",
+      "prazos",
+      "aniversarios",
+      "datas",
+    ] as const;
+    const dados = dadosVisiveis(
+      periodo({
+        eventos: [
+          evento({ data: "2026-12-06", chave: "a" }),
+          evento({ data: "2026-12-08", chave: "b" }),
+        ],
+      }),
+      todas,
+      SEM_FILTROS,
+      "",
+    );
+    expect(
+      blocosDaLista(dados, "2026-12-06", "2026-12-07").map((b) => b.dados.dia),
+    ).toEqual(["2026-12-06", "2026-12-08"]);
+    const comHoje = blocosDaLista(dados, "2026-12-06", "2026-12-07", {
+      sempreHoje: true,
+    });
+    expect(comHoje.map((b) => b.dados.dia)).toEqual([
+      "2026-12-06",
+      "2026-12-07",
+      "2026-12-08",
+    ]);
+    expect(comHoje[1]!.ehHoje).toBe(true);
+    // Hoje fora da janela: nada a acrescentar.
+    expect(
+      blocosDaLista(dados, "2027-02-01", "2026-12-07", { sempreHoje: true }),
+    ).toEqual([]);
+  });
+
   it("evento passado e a posição da linha Agora", () => {
     const e = evento({ inicio: "09:00", fim: "10:00" });
     expect(eventoPassado(e, "2026-12-07", "09:30")).toBe(false);

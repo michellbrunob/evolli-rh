@@ -512,7 +512,14 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
   async publicar(
     dto: PedidoDePublicacao,
     ctx: PessoasAuditContext,
-    opcoes: { limiteDeEventosFuturos?: number } = {},
+    opcoes: {
+      limiteDeEventosFuturos?: number;
+      /**
+       * T234 — o que precisa acontecer junto com a publicação (o evento da
+       * equipe que sai do calendário): na mesma transação, ou nada fica.
+       */
+      naMesmaTransacao?: (tx: Prisma.TransactionClient) => Promise<void>;
+    } = {},
   ) {
     const empresaId = this.empresaDe(ctx);
     const agora = new Date();
@@ -587,6 +594,7 @@ export class MuralService implements OnModuleInit, OnModuleDestroy {
         pub.id,
         empresaId,
       );
+      if (opcoes.naMesmaTransacao) await opcoes.naMesmaTransacao(tx);
       return pub;
     });
     let avisados = 0;

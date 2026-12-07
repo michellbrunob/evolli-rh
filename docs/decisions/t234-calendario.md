@@ -160,8 +160,8 @@ semanal | mensal | anual` com intervalo 1–12, dias da semana, data final ou n�
   prazo para conceder (fim do período concessivo dos períodos com saldo); férias vencidas (prazo
   passado com saldo); aviso de férias (30 dias antes do início de férias aprovadas); fim do estágio
   (2 anos da admissão); exame periódico (todo ano, na data da admissão); reajuste salarial (12
-  meses depois da última mudança de salário registrada ou da admissão); 13º (1ª parcela até 30/11
-  e 2ª até 20/12, antecipadas para o dia útil anterior, sem pessoa). Vencido = data antes de hoje
+  meses depois da última mudança de salário registrada ou da admissão); o 13º fica só nas
+  Obrigações do DP (D10), sem repetir nos Prazos. Vencido = data antes de hoje
   (o direito a férias passado some). As férias usam o cálculo de períodos que já existe.
 - **D10 — Obrigações do DP e datas (lista própria).** Mensais, antecipadas para o dia útil anterior:
   FGTS Digital (20), DARF da DCTFWeb (20), repasse do consignado CLT (20), transmissão da DCTFWeb e

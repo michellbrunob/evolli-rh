@@ -98,7 +98,7 @@ export const MENSAGENS = {
   repeticaoTipo: "Escolha uma repetição da lista.",
   repeticaoIntervalo: "O intervalo da repetição vai de 1 a 12.",
   repeticaoDias: "Escolha ao menos um dia da semana.",
-  repeticaoAte: "A data final da repetição precisa ser depois do início.",
+  repeticaoAte: "A data final da repetição não pode ser antes do início.",
   repeticaoVezes: "A repetição pode ter de 1 a 500 vezes.",
   repeticaoDoisFins: "Escolha só um fim: uma data ou um número de vezes.",
 } as const;
@@ -197,7 +197,9 @@ function conferirRecorrencia(
   if (temAte && temVezes) {
     erros.push({ campo: "recorrencia", mensagem: MENSAGENS.repeticaoDoisFins });
   } else if (temAte) {
-    if (!ehDiaValido(r.ate) || (data !== null && (r.ate as string) <= data)) {
+    // T234 — a data final pode ser o próprio início: a série de uma data só
+    // (o que sobra ao excluir "este e os seguintes" a partir da 2ª data).
+    if (!ehDiaValido(r.ate) || (data !== null && (r.ate as string) < data)) {
       erros.push({
         campo: "recorrencia.ate",
         mensagem: MENSAGENS.repeticaoAte,

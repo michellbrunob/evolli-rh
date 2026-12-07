@@ -9,6 +9,7 @@ import {
   somarDias,
   type Dia,
 } from "../pessoas/ausencias/calculo-ausencias";
+import { aniversarioNoAno } from "../calendario/regras-datas";
 import type { Aniversariante } from "./aniversariantes";
 
 export const JANELA_DOS_PROXIMOS_DIAS = 90;
@@ -24,6 +25,26 @@ export function feriadosDaUnidade<T extends { unidadeIds: readonly string[] }>(
       f.unidadeIds.length === 0 ||
       (unidadeId !== null && f.unidadeIds.includes(unidadeId)),
   );
+}
+
+/**
+ * Os aniversários do mês (`AAAA-MM`), com nome e dia (nunca a idade); 29/02
+ * vira 28/02 em ano não bissexto.
+ */
+export function aniversariosDoMes(
+  pessoas: readonly Aniversariante[],
+  mes: string,
+  colaboradorId: string,
+): { nome: string; dia: Dia; voce: boolean }[] {
+  const ano = Number(mes.slice(0, 4));
+  return pessoas
+    .filter((a) => a.mesDia.slice(0, 2) === mes.slice(5))
+    .map((a) => ({
+      nome: a.nome,
+      dia: aniversarioNoAno(a.mesDia, ano),
+      voce: a.colaboradorId === colaboradorId,
+    }))
+    .sort((a, b) => a.dia.localeCompare(b.dia));
 }
 
 /** O próximo dia útil depois de `fim` (sem fim de semana, feriado ou dia fechado). */
@@ -58,6 +79,8 @@ export interface DataProxima {
   readonly nome: string;
   readonly tipo: "feriado" | "aniversario";
   readonly voce: boolean;
+  /** O dia fecha (o ponto facultativo e o aniversário, não). */
+  readonly fecha: boolean;
 }
 
 export interface ProximosDoPortal {
@@ -79,7 +102,7 @@ export interface ProximosDoPortal {
 export function proximosDoCalendario(entrada: {
   readonly hoje: Dia;
   readonly colaboradorId: string;
-  readonly feriados: readonly { dia: Dia; nome: string }[];
+  readonly feriados: readonly { dia: Dia; nome: string; fecha: boolean }[];
   readonly aniversarios: readonly Aniversariante[];
   readonly eventos: readonly EventoDoPortal[];
   readonly ferias: readonly { inicio: Dia; fim: Dia }[];
@@ -114,14 +137,17 @@ export function proximosDoCalendario(entrada: {
       nome: f.nome,
       tipo: "feriado" as const,
       voce: false,
+      fecha: f.fecha,
     })),
     ...entrada.aniversarios.map((a) => {
-      const esteAno = `${ano}-${a.mesDia}`;
+      // 29/02 vira 28/02 em ano não bissexto.
+      const esteAno = aniversarioNoAno(a.mesDia, ano);
       return {
-        dia: esteAno >= hoje ? esteAno : `${ano + 1}-${a.mesDia}`,
+        dia: esteAno >= hoje ? esteAno : aniversarioNoAno(a.mesDia, ano + 1),
         nome: a.nome,
         tipo: "aniversario" as const,
         voce: a.colaboradorId === entrada.colaboradorId,
+        fecha: false,
       };
     }),
   ]

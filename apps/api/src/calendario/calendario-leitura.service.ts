@@ -29,6 +29,7 @@ import {
   SEM_DEPARTAMENTO,
   STATUS_NO_CALENDARIO,
   dia,
+  filtroDaJanela,
   grupoDaAusencia,
   pessoasAtivas,
   prazosDaJanela,
@@ -44,6 +45,7 @@ import {
 } from "./regras-datas";
 import {
   campanhasEntre,
+  contarEmpregados,
   datasComemorativasEntre,
   obrigacoesDoDpEntre,
 } from "./regras-dp";
@@ -227,9 +229,9 @@ export class CalendarioLeituraService {
       prazos,
       aniversarios: this.aniversarios(pessoas, perfis, janela),
       feriados: await this.feriados(empresaId, locais, janela),
-      dp: obrigacoesDoDpEntre(de, ate, { empregados: pessoas.length }).map(
-        (o) => ({ ...o, detalhes: [...o.detalhes] }),
-      ),
+      dp: obrigacoesDoDpEntre(de, ate, {
+        empregados: contarEmpregados(pessoas),
+      }).map((o) => ({ ...o, detalhes: [...o.detalhes] })),
       datas: datasComemorativasEntre(de, ate),
       campanhas: campanhasEntre(de, ate),
       departamentos: this.departamentos(pessoas),
@@ -259,18 +261,7 @@ export class CalendarioLeituraService {
           {
             OR: [{ visibilidade: "equipe" }, { autorId: actor.id }],
           },
-          {
-            OR: [
-              { data: { lte: dia(janela.ate) } },
-              {
-                excecoes: {
-                  some: {
-                    dataNova: { gte: dia(janela.de), lte: dia(janela.ate) },
-                  },
-                },
-              },
-            ],
-          },
+          filtroDaJanela(janela),
           extra,
         ],
       },
@@ -626,23 +617,21 @@ export class CalendarioLeituraService {
     ];
   }
 
-  /** As contas da equipe com acesso à empresa, em ordem de nome. */
+  /**
+   * As contas de RH e DP da empresa (próprias ou autorizadas), em ordem de
+   * nome. O master técnico não entra como participante.
+   */
   async equipe(empresaId: string) {
     const contas = await this.prisma.accessUser.findMany({
       where: {
         status: "active",
+        role: { in: ["rh", "dp"] },
         OR: [
-          { role: "master_tecnico" },
+          { companyId: empresaId },
           {
-            role: { in: ["rh", "dp"] },
-            OR: [
-              { companyId: empresaId },
-              {
-                empresasAutorizadas: {
-                  some: { empresaId, revogadoEm: null },
-                },
-              },
-            ],
+            empresasAutorizadas: {
+              some: { empresaId, revogadoEm: null },
+            },
           },
         ],
       },

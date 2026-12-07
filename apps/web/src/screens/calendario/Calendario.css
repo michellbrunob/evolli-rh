@@ -505,6 +505,21 @@ p.calendario__faixa {
   opacity: 0.55;
 }
 
+/* T234 — a recarga falhou, mas os dados do período continuam na tela. */
+.calendario__aviso-de-recarga {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  color: var(--color-ink-subtle);
+  font-size: var(--text-caption);
+}
+
 .calendario__erro {
   display: grid;
   justify-items: center;

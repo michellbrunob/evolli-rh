@@ -23,6 +23,7 @@ import {
 import { normalizarBusca, somarDias } from "./regrasDoCalendario";
 import {
   errosDaRepeticao,
+  ehUltimaDataDaSerie,
   partesDaSerie,
   predefinicaoDe,
   recorrenciaDaPredefinicao,
@@ -35,6 +36,8 @@ export const LIMITES_DO_EVENTO = {
   local: 300,
   localNoMural: 120,
   anotacao: 2000,
+  /** No Mural, a anotação vira o texto da publicação: o limite é o dele. */
+  textoNoMural: 5000,
   participantes: 50,
   eventosFuturosNoMural: 20,
 } as const;
@@ -51,6 +54,7 @@ export const MENSAGENS_DO_EVENTO = {
   local: "O local pode ter até 300 caracteres.",
   localMural: "No Mural, o local pode ter até 120 caracteres.",
   anotacao: "A anotação pode ter até 2.000 caracteres.",
+  textoMural: "O texto pode ter até 5.000 caracteres.",
   participantesDemais: "Até 50 pessoas por evento.",
   muralSemRepeticao: "No Mural, o evento não se repete.",
   muralSemTarefa: "Tarefas não vão para o Mural.",
@@ -275,7 +279,11 @@ export function validarRascunho(r: RascunhoDoEvento): ErrosDoEvento {
     }
   }
 
-  if (tamanho(r.anotacao.trim()) > LIMITES_DO_EVENTO.anotacao) {
+  if (mural) {
+    if (tamanho(r.anotacao.trim()) > LIMITES_DO_EVENTO.textoNoMural) {
+      erros.anotacao = MENSAGENS_DO_EVENTO.textoMural;
+    }
+  } else if (tamanho(r.anotacao.trim()) > LIMITES_DO_EVENTO.anotacao) {
     erros.anotacao = MENSAGENS_DO_EVENTO.anotacao;
   }
 
@@ -330,7 +338,11 @@ export function corpoDoEvento(r: RascunhoDoEvento): CorpoDoEvento {
 /** R-14 — "Toda a empresa": a publicação do Mural (D6). */
 export function corpoDoMural(
   r: RascunhoDoEvento,
-  arquivarEventoId?: string,
+  arquivar?: {
+    readonly id: string;
+    readonly escopo?: "so_este" | "seguintes" | "todos";
+    readonly data?: string;
+  },
 ): CorpoDoEventoNoMural {
   return {
     titulo: r.titulo.trim(),
@@ -339,7 +351,9 @@ export function corpoDoMural(
     fim: r.fim || null,
     local: ouNulo(r.local),
     texto: ouNulo(r.anotacao),
-    ...(arquivarEventoId ? { arquivarEventoId } : {}),
+    ...(arquivar ? { arquivarEventoId: arquivar.id } : {}),
+    ...(arquivar?.escopo ? { arquivarEscopo: arquivar.escopo } : {}),
+    ...(arquivar?.data ? { arquivarData: arquivar.data } : {}),
   };
 }
 
@@ -412,6 +426,33 @@ export function escolhasDaSerie(
   depois: RascunhoDoEvento | null,
   antes: RascunhoDoEvento | null,
 ): readonly OpcaoDaSerie[] {
+  // T234 — para "Toda a empresa", a data vai ao Mural e sai da série.
+  if (depois?.visibilidade === "empresa" && antes?.visibilidade !== "empresa") {
+    return [
+      {
+        valor: "so_este",
+        rotulo: "Só este",
+        descricao:
+          "Só esta data vai para o Mural; as outras seguem como estão.",
+        disponivel: true,
+        motivo: null,
+      },
+      {
+        valor: "seguintes",
+        rotulo: "Este e os seguintes",
+        descricao: "A série termina na véspera e esta data vai para o Mural.",
+        disponivel: true,
+        motivo: null,
+      },
+      {
+        valor: "todos",
+        rotulo: "Todos",
+        descricao: "A série sai do calendário e esta data vai para o Mural.",
+        disponivel: true,
+        motivo: null,
+      },
+    ];
+  }
   const soEsteOk =
     depois === null || antes === null || mudaSoADaData(antes, depois);
   return [
@@ -495,14 +536,39 @@ export function pedidoDeEdicao(
     };
   }
   if (depois.visibilidade === "empresa") {
-    return { acao: "publicar", corpo: corpoDoMural(depois, e.id) };
+    if (!ehSerie(e) || escolha === null) {
+      return { acao: "publicar", corpo: corpoDoMural(depois, { id: e.id }) };
+    }
+    // T234 — da série: Só este cancela a data; os seguintes encurtam a
+    // série (na primeira data são todos; na última, só ela); Todos arquiva.
+    const data = dataDaOcorrencia(e);
+    const escopo =
+      escolha === "seguintes"
+        ? data === e.dataSerie
+          ? "todos"
+          : ehUltimaDataDaSerie(e.dataSerie, e.recorrencia, data)
+            ? "so_este"
+            : "seguintes"
+        : escolha;
+    return {
+      acao: "publicar",
+      corpo: corpoDoMural(depois, {
+        id: e.id,
+        escopo,
+        ...(escopo === "todos" ? {} : { data }),
+      }),
+    };
   }
   const corpo = corpoDoEvento(depois);
   if (!ehSerie(e) || escolha === null) {
     return { acao: "editar-serie", id: e.id, corpo };
   }
   const desde = dataDaOcorrencia(e);
-  if (escolha === "so_este") {
+  if (
+    escolha === "so_este" ||
+    (escolha === "seguintes" &&
+      ehUltimaDataDaSerie(e.dataSerie, e.recorrencia, desde))
+  ) {
     return {
       acao: "ocorrencia",
       id: e.id,
@@ -552,7 +618,11 @@ export function pedidoDeExclusao(
     return { acao: "excluir", id: e.id };
   }
   const desde = dataDaOcorrencia(e);
-  if (escolha === "so_este") {
+  // Na última data de uma série que termina, "os seguintes" é só ela.
+  if (
+    escolha === "so_este" ||
+    ehUltimaDataDaSerie(e.dataSerie, e.recorrencia, desde)
+  ) {
     return {
       acao: "ocorrencia",
       id: e.id,

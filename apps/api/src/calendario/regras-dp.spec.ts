@@ -1,5 +1,6 @@
 import {
   campanhasEntre,
+  contarEmpregados,
   datasComemorativasEntre,
   obrigacoesDoDpEntre,
 } from "./regras-dp";
@@ -41,6 +42,21 @@ describe("T234 — obrigações do DP, datas e campanhas (D10)", () => {
     expect(
       o.filter((x) => x.id.startsWith("fgts_digital:")).map((x) => x.data),
     ).toEqual(["2027-01-20"]);
+  });
+
+  it("T234 — o limiar de 100 conta só empregados (sem PJ, freelancer, estágio, temporário)", () => {
+    const tipos = [
+      "clt",
+      "aprendiz",
+      "part_time",
+      "trainee",
+      "pj",
+      "freelancer",
+      "estagio",
+      "temporario",
+      "outro_controlado",
+    ] as const;
+    expect(contarEmpregados(tipos.map((tipo) => ({ tipo })))).toBe(4);
   });
 
   it("transparência salarial só para 100 ou mais empregados (março e setembro)", () => {

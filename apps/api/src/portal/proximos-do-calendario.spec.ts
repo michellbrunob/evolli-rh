@@ -1,5 +1,6 @@
 import {
   JANELA_DOS_PROXIMOS_DIAS,
+  aniversariosDoMes,
   feriadosDaUnidade,
   proximosDoCalendario,
   voltaAoTrabalho,
@@ -59,7 +60,7 @@ describe("T234 (R-20) — o bloco Próximos (90 dias)", () => {
   const base = {
     hoje: HOJE,
     colaboradorId: "eu",
-    feriados: [] as { dia: string; nome: string }[],
+    feriados: [] as { dia: string; nome: string; fecha: boolean }[],
     aniversarios: [] as {
       colaboradorId: string;
       nome: string;
@@ -87,9 +88,14 @@ describe("T234 (R-20) — o bloco Próximos (90 dias)", () => {
     const r = proximosDoCalendario({
       ...base,
       feriados: [
-        { dia: "2026-12-25", nome: "Natal" },
-        { dia: "2027-01-01", nome: "Confraternização Universal" },
-        { dia: "2027-03-10", nome: "Depois da janela" },
+        { dia: "2026-12-25", nome: "Natal", fecha: true },
+        { dia: "2027-01-01", nome: "Confraternização Universal", fecha: true },
+        { dia: "2027-03-10", nome: "Depois da janela", fecha: true },
+        {
+          dia: "2026-12-24",
+          nome: "Véspera (ponto facultativo)",
+          fecha: false,
+        },
       ],
       aniversarios: [
         { colaboradorId: "c1", nome: "Bia Teste", mesDia: "12-25" },
@@ -99,19 +105,33 @@ describe("T234 (R-20) — o bloco Próximos (90 dias)", () => {
       ],
     });
     expect(r.datas).toEqual([
-      { dia: "2026-12-10", nome: "Eu Teste", tipo: "aniversario", voce: true },
-      { dia: "2026-12-25", nome: "Natal", tipo: "feriado", voce: false },
+      {
+        dia: "2026-12-10",
+        nome: "Eu Teste",
+        tipo: "aniversario",
+        voce: true,
+        fecha: false,
+      },
+      {
+        dia: "2026-12-24",
+        nome: "Véspera (ponto facultativo)",
+        tipo: "feriado",
+        voce: false,
+        fecha: false,
+      },
+      {
+        dia: "2026-12-25",
+        nome: "Natal",
+        tipo: "feriado",
+        voce: false,
+        fecha: true,
+      },
       {
         dia: "2026-12-25",
         nome: "Bia Teste",
         tipo: "aniversario",
         voce: false,
-      },
-      {
-        dia: "2026-12-30",
-        nome: "Duda Teste",
-        tipo: "aniversario",
-        voce: false,
+        fecha: false,
       },
     ]);
   });
@@ -182,5 +202,32 @@ describe("T234 (R-20) — o bloco Próximos (90 dias)", () => {
         eventos: [evento("e1", "2026-12-06"), evento("e9", "2027-03-30")],
       }).evento,
     ).toBeNull();
+  });
+});
+
+describe("T234 (R-20) — aniversário em 29/02", () => {
+  const pessoa = { colaboradorId: "c1", nome: "Lia Teste", mesDia: "02-29" };
+
+  it("no mês: 28/02 em ano não bissexto; 29/02 no bissexto", () => {
+    expect(aniversariosDoMes([pessoa], "2027-02", "eu")).toEqual([
+      { nome: "Lia Teste", dia: "2027-02-28", voce: false },
+    ]);
+    expect(aniversariosDoMes([pessoa], "2028-02", "c1")).toEqual([
+      { nome: "Lia Teste", dia: "2028-02-29", voce: true },
+    ]);
+    expect(aniversariosDoMes([pessoa], "2027-03", "eu")).toEqual([]);
+  });
+
+  it("nos Próximos, também cai em 28/02 no ano não bissexto", () => {
+    const r = proximosDoCalendario({
+      hoje: "2027-02-01",
+      colaboradorId: "eu",
+      feriados: [],
+      aniversarios: [pessoa],
+      eventos: [],
+      ferias: [],
+      fechados: new Set(),
+    });
+    expect(r.datas.map((d) => d.dia)).toEqual(["2027-02-28"]);
   });
 });

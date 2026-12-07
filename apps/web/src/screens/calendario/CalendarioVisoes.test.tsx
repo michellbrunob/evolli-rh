@@ -491,6 +491,41 @@ describe("T234 — Ausências (R-08)", () => {
     await waitFor(() => expect(cliente.periodo).toHaveBeenCalledTimes(2));
   });
 
+  it("recarga que falha mantém os dados, com aviso discreto e Tentar de novo", async () => {
+    const { cliente } = montar();
+    await irPara("Ausências");
+    const limite = await screen.findByRole("combobox", {
+      name: "Limite de fora por departamento",
+    });
+    cliente.periodo.mockRejectedValueOnce(new Error("x"));
+    fireEvent.click(limite);
+    fireEvent.click(screen.getByRole("option", { name: "20%" }));
+    const aviso = await screen.findByText(
+      "Não foi possível atualizar o calendário.",
+    );
+    // Os dados ficam; a visão não vira a tela de erro.
+    expect(
+      screen.getByRole("button", {
+        name: "Férias · Ana Teste · De 14/12/2026 a 24/12/2026",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText(
+        "Não foi possível carregar o calendário deste período.",
+      ),
+    ).toBeNull();
+    fireEvent.click(
+      within(aviso.parentElement!).getByRole("button", {
+        name: /Tentar de novo/,
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByText("Não foi possível atualizar o calendário."),
+      ).toBeNull(),
+    );
+  });
+
   it("só leitura: o limite aparece em texto e não há Registrar ausência", async () => {
     montar(periodo({ ...DADOS, podeEditar: false }));
     await irPara("Ausências");

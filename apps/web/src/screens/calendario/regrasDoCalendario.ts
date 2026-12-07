@@ -696,12 +696,16 @@ export function blocosDaLista(
   dados: DadosVisiveis,
   de: string,
   hoje: string,
+  /** T234 — no celular, o bloco de hoje fica mesmo vazio (se estiver na janela). */
+  opcoes: { readonly sempreHoje?: boolean } = {},
 ): BlocoDaLista[] {
   const blocos: BlocoDaLista[] = [];
   for (let i = 0; i < DIAS_DA_LISTA; i += 1) {
     const dia = somarDias(de, i);
     const doDia = dadosDoDia(dados, dia);
-    if (diaVazio(doDia)) continue;
+    if (diaVazio(doDia) && !(opcoes.sempreHoje === true && dia === hoje)) {
+      continue;
+    }
     blocos.push({
       dados: doDia,
       resumo: resumoDoDia(doDia),

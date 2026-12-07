@@ -290,6 +290,50 @@ describe("T224 — Calendário do Portal", () => {
     ]);
   });
 
+  it("T234 — ponto facultativo: rotulado como tal no dia, na lista e nos Próximos", async () => {
+    const seguinte = somarMes(MES, 1);
+    vi.mocked(obterCalendario).mockImplementation(async (m) => ({
+      ...calendario(m),
+      feriados: [
+        { dia: `${m}-28`, nome: "Feriado sintético", fecha: true },
+        { dia: `${m}-26`, nome: "Ponto sintético", fecha: false },
+      ],
+      proximos: {
+        ...calendario(m).proximos,
+        datas: [
+          {
+            dia: `${seguinte}-02`,
+            nome: "Ponto do mês seguinte",
+            tipo: "feriado",
+            voce: false,
+            fecha: false,
+          },
+        ],
+      },
+    }));
+    const mapa = eventosDoMes({
+      ...calendario(MES),
+      feriados: [{ dia: `${MES}-26`, nome: "Ponto sintético", fecha: false }],
+    });
+    expect(mapa.get(`${MES}-26`)![0]!.detalhe).toBe("Ponto facultativo");
+    montar();
+    const proximos = await screen.findByRole("region", { name: "Próximos" });
+    expect(
+      await within(proximos).findByText(
+        `Ponto facultativo · ${diaCurtoComSemana(`${seguinte}-02`)}`,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Lista" }));
+    const lista = await screen.findByText("Ponto sintético", {
+      selector: ".portal-calendario__lista .portal-lista__titulo",
+    });
+    expect(
+      lista
+        .closest(".portal-lista__texto")!
+        .querySelector(".portal-lista__sub"),
+    ).toHaveTextContent("Ponto facultativo");
+  });
+
   it("R-20 — legenda com as quatro cores", async () => {
     montar();
     await screen.findAllByText("Feriado sintético");

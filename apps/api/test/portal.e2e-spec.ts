@@ -981,18 +981,24 @@ describe("T224 — Portal do colaborador (e2e)", () => {
         where: { role: "rh", companyId: empresaA },
         select: { id: true },
       });
-      const feriado = (dia: string, nome: string, unidadeIds: string[]) =>
+      const feriado = (
+        dia: string,
+        nome: string,
+        unidadeIds: string[],
+        tipo = "municipal",
+      ) =>
         prisma.escalaFeriadoLocal.create({
           data: {
             empresaId: empresaA,
             data: new Date(`${MES}-${dia}T00:00:00Z`),
             nome,
-            tipo: "municipal",
+            tipo,
             unidadeIds,
             criadoPorUserId: autor.id,
           },
         });
       await feriado("20", "Local de todos", []);
+      await feriado("23", "Ponto de todos", [], "ponto_facultativo");
       await feriado("21", "Local da unidade da pessoa", [unidadeDaPessoa]);
       await feriado("22", "Local da outra unidade", [outra.id]);
       const ausencia = async (colaboradorId: string, dia: string) =>
@@ -1023,8 +1029,13 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       );
       expect(nomes).not.toContain("Local da outra unidade");
       for (const f of r.body.feriados) {
-        expect(Object.keys(f).sort()).toEqual(["dia", "nome"]);
+        expect(Object.keys(f).sort()).toEqual(["dia", "fecha", "nome"]);
       }
+      // O ponto facultativo não fecha (a tela diz "Ponto facultativo").
+      const fecha = (nome: string) =>
+        r.body.feriados.find((f: { nome: string }) => f.nome === nome)?.fecha;
+      expect(fecha("Ponto de todos")).toBe(false);
+      expect(fecha("Local de todos")).toBe(true);
       // Aniversário: nome e dia, sem idade nem data de nascimento.
       expect(r.body.aniversarios.length).toBeGreaterThan(0);
       for (const a of r.body.aniversarios) {
@@ -1062,7 +1073,13 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       expect(r.body.proximos.datas.length).toBeLessThanOrEqual(4);
       for (const d of r.body.proximos.datas) {
         expect(d.dia >= HOJE).toBe(true);
-        expect(Object.keys(d).sort()).toEqual(["dia", "nome", "tipo", "voce"]);
+        expect(Object.keys(d).sort()).toEqual([
+          "dia",
+          "fecha",
+          "nome",
+          "tipo",
+          "voce",
+        ]);
       }
     });
   });

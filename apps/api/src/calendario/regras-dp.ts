@@ -151,6 +151,24 @@ const ordenar = <T extends { data: Dia; id: string }>(lista: T[]): T[] =>
     a.data !== b.data ? (a.data < b.data ? -1 : 1) : a.id < b.id ? -1 : 1,
   );
 
+/**
+ * T234 — quem conta como empregado no limiar da transparência salarial:
+ * os vínculos de emprego (CLT, aprendiz, tempo parcial e trainee). PJ,
+ * freelancer, estágio, temporário (empregado da agência) e outros, não.
+ */
+const TIPOS_DE_EMPREGADO: ReadonlySet<string> = new Set([
+  "clt",
+  "aprendiz",
+  "part_time",
+  "trainee",
+]);
+
+export function contarEmpregados(
+  pessoas: readonly { readonly tipo: string }[],
+): number {
+  return pessoas.filter((p) => TIPOS_DE_EMPREGADO.has(p.tipo)).length;
+}
+
 /** As obrigações do DP que vencem em `[de, ate]`. */
 export function obrigacoesDoDpEntre(
   de: Dia,

@@ -5,7 +5,8 @@
  * grupos que abrem e fecham; DP, datas e feriados abrem o dia; a linha
  * "Agora" marca o momento no dia de hoje e o que já passou fica esmaecido.
  *
- * No celular (até 767 px) é a única visão, compacta: Horário e Item.
+ * No celular (até 767 px) é a única visão, compacta: horário e item, sem
+ * cabeçalho de colunas, e o bloco de hoje sempre aparece (mesmo vazio).
  */
 import { Fragment, useState } from "react";
 import type {
@@ -71,7 +72,7 @@ export function VisaoLista({
   onNovoEvento,
   onLigarTodasAsCamadas,
 }: VisaoListaProps) {
-  const blocos = blocosDaLista(dados, de, hoje);
+  const blocos = blocosDaLista(dados, de, hoje, { sempreHoje: compacta });
   const [abertos, setAbertos] = useState<ReadonlySet<string>>(new Set());
   const colunas = compacta ? 2 : 5;
 
@@ -120,19 +121,17 @@ export function VisaoLista({
       <caption className="calendario-oculto">
         Próximos 30 dias, um bloco por dia
       </caption>
-      <thead>
-        <tr>
-          <th scope="col">Horário</th>
-          <th scope="col">Item</th>
-          {compacta ? null : (
-            <>
-              <th scope="col">Quem vê</th>
-              <th scope="col">Onde</th>
-              <th scope="col">Pessoas</th>
-            </>
-          )}
-        </tr>
-      </thead>
+      {compacta ? null : (
+        <thead>
+          <tr>
+            <th scope="col">Horário</th>
+            <th scope="col">Item</th>
+            <th scope="col">Quem vê</th>
+            <th scope="col">Onde</th>
+            <th scope="col">Pessoas</th>
+          </tr>
+        </thead>
+      )}
       {blocos.map((bloco) => (
         <BlocoDoDia
           key={bloco.dados.dia}
@@ -303,6 +302,13 @@ function BlocoDoDia({
         </Fragment>
       ))}
       {agoraEm !== -1 && agoraEm === dados.eventos.length ? linhaDoAgora : null}
+      {ehHoje && bloco.resumo === "" ? (
+        <tr className="calendario-lista__vazio">
+          <td colSpan={colunas} className="calendario__suave">
+            Nada marcado para hoje.
+          </td>
+        </tr>
+      ) : null}
 
       {grupo(
         "fora",

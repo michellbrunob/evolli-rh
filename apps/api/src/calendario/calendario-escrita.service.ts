@@ -477,8 +477,9 @@ export class CalendarioEscritaService {
   /**
    * R-14/D6 — "Toda a empresa": publica o evento no Mural (até 20 futuros
    * por empresa, contados sob a trava do Mural). Com `arquivarEventoId`, o
-   * evento da equipe que virou "Toda a empresa" é arquivado DEPOIS de
-   * publicar.
+   * evento da equipe que virou "Toda a empresa" sai do calendário NA MESMA
+   * transação da publicação: da série, só a data (`so_este`), a data em
+   * diante (`seguintes`: a série termina na véspera) ou tudo (`todos`).
    */
   async publicarNoMural(
     corpo: Record<string, unknown>,
@@ -489,7 +490,7 @@ export class CalendarioEscritaService {
     const r = conferirEventoDoMural(corpo);
     if (!r.ok) recusarCampos(r.erros);
     await this.exigirMuralLigado(empresaId);
-    let arquivar: string | null = null;
+    let saida: ((tx: Prisma.TransactionClient) => Promise<void>) | undefined;
     if (
       corpo.arquivarEventoId !== undefined &&
       corpo.arquivarEventoId !== null
@@ -499,21 +500,87 @@ export class CalendarioEscritaService {
           { campo: "arquivarEventoId", mensagem: "Evento inválido." },
         ]);
       }
-      arquivar = (await this.doAutor(corpo.arquivarEventoId, empresaId, ctx))
-        .id;
+      const atual = await this.doAutor(corpo.arquivarEventoId, empresaId, ctx);
+      saida = this.saidaDaSerie(atual, corpo, empresaId, ctx);
     }
     const publicado = await this.comTetoDoMural(() =>
       this.mural.publicar(pedidoDoMural(r.valor), ctx, {
         limiteDeEventosFuturos: LIMITES_DO_CALENDARIO.eventosFuturosNoMural,
+        ...(saida ? { naMesmaTransacao: saida } : {}),
       }),
     );
-    if (arquivar !== null) {
-      const id = arquivar;
-      await this.prisma.$transaction(async (tx) => {
-        await this.arquivarNaTransacao(tx, id, empresaId, ctx);
-      });
-    }
     return { publicacaoId: publicado.publicacao.id };
+  }
+
+  /**
+   * T234 — o que sai do calendário quando o evento vai ao Mural, conferido
+   * ANTES de publicar e gravado dentro da transação da publicação.
+   */
+  private saidaDaSerie(
+    atual: Parameters<typeof recorrenciaDoEvento>[0] & {
+      id: string;
+      data: Date;
+    },
+    corpo: Record<string, unknown>,
+    empresaId: string,
+    ctx: ContextoDoCalendario,
+  ): (tx: Prisma.TransactionClient) => Promise<void> {
+    const escopo = corpo.arquivarEscopo ?? "todos";
+    if (escopo !== "todos" && escopo !== "so_este" && escopo !== "seguintes") {
+      recusarCampos([
+        {
+          campo: "arquivarEscopo",
+          mensagem: "Escolha Só este, Este e os seguintes ou Todos.",
+        },
+      ]);
+    }
+    const recorrencia = recorrenciaDoEvento(atual);
+    const inicio = diaDe(atual.data);
+    const tudo = async (tx: Prisma.TransactionClient) =>
+      this.arquivarNaTransacao(tx, atual.id, empresaId, ctx);
+    if (escopo === "todos" || recorrencia.tipo === "nenhuma") return tudo;
+    const data = corpo.arquivarData;
+    if (!ehDiaValido(data) || !ehDataDaSerie(inicio, recorrencia, data)) {
+      throw new RecusaDoCalendarioException("data_fora_da_serie");
+    }
+    if (escopo === "seguintes" && data !== inicio) {
+      const partes = dividirSerie(inicio, recorrencia, data);
+      return async (tx) => {
+        await tx.calendarioEvento.update({
+          where: { id: atual.id },
+          data: colunasDaRecorrencia(partes.anterior),
+        });
+        await this.registrar(
+          tx,
+          ctx,
+          "calendario_serie_dividida",
+          atual.id,
+          empresaId,
+        );
+      };
+    }
+    if (escopo === "seguintes") return tudo;
+    // Só este: a data sai da série (cancelada); o resto fica.
+    return async (tx) => {
+      const quando = new Date(`${data}T00:00:00.000Z`);
+      await tx.calendarioExcecao.upsert({
+        where: {
+          eventoId_dataOcorrencia: {
+            eventoId: atual.id,
+            dataOcorrencia: quando,
+          },
+        },
+        create: { eventoId: atual.id, dataOcorrencia: quando, cancelada: true },
+        update: { cancelada: true },
+      });
+      await this.registrar(
+        tx,
+        ctx,
+        "calendario_ocorrencia_alterada",
+        atual.id,
+        empresaId,
+      );
+    };
   }
 
   /** Editar pelo calendário muda a publicação (R-14), com as mesmas travas. */
