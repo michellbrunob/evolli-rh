@@ -64,6 +64,8 @@ describe("estrutura dos grupos", () => {
       "Recrutamento",
       // T216 — Pesquisas (Pessoas › Pesquisas).
       "Pesquisas",
+      // T234 — Calendário (Pessoas › Calendário).
+      "Calendário",
       "Liderança",
       // T224 — Portal do colaborador (lado do RH).
       "Portal do colaborador",
@@ -192,6 +194,8 @@ describe("o estado declarado bate com o código", () => {
     beneficios: "src/screens/beneficios/BeneficiosModulo.tsx",
     // T216 — Pesquisas (lista, galeria, assistente e resultados).
     pesquisas: "src/screens/pesquisas/PesquisasModulo.tsx",
+    // T234 — Calendário do RH (`/v1/calendario/*`).
+    calendario: "src/screens/calendario/CalendarioModulo.tsx",
     // T218 — Desenvolvimento abre na lista de PDIs.
     desenvolvimento: "src/screens/desenvolvimento/ListaDePdis.tsx",
     // T229 — Recrutamento: a lista de vagas e o banco de talentos.
@@ -772,12 +776,12 @@ describe("módulo, submenu e destino ativo (T159 — evolução visual)", () => 
     // desenvolvimento). T216 — Pesquisas também virou módulo. T221 —
     // Administração do Sistema é módulo, mas só do master_tecnico: o rh
     // não o vê. T224 — o Portal virou módulo (sai dos em desenvolvimento).
-    // T229 — Recrutamento também virou módulo.
+    // T229 — Recrutamento também virou módulo. T234 — e o Calendário.
     const modulosNoMenu = MENU_LATERAL.flatMap((secao) =>
       secao.entradas.filter((e) => e.tipo === "modulo"),
     ).length;
-    expect(modulosNoMenu).toBe(10);
-    expect(icones.length).toBe(modulosNoMenu - 1 + 5);
+    expect(modulosNoMenu).toBe(11);
+    expect(icones.length).toBe(modulosNoMenu - 1 + 4);
     for (const icone of icones) {
       expect(icone).toHaveAttribute("aria-hidden", "true");
       expect(icone).toHaveAttribute("focusable", "false");

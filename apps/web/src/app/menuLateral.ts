@@ -38,7 +38,6 @@
  * não abrem nada.
  */
 import {
-  IconeCalendario,
   IconeFolha,
   IconeHubBeneficios,
   IconeRoadmap,
@@ -183,10 +182,10 @@ export const MENU_LATERAL: readonly SecaoDoMenu[] = [
         rotulo: "Pesquisas",
       },
       {
-        tipo: "em-desenvolvimento",
-        id: "calendario",
+        // T234 — Calendário: módulo real (RH e DP editam; master técnico lê).
+        tipo: "modulo",
+        grupo: "Calendário",
         rotulo: "Calendário",
-        icone: IconeCalendario,
         papeis: PAPEIS_OPERACAO_DE_PESSOAS,
       },
       {

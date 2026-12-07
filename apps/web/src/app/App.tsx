@@ -173,6 +173,10 @@ import {
 } from "../screens/pesquisas/rotasDePesquisas";
 import { servicoDePesquisasDoServidor } from "../screens/pesquisas/servicoDePesquisas";
 import {
+  CALENDARIO_TITULO_ID,
+  CalendarioModulo,
+} from "../screens/calendario/CalendarioModulo";
+import {
   DESENVOLVIMENTO_TITULO_ID,
   DesenvolvimentoModulo,
 } from "../screens/desenvolvimento/DesenvolvimentoModulo";
@@ -418,6 +422,7 @@ const TITULO_ID_POR_DESTINO: Record<string, string> = {
   "politicas-ferias": POLITICAS_FERIAS_TITULO_ID,
   beneficios: BENEFICIOS_TITULO_ID,
   pesquisas: PESQUISAS_TITULO_ID,
+  calendario: CALENDARIO_TITULO_ID,
   desenvolvimento: DESENVOLVIMENTO_TITULO_ID,
   recrutamento: RECRUTAMENTO_TITULO_ID,
   "pagina-de-carreiras": RECRUTAMENTO_TITULO_ID,
@@ -885,6 +890,16 @@ function conteudoDoDestino(
         semEmpresa={empresaAtiva === null}
         // T216 — o nome no lugar de `{empresa}` nas perguntas do painel.
         nomeDaEmpresa={empresaAtiva?.nome ?? null}
+      />
+    );
+  }
+  if (destinoId === "calendario") {
+    // T234 — Calendário do RH: quem edita vem do servidor (`podeEditar`).
+    return (
+      <CalendarioModulo
+        semEmpresa={empresaAtiva === null}
+        empresaId={empresaAtiva?.codigo ?? null}
+        onCadastrarColaboradores={() => onNavegar("pessoas")}
       />
     );
   }

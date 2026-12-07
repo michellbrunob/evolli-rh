@@ -64,6 +64,8 @@ const ROTA_POR_DESTINO: Readonly<Record<string, string>> = {
   "portal-colaborador": "#/portal-do-colaborador",
   // T216 — o módulo Pesquisas (as subtelas vivem dentro dele).
   pesquisas: "#/pesquisas",
+  // T234 — o Calendário do RH.
+  calendario: "#/calendario",
   // T218 — o módulo Desenvolvimento (as subtelas vivem dentro dele).
   desenvolvimento: "#/desenvolvimento",
   // T229 — o módulo Recrutamento: Vagas e o Banco de talentos (as subtelas
