@@ -956,7 +956,11 @@ export function RegrasDaEscalaScreen({
   );
 }
 
-function DialogoFeriado({
+/**
+ * O cadastro de feriado local (novo ou editar). T234 (R-18): o Calendário do
+ * RH reaproveita esta mesma janela na opção "Feriado".
+ */
+export function DialogoFeriado({
   unidades,
   feriado,
   onSalvar,

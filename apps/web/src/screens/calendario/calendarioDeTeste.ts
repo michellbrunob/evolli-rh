@@ -2,11 +2,14 @@
  * T234 — dados sintéticos do Calendário, só para os testes (nomes e
  * departamentos inventados; nenhuma pessoa real).
  */
+import { vi } from "vitest";
 import type {
   AniversarioApi,
+  ClienteDoCalendario,
   EventoDoCalendarioApi,
   ForaApi,
   PeriodoDoCalendarioApi,
+  PessoaDoSeletorApi,
   PrazoApi,
 } from "../../api/calendarioClient";
 
@@ -118,4 +121,74 @@ export function periodo(
     mural: { ligado: true, eventosFuturos: 0, proximos: [] },
     ...p,
   };
+}
+
+/** Pessoas do seletor (equipe e colaboradores), inventadas. */
+export const PESSOAS: readonly PessoaDoSeletorApi[] = [
+  { tipo: "usuario", id: "u2", nome: "Conta Ágata", detalhe: "RH" },
+  { tipo: "colaborador", id: "c1", nome: "Ana Teste", detalhe: "Analista" },
+  { tipo: "colaborador", id: "c9", nome: "Júlio Modelo", detalhe: "Operações" },
+];
+
+type C = ClienteDoCalendario;
+
+/** O cliente do calendário com respostas sintéticas (todas espionadas). */
+export function clienteFalso(
+  dados: PeriodoDoCalendarioApi | (() => Promise<PeriodoDoCalendarioApi>),
+) {
+  return {
+    periodo: vi.fn(
+      typeof dados === "function" ? dados : () => Promise.resolve(dados),
+    ),
+    pessoas: vi.fn(() => Promise.resolve(PESSOAS)),
+    criarEvento: vi.fn<C["criarEvento"]>(() => Promise.resolve({ id: "novo" })),
+    editarEvento: vi.fn<C["editarEvento"]>((id) => Promise.resolve({ id })),
+    excluirEvento: vi.fn<C["excluirEvento"]>((id) => Promise.resolve({ id })),
+    salvarOcorrencia: vi.fn<C["salvarOcorrencia"]>((id, dataOcorrencia) =>
+      Promise.resolve({ id, dataOcorrencia }),
+    ),
+    dividirSerie: vi.fn<C["dividirSerie"]>(() =>
+      Promise.resolve({ id: "nova-serie" }),
+    ),
+    publicarNoMural: vi.fn<C["publicarNoMural"]>(() =>
+      Promise.resolve({ publicacaoId: "p-novo" }),
+    ),
+    editarNoMural: vi.fn<C["editarNoMural"]>((publicacaoId) =>
+      Promise.resolve({ publicacaoId }),
+    ),
+    excluirDoMural: vi.fn<C["excluirDoMural"]>((publicacaoId) =>
+      Promise.resolve({ publicacaoId }),
+    ),
+    pendencias: vi.fn(() =>
+      Promise.resolve({
+        itens: [
+          {
+            ...prazo(),
+            vencida: true,
+            situacao: "vencida" as const,
+            tarefa: null,
+          },
+          {
+            ...prazo(),
+            vencida: true,
+            situacao: "adiada" as const,
+            tarefa: null,
+          },
+          {
+            ...prazo(),
+            vencida: true,
+            situacao: "resolvida" as const,
+            tarefa: null,
+          },
+        ],
+      }),
+    ),
+    marcarPendencias: vi.fn(() => Promise.resolve({ atualizados: 0 })),
+    definirLimite: vi.fn((pct: number) => Promise.resolve({ pct })),
+    preferencias: vi.fn(() => Promise.resolve(null)),
+    salvarPreferencias: vi.fn(
+      (p: Parameters<ClienteDoCalendario["salvarPreferencias"]>[0]) =>
+        Promise.resolve(p),
+    ),
+  } satisfies Record<keyof ClienteDoCalendario, unknown>;
 }

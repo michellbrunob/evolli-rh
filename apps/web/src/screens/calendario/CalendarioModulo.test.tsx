@@ -15,16 +15,20 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-  ClienteDoCalendario,
-  PeriodoDoCalendarioApi,
-} from "../../api/calendarioClient";
+import type { PeriodoDoCalendarioApi } from "../../api/calendarioClient";
 import {
   definirLarguraDaJanela,
   redefinirLarguraDaJanela,
 } from "../../test/viewport";
 import { baixarArquivo } from "../dashboard/exportacao";
-import { aniversario, evento, fora, periodo, prazo } from "./calendarioDeTeste";
+import {
+  aniversario,
+  clienteFalso,
+  evento,
+  fora,
+  periodo,
+  prazo,
+} from "./calendarioDeTeste";
 import { CalendarioModulo, type AcoesDoCalendario } from "./CalendarioModulo";
 import { ESPERA_PARA_SALVAR_MS } from "./usePreferenciasDoCalendario";
 
@@ -37,53 +41,6 @@ vi.mock("../dashboard/exportacao", async () => {
 
 /** 07/12/2026, 10:00 em São Paulo. */
 const agora = () => new Date("2026-12-07T13:00:00Z");
-
-function clienteFalso(
-  dados: PeriodoDoCalendarioApi | (() => Promise<PeriodoDoCalendarioApi>),
-) {
-  return {
-    periodo: vi.fn(
-      typeof dados === "function" ? dados : () => Promise.resolve(dados),
-    ),
-    pessoas: vi.fn(),
-    criarEvento: vi.fn(),
-    editarEvento: vi.fn(),
-    excluirEvento: vi.fn(),
-    salvarOcorrencia: vi.fn(),
-    dividirSerie: vi.fn(),
-    publicarNoMural: vi.fn(),
-    editarNoMural: vi.fn(),
-    excluirDoMural: vi.fn(),
-    pendencias: vi.fn(() =>
-      Promise.resolve({
-        itens: [
-          {
-            ...prazo(),
-            vencida: true,
-            situacao: "vencida" as const,
-            tarefa: null,
-          },
-          {
-            ...prazo(),
-            vencida: true,
-            situacao: "adiada" as const,
-            tarefa: null,
-          },
-          {
-            ...prazo(),
-            vencida: true,
-            situacao: "resolvida" as const,
-            tarefa: null,
-          },
-        ],
-      }),
-    ),
-    marcarPendencias: vi.fn(),
-    definirLimite: vi.fn(),
-    preferencias: vi.fn(() => Promise.resolve(null)),
-    salvarPreferencias: vi.fn((p) => Promise.resolve(p)),
-  } satisfies Record<keyof ClienteDoCalendario, unknown>;
-}
 
 const DEZEMBRO = periodo({
   campanhas: [{ mes: "2026-12", titulo: "Campanha do mês" }],
@@ -228,13 +185,12 @@ describe("T234 — Mês, cabeçalho e barra do período", () => {
     ).toBeInTheDocument();
   });
 
-  it("quem edita: clicar na célula pede a criação no dia; o número abre o dia", async () => {
-    const criarEvento = vi.fn();
-    montar(DEZEMBRO, { criarEvento });
+  it("quem edita: clicar na célula abre a criação rápida no dia; o número abre o dia", async () => {
+    montar();
     await screen.findByRole("table");
     fireEvent.click(celula("2026-12-15"));
-    expect(criarEvento).toHaveBeenCalledWith("reuniao", "2026-12-15");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    const rapida = screen.getByRole("dialog", { name: "Novo evento" });
+    expect(within(rapida).getByLabelText(/^Data/)).toHaveValue("2026-12-15");
     fireEvent.click(
       within(celula("2026-12-15")).getByRole("button", {
         name: /^Abrir o dia/,
@@ -243,26 +199,23 @@ describe("T234 — Mês, cabeçalho e barra do período", () => {
     expect(
       await screen.findByRole("dialog", { name: "Terça, 15 de dezembro" }),
     ).toBeInTheDocument();
-    expect(criarEvento).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog", { name: "Novo evento" })).toBeNull();
   });
 
   it("só leitura: aviso, sem Novo evento, e a célula abre o dia", async () => {
-    const criarEvento = vi.fn();
-    montar(periodo({ ...DEZEMBRO, podeEditar: false }), { criarEvento });
+    montar(periodo({ ...DEZEMBRO, podeEditar: false }));
     await screen.findByRole("table");
     expect(screen.getByRole("note")).toHaveTextContent("Só leitura");
     expect(screen.queryByRole("button", { name: /Novo evento/ })).toBeNull();
     fireEvent.click(celula("2026-12-15"));
-    expect(criarEvento).not.toHaveBeenCalled();
     expect(
       await screen.findByRole("dialog", { name: "Terça, 15 de dezembro" }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Novo evento" })).toBeNull();
   });
 
   it("Pendências mostra as vencidas não resolvidas; o botão dividido oferece os cinco itens", async () => {
-    const criarEvento = vi.fn();
-    const registrarAusencia = vi.fn();
-    montar(DEZEMBRO, { criarEvento, registrarAusencia });
+    montar();
     await screen.findByRole("table");
     await waitFor(() =>
       expect(
@@ -270,7 +223,15 @@ describe("T234 — Mês, cabeçalho e barra do período", () => {
       ).toHaveAccessibleName("Pendências (2 vencidas)"),
     );
     fireEvent.click(screen.getByRole("button", { name: /^Novo evento/ }));
-    expect(criarEvento).toHaveBeenLastCalledWith("reuniao", null);
+    const janela = await screen.findByRole("dialog", { name: "Novo evento" });
+    expect(
+      within(janela).getByRole("radio", { name: "Reunião" }),
+    ).toBeChecked();
+    expect(within(janela).getByLabelText(/^Data/)).toHaveValue("2026-12-07");
+    fireEvent.click(within(janela).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Novo evento" })).toBeNull(),
+    );
     fireEvent.pointerDown(
       screen.getByRole("button", { name: "Mais opções de criação" }),
       { button: 0, ctrlKey: false, pointerType: "mouse" },
@@ -282,7 +243,9 @@ describe("T234 — Mês, cabeçalho e barra do período", () => {
         .map((i) => i.textContent),
     ).toEqual(["Reunião", "Evento", "Tarefa", "Registrar ausência", "Feriado"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Tarefa" }));
-    expect(criarEvento).toHaveBeenLastCalledWith("tarefa", null);
+    const tarefa = await screen.findByRole("dialog", { name: "Novo evento" });
+    expect(within(tarefa).getByRole("radio", { name: "Tarefa" })).toBeChecked();
+    expect(within(tarefa).getByLabelText(/^Prazo/)).toHaveValue("2026-12-07");
   });
 
   it("anterior, próximo e Hoje trocam o mês pedido ao servidor", async () => {
@@ -474,8 +437,7 @@ describe("T234 — Lista (R-07)", () => {
   });
 
   it("vazio: convite para ligar camadas e criar evento", async () => {
-    const criarEvento = vi.fn();
-    montar(periodo(), { criarEvento });
+    montar(periodo());
     await screen.findByRole("table");
     fireEvent.click(screen.getByRole("switch", { name: "Prazos" }));
     fireEvent.click(screen.getByRole("radio", { name: "Lista" }));
@@ -495,7 +457,8 @@ describe("T234 — Lista (R-07)", () => {
           .parentElement!,
       ).getByRole("button", { name: /Novo evento/ }),
     );
-    expect(criarEvento).toHaveBeenCalledWith("reuniao", "2026-12-07");
+    const janela = await screen.findByRole("dialog", { name: "Novo evento" });
+    expect(within(janela).getByLabelText(/^Data/)).toHaveValue("2026-12-07");
   });
 });
 

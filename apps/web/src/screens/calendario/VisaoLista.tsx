@@ -41,7 +41,10 @@ export interface VisaoListaProps {
   readonly compacta: boolean;
   readonly podeEditar: boolean;
   readonly onAbrirDia: (dia: string, secao?: SecaoDoDia) => void;
-  readonly onAbrirEvento: (evento: EventoDoCalendarioApi) => void;
+  readonly onAbrirEvento: (
+    evento: EventoDoCalendarioApi,
+    origem: HTMLElement | null,
+  ) => void;
   readonly onNovoEvento: (dia: string) => void;
   readonly onLigarTodasAsCamadas: () => void;
 }
@@ -167,7 +170,10 @@ function BlocoDoDia({
   readonly abertos: ReadonlySet<string>;
   readonly onAlternar: (chave: string) => void;
   readonly onAbrirDia: (dia: string, secao?: SecaoDoDia) => void;
-  readonly onAbrirEvento: (evento: EventoDoCalendarioApi) => void;
+  readonly onAbrirEvento: (
+    evento: EventoDoCalendarioApi,
+    origem: HTMLElement | null,
+  ) => void;
 }) {
   const { dados, ehHoje, passado } = bloco;
   const dia = dados.dia;
@@ -277,7 +283,7 @@ function BlocoDoDia({
               <button
                 type="button"
                 className={`calendario-lista__item${e.concluida ? " calendario-linha--concluida" : ""}`}
-                onClick={() => onAbrirEvento(e)}
+                onClick={(ev) => onAbrirEvento(e, ev.currentTarget)}
               >
                 <span className="calendario-lista__marca" aria-hidden="true" />
                 <span className="calendario-lista__texto">{e.titulo}</span>

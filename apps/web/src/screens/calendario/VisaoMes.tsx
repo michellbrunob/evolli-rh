@@ -30,9 +30,12 @@ export interface VisaoMesProps {
   readonly dados: DadosVisiveis;
   readonly podeEditar: boolean;
   readonly onAbrirDia: (dia: string, secao?: SecaoDoDia) => void;
-  readonly onAbrirEvento: (evento: EventoDoCalendarioApi) => void;
-  /** Clique na célula de quem edita: a criação rápida (fatia 2). */
-  readonly onCriarNoDia: (dia: string) => void;
+  readonly onAbrirEvento: (
+    evento: EventoDoCalendarioApi,
+    origem: HTMLElement | null,
+  ) => void;
+  /** Clique na célula de quem edita: a criação rápida ancorada (R-10). */
+  readonly onCriarNoDia: (dia: string, origem: HTMLElement) => void;
 }
 
 const CAMADA_DA_LINHA: Readonly<Record<LinhaDaCelula["tipo"], string>> = {
@@ -59,8 +62,12 @@ export function VisaoMes({
   const semanas = semanasDoMes(mes, inicioSemana);
   const nomes = nomesDosDias(inicioSemana);
 
-  const abrirLinha = (dia: string, linha: LinhaDaCelula) => {
-    if (linha.tipo === "evento") onAbrirEvento(linha.evento);
+  const abrirLinha = (
+    dia: string,
+    linha: LinhaDaCelula,
+    origem: HTMLElement,
+  ) => {
+    if (linha.tipo === "evento") onAbrirEvento(linha.evento, origem);
     else if (linha.tipo === "mais-eventos") onAbrirDia(dia, "agenda");
     else if (linha.tipo === "mais") onAbrirDia(dia);
     else onAbrirDia(dia, linha.tipo);
@@ -103,8 +110,10 @@ export function VisaoMes({
                   key={dia}
                   className={classes}
                   data-dia={dia}
-                  onClick={() =>
-                    podeEditar ? onCriarNoDia(dia) : onAbrirDia(dia)
+                  onClick={(e) =>
+                    podeEditar
+                      ? onCriarNoDia(dia, e.currentTarget)
+                      : onAbrirDia(dia)
                   }
                 >
                   <div className="calendario-mes__topo">
@@ -140,7 +149,7 @@ export function VisaoMes({
                             title={linha.texto}
                             onClick={(e) => {
                               e.stopPropagation();
-                              abrirLinha(dia, linha);
+                              abrirLinha(dia, linha, e.currentTarget);
                             }}
                           >
                             {linha.tipo === "evento" && linha.hora ? (

@@ -8,20 +8,44 @@
  * janela do Dia (R-09) e os estados (R-17). RH e DP editam; o master técnico
  * só lê — quem decide é o servidor (`podeEditar` do período).
  *
- * Pontos de extensão das próximas fatias, em `AcoesDoCalendario`: criar e
- * abrir evento (fatia 2: criação rápida, janela completa, repetição e
- * série), Registrar ausência (R-19), Feriado (R-18) e Pendências (R-15). A
- * Semana (R-06) e o mapa de Ausências (R-08) entram em `VISOES_PRONTAS`.
+ * Fatia 2 (web): criação rápida ancorada e janela completa do evento
+ * (R-10), repetição (R-11), série (R-12), detalhe (R-13), "Toda a empresa"
+ * no Mural (R-14), Feriado com o cadastro da Escala (R-18) e Registrar
+ * ausência com o registro de Férias e ausências (R-19). Depois de cada
+ * gravação, o período é lido de novo.
+ *
+ * Pontos de extensão das próximas fatias: Pendências (R-15) em
+ * `AcoesDoCalendario`; a Semana (R-06) e o mapa de Ausências (R-08) entram
+ * em `VISOES_PRONTAS`; `registrarAusencia` já aceita a pessoa e o tipo
+ * (Pendências › Registrar férias).
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   calendarioClient,
   type ClienteDoCalendario,
   type EventoDoCalendarioApi,
+  type MuralNoCalendarioApi,
   type PeriodoDoCalendarioApi,
   type TipoDoEvento,
   type VisaoDoCalendario,
 } from "../../api/calendarioClient";
+import {
+  criarFeriadoLocal,
+  type FeriadoLocalDto,
+} from "../../api/escalaClient";
+import {
+  listarUnidades,
+  type UnidadeOrganizacionalApi,
+} from "../../api/organizacaoClient";
+import { AvisoFlutuante, type ConteudoDoAviso } from "../../ui/AvisoFlutuante";
+import { DialogoFeriado } from "../horarios/quadro/RegrasDaEscalaScreen";
+import { RegistrarAusenciaGaveta } from "../pessoas/ferias/RegistrarAusenciaGaveta";
+import { servicoDeAusenciasDoServidor } from "../pessoas/ferias/servicoDeAusenciasDoServidor";
+import type {
+  PessoaParaAusencia,
+  ServicoDeAusencias,
+  TipoAusencia,
+} from "../pessoas/ferias/tiposAusencia";
 import { MENSAGEM_EM_DESENVOLVIMENTO } from "../../app/menuLateral";
 import { EmptyState, PageHeader } from "../../components";
 import { diaCivilDeHoje } from "../../format/data";
@@ -44,7 +68,13 @@ import {
 import { horaDe } from "../mural/regrasDoMural";
 import { BarraDoPeriodo } from "./BarraDoPeriodo";
 import { CamadasEFiltro } from "./CamadasEFiltro";
+import { CriacaoRapida } from "./CriacaoRapida";
+import { DetalheDoEvento } from "./DetalheDoEvento";
+import { EscolhaDaSerie } from "./EscolhaDaSerie";
+import { avisoDoPedido, executarPedido } from "./gravacaoDoEvento";
+import { origemDe, type OrigemDaJanela } from "./JanelaAncorada";
 import { JanelaDoDia, type SecaoDoDia } from "./JanelaDoDia";
+import { JanelaDoEvento, type ModoDaJanela } from "./JanelaDoEvento";
 import {
   ativosConsiderados,
   contarVencidas,
@@ -59,6 +89,20 @@ import {
   tituloDoPeriodo,
   type FiltrosDoCalendario,
 } from "./regrasDoCalendario";
+import {
+  ehSerie,
+  escolhasDaSerie,
+  mensagemDoErro,
+  pedidoDeConclusao,
+  pedidoDeExclusao,
+  rascunhoDoEvento,
+  rascunhoDuplicado,
+  rascunhoNovo,
+  textoDaExclusao,
+  type EscolhaDaSerie as Escolha,
+  type PedidoDoCalendario,
+  type RascunhoDoEvento,
+} from "./regrasDoEvento";
 import { usePreferenciasDoCalendario } from "./usePreferenciasDoCalendario";
 import { VisaoLista } from "./VisaoLista";
 import { VisaoMes } from "./VisaoMes";
@@ -76,21 +120,58 @@ const VISOES_PRONTAS: ReadonlySet<VisaoDoCalendario> = new Set([
 ]);
 
 /**
- * As ações que as próximas fatias implementam. Ausentes, ficam sem efeito
- * (criar/abrir evento abre o dia; as demais aparecem indisponíveis).
+ * As ações que as próximas fatias implementam. Ausentes, aparecem
+ * indisponíveis.
  */
 export interface AcoesDoCalendario {
-  /** TODO fatia 2 — criação rápida ancorada e janela completa (R-10). */
-  readonly criarEvento?: (tipo: TipoDoEvento, dia: string | null) => void;
-  /** TODO fatia 2 — detalhe do evento ancorado (R-13). */
-  readonly abrirEvento?: (evento: EventoDoCalendarioApi) => void;
-  /** TODO fatia 4 — o registro de ausência de Férias e ausências (R-19). */
-  readonly registrarAusencia?: () => void;
-  /** TODO fatia 4 — o cadastro de feriado local da Escala (R-18). */
-  readonly novoFeriado?: () => void;
   /** TODO fatia 4 — a janela de Pendências (R-15). */
   readonly abrirPendencias?: () => void;
 }
+
+/** R-18 — o cadastro de feriado local da Escala (unidades e gravação). */
+export interface ServicoDeFeriados {
+  readonly unidades: () => Promise<readonly UnidadeOrganizacionalApi[]>;
+  readonly criar: (dto: FeriadoLocalDto) => Promise<unknown>;
+}
+
+const servicoDeFeriadosDoServidor: ServicoDeFeriados = {
+  unidades: () =>
+    listarUnidades({ status: "ativo", tamanhoPagina: 100 }).then(
+      (r) => r.itens,
+    ),
+  criar: (dto) => criarFeriadoLocal(dto),
+};
+
+/** R-19 — a pessoa e o tipo já escolhidos, quando vêm (ex.: Pendências). */
+export interface OpcoesDaAusencia {
+  readonly pessoa?: PessoaParaAusencia;
+  readonly tipo?: TipoAusencia;
+}
+
+const MURAL_DESLIGADO: MuralNoCalendarioApi = {
+  ligado: false,
+  eventosFuturos: 0,
+  proximos: [],
+};
+
+type Aberto =
+  | {
+      readonly tipo: "rapida";
+      readonly rascunho: RascunhoDoEvento;
+      readonly origem: OrigemDaJanela;
+    }
+  | {
+      readonly tipo: "janela";
+      readonly modo: ModoDaJanela;
+      readonly evento: EventoDoCalendarioApi | null;
+      readonly rascunho: RascunhoDoEvento;
+    }
+  | {
+      readonly tipo: "detalhe";
+      readonly evento: EventoDoCalendarioApi;
+      readonly origem: OrigemDaJanela;
+    }
+  | { readonly tipo: "excluir"; readonly evento: EventoDoCalendarioApi };
 
 export interface CalendarioModuloProps {
   readonly cliente?: ClienteDoCalendario;
@@ -101,6 +182,12 @@ export interface CalendarioModuloProps {
   /** Empresa sem colaboradores: o convite leva ao cadastro. */
   readonly onCadastrarColaboradores?: () => void;
   readonly acoes?: AcoesDoCalendario;
+  /** R-19 — o registro de ausência (padrão: o servidor). */
+  readonly servicoDeAusencias?: ServicoDeAusencias;
+  /** R-18 — o cadastro de feriado local (padrão: o servidor). */
+  readonly servicoDeFeriados?: ServicoDeFeriados;
+  /** R-13 — "Ver no Mural": o Mural do Portal no painel. */
+  readonly onVerNoMural?: () => void;
   /** Relógio (testes). */
   readonly agora?: () => Date;
 }
@@ -143,6 +230,9 @@ export function CalendarioModulo({
   semEmpresa = false,
   onCadastrarColaboradores,
   acoes = {},
+  servicoDeAusencias = servicoDeAusenciasDoServidor,
+  servicoDeFeriados = servicoDeFeriadosDoServidor,
+  onVerNoMural,
   agora = relogioDoSistema,
 }: CalendarioModuloProps) {
   if (semEmpresa) {
@@ -166,6 +256,9 @@ export function CalendarioModulo({
       empresaId={empresaId}
       onCadastrarColaboradores={onCadastrarColaboradores}
       acoes={acoes}
+      servicoDeAusencias={servicoDeAusencias}
+      servicoDeFeriados={servicoDeFeriados}
+      onVerNoMural={onVerNoMural}
       agora={agora}
     />
   );
@@ -176,12 +269,18 @@ function CalendarioDaEmpresa({
   empresaId,
   onCadastrarColaboradores,
   acoes,
+  servicoDeAusencias,
+  servicoDeFeriados,
+  onVerNoMural,
   agora,
 }: {
   readonly cliente: ClienteDoCalendario;
   readonly empresaId: string | null;
   readonly onCadastrarColaboradores: (() => void) | undefined;
   readonly acoes: AcoesDoCalendario;
+  readonly servicoDeAusencias: ServicoDeAusencias;
+  readonly servicoDeFeriados: ServicoDeFeriados;
+  readonly onVerNoMural: (() => void) | undefined;
   readonly agora: () => Date;
 }) {
   const instante = agora();
@@ -206,6 +305,16 @@ function CalendarioDaEmpresa({
     periodo: null,
   });
   const [vencidas, setVencidas] = useState<number | null>(null);
+  /** Muda a cada gravação: o período e as Pendências são lidos de novo. */
+  const [versao, setVersao] = useState(0);
+  const [aberto, setAberto] = useState<Aberto | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
+  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  const [ausencia, setAusencia] = useState<OpcoesDaAusencia | null>(null);
+  const [feriadoAberto, setFeriadoAberto] = useState(false);
+  const [unidades, setUnidades] = useState<readonly UnidadeOrganizacionalApi[]>(
+    [],
+  );
 
   const janela = janelaDaVisao(visao, ancora, preferencias.inicioSemana);
 
@@ -223,7 +332,7 @@ function CalendarioDaEmpresa({
     return () => {
       vivo = false;
     };
-  }, [cliente, janela.de, janela.ate, tentativa]);
+  }, [cliente, janela.de, janela.ate, tentativa, versao]);
 
   useEffect(() => {
     let vivo = true;
@@ -238,7 +347,7 @@ function CalendarioDaEmpresa({
     return () => {
       vivo = false;
     };
-  }, [cliente]);
+  }, [cliente, versao]);
 
   const periodo = carga.periodo;
   const podeEditar = periodo?.podeEditar ?? false;
@@ -250,24 +359,90 @@ function CalendarioDaEmpresa({
     [periodo, preferencias.camadas, filtros, busca],
   );
 
-  const criarEvento = useCallback(
-    (tipo: TipoDoEvento, dia: string | null) => {
-      // TODO fatia 2 — criação rápida e janela completa do evento.
-      acoes.criarEvento?.(tipo, dia);
-    },
-    [acoes],
-  );
+  const mural = periodo?.mural ?? MURAL_DESLIGADO;
+  const relogio = { hoje, agora: horaAgora };
+
+  const avisar = (
+    titulo: string,
+    extra: Pick<ConteudoDoAviso, "texto" | "tom"> = {},
+  ) => setAviso({ id: Date.now(), titulo, ...extra });
+
+  /** Grava, fecha a janela, avisa e lê o período de novo. */
+  const gravar = async (pedido: PedidoDoCalendario) => {
+    await executarPedido(cliente, pedido);
+    setAberto(null);
+    avisar(avisoDoPedido(pedido));
+    setVersao((v) => v + 1);
+  };
+
+  const excluirDoMural = async (publicacaoId: string) => {
+    try {
+      await cliente.excluirDoMural(publicacaoId);
+      avisar("Evento excluído do Mural.");
+      setVersao((v) => v + 1);
+    } catch (e) {
+      avisar(mensagemDoErro(e, "Não foi possível excluir o evento do Mural."), {
+        tom: "erro",
+      });
+    }
+  };
+
+  const carregarPessoas = useCallback(() => cliente.pessoas(), [cliente]);
+
+  /** R-10 — a janela completa (botão Novo evento, Dia, Lista). */
+  const criarEvento = (tipo: TipoDoEvento, dia: string | null) => {
+    setDiaAberto(null);
+    setAberto({
+      tipo: "janela",
+      modo: "novo",
+      evento: null,
+      rascunho: rascunhoNovo(tipo, dia ?? hoje, relogio),
+    });
+  };
+  /** R-10 — a criação rápida, ancorada na célula do dia. */
+  const criarNoDia = (dia: string, elemento: HTMLElement) =>
+    setAberto({
+      tipo: "rapida",
+      rascunho: rascunhoNovo("reuniao", dia, relogio),
+      origem: origemDe(elemento),
+    });
   const abrirDia = useCallback((dia: string, secao?: SecaoDoDia) => {
+    setAberto(null);
     setDiaAberto({ dia, secao: secao ?? null });
   }, []);
-  const abrirEvento = useCallback(
-    (evento: EventoDoCalendarioApi) => {
-      // TODO fatia 2 — o detalhe do evento; até lá, o dia na Agenda.
-      if (acoes.abrirEvento) acoes.abrirEvento(evento);
-      else abrirDia(evento.data, "agenda");
-    },
-    [acoes, abrirDia],
-  );
+  /** R-13 — o detalhe, ancorado onde se clicou. */
+  const abrirEvento = (
+    evento: EventoDoCalendarioApi,
+    elemento: HTMLElement | null,
+  ) => {
+    setDiaAberto(null);
+    setAberto({ tipo: "detalhe", evento, origem: origemDe(elemento) });
+  };
+  /** R-19 — o registro de ausência de Férias e ausências. */
+  const registrarAusencia = (opcoes: OpcoesDaAusencia = {}) => {
+    setAberto(null);
+    setAusencia(opcoes);
+  };
+  /** R-18 — o cadastro de feriado local da Escala. */
+  const novoFeriado = () => {
+    setAberto(null);
+    setFeriadoAberto(true);
+    servicoDeFeriados
+      .unidades()
+      .then(setUnidades)
+      .catch(() => setUnidades([]));
+  };
+
+  const excluir = (evento: EventoDoCalendarioApi, escolha: Escolha | null) => {
+    setExcluindo(true);
+    gravar(pedidoDeExclusao(evento, escolha))
+      .catch((e: unknown) =>
+        avisar(mensagemDoErro(e, "Não foi possível excluir o evento."), {
+          tom: "erro",
+        }),
+      )
+      .finally(() => setExcluindo(false));
+  };
 
   const indisponivel = {
     "aria-disabled": true,
@@ -332,16 +507,10 @@ function CalendarioDaEmpresa({
                     Tarefa
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    // TODO fatia 4 — R-19.
-                    onSelect={() => acoes.registrarAusencia?.()}
-                  >
+                  <DropdownMenuItem onSelect={() => registrarAusencia()}>
                     Registrar ausência
                   </DropdownMenuItem>
-                  <DropdownMenuItem
-                    // TODO fatia 4 — R-18.
-                    onSelect={() => acoes.novoFeriado?.()}
-                  >
+                  <DropdownMenuItem onSelect={novoFeriado}>
                     Feriado
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -442,7 +611,7 @@ function CalendarioDaEmpresa({
             podeEditar={podeEditar}
             onAbrirDia={abrirDia}
             onAbrirEvento={abrirEvento}
-            onCriarNoDia={(d) => criarEvento("reuniao", d)}
+            onCriarNoDia={criarNoDia}
           />
         ) : (
           <VisaoLista
@@ -481,6 +650,133 @@ function CalendarioDaEmpresa({
           mudarPreferencias({ visao: "lista" });
         }}
       />
+
+      {aberto?.tipo === "rapida" ? (
+        <CriacaoRapida
+          key={`${aberto.rascunho.data}-${aberto.origem.retangulo?.top ?? 0}`}
+          origem={aberto.origem}
+          rascunhoInicial={aberto.rascunho}
+          mural={mural}
+          onGravar={gravar}
+          onExcluirDoMural={excluirDoMural}
+          onMaisOpcoes={(rascunho) =>
+            setAberto({ tipo: "janela", modo: "novo", evento: null, rascunho })
+          }
+          onRegistrarAusencia={() => registrarAusencia()}
+          onFechar={() => setAberto(null)}
+        />
+      ) : null}
+
+      {aberto?.tipo === "janela" ? (
+        <JanelaDoEvento
+          modo={aberto.modo}
+          evento={aberto.evento}
+          rascunhoInicial={aberto.rascunho}
+          mural={mural}
+          carregarPessoas={carregarPessoas}
+          onGravar={gravar}
+          onExcluirDoMural={excluirDoMural}
+          onRegistrarAusencia={() => registrarAusencia()}
+          onFechar={() => setAberto(null)}
+        />
+      ) : null}
+
+      {aberto?.tipo === "detalhe" ? (
+        <DetalheDoEvento
+          key={aberto.evento.chave}
+          evento={aberto.evento}
+          origem={aberto.origem}
+          podeEditar={podeEditar}
+          onEditar={() =>
+            setAberto({
+              tipo: "janela",
+              modo: "editar",
+              evento: aberto.evento,
+              rascunho: rascunhoDoEvento(aberto.evento),
+            })
+          }
+          onDuplicar={() =>
+            setAberto({
+              tipo: "janela",
+              modo: "duplicar",
+              evento: null,
+              rascunho: rascunhoDuplicado(aberto.evento),
+            })
+          }
+          onExcluir={() =>
+            setAberto({ tipo: "excluir", evento: aberto.evento })
+          }
+          onConcluir={(concluida) =>
+            gravar(pedidoDeConclusao(aberto.evento, concluida)).catch(
+              (e: unknown) =>
+                avisar(mensagemDoErro(e, "Não foi possível salvar a tarefa."), {
+                  tom: "erro",
+                }),
+            )
+          }
+          onVerNoMural={onVerNoMural}
+          onFechar={() => setAberto(null)}
+        />
+      ) : null}
+
+      <EscolhaDaSerie
+        aberta={aberto?.tipo === "excluir"}
+        modo="excluir"
+        titulo={
+          aberto?.tipo === "excluir"
+            ? `Excluir “${aberto.evento.titulo}”?`
+            : "Excluir o evento?"
+        }
+        {...(aberto?.tipo === "excluir"
+          ? { texto: textoDaExclusao(aberto.evento) }
+          : {})}
+        opcoes={
+          aberto?.tipo === "excluir" && ehSerie(aberto.evento)
+            ? escolhasDaSerie(null, null)
+            : []
+        }
+        enviando={excluindo}
+        onEscolher={(escolha) => {
+          if (aberto?.tipo === "excluir") excluir(aberto.evento, escolha);
+        }}
+        onCancelar={() => setAberto(null)}
+      />
+
+      {ausencia ? (
+        <RegistrarAusenciaGaveta
+          aberta
+          servico={servicoDeAusencias}
+          {...(ausencia.pessoa ? { pessoaInicial: ausencia.pessoa } : {})}
+          {...(ausencia.tipo ? { tipoInicial: ausencia.tipo } : {})}
+          onFechar={() => setAusencia(null)}
+          onRegistrada={(_ausencia, avisoDoAnexo) => {
+            setAusencia(null);
+            avisar(
+              "Ausência registrada.",
+              avisoDoAnexo ? { texto: avisoDoAnexo } : {},
+            );
+            setVersao((v) => v + 1);
+          }}
+        />
+      ) : null}
+
+      {feriadoAberto ? (
+        <DialogoFeriado
+          unidades={unidades}
+          feriado={null}
+          onFechar={() => setFeriadoAberto(false)}
+          onSalvar={async (dto) => {
+            await servicoDeFeriados.criar(dto);
+            setFeriadoAberto(false);
+            avisar("Feriado adicionado.", {
+              texto: "Já aparece no calendário e no quadro da escala.",
+            });
+            setVersao((v) => v + 1);
+          }}
+        />
+      ) : null}
+
+      <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
     </div>
   );
 }

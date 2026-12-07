@@ -34,9 +34,19 @@ const BASE = "/v1/calendario";
 
 // ---------------------------------------------------------------- erros
 
+/** Um campo recusado pelo servidor: o caminho e a mensagem fixa. */
+export interface CampoRecusadoDoCalendario {
+  readonly campo: string;
+  readonly mensagem: string;
+}
+
 export class ErroDoCalendario extends Error {
-  /** Código estável da recusa (ex.: `limite_do_mural`), quando vem. */
+  /** Código estável da recusa (ex.: `mural_limite`), quando vem. */
   readonly codigo: string | null;
+  /** A mensagem própria do código, em português (texto fixo do servidor). */
+  readonly mensagem: string | null;
+  /** Os campos recusados (`dados_invalidos`), sem o valor enviado. */
+  readonly campos: readonly CampoRecusadoDoCalendario[];
 
   constructor(
     readonly status: number,
@@ -46,8 +56,20 @@ export class ErroDoCalendario extends Error {
     this.name = "ErroDoCalendario";
     const c = (typeof corpo === "object" && corpo !== null ? corpo : {}) as {
       codigo?: unknown;
+      mensagem?: unknown;
+      camposDoCalendario?: unknown;
     };
     this.codigo = typeof c.codigo === "string" ? c.codigo : null;
+    this.mensagem = typeof c.mensagem === "string" ? c.mensagem : null;
+    this.campos = Array.isArray(c.camposDoCalendario)
+      ? c.camposDoCalendario.filter(
+          (x): x is CampoRecusadoDoCalendario =>
+            typeof x === "object" &&
+            x !== null &&
+            typeof (x as { campo?: unknown }).campo === "string" &&
+            typeof (x as { mensagem?: unknown }).mensagem === "string",
+        )
+      : [];
   }
 }
 
@@ -225,17 +247,15 @@ export interface PeriodoDoCalendarioApi {
 }
 
 /**
- * Quem pode participar de um evento (R-10): a equipe de RH (contas) e os
- * colaboradores ativos. Forma provisória até a fatia de criação de evento.
+ * Quem pode participar de um evento (R-10): a equipe de RH (contas, `usuario`)
+ * e os colaboradores ativos. `detalhe`: o papel da conta, ou o cargo (ou o
+ * departamento) do colaborador.
  */
-export interface PessoasDoCalendarioApi {
-  readonly equipe: readonly { readonly id: string; readonly nome: string }[];
-  readonly colaboradores: readonly {
-    readonly id: string;
-    readonly nome: string;
-    readonly cargo: string | null;
-    readonly departamento: string | null;
-  }[];
+export interface PessoaDoSeletorApi {
+  readonly tipo: "usuario" | "colaborador";
+  readonly id: string;
+  readonly nome: string;
+  readonly detalhe: string | null;
 }
 
 /** Corpo de criação e edição de evento (D5). */
@@ -255,6 +275,14 @@ export interface CorpoDoEvento {
     readonly colaboradorIds: readonly string[];
   };
 }
+
+/**
+ * Editar a série toda (PATCH): só os campos que mudam; `concluida` só em
+ * tarefa (R-12: na série, concluir vale só para a data, pela ocorrência).
+ */
+export type CorpoDaEdicao = Partial<CorpoDoEvento> & {
+  readonly concluida?: boolean;
+};
 
 /** Só uma data da série (exceção). */
 export interface CorpoDaOcorrencia {
@@ -289,7 +317,15 @@ export interface CorpoDoEventoNoMural {
 export interface PendenciaApi extends PrazoApi {
   readonly vencida: boolean;
   /** As tarefas do próprio usuário entram como pendência (R-15). */
-  readonly tarefa: EventoDoCalendarioApi | null;
+  readonly tarefa: {
+    readonly id: string;
+    readonly chave: string;
+    readonly titulo: string;
+    readonly data: string;
+    readonly dataOcorrencia: string | null;
+    readonly recorrente: boolean;
+    readonly concluida: boolean;
+  } | null;
 }
 
 export type AcaoDaPendencia = "resolver" | "adiar" | "reabrir";
@@ -315,6 +351,40 @@ export interface PreferenciasDoCalendarioApi {
   readonly fimDeSemana: FimDeSemanaDaVisao;
   /** 0 = domingo, 1 = segunda. */
   readonly inicioSemana: 0 | 1;
+}
+
+/**
+ * O servidor guarda as camadas com nomes curtos (`ausencia`, `prazo`,
+ * `aniver`, `feriado`); a tela usa os nomes dela. A tradução fica aqui.
+ */
+const CAMADA_NO_SERVIDOR: Readonly<Record<CamadaDoCalendario, string>> = {
+  agenda: "agenda",
+  ausencias: "ausencia",
+  prazos: "prazo",
+  aniversarios: "aniver",
+  dp: "dp",
+  datas: "feriado",
+};
+
+function camadasParaOServidor(
+  camadas: readonly CamadaDoCalendario[],
+): string[] {
+  return camadas.map((c) => CAMADA_NO_SERVIDOR[c]);
+}
+
+function camadasDoServidor(camadas: unknown): CamadaDoCalendario[] {
+  if (!Array.isArray(camadas)) return [];
+  const daTela = Object.entries(CAMADA_NO_SERVIDOR) as [
+    CamadaDoCalendario,
+    string,
+  ][];
+  return daTela.filter(([, s]) => camadas.includes(s)).map(([c]) => c);
+}
+
+function preferenciasDoServidor(
+  p: PreferenciasDoCalendarioApi | null,
+): PreferenciasDoCalendarioApi | null {
+  return p === null ? null : { ...p, camadas: camadasDoServidor(p.camadas) };
 }
 
 // ---------------------------------------------------------------- envio
@@ -367,29 +437,32 @@ export const calendarioClient = {
       comEmpresa(`/periodo?de=${q(de)}&ate=${q(ate)}`, empresaId),
     ),
   pessoas: (empresaId?: string) =>
-    pedir<PessoasDoCalendarioApi>(comEmpresa("/pessoas", empresaId)),
+    pedir<readonly PessoaDoSeletorApi[]>(comEmpresa("/pessoas", empresaId)),
 
   criarEvento: (corpo: CorpoDoEvento, empresaId?: string) =>
-    pedir<EventoDoCalendarioApi>(
+    pedir<{ readonly id: string }>(
       comEmpresa("/eventos", empresaId),
       "POST",
       corpo,
     ),
-  editarEvento: (id: string, corpo: CorpoDoEvento, empresaId?: string) =>
-    pedir<EventoDoCalendarioApi>(
+  editarEvento: (id: string, corpo: CorpoDaEdicao, empresaId?: string) =>
+    pedir<{ readonly id: string }>(
       comEmpresa(`/eventos/${q(id)}`, empresaId),
       "PATCH",
       corpo,
     ),
   excluirEvento: (id: string, empresaId?: string) =>
-    pedir<void>(comEmpresa(`/eventos/${q(id)}`, empresaId), "DELETE"),
+    pedir<{ readonly id: string }>(
+      comEmpresa(`/eventos/${q(id)}`, empresaId),
+      "DELETE",
+    ),
   salvarOcorrencia: (
     id: string,
     dataOcorrencia: string,
     corpo: CorpoDaOcorrencia,
     empresaId?: string,
   ) =>
-    pedir<EventoDoCalendarioApi>(
+    pedir<{ readonly id: string; readonly dataOcorrencia: string }>(
       comEmpresa(
         `/eventos/${q(id)}/ocorrencias/${q(dataOcorrencia)}`,
         empresaId,
@@ -398,7 +471,7 @@ export const calendarioClient = {
       corpo,
     ),
   dividirSerie: (id: string, corpo: CorpoDaDivisao, empresaId?: string) =>
-    pedir<{ readonly novaId: string | null }>(
+    pedir<{ readonly id: string }>(
       comEmpresa(`/eventos/${q(id)}/dividir`, empresaId),
       "POST",
       corpo,
@@ -421,26 +494,31 @@ export const calendarioClient = {
       corpo,
     ),
   excluirDoMural: (publicacaoId: string, empresaId?: string) =>
-    pedir<void>(comEmpresa(`/mural/${q(publicacaoId)}`, empresaId), "DELETE"),
+    pedir<{ readonly publicacaoId: string }>(
+      comEmpresa(`/mural/${q(publicacaoId)}`, empresaId),
+      "DELETE",
+    ),
 
   pendencias: (dias: 7 | 30 | 90, empresaId?: string) =>
     pedir<{ readonly itens: readonly PendenciaApi[] }>(
       comEmpresa(`/pendencias?dias=${dias}`, empresaId),
     ),
   marcarPendencias: (corpo: CorpoDaMarcacao, empresaId?: string) =>
-    pedir<void>(comEmpresa("/pendencias/marcar", empresaId), "POST", corpo),
+    pedir<{ readonly atualizados: number }>(
+      comEmpresa("/pendencias/marcar", empresaId),
+      "POST",
+      corpo,
+    ),
 
   definirLimite: (pct: number, empresaId?: string) =>
-    pedir<{ readonly limiteForaPct: number }>(
-      comEmpresa("/limite", empresaId),
-      "PUT",
-      { pct },
-    ),
+    pedir<{ readonly pct: number }>(comEmpresa("/limite", empresaId), "PUT", {
+      pct,
+    }),
 
   preferencias: (empresaId?: string) =>
     pedir<PreferenciasDoCalendarioApi | null>(
       comEmpresa("/preferencias", empresaId),
-    ),
+    ).then(preferenciasDoServidor),
   salvarPreferencias: (
     preferencias: PreferenciasDoCalendarioApi,
     empresaId?: string,
@@ -448,8 +526,11 @@ export const calendarioClient = {
     pedir<PreferenciasDoCalendarioApi>(
       comEmpresa("/preferencias", empresaId),
       "PUT",
-      preferencias,
-    ),
+      {
+        ...preferencias,
+        camadas: camadasParaOServidor(preferencias.camadas),
+      },
+    ).then((p) => preferenciasDoServidor(p) ?? preferencias),
 };
 
 export type ClienteDoCalendario = typeof calendarioClient;

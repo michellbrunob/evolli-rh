@@ -65,7 +65,10 @@ export interface JanelaDoDiaProps {
   readonly limitePct: number;
   readonly podeEditar: boolean;
   readonly onFechar: () => void;
-  readonly onAbrirEvento: (evento: EventoDoCalendarioApi) => void;
+  readonly onAbrirEvento: (
+    evento: EventoDoCalendarioApi,
+    origem: HTMLElement | null,
+  ) => void;
   readonly onNovoEvento: (dia: string) => void;
   readonly onVerNaLista: (dia: string) => void;
 }
@@ -244,7 +247,7 @@ function ResumoDoDia({
                       ? " calendario-dia__evento--passado"
                       : ""
                   }${e.concluida ? " calendario-linha--concluida" : ""}`}
-                  onClick={() => onAbrirEvento(e)}
+                  onClick={(ev) => onAbrirEvento(e, ev.currentTarget)}
                 >
                   <span className="calendario-dia__hora">
                     {horarioDoEvento(e)}

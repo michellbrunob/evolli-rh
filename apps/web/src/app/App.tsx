@@ -900,6 +900,7 @@ function conteudoDoDestino(
         semEmpresa={empresaAtiva === null}
         empresaId={empresaAtiva?.codigo ?? null}
         onCadastrarColaboradores={() => onNavegar("pessoas")}
+        onVerNoMural={() => onNavegar("portal-colaborador")}
       />
     );
   }
