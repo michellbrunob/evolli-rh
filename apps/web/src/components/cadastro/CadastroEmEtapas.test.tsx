@@ -127,3 +127,23 @@ describe("T209 — CadastroEmEtapas", () => {
     expect(screen.queryByRole("group", { name: "Sem grupo" })).toBeNull();
   });
 });
+
+describe("T232 — LinhaDoCadastro obrigatória", () => {
+  it("marca o rótulo com o asterisco visual e o aviso para leitor de tela", () => {
+    render(
+      <div>
+        <LinhaDoCadastro rotulo="Título" paraId="campo-titulo" obrigatorio>
+          <input id="campo-titulo" />
+        </LinhaDoCadastro>
+        <LinhaDoCadastro rotulo="Formação" paraId="campo-formacao">
+          <input id="campo-formacao" />
+        </LinhaDoCadastro>
+      </div>,
+    );
+    expect(screen.getByLabelText(/^Título \* \(obrigatório\)$/)).toBeTruthy();
+    expect(screen.getByLabelText("Formação")).toBeTruthy();
+    expect(
+      screen.getByText("*", { exact: false }).getAttribute("aria-hidden"),
+    ).toBe("true");
+  });
+});

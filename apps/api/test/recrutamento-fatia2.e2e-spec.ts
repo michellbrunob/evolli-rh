@@ -536,6 +536,16 @@ describe("T231 — Recrutamento, fatia 2 (e2e)", () => {
       ).expect(200);
       expect(r.body.total).toBe(3);
       expect(r.body.poucos).toBe(false);
+      // T232 — taxa sobre os candidatos; "Triar agora" com quem está em
+      // Inscritos; a série diária do período.
+      expect(r.body.aprovados).toBe(0);
+      expect(r.body.taxaAprovacao).toBe(0);
+      expect(r.body.paraTriar.total).toBe(1);
+      expect(Array.isArray(r.body.porDia)).toBe(true);
+      const funil = await get(`${R}/vagas/${v.id}/candidaturas`, rhA).expect(
+        200,
+      );
+      expect(funil.body.candidaturas[0]).toHaveProperty("cargoDesejado");
       expect(r.body.reprovacoes.total).toBe(1);
       // Em % das reprovações (a única foi avisada).
       expect(r.body.reprovacoes.retornoPorEmail).toBe(100);
@@ -591,6 +601,9 @@ describe("T231 — Recrutamento, fatia 2 (e2e)", () => {
         informacoes: ["Plano de saúde", "Horário flexível"],
         corMarca: "#1D4ED8",
         site: "https://example.test",
+        // T232 — a quinta rede (sem https://, ganha o prefixo) e o e-mail.
+        facebook: "facebook.com/empresa-rfa",
+        contato: "vagas@example.test",
         ordemVagas: "cidade",
         bancoAberto: true,
         textoConvite: "Deixe seu currículo.",
@@ -604,6 +617,11 @@ describe("T231 — Recrutamento, fatia 2 (e2e)", () => {
         .send(base)
         .expect(200);
       expect(igual.body.alterou).toBe(false);
+      // T232 — "Editada em … por …": o nome de quem salvou, sem e-mail.
+      const editada = await get(`${R}/carreiras`, rhA).expect(200);
+      expect(editada.body.nomeEmpresa).toEqual(expect.any(String));
+      expect(editada.body.pagina.atualizadoPorNome).toEqual(expect.any(String));
+      expect(editada.body.pagina.atualizadoPorNome).not.toContain("@");
 
       const pelo = await agent().get(`${P}/enderecos/${antigo}`).expect(200);
       expect(pelo.body.codigo).toBe(codigo);
@@ -631,6 +649,8 @@ describe("T231 — Recrutamento, fatia 2 (e2e)", () => {
         apresentacao: base.apresentacao,
         informacoes: base.informacoes,
         textoConvite: base.textoConvite,
+        facebook: "https://facebook.com/empresa-rfa",
+        contato: base.contato,
       });
       await agent().get(`${P}/vagas/${v.codigo}`).expect(200);
     });
@@ -733,6 +753,33 @@ describe("T231 — Recrutamento, fatia 2 (e2e)", () => {
       );
       expect(lista.body.itens.map((i: { id: string }) => i.id)).toContain(t.id);
       expect(lista.body.resumo.peloRh).toBeGreaterThan(0);
+      // T232 — R-24: o atalho "Importados", as contagens e as opções.
+      const importados = await get(
+        `${R}/talentos?segmento=importados`,
+        rhA,
+      ).expect(200);
+      expect(importados.body.itens.map((i: { id: string }) => i.id)).toContain(
+        t.id,
+      );
+      expect(importados.body.segmentos.importados).toBeGreaterThan(0);
+      expect(importados.body.resumo.importados).toBeGreaterThan(0);
+      expect(importados.body.facetas.origem.importado).toBeGreaterThan(0);
+      expect(importados.body.itens[0]).toHaveProperty("atualizadoEm");
+    });
+
+    it("T232 — cadastrar pessoa com currículo entra como cadastrado pelo RH", async () => {
+      const r = await importar(rhA, { ...pessoaDoRh(), manual: true }).expect(
+        201,
+      );
+      const t = await prisma.talento.findUniqueOrThrow({
+        where: { id: r.body.talentoId },
+      });
+      expect(t.origem).toBe("cadastrado_rh");
+      const lista = await get(
+        `${R}/talentos?origem=cadastrado_rh,importado&situacao=sem_vaga`,
+        rhA,
+      ).expect(200);
+      expect(lista.body.itens.map((i: { id: string }) => i.id)).toContain(t.id);
     });
 
     it("antivírus reprova: nada gravado", async () => {
@@ -788,6 +835,18 @@ describe("T231 — Recrutamento, fatia 2 (e2e)", () => {
       expect(linha).not.toHaveProperty("cpf");
       expect(linha).not.toHaveProperty("id");
       expect(JSON.stringify(r.body)).not.toContain(cpf);
+      // T232 — R-24: a planilha segue a busca e os filtros da tela.
+      const filtrada = await get(
+        `${R}/banco/exportacao?busca=${encodeURIComponent(d.email)}&origem=cadastrado_rh`,
+        rhA,
+      ).expect(200);
+      expect(filtrada.body.talentos).toHaveLength(1);
+      expect(filtrada.body.talentos[0].candidaturas).toEqual([]);
+      const nenhuma = await get(
+        `${R}/banco/exportacao?busca=${encodeURIComponent(d.email)}&origem=importado`,
+        rhA,
+      ).expect(200);
+      expect(nenhuma.body.talentos).toHaveLength(0);
       const trilha = await prisma.auditEvent.findMany({
         where: { action: "recrutamento_talentos_exportados" },
       });
@@ -965,6 +1024,181 @@ describe("T231 — Recrutamento, fatia 2 (e2e)", () => {
       expect(
         await prisma.candidaturaPesquisa.count({ where: { id: envio.id } }),
       ).toBe(0);
+    });
+  });
+
+  // T232 — ficha do candidato: roteiro próprio, documentos, edição de
+  // anotação e o e-mail de retorno enviado depois da reprovação.
+  describe("ficha do candidato (T232)", () => {
+    const anexar = (
+      c: Credencial,
+      candidaturaId: string,
+      tipo: string,
+      rotulo = "",
+      bytes: Buffer = PDF,
+    ) =>
+      post(
+        `${R}/candidaturas/${candidaturaId}/documentos?tipo=${tipo}&rotulo=${encodeURIComponent(rotulo)}`,
+        c,
+      )
+        .set("Content-Type", "application/octet-stream")
+        .set("x-evolli-arquivo-tipo", "application/pdf")
+        .set("x-evolli-arquivo-extensao", "pdf")
+        .set("x-evolli-arquivo-nome", encodeURIComponent("carta.pdf"))
+        .send(bytes);
+
+    it("roteiro: cria, edita, anota, apaga e traz de volta; outra empresa não vê", async () => {
+      const v = await criarVagaPublicada();
+      const c = await candidatar(v.codigo);
+      const criada = await post(`${R}/candidaturas/${c.id}/roteiro`, rhA)
+        .send({
+          bloco: "pontos",
+          pergunta: "Como você organiza a semana?",
+          verifica: "Organização",
+          bomSinal: ["Usa agenda"],
+          alerta: [],
+        })
+        .expect(201);
+      const id = criada.body.id as string;
+      await post(`${R}/candidaturas/${c.id}/roteiro`, rhA)
+        .send({ bloco: "nenhum", pergunta: "Oi" })
+        .expect(422);
+      await post(`${R}/roteiro/${id}`, rhA)
+        .send({ bloco: "fit", pergunta: "Como você organiza o mês?" })
+        .expect(200);
+      await post(`${R}/roteiro/${id}/anotacao`, rhA)
+        .send({ texto: "Respondeu com exemplos." })
+        .expect(200);
+      const lista = await get(`${R}/candidaturas/${c.id}/roteiro`, rhA).expect(
+        200,
+      );
+      expect(lista.body).toEqual([
+        expect.objectContaining({
+          id,
+          bloco: "fit",
+          pergunta: "Como você organiza o mês?",
+          anotacao: "Respondeu com exemplos.",
+        }),
+      ]);
+      await post(`${R}/roteiro/${id}/arquivar`, rhA).expect(200);
+      expect(
+        (await get(`${R}/candidaturas/${c.id}/roteiro`, rhA).expect(200)).body,
+      ).toEqual([]);
+      await post(`${R}/roteiro/${id}/restaurar`, rhA).expect(200);
+      expect(
+        (await get(`${R}/candidaturas/${c.id}/roteiro`, rhA).expect(200)).body,
+      ).toHaveLength(1);
+      await get(`${R}/candidaturas/${c.id}/roteiro`, rhB).expect(404);
+      await post(`${R}/roteiro/${id}/arquivar`, rhB).expect(404);
+      await post(`${R}/candidaturas/${c.id}/roteiro`, gestorA)
+        .send({ bloco: "pontos", pergunta: "Pergunta do gestor?" })
+        .expect(403);
+      const trilha = await prisma.auditEvent.findMany({
+        where: { resourceId: id },
+      });
+      expect(JSON.stringify(trilha)).not.toContain("organiza");
+    });
+
+    it("documentos: anexa da lista e 'outro', baixa com trilha; vírus é recusado", async () => {
+      const v = await criarVagaPublicada();
+      const c = await candidatar(v.codigo);
+      const doc = await anexar(rhA, c.id, "identidade").expect(201);
+      expect(doc.body).toEqual(
+        expect.objectContaining({
+          situacao: "aprovado",
+          rotulo: "Documento de identidade",
+        }),
+      );
+      await anexar(rhA, c.id, "outro", "Carta de recomendação").expect(201);
+      await anexar(rhA, c.id, "outro", "A").expect(422);
+      await anexar(rhA, c.id, "curriculo").expect(422);
+      await anexar(rhA, c.id, "cpf", "", PDF_COM_VIRUS).expect(422);
+      const lista = await get(
+        `${R}/candidaturas/${c.id}/documentos`,
+        rhA,
+      ).expect(200);
+      expect(lista.body.map((d: { rotulo: string }) => d.rotulo)).toEqual([
+        "Carta de recomendação",
+        "Documento de identidade",
+      ]);
+      const arquivo = await get(
+        `${R}/documentos/${doc.body.id}/arquivo`,
+        rhA,
+      ).expect(200);
+      expect(arquivo.headers["content-disposition"]).toMatch(/^attachment/);
+      await get(`${R}/documentos/${doc.body.id}/arquivo`, rhB).expect(404);
+      expect(
+        await prisma.auditEvent.count({
+          where: {
+            resourceId: doc.body.id,
+            action: "recrutamento_documento_baixado",
+          },
+        }),
+      ).toBe(1);
+    });
+
+    it("limpeza de 90 dias apaga os documentos do armazenamento", async () => {
+      const v = await criarVagaPublicada();
+      const c = await candidatar(v.codigo);
+      const doc = await anexar(rhA, c.id, "foto_3x4").expect(201);
+      const { chave } = await prisma.candidaturaDocumento.findUniqueOrThrow({
+        where: { id: doc.body.id },
+      });
+      await prisma.talento.update({
+        where: { id: c.talentoId },
+        data: { excluidoEm: new Date(Date.now() - 91 * 86_400_000) },
+      });
+      await app.get(TalentosService).limpar(new Date());
+      expect(await armazenamento.ler(chave)).toBeNull();
+      expect(
+        await prisma.candidaturaDocumento.count({ where: { id: doc.body.id } }),
+      ).toBe(0);
+    });
+
+    it("anotação: só quem escreveu edita; fica 'editada'", async () => {
+      const v = await criarVagaPublicada();
+      const c = await candidatar(v.codigo);
+      const a = await post(`${R}/candidaturas/${c.id}/anotacoes`, rhA)
+        .send({ texto: "Primeira versão" })
+        .expect(201);
+      await post(`${R}/anotacoes/${a.body.id}/editar`, master)
+        .send({ texto: "Outra pessoa" })
+        .expect((r) => expect([403, 404]).toContain(r.status));
+      await post(`${R}/anotacoes/${a.body.id}/editar`, rhA)
+        .send({ texto: "  " })
+        .expect(422);
+      await post(`${R}/anotacoes/${a.body.id}/editar`, rhA)
+        .send({ texto: "Segunda versão" })
+        .expect(200);
+      const f = await get(`${R}/candidaturas/${c.id}`, rhA).expect(200);
+      expect(f.body.anotacoes[0]).toEqual(
+        expect.objectContaining({ texto: "Segunda versão" }),
+      );
+      expect(f.body.anotacoes[0].editadoEm).toEqual(expect.any(String));
+    });
+
+    it("e-mail de retorno depois: só reprovado e uma vez só", async () => {
+      const v = await criarVagaPublicada();
+      const c = await candidatar(v.codigo);
+      await post(`${R}/candidaturas/${c.id}/avisar-reprovacao`, rhA).expect(
+        409,
+      );
+      await post(`${R}/candidaturas/reprovar`, rhA)
+        .send({ ids: [c.id], motivo: { codigo: "vaga_cancelada" } })
+        .expect(200);
+      const r1 = await post(
+        `${R}/candidaturas/${c.id}/avisar-reprovacao`,
+        rhA,
+      ).expect(200);
+      expect(r1.body).toEqual({ avisado: true });
+      const r2 = await post(
+        `${R}/candidaturas/${c.id}/avisar-reprovacao`,
+        rhA,
+      ).expect(200);
+      expect(r2.body).toEqual({ avisado: false });
+      expect(
+        await prisma.emailEnvio.count({ where: { origemId: c.id } }),
+      ).toBeGreaterThanOrEqual(1);
     });
   });
 });

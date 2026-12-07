@@ -48,6 +48,7 @@ const VALIDA = {
   linkedin: "https://www.linkedin.com/company/exemplo",
   instagram: "https://instagram.com/exemplo",
   youtube: "https://www.youtube.com/@exemplo",
+  facebook: "https://www.facebook.com/exemplo",
   contato: "rh@exemplo.com.br",
   ordemVagas: "area",
   bancoAberto: true,
@@ -68,16 +69,17 @@ describe("conferirEdicaoDaPagina (D-29, D-31, D-34)", () => {
   it("campos opcionais vazios viram nulos", () => {
     const { dados, erros } = conferirEdicaoDaPagina({
       slug: "empresa-exemplo",
+      nomeNaPagina: "Empresa Exemplo",
       bancoAberto: false,
     });
     expect(erros).toEqual([]);
     expect(dados).toMatchObject({
-      nomeNaPagina: null,
       frase: null,
       apresentacao: null,
       informacoes: [],
       corMarca: null,
       site: null,
+      facebook: null,
       contato: null,
       ordemVagas: "recentes",
       bancoAberto: false,
@@ -92,13 +94,45 @@ describe("conferirEdicaoDaPagina (D-29, D-31, D-34)", () => {
       linkedin: "https://exemplo.com/linkedin",
       instagram: "javascript:alert(1)",
       youtube: "https://youtube.com.golpe.example/x",
+      facebook: "https://facebook.com.golpe.example/x",
     });
     expect(erros.map((e) => e.campo).sort()).toEqual([
+      "facebook",
       "instagram",
       "linkedin",
       "site",
       "youtube",
     ]);
+  });
+
+  it("T232 — link sem https:// ganha o prefixo (como a referência)", () => {
+    const { dados, erros } = conferirEdicaoDaPagina({
+      ...VALIDA,
+      site: "exemplo.com.br",
+      linkedin: "linkedin.com/company/exemplo",
+      facebook: "fb.com/exemplo",
+    });
+    expect(erros).toEqual([]);
+    expect(dados.site).toBe("https://exemplo.com.br");
+    expect(dados.linkedin).toBe("https://linkedin.com/company/exemplo");
+    expect(dados.facebook).toBe("https://fb.com/exemplo");
+  });
+
+  it("T232 — nome na página é obrigatório", () => {
+    const { erros } = conferirEdicaoDaPagina({ ...VALIDA, nomeNaPagina: "  " });
+    expect(erros).toEqual([{ campo: "nomeNaPagina", motivo: "obrigatorio" }]);
+  });
+
+  it("T232 — contato para dúvidas é um e-mail", () => {
+    const { dados, erros } = conferirEdicaoDaPagina({
+      ...VALIDA,
+      contato: " RH@Exemplo.com.br ",
+    });
+    expect(erros).toEqual([]);
+    expect(dados.contato).toBe("rh@exemplo.com.br");
+    expect(
+      conferirEdicaoDaPagina({ ...VALIDA, contato: "fale com o RH" }).erros,
+    ).toEqual([{ campo: "contato", motivo: "invalido" }]);
   });
 
   it("aceita subdomínio legítimo da rede (www, m.)", () => {
@@ -109,18 +143,20 @@ describe("conferirEdicaoDaPagina (D-29, D-31, D-34)", () => {
     expect(erros).toEqual([]);
   });
 
-  it("limites: frase, apresentação, informações, cor, ordem e convite", () => {
+  it("limites: nome, frase, apresentação, informações, cor, ordem e convite", () => {
     const { erros } = conferirEdicaoDaPagina({
       ...VALIDA,
-      frase: "x".repeat(161),
+      nomeNaPagina: "x".repeat(81),
+      frase: "x".repeat(81),
       apresentacao: "x".repeat(5001),
       informacoes: Array.from({ length: 21 }, (_, i) => `Item ${i}`).join("\n"),
       corMarca: "azul",
       ordemVagas: "salario",
-      textoConvite: "x".repeat(301),
-      contato: "x".repeat(121),
+      textoConvite: "x".repeat(241),
+      contato: `${"x".repeat(110)}@exemplo.com`,
     });
     expect(Object.fromEntries(erros.map((e) => [e.campo, e.motivo]))).toEqual({
+      nomeNaPagina: "longo",
       frase: "longo",
       apresentacao: "longo",
       informacoes: "muitos",
@@ -137,6 +173,16 @@ describe("conferirEdicaoDaPagina (D-29, D-31, D-34)", () => {
       apresentacao: "<b>negrito</b>",
     });
     expect(dados.apresentacao).toBe("<b>negrito</b>");
+  });
+
+  it("T232 — no limite (80, 80, 240) passa", () => {
+    const { erros } = conferirEdicaoDaPagina({
+      ...VALIDA,
+      nomeNaPagina: "x".repeat(80),
+      frase: "x".repeat(80),
+      textoConvite: "x".repeat(240),
+    });
+    expect(erros).toEqual([]);
   });
 
   it("endereço inválido entra nos erros", () => {
@@ -180,6 +226,24 @@ describe("ordenarVagasDaPagina (D-29)", () => {
     expect(
       ordenarVagasDaPagina(vagas, "recentes").map((v) => v.titulo),
     ).toEqual(["A", "C", "B"]);
+  });
+
+  it("T232 — sem área ou sem cidade vai para o fim", () => {
+    const comVazio = [
+      {
+        titulo: "Sem",
+        area: null,
+        cidade: null,
+        publicadaEm: new Date("2026-12-09"),
+      },
+      ...vagas,
+    ];
+    expect(ordenarVagasDaPagina(comVazio, "area").map((v) => v.titulo)).toEqual(
+      ["A", "C", "B", "Sem"],
+    );
+    expect(
+      ordenarVagasDaPagina(comVazio, "cidade").map((v) => v.titulo),
+    ).toEqual(["C", "A", "B", "Sem"]);
   });
 
   it("por área vence a data: a mais antiga de área anterior vem antes", () => {

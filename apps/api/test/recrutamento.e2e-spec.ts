@@ -477,6 +477,9 @@ describe("T229 — Recrutamento (e2e)", () => {
         .expect(200)
         .expect((res) => {
           expect(res.body.encerrada).toBe(true);
+          // T232 — a data do encerramento e as outras vagas abertas.
+          expect(res.body.encerradaEm).toEqual(expect.any(String));
+          expect(Array.isArray(res.body.outras)).toBe(true);
         });
       const re = await post(`${R}/vagas/${r.body.id}/reabrir`, rhA)
         .send()
@@ -927,6 +930,12 @@ describe("T229 — Recrutamento (e2e)", () => {
         (x: { nome: string }) => x.nome === "Fora do perfil local",
       );
       expect(proprios).toHaveLength(1);
+      // T232 — o motivo usado nas duas reprovações vem em "recentes".
+      expect(m.body.recentes).toContainEqual({
+        proprioId: proprios[0].id,
+        nome: "Fora do perfil local",
+        vezes: 2,
+      });
       await post(`${R}/motivos/${proprios[0].id}/arquivar`, rhA)
         .send()
         .expect(200);
@@ -1046,8 +1055,34 @@ describe("T229 — Recrutamento (e2e)", () => {
         (await prisma.vaga.findUniqueOrThrow({ where: { id: v.id } }))
           .primeiraContratacaoEm,
       ).not.toBeNull();
+      // T232 — "Quem foi contratado" na lista; o tempo até contratar só
+      // conta a vaga depois de encerrada (publicação → encerramento).
+      const doItem = (l: { body: { vagas: { id: string }[] } }) =>
+        l.body.vagas.find((x) => x.id === v.id) as unknown as {
+          contratado: { nome: string; em: string } | null;
+          etapaPendente: number | null;
+        };
       const lista = await get(`${R}/vagas`, rhA).expect(200);
-      expect(lista.body.resumo.diasAteContratar).toBe(0);
+      expect(doItem(lista).contratado?.nome).toBe(
+        `${c.dados.nome} ${c.dados.sobrenome}`,
+      );
+      expect(doItem(lista).etapaPendente).toBeNull();
+      await post(`${R}/vagas/${v.id}/encerrar`, rhA)
+        .send({ avisar: false })
+        .expect(200);
+      const depois = await get(`${R}/vagas`, rhA).expect(200);
+      expect(depois.body.resumo.diasAteContratar).toBe(0);
+      const rascunho = await post(`${R}/vagas`, rhA)
+        .send({ titulo: "Rascunho Sintético T232" })
+        .expect(201);
+      const comRascunho = await get(`${R}/vagas`, rhA).expect(200);
+      expect(
+        (
+          comRascunho.body.vagas.find(
+            (x: { id: string }) => x.id === rascunho.body.id,
+          ) as { etapaPendente: number }
+        ).etapaPendente,
+      ).toBe(1);
     });
   });
 

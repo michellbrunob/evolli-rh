@@ -107,6 +107,14 @@ export interface ItemDaListaDeVagas {
   criadoEm: string;
   atualizadoEm: string;
   atualizadoPorNome: string | null;
+  /** T232 — a primeira contratação da vaga ("Quem foi contratado"). */
+  contratado?: { nome: string; em: string } | null;
+  /** T232 — rascunho: a etapa que falta preencher (5 = pronto). */
+  etapaPendente?: number | null;
+  /** T232 — para o resumo do "Duplicar". */
+  salarioMinimo?: number | null;
+  salarioMaximo?: number | null;
+  beneficios?: number;
   candidatos: {
     total: number;
     novos: number;
@@ -198,6 +206,8 @@ export interface CandidaturaDoFunil {
   motivoReprovacao: string | null;
   motivoNome: string | null;
   temCurriculo: boolean;
+  /** T232 — o cargo da pessoa (no cartão do funil, com a cidade). */
+  cargoDesejado?: string | null;
 }
 
 export interface CurriculoDoTalento {
@@ -218,6 +228,42 @@ export interface AnotacaoDoTalento {
   autorNome: string | null;
   criadoEm: string;
   minha: boolean;
+  /** T232 — quem escreveu e quando corrigiu ("editada"). */
+  autorId?: string;
+  editadoEm?: string | null;
+}
+
+/** T232 — pergunta do roteiro de entrevista criada pelo RH (sem IA). */
+export type BlocoDoRoteiro = "experiencia" | "pontos" | "fit";
+export interface PerguntaDoRoteiro {
+  id: string;
+  bloco: BlocoDoRoteiro;
+  pergunta: string;
+  verifica: string | null;
+  bomSinal: string[];
+  alerta: string[];
+  anotacao: string | null;
+  criadoPorNome: string | null;
+  criadoEm: string;
+}
+export interface DadosDaPergunta {
+  bloco: BlocoDoRoteiro;
+  pergunta: string;
+  verifica: string;
+  bomSinal: string[];
+  alerta: string[];
+}
+
+/** T232 — documento extra anexado pelo RH na candidatura. */
+export interface DocumentoDaCandidatura {
+  id: string;
+  tipo: string;
+  rotulo: string;
+  formato: string;
+  tamanhoBytes: number;
+  nomeOriginal: string | null;
+  situacao: SituacaoDoCurriculo;
+  criadoEm: string;
 }
 
 export interface EventoDaCandidatura {
@@ -273,6 +319,10 @@ export interface FichaDoCandidato {
 export interface MotivosDeReprovacao {
   padrao: { grupo: string; motivos: { codigo: string; nome: string }[] }[];
   proprios: { id: string; nome: string; usadoEm: string | null }[];
+  /** T232 — os mais usados nas últimas reprovações da empresa (até 3). */
+  recentes?: ((
+    { codigo: string; nome: string } | { proprioId: string; nome: string }
+  ) & { vezes?: number })[];
 }
 
 export type MotivoEscolhido =
@@ -295,7 +345,20 @@ export interface ItemDoBanco {
   temCurriculo: boolean;
   ultimaVaga: { id: string; titulo: string; etapa: Etapa } | null;
   vagas: number;
+  /** T232 — R-24: as candidaturas (mais recente primeiro), para a coluna Vagas. */
+  processos?: {
+    vagaId: string;
+    titulo: string;
+    etapa: Etapa;
+    aberta: boolean;
+    contratada: boolean;
+  }[];
+  /** T232 — R-24: a entrada no banco ou a última candidatura. */
+  atualizadoEm?: string;
 }
+
+/** T232 — R-24: as três situações do filtro do banco. */
+export type SituacaoDoFiltroDoBanco = "em_processo" | "sem_vaga" | "contratado";
 
 export interface PaginaDoBanco {
   resumo: {
@@ -307,6 +370,24 @@ export interface PaginaDoBanco {
     peloRh: number;
     /** R-114 — quem entrou nos últimos 30 dias. */
     ultimos30?: number;
+    /** T232 — R-24: vagas abertas com gente do banco em processo. */
+    vagasEmProcesso?: number;
+    importados?: number;
+  };
+  /** T232 — R-24: a contagem de cada atalho (sobre a busca). */
+  segmentos?: Record<
+    | "todos"
+    | "em_processo"
+    | "ja_participaram"
+    | "cadastro_aberto"
+    | "importados",
+    number
+  >;
+  /** T232 — R-24: as contagens das opções da janela "Filtrar". */
+  facetas?: {
+    situacao: Record<SituacaoDoFiltroDoBanco, number>;
+    origem: Record<OrigemDoTalento, number>;
+    locais: { valor: string; rotulo: string; n: number }[];
   };
   total: number;
   pagina: number;
@@ -321,9 +402,28 @@ export interface FiltrosDoBanco {
   situacao?: string;
   origem?: string;
   experiencia?: string;
+  /** T232 — a cidade do filtro "Local" ("UF|cidade"). */
+  local?: string;
   uf?: string;
   cidade?: string;
   pagina?: number;
+}
+
+/** Os filtros do banco na busca da URL (vazios ficam de fora). */
+export function buscaDoBanco(f: FiltrosDoBanco): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(f)) {
+    if (v !== undefined && v !== "" && v !== null) p.set(k, String(v));
+  }
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
+/** A planilha do banco leva todos os filtrados, sem a página. */
+function semPagina(f: FiltrosDoBanco): FiltrosDoBanco {
+  const r = { ...f };
+  delete r.pagina;
+  return r;
 }
 
 export interface PerfilDoTalento {
@@ -345,6 +445,8 @@ export interface PerfilDoTalento {
     colaboradorId: string | null;
     criadoEm: string;
     situacao: SituacaoDoTalento;
+    /** T232 — R-25: a entrada no banco ou a última candidatura. */
+    atualizadoEm?: string;
   };
   candidaturas: {
     id: string;
@@ -354,7 +456,16 @@ export interface PerfilDoTalento {
     contratadaEm: string | null;
     reprovadaEm: string | null;
     criadoEm: string;
-    vaga: { id: string; titulo: string; situacao: SituacaoDaVaga };
+    /** T232 — R-25: o motivo da reprovação (texto). */
+    motivo?: string | null;
+    vaga: {
+      id: string;
+      titulo: string;
+      situacao: SituacaoDaVaga;
+      cidade?: string | null;
+      uf?: string | null;
+      encerradaEm?: string | null;
+    };
   }[];
   curriculos: CurriculoDoTalento[];
   anotacoes: AnotacaoDoTalento[];
@@ -380,8 +491,14 @@ export interface IndicadoresDaVaga {
   total: number;
   ultimos7: number;
   serie14: { dia: string; total: number }[];
+  /** T232 — as candidaturas dia a dia, no período inteiro. */
+  porDia: { dia: string; total: number }[];
   emAndamento: number;
   semTriagem: number;
+  /** T232 — quem espera há mais tempo em Inscritos ("Triar agora"). */
+  paraTriar: { total: number; id: string; dias: number } | null;
+  aprovados: number;
+  /** T232 — aprovados ÷ candidatos, em %. */
   taxaAprovacao: number | null;
   tempoAteDecidir: number | null;
   gargalo: { etapa: EtapaEmAndamento; dias: number } | null;
@@ -392,6 +509,7 @@ export interface IndicadoresDaVaga {
     chegaram: number;
     seguiram: number | null;
     diasMedios: number | null;
+    maisLenta: boolean;
   }[];
   ondeEstao: Record<Etapa, number>;
   tempoAberta: {
@@ -459,6 +577,19 @@ export interface TalentoParaExportar {
   ultimaVaga: string | null;
   etapaAtual: Etapa | null;
   vagas: number;
+  /** T232 — R-24: uma linha por candidatura na planilha. */
+  candidaturas?: {
+    vaga: string;
+    vagaCidade: string | null;
+    vagaUf: string | null;
+    vagaSituacao: SituacaoDaVaga;
+    etapa: Etapa;
+    etapaDesde: string;
+    criadoEm: string;
+    reprovadaEm: string | null;
+    contratado: boolean;
+    motivo: string | null;
+  }[];
 }
 
 export type OrdemDaPagina = "recentes" | "area" | "cidade";
@@ -476,6 +607,9 @@ export interface EdicaoDaPagina {
   linkedin: string;
   instagram: string;
   youtube: string;
+  /** T232 — a quinta rede. */
+  facebook: string;
+  /** T232 — o e-mail para dúvidas (rodapé da página). */
   contato: string;
   ordemVagas: OrdemDaPagina;
   bancoAberto: boolean;
@@ -496,6 +630,8 @@ export interface PaginaDoEditor {
     linkedin: string | null;
     instagram: string | null;
     youtube: string | null;
+    /** T232 — a quinta rede. */
+    facebook?: string | null;
     contato: string | null;
     ordemVagas: OrdemDaPagina;
     bancoAberto: boolean;
@@ -503,8 +639,13 @@ export interface PaginaDoEditor {
     logo: boolean;
     capa: boolean;
     versao: string;
+    /** T232 — "Editada em … por …". */
+    atualizadoEm?: string;
+    atualizadoPorNome?: string | null;
   } | null;
   sugestao: string;
+  /** T232 — o nome da empresa (prévia da primeira vez e nome padrão). */
+  nomeEmpresa?: string;
   vagas: {
     id: string;
     titulo: string;
@@ -513,6 +654,10 @@ export interface PaginaDoEditor {
     uf: string | null;
     publicadaEm: string | null;
     ocultaNaCarreira: boolean;
+    /** T232 — a linha da vaga no editor: local · modelo · contrato. */
+    modeloTrabalho?: string;
+    modeloNome?: string;
+    regimeNome?: string;
   }[];
 }
 
@@ -531,6 +676,8 @@ export interface PessoaDoRh {
   cargoDesejado?: string;
   experiencia?: Experiencia | "";
   consentimento: boolean;
+  /** T232 — R-24: "Cadastrar pessoa" com currículo (origem Cadastrado pelo RH). */
+  manual?: boolean;
 }
 
 export type SituacaoDaConferencia = "pronto" | "ja_no_banco" | "com_problema";
@@ -776,14 +923,8 @@ export const recrutamentoClient = {
   motivos: () => pedir<MotivosDeReprovacao>("/motivos"),
   arquivarMotivo: (id: string) =>
     pedir<{ id: string }>(`/motivos/${q(id)}/arquivar`, "POST"),
-  talentos: (f: FiltrosDoBanco) => {
-    const p = new URLSearchParams();
-    for (const [k, v] of Object.entries(f)) {
-      if (v !== undefined && v !== "" && v !== null) p.set(k, String(v));
-    }
-    const s = p.toString();
-    return pedir<PaginaDoBanco>(`/talentos${s ? `?${s}` : ""}`);
-  },
+  talentos: (f: FiltrosDoBanco) =>
+    pedir<PaginaDoBanco>(`/talentos${buscaDoBanco(f)}`),
   talento: (id: string) => pedir<PerfilDoTalento>(`/talentos/${q(id)}`),
   excluirTalento: (id: string, confirmacao: string) =>
     pedir<{ id: string }>(`/talentos/${q(id)}/excluir`, "POST", {
@@ -824,6 +965,58 @@ export const recrutamentoClient = {
   verificarCurriculo: (curriculoId: string) =>
     pedir<{ situacao: SituacaoDoCurriculo }>(
       `/curriculos/${q(curriculoId)}/verificacao`,
+      "POST",
+    ),
+  // -------------------------------------------------------------- T232
+  roteiro: (candidaturaId: string) =>
+    pedir<PerguntaDoRoteiro[]>(`/candidaturas/${q(candidaturaId)}/roteiro`),
+  criarPergunta: (candidaturaId: string, dados: DadosDaPergunta) =>
+    pedir<PerguntaDoRoteiro>(
+      `/candidaturas/${q(candidaturaId)}/roteiro`,
+      "POST",
+      dados,
+    ),
+  editarPergunta: (perguntaId: string, dados: DadosDaPergunta) =>
+    pedir<PerguntaDoRoteiro>(`/roteiro/${q(perguntaId)}`, "POST", dados),
+  arquivarPergunta: (perguntaId: string) =>
+    pedir<{ id: string }>(`/roteiro/${q(perguntaId)}/arquivar`, "POST"),
+  restaurarPergunta: (perguntaId: string) =>
+    pedir<{ id: string }>(`/roteiro/${q(perguntaId)}/restaurar`, "POST"),
+  anotarPergunta: (perguntaId: string, texto: string) =>
+    pedir<{ id: string; anotacao: string | null }>(
+      `/roteiro/${q(perguntaId)}/anotacao`,
+      "POST",
+      { texto },
+    ),
+  documentos: (candidaturaId: string) =>
+    pedir<DocumentoDaCandidatura[]>(
+      `/candidaturas/${q(candidaturaId)}/documentos`,
+    ),
+  anexarDocumento: (
+    candidaturaId: string,
+    tipo: string,
+    rotulo: string,
+    arquivo: File,
+  ) =>
+    enviarArquivo<{
+      id: string;
+      situacao: SituacaoDoCurriculo;
+      rotulo: string;
+    }>(
+      `/candidaturas/${q(candidaturaId)}/documentos?tipo=${q(tipo)}&rotulo=${q(rotulo)}`,
+      arquivo,
+    ),
+  urlDoDocumento: (documentoId: string) =>
+    `${BASE}/documentos/${q(documentoId)}/arquivo`,
+  editarAnotacao: (anotacaoId: string, texto: string) =>
+    pedir<{ id: string; editadoEm: string }>(
+      `/anotacoes/${q(anotacaoId)}/editar`,
+      "POST",
+      { texto },
+    ),
+  avisarReprovacao: (candidaturaId: string) =>
+    pedir<{ avisado: boolean }>(
+      `/candidaturas/${q(candidaturaId)}/avisar-reprovacao`,
       "POST",
     ),
   // -------------------------------------------------------------- T231
@@ -886,8 +1079,11 @@ export const recrutamentoClient = {
     ),
   cadastrarPessoa: (dados: PessoaDoRh) =>
     pedir<{ id: string; jaNoBanco: boolean }>("/banco/pessoas", "POST", dados),
-  exportarBanco: () =>
-    pedir<{ talentos: TalentoParaExportar[] }>("/banco/exportacao"),
+  // T232 — R-24: a planilha segue a busca, o atalho e os filtros da tela.
+  exportarBanco: (f: FiltrosDoBanco = {}) =>
+    pedir<{ talentos: TalentoParaExportar[] }>(
+      `/banco/exportacao${buscaDoBanco(semPagina(f))}`,
+    ),
   pesquisasDisponiveis: () =>
     pedir<PesquisaParaCandidato[]>("/pesquisas-disponiveis"),
   enviarPesquisa: (

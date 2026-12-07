@@ -23,6 +23,7 @@ import {
   destinatariosDoEncerramento,
   detalheDoBeneficio,
   ETAPAS,
+  etapaPendenteDoRascunho,
   faltasDaVaga,
   LIMITES,
   NOVO_MS,
@@ -30,6 +31,7 @@ import {
   resumoDoEncerramento,
   slugDe,
   slugLivre,
+  tempoMedioAteContratar,
   textoLimpo,
   transicaoPermitida,
   TRIAR_ANTIGO_MS,
@@ -115,62 +117,96 @@ export class VagasService {
   async listar(ctx: ContextoDoRh) {
     const empresaId = empresaDoRh(ctx);
     const agora = Date.now();
-    const [vagas, contagens, novos, antigos, pagina] = await Promise.all([
-      this.prisma.vaga.findMany({
-        where: { empresaId },
-        orderBy: { atualizadoEm: "desc" },
-        select: {
-          id: true,
-          codigo: true,
-          slug: true,
-          situacao: true,
-          titulo: true,
-          area: true,
-          nivel: true,
-          modeloTrabalho: true,
-          modeloTrabalhoOutro: true,
-          regime: true,
-          regimeOutro: true,
-          cidade: true,
-          uf: true,
-          etapaAlcancada: true,
-          metaDias: true,
-          publicadaEm: true,
-          encerradaEm: true,
-          primeiraContratacaoEm: true,
-          criadoEm: true,
-          atualizadoEm: true,
-          atualizadoPorNome: true,
-        },
-      }),
-      this.prisma.candidatura.groupBy({
-        by: ["vagaId", "etapa"],
-        where: { empresaId, ...ATIVA },
-        _count: { _all: true },
-      }),
-      this.prisma.candidatura.groupBy({
-        by: ["vagaId"],
-        where: {
-          empresaId,
-          ...ATIVA,
-          criadoEm: { gte: new Date(agora - NOVO_MS) },
-        },
-        _count: { _all: true },
-      }),
-      // R-105 — por vaga, para o alerta da coluna "Para triar".
-      this.prisma.candidatura.groupBy({
-        by: ["vagaId"],
-        where: {
-          empresaId,
-          ...ATIVA,
-          etapa: "inscritos",
-          etapaDesde: { lt: new Date(agora - TRIAR_ANTIGO_MS) },
-          vaga: { situacao: "publicada" },
-        },
-        _count: { _all: true },
-      }),
-      this.prisma.paginaCarreiras.findUnique({ where: { empresaId } }),
-    ]);
+    const [vagas, contagens, novos, antigos, pagina, contratados, rascunhos] =
+      await Promise.all([
+        this.prisma.vaga.findMany({
+          where: { empresaId },
+          orderBy: { atualizadoEm: "desc" },
+          select: {
+            id: true,
+            codigo: true,
+            slug: true,
+            situacao: true,
+            titulo: true,
+            area: true,
+            nivel: true,
+            modeloTrabalho: true,
+            modeloTrabalhoOutro: true,
+            regime: true,
+            regimeOutro: true,
+            cidade: true,
+            uf: true,
+            etapaAlcancada: true,
+            metaDias: true,
+            publicadaEm: true,
+            encerradaEm: true,
+            primeiraContratacaoEm: true,
+            criadoEm: true,
+            atualizadoEm: true,
+            atualizadoPorNome: true,
+            salarioMinimo: true,
+            salarioMaximo: true,
+            beneficios: true,
+          },
+        }),
+        this.prisma.candidatura.groupBy({
+          by: ["vagaId", "etapa"],
+          where: { empresaId, ...ATIVA },
+          _count: { _all: true },
+        }),
+        this.prisma.candidatura.groupBy({
+          by: ["vagaId"],
+          where: {
+            empresaId,
+            ...ATIVA,
+            criadoEm: { gte: new Date(agora - NOVO_MS) },
+          },
+          _count: { _all: true },
+        }),
+        // R-105 — por vaga, para o alerta da coluna "Para triar".
+        this.prisma.candidatura.groupBy({
+          by: ["vagaId"],
+          where: {
+            empresaId,
+            ...ATIVA,
+            etapa: "inscritos",
+            etapaDesde: { lt: new Date(agora - TRIAR_ANTIGO_MS) },
+            vaga: { situacao: "publicada" },
+          },
+          _count: { _all: true },
+        }),
+        this.prisma.paginaCarreiras.findUnique({ where: { empresaId } }),
+        // T232 — "Quem foi contratado" (encerradas): a primeira contratação.
+        this.prisma.candidatura.findMany({
+          where: { empresaId, ...ATIVA, contratadaEm: { not: null } },
+          orderBy: { contratadaEm: "asc" },
+          select: {
+            vagaId: true,
+            nome: true,
+            sobrenome: true,
+            contratadaEm: true,
+          },
+        }),
+        // T232 — "Falta preencher" (rascunhos): a vaga inteira, para as faltas.
+        this.prisma.vaga.findMany({
+          where: { empresaId, situacao: "rascunho" },
+        }),
+      ]);
+    const contratadoPorVaga = new Map<string, { nome: string; em: Date }>();
+    for (const c of contratados) {
+      if (!contratadoPorVaga.has(c.vagaId) && c.contratadaEm) {
+        contratadoPorVaga.set(c.vagaId, {
+          nome: [c.nome, c.sobrenome].filter(Boolean).join(" "),
+          em: c.contratadaEm,
+        });
+      }
+    }
+    const pendentePorVaga = new Map(
+      rascunhos.map((r) => [
+        r.id,
+        etapaPendenteDoRascunho(dadosDaVagaGravada(r)),
+      ]),
+    );
     const porVaga = new Map<string, Record<Etapa, number>>();
     for (const c of contagens) {
       const linha =
@@ -187,7 +223,6 @@ export class VagasService {
       antigos.map((n) => [n.vagaId, n._count._all]),
     );
     const anoAtual = new Date().getFullYear();
-    const dias: number[] = [];
     let paraTriar = 0;
     const itens = vagas.map((v) => {
       const etapas =
@@ -198,23 +233,15 @@ export class VagasService {
         >);
       const total = ETAPAS.reduce((s, e) => s + etapas[e], 0);
       if (v.situacao === "publicada") paraTriar += etapas.inscritos;
-      if (
-        v.primeiraContratacaoEm &&
-        v.publicadaEm &&
-        v.primeiraContratacaoEm.getFullYear() === anoAtual
-      ) {
-        dias.push(
-          Math.max(
-            0,
-            Math.round(
-              (v.primeiraContratacaoEm.getTime() - v.publicadaEm.getTime()) /
-                86_400_000,
-            ),
-          ),
-        );
-      }
+      const { salarioMinimo, salarioMaximo, beneficios, ...resto } = v;
+      const contratado = contratadoPorVaga.get(v.id) ?? null;
       return {
-        ...v,
+        ...resto,
+        salarioMinimo: salarioMinimo === null ? null : Number(salarioMinimo),
+        salarioMaximo: salarioMaximo === null ? null : Number(salarioMaximo),
+        beneficios: Array.isArray(beneficios) ? beneficios.length : 0,
+        contratado,
+        etapaPendente: pendentePorVaga.get(v.id) ?? null,
         candidatos: {
           total,
           novos: novosPorVaga.get(v.id) ?? 0,
@@ -228,10 +255,15 @@ export class VagasService {
         abertas: vagas.filter((v) => v.situacao === "publicada").length,
         paraTriar,
         paraTriarAntigos: antigos.reduce((s, n) => s + n._count._all, 0),
-        diasAteContratar:
-          dias.length === 0
-            ? null
-            : Math.round(dias.reduce((a, b) => a + b, 0) / dias.length),
+        // T232 — encerradas no ano com contratado ou aprovado.
+        diasAteContratar: tempoMedioAteContratar(
+          itens.map((v) => ({
+            ...v,
+            contratou:
+              v.contratado !== null || v.candidatos.etapas.aprovados > 0,
+          })),
+          anoAtual,
+        ),
       },
       carreiras: pagina ? { codigo: pagina.codigo, slug: pagina.slug } : null,
       vagas: itens,
@@ -360,6 +392,8 @@ export class VagasService {
           base.length >= 3 ? base : `${base}-carreiras`,
           await enderecosDeOutras(tx, empresaId),
         ),
+        // T232 — nasce com o nome da empresa (o editor exige um nome).
+        nomeNaPagina: [...empresa.nome.trim()].slice(0, 80).join("") || null,
       },
     });
   }

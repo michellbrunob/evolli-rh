@@ -6,8 +6,11 @@
  * zoom próprio. Word e HEIC o navegador não mostra sem programa extra: só
  * abrir ou baixar. Só abre quando a pessoa pede (cada abertura conta como
  * leitura do currículo).
+ *
+ * T232 — R-15: na aba Currículo da ficha ele abre sozinho (`automatico`),
+ * com o nome do arquivo e "Substituir" (`extra`) na mesma barra.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "../../ui";
 import { IconeBaixarArquivo, IconeVer } from "../../ui/icones";
 import type { ClienteDoRecrutamento } from "../../api/recrutamentoClient";
@@ -38,6 +41,9 @@ export function VisualizadorDeCurriculo({
   cliente,
   curriculo,
   nome,
+  automatico = false,
+  arquivo,
+  extra,
 }: {
   readonly cliente: Pick<
     ClienteDoRecrutamento,
@@ -46,10 +52,16 @@ export function VisualizadorDeCurriculo({
   readonly curriculo: { readonly id: string; readonly formato: string };
   /** Nome da pessoa, para o título acessível do quadro. */
   readonly nome: string;
+  /** T232 — abre sem pedir (a aba Currículo já é o pedido). */
+  readonly automatico?: boolean;
+  /** T232 — o nome do arquivo, no começo da barra. */
+  readonly arquivo?: string | null;
+  /** T232 — ação a mais na barra (ex.: "Substituir"). */
+  readonly extra?: ReactNode;
 }) {
   const formato = curriculo.formato.toLowerCase();
   const visivel = abreNaTela(formato);
-  const [pedido, setPedido] = useState(false);
+  const [pedido, setPedido] = useState(automatico);
   const [url, setUrl] = useState<string | null>(null);
   const [falha, setFalha] = useState(false);
   const [zoom, setZoom] = useState(100);
@@ -57,10 +69,10 @@ export function VisualizadorDeCurriculo({
 
   // Trocou a versão: fecha o visualizador.
   useEffect(() => {
-    setPedido(false);
+    setPedido(automatico);
     setFalha(false);
     setZoom(100);
-  }, [curriculo.id]);
+  }, [curriculo.id, automatico]);
 
   useEffect(() => {
     if (!pedido || !visivel) return;
@@ -88,15 +100,24 @@ export function VisualizadorDeCurriculo({
 
   const acoes = (
     <div className="recrut__acoes">
+      {arquivo ? (
+        <span className="recrut__mudo recrut-visualizador__arquivo">
+          {arquivo}
+        </span>
+      ) : null}
+      {extra}
       <a
-        className="recrut__chip"
+        className="evolli-button evolli-button--secondary"
         href={cliente.urlDoCurriculo(curriculo.id, true)}
         target="_blank"
         rel="noopener noreferrer"
       >
         <IconeVer tamanho={16} /> Abrir em outra aba
       </a>
-      <a className="recrut__chip" href={cliente.urlDoCurriculo(curriculo.id)}>
+      <a
+        className="evolli-button evolli-button--secondary"
+        href={cliente.urlDoCurriculo(curriculo.id)}
+      >
         <IconeBaixarArquivo tamanho={16} /> Baixar
       </a>
     </div>
@@ -124,11 +145,12 @@ export function VisualizadorDeCurriculo({
             Ver o currículo aqui
           </Button>
           <a
-            className="recrut__chip"
+            className="evolli-button evolli-button--secondary"
             href={cliente.urlDoCurriculo(curriculo.id)}
           >
             <IconeBaixarArquivo tamanho={16} /> Baixar
           </a>
+          {extra}
         </div>
       </div>
     );
@@ -136,6 +158,7 @@ export function VisualizadorDeCurriculo({
 
   return (
     <div className="recrut-visualizador">
+      {automatico ? acoes : null}
       {formato !== "pdf" && url ? (
         <div className="recrut__acoes" role="group" aria-label="Zoom">
           <Button
@@ -186,7 +209,7 @@ export function VisualizadorDeCurriculo({
           />
         </div>
       )}
-      {acoes}
+      {automatico ? null : acoes}
     </div>
   );
 }

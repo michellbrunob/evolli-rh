@@ -763,8 +763,12 @@ button.cadastro-etapas__etapa-passo:focus-visible {
   }
 }
 
+/* backwards: a animação não fica ativa depois de terminar; se ficasse, a
+   etapa viraria uma camada própria e as listas abertas nela passariam por
+   baixo do rodapé fixo. */
 .cadastro-etapas__etapa:not([hidden]) {
-  animation: cadastro-etapas-entra 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: cadastro-etapas-entra 220ms cubic-bezier(0.22, 1, 0.36, 1)
+    backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {

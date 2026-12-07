@@ -1,17 +1,34 @@
 /**
  * T231 — R-18: a aba Indicadores da vaga (D-26, D-27). Os números vêm
  * prontos do servidor (pessoas excluídas a pedido nunca contam); a tela só
- * mostra e exporta (planilha e PDF sem nomes de pessoas). Com menos de 3
- * candidatos no período, só o aviso, sem gráficos (D-26). R-108: tabela das
+ * mostra e exporta (planilha e PDF sem nomes de pessoas). R-108: tabela das
  * reprovações com busca e paginação; R-109: destaque "Para triar".
+ *
+ * T232 — paridade com a referência: período "desde a abertura / 30 / 7
+ * dias"; exportar com três saídas (candidatos, indicadores e o relatório em
+ * PDF); quatro cartões no topo (candidatos com os últimos 14 dias, em
+ * andamento por etapa, taxa de aprovação sobre os candidatos e tempo até
+ * decidir); destaques "gargalo" (leva à lista da etapa) e "para triar"
+ * (abre quem espera há mais tempo); seções Atração, Funil e velocidade,
+ * Perfil dos candidatos e Andamento do RH. Com menos de 3 candidatos na
+ * vaga, só os cartões de candidatos, tempo e meta; período sem candidatura,
+ * o aviso com "Ver desde a abertura" e a situação de hoje. Sem IA (sem nota
+ * nem "bons candidatos").
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { EmptyState } from "../../components";
 import {
   Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../ui";
 import {
@@ -34,6 +51,7 @@ import { useAvisar } from "../pesquisas/avisos";
 import { IconeBuscar } from "../../ui/icones";
 import { PaginacaoMostrando } from "./PaginacaoMostrando";
 import "./RecrutamentoBanco.css";
+import "./RecrutamentoDetalhe.css";
 import {
   pdfDosIndicadores,
   planilhaDosIndicadores,
@@ -45,9 +63,10 @@ import {
   EXPERIENCIAS,
   NOME_DA_ETAPA,
 } from "./regrasDoRecrutamento";
+import { andamentoDaMeta, serieDaAtracao } from "./regrasDoFunil";
 
 const PERIODOS: readonly { valor: PeriodoDosIndicadores; rotulo: string }[] = [
-  { valor: "tudo", rotulo: "Desde a publicação" },
+  { valor: "tudo", rotulo: "Desde a abertura" },
   { valor: "30", rotulo: "Últimos 30 dias" },
   { valor: "7", rotulo: "Últimos 7 dias" },
 ];
@@ -68,23 +87,25 @@ const FAIXAS = [
 const pct = (n: number | null) => (n === null ? "—" : `${n}%`);
 const diasOuTraco = (n: number | null) => (n === null ? "—" : dias(n));
 
-function Numero({
-  valor,
+/** Um cartão do topo: rótulo, número grande, um desenho e o detalhe. */
+function Cartao({
   rotulo,
+  valor,
   detalhe,
+  children,
 }: {
-  readonly valor: string;
   readonly rotulo: string;
-  readonly detalhe?: string | null;
+  readonly valor: string;
+  readonly detalhe?: ReactNode;
+  readonly children?: ReactNode;
 }) {
   return (
-    <div className="recrut__indicador">
-      <span className="recrut__indicador-valor">{valor}</span>
-      <span className="recrut__indicador-rotulo">{rotulo}</span>
-      {detalhe ? (
-        <span className="recrut__mudo recrut__detalhe">{detalhe}</span>
-      ) : null}
-    </div>
+    <section className="recrut-ind__cartao" aria-label={rotulo}>
+      <span className="recrut-ind__rotulo">{rotulo}</span>
+      <span className="recrut-ind__valor">{valor}</span>
+      {children}
+      {detalhe ? <span className="recrut__mudo">{detalhe}</span> : null}
+    </section>
   );
 }
 
@@ -115,21 +136,92 @@ function Barras({
   );
 }
 
+/** Colunas verticais (dia ou semana), com o rótulo de cada ponto. */
+function Colunas({
+  pontos,
+  rotulo,
+  mini = false,
+}: {
+  readonly pontos: readonly { dia: string; total: number }[];
+  readonly rotulo: string;
+  readonly mini?: boolean;
+}) {
+  const maior = Math.max(1, ...pontos.map((x) => x.total));
+  return (
+    <ol
+      className={mini ? "recrut__colunas recrut-ind__mini" : "recrut__colunas"}
+      aria-label={rotulo}
+    >
+      {pontos.map((s) => (
+        <li
+          key={s.dia}
+          className="recrut__colunas-item"
+          aria-label={`${diaMesCurto(s.dia)}: ${candidatos(s.total)}`}
+        >
+          <span
+            className="recrut__colunas-valor"
+            style={{ height: `${(s.total / maior) * 100}%` }}
+          />
+          {mini ? null : (
+            <span className="recrut__colunas-dia" aria-hidden="true">
+              {diaMesCurto(s.dia)}
+            </span>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Uma seção com título e a frase que diz o que ela responde. */
+function Secao({
+  id,
+  titulo,
+  subtitulo,
+  children,
+}: {
+  readonly id: string;
+  readonly titulo: string;
+  readonly subtitulo: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section className="recrut-ind__secao" aria-labelledby={id}>
+      <header>
+        <h2 id={id}>{titulo}</h2>
+        <p className="recrut__mudo">{subtitulo}</p>
+      </header>
+      {children}
+    </section>
+  );
+}
+
 export function IndicadoresDaVaga({
   cliente,
   vagaId,
   titulo,
   empresaNome,
+  publicadaEm = null,
   onAbrirCandidato,
-  onTriar,
+  onExportarCandidatos,
+  onVerEtapa,
+  onAbrirQuadro,
+  onDefinirMeta,
 }: {
   readonly cliente: ClienteDoRecrutamento;
   readonly vagaId: string;
   readonly titulo: string;
   readonly empresaNome: string;
+  /** Quando a vaga abriu (o cabeçalho com poucos candidatos). */
+  readonly publicadaEm?: string | null;
   readonly onAbrirCandidato: (candidaturaId: string) => void;
-  /** R-109 — "Triar agora": o funil em lista, só com Inscritos. */
-  readonly onTriar?: () => void;
+  /** A planilha de candidatos (a mesma do menu da vaga). */
+  readonly onExportarCandidatos?: () => void;
+  /** "Ver quem está em {etapa}": a lista do funil só com a etapa. */
+  readonly onVerEtapa?: (etapa: EtapaEmAndamento) => void;
+  readonly onAbrirQuadro?: () => void;
+  /** "Definir meta": a aba Sobre com a meta aberta. */
+  readonly onDefinirMeta?: () => void;
 }) {
   const avisar = useAvisar();
   const [periodo, setPeriodo] = useState<PeriodoDosIndicadores>("tudo");
@@ -162,6 +254,43 @@ export function IndicadoresDaVaga({
     }
   }
 
+  const exportarMenu = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="secondary" disabled={!d}>
+          <IconeBaixarArquivo tamanho={16} />
+          Exportar
+          <IconeAbrir tamanho={12} />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <p className="recrut__menu-rotulo">Planilha</p>
+        {onExportarCandidatos ? (
+          <DropdownMenuItem
+            icone={<IconePlanilha tamanho={16} />}
+            onSelect={onExportarCandidatos}
+          >
+            Candidatos da vaga (.xlsx)
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuItem
+          icone={<IconePlanilha tamanho={16} />}
+          onSelect={() => exportar("xlsx")}
+        >
+          Indicadores (.xlsx)
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <p className="recrut__menu-rotulo">Para compartilhar</p>
+        <DropdownMenuItem
+          icone={<IconeDocumento tamanho={16} />}
+          onSelect={() => exportar("pdf")}
+        >
+          Relatório de indicadores (PDF)
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   const barra = (
     <div className="recrut__filtros">
       <div className="recrut__escolhas" role="group" aria-label="Período">
@@ -177,31 +306,8 @@ export function IndicadoresDaVaga({
           </button>
         ))}
       </div>
-      <div className="recrut__empurrar">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="secondary" disabled={!d}>
-              <IconeBaixarArquivo tamanho={16} />
-              Exportar
-              <IconeAbrir tamanho={12} />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            <DropdownMenuItem
-              icone={<IconePlanilha tamanho={16} />}
-              onSelect={() => exportar("xlsx")}
-            >
-              Planilha (Excel)
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              icone={<IconeDocumento tamanho={16} />}
-              onSelect={() => exportar("pdf")}
-            >
-              Relatório em PDF
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+      <span className="recrut__empurrar" />
+      {exportarMenu}
     </div>
   );
 
@@ -226,196 +332,394 @@ export function IndicadoresDaVaga({
       </div>
     );
   }
+
+  const tempo = d.tempoAberta;
+  const tempoDeVagaAberta = (
+    <div className="recrut-ind__bloco">
+      <h3>Tempo de vaga aberta</h3>
+      <p className="recrut__mudo">
+        Esta vaga comparada às vagas que a empresa já fechou nos últimos 12
+        meses.
+      </p>
+      {tempo.mediaEmpresa === null && tempo.maisRapida === null ? (
+        <>
+          <dl className="recrut__dl">
+            <dt>Aberta há</dt>
+            <dd>{diasOuTraco(tempo.dias)}</dd>
+          </dl>
+          <p className="recrut__mudo">
+            Ainda não há vagas fechadas para comparar.
+          </p>
+        </>
+      ) : (
+        <dl className="recrut__dl">
+          <dt>Esta vaga</dt>
+          <dd>{diasOuTraco(tempo.dias)}</dd>
+          <dt>Média da empresa</dt>
+          <dd>{diasOuTraco(tempo.mediaEmpresa)}</dd>
+          <dt>Média da área</dt>
+          <dd>{diasOuTraco(tempo.mediaArea)}</dd>
+          <dt>Mais rápida</dt>
+          <dd>{diasOuTraco(tempo.maisRapida)}</dd>
+        </dl>
+      )}
+    </div>
+  );
+
+  // D-26 — com menos de 3 candidatos na vaga, sem gráficos: candidatos,
+  // tempo no processo e a meta para fechar.
+  if (d.poucos) {
+    const meta = d.meta ? andamentoDaMeta(d.meta) : null;
+    return (
+      <div className="recrut">
+        <div className="recrut__filtros">
+          <p className="recrut__mudo" style={{ margin: 0 }}>
+            {publicadaEm
+              ? `Desde a abertura em ${dataCurta(publicadaEm)} · atualizado agora`
+              : "Desde a abertura · atualizado agora"}
+          </p>
+          <span className="recrut__empurrar" />
+          {exportarMenu}
+        </div>
+        <div className="recrut-ind__cartoes recrut-ind__cartoes--3">
+          <Cartao
+            rotulo="Candidatos"
+            valor={String(d.total)}
+            detalhe={
+              d.total === 0
+                ? "Ninguém se candidatou ainda"
+                : `${d.total === 1 ? "chegou" : "chegaram"} desde a abertura`
+            }
+          />
+          <Cartao
+            rotulo="Tempo no processo"
+            valor={diasOuTraco(tempo.dias)}
+            detalhe="desde a abertura da vaga"
+          />
+          <Cartao
+            rotulo="Meta para fechar"
+            valor={d.meta ? dias(d.meta.metaDias) : "Sem meta"}
+            detalhe={
+              meta ? (
+                <span data-atrasada={meta.atrasada || undefined}>
+                  {meta.texto}
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="recrut__link"
+                  onClick={onDefinirMeta}
+                >
+                  Definir meta
+                </button>
+              )
+            }
+          >
+            {meta && d.meta ? (
+              <div className="recrut-ind__progresso">
+                <span className="recrut__barras-trilho" aria-hidden="true">
+                  <span
+                    className="recrut__barras-valor"
+                    style={{
+                      width: `${(meta.passados / d.meta.metaDias) * 100}%`,
+                    }}
+                  />
+                </span>
+                <span className="recrut__mudo">
+                  {meta.passados} de {dias(d.meta.metaDias)}
+                </span>
+              </div>
+            ) : null}
+          </Cartao>
+        </div>
+        <EmptyState
+          headingLevel={2}
+          title="Os gráficos aparecem conforme a vaga anda"
+          description="A partir do terceiro candidato entram o funil, a velocidade de cada etapa e o perfil de quem se candidatou. Antes disso, os números mudam demais para orientar decisões."
+        />
+      </div>
+    );
+  }
+
   if (d.total === 0) {
     return (
       <div className="recrut">
         {barra}
         <EmptyState
           headingLevel={2}
-          title="Nenhum candidato no período"
-          description="Os indicadores aparecem quando chegam candidaturas. Troque o período ou divulgue a vaga."
+          title={`Nenhuma candidatura nos últimos ${periodo === "tudo" ? "dias" : dias(Number(periodo))}`}
+          description="Troque o período para ver os números desde a abertura."
+          action={
+            <Button variant="secondary" onClick={() => setPeriodo("tudo")}>
+              Ver desde a abertura
+            </Button>
+          }
         />
+        <Secao
+          id="ind-hoje"
+          titulo="Situação de hoje"
+          subtitulo="O que não depende do período escolhido."
+        >
+          {tempoDeVagaAberta}
+        </Secao>
       </div>
     );
   }
 
-  const triar = () => {
-    if (onTriar) onTriar();
-    else
-      window.location.hash = `#/recrutamento/vaga/${encodeURIComponent(vagaId)}?vista=lista&etapa=inscritos`;
-  };
-  const paraTriar =
-    d.semTriagem > 0 ? (
-      <section className="recrut-destaque" aria-labelledby="ind-triar">
-        <div className="recrut-destaque__texto">
-          <h2 id="ind-triar" className="recrut__so-leitor">
-            Para triar
-          </h2>
-          <strong aria-hidden="true">Para triar</strong>
-          <span className="recrut__mudo">
-            {d.semTriagem === 1
-              ? "1 candidato esperando a triagem"
-              : `${d.semTriagem} candidatos esperando a triagem`}
-          </span>
-        </div>
-        <Button variant="primary" onClick={triar}>
-          Triar agora
-        </Button>
-      </section>
-    ) : null;
-
-  // D-26: com menos de 3 candidatos no período, só o aviso (sem gráficos).
-  if (d.poucos) {
-    return (
-      <div className="recrut">
-        {barra}
-        {paraTriar}
-        <EmptyState
-          headingLevel={2}
-          title="Os gráficos chegam com a vaga andando"
-          description={`${d.total === 1 ? "Há 1 candidato" : `Há ${d.total} candidatos`} no período. Os indicadores aparecem a partir do terceiro: antes disso, os números mudam demais para orientar decisões.`}
-        />
-      </div>
-    );
-  }
-
-  const tempo = d.tempoAberta;
+  const andamento = EM_ANDAMENTO.map((e) => ({ etapa: e, n: d.ondeEstao[e] }));
+  const atracao = serieDaAtracao(d.porDia);
+  const melhorDia = d.melhorDia;
   return (
     <div className="recrut">
       {barra}
 
-      <section className="recrut__resumo" aria-label="Resumo">
-        <Numero
+      <div className="recrut-ind__cartoes">
+        <Cartao
+          rotulo="Candidatos"
           valor={String(d.total)}
-          rotulo={d.total === 1 ? "candidato" : "candidatos"}
-          detalhe={`${d.ultimos7} nos últimos 7 dias`}
-        />
-        <Numero
+          detalhe={
+            d.ultimos7 > 0
+              ? `+${d.ultimos7} nos últimos 7 dias`
+              : "Nenhum nos últimos 7 dias"
+          }
+        >
+          <Colunas pontos={d.serie14} rotulo="Últimos 14 dias" mini />
+        </Cartao>
+        <Cartao
+          rotulo="Em andamento"
           valor={String(d.emAndamento)}
-          rotulo="em andamento"
           detalhe={
-            d.semTriagem > 0
-              ? `${d.semTriagem} ainda sem triagem`
-              : "Todos já passaram pela triagem"
+            d.emAndamento === 0
+              ? "Ninguém em andamento"
+              : d.semTriagem > 0
+                ? `${d.semTriagem} ainda sem triagem`
+                : "Todos já passaram pela triagem"
           }
-        />
-        <Numero
-          valor={pct(d.taxaAprovacao)}
-          rotulo="taxa de aprovação"
-          detalhe="Aprovados entre os já decididos"
-        />
-        <Numero
-          valor={diasOuTraco(d.tempoAteDecidir)}
-          rotulo="em média até decidir"
-          detalhe={
-            d.gargalo
-              ? `Etapa mais lenta: ${NOME_DA_ETAPA[d.gargalo.etapa]} (${dias(d.gargalo.dias)})`
-              : null
-          }
-        />
-      </section>
-      {paraTriar}
-
-      <div className="recrut__grade-2">
-        <section className="recrut__secao" aria-labelledby="ind-chegada">
-          <h2 id="ind-chegada">Chegada de candidaturas</h2>
-          <p className="recrut__mudo">
-            {d.diasSemCandidatura === 0
-              ? "Chegou candidatura em todos os dias do período."
-              : `${dias(d.diasSemCandidatura)} sem candidatura no período.`}
-            {d.melhorDia
-              ? ` Dia com mais inscrições: ${diaMesCurto(d.melhorDia.dia)} (${candidatos(d.melhorDia.total)}).`
-              : ""}
-          </p>
-          <ol className="recrut__colunas" aria-label="Últimos 14 dias">
-            {d.serie14.map((s) => {
-              const maior = Math.max(1, ...d.serie14.map((x) => x.total));
-              return (
-                <li
-                  key={s.dia}
-                  className="recrut__colunas-item"
-                  aria-label={`${diaMesCurto(s.dia)}: ${candidatos(s.total)}`}
-                >
+        >
+          {d.emAndamento > 0 ? (
+            <div
+              className="recrut-ind__pilha"
+              role="img"
+              aria-label={andamento
+                .map((a) => `${NOME_DA_ETAPA[a.etapa]}: ${a.n}`)
+                .join(", ")}
+            >
+              {andamento
+                .filter((a) => a.n > 0)
+                .map((a) => (
                   <span
-                    className="recrut__colunas-valor"
-                    style={{ height: `${(s.total / maior) * 100}%` }}
+                    key={a.etapa}
+                    data-etapa={a.etapa}
+                    style={{ flexGrow: a.n }}
                   />
-                  <span className="recrut__colunas-dia" aria-hidden="true">
-                    {diaMesCurto(s.dia)}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </section>
+                ))}
+            </div>
+          ) : null}
+        </Cartao>
+        <Cartao
+          rotulo="Taxa de aprovação"
+          valor={pct(d.taxaAprovacao)}
+          detalhe={`${plural(d.aprovados, "aprovado", "aprovados")} de ${d.total}`}
+        />
+        <Cartao
+          rotulo="Tempo até decidir"
+          valor={diasOuTraco(d.tempoAteDecidir)}
+          detalhe={
+            d.tempoAteDecidir === null
+              ? "Aparece quando alguém for aprovado ou reprovado"
+              : "da inscrição à decisão"
+          }
+        />
+      </div>
 
-        <section className="recrut__secao" aria-labelledby="ind-funil">
-          <h2 id="ind-funil">Funil</h2>
-          <table className="recrut__tabela">
-            <thead>
-              <tr>
-                <th scope="col">Etapa</th>
-                <th scope="col">Chegaram</th>
-                <th scope="col">Seguiram</th>
-                <th scope="col">Tempo médio</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.funil.map((f) => (
-                <tr key={f.etapa}>
-                  <th scope="row">{NOME_DA_ETAPA[f.etapa]}</th>
-                  <td>{f.chegaram}</td>
-                  <td>{pct(f.seguiram)}</td>
-                  <td>{diasOuTraco(f.diasMedios)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+      {d.gargalo || d.paraTriar ? (
+        <div className="recrut-ind__destaques">
+          {d.gargalo ? (
+            <section className="recrut-destaque" aria-labelledby="ind-gargalo">
+              <div className="recrut-destaque__texto">
+                <span className="recrut__mudo">Gargalo</span>
+                <strong id="ind-gargalo">
+                  {NOME_DA_ETAPA[d.gargalo.etapa]} é a etapa mais lenta
+                </strong>
+                <span className="recrut__mudo">
+                  Candidatos esperam {dias(d.gargalo.dias)} por uma decisão.
+                </span>
+              </div>
+              {onVerEtapa ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => onVerEtapa(d.gargalo!.etapa)}
+                >
+                  Ver quem está em {NOME_DA_ETAPA[d.gargalo.etapa]}
+                </Button>
+              ) : null}
+            </section>
+          ) : null}
+          {d.paraTriar ? (
+            <section className="recrut-destaque" aria-labelledby="ind-triar">
+              <div className="recrut-destaque__texto">
+                <span className="recrut__mudo">Para triar</span>
+                <strong id="ind-triar">
+                  {d.paraTriar.total === 1
+                    ? "1 candidato esperando triagem"
+                    : `${d.paraTriar.total} candidatos esperando triagem`}
+                </strong>
+                <span className="recrut__mudo">
+                  {d.paraTriar.dias === 0
+                    ? "O mais antigo se inscreveu hoje."
+                    : `O mais antigo se inscreveu há ${dias(d.paraTriar.dias)}.`}
+                </span>
+              </div>
+              <Button
+                variant="primary"
+                onClick={() => onAbrirCandidato(d.paraTriar!.id)}
+              >
+                Triar agora
+              </Button>
+            </section>
+          ) : null}
+        </div>
+      ) : null}
 
-        <section className="recrut__secao" aria-labelledby="ind-onde">
-          <h2 id="ind-onde">Onde estão agora</h2>
-          <Barras
-            rotulo="Candidatos por etapa"
-            itens={(
-              [
-                "inscritos",
-                "triagem",
-                "entrevista",
-                "aprovados",
-                "reprovados",
-              ] as const
-            ).map((e) => ({ rotulo: NOME_DA_ETAPA[e], valor: d.ondeEstao[e] }))}
+      <Secao
+        id="ind-atracao"
+        titulo="Atração"
+        subtitulo="Quantas pessoas se candidataram e quando."
+      >
+        <div className="recrut-ind__bloco">
+          <h3>
+            {atracao.semanal
+              ? "Candidaturas por semana"
+              : "Candidaturas por dia"}
+          </h3>
+          <Colunas
+            pontos={atracao.pontos}
+            rotulo={
+              atracao.semanal
+                ? "Candidaturas por semana"
+                : "Candidaturas por dia"
+            }
           />
-        </section>
-
-        <section className="recrut__secao" aria-labelledby="ind-tempo">
-          <h2 id="ind-tempo">Tempo da vaga</h2>
-          <dl className="recrut__dl">
-            <dt>Aberta há</dt>
-            <dd>{diasOuTraco(tempo.dias)}</dd>
-            <dt>Média da empresa</dt>
-            <dd>{diasOuTraco(tempo.mediaEmpresa)}</dd>
-            <dt>Média da área</dt>
-            <dd>{diasOuTraco(tempo.mediaArea)}</dd>
-            <dt>Mais rápida</dt>
-            <dd>{diasOuTraco(tempo.maisRapida)}</dd>
-            <dt>Meta</dt>
-            <dd>
-              {d.meta
-                ? d.meta.restantes >= 0
-                  ? `${dias(d.meta.metaDias)} · faltam ${dias(d.meta.restantes)}`
-                  : `${dias(d.meta.metaDias)} · passou ${dias(-d.meta.restantes)}`
-                : "Sem meta"}
-            </dd>
+          <dl className="recrut-ind__numeros">
+            <div>
+              <dt>Total</dt>
+              <dd>{d.total}</dd>
+            </div>
+            <div>
+              <dt>Últimos 7 dias</dt>
+              <dd>{d.ultimos7}</dd>
+            </div>
+            <div>
+              <dt>Melhor dia</dt>
+              <dd>
+                {melhorDia
+                  ? `${diaMesCurto(melhorDia.dia)} · ${melhorDia.total}`
+                  : "—"}
+              </dd>
+            </div>
+            <div>
+              <dt>Dias sem candidatura</dt>
+              <dd>
+                {d.diasSemCandidatura} de {d.porDia.length}
+              </dd>
+            </div>
           </dl>
-          <p className="recrut__mudo">
-            As médias consideram as vagas com contratação nos últimos 12 meses.
-          </p>
-        </section>
+        </div>
+      </Secao>
 
-        <section className="recrut__secao" aria-labelledby="ind-parados">
-          <h2 id="ind-parados">Tempo parado na etapa</h2>
+      <Secao
+        id="ind-funil"
+        titulo="Funil e velocidade"
+        subtitulo="Quem avançou em cada etapa e quanto tempo ficou nela."
+      >
+        <div className="recrut__grade-2">
+          <div className="recrut-ind__bloco">
+            <h3>Funil de conversão</h3>
+            <table className="recrut__tabela">
+              <thead>
+                <tr>
+                  <th scope="col">Etapa</th>
+                  <th scope="col">Chegaram</th>
+                  <th scope="col">Seguiram</th>
+                  <th scope="col">Tempo médio</th>
+                </tr>
+              </thead>
+              <tbody>
+                {d.funil.map((f) => (
+                  <tr key={f.etapa}>
+                    <th scope="row">
+                      {NOME_DA_ETAPA[f.etapa]}
+                      {f.maisLenta ? (
+                        <span className="recrut__selo">Etapa mais lenta</span>
+                      ) : null}
+                    </th>
+                    <td>{f.chegaram}</td>
+                    <td>{pct(f.seguiram)}</td>
+                    <td>{diasOuTraco(f.diasMedios)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="recrut-ind__bloco">
+            <h3>Onde estão agora</h3>
+            <Barras
+              rotulo="Candidatos por etapa"
+              itens={(
+                [
+                  "inscritos",
+                  "triagem",
+                  "entrevista",
+                  "aprovados",
+                  "reprovados",
+                ] as const
+              ).map((e) => ({
+                rotulo: NOME_DA_ETAPA[e],
+                valor: d.ondeEstao[e],
+              }))}
+            />
+            {onAbrirQuadro ? (
+              <div>
+                <Button variant="subtle" onClick={onAbrirQuadro}>
+                  Abrir quadro
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        </div>
+        {tempoDeVagaAberta}
+      </Secao>
+
+      <Secao
+        id="ind-perfil"
+        titulo="Perfil dos candidatos"
+        subtitulo="Quanta experiência têm as pessoas que se candidataram."
+      >
+        <div className="recrut-ind__bloco">
+          <h3>Anos de experiência</h3>
+          <Barras
+            rotulo="Candidatos por experiência"
+            itens={[
+              ...Object.entries(EXPERIENCIAS).map(([chave, rotulo]) => ({
+                rotulo,
+                valor: d.experiencia[chave] ?? 0,
+              })),
+              {
+                rotulo: "Não informada",
+                valor: d.experiencia["nao_informada"] ?? 0,
+              },
+            ]}
+          />
+        </div>
+      </Secao>
+
+      <Secao
+        id="ind-rh"
+        titulo="Andamento do RH"
+        subtitulo="Quanto tempo cada candidato está esperando e como terminaram as reprovações."
+      >
+        <div className="recrut-ind__bloco">
+          <h3>Tempo parado na etapa</h3>
           <table className="recrut__tabela">
             <thead>
               <tr>
@@ -440,9 +744,9 @@ export function IndicadoresDaVaga({
           </table>
           {d.esperando.length > 0 ? (
             <>
-              <h3 className="recrut__subtitulo-secao">
+              <h4 className="recrut__subtitulo-secao">
                 Esperando há mais tempo
-              </h3>
+              </h4>
               <ul className="recrut__linha-do-tempo">
                 {d.esperando.map((p) => (
                   <li key={p.id}>
@@ -461,61 +765,43 @@ export function IndicadoresDaVaga({
               </ul>
             </>
           ) : null}
-        </section>
-
-        <section className="recrut__secao" aria-labelledby="ind-exp">
-          <h2 id="ind-exp">Experiência dos candidatos</h2>
-          <Barras
-            rotulo="Candidatos por experiência"
-            itens={[
-              ...Object.entries(EXPERIENCIAS).map(([chave, rotulo]) => ({
-                rotulo,
-                valor: d.experiencia[chave] ?? 0,
-              })),
-              {
-                rotulo: "Não informada",
-                valor: d.experiencia["nao_informada"] ?? 0,
-              },
-            ]}
-          />
-        </section>
-      </div>
-
-      <section className="recrut__secao" aria-labelledby="ind-reprov">
-        <h2 id="ind-reprov">Reprovações</h2>
-        {d.reprovacoes.total === 0 ? (
-          <p className="recrut__mudo">Nenhuma reprovação no período.</p>
-        ) : (
-          <>
-            <p className="recrut__mudo">
-              {plural(d.reprovacoes.total, "reprovação", "reprovações")} ·{" "}
-              {pct(d.reprovacoes.retornoPorEmail)} com retorno por e-mail
-            </p>
-            <div className="recrut__grade-2">
-              <Barras
-                rotulo="Reprovações por motivo"
-                itens={d.reprovacoes.porMotivo.map((m) => ({
-                  rotulo: m.nome,
-                  valor: m.total,
-                }))}
+        </div>
+        <div className="recrut-ind__bloco">
+          <h3>Reprovações</h3>
+          {d.reprovacoes.total === 0 ? (
+            <p className="recrut__mudo">Nenhuma reprovação no período.</p>
+          ) : (
+            <>
+              <p className="recrut__mudo">
+                {plural(d.reprovacoes.total, "reprovação", "reprovações")} ·{" "}
+                {pct(d.reprovacoes.retornoPorEmail)} com retorno por e-mail
+              </p>
+              <div className="recrut__grade-2">
+                <Barras
+                  rotulo="Reprovações por motivo"
+                  itens={d.reprovacoes.porMotivo.map((m) => ({
+                    rotulo: m.nome,
+                    valor: m.total,
+                  }))}
+                />
+                <Barras
+                  rotulo="Reprovações por etapa"
+                  itens={(
+                    ["inscritos", "triagem", "entrevista", "aprovados"] as const
+                  ).map((e) => ({
+                    rotulo: `Em ${NOME_DA_ETAPA[e]}`,
+                    valor: d.reprovacoes.porEtapa[e],
+                  }))}
+                />
+              </div>
+              <TabelaDeReprovacoes
+                lista={d.reprovacoes.lista}
+                onAbrirCandidato={onAbrirCandidato}
               />
-              <Barras
-                rotulo="Reprovações por etapa"
-                itens={(
-                  ["inscritos", "triagem", "entrevista", "aprovados"] as const
-                ).map((e) => ({
-                  rotulo: `Em ${NOME_DA_ETAPA[e]}`,
-                  valor: d.reprovacoes.porEtapa[e],
-                }))}
-              />
-            </div>
-            <TabelaDeReprovacoes
-              lista={d.reprovacoes.lista}
-              onAbrirCandidato={onAbrirCandidato}
-            />
-          </>
-        )}
-      </section>
+            </>
+          )}
+        </div>
+      </Secao>
     </div>
   );
 }

@@ -5,6 +5,11 @@
  *
  * O período filtra quem se INSCREVEU nele; o que é "agora" (onde estão,
  * parados na etapa) é sempre a situação de hoje dessas pessoas.
+ *
+ * T232 — paridade com a referência: o aviso de poucos dados olha a vaga toda
+ * (não o período), a taxa de aprovação é sobre os candidatos, o gargalo e a
+ * etapa mais lenta pedem 2 passagens ou mais, "Triar agora" leva a quem
+ * espera há mais tempo em Inscritos e a série diária cobre o período inteiro.
  */
 
 const DIA_MS = 86_400_000;
@@ -34,6 +39,13 @@ const EM_ANDAMENTO: readonly EtapaEmAndamento[] = [
   "triagem",
   "entrevista",
 ];
+/** T232 — o gargalo é etapa de decisão: Inscritos fica de fora. */
+const ETAPAS_DE_DECISAO: readonly EtapaEmAndamento[] = [
+  "triagem",
+  "entrevista",
+];
+/** T232 — passagens mínimas para a média de uma etapa valer na comparação. */
+const MIN_PASSAGENS = 2;
 const EXPERIENCIAS = [
   "sem_experiencia",
   "ate_2_anos",
@@ -97,13 +109,19 @@ export interface FaixasDeParado {
 
 export interface Indicadores {
   readonly periodo: PeriodoDosIndicadores;
+  /** T232 — menos de 3 candidatos na vaga (em qualquer período). */
   readonly poucos: boolean;
   readonly total: number;
   readonly ultimos7: number;
   readonly serie14: readonly { dia: string; total: number }[];
+  /** T232 — as candidaturas dia a dia, do início do período até hoje. */
+  readonly porDia: readonly { dia: string; total: number }[];
   readonly emAndamento: number;
   readonly semTriagem: number;
-  /** Percentual inteiro, ou nulo sem ninguém decidido. */
+  /** T232 — quem está em Inscritos há mais tempo ("Triar agora"). */
+  readonly paraTriar: { total: number; id: string; dias: number } | null;
+  readonly aprovados: number;
+  /** T232 — percentual inteiro dos candidatos aprovados (nulo sem candidato). */
   readonly taxaAprovacao: number | null;
   /** Dias (uma casa), ou nulo sem decisão. */
   readonly tempoAteDecidir: number | null;
@@ -116,6 +134,8 @@ export interface Indicadores {
     /** % dos que chegaram que seguiram para a próxima (nulo na última). */
     seguiram: number | null;
     diasMedios: number | null;
+    /** T232 — a etapa mais lenta (com 2 passagens ou mais, comparada a outra). */
+    maisLenta: boolean;
   }[];
   readonly ondeEstao: Readonly<Record<EtapaDoFunil, number>>;
   readonly tempoAberta: {
@@ -266,12 +286,14 @@ export function calcularIndicadores(e: EntradaDosIndicadores): Indicadores {
       : (e.vaga.publicadaEm ?? inicio);
   const fimDaContagem = e.vaga.encerradaEm ?? agora;
   let diasSemCandidatura = 0;
+  const serieDoPeriodo: { dia: string; total: number }[] = [];
   if (abertura) {
     const fim = diaDeNegocio(fimDaContagem);
     const ultimo = fim < hoje ? fim : hoje;
     let t = Date.parse(`${diaDeNegocio(abertura)}T12:00:00Z`);
     for (let dia = diaDeNegocio(new Date(t)); dia <= ultimo;) {
       if (!porDia.has(dia)) diasSemCandidatura += 1;
+      serieDoPeriodo.push({ dia, total: porDia.get(dia) ?? 0 });
       t += DIA_MS;
       dia = new Date(t).toISOString().slice(0, 10);
     }
@@ -291,7 +313,6 @@ export function calcularIndicadores(e: EntradaDosIndicadores): Indicadores {
 
   // ------------------------------------------------------------ decisão
   const aprovados = ondeEstao.aprovados;
-  const decididos = aprovados + ondeEstao.reprovados;
   const tempos: number[] = [];
   for (const c of cands) {
     const m = momentoDaDecisao(c);
@@ -319,12 +340,33 @@ export function calcularIndicadores(e: EntradaDosIndicadores): Indicadores {
       chegaram,
       seguiram,
       diasMedios: m === null ? null : m,
+      maisLenta: false,
     };
   });
+  // T232 — com 1 passagem só, a média não diz nada: a comparação pede 2 ou
+  // mais. A "etapa mais lenta" do funil só aparece se houver outra para
+  // comparar; o gargalo é de decisão (Triagem ou Entrevista, nunca Inscritos).
+  const passagens = (etapa: EtapaDoFunil) => (estadias.get(etapa) ?? []).length;
+  const comparaveis = funil.filter(
+    (f) =>
+      f.etapa !== "aprovados" &&
+      f.diasMedios !== null &&
+      passagens(f.etapa) >= MIN_PASSAGENS,
+  );
+  if (comparaveis.length > 1) {
+    const lenta = comparaveis.reduce((a, b) =>
+      (b.diasMedios ?? 0) > (a.diasMedios ?? 0) ? b : a,
+    );
+    lenta.maisLenta = true;
+  }
   let gargalo: { etapa: EtapaEmAndamento; dias: number } | null = null;
-  for (const etapa of EM_ANDAMENTO) {
+  for (const etapa of ETAPAS_DE_DECISAO) {
     const m = media(estadias.get(etapa) ?? []);
-    if (m !== null && (!gargalo || m > gargalo.dias)) {
+    if (
+      m !== null &&
+      passagens(etapa) >= MIN_PASSAGENS &&
+      (!gargalo || m > gargalo.dias)
+    ) {
       gargalo = { etapa, dias: m };
     }
   }
@@ -390,6 +432,18 @@ export function calcularIndicadores(e: EntradaDosIndicadores): Indicadores {
     esperando.push({ id: c.id, nome: nomeDe(c), etapa, dias });
   }
   esperando.sort((a, b) => b.dias - a.dias);
+  // T232 — "Triar agora" abre quem está em Inscritos há mais tempo.
+  const naInscricao = cands
+    .filter((c) => c.etapa === "inscritos")
+    .sort((a, b) => a.etapaDesde.getTime() - b.etapaDesde.getTime());
+  const maisAntigo = naInscricao[0];
+  const paraTriar = maisAntigo
+    ? {
+        total: naInscricao.length,
+        id: maisAntigo.id,
+        dias: Math.floor(diasEntre(maisAntigo.etapaDesde, agora)),
+      }
+    : null;
 
   // ---------------------------------------------------------- reprovações
   const reprovadas = cands.filter((c) => c.etapa === "reprovados");
@@ -414,13 +468,16 @@ export function calcularIndicadores(e: EntradaDosIndicadores): Indicadores {
 
   return {
     periodo: e.periodo,
-    poucos: total < 3,
+    poucos: e.candidaturas.length < 3,
     total,
     ultimos7,
     serie14,
+    porDia: serieDoPeriodo,
     emAndamento,
     semTriagem: ondeEstao.inscritos,
-    taxaAprovacao: pct(aprovados, decididos),
+    paraTriar,
+    aprovados,
+    taxaAprovacao: pct(aprovados, total),
     tempoAteDecidir: mediaDecisao === null ? null : umaCasa(mediaDecisao),
     gargalo,
     melhorDia,

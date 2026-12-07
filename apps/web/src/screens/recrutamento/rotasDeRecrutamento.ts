@@ -30,6 +30,27 @@ export type OrdemDoFunil = "recentes" | "antigos" | "nome";
 /** R-115 — a etapa filtrada no funil ("Só Triagem"). */
 export type EtapaDoFiltro =
   "inscritos" | "triagem" | "entrevista" | "aprovados" | "reprovados";
+/**
+ * T232 — a seção aberta na ficha do candidato (`?aba=`). Sem ela, a ficha
+ * abre na reprovação (quem está em Reprovados) ou no roteiro.
+ */
+export type AbaDaFicha =
+  | "reprovacao"
+  | "roteiro"
+  | "curriculo"
+  | "pesquisas"
+  | "anotacoes"
+  | "documentos"
+  | "dados";
+export const ABAS_DA_FICHA: readonly AbaDaFicha[] = [
+  "reprovacao",
+  "roteiro",
+  "curriculo",
+  "pesquisas",
+  "anotacoes",
+  "documentos",
+  "dados",
+];
 
 export type RotaDeRecrutamento =
   | { readonly tela: "lista"; readonly aba: AbaDaLista }
@@ -51,6 +72,8 @@ export type RotaDeRecrutamento =
       readonly tela: "candidato";
       readonly vagaId: string;
       readonly candidaturaId: string;
+      /** T232 — fora do padrão, vai na URL. */
+      readonly aba?: AbaDaFicha;
     }
   | {
       readonly tela: "contratar";
@@ -58,7 +81,12 @@ export type RotaDeRecrutamento =
       readonly candidaturaId: string;
     }
   | { readonly tela: "banco" }
-  | { readonly tela: "talento"; readonly talentoId: string }
+  | {
+      readonly tela: "talento";
+      readonly talentoId: string;
+      /** T232 — R-25: a aba do perfil (fora do padrão "resumo", vai na URL). */
+      readonly aba?: AbaDoTalento;
+    }
   | { readonly tela: "carreiras" }
   | { readonly tela: "importar"; readonly vagaId: string | null };
 
@@ -67,6 +95,17 @@ export const ROTA_DA_LISTA_DE_VAGAS: RotaDeRecrutamento = {
   aba: "abertas",
 };
 export const ROTA_DO_BANCO: RotaDeRecrutamento = { tela: "banco" };
+
+/** T232 — R-25: as abas do perfil do talento. */
+export type AbaDoTalento =
+  "resumo" | "curriculo" | "vagas" | "anotacoes" | "dados";
+export const ABAS_DO_TALENTO: readonly AbaDoTalento[] = [
+  "resumo",
+  "curriculo",
+  "vagas",
+  "anotacoes",
+  "dados",
+];
 
 const PREFIXO = "#/recrutamento";
 const PREFIXO_COM_CAMINHO = PREFIXO + "/";
@@ -116,7 +155,10 @@ export function rotaDeRecrutamentoDoFragmento(
       return { tela: "importar", vagaId: UUID.test(vaga) ? vaga : null };
     }
     if (p.length === 2 && UUID.test(p[1]!)) {
-      return { tela: "talento", talentoId: p[1]! };
+      const aba = q.get("aba") as AbaDoTalento | null;
+      return aba && aba !== "resumo" && ABAS_DO_TALENTO.includes(aba)
+        ? { tela: "talento", talentoId: p[1]!, aba }
+        : { tela: "talento", talentoId: p[1]! };
     }
     return null;
   }
@@ -156,7 +198,13 @@ export function rotaDeRecrutamentoDoFragmento(
     }
     if (p[2] === "candidato" && p[3] && UUID.test(p[3])) {
       if (p.length === 4) {
-        return { tela: "candidato", vagaId, candidaturaId: p[3] };
+        const aba = q.get("aba") as AbaDaFicha | null;
+        return {
+          tela: "candidato",
+          vagaId,
+          candidaturaId: p[3],
+          ...(aba && ABAS_DA_FICHA.includes(aba) ? { aba } : {}),
+        };
       }
       if (p.length === 5 && p[4] === "contratar") {
         return { tela: "contratar", vagaId, candidaturaId: p[3] };
@@ -188,13 +236,13 @@ export function fragmentoDaRotaDeRecrutamento(r: RotaDeRecrutamento): string {
     case "editar":
       return `${PREFIXO}/vaga/${r.vagaId}/editar?secao=${r.secao}`;
     case "candidato":
-      return `${PREFIXO}/vaga/${r.vagaId}/candidato/${r.candidaturaId}`;
+      return `${PREFIXO}/vaga/${r.vagaId}/candidato/${r.candidaturaId}${r.aba ? `?aba=${r.aba}` : ""}`;
     case "contratar":
       return `${PREFIXO}/vaga/${r.vagaId}/candidato/${r.candidaturaId}/contratar`;
     case "banco":
       return `${PREFIXO}/banco-de-talentos`;
     case "talento":
-      return `${PREFIXO}/banco-de-talentos/${r.talentoId}`;
+      return `${PREFIXO}/banco-de-talentos/${r.talentoId}${r.aba && r.aba !== "resumo" ? `?aba=${r.aba}` : ""}`;
     case "carreiras":
       return `${PREFIXO}/carreiras`;
     case "importar":
@@ -203,12 +251,40 @@ export function fragmentoDaRotaDeRecrutamento(r: RotaDeRecrutamento): string {
 }
 
 /** O destino do menu dono da rota (Vagas ou Banco de talentos). */
+/** T232 — os itens do menu do módulo (Vagas, Página de carreiras, Banco). */
+export type DestinoDoRecrutamento =
+  "recrutamento" | "pagina-de-carreiras" | "banco-de-talentos";
+
+export const ROTA_DAS_CARREIRAS: RotaDeRecrutamento = { tela: "carreiras" };
+
 export function destinoDaRotaDeRecrutamento(
   r: RotaDeRecrutamento,
-): "recrutamento" | "banco-de-talentos" {
+): DestinoDoRecrutamento {
+  if (r.tela === "carreiras") return "pagina-de-carreiras";
   return r.tela === "banco" || r.tela === "talento" || r.tela === "importar"
     ? "banco-de-talentos"
     : "recrutamento";
+}
+
+export function ehDestinoDoRecrutamento(
+  id: string,
+): id is DestinoDoRecrutamento {
+  return (
+    id === "recrutamento" ||
+    id === "pagina-de-carreiras" ||
+    id === "banco-de-talentos"
+  );
+}
+
+/** A tela que cada item do menu abre. */
+export function rotaDoDestinoDoRecrutamento(
+  id: DestinoDoRecrutamento,
+): RotaDeRecrutamento {
+  return id === "banco-de-talentos"
+    ? ROTA_DO_BANCO
+    : id === "pagina-de-carreiras"
+      ? ROTA_DAS_CARREIRAS
+      : ROTA_DA_LISTA_DE_VAGAS;
 }
 
 // ------------------------------------------------------------- públicas
@@ -224,7 +300,12 @@ export type RotaPublicaDeRecrutamento =
   /** T231 — o atalho pelo endereço escolhido (D-30). */
   | { readonly tela: "endereco"; readonly slug: string }
   /** T231 — a pesquisa enviada ao candidato (D-45). */
-  | { readonly tela: "pesquisa"; readonly token: string };
+  | { readonly tela: "pesquisa"; readonly token: string }
+  /** T232 — a página de exemplo, com empresa e vagas fictícias. */
+  | { readonly tela: "exemplo" };
+
+/** T232 — "Ver um exemplo" na criação da página de carreiras. */
+export const ENDERECO_DO_EXEMPLO = "#/carreiras-exemplo";
 
 /**
  * Páginas públicas (sem login):
@@ -233,6 +314,7 @@ export type RotaPublicaDeRecrutamento =
  *   #/vaga/<empresa>/<códigoDaVaga>/<título>[?candidatura=1]
  *   #/carreiras/<endereço>              atalho (o endereço tem uma letra)
  *   #/pesquisa-candidato/<código>       pesquisa enviada ao candidato
+ *   #/carreiras-exemplo                 página de exemplo (dados fictícios)
  * O código decide; os textos do endereço são só legibilidade.
  */
 export function rotaPublicaDeRecrutamento(
@@ -240,6 +322,8 @@ export function rotaPublicaDeRecrutamento(
 ): RotaPublicaDeRecrutamento | null {
   const [caminho = "", busca = ""] = hash.split("?");
   const p = caminho.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (p[0] === "carreiras-exemplo")
+    return p.length === 1 ? { tela: "exemplo" } : null;
   if (p[0] === "carreiras" && p[1] && /^\d{3,8}$/.test(p[1])) {
     if (p.length <= 3) return { tela: "carreiras", codigo: p[1] };
     if (p.length === 4 && p[3] === "banco-de-talentos") {

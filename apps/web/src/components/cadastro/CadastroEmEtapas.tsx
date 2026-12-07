@@ -20,6 +20,7 @@ import { Button } from "../Button";
 import { PageHeader } from "../PageHeader";
 import { IconButton } from "../../ui";
 import "./CadastroEmEtapas.css";
+import "../FormField.css";
 
 export interface EtapaDoCadastro {
   readonly titulo: string;
@@ -99,6 +100,20 @@ export interface CadastroEmEtapasProps {
   readonly acoesDoProgresso?: ReactNode;
   /** Mostra "Cancelar" também depois da 1ª etapa, antes de "Voltar". */
   readonly cancelarEmTodaEtapa?: boolean;
+  /**
+   * T232 — edição por seções livres (ex.: vaga já publicada): o rodapé fica
+   * só com "Cancelar" e o botão principal, sem "Voltar".
+   */
+  readonly semVoltar?: boolean;
+  /** T232 — nome da coluna de etapas ("Seções" na edição por seções). */
+  readonly rotuloDasEtapas?: string;
+  /**
+   * T232 — no lugar do selo "Etapa N de M" (ex.: "Última alteração: 05/12");
+   * `null` tira o selo. Sem a prop, o selo continua.
+   */
+  readonly seloDaEtapa?: ReactNode;
+  /** T232 — ações logo antes do botão principal (ex.: Salvar como rascunho). */
+  readonly antesDoPrincipal?: ReactNode;
   readonly children?: ReactNode;
 }
 
@@ -132,6 +147,10 @@ export function CadastroEmEtapas({
   rotuloDoProximo,
   acoesDoProgresso,
   cancelarEmTodaEtapa = false,
+  semVoltar = false,
+  rotuloDasEtapas = "Etapas",
+  seloDaEtapa,
+  antesDoPrincipal,
   children,
 }: CadastroEmEtapasProps) {
   const base = useId();
@@ -158,9 +177,13 @@ export function CadastroEmEtapas({
           </h2>
           <p className="cadastro-etapas__etapa-descricao">{etapa.descricao}</p>
         </div>
-        <span className="cadastro-etapas__etapa-selo" aria-hidden="true">
-          Etapa {indice + 1} de {etapas.length}
-        </span>
+        {seloDaEtapa === undefined ? (
+          <span className="cadastro-etapas__etapa-selo" aria-hidden="true">
+            Etapa {indice + 1} de {etapas.length}
+          </span>
+        ) : seloDaEtapa === null ? null : (
+          <span className="cadastro-etapas__etapa-selo">{seloDaEtapa}</span>
+        )}
       </header>
     );
   }
@@ -198,10 +221,14 @@ export function CadastroEmEtapas({
         <div className="cadastro-etapas__corpo">
           <nav
             className="cadastro-etapas__etapas"
-            aria-label="Etapas do cadastro"
+            aria-label={
+              rotuloDasEtapas === "Etapas"
+                ? "Etapas do cadastro"
+                : rotuloDasEtapas
+            }
           >
             <p className="cadastro-etapas__etapas-rotulo" aria-hidden="true">
-              Etapas
+              {rotuloDasEtapas}
             </p>
             <ol className="cadastro-etapas__etapas-lista">
               {etapas.map((e, indice) => {
@@ -331,7 +358,7 @@ export function CadastroEmEtapas({
                 {dicaDoRodape}
               </span>
             ) : null}
-            {atual === 0 ? (
+            {atual === 0 || semVoltar ? (
               <Button
                 type="button"
                 variant="subtle"
@@ -367,6 +394,7 @@ export function CadastroEmEtapas({
                 {resumoDoRodape}
               </span>
             ) : null}
+            {antesDoPrincipal}
             <Button
               type="submit"
               variant="primary"
@@ -437,6 +465,7 @@ export function LinhaDoCadastro({
   paraId,
   dica,
   grupo = true,
+  obrigatorio = false,
   children,
 }: {
   readonly rotulo: string;
@@ -449,9 +478,19 @@ export function LinhaDoCadastro({
    * único campo dela já tem nome próprio: o rótulo fica só visual.
    */
   readonly grupo?: boolean;
+  /** Marca de campo obrigatório, a mesma do FormField (visual + leitor). */
+  readonly obrigatorio?: boolean;
   readonly children: ReactNode;
 }) {
   const base = useId();
+  const marca = obrigatorio ? (
+    <>
+      <span className="evolli-field__required" aria-hidden="true">
+        {" *"}
+      </span>
+      <span className="evolli-field__sr"> (obrigatório)</span>
+    </>
+  ) : null;
   const idRotulo = `${base}-rotulo`;
   return (
     <div
@@ -469,10 +508,12 @@ export function LinhaDoCadastro({
               className="cadastro-etapas__linha-titulo"
             >
               {rotulo}
+              {marca}
             </label>
           ) : (
             <p id={idRotulo} className="cadastro-etapas__linha-titulo">
               {rotulo}
+              {marca}
             </p>
           )}
           {dica}

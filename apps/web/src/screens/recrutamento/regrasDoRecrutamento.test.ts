@@ -13,17 +13,25 @@ import {
   editadoHa,
   errosDaEtapa,
   etapaComPendencia,
+  etapaParaContinuar,
+  etapaQueBarra,
   FILTROS_VAZIOS,
   filtrarVagas,
+  fracaoDoRascunho,
+  incluirItem,
   mensagemDoArquivo,
   MODELOS_POR_ESTILO,
   moverItem,
   mudancasDaVaga,
+  ORDENS_DA_ABA,
+  ordemDaAba,
   ordenarCandidatos,
   progressoDoRascunho,
+  quandoFoiEditado,
   quantosFiltros,
   resumoDosErros,
   textoDeDivulgacao,
+  usarRascunhoLocal,
   VAGA_VAZIA,
   type VagaParaDivulgar,
 } from "./regrasDoRecrutamento";
@@ -104,12 +112,88 @@ describe("T229 — conferência da Nova vaga", () => {
     ).toEqual({});
   });
 
-  it("o resumo nomeia os campos com concordância", () => {
-    expect(resumoDosErros({ area: "x" })).toBe("Confira o campo: Área.");
-    expect(resumoDosErros({ area: "x", nivel: "y", uf: "z" })).toBe(
-      "Confira os campos: Área, Nível e UF.",
+  it("T232: o resumo diz quantos campos faltam para seguir, com concordância", () => {
+    expect(resumoDosErros({ area: "x" })).toBe(
+      "Falta 1 campo para seguir: área.",
     );
+    expect(resumoDosErros(errosDaEtapa(1, VAGA_VAZIA))).toBe(
+      "Faltam 5 campos para seguir: título da vaga, área, nível, cidade e UF.",
+    );
+    expect(
+      resumoDosErros({ salario: "x", beneficios: "y", competencias: "" }),
+    ).toBe("Faltam 2 campos para seguir: faixa salarial e benefícios.");
     expect(resumoDosErros({})).toBe("");
+  });
+});
+
+describe("T232 — navegação e rascunho da Nova vaga", () => {
+  it("o rascunho reabre na primeira etapa incompleta (1 a 4) ou na revisão", () => {
+    expect(etapaParaContinuar(VAGA_VAZIA)).toBe(1);
+    expect(etapaParaContinuar({ ...VALIDA, descricao: null })).toBe(2);
+    expect(
+      etapaParaContinuar({
+        ...VALIDA,
+        salarioMinimo: null,
+        salarioMaximo: null,
+      }),
+    ).toBe(3);
+    expect(
+      etapaParaContinuar({
+        ...VALIDA,
+        competencias: [{ nome: "", indicador: "Sem nome" }],
+      }),
+    ).toBe(4);
+    expect(etapaParaContinuar(VALIDA)).toBe(5);
+  });
+
+  it("pular etapas adiante para na primeira etapa com pendência", () => {
+    expect(etapaQueBarra(1, 4, { ...VALIDA, descricao: null })).toBe(2);
+    expect(etapaQueBarra(1, 2, { ...VALIDA, descricao: null })).toBeNull();
+    expect(etapaQueBarra(3, 5, VALIDA)).toBeNull();
+    expect(etapaQueBarra(2, 1, VAGA_VAZIA)).toBeNull();
+    expect(etapaQueBarra(1, 3, VAGA_VAZIA)).toBe(1);
+  });
+
+  it("a cópia do navegador só vale se for mais nova que o salvo e diferente dele", () => {
+    const local = {
+      dados: { ...VALIDA, titulo: "Local" },
+      etapa: 2,
+      alcancada: 3,
+      salvoEm: "2026-12-06T12:00:00.000Z",
+    };
+    expect(usarRascunhoLocal(local, VALIDA, "2026-12-06T11:00:00.000Z")).toBe(
+      true,
+    );
+    expect(usarRascunhoLocal(local, VALIDA, "2026-12-06T13:00:00.000Z")).toBe(
+      false,
+    );
+    expect(
+      usarRascunhoLocal(
+        { ...local, dados: VALIDA },
+        VALIDA,
+        "2026-12-06T11:00:00.000Z",
+      ),
+    ).toBe(false);
+    expect(
+      usarRascunhoLocal(
+        { dados: local.dados, etapa: 1, alcancada: 1 },
+        VALIDA,
+        "2026-12-06T11:00:00.000Z",
+      ),
+    ).toBe(false);
+    expect(usarRascunhoLocal(null, VALIDA, "2026-12-06T11:00:00.000Z")).toBe(
+      false,
+    );
+  });
+
+  it("incluir item: sem vazio, sem repetir (sem diferença de maiúsculas) e no limite", () => {
+    expect(incluirItem(["Atender"], "  Vender ", 3)).toEqual([
+      "Atender",
+      "Vender",
+    ]);
+    expect(incluirItem(["Atender"], "   ", 3)).toEqual(["Atender"]);
+    expect(incluirItem(["Atender"], "atender", 3)).toEqual(["Atender"]);
+    expect(incluirItem(["a", "b"], "c", 2)).toEqual(["a", "b"]);
   });
 });
 
@@ -201,20 +285,33 @@ describe("T229 — lista de vagas: busca e ordem", () => {
   });
 
   it("R-111: padrão por candidatos novos; rascunho pela edição e encerrada pelo encerramento", () => {
+    // T232 — "novos" é quem está em Inscritos (para triar); empate: mais
+    // candidatos e, depois, o título.
     const l = [
       vaga({
         id: "x",
-        candidatos: { total: 9, novos: 1, etapas: {} as never },
+        titulo: "B",
+        candidatos: { total: 9, novos: 9, etapas: { inscritos: 1 } as never },
       }),
       vaga({
         id: "y",
-        candidatos: { total: 1, novos: 4, etapas: {} as never },
+        titulo: "C",
+        candidatos: { total: 4, novos: 0, etapas: { inscritos: 4 } as never },
+      }),
+      vaga({
+        id: "z",
+        titulo: "A",
+        candidatos: { total: 9, novos: 0, etapas: { inscritos: 1 } as never },
       }),
     ];
     expect(filtrarVagas(l, FILTROS_VAZIOS, "novos").map((v) => v.id)).toEqual([
       "y",
+      "z",
       "x",
     ]);
+    expect(
+      filtrarVagas(l, FILTROS_VAZIOS, "candidatos").map((v) => v.id),
+    ).toEqual(["z", "x", "y"]);
     expect(
       dataDaOrdem(
         vaga({
@@ -250,28 +347,85 @@ describe("T229 — lista de vagas: busca e ordem", () => {
     expect(
       filtrarVagas(l, { ...f, area: ["ti"] }, "titulo").map((v) => v.id),
     ).toEqual(["p"]);
-    expect(quantosFiltros({ ...f, area: ["ti"] })).toBe(3);
+    // T232 — o número no "Filtrar" conta os grupos com filtro, não os valores.
+    expect(quantosFiltros({ ...f, area: ["ti"] })).toBe(2);
+    expect(quantosFiltros({ ...f, busca: "x" })).toBe(1);
+  });
+
+  it("T232: as ordens de cada aba; fora da lista vale a primeira", () => {
+    expect(ORDENS_DA_ABA.publicada).toEqual([
+      "novos",
+      "candidatos",
+      "recentes",
+      "antigas",
+      "titulo",
+    ]);
+    expect(ORDENS_DA_ABA.rascunho).toEqual(["recentes", "titulo"]);
+    expect(ORDENS_DA_ABA.encerrada).toEqual([
+      "recentes",
+      "candidatos",
+      "titulo",
+    ]);
+    expect(ordemDaAba("rascunho", "novos")).toBe("recentes");
+    expect(ordemDaAba("rascunho", "titulo")).toBe("titulo");
+    expect(ordemDaAba("encerrada", "novos")).toBe("recentes");
+    expect(ordemDaAba("encerrada", "candidatos")).toBe("candidatos");
+    expect(ordemDaAba("encerrada", "antigas")).toBe("recentes");
+    expect(ordemDaAba("publicada", "antigas")).toBe("antigas");
   });
 
   it("R-105: progresso do rascunho, edição e dias até contratar", () => {
     expect(progressoDoRascunho(3)).toBe("Etapa 3 de 5 · Salário e benefícios");
-    expect(progressoDoRascunho(9)).toBe("Etapa 5 de 5 · Revisão");
+    expect(progressoDoRascunho(4)).toBe("Etapa 4 de 5 · Perfil ideal");
+    expect(progressoDoRascunho(5)).toBe("Pronto para publicar");
+    expect(progressoDoRascunho(9)).toBe("Pronto para publicar");
+    expect(fracaoDoRascunho(1)).toBe(0);
+    expect(fracaoDoRascunho(3)).toBe(0.4);
+    expect(fracaoDoRascunho(5)).toBe(1);
     const agora = new Date("2026-11-10T12:00:00.000Z");
     expect(editadoHa("2026-11-07T12:00:00.000Z", "Ana", agora)).toBe(
       "há 3 dias por Ana",
     );
     expect(editadoHa("2026-11-10T08:00:00.000Z", null, agora)).toBe("hoje");
     expect(editadoHa("2026-11-09T11:00:00.000Z", "Ana", agora)).toBe(
-      "há 1 dia por Ana",
+      "ontem por Ana",
     );
+    expect(quandoFoiEditado("2026-10-12T12:00:00.000Z", agora)).toBe(
+      "há 29 dias",
+    );
+    expect(quandoFoiEditado("2026-10-11T12:00:00.000Z", agora)).toBe(
+      "há 1 mês",
+    );
+    expect(quandoFoiEditado("2026-06-01T12:00:00.000Z", agora)).toBe(
+      "há 5 meses",
+    );
+    expect(quandoFoiEditado("2025-11-01T12:00:00.000Z", agora)).toBe(
+      "há 1 ano",
+    );
+    expect(quandoFoiEditado("2023-11-01T12:00:00.000Z", agora)).toBe(
+      "há 3 anos",
+    );
+    // T232 — da publicação (ou criação) ao encerramento.
     expect(
       diasAteContratar({
         publicadaEm: "2026-11-01T12:00:00.000Z",
-        primeiraContratacaoEm: "2026-11-15T12:00:00.000Z",
+        criadoEm: "2026-10-01T12:00:00.000Z",
+        encerradaEm: "2026-11-15T12:00:00.000Z",
       }),
     ).toBe(14);
     expect(
-      diasAteContratar({ publicadaEm: null, primeiraContratacaoEm: null }),
+      diasAteContratar({
+        publicadaEm: null,
+        criadoEm: "2026-11-01T12:00:00.000Z",
+        encerradaEm: "2026-11-03T12:00:00.000Z",
+      }),
+    ).toBe(2);
+    expect(
+      diasAteContratar({
+        publicadaEm: "2026-11-01T12:00:00.000Z",
+        criadoEm: "2026-11-01T12:00:00.000Z",
+        encerradaEm: null,
+      }),
     ).toBeNull();
   });
 });
@@ -307,7 +461,7 @@ describe("R-103 — ordem do funil", () => {
 });
 
 describe("R-116 — o que mudou na vaga", () => {
-  it("lista por seção, com itens novos e removidos, e conta os campos", () => {
+  it("T232: uma linha por parte da vaga, com a etapa, e o total conta as partes", () => {
     const depois = {
       ...VALIDA,
       titulo: "Outro título",
@@ -316,16 +470,77 @@ describe("R-116 — o que mudou na vaga", () => {
       responsabilidades: [],
     };
     const r = mudancasDaVaga(VALIDA, depois);
-    expect(r.total).toBe(4);
+    expect(r.total).toBe(3);
     expect(r.itens).toEqual([
-      { secao: "Sobre a vaga", detalhe: "Mudou título e cidade" },
-      { secao: "Responsabilidades", detalhe: "Item removido: “Fazer algo”" },
+      { etapa: 1, secao: "Sobre a vaga", detalhe: "Mudou título, cidade" },
       {
+        etapa: 2,
+        secao: "Responsabilidades",
+        detalhe: "Removido: “Fazer algo”",
+      },
+      {
+        etapa: 2,
         secao: "Requisitos obrigatórios",
         detalhe: "Novo item: “Novo requisito”",
       },
     ]);
     expect(mudancasDaVaga(VALIDA, VALIDA)).toEqual({ total: 0, itens: [] });
+  });
+
+  it("T232: área e nível, UF, formação, faixa, exibição, benefícios, perfil e competências", () => {
+    const depois = {
+      ...VALIDA,
+      area: "rh",
+      nivel: "gerente",
+      uf: "SP",
+      descricao: "Outra descrição.",
+      requisitosDesejaveis: ["a", "b"],
+      formacaoMinima: "Superior",
+      salarioMinimo: null,
+      mostrarSalario: false,
+      beneficios: [{ beneficioId: null, nome: "Day off", detalhe: null }],
+      perfilDesejado: "Organizada",
+      competencias: [{ nome: "Comunicação", indicador: "Fala claro" }],
+    };
+    expect(mudancasDaVaga(VALIDA, depois).itens).toEqual([
+      {
+        etapa: 1,
+        secao: "Sobre a vaga",
+        detalhe: "Mudou área e nível, cidade",
+      },
+      { etapa: 2, secao: "Descrição", detalhe: "Texto da descrição reescrito" },
+      { etapa: 2, secao: "Requisitos desejáveis", detalhe: "2 novos" },
+      { etapa: 2, secao: "Formação mínima", detalhe: "Superior" },
+      {
+        etapa: 3,
+        secao: "Faixa salarial",
+        detalhe: "sem valor a R$ 4.000,00",
+      },
+      {
+        etapa: 3,
+        secao: "Salário na vaga",
+        detalhe: "Fica visível só para o RH",
+      },
+      { etapa: 3, secao: "Benefícios", detalhe: "Novo item: “Day off”" },
+      {
+        etapa: 4,
+        secao: "Perfil desejado",
+        detalhe: "Texto do perfil reescrito",
+      },
+      { etapa: 4, secao: "Competências", detalhe: "Novo item: “Comunicação”" },
+    ]);
+    expect(
+      mudancasDaVaga(
+        { ...VALIDA, formacaoMinima: "Superior", mostrarSalario: false },
+        { ...VALIDA, formacaoMinima: null, mostrarSalario: true },
+      ).itens.map((m) => m.detalhe),
+    ).toEqual(["Removida", "Volta a aparecer para o candidato"]);
+    expect(
+      mudancasDaVaga(
+        { ...VALIDA, requisitosDesejaveis: ["a", "b"] },
+        { ...VALIDA, requisitosDesejaveis: ["c"] },
+      ).itens[0]!.detalhe,
+    ).toBe("1 novo, 2 removidos");
   });
 
   it("R-118: mover item na lista", () => {
@@ -343,7 +558,9 @@ describe("R-116 — o que mudou na vaga", () => {
         { ...VALIDA, responsabilidades: ["a", "b"] },
         { ...VALIDA, responsabilidades: ["b", "a"] },
       ).itens,
-    ).toEqual([{ secao: "Responsabilidades", detalhe: "Mudou a ordem" }]);
+    ).toEqual([
+      { etapa: 2, secao: "Responsabilidades", detalhe: "Ordem alterada" },
+    ]);
   });
 
   it("plural por quantidade", () => {

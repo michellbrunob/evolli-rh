@@ -56,6 +56,8 @@ export interface PaginaPublica {
   bancoAberto: boolean;
   /** T231 — ausente numa API anterior à fatia 2. */
   marca?: MarcaDaPagina | null;
+  /** T232 — o e-mail para dúvidas (rodapé das páginas públicas). */
+  contato?: string | null;
 }
 
 /** T231 — o conteúdo da página de carreiras (texto simples). */
@@ -66,7 +68,8 @@ export interface ConteudoDaPagina extends PaginaPublica {
   linkedin?: string | null;
   instagram?: string | null;
   youtube?: string | null;
-  contato?: string | null;
+  /** T232 — a quinta rede. */
+  facebook?: string | null;
   textoConvite?: string | null;
 }
 
@@ -118,9 +121,12 @@ export type PaginaDaVagaPublica =
   | {
       encerrada: true;
       vaga: { titulo: string };
+      /** T232 — "foi encerrada em {data}". */
+      encerradaEm?: string | null;
       empresa: EmpresaPublica;
       pagina: PaginaPublica | null;
-      outras: [];
+      /** T232 — até 5 vagas abertas da empresa. */
+      outras: ResumoDaVagaPublica[];
     };
 
 export interface PasseDoEnvio {

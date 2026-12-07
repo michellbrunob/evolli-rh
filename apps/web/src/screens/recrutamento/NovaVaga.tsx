@@ -5,6 +5,15 @@
  * "Salvar rascunho" no servidor, publicar e a edição por seção da vaga já
  * publicada ou encerrada (as etapas viram seções livres e há um só "Salvar
  * alterações"). O Perfil ideal é só do RH: nunca vai à página pública.
+ *
+ * T232 — pente fino contra a referência: "Salvar rascunho" no cabeçalho,
+ * mensagem agregada no topo da etapa ("Faltam N campos para seguir: …"),
+ * Enter só avança na etapa 1, pular etapas adiante confere o caminho, o
+ * rascunho do servidor reabre na primeira etapa incompleta, listas em
+ * caixa com "Enter adiciona", benefícios numa lista só, interruptor da
+ * faixa, competências com "como observar", revisão com o que falta em cada
+ * cartão e, na edição, aviso de situação, "Última alteração", "Ver vaga",
+ * contador de partes alteradas e "Ver" em cada mudança da saída.
  */
 import {
   useCallback,
@@ -13,6 +22,8 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import {
   CadastroEmEtapas,
@@ -22,33 +33,39 @@ import {
 } from "../../components/cadastro/CadastroEmEtapas";
 import { EmptyState, FormActions, StatusBadge } from "../../components";
 import { Button, Dialog, IconButton, ListaDeEscolha } from "../../ui";
-import {
-  IconeDescer,
-  IconeMais,
-  IconeRemover,
-  IconeSubir,
-} from "../../ui/icones";
+import { IconeMais, IconeRemover } from "../../ui/icones";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import { useGuardaDeSaida } from "../../app/guardaDeSaida";
 import {
   ErroDoRecrutamento,
   type BeneficioDaVaga,
   type ClienteDoRecrutamento,
+  type CompetenciaDaVaga,
   type DadosDaVaga,
   type SituacaoDaVaga,
 } from "../../api/recrutamentoClient";
 import { useAvisar } from "../pesquisas/avisos";
-import { formatarInteiro, formatarReaisDoCampo } from "../../format/moeda";
+import {
+  completarReais,
+  formatarInteiro,
+  formatarReaisDoCampo,
+  mascararReais,
+} from "../../format/moeda";
+import { formatarDiaDoInstante } from "../../format/data";
 import { plural } from "../../format/plural";
 import {
   apagarRascunhoLocal,
   AREAS,
+  candidatos,
   chaveDoRascunho,
   dadosParaEnviar,
   errosDaEtapa,
   etapaComPendencia,
+  etapaParaContinuar,
+  etapaQueBarra,
   faixaSalarial,
   gravarRascunhoLocal,
+  incluirItem,
   LIMITES,
   lerRascunhoLocal,
   MODELOS,
@@ -58,15 +75,37 @@ import {
   REGIMES,
   resumoDosErros,
   UFS,
+  usarRascunhoLocal,
   VAGA_VAZIA,
   valeGuardar,
   type ErrosDaVaga,
 } from "./regrasDoRecrutamento";
 import {
+  enderecoDaVaga,
+  linkCompleto,
   RECRUTAMENTO_TITULO_ID,
   type RotaDeRecrutamento,
 } from "./rotasDeRecrutamento";
+import {
+  EditorDeTextoFormatado,
+  TextoFormatado,
+} from "./EditorDeTextoFormatado";
+import { textoSemFormatacao } from "./textoFormatado";
 import "./RecrutamentoVagas.css";
+
+/** Alça de arrastar: seis pontos. */
+function IconeAlca() {
+  return (
+    <svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true">
+      {[3, 8, 13].map((y) => (
+        <g key={y}>
+          <circle cx="3.5" cy={y} r="1.4" fill="currentColor" />
+          <circle cx="8.5" cy={y} r="1.4" fill="currentColor" />
+        </g>
+      ))}
+    </svg>
+  );
+}
 
 const ETAPAS: readonly EtapaDoCadastro[] = [
   {
@@ -102,6 +141,10 @@ const ETAPAS: readonly EtapaDoCadastro[] = [
 
 const ROTULO_DA_EDICAO = "Vaga";
 
+type Acao = "rascunho" | "publicar" | "alteracoes";
+type CampoDeLista =
+  "responsabilidades" | "requisitosObrigatorios" | "requisitosDesejaveis";
+
 const opcoesDe = (mapa: Readonly<Record<string, string>>, vazio: string) => [
   { valor: "", rotulo: vazio },
   ...Object.entries(mapa).map(([valor, rotulo]) => ({ valor, rotulo })),
@@ -120,6 +163,21 @@ export function lerValor(texto: string): number | null {
 
 const valorEmTexto = (n: number | null) =>
   n === null ? "" : formatarReaisDoCampo(n);
+
+/** T232 — "a vaga continua publicada e os 2 candidatos continuam no processo." */
+export function avisoDaSituacao(
+  situacao: SituacaoDaVaga,
+  totalCandidatos: number,
+): string {
+  const continua = situacao === "publicada" ? "publicada" : "encerrada";
+  const quem =
+    totalCandidatos === 0
+      ? ""
+      : totalCandidatos === 1
+        ? " e o candidato continua no processo"
+        : ` e os ${candidatos(totalCandidatos)} continuam no processo`;
+  return `Salvar não muda a situação: a vaga continua ${continua}${quem}.`;
+}
 
 export function NovaVaga({
   cliente,
@@ -145,6 +203,11 @@ export function NovaVaga({
   const [idDaVaga, setIdDaVaga] = useState<string | null>(vagaId ?? null);
   const [situacao, setSituacao] = useState<SituacaoDaVaga>("rascunho");
   const [totalCandidatos, setTotalCandidatos] = useState(0);
+  const [ultimaAlteracao, setUltimaAlteracao] = useState<{
+    em: string;
+    por: string | null;
+  } | null>(null);
+  const [linkPublico, setLinkPublico] = useState<string | null>(null);
   const [dados, setDados] = useState<DadosDaVaga>(VAGA_VAZIA);
   const [salvo, setSalvo] = useState<DadosDaVaga>(VAGA_VAZIA);
   const [atual, setAtual] = useState(
@@ -153,19 +216,35 @@ export function NovaVaga({
   const [alcancada, setAlcancada] = useState(0);
   const [erros, setErros] = useState<ErrosDaVaga>({});
   const [mensagem, setMensagem] = useState("");
-  const [ocupado, setOcupado] = useState(false);
+  const [acao, setAcao] = useState<Acao | null>(null);
   const [carregando, setCarregando] = useState(vagaId !== undefined);
   const [naoEncontrada, setNaoEncontrada] = useState(false);
+  const [erroDeCarga, setErroDeCarga] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const [continuando, setContinuando] = useState(false);
   const [disponiveis, setDisponiveis] = useState<
     { id: string; nome: string; detalhe?: string | null }[] | null
   >(null);
-  const [beneficioAvulso, setBeneficioAvulso] = useState("");
+  /** O item novo de cada lista (aberto quando não é `null`). */
+  const [arrasto, setArrasto] = useState<{
+    campo: CampoDeLista;
+    de: number;
+  } | null>(null);
+  const [novoItem, setNovoItem] = useState<
+    Partial<Record<CampoDeLista, string>>
+  >({});
+  const [beneficioAvulso, setBeneficioAvulso] = useState<string | null>(null);
+  const [competenciaEmEdicao, setCompetenciaEmEdicao] = useState<{
+    indice: number | null;
+    nome: string;
+    indicador: string;
+  } | null>(null);
   const [textoMin, setTextoMin] = useState("");
   const [textoMax, setTextoMax] = useState("");
   /** R-116 — a pergunta da saída com algo não salvo. */
   const [perguntaSaida, setPerguntaSaida] = useState(false);
 
+  const ocupado = acao !== null;
   const editandoPublicada = situacao !== "rascunho";
   const chave = chaveDoRascunho(empresaId, idDaVaga);
   const usaRascunhoLocal = !editandoPublicada;
@@ -174,10 +253,15 @@ export function NovaVaga({
     () => JSON.stringify(dados) !== JSON.stringify(salvo),
     [dados, salvo],
   );
+  /**
+   * T232 — como na referência: na vaga nova ou no rascunho, a saída só
+   * pergunta quando já há o que guardar (título, descrição ou item de lista).
+   */
+  const perguntaAoSair = pendente && (editandoPublicada || valeGuardar(dados));
   useEdicaoEmAndamento(ROTULO_DA_EDICAO, {
-    pendente,
+    pendente: perguntaAoSair,
     salvando: ocupado,
-    ...(usaRascunhoLocal && pendente
+    ...(usaRascunhoLocal && perguntaAoSair
       ? {
           aviso:
             "O rascunho fica guardado neste navegador e você continua de onde parou.",
@@ -247,37 +331,50 @@ export function NovaVaga({
         };
         setSituacao(v.situacao);
         setTotalCandidatos(d.candidatos.total);
+        setUltimaAlteracao(
+          v.atualizadoEm
+            ? { em: v.atualizadoEm, por: v.atualizadoPorNome ?? null }
+            : null,
+        );
+        setLinkPublico(
+          d.carreiras && v.codigo && v.slug
+            ? linkCompleto(enderecoDaVaga(d.carreiras.slug, v.codigo, v.slug))
+            : null,
+        );
         setSalvo(doServidor);
-        const local =
-          v.situacao === "rascunho"
-            ? lerRascunhoLocal(chaveDoRascunho(empresaId, vagaId))
-            : null;
-        const inicial = local ? local.dados : doServidor;
+        let inicial = doServidor;
+        if (v.situacao === "rascunho") {
+          // T232 — a cópia do navegador só vale se for mais nova que o
+          // servidor; o rascunho reabre na primeira etapa incompleta e
+          // todas as etapas ficam abertas.
+          const chaveDaVaga = chaveDoRascunho(empresaId, vagaId);
+          const local = lerRascunhoLocal(chaveDaVaga);
+          const usar = usarRascunhoLocal(local, doServidor, v.atualizadoEm);
+          if (local && !usar) apagarRascunhoLocal(chaveDaVaga);
+          if (usar && local) inicial = local.dados;
+          setContinuando(usar);
+          setAtual(etapaParaContinuar(inicial) - 1);
+        }
+        setAlcancada(4);
         setDados(inicial);
         setTextoMin(valorEmTexto(inicial.salarioMinimo));
         setTextoMax(valorEmTexto(inicial.salarioMaximo));
-        setContinuando(
-          local !== null &&
-            JSON.stringify(local.dados) !== JSON.stringify(doServidor),
-        );
-        setAlcancada(
-          v.situacao === "rascunho"
-            ? Math.max(0, Math.min(4, v.etapaAlcancada - 1))
-            : 4,
-        );
+        setErroDeCarga(false);
         setCarregando(false);
       })
       .catch((e) => {
         if (!vivo) return;
-        setNaoEncontrada(e instanceof ErroDoRecrutamento && e.status === 404);
+        const naoExiste = e instanceof ErroDoRecrutamento && e.status === 404;
+        setNaoEncontrada(naoExiste);
+        // T232 — falha de rede não abre o formulário vazio por cima da
+        // vaga (salvar gravaria campos em branco): pede para tentar de novo.
+        setErroDeCarga(!naoExiste);
         setCarregando(false);
-        if (!(e instanceof ErroDoRecrutamento && e.status === 404))
-          setMensagem("Não foi possível carregar a vaga. Recarregue a página.");
       });
     return () => {
       vivo = false;
     };
-  }, [cliente, vagaId, empresaId]);
+  }, [cliente, vagaId, empresaId, tentativa]);
 
   // Nova vaga: os 15 primeiros benefícios ativos já vêm marcados (R-07).
   const marcouPadrao = useRef(false);
@@ -333,6 +430,8 @@ export function NovaVaga({
     setTextoMin(valorEmTexto(salvo.salarioMinimo));
     setTextoMax(valorEmTexto(salvo.salarioMaximo));
     setContinuando(false);
+    setErros({});
+    setMensagem("");
     if (!idDaVaga) {
       setAtual(0);
       setAlcancada(0);
@@ -361,7 +460,7 @@ export function NovaVaga({
    * guarda global.
    */
   function sair() {
-    if (pendente && !ocupado) {
+    if (perguntaAoSair && !ocupado) {
       setPerguntaSaida(true);
       return;
     }
@@ -391,12 +490,7 @@ export function NovaVaga({
     if (ok) irParaFora();
   }
 
-  function irPara(indice: number) {
-    setMensagem("");
-    setErros({});
-    setAtual(indice);
-  }
-
+  /** Mostra os erros da etapa (índice 0 a 4) e a mensagem agregada. */
   function conferir(etapa: number): boolean {
     const e = errosDaEtapa(etapa + 1, dados);
     setErros(e);
@@ -406,6 +500,27 @@ export function NovaVaga({
     }
     setMensagem("");
     return true;
+  }
+
+  /**
+   * Trilha, "Editar" da revisão e "Ver" da saída. T232 — pular adiante na
+   * vaga nova ou no rascunho confere as etapas do caminho e para na
+   * primeira com pendência; voltar e a edição por seções vão direto.
+   */
+  function irPara(indice: number) {
+    if (indice === atual) return;
+    if (!editandoPublicada && indice > atual) {
+      const barra = etapaQueBarra(atual + 1, indice + 1, dados);
+      if (barra !== null) {
+        setAtual(barra - 1);
+        conferir(barra - 1);
+        return;
+      }
+    }
+    setMensagem("");
+    setErros({});
+    setAtual(indice);
+    setAlcancada((a) => Math.max(a, indice));
   }
 
   function mensagemDoServidor(e: unknown, padrao: string): string {
@@ -428,7 +543,7 @@ export function NovaVaga({
       setMensagem("Dê um título para salvar o rascunho.");
       return;
     }
-    setOcupado(true);
+    setAcao("rascunho");
     setMensagem("");
     try {
       const enviar = dadosParaEnviar(dados);
@@ -448,11 +563,11 @@ export function NovaVaga({
       setMensagem(
         mensagemDoServidor(
           e,
-          "Não foi possível salvar o rascunho. Tente de novo.",
+          "Não foi possível salvar o rascunho. Suas mudanças continuam aqui.",
         ),
       );
     } finally {
-      setOcupado(false);
+      setAcao(null);
     }
   }
 
@@ -464,7 +579,7 @@ export function NovaVaga({
       conferir(pend - 1);
       return false;
     }
-    setOcupado(true);
+    setAcao("alteracoes");
     setMensagem("");
     try {
       await cliente.editarVaga(idDaVaga, dadosParaEnviar(dados), 5);
@@ -480,12 +595,12 @@ export function NovaVaga({
       setMensagem(
         mensagemDoServidor(
           e,
-          "Não foi possível salvar as alterações. Nada mudou; tente de novo.",
+          "Não foi possível salvar as alterações. Suas mudanças continuam aqui.",
         ),
       );
       return false;
     } finally {
-      setOcupado(false);
+      setAcao(null);
     }
   }
 
@@ -499,7 +614,7 @@ export function NovaVaga({
       );
       return;
     }
-    setOcupado(true);
+    setAcao("publicar");
     setMensagem("");
     try {
       const enviar = dadosParaEnviar(dados);
@@ -523,21 +638,38 @@ export function NovaVaga({
         ),
       );
     } finally {
-      setOcupado(false);
+      setAcao(null);
     }
   }
 
   function onSubmit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     if (ocupado) return;
+    if (editandoPublicada) {
+      void salvarAlteracoes();
+      return;
+    }
     if (atual === 4) {
-      void (editandoPublicada ? salvarAlteracoes() : publicar());
+      void publicar();
       return;
     }
     if (!conferir(atual)) return;
     const proxima = atual + 1;
     setAtual(proxima);
     setAlcancada((a) => Math.max(a, proxima));
+  }
+
+  /**
+   * T232 — Enter num campo só avança na etapa 1 da vaga nova ou do
+   * rascunho; nas outras etapas e na edição por seções, não envia nada.
+   */
+  function teclaNoPainel(ev: KeyboardEvent<HTMLDivElement>) {
+    if (ev.key !== "Enter" || ev.defaultPrevented) return;
+    const alvo = ev.target as HTMLElement;
+    if (alvo.tagName !== "INPUT") return;
+    const tipo = (alvo as HTMLInputElement).type;
+    if (tipo === "checkbox" || tipo === "radio") return;
+    if (editandoPublicada || atual !== 0) ev.preventDefault();
   }
 
   if (naoEncontrada) {
@@ -551,7 +683,7 @@ export function NovaVaga({
           Editar vaga
         </h1>
         <EmptyState
-          title="Vaga não encontrada"
+          title="Vaga não encontrada nesta empresa"
           description="Ela pode ter sido excluída ou ser de outra empresa da conta. Confira a empresa escolhida no menu."
           action={
             <Button
@@ -559,6 +691,42 @@ export function NovaVaga({
             >
               Voltar para as vagas
             </Button>
+          }
+        />
+      </div>
+    );
+  }
+  if (erroDeCarga) {
+    return (
+      <div className="recrut">
+        <h1
+          id={RECRUTAMENTO_TITULO_ID}
+          tabIndex={-1}
+          className="recrut__so-leitor"
+        >
+          Editar vaga
+        </h1>
+        <EmptyState
+          title="Não foi possível carregar a vaga"
+          description="Pode ser a conexão. Nada foi alterado."
+          action={
+            <>
+              <Button
+                onClick={() => onNavegar({ tela: "lista", aba: "abertas" })}
+              >
+                Voltar para as vagas
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setErroDeCarga(false);
+                  setCarregando(true);
+                  setTentativa((t) => t + 1);
+                }}
+              >
+                Tentar de novo
+              </Button>
+            </>
           }
         />
       </div>
@@ -589,75 +757,162 @@ export function NovaVaga({
         }
       : {};
 
+  /**
+   * T232 — a lista como na referência: uma caixa com uma linha por item
+   * (editar, subir, descer, remover) e, embaixo, "Adicionar …" com o
+   * contador; o item novo entra pelo Enter (Esc cancela), sem repetir.
+   */
   const listaEditavel = (
-    campo:
-      "responsabilidades" | "requisitosObrigatorios" | "requisitosDesejaveis",
+    campo: CampoDeLista,
     rotulo: string,
+    rotuloNovo: string,
     exemplo: string,
     botao: string,
   ) => {
     const lista = dados[campo];
     const limite = LIMITES[campo];
+    const cheia = lista.length >= limite;
+    const novo = novoItem[campo];
+    const fechar = () =>
+      setNovoItem((n) => {
+        const { [campo]: _fora, ...resto } = n;
+        void _fora;
+        return resto;
+      });
+    const incluir = (manterAberto: boolean) => {
+      const nova = incluirItem(lista, novo ?? "", limite);
+      if (nova.length !== lista.length) mudar(campo, nova);
+      if (!manterAberto || nova.length >= limite) fechar();
+      else setNovoItem((n) => ({ ...n, [campo]: "" }));
+    };
+    const minusculo = rotulo.toLocaleLowerCase("pt-BR");
+    const mover = (de: number, para: number) => {
+      if (para < 0 || para >= lista.length || de === para) return;
+      mudar(campo, moverItem(lista, de, para));
+    };
     return (
-      <div className="recrut__lista-editavel">
-        {lista.map((item, i) => (
-          <div className="recrut__item-editavel" key={i}>
-            <input
-              className="recrut__campo-texto"
-              aria-label={`${rotulo} ${i + 1}`}
-              placeholder={exemplo}
-              value={item}
-              maxLength={LIMITES.itemDeLista}
-              onChange={(e) =>
-                mudar(
-                  campo,
-                  lista.map((x, j) => (j === i ? e.target.value : x)),
-                )
-              }
-            />
-            <span className="recrut-vagas__ordem">
-              <IconButton
-                label={`Subir ${rotulo.toLocaleLowerCase("pt-BR")} ${i + 1}`}
-                icon={<IconeSubir tamanho={16} />}
-                variant="subtle"
-                disabled={i === 0}
-                onClick={() => mudar(campo, moverItem(lista, i, i - 1))}
+      <div className="recrut__campo">
+        <div
+          className="recrut-vagas__lista"
+          data-invalido={erros[campo] ? "true" : undefined}
+        >
+          {cheia ? null : (
+            <div className="recrut-vagas__lista-nova">
+              <span className="recrut-vagas__alca" aria-hidden="true">
+                <IconeAlca />
+              </span>
+              <input
+                className="recrut-vagas__lista-item-texto"
+                aria-label={rotuloNovo}
+                placeholder={exemplo}
+                maxLength={LIMITES.itemDeLista}
+                value={novo ?? ""}
+                onChange={(e) =>
+                  setNovoItem((n) => ({ ...n, [campo]: e.target.value }))
+                }
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    incluir(true);
+                  } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    fechar();
+                    e.currentTarget.blur();
+                  }
+                }}
+                onBlur={() => {
+                  if ((novo ?? "").trim()) incluir(true);
+                }}
               />
-              <IconButton
-                label={`Descer ${rotulo.toLocaleLowerCase("pt-BR")} ${i + 1}`}
-                icon={<IconeDescer tamanho={16} />}
-                variant="subtle"
-                disabled={i === lista.length - 1}
-                onClick={() => mudar(campo, moverItem(lista, i, i + 1))}
-              />
+              <span className="recrut-vagas__teclas" aria-hidden="true">
+                <kbd>Enter</kbd> adiciona <kbd>Esc</kbd> cancela
+              </span>
+            </div>
+          )}
+          {lista.length > 0 ? (
+            <ol className="recrut-vagas__lista-itens" aria-label={botao}>
+              {lista.map((item, i) => (
+                <li
+                  className="recrut-vagas__lista-item"
+                  key={i}
+                  data-arrastando={
+                    arrasto?.campo === campo && arrasto.de === i
+                      ? "true"
+                      : undefined
+                  }
+                  onDragOver={(e) => {
+                    if (arrasto?.campo !== campo) return;
+                    e.preventDefault();
+                    if (arrasto.de !== i) {
+                      mover(arrasto.de, i);
+                      setArrasto({ campo, de: i });
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setArrasto(null);
+                  }}
+                >
+                  <span
+                    className="recrut-vagas__alca recrut-vagas__alca--item"
+                    draggable
+                    title="Arraste para mudar a ordem"
+                    aria-hidden="true"
+                    onDragStart={(e) => {
+                      e.dataTransfer.effectAllowed = "move";
+                      setArrasto({ campo, de: i });
+                    }}
+                    onDragEnd={() => setArrasto(null)}
+                  >
+                    <IconeAlca />
+                  </span>
+                  <input
+                    className="recrut-vagas__lista-item-texto"
+                    aria-label={`${rotulo} ${i + 1}`}
+                    aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+                    title="Alt + seta para cima ou para baixo muda a ordem"
+                    value={item}
+                    maxLength={LIMITES.itemDeLista}
+                    onChange={(e) =>
+                      mudar(
+                        campo,
+                        lista.map((x, j) => (j === i ? e.target.value : x)),
+                      )
+                    }
+                    onKeyDown={(e) => {
+                      if (!e.altKey) return;
+                      if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        mover(i, i - 1);
+                      } else if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        mover(i, i + 1);
+                      }
+                    }}
+                  />
+                  <IconButton
+                    label={`Remover ${minusculo} ${i + 1}`}
+                    icon={<IconeRemover tamanho={16} />}
+                    variant="subtle"
+                    onClick={() =>
+                      mudar(
+                        campo,
+                        lista.filter((_, j) => j !== i),
+                      )
+                    }
+                  />
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          <div className="recrut-vagas__lista-rodape">
+            <span className="recrut__contador">
+              {cheia
+                ? `Limite atingido: ${limite} de ${limite}`
+                : `${lista.length} de ${limite}`}
             </span>
-            <IconButton
-              label={`Remover ${rotulo.toLocaleLowerCase("pt-BR")} ${i + 1}`}
-              icon={<IconeRemover tamanho={16} />}
-              variant="subtle"
-              onClick={() =>
-                mudar(
-                  campo,
-                  lista.filter((_, j) => j !== i),
-                )
-              }
-            />
           </div>
-        ))}
-        {lista.length < limite ? (
-          <div>
-            <Button
-              variant="subtle"
-              onClick={() => mudar(campo, [...lista, ""])}
-            >
-              <IconeMais tamanho={16} />
-              {botao}
-            </Button>
-          </div>
-        ) : null}
-        <span className="recrut__contador">
-          {lista.length} de {limite}
-        </span>
+        </div>
         {erro(campo)}
       </div>
     );
@@ -667,6 +922,7 @@ export function NovaVaga({
   const avulsos = dados.beneficios.filter(
     (b) => !b.beneficioId || !disponiveisIds.has(b.beneficioId),
   );
+  const beneficiosCheios = dados.beneficios.length >= LIMITES.beneficios;
   const marcado = (id: string) =>
     dados.beneficios.some((b) => b.beneficioId === id);
   const alternarBeneficio = (b: {
@@ -683,12 +939,39 @@ export function NovaVaga({
             { beneficioId: b.id, nome: b.nome, detalhe: b.detalhe ?? null },
           ],
     );
-  const incluirAvulso = () => {
-    const nome = beneficioAvulso.trim();
-    if (!nome || dados.beneficios.length >= LIMITES.beneficios) return;
-    const novo: BeneficioDaVaga = { beneficioId: null, nome, detalhe: null };
-    mudar("beneficios", [...dados.beneficios, novo]);
-    setBeneficioAvulso("");
+  const incluirAvulso = (manterAberto: boolean) => {
+    const nome = (beneficioAvulso ?? "").trim();
+    const repetido = dados.beneficios.some(
+      (b) =>
+        b.nome.toLocaleLowerCase("pt-BR") === nome.toLocaleLowerCase("pt-BR"),
+    );
+    if (nome && !repetido && !beneficiosCheios) {
+      const novo: BeneficioDaVaga = { beneficioId: null, nome, detalhe: null };
+      mudar("beneficios", [...dados.beneficios, novo]);
+    }
+    setBeneficioAvulso(
+      manterAberto && dados.beneficios.length + 1 < LIMITES.beneficios
+        ? ""
+        : null,
+    );
+  };
+
+  const competenciasValidas = dados.competencias.filter((c) => c.nome.trim());
+  const competenciasCheias = competenciasValidas.length >= LIMITES.competencias;
+  const guardarCompetencia = () => {
+    const c = competenciaEmEdicao;
+    if (!c || !c.nome.trim()) return;
+    const nova: CompetenciaDaVaga = {
+      nome: c.nome.trim(),
+      indicador: c.indicador.trim(),
+    };
+    mudar(
+      "competencias",
+      c.indice === null
+        ? [...competenciasValidas, nova]
+        : competenciasValidas.map((x, j) => (j === c.indice ? nova : x)),
+    );
+    setCompetenciaEmEdicao(null);
   };
 
   const etapa1 = (
@@ -699,6 +982,7 @@ export function NovaVaga({
       >
         <LinhaDoCadastro
           rotulo="Título da vaga"
+          obrigatorio
           ajuda="Aparece no topo da página da vaga."
           paraId="vaga-titulo"
         >
@@ -720,14 +1004,15 @@ export function NovaVaga({
         </LinhaDoCadastro>
         <LinhaDoCadastro
           rotulo="Área e nível"
+          obrigatorio
           ajuda="Ajudam a filtrar a lista de vagas."
         >
-          <div className="recrut__filtros">
+          <div className="recrut-vagas__dupla">
             <div className="recrut__campo">
               <ListaDeEscolha
                 className="recrut__filtro"
                 aria-label="Área"
-                opcoes={opcoesDe(AREAS, "Escolha a área")}
+                opcoes={opcoesDe(AREAS, "Área")}
                 valor={dados.area ?? ""}
                 onMudar={(v) => mudar("area", v || null)}
                 {...(erros.area
@@ -743,7 +1028,7 @@ export function NovaVaga({
               <ListaDeEscolha
                 className="recrut__filtro"
                 aria-label="Nível"
-                opcoes={opcoesDe(NIVEIS, "Escolha o nível")}
+                opcoes={opcoesDe(NIVEIS, "Nível")}
                 valor={dados.nivel ?? ""}
                 onMudar={(v) => mudar("nivel", v || null)}
                 {...(erros.nivel
@@ -762,7 +1047,7 @@ export function NovaVaga({
         titulo="Local e contrato"
         descricao="O candidato vê esses dados no topo da vaga."
       >
-        <LinhaDoCadastro rotulo="Modelo de trabalho">
+        <LinhaDoCadastro rotulo="Modelo de trabalho" obrigatorio>
           <div className="recrut__campo">
             <div className="recrut__escolhas">
               {Object.entries(MODELOS).map(([valor, rotulo]) => (
@@ -778,30 +1063,37 @@ export function NovaVaga({
               ))}
             </div>
             {dados.modeloTrabalho === "outro" ? (
-              <input
-                className="recrut__campo-texto"
-                aria-label="Descreva o modelo de trabalho"
-                placeholder="Ex.: Em campo, visitando clientes na região"
-                maxLength={LIMITES.outro}
-                value={dados.modeloTrabalhoOutro ?? ""}
-                onChange={(e) =>
-                  mudar("modeloTrabalhoOutro", e.target.value || null)
-                }
-                {...invalido("modeloTrabalhoOutro")}
-              />
+              <>
+                <input
+                  className="recrut__campo-texto"
+                  aria-label="Descreva o modelo de trabalho"
+                  placeholder="Ex.: Em campo, visitando clientes na região"
+                  maxLength={LIMITES.outro}
+                  value={dados.modeloTrabalhoOutro ?? ""}
+                  onChange={(e) =>
+                    mudar("modeloTrabalhoOutro", e.target.value || null)
+                  }
+                  {...invalido("modeloTrabalhoOutro")}
+                />
+                <span className="recrut__contador">
+                  Em poucas palavras. Aparece assim na página da vaga.
+                </span>
+              </>
             ) : null}
             {erro("modeloTrabalhoOutro")}
           </div>
         </LinhaDoCadastro>
         <LinhaDoCadastro
-          rotulo="Cidade e UF"
+          rotulo="Cidade"
+          obrigatorio
           ajuda="Para vagas remotas, use a cidade da empresa."
         >
-          <div className="recrut__filtros">
-            <div className="recrut__campo" style={{ flex: "1 1 220px" }}>
+          <div className="recrut-vagas__dupla">
+            <div className="recrut__campo">
               <input
                 className="recrut__campo-texto"
                 aria-label="Cidade"
+                placeholder="Cidade"
                 maxLength={LIMITES.cidade}
                 value={dados.cidade ?? ""}
                 onChange={(e) => mudar("cidade", e.target.value || null)}
@@ -828,7 +1120,8 @@ export function NovaVaga({
         </LinhaDoCadastro>
         <LinhaDoCadastro
           rotulo="Tipo de contrato"
-          ajuda="A contratação segue pela Nova admissão."
+          obrigatorio
+          ajuda="A contratação segue pela Nova admissão, com as regras deste tipo."
         >
           <div className="recrut__campo">
             <div className="recrut__escolhas">
@@ -845,15 +1138,21 @@ export function NovaVaga({
               ))}
             </div>
             {dados.regime === "outro" ? (
-              <input
-                className="recrut__campo-texto"
-                aria-label="Descreva o tipo de contrato"
-                placeholder="Ex.: Jovem Aprendiz, Trainee"
-                maxLength={LIMITES.outro}
-                value={dados.regimeOutro ?? ""}
-                onChange={(e) => mudar("regimeOutro", e.target.value || null)}
-                {...invalido("regimeOutro")}
-              />
+              <>
+                <input
+                  className="recrut__campo-texto"
+                  aria-label="Descreva o tipo de contrato"
+                  placeholder="Ex.: Jovem Aprendiz, Trainee"
+                  maxLength={LIMITES.outro}
+                  value={dados.regimeOutro ?? ""}
+                  onChange={(e) => mudar("regimeOutro", e.target.value || null)}
+                  {...invalido("regimeOutro")}
+                />
+                <span className="recrut__contador">
+                  Ex.: Jovem Aprendiz, Trainee, Intermitente. Aparece assim na
+                  página da vaga.
+                </span>
+              </>
             ) : null}
             {erro("regimeOutro")}
           </div>
@@ -865,34 +1164,42 @@ export function NovaVaga({
   const etapa2 = (
     <>
       <SecaoDoCadastro
-        titulo="Sobre a vaga"
-        descricao="Duas ou três frases sobre o papel e o time."
+        titulo="Sobre a função"
+        descricao="O papel, o time e o dia a dia."
       >
-        <LinhaDoCadastro rotulo="Descrição" paraId="vaga-descricao">
+        <LinhaDoCadastro
+          rotulo="Descrição"
+          obrigatorio
+          ajuda="Duas ou três frases sobre o papel e o time."
+          paraId="vaga-descricao"
+        >
           <div className="recrut__campo">
-            <textarea
+            <EditorDeTextoFormatado
               id="vaga-descricao"
-              className="recrut__campo-texto"
-              rows={6}
               placeholder="Buscamos uma pessoa para…"
-              value={dados.descricao ?? ""}
-              onChange={(e) => mudar("descricao", e.target.value || null)}
-              {...invalido("descricao")}
+              valor={dados.descricao ?? ""}
+              onMudar={(t) => mudar("descricao", t || null)}
+              invalido={Boolean(erros.descricao)}
+              descritoPor={erros.descricao ? "vaga-erro-descricao" : undefined}
             />
             <span className="recrut__contador">
-              {formatarInteiro([...(dados.descricao ?? "")].length)}/
-              {formatarInteiro(LIMITES.descricao)}
+              {formatarInteiro(
+                [...textoSemFormatacao(dados.descricao ?? "")].length,
+              )}{" "}
+              de {formatarInteiro(LIMITES.descricao)} caracteres
             </span>
             {erro("descricao")}
           </div>
         </LinhaDoCadastro>
         <LinhaDoCadastro
           rotulo="Responsabilidades"
+          obrigatorio
           ajuda="O dia a dia, em verbos."
         >
           {listaEditavel(
             "responsabilidades",
             "Responsabilidade",
+            "Nova responsabilidade",
             "Ex.: Conduzir a integração de novos colaboradores",
             "Adicionar responsabilidade",
           )}
@@ -904,11 +1211,13 @@ export function NovaVaga({
       >
         <LinhaDoCadastro
           rotulo="Obrigatórios"
+          obrigatorio
           ajuda="Sem isso, a pessoa não consegue fazer o trabalho."
         >
           {listaEditavel(
             "requisitosObrigatorios",
             "Requisito obrigatório",
+            "Novo requisito obrigatório",
             "Ex.: 3 anos ou mais em rotinas de RH",
             "Adicionar requisito",
           )}
@@ -920,6 +1229,7 @@ export function NovaVaga({
           {listaEditavel(
             "requisitosDesejaveis",
             "Requisito desejável",
+            "Novo requisito desejável",
             "Ex.: Inglês intermediário",
             "Adicionar requisito",
           )}
@@ -943,157 +1253,209 @@ export function NovaVaga({
     </>
   );
 
+  const campoDeValor = (
+    rotulo: string,
+    placeholder: string,
+    texto: string,
+    setTexto: (t: string) => void,
+    campo: "salarioMinimo" | "salarioMaximo",
+  ) => (
+    <div className="cadastro-etapas__com-prefixo">
+      <span aria-hidden="true">R$</span>
+      <input
+        inputMode="decimal"
+        aria-label={rotulo}
+        placeholder={placeholder}
+        value={texto}
+        onChange={(e) => {
+          // T232 — máscara de reais: milhar com ponto, até 2 casas.
+          const mascarado = mascararReais(e.target.value);
+          setTexto(mascarado);
+          const n = lerValor(mascarado);
+          mudar(campo, n === null || Number.isNaN(n) ? null : n);
+        }}
+        onBlur={() => setTexto(completarReais(texto))}
+        {...invalido("salario")}
+      />
+    </div>
+  );
+
   const etapa3 = (
     <>
       <SecaoDoCadastro
-        titulo="Faixa mensal"
-        descricao="Valores brutos, por mês. Basta preencher um dos dois."
+        titulo="Faixa salarial"
+        descricao="Basta preencher um dos dois valores."
       >
-        <LinhaDoCadastro rotulo="Mínimo e máximo">
+        <LinhaDoCadastro
+          rotulo="Faixa mensal"
+          obrigatorio
+          ajuda="Valores brutos, por mês."
+        >
           <div className="recrut__campo">
-            <div className="recrut__filtros">
-              <input
-                className="recrut__campo-texto"
-                style={{ maxWidth: 200 }}
-                inputMode="decimal"
-                aria-label="Salário mínimo em reais"
-                placeholder="Mínimo (R$)"
-                value={textoMin}
-                onChange={(e) => {
-                  setTextoMin(e.target.value);
-                  const n = lerValor(e.target.value);
-                  mudar(
-                    "salarioMinimo",
-                    n === null || Number.isNaN(n) ? null : n,
-                  );
-                }}
-                {...invalido("salario")}
-              />
-              <input
-                className="recrut__campo-texto"
-                style={{ maxWidth: 200 }}
-                inputMode="decimal"
-                aria-label="Salário máximo em reais"
-                placeholder="Máximo (R$)"
-                value={textoMax}
-                onChange={(e) => {
-                  setTextoMax(e.target.value);
-                  const n = lerValor(e.target.value);
-                  mudar(
-                    "salarioMaximo",
-                    n === null || Number.isNaN(n) ? null : n,
-                  );
-                }}
-                {...invalido("salario")}
-              />
+            <div className="recrut-vagas__dupla">
+              {campoDeValor(
+                "Salário mínimo em reais",
+                "Mínimo",
+                textoMin,
+                setTextoMin,
+                "salarioMinimo",
+              )}
+              {campoDeValor(
+                "Salário máximo em reais",
+                "Máximo",
+                textoMax,
+                setTextoMax,
+                "salarioMaximo",
+              )}
             </div>
             {erro("salario")}
           </div>
         </LinhaDoCadastro>
         <LinhaDoCadastro rotulo="Mostrar na vaga" grupo={false}>
-          <label className="recrut__opcao">
-            <input
-              type="checkbox"
-              checked={dados.mostrarSalario}
-              onChange={(e) => mudar("mostrarSalario", e.target.checked)}
-            />
-            <span>
-              Mostrar a faixa na página da vaga
-              <br />
+          <div className="recrut-vagas__interruptor-linha">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={dados.mostrarSalario}
+              aria-label="Mostrar a faixa na página da vaga"
+              className="recrut-vagas__interruptor"
+              onClick={() => mudar("mostrarSalario", !dados.mostrarSalario)}
+            >
+              <span
+                className="recrut-vagas__interruptor-trilho"
+                aria-hidden="true"
+              />
+            </button>
+            <span className="recrut-vagas__interruptor-texto">
+              <span>Mostrar a faixa na página da vaga</span>
               <span className="recrut__mudo">
                 Desligado, o candidato não vê valores. A faixa continua visível
-                para o RH.
+                só para o RH.
               </span>
             </span>
-          </label>
+          </div>
         </LinhaDoCadastro>
       </SecaoDoCadastro>
       <SecaoDoCadastro
-        titulo="Benefícios oferecidos"
-        descricao="Aparecem na vaga pública em forma de lista. Até 15 por vaga."
+        titulo="Benefícios"
+        descricao="Vêm dos benefícios ativos da empresa. Marque o que vale para esta vaga."
       >
-        <LinhaDoCadastro rotulo="Do módulo Benefícios">
-          <div className="recrut__lista-editavel">
-            {disponiveis === null ? (
-              <span className="recrut__mudo">Carregando benefícios…</span>
-            ) : disponiveis.length === 0 ? (
-              <span className="recrut__mudo">
-                Nenhum benefício ativo no módulo Benefícios. Adicione abaixo os
-                que valem para esta vaga.
-              </span>
-            ) : (
-              disponiveis.map((b) => (
-                <label key={b.id} className="recrut__opcao">
+        <LinhaDoCadastro
+          rotulo="Oferecidos"
+          ajuda="Aparecem na página da vaga em forma de lista."
+        >
+          <div className="recrut__campo">
+            <div className="recrut-vagas__lista">
+              {disponiveis === null ? (
+                <p className="recrut-vagas__lista-item recrut__mudo">
+                  Carregando benefícios…
+                </p>
+              ) : (
+                disponiveis.map((b) => (
+                  <label
+                    key={b.id}
+                    className="recrut-vagas__lista-item recrut-vagas__marcavel"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={marcado(b.id)}
+                      disabled={!marcado(b.id) && beneficiosCheios}
+                      onChange={() => alternarBeneficio(b)}
+                    />
+                    <span className="recrut-vagas__marcavel-texto">
+                      {b.nome}
+                      {b.detalhe ? (
+                        <span className="recrut-vagas__detalhe">
+                          {b.detalhe}
+                        </span>
+                      ) : null}
+                    </span>
+                  </label>
+                ))
+              )}
+              {avulsos.map((b) => (
+                <div
+                  key={b.nome}
+                  className="recrut-vagas__lista-item recrut-vagas__marcavel"
+                >
                   <input
                     type="checkbox"
-                    checked={marcado(b.id)}
-                    disabled={
-                      !marcado(b.id) &&
-                      dados.beneficios.length >= LIMITES.beneficios
+                    checked
+                    aria-label={b.nome}
+                    onChange={() =>
+                      mudar(
+                        "beneficios",
+                        dados.beneficios.filter((x) => x !== b),
+                      )
                     }
-                    onChange={() => alternarBeneficio(b)}
                   />
-                  <span>
+                  <span className="recrut-vagas__marcavel-texto">
                     {b.nome}
-                    {b.detalhe ? (
-                      <span className="recrut-vagas__detalhe">{b.detalhe}</span>
-                    ) : null}
+                    <span className="recrut-vagas__detalhe">
+                      Só nesta vaga · não está no módulo Benefícios
+                    </span>
                   </span>
-                </label>
-              ))
-            )}
-          </div>
-        </LinhaDoCadastro>
-        <LinhaDoCadastro
-          rotulo="Só nesta vaga"
-          ajuda="Para o que não está no módulo Benefícios. Enter adiciona."
-        >
-          <div className="recrut__lista-editavel">
-            {avulsos.map((b) => (
-              <div key={b.nome} className="recrut__item-editavel">
-                <span style={{ flex: 1 }}>{b.nome}</span>
-                <IconButton
-                  label={`Remover ${b.nome}`}
-                  icon={<IconeRemover tamanho={16} />}
-                  variant="subtle"
-                  onClick={() =>
-                    mudar(
-                      "beneficios",
-                      dados.beneficios.filter((x) => x !== b),
-                    )
-                  }
-                />
-              </div>
-            ))}
-            <div className="recrut__item-editavel">
-              <input
-                className="recrut__campo-texto"
-                aria-label="Benefício que não está no sistema"
-                placeholder="Ex.: Day off no aniversário"
-                maxLength={LIMITES.beneficioNome}
-                value={beneficioAvulso}
-                onChange={(e) => setBeneficioAvulso(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    incluirAvulso();
-                  }
-                }}
-              />
-              <Button
-                variant="secondary"
-                onClick={incluirAvulso}
-                disabled={
-                  !beneficioAvulso.trim() ||
-                  dados.beneficios.length >= LIMITES.beneficios
-                }
-              >
-                Adicionar
-              </Button>
+                  <IconButton
+                    label={`Remover ${b.nome}`}
+                    icon={<IconeRemover tamanho={16} />}
+                    variant="subtle"
+                    onClick={() =>
+                      mudar(
+                        "beneficios",
+                        dados.beneficios.filter((x) => x !== b),
+                      )
+                    }
+                  />
+                </div>
+              ))}
+              {disponiveis !== null &&
+              disponiveis.length === 0 &&
+              avulsos.length === 0 ? (
+                <p className="recrut-vagas__lista-item recrut__mudo">
+                  Nenhum benefício ativo no módulo Benefícios. Adicione abaixo
+                  os que valem para esta vaga.
+                </p>
+              ) : null}
+              {beneficioAvulso !== null ? (
+                <div className="recrut-vagas__lista-item recrut-vagas__lista-item--nova">
+                  <input
+                    className="recrut-vagas__lista-item-texto"
+                    aria-label="Benefício que não está no sistema"
+                    placeholder="Ex.: Auxílio-creche"
+                    maxLength={LIMITES.beneficioNome}
+                    autoFocus
+                    value={beneficioAvulso}
+                    onChange={(e) => setBeneficioAvulso(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        if (beneficioAvulso.trim()) incluirAvulso(true);
+                      } else if (e.key === "Escape") {
+                        e.preventDefault();
+                        setBeneficioAvulso(null);
+                      }
+                    }}
+                    onBlur={() => incluirAvulso(false)}
+                  />
+                  <span className="recrut-vagas__tecla" aria-hidden="true">
+                    Enter adiciona
+                  </span>
+                </div>
+              ) : (
+                <div className="recrut-vagas__lista-rodape">
+                  <Button
+                    variant="subtle"
+                    disabled={beneficiosCheios}
+                    onClick={() => setBeneficioAvulso("")}
+                  >
+                    <IconeMais tamanho={16} />
+                    {beneficiosCheios
+                      ? `Até ${LIMITES.beneficios} benefícios por vaga`
+                      : "Adicionar benefício que não está no sistema"}
+                  </Button>
+                </div>
+              )}
             </div>
-            <span className="recrut__contador">
-              {dados.beneficios.length} de {LIMITES.beneficios}
-            </span>
             {erro("beneficios")}
           </div>
         </LinhaDoCadastro>
@@ -1102,138 +1464,240 @@ export function NovaVaga({
   );
 
   const etapa4 = (
-    <SecaoDoCadastro
-      titulo="Perfil ideal"
-      descricao="Visível só para quem tem acesso ao Recrutamento da empresa. Não aparece na página da vaga."
-    >
-      <LinhaDoCadastro rotulo="Perfil desejado" paraId="vaga-perfil">
-        <div className="recrut__campo">
-          <textarea
-            id="vaga-perfil"
-            className="recrut__campo-texto"
-            rows={5}
-            placeholder="Pessoa organizada, com boa comunicação…"
-            value={dados.perfilDesejado ?? ""}
-            onChange={(e) => mudar("perfilDesejado", e.target.value || null)}
-            {...invalido("perfilDesejado")}
-          />
-          <span className="recrut__contador">
-            {formatarInteiro([...(dados.perfilDesejado ?? "")].length)}/
-            {formatarInteiro(LIMITES.perfilDesejado)}
-          </span>
-          {erro("perfilDesejado")}
-        </div>
-      </LinhaDoCadastro>
-      <LinhaDoCadastro
-        rotulo="Competências comportamentais"
-        ajuda="Até 6, cada uma com o que você observaria na entrevista."
+    <>
+      <p className="recrut-vagas__nota">
+        Visível só para quem tem acesso ao Recrutamento da empresa. Não aparece
+        na página da vaga nem na página de carreiras.
+      </p>
+      <SecaoDoCadastro
+        titulo="Quem você procura"
+        descricao="Um roteiro para a triagem e a entrevista."
       >
-        <div className="recrut__lista-editavel">
-          {dados.competencias.map((c, i) => (
-            <div key={i} className="recrut__item-editavel">
-              <input
-                className="recrut__campo-texto"
-                aria-label={`Competência ${i + 1}`}
-                placeholder="Ex.: Comunicação"
-                maxLength={LIMITES.motivoNome}
-                value={c.nome}
-                onChange={(e) =>
-                  mudar(
-                    "competencias",
-                    dados.competencias.map((x, j) =>
-                      j === i ? { ...x, nome: e.target.value } : x,
-                    ),
-                  )
-                }
-              />
-              <input
-                className="recrut__campo-texto"
-                aria-label={`O que observar na competência ${i + 1}`}
-                placeholder="O que observar"
-                maxLength={LIMITES.itemDeLista}
-                value={c.indicador}
-                onChange={(e) =>
-                  mudar(
-                    "competencias",
-                    dados.competencias.map((x, j) =>
-                      j === i ? { ...x, indicador: e.target.value } : x,
-                    ),
-                  )
-                }
-              />
-              <IconButton
-                label={`Remover competência ${i + 1}`}
-                icon={<IconeRemover tamanho={16} />}
-                variant="subtle"
-                onClick={() =>
-                  mudar(
-                    "competencias",
-                    dados.competencias.filter((_, j) => j !== i),
-                  )
-                }
-              />
+        <LinhaDoCadastro
+          rotulo="Perfil desejado"
+          ajuda="Como seria a pessoa ideal para o time, em poucas linhas."
+          paraId="vaga-perfil"
+        >
+          <div className="recrut__campo">
+            <textarea
+              id="vaga-perfil"
+              className="recrut__campo-texto"
+              rows={5}
+              placeholder="Pessoa organizada, com boa comunicação…"
+              value={dados.perfilDesejado ?? ""}
+              onChange={(e) => mudar("perfilDesejado", e.target.value || null)}
+              {...invalido("perfilDesejado")}
+            />
+            <span className="recrut__contador">
+              {formatarInteiro([...(dados.perfilDesejado ?? "")].length)} de{" "}
+              {formatarInteiro(LIMITES.perfilDesejado)} caracteres
+            </span>
+            {erro("perfilDesejado")}
+          </div>
+        </LinhaDoCadastro>
+        <LinhaDoCadastro
+          rotulo="Competências comportamentais"
+          ajuda="Cada uma com o que você observaria na entrevista."
+        >
+          <div className="recrut__campo">
+            <div className="recrut-vagas__lista">
+              {competenciasValidas.map((c, i) =>
+                competenciaEmEdicao?.indice === i ? null : (
+                  <div
+                    key={`${c.nome}-${i}`}
+                    className="recrut-vagas__lista-item"
+                  >
+                    <button
+                      type="button"
+                      className="recrut-vagas__competencia"
+                      aria-label={`Editar competência ${c.nome}`}
+                      onClick={() =>
+                        setCompetenciaEmEdicao({
+                          indice: i,
+                          nome: c.nome,
+                          indicador: c.indicador,
+                        })
+                      }
+                    >
+                      <span className="recrut-vagas__competencia-nome">
+                        {c.nome}
+                      </span>
+                      <span className="recrut-vagas__detalhe">
+                        {c.indicador
+                          ? `Como observar: ${c.indicador}`
+                          : "Sem “como observar”. Clique para completar."}
+                      </span>
+                    </button>
+                    <IconButton
+                      label={`Remover competência ${c.nome}`}
+                      icon={<IconeRemover tamanho={16} />}
+                      variant="subtle"
+                      onClick={() =>
+                        mudar(
+                          "competencias",
+                          competenciasValidas.filter((_, j) => j !== i),
+                        )
+                      }
+                    />
+                  </div>
+                ),
+              )}
+              {competenciaEmEdicao ? (
+                <div className="recrut-vagas__edicao">
+                  <p className="recrut-vagas__edicao-titulo">
+                    {competenciaEmEdicao.indice === null
+                      ? "Nova competência"
+                      : "Editar competência"}
+                  </p>
+                  <label className="recrut__campo">
+                    <span>Nome</span>
+                    <input
+                      className="recrut__campo-texto"
+                      autoFocus
+                      maxLength={LIMITES.motivoNome}
+                      placeholder="Ex.: Trabalho em equipe"
+                      value={competenciaEmEdicao.nome}
+                      onChange={(e) =>
+                        setCompetenciaEmEdicao({
+                          ...competenciaEmEdicao,
+                          nome: e.target.value,
+                        })
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          e.preventDefault();
+                          setCompetenciaEmEdicao(null);
+                        }
+                      }}
+                    />
+                  </label>
+                  <label className="recrut__campo">
+                    <span>Como observar na entrevista</span>
+                    <textarea
+                      className="recrut__campo-texto"
+                      rows={2}
+                      maxLength={LIMITES.itemDeLista}
+                      placeholder="Um comportamento concreto que mostra a competência"
+                      value={competenciaEmEdicao.indicador}
+                      onChange={(e) =>
+                        setCompetenciaEmEdicao({
+                          ...competenciaEmEdicao,
+                          indicador: e.target.value,
+                        })
+                      }
+                    />
+                  </label>
+                  <div className="recrut-vagas__edicao-rodape">
+                    <span className="recrut__contador">
+                      {competenciasValidas.length +
+                        (competenciaEmEdicao.indice === null ? 1 : 0)}{" "}
+                      de {LIMITES.competencias} competências · só o RH vê
+                    </span>
+                    <Button
+                      variant="secondary"
+                      onClick={() => setCompetenciaEmEdicao(null)}
+                    >
+                      Cancelar
+                    </Button>
+                    <Button
+                      variant="primary"
+                      disabled={!competenciaEmEdicao.nome.trim()}
+                      onClick={guardarCompetencia}
+                    >
+                      {competenciaEmEdicao.indice === null
+                        ? "Adicionar"
+                        : "Salvar"}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="recrut-vagas__lista-rodape">
+                  <Button
+                    variant="subtle"
+                    disabled={competenciasCheias}
+                    onClick={() =>
+                      setCompetenciaEmEdicao({
+                        indice: null,
+                        nome: "",
+                        indicador: "",
+                      })
+                    }
+                  >
+                    <IconeMais tamanho={16} />
+                    {competenciasCheias
+                      ? "Limite de competências atingido"
+                      : "Adicionar competência"}
+                  </Button>
+                  <span className="recrut__contador">
+                    {competenciasValidas.length} de {LIMITES.competencias}
+                  </span>
+                </div>
+              )}
             </div>
-          ))}
-          {dados.competencias.length < LIMITES.competencias ? (
-            <div>
-              <Button
-                variant="subtle"
-                onClick={() =>
-                  mudar("competencias", [
-                    ...dados.competencias,
-                    { nome: "", indicador: "" },
-                  ])
-                }
-              >
-                <IconeMais tamanho={16} />
-                Adicionar competência
-              </Button>
-            </div>
-          ) : null}
-          {erro("competencias")}
-        </div>
-      </LinhaDoCadastro>
-    </SecaoDoCadastro>
+            {erro("competencias")}
+          </div>
+        </LinhaDoCadastro>
+      </SecaoDoCadastro>
+    </>
   );
 
+  // ------------------------------------------------------------ revisão
   const pronta = etapaComPendencia(dados) === null;
+  const temFaixa = dados.salarioMinimo !== null || dados.salarioMaximo !== null;
+  const responsabilidades = dados.responsabilidades.filter((x) => x.trim());
+  const obrigatorios = dados.requisitosObrigatorios.filter((x) => x.trim());
+  const desejaveis = dados.requisitosDesejaveis.filter((x) => x.trim());
+  const falta = (texto: string) => (
+    <p className="recrut-vagas__falta">{texto}</p>
+  );
+  const listaSimples = (l: readonly string[]) => (
+    <ul className="recrut-vagas__itens">
+      {l.map((x, i) => (
+        <li key={i}>{x}</li>
+      ))}
+    </ul>
+  );
   const cartao = (
     titulo: string,
     etapa: number,
-    conteudo: React.ReactNode,
-    selo?: string,
+    completo: boolean,
+    conteudo: ReactNode,
+    extra?: ReactNode,
   ) => (
     <section className="recrut__revisao-cartao" aria-label={titulo}>
       <header>
-        <h3>
-          {titulo}{" "}
-          {selo ? <StatusBadge variant="neutral">{selo}</StatusBadge> : null}
+        <h3 className="recrut-vagas__cartao-titulo">
+          {titulo}
+          {extra}
+          {completo ? null : (
+            <StatusBadge variant="warning">Falta completar</StatusBadge>
+          )}
         </h3>
-        <Button variant="subtle" onClick={() => irPara(etapa)}>
+        <Button
+          variant="subtle"
+          aria-label={
+            // O cartão do topo já é "Editar sobre a vaga" (etapa 1).
+            etapa === 1 && titulo === "Sobre a vaga"
+              ? "Editar a descrição"
+              : `Editar ${titulo.toLocaleLowerCase("pt-BR")}`
+          }
+          onClick={() => irPara(etapa)}
+        >
           Editar
         </Button>
       </header>
       {conteudo}
     </section>
   );
-  const listaOuVazio = (l: readonly string[]) =>
-    l.filter((x) => x.trim()).length === 0 ? (
-      <span className="recrut__mudo">Nada informado.</span>
-    ) : (
-      <ul style={{ margin: 0 }}>
-        {l
-          .filter((x) => x.trim())
-          .map((x, i) => (
-            <li key={i}>{x}</li>
-          ))}
-      </ul>
-    );
   const etapa5 = (
     <div className="recrut__revisao">
-      <div className="recrut__revisao-cartao">
+      <section
+        className="recrut__revisao-cartao recrut-vagas__capa"
+        aria-label="Resumo da vaga"
+      >
         <header>
-          <h3>
-            {dados.titulo.trim() || "Sem título"}{" "}
+          <h3 className="recrut-vagas__cartao-titulo">
+            {dados.titulo.trim() || "Vaga sem título"}
             <StatusBadge variant={pronta ? "success" : "warning"}>
               {pronta ? "Pronta para publicar" : "Falta completar"}
             </StatusBadge>
@@ -1251,99 +1715,166 @@ export function NovaVaga({
             .filter(Boolean)
             .join(" · ")}
         </p>
-        <dl className="recrut__dl">
-          <dt>Local</dt>
-          <dd>{[dados.cidade, dados.uf].filter(Boolean).join(" – ") || "—"}</dd>
-          <dt>Modelo</dt>
-          <dd>
-            {dados.modeloTrabalho === "outro"
-              ? dados.modeloTrabalhoOutro || "Outro"
-              : MODELOS[dados.modeloTrabalho]}
-          </dd>
-          <dt>Contrato</dt>
-          <dd>
-            {dados.regime === "outro"
-              ? dados.regimeOutro || "Outro"
-              : REGIMES[dados.regime]}
-          </dd>
-          <dt>Salário</dt>
-          <dd>
-            {dados.mostrarSalario
-              ? faixaSalarial(dados.salarioMinimo, dados.salarioMaximo)
-              : "Não exibido"}
-          </dd>
+        <dl className="recrut-vagas__grade">
+          <div>
+            <dt>Local</dt>
+            <dd>
+              {[dados.cidade, dados.uf].filter(Boolean).join(", ") || "—"}
+            </dd>
+          </div>
+          <div>
+            <dt>Modelo</dt>
+            <dd>
+              {dados.modeloTrabalho === "outro"
+                ? dados.modeloTrabalhoOutro || "Outro"
+                : MODELOS[dados.modeloTrabalho]}
+            </dd>
+          </div>
+          <div>
+            <dt>Contrato</dt>
+            <dd>
+              {dados.regime === "outro"
+                ? dados.regimeOutro || "Outro"
+                : REGIMES[dados.regime]}
+            </dd>
+          </div>
+          <div>
+            <dt>Salário</dt>
+            <dd>
+              {!temFaixa
+                ? "—"
+                : dados.mostrarSalario
+                  ? faixaSalarial(dados.salarioMinimo, dados.salarioMaximo)
+                  : "Não exibido"}
+            </dd>
+          </div>
         </dl>
-      </div>
+      </section>
       {cartao(
         "Sobre a vaga",
         1,
-        <p style={{ margin: 0, whiteSpace: "pre-line" }}>
-          {dados.descricao || "—"}
-        </p>,
+        Boolean(dados.descricao?.trim()),
+        dados.descricao?.trim() ? (
+          <TextoFormatado texto={dados.descricao} />
+        ) : (
+          falta("Falta escrever a descrição.")
+        ),
       )}
       {cartao(
-        `Responsabilidades (${dados.responsabilidades.filter((x) => x.trim()).length})`,
+        "Responsabilidades",
         1,
-        listaOuVazio(dados.responsabilidades),
+        responsabilidades.length > 0,
+        responsabilidades.length > 0
+          ? listaSimples(responsabilidades)
+          : falta("Adicione ao menos uma responsabilidade."),
+        <span className="recrut__mudo">{responsabilidades.length}</span>,
       )}
       {cartao(
         "Requisitos",
         1,
-        <dl className="recrut__dl">
-          <dt>Obrigatórios</dt>
-          <dd>{listaOuVazio(dados.requisitosObrigatorios)}</dd>
-          <dt>Desejáveis</dt>
-          <dd>{listaOuVazio(dados.requisitosDesejaveis)}</dd>
-          <dt>Formação mínima</dt>
-          <dd>{dados.formacaoMinima || "—"}</dd>
-        </dl>,
+        obrigatorios.length > 0,
+        <>
+          <div className="recrut-vagas__colunas">
+            <div>
+              <p className="recrut-vagas__sobretitulo">Obrigatórios</p>
+              {obrigatorios.length > 0
+                ? listaSimples(obrigatorios)
+                : falta("Nenhum ainda.")}
+            </div>
+            <div>
+              <p className="recrut-vagas__sobretitulo">Desejáveis</p>
+              {desejaveis.length > 0 ? (
+                listaSimples(desejaveis)
+              ) : (
+                <p className="recrut__mudo">Nenhum.</p>
+              )}
+            </div>
+          </div>
+          {dados.formacaoMinima?.trim() ? (
+            <p className="recrut-vagas__formacao">
+              Formação mínima: {dados.formacaoMinima.trim()}
+            </p>
+          ) : null}
+        </>,
       )}
       {cartao(
         "Salário e benefícios",
         2,
-        <dl className="recrut__dl">
-          <dt>Faixa</dt>
-          <dd>
-            {faixaSalarial(dados.salarioMinimo, dados.salarioMaximo)} por mês ·{" "}
-            {dados.mostrarSalario ? "Visível na vaga" : "Só o RH vê"}
-          </dd>
-          <dt>Benefícios</dt>
-          <dd>
-            {dados.beneficios.length
-              ? dados.beneficios
-                  .map((b) => (b.detalhe ? `${b.nome} (${b.detalhe})` : b.nome))
-                  .join(", ")
-              : "—"}
-          </dd>
-        </dl>,
+        temFaixa,
+        <>
+          {temFaixa ? (
+            <p className="recrut-vagas__faixa">
+              <strong>
+                {faixaSalarial(dados.salarioMinimo, dados.salarioMaximo)} por
+                mês
+              </strong>
+              <StatusBadge variant="neutral">
+                {dados.mostrarSalario ? "Visível na vaga" : "Só o RH vê"}
+              </StatusBadge>
+            </p>
+          ) : (
+            falta("Falta a faixa salarial.")
+          )}
+          {dados.beneficios.length > 0 ? (
+            <ul className="recrut-vagas__chips" aria-label="Benefícios">
+              {dados.beneficios.map((b) => (
+                <li key={`${b.beneficioId ?? "avulso"}-${b.nome}`}>{b.nome}</li>
+              ))}
+            </ul>
+          ) : null}
+        </>,
       )}
       {cartao(
         "Perfil ideal",
         3,
-        <dl className="recrut__dl">
-          <dt>Perfil desejado</dt>
-          <dd>{dados.perfilDesejado || "—"}</dd>
-          <dt>Competências</dt>
-          <dd>
-            {dados.competencias.filter((c) => c.nome.trim()).length
-              ? dados.competencias
-                  .filter((c) => c.nome.trim())
-                  .map((c) =>
-                    c.indicador ? `${c.nome}: ${c.indicador}` : c.nome,
-                  )
-                  .join("\n")
-              : "—"}
-          </dd>
-        </dl>,
-        "Só o RH vê",
+        true,
+        <>
+          {dados.perfilDesejado?.trim() ? (
+            <p style={{ margin: 0, whiteSpace: "pre-line" }}>
+              {dados.perfilDesejado}
+            </p>
+          ) : (
+            <p className="recrut__mudo" style={{ margin: 0 }}>
+              Sem perfil descrito.
+            </p>
+          )}
+          {competenciasValidas.length > 0 ? (
+            <ul className="recrut-vagas__chips" aria-label="Competências">
+              {competenciasValidas.map((c, i) => (
+                <li key={`${c.nome}-${i}`} title={c.indicador || undefined}>
+                  {c.nome}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </>,
+        <StatusBadge variant="neutral">Só o RH vê</StatusBadge>,
       )}
     </div>
   );
 
+  // ------------------------------------------------------------ moldura
+  const notaDaSituacao = editandoPublicada ? (
+    <p className="recrut-vagas__nota">
+      {avisoDaSituacao(situacao, totalCandidatos)}
+    </p>
+  ) : null;
+  const painel = (indice: number, conteudo: ReactNode) => (
+    <div onKeyDown={teclaNoPainel}>
+      {indice === atual && mensagem ? (
+        <p className="recrut-vagas__alerta" role="alert">
+          {mensagem}
+        </p>
+      ) : null}
+      {indice < 4 ? notaDaSituacao : null}
+      {conteudo}
+    </div>
+  );
+
   const titulo = editandoPublicada
-    ? "Editar vaga"
+    ? `Editar ${salvo.titulo}`
     : idDaVaga
-      ? "Rascunho da vaga"
+      ? dados.titulo.trim() || "Rascunho"
       : "Nova vaga";
   const proximo =
     atual < 4 ? `Próximo: ${ETAPAS[atual + 1]!.titulo}` : undefined;
@@ -1351,14 +1882,50 @@ export function NovaVaga({
   const alteracoes =
     mudancas.total > 0
       ? plural(mudancas.total, "alteração não salva", "alterações não salvas")
-      : pendente
-        ? "Há alterações não salvas"
-        : "Tudo salvo";
+      : null;
+  const seloDaEdicao = ultimaAlteracao
+    ? `Última alteração: ${formatarDiaDoInstante(ultimaAlteracao.em).slice(0, 5)}${
+        ultimaAlteracao.por ? ` por ${ultimaAlteracao.por}` : ""
+      }`
+    : null;
+
+  const botaoSalvarRascunho = (rotulo: string) => (
+    <Button
+      variant="secondary"
+      onClick={() => void salvarRascunho()}
+      disabled={ocupado}
+    >
+      {acao === "rascunho" ? "Salvando…" : rotulo}
+    </Button>
+  );
+  const acaoDoCabecalho = editandoPublicada ? (
+    <>
+      <StatusBadge variant={situacao === "publicada" ? "success" : "neutral"}>
+        {situacao === "publicada" ? "Publicada" : "Encerrada"}
+      </StatusBadge>
+      {linkPublico ? (
+        <Button
+          variant="secondary"
+          onClick={() =>
+            window.open(linkPublico, "_blank", "noopener,noreferrer")
+          }
+        >
+          Ver vaga
+        </Button>
+      ) : null}
+    </>
+  ) : (
+    <>
+      {idDaVaga ? <StatusBadge variant="warning">Rascunho</StatusBadge> : null}
+      {botaoSalvarRascunho("Salvar rascunho")}
+    </>
+  );
+
   const janelaDeSaida = editandoPublicada ? (
     <Dialog
       aberto={perguntaSaida}
       titulo="Sair sem salvar as alterações?"
-      descricao="O que mudou nesta vaga ainda não foi salvo. Os candidatos continuam vendo a versão anterior."
+      descricao={`Você mudou ${plural(mudancas.total, "parte", "partes")} da vaga ${salvo.titulo}. Se sair agora, essas mudanças se perdem.`}
       bloqueado={ocupado}
       onFechar={() => setPerguntaSaida(false)}
       rodape={
@@ -1380,25 +1947,50 @@ export function NovaVaga({
           >
             Continuar editando
           </Button>
-          <Button onClick={() => void salvarESair()} disabled={ocupado}>
+          <Button
+            variant="primary"
+            onClick={() => void salvarESair()}
+            disabled={ocupado}
+          >
             {ocupado ? "Salvando…" : "Salvar e sair"}
           </Button>
         </FormActions>
       }
     >
       {mudancas.itens.length > 0 ? (
-        <>
-          <p style={{ marginTop: 0 }}>
+        <div className="recrut-vagas__mudancas-caixa">
+          <p className="recrut-vagas__mudancas-cabeca">
             <strong>O que mudou</strong>
+            <span className="recrut__mudo">
+              {plural(mudancas.total, "alteração", "alterações")}
+            </span>
           </p>
           <ul className="recrut-vagas__mudancas">
             {mudancas.itens.map((m) => (
               <li key={`${m.secao}-${m.detalhe}`}>
-                <strong>{m.secao}</strong> — {m.detalhe}
+                <span>
+                  <strong>{m.secao}</strong> — {m.detalhe}
+                </span>
+                <Button
+                  variant="subtle"
+                  aria-label={`Ver ${m.secao.toLocaleLowerCase("pt-BR")}`}
+                  onClick={() => {
+                    setPerguntaSaida(false);
+                    irPara(m.etapa - 1);
+                  }}
+                >
+                  Ver
+                </Button>
               </li>
             ))}
           </ul>
-        </>
+        </div>
+      ) : null}
+      {situacao === "publicada" ? (
+        <p className="recrut__mudo">
+          Ao salvar, a vaga continua publicada e as mudanças aparecem na hora
+          para os candidatos.
+        </p>
       ) : null}
     </Dialog>
   ) : (
@@ -1406,9 +1998,9 @@ export function NovaVaga({
       aberto={perguntaSaida}
       titulo="Sair sem publicar a vaga?"
       descricao={
-        valeGuardar(dados)
-          ? "O que você preencheu fica salvo neste navegador para continuar depois. Descartar apaga o que ainda não foi salvo."
-          : "Ainda não há o que guardar como rascunho. Descartar apaga o que foi preenchido."
+        idDaVaga
+          ? "O que mudou desde o último “Salvar rascunho” fica guardado neste navegador."
+          : "O rascunho fica guardado neste navegador e você continua de onde parou ao abrir “Nova vaga” de novo."
       }
       onFechar={() => setPerguntaSaida(false)}
       rodape={
@@ -1419,17 +2011,41 @@ export function NovaVaga({
           <Button variant="secondary" onClick={() => setPerguntaSaida(false)}>
             Continuar editando
           </Button>
-          {valeGuardar(dados) ? (
-            <Button onClick={sairMantendoRascunho}>
-              Sair e manter rascunho
-            </Button>
-          ) : null}
+          <Button variant="primary" onClick={sairMantendoRascunho}>
+            Sair e manter rascunho
+          </Button>
         </FormActions>
       }
     >
       {null}
     </Dialog>
   );
+
+  const propsDaEdicao = editandoPublicada
+    ? {
+        semVoltar: true,
+        rotuloDasEtapas: "Seções",
+        seloDaEtapa: seloDaEdicao,
+        rotuloDoProximo:
+          acao === "alteracoes" ? "Salvando…" : "Salvar alterações",
+        principalDesabilitado: !pendente,
+        resumoDoRodape: alteracoes,
+      }
+    : {
+        ...(proximo ? { rotuloDoProximo: proximo } : {}),
+        ...(atual === 4
+          ? {
+              antesDoPrincipal: (
+                <>
+                  <span className="cadastro-etapas__rodape-resumo">
+                    A vaga ganha um link próprio ao publicar.
+                  </span>
+                  {botaoSalvarRascunho("Salvar como rascunho")}
+                </>
+              ),
+            }
+          : {}),
+      };
 
   return (
     <>
@@ -1439,46 +2055,49 @@ export function NovaVaga({
         titulo={titulo}
         descricao={
           editandoPublicada
-            ? `Salvar não muda a situação: a vaga continua ${situacao === "publicada" ? "publicada" : "encerrada"}${
-                totalCandidatos > 0
-                  ? " e os candidatos continuam no processo"
-                  : ""
-              }.`
-            : "Descreva a vaga em 5 etapas. Ela ganha um link próprio ao publicar."
+            ? situacao === "publicada"
+              ? "As mudanças aparecem para os candidatos assim que você salvar."
+              : "A vaga está encerrada. Salvar não reabre a vaga."
+            : "Preencha em 5 etapas. O rascunho fica guardado enquanto você preenche."
         }
         rotuloVoltar={
           editandoPublicada ? "Voltar para a vaga" : "Voltar para as vagas"
         }
         onVoltarDaPagina={sair}
+        acaoDoCabecalho={acaoDoCabecalho}
         etapas={ETAPAS}
         atual={atual}
         alcancada={alcancada}
         onIrParaEtapa={irPara}
         onSubmit={onSubmit}
         rotuloConcluir={
-          editandoPublicada ? "Salvar alterações" : "Publicar vaga"
+          editandoPublicada
+            ? acao === "alteracoes"
+              ? "Salvando…"
+              : "Salvar alterações"
+            : acao === "publicar"
+              ? "Publicando…"
+              : "Publicar vaga"
         }
-        {...(proximo ? { rotuloDoProximo: proximo } : {})}
         ocupado={ocupado}
-        cancelarEmTodaEtapa
         rotuloDoFormulario={titulo}
-        paineis={[etapa1, etapa2, etapa3, etapa4, etapa5]}
-        {...(mensagem
-          ? {
-              mensagem: (
-                <p className="recrut__erro" role="alert" style={{ margin: 0 }}>
-                  {mensagem}
-                </p>
-              ),
-            }
-          : {})}
+        paineis={[
+          painel(0, etapa1),
+          painel(1, etapa2),
+          painel(2, etapa3),
+          painel(3, etapa4),
+          painel(4, etapa5),
+        ]}
+        {...propsDaEdicao}
         {...(continuando
           ? {
               aposCabecalho: (
                 <div className="recrut__aviso-rascunho" role="status">
                   <span>
-                    <strong>Continuando de onde você parou.</strong> O rascunho
-                    desta vaga estava guardado neste navegador.
+                    <strong>Continuando de onde você parou.</strong>{" "}
+                    {idDaVaga
+                      ? "Havia mudanças guardadas neste navegador."
+                      : "O rascunho desta vaga estava guardado neste navegador."}
                   </span>
                   <Button variant="secondary" onClick={comecarDoZero}>
                     {idDaVaga
@@ -1489,30 +2108,6 @@ export function NovaVaga({
               ),
             }
           : {})}
-        acoesDoProgresso={
-          editandoPublicada ? (
-            <>
-              <span className="recrut__mudo">{alteracoes}</span>
-              {atual < 4 ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => void salvarAlteracoes()}
-                  disabled={ocupado || !pendente}
-                >
-                  Salvar alterações
-                </Button>
-              ) : null}
-            </>
-          ) : (
-            <Button
-              variant="secondary"
-              onClick={() => void salvarRascunho()}
-              disabled={ocupado}
-            >
-              Salvar rascunho
-            </Button>
-          )
-        }
       />
     </>
   );

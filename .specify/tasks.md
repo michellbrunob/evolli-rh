@@ -3784,15 +3784,17 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** IA, admissão digital, distância até a vaga e importação por planilha.
 
 129.  **T232 - Recrutamento (pente fino contra a referência)**
-      - **Estado:** em andamento na própria branch, a partir do squash da T231 em `main` (`ae8e54c`,
-        PR #222). Sem PR.
-      - **Objetivo:** comparar tela por tela o módulo Recrutamento com a referência e corrigir as
-        diferenças de fluxo, regras, campos, posição e hierarquia.
+      - **Estado:** concluída na própria branch, rebaseada sobre o squash da T233 em `main`
+        (`a56c35a`, PR #223); PR aberta para integração.
+      - **Objetivo:** comparar tela por tela o módulo Recrutamento (Vagas, Banco de talentos e tudo
+        o que sai deles, inclusive as páginas públicas) com a referência e corrigir até zerar as
+        diferenças de fluxo, regras, campos, posição e hierarquia, registradas como R-127 em
+        diante no [documento de decisão](../docs/decisions/t232-recrutamento-pente-fino.md).
       - **Fora de escopo:** IA, admissão digital e textos, marca ou layout literal da referência.
 
 130.  **T233 - Estrutura organizacional no padrão dos módulos**
-      - **Estado:** implementada na própria branch, a partir do squash da T231 em `main` (`ae8e54c`,
-        PR #222), com a lista R-01..R-16 concluída e duas revisões. Sem PR.
+      - **Estado:** integrada em `main` pela PR #223 (squash `a56c35a`), com a lista R-01..R-16
+        concluída e duas revisões. Convergida no último commit da T232.
       - **Objetivo:** a Estrutura organizacional (Pessoas › Colaboradores) vira uma página só, com
         abas sublinhadas para Cargos, Departamentos, Áreas, Centros de custo e Unidades, busca,
         filtro de situação em pílula, tabela com o número de colaboradores e menu ⋯, janelas

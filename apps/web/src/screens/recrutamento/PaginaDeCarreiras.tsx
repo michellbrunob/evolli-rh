@@ -1,10 +1,14 @@
 /**
- * T231 — R-21 (D-29..D-35): o editor da página de carreiras da empresa. Sem
- * página ainda, a primeira etapa escolhe o endereço (conferido na hora).
- * Com página: marca (nome, frase, cor, logo e capa), conteúdo, links, vagas
- * que aparecem e o convite ao banco de talentos. Textos simples, sem HTML;
- * o servidor confere tudo de novo. Logo e capa gravam na hora; o resto,
- * no Salvar do rodapé (com a guarda de saída enquanto houver mudança).
+ * T231 — R-21 (D-29..D-35) e T232 (pente fino): o editor da página de
+ * carreiras da empresa.
+ *
+ * Sem página ainda, a primeira vez convida a criar: o endereço sugerido a
+ * partir do nome (conferido na hora), a prévia em miniatura e os três passos.
+ * Com página, quatro seções na ordem da referência — Identidade (nome, frase,
+ * endereço, logo, capa e cor), Sobre a empresa, Site e redes, Vagas e banco —
+ * com o rodapé de salvar (contagem de mudanças, Ctrl+S, guarda de saída) e os
+ * avisos de "no ar", "atualizada" e "nada mudou". Textos simples, sem HTML; o
+ * servidor confere tudo de novo. Logo e capa gravam na hora.
  */
 import {
   useCallback,
@@ -14,20 +18,21 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { EmptyState } from "../../components";
+import { EmptyState, StatusBadge } from "../../components";
+import { LinhaDoCadastro } from "../../components/cadastro/CadastroEmEtapas";
 import {
   PaginaComSecoes,
   type SecaoDaPagina,
 } from "../../components/PaginaComSecoes";
-import { Button, ListaDeEscolha } from "../../ui";
+import { Button } from "../../ui";
 import {
   IconeAparencia,
-  IconeCopiar,
+  IconeAvancar,
+  IconeNovaAba,
   IconeDocumento,
   IconeEnviarArquivo,
   IconeLink,
   IconeMaleta,
-  IconeNovaAba,
   IconeRemover,
 } from "../../ui/icones";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
@@ -43,47 +48,78 @@ import {
 import { imagemDaPagina } from "../../api/recrutamentoPublicoClient";
 import { useAvisar } from "../pesquisas/avisos";
 import { plural } from "../../format/plural";
-import { dataCurta } from "./regrasDoRecrutamento";
+import { formatarDiaDoInstante } from "../../format/data";
+import { formatarInteiro } from "../../format/moeda";
+import { AREAS } from "./regrasDoRecrutamento";
 import {
   atalhoDaCarreira,
+  ENDERECO_DO_EXEMPLO,
   enderecoDaCarreira,
   linkCompleto,
   RECRUTAMENTO_TITULO_ID,
   type RotaDeRecrutamento,
 } from "./rotasDeRecrutamento";
+import "./RecrutamentoCarreiras.css";
+import { CORES_DA_MARCA, EXEMPLO_DE_COR } from "./coresDaMarca";
 
-/** Os limites do editor (iguais aos do servidor). */
+/** Os limites do editor (iguais aos do servidor; T232: os da referência). */
 export const LIMITES_DO_EDITOR = {
   enderecoMinimo: 3,
   enderecoMaximo: 60,
-  nomeNaPagina: 120,
-  frase: 160,
+  nomeNaPagina: 80,
+  frase: 80,
   apresentacao: 5000,
   informacoes: 20,
   informacao: 200,
   link: 300,
   contato: 120,
-  textoConvite: 300,
+  textoConvite: 240,
   logoBytes: 2 * 1024 * 1024,
   capaBytes: 5 * 1024 * 1024,
 } as const;
 
 const ROTULO_DA_EDICAO = "Página de carreiras";
 
-/** A cor de ação do tema atual: o ponto de partida do seletor de cor. */
+/** O convite padrão (o texto de exemplo quando o RH deixa em branco). */
+export const CONVITE_PADRAO =
+  "Não encontrou a vaga certa? Deixe seu currículo e a empresa chama você quando abrir uma oportunidade com o seu perfil.";
+
+const HEX = /^#[0-9a-f]{6}$/i;
+
+/** A cor de ação do tema atual: a "cor padrão" da página. */
 function corDeAcao(): string {
   const valor = getComputedStyle(document.documentElement)
     .getPropertyValue("--color-action")
     .trim();
-  return /^#[0-9a-f]{6}$/i.test(valor) ? valor : "";
+  return HEX.test(valor) ? valor : "";
 }
 
-const SECOES: readonly SecaoDaPagina[] = [
-  { id: "endereco", rotulo: "Endereço", Icone: IconeLink },
-  { id: "marca", rotulo: "Marca", Icone: IconeAparencia },
-  { id: "conteudo", rotulo: "Conteúdo", Icone: IconeDocumento },
+type SecaoId = "identidade" | "sobre" | "redes" | "vagas";
+
+const SECOES: readonly (SecaoDaPagina & { readonly id: SecaoId })[] = [
+  { id: "identidade", rotulo: "Identidade", Icone: IconeAparencia },
+  { id: "sobre", rotulo: "Sobre a empresa", Icone: IconeDocumento },
+  { id: "redes", rotulo: "Site e redes", Icone: IconeLink },
   { id: "vagas", rotulo: "Vagas e banco", Icone: IconeMaleta },
 ];
+
+/** Em que seção mora cada campo (para levar a pessoa até o erro). */
+export const SECAO_DO_CAMPO: Readonly<Record<string, SecaoId>> = {
+  nomeNaPagina: "identidade",
+  frase: "identidade",
+  slug: "identidade",
+  corMarca: "identidade",
+  apresentacao: "sobre",
+  informacoes: "sobre",
+  site: "redes",
+  linkedin: "redes",
+  instagram: "redes",
+  youtube: "redes",
+  facebook: "redes",
+  contato: "redes",
+  ordemVagas: "vagas",
+  textoConvite: "vagas",
+};
 
 const ORDENS: readonly { valor: OrdemDaPagina; rotulo: string }[] = [
   { valor: "recentes", rotulo: "Mais recentes primeiro" },
@@ -91,7 +127,47 @@ const ORDENS: readonly { valor: OrdemDaPagina; rotulo: string }[] = [
   { valor: "cidade", rotulo: "Por cidade" },
 ];
 
-/** O texto do motivo do endereço recusado (vazio quando está livre). */
+type CampoDeLink = "site" | "linkedin" | "instagram" | "youtube" | "facebook";
+
+const REDES: readonly {
+  campo: CampoDeLink;
+  rotulo: string;
+  exemplo: string;
+  dominios: readonly string[] | null;
+}[] = [
+  {
+    campo: "site",
+    rotulo: "Site da empresa",
+    exemplo: "suaempresa.com.br",
+    dominios: null,
+  },
+  {
+    campo: "linkedin",
+    rotulo: "LinkedIn",
+    exemplo: "linkedin.com/company/suaempresa",
+    dominios: ["linkedin.com"],
+  },
+  {
+    campo: "instagram",
+    rotulo: "Instagram",
+    exemplo: "instagram.com/suaempresa",
+    dominios: ["instagram.com"],
+  },
+  {
+    campo: "youtube",
+    rotulo: "YouTube",
+    exemplo: "youtube.com/@suaempresa",
+    dominios: ["youtube.com", "youtu.be"],
+  },
+  {
+    campo: "facebook",
+    rotulo: "Facebook",
+    exemplo: "facebook.com/suaempresa",
+    dominios: ["facebook.com", "fb.com"],
+  },
+];
+
+/** O motivo do endereço recusado, em português (vazio quando está livre). */
 export function textoDoEndereco(motivo: MotivoDoEndereco | null): string {
   switch (motivo) {
     case "curto":
@@ -99,24 +175,39 @@ export function textoDoEndereco(motivo: MotivoDoEndereco | null): string {
     case "longo":
       return `Use no máximo ${LIMITES_DO_EDITOR.enderecoMaximo} caracteres.`;
     case "sem_letra":
-      return "Inclua pelo menos uma letra.";
+      return "Use pelo menos uma letra.";
     case "invalido":
-      return "Só letras minúsculas sem acento, números e hífen (sem hífen no começo ou no fim).";
+      return "Use só letras, números e hífen.";
     case "em_uso":
-      return "Este endereço já é usado por outra página.";
+      return "Já está em uso. Escolha outro.";
     default:
       return "";
   }
 }
 
-/** Sugere um endereço válido a partir do que foi digitado. */
+/** A conferência local do endereço (a mesma regra do servidor). */
+export function motivoLocalDoEndereco(slug: string): MotivoDoEndereco | null {
+  const s = slug.trim();
+  if ([...s].length < LIMITES_DO_EDITOR.enderecoMinimo) return "curto";
+  if ([...s].length > LIMITES_DO_EDITOR.enderecoMaximo) return "longo";
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s)) return "invalido";
+  if (!/[a-z]/.test(s)) return "sem_letra";
+  return null;
+}
+
+/**
+ * Enquanto digita: minúsculas sem acento, espaço vira hífen, o resto some
+ * (como a referência). O hífen do fim só sai ao deixar o campo.
+ */
 export function limparEndereco(texto: string): string {
   return texto
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "")
     .replace(/-{2,}/g, "-")
+    .replace(/^-+/, "")
     .slice(0, LIMITES_DO_EDITOR.enderecoMaximo);
 }
 
@@ -125,7 +216,7 @@ export function edicaoDe(d: PaginaDoEditor): EdicaoDaPagina {
   const p = d.pagina;
   return {
     slug: p?.slug ?? d.sugestao,
-    nomeNaPagina: p?.nomeNaPagina ?? "",
+    nomeNaPagina: p?.nomeNaPagina ?? d.nomeEmpresa ?? "",
     frase: p?.frase ?? "",
     apresentacao: p?.apresentacao ?? "",
     informacoes: (p?.informacoes ?? []).join("\n"),
@@ -134,64 +225,270 @@ export function edicaoDe(d: PaginaDoEditor): EdicaoDaPagina {
     linkedin: p?.linkedin ?? "",
     instagram: p?.instagram ?? "",
     youtube: p?.youtube ?? "",
+    facebook: p?.facebook ?? "",
     contato: p?.contato ?? "",
     ordemVagas: p?.ordemVagas ?? "recentes",
     bancoAberto: p?.bancoAberto ?? true,
     textoConvite: p?.textoConvite ?? "",
-    vagasOcultas: d.vagas.filter((v) => v.ocultaNaCarreira).map((v) => v.id),
+    vagasOcultas: d.vagas
+      .filter((v) => v.ocultaNaCarreira)
+      .map((v) => v.id)
+      .sort(),
   };
 }
 
-const MOTIVO_DO_CAMPO: Readonly<Record<string, string>> = {
-  obrigatorio: "Preencha este campo.",
-  curto: "Muito curto.",
-  longo: "Passou do tamanho máximo.",
-  muitos: `Use no máximo ${LIMITES_DO_EDITOR.informacoes} linhas.`,
-  invalido: "Confira o valor.",
-};
+/** Quantos campos mudaram (as vagas ocultas contam como um). */
+export function contarMudancas(
+  f: EdicaoDaPagina,
+  salvo: EdicaoDaPagina,
+): number {
+  return (Object.keys(f) as (keyof EdicaoDaPagina)[]).filter((k) =>
+    k === "vagasOcultas"
+      ? [...f.vagasOcultas].sort().join() !==
+        [...salvo.vagasOcultas].sort().join()
+      : f[k] !== salvo[k],
+  ).length;
+}
 
-const MOTIVO_DO_LINK: Readonly<Record<string, string>> = {
-  site: "Use um endereço completo começando com https://.",
-  linkedin: "Use um endereço https:// do LinkedIn.",
-  instagram: "Use um endereço https:// do Instagram.",
-  youtube: "Use um endereço https:// do YouTube.",
-  corMarca: "Use o formato #RRGGBB, com 6 dígitos de 0 a 9 e de A a F.",
-};
+const tamanho = (t: string) => [...t.trim()].length;
 
-/** Confere o endereço digitado, esperando a pessoa parar (400 ms). */
+/** "suaempresa.com.br" → "https://suaempresa.com.br" (como o servidor). */
+function comEsquema(valor: string): string {
+  return /^[a-z][a-z0-9+.-]*:/i.test(valor) ? valor : `https://${valor}`;
+}
+
+function linkValido(valor: string, dominios: readonly string[] | null) {
+  let url: URL;
+  try {
+    url = new URL(comEsquema(valor.trim()));
+  } catch {
+    return false;
+  }
+  if (url.protocol !== "https:" || /\s/.test(valor.trim())) return false;
+  if (!dominios) return url.hostname.includes(".");
+  const host = url.hostname.toLowerCase();
+  return dominios.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+/**
+ * T232 — a conferência do editor antes de salvar (a mesma do servidor, que
+ * confere de novo): campo → mensagem.
+ */
+export function errosDaEdicao(f: EdicaoDaPagina): Record<string, string> {
+  const e: Record<string, string> = {};
+  const L = LIMITES_DO_EDITOR;
+  if (!f.nomeNaPagina.trim())
+    e.nomeNaPagina = "Escreva o nome que aparece na página.";
+  else if (tamanho(f.nomeNaPagina) > L.nomeNaPagina)
+    e.nomeNaPagina = `Até ${L.nomeNaPagina} caracteres.`;
+  if (tamanho(f.frase) > L.frase) e.frase = `Até ${L.frase} caracteres.`;
+  const endereco = motivoLocalDoEndereco(f.slug);
+  if (endereco) e.slug = textoDoEndereco(endereco);
+  if (f.corMarca && !HEX.test(f.corMarca))
+    e.corMarca = `Use um código como ${EXEMPLO_DE_COR}.`;
+  if (tamanho(f.apresentacao) > L.apresentacao)
+    e.apresentacao = `Até ${formatarInteiro(L.apresentacao)} caracteres.`;
+  const linhas = f.informacoes.split("\n").filter((l) => l.trim());
+  if (linhas.length > L.informacoes)
+    e.informacoes = `Use no máximo ${L.informacoes} linhas.`;
+  else if (linhas.some((l) => tamanho(l) > L.informacao))
+    e.informacoes = `Cada linha com até ${L.informacao} caracteres.`;
+  for (const r of REDES) {
+    const v = f[r.campo].trim();
+    if (v && (tamanho(v) > L.link || !linkValido(v, r.dominios)))
+      e[r.campo] = r.dominios
+        ? `Confira o endereço do ${r.rotulo}.`
+        : "Confira o endereço do site.";
+  }
+  const contato = f.contato.trim();
+  if (
+    contato &&
+    (tamanho(contato) > L.contato ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contato))
+  )
+    e.contato = "Confira o e-mail.";
+  if (tamanho(f.textoConvite) > L.textoConvite)
+    e.textoConvite = `Até ${L.textoConvite} caracteres.`;
+  return e;
+}
+
+/** A ordem das vagas no editor (a mesma da página pública). */
+export function ordenarVagasDoEditor<
+  T extends {
+    area: string | null;
+    cidade: string | null;
+    publicadaEm: string | null;
+  },
+>(vagas: readonly T[], ordem: OrdemDaPagina): T[] {
+  const quando = (v: T) => (v.publicadaEm ? Date.parse(v.publicadaEm) : 0);
+  const texto = (t: string) =>
+    t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const chave = (v: T): string | null =>
+    ordem === "area"
+      ? v.area
+        ? (AREAS[v.area] ?? v.area)
+        : null
+      : ordem === "cidade"
+        ? v.cidade || null
+        : "";
+  // Sem área ou sem cidade vai para o fim (igual à página pública).
+  const comparar = (x: string | null, y: string | null) =>
+    x === y
+      ? 0
+      : x === null
+        ? 1
+        : y === null
+          ? -1
+          : texto(x).localeCompare(texto(y));
+  return [...vagas].sort(
+    (a, b) => comparar(chave(a), chave(b)) || quando(b) - quando(a),
+  );
+}
+
+type EstadoDoEndereco = "verificando" | "disponivel" | "em_uso" | "erro" | null;
+
+/** Confere o endereço digitado na API, esperando a pessoa parar (400 ms). */
 function useConferirEndereco(
   cliente: ClienteDoRecrutamento,
   slug: string,
   atual: string | null,
-) {
+): EstadoDoEndereco {
   const [estado, setEstado] = useState<{
     slug: string;
-    motivo: MotivoDoEndereco | null;
-    conferindo: boolean;
-  }>({ slug, motivo: null, conferindo: false });
+    valor: EstadoDoEndereco;
+  }>({ slug, valor: null });
+  const precisa = slug !== atual && motivoLocalDoEndereco(slug) === null;
   useEffect(() => {
-    if (slug === atual) {
-      setEstado({ slug, motivo: null, conferindo: false });
-      return;
-    }
+    if (!precisa) return;
     let vivo = true;
-    setEstado((e) => ({ ...e, conferindo: true }));
     const t = window.setTimeout(() => {
       cliente
         .enderecoDisponivel(slug)
         .then((r) => {
-          if (vivo) setEstado({ slug, motivo: r.motivo, conferindo: false });
+          if (vivo)
+            setEstado({
+              slug,
+              valor: r.disponivel
+                ? "disponivel"
+                : r.motivo === "em_uso"
+                  ? "em_uso"
+                  : null,
+            });
         })
         .catch(() => {
-          if (vivo) setEstado({ slug, motivo: null, conferindo: false });
+          if (vivo) setEstado({ slug, valor: "erro" });
         });
     }, 400);
     return () => {
       vivo = false;
       window.clearTimeout(t);
     };
-  }, [cliente, slug, atual]);
-  return estado;
+  }, [cliente, slug, precisa]);
+  if (!precisa) return null;
+  return estado.slug === slug ? estado.valor : "verificando";
+}
+
+/** A situação do endereço, ao lado do campo (ponto colorido + texto). */
+function SituacaoDoEndereco({
+  estado,
+  atual,
+}: {
+  readonly estado: EstadoDoEndereco;
+  readonly atual?: boolean;
+}) {
+  if (atual)
+    return (
+      <span className="recrut__mudo recrut-carreiras__situacao">
+        Endereço atual da página
+      </span>
+    );
+  if (!estado) return null;
+  const mapa = {
+    verificando: ["neutral", "Verificando…"],
+    disponivel: ["success", "Disponível"],
+    em_uso: ["danger", textoDoEndereco("em_uso")],
+    erro: ["warning", "Não deu para conferir agora"],
+  } as const;
+  const [tom, texto] = mapa[estado];
+  return (
+    <span
+      className={`recrut-carreiras__situacao recrut-carreiras__situacao--${tom}`}
+      role="status"
+    >
+      <span aria-hidden="true" className="recrut-carreiras__situacao-ponto" />
+      {texto}
+    </span>
+  );
+}
+
+/** O campo do endereço, com o começo do link dentro da caixa. */
+function CampoDoEndereco({
+  id,
+  valor,
+  onMudar,
+  onSair,
+  invalido,
+  descricao,
+  desabilitado,
+}: {
+  readonly id: string;
+  readonly valor: string;
+  readonly onMudar: (v: string) => void;
+  readonly onSair: () => void;
+  readonly invalido: boolean;
+  readonly descricao: string;
+  readonly desabilitado?: boolean;
+}) {
+  const prefixo = linkCompleto(atalhoDaCarreira("")).replace(
+    /^https?:\/\//,
+    "",
+  );
+  return (
+    <span className="cadastro-etapas__com-prefixo recrut-carreiras__endereco">
+      <span aria-hidden="true">{prefixo}</span>
+      <input
+        id={id}
+        value={valor}
+        maxLength={LIMITES_DO_EDITOR.enderecoMaximo}
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        placeholder="nome-da-empresa"
+        disabled={desabilitado}
+        onChange={(e) => onMudar(limparEndereco(e.target.value))}
+        onBlur={onSair}
+        aria-invalid={invalido ? true : undefined}
+        aria-describedby={descricao}
+      />
+    </span>
+  );
+}
+
+/** Interruptor liga/desliga (padrão do sistema: `role="switch"`). */
+function Interruptor({
+  ligado,
+  rotulo,
+  desabilitado,
+  onMudar,
+}: {
+  readonly ligado: boolean;
+  readonly rotulo: string;
+  readonly desabilitado?: boolean;
+  readonly onMudar: (v: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={ligado}
+      aria-label={rotulo}
+      disabled={desabilitado}
+      className="recrut-carreiras__chave"
+      onClick={() => onMudar(!ligado)}
+    >
+      <span aria-hidden="true" />
+    </button>
+  );
 }
 
 export function PaginaDeCarreiras({
@@ -213,27 +510,19 @@ export function PaginaDeCarreiras({
   }, [cliente]);
   useEffect(carregar, [carregar]);
 
-  const cabecalho = (
-    <div className="recrut__cabecalho">
-      <div>
-        <h1 id={RECRUTAMENTO_TITULO_ID} tabIndex={-1}>
-          Página de carreiras
-        </h1>
-        <p className="recrut__subtitulo">
-          A página pública da empresa, com as vagas abertas e o convite para o
-          banco de talentos.
-        </p>
-      </div>
-    </div>
+  const titulo = (
+    <h1 id={RECRUTAMENTO_TITULO_ID} tabIndex={-1}>
+      Página de carreiras
+    </h1>
   );
 
   if (falhou)
     return (
       <div className="recrut">
-        {cabecalho}
+        <div className="recrut__cabecalho">{titulo}</div>
         <EmptyState
-          title="Não foi possível carregar a página"
-          description="Confira a conexão e tente de novo."
+          title="Não foi possível carregar a página de carreiras"
+          description="Pode ser a conexão. Nada foi alterado."
           action={<Button onClick={carregar}>Tentar de novo</Button>}
         />
       </div>
@@ -241,7 +530,7 @@ export function PaginaDeCarreiras({
   if (!d)
     return (
       <div className="recrut">
-        {cabecalho}
+        <div className="recrut__cabecalho">{titulo}</div>
         <p className="recrut__mudo" role="status">
           Carregando…
         </p>
@@ -249,118 +538,247 @@ export function PaginaDeCarreiras({
     );
   if (!d.pagina)
     return (
-      <div className="recrut">
-        {cabecalho}
-        <CriarPagina
-          cliente={cliente}
-          sugestao={d.sugestao}
-          onCriada={carregar}
-        />
-      </div>
+      <CriarPagina
+        cliente={cliente}
+        dados={d}
+        onCriada={(nova) => setD(nova)}
+        onRecarregar={carregar}
+      />
     );
   return (
     <Editor
       cliente={cliente}
       inicial={d}
-      cabecalho={cabecalho}
       onNavegar={onNavegar}
       onAtualizar={setD}
     />
   );
 }
 
+const PASSOS = [
+  {
+    n: "01",
+    titulo: "Pronta em poucos minutos",
+    texto: "Logo, foto de capa, cor da marca e um texto curto sobre a empresa.",
+  },
+  {
+    n: "02",
+    titulo: "As vagas entram sozinhas",
+    texto: "Toda vaga publicada aparece na página e sai quando você encerra.",
+  },
+  {
+    n: "03",
+    titulo: "O banco de talentos cresce",
+    texto:
+      "Quem não encontra uma vaga deixa o currículo para as próximas oportunidades.",
+  },
+] as const;
+
+/** T232 — a primeira vez: convite, endereço sugerido, prévia e 3 passos. */
 function CriarPagina({
   cliente,
-  sugestao,
+  dados,
   onCriada,
+  onRecarregar,
 }: {
   readonly cliente: ClienteDoRecrutamento;
-  readonly sugestao: string;
-  readonly onCriada: () => void;
+  readonly dados: PaginaDoEditor;
+  readonly onCriada: (d: PaginaDoEditor) => void;
+  readonly onRecarregar: () => void;
 }) {
   const avisar = useAvisar();
-  const [slug, setSlug] = useState(sugestao);
+  const [slug, setSlug] = useState(dados.sugestao);
+  const [tocou, setTocou] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const [erro, setErro] = useState("");
+  const [emUso, setEmUso] = useState<string | null>(null);
+  const local = motivoLocalDoEndereco(slug);
   const conferido = useConferirEndereco(cliente, slug, null);
-  const motivo = conferido.slug === slug ? conferido.motivo : null;
+  const estado = emUso === slug ? "em_uso" : conferido;
+  const pode = !ocupado && local === null && estado === "disponivel";
+  const nome = dados.nomeEmpresa?.trim() || "Sua empresa";
+  const vagas = dados.vagas;
 
   async function criar() {
+    setTocou(true);
+    if (!pode) return;
     setOcupado(true);
-    setErro("");
     try {
-      await cliente.criarPaginaDeCarreiras(slug);
-      avisar("Página de carreiras criada.", {
-        texto: "Agora personalize a marca e os textos.",
+      const r = await cliente.criarPaginaDeCarreiras(slug);
+      const link = linkCompleto(atalhoDaCarreira(r.slug));
+      avisar("Sua página está no ar", {
+        texto: link.replace(/^https?:\/\//, ""),
+        acao: {
+          rotulo: "Copiar link",
+          onClick: () => void navigator.clipboard?.writeText(link),
+        },
       });
-      onCriada();
+      const nova = await cliente.paginaDeCarreiras().catch(() => null);
+      if (nova) onCriada(nova);
+      else onRecarregar();
     } catch (e) {
-      setErro(
-        e instanceof ErroDoRecrutamento && e.codigo === "endereco_em_uso"
-          ? textoDoEndereco("em_uso")
-          : e instanceof ErroDoRecrutamento && e.campos.length > 0
-            ? "Confira o endereço."
-            : "Não foi possível criar a página. Tente de novo.",
-      );
+      if (e instanceof ErroDoRecrutamento && e.codigo === "endereco_em_uso") {
+        setEmUso(slug);
+      } else {
+        avisar("Não foi possível criar a página", {
+          texto: "Tente de novo em instantes.",
+          tom: "erro",
+        });
+      }
     } finally {
       setOcupado(false);
     }
   }
 
-  const mensagem = erro || textoDoEndereco(motivo);
+  const mensagem = tocou && local ? textoDoEndereco(local) : "";
   return (
-    <section className="recrut__secao" aria-labelledby="carreiras-criar">
-      <h2 id="carreiras-criar">Escolha o endereço da página</h2>
-      <p className="recrut__mudo">
-        É o final do link que as pessoas vão abrir. Dá para trocar depois: o
-        endereço antigo continua levando à página.
-      </p>
-      <label className="recrut__campo">
-        <span>Endereço</span>
-        <input
-          className="recrut__campo-texto"
-          value={slug}
-          maxLength={LIMITES_DO_EDITOR.enderecoMaximo}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(e) => setSlug(limparEndereco(e.target.value))}
-          aria-invalid={mensagem ? true : undefined}
-          aria-describedby="carreiras-criar-estado"
-        />
-        <span
-          id="carreiras-criar-estado"
-          className={mensagem ? "recrut__erro" : "recrut__mudo"}
-          role="status"
-        >
-          {mensagem ||
-            (conferido.conferindo
-              ? "Conferindo…"
-              : `Link: ${linkCompleto(atalhoDaCarreira(slug))}`)}
-        </span>
-      </label>
-      <div className="recrut__acoes">
-        <Button
-          variant="primary"
-          onClick={() => void criar()}
-          disabled={ocupado || conferido.conferindo || motivo !== null}
-        >
-          Criar página
-        </Button>
-      </div>
-    </section>
+    <div className="recrut recrut-carreiras__inicio">
+      <section
+        className="recrut-carreiras__convite"
+        aria-labelledby={RECRUTAMENTO_TITULO_ID}
+      >
+        <div className="recrut-carreiras__convite-texto">
+          <span className="recrut-carreiras__sobretitulo">
+            Página de carreiras
+          </span>
+          <h1 id={RECRUTAMENTO_TITULO_ID} tabIndex={-1}>
+            As vagas da empresa num endereço próprio
+          </h1>
+          <p className="recrut-carreiras__lead">
+            Um link para divulgar as vagas no LinkedIn, no WhatsApp e no site da
+            empresa. Toda vaga publicada aparece sozinha, e quem não encontrar
+            uma vaga deixa o currículo no banco de talentos.
+          </p>
+          <form
+            className="recrut__campo"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void criar();
+            }}
+          >
+            <label htmlFor="carreiras-novo-endereco">Seu endereço</label>
+            <CampoDoEndereco
+              id="carreiras-novo-endereco"
+              valor={slug}
+              onMudar={(v) => {
+                setTocou(true);
+                setSlug(v);
+              }}
+              onSair={() => setSlug((s) => s.replace(/-+$/, ""))}
+              invalido={Boolean(mensagem) || estado === "em_uso"}
+              descricao="carreiras-novo-endereco-ajuda"
+            />
+            {local === null ? <SituacaoDoEndereco estado={estado} /> : null}
+            <span
+              id="carreiras-novo-endereco-ajuda"
+              className={mensagem ? "recrut__erro" : "recrut__mudo"}
+            >
+              {mensagem ||
+                "Dá para trocar depois. O link antigo continua funcionando."}
+            </span>
+            <div className="recrut__acoes">
+              <Button type="submit" variant="primary" disabled={!pode}>
+                {ocupado ? "Criando…" : "Criar minha página"}
+                {ocupado ? null : <IconeAvancar tamanho={16} />}
+              </Button>
+              <a
+                className="recrut-carreiras__exemplo"
+                href={ENDERECO_DO_EXEMPLO}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Ver um exemplo
+                <IconeNovaAba tamanho={14} />
+              </a>
+            </div>
+          </form>
+        </div>
+        <div className="recrut-carreiras__previa-fundo" aria-hidden="true">
+          <div className="recrut-carreiras__previa">
+            <div className="recrut-carreiras__previa-barra">
+              <span className="recrut-carreiras__previa-pontos">
+                <span />
+                <span />
+                <span />
+              </span>
+              <span className="recrut-carreiras__previa-url">
+                {linkCompleto(atalhoDaCarreira(slug || "sua-empresa")).replace(
+                  /^https?:\/\//,
+                  "",
+                )}
+              </span>
+            </div>
+            <div className="recrut-carreiras__previa-capa" />
+            <div className="recrut-carreiras__previa-empresa">
+              <span className="recrut-carreiras__previa-selo">
+                {nome.charAt(0).toUpperCase()}
+              </span>
+              <span>
+                <strong>{nome}</strong>
+                <span className="recrut__mudo">
+                  {vagas.length
+                    ? plural(vagas.length, "vaga aberta", "vagas abertas")
+                    : "As vagas abertas aparecem aqui"}
+                </span>
+              </span>
+            </div>
+            <div className="recrut-carreiras__previa-vagas">
+              <span className="recrut-carreiras__previa-linha">
+                Vagas abertas{" "}
+                <span className="recrut__mudo">{vagas.length}</span>
+              </span>
+              {vagas.length ? (
+                vagas.slice(0, 3).map((v) => (
+                  <span key={v.id} className="recrut-carreiras__previa-vaga">
+                    <strong>{v.titulo}</strong>
+                    <span className="recrut__mudo">
+                      {linhaDaVaga(v) || "Sem local definido"}
+                    </span>
+                  </span>
+                ))
+              ) : (
+                <span className="recrut-carreiras__previa-vazia">
+                  Quando você publicar uma vaga, ela aparece aqui.
+                </span>
+              )}
+              <span className="recrut-carreiras__previa-banco">
+                Não achou sua vaga? Deixe seu currículo
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+      <ol className="recrut-carreiras__passos">
+        {PASSOS.map((p) => (
+          <li key={p.n}>
+            <span className="recrut-carreiras__passo-numero">{p.n}</span>
+            <strong>{p.titulo}</strong>
+            <span className="recrut__mudo">{p.texto}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
+}
+
+/** "Cidade · Modelo · Contrato" (sem a cidade quando é remota). */
+function linhaDaVaga(v: PaginaDoEditor["vagas"][number]): string {
+  return [
+    v.modeloTrabalho === "remoto" ? null : v.cidade,
+    v.modeloNome,
+    v.regimeNome,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function Editor({
   cliente,
   inicial,
-  cabecalho,
   onNavegar,
   onAtualizar,
 }: {
   readonly cliente: ClienteDoRecrutamento;
   readonly inicial: PaginaDoEditor;
-  readonly cabecalho: ReactNode;
   readonly onNavegar: (rota: RotaDeRecrutamento) => void;
   readonly onAtualizar: (d: PaginaDoEditor) => void;
 }) {
@@ -369,469 +787,712 @@ function Editor({
   const pagina = inicial.pagina!;
   const [salvo, setSalvo] = useState(() => edicaoDe(inicial));
   const [f, setF] = useState(salvo);
-  const [erros, setErros] = useState<Record<string, string>>({});
+  const [tocados, setTocados] = useState<ReadonlySet<string>>(new Set());
+  const [tentou, setTentou] = useState(false);
+  const [doServidor, setDoServidor] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
-  const [estado, setEstado] = useState<string | null>(null);
   const [enviando, setEnviando] = useState<"logo" | "capa" | null>(null);
-  const pendente = useMemo(
-    () => JSON.stringify(f) !== JSON.stringify(salvo),
-    [f, salvo],
-  );
-  useEdicaoEmAndamento(ROTULO_DA_EDICAO, { pendente, salvando });
-  const conferido = useConferirEndereco(cliente, f.slug, salvo.slug);
-  const motivoDoEndereco = conferido.slug === f.slug ? conferido.motivo : null;
+  const mudancas = useMemo(() => contarMudancas(f, salvo), [f, salvo]);
+  const pendente = mudancas > 0;
+  useEdicaoEmAndamento(ROTULO_DA_EDICAO, {
+    pendente,
+    salvando,
+    ...(pendente
+      ? {
+          aviso: `${plural(mudancas, "mudança não salva", "mudanças não salvas")} na página de carreiras.`,
+        }
+      : {}),
+  });
+  const estadoDoEndereco = useConferirEndereco(cliente, f.slug, salvo.slug);
+  const locais = useMemo(() => errosDaEdicao(f), [f]);
+  const erros = { ...locais, ...doServidor };
+  const mostrar = (campo: string) =>
+    tentou || tocados.has(campo) || campo in doServidor
+      ? erros[campo]
+      : undefined;
+  const tocar = (campo: string) =>
+    setTocados((t) => (t.has(campo) ? t : new Set(t).add(campo)));
 
   const mudar = <K extends keyof EdicaoDaPagina>(
     campo: K,
     valor: EdicaoDaPagina[K],
   ) => {
     setF((x) => ({ ...x, [campo]: valor }));
-    setEstado(null);
-    if (erros[campo]) {
-      setErros((e) =>
+    if (doServidor[campo]) {
+      setDoServidor((e) =>
         Object.fromEntries(Object.entries(e).filter(([k]) => k !== campo)),
       );
     }
   };
 
-  async function salvar() {
-    setSalvando(true);
-    setErros({});
-    setEstado(null);
-    try {
-      const r = await cliente.salvarPaginaDeCarreiras(f);
-      setSalvo(f);
-      setEstado(r.alterou ? "Alterações salvas." : "Nada mudou.");
-      avisar(r.alterou ? "Página de carreiras salva." : "Nada mudou.");
-      if (r.alterou) {
-        const nova = await cliente.paginaDeCarreiras().catch(() => null);
-        if (nova) onAtualizar(nova);
-      }
-    } catch (e) {
-      if (e instanceof ErroDoRecrutamento && e.codigo === "endereco_em_uso") {
-        setErros({ slug: textoDoEndereco("em_uso") });
-        setEstado("Confira os campos marcados.");
-      } else if (e instanceof ErroDoRecrutamento && e.campos.length > 0) {
-        setErros(
-          Object.fromEntries(
-            e.campos.map((x) => [
-              x.campo,
-              x.motivo === "invalido" && MOTIVO_DO_LINK[x.campo]
-                ? MOTIVO_DO_LINK[x.campo]!
-                : (MOTIVO_DO_CAMPO[x.motivo] ?? "Confira o valor."),
-            ]),
-          ),
-        );
-        setEstado("Confira os campos marcados.");
-      } else {
-        setEstado("Não foi possível salvar. Nada mudou; tente de novo.");
-      }
-    } finally {
-      setSalvando(false);
-    }
-  }
-
   const link = linkCompleto(enderecoDaCarreira(pagina.codigo, pagina.slug));
   const atalho = linkCompleto(atalhoDaCarreira(pagina.slug));
+  const abrir = (url: string) =>
+    window.open(url, "_blank", "noopener,noreferrer");
 
-  async function copiar(texto: string) {
+  const irParaSecao = (secao: SecaoId) =>
+    document
+      .getElementById(`carreiras-${secao}`)
+      ?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+
+  const salvar = useCallback(
+    async (depois?: () => void) => {
+      if (salvando) return;
+      setTentou(true);
+      const campos = Object.keys(locais);
+      if (campos.length > 0) {
+        const primeiro = campos[0]!;
+        const secao = SECAO_DO_CAMPO[primeiro];
+        if (secao) irParaSecao(secao);
+        avisar(
+          campos.length === 1
+            ? "Falta corrigir 1 campo"
+            : `Faltam corrigir ${campos.length} campos`,
+          { texto: locais[primeiro]!, tom: "erro" },
+        );
+        return;
+      }
+      if (f.slug !== salvo.slug && estadoDoEndereco === "em_uso") {
+        irParaSecao("identidade");
+        avisar("Escolha outro endereço", {
+          texto: "Esse já está em uso.",
+          tom: "erro",
+        });
+        return;
+      }
+      if (!pendente) {
+        avisar("Nada mudou", { texto: "A página já está assim." });
+        depois?.();
+        return;
+      }
+      setSalvando(true);
+      try {
+        const r = await cliente.salvarPaginaDeCarreiras(f);
+        setSalvo(f);
+        setTocados(new Set());
+        setTentou(false);
+        const novoLink = linkCompleto(enderecoDaCarreira(r.codigo, r.slug));
+        if (r.alterou) {
+          avisar("Página atualizada", {
+            texto: "As mudanças já aparecem para quem abrir a página.",
+            acao: { rotulo: "Abrir página", onClick: () => abrir(novoLink) },
+          });
+          const nova = await cliente.paginaDeCarreiras().catch(() => null);
+          if (nova) onAtualizar(nova);
+        } else {
+          avisar("Nada mudou", { texto: "A página já está assim." });
+        }
+        depois?.();
+      } catch (e) {
+        if (e instanceof ErroDoRecrutamento && e.codigo === "endereco_em_uso") {
+          setDoServidor({ slug: textoDoEndereco("em_uso") });
+          irParaSecao("identidade");
+          avisar("Escolha outro endereço", {
+            texto: "Esse já está em uso.",
+            tom: "erro",
+          });
+        } else if (e instanceof ErroDoRecrutamento && e.campos.length > 0) {
+          setDoServidor(
+            Object.fromEntries(
+              e.campos.map((x) => [x.campo, "Confira este campo."]),
+            ),
+          );
+          avisar("Não foi possível salvar", {
+            texto: "Confira os campos marcados.",
+            tom: "erro",
+          });
+        } else {
+          avisar("Não foi possível salvar", {
+            texto: "Nada mudou. Tente de novo em instantes.",
+            tom: "erro",
+          });
+        }
+      } finally {
+        setSalvando(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [salvando, locais, f, salvo, estadoDoEndereco, pendente, cliente],
+  );
+
+  // Ctrl+S (ou ⌘S) salva, como a referência.
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && pendente) {
+        e.preventDefault();
+        void salvar();
+      }
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [pendente, salvar]);
+
+  async function copiar() {
     try {
-      await navigator.clipboard.writeText(texto);
-      avisar("Link copiado.");
+      await navigator.clipboard.writeText(atalho);
+      avisar("Link copiado", { texto: atalho.replace(/^https?:\/\//, "") });
     } catch {
-      avisar("Não foi possível copiar o link.", { tom: "erro" });
+      avisar("Não deu para copiar. Selecione o endereço e copie.", {
+        tom: "erro",
+      });
     }
   }
 
-  const erro = (campo: string) =>
-    erros[campo] ? (
+  const erroDe = (campo: string) =>
+    mostrar(campo) ? (
       <span
         id={`carreiras-erro-${campo}`}
         className="recrut__erro"
         role="alert"
       >
-        {erros[campo]}
+        {mostrar(campo)}
       </span>
     ) : null;
   const invalido = (campo: string) =>
-    erros[campo]
+    mostrar(campo)
       ? {
           "aria-invalid": true as const,
           "aria-describedby": `carreiras-erro-${campo}`,
         }
       : {};
-  const contador = (valor: string, max: number) => (
-    <span className="recrut__contador">
-      {[...valor].length}/{max}
-    </span>
-  );
-  const texto = (
-    campo:
-      | "nomeNaPagina"
-      | "frase"
-      | "contato"
-      | "site"
-      | "linkedin"
-      | "instagram"
-      | "youtube",
-    rotulo: string,
+  const contador = (valor: string, max: number) =>
+    tamanho(valor) > max * 0.7 ? (
+      <span
+        className={tamanho(valor) > max ? "recrut__erro" : "recrut__contador"}
+      >
+        {tamanho(valor)}/{max}
+      </span>
+    ) : null;
+  const campoDeTexto = (
+    campo: "nomeNaPagina" | "frase" | CampoDeLink | "contato",
     max: number,
     extra: Record<string, unknown> = {},
   ) => (
-    <label className="recrut__campo">
-      <span>{rotulo}</span>
+    <div className="recrut__campo">
       <input
+        id={`carreiras-${campo}`}
         className="recrut__campo-texto"
         value={f[campo]}
-        maxLength={max}
+        maxLength={max + 20}
         onChange={(e) => mudar(campo, e.target.value)}
+        onBlur={() => tocar(campo)}
         {...invalido(campo)}
         {...extra}
       />
-      {erro(campo)}
-    </label>
+      {erroDe(campo)}
+    </div>
   );
 
+  const editada = pagina.atualizadoEm
+    ? formatarDiaDoInstante(pagina.atualizadoEm)
+    : null;
+  const corAtual = HEX.test(f.corMarca) ? f.corMarca : corDeAcao();
+  const vagas = ordenarVagasDoEditor(inicial.vagas, f.ordemVagas);
+  const ocultas = new Set(f.vagasOcultas);
+  const enderecoAtual = f.slug === salvo.slug;
+  const erroDoEndereco = mostrar("slug");
+
   return (
-    <div className="recrut">
-      {cabecalho}
-      <div className="recrut__acoes">
-        <Button
-          variant="secondary"
-          onClick={() => window.open(link, "_blank", "noopener,noreferrer")}
-        >
+    <div className="recrut recrut-carreiras">
+      <header className="recrut__cabecalho recrut-carreiras__topo">
+        <div className="recrut-carreiras__topo-textos">
+          <div className="recrut-carreiras__topo-titulo">
+            <h1 id={RECRUTAMENTO_TITULO_ID} tabIndex={-1}>
+              Página de carreiras
+            </h1>
+            <StatusBadge variant="success">No ar</StatusBadge>
+          </div>
+          <p className="recrut-carreiras__topo-link">
+            <IconeLink tamanho={14} />
+            <span className="recrut-carreiras__topo-endereco">
+              {atalho.replace(/^https?:\/\//, "")}
+            </span>
+            <button
+              type="button"
+              className="recrut__link"
+              onClick={() => void copiar()}
+            >
+              Copiar link
+            </button>
+            {editada ? (
+              <>
+                <span aria-hidden="true" className="recrut__mudo">
+                  ·
+                </span>
+                <span className="recrut__mudo">
+                  Editada em {editada.slice(0, 5)}
+                  {pagina.atualizadoPorNome
+                    ? ` por ${pagina.atualizadoPorNome}`
+                    : ""}
+                </span>
+              </>
+            ) : null}
+          </p>
+        </div>
+        <Button variant="secondary" onClick={() => abrir(link)}>
           <IconeNovaAba tamanho={16} />
-          Ver página pública
+          Abrir página
         </Button>
-        <Button variant="secondary" onClick={() => void copiar(atalho)}>
-          <IconeCopiar tamanho={16} />
-          Copiar link
-        </Button>
-        <Button
-          variant="subtle"
-          onClick={() =>
-            guarda.solicitarSaida({
-              executar: () => onNavegar({ tela: "lista", aba: "abertas" }),
-            })
-          }
-        >
-          Voltar às vagas
-        </Button>
-      </div>
+      </header>
 
       <PaginaComSecoes
         secoes={SECOES}
         prefixo="carreiras"
         rotulo="Seções da página de carreiras"
       >
-        <section
-          id="carreiras-endereco"
-          className="recrut__secao"
-          aria-labelledby="carreiras-endereco-titulo"
+        <Secao
+          id="identidade"
+          titulo="Identidade"
+          texto="Como a empresa aparece para quem procura vaga."
         >
-          <h2 id="carreiras-endereco-titulo" tabIndex={-1}>
-            Endereço
-          </h2>
-          <p className="recrut__mudo">
-            Ao trocar, o endereço antigo continua levando à página.
-          </p>
-          <label className="recrut__campo">
-            <span>Endereço da página</span>
-            <input
-              className="recrut__campo-texto"
-              value={f.slug}
-              maxLength={LIMITES_DO_EDITOR.enderecoMaximo}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(e) => mudar("slug", limparEndereco(e.target.value))}
-              aria-invalid={erros.slug || motivoDoEndereco ? true : undefined}
-              aria-describedby="carreiras-endereco-estado"
-            />
-            <span
-              id="carreiras-endereco-estado"
-              className={
-                erros.slug || motivoDoEndereco ? "recrut__erro" : "recrut__mudo"
-              }
-              role="status"
-            >
-              {erros.slug ||
-                textoDoEndereco(motivoDoEndereco) ||
-                (conferido.conferindo
-                  ? "Conferindo…"
-                  : `Link: ${linkCompleto(atalhoDaCarreira(f.slug))}`)}
-            </span>
-          </label>
-        </section>
-
-        <section
-          id="carreiras-marca"
-          className="recrut__secao"
-          aria-labelledby="carreiras-marca-titulo"
-        >
-          <h2 id="carreiras-marca-titulo" tabIndex={-1}>
-            Marca
-          </h2>
-          <p className="recrut__mudo">
-            Sem nome próprio, a página usa o nome da empresa. Sem cor, o padrão
-            do sistema.
-          </p>
-          <div className="recrut__grade-2">
-            {texto(
-              "nomeNaPagina",
-              "Nome na página",
-              LIMITES_DO_EDITOR.nomeNaPagina,
-            )}
-            {texto("frase", "Frase de destaque", LIMITES_DO_EDITOR.frase, {
-              placeholder: "Ex.: Venha crescer com a gente",
+          <LinhaDoCadastro
+            rotulo="Nome na página"
+            paraId="carreiras-nomeNaPagina"
+          >
+            {campoDeTexto("nomeNaPagina", LIMITES_DO_EDITOR.nomeNaPagina, {
+              placeholder: "Nome da empresa",
             })}
-          </div>
-          <label className="recrut__campo">
-            <span>Cor da marca</span>
-            <span className="recrut__arquivo-campos">
-              <input
-                type="color"
-                aria-label="Escolher a cor"
-                value={
-                  /^#[0-9a-f]{6}$/i.test(f.corMarca) ? f.corMarca : corDeAcao()
+          </LinhaDoCadastro>
+          <LinhaDoCadastro
+            rotulo="Frase curta"
+            ajuda="Aparece abaixo do nome."
+            paraId="carreiras-frase"
+          >
+            {campoDeTexto("frase", LIMITES_DO_EDITOR.frase, {
+              placeholder: "O que a empresa faz, em poucas palavras",
+            })}
+            {contador(f.frase, LIMITES_DO_EDITOR.frase)}
+          </LinhaDoCadastro>
+          <LinhaDoCadastro
+            rotulo="Endereço"
+            ajuda="Se mudar, o link antigo continua funcionando."
+            paraId="carreiras-slug"
+          >
+            <div className="recrut__campo">
+              <CampoDoEndereco
+                id="carreiras-slug"
+                valor={f.slug}
+                onMudar={(v) => mudar("slug", v)}
+                onSair={() => {
+                  tocar("slug");
+                  mudar("slug", f.slug.replace(/-+$/, ""));
+                }}
+                invalido={
+                  Boolean(erroDoEndereco) || estadoDoEndereco === "em_uso"
                 }
-                onChange={(e) =>
-                  mudar("corMarca", e.target.value.toUpperCase())
-                }
+                descricao="carreiras-erro-slug"
               />
-              <input
-                className="recrut__campo-texto"
-                value={f.corMarca}
-                maxLength={7}
-                placeholder="#RRGGBB"
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(e) => mudar("corMarca", e.target.value.trim())}
-                {...invalido("corMarca")}
-              />
-              {f.corMarca ? (
-                <Button variant="subtle" onClick={() => mudar("corMarca", "")}>
-                  Usar a cor padrão
-                </Button>
-              ) : null}
-            </span>
-            {erro("corMarca")}
-          </label>
-          <div className="recrut__grade-2">
+              {erroDoEndereco ? (
+                <span
+                  id="carreiras-erro-slug"
+                  className="recrut__erro"
+                  role="alert"
+                >
+                  {erroDoEndereco}
+                </span>
+              ) : (
+                <span id="carreiras-erro-slug">
+                  <SituacaoDoEndereco
+                    estado={estadoDoEndereco}
+                    atual={enderecoAtual}
+                  />
+                </span>
+              )}
+            </div>
+          </LinhaDoCadastro>
+          <LinhaDoCadastro
+            rotulo="Logo"
+            ajuda="PNG, JPG ou WebP quadrado, até 2 MB."
+            grupo={false}
+          >
             <ImagemDaPagina
               cliente={cliente}
               tipo="logo"
               codigo={pagina.codigo}
               existe={pagina.logo}
               versao={pagina.versao}
+              nome={f.nomeNaPagina}
+              cor={corAtual}
               ocupado={enviando}
               onOcupado={setEnviando}
               onAtualizar={onAtualizar}
             />
+          </LinhaDoCadastro>
+          <LinhaDoCadastro
+            rotulo="Capa"
+            ajuda="Sem foto, a capa usa a cor da marca. Ideal: 1600 × 400."
+            grupo={false}
+          >
             <ImagemDaPagina
               cliente={cliente}
               tipo="capa"
               codigo={pagina.codigo}
               existe={pagina.capa}
               versao={pagina.versao}
+              nome={f.nomeNaPagina}
+              cor={corAtual}
               ocupado={enviando}
               onOcupado={setEnviando}
               onAtualizar={onAtualizar}
             />
-          </div>
-        </section>
-
-        <section
-          id="carreiras-conteudo"
-          className="recrut__secao"
-          aria-labelledby="carreiras-conteudo-titulo"
-        >
-          <h2 id="carreiras-conteudo-titulo" tabIndex={-1}>
-            Conteúdo
-          </h2>
-          <p className="recrut__mudo">
-            Texto simples: as quebras de linha aparecem na página.
-          </p>
-          <label className="recrut__campo">
-            <span>Sobre a empresa</span>
-            <textarea
-              className="recrut__campo-texto"
-              rows={6}
-              value={f.apresentacao}
-              maxLength={LIMITES_DO_EDITOR.apresentacao}
-              onChange={(e) => mudar("apresentacao", e.target.value)}
-              {...invalido("apresentacao")}
-            />
-            {contador(f.apresentacao, LIMITES_DO_EDITOR.apresentacao)}
-            {erro("apresentacao")}
-          </label>
-          <label className="recrut__campo">
-            <span>Por que trabalhar aqui (uma por linha)</span>
-            <textarea
-              className="recrut__campo-texto"
-              rows={5}
-              value={f.informacoes}
-              placeholder={"Ex.: Plano de saúde\nHorário flexível"}
-              onChange={(e) => mudar("informacoes", e.target.value)}
-              {...invalido("informacoes")}
-            />
-            <span className="recrut__contador">
-              {plural(
-                f.informacoes.split("\n").filter((l) => l.trim()).length,
-                "linha",
-                "linhas",
-              )}{" "}
-              de até {LIMITES_DO_EDITOR.informacoes}
-            </span>
-            {erro("informacoes")}
-          </label>
-          {texto("contato", "Contato do RH", LIMITES_DO_EDITOR.contato, {
-            placeholder: "Ex.: Fale com o RH pelo e-mail informado na vaga",
-          })}
-          <div className="recrut__grade-2">
-            {texto("site", "Site", LIMITES_DO_EDITOR.link, {
-              type: "url",
-              placeholder: "https://",
-            })}
-            {texto("linkedin", "LinkedIn", LIMITES_DO_EDITOR.link, {
-              type: "url",
-              placeholder: "https://",
-            })}
-            {texto("instagram", "Instagram", LIMITES_DO_EDITOR.link, {
-              type: "url",
-              placeholder: "https://",
-            })}
-            {texto("youtube", "YouTube", LIMITES_DO_EDITOR.link, {
-              type: "url",
-              placeholder: "https://",
-            })}
-          </div>
-        </section>
-
-        <section
-          id="carreiras-vagas"
-          className="recrut__secao"
-          aria-labelledby="carreiras-vagas-titulo"
-        >
-          <h2 id="carreiras-vagas-titulo" tabIndex={-1}>
-            Vagas e banco de talentos
-          </h2>
-          <label className="recrut__campo">
-            <span>Ordem das vagas</span>
-            <ListaDeEscolha
-              aria-label="Ordem das vagas"
-              opcoes={ORDENS}
-              valor={f.ordemVagas}
-              onMudar={(v) => mudar("ordemVagas", v as OrdemDaPagina)}
-            />
-          </label>
-          {inicial.vagas.length === 0 ? (
-            <p className="recrut__mudo">Nenhuma vaga aberta agora.</p>
-          ) : (
-            <fieldset className="recrut__campo">
-              <legend>Vagas que aparecem na página</legend>
-              {inicial.vagas.map((v) => (
-                <label key={v.id} className="recrut__arquivo-campos">
-                  <input
-                    type="checkbox"
-                    checked={!f.vagasOcultas.includes(v.id)}
-                    onChange={(e) =>
-                      mudar(
-                        "vagasOcultas",
-                        e.target.checked
-                          ? f.vagasOcultas.filter((x) => x !== v.id)
-                          : [...f.vagasOcultas, v.id],
-                      )
-                    }
+          </LinhaDoCadastro>
+          <LinhaDoCadastro
+            rotulo="Cor da marca"
+            ajuda="Capa, botões e destaques."
+            grupo={false}
+          >
+            <div className="recrut__campo">
+              <div
+                className="recrut-carreiras__cores"
+                role="radiogroup"
+                aria-label="Cor da marca"
+              >
+                {CORES_DA_MARCA.map((cor) => (
+                  <button
+                    key={cor || "padrao"}
+                    type="button"
+                    role="radio"
+                    aria-checked={f.corMarca.toUpperCase() === cor}
+                    aria-label={cor ? `Cor ${cor}` : "Cor padrão do sistema"}
+                    title={cor || "Cor padrão do sistema"}
+                    className="recrut-carreiras__cor"
+                    style={{ backgroundColor: cor || corDeAcao() || undefined }}
+                    onClick={() => mudar("corMarca", cor)}
+                  >
+                    {f.corMarca.toUpperCase() === cor ? (
+                      <span aria-hidden="true">✓</span>
+                    ) : null}
+                  </button>
+                ))}
+                <span className="cadastro-etapas__com-prefixo recrut-carreiras__hex">
+                  <span
+                    aria-hidden="true"
+                    className="recrut-carreiras__hex-amostra"
+                    style={{ backgroundColor: corAtual || undefined }}
                   />
-                  <span>
-                    {v.titulo}
-                    <span className="recrut__mudo">
-                      {[
-                        [v.cidade, v.uf].filter(Boolean).join(" – "),
-                        v.publicadaEm
-                          ? `publicada em ${dataCurta(v.publicadaEm)}`
-                          : "",
-                      ]
-                        .filter(Boolean)
-                        .map((t) => ` · ${t}`)
-                        .join("")}
-                    </span>
-                  </span>
-                </label>
-              ))}
-              <span className="recrut__mudo">
-                A vaga desmarcada continua aberta e com o link próprio; só sai
-                da lista desta página.
-              </span>
-            </fieldset>
-          )}
-          <label className="recrut__arquivo-campos">
-            <input
-              type="checkbox"
-              checked={f.bancoAberto}
-              onChange={(e) => mudar("bancoAberto", e.target.checked)}
-            />
-            <span>Aceitar cadastros no banco de talentos</span>
-          </label>
-          {f.bancoAberto ? (
-            <label className="recrut__campo">
-              <span>Texto do convite</span>
+                  <input
+                    aria-label="Código da cor"
+                    value={f.corMarca}
+                    maxLength={7}
+                    placeholder="#RRGGBB"
+                    autoComplete="off"
+                    spellCheck={false}
+                    onChange={(e) => {
+                      const limpo = e.target.value
+                        .replace(/[^0-9a-f]/gi, "")
+                        .slice(0, 6)
+                        .toUpperCase();
+                      mudar("corMarca", limpo ? `#${limpo}` : "");
+                    }}
+                    onBlur={() => tocar("corMarca")}
+                    {...invalido("corMarca")}
+                  />
+                </span>
+              </div>
+              {erroDe("corMarca")}
+            </div>
+          </LinhaDoCadastro>
+        </Secao>
+
+        <Secao
+          id="sobre"
+          titulo="Sobre a empresa"
+          texto="Os textos da página. As quebras de linha aparecem para quem lê."
+        >
+          <LinhaDoCadastro
+            rotulo="Sobre a empresa"
+            ajuda="O texto principal da página, logo abaixo do nome."
+            paraId="carreiras-apresentacao"
+          >
+            <div className="recrut__campo">
               <textarea
+                id="carreiras-apresentacao"
+                className="recrut__campo-texto"
+                rows={9}
+                value={f.apresentacao}
+                maxLength={LIMITES_DO_EDITOR.apresentacao + 200}
+                placeholder="Quem vocês são, onde estão, como trabalham e o que valorizam."
+                onChange={(e) => mudar("apresentacao", e.target.value)}
+                onBlur={() => tocar("apresentacao")}
+                {...invalido("apresentacao")}
+              />
+              {contador(f.apresentacao, LIMITES_DO_EDITOR.apresentacao)}
+              {erroDe("apresentacao")}
+            </div>
+          </LinhaDoCadastro>
+          <LinhaDoCadastro
+            rotulo="Informações adicionais"
+            ajuda='Benefícios, processo seletivo e o que mais a pessoa precisa saber. Um item por linha, como "Benefícios: VR e plano de saúde", vira uma grade em "Como trabalhamos".'
+            paraId="carreiras-informacoes"
+          >
+            <div className="recrut__campo">
+              <textarea
+                id="carreiras-informacoes"
+                className="recrut__campo-texto"
+                rows={5}
+                value={f.informacoes}
+                placeholder="Ex.: Benefícios: VR e plano de saúde (um item por linha)"
+                onChange={(e) => mudar("informacoes", e.target.value)}
+                onBlur={() => tocar("informacoes")}
+                {...invalido("informacoes")}
+              />
+              {erroDe("informacoes")}
+            </div>
+          </LinhaDoCadastro>
+        </Secao>
+
+        <Secao
+          id="redes"
+          titulo="Site e redes"
+          texto="Links que aparecem no topo da página. Deixe em branco o que não usa."
+        >
+          {REDES.map((r) => (
+            <LinhaDoCadastro
+              key={r.campo}
+              rotulo={r.rotulo}
+              paraId={`carreiras-${r.campo}`}
+            >
+              {campoDeTexto(r.campo, LIMITES_DO_EDITOR.link, {
+                type: "url",
+                inputMode: "url",
+                placeholder: r.exemplo,
+              })}
+            </LinhaDoCadastro>
+          ))}
+          <LinhaDoCadastro
+            rotulo="Contato para dúvidas"
+            ajuda="Aparece no rodapé da página. Opcional."
+            paraId="carreiras-contato"
+          >
+            {campoDeTexto("contato", LIMITES_DO_EDITOR.contato, {
+              type: "email",
+              inputMode: "email",
+              placeholder: "vagas@suaempresa.com.br",
+            })}
+          </LinhaDoCadastro>
+        </Secao>
+
+        <Secao
+          id="vagas"
+          titulo="Vagas e banco de talentos"
+          texto="O que aparece na página e o que acontece com quem se cadastra."
+        >
+          <LinhaDoCadastro
+            rotulo="Vagas na página"
+            ajuda="As vagas publicadas entram sozinhas e saem quando você encerra."
+            grupo={false}
+          >
+            {vagas.length === 0 ? (
+              <div className="recrut-carreiras__vazio">
+                <span>
+                  Nenhuma vaga publicada agora. Quando você publicar, ela entra
+                  aqui sozinha.
+                </span>
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    guarda.solicitarSaida({
+                      executar: () => onNavegar({ tela: "novaVaga" }),
+                    })
+                  }
+                >
+                  Criar vaga
+                </Button>
+              </div>
+            ) : (
+              <div className="recrut__campo">
+                <ul className="recrut-carreiras__vagas">
+                  {vagas.map((v) => {
+                    const ligada = !ocultas.has(v.id);
+                    return (
+                      <li key={v.id}>
+                        <span className="recrut-carreiras__vaga">
+                          <strong data-desligada={ligada ? undefined : "true"}>
+                            {v.titulo}
+                          </strong>
+                          <span className="recrut__mudo">
+                            {ligada
+                              ? linhaDaVaga(v) || "Sem local definido"
+                              : "Fora desta página; o link da vaga continua no ar"}
+                          </span>
+                        </span>
+                        <Interruptor
+                          ligado={ligada}
+                          rotulo={`Mostrar ${v.titulo} na página`}
+                          onMudar={(liga) =>
+                            mudar(
+                              "vagasOcultas",
+                              liga
+                                ? f.vagasOcultas.filter((x) => x !== v.id)
+                                : [...f.vagasOcultas, v.id].sort(),
+                            )
+                          }
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+                <span className="recrut__mudo">
+                  Para tirar uma vaga só desta página, desligue aqui. Ela
+                  continua publicada e com o link próprio.
+                </span>
+              </div>
+            )}
+          </LinhaDoCadastro>
+          <LinhaDoCadastro rotulo="Ordem das vagas" grupo={false}>
+            <div
+              className="recrut__escolhas"
+              role="radiogroup"
+              aria-label="Ordem das vagas"
+            >
+              {ORDENS.map((o) => (
+                <button
+                  key={o.valor}
+                  type="button"
+                  role="radio"
+                  aria-checked={f.ordemVagas === o.valor}
+                  className="recrut__chip recrut-carreiras__ordem"
+                  onClick={() => mudar("ordemVagas", o.valor)}
+                >
+                  {o.rotulo}
+                </button>
+              ))}
+            </div>
+          </LinhaDoCadastro>
+          <LinhaDoCadastro
+            rotulo="Banco de talentos"
+            ajuda="Para quem não encontrou uma vaga."
+            grupo={false}
+          >
+            <div className="recrut-carreiras__banco">
+              <Interruptor
+                ligado={f.bancoAberto}
+                rotulo="Mostrar o convite do banco de talentos"
+                onMudar={(v) => mudar("bancoAberto", v)}
+              />
+              <span className="recrut-carreiras__vaga">
+                <strong>
+                  Mostrar “Não achou sua vaga? Deixe seu currículo”
+                </strong>
+                <span className="recrut__mudo">
+                  A pessoa preenche nome, contato e currículo e entra no banco
+                  de talentos da empresa.
+                </span>
+              </span>
+            </div>
+          </LinhaDoCadastro>
+          <LinhaDoCadastro
+            rotulo="Texto do convite"
+            ajuda="Aparece no bloco do banco de talentos."
+            paraId="carreiras-textoConvite"
+          >
+            <div
+              className="recrut__campo"
+              data-desligado={f.bancoAberto ? undefined : "true"}
+            >
+              <textarea
+                id="carreiras-textoConvite"
                 className="recrut__campo-texto"
                 rows={3}
                 value={f.textoConvite}
-                maxLength={LIMITES_DO_EDITOR.textoConvite}
-                placeholder="Sem texto próprio, a página usa um convite padrão."
+                maxLength={LIMITES_DO_EDITOR.textoConvite + 40}
+                placeholder={CONVITE_PADRAO}
+                disabled={!f.bancoAberto}
                 onChange={(e) => mudar("textoConvite", e.target.value)}
+                onBlur={() => tocar("textoConvite")}
                 {...invalido("textoConvite")}
               />
-              {contador(f.textoConvite, LIMITES_DO_EDITOR.textoConvite)}
-              {erro("textoConvite")}
-            </label>
-          ) : null}
-        </section>
+              <span className="recrut-carreiras__convite-pe">
+                <span className="recrut__mudo">
+                  {f.textoConvite.trim()
+                    ? ""
+                    : "Em branco, a página usa o texto de exemplo."}
+                </span>
+                <span
+                  className={
+                    tamanho(f.textoConvite) > LIMITES_DO_EDITOR.textoConvite
+                      ? "recrut__erro"
+                      : "recrut__contador"
+                  }
+                >
+                  {tamanho(f.textoConvite)}/{LIMITES_DO_EDITOR.textoConvite}
+                </span>
+              </span>
+              {erroDe("textoConvite")}
+            </div>
+          </LinhaDoCadastro>
+        </Secao>
       </PaginaComSecoes>
 
       <footer className="pagina-secoes__rodape">
-        <p className="recrut__mudo" role="status">
-          {estado ?? (pendente ? "Alterações não salvas." : "Tudo salvo.")}
+        <p className="recrut__mudo recrut-carreiras__estado" role="status">
+          {pendente
+            ? plural(mudancas, "mudança não salva", "mudanças não salvas")
+            : `Última alteração em ${editada ?? "—"}`}
         </p>
         <Button
           variant="subtle"
           disabled={!pendente || salvando}
           onClick={() => {
             setF(salvo);
-            setErros({});
-            setEstado(null);
+            setTocados(new Set());
+            setTentou(false);
+            setDoServidor({});
+            avisar("Mudanças descartadas");
           }}
         >
           Descartar
         </Button>
         <Button
           variant="primary"
-          disabled={
-            !pendente ||
-            salvando ||
-            conferido.conferindo ||
-            motivoDoEndereco !== null
-          }
+          disabled={!pendente || salvando}
           onClick={() => void salvar()}
         >
-          Salvar página
+          {salvando ? "Salvando…" : "Salvar alterações"}
         </Button>
       </footer>
     </div>
   );
 }
 
+/** Uma seção do editor (o menu lateral rola até ela). */
+function Secao({
+  id,
+  titulo,
+  texto,
+  children,
+}: {
+  readonly id: SecaoId;
+  readonly titulo: string;
+  readonly texto: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <section
+      id={`carreiras-${id}`}
+      className="recrut__secao recrut-carreiras__secao"
+      aria-labelledby={`carreiras-${id}-titulo`}
+    >
+      <h2 id={`carreiras-${id}-titulo`} tabIndex={-1}>
+        {titulo}
+      </h2>
+      <p className="recrut__mudo">{texto}</p>
+      {children}
+    </section>
+  );
+}
+
 const ACEITAS = "image/png,image/jpeg,image/webp";
 
+/** Logo (quadrado com a inicial, sem logo) ou capa (faixa na cor da marca). */
 function ImagemDaPagina({
   cliente,
   tipo,
   codigo,
   existe,
   versao,
+  nome,
+  cor,
   ocupado,
   onOcupado,
   onAtualizar,
@@ -841,6 +1502,8 @@ function ImagemDaPagina({
   readonly codigo: string;
   readonly existe: boolean;
   readonly versao: string;
+  readonly nome: string;
+  readonly cor: string;
   readonly ocupado: "logo" | "capa" | null;
   readonly onOcupado: (t: "logo" | "capa" | null) => void;
   readonly onAtualizar: (d: PaginaDoEditor) => void;
@@ -851,10 +1514,7 @@ function ImagemDaPagina({
   const rotulo = tipo === "logo" ? "Logo" : "Capa";
   const limite =
     tipo === "logo" ? LIMITES_DO_EDITOR.logoBytes : LIMITES_DO_EDITOR.capaBytes;
-  const ajuda =
-    tipo === "logo"
-      ? "PNG, JPG ou WebP, até 2 MB. Fica com até 512 px."
-      : "PNG, JPG ou WebP, até 5 MB, com pelo menos 400 px de largura. Fica com 1600 × 400 px (recorte central).";
+  const enviandoEsta = ocupado === tipo;
 
   async function recarregar() {
     const nova = await cliente.paginaDeCarreiras().catch(() => null);
@@ -902,57 +1562,112 @@ function ImagemDaPagina({
     }
   }
 
+  const input = (
+    <input
+      ref={entrada}
+      type="file"
+      accept={ACEITAS}
+      hidden
+      aria-label={`Escolher a ${rotulo.toLowerCase()}`}
+      onChange={(e) => {
+        const arq = e.target.files?.[0];
+        e.target.value = "";
+        if (arq) void enviar(arq);
+      }}
+    />
+  );
+  const fundo = { backgroundColor: cor || undefined };
+  const falha = erro ? (
+    <span className="recrut__erro" role="alert">
+      {erro}
+    </span>
+  ) : null;
+
+  if (tipo === "logo") {
+    return (
+      <div className="recrut__campo">
+        <div className="recrut-carreiras__logo">
+          <span className="recrut-carreiras__logo-quadro">
+            {existe ? (
+              <img
+                src={imagemDaPagina(codigo, "logo", versao)}
+                alt="Logo atual da página"
+              />
+            ) : (
+              <span className="recrut-carreiras__logo-inicial" style={fundo}>
+                {(nome.trim()[0] ?? "E").toUpperCase()}
+              </span>
+            )}
+          </span>
+          <span className="recrut-carreiras__logo-texto">
+            {enviandoEsta
+              ? "Enviando…"
+              : existe
+                ? "Logo enviada."
+                : "Sem logo. A página usa a inicial na cor da marca."}
+          </span>
+          <span className="recrut__arquivo-campos">
+            <Button
+              variant="secondary"
+              disabled={ocupado !== null}
+              onClick={() => entrada.current?.click()}
+            >
+              <IconeEnviarArquivo tamanho={16} />
+              {existe ? "Trocar" : "Enviar logo"}
+            </Button>
+            {existe ? (
+              <Button
+                variant="subtle"
+                disabled={ocupado !== null}
+                onClick={() => void remover()}
+              >
+                <IconeRemover tamanho={16} />
+                Remover
+              </Button>
+            ) : null}
+          </span>
+          {input}
+        </div>
+        {falha}
+      </div>
+    );
+  }
   return (
     <div className="recrut__campo">
-      <span>{rotulo}</span>
-      {existe ? (
-        <img
-          className="recrut__imagem-da-pagina"
-          src={imagemDaPagina(codigo, tipo, versao)}
-          alt={`${rotulo} atual da página`}
-        />
-      ) : (
-        <span className="recrut__mudo">Sem {rotulo.toLowerCase()}.</span>
-      )}
-      <span className="recrut__mudo">{ajuda}</span>
-      <input
-        ref={entrada}
-        type="file"
-        accept={ACEITAS}
-        hidden
-        onChange={(e) => {
-          const arq = e.target.files?.[0];
-          e.target.value = "";
-          if (arq) void enviar(arq);
-        }}
-      />
-      <span className="recrut__arquivo-campos">
-        <Button
-          variant="secondary"
-          disabled={ocupado !== null}
-          onClick={() => entrada.current?.click()}
-        >
-          <IconeEnviarArquivo tamanho={16} />
-          {existe
-            ? `Trocar ${rotulo.toLowerCase()}`
-            : `Enviar ${rotulo.toLowerCase()}`}
-        </Button>
+      <div className="recrut-carreiras__capa" style={fundo}>
         {existe ? (
-          <Button
-            variant="subtle"
-            disabled={ocupado !== null}
-            onClick={() => void remover()}
-          >
-            <IconeRemover tamanho={16} />
-            Remover
-          </Button>
+          <img
+            src={imagemDaPagina(codigo, "capa", versao)}
+            alt="Capa atual da página"
+          />
         ) : null}
-      </span>
-      {erro ? (
-        <span className="recrut__erro" role="alert">
-          {erro}
+        {enviandoEsta ? (
+          <span className="recrut-carreiras__capa-enviando" role="status">
+            Enviando…
+          </span>
+        ) : null}
+        <span className="recrut-carreiras__capa-acoes">
+          {existe ? (
+            <Button
+              variant="secondary"
+              disabled={ocupado !== null}
+              onClick={() => void remover()}
+            >
+              Remover
+            </Button>
+          ) : null}
+          <Button
+            variant="secondary"
+            disabled={ocupado !== null}
+            onClick={() => entrada.current?.click()}
+          >
+            <IconeEnviarArquivo tamanho={16} />
+            {existe ? "Trocar foto" : "Enviar foto"}
+          </Button>
         </span>
-      ) : null}
+        {input}
+      </div>
+      {falha}
     </div>
   );
 }

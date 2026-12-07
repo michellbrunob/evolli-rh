@@ -19,8 +19,12 @@ import {
   RecusaDoRecrutamentoException,
   recusarSeHouverErros,
 } from "./recusa-do-recrutamento";
-import { nomeDoAutor } from "./regras-recrutamento";
-import { situacaoDoTalento } from "./talentos.service";
+import { nomeDoAutor, nomeDoMotivoPadrao } from "./regras-recrutamento";
+import {
+  filtrarBanco,
+  situacaoDoTalento,
+  type FiltrosDoBanco,
+} from "./talentos.service";
 
 type Tx = Prisma.TransactionClient;
 
@@ -34,6 +38,16 @@ function exigirConsentimento(c: Record<string, unknown>): void {
       { campo: "consentimento", motivo: "obrigatorio" },
     ]);
   }
+}
+
+/**
+ * T232 — R-24: quem chega pelo "Cadastrar pessoa" (com currículo) é
+ * cadastrado pelo RH; o resto da importação é importado.
+ */
+export function origemDoEnvioDoRh(
+  c: Record<string, unknown>,
+): "importado" | "cadastrado_rh" {
+  return c.manual === true ? "cadastrado_rh" : "importado";
 }
 
 /**
@@ -181,6 +195,9 @@ export class ImportacaoService {
     exigirConsentimento(c);
     const { dados, erros } = conferirPessoaDoRh(c);
     recusarSeHouverErros(erros);
+    // T232 — R-24: "Cadastrar pessoa" com currículo anexado entra como
+    // cadastrado pelo RH (a importação, como importado).
+    const origem = origemDoEnvioDoRh(c);
     const vaga = await this.vagaAberta(vagaId, empresaId);
     const existente = await this.pessoaExistente(empresaId, dados);
     const novoId = existente?.id ?? randomUUID();
@@ -197,7 +214,7 @@ export class ImportacaoService {
           talentoId,
           achada !== null,
           dados,
-          "importado",
+          origem,
         );
         let candidaturaId: string | null = null;
         if (vaga) {
@@ -262,7 +279,9 @@ export class ImportacaoService {
         await this.auditoria.registrar(
           tx,
           ctx,
-          "recrutamento_talento_importado",
+          origem === "cadastrado_rh" && achada === null
+            ? "recrutamento_talento_criado_pelo_rh"
+            : "recrutamento_talento_importado",
           "recrutamento_talento",
           talentoId,
           empresaId,
@@ -305,10 +324,14 @@ export class ImportacaoService {
   /**
    * D-28: a planilha do banco. Sem CPF, CEP, bairro ou textos livres; a
    * trilha leva só a empresa e a quantidade fica fora dela.
+   *
+   * T232 — R-24: segue a busca, o atalho e os filtros da tela e traz cada
+   * candidatura da pessoa (vaga, etapa, datas e o resultado), como na
+   * referência — uma linha por candidatura na planilha.
    */
-  async exportarBanco(ctx: ContextoDoRh) {
+  async exportarBanco(filtros: FiltrosDoBanco, ctx: ContextoDoRh) {
     const empresaId = empresaDoRh(ctx);
-    const talentos = await this.prisma.talento.findMany({
+    const todos = await this.prisma.talento.findMany({
       where: { empresaId, excluidoEm: null },
       orderBy: { criadoEm: "desc" },
       select: {
@@ -316,6 +339,8 @@ export class ImportacaoService {
         nome: true,
         sobrenome: true,
         email: true,
+        // Só para a busca por CPF; nunca vai na resposta.
+        cpf: true,
         telefone: true,
         cidade: true,
         uf: true,
@@ -328,12 +353,23 @@ export class ImportacaoService {
           orderBy: { criadoEm: "desc" },
           select: {
             etapa: true,
+            etapaDesde: true,
             colaboradorId: true,
-            vaga: { select: { titulo: true, situacao: true } },
+            criadoEm: true,
+            reprovadaEm: true,
+            motivoReprovacao: true,
+            motivoProprio: { select: { nome: true } },
+            vaga: {
+              select: { titulo: true, situacao: true, cidade: true, uf: true },
+            },
           },
         },
       },
     });
+    const talentos = filtrarBanco(
+      todos.map((t) => ({ ...t, situacao: situacaoDoTalento(t) })),
+      filtros,
+    );
     await this.auditoria.registrarLeitura(
       ctx,
       "recrutamento_talentos_exportados",
@@ -343,12 +379,29 @@ export class ImportacaoService {
     );
     return {
       talentos: talentos.map(
-        ({ candidaturas, colaboradorId, id: _id, ...t }) => ({
+        ({ candidaturas, colaboradorId: _c, id: _id, cpf: _cpf, ...t }) => ({
           ...t,
-          situacao: situacaoDoTalento({ colaboradorId, candidaturas }),
           ultimaVaga: candidaturas[0]?.vaga.titulo ?? null,
           etapaAtual: candidaturas[0]?.etapa ?? null,
           vagas: candidaturas.length,
+          candidaturas: candidaturas.map(
+            ({ motivoReprovacao, motivoProprio, vaga, ...c }) => ({
+              vaga: vaga.titulo,
+              vagaCidade: vaga.cidade,
+              vagaUf: vaga.uf,
+              vagaSituacao: vaga.situacao,
+              etapa: c.etapa,
+              etapaDesde: c.etapaDesde,
+              criadoEm: c.criadoEm,
+              reprovadaEm: c.reprovadaEm,
+              contratado: c.colaboradorId !== null,
+              motivo:
+                motivoProprio?.nome ??
+                (motivoReprovacao
+                  ? nomeDoMotivoPadrao(motivoReprovacao)
+                  : null),
+            }),
+          ),
         }),
       ),
     };

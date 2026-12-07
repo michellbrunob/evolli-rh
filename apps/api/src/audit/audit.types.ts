@@ -434,6 +434,13 @@ export const AUDIT_ACTIONS = [
   "recrutamento_pesquisa_respondida",
   // R-107 — o RH corrige os dados da pessoa no perfil do banco.
   "recrutamento_talento_dados_corrigidos",
+  // T232 — ficha do candidato: roteiro próprio, documentos, edição de
+  // anotação e o e-mail de retorno enviado depois. Só ids e a empresa.
+  "recrutamento_roteiro_alterado",
+  "recrutamento_documento_enviado",
+  "recrutamento_documento_baixado",
+  "recrutamento_anotacao_editada",
+  "recrutamento_reprovacao_avisada",
 ] as const satisfies readonly AuditAction[];
 
 /**
@@ -592,7 +599,10 @@ export type AuditResource =
   | "recrutamento_motivo"
   // T231 — a página de carreiras e o envio de pesquisa ao candidato.
   | "recrutamento_carreiras"
-  | "recrutamento_pesquisa";
+  | "recrutamento_pesquisa"
+  // T232 — pergunta do roteiro e documento extra da candidatura.
+  | "recrutamento_roteiro"
+  | "recrutamento_documento";
 
 export type RecordAuditEventInput =
   | {

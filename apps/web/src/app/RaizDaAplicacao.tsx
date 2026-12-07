@@ -63,6 +63,8 @@ const RecrutamentoPublico = lazy(() =>
       // T231 — o atalho com o endereço escolhido pela empresa.
       if (rota.tela === "endereco")
         return <m.CarreirasPorEndereco slug={rota.slug} />;
+      // T232 — "Ver um exemplo": empresa e vagas fictícias, sem servidor.
+      if (rota.tela === "exemplo") return <m.CarreirasDeExemplo />;
       if (rota.tela !== "vaga") return null;
       return (
         <m.VagaPublicaDaEmpresa

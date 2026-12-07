@@ -85,13 +85,23 @@ describe("período e dia de negócio (D-26)", () => {
 });
 
 describe("calcularIndicadores — cartões do topo (R-18)", () => {
-  it("menos de 3 candidatos no período: poucos", () => {
+  it("menos de 3 candidatos na vaga (qualquer período): poucos", () => {
     const r = calcularIndicadores(entrada([cand(), cand()]));
     expect(r.poucos).toBe(true);
     expect(r.total).toBe(2);
     expect(calcularIndicadores(entrada([cand(), cand(), cand()])).poucos).toBe(
       false,
     );
+    // T232 — o aviso olha a vaga toda: com 3 na vaga e 1 nos últimos 7
+    // dias, não é "poucos" (o período só filtra os gráficos).
+    const lista = [
+      cand({ criadoEm: antes(40) }),
+      cand({ criadoEm: antes(20) }),
+      cand({ criadoEm: antes(3) }),
+    ];
+    const r7 = calcularIndicadores(entrada(lista, { periodo: "7" }));
+    expect(r7.total).toBe(1);
+    expect(r7.poucos).toBe(false);
   });
 
   it("o período filtra pela data de inscrição", () => {
@@ -138,9 +148,10 @@ describe("calcularIndicadores — cartões do topo (R-18)", () => {
     expect(r.semTriagem).toBe(2);
   });
 
-  it("taxa de aprovação = aprovados ÷ decididos (sem decididos: nula)", () => {
+  it("taxa de aprovação = aprovados ÷ candidatos (sem candidatos: nula)", () => {
+    expect(calcularIndicadores(entrada([])).taxaAprovacao).toBeNull();
     expect(calcularIndicadores(entrada([cand(), cand()])).taxaAprovacao).toBe(
-      null,
+      0,
     );
     const r = calcularIndicadores(
       entrada([
@@ -151,7 +162,23 @@ describe("calcularIndicadores — cartões do topo (R-18)", () => {
         cand({ etapa: "triagem" }),
       ]),
     );
-    expect(r.taxaAprovacao).toBe(25);
+    expect(r.taxaAprovacao).toBe(20);
+    expect(r.aprovados).toBe(1);
+  });
+
+  it("para triar: quantos em Inscritos e o que espera há mais tempo na etapa", () => {
+    expect(
+      calcularIndicadores(entrada([cand({ etapa: "triagem" })])).paraTriar,
+    ).toBeNull();
+    const velho = cand({ etapa: "inscritos", etapaDesde: antes(6) });
+    const r = calcularIndicadores(
+      entrada([
+        cand({ etapa: "inscritos", etapaDesde: antes(2) }),
+        velho,
+        cand({ etapa: "triagem", etapaDesde: antes(20) }),
+      ]),
+    );
+    expect(r.paraTriar).toEqual({ total: 2, id: velho.id, dias: 6 });
   });
 
   it("tempo até decidir: média em dias entre a inscrição e a decisão", () => {
@@ -247,7 +274,53 @@ describe("funil e gargalo", () => {
     expect(media.inscritos).toBeCloseTo((1 + 3 + 1) / 3, 5);
     expect(media.triagem).toBe(7);
     expect(media.entrevista).toBe(2);
-    expect(r.gargalo).toEqual({ etapa: "triagem", dias: 7 });
+    // Só uma passagem por Triagem: pouco para apontar gargalo.
+    expect(r.gargalo).toBeNull();
+    // Inscritos tem 3 passagens, mas é a única etapa com 2 ou mais: sem
+    // "etapa mais lenta" para comparar.
+    expect(r.funil.some((f) => f.maisLenta)).toBe(false);
+  });
+
+  it("gargalo: Triagem ou Entrevista com 2 passagens ou mais; Inscritos não conta", () => {
+    const passou = (dias: number) =>
+      cand({
+        criadoEm: antes(30),
+        etapa: "entrevista",
+        etapaDesde: antes(30 - 1 - dias),
+        eventos: [
+          {
+            tipo: "mudanca_etapa",
+            etapaDe: "inscritos",
+            etapaPara: "triagem",
+            criadoEm: antes(29),
+          },
+          {
+            tipo: "mudanca_etapa",
+            etapaDe: "triagem",
+            etapaPara: "entrevista",
+            criadoEm: antes(29 - dias),
+          },
+        ],
+      });
+    // Triagem: 4 e 6 dias (média 5); Entrevista: as duas ainda nela.
+    const r = calcularIndicadores(entrada([passou(4), passou(6)]));
+    expect(r.gargalo?.etapa).toBe("entrevista");
+    const triagem = r.funil.find((f) => f.etapa === "triagem")!;
+    expect(triagem.diasMedios).toBe(5);
+    // Inscritos (1 dia cada) nunca é o gargalo, mesmo se fosse a mais lenta.
+    const lentoNaInscricao = calcularIndicadores(
+      entrada([
+        cand({ criadoEm: antes(60), etapaDesde: antes(60) }),
+        cand({ criadoEm: antes(60), etapaDesde: antes(60) }),
+        passou(4),
+        passou(6),
+      ]),
+    );
+    expect(lentoNaInscricao.gargalo?.etapa).not.toBe("inscritos");
+    // A etapa mais lenta do funil pode ser Inscritos.
+    expect(lentoNaInscricao.funil.find((f) => f.maisLenta)?.etapa).toBe(
+      "inscritos",
+    );
   });
 
   it("sem candidato, sem gargalo", () => {
@@ -278,6 +351,14 @@ describe("atração, tempo de vaga aberta e meta", () => {
     expect(r.melhorDia).toEqual({ dia: "2026-12-04", total: 2 });
     // 5 dias (de 01/12 a 05/12), 2 com candidatura.
     expect(r.diasSemCandidatura).toBe(3);
+    // T232 — a série do período inteiro, dia a dia, para o gráfico.
+    expect(r.porDia).toEqual([
+      { dia: "2026-12-01", total: 0 },
+      { dia: "2026-12-02", total: 1 },
+      { dia: "2026-12-03", total: 0 },
+      { dia: "2026-12-04", total: 2 },
+      { dia: "2026-12-05", total: 0 },
+    ]);
   });
 
   it("tempo de vaga aberta comparado às vagas fechadas com contratação nos últimos 12 meses", () => {

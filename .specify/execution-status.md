@@ -3594,14 +3594,16 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 ## Recrutamento (pente fino) — T232 (em andamento; sem PR)
 
-| Tarefa | Estado                               | Escopo                                                        |
-| ------ | ------------------------------------ | ------------------------------------------------------------- |
-| T232   | **Em andamento** (na própria branch) | Pente fino tela por tela do Recrutamento contra a referência. |
+| Tarefa | Estado                               | Escopo                                                                                                           |
+| ------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| T232   | **Pronta para integrar (PR aberta)** | Pente fino tela por tela do Recrutamento (Vagas e Banco de talentos) contra a referência, lista R-127 em diante. |
 
-## Estrutura organizacional — T233 (implementada; sem PR)
+**Decisão:** [t232-recrutamento-pente-fino.md](../docs/decisions/t232-recrutamento-pente-fino.md).
 
-| Tarefa | Estado                    | Escopo                                                                                                   |
-| ------ | ------------------------- | -------------------------------------------------------------------------------------------------------- |
-| T233   | **Implementada (sem PR)** | Estrutura organizacional numa página só, no padrão de lista, janela, filtro e pílula dos demais módulos. |
+## Estrutura organizacional — T233 (integrada)
+
+| Tarefa | Estado                                    | Escopo                                                                                                   |
+| ------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| T233   | **Integrada (PR #223, squash `a56c35a`)** | Estrutura organizacional numa página só, no padrão de lista, janela, filtro e pílula dos demais módulos. |
 
 **Decisão:** [t233-estrutura-organizacional.md](../docs/decisions/t233-estrutura-organizacional.md).

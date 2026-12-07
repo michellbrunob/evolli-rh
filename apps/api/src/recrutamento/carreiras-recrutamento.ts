@@ -14,14 +14,15 @@ import {
 export const LIMITES_DA_PAGINA = {
   enderecoMinimo: 3,
   enderecoMaximo: 60,
-  nomeNaPagina: 120,
-  frase: 160,
+  // T232 — os limites da referência: nome e frase 80, convite 240.
+  nomeNaPagina: 80,
+  frase: 80,
   apresentacao: 5000,
   informacoes: 20,
   informacao: 200,
   link: 300,
   contato: 120,
-  textoConvite: 300,
+  textoConvite: 240,
   logoBytes: 2 * 1024 * 1024,
   capaBytes: 5 * 1024 * 1024,
 } as const;
@@ -66,12 +67,21 @@ export function corDoTextoSobre(hex: string): "#FFFFFF" | "#111111" {
 
 /** Domínios aceitos por rede (D-34); o site da empresa aceita qualquer um. */
 const DOMINIOS: Readonly<
-  Record<"linkedin" | "instagram" | "youtube", string[]>
+  Record<"linkedin" | "instagram" | "youtube" | "facebook", string[]>
 > = {
   linkedin: ["linkedin.com"],
   instagram: ["instagram.com"],
   youtube: ["youtube.com", "youtu.be"],
+  facebook: ["facebook.com", "fb.com"],
 };
+
+/** T232 — "empresa.com.br" vira "https://empresa.com.br" (como a referência). */
+function comEsquema(valor: string): string {
+  return /^[a-z][a-z0-9+.-]*:/i.test(valor) ? valor : `https://${valor}`;
+}
+
+/** T232 — o contato para dúvidas é um e-mail (vai no rodapé da página). */
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 function linkValido(
   valor: string,
@@ -100,6 +110,7 @@ export interface DadosDaPagina {
   linkedin: string | null;
   instagram: string | null;
   youtube: string | null;
+  facebook: string | null;
   contato: string | null;
   ordemVagas: OrdemDasVagas;
   bancoAberto: boolean;
@@ -135,6 +146,9 @@ export function conferirEdicaoDaPagina(corpo: unknown): {
     return v;
   };
   const nomeNaPagina = texto("nomeNaPagina", LIMITES_DA_PAGINA.nomeNaPagina);
+  // T232 — o nome que aparece na página é obrigatório (nasce com o da empresa).
+  if (nomeNaPagina === null)
+    erros.push({ campo: "nomeNaPagina", motivo: "obrigatorio" });
   const frase = texto("frase", LIMITES_DA_PAGINA.frase);
   const apresentacao = texto(
     "apresentacao",
@@ -162,8 +176,9 @@ export function conferirEdicaoDaPagina(corpo: unknown): {
     else erros.push({ campo: "corMarca", motivo: "invalido" });
   }
   const link = (campo: string, rede: keyof typeof DOMINIOS | null) => {
-    const v = opcional(textoLimpo(c[campo]));
-    if (v === null) return null;
+    const bruto = opcional(textoLimpo(c[campo]));
+    if (bruto === null) return null;
+    const v = comEsquema(bruto);
     if (tamanho(v) > LIMITES_DA_PAGINA.link) {
       erros.push({ campo, motivo: "longo" });
       return null;
@@ -178,7 +193,15 @@ export function conferirEdicaoDaPagina(corpo: unknown): {
   const linkedin = link("linkedin", "linkedin");
   const instagram = link("instagram", "instagram");
   const youtube = link("youtube", "youtube");
-  const contato = texto("contato", LIMITES_DA_PAGINA.contato);
+  const facebook = link("facebook", "facebook");
+  const contatoBruto = texto("contato", LIMITES_DA_PAGINA.contato);
+  const contato = contatoBruto?.toLowerCase() ?? null;
+  if (
+    contato &&
+    tamanho(contato) <= LIMITES_DA_PAGINA.contato &&
+    !EMAIL.test(contato)
+  )
+    erros.push({ campo: "contato", motivo: "invalido" });
   const ordemBruta = c.ordemVagas ?? "recentes";
   const ordemVagas = (ORDENS_DAS_VAGAS as readonly unknown[]).includes(
     ordemBruta,
@@ -207,6 +230,7 @@ export function conferirEdicaoDaPagina(corpo: unknown): {
       linkedin,
       instagram,
       youtube,
+      facebook,
       contato,
       ordemVagas,
       bancoAberto: c.bancoAberto !== false,
@@ -228,17 +252,23 @@ export function ordenarVagasDaPagina<
 >(vagas: readonly T[], ordem: OrdemDasVagas): T[] {
   const recente = (a: T, b: T) =>
     (b.publicadaEm?.getTime() ?? 0) - (a.publicadaEm?.getTime() ?? 0);
-  const texto = (v: string | null) => semAcento(v ?? "~");
+  // T232 — sem área ou sem cidade vai para o fim (antes caía no começo).
+  const comparar = (x: string | null, y: string | null) =>
+    x === y
+      ? 0
+      : x === null
+        ? 1
+        : y === null
+          ? -1
+          : semAcento(x).localeCompare(semAcento(y));
   const nomeDaArea = (a: string | null) =>
-    a && a in AREAS ? AREAS[a as keyof typeof AREAS] : (a ?? "");
+    a ? (a in AREAS ? AREAS[a as keyof typeof AREAS] : a) : null;
   return [...vagas].sort((a, b) => {
     if (ordem === "area") {
-      const r = texto(nomeDaArea(a.area)).localeCompare(
-        texto(nomeDaArea(b.area)),
-      );
+      const r = comparar(nomeDaArea(a.area), nomeDaArea(b.area));
       if (r !== 0) return r;
     } else if (ordem === "cidade") {
-      const r = texto(a.cidade).localeCompare(texto(b.cidade));
+      const r = comparar(a.cidade || null, b.cidade || null);
       if (r !== 0) return r;
     }
     return recente(a, b);

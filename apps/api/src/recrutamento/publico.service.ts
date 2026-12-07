@@ -114,6 +114,8 @@ export class PublicoService {
             bancoAberto: p.bancoAberto,
             // T231 — a marca da página (nome, frase, cor, logo e capa).
             marca: marcaDaPagina(p),
+            // T232 — o e-mail para dúvidas, no rodapé das páginas públicas.
+            contato: p.contato,
           }
         : null,
     };
@@ -177,6 +179,7 @@ export class PublicoService {
         linkedin: pagina.linkedin,
         instagram: pagina.instagram,
         youtube: pagina.youtube,
+        facebook: pagina.facebook,
         contato: pagina.contato,
         textoConvite: pagina.textoConvite,
       },
@@ -189,19 +192,17 @@ export class PublicoService {
   async vaga(codigoVaga: string) {
     const v = await this.prisma.vaga.findUnique({
       where: { codigo: codigoVaga },
-      select: { ...CAMPOS_PUBLICOS, empresaId: true, situacao: true, id: true },
+      select: {
+        ...CAMPOS_PUBLICOS,
+        empresaId: true,
+        situacao: true,
+        id: true,
+        encerradaEm: true,
+      },
     });
     if (!v || v.situacao === "rascunho") throw new NotFoundException();
     const { empresa, pagina } = await this.empresaPublica(v.empresaId);
-    if (v.situacao === "encerrada") {
-      return {
-        encerrada: true,
-        vaga: { titulo: v.titulo },
-        empresa,
-        pagina,
-        outras: [],
-      };
-    }
+    // T232 — encerrada ou não, a página lista até 5 outras vagas abertas.
     const outras = await this.prisma.vaga.findMany({
       where: {
         empresaId: v.empresaId,
@@ -210,9 +211,20 @@ export class PublicoService {
         id: { not: v.id },
       },
       orderBy: { publicadaEm: "desc" },
-      take: 4,
+      take: 5,
       select: CAMPOS_PUBLICOS,
     });
+    if (v.situacao === "encerrada") {
+      return {
+        encerrada: true,
+        vaga: { titulo: v.titulo },
+        // T232 — "foi encerrada em {data}" (só a data, sem dado interno).
+        encerradaEm: v.encerradaEm?.toISOString() ?? null,
+        empresa,
+        pagina,
+        outras: outras.map((o) => this.resumoDaVaga(o)),
+      };
+    }
     // T231 — R-102: o topo da página mostra quantas vagas a empresa tem.
     const totalAbertas = await this.prisma.vaga.count({
       where: {

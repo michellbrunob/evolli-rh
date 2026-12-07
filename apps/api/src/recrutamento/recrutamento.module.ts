@@ -16,6 +16,8 @@ import { AvisosAoCandidato } from "./avisos-ao-candidato.service";
 import { CandidaturasService } from "./candidaturas.service";
 import { CarreirasService } from "./carreiras.service";
 import { FerramentasDoRecrutamentoController } from "./ferramentas-do-recrutamento.controller";
+import { FichaDoCandidatoController } from "./ficha-do-candidato.controller";
+import { FichaDoCandidatoService } from "./ficha-do-candidato.service";
 import { ImportacaoService } from "./importacao.service";
 import { IndicadoresService } from "./indicadores.service";
 import { PesquisasDoCandidatoService } from "./pesquisas-do-candidato.service";
@@ -39,6 +41,8 @@ import { VagasService } from "./vagas.service";
   controllers: [
     RecrutamentoController,
     FerramentasDoRecrutamentoController,
+    // T232 — ficha do candidato (roteiro, documentos, anotação, aviso).
+    FichaDoCandidatoController,
     RecrutamentoPublicoController,
   ],
   providers: [
@@ -54,6 +58,7 @@ import { VagasService } from "./vagas.service";
     IndicadoresService,
     ImportacaoService,
     PesquisasDoCandidatoService,
+    FichaDoCandidatoService,
     {
       provide: ARMAZENAMENTO_DE_DOCUMENTOS,
       useFactory: () => escolherArmazenamentoDeDocumentos(),

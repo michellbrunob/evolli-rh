@@ -145,6 +145,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Benefícios",
         // T229 — Recrutamento (só RH e master): Vagas e Banco de talentos.
         "Vagas",
+        // T232 — Página de carreiras, entre Vagas e Banco de talentos.
+        "Página de carreiras",
         "Banco de talentos",
         // T216 — Pesquisas (grupo próprio, depois de Benefícios).
         "Pesquisas",
@@ -226,6 +228,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Benefícios",
         // T229 — Recrutamento.
         "Vagas",
+        // T232 — Página de carreiras, entre Vagas e Banco de talentos.
+        "Página de carreiras",
         "Banco de talentos",
         "Pesquisas",
         "Minha equipe",
@@ -617,7 +621,8 @@ describe("T162 — acessibilidade e estrutura", () => {
     // Políticas de férias e Benefícios: 20. T216 — e Pesquisas: 21.
     // T218 — e Desenvolvimento: 22. T224 — e o Portal do colaborador: 23.
     // T229 — e Vagas e Banco de talentos: 25. T230 — e o Organograma: 26.
-    await waitFor(() => expect(cartoesVisiveis().length).toBe(26));
+    // T232 — e a Página de carreiras: 27.
+    await waitFor(() => expect(cartoesVisiveis().length).toBe(27));
     // T210 — Aparência fica fora do Hub (preferência de conta); T227 —
     // Novidades também.
     for (const destino of capacidadeFuncionalDe("rh").filter(

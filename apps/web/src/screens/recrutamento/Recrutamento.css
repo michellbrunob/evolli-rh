@@ -216,12 +216,15 @@
 
 .recrut__chip {
   display: inline-flex;
+  flex: none;
+  align-self: flex-start;
   align-items: center;
   gap: var(--space-xs);
-  min-height: 32px;
+  height: 38px;
   padding: 0 var(--space-sm);
+  white-space: nowrap;
   border: 1px solid var(--borda-controle);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-botao);
   background: var(--surface-canvas);
   color: var(--color-ink);
   font: inherit;
@@ -411,6 +414,10 @@
   gap: var(--space-lg);
 }
 
+.recrut__ficha > .recrut__secao {
+  align-content: start;
+}
+
 .recrut__secao {
   display: grid;
   gap: var(--space-sm);
@@ -457,12 +464,20 @@
   color: var(--color-ink);
 }
 
+/* Campo de uma linha: mesma altura das listas de escolha, sem esticar na grade. */
+input.recrut__campo-texto {
+  height: 44px;
+  padding-block: 0;
+  align-self: start;
+}
+
 .recrut__campo {
   display: grid;
   gap: var(--space-xxs);
 }
 
-.recrut__campo input,
+/* T232 — só campos de texto: checkbox e radio seguem o padrão global. */
+.recrut__campo input:where(:not([type="checkbox"], [type="radio"])),
 .recrut__campo textarea {
   min-height: var(--altura-botao);
   padding: 0 var(--space-md);

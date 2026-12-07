@@ -455,6 +455,7 @@ export class RecrutamentoController {
         situacao: texto(q.situacao),
         origem: texto(q.origem),
         experiencia: texto(q.experiencia),
+        local: texto(q.local),
         uf: texto(q.uf),
         cidade: texto(q.cidade),
         pagina: Number(texto(q.pagina) ?? "1") || 1,

@@ -25,7 +25,14 @@ import {
   RecusaDoRecrutamentoException,
   recusarSeHouverErros,
 } from "./recusa-do-recrutamento";
-import { codigoDaPagina, slugDe, slugLivre } from "./regras-recrutamento";
+import {
+  codigoDaPagina,
+  MODELOS,
+  nomeDoAutor,
+  REGIMES,
+  slugDe,
+  slugLivre,
+} from "./regras-recrutamento";
 
 type Tx = Prisma.TransactionClient;
 
@@ -100,15 +107,28 @@ export class CarreirasService {
           uf: true,
           publicadaEm: true,
           ocultaNaCarreira: true,
+          modeloTrabalho: true,
+          modeloTrabalhoOutro: true,
+          regime: true,
+          regimeOutro: true,
         },
       }),
     ]);
+    const empresa = await this.prisma.empresa.findUniqueOrThrow({
+      where: { id: empresaId },
+      select: { nome: true },
+    });
     return {
+      // T232 — o nome da empresa: a prévia da primeira vez e o nome padrão.
+      nomeEmpresa: empresa.nome,
       pagina: p
         ? {
             codigo: p.codigo,
             slug: p.slug,
-            nomeNaPagina: p.nomeNaPagina,
+            // T232 — página antiga sem nome: o da empresa (o editor exige um).
+            nomeNaPagina:
+              p.nomeNaPagina ??
+              ([...empresa.nome.trim()].slice(0, 80).join("") || null),
             frase: p.frase,
             apresentacao: p.apresentacao,
             informacoes: p.informacoes,
@@ -117,6 +137,7 @@ export class CarreirasService {
             linkedin: p.linkedin,
             instagram: p.instagram,
             youtube: p.youtube,
+            facebook: p.facebook,
             contato: p.contato,
             ordemVagas: p.ordemVagas,
             bancoAberto: p.bancoAberto,
@@ -124,10 +145,25 @@ export class CarreirasService {
             logo: p.logoChave !== null,
             capa: p.capaChave !== null,
             versao: p.atualizadoEm.getTime().toString(36),
+            // T232 — "Editada em … por …" e "Última alteração em …".
+            atualizadoEm: p.atualizadoEm.toISOString(),
+            atualizadoPorNome: p.atualizadoPorNome,
           }
         : null,
       sugestao: p ? p.slug : await this.sugestao(empresaId),
-      vagas,
+      vagas: vagas.map(({ modeloTrabalhoOutro, regimeOutro, ...v }) => ({
+        ...v,
+        // T232 — a linha da vaga no editor: local · modelo · contrato.
+        modeloNome:
+          v.modeloTrabalho === "outro" && modeloTrabalhoOutro
+            ? modeloTrabalhoOutro
+            : (MODELOS[v.modeloTrabalho as keyof typeof MODELOS] ??
+              v.modeloTrabalho),
+        regimeNome:
+          v.regime === "outro" && regimeOutro
+            ? regimeOutro
+            : (REGIMES[v.regime as keyof typeof REGIMES] ?? v.regime),
+      })),
     };
   }
 
@@ -182,8 +218,19 @@ export class CarreirasService {
         (m, c) => Math.max(m, Number(c.codigo) || 0),
         0,
       );
+      // T232 — nasce com o nome da empresa (o editor exige um nome).
+      const empresa = await tx.empresa.findUniqueOrThrow({
+        where: { id: empresaId },
+        select: { nome: true },
+      });
       const p = await tx.paginaCarreiras.create({
-        data: { empresaId, codigo: codigoDaPagina(maior), slug },
+        data: {
+          empresaId,
+          codigo: codigoDaPagina(maior),
+          slug,
+          nomeNaPagina: [...empresa.nome.trim()].slice(0, 80).join("") || null,
+          atualizadoPorNome: nomeDoAutor(ctx.actor),
+        },
       });
       await this.auditoria.registrar(
         tx,
@@ -237,7 +284,11 @@ export class CarreirasService {
           : p.slugsAntigos;
       await tx.paginaCarreiras.update({
         where: { id: p.id },
-        data: { ...novos, slugsAntigos: antigos },
+        data: {
+          ...novos,
+          slugsAntigos: antigos,
+          atualizadoPorNome: nomeDoAutor(ctx.actor),
+        },
       });
       for (const v of mudarVagas) {
         await tx.vaga.update({
@@ -285,7 +336,10 @@ export class CarreirasService {
       await this.prisma.$transaction(async (tx) => {
         await tx.paginaCarreiras.update({
           where: { id: p.id },
-          data: tipo === "logo" ? { logoChave: chave } : { capaChave: chave },
+          data: {
+            ...(tipo === "logo" ? { logoChave: chave } : { capaChave: chave }),
+            atualizadoPorNome: nomeDoAutor(ctx.actor),
+          },
         });
         await this.auditoria.registrar(
           tx,
@@ -316,7 +370,10 @@ export class CarreirasService {
     await this.prisma.$transaction(async (tx) => {
       await tx.paginaCarreiras.update({
         where: { id: p.id },
-        data: tipo === "logo" ? { logoChave: null } : { capaChave: null },
+        data: {
+          ...(tipo === "logo" ? { logoChave: null } : { capaChave: null }),
+          atualizadoPorNome: nomeDoAutor(ctx.actor),
+        },
       });
       await this.auditoria.registrar(
         tx,
@@ -380,6 +437,7 @@ function camposDaPagina(d: DadosDaPagina) {
     linkedin: d.linkedin,
     instagram: d.instagram,
     youtube: d.youtube,
+    facebook: d.facebook,
     contato: d.contato,
     ordemVagas: d.ordemVagas,
     bancoAberto: d.bancoAberto,

@@ -932,6 +932,13 @@ enum AuditAction {
   recrutamento_pesquisa_enviada                @map("recrutamento.pesquisa.enviada")
   recrutamento_pesquisa_respondida             @map("recrutamento.pesquisa.respondida")
   recrutamento_talento_dados_corrigidos        @map("recrutamento.talento.dados_corrigidos")
+  /// T232 — ficha do candidato: roteiro próprio, documentos, edição de
+  /// anotação e o e-mail de retorno enviado depois da reprovação.
+  recrutamento_roteiro_alterado                @map("recrutamento.roteiro.alterado")
+  recrutamento_documento_enviado               @map("recrutamento.documento.enviado")
+  recrutamento_documento_baixado               @map("recrutamento.documento.baixado")
+  recrutamento_anotacao_editada                @map("recrutamento.anotacao.editada")
+  recrutamento_reprovacao_avisada              @map("recrutamento.reprovacao.avisada")
 }
 
 enum AuditResult {
@@ -5311,32 +5318,37 @@ enum TipoEventoCandidatura {
 /// A página de carreiras da empresa: código curto (3 dígitos, sequencial) e
 /// endereço tirado do nome. Criada sozinha na primeira publicação.
 model PaginaCarreiras {
-  id           String   @id @default(uuid())
-  empresaId    String   @unique @map("empresa_id")
-  codigo       String   @unique @db.VarChar(8)
-  slug         String   @db.VarChar(80)
-  bancoAberto  Boolean  @default(true) @map("banco_aberto")
+  id                String   @id @default(uuid())
+  empresaId         String   @unique @map("empresa_id")
+  codigo            String   @unique @db.VarChar(8)
+  slug              String   @db.VarChar(80)
+  bancoAberto       Boolean  @default(true) @map("banco_aberto")
   /// T231 — o editor da página (D-29..D-35). Textos simples, sem HTML.
-  nomeNaPagina String?  @map("nome_na_pagina") @db.VarChar(120)
-  frase        String?  @db.VarChar(160)
-  apresentacao String?  @db.VarChar(5000)
-  informacoes  String[] @default([])
+  nomeNaPagina      String?  @map("nome_na_pagina") @db.VarChar(120)
+  frase             String?  @db.VarChar(160)
+  apresentacao      String?  @db.VarChar(5000)
+  informacoes       String[] @default([])
   /// Chaves no armazenamento privado (só ids); servidas pela API pública.
-  logoChave    String?  @map("logo_chave") @db.VarChar(200)
-  capaChave    String?  @map("capa_chave") @db.VarChar(200)
-  corMarca     String?  @map("cor_marca") @db.VarChar(7)
-  site         String?  @db.VarChar(300)
-  linkedin     String?  @db.VarChar(300)
-  instagram    String?  @db.VarChar(300)
-  youtube      String?  @db.VarChar(300)
-  contato      String?  @db.VarChar(120)
+  logoChave         String?  @map("logo_chave") @db.VarChar(200)
+  capaChave         String?  @map("capa_chave") @db.VarChar(200)
+  corMarca          String?  @map("cor_marca") @db.VarChar(7)
+  site              String?  @db.VarChar(300)
+  linkedin          String?  @db.VarChar(300)
+  instagram         String?  @db.VarChar(300)
+  youtube           String?  @db.VarChar(300)
+  /// T232 — a quinta rede da página (como a referência).
+  facebook          String?  @db.VarChar(300)
+  /// T232 — o e-mail para dúvidas (vai no rodapé das páginas públicas).
+  contato           String?  @db.VarChar(120)
+  /// T232 — quem salvou por último ("Editada em … por …"), só o nome.
+  atualizadoPorNome String?  @map("atualizado_por_nome") @db.VarChar(120)
   /// `recentes`, `area` ou `cidade`.
-  ordemVagas   String   @default("recentes") @map("ordem_vagas") @db.VarChar(10)
-  textoConvite String?  @map("texto_convite") @db.VarChar(300)
+  ordemVagas        String   @default("recentes") @map("ordem_vagas") @db.VarChar(10)
+  textoConvite      String?  @map("texto_convite") @db.VarChar(300)
   /// Endereços anteriores: o atalho sem código continua achando a página.
-  slugsAntigos String[] @default([]) @map("slugs_antigos")
-  criadoEm     DateTime @default(now()) @map("criado_em")
-  atualizadoEm DateTime @default(now()) @updatedAt @map("atualizado_em")
+  slugsAntigos      String[] @default([]) @map("slugs_antigos")
+  criadoEm          DateTime @default(now()) @map("criado_em")
+  atualizadoEm      DateTime @default(now()) @updatedAt @map("atualizado_em")
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
@@ -5422,10 +5434,11 @@ model Talento {
   criadoEm        DateTime              @default(now()) @map("criado_em")
   atualizadoEm    DateTime              @updatedAt @map("atualizado_em")
 
-  empresa      Empresa              @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  empresa      Empresa                @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   candidaturas Candidatura[]
   anotacoes    TalentoAnotacao[]
   curriculos   CurriculoCandidato[]
+  documentos   CandidaturaDocumento[]
 
   @@index([empresaId, cpf])
   @@index([empresaId, email])
@@ -5464,12 +5477,13 @@ model Candidatura {
   criadoEm               DateTime              @default(now()) @map("criado_em")
   atualizadoEm           DateTime              @updatedAt @map("atualizado_em")
 
-  empresa       Empresa                  @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
-  vaga          Vaga                     @relation(fields: [vagaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  talento       Talento                  @relation(fields: [talentoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  motivoProprio MotivoReprovacaoProprio? @relation(fields: [motivoProprioId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  empresa       Empresa                      @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  vaga          Vaga                         @relation(fields: [vagaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  talento       Talento                      @relation(fields: [talentoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  motivoProprio MotivoReprovacaoProprio?     @relation(fields: [motivoProprioId], references: [id], onDelete: SetNull, onUpdate: Cascade)
   eventos       CandidaturaEvento[]
   pesquisas     CandidaturaPesquisa[]
+  roteiro       CandidaturaRoteiroPergunta[]
 
   @@unique([vagaId, talentoId])
   @@index([empresaId, vagaId, etapa])
@@ -5499,19 +5513,76 @@ model CandidaturaEvento {
 /// Anotação interna do RH sobre a pessoa (o candidato nunca vê); `vagaId`
 /// diz em que vaga foi escrita.
 model TalentoAnotacao {
-  id        String   @id @default(uuid())
-  empresaId String   @map("empresa_id")
-  talentoId String   @map("talento_id")
-  vagaId    String?  @map("vaga_id")
-  texto     String   @db.VarChar(2000)
-  autorId   String   @map("autor_id")
-  autorNome String?  @map("autor_nome") @db.VarChar(120)
-  criadoEm  DateTime @default(now()) @map("criado_em")
+  id        String    @id @default(uuid())
+  empresaId String    @map("empresa_id")
+  talentoId String    @map("talento_id")
+  vagaId    String?   @map("vaga_id")
+  texto     String    @db.VarChar(2000)
+  autorId   String    @map("autor_id")
+  autorNome String?   @map("autor_nome") @db.VarChar(120)
+  criadoEm  DateTime  @default(now()) @map("criado_em")
+  /// T232 — quem escreveu pode corrigir o texto ("editada").
+  editadoEm DateTime? @map("editado_em")
 
   talento Talento @relation(fields: [talentoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
   @@index([talentoId, criadoEm])
   @@map("talento_anotacao")
+}
+
+/// T232 — pergunta do roteiro de entrevista criada pelo RH para a
+/// candidatura (sem IA). Bloco `experiencia`, `pontos` ou `fit`; os sinais
+/// (bom sinal e alerta) são escritos pelo RH; `anotacao` guarda o que o RH
+/// anotou da resposta na entrevista. Apagar arquiva (dá para desfazer).
+model CandidaturaRoteiroPergunta {
+  id            String    @id @default(uuid())
+  empresaId     String    @map("empresa_id")
+  candidaturaId String    @map("candidatura_id")
+  bloco         String    @db.VarChar(20)
+  pergunta      String    @db.VarChar(500)
+  verifica      String?   @db.VarChar(80)
+  bomSinal      String[]  @default([]) @map("bom_sinal")
+  alerta        String[]  @default([])
+  anotacao      String?   @db.VarChar(4000)
+  criadoPorId   String    @map("criado_por_id")
+  criadoPorNome String?   @map("criado_por_nome") @db.VarChar(120)
+  arquivadaEm   DateTime? @map("arquivada_em")
+  criadoEm      DateTime  @default(now()) @map("criado_em")
+  atualizadoEm  DateTime  @default(now()) @updatedAt @map("atualizado_em")
+
+  candidatura Candidatura @relation(fields: [candidaturaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([candidaturaId, criadoEm])
+  @@map("candidatura_roteiro_pergunta")
+}
+
+/// T232 — documento extra anexado pelo RH na candidatura ("Que documento
+/// é?"). Mesmo tratamento do currículo: conferência, antivírus antes de
+/// gravar e armazenamento privado (a chave leva só ids). Pertence à pessoa
+/// (sai junto na limpeza da LGPD); `candidaturaId` diz em que vaga entrou.
+model CandidaturaDocumento {
+  id            String                      @id @default(uuid())
+  empresaId     String                      @map("empresa_id")
+  talentoId     String                      @map("talento_id")
+  candidaturaId String?                     @map("candidatura_id")
+  /// Tipo da lista (`identidade`, `cpf`…) ou `outro` (com `rotulo`).
+  tipo          String                      @db.VarChar(40)
+  rotulo        String                      @db.VarChar(80)
+  chave         String                      @db.VarChar(200)
+  formato       FormatoDocumentoColaborador
+  tamanhoBytes  Int                         @map("tamanho_bytes")
+  hashSha256    String                      @map("hash_sha256") @db.VarChar(64)
+  nomeOriginal  String?                     @map("nome_original") @db.VarChar(255)
+  situacao      SituacaoCurriculo
+  verificadoEm  DateTime?                   @map("verificado_em")
+  criadoPorId   String                      @map("criado_por_id")
+  criadoEm      DateTime                    @default(now()) @map("criado_em")
+
+  talento Talento @relation(fields: [talentoId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@index([talentoId, criadoEm])
+  @@index([candidaturaId])
+  @@map("candidatura_documento")
 }
 
 /// Cada versão do currículo (o anterior continua guardado). Só ids na chave.

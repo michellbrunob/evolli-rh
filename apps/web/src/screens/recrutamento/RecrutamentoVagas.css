@@ -66,21 +66,39 @@
   cursor: pointer;
 }
 
-/* R-105 — candidatos por etapa (barra empilhada). */
+/* T232 — a quantidade de vagas de cada valor, na frente do nome. */
+.recrut-vagas__opcoes label > .recrut-vagas__numero {
+  font-size: var(--text-caption);
+}
+
+/* R-105 / T232 — candidatos por etapa: número e a barra em segmentos. */
+.recrut-vagas__candidatos {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.recrut-vagas__candidatos > .recrut-vagas__numero {
+  min-width: 1.75rem;
+  font-weight: var(--weight-strong);
+}
+
 .recrut-vagas__barra {
   display: flex;
-  width: 100%;
-  max-width: 160px;
+  gap: 2px;
+  width: 150px;
+  max-width: 100%;
   height: 6px;
-  margin-top: var(--space-xxs);
   border-radius: var(--radius-pill);
   background: var(--surface-neutral);
-  overflow: hidden;
 }
 
 .recrut-vagas__barra span {
   display: block;
+  flex-basis: 0;
+  min-width: 4px;
   height: 100%;
+  border-radius: var(--radius-pill);
 }
 
 .recrut-vagas__barra [data-etapa="inscritos"] {
@@ -104,9 +122,19 @@
 }
 
 .recrut-vagas__dica {
+  display: flex;
+  flex: 1 1 320px;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  min-width: 0;
   margin: 0;
   color: var(--color-ink-muted);
   font-size: var(--text-caption);
+}
+
+.recrut-vagas__dica > svg {
+  flex: none;
+  margin-top: 2px;
 }
 
 /* R-104 — escolha da vaga de destino: altura estável. */
@@ -208,20 +236,43 @@
   font-size: var(--text-caption);
 }
 
-/* R-116 — o que mudou, na guarda de saída da edição. */
+/* R-116 / T232 — o que mudou, na guarda de saída da edição: uma caixa com
+   o cabeçalho (total) e uma linha por parte, com "Ver" à direita. */
+.recrut-vagas__mudancas-caixa {
+  margin-bottom: var(--space-sm);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.recrut-vagas__mudancas-cabeca {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: var(--space-xs) var(--space-md);
+  border-bottom: 1px solid var(--divisor-cor);
+  background: var(--surface-neutral);
+}
+
 .recrut-vagas__mudancas {
   display: grid;
-  gap: var(--space-xs);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .recrut-vagas__mudancas li {
-  padding: var(--space-xs) var(--space-sm);
-  border-radius: var(--radius-sm);
-  background: var(--surface-neutral);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-md);
   overflow-wrap: anywhere;
+}
+
+.recrut-vagas__mudancas li + li {
+  border-top: 1px solid var(--divisor-cor);
 }
 
 /* R-122 — quem recebe o aviso de encerramento, por etapa. */
@@ -243,4 +294,1021 @@
   margin: 0;
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------
+   T232 — Nova vaga e edição (pente fino contra a referência).
+   ------------------------------------------------------------------ */
+
+/* Mensagem agregada no topo da etapa ("Faltam N campos para seguir…"). */
+.recrut-vagas__alerta {
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--status-danger-border);
+  border-radius: var(--radius-md);
+  background: var(--status-danger-surface);
+  color: var(--status-danger-ink);
+}
+
+/* Aviso neutro no topo (situação da vaga, Perfil ideal só do RH). */
+.recrut-vagas__nota {
+  margin: 0 0 var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--status-neutral-border);
+  border-radius: var(--radius-md);
+  background: var(--status-neutral-surface);
+  color: var(--color-ink);
+  font-size: var(--text-caption);
+}
+
+/* Dois campos lado a lado (área e nível, cidade e UF, mínimo e máximo). */
+.recrut-vagas__dupla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+@media (max-width: 640px) {
+  .recrut-vagas__dupla {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Lista em caixa: uma linha por item e o rodapé com "Adicionar…". */
+.recrut-vagas__lista {
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  overflow: hidden;
+}
+
+.recrut-vagas__lista[data-invalido="true"] {
+  border-color: var(--status-danger-ink);
+}
+
+/* T232 — Campo novo sempre aberto no topo, com a linha de destaque ao
+   focar; itens abaixo, cada um com a alça de arrastar. */
+.recrut-vagas__lista-nova {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xxs) var(--space-sm);
+  border-bottom: 1px solid var(--divisor-cor);
+}
+
+.recrut-vagas__lista-nova:focus-within {
+  box-shadow: inset 0 -2px 0 var(--color-action);
+}
+
+.recrut-vagas__lista-nova .recrut-vagas__lista-item-texto:focus-visible {
+  outline: 0;
+}
+
+.recrut-vagas__lista-itens {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: var(--space-sm);
+  list-style: none;
+}
+
+.recrut-vagas__lista-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: 0 var(--space-xxs) 0 var(--space-xs);
+  border: 1px solid var(--divisor-cor);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+  transition:
+    border-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.recrut-vagas__lista-item:hover {
+  border-color: var(--borda-controle);
+}
+
+.recrut-vagas__lista-item[data-arrastando="true"] {
+  border-color: var(--color-action);
+  box-shadow: var(--sombra-flutuante);
+  opacity: 0.85;
+}
+
+.recrut-vagas__alca {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  color: var(--color-ink-subtle);
+}
+
+.recrut-vagas__alca--item {
+  height: 32px;
+  border-radius: var(--radius-botao);
+  cursor: grab;
+}
+
+.recrut-vagas__alca--item:hover {
+  background: var(--surface-neutral);
+  color: var(--color-ink);
+}
+
+.recrut-vagas__alca--item:active {
+  cursor: grabbing;
+}
+
+/* Dentro da lista o campo não tem moldura própria (vence .recrut__campo input). */
+.recrut-vagas__lista .recrut-vagas__lista-item-texto {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: var(--touch-target);
+  padding: 0 var(--space-xs);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.recrut-vagas__lista-item-texto:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
+}
+
+.recrut-vagas__teclas {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-xxs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+
+.recrut-vagas__teclas kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-neutral);
+  color: var(--color-ink);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-caption);
+}
+
+.recrut-vagas__lista-itens + .recrut-vagas__lista-rodape,
+.recrut-vagas__lista-nova + .recrut-vagas__lista-rodape {
+  border-top: 0;
+}
+
+.recrut-vagas__lista-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-xxs) var(--space-sm);
+}
+
+.recrut-vagas__marcavel {
+  align-items: flex-start;
+  padding-block: var(--space-sm);
+  cursor: pointer;
+}
+
+.recrut-vagas__marcavel > input[type="checkbox"] {
+  margin-top: 2px;
+}
+
+.recrut-vagas__marcavel-texto {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Competência: nome e "Como observar", clicável para editar. */
+.recrut-vagas__competencia {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-xs) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recrut-vagas__competencia-nome {
+  display: block;
+  font-weight: var(--weight-medium);
+}
+
+.recrut-vagas__edicao {
+  display: grid;
+  gap: var(--space-sm);
+  margin: var(--space-xs);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--color-action);
+  border-radius: var(--radius-md);
+}
+
+.recrut-vagas__edicao-titulo {
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+.recrut-vagas__edicao-rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-xs);
+}
+
+.recrut-vagas__edicao-rodape .recrut__contador {
+  flex: 1;
+}
+
+/* Interruptor da faixa salarial (liga/desliga). */
+.recrut-vagas__interruptor-linha {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+
+.recrut-vagas__interruptor-texto {
+  display: grid;
+  gap: var(--space-xxs);
+}
+
+.recrut-vagas__interruptor {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.recrut-vagas__interruptor-trilho {
+  position: relative;
+  width: 2.25rem;
+  height: 1.25rem;
+  border-radius: var(--radius-pill);
+  background: var(--borda-controle);
+  transition: background var(--movimento-curto);
+}
+
+.recrut-vagas__interruptor-trilho::after {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(1.25rem - 4px);
+  height: calc(1.25rem - 4px);
+  border-radius: 50%;
+  background: var(--surface-canvas);
+  content: "";
+  transition: transform var(--movimento-curto);
+}
+
+.recrut-vagas__interruptor[aria-checked="true"]
+  .recrut-vagas__interruptor-trilho {
+  background: var(--color-action);
+}
+
+.recrut-vagas__interruptor[aria-checked="true"]
+  .recrut-vagas__interruptor-trilho::after {
+  transform: translateX(1rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recrut-vagas__interruptor-trilho,
+  .recrut-vagas__interruptor-trilho::after {
+    transition: none;
+  }
+}
+
+/* Revisão: capa com a grade, cartões com o que falta. */
+.recrut-vagas__cartao-titulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.recrut-vagas__grade {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: var(--space-sm) 0 0;
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.recrut-vagas__grade > div {
+  min-width: 0;
+  padding: var(--space-xs) var(--space-sm);
+}
+
+.recrut-vagas__grade > div + div {
+  border-left: 1px solid var(--divisor-cor);
+}
+
+.recrut-vagas__grade dt {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.recrut-vagas__grade dd {
+  margin: 0;
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .recrut-vagas__grade {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .recrut-vagas__grade > div:nth-child(3) {
+    border-left: 0;
+  }
+}
+
+.recrut-vagas__colunas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+@media (max-width: 640px) {
+  .recrut-vagas__colunas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.recrut-vagas__sobretitulo {
+  margin: 0 0 var(--space-xxs);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+  text-transform: uppercase;
+}
+
+.recrut-vagas__itens {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding-left: var(--space-md);
+}
+
+.recrut-vagas__falta {
+  margin: 0;
+  color: var(--status-warning-ink);
+}
+
+.recrut-vagas__formacao {
+  margin: var(--space-sm) 0 0;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-sm);
+  background: var(--surface-neutral);
+}
+
+.recrut-vagas__faixa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.recrut-vagas__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recrut-vagas__chips li {
+  padding: var(--space-xxs) var(--space-sm);
+  border: var(--borda-card);
+  border-radius: var(--radius-sm);
+}
+
+/* ------------------------------------------------------------------
+   T232 — lista de vagas (A1): convite, resumo, abas, filtros, tabela,
+   menu e rodapé, e a tela "Vaga publicada". Só tokens.
+   ------------------------------------------------------------------ */
+
+/* Convite inicial: cartão central com ícone tingido e os 3 passos numa
+   faixa só. */
+.recrut-vagas__convite {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-lg);
+  padding: var(--space-2xl) var(--space-lg) var(--space-xl);
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+  text-align: center;
+}
+
+.recrut-vagas__convite-icone,
+.recrut-vagas__icone-tingido {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--radius-md);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.recrut-vagas__convite-icone {
+  width: 56px;
+  height: 56px;
+}
+
+.recrut-vagas__convite-texto {
+  display: grid;
+  gap: var(--space-xs);
+  max-width: 460px;
+}
+
+.recrut-vagas__convite-texto h2 {
+  margin: 0;
+  font-size: var(--text-lead);
+  line-height: var(--leading-tight);
+}
+
+.recrut-vagas__convite-texto p {
+  margin: 0;
+}
+
+.recrut-vagas__passos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+  text-align: left;
+  overflow: hidden;
+}
+
+.recrut-vagas__passos li {
+  display: grid;
+  gap: var(--space-xxs);
+  padding: var(--space-sm) var(--space-md);
+  font-size: var(--text-caption);
+}
+
+.recrut-vagas__passos li + li {
+  border-left: 1px solid var(--divisor-cor);
+}
+
+.recrut-vagas__passos strong {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-ui);
+}
+
+.recrut-vagas__passo-numero {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-canvas);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 640px) {
+  .recrut-vagas__passos {
+    grid-template-columns: 1fr;
+  }
+
+  .recrut-vagas__passos li + li {
+    border-top: 1px solid var(--divisor-cor);
+    border-left: 0;
+  }
+}
+
+/* Resumo: uma faixa com três partes separadas por linha. */
+.recrut-vagas__resumo {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+  overflow: hidden;
+}
+
+.recrut-vagas__indicador {
+  display: grid;
+  align-content: start;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-md) var(--space-lg);
+}
+
+.recrut-vagas__indicador + .recrut-vagas__indicador {
+  border-left: 1px solid var(--divisor-cor);
+}
+
+.recrut-vagas__indicador-rotulo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-ink-muted);
+  font-weight: var(--weight-medium);
+}
+
+.recrut-vagas__icone-tingido {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+}
+
+.recrut-vagas__indicador-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-xs);
+}
+
+.recrut-vagas__indicador-valor {
+  font-size: var(--text-display);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+  font-variant-numeric: tabular-nums;
+}
+
+.recrut-vagas__indicador-valor[data-vazio="true"] {
+  color: var(--color-ink-muted);
+}
+
+@media (max-width: 760px) {
+  .recrut-vagas__resumo {
+    grid-template-columns: 1fr;
+  }
+
+  .recrut-vagas__indicador + .recrut-vagas__indicador {
+    border-top: 1px solid var(--divisor-cor);
+    border-left: 0;
+  }
+}
+
+/* Contador da aba: pílula pequena e neutra. */
+.recrut-vagas__aba-contagem {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.375rem;
+  height: 1.25rem;
+  margin-left: var(--space-xxs);
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Filtros: busca de largura fixa, chip por grupo e a ordem à direita. */
+.recrut-vagas__busca {
+  flex: 0 1 380px;
+}
+
+.recrut-vagas__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  max-width: 100%;
+  min-height: var(--altura-botao);
+  padding: 0 var(--space-xs) 0 var(--space-sm);
+  border-radius: var(--radius-botao);
+  background: var(--surface-neutral);
+  white-space: nowrap;
+}
+
+.recrut-vagas__chip strong {
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+}
+
+.recrut-vagas__chip button {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+}
+
+.recrut-vagas__chip button:hover {
+  background: var(--estado-hover-superficie);
+  color: var(--color-ink);
+}
+
+.recrut-vagas__ordem-da-lista {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-left: auto;
+}
+
+/* Tabela: linha inteira abre a vaga. */
+.recrut-vagas__tabela {
+  min-width: 900px;
+}
+
+.recrut-vagas__linha {
+  cursor: pointer;
+  transition: background-color var(--movimento-curto);
+}
+
+.recrut-vagas__linha:hover,
+.recrut-vagas__linha:focus-within {
+  background: var(--estado-hover-superficie);
+}
+
+.recrut-vagas__acoes {
+  white-space: nowrap;
+  text-align: right;
+}
+
+.recrut-vagas__acoes > * + * {
+  margin-left: var(--space-xxs);
+}
+
+.recrut-vagas__vaga,
+.recrut-vagas__original {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.recrut-vagas__vaga-icone {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+}
+
+.recrut-vagas__vaga-texto {
+  display: grid;
+  min-width: 0;
+  font-size: var(--text-caption);
+}
+
+.recrut-vagas__titulo {
+  overflow: hidden;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  font: inherit;
+  font-size: var(--text-body);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.recrut-vagas__titulo:hover {
+  text-decoration: underline;
+}
+
+.recrut-vagas__etiquetas {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-xxs);
+}
+
+.recrut-vagas__etiqueta {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-xs);
+  border-radius: var(--radius-sm);
+  background: var(--surface-neutral);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.recrut-vagas__duas-linhas {
+  display: grid;
+  min-width: 0;
+}
+
+.recrut-vagas__duas-linhas > :last-child:not(:first-child) {
+  font-size: var(--text-caption);
+}
+
+.recrut-vagas__duas-linhas strong {
+  font-weight: var(--weight-medium);
+}
+
+/* "Falta preencher": trilho curto e a etapa. */
+.recrut-vagas__progresso {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  font-size: var(--text-caption);
+}
+
+.recrut-vagas__progresso-trilho {
+  display: block;
+  flex: none;
+  width: 92px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+  overflow: hidden;
+}
+
+.recrut-vagas__progresso-trilho span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-action);
+}
+
+/* Menu: o nome da ação e a descrição embaixo. */
+.recrut-vagas__item {
+  display: grid;
+  padding: var(--space-xxs) 0;
+}
+
+.recrut-vagas__item-descricao {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.recrut-vagas__menu {
+  max-width: 300px;
+}
+
+.recrut-vagas__menu-perigo {
+  color: var(--status-danger-ink);
+}
+
+/* Rodapé da lista: dica à esquerda, páginas à direita. */
+.recrut-vagas__rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.recrut-vagas__rodape .recrut__paginacao {
+  padding: 0;
+}
+
+.recrut-vagas__rodape-gaveta {
+  display: flex;
+  gap: var(--space-sm);
+  width: 100%;
+}
+
+.recrut-vagas__rodape-gaveta > * {
+  flex: 1 1 0;
+}
+
+/* Duplicar: cartão da vaga original e o que vai para a cópia. */
+.recrut-vagas__original {
+  padding: var(--space-sm) var(--space-md);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+}
+
+.recrut-vagas__original .recrut-vagas__vaga-icone {
+  background: var(--surface-canvas);
+}
+
+.recrut-vagas__original .recrut-vagas__vaga-texto {
+  flex: 1 1 auto;
+}
+
+.recrut-vagas__levar {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.recrut-vagas__levar legend {
+  margin-bottom: var(--space-xs);
+  padding: 0;
+  font-weight: var(--weight-medium);
+}
+
+/* T232 — "Vaga publicada": abertura centrada, cartões, QR e texto lado a
+   lado e o rodapé "Próximo passo". */
+.recrut-vagas__publicada {
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.recrut-vagas__abertura {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-sm);
+  padding-bottom: var(--space-xs);
+  text-align: center;
+}
+
+.recrut-vagas__abertura h1 {
+  margin: 0;
+  font-size: var(--text-title);
+  line-height: var(--leading-tight);
+}
+
+.recrut-vagas__abertura .recrut__subtitulo {
+  max-width: 680px;
+  margin: 0;
+}
+
+.recrut-vagas__selo-sucesso {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-md);
+  background: var(--status-success-surface);
+  color: var(--status-success-ink);
+}
+
+.recrut-vagas__cartao {
+  gap: var(--space-md);
+  padding: var(--space-lg);
+  border-radius: var(--radius-lg);
+}
+
+.recrut-vagas__cartao p {
+  margin: var(--space-xxs) 0 0;
+}
+
+.recrut-vagas__link {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.recrut-vagas__link-caixa {
+  display: flex;
+  flex: 1 1 280px;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+  min-height: var(--altura-botao);
+  padding: 0 var(--space-md);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--radius-botao);
+  background: var(--surface-neutral);
+  color: var(--color-action);
+}
+
+.recrut-vagas__link-caixa input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.recrut-vagas__compartilhar {
+  display: grid;
+  gap: var(--space-sm);
+  padding-top: var(--space-md);
+  border-top: var(--divisor);
+}
+
+.recrut-vagas__destinos-redes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+
+.recrut-vagas__destino {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  padding: var(--space-xs) var(--space-sm);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  color: var(--color-ink);
+  text-decoration: none;
+  transition: background-color var(--movimento-curto);
+}
+
+.recrut-vagas__destino:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.recrut-vagas__destino-icone {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-action);
+}
+
+.recrut-vagas__publicada-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.4fr);
+  align-items: start;
+  gap: var(--space-lg);
+}
+
+.recrut-vagas__qr {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.recrut-vagas__qr > svg {
+  flex: none;
+  width: 164px;
+  height: 164px;
+  padding: var(--space-xs);
+  border: var(--borda-card);
+  border-radius: var(--radius-md);
+  background: var(--qr-fundo);
+}
+
+.recrut-vagas__qr-acoes {
+  display: grid;
+  flex: 1 1 160px;
+  gap: var(--space-xs);
+}
+
+.recrut-vagas__proximo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  border: var(--borda-card);
+  border-radius: var(--radius-lg);
+  background: var(--surface-canvas);
+}
+
+.recrut-vagas__proximo > .recrut-vagas__duas-linhas {
+  flex: 1 1 240px;
+}
+
+@media (max-width: 900px) {
+  .recrut-vagas__publicada-grade {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .recrut-vagas__destinos-redes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
