@@ -118,6 +118,12 @@ function servicoDeAusenciasFalso(itens: readonly AusenciaApi[] = []) {
         indicadores: {},
       }),
     ),
+    obter: vi.fn((id: string) => {
+      const achada = itens.find((a) => a.id === id);
+      return achada
+        ? Promise.resolve(achada)
+        : Promise.reject(new Error("404"));
+    }),
     registrar: vi.fn(),
     simular: vi.fn(() => new Promise(() => undefined)),
     aprovar: vi.fn(),
@@ -127,6 +133,7 @@ function servicoDeAusenciasFalso(itens: readonly AusenciaApi[] = []) {
     buscarPessoas: vi.fn(() => Promise.resolve([])),
   } as unknown as ServicoDeAusencias & {
     listar: ReturnType<typeof vi.fn>;
+    obter: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -444,11 +451,9 @@ describe("T234 — Ausências (R-08)", () => {
     expect(
       await screen.findByRole("dialog", { name: "Editar ausência" }),
     ).toBeInTheDocument();
-    expect(servicoDeAusencias.listar).toHaveBeenCalledWith({
-      pagina: 1,
-      tamanhoPagina: 100,
-      busca: "Ana Teste",
-    });
+    // Pelo id (GET /ausencias/:id), sem procurar pelo nome.
+    expect(servicoDeAusencias.obter).toHaveBeenCalledWith("a-c1");
+    expect(servicoDeAusencias.listar).not.toHaveBeenCalled();
   });
 
   it("Editar sem achar a ausência avisa o erro", async () => {

@@ -1144,6 +1144,42 @@ describe("T215 — Férias e ausências (e2e)", () => {
       linha = await prisma.ausencia.findUnique({ where: { id } });
       expect(linha?.excluidaEm).toBeInstanceOf(Date);
     });
+
+    it("T234 — obter pelo id: o mesmo formato da lista; outra empresa e excluída 404; sem permissão 403", async () => {
+      const { id: pessoa } = await admitir(rhA, empresaA);
+      const dia = somarDias(HOJE, 110);
+      const id = await registrar(pessoa, {
+        tipo: "day_off",
+        inicio: dia,
+        fim: somarDias(dia, 1),
+      });
+      const r = await get(`/v1/ausencias/${id}`, rhA).expect(200);
+      expect(r.headers["cache-control"]).toBe("no-store");
+      expect(r.body).toMatchObject({
+        id,
+        colaborador: { id: pessoa },
+        tipo: "day_off",
+        inicio: dia,
+        fim: somarDias(dia, 1),
+        dias: 2,
+        status: "aprovada",
+      });
+      const daLista = await get(
+        `/v1/ausencias?pagina=1&tamanhoPagina=100`,
+        rhA,
+      ).expect(200);
+      expect(r.body).toEqual(
+        daLista.body.itens.find((a: { id: string }) => a.id === id),
+      );
+      await get(`/v1/ausencias/${id}`, dpA).expect(200);
+      await get(`/v1/ausencias/${id}`, masterA).expect(200);
+      await get(`/v1/ausencias/${id}`, rhB).expect(404);
+      const gestor = outrosPapeis.find(([p]) => p === "gestor")![1];
+      await get(`/v1/ausencias/${id}`, gestor).expect(403);
+      await get(`/v1/ausencias/nao-e-id`, rhA).expect(400);
+      await del(`/v1/ausencias/${id}`, rhA).expect(204);
+      await get(`/v1/ausencias/${id}`, rhA).expect(404);
+    });
   });
 
   describe("ajustar período: reinício da contagem (como a referência)", () => {

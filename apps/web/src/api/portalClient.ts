@@ -270,12 +270,24 @@ export interface CalendarioDoPortal {
   }[];
   /** T225 — os eventos do mural no mês (opcional em respostas antigas). */
   eventos?: EventoDoMuralNoCalendario[];
-  /** Até 4 itens a partir de hoje, atravessando os meses. */
-  proximos: {
+  /**
+   * T234 (R-20) — "Próximos" (90 dias): o próximo evento com a resposta de
+   * presença, as próximas férias aprovadas e até 4 feriados e aniversários.
+   */
+  proximos: ProximosDoPortal;
+}
+
+export type PresencaNoEvento = "vou" | "talvez" | "nao_vou";
+
+export interface ProximosDoPortal {
+  evento:
+    (EventoDoMuralNoCalendario & { presenca: PresencaNoEvento | null }) | null;
+  ferias: { inicio: string; fim: string; dias: number; volta: string } | null;
+  datas: {
     dia: string;
     nome: string;
-    tipo: "feriado" | "aniversario" | "ausencia" | "evento";
-    voce?: boolean;
+    tipo: "feriado" | "aniversario";
+    voce: boolean;
   }[];
 }
 

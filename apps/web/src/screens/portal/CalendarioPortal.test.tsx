@@ -50,27 +50,47 @@ function calendario(mes: string): CalendarioDoPortal {
         status: "aprovada",
       },
     ],
-    proximos: [
-      {
-        dia: `${somarMes(mes, 1)}-02`,
-        nome: "Feriado do mês seguinte",
-        tipo: "feriado",
+    proximos: {
+      evento: {
+        id: "e9",
+        titulo: "Encontro sintético",
+        dia: `${somarMes(mes, 1)}-03`,
+        inicio: `${somarMes(mes, 1)}-03T13:00:00.000Z`,
+        fim: null,
+        formato: "local",
+        local: "Sala 1",
+        presenca: "vou",
       },
-      {
-        dia: `${somarMes(mes, 1)}-05`,
-        nome: "Bruno Sintético",
-        tipo: "aniversario",
-        voce: false,
+      ferias: {
+        inicio: `${somarMes(mes, 1)}-07`,
+        fim: `${somarMes(mes, 1)}-17`,
+        dias: 11,
+        volta: `${somarMes(mes, 1)}-20`,
       },
-    ],
+      datas: [
+        {
+          dia: `${somarMes(mes, 1)}-02`,
+          nome: "Feriado do mês seguinte",
+          tipo: "feriado",
+          voce: false,
+        },
+        {
+          dia: `${somarMes(mes, 1)}-05`,
+          nome: "Bruno Sintético",
+          tipo: "aniversario",
+          voce: false,
+        },
+      ],
+    },
   };
 }
 
 function montar(celular = false) {
+  const navegar = vi.fn();
   const ctx: ContextoDoPortal = {
     perfil: PERFIL,
     recarregarPerfil: vi.fn(),
-    navegar: vi.fn(),
+    navegar,
     abrirAlterarSenha: vi.fn(),
     sair: vi.fn(),
     celular,
@@ -80,6 +100,7 @@ function montar(celular = false) {
       <CalendarioPortal />
     </ProvedorDoPortal>,
   );
+  return { navegar };
 }
 
 describe("T224 — Calendário do Portal", () => {
@@ -167,6 +188,128 @@ describe("T224 — Calendário do Portal", () => {
     expect(
       proximos.querySelectorAll(".portal-calendario__ponto--aniversario"),
     ).toHaveLength(1);
+  });
+
+  it("R-20 — Próximos: o próximo evento com a presença e as próximas férias com a volta", async () => {
+    const { navegar } = montar();
+    const proximos = await screen.findByRole("region", { name: "Próximos" });
+    const seguinte = somarMes(MES, 1);
+    expect(
+      await within(proximos).findByText("Encontro sintético"),
+    ).toBeInTheDocument();
+    expect(
+      within(proximos).getByText(
+        `${diaCurtoComSemana(`${seguinte}-03`)} · 10:00 · Sala 1`,
+      ),
+    ).toBeInTheDocument();
+    expect(within(proximos).getByText("Sua presença: Você vai")).toBeVisible();
+    expect(
+      within(proximos).getByText(
+        `11 dias · você volta em ${diaCurtoComSemana(`${seguinte}-20`)}`,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(proximos).getByRole("button", { name: "Férias e ausências" }),
+    );
+    expect(navegar).toHaveBeenCalledWith("ferias");
+  });
+
+  it("R-20 — Próximos sem evento nem férias: só as datas", async () => {
+    vi.mocked(obterCalendario).mockImplementation(async (m) => ({
+      ...calendario(m),
+      proximos: { ...calendario(m).proximos, evento: null, ferias: null },
+    }));
+    montar();
+    const proximos = await screen.findByRole("region", { name: "Próximos" });
+    expect(
+      await within(proximos).findByText("Feriado do mês seguinte"),
+    ).toBeInTheDocument();
+    expect(within(proximos).queryByText(/Sua presença/)).toBeNull();
+    expect(within(proximos).queryByText(/você volta em/)).toBeNull();
+  });
+
+  it("R-20 — ordem no dia: feriado, minhas ausências, eventos por horário, aniversários", () => {
+    const dia = `${MES}-10`;
+    const mapa = eventosDoMes({
+      ...calendario(MES),
+      feriados: [{ dia, nome: "Feriado sintético" }],
+      aniversarios: [
+        { nome: "Bruno Sintético", dia, voce: false },
+        { nome: "Carla Sintética", dia, voce: false },
+        { nome: "Dora Sintética", dia: `${MES}-11`, voce: false },
+      ],
+      ausencias: [
+        {
+          id: "a1",
+          tipo: "day_off",
+          inicio: dia,
+          fim: dia,
+          status: "aprovada",
+        },
+      ],
+      eventos: [
+        {
+          id: "e2",
+          titulo: "Tarde",
+          dia,
+          inicio: `${dia}T18:00:00.000Z`,
+          fim: null,
+          formato: "local",
+          local: null,
+        },
+        {
+          id: "e1",
+          titulo: "Manhã",
+          dia,
+          inicio: `${dia}T12:00:00.000Z`,
+          fim: null,
+          formato: "online",
+          local: null,
+        },
+      ],
+    });
+    expect(mapa.get(dia)!.map((e) => e.tipo)).toEqual([
+      "feriado",
+      "ausencia",
+      "evento",
+      "evento",
+      "aniversario",
+    ]);
+    expect(
+      mapa
+        .get(dia)!
+        .map((e) => e.titulo)
+        .slice(2),
+    ).toEqual(["Manhã", "Tarde", "2 aniversariantes"]);
+    expect(mapa.get(dia)!.at(-1)!.detalhe).toBe(
+      "Bruno Sintético e Carla Sintética",
+    );
+    // Um só no dia: o nome.
+    expect(mapa.get(`${MES}-11`)!.map((e) => e.titulo)).toEqual([
+      "Dora Sintética",
+    ]);
+  });
+
+  it("R-20 — legenda com as quatro cores", async () => {
+    montar();
+    await screen.findAllByText("Feriado sintético");
+    const itens = within(
+      screen.getByRole("list", { name: "Legenda" }),
+    ).getAllByRole("listitem");
+    expect(itens.map((i) => i.textContent)).toEqual([
+      "Eventos da empresa",
+      "Feriados",
+      "Aniversários",
+      "Minhas férias e ausências",
+    ]);
+    expect(
+      itens.map(
+        (i) =>
+          i
+            .querySelector(".portal-calendario__ponto")!
+            .className.split("--")[1],
+      ),
+    ).toEqual(["evento", "feriado", "aniversario", "ausencia"]);
   });
 
   it("Anterior, Hoje e Próximo à direita, com Mês/Lista num controle segmentado", async () => {
@@ -294,5 +437,37 @@ describe("T224 — Calendário do Portal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Semana anterior" }));
     expect(screen.queryByRole("button", { name: "Mês" })).toBeNull();
     expectSemIsoVisivel(document.body);
+  });
+
+  it("R-20 — no celular, uma bolinha por tipo em cada dia da faixa", async () => {
+    // Hoje: feriado, dois aniversários e as férias — três bolinhas.
+    const hoje = diaCivilDeHoje();
+    vi.mocked(obterCalendario).mockImplementation(async (m) => ({
+      ...calendario(m),
+      feriados: [{ dia: hoje, nome: "Feriado sintético" }],
+      aniversarios: [
+        { nome: "Bruno Sintético", dia: hoje, voce: false },
+        { nome: "Carla Sintética", dia: hoje, voce: false },
+      ],
+      ausencias: [
+        {
+          id: "a1",
+          tipo: "ferias",
+          inicio: hoje,
+          fim: hoje,
+          status: "aprovada",
+        },
+      ],
+    }));
+    montar(true);
+    const faixa = await screen.findByRole("group", { name: /Semana de/ });
+    const botaoDeHoje = await within(faixa).findByRole("button", {
+      name: /com feriado, férias e ausências, aniversários$/,
+    });
+    expect(
+      [...botaoDeHoje.querySelectorAll(".portal-calendario__dia-ponto")].map(
+        (p) => p.className.split("--")[1],
+      ),
+    ).toEqual(["feriado", "ausencia", "aniversario"]);
   });
 });

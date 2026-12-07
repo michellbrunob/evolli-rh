@@ -11,7 +11,10 @@ import { useMemo, useState } from "react";
 import {
   obterCalendario,
   type CalendarioDoPortal,
+  type PresencaNoEvento,
+  type ProximosDoPortal,
 } from "../../api/portalClient";
+import { Button } from "../../components";
 import {
   diaCivilDeHoje,
   diaPorExtensoComSemana,
@@ -58,6 +61,34 @@ const ROTULO_DO_EVENTO: Readonly<Record<TipoDoEvento, string>> = {
   evento: "Evento da empresa",
 };
 
+/** R-20 — a ordem no dia: feriado, minhas ausências, eventos, aniversários. */
+const ORDEM_NO_DIA: readonly TipoDoEvento[] = [
+  "feriado",
+  "ausencia",
+  "evento",
+  "aniversario",
+];
+
+/** R-20 — os tipos no rótulo do dia da faixa da semana (celular). */
+const TIPO_NA_FAIXA: Readonly<Record<TipoDoEvento, string>> = {
+  feriado: "feriado",
+  ausencia: "férias e ausências",
+  evento: "evento",
+  aniversario: "aniversários",
+};
+
+const PRESENCA: Readonly<Record<PresencaNoEvento, string>> = {
+  vou: "Você vai",
+  talvez: "Talvez",
+  nao_vou: "Você não vai",
+};
+
+/** "A", "A e B", "A, B e C". */
+function nomesPorExtenso(nomes: readonly string[]): string {
+  if (nomes.length <= 1) return nomes[0] ?? "";
+  return `${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
+}
+
 const dois = (n: number) => String(n).padStart(2, "0");
 
 /** `AAAA-MM` somado de `n` meses. */
@@ -80,16 +111,20 @@ function semanaDoPrimeiro(mes: string): number {
   return new Date(Date.UTC(a, m - 1, 1)).getUTCDay();
 }
 
-/** Os eventos do mês, dia a dia (ausências viram um evento por dia). */
+/**
+ * Os eventos do mês, dia a dia (ausências viram um evento por dia). R-20: no
+ * dia, feriado, minhas ausências, eventos por horário e aniversários; vários
+ * aniversários no mesmo dia viram "N aniversariantes".
+ */
 export function eventosDoMes(
   c: CalendarioDoPortal,
 ): Map<string, EventoDoDia[]> {
   const dias = diasDoMes(c.mes);
-  const mapa = new Map<string, EventoDoDia[]>();
-  const incluir = (e: EventoDoDia) => {
-    const lista = mapa.get(e.dia) ?? [];
-    lista.push(e);
-    mapa.set(e.dia, lista);
+  const brutos = new Map<string, { e: EventoDoDia; inicio: string }[]>();
+  const incluir = (e: EventoDoDia, inicio = "") => {
+    const lista = brutos.get(e.dia) ?? [];
+    lista.push({ e, inicio });
+    brutos.set(e.dia, lista);
   };
   for (const f of c.feriados) {
     incluir({
@@ -110,21 +145,24 @@ export function eventosDoMes(
   }
   // T225 — R-18: os eventos publicados no mural.
   for (const e of c.eventos ?? []) {
-    incluir({
-      tipo: "evento",
-      dia: e.dia,
-      titulo: e.titulo,
-      detalhe: e.local
-        ? e.formato === "online"
-          ? `Online · ${e.local}`
-          : e.local
-        : e.formato === "online"
-          ? "Online"
-          : "Evento da empresa",
-      quando: e.fim
-        ? `${horaDe(e.inicio)} – ${horaDe(e.fim)}`
-        : horaDe(e.inicio),
-    });
+    incluir(
+      {
+        tipo: "evento",
+        dia: e.dia,
+        titulo: e.titulo,
+        detalhe: e.local
+          ? e.formato === "online"
+            ? `Online · ${e.local}`
+            : e.local
+          : e.formato === "online"
+            ? "Online"
+            : "Evento da empresa",
+        quando: e.fim
+          ? `${horaDe(e.inicio)} – ${horaDe(e.fim)}`
+          : horaDe(e.inicio),
+      },
+      e.inicio,
+    );
   }
   for (const a of c.ausencias) {
     const fim = a.fim ?? dias[dias.length - 1]!;
@@ -138,6 +176,29 @@ export function eventosDoMes(
         });
       }
     }
+  }
+  const mapa = new Map<string, EventoDoDia[]>();
+  for (const [dia, lista] of brutos) {
+    const ordenada = [...lista].sort(
+      (a, b) =>
+        ORDEM_NO_DIA.indexOf(a.e.tipo) - ORDEM_NO_DIA.indexOf(b.e.tipo) ||
+        a.inicio.localeCompare(b.inicio),
+    );
+    const aniversarios = ordenada.filter((x) => x.e.tipo === "aniversario");
+    const resto = ordenada
+      .filter((x) => x.e.tipo !== "aniversario")
+      .map((x) => x.e);
+    if (aniversarios.length > 1) {
+      resto.push({
+        tipo: "aniversario",
+        dia,
+        titulo: `${aniversarios.length} aniversariantes`,
+        detalhe: nomesPorExtenso(aniversarios.map((x) => x.e.titulo)),
+      });
+    } else if (aniversarios[0]) {
+      resto.push(aniversarios[0].e);
+    }
+    mapa.set(dia, resto);
   }
   return mapa;
 }
@@ -232,7 +293,7 @@ function maiuscula(texto: string): string {
 }
 
 export function CalendarioPortal() {
-  const { celular, perfil } = usePortal();
+  const { celular, perfil, navegar } = usePortal();
   const hoje = diaCivilDeHoje();
   const mesDeHoje = hoje.slice(0, 7);
   const [mes, setMes] = useState(mesDeHoje);
@@ -271,22 +332,7 @@ export function CalendarioPortal() {
     .sort();
   const tituloDoQuadro =
     vista === "lista" && mes === mesDeHoje ? "A partir de hoje" : nomeDoMes;
-  // Próximos: do servidor (até 4, a partir de hoje, atravessando o mês).
-  const proximos: EventoDoDia[] = (dados?.proximos ?? [])
-    .slice(0, 4)
-    .map((p) => ({
-      tipo: p.tipo,
-      dia: p.dia,
-      titulo:
-        p.tipo === "aniversario"
-          ? p.voce
-            ? "Seu aniversário"
-            : p.nome
-          : p.tipo === "ausencia"
-            ? nomeDaAusencia(p.nome)
-            : p.nome,
-      detalhe: ROTULO_DO_EVENTO[p.tipo],
-    }));
+
   const [semana, setSemana] = useState(() => inicioDaSemana(hoje));
   const moverSemana = (n: number) => {
     const nova = somarDiasAoDia(semana, n * 7);
@@ -314,31 +360,12 @@ export function CalendarioPortal() {
             Próximos
           </h2>
           <Cartao>
-            {!dados ? null : proximos.length === 0 ? (
-              <p className="portal-calendario__vazio">
-                Nada marcado nos próximos meses.
-              </p>
-            ) : (
-              <ul className="portal-lista">
-                {proximos.map((e) => (
-                  <li
-                    key={`${e.dia}-${e.tipo}-${e.titulo}`}
-                    className="portal-lista__item portal-calendario__proximo"
-                  >
-                    <span
-                      className={`portal-calendario__ponto portal-calendario__ponto--${e.tipo}`}
-                      aria-hidden="true"
-                    />
-                    <span className="portal-lista__texto">
-                      <p className="portal-lista__titulo">{e.titulo}</p>
-                      <p className="portal-lista__sub">
-                        {ROTULO_DO_EVENTO[e.tipo]} · {diaCurtoComSemana(e.dia)}
-                      </p>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {dados ? (
+              <BlocoDosProximos
+                proximos={dados.proximos}
+                onFerias={() => navegar("ferias")}
+              />
+            ) : null}
           </Cartao>
         </section>
 
@@ -498,7 +525,10 @@ function FaixaDaSemana({
         aria-label={rotulo}
       >
         {dias.map((d) => {
-          const temEvento = (eventos.get(d) ?? []).length > 0;
+          const doDia = eventos.get(d) ?? [];
+          const tipos = ORDEM_NO_DIA.filter((t) =>
+            doDia.some((e) => e.tipo === t),
+          );
           return (
             <button
               key={d}
@@ -509,7 +539,11 @@ function FaixaDaSemana({
                   : "portal-calendario__dia-semana"
               }
               aria-current={d === hoje ? "date" : undefined}
-              aria-label={`${diaPorExtensoComSemana(d)}${temEvento ? ", com eventos" : ""}`}
+              aria-label={`${diaPorExtensoComSemana(d)}${
+                tipos.length > 0
+                  ? `, com ${tipos.map((t) => TIPO_NA_FAIXA[t]).join(", ")}`
+                  : ""
+              }`}
               onClick={() =>
                 document
                   .getElementById(`portal-calendario-dia-${d}`)
@@ -525,11 +559,18 @@ function FaixaDaSemana({
               >
                 {numeroDoDia(d)}
               </span>
-              {temEvento ? (
+              {tipos.length > 0 ? (
                 <span
-                  className="portal-calendario__dia-ponto"
+                  className="portal-calendario__dia-pontos"
                   aria-hidden="true"
-                />
+                >
+                  {tipos.map((t) => (
+                    <span
+                      key={t}
+                      className={`portal-calendario__dia-ponto portal-calendario__dia-ponto--${t}`}
+                    />
+                  ))}
+                </span>
               ) : null}
             </button>
           );
@@ -544,6 +585,104 @@ function FaixaDaSemana({
         <IconeAvancar tamanho={18} />
       </button>
     </div>
+  );
+}
+
+/**
+ * R-20 — "Próximos" (90 dias): o próximo evento com a resposta de presença,
+ * as próximas férias aprovadas (com a volta e o atalho para Férias e
+ * ausências) e até 4 feriados e aniversários.
+ */
+function BlocoDosProximos({
+  proximos,
+  onFerias,
+}: {
+  readonly proximos: ProximosDoPortal;
+  readonly onFerias: () => void;
+}) {
+  const { evento, ferias, datas } = proximos;
+  if (!evento && !ferias && datas.length === 0) {
+    return (
+      <p className="portal-calendario__vazio">
+        Nada marcado nos próximos 90 dias.
+      </p>
+    );
+  }
+  const ondeDoEvento = evento
+    ? (evento.local ?? (evento.formato === "online" ? "Online" : null))
+    : null;
+  return (
+    <ul className="portal-lista">
+      {evento ? (
+        <li className="portal-lista__item portal-calendario__proximo">
+          <span
+            className="portal-calendario__ponto portal-calendario__ponto--evento"
+            aria-hidden="true"
+          />
+          <span className="portal-lista__texto">
+            <p className="portal-lista__titulo">{evento.titulo}</p>
+            <p className="portal-lista__sub">
+              {[
+                diaCurtoComSemana(evento.dia),
+                horaDe(evento.inicio),
+                ondeDoEvento,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            <p className="portal-lista__sub portal-calendario__presenca">
+              {`Sua presença: ${
+                evento.presenca ? PRESENCA[evento.presenca] : "sem resposta"
+              }`}
+            </p>
+          </span>
+        </li>
+      ) : null}
+      {ferias ? (
+        <li className="portal-lista__item portal-calendario__proximo">
+          <span
+            className="portal-calendario__ponto portal-calendario__ponto--ausencia"
+            aria-hidden="true"
+          />
+          <span className="portal-lista__texto">
+            <p className="portal-lista__titulo">Suas férias</p>
+            <p className="portal-lista__sub">
+              {formatarIntervaloDeDias(ferias.inicio, ferias.fim)}
+            </p>
+            <p className="portal-lista__sub">
+              {`${plural(ferias.dias, "dia", "dias")} · você volta em ${diaCurtoComSemana(ferias.volta)}`}
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              className="portal-botao-neutro portal-calendario__atalho"
+              onClick={onFerias}
+            >
+              Férias e ausências
+            </Button>
+          </span>
+        </li>
+      ) : null}
+      {datas.map((d) => (
+        <li
+          key={`${d.dia}-${d.tipo}-${d.nome}`}
+          className="portal-lista__item portal-calendario__proximo"
+        >
+          <span
+            className={`portal-calendario__ponto portal-calendario__ponto--${d.tipo}`}
+            aria-hidden="true"
+          />
+          <span className="portal-lista__texto">
+            <p className="portal-lista__titulo">
+              {d.tipo === "aniversario" && d.voce ? "Seu aniversário" : d.nome}
+            </p>
+            <p className="portal-lista__sub">
+              {ROTULO_DO_EVENTO[d.tipo]} · {diaCurtoComSemana(d.dia)}
+            </p>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -731,9 +870,9 @@ function ListaDoMes({
                     <span className="portal-lista__texto">
                       <p className="portal-lista__titulo">{e.titulo}</p>
                       <p className="portal-lista__sub">
-                        {e.tipo === "ausencia" || e.tipo === "evento"
-                          ? e.detalhe
-                          : ROTULO_DO_EVENTO[e.tipo]}
+                        {e.tipo === "feriado"
+                          ? ROTULO_DO_EVENTO[e.tipo]
+                          : e.detalhe}
                       </p>
                     </span>
                   </li>

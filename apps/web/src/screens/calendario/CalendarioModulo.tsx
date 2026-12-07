@@ -467,15 +467,14 @@ function CalendarioDaEmpresa({
   const abrirAusencia = (barra: BarraDaAusencia, elemento: HTMLElement) =>
     setAberto({ tipo: "ausencia", barra, origem: origemDe(elemento) });
   /** R-08 › Editar — o registro de ausência em edição. */
-  const editarAusencia = (f: { ausenciaId: string; nome: string }) => {
+  const editarAusencia = (f: { ausenciaId: string }) => {
     setAberto(null);
-    servicoDeAusencias
-      .listar({ pagina: 1, tamanhoPagina: 100, busca: f.nome })
-      .then((r) => {
-        const achada = r.itens.find((a) => a.id === f.ausenciaId);
-        if (!achada) throw new Error("ausência fora da lista");
-        setAusencia({ editando: achada });
-      })
+    const obter = servicoDeAusencias.obter;
+    (obter
+      ? obter(f.ausenciaId)
+      : Promise.reject(new Error("sem consulta da ausência"))
+    )
+      .then((achada) => setAusencia({ editando: achada }))
       .catch(() =>
         avisar("Não foi possível abrir a ausência para editar.", {
           texto: "Tente de novo ou edite em Férias e ausências.",
@@ -632,7 +631,12 @@ function CalendarioDaEmpresa({
       <BarraDoPeriodo
         hoje={hoje}
         titulo={tituloDoPeriodo(visao, ancora, hoje, preferencias.inicioSemana)}
-        resumo={resumoDoPeriodo(visao, ancora, periodo)}
+        resumo={resumoDoPeriodo(
+          visao,
+          ancora,
+          // Sem os dados do período (falhou), nada de resumo do anterior.
+          carga.estado === "erro" ? null : periodo,
+        )}
         visao={visao}
         compacta={celular}
         busca={busca}

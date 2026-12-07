@@ -611,6 +611,26 @@ describe("T234 — estados (R-17)", () => {
     expect(cliente.periodo).toHaveBeenCalledTimes(2);
   });
 
+  it("período que falha não mostra o resumo do período anterior", async () => {
+    let falhar = false;
+    montar(() =>
+      falhar ? Promise.reject(new Error("x")) : Promise.resolve(DEZEMBRO),
+    );
+    await screen.findByRole("table");
+    expect(
+      screen.getByText("1 – 31 de dezembro · 22 dias úteis"),
+    ).toBeInTheDocument();
+    falhar = true;
+    fireEvent.click(screen.getByRole("radio", { name: "Ausências" }));
+    fireEvent.click(screen.getByRole("button", { name: /Próximo/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível carregar o calendário",
+    );
+    expect(screen.queryByText(/Ninguém fora neste mês/)).toBeNull();
+    expect(screen.queryByText(/dias úteis/)).toBeNull();
+    expect(screen.queryByText("Dezembro Teste · campanha")).toBeNull();
+  });
+
   it("empresa sem colaboradores: faixa com convite para cadastrar", async () => {
     const onCadastrarColaboradores = vi.fn();
     montar(

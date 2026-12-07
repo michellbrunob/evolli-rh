@@ -958,6 +958,115 @@ describe("T224 — Portal do colaborador (e2e)", () => {
   });
 
   // -----------------------------------------------------------------------
+  describe("T234 — calendário do Portal (R-20, D17)", () => {
+    // Um janeiro bem à frente: sem choque com as datas das outras provas.
+    const ANO = Number(HOJE.slice(0, 4)) + 2;
+    const MES = `${ANO}-01`;
+
+    it("feriado local só da unidade da pessoa (ou sem unidade); aniversário sem idade; só as próprias ausências", async () => {
+      const vinculo = await prisma.vinculoFuncional.findFirstOrThrow({
+        where: { colaboradorId: pessoaA.id, empresaId: empresaA },
+        select: {
+          alocacoes: {
+            where: { vigenteAte: null },
+            select: { unidadeOrganizacionalId: true },
+          },
+        },
+      });
+      const unidadeDaPessoa = vinculo.alocacoes[0]!.unidadeOrganizacionalId!;
+      const outra = await prisma.unidadeOrganizacional.create({
+        data: { empresaId: empresaA, codigo: "T234_UB", nome: "Unidade B" },
+      });
+      const autor = await prisma.accessUser.findFirstOrThrow({
+        where: { role: "rh", companyId: empresaA },
+        select: { id: true },
+      });
+      const feriado = (dia: string, nome: string, unidadeIds: string[]) =>
+        prisma.escalaFeriadoLocal.create({
+          data: {
+            empresaId: empresaA,
+            data: new Date(`${MES}-${dia}T00:00:00Z`),
+            nome,
+            tipo: "municipal",
+            unidadeIds,
+            criadoPorUserId: autor.id,
+          },
+        });
+      await feriado("20", "Local de todos", []);
+      await feriado("21", "Local da unidade da pessoa", [unidadeDaPessoa]);
+      await feriado("22", "Local da outra unidade", [outra.id]);
+      const ausencia = async (colaboradorId: string, dia: string) =>
+        (
+          await post("/v1/ausencias", rhA)
+            .send({
+              colaboradorId,
+              tipo: "day_off",
+              inicio: `${MES}-${dia}`,
+              fim: `${MES}-${dia}`,
+              aprovada: true,
+            })
+            .expect(201)
+        ).body.id as string;
+      const minha = await ausencia(pessoaA.id, "26");
+      const alheia = await ausencia(pessoaB.id, "27");
+
+      const r = await get(
+        `/v1/portal/eu/calendario?mes=${MES}`,
+        portalA,
+      ).expect(200);
+      const nomes = r.body.feriados.map((f: { nome: string }) => f.nome);
+      expect(nomes).toEqual(
+        expect.arrayContaining([
+          "Local de todos",
+          "Local da unidade da pessoa",
+        ]),
+      );
+      expect(nomes).not.toContain("Local da outra unidade");
+      for (const f of r.body.feriados) {
+        expect(Object.keys(f).sort()).toEqual(["dia", "nome"]);
+      }
+      // Aniversário: nome e dia, sem idade nem data de nascimento.
+      expect(r.body.aniversarios.length).toBeGreaterThan(0);
+      for (const a of r.body.aniversarios) {
+        expect(Object.keys(a).sort()).toEqual(["dia", "nome", "voce"]);
+      }
+      expect(JSON.stringify(r.body)).not.toContain("1990");
+      // Só as próprias ausências.
+      const ids = r.body.ausencias.map((a: { id: string }) => a.id);
+      expect(ids).toContain(minha);
+      expect(ids).not.toContain(alheia);
+      // Nada da coluna "só RH e DP" (D17).
+      for (const chave of [
+        "prazos",
+        "dp",
+        "datas",
+        "campanhas",
+        "fora",
+        "tarefas",
+        "tempoDeCasa",
+      ]) {
+        expect(r.body).not.toHaveProperty(chave);
+      }
+    });
+
+    it("Próximos: próximo evento, próximas férias e até 4 datas, sem idade", async () => {
+      const r = await get(
+        `/v1/portal/eu/calendario?mes=${HOJE.slice(0, 7)}`,
+        portalA,
+      ).expect(200);
+      expect(Object.keys(r.body.proximos).sort()).toEqual([
+        "datas",
+        "evento",
+        "ferias",
+      ]);
+      expect(r.body.proximos.datas.length).toBeLessThanOrEqual(4);
+      for (const d of r.body.proximos.datas) {
+        expect(d.dia >= HOJE).toBe(true);
+        expect(Object.keys(d).sort()).toEqual(["dia", "nome", "tipo", "voce"]);
+      }
+    });
+  });
+
   describe("meus dados com aprovação do RH", () => {
     it("uma pendente por vez; campo fora da lista é recusado", async () => {
       const r = await post("/v1/portal/eu/dados/alteracoes", portalA)
@@ -1747,9 +1856,8 @@ describe("T224 — Portal do colaborador (e2e)", () => {
         `/v1/portal/eu/calendario?mes=${HOJE.slice(0, 7)}`,
         portalA,
       ).expect(200);
-      expect(Array.isArray(cal.body.proximos)).toBe(true);
-      expect(cal.body.proximos.length).toBeLessThanOrEqual(4);
-      for (const p of cal.body.proximos) expect(p.dia >= HOJE).toBe(true);
+      expect(cal.body.proximos.datas.length).toBeLessThanOrEqual(4);
+      for (const p of cal.body.proximos.datas) expect(p.dia >= HOJE).toBe(true);
       const perfil = await get("/v1/portal/eu", portalA).expect(200);
       expect(perfil.body).toHaveProperty("temEscala", false);
       // CEP fora da forma nunca vai ao fornecedor.

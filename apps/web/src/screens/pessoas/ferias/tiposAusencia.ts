@@ -206,6 +206,8 @@ export interface ServicoDeAusencias {
     consulta: ConsultaDeAusencias,
     opcoes?: { readonly signal?: AbortSignal },
   ) => Promise<ListagemDeAusencias>;
+  /** T234 — uma ausência pelo id (editar a partir do Calendário). */
+  readonly obter?: (id: string) => Promise<AusenciaApi>;
   readonly registrar: (nova: NovaAusencia) => Promise<AusenciaApi>;
   readonly simular: (
     consulta: ConsultaDeSimulacao,

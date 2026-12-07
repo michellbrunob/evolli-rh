@@ -1627,6 +1627,14 @@ p.calendario__faixa {
   display: grid;
 }
 
+/* O cabeçalho e a linha "Dia inteiro" reservam o mesmo espaço da barra de
+   rolagem da grade: as colunas ficam alinhadas com e sem a barra. */
+.calendario-semana__cabecalho,
+.calendario-semana__dia-inteiro {
+  overflow-y: hidden;
+  scrollbar-gutter: stable;
+}
+
 .calendario-semana__cabecalho {
   border-bottom: var(--divisor);
 }
@@ -1710,6 +1718,7 @@ p.calendario__faixa {
 .calendario-semana__rolagem {
   max-height: 34rem;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 .calendario-semana__grade {
