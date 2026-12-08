@@ -334,6 +334,11 @@ export const CALENDARIO_RESOURCES = ["calendario"] as const;
 
 export type CalendarioResource = (typeof CALENDARIO_RESOURCES)[number];
 
+/** T238 — Suporte: chamados de quem usa o painel; o master atende. */
+export const SUPORTE_RESOURCES = ["suporte"] as const;
+
+export type SuporteResource = (typeof SUPORTE_RESOURCES)[number];
+
 /**
  * Recursos/ações desta fatia (matriz §3 da spec). Módulos futuros (Etapa 1+)
  * estendem este union — nunca reduzem o que já está aqui.
@@ -369,7 +374,8 @@ export type AuthorizationResource =
   | DashboardResource
   | PortalResource
   | RecrutamentoResource
-  | CalendarioResource;
+  | CalendarioResource
+  | SuporteResource;
 
 export type AuthorizationAction =
   | "read"
@@ -534,4 +540,10 @@ export function isCalendarioResource(
   resource: AuthorizationResource,
 ): resource is CalendarioResource {
   return (CALENDARIO_RESOURCES as readonly string[]).includes(resource);
+}
+
+export function isSuporteResource(
+  resource: AuthorizationResource,
+): resource is SuporteResource {
+  return (SUPORTE_RESOURCES as readonly string[]).includes(resource);
 }
