@@ -156,7 +156,10 @@ describe("T226 — avisos novos (aprovações)", () => {
     expect(rh.texto).toContain("Ana Souza");
     expect(rh.texto).toContain("#/pessoas/colaboradores");
     for (const e of [p, rh]) {
-      expect(e.texto).not.toMatch(/agência|\bpix\b|\d{4,}/i);
+      // T235 — o ano do rodapé (© AAAA Evolli) não é dado da conta.
+      expect(e.texto.replace(/© \d{4} Evolli/, "")).not.toMatch(
+        /agência|\bpix\b|\d{4,}/i,
+      );
     }
   });
 

@@ -55,6 +55,7 @@ export function emailDoHolerite(d: {
         "Entre no Portal do Colaborador para ver e baixar o PDF. Por segurança, os valores não vão por e-mail.",
       ],
       acao: { rotulo: "Ver meu holerite", caminho: "#/portal/holerites" },
+      selos: ["Sem valores no e-mail"],
       observacao: `Você recebeu este aviso porque tem acesso ao Portal do Colaborador da ${d.empresa}.`,
     }),
   };

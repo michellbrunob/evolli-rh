@@ -52,8 +52,10 @@ usa aplicativo).
   único); "como funciona" em até três passos, quando houver fluxo; endereço para copiar se o botão
   não abrir; bloco de segurança ("não reconhece? ignore"); assinatura do RH da empresa; rodapé do
   Evolli (o que é, acesso, LGPD, "enviado em nome de", motivo do recebimento e ano); 600 px,
-  legível em 375 px. Esta fatia não muda o modelo visual único; a revisão do modelo para esse
-  padrão é uma fatia própria.
+  legível em 375 px. O modelo visual único (`montarEmail`) segue essa ordem desde a fatia 6: pré-cabeçalho, botão
+  com seta, selos, endereço para copiar, bloco de segurança opcional, assinatura com monograma em
+  texto (sem imagem) e o rodapé com "enviado pelo Evolli em nome da {empresa}", LGPD, motivo e
+  ano; todos os e-mails que usam o modelo passam a sair assim.
 - **D8 — Aviso de holerite: para quem.** Vai ao e-mail da conta do Portal do colaborador (ligação
   vigente, conta ativa da empresa). Sem conta, nada sai: o botão leva à tela de holerites do
   Portal, que só abre com a conta.
@@ -109,3 +111,4 @@ usa aplicativo).
 | R-15 | Um e-mail por empresa, dia e pessoa, só com item, sem valores; repetir o agendador não duplica (D15).           |
 | R-16 | Antes das 7h de Brasília nada sai (D16).                                                                        |
 | R-17 | Quem desligou o resumo em Meu perfil não recebe; a caixa só aparece para RH e DP (D17).                         |
+| R-18 | Todo e-mail do modelo único segue o padrão de D7, sem imagem nem rastreador.                                    |

@@ -27,6 +27,9 @@ export function montarEmailDaSenha(token: string): EmailMontado {
       "Se foi você, use o botão abaixo para criar uma senha nova. Se não foi, ignore este e-mail: a sua senha continua a mesma.",
     ],
     acao: { rotulo: "Criar senha nova", caminho: caminhoDaSenha(token) },
+    selos: ["Vale 30 minutos", "Uso único"],
+    seguranca:
+      "Não pediu? Ignore esta mensagem: ninguém muda a sua senha sem este link.",
     observacao:
       "O link vale por 30 minutos e só pode ser usado uma vez. Se você pediu mais de um, só o mais novo funciona.",
   });
@@ -54,6 +57,7 @@ export function montarConviteDeConta(
       "Se você não esperava este convite, ignore este e-mail: sem a senha, a conta não é usada.",
     ],
     acao: { rotulo: "Criar minha senha", caminho: caminhoDaSenha(token, true) },
+    selos: ["Vale 7 dias", "Uso único"],
     observacao:
       "O link vale por 7 dias e só pode ser usado uma vez. Depois disso, peça um novo em “Esqueci minha senha”, na tela de entrada.",
   });
