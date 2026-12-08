@@ -13,7 +13,7 @@
   "nextTask": {
     "id": "T235",
     "status": "emails_recrutamento_pronto_para_integrar",
-    "reason": "T234 (Calendário do RH e pente fino do calendário do Portal) integrada em main pela PR #225 (squash 6412da8); convergida no primeiro commit da T235. T235 (e-mails do Recrutamento, fatia 1 do mapa de e-mails) concluída na própria branch, conforme docs/decisions/t235-emails-recrutamento.md; PR aberta para integração."
+    "reason": "T234 (Calendário do RH e pente fino do calendário do Portal) integrada em main pela PR #225 (squash 6412da8); convergida no primeiro commit da T235. T235 (e-mails do Recrutamento e do holerite, fatias 1 e 2 do mapa de e-mails) concluída na própria branch, conforme docs/decisions/t235-emails-recrutamento.md; PR aberta para integração."
   },
   "openDeliveries": [
     {

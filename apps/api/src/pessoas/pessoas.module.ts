@@ -67,6 +67,7 @@ import { FotoColaboradorService } from "./foto-colaborador/foto-colaborador.serv
 import { ARMAZENAMENTO_DE_FOTOS } from "./foto-colaborador/armazenamento-de-objetos";
 import { escolherArmazenamentoDeFotos } from "./foto-colaborador/escolher-armazenamento";
 import { DocumentoColaboradorController } from "./documentos-colaborador/documento-colaborador.controller";
+import { AvisoDeHoleriteService } from "./documentos-colaborador/aviso-de-holerite.service";
 import { DocumentoColaboradorService } from "./documentos-colaborador/documento-colaborador.service";
 import { TipoDocumentoPersonalizadoController } from "./documentos-colaborador/tipo-documento-personalizado.controller";
 import { TipoDocumentoPersonalizadoService } from "./documentos-colaborador/tipo-documento-personalizado.service";
@@ -134,6 +135,7 @@ import { ComentarioColaboradorService } from "./comentarios/comentario-colaborad
     DadosPessoaisColaboradorService,
     RascunhoAdmissaoService,
     FotoColaboradorService,
+    AvisoDeHoleriteService,
     DocumentoColaboradorService,
     TipoDocumentoPersonalizadoService,
     ContratoColaboradorService,

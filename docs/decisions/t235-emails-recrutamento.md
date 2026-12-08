@@ -1,4 +1,4 @@
-# T235 — E-mails do Recrutamento (fatia 1 do mapa de e-mails)
+# T235 — E-mails do Recrutamento e do holerite (fatias 1 e 2 do mapa de e-mails)
 
 **Data:** 07/12/2026 · **Estado:** concluída na branch, PR aberta (a partir do squash da T232,
 `6d624d7`, PR #224).
@@ -11,9 +11,12 @@ O mapa de e-mails de 07/12/2026 (referência × Evolli) encontrou duas lacunas n
    carreiras; só descobre ao abrir o funil;
 2. os assuntos dos e-mails ao candidato precisam ser textos próprios do Evolli.
 
-A proprietária aprovou a fatia 1 em 07/12/2026. As demais fatias do mapa (holerite, prazos de
-férias, resumo diário de prazos, preferências de notificação, código da pesquisa identificada e
-admissão digital) ficam para as próximas tarefas.
+3. o colaborador não recebe aviso quando o RH publica o holerite do mês no Portal.
+
+A proprietária aprovou a fatia 1 em 07/12/2026 e pediu a fatia 2 (holerite) antes da PR, em
+08/12/2026. As demais fatias do mapa (prazos de férias, resumo diário de prazos, preferências de
+notificação, revisão do modelo visual único, código da pesquisa identificada e admissão digital)
+ficam para as próximas tarefas.
 
 ## Decisões
 
@@ -48,6 +51,15 @@ admissão digital) ficam para as próximas tarefas.
   Evolli (o que é, acesso, LGPD, "enviado em nome de", motivo do recebimento e ano); 600 px,
   legível em 375 px. Esta fatia não muda o modelo visual único; a revisão do modelo para esse
   padrão é uma fatia própria.
+- **D8 — Aviso de holerite: para quem.** Vai ao e-mail da conta do Portal do colaborador (ligação
+  vigente, conta ativa da empresa). Sem conta, nada sai: o botão leva à tela de holerites do
+  Portal, que só abre com a conta.
+- **D9 — Aviso de holerite: quando.** Só no holerite novo (primeira versão) e só quando o arquivo
+  fica liberado para baixar: no envio, se o antivírus aprova na hora; ou depois, quando a
+  verificação pendente aprova. A correção (versão nova do mesmo mês) não avisa de novo; um aviso
+  por holerite e destinatário (pedido único na fila, origem `holerite_disponivel`).
+- **D10 — Aviso de holerite: conteúdo.** Assunto "Seu holerite de {mês de ano} está no Portal";
+  primeiro nome, empresa, mês e o botão "Ver meu holerite". Nenhum valor no e-mail.
 
 ## Requisitos
 
@@ -60,3 +72,7 @@ admissão digital) ficam para as próximas tarefas.
 | R-05 | Falha na fila não muda a resposta ao candidato (D5).                                                            |
 | R-06 | Cadastro pelo RH, importação e banco de talentos não geram o aviso (D2).                                        |
 | R-07 | Assuntos dos e-mails ao candidato e do aviso ao RH com os textos de D6.                                         |
+| R-08 | Holerite novo enviado pelo RH e liberado pelo antivírus avisa o colaborador por e-mail (D8, D9).                |
+| R-09 | Holerite que esperava o antivírus avisa quando a verificação aprova (D9).                                       |
+| R-10 | Um aviso por holerite; a correção do mesmo mês não avisa de novo; nenhum valor no e-mail (D9, D10).             |
+| R-11 | Colaborador sem conta no Portal não recebe o aviso (D8).                                                        |

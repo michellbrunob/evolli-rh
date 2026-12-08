@@ -1626,6 +1626,26 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       const sem = await holerite(pessoaA.id, null, 4).expect(422);
       expect(sem.body.codigo).toBe("documento_competencia_invalida");
       const deB = await holerite(pessoaB.id, "2026-11", 5).expect(201);
+      // T235 — R-08/R-10: um aviso por holerite, à conta do Portal, sem valores.
+      const avisos = await prisma.emailEnvio.findMany({
+        where: { origem: "holerite_disponivel", origemId: r1.body.id },
+      });
+      expect(avisos.map((a) => a.destinatario)).toEqual([
+        pessoaA.email.toLowerCase(),
+      ]);
+      expect(avisos[0]!.assunto).toBe(
+        "Seu holerite de outubro de 2026 está no Portal",
+      );
+      expect(avisos[0]!.texto).not.toMatch(/R\$/);
+      // R-11: sem conta no Portal, nada sai.
+      const semConta = await holerite(pessoaSemEmail.id, "2026-11", 8).expect(
+        201,
+      );
+      expect(
+        await prisma.emailEnvio.count({
+          where: { origem: "holerite_disponivel", origemId: semConta.body.id },
+        }),
+      ).toBe(0);
       const lista = await get("/v1/portal/eu/holerites", portalA).expect(200);
       expect(
         lista.body.itens.map((h: { competencia: string }) => h.competencia),

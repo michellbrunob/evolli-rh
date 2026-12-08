@@ -3815,13 +3815,14 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** IA, convite por e-mail, agendas externas e cadastro próprio de ASO e
         reajuste.
 
-132.  **T235 - E-mails do Recrutamento (fatia 1 do mapa de e-mails)**
+132.  **T235 - E-mails do Recrutamento e do holerite (fatias 1 e 2 do mapa de e-mails)**
       - **Estado:** concluída na própria branch, a partir do squash da T234 em `main` (`6412da8`,
         PR #225); PR aberta para integração.
       - **Objetivo:** avisar por e-mail quem cuida da vaga quando chega uma candidatura pela página
-        de carreiras, e trocar os assuntos dos e-mails ao candidato por textos próprios, conforme o
+        de carreiras, trocar os assuntos dos e-mails ao candidato por textos próprios e avisar o
+        colaborador quando o holerite do mês fica disponível no Portal, conforme o
         [documento de decisão](../docs/decisions/t235-emails-recrutamento.md) (lista R-xx).
-      - **Fora de escopo:** holerite, prazos de férias, resumo diário de prazos, preferências de
+      - **Fora de escopo:** prazos de férias, resumo diário de prazos, preferências de
         notificação, revisão do modelo visual único e admissão digital (fatias seguintes do mapa).
 
 ## Regra obrigatória para as próximas tarefas
