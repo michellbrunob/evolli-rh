@@ -17,6 +17,7 @@ import {
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import { Button, PageHeader } from "../../components";
 import { mascararTelefone } from "../../format/mascaras";
+import { formatarInteiro } from "../../format/moeda";
 import { ListaDeEscolha } from "../../ui";
 import { IconeVoltar } from "../../ui/icones";
 import { CaixaDeAnexos } from "./CaixaDeAnexos";
@@ -256,8 +257,8 @@ export function AbrirChamado({
                 Nunca mande senha nem CPF completo no chamado.
               </span>
               <span className="suporte__contador" id={id("relato-conta")}>
-                {relato.length.toLocaleString("pt-BR")}/
-                {LIMITES_DO_SUPORTE.relatoMaximo.toLocaleString("pt-BR")}
+                {formatarInteiro(relato.length)}/
+                {formatarInteiro(LIMITES_DO_SUPORTE.relatoMaximo)}
               </span>
             </div>
             <Erro id={id("relato-erro")} texto={visivel("relato")} />

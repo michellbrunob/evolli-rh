@@ -9,7 +9,7 @@ import type {
   SituacaoDoChamado,
 } from "../../api/suporteClient";
 import type { StatusVariant } from "../../components/StatusBadge";
-import { diaCivilDeHoje } from "../../format/data";
+import { AUSENTE, diaCivilDeHoje, formatarInstante } from "../../format/data";
 
 /** R-178 — nome e tom de cada situação. */
 export const SITUACAO: Readonly<
@@ -122,11 +122,8 @@ export function separadorDeData(instante: string, agora: Date): string {
 
 /** O horário "hh:mm" de um instante, no fuso de negócio. */
 export function horaDoInstante(instante: string): string {
-  return new Intl.DateTimeFormat("pt-BR", {
-    timeZone: "America/Sao_Paulo",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(instante));
+  const completo = formatarInstante(instante);
+  return completo === AUSENTE ? AUSENTE : completo.slice(-5);
 }
 
 /**
@@ -167,9 +164,8 @@ export function rotuloDaNota(nota: number | null): string | null {
 /** Tamanho legível ("820 KB", "1,4 MB"). */
 export function tamanhoLegivel(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toLocaleString("pt-BR", {
-    maximumFractionDigits: 1,
-  })} MB`;
+  const mb = Number((bytes / (1024 * 1024)).toFixed(1));
+  return `${String(mb).replace(".", ",")} MB`;
 }
 
 /** Mensagens fixas das recusas do servidor (nunca o valor enviado). */

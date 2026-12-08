@@ -19,6 +19,7 @@ import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import { Button, EmptyState, StatusBadge } from "../../components";
 import { formatarInstante } from "../../format/data";
 import { mascararTelefone } from "../../format/mascaras";
+import { formatarInteiro } from "../../format/moeda";
 import { plural } from "../../format/plural";
 import { ListaDeEscolha } from "../../ui";
 import {
@@ -320,7 +321,7 @@ function Avaliacao({
           <div className="suporte__acoes suporte__acoes--direita">
             <span className="suporte__contador">
               {comentario.length}/
-              {LIMITES_DO_SUPORTE.comentarioMaximo.toLocaleString("pt-BR")}
+              {formatarInteiro(LIMITES_DO_SUPORTE.comentarioMaximo)}
             </span>
             <Button
               variant="subtle"
