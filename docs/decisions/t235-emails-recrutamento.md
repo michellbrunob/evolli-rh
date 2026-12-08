@@ -1,4 +1,4 @@
-# T235 — E-mails do Recrutamento e do holerite (fatias 1 e 2 do mapa de e-mails)
+# T235 — E-mails do Recrutamento, do holerite e dos prazos de férias (fatias 1 a 3 do mapa)
 
 **Data:** 07/12/2026 · **Estado:** concluída na branch, PR aberta (a partir do squash da T232,
 `6d624d7`, PR #224).
@@ -13,10 +13,13 @@ O mapa de e-mails de 07/12/2026 (referência × Evolli) encontrou duas lacunas n
 
 3. o colaborador não recebe aviso quando o RH publica o holerite do mês no Portal.
 
-A proprietária aprovou a fatia 1 em 07/12/2026 e pediu a fatia 2 (holerite) antes da PR, em
-08/12/2026. As demais fatias do mapa (prazos de férias, resumo diário de prazos, preferências de
-notificação, revisão do modelo visual único, código da pesquisa identificada e admissão digital)
-ficam para as próximas tarefas.
+4. o RH não recebe aviso dos prazos de férias: limite para conceder chegando, férias vencidas e
+   férias que começam em 30 dias (aviso por escrito ao colaborador, CLT art. 135).
+
+A proprietária aprovou a fatia 1 em 07/12/2026 e pediu as fatias 2 (holerite) e 3 (prazos de
+férias) antes da PR, em 08/12/2026. As demais fatias do mapa (resumo diário de prazos,
+preferências de notificação, revisão do modelo visual único, código da pesquisa identificada e
+admissão digital) ficam para as próximas tarefas.
 
 ## Decisões
 
@@ -64,6 +67,21 @@ ficam para as próximas tarefas.
   (ClamAV) fica para um projeto futuro, fora desta tarefa. Enquanto isso, o arquivo enviado fica
   "em verificação", não abre no Portal e o aviso de holerite não sai; quando a verificação
   aprovar, o aviso sai sozinho (D9).
+- **D12 — Prazos de férias: para quem.** As contas `rh` e `dp` ativas da empresa (os mesmos
+  destinatários dos pedidos do Portal).
+- **D13 — Limite para conceder.** Para cada vínculo CLT ativo, cada período aquisitivo completo
+  com saldo avisa 60, 30, 7 e 0 dias antes do limite para conceder (fim do período concessivo).
+  Estágio, PJ e os demais tipos ficam de fora.
+- **D14 — Férias vencidas.** Depois do limite, enquanto houver saldo, um lembrete a cada 30 dias
+  (30, 60, 90…), lembrando que os dias concedidos depois do limite são pagos em dobro.
+- **D15 — Aviso ao colaborador.** Férias aprovadas que começam daqui a 30 dias lembram o RH de
+  comunicar a pessoa por escrito.
+- **D16 — Um e-mail por empresa por dia.** Só quando há item; assunto "Férias: N prazos para
+  acompanhar hoje" (plural pela quantidade); uma linha por item, na ordem limite, vencidas e
+  aviso, só com nome e datas; botão para Colaboradores › Férias e ausências. Pedido único por
+  empresa, dia e destinatário (origem `ferias_prazos`).
+- **D17 — Agendador.** Roda de hora em hora (`FERIAS_AVISOS_INTERVALO_MS`; `0` desliga; desligado
+  nos testes) e só envia a partir das 7h de Brasília.
 
 ## Requisitos
 
@@ -80,3 +98,9 @@ ficam para as próximas tarefas.
 | R-09 | Holerite que esperava o antivírus avisa quando a verificação aprova (D9).                                       |
 | R-10 | Um aviso por holerite; a correção do mesmo mês não avisa de novo; nenhum valor no e-mail (D9, D10).             |
 | R-11 | Colaborador sem conta no Portal não recebe o aviso (D8).                                                        |
+| R-12 | Limite para conceder a 60, 30, 7 e 0 dias avisa o RH e o DP da empresa (D12, D13).                              |
+| R-13 | Férias vencidas com saldo avisam a cada 30 dias depois do limite (D14).                                         |
+| R-14 | Férias aprovadas que começam em 30 dias lembram o RH de comunicar a pessoa (D15).                               |
+| R-15 | Um e-mail por empresa por dia, só com item, sem valores; repetir o agendador não duplica (D16).                 |
+| R-16 | Só vínculos CLT ativos; períodos em aquisição ou sem saldo não avisam (D13).                                    |
+| R-17 | Antes das 7h de Brasília nada sai (D17).                                                                        |

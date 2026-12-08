@@ -3616,10 +3616,10 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t234-calendario.md](../docs/decisions/t234-calendario.md).
 
-## E-mails do Recrutamento e do holerite — T235 (pronta para integrar)
+## E-mails do Recrutamento, holerite e férias — T235 (pronta para integrar)
 
-| Tarefa | Estado                               | Escopo                                                                                    |
-| ------ | ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| T235   | **Pronta para integrar (PR aberta)** | Aviso de nova candidatura, assuntos próprios ao candidato e aviso de holerite disponível. |
+| Tarefa | Estado                               | Escopo                                                                                           |
+| ------ | ------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| T235   | **Pronta para integrar (PR aberta)** | Aviso de nova candidatura, assuntos próprios ao candidato, aviso de holerite e prazos de férias. |
 
 **Decisão:** [t235-emails-recrutamento.md](../docs/decisions/t235-emails-recrutamento.md).
