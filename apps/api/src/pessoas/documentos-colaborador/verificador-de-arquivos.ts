@@ -26,6 +26,21 @@ export class VerificacaoIndisponivel extends Error {
 }
 
 /**
+ * T237 — sem antivírus em uso (não configurado no ambiente ou desligado pelo
+ * master na Administração do Sistema): o arquivo passa sem verificação e
+ * abre normalmente (decisão da proprietária e da diretoria, 08/12/2026; o
+ * antivírus real é implementação futura). Antivírus configurado e fora do
+ * ar continua recusando.
+ */
+export function semAntivirusEmUso(erro: unknown): boolean {
+  return (
+    erro instanceof VerificacaoIndisponivel &&
+    (erro.message === "verificacao_nao_configurada" ||
+      erro.message === "verificacao_desabilitada")
+  );
+}
+
+/**
  * Assinatura de teste padrão dos antivírus (arquivo EICAR), montada em
  * partes para este código-fonte não ser ele mesmo marcado como ameaça.
  */
@@ -113,9 +128,14 @@ export class VerificadorIndisponivel implements VerificadorDeArquivos {
  */
 export class VerificadorFalso implements VerificadorDeArquivos {
   falhar = false;
+  /** T237 — simula o ambiente sem antivírus configurado. */
+  naoConfigurado = false;
   readonly verificados: Buffer[] = [];
 
   async verificar(bytes: Buffer): Promise<ResultadoDaVerificacao> {
+    if (this.naoConfigurado) {
+      throw new VerificacaoIndisponivel("verificacao_nao_configurada");
+    }
     if (this.falhar) throw new VerificacaoIndisponivel();
     this.verificados.push(Buffer.from(bytes));
     return bytes.includes(Buffer.from(ASSINATURA_DE_TESTE_ANTIVIRUS))

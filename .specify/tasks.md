@@ -3826,14 +3826,24 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         pelo Portal, código de 2 etapas por e-mail e o antivírus real (projeto futuro).
 
 133.  **T236 - Hub de Benefícios fora do menu**
-      - **Estado:** em andamento na própria branch, a partir do squash da T235 em `main` (`2984ea5`,
-        PR #226). Sem PR.
+      - **Estado:** integrada em `main` pela PR #227 (squash `8d52e6a`, 08/12/2026). Convergida no
+        primeiro commit da T237.
       - **Objetivo:** tirar do menu lateral (Remuneração) o item "Hub de Benefícios", que só abria o
         aviso de "Em desenvolvimento" e não será usado no momento (decisão da proprietária,
         08/12/2026), conforme o
         [documento de decisão](../docs/decisions/t236-desabilitar-hub-de-beneficios.md).
       - **Fora de escopo:** o módulo Benefícios (Remuneração › Benefícios) e os benefícios do
         Portal, que continuam como estão.
+
+134.  **T237 - Envios e downloads sem antivírus em uso**
+      - **Estado:** em andamento na própria branch, a partir do squash da T236 em `main`
+        (`8d52e6a`, PR #227). Sem PR.
+      - **Objetivo:** sem antivírus em uso (não configurado ou desligado pelo master), nenhum envio
+        é travado e os arquivos abrem e baixam normalmente, em todos os módulos com arquivo —
+        decisão da proprietária e da diretoria (08/12/2026), que substitui a D11 da T235, conforme
+        o [documento de decisão](../docs/decisions/t237-upload-sem-antivirus.md).
+      - **Fora de escopo:** antivírus configurado e fora do ar (continua recusando, trava da
+        T213) e a ligação do ClamAV real (projeto futuro).
 
 ## Regra obrigatória para as próximas tarefas
 

@@ -32,7 +32,7 @@ import type { ArmazenamentoDeObjetos } from "../foto-colaborador/armazenamento-d
 import { ARMAZENAMENTO_DE_DOCUMENTOS } from "./armazenamento-de-documentos";
 import {
   VERIFICADOR_DE_ARQUIVOS,
-  VerificacaoIndisponivel,
+  semAntivirusEmUso,
   type ResultadoDaVerificacao,
   type VerificadorDeArquivos,
 } from "./verificador-de-arquivos";
@@ -129,6 +129,8 @@ interface VerificacaoFeita {
    */
   readonly resultado: ResultadoDaVerificacao | "em_verificacao";
   readonly verificadoEm: Date | null;
+  /** T237 — sem antivírus em uso: entra aprovado, sem verificação. */
+  readonly semVerificacao?: true;
 }
 
 /** T224 — a competência do holerite (`AAAA-MM`) como o dia 1 do mês. */
@@ -1287,9 +1289,12 @@ export class DocumentoColaboradorService {
   }
 
   /**
-   * A trava: o arquivo passa pelo antivírus antes de qualquer gravação. Sem
-   * verificador configurado, fora do ar ou sem resposta no tempo, 503 com
-   * código fixo — e nada é gravado no R2 nem no banco.
+   * A trava: o arquivo passa pelo antivírus antes de qualquer gravação.
+   * Configurado e fora do ar ou sem resposta no tempo: 503 com código fixo —
+   * e nada é gravado no R2 nem no banco. T237 — sem antivírus em uso (não
+   * configurado ou desligado pelo master): entra aprovado, sem verificação
+   * (trilha "não verificado"; o banco exige a data, que fica a do envio) e
+   * abre normalmente.
    */
   private async verificarAntesDeGravar(
     bytes: Buffer,
@@ -1298,12 +1303,13 @@ export class DocumentoColaboradorService {
       const resultado = await this.verificador.verificar(bytes);
       return { resultado, verificadoEm: new Date() };
     } catch (erro) {
-      // T221 — desligado pelo master: entra, marcado como não verificado.
-      if (
-        erro instanceof VerificacaoIndisponivel &&
-        erro.message === "verificacao_desabilitada"
-      ) {
-        return { resultado: "em_verificacao", verificadoEm: null };
+      // T237 — sem antivírus em uso: entra sem verificação e abre.
+      if (semAntivirusEmUso(erro)) {
+        return {
+          resultado: "aprovado",
+          verificadoEm: new Date(),
+          semVerificacao: true,
+        };
       }
       throw new IndisponibilidadeException(
         "documento_verificacao_indisponivel",
@@ -1321,11 +1327,13 @@ export class DocumentoColaboradorService {
     return this.auditoria.registrarMutacao(
       tx,
       ctx,
-      verificacao.resultado === "aprovado"
-        ? "pessoas_documento_colaborador_aprovado"
-        : verificacao.resultado === "reprovado"
-          ? "pessoas_documento_colaborador_reprovado"
-          : "pessoas_documento_colaborador_nao_verificado",
+      verificacao.semVerificacao
+        ? "pessoas_documento_colaborador_nao_verificado"
+        : verificacao.resultado === "aprovado"
+          ? "pessoas_documento_colaborador_aprovado"
+          : verificacao.resultado === "reprovado"
+            ? "pessoas_documento_colaborador_reprovado"
+            : "pessoas_documento_colaborador_nao_verificado",
       "documento_colaborador",
       versao.documentoId,
       versao.empresaId,
@@ -1346,23 +1354,17 @@ export class DocumentoColaboradorService {
     verificadoEm: Date | null;
   }> {
     let resultado: "aprovado" | "reprovado";
+    const verificadoEm = new Date();
+    let semVerificacao = false;
     try {
       resultado = await this.verificador.verificar(bytes);
-    } catch {
-      await this.prisma
-        .$transaction((tx) =>
-          this.auditoria.registrarNaTransacao(tx, ctx, {
-            action: "pessoas_documento_colaborador_nao_verificado",
-            resource: "documento_colaborador",
-            resourceId: versao.documentoId,
-            empresaId: versao.empresaId,
-            result: "failure",
-          }),
-        )
-        .catch(() => undefined);
-      return { estado: "em_verificacao", verificadoEm: null };
+    } catch (erro) {
+      // T237 — sem antivírus em uso: a versão que esperava é liberada.
+      if (!semAntivirusEmUso(erro))
+        return this.manterEmVerificacao(versao, ctx);
+      resultado = "aprovado";
+      semVerificacao = true;
     }
-    const verificadoEm = new Date();
     await this.prisma.$transaction(async (tx) => {
       const mudou = await tx.versaoDocumentoColaborador.updateMany({
         where: { id: versao.id, estado: "em_verificacao" },
@@ -1372,9 +1374,11 @@ export class DocumentoColaboradorService {
       await this.auditoria.registrarMutacao(
         tx,
         ctx,
-        resultado === "aprovado"
-          ? "pessoas_documento_colaborador_aprovado"
-          : "pessoas_documento_colaborador_reprovado",
+        semVerificacao
+          ? "pessoas_documento_colaborador_nao_verificado"
+          : resultado === "aprovado"
+            ? "pessoas_documento_colaborador_aprovado"
+            : "pessoas_documento_colaborador_reprovado",
         "documento_colaborador",
         versao.documentoId,
         versao.empresaId,
@@ -1385,6 +1389,25 @@ export class DocumentoColaboradorService {
       await this.avisoDeHolerite.avisar(versao.documentoId);
     }
     return { estado: resultado, verificadoEm };
+  }
+
+  /** Falha do antivírus em uso: a versão continua em verificação. */
+  private async manterEmVerificacao(
+    versao: VersaoComDocumento,
+    ctx: PessoasAuditContext,
+  ): Promise<{ estado: EstadoVerificacaoDocumento; verificadoEm: null }> {
+    await this.prisma
+      .$transaction((tx) =>
+        this.auditoria.registrarNaTransacao(tx, ctx, {
+          action: "pessoas_documento_colaborador_nao_verificado",
+          resource: "documento_colaborador",
+          resourceId: versao.documentoId,
+          empresaId: versao.empresaId,
+          result: "failure",
+        }),
+      )
+      .catch(() => undefined);
+    return { estado: "em_verificacao", verificadoEm: null };
   }
 
   /**

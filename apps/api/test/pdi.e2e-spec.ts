@@ -1878,6 +1878,12 @@ describe("T218 — PDI (e2e)", () => {
         "anexo_adicionado",
         "anexo_adicionado",
       ]);
+      // T237 — sem antivírus configurado: o anexo passa sem verificação.
+      verificador.naoConfigurado = true;
+      await enviar(PDF, "application/pdf", "pdf", "Sem antivírus.pdf").expect(
+        201,
+      );
+      verificador.naoConfigurado = false;
     });
 
     it("anexos: até 20 por ponto", async () => {

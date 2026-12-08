@@ -886,7 +886,7 @@ describe("T213 — documentos do colaborador (e2e)", () => {
     }
 
     const cenarios: [string, () => Promise<VerificadorDeArquivos>][] = [
-      ["ClamAV não configurado", async () => escolherVerificadorDeArquivos({})],
+      // T237 — "não configurado" saiu daqui: entra em verificação (D11).
       [
         "ClamAV sem resposta (tempo esgotado)",
         async () =>
@@ -948,6 +948,25 @@ describe("T213 — documentos do colaborador (e2e)", () => {
       },
     );
 
+    it("T237 — sem antivírus configurado: o envio e a troca passam sem verificação e abrem normalmente", async () => {
+      verificadorAtual = escolherVerificadorDeArquivos({});
+      const { body } = await enviar(rhA, colaboradorTrava, pdf(), {
+        categoria: "reservista",
+      }).expect(201);
+      expect(body.estado).toBe("aprovado");
+      await baixar(rhA, colaboradorTrava, body.id).expect(200);
+      expect(
+        await eventos("pessoas.documento_colaborador.nao_verificado", body.id),
+      ).toBe(1);
+
+      const troca = await trocar(rhA, colaboradorTrava, body.id, pdf()).expect(
+        201,
+      );
+      expect(troca.body.estado).toBe("aprovado");
+      await baixar(rhA, colaboradorTrava, body.id).expect(200);
+      verificadorAtual = verificador;
+    });
+
     it("com o antivírus operante, o envio grava já com o resultado (aprovado), numa trilha só", async () => {
       const { body } = await enviar(rhA, colaboradorTrava, pdf(), {
         categoria: "cpf",
@@ -998,7 +1017,7 @@ describe("T213 — documentos do colaborador (e2e)", () => {
       });
       await baixar(rhA, colaboradorTrava, documentoId).expect(422);
 
-      verificadorAtual = escolherVerificadorDeArquivos({});
+      verificador.falhar = true;
       const ainda = await verificarDeNovo(
         rhA,
         colaboradorTrava,
@@ -1012,6 +1031,7 @@ describe("T213 — documentos do colaborador (e2e)", () => {
         ),
       ).toBe(1);
 
+      verificador.falhar = false;
       verificadorAtual = verificador;
       const aprovado = await verificarDeNovo(
         dpA,

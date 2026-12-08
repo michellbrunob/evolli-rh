@@ -21,6 +21,9 @@ import {
   VERIFICADOR_DE_ARQUIVOS,
   VerificadorFalso,
 } from "../src/pessoas/documentos-colaborador/verificador-de-arquivos";
+
+/** T237 — trocável por teste (antivírus não configurado). */
+const verificadorDoMural = new VerificadorFalso();
 import { AllExceptionsFilter } from "../src/common/filters/http-exception.filter";
 import { requestIdMiddleware } from "../src/common/request-id";
 import { aplicarLimiteDoCorpo } from "../src/common/corpo-json";
@@ -276,7 +279,7 @@ describe("T225 — Mural do Portal (e2e)", () => {
       .overrideProvider(ARMAZENAMENTO_DE_DOCUMENTOS)
       .useValue(armazenamento)
       .overrideProvider(VERIFICADOR_DE_ARQUIVOS)
-      .useValue(new VerificadorFalso())
+      .useValue(verificadorDoMural)
       .compile();
     const expressApp =
       moduleRef.createNestApplication<NestExpressApplication>();
@@ -486,6 +489,21 @@ describe("T225 — Mural do Portal (e2e)", () => {
         "application/pdf",
         "pdf",
       ).expect(201);
+    });
+
+    it("T237 — sem antivírus configurado: o anexo passa sem verificação", async () => {
+      verificadorDoMural.naoConfigurado = true;
+      try {
+        await enviar(
+          "/v1/portal/mural/anexos",
+          rhA,
+          PDF,
+          "application/pdf",
+          "pdf",
+        ).expect(201);
+      } finally {
+        verificadorDoMural.naoConfigurado = false;
+      }
     });
 
     it("antivírus reprova a assinatura de teste: 422 e nada gravado", async () => {

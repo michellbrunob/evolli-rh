@@ -1179,6 +1179,10 @@ describe("T217 — documentos por vínculo, tipos próprios e revisão (e2e)", (
       expect(reprovado.body.codigo).toBe(
         "documento_modelo_reprovado_antivirus",
       );
+      // T237 — sem antivírus configurado: o modelo passa sem verificação.
+      verificador.naoConfigurado = true;
+      await enviarModelo(pdf("sem antivirus")).expect(200);
+      verificador.naoConfigurado = false;
       const corpo = pdf("modelo");
       const ok = await enviarModelo(corpo).expect(200);
       expect(ok.body.modelo).toMatchObject({
