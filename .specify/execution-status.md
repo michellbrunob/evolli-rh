@@ -3616,10 +3616,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t234-calendario.md](../docs/decisions/t234-calendario.md).
 
-## E-mails do sistema — T235 (pronta para integrar)
+## E-mails do sistema — T235 (integrada)
 
-| Tarefa | Estado                               | Escopo                                                                                                   |
-| ------ | ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| T235   | **Pronta para integrar (PR aberta)** | Aviso de candidatura, assuntos próprios, holerite, resumo diário de prazos, preferência e padrão visual. |
+| Tarefa | Estado                                    | Escopo                                                                                                   |
+| ------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| T235   | **Integrada (PR #226, squash `2984ea5`)** | Aviso de candidatura, assuntos próprios, holerite, resumo diário de prazos, preferência e padrão visual. |
 
 **Decisão:** [t235-emails-recrutamento.md](../docs/decisions/t235-emails-recrutamento.md).
+
+## Hub de Benefícios fora do menu — T236 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                           |
+| ------ | ---------------- | -------------------------------------------------------------------------------- |
+| T236   | **Em andamento** | Tirar do menu lateral o item "Hub de Benefícios", que não será usado no momento. |
+
+**Decisão:** [t236-desabilitar-hub-de-beneficios.md](../docs/decisions/t236-desabilitar-hub-de-beneficios.md).

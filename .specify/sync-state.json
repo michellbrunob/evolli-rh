@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 234,
-  "lastRecordedTask": 235,
+  "lastIntegratedTask": 235,
+  "lastRecordedTask": 236,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T235",
-    "status": "emails_recrutamento_pronto_para_integrar",
-    "reason": "T234 (Calendário do RH e pente fino do calendário do Portal) integrada em main pela PR #225 (squash 6412da8); convergida no primeiro commit da T235. T235 (e-mails do sistema: Recrutamento, holerite, resumo diário de prazos, preferência e padrão visual) concluída na própria branch, conforme docs/decisions/t235-emails-recrutamento.md; PR aberta para integração."
+    "id": "T236",
+    "status": "hub_de_beneficios_em_andamento",
+    "reason": "T235 (e-mails do sistema) integrada em main pela PR #226 (squash 2984ea5); convergida no primeiro commit da T236. T236 (tirar do menu o item Hub de Benefícios, que não será usado no momento) em andamento, conforme docs/decisions/t236-desabilitar-hub-de-beneficios.md."
   },
   "openDeliveries": [
     {
-      "id": "T235",
+      "id": "T236",
       "pullRequest": null,
-      "status": "emails_recrutamento_pronto_para_integrar"
+      "status": "hub_de_beneficios_em_andamento"
     }
   ],
   "requiredArtifacts": [

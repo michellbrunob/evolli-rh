@@ -3816,14 +3816,24 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         reajuste.
 
 132.  **T235 - E-mails do sistema (fatias do mapa de e-mails)**
-      - **Estado:** concluída na própria branch, a partir do squash da T234 em `main` (`6412da8`,
-        PR #225); PR aberta para integração.
+      - **Estado:** integrada em `main` pela PR #226 (squash `2984ea5`, 08/12/2026). Convergida no
+        primeiro commit da T236.
       - **Objetivo:** aviso de candidatura nova a quem cuida da vaga, assuntos próprios ao
         candidato, aviso de holerite disponível, resumo diário de prazos ao RH e ao DP com a opção
         de não receber em Meu perfil e o modelo visual único no padrão aprovado, conforme o
         [documento de decisão](../docs/decisions/t235-emails-recrutamento.md) (lista R-xx).
       - **Fora de escopo:** código da pesquisa identificada, admissão digital, entregável do PDI
         pelo Portal, código de 2 etapas por e-mail e o antivírus real (projeto futuro).
+
+133.  **T236 - Hub de Benefícios fora do menu**
+      - **Estado:** em andamento na própria branch, a partir do squash da T235 em `main` (`2984ea5`,
+        PR #226). Sem PR.
+      - **Objetivo:** tirar do menu lateral (Remuneração) o item "Hub de Benefícios", que só abria o
+        aviso de "Em desenvolvimento" e não será usado no momento (decisão da proprietária,
+        08/12/2026), conforme o
+        [documento de decisão](../docs/decisions/t236-desabilitar-hub-de-beneficios.md).
+      - **Fora de escopo:** o módulo Benefícios (Remuneração › Benefícios) e os benefícios do
+        Portal, que continuam como estão.
 
 ## Regra obrigatória para as próximas tarefas
 
