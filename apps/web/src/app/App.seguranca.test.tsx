@@ -99,8 +99,9 @@ describe("T215 — Segurança no menu", () => {
     "%s: Segurança no rodapé, logo acima de Roadmap",
     (papel) => {
       montarMenu(papel);
+      // T238 — o colaborador não tem Suporte (o Portal não tem).
       const esperado = [
-        "Suporte",
+        ...(papel === "colaborador" ? [] : ["Suporte"]),
         "Segurança",
         "Roadmap",
         // T221 — Administração do Sistema: só master_tecnico, antes de
@@ -153,6 +154,8 @@ describe("T215 — Segurança no menu", () => {
       "Liderança",
       // T215 — Benefícios (Remuneração).
       "Benefícios",
+      // T238 — Suporte (rodapé, antes de Segurança).
+      "Suporte",
       "Segurança",
       // T221 — Administração do Sistema (só master_tecnico).
       "Administração do Sistema",

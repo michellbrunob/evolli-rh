@@ -40,7 +40,6 @@
 import {
   IconeFolha,
   IconeRoadmap,
-  IconeSuporte,
   type IconeDoEcossistema,
 } from "../ui/icones";
 
@@ -225,12 +224,8 @@ export const MENU_LATERAL: readonly SecaoDoMenu[] = [
     id: "rodape",
     lugar: "rodape",
     entradas: [
-      {
-        tipo: "em-desenvolvimento",
-        id: "suporte",
-        rotulo: "Suporte",
-        icone: IconeSuporte,
-      },
+      // T238 — Suporte: módulo real (chamados; o master técnico atende).
+      { tipo: "modulo", grupo: "Suporte" },
       // T215 — Segurança, logo acima de Roadmap.
       { tipo: "modulo", grupo: "Segurança" },
       {

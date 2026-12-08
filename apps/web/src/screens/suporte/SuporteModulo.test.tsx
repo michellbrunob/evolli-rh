@@ -51,17 +51,21 @@ const msg = (i: number, p: Partial<MensagemDoChamado> = {}) => ({
   ...p,
 });
 
-const detalhe = (p: Partial<DetalheDoChamado> = {}): DetalheDoChamado => ({
-  ...resumo(),
-  tipoNome: "Dúvida",
-  areaNome: "Colaboradores",
-  email: "rh@example.test",
-  telefone: null,
-  avaliacaoComentario: null,
-  equipe: false,
-  mensagens: [msg(0), msg(1)],
-  ...p,
-});
+const detalhe = (p: Partial<DetalheDoChamado> = {}): DetalheDoChamado => {
+  const { solicitante: _s, ...base } = resumo();
+  void _s;
+  return {
+    ...base,
+    tipoNome: "Dúvida",
+    areaNome: "Colaboradores",
+    email: "rh@example.test",
+    telefone: null,
+    avaliacaoComentario: null,
+    equipe: false,
+    mensagens: [msg(0), msg(1)],
+    ...p,
+  };
+};
 
 function clienteFalso(
   lista: Partial<ListaDeChamados> = {},

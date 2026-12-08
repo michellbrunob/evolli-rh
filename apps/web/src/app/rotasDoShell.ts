@@ -41,6 +41,7 @@
  */
 
 import { rotaDePesquisasDoFragmento } from "../screens/pesquisas/rotasDePesquisas";
+import { rotaDeSuporteDoFragmento } from "../screens/suporte/rotasDeSuporte";
 import { rotaDeDesenvolvimentoDoFragmento } from "../screens/desenvolvimento/rotasDeDesenvolvimento";
 import {
   destinoDaRotaDeRecrutamento,
@@ -66,6 +67,8 @@ const ROTA_POR_DESTINO: Readonly<Record<string, string>> = {
   pesquisas: "#/pesquisas",
   // T234 — o Calendário do RH.
   calendario: "#/calendario",
+  // T238 — o Suporte (as subtelas vivem dentro dele).
+  suporte: "#/suporte",
   // T218 — o módulo Desenvolvimento (as subtelas vivem dentro dele).
   desenvolvimento: "#/desenvolvimento",
   // T229 — o módulo Recrutamento: Vagas e o Banco de talentos (as subtelas
@@ -783,6 +786,8 @@ export function destinoDaRota(fragmento: string): string | null {
   if (fragmento === ROTA_DO_MODULO_CONFIGURACOES) return "configuracoes";
   // T224 — as duas páginas do Portal do RH.
   if (paginaDoPortalRh(fragmento) !== null) return "portal-colaborador";
+  // T238 — toda tela do Suporte (lista, novo, chamado).
+  if (rotaDeSuporteDoFragmento(fragmento) !== null) return "suporte";
   const alternativa = ROTAS_ALTERNATIVAS[fragmento];
   if (alternativa) return alternativa;
   if (fichaDaRota(fragmento) !== null) return "pessoas";

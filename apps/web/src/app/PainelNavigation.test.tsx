@@ -69,6 +69,8 @@ describe("estrutura dos grupos", () => {
       "Liderança",
       // T224 — Portal do colaborador (lado do RH).
       "Portal do colaborador",
+      // T238 — Suporte (chamados; o master técnico atende).
+      "Suporte",
       // T215 — Segurança (Sessões ativas e Permissões de acesso).
       "Segurança",
       // T221 — Administração do Sistema (só master_tecnico).
@@ -81,6 +83,8 @@ describe("estrutura dos grupos", () => {
   it("T208 — Configurações é grupo da conta; T209: Empresas e Nova empresa como sub-páginas; T215: Segurança também é da conta", () => {
     const daConta = GRUPOS.filter((g) => g.daConta);
     expect(daConta.map((g) => g.titulo)).toEqual([
+      // T238 — Suporte também é da conta (todo papel do painel).
+      "Suporte",
       "Segurança",
       // T221 — Administração do Sistema também é da conta (só master_tecnico).
       "Administração do Sistema",
@@ -90,13 +94,13 @@ describe("estrutura dos grupos", () => {
     // T215 — Segurança abre em Sessões ativas; as Contas de acesso viram
     // Permissões de acesso, sub-página do módulo.
     expect(
-      daConta[0]!.destinos.map((d) => [d.id, d.label, d.papeis, d.agrupadoEm]),
+      daConta[1]!.destinos.map((d) => [d.id, d.label, d.papeis, d.agrupadoEm]),
     ).toEqual([
       ["seguranca", "Segurança", undefined, undefined],
       ["contas-acesso", "Permissões de acesso", undefined, "seguranca"],
     ]);
     expect(
-      daConta[2]!.destinos.map((d) => [
+      daConta[3]!.destinos.map((d) => [
         d.id,
         d.label,
         d.estado,
@@ -196,6 +200,8 @@ describe("o estado declarado bate com o código", () => {
     pesquisas: "src/screens/pesquisas/PesquisasModulo.tsx",
     // T234 — Calendário do RH (`/v1/calendario/*`).
     calendario: "src/screens/calendario/CalendarioModulo.tsx",
+    // T238 — Suporte (`/v1/suporte/*`): lista, novo e chamado.
+    suporte: "src/screens/suporte/SuporteModulo.tsx",
     // T218 — Desenvolvimento abre na lista de PDIs.
     desenvolvimento: "src/screens/desenvolvimento/ListaDePdis.tsx",
     // T229 — Recrutamento: a lista de vagas e o banco de talentos.
@@ -778,12 +784,13 @@ describe("módulo, submenu e destino ativo (T159 — evolução visual)", () => 
     // não o vê. T224 — o Portal virou módulo (sai dos em desenvolvimento).
     // T229 — Recrutamento também virou módulo. T234 — e o Calendário.
     // T236 — o Hub de Benefícios saiu do menu: sobram Folha, Suporte e
-    // Roadmap em desenvolvimento.
+    // Roadmap em desenvolvimento. T238 — o Suporte virou módulo: sobram
+    // Folha e Roadmap.
     const modulosNoMenu = MENU_LATERAL.flatMap((secao) =>
       secao.entradas.filter((e) => e.tipo === "modulo"),
     ).length;
-    expect(modulosNoMenu).toBe(11);
-    expect(icones.length).toBe(modulosNoMenu - 1 + 3);
+    expect(modulosNoMenu).toBe(12);
+    expect(icones.length).toBe(modulosNoMenu - 1 + 2);
     for (const icone of icones) {
       expect(icone).toHaveAttribute("aria-hidden", "true");
       expect(icone).toHaveAttribute("focusable", "false");
