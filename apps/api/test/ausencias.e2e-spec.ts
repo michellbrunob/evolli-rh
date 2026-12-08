@@ -18,6 +18,9 @@ import {
   VERIFICADOR_DE_ARQUIVOS,
   VerificadorFalso,
 } from "../src/pessoas/documentos-colaborador/verificador-de-arquivos";
+
+/** T237 — trocável por teste (antivírus não configurado). */
+const verificadorDaAusencia = new VerificadorFalso();
 import { AllExceptionsFilter } from "../src/common/filters/http-exception.filter";
 import { requestIdMiddleware } from "../src/common/request-id";
 import {
@@ -272,7 +275,7 @@ describe("T215 — Férias e ausências (e2e)", () => {
       .overrideProvider(ARMAZENAMENTO_DE_DOCUMENTOS)
       .useValue(armazenamento)
       .overrideProvider(VERIFICADOR_DE_ARQUIVOS)
-      .useValue(new VerificadorFalso())
+      .useValue(verificadorDaAusencia)
       .compile();
     app = moduleRef.createNestApplication();
     app.use(requestIdMiddleware);
@@ -2043,6 +2046,17 @@ describe("T215 — Férias e ausências (e2e)", () => {
         where: { resourceId: a.id, action: "pessoas_ausencia_anexo_baixado" },
       });
       expect(eventos).toHaveLength(1);
+    });
+
+    it("T237 — sem antivírus configurado: o anexo passa sem verificação e baixa", async () => {
+      const a = await licenca();
+      verificadorDaAusencia.naoConfigurado = true;
+      try {
+        await enviarAnexo(a.id, pdf()).expect(201);
+        await baixar(a.id).expect(200);
+      } finally {
+        verificadorDaAusencia.naoConfigurado = false;
+      }
     });
 
     it("o antivírus reprova: 422 e nada é guardado", async () => {

@@ -1074,7 +1074,7 @@ describe("T221 — E-mail e Administração do Sistema (e2e)", () => {
       expect(await prisma.configuracaoAntivirus.count()).toBe(0);
     });
 
-    it("desligado (sem reiniciar): o arquivo entra sem verificação, marcado como não verificado", async () => {
+    it("desligado (sem reiniciar): o arquivo entra sem verificação (T237: aprovado, abre), marcado como não verificado", async () => {
       const r = await put("/v1/sistema/antivirus", master)
         .send({ habilitado: false, confirmarDesabilitar: true })
         .expect(200);
@@ -1089,7 +1089,7 @@ describe("T221 — E-mail e Administração do Sistema (e2e)", () => {
         }),
       ).toBe(1);
       expect((await enviarDoc("cpf")).status).toBe(201);
-      expect(await estadoDoUltimo()).toBe("em_verificacao");
+      expect(await estadoDoUltimo()).toBe("aprovado");
       expect(
         await prisma.auditEvent.count({
           where: { action: "pessoas_documento_colaborador_nao_verificado" },

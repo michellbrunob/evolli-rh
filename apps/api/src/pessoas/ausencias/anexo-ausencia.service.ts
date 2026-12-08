@@ -16,6 +16,7 @@ import type { ArmazenamentoDeObjetos } from "../foto-colaborador/armazenamento-d
 import { ARMAZENAMENTO_DE_DOCUMENTOS } from "../documentos-colaborador/armazenamento-de-documentos";
 import {
   VERIFICADOR_DE_ARQUIVOS,
+  semAntivirusEmUso,
   type VerificadorDeArquivos,
 } from "../documentos-colaborador/verificador-de-arquivos";
 import { PessoasAuditoriaService } from "../pessoas-auditoria.service";
@@ -100,8 +101,12 @@ export class AnexoAusenciaService {
     let resultado: Awaited<ReturnType<VerificadorDeArquivos["verificar"]>>;
     try {
       resultado = await this.verificador.verificar(arquivo.bytes);
-    } catch {
-      throw new IndisponibilidadeException("anexo_verificacao_indisponivel");
+    } catch (e) {
+      // T237 — sem antivírus em uso: passa sem verificação.
+      if (!semAntivirusEmUso(e)) {
+        throw new IndisponibilidadeException("anexo_verificacao_indisponivel");
+      }
+      resultado = "aprovado";
     }
     if (resultado !== "aprovado") {
       throw new RecusaDeNegocioException("anexo_reprovado_antivirus");

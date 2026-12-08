@@ -1298,4 +1298,21 @@ describe("T229 — Recrutamento (e2e)", () => {
       expect(JSON.stringify(eventos)).not.toContain(VAGA.titulo);
     });
   });
+
+  describe("T237 — sem antivírus configurado", () => {
+    it("T237 — sem antivírus configurado: o currículo entra aprovado e baixa", async () => {
+      const v = await criarVagaPublicada();
+      verificador.naoConfigurado = true;
+      try {
+        const c = await candidatar(v.codigo);
+        const cur = await prisma.curriculoCandidato.findFirstOrThrow({
+          where: { talentoId: c.talentoId },
+        });
+        expect(cur.situacao).toBe("aprovado");
+        await get(`${R}/curriculos/${cur.id}/arquivo`, rhA).expect(200);
+      } finally {
+        verificador.naoConfigurado = false;
+      }
+    });
+  });
 });

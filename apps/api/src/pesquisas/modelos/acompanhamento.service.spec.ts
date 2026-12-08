@@ -155,6 +155,13 @@ describe("AcompanhamentoService — evidências", () => {
     expect(m.linha.acompanhamento).toBeNull();
   });
 
+  it("T237 — sem antivírus configurado: a evidência passa sem verificação", async () => {
+    const m = montar();
+    m.verificador.naoConfigurado = true;
+    await enviar(m.service);
+    expect(m.armazenamento.objetos.size).toBe(1);
+  });
+
   it("formato inválido, etapa automática ou desconhecida: recusa antes do antivírus", async () => {
     const m = montar();
     expect(

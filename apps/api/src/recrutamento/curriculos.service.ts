@@ -13,6 +13,7 @@ import { ARMAZENAMENTO_DE_DOCUMENTOS } from "../pessoas/documentos-colaborador/a
 import type { ArmazenamentoDeObjetos } from "../pessoas/foto-colaborador/armazenamento-de-objetos";
 import {
   VERIFICADOR_DE_ARQUIVOS,
+  semAntivirusEmUso,
   VerificacaoIndisponivel,
   type VerificadorDeArquivos,
 } from "../pessoas/documentos-colaborador/verificador-de-arquivos";
@@ -97,6 +98,8 @@ export class CurriculosService {
       }
       return "aprovado";
     } catch (e) {
+      // T237 — sem antivírus em uso: passa sem verificação.
+      if (semAntivirusEmUso(e)) return "aprovado";
       if (e instanceof VerificacaoIndisponivel) return "em_verificacao";
       throw e;
     }
@@ -234,7 +237,10 @@ export class CurriculosService {
     try {
       resultado = await this.verificador.verificar(bytes);
     } catch (e) {
-      if (e instanceof VerificacaoIndisponivel) {
+      if (semAntivirusEmUso(e)) {
+        // T237 — sem antivírus em uso: o currículo que esperava é liberado.
+        resultado = "aprovado";
+      } else if (e instanceof VerificacaoIndisponivel) {
         return { situacao: "em_verificacao" as const };
       }
       throw e;

@@ -23,6 +23,7 @@ import type { ArmazenamentoDeObjetos } from "../foto-colaborador/armazenamento-d
 import { ARMAZENAMENTO_DE_DOCUMENTOS } from "./armazenamento-de-documentos";
 import {
   VERIFICADOR_DE_ARQUIVOS,
+  semAntivirusEmUso,
   type VerificadorDeArquivos,
 } from "./verificador-de-arquivos";
 import {
@@ -331,10 +332,14 @@ export class TipoDocumentoPersonalizadoService {
     let resultado: "aprovado" | "reprovado";
     try {
       resultado = await this.verificador.verificar(arquivo.bytes);
-    } catch {
-      throw new IndisponibilidadeException(
-        "documento_verificacao_indisponivel",
-      );
+    } catch (e) {
+      // T237 — sem antivírus em uso: passa sem verificação.
+      if (!semAntivirusEmUso(e)) {
+        throw new IndisponibilidadeException(
+          "documento_verificacao_indisponivel",
+        );
+      }
+      resultado = "aprovado";
     }
     if (resultado !== "aprovado") {
       throw new RecusaDeNegocioException(
