@@ -38,6 +38,10 @@ import {
   type CodigoDoCalendario,
 } from "../../calendario/recusa-do-calendario";
 import type { ErroDoEvento } from "../../calendario/regras-evento";
+import {
+  RecusaDoSuporteException,
+  type CodigoDoSuporte,
+} from "../../suporte/recusa-do-suporte";
 import type {
   BloqueioDoPedido,
   RecusaDeCampo,
@@ -59,11 +63,14 @@ interface ErrorBody {
     | CodigoDeConflitoDoPdi
     | CodigoDoPortal
     | CodigoDoRecrutamento
-    | CodigoDoCalendario;
+    | CodigoDoCalendario
+    | CodigoDoSuporte;
   /** T234 — Calendário: a mensagem própria (texto fixo do código). */
   mensagem?: string;
   /** T234 — Calendário: campos recusados com a mensagem fixa (sem valor). */
   camposDoCalendario?: readonly ErroDoEvento[];
+  /** T238 — campos recusados do Suporte (nome e motivo). */
+  camposDoSuporte?: Readonly<Record<string, string>>;
   /** T229 — Recrutamento: campos recusados (nome e motivo, sem valor). */
   camposRecusados?: readonly ErroDoCampoDoRecrutamento[];
   /** T224 — Portal: tentativas de CPF restantes no convite. */
@@ -207,6 +214,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
         : {}),
       // T234 — Calendário: código, mensagem fixa e os campos (caminho e
       // mensagem de listas fechadas). Nunca valor enviado.
+      // T238 — Suporte: código fixo e os campos recusados (nome e motivo
+      // de listas fechadas das regras). Nunca valor enviado.
+      ...(exception instanceof RecusaDoSuporteException
+        ? {
+            codigo: exception.codigo,
+            ...(Object.keys(exception.campos).length > 0
+              ? { camposDoSuporte: { ...exception.campos } }
+              : {}),
+          }
+        : {}),
       ...(exception instanceof RecusaDoCalendarioException
         ? {
             codigo: exception.codigo,

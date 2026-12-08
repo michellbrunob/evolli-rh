@@ -57,7 +57,7 @@ de suporte (contas master técnico) atende todos os chamados numa caixa própria
   linha de explicação, em lista de escolha única) e Área do sistema (lista dos módulos do Evolli e
   "Outro"); **O que aconteceu?** — Relato (10 a 2.000 caracteres, contador, aviso para nunca mandar
   senha nem CPF) e Prints e arquivos; **Contato** — e-mail da conta (só leitura, com a dica de onde
-  trocar) e Telefone (opcional, com máscara, já preenchido com o telefone do perfil). Erros por campo
+  trocar) e Telefone (opcional, com máscara, já preenchido com o telefone do último chamado, quando houver). Erros por campo
   só depois da primeira tentativa de envio. Rodapé fixo com o aviso de quem responde, **Cancelar** e
   **Enviar chamado** ("Enviando…" durante o envio). Deu certo: abre o chamado com o aviso "Chamado #N
   aberto. Enviamos a confirmação para o seu e-mail." Parâmetros na URL (tipo, área, mensagem)
@@ -89,9 +89,10 @@ de suporte (contas master técnico) atende todos os chamados numa caixa própria
   comentário opcional (até 1.000 caracteres, **Agora não** / **Enviar comentário**); depois mostra
   "Sua avaliação: …" com o comentário e **Trocar nota**. Abaixo, lembrete de que responder reabre o
   chamado.
-- **R-189 Avaliação pelo e-mail.** O e-mail de resolvido traz as cinco notas como links. O link abre
-  uma página pública sem login que registra a nota na hora, agradece pelo primeiro nome, deixa
-  trocar a nota e mandar comentário. Erros próprios: link inválido, link expirado (30 dias) e
+- **R-189 Avaliação pelo e-mail.** O e-mail de resolvido traz o botão **Avaliar o atendimento**
+  (link próprio, só o hash fica gravado). O link abre uma página pública sem login com as cinco
+  notas: a escolhida é registrada na hora, a página agradece pelo primeiro nome, deixa trocar a nota
+  e mandar comentário. Erros próprios: link inválido, link expirado (30 dias) e
   chamado ainda não pronto para avaliar.
 - **R-190 Não encontrado.** Chamado inexistente ou de outra pessoa: "Chamado não encontrado" com o
   número e **Voltar para Suporte**.
