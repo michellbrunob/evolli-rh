@@ -6,6 +6,7 @@ import { PortalModule } from "../portal/portal.module";
 import { CalendarioController } from "./calendario.controller";
 import { CalendarioEscritaService } from "./calendario-escrita.service";
 import { CalendarioLeituraService } from "./calendario-leitura.service";
+import { ResumoDePrazosService } from "./resumo-de-prazos.service";
 
 /**
  * T234 — Calendário do RH (Pessoas › Calendário): a agenda da equipe, quem
@@ -19,6 +20,8 @@ import { CalendarioLeituraService } from "./calendario-leitura.service";
     CalendarioLeituraService,
     CalendarioEscritaService,
     PessoasAuditoriaService,
+    // T235 — o resumo diário de prazos por e-mail.
+    ResumoDePrazosService,
   ],
 })
 export class CalendarioModule {}

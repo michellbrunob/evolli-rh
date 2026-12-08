@@ -16,7 +16,6 @@ import {
   FeriasDoColaboradorController,
 } from "./ausencias/ausencias.controller";
 import { AusenciasService } from "./ausencias/ausencias.service";
-import { AvisosDeFeriasService } from "./ausencias/avisos-de-ferias.service";
 import { PoliticasFeriasService } from "./ausencias/politicas-ferias.service";
 import { PoliticasFeriasController } from "./ausencias/politicas-ferias.controller";
 import {
@@ -143,7 +142,6 @@ import { ComentarioColaboradorService } from "./comentarios/comentario-colaborad
     OrganogramaService,
     DesativacaoColaboradorService,
     AusenciasService,
-    AvisosDeFeriasService,
     BeneficiosService,
     DependentesService,
     PoliticasFeriasService,

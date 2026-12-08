@@ -152,13 +152,25 @@ function adiada<T>() {
 }
 
 describe("T208 — o que Meu perfil mostra", () => {
-  it("três seções reais: identificação, contato e formas de entrada, nessa ordem", () => {
+  it("seções reais: identificação, contato, formas de entrada e, para RH e DP, avisos por e-mail (T235)", () => {
     render(<MeuPerfilScreen conta={CONTA} />);
     expect(
       within(painel())
         .getAllByRole("heading", { level: 3 })
         .map((h) => h.textContent),
-    ).toEqual(["Identificação", "Contato", "Formas de entrada"]);
+    ).toEqual([
+      "Identificação",
+      "Contato",
+      "Formas de entrada",
+      "Avisos por e-mail",
+    ]);
+  });
+
+  it("T235 — gestor e colaborador não veem os avisos por e-mail", () => {
+    render(<MeuPerfilScreen conta={{ ...CONTA, role: "gestor" }} />);
+    expect(
+      within(painel()).queryByRole("heading", { name: "Avisos por e-mail" }),
+    ).toBeNull();
   });
 
   it("dados reais, só leitura: papel, empresa, criação, última alteração, e-mail e a forma de entrada", () => {
@@ -296,11 +308,16 @@ describe("T208 — o que Meu perfil NÃO mostra nem oferece", () => {
   it("com o formulário limpo: o nome é o único campo de texto, a foto só tem 'Enviar foto' e nada aparece desabilitado", () => {
     render(<MeuPerfilScreen conta={CONTA} />);
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
-    // Os únicos controles: o nome e o arquivo da foto (escondido, aberto
-    // pelo botão).
+    // Os únicos controles: o nome, o arquivo da foto (escondido, aberto
+    // pelo botão) e, para RH e DP, a caixa do resumo diário (T235).
     expect(document.querySelectorAll("input, select, textarea")).toHaveLength(
-      2,
+      3,
     );
+    expect(
+      screen.getByRole("checkbox", {
+        name: "Receber o resumo diário de prazos",
+      }),
+    ).toBeChecked();
     expect(document.querySelector('input[type="file"]')).toHaveAttribute(
       "accept",
       "image/jpeg,image/png,image/webp",

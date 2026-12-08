@@ -11,6 +11,7 @@ import cookieParser from "cookie-parser";
 import request from "supertest";
 import { GenericContainer, StartedTestContainer, Wait } from "testcontainers";
 import { AppModule } from "../src/app.module";
+import { ResumoDePrazosService } from "../src/calendario/resumo-de-prazos.service";
 import { AllExceptionsFilter } from "../src/common/filters/http-exception.filter";
 import { requestIdMiddleware } from "../src/common/request-id";
 import {
@@ -1206,4 +1207,41 @@ describe("T234 — Calendário do RH (e2e)", () => {
       .expect(201);
     return r.body.id as string;
   }
+
+  describe("T235 — resumo diário de prazos por e-mail (R-18..R-24)", () => {
+    it("experiência em 7 dias: um resumo do dia ao RH; quem desligou em Meu perfil não recebe", async () => {
+      // 90º dia da experiência = admissão + 89 = hoje + 7.
+      const p = await admitir(empresaA, somarDias(HOJE, -82));
+      const desligou = await patch("/v1/users/me/avisos-por-email", dpA)
+        .send({ resumoDiario: false })
+        .expect(200);
+      expect(desligou.body.receberResumoDiario).toBe(false);
+      const invalido = await patch("/v1/users/me/avisos-por-email", dpA).send({
+        resumoDiario: "sim",
+      });
+      expect(invalido.status).toBeGreaterThanOrEqual(400);
+
+      const servico = app.get(ResumoDePrazosService);
+      const doDia = () =>
+        prisma.emailEnvio.findMany({
+          where: { origem: "resumo_prazos", origemId: `${empresaA}:${HOJE}` },
+        });
+      // 6h de Brasília: ainda não.
+      expect(await servico.processar(new Date(`${HOJE}T09:00:00Z`))).toBe(0);
+      expect(await doDia()).toHaveLength(0);
+      await servico.processar(new Date(`${HOJE}T15:00:00Z`));
+      await servico.processar(new Date(`${HOJE}T16:00:00Z`));
+      const emails = await doDia();
+      const destinos = emails.map((e) => e.destinatario);
+      expect(destinos).toContain("rh.cala@example.test");
+      expect(destinos).not.toContain("dp.cala@example.test");
+      expect(destinos).not.toContain("rh.calb@example.test");
+      expect(new Set(destinos).size).toBe(destinos.length);
+      const doRh = emails.find(
+        (e) => e.destinatario === "rh.cala@example.test",
+      )!;
+      expect(doRh.texto).toContain(p.nome);
+      expect(doRh.texto).toContain("em 7 dias");
+    });
+  });
 });

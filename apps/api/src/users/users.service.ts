@@ -283,6 +283,16 @@ export class UsersService {
     return gravado.temaAparencia as TemaDeAparencia;
   }
 
+  /** T235 — grava a preferência do resumo diário da própria conta. */
+  async gravarResumoDiario(userId: string, receber: boolean): Promise<boolean> {
+    const gravado = await this.prisma.accessUser.update({
+      where: { id: userId },
+      data: { receberResumoDiario: receber },
+      select: { receberResumoDiario: true },
+    });
+    return gravado.receberResumoDiario;
+  }
+
   async atualizarPerfilProprio(
     input: PerfilProprioInput,
     auditCtx: AuditActorContext,

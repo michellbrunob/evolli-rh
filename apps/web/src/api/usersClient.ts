@@ -36,6 +36,11 @@ export interface SafeAccessUserApi {
    */
   temaAparencia?: string | null;
   /**
+   * T235 — recebe o resumo diário de prazos por e-mail (só `rh` e `dp`).
+   * Ausente é tratado como ligado (o padrão do servidor).
+   */
+  receberResumoDiario?: boolean;
+  /**
    * T163 — o papel pode ESCOLHER a empresa de trabalho?
    *
    * Decidido pelo servidor, como `mfaAvailable`. Controla se o Hub desenha o
@@ -237,6 +242,30 @@ export async function atualizarAparenciaPropria(
         "x-csrf-token": await getCsrf(),
       },
       body: JSON.stringify({ tema }),
+    });
+  let res = await enviar();
+  await descartarTokenSeDesatualizado(res);
+  if (res.status === 403 && getCsrfToken() === null) {
+    res = await enviar();
+  }
+  return jsonOrThrow(res);
+}
+
+/**
+ * T235 — liga ou desliga o resumo diário de prazos da PRÓPRIA conta (sem
+ * `:id`) e devolve o ator atualizado. Mesmo cuidado de CSRF do tema.
+ */
+export async function atualizarAvisosPorEmail(
+  resumoDiario: boolean,
+): Promise<SafeAccessUserApi> {
+  const enviar = async () =>
+    apiFetch(`${USERS_ENDPOINT}/me/avisos-por-email`, {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "x-csrf-token": await getCsrf(),
+      },
+      body: JSON.stringify({ resumoDiario }),
     });
   let res = await enviar();
   await descartarTokenSeDesatualizado(res);

@@ -11,7 +11,6 @@ import cookieParser from "cookie-parser";
 import request from "supertest";
 import { GenericContainer, StartedTestContainer, Wait } from "testcontainers";
 import { AppModule } from "../src/app.module";
-import { AvisosDeFeriasService } from "../src/pessoas/ausencias/avisos-de-ferias.service";
 import { ArmazenamentoEmMemoria } from "../src/pessoas/foto-colaborador/armazenamento-de-objetos";
 import { ARMAZENAMENTO_DE_DOCUMENTOS } from "../src/pessoas/documentos-colaborador/armazenamento-de-documentos";
 import {
@@ -2831,33 +2830,6 @@ describe("T215 — Férias e ausências (e2e)", () => {
       expect(encerrado.body.erros).toEqual([
         { campo: "inicio", motivo: "fora_do_vinculo" },
       ]);
-    });
-  });
-
-  describe("T235 — prazos de férias por e-mail (R-12..R-17)", () => {
-    it("limite em 7 dias: um e-mail do dia ao RH e ao DP; não repete; antes das 7h nada", async () => {
-      // Limite para conceder = admissão + 24 meses − 1 dia = hoje + 7.
-      const admissao = somarMeses(somarDias(HOJE, 8), -24);
-      const p = await admitir(rhA, empresaA, "ativo", "clt", admissao);
-      const servico = app.get(AvisosDeFeriasService);
-      const doDia = () =>
-        prisma.emailEnvio.findMany({
-          where: { origem: "ferias_prazos", origemId: `${empresaA}:${HOJE}` },
-          orderBy: { destinatario: "asc" },
-        });
-      // 6h de Brasília: ainda não.
-      expect(await servico.processar(new Date(`${HOJE}T09:00:00Z`))).toBe(0);
-      expect(await doDia()).toHaveLength(0);
-      await servico.processar(new Date(`${HOJE}T15:00:00Z`));
-      await servico.processar(new Date(`${HOJE}T16:00:00Z`));
-      const emails = await doDia();
-      const destinos = emails.map((e) => e.destinatario);
-      expect(destinos).toContain("rh.ausa@example.test");
-      expect(destinos).toContain("dp.ausa@example.test");
-      expect(new Set(destinos).size).toBe(destinos.length);
-      expect(destinos).not.toContain("rh.ausb@example.test");
-      expect(emails[0]!.texto).toContain(p.nome);
-      expect(emails[0]!.texto).toContain("em 7 dias");
     });
   });
 });

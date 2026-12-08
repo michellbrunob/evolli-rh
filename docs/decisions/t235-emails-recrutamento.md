@@ -1,25 +1,25 @@
-# T235 — E-mails do Recrutamento, do holerite e dos prazos de férias (fatias 1 a 3 do mapa)
+# T235 — E-mails do sistema: Recrutamento, holerite, resumo diário de prazos e padrão visual
 
 **Data:** 07/12/2026 · **Estado:** concluída na branch, PR aberta (a partir do squash da T232,
 `6d624d7`, PR #224).
 
 ## Objetivo
 
-O mapa de e-mails de 07/12/2026 (referência × Evolli) encontrou duas lacunas no Recrutamento:
+O mapa de e-mails de 07/12/2026 (referência × Evolli) encontrou estas lacunas:
 
 1. quem cuida da vaga não fica sabendo, por e-mail, que chegou uma candidatura pela página de
    carreiras; só descobre ao abrir o funil;
-2. os assuntos dos e-mails ao candidato precisam ser textos próprios do Evolli.
+2. os assuntos dos e-mails ao candidato precisam ser textos próprios do Evolli;
+3. o colaborador não recebe aviso quando o RH publica o holerite do mês no Portal;
+4. o RH não recebe aviso dos prazos do time (experiência, férias, estágio, exame periódico e
+   reajuste), nem pode escolher não receber;
+5. os e-mails do sistema não seguem o padrão visual aprovado (D7).
 
-3. o colaborador não recebe aviso quando o RH publica o holerite do mês no Portal.
-
-4. o RH não recebe aviso dos prazos de férias: limite para conceder chegando, férias vencidas e
-   férias que começam em 30 dias (aviso por escrito ao colaborador, CLT art. 135).
-
-A proprietária aprovou a fatia 1 em 07/12/2026 e pediu as fatias 2 (holerite) e 3 (prazos de
-férias) antes da PR, em 08/12/2026. As demais fatias do mapa (resumo diário de prazos,
-preferências de notificação, revisão do modelo visual único, código da pesquisa identificada e
-admissão digital) ficam para as próximas tarefas.
+A proprietária aprovou a fatia 1 em 07/12/2026 e, em 08/12/2026, pediu as demais antes da PR
+("acelera e finalize as fatias de e-mail"). Ficam fora, com motivo: código por e-mail da pesquisa
+identificada e e-mails da admissão digital (módulos que o Evolli ainda não tem), entregável do PDI
+enviado pelo colaborador (o Portal ainda não entrega) e código de 2 etapas por e-mail (o Evolli
+usa aplicativo).
 
 ## Decisões
 
@@ -67,21 +67,26 @@ admissão digital) ficam para as próximas tarefas.
   (ClamAV) fica para um projeto futuro, fora desta tarefa. Enquanto isso, o arquivo enviado fica
   "em verificação", não abre no Portal e o aviso de holerite não sai; quando a verificação
   aprovar, o aviso sai sozinho (D9).
-- **D12 — Prazos de férias: para quem.** As contas `rh` e `dp` ativas da empresa (os mesmos
-  destinatários dos pedidos do Portal).
-- **D13 — Limite para conceder.** Para cada vínculo CLT ativo, cada período aquisitivo completo
-  com saldo avisa 60, 30, 7 e 0 dias antes do limite para conceder (fim do período concessivo).
-  Estágio, PJ e os demais tipos ficam de fora.
-- **D14 — Férias vencidas.** Depois do limite, enquanto houver saldo, um lembrete a cada 30 dias
-  (30, 60, 90…), lembrando que os dias concedidos depois do limite são pagos em dobro.
-- **D15 — Aviso ao colaborador.** Férias aprovadas que começam daqui a 30 dias lembram o RH de
-  comunicar a pessoa por escrito.
-- **D16 — Um e-mail por empresa por dia.** Só quando há item; assunto "Férias: N prazos para
-  acompanhar hoje" (plural pela quantidade); uma linha por item, na ordem limite, vencidas e
-  aviso, só com nome e datas; botão para Colaboradores › Férias e ausências. Pedido único por
-  empresa, dia e destinatário (origem `ferias_prazos`).
-- **D17 — Agendador.** Roda de hora em hora (`FERIAS_AVISOS_INTERVALO_MS`; `0` desliga; desligado
-  nos testes) e só envia a partir das 7h de Brasília.
+- **D12 — Um resumo diário só.** O e-mail só de férias da fatia 3 virou o resumo diário de
+  prazos (08/12/2026): usa os prazos do Calendário (T234), com as mesmas regras de vínculo e
+  tipo, e o RH recebe um e-mail por dia em vez de dois.
+- **D13 — Para quem.** As contas `rh` e `dp` ativas da empresa que não desligaram o resumo em
+  Meu perfil (D17).
+- **D14 — O que entra e quando.** Fim da experiência: 7 dias antes e no dia. Prazo para conceder
+  férias e fim do estágio: 60, 30, 7 e 0 dias antes. Exame periódico e reajuste: 30 dias antes e
+  no dia. Direito a férias e aviso de férias ao colaborador: no dia. Férias vencidas: a cada 30
+  dias depois do limite, enquanto houver saldo. Prazo resolvido no Calendário não entra; adiado
+  entra só no dia novo.
+- **D15 — Formato.** Só quando há item; assunto "Resumo do RH: N prazos para acompanhar hoje"
+  (plural pela quantidade); agrupado por tipo, na ordem do Calendário, com "hoje", "em N dias"
+  ou "desde"; só nomes, títulos e datas; botão para o Calendário; o rodapé diz onde desligar.
+  Pedido único por empresa, dia e destinatário (origem `resumo_prazos`).
+- **D16 — Agendador.** Roda de hora em hora (`RESUMO_PRAZOS_INTERVALO_MS`; `0` desliga;
+  desligado nos testes) e só envia a partir das 7h de Brasília.
+- **D17 — Preferência.** Configurações › Meu perfil › Avisos por e-mail: a caixa "Receber o
+  resumo diário de prazos", ligada por padrão, só para RH e DP; grava na hora
+  (`PATCH /v1/users/me/avisos-por-email`), sem auditoria (preferência de aviso), e volta ao que
+  era se falhar. Migration aditiva `receber_resumo_diario`.
 
 ## Requisitos
 
@@ -98,9 +103,9 @@ admissão digital) ficam para as próximas tarefas.
 | R-09 | Holerite que esperava o antivírus avisa quando a verificação aprova (D9).                                       |
 | R-10 | Um aviso por holerite; a correção do mesmo mês não avisa de novo; nenhum valor no e-mail (D9, D10).             |
 | R-11 | Colaborador sem conta no Portal não recebe o aviso (D8).                                                        |
-| R-12 | Limite para conceder a 60, 30, 7 e 0 dias avisa o RH e o DP da empresa (D12, D13).                              |
-| R-13 | Férias vencidas com saldo avisam a cada 30 dias depois do limite (D14).                                         |
-| R-14 | Férias aprovadas que começam em 30 dias lembram o RH de comunicar a pessoa (D15).                               |
-| R-15 | Um e-mail por empresa por dia, só com item, sem valores; repetir o agendador não duplica (D16).                 |
-| R-16 | Só vínculos CLT ativos; períodos em aquisição ou sem saldo não avisam (D13).                                    |
-| R-17 | Antes das 7h de Brasília nada sai (D17).                                                                        |
+| R-12 | Resumo diário com os prazos do Calendário nas antecedências de D14, ao RH e ao DP da empresa (D12, D13).        |
+| R-13 | Férias vencidas com saldo entram a cada 30 dias depois do limite (D14).                                         |
+| R-14 | Prazo resolvido não entra; adiado entra só no dia novo (D14).                                                   |
+| R-15 | Um e-mail por empresa, dia e pessoa, só com item, sem valores; repetir o agendador não duplica (D15).           |
+| R-16 | Antes das 7h de Brasília nada sai (D16).                                                                        |
+| R-17 | Quem desligou o resumo em Meu perfil não recebe; a caixa só aparece para RH e DP (D17).                         |
