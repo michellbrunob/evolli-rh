@@ -91,6 +91,8 @@ export interface ResumoDoChamado {
 
 export interface ListaDeChamados {
   readonly equipe: boolean;
+  /** R-180 — o e-mail da conta (só leitura no formulário). */
+  readonly email: string;
   readonly telefoneSugerido: string | null;
   readonly chamados: readonly ResumoDoChamado[];
 }

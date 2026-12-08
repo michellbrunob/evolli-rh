@@ -4,6 +4,7 @@
  * de ambiente — só nomes e estados. A senha do SMTP só se escreve.
  */
 import { ApiError } from "./colaboradoresClient";
+import { suporteClient, type ContatoDoSuporte } from "./suporteClient";
 import {
   clearCsrfToken,
   getCsrfToken,
@@ -180,6 +181,12 @@ export interface ServicoDoSistema {
   testarAntivirus(): Promise<{ ok: boolean; codigo: string }>;
   operacao(): Promise<Operacao>;
   contasInternas(): Promise<readonly ContaInterna[]>;
+  /** T238 — R-194: WhatsApp e link dos tutoriais do Suporte. */
+  suporte(): Promise<ContatoDoSuporte>;
+  salvarSuporte(entrada: {
+    whatsapp: string;
+    tutoriaisUrl: string;
+  }): Promise<ContatoDoSuporte>;
 }
 
 async function pedir<T>(
@@ -237,4 +244,6 @@ export const servicoDoSistemaDoServidor: ServicoDoSistema = {
   operacao: () => pedir<Operacao>("/operacao", "GET"),
   contasInternas: async () =>
     (await pedir<{ contas: ContaInterna[] }>("/contas-internas", "GET")).contas,
+  suporte: () => suporteClient.configuracao(),
+  salvarSuporte: (entrada) => suporteClient.salvarConfiguracao(entrada),
 };

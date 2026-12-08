@@ -251,6 +251,8 @@ export class SuporteService implements OnModuleInit, OnModuleDestroy {
         });
     return {
       equipe,
+      // R-180 — o e-mail da conta (só leitura no formulário).
+      email: ctx.actor.email,
       telefoneSugerido: ultimoComTelefone?.telefone ?? null,
       chamados: linhas.map((c) => ({
         ...this.resumo(c, equipe ? "equipe" : "usuario"),

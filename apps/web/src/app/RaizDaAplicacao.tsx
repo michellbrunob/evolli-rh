@@ -11,6 +11,7 @@ import {
   ehRedefinicaoDeSenha,
   paginaInstitucional,
   telaPublicaDoPortal,
+  tokenDaAvaliacao,
   tokenDaPesquisaPublica,
 } from "./rotaPublica";
 import {
@@ -39,6 +40,12 @@ const AtivarAcessoDoPortal = lazy(() =>
 const PrimeiroAcessoDoPortal = lazy(() =>
   import("../screens/publico/PrimeiroAcessoDoPortal").then((m) => ({
     default: m.PrimeiroAcessoDoPortal,
+  })),
+);
+// T238 — R-189: a avaliação do atendimento pelo link do e-mail.
+const AvaliarAtendimento = lazy(() =>
+  import("../screens/publico/AvaliarAtendimento").then((m) => ({
+    default: m.AvaliarAtendimento,
   })),
 );
 // T224 — Termos de uso, Privacidade e Central de ajuda (públicas).
@@ -103,6 +110,9 @@ export function RaizDaAplicacao() {
   const [recrutamento, setRecrutamento] = useState(() =>
     rotaPublicaDeRecrutamento(window.location.hash),
   );
+  const [avaliacao, setAvaliacao] = useState(() =>
+    tokenDaAvaliacao(window.location.hash),
+  );
 
   useEffect(() => {
     const aoMudar = () => {
@@ -111,6 +121,7 @@ export function RaizDaAplicacao() {
       setPortal(telaPublicaDoPortal(window.location.hash));
       setInstitucional(paginaInstitucional(window.location.hash));
       setRecrutamento(rotaPublicaDeRecrutamento(window.location.hash));
+      setAvaliacao(tokenDaAvaliacao(window.location.hash));
     };
     // Colar o link na barra troca só o fragmento: o navegador avisa com
     // `popstate` e `hashchange` (a ordem varia); os dois valem.
@@ -124,7 +135,9 @@ export function RaizDaAplicacao() {
 
   return (
     <Suspense fallback={null}>
-      {recrutamento?.tela === "pesquisa" ? (
+      {avaliacao !== null ? (
+        <AvaliarAtendimento key={avaliacao} token={avaliacao} />
+      ) : recrutamento?.tela === "pesquisa" ? (
         <PesquisaDoCandidato
           key={recrutamento.token}
           token={recrutamento.token}

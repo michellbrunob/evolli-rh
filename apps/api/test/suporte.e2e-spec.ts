@@ -164,6 +164,7 @@ describe("T238 — Suporte (e2e)", () => {
     (await get("/v1/suporte/chamados", cred).expect(200)).body as {
       equipe: boolean;
       telefoneSugerido: string | null;
+      email: string;
       chamados: ChamadoDaLista[];
     };
 
@@ -353,7 +354,10 @@ describe("T238 — Suporte (e2e)", () => {
     const segundo = await abrir(rhA, { tipo: "sugestao", area: "dashboard" });
     expect(segundo).toBe(numero + 1);
     // R-180 — o telefone do último chamado com telefone vem sugerido.
-    expect((await lista(rhA)).telefoneSugerido).toBe("11987654321");
+    expect(await lista(rhA)).toMatchObject({
+      telefoneSugerido: "11987654321",
+      email: "rh.supa@example.test",
+    });
     expect((await lista(rhB)).telefoneSugerido).toBeNull();
 
     const detalhe = (
