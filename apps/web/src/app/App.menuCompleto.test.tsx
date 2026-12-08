@@ -47,13 +47,8 @@ const MENSAGEM =
 
 /** Itens indisponíveis de primeiro nível, na ordem do menu. */
 // T216 — Pesquisas virou módulo (sai da lista). T224 — o Portal também.
-// T234 — o Calendário também.
-const ITENS_EM_DESENVOLVIMENTO = [
-  "Folha de Pagamento",
-  "Hub de Benefícios",
-  "Suporte",
-  "Roadmap",
-];
+// T234 — o Calendário também. T236 — o Hub de Benefícios saiu do menu.
+const ITENS_EM_DESENVOLVIMENTO = ["Folha de Pagamento", "Suporte", "Roadmap"];
 
 const navegacao = () =>
   screen.getByRole("navigation", { name: "Navegação do painel" });
@@ -164,7 +159,6 @@ describe("T209 — menu completo no desktop (expandido)", () => {
       "Liderança",
       "Folha de Pagamento",
       "Benefícios",
-      "Hub de Benefícios",
     ];
     expect(rotulos.slice(0, esperado.length)).toEqual(esperado);
     // T215 — Segurança, logo acima de Roadmap.
@@ -191,16 +185,22 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     }
   });
 
-  it("selos: Hub de Benefícios com 'Novo'; o Portal (T224) é módulo real, em Beta", () => {
+  it("selos: o Portal (T224) é módulo real, em Beta", () => {
     render(<App papelDoAtor="rh" />);
     expect(item("Portal")).not.toHaveAttribute("aria-disabled");
     expect(item("Portal").querySelector(".painel-nav__selo")).toHaveTextContent(
       "Beta",
     );
-    expect(
-      item("Hub de Benefícios").querySelector(".painel-nav__selo"),
-    ).toHaveTextContent("Novo");
   });
+
+  it.each(["rh", "dp"] as const)(
+    "T236 — %s: o Hub de Benefícios fica fora do menu; Benefícios continua",
+    (papel) => {
+      render(<App papelDoAtor={papel} />);
+      expect(navegacao()).not.toHaveTextContent("Hub de Benefícios");
+      expect(item("Benefícios")).not.toHaveAttribute("aria-disabled");
+    },
+  );
 
   it.each(ITENS_EM_DESENVOLVIMENTO)(
     "%s: desabilitado e legível, com o estado em texto e a explicação como descrição",
@@ -222,7 +222,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     act(() => item("Folha de Pagamento").focus());
     expect(document.querySelector(".dica-trilho")).toHaveTextContent(MENSAGEM);
     act(() => item("Suporte").blur());
-    fireEvent.pointerOver(item("Hub de Benefícios"));
+    fireEvent.pointerOver(item("Roadmap"));
     expect(document.querySelector(".dica-trilho")).toHaveTextContent(MENSAGEM);
   });
 
@@ -289,7 +289,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
       });
     try {
       render(<App papelDoAtor="rh" />);
-      fireEvent.click(item("Hub de Benefícios"));
+      fireEvent.click(item("Folha de Pagamento"));
       await waitFor(() => expect(visibilidadeNoFoco.length).toBeGreaterThan(0));
       expect(visibilidadeNoFoco).not.toContain("hidden");
     } finally {
@@ -310,7 +310,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
 
   it("um aviso por vez: acionar outro item troca o aviso", () => {
     render(<App papelDoAtor="rh" />);
-    fireEvent.click(item("Hub de Benefícios"));
+    fireEvent.click(item("Folha de Pagamento"));
     fireEvent.click(item("Roadmap"));
     expect(
       screen.getAllByRole("dialog", { name: "Em desenvolvimento" }),
@@ -427,7 +427,7 @@ describe("T209 — menu completo no trilho recolhido", () => {
   it("acionar no trilho abre o aviso e mantém o menu recolhido; Escape devolve o foco", () => {
     render(<App papelDoAtor="rh" />);
     recolher();
-    const botao = item("Hub de Benefícios");
+    const botao = item("Roadmap");
     act(() => botao.focus());
     fireEvent.click(botao);
     expect(aviso()).toHaveTextContent(MENSAGEM);
@@ -483,8 +483,8 @@ describe("T209 — menu compacto: uma linha por item", () => {
     expect(item("Colaboradores")).toHaveAccessibleName(
       "Colaboradores Consulta, ficha e vida funcional",
     );
-    expect(item("Hub de Benefícios")).toHaveAccessibleName(
-      "Hub de Benefícios Novo Em desenvolvimento",
+    expect(item("Folha de Pagamento")).toHaveAccessibleName(
+      "Folha de Pagamento Em desenvolvimento",
     );
   });
 
