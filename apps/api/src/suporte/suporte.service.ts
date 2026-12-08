@@ -241,8 +241,17 @@ export class SuporteService implements OnModuleInit, OnModuleDestroy {
       take: 500,
     });
     const empresas = equipe ? await this.nomesDasEmpresas(linhas) : new Map();
+    // R-180 — o telefone do último chamado com telefone pré-preenche o novo.
+    const ultimoComTelefone = equipe
+      ? null
+      : await this.prisma.chamadoSuporte.findFirst({
+          where: { solicitanteId: ctx.actor.id, telefone: { not: null } },
+          orderBy: { criadoEm: "desc" },
+          select: { telefone: true },
+        });
     return {
       equipe,
+      telefoneSugerido: ultimoComTelefone?.telefone ?? null,
       chamados: linhas.map((c) => ({
         ...this.resumo(c, equipe ? "equipe" : "usuario"),
         ...(equipe
