@@ -1,0 +1,62 @@
+# T235 — E-mails do Recrutamento (fatia 1 do mapa de e-mails)
+
+**Data:** 07/12/2026 · **Estado:** concluída na branch, PR aberta (a partir do squash da T232,
+`6d624d7`, PR #224).
+
+## Objetivo
+
+O mapa de e-mails de 07/12/2026 (referência × Evolli) encontrou duas lacunas no Recrutamento:
+
+1. quem cuida da vaga não fica sabendo, por e-mail, que chegou uma candidatura pela página de
+   carreiras; só descobre ao abrir o funil;
+2. os assuntos dos e-mails ao candidato precisam ser textos próprios do Evolli.
+
+A proprietária aprovou a fatia 1 em 07/12/2026. As demais fatias do mapa (holerite, prazos de
+férias, resumo diário de prazos, preferências de notificação, código da pesquisa identificada e
+admissão digital) ficam para as próximas tarefas.
+
+## Decisões
+
+- **D1 — Quem recebe o aviso de candidatura nova.** A vaga do Evolli não tem campo "responsável";
+  quem a criou é quem cuida dela. O aviso vai para a conta que criou a vaga, se estiver ativa e
+  ainda tiver acesso à empresa da vaga (a empresa da própria conta ou uma concessão vigente). Sem
+  essa conta, vai para as contas `rh` e `dp` ativas da empresa (os mesmos destinatários dos
+  pedidos do Portal). Sem migration.
+- **D2 — Só candidaturas que chegam de fora.** O aviso sai quando a pessoa se candidata pela
+  página de carreiras (origem `formulario`). Cadastro pelo RH, importação de currículos e escolha
+  no banco de talentos não avisam: quem fez a ação já sabe.
+- **D3 — Sem dados de contato no corpo.** O e-mail leva o nome de quem se candidatou, o título da
+  vaga e o botão para a ficha do candidato no painel. Não leva e-mail, telefone, CPF, endereço nem
+  currículo (regra geral dos e-mails do sistema, T226).
+- **D4 — Um aviso por candidatura.** Pedido único na fila (`origem` + id da candidatura +
+  destinatário): repetir o envio nunca duplica. A origem começa com `recrutamento_`, então a
+  limpeza do talento (LGPD) apaga o aviso junto.
+- **D5 — Falha não derruba a candidatura.** O aviso entra na fila depois da transação; erro na
+  fila vira só um log com ids. A resposta ao candidato não muda.
+- **D6 — Assuntos próprios** (mesma forma "Assunto: vaga" em todos):
+  - confirmação ao candidato: "Recebemos sua candidatura: {vaga}";
+  - reprovação: "Retorno do processo seletivo: {vaga}";
+  - encerramento da vaga: "Vaga encerrada: {vaga}";
+  - convite de pesquisa ao candidato: "Pesquisa do processo seletivo: {vaga}";
+  - aviso ao RH: "Novo candidato para {vaga}".
+- **D7 — Padrão dos e-mails do sistema (proprietária, 07/12/2026).** Todo e-mail novo ou revisto
+  segue esta ordem, com textos, cores e marca do Evolli: assunto com o primeiro nome, a empresa e o
+  assunto; pré-cabeçalho com a ação e a validade; título em duas linhas; saudação pelo primeiro
+  nome e um parágrafo curto; botão principal com seta e, abaixo, selos curtos (validade, uso
+  único); "como funciona" em até três passos, quando houver fluxo; endereço para copiar se o botão
+  não abrir; bloco de segurança ("não reconhece? ignore"); assinatura do RH da empresa; rodapé do
+  Evolli (o que é, acesso, LGPD, "enviado em nome de", motivo do recebimento e ano); 600 px,
+  legível em 375 px. Esta fatia não muda o modelo visual único; a revisão do modelo para esse
+  padrão é uma fatia própria.
+
+## Requisitos
+
+| ID   | Requisito                                                                                                       |
+| ---- | --------------------------------------------------------------------------------------------------------------- |
+| R-01 | Candidatura pela página de carreiras gera um aviso por e-mail a quem criou a vaga (D1, D2).                     |
+| R-02 | Conta criadora inativa ou sem acesso à empresa: o aviso vai às contas `rh` e `dp` ativas da empresa (D1).       |
+| R-03 | O corpo leva só o nome de quem se candidatou, a vaga e o botão para a ficha do candidato; nada de contato (D3). |
+| R-04 | Um aviso por candidatura e destinatário; a limpeza do talento apaga o aviso (D4).                               |
+| R-05 | Falha na fila não muda a resposta ao candidato (D5).                                                            |
+| R-06 | Cadastro pelo RH, importação e banco de talentos não geram o aviso (D2).                                        |
+| R-07 | Assuntos dos e-mails ao candidato e do aviso ao RH com os textos de D6.                                         |

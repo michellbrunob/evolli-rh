@@ -3608,10 +3608,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t233-estrutura-organizacional.md](../docs/decisions/t233-estrutura-organizacional.md).
 
-## Calendário do RH — T234 (em andamento; sem PR)
+## Calendário do RH — T234 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                                                      |
-| ------ | ---------------- | ----------------------------------------------------------------------------------------------------------- |
-| T234   | **Em andamento** | Calendário do RH (Mês, Semana, Lista, Ausências, eventos, Pendências) e pente fino do calendário do Portal. |
+| Tarefa | Estado                                    | Escopo                                                                                                      |
+| ------ | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| T234   | **Integrada (PR #225, squash `6412da8`)** | Calendário do RH (Mês, Semana, Lista, Ausências, eventos, Pendências) e pente fino do calendário do Portal. |
 
 **Decisão:** [t234-calendario.md](../docs/decisions/t234-calendario.md).
+
+## E-mails do Recrutamento — T235 (pronta para integrar)
+
+| Tarefa | Estado                               | Escopo                                                                                       |
+| ------ | ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| T235   | **Pronta para integrar (PR aberta)** | Aviso de nova candidatura a quem cuida da vaga e assuntos próprios nos e-mails ao candidato. |
+
+**Decisão:** [t235-emails-recrutamento.md](../docs/decisions/t235-emails-recrutamento.md).

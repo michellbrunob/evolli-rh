@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 233,
-  "lastRecordedTask": 234,
+  "lastIntegratedTask": 234,
+  "lastRecordedTask": 235,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T234",
-    "status": "calendario_em_andamento",
-    "reason": "T232 (pente fino do Recrutamento) integrada em main pela PR #224 (squash 6d624d7); convergida no primeiro commit da T234. T234 (Calendário do RH e pente fino do calendário do Portal) em andamento, conforme docs/decisions/t234-calendario.md."
+    "id": "T235",
+    "status": "emails_recrutamento_pronto_para_integrar",
+    "reason": "T234 (Calendário do RH e pente fino do calendário do Portal) integrada em main pela PR #225 (squash 6412da8); convergida no primeiro commit da T235. T235 (e-mails do Recrutamento, fatia 1 do mapa de e-mails) concluída na própria branch, conforme docs/decisions/t235-emails-recrutamento.md; PR aberta para integração."
   },
   "openDeliveries": [
     {
-      "id": "T234",
+      "id": "T235",
       "pullRequest": null,
-      "status": "calendario_em_andamento"
+      "status": "emails_recrutamento_pronto_para_integrar"
     }
   ],
   "requiredArtifacts": [
