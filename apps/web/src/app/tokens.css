@@ -176,6 +176,44 @@
   --status-ponto-inativo: #c7c7cc;
   --status-ponto-desligado: #d64545;
 
+  /* T234 — as seis camadas do Calendário do RH (chave, linha da célula,
+     pílula): a cor da marcação (ponto e filete), o fundo suave, a borda e o
+     texto sobre o fundo (≥ 4,5:1, conferido em `tokensDoCalendario.test`). */
+  --camada-agenda: #2f6fdb;
+  --camada-agenda-fundo: #eaf1ff;
+  --camada-agenda-borda: #b9cdf5;
+  --camada-agenda-texto: #1d4aa8;
+  --camada-ausencias: #d97706;
+  --camada-ausencias-fundo: #fff3dc;
+  --camada-ausencias-borda: #f3cf8e;
+  --camada-ausencias-texto: #8a4b00;
+  --camada-prazos: #dc3545;
+  --camada-prazos-fundo: #fdecee;
+  --camada-prazos-borda: #f4b9c0;
+  --camada-prazos-texto: #a1192b;
+  --camada-aniversarios: #c0399a;
+  --camada-aniversarios-fundo: #fdebf6;
+  --camada-aniversarios-borda: #f1b8dc;
+  --camada-aniversarios-texto: #8f1f6f;
+  --camada-dp: #7c4ddb;
+  --camada-dp-fundo: #f2edff;
+  --camada-dp-borda: #d3c4f7;
+  --camada-dp-texto: #5a2fb4;
+  --camada-datas: #0e9384;
+  --camada-datas-fundo: #e3f6f3;
+  --camada-datas-borda: #a8e0d8;
+  --camada-datas-texto: #0b6b60;
+  /* T234 — os quatro grupos de ausência (D7): férias; atestado e licença;
+     afastamento; folga e banco de horas. */
+  --ausencia-ferias: #16a34a;
+  --ausencia-ferias-fundo: #e6f6ec;
+  --ausencia-licenca: #ea6c0a;
+  --ausencia-licenca-fundo: #ffefe3;
+  --ausencia-afastamento: #7c4ddb;
+  --ausencia-afastamento-fundo: #f2edff;
+  --ausencia-folga: #0284c7;
+  --ausencia-folga-fundo: #e3f3fc;
+
   /* T207 — paleta Evolli (P-1). Aplicada só ao menu lateral, ao Dashboard e
      ao seletor de empresa; as demais telas seguem com os tokens acima.
      Contraste conferido por par (teste de contrato): texto branco sobre o
@@ -524,4 +562,18 @@ body {
   --hairline: #1a1a1a;
   --divider-soft: #666666;
   --borda-controle: #1a1a1a;
+  /* T234 — camadas do Calendário: texto preto e borda forte no alto
+     contraste (a cor da marcação segue a mesma). */
+  --camada-agenda-texto: #000000;
+  --camada-agenda-borda: #1a1a1a;
+  --camada-ausencias-texto: #000000;
+  --camada-ausencias-borda: #1a1a1a;
+  --camada-prazos-texto: #000000;
+  --camada-prazos-borda: #1a1a1a;
+  --camada-aniversarios-texto: #000000;
+  --camada-aniversarios-borda: #1a1a1a;
+  --camada-dp-texto: #000000;
+  --camada-dp-borda: #1a1a1a;
+  --camada-datas-texto: #000000;
+  --camada-datas-borda: #1a1a1a;
 }

@@ -12,6 +12,7 @@ import {
   isDashboardResource,
   isPortalResource,
   isRecrutamentoResource,
+  isCalendarioResource,
   isContatosResource,
   isContratoResource,
   isOrganogramaResource,
@@ -54,9 +55,13 @@ export function evaluatePermission(
   // redefinição de MFA (`mfa`, nunca a própria) e a trilha (`access_log`,
   // só leitura). Toda leitura de dado sensível dele vai para a trilha
   // (AuthorizationGuard). Os demais papéis seguem exatamente a matriz.
+  //
+  // T234 (D1) — o Calendário do RH é a outra exceção: o master técnico só
+  // lê. O ramo próprio decide.
   if (
     subject.role === "master_tecnico" &&
-    !RECURSOS_DE_CONTA.has(target.resource)
+    !RECURSOS_DE_CONTA.has(target.resource) &&
+    !isCalendarioResource(target.resource)
   ) {
     return true;
   }
@@ -138,6 +143,9 @@ export function evaluatePermission(
       }
       if (isRecrutamentoResource(target.resource)) {
         return evaluateRecrutamento(subject, target);
+      }
+      if (isCalendarioResource(target.resource)) {
+        return evaluateCalendario(subject, target);
       }
       if (isEscalaResource(target.resource)) {
         // T215 — mesma matriz das ausências (rh e dp operam na empresa
@@ -1017,6 +1025,29 @@ function evaluateRecrutamento(
       : ["read", "create", "alter"];
   if (!acoes.includes(target.action)) return false;
   if (subject.role !== "rh") return false;
+  if (subject.companyId === null) return false;
+  return target.targetCompanyId !== undefined
+    ? isSameCompany(subject, target)
+    : true;
+}
+
+/**
+ * T234 — Calendário do RH (D1). Duas fases, como os demais ramos: sem
+ * empresa-alvo decide a CAPACIDADE; com ela, a FRONTEIRA.
+ *
+ * - `rh` e `dp`: `read`, `create` e `alter`, só com empresa ativa e na
+ *   própria empresa;
+ * - `master_tecnico`: só `read` (D1), com ou sem empresa ativa — sem ela, o
+ *   serviço exige a empresa pedida e a leitura é auditada;
+ * - os demais papéis (gestor e colaborador inclusive): negados.
+ */
+function evaluateCalendario(
+  subject: AuthorizationSubject,
+  target: AuthorizationTarget,
+): boolean {
+  if (subject.role === "master_tecnico") return target.action === "read";
+  if (!["read", "create", "alter"].includes(target.action)) return false;
+  if (subject.role !== "rh" && subject.role !== "dp") return false;
   if (subject.companyId === null) return false;
   return target.targetCompanyId !== undefined
     ? isSameCompany(subject, target)

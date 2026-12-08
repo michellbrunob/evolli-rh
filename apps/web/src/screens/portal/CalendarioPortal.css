@@ -292,6 +292,37 @@
   background: currentColor;
 }
 
+/* T234 (R-20) — uma bolinha por tipo no dia da faixa da semana. */
+.portal-calendario__dia-pontos {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.portal-calendario__dia-ponto--feriado {
+  background: var(--status-success-ink);
+}
+
+.portal-calendario__dia-ponto--aniversario {
+  background: var(--evolli-verde-agua-escuro);
+}
+
+.portal-calendario__dia-ponto--ausencia {
+  background: var(--status-warning-ink);
+}
+
+.portal-calendario__dia-ponto--evento {
+  background: var(--color-action);
+}
+
+/* T234 (R-20) — a presença no próximo evento e o atalho para Férias. */
+.portal-calendario__presenca {
+  font-weight: var(--weight-strong);
+}
+
+.portal-calendario__atalho {
+  margin-top: var(--space-xs);
+}
+
 /* T224 — conferência visual: o mês à esquerda e "Próximos" estreito à
    direita (no celular, "Próximos" vem antes). */
 .portal-calendario__corpo {

@@ -324,6 +324,17 @@ export const RECRUTAMENTO_RESOURCES = [
 export type RecrutamentoResource = (typeof RECRUTAMENTO_RESOURCES)[number];
 
 /**
+ * T234 — Calendário do RH (D1): `calendario` cobre a agenda da equipe
+ * (eventos, tarefas, repetição), "Toda a empresa" no Mural, as Pendências,
+ * o limite de fora e as preferências. `rh` e `dp` leem, criam e alteram na
+ * empresa ativa; o `master_tecnico` SÓ lê (exceção deliberada ao acesso
+ * total da T221, decidida na D1); os demais papéis são negados.
+ */
+export const CALENDARIO_RESOURCES = ["calendario"] as const;
+
+export type CalendarioResource = (typeof CALENDARIO_RESOURCES)[number];
+
+/**
  * Recursos/ações desta fatia (matriz §3 da spec). Módulos futuros (Etapa 1+)
  * estendem este union — nunca reduzem o que já está aqui.
  */
@@ -357,7 +368,8 @@ export type AuthorizationResource =
   | ComentarioResource
   | DashboardResource
   | PortalResource
-  | RecrutamentoResource;
+  | RecrutamentoResource
+  | CalendarioResource;
 
 export type AuthorizationAction =
   | "read"
@@ -516,4 +528,10 @@ export function isPdiResource(
   resource: AuthorizationResource,
 ): resource is PdiResource {
   return (PDI_RESOURCES as readonly string[]).includes(resource);
+}
+
+export function isCalendarioResource(
+  resource: AuthorizationResource,
+): resource is CalendarioResource {
+  return (CALENDARIO_RESOURCES as readonly string[]).includes(resource);
 }

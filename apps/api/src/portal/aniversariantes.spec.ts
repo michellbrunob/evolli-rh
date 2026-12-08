@@ -56,3 +56,15 @@ describe("T225 (C-01) — aniversários no Início do Portal", () => {
     expect(aniversariosDoInicio(pessoas, "2026-11-02", "x")).toEqual([]);
   });
 });
+
+describe("T234 — 29/02 no Início do Portal", () => {
+  it("em ano não bissexto, cai em 28/02", () => {
+    expect(
+      aniversariosDoInicio(
+        [{ colaboradorId: "c1", nome: "Lia", mesDia: "02-29" }],
+        "2027-02-10",
+        "x",
+      ),
+    ).toEqual([{ nome: "Lia", dia: "2027-02-28", voce: false }]);
+  });
+});

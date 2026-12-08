@@ -3592,11 +3592,11 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t231-recrutamento-fatia-2.md](../docs/decisions/t231-recrutamento-fatia-2.md).
 
-## Recrutamento (pente fino) — T232 (em andamento; sem PR)
+## Recrutamento (pente fino) — T232 (integrada)
 
-| Tarefa | Estado                               | Escopo                                                                                                           |
-| ------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| T232   | **Pronta para integrar (PR aberta)** | Pente fino tela por tela do Recrutamento (Vagas e Banco de talentos) contra a referência, lista R-127 em diante. |
+| Tarefa | Estado                                    | Escopo                                                                                                           |
+| ------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| T232   | **Integrada (PR #224, squash `6d624d7`)** | Pente fino tela por tela do Recrutamento (Vagas e Banco de talentos) contra a referência, lista R-127 em diante. |
 
 **Decisão:** [t232-recrutamento-pente-fino.md](../docs/decisions/t232-recrutamento-pente-fino.md).
 
@@ -3607,3 +3607,11 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 | T233   | **Integrada (PR #223, squash `a56c35a`)** | Estrutura organizacional numa página só, no padrão de lista, janela, filtro e pílula dos demais módulos. |
 
 **Decisão:** [t233-estrutura-organizacional.md](../docs/decisions/t233-estrutura-organizacional.md).
+
+## Calendário do RH — T234 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                                      |
+| ------ | ---------------- | ----------------------------------------------------------------------------------------------------------- |
+| T234   | **Em andamento** | Calendário do RH (Mês, Semana, Lista, Ausências, eventos, Pendências) e pente fino do calendário do Portal. |
+
+**Decisão:** [t234-calendario.md](../docs/decisions/t234-calendario.md).

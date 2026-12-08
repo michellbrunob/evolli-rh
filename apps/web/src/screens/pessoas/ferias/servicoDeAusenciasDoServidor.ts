@@ -10,6 +10,7 @@ import {
   enviarAnexoDaAusencia,
   excluirAusencia,
   listarAusencias,
+  obterAusencia,
   obterAnexoDaAusencia,
   removerAnexoDaAusencia,
   recusarAusencia,
@@ -25,6 +26,7 @@ import type { ServicoDeAusencias } from "./tiposAusencia";
 
 export const servicoDeAusenciasDoServidor: ServicoDeAusencias = {
   listar: (consulta) => listarAusencias(consulta),
+  obter: (id) => obterAusencia(id),
   registrar: (nova) => registrarAusencia(nova),
   simular: (consulta) => simularAusencia(consulta),
   aprovar: (id, mensagem, comunicar) =>

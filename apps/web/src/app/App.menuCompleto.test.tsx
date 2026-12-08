@@ -47,8 +47,8 @@ const MENSAGEM =
 
 /** Itens indisponíveis de primeiro nível, na ordem do menu. */
 // T216 — Pesquisas virou módulo (sai da lista). T224 — o Portal também.
+// T234 — o Calendário também.
 const ITENS_EM_DESENVOLVIMENTO = [
-  "Calendário",
   "Folha de Pagamento",
   "Hub de Benefícios",
   "Suporte",
@@ -222,7 +222,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     act(() => item("Folha de Pagamento").focus());
     expect(document.querySelector(".dica-trilho")).toHaveTextContent(MENSAGEM);
     act(() => item("Suporte").blur());
-    fireEvent.pointerOver(item("Calendário"));
+    fireEvent.pointerOver(item("Hub de Benefícios"));
     expect(document.querySelector(".dica-trilho")).toHaveTextContent(MENSAGEM);
   });
 
@@ -266,6 +266,16 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     expect(item("Banco de talentos")).toHaveAttribute("aria-current", "page");
   });
 
+  it("T234 — Calendário é módulo: navega pela URL própria e abre a tela", () => {
+    render(<App papelDoAtor="rh" destinoInicial="dashboard" />);
+    const calendario = item("Calendário");
+    expect(calendario).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(calendario);
+    expect(window.location.hash).toBe("#/calendario");
+    expect(item("Calendário")).toHaveAttribute("aria-current", "page");
+    expect(aviso()).toBeNull();
+  });
+
   it("o foco só entra no aviso já posicionado e visível (o navegador ignora foco em elemento oculto)", async () => {
     const original = HTMLElement.prototype.focus;
     const visibilidadeNoFoco: string[] = [];
@@ -279,7 +289,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
       });
     try {
       render(<App papelDoAtor="rh" />);
-      fireEvent.click(item("Calendário"));
+      fireEvent.click(item("Hub de Benefícios"));
       await waitFor(() => expect(visibilidadeNoFoco.length).toBeGreaterThan(0));
       expect(visibilidadeNoFoco).not.toContain("hidden");
     } finally {
@@ -300,7 +310,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
 
   it("um aviso por vez: acionar outro item troca o aviso", () => {
     render(<App papelDoAtor="rh" />);
-    fireEvent.click(item("Calendário"));
+    fireEvent.click(item("Hub de Benefícios"));
     fireEvent.click(item("Roadmap"));
     expect(
       screen.getAllByRole("dialog", { name: "Em desenvolvimento" }),
@@ -436,7 +446,9 @@ describe("T209 — menu completo na gaveta do celular (375 px)", () => {
     render(<App papelDoAtor="rh" />);
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     const gaveta = screen.getByRole("dialog", { name: "Menu de navegação" });
-    const botao = within(gaveta).getByRole("button", { name: /^Calendário/ });
+    const botao = within(gaveta).getByRole("button", {
+      name: /^Folha de Pagamento/,
+    });
     act(() => botao.focus());
     fireEvent.click(botao);
     const caixa = aviso()!;

@@ -24,6 +24,12 @@ import type { AlvoDoPortal } from "./portal.guard";
 import { RecusaDoPortalException } from "./recusa-do-portal";
 import { MuralService } from "./mural/mural.service";
 import { aniversariosDoInicio } from "./aniversariantes";
+import {
+  JANELA_DOS_PROXIMOS_DIAS,
+  aniversariosDoMes,
+  feriadosDaUnidade,
+  proximosDoCalendario,
+} from "./proximos-do-calendario";
 import { senhaDoPortalValida } from "./regras-portal";
 import { tempoDaPesquisaNoPortal } from "./regras-pedidos";
 
@@ -260,19 +266,40 @@ export class PortalEuService {
     }));
   }
 
-  private async feriadosLocais(alvo: AlvoDoPortal, de: Dia, ate: Dia) {
-    const locais = await this.prisma.escalaFeriadoLocal.findMany({
-      where: {
-        empresaId: alvo.empresaId,
-        arquivadoEm: null,
-        data: {
-          gte: new Date(`${de}T00:00:00.000Z`),
-          lte: new Date(`${ate}T00:00:00.000Z`),
+  /**
+   * T234 (R-20, D17) — os feriados locais e pontos facultativos que valem
+   * para a pessoa: os sem unidade e os da unidade da lotação vigente.
+   * `fecha` diz se o dia fecha (o ponto facultativo não fecha).
+   */
+  private async feriadosLocaisComTipo(alvo: AlvoDoPortal, de: Dia, ate: Dia) {
+    const [locais, lotacoes] = await Promise.all([
+      this.prisma.escalaFeriadoLocal.findMany({
+        where: {
+          empresaId: alvo.empresaId,
+          arquivadoEm: null,
+          data: {
+            gte: new Date(`${de}T00:00:00.000Z`),
+            lte: new Date(`${ate}T00:00:00.000Z`),
+          },
         },
-      },
-      select: { data: true, nome: true },
-    });
-    return locais.map((f) => ({ dia: diaDe(f.data), nome: f.nome }));
+        select: { data: true, nome: true, tipo: true, unidadeIds: true },
+      }),
+      lotacoesVigentes(this.prisma, alvo.empresaId, [alvo.colaboradorId]),
+    ]);
+    const unidadeId = lotacoes.get(alvo.colaboradorId)?.unidade?.id ?? null;
+    return feriadosDaUnidade(locais, unidadeId).map((f) => ({
+      dia: diaDe(f.data),
+      nome: f.nome,
+      fecha: f.tipo !== "ponto_facultativo",
+    }));
+  }
+
+  /** Os feriados locais da pessoa, só com o dia e o nome. */
+  private async feriadosLocais(alvo: AlvoDoPortal, de: Dia, ate: Dia) {
+    return (await this.feriadosLocaisComTipo(alvo, de, ate)).map((f) => ({
+      dia: f.dia,
+      nome: f.nome,
+    }));
   }
 
   private feriadosNacionais(de: Dia, ate: Dia) {
@@ -281,6 +308,7 @@ export class PortalEuService {
       .map((d) => ({
         dia: d,
         nome: NOMES_DOS_FERIADOS[d.slice(5)] ?? "Feriado",
+        fecha: true,
       }));
   }
 
@@ -311,7 +339,7 @@ export class PortalEuService {
     const ate = ultimoDiaDoMes(mes);
     const [aniversarios, locais, ausencias] = await Promise.all([
       this.aniversarios(alvo),
-      this.feriadosLocais(alvo, de, ate),
+      this.feriadosLocaisComTipo(alvo, de, ate),
       this.prisma.ausencia.findMany({
         where: {
           colaboradorId: alvo.colaboradorId,
@@ -334,14 +362,7 @@ export class PortalEuService {
       feriados: [...this.feriadosNacionais(de, ate), ...locais].sort((a, b) =>
         a.dia.localeCompare(b.dia),
       ),
-      aniversarios: aniversarios
-        .filter((a) => a.mesDia.slice(0, 2) === mes.slice(5))
-        .map((a) => ({
-          nome: a.nome,
-          dia: `${mes.slice(0, 4)}-${a.mesDia}`,
-          voce: a.colaboradorId === alvo.colaboradorId,
-        }))
-        .sort((a, b) => a.dia.localeCompare(b.dia)),
+      aniversarios: aniversariosDoMes(aniversarios, mes, alvo.colaboradorId),
       ausencias: ausencias.map((a) => ({
         id: a.id,
         tipo: a.tipo,
@@ -362,74 +383,72 @@ export class PortalEuService {
   }
 
   /**
-   * "Próximos": até 4 itens a partir de hoje, atravessando os meses
-   * (feriados, aniversários e as próprias ausências), nos 120 dias seguintes.
+   * T234 (R-20) — "Próximos" (90 dias): o próximo evento com a resposta de
+   * presença, as próximas férias aprovadas (com a volta) e até 4 feriados e
+   * aniversários. Nada da coluna "só RH e DP" (D17).
    */
   private async proximos(
     alvo: AlvoDoPortal,
     aniversarios: { colaboradorId: string; nome: string; mesDia: string }[],
   ) {
     const hoje = hojeEmSaoPaulo();
-    const ate = somarDias(hoje, 120);
-    const [locais, ausencias] = await Promise.all([
-      this.feriadosLocais(alvo, hoje, ate),
+    const ate = somarDias(hoje, JANELA_DOS_PROXIMOS_DIAS);
+    // A volta pode cair depois da janela: os dias fechados vão um mês além.
+    const [locais, ferias, eventos] = await Promise.all([
+      this.feriadosLocaisComTipo(alvo, hoje, somarDias(ate, 31)),
       this.prisma.ausencia.findMany({
         where: {
           colaboradorId: alvo.colaboradorId,
           empresaId: alvo.empresaId,
           excluidaEm: null,
-          status: {
-            in: [...STATUS_QUE_OCUPAM, "aguardando_rh", "aguardando_gestor"],
-          },
-          inicio: {
-            gte: new Date(`${hoje}T00:00:00.000Z`),
-            lte: new Date(`${ate}T00:00:00.000Z`),
-          },
+          tipo: "ferias",
+          status: "aprovada",
+          fim: { gte: new Date(`${hoje}T00:00:00.000Z`) },
+          inicio: { lte: new Date(`${ate}T00:00:00.000Z`) },
         },
-        select: { tipo: true, inicio: true },
+        select: { inicio: true, fim: true },
       }),
+      this.mural.eventosEntre(
+        alvo.empresaId,
+        new Date(`${hoje}T00:00:00.000-03:00`),
+        new Date(`${somarDias(ate, 1)}T00:00:00.000-03:00`),
+      ),
     ]);
-    const ano = Number(hoje.slice(0, 4));
-    const itens: { dia: string; nome: string; tipo: string; voce?: boolean }[] =
-      [
-        ...this.feriadosNacionais(hoje, ate).map((f) => ({
-          ...f,
-          tipo: "feriado",
-        })),
-        ...locais.map((f) => ({ ...f, tipo: "feriado" })),
-        ...aniversarios.map((a) => {
-          const esteAno = `${ano}-${a.mesDia}`;
-          return {
-            dia: esteAno >= hoje ? esteAno : `${ano + 1}-${a.mesDia}`,
-            nome: a.nome,
-            tipo: "aniversario",
-            voce: a.colaboradorId === alvo.colaboradorId,
-          };
-        }),
-        ...ausencias.map((a) => ({
-          dia: diaDe(a.inicio),
-          nome: a.tipo,
-          tipo: "ausencia",
-        })),
-        // T225 — os eventos do mural também entram nos próximos.
-        ...(
-          await this.mural.eventosEntre(
-            alvo.empresaId,
-            new Date(`${hoje}T00:00:00.000-03:00`),
-            new Date(`${somarDias(ate, 1)}T00:00:00.000-03:00`),
-          )
-        ).map((e) => ({
-          dia: diaEmSaoPaulo(e.inicio),
-          nome: e.titulo,
-          tipo: "evento",
-        })),
-      ];
-    return itens
-      .filter((i) => i.dia >= hoje && i.dia <= ate)
-      .sort(
-        (a, b) => a.dia.localeCompare(b.dia) || a.nome.localeCompare(b.nome),
-      )
-      .slice(0, 4);
+    const primeiro = eventos[0];
+    const presenca = primeiro
+      ? await this.prisma.muralPresenca.findUnique({
+          where: {
+            publicacaoId_usuarioId: {
+              publicacaoId: primeiro.id,
+              usuarioId: alvo.userId,
+            },
+          },
+          select: { resposta: true },
+        })
+      : null;
+    return proximosDoCalendario({
+      hoje,
+      colaboradorId: alvo.colaboradorId,
+      feriados: [
+        ...this.feriadosNacionais(hoje, ate),
+        ...locais.filter((f) => f.dia <= ate),
+      ],
+      aniversarios,
+      eventos: primeiro
+        ? [
+            {
+              ...primeiro,
+              formato: primeiro.formato === "online" ? "online" : "local",
+              dia: diaEmSaoPaulo(primeiro.inicio),
+              presenca: presenca?.resposta ?? null,
+            },
+          ]
+        : [],
+      ferias: ferias
+        .filter((f) => f.fim !== null)
+        .map((f) => ({ inicio: diaDe(f.inicio), fim: diaDe(f.fim!) })),
+      fechados: new Set(locais.filter((f) => f.fecha).map((f) => f.dia)),
+    });
   }
 
   // ------------------------------------------------------------ escala e ponto

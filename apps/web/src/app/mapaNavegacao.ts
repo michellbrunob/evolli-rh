@@ -524,6 +524,22 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
     ],
   },
   {
+    // T234 — Calendário do RH (Pessoas › Calendário): agenda da equipe,
+    // quem está fora, prazos, aniversários, obrigações do DP e feriados. RH
+    // e DP editam; o master técnico só lê. O servidor decide cada requisição.
+    titulo: "Calendário",
+    icone: "calendario",
+    destinos: [
+      {
+        id: "calendario",
+        label: "Calendário",
+        subRotulo: "Agenda, ausências, prazos e datas",
+        estado: "funcional",
+        papeis: ["rh", "dp", "master_tecnico"],
+      },
+    ],
+  },
+  {
     titulo: "Liderança",
     icone: "lideranca",
     destinos: [
@@ -918,6 +934,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "pagina-de-carreiras",
     "banco-de-talentos",
     "pesquisas",
+    // T234 — Calendário do RH.
+    "calendario",
     // T218 — Desenvolvimento (PDI): RH e DP operam.
     "desenvolvimento",
     "organograma",
@@ -948,6 +966,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     // T224 — Portal do colaborador (convites e aprovação de dados).
     "portal-colaborador",
     "pesquisas",
+    // T234 — Calendário do RH.
+    "calendario",
     // T218 — Desenvolvimento (PDI): RH e DP operam.
     "desenvolvimento",
     "organograma",
@@ -981,6 +1001,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "pagina-de-carreiras",
     "banco-de-talentos",
     "pesquisas",
+    // T234 — Calendário do RH.
+    "calendario",
     "desenvolvimento",
     "organograma",
     "cadastros",

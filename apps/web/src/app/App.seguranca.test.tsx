@@ -148,6 +148,8 @@ describe("T215 — Segurança no menu", () => {
       "Recrutamento",
       // T216 — Pesquisas (Pessoas › Pesquisas).
       "Pesquisas",
+      // T234 — Calendário (Pessoas › Calendário).
+      "Calendário",
       "Liderança",
       // T215 — Benefícios (Remuneração).
       "Benefícios",

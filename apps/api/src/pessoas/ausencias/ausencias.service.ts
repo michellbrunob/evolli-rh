@@ -409,6 +409,23 @@ export class AusenciasService {
     };
   }
 
+  /** T234 — uma ausência pelo id; de outra empresa ou excluída, 404. */
+  async obter(
+    ausenciaId: string,
+    ctx: PessoasAuditContext,
+  ): Promise<AusenciaApi> {
+    const empresaId = this.empresaDaSessao(ctx, "leitura");
+    const linha = await this.prisma.ausencia.findFirst({
+      where: { id: ausenciaId, empresaId, excluidaEm: null },
+      include: INCLUSAO,
+    });
+    if (!linha) {
+      return this.auditoria.negarAcesso(ctx, "ausencia", ausenciaId, empresaId);
+    }
+    const fotos = await this.fotos(empresaId, [linha.colaboradorId]);
+    return paraApi(linha, fotos, veAnexo(ctx));
+  }
+
   private async indicadores(
     empresaId: string,
     hoje: Dia,

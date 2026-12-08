@@ -82,6 +82,23 @@ export class AusenciasController {
     });
   }
 
+  /** T234 — uma ausência pelo id (o mesmo formato da lista), para editar. */
+  @Get(":ausenciaId")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("ausencia", "read")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Obtém uma ausência da empresa ativa" })
+  async obter(
+    @Param("ausenciaId", ParseUUIDPipe) ausenciaId: string,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.service.obter(ausenciaId, {
+      actor,
+      metadata: extractRequestMetadata(req),
+    });
+  }
+
   @Post()
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("ausencia", "create")

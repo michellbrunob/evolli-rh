@@ -441,6 +441,15 @@ export const AUDIT_ACTIONS = [
   "recrutamento_documento_baixado",
   "recrutamento_anotacao_editada",
   "recrutamento_reprovacao_avisada",
+  // T234 — Calendário do RH: só ids (evento ou empresa) — nunca título,
+  // anotação, local, pessoas ou datas.
+  "calendario_evento_criado",
+  "calendario_evento_alterado",
+  "calendario_evento_arquivado",
+  "calendario_ocorrencia_alterada",
+  "calendario_serie_dividida",
+  "calendario_pendencia_marcada",
+  "calendario_limite_alterado",
 ] as const satisfies readonly AuditAction[];
 
 /**
@@ -602,7 +611,12 @@ export type AuditResource =
   | "recrutamento_pesquisa"
   // T232 — pergunta do roteiro e documento extra da candidatura.
   | "recrutamento_roteiro"
-  | "recrutamento_documento";
+  | "recrutamento_documento"
+  // T234 — Calendário do RH: o recurso do RBAC (negações do guard, e o
+  // limite e as pendências, com o id da EMPRESA) e o evento (o `resourceId`
+  // é o id do EVENTO). Nunca título, anotação, local, pessoas ou datas.
+  | "calendario"
+  | "calendario_evento";
 
 export type RecordAuditEventInput =
   | {

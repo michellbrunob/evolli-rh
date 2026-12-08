@@ -332,6 +332,11 @@ async function gravar<T>(url: string, corpo?: unknown): Promise<T> {
 }
 
 /** Lista as ausências da empresa ativa, com os indicadores do escopo. */
+/** T234 — uma ausência pelo id (o mesmo formato da lista). */
+export function obterAusencia(ausenciaId: string): Promise<AusenciaApi> {
+  return ler(`${BASE}/ausencias/${encodeURIComponent(ausenciaId)}`);
+}
+
 export function listarAusencias(
   query: ListarAusenciasQuery,
 ): Promise<ListagemDeAusenciasApi> {

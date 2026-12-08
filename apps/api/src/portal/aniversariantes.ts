@@ -1,3 +1,5 @@
+import { aniversarioNoAno } from "../calendario/regras-datas";
+
 /**
  * T224 — os próximos aniversariantes da empresa, para o Portal do RH. Só o
  * dia e o mês ("MM-DD") saem daqui: o ano de nascimento nunca é exposto.
@@ -52,8 +54,10 @@ export function aniversariosDoInicio(
   const base = Date.parse(`${hoje}T00:00:00Z`);
   return pessoas
     .map((p) => {
-      const esteAno = `${ano}-${p.mesDia}`;
-      const dia = esteAno >= hoje ? esteAno : `${ano + 1}-${p.mesDia}`;
+      // T234 — 29/02 vira 28/02 em ano não bissexto.
+      const esteAno = aniversarioNoAno(p.mesDia, ano);
+      const dia =
+        esteAno >= hoje ? esteAno : aniversarioNoAno(p.mesDia, ano + 1);
       const dias = Math.round((Date.parse(`${dia}T00:00:00Z`) - base) / 864e5);
       return { p, dia, dias };
     })
