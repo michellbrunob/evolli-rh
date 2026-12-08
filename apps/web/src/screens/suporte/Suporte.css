@@ -68,10 +68,7 @@
 }
 
 .suporte__vazio {
-  padding: var(--space-xl) var(--space-md);
-  border: var(--divisor);
-  border-radius: var(--radius-md);
-  background: var(--surface-canvas);
+  display: grid;
 }
 
 /* Barra: pílulas com contagem + busca. */
