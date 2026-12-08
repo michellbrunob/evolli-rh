@@ -106,7 +106,6 @@ describe("T211 — menu por papel (correção final)", () => {
       "Remuneração",
       "Folha de Pagamento",
       "Benefícios",
-      "Hub de Benefícios",
       "Empresas",
       "Equipe e permissões",
       "Permissões de acesso",
@@ -131,7 +130,6 @@ describe("T211 — menu por papel (correção final)", () => {
       "Calendário",
       "Folha de Pagamento",
       "Benefícios",
-      "Hub de Benefícios",
       "Suporte",
       // T215 — Segurança, logo acima de Roadmap.
       "Segurança",
@@ -153,7 +151,6 @@ describe("T211 — menu por papel (correção final)", () => {
       "Liderança",
       "Folha de Pagamento",
       "Benefícios",
-      "Hub de Benefícios",
       "Suporte",
       // T215 — Segurança, logo acima de Roadmap.
       "Segurança",
@@ -232,7 +229,6 @@ describe("T211 — árvore do menu", () => {
       "Liderança",
       "Folha de Pagamento",
       "Benefícios",
-      "Hub de Benefícios",
       "Suporte",
       // T215 — Segurança, logo acima de Roadmap.
       "Segurança",

@@ -777,11 +777,13 @@ describe("módulo, submenu e destino ativo (T159 — evolução visual)", () => 
     // Administração do Sistema é módulo, mas só do master_tecnico: o rh
     // não o vê. T224 — o Portal virou módulo (sai dos em desenvolvimento).
     // T229 — Recrutamento também virou módulo. T234 — e o Calendário.
+    // T236 — o Hub de Benefícios saiu do menu: sobram Folha, Suporte e
+    // Roadmap em desenvolvimento.
     const modulosNoMenu = MENU_LATERAL.flatMap((secao) =>
       secao.entradas.filter((e) => e.tipo === "modulo"),
     ).length;
     expect(modulosNoMenu).toBe(11);
-    expect(icones.length).toBe(modulosNoMenu - 1 + 4);
+    expect(icones.length).toBe(modulosNoMenu - 1 + 3);
     for (const icone of icones) {
       expect(icone).toHaveAttribute("aria-hidden", "true");
       expect(icone).toHaveAttribute("focusable", "false");

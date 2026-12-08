@@ -39,7 +39,6 @@
  */
 import {
   IconeFolha,
-  IconeHubBeneficios,
   IconeRoadmap,
   IconeSuporte,
   type IconeDoEcossistema,
@@ -218,14 +217,8 @@ export const MENU_LATERAL: readonly SecaoDoMenu[] = [
         grupo: "Benefícios",
         rotulo: "Benefícios",
       },
-      {
-        tipo: "em-desenvolvimento",
-        id: "hub-de-beneficios",
-        rotulo: "Hub de Benefícios",
-        icone: IconeHubBeneficios,
-        papeis: PAPEIS_OPERACAO_DE_PESSOAS,
-        selo: "Novo",
-      },
+      // T236 — o Hub de Benefícios saiu do menu: não será usado no momento
+      // (decisão da proprietária, 08/12/2026).
     ],
   },
   {
