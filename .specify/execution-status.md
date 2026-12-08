@@ -3624,10 +3624,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t235-emails-recrutamento.md](../docs/decisions/t235-emails-recrutamento.md).
 
-## Hub de Benefícios fora do menu — T236 (em andamento; sem PR)
+## Hub de Benefícios fora do menu — T236 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                           |
-| ------ | ---------------- | -------------------------------------------------------------------------------- |
-| T236   | **Em andamento** | Tirar do menu lateral o item "Hub de Benefícios", que não será usado no momento. |
+| Tarefa | Estado                                    | Escopo                                                                           |
+| ------ | ----------------------------------------- | -------------------------------------------------------------------------------- |
+| T236   | **Integrada (PR #227, squash `8d52e6a`)** | Tirar do menu lateral o item "Hub de Benefícios", que não será usado no momento. |
 
 **Decisão:** [t236-desabilitar-hub-de-beneficios.md](../docs/decisions/t236-desabilitar-hub-de-beneficios.md).
+
+## Envios e downloads sem antivírus em uso — T237 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                                         |
+| ------ | ---------------- | -------------------------------------------------------------------------------------------------------------- |
+| T237   | **Em andamento** | Sem antivírus em uso, nenhum envio é travado e os arquivos abrem normalmente, em todos os módulos com arquivo. |
+
+**Decisão:** [t237-upload-sem-antivirus.md](../docs/decisions/t237-upload-sem-antivirus.md).
