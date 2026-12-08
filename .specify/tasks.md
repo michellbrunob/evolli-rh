@@ -3836,14 +3836,24 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         Portal, que continuam como estão.
 
 134.  **T237 - Envios e downloads sem antivírus em uso**
-      - **Estado:** em andamento na própria branch, a partir do squash da T236 em `main`
-        (`8d52e6a`, PR #227). Sem PR.
+      - **Estado:** integrada em `main` pela PR #228 (squash `3cd4fb9`, 08/12/2026). Convergida no
+        primeiro commit da T238.
       - **Objetivo:** sem antivírus em uso (não configurado ou desligado pelo master), nenhum envio
         é travado e os arquivos abrem e baixam normalmente, em todos os módulos com arquivo —
         decisão da proprietária e da diretoria (08/12/2026), que substitui a D11 da T235, conforme
         o [documento de decisão](../docs/decisions/t237-upload-sem-antivirus.md).
       - **Fora de escopo:** antivírus configurado e fora do ar (continua recusando, trava da
         T213) e a ligação do ClamAV real (projeto futuro).
+
+135.  **T238 - Módulo Suporte**
+      - **Estado:** em andamento na própria branch, a partir do squash da T237 em `main`
+        (`3cd4fb9`, PR #228). Sem PR.
+      - **Objetivo:** trocar o item "Em desenvolvimento" do rodapé do menu pelo módulo Suporte:
+        abertura e acompanhamento de chamados, categorias, prioridades, situações, conversa,
+        anexos, avisos e visão por papel, conforme o
+        [documento de decisão](../docs/decisions/t238-suporte.md).
+      - **Fora de escopo:** a Central de ajuda (FAQ, base de conhecimento e tutoriais), que é a
+        última entrega antes da produção.
 
 ## Regra obrigatória para as próximas tarefas
 
