@@ -37,11 +37,11 @@ export function assuntoDoEmail(
 ): string {
   switch (tipo) {
     case "confirmacao":
-      return `Candidatura recebida · ${vaga}`;
+      return `Recebemos sua candidatura: ${vaga}`;
     case "reprovacao":
-      return `Atualização sobre sua candidatura · ${vaga}`;
+      return `Retorno do processo seletivo: ${vaga}`;
     case "encerramento":
-      return `Atualização sobre o processo seletivo: ${vaga}`;
+      return `Vaga encerrada: ${vaga}`;
   }
 }
 
@@ -113,7 +113,7 @@ export function emailDaPesquisaAoCandidato(d: {
   readonly token: string;
 }): EmailDoCandidato {
   return {
-    assunto: `Uma etapa do processo seletivo · ${d.vaga}`,
+    assunto: `Pesquisa do processo seletivo: ${d.vaga}`,
     conteudo: montarEmail({
       empresa: d.empresa,
       titulo: "Responda a uma pesquisa",
@@ -126,6 +126,67 @@ export function emailDaPesquisaAoCandidato(d: {
         caminho: `#/pesquisa-candidato/${d.token}`,
       },
       observacao: `Você recebeu este e-mail porque se candidatou a uma vaga da ${d.empresa}. Este endereço não recebe respostas.`,
+    }),
+  };
+}
+
+/**
+ * T235 — R-01..R-04: o aviso de candidatura nova a quem cuida da vaga.
+ * Pedido único por candidatura e destinatário. O prefixo `recrutamento_`
+ * faz a limpeza do talento (LGPD) apagar o aviso junto.
+ */
+export const ORIGEM_DA_NOVA_CANDIDATURA = "recrutamento_nova_candidatura";
+
+/** A conta que criou a vaga, como a fila precisa dela (D1). */
+export interface CriadorDaVaga {
+  readonly email: string;
+  readonly ativo: boolean;
+  /** A empresa da própria conta ou uma concessão vigente. */
+  readonly temAcesso: boolean;
+}
+
+/**
+ * D1 — quem recebe: a conta que criou a vaga, se ainda ativa e com acesso à
+ * empresa; sem ela, as contas `rh` e `dp` ativas da empresa.
+ */
+export function destinosDoAvisoDeCandidatura(
+  criador: CriadorDaVaga | null,
+  rhDaEmpresa: readonly string[],
+): { destinos: string[]; porCriar: boolean } {
+  if (criador && criador.ativo && criador.temAcesso) {
+    return { destinos: [criador.email.trim().toLowerCase()], porCriar: true };
+  }
+  return { destinos: [...rhDaEmpresa], porCriar: false };
+}
+
+/**
+ * D3 — só o nome de quem se candidatou, a vaga e o botão para a ficha; nada
+ * de e-mail, telefone, CPF, endereço ou currículo.
+ */
+export function emailDeNovaCandidatura(d: {
+  readonly empresa: string;
+  readonly vaga: string;
+  readonly vagaId: string;
+  readonly candidaturaId: string;
+  readonly candidato: string;
+  readonly porCriar: boolean;
+}): EmailDoCandidato {
+  return {
+    assunto: `Novo candidato para ${d.vaga}`,
+    conteudo: montarEmail({
+      empresa: d.empresa,
+      titulo: "Chegou uma candidatura",
+      paragrafos: [
+        `${d.candidato} se candidatou à vaga ${d.vaga} pela página de carreiras.`,
+        "Abra a ficha para ver o currículo e decidir a próxima etapa.",
+      ],
+      acao: {
+        rotulo: "Ver candidato",
+        caminho: `#/recrutamento/vaga/${encodeURIComponent(d.vagaId)}/candidato/${encodeURIComponent(d.candidaturaId)}`,
+      },
+      observacao: d.porCriar
+        ? "Você recebeu este aviso porque criou esta vaga no Evolli."
+        : `Você recebeu este aviso porque faz parte do RH da ${d.empresa} no Evolli.`,
     }),
   };
 }

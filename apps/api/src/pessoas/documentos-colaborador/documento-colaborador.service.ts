@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { AvisoDeHoleriteService } from "./aviso-de-holerite.service";
 import {
   Inject,
   Injectable,
@@ -195,6 +196,7 @@ export class DocumentoColaboradorService {
     private readonly armazenamento: ArmazenamentoDeObjetos,
     @Inject(VERIFICADOR_DE_ARQUIVOS)
     private readonly verificador: VerificadorDeArquivos,
+    private readonly avisoDeHolerite: AvisoDeHoleriteService,
   ) {}
 
   // ------------------------------------------------------------ escopo
@@ -680,6 +682,10 @@ export class DocumentoColaboradorService {
       );
       if (corrida) return corrida;
       throw erro;
+    }
+    // T235 — R-08: holerite novo e já liberado avisa o colaborador.
+    if (identificacao.categoria === "holerite") {
+      await this.avisoDeHolerite.avisar(documentoId);
     }
 
     return {
@@ -1374,6 +1380,10 @@ export class DocumentoColaboradorService {
         versao.empresaId,
       );
     });
+    // T235 — R-09: o holerite que esperava o antivírus avisa ao ser liberado.
+    if (resultado === "aprovado" && versao.documento.categoria === "holerite") {
+      await this.avisoDeHolerite.avisar(versao.documentoId);
+    }
     return { estado: resultado, verificadoEm };
   }
 

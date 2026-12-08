@@ -434,11 +434,11 @@ export class PublicoService {
     const d = conferido.dados as DadosGuardados;
     const empresaId = envio.empresaId;
 
-    let vaga: { id: string; titulo: string } | null = null;
+    let vaga: { id: string; titulo: string; criadoPorId: string } | null = null;
     if (tipo === "candidatura") {
       const v = await this.prisma.vaga.findFirst({
         where: { id: envio.vagaId ?? "", empresaId },
-        select: { id: true, titulo: true, situacao: true },
+        select: { id: true, titulo: true, situacao: true, criadoPorId: true },
       });
       if (!v || v.situacao !== "publicada")
         throw new RecusaDoRecrutamentoException("vaga_fechada");
@@ -546,6 +546,12 @@ export class PublicoService {
       await this.avisos.avisar("confirmacao", empresaId, vaga.titulo, [
         { id: candidaturaId, nome: d.nome, email: d.email },
       ]);
+      // T235 — R-01: quem cuida da vaga fica sabendo na hora.
+      await this.avisos.avisarNovaCandidatura(empresaId, vaga, {
+        id: candidaturaId,
+        nome: d.nome,
+        sobrenome: d.sobrenome,
+      });
     }
     return { ok: true, curriculo: resultado.situacao };
   }

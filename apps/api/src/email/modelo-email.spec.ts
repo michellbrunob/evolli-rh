@@ -87,3 +87,70 @@ describe("T221 — R-04: modelo visual único", () => {
     expect(urlDoSistemaValida("rh.example.com")).toBe(false);
   });
 });
+
+describe("T235 — D7: padrão visual dos e-mails", () => {
+  const e = montarEmail({
+    empresa: "Empresa Exemplo",
+    titulo: "Holerite disponível",
+    paragrafos: ["Olá, Ana! O holerite chegou.", "Entre no Portal."],
+    acao: { rotulo: "Ver meu holerite", caminho: "#/portal/holerites" },
+    selos: ["Sem valores no e-mail"],
+    observacao: "Você recebeu este aviso porque tem acesso ao Portal.",
+    ano: 2026,
+  });
+
+  it("pré-cabeçalho escondido com o começo da mensagem", () => {
+    expect(e.html).toMatch(
+      /<div style="display:none[^"]*"[^>]*>Olá, Ana! O holerite chegou\./,
+    );
+  });
+
+  it("botão com seta e selos logo abaixo", () => {
+    expect(e.html).toContain("Ver meu holerite &rarr;");
+    expect(e.html.indexOf("Ver meu holerite")).toBeLessThan(
+      e.html.indexOf("Sem valores no e-mail"),
+    );
+  });
+
+  it("endereço para copiar se o botão não abrir", () => {
+    expect(e.html).toContain("O botão não abriu?");
+    expect(e.texto).toContain("O botão não abriu?");
+    expect(
+      e.html.match(/\{\{EVOLLI_URL\}\}\/#\/portal\/holerites/g),
+    ).toHaveLength(2);
+  });
+
+  it("assinatura do RH da empresa, com monograma de texto (sem imagem)", () => {
+    expect(e.html).toContain("RH da Empresa Exemplo");
+    expect(e.html).toContain(">EE<");
+    expect(e.texto).toContain("RH da Empresa Exemplo");
+    expect(e.html).not.toMatch(/<img/i);
+  });
+
+  it("e-mail do próprio sistema assina como Evolli", () => {
+    const x = montarEmail({
+      empresa: "Evolli",
+      titulo: "t",
+      paragrafos: ["p"],
+    });
+    expect(x.html).toContain("Equipe Evolli");
+    expect(x.html).not.toContain("RH da Evolli");
+  });
+
+  it("rodapé: em nome da empresa, LGPD, motivo e ano", () => {
+    for (const parte of [
+      "Enviado pelo Evolli em nome da Empresa Exemplo",
+      "LGPD",
+      "Você recebeu este aviso porque tem acesso ao Portal.",
+      "© 2026 Evolli",
+      "e-mail automático",
+    ]) {
+      expect(e.html).toContain(parte);
+      expect(e.texto).toContain(parte);
+    }
+  });
+
+  it("600 px de largura máxima", () => {
+    expect(e.html).toContain("max-width:600px");
+  });
+});

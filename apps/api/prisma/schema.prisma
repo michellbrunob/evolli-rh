@@ -78,6 +78,10 @@ model AccessUser {
   // quatro codigos fechados, por CHECK). Nulo = Azul Institucional.
   temaAparencia String? @map("tema_aparencia")
 
+  // T235 — Configuracoes > Meu perfil: receber o resumo diario de prazos por
+  // e-mail (so contas rh e dp o recebem). Ligado por padrao.
+  receberResumoDiario Boolean @default(true) @map("receber_resumo_diario")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 

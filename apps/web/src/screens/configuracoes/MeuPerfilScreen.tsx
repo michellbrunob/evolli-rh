@@ -48,6 +48,7 @@ import {
   normalizarNomeExibicao,
 } from "./nomeExibicao";
 import "./MeuPerfilScreen.css";
+import { AvisosPorEmail } from "./AvisosPorEmail";
 import { NavegacaoConfiguracoes } from "./NavegacaoConfiguracoes";
 
 /** `id` do `h1` da tela — o título que recebe o foco ao abrir. */
@@ -95,6 +96,7 @@ export type ContaDoMeuPerfil = Pick<
   | "nomeExibicao"
   | "perfilAtualizadoEm"
   | "fotoVersao"
+  | "receberResumoDiario"
 >;
 
 export interface MeuPerfilScreenProps {
@@ -791,6 +793,14 @@ export function MeuPerfilScreen({
                 </div>
               </dl>
             </section>
+
+            {conta && (conta.role === "rh" || conta.role === "dp") ? (
+              <AvisosPorEmail
+                ligado={conta.receberResumoDiario !== false}
+                onContaAtualizada={onContaAtualizada}
+                onAnuncio={setAnuncio}
+              />
+            ) : null}
 
             {falha === "conflito" ? (
               <div className="configuracoes__falha" role="alert">

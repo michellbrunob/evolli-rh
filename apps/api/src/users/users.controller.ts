@@ -27,6 +27,7 @@ import { CreateUserDto } from "../auth/dto/create-user.dto";
 import { UpdateUserRoleDto } from "../auth/dto/update-user-role.dto";
 import { ListarUsuariosQueryDto } from "./dto/listar-usuarios-query.dto";
 import { AtualizarAparenciaDto } from "./dto/atualizar-aparencia.dto";
+import { AtualizarAvisosPorEmailDto } from "./dto/atualizar-avisos-por-email.dto";
 import { AtualizarPerfilProprioDto } from "./dto/atualizar-perfil-proprio.dto";
 import {
   FotoRecusada,
@@ -153,6 +154,25 @@ export class UsersController {
   }
 
   /**
+   * T235 — Configurações › Meu perfil: receber (ou não) o resumo diário de
+   * prazos por e-mail. Mesma permissão do tema, sempre a conta da sessão.
+   * Sem auditoria: é só preferência de aviso. Responde com o ator inteiro.
+   */
+  @Patch("me/avisos-por-email")
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("own_account", "manage")
+  async atualizarAvisosPorEmail(
+    @Body() dto: AtualizarAvisosPorEmailDto,
+    @CurrentUser() user: AccessUser,
+  ) {
+    const receberResumoDiario = await this.usersService.gravarResumoDiario(
+      user.id,
+      dto.resumoDiario,
+    );
+    return this.projetarAtor({ ...user, receberResumoDiario });
+  }
+
+  /**
    * T208 — a própria foto (ADR 0018), só para a titular: sem `:id`, não há
    * como pedir a de outra conta. Imagem privada: sem cache persistente, sem
    * farejar tipo, sem executar nada (CSP `sandbox`) e exibida no lugar.
@@ -254,6 +274,8 @@ export class UsersController {
       perfilAtualizadoEm: user.perfilAtualizadoEm ?? null,
       // T210 — o tema da própria conta (`null` = Azul Institucional).
       temaAparencia: user.temaAparencia ?? null,
+      // T235 — o resumo diário de prazos por e-mail (só rh e dp recebem).
+      receberResumoDiario: user.receberResumoDiario !== false,
       // T208 — versão da foto (instante da gravação) ou `null` sem foto. Só
       // a versão: os bytes saem por `GET /users/me/foto`, para a titular.
       fotoVersao:

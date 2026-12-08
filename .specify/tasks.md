@@ -3805,8 +3805,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         pronta de departamentos sugeridos.
 
 131.  **T234 - Calendário do RH**
-      - **Estado:** em andamento na própria branch, a partir do squash da T233 em `main` (`a56c35a`,
-        PR #223). Sem PR.
+      - **Estado:** integrada em `main` pela PR #225 (squash `6412da8`, 08/12/2026). Convergida no
+        primeiro commit da T235.
       - **Objetivo:** Pessoas › Calendário com as visões Mês, Semana, Lista e Ausências, o dia,
         eventos, reuniões e tarefas com repetição, "Toda a empresa" publicado no Mural, quem está
         fora com limite por departamento, prazos trabalhistas com Pendências, aniversários e tempo
@@ -3814,6 +3814,16 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         conforme o [documento de decisão](../docs/decisions/t234-calendario.md) (lista R-xx).
       - **Fora de escopo:** IA, convite por e-mail, agendas externas e cadastro próprio de ASO e
         reajuste.
+
+132.  **T235 - E-mails do sistema (fatias do mapa de e-mails)**
+      - **Estado:** concluída na própria branch, a partir do squash da T234 em `main` (`6412da8`,
+        PR #225); PR aberta para integração.
+      - **Objetivo:** aviso de candidatura nova a quem cuida da vaga, assuntos próprios ao
+        candidato, aviso de holerite disponível, resumo diário de prazos ao RH e ao DP com a opção
+        de não receber em Meu perfil e o modelo visual único no padrão aprovado, conforme o
+        [documento de decisão](../docs/decisions/t235-emails-recrutamento.md) (lista R-xx).
+      - **Fora de escopo:** código da pesquisa identificada, admissão digital, entregável do PDI
+        pelo Portal, código de 2 etapas por e-mail e o antivírus real (projeto futuro).
 
 ## Regra obrigatória para as próximas tarefas
 
