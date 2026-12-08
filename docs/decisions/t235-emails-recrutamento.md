@@ -60,6 +60,10 @@ ficam para as próximas tarefas.
   por holerite e destinatário (pedido único na fila, origem `holerite_disponivel`).
 - **D10 — Aviso de holerite: conteúdo.** Assunto "Seu holerite de {mês de ano} está no Portal";
   primeiro nome, empresa, mês e o botão "Ver meu holerite". Nenhum valor no e-mail.
+- **D11 — Antivírus (proprietária, 08/12/2026).** A ligação do verificador de arquivos real
+  (ClamAV) fica para um projeto futuro, fora desta tarefa. Enquanto isso, o arquivo enviado fica
+  "em verificação", não abre no Portal e o aviso de holerite não sai; quando a verificação
+  aprovar, o aviso sai sozinho (D9).
 
 ## Requisitos
 
