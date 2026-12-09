@@ -339,6 +339,11 @@ export const SUPORTE_RESOURCES = ["suporte"] as const;
 
 export type SuporteResource = (typeof SUPORTE_RESOURCES)[number];
 
+/** T241 — Roadmap: quadro do produto; a curadoria é do master técnico. */
+export const ROADMAP_RESOURCES = ["roadmap"] as const;
+
+export type RoadmapResource = (typeof ROADMAP_RESOURCES)[number];
+
 /**
  * Recursos/ações desta fatia (matriz §3 da spec). Módulos futuros (Etapa 1+)
  * estendem este union — nunca reduzem o que já está aqui.
@@ -375,7 +380,8 @@ export type AuthorizationResource =
   | PortalResource
   | RecrutamentoResource
   | CalendarioResource
-  | SuporteResource;
+  | SuporteResource
+  | RoadmapResource;
 
 export type AuthorizationAction =
   | "read"
@@ -546,4 +552,10 @@ export function isSuporteResource(
   resource: AuthorizationResource,
 ): resource is SuporteResource {
   return (SUPORTE_RESOURCES as readonly string[]).includes(resource);
+}
+
+export function isRoadmapResource(
+  resource: AuthorizationResource,
+): resource is RoadmapResource {
+  return (ROADMAP_RESOURCES as readonly string[]).includes(resource);
 }

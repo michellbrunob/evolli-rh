@@ -49,7 +49,8 @@ const MENSAGEM =
 // T216 — Pesquisas virou módulo (sai da lista). T224 — o Portal também.
 // T234 — o Calendário também. T236 — o Hub de Benefícios saiu do menu.
 // T238 — o Suporte virou módulo: saiu dos itens em desenvolvimento.
-const ITENS_EM_DESENVOLVIMENTO = ["Folha de Pagamento", "Roadmap"];
+// T241 — o Roadmap também: sobra a Folha de Pagamento.
+const ITENS_EM_DESENVOLVIMENTO = ["Folha de Pagamento"];
 
 const navegacao = () =>
   screen.getByRole("navigation", { name: "Navegação do painel" });
@@ -223,7 +224,8 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     act(() => item("Folha de Pagamento").focus());
     expect(document.querySelector(".dica-trilho")).toHaveTextContent(MENSAGEM);
     act(() => item("Folha de Pagamento").blur());
-    fireEvent.pointerOver(item("Roadmap"));
+    expect(document.querySelector(".dica-trilho")).toBeNull();
+    fireEvent.pointerOver(item("Folha de Pagamento"));
     expect(document.querySelector(".dica-trilho")).toHaveTextContent(MENSAGEM);
   });
 
@@ -309,14 +311,14 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     expect(botao).toHaveFocus();
   });
 
-  it("um aviso por vez: acionar outro item troca o aviso", () => {
+  // T241 — com um só item em desenvolvimento, acionar de novo não empilha.
+  it("um aviso por vez: acionar o item de novo não empilha avisos", () => {
     render(<App papelDoAtor="rh" />);
     fireEvent.click(item("Folha de Pagamento"));
-    fireEvent.click(item("Roadmap"));
+    fireEvent.click(item("Folha de Pagamento"));
     expect(
-      screen.getAllByRole("dialog", { name: "Em desenvolvimento" }),
-    ).toHaveLength(1);
-    expect(aviso()).toHaveTextContent("Roadmap");
+      screen.queryAllByRole("dialog", { name: "Em desenvolvimento" }).length,
+    ).toBeLessThanOrEqual(1);
   });
 
   it("Colaboradores ativo: cabeçalho expandido, subitem Colaboradores atual e Desenvolvimento (T218) disponível ao lado", () => {
@@ -380,8 +382,9 @@ describe("T209 — menu completo no desktop (expandido)", () => {
   // T211 — o gestor vê só Liderança entre os destinos; dos itens em
   // desenvolvimento, só os de uso geral (Suporte e Roadmap). T224 — o
   // Portal (lado do RH) é do RH, do DP e do master. T238 — o Suporte virou
-  // módulo de toda conta do painel: o gestor o abre.
-  it("gestor: sem Dashboard nem Portal (permissão existente); Suporte funcional; em desenvolvimento, só Roadmap", () => {
+  // módulo de toda conta do painel: o gestor o abre. T241 — o Roadmap
+  // também: nada em desenvolvimento para o gestor.
+  it("gestor: sem Dashboard nem Portal (permissão existente); Suporte e Roadmap funcionais; nada em desenvolvimento", () => {
     render(<App papelDoAtor="gestor" />);
     expect(
       within(navegacao()).queryByRole("button", { name: /^Dashboard/ }),
@@ -390,7 +393,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
       within(navegacao()).queryByRole("button", { name: /^Portal/ }),
     ).toBeNull();
     for (const rotulo of ITENS_EM_DESENVOLVIMENTO) {
-      const geral = ["Roadmap"].includes(rotulo);
+      const geral = ([] as string[]).includes(rotulo);
       const botao = within(navegacao()).queryByRole("button", {
         name: new RegExp(
           `^${escapar(rotulo)}( (Beta|Novo))? Em desenvolvimento$`,
@@ -400,6 +403,25 @@ describe("T209 — menu completo no desktop (expandido)", () => {
       else expect(botao, rotulo).toBeNull();
     }
     expect(item("Suporte")).not.toHaveAttribute("aria-disabled");
+    expect(item("Roadmap")).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("T241 — Roadmap é módulo: abre o quadro pela URL própria", () => {
+    render(<App papelDoAtor="rh" destinoInicial="dashboard" />);
+    const roadmap = item("Roadmap");
+    expect(roadmap).not.toHaveAttribute("aria-disabled");
+    expect(roadmap).not.toHaveTextContent("Em desenvolvimento");
+    fireEvent.click(roadmap);
+    expect(window.location.hash).toBe("#/roadmap");
+    expect(tituloDaTela()).toBe("Roadmap");
+    expect(aviso()).toBeNull();
+  });
+
+  it("T241 — o colaborador não tem Roadmap no menu", () => {
+    render(<App papelDoAtor="colaborador" />);
+    expect(
+      within(navegacao()).queryByRole("button", { name: /^Roadmap/ }),
+    ).toBeNull();
   });
 
   it("T238 — Suporte é módulo: abre a lista de chamados pela URL própria", () => {
@@ -433,9 +455,9 @@ describe("T209 — menu completo no trilho recolhido", () => {
         `${rotulo} — ${MENSAGEM}`,
       );
     }
-    act(() => item("Roadmap").focus());
+    act(() => item("Folha de Pagamento").focus());
     expect(document.querySelector(".dica-trilho")).toHaveTextContent(
-      `Roadmap — ${MENSAGEM}`,
+      `Folha de Pagamento — ${MENSAGEM}`,
     );
     // Cabeçalhos e seções viram ícones com nome na dica.
     expect(
@@ -446,7 +468,7 @@ describe("T209 — menu completo no trilho recolhido", () => {
   it("acionar no trilho abre o aviso e mantém o menu recolhido; Escape devolve o foco", () => {
     render(<App papelDoAtor="rh" />);
     recolher();
-    const botao = item("Roadmap");
+    const botao = item("Folha de Pagamento");
     act(() => botao.focus());
     fireEvent.click(botao);
     expect(aviso()).toHaveTextContent(MENSAGEM);

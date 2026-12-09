@@ -14,6 +14,7 @@
  */
 import {
   Add,
+  Heart,
   Maximize4,
   LogoutCurve,
   ArchiveBox,
@@ -142,7 +143,7 @@ export type IconeDoEcossistema = (props: IconeProps) => JSX.Element;
 
 function decorativo(
   Componente: Icon,
-  variante: "Bulk" | "Linear",
+  variante: "Bulk" | "Linear" | "Bold",
   classeExtra?: string,
 ): IconeDoEcossistema {
   function IconeDecorativo({ tamanho = 18, className }: IconeProps) {
@@ -209,6 +210,10 @@ export const IconeCopiar = decorativo(Copy, "Bulk");
 export const IconeRepetir = decorativo(Repeat, "Linear");
 /** T215 — visão salva (estrela). */
 export const IconeEstrela = decorativo(Star1, "Linear");
+/** T241 — Roadmap: curtir (contorno), curtido e destaque (preenchidos). */
+export const IconeCurtir = decorativo(Heart, "Linear");
+export const IconeCurtido = decorativo(Heart, "Bold");
+export const IconeDestaque = decorativo(Star1, "Bold");
 /** T215 — documento (ex.: acordos e convenção). */
 export const IconeDocumento = decorativo(DocumentText, "Bulk");
 /** T215 — enviar ou publicar. */

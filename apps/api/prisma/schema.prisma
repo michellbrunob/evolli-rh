@@ -229,6 +229,9 @@ model AccessUser {
   calendarioParticipacoes CalendarioParticipante[] @relation("CalendarioParticipanteConta")
   calendarioPreferencias  CalendarioPreferencia[]  @relation("CalendarioPreferenciaDaConta")
   chamadosDeSuporte       ChamadoSuporte[]         @relation("ChamadoSuporteSolicitante")
+  // T241 — Roadmap: sugestões enviadas e curtidas da conta.
+  sugestoesDoRoadmap      ItemRoadmap[]            @relation("ItemRoadmapSugeridoPor")
+  curtidasDoRoadmap       CurtidaRoadmap[]         @relation("CurtidaRoadmapConta")
 
   @@index([companyId])
   @@map("access_user")
@@ -970,6 +973,11 @@ enum AuditAction {
   suporte_chamado_avaliado                     @map("suporte.chamado.avaliado")
   suporte_anexo_baixado                        @map("suporte.anexo.baixado")
   suporte_configuracao_alterada                @map("suporte.configuracao.alterada")
+  // T241 — Roadmap.
+  roadmap_sugestao_enviada                     @map("roadmap.sugestao.enviada")
+  roadmap_item_alterado                        @map("roadmap.item.alterado")
+  roadmap_item_recusado                        @map("roadmap.item.recusado")
+  roadmap_item_excluido                        @map("roadmap.item.excluido")
 }
 
 enum AuditResult {
@@ -5975,4 +5983,53 @@ model ConfiguracaoSuporte {
   atualizadoEm    DateTime @updatedAt @map("atualizado_em")
 
   @@map("configuracao_suporte")
+}
+
+/// T241 — situação do item do Roadmap (R-212, R-216, D4). Pendente e
+/// recusado ficam fora do quadro; as outras quatro são as colunas.
+enum SituacaoItemRoadmap {
+  pendente
+  ideias
+  planejado
+  em_desenvolvimento
+  entregue
+  recusado
+}
+
+/// T241 — item do Roadmap (R-209..R-220). Um quadro só, de todas as empresas
+/// (R-210). Nasce de uma sugestão (pendente); o master técnico cura (D1).
+model ItemRoadmap {
+  id            String              @id @default(uuid())
+  numero        Int                 @unique @default(autoincrement())
+  titulo        String              @db.VarChar(100)
+  descricao     String?             @db.VarChar(500)
+  /// Texto da sugestão como foi enviado (sempre preservado, R-218).
+  textoOriginal String              @map("texto_original") @db.VarChar(500)
+  situacao      SituacaoItemRoadmap @default(pendente)
+  destaque      Boolean             @default(false)
+  sugeridoPorId String?             @map("sugerido_por_id")
+  /// Empresa ativa de quem sugeriu, quando havia (só para a curadoria).
+  empresaId     String?             @map("empresa_id")
+  criadoEm      DateTime            @default(now()) @map("criado_em")
+  atualizadoEm  DateTime            @updatedAt @map("atualizado_em")
+
+  sugeridoPor AccessUser?      @relation("ItemRoadmapSugeridoPor", fields: [sugeridoPorId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  curtidas    CurtidaRoadmap[]
+
+  @@index([situacao, criadoEm])
+  @@map("roadmap_item")
+}
+
+/// T241 — curtida de uma conta num item (R-214): uma por conta e item.
+model CurtidaRoadmap {
+  itemId   String   @map("item_id")
+  contaId  String   @map("conta_id")
+  criadaEm DateTime @default(now()) @map("criada_em")
+
+  item  ItemRoadmap @relation(fields: [itemId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  conta AccessUser  @relation("CurtidaRoadmapConta", fields: [contaId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@id([itemId, contaId])
+  @@index([contaId])
+  @@map("roadmap_curtida")
 }
