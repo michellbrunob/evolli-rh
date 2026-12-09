@@ -27,30 +27,36 @@
  *
  * **Nunca oferecidos, por desenho** (não por validação de formulário):
  * - Alterar o próprio papel ou desativar a própria conta — a linha do ator
- *   autenticado nunca mostra essas ações (o backend também nega, mas esta
- *   tela nem propõe).
+ *   autenticado não tem menu de ações (o backend também nega, mas esta tela
+ *   nem propõe).
  * - Criar ou atribuir um papel privilegiado (`master_tecnico`,
- *   `admin_tecnico`, `dpo`, `auditor`) — os selects de papel só oferecem
+ *   `admin_tecnico`, `dpo`, `auditor`) — as listas de papel só oferecem
  *   `PAPEIS_COMUNS`.
  * - Reativar ou excluir conta — nenhum dos dois endpoints existe no
  *   backend.
  * - Campo de ID digitado à mão — toda ação usa exclusivamente o `id` que já
  *   veio de `GET /v1/users` na própria listagem.
- * - Convite por e-mail, reset de senha ou sessão administrativa — fora do
- *   contrato desta entrega. O MFA está implementado, porém OPCIONAL no
- *   lançamento inicial (T131): as ações de MFA (ex.: "Redefinir MFA") só
- *   aparecem quando o servidor informa `mfaAvailable` em `GET /v1/users/me`;
- *   torná-lo obrigatório depende de gates operacionais externos (aviso fixo na
- *   tela).
+ * - Reset de senha ou sessão administrativa — fora do contrato desta tela. O
+ *   MFA está implementado, porém OPCIONAL no lançamento inicial (T131): a
+ *   ação "Redefinir MFA" só aparece quando o servidor informa `mfaAvailable`
+ *   em `GET /v1/users/me` (nota fixa sob a lista).
  *
  * **Empresa no formulário de criação:** para `rh`, é sempre
  * `ator.companyId` (oculta, nunca um campo escolhido). Para
  * `master_tecnico`, usa `listarEmpresasMulti()` (já existente,
  * `organizacaoClient.ts`) — que o backend já escopa por ator (T037/ADR
  * 0006): um `rh` receberia dali só a própria empresa; só por isso o
- * `master_tecnico` (que recebe todas) precisa de um select.
+ * `master_tecnico` (que recebe todas) precisa de uma lista.
+ *
+ * **T240 — apresentação nos padrões do sistema** (sem mudar regra nem API):
+ * filtros numa barra (pílulas de situação + listas de escolha), tabela no
+ * cartão com o menu "⋯" por linha, nova conta em painel lateral (`Sheet`),
+ * alterar papel em janela (`Dialog`), desativar e redefinir MFA em
+ * confirmação destrutiva, aviso flutuante depois de cada ação e contagem com
+ * concordância. Ver `docs/decisions/t240-permissoes-de-acesso.md`.
  */
 import { useCallback, useEffect, useId, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
 import {
   Button,
   DataTable,
@@ -59,7 +65,6 @@ import {
   FormField,
   PageHeader,
   StatusBadge,
-  Surface,
 } from "../../components";
 import type { DataTableColumn, StatusVariant } from "../../components";
 import {
@@ -83,8 +88,28 @@ import {
   listarEmpresasMulti,
 } from "../../api/organizacaoClient";
 import { formatarInstante } from "../../format/data";
+import { plural } from "../../format/plural";
+import {
+  Dialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  ListaDeEscolha,
+  Sheet,
+  usePedirFechamentoJanela,
+} from "../../ui";
+import { AvisoFlutuante, type ConteudoDoAviso } from "../../ui/AvisoFlutuante";
+import {
+  IconeCadeado,
+  IconeDesativar,
+  IconeEditar,
+  IconeInformacao,
+  IconeMais,
+  IconeMaisAcoes,
+  IconePermissoes,
+} from "../../ui/icones";
 import "./ContasAcessoScreen.css";
-import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 
 export const CONTAS_ACESSO_TITULO_ID = "contas-acesso-titulo";
 
@@ -96,8 +121,30 @@ const VARIANTE_STATUS: Record<StatusContaApi, StatusVariant> = {
   locked: "warning",
 };
 
+type FiltroSituacao = StatusContaApi | "todos";
+
+/** T240 — as pílulas de situação, na ordem da barra. */
+const PILULAS_SITUACAO: readonly {
+  readonly valor: FiltroSituacao;
+  readonly rotulo: string;
+}[] = [
+  { valor: "todos", rotulo: "Todas" },
+  { valor: "active", rotulo: "Ativas" },
+  { valor: "disabled", rotulo: "Desativadas" },
+  { valor: "locked", rotulo: "Bloqueadas" },
+];
+
+const OPCOES_PAPEL = PAPEIS_COMUNS.map((papel) => ({
+  valor: papel,
+  rotulo: ROTULO_PAPEL[papel] ?? papel,
+}));
+
 function ehPapelComum(role: string): role is PapelComum {
   return (PAPEIS_COMUNS as readonly string[]).includes(role);
+}
+
+function rotuloDoPapel(role: string): string {
+  return ROTULO_PAPEL[role] ?? role;
 }
 
 interface FormularioErros {
@@ -124,22 +171,16 @@ interface FormularioContaState {
 interface EdicaoPapelState {
   id: string;
   email: string;
+  papelAtual: string;
   novoPapel: PapelComum;
   salvando: boolean;
   erro: string | null;
 }
 
-interface ConfirmacaoDesativacaoState {
+interface ConfirmacaoState {
   id: string;
   email: string;
-  desativando: boolean;
-  erro: string | null;
-}
-
-interface ConfirmacaoResetMfaState {
-  id: string;
-  email: string;
-  resetando: boolean;
+  enviando: boolean;
   erro: string | null;
 }
 
@@ -158,6 +199,75 @@ export interface ContasAcessoScreenProps {
   titulo?: string;
 }
 
+/**
+ * T240 — "Cancelar" de dentro da janela: pede o fechamento pelo mesmo
+ * caminho do "Fechar" (respeita envio em andamento e alterações não salvas).
+ */
+function CancelarDaJanela({ disabled }: { readonly disabled?: boolean }) {
+  const pedirFechamento = usePedirFechamentoJanela();
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      data-acao-segura
+      onClick={pedirFechamento}
+      disabled={disabled}
+    >
+      Cancelar
+    </Button>
+  );
+}
+
+/** T240 — campo de lista de escolha com rótulo, erro e ajuda, como o FormField. */
+function CampoDeEscolha({
+  id,
+  rotulo,
+  obrigatorio = false,
+  erro,
+  children,
+}: {
+  readonly id: string;
+  readonly rotulo: string;
+  readonly obrigatorio?: boolean;
+  readonly erro?: string | undefined;
+  readonly children: (controle: {
+    readonly "aria-labelledby": string;
+    readonly "aria-invalid"?: true;
+    readonly "aria-describedby"?: string;
+  }) => ReactNode;
+}) {
+  const rotuloId = `${id}-rotulo`;
+  const erroId = `${id}-erro`;
+  return (
+    <div className="evolli-field contas-acesso-screen__campo">
+      <span id={rotuloId} className="evolli-field__label">
+        {rotulo}
+        {obrigatorio ? (
+          <>
+            <span className="evolli-field__required" aria-hidden="true">
+              {" "}
+              *
+            </span>
+            <span className="evolli-field__sr"> (obrigatório)</span>
+          </>
+        ) : null}
+      </span>
+      {children({
+        "aria-labelledby": rotuloId,
+        ...(erro ? { "aria-invalid": true, "aria-describedby": erroId } : {}),
+      })}
+      {erro ? (
+        <p id={erroId} className="evolli-field__error" role="alert">
+          <span className="evolli-field__error-icon" aria-hidden="true">
+            !
+          </span>
+          <span>{erro}</span>
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 export function ContasAcessoScreen({
   onSessaoAtualEncerrada,
   nivelDoTitulo = 1,
@@ -170,9 +280,7 @@ export function ContasAcessoScreen({
 
   const [empresasMaster, setEmpresasMaster] = useState<EmpresaApi[]>([]);
 
-  const [filtroStatus, setFiltroStatus] = useState<StatusContaApi | "todos">(
-    "todos",
-  );
+  const [filtroStatus, setFiltroStatus] = useState<FiltroSituacao>("todos");
   const [filtroRole, setFiltroRole] = useState<PapelComum | "todos">("todos");
   const [filtroEmpresaId, setFiltroEmpresaId] = useState("");
 
@@ -188,24 +296,15 @@ export function ContasAcessoScreen({
     null,
   );
   const [edicaoPapel, setEdicaoPapel] = useState<EdicaoPapelState | null>(null);
-  // T226 — D6: o resultado da criação (convite enviado ou conta criada).
-  const [avisoCriacao, setAvisoCriacao] = useState<string | null>(null);
-  // T189 — formulário aberto conta como edição em andamento, e envio como
-  // salvamento: a troca de empresa pergunta antes de descartar, e espera
-  // o envio terminar.
-  useEdicaoEmAndamento("Contas de acesso", {
-    pendente: formulario !== null || edicaoPapel !== null,
-    salvando: formulario?.salvando === true || edicaoPapel?.salvando === true,
-  });
   const [confirmacaoDesativacao, setConfirmacaoDesativacao] =
-    useState<ConfirmacaoDesativacaoState | null>(null);
+    useState<ConfirmacaoState | null>(null);
   const [confirmacaoResetMfa, setConfirmacaoResetMfa] =
-    useState<ConfirmacaoResetMfaState | null>(null);
+    useState<ConfirmacaoState | null>(null);
+  // T240 — R-206: o resultado de cada ação concluída, no aviso flutuante.
+  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
 
-  const formTituloId = useId();
-  const edicaoTituloId = useId();
-  const confirmacaoTituloId = useId();
-  const resetMfaTituloId = useId();
+  const formId = useId();
+  const idBase = useId();
 
   const podeVerTela =
     ator !== null &&
@@ -221,6 +320,14 @@ export function ContasAcessoScreen({
   // ação some. O backend é a autoridade final: com MFA desativado a rota
   // responde 404, e se negar por papel/escopo, mostramos erro genérico.
   const podeResetarMfa = podeCriarOuAlterarPapel && ator?.mfaAvailable === true;
+
+  function avisar(tituloDoAviso: string, texto?: string) {
+    setAviso({
+      id: Date.now(),
+      titulo: tituloDoAviso,
+      ...(texto ? { texto } : {}),
+    });
+  }
 
   const tratarErroSessao = useCallback(
     (err: unknown): boolean => {
@@ -250,7 +357,7 @@ export function ContasAcessoScreen({
   }, [carregarAtor]);
 
   // Só o master_tecnico precisa de uma lista de empresas (filtro da
-  // listagem + select do formulário de criação): `GET /v1/empresas` já vem
+  // listagem + lista do formulário de criação): `GET /v1/empresas` já vem
   // escopado pelo backend (rh/dp recebem só a própria empresa) — por isso
   // não há necessidade de chamá-lo para eles.
   useEffect(() => {
@@ -329,9 +436,9 @@ export function ContasAcessoScreen({
 
   async function abrirFormularioCriacao() {
     if (ator === null) return;
-    setAvisoCriacao(null);
     setEdicaoPapel(null);
     setConfirmacaoDesativacao(null);
+    setConfirmacaoResetMfa(null);
 
     if (ator.role === "master_tecnico") {
       setFormulario({
@@ -391,10 +498,6 @@ export function ContasAcessoScreen({
     });
   }
 
-  function fecharFormularioCriacao() {
-    setFormulario(null);
-  }
-
   function validarFormulario(f: FormularioContaState): FormularioErros {
     const erros: FormularioErros = {};
     if (!f.email.trim()) erros.email = "Informe o e-mail.";
@@ -419,7 +522,7 @@ export function ContasAcessoScreen({
     return "Não foi possível criar a conta. Verifique sua conexão e tente novamente.";
   }
 
-  async function handleSubmitCriacao(evento: React.FormEvent) {
+  async function handleSubmitCriacao(evento: FormEvent) {
     evento.preventDefault();
     if (formulario === null || formulario.salvando) return;
 
@@ -442,11 +545,17 @@ export function ContasAcessoScreen({
         companyId: formulario.empresaId,
       });
       setFormulario(null);
-      setAvisoCriacao(
-        convite
-          ? `Conta criada. O convite para criar a senha foi enviado para ${email}.`
-          : "Conta criada.",
-      );
+      if (convite) {
+        avisar(
+          "Convite enviado",
+          `A conta foi criada e o convite para criar a senha foi enviado para ${email}.`,
+        );
+      } else {
+        avisar(
+          "Conta criada",
+          "A pessoa já pode entrar com a senha que você definiu.",
+        );
+      }
       setCursorAtual(null);
       setPilhaCursors([]);
       await carregarLista(null);
@@ -467,17 +576,15 @@ export function ContasAcessoScreen({
   function abrirEdicaoPapel(usuario: SafeAccessUserApi) {
     setFormulario(null);
     setConfirmacaoDesativacao(null);
+    setConfirmacaoResetMfa(null);
     setEdicaoPapel({
       id: usuario.id,
       email: usuario.email,
+      papelAtual: usuario.role,
       novoPapel: ehPapelComum(usuario.role) ? usuario.role : "colaborador",
       salvando: false,
       erro: null,
     });
-  }
-
-  function fecharEdicaoPapel() {
-    setEdicaoPapel(null);
   }
 
   function mensagemErroPapel(err: unknown): string {
@@ -501,6 +608,10 @@ export function ContasAcessoScreen({
     try {
       await alterarPapel(edicaoPapel.id, edicaoPapel.novoPapel);
       setEdicaoPapel(null);
+      avisar(
+        "Papel alterado",
+        `${edicaoPapel.email} agora é ${rotuloDoPapel(edicaoPapel.novoPapel)}.`,
+      );
       await carregarLista(cursorAtual);
     } catch (err) {
       if (tratarErroSessao(err)) return;
@@ -515,28 +626,29 @@ export function ContasAcessoScreen({
   function abrirConfirmacaoDesativacao(usuario: SafeAccessUserApi) {
     setFormulario(null);
     setEdicaoPapel(null);
+    setConfirmacaoResetMfa(null);
     setConfirmacaoDesativacao({
       id: usuario.id,
       email: usuario.email,
-      desativando: false,
+      enviando: false,
       erro: null,
     });
   }
 
-  function fecharConfirmacaoDesativacao() {
-    setConfirmacaoDesativacao(null);
-  }
-
   async function handleConfirmarDesativacao() {
-    if (confirmacaoDesativacao === null || confirmacaoDesativacao.desativando) {
+    if (confirmacaoDesativacao === null || confirmacaoDesativacao.enviando) {
       return;
     }
     setConfirmacaoDesativacao((prev) =>
-      prev ? { ...prev, desativando: true, erro: null } : prev,
+      prev ? { ...prev, enviando: true, erro: null } : prev,
     );
     try {
       await desativarConta(confirmacaoDesativacao.id);
       setConfirmacaoDesativacao(null);
+      avisar(
+        "Conta desativada",
+        `${confirmacaoDesativacao.email} não entra mais no Evolli.`,
+      );
       await carregarLista(cursorAtual);
     } catch (err) {
       if (tratarErroSessao(err)) return;
@@ -544,7 +656,7 @@ export function ContasAcessoScreen({
         prev
           ? {
               ...prev,
-              desativando: false,
+              enviando: false,
               erro: "Não foi possível desativar a conta. Tente novamente.",
             }
           : prev,
@@ -559,13 +671,9 @@ export function ContasAcessoScreen({
     setConfirmacaoResetMfa({
       id: usuario.id,
       email: usuario.email,
-      resetando: false,
+      enviando: false,
       erro: null,
     });
-  }
-
-  function fecharConfirmacaoResetMfa() {
-    setConfirmacaoResetMfa(null);
   }
 
   function mensagemErroResetMfa(err: unknown): string {
@@ -582,19 +690,23 @@ export function ContasAcessoScreen({
   }
 
   async function handleConfirmarResetMfa() {
-    if (confirmacaoResetMfa === null || confirmacaoResetMfa.resetando) return;
+    if (confirmacaoResetMfa === null || confirmacaoResetMfa.enviando) return;
     setConfirmacaoResetMfa((prev) =>
-      prev ? { ...prev, resetando: true, erro: null } : prev,
+      prev ? { ...prev, enviando: true, erro: null } : prev,
     );
     try {
       await resetarMfa(confirmacaoResetMfa.id);
       setConfirmacaoResetMfa(null);
+      avisar(
+        "MFA redefinido",
+        `${confirmacaoResetMfa.email} vai configurar o MFA de novo no próximo acesso.`,
+      );
       await carregarLista(cursorAtual);
     } catch (err) {
       if (tratarErroSessao(err)) return;
       setConfirmacaoResetMfa((prev) =>
         prev
-          ? { ...prev, resetando: false, erro: mensagemErroResetMfa(err) }
+          ? { ...prev, enviando: false, erro: mensagemErroResetMfa(err) }
           : prev,
       );
     }
@@ -605,13 +717,66 @@ export function ContasAcessoScreen({
   );
 
   const mostrarColunaEmpresa = ator?.role === "master_tecnico";
+  const mostrarFiltroEmpresa =
+    ator?.role === "master_tecnico" && empresasMaster.length > 1;
+  const comFiltro =
+    filtroStatus !== "todos" ||
+    filtroRole !== "todos" ||
+    filtroEmpresaId !== "";
+  const haOutraPagina = pilhaCursors.length > 0 || nextCursor !== null;
+
+  /** As ações que o papel do ator permite nesta linha (nunca a própria). */
+  function acoesDaLinha(u: SafeAccessUserApi) {
+    const acoes: {
+      readonly id: string;
+      readonly rotulo: string;
+      readonly icone: ReactNode;
+      readonly aoEscolher: () => void;
+    }[] = [];
+    if (podeCriarOuAlterarPapel) {
+      acoes.push({
+        id: "papel",
+        rotulo: "Alterar papel",
+        icone: <IconeEditar tamanho={18} />,
+        aoEscolher: () => abrirEdicaoPapel(u),
+      });
+    }
+    if (podeResetarMfa) {
+      acoes.push({
+        id: "mfa",
+        rotulo: "Redefinir MFA",
+        icone: <IconeCadeado tamanho={18} />,
+        aoEscolher: () => abrirConfirmacaoResetMfa(u),
+      });
+    }
+    if (podeDesativar && u.status === "active") {
+      acoes.push({
+        id: "desativar",
+        rotulo: "Desativar conta",
+        icone: <IconeDesativar tamanho={18} />,
+        aoEscolher: () => abrirConfirmacaoDesativacao(u),
+      });
+    }
+    return acoes;
+  }
 
   const colunas: DataTableColumn<SafeAccessUserApi>[] = [
-    { key: "email", header: "E-mail", cell: (u) => u.email },
+    {
+      key: "conta",
+      header: "Conta",
+      cell: (u) => (
+        <span className="contas-acesso-screen__conta">
+          <span className="contas-acesso-screen__email">{u.email}</span>
+          {ator !== null && u.id === ator.id ? (
+            <StatusBadge variant="info">Sua conta</StatusBadge>
+          ) : null}
+        </span>
+      ),
+    },
     {
       key: "papel",
       header: "Papel",
-      cell: (u) => ROTULO_PAPEL[u.role] ?? u.role,
+      cell: (u) => rotuloDoPapel(u.role),
     },
     ...(mostrarColunaEmpresa
       ? [
@@ -626,8 +791,8 @@ export function ContasAcessoScreen({
         ]
       : []),
     {
-      key: "status",
-      header: "Status",
+      key: "situacao",
+      header: "Situação",
       cell: (u) => (
         <StatusBadge
           variant={VARIANTE_STATUS[u.status as StatusContaApi] ?? "neutral"}
@@ -639,53 +804,124 @@ export function ContasAcessoScreen({
     {
       // `AccessUser.createdAt` é INSTANTE (`DateTime` sem `@db.Date`), então
       // vai pelo `formatarInstante`, que converte para `America/Sao_Paulo`.
-      // Antes da T154 esta célula fatiava o ISO em UTC e exibia três horas a
-      // mais — o formatador local que fazia isso era cópia literal do de
-      // `SessoesAtivasPanel`, com outro nome.
       key: "criada",
       header: "Criada em",
       cell: (u) => formatarInstante(u.createdAt),
     },
     {
       key: "acoes",
-      header: "Ações",
+      header: <span className="contas-acesso-screen__oculto">Ações</span>,
+      align: "end",
       cell: (u) => {
         // Nunca oferece alterar o próprio papel nem desativar a própria
-        // conta — mesmo que o ator tenha capacidade administrativa, esta
-        // linha específica (a dele mesmo) nunca mostra ação nenhuma.
-        if (ator !== null && u.id === ator.id) {
-          return (
-            <span className="contas-acesso-screen__sua-conta">Sua conta</span>
-          );
-        }
+        // conta — a linha do ator não tem menu nenhum.
+        if (ator !== null && u.id === ator.id) return null;
+        const acoes = acoesDaLinha(u);
+        if (acoes.length === 0) return null;
         return (
-          <div className="contas-acesso-screen__acoes-linha">
-            {podeCriarOuAlterarPapel ? (
-              <Button variant="secondary" onClick={() => abrirEdicaoPapel(u)}>
-                Alterar papel
-              </Button>
-            ) : null}
-            {podeDesativar && u.status === "active" ? (
-              <Button
-                variant="secondary"
-                onClick={() => abrirConfirmacaoDesativacao(u)}
-              >
-                Desativar
-              </Button>
-            ) : null}
-            {podeResetarMfa ? (
-              <Button
-                variant="secondary"
-                onClick={() => abrirConfirmacaoResetMfa(u)}
-              >
-                Redefinir MFA
-              </Button>
-            ) : null}
-          </div>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              className="contas-acesso-screen__botao-acoes"
+              aria-label={`Ações: ${u.email}`}
+            >
+              <IconeMaisAcoes tamanho={18} />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent aria-label={`Ações: ${u.email}`}>
+              {acoes.map((a) => (
+                <DropdownMenuItem key={a.id} onSelect={a.aoEscolher}>
+                  {a.icone}
+                  {a.rotulo}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         );
       },
     },
   ];
+
+  function corpoDaLista() {
+    if (statusLista === "erro") {
+      return (
+        <div className="contas-acesso-screen__falha" role="alert">
+          <p>Não foi possível carregar as contas de acesso.</p>
+          <Button
+            variant="secondary"
+            onClick={() => void carregarLista(cursorAtual)}
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      );
+    }
+    if (statusLista === "carregando" && itens.length === 0) {
+      return (
+        <p className="contas-acesso-screen__carregando" role="status">
+          Carregando contas…
+        </p>
+      );
+    }
+    if (statusLista === "dados" && itens.length === 0) {
+      return (
+        <EmptyState
+          headingLevel={nivelDoTitulo === 1 ? 2 : 3}
+          icon={<IconePermissoes tamanho={28} />}
+          title="Nenhuma conta encontrada"
+          description={
+            comFiltro
+              ? "Mude os filtros para ver outras contas."
+              : "As contas criadas aparecem aqui, com o papel e a situação de cada uma."
+          }
+        />
+      );
+    }
+    return (
+      <div
+        className="contas-acesso-screen__lista"
+        aria-busy={statusLista === "carregando"}
+      >
+        <DataTable
+          caption="Contas de acesso"
+          captionVisible={false}
+          columns={colunas}
+          rows={itens}
+          rowKey={(u) => u.id}
+        />
+        <div className="contas-acesso-screen__rodape-lista">
+          <span className="contas-acesso-screen__contagem">
+            {plural(itens.length, "conta", "contas")}
+            {haOutraPagina ? " nesta página" : ""}
+          </span>
+          {haOutraPagina ? (
+            <div className="contas-acesso-screen__paginacao">
+              <Button
+                variant="secondary"
+                onClick={irParaPaginaAnterior}
+                disabled={
+                  pilhaCursors.length === 0 || statusLista === "carregando"
+                }
+              >
+                Página anterior
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={irParaProximaPagina}
+                disabled={nextCursor === null || statusLista === "carregando"}
+              >
+                Próxima página
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+
+  const formularioAlterado =
+    formulario !== null &&
+    (formulario.email.trim() !== "" ||
+      formulario.password !== "" ||
+      formulario.role !== "");
 
   return (
     <div className="contas-acesso-screen">
@@ -693,213 +929,135 @@ export function ContasAcessoScreen({
         headingLevel={nivelDoTitulo}
         titleId={CONTAS_ACESSO_TITULO_ID}
         title={titulo}
-        description="Crie, altere o papel e desative contas de acesso ao Painel Administrativo — sempre dentro do escopo que o backend concede à sua conta."
+        description="Quem entra no Evolli e com qual papel. Convide pessoas, troque o papel ou desative contas."
         actions={
           podeCriarOuAlterarPapel ? (
             <Button onClick={() => void abrirFormularioCriacao()}>
+              <IconeMais tamanho={16} />
               Nova conta
             </Button>
           ) : undefined
         }
       />
 
-      <Surface
-        as="section"
-        padding="md"
-        className="contas-acesso-screen__aviso-mfa"
-        aria-labelledby="contas-acesso-mfa-titulo"
-      >
-        <StatusBadge variant="warning">Limite de operação</StatusBadge>
-        <p
-          id="contas-acesso-mfa-titulo"
-          className="contas-acesso-screen__aviso-texto"
-        >
-          O MFA está implementado, porém opcional no lançamento inicial
-          (aceitação de risco de produto). Torná-lo obrigatório depende de gates
-          operacionais externos (cofre de segredos e break-glass) e da decisão
-          de rollout; esta tela não os substitui. As ações de MFA aparecem
-          apenas quando o servidor as habilita.
-        </p>
-      </Surface>
-
-      {avisoCriacao ? (
-        <p className="contas-acesso-screen__aviso-criacao" role="status">
-          {avisoCriacao}
-        </p>
-      ) : null}
-
       {statusAtor === "carregando" ? (
         <p className="contas-acesso-screen__carregando" role="status">
           Carregando…
         </p>
       ) : statusAtor === "erro" ? (
-        <Surface
-          as="section"
-          padding="lg"
-          className="contas-acesso-screen__erro"
-          aria-labelledby="contas-acesso-erro-ator-titulo"
-        >
-          <StatusBadge variant="danger">Erro</StatusBadge>
-          <h2
-            id="contas-acesso-erro-ator-titulo"
-            className="contas-acesso-screen__section-title"
-          >
+        <div className="contas-acesso-screen__falha" role="alert">
+          <p className="contas-acesso-screen__falha-titulo">
             Não foi possível identificar sua conta
-          </h2>
+          </p>
           <p>Verifique sua conexão e tente novamente.</p>
           <Button variant="secondary" onClick={() => void carregarAtor()}>
             Tentar novamente
           </Button>
-        </Surface>
+        </div>
       ) : !podeVerTela ? (
         <EmptyState
-          headingLevel={2}
-          icon="—"
+          headingLevel={nivelDoTitulo === 1 ? 2 : 3}
+          icon={<IconeCadeado tamanho={28} />}
           title="Sem permissão"
           description="Sua conta não tem permissão para gerenciar contas de acesso."
         />
       ) : (
         <>
-          <div className="contas-acesso-screen__filtros">
-            <FormField id="contas-acesso-filtro-status" label="Status">
-              {(control) => (
-                <select
-                  value={filtroStatus}
-                  onChange={(e) =>
-                    setFiltroStatus(e.target.value as StatusContaApi | "todos")
-                  }
-                  disabled={statusLista === "carregando"}
-                  {...control}
+          <div className="contas-acesso-screen__barra">
+            <div
+              className="contas-acesso-screen__pilulas"
+              role="group"
+              aria-label="Situação das contas"
+            >
+              {PILULAS_SITUACAO.map((p) => (
+                <button
+                  key={p.valor}
+                  type="button"
+                  className="contas-acesso-screen__pilula"
+                  aria-pressed={filtroStatus === p.valor}
+                  onClick={() => setFiltroStatus(p.valor)}
                 >
-                  <option value="todos">Todos os status</option>
-                  <option value="active">Ativa</option>
-                  <option value="disabled">Desativada</option>
-                  <option value="locked">Bloqueada</option>
-                </select>
-              )}
-            </FormField>
-
-            <FormField id="contas-acesso-filtro-papel" label="Papel">
-              {(control) => (
-                <select
-                  value={filtroRole}
-                  onChange={(e) =>
-                    setFiltroRole(e.target.value as PapelComum | "todos")
-                  }
-                  disabled={statusLista === "carregando"}
-                  {...control}
-                >
-                  <option value="todos">Todos os papéis</option>
-                  {PAPEIS_COMUNS.map((papel) => (
-                    <option key={papel} value={papel}>
-                      {ROTULO_PAPEL[papel]}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </FormField>
-
-            {ator?.role === "master_tecnico" && empresasMaster.length > 1 ? (
-              <FormField id="contas-acesso-filtro-empresa" label="Empresa">
-                {(control) => (
-                  <select
-                    value={filtroEmpresaId}
-                    onChange={(e) => setFiltroEmpresaId(e.target.value)}
-                    disabled={statusLista === "carregando"}
-                    {...control}
-                  >
-                    <option value="">Todas as empresas</option>
-                    {empresasMaster.map((empresa) => (
-                      <option key={empresa.id} value={empresa.id}>
-                        {empresa.nome}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </FormField>
-            ) : null}
+                  {p.rotulo}
+                </button>
+              ))}
+            </div>
+            <div className="contas-acesso-screen__filtros">
+              <ListaDeEscolha
+                aria-label="Papel"
+                className="contas-acesso-screen__filtro"
+                direcao="abaixo"
+                opcoes={[
+                  { valor: "todos", rotulo: "Todos os papéis" },
+                  ...OPCOES_PAPEL,
+                ]}
+                valor={filtroRole}
+                onMudar={(v) => setFiltroRole(v as PapelComum | "todos")}
+              />
+              {mostrarFiltroEmpresa ? (
+                <ListaDeEscolha
+                  aria-label="Empresa"
+                  className="contas-acesso-screen__filtro"
+                  direcao="abaixo"
+                  opcoes={[
+                    { valor: "", rotulo: "Todas as empresas" },
+                    ...empresasMaster.map((e) => ({
+                      valor: e.id,
+                      rotulo: e.nome,
+                    })),
+                  ]}
+                  valor={filtroEmpresaId}
+                  onMudar={setFiltroEmpresaId}
+                />
+              ) : null}
+            </div>
           </div>
 
-          {statusLista === "erro" ? (
-            <Surface
-              as="section"
-              padding="lg"
-              className="contas-acesso-screen__erro"
-              aria-labelledby="contas-acesso-erro-lista-titulo"
-            >
-              <StatusBadge variant="danger">Erro</StatusBadge>
-              <h2
-                id="contas-acesso-erro-lista-titulo"
-                className="contas-acesso-screen__section-title"
-              >
-                Não foi possível carregar as contas de acesso
-              </h2>
-              <p>Verifique sua conexão e tente novamente.</p>
-              <Button
-                variant="secondary"
-                onClick={() => void carregarLista(cursorAtual)}
-              >
-                Tentar novamente
-              </Button>
-            </Surface>
-          ) : statusLista === "carregando" ? (
-            <p className="contas-acesso-screen__carregando" role="status">
-              Carregando contas…
-            </p>
-          ) : itens.length === 0 ? (
-            <EmptyState
-              headingLevel={2}
-              icon="—"
-              title="Nenhuma conta encontrada"
-              description="Ajuste os filtros ou crie uma nova conta."
-            />
-          ) : (
-            <>
-              <DataTable
-                caption="Contas de acesso"
-                columns={colunas}
-                rows={itens}
-                rowKey={(u) => u.id}
-              />
-              <div className="contas-acesso-screen__paginacao">
-                <Button
-                  variant="secondary"
-                  onClick={irParaPaginaAnterior}
-                  disabled={pilhaCursors.length === 0}
-                >
-                  Página anterior
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={irParaProximaPagina}
-                  disabled={nextCursor === null}
-                >
-                  Próxima página
-                </Button>
-              </div>
-            </>
-          )}
+          {corpoDaLista()}
+
+          <p className="contas-acesso-screen__nota">
+            <IconeInformacao tamanho={16} />
+            <span>
+              A verificação em duas etapas (MFA) é opcional por enquanto. Quando
+              ela estiver ligada, a opção “Redefinir MFA” aparece no menu de
+              cada conta.
+            </span>
+          </p>
         </>
       )}
 
-      {formulario ? (
-        <Surface
-          as="section"
-          padding="lg"
-          className="contas-acesso-screen__formulario"
-          aria-labelledby={formTituloId}
-        >
-          <h2 id={formTituloId} className="contas-acesso-screen__section-title">
-            Nova conta de acesso
-          </h2>
-
+      <Sheet
+        aberto={formulario !== null}
+        titulo="Nova conta de acesso"
+        descricao="A pessoa entra no Evolli com o papel que você escolher."
+        onFechar={() => setFormulario(null)}
+        bloqueado={formulario?.salvando === true}
+        alterado={formularioAlterado}
+        rodape={
+          <FormActions>
+            <CancelarDaJanela disabled={formulario?.salvando === true} />
+            <Button
+              type="submit"
+              form={formId}
+              disabled={
+                formulario?.salvando === true ||
+                formulario?.carregandoEmpresa === true
+              }
+            >
+              {formulario?.salvando ? "Criando…" : "Criar conta"}
+            </Button>
+          </FormActions>
+        }
+      >
+        {formulario ? (
           <form
+            id={formId}
             className="contas-acesso-screen__form"
             aria-label="Formulário de nova conta de acesso"
+            noValidate
             onSubmit={(e) => void handleSubmitCriacao(e)}
           >
             <FormField
-              id="contas-acesso-form-email"
+              id={`${idBase}-email`}
               label="E-mail"
               required
               {...(formulario.erros.email
@@ -924,7 +1082,9 @@ export function ContasAcessoScreen({
             </FormField>
 
             <fieldset className="contas-acesso-screen__forma">
-              <legend>Como a pessoa vai entrar</legend>
+              <legend className="evolli-field__label">
+                Como a pessoa vai entrar
+              </legend>
               {(
                 [
                   [
@@ -945,7 +1105,7 @@ export function ContasAcessoScreen({
                 >
                   <input
                     type="radio"
-                    name="contas-acesso-forma"
+                    name={`${idBase}-forma`}
                     value={valor}
                     checked={formulario.forma === valor}
                     onChange={() =>
@@ -968,7 +1128,7 @@ export function ContasAcessoScreen({
 
             {formulario.forma === "senha" ? (
               <FormField
-                id="contas-acesso-form-senha"
+                id={`${idBase}-senha`}
                 label="Senha inicial"
                 required
                 help="Mínimo de 15 caracteres."
@@ -994,258 +1154,195 @@ export function ContasAcessoScreen({
               </FormField>
             ) : null}
 
-            <FormField
-              id="contas-acesso-form-papel"
-              label="Papel da nova conta"
-              required
-              {...(formulario.erros.role
-                ? { error: formulario.erros.role }
-                : {})}
+            <CampoDeEscolha
+              id={`${idBase}-papel`}
+              rotulo="Papel da nova conta"
+              obrigatorio
+              erro={formulario.erros.role}
             >
-              {(control) => (
-                <select
-                  value={formulario.role}
-                  onChange={(e) =>
+              {(controle) => (
+                <ListaDeEscolha
+                  {...controle}
+                  direcao="abaixo"
+                  opcoes={OPCOES_PAPEL}
+                  valor={formulario.role}
+                  vazio="Escolha o papel"
+                  onMudar={(v) =>
                     setFormulario((prev) =>
                       prev
-                        ? {
-                            ...prev,
-                            role: e.target.value as PapelComum | "",
-                            erros: {},
-                          }
+                        ? { ...prev, role: v as PapelComum, erros: {} }
                         : prev,
                     )
                   }
-                  {...control}
-                >
-                  <option value="">Selecione…</option>
-                  {PAPEIS_COMUNS.map((papel) => (
-                    <option key={papel} value={papel}>
-                      {ROTULO_PAPEL[papel]}
-                    </option>
-                  ))}
-                </select>
+                />
               )}
-            </FormField>
+            </CampoDeEscolha>
 
             {formulario.precisaEscolherEmpresa ? (
               formulario.carregandoEmpresa ? (
-                <p role="status">Carregando empresas…</p>
+                <p role="status" className="contas-acesso-screen__carregando">
+                  Carregando empresas…
+                </p>
               ) : (
-                <FormField
-                  id="contas-acesso-form-empresa"
-                  label="Empresa da nova conta"
-                  required
-                  {...(formulario.erros.empresaId
-                    ? { error: formulario.erros.empresaId }
-                    : {})}
+                <CampoDeEscolha
+                  id={`${idBase}-empresa`}
+                  rotulo="Empresa da nova conta"
+                  obrigatorio
+                  erro={formulario.erros.empresaId}
                 >
-                  {(control) => (
-                    <select
-                      value={formulario.empresaId}
-                      onChange={(e) =>
+                  {(controle) => (
+                    <ListaDeEscolha
+                      {...controle}
+                      direcao="abaixo"
+                      opcoes={empresasMaster.map((e) => ({
+                        valor: e.id,
+                        rotulo: e.nome,
+                      }))}
+                      valor={formulario.empresaId}
+                      vazio="Escolha a empresa"
+                      onMudar={(v) =>
                         setFormulario((prev) =>
-                          prev
-                            ? { ...prev, empresaId: e.target.value, erros: {} }
-                            : prev,
+                          prev ? { ...prev, empresaId: v, erros: {} } : prev,
                         )
                       }
-                      {...control}
-                    >
-                      <option value="">Selecione…</option>
-                      {empresasMaster.map((empresa) => (
-                        <option key={empresa.id} value={empresa.id}>
-                          {empresa.nome}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   )}
-                </FormField>
+                </CampoDeEscolha>
               )
             ) : null}
 
             {formulario.erros.geral ? (
-              <p className="contas-acesso-screen__form-erro" role="alert">
+              <p className="contas-acesso-screen__erro" role="alert">
                 {formulario.erros.geral}
               </p>
             ) : null}
-
-            <FormActions>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={fecharFormularioCriacao}
-              >
-                Cancelar
-              </Button>
-              <Button type="submit" disabled={formulario.salvando}>
-                {formulario.salvando ? "Criando…" : "Criar conta"}
-              </Button>
-            </FormActions>
           </form>
-        </Surface>
-      ) : null}
+        ) : null}
+      </Sheet>
 
-      {edicaoPapel ? (
-        <Surface
-          as="section"
-          padding="lg"
-          className="contas-acesso-screen__formulario"
-          aria-labelledby={edicaoTituloId}
-        >
-          <h2
-            id={edicaoTituloId}
-            className="contas-acesso-screen__section-title"
-          >
-            Alterar papel — {edicaoPapel.email}
-          </h2>
-          <p className="contas-acesso-screen__aviso-texto">
-            Só o papel é alterado. Empresa, unidade e equipe permanecem sempre
-            as mesmas.
-          </p>
-
-          <FormField
-            id="contas-acesso-edicao-papel"
-            label="Novo papel"
-            required
-          >
-            {(control) => (
-              <select
-                value={edicaoPapel.novoPapel}
-                onChange={(e) =>
-                  setEdicaoPapel((prev) =>
-                    prev
-                      ? { ...prev, novoPapel: e.target.value as PapelComum }
-                      : prev,
-                  )
-                }
-                {...control}
-              >
-                {PAPEIS_COMUNS.map((papel) => (
-                  <option key={papel} value={papel}>
-                    {ROTULO_PAPEL[papel]}
-                  </option>
-                ))}
-              </select>
-            )}
-          </FormField>
-
-          {edicaoPapel.erro ? (
-            <p className="contas-acesso-screen__form-erro" role="alert">
-              {edicaoPapel.erro}
-            </p>
-          ) : null}
-
+      <Dialog
+        aberto={edicaoPapel !== null}
+        titulo="Alterar papel"
+        {...(edicaoPapel ? { subtitulo: edicaoPapel.email } : {})}
+        descricao="Só o papel muda. Empresa, unidade e equipe continuam as mesmas."
+        onFechar={() => setEdicaoPapel(null)}
+        bloqueado={edicaoPapel?.salvando === true}
+        alterado={
+          edicaoPapel !== null &&
+          edicaoPapel.novoPapel !== edicaoPapel.papelAtual
+        }
+        rodape={
           <FormActions>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={fecharEdicaoPapel}
-            >
-              Cancelar
-            </Button>
+            <CancelarDaJanela disabled={edicaoPapel?.salvando === true} />
             <Button
               type="button"
               onClick={() => void handleSalvarPapel()}
-              disabled={edicaoPapel.salvando}
+              disabled={edicaoPapel?.salvando === true}
             >
-              {edicaoPapel.salvando ? "Salvando…" : "Salvar papel"}
+              {edicaoPapel?.salvando ? "Salvando…" : "Salvar papel"}
             </Button>
           </FormActions>
-        </Surface>
-      ) : null}
-
-      {confirmacaoDesativacao ? (
-        <Surface
-          as="section"
-          padding="lg"
-          className="contas-acesso-screen__formulario"
-          aria-labelledby={confirmacaoTituloId}
-        >
-          <h2
-            id={confirmacaoTituloId}
-            className="contas-acesso-screen__section-title"
-          >
-            Desativar conta — {confirmacaoDesativacao.email}
-          </h2>
-          <p role="alert" className="contas-acesso-screen__aviso-texto">
-            Esta ação revoga imediatamente todas as sessões ativas desta conta.
-            Não é possível reativar por esta tela.
-          </p>
-
-          {confirmacaoDesativacao.erro ? (
-            <p className="contas-acesso-screen__form-erro" role="alert">
-              {confirmacaoDesativacao.erro}
-            </p>
-          ) : null}
-
-          <FormActions>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={fecharConfirmacaoDesativacao}
+        }
+      >
+        {edicaoPapel ? (
+          <div className="contas-acesso-screen__form">
+            <CampoDeEscolha
+              id={`${idBase}-novo-papel`}
+              rotulo="Novo papel"
+              obrigatorio
             >
-              Cancelar
-            </Button>
+              {(controle) => (
+                <ListaDeEscolha
+                  {...controle}
+                  direcao="abaixo"
+                  opcoes={OPCOES_PAPEL}
+                  valor={edicaoPapel.novoPapel}
+                  onMudar={(v) =>
+                    setEdicaoPapel((prev) =>
+                      prev ? { ...prev, novoPapel: v as PapelComum } : prev,
+                    )
+                  }
+                />
+              )}
+            </CampoDeEscolha>
+            {edicaoPapel.erro ? (
+              <p className="contas-acesso-screen__erro" role="alert">
+                {edicaoPapel.erro}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        aberto={confirmacaoDesativacao !== null}
+        titulo="Desativar conta?"
+        {...(confirmacaoDesativacao
+          ? { subtitulo: confirmacaoDesativacao.email }
+          : {})}
+        descricao="A pessoa perde o acesso e o sistema encerra na hora todas as sessões abertas desta conta. Não é possível reativar por esta tela."
+        onFechar={() => setConfirmacaoDesativacao(null)}
+        bloqueado={confirmacaoDesativacao?.enviando === true}
+        destrutiva
+        papel="alertdialog"
+        rodape={
+          <FormActions>
+            <CancelarDaJanela
+              disabled={confirmacaoDesativacao?.enviando === true}
+            />
             <Button
               type="button"
               onClick={() => void handleConfirmarDesativacao()}
-              disabled={confirmacaoDesativacao.desativando}
+              disabled={confirmacaoDesativacao?.enviando === true}
             >
-              {confirmacaoDesativacao.desativando
+              {confirmacaoDesativacao?.enviando
                 ? "Desativando…"
-                : "Confirmar desativação"}
+                : "Desativar conta"}
             </Button>
           </FormActions>
-        </Surface>
-      ) : null}
-
-      {confirmacaoResetMfa ? (
-        <Surface
-          as="section"
-          padding="lg"
-          className="contas-acesso-screen__formulario"
-          aria-labelledby={resetMfaTituloId}
-        >
-          <h2
-            id={resetMfaTituloId}
-            className="contas-acesso-screen__section-title"
-          >
-            Redefinir MFA — {confirmacaoResetMfa.email}
-          </h2>
-          <p role="alert" className="contas-acesso-screen__aviso-texto">
-            Esta ação remove o fator de autenticação em duas etapas desta conta
-            e revoga imediatamente todas as sessões ativas dela. A pessoa
-            precisará configurar o MFA de novo no próximo acesso. Nenhum segredo
-            ou código é exibido ou gerado aqui.
+        }
+      >
+        {confirmacaoDesativacao?.erro ? (
+          <p className="contas-acesso-screen__erro" role="alert">
+            {confirmacaoDesativacao.erro}
           </p>
+        ) : null}
+      </Dialog>
 
-          {confirmacaoResetMfa.erro ? (
-            <p className="contas-acesso-screen__form-erro" role="alert">
-              {confirmacaoResetMfa.erro}
-            </p>
-          ) : null}
-
+      <Dialog
+        aberto={confirmacaoResetMfa !== null}
+        titulo="Redefinir MFA?"
+        {...(confirmacaoResetMfa
+          ? { subtitulo: confirmacaoResetMfa.email }
+          : {})}
+        descricao="Remove a verificação em duas etapas desta conta e encerra na hora todas as sessões abertas dela. A pessoa configura o MFA de novo no próximo acesso. Nenhum segredo ou código aparece aqui."
+        onFechar={() => setConfirmacaoResetMfa(null)}
+        bloqueado={confirmacaoResetMfa?.enviando === true}
+        destrutiva
+        papel="alertdialog"
+        rodape={
           <FormActions>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={fecharConfirmacaoResetMfa}
-            >
-              Cancelar
-            </Button>
+            <CancelarDaJanela
+              disabled={confirmacaoResetMfa?.enviando === true}
+            />
             <Button
               type="button"
               onClick={() => void handleConfirmarResetMfa()}
-              disabled={confirmacaoResetMfa.resetando}
+              disabled={confirmacaoResetMfa?.enviando === true}
             >
-              {confirmacaoResetMfa.resetando
-                ? "Redefinindo…"
-                : "Confirmar redefinição"}
+              {confirmacaoResetMfa?.enviando ? "Redefinindo…" : "Redefinir MFA"}
             </Button>
           </FormActions>
-        </Surface>
-      ) : null}
+        }
+      >
+        {confirmacaoResetMfa?.erro ? (
+          <p className="contas-acesso-screen__erro" role="alert">
+            {confirmacaoResetMfa.erro}
+          </p>
+        ) : null}
+      </Dialog>
+
+      <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
     </div>
   );
 }
