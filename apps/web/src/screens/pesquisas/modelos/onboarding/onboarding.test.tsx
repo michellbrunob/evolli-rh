@@ -17,6 +17,13 @@ import {
   enviarTesteDoOnboarding,
   type PesquisaDetalhe,
 } from "../../../../api/pesquisasClient";
+import { MENSAGEM_EXPORTACAO_NAO_REGISTRADA } from "../../../../api/exportacoesClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../../../test/registroDeExportacao";
+import { baixarArquivo } from "../../../dashboard/exportacao";
+import { ProvedorDeAvisos } from "../../avisos";
 import { lembrarRascunho, memoriaDoRascunho } from "../../rascunhosLocais";
 import { AssistenteDoOnboarding, naEmpresa } from "./AssistenteDoOnboarding";
 import {
@@ -55,6 +62,11 @@ import { ResultadosDoOnboarding } from "./ResultadosDoOnboarding";
 const HOJE = "2026-11-27";
 
 // T221 — "Enviar teste para mim" chama o servidor: nunca o fetch real.
+vi.mock("../../../dashboard/exportacao", async (original) => {
+  const actual =
+    await original<typeof import("../../../dashboard/exportacao")>();
+  return { ...actual, baixarArquivo: vi.fn() };
+});
 vi.mock("../../../../api/pesquisasClient", async (original) => {
   const actual =
     await original<typeof import("../../../../api/pesquisasClient")>();
@@ -1096,16 +1108,41 @@ describe("T216 — resultados do onboarding (R3)", () => {
       pular: vi.fn(async () => undefined),
     };
     render(
-      <ResultadosDoOnboarding
-        pesquisaId="onb-1"
-        nome="Onboarding"
-        secoes={SECOES}
-        cliente={cliente}
-        hoje={HOJE}
-      />,
+      <ProvedorDeAvisos>
+        <ResultadosDoOnboarding
+          pesquisaId="onb-1"
+          nome="Onboarding"
+          secoes={SECOES}
+          cliente={cliente}
+          hoje={HOJE}
+        />
+      </ProvedorDeAvisos>,
     );
     return cliente;
   };
+
+  it("Exportar Excel registra na trilha antes de a planilha sair (R-227)", async () => {
+    vi.mocked(baixarArquivo).mockClear();
+    montar();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Exportar Excel (.xlsx)" }),
+    );
+    await waitFor(() => expect(baixarArquivo).toHaveBeenCalledTimes(1));
+    esperarRegistroAntesDe(baixarArquivo, "resultados_de_pesquisa", "onb-1");
+  });
+
+  it("Exportar Excel sem registro na trilha: nada sai e o aviso de erro aparece (R-227)", async () => {
+    vi.mocked(baixarArquivo).mockClear();
+    falharORegistroDaExportacao();
+    montar();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Exportar Excel (.xlsx)" }),
+    );
+    expect(
+      await screen.findByText(MENSAGEM_EXPORTACAO_NAO_REGISTRADA),
+    ).toBeInTheDocument();
+    expect(baixarArquivo).not.toHaveBeenCalled();
+  });
 
   it("Exportar PDF abre a rota do relatório em outra aba, sem imprimir a tela", async () => {
     const abrir = vi.spyOn(window, "open").mockReturnValue(null);

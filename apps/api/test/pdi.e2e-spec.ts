@@ -692,6 +692,38 @@ describe("T218 — PDI (e2e)", () => {
       await del(`/v1/pdis/${meu.id}`, rhA).expect(204);
     });
 
+    it("T242 (R-227) — PDF do PDI e dos selecionados vão para a trilha; recusa não grava", async () => {
+      const pdi = await pdiAtivo(await admitir(rhA, empresaA));
+      const outro = await pdiAtivo(await admitir(rhA, empresaA));
+      const baixar = (rota: string, c: Credencial) =>
+        get(rota, c)
+          .buffer(true)
+          .parse((resposta, fim) => {
+            const partes: Buffer[] = [];
+            resposta.on("data", (c: Buffer) => partes.push(c));
+            resposta.on("end", () => fim(null, Buffer.concat(partes)));
+          });
+      const exportacoes = (resource: string, id: string) =>
+        prisma.auditEvent.findMany({
+          where: {
+            action: "exportacao_registrada" as never,
+            resource,
+            resourceId: id,
+          },
+        });
+      await get(`/v1/pdis/${pdi.id}/pdf`, rhB).expect(404);
+      expect(await exportacoes("exportacao_pdi_pdf", pdi.id)).toHaveLength(0);
+      await baixar(`/v1/pdis/${pdi.id}/pdf`, rhA).expect(200);
+      const [um] = await exportacoes("exportacao_pdi_pdf", pdi.id);
+      expect(um).toMatchObject({ actorRole: "rh", companyId: empresaA });
+      await baixar(`/v1/pdis/pdf?ids=${pdi.id},${outro.id}`, rhA).expect(200);
+      for (const id of [pdi.id, outro.id]) {
+        const lote = await exportacoes("exportacao_pdis_pdf", id);
+        expect(lote).toHaveLength(1);
+        expect(lote[0]).toMatchObject({ actorRole: "rh", companyId: empresaA });
+      }
+    });
+
     it("gestor: só o time; conduz e vê nota privada; não edita", async () => {
       const fora = await admitir(rhA, empresaA);
       const pdiFora = await pdiAtivo(fora);

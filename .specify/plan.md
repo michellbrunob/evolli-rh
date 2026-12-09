@@ -212,7 +212,10 @@ após aprovação expressa de RH e Jurídico.
 - Contas (T242): a desativação confere o papel atual do alvo (DP só colaborador e gestor); a
   última conta de RH ativa da empresa é protegida sob trava consultiva por empresa na transação;
   reativação usa a permissão de atribuir o papel do alvo; troca de papel e de senha revogam sessões
-  na mesma transação, com evento na trilha.
+  na mesma transação, com evento na trilha. Leitura de salário grava `pessoas_salario_consultado`
+  antes da resposta (sem evento, nada é entregue); exportações do servidor gravam
+  `exportacao_registrada` na própria rota e as do navegador passam antes por
+  `POST /v1/exportacoes` (tipo de lista fechada, id opcional, nunca conteúdo).
 - Aplicar rate limiting, proteção contra enumeração/BOLA/IDOR, validação de entrada, headers seguros,
   CORS restritivo ou mesma origem conforme ADR, e reautenticação para ações de alto risco.
 

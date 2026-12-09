@@ -100,6 +100,7 @@ export function RelatorioDaAvaliacao({
     <Impressao
       titulo={nomeDoArquivo([nome, "relatorio"], "pdf").replace(/\.pdf$/, "")}
       imprimir={imprimir}
+      registro={{ tipo: "resultados_da_avaliacao", recursoId: pesquisaId }}
     >
       <DocumentoDaAvaliacao
         r={r}

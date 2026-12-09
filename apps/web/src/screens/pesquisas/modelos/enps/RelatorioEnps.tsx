@@ -537,7 +537,14 @@ export function RelatorioEnps({
     "pdf",
   ).replace(/\.pdf$/, "");
   return (
-    <Impressao titulo={titulo} imprimir={imprimir}>
+    <Impressao
+      titulo={titulo}
+      imprimir={imprimir}
+      registro={{
+        tipo: "resultados_de_pesquisa",
+        recursoId: carregado.detalhe.id,
+      }}
+    >
       <DocumentoEnps carregado={carregado} />
     </Impressao>
   );

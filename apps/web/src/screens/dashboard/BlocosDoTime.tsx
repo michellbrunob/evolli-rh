@@ -30,6 +30,10 @@ import {
   nomeDoArquivo,
   type CelulaDoCsv,
 } from "./exportacao";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../api/exportacoesClient";
 import { MenuDeAcoes, type AcaoDoMenu } from "./MenuDeAcoes";
 
 interface PropsDoBloco {
@@ -136,9 +140,18 @@ function acoesDoBloco({
       rotulo: "Baixar CSV",
       descricao: "Planilha com os números do bloco",
       aoEscolher: () => {
-        const nome = nomeDoArquivo([titulo, empresa, "hoje"], "csv");
-        baixarArquivo(montarCsv(colunas, linhas), nome);
-        onAnunciar(`Arquivo ${nome} baixado.`);
+        void (async () => {
+          // T242 (R-227): registrado na trilha antes de o arquivo sair.
+          try {
+            await registrarExportacao("dashboard_time");
+          } catch {
+            onAnunciar(MENSAGEM_EXPORTACAO_NAO_REGISTRADA);
+            return;
+          }
+          const nome = nomeDoArquivo([titulo, empresa, "hoje"], "csv");
+          baixarArquivo(montarCsv(colunas, linhas), nome);
+          onAnunciar(`Arquivo ${nome} baixado.`);
+        })();
       },
     },
     {
@@ -147,12 +160,20 @@ function acoesDoBloco({
       descricao:
         "Abre a impressão do navegador; no destino, escolha Salvar como PDF",
       aoEscolher: () => {
-        onAnunciar(
-          `Impressão aberta só com ${titulo}. No destino, escolha Salvar como PDF.`,
-        );
-        window.setTimeout(() => {
-          if (blocoRef.current) imprimirSomente(blocoRef.current);
-        }, 0);
+        void (async () => {
+          try {
+            await registrarExportacao("dashboard_time");
+          } catch {
+            onAnunciar(MENSAGEM_EXPORTACAO_NAO_REGISTRADA);
+            return;
+          }
+          onAnunciar(
+            `Impressão aberta só com ${titulo}. No destino, escolha Salvar como PDF.`,
+          );
+          window.setTimeout(() => {
+            if (blocoRef.current) imprimirSomente(blocoRef.current);
+          }, 0);
+        })();
       },
     },
   ];

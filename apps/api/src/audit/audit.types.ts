@@ -1,4 +1,5 @@
 import { AccessRole, AuditAction, AuditResult } from "@prisma/client";
+import type { ExportacaoAuditResource } from "../exportacoes/tipos-de-exportacao";
 
 /** Runtime array dos valores do enum `AuditAction`, para validação (`@IsIn`). */
 export const AUDIT_ACTIONS = [
@@ -467,6 +468,10 @@ export const AUDIT_ACTIONS = [
   // T242 — conta reativada (R-223) e senha trocada no painel (R-225).
   "conta_reativada",
   "conta_senha_alterada",
+  // T242 (R-227) — leitura de salário por qualquer papel (`resource`
+  // "colaborador", id da pessoa) e toda exportação (`exportacao_<tipo>`).
+  "pessoas_salario_consultado",
+  "exportacao_registrada",
 ] as const satisfies readonly AuditAction[];
 
 /**
@@ -639,7 +644,9 @@ export type AuditResource =
   | "suporte_anexo"
   | "configuracao_suporte"
   // T241 — Roadmap.
-  | "roadmap_item";
+  | "roadmap_item"
+  // T242 (R-227) — o tipo da exportação (lista fechada).
+  | ExportacaoAuditResource;
 
 export type RecordAuditEventInput =
   | {

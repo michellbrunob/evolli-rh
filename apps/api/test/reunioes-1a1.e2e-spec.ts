@@ -748,6 +748,36 @@ describe("T222 — Reuniões 1:1 (e2e)", () => {
         await get(`/v1/reunioes-1a1/${r.id}/pdf`, c).expect(403);
     });
 
+    it("T242 (R-227) — PDF da 1:1 vai para a trilha; recusa não grava", async () => {
+      const r = await registrar(pessoaDoTime.id, {
+        gestorId: pessoaGestora.id,
+        comentarios: "<p>Conversa da trilha</p>",
+      });
+      const exportacoes = () =>
+        prisma.auditEvent.findMany({
+          where: {
+            action: "exportacao_registrada" as never,
+            resource: "exportacao_reuniao_1a1_pdf",
+            resourceId: r.id,
+          },
+          orderBy: { occurredAt: "asc" },
+        });
+      await get(`/v1/reunioes-1a1/${r.id}/pdf`, rhB).expect(404);
+      expect(await exportacoes()).toHaveLength(0);
+      for (const c of [rhA, gestorA]) {
+        await get(`/v1/reunioes-1a1/${r.id}/pdf`, c)
+          .buffer(true)
+          .parse((resposta, fim) => {
+            const partes: Buffer[] = [];
+            resposta.on("data", (c: Buffer) => partes.push(c));
+            resposta.on("end", () => fim(null, Buffer.concat(partes)));
+          });
+      }
+      const eventos = await exportacoes();
+      expect(eventos.map((e) => e.actorRole)).toEqual(["rh", "gestor"]);
+      expect(eventos[0]).toMatchObject({ companyId: empresaA });
+    });
+
     it("1:1 conduzida pelo RH: o gestor não lê a nota", async () => {
       const r = await registrar(pessoaDoTime.id, {
         notaPrivada: "<p>Nota do RH</p>",

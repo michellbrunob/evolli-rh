@@ -71,6 +71,7 @@ import {
   IconeVoltar,
 } from "../../ui/icones";
 import { Esqueleto } from "../../ui/movimento";
+import { registrarExportacao } from "../../api/exportacoesClient";
 import { baixarArquivo } from "../dashboard/exportacao";
 import {
   ResultadosProprios,
@@ -327,6 +328,8 @@ function ResultadosInterno({
           (servico.perfilComportamental ?? perfilComportamental)(pesquisaId),
           Promise.resolve(servico.empresaAtiva()).catch(() => null),
         ]);
+        // T242 (R-227): registrada na trilha antes de a planilha sair.
+        await registrarExportacao("resultados_de_pesquisa", pesquisaId);
         baixarArquivo(
           planilhaDisc(detalhe, disc, empresa?.nome ?? "", hoje),
           nomeDaExportacao(detalhe.nome, "xlsx"),
@@ -340,6 +343,7 @@ function ResultadosInterno({
         pesquisaId,
         carregado.lista,
       );
+      await registrarExportacao("resultados_de_pesquisa", pesquisaId);
       baixarArquivo(
         planilhaDosResultados(
           carregado.rel,

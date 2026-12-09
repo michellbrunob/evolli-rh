@@ -807,6 +807,20 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       }
     });
 
+    it("T242 (R-227) — a leitura dos próprios dados (com salário) pelo Portal vai para a trilha", async () => {
+      const contar = () =>
+        prisma.auditEvent.count({
+          where: {
+            action: "pessoas_salario_consultado" as never,
+            resourceId: pessoaA.id,
+            actorRole: "colaborador",
+          },
+        });
+      const antes = await contar();
+      await get("/v1/portal/eu/dados", portalA).expect(200);
+      expect(await contar()).toBe(antes + 1);
+    });
+
     it("documento de outra pessoa: 404; o próprio baixa", async () => {
       const pdf = (n: number) =>
         Buffer.from(

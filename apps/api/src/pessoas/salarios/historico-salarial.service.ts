@@ -122,6 +122,15 @@ export class HistoricoSalarialService {
         principal.id,
       );
     }
+    // T242 (R-227) — toda leitura do salário, de qualquer papel, vai para a
+    // trilha antes da resposta (sem evento gravado, nada é entregue).
+    await this.auditoria.registrarLeitura(
+      ctx,
+      "pessoas_salario_consultado",
+      "colaborador",
+      colaboradorId,
+      empresaId,
+    );
     return this.montar(this.prisma, colaboradorId, empresaId, principal);
   }
 
@@ -402,16 +411,27 @@ export class HistoricoSalarialService {
    * T224 — o histórico da própria pessoa no Portal: empresa e pessoa vêm do
    * `PortalGuard`, nunca do navegador. Só leitura.
    */
-  async consultarPeloPortal(alvo: {
-    colaboradorId: string;
-    empresaId: string;
-  }): Promise<HistoricoSalarial | null> {
+  async consultarPeloPortal(
+    alvo: {
+      colaboradorId: string;
+      empresaId: string;
+    },
+    ctx: PessoasAuditContext,
+  ): Promise<HistoricoSalarial | null> {
     const vinculos = await this.prisma.vinculoFuncional.findMany({
       where: { colaboradorId: alvo.colaboradorId, empresaId: alvo.empresaId },
       select: PROJECAO_VINCULO,
     });
     const principal = escolherVinculoPrincipal(vinculos);
     if (!principal) return null;
+    // T242 (R-227) — a própria pessoa também deixa rastro ao ver o salário.
+    await this.auditoria.registrarLeitura(
+      ctx,
+      "pessoas_salario_consultado",
+      "colaborador",
+      alvo.colaboradorId,
+      alvo.empresaId,
+    );
     return this.montar(
       this.prisma,
       alvo.colaboradorId,

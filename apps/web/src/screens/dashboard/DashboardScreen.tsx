@@ -88,6 +88,10 @@ import {
 } from "./exportacao";
 import { CartaoPrincipal } from "./CartaoPrincipal";
 import { SeletorDePeriodo } from "./SeletorDePeriodo";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../api/exportacoesClient";
 import { MenuDeAcoes, type AcaoDoMenu } from "./MenuDeAcoes";
 import { IconeBaixarArquivo, IconeTentarDeNovo } from "../../ui/icones";
 import { DistribuicaoDoTimeBloco, TempoDeCasaBloco } from "./BlocosDoTime";
@@ -1043,15 +1047,24 @@ export function DashboardScreen({
       rotulo: "Baixar CSV",
       descricao: `Indicadores de ${ano}, para planilha`,
       aoEscolher: () => {
-        const nome = nomeDoArquivo(
-          ["dashboard", empresaAtiva.nome, ano],
-          "csv",
-        );
-        baixarArquivo(
-          montarCsv(["Indicador", "Valor", "Observação"], linhasDoCsv),
-          nome,
-        );
-        anunciar(`Arquivo ${nome} baixado.`);
+        void (async () => {
+          // T242 (R-227): registrado na trilha antes de o arquivo sair.
+          try {
+            await registrarExportacao("dashboard");
+          } catch {
+            anunciar(MENSAGEM_EXPORTACAO_NAO_REGISTRADA);
+            return;
+          }
+          const nome = nomeDoArquivo(
+            ["dashboard", empresaAtiva.nome, ano],
+            "csv",
+          );
+          baixarArquivo(
+            montarCsv(["Indicador", "Valor", "Observação"], linhasDoCsv),
+            nome,
+          );
+          anunciar(`Arquivo ${nome} baixado.`);
+        })();
       },
     },
     {
@@ -1059,13 +1072,21 @@ export function DashboardScreen({
       rotulo: "Imprimir ou salvar em PDF",
       descricao: "Só esta aba; no destino, escolha Salvar como PDF",
       aoEscolher: () => {
-        anunciar(
-          `Impressão aberta com a aba ${ROTULO_DA_ABA[aba]}. No destino, escolha Salvar como PDF.`,
-        );
-        window.setTimeout(() => {
-          const painel = document.getElementById(idDoPainel(aba));
-          if (painel) imprimirSomente(painel);
-        }, 0);
+        void (async () => {
+          try {
+            await registrarExportacao("dashboard");
+          } catch {
+            anunciar(MENSAGEM_EXPORTACAO_NAO_REGISTRADA);
+            return;
+          }
+          anunciar(
+            `Impressão aberta com a aba ${ROTULO_DA_ABA[aba]}. No destino, escolha Salvar como PDF.`,
+          );
+          window.setTimeout(() => {
+            const painel = document.getElementById(idDoPainel(aba));
+            if (painel) imprimirSomente(painel);
+          }, 0);
+        })();
       },
     },
     ...(podeGerarRelatorioAnual

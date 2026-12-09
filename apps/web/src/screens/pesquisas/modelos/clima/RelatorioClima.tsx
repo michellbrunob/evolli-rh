@@ -94,7 +94,14 @@ export function RelatorioClima({
     "pdf",
   ).replace(/\.pdf$/, "");
   return (
-    <Impressao titulo={titulo} imprimir={imprimir}>
+    <Impressao
+      titulo={titulo}
+      imprimir={imprimir}
+      registro={{
+        tipo: "resultados_de_pesquisa",
+        recursoId: carregado.detalhe.id,
+      }}
+    >
       <DocumentoClima carregado={carregado} servico={servico} />
     </Impressao>
   );

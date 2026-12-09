@@ -146,6 +146,14 @@ export class ContratoColaboradorService {
         principal.id,
       );
     }
+    // T242 (R-227) — o contrato traz o salário: a leitura vai para a trilha.
+    await this.auditoria.registrarLeitura(
+      ctx,
+      "pessoas_salario_consultado",
+      "colaborador",
+      colaboradorId,
+      empresaId,
+    );
     const [linha, estado] = await Promise.all([
       this.prisma.contratoVinculo.findUnique({
         where: { vinculoId: principal.id },

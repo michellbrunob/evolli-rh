@@ -7,6 +7,10 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api/portalClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../test/registroDeExportacao";
 
 vi.mock("../../api/portalClient", async (original) => ({
   ...(await original<typeof import("../../api/portalClient")>()),
@@ -64,7 +68,22 @@ describe("AtualizarEmails", () => {
       await screen.findByRole("button", { name: "Baixar o modelo" }),
     );
     await waitFor(() => expect(baixar).toHaveBeenCalled());
+    esperarRegistroAntesDe(baixar, "colaboradores");
     expect(baixar.mock.calls[0]![1]).toBe("emails-do-time.xlsx");
+  });
+
+  it("sem registro na trilha: o modelo com as pessoas não sai e a falha aparece (R-227)", async () => {
+    falharORegistroDaExportacao();
+    abrir();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Baixar o modelo" }),
+    );
+    expect(
+      await screen.findByText(
+        "Não foi possível montar o modelo agora. Tente de novo.",
+      ),
+    ).toBeInTheDocument();
+    expect(baixar).not.toHaveBeenCalled();
   });
 
   it("prévia antes de gravar; erros por linha; confirmar grava e avisa", async () => {

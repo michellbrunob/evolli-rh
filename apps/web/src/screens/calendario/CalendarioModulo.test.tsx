@@ -20,6 +20,11 @@ import {
   definirLarguraDaJanela,
   redefinirLarguraDaJanela,
 } from "../../test/viewport";
+import { MENSAGEM_EXPORTACAO_NAO_REGISTRADA } from "../../api/exportacoesClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../test/registroDeExportacao";
 import { baixarArquivo } from "../dashboard/exportacao";
 import {
   aniversario,
@@ -534,7 +539,8 @@ describe("T234 — janela do Dia (R-09)", () => {
     fireEvent.click(
       within(fora).getByRole("button", { name: /Exportar lista/ }),
     );
-    expect(baixarArquivo).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(baixarArquivo).toHaveBeenCalledTimes(1));
+    esperarRegistroAntesDe(baixarArquivo, "calendario");
     const [csv, nome] = vi.mocked(baixarArquivo).mock.calls[0]!;
     expect(nome).toBe("fora-2026-12-07.csv");
     expect(String(csv).charCodeAt(0)).toBe(0xfeff);
@@ -547,6 +553,33 @@ describe("T234 — janela do Dia (R-09)", () => {
     expect(
       await screen.findByRole("dialog", { name: "Segunda, 7 de dezembro" }),
     ).toBeInTheDocument();
+  });
+
+  it("Exportar lista sem registro na trilha: o CSV não sai e a tela avisa (R-227)", async () => {
+    falharORegistroDaExportacao();
+    montar();
+    await screen.findByRole("table");
+    fireEvent.click(
+      within(celula("2026-12-07")).getByRole("button", {
+        name: /^Abrir o dia/,
+      }),
+    );
+    const janela = await screen.findByRole("dialog", {
+      name: "Segunda, 7 de dezembro",
+    });
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Ver as 3 pessoas" }),
+    );
+    const fora = await screen.findByRole("dialog", {
+      name: "Quem está fora · Segunda, 7 de dezembro",
+    });
+    fireEvent.click(
+      within(fora).getByRole("button", { name: /Exportar lista/ }),
+    );
+    expect(
+      await screen.findByText(MENSAGEM_EXPORTACAO_NAO_REGISTRADA),
+    ).toBeInTheDocument();
+    expect(baixarArquivo).not.toHaveBeenCalled();
   });
 
   it("subtela Fora mostra 20 por vez por departamento", async () => {

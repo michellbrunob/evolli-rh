@@ -123,7 +123,8 @@ export class PessoasAuditoriaService {
   /**
    * Consulta em escopo **GLOBAL** feita pelo `master_tecnico` (T030). A leitura
    * da própria empresa por rh/dp NÃO gera evento (seria log de tráfego); só a
-   * leitura ampla, que é a exceção controlada, é registrada.
+   * leitura ampla, que é a exceção controlada, é registrada. Exceção: o
+   * salário, cuja leitura sempre gera evento (T242, R-227).
    *
    * **Fail-safe** (`recordOrThrow`, como `organizacao_estrutura_consultada`): a
    * auditoria é o controle que torna o acesso global aceitável — se o evento não

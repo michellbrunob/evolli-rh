@@ -37,6 +37,10 @@ import {
 } from "../../ui/icones";
 import { competenciaVizinha } from "../../app/rotasDoShell";
 import { baixarArquivo } from "../dashboard/exportacao";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../api/exportacoesClient";
 import { TIPO_MIME_XLSX, montarXlsx } from "../pessoas/importacao/planilhaXlsx";
 import {
   ROTULO_DA_COLUNA,
@@ -104,6 +108,22 @@ export function GavetaDeImportacao({
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [lendo, setLendo] = useState(false);
   const [recusa, setRecusa] = useState<string | null>(null);
+  // T242 (R-227) — o modelo leva CPF, nome e valor: sai só depois do registro.
+  const [falhaDoModelo, setFalhaDoModelo] = useState(false);
+  async function baixarModelo() {
+    setFalhaDoModelo(false);
+    try {
+      await registrarExportacao("beneficios");
+    } catch {
+      setFalhaDoModelo(true);
+      return;
+    }
+    baixarArquivo(
+      modeloDeValores(colunas, pessoas, mesExtenso),
+      `valores-${baseDoArquivo(nome, competencia)}.xlsx`,
+      TIPO_MIME_XLSX,
+    );
+  }
   const [arrastando, setArrastando] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
   const idFormatos = useId();
@@ -203,19 +223,15 @@ export function GavetaDeImportacao({
               <span className="beneficios__suave">
                 {`Já vem com o CPF${colunas.includes("dias") ? ", a escala" : ""} e o valor atual ${pessoas.length === 1 ? "da pessoa" : `das ${pessoas.length} pessoas`}.`}
               </span>
-              <Button
-                variant="secondary"
-                onClick={() =>
-                  baixarArquivo(
-                    modeloDeValores(colunas, pessoas, mesExtenso),
-                    `valores-${baseDoArquivo(nome, competencia)}.xlsx`,
-                    TIPO_MIME_XLSX,
-                  )
-                }
-              >
+              <Button variant="secondary" onClick={() => void baixarModelo()}>
                 <IconeBaixarArquivo tamanho={16} />
                 {`Baixar modelo com ${plural(pessoas.length, "pessoa", "pessoas")} (.xlsx)`}
               </Button>
+              {falhaDoModelo ? (
+                <span className="beneficios__erro" role="alert">
+                  {MENSAGEM_EXPORTACAO_NAO_REGISTRADA}
+                </span>
+              ) : null}
             </div>
           </li>
           <li>

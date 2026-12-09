@@ -96,6 +96,7 @@ export function DocumentoDisc({
           "",
         )}
         imprimir={imprimir}
+        registro={{ tipo: "resultados_de_pesquisa", recursoId: detalhe.id }}
       >
         <div className="relatorio" data-relatorio="">
           <Pagina
@@ -145,6 +146,7 @@ export function DocumentoDisc({
         "",
       )}
       imprimir={imprimir}
+      registro={{ tipo: "resultados_de_pesquisa", recursoId: detalhe.id }}
     >
       <div className="relatorio" data-relatorio="">
         <Pagina capa>

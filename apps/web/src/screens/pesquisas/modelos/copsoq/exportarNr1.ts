@@ -3,7 +3,11 @@
  * a partir do Plano de ação e da Conformidade — o PDF do plano e o pacote
  * "Baixar tudo (.zip)" (plano e conformidade em PDF, respostas em planilha
  * e os arquivos de evidência de cada etapa). Nada é enviado a terceiros.
+ *
+ * T242 (R-227): cada download é registrado na trilha antes de sair; sem o
+ * registro, a promessa falha e nada é baixado.
  */
+import { registrarExportacao } from "../../../../api/exportacoesClient";
 import type {
   AcompanhamentoNr1,
   ResultadoNr1,
@@ -53,6 +57,7 @@ export async function baixarPdfDoPlano(x: {
   readonly hoje: string;
 }): Promise<void> {
   const empresa = await nomeDaEmpresa(x.servico);
+  await registrarExportacao("plano_nr1", x.detalhe.id);
   baixarArquivo(
     pdfDoPlano(resultadoNr1(x.geral), x.acompanhamento?.plano ?? [], {
       empresa,
@@ -117,6 +122,7 @@ export async function baixarPacoteDaConformidade(x: {
     planilha,
     evidencias,
   });
+  await registrarExportacao("plano_nr1", x.detalhe.id);
   baixarArquivo(
     pacote.bytes,
     nomeDoArquivo([x.detalhe.nome, "conformidade-nr1"], "zip"),

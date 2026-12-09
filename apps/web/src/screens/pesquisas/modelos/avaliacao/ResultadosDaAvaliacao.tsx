@@ -9,9 +9,14 @@
 import { useEffect, useState } from "react";
 import { Button, StatusBadge } from "../../../../components";
 import { plural } from "../../../../format/plural";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../../../api/exportacoesClient";
 import { baixarArquivo } from "../../../dashboard/exportacao";
 import { TIPO_MIME_XLSX } from "../../../pessoas/importacao/planilhaXlsx";
 import { Esqueleto } from "../../../../ui/movimento";
+import { useAvisar } from "../../avisos";
 import { Avatar, iniciaisDe } from "../../componentes";
 import { enderecoDaRota } from "../../rotasDePesquisas";
 import {
@@ -61,6 +66,7 @@ export function ResultadosDaAvaliacao({
   const [aba, setAba] = useState<Aba>("geral");
   const [pessoa, setPessoa] = useState<string | null>(null);
   const e180 = modelo === "avaliacao180";
+  const avisar = useAvisar();
 
   useEffect(() => {
     let vivo = true;
@@ -129,11 +135,23 @@ export function ResultadosDaAvaliacao({
         <Button
           variant="secondary"
           onClick={() =>
-            baixarArquivo(
-              planilhaDaAvaliacao(nome, r),
-              nomeDaPlanilha(nome),
-              TIPO_MIME_XLSX,
-            )
+            void (async () => {
+              // T242 (R-227): registrada na trilha antes de a planilha sair.
+              try {
+                await registrarExportacao(
+                  "resultados_da_avaliacao",
+                  pesquisaId,
+                );
+              } catch {
+                avisar(MENSAGEM_EXPORTACAO_NAO_REGISTRADA, { tom: "erro" });
+                return;
+              }
+              baixarArquivo(
+                planilhaDaAvaliacao(nome, r),
+                nomeDaPlanilha(nome),
+                TIPO_MIME_XLSX,
+              );
+            })()
           }
         >
           Exportar Excel (.xlsx)

@@ -15,9 +15,14 @@ import { useEffect, useMemo, useState } from "react";
 import type { CampoGrupo, Secao } from "../../../../api/pesquisasClient";
 import { Button, StatusBadge } from "../../../../components";
 import { plural } from "../../../../format/plural";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../../../api/exportacoesClient";
 import { baixarArquivo } from "../../../dashboard/exportacao";
 import { TIPO_MIME_XLSX } from "../../../pessoas/importacao/planilhaXlsx";
 import { Esqueleto } from "../../../../ui/movimento";
+import { useAvisar } from "../../avisos";
 import { CampoDeBusca } from "../../componentes";
 import { enderecoDaRota } from "../../rotasDePesquisas";
 import {
@@ -82,6 +87,7 @@ export function ResultadosDoOnboarding({
   readonly podeEditar?: boolean;
 }) {
   const [secoes, setSecoes] = useState<readonly Secao[]>(secoesIniciais);
+  const avisar = useAvisar();
   const [r, setR] = useState<Resultados | null>(null);
   const [envios, setEnvios] = useState<EnviosDoOnboarding | null>(null);
   const [falha, setFalha] = useState(false);
@@ -130,11 +136,20 @@ export function ResultadosDoOnboarding({
         <Button
           variant="secondary"
           onClick={() =>
-            baixarArquivo(
-              planilhaDoOnboarding(nome, secoes, r, envios),
-              nomeDaPlanilha(nome),
-              TIPO_MIME_XLSX,
-            )
+            void (async () => {
+              // T242 (R-227): registrada na trilha antes de a planilha sair.
+              try {
+                await registrarExportacao("resultados_de_pesquisa", pesquisaId);
+              } catch {
+                avisar(MENSAGEM_EXPORTACAO_NAO_REGISTRADA, { tom: "erro" });
+                return;
+              }
+              baixarArquivo(
+                planilhaDoOnboarding(nome, secoes, r, envios),
+                nomeDaPlanilha(nome),
+                TIPO_MIME_XLSX,
+              );
+            })()
           }
         >
           Exportar Excel (.xlsx)

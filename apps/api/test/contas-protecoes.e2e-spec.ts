@@ -574,4 +574,98 @@ describe("T242 — proteções de conta e credencial (e2e)", () => {
       await get("/v1/users/me", eu).expect(200);
     });
   });
+
+  describe("master técnico fora das listas do cliente (decisão 5)", () => {
+    it("RH e DP nunca recebem conta master na lista de contas, nem por filtro, nem por id", async () => {
+      const masterId = (await conta("master.t242@example.test")).id;
+      for (const cred of [rhA, dpA]) {
+        for (const filtro of [
+          "",
+          "?role=master_tecnico",
+          "?status=active",
+          "?status=disabled",
+          `?companyId=${empresaA}`,
+          `?companyId=${empresaA}&role=master_tecnico`,
+        ]) {
+          const r = await get(`/v1/users${filtro}`, cred);
+          const itens = (r.body.items ?? []) as { id: string; role: string }[];
+          expect(itens.some((u) => u.role === "master_tecnico")).toBe(false);
+          expect(itens.some((u) => u.id === masterId)).toBe(false);
+        }
+        await get(`/v1/users/${masterId}`, cred).expect(404);
+      }
+    });
+  });
+
+  describe("R-227 — exportações na trilha", () => {
+    it("qualquer papel registra a exportação: tipo, empresa ativa e papel, sem conteúdo", async () => {
+      const gestor = await criar("gestor", empresaA);
+      const financeiro = await criar("financeiro", empresaA);
+      const recurso = "8d3c8a52-7c1f-4c55-9a3e-2b1f8f2d0a11";
+      for (const [cred, papel] of [
+        [rhA, "rh"],
+        [dpA, "dp"],
+        [gestor, "gestor"],
+        [financeiro, "financeiro"],
+      ] as const) {
+        await post("/v1/exportacoes", cred)
+          .send({ tipo: "lista_de_pdis", recursoId: recurso })
+          .expect(204);
+        const e = await prisma.auditEvent.findFirstOrThrow({
+          where: {
+            action: "exportacao_registrada" as never,
+            actorUserId: (await conta(cred.email)).id,
+          },
+        });
+        expect(e).toMatchObject({
+          actorRole: papel,
+          companyId: empresaA,
+          resource: "exportacao_lista_de_pdis",
+          resourceId: recurso,
+          result: "success",
+        });
+      }
+      await post("/v1/exportacoes", rhA).send({ tipo: "escala" }).expect(204);
+      expect(
+        await prisma.auditEvent.count({
+          where: {
+            action: "exportacao_registrada" as never,
+            resource: "exportacao_escala",
+            resourceId: null,
+          },
+        }),
+      ).toBe(1);
+    });
+
+    it("tipo fora da lista, campo a mais ou id inválido: 400 e nada na trilha", async () => {
+      const antes = await prisma.auditEvent.count({
+        where: { action: "exportacao_registrada" as never },
+      });
+      for (const corpo of [
+        {},
+        { tipo: "qualquer_coisa" },
+        { tipo: "escala", extra: 1 },
+        { tipo: "escala", recursoId: "nao-e-id" },
+      ]) {
+        await post("/v1/exportacoes", rhA).send(corpo).expect(400);
+      }
+      expect(
+        await prisma.auditEvent.count({
+          where: { action: "exportacao_registrada" as never },
+        }),
+      ).toBe(antes);
+    });
+
+    it("exige sessão e o token CSRF", async () => {
+      await agent()
+        .post("/v1/exportacoes")
+        .send({ tipo: "escala" })
+        .expect(401);
+      await agent()
+        .post("/v1/exportacoes")
+        .set("Cookie", rhA.cookie)
+        .send({ tipo: "escala" })
+        .expect(403);
+    });
+  });
 });

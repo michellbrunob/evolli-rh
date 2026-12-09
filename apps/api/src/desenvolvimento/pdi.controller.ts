@@ -163,7 +163,7 @@ export class PdisController {
     @Req() r: Request,
     @Res() res: Response,
   ) {
-    const p = await this.service.pdf([id], ctx(a, r));
+    const p = await this.service.pdf([id], ctx(a, r), "pdi_pdf");
     enviarPdf(res, p.nome, p.bytes);
   }
 

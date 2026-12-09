@@ -42,6 +42,10 @@ import type {
   ListaDePdisApi,
   OpcaoDaFaceta,
 } from "../../api/listaDePdisClient";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../api/exportacoesClient";
 import { baixarArquivo } from "../dashboard/exportacao";
 import { TIPO_MIME_XLSX, montarXlsx } from "../pessoas/importacao/planilhaXlsx";
 import { useAvisar } from "../pesquisas/avisos";
@@ -349,12 +353,23 @@ export function IndicadoresDePdi({
                 icone={<IconePlanilha tamanho={16} />}
                 onSelect={() => {
                   if (!ind) return;
-                  baixarArquivo(
-                    planilhaDosIndicadores(ind),
-                    `indicadores-de-pdi-${diaCivilDeHoje()}.xlsx`,
-                    TIPO_MIME_XLSX,
-                  );
-                  avisar("Planilha dos indicadores gerada.");
+                  void (async () => {
+                    // T242 (R-227): registrado na trilha antes de sair.
+                    try {
+                      await registrarExportacao("indicadores_de_pdi");
+                    } catch {
+                      avisar(MENSAGEM_EXPORTACAO_NAO_REGISTRADA, {
+                        tom: "erro",
+                      });
+                      return;
+                    }
+                    baixarArquivo(
+                      planilhaDosIndicadores(ind),
+                      `indicadores-de-pdi-${diaCivilDeHoje()}.xlsx`,
+                      TIPO_MIME_XLSX,
+                    );
+                    avisar("Planilha dos indicadores gerada.");
+                  })();
                 }}
               >
                 <span className="desenvolvimento__menu-texto">

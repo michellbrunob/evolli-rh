@@ -41,6 +41,10 @@ import {
   competenciaDoMesAtual,
   competenciaVizinha,
 } from "../../app/rotasDoShell";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../api/exportacoesClient";
 import { baixarArquivo } from "../dashboard/exportacao";
 import { SeletorDePeriodo } from "../horarios/quadro/SeletorDePeriodo";
 import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
@@ -278,8 +282,14 @@ function ListaDeBeneficios({
   const resumo = dados?.resumo ?? null;
   const mesCurto = formatarMesReferencia(competencia);
 
-  function exportar(formato: "xlsx" | "pdf") {
+  async function exportar(formato: "xlsx" | "pdf") {
     if (!dados) return;
+    try {
+      await registrarExportacao("beneficios");
+    } catch {
+      onAviso(MENSAGEM_EXPORTACAO_NAO_REGISTRADA);
+      return;
+    }
     if (formato === "xlsx") {
       baixarArquivo(
         planilhaDaLista(dados),
@@ -325,7 +335,7 @@ function ListaDeBeneficios({
                 Exportar
               </DropdownMenuTrigger>
               <DropdownMenuContent className="beneficios__menu-exportar">
-                <DropdownMenuItem onSelect={() => exportar("pdf")}>
+                <DropdownMenuItem onSelect={() => void exportar("pdf")}>
                   <span className="beneficios__menu-opcao">
                     <strong>Exportar em PDF</strong>
                     <span className="beneficios__suave">
@@ -333,7 +343,7 @@ function ListaDeBeneficios({
                     </span>
                   </span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => exportar("xlsx")}>
+                <DropdownMenuItem onSelect={() => void exportar("xlsx")}>
                   <span className="beneficios__menu-opcao">
                     <strong>Exportar em Excel</strong>
                     <span className="beneficios__suave">

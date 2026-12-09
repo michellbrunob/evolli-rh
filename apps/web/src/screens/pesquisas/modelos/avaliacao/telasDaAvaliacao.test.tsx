@@ -12,6 +12,13 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { MENSAGEM_EXPORTACAO_NAO_REGISTRADA } from "../../../../api/exportacoesClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../../../test/registroDeExportacao";
+import { baixarArquivo } from "../../../dashboard/exportacao";
+import { ProvedorDeAvisos } from "../../avisos";
 import { AvaliacoesDaFicha } from "./AvaliacoesDaFicha";
 import { ITENS, nota1, diferenca1 } from "./catalogo";
 import { ErroDaAvaliacaoPublica, type Pendentes } from "./cliente";
@@ -40,17 +47,48 @@ function montarResultados(
     ...cliente,
   };
   render(
-    <ResultadosDaAvaliacao
-      pesquisaId="pesq-1"
-      nome="Avaliação 180°"
-      modelo="avaliacao180"
-      cliente={c}
-    />,
+    <ProvedorDeAvisos>
+      <ResultadosDaAvaliacao
+        pesquisaId="pesq-1"
+        nome="Avaliação 180°"
+        modelo="avaliacao180"
+        cliente={c}
+      />
+    </ProvedorDeAvisos>,
   );
   return c;
 }
 
+vi.mock("../../../dashboard/exportacao", async (original) => {
+  const actual =
+    await original<typeof import("../../../dashboard/exportacao")>();
+  return { ...actual, baixarArquivo: vi.fn() };
+});
+
 describe("T216 — resultados da avaliação", () => {
+  it("Exportar Excel registra na trilha antes de a planilha sair (R-227)", async () => {
+    vi.mocked(baixarArquivo).mockClear();
+    montarResultados();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Exportar Excel (.xlsx)" }),
+    );
+    await waitFor(() => expect(baixarArquivo).toHaveBeenCalledTimes(1));
+    esperarRegistroAntesDe(baixarArquivo, "resultados_da_avaliacao", "pesq-1");
+  });
+
+  it("Exportar Excel sem registro na trilha: nada sai e o aviso de erro aparece (R-227)", async () => {
+    vi.mocked(baixarArquivo).mockClear();
+    falharORegistroDaExportacao();
+    montarResultados();
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Exportar Excel (.xlsx)" }),
+    );
+    expect(
+      await screen.findByText(MENSAGEM_EXPORTACAO_NAO_REGISTRADA),
+    ).toBeInTheDocument();
+    expect(baixarArquivo).not.toHaveBeenCalled();
+  });
+
   it("visão geral: nota do time, ranking, grupos, mapa e gestor × autoavaliação", async () => {
     montarResultados();
     expect(await screen.findByLabelText("Nota do time")).toHaveTextContent(
@@ -497,6 +535,25 @@ describe("T216 — relatório em PDF da avaliação (R3)", () => {
     expect(
       screen.getByRole("heading", { name: "Metodologia" }),
     ).toBeInTheDocument();
+  });
+
+  it("a rota do relatório registra a impressão na trilha antes de imprimir (R-227)", async () => {
+    const imprimir = vi.spyOn(window, "print").mockImplementation(() => {});
+    const cliente = { resultados: vi.fn(async () => resultadosFalsos()) };
+    render(
+      <RelatorioDaAvaliacao
+        pesquisaId="pesq-1"
+        nome="Avaliação 180°"
+        modelo="avaliacao180"
+        empresa="Empresa Alfa"
+        imprimir
+        hoje="2026-11-28"
+        cliente={cliente}
+      />,
+    );
+    await waitFor(() => expect(imprimir).toHaveBeenCalledTimes(1));
+    esperarRegistroAntesDe(imprimir, "resultados_da_avaliacao", "pesq-1");
+    imprimir.mockRestore();
   });
 
   it("a rota do relatório monta o documento com o título do arquivo", async () => {

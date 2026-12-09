@@ -21,6 +21,7 @@ import {
   IconeEmail,
   IconeEnviarArquivo,
 } from "../../ui/icones";
+import { registrarExportacao } from "../../api/exportacoesClient";
 import { baixarArquivo } from "../dashboard/exportacao";
 import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
 import {
@@ -65,6 +66,9 @@ export function AtualizarEmails({
     setBaixando(true);
     try {
       const pessoas = await listarEmailsDoTime();
+      // T242 (R-227): a planilha leva nome, matrícula e e-mail de cada
+      // pessoa; registrada na trilha antes de sair.
+      await registrarExportacao("colaboradores");
       baixarArquivo(
         montarModeloDeEmails(pessoas),
         NOME_DO_MODELO_DE_EMAILS,

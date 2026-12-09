@@ -59,6 +59,7 @@ import type {
   OrdenacaoDaListaPdi,
   OrigemDaListaPdi,
 } from "../../api/listaDePdisClient";
+import { registrarExportacao } from "../../api/exportacoesClient";
 import { baixarArquivo } from "../dashboard/exportacao";
 import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
 import { PaginacaoSimples } from "../pessoas/PaginacaoSimples";
@@ -424,6 +425,8 @@ export function ListaDePdis({
         ...queryDosFiltros(filtros),
         ordenar,
       });
+      // T242 (R-227): registrada na trilha antes de a planilha sair.
+      await registrarExportacao("lista_de_pdis");
       baixarArquivo(
         planilhaDosPdis(exp),
         NOME_DO_EXCEL_DA_LISTA(diaCivilDeHoje()),

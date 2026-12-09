@@ -22,6 +22,11 @@ import {
   servicoFalso,
 } from "./dadosDeTeste";
 import { ListaDePdis, textoDaContagem } from "./ListaDePdis";
+import { registrarExportacao } from "../../api/exportacoesClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../test/registroDeExportacao";
 import { baixarArquivo } from "../dashboard/exportacao";
 import { lerAbasXlsx } from "../pessoas/importacao/planilhaXlsx";
 import { ProvedorDeAvisos } from "../pesquisas/avisos";
@@ -684,10 +689,31 @@ describe("lista de PDIs", () => {
       ordenar: "recentes",
     });
     expect(baixarArquivo).toHaveBeenCalledTimes(1);
+    esperarRegistroAntesDe(baixarArquivo, "lista_de_pdis");
     const [bytes, nome] = vi.mocked(baixarArquivo).mock.calls[0]!;
     expect(nome).toMatch(/^pdis-\d{4}-\d{2}-\d{2}\.xlsx$/);
     const abas = await lerAbasXlsx(bytes as Uint8Array);
     expect(Object.keys(abas)).toEqual(["PDIs", "Pontos", "Entregáveis"]);
+  });
+
+  it("Excel da lista sem registro na trilha: a planilha não sai e o aviso aparece (R-227)", async () => {
+    vi.mocked(baixarArquivo).mockClear();
+    falharORegistroDaExportacao();
+    montar(servicoFalso(), true);
+    await screen.findByRole("table", { name: "PDIs" });
+    abrirMenu(/^Exportar/);
+    const menu = await screen.findByRole("menu");
+    await act(async () => {
+      fireEvent.click(
+        within(menu).getByRole("menuitem", { name: /Excel da lista/ }),
+      );
+    });
+    expect(
+      await screen.findByText(
+        "Não foi possível gerar a planilha. Tente de novo.",
+      ),
+    ).toBeInTheDocument();
+    expect(baixarArquivo).not.toHaveBeenCalled();
   });
 
   it("seleção por linha e de toda a página (P2-04)", async () => {
@@ -743,6 +769,8 @@ describe("lista de PDIs", () => {
       "pdis-selecionados.pdf",
       "application/pdf",
     );
+    // T242 — o PDF sai do servidor, que já registra: sem registro duplicado.
+    expect(registrarExportacao).not.toHaveBeenCalled();
     expect(botao("Pausar")).toBeEnabled();
     expect(botao("Arquivar")).toBeEnabled();
     fireEvent.keyDown(document, { key: "Escape" });

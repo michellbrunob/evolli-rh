@@ -83,6 +83,7 @@ export function RelatorioDoOnboarding({
     <Impressao
       titulo={nomeDoArquivo([nome, "relatorio"], "pdf").replace(/\.pdf$/, "")}
       imprimir={imprimir}
+      registro={{ tipo: "resultados_de_pesquisa", recursoId: pesquisaId }}
     >
       <DocumentoDoOnboarding
         r={dados.r}

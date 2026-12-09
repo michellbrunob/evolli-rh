@@ -13,6 +13,7 @@
  *   Contrato e o ⋯; no pé, "N resultados".
  */
 import {
+  act,
   fireEvent,
   render as renderSemGuarda,
   screen,
@@ -34,6 +35,11 @@ import {
   listarUnidades,
 } from "../../api/organizacaoClient";
 import { listarCargos } from "../../api/cargoClient";
+import { MENSAGEM_EXPORTACAO_NAO_REGISTRADA } from "../../api/exportacoesClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../test/registroDeExportacao";
 import { baixarArquivo } from "../dashboard/exportacao";
 
 vi.mock("../../api/colaboradoresClient", async () => {
@@ -242,6 +248,7 @@ describe("T215 — página de Colaboradores: cabeçalho", () => {
       await screen.findByRole("menuitem", { name: /^Exportar em Excel/ }),
     );
     await waitFor(() => expect(baixarArquivo).toHaveBeenCalledTimes(1));
+    esperarRegistroAntesDe(baixarArquivo, "colaboradores");
     const [conteudo, nome, tipo] = vi.mocked(baixarArquivo).mock.calls[0]!;
     expect(conteudo).toBeInstanceOf(Uint8Array);
     expect(nome).toMatch(/^colaboradores-.*\.xlsx$/);
@@ -256,6 +263,50 @@ describe("T215 — página de Colaboradores: cabeçalho", () => {
       tamanhoPagina: 100,
       pagina: 1,
     });
+  });
+});
+
+describe("T242 — exportações de Colaboradores registradas na trilha (R-227)", () => {
+  async function escolher(item: RegExp) {
+    await tabela();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Exportar" }), {
+      key: "Enter",
+    });
+    fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+  }
+
+  it("Excel sem registro: a planilha não sai e a falha aparece", async () => {
+    falharORegistroDaExportacao();
+    montar();
+    await escolher(/^Exportar em Excel/);
+    expect(
+      await screen.findByText(MENSAGEM_EXPORTACAO_NAO_REGISTRADA),
+    ).toBeInTheDocument();
+    expect(baixarArquivo).not.toHaveBeenCalled();
+  });
+
+  it("PDF: registra antes de abrir a impressão", async () => {
+    const imprimir = vi.spyOn(window, "print").mockImplementation(() => {});
+    montar();
+    await escolher(/^Exportar em PDF/);
+    await waitFor(() => expect(imprimir).toHaveBeenCalledTimes(1));
+    esperarRegistroAntesDe(imprimir, "colaboradores");
+    act(() => {
+      window.dispatchEvent(new Event("afterprint"));
+    });
+    imprimir.mockRestore();
+  });
+
+  it("PDF sem registro: a impressão não abre e a falha aparece", async () => {
+    falharORegistroDaExportacao();
+    const imprimir = vi.spyOn(window, "print").mockImplementation(() => {});
+    montar();
+    await escolher(/^Exportar em PDF/);
+    expect(
+      await screen.findByText(MENSAGEM_EXPORTACAO_NAO_REGISTRADA),
+    ).toBeInTheDocument();
+    expect(imprimir).not.toHaveBeenCalled();
+    imprimir.mockRestore();
   });
 });
 

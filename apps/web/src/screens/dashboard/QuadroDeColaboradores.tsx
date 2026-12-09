@@ -23,6 +23,10 @@ import {
   nomeDoArquivo,
 } from "./exportacao";
 import { GraficoMensal } from "./GraficoMensal";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../api/exportacoesClient";
 import { MenuDeAcoes, type AcaoDoMenu } from "./MenuDeAcoes";
 
 export const TITULO_DO_QUADRO = "Quadro de colaboradores";
@@ -151,12 +155,21 @@ export function QuadroDeColaboradores({
           rotulo: "Baixar CSV",
           descricao: "Planilha com os números do quadro",
           aoEscolher: () => {
-            const nome = nomeDoArquivo(
-              [TITULO_DO_QUADRO, empresa, periodo.ano],
-              "csv",
-            );
-            baixarArquivo(csvDoQuadro(periodo, dados), nome);
-            onAnunciar(`Arquivo ${nome} baixado.`);
+            void (async () => {
+              // T242 (R-227): registrado na trilha antes de o arquivo sair.
+              try {
+                await registrarExportacao("quadro_de_colaboradores");
+              } catch {
+                onAnunciar(MENSAGEM_EXPORTACAO_NAO_REGISTRADA);
+                return;
+              }
+              const nome = nomeDoArquivo(
+                [TITULO_DO_QUADRO, empresa, periodo.ano],
+                "csv",
+              );
+              baixarArquivo(csvDoQuadro(periodo, dados), nome);
+              onAnunciar(`Arquivo ${nome} baixado.`);
+            })();
           },
         },
         {
@@ -165,13 +178,21 @@ export function QuadroDeColaboradores({
           descricao:
             "Abre a impressão do navegador; no destino, escolha Salvar como PDF",
           aoEscolher: () => {
-            onAnunciar(
-              "Impressão aberta só com o Quadro de colaboradores. No destino, escolha Salvar como PDF.",
-            );
-            // Depois do desenho: o menu já fechou e o foco já voltou.
-            window.setTimeout(() => {
-              if (blocoRef.current) imprimirSomente(blocoRef.current);
-            }, 0);
+            void (async () => {
+              try {
+                await registrarExportacao("quadro_de_colaboradores");
+              } catch {
+                onAnunciar(MENSAGEM_EXPORTACAO_NAO_REGISTRADA);
+                return;
+              }
+              onAnunciar(
+                "Impressão aberta só com o Quadro de colaboradores. No destino, escolha Salvar como PDF.",
+              );
+              // Depois do desenho: o menu já fechou e o foco já voltou.
+              window.setTimeout(() => {
+                if (blocoRef.current) imprimirSomente(blocoRef.current);
+              }, 0);
+            })();
           },
         },
       ]

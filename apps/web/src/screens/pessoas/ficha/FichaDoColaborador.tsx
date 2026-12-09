@@ -82,6 +82,10 @@ import {
 import { formatarDiaCivil } from "../../../format/data";
 import { exibirTelefone } from "../../../format/mascaras";
 import { exibirCep } from "../../../format/mascaras";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../../api/exportacoesClient";
 import { imprimirSomente } from "../../dashboard/exportacao";
 import { FotoDoColaborador } from "../FotoDoColaborador";
 import { vinculoPrincipal } from "../vinculoPrincipal";
@@ -487,6 +491,17 @@ export function FichaDoColaborador({
   const [dataDesligamento, setDataDesligamento] = useState(hoje);
   const [trabalhando, setTrabalhando] = useState(false);
   const [aviso, setAviso] = useState("");
+
+  /** T242 (R-227): a impressão da ficha só abre depois de registrada. */
+  async function exportarFicha() {
+    try {
+      await registrarExportacao("ficha_do_colaborador", colaboradorId);
+    } catch {
+      setAviso(MENSAGEM_EXPORTACAO_NAO_REGISTRADA);
+      return;
+    }
+    if (raizRef.current) imprimirSomente(raizRef.current);
+  }
   const [registrarAberto, setRegistrarAberto] = useState(false);
   // T224 — a situação no Portal (do servidor) e a janela do convite.
   const [noPortal, setNoPortal] = useState<PessoaDoConvite | null>(null);
@@ -1037,9 +1052,7 @@ export function FichaDoColaborador({
                 type="button"
                 className="ficha-ref__botao"
                 disabled={!dados}
-                onClick={() =>
-                  raizRef.current && imprimirSomente(raizRef.current)
-                }
+                onClick={() => void exportarFicha()}
               >
                 <IconeBaixarArquivo tamanho={16} />
                 Exportar ficha
