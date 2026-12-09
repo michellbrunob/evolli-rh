@@ -1,8 +1,11 @@
 /**
  * Administração > Contas de acesso (T121) — só tokens já existentes
- * (tokens.css); sem novo hexadecimal, sem sombra, sem gradiente. Layout
- * responsivo: pilha vertical de seções, mesmo padrão de
- * `ColaboradoresScreen.css`.
+ * (tokens.css); sem novo hexadecimal, sem sombra, sem gradiente.
+ *
+ * T240 — nos padrões do sistema: barra de filtros (pílulas como no Suporte +
+ * listas de escolha), tabela no cartão com o "⋯" por linha (como em
+ * Colaboradores), rodapé da lista com contagem, nota de MFA discreta e
+ * bloco de falha com borda. Janelas e painel lateral vêm de `ui/Dialog`.
  */
 
 .contas-acesso-screen {
@@ -18,50 +21,170 @@
   min-width: 0;
 }
 
-.contas-acesso-screen__section-title {
-  margin: 0 0 var(--space-sm);
-  font-size: var(--text-lead);
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-tight);
-  font-weight: var(--weight-strong);
-  color: var(--color-ink);
-}
-
-/* Aviso fixo de MFA — tokens semânticos de "warning" (limite de operação,
-   nunca uma capacidade implementada). */
-.contas-acesso-screen__aviso-mfa {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-sm);
-  background: var(--status-warning-surface);
-  border-color: var(--status-warning-border);
-}
-
-.contas-acesso-screen__aviso-texto {
-  margin: 0;
-  color: var(--color-ink);
-  flex: 1 1 16rem;
-}
-
-.contas-acesso-screen__erro {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  background: var(--status-danger-surface);
-  border-color: var(--status-danger-border);
-}
-
-.contas-acesso-screen__filtros {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-md);
+.contas-acesso-screen__oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .contas-acesso-screen__carregando {
   margin: 0;
   color: var(--color-ink-subtle);
+}
+
+/* Falha (identificar a conta, carregar a lista): bloco com borda, mensagem
+   e "Tentar novamente" — o mesmo desenho do Suporte. */
+.contas-acesso-screen__falha {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+  border: var(--divisor);
+  border-radius: var(--radius-md);
+}
+
+.contas-acesso-screen__falha p {
+  margin: 0;
+  color: var(--color-ink);
+}
+
+.contas-acesso-screen__falha-titulo {
+  font-weight: var(--weight-strong);
+}
+
+/* ---- Barra: pílulas de situação à esquerda, listas de escolha à direita. */
+.contas-acesso-screen__barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.contas-acesso-screen__pilulas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.contas-acesso-screen__pilula {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.25rem;
+  padding: 0 var(--space-sm);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--radius-pill);
+  background: var(--surface-canvas);
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--movimento-curto),
+    border-color var(--movimento-curto);
+}
+
+.contas-acesso-screen__pilula:hover {
+  background: var(--estado-hover-superficie);
+}
+
+.contas-acesso-screen__pilula[aria-pressed="true"] {
+  border-color: var(--color-action);
+  background: var(--estado-selecao-superficie);
+  color: var(--color-ink);
+}
+
+.contas-acesso-screen__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.contas-acesso-screen__filtro {
+  min-width: 12rem;
+}
+
+/* ---- Lista: tabela no cartão (DataTable) e rodapé com contagem. */
+.contas-acesso-screen__lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  transition: opacity var(--movimento-curto);
+}
+
+/* Enquanto a página nova chega, a anterior fica, esmaecida. */
+.contas-acesso-screen__lista[aria-busy="true"] {
+  opacity: 0.6;
+}
+
+.contas-acesso-screen__conta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+/* E-mails longos quebram na própria célula, em vez de alargar a tabela. */
+.contas-acesso-screen__email {
+  color: var(--color-ink);
+  font-weight: var(--weight-medium);
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+/* O "⋯" da linha: botão quadrado só com o ícone (o nome vem do rótulo
+   "Ações: <e-mail>"), sem borda até o ponteiro ou o menu aberto — o mesmo
+   desenho do "⋯" de Colaboradores. */
+.contas-acesso-screen__botao-acoes {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-botao);
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.contas-acesso-screen__botao-acoes:hover,
+.contas-acesso-screen__botao-acoes[aria-expanded="true"] {
+  border-color: var(--hairline);
+  background: var(--surface-neutral);
+  color: var(--color-ink);
+}
+
+.contas-acesso-screen__botao-acoes:focus-visible {
+  outline: var(--focus-width) solid var(--color-action);
+  outline-offset: var(--focus-offset);
+}
+
+/* As células da coluna do "⋯" ficam com o respiro mínimo. `relative`
+   prende o rótulo oculto "Ações" (absoluto) dentro do quadro que rola: sem
+   isso, ele alargaria a página em telas estreitas. */
+.contas-acesso-screen .evolli-datatable__cell--end {
+  position: relative;
+  width: 1%;
+  padding: var(--space-xxs) var(--space-sm);
+}
+
+.contas-acesso-screen__rodape-lista {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.contas-acesso-screen__contagem {
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
 }
 
 .contas-acesso-screen__paginacao {
@@ -70,74 +193,105 @@
   gap: var(--space-sm);
 }
 
-.contas-acesso-screen__formulario {
+/* ---- Nota de MFA: discreta, sob a lista. */
+.contas-acesso-screen__nota {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
 }
 
+.contas-acesso-screen__nota svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-action);
+}
+
+/* ---- Formulários das janelas. */
 .contas-acesso-screen__form {
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
-  max-width: 40rem;
 }
 
-.contas-acesso-screen__form-erro {
+.contas-acesso-screen__campo {
+  display: flex;
+  flex-direction: column;
+}
+
+.contas-acesso-screen__erro {
   margin: 0;
   color: var(--status-danger-ink);
 }
 
-.contas-acesso-screen__acoes-linha {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
-
-.contas-acesso-screen__sua-conta {
-  color: var(--color-ink-subtle);
-  font-style: italic;
-}
-
-/* T226 — D6: como a pessoa vai entrar (convite por e-mail ou senha agora). */
+/* T226 — D6: como a pessoa vai entrar (convite por e-mail ou senha agora),
+   em opções-cartão: a escolhida com a borda da cor de ação. */
 .contas-acesso-screen__forma {
   display: flex;
   flex-direction: column;
   gap: var(--space-sm);
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
-  min-width: 0;
 }
 
 .contas-acesso-screen__forma legend {
   margin-bottom: var(--space-sm);
-  font-weight: 600;
-  color: var(--color-ink);
+  padding: 0;
 }
 
 .contas-acesso-screen__forma-opcao {
-  display: flex;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
   gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--divisor-cor);
+  border-radius: var(--radius-md);
   cursor: pointer;
+  transition:
+    background-color var(--movimento-curto),
+    border-color var(--movimento-curto);
+}
+
+.contas-acesso-screen__forma-opcao:has(input:checked) {
+  border-color: var(--color-action);
+  background: var(--estado-selecao-superficie);
+}
+
+.contas-acesso-screen__forma-opcao input {
+  margin-top: 0.2rem;
 }
 
 .contas-acesso-screen__forma-opcao > span {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  gap: 2px;
 }
 
 .contas-acesso-screen__forma-rotulo {
   color: var(--color-ink);
+  font-weight: var(--weight-medium);
 }
 
 .contas-acesso-screen__forma-ajuda {
-  font-size: 0.875rem;
+  font-size: var(--text-caption);
   color: var(--color-ink-subtle);
 }
 
-.contas-acesso-screen__aviso-criacao {
-  margin: 0;
-  color: var(--color-ink);
+@media (max-width: 40rem) {
+  .contas-acesso-screen__filtros,
+  .contas-acesso-screen__filtro {
+    flex: 1 1 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contas-acesso-screen__pilula,
+  .contas-acesso-screen__lista,
+  .contas-acesso-screen__forma-opcao {
+    transition: none;
+  }
 }

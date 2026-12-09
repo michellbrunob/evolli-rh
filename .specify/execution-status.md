@@ -3658,8 +3658,8 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 ## Permissões de acesso nos padrões do sistema — T240 (em andamento; sem PR)
 
-| Tarefa | Estado           | Escopo                                                                                          |
-| ------ | ---------------- | ----------------------------------------------------------------------------------------------- |
+| Tarefa | Estado           | Escopo                                                                                           |
+| ------ | ---------------- | ------------------------------------------------------------------------------------------------ |
 | T240   | **Em andamento** | Tela Segurança › Permissões de acesso reorganizada com os padrões visuais do sistema; sem regra. |
 
 **Decisão:** [t240-permissoes-de-acesso.md](../docs/decisions/t240-permissoes-de-acesso.md).

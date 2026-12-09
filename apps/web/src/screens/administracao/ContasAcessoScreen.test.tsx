@@ -45,11 +45,12 @@ vi.mock("../../api/organizacaoClient", async () => {
   };
 });
 
-const PAPEIS_PRIVILEGIADOS = [
-  "master_tecnico",
-  "admin_tecnico",
-  "dpo",
-  "auditor",
+/** Rótulos dos papéis privilegiados — nunca oferecidos nas listas. */
+const ROTULOS_PRIVILEGIADOS = [
+  "Master técnico",
+  "Admin técnico",
+  "DPO",
+  "Auditor",
 ];
 
 function usuario(overrides: Partial<SafeAccessUserApi>): SafeAccessUserApi {
@@ -110,8 +111,72 @@ const contaDesativada = usuario({
   createdAt: "2026-01-04T10:00:00.000Z",
 });
 
+const UMA_EMPRESA = {
+  itens: [{ id: "empresa-a", codigo: "A", nome: "Empresa A", status: "ativo" }],
+  pagina: 1,
+  tamanhoPagina: 100,
+  total: 1,
+};
+
+const DUAS_EMPRESAS = {
+  itens: [
+    { id: "empresa-a", codigo: "A", nome: "Empresa A", status: "ativo" },
+    { id: "empresa-b", codigo: "B", nome: "Empresa B", status: "ativo" },
+  ],
+  pagina: 1,
+  tamanhoPagina: 100,
+  total: 2,
+};
+
 function mockListaVazia() {
   vi.mocked(listarUsuarios).mockResolvedValue({ items: [], nextCursor: null });
+}
+
+function mockLista(...items: SafeAccessUserApi[]) {
+  vi.mocked(listarUsuarios).mockResolvedValue({ items, nextCursor: null });
+}
+
+/** T240 — o botão "⋯" da linha, nomeado pelo e-mail da conta. */
+function botaoDeAcoes(email: string) {
+  return screen.getByRole("button", { name: `Ações: ${email}` });
+}
+
+/** T240 — os itens do menu "⋯" da linha, na ordem; fecha o menu depois. */
+async function itensDaLinha(email: string): Promise<string[]> {
+  fireEvent.keyDown(botaoDeAcoes(email), { key: "Enter" });
+  const menu = await screen.findByRole("menu", { name: `Ações: ${email}` });
+  const itens = within(menu)
+    .getAllByRole("menuitem")
+    .map((i) => i.textContent ?? "");
+  fireEvent.keyDown(menu, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  return itens;
+}
+
+/** T240 — escolhe um item do menu "⋯" da linha. */
+async function acaoDaLinha(email: string, item: string) {
+  fireEvent.keyDown(botaoDeAcoes(email), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+}
+
+/** T240 — escolhe uma opção numa lista de escolha (`ui/ListaDeEscolha`). */
+function escolher(campo: string | RegExp, opcao: string) {
+  fireEvent.click(screen.getByRole("combobox", { name: campo }));
+  fireEvent.click(screen.getByRole("option", { name: opcao }));
+}
+
+/** T240 — as opções de uma lista de escolha; fecha a lista depois. */
+function opcoesDe(campo: string | RegExp): string[] {
+  const combo = screen.getByRole("combobox", { name: campo });
+  fireEvent.click(combo);
+  const opcoes = screen.getAllByRole("option").map((o) => o.textContent ?? "");
+  fireEvent.keyDown(combo, { key: "Escape" });
+  return opcoes;
+}
+
+async function abrirNovaConta() {
+  fireEvent.click(screen.getByRole("button", { name: "Nova conta" }));
+  return screen.findByRole("dialog", { name: "Nova conta de acesso" });
 }
 
 beforeEach(() => {
@@ -145,7 +210,8 @@ describe("ContasAcessoScreen (T121)", () => {
 
       render(<ContasAcessoScreen />);
 
-      await screen.findByText("Não foi possível identificar sua conta");
+      const falha = await screen.findByRole("alert");
+      expect(falha).toHaveTextContent("Não foi possível identificar sua conta");
 
       fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
 
@@ -160,7 +226,9 @@ describe("ContasAcessoScreen (T121)", () => {
       render(<ContasAcessoScreen />);
 
       expect(
-        await screen.findByText("Nenhuma conta encontrada"),
+        await screen.findByRole("heading", {
+          name: "Nenhuma conta encontrada",
+        }),
       ).toBeInTheDocument();
     });
 
@@ -172,7 +240,10 @@ describe("ContasAcessoScreen (T121)", () => {
 
       render(<ContasAcessoScreen />);
 
-      await screen.findByText("Não foi possível carregar as contas de acesso");
+      const falha = await screen.findByRole("alert");
+      expect(falha).toHaveTextContent(
+        "Não foi possível carregar as contas de acesso",
+      );
 
       fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
 
@@ -181,20 +252,10 @@ describe("ContasAcessoScreen (T121)", () => {
   });
 
   describe("diferença de interface por papel", () => {
-    it("master_tecnico: vê 'Nova conta', 'Alterar papel' e 'Desativar'", async () => {
+    it("master_tecnico: vê 'Nova conta', 'Alterar papel' e 'Desativar conta'", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(masterAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
-      vi.mocked(listarEmpresasMulti).mockResolvedValue({
-        itens: [
-          { id: "empresa-a", codigo: "A", nome: "Empresa A", status: "ativo" },
-        ],
-        pagina: 1,
-        tamanhoPagina: 100,
-        total: 1,
-      });
+      mockLista(contaAtiva);
+      vi.mocked(listarEmpresasMulti).mockResolvedValue(UMA_EMPRESA);
 
       render(<ContasAcessoScreen />);
 
@@ -202,20 +263,14 @@ describe("ContasAcessoScreen (T121)", () => {
       expect(
         screen.getByRole("button", { name: "Nova conta" }),
       ).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "Alterar papel" }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "Desativar" }),
-      ).toBeInTheDocument();
+      const itens = await itensDaLinha("pessoa1@example.test");
+      expect(itens).toContain("Alterar papel");
+      expect(itens).toContain("Desativar conta");
     });
 
-    it("rh: vê 'Nova conta', 'Alterar papel' e 'Desativar' dentro da própria empresa", async () => {
+    it("rh: vê 'Nova conta', 'Alterar papel' e 'Desativar conta' dentro da própria empresa", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
 
       render(<ContasAcessoScreen />);
 
@@ -223,22 +278,18 @@ describe("ContasAcessoScreen (T121)", () => {
       expect(
         screen.getByRole("button", { name: "Nova conta" }),
       ).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "Alterar papel" }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "Desativar" }),
-      ).toBeInTheDocument();
+      expect(await itensDaLinha("pessoa1@example.test")).toEqual([
+        "Alterar papel",
+        "Redefinir MFA",
+        "Desativar conta",
+      ]);
       // rh nunca vê filtro/coluna de empresa (só existe a própria).
       expect(listarEmpresasMulti).not.toHaveBeenCalled();
     });
 
-    it("dp: NÃO vê 'Nova conta' nem 'Alterar papel' — só 'Desativar'", async () => {
+    it("dp: NÃO vê 'Nova conta' nem 'Alterar papel' — só 'Desativar conta'", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(dpAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
 
       render(<ContasAcessoScreen />);
 
@@ -246,12 +297,9 @@ describe("ContasAcessoScreen (T121)", () => {
       expect(
         screen.queryByRole("button", { name: "Nova conta" }),
       ).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole("button", { name: "Alterar papel" }),
-      ).not.toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "Desativar" }),
-      ).toBeInTheDocument();
+      expect(await itensDaLinha("pessoa1@example.test")).toEqual([
+        "Desativar conta",
+      ]);
     });
 
     it("papel sem permissão (colaborador): mostra 'Sem permissão' e nunca chama GET /v1/users", async () => {
@@ -259,7 +307,7 @@ describe("ContasAcessoScreen (T121)", () => {
 
       render(<ContasAcessoScreen />);
 
-      await screen.findByText("Sem permissão");
+      await screen.findByRole("heading", { name: "Sem permissão" });
       expect(listarUsuarios).not.toHaveBeenCalled();
       expect(
         screen.queryByRole("button", { name: "Nova conta" }),
@@ -268,40 +316,76 @@ describe("ContasAcessoScreen (T121)", () => {
   });
 
   describe("filtros e paginação keyset", () => {
-    it("filtro de status dispara nova consulta com o parâmetro certo", async () => {
+    it("T240 — situação em pílulas: 'Todas' marcada no início; cada pílula consulta o status certo", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
 
-      fireEvent.change(screen.getByLabelText("Status"), {
-        target: { value: "disabled" },
-      });
+      const grupo = screen.getByRole("group", { name: "Situação das contas" });
+      expect(
+        within(grupo)
+          .getAllByRole("button")
+          .map((b) => b.textContent),
+      ).toEqual(["Todas", "Ativas", "Desativadas", "Bloqueadas"]);
+      expect(
+        within(grupo).getByRole("button", { name: "Todas" }),
+      ).toHaveAttribute("aria-pressed", "true");
+      expect(vi.mocked(listarUsuarios).mock.calls[0]![0]!.status).toBe(
+        undefined,
+      );
 
+      fireEvent.click(
+        within(grupo).getByRole("button", { name: "Desativadas" }),
+      );
       await waitFor(() =>
         expect(listarUsuarios).toHaveBeenLastCalledWith(
           expect.objectContaining({ status: "disabled" }),
         ),
       );
+      expect(
+        within(grupo).getByRole("button", { name: "Desativadas" }),
+      ).toHaveAttribute("aria-pressed", "true");
+      expect(
+        within(grupo).getByRole("button", { name: "Todas" }),
+      ).toHaveAttribute("aria-pressed", "false");
+
+      await screen.findByText("pessoa1@example.test");
+      fireEvent.click(
+        within(grupo).getByRole("button", { name: "Bloqueadas" }),
+      );
+      await waitFor(() =>
+        expect(listarUsuarios).toHaveBeenLastCalledWith(
+          expect.objectContaining({ status: "locked" }),
+        ),
+      );
+
+      await screen.findByText("pessoa1@example.test");
+      fireEvent.click(within(grupo).getByRole("button", { name: "Todas" }));
+      await waitFor(() =>
+        expect(vi.mocked(listarUsuarios).mock.calls.at(-1)![0]!.status).toBe(
+          undefined,
+        ),
+      );
     });
 
-    it("filtro de papel dispara nova consulta com o parâmetro certo", async () => {
+    it("filtro de papel (lista de escolha) dispara nova consulta com o parâmetro certo", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
 
-      fireEvent.change(screen.getByLabelText("Papel"), {
-        target: { value: "gestor" },
-      });
+      expect(opcoesDe("Papel")).toEqual([
+        "Todos os papéis",
+        "RH",
+        "DP",
+        "Gestor",
+        "Financeiro",
+        "Colaborador",
+      ]);
+      escolher("Papel", "Gestor");
 
       await waitFor(() =>
         expect(listarUsuarios).toHaveBeenLastCalledWith(
@@ -340,27 +424,63 @@ describe("ContasAcessoScreen (T121)", () => {
       expect(ultimaChamada.cursor).toBeUndefined();
     });
 
-    it("master_tecnico pode filtrar por empresa quando há mais de uma", async () => {
-      vi.mocked(obterUsuarioAtual).mockResolvedValue(masterAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
-      vi.mocked(listarEmpresasMulti).mockResolvedValue({
-        itens: [
-          { id: "empresa-a", codigo: "A", nome: "Empresa A", status: "ativo" },
-          { id: "empresa-b", codigo: "B", nome: "Empresa B", status: "ativo" },
-        ],
-        pagina: 1,
-        tamanhoPagina: 100,
-        total: 2,
-      });
+    it("T240 — com uma página só, não há botões de página", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(contaAtiva);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
 
-      const filtroEmpresa = await screen.findByLabelText("Empresa");
-      fireEvent.change(filtroEmpresa, { target: { value: "empresa-b" } });
+      expect(
+        screen.queryByRole("button", { name: "Página anterior" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Próxima página" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("T240 — contagem com concordância: '1 conta', '2 contas' e 'nesta página' quando há mais", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      vi.mocked(listarUsuarios)
+        .mockResolvedValueOnce({ items: [contaAtiva], nextCursor: null })
+        .mockResolvedValueOnce({
+          items: [contaAtiva, contaDesativada],
+          nextCursor: null,
+        })
+        .mockResolvedValueOnce({
+          items: [contaAtiva, contaDesativada],
+          nextCursor: "cursor-2",
+        });
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa1@example.test");
+      expect(screen.getByText("1 conta")).toBeInTheDocument();
+
+      const grupo = screen.getByRole("group", { name: "Situação das contas" });
+      fireEvent.click(within(grupo).getByRole("button", { name: "Ativas" }));
+      expect(await screen.findByText("2 contas")).toBeInTheDocument();
+
+      fireEvent.click(within(grupo).getByRole("button", { name: "Todas" }));
+      expect(
+        await screen.findByText("2 contas nesta página"),
+      ).toBeInTheDocument();
+    });
+
+    it("master_tecnico pode filtrar por empresa quando há mais de uma", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(masterAtor);
+      mockLista(contaAtiva);
+      vi.mocked(listarEmpresasMulti).mockResolvedValue(DUAS_EMPRESAS);
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa1@example.test");
+
+      await screen.findByRole("combobox", { name: "Empresa" });
+      expect(opcoesDe("Empresa")).toEqual([
+        "Todas as empresas",
+        "Empresa A",
+        "Empresa B",
+      ]);
+      escolher("Empresa", "Empresa B");
 
       await waitFor(() =>
         expect(listarUsuarios).toHaveBeenLastCalledWith(
@@ -371,21 +491,128 @@ describe("ContasAcessoScreen (T121)", () => {
 
     it("rh nunca envia companyId — mesmo sem campo de filtro de empresa", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
 
-      expect(screen.queryByLabelText("Empresa")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("combobox", { name: "Empresa" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("columnheader", { name: "Empresa" }),
+      ).not.toBeInTheDocument();
       const chamada = vi.mocked(listarUsuarios).mock.calls[0]![0]!;
       expect(chamada.companyId).toBeUndefined();
+    });
+
+    it("T240 — vazio com filtro pede para mudar os filtros", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockListaVazia();
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("Nenhuma conta encontrada");
+      expect(screen.queryByText(/Mude os filtros/)).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Bloqueadas" }));
+      await waitFor(() =>
+        expect(listarUsuarios).toHaveBeenLastCalledWith(
+          expect.objectContaining({ status: "locked" }),
+        ),
+      );
+      expect(await screen.findByText(/Mude os filtros/)).toBeInTheDocument();
+    });
+  });
+
+  describe("lista (T240)", () => {
+    it("colunas da conta, sem legenda visível e sem coluna Empresa para o RH", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(contaAtiva);
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa1@example.test");
+
+      expect(
+        screen.getAllByRole("columnheader").map((c) => c.textContent),
+      ).toEqual(["Conta", "Papel", "Situação", "Criada em", "Ações"]);
+      expect(
+        screen.getByRole("table", { name: "Contas de acesso" }),
+      ).toBeInTheDocument();
+    });
+
+    it("master: coluna Empresa com o nome da empresa", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(masterAtor);
+      mockLista(contaAtiva);
+      vi.mocked(listarEmpresasMulti).mockResolvedValue(UMA_EMPRESA);
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa1@example.test");
+
+      expect(
+        screen.getAllByRole("columnheader").map((c) => c.textContent),
+      ).toEqual([
+        "Conta",
+        "Papel",
+        "Empresa",
+        "Situação",
+        "Criada em",
+        "Ações",
+      ]);
+      const linha = screen.getByText("pessoa1@example.test").closest("tr")!;
+      expect(await within(linha).findByText("Empresa A")).toBeInTheDocument();
+    });
+
+    it("situação em pílula com o rótulo em português", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(contaAtiva, contaDesativada);
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa1@example.test");
+
+      const ativa = screen.getByText("pessoa1@example.test").closest("tr")!;
+      const desativada = screen
+        .getByText("pessoa2@example.test")
+        .closest("tr")!;
+      expect(
+        within(ativa).getByText("Ativa").closest(".evolli-badge"),
+      ).toHaveClass("evolli-badge--success");
+      expect(
+        within(desativada).getByText("Desativada").closest(".evolli-badge"),
+      ).toHaveClass("evolli-badge--neutral");
+    });
+
+    it("textos sem termos técnicos de servidor", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(contaAtiva);
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa1@example.test");
+
+      const texto = (document.body.textContent ?? "").toLowerCase();
+      for (const termo of ["backend", "gates", "break-glass", "rollout"]) {
+        expect(texto).not.toContain(termo);
+      }
     });
   });
 
   describe("criação de conta", () => {
+    it("T240 — abre num painel lateral com o formulário e as ações no rodapé", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockListaVazia();
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("Nenhuma conta encontrada");
+
+      const painel = await abrirNovaConta();
+      expect(painel).toHaveAttribute("data-lado", "direita");
+      const rodape = painel.querySelector("footer")!;
+      expect(
+        within(rodape)
+          .getAllByRole("button")
+          .map((b) => b.textContent),
+      ).toEqual(["Cancelar", "Criar conta"]);
+    });
+
     it("rh: formulário não pede empresa (implícita, da própria sessão)", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
       mockListaVazia();
@@ -393,48 +620,53 @@ describe("ContasAcessoScreen (T121)", () => {
       render(<ContasAcessoScreen />);
       await screen.findByText("Nenhuma conta encontrada");
 
-      fireEvent.click(screen.getByRole("button", { name: "Nova conta" }));
-
-      await screen.findByRole("heading", { name: "Nova conta de acesso" });
-      expect(screen.queryByLabelText("Empresa")).not.toBeInTheDocument();
+      await abrirNovaConta();
+      expect(
+        screen.queryByRole("combobox", { name: /Empresa/ }),
+      ).not.toBeInTheDocument();
     });
 
     it("master_tecnico: formulário exige escolher a empresa", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(masterAtor);
       mockListaVazia();
-      vi.mocked(listarEmpresasMulti).mockResolvedValue({
-        itens: [
-          { id: "empresa-a", codigo: "A", nome: "Empresa A", status: "ativo" },
-          { id: "empresa-b", codigo: "B", nome: "Empresa B", status: "ativo" },
-        ],
-        pagina: 1,
-        tamanhoPagina: 100,
-        total: 2,
-      });
+      vi.mocked(listarEmpresasMulti).mockResolvedValue(DUAS_EMPRESAS);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("Nenhuma conta encontrada");
 
-      fireEvent.click(screen.getByRole("button", { name: "Nova conta" }));
+      await abrirNovaConta();
 
       expect(
-        await screen.findByLabelText(/^Empresa da nova conta/),
+        await screen.findByRole("combobox", { name: /^Empresa da nova conta/ }),
       ).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText(/^E-mail/), {
+        target: { value: "novo@example.test" },
+      });
+      escolher(/^Papel da nova conta/, "Gestor");
+      fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+      expect(
+        await screen.findByText("Selecione a empresa."),
+      ).toBeInTheDocument();
+      expect(criarConta).not.toHaveBeenCalled();
     });
 
-    it("select de papel nunca oferece papel privilegiado", async () => {
+    it("lista de papel nunca oferece papel privilegiado", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
       mockListaVazia();
 
       render(<ContasAcessoScreen />);
       await screen.findByText("Nenhuma conta encontrada");
-      fireEvent.click(screen.getByRole("button", { name: "Nova conta" }));
+      await abrirNovaConta();
 
-      const selectPapel = await screen.findByLabelText(/^Papel da nova conta/);
-      const opcoes = within(selectPapel)
-        .getAllByRole("option")
-        .map((o) => (o as HTMLOptionElement).value);
-      for (const privilegiado of PAPEIS_PRIVILEGIADOS) {
+      const opcoes = opcoesDe(/^Papel da nova conta/);
+      expect(opcoes).toEqual([
+        "RH",
+        "DP",
+        "Gestor",
+        "Financeiro",
+        "Colaborador",
+      ]);
+      for (const privilegiado of ROTULOS_PRIVILEGIADOS) {
         expect(opcoes).not.toContain(privilegiado);
       }
     });
@@ -445,8 +677,7 @@ describe("ContasAcessoScreen (T121)", () => {
 
       render(<ContasAcessoScreen />);
       await screen.findByText("Nenhuma conta encontrada");
-      fireEvent.click(screen.getByRole("button", { name: "Nova conta" }));
-      await screen.findByRole("heading", { name: "Nova conta de acesso" });
+      await abrirNovaConta();
 
       fireEvent.change(screen.getByLabelText(/^E-mail/), {
         target: { value: "novo@example.test" },
@@ -455,15 +686,35 @@ describe("ContasAcessoScreen (T121)", () => {
       fireEvent.change(screen.getByLabelText(/^Senha inicial/), {
         target: { value: "curta" },
       });
-      fireEvent.change(screen.getByLabelText(/^Papel da nova conta/), {
-        target: { value: "colaborador" },
-      });
+      escolher(/^Papel da nova conta/, "Colaborador");
 
       fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
 
       expect(
         await screen.findByText("A senha deve ter pelo menos 15 caracteres."),
       ).toBeInTheDocument();
+      expect(criarConta).not.toHaveBeenCalled();
+    });
+
+    it("validação: sem papel, avisa no campo e não chama a API", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockListaVazia();
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("Nenhuma conta encontrada");
+      await abrirNovaConta();
+
+      fireEvent.change(screen.getByLabelText(/^E-mail/), {
+        target: { value: "novo@example.test" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+
+      expect(
+        await screen.findByText("Selecione um papel."),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("combobox", { name: /^Papel da nova conta/ }),
+      ).toHaveAttribute("aria-invalid", "true");
       expect(criarConta).not.toHaveBeenCalled();
     });
 
@@ -476,8 +727,7 @@ describe("ContasAcessoScreen (T121)", () => {
 
       render(<ContasAcessoScreen />);
       await screen.findByText("Nenhuma conta encontrada");
-      fireEvent.click(screen.getByRole("button", { name: "Nova conta" }));
-      await screen.findByRole("heading", { name: "Nova conta de acesso" });
+      await abrirNovaConta();
 
       fireEvent.change(screen.getByLabelText(/^E-mail/), {
         target: { value: "novo@example.test" },
@@ -486,9 +736,7 @@ describe("ContasAcessoScreen (T121)", () => {
       fireEvent.change(screen.getByLabelText(/^Senha inicial/), {
         target: { value: "senha-sintetica-bem-longa" },
       });
-      fireEvent.change(screen.getByLabelText(/^Papel da nova conta/), {
-        target: { value: "colaborador" },
-      });
+      escolher(/^Papel da nova conta/, "Colaborador");
 
       fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
 
@@ -502,12 +750,14 @@ describe("ContasAcessoScreen (T121)", () => {
       );
       await waitFor(() =>
         expect(
-          screen.queryByRole("heading", { name: "Nova conta de acesso" }),
+          screen.queryByRole("dialog", { name: "Nova conta de acesso" }),
         ).not.toBeInTheDocument(),
       );
       expect(
         await screen.findByText("pessoa1@example.test"),
       ).toBeInTheDocument();
+      const aviso = screen.getByRole("status", { name: "Conta criada" });
+      expect(aviso).toHaveTextContent("A pessoa já pode entrar com a senha");
     });
 
     it("T226 — D6: por padrão, convite por e-mail — sem senha no corpo e aviso de convite enviado", async () => {
@@ -519,17 +769,14 @@ describe("ContasAcessoScreen (T121)", () => {
 
       render(<ContasAcessoScreen />);
       await screen.findByText("Nenhuma conta encontrada");
-      fireEvent.click(screen.getByRole("button", { name: "Nova conta" }));
-      await screen.findByRole("heading", { name: "Nova conta de acesso" });
+      await abrirNovaConta();
 
       expect(screen.getByLabelText(/Enviar convite por e-mail/)).toBeChecked();
       expect(screen.queryByLabelText(/^Senha inicial/)).not.toBeInTheDocument();
       fireEvent.change(screen.getByLabelText(/^E-mail/), {
         target: { value: "novo@example.test" },
       });
-      fireEvent.change(screen.getByLabelText(/^Papel da nova conta/), {
-        target: { value: "gestor" },
-      });
+      escolher(/^Papel da nova conta/, "Gestor");
       fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
 
       await waitFor(() =>
@@ -539,11 +786,12 @@ describe("ContasAcessoScreen (T121)", () => {
           companyId: "empresa-a",
         }),
       );
-      expect(
-        await screen.findByText(
-          "Conta criada. O convite para criar a senha foi enviado para novo@example.test.",
-        ),
-      ).toBeInTheDocument();
+      const aviso = await screen.findByRole("status", {
+        name: "Convite enviado",
+      });
+      expect(aviso).toHaveTextContent(
+        "A conta foi criada e o convite para criar a senha foi enviado para novo@example.test.",
+      );
     });
 
     it("erro 422 mostra mensagem genérica sobre política de senha", async () => {
@@ -553,8 +801,7 @@ describe("ContasAcessoScreen (T121)", () => {
 
       render(<ContasAcessoScreen />);
       await screen.findByText("Nenhuma conta encontrada");
-      fireEvent.click(screen.getByRole("button", { name: "Nova conta" }));
-      await screen.findByRole("heading", { name: "Nova conta de acesso" });
+      await abrirNovaConta();
 
       fireEvent.change(screen.getByLabelText(/^E-mail/), {
         target: { value: "novo@example.test" },
@@ -563,13 +810,14 @@ describe("ContasAcessoScreen (T121)", () => {
       fireEvent.change(screen.getByLabelText(/^Senha inicial/), {
         target: { value: "senha-sintetica-bem-longa" },
       });
-      fireEvent.change(screen.getByLabelText(/^Papel da nova conta/), {
-        target: { value: "colaborador" },
-      });
+      escolher(/^Papel da nova conta/, "Colaborador");
       fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
 
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        /requisitos mínimos/i,
+      );
       expect(
-        await screen.findByText(/requisitos mínimos/i),
+        screen.getByRole("dialog", { name: "Nova conta de acesso" }),
       ).toBeInTheDocument();
     });
 
@@ -579,25 +827,52 @@ describe("ContasAcessoScreen (T121)", () => {
 
       render(<ContasAcessoScreen />);
       await screen.findByText("Nenhuma conta encontrada");
-      fireEvent.click(screen.getByRole("button", { name: "Nova conta" }));
-      await screen.findByRole("heading", { name: "Nova conta de acesso" });
+      await abrirNovaConta();
+
+      fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("dialog", { name: "Nova conta de acesso" }),
+        ).not.toBeInTheDocument(),
+      );
+      expect(criarConta).not.toHaveBeenCalled();
+    });
+
+    it("T240 — cancelar com e-mail digitado pede confirmação antes de descartar", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockListaVazia();
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("Nenhuma conta encontrada");
+      await abrirNovaConta();
+      fireEvent.change(screen.getByLabelText(/^E-mail/), {
+        target: { value: "novo@example.test" },
+      });
 
       fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
 
       expect(
-        screen.queryByRole("heading", { name: "Nova conta de acesso" }),
-      ).not.toBeInTheDocument();
+        await screen.findByText(
+          "Há alterações não salvas nesta janela. Descartar?",
+        ),
+      ).toBeInTheDocument();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Descartar alterações" }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("dialog", { name: "Nova conta de acesso" }),
+        ).not.toBeInTheDocument(),
+      );
       expect(criarConta).not.toHaveBeenCalled();
     });
   });
 
   describe("alteração de papel", () => {
-    it("abre formulário só com select de papel; salva chamando alterarPapel(id, novoPapel)", async () => {
+    it("abre janela só com a lista de papel; salva chamando alterarPapel(id, novoPapel)", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
       vi.mocked(alterarPapel).mockResolvedValue({
         ...contaAtiva,
         role: "gestor",
@@ -606,89 +881,118 @@ describe("ContasAcessoScreen (T121)", () => {
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
 
-      fireEvent.click(screen.getByRole("button", { name: "Alterar papel" }));
+      await acaoDaLinha("pessoa1@example.test", "Alterar papel");
 
-      const heading = await screen.findByRole("heading", {
-        name: /Alterar papel/,
+      const janela = await screen.findByRole("dialog", {
+        name: "Alterar papel",
       });
-      expect(heading).toHaveTextContent("pessoa1@example.test");
+      expect(janela).toHaveAttribute("data-lado", "centro");
+      expect(janela).toHaveTextContent("pessoa1@example.test");
 
       // Só existe o campo de papel — nenhum campo de empresa/unidade/equipe.
-      expect(screen.queryByLabelText("Empresa")).not.toBeInTheDocument();
+      expect(within(janela).getAllByRole("combobox")).toHaveLength(1);
       expect(screen.queryByLabelText(/unidade/i)).not.toBeInTheDocument();
       expect(screen.queryByLabelText(/equipe/i)).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("combobox", { name: /^Novo papel/ }),
+      ).toHaveTextContent("Colaborador");
 
-      fireEvent.change(screen.getByLabelText(/^Novo papel/), {
-        target: { value: "gestor" },
-      });
+      escolher(/^Novo papel/, "Gestor");
       fireEvent.click(screen.getByRole("button", { name: "Salvar papel" }));
 
       await waitFor(() =>
         expect(alterarPapel).toHaveBeenCalledWith(contaAtiva.id, "gestor"),
       );
+      expect(
+        await screen.findByRole("status", { name: "Papel alterado" }),
+      ).toHaveTextContent("pessoa1@example.test agora é Gestor.");
     });
 
-    it("select de novo papel nunca oferece papel privilegiado", async () => {
+    it("lista de novo papel nunca oferece papel privilegiado", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
-      fireEvent.click(screen.getByRole("button", { name: "Alterar papel" }));
+      await acaoDaLinha("pessoa1@example.test", "Alterar papel");
+      await screen.findByRole("dialog", { name: "Alterar papel" });
 
-      const selectPapel = await screen.findByLabelText(/^Novo papel/);
-      const opcoes = within(selectPapel)
-        .getAllByRole("option")
-        .map((o) => (o as HTMLOptionElement).value);
-      for (const privilegiado of PAPEIS_PRIVILEGIADOS) {
+      const opcoes = opcoesDe(/^Novo papel/);
+      for (const privilegiado of ROTULOS_PRIVILEGIADOS) {
         expect(opcoes).not.toContain(privilegiado);
       }
+    });
+
+    it("erro 403 fica na janela, que continua aberta", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(contaAtiva);
+      vi.mocked(alterarPapel).mockRejectedValue(new ApiError(403, "Negado."));
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa1@example.test");
+      await acaoDaLinha("pessoa1@example.test", "Alterar papel");
+      await screen.findByRole("dialog", { name: "Alterar papel" });
+      fireEvent.click(screen.getByRole("button", { name: "Salvar papel" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Você não tem permissão para alterar o papel desta conta.",
+      );
+      expect(
+        screen.getByRole("dialog", { name: "Alterar papel" }),
+      ).toBeInTheDocument();
     });
   });
 
   describe("desativação", () => {
     it("exige confirmação explícita com aviso de revogação de sessões", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
 
-      fireEvent.click(screen.getByRole("button", { name: "Desativar" }));
+      await acaoDaLinha("pessoa1@example.test", "Desativar conta");
 
-      expect(
-        await screen.findByText(/revoga imediatamente todas as sessões/i),
-      ).toBeInTheDocument();
+      const janela = await screen.findByRole("alertdialog", {
+        name: "Desativar conta?",
+      });
+      expect(janela).toHaveTextContent("pessoa1@example.test");
+      expect(janela).toHaveTextContent(/encerra na hora todas as sessões/i);
       expect(desativarConta).not.toHaveBeenCalled();
+    });
+
+    it("T240 — o foco abre na ação segura (Cancelar)", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(contaAtiva);
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa1@example.test");
+      await acaoDaLinha("pessoa1@example.test", "Desativar conta");
+      await screen.findByRole("alertdialog", { name: "Desativar conta?" });
+
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: "Cancelar" })).toHaveFocus(),
+      );
     });
 
     it("cancelar não desativa", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
-      fireEvent.click(screen.getByRole("button", { name: "Desativar" }));
-      await screen.findByText(/revoga imediatamente/i);
+      await acaoDaLinha("pessoa1@example.test", "Desativar conta");
+      await screen.findByRole("alertdialog", { name: "Desativar conta?" });
 
       fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
 
       expect(desativarConta).not.toHaveBeenCalled();
-      expect(
-        screen.queryByText(/revoga imediatamente/i),
-      ).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+      );
     });
 
-    it("confirmar desativa e recarrega a lista", async () => {
+    it("confirmar desativa, recarrega a lista e avisa", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
       vi.mocked(listarUsuarios)
         .mockResolvedValueOnce({ items: [contaAtiva], nextCursor: null })
@@ -700,34 +1004,57 @@ describe("ContasAcessoScreen (T121)", () => {
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
-      fireEvent.click(screen.getByRole("button", { name: "Desativar" }));
-      await screen.findByText(/revoga imediatamente/i);
+      await acaoDaLinha("pessoa1@example.test", "Desativar conta");
+      await screen.findByRole("alertdialog", { name: "Desativar conta?" });
 
-      fireEvent.click(
-        screen.getByRole("button", { name: "Confirmar desativação" }),
-      );
+      fireEvent.click(screen.getByRole("button", { name: "Desativar conta" }));
 
       await waitFor(() =>
         expect(desativarConta).toHaveBeenCalledWith(contaAtiva.id),
       );
       await waitFor(() => expect(listarUsuarios).toHaveBeenCalledTimes(2));
+      expect(
+        await screen.findByRole("status", { name: "Conta desativada" }),
+      ).toHaveTextContent("pessoa1@example.test");
     });
 
-    it("conta já desativada não oferece 'Desativar' de novo (nem 'Reativar')", async () => {
+    it("falha ao desativar fica na janela", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaDesativada],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
+      vi.mocked(desativarConta).mockRejectedValue(new Error("falha"));
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa1@example.test");
+      await acaoDaLinha("pessoa1@example.test", "Desativar conta");
+      await screen.findByRole("alertdialog", { name: "Desativar conta?" });
+      fireEvent.click(screen.getByRole("button", { name: "Desativar conta" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Não foi possível desativar a conta. Tente novamente.",
+      );
+    });
+
+    it("conta já desativada não oferece 'Desativar conta' de novo (nem 'Reativar')", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(contaDesativada);
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa2@example.test");
+
+      const itens = await itensDaLinha("pessoa2@example.test");
+      expect(itens).not.toContain("Desativar conta");
+      expect(itens.join(" ")).not.toMatch(/reativar/i);
+    });
+
+    it("dp com conta desativada: nenhuma ação, nenhum menu vazio", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(dpAtor);
+      mockLista(contaDesativada);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa2@example.test");
 
       expect(
-        screen.queryByRole("button", { name: "Desativar" }),
-      ).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole("button", { name: /reativar/i }),
+        screen.queryByRole("button", { name: /^Ações: / }),
       ).not.toBeInTheDocument();
     });
   });
@@ -736,10 +1063,7 @@ describe("ContasAcessoScreen (T121)", () => {
     it("master e RH veem 'Redefinir MFA'; DP não", async () => {
       for (const ator of [masterAtor, rhAtor]) {
         vi.mocked(obterUsuarioAtual).mockResolvedValue(ator);
-        vi.mocked(listarUsuarios).mockResolvedValue({
-          items: [contaAtiva],
-          nextCursor: null,
-        });
+        mockLista(contaAtiva);
         vi.mocked(listarEmpresasMulti).mockResolvedValue({
           itens: [],
           pagina: 1,
@@ -748,23 +1072,20 @@ describe("ContasAcessoScreen (T121)", () => {
         });
         const { unmount } = render(<ContasAcessoScreen />);
         await screen.findByText("pessoa1@example.test");
-        expect(
-          screen.getByRole("button", { name: "Redefinir MFA" }),
-        ).toBeInTheDocument();
+        expect(await itensDaLinha("pessoa1@example.test")).toContain(
+          "Redefinir MFA",
+        );
         unmount();
         vi.clearAllMocks();
       }
 
       vi.mocked(obterUsuarioAtual).mockResolvedValue(dpAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
-      expect(
-        screen.queryByRole("button", { name: "Redefinir MFA" }),
-      ).not.toBeInTheDocument();
+      expect(await itensDaLinha("pessoa1@example.test")).not.toContain(
+        "Redefinir MFA",
+      );
     });
 
     it("MFA desativado no servidor (mfaAvailable=false): RH não vê 'Redefinir MFA' (T131)", async () => {
@@ -779,94 +1100,77 @@ describe("ContasAcessoScreen (T121)", () => {
           mfaAvailable: false,
         }),
       );
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
-      expect(
-        screen.queryByRole("button", { name: "Redefinir MFA" }),
-      ).not.toBeInTheDocument();
+      expect(await itensDaLinha("pessoa1@example.test")).toEqual([
+        "Alterar papel",
+        "Desativar conta",
+      ]);
     });
 
     it("a própria conta nunca oferece 'Redefinir MFA'", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [rhAtor, contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(rhAtor, contaAtiva);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
 
-      const linhaPropria = screen.getByText("rh@example.test").closest("tr")!;
       expect(
-        within(linhaPropria).queryByRole("button", { name: "Redefinir MFA" }),
+        screen.queryByRole("button", { name: "Ações: rh@example.test" }),
       ).not.toBeInTheDocument();
     });
 
     it("exige confirmação explícita com aviso de revogação de fatores e sessões", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
-      fireEvent.click(screen.getByRole("button", { name: "Redefinir MFA" }));
+      await acaoDaLinha("pessoa1@example.test", "Redefinir MFA");
 
-      expect(
-        await screen.findByText(/remove o fator de autenticação/i),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByText(/revoga imediatamente todas as sessões/i),
-      ).toBeInTheDocument();
+      const janela = await screen.findByRole("alertdialog", {
+        name: "Redefinir MFA?",
+      });
+      expect(janela).toHaveTextContent(/remove a verificação em duas etapas/i);
+      expect(janela).toHaveTextContent(/encerra na hora todas as sessões/i);
       expect(resetarMfa).not.toHaveBeenCalled();
     });
 
     it("confirmar chama resetarMfa com o id da linha e recarrega a lista", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
       vi.mocked(resetarMfa).mockResolvedValue(undefined);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
-      fireEvent.click(screen.getByRole("button", { name: "Redefinir MFA" }));
-      await screen.findByText(/remove o fator de autenticação/i);
+      await acaoDaLinha("pessoa1@example.test", "Redefinir MFA");
+      await screen.findByRole("alertdialog", { name: "Redefinir MFA?" });
 
-      fireEvent.click(
-        screen.getByRole("button", { name: "Confirmar redefinição" }),
-      );
+      fireEvent.click(screen.getByRole("button", { name: "Redefinir MFA" }));
 
       await waitFor(() =>
         expect(resetarMfa).toHaveBeenCalledWith(contaAtiva.id),
       );
       await waitFor(() => expect(listarUsuarios).toHaveBeenCalledTimes(2));
+      expect(
+        await screen.findByRole("status", { name: "MFA redefinido" }),
+      ).toBeInTheDocument();
     });
 
     it("backend nega (403): mostra erro genérico, sem exibir/gerar segredo", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
       vi.mocked(resetarMfa).mockRejectedValue(
         new ApiError(403, "Acesso negado."),
       );
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
+      await acaoDaLinha("pessoa1@example.test", "Redefinir MFA");
+      await screen.findByRole("alertdialog", { name: "Redefinir MFA?" });
       fireEvent.click(screen.getByRole("button", { name: "Redefinir MFA" }));
-      await screen.findByText(/remove o fator de autenticação/i);
-      fireEvent.click(
-        screen.getByRole("button", { name: "Confirmar redefinição" }),
-      );
 
       expect(
         await screen.findByText(/não tem permissão para redefinir o MFA/i),
@@ -880,10 +1184,7 @@ describe("ContasAcessoScreen (T121)", () => {
   describe("ausência de autoelevação, privilégio, reativação, exclusão e ID manual", () => {
     it("a própria linha do ator não mostra nenhuma ação administrativa", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [rhAtor, contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(rhAtor, contaAtiva);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
@@ -891,19 +1192,14 @@ describe("ContasAcessoScreen (T121)", () => {
       const linhaPropria = screen.getByText("rh@example.test").closest("tr")!;
       expect(within(linhaPropria).getByText("Sua conta")).toBeInTheDocument();
       expect(
-        within(linhaPropria).queryByRole("button", { name: "Alterar papel" }),
-      ).not.toBeInTheDocument();
-      expect(
-        within(linhaPropria).queryByRole("button", { name: "Desativar" }),
+        within(linhaPropria).queryByRole("button"),
       ).not.toBeInTheDocument();
     });
 
-    it("nunca há botão 'Excluir' em nenhuma linha", async () => {
+    it("nunca há botão ou item 'Excluir' em nenhuma linha", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(masterAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva, contaDesativada],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva, contaDesativada);
+      vi.mocked(listarEmpresasMulti).mockResolvedValue(UMA_EMPRESA);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
@@ -911,28 +1207,21 @@ describe("ContasAcessoScreen (T121)", () => {
       expect(
         screen.queryByRole("button", { name: /excluir/i }),
       ).not.toBeInTheDocument();
+      for (const email of ["pessoa1@example.test", "pessoa2@example.test"]) {
+        expect((await itensDaLinha(email)).join(" ")).not.toMatch(/excluir/i);
+      }
     });
 
     it("nenhum campo de texto livre para digitar um ID em toda a tela", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(masterAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
-      vi.mocked(listarEmpresasMulti).mockResolvedValue({
-        itens: [
-          { id: "empresa-a", codigo: "A", nome: "Empresa A", status: "ativo" },
-        ],
-        pagina: 1,
-        tamanhoPagina: 100,
-        total: 1,
-      });
+      mockLista(contaAtiva);
+      vi.mocked(listarEmpresasMulti).mockResolvedValue(UMA_EMPRESA);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
 
-      fireEvent.click(screen.getByRole("button", { name: "Alterar papel" }));
-      await screen.findByRole("heading", { name: /Alterar papel/ });
+      await acaoDaLinha("pessoa1@example.test", "Alterar papel");
+      await screen.findByRole("dialog", { name: "Alterar papel" });
 
       // Nenhum <input type="text"> em lugar nenhum (e-mail/senha são
       // e-mail/senha do FORMULÁRIO DE CRIAÇÃO, não campos de id).
@@ -980,18 +1269,15 @@ describe("ContasAcessoScreen (T121)", () => {
     it("nunca grava em localStorage/sessionStorage ao longo do fluxo completo", async () => {
       const localStorageSpy = vi.spyOn(Storage.prototype, "setItem");
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
       vi.mocked(alterarPapel).mockResolvedValue(contaAtiva);
       vi.mocked(desativarConta).mockResolvedValue(undefined);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
 
-      fireEvent.click(screen.getByRole("button", { name: "Alterar papel" }));
-      await screen.findByRole("heading", { name: /Alterar papel/ });
+      await acaoDaLinha("pessoa1@example.test", "Alterar papel");
+      await screen.findByRole("dialog", { name: "Alterar papel" });
       fireEvent.click(screen.getByRole("button", { name: "Salvar papel" }));
       await waitFor(() => expect(alterarPapel).toHaveBeenCalled());
 
@@ -1000,10 +1286,7 @@ describe("ContasAcessoScreen (T121)", () => {
 
     it("nenhum texto renderizado contém segredo técnico (hash/token/cookie)", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
@@ -1025,25 +1308,29 @@ describe("ContasAcessoScreen (T121)", () => {
 
       render(<ContasAcessoScreen />);
       await screen.findByText("Nenhuma conta encontrada");
-      fireEvent.click(screen.getByRole("button", { name: "Nova conta" }));
+      await abrirNovaConta();
 
-      expect(await screen.findByLabelText(/^E-mail/)).toBeInTheDocument();
+      expect(screen.getByLabelText(/^E-mail/)).toBeInTheDocument();
       expect(
         screen.getByLabelText(/Enviar convite por e-mail/),
       ).toBeInTheDocument();
       fireEvent.click(screen.getByLabelText(/Definir a senha agora/));
       expect(screen.getByLabelText(/^Senha inicial/)).toBeInTheDocument();
-      expect(screen.getByLabelText(/^Papel da nova conta/)).toBeInTheDocument();
+      expect(
+        screen.getByRole("combobox", { name: /^Papel da nova conta/ }),
+      ).toBeInTheDocument();
     });
 
-    it("aviso de MFA como limite de operação está sempre visível", async () => {
+    it("T240 — nota de MFA em linguagem simples, sempre visível", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
       mockListaVazia();
 
       render(<ContasAcessoScreen />);
 
       expect(
-        await screen.findByText(/opcional no lançamento inicial/i),
+        await screen.findByText(
+          /verificação em duas etapas \(MFA\) é opcional por enquanto/i,
+        ),
       ).toBeInTheDocument();
     });
 
@@ -1064,10 +1351,7 @@ describe("ContasAcessoScreen (T121)", () => {
   describe("apresentação de datas (T154)", () => {
     it("'Criada em' mostra o instante em America/Sao_Paulo, não o UTC cru", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
-      vi.mocked(listarUsuarios).mockResolvedValue({
-        items: [contaAtiva],
-        nextCursor: null,
-      });
+      mockLista(contaAtiva);
 
       render(<ContasAcessoScreen />);
       await screen.findByText("pessoa1@example.test");
