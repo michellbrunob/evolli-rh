@@ -3664,10 +3664,20 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t240-permissoes-de-acesso.md](../docs/decisions/t240-permissoes-de-acesso.md).
 
-## Módulo Roadmap — T241 (em andamento; sem PR)
+## Módulo Roadmap — T241 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                            |
-| ------ | ---------------- | --------------------------------------------------------------------------------- |
-| T241   | **Em andamento** | Módulo Roadmap: itens por situação, regras e visão por papel, igual à referência. |
+| Tarefa | Estado                                     | Escopo                                                                            |
+| ------ | ------------------------------------------ | --------------------------------------------------------------------------------- |
+| T241   | **Integrada (PR #232, squash `7835f3e5`)** | Módulo Roadmap: itens por situação, regras e visão por papel, igual à referência. |
 
 **Decisão:** [t241-roadmap.md](../docs/decisions/t241-roadmap.md).
+
+## Regra única de senha — T243 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                     |
+| ------ | ---------------- | ------------------------------------------------------------------------------------------ |
+| T243   | **Em andamento** | Uma só política de senha no painel e no Portal: 12+ caracteres, letra e número, sem comum. |
+
+A T242 (perfis e permissões) segue em outra branch, sem PR.
+
+**Decisão:** [t243-regra-unica-senha.md](../docs/decisions/t243-regra-unica-senha.md).
