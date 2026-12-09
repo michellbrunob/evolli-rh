@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 239,
-  "lastRecordedTask": 240,
+  "lastIntegratedTask": 240,
+  "lastRecordedTask": 241,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T240",
-    "status": "permissoes_de_acesso_em_andamento",
-    "reason": "T239 (arquivos do sistema no R2) integrada em main pela PR #230 (squash 60bc1996); convergida no primeiro commit da T240. T240 (tela Segurança › Permissões de acesso nos padrões visuais do sistema) em andamento, conforme docs/decisions/t240-permissoes-de-acesso.md."
+    "id": "T241",
+    "status": "roadmap_em_andamento",
+    "reason": "T240 (Segurança › Permissões de acesso nos padrões do sistema) integrada em main pela PR #231 (squash 85c55052); convergida no primeiro commit da T241. T241 (módulo Roadmap no rodapé do menu) em andamento, conforme docs/decisions/t241-roadmap.md."
   },
   "openDeliveries": [
     {
-      "id": "T240",
+      "id": "T241",
       "pullRequest": null,
-      "status": "permissoes_de_acesso_em_andamento"
+      "status": "roadmap_em_andamento"
     }
   ],
   "requiredArtifacts": [

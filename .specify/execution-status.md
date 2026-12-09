@@ -3656,10 +3656,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t239-arquivos-no-r2.md](../docs/decisions/t239-arquivos-no-r2.md).
 
-## Permissões de acesso nos padrões do sistema — T240 (em andamento; sem PR)
+## Permissões de acesso nos padrões do sistema — T240 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                                           |
-| ------ | ---------------- | ------------------------------------------------------------------------------------------------ |
-| T240   | **Em andamento** | Tela Segurança › Permissões de acesso reorganizada com os padrões visuais do sistema; sem regra. |
+| Tarefa | Estado                                     | Escopo                                                                                           |
+| ------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| T240   | **Integrada (PR #231, squash `85c55052`)** | Tela Segurança › Permissões de acesso reorganizada com os padrões visuais do sistema; sem regra. |
 
 **Decisão:** [t240-permissoes-de-acesso.md](../docs/decisions/t240-permissoes-de-acesso.md).
+
+## Módulo Roadmap — T241 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                            |
+| ------ | ---------------- | --------------------------------------------------------------------------------- |
+| T241   | **Em andamento** | Módulo Roadmap: itens por situação, regras e visão por papel, igual à referência. |
+
+**Decisão:** [t241-roadmap.md](../docs/decisions/t241-roadmap.md).

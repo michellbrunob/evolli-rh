@@ -3866,13 +3866,22 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** novos tipos de arquivo e mudanças nos módulos que já gravam no R2.
 
 137.  **T240 - Segurança › Permissões de acesso nos padrões do sistema**
-      - **Estado:** em andamento na própria branch, a partir do squash da T239 em `main`
-        (`60bc1996`, PR #230). Sem PR.
+      - **Estado:** integrada em `main` pela PR #231 (squash `85c55052`, 09/12/2026). Convergida no
+        primeiro commit da T241.
       - **Objetivo:** reorganizar a apresentação da tela de contas e perfis de acesso com os
         padrões visuais já usados no sistema (página com seções, linhas, pílulas, janelas,
         rodapé fixo, botões, estados vazios e concordância), conforme o
         [documento de decisão](../docs/decisions/t240-permissoes-de-acesso.md).
       - **Fora de escopo:** regras de permissão, RBAC e API, que continuam como estão.
+
+138.  **T241 - Módulo Roadmap**
+      - **Estado:** em andamento na própria branch, a partir do squash da T240 em `main`
+        (`85c55052`, PR #231). Sem PR.
+      - **Objetivo:** trocar o item "Em desenvolvimento" do rodapé do menu pelo módulo Roadmap:
+        itens planejados, em andamento e entregues, com as funções, regras e visão por papel
+        mapeadas na referência, conforme o
+        [documento de decisão](../docs/decisions/t241-roadmap.md).
+      - **Fora de escopo:** a Central de ajuda (FAQ, base de conhecimento e tutoriais).
 
 ## Regra obrigatória para as próximas tarefas
 
