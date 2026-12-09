@@ -3856,14 +3856,23 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         última entrega antes da produção.
 
 136.  **T239 - Arquivos do sistema no R2**
-      - **Estado:** em andamento na própria branch, a partir do squash da T238 em `main`
-        (`67d44395`, PR #229). Sem PR.
+      - **Estado:** integrada em `main` pela PR #230 (squash `60bc1996`, 09/12/2026). Convergida no
+        primeiro commit da T240.
       - **Objetivo:** todo arquivo do sistema fica no R2 (diretriz da proprietária, 09/12/2026):
         as variáveis de ambiente fora do esquema de validação chegam ao processo (credenciais do
         R2, chave de segredos, SMTP, antivírus) e a foto de perfil da conta sai do PostgreSQL para o
         R2, com migração das fotos existentes, conforme o
         [documento de decisão](../docs/decisions/t239-arquivos-no-r2.md).
       - **Fora de escopo:** novos tipos de arquivo e mudanças nos módulos que já gravam no R2.
+
+137.  **T240 - Segurança › Permissões de acesso nos padrões do sistema**
+      - **Estado:** em andamento na própria branch, a partir do squash da T239 em `main`
+        (`60bc1996`, PR #230). Sem PR.
+      - **Objetivo:** reorganizar a apresentação da tela de contas e perfis de acesso com os
+        padrões visuais já usados no sistema (página com seções, linhas, pílulas, janelas,
+        rodapé fixo, botões, estados vazios e concordância), conforme o
+        [documento de decisão](../docs/decisions/t240-permissoes-de-acesso.md).
+      - **Fora de escopo:** regras de permissão, RBAC e API, que continuam como estão.
 
 ## Regra obrigatória para as próximas tarefas
 

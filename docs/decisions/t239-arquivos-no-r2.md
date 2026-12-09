@@ -1,7 +1,6 @@
 # T239 — Arquivos do sistema no R2
 
-**Data:** 09/12/2026 · **Estado:** em andamento na branch `claude/t239-r2-arquivos`, a partir do
-squash da T238 em `main` (`67d44395`, PR #229). Sem PR.
+**Data:** 09/12/2026 · **Estado:** integrada em `main` pela PR #230 (squash `60bc1996`, 09/12/2026).
 
 ## Objetivo
 

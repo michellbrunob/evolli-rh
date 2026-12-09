@@ -3648,10 +3648,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t238-suporte.md](../docs/decisions/t238-suporte.md).
 
-## Arquivos do sistema no R2 — T239 (em andamento; sem PR)
+## Arquivos do sistema no R2 — T239 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                                                   |
-| ------ | ---------------- | -------------------------------------------------------------------------------------------------------- |
-| T239   | **Em andamento** | Todo arquivo do sistema no R2: variáveis do ambiente chegam ao processo e a foto de perfil sai do banco. |
+| Tarefa | Estado                                     | Escopo                                                                                                   |
+| ------ | ------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| T239   | **Integrada (PR #230, squash `60bc1996`)** | Todo arquivo do sistema no R2: variáveis do ambiente chegam ao processo e a foto de perfil sai do banco. |
 
 **Decisão:** [t239-arquivos-no-r2.md](../docs/decisions/t239-arquivos-no-r2.md).
+
+## Permissões de acesso nos padrões do sistema — T240 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                          |
+| ------ | ---------------- | ----------------------------------------------------------------------------------------------- |
+| T240   | **Em andamento** | Tela Segurança › Permissões de acesso reorganizada com os padrões visuais do sistema; sem regra. |
+
+**Decisão:** [t240-permissoes-de-acesso.md](../docs/decisions/t240-permissoes-de-acesso.md).
