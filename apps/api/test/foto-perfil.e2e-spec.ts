@@ -851,6 +851,16 @@ describe("T208 — Meu perfil: foto de perfil da própria conta (e2e)", () => {
 
   // -------------------------------------------------------------------------
   describe("T239 — a foto de perfil fica no R2 (R-197, R-198)", () => {
+    // O .env local pode trazer a prévia em memória (que não migra fotos
+    // antigas); aqui o armazenamento da suíte faz o papel do R2 durável.
+    const modo = process.env.EVOLLI_FOTO_ARMAZENAMENTO;
+    beforeAll(() => {
+      delete process.env.EVOLLI_FOTO_ARMAZENAMENTO;
+    });
+    afterAll(() => {
+      if (modo !== undefined) process.env.EVOLLI_FOTO_ARMAZENAMENTO = modo;
+    });
+
     async function fotoAntiga(email: string) {
       const { id } = await conta(email);
       const bytes = await sharp({

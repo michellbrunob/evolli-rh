@@ -479,6 +479,16 @@ const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 const ctxA = () => ({ actor: ator(), metadata: METADADOS });
 
 describe("T239 — foto de perfil no R2 (R-197, R-198)", () => {
+  // O ambiente de teste pode trazer a prévia em memória; aqui o R2 é durável.
+  const modo = process.env.EVOLLI_FOTO_ARMAZENAMENTO;
+  beforeEach(() => {
+    delete process.env.EVOLLI_FOTO_ARMAZENAMENTO;
+  });
+  afterEach(() => {
+    if (modo === undefined) delete process.env.EVOLLI_FOTO_ARMAZENAMENTO;
+    else process.env.EVOLLI_FOTO_ARMAZENAMENTO = modo;
+  });
+
   it("gravar: a imagem vai para o armazenamento e o banco guarda só a chave", async () => {
     const { servico, tx, armazenamento } = montar();
     await servico.gravarFotoPropria(JPEG, LIDA, ctxA());
@@ -608,5 +618,26 @@ describe("T239 — foto de perfil no R2 (R-197, R-198)", () => {
         metadata: METADADOS,
       }),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("T239 — prévia com armazenamento em memória (R-198)", () => {
+  const anterior = process.env.EVOLLI_FOTO_ARMAZENAMENTO;
+  afterEach(() => {
+    if (anterior === undefined) delete process.env.EVOLLI_FOTO_ARMAZENAMENTO;
+    else process.env.EVOLLI_FOTO_ARMAZENAMENTO = anterior;
+  });
+
+  it("não migra fotos antigas para a memória (sumiriam ao reiniciar)", async () => {
+    process.env.EVOLLI_FOTO_ARMAZENAMENTO = "memoria";
+    const { servico, prisma, tx, armazenamento } = montar({
+      linha: { chave: null, conteudo: JPEG },
+      legado: [{ conteudo: JPEG }],
+    });
+    prisma.accessUserFoto.findMany.mockResolvedValue([{ userId: "conta-a" }]);
+    expect((await servico.lerFotoPropria("conta-a"))?.equals(JPEG)).toBe(true);
+    expect(await servico.migrarFotosAntigasDasContas()).toBe(0);
+    expect(armazenamento.objetos.size).toBe(0);
+    expect(tx.accessUserFoto.update).not.toHaveBeenCalled();
   });
 });

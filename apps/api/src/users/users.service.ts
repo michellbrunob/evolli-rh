@@ -102,6 +102,13 @@ export function chaveDaFotoDaConta(userId: string): string {
 /** Quantas fotos antigas a varredura leva ao R2 por lote. */
 const LOTE_DA_MIGRACAO_DE_FOTOS = 50;
 
+/**
+ * Na prévia local (`EVOLLI_FOTO_ARMAZENAMENTO=memoria`) o armazenamento some ao
+ * reiniciar: as fotos antigas ficam no banco, sem migrar, para não se perderem.
+ */
+const armazenamentoDuravel = () =>
+  process.env.EVOLLI_FOTO_ARMAZENAMENTO?.trim() !== "memoria";
+
 const ARMAZENAMENTO_FORA = () =>
   new ServiceUnavailableException({
     message: "Armazenamento indisponível.",
@@ -482,6 +489,7 @@ export class UsersService implements OnApplicationBootstrap {
     }
     if (foto.conteudo === null) return null;
     const bytes = Buffer.from(foto.conteudo);
+    if (!armazenamentoDuravel()) return bytes;
     try {
       await this.levarFotoAntigaAoArmazenamento(userId);
     } catch {
@@ -496,6 +504,7 @@ export class UsersService implements OnApplicationBootstrap {
    * leitura). Devolve quantas foram levadas.
    */
   async migrarFotosAntigasDasContas(): Promise<number> {
+    if (!armazenamentoDuravel()) return 0;
     let levadas = 0;
     for (;;) {
       const lote = await this.prisma.accessUserFoto.findMany({
@@ -505,6 +514,7 @@ export class UsersService implements OnApplicationBootstrap {
         take: LOTE_DA_MIGRACAO_DE_FOTOS,
       });
       if (lote.length === 0) return levadas;
+      const antes = levadas;
       for (const { userId } of lote) {
         try {
           if (await this.levarFotoAntigaAoArmazenamento(userId)) levadas += 1;
@@ -513,6 +523,8 @@ export class UsersService implements OnApplicationBootstrap {
           return levadas;
         }
       }
+      // Lote sem nenhum avanço: nada mais a levar agora.
+      if (levadas === antes) return levadas;
     }
   }
 
