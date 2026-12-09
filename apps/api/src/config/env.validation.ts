@@ -1,55 +1,62 @@
 import { z } from "zod";
 
-const envSchema = z.object({
-  NODE_ENV: z
-    .enum(["development", "test", "production"])
-    .default("development"),
-  PORT: z.coerce.number().int().positive().default(3000),
-  DATABASE_URL: z.string().min(1, "DATABASE_URL é obrigatório"),
-  APP_VERSION: z.string().min(1).default("0.0.0"),
-  // T227 — identificador e data da release publicada (definidos pelo deploy).
-  // Opcionais e sem forma aqui: `releaseAtual` recusa o que estiver fora da
-  // forma (vira null), sem derrubar a API por um metadado de exibição.
-  EVOLLI_RELEASE_ID: z.string().optional(),
-  EVOLLI_RELEASE_DATE: z.string().optional(),
-  LOG_LEVEL: z
-    .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
-    .default("info"),
-  // Timeout do SELECT 1 de prontidão em GET /v1/health/ready. Não é a
-  // MIGRATE_DATABASE_URL (essa é lida só pelo Prisma CLI, a partir de
-  // apps/api/.env.migrate, exclusivamente pelo subprocesso de migration —
-  // nunca pela aplicação em runtime, por isso não entra neste schema).
-  DB_READY_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
-  // T131 — interruptor de servidor do MFA. Fonte ÚNICA: variável de ambiente do
-  // processo (nunca navegador, query string, banco ou endpoint). Padrão
-  // DESATIVADO: o lançamento inicial opera sem 2º fator. Estrito ("true"/"false"
-  // apenas) para falhar alto em configuração inválida, nunca "ligar por engano".
-  MFA_ENABLED: z
-    .enum(["true", "false"])
-    .default("false")
-    .transform((v) => v === "true"),
-  // T125 — chave de cifragem do segredo TOTP (AES-256-GCM), Base64 de 32
-  // bytes. Opcional em desenvolvimento/teste (MFA só é exercido quando
-  // configurado); o `TotpSecretCipher` falha de modo seguro no uso se ela
-  // estiver ausente/inválida. Em produção é OBRIGATÓRIA SOMENTE quando
-  // `MFA_ENABLED=true` — ver refinamento abaixo. O valor NUNCA é logado (o
-  // schema só reporta o nome).
-  MFA_TOTP_ENCRYPTION_KEY: z.string().min(1).optional(),
-  // T141 — modo de DEMONSTRAÇÃO LOCAL. Mesma disciplina do MFA_ENABLED:
-  // estrito ("true"/"false"), padrão DESATIVADO, para falhar alto em valor
-  // inválido em vez de "ligar por engano". Quando ligado, o servidor só
-  // aceita escutar em 127.0.0.1 (ver `resolverHostDeEscuta`) e recusa subir
-  // com NODE_ENV=production — as duas regras são refinadas abaixo.
-  EVOLLI_DEMO_MODE: z
-    .enum(["true", "false"])
-    .default("false")
-    .transform((v) => v === "true"),
-  // Interface de escuta do servidor HTTP. Ausente = comportamento histórico
-  // (o Nest decide e escuta em todas as interfaces), preservado de propósito
-  // para não alterar produção nem o desenvolvimento comum. No modo de
-  // demonstração é forçada para 127.0.0.1, e qualquer outro valor é recusado.
-  HOST: z.string().min(1).optional(),
-});
+const envSchema = z
+  .object({
+    NODE_ENV: z
+      .enum(["development", "test", "production"])
+      .default("development"),
+    PORT: z.coerce.number().int().positive().default(3000),
+    DATABASE_URL: z.string().min(1, "DATABASE_URL é obrigatório"),
+    APP_VERSION: z.string().min(1).default("0.0.0"),
+    // T227 — identificador e data da release publicada (definidos pelo deploy).
+    // Opcionais e sem forma aqui: `releaseAtual` recusa o que estiver fora da
+    // forma (vira null), sem derrubar a API por um metadado de exibição.
+    EVOLLI_RELEASE_ID: z.string().optional(),
+    EVOLLI_RELEASE_DATE: z.string().optional(),
+    LOG_LEVEL: z
+      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+      .default("info"),
+    // Timeout do SELECT 1 de prontidão em GET /v1/health/ready. Não é a
+    // MIGRATE_DATABASE_URL (essa é lida só pelo Prisma CLI, a partir de
+    // apps/api/.env.migrate, exclusivamente pelo subprocesso de migration —
+    // nunca pela aplicação em runtime, por isso não entra neste schema).
+    DB_READY_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
+    // T131 — interruptor de servidor do MFA. Fonte ÚNICA: variável de ambiente do
+    // processo (nunca navegador, query string, banco ou endpoint). Padrão
+    // DESATIVADO: o lançamento inicial opera sem 2º fator. Estrito ("true"/"false"
+    // apenas) para falhar alto em configuração inválida, nunca "ligar por engano".
+    MFA_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
+    // T125 — chave de cifragem do segredo TOTP (AES-256-GCM), Base64 de 32
+    // bytes. Opcional em desenvolvimento/teste (MFA só é exercido quando
+    // configurado); o `TotpSecretCipher` falha de modo seguro no uso se ela
+    // estiver ausente/inválida. Em produção é OBRIGATÓRIA SOMENTE quando
+    // `MFA_ENABLED=true` — ver refinamento abaixo. O valor NUNCA é logado (o
+    // schema só reporta o nome).
+    MFA_TOTP_ENCRYPTION_KEY: z.string().min(1).optional(),
+    // T141 — modo de DEMONSTRAÇÃO LOCAL. Mesma disciplina do MFA_ENABLED:
+    // estrito ("true"/"false"), padrão DESATIVADO, para falhar alto em valor
+    // inválido em vez de "ligar por engano". Quando ligado, o servidor só
+    // aceita escutar em 127.0.0.1 (ver `resolverHostDeEscuta`) e recusa subir
+    // com NODE_ENV=production — as duas regras são refinadas abaixo.
+    EVOLLI_DEMO_MODE: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((v) => v === "true"),
+    // Interface de escuta do servidor HTTP. Ausente = comportamento histórico
+    // (o Nest decide e escuta em todas as interfaces), preservado de propósito
+    // para não alterar produção nem o desenvolvimento comum. No modo de
+    // demonstração é forçada para 127.0.0.1, e qualquer outro valor é recusado.
+    HOST: z.string().min(1).optional(),
+  })
+  // T239 (R-196) — o ConfigModule copia para `process.env` só o que esta
+  // validação devolve. Sem `passthrough`, as variáveis lidas direto de
+  // `process.env` (R2, EVOLLI_CHAVE_SEGREDOS, SMTP, antivírus, agendadores)
+  // vindas só do arquivo .env nunca chegavam ao processo. As chaves acima
+  // continuam conferidas; as demais passam sem mudança.
+  .passthrough();
 
 export type EnvConfig = z.infer<typeof envSchema>;
 
