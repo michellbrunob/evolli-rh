@@ -4,6 +4,8 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  OnApplicationBootstrap,
+  ServiceUnavailableException,
   UnprocessableEntityException,
 } from "@nestjs/common";
 import type { TemaDeAparencia } from "./dto/atualizar-aparencia.dto";
@@ -27,6 +29,10 @@ import {
 import { normalizeEmail } from "../auth/normalize-email.util";
 import { toSafeUser, SafeAccessUser } from "../auth/safe-user.util";
 import { AuditService } from "../audit/audit.service";
+import {
+  ARMAZENAMENTO_DE_FOTOS,
+  type ArmazenamentoDeObjetos,
+} from "../pessoas/foto-colaborador/armazenamento-de-objetos";
 import { ListarUsuariosQueryDto } from "./dto/listar-usuarios-query.dto";
 import {
   codificarCursorListagemUsuarios,
@@ -85,8 +91,32 @@ const PAPEL_NO_CONVITE: Record<AccessRole, string> = {
   dpo: "Encarregado de dados (DPO)",
 };
 
+/**
+ * T239 (ADR 0022) — a chave da foto de perfil no R2 privado: fixa por conta,
+ * sem nome, e-mail ou empresa. Enviar de novo sobrescreve o mesmo objeto.
+ */
+export function chaveDaFotoDaConta(userId: string): string {
+  return `v1/contas/${userId}/foto-perfil.jpg`;
+}
+
+/** Quantas fotos antigas a varredura leva ao R2 por lote. */
+const LOTE_DA_MIGRACAO_DE_FOTOS = 50;
+
+/**
+ * Na prévia local (`EVOLLI_FOTO_ARMAZENAMENTO=memoria`) o armazenamento some ao
+ * reiniciar: as fotos antigas ficam no banco, sem migrar, para não se perderem.
+ */
+const armazenamentoDuravel = () =>
+  process.env.EVOLLI_FOTO_ARMAZENAMENTO?.trim() !== "memoria";
+
+const ARMAZENAMENTO_FORA = () =>
+  new ServiceUnavailableException({
+    message: "Armazenamento indisponível.",
+    codigo: "foto_armazenamento_indisponivel",
+  });
+
 @Injectable()
-export class UsersService {
+export class UsersService implements OnApplicationBootstrap {
   private readonly logger = new Logger("UsersService");
 
   constructor(
@@ -96,7 +126,22 @@ export class UsersService {
     private readonly sessionService: SessionService,
     private readonly auditService: AuditService,
     @Inject(EMAIL_NOTIFIER) private readonly emailNotifier: EmailNotifier,
+    @Inject(ARMAZENAMENTO_DE_FOTOS)
+    private readonly armazenamento: ArmazenamentoDeObjetos,
   ) {}
+
+  /**
+   * T239 (R-198) — ao subir, leva ao R2 as fotos de perfil que ainda estão em
+   * bytes no banco. Em segundo plano: nunca atrasa nem derruba a subida.
+   */
+  onApplicationBootstrap(): void {
+    if (process.env.NODE_ENV === "test") return;
+    setImmediate(() => {
+      this.migrarFotosAntigasDasContas().catch(() =>
+        this.logger.warn("Migração das fotos de perfil para o R2 adiada."),
+      );
+    });
+  }
 
   async createUser(
     input: CreateUserInput,
@@ -357,11 +402,24 @@ export class UsersService {
       });
       if (versao.count !== 1) throw new ConflictException();
 
+      // T239 (R-197) — a linha primeiro (trava a foto da conta), depois o R2:
+      // se o R2 falhar, a transação desfaz tudo e a foto anterior fica.
+      const chave = chaveDaFotoDaConta(auditCtx.actor.id);
       await tx.accessUserFoto.upsert({
         where: { userId: auditCtx.actor.id },
-        create: { userId: auditCtx.actor.id, conteudo: foto, gravadaEm: agora },
-        update: { conteudo: foto, gravadaEm: agora },
+        create: {
+          userId: auditCtx.actor.id,
+          chave,
+          conteudo: null,
+          gravadaEm: agora,
+        },
+        update: { chave, conteudo: null, gravadaEm: agora },
       });
+      try {
+        await this.armazenamento.gravar(chave, foto, "image/jpeg");
+      } catch {
+        throw ARMAZENAMENTO_FORA();
+      }
 
       await this.auditService.record(
         this.eventoDaConta(auditCtx, "conta_foto_enviada", auditCtx.actor.id),
@@ -395,6 +453,13 @@ export class UsersService {
         where: { userId: auditCtx.actor.id },
       });
       if (removidas.count === 0) throw new NotFoundException();
+      // T239 (R-197) — apaga o objeto antes de confirmar: se o R2 falhar, a
+      // remoção é desfeita e nada fica pela metade.
+      try {
+        await this.armazenamento.apagar(chaveDaFotoDaConta(auditCtx.actor.id));
+      } catch {
+        throw ARMAZENAMENTO_FORA();
+      }
 
       await this.auditService.record(
         this.eventoDaConta(auditCtx, "conta_foto_removida", auditCtx.actor.id),
@@ -404,13 +469,90 @@ export class UsersService {
     });
   }
 
-  /** T208 — os bytes da própria foto, ou `null` se não houver. */
+  /**
+   * T208 — os bytes da própria foto, ou `null` se não houver. T239: lidos do
+   * R2; foto antiga ainda em bytes no banco é levada ao R2 nesta leitura (se
+   * o R2 falhar, a foto é servida do banco e a migração fica para depois).
+   */
   async lerFotoPropria(userId: string): Promise<Buffer | null> {
     const foto = await this.prisma.accessUserFoto.findUnique({
       where: { userId },
-      select: { conteudo: true },
+      select: { chave: true, conteudo: true },
     });
-    return foto === null ? null : Buffer.from(foto.conteudo);
+    if (foto === null) return null;
+    if (foto.chave !== null) {
+      try {
+        return await this.armazenamento.ler(foto.chave);
+      } catch {
+        throw ARMAZENAMENTO_FORA();
+      }
+    }
+    if (foto.conteudo === null) return null;
+    const bytes = Buffer.from(foto.conteudo);
+    if (!armazenamentoDuravel()) return bytes;
+    try {
+      await this.levarFotoAntigaAoArmazenamento(userId);
+    } catch {
+      this.logger.warn("Foto de perfil antiga mantida no banco por ora.");
+    }
+    return bytes;
+  }
+
+  /**
+   * T239 (R-198) — leva ao R2 as fotos de perfil ainda em bytes no banco, em
+   * lotes. Para no primeiro erro do R2 (tenta de novo na próxima subida ou
+   * leitura). Devolve quantas foram levadas.
+   */
+  async migrarFotosAntigasDasContas(): Promise<number> {
+    if (!armazenamentoDuravel()) return 0;
+    let levadas = 0;
+    for (;;) {
+      const lote = await this.prisma.accessUserFoto.findMany({
+        where: { chave: null, conteudo: { not: null } },
+        select: { userId: true },
+        orderBy: { userId: "asc" },
+        take: LOTE_DA_MIGRACAO_DE_FOTOS,
+      });
+      if (lote.length === 0) return levadas;
+      const antes = levadas;
+      for (const { userId } of lote) {
+        try {
+          if (await this.levarFotoAntigaAoArmazenamento(userId)) levadas += 1;
+        } catch {
+          this.logger.warn("Migração das fotos de perfil para o R2 adiada.");
+          return levadas;
+        }
+      }
+      // Lote sem nenhum avanço: nada mais a levar agora.
+      if (levadas === antes) return levadas;
+    }
+  }
+
+  /**
+   * Uma foto antiga para o R2, com a linha travada: um envio ou remoção ao
+   * mesmo tempo espera, e nunca é sobrescrito pela foto antiga. Lança se o R2
+   * falhar (a linha fica como estava).
+   */
+  private async levarFotoAntigaAoArmazenamento(
+    userId: string,
+  ): Promise<boolean> {
+    const chave = chaveDaFotoDaConta(userId);
+    return this.prisma.$transaction(async (tx) => {
+      const linhas = await tx.$queryRaw<{ conteudo: Uint8Array }[]>`
+        SELECT "conteudo" FROM "access_user_foto"
+        WHERE "user_id" = ${userId}
+          AND "chave" IS NULL
+          AND "conteudo" IS NOT NULL
+        FOR UPDATE`;
+      const bytes = linhas[0]?.conteudo;
+      if (!bytes) return false;
+      await this.armazenamento.gravar(chave, Buffer.from(bytes), "image/jpeg");
+      await tx.accessUserFoto.update({
+        where: { userId },
+        data: { chave, conteudo: null },
+      });
+      return true;
+    });
   }
 
   /** T208 — a versão da foto (instante da gravação), sem ler os bytes. */
@@ -450,6 +592,7 @@ export class UsersService {
     // Mudança de status, revogação de TODAS as sessões ativas e os dois
     // eventos correspondentes (user_disabled, session_revoked) na mesma
     // transação (ADR 0004 §2) — ou tudo persiste, ou nada.
+    let tinhaFoto = false;
     await this.prisma.$transaction(async (tx) => {
       await tx.accessUser.update({
         where: { id: targetUserId },
@@ -461,6 +604,7 @@ export class UsersService {
       const fotosRemovidas = await tx.accessUserFoto.deleteMany({
         where: { userId: targetUserId },
       });
+      tinhaFoto = fotosRemovidas.count > 0;
       if (fotosRemovidas.count > 0) {
         await this.auditService.record(
           this.eventoDaConta(auditCtx, "conta_foto_removida", targetUserId),
@@ -508,6 +652,16 @@ export class UsersService {
         tx,
       );
     });
+    // T239 (R-197) — o objeto sai do R2 depois da desativação confirmada. Se
+    // o R2 falhar, a desativação vale; o objeto fica na chave fixa da conta e
+    // sai na próxima remoção ou é sobrescrito no próximo envio.
+    if (tinhaFoto) {
+      try {
+        await this.armazenamento.apagar(chaveDaFotoDaConta(targetUserId));
+      } catch {
+        this.logger.warn("Foto de perfil da conta desativada ficou no R2.");
+      }
+    }
   }
 
   /**

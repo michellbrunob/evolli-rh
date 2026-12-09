@@ -223,4 +223,35 @@ describe("validateEnv", () => {
       }),
     ).toThrow(/MFA_TOTP_ENCRYPTION_KEY/);
   });
+
+  // T239 (R-196) — o ConfigModule copia para process.env só o que a validação
+  // devolve. Variáveis lidas direto de process.env (R2, chave de segredos,
+  // SMTP, antivírus) vindas só do arquivo .env precisam passar adiante.
+  it("repassa sem mudança as variáveis fora do esquema (R2, segredos, SMTP, antivírus) — T239", () => {
+    const extras = {
+      R2_ACCOUNT_ID: "conta-sintetica",
+      R2_ACCESS_KEY_ID: "chave-sintetica",
+      R2_SECRET_ACCESS_KEY: "segredo-sintetico",
+      R2_BUCKET: "bucket-sintetico",
+      EVOLLI_CHAVE_SEGREDOS: "Y2hhdmUtc2ludGV0aWNh",
+      EVOLLI_DOCUMENTOS_ARMAZENAMENTO: "memoria",
+      SMTP_HOST: "smtp.example.test",
+      CLAMAV_HOST: "127.0.0.1",
+    };
+    const saida = validateEnv({
+      DATABASE_URL: "postgresql://u:p@localhost:5432/db",
+      ...extras,
+    }) as Record<string, unknown>;
+    expect(saida).toMatchObject(extras);
+  });
+
+  it("repassar as demais variáveis não abre a trava da credencial de migration — T239", () => {
+    expect(() =>
+      validateEnv({
+        DATABASE_URL: "postgresql://u:p@localhost:5432/db",
+        R2_BUCKET: "bucket-sintetico",
+        MIGRATE_DATABASE_URL: "postgresql://m:p@localhost:5432/db",
+      }),
+    ).toThrow(/MIGRATE_DATABASE_URL/);
+  });
 });

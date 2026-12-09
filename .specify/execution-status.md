@@ -3640,10 +3640,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t237-upload-sem-antivirus.md](../docs/decisions/t237-upload-sem-antivirus.md).
 
-## Módulo Suporte — T238 (em andamento; sem PR)
+## Módulo Suporte — T238 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                                             |
-| ------ | ---------------- | -------------------------------------------------------------------------------------------------- |
-| T238   | **Em andamento** | Módulo Suporte: abertura e acompanhamento de chamados, conversa, anexos, avisos e visão por papel. |
+| Tarefa | Estado                                     | Escopo                                                                                             |
+| ------ | ------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| T238   | **Integrada (PR #229, squash `67d44395`)** | Módulo Suporte: abertura e acompanhamento de chamados, conversa, anexos, avisos e visão por papel. |
 
 **Decisão:** [t238-suporte.md](../docs/decisions/t238-suporte.md).
+
+## Arquivos do sistema no R2 — T239 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                                   |
+| ------ | ---------------- | -------------------------------------------------------------------------------------------------------- |
+| T239   | **Em andamento** | Todo arquivo do sistema no R2: variáveis do ambiente chegam ao processo e a foto de perfil sai do banco. |
+
+**Decisão:** [t239-arquivos-no-r2.md](../docs/decisions/t239-arquivos-no-r2.md).

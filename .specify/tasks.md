@@ -3846,14 +3846,24 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         T213) e a ligação do ClamAV real (projeto futuro).
 
 135.  **T238 - Módulo Suporte**
-      - **Estado:** em andamento na própria branch, a partir do squash da T237 em `main`
-        (`3cd4fb9`, PR #228). Sem PR.
+      - **Estado:** integrada em `main` pela PR #229 (squash `67d44395`, 09/12/2026). Convergida no
+        primeiro commit da T239.
       - **Objetivo:** trocar o item "Em desenvolvimento" do rodapé do menu pelo módulo Suporte:
         abertura e acompanhamento de chamados, categorias, prioridades, situações, conversa,
         anexos, avisos e visão por papel, conforme o
         [documento de decisão](../docs/decisions/t238-suporte.md).
       - **Fora de escopo:** a Central de ajuda (FAQ, base de conhecimento e tutoriais), que é a
         última entrega antes da produção.
+
+136.  **T239 - Arquivos do sistema no R2**
+      - **Estado:** em andamento na própria branch, a partir do squash da T238 em `main`
+        (`67d44395`, PR #229). Sem PR.
+      - **Objetivo:** todo arquivo do sistema fica no R2 (diretriz da proprietária, 09/12/2026):
+        as variáveis de ambiente fora do esquema de validação chegam ao processo (credenciais do
+        R2, chave de segredos, SMTP, antivírus) e a foto de perfil da conta sai do PostgreSQL para o
+        R2, com migração das fotos existentes, conforme o
+        [documento de decisão](../docs/decisions/t239-arquivos-no-r2.md).
+      - **Fora de escopo:** novos tipos de arquivo e mudanças nos módulos que já gravam no R2.
 
 ## Regra obrigatória para as próximas tarefas
 

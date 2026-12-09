@@ -1,7 +1,6 @@
 # T238 — Módulo Suporte
 
-**Data:** 08/12/2026 · **Estado:** em andamento na branch `claude/t238-suporte`, a partir do squash
-da T237 em `main` (`3cd4fb9`, PR #228). Sem PR.
+**Data:** 08/12/2026 · **Estado:** integrada em `main` pela PR #229 (squash `67d44395`, 09/12/2026).
 
 ## Objetivo
 
