@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 237,
-  "lastRecordedTask": 238,
+  "lastIntegratedTask": 238,
+  "lastRecordedTask": 239,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T238",
-    "status": "suporte_em_andamento",
-    "reason": "T237 (envios e downloads sem antivírus em uso) integrada em main pela PR #228 (squash 3cd4fb9); convergida no primeiro commit da T238. T238 (módulo Suporte: chamados, conversa, anexos e avisos) em andamento, conforme docs/decisions/t238-suporte.md."
+    "id": "T239",
+    "status": "arquivos_no_r2_em_andamento",
+    "reason": "T238 (módulo Suporte) integrada em main pela PR #229 (squash 67d44395); convergida no primeiro commit da T239. T239 (todo arquivo do sistema no R2) em andamento, conforme docs/decisions/t239-arquivos-no-r2.md."
   },
   "openDeliveries": [
     {
-      "id": "T238",
+      "id": "T239",
       "pullRequest": null,
-      "status": "suporte_em_andamento"
+      "status": "arquivos_no_r2_em_andamento"
     }
   ],
   "requiredArtifacts": [
