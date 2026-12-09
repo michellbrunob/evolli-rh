@@ -3680,12 +3680,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t243-regra-unica-senha.md](../docs/decisions/t243-regra-unica-senha.md).
 
-## Modelos de e-mail: boas-vindas da conta e convite do Portal — T244 (em andamento; sem PR)
+## Modelos de e-mail: boas-vindas da conta e convite do Portal — T244 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                                     |
-| ------ | ---------------- | ------------------------------------------------------------------------------------------ |
-| T244   | **Em andamento** | Boas-vindas da conta do painel e convite do Portal na estrutura dos modelos de referência. |
-
-A T242 (perfis e permissões) segue em outra branch, sem PR.
+| Tarefa | Estado                                     | Escopo                                                                                     |
+| ------ | ------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| T244   | **Integrada (PR #234, squash `f6f1d58c`)** | Boas-vindas da conta do painel e convite do Portal na estrutura dos modelos de referência. |
 
 **Decisão:** [t244-modelos-email.md](../docs/decisions/t244-modelos-email.md).
+
+## Perfis e parametrização das permissões de acesso — T242 (aguarda decisão; sem PR)
+
+| Tarefa | Estado              | Escopo                                                                                         |
+| ------ | ------------------- | ---------------------------------------------------------------------------------------------- |
+| T242   | **Aguarda decisão** | Verificação dos papéis e permissões e decisões propostas (R-221 a R-235); nenhuma regra mudou. |
+
+**Decisão:** [t242-perfis-e-parametrizacao-de-acesso.md](../docs/decisions/t242-perfis-e-parametrizacao-de-acesso.md).

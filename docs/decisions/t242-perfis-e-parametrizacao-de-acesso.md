@@ -1,0 +1,115 @@
+# T242 — Perfis e parametrização das permissões de acesso
+
+**Data:** 09/12/2026 · **Estado:** aberta na branch `claude/t242-perfis-permissoes`, a partir do
+squash da T241 em `main` (`7835f3e5`, PR #232). Sem PR. **Nenhuma regra muda antes da aprovação da
+proprietária:** este documento é a verificação e a lista de decisões.
+
+## Objetivo
+
+Verificar se os papéis e as permissões do Evolli estão adequados às rotinas de RH e DP e às boas
+práticas de sistemas (menor privilégio, segregação de funções, necessidade de conhecer da LGPD), e
+parametrizar o que faltar. A T240 só reorganizou a tela; esta tarefa trata das regras.
+
+## Verificação do estado atual
+
+### O que já está adequado
+
+- Toda rota nega por padrão e declara recurso e ação; o papel é conferido no servidor, nunca só na
+  tela.
+- Escopo por empresa em todo dado de negócio; o gestor vê só a equipe atribuída; o colaborador entra
+  só no Portal, com os próprios dados.
+- Ninguém altera o próprio papel; os papéis internos e de controle não podem ser atribuídos pelas
+  rotas comuns; o master técnico nasce só por comando de servidor.
+- Senha longa com lista de senhas comuns; sessão de 8 horas com 30 minutos de inatividade; limite de
+  tentativas por e-mail e endereço; convite com validade de 7 dias.
+- Trilha de criação de conta, troca de papel, desativação, acesso negado, leitura de dados pessoais
+  e download de documento.
+
+### O que não está adequado
+
+| #   | Achado                                                                                                                                              | Risco |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| A1  | A verificação em duas etapas está desligada para todos, inclusive para quem vê salário e documento e para o master técnico.                         | Alto  |
+| A2  | O DP desativa qualquer conta da empresa, inclusive a do RH. O RH cria outro RH sem segunda pessoa. Nada impede tirar o último RH ativo da empresa.  | Alto  |
+| A3  | Conta desativada não volta: não há reativação.                                                                                                      | Médio |
+| A4  | O master técnico lê e escreve dados de negócio de todas as empresas, e a trilha dele só é lida por ele mesmo.                                       | Alto  |
+| A5  | No cliente não existe o perfil de responsável pela conta: o topo é o RH, e o que passa disso depende da operação do Evolli.                         | Alto  |
+| A6  | Não há perfil só de consulta. `financeiro`, `auditor` e `dpo` existem, mas não podem ser atribuídos e quase nada leem. Quem só consulta vira RH/DP. | Alto  |
+| A7  | RH e DP são quase o mesmo papel: os dois leem e escrevem salário, documentos, ponto, PDI, pesquisas e comentários.                                  | Médio |
+| A8  | RH e DP leem as respostas individuais das pesquisas.                                                                                                | Médio |
+| A9  | Leitura de salário pelo RH/DP e exportações (PDI, 1:1) não vão para a trilha. Ninguém do cliente consegue ler a trilha, e ela não tem tela.         | Médio |
+| A10 | Quem usa o painel não troca a própria senha (só pelo "Esqueci minha senha") nem encerra as outras sessões.                                          | Médio |
+| A11 | Não foi possível confirmar que a troca de papel encerra as sessões abertas da conta.                                                                | Médio |
+| A12 | Sobras: unidade e equipe gravadas na conta sem efeito; situação "bloqueada" que nada atribui; itens de menu que o servidor nega; comentários velhos | Baixo |
+
+### Comparação com a referência
+
+A referência usa três níveis (quem administra a conta, quem edita, quem só consulta), uma tabela
+"o que cada papel pode fazer", vagas limitadas, convites pendentes com reenvio e cancelamento, último
+acesso por pessoa, troca de senha na própria conta e código de confirmação opcional no login.
+
+O Evolli é mais forte na base (escopo por empresa e por equipe, negação por padrão, trilha) e mantém
+a diretriz aprovada em 18/11/2026: **não copiar os três níveis**, e sim perfis prontos por função
+sobre o RBAC. Faltam, em relação à referência: o perfil de quem administra a conta (A5), o perfil só
+de consulta (A6), a tabela de perfis na tela, a gestão de convites pendentes, o último acesso e a
+troca de senha no painel (A10).
+
+## Decisões propostas (aguardam aprovação)
+
+### Fatia 1 — Proteções de conta e credencial
+
+| Item  | Antes                                               | Depois                                                                                                  |
+| ----- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| R-221 | DP desativa qualquer conta da empresa.              | Só quem pode atribuir um papel pode desativar a conta que o tem. O DP deixa de desativar RH.            |
+| R-222 | Nada protege o último responsável.                  | A empresa nunca fica sem uma conta ativa capaz de administrar contas: desativar ou rebaixar é recusado. |
+| R-223 | Conta desativada não volta.                         | Reativar conta, por quem pode criá-la, com trilha; a pessoa cria senha nova por link.                   |
+| R-224 | Não confirmado se a troca de papel encerra sessões. | Trocar o papel encerra na hora as sessões abertas da conta, com teste que prova.                        |
+| R-225 | Senha do painel só pelo "Esqueci minha senha".      | Configurações › Meu perfil: alterar senha (atual + nova) e sair de todas as outras sessões.             |
+| R-226 | Duas etapas desligada para todos.                   | Obrigatória para master técnico e para os perfis que veem salário e documento; opcional para os demais. |
+| R-227 | Leitura de salário e exportações fora da trilha.    | Leitura de salário e toda exportação entram na trilha, para qualquer papel.                             |
+
+### Fatia 2 — Perfis por função
+
+| Item  | Antes                                                    | Depois                                                                                                                          |
+| ----- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| R-228 | Sem responsável pela conta no cliente.                   | Perfil **Responsável pela conta**: administra contas e empresas e lê a trilha da própria empresa. Criar empresa passa para ele. |
+| R-229 | Sem perfil de consulta.                                  | **Financeiro** (remuneração, benefícios, centro de custo, relatórios) e **Auditoria/DPO** (leitura e trilha): só leitura.       |
+| R-230 | RH e DP quase iguais.                                    | Cada um escreve na própria rotina e só lê a do outro (tabela abaixo).                                                           |
+| R-231 | RH e DP leem respostas individuais de pesquisa.          | Só o perfil que conduz a pesquisa lê respostas individuais, e nunca das anônimas.                                               |
+| R-232 | Master técnico escreve dados de negócio de toda empresa. | Master técnico só lê dados de negócio e escreve em contas, estrutura e sistema; o cliente lê a trilha do que ele fez.           |
+| R-233 | Tela sem tabela de perfis, convites e último acesso.     | Permissões de acesso ganha "O que cada perfil pode fazer", último acesso e convite pendente com reenviar e cancelar.            |
+| R-234 | Trilha sem tela.                                         | Segurança › Registros de auditoria, para Responsável pela conta e Auditoria/DPO, só da própria empresa.                         |
+| R-235 | Sobras do achado A12.                                    | Remover o que não tem efeito e alinhar menu e comentários ao que o servidor faz.                                                |
+
+**R-230 — divisão proposta entre RH e DP**
+
+| Rotina                                                            | RH      | DP      |
+| ----------------------------------------------------------------- | ------- | ------- |
+| Admissão, desligamento, contrato, salário, dados bancários        | Lê      | Escreve |
+| Ponto, jornada, escala, férias e ausências                        | Lê      | Escreve |
+| Documentos do colaborador e holerites, benefícios e dependentes   | Lê      | Escreve |
+| Recrutamento, desenvolvimento (PDI, 1:1), pesquisas e comentários | Escreve | Não vê  |
+| Solicitações, mural e calendário                                  | Escreve | Escreve |
+| Estrutura (unidades, departamentos, cargos) e contas de acesso    | Escreve | Lê      |
+
+## Perguntas para a proprietária
+
+1. A fatia 1 entra antes da produção? (Recomendado: sim.)
+2. Quem acumula RH e DP na mesma pessoa usa um perfil "RH e DP" ou duas contas? (Recomendado: um
+   perfil que soma os dois, porque a conta tem um papel só.)
+3. Duas etapas obrigatória já na entrada em produção ou com prazo de adaptação?
+4. A divisão da R-230 corresponde à rotina da empresa?
+5. O master técnico pode perder a escrita em dados de negócio (R-232), ou a operação ainda precisa
+   dela na implantação?
+
+## Fora do escopo
+
+- Permissão configurável por pessoa ou por tela: os perfis continuam fixos, que é o que mantém a
+  regra auditável.
+- Limite de vagas por conta, que é decisão comercial.
+- Entrada por provedor externo.
+
+## Impacto
+
+Mudança de regra: cada item aprovado atualiza a Spec, o Plano e, quando tocar o papel global, a
+Constituição, antes da implementação. Testes primeiro, com prova por mutação, por item.
