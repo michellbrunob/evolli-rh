@@ -23,7 +23,8 @@ imagem de carreiras e ficha do candidato, anexos do Suporte.
   SMTP, antivírus, intervalos dos agendadores, modos de armazenamento) nunca chegava ao processo:
   com o R2 configurado só no arquivo, todo envio respondia 503. Agora a validação confere as chaves
   do esquema e **repassa as demais sem mudança**. As travas continuam: `MIGRATE_DATABASE_URL`
-  recusada, MFA e modo de demonstração em produção.
+  recusada, MFA e modo de demonstração em produção. Nos testes (`NODE_ENV=test`) o arquivo `.env` não é lido: vale só o ambiente
+  do processo, como na CI.
 - **R-197 — Foto de perfil da conta no R2.** Substitui a ADR 0018 pela
   [ADR 0022](../adr/0022-foto-de-perfil-da-conta-no-r2.md). A imagem regravada pelo servidor
   (JPEG 256×256, sem metadados) vai para o R2 numa chave fixa por conta; o banco guarda só a chave

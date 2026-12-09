@@ -31,6 +31,10 @@ import { SuporteModule } from "./suporte/suporte.module";
     ConfigModule.forRoot({
       isGlobal: true,
       validate: validateEnv,
+      // T239 — com a validação repassando todas as variáveis (R-196), o .env
+      // da máquina mudaria o comportamento dos testes. Nos testes vale só o
+      // ambiente do processo, igual à CI (que não tem .env).
+      ignoreEnvFile: process.env.NODE_ENV === "test",
     }),
     LoggerModule,
     PrismaModule,
