@@ -19,6 +19,7 @@ import { capacidadeFuncionalDe } from "../../app/mapaNavegacao";
 import { destinoDaRota, rotaDoDestino } from "../../app/rotasDoShell";
 import { listarEmpresasDoContexto } from "../../api/contextoEmpresarialClient";
 import type { EstadoDoEmail, ServicoDoSistema } from "../../api/sistemaClient";
+import { ErroDoSuporte } from "../../api/suporteClient";
 import { AdministracaoDoSistema, rotaDaSecao } from "./AdministracaoDoSistema";
 
 vi.mock("../../api/contextoEmpresarialClient", async () => {
@@ -155,6 +156,18 @@ function servicoFalso(email = estadoDoEmail()): ServicoDoSistema {
         antivirus: "falso" as const,
       },
     })),
+    suporte: vi.fn(async () => ({
+      whatsapp: "11987654321",
+      whatsappLink: "https://wa.me/5511987654321",
+      tutoriaisUrl: null,
+    })),
+    salvarSuporte: vi.fn(
+      async (e: { whatsapp: string; tutoriaisUrl: string }) => ({
+        whatsapp: e.whatsapp || null,
+        whatsappLink: null,
+        tutoriaisUrl: e.tutoriaisUrl || null,
+      }),
+    ),
     contasInternas: vi.fn(async () => [
       {
         id: "m1",
@@ -282,6 +295,7 @@ describe("T221 — as seções", () => {
       "Teste de e-mail",
       "Armazenamento",
       "Antivírus",
+      "Suporte",
       "Operação",
       "Contas internas",
     ]);
@@ -484,6 +498,41 @@ describe("T221 — Armazenamento editável", () => {
       await within(sec).findByText("Conexão funcionando: o bucket respondeu."),
     ).toBeInTheDocument();
     expect(servico.testarArmazenamento).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("T238 — Suporte (R-194)", () => {
+  it("WhatsApp e tutoriais pelo rodapé; vazio apaga; recusa diz o campo", async () => {
+    const servico = servicoFalso();
+    render(<AdministracaoDoSistema secao="email" servico={servico} />);
+    const sec = document.getElementById("sistema-suporte")!;
+    const whats = await within(sec).findByLabelText("WhatsApp do suporte");
+    expect((whats as HTMLInputElement).value).toBe("11987654321");
+    fireEvent.change(whats, { target: { value: "" } });
+    fireEvent.change(within(sec).getByLabelText("Link dos tutoriais"), {
+      target: { value: "https://ajuda.example.test" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(servico.salvarSuporte).toHaveBeenCalled());
+    expect(vi.mocked(servico.salvarSuporte).mock.calls[0]![0]).toEqual({
+      whatsapp: "",
+      tutoriaisUrl: "https://ajuda.example.test",
+    });
+    expect(servico.salvarEmail).not.toHaveBeenCalled();
+
+    vi.mocked(servico.salvarSuporte).mockRejectedValueOnce(
+      new ErroDoSuporte(422, {
+        codigo: "campos_recusados",
+        camposDoSuporte: { tutoriaisUrl: "link_invalido" },
+      }),
+    );
+    fireEvent.change(within(sec).getByLabelText("Link dos tutoriais"), {
+      target: { value: "nao-e-link" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(
+      await screen.findByText("Confira no Suporte: Link dos tutoriais."),
+    ).toBeInTheDocument();
   });
 });
 

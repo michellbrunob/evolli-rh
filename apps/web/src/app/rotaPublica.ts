@@ -62,6 +62,15 @@ export function tokenDaPesquisaPublica(hash: string): string | null {
 }
 
 /**
+ * T238 — R-189: a avaliação do atendimento pelo link do e-mail
+ * (`#/suporte/avaliar/<token>`), sem login. Outro endereço → `null`.
+ */
+export function tokenDaAvaliacao(hash: string): string | null {
+  const m = /^#\/suporte\/avaliar\/([A-Za-z0-9_-]{20,100})\/?$/.exec(hash);
+  return m ? m[1]! : null;
+}
+
+/**
  * T224 — telas públicas do Portal do colaborador: a ativação pelo link do
  * convite (`#/portal/ativar?token=...`) e o "Primeiro acesso"
  * (`#/portal/primeiro-acesso`). O token fica no fragmento, que o navegador

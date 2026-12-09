@@ -24,6 +24,7 @@ import { PortalModule } from "./portal/portal.module";
 import { RecrutamentoModule } from "./recrutamento/recrutamento.module";
 import { VersaoModule } from "./versao/versao.module";
 import { CalendarioModule } from "./calendario/calendario.module";
+import { SuporteModule } from "./suporte/suporte.module";
 
 @Module({
   imports: [
@@ -61,6 +62,8 @@ import { CalendarioModule } from "./calendario/calendario.module";
     RecrutamentoModule,
     // T234 — Calendário do RH.
     CalendarioModule,
+    // T238 — Suporte: chamados atendidos pelo master técnico.
+    SuporteModule,
     // T227 — a release em execução, para o aviso de versão nova.
     VersaoModule,
   ],

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 236,
-  "lastRecordedTask": 237,
+  "lastIntegratedTask": 237,
+  "lastRecordedTask": 238,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T237",
-    "status": "upload_sem_antivirus_em_andamento",
-    "reason": "T236 (Hub de Benefícios fora do menu) integrada em main pela PR #227 (squash 8d52e6a); convergida no primeiro commit da T237. T237 (envios e downloads sem antivírus em uso) em andamento, conforme docs/decisions/t237-upload-sem-antivirus.md."
+    "id": "T238",
+    "status": "suporte_em_andamento",
+    "reason": "T237 (envios e downloads sem antivírus em uso) integrada em main pela PR #228 (squash 3cd4fb9); convergida no primeiro commit da T238. T238 (módulo Suporte: chamados, conversa, anexos e avisos) em andamento, conforme docs/decisions/t238-suporte.md."
   },
   "openDeliveries": [
     {
-      "id": "T237",
+      "id": "T238",
       "pullRequest": null,
-      "status": "upload_sem_antivirus_em_andamento"
+      "status": "suporte_em_andamento"
     }
   ],
   "requiredArtifacts": [

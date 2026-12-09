@@ -29,6 +29,7 @@ import {
   IconeRecrutamento,
   IconePessoas,
   IconeSeguranca,
+  IconeSuporte,
   type IconeDoEcossistema,
 } from "../ui/icones";
 
@@ -44,6 +45,8 @@ export type IconeModuloId =
   | "recrutamento"
   // T234 — Calendário do RH.
   | "calendario"
+  // T238 — Suporte.
+  | "suporte"
   | "administracao"
   | "seguranca"
   | "configuracoes"
@@ -65,6 +68,7 @@ const ICONES: Readonly<Record<IconeModuloId, IconeDoEcossistema>> = {
   pesquisas: IconePesquisas,
   recrutamento: IconeRecrutamento,
   calendario: IconeCalendario,
+  suporte: IconeSuporte,
   administracao: IconeAdministracao,
   seguranca: IconeSeguranca,
   configuracoes: IconeConfiguracoes,

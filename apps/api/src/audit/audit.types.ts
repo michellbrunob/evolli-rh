@@ -450,6 +450,14 @@ export const AUDIT_ACTIONS = [
   "calendario_serie_dividida",
   "calendario_pendencia_marcada",
   "calendario_limite_alterado",
+  // T238 — Suporte.
+  "suporte_chamado_aberto",
+  "suporte_mensagem_enviada",
+  "suporte_situacao_alterada",
+  "suporte_chamado_encerrado_automaticamente",
+  "suporte_chamado_avaliado",
+  "suporte_anexo_baixado",
+  "suporte_configuracao_alterada",
 ] as const satisfies readonly AuditAction[];
 
 /**
@@ -616,7 +624,11 @@ export type AuditResource =
   // limite e as pendências, com o id da EMPRESA) e o evento (o `resourceId`
   // é o id do EVENTO). Nunca título, anotação, local, pessoas ou datas.
   | "calendario"
-  | "calendario_evento";
+  | "calendario_evento"
+  // T238 — Suporte.
+  | "suporte_chamado"
+  | "suporte_anexo"
+  | "configuracao_suporte";
 
 export type RecordAuditEventInput =
   | {

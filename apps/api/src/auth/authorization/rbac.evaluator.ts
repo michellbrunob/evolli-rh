@@ -13,6 +13,7 @@ import {
   isPortalResource,
   isRecrutamentoResource,
   isCalendarioResource,
+  isSuporteResource,
   isContatosResource,
   isContratoResource,
   isOrganogramaResource,
@@ -146,6 +147,9 @@ export function evaluatePermission(
       }
       if (isCalendarioResource(target.resource)) {
         return evaluateCalendario(subject, target);
+      }
+      if (isSuporteResource(target.resource)) {
+        return evaluateSuporte(subject, target);
       }
       if (isEscalaResource(target.resource)) {
         // T215 — mesma matriz das ausências (rh e dp operam na empresa
@@ -1052,6 +1056,20 @@ function evaluateCalendario(
   return target.targetCompanyId !== undefined
     ? isSameCompany(subject, target)
     : true;
+}
+
+/**
+ * T238 — Suporte (D1): toda conta do painel abre e acompanha os PRÓPRIOS
+ * chamados (`read`, `create`, `alter`; o serviço filtra pelo solicitante).
+ * O colaborador (Portal) não tem Suporte. O master técnico atende (ramo
+ * geral do topo, acesso total).
+ */
+function evaluateSuporte(
+  subject: AuthorizationSubject,
+  target: AuthorizationTarget,
+): boolean {
+  if (!["read", "create", "alter"].includes(target.action)) return false;
+  return subject.role !== "colaborador";
 }
 
 /**

@@ -322,6 +322,8 @@ describe("T211 — árvore do menu", () => {
       "Liderança",
       // T215 — Benefícios (Remuneração).
       "Benefícios",
+      // T238 — Suporte (rodapé, antes de Segurança).
+      "Suporte",
       // T215 — Segurança (Sessões ativas e Permissões de acesso).
       "Segurança",
       // T221 — Administração do Sistema (só master_tecnico).

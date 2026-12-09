@@ -119,6 +119,9 @@ const DESCRICAO_DO_DESTINO: Readonly<Record<string, string>> = {
     "Benefícios da empresa: quem recebe, quanto a empresa paga e quanto é descontado de cada pessoa, mês a mês.",
   pesquisas:
     "Pesquisas de clima, engajamento e experiência: modelos, quem responde, link de resposta, participação e resultados.",
+  // T238 — Suporte.
+  suporte:
+    "Chamados com a equipe de suporte: dúvidas, problemas e sugestões, com a conversa e os arquivos salvos.",
   calendario:
     "Agenda do RH e do DP com quem está fora, prazos, aniversários e tempo de casa, obrigações do mês e feriados.",
   "politicas-ferias":

@@ -158,6 +158,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         // Contas de acesso, que saíram de Configurações).
         // T224 — Portal do colaborador (lado do RH).
         "Portal do colaborador",
+        // T238 — Suporte (toda conta do painel; o master atende).
+        "Suporte",
         "Segurança",
         "Permissões de acesso",
         "Configurações",
@@ -201,6 +203,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Calendário",
         // T224 — Portal do colaborador (lado do RH).
         "Portal do colaborador",
+        // T238 — Suporte (toda conta do painel; o master atende).
+        "Suporte",
         "Segurança",
         "Permissões de acesso",
         "Configurações",
@@ -241,6 +245,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Administração da liderança",
         // T224 — Portal do colaborador (lado do RH).
         "Portal do colaborador",
+        // T238 — Suporte (toda conta do painel; o master atende).
+        "Suporte",
         "Segurança",
         "Permissões de acesso",
         // T221 — Administração do Sistema e as seções (só master_tecnico).
@@ -261,13 +267,20 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
     // T218 — o gestor conduz os PDIs do time (Desenvolvimento).
     [
       "gestor",
-      ["Desenvolvimento", "Minha equipe", "Segurança", "Configurações"],
+      [
+        "Desenvolvimento",
+        "Minha equipe",
+        "Suporte",
+        "Segurança",
+        "Configurações",
+      ],
     ],
-    ["financeiro", ["Segurança", "Configurações"]],
+    // T238 — Suporte para todo papel do painel; o colaborador não tem.
+    ["financeiro", ["Suporte", "Segurança", "Configurações"]],
     ["colaborador", ["Segurança", "Configurações"]],
-    ["auditor", ["Segurança", "Configurações"]],
-    ["dpo", ["Segurança", "Configurações"]],
-    ["admin_tecnico", ["Segurança", "Configurações"]],
+    ["auditor", ["Suporte", "Segurança", "Configurações"]],
+    ["dpo", ["Suporte", "Segurança", "Configurações"]],
+    ["admin_tecnico", ["Suporte", "Segurança", "Configurações"]],
   ];
 
   it.each(ESPERADO)(
@@ -627,7 +640,8 @@ describe("T162 — acessibilidade e estrutura", () => {
     // T218 — e Desenvolvimento: 22. T224 — e o Portal do colaborador: 23.
     // T229 — e Vagas e Banco de talentos: 25. T230 — e o Organograma: 26.
     // T232 — e a Página de carreiras: 27. T234 — e o Calendário: 28.
-    await waitFor(() => expect(cartoesVisiveis().length).toBe(28));
+    // T238 — e o Suporte: 29.
+    await waitFor(() => expect(cartoesVisiveis().length).toBe(29));
     // T210 — Aparência fica fora do Hub (preferência de conta); T227 —
     // Novidades também.
     for (const destino of capacidadeFuncionalDe("rh").filter(

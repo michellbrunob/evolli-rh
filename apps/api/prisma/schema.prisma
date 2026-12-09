@@ -228,6 +228,7 @@ model AccessUser {
   calendarioEventos       CalendarioEvento[]       @relation("CalendarioEventoAutor")
   calendarioParticipacoes CalendarioParticipante[] @relation("CalendarioParticipanteConta")
   calendarioPreferencias  CalendarioPreferencia[]  @relation("CalendarioPreferenciaDaConta")
+  chamadosDeSuporte       ChamadoSuporte[]         @relation("ChamadoSuporteSolicitante")
 
   @@index([companyId])
   @@map("access_user")
@@ -958,6 +959,14 @@ enum AuditAction {
   calendario_serie_dividida                    @map("calendario.serie.dividida")
   calendario_pendencia_marcada                 @map("calendario.pendencia.marcada")
   calendario_limite_alterado                   @map("calendario.limite.alterado")
+  // T238 — Suporte: chamados, conversa, situação e avaliação (só ids).
+  suporte_chamado_aberto                       @map("suporte.chamado.aberto")
+  suporte_mensagem_enviada                     @map("suporte.mensagem.enviada")
+  suporte_situacao_alterada                    @map("suporte.situacao.alterada")
+  suporte_chamado_encerrado_automaticamente    @map("suporte.chamado.encerrado_automaticamente")
+  suporte_chamado_avaliado                     @map("suporte.chamado.avaliado")
+  suporte_anexo_baixado                        @map("suporte.anexo.baixado")
+  suporte_configuracao_alterada                @map("suporte.configuracao.alterada")
 }
 
 enum AuditResult {
@@ -5855,4 +5864,112 @@ model CalendarioPreferencia {
   @@id([userId, empresaId])
   @@index([empresaId])
   @@map("calendario_preferencia")
+}
+
+/// T238 — situação do chamado de suporte (R-178). "Em andamento" é tudo que
+/// não é `resolvido` nem `encerrado`.
+enum SituacaoChamadoSuporte {
+  recebido
+  com_a_equipe
+  em_correcao
+  aguardando_usuario
+  resolvido
+  encerrado
+}
+
+/// T238 — chamado de suporte (R-173..R-192). Aberto por uma conta do painel e
+/// atendido pelo master técnico. Número sequencial único no sistema (R-181).
+model ChamadoSuporte {
+  id                    String                 @id @default(uuid())
+  numero                Int                    @unique @default(autoincrement())
+  solicitanteId         String                 @map("solicitante_id")
+  /// Empresa ativa de quem abriu, quando havia (só para a caixa do master).
+  empresaId             String?                @map("empresa_id")
+  /// duvida | problema | sugestao | feedback | outro
+  tipo                  String                 @db.VarChar(20)
+  /// Área do sistema (chave de AREAS_DO_SUPORTE).
+  area                  String                 @db.VarChar(40)
+  relato                String                 @db.VarChar(2000)
+  /// E-mail da conta no momento da abertura (para onde vão os avisos).
+  email                 String                 @db.VarChar(320)
+  telefone              String?                @db.VarChar(20)
+  situacao              SituacaoChamadoSuporte @default(recebido)
+  criadoEm              DateTime               @default(now()) @map("criado_em")
+  ultimaMensagemEm      DateTime               @default(now()) @map("ultima_mensagem_em")
+  /// usuario | equipe
+  ultimaMensagemAutor   String                 @default("usuario") @map("ultima_mensagem_autor") @db.VarChar(10)
+  /// Desde quando espera o usuário (encerramento automático em 2 dias).
+  aguardandoDesde       DateTime?              @map("aguardando_desde")
+  resolvidoEm           DateTime?              @map("resolvido_em")
+  encerradoEm           DateTime?              @map("encerrado_em")
+  avaliacaoPedidaEm     DateTime?              @map("avaliacao_pedida_em")
+  /// sha256 do token do link de avaliação do e-mail (nunca o token).
+  avaliacaoTokenHash    String?                @unique @map("avaliacao_token_hash") @db.VarChar(64)
+  avaliacaoNota         Int?                   @map("avaliacao_nota")
+  avaliacaoComentario   String?                @map("avaliacao_comentario") @db.VarChar(1000)
+  avaliadoEm            DateTime?              @map("avaliado_em")
+  lidoPeloSolicitanteEm DateTime?              @map("lido_pelo_solicitante_em")
+  lidoPelaEquipeEm      DateTime?              @map("lido_pela_equipe_em")
+
+  solicitante AccessUser        @relation("ChamadoSuporteSolicitante", fields: [solicitanteId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  mensagens   MensagemSuporte[]
+  anexos      AnexoSuporte[]
+
+  @@index([solicitanteId])
+  @@index([situacao])
+  @@index([empresaId])
+  @@map("suporte_chamado")
+}
+
+/// T238 — mensagem da conversa (R-183). A primeira é o relato da abertura.
+model MensagemSuporte {
+  id        String   @id @default(uuid())
+  chamadoId String   @map("chamado_id")
+  /// usuario | equipe
+  autor     String   @db.VarChar(10)
+  autorId   String   @map("autor_id")
+  texto     String   @db.VarChar(5000)
+  criadaEm  DateTime @default(now()) @map("criada_em")
+
+  chamado ChamadoSuporte @relation(fields: [chamadoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  anexos  AnexoSuporte[]
+
+  @@index([chamadoId, criadaEm])
+  @@map("suporte_mensagem")
+}
+
+/// T238 — anexo de uma mensagem (R-182). Enviado antes da mensagem (sem
+/// chamado nem mensagem ainda); o que não for usado em 24 h é limpo.
+model AnexoSuporte {
+  id           String    @id @default(uuid())
+  chamadoId    String?   @map("chamado_id")
+  mensagemId   String?   @map("mensagem_id")
+  nome         String    @db.VarChar(120)
+  formato      String    @db.VarChar(10)
+  chave        String    @db.VarChar(300)
+  tamanhoBytes Int       @map("tamanho_bytes")
+  hashSha256   String    @map("hash_sha256") @db.VarChar(64)
+  enviadoPorId String    @map("enviado_por_id")
+  criadoEm     DateTime  @default(now()) @map("criado_em")
+  removidoEm   DateTime? @map("removido_em")
+
+  chamado  ChamadoSuporte?  @relation(fields: [chamadoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  mensagem MensagemSuporte? @relation(fields: [mensagemId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([chamadoId])
+  @@index([mensagemId])
+  @@index([enviadoPorId])
+  @@map("suporte_anexo")
+}
+
+/// T238 — configuração do Suporte (R-194), linha única "sistema": WhatsApp e
+/// link dos tutoriais. Não são segredos. Vazios, os botões somem.
+model ConfiguracaoSuporte {
+  id              String   @id
+  whatsapp        String?  @db.VarChar(20)
+  tutoriaisUrl    String?  @map("tutoriais_url") @db.VarChar(300)
+  atualizadoPorId String?  @map("atualizado_por_id")
+  atualizadoEm    DateTime @updatedAt @map("atualizado_em")
+
+  @@map("configuracao_suporte")
 }

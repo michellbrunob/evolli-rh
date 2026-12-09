@@ -123,6 +123,22 @@ export const PAPEIS_ADMINISTRACAO_DO_SISTEMA: readonly string[] = [
  * empresa. `master_tecnico` é negado de propósito: não tem empresa, e toda
  * consulta ali parte da empresa do ator.
  */
+/**
+ * T238 — Suporte: toda conta do painel abre chamados e vê os próprios; o
+ * master técnico atende (vê a caixa com todos). O colaborador fica de fora:
+ * o Portal não tem Suporte. O servidor decide cada requisição.
+ */
+export const PAPEIS_SUPORTE: readonly string[] = [
+  "rh",
+  "dp",
+  "master_tecnico",
+  "gestor",
+  "financeiro",
+  "auditor",
+  "dpo",
+  "admin_tecnico",
+];
+
 export const PAPEIS_ADMINISTRACAO_LIDERANCA: readonly string[] = [
   "rh",
   "master_tecnico",
@@ -578,6 +594,21 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
     ],
   },
   {
+    // T238 — Suporte: chamados com a equipe de suporte (rodapé do menu).
+    titulo: "Suporte",
+    icone: "suporte",
+    daConta: true,
+    destinos: [
+      {
+        id: "suporte",
+        label: "Suporte",
+        subRotulo: "Chamados e conversa com a equipe",
+        estado: "funcional",
+        papeis: PAPEIS_SUPORTE,
+      },
+    ],
+  },
+  {
     // T215 — Segurança: módulo próprio, no rodapé do menu, no desenho de
     // Configurações. Abre em Sessões ativas (de toda conta: `GET
     // /v1/auth/sessions` só devolve as da própria conta); as Contas de acesso
@@ -953,6 +984,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "configuracoes-aparencia",
     "configuracoes-novidades",
     "seguranca",
+    // T238 — Suporte.
+    "suporte",
     "configuracoes-empresas",
     "nova-empresa",
   ],
@@ -983,6 +1016,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "configuracoes-aparencia",
     "configuracoes-novidades",
     "seguranca",
+    // T238 — Suporte.
+    "suporte",
     "configuracoes-empresas",
   ],
   // T221 — o master técnico tem todos os poderes do RH e do DP (a ordem é a
@@ -1019,6 +1054,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "configuracoes-aparencia",
     "configuracoes-novidades",
     "seguranca",
+    // T238 — Suporte.
+    "suporte",
     "configuracoes-empresas",
     "nova-empresa",
     // T221 — Administração do Sistema (só o master técnico).
@@ -1037,12 +1074,16 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "configuracoes-aparencia",
     "configuracoes-novidades",
     "seguranca",
+    // T238 — Suporte.
+    "suporte",
   ],
   financeiro: [
     "configuracoes",
     "configuracoes-aparencia",
     "configuracoes-novidades",
     "seguranca",
+    // T238 — Suporte.
+    "suporte",
   ],
   colaborador: [
     "configuracoes",
@@ -1055,18 +1096,24 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "configuracoes-aparencia",
     "configuracoes-novidades",
     "seguranca",
+    // T238 — Suporte.
+    "suporte",
   ],
   dpo: [
     "configuracoes",
     "configuracoes-aparencia",
     "configuracoes-novidades",
     "seguranca",
+    // T238 — Suporte.
+    "suporte",
   ],
   admin_tecnico: [
     "configuracoes",
     "configuracoes-aparencia",
     "configuracoes-novidades",
     "seguranca",
+    // T238 — Suporte.
+    "suporte",
   ],
 };
 

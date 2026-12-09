@@ -177,6 +177,11 @@ import {
   CalendarioModulo,
 } from "../screens/calendario/CalendarioModulo";
 import {
+  SUPORTE_TITULO_ID,
+  SuporteModulo,
+} from "../screens/suporte/SuporteModulo";
+import { rotaDeSuporteDoFragmento } from "../screens/suporte/rotasDeSuporte";
+import {
   DESENVOLVIMENTO_TITULO_ID,
   DesenvolvimentoModulo,
 } from "../screens/desenvolvimento/DesenvolvimentoModulo";
@@ -348,11 +353,22 @@ function rotaDoExibido(
     return paginaDoPortalRhVista ?? rotaDoDestino(destinoId);
   }
   paginaDoPortalRhVista = null;
+  // T238 — o Suporte tem lista, novo e chamado: a página do endereço fica
+  // (lembrada, como no Portal do RH, para a remontagem do shell).
+  if (destinoId === "suporte") {
+    const atual = window.location.hash;
+    if (rotaDeSuporteDoFragmento(atual) !== null) paginaDoSuporteVista = atual;
+    return paginaDoSuporteVista ?? rotaDoDestino(destinoId);
+  }
+  paginaDoSuporteVista = null;
   return rotaDoDestino(destinoId);
 }
 
 /** T224 — a página do Portal do RH na tela (inicial ou "Convidar o time"). */
 let paginaDoPortalRhVista: string | null = null;
+
+/** T238 — a página do Suporte na tela (lista, novo ou um chamado). */
+let paginaDoSuporteVista: string | null = null;
 
 /**
  * T200 — dentro de Colaboradores, o que sai da tela quando a ficha e a
@@ -423,6 +439,8 @@ const TITULO_ID_POR_DESTINO: Record<string, string> = {
   beneficios: BENEFICIOS_TITULO_ID,
   pesquisas: PESQUISAS_TITULO_ID,
   calendario: CALENDARIO_TITULO_ID,
+  // T238 — o Suporte (lista, novo e chamado: o mesmo título).
+  suporte: SUPORTE_TITULO_ID,
   desenvolvimento: DESENVOLVIMENTO_TITULO_ID,
   recrutamento: RECRUTAMENTO_TITULO_ID,
   "pagina-de-carreiras": RECRUTAMENTO_TITULO_ID,
@@ -892,6 +910,10 @@ function conteudoDoDestino(
         nomeDaEmpresa={empresaAtiva?.nome ?? null}
       />
     );
+  }
+  if (destinoId === "suporte") {
+    // T238 — Suporte: quem atende vem do servidor (a caixa do master).
+    return <SuporteModulo />;
   }
   if (destinoId === "calendario") {
     // T234 — Calendário do RH: quem edita vem do servidor (`podeEditar`).

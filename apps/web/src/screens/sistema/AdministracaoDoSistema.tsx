@@ -50,7 +50,9 @@ import {
   IconeEstrutura,
   IconeLink,
   IconeStatus,
+  IconeSuporte,
 } from "../../ui/icones";
+import { ErroDoSuporte, type ContatoDoSuporte } from "../../api/suporteClient";
 import "../configuracoes/MeuPerfilScreen.css";
 import "./AdministracaoDoSistema.css";
 
@@ -72,6 +74,7 @@ const SECOES: readonly SecaoDaPagina[] = [
   { id: "teste", rotulo: "Teste de e-mail", Icone: IconeEnviar },
   { id: "armazenamento", rotulo: "Armazenamento", Icone: IconeEstrutura },
   { id: "antivirus", rotulo: "Antivírus", Icone: IconeCadeado },
+  { id: "suporte", rotulo: "Suporte", Icone: IconeSuporte },
   { id: "operacao", rotulo: "Operação", Icone: IconeStatus },
   { id: "contas-internas", rotulo: "Contas internas", Icone: IconeConta },
 ];
@@ -1321,6 +1324,150 @@ function SecaoAntivirus({
   );
 }
 
+// ---------------------------------------------------------------------------
+// T238 — R-194: o contato do Suporte (WhatsApp e tutoriais; não são segredos)
+
+interface FormularioDoSuporte {
+  whatsapp: string;
+  tutoriaisUrl: string;
+}
+
+const formularioDoSuporte = (c: ContatoDoSuporte): FormularioDoSuporte => ({
+  whatsapp: c.whatsapp ?? "",
+  tutoriaisUrl: c.tutoriaisUrl ?? "",
+});
+
+const ROTULO_DO_CAMPO_DO_SUPORTE: Readonly<Record<string, string>> = {
+  whatsapp: "WhatsApp do suporte",
+  tutoriaisUrl: "Link dos tutoriais",
+};
+
+function useFormularioDoSuporte(servico: ServicoDoSistema) {
+  const ler = useCallback(() => servico.suporte(), [servico]);
+  const leitura = useLeitura<ContatoDoSuporte>(ler);
+  const { valor: estado, setValor } = leitura;
+  const [form, setForm] = useState<FormularioDoSuporte | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (estado && form === null) setForm(formularioDoSuporte(estado));
+  }, [estado, form]);
+
+  const original = estado ? formularioDoSuporte(estado) : null;
+  const alterado =
+    form !== null &&
+    original !== null &&
+    JSON.stringify(original) !== JSON.stringify(form);
+
+  const mudar = (x: Partial<FormularioDoSuporte>) => {
+    setForm((f) => (f ? { ...f, ...x } : f));
+    setErro(null);
+  };
+  const cancelar = () => {
+    if (original) setForm(original);
+    setErro(null);
+  };
+
+  async function salvar(): Promise<boolean> {
+    if (!form || !alterado) return true;
+    setSalvando(true);
+    setErro(null);
+    try {
+      const novo = await servico.salvarSuporte({
+        whatsapp: form.whatsapp.trim(),
+        tutoriaisUrl: form.tutoriaisUrl.trim(),
+      });
+      setValor(novo);
+      setForm(formularioDoSuporte(novo));
+      return true;
+    } catch (e) {
+      const campos = e instanceof ErroDoSuporte ? Object.keys(e.campos) : [];
+      setErro(
+        campos.length > 0
+          ? `Confira no Suporte: ${campos.map((c) => ROTULO_DO_CAMPO_DO_SUPORTE[c] ?? c).join(", ")}.`
+          : "Não foi possível salvar o Suporte. Tente de novo.",
+      );
+      return false;
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return {
+    ...leitura,
+    form,
+    mudar,
+    alterado,
+    salvando,
+    erro,
+    salvar,
+    cancelar,
+  };
+}
+
+type SuporteEmUso = ReturnType<typeof useFormularioDoSuporte>;
+
+function SecaoSuporte({ s }: { readonly s: SuporteEmUso }) {
+  const base = useId();
+  const id = (x: string) => `${base}-${x}`;
+  const { form } = s;
+  return (
+    <Secao
+      id="suporte"
+      titulo="Suporte"
+      texto="Os atalhos da tela Suporte. Vazio, o botão correspondente não aparece."
+    >
+      {s.falhou ? (
+        <Falha
+          texto="Não foi possível carregar o Suporte."
+          onTentar={s.carregar}
+        />
+      ) : !form ? (
+        <Carregando />
+      ) : (
+        <form
+          className="configuracoes__formulario"
+          aria-label="Contato do suporte"
+          onSubmit={(e) => e.preventDefault()}
+        >
+          <Campo
+            id={id("whatsapp")}
+            rotulo="WhatsApp do suporte"
+            ajuda="Número com DDD. A conversa por lá não fica no histórico do chamado."
+          >
+            <input
+              id={id("whatsapp")}
+              type="tel"
+              inputMode="tel"
+              value={form.whatsapp}
+              maxLength={20}
+              autoComplete="off"
+              aria-describedby={`${id("whatsapp")}-ajuda`}
+              onChange={(e) => s.mudar({ whatsapp: e.target.value })}
+            />
+          </Campo>
+          <Campo
+            id={id("tutoriais")}
+            rotulo="Link dos tutoriais"
+            ajuda="Endereço completo (https://…). Abre em nova aba."
+          >
+            <input
+              id={id("tutoriais")}
+              type="url"
+              value={form.tutoriaisUrl}
+              maxLength={300}
+              autoComplete="off"
+              aria-describedby={`${id("tutoriais")}-ajuda`}
+              onChange={(e) => s.mudar({ tutoriaisUrl: e.target.value })}
+            />
+          </Campo>
+        </form>
+      )}
+    </Secao>
+  );
+}
+
 function SecaoOperacao({ servico }: { readonly servico: ServicoDoSistema }) {
   const ler = useCallback(() => servico.operacao(), [servico]);
   const { valor, falhou, carregar } = useLeitura<Operacao>(ler);
@@ -1412,10 +1559,11 @@ export function AdministracaoDoSistema({
   const f = useFormularioDoEmail(servico);
   const a = useFormularioDoArmazenamento(servico);
   const v = useFormularioDoAntivirus(servico);
+  const s = useFormularioDoSuporte(servico);
   const [confirmarDesligar, setConfirmarDesligar] = useState(false);
-  const alterado = f.alterado || a.alterado || v.alterado;
-  const salvando = f.salvando || a.salvando || v.salvando;
-  const erro = f.erro ?? a.erro ?? v.erro;
+  const alterado = f.alterado || a.alterado || v.alterado || s.alterado;
+  const salvando = f.salvando || a.salvando || v.salvando || s.salvando;
+  const erro = f.erro ?? a.erro ?? v.erro ?? s.erro;
   // A guarda de saída: alteração não salva pergunta antes de sair.
   useEdicaoEmAndamento("Administração do Sistema", {
     pendente: alterado,
@@ -1425,6 +1573,7 @@ export function AdministracaoDoSistema({
     if (f.alterado) await f.salvar();
     await a.salvar();
     await v.salvar(confirmarDesabilitar);
+    await s.salvar();
   };
   const salvar = async () => {
     // Desligar o antivírus pede confirmação explícita.
@@ -1438,6 +1587,7 @@ export function AdministracaoDoSistema({
     f.cancelar();
     a.cancelar();
     v.cancelar();
+    s.cancelar();
   };
   return (
     <div className="sistema">
@@ -1464,6 +1614,7 @@ export function AdministracaoDoSistema({
         <SecaoTeste f={f} servico={servico} />
         <SecaoArmazenamento a={a} servico={servico} />
         <SecaoAntivirus v={v} servico={servico} />
+        <SecaoSuporte s={s} />
         <SecaoOperacao servico={servico} />
         <SecaoContasInternas servico={servico} />
       </PaginaComSecoes>

@@ -3632,10 +3632,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t236-desabilitar-hub-de-beneficios.md](../docs/decisions/t236-desabilitar-hub-de-beneficios.md).
 
-## Envios e downloads sem antivírus em uso — T237 (em andamento; sem PR)
+## Envios e downloads sem antivírus em uso — T237 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                                                         |
-| ------ | ---------------- | -------------------------------------------------------------------------------------------------------------- |
-| T237   | **Em andamento** | Sem antivírus em uso, nenhum envio é travado e os arquivos abrem normalmente, em todos os módulos com arquivo. |
+| Tarefa | Estado                                    | Escopo                                                                                                         |
+| ------ | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| T237   | **Integrada (PR #228, squash `3cd4fb9`)** | Sem antivírus em uso, nenhum envio é travado e os arquivos abrem normalmente, em todos os módulos com arquivo. |
 
 **Decisão:** [t237-upload-sem-antivirus.md](../docs/decisions/t237-upload-sem-antivirus.md).
+
+## Módulo Suporte — T238 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                             |
+| ------ | ---------------- | -------------------------------------------------------------------------------------------------- |
+| T238   | **Em andamento** | Módulo Suporte: abertura e acompanhamento de chamados, conversa, anexos, avisos e visão por papel. |
+
+**Decisão:** [t238-suporte.md](../docs/decisions/t238-suporte.md).
