@@ -2,6 +2,7 @@
  * T221 — R-05: "Esqueci minha senha" no login (resposta neutra) e a tela de
  * redefinição pelo link (o token sai do endereço; mensagens genéricas).
  */
+import { StrictMode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LoginScreen } from "./LoginScreen";
@@ -214,6 +215,34 @@ describe("T221 — Criar senha nova pelo link", () => {
     fireEvent.click(screen.getByRole("button", { name: "Salvar senha nova" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "O link é inválido, venceu ou já foi usado.",
+    );
+  });
+
+  it("T243 — no StrictMode (prévia de desenvolvimento) o token do convite não se perde", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "#/redefinir-senha?token=tok-strict&convite=1",
+    );
+    vi.mocked(redefinirSenha).mockResolvedValue();
+    render(
+      <StrictMode>
+        <RedefinirSenha />
+      </StrictMode>,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Criar sua senha" }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/redefinir-senha");
+    fireEvent.change(screen.getByLabelText(/^Senha nova/), {
+      target: { value: SENHA_NOVA },
+    });
+    fireEvent.change(screen.getByLabelText(/Repita a senha nova/), {
+      target: { value: SENHA_NOVA },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar senha nova" }));
+    await waitFor(() =>
+      expect(redefinirSenha).toHaveBeenCalledWith("tok-strict", SENHA_NOVA),
     );
   });
 

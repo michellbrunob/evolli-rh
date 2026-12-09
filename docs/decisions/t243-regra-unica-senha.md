@@ -39,6 +39,12 @@ as duas regras.
 - **S4** Os dados sintéticos do seed e dos testes atendem à regra nova; nenhuma senha de banco
   de prévia é redefinida.
 
+## Correção junto
+
+Na prévia de desenvolvimento (React em modo estrito), a tela do link de senha lia o token duas
+vezes e, na segunda, o endereço já estava limpo: o convite abria como "link não está completo". A
+tela agora guarda o token e só depois limpa o endereço. Em produção o problema não aparecia.
+
 ## Documentação
 
 A ADR 0003 §4 registra a revisão: de "mínimo 15, sem composição" (painel) e "mínimo 8, com letra e

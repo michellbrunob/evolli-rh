@@ -6,7 +6,6 @@ import {
   NotFoundException,
   OnApplicationBootstrap,
   ServiceUnavailableException,
-  UnprocessableEntityException,
 } from "@nestjs/common";
 import type { TemaDeAparencia } from "./dto/atualizar-aparencia.dto";
 import { AccessRole, AccessUser, Prisma } from "@prisma/client";
@@ -150,9 +149,8 @@ export class UsersService implements OnApplicationBootstrap {
     // Autorização já aplicada pelo AuthorizationGuard (RequirePermission
     // "user_role"/"create") antes deste método rodar.
     const convidar = input.password === undefined;
-    if (!convidar && !this.passwordPolicyService.isValid(input.password!)) {
-      throw new UnprocessableEntityException();
-    }
+    // T243 — a regra única; a recusa diz o que faltou.
+    if (!convidar) this.passwordPolicyService.exigir(input.password!);
 
     // T226 — D6: no convite, a senha guardada é aleatória e ninguém a
     // conhece; a pessoa cria a dela pelo link (7 dias, uso único).

@@ -7,27 +7,26 @@
  * não ficar no histórico do navegador. As mensagens não distinguem link
  * vencido, usado ou inexistente — o servidor também não.
  */
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button, FormField } from "../components";
 import { ApiError, redefinirSenha } from "../api/authClient";
 import { IconeCadeado } from "../ui/icones";
 import { MarcaEvolli } from "./marca/MarcaEvolli";
 import { ehConviteDeConta, tokenDaRedefinicao } from "./rotaPublica";
+import {
+  AJUDA_DA_SENHA,
+  faltasDaSenha,
+  mensagemDasFaltas,
+} from "../format/senha";
 import "./LoginScreen.css";
 
-/**
- * Mínimo que a tela confere antes de enviar. A regra de verdade é a da conta,
- * que só o servidor conhece (ADR 0003 §4): no painel, 15 caracteres; no
- * Portal do colaborador (T224), 8, com letra e número.
- */
-export const SENHA_MINIMA = 8;
-export const SENHA_MINIMA_DO_PAINEL = 15;
+// T243 — a regra única de todas as contas (painel e Portal) está em
+// `format/senha`; a tela confere tamanho, letra e número antes de enviar e o
+// servidor diz o que faltou (inclusive senha comum).
 
 function mensagemDoErro(e: unknown): string {
   if (e instanceof ApiError) {
-    if (e.status === 422) {
-      return `A senha não atende às regras da sua conta: no painel, pelo menos ${SENHA_MINIMA_DO_PAINEL} caracteres; no Portal do colaborador, pelo menos ${SENHA_MINIMA}, com letra e número. Nunca uma senha comum.`;
-    }
+    if (e.status === 422) return mensagemDasFaltas(e.faltas);
     if (e.status === 429) {
       return "Muitas tentativas. Aguarde alguns minutos e tente novamente.";
     }
@@ -41,16 +40,18 @@ export function RedefinirSenha({
 }: {
   readonly hashInicial?: string;
 }) {
-  const [token] = useState(() => {
-    const t = tokenDaRedefinicao(hashInicial);
-    // Tira o token do endereço (e do histórico) sem recarregar.
-    if (t !== null && typeof window !== "undefined") {
-      window.history.replaceState(null, "", "#/redefinir-senha");
-    }
-    return t;
-  });
+  // T243 — o inicializador só LÊ: no StrictMode (prévia de desenvolvimento)
+  // ele roda duas vezes, e limpar o endereço aqui apagava o token antes da
+  // segunda leitura. O endereço é limpo no efeito, depois de guardado.
+  const [token] = useState(() => tokenDaRedefinicao(hashInicial));
   // T226 — D6: o convite de conta nova usa a mesma tela, para a 1ª senha.
   const [convite] = useState(() => ehConviteDeConta(hashInicial));
+  useEffect(() => {
+    // Tira o token do endereço (e do histórico) sem recarregar.
+    if (token !== null) {
+      window.history.replaceState(null, "", "#/redefinir-senha");
+    }
+  }, [token]);
   const titulo = convite ? "Criar sua senha" : "Criar senha nova";
   const [senha, setSenha] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
@@ -63,8 +64,9 @@ export function RedefinirSenha({
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     if (enviando || token === null) return;
-    if (Array.from(senha).length < SENHA_MINIMA) {
-      setErro(`A senha precisa ter pelo menos ${SENHA_MINIMA} caracteres.`);
+    const faltas = faltasDaSenha(senha);
+    if (faltas.length > 0) {
+      setErro(mensagemDasFaltas(faltas));
       return;
     }
     if (senha !== confirmacao) {
@@ -116,9 +118,7 @@ export function RedefinirSenha({
             </>
           ) : (
             <>
-              <p className="login-screen__subtitle">
-                {`Contas do painel: pelo menos ${SENHA_MINIMA_DO_PAINEL} caracteres. Portal do colaborador: pelo menos ${SENHA_MINIMA}, com letra e número. Uma frase fácil de lembrar funciona bem.`}
-              </p>
+              <p className="login-screen__subtitle">{AJUDA_DA_SENHA}</p>
               <form
                 className="login-screen__form"
                 aria-label={titulo}

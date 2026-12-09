@@ -25,6 +25,10 @@ import {
   RecusaDeNegocioException,
 } from "../erros/recusa-por-campo";
 import {
+  SenhaFracaException,
+  type FaltaDaSenha,
+} from "../../auth/password/password-policy.service";
+import {
   RecusaDoPortalException,
   type CodigoDoPortal,
 } from "../../portal/recusa-do-portal";
@@ -69,7 +73,10 @@ interface ErrorBody {
     | CodigoDoRecrutamento
     | CodigoDoCalendario
     | CodigoDoSuporte
-    | CodigoDoRoadmap;
+    | CodigoDoRoadmap
+    | SenhaFracaException["codigo"];
+  /** T243 — senha recusada: o que faltou (lista fechada, nunca o valor). */
+  faltas?: readonly FaltaDaSenha[];
   /** T234 — Calendário: a mensagem própria (texto fixo do código). */
   mensagem?: string;
   /** T234 — Calendário: campos recusados com a mensagem fixa (sem valor). */
@@ -177,6 +184,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
       // T217 (R1-01) — o tipo já tem documento: código e o id dele.
       ...(exception instanceof ConflitoDeDocumentoException
         ? { codigo: exception.codigo, documentoId: exception.documentoId }
+        : {}),
+      // T243 — senha recusada: código fixo e o que faltou (lista fechada).
+      ...(exception instanceof SenhaFracaException
+        ? { codigo: exception.codigo, faltas: [...exception.faltas] }
         : {}),
       // T218 — conflito de estado do PDI: código e, no vigente, o id dele.
       ...(exception instanceof ConflitoDoPdiException

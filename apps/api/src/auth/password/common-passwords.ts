@@ -2,8 +2,9 @@
  * Dataset local de senhas comuns/vazadas (amostra curada, sem depender de
  * serviço externo — a senha em claro nunca sai do processo para essa
  * checagem). Comparação sempre case-insensitive. Lista pequena de propósito:
- * é defesa complementar à política de comprimento mínimo (15 caracteres),
- * não a única barreira.
+ * é defesa complementar à regra única (12+ caracteres, com letra e número —
+ * T243), não a única barreira. As entradas de 12+ com letra e número são as
+ * que a regra sozinha deixaria passar.
  */
 export const COMMON_PASSWORDS: ReadonlySet<string> = new Set(
   [
@@ -78,6 +79,24 @@ export const COMMON_PASSWORDS: ReadonlySet<string> = new Set(
     "qwertyqwertyqwe",
     "senhasegurateste",
     "minhasenhasegura",
+    // T243 — 12+ caracteres com letra e número, mas óbvias.
+    "password1234",
+    "password2026",
+    "senha1234567",
+    "senha12345678",
+    "senhaforte123",
+    "qwerty123456",
+    "abc123456789",
+    "abcd12345678",
+    "admin1234567",
+    "admin2026admin",
+    "brasil123456",
+    "mudar1234567",
+    "trocar123456",
+    "1234567890ab",
+    "123456789abc",
+    "a1b2c3d4e5f6",
+    "q1w2e3r4t5y6",
   ].map((value) => value.toLowerCase()),
 );
 

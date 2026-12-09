@@ -38,31 +38,15 @@ import {
   IconeVisto,
 } from "../../ui/icones";
 import { RodapePublico } from "./RodapePublico";
+import {
+  forcaDaSenha,
+  mensagemDasFaltas,
+  regrasDaSenha,
+  SENHA_MINIMO,
+} from "../../format/senha";
 import "./AcessoDoPortal.css";
 
 // ---------------------------------------------------------------- regras
-
-/** As regras da senha do Portal (as mesmas do servidor). */
-export function regrasDaSenha(senha: string, confirmacao: string) {
-  const tamanho = Array.from(senha).length;
-  return {
-    tamanho: tamanho >= 8 && tamanho <= 256,
-    letraENumero: /\p{L}/u.test(senha) && /\d/.test(senha),
-    iguais: senha.length > 0 && senha === confirmacao,
-  };
-}
-
-/** Força de 0 a 4 (o medidor de 4 segmentos). */
-export function forcaDaSenha(senha: string): 0 | 1 | 2 | 3 | 4 {
-  if (senha.length === 0) return 0;
-  let pontos = 0;
-  if (senha.length >= 8) pontos += 1;
-  if (senha.length >= 12) pontos += 1;
-  if (/[a-z]/.test(senha) && /[A-Z]/.test(senha)) pontos += 1;
-  if (/\d/.test(senha) && /[^\p{L}\d]/u.test(senha)) pontos += 1;
-  if (!/\d/.test(senha) || !/\p{L}/u.test(senha)) pontos = Math.min(pontos, 1);
-  return Math.max(1, Math.min(4, pontos)) as 1 | 2 | 3 | 4;
-}
 
 const ROTULO_DA_FORCA = ["", "Fraca", "Razoável", "Boa", "Forte"] as const;
 
@@ -711,7 +695,9 @@ function EtapaAcesso({
         }
         setErro(
           x.codigo === "senha_fraca"
-            ? "Essa senha é fácil de adivinhar. Escolha outra."
+            ? x.faltas.length > 0
+              ? mensagemDasFaltas(x.faltas)
+              : "Essa senha é fácil de adivinhar. Escolha outra."
             : x.codigo === "email_em_uso"
               ? "Este e-mail já é o login de outra conta. Fale com o RH da sua empresa."
               : x.codigo === "dados_recusados"
@@ -804,7 +790,7 @@ function EtapaAcesso({
           rotulo="Senha"
           valor={senha}
           onValor={setSenha}
-          placeholder="Mínimo de 8 caracteres"
+          placeholder={`Mínimo de ${SENHA_MINIMO} caracteres`}
           descritoPor={`${id}-regras`}
         />
         {senha.length > 0 ? (
@@ -840,7 +826,9 @@ function EtapaAcesso({
           className="acesso-portal__regras"
           aria-live="polite"
         >
-          <Regra ok={regras.tamanho}>Pelo menos 8 caracteres</Regra>
+          <Regra ok={regras.tamanho}>
+            Pelo menos {SENHA_MINIMO} caracteres
+          </Regra>
           <Regra ok={regras.letraENumero}>Uma letra e um número</Regra>
           <Regra ok={regras.iguais}>As duas senhas são iguais</Regra>
         </ul>

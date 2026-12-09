@@ -3,12 +3,14 @@ import {
   Inject,
   Injectable,
   UnauthorizedException,
-  UnprocessableEntityException,
 } from "@nestjs/common";
 import type { AccessUser } from "@prisma/client";
 import { PrismaService } from "../database/prisma.service";
 import { PasswordHashService } from "./password/password-hash.service";
-import { PasswordPolicyService } from "./password/password-policy.service";
+import {
+  PasswordPolicyService,
+  SenhaFracaException,
+} from "./password/password-policy.service";
 import {
   IssuedSession,
   SessionRequestMetadata,
@@ -32,7 +34,6 @@ import { normalizeEmail } from "./normalize-email.util";
 import { AuditService } from "../audit/audit.service";
 import { MfaService } from "./mfa/mfa.service";
 import { MfaConfigService } from "./mfa/mfa-config.service";
-import { senhaDoPortalValida } from "../portal/regras-portal";
 
 // T226 — D1: 30 min (janela §4: 15–30 min), uso único, só o mais novo vale.
 const PASSWORD_RESET_TOKEN_TTL_MS = VALIDADE_DO_LINK_DE_SENHA_MS;
@@ -284,20 +285,19 @@ export class AuthService {
       metadata.requestId,
     );
 
-    // T224 — a conta do Portal (`colaborador`) segue a regra do Portal (8+,
-    // letra e número, nunca senha comum); as demais, a política de sempre.
-    // Fraca para as duas regras: recusa aqui, antes de olhar o token.
-    if (
-      !this.passwordPolicyService.isValid(newPassword) &&
-      !senhaDoPortalValida(newPassword)
-    ) {
+    // T243 — a regra única de todas as contas (painel e Portal): fraca,
+    // recusa aqui, antes de olhar o token, dizendo o que faltou.
+    const faltas = this.passwordPolicyService
+      .validate(newPassword)
+      .map((v) => v.code);
+    if (faltas.length > 0) {
       await this.rateLimitService.recordAttempt(
         `pwreset-attempt:${metadata.ip ?? "unknown"}`,
         metadata.ip,
         false,
       );
       await this.auditFailedResetCompletion(metadata);
-      throw new UnprocessableEntityException();
+      throw new SenhaFracaException(faltas);
     }
 
     const tokenHash = hashOpaqueToken(token);
@@ -314,20 +314,6 @@ export class AuthService {
       );
       await this.auditFailedResetCompletion(metadata);
       throw new BadRequestException();
-    }
-
-    const valida =
-      resetToken.user.role === "colaborador"
-        ? senhaDoPortalValida(newPassword)
-        : this.passwordPolicyService.isValid(newPassword);
-    if (!valida) {
-      await this.rateLimitService.recordAttempt(
-        `pwreset-attempt:${metadata.ip ?? "unknown"}`,
-        metadata.ip,
-        false,
-      );
-      await this.auditFailedResetCompletion(metadata);
-      throw new UnprocessableEntityException();
     }
 
     await this.rateLimitService.recordAttempt(

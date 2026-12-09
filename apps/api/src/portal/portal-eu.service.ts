@@ -30,7 +30,7 @@ import {
   feriadosDaUnidade,
   proximosDoCalendario,
 } from "./proximos-do-calendario";
-import { senhaDoPortalValida } from "./regras-portal";
+import { exigirSenhaValida } from "../auth/password/password-policy.service";
 import { tempoDaPesquisaNoPortal } from "./regras-pedidos";
 
 interface Contexto {
@@ -973,9 +973,8 @@ export class PortalEuService {
     if (!(await this.hash.verify(conta.passwordHash, senhaAtual))) {
       throw new RecusaDoPortalException("senha_atual_incorreta");
     }
-    if (!senhaDoPortalValida(novaSenha) || novaSenha === senhaAtual) {
-      throw new RecusaDoPortalException("senha_fraca");
-    }
+    // T243 — a regra única, e diferente da atual.
+    exigirSenhaValida(novaSenha, { atual: senhaAtual });
     const passwordHash = await this.hash.hash(novaSenha);
     await this.prisma.$transaction(async (tx) => {
       await tx.accessUser.update({

@@ -469,7 +469,7 @@ describe("Auditoria formal e rastreabilidade (e2e)", () => {
       ];
 
       for (const [role, email] of deniedRoles) {
-        const password = `senha-bem-longa-para-${role}-auditoria`;
+        const password = `senha-bem-longa-para-${role}-auditoria-2026`;
         await createUserWithRole(role, email, password);
         const session = await login(email, password);
 

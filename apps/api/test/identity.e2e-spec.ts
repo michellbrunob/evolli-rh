@@ -210,13 +210,13 @@ describe("Identidade, sessão e autorização (e2e)", () => {
       const result = runBootstrap({
         DATABASE_URL: appUrl,
         ADMIN_BOOTSTRAP_EMAIL: "admin2@evolli.test",
-        ADMIN_BOOTSTRAP_PASSWORD: "outra-passphrase-de-bootstrap-longa",
+        ADMIN_BOOTSTRAP_PASSWORD: "outra-passphrase-de-bootstrap-longa-2026",
       });
 
       expect(result.status).not.toBe(0);
       expect(result.output).toMatch(/já existe/i);
       expect(result.output).not.toContain(
-        "outra-passphrase-de-bootstrap-longa",
+        "outra-passphrase-de-bootstrap-longa-2026",
       );
     });
 

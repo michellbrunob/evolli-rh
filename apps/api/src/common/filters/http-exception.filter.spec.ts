@@ -18,6 +18,7 @@ import {
   IndisponibilidadeException,
   RecusaDeNegocioException,
 } from "../erros/recusa-por-campo";
+import { SenhaFracaException } from "../../auth/password/password-policy.service";
 import { AllExceptionsFilter } from "./http-exception.filter";
 
 function createHost(req: unknown, res: unknown): ArgumentsHost {
@@ -226,6 +227,21 @@ describe("AllExceptionsFilter", () => {
         codigo: "idempotencia_conteudo_divergente",
       });
       expect(corpo).not.toHaveProperty("erros");
+    });
+
+    it("T243 — 422 da senha: código senha_fraca e o que faltou, nada mais", () => {
+      const { status, corpo } = corpoDe(
+        new SenhaFracaException(["too_short", "missing_number"]),
+      );
+      expect(status).toBe(HttpStatus.UNPROCESSABLE_ENTITY);
+      expect(corpo).toEqual({
+        status_code: HttpStatus.UNPROCESSABLE_ENTITY,
+        message: "Dados inválidos.",
+        request_id: "req-t179",
+        timestamp: expect.any(String),
+        codigo: "senha_fraca",
+        faltas: ["too_short", "missing_number"],
+      });
     });
 
     it("T213 — 503 de indisponibilidade: mensagem fixa e o código estável, nada da mensagem interna", () => {

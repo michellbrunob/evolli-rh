@@ -27,6 +27,7 @@ import {
   setCsrfToken,
   tokenCsrfParaGravacao,
 } from "./csrfClient";
+import { faltasDoCorpo, type FaltaDaSenha } from "../format/senha";
 import type {
   AusenciaApi,
   AvisoCltApi,
@@ -102,6 +103,8 @@ export class ErroDoPortal extends Error {
   readonly bloqueios: readonly BloqueioDoPedido[];
   /** Erros de campo das regras do cadastro (ex.: `sobreposicao`). */
   readonly erros: readonly { campo: string; motivo: string }[];
+  /** T243 — na senha recusada (`senha_fraca`), o que faltou. */
+  readonly faltas: readonly FaltaDaSenha[];
 
   constructor(
     readonly status: number,
@@ -119,6 +122,7 @@ export class ErroDoPortal extends Error {
     this.codigo =
       typeof c.codigo === "string" ? (c.codigo as CodigoDoPortal) : null;
     this.restantes = typeof c.restantes === "number" ? c.restantes : null;
+    this.faltas = faltasDoCorpo(corpo);
     this.campos = Array.isArray(c.campos) ? (c.campos as CampoRecusado[]) : [];
     this.bloqueios = Array.isArray(c.bloqueios)
       ? (c.bloqueios as BloqueioDoPedido[])
