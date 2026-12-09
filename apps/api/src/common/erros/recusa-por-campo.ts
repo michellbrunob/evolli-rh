@@ -327,6 +327,11 @@ export type CampoDaConfiguracaoDeEmail =
 export type CodigoDeRecusa =
   | "idempotencia_conteudo_divergente"
   | "csrf_invalido"
+  // T242 — proteções de conta e credencial.
+  | "conta_ultimo_responsavel"
+  | "conta_nao_esta_desativada"
+  | "conta_senha_atual_incorreta"
+  | "conta_senha_fraca"
   // T208 — foto de perfil recusada pelo conteúdo (ADR 0018).
   | "foto_formato_invalido"
   | "foto_pequena"

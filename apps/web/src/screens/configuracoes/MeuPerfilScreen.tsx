@@ -8,8 +8,8 @@
  *   ativa, a criação da conta e a última alteração do perfil;
  * - **Contato:** o e-mail de acesso, só leitura (a alteração ainda não
  *   existe: precisa de fluxo próprio com verificação, MPA-5);
- * - **Formas de entrada:** só "e-mail e senha". Google, segundo fator e
- *   sessões não aparecem aqui (MPA-7 a MPA-9).
+ * - **Formas de entrada:** "e-mail e senha", com "Alterar senha" e "Sair de
+ *   todos os dispositivos" (T242, R-225). Google e segundo fator não aparecem.
  *
  * Cargo e telefone não aparecem: são dados do colaborador, do RH (MPA-3,
  * MPA-4). Nada de identificador interno.
@@ -48,6 +48,7 @@ import {
   normalizarNomeExibicao,
 } from "./nomeExibicao";
 import "./MeuPerfilScreen.css";
+import { SenhaESessoes } from "./SenhaESessoes";
 import { AvisosPorEmail } from "./AvisosPorEmail";
 import { NavegacaoConfiguracoes } from "./NavegacaoConfiguracoes";
 
@@ -109,6 +110,8 @@ export interface MeuPerfilScreenProps {
   readonly onContaAtualizada?: ((ator: SafeAccessUserApi) => void) | undefined;
   /** T209 — a conta alcança Configurações › Empresas (item na navegação). */
   readonly mostrarEmpresas?: boolean;
+  /** T242 (R-225) — a sessão desta aba acabou ("Sair de todos" ou 401). */
+  readonly onSessaoEncerrada?: (() => void) | undefined;
 }
 
 /** A data (sem a hora) do instante de criação, no fuso de negócio. */
@@ -148,6 +151,7 @@ export function MeuPerfilScreen({
   conta,
   onContaAtualizada,
   mostrarEmpresas = false,
+  onSessaoEncerrada,
 }: MeuPerfilScreenProps) {
   const papel =
     conta === null ? AUSENTE : (ROTULO_PAPEL[conta.role] ?? conta.role);
@@ -792,6 +796,12 @@ export function MeuPerfilScreen({
                   <dd>Em uso</dd>
                 </div>
               </dl>
+              {conta ? (
+                <SenhaESessoes
+                  role={conta.role}
+                  onSessaoEncerrada={() => onSessaoEncerrada?.()}
+                />
+              ) : null}
             </section>
 
             {conta && (conta.role === "rh" || conta.role === "dp") ? (

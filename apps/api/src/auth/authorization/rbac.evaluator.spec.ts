@@ -430,3 +430,48 @@ describe("evaluatePermission (RBAC/ABAC)", () => {
     });
   });
 });
+
+describe("T242 (R-221) — quem desativa quem", () => {
+  const alvo = (
+    targetRole: string | undefined,
+    targetCompanyId = "empresa-a",
+  ) =>
+    ({
+      resource: "other_account",
+      action: "manage",
+      targetUserId: "user-2",
+      targetCompanyId,
+      ...(targetRole ? { targetRole } : {}),
+    }) as Parameters<typeof evaluatePermission>[1];
+
+  it("dp gerencia só contas de colaborador e de gestor da própria empresa", () => {
+    const dp = subject({ role: "dp", companyId: "empresa-a" });
+    expect(evaluatePermission(dp, alvo("colaborador"))).toBe(true);
+    expect(evaluatePermission(dp, alvo("gestor"))).toBe(true);
+    for (const papel of ["rh", "dp", "financeiro", "auditor", "dpo"]) {
+      expect(evaluatePermission(dp, alvo(papel))).toBe(false);
+    }
+    expect(evaluatePermission(dp, alvo("colaborador", "empresa-b"))).toBe(
+      false,
+    );
+  });
+
+  it("dp é negado quando o papel do alvo não foi resolvido (negação por padrão)", () => {
+    const dp = subject({ role: "dp", companyId: "empresa-a" });
+    expect(evaluatePermission(dp, alvo(undefined))).toBe(false);
+  });
+
+  it("rh continua gerenciando qualquer papel comum da própria empresa", () => {
+    const rh = subject({ role: "rh", companyId: "empresa-a" });
+    for (const papel of ["rh", "dp", "gestor", "financeiro", "colaborador"]) {
+      expect(evaluatePermission(rh, alvo(papel))).toBe(true);
+    }
+    expect(evaluatePermission(rh, alvo("dp", "empresa-b"))).toBe(false);
+  });
+
+  it("master técnico não muda: gerencia qualquer conta que não seja a própria", () => {
+    const master = subject({ role: "master_tecnico", companyId: null });
+    expect(evaluatePermission(master, alvo("rh"))).toBe(true);
+    expect(evaluatePermission(master, alvo(undefined))).toBe(true);
+  });
+});

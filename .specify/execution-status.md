@@ -3690,8 +3690,8 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 ## Permissões de acesso: proteções de conta e credencial — T242 (em andamento; sem PR)
 
-| Tarefa | Estado           | Escopo                                                                                                  |
-| ------ | ---------------- | ------------------------------------------------------------------------------------------------------- |
-| T242   | **Em andamento** | Verificação dos papéis e permissões; fatia 1 aprovada (R-221 a R-227): proteções de conta e credencial. |
+| Tarefa | Estado           | Escopo                                                                                                                |
+| ------ | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
+| T242   | **Em andamento** | Verificação dos papéis e permissões; fatia 1 aprovada (R-221 a R-227, R-226 adiada): proteções de conta e credencial. |
 
 **Decisão:** [t242-perfis-e-parametrizacao-de-acesso.md](../docs/decisions/t242-perfis-e-parametrizacao-de-acesso.md).

@@ -227,14 +227,23 @@ export class AuthorizationGuard implements CanActivate {
       request.authorizationTargetUser = targetUser;
       target.targetUserId = targetUser.id;
       target.targetCompanyId = targetUser.companyId;
+      target.targetRole = targetUser.role;
     }
 
     if (required.resource === "user_role") {
       const body = request.body as { role?: unknown; companyId?: unknown };
       if (typeof body?.role === "string") {
         target.targetNewRole = body.role as AccessRole;
+      } else if (request.authorizationTargetUser) {
+        // T242 (R-223) — reativar devolve à conta o papel que ela já tem:
+        // quem reativa precisa poder atribuir esse papel.
+        target.targetNewRole = request.authorizationTargetUser.role;
       }
-      if (required.action === "create" && typeof body?.companyId === "string") {
+      if (
+        required.action === "create" &&
+        !request.authorizationTargetUser &&
+        typeof body?.companyId === "string"
+      ) {
         // Criação não tem :id de rota — escopo vem do corpo da requisição.
         target.targetCompanyId = body.companyId;
       }

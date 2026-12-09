@@ -3907,8 +3907,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Objetivo:** verificar se papéis e permissões estão adequados às rotinas de RH e DP e às
         boas práticas (menor privilégio, segregação de funções, necessidade de conhecer) e
         entregar a fatia 1, antes da produção: quem desativa quem, último responsável, reativação,
-        sessões na troca de papel, senha e sessões no painel, duas etapas obrigatória e trilha de
-        salário e exportações (R-221 a R-227), conforme o
+        sessões na troca de papel, senha e sessões no painel e trilha de salário e exportações
+        (R-221 a R-225 e R-227; a R-226, duas etapas, foi adiada pela proprietária), conforme o
         [documento de decisão](../docs/decisions/t242-perfis-e-parametrizacao-de-acesso.md).
       - **Fora de escopo:** os perfis por função (fatia 2, tarefa seguinte), mudanças no master
         técnico, permissão configurável por pessoa ou por tela, limite de vagas e

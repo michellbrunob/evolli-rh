@@ -718,6 +718,7 @@ function conteudoDoDestino(
         conta={contaDoAtor}
         onContaAtualizada={onContaAtualizada}
         mostrarEmpresas={empresas.podeVer}
+        onSessaoEncerrada={onSessaoAtualEncerrada}
       />
     );
   }

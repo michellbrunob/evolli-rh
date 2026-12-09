@@ -209,6 +209,10 @@ após aprovação expressa de RH e Jurídico.
   banco. CSRF synchronizer é obrigatório em mutações. MFA TOTP está implementado e controlado apenas
   por configuração do servidor. O lançamento inicial mantém `MFA_ENABLED=false`; fator ativo falha
   fechado e a futura ativação depende dos gates operacionais aprovados.
+- Contas (T242): a desativação confere o papel atual do alvo (DP só colaborador e gestor); a
+  última conta de RH ativa da empresa é protegida sob trava consultiva por empresa na transação;
+  reativação usa a permissão de atribuir o papel do alvo; troca de papel e de senha revogam sessões
+  na mesma transação, com evento na trilha.
 - Aplicar rate limiting, proteção contra enumeração/BOLA/IDOR, validação de entrada, headers seguros,
   CORS restritivo ou mesma origem conforme ADR, e reautenticação para ações de alto risco.
 

@@ -435,8 +435,9 @@ export async function alterarPapel(
 
 /**
  * Desativa a conta (`POST /v1/users/:id/disable`) — revoga todas as sessões
- * ativas dela no servidor. Sem reativação, sem exclusão: nenhum dos dois
- * endpoints existe no backend.
+ * ativas dela no servidor. Sem exclusão. A reativação é `reativarConta`
+ * (T242). A última conta de RH ativa da empresa é recusada com o código
+ * `conta_ultimo_responsavel`.
  */
 export async function desativarConta(id: string): Promise<void> {
   const token = await getCsrf();
@@ -448,14 +449,69 @@ export async function desativarConta(id: string): Promise<void> {
     },
   );
   if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as {
-      message?: string | string[];
-    };
-    const msg = Array.isArray(body.message)
-      ? (body.message[0] ?? "Não foi possível desativar a conta.")
-      : (body.message ?? "Não foi possível desativar a conta.");
-    throw new ApiError(res.status, msg);
+    await falharComCodigo(res, "Não foi possível desativar a conta.");
   }
+}
+
+/**
+ * T242 (R-223) — reativa uma conta desativada
+ * (`POST /v1/users/:id/reactivate`). Sem senha, a pessoa recebe o convite
+ * por e-mail para criar a própria; a resposta traz `convite: true`.
+ */
+export async function reativarConta(
+  id: string,
+  dto: { password?: string },
+): Promise<SafeAccessUserApi & { convite?: true }> {
+  const token = await getCsrf();
+  const res = await apiFetch(
+    `${USERS_ENDPOINT}/${encodeURIComponent(id)}/reactivate`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-csrf-token": token,
+      },
+      body: JSON.stringify(dto),
+    },
+  );
+  return jsonOrThrow(res);
+}
+
+/**
+ * T242 (R-225) — a própria pessoa troca a senha (`POST /v1/users/me/password`).
+ * As outras sessões da conta são encerradas; esta continua. Recusa com
+ * código: `conta_senha_atual_incorreta` ou `conta_senha_fraca`.
+ */
+export async function alterarMinhaSenha(
+  senhaAtual: string,
+  novaSenha: string,
+): Promise<void> {
+  const token = await getCsrf();
+  const res = await apiFetch(`${USERS_ENDPOINT}/me/password`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-csrf-token": token,
+    },
+    body: JSON.stringify({ senhaAtual, novaSenha }),
+  });
+  if (!res.ok) await falharComCodigo(res, "Não foi possível trocar a senha.");
+}
+
+/** Lança o `ApiError` de uma resposta sem corpo útil, com o código, se houver. */
+async function falharComCodigo(res: Response, padrao: string): Promise<never> {
+  const body = (await res.json().catch(() => ({}))) as {
+    message?: string | string[];
+    codigo?: unknown;
+  };
+  const msg = Array.isArray(body.message)
+    ? (body.message[0] ?? padrao)
+    : (body.message ?? padrao);
+  throw new ApiError(
+    res.status,
+    msg,
+    typeof body.codigo === "string" ? body.codigo : undefined,
+  );
 }
 
 /**

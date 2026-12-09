@@ -295,7 +295,8 @@
 }
 
 .configuracoes__foto-acoes,
-.configuracoes__previa-acoes {
+.configuracoes__previa-acoes,
+.configuracoes__acoes {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -304,7 +305,8 @@
 }
 
 .configuracoes__foto-acoes > button,
-.configuracoes__previa-acoes > button {
+.configuracoes__previa-acoes > button,
+.configuracoes__acoes > button {
   min-height: 44px;
 }
 

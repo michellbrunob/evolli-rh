@@ -74,6 +74,24 @@ export async function listarSessoesAtivas(): Promise<SessaoApi[]> {
 }
 
 /**
+ * T242 (R-225) — "Sair de todos os dispositivos": encerra todas as sessões
+ * da própria conta, inclusive a desta aba.
+ */
+export async function sairDeTodosOsDispositivos(): Promise<void> {
+  const token = await getCsrf();
+  const res = await apiFetch(SESSIONS_ENDPOINT, {
+    method: "DELETE",
+    headers: { "x-csrf-token": token },
+  });
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      "Não foi possível sair de todos os dispositivos.",
+    );
+  }
+}
+
+/**
  * Revoga uma sessão por `id` — sempre um `id` que já veio de
  * `listarSessoesAtivas()` (portanto sempre da própria conta). Este cliente
  * nunca aceita um id digitado ou de origem externa; a tela que o chama

@@ -59,15 +59,15 @@ troca de senha no painel (A10).
 
 ### Fatia 1 — Proteções de conta e credencial (aprovada; escopo da T242)
 
-| Item  | Antes                                               | Depois                                                                                                                                                                                                                  |
-| ----- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R-221 | DP desativa qualquer conta da empresa.              | Só quem pode atribuir um papel pode desativar a conta que o tem. O DP deixa de desativar RH.                                                                                                                            |
-| R-222 | Nada protege o último responsável.                  | A empresa nunca fica sem uma conta ativa capaz de administrar contas: desativar ou rebaixar é recusado.                                                                                                                 |
-| R-223 | Conta desativada não volta.                         | Reativar conta, por quem pode criá-la, com trilha; a pessoa cria senha nova por link.                                                                                                                                   |
-| R-224 | Não confirmado se a troca de papel encerra sessões. | Trocar o papel encerra na hora as sessões abertas da conta, com teste que prova.                                                                                                                                        |
-| R-225 | Senha do painel só pelo "Esqueci minha senha".      | Configurações › Meu perfil: alterar senha (atual + nova) e sair de todas as outras sessões.                                                                                                                             |
-| R-226 | Duas etapas desligada para todos.                   | Obrigatória já na entrada em produção, sem prazo de adaptação, para o master técnico e para os perfis que veem salário e documento: sem o fator, a conta só entra para cadastrá-lo. Opcional para gestor e colaborador. |
-| R-227 | Leitura de salário e exportações fora da trilha.    | Leitura de salário e toda exportação entram na trilha, para qualquer papel.                                                                                                                                             |
+| Item  | Antes                                               | Depois                                                                                                                                                                                                          |
+| ----- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R-221 | DP desativa qualquer conta da empresa.              | Regra fechada: o RH desativa qualquer conta da própria empresa; o DP desativa só contas de colaborador e de gestor; ninguém desativa a própria conta. O master técnico segue como está.                         |
+| R-222 | Nada protege o último responsável.                  | A empresa nunca fica sem uma conta de RH ativa: desativar ou rebaixar a última é recusado, com trava por empresa contra pedidos simultâneos.                                                                    |
+| R-223 | Conta desativada não volta.                         | "Reativar conta" no menu da linha desativada, por quem pode criá-la (RH e master técnico), com trilha. A conta volta com o mesmo papel e empresa; a senha antiga não vale: convite por e-mail ou senha inicial. |
+| R-224 | Não confirmado se a troca de papel encerra sessões. | Trocar o papel encerra na hora as sessões abertas da conta, com teste que prova.                                                                                                                                |
+| R-225 | Senha do painel só pelo "Esqueci minha senha".      | Configurações › Meu perfil: "Alterar senha" (atual + nova, com limite de tentativas; as outras sessões terminam) e "Sair de todos os dispositivos" (inclusive este).                                            |
+| R-226 | Duas etapas desligada para todos.                   | **Adiada** (decisão de 09/12/2026): fica para uma etapa seguinte e não entra na T242. Segue a exceção T132 (lançamento sem duas etapas obrigatória).                                                            |
+| R-227 | Leitura de salário e exportações fora da trilha.    | Leitura de salário e toda exportação entram na trilha, para qualquer papel.                                                                                                                                     |
 
 ### Fatia 2 — Perfis por função (tarefa seguinte)
 
@@ -98,6 +98,8 @@ troca de senha no painel (A10).
 1. **A fatia 1 entra antes da produção:** sim.
 2. **Quem acumula RH e DP:** um perfil só, "RH e DP" (R-230). A conta continua com um papel.
 3. **Duas etapas:** obrigatória já na entrada em produção, sem prazo de adaptação (R-226).
+   **Revista no mesmo dia, durante a execução:** as duas etapas ficam para as próximas etapas e não
+   serão usadas agora. A R-226 sai da T242; vale a exceção T132 da Spec.
 4. **Divisão entre RH e DP:** vale em parte. A empresa tem RH e DP, e a gerente de RH também
    exerce o DP: ela usa o perfil "RH e DP". A tabela da R-230 é conferida linha a linha com a
    proprietária na abertura da fatia 2.

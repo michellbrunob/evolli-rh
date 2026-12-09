@@ -463,6 +463,10 @@ export const AUDIT_ACTIONS = [
   "roadmap_item_alterado",
   "roadmap_item_recusado",
   "roadmap_item_excluido",
+
+  // T242 — conta reativada (R-223) e senha trocada no painel (R-225).
+  "conta_reativada",
+  "conta_senha_alterada",
 ] as const satisfies readonly AuditAction[];
 
 /**

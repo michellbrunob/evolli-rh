@@ -978,6 +978,11 @@ enum AuditAction {
   roadmap_item_alterado                        @map("roadmap.item.alterado")
   roadmap_item_recusado                        @map("roadmap.item.recusado")
   roadmap_item_excluido                        @map("roadmap.item.excluido")
+
+  // T242 — conta desativada reativada (R-223) e senha trocada pela própria
+  // pessoa no painel (R-225). Só o id da conta; nunca senha ou token.
+  conta_reativada      @map("conta.reativada")
+  conta_senha_alterada @map("conta.senha.alterada")
 }
 
 enum AuditResult {

@@ -21,7 +21,7 @@ import {
 } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { Request, Response } from "express";
-import { AccessUser } from "@prisma/client";
+import { AccessSession, AccessUser } from "@prisma/client";
 import { UsersService } from "./users.service";
 import { CreateUserDto } from "../auth/dto/create-user.dto";
 import { UpdateUserRoleDto } from "../auth/dto/update-user-role.dto";
@@ -29,6 +29,8 @@ import { ListarUsuariosQueryDto } from "./dto/listar-usuarios-query.dto";
 import { AtualizarAparenciaDto } from "./dto/atualizar-aparencia.dto";
 import { AtualizarAvisosPorEmailDto } from "./dto/atualizar-avisos-por-email.dto";
 import { AtualizarPerfilProprioDto } from "./dto/atualizar-perfil-proprio.dto";
+import { AlterarSenhaPropriaDto } from "./dto/alterar-senha-propria.dto";
+import { ReativarContaDto } from "./dto/reativar-conta.dto";
 import {
   FotoRecusada,
   lerCorpoLimitado,
@@ -59,7 +61,10 @@ import { SessionGuard } from "../auth/session/session.guard";
 import { CsrfGuard } from "../auth/csrf/csrf.guard";
 import { AuthorizationGuard } from "../auth/authorization/authorization.guard";
 import { RequirePermission } from "../auth/authorization/require-permission.decorator";
-import { CurrentUser } from "../auth/session/current-user.decorator";
+import {
+  CurrentSession,
+  CurrentUser,
+} from "../auth/session/current-user.decorator";
 import { toSafeUser } from "../auth/safe-user.util";
 import { extractRequestMetadata } from "../auth/request-metadata.util";
 import { MfaService } from "../auth/mfa/mfa.service";
@@ -177,6 +182,30 @@ export class UsersController {
    * como pedir a de outra conta. Imagem privada: sem cache persistente, sem
    * farejar tipo, sem executar nada (CSP `sandbox`) e exibida no lugar.
    */
+  /**
+   * T242 (R-225) — a própria pessoa troca a senha (Configurações › Meu
+   * perfil). Confere a senha atual, com limite de tentativas; as outras
+   * sessões da conta são encerradas e esta continua.
+   */
+  @Post("me/password")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("own_account", "manage")
+  async alterarMinhaSenha(
+    @Body() dto: AlterarSenhaPropriaDto,
+    @CurrentUser() actor: AccessUser,
+    @CurrentSession() sessao: AccessSession,
+    @Req() req: Request,
+  ): Promise<void> {
+    await this.usersService.alterarSenhaPropria(
+      actor,
+      sessao.id,
+      dto.senhaAtual,
+      dto.novaSenha,
+      extractRequestMetadata(req),
+    );
+  }
+
   @Get("me/foto")
   @UseGuards(AuthorizationGuard)
   @RequirePermission("own_account", "read")
@@ -350,6 +379,27 @@ export class UsersController {
     @Req() req: Request,
   ): Promise<void> {
     await this.usersService.disable(targetUserId, {
+      actor,
+      metadata: extractRequestMetadata(req),
+    });
+  }
+
+  /**
+   * T242 (R-223) — reativa uma conta desativada. Capacidade `user_role`/
+   * `create` com o papel atual da conta: quem pode criar a conta com esse
+   * papel pode reativá-la; nunca a própria, nunca um papel interno.
+   */
+  @Post(":id/reactivate")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("user_role", "create")
+  async reativar(
+    @Param("id") targetUserId: string,
+    @Body() dto: ReativarContaDto,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.usersService.reativar(targetUserId, dto.password, {
       actor,
       metadata: extractRequestMetadata(req),
     });

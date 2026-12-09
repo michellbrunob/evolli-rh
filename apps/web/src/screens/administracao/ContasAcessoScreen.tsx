@@ -81,6 +81,7 @@ import {
   desativarConta,
   listarUsuarios,
   obterUsuarioAtual,
+  reativarConta,
   resetarMfa,
 } from "../../api/usersClient";
 import {
@@ -113,6 +114,7 @@ import {
   IconeMais,
   IconeMaisAcoes,
   IconePermissoes,
+  IconeTentarDeNovo,
 } from "../../ui/icones";
 import "./ContasAcessoScreen.css";
 
@@ -196,6 +198,37 @@ interface ConfirmacaoState {
   enviando: boolean;
   erro: string | null;
 }
+
+/** T242 (R-223) — reativação: convite por e-mail (padrão) ou senha inicial. */
+interface ReativacaoState extends ConfirmacaoState {
+  forma: "convite" | "senha";
+  password: string;
+  erroSenha: string | null;
+}
+
+/** T242 (R-222) — a recusa do servidor quando a conta é a última de RH ativa. */
+const ULTIMO_RH = "conta_ultimo_responsavel";
+
+function ehUltimoRh(err: unknown): boolean {
+  return err instanceof ApiError && err.codigo === ULTIMO_RH;
+}
+
+/** T242 (R-221) — o DP só desativa contas destes papéis; o RH, qualquer uma. */
+const PAPEIS_QUE_O_DP_DESATIVA: readonly string[] = ["colaborador", "gestor"];
+
+/** As duas formas de a pessoa voltar a entrar (criação e reativação). */
+const FORMAS_DE_ENTRAR = [
+  [
+    "convite",
+    "Enviar convite por e-mail",
+    "A pessoa recebe um link para criar a própria senha. O link vale por 7 dias.",
+  ],
+  [
+    "senha",
+    "Definir a senha agora",
+    "Você informa a senha inicial e a passa para a pessoa.",
+  ],
+] as const;
 
 export interface ContasAcessoScreenProps {
   /** Chamado quando qualquer chamada desta tela descobre (via 401) que a
@@ -313,6 +346,7 @@ export function ContasAcessoScreen({
     useState<ConfirmacaoState | null>(null);
   const [confirmacaoResetMfa, setConfirmacaoResetMfa] =
     useState<ConfirmacaoState | null>(null);
+  const [reativacao, setReativacao] = useState<ReativacaoState | null>(null);
   // T240 — R-206: o resultado de cada ação concluída, no aviso flutuante.
   const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
 
@@ -327,6 +361,8 @@ export function ContasAcessoScreen({
   const podeCriarOuAlterarPapel =
     ator !== null && (ator.role === "master_tecnico" || ator.role === "rh");
   const podeDesativar = podeVerTela;
+  // T242 (R-223) — reativa quem pode criar a conta (RH e master técnico).
+  const podeReativar = podeCriarOuAlterarPapel;
   // Redefinição administrativa de MFA: só master_tecnico e RH (contrato T125);
   // DP NÃO. Além disso (T131), só quando o SERVIDOR informa que o MFA está
   // disponível (`mfaAvailable`) — com o MFA desativado no lançamento inicial, a
@@ -607,6 +643,9 @@ export function ContasAcessoScreen({
   }
 
   function mensagemErroPapel(err: unknown): string {
+    if (ehUltimoRh(err)) {
+      return "Esta é a única conta de RH ativa da empresa. Antes de mudar o papel dela, dê o papel de RH a outra conta.";
+    }
     if (err instanceof ApiError) {
       if (err.status === 403) {
         return "Você não tem permissão para alterar o papel desta conta.";
@@ -676,8 +715,82 @@ export function ContasAcessoScreen({
           ? {
               ...prev,
               enviando: false,
-              erro: "Não foi possível desativar a conta. Tente novamente.",
+              erro: ehUltimoRh(err)
+                ? "Esta é a única conta de RH ativa da empresa. Antes de desativá-la, dê o papel de RH a outra conta."
+                : "Não foi possível desativar a conta. Tente novamente.",
             }
+          : prev,
+      );
+    }
+  }
+
+  function abrirReativacao(usuario: SafeAccessUserApi) {
+    setFormulario(null);
+    setEdicaoPapel(null);
+    setConfirmacaoDesativacao(null);
+    setConfirmacaoResetMfa(null);
+    setReativacao({
+      id: usuario.id,
+      email: usuario.email,
+      forma: "convite",
+      password: "",
+      erroSenha: null,
+      enviando: false,
+      erro: null,
+    });
+  }
+
+  function mensagemErroReativacao(err: unknown): string {
+    if (err instanceof ApiError) {
+      if (err.codigo === "conta_nao_esta_desativada") {
+        return "Esta conta já está ativa. Atualize a lista.";
+      }
+      if (err.status === 422) {
+        return "Senha não atende aos requisitos mínimos (mínimo 15 caracteres, sem padrões comuns).";
+      }
+      if (err.status === 403) {
+        return "Você não tem permissão para reativar esta conta.";
+      }
+      if (err.status === 404) {
+        return "Esta conta não foi encontrada. Atualize a lista e tente novamente.";
+      }
+      return "Não foi possível reativar a conta. Tente novamente em instantes.";
+    }
+    return "Não foi possível reativar a conta. Verifique sua conexão e tente novamente.";
+  }
+
+  async function handleConfirmarReativacao() {
+    if (reativacao === null || reativacao.enviando) return;
+    const comSenha = reativacao.forma === "senha";
+    if (comSenha && reativacao.password.length < 15) {
+      setReativacao((prev) =>
+        prev
+          ? { ...prev, erroSenha: "A senha deve ter pelo menos 15 caracteres." }
+          : prev,
+      );
+      return;
+    }
+    setReativacao((prev) =>
+      prev ? { ...prev, enviando: true, erro: null, erroSenha: null } : prev,
+    );
+    try {
+      await reativarConta(
+        reativacao.id,
+        comSenha ? { password: reativacao.password } : {},
+      );
+      setReativacao(null);
+      avisar(
+        "Conta reativada",
+        comSenha
+          ? "A pessoa já pode entrar com a senha que você definiu."
+          : `O convite para criar a senha foi enviado para ${reativacao.email}.`,
+      );
+      await carregarLista(cursorAtual);
+    } catch (err) {
+      if (tratarErroSessao(err)) return;
+      setReativacao((prev) =>
+        prev
+          ? { ...prev, enviando: false, erro: mensagemErroReativacao(err) }
           : prev,
       );
     }
@@ -768,12 +881,24 @@ export function ContasAcessoScreen({
         aoEscolher: () => abrirConfirmacaoResetMfa(u),
       });
     }
-    if (podeDesativar && u.status === "active") {
+    if (
+      podeDesativar &&
+      u.status === "active" &&
+      (ator?.role !== "dp" || PAPEIS_QUE_O_DP_DESATIVA.includes(u.role))
+    ) {
       acoes.push({
         id: "desativar",
         rotulo: "Desativar conta",
         icone: <IconeDesativar tamanho={18} />,
         aoEscolher: () => abrirConfirmacaoDesativacao(u),
+      });
+    }
+    if (podeReativar && u.status === "disabled") {
+      acoes.push({
+        id: "reativar",
+        rotulo: "Reativar conta",
+        icone: <IconeTentarDeNovo tamanho={18} />,
+        aoEscolher: () => abrirReativacao(u),
       });
     }
     return acoes;
@@ -1131,20 +1256,7 @@ export function ContasAcessoScreen({
               <legend className="evolli-field__label">
                 Como a pessoa vai entrar
               </legend>
-              {(
-                [
-                  [
-                    "convite",
-                    "Enviar convite por e-mail",
-                    "A pessoa recebe um link para criar a própria senha. O link vale por 7 dias.",
-                  ],
-                  [
-                    "senha",
-                    "Definir a senha agora",
-                    "Você informa a senha inicial e a passa para a pessoa.",
-                  ],
-                ] as const
-              ).map(([valor, rotulo, ajuda]) => (
+              {FORMAS_DE_ENTRAR.map(([valor, rotulo, ajuda]) => (
                 <label
                   key={valor}
                   className="contas-acesso-screen__forma-opcao"
@@ -1270,7 +1382,7 @@ export function ContasAcessoScreen({
         aberto={edicaoPapel !== null}
         titulo="Alterar papel"
         {...(edicaoPapel ? { subtitulo: edicaoPapel.email } : {})}
-        descricao="Só o papel muda. Empresa, unidade e equipe continuam as mesmas."
+        descricao="Só o papel muda. Empresa, unidade e equipe continuam as mesmas. A pessoa sai na hora de todas as sessões e entra de novo já com o papel novo."
         onFechar={() => setEdicaoPapel(null)}
         bloqueado={edicaoPapel?.salvando === true}
         alterado={
@@ -1326,7 +1438,7 @@ export function ContasAcessoScreen({
         {...(confirmacaoDesativacao
           ? { subtitulo: confirmacaoDesativacao.email }
           : {})}
-        descricao="A pessoa perde o acesso e o sistema encerra na hora todas as sessões abertas desta conta. Não é possível reativar por esta tela."
+        descricao="A pessoa perde o acesso e o sistema encerra na hora todas as sessões abertas desta conta. Você pode reativá-la depois."
         onFechar={() => setConfirmacaoDesativacao(null)}
         bloqueado={confirmacaoDesativacao?.enviando === true}
         destrutiva
@@ -1385,6 +1497,109 @@ export function ContasAcessoScreen({
           <p className="contas-acesso-screen__erro" role="alert">
             {confirmacaoResetMfa.erro}
           </p>
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        aberto={reativacao !== null}
+        titulo="Reativar conta"
+        {...(reativacao ? { subtitulo: reativacao.email } : {})}
+        descricao="A conta volta com o mesmo papel e a mesma empresa. Escolha como a pessoa vai entrar de novo."
+        onFechar={() => setReativacao(null)}
+        bloqueado={reativacao?.enviando === true}
+        alterado={reativacao !== null && reativacao.password !== ""}
+        rodape={
+          <FormActions>
+            <CancelarDaJanela disabled={reativacao?.enviando === true} />
+            <Button
+              type="button"
+              onClick={() => void handleConfirmarReativacao()}
+              disabled={reativacao?.enviando === true}
+            >
+              {reativacao?.enviando ? "Reativando…" : "Reativar conta"}
+            </Button>
+          </FormActions>
+        }
+      >
+        {reativacao ? (
+          <div className="contas-acesso-screen__form">
+            <fieldset className="contas-acesso-screen__forma">
+              <legend className="evolli-field__label">
+                Como a pessoa vai entrar
+              </legend>
+              {FORMAS_DE_ENTRAR.map(([valor, rotulo, ajuda]) => (
+                <label
+                  key={valor}
+                  className="contas-acesso-screen__forma-opcao"
+                >
+                  <input
+                    type="radio"
+                    name={`${idBase}-reativar-forma`}
+                    value={valor}
+                    checked={reativacao.forma === valor}
+                    onChange={() =>
+                      setReativacao((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              forma: valor,
+                              erroSenha: null,
+                              erro: null,
+                            }
+                          : prev,
+                      )
+                    }
+                  />
+                  <span>
+                    <span className="contas-acesso-screen__forma-rotulo">
+                      {rotulo}
+                    </span>
+                    <span className="contas-acesso-screen__forma-ajuda">
+                      {ajuda}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+
+            {reativacao.forma === "senha" ? (
+              <FormField
+                id={`${idBase}-reativar-senha`}
+                label="Senha inicial"
+                required
+                help="Mínimo de 15 caracteres."
+                {...(reativacao.erroSenha
+                  ? { error: reativacao.erroSenha }
+                  : {})}
+              >
+                {(control) => (
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={reativacao.password}
+                    onChange={(e) =>
+                      setReativacao((prev) =>
+                        prev
+                          ? {
+                              ...prev,
+                              password: e.target.value,
+                              erroSenha: null,
+                            }
+                          : prev,
+                      )
+                    }
+                    {...control}
+                  />
+                )}
+              </FormField>
+            ) : null}
+
+            {reativacao.erro ? (
+              <p className="contas-acesso-screen__erro" role="alert">
+                {reativacao.erro}
+              </p>
+            ) : null}
+          </div>
         ) : null}
       </Dialog>
 
