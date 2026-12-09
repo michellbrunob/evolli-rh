@@ -31,6 +31,11 @@ import cookieParser from "cookie-parser";
 import request from "supertest";
 import { GenericContainer, StartedTestContainer, Wait } from "testcontainers";
 import { AppModule } from "../src/app.module";
+import {
+  ARMAZENAMENTO_DE_FOTOS,
+  ArmazenamentoEmMemoria,
+} from "../src/pessoas/foto-colaborador/armazenamento-de-objetos";
+import { UsersService, chaveDaFotoDaConta } from "../src/users/users.service";
 import { AllExceptionsFilter } from "../src/common/filters/http-exception.filter";
 import { requestIdMiddleware } from "../src/common/request-id";
 import sharp from "sharp";
@@ -107,10 +112,16 @@ function runBootstrap(env: Record<string, string>): { status: number } {
   }
 }
 
+/** T239 — o R2 da suíte: em memória, com falhas sob encomenda. */
+const armazenamento = new ArmazenamentoEmMemoria();
+
 async function buildApp(): Promise<INestApplication> {
   const moduleRef: TestingModule = await Test.createTestingModule({
     imports: [AppModule],
-  }).compile();
+  })
+    .overrideProvider(ARMAZENAMENTO_DE_FOTOS)
+    .useValue(armazenamento)
+    .compile();
 
   const app = moduleRef.createNestApplication();
   app.use(requestIdMiddleware);
@@ -421,9 +432,21 @@ describe("T208 — Meu perfil: foto de perfil da própria conta (e2e)", () => {
     return resposta;
   }
 
+  /**
+   * A foto gravada da conta: a linha do banco com os bytes resolvidos — do
+   * R2 (T239) ou, nas fotos antigas, do próprio banco.
+   */
   async function fotoNoBanco(email: string) {
     const { id } = await conta(email);
-    return prisma.accessUserFoto.findUnique({ where: { userId: id } });
+    const linha = await prisma.accessUserFoto.findUnique({
+      where: { userId: id },
+    });
+    if (linha === null) return null;
+    const conteudo =
+      linha.chave !== null
+        ? (armazenamento.objetos.get(linha.chave)?.corpo ?? null)
+        : linha.conteudo;
+    return conteudo === null ? null : { ...linha, conteudo };
   }
 
   // -------------------------------------------------------------------------
@@ -472,6 +495,15 @@ describe("T208 — Meu perfil: foto de perfil da própria conta (e2e)", () => {
         }),
       ).rejects.toThrow();
       expect(await fotoNoBanco("dp.foto@example.test")).toBeNull();
+    });
+
+    it("T239 — a CHECK do banco recusa linha sem chave e sem bytes", async () => {
+      const { id } = await conta("dp.foto@example.test");
+      await expect(
+        prisma.accessUserFoto.create({
+          data: { userId: id, gravadaEm: new Date() },
+        }),
+      ).rejects.toThrow();
     });
   });
 
@@ -814,6 +846,121 @@ describe("T208 — Meu perfil: foto de perfil da própria conta (e2e)", () => {
           /jpeg|png|webp|image|conteudo|largura|altura/i,
         );
       }
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  describe("T239 — a foto de perfil fica no R2 (R-197, R-198)", () => {
+    async function fotoAntiga(email: string) {
+      const { id } = await conta(email);
+      const bytes = await sharp({
+        create: { width: 256, height: 256, channels: 3, background: "#4a7" },
+      })
+        .jpeg()
+        .toBuffer();
+      await prisma.accessUserFoto.create({
+        data: { userId: id, conteudo: bytes, gravadaEm: new Date() },
+      });
+      return { id, bytes };
+    }
+
+    it("enviar: o banco guarda só a chave; os bytes ficam no R2", async () => {
+      const email = "r2.envio@example.test";
+      const cred = await criarUsuario(email, "rh", empresaA);
+      await comStatus(enviarFoto(cred, await imagem(300, 300, "jpeg")), 200);
+      const { id } = await conta(email);
+      const linha = await prisma.accessUserFoto.findUnique({
+        where: { userId: id },
+      });
+      expect(linha).toMatchObject({
+        chave: chaveDaFotoDaConta(id),
+        conteudo: null,
+      });
+      const objeto = armazenamento.objetos.get(chaveDaFotoDaConta(id));
+      expect(objeto?.tipo).toBe("image/jpeg");
+      const lida = await lerFoto(cred).expect(200);
+      expect(Buffer.from(lida.body).equals(objeto!.corpo)).toBe(true);
+    });
+
+    it("R2 fora ao enviar: 503 e a foto anterior fica", async () => {
+      const email = "r2.fora@example.test";
+      const cred = await criarUsuario(email, "rh", empresaA);
+      await comStatus(enviarFoto(cred, await imagem(300, 300, "jpeg")), 200);
+      const antes = Buffer.from((await fotoNoBanco(email))!.conteudo);
+      const versaoAntes = (await lerMe(cred)).fotoVersao;
+      armazenamento.falhar = (op) => op === "gravar";
+      try {
+        await comStatus(enviarFoto(cred, await imagem(400, 400, "png")), 503);
+      } finally {
+        armazenamento.falhar = () => false;
+      }
+      expect(
+        Buffer.from((await fotoNoBanco(email))!.conteudo).equals(antes),
+      ).toBe(true);
+      expect((await lerMe(cred)).fotoVersao).toBe(versaoAntes);
+    });
+
+    it("remover e desativar apagam o objeto do R2", async () => {
+      const email = "r2.remover@example.test";
+      const cred = await criarUsuario(email, "rh", empresaA);
+      await comStatus(enviarFoto(cred, await imagem(300, 300, "jpeg")), 200);
+      const { id } = await conta(email);
+      await comStatus(removerFoto(cred), 200);
+      expect(armazenamento.objetos.has(chaveDaFotoDaConta(id))).toBe(false);
+
+      const email2 = "r2.desativar@example.test";
+      const cred2 = await criarUsuario(email2, "colaborador", empresaA);
+      await comStatus(enviarFoto(cred2, await imagem(300, 300, "jpeg")), 200);
+      const id2 = (await conta(email2)).id;
+      expect(armazenamento.objetos.has(chaveDaFotoDaConta(id2))).toBe(true);
+      await post(`/v1/users/${id2}/disable`, porPapel.rh!).expect(204);
+      expect(armazenamento.objetos.has(chaveDaFotoDaConta(id2))).toBe(false);
+    });
+
+    it("foto antiga (bytes no banco): a leitura leva ao R2 e apaga os bytes do banco", async () => {
+      const email = "r2.antiga@example.test";
+      const cred = await criarUsuario(email, "rh", empresaA);
+      const { id, bytes } = await fotoAntiga(email);
+      const lida = await lerFoto(cred).expect(200);
+      expect(Buffer.from(lida.body).equals(bytes)).toBe(true);
+      expect(
+        await prisma.accessUserFoto.findUnique({ where: { userId: id } }),
+      ).toMatchObject({ chave: chaveDaFotoDaConta(id), conteudo: null });
+      expect(
+        armazenamento.objetos.get(chaveDaFotoDaConta(id))?.corpo.equals(bytes),
+      ).toBe(true);
+    });
+
+    it("varredura: leva ao R2 todas as fotos antigas; com o R2 fora, nada muda", async () => {
+      const a = await criarUsuario("r2.varre.a@example.test", "rh", empresaA);
+      const b = await criarUsuario("r2.varre.b@example.test", "dp", empresaA);
+      const fa = await fotoAntiga(a.email);
+      const fb = await fotoAntiga(b.email);
+      const servico = app.get(UsersService);
+
+      armazenamento.falhar = () => true;
+      try {
+        expect(await servico.migrarFotosAntigasDasContas()).toBe(0);
+      } finally {
+        armazenamento.falhar = () => false;
+      }
+      expect(
+        await prisma.accessUserFoto.count({
+          where: { userId: { in: [fa.id, fb.id] }, chave: null },
+        }),
+      ).toBe(2);
+
+      expect(await servico.migrarFotosAntigasDasContas()).toBe(2);
+      expect(
+        await prisma.accessUserFoto.count({
+          where: { conteudo: { not: null } },
+        }),
+      ).toBe(0);
+      expect(
+        armazenamento.objetos
+          .get(chaveDaFotoDaConta(fb.id))
+          ?.corpo.equals(fb.bytes),
+      ).toBe(true);
     });
   });
 

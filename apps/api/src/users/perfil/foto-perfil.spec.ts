@@ -14,6 +14,7 @@ import {
   ConflictException,
   NotFoundException,
   PayloadTooLargeException,
+  ServiceUnavailableException,
 } from "@nestjs/common";
 import { GUARDS_METADATA } from "@nestjs/common/constants";
 import { AccessUser } from "@prisma/client";
@@ -26,7 +27,8 @@ import {
   normalizarFotoDePerfil,
 } from "./foto-perfil.processamento";
 import { UsersController, versaoLida } from "../users.controller";
-import { UsersService } from "../users.service";
+import { UsersService, chaveDaFotoDaConta } from "../users.service";
+import { ArmazenamentoEmMemoria } from "../../pessoas/foto-colaborador/armazenamento-de-objetos";
 import { PERMISSION_METADATA_KEY } from "../../auth/authorization/require-permission.decorator";
 import { CsrfGuard } from "../../auth/csrf/csrf.guard";
 import { AuthorizationGuard } from "../../auth/authorization/authorization.guard";
@@ -319,8 +321,15 @@ function ator(parcial: Partial<AccessUser> = {}): AccessUser {
   } as AccessUser;
 }
 
-function montar({ versao = 1, removidas = 1 } = {}) {
+function montar({
+  versao = 1,
+  removidas = 1,
+  linha = null as { chave: string | null; conteudo: Buffer | null } | null,
+  legado = [] as { conteudo: Buffer }[],
+} = {}) {
+  const armazenamento = new ArmazenamentoEmMemoria();
   const tx = {
+    $queryRaw: jest.fn().mockResolvedValue(legado),
     accessUser: {
       updateMany: jest.fn().mockResolvedValue({ count: versao }),
       update: jest.fn().mockResolvedValue({}),
@@ -328,10 +337,15 @@ function montar({ versao = 1, removidas = 1 } = {}) {
     accessUserFoto: {
       upsert: jest.fn().mockResolvedValue({}),
       deleteMany: jest.fn().mockResolvedValue({ count: removidas }),
+      update: jest.fn().mockResolvedValue({}),
     },
   };
   const prisma = {
     $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
+    accessUserFoto: {
+      findUnique: jest.fn().mockResolvedValue(linha),
+      findMany: jest.fn().mockResolvedValue([]),
+    },
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const sessoes = { revokeAllForUser: jest.fn().mockResolvedValue(0) };
@@ -343,8 +357,9 @@ function montar({ versao = 1, removidas = 1 } = {}) {
     audit as never,
 
     {} as never, // emailNotifier (T226, não usado)
+    armazenamento,
   );
-  return { servico, tx, audit };
+  return { servico, tx, audit, prisma, armazenamento };
 }
 
 const METADADOS = { ip: "203.0.113.9", userAgent: "teste", requestId: "req-1" };
@@ -367,7 +382,7 @@ describe("T208 — serviço da foto", () => {
     );
     const upsert = tx.accessUserFoto.upsert.mock.calls[0][0];
     expect(upsert.where).toEqual({ userId: "conta-a" });
-    expect(upsert.update.conteudo).toBe(foto);
+    expect(upsert.update).toMatchObject({ chave: CHAVE, conteudo: null });
     const [evento, transacao] = audit.record.mock.calls[0];
     expect(transacao).toBe(tx);
     expect(evento).toMatchObject({
@@ -456,5 +471,142 @@ describe("T208 — serviço da foto", () => {
     });
     const acoes = audit.record.mock.calls.map(([e]) => e.action);
     expect(acoes).not.toContain("conta_foto_removida");
+  });
+});
+
+const CHAVE = chaveDaFotoDaConta("conta-a");
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+const ctxA = () => ({ actor: ator(), metadata: METADADOS });
+
+describe("T239 — foto de perfil no R2 (R-197, R-198)", () => {
+  it("gravar: a imagem vai para o armazenamento e o banco guarda só a chave", async () => {
+    const { servico, tx, armazenamento } = montar();
+    await servico.gravarFotoPropria(JPEG, LIDA, ctxA());
+    expect(armazenamento.objetos.get(CHAVE)?.corpo.equals(JPEG)).toBe(true);
+    expect(armazenamento.objetos.get(CHAVE)?.tipo).toBe("image/jpeg");
+    const upsert = tx.accessUserFoto.upsert.mock.calls[0][0];
+    expect(upsert.create).toMatchObject({ chave: CHAVE, conteudo: null });
+    expect(upsert.update).toMatchObject({ chave: CHAVE, conteudo: null });
+  });
+
+  it("gravar com o armazenamento fora: 503 e nada auditado (a transação desfaz)", async () => {
+    const { servico, audit, armazenamento } = montar();
+    armazenamento.falhar = () => true;
+    await expect(
+      servico.gravarFotoPropria(JPEG, LIDA, ctxA()),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("gravar com versão velha não toca no armazenamento", async () => {
+    const { servico, armazenamento } = montar({ versao: 0 });
+    await expect(
+      servico.gravarFotoPropria(JPEG, LIDA, ctxA()),
+    ).rejects.toBeInstanceOf(ConflictException);
+    expect(armazenamento.objetos.size).toBe(0);
+  });
+
+  it("remover: apaga o objeto do armazenamento", async () => {
+    const { servico, armazenamento } = montar();
+    await armazenamento.gravar(CHAVE, JPEG, "image/jpeg");
+    await servico.removerFotoPropria(LIDA, ctxA());
+    expect(armazenamento.objetos.has(CHAVE)).toBe(false);
+  });
+
+  it("remover com o armazenamento fora: 503 e nada auditado", async () => {
+    const { servico, audit, armazenamento } = montar();
+    await armazenamento.gravar(CHAVE, JPEG, "image/jpeg");
+    armazenamento.falhar = () => true;
+    await expect(
+      servico.removerFotoPropria(LIDA, ctxA()),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(audit.record).not.toHaveBeenCalled();
+  });
+
+  it("ler: busca os bytes no armazenamento pela chave", async () => {
+    const { servico, armazenamento } = montar({
+      linha: { chave: CHAVE, conteudo: null },
+    });
+    await armazenamento.gravar(CHAVE, JPEG, "image/jpeg");
+    expect((await servico.lerFotoPropria("conta-a"))?.equals(JPEG)).toBe(true);
+  });
+
+  it("ler com o armazenamento fora: 503", async () => {
+    const { servico, armazenamento } = montar({
+      linha: { chave: CHAVE, conteudo: null },
+    });
+    armazenamento.falhar = () => true;
+    await expect(servico.lerFotoPropria("conta-a")).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+  });
+
+  it("ler foto antiga (bytes no banco): leva ao armazenamento e apaga os bytes do banco", async () => {
+    const { servico, tx, armazenamento } = montar({
+      linha: { chave: null, conteudo: JPEG },
+      legado: [{ conteudo: JPEG }],
+    });
+    expect((await servico.lerFotoPropria("conta-a"))?.equals(JPEG)).toBe(true);
+    expect(armazenamento.objetos.get(CHAVE)?.corpo.equals(JPEG)).toBe(true);
+    expect(tx.accessUserFoto.update).toHaveBeenCalledWith({
+      where: { userId: "conta-a" },
+      data: { chave: CHAVE, conteudo: null },
+    });
+  });
+
+  it("ler foto antiga com o armazenamento fora: devolve a foto e não mexe no banco", async () => {
+    const { servico, tx, armazenamento } = montar({
+      linha: { chave: null, conteudo: JPEG },
+      legado: [{ conteudo: JPEG }],
+    });
+    armazenamento.falhar = () => true;
+    expect((await servico.lerFotoPropria("conta-a"))?.equals(JPEG)).toBe(true);
+    expect(tx.accessUserFoto.update).not.toHaveBeenCalled();
+  });
+
+  it("varredura: leva ao armazenamento todas as fotos antigas", async () => {
+    const { servico, prisma, tx, armazenamento } = montar({
+      legado: [{ conteudo: JPEG }],
+    });
+    prisma.accessUserFoto.findMany
+      .mockResolvedValueOnce([{ userId: "conta-a" }, { userId: "conta-b" }])
+      .mockResolvedValue([]);
+    expect(await servico.migrarFotosAntigasDasContas()).toBe(2);
+    expect(armazenamento.objetos.has(CHAVE)).toBe(true);
+    expect(armazenamento.objetos.has(chaveDaFotoDaConta("conta-b"))).toBe(true);
+    expect(tx.accessUserFoto.update).toHaveBeenCalledTimes(2);
+  });
+
+  it("varredura com o armazenamento fora: para sem erro e não mexe no banco", async () => {
+    const { servico, prisma, tx, armazenamento } = montar({
+      legado: [{ conteudo: JPEG }],
+    });
+    prisma.accessUserFoto.findMany.mockResolvedValue([{ userId: "conta-a" }]);
+    armazenamento.falhar = () => true;
+    expect(await servico.migrarFotosAntigasDasContas()).toBe(0);
+    expect(tx.accessUserFoto.update).not.toHaveBeenCalled();
+  });
+
+  it("desativar apaga o objeto; com o armazenamento fora, a desativação vale mesmo assim", async () => {
+    const ok = montar();
+    await ok.armazenamento.gravar(
+      chaveDaFotoDaConta("conta-b"),
+      JPEG,
+      "image/jpeg",
+    );
+    await ok.servico.disable("conta-b", {
+      actor: ator({ id: "rh-1", role: "rh" }),
+      metadata: METADADOS,
+    });
+    expect(ok.armazenamento.objetos.size).toBe(0);
+
+    const fora = montar();
+    fora.armazenamento.falhar = () => true;
+    await expect(
+      fora.servico.disable("conta-b", {
+        actor: ator({ id: "rh-1", role: "rh" }),
+        metadata: METADADOS,
+      }),
+    ).resolves.toBeUndefined();
   });
 });

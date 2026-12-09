@@ -1,6 +1,8 @@
 # ADR 0018 — Foto de perfil da conta no PostgreSQL
 
-- Status: **Aceito** em 2026-11-13 (decisões FP-1 a FP-8 aprovadas na T208).
+- Status: **Substituído** pela [ADR 0022](0022-foto-de-perfil-da-conta-no-r2.md) em 2026-12-09
+  (T239: a foto vai para o R2). Aceito em 2026-11-13 (decisões FP-1 a FP-8 aprovadas na T208); as
+  regras de formato, tamanho e privacidade continuam valendo.
 - Escopo: foto de perfil da **conta de acesso**, vista só pela titular em Configurações › Meu
   perfil. Não trata foto de colaborador, conteúdo documental nem anexos.
 - Relacionado:

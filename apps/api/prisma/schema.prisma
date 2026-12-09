@@ -244,7 +244,10 @@ model AccessUser {
 /// metadados), nunca o arquivo enviado. Vista so pela titular.
 model AccessUserFoto {
   userId    String   @id @map("user_id")
-  conteudo  Bytes
+  /// T239 (ADR 0022) — fotos antigas, ate irem para o R2; depois, nulo.
+  conteudo  Bytes?
+  /// T239 (ADR 0022) — chave do objeto no R2 privado (fixa por conta).
+  chave     String?
   /// Muda a cada envio; e a versao que a tela usa para trocar a imagem.
   gravadaEm DateTime @map("gravada_em")
 
