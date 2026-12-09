@@ -162,6 +162,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Suporte",
         "Segurança",
         "Permissões de acesso",
+        // T241 — Roadmap (toda conta do painel; o master cura).
+        "Roadmap",
         "Configurações",
         // T209 — Empresas e Nova empresa.
         "Empresas",
@@ -207,6 +209,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Suporte",
         "Segurança",
         "Permissões de acesso",
+        // T241 — Roadmap (toda conta do painel; o master cura).
+        "Roadmap",
         "Configurações",
         // T209 — Configurações › Empresas (o DP vê a própria).
         "Empresas",
@@ -249,6 +253,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Suporte",
         "Segurança",
         "Permissões de acesso",
+        // T241 — Roadmap (toda conta do painel; o master cura).
+        "Roadmap",
         // T221 — Administração do Sistema e as seções (só master_tecnico).
         "Administração do Sistema",
         "E-mail",
@@ -272,15 +278,18 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Minha equipe",
         "Suporte",
         "Segurança",
+        // T241 — Roadmap.
+        "Roadmap",
         "Configurações",
       ],
     ],
     // T238 — Suporte para todo papel do painel; o colaborador não tem.
-    ["financeiro", ["Suporte", "Segurança", "Configurações"]],
+    // T241 — o Roadmap também.
+    ["financeiro", ["Suporte", "Segurança", "Roadmap", "Configurações"]],
     ["colaborador", ["Segurança", "Configurações"]],
-    ["auditor", ["Suporte", "Segurança", "Configurações"]],
-    ["dpo", ["Suporte", "Segurança", "Configurações"]],
-    ["admin_tecnico", ["Suporte", "Segurança", "Configurações"]],
+    ["auditor", ["Suporte", "Segurança", "Roadmap", "Configurações"]],
+    ["dpo", ["Suporte", "Segurança", "Roadmap", "Configurações"]],
+    ["admin_tecnico", ["Suporte", "Segurança", "Roadmap", "Configurações"]],
   ];
 
   it.each(ESPERADO)(
@@ -640,8 +649,8 @@ describe("T162 — acessibilidade e estrutura", () => {
     // T218 — e Desenvolvimento: 22. T224 — e o Portal do colaborador: 23.
     // T229 — e Vagas e Banco de talentos: 25. T230 — e o Organograma: 26.
     // T232 — e a Página de carreiras: 27. T234 — e o Calendário: 28.
-    // T238 — e o Suporte: 29.
-    await waitFor(() => expect(cartoesVisiveis().length).toBe(29));
+    // T238 — e o Suporte: 29. T241 — e o Roadmap: 30.
+    await waitFor(() => expect(cartoesVisiveis().length).toBe(30));
     // T210 — Aparência fica fora do Hub (preferência de conta); T227 —
     // Novidades também.
     for (const destino of capacidadeFuncionalDe("rh").filter(

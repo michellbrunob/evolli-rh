@@ -124,6 +124,21 @@ export const PAPEIS_ADMINISTRACAO_DO_SISTEMA: readonly string[] = [
  * consulta ali parte da empresa do ator.
  */
 /**
+ * T241 — Roadmap: toda conta do painel vê o quadro, curte e sugere; o
+ * master técnico vê a curadoria. O Portal do colaborador não tem Roadmap.
+ */
+export const PAPEIS_ROADMAP: readonly string[] = [
+  "rh",
+  "dp",
+  "master_tecnico",
+  "gestor",
+  "financeiro",
+  "auditor",
+  "dpo",
+  "admin_tecnico",
+];
+
+/**
  * T238 — Suporte: toda conta do painel abre chamados e vê os próprios; o
  * master técnico atende (vê a caixa com todos). O colaborador fica de fora:
  * o Portal não tem Suporte. O servidor decide cada requisição.
@@ -634,6 +649,21 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
     ],
   },
   {
+    // T241 — Roadmap: o que vem por aí e as sugestões (rodapé do menu).
+    titulo: "Roadmap",
+    icone: "roadmap",
+    daConta: true,
+    destinos: [
+      {
+        id: "roadmap",
+        label: "Roadmap",
+        subRotulo: "O que vem por aí e sugestões",
+        estado: "funcional",
+        papeis: PAPEIS_ROADMAP,
+      },
+    ],
+  },
+  {
     // T221 — Administração do Sistema: só o master técnico (o servidor
     // recusa todas as rotas aos demais). Integrações, E-mail, Armazenamento,
     // Operação e Contas internas; as seções são sub-páginas do módulo.
@@ -986,6 +1016,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "seguranca",
     // T238 — Suporte.
     "suporte",
+    // T241 — Roadmap.
+    "roadmap",
     "configuracoes-empresas",
     "nova-empresa",
   ],
@@ -1018,6 +1050,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "seguranca",
     // T238 — Suporte.
     "suporte",
+    // T241 — Roadmap.
+    "roadmap",
     "configuracoes-empresas",
   ],
   // T221 — o master técnico tem todos os poderes do RH e do DP (a ordem é a
@@ -1056,6 +1090,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "seguranca",
     // T238 — Suporte.
     "suporte",
+    // T241 — Roadmap.
+    "roadmap",
     "configuracoes-empresas",
     "nova-empresa",
     // T221 — Administração do Sistema (só o master técnico).
@@ -1076,6 +1112,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "seguranca",
     // T238 — Suporte.
     "suporte",
+    // T241 — Roadmap.
+    "roadmap",
   ],
   financeiro: [
     "configuracoes",
@@ -1084,6 +1122,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "seguranca",
     // T238 — Suporte.
     "suporte",
+    // T241 — Roadmap.
+    "roadmap",
   ],
   colaborador: [
     "configuracoes",
@@ -1098,6 +1138,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "seguranca",
     // T238 — Suporte.
     "suporte",
+    // T241 — Roadmap.
+    "roadmap",
   ],
   dpo: [
     "configuracoes",
@@ -1106,6 +1148,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "seguranca",
     // T238 — Suporte.
     "suporte",
+    // T241 — Roadmap.
+    "roadmap",
   ],
   admin_tecnico: [
     "configuracoes",
@@ -1114,6 +1158,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "seguranca",
     // T238 — Suporte.
     "suporte",
+    // T241 — Roadmap.
+    "roadmap",
   ],
 };
 

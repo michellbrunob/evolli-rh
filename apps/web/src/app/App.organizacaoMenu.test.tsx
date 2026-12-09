@@ -326,6 +326,8 @@ describe("T211 — árvore do menu", () => {
       "Suporte",
       // T215 — Segurança (Sessões ativas e Permissões de acesso).
       "Segurança",
+      // T241 — Roadmap (rodapé, logo abaixo de Segurança).
+      "Roadmap",
       // T221 — Administração do Sistema (só master_tecnico).
       "Administração do Sistema",
       "Configurações",

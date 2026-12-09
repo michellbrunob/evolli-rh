@@ -25,6 +25,7 @@ import { RecrutamentoModule } from "./recrutamento/recrutamento.module";
 import { VersaoModule } from "./versao/versao.module";
 import { CalendarioModule } from "./calendario/calendario.module";
 import { SuporteModule } from "./suporte/suporte.module";
+import { RoadmapModule } from "./roadmap/roadmap.module";
 
 @Module({
   imports: [
@@ -68,6 +69,8 @@ import { SuporteModule } from "./suporte/suporte.module";
     CalendarioModule,
     // T238 — Suporte: chamados atendidos pelo master técnico.
     SuporteModule,
+    // T241 — Roadmap: quadro do produto; o master técnico cura.
+    RoadmapModule,
     // T227 — a release em execução, para o aviso de versão nova.
     VersaoModule,
   ],

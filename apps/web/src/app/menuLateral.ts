@@ -37,11 +37,7 @@
  * nenhuma ampliação. Os itens em desenvolvimento aparecem para todos porque
  * não abrem nada.
  */
-import {
-  IconeFolha,
-  IconeRoadmap,
-  type IconeDoEcossistema,
-} from "../ui/icones";
+import { IconeFolha, type IconeDoEcossistema } from "../ui/icones";
 
 /**
  * T211 — quem vê, no menu, as entradas da operação de pessoas (Colaboradores
@@ -228,12 +224,8 @@ export const MENU_LATERAL: readonly SecaoDoMenu[] = [
       { tipo: "modulo", grupo: "Suporte" },
       // T215 — Segurança, logo acima de Roadmap.
       { tipo: "modulo", grupo: "Segurança" },
-      {
-        tipo: "em-desenvolvimento",
-        id: "roadmap",
-        rotulo: "Roadmap",
-        icone: IconeRoadmap,
-      },
+      // T241 — Roadmap: módulo real (quadro do produto; o master cura).
+      { tipo: "modulo", grupo: "Roadmap" },
       // T221 — Administração do Sistema: só o master técnico.
       {
         tipo: "modulo",

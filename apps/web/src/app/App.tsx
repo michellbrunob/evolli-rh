@@ -182,6 +182,10 @@ import {
 } from "../screens/suporte/SuporteModulo";
 import { rotaDeSuporteDoFragmento } from "../screens/suporte/rotasDeSuporte";
 import {
+  ROADMAP_TITULO_ID,
+  RoadmapModulo,
+} from "../screens/roadmap/RoadmapModulo";
+import {
   DESENVOLVIMENTO_TITULO_ID,
   DesenvolvimentoModulo,
 } from "../screens/desenvolvimento/DesenvolvimentoModulo";
@@ -441,6 +445,8 @@ const TITULO_ID_POR_DESTINO: Record<string, string> = {
   calendario: CALENDARIO_TITULO_ID,
   // T238 — o Suporte (lista, novo e chamado: o mesmo título).
   suporte: SUPORTE_TITULO_ID,
+  // T241 — o Roadmap.
+  roadmap: ROADMAP_TITULO_ID,
   desenvolvimento: DESENVOLVIMENTO_TITULO_ID,
   recrutamento: RECRUTAMENTO_TITULO_ID,
   "pagina-de-carreiras": RECRUTAMENTO_TITULO_ID,
@@ -914,6 +920,10 @@ function conteudoDoDestino(
   if (destinoId === "suporte") {
     // T238 — Suporte: quem atende vem do servidor (a caixa do master).
     return <SuporteModulo />;
+  }
+  if (destinoId === "roadmap") {
+    // T241 — Roadmap: a curadoria (master) vem do servidor.
+    return <RoadmapModulo />;
   }
   if (destinoId === "calendario") {
     // T234 — Calendário do RH: quem edita vem do servidor (`podeEditar`).

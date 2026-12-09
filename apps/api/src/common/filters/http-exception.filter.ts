@@ -42,6 +42,10 @@ import {
   RecusaDoSuporteException,
   type CodigoDoSuporte,
 } from "../../suporte/recusa-do-suporte";
+import {
+  RecusaDoRoadmapException,
+  type CodigoDoRoadmap,
+} from "../../roadmap/recusa-do-roadmap";
 import type {
   BloqueioDoPedido,
   RecusaDeCampo,
@@ -64,13 +68,16 @@ interface ErrorBody {
     | CodigoDoPortal
     | CodigoDoRecrutamento
     | CodigoDoCalendario
-    | CodigoDoSuporte;
+    | CodigoDoSuporte
+    | CodigoDoRoadmap;
   /** T234 — Calendário: a mensagem própria (texto fixo do código). */
   mensagem?: string;
   /** T234 — Calendário: campos recusados com a mensagem fixa (sem valor). */
   camposDoCalendario?: readonly ErroDoEvento[];
   /** T238 — campos recusados do Suporte (nome e motivo). */
   camposDoSuporte?: Readonly<Record<string, string>>;
+  /** T241 — campos recusados do Roadmap (nome e motivo). */
+  camposDoRoadmap?: Readonly<Record<string, string>>;
   /** T229 — Recrutamento: campos recusados (nome e motivo, sem valor). */
   camposRecusados?: readonly ErroDoCampoDoRecrutamento[];
   /** T224 — Portal: tentativas de CPF restantes no convite. */
@@ -221,6 +228,16 @@ export class AllExceptionsFilter implements ExceptionFilter {
             codigo: exception.codigo,
             ...(Object.keys(exception.campos).length > 0
               ? { camposDoSuporte: { ...exception.campos } }
+              : {}),
+          }
+        : {}),
+      // T241 — Roadmap: código fixo e os campos recusados (nome e motivo
+      // de listas fechadas das regras). Nunca valor enviado.
+      ...(exception instanceof RecusaDoRoadmapException
+        ? {
+            codigo: exception.codigo,
+            ...(Object.keys(exception.campos).length > 0
+              ? { camposDoRoadmap: { ...exception.campos } }
               : {}),
           }
         : {}),

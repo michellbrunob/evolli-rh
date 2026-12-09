@@ -14,6 +14,7 @@ import {
   isRecrutamentoResource,
   isCalendarioResource,
   isSuporteResource,
+  isRoadmapResource,
   isContatosResource,
   isContratoResource,
   isOrganogramaResource,
@@ -150,6 +151,9 @@ export function evaluatePermission(
       }
       if (isSuporteResource(target.resource)) {
         return evaluateSuporte(subject, target);
+      }
+      if (isRoadmapResource(target.resource)) {
+        return evaluateRoadmap(subject, target);
       }
       if (isEscalaResource(target.resource)) {
         // T215 — mesma matriz das ausências (rh e dp operam na empresa
@@ -1069,6 +1073,20 @@ function evaluateSuporte(
   target: AuthorizationTarget,
 ): boolean {
   if (!["read", "create", "alter"].includes(target.action)) return false;
+  return subject.role !== "colaborador";
+}
+
+/**
+ * T241 — Roadmap (R-209, D1): toda conta do painel vê o quadro (`read`),
+ * curte e sugere (`create`). O colaborador (Portal) não tem Roadmap. A
+ * curadoria (`alter`) é só do master técnico (ramo geral do topo, e a
+ * guarda própria nas rotas).
+ */
+function evaluateRoadmap(
+  subject: AuthorizationSubject,
+  target: AuthorizationTarget,
+): boolean {
+  if (!["read", "create"].includes(target.action)) return false;
   return subject.role !== "colaborador";
 }
 

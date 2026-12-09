@@ -69,6 +69,8 @@ const ROTA_POR_DESTINO: Readonly<Record<string, string>> = {
   calendario: "#/calendario",
   // T238 — o Suporte (as subtelas vivem dentro dele).
   suporte: "#/suporte",
+  // T241 — o Roadmap (uma página só).
+  roadmap: "#/roadmap",
   // T218 — o módulo Desenvolvimento (as subtelas vivem dentro dele).
   desenvolvimento: "#/desenvolvimento",
   // T229 — o módulo Recrutamento: Vagas e o Banco de talentos (as subtelas

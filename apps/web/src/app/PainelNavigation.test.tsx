@@ -73,6 +73,8 @@ describe("estrutura dos grupos", () => {
       "Suporte",
       // T215 — Segurança (Sessões ativas e Permissões de acesso).
       "Segurança",
+      // T241 — Roadmap (quadro do produto; o master cura).
+      "Roadmap",
       // T221 — Administração do Sistema (só master_tecnico).
       "Administração do Sistema",
       "Configurações",
@@ -86,6 +88,8 @@ describe("estrutura dos grupos", () => {
       // T238 — Suporte também é da conta (todo papel do painel).
       "Suporte",
       "Segurança",
+      // T241 — Roadmap também é da conta (todo papel do painel).
+      "Roadmap",
       // T221 — Administração do Sistema também é da conta (só master_tecnico).
       "Administração do Sistema",
       "Configurações",
@@ -100,7 +104,7 @@ describe("estrutura dos grupos", () => {
       ["contas-acesso", "Permissões de acesso", undefined, "seguranca"],
     ]);
     expect(
-      daConta[3]!.destinos.map((d) => [
+      daConta[4]!.destinos.map((d) => [
         d.id,
         d.label,
         d.estado,
@@ -202,6 +206,8 @@ describe("o estado declarado bate com o código", () => {
     calendario: "src/screens/calendario/CalendarioModulo.tsx",
     // T238 — Suporte (`/v1/suporte/*`): lista, novo e chamado.
     suporte: "src/screens/suporte/SuporteModulo.tsx",
+    // T241 — Roadmap (`/v1/roadmap/*`): quadro e curadoria.
+    roadmap: "src/screens/roadmap/RoadmapModulo.tsx",
     // T218 — Desenvolvimento abre na lista de PDIs.
     desenvolvimento: "src/screens/desenvolvimento/ListaDePdis.tsx",
     // T229 — Recrutamento: a lista de vagas e o banco de talentos.
@@ -785,12 +791,12 @@ describe("módulo, submenu e destino ativo (T159 — evolução visual)", () => 
     // T229 — Recrutamento também virou módulo. T234 — e o Calendário.
     // T236 — o Hub de Benefícios saiu do menu: sobram Folha, Suporte e
     // Roadmap em desenvolvimento. T238 — o Suporte virou módulo: sobram
-    // Folha e Roadmap.
+    // Folha e Roadmap. T241 — o Roadmap também: sobra a Folha.
     const modulosNoMenu = MENU_LATERAL.flatMap((secao) =>
       secao.entradas.filter((e) => e.tipo === "modulo"),
     ).length;
-    expect(modulosNoMenu).toBe(12);
-    expect(icones.length).toBe(modulosNoMenu - 1 + 2);
+    expect(modulosNoMenu).toBe(13);
+    expect(icones.length).toBe(modulosNoMenu - 1 + 1);
     for (const icone of icones) {
       expect(icone).toHaveAttribute("aria-hidden", "true");
       expect(icone).toHaveAttribute("focusable", "false");

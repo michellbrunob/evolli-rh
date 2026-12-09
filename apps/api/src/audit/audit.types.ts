@@ -458,6 +458,11 @@ export const AUDIT_ACTIONS = [
   "suporte_chamado_avaliado",
   "suporte_anexo_baixado",
   "suporte_configuracao_alterada",
+  // T241 — Roadmap.
+  "roadmap_sugestao_enviada",
+  "roadmap_item_alterado",
+  "roadmap_item_recusado",
+  "roadmap_item_excluido",
 ] as const satisfies readonly AuditAction[];
 
 /**
@@ -628,7 +633,9 @@ export type AuditResource =
   // T238 — Suporte.
   | "suporte_chamado"
   | "suporte_anexo"
-  | "configuracao_suporte";
+  | "configuracao_suporte"
+  // T241 — Roadmap.
+  | "roadmap_item";
 
 export type RecordAuditEventInput =
   | {

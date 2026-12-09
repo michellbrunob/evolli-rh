@@ -122,6 +122,9 @@ const DESCRICAO_DO_DESTINO: Readonly<Record<string, string>> = {
   // T238 — Suporte.
   suporte:
     "Chamados com a equipe de suporte: dúvidas, problemas e sugestões, com a conversa e os arquivos salvos.",
+  // T241 — Roadmap.
+  roadmap:
+    "O que o Evolli está planejando, construindo e entregando, com curtidas e sugestões de melhoria.",
   calendario:
     "Agenda do RH e do DP com quem está fora, prazos, aniversários e tempo de casa, obrigações do mês e feriados.",
   "politicas-ferias":
