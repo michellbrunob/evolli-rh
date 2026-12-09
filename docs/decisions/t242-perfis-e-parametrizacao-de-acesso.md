@@ -1,8 +1,9 @@
 # T242 — Perfis e parametrização das permissões de acesso
 
 **Data:** 09/12/2026 · **Estado:** aberta na branch `claude/t242-perfis-permissoes`, a partir do
-squash da T241 em `main` (`7835f3e5`, PR #232). Sem PR. **Nenhuma regra muda antes da aprovação da
-proprietária:** este documento é a verificação e a lista de decisões.
+squash da T241 em `main` (`7835f3e5`, PR #232). Sem PR. A proprietária decidiu em 09/12/2026 (seção
+"Decisões da proprietária"). **Escopo da T242: a fatia 1**, antes da produção. A fatia 2 fica para a
+tarefa seguinte, já com as decisões tomadas aqui.
 
 ## Objetivo
 
@@ -54,32 +55,32 @@ sobre o RBAC. Faltam, em relação à referência: o perfil de quem administra a
 de consulta (A6), a tabela de perfis na tela, a gestão de convites pendentes, o último acesso e a
 troca de senha no painel (A10).
 
-## Decisões propostas (aguardam aprovação)
+## Decisões
 
-### Fatia 1 — Proteções de conta e credencial
+### Fatia 1 — Proteções de conta e credencial (aprovada; escopo da T242)
 
-| Item  | Antes                                               | Depois                                                                                                  |
-| ----- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| R-221 | DP desativa qualquer conta da empresa.              | Só quem pode atribuir um papel pode desativar a conta que o tem. O DP deixa de desativar RH.            |
-| R-222 | Nada protege o último responsável.                  | A empresa nunca fica sem uma conta ativa capaz de administrar contas: desativar ou rebaixar é recusado. |
-| R-223 | Conta desativada não volta.                         | Reativar conta, por quem pode criá-la, com trilha; a pessoa cria senha nova por link.                   |
-| R-224 | Não confirmado se a troca de papel encerra sessões. | Trocar o papel encerra na hora as sessões abertas da conta, com teste que prova.                        |
-| R-225 | Senha do painel só pelo "Esqueci minha senha".      | Configurações › Meu perfil: alterar senha (atual + nova) e sair de todas as outras sessões.             |
-| R-226 | Duas etapas desligada para todos.                   | Obrigatória para master técnico e para os perfis que veem salário e documento; opcional para os demais. |
-| R-227 | Leitura de salário e exportações fora da trilha.    | Leitura de salário e toda exportação entram na trilha, para qualquer papel.                             |
+| Item  | Antes                                               | Depois                                                                                                                                                                                                                  |
+| ----- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R-221 | DP desativa qualquer conta da empresa.              | Só quem pode atribuir um papel pode desativar a conta que o tem. O DP deixa de desativar RH.                                                                                                                            |
+| R-222 | Nada protege o último responsável.                  | A empresa nunca fica sem uma conta ativa capaz de administrar contas: desativar ou rebaixar é recusado.                                                                                                                 |
+| R-223 | Conta desativada não volta.                         | Reativar conta, por quem pode criá-la, com trilha; a pessoa cria senha nova por link.                                                                                                                                   |
+| R-224 | Não confirmado se a troca de papel encerra sessões. | Trocar o papel encerra na hora as sessões abertas da conta, com teste que prova.                                                                                                                                        |
+| R-225 | Senha do painel só pelo "Esqueci minha senha".      | Configurações › Meu perfil: alterar senha (atual + nova) e sair de todas as outras sessões.                                                                                                                             |
+| R-226 | Duas etapas desligada para todos.                   | Obrigatória já na entrada em produção, sem prazo de adaptação, para o master técnico e para os perfis que veem salário e documento: sem o fator, a conta só entra para cadastrá-lo. Opcional para gestor e colaborador. |
+| R-227 | Leitura de salário e exportações fora da trilha.    | Leitura de salário e toda exportação entram na trilha, para qualquer papel.                                                                                                                                             |
 
-### Fatia 2 — Perfis por função
+### Fatia 2 — Perfis por função (tarefa seguinte)
 
-| Item  | Antes                                                    | Depois                                                                                                                          |
-| ----- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| R-228 | Sem responsável pela conta no cliente.                   | Perfil **Responsável pela conta**: administra contas e empresas e lê a trilha da própria empresa. Criar empresa passa para ele. |
-| R-229 | Sem perfil de consulta.                                  | **Financeiro** (remuneração, benefícios, centro de custo, relatórios) e **Auditoria/DPO** (leitura e trilha): só leitura.       |
-| R-230 | RH e DP quase iguais.                                    | Cada um escreve na própria rotina e só lê a do outro (tabela abaixo).                                                           |
-| R-231 | RH e DP leem respostas individuais de pesquisa.          | Só o perfil que conduz a pesquisa lê respostas individuais, e nunca das anônimas.                                               |
-| R-232 | Master técnico escreve dados de negócio de toda empresa. | Master técnico só lê dados de negócio e escreve em contas, estrutura e sistema; o cliente lê a trilha do que ele fez.           |
-| R-233 | Tela sem tabela de perfis, convites e último acesso.     | Permissões de acesso ganha "O que cada perfil pode fazer", último acesso e convite pendente com reenviar e cancelar.            |
-| R-234 | Trilha sem tela.                                         | Segurança › Registros de auditoria, para Responsável pela conta e Auditoria/DPO, só da própria empresa.                         |
-| R-235 | Sobras do achado A12.                                    | Remover o que não tem efeito e alinhar menu e comentários ao que o servidor faz.                                                |
+| Item  | Antes                                                    | Depois                                                                                                                                                                              |
+| ----- | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R-228 | Sem responsável pela conta no cliente.                   | Perfil **Responsável pela conta**: administra contas e empresas e lê a trilha da própria empresa. Criar empresa passa para ele.                                                     |
+| R-229 | Sem perfil de consulta.                                  | **Financeiro** (remuneração, benefícios, centro de custo, relatórios) e **Auditoria/DPO** (leitura e trilha): só leitura.                                                           |
+| R-230 | RH e DP quase iguais.                                    | Três perfis: **RH**, **DP** e **RH e DP**. RH e DP escrevem cada um na própria rotina e só leem a do outro (tabela abaixo); **RH e DP** soma os dois, para quem acumula as funções. |
+| R-231 | RH e DP leem respostas individuais de pesquisa.          | Só o perfil que conduz a pesquisa lê respostas individuais, e nunca das anônimas.                                                                                                   |
+| R-232 | Master técnico escreve dados de negócio de toda empresa. | **Retirada.** O master técnico permanece como está: conta de administração, com as regras atuais, fora das listas de contas do cliente.                                             |
+| R-233 | Tela sem tabela de perfis, convites e último acesso.     | Permissões de acesso ganha "O que cada perfil pode fazer", último acesso e convite pendente com reenviar e cancelar.                                                                |
+| R-234 | Trilha sem tela.                                         | Segurança › Registros de auditoria, para Responsável pela conta e Auditoria/DPO, só da própria empresa.                                                                             |
+| R-235 | Sobras do achado A12.                                    | Remover o que não tem efeito e alinhar menu e comentários ao que o servidor faz.                                                                                                    |
 
 **R-230 — divisão proposta entre RH e DP**
 
@@ -92,15 +93,30 @@ troca de senha no painel (A10).
 | Solicitações, mural e calendário                                  | Escreve | Escreve |
 | Estrutura (unidades, departamentos, cargos) e contas de acesso    | Escreve | Lê      |
 
-## Perguntas para a proprietária
+## Decisões da proprietária (09/12/2026)
 
-1. A fatia 1 entra antes da produção? (Recomendado: sim.)
-2. Quem acumula RH e DP na mesma pessoa usa um perfil "RH e DP" ou duas contas? (Recomendado: um
-   perfil que soma os dois, porque a conta tem um papel só.)
-3. Duas etapas obrigatória já na entrada em produção ou com prazo de adaptação?
-4. A divisão da R-230 corresponde à rotina da empresa?
-5. O master técnico pode perder a escrita em dados de negócio (R-232), ou a operação ainda precisa
-   dela na implantação?
+1. **A fatia 1 entra antes da produção:** sim.
+2. **Quem acumula RH e DP:** um perfil só, "RH e DP" (R-230). A conta continua com um papel.
+3. **Duas etapas:** obrigatória já na entrada em produção, sem prazo de adaptação (R-226).
+4. **Divisão entre RH e DP:** vale em parte. A empresa tem RH e DP, e a gerente de RH também
+   exerce o DP: ela usa o perfil "RH e DP". A tabela da R-230 é conferida linha a linha com a
+   proprietária na abertura da fatia 2.
+5. **Master técnico:** permanece como está, conta de administração com as regras atuais, e não
+   aparece nas listas de contas e de usuários do cliente (R-232 retirada).
+
+### Conferência das decisões contra o código
+
+- **Duas etapas (R-226):** o cadastro do fator, os códigos de recuperação e a segunda etapa do
+  login já existem; estão desligados por um interruptor do ambiente, e nada obriga perfil algum.
+  Ligar exige, no ambiente de produção, o interruptor e a chave de cifragem do fator, que é
+  configuração da operação e não entra no repositório. O cadastro mostra a chave para digitar; não
+  há código para escanear.
+- **Troca de papel (R-224):** a troca não encerra as sessões da conta; a desativação encerra.
+- **Master técnico (decisão 5):** o cliente já não vê contas master na lista. Quem é master vê as
+  outras contas master na lista geral quando não há empresa escolhida, e em Administração do Sistema
+  › Contas internas. A T242 confere, com teste, que nenhuma lista do cliente mostra conta master.
+- **Perfil "RH e DP" (decisão 2):** é um papel novo, com migração; fica na fatia 2, porque a fatia
+  1 não tira nenhuma permissão de quem hoje é RH.
 
 ## Fora do escopo
 

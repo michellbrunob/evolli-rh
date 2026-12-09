@@ -3688,10 +3688,10 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t244-modelos-email.md](../docs/decisions/t244-modelos-email.md).
 
-## Perfis e parametrização das permissões de acesso — T242 (aguarda decisão; sem PR)
+## Permissões de acesso: proteções de conta e credencial — T242 (em andamento; sem PR)
 
-| Tarefa | Estado              | Escopo                                                                                         |
-| ------ | ------------------- | ---------------------------------------------------------------------------------------------- |
-| T242   | **Aguarda decisão** | Verificação dos papéis e permissões e decisões propostas (R-221 a R-235); nenhuma regra mudou. |
+| Tarefa | Estado           | Escopo                                                                                                  |
+| ------ | ---------------- | ------------------------------------------------------------------------------------------------------- |
+| T242   | **Em andamento** | Verificação dos papéis e permissões; fatia 1 aprovada (R-221 a R-227): proteções de conta e credencial. |
 
 **Decisão:** [t242-perfis-e-parametrizacao-de-acesso.md](../docs/decisions/t242-perfis-e-parametrizacao-de-acesso.md).

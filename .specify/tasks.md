@@ -3901,15 +3901,17 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         [documento de decisão](../docs/decisions/t244-modelos-email.md).
       - **Fora de escopo:** tutoriais em vídeo e contatos externos no rodapé.
 
-141.  **T242 - Perfis e parametrização das permissões de acesso**
-      - **Estado:** aberta na própria branch, sobre o squash da T244 em `main` (`f6f1d58c`,
-        PR #234). Sem PR. Aguarda a decisão da proprietária: nenhuma regra muda antes.
+141.  **T242 - Permissões de acesso: proteções de conta e credencial**
+      - **Estado:** em andamento na própria branch, sobre o squash da T244 em `main` (`f6f1d58c`,
+        PR #234). Sem PR. Decisões da proprietária registradas em 09/12/2026.
       - **Objetivo:** verificar se papéis e permissões estão adequados às rotinas de RH e DP e às
         boas práticas (menor privilégio, segregação de funções, necessidade de conhecer) e
-        parametrizar o que faltar, em duas fatias: proteções de conta e credencial, e perfis por
-        função, conforme o
+        entregar a fatia 1, antes da produção: quem desativa quem, último responsável, reativação,
+        sessões na troca de papel, senha e sessões no painel, duas etapas obrigatória e trilha de
+        salário e exportações (R-221 a R-227), conforme o
         [documento de decisão](../docs/decisions/t242-perfis-e-parametrizacao-de-acesso.md).
-      - **Fora de escopo:** permissão configurável por pessoa ou por tela, limite de vagas e
+      - **Fora de escopo:** os perfis por função (fatia 2, tarefa seguinte), mudanças no master
+        técnico, permissão configurável por pessoa ou por tela, limite de vagas e
         entrada por provedor externo.
 
 ## Regra obrigatória para as próximas tarefas

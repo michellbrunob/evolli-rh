@@ -12,14 +12,14 @@
   },
   "nextTask": {
     "id": "T242",
-    "status": "perfis_e_parametrizacao_de_acesso_aguardando_decisao",
-    "reason": "T244 (modelos de e-mail) integrada em main pela PR #234 (squash f6f1d58c), sobre a T243 (PR #233, squash 19b9a885); ambas convergidas no primeiro commit da T242. T242 (perfis e parametrização das permissões de acesso) aberta com a verificação e as decisões propostas em docs/decisions/t242-perfis-e-parametrizacao-de-acesso.md; nenhuma regra muda antes da aprovação da proprietária."
+    "status": "protecoes_de_conta_e_credencial_em_andamento",
+    "reason": "T244 (modelos de e-mail) integrada em main pela PR #234 (squash f6f1d58c), sobre a T243 (PR #233, squash 19b9a885); ambas convergidas no primeiro commit da T242. T242 (perfis e parametrização das permissões de acesso) aberta com a verificação e as decisões propostas em docs/decisions/t242-perfis-e-parametrizacao-de-acesso.md; a proprietária aprovou em 09/12/2026 a fatia 1 (proteções de conta e credencial, R-221 a R-227) como escopo da T242, antes da produção; a fatia 2 (perfis por função) fica para a tarefa seguinte."
   },
   "openDeliveries": [
     {
       "id": "T242",
       "pullRequest": null,
-      "status": "perfis_e_parametrizacao_de_acesso_aguardando_decisao"
+      "status": "protecoes_de_conta_e_credencial_em_andamento"
     }
   ],
   "requiredArtifacts": [
