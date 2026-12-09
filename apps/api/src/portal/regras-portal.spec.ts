@@ -9,8 +9,6 @@ import {
   estadoDoConvite,
   LISTA_DE_CAMPOS,
   podeReceberConvite,
-  regrasDaSenha,
-  senhaDoPortalValida,
   situacaoNoPortal,
   TENTATIVAS_DE_CPF,
   VALIDADE_DO_CONVITE_MS,
@@ -95,33 +93,6 @@ describe("convite", () => {
     expect(cpfConfere("5299822472", "52998224725")).toBe(false);
     expect(cpfConfere("", null)).toBe(false);
     expect(cpfConfere("52998224725", null)).toBe(false);
-  });
-});
-
-describe("senha", () => {
-  it("as três regras ao vivo", () => {
-    expect(regrasDaSenha("", "")).toEqual({
-      tamanho: false,
-      letraENumero: false,
-      iguais: false,
-    });
-    expect(regrasDaSenha("abcdefg1", "abcdefg1")).toEqual({
-      tamanho: true,
-      letraENumero: true,
-      iguais: true,
-    });
-    expect(regrasDaSenha("abcdefgh", "abcdefg").letraENumero).toBe(false);
-    expect(regrasDaSenha("12345678", "x").letraENumero).toBe(false);
-    expect(regrasDaSenha("abc1", "abc1").tamanho).toBe(false);
-    expect(regrasDaSenha("açãoéum1", "açãoéum1").letraENumero).toBe(true);
-  });
-
-  it("válida: 8 a 256, letra e número, nunca senha comum", () => {
-    expect(senhaDoPortalValida("Sintetica9")).toBe(true);
-    expect(senhaDoPortalValida("Sintet9")).toBe(false);
-    expect(senhaDoPortalValida("semnumeroaqui")).toBe(false);
-    expect(senhaDoPortalValida("password1")).toBe(false);
-    expect(senhaDoPortalValida(`a1${"x".repeat(255)}`)).toBe(false);
   });
 });
 

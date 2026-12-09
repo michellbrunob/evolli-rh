@@ -45,7 +45,7 @@ const ADMIN_DB = "evolli_test";
 const MIGRATOR_PASSWORD = "migrator_test_pw";
 const APP_PASSWORD = "app_test_pw";
 
-const SENHA_SINTETICA = "senha-sintetica-mfa-bem-longa";
+const SENHA_SINTETICA = "senha-sintetica-mfa-bem-longa-2026";
 
 async function runInfraScript(
   container: StartedTestContainer,

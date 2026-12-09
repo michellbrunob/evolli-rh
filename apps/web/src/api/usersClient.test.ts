@@ -166,7 +166,7 @@ describe("usersClient", () => {
 
       await criarConta({
         email: "novo@example.test",
-        password: "senha-sintetica-bem-longa",
+        password: "senha-sintetica-bem-longa-2026",
         role: "colaborador",
         companyId: "empresa-sintetica",
       });
@@ -186,7 +186,7 @@ describe("usersClient", () => {
       ) as Record<string, unknown>;
       expect(body).toEqual({
         email: "novo@example.test",
-        password: "senha-sintetica-bem-longa",
+        password: "senha-sintetica-bem-longa-2026",
         role: "colaborador",
         companyId: "empresa-sintetica",
       });
@@ -200,7 +200,7 @@ describe("usersClient", () => {
 
       await criarConta({
         email: "novo@example.test",
-        password: "senha-sintetica-bem-longa",
+        password: "senha-sintetica-bem-longa-2026",
         role: "colaborador",
         companyId: "empresa-sintetica",
       });
@@ -235,7 +235,7 @@ describe("usersClient", () => {
 
       const erro = await criarConta({
         email: "novo@example.test",
-        password: "senha-sintetica-bem-longa",
+        password: "senha-sintetica-bem-longa-2026",
         role: "colaborador",
         companyId: "empresa-sintetica",
       }).catch((e: unknown) => e);
