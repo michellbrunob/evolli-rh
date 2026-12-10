@@ -142,5 +142,13 @@ repositório, nos testes, nos commits nem na PR.
   lugar de "Limpar escolha"); visto no escolhido; lápis (renomear, só o nome) e lixeira
   (inativar, com confirmação) para o RH em Departamento, Centro de custo e Unidade. A escolha
   segue anunciada ao leitor de tela, sem texto visível.
-- **Situação:** pronto (testes do seletor e da tela, prova por mutação; conferido na prévia). A
-  Área continua como lista simples; o "+" do cadastro rápido segue ao lado do campo.
+- **Situação:** pronto (testes do seletor e da tela, prova por mutação; conferido na prévia). A Área passa ao mesmo seletor no AJ-09; o "+" sai no AJ-09.
+
+### AJ-09 — Sem o "+" ao lado dos campos; Área no mesmo seletor
+
+- **Pedido do RH:** tirar o "+" de ao lado de Departamento e Unidade (como na referência, a
+  criação é pela busca "Buscar ou criar…"); a Área com o mesmo seletor, lápis e lixeira.
+- **Feito (parte 1):** o "+" e o cadastro rápido saíram da Nova admissão; criar segue pelo
+  «Criar …» da busca (T197). A proteção de edição pendente (T189 B1) passou a ser provada com a
+  janela de renomear.
+- **Situação:** parte 1 pronta; a Área vem na parte 2.

@@ -1773,6 +1773,19 @@ describe("T189 (B1/N1) — referência rápida pendente e conferência antes de 
    * (`ModalReferenciaRapida.test.tsx`, T189 B1).
    */
   async function abrirReferenciaRapida() {
+    // T247 (AJ-09) — sem o "+": a janela com nome digitável é a de renomear
+    // (lápis na lista do seletor), aberta sobre um departamento existente.
+    vi.mocked(listarDepartamentos).mockResolvedValue(
+      pagina([
+        {
+          id: "departamento-sintetico-existente",
+          codigo: "DEP_EXISTENTE",
+          nome: "Departamento Existente",
+          empresaId: EMPRESA_ALFA.id,
+          status: "ativo",
+        },
+      ]) as never,
+    );
     await abrirNovaAdmissaoPorRota();
     const etapas = within(conteudoDoCadastro());
     fireEvent.change(campoPeloRotulo(/Nome completo/, conteudoDoCadastro()), {
@@ -1802,12 +1815,17 @@ describe("T189 (B1/N1) — referência rápida pendente e conferência antes de 
         ].map((h) => h.textContent),
       ).toEqual([expect.stringMatching(/Dados profissionais$/)]),
     );
-    const mais = await etapas.findByRole("button", {
-      name: "Cadastrar novo departamento",
+    const mostrar = await etapas.findByRole("button", {
+      name: "Mostrar opções de Departamento",
     });
-    await waitFor(() => expect(mais).toBeEnabled());
-    fireEvent.click(mais);
-    await screen.findByRole("dialog", { name: "Cadastrar departamento" });
+    await waitFor(() => expect(mostrar).toBeEnabled());
+    fireEvent.click(mostrar);
+    fireEvent.click(
+      await etapas.findByRole("button", {
+        name: "Editar Departamento Existente",
+      }),
+    );
+    await screen.findByRole("dialog", { name: "Renomear departamento" });
   }
   const campoDaReferencia = (rotulo: RegExp) =>
     within(
@@ -1869,7 +1887,7 @@ describe("T189 (B1/N1) — referência rápida pendente e conferência antes de 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(trocarEmpresaDoContexto).toHaveBeenCalledWith(EMPRESA_ALFA.id);
     expect(
-      screen.getByRole("dialog", { name: "Cadastrar departamento" }),
+      screen.getByRole("dialog", { name: "Renomear departamento" }),
     ).toBeInTheDocument();
     expect(campoDaReferencia(/^Nome/).value).toBe("Departamento Guardado");
     expect(seletorDoMenu()).toHaveTextContent("Empresa Alfa");
@@ -1905,7 +1923,7 @@ describe("T189 (B1/N1) — referência rápida pendente e conferência antes de 
     );
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(
-      screen.queryByRole("dialog", { name: "Cadastrar departamento" }),
+      screen.queryByRole("dialog", { name: "Renomear departamento" }),
     ).toBeNull();
     expect(document.body.textContent).not.toContain("Departamento Rascunho");
     expect(document.body.textContent).not.toContain(
@@ -1941,9 +1959,10 @@ describe("T189 (B1/N1) — referência rápida pendente e conferência antes de 
     );
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(
-      screen.getByRole("dialog", { name: "Cadastrar departamento" }),
+      screen.getByRole("dialog", { name: "Renomear departamento" }),
     ).toBeInTheDocument();
-    expect(campoDaReferencia(/^Nome/).value).toBe("");
+    // T247 (AJ-09) — a janela de renomear abre com o nome atual.
+    expect(campoDaReferencia(/^Nome/).value).toBe("Departamento Existente");
     expect(
       (
         campoPeloRotulo(

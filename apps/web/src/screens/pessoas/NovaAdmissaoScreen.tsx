@@ -196,11 +196,7 @@ import {
   normalizarTelefone,
   validarContatos,
 } from "./contatosColaborador";
-import {
-  ModalReferenciaRapida,
-  type ReferenciaCriada,
-  type TipoReferenciaRapida,
-} from "./ModalReferenciaRapida";
+import { type TipoReferenciaRapida } from "./ModalReferenciaRapida";
 import {
   ModalCriacaoInline,
   type TipoReferenciaInline,
@@ -318,13 +314,6 @@ function comReferenciaNova<T extends Referencia>(
     ? [...sem, nova]
     : [...sem.slice(0, posicao), nova, ...sem.slice(posicao)];
 }
-
-/** T180 — nome acessível do "+" de cada seletor. */
-const ROTULO_DO_BOTAO_REFERENCIA: Record<TipoReferenciaRapida, string> = {
-  departamento: "Cadastrar novo departamento",
-  cargo: "Cadastrar novo cargo",
-  unidade: "Cadastrar nova unidade",
-};
 
 // T178 — preenchimento ASSISTIDO do endereço pelo CEP: a consulta e o que
 // fazer com a resposta ficam em `cepAssistido.ts` (T181), compartilhados com
@@ -1258,11 +1247,6 @@ export function NovaAdmissaoScreen({
   /** Só a resposta mais recente de áreas vale (troca rápida de departamento). */
   const pedidoAreasRef = useRef(0);
   const sucessoTituloRef = useRef<HTMLHeadingElement | null>(null);
-  /** T180 — a referência em cadastro rápido; `null` com o modal fechado. */
-  const [referenciaEmCadastro, setReferenciaEmCadastro] =
-    useState<TipoReferenciaRapida | null>(null);
-  /** T180 — gatilho de uma vez só: devolver o foco ao seletor da referência. */
-  const focarSeletorRef = useRef<TipoReferenciaRapida | null>(null);
   /**
    * T180 (revisão) — versão da leitura de cada referência do cadastro rápido.
    * A criação e cada recarga a avançam, e a resposta de uma recarga só vale se
@@ -1441,16 +1425,6 @@ export function NovaAdmissaoScreen({
     focarEnviarFotoRef.current = false;
     document.getElementById(ID_FOTO_ENVIAR)?.focus();
   }, [foto]);
-
-  // T180 — ao fechar o cadastro rápido por qualquer caminho, o foco vai ao
-  // SELETOR, não ao "+". Este efeito roda depois da limpeza do `Modal`, que
-  // devolve o foco a quem o abriu (o botão), e assim prevalece.
-  useEffect(() => {
-    if (referenciaEmCadastro || !focarSeletorRef.current) return;
-    const campo = focarSeletorRef.current;
-    focarSeletorRef.current = null;
-    document.getElementById(ID_DO_CAMPO[campo])?.focus();
-  }, [referenciaEmCadastro]);
 
   // T197 — ao fechar a confirmação da criação inline por qualquer caminho, o
   // foco volta ao campo de busca do seletor (depois da limpeza do `Modal`).
@@ -1662,108 +1636,6 @@ export function NovaAdmissaoScreen({
     } finally {
       if (pedido === pedidoAreasRef.current) setCarregandoAreas(false);
     }
-  }
-
-  // ---- T180 — cadastro rápido de Departamento, Cargo e Unidade ------------
-
-  /** Fecha o modal sem tocar na admissão; o foco volta ao seletor. */
-  function fecharCadastroRapido() {
-    focarSeletorRef.current = referenciaEmCadastro;
-    setReferenciaEmCadastro(null);
-  }
-
-  /**
-   * 201: a referência entra nas opções e fica escolhida pelo MESMO caminho
-   * da troca manual do seletor — no Departamento, o que limpa e recarrega as
-   * Áreas. O erro do campo sai junto, e o foco volta ao seletor.
-   */
-  function referenciaCriada(
-    tipo: TipoReferenciaRapida,
-    criada: ReferenciaCriada,
-  ) {
-    // Uma recarga ainda em curso foi lida antes desta criação: fica obsoleta.
-    versaoDaListaRef.current[tipo] += 1;
-    switch (tipo) {
-      case "departamento":
-        setOpcoes((prev) => ({
-          ...prev,
-          departamentos: comReferenciaNova(prev.departamentos, criada),
-        }));
-        setExistemAtivos((prev) => ({ ...prev, departamento: true }));
-        void selecionarDepartamento(criada.id);
-        break;
-      case "cargo":
-        setOpcoes((prev) => ({
-          ...prev,
-          cargos: comReferenciaNova(prev.cargos, criada),
-        }));
-        setExistemAtivos((prev) => ({ ...prev, cargo: true }));
-        atualizar("cargoId", criada.id, "cargo", "lotacao");
-        break;
-      case "unidade":
-        setOpcoes((prev) => ({
-          ...prev,
-          unidades: comReferenciaNova(prev.unidades, criada),
-        }));
-        atualizar("unidadeId", criada.id, "unidade", "lotacao");
-        break;
-    }
-    focarSeletorRef.current = tipo;
-    setReferenciaEmCadastro(null);
-  }
-
-  /**
-   * Rede ou 5xx no cadastro rápido: o servidor pode ter gravado. T196 — a
-   * busca daquela referência é descartada e relida na próxima abertura do
-   * seletor; aqui, uma leitura de um item confere se o servidor responde (e,
-   * para Departamento e Cargo, se já existe algum ativo). Responde se a lista
-   * foi de fato atualizada: `false` quando a leitura falhou ou chegou
-   * obsoleta, depois de uma criação ou de outra recarga. A escolha atual
-   * nunca muda aqui.
-   */
-  async function recarregarReferencia(
-    tipo: TipoReferenciaRapida,
-  ): Promise<boolean> {
-    const versao = ++versaoDaListaRef.current[tipo];
-    const vigente = () => versao === versaoDaListaRef.current[tipo];
-    const filtro = { status: "ativo", tamanhoPagina: 1 };
-    try {
-      const { total } = await {
-        departamento: listarDepartamentos,
-        cargo: listarCargos,
-        unidade: listarUnidades,
-      }[tipo](filtro);
-      if (!vigente()) return false;
-      if (tipo === "departamento" || tipo === "cargo") {
-        setExistemAtivos((prev) => ({ ...prev, [tipo]: total > 0 }));
-      }
-      setVersaoDaBusca((prev) => ({ ...prev, [tipo]: prev[tipo] + 1 }));
-      return true;
-    } catch {
-      // A busca atual fica; o modal diz que ela não pôde ser atualizada.
-      return false;
-    }
-  }
-
-  /**
-   * O "+" ao lado do seletor: só para o RH. Desabilitado enquanto as opções
-   * carregam, sem empresa resolvida e durante o envio da admissão; na tela
-   * de sucesso o formulário nem existe.
-   */
-  function botaoNovaReferencia(tipo: TipoReferenciaRapida): ReactNode {
-    if (papelDoAtor !== "rh" && papelDoAtor !== "master_tecnico") return null;
-    return (
-      <Button
-        type="button"
-        variant="secondary"
-        className="nova-admissao__botao-referencia"
-        aria-label={ROTULO_DO_BOTAO_REFERENCIA[tipo]}
-        disabled={carregandoOpcoes || !empresa || salvando}
-        onClick={() => setReferenciaEmCadastro(tipo)}
-      >
-        <span aria-hidden="true">+</span>
-      </Button>
-    );
   }
 
   // ---- T197 — criação inline a partir da busca ----------------------------
@@ -3100,7 +2972,6 @@ export function NovaAdmissaoScreen({
                     listar={consultaDe(listarDepartamentos)}
                     desabilitado={carregandoOpcoes}
                     versao={versaoDaBusca.departamento}
-                    acao={botaoNovaReferencia("departamento")}
                     criacao={criacaoDe("departamento")}
                     aviso={avisoDaCriacao.departamento}
                     gestao={gestaoDe("departamento")}
@@ -3183,7 +3054,6 @@ export function NovaAdmissaoScreen({
                   listar={consultaDe(listarUnidades)}
                   desabilitado={carregandoOpcoes}
                   versao={versaoDaBusca.unidade}
-                  acao={botaoNovaReferencia("unidade")}
                   criacao={criacaoDe("unidade")}
                   aviso={avisoDaCriacao.unidade}
                   gestao={gestaoDe("unidade")}
@@ -3900,18 +3770,6 @@ export function NovaAdmissaoScreen({
           </p>
         ) : null}
       </Modal>
-
-      {/* T180 — cadastro rápido de Departamento, Cargo ou Unidade: modal
-          curto, fora do formulário da admissão, que nada perde ao fechar. */}
-      {empresa ? (
-        <ModalReferenciaRapida
-          tipo={referenciaEmCadastro}
-          empresaId={empresa.id}
-          onFechar={fecharCadastroRapido}
-          onCriada={referenciaCriada}
-          onRecarregar={recarregarReferencia}
-        />
-      ) : null}
 
       {/* T247 (AJ-08) — renomear ou inativar, pedido no seletor. */}
       <ModalGestaoReferencia

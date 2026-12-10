@@ -193,12 +193,6 @@
   color: var(--color-ink-muted);
 }
 
-/* Com o "+" ao lado, a seta fica dentro do campo, antes dele. */
-.seletor-referencia__linha:has(> .nova-admissao__botao-referencia)
-  > .seletor-referencia__botao {
-  right: calc(var(--botao-icone) + var(--space-xs) + var(--space-xxs));
-}
-
 .seletor-referencia__painel {
   position: absolute;
   z-index: 20;

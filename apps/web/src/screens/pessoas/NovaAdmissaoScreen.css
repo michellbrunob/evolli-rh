@@ -251,12 +251,6 @@
   min-width: 0;
 }
 
-.nova-admissao__botao-referencia {
-  flex: 0 0 auto;
-  padding: 0;
-  font-size: var(--text-lead);
-}
-
 /* T180 — os dois campos do modal de cadastro rápido, em coluna. */
 .nova-admissao__referencia-form {
   display: grid;
