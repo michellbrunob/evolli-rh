@@ -12,19 +12,19 @@ import {
 
 // T243 — a regra única de senha, a mesma em todas as telas.
 describe("regra única de senha", () => {
-  it("12 a 256 caracteres, com letra e número", () => {
-    expect(SENHA_MINIMO).toBe(12);
+  it("8 a 256 caracteres, com letra e número (T246)", () => {
+    expect(SENHA_MINIMO).toBe(8);
     expect(SENHA_MAXIMO).toBe(256);
     expect(AJUDA_DA_SENHA).toBe(
-      "Use pelo menos 12 caracteres, com letra e número. Evite senhas comuns.",
+      "Use pelo menos 8 caracteres, com letra e número. Evite senhas comuns.",
     );
   });
 
   it("o que falta, conferido na tela (a lista de senhas comuns é do servidor)", () => {
-    expect(faltasDaSenha("Sintetica12a")).toEqual([]);
-    expect(faltasDaSenha("Sintetica1a")).toEqual(["too_short"]);
-    expect(faltasDaSenha("Sinteticaabc")).toEqual(["missing_number"]);
-    expect(faltasDaSenha("123456789012")).toEqual(["missing_letter"]);
+    expect(faltasDaSenha("Sinte12a")).toEqual([]);
+    expect(faltasDaSenha("Sinte1a")).toEqual(["too_short"]);
+    expect(faltasDaSenha("Sinteabc")).toEqual(["missing_number"]);
+    expect(faltasDaSenha("13572468")).toEqual(["missing_letter"]);
     expect(faltasDaSenha("curta")).toEqual(["too_short", "missing_number"]);
     expect(faltasDaSenha("açãoéumaçã12")).toEqual([]);
     expect(faltasDaSenha(`a1${"x".repeat(255)}`)).toEqual(["too_long"]);
@@ -36,12 +36,12 @@ describe("regra única de senha", () => {
       letraENumero: false,
       iguais: false,
     });
-    expect(regrasDaSenha("Sintetica1a", "Sintetica1a")).toEqual({
+    expect(regrasDaSenha("Sinte1a", "Sinte1a")).toEqual({
       tamanho: false,
       letraENumero: true,
       iguais: true,
     });
-    expect(regrasDaSenha("Sintetica12a", "Sintetica12a")).toEqual({
+    expect(regrasDaSenha("Sinte12a", "Sinte12a")).toEqual({
       tamanho: true,
       letraENumero: true,
       iguais: true,
@@ -51,7 +51,7 @@ describe("regra única de senha", () => {
 
   it("diz exatamente o que faltou", () => {
     expect(mensagemDasFaltas(["too_short"])).toBe(
-      "A senha precisa ter pelo menos 12 caracteres.",
+      "A senha precisa ter pelo menos 8 caracteres.",
     );
     expect(mensagemDasFaltas(["missing_number"])).toBe(
       "A senha precisa ter um número.",
@@ -62,10 +62,10 @@ describe("regra única de senha", () => {
     expect(
       mensagemDasFaltas(["too_short", "missing_letter", "missing_number"]),
     ).toBe(
-      "A senha precisa ter pelo menos 12 caracteres, uma letra e um número.",
+      "A senha precisa ter pelo menos 8 caracteres, uma letra e um número.",
     );
     expect(mensagemDasFaltas(["too_short", "missing_number"])).toBe(
-      "A senha precisa ter pelo menos 12 caracteres e um número.",
+      "A senha precisa ter pelo menos 8 caracteres e um número.",
     );
     expect(mensagemDasFaltas(["too_long"])).toBe(
       "A senha pode ter no máximo 256 caracteres.",
@@ -74,7 +74,7 @@ describe("regra única de senha", () => {
       "Essa senha é comum demais. Escolha outra.",
     );
     expect(mensagemDasFaltas(["too_short", "common_password"])).toBe(
-      "A senha precisa ter pelo menos 12 caracteres. Essa senha é comum demais. Escolha outra.",
+      "A senha precisa ter pelo menos 8 caracteres. Essa senha é comum demais. Escolha outra.",
     );
     expect(mensagemDasFaltas(["same_as_current"])).toBe(
       "A senha nova precisa ser diferente da atual.",

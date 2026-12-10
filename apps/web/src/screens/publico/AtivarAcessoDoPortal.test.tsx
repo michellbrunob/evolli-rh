@@ -223,7 +223,7 @@ describe("T224 — ativação", () => {
     await waitFor(() => expect(window.location.hash).toBe("#/portal/inicio"));
   });
 
-  it("T243 — 11 caracteres e 12 sem número não habilitam; a recusa do servidor diz o que faltou", async () => {
+  it("T246 — 7 caracteres e 8 sem número não habilitam; a recusa do servidor diz o que faltou", async () => {
     vi.mocked(confirmarIdentidade).mockResolvedValue({
       emailLogin: "pessoa@example.test",
       telefone: null,
@@ -240,7 +240,7 @@ describe("T224 — ativação", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     const senha = await screen.findByLabelText("Senha");
-    expect(senha).toHaveAttribute("placeholder", "Mínimo de 12 caracteres");
+    expect(senha).toHaveAttribute("placeholder", "Mínimo de 8 caracteres");
     fireEvent.click(screen.getByRole("checkbox"));
     const criar = screen.getByRole("button", { name: "Criar conta e entrar" });
     const digitar = (valor: string) => {
@@ -249,12 +249,12 @@ describe("T224 — ativação", () => {
         target: { value: valor },
       });
     };
-    digitar("Sintetica1a");
+    digitar("Sinte1a");
     expect(criar).toBeDisabled();
-    expect(screen.getByText(/Pelo menos 12 caracteres/)).toBeInTheDocument();
-    digitar("Sinteticaabc");
+    expect(screen.getByText(/Pelo menos 8 caracteres/)).toBeInTheDocument();
+    digitar("Sinteabc");
     expect(criar).toBeDisabled();
-    digitar("Sintetica12a");
+    digitar("Sinte12a");
     expect(criar).toBeEnabled();
     fireEvent.click(criar);
     expect(await screen.findByRole("alert")).toHaveTextContent(

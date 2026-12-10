@@ -643,7 +643,7 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       const token = await tokenDoUltimoConvite(pessoaA.id);
       // T243 — a regra única: 12+ caracteres, letra e número.
       const recusas: [string, string[]][] = [
-        ["Sintetica1a", ["too_short"]],
+        ["Sinte1a", ["too_short"]],
         ["Sinteticaabc", ["missing_number"]],
         ["123456789012", ["missing_letter"]],
         ["password1234", ["common_password"]],
@@ -1575,7 +1575,7 @@ describe("T224 — Portal do colaborador (e2e)", () => {
         .expect(422);
       expect(errada.body.codigo).toBe("senha_atual_incorreta");
       const fraca = await post("/v1/portal/eu/senha", portalA)
-        .send({ senhaAtual: SENHA_DO_PORTAL, novaSenha: "Sintetica1a" })
+        .send({ senhaAtual: SENHA_DO_PORTAL, novaSenha: "Sinte1a" })
         .expect(422);
       expect(fraca.body.codigo).toBe("senha_fraca");
       expect(fraca.body.faltas).toEqual(["too_short"]);
@@ -1608,34 +1608,34 @@ describe("T224 — Portal do colaborador (e2e)", () => {
         );
         return decodeURIComponent(casado![1]!);
       };
-      // 11 caracteres, letra e número: recusada para as duas contas.
+      // T246 — 7 caracteres, letra e número: recusada para as duas contas.
       for (const email of [pessoaA.email, "rh.prta@example.test"]) {
         const curta = await publico("/v1/auth/password/reset")
           .send({
             token: await tokenDoReset(email),
-            newPassword: "Nova2028abc",
+            newPassword: "Nova202",
           })
           .expect(422);
         expect(curta.body.codigo).toBe("senha_fraca");
         expect(curta.body.faltas).toEqual(["too_short"]);
       }
-      // 12 sem número: recusada.
+      // 8 sem número: recusada.
       const semNumero = await publico("/v1/auth/password/reset")
         .send({
           token: await tokenDoReset("rh.prta@example.test"),
-          newPassword: "Novasenhaabc",
+          newPassword: "Novasenh",
         })
         .expect(422);
       expect(semNumero.body.faltas).toEqual(["missing_number"]);
       await prisma.accessLoginAttempt.deleteMany({});
-      // 12 com letra e número: vale para o Portal.
+      // T246 — 8 com letra e número: vale para o Portal.
       await publico("/v1/auth/password/reset")
         .send({
           token: await tokenDoReset(pessoaA.email),
-          newPassword: "Nova2028abcd",
+          newPassword: "Nova2028",
         })
         .expect(204);
-      portalA = await login(pessoaA.email, "Nova2028abcd");
+      portalA = await login(pessoaA.email, "Nova2028");
     });
   });
 

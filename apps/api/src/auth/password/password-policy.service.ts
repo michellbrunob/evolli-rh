@@ -2,10 +2,11 @@ import { HttpException, HttpStatus, Injectable } from "@nestjs/common";
 import { isCommonPassword } from "./common-passwords";
 
 // T243 — uma só regra para TODAS as contas (painel e Portal do colaborador),
-// decisão da proprietária de 09/12/2026 (ADR 0003 §4, revisada): pelo menos
-// 12 caracteres, com letra e número, nunca uma senha comum. O teto de 256 é
-// limite técnico anti-abuso (payload/DoS), o mesmo para todas as contas.
-export const PASSWORD_MIN_LENGTH = 12;
+// decisão da proprietária de 09/12/2026 (ADR 0003 §4, revisada), com o mínimo
+// revisto em 10/12/2026 (T246): pelo menos 8 caracteres, com letra e número,
+// nunca uma senha comum. O teto de 256 é limite técnico anti-abuso
+// (payload/DoS), o mesmo para todas as contas.
+export const PASSWORD_MIN_LENGTH = 8;
 export const PASSWORD_MAX_LENGTH = 256;
 
 /** O que faltou na senha (lista fechada; nunca leva o valor). */

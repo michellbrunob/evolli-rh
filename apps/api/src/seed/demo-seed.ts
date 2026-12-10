@@ -33,7 +33,7 @@ import { PasswordHashService } from "../auth/password/password-hash.service";
 export const MARCA_DEMO = "Demo";
 
 /**
- * Senha única dos perfis sintéticos. Atende à regra única (T243: 12+, letra e número) e é
+ * Senha única dos perfis sintéticos. Atende à regra única (T243/T246: 8+, letra e número) e é
  * deliberadamente autodescritiva: quem a vir num log ou numa tela sabe que é
  * de demonstração. Nunca deve existir fora de um banco local.
  */

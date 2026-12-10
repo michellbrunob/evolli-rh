@@ -134,13 +134,15 @@ describe("T221 — Criar senha nova pelo link", () => {
     render(<RedefinirSenha hashInicial="#/redefinir-senha?token=t" />);
     expect(
       screen.getByText(
-        "Use pelo menos 12 caracteres, com letra e número. Evite senhas comuns.",
+        "Use pelo menos 8 caracteres, com letra e número. Evite senhas comuns.",
       ),
     ).toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/15 caracteres|pelo menos 8/);
+    expect(document.body.textContent).not.toMatch(
+      /15 caracteres|12 caracteres/,
+    );
   });
 
-  it("T243 — diz o que faltou antes de enviar: 11 caracteres e 12 sem número", () => {
+  it("T246 — diz o que faltou antes de enviar: 7 caracteres e 8 sem número", () => {
     render(<RedefinirSenha hashInicial="#/redefinir-senha?token=t" />);
     const tentar = (senha: string) => {
       fireEvent.change(screen.getByLabelText(/^Senha nova/), {
@@ -153,11 +155,11 @@ describe("T221 — Criar senha nova pelo link", () => {
         screen.getByRole("button", { name: "Salvar senha nova" }),
       );
     };
-    tentar("Sintetica1a");
+    tentar("Sinte1a");
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "A senha precisa ter pelo menos 12 caracteres.",
+      "A senha precisa ter pelo menos 8 caracteres.",
     );
-    tentar("Sinteticaabc");
+    tentar("Sinteabc");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "A senha precisa ter um número.",
     );
@@ -190,7 +192,7 @@ describe("T221 — Criar senha nova pelo link", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Salvar senha nova" }));
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "A senha precisa ter pelo menos 12 caracteres e um número.",
+      "A senha precisa ter pelo menos 8 caracteres e um número.",
     );
     fireEvent.change(screen.getByLabelText(/^Senha nova/), {
       target: { value: SENHA_NOVA },

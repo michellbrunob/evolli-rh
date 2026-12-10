@@ -1,7 +1,7 @@
 # T245 — Convites pendentes em Contas de acesso
 
-**Data:** 10/12/2026 · **Estado:** em andamento na branch `claude/t245-reenviar-convite`, a partir do
-squash da T242 em `main` (`31676f9c`, PR #235). Sem PR.
+**Data:** 10/12/2026 · **Estado:** integrada em `main` pela PR #236 (squash `67953661`,
+10/12/2026).
 
 ## Objetivo
 

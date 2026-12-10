@@ -82,7 +82,7 @@ describe("T242 (R-225) — alterar senha", () => {
     render(<SenhaESessoes onSessaoEncerrada={vi.fn()} />);
     const janela = await abrirTroca();
     expect(janela).toHaveTextContent(
-      "Use pelo menos 12 caracteres, com letra e número. Evite senhas comuns.",
+      "Use pelo menos 8 caracteres, com letra e número. Evite senhas comuns.",
     );
   });
 
@@ -94,7 +94,7 @@ describe("T242 (R-225) — alterar senha", () => {
     salvar(janela);
     expect(
       await within(janela).findByText(
-        "A senha precisa ter pelo menos 12 caracteres e um número.",
+        "A senha precisa ter pelo menos 8 caracteres e um número.",
       ),
     ).toBeInTheDocument();
 

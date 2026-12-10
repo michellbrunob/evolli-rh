@@ -704,7 +704,7 @@ describe("ContasAcessoScreen (T121)", () => {
 
       expect(
         await screen.findByText(
-          "A senha precisa ter pelo menos 12 caracteres e um número.",
+          "A senha precisa ter pelo menos 8 caracteres e um número.",
         ),
       ).toBeInTheDocument();
       expect(criarConta).not.toHaveBeenCalled();
@@ -857,7 +857,7 @@ describe("ContasAcessoScreen (T121)", () => {
       fireEvent.click(screen.getByLabelText(/Definir a senha agora/));
       expect(
         screen.getByText(
-          "Use pelo menos 12 caracteres, com letra e número. Evite senhas comuns.",
+          "Use pelo menos 8 caracteres, com letra e número. Evite senhas comuns.",
         ),
       ).toBeInTheDocument();
       expect(screen.queryByText(/15 caracteres/)).not.toBeInTheDocument();
@@ -1344,10 +1344,10 @@ describe("ContasAcessoScreen (T121)", () => {
         within(janela).getByRole("button", { name: "Reativar conta" }),
       );
       expect(janela).toHaveTextContent(
-        "Use pelo menos 12 caracteres, com letra e número. Evite senhas comuns.",
+        "Use pelo menos 8 caracteres, com letra e número. Evite senhas comuns.",
       );
       expect(await within(janela).findByRole("alert")).toHaveTextContent(
-        "A senha precisa ter pelo menos 12 caracteres e um número.",
+        "A senha precisa ter pelo menos 8 caracteres e um número.",
       );
       // 12+ sem número: a regra única recusa.
       fireEvent.change(senha, { target: { value: "SomenteLetrasAqui" } });
