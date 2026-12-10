@@ -3915,14 +3915,23 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         entrada por provedor externo.
 
 142.  **T245 - Convites pendentes em Contas de acesso**
-      - **Estado:** em andamento na própria branch, sobre o squash da T242 em `main` (`31676f9c`,
-        PR #235). Sem PR. Escopo aprovado pela proprietária em 10/12/2026.
+      - **Estado:** integrada em `main` pela PR #236 (squash `67953661`, 10/12/2026). Convergida
+        no primeiro commit da T246. Escopo aprovado pela proprietária em 10/12/2026.
       - **Objetivo:** a conta que ainda não entrou no sistema aparece como "Convite pendente" em
         Contas de acesso, com "Reenviar convite" (link novo de 7 dias; o anterior deixa de valer)
         e "Cancelar convite"; cada conta mostra o último acesso (parte da R-233), conforme o
         [documento de decisão](../docs/decisions/t245-convites-pendentes.md).
       - **Fora de escopo:** a tabela "O que cada perfil pode fazer" e os perfis por função
         (fatia 2 da T242), vagas limitadas e convite do Portal do colaborador.
+
+143.  **T246 - Senha com mínimo de 8 caracteres**
+      - **Estado:** em andamento na própria branch, a partir do squash da T245 em `main`
+        (`67953661`, PR #236). Sem PR.
+      - **Objetivo:** revisar a regra única de senha da T243 por decisão da proprietária
+        (10/12/2026): o mínimo passa de 12 para 8 caracteres em todas as contas, mantendo letra e
+        número, a lista de senhas comuns e o máximo de 256, conforme o
+        [documento de decisão](../docs/decisions/t246-senha-minimo-8.md).
+      - **Fora de escopo:** forçar a troca das senhas atuais, que continuam valendo.
 
 ## Regra obrigatória para as próximas tarefas
 

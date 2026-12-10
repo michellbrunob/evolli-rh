@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 244,
-  "lastRecordedTask": 245,
+  "lastIntegratedTask": 245,
+  "lastRecordedTask": 246,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T245",
-    "status": "convites_pendentes_em_andamento",
-    "reason": "T242 (proteções de conta e credencial, fatia 1) integrada em main pela PR #235 (squash 31676f9c), sobre a T244 (PR #234, squash f6f1d58c); convergida no primeiro commit da T245. T245 (convites pendentes em Contas de acesso) aberta por decisão da proprietária em 10/12/2026, depois do merge da T242: situação \"Convite pendente\", reenviar e cancelar convite e último acesso (parte da R-233), conforme docs/decisions/t245-convites-pendentes.md."
+    "id": "T246",
+    "status": "senha_minimo_8_em_andamento",
+    "reason": "T245 (convites pendentes em Contas de acesso) integrada em main pela PR #236 (squash 67953661); convergida no primeiro commit da T246. T246 (mínimo da senha de 12 para 8 caracteres, decisão da proprietária de 10/12/2026) em andamento, conforme docs/decisions/t246-senha-minimo-8.md."
   },
   "openDeliveries": [
     {
-      "id": "T245",
+      "id": "T246",
       "pullRequest": null,
-      "status": "convites_pendentes_em_andamento"
+      "status": "senha_minimo_8_em_andamento"
     }
   ],
   "requiredArtifacts": [

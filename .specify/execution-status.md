@@ -3696,10 +3696,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t242-perfis-e-parametrizacao-de-acesso.md](../docs/decisions/t242-perfis-e-parametrizacao-de-acesso.md).
 
-## Convites pendentes em Contas de acesso — T245 (em andamento; sem PR)
+## Convites pendentes em Contas de acesso — T245 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                                           |
-| ------ | ---------------- | ------------------------------------------------------------------------------------------------ |
-| T245   | **Em andamento** | Convite pendente com reenviar e cancelar, e último acesso, em Contas de acesso (parte da R-233). |
+| Tarefa | Estado                                     | Escopo                                                                                           |
+| ------ | ------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| T245   | **Integrada (PR #236, squash `67953661`)** | Convite pendente com reenviar e cancelar, e último acesso, em Contas de acesso (parte da R-233). |
 
 **Decisão:** [t245-convites-pendentes.md](../docs/decisions/t245-convites-pendentes.md).
+
+## Senha com mínimo de 8 caracteres — T246 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                   |
+| ------ | ---------------- | ---------------------------------------------------------------------------------------- |
+| T246   | **Em andamento** | Mínimo da senha de 12 para 8 caracteres em todas as contas; letra, número e lista comum. |
+
+**Decisão:** [t246-senha-minimo-8.md](../docs/decisions/t246-senha-minimo-8.md).
