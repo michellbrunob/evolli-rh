@@ -20,6 +20,7 @@ import {
   COLUNAS_DO_MODELO_T220,
   conferirPlanilha,
   ordemDeEnvio,
+  referenciasQueFaltam,
   resolverGestoresDaPlanilha,
   gerarModelo,
   lerSalarioDaPlanilha,
@@ -363,7 +364,7 @@ describe("conferência por linha", () => {
       "departamento inexistente",
       "Ana Souza;clt;01/12/2026;15/05/1990;XYZ;ANALISTA;;;1.621,00",
       "Departamento",
-      "não há departamento ativo com esse código na empresa",
+      "não há departamento ativo com esse código ou nome na empresa",
     ],
     [
       "cargo vazio",
@@ -375,13 +376,13 @@ describe("conferência por linha", () => {
       "cargo inexistente",
       "Ana Souza;clt;01/12/2026;15/05/1990;ADM;GERENTE;;;1.621,00",
       "Cargo",
-      "não há cargo ativo com esse código na empresa",
+      "não há cargo ativo com esse código ou nome na empresa",
     ],
     [
       "unidade inexistente",
       "Ana Souza;clt;01/12/2026;15/05/1990;ADM;ANALISTA;;RJ99;1.621,00",
       "Unidade",
-      "não há unidade ativa com esse código na empresa",
+      "não há unidade ativa com esse código ou nome na empresa",
     ],
     [
       "matrícula fora do padrão",
@@ -579,7 +580,7 @@ describe("relatório de erros", () => {
       "2;Tipo de vínculo;não é um dos tipos aceitos (CLT, Estágio, Aprendiz, PJ, Temporário, Outro controlado, Part-time, Freelancer, Trainee)",
     );
     expect(corpo).toContain(
-      "2;Departamento;não há departamento ativo com esse código na empresa",
+      "2;Departamento;não há departamento ativo com esse código ou nome na empresa",
     );
     expect(csv).not.toContain("Zuleica");
     expect(csv).not.toContain("estatutario");
@@ -911,19 +912,19 @@ describe("T220 — conferência dos campos novos", () => {
       "área inexistente",
       { area_codigo: "NAO-EXISTE" },
       "Área",
-      "não há área ativa com esse código no departamento informado",
+      "não há área ativa com esse código ou nome no departamento informado",
     ],
     [
       "área de outro departamento",
       { area_codigo: "FROTA" },
       "Área",
-      "não há área ativa com esse código no departamento informado",
+      "não há área ativa com esse código ou nome no departamento informado",
     ],
     [
       "centro de custo inexistente",
       { centro_custo_codigo: "CC-XYZ" },
       "Centro de custo",
-      "não há centro de custo ativo com esse código na empresa",
+      "não há centro de custo ativo com esse código ou nome na empresa",
     ],
     [
       "nível fora da lista",
@@ -1312,5 +1313,120 @@ describe("T230 — coluna Gestor direto", () => {
     const [linha] = conferirPlanilha(planilha, REFERENCIAS, HOJE);
     expect(linha!.erros).toEqual([]);
     expect(linha!.gestorDireto).toBe("Ana Gestora");
+  });
+});
+
+describe("T247 (AJ-01) — departamento e cargo por código ou nome; o que falta pode ser criado", () => {
+  const COM_NOMES: Referencias = {
+    departamentos: [
+      { id: "dep-adm", codigo: "ADM", nome: "Administrativo" },
+      { id: "dep-rh", codigo: "RECURSOS_HUMANOS", nome: "Recursos Humanos" },
+    ],
+    cargos: [{ id: "car-ger", codigo: "GERENTE_DE_RH", nome: "Gerente de RH" }],
+    unidades: [{ id: "uni-sp", codigo: "SP01", nome: "São Paulo" }],
+  };
+
+  function conferirCom(referencias: Referencias, ...linhas: string[]) {
+    const lida = lerPlanilha(planilha(...linhas));
+    if ("erro" in lida) throw new Error(`arquivo recusado: ${lida.erro}`);
+    return { lida, linhas: conferirPlanilha(lida, referencias, HOJE) };
+  }
+
+  it("aceita o nome no lugar do código, sem acento, caixa nem espaço fazer diferença", () => {
+    const { linhas } = conferirCom(
+      COM_NOMES,
+      "Ana Souza;clt;01/12/2026;15/05/1990;ADMINISTRATIVO;gerente de rh;;são paulo;1.621,00",
+      "Bia Lima;clt;01/12/2026;15/05/1990;Recursos  Humanos;GERENTE_DE_RH;;;1.621,00",
+    );
+    expect(linhas.map((l) => l.erros)).toEqual([[], []]);
+    expect(linhas[0]!.admissao).toMatchObject({
+      departamentoId: "dep-adm",
+      cargoId: "car-ger",
+      unidadeId: "uni-sp",
+    });
+    expect(linhas[1]!.admissao).toMatchObject({
+      departamentoId: "dep-rh",
+      cargoId: "car-ger",
+    });
+  });
+
+  it("o código vence o nome de outro item; nome repetido em dois itens não resolve", () => {
+    const referencias: Referencias = {
+      departamentos: [
+        { id: "dep-a", codigo: "VENDAS", nome: "Comercial" },
+        { id: "dep-b", codigo: "COMERCIAL", nome: "Vendas" },
+        { id: "dep-c", codigo: "LOJA_1", nome: "Loja" },
+        { id: "dep-d", codigo: "LOJA_2", nome: "Loja" },
+      ],
+      cargos: [{ id: "car-1", codigo: "ANALISTA", nome: "Analista" }],
+      unidades: [],
+    };
+    const { linhas } = conferirCom(
+      referencias,
+      "Ana Souza;clt;01/12/2026;15/05/1990;VENDAS;ANALISTA;;;1.621,00",
+      "Bia Lima;clt;01/12/2026;15/05/1990;Loja;ANALISTA;;;1.621,00",
+    );
+    expect(linhas[0]!.admissao?.departamentoId).toBe("dep-a");
+    expect(linhas[1]!.erros).toEqual([
+      {
+        campo: "Departamento",
+        motivo: "não há departamento ativo com esse código ou nome na empresa",
+      },
+    ]);
+  });
+
+  it("lista, sem repetir, os departamentos e cargos que faltam, com código e nome sugeridos", () => {
+    const { lida } = conferirCom(
+      COM_NOMES,
+      "Ana Souza;clt;01/12/2026;15/05/1990;ADMINISTRATIVO;ASSISTENTE_ADMINISTRATIVO;;;1.621,00",
+      "Bia Lima;clt;01/12/2026;15/05/1990;TRIBUTARIO;ANALISTA_TRIBUTARIO_JR;;;1.621,00",
+      "Caio Reis;clt;01/12/2026;15/05/1990;Tributário;Vendedor;;;1.621,00",
+      "Duda Melo;clt;01/12/2026;15/05/1990;;;;;1.621,00",
+    );
+    expect(referenciasQueFaltam(lida, COM_NOMES)).toEqual({
+      departamentos: [
+        { codigo: "TRIBUTARIO", nome: "Tributario", linhas: [3, 4] },
+      ],
+      cargos: [
+        {
+          codigo: "ASSISTENTE_ADMINISTRATIVO",
+          nome: "Assistente administrativo",
+          linhas: [2],
+        },
+        {
+          codigo: "ANALISTA_TRIBUTARIO_JR",
+          nome: "Analista tributario jr",
+          linhas: [3],
+        },
+        { codigo: "VENDEDOR", nome: "Vendedor", linhas: [4] },
+      ],
+    });
+  });
+
+  it("valor que não cabe no padrão do código fica sem código (o servidor gera pelo nome)", () => {
+    const { lida } = conferirCom(
+      COM_NOMES,
+      "Ana Souza;clt;01/12/2026;15/05/1990;Departamento de Planejamento Estratégico Regional;X;;;1.621,00",
+    );
+    expect(referenciasQueFaltam(lida, COM_NOMES)).toEqual({
+      departamentos: [
+        {
+          nome: "Departamento de Planejamento Estratégico Regional",
+          linhas: [2],
+        },
+      ],
+      cargos: [{ nome: "X", linhas: [2] }],
+    });
+  });
+
+  it("sem nada faltando, as listas vêm vazias", () => {
+    const { lida } = conferirCom(
+      COM_NOMES,
+      "Ana Souza;clt;01/12/2026;15/05/1990;ADM;Gerente de RH;;;1.621,00",
+    );
+    expect(referenciasQueFaltam(lida, COM_NOMES)).toEqual({
+      departamentos: [],
+      cargos: [],
+    });
   });
 });

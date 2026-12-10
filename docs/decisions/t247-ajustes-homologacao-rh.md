@@ -34,6 +34,15 @@ repositório, nos testes, nos commits nem na PR.
   departamentos e um cargo; a planilha trazia o **nome** de um departamento existente (cujo
   código é outro) e departamentos e cargos que ainda não existem. A regra funcionou como
   especificada; o atrito está no fluxo: o RH espera importar sem montar antes toda a estrutura.
-- **Decisão:** _aguardando a proprietária_ — aceitar também o nome e/ou criar na própria
-  importação os departamentos e cargos que faltam.
-- **Situação:** precisa de decisão.
+- **Decisão (proprietária, 10/12/2026):** aceitar código **ou nome** e criar na própria importação
+  os departamentos e cargos que faltam.
+  - Departamento, Área, Cargo, Unidade e Centro de custo casam pelo código ou pelo nome, sem acento,
+    caixa, espaço ou hífen fazerem diferença. O código vence; nome repetido em dois itens não decide.
+  - Na Conferência, a seção "Departamentos e cargos que ainda não existem" lista cada um (tipo,
+    código sugerido, nome sugerido e linhas). "Criar …" abre uma janela com o nome editável de cada
+    item; ao confirmar, cria um por vez na empresa ativa (com o código da planilha; o servidor gera
+    o código quando o valor não cabe no padrão) e confere a planilha de novo.
+  - Numa falha (ex.: conta sem permissão), a janela diz qual item e o motivo; os já criados não se
+    repetem na nova tentativa. Áreas, unidades e centros de custo que faltam continuam como erro.
+  - As mensagens passam a dizer "com esse código ou nome"; o modelo explica a nova regra.
+- **Situação:** pronto (testes de unidade e de tela, com prova por mutação).

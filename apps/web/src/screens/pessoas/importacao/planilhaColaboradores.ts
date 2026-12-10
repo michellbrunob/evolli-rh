@@ -238,7 +238,8 @@ export const DEFINICAO_DAS_COLUNAS: readonly DefinicaoDaColuna[] = [
     rotulo: "Departamento",
     bloco: "Lotação (códigos)",
     obrigatoria: true,
-    formato: "Código de um departamento ativo da empresa",
+    formato:
+      "Código ou nome de um departamento ativo da empresa; o que não existir pode ser criado na conferência",
     largura: 18,
   },
   {
@@ -246,7 +247,7 @@ export const DEFINICAO_DAS_COLUNAS: readonly DefinicaoDaColuna[] = [
     rotulo: "Área",
     bloco: "Lotação (códigos)",
     obrigatoria: false,
-    formato: "Código de uma área ativa do departamento informado",
+    formato: "Código ou nome de uma área ativa do departamento informado",
     largura: 14,
   },
   {
@@ -254,7 +255,8 @@ export const DEFINICAO_DAS_COLUNAS: readonly DefinicaoDaColuna[] = [
     rotulo: "Cargo",
     bloco: "Lotação (códigos)",
     obrigatoria: true,
-    formato: "Código de um cargo ativo da empresa",
+    formato:
+      "Código ou nome de um cargo ativo da empresa; o que não existir pode ser criado na conferência",
     largura: 16,
   },
   {
@@ -262,7 +264,7 @@ export const DEFINICAO_DAS_COLUNAS: readonly DefinicaoDaColuna[] = [
     rotulo: "Unidade",
     bloco: "Lotação (códigos)",
     obrigatoria: false,
-    formato: "Código de uma unidade ativa da empresa",
+    formato: "Código ou nome de uma unidade ativa da empresa",
     largura: 14,
   },
   {
@@ -270,7 +272,7 @@ export const DEFINICAO_DAS_COLUNAS: readonly DefinicaoDaColuna[] = [
     rotulo: "Centro de custo",
     bloco: "Lotação (códigos)",
     obrigatoria: false,
-    formato: "Código de um centro de custo ativo da empresa",
+    formato: "Código ou nome de um centro de custo ativo da empresa",
     largura: 16,
   },
   {
@@ -826,6 +828,8 @@ export function lerPlanilha(conteudo: string): PlanilhaLida {
 export interface ReferenciaDoCatalogo {
   readonly id: string;
   readonly codigo: string;
+  /** T247 (AJ-01) — o nome também identifica o item na planilha. */
+  readonly nome?: string;
   /** T220 — só nas áreas: o departamento a que a área pertence. */
   readonly departamentoId?: string;
 }
@@ -953,12 +957,103 @@ export function lerSalarioDaPlanilha(texto: string): string | null {
   return valor.toFixed(2);
 }
 
-function porCodigo(
+/**
+ * T247 (AJ-01) — a chave com que a planilha encontra um item do catálogo:
+ * sem acento, em maiúsculas, com espaço, hífen e pontuação viram `_`. O
+ * código do catálogo já está nesse formato; o nome passa a casar também
+ * ("Recursos Humanos", "recursos humanos" e "RECURSOS_HUMANOS").
+ */
+function chaveDeReferencia(texto: string): string {
+  return texto
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+/**
+ * T247 (AJ-01) — código ou nome → id. O código vence: um nome só entra se não
+ * for o código de outro item e se nenhum outro item tiver o mesmo nome (nome
+ * repetido não decide sozinho).
+ */
+function porCodigoOuNome(
   itens: readonly ReferenciaDoCatalogo[],
+  prefixo: (item: ReferenciaDoCatalogo) => string = () => "",
 ): Map<string, string> {
-  return new Map(
-    itens.map((item) => [item.codigo.trim().toUpperCase(), item.id]),
-  );
+  const mapa = new Map<string, string>();
+  for (const item of itens) {
+    mapa.set(prefixo(item) + chaveDeReferencia(item.codigo), item.id);
+  }
+  const porNome = new Map<string, string | null>();
+  for (const item of itens) {
+    if (!item.nome) continue;
+    const chave = prefixo(item) + chaveDeReferencia(item.nome);
+    porNome.set(chave, porNome.has(chave) ? null : item.id);
+  }
+  for (const [chave, id] of porNome) {
+    if (id !== null && !mapa.has(chave)) mapa.set(chave, id);
+  }
+  return mapa;
+}
+
+const PADRAO_DO_CODIGO = /^[A-Z0-9_]{2,32}$/;
+
+/** T247 (AJ-01) — um departamento ou cargo que a planilha usa e não existe. */
+export interface ReferenciaQueFalta {
+  /** Sugerido a partir do valor; ausente quando não cabe no padrão (o servidor gera). */
+  readonly codigo?: string;
+  /** Sugerido para conferência; editável antes de criar. */
+  readonly nome: string;
+  /** Linhas da planilha que usam o valor. */
+  readonly linhas: readonly number[];
+}
+
+/** "ANALISTA_TRIBUTARIO_JR" → "Analista tributario jr"; texto com minúsculas fica como está. */
+function nomeSugerido(valor: string): string {
+  const limpo = textoLimpo(valor);
+  if (/[a-zà-ÿ]/.test(limpo)) return limpo;
+  const frase = limpo.replace(/_+/g, " ").trim().toLowerCase();
+  return frase.charAt(0).toUpperCase() + frase.slice(1);
+}
+
+/**
+ * T247 (AJ-01) — os departamentos e cargos que a planilha usa e que não
+ * existem (nem por código nem por nome) na empresa, sem repetir: é o que a
+ * conferência oferece criar antes de importar.
+ */
+export function referenciasQueFaltam(
+  planilha: Exclude<PlanilhaLida, { erro: string }>,
+  referencias: Referencias,
+): {
+  readonly departamentos: ReferenciaQueFalta[];
+  readonly cargos: ReferenciaQueFalta[];
+} {
+  const faltas = (
+    coluna: "departamento_codigo" | "cargo_codigo",
+    itens: readonly ReferenciaDoCatalogo[],
+  ): ReferenciaQueFalta[] => {
+    const conhecidas = porCodigoOuNome(itens);
+    const novas = new Map<string, { valor: string; linhas: number[] }>();
+    for (const lida of planilha.linhas) {
+      const valor = (lida.valores[coluna] ?? "").trim();
+      const chave = chaveDeReferencia(valor);
+      if (chave === "" || conhecidas.has(chave)) continue;
+      const nova = novas.get(chave);
+      if (!nova) novas.set(chave, { valor, linhas: [lida.numero] });
+      else if (!nova.linhas.includes(lida.numero))
+        nova.linhas.push(lida.numero);
+    }
+    return [...novas].map(([chave, { valor, linhas }]) => ({
+      ...(PADRAO_DO_CODIGO.test(chave) ? { codigo: chave } : {}),
+      nome: nomeSugerido(valor),
+      linhas,
+    }));
+  };
+  return {
+    departamentos: faltas("departamento_codigo", referencias.departamentos),
+    cargos: faltas("cargo_codigo", referencias.cargos),
+  };
 }
 
 /** Apara e colapsa espaços repetidos (a normalização do servidor). */
@@ -971,15 +1066,13 @@ export function conferirPlanilha(
   referencias: Referencias,
   hoje: string,
 ): LinhaConferida[] {
-  const departamentos = porCodigo(referencias.departamentos);
-  const cargos = porCodigo(referencias.cargos);
-  const unidades = porCodigo(referencias.unidades);
-  const centrosCusto = porCodigo(referencias.centrosCusto ?? []);
-  const areas = new Map(
-    (referencias.areas ?? []).map((area) => [
-      `${area.departamentoId ?? ""}\u0000${area.codigo.trim().toUpperCase()}`,
-      area.id,
-    ]),
+  const departamentos = porCodigoOuNome(referencias.departamentos);
+  const cargos = porCodigoOuNome(referencias.cargos);
+  const unidades = porCodigoOuNome(referencias.unidades);
+  const centrosCusto = porCodigoOuNome(referencias.centrosCusto ?? []);
+  const areas = porCodigoOuNome(
+    referencias.areas ?? [],
+    (area) => `${area.departamentoId ?? ""}\u0000`,
   );
   /** T220 — com a coluna CPF no cabeçalho, o CPF é obrigatório (D4). */
   const exigeCpf = planilha.colunas.includes("cpf");
@@ -1164,7 +1257,7 @@ export function conferirPlanilha(
       obrigatoria: boolean,
       inexistente: string,
     ): string | undefined => {
-      const codigo = v(coluna).toUpperCase();
+      const codigo = chaveDeReferencia(v(coluna));
       if (codigo === "") {
         if (obrigatoria) erro(coluna, "obrigatório");
         return undefined;
@@ -1177,36 +1270,36 @@ export function conferirPlanilha(
       "departamento_codigo",
       departamentos,
       true,
-      "não há departamento ativo com esse código na empresa",
+      "não há departamento ativo com esse código ou nome na empresa",
     );
     // T220 — a área é do departamento: só se confere com ele resolvido.
-    const codigoArea = v("area_codigo").toUpperCase();
+    const codigoArea = chaveDeReferencia(v("area_codigo"));
     let areaId: string | undefined;
     if (codigoArea !== "" && departamentoId !== undefined) {
       areaId = areas.get(`${departamentoId}\u0000${codigoArea}`);
       if (areaId === undefined)
         erro(
           "area_codigo",
-          "não há área ativa com esse código no departamento informado",
+          "não há área ativa com esse código ou nome no departamento informado",
         );
     }
     const cargoId = conferirReferencia(
       "cargo_codigo",
       cargos,
       true,
-      "não há cargo ativo com esse código na empresa",
+      "não há cargo ativo com esse código ou nome na empresa",
     );
     const unidadeId = conferirReferencia(
       "unidade_codigo",
       unidades,
       false,
-      "não há unidade ativa com esse código na empresa",
+      "não há unidade ativa com esse código ou nome na empresa",
     );
     const centroCustoId = conferirReferencia(
       "centro_custo_codigo",
       centrosCusto,
       false,
-      "não há centro de custo ativo com esse código na empresa",
+      "não há centro de custo ativo com esse código ou nome na empresa",
     );
 
     // Salário (obrigatório): o primeiro salário da linha do tempo salarial.

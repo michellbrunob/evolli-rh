@@ -138,3 +138,29 @@
 .importar-colaboradores__progresso p {
   margin: 0;
 }
+
+/* T247 (AJ-01) — departamentos e cargos a criar antes de importar. */
+.importar-colaboradores__novos {
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: var(--borda-espessura) solid var(--divisor-cor);
+}
+
+.importar-colaboradores__subtitulo {
+  margin: 0 0 var(--space-xs);
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
+}
+
+.importar-colaboradores__lista-novos {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.importar-colaboradores__lista-novos li {
+  display: grid;
+  gap: var(--space-xs);
+}

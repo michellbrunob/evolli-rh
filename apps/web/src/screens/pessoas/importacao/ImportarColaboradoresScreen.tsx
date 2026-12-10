@@ -19,12 +19,13 @@
 import { IconeVoltar } from "../../../ui/icones";
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, enviarAdmissao } from "../../../api/colaboradoresClient";
-import { listarCargos } from "../../../api/cargoClient";
+import { criarCargo, listarCargos } from "../../../api/cargoClient";
 import {
   consultarOrganograma,
   localizarGestorPorCpf,
 } from "../../../api/organogramaClient";
 import {
+  criarDepartamento,
   listarAreas,
   listarCentrosCusto,
   listarDepartamentos,
@@ -37,7 +38,7 @@ import { useGuardaDeSaida } from "../../../app/guardaDeSaida";
 import { formatarDiaCivil } from "../../../format/data";
 import { PageHeader, Surface } from "../../../components";
 import { baixarArquivo } from "../../dashboard/exportacao";
-import { Button, Dialog, IconButton } from "../../../ui";
+import { Button, Dialog, IconButton, Input } from "../../../ui";
 import { ROTULO_TIPO_DE_VINCULO } from "../ColaboradoresScreen";
 import {
   DEFINICAO_DAS_COLUNAS,
@@ -49,6 +50,7 @@ import {
   lerPlanilha,
   montarAdmissao,
   ordemDeEnvio,
+  referenciasQueFaltam,
   relatorioDeErros,
   resolverGestoresDaPlanilha,
   verificarTamanho,
@@ -57,6 +59,7 @@ import {
   type ItemDoRelatorio,
   type LinhaConferida,
   type ReferenciaDoCatalogo,
+  type ReferenciaQueFalta,
   type Referencias,
 } from "./planilhaColaboradores";
 import {
@@ -169,7 +172,9 @@ async function todosAtivos(
     pagina: number;
     tamanhoPagina: number;
   }) => Promise<{
-    itens: Array<ReferenciaDoCatalogo & { departamentoId?: string }>;
+    itens: Array<
+      ReferenciaDoCatalogo & { nome?: string; departamentoId?: string }
+    >;
     total: number;
   }>,
 ): Promise<ReferenciaDoCatalogo[]> {
@@ -181,9 +186,11 @@ async function todosAtivos(
       tamanhoPagina: 100,
     });
     itens.push(
-      ...resposta.itens.map(({ id, codigo, departamentoId }) => ({
+      ...resposta.itens.map(({ id, codigo, nome, departamentoId }) => ({
         id,
         codigo,
+        // T247 (AJ-01) — a planilha também pode trazer o nome.
+        ...(nome ? { nome } : {}),
         // T220 — a área leva o seu departamento.
         ...(departamentoId ? { departamentoId } : {}),
       })),
@@ -200,6 +207,45 @@ function plural(n: number, um: string, varios: string): string {
 
 function quantas(n: number, um: string, varios: string): string {
   return n === 0 ? `nenhuma ${um}` : plural(n, um, varios);
+}
+
+/** T247 (AJ-01) — um departamento ou cargo a criar antes de importar. */
+interface ItemNovo extends ReferenciaQueFalta {
+  readonly tipo: "departamento" | "cargo";
+  readonly chave: string;
+}
+
+const SEM_FALTAS: readonly ItemNovo[] = [];
+
+function itensNovos(faltam: {
+  readonly departamentos: readonly ReferenciaQueFalta[];
+  readonly cargos: readonly ReferenciaQueFalta[];
+}): ItemNovo[] {
+  const comTipo = (
+    tipo: ItemNovo["tipo"],
+    lista: readonly ReferenciaQueFalta[],
+  ) =>
+    lista.map((item) => ({
+      ...item,
+      tipo,
+      chave: `${tipo}:${item.codigo ?? item.nome}`,
+    }));
+  return [
+    ...comTipo("departamento", faltam.departamentos),
+    ...comTipo("cargo", faltam.cargos),
+  ];
+}
+
+/** "1 departamento e 2 cargos", "3 cargos". */
+function resumoDosNovos(itens: readonly ItemNovo[]): string {
+  const deps = itens.filter((i) => i.tipo === "departamento").length;
+  const cargos = itens.length - deps;
+  return [
+    deps > 0 ? plural(deps, "departamento", "departamentos") : null,
+    cargos > 0 ? plural(cargos, "cargo", "cargos") : null,
+  ]
+    .filter(Boolean)
+    .join(" e ");
 }
 
 /** O motivo da recusa como o servidor o deu (nunca o valor enviado). */
@@ -261,6 +307,16 @@ export function ImportarColaboradoresScreen({
   const [envios, setEnvios] = useState<ReadonlyMap<number, Envio>>(new Map());
   const [interrupcao, setInterrupcao] = useState<string | null>(null);
   const enviandoRef = useRef(false);
+  // T247 (AJ-01) — departamentos e cargos que a planilha usa e não existem.
+  const arquivoRef = useRef<File | null>(null);
+  const [novos, setNovos] = useState<readonly ItemNovo[]>(SEM_FALTAS);
+  const [nomesDosNovos, setNomesDosNovos] = useState<
+    ReadonlyMap<string, string>
+  >(new Map());
+  const criadosRef = useRef<Set<string>>(new Set());
+  const [criandoNovos, setCriandoNovos] = useState(false);
+  const [janelaDosNovos, setJanelaDosNovos] = useState(false);
+  const [erroDosNovos, setErroDosNovos] = useState<string | null>(null);
   const tituloDoPassoRef = useRef<HTMLHeadingElement | null>(null);
   /** Pedido de foco no título do passo (conta, para valer no mesmo passo). */
   const [pedidoDeFoco, setPedidoDeFoco] = useState(0);
@@ -313,6 +369,8 @@ export function ImportarColaboradoresScreen({
   }
 
   function recomecar() {
+    arquivoRef.current = null;
+    setNovos(SEM_FALTAS);
     setErroDoArquivo(null);
     setNomeDoArquivo(null);
     setConferidas([]);
@@ -381,7 +439,13 @@ export function ImportarColaboradoresScreen({
         centrosCusto,
       };
       const linhas = conferirPlanilha(lida, referencias, hojeLocal());
+      const faltam = itensNovos(referenciasQueFaltam(lida, referencias));
       const gestoresResolvidos = await resolverGestores(linhas);
+      arquivoRef.current = arquivo;
+      criadosRef.current = new Set();
+      setNovos(faltam);
+      setNomesDosNovos(new Map(faltam.map((item) => [item.chave, item.nome])));
+      setErroDosNovos(null);
       setNomeDoArquivo(arquivo.name);
       setConferidas(linhas);
       setProntas(
@@ -461,6 +525,53 @@ export function ImportarColaboradoresScreen({
       organograma.pessoas.map((p) => ({ id: p.id, nome: p.nome })),
       porCpf,
     );
+  }
+
+  /**
+   * T247 (AJ-01) — cria, um por vez, os departamentos e cargos que faltam
+   * (com o nome conferido) e confere a planilha de novo. Numa falha, para e
+   * diz qual item; os já criados não se repetem na nova tentativa.
+   */
+  async function criarNovosEConferir() {
+    if (!empresa || criandoNovos) return;
+    const nomeDe = (item: ItemNovo) =>
+      (nomesDosNovos.get(item.chave) ?? item.nome)
+        .trim()
+        .replace(/ {2,}/g, " ");
+    if (novos.some((item) => nomeDe(item) === "")) {
+      setErroDosNovos("Informe o nome de cada item.");
+      return;
+    }
+    setErroDosNovos(null);
+    setCriandoNovos(true);
+    try {
+      for (const item of novos) {
+        if (criadosRef.current.has(item.chave)) continue;
+        const dto = {
+          ...(item.codigo ? { codigo: item.codigo } : {}),
+          nome: nomeDe(item),
+          empresaId: empresa.id,
+        };
+        try {
+          if (item.tipo === "departamento") await criarDepartamento(dto);
+          else await criarCargo(dto);
+        } catch (erro) {
+          const motivo =
+            erro instanceof Error && erro.message
+              ? erro.message
+              : "tente de novo.";
+          setErroDosNovos(
+            `Não foi possível criar o ${item.tipo} ${nomeDe(item)}: ${motivo}`,
+          );
+          return;
+        }
+        criadosRef.current.add(item.chave);
+      }
+      setJanelaDosNovos(false);
+      if (arquivoRef.current) await processarArquivo(arquivoRef.current);
+    } finally {
+      setCriandoNovos(false);
+    }
   }
 
   async function enviar(linhasPedidas: readonly LinhaPronta[]) {
@@ -775,6 +886,35 @@ export function ImportarColaboradoresScreen({
               </p>
             </div>
           ) : null}
+          {novos.length > 0 ? (
+            <section
+              className="importar-colaboradores__novos"
+              aria-labelledby={`${prefixo}-novos`}
+            >
+              <h3
+                id={`${prefixo}-novos`}
+                className="importar-colaboradores__subtitulo"
+              >
+                Departamentos e cargos que ainda não existem
+              </h3>
+              <p className="importar-colaboradores__texto">
+                {`A planilha usa ${resumoDosNovos(novos)} que ainda ${novos.length === 1 ? "não existe" : "não existem"} em ${empresa?.nome ?? "empresa ativa"}. Crie ${novos.length === 1 ? "o item" : "todos"} aqui para conferir a planilha de novo, sem sair da importação.`}
+              </p>
+              <TabelaDeNovos itens={novos} />
+              <div className="importar-colaboradores__acoes">
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setErroDosNovos(null);
+                    setJanelaDosNovos(true);
+                  }}
+                  disabled={enviando}
+                >
+                  {`Criar ${resumoDosNovos(novos)}`}
+                </Button>
+              </div>
+            </section>
+          ) : null}
           {comErro.length > 0 ? <TabelaDeErros linhas={comErro} /> : null}
           {avisosDoGestor.size > 0 ? (
             <TabelaDeAvisos
@@ -902,6 +1042,66 @@ export function ImportarColaboradoresScreen({
       ) : null}
 
       <Dialog
+        aberto={janelaDosNovos}
+        titulo={`Criar ${resumoDosNovos(novos)}?`}
+        descricao={`Entram ativos em ${empresa?.nome ?? "empresa ativa"}, com o código da planilha. Confira o nome de cada um.`}
+        onFechar={() => setJanelaDosNovos(false)}
+        bloqueado={criandoNovos}
+        rodape={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setJanelaDosNovos(false)}
+              disabled={criandoNovos}
+            >
+              Cancelar
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => void criarNovosEConferir()}
+              disabled={criandoNovos}
+            >
+              {criandoNovos ? "Criando…" : "Criar e conferir de novo"}
+            </Button>
+          </>
+        }
+      >
+        <ul className="importar-colaboradores__lista-novos">
+          {novos.map((item) => {
+            const id = `${prefixo}-novo-${item.chave}`;
+            const criado = criadosRef.current.has(item.chave);
+            return (
+              <li key={item.chave}>
+                <label htmlFor={id}>
+                  {`Nome do ${item.tipo} ${item.codigo ?? item.nome}`}
+                </label>
+                <Input
+                  id={id}
+                  value={nomesDosNovos.get(item.chave) ?? item.nome}
+                  maxLength={160}
+                  disabled={criandoNovos || criado}
+                  onChange={(evento) => {
+                    const valor = evento.currentTarget.value;
+                    setNomesDosNovos((atual) =>
+                      new Map(atual).set(item.chave, valor),
+                    );
+                  }}
+                />
+                {criado ? (
+                  <span className="importar-colaboradores__texto">Criado</span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+        {erroDosNovos ? (
+          <p className="importar-colaboradores__erro" role="alert">
+            {erroDosNovos}
+          </p>
+        ) : null}
+      </Dialog>
+
+      <Dialog
         aberto={confirmando}
         titulo={`${rotuloImportar}?`}
         descricao={`Cada linha pronta vira uma admissão em ${empresa?.nome ?? "empresa ativa"}, como no cadastro individual.`}
@@ -953,6 +1153,34 @@ function TabelaDeAvisos({
                 <td>{aviso}</td>
               </tr>
             ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** T247 (AJ-01) — o que a planilha usa e ainda não existe na empresa. */
+function TabelaDeNovos({ itens }: { readonly itens: readonly ItemNovo[] }) {
+  return (
+    <div className="importar-colaboradores__tabela-rolagem">
+      <table className="importar-colaboradores__tabela">
+        <thead>
+          <tr>
+            <th scope="col">Tipo</th>
+            <th scope="col">Código</th>
+            <th scope="col">Nome</th>
+            <th scope="col">Linhas</th>
+          </tr>
+        </thead>
+        <tbody>
+          {itens.map((item) => (
+            <tr key={item.chave}>
+              <td>{item.tipo === "departamento" ? "Departamento" : "Cargo"}</td>
+              <td>{item.codigo ?? "Gerado pelo nome"}</td>
+              <td>{item.nome}</td>
+              <td>{item.linhas.join(", ")}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>
