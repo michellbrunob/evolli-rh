@@ -103,3 +103,17 @@ repositório, nos testes, nos commits nem na PR.
   24px de alvo (mínimo da WCAG), junto do cargo; "marcar todos" com 24px no cabeçalho. No celular,
   nada muda.
 - **Situação:** pronto (conferido na prévia em 1600px e no celular; testes da tela verdes).
+
+### AJ-06 — Departamento, área e centro de custo só pelo nome no cadastro
+
+- **Pedido do RH:** no cadastro do colaborador, sem código de departamento, área e centro de
+  custo; basta o nome, em cadastro simples, como na referência.
+- **Causa:** as listas e a escolha mostravam "CÓDIGO — Nome", e o "+" (cadastro rápido) pedia
+  código e nome.
+- **Decisão:** na Nova admissão, listas, escolha, resumo e confirmação mostram só o nome; quando
+  dois itens da mesma lista têm o mesmo nome (cadastros antigos), o código entra entre parênteses
+  só para diferenciar. O "+" pede só o nome, e o servidor gera o código (como na criação pela busca
+  desde a T197); nome repetido na empresa é recusado com aviso no campo.
+- **Situação:** pronto (testes do seletor, do modal e da tela, com prova por mutação). O desenho
+  do seletor igual ao da referência (lista sobreposta, lápis e lixeira, sem "Escolha atual") fica
+  no AJ-07.

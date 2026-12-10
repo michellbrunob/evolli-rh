@@ -51,9 +51,28 @@ export interface ReferenciaEscolhida {
   readonly nome: string;
 }
 
-/** `CÓDIGO — Nome`: nomes repetidos são permitidos, o código distingue. */
+/**
+ * T247 (AJ-06) — só o nome, como no cadastro simples: o código é interno
+ * (gerado pelo servidor) e não aparece na Nova admissão.
+ */
 export function rotuloDaReferenciaEscolhida(r: ReferenciaEscolhida): string {
-  return `${r.codigo} — ${r.nome}`;
+  return r.nome;
+}
+
+/**
+ * T247 (AJ-06) — na lista, o nome; quando outro item da mesma lista tem o
+ * mesmo nome (cadastros antigos, feitos com código), o código entra entre
+ * parênteses só para diferenciar.
+ */
+export function rotuloNaLista(
+  r: ReferenciaEscolhida,
+  lista: readonly ReferenciaEscolhida[],
+): string {
+  const chave = chaveDoNome(r.nome);
+  const repetido = lista.some(
+    (outro) => outro.id !== r.id && chaveDoNome(outro.nome) === chave,
+  );
+  return repetido ? `${r.nome} (${r.codigo})` : r.nome;
 }
 
 /** T196 — decisão aprovada: páginas de 20. */
@@ -556,7 +575,7 @@ export function SeletorDeReferencia({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => escolher(item)}
               >
-                <span>{rotuloDaReferenciaEscolhida(item)}</span>
+                <span>{rotuloNaLista(item, itens)}</span>
                 {marcada ? (
                   <span className="seletor-referencia__marca">
                     {" "}

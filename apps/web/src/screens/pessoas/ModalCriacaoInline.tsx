@@ -40,8 +40,6 @@ interface DefinicaoDoTipo {
   readonly nome: string;
   readonly plural: string;
   readonly feminino: boolean;
-  /** O "+" da T180 existe para este tipo (Centro de custo não tem). */
-  readonly temCadastroManual: boolean;
   readonly criar: (dto: {
     nome: string;
     empresaId: string;
@@ -53,28 +51,24 @@ const TIPOS: Readonly<Record<TipoReferenciaInline, DefinicaoDoTipo>> = {
     nome: "departamento",
     plural: "departamentos",
     feminino: false,
-    temCadastroManual: true,
     criar: criarDepartamento,
   },
   cargo: {
     nome: "cargo",
     plural: "cargos",
     feminino: false,
-    temCadastroManual: true,
     criar: criarCargo,
   },
   unidade: {
     nome: "unidade",
     plural: "unidades",
     feminino: true,
-    temCadastroManual: true,
     criar: criarUnidade,
   },
   centroCusto: {
     nome: "centro de custo",
     plural: "centros de custo",
     feminino: false,
-    temCadastroManual: false,
     criar: criarCentroCusto,
   },
 };
@@ -172,9 +166,9 @@ export function recusaDaCriacao(
   }
   if (status === 409 && codigo === "codigo_indisponivel") {
     return {
-      mensagem: tipo.temCadastroManual
-        ? `Não há código automático livre para este nome, e nada foi criado. Use outro nome ou o botão "+" para escolher o código.`
-        : "Não há código automático livre para este nome, e nada foi criado. Use outro nome.",
+      // T247 (AJ-06) — o "+" também cria só pelo nome: não há onde escolher código.
+      mensagem:
+        "Não há código automático livre para este nome, e nada foi criado. Use outro nome.",
       podeRepetir: false,
       incerto: false,
     };
@@ -339,7 +333,7 @@ export function ModalCriacaoInline({
               variant="primary"
               onClick={() => onEscolherExistente(pedido.tipo, existente)}
             >
-              {`Escolher ${existente.codigo} — ${existente.nome}`}
+              {`Escolher ${existente.nome}`}
             </Button>
           ) : mostrarCriar ? (
             // `aria-disabled`, e não `disabled`: o botão em foco não perde o
@@ -374,8 +368,7 @@ export function ModalCriacaoInline({
           {existente ? (
             <>
               {" "}
-              Existente:{" "}
-              <strong>{`${existente.codigo} — ${existente.nome}`}</strong>.
+              Existente: <strong>{existente.nome}</strong>.
             </>
           ) : null}
         </p>

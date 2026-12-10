@@ -324,7 +324,8 @@ async function admitirPelaPagina({ semContatos = false } = {}) {
       await within(
         document.getElementById(campo.getAttribute("aria-controls")!)!,
       ).findByRole("option", {
-        name: new RegExp(`^${referencia.codigo} — `),
+        // T247 (AJ-06) — a opção mostra só o nome.
+        name: referencia.nome,
         hidden: true,
       }),
     );

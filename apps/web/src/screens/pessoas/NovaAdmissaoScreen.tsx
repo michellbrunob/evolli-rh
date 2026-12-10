@@ -210,6 +210,7 @@ import {
   type ListarReferencias,
   type ReferenciaEscolhida,
   rotuloDaReferenciaEscolhida,
+  rotuloNaLista,
   SeletorDeReferencia,
   TAMANHO_DA_PAGINA_DE_REFERENCIAS,
 } from "./SeletorDeReferencia";
@@ -280,9 +281,16 @@ interface Referencia {
   readonly nome: string;
 }
 
-/** `CÓDIGO — Nome`: nomes repetidos são permitidos, o código distingue. */
-function rotuloDaReferencia(referencia: Referencia): string {
-  return `${referencia.codigo} — ${referencia.nome}`;
+/**
+ * T247 (AJ-06) — só o nome, como no cadastro simples da referência. Quando
+ * outra referência da mesma lista tem o mesmo nome (cadastros antigos, feitos
+ * com código), o código entra entre parênteses só para diferenciar.
+ */
+function rotuloDaReferencia(
+  referencia: Referencia,
+  lista: readonly Referencia[] = [],
+): string {
+  return rotuloNaLista(referencia, lista);
 }
 
 /** Só o que está ativo vira opção (o servidor já filtra; aqui, por garantia). */
@@ -2464,7 +2472,7 @@ export function NovaAdmissaoScreen({
   function escolhida(lista: readonly Referencia[], id: string): string | null {
     if (!id) return null;
     const achada = lista.find((r) => r.id === id);
-    return achada ? rotuloDaReferencia(achada) : null;
+    return achada ? rotuloDaReferencia(achada, lista) : null;
   }
 
   /**
@@ -2474,8 +2482,8 @@ export function NovaAdmissaoScreen({
    */
   /**
    * T179 — um seletor da lotação. Obrigatório (Departamento, Cargo) ou
-   * opcional (Unidade, Área, Equipe, Centro de custo); opções `CÓDIGO — Nome`, só
-   * ativas. Sem opções, o seletor diz isso no lugar de "Selecione…".
+   * opcional (Unidade, Área, Equipe, Centro de custo); opções pelo nome (T247,
+   * AJ-06), só ativas. Sem opções, o seletor diz isso no lugar de "Selecione…".
    */
   function seletorDeLotacao(definicao: {
     campo: CampoLotacao;
@@ -2514,7 +2522,7 @@ export function NovaAdmissaoScreen({
               </option>
               {lista.map((ref) => (
                 <option key={ref.id} value={ref.id}>
-                  {rotuloDaReferencia(ref)}
+                  {rotuloDaReferencia(ref, lista)}
                 </option>
               ))}
             </select>

@@ -2,10 +2,10 @@
  * T180 — cadastro rápido de Departamento, Cargo e Unidade na Nova admissão,
  * sem sair do formulário (decisão da proprietária de 2026-10-23).
  *
- * Um modal curto, só com os mínimos do contrato atual: **código** (maiúsculas,
- * dígitos e `_`, de 2 a 32 caracteres, imutável) e **nome** (até 160
- * caracteres). Nada de CBO, salário, descrição, atividades, hierarquia ou
- * responsáveis. A empresa é sempre a ativa, que a página já recebeu do
+ * Um modal curto, só com o **nome** (até 160 caracteres). T247 (AJ-06): o
+ * código saiu da tela, como no cadastro simples da referência; o servidor o
+ * gera a partir do nome e recusa nome repetido na empresa (T197). Nada de
+ * CBO, salário, descrição, atividades, hierarquia ou responsáveis. A empresa é sempre a ativa, que a página já recebeu do
  * servidor; o servidor a confere contra a sessão.
  *
  * O modal não conhece a admissão: só avisa a página do que aconteceu
@@ -37,10 +37,12 @@ export type ReferenciaCriada =
 
 interface DefinicaoDaReferencia {
   readonly titulo: string;
+  /** "departamento", "unidade"… — o nome do tipo no meio da frase. */
+  readonly singular: string;
+  readonly feminino: boolean;
   /** Plural da mensagem de permissão ("cadastrar departamentos"). */
   readonly plural: string;
   readonly criar: (dto: {
-    codigo: string;
     nome: string;
     empresaId: string;
   }) => Promise<ReferenciaCriada>;
@@ -51,33 +53,37 @@ const REFERENCIAS: Readonly<
 > = {
   departamento: {
     titulo: "Cadastrar departamento",
+    singular: "departamento",
+    feminino: false,
     plural: "departamentos",
     criar: criarDepartamento,
   },
   cargo: {
     titulo: "Cadastrar cargo",
+    singular: "cargo",
+    feminino: false,
     plural: "cargos",
     criar: criarCargo,
   },
   unidade: {
     titulo: "Cadastrar unidade",
+    singular: "unidade",
+    feminino: true,
     plural: "unidades",
     criar: criarUnidade,
   },
 };
 
-/** Mesmo padrão do contrato e de Estrutura (`CODIGO_PATTERN`). */
-const CODIGO_PATTERN = /^[A-Z0-9_]{2,32}$/;
 const NOME_MAXIMO = 160;
 
-export const ID_CODIGO_REFERENCIA = "nova-admissao-referencia-codigo";
 export const ID_NOME_REFERENCIA = "nova-admissao-referencia-nome";
 const ID_FORM_REFERENCIA = "nova-admissao-referencia-form";
 
 /** T180 — textos da recusa, um por situação do contrato. */
 export const MENSAGENS_REFERENCIA = {
-  codigoEmUso: "Este código já está em uso nesta empresa.",
-  recusada: "O servidor recusou os dados. Revise código e nome.",
+  codigoIndisponivel:
+    "Não há código automático livre para este nome, e nada foi criado. Use outro nome.",
+  recusada: "O servidor recusou os dados. Revise o nome.",
   paginaDesatualizada:
     "Esta página ficou desatualizada. Cadastre novamente; seus dados foram mantidos.",
   sessaoExpirada:
@@ -91,8 +97,24 @@ export const MENSAGENS_REFERENCIA = {
   incertoListaAtualizada:
     "Não foi possível confirmar se o cadastro foi feito. A lista foi atualizada: confira se a referência já aparece antes de tentar de novo.",
   incertoListaNaoAtualizada:
-    "Não foi possível confirmar se o cadastro foi feito, e a lista não pôde ser atualizada. Confira o seletor antes de tentar de novo: se o código já estiver em uso, o aviso aparece no campo.",
+    "Não foi possível confirmar se o cadastro foi feito, e a lista não pôde ser atualizada. Confira o seletor antes de tentar de novo: se o nome já estiver em uso, o aviso aparece no campo.",
 } as const;
+
+/**
+ * T247 (AJ-06) — 409 por nome: a referência com esse nome já existe na
+ * empresa (ativa ou inativa); nada foi criado.
+ */
+export function mensagemNomeEmUso(
+  tipo: TipoReferenciaRapida,
+  inativa: boolean,
+): string {
+  const { singular, feminino } = REFERENCIAS[tipo];
+  const um = feminino ? "uma" : "um";
+  if (inativa) {
+    return `Já existe ${um} ${singular} ${feminino ? "inativa" : "inativo"} com este nome, e nada foi criado. A reativação é feita na Estrutura.`;
+  }
+  return `Já existe ${um} ${singular} ${feminino ? "ativa" : "ativo"} com este nome. Escolha ${feminino ? "a existente" : "o existente"} no seletor.`;
+}
 
 /** T180 — 403 sem `codigo`: o perfil não escreve na estrutura (o DP só lê). */
 export function mensagemSemPermissao(tipo: TipoReferenciaRapida): string {
@@ -100,7 +122,6 @@ export function mensagemSemPermissao(tipo: TipoReferenciaRapida): string {
 }
 
 interface ErrosDaReferencia {
-  codigo?: string;
   nome?: string;
   geral?: string;
 }
@@ -116,13 +137,8 @@ function semErroDe(
 }
 
 /** Validação local, com as mensagens de Estrutura e de Funções e cargos. */
-function validar(codigo: string, nome: string): ErrosDaReferencia {
+function validar(nome: string): ErrosDaReferencia {
   const erros: ErrosDaReferencia = {};
-  if (!codigo) erros.codigo = "Código é obrigatório.";
-  else if (!CODIGO_PATTERN.test(codigo)) {
-    erros.codigo =
-      "Código deve conter apenas letras maiúsculas, dígitos e _ (2 a 32 caracteres).";
-  }
   if (!nome) erros.nome = "Nome é obrigatório.";
   else if (nome.length > NOME_MAXIMO) {
     erros.nome = "Nome deve ter no máximo 160 caracteres.";
@@ -137,6 +153,15 @@ function statusDe(erro: unknown): number | null {
     typeof (erro as { status?: unknown }).status === "number"
     ? (erro as { status: number }).status
     : null;
+}
+
+/** Código estável da recusa (`nome_em_uso`, `csrf_invalido`…), quando vem. */
+function codigoDaRecusa(erro: unknown): string | undefined {
+  const codigo =
+    typeof erro === "object" && erro !== null
+      ? (erro as { codigo?: unknown }).codigo
+      : undefined;
+  return typeof codigo === "string" ? codigo : undefined;
 }
 
 /**
@@ -164,11 +189,19 @@ function errosDaRecusa(
     return { erros: { geral: MENSAGENS_REFERENCIA.incerto }, incerto: true };
   }
   switch (status) {
-    case 409:
+    case 409: {
+      const motivo = codigoDaRecusa(erro);
+      if (motivo === "codigo_indisponivel") {
+        return {
+          erros: { nome: MENSAGENS_REFERENCIA.codigoIndisponivel },
+          incerto: false,
+        };
+      }
       return {
-        erros: { codigo: MENSAGENS_REFERENCIA.codigoEmUso },
+        erros: { nome: mensagemNomeEmUso(tipo, motivo === "nome_inativo") },
         incerto: false,
       };
+    }
     case 403:
       return { erros: { geral: mensagemSemPermissao(tipo) }, incerto: false };
     case 404:
@@ -211,20 +244,19 @@ export function ModalReferenciaRapida({
   onCriada,
   onRecarregar,
 }: ModalReferenciaRapidaProps) {
-  const [codigo, setCodigo] = useState("");
   const [nome, setNome] = useState("");
   const [erros, setErros] = useState<ErrosDaReferencia>({});
   const [enviando, setEnviando] = useState(false);
   /** Trava síncrona contra envio duplicado (cliques no mesmo quadro). */
   const enviandoRef = useRef(false);
 
-  // T189 (B1) — código ou nome digitados são edição pendente. Sem isto, uma
+  // T189 (B1) — nome digitado são edição pendente. Sem isto, uma
   // troca de empresa feita em outra aba recriava a tela e descartava o que
   // foi digitado aqui sem perguntar: a Nova admissão vazia não conta como
   // alterada, e o `Modal` não recebe `alterado` deste formulário (o fechar
   // dele continua como sempre foi). Modal aberto e vazio não é pendência.
   useEdicaoEmAndamento(tipo ? REFERENCIAS[tipo].titulo : "Cadastro rápido", {
-    pendente: tipo !== null && (codigo !== "" || nome !== ""),
+    pendente: tipo !== null && nome !== "",
     salvando: tipo !== null && enviando,
   });
   /**
@@ -234,16 +266,15 @@ export function ModalReferenciaRapida({
    */
   const tentativaRef = useRef(0);
 
-  // T180 — foco inicial no Código. Este efeito roda DEPOIS do efeito do
+  // T247 (AJ-06) — foco inicial no Nome, o único campo. Este efeito roda DEPOIS do efeito do
   // `Modal` (filho), que leva o foco ao título ao abrir.
   useEffect(() => {
-    if (tipo) document.getElementById(ID_CODIGO_REFERENCIA)?.focus();
+    if (tipo) document.getElementById(ID_NOME_REFERENCIA)?.focus();
   }, [tipo]);
 
   /** Volta ao estado vazio: o próximo cadastro começa do zero. */
   function limpar() {
     tentativaRef.current += 1;
-    setCodigo("");
     setNome("");
     setErros({});
   }
@@ -257,16 +288,11 @@ export function ModalReferenciaRapida({
   async function cadastrar(evento?: React.FormEvent) {
     evento?.preventDefault();
     if (!tipo || enviandoRef.current) return;
-    const codigoLimpo = codigo.trim();
     const nomeLimpo = nome.trim();
-    const novos = validar(codigoLimpo, nomeLimpo);
-    if (novos.codigo || novos.nome) {
+    const novos = validar(nomeLimpo);
+    if (novos.nome) {
       setErros(novos);
-      document
-        .getElementById(
-          novos.codigo ? ID_CODIGO_REFERENCIA : ID_NOME_REFERENCIA,
-        )
-        ?.focus();
+      document.getElementById(ID_NOME_REFERENCIA)?.focus();
       return;
     }
     enviandoRef.current = true;
@@ -275,7 +301,6 @@ export function ModalReferenciaRapida({
     setErros({});
     try {
       const criada = await REFERENCIAS[tipo].criar({
-        codigo: codigoLimpo,
         nome: nomeLimpo,
         empresaId,
       });
@@ -285,8 +310,8 @@ export function ModalReferenciaRapida({
       // O que foi digitado no modal fica: só as mensagens mudam.
       const recusa = errosDaRecusa(erro, tipo);
       setErros(recusa.erros);
-      if (recusa.erros.codigo) {
-        document.getElementById(ID_CODIGO_REFERENCIA)?.focus();
+      if (recusa.erros.nome) {
+        document.getElementById(ID_NOME_REFERENCIA)?.focus();
       }
       if (recusa.incerto) {
         void onRecarregar(tipo)
@@ -311,7 +336,7 @@ export function ModalReferenciaRapida({
     <Modal
       aberto={tipo !== null}
       titulo={tipo ? REFERENCIAS[tipo].titulo : ""}
-      descricao="Só código e nome, na empresa ativa. A admissão em edição continua como está."
+      descricao="Só o nome, na empresa ativa. A admissão em edição continua como está."
       onFechar={fechar}
       bloqueado={enviando}
       rodape={
@@ -343,27 +368,6 @@ export function ModalReferenciaRapida({
         noValidate
         onSubmit={(e) => void cadastrar(e)}
       >
-        <FormField
-          id={ID_CODIGO_REFERENCIA}
-          label="Código"
-          required
-          help="Letras maiúsculas, números e _ (2 a 32 caracteres). Não pode ser alterado depois."
-          {...(erros.codigo ? { error: erros.codigo } : {})}
-        >
-          {(control) => (
-            <input
-              type="text"
-              maxLength={32}
-              autoComplete="off"
-              value={codigo}
-              onChange={(e) => {
-                setCodigo(e.target.value.toUpperCase());
-                setErros((prev) => semErroDe(prev, "codigo"));
-              }}
-              {...control}
-            />
-          )}
-        </FormField>
         <FormField
           id={ID_NOME_REFERENCIA}
           label="Nome"

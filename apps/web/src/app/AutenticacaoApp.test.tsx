@@ -1846,17 +1846,17 @@ describe("T189 (B1/N1) — referência rápida pendente e conferência antes de 
     ).toHaveTextContent("Etapa 2: Dados profissionais, etapa atual");
   }
 
-  it("B1: código digitado + troca em outra aba → aviso; voltar preserva empresa, modal e código", async () => {
+  it("B1: nome digitado + troca em outra aba → aviso; voltar preserva empresa, modal e nome", async () => {
     vi.mocked(trocarEmpresaDoContexto).mockResolvedValue(EMPRESA_ALFA);
     await abrirReferenciaRapida();
-    fireEvent.change(campoDaReferencia(/^Código/), {
-      target: { value: "DEP_RASCUNHO" },
+    fireEvent.change(campoDaReferencia(/^Nome/), {
+      target: { value: "Departamento Guardado" },
     });
 
     trocaEmOutraAba(ATOR_EM_BETA);
     const alerta = await aviso();
     // Nada recriado enquanto a pessoa não escolhe.
-    expect(campoDaReferencia(/^Código/).value).toBe("DEP_RASCUNHO");
+    expect(campoDaReferencia(/^Nome/).value).toBe("Departamento Guardado");
     expect(document.querySelector(".autenticacao-app__arvore")).toHaveAttribute(
       "inert",
     );
@@ -1871,7 +1871,7 @@ describe("T189 (B1/N1) — referência rápida pendente e conferência antes de 
     expect(
       screen.getByRole("dialog", { name: "Cadastrar departamento" }),
     ).toBeInTheDocument();
-    expect(campoDaReferencia(/^Código/).value).toBe("DEP_RASCUNHO");
+    expect(campoDaReferencia(/^Nome/).value).toBe("Departamento Guardado");
     expect(seletorDoMenu()).toHaveTextContent("Empresa Alfa");
     // A admissão por trás do modal também ficou, na mesma etapa.
     expect(
@@ -1914,11 +1914,9 @@ describe("T189 (B1/N1) — referência rápida pendente e conferência antes de 
     expect(window.location.hash).toBe("#/pessoas/colaboradores");
   });
 
-  it("B1: código e nome digitados também bloqueiam", async () => {
+  it("B1 (T247): só o nome, sem código, também bloqueia", async () => {
     await abrirReferenciaRapida();
-    fireEvent.change(campoDaReferencia(/^Código/), {
-      target: { value: "DEP_AMBOS" },
-    });
+    expect(screen.queryByLabelText(/^Código/)).toBeNull();
     fireEvent.change(campoDaReferencia(/^Nome/), {
       target: { value: "Departamento Ambos" },
     });
@@ -1945,7 +1943,7 @@ describe("T189 (B1/N1) — referência rápida pendente e conferência antes de 
     expect(
       screen.getByRole("dialog", { name: "Cadastrar departamento" }),
     ).toBeInTheDocument();
-    expect(campoDaReferencia(/^Código/).value).toBe("");
+    expect(campoDaReferencia(/^Nome/).value).toBe("");
     expect(
       (
         campoPeloRotulo(
