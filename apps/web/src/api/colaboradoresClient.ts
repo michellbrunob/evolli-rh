@@ -669,6 +669,8 @@ export interface DadosDoRascunhoApi {
   readonly perfil?: Readonly<Record<string, string>>;
   readonly endereco?: Readonly<Record<string, string>>;
   readonly contatos?: Readonly<Record<string, string>>;
+  /** T247 (AJ-07) — nível, gestor, jornada, salário e afins da etapa 2. */
+  readonly contrato?: Readonly<Record<string, string>>;
   readonly referencias?: Readonly<
     Partial<
       Record<

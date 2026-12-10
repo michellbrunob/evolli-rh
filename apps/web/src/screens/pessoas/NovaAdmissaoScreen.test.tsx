@@ -5107,6 +5107,53 @@ describe("T209 — rascunho da Nova admissão (persistente no servidor)", () => 
     expect(nome()).toHaveValue("Pessoa Recuperada");
   });
 
+  it("T247 (AJ-07) — os dados do contrato (salário, nível, gestor…) vão no grupo contrato, aceito pelo servidor", async () => {
+    montar();
+    await aguardarEmpresa();
+    abrirLotacao();
+    fireEvent.change(salarioBruto(), { target: { value: "2500,00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar rascunho" }));
+    await waitFor(() =>
+      expect(salvarRascunhoAdmissao).toHaveBeenCalledTimes(1),
+    );
+    const dados = vi.mocked(salvarRascunhoAdmissao).mock.calls[0]![0];
+    expect(dados.contrato?.salarioBruto).toBe("2.500,00");
+    // Em campos, só o que o servidor aceita ali.
+    const aceitosEmCampos = [
+      "nome",
+      "matricula",
+      "tipo",
+      "dataAdmissao",
+      "departamentoId",
+      "cargoId",
+      "unidadeId",
+      "areaId",
+      "equipeId",
+      "centroCustoId",
+      "tabelaHorarioId",
+      "cargoNome",
+    ];
+    for (const chave of Object.keys(dados.campos ?? {})) {
+      expect(aceitosEmCampos).toContain(chave);
+    }
+  });
+
+  it("T247 (AJ-07) — recupera os dados do contrato salvos no rascunho", async () => {
+    vi.mocked(obterRascunhoAdmissao).mockResolvedValue({
+      versao: 2,
+      atualizadoEm: "2026-11-15T13:00:00.000Z",
+      dados: {
+        etapa: 1,
+        campos: { nome: "Pessoa Recuperada" },
+        contrato: { salarioBruto: "2500,00" },
+      },
+    });
+    montar();
+    await aguardarEmpresa();
+    await screen.findByText(/Rascunho de 15\/11\/2026.* recuperado/);
+    expect(salarioBruto()).toHaveValue("2500,00");
+  });
+
   it("Descartar rascunho apaga no servidor e limpa o formulário", async () => {
     vi.mocked(obterRascunhoAdmissao).mockResolvedValue({
       versao: 1,

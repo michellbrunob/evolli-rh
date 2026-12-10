@@ -843,6 +843,22 @@ const CONTATOS_VAZIOS: ValoresContatos = {
   telefone: "",
 };
 
+/**
+ * T247 (AJ-07) — os campos do contrato da etapa 2. No rascunho vão no grupo
+ * `contrato` (o servidor recusa esses nomes dentro de `campos`).
+ */
+const CAMPOS_DO_CONTRATO = [
+  "nivel",
+  "gestorDiretoId",
+  "jornadaSemanalHoras",
+  "escala",
+  "salarioBruto",
+  "conselhoProfissional",
+  "registroProfissional",
+  "dependentesIrrf",
+  "pensaoAlimenticiaPercentual",
+] as const satisfies readonly (keyof Campos)[];
+
 const CAMPOS_VAZIOS: Campos = {
   cargoNome: "",
   nivel: "",
@@ -1495,9 +1511,18 @@ export function NovaAdmissaoScreen({
         ] as const
       ).filter(([, v]) => v !== undefined),
     );
+    const todos = preenchidos(campos as unknown as Record<string, string>);
+    const doContrato = (chave: string) =>
+      (CAMPOS_DO_CONTRATO as readonly string[]).includes(chave);
+    const contrato = Object.fromEntries(
+      Object.entries(todos).filter(([k]) => doContrato(k)),
+    );
     return {
       etapa,
-      campos: preenchidos(campos as unknown as Record<string, string>),
+      campos: Object.fromEntries(
+        Object.entries(todos).filter(([k]) => !doContrato(k)),
+      ),
+      ...(Object.keys(contrato).length > 0 ? { contrato } : {}),
       perfil: preenchidos({
         ...(perfil as unknown as Record<string, string>),
         ...identificacao,
@@ -2241,7 +2266,7 @@ export function NovaAdmissaoScreen({
           Object.entries(extra ?? {}).filter(([k]) => k in base),
         ),
       }) as T;
-    const novosCampos = so(CAMPOS_VAZIOS, d.campos);
+    const novosCampos = so(CAMPOS_VAZIOS, { ...d.campos, ...d.contrato });
     setCampos(novosCampos);
     setPerfil(so(PERFIL_VAZIO, d.perfil));
     setIdentificacao(so(IDENTIFICACAO_VAZIA, d.perfil));

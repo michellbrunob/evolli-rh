@@ -117,3 +117,16 @@ repositório, nos testes, nos commits nem na PR.
 - **Situação:** pronto (testes do seletor, do modal e da tela, com prova por mutação). O desenho
   do seletor igual ao da referência (lista sobreposta, lápis e lixeira, sem "Escolha atual") fica
   no AJ-07.
+
+### AJ-07 — "Salvar rascunho" falhava na Nova admissão
+
+- **Pedido do RH:** ao salvar o rascunho de um colaborador, aparecia "Não foi possível salvar o
+  rascunho agora. Os dados digitados continuam aqui."
+- **Causa:** a tela mandava os dados do contrato da etapa 2 (nível, gestor, jornada, escala,
+  salário, conselho e registro profissional, dependentes e pensão) dentro de `campos`; o servidor
+  só aceita esses dados no grupo `contrato` e recusava o rascunho inteiro (400). Sem esses campos
+  preenchidos, o rascunho salvava; por isso o erro só aparecia a partir da etapa 2.
+- **Decisão:** a tela envia esses dados no grupo `contrato` e os recupera dele ao abrir o
+  rascunho. O servidor não muda.
+- **Situação:** pronto (teste de envio e de recuperação, com prova por mutação; conferido na
+  prévia: o mesmo salário que dava 400 agora salva).
