@@ -541,6 +541,41 @@ describe("T226 — E-mails do sistema (e2e)", () => {
       await login(email, "Gestora2026a");
     });
 
+    it("T244 — D2: o nome opcional da conta vira o nome de exibição e a saudação das boas-vindas", async () => {
+      const email = "nomeado.emla@example.test";
+      const r = await post("/v1/users", rhA)
+        .send({
+          email,
+          nome: "  Gil   Sintético ",
+          role: "rh",
+          companyId: empresaA,
+        })
+        .expect(201);
+      const conta = await prisma.accessUser.findUniqueOrThrow({
+        where: { id: r.body.id },
+      });
+      expect(conta.nomeExibicao).toBe("Gil Sintético");
+      const e = await prisma.emailEnvio.findFirstOrThrow({
+        where: { destinatario: email },
+      });
+      expect(e.assunto).toBe("Boas-vindas ao Evolli, Gil");
+      expect(e.html).toContain("Boas-vindas ao Evolli,<br>");
+      // Nome inválido (sem letra) é recusado e nenhuma conta nasce.
+      await post("/v1/users", rhA)
+        .send({
+          email: "semletra.emla@example.test",
+          nome: "123",
+          role: "rh",
+          companyId: empresaA,
+        })
+        .expect(400);
+      expect(
+        await prisma.accessUser.count({
+          where: { email: "semletra.emla@example.test" },
+        }),
+      ).toBe(0);
+    });
+
     it("R-03: compatível — com senha, a conta nasce pronta e sem convite", async () => {
       const email = "comsenha.emla@example.test";
       const r = await post("/v1/users", rhA)
@@ -552,8 +587,21 @@ describe("T226 — E-mails do sistema (e2e)", () => {
         })
         .expect(201);
       expect(r.body.convite).toBeUndefined();
+      // T244 — D3: as boas-vindas saem como aviso, sem link de senha.
+      const enviados = await prisma.emailEnvio.findMany({
+        where: { destinatario: email },
+      });
+      expect(enviados).toHaveLength(1);
+      expect(enviados[0]!.categoria).toBe("aviso");
+      expect(enviados[0]!.assunto).toBe(
+        "Sua conta no Evolli para a Empresa EMLA está pronta",
+      );
+      expect(enviados[0]!.texto).toContain("Acessar o Evolli:");
+      expect(enviados[0]!.texto).not.toContain("redefinir-senha");
       expect(
-        await prisma.emailEnvio.count({ where: { destinatario: email } }),
+        await prisma.accessPasswordResetToken.count({
+          where: { userId: r.body.id },
+        }),
       ).toBe(0);
       await login(email);
     });
