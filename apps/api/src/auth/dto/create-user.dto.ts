@@ -45,6 +45,7 @@ export class CreateUserDto {
    * T244 — D2: o nome da pessoa (opcional). Vira o nome de exibição da conta
    * e a saudação das boas-vindas; mesma regra de Meu perfil (T208).
    */
+  @IsOptional()
   @Transform(({ value }) => normalizarNomeExibicao(value))
   @Validate(NomeDaContaConstraint)
   nome?: string | null;
