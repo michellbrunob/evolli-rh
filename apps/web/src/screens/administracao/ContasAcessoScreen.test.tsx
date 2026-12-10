@@ -1317,7 +1317,7 @@ describe("ContasAcessoScreen (T121)", () => {
       );
     });
 
-    it("com senha: confere o tamanho antes de enviar e reativa com a senha", async () => {
+    it("com senha: confere a regra única antes de enviar e reativa com a senha", async () => {
       mockLista(contaDesativada);
       vi.mocked(reativarConta).mockResolvedValue({
         ...contaDesativada,
@@ -1333,8 +1333,19 @@ describe("ContasAcessoScreen (T121)", () => {
       fireEvent.click(
         within(janela).getByRole("button", { name: "Reativar conta" }),
       );
+      expect(janela).toHaveTextContent(
+        "Use pelo menos 12 caracteres, com letra e número. Evite senhas comuns.",
+      );
       expect(await within(janela).findByRole("alert")).toHaveTextContent(
-        "A senha deve ter pelo menos 15 caracteres.",
+        "A senha precisa ter pelo menos 12 caracteres e um número.",
+      );
+      // 12+ sem número: a regra única recusa.
+      fireEvent.change(senha, { target: { value: "SomenteLetrasAqui" } });
+      fireEvent.click(
+        within(janela).getByRole("button", { name: "Reativar conta" }),
+      );
+      expect(await within(janela).findByRole("alert")).toHaveTextContent(
+        "A senha precisa ter um número.",
       );
       expect(reativarConta).not.toHaveBeenCalled();
 
@@ -1351,6 +1362,26 @@ describe("ContasAcessoScreen (T121)", () => {
         await screen.findByRole("status", { name: "Conta reativada" }),
       ).toHaveTextContent(
         "A pessoa já pode entrar com a senha que você definiu.",
+      );
+    });
+
+    it("senha recusada pelo servidor: a janela diz exatamente o que faltou", async () => {
+      mockLista(contaDesativada);
+      vi.mocked(reativarConta).mockRejectedValue(
+        new ApiError(422, "x", "senha_fraca", ["common_password"]),
+      );
+      const janela = await abrirReativacao();
+      fireEvent.click(
+        within(janela).getByRole("radio", { name: /Definir a senha agora/ }),
+      );
+      fireEvent.change(within(janela).getByLabelText(/Senha inicial/), {
+        target: { value: "Senha!Inicial2026#Ok" },
+      });
+      fireEvent.click(
+        within(janela).getByRole("button", { name: "Reativar conta" }),
+      );
+      expect(await within(janela).findByRole("alert")).toHaveTextContent(
+        "Essa senha é comum demais. Escolha outra.",
       );
     });
 

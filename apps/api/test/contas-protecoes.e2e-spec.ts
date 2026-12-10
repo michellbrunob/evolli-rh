@@ -442,11 +442,20 @@ describe("T242 — proteções de conta e credencial (e2e)", () => {
       await get("/v1/users/me", ativa).expect(200);
     });
 
-    it("recusa senha fora da política, sem reativar", async () => {
+    it("recusa senha fora da regra única (T243), sem reativar", async () => {
       const alvo = await desativada("colaborador");
-      await post(`/v1/users/${alvo.id}/reactivate`, rhA)
+      const curta = await post(`/v1/users/${alvo.id}/reactivate`, rhA)
         .send({ password: "curta" })
         .expect(422);
+      expect(curta.body.codigo).toBe("senha_fraca");
+      expect(curta.body.faltas).toEqual(
+        expect.arrayContaining(["too_short", "missing_number"]),
+      );
+      // A regra antiga do Portal (8+) aceitaria; a única exige 12+.
+      const portalAntiga = await post(`/v1/users/${alvo.id}/reactivate`, rhA)
+        .send({ password: "Cadeado2026" })
+        .expect(422);
+      expect(portalAntiga.body.faltas).toEqual(["too_short"]);
       expect((await conta(alvo.email)).status).toBe("disabled");
     });
 
@@ -496,11 +505,15 @@ describe("T242 — proteções de conta e credencial (e2e)", () => {
       const fraca = await post("/v1/users/me/password", eu)
         .send({ senhaAtual: SENHA_PADRAO, novaSenha: "curta" })
         .expect(422);
-      expect(fraca.body.codigo).toBe("conta_senha_fraca");
+      expect(fraca.body.codigo).toBe("senha_fraca");
+      expect(fraca.body.faltas).toEqual(
+        expect.arrayContaining(["too_short", "missing_number"]),
+      );
       const igual = await post("/v1/users/me/password", eu)
         .send({ senhaAtual: SENHA_PADRAO, novaSenha: SENHA_PADRAO })
         .expect(422);
-      expect(igual.body.codigo).toBe("conta_senha_fraca");
+      expect(igual.body.codigo).toBe("senha_fraca");
+      expect(igual.body.faltas).toEqual(["same_as_current"]);
       await login(eu.email, SENHA_PADRAO);
       expect(await eventos("conta_senha_alterada", eu.id)).toBe(0);
     });

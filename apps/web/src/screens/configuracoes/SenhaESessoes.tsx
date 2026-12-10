@@ -10,22 +10,16 @@ import { AvisoFlutuante, type ConteudoDoAviso } from "../../ui/AvisoFlutuante";
 import { ApiError, alterarMinhaSenha } from "../../api/usersClient";
 import { sairDeTodosOsDispositivos } from "../../api/sessoesClient";
 
-/** A regra mínima conferida antes de enviar; quem decide é o servidor. */
-function erroDaNovaSenha(
-  role: string | undefined,
-  senha: string,
-): string | null {
-  if (role === "colaborador") {
-    const tamanho = Array.from(senha).length;
-    if (tamanho < 8) return "A nova senha deve ter pelo menos 8 caracteres.";
-    if (!/\p{L}/u.test(senha) || !/\d/.test(senha)) {
-      return "A nova senha precisa ter ao menos uma letra e um número.";
-    }
-    return null;
-  }
-  return senha.length < 15
-    ? "A nova senha deve ter pelo menos 15 caracteres."
-    : null;
+import {
+  AJUDA_DA_SENHA,
+  faltasDaSenha,
+  mensagemDasFaltas,
+} from "../../format/senha";
+
+/** T243 — a regra única conferida antes de enviar; quem decide é o servidor. */
+function erroDaNovaSenha(senha: string): string | null {
+  const faltas = faltasDaSenha(senha);
+  return faltas.length > 0 ? mensagemDasFaltas(faltas) : null;
 }
 
 function CancelarDaJanela({ disabled }: { readonly disabled?: boolean }) {
@@ -66,11 +60,8 @@ const TROCA_VAZIA: Troca = {
 };
 
 export function SenhaESessoes({
-  role,
   onSessaoEncerrada,
 }: {
-  /** O papel da conta: o colaborador segue a regra de senha do Portal. */
-  readonly role?: string | undefined;
   /** A sessão desta aba acabou (saiu de todos, ou expirou): volta à entrada. */
   readonly onSessaoEncerrada: () => void;
 }) {
@@ -100,7 +91,7 @@ export function SenhaESessoes({
   async function salvarSenha() {
     if (troca === null || troca.enviando) return;
     const erroAtual = troca.atual === "" ? "Informe a senha atual." : null;
-    const erroNova = erroDaNovaSenha(role, troca.nova);
+    const erroNova = erroDaNovaSenha(troca.nova);
     const erroConfirmacao =
       erroNova === null && troca.confirmacao !== troca.nova
         ? "As duas senhas precisam ser iguais."
@@ -109,7 +100,14 @@ export function SenhaESessoes({
       setTroca({ ...troca, erroAtual, erroNova, erroConfirmacao, erro: null });
       return;
     }
-    setTroca({ ...troca, enviando: true, erro: null });
+    setTroca({
+      ...troca,
+      enviando: true,
+      erro: null,
+      erroAtual: null,
+      erroNova: null,
+      erroConfirmacao: null,
+    });
     try {
       await alterarMinhaSenha(troca.atual, troca.nova);
       setTroca(null);
@@ -131,14 +129,14 @@ export function SenhaESessoes({
               enviando: false,
               ...(codigo === "conta_senha_atual_incorreta"
                 ? { erroAtual: "A senha atual não confere." }
-                : {
-                    erro:
-                      codigo === "conta_senha_fraca"
-                        ? "Escolha outra senha: diferente da atual, com pelo menos 15 caracteres e que não seja uma senha comum."
-                        : err instanceof ApiError && err.status === 429
+                : err instanceof ApiError && codigo === "senha_fraca"
+                  ? { erroNova: mensagemDasFaltas(err.faltas) }
+                  : {
+                      erro:
+                        err instanceof ApiError && err.status === 429
                           ? "Muitas tentativas. Espere alguns minutos e tente de novo."
                           : "Não foi possível alterar a senha agora. Tente de novo.",
-                  }),
+                    }),
             }
           : t,
       );
@@ -232,14 +230,7 @@ export function SenhaESessoes({
                 id={`${base}-${campo}`}
                 label={rotulo}
                 required
-                {...(campo === "nova"
-                  ? {
-                      help:
-                        role === "colaborador"
-                          ? "Mínimo de 8 caracteres, com uma letra e um número."
-                          : "Mínimo de 15 caracteres.",
-                    }
-                  : {})}
+                {...(campo === "nova" ? { help: AJUDA_DA_SENHA } : {})}
                 {...(erro ? { error: erro } : {})}
               >
                 {(control) => (

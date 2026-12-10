@@ -745,9 +745,7 @@ export function ContasAcessoScreen({
       if (err.codigo === "conta_nao_esta_desativada") {
         return "Esta conta já está ativa. Atualize a lista.";
       }
-      if (err.status === 422) {
-        return "Senha não atende aos requisitos mínimos (mínimo 15 caracteres, sem padrões comuns).";
-      }
+      if (err.codigo === "senha_fraca") return mensagemDasFaltas(err.faltas);
       if (err.status === 403) {
         return "Você não tem permissão para reativar esta conta.";
       }
@@ -762,11 +760,10 @@ export function ContasAcessoScreen({
   async function handleConfirmarReativacao() {
     if (reativacao === null || reativacao.enviando) return;
     const comSenha = reativacao.forma === "senha";
-    if (comSenha && reativacao.password.length < 15) {
+    const faltas = comSenha ? faltasDaSenha(reativacao.password) : [];
+    if (faltas.length > 0) {
       setReativacao((prev) =>
-        prev
-          ? { ...prev, erroSenha: "A senha deve ter pelo menos 15 caracteres." }
-          : prev,
+        prev ? { ...prev, erroSenha: mensagemDasFaltas(faltas) } : prev,
       );
       return;
     }
@@ -1567,7 +1564,7 @@ export function ContasAcessoScreen({
                 id={`${idBase}-reativar-senha`}
                 label="Senha inicial"
                 required
-                help="Mínimo de 15 caracteres."
+                help={AJUDA_DA_SENHA}
                 {...(reativacao.erroSenha
                   ? { error: reativacao.erroSenha }
                   : {})}

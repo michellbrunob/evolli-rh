@@ -69,6 +69,10 @@ troca de senha no painel (A10).
 | R-226 | Duas etapas desligada para todos.                   | **Adiada** (decisão de 09/12/2026): fica para uma etapa seguinte e não entra na T242. Segue a exceção T132 (lançamento sem duas etapas obrigatória).                                                                             |
 | R-227 | Leitura de salário e exportações fora da trilha.    | Leitura de salário (histórico, contrato e Portal) e toda exportação (PDF do PDI e da 1:1 no servidor; planilhas, CSV, PDF e impressões no navegador, registradas antes de o arquivo sair) entram na trilha, para qualquer papel. |
 
+A senha inicial da reativação (R-223) e a troca de senha (R-225) seguem a regra única da T243
+([t243-regra-unica-senha.md](t243-regra-unica-senha.md)): 12+ caracteres, com letra e número, nunca
+uma senha comum; na troca, diferente da atual. A tela diz exatamente o que faltou.
+
 ### Fatia 2 — Perfis por função (tarefa seguinte)
 
 | Item  | Antes                                                    | Depois                                                                                                                                                                              |

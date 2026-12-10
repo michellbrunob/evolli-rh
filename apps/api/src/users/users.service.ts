@@ -11,7 +11,10 @@ import type { TemaDeAparencia } from "./dto/atualizar-aparencia.dto";
 import { AccessRole, AccessUser, Prisma } from "@prisma/client";
 import { PrismaService } from "../database/prisma.service";
 import { PasswordHashService } from "../auth/password/password-hash.service";
-import { PasswordPolicyService } from "../auth/password/password-policy.service";
+import {
+  exigirSenhaValida,
+  PasswordPolicyService,
+} from "../auth/password/password-policy.service";
 import {
   EMAIL_NOTIFIER,
   VALIDADE_DO_CONVITE_DE_CONTA_MS,
@@ -30,7 +33,6 @@ import { toSafeUser, SafeAccessUser } from "../auth/safe-user.util";
 import { AuditService } from "../audit/audit.service";
 import { RateLimitService } from "../auth/rate-limit/rate-limit.service";
 import { RecusaDeNegocioException } from "../common/erros/recusa-por-campo";
-import { senhaDoPortalValida } from "../portal/regras-portal";
 import {
   ARMAZENAMENTO_DE_FOTOS,
   type ArmazenamentoDeObjetos,
@@ -318,13 +320,6 @@ export class UsersService implements OnApplicationBootstrap {
     }
   }
 
-  /** A regra de senha do papel: a do Portal para o colaborador (T224). */
-  private senhaValidaPara(role: AccessRole, senha: string): boolean {
-    return role === "colaborador"
-      ? senhaDoPortalValida(senha)
-      : this.passwordPolicyService.isValid(senha);
-  }
-
   /**
    * T242 (R-223) — reativa uma conta desativada. Autorização já aplicada
    * (`user_role`/`create` com o papel atual do alvo): quem reativa pode
@@ -343,15 +338,8 @@ export class UsersService implements OnApplicationBootstrap {
     auditCtx: AuditActorContext,
   ): Promise<SafeAccessUser & { convite?: true }> {
     const convidar = password === undefined;
-    if (!convidar) {
-      const { role } = await this.prisma.accessUser.findUniqueOrThrow({
-        where: { id: targetUserId },
-        select: { role: true },
-      });
-      if (!this.senhaValidaPara(role, password!)) {
-        throw new UnprocessableEntityException();
-      }
-    }
+    // T243 — a regra única de senha vale para todo papel.
+    if (!convidar) this.passwordPolicyService.exigir(password!);
     const passwordHash = await this.passwordHashService.hash(
       convidar ? generateOpaqueToken() : password!,
     );
@@ -416,7 +404,7 @@ export class UsersService implements OnApplicationBootstrap {
     );
     const conta = await this.prisma.accessUser.findUniqueOrThrow({
       where: { id: actor.id },
-      select: { passwordHash: true, role: true },
+      select: { passwordHash: true },
     });
     if (
       !(await this.passwordHashService.verify(conta.passwordHash, senhaAtual))
@@ -424,12 +412,8 @@ export class UsersService implements OnApplicationBootstrap {
       await this.rateLimitService.recordAttempt(chave, metadata.ip, false);
       throw new RecusaDeNegocioException("conta_senha_atual_incorreta");
     }
-    if (
-      novaSenha === senhaAtual ||
-      !this.senhaValidaPara(conta.role, novaSenha)
-    ) {
-      throw new RecusaDeNegocioException("conta_senha_fraca");
-    }
+    // T243 — regra única de senha; a nova precisa ser diferente da atual.
+    exigirSenhaValida(novaSenha, { atual: senhaAtual });
     await this.rateLimitService.recordAttempt(chave, metadata.ip, true);
 
     const passwordHash = await this.passwordHashService.hash(novaSenha);

@@ -798,7 +798,6 @@ export function MeuPerfilScreen({
               </dl>
               {conta ? (
                 <SenhaESessoes
-                  role={conta.role}
                   onSessaoEncerrada={() => onSessaoEncerrada?.()}
                 />
               ) : null}

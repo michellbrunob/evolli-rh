@@ -78,7 +78,15 @@ describe("T242 (R-225) — alterar senha", () => {
     );
   });
 
-  it("confere tamanho e confirmação antes de enviar", async () => {
+  it("mostra a regra única de senha (T243) no campo da nova senha", async () => {
+    render(<SenhaESessoes onSessaoEncerrada={vi.fn()} />);
+    const janela = await abrirTroca();
+    expect(janela).toHaveTextContent(
+      "Use pelo menos 12 caracteres, com letra e número. Evite senhas comuns.",
+    );
+  });
+
+  it("confere a regra única e a confirmação antes de enviar", async () => {
     render(<SenhaESessoes onSessaoEncerrada={vi.fn()} />);
     const janela = await abrirTroca();
 
@@ -86,8 +94,15 @@ describe("T242 (R-225) — alterar senha", () => {
     salvar(janela);
     expect(
       await within(janela).findByText(
-        "A nova senha deve ter pelo menos 15 caracteres.",
+        "A senha precisa ter pelo menos 12 caracteres e um número.",
       ),
+    ).toBeInTheDocument();
+
+    // 12 caracteres sem número: a regra única também recusa.
+    preencher(janela, SENHA_ATUAL, "SoLetrasAqui");
+    salvar(janela);
+    expect(
+      await within(janela).findByText("A senha precisa ter um número."),
     ).toBeInTheDocument();
 
     preencher(janela, SENHA_ATUAL, SENHA_NOVA, `${SENHA_NOVA}x`);
@@ -133,16 +148,29 @@ describe("T242 (R-225) — alterar senha", () => {
   });
 
   it("senha recusada pela regra, ou tentativas demais: a janela explica", async () => {
-    vi.mocked(alterarMinhaSenha).mockRejectedValueOnce(
-      new ApiError(422, "x", "conta_senha_fraca"),
-    );
+    vi.mocked(alterarMinhaSenha)
+      .mockRejectedValueOnce(
+        new ApiError(422, "x", "senha_fraca", ["common_password"]),
+      )
+      .mockRejectedValueOnce(
+        new ApiError(422, "x", "senha_fraca", ["same_as_current"]),
+      );
     render(<SenhaESessoes onSessaoEncerrada={vi.fn()} />);
     const janela = await abrirTroca();
     preencher(janela, SENHA_ATUAL, SENHA_NOVA);
     salvar(janela);
-    expect(await within(janela).findByRole("alert")).toHaveTextContent(
-      "Escolha outra senha: diferente da atual, com pelo menos 15 caracteres e que não seja uma senha comum.",
+    const campo = within(janela).getByLabelText(/^Nova senha/);
+    await waitFor(() => expect(campo).toHaveAttribute("aria-invalid", "true"));
+    expect(janela).toHaveTextContent(
+      "Essa senha é comum demais. Escolha outra.",
     );
+
+    salvar(janela);
+    expect(
+      await within(janela).findByText(
+        "A senha nova precisa ser diferente da atual.",
+      ),
+    ).toBeInTheDocument();
 
     vi.mocked(alterarMinhaSenha).mockRejectedValueOnce(
       new ApiError(429, "Muitas requisições."),

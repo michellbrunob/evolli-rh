@@ -480,7 +480,7 @@ export async function reativarConta(
 /**
  * T242 (R-225) — a própria pessoa troca a senha (`POST /v1/users/me/password`).
  * As outras sessões da conta são encerradas; esta continua. Recusa com
- * código: `conta_senha_atual_incorreta` ou `conta_senha_fraca`.
+ * código: `conta_senha_atual_incorreta` ou `senha_fraca` (com `faltas`).
  */
 export async function alterarMinhaSenha(
   senhaAtual: string,
@@ -511,6 +511,7 @@ async function falharComCodigo(res: Response, padrao: string): Promise<never> {
     res.status,
     msg,
     typeof body.codigo === "string" ? body.codigo : undefined,
+    faltasDoCorpo(body),
   );
 }
 
