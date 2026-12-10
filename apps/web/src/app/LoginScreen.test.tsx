@@ -846,7 +846,10 @@ describe("LoginScreen — painel com animação própria (T248)", () => {
       "aria-live",
       "off",
     );
-    act(() => vi.advanceTimersByTime(12000));
+    act(() => vi.advanceTimersByTime(6000));
+    expect(frase()).toBe(FRASES[2]);
+    act(() => vi.advanceTimersByTime(6000));
+    // Depois da última, volta à primeira.
     expect(frase()).toBe(FRASES[0]);
   });
 

@@ -9,7 +9,9 @@
  * ao lado do cartão de credenciais. Referência de mercado entrou como
  * princípio de composição — hierarquia, respiro, par painel/cartão —, nunca
  * como material copiado: não há marca, texto, ilustração, ícone, paleta ou
- * layout de terceiro neste arquivo, e nenhum ativo é baixado.
+ * layout de terceiro neste arquivo, e nenhum ativo é baixado. Na T248 o
+ * fundo abstrato deu lugar à grade de um mês que acende em ondas, com frases
+ * em destaque, pontinhos e pausa — também desenhados aqui.
  *
  * **Não mudou nada do contrato.** Mesmos campos, mesmo `autoComplete`, mesmas
  * mensagens genéricas, mesma máquina de duas fases, mesmo `onLoginSuccess`.
@@ -33,7 +35,7 @@
  * distinguem conta, fator, código usado/expirado ou estado interno — o
  * backend já responde de forma indistinguível; esta tela só preserva isso).
  */
-import { useId, useState } from "react";
+import { useEffect, useId, useState, type CSSProperties } from "react";
 import { Button, FormField } from "../components";
 import {
   ApiError,
@@ -44,140 +46,185 @@ import {
 import {
   IconeAdicionarPessoa,
   IconeCadeado,
+  IconeCalendario,
   IconeEntrar,
   IconeInformacao,
   IconeMostrarSenha,
   IconeOcultarSenha,
-  IconePlanilha,
+  IconePausar,
   IconeRelogio,
+  IconeRetomar,
 } from "../ui/icones";
 import { MarcaEvolli } from "./marca/MarcaEvolli";
+import {
+  useConsultaDeMidia,
+  usePrefereMovimentoReduzido,
+} from "./useConsultaDeMidia";
 import { RELEASE_DO_BUNDLE, rotuloDaVersao } from "../versao/release";
 import "./LoginScreen.css";
 
 export const LOGIN_TITULO_ID = "login-titulo";
 
+/** Abaixo disto o painel sai e fica só o formulário (igual ao CSS). */
+const CONSULTA_DESKTOP = "(min-width: 900px)";
+
 /**
- * Fundo abstrato do painel institucional (T160).
+ * T248 — o painel da entrada ganha vida: a grade de um mês, inclinada, com
+ * os dias acendendo em ondas na diagonal, como a escala da equipe ganhando
+ * forma. Desenho e movimento próprios do Evolli, só com CSS (`opacity` na
+ * luz de cada dia, `transform` na inclinação) — sem imagem, vídeo,
+ * biblioteca ou recurso externo. Substitui o fundo abstrato da T160.
  *
- * Geometria elementar — círculos, um anel, um retângulo arredondado girado e
- * uma onda —, composta aqui. Sem gradiente, porque a fundação visual do
- * produto não os usa, e sem imagem externa: é SVG embutido, então não há
- * requisição, não há ativo de terceiro e o arquivo acompanha o repositório.
- *
- * `aria-hidden` e `focusable="false"`: é decoração. Nada do que esta tela
- * comunica depende dela.
+ * Um mês que começa numa quarta: duas casas antes do dia 1 e duas depois do
+ * 31. O atraso de cada dia cresce com linha + coluna — é isso que faz a
+ * onda — e é negativo, para a grade já abrir em movimento, sem espera.
  */
-function FundoInstitucional() {
+const DIAS_ANTES_DO_PRIMEIRO = 2;
+const DIAS_NO_MES = 31;
+const SEMANAS = 5;
+const PASSO_DA_ONDA_S = 0.4;
+const DIAS_FIXOS = new Set([5, 12, 18, 19, 26]);
+
+const CASAS_DO_MES = Array.from({ length: SEMANAS * 7 }, (_, indice) => {
+  const linha = Math.floor(indice / 7);
+  const coluna = indice % 7;
+  const dia = indice - DIAS_ANTES_DO_PRIMEIRO + 1;
+  const noMes = dia >= 1 && dia <= DIAS_NO_MES;
+  const diagonal = linha + coluna;
+  const classes = ["login-screen__dia"];
+  if (!noMes) classes.push("login-screen__dia--fora");
+  if (coluna >= 5) classes.push("login-screen__dia--fim-de-semana");
+  if (noMes && diagonal % 4 === 0) classes.push("login-screen__dia--acao");
+  if (DIAS_FIXOS.has(dia)) classes.push("login-screen__dia--fixo");
+  return {
+    chave: indice,
+    dia: noMes ? dia : null,
+    classe: classes.join(" "),
+    atraso: `${(diagonal * PASSO_DA_ONDA_S - 5).toFixed(2)}s`,
+  };
+});
+
+function GradeDoMes() {
   return (
-    <svg
-      className="login-screen__fundo"
-      viewBox="0 0 600 900"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {/* Cada forma vive num `<g>` próprio para que a profundidade de entrada
-          (ver `LoginScreen.css`) se aplique ao grupo, sem sobrescrever o
-          `transform` de rotação que o retângulo já carrega como atributo. */}
-      <g className="login-screen__forma login-screen__forma--1">
-        <circle
-          cx="505"
-          cy="135"
-          r="250"
-          fill="var(--color-on-action)"
-          fillOpacity="0.09"
-        />
-      </g>
-      <g className="login-screen__forma login-screen__forma--2">
-        <circle
-          cx="120"
-          cy="735"
-          r="185"
-          fill="none"
-          stroke="var(--color-on-action)"
-          strokeOpacity="0.22"
-          strokeWidth="2"
-        />
-      </g>
-      <g className="login-screen__forma login-screen__forma--3">
-        <rect
-          x="250"
-          y="430"
-          width="300"
-          height="300"
-          rx="92"
-          fill="var(--color-on-action)"
-          fillOpacity="0.07"
-          transform="rotate(-18 400 580)"
-        />
-      </g>
-      <g className="login-screen__forma login-screen__forma--4">
-        <path
-          d="M-40 300 C 140 236, 300 360, 480 292 S 760 200, 900 268"
-          fill="none"
-          stroke="var(--color-on-action)"
-          strokeOpacity="0.2"
-          strokeWidth="2"
-        />
-      </g>
-      <g className="login-screen__forma login-screen__forma--5">
-        <circle
-          cx="96"
-          cy="196"
-          r="7"
-          fill="var(--color-on-action)"
-          fillOpacity="0.5"
-        />
-      </g>
-      <g className="login-screen__forma login-screen__forma--6">
-        <circle
-          cx="430"
-          cy="830"
-          r="11"
-          fill="var(--color-on-action)"
-          fillOpacity="0.35"
-        />
-      </g>
-    </svg>
+    <div className="login-screen__mes" aria-hidden="true">
+      {CASAS_DO_MES.map(({ chave, dia, classe, atraso }) => (
+        <span
+          key={chave}
+          className={classe}
+          style={{ "--atraso": atraso } as CSSProperties}
+        >
+          {dia !== null && (
+            <span className="login-screen__dia-numero">{dia}</span>
+          )}
+        </span>
+      ))}
+    </div>
   );
 }
 
 /**
- * Painel institucional, à direita no desktop: uma frase e as três frentes
- * que o Evolli já cobre de verdade (admissão, documentos e jornada). Pouco
- * texto de propósito. Sem métrica, sem depoimento, sem link para fora.
- * É apresentação: nenhum título, nada que o leitor de tela precise para
- * entrar — o símbolo é decorativo, porque a marca com nome já abre a área
- * do formulário.
+ * Frases em destaque do painel (T248): três, do Evolli, uma por vez. Trocam
+ * sozinhas a cada 6 segundos, sem anunciar ao leitor de tela; quando a
+ * pessoa escolhe pelos pontinhos, a frase é anunciada (`polite`).
  */
-const FRENTES = [
-  { texto: "Admissão de quem chega", Icone: IconeAdicionarPessoa },
-  { texto: "Documentos de cada pessoa", Icone: IconePlanilha },
-  { texto: "Jornada e horários da equipe", Icone: IconeRelogio },
+const FRASES = [
+  {
+    texto: "A escala da equipe, clara de ponta a ponta.",
+    Icone: IconeCalendario,
+  },
+  {
+    texto: "Da admissão ao último dia, cada etapa no lugar.",
+    Icone: IconeAdicionarPessoa,
+  },
+  {
+    texto: "Férias, ausências e feriados num só calendário.",
+    Icone: IconeRelogio,
+  },
 ] as const;
 
+const INTERVALO_DAS_FRASES_MS = 6000;
+
+/**
+ * Painel institucional, à direita no desktop. É apresentação: nenhum título,
+ * nada que o leitor de tela precise para entrar — o símbolo e a grade são
+ * decorativos, porque a marca com nome já abre a área do formulário. O
+ * laço da grade tem pausa (WCAG 2.2.2), e com movimento reduzido nada se
+ * move nem troca sozinho: alguns dias ficam acesos, parados.
+ */
 function PainelInstitucional() {
+  const reduzirMovimento = usePrefereMovimentoReduzido();
+  const [atual, setAtual] = useState(0);
+  const [pausado, setPausado] = useState(false);
+  const [anunciar, setAnunciar] = useState(false);
+
+  useEffect(() => {
+    if (reduzirMovimento || pausado) return;
+    const espera = window.setTimeout(() => {
+      setAnunciar(false);
+      setAtual((indice) => (indice + 1) % FRASES.length);
+    }, INTERVALO_DAS_FRASES_MS);
+    return () => window.clearTimeout(espera);
+  }, [reduzirMovimento, pausado, atual]);
+
+  const { texto, Icone } = FRASES[atual]!;
+  const classes = ["login-screen__painel"];
+  if (pausado) classes.push("login-screen__painel--pausado");
+
   return (
-    <div className="login-screen__painel">
-      <FundoInstitucional />
-      <div className="login-screen__painel-conteudo">
-        <span className="login-screen__simbolo">
-          <MarcaEvolli variante="simbolo" tom="branco" altura={36} decorativa />
+    <div className={classes.join(" ")}>
+      <GradeDoMes />
+      <span className="login-screen__simbolo">
+        <MarcaEvolli variante="simbolo" tom="branco" altura={36} decorativa />
+      </span>
+      <div className="login-screen__destaque">
+        <span className="login-screen__destaque-icone">
+          <Icone tamanho={22} />
         </span>
-        <p className="login-screen__lema">
-          Tudo sobre a sua equipe, num lugar só.
+        <p
+          className="login-screen__frase"
+          aria-live={anunciar ? "polite" : "off"}
+        >
+          <span key={atual} className="login-screen__frase-texto">
+            {texto}
+          </span>
         </p>
-        <ul className="login-screen__frentes">
-          {FRENTES.map(({ texto, Icone }) => (
-            <li key={texto} className="login-screen__frente">
-              <span className="login-screen__frente-icone">
-                <Icone tamanho={20} />
-              </span>
-              {texto}
-            </li>
-          ))}
-        </ul>
+        <div className="login-screen__controles">
+          <div
+            role="group"
+            aria-label="Frases em destaque"
+            className="login-screen__pontos"
+          >
+            {FRASES.map((frase, indice) => (
+              <button
+                key={frase.texto}
+                type="button"
+                className="login-screen__ponto"
+                aria-label={`Frase ${indice + 1} de ${FRASES.length}`}
+                aria-current={indice === atual ? "true" : "false"}
+                onClick={() => {
+                  setAnunciar(true);
+                  setAtual(indice);
+                }}
+              >
+                <span aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+          {!reduzirMovimento && (
+            <button
+              type="button"
+              className="login-screen__pausa"
+              aria-label={pausado ? "Retomar animação" : "Pausar animação"}
+              onClick={() => setPausado((valor) => !valor)}
+            >
+              {pausado ? (
+                <IconeRetomar tamanho={18} />
+              ) : (
+                <IconePausar tamanho={18} />
+              )}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -219,6 +266,8 @@ function mensagemErroMfa(erro: unknown): string {
 }
 
 export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
+  // T248 — no celular o painel nem existe: nada se move fora da tela.
+  const desktop = useConsultaDeMidia(CONSULTA_DESKTOP, true);
   const [fase, setFase] = useState<Fase>("credenciais");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
@@ -548,7 +597,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         </p>
       </main>
 
-      <PainelInstitucional />
+      {desktop && <PainelInstitucional />}
     </div>
   );
 }

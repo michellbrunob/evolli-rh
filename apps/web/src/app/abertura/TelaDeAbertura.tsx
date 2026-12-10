@@ -16,30 +16,14 @@
  * decorativa. Nada aqui recebe foco: quem leva o foco ao título é a tela que
  * nasce depois.
  */
-import { useEffect, useState } from "react";
 import { MarcaEvolli } from "../marca/MarcaEvolli";
 import { AnimacaoLottie, type CarregadorDeAnimacao } from "./AnimacaoLottie";
 import { carregarAnimacaoOficial } from "./animacaoOficial";
+import { usePrefereMovimentoReduzido } from "../useConsultaDeMidia";
 import "./TelaDeAbertura.css";
 
-const CONSULTA_MOVIMENTO_REDUZIDO = "(prefers-reduced-motion: reduce)";
-
-/** `prefers-reduced-motion`, acompanhando mudanças enquanto a tela existe. */
-export function usePrefereMovimentoReduzido(): boolean {
-  const [reduzir, setReduzir] = useState(
-    () =>
-      typeof window.matchMedia === "function" &&
-      window.matchMedia(CONSULTA_MOVIMENTO_REDUZIDO).matches,
-  );
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const consulta = window.matchMedia(CONSULTA_MOVIMENTO_REDUZIDO);
-    const aoMudar = () => setReduzir(consulta.matches);
-    consulta.addEventListener?.("change", aoMudar);
-    return () => consulta.removeEventListener?.("change", aoMudar);
-  }, []);
-  return reduzir;
-}
+// T248 — o mesmo hook serve à entrada; mora em `useConsultaDeMidia`.
+export { usePrefereMovimentoReduzido };
 
 export interface TelaDeAberturaProps {
   /** O que o leitor de tela ouve (e o que aparece sob a marca). */
