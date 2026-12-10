@@ -63,3 +63,19 @@ repositório, nos testes, nos commits nem na PR.
   da linha) e um UUID v4 com `getRandomValues`.
 - **Situação:** pronto (testes com vetores conhecidos e comparação com a Web Crypto, prova por
   mutação; na prévia, importação concluída com `crypto.subtle` desligado).
+
+### AJ-03 — Importação falha quando o banco da homologação demora a responder
+
+- **Pedido do RH:** a mensagem "Não foi possível ler o arquivo ou consultar os cadastros da
+  empresa agora" continuou aparecendo depois do AJ-02.
+- **Causa:** o caminho da importação no navegador funciona em http (verificado pela rede). A API
+  da homologação registrou falhas de conexão com o banco (tempo esgotado no pool e servidor
+  inalcançável) entre 11h48–12h11 e 13h54–14h00, inclusive nas rotinas automáticas, no mesmo
+  período em que o Docker da máquina estava sobrecarregado por testes de outras sessões. A
+  consulta dos cadastros caía nesses intervalos e a tela mostrava a mensagem genérica.
+- **Decisão (proprietária, 10/12/2026):** não pausar os testes das outras sessões; só proteger a
+  tela. A busca dos cadastros (só leitura) tenta de novo sozinha depois de falha passageira (5xx,
+  429 ou rede), com esperas curtas, até 3 tentativas; recusa do pedido (4xx) não se repete. Se o
+  servidor continuar sem responder, a mensagem diz isso e que a planilha não foi alterada,
+  separada do erro de leitura do arquivo.
+- **Situação:** pronto (testes do helper `api/novaTentativa.ts` e da tela, com prova por mutação).

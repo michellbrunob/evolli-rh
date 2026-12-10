@@ -20,6 +20,7 @@ import { IconeVoltar } from "../../../ui/icones";
 import { useEffect, useId, useRef, useState } from "react";
 import { ApiError, enviarAdmissao } from "../../../api/colaboradoresClient";
 import { criarCargo, listarCargos } from "../../../api/cargoClient";
+import { comNovaTentativa, falhaPassageira } from "../../../api/novaTentativa";
 import {
   consultarOrganograma,
   localizarGestorPorCpf,
@@ -180,11 +181,14 @@ async function todosAtivos(
 ): Promise<ReferenciaDoCatalogo[]> {
   const itens: ReferenciaDoCatalogo[] = [];
   for (let pagina = 1; ; pagina += 1) {
-    const resposta = await listar({
-      status: "ativo",
-      pagina,
-      tamanhoPagina: 100,
-    });
+    // T247 (AJ-03) — só leitura: falha passageira do servidor é repetida.
+    const resposta = await comNovaTentativa(() =>
+      listar({
+        status: "ativo",
+        pagina,
+        tamanhoPagina: 100,
+      }),
+    );
     itens.push(
       ...resposta.itens.map(({ id, codigo, nome, departamentoId }) => ({
         id,
@@ -470,9 +474,11 @@ export function ImportarColaboradoresScreen({
       idsDasLinhasRef.current = new Map();
       setEnvios(new Map());
       irPara("conferencia");
-    } catch {
+    } catch (erro) {
       setErroDoArquivo(
-        "Não foi possível ler o arquivo ou consultar os cadastros da empresa agora. Tente de novo.",
+        falhaPassageira(erro)
+          ? "O servidor não respondeu ao consultar os cadastros da empresa. A planilha não foi alterada: aguarde um instante e tente de novo."
+          : "Não foi possível ler o arquivo ou consultar os cadastros da empresa agora. Tente de novo.",
       );
     } finally {
       setLendo(false);

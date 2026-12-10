@@ -23,6 +23,7 @@ import {
   type AdmissaoRegistradaApi,
 } from "../../../api/colaboradoresClient";
 import {
+  ApiError as OrgApiError,
   criarDepartamento,
   listarAreas,
   listarCentrosCusto,
@@ -1214,5 +1215,48 @@ describe("T247 (AJ-01) — departamentos e cargos que ainda não existem", () =>
     });
     expect(criarDepartamento).toHaveBeenCalledTimes(1);
     expect(criarCargo).toHaveBeenCalledTimes(2);
+    // A nova conferência termina antes do teste seguinte começar.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+});
+
+describe("T247 (AJ-03) — servidor instável ao consultar os cadastros", () => {
+  it("falha passageira: tenta de novo sozinha e chega à conferência", async () => {
+    vi.mocked(listarDepartamentos)
+      .mockRejectedValueOnce(new OrgApiError(500, "Erro interno."))
+      .mockResolvedValue(paginado([dep("dep-adm", "ADM")]));
+    await ateConferencia(ANA);
+    expect(
+      screen.getByText(
+        "1 linha lida: 1 pronta para importar, nenhuma com erro.",
+      ),
+    ).toBeInTheDocument();
+    expect(listarDepartamentos).toHaveBeenCalledTimes(2);
+  });
+
+  it("servidor fora do ar: depois das novas tentativas, diz que o servidor não respondeu", async () => {
+    vi.mocked(listarDepartamentos).mockRejectedValue(
+      new OrgApiError(503, "Indisponível."),
+    );
+    montar();
+    await escolherArquivo(planilha(ANA));
+    expect(
+      await screen.findByRole("alert", {}, { timeout: 5000 }),
+    ).toHaveTextContent(
+      "O servidor não respondeu ao consultar os cadastros da empresa. A planilha não foi alterada: aguarde um instante e tente de novo.",
+    );
+    expect(listarDepartamentos).toHaveBeenCalledTimes(3);
+  });
+
+  it("recusa do servidor (ex.: 403) não se repete e mantém a mensagem geral", async () => {
+    vi.mocked(listarDepartamentos).mockRejectedValue(
+      new OrgApiError(403, "Sem permissão."),
+    );
+    montar();
+    await escolherArquivo(planilha(ANA));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível ler o arquivo ou consultar os cadastros da empresa agora. Tente de novo.",
+    );
+    expect(listarDepartamentos).toHaveBeenCalledTimes(1);
   });
 });
