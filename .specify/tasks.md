@@ -3884,13 +3884,22 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** a Central de ajuda (FAQ, base de conhecimento e tutoriais).
 
 139.  **T243 - Regra única de senha para todas as contas**
-      - **Estado:** em andamento na própria branch, a partir do squash da T241 em `main`
-        (`7835f3e5`, PR #232). Sem PR. A T242 (perfis e permissões) segue em outra branch.
+      - **Estado:** integrada em `main` pela PR #233 (squash `19b9a885`, 10/12/2026). Convergida
+        no primeiro commit da T244. A T242 (perfis e permissões) segue em outra branch.
       - **Objetivo:** uma só política de senha para o painel e o Portal do colaborador: pelo menos
         12 caracteres, com letra e número, nunca uma senha comum, e o mesmo limite máximo; a tela
         diz exatamente o que faltou, conforme o
         [documento de decisão](../docs/decisions/t243-regra-unica-senha.md).
       - **Fora de escopo:** forçar a troca das senhas atuais, que continuam valendo.
+
+140.  **T244 - Modelos de e-mail: boas-vindas da conta e convite do Portal**
+      - **Estado:** em andamento na própria branch, a partir do squash da T243 em `main`
+        (`19b9a885`, PR #233). Sem PR. A T242 (perfis e permissões) segue em outra branch.
+      - **Objetivo:** o e-mail de boas-vindas da conta do painel (convite ou conta criada com
+        senha) e o convite do Portal do colaborador na estrutura, hierarquia e regras dos modelos
+        de referência, com textos, marca e logo do Evolli, conforme o
+        [documento de decisão](../docs/decisions/t244-modelos-email.md).
+      - **Fora de escopo:** tutoriais em vídeo e contatos externos no rodapé.
 
 ## Regra obrigatória para as próximas tarefas
 

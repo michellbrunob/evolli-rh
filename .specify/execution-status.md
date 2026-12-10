@@ -3672,12 +3672,20 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t241-roadmap.md](../docs/decisions/t241-roadmap.md).
 
-## Regra única de senha — T243 (em andamento; sem PR)
+## Regra única de senha — T243 (integrada)
+
+| Tarefa | Estado                                     | Escopo                                                                                     |
+| ------ | ------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| T243   | **Integrada (PR #233, squash `19b9a885`)** | Uma só política de senha no painel e no Portal: 12+ caracteres, letra e número, sem comum. |
+
+**Decisão:** [t243-regra-unica-senha.md](../docs/decisions/t243-regra-unica-senha.md).
+
+## Modelos de e-mail: boas-vindas da conta e convite do Portal — T244 (em andamento; sem PR)
 
 | Tarefa | Estado           | Escopo                                                                                     |
 | ------ | ---------------- | ------------------------------------------------------------------------------------------ |
-| T243   | **Em andamento** | Uma só política de senha no painel e no Portal: 12+ caracteres, letra e número, sem comum. |
+| T244   | **Em andamento** | Boas-vindas da conta do painel e convite do Portal na estrutura dos modelos de referência. |
 
 A T242 (perfis e permissões) segue em outra branch, sem PR.
 
-**Decisão:** [t243-regra-unica-senha.md](../docs/decisions/t243-regra-unica-senha.md).
+**Decisão:** [t244-modelos-email.md](../docs/decisions/t244-modelos-email.md).
