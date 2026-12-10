@@ -3704,10 +3704,20 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t245-convites-pendentes.md](../docs/decisions/t245-convites-pendentes.md).
 
-## Senha com mínimo de 8 caracteres — T246 (em andamento; sem PR)
+## Senha com mínimo de 8 caracteres — T246 (integrada; PR #237)
 
-| Tarefa | Estado           | Escopo                                                                                   |
-| ------ | ---------------- | ---------------------------------------------------------------------------------------- |
-| T246   | **Em andamento** | Mínimo da senha de 12 para 8 caracteres em todas as contas; letra, número e lista comum. |
+| Tarefa | Estado        | Escopo                                                                                   |
+| ------ | ------------- | ---------------------------------------------------------------------------------------- |
+| T246   | **Integrada** | Mínimo da senha de 12 para 8 caracteres em todas as contas; letra, número e lista comum. |
+
+Integrada em `main` pela PR #237 (squash `3963f23d`, 10/12/2026); convergida no primeiro commit da T247.
 
 **Decisão:** [t246-senha-minimo-8.md](../docs/decisions/t246-senha-minimo-8.md).
+
+## Ajustes da 1ª revisão da homologação pelo RH — T247 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                     |
+| ------ | ---------------- | ------------------------------------------------------------------------------------------ |
+| T247   | **Em andamento** | Ajustes e otimizações apontados pelo RH na homologação; fecha com nova versão e Novidades. |
+
+**Decisão:** [t247-ajustes-homologacao-rh.md](../docs/decisions/t247-ajustes-homologacao-rh.md).

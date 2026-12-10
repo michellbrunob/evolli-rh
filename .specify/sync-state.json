@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 245,
-  "lastRecordedTask": 246,
+  "lastIntegratedTask": 246,
+  "lastRecordedTask": 247,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T246",
-    "status": "senha_minimo_8_em_andamento",
-    "reason": "T245 (convites pendentes em Contas de acesso) integrada em main pela PR #236 (squash 67953661); convergida no primeiro commit da T246. T246 (mínimo da senha de 12 para 8 caracteres, decisão da proprietária de 10/12/2026) em andamento, conforme docs/decisions/t246-senha-minimo-8.md."
+    "id": "T247",
+    "status": "ajustes_homologacao_rh_em_andamento",
+    "reason": "T246 (senha com mínimo de 8 caracteres) integrada em main pela PR #237 (squash 3963f23d), sobre a T245 (PR #236, squash 67953661); convergidas no primeiro commit da T247. T247 (ajustes da 1ª revisão da homologação pelo RH) em andamento, conforme docs/decisions/t247-ajustes-homologacao-rh.md."
   },
   "openDeliveries": [
     {
-      "id": "T246",
+      "id": "T247",
       "pullRequest": null,
-      "status": "senha_minimo_8_em_andamento"
+      "status": "ajustes_homologacao_rh_em_andamento"
     }
   ],
   "requiredArtifacts": [

@@ -1,7 +1,7 @@
 # T246 — Senha com mínimo de 8 caracteres
 
-**Data:** 10/12/2026 · **Estado:** em andamento na branch `claude/t246-senha-minimo-8`, a partir do
-squash da T245 em `main` (`67953661`, PR #236). Sem PR.
+**Data:** 10/12/2026 · **Estado:** integrada em `main` pela PR #237 (squash `3963f23d`, 10/12/2026);
+convergida no primeiro commit da T247.
 
 ## Objetivo
 

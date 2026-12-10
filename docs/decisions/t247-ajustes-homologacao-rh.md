@@ -1,0 +1,39 @@
+# T247 — Ajustes da 1ª revisão da homologação pelo RH
+
+**Data:** 10/12/2026 · **Estado:** em andamento na branch `claude/t247-ajustes-homologacao-rh`, a
+partir do squash da T246 em `main` (`3963f23d`, PR #237). Sem PR.
+
+## Objetivo
+
+Registro vivo dos apontamentos do RH na primeira revisão da homologação: um item AJ-xx por
+apontamento, com o pedido, a causa encontrada, a decisão e a situação (aberto, em andamento, pronto
+ou precisa de decisão). Os apontamentos chegam aos poucos; cada lote atualiza este documento.
+
+Dados pessoais vistos nos exemplos do RH servem só para entender o caso e não entram no
+repositório, nos testes, nos commits nem na PR.
+
+## Versão e Novidades (decisão da proprietária, 10/12/2026)
+
+- Os ajustes desta tarefa geram uma nova versão do Evolli e uma entrada em Configurações ›
+  Novidades. SemVer: só correções → 1.0.1; com alguma função nova → 1.1.0 (definido no fim, pelo
+  que entrar).
+- A data da entrada é a do merge.
+- A mesma entrada cita os módulos entregues depois da 1.0.0 que ainda não estavam em Novidades:
+  Recrutamento, Organograma, Calendário, Estrutura organizacional, Suporte, Roadmap, Permissões de
+  acesso e modelos de e-mail.
+
+## Apontamentos
+
+### AJ-01 — Importação de colaboradores recusa departamento e cargo
+
+- **Pedido do RH:** a importação por planilha não passou da conferência: todas as linhas
+  voltaram com "não há departamento ativo com esse código na empresa" e "não há cargo ativo com
+  esse código na empresa".
+- **Causa:** a conferência (`planilhaColaboradores.ts`) aceita só o **código** de um departamento
+  ou cargo **já cadastrado e ativo** na empresa. Na empresa da homologação existem apenas dois
+  departamentos e um cargo; a planilha trazia o **nome** de um departamento existente (cujo
+  código é outro) e departamentos e cargos que ainda não existem. A regra funcionou como
+  especificada; o atrito está no fluxo: o RH espera importar sem montar antes toda a estrutura.
+- **Decisão:** _aguardando a proprietária_ — aceitar também o nome e/ou criar na própria
+  importação os departamentos e cargos que faltam.
+- **Situação:** precisa de decisão.

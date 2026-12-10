@@ -3925,13 +3925,22 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         (fatia 2 da T242), vagas limitadas e convite do Portal do colaborador.
 
 143.  **T246 - Senha com mínimo de 8 caracteres**
-      - **Estado:** em andamento na própria branch, a partir do squash da T245 em `main`
-        (`67953661`, PR #236). Sem PR.
+      - **Estado:** integrada em `main` pela PR #237 (squash `3963f23d`, 10/12/2026). Convergida
+        no primeiro commit da T247.
       - **Objetivo:** revisar a regra única de senha da T243 por decisão da proprietária
         (10/12/2026): o mínimo passa de 12 para 8 caracteres em todas as contas, mantendo letra e
         número, a lista de senhas comuns e o máximo de 256, conforme o
         [documento de decisão](../docs/decisions/t246-senha-minimo-8.md).
       - **Fora de escopo:** forçar a troca das senhas atuais, que continuam valendo.
+
+144.  **T247 - Ajustes da 1ª revisão da homologação pelo RH**
+      - **Estado:** em andamento na própria branch, a partir do squash da T246 em `main`
+        (`3963f23d`, PR #237). Sem PR.
+      - **Objetivo:** corrigir e otimizar o que o RH apontou na primeira revisão da homologação,
+        um item AJ-xx por apontamento, e fechar com nova versão do Evolli e a entrada em
+        Configurações › Novidades (incluindo os módulos entregues depois da 1.0.0), conforme o
+        [documento de decisão](../docs/decisions/t247-ajustes-homologacao-rh.md).
+      - **Fora de escopo:** módulos novos e o que já está em outra tarefa aberta.
 
 ## Regra obrigatória para as próximas tarefas
 
