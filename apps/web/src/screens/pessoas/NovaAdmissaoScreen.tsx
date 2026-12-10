@@ -205,6 +205,11 @@ import {
   ModalCriacaoInline,
   type TipoReferenciaInline,
 } from "./ModalCriacaoInline";
+import {
+  ModalGestaoReferencia,
+  type PedidoDeGestao,
+  type TipoReferenciaGerida,
+} from "./ModalGestaoReferencia";
 import { listaComE, useCepAssistido } from "./cepAssistido";
 import {
   type ListarReferencias,
@@ -1277,6 +1282,8 @@ export function NovaAdmissaoScreen({
     Record<TipoReferenciaInline, number>
   >({ departamento: 0, cargo: 0, unidade: 0, centroCusto: 0 });
   /** T197 — a criação inline pedida num seletor; `null` sem confirmação. */
+  /** T247 (AJ-08) — lápis ou lixeira pedidos no seletor (só o RH). */
+  const [gestaoPedida, setGestaoPedida] = useState<PedidoDeGestao | null>(null);
   const [criacaoInline, setCriacaoInline] = useState<{
     tipo: TipoReferenciaInline;
     nome: string;
@@ -1777,6 +1784,75 @@ export function NovaAdmissaoScreen({
       return undefined;
     }
     return { onCriar: (nome) => setCriacaoInline({ tipo, nome }) };
+  }
+
+  // ---- T247 (AJ-08) — lápis (renomear) e lixeira (inativar) no seletor ---
+
+  /** Só o RH, com a empresa resolvida, fora do carregamento e do envio. */
+  function gestaoDe(tipo: TipoReferenciaGerida) {
+    if (
+      (papelDoAtor !== "rh" && papelDoAtor !== "master_tecnico") ||
+      !empresa ||
+      carregandoOpcoes ||
+      salvando
+    ) {
+      return undefined;
+    }
+    return {
+      onEditar: (referencia: ReferenciaEscolhida) =>
+        setGestaoPedida({ tipo, acao: "editar", referencia }),
+      onInativar: (referencia: ReferenciaEscolhida) =>
+        setGestaoPedida({ tipo, acao: "inativar", referencia }),
+    };
+  }
+
+  const LISTA_DA_GESTAO = {
+    departamento: "departamentos",
+    unidade: "unidades",
+    centroCusto: "centrosCusto",
+  } as const;
+
+  /** Relê a busca do seletor, anuncia uma vez e devolve o foco a ele. */
+  function concluirGestao(tipo: TipoReferenciaGerida, texto: string) {
+    if (tipo !== "centroCusto") versaoDaListaRef.current[tipo] += 1;
+    setVersaoDaBusca((prev) => ({ ...prev, [tipo]: prev[tipo] + 1 }));
+    setAvisoDaCriacao((prev) => ({
+      ...prev,
+      [tipo]: { id: (prev[tipo]?.id ?? 0) + 1, texto },
+    }));
+    focarSeletorDaCriacaoRef.current = tipo;
+    setGestaoPedida(null);
+  }
+
+  /** O servidor confirmou o novo nome: a escolha (se for ela) já o mostra. */
+  function referenciaRenomeada(
+    tipo: TipoReferenciaGerida,
+    referencia: ReferenciaEscolhida,
+  ) {
+    conhecer(LISTA_DA_GESTAO[tipo], referencia);
+    concluirGestao(tipo, `Renomeado: ${referencia.nome}.`);
+  }
+
+  /** Inativada: sai da lista e, se estava escolhida, sai da admissão. */
+  function referenciaInativada(
+    tipo: TipoReferenciaGerida,
+    referencia: ReferenciaEscolhida,
+  ) {
+    const chave = LISTA_DA_GESTAO[tipo];
+    setOpcoes((prev) => ({
+      ...prev,
+      [chave]: prev[chave].filter((r) => r.id !== referencia.id),
+    }));
+    if (tipo === "departamento" && campos.departamentoId === referencia.id) {
+      void selecionarDepartamento("");
+    }
+    if (tipo === "unidade" && campos.unidadeId === referencia.id) {
+      atualizar("unidadeId", "", "unidade", "cargo", "lotacao");
+    }
+    if (tipo === "centroCusto" && campos.centroCustoId === referencia.id) {
+      atualizar("centroCustoId", "", "centroCusto", "cargo", "lotacao");
+    }
+    concluirGestao(tipo, `Inativado: ${referencia.nome}.`);
   }
 
   /** Fecha a confirmação sem tocar na admissão; o foco volta ao seletor. */
@@ -3027,6 +3103,7 @@ export function NovaAdmissaoScreen({
                     acao={botaoNovaReferencia("departamento")}
                     criacao={criacaoDe("departamento")}
                     aviso={avisoDaCriacao.departamento}
+                    gestao={gestaoDe("departamento")}
                   />
                   {seletorDeLotacao({
                     campo: "area",
@@ -3074,6 +3151,7 @@ export function NovaAdmissaoScreen({
                   versao={versaoDaBusca.centroCusto}
                   criacao={criacaoDe("centroCusto")}
                   aviso={avisoDaCriacao.centroCusto}
+                  gestao={gestaoDe("centroCusto")}
                 />
               </LinhaDoCadastro>
               <LinhaDoCadastro
@@ -3108,6 +3186,7 @@ export function NovaAdmissaoScreen({
                   acao={botaoNovaReferencia("unidade")}
                   criacao={criacaoDe("unidade")}
                   aviso={avisoDaCriacao.unidade}
+                  gestao={gestaoDe("unidade")}
                 />
               </LinhaDoCadastro>
               <LinhaDoCadastro
@@ -3833,6 +3912,17 @@ export function NovaAdmissaoScreen({
           onRecarregar={recarregarReferencia}
         />
       ) : null}
+
+      {/* T247 (AJ-08) — renomear ou inativar, pedido no seletor. */}
+      <ModalGestaoReferencia
+        pedido={gestaoPedida}
+        onFechar={() => {
+          focarSeletorDaCriacaoRef.current = gestaoPedida?.tipo ?? null;
+          setGestaoPedida(null);
+        }}
+        onEditada={referenciaRenomeada}
+        onInativada={referenciaInativada}
+      />
 
       {/* T197 — confirmação curta da criação inline, pedida no seletor. */}
       {empresa ? (

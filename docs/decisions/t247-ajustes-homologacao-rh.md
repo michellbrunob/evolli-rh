@@ -116,7 +116,7 @@ repositório, nos testes, nos commits nem na PR.
   desde a T197); nome repetido na empresa é recusado com aviso no campo.
 - **Situação:** pronto (testes do seletor, do modal e da tela, com prova por mutação). O desenho
   do seletor igual ao da referência (lista sobreposta, lápis e lixeira, sem "Escolha atual") fica
-  no AJ-07.
+  no AJ-08.
 
 ### AJ-07 — "Salvar rascunho" falhava na Nova admissão
 
@@ -130,3 +130,17 @@ repositório, nos testes, nos commits nem na PR.
   rascunho. O servidor não muda.
 - **Situação:** pronto (teste de envio e de recuperação, com prova por mutação; conferido na
   prévia: o mesmo salário que dava 400 agora salva).
+
+### AJ-08 — Seletor de referência igual à referência (lápis, lixeira, sem "escolha atual")
+
+- **Pedido do RH:** na lista de Departamento (e demais), lápis para editar, lixeira para excluir e
+  visto no escolhido; sem o texto "escolha atual" abaixo do campo. Regra de todo o sistema.
+- **Decisão (usuária, 2026-12-10):** a lixeira **inativa** (sai das listas, reativa na Estrutura;
+  nada é apagado). O servidor recusa quando há colaboradores, áreas ou equipes ligados.
+- **Feito:** fechado, o campo mostra o nome escolhido (seta dentro do campo); aberto, vira a busca
+  "Buscar ou criar…", com a lista por cima do formulário; "Sem …" no topo tira a escolha (no
+  lugar de "Limpar escolha"); visto no escolhido; lápis (renomear, só o nome) e lixeira
+  (inativar, com confirmação) para o RH em Departamento, Centro de custo e Unidade. A escolha
+  segue anunciada ao leitor de tela, sem texto visível.
+- **Situação:** pronto (testes do seletor e da tela, prova por mutação; conferido na prévia). A
+  Área continua como lista simples; o "+" do cadastro rápido segue ao lado do campo.

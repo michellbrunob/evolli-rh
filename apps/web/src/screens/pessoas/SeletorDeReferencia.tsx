@@ -11,9 +11,12 @@
  *
  * ## Comportamento
  *
- * - É um combobox com lista (ARIA 1.2): o campo é só a BUSCA; a escolha atual
- *   aparece sempre logo abaixo ("Escolha atual: CÓDIGO — Nome"), mesmo quando
- *   não está na página exibida, e é lida junto do campo (`aria-describedby`).
+ * - É um combobox com lista (ARIA 1.2). T247 (AJ-08), como um select: fechado,
+ *   o campo mostra o nome escolhido; aberto, é a BUSCA. Sem texto da escolha
+ *   abaixo do campo (regra de todo o sistema): ela é lida só pelo leitor de
+ *   tela (`aria-describedby`), e na lista a escolhida leva um visto.
+ * - Opcional: "Sem …" no topo da lista tira a escolha.
+ * - Com `gestao` (só o RH): lápis (renomear) e lixeira (inativar) em cada item.
  * - A lista só abre por ação explícita: digitar, clicar no campo, seta para
  *   baixo ou o botão "Mostrar opções". Foco vindo de Tab ou de um erro não a
  *   abre.
@@ -40,6 +43,7 @@ import {
   useState,
 } from "react";
 import { FormField } from "../../components";
+import { IconeEditar, IconeRemover } from "../../ui/icones";
 import { chaveDoNome, normalizarNomeDeReferencia } from "./nomeDeReferencia";
 import type { ResultadoPaginado } from "../../api/organizacaoClient";
 import "./SeletorDeReferencia.css";
@@ -136,6 +140,16 @@ export interface SeletorDeReferenciaProps {
    * na região de status do seletor a cada `id` novo.
    */
   readonly aviso?: { readonly id: number; readonly texto: string } | undefined;
+  /**
+   * T247 (AJ-08) — só o RH: lápis (renomear) e lixeira (inativar) em cada
+   * item da lista. Nada muda aqui: quem usa o seletor pede a confirmação.
+   */
+  readonly gestao?:
+    | {
+        readonly onEditar: (referencia: ReferenciaEscolhida) => void;
+        readonly onInativar: (referencia: ReferenciaEscolhida) => void;
+      }
+    | undefined;
 }
 
 type Estado =
@@ -208,6 +222,7 @@ export function SeletorDeReferencia({
   acao,
   criacao,
   aviso,
+  gestao,
 }: SeletorDeReferenciaProps) {
   const base = useId();
   const idLista = `${base}-lista`;
@@ -475,7 +490,13 @@ export function SeletorDeReferencia({
               type="text"
               role="combobox"
               autoComplete="off"
-              placeholder={placeholder}
+              placeholder={
+                aberto
+                  ? criacao
+                    ? "Buscar ou criar…"
+                    : "Buscar…"
+                  : placeholder
+              }
               aria-autocomplete="list"
               aria-expanded={aberto}
               aria-controls={idLista}
@@ -487,8 +508,18 @@ export function SeletorDeReferencia({
                 : aberto && oferta && ativa === itens.length
                   ? { "aria-activedescendant": idDaCriacao }
                   : {})}
-              value={termo}
+              value={
+                aberto || termo
+                  ? termo
+                  : escolhida
+                    ? rotuloDaReferenciaEscolhida(escolhida)
+                    : ""
+              }
               disabled={desabilitado}
+              onFocus={(e) => {
+                // Fechado, o nome escolhido fica selecionado: digitar busca.
+                if (!aberto && !termo) e.currentTarget.select();
+              }}
               onChange={(e) => aoDigitar(e.target.value)}
               onClick={() => {
                 if (!aberto) abrir();
@@ -518,10 +549,7 @@ export function SeletorDeReferencia({
         )}
       </FormField>
 
-      <p
-        id={idEscolha}
-        className={`seletor-referencia__escolha${escolhida ? "" : " seletor-referencia__escolha--vazia"}`}
-      >
+      <p id={idEscolha} className="seletor-referencia__so-leitor">
         {escolhida ? (
           <>
             Escolha atual:{" "}
@@ -531,17 +559,6 @@ export function SeletorDeReferencia({
           "Nenhuma escolha."
         )}
       </p>
-      {escolhida && !obrigatorio ? (
-        <button
-          type="button"
-          className="seletor-referencia__limpar"
-          aria-label={`Limpar ${rotulo}`}
-          disabled={desabilitado}
-          onClick={() => escolher(null)}
-        >
-          Limpar escolha
-        </button>
-      ) : null}
 
       {/* Região de status sempre montada: anuncia contagens e escolhas uma
           vez, sem mover o foco. */}
@@ -550,6 +567,17 @@ export function SeletorDeReferencia({
       </p>
 
       <div className="seletor-referencia__painel" hidden={!aberto}>
+        {!obrigatorio && !termo.trim() ? (
+          <button
+            type="button"
+            className="seletor-referencia__sem"
+            disabled={desabilitado}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => escolher(null)}
+          >
+            Sem {rotulo.toLowerCase()}
+          </button>
+        ) : null}
         <ul
           id={idLista}
           role="listbox"
@@ -564,6 +592,7 @@ export function SeletorDeReferencia({
                 id={idDaOpcao(indice)}
                 role="option"
                 aria-selected={marcada}
+                aria-label={`${rotuloNaLista(item, itens)}${marcada ? " (escolha atual)" : ""}`}
                 className={[
                   "seletor-referencia__opcao",
                   indice === ativa ? "seletor-referencia__opcao--ativa" : "",
@@ -575,11 +604,66 @@ export function SeletorDeReferencia({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => escolher(item)}
               >
-                <span>{rotuloNaLista(item, itens)}</span>
+                <span className="seletor-referencia__nome">
+                  {rotuloNaLista(item, itens)}
+                </span>
                 {marcada ? (
-                  <span className="seletor-referencia__marca">
-                    {" "}
-                    (escolha atual)
+                  <>
+                    <span className="seletor-referencia__so-leitor">
+                      {" "}
+                      (escolha atual)
+                    </span>
+                    <svg
+                      className="seletor-referencia__marca"
+                      viewBox="0 0 16 16"
+                      width="16"
+                      height="16"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path
+                        d="M3.5 8.5l3 3 6-7"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </>
+                ) : null}
+                {gestao ? (
+                  <span className="seletor-referencia__acoes">
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      className="seletor-referencia__acao-item"
+                      aria-label={`Editar ${item.nome}`}
+                      title="Editar"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        fechar();
+                        gestao.onEditar(item);
+                      }}
+                    >
+                      <IconeEditar tamanho={16} />
+                    </button>
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      className="seletor-referencia__acao-item seletor-referencia__acao-item--perigo"
+                      aria-label={`Inativar ${item.nome}`}
+                      title="Inativar"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        fechar();
+                        gestao.onInativar(item);
+                      }}
+                    >
+                      <IconeRemover tamanho={16} />
+                    </button>
                   </span>
                 ) : null}
               </li>

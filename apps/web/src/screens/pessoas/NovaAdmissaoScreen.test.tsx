@@ -54,6 +54,9 @@ import {
   criarCentroCusto,
   criarDepartamento,
   criarUnidade,
+  atualizarDepartamento,
+  inativarDepartamento,
+  inativarUnidade,
   listarAreas,
   listarCentrosCusto,
   listarDepartamentos,
@@ -1112,7 +1115,9 @@ describe("T179 — confirmação antes de gravar", () => {
     await preencherValido();
     fireEvent.change(matricula(), { target: { value: "" } });
     abrirLotacao();
-    fireEvent.click(screen.getByRole("button", { name: "Limpar Unidade" }));
+    // T247 (AJ-08) — "Sem unidade", no topo da lista aberta.
+    fireEvent.keyDown(unidadeSel(), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("button", { name: "Sem unidade" }));
     expect(escolhaDe(unidadeSel())).toHaveTextContent("Nenhuma escolha.");
     fireEvent.click(salvar());
     const dialogo = await screen.findByRole("dialog", {
@@ -4214,8 +4219,8 @@ describe("T197 — criação inline de referências na Nova admissão", () => {
         `Escolha atual: Nova Referência Sintética`,
       );
       await waitFor(() => expect(campo()).toHaveFocus());
-      // A busca é limpa, como numa escolha feita na própria lista.
-      expect(campo()).toHaveValue("");
+      // A busca é limpa e, fechado, o campo mostra o nome (T247, AJ-08).
+      expect(campo()).toHaveValue("Nova Referência Sintética");
       expect(statusDo(campo())).toBe(
         `Criado e escolhido: Nova Referência Sintética.`,
       );
@@ -6364,5 +6369,108 @@ describe("T229 — Nova admissão aberta pela candidatura (preenchida)", () => {
     expect(
       screen.getByRole("button", { name: "Voltar para o candidato" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("T247 (AJ-08) — lápis e lixeira no seletor da Nova admissão", () => {
+  async function abrirListaDe(campo: HTMLElement) {
+    fireEvent.keyDown(campo, { key: "ArrowDown" });
+    await within(listaDe(campo)).findAllByRole("option", { hidden: true });
+  }
+
+  it("o RH renomeia o departamento escolhido: o servidor grava e o campo mostra o novo nome", async () => {
+    vi.mocked(atualizarDepartamento).mockResolvedValue({
+      ...departamento,
+      nome: "Departamento Renomeado",
+    });
+    montar("rh");
+    await aguardarEmpresa();
+    abrirLotacao();
+    await escolher(departamentoSel(), departamento);
+    await abrirListaDe(departamentoSel());
+    fireEvent.click(
+      screen.getByRole("button", { name: `Editar ${departamento.nome}` }),
+    );
+    const dialogo = await screen.findByRole("dialog", {
+      name: "Renomear departamento",
+    });
+    const nomeDoDialogo = within(dialogo).getByRole("textbox", {
+      name: /^Nome/,
+    });
+    expect(nomeDoDialogo).toHaveValue(departamento.nome);
+    fireEvent.change(nomeDoDialogo, {
+      target: { value: "  Departamento   Renomeado " },
+    });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Renomear departamento" }),
+      ).toBeNull(),
+    );
+    expect(atualizarDepartamento).toHaveBeenCalledWith(departamento.id, {
+      nome: "Departamento Renomeado",
+    });
+    expect(departamentoSel()).toHaveValue("Departamento Renomeado");
+  });
+
+  it("o RH inativa a unidade escolhida: confirma, o servidor inativa e a escolha sai", async () => {
+    vi.mocked(inativarUnidade).mockResolvedValue({
+      ...unidade,
+      status: "inativo",
+    } as never);
+    montar("rh");
+    await aguardarEmpresa();
+    abrirLotacao();
+    await escolher(unidadeSel(), unidade);
+    await abrirListaDe(unidadeSel());
+    fireEvent.click(
+      screen.getByRole("button", { name: `Inativar ${unidade.nome}` }),
+    );
+    const dialogo = await screen.findByRole("dialog", {
+      name: "Inativar unidade?",
+    });
+    expect(dialogo).toHaveTextContent("pode ser reativada na Estrutura");
+    expect(inativarUnidade).not.toHaveBeenCalled();
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Inativar" }));
+    await waitFor(() =>
+      expect(inativarUnidade).toHaveBeenCalledWith(unidade.id),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Inativar unidade?" }),
+      ).toBeNull(),
+    );
+    expect(escolhaDe(unidadeSel())).toHaveTextContent("Nenhuma escolha.");
+  });
+
+  it("inativação recusada (em uso): avisa, nada muda e a escolha fica", async () => {
+    vi.mocked(inativarDepartamento).mockRejectedValue(
+      Object.assign(new Error("conflito"), { status: 409 }),
+    );
+    montar("rh");
+    await aguardarEmpresa();
+    abrirLotacao();
+    await escolher(departamentoSel(), departamento);
+    await abrirListaDe(departamentoSel());
+    fireEvent.click(
+      screen.getByRole("button", { name: `Inativar ${departamento.nome}` }),
+    );
+    const dialogo = await screen.findByRole("dialog", {
+      name: "Inativar departamento?",
+    });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Inativar" }));
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent(
+      "ainda há colaboradores, áreas ou equipes ligados a este departamento",
+    );
+    expect(escolhaDe(departamentoSel())).toHaveTextContent(departamento.nome);
+  });
+
+  it("o DP não vê lápis nem lixeira", async () => {
+    montar("dp");
+    await aguardarEmpresa();
+    abrirLotacao();
+    await abrirListaDe(departamentoSel());
+    expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Inativar / })).toBeNull();
   });
 });
