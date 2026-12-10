@@ -144,6 +144,11 @@ const OPCOES_PAPEL = PAPEIS_COMUNS.map((papel) => ({
   rotulo: ROTULO_PAPEL[papel] ?? papel,
 }));
 
+/** T244 — D2: o nome como a API grava (espaços simples, sem as pontas). */
+function normalizarNome(valor: string): string {
+  return valor.normalize("NFC").replace(/\s+/gu, " ").trim();
+}
+
 function ehPapelComum(role: string): role is PapelComum {
   return (PAPEIS_COMUNS as readonly string[]).includes(role);
 }
@@ -154,6 +159,7 @@ function rotuloDoPapel(role: string): string {
 
 interface FormularioErros {
   email?: string;
+  nome?: string;
   password?: string;
   role?: string;
   empresaId?: string;
@@ -162,6 +168,8 @@ interface FormularioErros {
 
 interface FormularioContaState {
   email: string;
+  /** T244 — D2: nome opcional (nome de exibição e saudação das boas-vindas). */
+  nome: string;
   /** T226 — D6: convite por e-mail (padrão) ou senha definida agora. */
   forma: "convite" | "senha";
   password: string;
@@ -448,6 +456,7 @@ export function ContasAcessoScreen({
     if (ator.role === "master_tecnico") {
       setFormulario({
         email: "",
+        nome: "",
         forma: "convite",
         password: "",
         role: "",
@@ -492,6 +501,7 @@ export function ContasAcessoScreen({
     // nunca escolhida no navegador.
     setFormulario({
       email: "",
+      nome: "",
       forma: "convite",
       password: "",
       role: "",
@@ -506,6 +516,10 @@ export function ContasAcessoScreen({
   function validarFormulario(f: FormularioContaState): FormularioErros {
     const erros: FormularioErros = {};
     if (!f.email.trim()) erros.email = "Informe o e-mail.";
+    const nome = normalizarNome(f.nome);
+    if (nome !== "" && (Array.from(nome).length < 2 || !/\p{L}/u.test(nome))) {
+      erros.nome = "Informe um nome com pelo menos 2 caracteres e uma letra.";
+    }
     // T243 — a regra única; o campo diz o que faltou.
     const faltas = f.forma === "senha" ? faltasDaSenha(f.password) : [];
     if (faltas.length > 0) erros.password = mensagemDasFaltas(faltas);
@@ -541,8 +555,10 @@ export function ContasAcessoScreen({
     try {
       const email = formulario.email.trim();
       const convite = formulario.forma === "convite";
+      const nome = normalizarNome(formulario.nome);
       await criarConta({
         email,
+        ...(nome ? { nome } : {}),
         ...(convite ? {} : { password: formulario.password }),
         role: formulario.role as PapelComum,
         companyId: formulario.empresaId,
@@ -923,6 +939,7 @@ export function ContasAcessoScreen({
   const formularioAlterado =
     formulario !== null &&
     (formulario.email.trim() !== "" ||
+      formulario.nome.trim() !== "" ||
       formulario.password !== "" ||
       formulario.role !== "");
 
@@ -1076,6 +1093,32 @@ export function ContasAcessoScreen({
                     setFormulario((prev) =>
                       prev
                         ? { ...prev, email: e.target.value, erros: {} }
+                        : prev,
+                    )
+                  }
+                  {...control}
+                />
+              )}
+            </FormField>
+
+            <FormField
+              id={`${idBase}-nome`}
+              label="Nome"
+              help="Opcional. É usado na saudação do e-mail de boas-vindas e como nome de exibição da conta."
+              {...(formulario.erros.nome
+                ? { error: formulario.erros.nome }
+                : {})}
+            >
+              {(control) => (
+                <input
+                  type="text"
+                  autoComplete="off"
+                  maxLength={80}
+                  value={formulario.nome}
+                  onChange={(e) =>
+                    setFormulario((prev) =>
+                      prev
+                        ? { ...prev, nome: e.target.value, erros: {} }
                         : prev,
                     )
                   }

@@ -543,7 +543,17 @@ describe("T222 — Reuniões 1:1 (e2e)", () => {
       primeira = r.id;
       // Sem SMTP, nada vai para a fila.
       expect(r.aviso).toBe("sem_configuracao");
-      expect(await prisma.emailEnvio.count()).toBe(0);
+      // T244 — D3: as boas-vindas das contas criadas no preparo não contam.
+      expect(
+        await prisma.emailEnvio.count({
+          where: {
+            NOT: [
+              { assunto: { startsWith: "Boas-vindas ao Evolli" } },
+              { assunto: { startsWith: "Sua conta no Evolli" } },
+            ],
+          },
+        }),
+      ).toBe(0);
       const linha = await prisma.reuniao1a1.findUniqueOrThrow({
         where: { id: r.id },
         include: { entregaveis: { orderBy: { ordem: "asc" } } },

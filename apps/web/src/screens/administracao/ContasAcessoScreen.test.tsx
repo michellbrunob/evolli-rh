@@ -796,6 +796,46 @@ describe("ContasAcessoScreen (T121)", () => {
       );
     });
 
+    it("T244 — D2: Nome opcional logo depois do e-mail; vai aparado no corpo e não vai quando vazio", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      vi.mocked(listarUsuarios).mockResolvedValue({
+        items: [],
+        nextCursor: null,
+      });
+      vi.mocked(criarConta).mockResolvedValue(contaAtiva);
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("Nenhuma conta encontrada");
+      await abrirNovaConta();
+
+      const nome = screen.getByLabelText(/^Nome/);
+      expect(nome).not.toBeRequired();
+      expect(nome).toHaveAttribute("maxLength", "80");
+      const campos = screen
+        .getByRole("form", { name: "Formulário de nova conta de acesso" })
+        .querySelectorAll("input");
+      expect(campos[0]).toBe(screen.getByLabelText(/^E-mail/));
+      expect(campos[1]).toBe(nome);
+      expect(
+        screen.getByText(/usado na saudação do e-mail de boas-vindas/),
+      ).toBeInTheDocument();
+
+      fireEvent.change(screen.getByLabelText(/^E-mail/), {
+        target: { value: "novo@example.test" },
+      });
+      fireEvent.change(nome, { target: { value: "  Gil   Sintético " } });
+      escolher(/^Papel da nova conta/, "RH");
+      fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+      await waitFor(() =>
+        expect(criarConta).toHaveBeenCalledWith({
+          email: "novo@example.test",
+          nome: "Gil Sintético",
+          role: "rh",
+          companyId: "empresa-a",
+        }),
+      );
+    });
+
     it("T243 — a ajuda do campo é a regra única", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
       mockListaVazia();

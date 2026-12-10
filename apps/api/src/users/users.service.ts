@@ -51,6 +51,8 @@ export interface CreateUserInput {
   email: string;
   /** T226 — D6: sem senha, a conta é convidada por e-mail. */
   password?: string | undefined;
+  /** T244 — D2: o nome de exibição (já normalizado), opcional. */
+  nome?: string | null | undefined;
   role: AccessRole;
   companyId?: string;
   unitId?: string;
@@ -164,6 +166,7 @@ export class UsersService implements OnApplicationBootstrap {
         data: {
           email: normalizeEmail(input.email),
           passwordHash,
+          nomeExibicao: input.nome ?? null,
           role: input.role,
           companyId: input.companyId ?? null,
           unitId: input.unitId ?? null,
@@ -219,29 +222,34 @@ export class UsersService implements OnApplicationBootstrap {
       return created;
     });
 
-    if (tokenDoConvite) {
-      // Depois do commit: a falha da fila não desfaz a conta (o RH pode
-      // pedir "Esqueci minha senha" pela pessoa, ou ela mesma).
-      try {
-        const empresa = user.companyId
-          ? await this.prisma.empresa.findUnique({
-              where: { id: user.companyId },
-              select: { nome: true },
-            })
-          : null;
+    // Depois do commit: a falha da fila não desfaz a conta (o RH pode
+    // pedir "Esqueci minha senha" pela pessoa, ou ela mesma). T244 — D3: a
+    // conta criada com senha também recebe as boas-vindas, sem link.
+    try {
+      const empresa = user.companyId
+        ? await this.prisma.empresa.findUnique({
+            where: { id: user.companyId },
+            select: { nome: true },
+          })
+        : null;
+      const dados = {
+        empresa: empresa?.nome ?? null,
+        papel: PAPEL_NO_CONVITE[user.role],
+        nome: user.nomeExibicao ?? null,
+      };
+      if (tokenDoConvite) {
         await this.emailNotifier.notifyAccountInvitation(
           user.email,
           tokenDoConvite,
-          {
-            empresa: empresa?.nome ?? null,
-            papel: PAPEL_NO_CONVITE[user.role],
-          },
+          dados,
         );
-      } catch (erro) {
-        this.logger.warn(
-          `Convite da conta ${user.id} não entrou na fila: ${(erro as Error).name}.`,
-        );
+      } else {
+        await this.emailNotifier.notifyAccountCreated(user.email, dados);
       }
+    } catch (erro) {
+      this.logger.warn(
+        `Boas-vindas da conta ${user.id} não entraram na fila: ${(erro as Error).name}.`,
+      );
     }
 
     return tokenDoConvite

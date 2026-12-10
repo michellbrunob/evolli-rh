@@ -1,8 +1,7 @@
 # T243 — Regra única de senha para todas as contas
 
-**Data:** 09/12/2026 · **Estado:** em andamento na branch `claude/t243-regra-unica-senha`, a partir
-do squash da T241 em `main` (`7835f3e5`, PR #232). Sem PR. A T242 (perfis e permissões) segue em
-outra branch.
+**Data:** 09/12/2026 · **Estado:** integrada em `main` pela PR #233 (squash `19b9a885`). A T242
+(perfis e permissões) segue em outra branch.
 
 ## Objetivo
 
