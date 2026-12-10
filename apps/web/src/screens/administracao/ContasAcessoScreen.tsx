@@ -82,6 +82,7 @@ import {
   listarUsuarios,
   obterUsuarioAtual,
   reativarConta,
+  reenviarConvite,
   resetarMfa,
 } from "../../api/usersClient";
 import {
@@ -108,8 +109,10 @@ import {
 import { AvisoFlutuante, type ConteudoDoAviso } from "../../ui/AvisoFlutuante";
 import {
   IconeCadeado,
+  IconeCancelar,
   IconeDesativar,
   IconeEditar,
+  IconeEnviar,
   IconeInformacao,
   IconeMais,
   IconeMaisAcoes,
@@ -197,6 +200,8 @@ interface ConfirmacaoState {
   email: string;
   enviando: boolean;
   erro: string | null;
+  /** T245 (R-04) — desativar a conta pendente é "cancelar o convite". */
+  convite?: boolean;
 }
 
 /** T242 (R-223) — reativação: convite por e-mail (padrão) ou senha inicial. */
@@ -347,6 +352,8 @@ export function ContasAcessoScreen({
   const [confirmacaoResetMfa, setConfirmacaoResetMfa] =
     useState<ConfirmacaoState | null>(null);
   const [reativacao, setReativacao] = useState<ReativacaoState | null>(null);
+  // T245 (R-03) — reenvio do convite de uma conta pendente.
+  const [reenvio, setReenvio] = useState<ConfirmacaoState | null>(null);
   // T240 — R-206: o resultado de cada ação concluída, no aviso flutuante.
   const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
 
@@ -681,15 +688,20 @@ export function ContasAcessoScreen({
     }
   }
 
-  function abrirConfirmacaoDesativacao(usuario: SafeAccessUserApi) {
+  function abrirConfirmacaoDesativacao(
+    usuario: SafeAccessUserApi,
+    convite = false,
+  ) {
     setFormulario(null);
     setEdicaoPapel(null);
     setConfirmacaoResetMfa(null);
+    setReenvio(null);
     setConfirmacaoDesativacao({
       id: usuario.id,
       email: usuario.email,
       enviando: false,
       erro: null,
+      convite,
     });
   }
 
@@ -703,10 +715,17 @@ export function ContasAcessoScreen({
     try {
       await desativarConta(confirmacaoDesativacao.id);
       setConfirmacaoDesativacao(null);
-      avisar(
-        "Conta desativada",
-        `${confirmacaoDesativacao.email} não entra mais no Evolli.`,
-      );
+      if (confirmacaoDesativacao.convite) {
+        avisar(
+          "Convite cancelado",
+          `O convite de ${confirmacaoDesativacao.email} foi cancelado.`,
+        );
+      } else {
+        avisar(
+          "Conta desativada",
+          `${confirmacaoDesativacao.email} não entra mais no Evolli.`,
+        );
+      }
       await carregarLista(cursorAtual);
     } catch (err) {
       if (tratarErroSessao(err)) return;
@@ -717,7 +736,9 @@ export function ContasAcessoScreen({
               enviando: false,
               erro: ehUltimoRh(err)
                 ? "Esta é a única conta de RH ativa da empresa. Antes de desativá-la, dê o papel de RH a outra conta."
-                : "Não foi possível desativar a conta. Tente novamente.",
+                : prev.convite
+                  ? "Não foi possível cancelar o convite. Tente novamente."
+                  : "Não foi possível desativar a conta. Tente novamente.",
             }
           : prev,
       );
@@ -788,6 +809,62 @@ export function ContasAcessoScreen({
       setReativacao((prev) =>
         prev
           ? { ...prev, enviando: false, erro: mensagemErroReativacao(err) }
+          : prev,
+      );
+    }
+  }
+
+  function abrirReenvio(usuario: SafeAccessUserApi) {
+    setFormulario(null);
+    setEdicaoPapel(null);
+    setConfirmacaoDesativacao(null);
+    setConfirmacaoResetMfa(null);
+    setReativacao(null);
+    setReenvio({
+      id: usuario.id,
+      email: usuario.email,
+      enviando: false,
+      erro: null,
+    });
+  }
+
+  function mensagemErroReenvio(err: unknown): string {
+    if (err instanceof ApiError) {
+      if (err.codigo === "conta_ja_acessou") {
+        return "Esta pessoa já entrou no sistema. Atualize a lista.";
+      }
+      if (err.codigo === "conta_nao_esta_ativa") {
+        return 'Esta conta está desativada. Use "Reativar conta".';
+      }
+      if (err.status === 403) {
+        return "Você não tem permissão para reenviar este convite.";
+      }
+      if (err.status === 404) {
+        return "Esta conta não foi encontrada. Atualize a lista e tente novamente.";
+      }
+      return "Não foi possível reenviar o convite. Tente novamente em instantes.";
+    }
+    return "Não foi possível reenviar o convite. Verifique sua conexão e tente novamente.";
+  }
+
+  async function handleConfirmarReenvio() {
+    if (reenvio === null || reenvio.enviando) return;
+    setReenvio((prev) =>
+      prev ? { ...prev, enviando: true, erro: null } : prev,
+    );
+    try {
+      await reenviarConvite(reenvio.id);
+      setReenvio(null);
+      avisar(
+        "Convite reenviado",
+        `Um novo convite para criar a senha foi enviado para ${reenvio.email}.`,
+      );
+      await carregarLista(cursorAtual);
+    } catch (err) {
+      if (tratarErroSessao(err)) return;
+      setReenvio((prev) =>
+        prev
+          ? { ...prev, enviando: false, erro: mensagemErroReenvio(err) }
           : prev,
       );
     }
@@ -878,17 +955,37 @@ export function ContasAcessoScreen({
         aoEscolher: () => abrirConfirmacaoResetMfa(u),
       });
     }
+    const pendente = u.status === "active" && u.convitePendente === true;
+    // T245 (R-03) — reenvia quem pode criar a conta (RH e master técnico).
+    if (podeReativar && pendente) {
+      acoes.push({
+        id: "reenviar",
+        rotulo: "Reenviar convite",
+        icone: <IconeEnviar tamanho={18} />,
+        aoEscolher: () => abrirReenvio(u),
+      });
+    }
     if (
       podeDesativar &&
       u.status === "active" &&
       (ator?.role !== "dp" || PAPEIS_QUE_O_DP_DESATIVA.includes(u.role))
     ) {
-      acoes.push({
-        id: "desativar",
-        rotulo: "Desativar conta",
-        icone: <IconeDesativar tamanho={18} />,
-        aoEscolher: () => abrirConfirmacaoDesativacao(u),
-      });
+      // T245 (R-04) — na conta pendente, desativar é "cancelar o convite".
+      acoes.push(
+        pendente
+          ? {
+              id: "cancelar-convite",
+              rotulo: "Cancelar convite",
+              icone: <IconeCancelar tamanho={18} />,
+              aoEscolher: () => abrirConfirmacaoDesativacao(u, true),
+            }
+          : {
+              id: "desativar",
+              rotulo: "Desativar conta",
+              icone: <IconeDesativar tamanho={18} />,
+              aoEscolher: () => abrirConfirmacaoDesativacao(u),
+            },
+      );
     }
     if (podeReativar && u.status === "disabled") {
       acoes.push({
@@ -934,13 +1031,28 @@ export function ContasAcessoScreen({
     {
       key: "situacao",
       header: "Situação",
-      cell: (u) => (
-        <StatusBadge
-          variant={VARIANTE_STATUS[u.status as StatusContaApi] ?? "neutral"}
-        >
-          {ROTULO_STATUS[u.status as StatusContaApi] ?? u.status}
-        </StatusBadge>
-      ),
+      cell: (u) =>
+        // T245 (R-01) — conta ativa que nunca entrou.
+        u.status === "active" && u.convitePendente === true ? (
+          <StatusBadge variant="warning">Convite pendente</StatusBadge>
+        ) : (
+          <StatusBadge
+            variant={VARIANTE_STATUS[u.status as StatusContaApi] ?? "neutral"}
+          >
+            {ROTULO_STATUS[u.status as StatusContaApi] ?? u.status}
+          </StatusBadge>
+        ),
+    },
+    {
+      // T245 (R-02) — instante da sessão mais recente, em São Paulo.
+      key: "ultimo-acesso",
+      header: "Último acesso",
+      cell: (u) =>
+        u.ultimoAcessoEm === undefined
+          ? "—"
+          : u.ultimoAcessoEm === null
+            ? "Nunca acessou"
+            : formatarInstante(u.ultimoAcessoEm),
     },
     {
       // `AccessUser.createdAt` é INSTANTE (`DateTime` sem `@db.Date`), então
@@ -1431,11 +1543,19 @@ export function ContasAcessoScreen({
 
       <Dialog
         aberto={confirmacaoDesativacao !== null}
-        titulo="Desativar conta?"
+        titulo={
+          confirmacaoDesativacao?.convite
+            ? "Cancelar convite?"
+            : "Desativar conta?"
+        }
         {...(confirmacaoDesativacao
           ? { subtitulo: confirmacaoDesativacao.email }
           : {})}
-        descricao="A pessoa perde o acesso e o sistema encerra na hora todas as sessões abertas desta conta. Você pode reativá-la depois."
+        descricao={
+          confirmacaoDesativacao?.convite
+            ? "O link enviado deixa de valer e a conta fica desativada. Você pode reativá-la depois."
+            : "A pessoa perde o acesso e o sistema encerra na hora todas as sessões abertas desta conta. Você pode reativá-la depois."
+        }
         onFechar={() => setConfirmacaoDesativacao(null)}
         bloqueado={confirmacaoDesativacao?.enviando === true}
         destrutiva
@@ -1450,9 +1570,13 @@ export function ContasAcessoScreen({
               onClick={() => void handleConfirmarDesativacao()}
               disabled={confirmacaoDesativacao?.enviando === true}
             >
-              {confirmacaoDesativacao?.enviando
-                ? "Desativando…"
-                : "Desativar conta"}
+              {confirmacaoDesativacao?.convite
+                ? confirmacaoDesativacao.enviando
+                  ? "Cancelando…"
+                  : "Cancelar convite"
+                : confirmacaoDesativacao?.enviando
+                  ? "Desativando…"
+                  : "Desativar conta"}
             </Button>
           </FormActions>
         }
@@ -1460,6 +1584,33 @@ export function ContasAcessoScreen({
         {confirmacaoDesativacao?.erro ? (
           <p className="contas-acesso-screen__erro" role="alert">
             {confirmacaoDesativacao.erro}
+          </p>
+        ) : null}
+      </Dialog>
+
+      <Dialog
+        aberto={reenvio !== null}
+        titulo="Reenviar convite?"
+        {...(reenvio ? { subtitulo: reenvio.email } : {})}
+        descricao="Um novo link para criar a senha, válido por 7 dias, será enviado. O link anterior deixa de valer."
+        onFechar={() => setReenvio(null)}
+        bloqueado={reenvio?.enviando === true}
+        rodape={
+          <FormActions>
+            <CancelarDaJanela disabled={reenvio?.enviando === true} />
+            <Button
+              type="button"
+              onClick={() => void handleConfirmarReenvio()}
+              disabled={reenvio?.enviando === true}
+            >
+              {reenvio?.enviando ? "Reenviando…" : "Reenviar convite"}
+            </Button>
+          </FormActions>
+        }
+      >
+        {reenvio?.erro ? (
+          <p className="contas-acesso-screen__erro" role="alert">
+            {reenvio.erro}
           </p>
         ) : null}
       </Dialog>

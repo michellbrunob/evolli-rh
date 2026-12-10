@@ -538,7 +538,14 @@ describe("ContasAcessoScreen (T121)", () => {
 
       expect(
         screen.getAllByRole("columnheader").map((c) => c.textContent),
-      ).toEqual(["Conta", "Papel", "Situação", "Criada em", "Ações"]);
+      ).toEqual([
+        "Conta",
+        "Papel",
+        "Situação",
+        "Último acesso",
+        "Criada em",
+        "Ações",
+      ]);
       expect(
         screen.getByRole("table", { name: "Contas de acesso" }),
       ).toBeInTheDocument();
@@ -559,6 +566,7 @@ describe("ContasAcessoScreen (T121)", () => {
         "Papel",
         "Empresa",
         "Situação",
+        "Último acesso",
         "Criada em",
         "Ações",
       ]);

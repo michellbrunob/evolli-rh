@@ -406,6 +406,26 @@ export class UsersController {
   }
 
   /**
+   * T245 (R-03, R-05) — reenvia o convite de uma conta pendente. Mesma
+   * capacidade da reativação (`user_role`/`create` com o papel atual da
+   * conta); nunca a própria. Conta que já entrou ou desativada: 422.
+   */
+  @Post(":id/invite/resend")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("user_role", "create")
+  async reenviarConvite(
+    @Param("id") targetUserId: string,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.usersService.reenviarConvite(targetUserId, {
+      actor,
+      metadata: extractRequestMetadata(req),
+    });
+  }
+
+  /**
    * Redefinição administrativa de MFA (T125). Capacidade `mfa`/`reset`: só
    * `master_tecnico` (global) e `rh` (própria empresa) — `dp` e demais recebem
    * negação (403 dentro do escopo; 404 anti-enumeração para alvo de outra

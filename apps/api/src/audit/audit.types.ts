@@ -472,6 +472,8 @@ export const AUDIT_ACTIONS = [
   // "colaborador", id da pessoa) e toda exportação (`exportacao_<tipo>`).
   "pessoas_salario_consultado",
   "exportacao_registrada",
+  // T245 — convite de conta pendente reenviado (R-03).
+  "conta_convite_reenviado",
 ] as const satisfies readonly AuditAction[];
 
 /**
