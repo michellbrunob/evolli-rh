@@ -19,6 +19,11 @@ import type {
   PessoaDoBeneficioApi,
   PreviaApi,
 } from "../../api/beneficiosClient";
+import { MENSAGEM_EXPORTACAO_NAO_REGISTRADA } from "../../api/exportacoesClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../test/registroDeExportacao";
 import { baixarArquivo } from "../dashboard/exportacao";
 import { lerAbasXlsx } from "../pessoas/importacao/planilhaXlsx";
 import { BeneficiosModulo } from "./BeneficiosModulo";
@@ -512,6 +517,41 @@ describe("Benefícios (T215) — lista", () => {
     );
   });
 
+  it("Exportar registra na trilha antes do arquivo (R-227)", async () => {
+    vi.mocked(baixarArquivo).mockClear();
+    montar();
+    await screen.findByRole("table", { name: "Benefícios" });
+    abrirMenu("Exportar");
+    await act(async () => {
+      fireEvent.click(
+        within(await screen.findByRole("menu")).getByRole("menuitem", {
+          name: /Exportar em Excel/,
+        }),
+      );
+    });
+    expect(baixarArquivo).toHaveBeenCalledTimes(1);
+    esperarRegistroAntesDe(baixarArquivo, "beneficios");
+  });
+
+  it("Exportar sem registro na trilha: nada sai e a tela avisa (R-227)", async () => {
+    vi.mocked(baixarArquivo).mockClear();
+    falharORegistroDaExportacao();
+    montar();
+    await screen.findByRole("table", { name: "Benefícios" });
+    abrirMenu("Exportar");
+    await act(async () => {
+      fireEvent.click(
+        within(await screen.findByRole("menu")).getByRole("menuitem", {
+          name: /Exportar em PDF/,
+        }),
+      );
+    });
+    expect(
+      await screen.findByText(MENSAGEM_EXPORTACAO_NAO_REGISTRADA),
+    ).toBeInTheDocument();
+    expect(baixarArquivo).not.toHaveBeenCalled();
+  });
+
   it("sem permissão: sem Novo benefício nem ⋯", async () => {
     montar(servico(), false);
     await screen.findByRole("table", { name: "Benefícios" });
@@ -792,6 +832,39 @@ describe("Benefícios (T215) — detalhe", () => {
     expect(aba.at(-1)![0]).toBe("Total");
   });
 
+  it("Exportar Excel do mês registra o benefício na trilha antes (R-227)", async () => {
+    vi.mocked(baixarArquivo).mockClear();
+    await abrirDetalhe();
+    abrirMenu("Mais ações do benefício");
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole("menuitem", {
+          name: "Exportar Excel de 11/2026",
+        }),
+      );
+    });
+    expect(baixarArquivo).toHaveBeenCalledTimes(1);
+    esperarRegistroAntesDe(baixarArquivo, "beneficios", "b-1");
+  });
+
+  it("Exportar Excel do mês sem registro: nada sai e a tela avisa (R-227)", async () => {
+    vi.mocked(baixarArquivo).mockClear();
+    falharORegistroDaExportacao();
+    await abrirDetalhe();
+    abrirMenu("Mais ações do benefício");
+    await act(async () => {
+      fireEvent.click(
+        await screen.findByRole("menuitem", {
+          name: "Exportar Excel de 11/2026",
+        }),
+      );
+    });
+    expect(
+      await screen.findByText(MENSAGEM_EXPORTACAO_NAO_REGISTRADA),
+    ).toBeInTheDocument();
+    expect(baixarArquivo).not.toHaveBeenCalled();
+  });
+
   it("importar valores: modelo, planilha, revisão, corrigir, ignorar e importar", async () => {
     vi.mocked(baixarArquivo).mockClear();
     const s = servico({
@@ -833,11 +906,25 @@ describe("Benefícios (T215) — detalhe", () => {
       "VR teste · atualiza dias no mês e valor por dia por CPF.",
     );
     expect(gaveta).toHaveTextContent("Valores de novembro/2026");
+    // T242 (R-227) — o modelo sai com CPF e nome: sem registro, não sai.
+    falharORegistroDaExportacao();
     fireEvent.click(
       within(gaveta).getByRole("button", {
         name: /Baixar modelo com 2 pessoas/,
       }),
     );
+    expect(await within(gaveta).findByRole("alert")).toHaveTextContent(
+      MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+    );
+    expect(baixarArquivo).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(gaveta).getByRole("button", {
+        name: /Baixar modelo com 2 pessoas/,
+      }),
+    );
+    await waitFor(() => expect(baixarArquivo).toHaveBeenCalledTimes(1));
+    esperarRegistroAntesDe(baixarArquivo, "beneficios");
+    expect(within(gaveta).queryByRole("alert")).toBeNull();
     const [modelo, nomeModelo] = vi.mocked(baixarArquivo).mock.calls[0]!;
     expect(nomeModelo).toBe("valores-vr-teste-2026-11.xlsx");
     expect((await lerAbasXlsx(modelo as Uint8Array))["Valores"]![1]).toEqual([

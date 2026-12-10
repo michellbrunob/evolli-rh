@@ -28,6 +28,10 @@ import {
   IconeMais,
   IconeVoltar,
 } from "../../ui/icones";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../api/exportacoesClient";
 import { baixarArquivo } from "../dashboard/exportacao";
 import { iniciaisDe } from "../pessoas/iniciais";
 import {
@@ -71,6 +75,8 @@ export interface JanelaDoDiaProps {
   ) => void;
   readonly onNovoEvento: (dia: string) => void;
   readonly onVerNaLista: (dia: string) => void;
+  /** T242 (R-227) — a exportação não pôde ser registrada: nada saiu. */
+  readonly onFalhaAoExportar: (mensagem: string) => void;
 }
 
 const SITUACAO_DO_PRAZO: Readonly<
@@ -87,6 +93,17 @@ const SITUACAO_DO_PRAZO: Readonly<
 
 export function JanelaDoDia(props: JanelaDoDiaProps) {
   const { dia, onFechar } = props;
+
+  /** T242 (R-227) — registra na trilha antes de o CSV sair. */
+  async function exportarFora(d: DadosDoDia) {
+    try {
+      await registrarExportacao("calendario");
+    } catch {
+      props.onFalhaAoExportar(MENSAGEM_EXPORTACAO_NAO_REGISTRADA);
+      return;
+    }
+    baixarArquivo(csvDoFora(d.fora), nomeDoCsvDoFora(d.dia));
+  }
   const [subtela, setSubtela] = useState<"dia" | "fora">("dia");
   // Cada dia aberto começa no resumo (a camada pedida fica à vista).
   const diaAberto = dia?.dia ?? null;
@@ -119,11 +136,7 @@ export function JanelaDoDia(props: JanelaDoDiaProps) {
       className="calendario-janela-do-dia"
       rodape={
         dia === null ? undefined : subtela === "fora" ? (
-          <Button
-            onClick={() =>
-              baixarArquivo(csvDoFora(dia.fora), nomeDoCsvDoFora(dia.dia))
-            }
-          >
+          <Button onClick={() => void exportarFora(dia)}>
             <IconeBaixarArquivo tamanho={16} />
             Exportar lista
           </Button>

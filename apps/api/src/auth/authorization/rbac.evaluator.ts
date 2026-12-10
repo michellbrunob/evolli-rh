@@ -215,8 +215,17 @@ function evaluateOtherAccount(
     // bootstrap/histórico e cai na negação por padrão abaixo.
     return true;
   }
-  if (subject.role === "rh" || subject.role === "dp") {
+  if (subject.role === "rh") {
     return isSameCompany(subject, target);
+  }
+  if (subject.role === "dp") {
+    // T242 (R-221) — o DP só gerencia (desativa, encerra sessão) contas de
+    // colaborador e de gestor. Conta de RH, de outro DP ou de leitura fica
+    // com o RH. Papel do alvo não resolvido: negado.
+    return (
+      isSameCompany(subject, target) &&
+      (target.targetRole === "colaborador" || target.targetRole === "gestor")
+    );
   }
   return false;
 }
@@ -287,6 +296,10 @@ function evaluateUserRole(
       return false;
     }
   } else if (target.action !== "create") {
+    return false;
+  } else if (target.targetUserId === subject.userId) {
+    // T242 (R-223) — reativar é "criar de novo" uma conta existente: nunca a
+    // própria.
     return false;
   }
 

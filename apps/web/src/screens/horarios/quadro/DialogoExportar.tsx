@@ -10,6 +10,10 @@ import {
   type RegrasDaEscalaApi,
   consultarQuadro,
 } from "../../../api/escalaClient";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../../api/exportacoesClient";
 import { baixarArquivo } from "../../dashboard/exportacao";
 import {
   diaCivilDeHoje,
@@ -216,9 +220,16 @@ export function DialogoExportar({
       : null;
   const nome = nomeDoArquivoDaEscala(o);
 
-  const baixar = () => {
+  const baixar = async () => {
     setErro(null);
     if (!arquivo) return;
+    // T242 (R-227): registrada na trilha antes de o arquivo sair.
+    try {
+      await registrarExportacao("escala");
+    } catch {
+      setErro(MENSAGEM_EXPORTACAO_NAO_REGISTRADA);
+      return;
+    }
     try {
       if (onBaixar) onBaixar(arquivo);
       else baixarArquivo(arquivo.bytes, arquivo.nome, arquivo.tipo);
@@ -256,7 +267,7 @@ export function DialogoExportar({
           </Button>
           <Button
             variant="primary"
-            onClick={baixar}
+            onClick={() => void baixar()}
             aria-disabled={!arquivo}
             disabled={carga.estado !== "pronto" || atualizando}
           >

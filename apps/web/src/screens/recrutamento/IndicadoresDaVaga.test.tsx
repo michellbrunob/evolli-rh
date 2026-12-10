@@ -7,13 +7,31 @@
  * três saídas, poucos candidatos (cartões de candidatos, tempo e meta) e o
  * período sem candidatura.
  */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type {
   ClienteDoRecrutamento,
   IndicadoresDaVaga as Indicadores,
 } from "../../api/recrutamentoClient";
+import { MENSAGEM_EXPORTACAO_NAO_REGISTRADA } from "../../api/exportacoesClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../test/registroDeExportacao";
+import { baixarArquivo } from "../dashboard/exportacao";
+import { ProvedorDeAvisos } from "../pesquisas/avisos";
 import { IndicadoresDaVaga } from "./IndicadoresDaVaga";
+
+vi.mock("../dashboard/exportacao", async (original) => {
+  const actual = await original<typeof import("../dashboard/exportacao")>();
+  return { ...actual, baixarArquivo: vi.fn() };
+});
 
 const faixas = { ate2: 0, de3a5: 0, de6a10: 0, mais10: 1 };
 
@@ -229,6 +247,59 @@ describe("T231 — aba Indicadores", () => {
       screen.getByRole("menuitem", { name: /Candidatos da vaga \(\.xlsx\)/ }),
     );
     expect(onExportarCandidatos).toHaveBeenCalledTimes(1);
+  });
+
+  describe("T242 — indicadores exportados só depois do registro (R-227)", () => {
+    async function exportarPor(item: RegExp) {
+      vi.mocked(baixarArquivo).mockClear();
+      render(
+        <ProvedorDeAvisos>
+          <IndicadoresDaVaga
+            cliente={
+              {
+                indicadores: vi.fn().mockResolvedValue(DADOS),
+              } as unknown as ClienteDoRecrutamento
+            }
+            vagaId="v1"
+            titulo="Vaga Teste"
+            empresaNome="Empresa Teste"
+            onAbrirCandidato={vi.fn()}
+            onExportarCandidatos={vi.fn()}
+          />
+        </ProvedorDeAvisos>,
+      );
+      await screen.findByRole("region", { name: "Taxa de aprovação" });
+      fireEvent.pointerDown(screen.getByRole("button", { name: /Exportar/ }), {
+        button: 0,
+        ctrlKey: false,
+        pointerType: "mouse",
+      });
+      const opcao = await screen.findByRole("menuitem", { name: item });
+      await act(async () => {
+        fireEvent.click(opcao);
+      });
+    }
+
+    it.each([[/Indicadores \(\.xlsx\)/], [/Relatório de indicadores \(PDF\)/]])(
+      "%s: registra a vaga antes de baixar",
+      async (item) => {
+        await exportarPor(item);
+        await waitFor(() => expect(baixarArquivo).toHaveBeenCalledTimes(1));
+        esperarRegistroAntesDe(baixarArquivo, "indicadores_da_vaga", "v1");
+      },
+    );
+
+    it.each([[/Indicadores \(\.xlsx\)/], [/Relatório de indicadores \(PDF\)/]])(
+      "%s sem registro: nada sai e o aviso de erro aparece",
+      async (item) => {
+        falharORegistroDaExportacao();
+        await exportarPor(item);
+        expect(
+          await screen.findByText(MENSAGEM_EXPORTACAO_NAO_REGISTRADA),
+        ).toBeInTheDocument();
+        expect(baixarArquivo).not.toHaveBeenCalled();
+      },
+    );
   });
 
   it("com menos de 3 candidatos na vaga: candidatos, tempo e a meta (sem gráficos)", async () => {

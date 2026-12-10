@@ -52,6 +52,10 @@ import {
   IconeTempo,
   IconeVoltar,
 } from "../../ui/icones";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../api/exportacoesClient";
 import { baixarArquivo } from "../dashboard/exportacao";
 import { SeletorDePeriodo } from "../horarios/quadro/SeletorDePeriodo";
 import { TIPO_MIME_XLSX, montarXlsx } from "../pessoas/importacao/planilhaXlsx";
@@ -347,7 +351,13 @@ export function DetalheDoBeneficio({
           },
         ];
 
-  function exportar() {
+  async function exportar() {
+    try {
+      await registrarExportacao("beneficios", beneficioId);
+    } catch {
+      setAviso(MENSAGEM_EXPORTACAO_NAO_REGISTRADA);
+      return;
+    }
     const linhas = [
       [
         "Colaborador",
@@ -433,7 +443,7 @@ export function DetalheDoBeneficio({
               </DropdownMenuTrigger>
               <DropdownMenuContent>
                 <DropdownMenuItem
-                  onSelect={exportar}
+                  onSelect={() => void exportar()}
                 >{`Exportar Excel de ${formatarMesReferencia(competencia)}`}</DropdownMenuItem>
                 <DropdownMenuItem
                   onSelect={async () => {

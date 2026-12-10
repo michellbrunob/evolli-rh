@@ -18,10 +18,22 @@ import {
   type CandidaturaDoFunil,
   type ClienteDoRecrutamento,
   type FichaDoCandidato as Ficha,
+  type PerguntaDoRoteiro,
 } from "../../api/recrutamentoClient";
+import { MENSAGEM_EXPORTACAO_NAO_REGISTRADA } from "../../api/exportacoesClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../test/registroDeExportacao";
+import { baixarArquivo } from "../dashboard/exportacao";
 import { GarantirAvisos } from "../pesquisas/avisos";
 import { FichaDoCandidato } from "./FichaDoCandidato";
 import type { AbaDaFicha } from "./rotasDeRecrutamento";
+
+vi.mock("../dashboard/exportacao", async (original) => {
+  const actual = await original<typeof import("../dashboard/exportacao")>();
+  return { ...actual, baixarArquivo: vi.fn() };
+});
 
 const VAGA = "11111111-1111-4111-8111-111111111111";
 const CAND = "22222222-2222-4222-8222-222222222222";
@@ -97,7 +109,12 @@ function montar(
   {
     aba = null,
     vizinhos = [] as CandidaturaDoFunil[],
-  }: { aba?: AbaDaFicha | null; vizinhos?: CandidaturaDoFunil[] } = {},
+    roteiro = [] as PerguntaDoRoteiro[],
+  }: {
+    aba?: AbaDaFicha | null;
+    vizinhos?: CandidaturaDoFunil[];
+    roteiro?: PerguntaDoRoteiro[];
+  } = {},
 ) {
   const cliente = {
     ficha:
@@ -105,7 +122,7 @@ function montar(
         ? vi.fn().mockRejectedValue(f)
         : vi.fn().mockResolvedValue(f),
     funil: vi.fn().mockResolvedValue({ candidaturas: vizinhos }),
-    roteiro: vi.fn().mockResolvedValue([]),
+    roteiro: vi.fn().mockResolvedValue(roteiro),
     documentos: vi.fn().mockResolvedValue([]),
     mover: vi.fn().mockResolvedValue({ movidas: 1 }),
     desfazerReprovacao: vi.fn().mockResolvedValue({ etapa: "triagem" }),
@@ -388,4 +405,55 @@ describe("T232 — ficha do candidato em abas", () => {
     await waitFor(() => expect(cliente.ficha).toHaveBeenCalledTimes(2));
     expect(screen.getByText("Não deu para abrir a ficha")).toBeInTheDocument();
   });
+});
+
+describe("T242 — exportações da ficha registradas na trilha (R-227)", () => {
+  const PERGUNTA: PerguntaDoRoteiro = {
+    id: "q1",
+    bloco: "experiencia",
+    pergunta: "Conte sobre você.",
+    verifica: null,
+    bomSinal: [],
+    alerta: [],
+    anotacao: null,
+    criadoPorNome: null,
+    criadoEm: "2026-11-01T12:00:00.000Z",
+  };
+
+  async function exportar(item: RegExp) {
+    vi.mocked(baixarArquivo).mockClear();
+    montar(ficha(), { roteiro: [PERGUNTA] });
+    await screen.findByRole("tab", { name: "Roteiro de entrevista" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Exportar" }), {
+      button: 0,
+      ctrlKey: false,
+      pointerType: "mouse",
+    });
+    const opcao = await screen.findByRole("menuitem", { name: item });
+    await waitFor(() =>
+      expect(opcao).not.toHaveAttribute("aria-disabled", "true"),
+    );
+    fireEvent.click(opcao);
+  }
+
+  it.each([[/Ficha completa em PDF/], [/Roteiro de entrevista em PDF/]])(
+    "%s: registra o candidato antes de baixar",
+    async (item) => {
+      await exportar(item);
+      await waitFor(() => expect(baixarArquivo).toHaveBeenCalledTimes(1));
+      esperarRegistroAntesDe(baixarArquivo, "ficha_do_candidato", CAND);
+    },
+  );
+
+  it.each([[/Ficha completa em PDF/], [/Roteiro de entrevista em PDF/]])(
+    "%s sem registro: nada sai e o aviso de erro aparece",
+    async (item) => {
+      falharORegistroDaExportacao();
+      await exportar(item);
+      expect(
+        await screen.findByText(MENSAGEM_EXPORTACAO_NAO_REGISTRADA),
+      ).toBeInTheDocument();
+      expect(baixarArquivo).not.toHaveBeenCalled();
+    },
+  );
 });

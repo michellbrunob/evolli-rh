@@ -7,6 +7,11 @@ import {
 } from "../../../api/escalaClient";
 import { DialogoExportar } from "./DialogoExportar";
 import { escala, pessoa } from "./fixturasDoQuadro";
+import { MENSAGEM_EXPORTACAO_NAO_REGISTRADA } from "../../../api/exportacoesClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../../test/registroDeExportacao";
 
 vi.mock("../../../api/escalaClient", async (original) => ({
   ...(await original<typeof import("../../../api/escalaClient")>()),
@@ -115,13 +120,28 @@ describe("T215 — diálogo Exportar escala", () => {
     // Só o RH vê "Avisos da CLT".
     expect(screen.queryByLabelText("Avisos da CLT (só para o RH)")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Baixar PDF" }));
-    expect(onBaixar).toHaveBeenCalledWith(
-      expect.objectContaining({
-        nome: "escala-semana-2026-11-23.pdf",
-        tipo: "application/pdf",
-      }),
+    await waitFor(() =>
+      expect(onBaixar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          nome: "escala-semana-2026-11-23.pdf",
+          tipo: "application/pdf",
+        }),
+      ),
     );
+    esperarRegistroAntesDe(onBaixar, "escala");
     expect(onFechar).toHaveBeenCalled();
+  });
+
+  it("sem registro na trilha: o arquivo não sai, o diálogo fica e mostra a falha (R-227)", async () => {
+    falharORegistroDaExportacao();
+    const { onBaixar, onFechar } = montar();
+    await screen.findByText(/Sai a versão publicada/);
+    fireEvent.click(screen.getByRole("button", { name: "Baixar PDF" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+    );
+    expect(onBaixar).not.toHaveBeenCalled();
+    expect(onFechar).not.toHaveBeenCalled();
   });
 
   it("planilha: as opções do PDF somem; a prévia mostra as linhas", async () => {
@@ -147,6 +167,7 @@ describe("T215 — diálogo Exportar escala", () => {
       ),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Baixar planilha" }));
+    await waitFor(() => expect(onBaixar).toHaveBeenCalled());
     expect(onBaixar.mock.calls[0]![0].nome).toBe(
       "escala-semana-2026-11-23.xlsx",
     );
@@ -203,6 +224,7 @@ describe("T215 — diálogo Exportar escala", () => {
     ).toBeChecked();
     expect(screen.getByText("A4 em pé · 1 PDF")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Baixar .zip" }));
+    await waitFor(() => expect(onBaixar).toHaveBeenCalled());
     expect(onBaixar.mock.calls[0]![0]).toMatchObject({
       nome: "escala-semana-2026-11-23.zip",
       tipo: "application/zip",

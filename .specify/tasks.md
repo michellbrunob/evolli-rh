@@ -3885,7 +3885,7 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
 
 139.  **T243 - Regra única de senha para todas as contas**
       - **Estado:** integrada em `main` pela PR #233 (squash `19b9a885`, 10/12/2026). Convergida
-        no primeiro commit da T244. A T242 (perfis e permissões) segue em outra branch.
+        no primeiro commit da T244.
       - **Objetivo:** uma só política de senha para o painel e o Portal do colaborador: pelo menos
         12 caracteres, com letra e número, nunca uma senha comum, e o mesmo limite máximo; a tela
         diz exatamente o que faltou, conforme o
@@ -3893,13 +3893,26 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** forçar a troca das senhas atuais, que continuam valendo.
 
 140.  **T244 - Modelos de e-mail: boas-vindas da conta e convite do Portal**
-      - **Estado:** em andamento na própria branch, a partir do squash da T243 em `main`
-        (`19b9a885`, PR #233). Sem PR. A T242 (perfis e permissões) segue em outra branch.
+      - **Estado:** integrada em `main` pela PR #234 (squash `f6f1d58c`, 10/12/2026). Convergida no
+        primeiro commit da T242.
       - **Objetivo:** o e-mail de boas-vindas da conta do painel (convite ou conta criada com
         senha) e o convite do Portal do colaborador na estrutura, hierarquia e regras dos modelos
         de referência, com textos, marca e logo do Evolli, conforme o
         [documento de decisão](../docs/decisions/t244-modelos-email.md).
       - **Fora de escopo:** tutoriais em vídeo e contatos externos no rodapé.
+
+141.  **T242 - Permissões de acesso: proteções de conta e credencial**
+      - **Estado:** em andamento na própria branch, sobre o squash da T244 em `main` (`f6f1d58c`,
+        PR #234). Sem PR. Decisões da proprietária registradas em 09/12/2026.
+      - **Objetivo:** verificar se papéis e permissões estão adequados às rotinas de RH e DP e às
+        boas práticas (menor privilégio, segregação de funções, necessidade de conhecer) e
+        entregar a fatia 1, antes da produção: quem desativa quem, último responsável, reativação,
+        sessões na troca de papel, senha e sessões no painel e trilha de salário e exportações
+        (R-221 a R-225 e R-227; a R-226, duas etapas, foi adiada pela proprietária), conforme o
+        [documento de decisão](../docs/decisions/t242-perfis-e-parametrizacao-de-acesso.md).
+      - **Fora de escopo:** os perfis por função (fatia 2, tarefa seguinte), mudanças no master
+        técnico, permissão configurável por pessoa ou por tela, limite de vagas e
+        entrada por provedor externo.
 
 ## Regra obrigatória para as próximas tarefas
 

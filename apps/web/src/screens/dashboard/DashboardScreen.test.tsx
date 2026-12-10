@@ -36,6 +36,11 @@ import {
   ESTADO_INICIAL_DA_LISTAGEM,
   rotaDaListagem,
 } from "../../app/rotasDoShell";
+import { MENSAGEM_EXPORTACAO_NAO_REGISTRADA } from "../../api/exportacoesClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../test/registroDeExportacao";
 import {
   DashboardScreen,
   LIMITE_DA_SERIE,
@@ -2661,6 +2666,8 @@ async function capturarDownload(acao: () => void) {
     });
   try {
     acao();
+    // T242 (R-227): o arquivo sai depois do registro na trilha (assíncrono).
+    await vi.waitFor(() => expect(nomes.length).toBeGreaterThan(0));
   } finally {
     clique.mockRestore();
   }
@@ -3360,8 +3367,10 @@ describe("T207 — Exportar PDF (impressão do navegador)", () => {
       };
     });
     escolher(SERIE, "Exportar PDF");
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Impressão aberta só com o Quadro de colaboradores. No destino, escolha Salvar como PDF.",
+    await waitFor(() =>
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Impressão aberta só com o Quadro de colaboradores. No destino, escolha Salvar como PDF.",
+      ),
     );
     await waitFor(() => expect(imprimir).toHaveBeenCalledTimes(1));
     expect(naHora).toEqual({
@@ -3699,4 +3708,151 @@ describe("T207 — hora da leitura: uma vez só em cada aba", () => {
     const topo = css.match(/\n\.dashboard__resumo-topo \{([^}]*)\}/);
     expect(topo![1]).toMatch(/justify-content:\s*flex-start/);
   });
+});
+
+// ---------------------------------------------------------------------------
+// T242 (R-227) — toda exportação do Dashboard (CSV e impressão) é registrada
+// na trilha antes de sair; sem o registro, nada sai e o status avisa.
+// ---------------------------------------------------------------------------
+
+describe("T242 — exportações do Dashboard registradas na trilha (R-227)", () => {
+  /** Simula o download: o arquivo "sai" quando o endereço é criado. */
+  function simularDownload() {
+    const original = {
+      criar: URL.createObjectURL,
+      revogar: URL.revokeObjectURL,
+    };
+    const criar = vi.fn(() => "blob:sintetico");
+    const revogar = vi.fn();
+    URL.createObjectURL = criar as unknown as typeof URL.createObjectURL;
+    URL.revokeObjectURL = revogar;
+    const clique = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    return {
+      criar,
+      async restaurar() {
+        if (criar.mock.calls.length > 0) {
+          await vi.waitFor(() => expect(revogar).toHaveBeenCalled());
+        }
+        clique.mockRestore();
+        URL.createObjectURL = original.criar;
+        URL.revokeObjectURL = original.revogar;
+      },
+    };
+  }
+
+  function escolherNoExportar(posicao: number) {
+    fireEvent.click(screen.getByRole("button", { name: "Exportar" }));
+    fireEvent.click(
+      within(screen.getByRole("menu", { name: "Exportar" })).getAllByRole(
+        "menuitem",
+      )[posicao]!,
+    );
+  }
+
+  const CSV: readonly [
+    string,
+    () => void,
+    "dashboard" | "dashboard_time" | "quadro_de_colaboradores",
+  ][] = [
+    ["Dashboard", () => escolherNoExportar(0), "dashboard"],
+    [
+      "Distribuição do time",
+      () => escolher("Distribuição do time", "Baixar CSV"),
+      "dashboard_time",
+    ],
+    [
+      "Quadro de colaboradores",
+      () => escolher(SERIE, "Baixar CSV"),
+      "quadro_de_colaboradores",
+    ],
+  ];
+
+  const IMPRESSAO: readonly [
+    string,
+    () => void,
+    "dashboard" | "dashboard_time" | "quadro_de_colaboradores",
+  ][] = [
+    ["Dashboard", () => escolherNoExportar(1), "dashboard"],
+    [
+      "Tempo de casa",
+      () => escolher("Tempo de casa", "Exportar PDF"),
+      "dashboard_time",
+    ],
+    [
+      "Quadro de colaboradores",
+      () => escolher(SERIE, "Exportar PDF"),
+      "quadro_de_colaboradores",
+    ],
+  ];
+
+  it.each(CSV)("%s — CSV: registra antes de baixar", async (_n, acao, tipo) => {
+    render(<Tela />);
+    await lido();
+    const download = simularDownload();
+    try {
+      acao();
+      await waitFor(() => expect(download.criar).toHaveBeenCalledTimes(1));
+      esperarRegistroAntesDe(download.criar, tipo);
+    } finally {
+      await download.restaurar();
+    }
+  });
+
+  it.each(CSV)(
+    "%s — CSV sem registro: nada baixa e o status avisa",
+    async (_n, acao) => {
+      render(<Tela />);
+      await lido();
+      falharORegistroDaExportacao();
+      const download = simularDownload();
+      try {
+        acao();
+        await waitFor(() =>
+          expect(screen.getByRole("status")).toHaveTextContent(
+            MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+          ),
+        );
+        expect(download.criar).not.toHaveBeenCalled();
+      } finally {
+        await download.restaurar();
+      }
+    },
+  );
+
+  it.each(IMPRESSAO)(
+    "%s — impressão: registra antes de imprimir",
+    async (_n, acao, tipo) => {
+      const imprimir = vi.spyOn(window, "print").mockImplementation(() => {});
+      render(<Tela />);
+      await lido();
+      acao();
+      await waitFor(() => expect(imprimir).toHaveBeenCalledTimes(1));
+      esperarRegistroAntesDe(imprimir, tipo);
+      act(() => {
+        window.dispatchEvent(new Event("afterprint"));
+      });
+      imprimir.mockRestore();
+    },
+  );
+
+  it.each(IMPRESSAO)(
+    "%s — impressão sem registro: não imprime e o status avisa",
+    async (_n, acao) => {
+      const imprimir = vi.spyOn(window, "print").mockImplementation(() => {});
+      render(<Tela />);
+      await lido();
+      falharORegistroDaExportacao();
+      acao();
+      await waitFor(() =>
+        expect(screen.getByRole("status")).toHaveTextContent(
+          MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+        ),
+      );
+      await new Promise((ok) => setTimeout(ok, 10));
+      expect(imprimir).not.toHaveBeenCalled();
+      imprimir.mockRestore();
+    },
+  );
 });

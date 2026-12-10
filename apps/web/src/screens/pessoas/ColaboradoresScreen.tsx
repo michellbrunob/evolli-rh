@@ -80,6 +80,7 @@ import {
 import { exibirTelefone } from "../../format/mascaras";
 import { mascararCpf } from "./NovaAdmissaoScreen";
 import { formatarReais } from "./salarioLiquido";
+import { registrarExportacao } from "../../api/exportacoesClient";
 import {
   baixarArquivo,
   imprimirSomente,
@@ -1208,6 +1209,8 @@ export function ColaboradoresScreen({
           ],
         },
       ]);
+      // T242 (R-227): registrada na trilha antes de a planilha sair.
+      await registrarExportacao("colaboradores");
       baixarArquivo(
         bytes,
         nomeDoArquivo(
@@ -1230,6 +1233,8 @@ export function ColaboradoresScreen({
     setFalhaDaExportacao("");
     try {
       const itens = await lerTudoParaExportar(consultaAtual());
+      // T242 (R-227): registrada na trilha antes de a impressão abrir.
+      await registrarExportacao("colaboradores");
       setImpressao(linhasDaExportacao(itens, rotuloDoTipo));
     } catch {
       setFalhaDaExportacao("Não foi possível exportar agora. Tente de novo.");

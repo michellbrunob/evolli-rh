@@ -333,6 +333,13 @@ function montar({
     accessUser: {
       updateMany: jest.fn().mockResolvedValue({ count: versao }),
       update: jest.fn().mockResolvedValue({}),
+      // T242 — a desativação lê a conta (sem empresa: nada a travar).
+      findUniqueOrThrow: jest.fn().mockResolvedValue({
+        id: "u1",
+        role: "colaborador",
+        status: "active",
+        companyId: null,
+      }),
     },
     accessUserFoto: {
       upsert: jest.fn().mockResolvedValue({}),
@@ -355,7 +362,7 @@ function montar({
     {} as never,
     sessoes as never,
     audit as never,
-
+    {} as never, // limite de tentativas (T242, não usado)
     {} as never, // emailNotifier (T226, não usado)
     armazenamento,
   );

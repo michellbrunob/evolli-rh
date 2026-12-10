@@ -18,7 +18,12 @@ import type {
   PessoasParaRegistrar,
   PreparoDa1a1,
 } from "../../../api/reunioes1a1Client";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../../test/registroDeExportacao";
 import { baixarArquivo } from "../../dashboard/exportacao";
+import { ProvedorDeAvisos } from "../../pesquisas/avisos";
 import { AssistenteDa1a1 } from "./AssistenteDa1a1";
 import {
   EscolhaDaPessoa1a1,
@@ -182,9 +187,35 @@ describe("lista das 1:1 (R-02..R-07)", () => {
       within(menu).getByRole("menuitem", { name: "Excel da lista" }),
     );
     await waitFor(() => expect(vi.mocked(baixarArquivo)).toHaveBeenCalled());
+    esperarRegistroAntesDe(baixarArquivo, "lista_de_1a1");
     expect(vi.mocked(servico.exportar)).toHaveBeenCalledWith(
       expect.objectContaining({ ordenar: "tempo" }),
     );
+  });
+
+  it("exportar Excel sem registro na trilha: a planilha não sai e o aviso de erro aparece (R-227)", async () => {
+    vi.mocked(baixarArquivo).mockClear();
+    falharORegistroDaExportacao();
+    render(
+      <ProvedorDeAvisos>
+        <ListaDe1a1 servico={servicoFalso()} onNavegar={vi.fn()} />
+      </ProvedorDeAvisos>,
+    );
+    await screen.findByRole("table", { name: "Reuniões 1:1" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: /^Exportar/ }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    const menu = await screen.findByRole("menu");
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: "Excel da lista" }),
+    );
+    expect(
+      await screen.findByText(
+        "Não foi possível gerar a planilha. Tente de novo.",
+      ),
+    ).toBeInTheDocument();
+    expect(baixarArquivo).not.toHaveBeenCalled();
   });
 
   it("revisão T222 (menus, item 7): ⋯ da linha com Ver, Registrar e Abrir cadastro", async () => {

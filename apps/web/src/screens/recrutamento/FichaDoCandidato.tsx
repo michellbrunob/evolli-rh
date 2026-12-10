@@ -64,6 +64,10 @@ import {
   type PerguntaDoRoteiro,
 } from "../../api/recrutamentoClient";
 import { plural } from "../../format/plural";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../api/exportacoesClient";
 import { baixarArquivo, nomeDoArquivo } from "../dashboard/exportacao";
 import { useAvisar } from "../pesquisas/avisos";
 import {
@@ -524,7 +528,19 @@ export function FichaDoCandidato({
     }
   }
 
-  function exportarFicha() {
+  /** T242 (R-227): o PDF só sai depois de registrado na trilha. */
+  async function registrouAExportacao(): Promise<boolean> {
+    try {
+      await registrarExportacao("ficha_do_candidato", c.id);
+      return true;
+    } catch {
+      avisar(MENSAGEM_EXPORTACAO_NAO_REGISTRADA, { tom: "erro" });
+      return false;
+    }
+  }
+
+  async function exportarFicha() {
+    if (!(await registrouAExportacao())) return;
     baixarArquivo(
       pdfDaFicha(f!, roteiro ?? [], f!.anotacoes),
       nomeDoArquivo(["ficha", nome], "pdf"),
@@ -532,7 +548,8 @@ export function FichaDoCandidato({
     );
     avisar("Ficha baixada");
   }
-  function exportarRoteiro() {
+  async function exportarRoteiro() {
+    if (!(await registrouAExportacao())) return;
     baixarArquivo(
       pdfDoRoteiro(nome, c.vaga.titulo, roteiro ?? []),
       nomeDoArquivo(["roteiro", nome], "pdf"),
@@ -1013,7 +1030,7 @@ export function FichaDoCandidato({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent>
-                <DropdownMenuItem onSelect={exportarFicha}>
+                <DropdownMenuItem onSelect={() => void exportarFicha()}>
                   <ItemComDescricao
                     rotulo="Ficha completa em PDF"
                     descricao="Dados, etapa, roteiro e anotações"
@@ -1035,7 +1052,7 @@ export function FichaDoCandidato({
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={!roteiro || roteiro.length === 0}
-                  onSelect={exportarRoteiro}
+                  onSelect={() => void exportarRoteiro()}
                 >
                   <ItemComDescricao
                     rotulo="Roteiro de entrevista em PDF"

@@ -13,7 +13,13 @@ import {
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { ItemDaListaDePdis } from "../../api/listaDePdisClient";
+import { MENSAGEM_EXPORTACAO_NAO_REGISTRADA } from "../../api/exportacoesClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../test/registroDeExportacao";
 import { baixarArquivo } from "../dashboard/exportacao";
+import { ProvedorDeAvisos } from "../pesquisas/avisos";
 import { lerAbasXlsx } from "../pessoas/importacao/planilhaXlsx";
 import {
   ITEM_ATIVO,
@@ -65,7 +71,11 @@ function montar(itens: ItemDaListaDePdis[]) {
     listarPdis: vi.fn(async () => lista(itens, { total: itens.length })),
   });
   const onNavegar = vi.fn();
-  render(<IndicadoresDePdi servico={servico} onNavegar={onNavegar} />);
+  render(
+    <ProvedorDeAvisos>
+      <IndicadoresDePdi servico={servico} onNavegar={onNavegar} />
+    </ProvedorDeAvisos>,
+  );
   return { servico, onNavegar };
 }
 
@@ -231,6 +241,8 @@ describe("IndicadoresDePdi", () => {
         within(menu).getByRole("menuitem", { name: /Dados em Excel/ }),
       );
     });
+    await waitFor(() => expect(baixarArquivo).toHaveBeenCalledTimes(1));
+    esperarRegistroAntesDe(baixarArquivo, "indicadores_de_pdi");
     const [bytes] = vi.mocked(baixarArquivo).mock.calls[0]!;
     const abas = await lerAbasXlsx(bytes as Uint8Array);
     expect(Object.keys(abas)).toEqual([
@@ -239,6 +251,27 @@ describe("IndicadoresDePdi", () => {
       "Eficácia",
     ]);
     expect(abas["Eficácia"]![1]).toEqual(["PDIs concluídos", "1"]);
+  });
+
+  it("Exportar sem registro na trilha: a planilha não sai e o aviso de erro aparece (R-227)", async () => {
+    vi.mocked(baixarArquivo).mockClear();
+    falharORegistroDaExportacao();
+    montar([ITEM_ATIVO, CONCLUIDO]);
+    await screen.findByRole("region", { name: "Números" });
+    fireEvent.pointerDown(screen.getByRole("button", { name: /^Exportar/ }), {
+      button: 0,
+      ctrlKey: false,
+    });
+    const menu = await screen.findByRole("menu");
+    await act(async () => {
+      fireEvent.click(
+        within(menu).getByRole("menuitem", { name: /Dados em Excel/ }),
+      );
+    });
+    expect(
+      await screen.findByText(MENSAGEM_EXPORTACAO_NAO_REGISTRADA),
+    ).toBeInTheDocument();
+    expect(baixarArquivo).not.toHaveBeenCalled();
   });
 
   it("planilha dos indicadores: conversas sem dados viram '—'", async () => {

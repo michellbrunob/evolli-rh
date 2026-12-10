@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ApiError,
   type SafeAccessUserApi,
+  alterarMinhaSenha,
   alterarPapel,
   atualizarPerfilProprio,
   enviarFotoPropria,
@@ -654,6 +655,27 @@ describe("usersClient", () => {
         "x-evolli-perfil-versao": "2026-11-10T13:00:00.000Z",
       });
       expect(resultado.fotoVersao).toBeNull();
+    });
+  });
+  describe("T242/T243 — alterarMinhaSenha", () => {
+    it("na recusa pela regra única, o que faltou chega à tela", async () => {
+      setCsrfToken("token-vigente");
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        jsonResponse(422, {
+          message: "senha_fraca",
+          codigo: "senha_fraca",
+          faltas: ["same_as_current"],
+        }),
+      );
+
+      const erro = await alterarMinhaSenha(
+        "Atual!Sintetica2026#Teste",
+        "Atual!Sintetica2026#Teste",
+      ).catch((e: unknown) => e);
+
+      expect(erro).toBeInstanceOf(ApiError);
+      expect((erro as ApiError).codigo).toBe("senha_fraca");
+      expect((erro as ApiError).faltas).toEqual(["same_as_current"]);
     });
   });
 });

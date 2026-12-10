@@ -901,6 +901,14 @@ export class ReunioesService {
       registradaPor: d.registradaPor,
       entregaveis: d.entregaveis,
     });
+    // T242 (R-227) — toda exportação vai para a trilha.
+    await this.auditoria.registrarLeitura(
+      ctx,
+      "exportacao_registrada",
+      "exportacao_reuniao_1a1_pdf",
+      id,
+      (await this.acesso(ctx)).empresaId,
+    );
     return {
       nome: nomeDoArquivo(`1a1 ${d.colaborador.nome} ${d.data}`),
       bytes,

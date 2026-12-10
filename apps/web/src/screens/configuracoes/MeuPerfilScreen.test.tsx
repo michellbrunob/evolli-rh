@@ -305,7 +305,7 @@ describe("T208 — o que Meu perfil NÃO mostra nem oferece", () => {
     );
   });
 
-  it("com o formulário limpo: o nome é o único campo de texto, a foto só tem 'Enviar foto' e nada aparece desabilitado", () => {
+  it("com o formulário limpo: o nome é o único campo de texto, a foto só tem 'Enviar foto', a senha e as sessões têm as próprias ações (T242) e nada aparece desabilitado", () => {
     render(<MeuPerfilScreen conta={CONTA} />);
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
     // Os únicos controles: o nome, o arquivo da foto (escondido, aberto
@@ -324,6 +324,8 @@ describe("T208 — o que Meu perfil NÃO mostra nem oferece", () => {
     );
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
       "Enviar foto",
+      "Alterar senha",
+      "Sair de todos os dispositivos",
     ]);
     expect(
       document.querySelectorAll("[disabled], [aria-disabled]"),
@@ -1072,12 +1074,12 @@ describe("T208 — foto de perfil: layout a 375 px (CSS)", () => {
     expect(regra(".configuracoes__previa-imagem")).toMatch(/max-width:\s*100%/);
   });
 
-  it("ações da foto quebram linha e têm alvo de 44 px", () => {
+  it("ações da foto, da senha e das sessões quebram linha e têm alvo de 44 px", () => {
     expect(css).toMatch(
-      /\.configuracoes__foto-acoes,\n\.configuracoes__previa-acoes \{[^}]*flex-wrap:\s*wrap/,
+      /\.configuracoes__foto-acoes,\n\.configuracoes__previa-acoes,\n\.configuracoes__acoes \{[^}]*flex-wrap:\s*wrap/,
     );
     expect(css).toMatch(
-      /\.configuracoes__foto-acoes > button,\n\.configuracoes__previa-acoes > button \{\n\s*min-height:\s*44px/,
+      /\.configuracoes__foto-acoes > button,\n\.configuracoes__previa-acoes > button,\n\.configuracoes__acoes > button \{\n\s*min-height:\s*44px/,
     );
   });
 });

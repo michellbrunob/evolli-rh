@@ -11,7 +11,10 @@ import type { TemaDeAparencia } from "./dto/atualizar-aparencia.dto";
 import { AccessRole, AccessUser, Prisma } from "@prisma/client";
 import { PrismaService } from "../database/prisma.service";
 import { PasswordHashService } from "../auth/password/password-hash.service";
-import { PasswordPolicyService } from "../auth/password/password-policy.service";
+import {
+  exigirSenhaValida,
+  PasswordPolicyService,
+} from "../auth/password/password-policy.service";
 import {
   EMAIL_NOTIFIER,
   VALIDADE_DO_CONVITE_DE_CONTA_MS,
@@ -28,6 +31,8 @@ import {
 import { normalizeEmail } from "../auth/normalize-email.util";
 import { toSafeUser, SafeAccessUser } from "../auth/safe-user.util";
 import { AuditService } from "../audit/audit.service";
+import { RateLimitService } from "../auth/rate-limit/rate-limit.service";
+import { RecusaDeNegocioException } from "../common/erros/recusa-por-campo";
 import {
   ARMAZENAMENTO_DE_FOTOS,
   type ArmazenamentoDeObjetos,
@@ -126,6 +131,7 @@ export class UsersService implements OnApplicationBootstrap {
     private readonly passwordPolicyService: PasswordPolicyService,
     private readonly sessionService: SessionService,
     private readonly auditService: AuditService,
+    private readonly rateLimitService: RateLimitService,
     @Inject(EMAIL_NOTIFIER) private readonly emailNotifier: EmailNotifier,
     @Inject(ARMAZENAMENTO_DE_FOTOS)
     private readonly armazenamento: ArmazenamentoDeObjetos,
@@ -222,9 +228,22 @@ export class UsersService implements OnApplicationBootstrap {
       return created;
     });
 
-    // Depois do commit: a falha da fila não desfaz a conta (o RH pode
-    // pedir "Esqueci minha senha" pela pessoa, ou ela mesma). T244 — D3: a
-    // conta criada com senha também recebe as boas-vindas, sem link.
+    await this.enviarBoasVindas(user, tokenDoConvite);
+
+    return tokenDoConvite
+      ? { ...toSafeUser(user), convite: true }
+      : toSafeUser(user);
+  }
+
+  /**
+   * Depois do commit: a falha da fila não desfaz a conta (o RH pode pedir
+   * "Esqueci minha senha" pela pessoa, ou ela mesma). T244 — D3: a conta
+   * criada com senha também recebe as boas-vindas, sem link.
+   */
+  private async enviarBoasVindas(
+    user: AccessUser,
+    tokenDoConvite: string | null,
+  ): Promise<void> {
     try {
       const empresa = user.companyId
         ? await this.prisma.empresa.findUnique({
@@ -251,10 +270,173 @@ export class UsersService implements OnApplicationBootstrap {
         `Boas-vindas da conta ${user.id} não entraram na fila: ${(erro as Error).name}.`,
       );
     }
+  }
 
+  /**
+   * T242 (R-222) — lê a conta-alvo com a empresa dela travada. Desativações
+   * e trocas de papel da mesma empresa entram em fila (trava da transação),
+   * então a contagem de RH ativos feita depois nunca é de um retrato velho.
+   */
+  private async contaComEmpresaTravada(
+    tx: Prisma.TransactionClient,
+    targetUserId: string,
+  ): Promise<AccessUser> {
+    const { companyId } = await tx.accessUser.findUniqueOrThrow({
+      where: { id: targetUserId },
+      select: { companyId: true },
+    });
+    if (companyId !== null) {
+      const trava = `evolli.contas.responsavel:${companyId}`;
+      await tx.$queryRaw`SELECT 1 AS ok FROM (SELECT pg_advisory_xact_lock(hashtext(${trava}))) AS trava`;
+    }
+    return tx.accessUser.findUniqueOrThrow({ where: { id: targetUserId } });
+  }
+
+  /**
+   * T242 (R-222) — a empresa nunca fica sem uma conta de RH ativa: recusa
+   * tirar (desativar ou rebaixar) a última. Chamar com a empresa travada.
+   */
+  private async garantirOutroRhAtivo(
+    tx: Prisma.TransactionClient,
+    alvo: AccessUser,
+  ): Promise<void> {
+    if (
+      alvo.role !== "rh" ||
+      alvo.status !== "active" ||
+      alvo.companyId === null
+    ) {
+      return;
+    }
+    const outros = await tx.accessUser.count({
+      where: {
+        companyId: alvo.companyId,
+        role: "rh",
+        status: "active",
+        id: { not: alvo.id },
+      },
+    });
+    if (outros === 0) {
+      throw new RecusaDeNegocioException("conta_ultimo_responsavel");
+    }
+  }
+
+  /**
+   * T242 (R-223) — reativa uma conta desativada. Autorização já aplicada
+   * (`user_role`/`create` com o papel atual do alvo): quem reativa pode
+   * atribuir esse papel, nunca à própria conta.
+   *
+   * - Com senha: a conta volta com a senha inicial informada.
+   * - Sem senha: a senha antiga deixa de valer e a pessoa recebe o convite
+   *   para criar outra (7 dias, uso único), como na criação.
+   * - Links de senha ainda abertos da conta deixam de valer; as sessões já
+   *   foram encerradas na desativação.
+   * - Conta que não está desativada: 422, nada muda.
+   */
+  async reativar(
+    targetUserId: string,
+    password: string | undefined,
+    auditCtx: AuditActorContext,
+  ): Promise<SafeAccessUser & { convite?: true }> {
+    const convidar = password === undefined;
+    // T243 — a regra única de senha vale para todo papel.
+    if (!convidar) this.passwordPolicyService.exigir(password!);
+    const passwordHash = await this.passwordHashService.hash(
+      convidar ? generateOpaqueToken() : password!,
+    );
+    const tokenDoConvite = convidar ? generateOpaqueToken() : null;
+
+    const user = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.accessUser.updateMany({
+        where: { id: targetUserId, status: "disabled" },
+        data: { status: "active", passwordHash },
+      });
+      if (count === 0) {
+        throw new RecusaDeNegocioException("conta_nao_esta_desativada");
+      }
+      await tx.accessPasswordResetToken.updateMany({
+        where: { userId: targetUserId, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      await this.auditService.record(
+        this.eventoDaConta(auditCtx, "conta_reativada", targetUserId),
+        tx,
+      );
+      if (tokenDoConvite) {
+        await tx.accessPasswordResetToken.create({
+          data: {
+            userId: targetUserId,
+            tokenHash: hashOpaqueToken(tokenDoConvite),
+            expiresAt: new Date(Date.now() + VALIDADE_DO_CONVITE_DE_CONTA_MS),
+          },
+        });
+        await this.auditService.record(
+          this.eventoDaConta(auditCtx, "conta_convite_enviado", targetUserId),
+          tx,
+        );
+      }
+      return tx.accessUser.findUniqueOrThrow({ where: { id: targetUserId } });
+    });
+
+    // Reativada sem senha: o convite para criar outra (nunca as boas-vindas).
+    if (tokenDoConvite) await this.enviarBoasVindas(user, tokenDoConvite);
     return tokenDoConvite
       ? { ...toSafeUser(user), convite: true }
       : toSafeUser(user);
+  }
+
+  /**
+   * T242 (R-225) — a própria pessoa troca a senha no painel. Confere a senha
+   * atual (com limite de tentativas), aplica a regra de senha do papel e
+   * encerra as outras sessões da conta; esta continua.
+   */
+  async alterarSenhaPropria(
+    actor: AccessUser,
+    sessaoId: string,
+    senhaAtual: string,
+    novaSenha: string,
+    metadata: SessionRequestMetadata,
+  ): Promise<void> {
+    const chave = `pwchange:${actor.id}`;
+    await this.rateLimitService.assertNotRateLimited(
+      chave,
+      metadata.ip,
+      metadata.requestId,
+    );
+    const conta = await this.prisma.accessUser.findUniqueOrThrow({
+      where: { id: actor.id },
+      select: { passwordHash: true },
+    });
+    if (
+      !(await this.passwordHashService.verify(conta.passwordHash, senhaAtual))
+    ) {
+      await this.rateLimitService.recordAttempt(chave, metadata.ip, false);
+      throw new RecusaDeNegocioException("conta_senha_atual_incorreta");
+    }
+    // T243 — regra única de senha; a nova precisa ser diferente da atual.
+    exigirSenhaValida(novaSenha, { atual: senhaAtual });
+    await this.rateLimitService.recordAttempt(chave, metadata.ip, true);
+
+    const passwordHash = await this.passwordHashService.hash(novaSenha);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.accessUser.update({
+        where: { id: actor.id },
+        data: { passwordHash },
+      });
+      await this.sessionService.revokeAllForUser(
+        actor.id,
+        "password_changed",
+        sessaoId,
+        tx,
+      );
+      await this.auditService.record(
+        this.eventoDaConta(
+          { actor, metadata },
+          "conta_senha_alterada",
+          actor.id,
+        ),
+        tx,
+      );
+    });
   }
 
   async updateRole(
@@ -272,6 +454,11 @@ export class UsersService implements OnApplicationBootstrap {
     // escapasse da validação de entrada (defesa em profundidade). Transferência
     // entre empresas não existe na V1.
     const user = await this.prisma.$transaction(async (tx) => {
+      // T242 (R-222) — rebaixar a última conta de RH ativa é recusado.
+      const antes = await this.contaComEmpresaTravada(tx, targetUserId);
+      if (role !== "rh") {
+        await this.garantirOutroRhAtivo(tx, antes);
+      }
       const updated = await tx.accessUser.update({
         where: { id: targetUserId },
         data: {
@@ -295,6 +482,33 @@ export class UsersService implements OnApplicationBootstrap {
         },
         tx,
       );
+
+      // T242 (R-224) — papel novo, sessões novas: o que a conta via com o
+      // papel antigo não continua aberto em nenhuma aba.
+      if (antes.role !== role) {
+        await this.sessionService.revokeAllForUser(
+          targetUserId,
+          "role_changed",
+          undefined,
+          tx,
+        );
+        await this.auditService.record(
+          {
+            actorType: "user",
+            actorUserId: auditCtx.actor.id,
+            actorRole: auditCtx.actor.role,
+            companyId: auditCtx.actor.companyId,
+            action: "session_revoked",
+            resource: "access_session",
+            resourceId: targetUserId,
+            ip: auditCtx.metadata.ip,
+            userAgent: auditCtx.metadata.userAgent,
+            result: "success",
+            requestId: auditCtx.metadata.requestId,
+          },
+          tx,
+        );
+      }
 
       return updated;
     });
@@ -573,7 +787,12 @@ export class UsersService implements OnApplicationBootstrap {
   /** Evento de auditoria de ação sobre uma conta, sem conteúdo. */
   private eventoDaConta(
     auditCtx: AuditActorContext,
-    action: "conta_foto_enviada" | "conta_foto_removida",
+    action:
+      | "conta_foto_enviada"
+      | "conta_foto_removida"
+      | "conta_reativada"
+      | "conta_convite_enviado"
+      | "conta_senha_alterada",
     resourceId: string,
   ) {
     return {
@@ -600,6 +819,11 @@ export class UsersService implements OnApplicationBootstrap {
     // transação (ADR 0004 §2) — ou tudo persiste, ou nada.
     let tinhaFoto = false;
     await this.prisma.$transaction(async (tx) => {
+      // T242 (R-222) — a última conta de RH ativa da empresa não sai.
+      await this.garantirOutroRhAtivo(
+        tx,
+        await this.contaComEmpresaTravada(tx, targetUserId),
+      );
       await tx.accessUser.update({
         where: { id: targetUserId },
         data: { status: "disabled" },

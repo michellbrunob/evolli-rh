@@ -15,7 +15,12 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Identificacao, PesquisaDetalhe } from "../../api/pesquisasClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../test/registroDeExportacao";
 import { baixarArquivo } from "../dashboard/exportacao";
+import { resultadoDeTeste } from "./modelos/disc/resultadoDeTeste";
 import { lerAbasXlsx } from "../pessoas/importacao/planilhaXlsx";
 import { DETALHE, RESULTADOS, servicoFalso } from "./dadosDeTeste";
 import { ResultadosDaPesquisa } from "./ResultadosDaPesquisa";
@@ -496,6 +501,7 @@ describe("Resultados — Exportar", () => {
   it("Excel na confidencial: as abas do relatório, sem autor nem respostas individuais", async () => {
     const { servico } = montar();
     const { abas, nome } = await exportarExcel();
+    esperarRegistroAntesDe(baixarArquivo, "resultados_de_pesquisa", "p-1");
     expect(nome).toBe("clima-de-novembro-resultados.xlsx");
     expect(Object.keys(abas)).toEqual([
       "Resumo",
@@ -532,6 +538,49 @@ describe("Resultados — Exportar", () => {
     const { abas } = await exportarExcel();
     expect(abas["Participantes"]![4]![0]).toBe("Participante 1");
     expect(JSON.stringify(abas["Participantes"])).not.toContain("Ana Exemplo");
+  });
+
+  it("Excel sem registro na trilha: a planilha não sai e o aviso de erro aparece (R-227)", async () => {
+    falharORegistroDaExportacao();
+    montar();
+    await screen.findByRole("region", { name: "Indicadores" });
+    abrirMenu("Exportar");
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Excel/ }));
+    expect(
+      await screen.findByText("Não foi possível exportar."),
+    ).toBeInTheDocument();
+    expect(baixarArquivo).not.toHaveBeenCalled();
+  });
+
+  it("DISC: a planilha própria também é registrada antes de sair (R-227)", async () => {
+    montar({
+      ...comIdentificacao("anonima", { modelo: "disc" }),
+      perfilComportamental: vi.fn(async () => resultadoDeTeste()),
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Exportar" })).toBeEnabled(),
+    );
+    abrirMenu("Exportar");
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Excel/ }));
+    await waitFor(() => expect(baixarArquivo).toHaveBeenCalledTimes(1));
+    esperarRegistroAntesDe(baixarArquivo, "resultados_de_pesquisa", "p-1");
+  });
+
+  it("DISC sem registro na trilha: a planilha não sai (R-227)", async () => {
+    falharORegistroDaExportacao();
+    montar({
+      ...comIdentificacao("anonima", { modelo: "disc" }),
+      perfilComportamental: vi.fn(async () => resultadoDeTeste()),
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Exportar" })).toBeEnabled(),
+    );
+    abrirMenu("Exportar");
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Excel/ }));
+    expect(
+      await screen.findByText("Não foi possível exportar."),
+    ).toBeInTheDocument();
+    expect(baixarArquivo).not.toHaveBeenCalled();
   });
 
   it("PDF: abre o relatório imprimível em outra aba", async () => {

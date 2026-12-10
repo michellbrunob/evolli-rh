@@ -410,6 +410,11 @@ export interface AuthorizationTarget {
   targetCompanyId?: string | null;
   /** Só relevante para resource "user_role" + action "alter". */
   targetNewRole?: AccessRole;
+  /**
+   * T242 (R-221) — papel ATUAL da conta-alvo, quando ela já foi carregada.
+   * `undefined` é "não resolvido": quem depende dele nega por padrão.
+   */
+  targetRole?: AccessRole;
 }
 
 export function isOrganizationalResource(

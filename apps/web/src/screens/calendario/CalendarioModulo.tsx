@@ -772,6 +772,7 @@ function CalendarioDaEmpresa({
         limitePct={periodo?.limiteForaPct ?? 30}
         podeEditar={podeEditar}
         onFechar={() => setDiaAberto(null)}
+        onFalhaAoExportar={(mensagem) => avisar(mensagem, { tom: "erro" })}
         onAbrirEvento={abrirEvento}
         onNovoEvento={(d) => criarEvento("reuniao", d)}
         onVerNaLista={(d) => {

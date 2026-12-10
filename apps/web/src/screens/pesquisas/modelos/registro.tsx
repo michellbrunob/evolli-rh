@@ -20,6 +20,8 @@ import {
   type ResultadoNr1,
   type ServicoDosModelos,
 } from "../../../api/modelosDePesquisaClient";
+import { MENSAGEM_EXPORTACAO_NAO_REGISTRADA } from "../../../api/exportacoesClient";
+import { useAvisar } from "../avisos";
 import type { AbaDosResultados } from "../rotasDePesquisas";
 import type { ServicoDePesquisas } from "../servicoDePesquisas";
 import {
@@ -297,6 +299,7 @@ export function PainelDoModelo({
     primeiroRecorte(detalhe, geral),
   );
   const nr1 = detalhe.modelo === "copsoq";
+  const avisar = useAvisar();
   const grupos = useGrupos(servico, detalhe, geral, campo, aba === "analises");
   const acompanhamento = useAcompanhamentoNr1(
     servicoDosModelos,
@@ -347,7 +350,9 @@ export function PainelDoModelo({
               geral,
               acompanhamento: acompanhamento.gravado,
               hoje,
-            })
+            }).catch(() =>
+              avisar(MENSAGEM_EXPORTACAO_NAO_REGISTRADA, { tom: "erro" }),
+            )
           }
         />
       );

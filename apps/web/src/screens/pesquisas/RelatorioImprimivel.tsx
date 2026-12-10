@@ -15,6 +15,11 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+  type TipoDeExportacao,
+} from "../../api/exportacoesClient";
 import type {
   Identificacao,
   PesquisaDetalhe,
@@ -880,37 +885,71 @@ export function DocumentoDaResposta({
   );
 }
 
-/** Põe o documento direto no `body` (a impressão esconde o resto). */
+/** O que a impressão registra na trilha antes de abrir (T242, R-227). */
+export interface RegistroDaImpressao {
+  readonly tipo: TipoDeExportacao;
+  readonly recursoId: string;
+}
+
+/**
+ * Põe o documento direto no `body` (a impressão esconde o resto).
+ *
+ * T242 (R-227): a impressão só abre depois de registrada na trilha; sem o
+ * registro, o documento sai da tela e fica só o aviso da falha.
+ */
 export function Impressao({
   titulo,
   imprimir,
+  registro,
   children,
 }: {
   readonly titulo: string;
   readonly imprimir: boolean;
+  readonly registro: RegistroDaImpressao;
   readonly children: ReactNode;
 }) {
+  const [naoRegistrada, setNaoRegistrada] = useState(false);
+  const { tipo, recursoId } = registro;
   useEffect(() => {
+    let vivo = true;
+    let t: number | undefined;
     const antes = document.title;
     document.title = titulo;
     document.body.classList.add("relatorio-imprimindo");
-    const t = imprimir
-      ? window.setTimeout(() => {
-          try {
-            window.print();
-          } catch {
-            // Sem impressão (ambiente sem navegador): o documento fica na tela.
-          }
-        }, 400)
-      : undefined;
+    if (imprimir) {
+      registrarExportacao(tipo, recursoId).then(
+        () => {
+          if (!vivo) return;
+          t = window.setTimeout(() => {
+            try {
+              window.print();
+            } catch {
+              // Sem impressão (ambiente sem navegador): o documento fica na tela.
+            }
+          }, 400);
+        },
+        () => {
+          if (vivo) setNaoRegistrada(true);
+        },
+      );
+    }
     return () => {
+      vivo = false;
       if (t !== undefined) window.clearTimeout(t);
       document.title = antes;
       document.body.classList.remove("relatorio-imprimindo");
     };
-  }, [titulo, imprimir]);
+  }, [titulo, imprimir, tipo, recursoId]);
   return createPortal(
-    <div className="relatorio-raiz">{children}</div>,
+    <div className="relatorio-raiz">
+      {naoRegistrada ? (
+        <p className="pesquisas__erro" role="alert">
+          {MENSAGEM_EXPORTACAO_NAO_REGISTRADA}
+        </p>
+      ) : (
+        children
+      )}
+    </div>,
     document.body,
   );
 }
@@ -990,6 +1029,7 @@ export function RelatorioDaPesquisa({
         "",
       )}
       imprimir={imprimir}
+      registro={{ tipo: "resultados_de_pesquisa", recursoId: pesquisaId }}
     >
       <DocumentoDoRelatorio rel={dados.rel} />
     </Impressao>
@@ -1066,6 +1106,7 @@ export function RelatorioDaResposta({
         "",
       )}
       imprimir={imprimir}
+      registro={{ tipo: "resultados_de_pesquisa", recursoId: pesquisaId }}
     >
       <DocumentoDaResposta {...dados} hoje={hoje} />
     </Impressao>

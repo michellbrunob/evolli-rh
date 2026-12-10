@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import { beforeEach, vi } from "vitest";
 import { instalarMatchMedia } from "./viewport";
 import { definirDuracaoMinimaDaAbertura } from "../app/abertura/duracaoDaAbertura";
 
@@ -43,3 +44,21 @@ if (!Element.prototype.scrollIntoView) {
 // T209 — as suítes do shell rodam sem a duração mínima da tela de abertura
 // (ela só evita o piscar no navegador); as da abertura a religam.
 definirDuracaoMinimaDaAbertura(0);
+
+// T242 (R-227) — toda exportação gerada no navegador é registrada na trilha
+// antes de o arquivo sair. Nos testes o registro passa por padrão; as suítes
+// da exportação controlam o mock (`vi.mocked(registrarExportacao)`), e a do
+// cliente usa o módulo de verdade (`vi.unmock`).
+vi.mock("../api/exportacoesClient", async (original) => {
+  const actual = await original<typeof import("../api/exportacoesClient")>();
+  return {
+    ...actual,
+    registrarExportacao: vi.fn().mockResolvedValue(undefined),
+  };
+});
+beforeEach(async () => {
+  const { registrarExportacao } = await import("../api/exportacoesClient");
+  if (vi.isMockFunction(registrarExportacao)) {
+    registrarExportacao.mockReset().mockResolvedValue(undefined);
+  }
+});

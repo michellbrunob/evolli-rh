@@ -6,6 +6,7 @@
  * os quatro cartões.
  */
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -17,6 +18,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pesquisasDoColaborador } from "../../../api/pesquisasClient";
 import { pdisDoColaborador } from "../../../api/pdiClient";
 import { servicoDeComentariosDoServidor } from "../../../api/comentariosClient";
+import { MENSAGEM_EXPORTACAO_NAO_REGISTRADA } from "../../../api/exportacoesClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../../test/registroDeExportacao";
 import { FichaDoColaborador } from "./FichaDoColaborador";
 import {
   buscarColaborador,
@@ -300,6 +306,34 @@ describe("T215 — ficha: cabeçalho, faixa e Portal", () => {
         within(topo).getByRole("button", { name: nome }),
       ).toBeInTheDocument();
     }
+  });
+
+  it("Exportar ficha: registra na trilha antes de abrir a impressão (R-227)", async () => {
+    const imprimir = vi.spyOn(window, "print").mockImplementation(() => {});
+    montar();
+    const botao = await screen.findByRole("button", { name: "Exportar ficha" });
+    await waitFor(() => expect(botao).toBeEnabled());
+    fireEvent.click(botao);
+    await waitFor(() => expect(imprimir).toHaveBeenCalledTimes(1));
+    esperarRegistroAntesDe(imprimir, "ficha_do_colaborador", ID);
+    act(() => {
+      window.dispatchEvent(new Event("afterprint"));
+    });
+    imprimir.mockRestore();
+  });
+
+  it("Exportar ficha sem registro na trilha: não imprime e avisa (R-227)", async () => {
+    falharORegistroDaExportacao();
+    const imprimir = vi.spyOn(window, "print").mockImplementation(() => {});
+    montar();
+    const botao = await screen.findByRole("button", { name: "Exportar ficha" });
+    await waitFor(() => expect(botao).toBeEnabled());
+    fireEvent.click(botao);
+    expect(
+      await screen.findByText(MENSAGEM_EXPORTACAO_NAO_REGISTRADA),
+    ).toBeInTheDocument();
+    expect(imprimir).not.toHaveBeenCalled();
+    imprimir.mockRestore();
   });
 
   it("E-mail, Telefone, Tempo de casa e Carga horária e escala", async () => {

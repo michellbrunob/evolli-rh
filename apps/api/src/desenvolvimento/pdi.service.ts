@@ -337,6 +337,8 @@ export class PdiService {
   async pdf(
     ids: readonly string[],
     ctx: PessoasAuditContext,
+    /** T242 (R-227) — o PDF de um PDI ou o dos selecionados, na trilha. */
+    origem: "pdi_pdf" | "pdis_pdf" = "pdis_pdf",
   ): Promise<{ nome: string; bytes: Uint8Array }> {
     const acesso = await this.acessos.acesso(ctx);
     const detalhes: PdiDetalhe[] = [];
@@ -368,6 +370,16 @@ export class PdiService {
         })),
       })),
     );
+    // T242 (R-227) — toda exportação vai para a trilha, um evento por PDI.
+    for (const d of detalhes) {
+      await this.auditoria.registrarLeitura(
+        ctx,
+        "exportacao_registrada",
+        `exportacao_${origem}`,
+        d.id,
+        acesso.empresaId,
+      );
+    }
     const unico = detalhes.length === 1 ? detalhes[0]! : null;
     return {
       nome: unico

@@ -459,12 +459,19 @@ export class PortalEuController {
 
   @Get("dados")
   @Header("Cache-Control", "no-store")
-  async dados(@AlvoPortal() alvo: AlvoDoPortal) {
+  async dados(
+    @AlvoPortal() alvo: AlvoDoPortal,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
     const [dados, alteracoes, salarios, dependentes, registros] =
       await Promise.all([
         this.eu.dados(alvo),
         this.alteracoes.daPessoa(alvo),
-        this.salarios.consultarPeloPortal(alvo),
+        this.salarios.consultarPeloPortal(alvo, {
+          actor: a,
+          metadata: extractRequestMetadata(r),
+        }),
         this.dependentes.listarPeloPortal(alvo),
         this.pedidos.registros(alvo),
       ]);

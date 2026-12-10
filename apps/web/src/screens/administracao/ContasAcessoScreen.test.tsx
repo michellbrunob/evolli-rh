@@ -15,6 +15,7 @@ import {
   desativarConta,
   listarUsuarios,
   obterUsuarioAtual,
+  reativarConta,
   resetarMfa,
 } from "../../api/usersClient";
 import { listarEmpresasMulti } from "../../api/organizacaoClient";
@@ -31,6 +32,7 @@ vi.mock("../../api/usersClient", async () => {
     criarConta: vi.fn(),
     alterarPapel: vi.fn(),
     desativarConta: vi.fn(),
+    reativarConta: vi.fn(),
     resetarMfa: vi.fn(),
   };
 });
@@ -1021,6 +1023,43 @@ describe("ContasAcessoScreen (T121)", () => {
         screen.getByRole("dialog", { name: "Alterar papel" }),
       ).toBeInTheDocument();
     });
+
+    it("T242 (R-224) — a janela avisa que as sessões da conta são encerradas", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(contaAtiva);
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa1@example.test");
+      await acaoDaLinha("pessoa1@example.test", "Alterar papel");
+
+      expect(
+        await screen.findByRole("dialog", { name: "Alterar papel" }),
+      ).toHaveTextContent(
+        "A pessoa sai na hora de todas as sessões e entra de novo já com o papel novo.",
+      );
+    });
+
+    it("T242 (R-222) — rebaixar a última conta de RH ativa: a janela explica", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(masterAtor);
+      vi.mocked(listarEmpresasMulti).mockResolvedValue(UMA_EMPRESA);
+      mockLista(
+        usuario({ id: "rh-unico", email: "rh.unico@example.test", role: "rh" }),
+      );
+      vi.mocked(alterarPapel).mockRejectedValue(
+        new ApiError(422, "x", "conta_ultimo_responsavel"),
+      );
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("rh.unico@example.test");
+      await acaoDaLinha("rh.unico@example.test", "Alterar papel");
+      await screen.findByRole("dialog", { name: "Alterar papel" });
+      escolher(/Novo papel/, "DP");
+      fireEvent.click(screen.getByRole("button", { name: "Salvar papel" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Esta é a única conta de RH ativa da empresa. Antes de mudar o papel dela, dê o papel de RH a outra conta.",
+      );
+    });
   });
 
   describe("desativação", () => {
@@ -1114,7 +1153,7 @@ describe("ContasAcessoScreen (T121)", () => {
       );
     });
 
-    it("conta já desativada não oferece 'Desativar conta' de novo (nem 'Reativar')", async () => {
+    it("conta já desativada não oferece 'Desativar conta' de novo; oferece 'Reativar conta'", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
       mockLista(contaDesativada);
 
@@ -1123,7 +1162,49 @@ describe("ContasAcessoScreen (T121)", () => {
 
       const itens = await itensDaLinha("pessoa2@example.test");
       expect(itens).not.toContain("Desativar conta");
-      expect(itens.join(" ")).not.toMatch(/reativar/i);
+      expect(itens).toContain("Reativar conta");
+    });
+
+    it("T242 — a confirmação diz que a conta pode ser reativada depois", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(contaAtiva);
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa1@example.test");
+      await acaoDaLinha("pessoa1@example.test", "Desativar conta");
+
+      const janela = await screen.findByRole("alertdialog", {
+        name: "Desativar conta?",
+      });
+      expect(janela).toHaveTextContent("Você pode reativá-la depois.");
+      expect(janela).not.toHaveTextContent(/não é possível reativar/i);
+    });
+
+    it("T242 (R-222) — a última conta de RH ativa: a janela explica e nada muda", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(masterAtor);
+      vi.mocked(listarEmpresasMulti).mockResolvedValue(UMA_EMPRESA);
+      const rhUnico = usuario({
+        id: "rh-unico",
+        email: "rh.unico@example.test",
+        role: "rh",
+      });
+      mockLista(rhUnico);
+      vi.mocked(desativarConta).mockRejectedValue(
+        new ApiError(422, "x", "conta_ultimo_responsavel"),
+      );
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("rh.unico@example.test");
+      await acaoDaLinha("rh.unico@example.test", "Desativar conta");
+      await screen.findByRole("alertdialog", { name: "Desativar conta?" });
+      fireEvent.click(screen.getByRole("button", { name: "Desativar conta" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Esta é a única conta de RH ativa da empresa. Antes de desativá-la, dê o papel de RH a outra conta.",
+      );
+      expect(
+        screen.queryByRole("status", { name: "Conta desativada" }),
+      ).not.toBeInTheDocument();
     });
 
     it("dp com conta desativada: nenhuma ação, nenhum menu vazio", async () => {
@@ -1136,6 +1217,209 @@ describe("ContasAcessoScreen (T121)", () => {
       expect(
         screen.queryByRole("button", { name: /^Ações: / }),
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe("T242 — quem o DP desativa (R-221)", () => {
+    it("dp: só contas de colaborador e de gestor têm o menu; RH, DP e financeiro não", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(dpAtor);
+      const linhas = (
+        [
+          ["colaborador", "c"],
+          ["gestor", "g"],
+          ["rh", "r"],
+          ["dp", "d"],
+          ["financeiro", "f"],
+        ] as const
+      ).map(([role, letra]) =>
+        usuario({
+          id: `id-${letra}`,
+          email: `${role}.alvo@example.test`,
+          role,
+        }),
+      );
+      mockLista(...linhas);
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("colaborador.alvo@example.test");
+
+      expect(await itensDaLinha("colaborador.alvo@example.test")).toEqual([
+        "Desativar conta",
+      ]);
+      expect(await itensDaLinha("gestor.alvo@example.test")).toEqual([
+        "Desativar conta",
+      ]);
+      for (const role of ["rh", "dp", "financeiro"]) {
+        expect(
+          screen.queryByRole("button", {
+            name: `Ações: ${role}.alvo@example.test`,
+          }),
+        ).not.toBeInTheDocument();
+      }
+    });
+  });
+
+  describe("T242 — reativar conta (R-223)", () => {
+    async function abrirReativacao(ator = rhAtor) {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(ator);
+      if (ator.role === "master_tecnico") {
+        vi.mocked(listarEmpresasMulti).mockResolvedValue(UMA_EMPRESA);
+      }
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa2@example.test");
+      await acaoDaLinha("pessoa2@example.test", "Reativar conta");
+      return screen.findByRole("dialog", { name: "Reativar conta" });
+    }
+
+    it("abre a janela com o e-mail e o convite por e-mail já escolhido", async () => {
+      mockLista(contaDesativada);
+      const janela = await abrirReativacao();
+
+      expect(janela).toHaveTextContent("pessoa2@example.test");
+      expect(janela).toHaveTextContent(
+        "A conta volta com o mesmo papel e a mesma empresa.",
+      );
+      expect(
+        within(janela).getByRole("radio", {
+          name: /Enviar convite por e-mail/,
+        }),
+      ).toBeChecked();
+      expect(within(janela).queryByLabelText(/Senha inicial/)).toBeNull();
+      expect(reativarConta).not.toHaveBeenCalled();
+    });
+
+    it("por convite: reativa sem senha, recarrega e avisa", async () => {
+      vi.mocked(listarUsuarios)
+        .mockResolvedValueOnce({ items: [contaDesativada], nextCursor: null })
+        .mockResolvedValueOnce({
+          items: [{ ...contaDesativada, status: "active" }],
+          nextCursor: null,
+        });
+      vi.mocked(reativarConta).mockResolvedValue({
+        ...contaDesativada,
+        status: "active",
+        convite: true,
+      });
+      const janela = await abrirReativacao();
+
+      fireEvent.click(
+        within(janela).getByRole("button", { name: "Reativar conta" }),
+      );
+
+      await waitFor(() =>
+        expect(reativarConta).toHaveBeenCalledWith(contaDesativada.id, {}),
+      );
+      await waitFor(() => expect(listarUsuarios).toHaveBeenCalledTimes(2));
+      expect(
+        await screen.findByRole("status", { name: "Conta reativada" }),
+      ).toHaveTextContent(
+        "O convite para criar a senha foi enviado para pessoa2@example.test.",
+      );
+    });
+
+    it("com senha: confere a regra única antes de enviar e reativa com a senha", async () => {
+      mockLista(contaDesativada);
+      vi.mocked(reativarConta).mockResolvedValue({
+        ...contaDesativada,
+        status: "active",
+      });
+      const janela = await abrirReativacao();
+
+      fireEvent.click(
+        within(janela).getByRole("radio", { name: /Definir a senha agora/ }),
+      );
+      const senha = within(janela).getByLabelText(/Senha inicial/);
+      fireEvent.change(senha, { target: { value: "curta" } });
+      fireEvent.click(
+        within(janela).getByRole("button", { name: "Reativar conta" }),
+      );
+      expect(janela).toHaveTextContent(
+        "Use pelo menos 12 caracteres, com letra e número. Evite senhas comuns.",
+      );
+      expect(await within(janela).findByRole("alert")).toHaveTextContent(
+        "A senha precisa ter pelo menos 12 caracteres e um número.",
+      );
+      // 12+ sem número: a regra única recusa.
+      fireEvent.change(senha, { target: { value: "SomenteLetrasAqui" } });
+      fireEvent.click(
+        within(janela).getByRole("button", { name: "Reativar conta" }),
+      );
+      expect(await within(janela).findByRole("alert")).toHaveTextContent(
+        "A senha precisa ter um número.",
+      );
+      expect(reativarConta).not.toHaveBeenCalled();
+
+      fireEvent.change(senha, { target: { value: "Senha!Inicial2026#Ok" } });
+      fireEvent.click(
+        within(janela).getByRole("button", { name: "Reativar conta" }),
+      );
+      await waitFor(() =>
+        expect(reativarConta).toHaveBeenCalledWith(contaDesativada.id, {
+          password: "Senha!Inicial2026#Ok",
+        }),
+      );
+      expect(
+        await screen.findByRole("status", { name: "Conta reativada" }),
+      ).toHaveTextContent(
+        "A pessoa já pode entrar com a senha que você definiu.",
+      );
+    });
+
+    it("senha recusada pelo servidor: a janela diz exatamente o que faltou", async () => {
+      mockLista(contaDesativada);
+      vi.mocked(reativarConta).mockRejectedValue(
+        new ApiError(422, "x", "senha_fraca", ["common_password"]),
+      );
+      const janela = await abrirReativacao();
+      fireEvent.click(
+        within(janela).getByRole("radio", { name: /Definir a senha agora/ }),
+      );
+      fireEvent.change(within(janela).getByLabelText(/Senha inicial/), {
+        target: { value: "Senha!Inicial2026#Ok" },
+      });
+      fireEvent.click(
+        within(janela).getByRole("button", { name: "Reativar conta" }),
+      );
+      expect(await within(janela).findByRole("alert")).toHaveTextContent(
+        "Essa senha é comum demais. Escolha outra.",
+      );
+    });
+
+    it("conta que já voltou a ficar ativa: a janela explica", async () => {
+      mockLista(contaDesativada);
+      vi.mocked(reativarConta).mockRejectedValue(
+        new ApiError(422, "x", "conta_nao_esta_desativada"),
+      );
+      const janela = await abrirReativacao();
+      fireEvent.click(
+        within(janela).getByRole("button", { name: "Reativar conta" }),
+      );
+      expect(await within(janela).findByRole("alert")).toHaveTextContent(
+        "Esta conta já está ativa. Atualize a lista.",
+      );
+    });
+
+    it("dp: nunca vê 'Reativar conta'", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(dpAtor);
+      mockLista({ ...contaDesativada, role: "colaborador" });
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa2@example.test");
+
+      expect(
+        screen.queryByRole("button", { name: "Ações: pessoa2@example.test" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("conta ativa nunca oferece 'Reativar conta'", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(contaAtiva);
+
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa1@example.test");
+      expect(await itensDaLinha("pessoa1@example.test")).not.toContain(
+        "Reativar conta",
+      );
     });
   });
 

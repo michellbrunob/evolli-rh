@@ -229,7 +229,7 @@ function montarServico(contagem: number) {
     {} as never,
     {} as never,
     audit as never,
-
+    {} as never, // limite de tentativas (T242, não usado)
     {} as never, // emailNotifier (T226, não usado)
     {} as never, // armazenamento da foto (T239, não usado)
   );

@@ -42,6 +42,7 @@ import type {
   OrdenacaoDe1a1,
   SituacaoDe1a1,
 } from "../../../api/reunioes1a1Client";
+import { registrarExportacao } from "../../../api/exportacoesClient";
 import { baixarArquivo } from "../../dashboard/exportacao";
 import { TIPO_MIME_XLSX } from "../../pessoas/importacao/planilhaXlsx";
 import { PaginacaoSimples } from "../../pessoas/PaginacaoSimples";
@@ -164,6 +165,8 @@ export function ListaDe1a1({
     setExportando(true);
     try {
       const r = await servico.exportar(consulta);
+      // T242 (R-227): registrada na trilha antes de a planilha sair.
+      await registrarExportacao("lista_de_1a1");
       baixarArquivo(
         planilhaDas1a1(r.linhas),
         NOME_DO_EXCEL_DE_1A1(diaCivilDeHoje()),

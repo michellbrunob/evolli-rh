@@ -137,7 +137,11 @@ export function RelatorioDoModelo({
     "",
   );
   return (
-    <Impressao titulo={titulo} imprimir={imprimir}>
+    <Impressao
+      titulo={titulo}
+      imprimir={imprimir}
+      registro={{ tipo: "resultados_de_pesquisa", recursoId: detalhe.id }}
+    >
       {detalhe.modelo === "pulso_clima" ? (
         <DocumentoPulsoClima
           carregado={carregado}

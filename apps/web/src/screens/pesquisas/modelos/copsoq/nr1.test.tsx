@@ -26,7 +26,13 @@ import type {
   PesquisaDetalhe,
   ResultadosPesquisa,
 } from "../../../../api/pesquisasClient";
+import { MENSAGEM_EXPORTACAO_NAO_REGISTRADA } from "../../../../api/exportacoesClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../../../test/registroDeExportacao";
 import { CampoDaPergunta } from "../../../publico/CampoDaPergunta";
+import { ProvedorDeAvisos } from "../../avisos";
 import { AssistenteDoModelo } from "../../AssistenteDoModelo";
 import { estadoDoModelo } from "../../estadoDaPesquisa";
 import { DETALHE, RESULTADOS, servicoFalso } from "../../dadosDeTeste";
@@ -856,8 +862,42 @@ describe("biblioteca de medidas sugeridas", () => {
     try {
       fireEvent.click(screen.getByRole("button", { name: "Baixar PDF" }));
       await waitFor(() => expect(criar).toHaveBeenCalled());
+      esperarRegistroAntesDe(criar, "plano_nr1", d.id);
       const blob = criar.mock.calls[0]![0];
       expect(blob.type).toBe("application/pdf");
+    } finally {
+      URL.createObjectURL = antes.criar;
+      URL.revokeObjectURL = antes.revogar;
+    }
+  });
+
+  it("PDF do plano sem registro na trilha: nada sai e o aviso de erro aparece (R-227)", async () => {
+    render(
+      <ProvedorDeAvisos>
+        <PainelDoModelo
+          detalhe={nr1()}
+          geral={GERAL}
+          servico={servicoFalso()}
+          aba="plano"
+          podeEditar
+          servicoDosModelos={servicoDosModelos()}
+        />
+      </ProvedorDeAvisos>,
+    );
+    await screen.findByRole("region", {
+      name: "Medidas de Exigências Quantitativas",
+    });
+    const criar = vi.fn((_b: Blob) => "blob:plano");
+    const antes = { criar: URL.createObjectURL, revogar: URL.revokeObjectURL };
+    URL.createObjectURL = criar as never;
+    URL.revokeObjectURL = vi.fn() as never;
+    falharORegistroDaExportacao();
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Baixar PDF" }));
+      expect(
+        await screen.findByText(MENSAGEM_EXPORTACAO_NAO_REGISTRADA),
+      ).toBeInTheDocument();
+      expect(criar).not.toHaveBeenCalled();
     } finally {
       URL.createObjectURL = antes.criar;
       URL.revokeObjectURL = antes.revogar;
@@ -1187,10 +1227,11 @@ describe("conformidade: arquivos de evidência e o pacote", () => {
     const antes = { criar: URL.createObjectURL, revogar: URL.revokeObjectURL };
     URL.createObjectURL = criar as never;
     URL.revokeObjectURL = revogar as never;
+    const d = nr1();
     try {
       render(
         <PainelDoModelo
-          detalhe={nr1()}
+          detalhe={d}
           geral={GERAL}
           servico={servicoFalso({
             obterPesquisa: vi.fn(() => Promise.resolve(nr1())),
@@ -1209,6 +1250,7 @@ describe("conformidade: arquivos de evidência e o pacote", () => {
         await screen.findByRole("button", { name: "Baixar tudo (.zip)" }),
       );
       await waitFor(() => expect(criar).toHaveBeenCalled());
+      esperarRegistroAntesDe(criar, "plano_nr1", d.id);
       expect(baixarEvidenciaNr1).toHaveBeenCalledTimes(1);
       const blob = criar.mock.calls[0]![0];
       expect(blob.type).toBe("application/zip");
@@ -1216,6 +1258,45 @@ describe("conformidade: arquivos de evidência e o pacote", () => {
       expect(conteudo).toContain("01-plano-de-acao.pdf");
       expect(conteudo).toContain("02-conformidade.pdf");
       expect(conteudo).toContain("evidencias/03-comunicar/Ata-da-reuniao.pdf");
+    } finally {
+      URL.createObjectURL = antes.criar;
+      URL.revokeObjectURL = antes.revogar;
+    }
+  });
+
+  it("'Baixar tudo (.zip)' sem registro na trilha: o pacote não sai e a falha aparece (R-227)", async () => {
+    const criar = vi.fn((_b: Blob) => "blob:pacote");
+    const antes = { criar: URL.createObjectURL, revogar: URL.revokeObjectURL };
+    URL.createObjectURL = criar as never;
+    URL.revokeObjectURL = vi.fn() as never;
+    falharORegistroDaExportacao();
+    try {
+      render(
+        <PainelDoModelo
+          detalhe={nr1()}
+          geral={GERAL}
+          servico={servicoFalso({
+            obterPesquisa: vi.fn(() => Promise.resolve(nr1())),
+          })}
+          aba="conformidade"
+          podeEditar
+          servicoDosModelos={servicoDosModelos({
+            acompanhamentoNr1: vi.fn(() =>
+              Promise.resolve(comArquivo(ACOMPANHAMENTO)),
+            ),
+            baixarEvidenciaNr1: vi.fn(() =>
+              Promise.resolve(new Blob(["conteudo"])),
+            ),
+          })}
+        />,
+      );
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Baixar tudo (.zip)" }),
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Não foi possível gerar o pacote. Tente de novo.",
+      );
+      expect(criar).not.toHaveBeenCalled();
     } finally {
       URL.createObjectURL = antes.criar;
       URL.revokeObjectURL = antes.revogar;

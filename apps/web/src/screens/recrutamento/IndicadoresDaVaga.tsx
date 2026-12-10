@@ -45,6 +45,10 @@ import type {
 } from "../../api/recrutamentoClient";
 import { diaMesCurto, diaCivilDeHoje } from "../../format/data";
 import { plural } from "../../format/plural";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../api/exportacoesClient";
 import { baixarArquivo, nomeDoArquivo } from "../dashboard/exportacao";
 import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
 import { useAvisar } from "../pesquisas/avisos";
@@ -238,8 +242,15 @@ export function IndicadoresDaVaga({
   }, [cliente, vagaId, periodo]);
   useEffect(carregar, [carregar]);
 
-  function exportar(tipo: "xlsx" | "pdf") {
+  async function exportar(tipo: "xlsx" | "pdf") {
     if (!d) return;
+    // T242 (R-227): registrada na trilha antes de o arquivo sair.
+    try {
+      await registrarExportacao("indicadores_da_vaga", vagaId);
+    } catch {
+      avisar(MENSAGEM_EXPORTACAO_NAO_REGISTRADA, { tom: "erro" });
+      return;
+    }
     const nome = nomeDoArquivo(["indicadores", titulo, diaCivilDeHoje()], tipo);
     if (tipo === "xlsx") {
       baixarArquivo(planilhaDosIndicadores(titulo, d), nome, TIPO_MIME_XLSX);
@@ -275,7 +286,7 @@ export function IndicadoresDaVaga({
         ) : null}
         <DropdownMenuItem
           icone={<IconePlanilha tamanho={16} />}
-          onSelect={() => exportar("xlsx")}
+          onSelect={() => void exportar("xlsx")}
         >
           Indicadores (.xlsx)
         </DropdownMenuItem>
@@ -283,7 +294,7 @@ export function IndicadoresDaVaga({
         <p className="recrut__menu-rotulo">Para compartilhar</p>
         <DropdownMenuItem
           icone={<IconeDocumento tamanho={16} />}
-          onSelect={() => exportar("pdf")}
+          onSelect={() => void exportar("pdf")}
         >
           Relatório de indicadores (PDF)
         </DropdownMenuItem>

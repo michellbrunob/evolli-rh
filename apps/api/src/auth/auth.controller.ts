@@ -172,6 +172,46 @@ export class AuthController {
     }));
   }
 
+  /**
+   * T242 (R-225) — "Sair de todos os dispositivos": encerra todas as sessões
+   * da própria conta, inclusive esta, e limpa o cookie. Só a própria conta.
+   */
+  @Delete("sessions")
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(SessionGuard, CsrfGuard)
+  async revokeAllOwnSessions(
+    @CurrentUser() user: AccessUser,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<void> {
+    const metadata = extractRequestMetadata(req);
+    await this.prisma.$transaction(async (tx) => {
+      await this.sessionService.revokeAllForUser(
+        user.id,
+        "revoked_by_self",
+        undefined,
+        tx,
+      );
+      await this.auditService.record(
+        {
+          actorType: "user",
+          actorUserId: user.id,
+          actorRole: user.role,
+          companyId: user.companyId,
+          action: "session_revoked",
+          resource: "access_session",
+          resourceId: user.id,
+          ip: metadata.ip,
+          userAgent: metadata.userAgent,
+          result: "success",
+          requestId: metadata.requestId,
+        },
+        tx,
+      );
+    });
+    clearSessionCookie(res, this.configService);
+  }
+
   @Delete("sessions/:id")
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(SessionGuard, CsrfGuard)
@@ -196,6 +236,7 @@ export class AuthController {
           action: "manage",
           targetUserId: target.userId,
           targetCompanyId: target.user.companyId,
+          targetRole: target.user.role,
         },
       );
 

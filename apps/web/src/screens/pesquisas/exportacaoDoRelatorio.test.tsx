@@ -13,6 +13,14 @@ import type {
   PesquisaDetalhe,
   RespostaDetalhe,
 } from "../../api/pesquisasClient";
+import {
+  MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+  registrarExportacao,
+} from "../../api/exportacoesClient";
+import {
+  esperarRegistroAntesDe,
+  falharORegistroDaExportacao,
+} from "../../test/registroDeExportacao";
 import { lerAbasXlsx } from "../pessoas/importacao/planilhaXlsx";
 import {
   ANALISES,
@@ -344,8 +352,42 @@ describe("relatório em PDF (página imprimível)", () => {
       expect(document.title).toBe("clima-de-novembro-resultados"),
     );
     await waitFor(() => expect(imprimir).toHaveBeenCalledTimes(1));
+    esperarRegistroAntesDe(imprimir, "resultados_de_pesquisa", "p-1");
     // Confidencial: nenhuma resposta individual é buscada.
     expect(servico.respostasDaPesquisa).not.toHaveBeenCalled();
+  });
+
+  it("sem registro na trilha: não imprime, o documento sai e a falha aparece (R-227)", async () => {
+    falharORegistroDaExportacao();
+    const imprimir = vi.spyOn(window, "print").mockImplementation(() => {});
+    render(
+      <RelatorioDaPesquisa
+        servico={servicoFalso()}
+        pesquisaId="p-1"
+        hoje={HOJE}
+      />,
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
+    );
+    expect(screen.queryByRole("list", { name: "Sumário" })).toBeNull();
+    await new Promise((ok) => setTimeout(ok, 450));
+    expect(imprimir).not.toHaveBeenCalled();
+  });
+
+  it("sem imprimir (prévia): nada é registrado", async () => {
+    render(
+      <RelatorioDaPesquisa
+        servico={servicoFalso()}
+        pesquisaId="p-1"
+        hoje={HOJE}
+        imprimir={false}
+      />,
+    );
+    expect(
+      await screen.findByRole("list", { name: "Sumário" }),
+    ).toBeInTheDocument();
+    expect(registrarExportacao).not.toHaveBeenCalled();
   });
 
   it("resultado individual: capa no mesmo padrão e as respostas; anônima sem pessoa", () => {

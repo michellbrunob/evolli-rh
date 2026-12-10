@@ -830,6 +830,41 @@ describe("T215 — histórico salarial (e2e)", () => {
       expect(h.empresaId).toBe(empresaA);
     });
 
+    it("T242 (R-227) — toda leitura do salário vai para a trilha, de qualquer papel; recusa não grava", async () => {
+      const p = await admitir("2000.00");
+      const consultas = () =>
+        prisma.auditEvent.findMany({
+          where: {
+            action: "pessoas_salario_consultado" as never,
+            resourceId: p.id,
+          },
+          orderBy: { occurredAt: "asc" },
+        });
+      expect(await consultas()).toHaveLength(0);
+      await historico(p.id, rhA);
+      await historico(p.id, dpA);
+      await historico(p.id, master);
+      // O contrato também mostra o salário.
+      await get(`/v1/colaboradores/${p.id}/contrato`, rhA).expect(200);
+      await get(rota(p.id), gestorA).expect(403);
+      await get(rota(p.id), rhB).expect(404);
+      const eventos = await consultas();
+      expect(eventos.map((e) => e.actorRole)).toEqual([
+        "rh",
+        "dp",
+        "master_tecnico",
+        "rh",
+      ]);
+      for (const e of eventos) {
+        expect(e).toMatchObject({
+          resource: "colaborador",
+          companyId: empresaA,
+          result: "success",
+        });
+      }
+      expect(serializarSemIds(eventos)).not.toContain("2000");
+    });
+
     it("cada gravação deixa um evento com o id da alteração, sem valores", async () => {
       const p = await admitir("2000.00");
       const id = (

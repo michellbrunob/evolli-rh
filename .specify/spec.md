@@ -346,6 +346,13 @@ perda de dados.
 - Credenciais, segredos, tokens, dados reais, documentos e backups não entram no repositório. Sessões
   usam credencial opaca, revogável e protegida. MFA TOTP é implementado e opcional por configuração
   no lançamento inicial; fator ativo nunca é rebaixado para senha única.
+- Contas de acesso (T242): o RH desativa qualquer conta da própria empresa e o DP só contas de
+  colaborador e de gestor; ninguém desativa nem reativa a própria conta. A empresa nunca fica sem
+  uma conta de RH ativa. Conta desativada volta por "Reativar conta", por quem pode criá-la, com
+  senha nova. Trocar o papel encerra as sessões da conta. A pessoa troca a própria senha (conferindo
+  a atual) e pode sair de todos os dispositivos. A leitura de salário (histórico, contrato e
+  Portal) e toda exportação de dados (planilha, PDF, CSV ou impressão) vão para a trilha, por
+  qualquer papel; a exportação feita no navegador só sai depois de registrada.
 - Logs técnicos são estruturados e redigidos. A auditoria formal é separada, append-only e não aceita
   conteúdo livre ou valores sensíveis antes/depois sem decisão arquitetural aprovada.
 - Alterações sensíveis e auditoria obrigatória são atômicas: falha na persistência de auditoria impede
