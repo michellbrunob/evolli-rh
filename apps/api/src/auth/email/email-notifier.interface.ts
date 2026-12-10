@@ -12,6 +12,8 @@ export interface DadosDoConviteDeConta {
   empresa: string | null;
   /** O papel, já em texto ("RH", "Gestor"...). */
   papel: string;
+  /** T244 — D2: o nome de exibição informado na criação, se houver. */
+  nome: string | null;
 }
 
 /**
@@ -28,6 +30,11 @@ export interface EmailNotifier {
   notifyAccountInvitation(
     email: string,
     token: string,
+    dados: DadosDoConviteDeConta,
+  ): Promise<void>;
+  /** T244 — D3: as boas-vindas da conta criada já com senha (sem link). */
+  notifyAccountCreated(
+    email: string,
     dados: DadosDoConviteDeConta,
   ): Promise<void>;
 }

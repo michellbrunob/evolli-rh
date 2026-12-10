@@ -46,9 +46,9 @@ O convite do Portal (T224) já segue a ordem da referência. Faltam ajustes de h
 | ID   | Diferença                                                                                                                                                         |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | R-16 | Topo: fundo da marca em degradê com anéis; o celular ilustrado com cabeçalho na cor da marca (hora, "Olá, {nome}", empresa) e atalhos em cartões claros.          |
-| R-17 | Pílula "Portal do Colaborador" acima do título; título em duas linhas ("Seu convite para o / Portal do Colaborador"), não em uma.                                 |
+| R-17 | Pílula "Portal do Colaborador" acima do título; título em duas linhas ("Seu acesso ao / Portal do Colaborador"), não em uma.                                      |
 | R-18 | Selos "Vale por 7 dias" e "Uso único" dentro do topo, logo abaixo do botão, em branco translúcido com ícone.                                                      |
-| R-19 | "Como funciona" com título "Três passos, menos de 2 minutos" e passos numerados em cartões ligados por traço (mantém os textos do Evolli).                        |
+| R-19 | "Como funciona" com título próprio ("Pronto em três passos rápidos") e passos numerados em cartões ligados por traço (textos do Evolli).                          |
 | R-20 | "O botão não abriu?" em caixa própria com rótulo em caixa alta e o endereço destacado.                                                                            |
 | R-21 | Bloco de segurança com ícone de escudo (em texto) e título "Não reconhece este convite?".                                                                         |
 | R-22 | Assinatura: monograma da empresa, "RH da {empresa}" e "Enviado pelo Evolli"; rodapé no mesmo padrão novo do R-11, com "Enviado pelo Evolli em nome da {empresa}". |

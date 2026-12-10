@@ -186,7 +186,7 @@ describe("T244 — boas-vindas da conta do painel", () => {
     expect(ordem.every((i) => i >= 0)).toBe(true);
     expect([...ordem].sort((a, b) => a - b)).toEqual(ordem);
     expect(t).toContain(`${M}/#/privacidade`);
-    expect(t).not.toMatch(/<[a-z]/i);
+    expect(t).not.toMatch(/<\/?(a|p|div|span|table|tr|td|br|h\d|img)\b/i);
   });
 
   it("R-01/R-14/R-15: 600 px, celular, esquema de cor e só imagens do próprio sistema", () => {

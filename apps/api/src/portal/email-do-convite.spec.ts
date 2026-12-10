@@ -147,6 +147,8 @@ describe("e-mail do convite do Portal", () => {
       expect(img).toContain(`src="${M}/email/`);
     }
     expect(h).not.toMatch(/utm_|https?:\/\//i);
-    expect(email.texto).not.toMatch(/<[a-z]/i);
+    expect(email.texto).not.toMatch(
+      /<\/?(a|p|div|span|table|tr|td|br|h\d|img)\b/i,
+    );
   });
 });

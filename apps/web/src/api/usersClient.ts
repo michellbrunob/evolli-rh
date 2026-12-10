@@ -379,6 +379,8 @@ export async function listarUsuarios(
 
 export interface CriarContaDto {
   email: string;
+  /** T244 — D2: nome opcional; vira o nome de exibição e a saudação. */
+  nome?: string;
   /** T226 — D6: sem senha, a pessoa recebe o convite por e-mail. */
   password?: string;
   role: PapelComum;

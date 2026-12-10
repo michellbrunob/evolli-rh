@@ -5,6 +5,10 @@ import {
   type DadosDoConviteDeConta,
   type EmailNotifier,
 } from "../auth/email/email-notifier.interface";
+import {
+  assuntoDasBoasVindas,
+  montarBoasVindasDaConta,
+} from "./boas-vindas-da-conta";
 import { FilaDeEmail } from "./fila-de-email.service";
 import { montarEmail, type EmailMontado } from "./modelo-email";
 
@@ -35,31 +39,19 @@ export function montarEmailDaSenha(token: string): EmailMontado {
   });
 }
 
-export function assuntoDoConviteDeConta(empresa: string | null): string {
-  return empresa
-    ? `Sua conta no Evolli para a ${empresa} está pronta`
-    : "Sua conta no Evolli está pronta";
-}
-
-/** T226 — D6: o convite de uma conta nova do painel (7 dias, uso único). */
+/**
+ * T226 — D6 / T244: o convite de uma conta nova do painel (7 dias, uso
+ * único) sai no modelo das boas-vindas (R-01 a R-15).
+ */
 export function montarConviteDeConta(
   token: string,
   d: DadosDoConviteDeConta,
 ): EmailMontado {
-  return montarEmail({
-    empresa: d.empresa ?? "Evolli",
-    titulo: "Crie a sua senha para entrar no Evolli",
-    paragrafos: [
-      d.empresa
-        ? `Uma conta no Evolli foi criada para você na ${d.empresa}, com o perfil ${d.papel}.`
-        : `Uma conta no Evolli foi criada para você, com o perfil ${d.papel}.`,
-      "Para entrar, crie a sua própria senha pelo botão abaixo. Ninguém mais conhece essa senha, nem quem criou a conta.",
-      "Se você não esperava este convite, ignore este e-mail: sem a senha, a conta não é usada.",
-    ],
-    acao: { rotulo: "Criar minha senha", caminho: caminhoDaSenha(token, true) },
-    selos: ["Vale 7 dias", "Uso único"],
-    observacao:
-      "O link vale por 7 dias e só pode ser usado uma vez. Depois disso, peça um novo em “Esqueci minha senha”, na tela de entrada.",
+  return montarBoasVindasDaConta({
+    nome: d.nome,
+    empresa: d.empresa,
+    papel: d.papel,
+    acesso: { tipo: "convite", token },
   });
 }
 
@@ -96,9 +88,27 @@ export class NotificadorDeSenhaPorEmail implements EmailNotifier {
     await this.fila.enfileirar({
       categoria: "convite",
       destinatario: email,
-      assunto: assuntoDoConviteDeConta(dados.empresa),
+      assunto: assuntoDasBoasVindas(dados.nome, dados.empresa),
       conteudo: montarConviteDeConta(token, dados),
       expiraEm: new Date(Date.now() + VALIDADE_DO_CONVITE_DE_CONTA_MS),
+    });
+  }
+
+  /** T244 — D3: conta criada com senha — as boas-vindas, sem link de senha. */
+  async notifyAccountCreated(
+    email: string,
+    dados: DadosDoConviteDeConta,
+  ): Promise<void> {
+    await this.fila.enfileirar({
+      categoria: "aviso",
+      destinatario: email,
+      assunto: assuntoDasBoasVindas(dados.nome, dados.empresa),
+      conteudo: montarBoasVindasDaConta({
+        nome: dados.nome,
+        empresa: dados.empresa,
+        papel: dados.papel,
+        acesso: { tipo: "senha" },
+      }),
     });
   }
 }
