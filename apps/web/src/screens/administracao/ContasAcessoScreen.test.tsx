@@ -16,6 +16,7 @@ import {
   listarUsuarios,
   obterUsuarioAtual,
   reativarConta,
+  reenviarConvite,
   resetarMfa,
 } from "../../api/usersClient";
 import { listarEmpresasMulti } from "../../api/organizacaoClient";
@@ -33,6 +34,7 @@ vi.mock("../../api/usersClient", async () => {
     alterarPapel: vi.fn(),
     desativarConta: vi.fn(),
     reativarConta: vi.fn(),
+    reenviarConvite: vi.fn(),
     resetarMfa: vi.fn(),
   };
 });
@@ -1731,6 +1733,149 @@ describe("ContasAcessoScreen (T121)", () => {
       // rodapé reprova aqui. O `value` de campo de formulário fica fora do
       // alcance por ser atributo: é contrato com a API, não apresentação.
       expectSemIsoVisivel(document.body);
+    });
+  });
+  describe("T245 — convites pendentes", () => {
+    const pendente = usuario({
+      id: "conta-3",
+      email: "pessoa3@example.test",
+      role: "colaborador",
+      status: "active",
+      convitePendente: true,
+      ultimoAcessoEm: null,
+    });
+    const jaEntrou = {
+      ...contaAtiva,
+      convitePendente: false,
+      ultimoAcessoEm: "2026-12-09T13:30:00.000Z",
+    };
+
+    it("R-01/R-02: situação 'Convite pendente' e coluna 'Último acesso'", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(pendente, jaEntrou);
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa3@example.test");
+
+      expect(
+        screen.getByRole("columnheader", { name: "Último acesso" }),
+      ).toBeInTheDocument();
+      const linhaPendente = screen
+        .getByText("pessoa3@example.test")
+        .closest("tr")!;
+      expect(linhaPendente).toHaveTextContent("Convite pendente");
+      expect(linhaPendente).toHaveTextContent("Nunca acessou");
+      const linhaAtiva = screen
+        .getByText("pessoa1@example.test")
+        .closest("tr")!;
+      expect(linhaAtiva).toHaveTextContent("Ativa");
+      // 13:30 UTC = 10:30 em São Paulo.
+      expect(linhaAtiva).toHaveTextContent("09/12/2026 às 10:30");
+      expectSemIsoVisivel(document.body);
+    });
+
+    it("R-03/R-04: a conta pendente oferece reenviar e cancelar (não 'Desativar conta')", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(pendente, jaEntrou);
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa3@example.test");
+
+      const itens = await itensDaLinha("pessoa3@example.test");
+      expect(itens).toContain("Reenviar convite");
+      expect(itens).toContain("Cancelar convite");
+      expect(itens).not.toContain("Desativar conta");
+      const daAtiva = await itensDaLinha("pessoa1@example.test");
+      expect(daAtiva).not.toContain("Reenviar convite");
+      expect(daAtiva).toContain("Desativar conta");
+    });
+
+    it("R-03: reenviar confirma com o e-mail, chama a API, recarrega e avisa", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(pendente);
+      vi.mocked(reenviarConvite).mockResolvedValue({
+        ...pendente,
+        convite: true,
+      });
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa3@example.test");
+
+      await acaoDaLinha("pessoa3@example.test", "Reenviar convite");
+      const janela = await screen.findByRole("dialog", {
+        name: "Reenviar convite?",
+      });
+      expect(janela).toHaveTextContent("pessoa3@example.test");
+      expect(janela).toHaveTextContent(
+        "Um novo link para criar a senha, válido por 7 dias, será enviado. O link anterior deixa de valer.",
+      );
+      expect(reenviarConvite).not.toHaveBeenCalled();
+      fireEvent.click(
+        within(janela).getByRole("button", { name: "Reenviar convite" }),
+      );
+
+      await waitFor(() =>
+        expect(reenviarConvite).toHaveBeenCalledWith(pendente.id),
+      );
+      await waitFor(() => expect(listarUsuarios).toHaveBeenCalledTimes(2));
+      expect(
+        await screen.findByRole("status", { name: "Convite reenviado" }),
+      ).toHaveTextContent(
+        "Um novo convite para criar a senha foi enviado para pessoa3@example.test.",
+      );
+    });
+
+    it("R-05: se a pessoa já entrou, a janela explica e não fecha", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(pendente);
+      vi.mocked(reenviarConvite).mockRejectedValue(
+        new ApiError(422, "x", "conta_ja_acessou"),
+      );
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa3@example.test");
+      await acaoDaLinha("pessoa3@example.test", "Reenviar convite");
+      const janela = await screen.findByRole("dialog", {
+        name: "Reenviar convite?",
+      });
+      fireEvent.click(
+        within(janela).getByRole("button", { name: "Reenviar convite" }),
+      );
+      expect(await within(janela).findByRole("alert")).toHaveTextContent(
+        "Esta pessoa já entrou no sistema. Atualize a lista.",
+      );
+    });
+
+    it("R-04: cancelar o convite desativa a conta e avisa", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockLista(pendente);
+      vi.mocked(desativarConta).mockResolvedValue(undefined);
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa3@example.test");
+
+      await acaoDaLinha("pessoa3@example.test", "Cancelar convite");
+      const janela = await screen.findByRole("alertdialog", {
+        name: "Cancelar convite?",
+      });
+      expect(janela).toHaveTextContent("pessoa3@example.test");
+      expect(janela).toHaveTextContent(
+        "O link enviado deixa de valer e a conta fica desativada. Você pode reativá-la depois.",
+      );
+      fireEvent.click(
+        within(janela).getByRole("button", { name: "Cancelar convite" }),
+      );
+      await waitFor(() =>
+        expect(desativarConta).toHaveBeenCalledWith(pendente.id),
+      );
+      expect(
+        await screen.findByRole("status", { name: "Convite cancelado" }),
+      ).toHaveTextContent("O convite de pessoa3@example.test foi cancelado.");
+    });
+
+    it("R-05: o DP cancela convite de colaborador, mas não reenvia", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(dpAtor);
+      mockLista(pendente);
+      render(<ContasAcessoScreen />);
+      await screen.findByText("pessoa3@example.test");
+      const itens = await itensDaLinha("pessoa3@example.test");
+      expect(itens).toContain("Cancelar convite");
+      expect(itens).not.toContain("Reenviar convite");
     });
   });
 });
