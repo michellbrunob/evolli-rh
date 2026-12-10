@@ -1,7 +1,7 @@
 # T244 — Modelos de e-mail: boas-vindas da conta e convite do Portal
 
-**Data:** 10/12/2026 · **Estado:** em andamento na branch `claude/t244-modelos-email`, a partir do squash
-da T243 em `main` (`19b9a885`, PR #233). Sem PR.
+**Data:** 10/12/2026 · **Estado:** integrada em `main` pela PR #234 (squash `f6f1d58c`, 10/12/2026), sobre a T243
+(`19b9a885`, PR #233). Convergida no primeiro commit da T242.
 
 ## Objetivo
 
