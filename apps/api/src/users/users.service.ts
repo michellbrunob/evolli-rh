@@ -47,8 +47,14 @@ import {
   resolverEscopoListagemUsuarios,
 } from "./listar-usuarios.util";
 
+/** T245 (R-01, R-02) — a linha da lista: último acesso e convite pendente. */
+export interface ContaNaLista extends SafeAccessUser {
+  ultimoAcessoEm: string | null;
+  convitePendente: boolean;
+}
+
 export interface ListarUsuariosResultado {
-  items: SafeAccessUser[];
+  items: ContaNaLista[];
   nextCursor: string | null;
 }
 
@@ -382,6 +388,52 @@ export class UsersService implements OnApplicationBootstrap {
     return tokenDoConvite
       ? { ...toSafeUser(user), convite: true }
       : toSafeUser(user);
+  }
+
+  /**
+   * T245 (R-03, R-05) — reenvia o convite de uma conta pendente (ativa e que
+   * nunca entrou). Autorização já aplicada (`user_role`/`create` com o papel
+   * atual do alvo, como na reativação). Link novo de 7 dias, de uso único; os
+   * links abertos da conta deixam de valer. A senha atual não muda.
+   */
+  async reenviarConvite(
+    targetUserId: string,
+    auditCtx: AuditActorContext,
+  ): Promise<SafeAccessUser & { convite: true }> {
+    const tokenDoConvite = generateOpaqueToken();
+    const user = await this.prisma.$transaction(async (tx) => {
+      const alvo = await tx.accessUser.findUniqueOrThrow({
+        where: { id: targetUserId },
+      });
+      const sessao = await tx.accessSession.findFirst({
+        where: { userId: targetUserId },
+        select: { id: true },
+      });
+      if (alvo.status !== "active") {
+        throw new RecusaDeNegocioException("conta_nao_esta_ativa");
+      }
+      if (sessao !== null) {
+        throw new RecusaDeNegocioException("conta_ja_acessou");
+      }
+      await tx.accessPasswordResetToken.updateMany({
+        where: { userId: targetUserId, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      await tx.accessPasswordResetToken.create({
+        data: {
+          userId: targetUserId,
+          tokenHash: hashOpaqueToken(tokenDoConvite),
+          expiresAt: new Date(Date.now() + VALIDADE_DO_CONVITE_DE_CONTA_MS),
+        },
+      });
+      await this.auditService.record(
+        this.eventoDaConta(auditCtx, "conta_convite_reenviado", targetUserId),
+        tx,
+      );
+      return alvo;
+    });
+    await this.enviarBoasVindas(user, tokenDoConvite);
+    return { ...toSafeUser(user), convite: true };
   }
 
   /**
@@ -792,6 +844,7 @@ export class UsersService implements OnApplicationBootstrap {
       | "conta_foto_removida"
       | "conta_reativada"
       | "conta_convite_enviado"
+      | "conta_convite_reenviado"
       | "conta_senha_alterada",
     resourceId: string,
   ) {
@@ -827,6 +880,12 @@ export class UsersService implements OnApplicationBootstrap {
       await tx.accessUser.update({
         where: { id: targetUserId },
         data: { status: "disabled" },
+      });
+      // T245 (R-04) — os links de senha abertos deixam de valer (cancelar
+      // convite é desativar a conta pendente).
+      await tx.accessPasswordResetToken.updateMany({
+        where: { userId: targetUserId, usedAt: null },
+        data: { usedAt: new Date() },
       });
 
       // T208 (ADR 0018, FP-4) — desativar a conta apaga a foto na mesma
@@ -940,10 +999,19 @@ export class UsersService implements OnApplicationBootstrap {
 
     // `take: limite + 1` — a linha extra (se vier) só serve para saber se há
     // próxima página; nunca é devolvida ao cliente.
+    // T245 (R-01, R-02) — a sessão mais recente dá o último acesso; conta
+    // ativa sem nenhuma sessão é "convite pendente".
     const linhas = await this.prisma.accessUser.findMany({
       where,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limite + 1,
+      include: {
+        sessions: {
+          orderBy: { lastSeenAt: "desc" },
+          take: 1,
+          select: { lastSeenAt: true },
+        },
+      },
     });
 
     const temProximaPagina = linhas.length > limite;
@@ -976,7 +1044,11 @@ export class UsersService implements OnApplicationBootstrap {
     });
 
     return {
-      items: pagina.map(toSafeUser),
+      items: pagina.map(({ sessions, ...u }) => ({
+        ...toSafeUser(u),
+        ultimoAcessoEm: sessions[0]?.lastSeenAt.toISOString() ?? null,
+        convitePendente: u.status === "active" && sessions.length === 0,
+      })),
       nextCursor,
     };
   }

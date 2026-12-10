@@ -987,6 +987,8 @@ enum AuditAction {
   // exportação, de qualquer papel. Só o id e a etiqueta; nunca valores.
   pessoas_salario_consultado @map("pessoas.salario.consultado")
   exportacao_registrada      @map("exportacao.registrada")
+  // T245 — convite de conta pendente reenviado (R-03). Só o id da conta.
+  conta_convite_reenviado @map("conta.convite.reenviado")
 }
 
 enum AuditResult {

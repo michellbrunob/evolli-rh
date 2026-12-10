@@ -24,6 +24,10 @@ export interface SafeAccessUserApi {
   teamId: string | null;
   status: string;
   createdAt: string;
+  /** T245 (R-02) — sessão mais recente (só na lista); `null` = nunca acessou. */
+  ultimoAcessoEm?: string | null;
+  /** T245 (R-01) — conta ativa que nunca entrou (só na lista). */
+  convitePendente?: boolean;
   /**
    * T131 — disponibilidade do MFA definida pelo SERVIDOR (`GET /v1/users/me`).
    * A interface usa isto para exibir/ocultar as ações de MFA; o servidor
@@ -472,6 +476,29 @@ export async function reativarConta(
         "x-csrf-token": token,
       },
       body: JSON.stringify(dto),
+    },
+  );
+  return jsonOrThrow(res);
+}
+
+/**
+ * T245 (R-03) — reenvia o convite de uma conta pendente
+ * (`POST /v1/users/:id/invite/resend`): link novo de 7 dias; o anterior deixa
+ * de valer. Recusa com código: `conta_ja_acessou` ou `conta_nao_esta_ativa`.
+ */
+export async function reenviarConvite(
+  id: string,
+): Promise<SafeAccessUserApi & { convite: true }> {
+  const token = await getCsrf();
+  const res = await apiFetch(
+    `${USERS_ENDPOINT}/${encodeURIComponent(id)}/invite/resend`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-csrf-token": token,
+      },
+      body: JSON.stringify({}),
     },
   );
   return jsonOrThrow(res);

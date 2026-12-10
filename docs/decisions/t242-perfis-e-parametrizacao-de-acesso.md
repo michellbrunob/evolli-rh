@@ -1,7 +1,7 @@
 # T242 — Perfis e parametrização das permissões de acesso
 
-**Data:** 09/12/2026 · **Estado:** aberta na branch `claude/t242-perfis-permissoes`, a partir do
-squash da T241 em `main` (`7835f3e5`, PR #232). Sem PR. A proprietária decidiu em 09/12/2026 (seção
+**Data:** 09/12/2026 · **Estado:** integrada em `main` pela PR #235 (squash `31676f9c`, 10/12/2026). Convergida no
+primeiro commit da T245. A proprietária decidiu em 09/12/2026 (seção
 "Decisões da proprietária"). **Escopo da T242: a fatia 1**, antes da produção. A fatia 2 fica para a
 tarefa seguinte, já com as decisões tomadas aqui.
 

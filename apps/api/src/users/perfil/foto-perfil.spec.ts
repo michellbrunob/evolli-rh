@@ -346,6 +346,10 @@ function montar({
       deleteMany: jest.fn().mockResolvedValue({ count: removidas }),
       update: jest.fn().mockResolvedValue({}),
     },
+    // T245 (R-04) — desativar anula os links de senha abertos.
+    accessPasswordResetToken: {
+      updateMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
   };
   const prisma = {
     $transaction: jest.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),

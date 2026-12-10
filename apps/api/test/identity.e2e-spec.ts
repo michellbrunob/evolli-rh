@@ -1730,14 +1730,18 @@ describe("Identidade, sessão e autorização (e2e)", () => {
         .expect(200);
 
       const item = response.body.items[0];
+      // T245 (R-01, R-02) — a lista soma o convite pendente e o último
+      // acesso; nada de senha, hash ou token.
       expect(Object.keys(item).sort()).toEqual([
         "companyId",
+        "convitePendente",
         "createdAt",
         "email",
         "id",
         "role",
         "status",
         "teamId",
+        "ultimoAcessoEm",
         "unitId",
       ]);
     });

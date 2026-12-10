@@ -3902,8 +3902,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** tutoriais em vídeo e contatos externos no rodapé.
 
 141.  **T242 - Permissões de acesso: proteções de conta e credencial**
-      - **Estado:** em andamento na própria branch, sobre o squash da T244 em `main` (`f6f1d58c`,
-        PR #234). Sem PR. Decisões da proprietária registradas em 09/12/2026.
+      - **Estado:** integrada em `main` pela PR #235 (squash `31676f9c`, 10/12/2026). Convergida
+        no primeiro commit da T245. Decisões da proprietária registradas em 09/12/2026.
       - **Objetivo:** verificar se papéis e permissões estão adequados às rotinas de RH e DP e às
         boas práticas (menor privilégio, segregação de funções, necessidade de conhecer) e
         entregar a fatia 1, antes da produção: quem desativa quem, último responsável, reativação,
@@ -3913,6 +3913,16 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** os perfis por função (fatia 2, tarefa seguinte), mudanças no master
         técnico, permissão configurável por pessoa ou por tela, limite de vagas e
         entrada por provedor externo.
+
+142.  **T245 - Convites pendentes em Contas de acesso**
+      - **Estado:** em andamento na própria branch, sobre o squash da T242 em `main` (`31676f9c`,
+        PR #235). Sem PR. Escopo aprovado pela proprietária em 10/12/2026.
+      - **Objetivo:** a conta que ainda não entrou no sistema aparece como "Convite pendente" em
+        Contas de acesso, com "Reenviar convite" (link novo de 7 dias; o anterior deixa de valer)
+        e "Cancelar convite"; cada conta mostra o último acesso (parte da R-233), conforme o
+        [documento de decisão](../docs/decisions/t245-convites-pendentes.md).
+      - **Fora de escopo:** a tabela "O que cada perfil pode fazer" e os perfis por função
+        (fatia 2 da T242), vagas limitadas e convite do Portal do colaborador.
 
 ## Regra obrigatória para as próximas tarefas
 

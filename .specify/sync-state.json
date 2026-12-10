@@ -3,7 +3,7 @@
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
   "lastIntegratedTask": 244,
-  "lastRecordedTask": 244,
+  "lastRecordedTask": 245,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T242",
-    "status": "protecoes_de_conta_e_credencial_em_andamento",
-    "reason": "T244 (modelos de e-mail) integrada em main pela PR #234 (squash f6f1d58c), sobre a T243 (PR #233, squash 19b9a885); ambas convergidas no primeiro commit da T242. T242 (perfis e parametrização das permissões de acesso) aberta com a verificação e as decisões propostas em docs/decisions/t242-perfis-e-parametrizacao-de-acesso.md; a proprietária aprovou em 09/12/2026 a fatia 1 (proteções de conta e credencial, R-221 a R-227) como escopo da T242, antes da produção; a fatia 2 (perfis por função) fica para a tarefa seguinte."
+    "id": "T245",
+    "status": "convites_pendentes_em_andamento",
+    "reason": "T242 (proteções de conta e credencial, fatia 1) integrada em main pela PR #235 (squash 31676f9c), sobre a T244 (PR #234, squash f6f1d58c); convergida no primeiro commit da T245. T245 (convites pendentes em Contas de acesso) aberta por decisão da proprietária em 10/12/2026, depois do merge da T242: situação \"Convite pendente\", reenviar e cancelar convite e último acesso (parte da R-233), conforme docs/decisions/t245-convites-pendentes.md."
   },
   "openDeliveries": [
     {
-      "id": "T242",
+      "id": "T245",
       "pullRequest": null,
-      "status": "protecoes_de_conta_e_credencial_em_andamento"
+      "status": "convites_pendentes_em_andamento"
     }
   ],
   "requiredArtifacts": [

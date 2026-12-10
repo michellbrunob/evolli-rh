@@ -3688,10 +3688,18 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 
 **Decisão:** [t244-modelos-email.md](../docs/decisions/t244-modelos-email.md).
 
-## Permissões de acesso: proteções de conta e credencial — T242 (em andamento; sem PR)
+## Permissões de acesso: proteções de conta e credencial — T242 (integrada)
 
-| Tarefa | Estado           | Escopo                                                                                                                |
-| ------ | ---------------- | --------------------------------------------------------------------------------------------------------------------- |
-| T242   | **Em andamento** | Verificação dos papéis e permissões; fatia 1 aprovada (R-221 a R-227, R-226 adiada): proteções de conta e credencial. |
+| Tarefa | Estado                                     | Escopo                                                                                                                |
+| ------ | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| T242   | **Integrada (PR #235, squash `31676f9c`)** | Verificação dos papéis e permissões; fatia 1 aprovada (R-221 a R-227, R-226 adiada): proteções de conta e credencial. |
 
 **Decisão:** [t242-perfis-e-parametrizacao-de-acesso.md](../docs/decisions/t242-perfis-e-parametrizacao-de-acesso.md).
+
+## Convites pendentes em Contas de acesso — T245 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                           |
+| ------ | ---------------- | ------------------------------------------------------------------------------------------------ |
+| T245   | **Em andamento** | Convite pendente com reenviar e cancelar, e último acesso, em Contas de acesso (parte da R-233). |
+
+**Decisão:** [t245-convites-pendentes.md](../docs/decisions/t245-convites-pendentes.md).

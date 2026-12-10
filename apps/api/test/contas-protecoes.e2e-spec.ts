@@ -681,4 +681,135 @@ describe("T242 — proteções de conta e credencial (e2e)", () => {
         .expect(403);
     });
   });
+  // -------------------------------------------------------------------------
+  describe("T245 — convites pendentes (reenviar, cancelar, último acesso)", () => {
+    /** Conta criada por convite (sem senha): nunca entrou. */
+    async function convidada(papel = "colaborador", empresaId = empresaA) {
+      serie += 1;
+      const email = `convidada.${serie}.t245@example.test`;
+      const criada = await post("/v1/users", master)
+        .send({ email, role: papel, companyId: empresaId })
+        .expect(201);
+      return { id: criada.body.id as string, email };
+    }
+    const daLista = async (cred: Credencial, id: string) => {
+      const r = await get("/v1/users?limit=100", cred).expect(200);
+      return (r.body.items as Array<Record<string, unknown>>).find(
+        (u) => u.id === id,
+      );
+    };
+    const convitesNaFila = (email: string) =>
+      prisma.emailEnvio.count({
+        where: { destinatario: email, categoria: "convite" },
+      });
+
+    it("R-01/R-02: a lista diz quem tem convite pendente e o último acesso", async () => {
+      const nova = await convidada();
+      const linha = await daLista(rhA, nova.id);
+      expect(linha?.convitePendente).toBe(true);
+      expect(linha?.ultimoAcessoEm).toBeNull();
+
+      const entrou = await criar("colaborador", empresaA);
+      const outra = await daLista(rhA, entrou.id);
+      expect(outra?.convitePendente).toBe(false);
+      expect(typeof outra?.ultimoAcessoEm).toBe("string");
+      expect(Number.isNaN(Date.parse(outra!.ultimoAcessoEm as string))).toBe(
+        false,
+      );
+    });
+
+    it("R-01: conta criada com senha que nunca entrou também está pendente", async () => {
+      serie += 1;
+      const email = `comsenha.${serie}.t245@example.test`;
+      const criada = await post("/v1/users", master)
+        .send({
+          email,
+          password: SENHA_PADRAO,
+          role: "gestor",
+          companyId: empresaA,
+        })
+        .expect(201);
+      expect((await daLista(rhA, criada.body.id))?.convitePendente).toBe(true);
+      // Reenviar não troca a senha atual (R-03).
+      await post(`/v1/users/${criada.body.id}/invite/resend`, rhA)
+        .send({})
+        .expect(200);
+      await login(email, SENHA_PADRAO);
+      expect((await daLista(rhA, criada.body.id))?.convitePendente).toBe(false);
+    });
+
+    it("R-03: o RH reenvia — link novo de 7 dias, o anterior deixa de valer, e-mail na fila", async () => {
+      const nova = await convidada("gestor");
+      expect(await convitesNaFila(nova.email)).toBe(1);
+      const antes = Date.now();
+      const resposta = await post(`/v1/users/${nova.id}/invite/resend`, rhA)
+        .send({})
+        .expect(200);
+      expect(resposta.body.convite).toBe(true);
+      expect(resposta.body.passwordHash).toBeUndefined();
+
+      const tokens = await prisma.accessPasswordResetToken.findMany({
+        where: { userId: nova.id },
+        orderBy: { createdAt: "asc" },
+      });
+      expect(tokens).toHaveLength(2);
+      expect(tokens[0]!.usedAt).not.toBeNull();
+      expect(tokens[1]!.usedAt).toBeNull();
+      const validade = tokens[1]!.expiresAt.getTime() - antes;
+      expect(validade).toBeGreaterThan(7 * 24 * 3600_000 - 60_000);
+      expect(validade).toBeLessThanOrEqual(7 * 24 * 3600_000 + 60_000);
+
+      expect(await convitesNaFila(nova.email)).toBe(2);
+      expect(await eventos("conta_convite_reenviado", nova.id)).toBe(1);
+      // A trilha não guarda e-mail, token nem senha.
+      const evento = await prisma.auditEvent.findFirstOrThrow({
+        where: {
+          action: "conta_convite_reenviado" as never,
+          resourceId: nova.id,
+        },
+      });
+      expect(JSON.stringify(evento)).not.toContain(nova.email);
+    });
+
+    it("R-05: não reenvia para conta que já entrou nem para desativada", async () => {
+      const entrou = await criar("colaborador", empresaA);
+      const ja = await post(`/v1/users/${entrou.id}/invite/resend`, rhA)
+        .send({})
+        .expect(422);
+      expect(ja.body.codigo).toBe("conta_ja_acessou");
+
+      const parada = await convidada();
+      await post(`/v1/users/${parada.id}/disable`, master).expect(204);
+      const off = await post(`/v1/users/${parada.id}/invite/resend`, rhA)
+        .send({})
+        .expect(422);
+      expect(off.body.codigo).toBe("conta_nao_esta_ativa");
+      expect(await convitesNaFila(parada.email)).toBe(1);
+    });
+
+    it("R-05: o DP não reenvia; RH de outra empresa recebe 404; ninguém reenvia a si mesmo", async () => {
+      const nova = await convidada();
+      await post(`/v1/users/${nova.id}/invite/resend`, dpA)
+        .send({})
+        .expect(403);
+      await post(`/v1/users/${nova.id}/invite/resend`, rhB)
+        .send({})
+        .expect(404);
+      const eu = await conta(rhA.email);
+      await post(`/v1/users/${eu.id}/invite/resend`, rhA).send({}).expect(403);
+      expect(await convitesNaFila(nova.email)).toBe(1);
+    });
+
+    it("R-04: cancelar (desativar) anula os links abertos e tira a pendência", async () => {
+      const nova = await convidada();
+      await post(`/v1/users/${nova.id}/disable`, rhA).expect(204);
+      const abertos = await prisma.accessPasswordResetToken.count({
+        where: { userId: nova.id, usedAt: null },
+      });
+      expect(abertos).toBe(0);
+      const linha = await daLista(rhA, nova.id);
+      expect(linha?.status).toBe("disabled");
+      expect(linha?.convitePendente).toBe(false);
+    });
+  });
 });

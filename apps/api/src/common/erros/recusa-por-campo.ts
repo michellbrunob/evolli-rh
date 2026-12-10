@@ -330,6 +330,9 @@ export type CodigoDeRecusa =
   // T242 — proteções de conta e credencial.
   | "conta_ultimo_responsavel"
   | "conta_nao_esta_desativada"
+  // T245 — reenviar convite: só conta ativa que nunca entrou (R-05).
+  | "conta_ja_acessou"
+  | "conta_nao_esta_ativa"
   | "conta_senha_atual_incorreta"
   // T208 — foto de perfil recusada pelo conteúdo (ADR 0018).
   | "foto_formato_invalido"
