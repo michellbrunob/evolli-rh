@@ -1563,3 +1563,30 @@
     vertical-align: top;
   }
 }
+
+/* ---- T247 (AJ-05) — espaçamentos da 1ª revisão do RH:
+   - a busca tem largura própria e o "Filtrar" fica logo ao lado dela;
+   - entre a busca e a tabela, só o respiro da grade (sem divisória);
+   - cabeçalho da tabela mais baixo: o "marcar todos" fica com 24px de alvo;
+   - nome e cargo juntos na linha: o nome deixa de ter a altura de alvo de
+     toque (a linha inteira já é grande) e fica com 24px, o mínimo da WCAG. ---- */
+.colaboradores-screen__filtros {
+  padding-bottom: 0;
+  border-bottom: 0;
+  margin-bottom: 0;
+}
+
+@media (min-width: 641px) {
+  .colaboradores-screen__filtros > .colaboradores-screen__busca {
+    flex-grow: 0;
+    flex-basis: 30rem;
+  }
+}
+
+.colaboradores-screen__nome {
+  min-height: 24px;
+}
+
+.colaboradores-screen thead .colaboradores-screen__marcar {
+  min-height: 24px;
+}

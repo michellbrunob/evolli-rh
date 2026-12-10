@@ -90,3 +90,16 @@ repositório, nos testes, nos commits nem na PR.
 - **Decisão:** ajuste visual direto: a aba volta a aparecer sempre, na ordem Ativos, Em admissão,
   Férias e ausências, Escala de trabalho, Organograma, Desligados e Todos, com o total do servidor.
 - **Situação:** pronto (testes das abas, do teclado e da página, com prova por mutação).
+
+### AJ-05 — Espaçamentos da página de Colaboradores
+
+- **Pedido do RH:** ajustar os espaçamentos entre as informações como no print da referência
+  (busca e Filtrar, vão até a tabela, nome e cargo na linha).
+- **Causa:** a busca ocupava a largura toda e empurrava o Filtrar para a outra ponta; entre a
+  busca e a tabela havia respiro, divisória e margem somados (52px); o nome era um botão com 44px
+  de altura, o que afastava o cargo; o "marcar todos" deixava o cabeçalho da tabela alto.
+- **Decisão:** ajuste visual direto, só CSS da tela, acima de 640px: busca com 30rem e Filtrar
+  logo ao lado; entre a busca e a tabela só o respiro da grade (17px), sem divisória; nome com
+  24px de alvo (mínimo da WCAG), junto do cargo; "marcar todos" com 24px no cabeçalho. No celular,
+  nada muda.
+- **Situação:** pronto (conferido na prévia em 1600px e no celular; testes da tela verdes).
