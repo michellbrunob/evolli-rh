@@ -10,9 +10,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, FormActions, FormField, Modal } from "../../components";
 import {
+  atualizarArea,
   atualizarCentroCusto,
   atualizarDepartamento,
   atualizarUnidade,
+  inativarArea,
   inativarCentroCusto,
   inativarDepartamento,
   inativarUnidade,
@@ -24,7 +26,8 @@ import {
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import type { ReferenciaEscolhida } from "./SeletorDeReferencia";
 
-export type TipoReferenciaGerida = "departamento" | "unidade" | "centroCusto";
+export type TipoReferenciaGerida =
+  "departamento" | "unidade" | "centroCusto" | "area";
 
 export interface PedidoDeGestao {
   readonly tipo: TipoReferenciaGerida;
@@ -56,6 +59,12 @@ const TIPOS: Record<
     feminino: true,
     renomear: (id, nome) => atualizarUnidade(id, { nome }),
     inativar: (id) => inativarUnidade(id),
+  },
+  area: {
+    singular: "área",
+    feminino: true,
+    renomear: (id, nome) => atualizarArea(id, { nome }),
+    inativar: (id) => inativarArea(id),
   },
   centroCusto: {
     singular: "centro de custo",

@@ -151,4 +151,6 @@ repositório, nos testes, nos commits nem na PR.
 - **Feito (parte 1):** o "+" e o cadastro rápido saíram da Nova admissão; criar segue pelo
   «Criar …» da busca (T197). A proteção de edição pendente (T189 B1) passou a ser provada com a
   janela de renomear.
-- **Situação:** parte 1 pronta; a Área vem na parte 2.
+- **Feito (parte 2):** a Área usa o mesmo seletor: busca nas áreas do departamento escolhido,
+  «Criar área …» (nasce nesse departamento, só com o nome), lápis e lixeira para o RH.
+- **Situação:** pronto (testes da tela, prova por mutação).

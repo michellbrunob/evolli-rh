@@ -54,6 +54,8 @@ import {
   criarCentroCusto,
   criarDepartamento,
   criarUnidade,
+  criarArea,
+  inativarArea,
   atualizarDepartamento,
   inativarDepartamento,
   inativarUnidade,
@@ -758,13 +760,12 @@ describe("Nova admissão — página própria", () => {
     expect(areaSel()).toBeDisabled();
     await preencherValido();
     abrirLotacao();
-    await screen.findByRole("option", {
-      name: "Área Sintética (teste)",
-    });
+    // T247 (AJ-09) — a Área é o mesmo seletor pesquisável.
+    await escolher(areaSel(), area);
     expect(listarAreas).toHaveBeenCalledWith(
       expect.objectContaining({ departamentoId: departamento.id }),
     );
-    fireEvent.change(areaSel(), { target: { value: area.id } });
+    expect(areaSel()).toHaveValue(area.nome);
     await salvarEConfirmar();
     await waitFor(() =>
       expect(admitirColaborador).toHaveBeenCalledWith(
@@ -805,11 +806,14 @@ describe("Nova admissão — página própria", () => {
     await aguardarEmpresa();
     abrirLotacao();
     await escolher(departamentoSel(), departamento);
-    await screen.findByRole("option", { name: /Área Sintética/ });
-    fireEvent.change(areaSel(), {
-      target: { value: "66666666-6666-6666-6666-666666666666" },
-    });
+    // As áreas do departamento carregam antes de a Área abrir.
+    await waitFor(() => expect(areaSel()).toBeEnabled());
+    await escolher(areaSel(), { nome: "Área Sintética (teste)" });
+    expect(escolhaDe(areaSel())).toHaveTextContent("Área Sintética (teste)");
     await escolher(departamentoSel(), outro);
+    await waitFor(() =>
+      expect(escolhaDe(areaSel())).toHaveTextContent("Nenhuma escolha."),
+    );
     expect(areaSel()).toHaveValue("");
   });
 
@@ -5907,5 +5911,80 @@ describe("T247 (AJ-08) — lápis e lixeira no seletor da Nova admissão", () =>
     await abrirListaDe(departamentoSel());
     expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Inativar / })).toBeNull();
+  });
+});
+
+describe("T247 (AJ-09) — Área com lápis, lixeira e criação pela busca", () => {
+  const areaExistente = {
+    id: "77777777-7777-4777-8777-777777777777",
+    departamentoId: departamento.id,
+    codigo: "ARE_EXISTENTE",
+    nome: "Área Existente",
+    status: "ativo",
+    criadoEm: "2025-01-01T12:00:00.000Z",
+    atualizadoEm: "2025-01-01T12:00:00.000Z",
+  };
+
+  it("o RH cria uma área pela busca: nasce no departamento escolhido, só com o nome", async () => {
+    vi.mocked(listarAreas).mockResolvedValue(paginado([]));
+    vi.mocked(criarArea).mockResolvedValue({
+      ...areaExistente,
+      id: "88888888-8888-4888-8888-888888888888",
+      nome: "Área Nova",
+    });
+    montar("rh");
+    await aguardarEmpresa();
+    abrirLotacao();
+    await escolher(departamentoSel(), departamento);
+    await waitFor(() => expect(areaSel()).toBeEnabled());
+    fireEvent.change(areaSel(), { target: { value: "Área Nova" } });
+    fireEvent.click(
+      await within(listaDe(areaSel())).findByRole("option", {
+        name: "Criar área «Área Nova»",
+        hidden: true,
+      }),
+    );
+    const dialogo = await screen.findByRole("dialog", { name: "Criar área" });
+    fireEvent.click(
+      within(dialogo).getByRole("button", { name: "Criar e escolher" }),
+    );
+    await waitFor(() =>
+      expect(criarArea).toHaveBeenCalledWith({
+        nome: "Área Nova",
+        departamentoId: departamento.id,
+      }),
+    );
+    await waitFor(() => expect(areaSel()).toHaveValue("Área Nova"));
+  });
+
+  it("lápis renomeia e lixeira inativa a área", async () => {
+    vi.mocked(listarAreas).mockResolvedValue(paginado([areaExistente]));
+    vi.mocked(inativarArea).mockResolvedValue({
+      ...areaExistente,
+      status: "inativo",
+    });
+    montar("rh");
+    await aguardarEmpresa();
+    abrirLotacao();
+    await escolher(departamentoSel(), departamento);
+    await waitFor(() => expect(areaSel()).toBeEnabled());
+    await escolher(areaSel(), areaExistente);
+    fireEvent.keyDown(areaSel(), { key: "ArrowDown" });
+    expect(
+      await screen.findByRole("button", { name: "Editar Área Existente" }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Inativar Área Existente" }),
+    );
+    const dialogo = await screen.findByRole("dialog", {
+      name: "Inativar área?",
+    });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Inativar" }));
+    await waitFor(() =>
+      expect(inativarArea).toHaveBeenCalledWith(areaExistente.id),
+    );
+    await waitFor(() =>
+      expect(escolhaDe(areaSel())).toHaveTextContent("Nenhuma escolha."),
+    );
   });
 });

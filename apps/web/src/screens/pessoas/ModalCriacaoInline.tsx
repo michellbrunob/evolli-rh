@@ -12,10 +12,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, FormActions, Modal } from "../../components";
 import {
+  type AreaApi,
   type CentroCustoApi,
   type DepartamentoApi,
   type ReferenciaExistenteApi,
   type UnidadeOrganizacionalApi,
+  criarArea,
   criarCentroCusto,
   criarDepartamento,
   criarUnidade,
@@ -27,13 +29,17 @@ import {
   falhaPorTokenDesatualizado,
 } from "../../api/csrfClient";
 
-/** T197 — as quatro referências com criação inline. */
+/** T197 — as referências com criação inline (T247, AJ-09: e a Área). */
 export type TipoReferenciaInline =
-  "departamento" | "cargo" | "unidade" | "centroCusto";
+  "departamento" | "cargo" | "unidade" | "centroCusto" | "area";
 
 /** O que o servidor devolve no 201. */
 export type ReferenciaCriadaInline =
-  DepartamentoApi | CargoApi | UnidadeOrganizacionalApi | CentroCustoApi;
+  | DepartamentoApi
+  | CargoApi
+  | UnidadeOrganizacionalApi
+  | CentroCustoApi
+  | AreaApi;
 
 interface DefinicaoDoTipo {
   /** "departamento", "unidade"… — o nome do tipo no meio da frase. */
@@ -43,6 +49,8 @@ interface DefinicaoDoTipo {
   readonly criar: (dto: {
     nome: string;
     empresaId: string;
+    /** Só a Área: o departamento a que ela pertence. */
+    departamentoId?: string;
   }) => Promise<ReferenciaCriadaInline>;
 }
 
@@ -70,6 +78,13 @@ const TIPOS: Readonly<Record<TipoReferenciaInline, DefinicaoDoTipo>> = {
     plural: "centros de custo",
     feminino: false,
     criar: criarCentroCusto,
+  },
+  area: {
+    nome: "área",
+    plural: "áreas",
+    feminino: true,
+    criar: ({ nome, departamentoId }) =>
+      criarArea({ nome, departamentoId: departamentoId ?? "" }),
   },
 };
 
@@ -199,7 +214,12 @@ export function recusaDaCriacao(
 
 export interface ModalCriacaoInlineProps {
   /** A criação pedida no seletor; `null` com o diálogo fechado. */
-  readonly pedido: { tipo: TipoReferenciaInline; nome: string } | null;
+  readonly pedido: {
+    tipo: TipoReferenciaInline;
+    nome: string;
+    /** Só a Área: o departamento escolhido na admissão. */
+    departamentoId?: string;
+  } | null;
   /** Empresa ativa que o servidor informou à página. */
   readonly empresaId: string;
   /** Cancelar, Escape ou Fechar: nada foi criado por este diálogo. */
@@ -283,6 +303,9 @@ export function ModalCriacaoInline({
       const criada = await TIPOS[pedido.tipo].criar({
         nome: pedido.nome,
         empresaId,
+        ...(pedido.departamentoId
+          ? { departamentoId: pedido.departamentoId }
+          : {}),
       });
       if (meu !== pedidoRef.current) return;
       onCriada(pedido.tipo, criada);

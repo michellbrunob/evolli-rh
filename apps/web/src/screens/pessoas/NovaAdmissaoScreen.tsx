@@ -100,7 +100,7 @@
  * aposentado na T177: não coletava os campos obrigatórios. "Novo colaborador"
  * traz para esta página.
  */
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CadastroEmEtapas,
   LinhaDoCadastro,
@@ -110,7 +110,6 @@ import {
   Button,
   CampoMascarado,
   FormActions,
-  FormField,
   Modal,
   PageHeader,
   StatusBadge,
@@ -269,11 +268,6 @@ const ROTULO_STATUS_ADMISSAO: Record<string, string> = {
   solicitada: "Registrada, aguardando efetivação",
   programada: "Programada para a data de admissão",
 };
-
-/** Rótulo de campo opcional: o "opcional" é parte do nome acessível. */
-function rotuloOpcional(rotulo: string): string {
-  return `${rotulo} (opcional)`;
-}
 
 /** Referência organizacional como aparece em seletor e resumo. */
 interface Referencia {
@@ -1264,13 +1258,14 @@ export function NovaAdmissaoScreen({
    */
   const [versaoDaBusca, setVersaoDaBusca] = useState<
     Record<TipoReferenciaInline, number>
-  >({ departamento: 0, cargo: 0, unidade: 0, centroCusto: 0 });
+  >({ departamento: 0, cargo: 0, unidade: 0, centroCusto: 0, area: 0 });
   /** T197 — a criação inline pedida num seletor; `null` sem confirmação. */
   /** T247 (AJ-08) — lápis ou lixeira pedidos no seletor (só o RH). */
   const [gestaoPedida, setGestaoPedida] = useState<PedidoDeGestao | null>(null);
   const [criacaoInline, setCriacaoInline] = useState<{
     tipo: TipoReferenciaInline;
     nome: string;
+    departamentoId?: string;
   } | null>(null);
   /** T197 — gatilho de uma vez só: devolver o foco ao seletor da criação. */
   const focarSeletorDaCriacaoRef = useRef<TipoReferenciaInline | null>(null);
@@ -1655,7 +1650,15 @@ export function NovaAdmissaoScreen({
     ) {
       return undefined;
     }
-    return { onCriar: (nome) => setCriacaoInline({ tipo, nome }) };
+    return {
+      onCriar: (nome) =>
+        setCriacaoInline({
+          tipo,
+          nome,
+          // T247 (AJ-09) — a Área nasce no departamento escolhido.
+          ...(tipo === "area" ? { departamentoId: campos.departamentoId } : {}),
+        }),
+    };
   }
 
   // ---- T247 (AJ-08) — lápis (renomear) e lixeira (inativar) no seletor ---
@@ -1684,9 +1687,26 @@ export function NovaAdmissaoScreen({
     centroCusto: "centrosCusto",
   } as const;
 
+  /** T247 (AJ-09) — a Área escolhida pela busca entra na lista conhecida. */
+  function conhecerArea(referencia: ReferenciaEscolhida) {
+    setAreas((prev) => {
+      const atual = prev.find((a) => a.id === referencia.id);
+      const nova = {
+        ...(atual ?? {
+          departamentoId: campos.departamentoId,
+          status: "ativo",
+        }),
+        ...referencia,
+      } as AreaApi;
+      return comReferenciaNova(prev, nova);
+    });
+  }
+
   /** Relê a busca do seletor, anuncia uma vez e devolve o foco a ele. */
   function concluirGestao(tipo: TipoReferenciaGerida, texto: string) {
-    if (tipo !== "centroCusto") versaoDaListaRef.current[tipo] += 1;
+    if (tipo === "departamento" || tipo === "unidade") {
+      versaoDaListaRef.current[tipo] += 1;
+    }
     setVersaoDaBusca((prev) => ({ ...prev, [tipo]: prev[tipo] + 1 }));
     setAvisoDaCriacao((prev) => ({
       ...prev,
@@ -1701,7 +1721,8 @@ export function NovaAdmissaoScreen({
     tipo: TipoReferenciaGerida,
     referencia: ReferenciaEscolhida,
   ) {
-    conhecer(LISTA_DA_GESTAO[tipo], referencia);
+    if (tipo === "area") conhecerArea(referencia);
+    else conhecer(LISTA_DA_GESTAO[tipo], referencia);
     concluirGestao(tipo, `Renomeado: ${referencia.nome}.`);
   }
 
@@ -1710,11 +1731,18 @@ export function NovaAdmissaoScreen({
     tipo: TipoReferenciaGerida,
     referencia: ReferenciaEscolhida,
   ) {
-    const chave = LISTA_DA_GESTAO[tipo];
-    setOpcoes((prev) => ({
-      ...prev,
-      [chave]: prev[chave].filter((r) => r.id !== referencia.id),
-    }));
+    if (tipo === "area") {
+      setAreas((prev) => prev.filter((a) => a.id !== referencia.id));
+      if (campos.areaId === referencia.id) {
+        atualizar("areaId", "", "area", "lotacao");
+      }
+    } else {
+      const chave = LISTA_DA_GESTAO[tipo];
+      setOpcoes((prev) => ({
+        ...prev,
+        [chave]: prev[chave].filter((r) => r.id !== referencia.id),
+      }));
+    }
     if (tipo === "departamento" && campos.departamentoId === referencia.id) {
       void selecionarDepartamento("");
     }
@@ -1768,8 +1796,14 @@ export function NovaAdmissaoScreen({
         conhecer("centrosCusto", r);
         atualizar("centroCustoId", r.id, "centroCusto", "lotacao");
         break;
+      case "area":
+        conhecerArea(r);
+        atualizar("areaId", r.id, "area", "lotacao");
+        break;
     }
-    if (tipo !== "centroCusto") versaoDaListaRef.current[tipo] += 1;
+    if (tipo === "departamento" || tipo === "cargo" || tipo === "unidade") {
+      versaoDaListaRef.current[tipo] += 1;
+    }
     setVersaoDaBusca((prev) => ({ ...prev, [tipo]: prev[tipo] + 1 }));
     setAvisoDaCriacao((prev) => ({
       ...prev,
@@ -2448,71 +2482,6 @@ export function NovaAdmissaoScreen({
     return achada ? rotuloDaReferencia(achada, lista) : null;
   }
 
-  /**
-   * T178 — um campo de texto opcional do perfil, pela chave. Rótulo, limite,
-   * ajuda e validação continuam vindo de `CAMPOS_TEXTO_PERFIL`; o JSX só
-   * decide em que linha da grade ele aparece.
-   */
-  /**
-   * T179 — um seletor da lotação. Obrigatório (Departamento, Cargo) ou
-   * opcional (Unidade, Área, Equipe, Centro de custo); opções pelo nome (T247,
-   * AJ-06), só ativas. Sem opções, o seletor diz isso no lugar de "Selecione…".
-   */
-  function seletorDeLotacao(definicao: {
-    campo: CampoLotacao;
-    rotulo: string;
-    obrigatorio: boolean;
-    valor: string;
-    lista: readonly Referencia[];
-    aoMudar: (id: string) => void;
-    ajuda?: string;
-    vazio: string;
-    desabilitado?: boolean;
-    /** T180 — o "+" do cadastro rápido, na mesma linha do seletor. */
-    acao?: ReactNode;
-  }) {
-    const { campo, rotulo, obrigatorio, valor, lista, aoMudar } = definicao;
-    return (
-      <FormField
-        id={ID_DO_CAMPO[campo]}
-        label={obrigatorio ? rotulo : rotuloOpcional(rotulo)}
-        required={obrigatorio}
-        {...(definicao.ajuda ? { help: definicao.ajuda } : {})}
-        {...(erros[campo] ? { error: erros[campo]! } : {})}
-      >
-        {(control) => {
-          const seletor = (
-            <select
-              value={valor}
-              onChange={(e) => aoMudar(e.target.value)}
-              disabled={carregandoOpcoes || definicao.desabilitado === true}
-              {...control}
-            >
-              <option value="">
-                {lista.length > 0 || carregandoOpcoes
-                  ? "Selecione…"
-                  : definicao.vazio}
-              </option>
-              {lista.map((ref) => (
-                <option key={ref.id} value={ref.id}>
-                  {rotuloDaReferencia(ref, lista)}
-                </option>
-              ))}
-            </select>
-          );
-          return definicao.acao ? (
-            <div className="nova-admissao__seletor-com-acao">
-              {seletor}
-              {definicao.acao}
-            </div>
-          ) : (
-            seletor
-          );
-        }}
-      </FormField>
-    );
-  }
-
   if (admissao) {
     return (
       <ConfirmacaoDaAdmissao
@@ -2976,20 +2945,46 @@ export function NovaAdmissaoScreen({
                     aviso={avisoDaCriacao.departamento}
                     gestao={gestaoDe("departamento")}
                   />
-                  {seletorDeLotacao({
-                    campo: "area",
-                    rotulo: "Área",
-                    obrigatorio: false,
-                    valor: campos.areaId,
-                    lista: areas,
-                    aoMudar: (id) => atualizar("areaId", id, "area", "lotacao"),
-                    vazio: campos.departamentoId
-                      ? carregandoAreas
+                  {/* T247 (AJ-09) — a Área no mesmo seletor, só das áreas
+                      do departamento escolhido; remonta a cada departamento. */}
+                  <SeletorDeReferencia
+                    key={campos.departamentoId || "sem-departamento"}
+                    id={ID_DO_CAMPO.area}
+                    rotulo="Área"
+                    rotuloVisivel="Área"
+                    plural="áreas"
+                    nenhum="Nenhuma"
+                    ativo="ativa"
+                    obrigatorio={false}
+                    placeholder={
+                      campos.departamentoId && carregandoAreas
                         ? "Carregando áreas…"
                         : "Área"
-                      : "Área",
-                    desabilitado: !campos.departamentoId || carregandoAreas,
-                  })}
+                    }
+                    {...(erros.area ? { erro: erros.area } : {})}
+                    escolhida={referenciaPorId(areas, campos.areaId)}
+                    onEscolher={(r) => {
+                      if (r) conhecerArea(r);
+                      atualizar("areaId", r?.id ?? "", "area", "lotacao");
+                    }}
+                    listar={consultaDe((q) =>
+                      listarAreas({
+                        ...q,
+                        departamentoId: campos.departamentoId,
+                      }),
+                    )}
+                    desabilitado={
+                      !campos.departamentoId ||
+                      carregandoAreas ||
+                      carregandoOpcoes
+                    }
+                    versao={versaoDaBusca.area}
+                    criacao={
+                      campos.departamentoId ? criacaoDe("area") : undefined
+                    }
+                    aviso={avisoDaCriacao.area}
+                    gestao={gestaoDe("area")}
+                  />
                 </div>
               </LinhaDoCadastro>
               <LinhaDoCadastro rotulo="Centro de custo" grupo={false}>
