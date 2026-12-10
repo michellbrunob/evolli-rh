@@ -73,7 +73,7 @@ async function main(): Promise<void> {
 
     if (!passwordPolicyService.isValid(password)) {
       throw new Error(
-        "A senha informada não atende à regra de senha (12+ caracteres, " +
+        "A senha informada não atende à regra de senha (8+ caracteres, " +
           "com letra e número, sem estar na lista de senhas comuns/vazadas).",
       );
     }

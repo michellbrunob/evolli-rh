@@ -82,15 +82,18 @@ exigência de desenhar por interface onde a troca futura for previsível.
 
 ### 4. Parâmetros mínimos de senha e hashing
 
-- Senha (**revisada em 09/12/2026, T243**): uma só regra para todas as contas
-  — painel, convite de conta, redefinição e Portal do colaborador — com
-  pelo menos 12 caracteres, pelo menos uma letra e um número, máximo de 256
+- Senha (**revisada em 09/12/2026, T243; mínimo revisto em 10/12/2026, T246**):
+  uma só regra para todas as contas — painel, convite de conta, redefinição e
+  Portal do colaborador — com pelo menos 8 caracteres, pelo menos uma letra e um número, máximo de 256
   (limite técnico contra abuso), Unicode e espaço permitidos, sem expiração
   periódica forçada e com checagem obrigatória contra lista de senhas
   comuns/vazadas. A recusa diz o que faltou, nunca o valor. As senhas já
   gravadas continuam valendo; a regra vale na próxima criação, troca ou
-  redefinição. Decisão da proprietária:
-  [t243-regra-unica-senha.md](../decisions/t243-regra-unica-senha.md).
+  redefinição. Decisões da proprietária:
+  [t243-regra-unica-senha.md](../decisions/t243-regra-unica-senha.md) e
+  [t246-senha-minimo-8.md](../decisions/t246-senha-minimo-8.md).
+- Mínimo da T243 (substituído pela T246): 12 caracteres, com o restante da
+  regra igual.
 - Regra anterior (substituída pela T243): no painel, mínimo 15 caracteres,
   sem exigência de composição; no Portal do colaborador (T224), mínimo 8,
   com letra e número.

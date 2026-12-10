@@ -1,6 +1,6 @@
 /**
  * T224 — "Alterar senha" do menu da conta (D8). Confere a senha atual; a
- * nova segue a regra única de todas as contas (T243: 12 caracteres, letra e
+ * nova segue a regra única de todas as contas (T243/T246: 8 caracteres, letra e
  * número, nunca senha comum), com medidor de força e requisitos ao vivo. O servidor encerra as OUTRAS
  * sessões; esta continua.
  */

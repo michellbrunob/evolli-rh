@@ -1,17 +1,17 @@
 /**
  * T243 — a regra única de senha de todas as contas (painel e Portal do
- * colaborador): pelo menos 12 caracteres, com letra e número, nunca uma senha
- * comum; no máximo 256. A mesma da API (`password-policy.service.ts`).
+ * colaborador): pelo menos 8 caracteres (T246), com letra e número, nunca uma
+ * senha comum; no máximo 256. A mesma da API (`password-policy.service.ts`).
  *
  * A tela confere tamanho, letra e número antes de enviar; a lista de senhas
  * comuns fica só no servidor, que devolve na recusa (422 `senha_fraca`) a
  * lista do que faltou.
  */
-export const SENHA_MINIMO = 12;
+export const SENHA_MINIMO = 8;
 export const SENHA_MAXIMO = 256;
 
 export const AJUDA_DA_SENHA =
-  "Use pelo menos 12 caracteres, com letra e número. Evite senhas comuns.";
+  "Use pelo menos 8 caracteres, com letra e número. Evite senhas comuns.";
 
 export type FaltaDaSenha =
   | "too_short"
