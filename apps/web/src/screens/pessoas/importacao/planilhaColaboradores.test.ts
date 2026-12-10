@@ -7,7 +7,7 @@
  * admissão grava; o CSV com o cabeçalho anterior continua aceito (os casos
  * abaixo com `CABECALHO` são esse CSV anterior).
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   COLUNAS_DO_MODELO,
   COLUNAS_OBRIGATORIAS,
@@ -1428,5 +1428,21 @@ describe("T247 (AJ-01) — departamento e cargo por código ou nome; o que falta
       departamentos: [],
       cargos: [],
     });
+  });
+});
+
+describe("T247 (AJ-02) — chave da linha fora de contexto seguro (http pela rede)", () => {
+  it("sem crypto.subtle, a chave é a mesma e nada quebra", async () => {
+    const [linha] = conferir(planilha(VALIDA));
+    const comWebCrypto = await chaveDaLinha("emp-1", linha!.admissao!);
+    const original = globalThis.crypto;
+    vi.stubGlobal("crypto", {
+      getRandomValues: original.getRandomValues.bind(original),
+    });
+    try {
+      expect(await chaveDaLinha("emp-1", linha!.admissao!)).toBe(comWebCrypto);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

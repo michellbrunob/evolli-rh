@@ -46,3 +46,20 @@ repositório, nos testes, nos commits nem na PR.
     repetem na nova tentativa. Áreas, unidades e centros de custo que faltam continuam como erro.
   - As mensagens passam a dizer "com esse código ou nome"; o modelo explica a nova regra.
 - **Situação:** pronto (testes de unidade e de tela, com prova por mutação).
+
+### AJ-02 — Importação falha na homologação com "Não foi possível ler o arquivo…"
+
+- **Pedido do RH:** depois de criar os departamentos e cargos, a importação passou a mostrar "Não
+  foi possível ler o arquivo ou consultar os cadastros da empresa agora. Tente de novo."
+- **Causa:** com as linhas válidas, a tela calcula a chave anti-duplicidade de cada linha com
+  `crypto.subtle` (SHA-256). O navegador só oferece essa função em contexto seguro (HTTPS ou
+  `localhost`); a homologação é aberta pela rede em http, então a chamada quebrava e caía na
+  mensagem genérica. Preexistente desde a T209, escondido porque nenhuma linha chegava válida. O
+  envio de documentos da ficha tinha o mesmo risco (`crypto.randomUUID`). Uma primeira tentativa
+  coincidiu com uma indisponibilidade passageira do banco da homologação (11h48–12h11), que não é
+  a causa.
+- **Decisão:** bug claro, corrigido direto. `app/criptografiaLocal.ts` usa a Web Crypto quando
+  existe e, fora de contexto seguro, um SHA-256 próprio (mesmo resultado, inclusive a mesma chave
+  da linha) e um UUID v4 com `getRandomValues`.
+- **Situação:** pronto (testes com vetores conhecidos e comparação com a Web Crypto, prova por
+  mutação; na prévia, importação concluída com `crypto.subtle` desligado).

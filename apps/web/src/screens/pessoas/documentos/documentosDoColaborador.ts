@@ -1,3 +1,4 @@
+import { uuidAleatorio } from "../../../app/criptografiaLocal";
 import { formatarMesReferencia } from "../../../format/data";
 import type {
   CategoriaDocumentoColaborador,
@@ -363,7 +364,8 @@ export function tamanhoLegivel(bytes: number): string {
 
 /** Chave de idempotência de um envio (uma por arquivo escolhido). */
 export function novaChaveDeEnvio(): string {
-  return crypto.randomUUID();
+  // T247 (AJ-02) — também fora de contexto seguro (http pela rede).
+  return uuidAleatorio();
 }
 
 /** T217 — "Nome (Papel)"; sem nome de exibição, só o papel; sem autor, "—". */

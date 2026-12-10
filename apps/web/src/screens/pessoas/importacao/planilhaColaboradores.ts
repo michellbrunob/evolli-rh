@@ -21,6 +21,7 @@
  * - **Empresa:** sempre a selecionada no Evolli; a planilha não tem coluna de
  *   empresa (decisão D2 da T220).
  */
+import { sha256 } from "../../../app/criptografiaLocal";
 import type {
   AdmitirColaboradorDto,
   ContratoAdmissaoApi,
@@ -1475,7 +1476,8 @@ export async function chaveDaLinha(
     linha.matricula ?? "",
   ].join(" ");
   const resumo = new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identidade)),
+    // T247 (AJ-02) — sem Web Crypto (http pela rede), o SHA-256 próprio.
+    await sha256(new TextEncoder().encode(identidade)),
   ).slice(0, 16);
   resumo[6] = (resumo[6]! & 0x0f) | 0x50; // versão 5 (por nome)
   resumo[8] = (resumo[8]! & 0x3f) | 0x80; // variante RFC 4122
