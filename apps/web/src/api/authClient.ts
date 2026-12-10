@@ -1,4 +1,5 @@
 import { clearCsrfToken, getCsrfToken, setCsrfToken } from "./csrfClient";
+import { faltasDoCorpo, type FaltaDaSenha } from "../format/senha";
 
 const BASE = "/v1";
 const LOGIN_ENDPOINT = `${BASE}/auth/login`;
@@ -8,6 +9,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** T243 — na senha recusada (422), o que faltou. */
+    readonly faltas: readonly FaltaDaSenha[] = [],
   ) {
     super(message);
     this.name = "ApiError";
@@ -183,6 +186,11 @@ export async function redefinirSenha(
     body: JSON.stringify({ token, newPassword: novaSenha }),
   });
   if (!res.ok) {
-    throw new ApiError(res.status, "Não foi possível redefinir a senha.");
+    const corpo: unknown = await res.json().catch(() => null);
+    throw new ApiError(
+      res.status,
+      "Não foi possível redefinir a senha.",
+      faltasDoCorpo(corpo),
+    );
   }
 }

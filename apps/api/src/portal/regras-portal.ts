@@ -4,14 +4,13 @@
  *
  * - Convite (D2): uso único, 7 dias, CPF conferido na ativação (5 erros
  *   revogam o link).
- * - Senha (D3): pelo menos 8 caracteres, uma letra e um número; nunca uma das
- *   senhas comuns.
+ * - Senha (D3): desde a T243, a regra única de todas as contas
+ *   (`auth/password/password-policy.service.ts`).
  * - "Editar meus dados" (D5): lista FECHADA de campos que a pessoa pode pedir
  *   para mudar; o resto (cargo, contrato, documentos oficiais) só o RH altera.
  * - Pedido de férias e ausências (D5): tipos permitidos no Portal e o que
  *   bloqueia o envio (regras da CLT e da política da empresa).
  */
-import { isCommonPassword } from "../auth/password/common-passwords";
 import type { AvisoClt, Dia } from "../pessoas/ausencias/calculo-ausencias";
 import { somarDias } from "../pessoas/ausencias/calculo-ausencias";
 import type { ViolacaoDaPolitica } from "../pessoas/ausencias/politica-ferias";
@@ -123,30 +122,6 @@ export function cpfConfere(
   if (cadastrado === null || !/^\d{11}$/.test(cadastrado)) return false;
   const digitos = informado.replace(/[.\-\s]/g, "");
   return /^\d{11}$/.test(digitos) && digitos === cadastrado;
-}
-
-// ---------------------------------------------------------------- senha
-
-export const SENHA_MINIMO = 8;
-export const SENHA_MAXIMO = 256;
-
-/** As três regras que a tela mostra ao vivo (R-92). */
-export function regrasDaSenha(
-  senha: string,
-  confirmacao: string,
-): { tamanho: boolean; letraENumero: boolean; iguais: boolean } {
-  const tamanho = Array.from(senha).length;
-  return {
-    tamanho: tamanho >= SENHA_MINIMO && tamanho <= SENHA_MAXIMO,
-    letraENumero: /\p{L}/u.test(senha) && /\d/.test(senha),
-    iguais: senha.length > 0 && senha === confirmacao,
-  };
-}
-
-/** A senha nova do Portal: as regras e nunca uma senha comum. */
-export function senhaDoPortalValida(senha: string): boolean {
-  const r = regrasDaSenha(senha, senha);
-  return r.tamanho && r.letraENumero && !isCommonPassword(senha);
 }
 
 // ---------------------------------------------------------------- dados

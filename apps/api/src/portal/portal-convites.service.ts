@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
 } from "@nestjs/common";
+import { exigirSenhaValida } from "../auth/password/password-policy.service";
 import { AccessUser, Prisma, type AuditAction } from "@prisma/client";
 import { PrismaService } from "../database/prisma.service";
 import { AuditService } from "../audit/audit.service";
@@ -44,7 +45,6 @@ import {
   estadoDoConvite,
   podeGerarLinkNovo,
   podeReceberConvite,
-  senhaDoPortalValida,
   situacaoNoPortal,
   TENTATIVAS_DE_CPF,
   VALIDADE_DO_CONVITE_MS,
@@ -769,9 +769,8 @@ export class PortalConvitesService {
   ): Promise<IssuedSession> {
     const c = await this.conviteAberto(dados.token, metadata);
     await this.conferirCpf(c, dados.cpf, metadata);
-    if (!senhaDoPortalValida(dados.senha)) {
-      throw new RecusaDoPortalException("senha_fraca");
-    }
+    // T243 — a regra única de todas as contas, com o que faltou.
+    exigirSenhaValida(dados.senha);
     const emailAvisos =
       dados.emailAvisos === undefined
         ? undefined

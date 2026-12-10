@@ -2,6 +2,7 @@
  * T221 — R-05: "Esqueci minha senha" no login (resposta neutra) e a tela de
  * redefinição pelo link (o token sai do endereço; mensagens genéricas).
  */
+import { StrictMode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LoginScreen } from "./LoginScreen";
@@ -31,7 +32,7 @@ vi.mock("../api/authClient", async () => {
   };
 });
 
-const SENHA_NOVA = "uma frase sintetica bem longa";
+const SENHA_NOVA = "uma frase sintetica bem longa 2026";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -129,13 +130,68 @@ describe("T221 — Criar senha nova pelo link", () => {
     );
   });
 
+  it("T243 — uma regra só na ajuda, sem a regra antiga de cada conta", () => {
+    render(<RedefinirSenha hashInicial="#/redefinir-senha?token=t" />);
+    expect(
+      screen.getByText(
+        "Use pelo menos 12 caracteres, com letra e número. Evite senhas comuns.",
+      ),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/15 caracteres|pelo menos 8/);
+  });
+
+  it("T243 — diz o que faltou antes de enviar: 11 caracteres e 12 sem número", () => {
+    render(<RedefinirSenha hashInicial="#/redefinir-senha?token=t" />);
+    const tentar = (senha: string) => {
+      fireEvent.change(screen.getByLabelText(/^Senha nova/), {
+        target: { value: senha },
+      });
+      fireEvent.change(screen.getByLabelText(/Repita a senha nova/), {
+        target: { value: senha },
+      });
+      fireEvent.click(
+        screen.getByRole("button", { name: "Salvar senha nova" }),
+      );
+    };
+    tentar("Sintetica1a");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "A senha precisa ter pelo menos 12 caracteres.",
+    );
+    tentar("Sinteticaabc");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "A senha precisa ter um número.",
+    );
+    expect(redefinirSenha).not.toHaveBeenCalled();
+  });
+
+  it("T243 — a recusa do servidor diz exatamente o que faltou", async () => {
+    vi.mocked(redefinirSenha).mockRejectedValue(
+      new ApiError(422, "x", ["common_password"]),
+    );
+    render(<RedefinirSenha hashInicial="#/redefinir-senha?token=t" />);
+    fireEvent.change(screen.getByLabelText(/^Senha nova/), {
+      target: { value: SENHA_NOVA },
+    });
+    fireEvent.change(screen.getByLabelText(/Repita a senha nova/), {
+      target: { value: SENHA_NOVA },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar senha nova" }));
+    const alerta = await screen.findByRole("alert");
+    expect(alerta).toHaveTextContent(
+      "Essa senha é comum demais. Escolha outra.",
+    );
+    expect(alerta).not.toHaveTextContent(/painel|Portal/);
+  });
+
   it("confere tamanho e confirmação antes de enviar", () => {
     render(<RedefinirSenha hashInicial="#/redefinir-senha?token=t" />);
     fireEvent.change(screen.getByLabelText(/^Senha nova/), {
       target: { value: "curta" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Salvar senha nova" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("pelo menos 8");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "A senha precisa ter pelo menos 12 caracteres e um número.",
+    );
     fireEvent.change(screen.getByLabelText(/^Senha nova/), {
       target: { value: SENHA_NOVA },
     });
@@ -159,6 +215,34 @@ describe("T221 — Criar senha nova pelo link", () => {
     fireEvent.click(screen.getByRole("button", { name: "Salvar senha nova" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "O link é inválido, venceu ou já foi usado.",
+    );
+  });
+
+  it("T243 — no StrictMode (prévia de desenvolvimento) o token do convite não se perde", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "#/redefinir-senha?token=tok-strict&convite=1",
+    );
+    vi.mocked(redefinirSenha).mockResolvedValue();
+    render(
+      <StrictMode>
+        <RedefinirSenha />
+      </StrictMode>,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Criar sua senha" }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe("#/redefinir-senha");
+    fireEvent.change(screen.getByLabelText(/^Senha nova/), {
+      target: { value: SENHA_NOVA },
+    });
+    fireEvent.change(screen.getByLabelText(/Repita a senha nova/), {
+      target: { value: SENHA_NOVA },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar senha nova" }));
+    await waitFor(() =>
+      expect(redefinirSenha).toHaveBeenCalledWith("tok-strict", SENHA_NOVA),
     );
   });
 

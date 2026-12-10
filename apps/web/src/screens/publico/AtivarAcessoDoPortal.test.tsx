@@ -5,11 +5,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AtivarAcessoDoPortal,
-  forcaDaSenha,
   mascararCpf,
   mascararTelefone,
-  regrasDaSenha,
 } from "./AtivarAcessoDoPortal";
+import { forcaDaSenha, regrasDaSenha } from "../../format/senha";
 import { PrimeiroAcessoDoPortal } from "./PrimeiroAcessoDoPortal";
 import {
   abrirConvite,
@@ -74,14 +73,14 @@ describe("T224 — regras e máscaras", () => {
       letraENumero: false,
       iguais: true,
     });
-    expect(regrasDaSenha("Sintetica9", "Sintetica9")).toEqual({
+    expect(regrasDaSenha("Sintetica12a", "Sintetica12a")).toEqual({
       tamanho: true,
       letraENumero: true,
       iguais: true,
     });
     expect(forcaDaSenha("")).toBe(0);
     expect(forcaDaSenha("abcdefgh")).toBe(1);
-    expect(forcaDaSenha("Sintetica9!xyz")).toBe(4);
+    expect(forcaDaSenha("Sintetica9!xyz-longa")).toBe(4);
   });
 });
 
@@ -191,7 +190,7 @@ describe("T224 — ativação", () => {
       screen.getByText("Crie uma senha que siga as regras."),
     ).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Senha"), {
-      target: { value: "Sintetica9" },
+      target: { value: "Sintetica12a" },
     });
     expect(
       document.querySelector(".acesso-portal__forca-rotulo"),
@@ -200,7 +199,7 @@ describe("T224 — ativação", () => {
       screen.getByText("Confirme a senha para continuar."),
     ).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Confirmar senha"), {
-      target: { value: "Sintetica9" },
+      target: { value: "Sintetica12a" },
     });
     expect(
       screen.getByText("Aceite os termos de uso e a política de privacidade."),
@@ -216,12 +215,51 @@ describe("T224 — ativação", () => {
       expect(concluirAtivacao).toHaveBeenCalledWith({
         token: "tok-sintetico",
         cpf: "52998224725",
-        senha: "Sintetica9",
+        senha: "Sintetica12a",
         emailAvisos: "pessoa@example.test",
         telefone: "11900000000",
       }),
     );
     await waitFor(() => expect(window.location.hash).toBe("#/portal/inicio"));
+  });
+
+  it("T243 — 11 caracteres e 12 sem número não habilitam; a recusa do servidor diz o que faltou", async () => {
+    vi.mocked(confirmarIdentidade).mockResolvedValue({
+      emailLogin: "pessoa@example.test",
+      telefone: null,
+    });
+    vi.mocked(concluirAtivacao).mockRejectedValue(
+      new ErroDoPortal(422, {
+        codigo: "senha_fraca",
+        faltas: ["common_password"],
+      }),
+    );
+    render(<AtivarAcessoDoPortal hashInicial={HASH} />);
+    fireEvent.change(await screen.findByLabelText("CPF"), {
+      target: { value: "52998224725" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    const senha = await screen.findByLabelText("Senha");
+    expect(senha).toHaveAttribute("placeholder", "Mínimo de 12 caracteres");
+    fireEvent.click(screen.getByRole("checkbox"));
+    const criar = screen.getByRole("button", { name: "Criar conta e entrar" });
+    const digitar = (valor: string) => {
+      fireEvent.change(senha, { target: { value: valor } });
+      fireEvent.change(screen.getByLabelText("Confirmar senha"), {
+        target: { value: valor },
+      });
+    };
+    digitar("Sintetica1a");
+    expect(criar).toBeDisabled();
+    expect(screen.getByText(/Pelo menos 12 caracteres/)).toBeInTheDocument();
+    digitar("Sinteticaabc");
+    expect(criar).toBeDisabled();
+    digitar("Sintetica12a");
+    expect(criar).toBeEnabled();
+    fireEvent.click(criar);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Essa senha é comum demais. Escolha outra.",
+    );
   });
 
   it("termos e privacidade abrem em janela", async () => {
@@ -304,7 +342,7 @@ describe("T224 — paridade das telas públicas", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     fireEvent.change(await screen.findByLabelText("Senha"), {
-      target: { value: "Sintetica9!xyz" },
+      target: { value: "Sintetica9!xyz-longa" },
     });
     const rotulo = document.querySelector(".acesso-portal__forca-rotulo")!;
     expect(rotulo).toHaveTextContent("Forte");

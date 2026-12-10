@@ -151,7 +151,10 @@ describe("AuthService — redefinição de senha (T226)", () => {
       rate as never,
       { revokeAllForUser: jest.fn().mockResolvedValue(0) } as never,
       { hash: jest.fn().mockResolvedValue("hash") } as never,
-      { isValid: jest.fn().mockReturnValue(true) } as never,
+      {
+        isValid: jest.fn().mockReturnValue(true),
+        validate: jest.fn().mockReturnValue([]),
+      } as never,
       notifier as never,
       audit as never,
       {} as never,

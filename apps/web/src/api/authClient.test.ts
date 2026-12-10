@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, login, logout, verifyMfa } from "./authClient";
+import {
+  ApiError,
+  login,
+  logout,
+  redefinirSenha,
+  verifyMfa,
+} from "./authClient";
 import { clearCsrfToken, getCsrfToken, setCsrfToken } from "./csrfClient";
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -244,6 +250,34 @@ describe("authClient", () => {
       const erro = await logout().catch((e: unknown) => e);
 
       expect(erro).toBeInstanceOf(ApiError);
+    });
+  });
+
+  describe("redefinirSenha (T243)", () => {
+    it("422: a recusa traz o que faltou na senha", async () => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        jsonResponse(422, {
+          codigo: "senha_fraca",
+          faltas: ["missing_number", "desconhecida"],
+        }),
+      );
+      const erro = await redefinirSenha("tok", "Sinteticaabc").catch(
+        (e: unknown) => e,
+      );
+      expect(erro).toBeInstanceOf(ApiError);
+      expect((erro as ApiError).status).toBe(422);
+      expect((erro as ApiError).faltas).toEqual(["missing_number"]);
+    });
+
+    it("corpo sem JSON: erro sem faltas", async () => {
+      vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response("x", { status: 400 }),
+      );
+      const erro = await redefinirSenha("tok", "Sintetica12a").catch(
+        (e: unknown) => e,
+      );
+      expect((erro as ApiError).status).toBe(400);
+      expect((erro as ApiError).faltas).toEqual([]);
     });
   });
 });

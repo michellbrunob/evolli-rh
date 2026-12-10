@@ -239,7 +239,7 @@ describe("Auditoria formal e rastreabilidade (e2e)", () => {
     let app: INestApplication;
     const agent = () => request(app.getHttpServer());
     const adminEmail = "admin@evolli.test";
-    const adminPassword = "uma-passphrase-de-bootstrap-bem-longa-audit";
+    const adminPassword = "uma-passphrase-de-bootstrap-bem-longa-audit-2026";
     // `adminCookie` = admin_tecnico do bootstrap, mantido só para PROVAR que
     // NÃO lê mais a trilha (CG-RBAC-01). `masterCookie` = master_tecnico
     // semeado, que agora lê a trilha e provisiona os usuários de teste.
@@ -327,7 +327,7 @@ describe("Auditoria formal e rastreabilidade (e2e)", () => {
       // Master semeado: único acesso global standing (ADR 0012). Lê a trilha e
       // provisiona os usuários de teste — o admin_tecnico não faz mais isso.
       const masterEmail = "master.audit@evolli.test";
-      const masterPassword = "uma-passphrase-de-master-audit-bem-longa";
+      const masterPassword = "uma-passphrase-de-master-audit-bem-longa-2026";
       const prisma = new PrismaClient({ datasources: { db: { url: appUrl } } });
       try {
         const adminUser = await prisma.accessUser.findUniqueOrThrow({
@@ -429,7 +429,7 @@ describe("Auditoria formal e rastreabilidade (e2e)", () => {
       const customRequestId = "e2e-correlacao-login-001";
       const auditorCredentials = {
         email: "correlacao@empresa-auditoria.test",
-        password: "senha-de-correlacao-bem-longa",
+        password: "senha-de-correlacao-bem-longa-2026",
       };
       // `auditor` não é provisionável por rota (CG-DPO-03) — semeado direto; o
       // teste só precisa de um login válido para checar a correlação de
@@ -469,7 +469,7 @@ describe("Auditoria formal e rastreabilidade (e2e)", () => {
       ];
 
       for (const [role, email] of deniedRoles) {
-        const password = `senha-bem-longa-para-${role}-auditoria`;
+        const password = `senha-bem-longa-para-${role}-auditoria-2026`;
         await createUserWithRole(role, email, password);
         const session = await login(email, password);
 
@@ -482,7 +482,7 @@ describe("Auditoria formal e rastreabilidade (e2e)", () => {
 
     it("negação de leitura da trilha gera, ela mesma, evento authorization_denied", async () => {
       const email = "negacao-auditoria@empresa-auditoria.test";
-      const password = "senha-bem-longa-para-negacao-auditoria";
+      const password = "senha-bem-longa-para-negacao-auditoria-2026";
       await createUserWithRole("colaborador", email, password);
       const session = await login(email, password);
 
@@ -512,7 +512,7 @@ describe("Auditoria formal e rastreabilidade (e2e)", () => {
       // provisionamento por rota foi bloqueado. A capacidade de leitura da
       // trilha (evaluateAccessLog) permanece a mesma para ambos.
       const auditorEmail = "auditor-auditoria@empresa-auditoria.test";
-      const auditorPassword = "senha-bem-longa-para-auditor-auditoria";
+      const auditorPassword = "senha-bem-longa-para-auditor-auditoria-2026";
       await seedUserWithRole("auditor", auditorEmail, auditorPassword);
       const auditorSession = await login(auditorEmail, auditorPassword);
       await agent()
@@ -521,7 +521,7 @@ describe("Auditoria formal e rastreabilidade (e2e)", () => {
         .expect(200);
 
       const dpoEmail = "dpo-auditoria@empresa-auditoria.test";
-      const dpoPassword = "senha-bem-longa-para-dpo-auditoria";
+      const dpoPassword = "senha-bem-longa-para-dpo-auditoria-2026";
       await seedUserWithRole("dpo", dpoEmail, dpoPassword);
       const dpoSession = await login(dpoEmail, dpoPassword);
       await agent()
@@ -541,7 +541,7 @@ describe("Auditoria formal e rastreabilidade (e2e)", () => {
           .set("x-csrf-token", masterCsrfToken)
           .send({
             email: `tentativa-${papelBloqueado}@empresa-auditoria.test`,
-            password: "senha-bem-longa-que-nunca-sera-usada",
+            password: "senha-bem-longa-que-nunca-sera-usada-2026",
             role: papelBloqueado,
             companyId: "empresa-auditoria",
           })
@@ -558,7 +558,7 @@ describe("Auditoria formal e rastreabilidade (e2e)", () => {
           .set("x-csrf-token", masterCsrfToken)
           .send({
             email: `alvo-alteracao-${papelBloqueado}@empresa-auditoria.test`,
-            password: "senha-bem-longa-do-alvo-de-teste",
+            password: "senha-bem-longa-do-alvo-de-teste-2026",
             role: "colaborador",
             companyId: "empresa-auditoria",
           })
@@ -677,7 +677,7 @@ describe("Auditoria formal e rastreabilidade (e2e)", () => {
 
       it("login: se login_succeeded não puder ser gravado, nenhuma sessão é criada e nenhum cookie é emitido", async () => {
         const email = "rollback-login@empresa-auditoria.test";
-        const password = "senha-bem-longa-para-rollback-login";
+        const password = "senha-bem-longa-para-rollback-login-2026";
         await createUserWithRole("colaborador", email, password);
 
         const prisma = new PrismaClient({
@@ -706,7 +706,7 @@ describe("Auditoria formal e rastreabilidade (e2e)", () => {
 
       it("desativação de usuário: se os eventos não puderem ser gravados, o usuário permanece ativo e as sessões não são revogadas", async () => {
         const email = "rollback-disable@empresa-auditoria.test";
-        const password = "senha-bem-longa-para-rollback-disable";
+        const password = "senha-bem-longa-para-rollback-disable-2026";
         await createUserWithRole("colaborador", email, password);
 
         const prisma = new PrismaClient({

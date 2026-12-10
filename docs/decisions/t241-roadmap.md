@@ -1,8 +1,7 @@
 # T241 — Módulo Roadmap
 
-**Data:** 09/12/2026 · **Estado:** em andamento na branch `claude/t240-roadmap`, a partir do squash
-da T240 em `main` (`85c55052`, PR #231). Sem PR. Mapeada como T240; renumerada para T241 (e R-209 a
-R-220) porque a T240 e R-199 a R-208 ficaram com Permissões de acesso, integrada antes.
+**Data:** 09/12/2026 · **Estado:** integrada em `main` pela PR #232 (squash `7835f3e5`). Mapeada como T240; renumerada
+para T241 (e R-209 a R-220) porque a T240 e R-199 a R-208 ficaram com Permissões de acesso.
 
 ## Objetivo
 

@@ -193,7 +193,9 @@ Regras adicionais de negação por padrão:
   parâmetros só é permitida documentada por ambiente (ex.: hardware de
   produção com mais capacidade), nunca reduzida abaixo do mínimo fixado
   aqui.
-- **Política de senha (decisão fechada):** mínimo **15 caracteres**, máximo
+- **Política de senha (decisão fechada; revisada em 09/12/2026 pela T243 — agora
+  12+ caracteres com letra e número para todas as contas, ver ADR 0003 §4):**
+  mínimo **15 caracteres**, máximo
   suportado de pelo menos **64**, Unicode e espaço permitidos (favorece
   passphrase), **sem** exigência de composição arbitrária (maiúscula/
   símbolo etc. — desencorajado pelo NIST 800-63B em favor de comprimento) e

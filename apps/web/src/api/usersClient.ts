@@ -4,6 +4,7 @@ import {
   getCsrfToken,
   refreshCsrfToken,
 } from "./csrfClient";
+import { faltasDoCorpo, type FaltaDaSenha } from "../format/senha";
 
 const BASE = "/v1";
 const USERS_ENDPOINT = `${BASE}/users`;
@@ -131,6 +132,8 @@ export class ApiError extends Error {
     message: string,
     /** Código estável de recusa que o servidor manda no corpo, quando manda. */
     readonly codigo?: string,
+    /** T243 — na senha recusada (422), o que faltou. */
+    readonly faltas: readonly FaltaDaSenha[] = [],
   ) {
     super(message);
     this.name = "ApiError";
@@ -172,6 +175,7 @@ async function jsonOrThrow<T>(res: Response): Promise<T> {
       res.status,
       msg,
       typeof body.codigo === "string" ? body.codigo : undefined,
+      faltasDoCorpo(body),
     );
   }
   return res.json() as Promise<T>;

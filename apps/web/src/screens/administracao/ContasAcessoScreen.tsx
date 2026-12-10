@@ -88,6 +88,11 @@ import {
   listarEmpresasMulti,
 } from "../../api/organizacaoClient";
 import { formatarInstante } from "../../format/data";
+import {
+  AJUDA_DA_SENHA,
+  faltasDaSenha,
+  mensagemDasFaltas,
+} from "../../format/senha";
 import { plural } from "../../format/plural";
 import {
   Dialog,
@@ -501,9 +506,9 @@ export function ContasAcessoScreen({
   function validarFormulario(f: FormularioContaState): FormularioErros {
     const erros: FormularioErros = {};
     if (!f.email.trim()) erros.email = "Informe o e-mail.";
-    if (f.forma === "senha" && f.password.length < 15) {
-      erros.password = "A senha deve ter pelo menos 15 caracteres.";
-    }
+    // T243 — a regra única; o campo diz o que faltou.
+    const faltas = f.forma === "senha" ? faltasDaSenha(f.password) : [];
+    if (faltas.length > 0) erros.password = mensagemDasFaltas(faltas);
     if (f.role === "") erros.role = "Selecione um papel.";
     if (!f.empresaId) erros.empresaId = "Selecione a empresa.";
     return erros;
@@ -511,9 +516,7 @@ export function ContasAcessoScreen({
 
   function mensagemErroCriacao(err: unknown): string {
     if (err instanceof ApiError) {
-      if (err.status === 422) {
-        return "Senha não atende aos requisitos mínimos (mínimo 15 caracteres, sem padrões comuns).";
-      }
+      if (err.status === 422) return mensagemDasFaltas(err.faltas);
       if (err.status === 403) {
         return "Você não tem permissão para criar esta conta.";
       }
@@ -1131,7 +1134,7 @@ export function ContasAcessoScreen({
                 id={`${idBase}-senha`}
                 label="Senha inicial"
                 required
-                help="Mínimo de 15 caracteres."
+                help={AJUDA_DA_SENHA}
                 {...(formulario.erros.password
                   ? { error: formulario.erros.password }
                   : {})}

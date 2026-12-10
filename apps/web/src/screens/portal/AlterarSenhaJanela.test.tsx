@@ -1,12 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api/portalClient";
-import {
-  AlterarSenhaJanela,
-  erroDaTroca,
-  forcaDaSenha,
-  regrasDaSenha,
-} from "./AlterarSenhaJanela";
+import { AlterarSenhaJanela, erroDaTroca } from "./AlterarSenhaJanela";
+import { forcaDaSenha, regrasDaSenha } from "../../format/senha";
 
 vi.mock("../../api/portalClient", async (original) => ({
   ...(await original<typeof import("../../api/portalClient")>()),
@@ -37,7 +33,7 @@ describe("AlterarSenhaJanela", () => {
       letraENumero: false,
       iguais: true,
     });
-    expect(regrasDaSenha("Sintetica9", "Sintetica9")).toEqual({
+    expect(regrasDaSenha("Sintetica12a", "Sintetica12a")).toEqual({
       tamanho: true,
       letraENumero: true,
       iguais: true,
@@ -56,10 +52,19 @@ describe("AlterarSenhaJanela", () => {
     expect(screen.getByText(/Uma letra e um número/)).toHaveTextContent(
       "(pendente)",
     );
-    preencher("Antiga2026x", "Sintetica9", "Sintetica9");
+    // T243 — 11 caracteres com letra e número: ainda não.
+    preencher("Antiga2026x", "Sintetica1a", "Sintetica1a");
+    expect(salvar).toBeDisabled();
+    expect(screen.getByText(/Pelo menos 12 caracteres/)).toHaveTextContent(
+      "(pendente)",
+    );
+    // 12 sem número: ainda não.
+    preencher("Antiga2026x", "Sinteticaabc", "Sinteticaabc");
+    expect(salvar).toBeDisabled();
+    preencher("Antiga2026x", "Sintetica12a", "Sintetica12a");
     expect(salvar).toBeEnabled();
     fireEvent.click(salvar);
-    expect(alterarSenha).toHaveBeenCalledWith("Antiga2026x", "Sintetica9");
+    expect(alterarSenha).toHaveBeenCalledWith("Antiga2026x", "Sintetica12a");
     expect(await screen.findByText(/Senha alterada/)).toBeInTheDocument();
   });
 
@@ -72,6 +77,23 @@ describe("AlterarSenhaJanela", () => {
     expect(
       erroDaTroca(new api.ErroDoPortal(422, { codigo: "senha_fraca" })).campo,
     ).toBe("geral");
+    // T243 — o que faltou, dito pelo servidor.
+    expect(
+      erroDaTroca(
+        new api.ErroDoPortal(422, {
+          codigo: "senha_fraca",
+          faltas: ["same_as_current"],
+        }),
+      ).texto,
+    ).toBe("A senha nova precisa ser diferente da atual.");
+    expect(
+      erroDaTroca(
+        new api.ErroDoPortal(422, {
+          codigo: "senha_fraca",
+          faltas: ["common_password"],
+        }),
+      ).texto,
+    ).toBe("Essa senha é comum demais. Escolha outra.");
     expect(erroDaTroca(new Error("rede")).texto).toMatch(/Tente de novo/);
   });
 

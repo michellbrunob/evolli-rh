@@ -641,10 +641,21 @@ describe("T224 — Portal do colaborador (e2e)", () => {
 
     it("etapa 2: senha fraca, sem aceite e CPF errado são recusados", async () => {
       const token = await tokenDoUltimoConvite(pessoaA.id);
-      const fraca = await publico("/v1/portal/ativacao/concluir")
-        .send({ token, cpf: CPF_A, senha: "semnumero", aceiteTermos: true })
-        .expect(422);
-      expect(fraca.body.codigo).toBe("senha_fraca");
+      // T243 — a regra única: 12+ caracteres, letra e número.
+      const recusas: [string, string[]][] = [
+        ["Sintetica1a", ["too_short"]],
+        ["Sinteticaabc", ["missing_number"]],
+        ["123456789012", ["missing_letter"]],
+        ["password1234", ["common_password"]],
+      ];
+      for (const [senha, faltas] of recusas) {
+        const fraca = await publico("/v1/portal/ativacao/concluir")
+          .send({ token, cpf: CPF_A, senha, aceiteTermos: true })
+          .expect(422);
+        expect(fraca.body.codigo).toBe("senha_fraca");
+        expect(fraca.body.faltas).toEqual(faltas);
+        expect(JSON.stringify(fraca.body)).not.toContain(senha);
+      }
       await publico("/v1/portal/ativacao/concluir")
         .send({
           token,
@@ -1550,9 +1561,14 @@ describe("T224 — Portal do colaborador (e2e)", () => {
         .expect(422);
       expect(errada.body.codigo).toBe("senha_atual_incorreta");
       const fraca = await post("/v1/portal/eu/senha", portalA)
-        .send({ senhaAtual: SENHA_DO_PORTAL, novaSenha: "curta1" })
+        .send({ senhaAtual: SENHA_DO_PORTAL, novaSenha: "Sintetica1a" })
         .expect(422);
       expect(fraca.body.codigo).toBe("senha_fraca");
+      expect(fraca.body.faltas).toEqual(["too_short"]);
+      const igual = await post("/v1/portal/eu/senha", portalA)
+        .send({ senhaAtual: SENHA_DO_PORTAL, novaSenha: SENHA_DO_PORTAL })
+        .expect(422);
+      expect(igual.body.faltas).toEqual(["same_as_current"]);
       await post("/v1/portal/eu/senha", portalA)
         .send({ senhaAtual: SENHA_DO_PORTAL, novaSenha: "OutraSenha2027" })
         .expect(204);
@@ -1565,7 +1581,8 @@ describe("T224 — Portal do colaborador (e2e)", () => {
       await get("/v1/portal/eu", portalA).expect(200);
     });
 
-    it("esqueci a senha: a conta do Portal segue a regra do Portal; a do RH, não", async () => {
+    it("esqueci a senha: a mesma regra para a conta do Portal e a do RH (T243)", async () => {
+      await prisma.accessLoginAttempt.deleteMany({});
       const tokenDoReset = async (email: string) => {
         await publico("/v1/auth/password/forgot").send({ email }).expect(202);
         const enviado = await prisma.emailEnvio.findFirstOrThrow({
@@ -1577,22 +1594,34 @@ describe("T224 — Portal do colaborador (e2e)", () => {
         );
         return decodeURIComponent(casado![1]!);
       };
-      // 11 caracteres, letra e número: vale para o Portal.
+      // 11 caracteres, letra e número: recusada para as duas contas.
+      for (const email of [pessoaA.email, "rh.prta@example.test"]) {
+        const curta = await publico("/v1/auth/password/reset")
+          .send({
+            token: await tokenDoReset(email),
+            newPassword: "Nova2028abc",
+          })
+          .expect(422);
+        expect(curta.body.codigo).toBe("senha_fraca");
+        expect(curta.body.faltas).toEqual(["too_short"]);
+      }
+      // 12 sem número: recusada.
+      const semNumero = await publico("/v1/auth/password/reset")
+        .send({
+          token: await tokenDoReset("rh.prta@example.test"),
+          newPassword: "Novasenhaabc",
+        })
+        .expect(422);
+      expect(semNumero.body.faltas).toEqual(["missing_number"]);
+      await prisma.accessLoginAttempt.deleteMany({});
+      // 12 com letra e número: vale para o Portal.
       await publico("/v1/auth/password/reset")
         .send({
           token: await tokenDoReset(pessoaA.email),
-          newPassword: "Nova2028abc",
+          newPassword: "Nova2028abcd",
         })
         .expect(204);
-      await login(pessoaA.email, "Nova2028abc");
-      // A mesma senha curta para uma conta do RH: recusada (mínimo 15).
-      await publico("/v1/auth/password/reset")
-        .send({
-          token: await tokenDoReset("rh.prta@example.test"),
-          newPassword: "Nova2028abc",
-        })
-        .expect(422);
-      portalA = await login(pessoaA.email, "Nova2028abc");
+      portalA = await login(pessoaA.email, "Nova2028abcd");
     });
   });
 

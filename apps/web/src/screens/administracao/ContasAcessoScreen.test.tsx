@@ -691,7 +691,9 @@ describe("ContasAcessoScreen (T121)", () => {
       fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
 
       expect(
-        await screen.findByText("A senha deve ter pelo menos 15 caracteres."),
+        await screen.findByText(
+          "A senha precisa ter pelo menos 12 caracteres e um número.",
+        ),
       ).toBeInTheDocument();
       expect(criarConta).not.toHaveBeenCalled();
     });
@@ -734,7 +736,7 @@ describe("ContasAcessoScreen (T121)", () => {
       });
       fireEvent.click(screen.getByLabelText(/Definir a senha agora/));
       fireEvent.change(screen.getByLabelText(/^Senha inicial/), {
-        target: { value: "senha-sintetica-bem-longa" },
+        target: { value: "senha-sintetica-bem-longa-2026" },
       });
       escolher(/^Papel da nova conta/, "Colaborador");
 
@@ -743,7 +745,7 @@ describe("ContasAcessoScreen (T121)", () => {
       await waitFor(() =>
         expect(criarConta).toHaveBeenCalledWith({
           email: "novo@example.test",
-          password: "senha-sintetica-bem-longa",
+          password: "senha-sintetica-bem-longa-2026",
           role: "colaborador",
           companyId: "empresa-a",
         }),
@@ -794,10 +796,48 @@ describe("ContasAcessoScreen (T121)", () => {
       );
     });
 
-    it("erro 422 mostra mensagem genérica sobre política de senha", async () => {
+    it("T243 — a ajuda do campo é a regra única", async () => {
       vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
       mockListaVazia();
-      vi.mocked(criarConta).mockRejectedValue(new ApiError(422, "..."));
+      render(<ContasAcessoScreen />);
+      await screen.findByText("Nenhuma conta encontrada");
+      await abrirNovaConta();
+      fireEvent.click(screen.getByLabelText(/Definir a senha agora/));
+      expect(
+        screen.getByText(
+          "Use pelo menos 12 caracteres, com letra e número. Evite senhas comuns.",
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/15 caracteres/)).not.toBeInTheDocument();
+    });
+
+    it("T243 — 12 caracteres sem número: avisa no campo e não chama a API", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockListaVazia();
+      render(<ContasAcessoScreen />);
+      await screen.findByText("Nenhuma conta encontrada");
+      await abrirNovaConta();
+      fireEvent.change(screen.getByLabelText(/^E-mail/), {
+        target: { value: "novo@example.test" },
+      });
+      fireEvent.click(screen.getByLabelText(/Definir a senha agora/));
+      fireEvent.change(screen.getByLabelText(/^Senha inicial/), {
+        target: { value: "Sinteticaabc" },
+      });
+      escolher(/^Papel da nova conta/, "Colaborador");
+      fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
+      expect(
+        await screen.findByText("A senha precisa ter um número."),
+      ).toBeInTheDocument();
+      expect(criarConta).not.toHaveBeenCalled();
+    });
+
+    it("erro 422 diz exatamente o que faltou na senha", async () => {
+      vi.mocked(obterUsuarioAtual).mockResolvedValue(rhAtor);
+      mockListaVazia();
+      vi.mocked(criarConta).mockRejectedValue(
+        new ApiError(422, "...", "senha_fraca", ["common_password"]),
+      );
 
       render(<ContasAcessoScreen />);
       await screen.findByText("Nenhuma conta encontrada");
@@ -808,13 +848,13 @@ describe("ContasAcessoScreen (T121)", () => {
       });
       fireEvent.click(screen.getByLabelText(/Definir a senha agora/));
       fireEvent.change(screen.getByLabelText(/^Senha inicial/), {
-        target: { value: "senha-sintetica-bem-longa" },
+        target: { value: "senha-sintetica-bem-longa-2026" },
       });
       escolher(/^Papel da nova conta/, "Colaborador");
       fireEvent.click(screen.getByRole("button", { name: "Criar conta" }));
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        /requisitos mínimos/i,
+        "Essa senha é comum demais. Escolha outra.",
       );
       expect(
         screen.getByRole("dialog", { name: "Nova conta de acesso" }),

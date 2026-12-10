@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 240,
-  "lastRecordedTask": 241,
+  "lastIntegratedTask": 241,
+  "lastRecordedTask": 243,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T241",
-    "status": "roadmap_em_andamento",
-    "reason": "T240 (Segurança › Permissões de acesso nos padrões do sistema) integrada em main pela PR #231 (squash 85c55052); convergida no primeiro commit da T241. T241 (módulo Roadmap no rodapé do menu) em andamento, conforme docs/decisions/t241-roadmap.md."
+    "id": "T243",
+    "status": "regra_unica_senha_em_andamento",
+    "reason": "T241 (módulo Roadmap) integrada em main pela PR #232 (squash 7835f3e5); convergida no primeiro commit da T243. T242 (perfis e permissões) segue em outra branch. T243 (regra única de senha para o painel e o Portal) em andamento, conforme docs/decisions/t243-regra-unica-senha.md."
   },
   "openDeliveries": [
     {
-      "id": "T241",
+      "id": "T243",
       "pullRequest": null,
-      "status": "roadmap_em_andamento"
+      "status": "regra_unica_senha_em_andamento"
     }
   ],
   "requiredArtifacts": [

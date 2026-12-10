@@ -166,7 +166,7 @@ describe("usersClient", () => {
 
       await criarConta({
         email: "novo@example.test",
-        password: "senha-sintetica-bem-longa",
+        password: "senha-sintetica-bem-longa-2026",
         role: "colaborador",
         companyId: "empresa-sintetica",
       });
@@ -186,7 +186,7 @@ describe("usersClient", () => {
       ) as Record<string, unknown>;
       expect(body).toEqual({
         email: "novo@example.test",
-        password: "senha-sintetica-bem-longa",
+        password: "senha-sintetica-bem-longa-2026",
         role: "colaborador",
         companyId: "empresa-sintetica",
       });
@@ -200,7 +200,7 @@ describe("usersClient", () => {
 
       await criarConta({
         email: "novo@example.test",
-        password: "senha-sintetica-bem-longa",
+        password: "senha-sintetica-bem-longa-2026",
         role: "colaborador",
         companyId: "empresa-sintetica",
       });
@@ -213,7 +213,11 @@ describe("usersClient", () => {
     it("lança ApiError 422 quando a senha não atende à política", async () => {
       setCsrfToken("token-vigente");
       vi.spyOn(globalThis, "fetch").mockResolvedValue(
-        jsonResponse(422, { message: "Dados inválidos." }),
+        jsonResponse(422, {
+          message: "Dados inválidos.",
+          codigo: "senha_fraca",
+          faltas: ["too_short", "missing_letter"],
+        }),
       );
 
       const erro = await criarConta({
@@ -225,6 +229,12 @@ describe("usersClient", () => {
 
       expect(erro).toBeInstanceOf(ApiError);
       expect((erro as ApiError).status).toBe(422);
+      // T243 — o que faltou chega à tela.
+      expect((erro as ApiError).codigo).toBe("senha_fraca");
+      expect((erro as ApiError).faltas).toEqual([
+        "too_short",
+        "missing_letter",
+      ]);
     });
 
     it("lança ApiError 403 quando o papel-alvo não é permitido", async () => {
@@ -235,7 +245,7 @@ describe("usersClient", () => {
 
       const erro = await criarConta({
         email: "novo@example.test",
-        password: "senha-sintetica-bem-longa",
+        password: "senha-sintetica-bem-longa-2026",
         role: "colaborador",
         companyId: "empresa-sintetica",
       }).catch((e: unknown) => e);

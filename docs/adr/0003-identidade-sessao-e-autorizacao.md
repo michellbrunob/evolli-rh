@@ -82,10 +82,18 @@ exigência de desenhar por interface onde a troca futura for previsível.
 
 ### 4. Parâmetros mínimos de senha e hashing
 
-- Senha: mínimo 15 caracteres, máximo suportado de pelo menos 64, Unicode e
-  espaço permitidos, sem exigência de composição arbitrária, sem expiração
-  periódica forçada, com checagem obrigatória contra lista de senhas
-  comuns/vazadas.
+- Senha (**revisada em 09/12/2026, T243**): uma só regra para todas as contas
+  — painel, convite de conta, redefinição e Portal do colaborador — com
+  pelo menos 12 caracteres, pelo menos uma letra e um número, máximo de 256
+  (limite técnico contra abuso), Unicode e espaço permitidos, sem expiração
+  periódica forçada e com checagem obrigatória contra lista de senhas
+  comuns/vazadas. A recusa diz o que faltou, nunca o valor. As senhas já
+  gravadas continuam valendo; a regra vale na próxima criação, troca ou
+  redefinição. Decisão da proprietária:
+  [t243-regra-unica-senha.md](../decisions/t243-regra-unica-senha.md).
+- Regra anterior (substituída pela T243): no painel, mínimo 15 caracteres,
+  sem exigência de composição; no Portal do colaborador (T224), mínimo 8,
+  com letra e número.
 - Hash: Argon2id, mínimo 19 MiB de memória, 2 iterações, paralelismo 1 —
   esses valores são um **piso**, não um teto; só podem ser aumentados
   (nunca reduzidos), e qualquer recalibração por ambiente precisa ficar

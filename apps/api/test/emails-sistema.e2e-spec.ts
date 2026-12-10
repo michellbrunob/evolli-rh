@@ -431,11 +431,11 @@ describe("T226 — E-mails do sistema (e2e)", () => {
       const [a, b] = await Promise.all([
         publico("/v1/auth/password/reset").send({
           token,
-          newPassword: "outra frase sintetica bem longa A",
+          newPassword: "outra frase sintetica 2028 A",
         }),
         publico("/v1/auth/password/reset").send({
           token,
-          newPassword: "outra frase sintetica bem longa B",
+          newPassword: "outra frase sintetica 2028 B",
         }),
       ]);
       expect([a.status, b.status].sort()).toEqual([204, 400]);
@@ -477,7 +477,7 @@ describe("T226 — E-mails do sistema (e2e)", () => {
       await login(email, SENHA_NOVA);
       // Uso único.
       await publico("/v1/auth/password/reset")
-        .send({ token, newPassword: "mais uma frase sintetica longa" })
+        .send({ token, newPassword: "mais uma frase sintetica 2029" })
         .expect(400);
       const trilha = await prisma.auditEvent.findMany({
         where: { resourceId: r.body.id },
@@ -486,6 +486,59 @@ describe("T226 — E-mails do sistema (e2e)", () => {
         expect.arrayContaining(["user_created", "conta_convite_enviado"]),
       );
       expect(JSON.stringify(trilha)).not.toContain(token);
+    });
+
+    it("T243: o convite de Gestor segue a regra única e diz o que faltou", async () => {
+      const email = "gestor.regra.emla@example.test";
+      const r = await post("/v1/users", rhA)
+        .send({ email, role: "gestor", companyId: empresaA })
+        .expect(201);
+      expect(r.body.convite).toBe(true);
+      const token = await tokenDoEmail(email, "convite");
+      const recusas: [string, string[]][] = [
+        ["Gestora2026", ["too_short"]],
+        ["Gestorasenha", ["missing_number"]],
+        ["password1234", ["common_password"]],
+      ];
+      for (const [senha, faltas] of recusas) {
+        const recusa = await publico("/v1/auth/password/reset")
+          .send({ token, newPassword: senha })
+          .expect(422);
+        expect(recusa.body.codigo).toBe("senha_fraca");
+        expect(recusa.body.faltas).toEqual(faltas);
+        expect(JSON.stringify(recusa.body)).not.toContain(senha);
+      }
+      // 12 com letra e número: aceita; o link recusado antes continua valendo.
+      await publico("/v1/auth/password/reset")
+        .send({ token, newPassword: "Gestora2026a" })
+        .expect(204);
+      await login(email, "Gestora2026a");
+    });
+
+    it("T243: senha definida na criação da conta segue a regra única", async () => {
+      const email = "senhacurta.emla@example.test";
+      const recusas: [string, string[]][] = [
+        ["Gestora2026", ["too_short"]],
+        ["Gestorasenha", ["missing_number"]],
+      ];
+      for (const [password, faltas] of recusas) {
+        const r = await post("/v1/users", rhA)
+          .send({ email, password, role: "dp", companyId: empresaA })
+          .expect(422);
+        expect(r.body.codigo).toBe("senha_fraca");
+        expect(r.body.faltas).toEqual(faltas);
+        expect(JSON.stringify(r.body)).not.toContain(password);
+      }
+      expect(await prisma.accessUser.count({ where: { email } })).toBe(0);
+      await post("/v1/users", rhA)
+        .send({
+          email,
+          password: "Gestora2026a",
+          role: "dp",
+          companyId: empresaA,
+        })
+        .expect(201);
+      await login(email, "Gestora2026a");
     });
 
     it("R-03: compatível — com senha, a conta nasce pronta e sem convite", async () => {

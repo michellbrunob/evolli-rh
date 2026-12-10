@@ -1,7 +1,7 @@
 /**
  * T224 — "Alterar senha" do menu da conta (D8). Confere a senha atual; a
- * nova segue as regras do Portal (8 caracteres, uma letra e um número), com
- * medidor de força e requisitos ao vivo. O servidor encerra as OUTRAS
+ * nova segue a regra única de todas as contas (T243: 12 caracteres, letra e
+ * número, nunca senha comum), com medidor de força e requisitos ao vivo. O servidor encerra as OUTRAS
  * sessões; esta continua.
  */
 import { useEffect, useId, useState } from "react";
@@ -13,28 +13,13 @@ import {
   IconeOcultarSenha,
   IconeSucesso,
 } from "../../ui/icones";
+import {
+  forcaDaSenha,
+  mensagemDasFaltas,
+  regrasDaSenha,
+  SENHA_MINIMO,
+} from "../../format/senha";
 import "./AlterarSenhaJanela.css";
-
-/** As três regras ao vivo (as mesmas do servidor). */
-export function regrasDaSenha(senha: string, confirmacao: string) {
-  const tamanho = Array.from(senha).length;
-  return {
-    tamanho: tamanho >= 8 && tamanho <= 256,
-    letraENumero: /\p{L}/u.test(senha) && /\d/.test(senha),
-    iguais: senha.length > 0 && senha === confirmacao,
-  };
-}
-
-/** Força de 0 a 4 (só orienta; quem decide é o servidor). */
-export function forcaDaSenha(senha: string): number {
-  if (senha.length === 0) return 0;
-  let pontos = 0;
-  if (senha.length >= 8) pontos += 1;
-  if (senha.length >= 12) pontos += 1;
-  if (/[a-z]/.test(senha) && /[A-Z]/.test(senha)) pontos += 1;
-  if (/\d/.test(senha) && /[^\p{L}\d]/u.test(senha)) pontos += 1;
-  return Math.max(1, Math.min(4, pontos));
-}
 
 /** A recusa da troca de senha, em palavras e no lugar certo. */
 export function erroDaTroca(e: unknown): {
@@ -48,7 +33,9 @@ export function erroDaTroca(e: unknown): {
     return {
       campo: "geral",
       texto:
-        "Escolha outra senha: ela precisa seguir as regras, ser diferente da atual e não ser uma senha comum.",
+        e.faltas.length > 0
+          ? mensagemDasFaltas(e.faltas)
+          : "Escolha outra senha: ela precisa seguir as regras, ser diferente da atual e não ser uma senha comum.",
     };
   }
   return {
@@ -260,7 +247,7 @@ export function AlterarSenhaJanela({
           >
             {(
               [
-                [regras.tamanho, "Pelo menos 8 caracteres"],
+                [regras.tamanho, `Pelo menos ${SENHA_MINIMO} caracteres`],
                 [regras.letraENumero, "Uma letra e um número"],
                 [regras.iguais, "As duas senhas são iguais"],
               ] as const

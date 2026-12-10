@@ -197,12 +197,12 @@ describe("Identidade, sessão e autorização (e2e)", () => {
       const result = runBootstrap({
         DATABASE_URL: appUrl,
         ADMIN_BOOTSTRAP_EMAIL: "admin@evolli.test",
-        ADMIN_BOOTSTRAP_PASSWORD: "uma-passphrase-de-bootstrap-bem-longa",
+        ADMIN_BOOTSTRAP_PASSWORD: "uma-passphrase-de-bootstrap-bem-longa-2026",
       });
 
       expect(result.status).toBe(0);
       expect(result.output).not.toContain(
-        "uma-passphrase-de-bootstrap-bem-longa",
+        "uma-passphrase-de-bootstrap-bem-longa-2026",
       );
     });
 
@@ -210,13 +210,13 @@ describe("Identidade, sessão e autorização (e2e)", () => {
       const result = runBootstrap({
         DATABASE_URL: appUrl,
         ADMIN_BOOTSTRAP_EMAIL: "admin2@evolli.test",
-        ADMIN_BOOTSTRAP_PASSWORD: "outra-passphrase-de-bootstrap-longa",
+        ADMIN_BOOTSTRAP_PASSWORD: "outra-passphrase-de-bootstrap-longa-2026",
       });
 
       expect(result.status).not.toBe(0);
       expect(result.output).toMatch(/já existe/i);
       expect(result.output).not.toContain(
-        "outra-passphrase-de-bootstrap-longa",
+        "outra-passphrase-de-bootstrap-longa-2026",
       );
     });
 
@@ -231,7 +231,7 @@ describe("Identidade, sessão e autorização (e2e)", () => {
     let app: INestApplication;
     const agent = () => request(app.getHttpServer());
     const adminEmail = "admin@evolli.test";
-    const adminPassword = "uma-passphrase-de-bootstrap-bem-longa";
+    const adminPassword = "uma-passphrase-de-bootstrap-bem-longa-2026";
     let adminCookie: string;
     let adminCsrfToken: string;
     let adminSessionId: string;
@@ -361,7 +361,7 @@ describe("Identidade, sessão e autorização (e2e)", () => {
     let prisma: PrismaClient;
     const agent = () => request(app.getHttpServer());
     const adminEmail = "admin@evolli.test";
-    const adminPassword = "uma-passphrase-de-bootstrap-bem-longa";
+    const adminPassword = "uma-passphrase-de-bootstrap-bem-longa-2026";
 
     let cookie: string;
     let loginCsrfToken: string;
@@ -376,7 +376,7 @@ describe("Identidade, sessão e autorização (e2e)", () => {
       // capacidade — o master_tecnico (CG-RBAC-01: admin_tecnico não cria mais
       // usuário por rota). Semeado direto (análogo de teste do runbook).
       const masterEmail = "master.csrf@evolli.test";
-      const masterPassword = "uma-passphrase-de-master-csrf-bem-longa";
+      const masterPassword = "uma-passphrase-de-master-csrf-bem-longa-2026";
       const { PasswordHashService } =
         await import("../src/auth/password/password-hash.service");
       await prisma.accessUser.create({
@@ -441,7 +441,7 @@ describe("Identidade, sessão e autorização (e2e)", () => {
         .set("x-csrf-token", firstToken)
         .send({
           email: "nao-deve-ser-criado@evolli.test",
-          password: "senha-que-nunca-sera-usada-bem-longa",
+          password: "senha-que-nunca-sera-usada-bem-longa-2026",
           role: "colaborador",
           companyId: "empresa-a",
         })
@@ -462,7 +462,7 @@ describe("Identidade, sessão e autorização (e2e)", () => {
         .set("x-csrf-token", loginCsrfToken)
         .send({
           email: "tambem-nao-criado@evolli.test",
-          password: "senha-que-nunca-sera-usada-bem-longa",
+          password: "senha-que-nunca-sera-usada-bem-longa-2026",
           role: "colaborador",
           companyId: "empresa-a",
         })
@@ -476,7 +476,7 @@ describe("Identidade, sessão e autorização (e2e)", () => {
         .set("x-csrf-token", secondToken)
         .send({
           email: "criado-com-token-rotacionado@evolli.test",
-          password: "senha-do-usuario-de-teste-bem-longa",
+          password: "senha-do-usuario-de-teste-bem-longa-2026",
           role: "colaborador",
           companyId: "empresa-a",
         })
@@ -652,7 +652,7 @@ describe("Identidade, sessão e autorização (e2e)", () => {
       // global é um master_tecnico, semeado direto no banco (análogo de teste do
       // runbook futuro, sujeito a MFA).
       const masterEmail = "master.identity@evolli.test";
-      const masterSenha = "uma-passphrase-de-master-bem-longa";
+      const masterSenha = "uma-passphrase-de-master-bem-longa-2026";
       const { PasswordHashService } =
         await import("../src/auth/password/password-hash.service");
       await prisma.accessUser.create({
@@ -672,7 +672,7 @@ describe("Identidade, sessão e autorização (e2e)", () => {
         .set("x-csrf-token", master.csrfToken)
         .send({
           email: rhEmail,
-          password: "senha-do-rh-empresa-a-bem-longa",
+          password: "senha-do-rh-empresa-a-bem-longa-2026",
           role: "rh",
           companyId: "empresa-a",
         })
@@ -684,7 +684,7 @@ describe("Identidade, sessão e autorização (e2e)", () => {
         .set("x-csrf-token", master.csrfToken)
         .send({
           email: "colaborador@empresa-b.test",
-          password: "senha-do-colaborador-b-bem-longa",
+          password: "senha-do-colaborador-b-bem-longa-2026",
           role: "colaborador",
           companyId: "empresa-b",
         })
@@ -700,14 +700,14 @@ describe("Identidade, sessão e autorização (e2e)", () => {
         .set("x-csrf-token", master.csrfToken)
         .send({
           email: "colaborador@empresa-a.test",
-          password: "senha-do-colaborador-a-bem-longa",
+          password: "senha-do-colaborador-a-bem-longa-2026",
           role: "colaborador",
           companyId: "empresa-a",
         })
         .expect(201);
       colaboradorCompanyAId = colaboradorA.body.id;
 
-      const rh = await login(rhEmail, "senha-do-rh-empresa-a-bem-longa");
+      const rh = await login(rhEmail, "senha-do-rh-empresa-a-bem-longa-2026");
       rhCookie = rh.cookie;
       rhCsrfToken = rh.csrfToken;
 
@@ -935,7 +935,7 @@ describe("Identidade, sessão e autorização (e2e)", () => {
         .set("x-csrf-token", rhCsrfToken)
         .send({
           email: "novo-admin@empresa-a.test",
-          password: "senha-bem-longa-qualquer-coisa",
+          password: "senha-bem-longa-qualquer-coisa-2026",
           role: "admin_tecnico",
           companyId: "empresa-a",
         })
