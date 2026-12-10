@@ -79,3 +79,14 @@ repositório, nos testes, nos commits nem na PR.
   servidor continuar sem responder, a mensagem diz isso e que a planilha não foi alterada,
   separada do erro de leitura do arquivo.
 - **Situação:** pronto (testes do helper `api/novaTentativa.ts` e da tela, com prova por mutação).
+
+### AJ-04 — Aba "Em admissão" em Colaboradores
+
+- **Pedido do RH:** a página de Colaboradores não tinha a aba "Em admissão", que a referência
+  mostra entre Ativos e Férias e ausências.
+- **Causa:** a aba e o grupo no servidor existem desde a T199 (vínculo previsto, sem vínculo
+  ativo), mas a T215 escondeu a aba da faixa (só abria pela URL), seguindo o desenho da referência
+  daquela época.
+- **Decisão:** ajuste visual direto: a aba volta a aparecer sempre, na ordem Ativos, Em admissão,
+  Férias e ausências, Escala de trabalho, Organograma, Desligados e Todos, com o total do servidor.
+- **Situação:** pronto (testes das abas, do teclado e da página, com prova por mutação).

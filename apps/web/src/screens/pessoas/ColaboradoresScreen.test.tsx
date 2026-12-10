@@ -552,7 +552,7 @@ describe("ColaboradoresScreen (T111 — funcional)", () => {
     );
   });
 
-  it("a aba Em admissão (só pela URL, T215) pede os previstos sem vínculo ativo", async () => {
+  it("a aba Em admissão pede os previstos sem vínculo ativo", async () => {
     render(
       <ColaboradoresScreen
         estado={{
@@ -2928,10 +2928,10 @@ describe("T199 — dashboard de Colaboradores", () => {
     expect(aba(/^Escala de trabalho/)).toHaveTextContent(
       /^Escala de trabalho$/,
     );
-    // T215 — "Em admissão" saiu da faixa de abas.
-    expect(
-      within(tablist()).queryByRole("tab", { name: /^Em admissão/ }),
-    ).toBeNull();
+    // T247 (AJ-04) — "Em admissão" volta à faixa de abas, com o total.
+    expect(aba(/^Em admissão/)).toHaveAccessibleName(
+      `Em admissão, ${CONTADORES.emAdmissao}`,
+    );
   });
 
   it("sem ativos: o cartão diz zero, a legenda zera e a barra não tem faixa", async () => {
@@ -2962,35 +2962,35 @@ describe("T199 — dashboard de Colaboradores", () => {
   it("teclado nas abas: setas, Home e End movem o foco; só a aba selecionada fica na ordem de tabulação", async () => {
     render(<ColaboradoresScreen empresaAtiva={EMPRESA} />);
     await screen.findByRole("table", { name: /^Colaboradores — Ativos/ });
-    // T215 — cinco abas aqui: Ativos, Férias e ausências, Escala de
-    // trabalho, Desligados e Todos (sem "Em admissão"; sem destino, sem
+    // T247 (AJ-04) — seis abas aqui: Ativos, Em admissão, Férias e
+    // ausências, Escala de trabalho, Desligados e Todos (sem destino, sem
     // Organograma).
     const abas = within(tablist()).getAllByRole("tab");
-    expect(abas.map((a) => a.tabIndex)).toEqual([0, -1, -1, -1, -1]);
+    expect(abas.map((a) => a.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
 
     abas[0]!.focus();
     fireEvent.keyDown(abas[0]!, { key: "ArrowRight" });
     expect(abas[1]).toHaveFocus();
     fireEvent.keyDown(abas[1]!, { key: "End" });
-    expect(abas[4]).toHaveFocus();
-    fireEvent.keyDown(abas[4]!, { key: "ArrowRight" });
+    expect(abas[5]).toHaveFocus();
+    fireEvent.keyDown(abas[5]!, { key: "ArrowRight" });
     expect(abas[0]).toHaveFocus();
     fireEvent.keyDown(abas[0]!, { key: "ArrowLeft" });
-    expect(abas[4]).toHaveFocus();
-    fireEvent.keyDown(abas[4]!, { key: "Home" });
+    expect(abas[5]).toHaveFocus();
+    fireEvent.keyDown(abas[5]!, { key: "Home" });
     expect(abas[0]).toHaveFocus();
     // Mover o foco não troca de aba (ativação manual: Enter, Espaço ou clique).
     expect(abas[0]).toHaveAttribute("aria-selected", "true");
 
-    fireEvent.click(abas[3]!);
+    fireEvent.click(abas[4]!);
     await screen.findByRole("table", { name: /^Colaboradores — Desligados/ });
     const depois = within(tablist()).getAllByRole("tab");
-    expect(depois[3]).toHaveAttribute("aria-selected", "true");
-    expect(depois.map((a) => a.tabIndex)).toEqual([-1, -1, -1, 0, -1]);
+    expect(depois[4]).toHaveAttribute("aria-selected", "true");
+    expect(depois.map((a) => a.tabIndex)).toEqual([-1, -1, -1, -1, 0, -1]);
     // O painel é rotulado pela aba selecionada.
     expect(screen.getByRole("tabpanel")).toHaveAttribute(
       "aria-labelledby",
-      depois[3]!.id,
+      depois[4]!.id,
     );
   });
 
@@ -5509,7 +5509,7 @@ describe("T209 — refinamento: cabeçalho, faixa de indicadores e filtros", () 
     ]);
   });
 
-  it("T215 — o que a referência tem: Exportar e Ausentes hoje; sem destino, sem Organograma; sem 'Em admissão'", async () => {
+  it("T215 — o que a referência tem: Exportar e Ausentes hoje; sem destino, sem Organograma; T247: com 'Em admissão'", async () => {
     vi.mocked(listarColaboradores).mockResolvedValue({
       ...paginado([colaborador1]),
       contadores: CONTADORES_REAIS,
@@ -5528,6 +5528,7 @@ describe("T209 — refinamento: cabeçalho, faixa de indicadores e filtros", () 
         .map((t) => t.textContent?.replace(/\d+$/, "")),
     ).toEqual([
       "Ativos",
+      "Em admissão",
       "Férias e ausências",
       "Escala de trabalho",
       "Desligados",
@@ -5977,7 +5978,7 @@ describe("T215 — abas da listagem", () => {
       .getAllByRole("tab")
       .map((t) => t.textContent?.replace(/\d+$/, ""));
 
-  it("com o serviço do Organograma: seis abas, na ordem (T215: sem Em admissão)", async () => {
+  it("com o serviço do Organograma: sete abas, na ordem (T247: com Em admissão)", async () => {
     render(
       <ColaboradoresScreen
         servicoDoOrganograma={servicoDoOrganogramaDeTeste}
@@ -5986,6 +5987,7 @@ describe("T215 — abas da listagem", () => {
     await screen.findByRole("table", { name: /^Colaboradores — Ativos/ });
     expect(nomesDasAbas()).toEqual([
       "Ativos",
+      "Em admissão",
       "Férias e ausências",
       "Escala de trabalho",
       "Organograma",
