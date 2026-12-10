@@ -496,9 +496,9 @@ describe("T226 — E-mails do sistema (e2e)", () => {
       expect(r.body.convite).toBe(true);
       const token = await tokenDoEmail(email, "convite");
       const recusas: [string, string[]][] = [
-        ["Gestora2026", ["too_short"]],
-        ["Gestorasenha", ["missing_number"]],
-        ["password1234", ["common_password"]],
+        ["Gest026", ["too_short"]],
+        ["Gestoras", ["missing_number"]],
+        ["senha123", ["common_password"]],
       ];
       for (const [senha, faltas] of recusas) {
         const recusa = await publico("/v1/auth/password/reset")
@@ -508,18 +508,18 @@ describe("T226 — E-mails do sistema (e2e)", () => {
         expect(recusa.body.faltas).toEqual(faltas);
         expect(JSON.stringify(recusa.body)).not.toContain(senha);
       }
-      // 12 com letra e número: aceita; o link recusado antes continua valendo.
+      // T246 — 8 com letra e número: aceita; o link recusado antes continua valendo.
       await publico("/v1/auth/password/reset")
-        .send({ token, newPassword: "Gestora2026a" })
+        .send({ token, newPassword: "Gesto26a" })
         .expect(204);
-      await login(email, "Gestora2026a");
+      await login(email, "Gesto26a");
     });
 
     it("T243: senha definida na criação da conta segue a regra única", async () => {
       const email = "senhacurta.emla@example.test";
       const recusas: [string, string[]][] = [
-        ["Gestora2026", ["too_short"]],
-        ["Gestorasenha", ["missing_number"]],
+        ["Gest026", ["too_short"]],
+        ["Gestoras", ["missing_number"]],
       ];
       for (const [password, faltas] of recusas) {
         const r = await post("/v1/users", rhA)
@@ -533,12 +533,12 @@ describe("T226 — E-mails do sistema (e2e)", () => {
       await post("/v1/users", rhA)
         .send({
           email,
-          password: "Gestora2026a",
+          password: "Gesto26a",
           role: "dp",
           companyId: empresaA,
         })
         .expect(201);
-      await login(email, "Gestora2026a");
+      await login(email, "Gesto26a");
     });
 
     it("T244 — D2: o nome opcional da conta vira o nome de exibição e a saudação das boas-vindas", async () => {

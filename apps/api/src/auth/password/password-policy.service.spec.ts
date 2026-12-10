@@ -7,32 +7,36 @@ import {
   exigirSenhaValida,
 } from "./password-policy.service";
 
-// T243 — uma só regra para todas as contas (painel e Portal): pelo menos 12
-// caracteres, com letra e número, nunca uma senha comum; máximo 256.
+// T243 — uma só regra para todas as contas (painel e Portal), com o mínimo
+// revisto pela T246: pelo menos 8 caracteres, com letra e número, nunca uma
+// senha comum; máximo 256.
 describe("PasswordPolicyService", () => {
   const service = new PasswordPolicyService();
 
-  it("os limites são 12 e 256", () => {
-    expect(PASSWORD_MIN_LENGTH).toBe(12);
+  it("os limites são 8 e 256 (T246)", () => {
+    expect(PASSWORD_MIN_LENGTH).toBe(8);
     expect(PASSWORD_MAX_LENGTH).toBe(256);
   });
 
-  it("aceita 12 caracteres com letra e número", () => {
-    expect(faltasDaSenha("Sintetica12a")).toEqual([]);
+  it("aceita 8 caracteres com letra e número (T246)", () => {
+    expect(faltasDaSenha("Sinte12a")).toEqual([]);
+    expect(service.isValid("Sinte12a")).toBe(true);
     expect(service.isValid("Sintetica12a")).toBe(true);
     expect(service.isValid("uma frase longa com 2 palavras")).toBe(true);
   });
 
-  it("recusa 11 caracteres, mesmo com letra e número", () => {
-    expect(faltasDaSenha("Sintetica1a")).toEqual(["too_short"]);
-    expect(service.validate("Sintetica1a")).toEqual([{ code: "too_short" }]);
+  it("recusa 7 caracteres, mesmo com letra e número (T246)", () => {
+    expect(faltasDaSenha("Sinte1a")).toEqual(["too_short"]);
+    expect(service.validate("Sinte1a")).toEqual([{ code: "too_short" }]);
   });
 
-  it("recusa 12 caracteres sem número", () => {
+  it("recusa 8 caracteres sem número", () => {
+    expect(faltasDaSenha("Sinteabc")).toEqual(["missing_number"]);
     expect(faltasDaSenha("Sinteticaabc")).toEqual(["missing_number"]);
   });
 
-  it("recusa 12 caracteres sem letra", () => {
+  it("recusa 8 caracteres sem letra", () => {
+    expect(faltasDaSenha("13572468")).toEqual(["missing_letter"]);
     expect(faltasDaSenha("123456789012")).toEqual(["missing_letter"]);
     expect(faltasDaSenha("1234-5678-90!")).toEqual(["missing_letter"]);
   });
@@ -47,10 +51,10 @@ describe("PasswordPolicyService", () => {
   });
 
   it("qualquer letra Unicode vale como letra; o tamanho conta code points", () => {
-    expect(faltasDaSenha("açãoéumaçã12")).toEqual([]);
-    // 11 code points com emoji (fora do BMP): ainda curta.
-    expect(faltasDaSenha("🔒 senha 12a")).toEqual(["too_short"]);
-    expect(faltasDaSenha("🔒 senha 12ab")).toEqual([]);
+    expect(faltasDaSenha("açãoé12a")).toEqual([]);
+    // 7 code points com emoji (fora do BMP): ainda curta.
+    expect(faltasDaSenha("🔒 sen 1")).toEqual(["too_short"]);
+    expect(faltasDaSenha("🔒 senh 1")).toEqual([]);
   });
 
   it("aceita até 256 e recusa acima", () => {
@@ -64,14 +68,16 @@ describe("PasswordPolicyService", () => {
     expect(faltasDaSenha("password1234")).toEqual(["common_password"]);
     expect(faltasDaSenha("Senha1234567")).toEqual(["common_password"]);
     expect(faltasDaSenha("QWERTY123456")).toEqual(["common_password"]);
+    // T246 — as comuns de 8 a 11 caracteres que a regra sozinha deixaria passar.
+    expect(faltasDaSenha("senha123")).toEqual(["common_password"]);
+    expect(faltasDaSenha("Abc12345")).toEqual(["common_password"]);
+    expect(faltasDaSenha("password1")).toEqual(["common_password"]);
+    expect(faltasDaSenha("qwerty123")).toEqual(["common_password"]);
     expect(service.isValid("CorrectHorseBatteryStaple1")).toBe(true);
   });
 
   it("senha comum curta aparece com as outras faltas", () => {
-    expect(faltasDaSenha("password1")).toEqual([
-      "too_short",
-      "common_password",
-    ]);
+    expect(faltasDaSenha("abc123")).toEqual(["too_short", "common_password"]);
   });
 });
 

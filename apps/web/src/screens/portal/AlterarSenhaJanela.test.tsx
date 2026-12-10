@@ -52,19 +52,19 @@ describe("AlterarSenhaJanela", () => {
     expect(screen.getByText(/Uma letra e um número/)).toHaveTextContent(
       "(pendente)",
     );
-    // T243 — 11 caracteres com letra e número: ainda não.
-    preencher("Antiga2026x", "Sintetica1a", "Sintetica1a");
+    // T246 — 7 caracteres com letra e número: ainda não.
+    preencher("Antiga2026x", "Sinte1a", "Sinte1a");
     expect(salvar).toBeDisabled();
-    expect(screen.getByText(/Pelo menos 12 caracteres/)).toHaveTextContent(
+    expect(screen.getByText(/Pelo menos 8 caracteres/)).toHaveTextContent(
       "(pendente)",
     );
-    // 12 sem número: ainda não.
-    preencher("Antiga2026x", "Sinteticaabc", "Sinteticaabc");
+    // 8 sem número: ainda não.
+    preencher("Antiga2026x", "Sinteabc", "Sinteabc");
     expect(salvar).toBeDisabled();
-    preencher("Antiga2026x", "Sintetica12a", "Sintetica12a");
+    preencher("Antiga2026x", "Sinte12a", "Sinte12a");
     expect(salvar).toBeEnabled();
     fireEvent.click(salvar);
-    expect(alterarSenha).toHaveBeenCalledWith("Antiga2026x", "Sintetica12a");
+    expect(alterarSenha).toHaveBeenCalledWith("Antiga2026x", "Sinte12a");
     expect(await screen.findByText(/Senha alterada/)).toBeInTheDocument();
   });
 

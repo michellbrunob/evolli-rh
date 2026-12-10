@@ -451,9 +451,9 @@ describe("T242 — proteções de conta e credencial (e2e)", () => {
       expect(curta.body.faltas).toEqual(
         expect.arrayContaining(["too_short", "missing_number"]),
       );
-      // A regra antiga do Portal (8+) aceitaria; a única exige 12+.
+      // T246 — 7 caracteres com letra e número: ainda curta.
       const portalAntiga = await post(`/v1/users/${alvo.id}/reactivate`, rhA)
-        .send({ password: "Cadeado2026" })
+        .send({ password: "Cadea26" })
         .expect(422);
       expect(portalAntiga.body.faltas).toEqual(["too_short"]);
       expect((await conta(alvo.email)).status).toBe("disabled");
