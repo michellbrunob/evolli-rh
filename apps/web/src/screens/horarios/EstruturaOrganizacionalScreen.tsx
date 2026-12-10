@@ -6,7 +6,7 @@
  * abas sublinhadas na ordem do bloco "Cargo e estrutura" da ficha (R-01):
  * Cargos, Departamentos, Áreas, Centros de custo e Unidades. Equipes ficam
  * fora da tela (R-02). Cada aba tem a mesma forma: busca e filtro de situação
- * em pílula (R-04), tabela num cartão com nome (código em cinza), o número de
+ * em pílula (R-04), tabela num cartão com nome (T247: sem código), o número de
  * colaboradores e o menu ⋯ (R-05, R-06, R-11), paginação pelo total do
  * servidor (R-12) e janelas estáveis para criar, editar, inativar e reativar
  * (R-07, R-13). A tela só orienta: quem recusa é o servidor.
@@ -367,8 +367,8 @@ export function EstruturaOrganizacionalScreen({
               type="search"
               className="estrutura__campo"
               autoComplete="off"
-              aria-label={`Buscar ${def.plural} por nome ou código`}
-              placeholder="Buscar por nome ou código"
+              aria-label={`Buscar ${def.plural} por nome`}
+              placeholder="Buscar por nome"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
             />
@@ -480,9 +480,6 @@ export function EstruturaOrganizacionalScreen({
                       <TableCell>
                         <span className="estrutura__item">
                           <span className="estrutura__nome">{item.nome}</span>
-                          <span className="estrutura__codigo">
-                            {item.codigo}
-                          </span>
                         </span>
                       </TableCell>
                       {def.pedeDepartamento ? (

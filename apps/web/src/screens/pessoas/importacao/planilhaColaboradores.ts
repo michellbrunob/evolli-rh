@@ -99,7 +99,7 @@ export type BlocoDoModelo =
   | "Pessoa"
   | "Contatos"
   | "Vínculo"
-  | "Lotação (códigos)"
+  | "Lotação"
   | "Contrato"
   | "Endereço"
   | "Hierarquia";
@@ -237,43 +237,43 @@ export const DEFINICAO_DAS_COLUNAS: readonly DefinicaoDaColuna[] = [
   {
     chave: "departamento_codigo",
     rotulo: "Departamento",
-    bloco: "Lotação (códigos)",
+    bloco: "Lotação",
     obrigatoria: true,
     formato:
-      "Código ou nome de um departamento ativo da empresa; o que não existir pode ser criado na conferência",
+      "Nome de um departamento ativo da empresa; o que não existir pode ser criado na conferência",
     largura: 18,
   },
   {
     chave: "area_codigo",
     rotulo: "Área",
-    bloco: "Lotação (códigos)",
+    bloco: "Lotação",
     obrigatoria: false,
-    formato: "Código ou nome de uma área ativa do departamento informado",
+    formato: "Nome de uma área ativa do departamento informado",
     largura: 14,
   },
   {
     chave: "cargo_codigo",
     rotulo: "Cargo",
-    bloco: "Lotação (códigos)",
+    bloco: "Lotação",
     obrigatoria: true,
     formato:
-      "Código ou nome de um cargo ativo da empresa; o que não existir pode ser criado na conferência",
+      "Nome de um cargo ativo da empresa; o que não existir pode ser criado na conferência",
     largura: 16,
   },
   {
     chave: "unidade_codigo",
     rotulo: "Unidade",
-    bloco: "Lotação (códigos)",
+    bloco: "Lotação",
     obrigatoria: false,
-    formato: "Código ou nome de uma unidade ativa da empresa",
+    formato: "Nome de uma unidade ativa da empresa",
     largura: 14,
   },
   {
     chave: "centro_custo_codigo",
     rotulo: "Centro de custo",
-    bloco: "Lotação (códigos)",
+    bloco: "Lotação",
     obrigatoria: false,
-    formato: "Código ou nome de um centro de custo ativo da empresa",
+    formato: "Nome de um centro de custo ativo da empresa",
     largura: 16,
   },
   {

@@ -70,11 +70,9 @@ export const FALHA_DOS_CATALOGOS =
 /** Quanto esperar depois da última marcação para contar. */
 export const ESPERA_DA_CONTAGEM_MS = 250;
 
-export function rotuloDaReferencia(ref: {
-  nome: string;
-  codigo: string;
-}): string {
-  return `${ref.nome} (${ref.codigo})`;
+/** T247 (AJ-10) — só o nome, como em todo o sistema. */
+export function rotuloDaReferencia(ref: { nome: string }): string {
+  return ref.nome;
 }
 
 function alternar<T>(lista: readonly T[], valor: T): T[] {

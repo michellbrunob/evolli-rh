@@ -50,7 +50,7 @@ export function mensagemDaGravacao(
     return `Já existe ${g(def, "um", "uma")} ${def.singular} ${g(def, "inativo", "inativa")} com este nome. Reative ${g(def, "o", "a")} da lista em vez de criar outr${g(def, "o", "a")}.`;
   }
   if (status === 409 && codigo === "codigo_indisponivel") {
-    return "Não há código livre para este nome. Use outro nome.";
+    return "Não foi possível criar com este nome. Use outro nome.";
   }
   if (status === 403) return "Seu perfil não tem permissão para esta ação.";
   if (status === 404) {
@@ -229,11 +229,6 @@ export function JanelaDoItem({
     <Dialog
       aberto={pedido !== null}
       titulo={editando ? `Editar ${def.singular}` : rotuloDeNovo(def)}
-      {...(editando
-        ? {}
-        : {
-            descricao: `O código é gerado pelo sistema a partir do nome.`,
-          })}
       onFechar={onFechar}
       bloqueado={salvando}
       alterado={alterado}
@@ -386,13 +381,6 @@ export function JanelaDoItem({
               ? "Não foi possível carregar as empresas. Feche a janela e tente de novo."
               : "Nenhuma empresa disponível para o seu perfil."}
           </p>
-        ) : null}
-
-        {editando ? (
-          <div className="estrutura-janela__leitura">
-            <span className="estrutura-janela__rotulo">Código</span>
-            <code>{editando.codigo}</code>
-          </div>
         ) : null}
 
         {erroGeral ? (

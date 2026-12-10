@@ -184,19 +184,17 @@ describe("T233 — Estrutura organizacional", () => {
     expect(screen.queryByText("Auditado")).toBeNull();
   });
 
-  it("tabela: nome com código em cinza, colaboradores, situação e total por quantidade", async () => {
+  it("tabela: só o nome (T247, AJ-10: sem código), colaboradores, situação e total por quantidade", async () => {
     await montar();
     const linhas = screen.getAllByRole("row").slice(1);
     expect(linhas).toHaveLength(2);
     const [primeira, segunda] = linhas as [HTMLElement, HTMLElement];
-    expect(within(primeira).getByText("ANALISTA")).toHaveClass(
-      "estrutura__codigo",
-    );
+    expect(within(primeira).queryByText("ANALISTA")).toBeNull();
     expect(
       within(primeira)
         .getAllByRole("cell")
         .map((c) => c.textContent),
-    ).toEqual(["Analista (teste)ANALISTA", "3", "Ativo", ""]);
+    ).toEqual(["Analista (teste)", "3", "Ativo", ""]);
     expect(within(segunda).getAllByRole("cell")[1]).toHaveTextContent("0");
     expect(within(segunda).getByText("Inativo")).toBeInTheDocument();
     expect(screen.getByText("2 cargos")).toBeInTheDocument();
@@ -290,7 +288,7 @@ describe("T233 — Estrutura organizacional", () => {
       vi.mocked(listarCargos).mockClear();
       fireEvent.change(
         screen.getByRole("searchbox", {
-          name: "Buscar cargos por nome ou código",
+          name: "Buscar cargos por nome",
         }),
         { target: { value: "  anal " } },
       );
@@ -385,9 +383,7 @@ describe("T233 — Estrutura organizacional", () => {
     fireEvent.click(screen.getByRole("button", { name: "Novo cargo" }));
     const janela = await screen.findByRole("dialog", { name: "Novo cargo" });
     expect(within(janela).queryByLabelText(/Código/)).toBeNull();
-    expect(janela).toHaveTextContent(
-      "O código é gerado pelo sistema a partir do nome.",
-    );
+    expect(janela).not.toHaveTextContent(/código/i);
     fireEvent.click(within(janela).getByRole("button", { name: "Criar" }));
     expect(await within(janela).findByText("Informe o nome.")).toBeVisible();
     expect(criarCargo).not.toHaveBeenCalled();
@@ -461,7 +457,7 @@ describe("T233 — Estrutura organizacional", () => {
     );
   });
 
-  it("editar pelo menu ⋯ troca só o nome; o código fica só para leitura", async () => {
+  it("editar pelo menu ⋯ troca só o nome; o código não aparece (T247, AJ-10)", async () => {
     vi.mocked(atualizarCargo).mockResolvedValue({
       ...analista,
       nome: "Analista sênior",
@@ -478,7 +474,7 @@ describe("T233 — Estrutura organizacional", () => {
     expect(within(janela).getByLabelText(/Nome/)).toHaveValue(
       "Analista (teste)",
     );
-    expect(janela).toHaveTextContent("ANALISTA");
+    expect(janela).not.toHaveTextContent("ANALISTA");
     fireEvent.change(within(janela).getByLabelText(/Nome/), {
       target: { value: "Analista sênior" },
     });

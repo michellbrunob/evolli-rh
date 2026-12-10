@@ -154,3 +154,14 @@ repositório, nos testes, nos commits nem na PR.
 - **Feito (parte 2):** a Área usa o mesmo seletor: busca nas áreas do departamento escolhido,
   «Criar área …» (nasce nesse departamento, só com o nome), lápis e lixeira para o RH.
 - **Situação:** pronto (testes da tela, prova por mutação).
+
+### AJ-10 — Só o nome nas estruturas, em todo o sistema
+
+- **Pedido do RH:** sem código de cargo, departamento, área, centro de custo e unidade em nenhuma
+  tela ou formulário; só o nome, como na referência.
+- **Feito:** Estrutura organizacional (lista sem o código, busca "por nome", janelas de criar e
+  editar sem o código), filtros de Colaboradores, dados contratuais e histórico funcional da
+  ficha, e a importação (modelo "Lotação" pede o nome; a conferência não mostra código). O
+  código segue interno, gerado pelo servidor, e a importação ainda aceita código por
+  compatibilidade. Códigos de empresa e de jornada ficam como estão.
+- **Situação:** pronto (testes das telas afetadas).

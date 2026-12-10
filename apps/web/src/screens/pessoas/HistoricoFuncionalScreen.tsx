@@ -472,9 +472,7 @@ export function HistoricoFuncionalScreen({
     for (const [id, rotulo, lista] of candidatos) {
       if (id) {
         const item = lista.find((x) => x.id === id);
-        return item
-          ? `${rotulo}: ${item.codigo} — ${item.nome}`
-          : `${rotulo} ${id.slice(0, 8)}`;
+        return item ? `${rotulo}: ${item.nome}` : `${rotulo} ${id.slice(0, 8)}`;
       }
     }
     return "—";
@@ -488,30 +486,30 @@ export function HistoricoFuncionalScreen({
       case "unidade":
         return unidadesLista
           .filter((u) => u.status === "ativo")
-          .map((u) => ({ id: u.id, rotulo: `${u.codigo} — ${u.nome}` }));
+          .map((u) => ({ id: u.id, rotulo: u.nome }));
       case "departamento":
         return departamentosLista
           .filter((d) => d.status === "ativo")
-          .map((d) => ({ id: d.id, rotulo: `${d.codigo} — ${d.nome}` }));
+          .map((d) => ({ id: d.id, rotulo: d.nome }));
       case "area":
         return areasLista
           .filter(
             (a) =>
               a.status === "ativo" && a.departamentoId === departamentoIdArea,
           )
-          .map((a) => ({ id: a.id, rotulo: `${a.codigo} — ${a.nome}` }));
+          .map((a) => ({ id: a.id, rotulo: a.nome }));
       case "equipe":
         return equipesLista
           .filter((e) => e.status === "ativo")
-          .map((e) => ({ id: e.id, rotulo: `${e.codigo} — ${e.nome}` }));
+          .map((e) => ({ id: e.id, rotulo: e.nome }));
       case "cargo":
         return cargosLista
           .filter((c) => c.status === "ativo")
-          .map((c) => ({ id: c.id, rotulo: `${c.codigo} — ${c.nome}` }));
+          .map((c) => ({ id: c.id, rotulo: c.nome }));
       case "centroCusto":
         return centrosCustoLista
           .filter((c) => c.status === "ativo")
-          .map((c) => ({ id: c.id, rotulo: `${c.codigo} — ${c.nome}` }));
+          .map((c) => ({ id: c.id, rotulo: c.nome }));
       default:
         return [];
     }
@@ -1427,7 +1425,7 @@ export function HistoricoFuncionalScreen({
                         <option value="">Selecione…</option>
                         {departamentosAtivos.map((d) => (
                           <option key={d.id} value={d.id}>
-                            {d.codigo} — {d.nome}
+                            {d.nome}
                           </option>
                         ))}
                       </select>
@@ -1721,7 +1719,7 @@ export function HistoricoFuncionalScreen({
                             <option value="">Selecione…</option>
                             {departamentosAtivos.map((d) => (
                               <option key={d.id} value={d.id}>
-                                {d.codigo} — {d.nome}
+                                {d.nome}
                               </option>
                             ))}
                           </select>

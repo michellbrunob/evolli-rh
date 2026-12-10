@@ -2153,7 +2153,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     const gaveta = await abrirGaveta();
     expect(gaveta).toHaveAttribute("aria-modal", "true");
     await within(gaveta).findByRole("checkbox", {
-      name: "Administrativo (teste) (ADM)",
+      name: "Administrativo (teste)",
     });
     expect(
       within(gaveta)
@@ -2174,10 +2174,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     )
       .getAllByRole("checkbox")
       .map((c) => (c as HTMLInputElement).labels?.[0]?.textContent);
-    expect(deps).toEqual([
-      "Administrativo (teste) (ADM)",
-      "Operações (teste) (OPS)",
-    ]);
+    expect(deps).toEqual(["Administrativo (teste)", "Operações (teste)"]);
     expect(
       within(within(gaveta).getByRole("group", { name: "Nível" }))
         .getAllByRole("checkbox")
@@ -2225,7 +2222,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     const gaveta = await abrirGaveta();
     fireEvent.click(
       await within(gaveta).findByRole("checkbox", {
-        name: "Operações (teste) (OPS)",
+        name: "Operações (teste)",
       }),
     );
     // Rascunho: a listagem não muda enquanto se marca.
@@ -2250,7 +2247,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     });
     expect(
       within(ativos).getByRole("button", {
-        name: "Remover filtro Departamento: Operações (teste) (OPS)",
+        name: "Remover filtro Departamento: Operações (teste)",
       }),
     ).toBeInTheDocument();
     expect(
@@ -2332,7 +2329,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     fireEvent.click(within(gaveta).getByRole("button", { name: "CLT" }));
     fireEvent.click(
       await within(gaveta).findByRole("checkbox", {
-        name: "Analista (teste) (ANALISTA)",
+        name: "Analista (teste)",
       }),
     );
     fireEvent.click(
@@ -2344,7 +2341,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     );
     expect(
       within(gaveta).getByRole("checkbox", {
-        name: "Analista (teste) (ANALISTA)",
+        name: "Analista (teste)",
       }),
     ).not.toBeChecked();
   });
@@ -2356,11 +2353,11 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     abrirAba("Todos");
     await waitFor(() => expect(ultimaLeituraDaLista().grupo).toBeUndefined());
     await filtrarPelaGaveta(
-      ["Departamento", "Administrativo (teste) (ADM)"],
-      ["Área", "Fiscal (teste) (FIS)"],
-      ["Centro de custo", "Centro 100 (teste) (CC100)"],
-      ["Unidade", "Unidade SP (teste) (SP)"],
-      ["Cargo", "Técnico (teste) (TECNICO)"],
+      ["Departamento", "Administrativo (teste)"],
+      ["Área", "Fiscal (teste)"],
+      ["Centro de custo", "Centro 100 (teste)"],
+      ["Unidade", "Unidade SP (teste)"],
+      ["Cargo", "Técnico (teste)"],
       ["Nível", "Sênior"],
       ["Tipo de contrato", "CLT"],
       ["Tipo de contrato", "PJ"],
@@ -2386,11 +2383,11 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
     ).toEqual([
-      "Remover filtro Departamento: Administrativo (teste) (ADM)",
-      "Remover filtro Área: Fiscal (teste) (FIS)",
-      "Remover filtro Centro de custo: Centro 100 (teste) (CC100)",
-      "Remover filtro Unidade: Unidade SP (teste) (SP)",
-      "Remover filtro Cargo: Técnico (teste) (TECNICO)",
+      "Remover filtro Departamento: Administrativo (teste)",
+      "Remover filtro Área: Fiscal (teste)",
+      "Remover filtro Centro de custo: Centro 100 (teste)",
+      "Remover filtro Unidade: Unidade SP (teste)",
+      "Remover filtro Cargo: Técnico (teste)",
       "Remover filtro Nível: Sênior",
       "Remover filtro Tipo: CLT",
       "Remover filtro Tipo: PJ",
@@ -2404,9 +2401,9 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
   it("dois do mesmo grupo: qualquer um deles; remover um chip mantém o outro, a busca e a aba", async () => {
     await montarPronto();
     await filtrarPelaGaveta(
-      ["Departamento", "Administrativo (teste) (ADM)"],
-      ["Departamento", "Operações (teste) (OPS)"],
-      ["Cargo", "Analista (teste) (ANALISTA)"],
+      ["Departamento", "Administrativo (teste)"],
+      ["Departamento", "Operações (teste)"],
+      ["Cargo", "Analista (teste)"],
     );
     await waitFor(() =>
       expect(ultimaLeituraDaLista().departamentos).toEqual([
@@ -2416,7 +2413,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     );
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Remover filtro Departamento: Administrativo (teste) (ADM)",
+        name: "Remover filtro Departamento: Administrativo (teste)",
       }),
     );
     await waitFor(() =>
@@ -2432,12 +2429,12 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     const gaveta = await abrirGaveta();
     expect(
       await within(gaveta).findByRole("checkbox", {
-        name: "Operações (teste) (OPS)",
+        name: "Operações (teste)",
       }),
     ).toBeChecked();
     expect(
       within(gaveta).getByRole("checkbox", {
-        name: "Administrativo (teste) (ADM)",
+        name: "Administrativo (teste)",
       }),
     ).not.toBeChecked();
   });
@@ -2448,7 +2445,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
       contadores: { ...contados([]), ativos: 40, inativos: 7, total: 47 },
     });
     await montarPronto();
-    await filtrarPelaGaveta(["Departamento", "Operações (teste) (OPS)"]);
+    await filtrarPelaGaveta(["Departamento", "Operações (teste)"]);
     await waitFor(() =>
       expect(ultimaLeituraDaLista().departamentos).toEqual([DEP_OPS.id]),
     );
@@ -2476,7 +2473,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     });
     await montarPronto();
     await filtrarPelaGaveta(
-      ["Departamento", "Administrativo (teste) (ADM)"],
+      ["Departamento", "Administrativo (teste)"],
       ["Gênero", "Masculino"],
     );
     await waitFor(() =>
@@ -2501,7 +2498,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     buscar("Bruno");
     await waitFor(() => expect(ultimaLeituraDaLista().busca).toBe("Bruno"));
     vi.mocked(listarColaboradores).mockResolvedValue(paginado([]));
-    await filtrarPelaGaveta(["Departamento", "Operações (teste) (OPS)"]);
+    await filtrarPelaGaveta(["Departamento", "Operações (teste)"]);
     expect(
       await screen.findByText(
         "Nenhum colaborador encontrado com estes filtros",
@@ -2581,7 +2578,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     fireEvent.click(within(gaveta).getByRole("button", { name: "Recarregar" }));
     expect(
       await within(gaveta).findByRole("checkbox", {
-        name: "Administrativo (teste) (ADM)",
+        name: "Administrativo (teste)",
       }),
     ).toBeInTheDocument();
     expect(vi.mocked(listarDepartamentos).mock.calls.length).toBe(leituras + 1);
@@ -4506,8 +4503,8 @@ describe("T199 (revisão B6/B7) — foco nos filtros, nos chips e na recarga dos
 
   it.each([
     ["Tipo de contrato", "PJ"],
-    ["Departamento", "Administrativo (teste) (ADM)"],
-    ["Cargo", "Administrativo (teste) (ADM)"],
+    ["Departamento", "Administrativo (teste)"],
+    ["Cargo", "Administrativo (teste)"],
   ])(
     "B6 — aplicar %s com a resposta pendente: o botão Filtrar segue habilitado e com o foco",
     async (grupo, opcao) => {
@@ -4705,7 +4702,7 @@ describe("T199 (revisão B6/B7) — foco nos filtros, nos chips e na recarga dos
     expect(
       within(
         within(gaveta).getByRole("group", { name: "Departamento" }),
-      ).getByRole("checkbox", { name: "Administrativo (teste) (ADM)" }),
+      ).getByRole("checkbox", { name: "Administrativo (teste)" }),
     ).toBeInTheDocument();
     expect(
       vi

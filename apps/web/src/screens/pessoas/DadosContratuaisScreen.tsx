@@ -220,7 +220,7 @@ export function DadosContratuaisScreen({
       setTabelas(tabelasRes.itens);
       const org = new Map<string, string>();
       const add = (itens: { id: string; codigo: string; nome: string }[]) => {
-        for (const i of itens) org.set(i.id, `${i.codigo} — ${i.nome}`);
+        for (const i of itens) org.set(i.id, i.nome);
       };
       add(unidades.itens);
       add(departamentos.itens);
@@ -230,7 +230,7 @@ export function DadosContratuaisScreen({
       add(centros.itens);
       setMapaOrg(org);
       const emp = new Map<string, string>();
-      for (const e of empresas.itens) emp.set(e.id, `${e.codigo} — ${e.nome}`);
+      for (const e of empresas.itens) emp.set(e.id, e.nome);
       setMapaEmpresa(emp);
     } catch {
       // Sem catálogos: nomes caem para o id; a tela continua funcional.
@@ -391,7 +391,7 @@ export function DadosContratuaisScreen({
   function rotuloCargo(id: string | null): string {
     if (!id) return "—";
     const c = cargosPorId.get(id);
-    return c ? `${c.codigo} — ${c.nome}` : id;
+    return c ? c.nome : id;
   }
 
   function rotuloTabela(id: string): string {

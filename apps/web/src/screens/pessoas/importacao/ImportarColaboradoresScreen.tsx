@@ -1173,7 +1173,6 @@ function TabelaDeNovos({ itens }: { readonly itens: readonly ItemNovo[] }) {
         <thead>
           <tr>
             <th scope="col">Tipo</th>
-            <th scope="col">Código</th>
             <th scope="col">Nome</th>
             <th scope="col">Linhas</th>
           </tr>
@@ -1182,7 +1181,6 @@ function TabelaDeNovos({ itens }: { readonly itens: readonly ItemNovo[] }) {
           {itens.map((item) => (
             <tr key={item.chave}>
               <td>{item.tipo === "departamento" ? "Departamento" : "Cargo"}</td>
-              <td>{item.codigo ?? "Gerado pelo nome"}</td>
               <td>{item.nome}</td>
               <td>{item.linhas.join(", ")}</td>
             </tr>

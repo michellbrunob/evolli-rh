@@ -226,7 +226,7 @@ describe("passo 1 — modelo e arquivo", () => {
     ).toHaveTextContent("Obrigatória");
     expect(
       within(colunas).getByRole("row", { name: /^Unidade/ }),
-    ).toHaveTextContent("Lotação (códigos)Opcional");
+    ).toHaveTextContent("LotaçãoOpcional");
     // Nenhuma coluna de empresa: a importação usa a empresa selecionada.
     expect(colunas).not.toHaveTextContent(/CNPJ|Empresa/);
     expect(await screen.findByText(/Empresa Alfa/)).toBeInTheDocument();
