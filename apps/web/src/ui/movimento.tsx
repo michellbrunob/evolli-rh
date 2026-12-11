@@ -6,6 +6,7 @@
  * - `Esqueleto`: linhas que pulsam enquanto o conteúdo carrega, com o texto
  *   para leitor de tela;
  * - `Revelar`: o conteúdo carregado surge (opacidade e foco);
+ * - `BarraNoTopo` (T252): a faixa que corre no topo durante a espera;
  * - `AvisoAnimado`: a mensagem de resultado sobe de leve; no sucesso, um ✓
  *   se desenha;
  *
@@ -90,6 +91,29 @@ export function Esqueleto({
             <span key={i} className="ev-esqueleto__linha" aria-hidden="true" />
           ))
         : null}
+    </div>
+  );
+}
+
+/**
+ * T252 — a barra contínua no topo da tela (padrão de mercado para "algo
+ * está carregando"). Decorativa: quem anuncia a espera é a região `status`
+ * da tela. Com `esqueleto`, fica escondida e só aparece (CSS `:has`)
+ * enquanto houver linhas de esqueleto na tela — uma só, na raiz.
+ */
+export function BarraNoTopo({
+  esqueleto = false,
+}: {
+  readonly esqueleto?: boolean;
+}) {
+  return (
+    <div
+      className={
+        esqueleto ? "ev-barra-topo ev-barra-topo--esqueleto" : "ev-barra-topo"
+      }
+      aria-hidden="true"
+    >
+      <span className="ev-barra-topo__faixa" />
     </div>
   );
 }

@@ -21,6 +21,8 @@ import {
 // Os tokens valem para todas as páginas, públicas também (Termos,
 // Privacidade, Ajuda, ativação): sem eles, abertas direto, vinham sem estilo.
 import "./tokens.css";
+import { TelaDeAbertura } from "./abertura/TelaDeAbertura";
+import { BarraNoTopo } from "../ui/movimento";
 
 // T216 — cada lado num pacote próprio: o link público baixa só a página de
 // resposta (leve), sem o shell autenticado e as telas do sistema.
@@ -133,33 +135,38 @@ export function RaizDaAplicacao() {
     };
   }, []);
 
+  // T252 — enquanto o código da tela chega, a abertura (nunca a tela em
+  // branco); e a barra do topo das esperas com esqueleto, uma só.
   return (
-    <Suspense fallback={null}>
-      {avaliacao !== null ? (
-        <AvaliarAtendimento key={avaliacao} token={avaliacao} />
-      ) : recrutamento?.tela === "pesquisa" ? (
-        <PesquisaDoCandidato
-          key={recrutamento.token}
-          token={recrutamento.token}
-        />
-      ) : recrutamento !== null ? (
-        <RecrutamentoPublico
-          key={JSON.stringify(recrutamento)}
-          rota={recrutamento}
-        />
-      ) : institucional !== null ? (
-        <PaginaInstitucional pagina={institucional} />
-      ) : portal === "ativar" ? (
-        <AtivarAcessoDoPortal />
-      ) : portal === "primeiro-acesso" ? (
-        <PrimeiroAcessoDoPortal />
-      ) : redefinicao ? (
-        <RedefinirSenha />
-      ) : token !== null ? (
-        <ResponderPesquisa key={token} token={token} />
-      ) : (
-        <AutenticacaoApp />
-      )}
-    </Suspense>
+    <>
+      <BarraNoTopo esqueleto />
+      <Suspense fallback={<TelaDeAbertura mensagem="Carregando…" />}>
+        {avaliacao !== null ? (
+          <AvaliarAtendimento key={avaliacao} token={avaliacao} />
+        ) : recrutamento?.tela === "pesquisa" ? (
+          <PesquisaDoCandidato
+            key={recrutamento.token}
+            token={recrutamento.token}
+          />
+        ) : recrutamento !== null ? (
+          <RecrutamentoPublico
+            key={JSON.stringify(recrutamento)}
+            rota={recrutamento}
+          />
+        ) : institucional !== null ? (
+          <PaginaInstitucional pagina={institucional} />
+        ) : portal === "ativar" ? (
+          <AtivarAcessoDoPortal />
+        ) : portal === "primeiro-acesso" ? (
+          <PrimeiroAcessoDoPortal />
+        ) : redefinicao ? (
+          <RedefinirSenha />
+        ) : token !== null ? (
+          <ResponderPesquisa key={token} token={token} />
+        ) : (
+          <AutenticacaoApp />
+        )}
+      </Suspense>
+    </>
   );
 }
