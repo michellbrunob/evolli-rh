@@ -164,7 +164,10 @@ export class FilaDeEmail implements OnModuleInit, OnModuleDestroy {
         texto: permitido ? p.conteudo.texto : null,
         situacao,
         expiraEm: p.expiraEm ?? null,
-        ...(p.enviarApos ? { proximaTentativaEm: p.enviarApos } : {}),
+        // T251 — a hora vem do relógio da API, o mesmo do `processar`; com
+        // o `now()` do banco, um relógio do banco poucos ms adiantado deixava
+        // o e-mail recém-pedido "ainda não na hora" da rodada seguinte.
+        proximaTentativaEm: p.enviarApos ?? new Date(),
         origem: p.origem ?? null,
         origemId: p.origemId ?? null,
       },
@@ -221,15 +224,27 @@ export class FilaDeEmail implements OnModuleInit, OnModuleDestroy {
       });
       if (aberta && cabeNaJanela(aberta.proximaTentativaEm, agora)) {
         // O início da janela é o do primeiro evento (fim − janela).
-        const m = await montar(
-          new Date(aberta.proximaTentativaEm.getTime() - janelaMs),
-        );
+        const inicioDaAberta = aberta.proximaTentativaEm.getTime() - janelaMs;
+        // T251 — eventos simultâneos podem pegar a trava fora de ordem: se
+        // este aconteceu antes do evento que abriu a janela, ele é o
+        // primeiro, e a janela passa a contar dele (senão ficaria de fora).
+        const recua = agora.getTime() < inicioDaAberta;
+        const inicio = recua ? agora : new Date(inicioDaAberta);
+        const m = await montar(inicio);
         const x = await tx.emailEnvio.updateMany({
           where: { id: aberta.id, situacao: "pendente", tentativas: 0 },
           data: {
             assunto: m.assunto.slice(0, 200),
             html: m.conteudo.html,
             texto: m.conteudo.texto,
+            ...(recua
+              ? {
+                  proximaTentativaEm: fimDaJanelaDeAgrupamento(
+                    inicio,
+                    janelaMs,
+                  ),
+                }
+              : {}),
           },
         });
         if (x.count > 0) {

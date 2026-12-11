@@ -200,6 +200,29 @@ describe("T226 — fila: aviso agrupado em 30 min (R-12, D8)", () => {
     expect(inicios[1]!.toISOString()).toBe(minutos(0).toISOString());
   });
 
+  it("T251: evento que pega a trava depois, mas aconteceu antes, recua o início da janela para ele", async () => {
+    const t = montar(["gestor@example.test"]);
+    const inicios: Date[] = [];
+    const montagem = async (inicio: Date) => {
+      inicios.push(inicio);
+      return { assunto: `n=${inicios.length}`, conteudo: CONTEUDO };
+    };
+    const ms = (n: number) => new Date(minutos(0).getTime() + n);
+    // B aconteceu em 12:00:00.000, mas A (12:00:00.050) abriu a janela.
+    await t.fila.enfileirarAgrupado(base, montagem, ms(50));
+    const r = await t.fila.enfileirarAgrupado(base, montagem, ms(0));
+    expect(r).toMatchObject({ agrupado: true, id: t.linhas[0]!.id });
+    expect(t.linhas).toHaveLength(1);
+    // A contagem de B começa nele, e a janela (e o envio) também.
+    expect(inicios[1]!.toISOString()).toBe(ms(0).toISOString());
+    expect(t.linhas[0]!.proximaTentativaEm.toISOString()).toBe(
+      minutos(30).toISOString(),
+    );
+    // Um terceiro, depois, conta do novo início.
+    await t.fila.enfileirarAgrupado(base, montagem, minutos(5));
+    expect(inicios[2]!.toISOString()).toBe(ms(0).toISOString());
+  });
+
   it("depois da janela, o evento abre outra", async () => {
     const t = montar(["gestor@example.test"]);
     const m = async () => ({ assunto: "x", conteudo: CONTEUDO });
