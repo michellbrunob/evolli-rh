@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 248,
-  "lastRecordedTask": 249,
+  "lastIntegratedTask": 249,
+  "lastRecordedTask": 252,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T249",
-    "status": "recrutamento_campos_espacos_em_andamento",
-    "reason": "T248 (animação própria no painel da tela de entrada) integrada em main pela PR #238 (squash 2a563874); convergida no primeiro commit da T249. T247 (ajustes do RH) segue aberta na própria branch. T249 (campos, espaços e ícones de Vagas e Banco de talentos como na referência) em andamento, conforme docs/decisions/t249-recrutamento-campos-espacos.md."
+    "id": "T252",
+    "status": "animacoes_de_espera_em_andamento",
+    "reason": "T249 (Recrutamento: campos, espaços e ícones de Vagas e Banco) integrada em main pela PR #239 (squash cc7ea917); convergida no primeiro commit da T252 (o mesmo registro da T251). T247 (ajustes do RH), T250 (módulo Auditoria) e T251 (fila de e-mail) seguem abertas nas próprias branches. T252 (animações de espera do mercado: abertura com a marca pulsando e barra no topo, esqueleto nas listas e fichas, anel nos botões em ação e barra de progresso na importação) em andamento, conforme docs/decisions/t252-animacoes-de-espera.md."
   },
   "openDeliveries": [
     {
-      "id": "T249",
+      "id": "T252",
       "pullRequest": null,
-      "status": "recrutamento_campos_espacos_em_andamento"
+      "status": "animacoes_de_espera_em_andamento"
     }
   ],
   "requiredArtifacts": [

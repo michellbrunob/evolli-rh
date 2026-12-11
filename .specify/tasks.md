@@ -3955,8 +3955,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** qualquer biblioteca, vídeo ou recurso externo.
 
 146.  **T249 - Recrutamento: campos, espaços e ícones de Vagas e Banco de talentos**
-      - **Estado:** em andamento na própria branch, a partir do squash da T248 em `main`
-        (`2a563874`, PR #238). Sem PR, em paralelo à T247.
+      - **Estado:** integrada em `main` pela PR #239 (squash `cc7ea917`, 11/12/2026). Convergida
+        no primeiro commit da T251.
       - **Objetivo:** novo pente fino visual de Vagas (lista, Nova vaga, vaga, funil, ficha e
         janelas) e do Banco de talentos contra a referência, medida tela a tela: campos com o
         padrão do sistema (cantos de 8 px, texto a 14 px da borda, contador dentro do campo),
@@ -3966,6 +3966,37 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** importação de currículos (na referência usa leitura automática, fora
         da v1), regras e textos do Recrutamento, e a cor da borda dos campos (fica a do sistema,
         com contraste mínimo de 3:1).
+
+147.  **T250 - Módulo Auditoria: consulta da trilha**
+      - **Estado:** em andamento na própria branch (`claude/t250-auditoria-consulta`), a partir
+        do squash da T248 em `main` (`2a563874`, PR #238). Sem PR; o registro completo vive na
+        branch dela.
+      - **Objetivo:** dar tela à trilha de auditoria (R-234 da T242), só para o master técnico.
+
+148.  **T251 - Fila de e-mail: testes determinísticos (um relógio só)**
+      - **Estado:** em andamento na própria branch, a partir do squash da T249 em `main`
+        (`cc7ea917`, PR #239). Sem PR, em paralelo à T247 e à T250.
+      - **Objetivo:** tirar a instabilidade dos testes da fila de e-mail sem mudar regra: a hora
+        de "pronto para sair" do e-mail passa a vir do mesmo relógio da rodada da fila, e a
+        janela de 30 min do aviso agrupado ao gestor passa a contar do evento que de fato veio
+        primeiro, mesmo quando dois eventos simultâneos pegam a trava fora de ordem, conforme o
+        [documento de decisão](../docs/decisions/t251-fila-email-relogio-unico.md).
+      - **Fora de escopo:** outras suítes instáveis e qualquer mudança de prioridade, limite,
+        lista permitida ou janela.
+
+149.  **T252 - Animações de espera (abertura, barra no topo, esqueleto, botões e progresso)**
+      - **Estado:** em andamento na própria branch, a partir do squash da T249 em `main`
+        (`cc7ea917`, PR #239). Sem PR, em paralelo à T247, à T250 e à T251.
+      - **Objetivo:** trocar as esperas paradas pelos padrões de mercado aprovados pela
+        proprietária em 11/12/2026 (o conjunto): a abertura ("Verificando sessão…") com a marca
+        pulsando e a barra contínua no topo; a barra no topo também enquanto uma tela abre;
+        esqueleto com brilho nas listas e fichas que carregam; anel pequeno nos botões em ação
+        ("Salvando…", "Enviando…"); e barra de progresso na importação, conforme o
+        [documento de decisão](../docs/decisions/t252-animacoes-de-espera.md). Só CSS
+        (`transform`/`opacity`), cores do tema, parado com movimento reduzido e anunciado ao
+        leitor de tela.
+      - **Fora de escopo:** biblioteca de animação nova, vídeo, recurso externo e mudança de
+        regra, texto ou fluxo das telas.
 
 ## Regra obrigatória para as próximas tarefas
 
