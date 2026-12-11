@@ -1291,6 +1291,7 @@ export function ContasAcessoScreen({
                 formulario?.salvando === true ||
                 formulario?.carregandoEmpresa === true
               }
+              aria-busy={formulario?.salvando === true}
             >
               {formulario?.salvando ? "Criando…" : "Criar conta"}
             </Button>
@@ -1498,6 +1499,7 @@ export function ContasAcessoScreen({
               type="button"
               onClick={() => void handleSalvarPapel()}
               disabled={edicaoPapel?.salvando === true}
+              aria-busy={edicaoPapel?.salvando === true}
             >
               {edicaoPapel?.salvando ? "Salvando…" : "Salvar papel"}
             </Button>
@@ -1562,6 +1564,7 @@ export function ContasAcessoScreen({
               type="button"
               onClick={() => void handleConfirmarDesativacao()}
               disabled={confirmacaoDesativacao?.enviando === true}
+              aria-busy={confirmacaoDesativacao?.enviando === true}
             >
               {confirmacaoDesativacao?.convite
                 ? confirmacaoDesativacao.enviando
@@ -1595,6 +1598,7 @@ export function ContasAcessoScreen({
               type="button"
               onClick={() => void handleConfirmarReenvio()}
               disabled={reenvio?.enviando === true}
+              aria-busy={reenvio?.enviando === true}
             >
               {reenvio?.enviando ? "Reenviando…" : "Reenviar convite"}
             </Button>
@@ -1628,6 +1632,7 @@ export function ContasAcessoScreen({
               type="button"
               onClick={() => void handleConfirmarResetMfa()}
               disabled={confirmacaoResetMfa?.enviando === true}
+              aria-busy={confirmacaoResetMfa?.enviando === true}
             >
               {confirmacaoResetMfa?.enviando ? "Redefinindo…" : "Redefinir MFA"}
             </Button>
@@ -1656,6 +1661,7 @@ export function ContasAcessoScreen({
               type="button"
               onClick={() => void handleConfirmarReativacao()}
               disabled={reativacao?.enviando === true}
+              aria-busy={reativacao?.enviando === true}
             >
               {reativacao?.enviando ? "Reativando…" : "Reativar conta"}
             </Button>

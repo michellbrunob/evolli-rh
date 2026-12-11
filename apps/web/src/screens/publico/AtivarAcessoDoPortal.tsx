@@ -500,7 +500,12 @@ function EtapaIdentidade({
             </p>
           )}
         </div>
-        <Button type="submit" variant="primary" disabled={enviando}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={enviando}
+          aria-busy={enviando}
+        >
           {enviando ? "Conferindo…" : "Continuar"}
           {enviando ? null : <IconeAvancar tamanho={16} />}
         </Button>
@@ -518,6 +523,7 @@ function EtapaIdentidade({
                 variant="primary"
                 disabled={avisando}
                 onClick={() => void avisarRh()}
+                aria-busy={avisando}
               >
                 {avisando ? "Avisando…" : "Sim, avisar o RH"}
               </Button>
@@ -872,6 +878,7 @@ function EtapaAcesso({
           type="submit"
           variant="primary"
           disabled={pendencia !== null || enviando}
+          aria-busy={enviando}
         >
           {enviando ? "Criando…" : "Criar conta e entrar"}
         </Button>

@@ -258,6 +258,69 @@
   }
 }
 
+/* ---- T252 — botão em ação: um anel pequeno, na cor do texto, antes dele
+   ("Salvando…"). Nos botões do sistema (flex com espaço) o espaço já existe;
+   nos demais, uma margem. ---- */
+button[aria-busy="true"]::before {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: 0.5em;
+  vertical-align: -0.125em;
+  content: "";
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+
+:is(.evolli-button, [data-variant])[aria-busy="true"]::before {
+  margin-inline-end: 0;
+}
+
+@keyframes ev-anel-gira {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- T252 — barra de progresso nativa com o desenho do sistema (o
+   `:where` deixa cada tela ajustar tamanho e cor). ---- */
+:where(progress) {
+  appearance: none;
+  height: 0.375rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--hairline);
+  overflow: hidden;
+}
+
+:where(progress)::-webkit-progress-bar {
+  border-radius: var(--radius-pill);
+  background: var(--hairline);
+}
+
+:where(progress)::-webkit-progress-value {
+  border-radius: var(--radius-pill);
+  background: var(--color-action);
+}
+
+:where(progress)::-moz-progress-bar {
+  border-radius: var(--radius-pill);
+  background: var(--color-action);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button[aria-busy="true"]::before {
+    animation: ev-anel-gira 0.8s linear infinite;
+  }
+
+  :where(progress)::-webkit-progress-value {
+    transition: width var(--movimento-curto) ease-out;
+  }
+}
+
 /* A entrada do conteúdo que chega (painel de aba, seção, etapa, formulário,
    página) é global: `movimentoDaInterface.ts`, no padrão da aba Dados.
    `.ev-revelar` só marca o bloco revelado. */

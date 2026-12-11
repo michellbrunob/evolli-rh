@@ -1176,7 +1176,11 @@ export function SolicitacoesScreen() {
             ) : null}
 
             <FormActions>
-              <Button type="submit" disabled={formRegistro.salvando}>
+              <Button
+                type="submit"
+                disabled={formRegistro.salvando}
+                aria-busy={formRegistro.salvando}
+              >
                 {formRegistro.salvando ? "Registrando…" : "Registrar"}
               </Button>
               <Button
@@ -1335,7 +1339,11 @@ export function SolicitacoesScreen() {
               ) : null}
 
               <FormActions>
-                <Button type="submit" disabled={formTransicao.salvando}>
+                <Button
+                  type="submit"
+                  disabled={formTransicao.salvando}
+                  aria-busy={formTransicao.salvando}
+                >
                   {formTransicao.salvando
                     ? "Registrando…"
                     : `Confirmar ${ROTULO_ACAO[formTransicao.acao].toLowerCase()}`}

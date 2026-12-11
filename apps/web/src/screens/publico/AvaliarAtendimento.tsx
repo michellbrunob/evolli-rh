@@ -157,7 +157,11 @@ export function AvaliarAtendimento({
                 setComentou(false);
               }}
             />
-            <Button type="submit" disabled={enviando || !comentario.trim()}>
+            <Button
+              type="submit"
+              disabled={enviando || !comentario.trim()}
+              aria-busy={enviando}
+            >
               {enviando ? "Enviando…" : "Enviar comentário"}
             </Button>
             {comentou ? (

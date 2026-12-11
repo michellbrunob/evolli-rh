@@ -1903,6 +1903,7 @@ export function NovaVaga({
       variant="secondary"
       onClick={() => void salvarRascunho()}
       disabled={ocupado}
+      aria-busy={acao === "rascunho"}
     >
       {acao === "rascunho" ? "Salvando…" : rotulo}
     </Button>
@@ -1960,6 +1961,7 @@ export function NovaVaga({
             variant="primary"
             onClick={() => void salvarESair()}
             disabled={ocupado}
+            aria-busy={ocupado}
           >
             {ocupado ? "Salvando…" : "Salvar e sair"}
           </Button>

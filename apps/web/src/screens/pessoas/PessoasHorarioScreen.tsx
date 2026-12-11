@@ -1136,6 +1136,7 @@ export function PessoasHorarioScreen({
                 variant="secondary"
                 onClick={() => void handleEncerrar()}
                 disabled={detalhe.encerrando}
+                aria-busy={detalhe.encerrando}
               >
                 {detalhe.encerrando ? "Encerrando…" : "Encerrar vigência"}
               </Button>
@@ -1358,6 +1359,7 @@ export function PessoasHorarioScreen({
                   semJornadaAtiva ||
                   semColaboradorAtivo
                 }
+                aria-busy={formulario.salvando}
               >
                 {formulario.salvando ? "Criando…" : "Criar vínculo"}
               </Button>

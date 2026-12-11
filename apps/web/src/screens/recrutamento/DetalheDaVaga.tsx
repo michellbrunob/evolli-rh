@@ -371,7 +371,12 @@ function MetaParaFechar({
         />
         <span className="recrut__mudo">dias</span>
       </label>
-      <Button type="submit" variant="primary" disabled={!valida || ocupado}>
+      <Button
+        type="submit"
+        variant="primary"
+        disabled={!valida || ocupado}
+        aria-busy={ocupado}
+      >
         {ocupado ? "Salvando…" : "Salvar"}
       </Button>
       <Button variant="secondary" onClick={fechar} disabled={ocupado}>
@@ -970,6 +975,7 @@ export function DetalheDaVaga({
               variant="primary"
               onClick={() => void publicarRascunho()}
               disabled={publicando}
+              aria-busy={publicando}
             >
               {publicando ? "Publicando…" : "Publicar vaga"}
             </Button>
@@ -1285,6 +1291,7 @@ export function DetalheDaVaga({
               variant="primary"
               onClick={() => void publicarRascunho()}
               disabled={publicando}
+              aria-busy={publicando}
             >
               {publicando ? "Publicando…" : "Publicar vaga"}
             </Button>

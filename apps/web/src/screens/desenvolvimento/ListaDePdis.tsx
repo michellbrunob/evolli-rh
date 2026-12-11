@@ -938,7 +938,12 @@ function JanelaDeArquivarEmMassa({
           <Button data-acao-segura onClick={onFechar} disabled={ocupado}>
             Cancelar
           </Button>
-          <Button variant="primary" onClick={onConfirmar} disabled={ocupado}>
+          <Button
+            variant="primary"
+            onClick={onConfirmar}
+            disabled={ocupado}
+            aria-busy={ocupado}
+          >
             {ocupado ? "Arquivando…" : `Arquivar ${quantos}`}
           </Button>
         </FormActions>
@@ -978,7 +983,7 @@ function MenuExportar({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button disabled={ocupado}>
+        <Button disabled={ocupado} aria-busy={ocupado}>
           <IconeBaixarArquivo tamanho={16} />
           {ocupado ? "Gerando…" : "Exportar"}
           <IconeAbrir tamanho={12} />
@@ -1894,6 +1899,7 @@ function JanelaDeArquivar({
             variant="primary"
             onClick={() => void confirmar()}
             disabled={enviando}
+            aria-busy={enviando}
           >
             {enviando ? "Arquivando…" : "Arquivar"}
           </Button>
@@ -1961,6 +1967,7 @@ function JanelaDeExcluir({
             variant="danger"
             onClick={() => void confirmar()}
             disabled={enviando}
+            aria-busy={enviando}
           >
             {enviando ? "Excluindo…" : "Excluir rascunho"}
           </Button>
@@ -2055,6 +2062,7 @@ function JanelaDeDuplicar({
             variant="primary"
             onClick={() => void confirmar()}
             disabled={enviando}
+            aria-busy={enviando}
           >
             {enviando ? "Duplicando…" : "Duplicar"}
           </Button>

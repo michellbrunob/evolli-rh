@@ -245,6 +245,7 @@ export function PesquisaDoCandidato({
               className="recrut-pub__botao"
               style={{ border: 0, cursor: "pointer" }}
               disabled={ocupado}
+              aria-busy={ocupado}
             >
               {ocupado ? "Confirmando…" : "Começar"}
             </button>

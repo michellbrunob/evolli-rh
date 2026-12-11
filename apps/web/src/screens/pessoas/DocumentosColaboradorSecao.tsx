@@ -768,6 +768,7 @@ export function DocumentosColaboradorSecao({
             type="submit"
             variant="primary"
             aria-disabled={formulario.salvando}
+            aria-busy={formulario.salvando}
           >
             {formulario.salvando
               ? "Salvando…"

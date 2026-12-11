@@ -1054,6 +1054,7 @@ export function VisaoPeriodoScreen() {
                       type="submit"
                       variant="primary"
                       disabled={detalhe.salvandoAjuste}
+                      aria-busy={detalhe.salvandoAjuste}
                     >
                       {detalhe.salvandoAjuste
                         ? "Registrando…"
@@ -1204,6 +1205,7 @@ export function VisaoPeriodoScreen() {
                 type="submit"
                 variant="primary"
                 disabled={formulario.salvando}
+                aria-busy={formulario.salvando}
               >
                 {formulario.salvando ? "Registrando…" : "Registrar marcação"}
               </Button>

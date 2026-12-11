@@ -520,6 +520,7 @@ export function RegistrarAusenciaGaveta({
               type="button"
               disabled={!completo || !mudou || enviando}
               onClick={aoRegistrar}
+              aria-busy={enviando}
             >
               {editando
                 ? enviando

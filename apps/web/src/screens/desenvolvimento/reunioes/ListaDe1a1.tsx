@@ -209,7 +209,7 @@ export function ListaDe1a1({
             // Revisão T222 (menus, item 7): o Excel dentro do menu Exportar.
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button disabled={exportando}>
+                <Button disabled={exportando} aria-busy={exportando}>
                   <IconeBaixarArquivo tamanho={16} />
                   {exportando ? "Gerando…" : "Exportar"}
                   <IconeAbrir tamanho={12} />

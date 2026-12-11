@@ -555,6 +555,7 @@ export function FormularioDaPergunta({
           variant="primary"
           onClick={() => void salvar()}
           disabled={ocupado}
+          aria-busy={ocupado}
         >
           {ocupado
             ? "Salvando…"

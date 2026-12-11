@@ -179,6 +179,7 @@ export function AlterarSenhaJanela({
               type="button"
               disabled={!valida || enviando}
               onClick={() => void enviar()}
+              aria-busy={enviando}
             >
               {enviando ? "Salvando…" : "Salvar nova senha"}
             </Button>

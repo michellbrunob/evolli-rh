@@ -146,6 +146,7 @@ export function SessoesAtivasPanel({
           variant="secondary"
           onClick={() => void handleRevogar(s.id)}
           disabled={revogandoId !== null}
+          aria-busy={revogandoId === s.id}
         >
           {revogandoId === s.id ? "Encerrando…" : "Encerrar sessão"}
         </Button>

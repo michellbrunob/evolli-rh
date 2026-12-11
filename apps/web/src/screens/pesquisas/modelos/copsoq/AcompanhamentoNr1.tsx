@@ -295,6 +295,7 @@ export function PlanoDeAcaoNr1({
               <Button
                 disabled={!a.pendente || a.salvando}
                 onClick={() => void a.salvar()}
+                aria-busy={a.salvando}
               >
                 {a.salvando ? "Salvando…" : "Salvar plano"}
               </Button>
@@ -959,6 +960,7 @@ export function ConformidadeNr1({
                     )
                     .finally(() => setBaixando(false));
                 }}
+                aria-busy={baixando}
               >
                 {baixando ? "Gerando o pacote…" : "Baixar tudo (.zip)"}
               </Button>
@@ -1157,6 +1159,7 @@ export function ConformidadeNr1({
             <Button
               disabled={!a.pendente || a.salvando}
               onClick={() => void a.salvar()}
+              aria-busy={a.salvando}
             >
               {a.salvando ? "Salvando…" : "Salvar"}
             </Button>

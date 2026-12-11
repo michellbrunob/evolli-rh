@@ -162,7 +162,12 @@ export function RedefinirSenha({
                     {erro}
                   </p>
                 ) : null}
-                <Button type="submit" variant="primary" disabled={enviando}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={enviando}
+                  aria-busy={enviando}
+                >
                   {enviando ? "Salvando…" : "Salvar senha nova"}
                 </Button>
               </form>

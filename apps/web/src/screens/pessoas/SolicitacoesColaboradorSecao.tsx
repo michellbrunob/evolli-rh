@@ -940,6 +940,7 @@ export function SolicitacoesColaboradorSecao({
               variant="primary"
               aria-disabled={enviandoRascunho}
               onClick={() => void enviarRascunho(linha)}
+              aria-busy={enviandoRascunho}
             >
               {enviandoRascunho ? "Enviando…" : "Enviar"}
             </Button>

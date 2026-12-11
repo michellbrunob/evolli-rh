@@ -595,6 +595,7 @@ function Pedidos({
             variant="secondary"
             disabled={cancelando}
             onClick={() => void cancelar(pendente.id)}
+            aria-busy={cancelando}
           >
             {cancelando ? "Cancelando…" : "Cancelar pedido"}
           </Button>

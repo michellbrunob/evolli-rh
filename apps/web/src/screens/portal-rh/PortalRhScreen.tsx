@@ -281,6 +281,7 @@ export function PortalRhScreen({
               type="button"
               disabled={enviando || !confirmar}
               onClick={() => confirmar && void enviar(confirmar)}
+              aria-busy={enviando}
             >
               <IconeEnviar tamanho={16} />
               {enviando

@@ -455,6 +455,7 @@ export function JanelaDeAnexo({
             type="button"
             onClick={() => void enviar()}
             disabled={!pronto || enviando}
+            aria-busy={enviando}
           >
             <IconeEnviar tamanho={16} />
             {enviando ? "Enviando…" : "Enviar arquivo"}

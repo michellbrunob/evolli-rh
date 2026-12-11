@@ -272,7 +272,12 @@ function AcoesDaEdicao({
     <div className="colaboradores-screen__bloco-acoes">
       {/* `aria-disabled`, e não `disabled`: o botão em foco não perde o foco
           durante o envio; a trava é a do hook. */}
-      <Button type="submit" variant="primary" aria-disabled={salvando}>
+      <Button
+        type="submit"
+        variant="primary"
+        aria-disabled={salvando}
+        aria-busy={salvando}
+      >
         {salvando ? "Salvando…" : rotuloSalvar}
       </Button>
       <Button
@@ -775,6 +780,7 @@ function BlocoEndereco(
                     if (cep.tipo === "buscando" || salvando) return;
                     void consultaCep.buscar("botao");
                   }}
+                  aria-busy={cep.tipo === "buscando"}
                 >
                   {cep.tipo === "buscando" ? "Buscando CEP…" : "Buscar CEP"}
                 </Button>

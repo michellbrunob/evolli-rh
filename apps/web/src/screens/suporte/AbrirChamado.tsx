@@ -336,7 +336,7 @@ export function AbrirChamado({
           >
             Cancelar
           </Button>
-          <Button type="submit" disabled={enviando}>
+          <Button type="submit" disabled={enviando} aria-busy={enviando}>
             {enviando ? "Enviando…" : "Enviar chamado"}
           </Button>
         </footer>

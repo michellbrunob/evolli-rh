@@ -74,6 +74,7 @@ export function CriacaoRapida({
             type="submit"
             form={idDoFormulario}
             disabled={envio.enviando}
+            aria-busy={envio.enviando}
           >
             {envio.enviando ? "Salvando…" : "Salvar"}
           </Button>
