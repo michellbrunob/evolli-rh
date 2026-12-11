@@ -47,6 +47,33 @@ describe("documentosEsperados (T217) — lista por vínculo", () => {
     expect(item("clt", "foto_3x4")?.exigencia).toBe("opcional");
   });
 
+  it("T247 (AJ-14) — CLT: quitação eleitoral e certidão de nascimento, casamento ou união estável, obrigatórias e pedidas pela empresa", () => {
+    const daEmpresa = documentosEsperados("clt", []).filter(
+      (i) => i.grupo === "empresa",
+    );
+    expect(daEmpresa.map((i) => [i.chave, i.exigencia])).toEqual([
+      ["comprovante_endereco", "obrigatorio"],
+      ["certidao_casamento", "obrigatorio"],
+      ["quitacao_eleitoral", "obrigatorio"],
+      ["comprovante_escolaridade", "opcional"],
+      ["titulo_eleitor", "opcional"],
+      ["foto_3x4", "opcional"],
+    ]);
+    expect(item("clt", "certidao_casamento")?.rotulo).toBe(
+      "Certidão de nascimento, casamento ou união estável",
+    );
+    expect(item("clt", "quitacao_eleitoral")?.rotulo).toBe(
+      "Certidão de quitação eleitoral",
+    );
+    for (const tipo of ["aprendiz", "temporario", "trainee"] as const) {
+      expect(item(tipo, "quitacao_eleitoral")?.exigencia).toBe("obrigatorio");
+      expect(item(tipo, "certidao_casamento")?.exigencia).toBe("obrigatorio");
+    }
+    for (const tipo of ["pj", "estagio", "freelancer"] as const) {
+      expect(chaves(tipo)).not.toContain("quitacao_eleitoral");
+    }
+  });
+
   it("CLT: o grupo 'se tiver' é todo 'se aplicar'", () => {
     const seTiver = documentosEsperados("clt", []).filter(
       (i) => i.grupo === "se_tiver",
@@ -55,7 +82,6 @@ describe("documentosEsperados (T217) — lista por vínculo", () => {
       "certidao_nascimento_filhos",
       "vacinacao_filhos",
       "declaracao_vale_transporte",
-      "certidao_casamento",
     ]);
     expect(seTiver.every((i) => i.exigencia === "se_aplicar")).toBe(true);
   });

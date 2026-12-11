@@ -45,7 +45,7 @@ export const ROTULO_DA_CATEGORIA: Readonly<
   certidao_nascimento_filhos: "Certidão de nascimento dos filhos",
   vacinacao_filhos: "Carteira de vacinação dos filhos",
   declaracao_vale_transporte: "Declaração de vale-transporte",
-  certidao_casamento: "Certidão de casamento ou união estável",
+  certidao_casamento: "Certidão de nascimento, casamento ou união estável",
   contrato_prestacao_servicos: "Contrato de prestação de serviços",
   cartao_cnpj: "Cartão CNPJ",
   contrato_social: "Contrato social ou certificado MEI",
@@ -63,6 +63,7 @@ export const ROTULO_DA_CATEGORIA: Readonly<
   cnh: "CNH",
   diploma_certificado: "Diploma ou certificado",
   atestado_medico: "Atestado médico",
+  quitacao_eleitoral: "Certidão de quitação eleitoral",
 };
 
 /**

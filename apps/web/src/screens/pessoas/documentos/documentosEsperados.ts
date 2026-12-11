@@ -192,11 +192,31 @@ const PISTAS: Partial<
   reservista: ["reservista"],
   comprovante_escolaridade: ["escolaridade", "diploma"],
   titulo_eleitor: ["titulo de eleitor", "titulo eleitor", "eleitor"],
+  // T247 (AJ-14) — mais longa que "eleitor": ganha do título.
+  quitacao_eleitoral: [
+    "quitacao eleitoral",
+    "certidao de quitacao",
+    "quitacao",
+  ],
   foto_3x4: ["foto", "3x4"],
-  certidao_nascimento_filhos: ["certidao de nascimento", "nascimento"],
+  // T247 (AJ-14) — "certidão de nascimento" sozinha é a da própria pessoa
+  // (certidão civil, obrigatória); a dos filhos precisa citar o filho.
+  certidao_nascimento_filhos: [
+    "nascimento dos filhos",
+    "nascimento do filho",
+    "nascimento da filha",
+    "nascimento filhos",
+    "nascimento filho",
+    "nascimento filha",
+  ].flatMap((p) => [p, `certidao ${p}`, `certidao de ${p}`]),
   vacinacao_filhos: ["vacinacao", "vacina"],
   declaracao_vale_transporte: ["vale transporte", "vt"],
-  certidao_casamento: ["casamento", "uniao estavel"],
+  certidao_casamento: [
+    "certidao de nascimento",
+    "certidao nascimento",
+    "casamento",
+    "uniao estavel",
+  ],
   contrato_prestacao_servicos: [
     "prestacao de servicos",
     "prestacao servicos",

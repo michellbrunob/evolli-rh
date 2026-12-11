@@ -3411,6 +3411,8 @@ enum CategoriaDocumentoColaborador {
   cnh
   diploma_certificado
   atestado_medico
+  // T247 (AJ-14) — pedida pela empresa na admissão (obrigatória no CLT).
+  quitacao_eleitoral
 }
 
 /// T217 — o grupo do documento na lista do vínculo.

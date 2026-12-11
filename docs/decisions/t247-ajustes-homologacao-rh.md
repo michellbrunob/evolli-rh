@@ -216,3 +216,18 @@ repositório, nos testes, nos commits nem na PR.
   holerite. Nenhum dado do holerite foi levado ao repositório.
 - **Situação:** pronto (e2e da admissão e do contrato; 2743 testes de pessoas e clientes;
   mutação no salário final: 3 falham).
+
+### AJ-14 — Quitação eleitoral e certidão civil obrigatórias na etapa Documentos
+
+- **Pedido do RH:** na etapa de documentos do colaborador, acrescentar o certificado de
+  quitação eleitoral (obrigatório) e a certidão de nascimento, casamento ou união estável
+  (obrigatória).
+- **Feito:** tipo novo "Certidão de quitação eleitoral" (migration
+  `20261219110000_documento_quitacao_eleitoral`, só o valor novo do enum), em "Pedidos pela
+  empresa", obrigatório. A "Certidão de casamento ou união estável" já existente passou a
+  "Certidão de nascimento, casamento ou união estável", saiu de "Se a pessoa tiver" e entrou em
+  "Pedidos pela empresa", obrigatória. Vale para CLT, Aprendiz, Temporário, Part-time, Trainee e
+  Outro controlado; Estágio, PJ e Freelancer seguem com as listas próprias. A sugestão pelo nome
+  do arquivo reconhece "quitação eleitoral" e trata "certidão de nascimento" como a da própria
+  pessoa (a dos filhos precisa citar o filho). Documentos já enviados continuam no mesmo tipo.
+- **Situação:** pronto (lista da API, e2e de documentos, sugestão pelo nome; mutação: 1 falha).

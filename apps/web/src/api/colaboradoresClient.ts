@@ -831,7 +831,9 @@ export type CategoriaDocumentoColaborador =
   | "holerite"
   | "cnh"
   | "diploma_certificado"
-  | "atestado_medico";
+  | "atestado_medico"
+  // T247 (AJ-14) — pedida pela empresa na admissão.
+  | "quitacao_eleitoral";
 
 /** T217 — revisão humana do arquivo (independe do antivírus). */
 export type SituacaoRevisaoDocumento =

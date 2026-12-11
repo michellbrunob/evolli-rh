@@ -275,3 +275,27 @@ describe("resumoDoLote", () => {
     expect(resumoDoLote([]).pronto).toBe(false);
   });
 });
+
+describe("T247 (AJ-14) — sugestão pelo nome: quitação eleitoral e certidão civil", () => {
+  const LISTA_AJ14 = [
+    item("certidao_casamento", { grupo: "empresa" }),
+    item("quitacao_eleitoral", { grupo: "empresa" }),
+    item("titulo_eleitor", { grupo: "empresa", exigencia: "opcional" }),
+    item("certidao_nascimento_filhos", {
+      grupo: "se_tiver",
+      exigencia: "se_aplicar",
+    }),
+  ];
+  it.each([
+    ["certidao-quitacao-eleitoral.pdf", "quitacao_eleitoral"],
+    ["quitação eleitoral.pdf", "quitacao_eleitoral"],
+    ["titulo-eleitor.pdf", "titulo_eleitor"],
+    ["certidao de nascimento.pdf", "certidao_casamento"],
+    ["certidao-casamento.pdf", "certidao_casamento"],
+    ["união estável.pdf", "certidao_casamento"],
+    ["certidao nascimento filhos.pdf", "certidao_nascimento_filhos"],
+    ["nascimento do filho.pdf", "certidao_nascimento_filhos"],
+  ])("%s → %s", (nome, chave) => {
+    expect(sugerirItemPeloNome(nome, LISTA_AJ14)?.chave).toBe(chave);
+  });
+});
