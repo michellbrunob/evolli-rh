@@ -274,7 +274,12 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                   </p>
                 ) : null}
 
-                <Button type="submit" variant="primary" disabled={enviando}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={enviando}
+                  aria-busy={enviando}
+                >
                   {enviando ? "Entrando…" : "Entrar"}
                   {enviando ? null : <IconeEntrar tamanho={18} />}
                 </Button>
@@ -349,7 +354,12 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                     >
                       Voltar
                     </Button>
-                    <Button type="submit" variant="primary" disabled={enviando}>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      disabled={enviando}
+                      aria-busy={enviando}
+                    >
                       {enviando ? "Enviando…" : "Enviar link"}
                     </Button>
                   </div>
@@ -403,7 +413,12 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
                   >
                     Voltar
                   </Button>
-                  <Button type="submit" variant="primary" disabled={enviando}>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    disabled={enviando}
+                    aria-busy={enviando}
+                  >
                     {enviando ? "Verificando…" : "Verificar"}
                   </Button>
                 </div>

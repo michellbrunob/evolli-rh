@@ -917,7 +917,11 @@ export function PessoasDocumentosScreen() {
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={formCriarDoc.salvando}>
+              <Button
+                type="submit"
+                disabled={formCriarDoc.salvando}
+                aria-busy={formCriarDoc.salvando}
+              >
                 {formCriarDoc.salvando ? "Registrando…" : "Registrar"}
               </Button>
             </FormActions>
@@ -975,7 +979,11 @@ export function PessoasDocumentosScreen() {
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={formSubstituir.salvando}>
+              <Button
+                type="submit"
+                disabled={formSubstituir.salvando}
+                aria-busy={formSubstituir.salvando}
+              >
                 {formSubstituir.salvando
                   ? "Substituindo…"
                   : "Confirmar substituição"}
@@ -1035,7 +1043,11 @@ export function PessoasDocumentosScreen() {
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={formSolicitar.salvando}>
+              <Button
+                type="submit"
+                disabled={formSolicitar.salvando}
+                aria-busy={formSolicitar.salvando}
+              >
                 {formSolicitar.salvando ? "Solicitando…" : "Solicitar"}
               </Button>
             </FormActions>

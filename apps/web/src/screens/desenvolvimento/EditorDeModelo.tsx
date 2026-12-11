@@ -310,6 +310,7 @@ export function EditorDeModelo({
             variant="primary"
             onClick={() => void salvar()}
             disabled={salvando}
+            aria-busy={salvando}
           >
             {salvando ? "Salvando…" : "Salvar modelo"}
           </Button>

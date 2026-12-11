@@ -608,6 +608,7 @@ export function MeuPerfilScreen({
                       className="evolli-button evolli-button--primary"
                       disabled={ocupado}
                       onClick={() => void enviarFoto()}
+                      aria-busy={enviandoFoto}
                     >
                       {enviandoFoto ? "Enviando…" : "Usar esta foto"}
                     </button>
@@ -640,6 +641,7 @@ export function MeuPerfilScreen({
                       className="evolli-button evolli-button--primary"
                       disabled={ocupado}
                       onClick={() => void removerFoto()}
+                      aria-busy={removendoFoto}
                     >
                       {removendoFoto ? "Removendo…" : "Remover a foto"}
                     </button>
@@ -857,7 +859,7 @@ export function MeuPerfilScreen({
                   >
                     Descartar
                   </Button>
-                  <Button type="submit" disabled={ocupado}>
+                  <Button type="submit" disabled={ocupado} aria-busy={salvando}>
                     {salvando ? "Salvando…" : "Salvar"}
                   </Button>
                 </div>

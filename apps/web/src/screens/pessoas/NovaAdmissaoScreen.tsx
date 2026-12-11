@@ -2625,6 +2625,7 @@ export function NovaAdmissaoScreen({
               variant="secondary"
               onClick={() => void salvarRascunho()}
               disabled={salvando || salvandoRascunho || carregandoOpcoes}
+              aria-busy={salvandoRascunho}
             >
               {salvandoRascunho ? "Salvando rascunho…" : "Salvar rascunho"}
             </Button>
@@ -3694,6 +3695,7 @@ export function NovaAdmissaoScreen({
               variant="primary"
               aria-disabled={salvando}
               onClick={() => void confirmarCadastro()}
+              aria-busy={salvando}
             >
               {salvando ? "Cadastrando…" : "Confirmar cadastro"}
             </Button>

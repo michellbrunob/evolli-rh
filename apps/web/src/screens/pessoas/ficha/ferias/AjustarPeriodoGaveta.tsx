@@ -251,6 +251,7 @@ export function AjustarPeriodoGaveta({
             type="button"
             disabled={!dataValida || !diasValidos || enviando}
             onClick={() => void salvar()}
+            aria-busy={enviando}
           >
             {enviando ? "Salvando…" : "Salvar reinício"}
           </Button>

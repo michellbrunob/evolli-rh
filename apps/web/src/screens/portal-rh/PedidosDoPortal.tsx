@@ -314,6 +314,7 @@ export function PedidosDoPortal({
                       type="button"
                       disabled={ocupado !== null}
                       onClick={() => void aprovar(p)}
+                      aria-busy={ocupado === p.id}
                     >
                       {ocupado === p.id ? "Aprovando…" : "Aprovar"}
                     </Button>

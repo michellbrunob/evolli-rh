@@ -1814,6 +1814,7 @@ function BotaoDeTeste({
             .then(() => setEstado("feito"))
             .catch(() => setEstado("falhou"));
         }}
+        aria-busy={estado === "enviando"}
       >
         {estado === "enviando" ? "Enviando…" : "Enviar teste para mim"}
       </Button>

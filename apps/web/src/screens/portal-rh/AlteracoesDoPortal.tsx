@@ -241,6 +241,7 @@ export function AlteracoesDoPortal({
                       type="button"
                       disabled={ocupado !== null}
                       onClick={() => void aprovar(a)}
+                      aria-busy={ocupado === a.id}
                     >
                       {ocupado === a.id ? "Aprovando…" : "Aprovar"}
                     </Button>

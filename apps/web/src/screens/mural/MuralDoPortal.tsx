@@ -281,6 +281,7 @@ export function MuralDoPortal({
               variant="secondary"
               disabled={carregandoMais}
               onClick={() => void carregarMais()}
+              aria-busy={carregandoMais}
             >
               {carregandoMais ? "Carregando…" : "Carregar mais"}
             </Button>

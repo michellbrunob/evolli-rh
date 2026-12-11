@@ -221,6 +221,7 @@ export function DocumentosDaCandidatura({
                   setTentou(true);
                   if (!erroDaEscolha(tipo, rotulo)) arquivo.current?.click();
                 }}
+                aria-busy={enviando}
               >
                 {enviando ? "Enviando…" : "Escolher arquivo"}
               </Button>

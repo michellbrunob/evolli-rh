@@ -350,6 +350,7 @@ export function EnviarVariosDocumentos({
               variant="primary"
               disabled={!resumo.pronto || enviando}
               onClick={() => void enviarTodos()}
+              aria-busy={enviando}
             >
               {enviando
                 ? "Enviando…"

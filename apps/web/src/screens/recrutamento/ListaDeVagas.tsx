@@ -349,6 +349,7 @@ export function ListaDeVagas({
                 variant="secondary"
                 onClick={carregar}
                 disabled={tentando}
+                aria-busy={tentando}
               >
                 {tentando ? "Tentando…" : "Tentar de novo"}
               </Button>

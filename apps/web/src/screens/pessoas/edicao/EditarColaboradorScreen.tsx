@@ -1164,6 +1164,7 @@ export function EditarColaboradorScreen({
                           variant="secondary"
                           disabled={fotoEnviando}
                           onClick={() => entradaDaFoto.current?.click()}
+                          aria-busy={fotoEnviando}
                         >
                           {fotoEnviando ? "Enviando…" : "Enviar foto"}
                         </Button>
@@ -1610,6 +1611,7 @@ export function EditarColaboradorScreen({
               type="submit"
               variant="primary"
               disabled={salvando || !gravado || !pendente}
+              aria-busy={salvando}
             >
               {salvando ? "Salvando…" : "Salvar alterações"}
             </Button>

@@ -65,6 +65,7 @@ export function JanelaDeArquivarModelo<
             variant="primary"
             onClick={() => void confirmar()}
             disabled={enviando}
+            aria-busy={enviando}
           >
             {enviando ? "Arquivando…" : "Arquivar modelo"}
           </Button>

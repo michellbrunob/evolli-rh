@@ -831,6 +831,7 @@ export function HistoricoFuncionalScreen({
             variant="secondary"
             onClick={() => void handleEfetivar(m.id)}
             disabled={algumaAcaoEmAndamento}
+            aria-busy={estaEmAndamento}
           >
             {estaEmAndamento ? "Efetivando…" : "Efetivar"}
           </Button>
@@ -838,6 +839,7 @@ export function HistoricoFuncionalScreen({
             variant="subtle"
             onClick={() => void handleCancelar(m.id)}
             disabled={algumaAcaoEmAndamento}
+            aria-busy={estaEmAndamento}
           >
             {estaEmAndamento ? "Cancelando…" : "Cancelar"}
           </Button>
@@ -1491,6 +1493,7 @@ export function HistoricoFuncionalScreen({
                 type="submit"
                 variant="primary"
                 disabled={formulario.salvando}
+                aria-busy={formulario.salvando}
               >
                 {formulario.salvando ? "Registrando…" : "Confirmar registro"}
               </Button>
@@ -1793,6 +1796,7 @@ export function HistoricoFuncionalScreen({
                     type="submit"
                     variant="primary"
                     disabled={linhaDoTempo.retificar.salvando}
+                    aria-busy={linhaDoTempo.retificar.salvando}
                   >
                     {linhaDoTempo.retificar.salvando
                       ? "Retificando…"

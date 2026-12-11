@@ -333,6 +333,7 @@ export function JanelaDeAnexar({
             variant="primary"
             disabled={enviando}
             onClick={() => void enviar()}
+            aria-busy={enviando}
           >
             {enviando ? "Enviando…" : rotuloDoEnvio}
           </Button>

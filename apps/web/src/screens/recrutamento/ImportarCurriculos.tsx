@@ -842,6 +842,7 @@ export function ImportarCurriculos({
               variant="primary"
               disabled={ocupado !== null || itens.length === 0}
               onClick={() => void irParaConferencia()}
+              aria-busy={ocupado === "conferindo"}
             >
               {ocupado === "conferindo"
                 ? "Conferindo…"
@@ -1120,6 +1121,7 @@ export function ImportarCurriculos({
                 vagaFechada
               }
               onClick={() => void importar()}
+              aria-busy={ocupado === "importando"}
             >
               {ocupado === "importando"
                 ? "Salvando…"
@@ -1605,6 +1607,7 @@ export function JanelaDeCadastrarPessoa({
             variant="primary"
             onClick={() => void salvar()}
             disabled={ocupado || !consentimento || existente !== null}
+            aria-busy={ocupado}
           >
             {ocupado ? "Cadastrando…" : "Cadastrar"}
           </Button>

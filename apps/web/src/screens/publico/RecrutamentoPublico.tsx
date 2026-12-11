@@ -2868,6 +2868,7 @@ function FormularioDoCandidato({
           className="recrut-pub__botao recrut-pub__botao--largo"
           style={{ border: 0, cursor: "pointer" }}
           disabled={ocupado}
+          aria-busy={ocupado}
         >
           {ocupado
             ? passe

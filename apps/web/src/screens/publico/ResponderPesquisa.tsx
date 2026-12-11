@@ -1095,6 +1095,7 @@ export function ResponderPesquisa(props: ResponderPesquisaProps) {
             type="submit"
             className="pesquisa-publica__largo"
             disabled={identificando || !completa}
+            aria-busy={identificando}
           >
             {identificando ? "Confirmando…" : "Continuar"}
           </Button>

@@ -209,6 +209,7 @@ export function SenhaESessoes({
               type="button"
               onClick={() => void salvarSenha()}
               disabled={troca?.enviando === true}
+              aria-busy={troca?.enviando === true}
             >
               {troca?.enviando ? "Salvando…" : "Salvar senha"}
             </Button>
@@ -268,6 +269,7 @@ export function SenhaESessoes({
               type="button"
               onClick={() => void sairDeTodos()}
               disabled={saida?.enviando === true}
+              aria-busy={saida?.enviando === true}
             >
               {saida?.enviando ? "Saindo…" : "Sair de todos"}
             </Button>

@@ -348,7 +348,11 @@ function SugerirMelhoria({
             <Button variant="secondary" onClick={onFechar} disabled={enviando}>
               Cancelar
             </Button>
-            <Button onClick={enviar} disabled={!texto.trim() || enviando}>
+            <Button
+              onClick={enviar}
+              disabled={!texto.trim() || enviando}
+              aria-busy={enviando}
+            >
               {enviando ? "Enviando…" : "Enviar sugestão"}
             </Button>
           </div>
@@ -545,7 +549,7 @@ function RevisarItem({
                 Recusar
               </Button>
             ) : null}
-            <Button onClick={salvar} disabled={ocupado}>
+            <Button onClick={salvar} disabled={ocupado} aria-busy={ocupado}>
               {ocupado ? "Salvando…" : "Salvar alterações"}
             </Button>
           </div>

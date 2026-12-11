@@ -675,7 +675,12 @@ function CriarPagina({
                 "Dá para trocar depois. O link antigo continua funcionando."}
             </span>
             <div className="recrut__acoes">
-              <Button type="submit" variant="primary" disabled={!pode}>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={!pode}
+                aria-busy={ocupado}
+              >
                 {ocupado ? "Criando…" : "Criar minha página"}
                 {ocupado ? null : <IconeAvancar tamanho={16} />}
               </Button>
@@ -1446,6 +1451,7 @@ function Editor({
           variant="primary"
           disabled={!pendente || salvando}
           onClick={() => void salvar()}
+          aria-busy={salvando}
         >
           {salvando ? "Salvando…" : "Salvar alterações"}
         </Button>

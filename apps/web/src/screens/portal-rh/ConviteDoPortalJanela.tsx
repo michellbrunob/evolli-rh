@@ -239,6 +239,7 @@ export function ConviteDoPortalJanela({
                   type="button"
                   disabled={enviando}
                   onClick={() => void enviar()}
+                  aria-busy={enviando}
                 >
                   <IconeEnviar tamanho={16} />
                   {enviando ? "Enviando…" : rotuloEnviar}

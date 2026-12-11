@@ -684,6 +684,7 @@ function SecaoTeste({
           disabled={!configurado || f.alterado || testando}
           aria-describedby={`${base}-motivo`}
           onClick={() => void testar()}
+          aria-busy={testando}
         >
           {testando ? "Enviando…" : "Enviar e-mail de teste"}
         </Button>
@@ -999,6 +1000,7 @@ function SecaoArmazenamento({
             disabled={testando || a.alterado}
             aria-describedby={id("teste-motivo")}
             onClick={() => void testar()}
+            aria-busy={testando}
           >
             {testando ? "Testando…" : "Testar conexão"}
           </Button>
@@ -1281,6 +1283,7 @@ function SecaoAntivirus({
             disabled={testando || v.alterado}
             aria-describedby={id("teste-motivo")}
             onClick={() => void testar()}
+            aria-busy={testando}
           >
             {testando ? "Testando…" : "Testar conexão"}
           </Button>
@@ -1668,6 +1671,7 @@ export function AdministracaoDoSistema({
           variant="primary"
           disabled={!alterado || salvando}
           onClick={() => void salvar()}
+          aria-busy={salvando}
         >
           {salvando ? "Salvando…" : "Salvar"}
         </Button>

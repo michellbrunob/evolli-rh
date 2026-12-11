@@ -223,6 +223,7 @@ export function EditarEmpresaPainel({
             variant="primary"
             onClick={() => void salvar()}
             disabled={salvando}
+            aria-busy={salvando}
           >
             {salvando ? "Salvando…" : "Salvar"}
           </Button>

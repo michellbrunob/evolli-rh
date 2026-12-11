@@ -333,6 +333,7 @@ function Avaliacao({
             <Button
               disabled={enviando || !comentario.trim()}
               onClick={() => void comentar()}
+              aria-busy={enviando}
             >
               {enviando ? "Enviando…" : "Enviar comentário"}
             </Button>
@@ -475,7 +476,7 @@ function Resposta({
               : "A equipe recebe sua resposta na hora."}
           </span>
         )}
-        <Button type="submit" disabled={enviando}>
+        <Button type="submit" disabled={enviando} aria-busy={enviando}>
           {enviando ? "Enviando…" : "Enviar resposta"}
         </Button>
       </div>

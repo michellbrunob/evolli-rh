@@ -106,6 +106,8 @@ function botoesComAcaoEmCurso(fonte: string) {
     if (fechamento > abertura) continue;
     const fim = fimDaTag(fonte, abertura);
     if (fim < 0 || fim > (m.index ?? 0)) continue; // ternário dentro da tag
+    // Saiu da expressão JSX (há um comando terminado no meio): não é filho.
+    if (/;\s*\n/.test(fonte.slice(fim, m.index))) continue;
     if (fonte[fim - 1] === "/") continue; // botão sem filhos
     achados.push({ tag: fonte.slice(abertura, fim + 1), texto: m[1] ?? "" });
   }

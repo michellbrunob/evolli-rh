@@ -620,6 +620,7 @@ export function ContatosColaboradorSecao({
               // que a pessoa descobre o que falta. Com registro, só quando há
               // o que salvar.
               disabled={salvando || (gravado !== null && !alterado)}
+              aria-busy={salvando}
             >
               {salvando ? "Salvando…" : "Salvar contatos"}
             </Button>
