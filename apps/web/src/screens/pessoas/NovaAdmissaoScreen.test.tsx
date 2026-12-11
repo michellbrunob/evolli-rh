@@ -4347,6 +4347,15 @@ describe("T209 — contrato de CSS do assistente (desktop e 375 px)", () => {
     }
   });
 
+  it("T247 (AJ-12) — a linha não estica o campo até a altura da ajuda", () => {
+    expect(compartilhado).toMatch(
+      /\.cadastro-etapas__linha-cadastro \{[^}]*align-items: start;/,
+    );
+    expect(compartilhado).toMatch(
+      /\.cadastro-etapas__linha-campos,\n\.cadastro-etapas__linha-celula \{[^}]*align-content: start;/,
+    );
+  });
+
   it("desktop: etapas à esquerda (fixas ao rolar) e o conteúdo em uma coluna", () => {
     expect(compartilhado).toMatch(
       /\.cadastro-etapas \{[^}]*container-type: inline-size;/,

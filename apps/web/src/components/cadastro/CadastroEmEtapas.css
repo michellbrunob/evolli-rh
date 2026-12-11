@@ -492,6 +492,8 @@ button.cadastro-etapas__etapa-passo:focus-visible {
   padding: var(--space-md) 0;
   border-bottom: 1px solid var(--hairline);
   min-width: 0;
+  /* T247 (AJ-12) — sem isto, o campo esticava até a altura da ajuda. */
+  align-items: start;
 }
 
 .cadastro-etapas__linha-rotulo {
@@ -512,6 +514,7 @@ button.cadastro-etapas__etapa-passo:focus-visible {
   display: grid;
   gap: var(--space-xxs);
   min-width: 0;
+  align-content: start;
 }
 
 .cadastro-etapas__linha-par {
