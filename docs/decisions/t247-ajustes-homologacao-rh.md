@@ -186,3 +186,8 @@ repositório, nos testes, nos commits nem na PR.
   calendário de 16px à esquerda na data; prefixo e sufixo dentro da caixa, como na edição, com 42px como os demais; texto a 14px da
   borda esquerda (conferido lado a lado na homologação).
 - **Situação:** pronto (testes de pessoas e componentes).
+- **Complemento (ícones, conferidos um a um na referência):** os ícones dentro dos campos são
+  preenchidos em dois tons, cinza suave, 16px; a seta das listas é fina (traço 1,5) e cinza
+  suave; "Selecione" fica em texto suave. E-mail e telefones ganham o ícone à esquerda; as
+  datas, o calendário à esquerda; a data de nascimento mostra a idade à direita ("36 anos").
+  Vale para Nova admissão e para a edição do colaborador (componente `CaixaComIcone`).

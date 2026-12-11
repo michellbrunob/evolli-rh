@@ -30,6 +30,7 @@ import {
   listarUnidades,
 } from "../../../api/organizacaoClient";
 import {
+  CaixaComIcone,
   LinhaDoCadastro,
   SecaoDoCadastro,
 } from "../../../components/cadastro/CadastroEmEtapas";
@@ -321,29 +322,33 @@ export function SecaoDadosProfissionais({
           rotulo="Data de admissão"
           paraId={`${propsDoCampo("nivel").id}-admissao`}
         >
-          <input
-            id={`${propsDoCampo("nivel").id}-admissao`}
-            type="text"
-            readOnly
-            value={formatarDiaCivil(vinculo.dataAdmissao)}
-          />
+          <CaixaComIcone icone="data">
+            <input
+              id={`${propsDoCampo("nivel").id}-admissao`}
+              type="text"
+              readOnly
+              value={formatarDiaCivil(vinculo.dataAdmissao)}
+            />
+          </CaixaComIcone>
         </LinhaDoCadastro>
         <LinhaDoCadastro
           rotulo="Data de desligamento"
           ajuda="Preenchida pelo desligamento, na ficha: Mais ações › Desligar colaborador."
           paraId={`${propsDoCampo("nivel").id}-desligamento`}
         >
-          <input
-            id={`${propsDoCampo("nivel").id}-desligamento`}
-            type="text"
-            readOnly
-            placeholder="dd/mm/aaaa"
-            value={
-              vinculo.dataDesligamento
-                ? formatarDiaCivil(vinculo.dataDesligamento)
-                : ""
-            }
-          />
+          <CaixaComIcone icone="data">
+            <input
+              id={`${propsDoCampo("nivel").id}-desligamento`}
+              type="text"
+              readOnly
+              placeholder="dd/mm/aaaa"
+              value={
+                vinculo.dataDesligamento
+                  ? formatarDiaCivil(vinculo.dataDesligamento)
+                  : ""
+              }
+            />
+          </CaixaComIcone>
         </LinhaDoCadastro>
         <LinhaDoCadastro
           rotulo="Jornada de trabalho"

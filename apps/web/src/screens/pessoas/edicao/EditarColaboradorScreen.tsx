@@ -73,8 +73,10 @@ import { useEdicaoEmAndamento } from "../../../app/edicoesPendentes";
 import { useTrilhaComplementar } from "../../../app/trilhaComplementar";
 import { Button, FormActions } from "../../../components";
 import {
+  CaixaComIcone,
   LinhaDoCadastro,
   SecaoDoCadastro,
+  textoDaIdade,
 } from "../../../components/cadastro/CadastroEmEtapas";
 import { diaCivilDeHoje, formatarInstante } from "../../../format/data";
 import { exibirTelefone } from "../../../format/mascaras";
@@ -1253,14 +1255,19 @@ export function EditarColaboradorScreen({
                       rotulo="Data de nascimento"
                       paraId={id("dataNascimento")}
                     >
-                      <input
-                        type="date"
-                        value={basicos.dataNascimento}
-                        onChange={(e) =>
-                          atualizarBasicos("dataNascimento", e.target.value)
-                        }
-                        {...propsDoCampo("dataNascimento")}
-                      />
+                      <CaixaComIcone
+                        icone="data"
+                        sufixo={textoDaIdade(basicos.dataNascimento)}
+                      >
+                        <input
+                          type="date"
+                          value={basicos.dataNascimento}
+                          onChange={(e) =>
+                            atualizarBasicos("dataNascimento", e.target.value)
+                          }
+                          {...propsDoCampo("dataNascimento")}
+                        />
+                      </CaixaComIcone>
                       {erroDe("dataNascimento")}
                     </LinhaDoCadastro>
                     <LinhaDoCadastro rotulo="Gênero e estado civil">
@@ -1301,17 +1308,19 @@ export function EditarColaboradorScreen({
                       ajuda="Diferente do e-mail corporativo."
                       paraId={id("emailPessoal")}
                     >
-                      <input
-                        type="email"
-                        maxLength={254}
-                        autoComplete="off"
-                        placeholder="email@exemplo.com"
-                        value={basicos.emailPessoal}
-                        onChange={(e) =>
-                          atualizarBasicos("emailPessoal", e.target.value)
-                        }
-                        {...propsDoCampo("emailPessoal")}
-                      />
+                      <CaixaComIcone icone="email">
+                        <input
+                          type="email"
+                          maxLength={254}
+                          autoComplete="off"
+                          placeholder="email@exemplo.com"
+                          value={basicos.emailPessoal}
+                          onChange={(e) =>
+                            atualizarBasicos("emailPessoal", e.target.value)
+                          }
+                          {...propsDoCampo("emailPessoal")}
+                        />
+                      </CaixaComIcone>
                       {erroDe("emailPessoal")}
                     </LinhaDoCadastro>
                     <LinhaDoCadastro
@@ -1319,16 +1328,18 @@ export function EditarColaboradorScreen({
                       ajuda="Com DDD."
                       paraId={id("telefonePessoal")}
                     >
-                      <input
-                        type="tel"
-                        autoComplete="off"
-                        placeholder="(00) 00000-0000"
-                        value={basicos.telefonePessoal}
-                        onChange={(e) =>
-                          atualizarBasicos("telefonePessoal", e.target.value)
-                        }
-                        {...propsDoCampo("telefonePessoal")}
-                      />
+                      <CaixaComIcone icone="telefone">
+                        <input
+                          type="tel"
+                          autoComplete="off"
+                          placeholder="(00) 00000-0000"
+                          value={basicos.telefonePessoal}
+                          onChange={(e) =>
+                            atualizarBasicos("telefonePessoal", e.target.value)
+                          }
+                          {...propsDoCampo("telefonePessoal")}
+                        />
+                      </CaixaComIcone>
                       {erroDe("telefonePessoal")}
                     </LinhaDoCadastro>
                   </SecaoDoCadastro>
@@ -1359,19 +1370,21 @@ export function EditarColaboradorScreen({
                       rotulo="Telefone do contato"
                       paraId={id("contatoEmergenciaTelefone")}
                     >
-                      <input
-                        type="tel"
-                        autoComplete="off"
-                        placeholder="(00) 00000-0000"
-                        value={basicos.contatoEmergenciaTelefone}
-                        onChange={(e) =>
-                          atualizarBasicos(
-                            "contatoEmergenciaTelefone",
-                            e.target.value,
-                          )
-                        }
-                        {...propsDoCampo("contatoEmergenciaTelefone")}
-                      />
+                      <CaixaComIcone icone="telefone">
+                        <input
+                          type="tel"
+                          autoComplete="off"
+                          placeholder="(00) 00000-0000"
+                          value={basicos.contatoEmergenciaTelefone}
+                          onChange={(e) =>
+                            atualizarBasicos(
+                              "contatoEmergenciaTelefone",
+                              e.target.value,
+                            )
+                          }
+                          {...propsDoCampo("contatoEmergenciaTelefone")}
+                        />
+                      </CaixaComIcone>
                       {erroDe("contatoEmergenciaTelefone")}
                     </LinhaDoCadastro>
                   </SecaoDoCadastro>

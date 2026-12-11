@@ -8,6 +8,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   CadastroEmEtapas,
+  CaixaComIcone,
+  textoDaIdade,
   LinhaDoCadastro,
   SecaoDoCadastro,
 } from "./CadastroEmEtapas";
@@ -145,5 +147,34 @@ describe("T232 — LinhaDoCadastro obrigatória", () => {
     expect(
       screen.getByText("*", { exact: false }).getAttribute("aria-hidden"),
     ).toBe("true");
+  });
+});
+
+describe("T247 (AJ-12) — CaixaComIcone e idade, como na referência", () => {
+  it("ícone decorativo à esquerda, o campo dentro da caixa e o sufixo à direita", () => {
+    render(
+      <CaixaComIcone icone="email" sufixo="36 anos">
+        <input aria-label="E-mail" />
+      </CaixaComIcone>,
+    );
+    const campo = screen.getByRole("textbox", { name: "E-mail" });
+    const caixa = campo.parentElement!;
+    expect(caixa).toHaveClass("cadastro-etapas__com-prefixo");
+    expect(caixa).toHaveClass("cadastro-etapas__com-icone");
+    const icone = caixa.firstElementChild!;
+    expect(icone).toHaveAttribute("aria-hidden", "true");
+    expect(icone.querySelector("svg")).not.toBeNull();
+    expect(caixa.lastElementChild).toHaveTextContent("36 anos");
+  });
+
+  it("idade em anos completos, no singular e no plural; vazia sem data válida", () => {
+    const hoje = new Date(2026, 11, 11);
+    expect(textoDaIdade("1990-03-15", hoje)).toBe("36 anos");
+    expect(textoDaIdade("1990-12-12", hoje)).toBe("35 anos");
+    expect(textoDaIdade("2025-12-11", hoje)).toBe("1 ano");
+    expect(textoDaIdade("2026-06-01", hoje)).toBe("Menos de 1 ano");
+    expect(textoDaIdade("2027-01-01", hoje)).toBe("");
+    expect(textoDaIdade("", hoje)).toBe("");
+    expect(textoDaIdade("1990-02-30", hoje)).toBe("");
   });
 });

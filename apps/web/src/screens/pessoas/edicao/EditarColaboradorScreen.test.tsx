@@ -532,6 +532,20 @@ describe("T215 — Editar colaborador: como a referência (2026-11-26)", () => {
     );
   });
 
+  it("T247 (AJ-12) — e-mail, telefones e nascimento com o ícone dentro do campo", async () => {
+    montar("dados-basicos");
+    await screen.findByDisplayValue("Pedro Teste");
+    for (const nome of [
+      "E-mail pessoal",
+      "Telefone pessoal",
+      "Telefone do contato",
+      "Data de nascimento",
+    ]) {
+      const caixa = campo(nome).parentElement!;
+      expect(caixa, nome).toHaveClass("cadastro-etapas__com-icone");
+    }
+  });
+
   it("R$ e % ficam dentro do campo", async () => {
     montar("dados-profissionais");
     await screen.findByDisplayValue("5.000,00");

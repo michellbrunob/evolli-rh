@@ -4367,19 +4367,18 @@ describe("T209 — contrato de CSS do assistente (desktop e 375 px)", () => {
     );
   });
 
-  it("T247 (AJ-12) — lista com seta própria de 16px e data com o calendário à esquerda", () => {
+  it("T247 (AJ-12) — lista com a seta fina de 16px da referência; sem escolha, texto suave", () => {
     expect(compartilhado).toMatch(
-      /\.cadastro-etapas__linha-campos select \{[^}]*appearance: none;[^}]*background-position: right 0\.75rem center;[^}]*background-size: 1rem;/,
+      /\.cadastro-etapas__linha-campos select \{[^}]*appearance: none;[^}]*M4\.5 6\.25L8 9\.75L11\.5 6\.25[^}]*background-position: right 0\.8125rem center;[^}]*background-size: 1rem;/,
     );
     expect(compartilhado).toMatch(
-      /\.cadastro-etapas__linha-campos input\[type="date"\] \{[^}]*background-position: 0\.875rem center;[^}]*padding-left: 2\.375rem;/,
+      /select:has\(> option\[value=""\]:checked\) \{\s*color: var\(--cadastro-texto-suave\);/,
     );
     // A caixa com prefixo/sufixo tem 42px como os demais campos.
     expect(compartilhado).toMatch(
       /\.cadastro-etapas__com-sufixo > input \{\s*min-height: 40px;/,
     );
   });
-
   it("desktop: etapas à esquerda (fixas ao rolar) e o conteúdo em uma coluna", () => {
     expect(compartilhado).toMatch(
       /\.cadastro-etapas \{[^}]*container-type: inline-size;/,
@@ -6019,5 +6018,32 @@ describe("T247 (AJ-09) — Área com lápis, lixeira e criação pela busca", ()
     await waitFor(() =>
       expect(escolhaDe(areaSel())).toHaveTextContent("Nenhuma escolha."),
     );
+  });
+});
+
+describe("T247 (AJ-12) — ícones dentro dos campos, como na referência", () => {
+  it("e-mail, telefones e datas com o ícone à esquerda; nascimento mostra a idade", async () => {
+    montar();
+    await aguardarEmpresa();
+    for (const campo of [
+      emailPessoal(),
+      celular(),
+      campoPeloRotulo(/^Telefone do contato/),
+      dataNascimento(),
+      data(),
+    ]) {
+      const caixa = campo.parentElement!;
+      expect(caixa, campo.id).toHaveClass("cadastro-etapas__com-icone");
+      expect(
+        caixa.firstElementChild?.querySelector("svg"),
+        campo.id,
+      ).not.toBeNull();
+    }
+    const vinteAnos = new Date();
+    vinteAnos.setFullYear(vinteAnos.getFullYear() - 20);
+    vinteAnos.setDate(vinteAnos.getDate() - 1);
+    const iso = `${vinteAnos.getFullYear()}-${String(vinteAnos.getMonth() + 1).padStart(2, "0")}-${String(vinteAnos.getDate()).padStart(2, "0")}`;
+    fireEvent.change(dataNascimento(), { target: { value: iso } });
+    expect(dataNascimento().parentElement).toHaveTextContent("20 anos");
   });
 });

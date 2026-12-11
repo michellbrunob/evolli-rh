@@ -15,7 +15,13 @@
  * formulário (Enter num campo ou o botão principal).
  */
 import { useId, type FormEvent, type ReactNode } from "react";
-import { IconeAvancar, IconeVoltar } from "../../ui/icones";
+import {
+  IconeAvancar,
+  IconeCalendario,
+  IconeEmail,
+  IconeTelefone,
+  IconeVoltar,
+} from "../../ui/icones";
 import { Button } from "../Button";
 import { PageHeader } from "../PageHeader";
 import { IconButton } from "../../ui";
@@ -523,6 +529,70 @@ export function LinhaDoCadastro({
       <div className="cadastro-etapas__linha-campos">{children}</div>
     </div>
   );
+}
+
+const ICONES_DA_CAIXA = {
+  email: IconeEmail,
+  telefone: IconeTelefone,
+  data: IconeCalendario,
+} as const;
+
+/**
+ * T247 (AJ-12) — o campo com um ícone de 16px à esquerda (e, se houver, um
+ * texto à direita, como a idade), na mesma caixa de 42px dos demais campos,
+ * como na referência. O ícone é só ilustração; o nome do campo segue no
+ * rótulo.
+ */
+export function CaixaComIcone({
+  icone,
+  sufixo,
+  children,
+}: {
+  readonly icone: keyof typeof ICONES_DA_CAIXA;
+  readonly sufixo?: string;
+  readonly children: ReactNode;
+}) {
+  const Icone = ICONES_DA_CAIXA[icone];
+  return (
+    <div className="cadastro-etapas__com-prefixo cadastro-etapas__com-icone">
+      <span className="cadastro-etapas__icone-do-campo" aria-hidden="true">
+        <Icone tamanho={16} />
+      </span>
+      {children}
+      {sufixo ? (
+        <span className="cadastro-etapas__sufixo-do-campo">{sufixo}</span>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * T247 (AJ-12) — a idade em anos completos a partir de "AAAA-MM-DD", como a
+ * referência mostra ao lado da data de nascimento. Vazia sem data válida ou
+ * com data no futuro.
+ */
+export function textoDaIdade(iso: string, hoje: Date = new Date()): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!m) return "";
+  const [ano, mes, dia] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const nascimento = new Date(ano, mes - 1, dia);
+  if (
+    nascimento.getFullYear() !== ano ||
+    nascimento.getMonth() !== mes - 1 ||
+    nascimento.getDate() !== dia ||
+    nascimento > hoje
+  ) {
+    return "";
+  }
+  let idade = hoje.getFullYear() - ano;
+  if (
+    hoje.getMonth() < mes - 1 ||
+    (hoje.getMonth() === mes - 1 && hoje.getDate() < dia)
+  ) {
+    idade -= 1;
+  }
+  if (idade < 1) return "Menos de 1 ano";
+  return idade === 1 ? "1 ano" : `${idade} anos`;
 }
 
 function IconeConcluida() {

@@ -103,8 +103,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
   CadastroEmEtapas,
+  CaixaComIcone,
   LinhaDoCadastro,
   SecaoDoCadastro,
+  textoDaIdade,
 } from "../../components/cadastro/CadastroEmEtapas";
 import {
   Button,
@@ -2726,14 +2728,19 @@ export function NovaAdmissaoScreen({
                 rotulo={ROTULO_DATA_NASCIMENTO}
                 paraId={ID_DO_CAMPO.dataNascimento}
               >
-                <input
-                  type="date"
-                  value={perfil.dataNascimento}
-                  onChange={(e) =>
-                    atualizarPerfil("dataNascimento", e.target.value)
-                  }
-                  {...propsDoCampo("dataNascimento")}
-                />
+                <CaixaComIcone
+                  icone="data"
+                  sufixo={textoDaIdade(perfil.dataNascimento)}
+                >
+                  <input
+                    type="date"
+                    value={perfil.dataNascimento}
+                    onChange={(e) =>
+                      atualizarPerfil("dataNascimento", e.target.value)
+                    }
+                    {...propsDoCampo("dataNascimento")}
+                  />
+                </CaixaComIcone>
                 {erroDoCampo("dataNascimento")}
               </LinhaDoCadastro>
               <LinhaDoCadastro rotulo="Gênero e estado civil">
@@ -2797,17 +2804,19 @@ export function NovaAdmissaoScreen({
                 ajuda="Diferente do e-mail corporativo."
                 paraId={ID_DO_CAMPO.emailPessoal}
               >
-                <input
-                  type="email"
-                  maxLength={254}
-                  autoComplete="off"
-                  placeholder="email@exemplo.com"
-                  value={contatos.emailPessoal}
-                  onChange={(e) =>
-                    atualizarContato("emailPessoal", e.target.value)
-                  }
-                  {...propsDoCampo("emailPessoal")}
-                />
+                <CaixaComIcone icone="email">
+                  <input
+                    type="email"
+                    maxLength={254}
+                    autoComplete="off"
+                    placeholder="email@exemplo.com"
+                    value={contatos.emailPessoal}
+                    onChange={(e) =>
+                      atualizarContato("emailPessoal", e.target.value)
+                    }
+                    {...propsDoCampo("emailPessoal")}
+                  />
+                </CaixaComIcone>
                 {erroDoCampo("emailPessoal")}
               </LinhaDoCadastro>
               <LinhaDoCadastro
@@ -2815,14 +2824,18 @@ export function NovaAdmissaoScreen({
                 ajuda="Com DDD."
                 paraId={ID_DO_CAMPO.celular}
               >
-                <CampoMascarado
-                  mascara="telefone"
-                  placeholder="(00) 00000-0000"
-                  value={contatos.celular}
-                  onValorChange={(valor) => atualizarContato("celular", valor)}
-                  limparAvisos={limpezaDosAvisos}
-                  {...propsDoCampo("celular")}
-                />
+                <CaixaComIcone icone="telefone">
+                  <CampoMascarado
+                    mascara="telefone"
+                    placeholder="(00) 00000-0000"
+                    value={contatos.celular}
+                    onValorChange={(valor) =>
+                      atualizarContato("celular", valor)
+                    }
+                    limparAvisos={limpezaDosAvisos}
+                    {...propsDoCampo("celular")}
+                  />
+                </CaixaComIcone>
                 {erroDoCampo("celular")}
               </LinhaDoCadastro>
             </SecaoDoCadastro>
@@ -2855,16 +2868,18 @@ export function NovaAdmissaoScreen({
                 rotulo="Telefone do contato"
                 paraId={ID_DO_CAMPO.contatoEmergenciaTelefone}
               >
-                <CampoMascarado
-                  mascara="telefone"
-                  placeholder="(00) 00000-0000"
-                  value={identificacao.contatoEmergenciaTelefone}
-                  onValorChange={(valor) =>
-                    atualizarIdentificacao("contatoEmergenciaTelefone", valor)
-                  }
-                  limparAvisos={limpezaDosAvisos}
-                  {...propsDoCampo("contatoEmergenciaTelefone")}
-                />
+                <CaixaComIcone icone="telefone">
+                  <CampoMascarado
+                    mascara="telefone"
+                    placeholder="(00) 00000-0000"
+                    value={identificacao.contatoEmergenciaTelefone}
+                    onValorChange={(valor) =>
+                      atualizarIdentificacao("contatoEmergenciaTelefone", valor)
+                    }
+                    limparAvisos={limpezaDosAvisos}
+                    {...propsDoCampo("contatoEmergenciaTelefone")}
+                  />
+                </CaixaComIcone>
                 {erroDoCampo("contatoEmergenciaTelefone")}
               </LinhaDoCadastro>
             </SecaoDoCadastro>
@@ -3117,15 +3132,17 @@ export function NovaAdmissaoScreen({
                 rotulo="Data de admissão"
                 paraId={ID_DO_CAMPO.dataAdmissao}
               >
-                <input
-                  type="date"
-                  aria-required="true"
-                  value={campos.dataAdmissao}
-                  onChange={(e) =>
-                    atualizar("dataAdmissao", e.target.value, "dataAdmissao")
-                  }
-                  {...propsDoCampo("dataAdmissao")}
-                />
+                <CaixaComIcone icone="data">
+                  <input
+                    type="date"
+                    aria-required="true"
+                    value={campos.dataAdmissao}
+                    onChange={(e) =>
+                      atualizar("dataAdmissao", e.target.value, "dataAdmissao")
+                    }
+                    {...propsDoCampo("dataAdmissao")}
+                  />
+                </CaixaComIcone>
                 {erroDoCampo("dataAdmissao")}
               </LinhaDoCadastro>
               <LinhaDoCadastro

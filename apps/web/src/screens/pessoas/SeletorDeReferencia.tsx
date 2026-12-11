@@ -546,14 +546,14 @@ export function SeletorDeReferencia({
                 aria-hidden="true"
                 width="16"
                 height="16"
-                viewBox="0 0 24 24"
+                viewBox="0 0 16 16"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="1.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               >
-                <path d="m6 9 6 6 6-6" />
+                <path d="M4.5 6.25L8 9.75L11.5 6.25" />
               </svg>
             </button>
             {acao}

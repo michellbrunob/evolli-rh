@@ -837,33 +837,50 @@ button.cadastro-etapas__etapa-passo:focus-visible {
 }
 
 /* ---- T247 (AJ-12) — ícones dentro do campo, como na referência ----------
-   Lista: a seta do navegador dá lugar a uma seta própria de 16px, à direita.
-   Data: o calendário de 16px fica à esquerda; o seletor nativo do navegador
-   continua funcionando, invisível, sobre o ícone. */
+   Lista: a seta do navegador dá lugar a uma seta fina de 16px, à direita, em
+   cinza suave; sem escolha, o texto também fica suave ("Selecione"). */
 .cadastro-etapas__linha-campos select {
   appearance: none;
   padding-right: 2.25rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23464a53%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27 fill=%27none%27%3E%3Cpath d=%27M4.5 6.25L8 9.75L11.5 6.25%27 stroke=%27%238e8e98%27 stroke-width=%271.5%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E");
   background-repeat: no-repeat;
-  background-position: right 0.75rem center;
+  background-position: right 0.8125rem center;
   background-size: 1rem;
 }
 
-.cadastro-etapas__linha-campos input[type="date"] {
+.cadastro-etapas__linha-campos select:has(> option[value=""]:checked) {
+  color: var(--cadastro-texto-suave);
+}
+
+.cadastro-etapas__linha-campos select option {
+  color: var(--cadastro-texto);
+}
+
+/* E-mail, telefone e datas: ícone de 16px à esquerda, 10px antes do texto;
+   a idade (ou outro texto) à direita. Na data, o seletor nativo do navegador
+   continua funcionando, invisível, sobre o ícone. */
+.cadastro-etapas__com-icone {
   position: relative;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23464a53%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Crect width=%2718%27 height=%2718%27 x=%273%27 y=%274%27 rx=%272%27/%3E%3Cpath d=%27M16 2v4M8 2v4M3 10h18%27/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: 0.875rem center;
-  background-size: 1rem;
-  padding-left: 2.375rem;
+  gap: 0.625rem;
 }
 
-.cadastro-etapas__linha-campos
-  input[type="date"]::-webkit-calendar-picker-indicator {
+.cadastro-etapas__com-icone > .cadastro-etapas__icone-do-campo {
+  display: inline-flex;
+  color: var(--cadastro-texto-suave);
+}
+
+.cadastro-etapas__com-icone > .cadastro-etapas__sufixo-do-campo {
+  font-size: var(--text-caption);
+  color: var(--cadastro-texto-suave);
+  white-space: nowrap;
+}
+
+.cadastro-etapas__com-icone
+  > input[type="date"]::-webkit-calendar-picker-indicator {
   position: absolute;
-  left: 0.625rem;
-  width: 1.5rem;
-  height: 1.5rem;
+  left: 0.5rem;
+  width: 1.75rem;
+  height: 1.75rem;
   margin: 0;
   opacity: 0;
   cursor: pointer;

@@ -190,7 +190,7 @@
   transform: translateY(-50%);
   border-color: transparent;
   background: transparent;
-  color: var(--color-ink-muted);
+  color: var(--color-ink-subtle);
 }
 
 .seletor-referencia__painel {
