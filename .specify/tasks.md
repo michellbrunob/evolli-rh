@@ -3943,8 +3943,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** módulos novos e o que já está em outra tarefa aberta.
 
 145.  **T248 - Animação própria no painel da tela de entrada**
-      - **Estado:** em andamento na própria branch, a partir do squash da T246 em `main`
-        (`3963f23d`, PR #237). Sem PR, em paralelo à T247.
+      - **Estado:** integrada em `main` pela PR #238 (squash `2a563874`, 11/12/2026). Convergida
+        no primeiro commit da T250.
       - **Objetivo:** dar ao painel lateral da entrada do painel uma animação própria do Evolli,
         escolhida pela proprietária entre três variações (10/12/2026): uma grade inclinada com os
         dias do mês acendendo em ondas, frases em destaque que se alternam, pontinhos de navegação
@@ -3953,6 +3953,31 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         Aprovada também (11/12/2026) para a redefinição de senha, a ativação e o primeiro acesso
         do Portal, com um componente compartilhado.
       - **Fora de escopo:** qualquer biblioteca, vídeo ou recurso externo.
+
+146.  **T249 - Recrutamento: campos, espaços e ícones de Vagas e Banco de talentos**
+      - **Estado:** em andamento na própria branch, a partir do squash da T248 em `main`
+        (`2a563874`, PR #238). PR #239 aberta, em paralelo à T247.
+      - **Objetivo:** novo pente fino visual de Vagas (lista, Nova vaga, vaga, funil, ficha e
+        janelas) e do Banco de talentos contra a referência, medida tela a tela: campos com o
+        padrão do sistema (cantos de 8 px, texto a 14 px da borda, contador dentro do campo),
+        busca de largura fixa, "Ordenar" sem caixa, abas e atalhos, tabelas com cabeçalho de
+        44 px e linhas como na referência, sem mudar fluxo nem regra, conforme o documento de
+        decisão da própria branch.
+      - **Fora de escopo:** importação de currículos (na referência usa leitura automática, fora
+        da v1), regras e textos do Recrutamento, e a cor da borda dos campos (fica a do sistema,
+        com contraste mínimo de 3:1).
+
+147.  **T250 - Módulo Auditoria: consulta da trilha**
+      - **Estado:** em andamento na própria branch, a partir do squash da T248 em `main`
+        (`2a563874`, PR #238). Sem PR, em paralelo à T247 e à T249.
+      - **Objetivo:** dar tela à trilha de auditoria (R-234 da T242): Segurança › Registros de
+        auditoria, só para o master técnico (decisão de 11/12/2026), com filtros de período,
+        pessoa que fez, ação, empresa, colaborador e resultado, detalhe do evento e exportação
+        CSV auditada; a API fica pronta para limitar por empresa os perfis da fatia 2 da T242,
+        conforme o [documento de decisão](../docs/decisions/t250-auditoria-consulta.md).
+      - **Fora de escopo:** o antes → depois com valores (decidido em 11/12/2026: valores
+        inteiros, só ao master, retenção de 5 anos), que é a tarefa seguinte, e os perfis
+        Responsável pela conta e Auditoria/DPO.
 
 ## Regra obrigatória para as próximas tarefas
 
