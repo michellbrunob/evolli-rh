@@ -835,3 +835,35 @@ button.cadastro-etapas__etapa-passo:focus-visible {
     background: var(--cadastro-divisor);
   }
 }
+
+/* ---- T247 (AJ-12) — ícones dentro do campo, como na referência ----------
+   Lista: a seta do navegador dá lugar a uma seta própria de 16px, à direita.
+   Data: o calendário de 16px fica à esquerda; o seletor nativo do navegador
+   continua funcionando, invisível, sobre o ícone. */
+.cadastro-etapas__linha-campos select {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23464a53%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27m6 9 6 6 6-6%27/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+}
+
+.cadastro-etapas__linha-campos input[type="date"] {
+  position: relative;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27%23464a53%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Crect width=%2718%27 height=%2718%27 x=%273%27 y=%274%27 rx=%272%27/%3E%3Cpath d=%27M16 2v4M8 2v4M3 10h18%27/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 0.875rem center;
+  background-size: 1rem;
+  padding-left: 2.375rem;
+}
+
+.cadastro-etapas__linha-campos input[type="date"]::-webkit-calendar-picker-indicator {
+  position: absolute;
+  left: 0.625rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}

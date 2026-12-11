@@ -4356,6 +4356,24 @@ describe("T209 — contrato de CSS do assistente (desktop e 375 px)", () => {
     );
   });
 
+  it("T247 (AJ-12) — R$, % e 'horas por semana' dentro da caixa do campo, como na edição", () => {
+    const tela = readFileSync(
+      "src/screens/pessoas/NovaAdmissaoScreen.tsx",
+      "utf8",
+    );
+    expect(tela).not.toMatch(/nova-admissao__com-(prefixo|sufixo)/);
+    expect(tela.match(/"cadastro-etapas__com-(prefixo|sufixo)"/g)).toHaveLength(4);
+  });
+
+  it("T247 (AJ-12) — lista com seta própria de 16px e data com o calendário à esquerda", () => {
+    expect(compartilhado).toMatch(
+      /\.cadastro-etapas__linha-campos select \{[^}]*appearance: none;[^}]*background-position: right 0\.75rem center;[^}]*background-size: 1rem;/,
+    );
+    expect(compartilhado).toMatch(
+      /\.cadastro-etapas__linha-campos input\[type="date"\] \{[^}]*background-position: 0\.875rem center;[^}]*padding-left: 2\.375rem;/,
+    );
+  });
+
   it("desktop: etapas à esquerda (fixas ao rolar) e o conteúdo em uma coluna", () => {
     expect(compartilhado).toMatch(
       /\.cadastro-etapas \{[^}]*container-type: inline-size;/,

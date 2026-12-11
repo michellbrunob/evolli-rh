@@ -173,3 +173,15 @@ repositório, nos testes, nos commits nem na PR.
   "Código X"), Meu perfil, painel "Adicionar colaborador", Nova admissão, importação e o rótulo
   da jornada na ficha passam a mostrar só o nome. A busca de empresas ainda acha pelo código.
 - **Situação:** pronto (testes das telas afetadas; mutação no seletor: 10 falham).
+
+### AJ-12 — Campos do cadastro iguais à referência
+
+- **Pedido do RH:** o campo "Escala de trabalho" estava grande e desproporcional; conferir
+  campos, espaços, tamanhos e ícones dentro dos campos com a referência.
+- **Causa:** a linha do cadastro esticava o campo até a altura do rótulo com ajuda em duas
+  linhas; a lista usava a seta do navegador, a data tinha o calendário à direita, e "R$",
+  "%" e "horas por semana" ficavam fora da caixa na Nova admissão.
+- **Feito (medido na referência: campo 42px, cantos 8px, ícones 16px):** campo alinhado ao
+  topo da linha; seta própria de 16px à direita nas listas e no seletor de referência;
+  calendário de 16px à esquerda na data; prefixo e sufixo dentro da caixa, como na edição.
+- **Situação:** pronto (testes de pessoas e componentes).

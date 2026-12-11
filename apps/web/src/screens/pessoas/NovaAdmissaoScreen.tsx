@@ -3132,7 +3132,7 @@ export function NovaAdmissaoScreen({
                 rotulo="Jornada de trabalho"
                 paraId={ID_DO_CAMPO.jornadaSemanalHoras}
               >
-                <div className="nova-admissao__com-sufixo">
+                <div className="cadastro-etapas__com-sufixo">
                   <input
                     type="text"
                     inputMode="numeric"
@@ -3226,7 +3226,7 @@ export function NovaAdmissaoScreen({
                 rotulo="Salário bruto"
                 paraId={ID_DO_CAMPO.salarioBruto}
               >
-                <div className="nova-admissao__com-prefixo">
+                <div className="cadastro-etapas__com-prefixo">
                   <span aria-hidden="true">R$</span>
                   <input
                     type="text"
@@ -3256,7 +3256,7 @@ export function NovaAdmissaoScreen({
                 ajuda="Calculado a partir do bruto."
                 paraId="nova-admissao-salario-liquido"
               >
-                <div className="nova-admissao__com-prefixo">
+                <div className="cadastro-etapas__com-prefixo">
                   <span aria-hidden="true">R$</span>
                   <input
                     id="nova-admissao-salario-liquido"
@@ -3353,7 +3353,7 @@ export function NovaAdmissaoScreen({
                 rotulo="Pensão alimentícia"
                 paraId={ID_DO_CAMPO.pensaoAlimenticiaPercentual}
               >
-                <div className="nova-admissao__com-sufixo">
+                <div className="cadastro-etapas__com-sufixo">
                   <input
                     type="text"
                     inputMode="decimal"

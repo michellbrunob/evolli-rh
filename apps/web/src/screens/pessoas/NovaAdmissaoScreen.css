@@ -460,25 +460,6 @@
 }
 
 /* ---- T209 — etapa 2: prefixo, sufixo, dica e seletores dentro da linha ---- */
-.nova-admissao__com-prefixo,
-.nova-admissao__com-sufixo {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  min-width: 0;
-}
-
-.nova-admissao__com-prefixo > span,
-.nova-admissao__com-sufixo > span {
-  flex: none;
-  font-size: var(--text-caption);
-  color: var(--color-ink-muted);
-}
-
-.nova-admissao__com-sufixo > input {
-  max-width: 8rem;
-}
-
 .cadastro-etapas__linha-cabeca .nova-admissao__dica-texto,
 .nova-admissao__linha-dica {
   display: flex;
@@ -541,7 +522,9 @@
     input:not([type="file"]):not([type="checkbox"]):not([type="radio"]),
     select
   ),
-.cadastro-etapas__linha-cadastro .seletor-referencia__linha input {
+.cadastro-etapas__linha-cadastro .seletor-referencia__linha input,
+.cadastro-etapas__com-prefixo,
+.cadastro-etapas__com-sufixo {
   min-height: 42px;
   padding: 0 0.75rem;
   font-size: 0.875rem;
