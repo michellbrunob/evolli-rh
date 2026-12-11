@@ -371,14 +371,19 @@ describe("LoginScreen (T116)", () => {
  * senha" — nenhum dos três tem contrato, e os três parecem inofensivos.
  */
 describe("LoginScreen — composição institucional (T160)", () => {
-  const css = readFileSync("src/app/LoginScreen.css", "utf8");
+  // T248 — o painel mora em `painelEntrada/`, compartilhado com as telas
+  // públicas; o contrato visual vale para os dois arquivos juntos.
+  const css = [
+    readFileSync("src/app/LoginScreen.css", "utf8"),
+    readFileSync("src/app/painelEntrada/PainelDaEntrada.css", "utf8"),
+  ].join("\n");
 
   it("a marca azul abre a área do formulário; no painel marinho, só o símbolo branco, decorativo", () => {
     render(<LoginScreen onLoginSuccess={vi.fn()} />);
     const marca = screen.getByRole("img", { name: "Evolli" });
     expect(marca.getAttribute("src")).toMatch(/evolli-horizontal\.svg$/);
     expect(screen.getByRole("main")).toContainElement(marca);
-    const painel = document.querySelector(".login-screen__painel")!;
+    const painel = document.querySelector(".painel-entrada")!;
     const simbolo = painel.querySelector("img")!;
     expect(simbolo.getAttribute("src")).toMatch(/evolli-symbol-branco\.svg$/);
     expect(simbolo).toHaveAttribute("alt", "");
@@ -389,11 +394,9 @@ describe("LoginScreen — composição institucional (T160)", () => {
 
   it("pouco texto, e com sentido: uma frase em destaque no painel, como pedir acesso e o aviso de acesso restrito", () => {
     render(<LoginScreen onLoginSuccess={vi.fn()} />);
-    const painel = document.querySelector<HTMLElement>(
-      ".login-screen__painel",
-    )!;
+    const painel = document.querySelector<HTMLElement>(".painel-entrada")!;
     // T248 — o painel mostra uma frase por vez (a primeira ao abrir).
-    expect(painel.querySelector(".login-screen__frase")).toHaveTextContent(
+    expect(painel.querySelector(".painel-entrada__frase")).toHaveTextContent(
       "A escala da equipe, clara de ponta a ponta.",
     );
     // O painel não é região nem título: é apresentação, fora da leitura
@@ -453,13 +456,13 @@ describe("LoginScreen — composição institucional (T160)", () => {
 
   it("T248 — o fundo é a grade de um mês desenhada aqui: nada de imagem, vídeo ou recurso externo", () => {
     render(<LoginScreen onLoginSuccess={vi.fn()} />);
-    const grade = document.querySelector<HTMLElement>(".login-screen__mes")!;
+    const grade = document.querySelector<HTMLElement>(".painel-entrada__mes")!;
     expect(grade).toBeInTheDocument();
     // Decoração: fora da árvore de acessibilidade.
     expect(grade).toHaveAttribute("aria-hidden", "true");
 
     // Cinco semanas de sete dias; os dias 1 a 31 do mês, em ordem.
-    const casas = grade.querySelectorAll(".login-screen__dia");
+    const casas = grade.querySelectorAll(".painel-entrada__dia");
     expect(casas).toHaveLength(35);
     const numeros = [...casas]
       .map((c) => c.textContent)
@@ -479,7 +482,7 @@ describe("LoginScreen — composição institucional (T160)", () => {
   it("T248 — os dias acendem em ondas: o atraso cresce na diagonal da grade", () => {
     render(<LoginScreen onLoginSuccess={vi.fn()} />);
     const casas = [
-      ...document.querySelectorAll<HTMLElement>(".login-screen__dia"),
+      ...document.querySelectorAll<HTMLElement>(".painel-entrada__dia"),
     ];
     const atraso = (i: number) =>
       Number.parseFloat(casas[i]!.style.getPropertyValue("--atraso"));
@@ -489,7 +492,7 @@ describe("LoginScreen — composição institucional (T160)", () => {
     expect(atraso(34)).toBeGreaterThan(atraso(0));
     // Alguns dias acendem com a cor de ação do tema da conta.
     expect(
-      document.querySelectorAll(".login-screen__dia--acao").length,
+      document.querySelectorAll(".painel-entrada__dia--acao").length,
     ).toBeGreaterThan(0);
   });
 
@@ -667,13 +670,13 @@ describe("LoginScreen — composição institucional (T160)", () => {
     it("T248 — o único laço é a luz dos dias, e ele para com a pausa", () => {
       // Movimento perpétuo por mais de cinco segundos exige pausa (WCAG
       // 2.2.2). O laço mora só na luz dos dias; a pausa congela essa luz.
-      expect(cssSemComentarios).toMatch(/@keyframes\s+login-entrada/);
+      expect(cssSemComentarios).toMatch(/@keyframes\s+painel-entrada-sobe/);
       const lacos = [
         ...cssSemComentarios.matchAll(/([^{}]+)\{[^{}]*\binfinite\b[^{}]*\}/g),
       ].map((m) => m[1]!.trim());
-      expect(lacos).toEqual([".login-screen__dia::after"]);
+      expect(lacos).toEqual([".painel-entrada__dia::after"]);
       expect(cssSemComentarios).toMatch(
-        /\.login-screen__painel--pausado\s+\.login-screen__dia::after\s*\{[^}]*animation-play-state:\s*paused/,
+        /\.painel-entrada--pausado\s+\.painel-entrada__dia::after\s*\{[^}]*animation-play-state:\s*paused/,
       );
     });
 
@@ -695,8 +698,8 @@ describe("LoginScreen — composição institucional (T160)", () => {
       );
       expect(new Set(comOpacidade)).toEqual(
         new Set([
-          ".login-screen__dia::after",
-          ".login-screen__dia--fixo::after",
+          ".painel-entrada__dia::after",
+          ".painel-entrada__dia--fixo::after",
         ]),
       );
 
@@ -747,9 +750,9 @@ describe("LoginScreen — composição institucional (T160)", () => {
       const comMovimento = blocoDeMedia(consulta);
       const foraDoBloco = cssSemComentarios.replace(comMovimento, "");
       expect(foraDoBloco).toMatch(
-        /\.login-screen__dia--fixo::after\s*\{[^}]*opacity:\s*0\.\d+/,
+        /\.painel-entrada__dia--fixo::after\s*\{[^}]*opacity:\s*0\.\d+/,
       );
-      expect(comMovimento).toMatch(/@keyframes\s+login-dia/);
+      expect(comMovimento).toMatch(/@keyframes\s+painel-entrada-dia/);
     });
 
     it("nada força largura maior que a tela em 375px", () => {
@@ -774,10 +777,9 @@ describe("LoginScreen — painel com animação própria (T248)", () => {
     "Férias, ausências e feriados num só calendário.",
   ];
 
-  const painel = () =>
-    document.querySelector<HTMLElement>(".login-screen__painel")!;
+  const painel = () => document.querySelector<HTMLElement>(".painel-entrada")!;
   const frase = () =>
-    painel().querySelector(".login-screen__frase")!.textContent;
+    painel().querySelector(".painel-entrada__frase")!.textContent;
 
   let restaurarMovimento: () => void = () => undefined;
 
@@ -828,7 +830,7 @@ describe("LoginScreen — painel com animação própria (T248)", () => {
     expect(pontos[2]).toHaveAttribute("aria-current", "true");
     expect(pontos[0]).toHaveAttribute("aria-current", "false");
     // Escolha da pessoa: anunciada com educação.
-    expect(painel().querySelector(".login-screen__frase")).toHaveAttribute(
+    expect(painel().querySelector(".painel-entrada__frase")).toHaveAttribute(
       "aria-live",
       "polite",
     );
@@ -842,7 +844,7 @@ describe("LoginScreen — painel com animação própria (T248)", () => {
     expect(frase()).toBe(FRASES[0]);
     act(() => vi.advanceTimersByTime(1));
     expect(frase()).toBe(FRASES[1]);
-    expect(painel().querySelector(".login-screen__frase")).toHaveAttribute(
+    expect(painel().querySelector(".painel-entrada__frase")).toHaveAttribute(
       "aria-live",
       "off",
     );
@@ -862,7 +864,7 @@ describe("LoginScreen — painel com animação própria (T248)", () => {
     expect(pausa).toHaveAttribute("type", "button");
     fireEvent.click(pausa);
 
-    expect(painel()).toHaveClass("login-screen__painel--pausado");
+    expect(painel()).toHaveClass("painel-entrada--pausado");
     expect(pausa).toHaveAccessibleName("Retomar animação");
     act(() => vi.advanceTimersByTime(30000));
     expect(frase()).toBe(FRASES[0]);
@@ -876,7 +878,7 @@ describe("LoginScreen — painel com animação própria (T248)", () => {
     expect(frase()).toBe(FRASES[1]);
 
     fireEvent.click(pausa);
-    expect(painel()).not.toHaveClass("login-screen__painel--pausado");
+    expect(painel()).not.toHaveClass("painel-entrada--pausado");
     expect(pausa).toHaveAccessibleName("Pausar animação");
     act(() => vi.advanceTimersByTime(6000));
     expect(frase()).toBe(FRASES[2]);
@@ -897,14 +899,14 @@ describe("LoginScreen — painel com animação própria (T248)", () => {
     expect(frase()).toBe(FRASES[2]);
     // Alguns dias ficam acesos, fixos (o CSS acende `--fixo`).
     expect(
-      document.querySelectorAll(".login-screen__dia--fixo").length,
+      document.querySelectorAll(".painel-entrada__dia--fixo").length,
     ).toBeGreaterThan(0);
   });
 
   it("no celular o painel não existe: só o formulário", () => {
     definirLarguraDaJanela(375);
     render(<LoginScreen onLoginSuccess={vi.fn()} />);
-    expect(document.querySelector(".login-screen__painel")).toBeNull();
+    expect(document.querySelector(".painel-entrada")).toBeNull();
     expect(screen.getByRole("main")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Frase/ })).toBeNull();
   });
@@ -912,7 +914,7 @@ describe("LoginScreen — painel com animação própria (T248)", () => {
   it("ao alargar a janela até o desktop, o painel aparece", () => {
     definirLarguraDaJanela(375);
     render(<LoginScreen onLoginSuccess={vi.fn()} />);
-    expect(document.querySelector(".login-screen__painel")).toBeNull();
+    expect(document.querySelector(".painel-entrada")).toBeNull();
     act(() => definirLarguraDaJanela(1280));
     expect(painel()).toBeInTheDocument();
   });
