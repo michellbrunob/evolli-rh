@@ -39,6 +39,7 @@ import {
 } from "./pecas";
 import { rankingDoClima } from "./planilhaClima";
 import "./Clima.css";
+import { Esqueleto } from "../../../../ui/movimento";
 
 const TOTAL_DE_PAGINAS = 8;
 
@@ -468,7 +469,12 @@ export function DocumentoClima({
                   Sem departamento informado para agrupar as respostas.
                 </p>
               ) : grupos === null ? (
-                <p className="pesquisas__suave">Carregando os grupos…</p>
+                <Esqueleto
+                  anunciar={false}
+                  rotulo="Carregando os grupos…"
+                  linhas={3}
+                  compacto
+                />
               ) : (
                 <table
                   className="relatorio__tabela"

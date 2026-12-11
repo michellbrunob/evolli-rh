@@ -32,6 +32,7 @@ import {
   type GruposDaEmpresa,
   type ServicoDePesquisas,
 } from "./servicoDePesquisas";
+import { Esqueleto } from "../../ui/movimento";
 
 /** A lotação como a listagem a projeta (centro de custo e área, se vierem). */
 interface LotacaoLida {
@@ -419,7 +420,12 @@ export function EtapaColaboradores({
               Não foi possível carregar as pessoas. Tente outra busca.
             </p>
           ) : pessoas === null ? (
-            <p className="pesquisas__suave">Carregando pessoas…</p>
+            <Esqueleto
+              anunciar={false}
+              rotulo="Carregando pessoas…"
+              linhas={3}
+              compacto
+            />
           ) : pessoas.length === 0 ? (
             <p className="pesquisas__suave">
               Ninguém encontrado com esse filtro.

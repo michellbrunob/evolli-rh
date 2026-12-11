@@ -65,6 +65,7 @@ import {
 } from "./regrasDasPendencias";
 import { mensagemDoErro } from "./regrasDoEvento";
 import { SEM_DEPARTAMENTO, somarDias } from "./regrasDoCalendario";
+import { Esqueleto } from "../../ui/movimento";
 
 const ICONE_DA_MARCA: Readonly<
   Record<MarcaDoTipo, ComponentType<{ tamanho?: number }>>
@@ -447,9 +448,7 @@ export function JanelaDePendencias({
             </Button>
           </div>
         ) : itens === null ? (
-          <p role="status" className="calendario__suave">
-            Carregando as pendências…
-          </p>
+          <Esqueleto rotulo="Carregando as pendências…" linhas={3} compacto />
         ) : grupos.length === 0 ? (
           <p className="calendario-pendencias__vazio">
             {aba === "vencidas"

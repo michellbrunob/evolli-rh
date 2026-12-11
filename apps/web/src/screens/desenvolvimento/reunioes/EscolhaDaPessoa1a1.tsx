@@ -23,6 +23,7 @@ import {
 } from "./regrasDas1a1";
 import type { ServicoDas1a1 } from "./servicoDas1a1";
 import "./Reunioes.css";
+import { Esqueleto } from "../../../ui/movimento";
 
 type Aba = "time" | "todos";
 const TODOS = "";
@@ -149,9 +150,7 @@ export function EscolhaDaPessoa1a1({
           Não foi possível carregar as pessoas.
         </p>
       ) : !dados ? (
-        <p className="desenvolvimento__nota" role="status">
-          Carregando as pessoas…
-        </p>
+        <Esqueleto rotulo="Carregando as pessoas…" linhas={3} compacto />
       ) : (
         <>
           {mostrarAbas ? (

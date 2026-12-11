@@ -23,6 +23,7 @@ import {
   rotaDeSuporteDoFragmento,
 } from "./rotasDeSuporte";
 import "./Suporte.css";
+import { Esqueleto } from "../../ui/movimento";
 
 export { SUPORTE_TITULO_ID } from "./ListaDeChamados";
 
@@ -101,9 +102,7 @@ export function SuporteModulo({
   if (rota.tela === "novo") {
     tela =
       lista === null && !falhou ? (
-        <p className="suporte__ajuda" role="status">
-          Carregando…
-        </p>
+        <Esqueleto rotulo="Carregando…" linhas={3} compacto />
       ) : lista?.equipe ? (
         // A equipe atende; não abre chamado (R-191).
         <ListaDeChamados

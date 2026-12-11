@@ -23,15 +23,33 @@ const CSS = ler(join(__dirname, "movimento.css")).replace(
 );
 
 function blocoDeMidia(css: string, consulta: string): string {
-  const inicio = css.indexOf(`@media (${consulta})`);
-  if (inicio < 0) return "";
-  let profundidade = 0;
-  for (let i = css.indexOf("{", inicio); i < css.length; i += 1) {
-    if (css[i] === "{") profundidade += 1;
-    if (css[i] === "}") profundidade -= 1;
-    if (profundidade === 0) return css.slice(inicio, i + 1);
+  // Todos os blocos com a mesma consulta, juntos.
+  const blocos: string[] = [];
+  let de = 0;
+  for (;;) {
+    const inicio = css.indexOf(`@media (${consulta})`, de);
+    if (inicio < 0) break;
+    let profundidade = 0;
+    let fim = inicio;
+    for (let i = css.indexOf("{", inicio); i < css.length; i += 1) {
+      if (css[i] === "{") profundidade += 1;
+      if (css[i] === "}") profundidade -= 1;
+      if (profundidade === 0) {
+        fim = i;
+        break;
+      }
+    }
+    blocos.push(css.slice(inicio, fim + 1));
+    de = fim + 1;
   }
-  return "";
+  return blocos.join("\n");
+}
+
+/** O CSS sem os blocos `@media (consulta)`. */
+function semBlocosDeMidia(css: string, consulta: string): string {
+  return blocoDeMidia(css, consulta)
+    .split(/\n(?=@media \()/)
+    .reduce((resto, bloco) => resto.replace(bloco, ""), css);
 }
 
 function propriedadesDoKeyframes(css: string, nome: string): string[] {
@@ -67,9 +85,9 @@ describe("T252 — o esqueleto com brilho", () => {
     expect(propriedadesDoKeyframes(CSS, "ev-esqueleto-brilho")).toEqual([
       "transform",
     ]);
-    expect(CSS.replace(movimento, "")).not.toMatch(
-      /ev-esqueleto-brilho [^;]*infinite/,
-    );
+    expect(
+      semBlocosDeMidia(CSS, "prefers-reduced-motion: no-preference"),
+    ).not.toMatch(/ev-esqueleto-brilho [^;]*infinite/);
     // A linha recorta o brilho e não pulsa mais.
     expect(CSS).toMatch(/\.ev-esqueleto__linha \{[^}]*overflow: hidden;/);
     expect(CSS).not.toMatch(/\.ev-esqueleto__linha \{[^}]*animation:/);
@@ -89,6 +107,22 @@ describe("T252 — o esqueleto com brilho", () => {
     expect(caixa).toHaveAttribute("aria-hidden", "true");
     expect(caixa).not.toHaveTextContent("Carregando…");
     expect(container.querySelectorAll(".ev-esqueleto__linha")).toHaveLength(2);
+  });
+
+  it("sem anúncio: o texto fica para o leitor de tela, sem região viva", () => {
+    const { container } = render(
+      <Esqueleto
+        rotulo="Carregando…"
+        linhas={2}
+        atrasoMs={0}
+        anunciar={false}
+      />,
+    );
+    expect(screen.queryByRole("status")).toBeNull();
+    const caixa = container.querySelector(".ev-esqueleto");
+    expect(caixa).not.toHaveAttribute("aria-hidden");
+    expect(caixa).not.toHaveAttribute("aria-live");
+    expect(screen.getByText("Carregando…")).toBeInTheDocument();
   });
 
   it("compacto: sem o recuo de página, para caber em cartão, seção e janela", () => {

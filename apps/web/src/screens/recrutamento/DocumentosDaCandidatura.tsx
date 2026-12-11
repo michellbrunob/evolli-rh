@@ -25,6 +25,7 @@ import {
   mensagemDoArquivo,
   tamanhoLegivel,
 } from "./regrasDoRecrutamento";
+import { Esqueleto } from "../../ui/movimento";
 
 const ACEITOS = ".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp";
 const DEZ_MB = 10 * 1024 * 1024;
@@ -239,9 +240,12 @@ export function DocumentosDaCandidatura({
           </div>
         ) : null}
         {documentos === null ? (
-          <p className="recrut__mudo" style={{ margin: 0 }}>
-            Carregando…
-          </p>
+          <Esqueleto
+            anunciar={false}
+            rotulo="Carregando…"
+            linhas={3}
+            compacto
+          />
         ) : (
           <ul className="recrut-ficha__arquivos">
             {curriculoEm ? (

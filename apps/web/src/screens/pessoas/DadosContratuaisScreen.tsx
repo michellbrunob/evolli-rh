@@ -69,6 +69,7 @@ import {
 } from "./SeletorColaboradorPaginado";
 import { vinculoPrincipal } from "./vinculoPrincipal";
 import "./DadosContratuaisScreen.css";
+import { Esqueleto } from "../../ui/movimento";
 
 export const DADOS_CONTRATUAIS_TITULO_ID = "dados-contratuais-titulo";
 
@@ -549,7 +550,7 @@ export function DadosContratuaisScreen({
 
           {colaboradorId ? (
             statusVinculos === "carregando" ? (
-              <p role="status">Carregando vínculos…</p>
+              <Esqueleto rotulo="Carregando vínculos…" linhas={3} compacto />
             ) : statusVinculos === "erro" ? (
               <div className="dados-contratuais-screen__erro">
                 <p role="alert">Não foi possível carregar os vínculos.</p>
@@ -688,7 +689,7 @@ export function DadosContratuaisScreen({
               Cargo e lotação (vigências)
             </TituloSecao>
             {statusAlocacoes === "carregando" ? (
-              <p role="status">Carregando alocações…</p>
+              <Esqueleto rotulo="Carregando alocações…" linhas={3} compacto />
             ) : statusAlocacoes === "erro" ? (
               <div className="dados-contratuais-screen__erro">
                 <p role="alert">Não foi possível carregar as alocações.</p>
@@ -728,7 +729,7 @@ export function DadosContratuaisScreen({
               Horário (vigências)
             </TituloSecao>
             {statusHorarios === "carregando" ? (
-              <p role="status">Carregando horários…</p>
+              <Esqueleto rotulo="Carregando horários…" linhas={3} compacto />
             ) : statusHorarios === "erro" ? (
               <div className="dados-contratuais-screen__erro">
                 <p role="alert">Não foi possível carregar os horários.</p>
@@ -773,7 +774,11 @@ export function DadosContratuaisScreen({
               <strong>Histórico funcional</strong>.
             </p>
             {statusLinhaTempo === "carregando" ? (
-              <p role="status">Carregando linha do tempo…</p>
+              <Esqueleto
+                rotulo="Carregando linha do tempo…"
+                linhas={3}
+                compacto
+              />
             ) : statusLinhaTempo === "erro" ? (
               <div className="dados-contratuais-screen__erro">
                 <p role="alert">Não foi possível carregar a linha do tempo.</p>

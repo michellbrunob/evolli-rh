@@ -98,6 +98,7 @@ import { DistribuicaoDoTimeBloco, TempoDeCasaBloco } from "./BlocosDoTime";
 import { GraficoMensal } from "./GraficoMensal";
 import { RelatorioDoAno } from "./RelatorioDoAno";
 import "./DashboardScreen.css";
+import { Esqueleto } from "../../ui/movimento";
 
 export const DASHBOARD_TITULO_ID = "dashboard-titulo";
 
@@ -714,11 +715,7 @@ export function DashboardScreen({
       );
     }
     if (dadosSeries === null) {
-      return (
-        <p className="dashboard__nota" aria-hidden="true">
-          Carregando…
-        </p>
-      );
+      return <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />;
     }
     const excedidas = tipos.filter(
       (t) => dadosSeries.porTipo[t].tipo === "excedida",
@@ -907,9 +904,7 @@ export function DashboardScreen({
           ) : contadores.tipo === "erro" ? (
             <p className="dashboard__nota">Indisponível no momento.</p>
           ) : (
-            <p className="dashboard__nota" aria-hidden="true">
-              Carregando…
-            </p>
+            <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
           )}
         </section>
 
@@ -925,9 +920,7 @@ export function DashboardScreen({
           ) : contadores.tipo === "erro" ? (
             <p className="dashboard__nota">Indisponível no momento.</p>
           ) : (
-            <p className="dashboard__nota" aria-hidden="true">
-              Carregando…
-            </p>
+            <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
           )}
         </section>
       </div>
@@ -959,9 +952,7 @@ export function DashboardScreen({
           comTabela
         />
       ) : contadores.tipo === "erro" ? null : (
-        <p className="dashboard__nota" aria-hidden="true">
-          Carregando…
-        </p>
+        <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
       )}
     </section>
   );

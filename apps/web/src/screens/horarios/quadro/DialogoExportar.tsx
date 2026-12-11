@@ -48,6 +48,7 @@ import {
 import { formatarHoras } from "../../pessoas/ficha/escala/calendarioDaEscala";
 import { SeletorDePeriodo, periodoQueContem } from "./SeletorDePeriodo";
 import "./DialogoExportar.css";
+import { Esqueleto } from "../../../ui/movimento";
 
 type QuemEntra = "filtro" | "selecionadas" | "escolher";
 
@@ -507,7 +508,12 @@ export function DialogoExportar({
         >
           <h3>Prévia</h3>
           {carga.estado === "carregando" ? (
-            <p className="exportar__ajuda">Carregando o período…</p>
+            <Esqueleto
+              anunciar={false}
+              rotulo="Carregando o período…"
+              linhas={3}
+              compacto
+            />
           ) : carga.estado === "erro" ? (
             <p className="exportar__erro" role="alert">
               Não foi possível carregar o período.

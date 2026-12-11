@@ -50,6 +50,7 @@ import { competenciaValida, competenciaVizinha } from "../../app/rotasDoShell";
 import { formatarInstante } from "../../format/data";
 import { exibirMatricula } from "../../format/matricula";
 import "./RegistrosPontoColaboradorSecao.css";
+import { Esqueleto } from "../../ui/movimento";
 
 /**
  * Anos aceitos no CAMPO de mês (só o controle interativo; a rota segue a
@@ -433,9 +434,7 @@ export function RegistrosPontoColaboradorSecao({
         {textoDoStatus}
       </p>
       {sessao.tipo === "carregando" ? (
-        <p className="ficha-colaborador__texto" aria-hidden="true">
-          Carregando…
-        </p>
+        <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
       ) : sessao.tipo === "sem-empresa" ? (
         <div className="registros-ponto__orientacao">
           <p className="ficha-colaborador__texto">
@@ -503,9 +502,7 @@ export function RegistrosPontoColaboradorSecao({
               onTentar={() => void carregarMarcacoes(true)}
             />
           ) : marcacoes.tipo === "carregando" ? (
-            <p className="ficha-colaborador__texto" aria-hidden="true">
-              Carregando…
-            </p>
+            <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
           ) : (
             vinculosDaEmpresa.map((vinculo) => (
               <BlocoDoVinculo

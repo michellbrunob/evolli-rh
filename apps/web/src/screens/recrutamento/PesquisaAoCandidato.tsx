@@ -19,6 +19,7 @@ import type { Secao } from "../../api/pesquisasClient";
 import { plural } from "../../format/plural";
 import { RespostasDaPessoa } from "../pesquisas/RespostasDaPessoa";
 import { candidatos, dataCurta } from "./regrasDoRecrutamento";
+import { Esqueleto } from "../../ui/movimento";
 
 /** O resumo do envio, para o aviso ("1 convite enviado · 2 sem CPF"). */
 export function resumoDoEnvio(r: ResultadoDoEnvioDaPesquisa): string {
@@ -248,7 +249,7 @@ export function PesquisasDaFicha({
           Não foi possível carregar as pesquisas.
         </p>
       ) : lista === null ? (
-        <p className="recrut__mudo">Carregando…</p>
+        <Esqueleto anunciar={false} rotulo="Carregando…" linhas={3} compacto />
       ) : lista.length === 0 ? (
         <p className="recrut__mudo">
           {primeiroNome

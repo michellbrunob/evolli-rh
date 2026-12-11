@@ -22,6 +22,7 @@ import { ResponderPesquisa } from "./ResponderPesquisa";
 import { RodapePublico } from "./RodapePublico";
 import "./AcessoDoPortal.css";
 import "./RecrutamentoPublico.css";
+import { Esqueleto } from "../../ui/movimento";
 
 const buscarDoNavegador: typeof fetch = (...args) => fetch(...args);
 
@@ -183,9 +184,7 @@ export function PesquisaDoCandidato({
   if (etapa.tipo === "carregando")
     return (
       <Moldura empresa={null}>
-        <p className="recrut-pub__mudo" role="status">
-          Carregando…
-        </p>
+        <Esqueleto rotulo="Carregando…" linhas={3} compacto />
       </Moldura>
     );
 

@@ -68,6 +68,7 @@ import { TextoFormatado } from "../recrutamento/EditorDeTextoFormatado";
 import { carreirasDeExemplo } from "./carreirasDeExemplo";
 import "./AcessoDoPortal.css";
 import "./RecrutamentoPublico.css";
+import { Esqueleto } from "../../ui/movimento";
 
 const cliente = criarClientePublicoDoRecrutamento();
 type Cliente = ReturnType<typeof criarClientePublicoDoRecrutamento>;
@@ -396,7 +397,7 @@ function corrigirEndereco(canonico: string) {
 function Carregando() {
   return (
     <Moldura>
-      <p className="recrut-pub__mudo">Carregando…</p>
+      <Esqueleto anunciar={false} rotulo="Carregando…" linhas={3} compacto />
     </Moldura>
   );
 }

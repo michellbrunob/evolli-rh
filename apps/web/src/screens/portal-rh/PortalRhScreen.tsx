@@ -46,6 +46,7 @@ import { PreviaDoConviteJanela } from "./PreviaDoConviteJanela";
 import { primeiroNomeDe, resumoDoEnvio } from "./regrasDoPortalRh";
 import { PORTAL_RH_TITULO_ID } from "./tituloDoPortalRh";
 import "./PortalRh.css";
+import { Esqueleto } from "../../ui/movimento";
 
 export { PORTAL_RH_TITULO_ID } from "./tituloDoPortalRh";
 export { prazoDoConvite } from "./regrasDoPortalRh";
@@ -215,7 +216,7 @@ export function PortalRhScreen({
         <h1 id={PORTAL_RH_TITULO_ID} className="portal-rh__titulo">
           Portal do colaborador
         </h1>
-        <p role="status">Carregando…</p>
+        <Esqueleto rotulo="Carregando…" linhas={3} compacto />
       </div>
     );
   }

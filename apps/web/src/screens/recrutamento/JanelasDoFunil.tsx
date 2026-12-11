@@ -48,6 +48,7 @@ import {
   type DemaisCandidatos,
 } from "./regrasDoFunil";
 import "./RecrutamentoDetalhe.css";
+import { Esqueleto } from "../../ui/movimento";
 
 export type { DemaisCandidatos } from "./regrasDoFunil";
 
@@ -334,7 +335,12 @@ function EscolhaDoMotivo({
             aria-label="Motivos"
           >
             {motivos === null ? (
-              <p className="recrut__motivo-vazio">Carregando motivos…</p>
+              <Esqueleto
+                anunciar={false}
+                rotulo="Carregando motivos…"
+                linhas={3}
+                compacto
+              />
             ) : linhas.length === 0 ? (
               <p className="recrut__motivo-vazio">
                 Escreva pelo menos 2 letras para criar um motivo.

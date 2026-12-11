@@ -32,6 +32,7 @@ import {
   tamanhoLegivel,
 } from "./documentosDoColaborador";
 import { sugestoesPara, type SugestaoDeTipo } from "./sugestoesDeTipos";
+import { Esqueleto } from "../../../ui/movimento";
 
 /**
  * T217 — catálogo de tipos de documento próprios da empresa (RH e DP):
@@ -856,9 +857,7 @@ export function TiposDeDocumentoDaEmpresa({
             </FormActions>
           </div>
         ) : tipos === null ? (
-          <p className="documentos__texto" role="status">
-            Carregando tipos…
-          </p>
+          <Esqueleto rotulo="Carregando tipos…" linhas={3} compacto />
         ) : tipos.length === 0 ? (
           <p className="documentos__texto">
             Nenhum tipo próprio ainda. Crie um para pedir um documento que não

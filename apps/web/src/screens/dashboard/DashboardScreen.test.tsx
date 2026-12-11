@@ -936,7 +936,8 @@ describe("T205 — período, atualização, atrasos (E-1, E-5)", () => {
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.queryByText(/houve/)).toBeNull();
     expect(bloco(SERIE).querySelector(".dashboard__totais")).toBeNull();
-    expect(bloco(SERIE)).toHaveTextContent("Carregando…");
+    // T252 — a espera é o esqueleto (só visual).
+    expect(bloco(SERIE).querySelector(".ev-esqueleto")).not.toBeNull();
     await assentar();
   });
 
@@ -2419,20 +2420,23 @@ describe("T207 — Distribuição do time e Tempo de casa", () => {
     }
   });
 
-  it("enquanto lê: 'Carregando…' visível, escondido do leitor (o status anuncia)", async () => {
+  it("enquanto lê: esqueleto visível, escondido do leitor (o status anuncia) — T252", async () => {
     servidorDosAtivos.mockReturnValue(new Promise(() => {}));
     render(<Tela />);
-    const textos = within(bloco("Distribuição do time")).getByText(
-      "Carregando…",
+    const esqueleto = bloco("Distribuição do time").querySelector(
+      ".ev-esqueleto",
     );
-    expect(textos).toHaveAttribute("aria-hidden", "true");
+    expect(esqueleto).toHaveAttribute("aria-hidden", "true");
+    expect(
+      within(bloco("Distribuição do time")).queryByRole("status"),
+    ).toBeNull();
     // As outras leituras chegam; a do time continua pendente e o bloco segue
-    // em "Carregando…".
+    // com o esqueleto.
     await waitFor(() =>
       expect(bloco(SERIE).querySelector(".dashboard__totais")).not.toBeNull(),
     );
     expect(
-      within(bloco("Distribuição do time")).getByText("Carregando…"),
+      bloco("Distribuição do time").querySelector(".ev-esqueleto"),
     ).toBeVisible();
   });
 

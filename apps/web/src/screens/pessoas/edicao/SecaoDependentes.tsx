@@ -43,6 +43,7 @@ import {
 } from "../../beneficios/textosDosBeneficios";
 import { useEdicaoEmAndamento } from "../../../app/edicoesPendentes";
 import { iniciaisDe } from "../iniciais";
+import { Esqueleto } from "../../../ui/movimento";
 
 export interface ServicoDeDependentes {
   readonly listar: (
@@ -361,9 +362,7 @@ export function SecaoDependentes({
           </Button>
         </div>
       ) : lista === null ? (
-        <p className="dependentes__suave" role="status">
-          Carregando os dependentes…
-        </p>
+        <Esqueleto rotulo="Carregando os dependentes…" linhas={3} compacto />
       ) : (
         <>
           {lista.length === 0 && editando === null ? (

@@ -136,6 +136,7 @@ import {
 } from "./StatusDoColaborador";
 import "../../../components/cadastro/CadastroEmEtapas.css";
 import "./EditarColaboradorScreen.css";
+import { Esqueleto } from "../../../ui/movimento";
 
 export const EDITAR_COLABORADOR_TITULO_ID = "editar-colaborador-titulo";
 
@@ -1114,9 +1115,7 @@ export function EditarColaboradorScreen({
 
         <div className="editar-colaborador__conteudo">
           {carga.status === "carregando" ? (
-            <p role="status" className="editar-colaborador__carregando">
-              Carregando…
-            </p>
+            <Esqueleto rotulo="Carregando…" linhas={3} compacto />
           ) : null}
           {gravado && basicos && endereco ? (
             <section
@@ -1566,9 +1565,11 @@ export function EditarColaboradorScreen({
                     </Button>
                   </div>
                 ) : (
-                  <p className="cadastro-etapas__linha-ajuda" role="status">
-                    Carregando os dados profissionais…
-                  </p>
+                  <Esqueleto
+                    rotulo="Carregando os dados profissionais…"
+                    linhas={3}
+                    compacto
+                  />
                 )
               ) : secao === "dados-bancarios" ||
                 secao === "formacao-academica" ? (

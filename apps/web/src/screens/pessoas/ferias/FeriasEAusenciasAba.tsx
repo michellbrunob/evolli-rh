@@ -4,7 +4,7 @@
  * a busca, os filtros Período, Tipo e Status, a engrenagem das políticas,
  * "Registrar ausência", a tabela com as ações por status e o estado vazio.
  */
-import { NumeroSuave } from "../../../ui/movimento";
+import { Esqueleto, NumeroSuave } from "../../../ui/movimento";
 import * as RadixMenu from "@radix-ui/react-dropdown-menu";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
@@ -379,9 +379,7 @@ export function FeriasEAusenciasAba({
           </Button>
         </div>
       ) : carga === "carregando" && itens.length === 0 ? (
-        <p className="ausencias__carregando" role="status">
-          Carregando ausências…
-        </p>
+        <Esqueleto rotulo="Carregando ausências…" linhas={3} compacto />
       ) : itens.length === 0 ? (
         <div className="ausencias__vazio">
           <EmptyState

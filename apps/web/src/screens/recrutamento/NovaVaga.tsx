@@ -92,6 +92,7 @@ import {
 } from "./EditorDeTextoFormatado";
 import { textoSemFormatacao } from "./textoFormatado";
 import "./RecrutamentoVagas.css";
+import { Esqueleto } from "../../ui/movimento";
 
 /** Alça de arrastar: seis pontos. */
 function IconeAlca() {
@@ -738,7 +739,12 @@ export function NovaVaga({
         <h1 id={RECRUTAMENTO_TITULO_ID} tabIndex={-1}>
           Editar vaga
         </h1>
-        <p className="recrut__mudo">Carregando a vaga…</p>
+        <Esqueleto
+          anunciar={false}
+          rotulo="Carregando a vaga…"
+          linhas={3}
+          compacto
+        />
       </div>
     );
   }
@@ -1347,9 +1353,12 @@ export function NovaVaga({
           <div className="recrut__campo">
             <div className="recrut-vagas__lista">
               {disponiveis === null ? (
-                <p className="recrut-vagas__lista-item recrut__mudo">
-                  Carregando benefícios…
-                </p>
+                <Esqueleto
+                  anunciar={false}
+                  rotulo="Carregando benefícios…"
+                  linhas={3}
+                  compacto
+                />
               ) : (
                 disponiveis.map((b) => (
                   <label

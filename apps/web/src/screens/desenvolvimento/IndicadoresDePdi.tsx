@@ -53,6 +53,7 @@ import { DESENVOLVIMENTO_TITULO_ID } from "./ListaDePdis";
 import { ROTULO_DO_ESTADO } from "./regrasDeDesenvolvimento";
 import type { ServicoDeDesenvolvimento } from "./servicoDeDesenvolvimento";
 import type { RotaDeDesenvolvimento } from "./rotasDeDesenvolvimento";
+import { Esqueleto } from "../../ui/movimento";
 
 /** A partir de quantos PDIs em andamento as médias por grupo aparecem. */
 export const MINIMO_PARA_GRUPOS = 3;
@@ -434,9 +435,7 @@ export function IndicadoresDePdi({
             </Button>
           </div>
         ) : !ind || !dados ? (
-          <p className="desenvolvimento__nota" role="status">
-            Carregando os indicadores…
-          </p>
+          <Esqueleto rotulo="Carregando os indicadores…" linhas={3} compacto />
         ) : aba === "geral" ? (
           <VisaoGeral
             ind={ind}

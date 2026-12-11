@@ -46,6 +46,7 @@ import {
   type RotaDeRecrutamento,
 } from "./rotasDeRecrutamento";
 import "./RecrutamentoVagas.css";
+import { Esqueleto } from "../../ui/movimento";
 
 /** Quanto tempo o botão fica em "Link copiado". */
 export const TEMPO_DO_COPIADO_MS = 1800;
@@ -202,7 +203,7 @@ export function VagaPublicada({
     return (
       <div className="recrut" aria-busy="true">
         {titulo("Vaga publicada", true)}
-        <p className="recrut__mudo">Carregando…</p>
+        <Esqueleto anunciar={false} rotulo="Carregando…" linhas={3} compacto />
       </div>
     );
   }
