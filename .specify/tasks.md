@@ -3950,8 +3950,9 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         dias do mês acendendo em ondas, frases em destaque que se alternam, pontinhos de navegação
         e botão de pausa, estática com movimento reduzido e fora do celular, conforme o
         [documento de decisão](../docs/decisions/t248-animacao-entrada.md).
-      - **Fora de escopo:** redefinição de senha, ativação e entrada do Portal (dependem de
-        decisão da proprietária) e qualquer biblioteca, vídeo ou recurso externo.
+        Aprovada também (11/12/2026) para a redefinição de senha, a ativação e o primeiro acesso
+        do Portal, com um componente compartilhado.
+      - **Fora de escopo:** qualquer biblioteca, vídeo ou recurso externo.
 
 ## Regra obrigatória para as próximas tarefas
 

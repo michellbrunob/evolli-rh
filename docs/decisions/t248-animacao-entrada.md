@@ -16,8 +16,9 @@ vida. O formulário, as mensagens e o contrato de entrada não mudam.
   repositório.
 - **D2.** O conceito veio de um efeito visto em outro produto, mas nada dele é copiado: código,
   estilo, imagem, texto, marca, cor e composição são do Evolli.
-- **D3.** Depois desta entrega, perguntar se a mesma linguagem vai para a redefinição de senha,
-  a ativação do Portal e a entrada do Portal.
+- **D3.** Perguntada depois da 1ª entrega, a proprietária aprovou (11/12/2026) a mesma linguagem
+  na redefinição de senha (e no convite de conta, que usa a mesma tela), na ativação do Portal e
+  no primeiro acesso ao Portal. A entrada do Portal já é a mesma tela de entrada do painel.
 
 ## Regras
 
@@ -34,3 +35,6 @@ vida. O formulário, as mensagens e o contrato de entrada não mudam.
 - **A5.** Abaixo de 900 px o painel continua fora da tela: no celular, só o formulário.
 - **A6.** A frase troca sem anúncio automático ao leitor de tela; o anúncio acontece só quando a
   pessoa escolhe a frase pelos pontinhos. Com a pausa, a animação em laço atende à WCAG 2.2.2.
+- **A7.** Um componente só (`apps/web/src/app/painelEntrada/`): `PainelDaEntrada` nas telas que
+  já têm a grade da entrada e `EntradaComPainel` nas do Portal, sempre depois do conteúdo da tela
+  (leitura e foco), com as mesmas frases.
