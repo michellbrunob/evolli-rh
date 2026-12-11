@@ -1,0 +1,289 @@
+/*
+ * T248 — painel da entrada: o lado marinho da entrada do painel, da
+ * redefinição de senha e das telas públicas do Portal (ativação e primeiro
+ * acesso). Desenho e movimento próprios do Evolli; só tokens, sem
+ * gradiente, imagem, fonte ou recurso externo.
+ *
+ * Contraste: texto em branco puro sobre o marinho (#0b2d5b, ≈13:1). Texto
+ * nenhum usa transparência; a única `opacity` é a da luz dos dias, uma
+ * camada sem texto.
+ */
+
+/* Tela + painel, lado a lado no desktop (para as telas que não têm grade
+   própria, como as do Portal). */
+.entrada-com-painel {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  background: var(--surface-canvas);
+}
+
+.entrada-com-painel > :first-child {
+  min-width: 0;
+}
+
+/* ------------------------------------------------------- painel marinho
+ *
+ * T248 — a grade de um mês, inclinada, ocupa o alto do painel; os dias
+ * acendem em ondas (verde-água da marca e, em alguns, a cor de ação do tema
+ * da conta). Embaixo, sobre o marinho liso, o ícone, a frase em destaque,
+ * os pontinhos e a pausa. Abaixo de 900px o painel nem é desenhado.
+ */
+
+.painel-entrada {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: none;
+  margin: var(--space-md);
+  border-radius: var(--radius-lg);
+  background: var(--evolli-marinho);
+  color: var(--evolli-sobre-marinho);
+}
+
+/* A grade: decoração, atrás do conteúdo e nunca fora do painel (o
+   `isolation` acima cria o contexto de empilhamento). A inclinação é o
+   próprio desenho, não um quadro de animação. */
+.painel-entrada__mes {
+  position: absolute;
+  top: 4%;
+  left: -6%;
+  z-index: -1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-sm);
+  width: 106%;
+  transform: rotate(-9deg);
+}
+
+.painel-entrada__dia {
+  position: relative;
+  aspect-ratio: 1;
+  border: 1px solid var(--evolli-marinho-divisa);
+  border-radius: var(--radius-md);
+  background: var(--evolli-marinho-realce);
+}
+
+.painel-entrada__dia--fim-de-semana {
+  background: color-mix(
+    in srgb,
+    var(--evolli-marinho) 55%,
+    var(--evolli-marinho-realce)
+  );
+}
+
+.painel-entrada__dia--fora {
+  border-style: dashed;
+  background: transparent;
+}
+
+/* A luz de cada dia: camada sem texto, apagada em repouso. */
+.painel-entrada__dia::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: var(--evolli-verde-agua);
+  opacity: 0;
+}
+
+.painel-entrada__dia--acao::after {
+  background: var(--color-action);
+}
+
+.painel-entrada__dia--fora::after {
+  content: none;
+}
+
+/* Sem movimento, estes dias ficam acesos, parados. */
+.painel-entrada__dia--fixo::after {
+  opacity: 0.6;
+}
+
+.painel-entrada__dia-numero {
+  position: absolute;
+  top: var(--space-xs);
+  left: var(--space-sm);
+  z-index: 1;
+  color: var(--evolli-sobre-marinho-suave);
+  font-size: var(--text-caption);
+  font-weight: var(--weight-strong);
+}
+
+.painel-entrada__simbolo {
+  position: absolute;
+  top: var(--space-xl);
+  right: var(--space-xl);
+  display: inline-flex;
+}
+
+.painel-entrada__destaque {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-xl) clamp(var(--space-xl), 4vw, var(--space-2xl))
+    var(--space-2xl);
+  border-top: 1px solid var(--evolli-marinho-divisa);
+  background: var(--evolli-marinho);
+}
+
+.painel-entrada__destaque-icone {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--evolli-marinho-divisa);
+  border-radius: var(--radius-md);
+  background: var(--evolli-marinho-realce);
+  color: var(--evolli-verde-agua);
+}
+
+.painel-entrada__frase {
+  max-width: 22ch;
+  min-height: calc(2em * var(--leading-tight));
+  margin: 0;
+  font-size: clamp(1.5rem, 1rem + 1.4vw, 2.125rem);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--tracking-tight);
+  text-wrap: balance;
+}
+
+.painel-entrada__frase-texto {
+  display: block;
+}
+
+.painel-entrada__controles {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.painel-entrada__pontos {
+  display: flex;
+  gap: var(--space-xxs);
+}
+
+/* Alvo de 24px (WCAG 2.5.8); o desenho é o ponto dentro dele. */
+.painel-entrada__ponto {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.painel-entrada__ponto > span {
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 1.5px solid var(--evolli-sobre-marinho-suave);
+  border-radius: 50%;
+}
+
+.painel-entrada__ponto[aria-current="true"] > span {
+  width: 1.25rem;
+  border-color: var(--evolli-verde-agua);
+  border-radius: 4px;
+  background: var(--evolli-verde-agua);
+}
+
+.painel-entrada__pausa {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--evolli-marinho-divisa);
+  border-radius: var(--radius-botao);
+  background: var(--evolli-marinho-realce);
+  color: var(--evolli-sobre-marinho);
+  cursor: pointer;
+}
+
+.painel-entrada__pausa:hover {
+  border-color: var(--evolli-sobre-marinho-suave);
+}
+
+.painel-entrada__ponto:focus-visible,
+.painel-entrada__pausa:focus-visible {
+  outline: 2px solid var(--evolli-sobre-marinho);
+  outline-offset: 2px;
+}
+
+/* ----------------------------------------------------------------- desktop */
+
+@media (min-width: 900px) {
+  .entrada-com-painel {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .painel-entrada {
+    display: block;
+  }
+}
+
+/* --------------------------------------------------------------- movimento
+ *
+ * Duas coisas se movem, e só com `prefers-reduced-motion: no-preference`:
+ *
+ * 1. **A entrada**, uma vez: o símbolo e o destaque sobem 10px, e cada
+ *    frase nova entra do mesmo jeito. Só `transform` — uma animação que não
+ *    avança nunca deixa texto preso em transparente.
+ * 2. **A luz dos dias** (T248), em laço lento. Mexe só na `opacity` da
+ *    camada sem texto de cada dia, e para com a pausa do painel (WCAG
+ *    2.2.2). Sem este bloco, a grade fica parada com alguns dias acesos.
+ */
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes painel-entrada-sobe {
+    from {
+      transform: translateY(10px);
+    }
+
+    to {
+      transform: none;
+    }
+  }
+
+  .painel-entrada__simbolo,
+  .painel-entrada__destaque,
+  .painel-entrada__frase-texto {
+    animation: painel-entrada-sobe 420ms ease-out both;
+  }
+
+  .painel-entrada__destaque {
+    animation-delay: 120ms;
+  }
+
+  @keyframes painel-entrada-dia {
+    0%,
+    100% {
+      opacity: 0;
+    }
+
+    12% {
+      opacity: 0.7;
+    }
+
+    40% {
+      opacity: 0;
+    }
+  }
+
+  .painel-entrada__dia::after {
+    animation: painel-entrada-dia 10s ease-in-out var(--atraso, 0s) infinite;
+  }
+
+  .painel-entrada--pausado .painel-entrada__dia::after {
+    animation-play-state: paused;
+  }
+}

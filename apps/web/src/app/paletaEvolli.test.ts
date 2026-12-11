@@ -161,11 +161,12 @@ describe("T207 — paleta Evolli (P-1): só no menu, no Dashboard e no seletor",
   });
 
   // A porta de entrada também usa a paleta: o painel marinho ao lado do
-  // formulário (pedido da proprietária, 2026-11-23).
+  // formulário (pedido da proprietária, 2026-11-23). Desde a T248 o painel
+  // é compartilhado (`painelEntrada/`) com a redefinição e o Portal.
   it("o login usa o marinho da paleta no painel", () => {
-    expect(readFileSync("src/app/LoginScreen.css", "utf8")).toMatch(
-      /\.login-screen__painel \{[^}]*background: var\(--evolli-marinho\)/,
-    );
+    expect(
+      readFileSync("src/app/painelEntrada/PainelDaEntrada.css", "utf8"),
+    ).toMatch(/\.painel-entrada \{[^}]*background: var\(--evolli-marinho\)/);
   });
 
   it("nenhuma outra tela do produto usa os tokens Evolli", () => {

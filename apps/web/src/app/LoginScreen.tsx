@@ -9,7 +9,9 @@
  * ao lado do cartão de credenciais. Referência de mercado entrou como
  * princípio de composição — hierarquia, respiro, par painel/cartão —, nunca
  * como material copiado: não há marca, texto, ilustração, ícone, paleta ou
- * layout de terceiro neste arquivo, e nenhum ativo é baixado.
+ * layout de terceiro neste arquivo, e nenhum ativo é baixado. Na T248 o
+ * fundo abstrato deu lugar à grade de um mês que acende em ondas, com frases
+ * em destaque, pontinhos e pausa — também desenhados aqui.
  *
  * **Não mudou nada do contrato.** Mesmos campos, mesmo `autoComplete`, mesmas
  * mensagens genéricas, mesma máquina de duas fases, mesmo `onLoginSuccess`.
@@ -42,146 +44,18 @@ import {
   verifyMfa,
 } from "../api/authClient";
 import {
-  IconeAdicionarPessoa,
   IconeCadeado,
   IconeEntrar,
   IconeInformacao,
   IconeMostrarSenha,
   IconeOcultarSenha,
-  IconePlanilha,
-  IconeRelogio,
 } from "../ui/icones";
 import { MarcaEvolli } from "./marca/MarcaEvolli";
+import { PainelDaEntrada } from "./painelEntrada/PainelDaEntrada";
 import { RELEASE_DO_BUNDLE, rotuloDaVersao } from "../versao/release";
 import "./LoginScreen.css";
 
 export const LOGIN_TITULO_ID = "login-titulo";
-
-/**
- * Fundo abstrato do painel institucional (T160).
- *
- * Geometria elementar — círculos, um anel, um retângulo arredondado girado e
- * uma onda —, composta aqui. Sem gradiente, porque a fundação visual do
- * produto não os usa, e sem imagem externa: é SVG embutido, então não há
- * requisição, não há ativo de terceiro e o arquivo acompanha o repositório.
- *
- * `aria-hidden` e `focusable="false"`: é decoração. Nada do que esta tela
- * comunica depende dela.
- */
-function FundoInstitucional() {
-  return (
-    <svg
-      className="login-screen__fundo"
-      viewBox="0 0 600 900"
-      preserveAspectRatio="xMidYMid slice"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {/* Cada forma vive num `<g>` próprio para que a profundidade de entrada
-          (ver `LoginScreen.css`) se aplique ao grupo, sem sobrescrever o
-          `transform` de rotação que o retângulo já carrega como atributo. */}
-      <g className="login-screen__forma login-screen__forma--1">
-        <circle
-          cx="505"
-          cy="135"
-          r="250"
-          fill="var(--color-on-action)"
-          fillOpacity="0.09"
-        />
-      </g>
-      <g className="login-screen__forma login-screen__forma--2">
-        <circle
-          cx="120"
-          cy="735"
-          r="185"
-          fill="none"
-          stroke="var(--color-on-action)"
-          strokeOpacity="0.22"
-          strokeWidth="2"
-        />
-      </g>
-      <g className="login-screen__forma login-screen__forma--3">
-        <rect
-          x="250"
-          y="430"
-          width="300"
-          height="300"
-          rx="92"
-          fill="var(--color-on-action)"
-          fillOpacity="0.07"
-          transform="rotate(-18 400 580)"
-        />
-      </g>
-      <g className="login-screen__forma login-screen__forma--4">
-        <path
-          d="M-40 300 C 140 236, 300 360, 480 292 S 760 200, 900 268"
-          fill="none"
-          stroke="var(--color-on-action)"
-          strokeOpacity="0.2"
-          strokeWidth="2"
-        />
-      </g>
-      <g className="login-screen__forma login-screen__forma--5">
-        <circle
-          cx="96"
-          cy="196"
-          r="7"
-          fill="var(--color-on-action)"
-          fillOpacity="0.5"
-        />
-      </g>
-      <g className="login-screen__forma login-screen__forma--6">
-        <circle
-          cx="430"
-          cy="830"
-          r="11"
-          fill="var(--color-on-action)"
-          fillOpacity="0.35"
-        />
-      </g>
-    </svg>
-  );
-}
-
-/**
- * Painel institucional, à direita no desktop: uma frase e as três frentes
- * que o Evolli já cobre de verdade (admissão, documentos e jornada). Pouco
- * texto de propósito. Sem métrica, sem depoimento, sem link para fora.
- * É apresentação: nenhum título, nada que o leitor de tela precise para
- * entrar — o símbolo é decorativo, porque a marca com nome já abre a área
- * do formulário.
- */
-const FRENTES = [
-  { texto: "Admissão de quem chega", Icone: IconeAdicionarPessoa },
-  { texto: "Documentos de cada pessoa", Icone: IconePlanilha },
-  { texto: "Jornada e horários da equipe", Icone: IconeRelogio },
-] as const;
-
-function PainelInstitucional() {
-  return (
-    <div className="login-screen__painel">
-      <FundoInstitucional />
-      <div className="login-screen__painel-conteudo">
-        <span className="login-screen__simbolo">
-          <MarcaEvolli variante="simbolo" tom="branco" altura={36} decorativa />
-        </span>
-        <p className="login-screen__lema">
-          Tudo sobre a sua equipe, num lugar só.
-        </p>
-        <ul className="login-screen__frentes">
-          {FRENTES.map(({ texto, Icone }) => (
-            <li key={texto} className="login-screen__frente">
-              <span className="login-screen__frente-icone">
-                <Icone tamanho={20} />
-              </span>
-              {texto}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
 
 interface LoginScreenProps {
   onLoginSuccess: () => void;
@@ -548,7 +422,7 @@ export function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         </p>
       </main>
 
-      <PainelInstitucional />
+      <PainelDaEntrada />
     </div>
   );
 }

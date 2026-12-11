@@ -22,6 +22,7 @@ import {
   ErroDoPortal,
 } from "../../api/portalClient";
 import { MarcaEvolli } from "../../app/marca/MarcaEvolli";
+import { EntradaComPainel } from "../../app/painelEntrada/PainelDaEntrada";
 import { tokenDaAtivacao } from "../../app/rotaPublica";
 import { Button, Modal } from "../../components";
 import { plural } from "../../format/plural";
@@ -226,14 +227,17 @@ export function AtivarAcessoDoPortal({
   }
 
   return (
-    <div className="acesso-portal">
-      <header className="acesso-portal__topo">
-        <MarcaEvolli altura={28} />
-        {etapa.tipo === "pronto" ? null : voltar}
-      </header>
-      <main className="acesso-portal__area">{conteudo}</main>
-      <RodapePublico />
-    </div>
+    // T248 — o mesmo painel animado da entrada, à direita no desktop.
+    <EntradaComPainel>
+      <div className="acesso-portal">
+        <header className="acesso-portal__topo">
+          <MarcaEvolli altura={28} />
+          {etapa.tipo === "pronto" ? null : voltar}
+        </header>
+        <main className="acesso-portal__area">{conteudo}</main>
+        <RodapePublico />
+      </div>
+    </EntradaComPainel>
   );
 }
 

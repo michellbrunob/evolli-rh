@@ -3925,13 +3925,34 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         (fatia 2 da T242), vagas limitadas e convite do Portal do colaborador.
 
 143.  **T246 - Senha com mínimo de 8 caracteres**
-      - **Estado:** em andamento na própria branch, a partir do squash da T245 em `main`
-        (`67953661`, PR #236). Sem PR.
+      - **Estado:** integrada em `main` pela PR #237 (squash `3963f23d`, 10/12/2026). Convergida
+        no primeiro commit da T248.
       - **Objetivo:** revisar a regra única de senha da T243 por decisão da proprietária
         (10/12/2026): o mínimo passa de 12 para 8 caracteres em todas as contas, mantendo letra e
         número, a lista de senhas comuns e o máximo de 256, conforme o
         [documento de decisão](../docs/decisions/t246-senha-minimo-8.md).
       - **Fora de escopo:** forçar a troca das senhas atuais, que continuam valendo.
+
+144.  **T247 - Ajustes da 1ª revisão da homologação pelo RH**
+      - **Estado:** em andamento na própria branch, a partir do squash da T246 em `main`
+        (`3963f23d`, PR #237). Sem PR.
+      - **Objetivo:** corrigir e otimizar o que o RH apontou na primeira revisão da homologação,
+        um item AJ-xx por apontamento, e fechar com nova versão do Evolli e a entrada em
+        Configurações › Novidades (incluindo os módulos entregues depois da 1.0.0); o documento
+        de decisão vive na branch da T247.
+      - **Fora de escopo:** módulos novos e o que já está em outra tarefa aberta.
+
+145.  **T248 - Animação própria no painel da tela de entrada**
+      - **Estado:** em andamento na própria branch, a partir do squash da T246 em `main`
+        (`3963f23d`, PR #237). Sem PR, em paralelo à T247.
+      - **Objetivo:** dar ao painel lateral da entrada do painel uma animação própria do Evolli,
+        escolhida pela proprietária entre três variações (10/12/2026): uma grade inclinada com os
+        dias do mês acendendo em ondas, frases em destaque que se alternam, pontinhos de navegação
+        e botão de pausa, estática com movimento reduzido e fora do celular, conforme o
+        [documento de decisão](../docs/decisions/t248-animacao-entrada.md).
+        Aprovada também (11/12/2026) para a redefinição de senha, a ativação e o primeiro acesso
+        do Portal, com um componente compartilhado.
+      - **Fora de escopo:** qualquer biblioteca, vídeo ou recurso externo.
 
 ## Regra obrigatória para as próximas tarefas
 

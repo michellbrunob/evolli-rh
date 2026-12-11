@@ -25,6 +25,8 @@ import {
   ArrowUp2,
   Building,
   Calendar,
+  Pause,
+  Play,
   Clock,
   Copy,
   Danger,
@@ -355,3 +357,7 @@ export const IconeEscudoNr1 = decorativo(ShieldTick, "Bulk");
 
 /** T231 — QR Code e cartaz da vaga. */
 export const IconeQrCode = decorativo(ScanBarcode, "Bulk");
+
+// T248 — pausar e retomar a animação do painel da entrada.
+export const IconePausar = decorativo(Pause, "Linear");
+export const IconeRetomar = decorativo(Play, "Linear");
