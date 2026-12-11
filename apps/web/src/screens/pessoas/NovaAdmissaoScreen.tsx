@@ -3677,9 +3677,7 @@ export function NovaAdmissaoScreen({
         {empresa ? (
           <dl className="nova-admissao__resumo">
             <dt>Empresa ativa</dt>
-            <dd>
-              {empresa.nome} ({empresa.codigo})
-            </dd>
+            <dd>{empresa.nome}</dd>
             <dt>Nome</dt>
             <dd>{campos.nome.trim()}</dd>
             <dt>Matrícula</dt>

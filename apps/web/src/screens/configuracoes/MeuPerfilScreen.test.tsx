@@ -179,7 +179,7 @@ describe("T208 — o que Meu perfil mostra", () => {
     );
     expect(dados()).toEqual([
       ["Papel", "RH"],
-      ["Empresa ativa", "Empresa Alfa (ALFA)"],
+      ["Empresa ativa", "Empresa Alfa"],
       ["Conta criada em", "15/03/2026"],
       ["Última alteração do perfil", "10/11/2026 às 10:00"],
       ["E-mail de acesso", "pessoa.teste@example.test"],

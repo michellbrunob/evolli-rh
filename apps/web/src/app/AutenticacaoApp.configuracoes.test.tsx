@@ -128,7 +128,7 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     expect(window.location.hash).toBe(ROTA);
     expect(valor("E-mail de acesso")).toBe("pessoa.teste@example.test");
     expect(valor("Papel")).toBe("Financeiro");
-    expect(valor("Empresa ativa")).toBe("Empresa Alfa (ALFA)");
+    expect(valor("Empresa ativa")).toBe("Empresa Alfa");
     expect(valor("Conta criada em")).toBe("10/01/2026");
     // Nenhuma leitura nova: só a do ator, e nada pela rede além da
     // conferência pública de versão (T227).
@@ -180,7 +180,7 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     } as never);
     montar(ROTA);
     await screen.findByRole("heading", { level: 1, name: "Configurações" });
-    expect(valor("Empresa ativa")).toBe("Empresa Alfa (ALFA)");
+    expect(valor("Empresa ativa")).toBe("Empresa Alfa");
   });
 
   it("trocar de empresa no menu: a tela volta em Meu perfil com a empresa nova", async () => {
@@ -200,7 +200,7 @@ describe("T208 — Meu perfil a partir da sessão", () => {
       within(navegacao).getByRole("button", { name: /^Empresa Beta/ }),
     );
     await waitFor(() =>
-      expect(valor("Empresa ativa")).toBe("Empresa Beta (BETA)"),
+      expect(valor("Empresa ativa")).toBe("Empresa Beta"),
     );
     expect(trocarEmpresaDoContexto).toHaveBeenCalledTimes(1);
     expect(window.location.hash).toBe(ROTA);
@@ -310,7 +310,7 @@ describe("T208 — o nome de exibição na sessão", () => {
       within(navegacao()).getByRole("button", { name: /^Empresa Beta/ }),
     );
     await waitFor(() =>
-      expect(valor("Empresa ativa")).toBe("Empresa Beta (BETA)"),
+      expect(valor("Empresa ativa")).toBe("Empresa Beta"),
     );
     expect(campo()).toHaveValue("Nome Global");
   });
@@ -421,7 +421,7 @@ describe("T208 — a foto de perfil na sessão", () => {
       within(navegacao()).getByRole("button", { name: "Trocar e descartar" }),
     );
     await waitFor(() =>
-      expect(valor("Empresa ativa")).toBe("Empresa Beta (BETA)"),
+      expect(valor("Empresa ativa")).toBe("Empresa Beta"),
     );
     expect(
       screen.queryByRole("group", { name: "Prévia da nova foto" }),

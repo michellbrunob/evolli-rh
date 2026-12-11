@@ -71,7 +71,7 @@ describe("PainelAdicionarColaborador (T194)", () => {
     expect(
       within(dialogo).getByText(/Você está adicionando em/),
     ).toHaveTextContent(
-      "Você está adicionando em Empresa Sintética (teste) (SINT01).",
+      "Você está adicionando em Empresa Sintética (teste).",
     );
   });
 

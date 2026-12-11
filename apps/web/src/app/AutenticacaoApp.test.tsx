@@ -1140,7 +1140,7 @@ describe("T163/T189 — contexto empresarial ativo", () => {
     await chegarAoHub();
     const botao = await screen.findByRole("button", { name: /Empresa ativa/ });
     expect(botao).toHaveTextContent("Empresa Alfa");
-    expect(botao).toHaveTextContent("Código ALFA");
+    expect(botao).not.toHaveTextContent("Código");
   });
 
   it("troca pelo menu lateral DENTRO de Colaboradores: fica no módulo, limpo, com o título em foco", async () => {

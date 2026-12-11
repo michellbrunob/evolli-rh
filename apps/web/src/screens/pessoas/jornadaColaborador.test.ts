@@ -68,9 +68,9 @@ describe("jornadaColaborador (T183)", () => {
     expect(ultimoDiaDaVigencia(vigencia("2026-01-01", null))).toBeNull();
   });
 
-  it("rótulo com e sem código", () => {
+  it("rótulo só com o nome, com ou sem código (T247, AJ-11)", () => {
     expect(rotuloDaJornada({ codigo: "COM_44H", nome: "Comercial" })).toBe(
-      "COM_44H — Comercial",
+      "Comercial",
     );
     expect(rotuloDaJornada({ codigo: null, nome: "Antiga" })).toBe("Antiga");
   });

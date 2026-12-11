@@ -165,3 +165,11 @@ repositório, nos testes, nos commits nem na PR.
   código segue interno, gerado pelo servidor, e a importação ainda aceita código por
   compatibilidade. Códigos de empresa e de jornada ficam como estão.
 - **Situação:** pronto (testes das telas afetadas).
+
+### AJ-11 — Sem código de empresa e de jornada
+
+- **Pedido do RH:** tirar também os códigos que ficaram de fora no AJ-10.
+- **Feito:** seletor de empresa ativa (sem CNPJ, a linha de baixo fica vazia em vez de
+  "Código X"), Meu perfil, painel "Adicionar colaborador", Nova admissão, importação e o rótulo
+  da jornada na ficha passam a mostrar só o nome. A busca de empresas ainda acha pelo código.
+- **Situação:** pronto (testes das telas afetadas; mutação no seletor: 10 falham).

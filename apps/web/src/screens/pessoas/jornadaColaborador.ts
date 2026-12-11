@@ -77,11 +77,11 @@ export function ultimoDiaDaVigencia(
     : diaAnteriorCivil(vinculo.vigenciaFim);
 }
 
-/** "COMERCIAL_44H — Comercial 44 horas", ou só o nome sem código. */
+/** T247 (AJ-11) — só o nome da jornada; o código não aparece na interface. */
 export function rotuloDaJornada(
   jornada: Pick<JornadaDoVinculoApi, "codigo" | "nome">,
 ): string {
-  return jornada.codigo ? `${jornada.codigo} — ${jornada.nome}` : jornada.nome;
+  return jornada.nome;
 }
 
 export type CampoDaJornada =

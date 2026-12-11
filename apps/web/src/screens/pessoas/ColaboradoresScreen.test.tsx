@@ -2752,7 +2752,7 @@ describe("T194 — painel 'Adicionar colaborador' na listagem", () => {
     await screen.findByRole("table", { name: /^Colaboradores — / });
     fireEvent.click(botaoAdicionar());
     const painel = screen.getByRole("dialog");
-    expect(painel).toHaveTextContent("Empresa Beta Sintética (BETA)");
+    expect(painel).toHaveTextContent("Empresa Beta Sintética");
     expect(painel).not.toHaveTextContent("Alfa");
   });
 

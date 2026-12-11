@@ -768,11 +768,7 @@ export function ImportarColaboradoresScreen({
 
       {empresa ? (
         <p className="importar-colaboradores__empresa">
-          Importando em{" "}
-          <strong>
-            {empresa.nome} ({empresa.codigo})
-          </strong>
-          .
+          Importando em <strong>{empresa.nome}</strong>.
         </p>
       ) : falhaDaEmpresa ? (
         <p className="importar-colaboradores__erro" role="alert">

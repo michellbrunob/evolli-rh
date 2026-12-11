@@ -719,7 +719,7 @@ export function MeuPerfilScreen({
                       ? AUSENTE
                       : empresa === null
                         ? "Nenhuma empresa ativa"
-                        : `${empresa.nome} (${empresa.codigo})`}
+                        : empresa.nome}
                   </dd>
                 </div>
                 <div className="configuracoes__linha configuracoes__dado">

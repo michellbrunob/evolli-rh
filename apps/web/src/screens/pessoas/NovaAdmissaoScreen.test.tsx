@@ -1081,7 +1081,7 @@ describe("T179 — confirmação antes de gravar", () => {
     const dialogo = await screen.findByRole("dialog", {
       name: "Confirmar cadastro de colaborador?",
     });
-    expect(dialogo).toHaveTextContent("Empresa Sintética (teste) (EMP1)");
+    expect(dialogo).toHaveTextContent("Empresa Sintética (teste)");
     expect(dialogo).toHaveTextContent("Pessoa Sintética Nova");
     expect(dialogo).toHaveTextContent("MAT-0900");
     expect(dialogo).toHaveTextContent("CLT");
