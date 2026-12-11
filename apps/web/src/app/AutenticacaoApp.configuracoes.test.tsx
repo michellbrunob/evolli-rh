@@ -199,9 +199,7 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     fireEvent.click(
       within(navegacao).getByRole("button", { name: /^Empresa Beta/ }),
     );
-    await waitFor(() =>
-      expect(valor("Empresa ativa")).toBe("Empresa Beta"),
-    );
+    await waitFor(() => expect(valor("Empresa ativa")).toBe("Empresa Beta"));
     expect(trocarEmpresaDoContexto).toHaveBeenCalledTimes(1);
     expect(window.location.hash).toBe(ROTA);
     expect(
@@ -309,9 +307,7 @@ describe("T208 — o nome de exibição na sessão", () => {
     fireEvent.click(
       within(navegacao()).getByRole("button", { name: /^Empresa Beta/ }),
     );
-    await waitFor(() =>
-      expect(valor("Empresa ativa")).toBe("Empresa Beta"),
-    );
+    await waitFor(() => expect(valor("Empresa ativa")).toBe("Empresa Beta"));
     expect(campo()).toHaveValue("Nome Global");
   });
 });
@@ -420,9 +416,7 @@ describe("T208 — a foto de perfil na sessão", () => {
     fireEvent.click(
       within(navegacao()).getByRole("button", { name: "Trocar e descartar" }),
     );
-    await waitFor(() =>
-      expect(valor("Empresa ativa")).toBe("Empresa Beta"),
-    );
+    await waitFor(() => expect(valor("Empresa ativa")).toBe("Empresa Beta"));
     expect(
       screen.queryByRole("group", { name: "Prévia da nova foto" }),
     ).toBeNull();

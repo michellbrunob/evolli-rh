@@ -4362,7 +4362,9 @@ describe("T209 — contrato de CSS do assistente (desktop e 375 px)", () => {
       "utf8",
     );
     expect(tela).not.toMatch(/nova-admissao__com-(prefixo|sufixo)/);
-    expect(tela.match(/"cadastro-etapas__com-(prefixo|sufixo)"/g)).toHaveLength(4);
+    expect(tela.match(/"cadastro-etapas__com-(prefixo|sufixo)"/g)).toHaveLength(
+      4,
+    );
   });
 
   it("T247 (AJ-12) — lista com seta própria de 16px e data com o calendário à esquerda", () => {

@@ -858,7 +858,8 @@ button.cadastro-etapas__etapa-passo:focus-visible {
   padding-left: 2.375rem;
 }
 
-.cadastro-etapas__linha-campos input[type="date"]::-webkit-calendar-picker-indicator {
+.cadastro-etapas__linha-campos
+  input[type="date"]::-webkit-calendar-picker-indicator {
   position: absolute;
   left: 0.625rem;
   width: 1.5rem;

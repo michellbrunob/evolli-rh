@@ -70,9 +70,7 @@ describe("PainelAdicionarColaborador (T194)", () => {
     expect(icone).toHaveAttribute("aria-hidden", "true");
     expect(
       within(dialogo).getByText(/Você está adicionando em/),
-    ).toHaveTextContent(
-      "Você está adicionando em Empresa Sintética (teste).",
-    );
+    ).toHaveTextContent("Você está adicionando em Empresa Sintética (teste).");
   });
 
   it("ao abrir, o foco vai ao título do painel", () => {
