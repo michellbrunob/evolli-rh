@@ -210,3 +210,19 @@ Prisma para o contrato completo):
 - Não introduz nenhum modelo de domínio de RH/DP — a trilha de auditoria
   desta versão cobre só os eventos já existentes na Fatia 3 (identidade,
   sessão, autorização).
+
+## Revisão — T250 (11/12/2026)
+
+Decisões da proprietária registradas em
+[t250-auditoria-consulta.md](../decisions/t250-auditoria-consulta.md):
+
+- **§4, exportação:** passa a existir `GET /v1/audit/events/export` (CSV com
+  os filtros da consulta, até 10.000 eventos), só para quem lê a trilha. A
+  própria exportação grava `exportacao_registrada` (recurso
+  `exportacao_auditoria`) antes de responder; sem o evento, nada sai.
+- **§6, leitura:** quem lê a trilha hoje é o `master_tecnico` (ADR 0012); a
+  tela é Segurança › Registros de auditoria. Fora o master, qualquer papel
+  que leia a trilha fica preso à própria empresa, decidido no servidor.
+- **§5, antes → depois:** a proprietária decidiu guardar valores antigos e
+  novos (inteiros, só ao master, retenção de 5 anos). Entra na tarefa
+  seguinte, que revisa este §5; até lá, a trilha continua sem valores.

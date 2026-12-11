@@ -628,7 +628,7 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
     // Configurações. Abre em Sessões ativas (de toda conta: `GET
     // /v1/auth/sessions` só devolve as da própria conta); as Contas de acesso
     // saem de Configurações e viram "Permissões de acesso", com a capacidade
-    // de sempre. Auditoria continua sem item: a API existe, mas não há tela.
+    // de sempre. T250 — Registros de auditoria: a trilha, só do master técnico.
     titulo: "Segurança",
     icone: "seguranca",
     daConta: true,
@@ -643,6 +643,13 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
         id: "contas-acesso",
         label: "Permissões de acesso",
         subRotulo: "Contas de acesso e papéis",
+        estado: "funcional",
+        agrupadoEm: "seguranca",
+      },
+      {
+        id: "auditoria",
+        label: "Registros de auditoria",
+        subRotulo: "Quem fez o quê, quando e de onde",
         estado: "funcional",
         agrupadoEm: "seguranca",
       },
@@ -948,6 +955,7 @@ export function destinoPosLoginPara(papel: string | null): string | null {
  * | `configuracoes-aparencia` | `own_account` manage    | todos os papéis (T210)           |
  * | `configuracoes-novidades` | nenhum (conteúdo do bundle) | todos os papéis (T227)       |
  * | `seguranca` (T215)        | sessões da própria conta| todos os papéis                  |
+ * | `auditoria` (T250)        | `access_log` read       | `master_tecnico`                 |
  *
  * Os dois casos que surpreendem, e por isso valem dito:
  *
@@ -1100,6 +1108,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "sistema-armazenamento",
     "sistema-operacao",
     "sistema-contas-internas",
+    // T250 — Segurança › Registros de auditoria (só o master técnico).
+    "auditoria",
   ],
   // T218 — o gestor conduz os PDIs do time (abre pela URL e pela ficha; o
   // menu dele continua sendo Liderança).

@@ -5,11 +5,15 @@
  * Só itens com tela; links pela rota, como o resto do shell.
  */
 import type { ReactNode } from "react";
-import { IconePermissoes, IconeSessoes } from "../../ui/icones";
+import { IconeDocumento, IconePermissoes, IconeSessoes } from "../../ui/icones";
 import "../configuracoes/MeuPerfilScreen.css";
 import "../configuracoes/NavegacaoConfiguracoes.css";
 
-export type ItemDeSeguranca = "sessoes-ativas" | "permissoes-de-acesso";
+export type ItemDeSeguranca =
+  | "sessoes-ativas"
+  | "permissoes-de-acesso"
+  // T250 — só o master técnico.
+  | "registros-de-auditoria";
 
 const GRUPO_SUA_CONTA_ID = "seguranca-grupo-sua-conta";
 const GRUPO_EMPRESA_ID = "seguranca-grupo-empresa";
@@ -46,10 +50,13 @@ function Item({
 export function NavegacaoSeguranca({
   atual,
   mostrarPermissoes = false,
+  mostrarAuditoria = false,
 }: {
   readonly atual: ItemDeSeguranca;
   /** A conta alcança as Contas de acesso (a capacidade de sempre). */
   readonly mostrarPermissoes?: boolean;
+  /** T250 — a conta alcança os Registros de auditoria (só o master). */
+  readonly mostrarAuditoria?: boolean;
 }) {
   return (
     <nav className="configuracoes__navegacao" aria-label="Segurança">
@@ -65,7 +72,7 @@ export function NavegacaoSeguranca({
           Sessões ativas
         </Item>
       </ul>
-      {mostrarPermissoes ? (
+      {mostrarPermissoes || mostrarAuditoria ? (
         <>
           <p
             className="configuracoes__grupo configuracoes__grupo--seguinte"
@@ -77,13 +84,24 @@ export function NavegacaoSeguranca({
             className="configuracoes__itens"
             aria-labelledby={GRUPO_EMPRESA_ID}
           >
-            <Item
-              href="#/seguranca/permissoes-de-acesso"
-              atual={atual === "permissoes-de-acesso"}
-              icone={<IconePermissoes />}
-            >
-              Permissões de acesso
-            </Item>
+            {mostrarPermissoes ? (
+              <Item
+                href="#/seguranca/permissoes-de-acesso"
+                atual={atual === "permissoes-de-acesso"}
+                icone={<IconePermissoes />}
+              >
+                Permissões de acesso
+              </Item>
+            ) : null}
+            {mostrarAuditoria ? (
+              <Item
+                href="#/seguranca/registros-de-auditoria"
+                atual={atual === "registros-de-auditoria"}
+                icone={<IconeDocumento />}
+              >
+                Registros de auditoria
+              </Item>
+            ) : null}
           </ul>
         </>
       ) : null}

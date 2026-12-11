@@ -14,10 +14,13 @@ export const SEGURANCA_TITULO_ID = "seguranca-titulo";
 export function PaginaDeSeguranca({
   atual,
   mostrarPermissoes = false,
+  mostrarAuditoria = false,
   children,
 }: {
   readonly atual: ItemDeSeguranca;
   readonly mostrarPermissoes?: boolean;
+  /** T250 — Registros de auditoria (só o master técnico). */
+  readonly mostrarAuditoria?: boolean;
   readonly children: ReactNode;
 }) {
   return (
@@ -32,6 +35,7 @@ export function PaginaDeSeguranca({
         <NavegacaoSeguranca
           atual={atual}
           mostrarPermissoes={mostrarPermissoes}
+          mostrarAuditoria={mostrarAuditoria}
         />
         <div className="seguranca__painel">{children}</div>
       </div>

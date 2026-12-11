@@ -99,6 +99,8 @@ const ROTA_POR_DESTINO: Readonly<Record<string, string>> = {
   // Contas de acesso, que até a T215 moravam em Configurações).
   seguranca: "#/seguranca/sessoes-ativas",
   "contas-acesso": "#/seguranca/permissoes-de-acesso",
+  // T250 — Segurança › Registros de auditoria (só o master técnico).
+  auditoria: "#/seguranca/registros-de-auditoria",
   // T221 — Administração do Sistema (só o master técnico).
   "administracao-sistema": "#/sistema/integracoes",
   "sistema-email": "#/sistema/email",
