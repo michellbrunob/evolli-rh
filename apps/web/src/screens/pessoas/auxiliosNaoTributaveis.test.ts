@@ -53,3 +53,28 @@ describe("T247 (AJ-13) — auxílios não tributáveis", () => {
     ).toBe(2600.3);
   });
 });
+
+describe("T247 (AJ-13) — soma dos auxílios gravados", () => {
+  it("lê o valor da API; nenhum gravado é null", async () => {
+    const { somaDosAuxiliosGravados } =
+      await import("./auxiliosNaoTributaveis");
+    const nenhum = {
+      auxilioMobilidade: null,
+      auxilioEducacao: null,
+      auxilioAlimentacao: null,
+      auxilioHomeOffice: null,
+    };
+    expect(somaDosAuxiliosGravados(nenhum)).toBeNull();
+    expect(
+      somaDosAuxiliosGravados({
+        ...nenhum,
+        auxilioMobilidade: "350.00",
+        auxilioAlimentacao: "1200.50",
+        auxilioHomeOffice: "0.10",
+      }),
+    ).toBe(1550.6);
+    expect(
+      somaDosAuxiliosGravados({ ...nenhum, auxilioEducacao: "0.00" }),
+    ).toBe(0);
+  });
+});

@@ -65,6 +65,7 @@ import {
   resumoSalarial,
   tempoCurto,
 } from "./resumoSalarial";
+import { somaDosAuxiliosGravados } from "../../auxiliosNaoTributaveis";
 import "./AbaSalarios.css";
 
 /** O que já foi lido, por serviço e pessoa (cada dublê de teste tem o seu). */
@@ -396,6 +397,12 @@ function SalarioAtual({
     dependentes: historico.dependentesIrrf ?? 0,
     pensaoPercentual: Number(historico.pensaoAlimenticiaPercentual ?? 0),
   });
+  // T247 (AJ-13) — auxílios não tributáveis: somam ao líquido, sem impostos.
+  const auxilios = somaDosAuxiliosGravados(historico);
+  const salarioFinal =
+    liquido === null || auxilios === null
+      ? null
+      : Math.round((liquido + auxilios) * 100) / 100;
   const sobreAnterior = percentualSobreAnterior(historico.alteracoes).get(
     vigente.id,
   );
@@ -447,6 +454,22 @@ function SalarioAtual({
                 {liquido === null ? VAZIO : `R$ ${formatarReais(liquido)}`}
               </dd>
             </div>
+            {auxilios === null ? null : (
+              <>
+                <div className="salarios__detalhe">
+                  <dt>Auxílios não tributáveis</dt>
+                  <dd>{`R$ ${formatarReais(auxilios)}`}</dd>
+                </div>
+                <div className="salarios__detalhe">
+                  <dt>Salário final</dt>
+                  <dd>
+                    {salarioFinal === null
+                      ? VAZIO
+                      : `R$ ${formatarReais(salarioFinal)}`}
+                  </dd>
+                </div>
+              </>
+            )}
             <div className="salarios__detalhe">
               <dt>{futuro ? "A partir de" : "Vigente desde"}</dt>
               <dd>{formatarDiaCivil(vigente.vigenciaInicio)}</dd>

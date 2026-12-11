@@ -59,3 +59,19 @@ export function salarioFinal(
   if (liquido === null) return null;
   return Math.round((liquido + somaDosAuxilios(valores)) * 100) / 100;
 }
+
+/**
+ * A soma dos auxílios como a API os grava ("350.00"); sem nenhum gravado,
+ * `null` (a tela não mostra a linha).
+ */
+export function somaDosAuxiliosGravados(
+  gravados: Readonly<Record<CampoAuxilio, string | null>>,
+): number | null {
+  const valores = AUXILIOS_NAO_TRIBUTAVEIS.map(({ campo }) => gravados[campo]);
+  if (valores.every((v) => v === null)) return null;
+  const centavos = valores.reduce(
+    (total, v) => total + (v === null ? 0 : Math.round(Number(v) * 100)),
+    0,
+  );
+  return centavos / 100;
+}

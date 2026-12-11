@@ -205,6 +205,9 @@ repositório, nos testes, nos commits nem na PR.
   rascunho e edição do contrato gravam e devolvem os quatro. Na Nova admissão e na edição, a
   Remuneração ganha os quatro campos em R$ (a ajuda mostra o código do holerite) e o "Salário
   final", calculado e só de leitura. Na edição, campo vazio grava vazio.
-- **Fora desta entrega:** a aba Salários da ficha e a folha ainda não mostram os auxílios.
+- **Aba Salários (complemento, a pedido):** o cartão "Salário atual" da ficha mostra
+  "Auxílios não tributáveis" (a soma) e "Salário final" (líquido estimado + auxílios) quando há
+  auxílio gravado; sem auxílio, o cartão não muda. O sistema não tem módulo de folha de
+  pagamento: não há outro lugar a ligar.
 - **Situação:** pronto (e2e da admissão e do contrato; 2743 testes de pessoas e clientes;
   mutação no salário final: 3 falham).

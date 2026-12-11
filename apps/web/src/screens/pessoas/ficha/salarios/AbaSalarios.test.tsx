@@ -48,6 +48,10 @@ function historico(alteracoes: AlteracaoSalarialApi[]): HistoricoSalarialApi {
     },
     dependentesIrrf: 0,
     pensaoAlimenticiaPercentual: null,
+    auxilioMobilidade: null,
+    auxilioEducacao: null,
+    auxilioAlimentacao: null,
+    auxilioHomeOffice: null,
     alteracoes,
   };
 }
@@ -779,5 +783,38 @@ describe("T215 — aba Salários", () => {
       screen.getByRole("region", { name: "Salário atual" }),
     ).toBeInTheDocument();
     await waitFor(() => expect(s.consultar).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("T247 (AJ-13) — auxílios não tributáveis no Salário atual", () => {
+  it("com auxílios gravados: a soma e o salário final (líquido + auxílios)", async () => {
+    montar(
+      servico({
+        ...SO_ADMISSAO,
+        auxilioMobilidade: "350.00",
+        auxilioEducacao: null,
+        auxilioAlimentacao: "0.00",
+        auxilioHomeOffice: "150.75",
+      }),
+    );
+    const atual = await screen.findByRole("region", { name: "Salário atual" });
+    const detalhe = (rotulo: string) =>
+      within(atual).getByText(rotulo).closest("div")!;
+    expect(
+      within(detalhe("Líquido estimado")).getByText("R$ 1.499,42"),
+    ).toBeTruthy();
+    expect(
+      within(detalhe("Auxílios não tributáveis")).getByText("R$ 500,75"),
+    ).toBeTruthy();
+    expect(
+      within(detalhe("Salário final")).getByText("R$ 2.000,17"),
+    ).toBeTruthy();
+  });
+
+  it("sem auxílio gravado: o cartão não muda", async () => {
+    montar(servico(SO_ADMISSAO));
+    const atual = await screen.findByRole("region", { name: "Salário atual" });
+    expect(within(atual).queryByText("Auxílios não tributáveis")).toBeNull();
+    expect(within(atual).queryByText("Salário final")).toBeNull();
   });
 });
