@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
-  "lastIntegratedTask": 248,
-  "lastRecordedTask": 249,
+  "lastIntegratedTask": 249,
+  "lastRecordedTask": 251,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T249",
-    "status": "recrutamento_campos_espacos_em_andamento",
-    "reason": "T248 (animação própria no painel da tela de entrada) integrada em main pela PR #238 (squash 2a563874); convergida no primeiro commit da T249. T247 (ajustes do RH) segue aberta na própria branch. T249 (campos, espaços e ícones de Vagas e Banco de talentos como na referência) em andamento, conforme docs/decisions/t249-recrutamento-campos-espacos.md."
+    "id": "T251",
+    "status": "fila_de_email_e2e_em_andamento",
+    "reason": "T249 (Recrutamento: campos, espaços e ícones de Vagas e Banco) integrada em main pela PR #239 (squash cc7ea917); convergida no primeiro commit da T251. T247 (ajustes do RH) e T250 (módulo Auditoria) seguem abertas nas próprias branches. T251 (testes da fila de e-mail determinísticos: um relógio só e a janela do aviso agrupado que recua para o primeiro evento) em andamento, conforme docs/decisions/t251-fila-email-relogio-unico.md."
   },
   "openDeliveries": [
     {
-      "id": "T249",
+      "id": "T251",
       "pullRequest": null,
-      "status": "recrutamento_campos_espacos_em_andamento"
+      "status": "fila_de_email_e2e_em_andamento"
     }
   ],
   "requiredArtifacts": [

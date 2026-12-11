@@ -1220,6 +1220,9 @@ export class ReunioesService {
           entregavelId: e.id,
           autorId: ctx.actor.id,
           texto: c.texto,
+          // T251 — o mesmo instante que abre ou recua a janela do aviso ao
+          // gestor (relógio da API), para a contagem nunca deixá-lo de fora.
+          criadoEm: desde,
         },
       });
       await this.auditar(
