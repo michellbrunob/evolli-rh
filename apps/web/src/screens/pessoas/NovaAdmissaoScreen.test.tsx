@@ -4374,6 +4374,10 @@ describe("T209 — contrato de CSS do assistente (desktop e 375 px)", () => {
     expect(compartilhado).toMatch(
       /\.cadastro-etapas__linha-campos input\[type="date"\] \{[^}]*background-position: 0\.875rem center;[^}]*padding-left: 2\.375rem;/,
     );
+    // A caixa com prefixo/sufixo tem 42px como os demais campos.
+    expect(compartilhado).toMatch(
+      /\.cadastro-etapas__com-sufixo > input \{\s*min-height: 40px;/,
+    );
   });
 
   it("desktop: etapas à esquerda (fixas ao rolar) e o conteúdo em uma coluna", () => {

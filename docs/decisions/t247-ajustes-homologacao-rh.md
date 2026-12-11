@@ -183,5 +183,6 @@ repositório, nos testes, nos commits nem na PR.
   "%" e "horas por semana" ficavam fora da caixa na Nova admissão.
 - **Feito (medido na referência: campo 42px, cantos 8px, ícones 16px):** campo alinhado ao
   topo da linha; seta própria de 16px à direita nas listas e no seletor de referência;
-  calendário de 16px à esquerda na data; prefixo e sufixo dentro da caixa, como na edição.
+  calendário de 16px à esquerda na data; prefixo e sufixo dentro da caixa, como na edição, com 42px como os demais; texto a 14px da
+  borda esquerda (conferido lado a lado na homologação).
 - **Situação:** pronto (testes de pessoas e componentes).

@@ -526,7 +526,8 @@
 .cadastro-etapas__com-prefixo,
 .cadastro-etapas__com-sufixo {
   min-height: 42px;
-  padding: 0 0.75rem;
+  /* T247 (AJ-12) — 14px à esquerda e 12px à direita, como na referência. */
+  padding: 0 0.75rem 0 0.875rem;
   font-size: 0.875rem;
   color: var(--cadastro-texto);
   border: 0.8px solid var(--cadastro-borda-campo);

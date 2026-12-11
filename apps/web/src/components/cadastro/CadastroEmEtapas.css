@@ -868,3 +868,10 @@ button.cadastro-etapas__etapa-passo:focus-visible {
   opacity: 0;
   cursor: pointer;
 }
+
+/* T247 (AJ-12) — a caixa com prefixo ou sufixo tem 42px, como os demais
+   campos: o campo de dentro desconta só a borda. */
+.cadastro-etapas__linha-campos .cadastro-etapas__com-prefixo > input,
+.cadastro-etapas__linha-campos .cadastro-etapas__com-sufixo > input {
+  min-height: 40px;
+}
