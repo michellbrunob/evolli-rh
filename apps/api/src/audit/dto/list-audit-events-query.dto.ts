@@ -1,3 +1,4 @@
+import { OmitType } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import {
   IsIn,
@@ -5,10 +6,12 @@ import {
   IsISO8601,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
+  MaxLength,
   Min,
 } from "class-validator";
-import { AuditAction } from "@prisma/client";
+import { AuditAction, AuditResult } from "@prisma/client";
 import { AUDIT_ACTIONS } from "../audit.types";
 import {
   AUDIT_EVENTS_DEFAULT_PAGE_SIZE,
@@ -57,4 +60,25 @@ export class ListAuditEventsQueryDto {
   @IsOptional()
   @IsString()
   companyId?: string;
+
+  /** T250 — registro exato (`resourceId`). */
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  resourceId?: string;
+
+  /** T250 — eventos do colaborador e dos registros de que ele é dono. */
+  @IsOptional()
+  @IsUUID()
+  colaboradorId?: string;
+
+  @IsOptional()
+  @IsIn(Object.values(AuditResult))
+  result?: AuditResult;
 }
+
+/** T250 (A3) — a exportação usa os mesmos filtros, sem paginação. */
+export class ExportAuditEventsQueryDto extends OmitType(
+  ListAuditEventsQueryDto,
+  ["page", "pageSize"] as const,
+) {}

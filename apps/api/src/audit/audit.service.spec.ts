@@ -1,7 +1,7 @@
 import { PinoLogger } from "nestjs-pino";
 import { AuditAction } from "@prisma/client";
 import { PrismaService } from "../database/prisma.service";
-import { AuditService } from "./audit.service";
+import { AUDIT_EXPORT_MAX_EVENTS, AuditService } from "./audit.service";
 import { AUDIT_ACTIONS } from "./audit.types";
 
 function createLoggerMock() {
@@ -19,6 +19,7 @@ function createPrismaMock() {
       findUnique: jest.fn(),
       count: jest.fn(),
     },
+    empresa: { findMany: jest.fn().mockResolvedValue([]) },
   } as unknown as PrismaService & {
     auditEvent: {
       create: jest.Mock;
@@ -26,6 +27,7 @@ function createPrismaMock() {
       findUnique: jest.Mock;
       count: jest.Mock;
     };
+    empresa: { findMany: jest.Mock };
   };
 }
 
@@ -219,5 +221,196 @@ describe("AuditService", () => {
         "audit_log_read",
       ]),
     );
+  });
+
+  // T250 — consulta da tela Auditoria: filtros novos, nomes legíveis,
+  // colaborador e exportação.
+  describe("consulta da tela Auditoria (T250)", () => {
+    function eventoPersistido(parcial: Record<string, unknown> = {}) {
+      return {
+        id: "evt-1",
+        occurredAt: new Date("2026-12-11T10:00:00.000Z"),
+        actorType: "user",
+        actorUserId: "user-1",
+        actorSystemId: null,
+        actorRole: "rh",
+        companyId: "empresa-1",
+        unitId: null,
+        teamId: null,
+        action: "pessoas_colaborador_atualizado",
+        resource: "colaborador",
+        resourceId: "colab-1",
+        ip: "203.0.113.5",
+        userAgent: "jest-agent",
+        result: "success",
+        requestId: "req-1",
+        correlationId: null,
+        createdAt: new Date("2026-12-11T10:00:00.000Z"),
+        actorUser: { nomeExibicao: "Pessoa Sintética", email: "p@x.test" },
+        ...parcial,
+      };
+    }
+
+    it("filtra por registro exato, lista de registros, resultado e empresa nula", async () => {
+      const prisma = createPrismaMock();
+      prisma.auditEvent.findMany.mockResolvedValue([]);
+      prisma.auditEvent.count.mockResolvedValue(0);
+      const service = new AuditService(prisma, createLoggerMock());
+
+      await service.findMany(
+        { resourceId: "reg-1", result: "denied" },
+        { page: 1, pageSize: 20 },
+      );
+      expect(prisma.auditEvent.findMany.mock.calls[0][0].where).toEqual({
+        resourceId: "reg-1",
+        result: "denied",
+      });
+
+      await service.findMany(
+        { resourceIds: ["a", "b"], companyId: null },
+        { page: 1, pageSize: 20 },
+      );
+      expect(prisma.auditEvent.findMany.mock.calls[1][0].where).toEqual({
+        resourceId: { in: ["a", "b"] },
+        companyId: null,
+      });
+    });
+
+    it("registro exato e lista juntos: vale a interseção (AND), nunca a união", async () => {
+      const prisma = createPrismaMock();
+      prisma.auditEvent.findMany.mockResolvedValue([]);
+      prisma.auditEvent.count.mockResolvedValue(0);
+      const service = new AuditService(prisma, createLoggerMock());
+
+      await service.findMany(
+        { resourceId: "a", resourceIds: ["a", "b"] },
+        { page: 1, pageSize: 20 },
+      );
+      expect(prisma.auditEvent.findMany.mock.calls[0][0].where).toEqual({
+        AND: [{ resourceId: "a" }, { resourceId: { in: ["a", "b"] } }],
+      });
+    });
+
+    it("devolve quem fez pelo nome de exibição (ou e-mail) e o nome da empresa, sem a conta inteira", async () => {
+      const prisma = createPrismaMock();
+      prisma.auditEvent.findMany.mockResolvedValue([
+        eventoPersistido(),
+        eventoPersistido({
+          id: "evt-2",
+          actorUser: { nomeExibicao: null, email: "sem.nome@x.test" },
+          companyId: "empresa-2",
+        }),
+        eventoPersistido({
+          id: "evt-3",
+          actorType: "system",
+          actorUserId: null,
+          actorUser: null,
+          companyId: null,
+        }),
+      ]);
+      prisma.auditEvent.count.mockResolvedValue(3);
+      prisma.empresa.findMany.mockResolvedValue([
+        { id: "empresa-1", nome: "Empresa Um" },
+      ]);
+      const service = new AuditService(prisma, createLoggerMock());
+
+      const result = await service.findMany({}, { page: 1, pageSize: 20 });
+
+      const call = prisma.auditEvent.findMany.mock.calls[0][0];
+      expect(call.include).toEqual({
+        actorUser: { select: { nomeExibicao: true, email: true } },
+      });
+      expect(prisma.empresa.findMany.mock.calls[0][0]).toEqual({
+        where: { id: { in: ["empresa-1", "empresa-2"] } },
+        select: { id: true, nome: true },
+      });
+      expect(result.items.map((i) => [i.actorNome, i.empresaNome])).toEqual([
+        ["Pessoa Sintética", "Empresa Um"],
+        ["sem.nome@x.test", null],
+        [null, null],
+      ]);
+      expect(result.items[0]).not.toHaveProperty("actorUser");
+      expect(result.total).toBe(3);
+    });
+
+    it("ids ligados ao colaborador: o próprio, os registros com ele como dono e os do vínculo, sem repetição", async () => {
+      const prisma = createPrismaMock() as unknown as Record<
+        string,
+        { findMany: jest.Mock }
+      >;
+      const tabelasDiretas = [
+        "vinculoFuncional",
+        "documentoMetadado",
+        "solicitacaoDocumento",
+        "vinculoHorario",
+        "contatoColaborador",
+        "ausencia",
+        "anexoAusencia",
+        "fotoColaborador",
+        "documentoColaborador",
+        "escalaColaborador",
+        "dependenteColaborador",
+        "pdi",
+        "colaboradorComentario",
+        "reuniao1a1",
+        "portalConvite",
+        "portalAlteracaoDados",
+        "portalPedido",
+        "contaBancariaColaborador",
+        "beneficioPessoa",
+        "reinicioPeriodoAquisitivo",
+      ];
+      const tabelasDoVinculo = [
+        "alteracaoSalarial",
+        "movimentacaoFuncional",
+        "alocacaoOrganizacional",
+      ];
+      for (const t of [...tabelasDiretas, ...tabelasDoVinculo]) {
+        prisma[t] = { findMany: jest.fn().mockResolvedValue([]) };
+      }
+      prisma.vinculoFuncional!.findMany.mockResolvedValue([{ id: "vinc-1" }]);
+      prisma.ausencia!.findMany.mockResolvedValue([
+        { id: "aus-1" },
+        { id: "colab-1" },
+      ]);
+      prisma.alteracaoSalarial!.findMany.mockResolvedValue([{ id: "sal-1" }]);
+      const service = new AuditService(
+        prisma as unknown as PrismaService,
+        createLoggerMock(),
+      );
+
+      const ids = await service.idsLigadosAoColaborador("colab-1");
+
+      expect([...ids].sort()).toEqual(
+        ["aus-1", "colab-1", "sal-1", "vinc-1"].sort(),
+      );
+      for (const t of tabelasDiretas) {
+        expect(prisma[t]!.findMany).toHaveBeenCalledWith({
+          where: { colaboradorId: "colab-1" },
+          select: { id: true },
+        });
+      }
+      for (const t of tabelasDoVinculo) {
+        expect(prisma[t]!.findMany).toHaveBeenCalledWith({
+          where: { vinculoId: { in: ["vinc-1"] } },
+          select: { id: true },
+        });
+      }
+    });
+
+    it("exportação: mesmos filtros, mais recentes primeiro, no máximo 10.000 eventos", async () => {
+      const prisma = createPrismaMock();
+      prisma.auditEvent.findMany.mockResolvedValue([eventoPersistido()]);
+      const service = new AuditService(prisma, createLoggerMock());
+
+      const itens = await service.listarParaExportacao({ action: "logout" });
+
+      const call = prisma.auditEvent.findMany.mock.calls[0][0];
+      expect(call.where).toEqual({ action: "logout" });
+      expect(call.orderBy).toEqual({ occurredAt: "desc" });
+      expect(call.take).toBe(AUDIT_EXPORT_MAX_EVENTS);
+      expect(AUDIT_EXPORT_MAX_EVENTS).toBe(10_000);
+      expect(itens[0]!.actorNome).toBe("Pessoa Sintética");
+    });
   });
 });

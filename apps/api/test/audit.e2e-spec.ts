@@ -655,6 +655,222 @@ describe("Auditoria formal e rastreabilidade (e2e)", () => {
       expect(response.body).not.toHaveProperty("stack");
     });
 
+    // T250 — tela Segurança › Registros de auditoria: filtros novos, nomes
+    // legíveis, escopo por empresa e exportação CSV auditada. Eventos e
+    // empresas sintéticos semeados direto no banco (evolli_app tem INSERT em
+    // audit_event, nunca UPDATE/DELETE).
+    describe("T250 — consulta da tela Auditoria", () => {
+      const colaboradorId = "7a5b8f0e-1c2d-4e3f-8a9b-0c1d2e3f4a5b";
+      let empresaAId: string;
+      let rhCookie: string;
+      let auditorCookie: string;
+
+      beforeAll(async () => {
+        const prisma = new PrismaClient({
+          datasources: { db: { url: appUrl } },
+        });
+        try {
+          const empresaA = await prisma.empresa.create({
+            data: { codigo: "T250-A", nome: "Empresa Sintética A" },
+          });
+          empresaAId = empresaA.id;
+          const base = {
+            occurredAt: new Date(),
+            actorType: "user" as const,
+            actorRole: "rh" as const,
+            resource: "colaborador",
+            ip: "203.0.113.50",
+            userAgent: "agente-t250",
+            requestId: "req-t250",
+          };
+          await prisma.auditEvent.createMany({
+            data: [
+              {
+                ...base,
+                companyId: empresaAId,
+                action: "pessoas_colaborador_atualizado",
+                resourceId: colaboradorId,
+                result: "success",
+              },
+              {
+                ...base,
+                companyId: empresaAId,
+                action: "pessoas_dados_pessoais_consultados",
+                resourceId: colaboradorId,
+                result: "denied",
+              },
+              {
+                ...base,
+                companyId: "empresa-auditoria",
+                action: "pessoas_colaborador_criado",
+                resourceId: "outro-registro-t250",
+                result: "success",
+              },
+            ],
+          });
+        } finally {
+          await prisma.$disconnect();
+        }
+
+        await createUserWithRole(
+          "rh",
+          "rh-t250@empresa-auditoria.test",
+          "senha-bem-longa-para-rh-t250-2026",
+        );
+        rhCookie = (
+          await login(
+            "rh-t250@empresa-auditoria.test",
+            "senha-bem-longa-para-rh-t250-2026",
+          )
+        ).cookie;
+        await seedUserWithRole(
+          "auditor",
+          "auditor-t250@empresa-auditoria.test",
+          "senha-bem-longa-para-auditor-t250-2026",
+        );
+        auditorCookie = (
+          await login(
+            "auditor-t250@empresa-auditoria.test",
+            "senha-bem-longa-para-auditor-t250-2026",
+          )
+        ).cookie;
+      });
+
+      it("master filtra por colaborador e recebe nome da empresa e de quem fez", async () => {
+        const response = await agent()
+          .get("/v1/audit/events")
+          .query({ colaboradorId })
+          .set("Cookie", masterCookie)
+          .expect(200);
+
+        expect(response.body.total).toBe(2);
+        for (const item of response.body.items) {
+          expect(item.resourceId).toBe(colaboradorId);
+          expect(item.empresaNome).toBe("Empresa Sintética A");
+          expect(item).toHaveProperty("actorNome");
+          expect(item).not.toHaveProperty("actorUser");
+        }
+      });
+
+      it("master filtra por registro exato e resultado", async () => {
+        const response = await agent()
+          .get("/v1/audit/events")
+          .query({ resourceId: colaboradorId, result: "denied" })
+          .set("Cookie", masterCookie)
+          .expect(200);
+
+        expect(response.body.total).toBe(1);
+        expect(response.body.items[0].action).toBe(
+          "pessoas_dados_pessoais_consultados",
+        );
+      });
+
+      it("master filtra por empresa", async () => {
+        const response = await agent()
+          .get("/v1/audit/events")
+          .query({ companyId: empresaAId })
+          .set("Cookie", masterCookie)
+          .expect(200);
+
+        expect(response.body.total).toBe(2);
+      });
+
+      it("escopo: papel que não é master fica preso à própria empresa, mesmo pedindo outra", async () => {
+        const response = await agent()
+          .get("/v1/audit/events")
+          .query({ companyId: empresaAId, pageSize: 100 })
+          .set("Cookie", auditorCookie)
+          .expect(200);
+
+        expect(response.body.total).toBeGreaterThanOrEqual(1);
+        for (const item of response.body.items) {
+          expect(item.companyId).toBe("empresa-auditoria");
+        }
+        expect(
+          response.body.items.some(
+            (i: { resourceId: string }) => i.resourceId === colaboradorId,
+          ),
+        ).toBe(false);
+      });
+
+      it("colaboradorId fora do formato UUID é recusado (400)", async () => {
+        await agent()
+          .get("/v1/audit/events")
+          .query({ colaboradorId: "nao-e-uuid" })
+          .set("Cookie", masterCookie)
+          .expect(400);
+      });
+
+      it("lista de ações com rótulo: master lê; RH não (403)", async () => {
+        const response = await agent()
+          .get("/v1/audit/acoes")
+          .set("Cookie", masterCookie)
+          .expect(200);
+        expect(response.body).toEqual(
+          expect.arrayContaining([
+            { codigo: "login_succeeded", rotulo: "Entrada no sistema" },
+          ]),
+        );
+        await agent()
+          .get("/v1/audit/acoes")
+          .set("Cookie", rhCookie)
+          .expect(403);
+      });
+
+      it("exportação: CSV com os filtros, e a própria exportação vai para a trilha", async () => {
+        const response = await agent()
+          .get("/v1/audit/events/export")
+          .query({ colaboradorId })
+          .set("Cookie", masterCookie)
+          .buffer(true)
+          .parse((res, callback) => {
+            let texto = "";
+            res.setEncoding("utf8");
+            res.on("data", (parte: string) => (texto += parte));
+            res.on("end", () => callback(null, texto));
+          })
+          .expect(200);
+
+        expect(response.headers["content-type"]).toMatch(/^text\/csv/);
+        expect(response.headers["content-disposition"]).toContain(
+          "registros-de-auditoria.csv",
+        );
+        const csv = response.body as string;
+        expect(csv.startsWith("\uFEFFData e hora;Quem fez;")).toBe(true);
+        const linhas = csv.split("\r\n");
+        expect(linhas).toHaveLength(3);
+        expect(csv).toContain("Empresa Sintética A");
+        expect(csv).not.toContain("outro-registro-t250");
+
+        const trilha = await agent()
+          .get("/v1/audit/events")
+          .query({
+            action: "exportacao_registrada",
+            resource: "exportacao_auditoria",
+          })
+          .set("Cookie", masterCookie)
+          .expect(200);
+        expect(trilha.body.total).toBe(1);
+        expect(trilha.body.items[0].actorRole).toBe("master_tecnico");
+      });
+
+      it("exportação negada a quem não lê a trilha (403), sem gerar exportação", async () => {
+        await agent()
+          .get("/v1/audit/events/export")
+          .set("Cookie", rhCookie)
+          .expect(403);
+        const trilha = await agent()
+          .get("/v1/audit/events")
+          .query({
+            action: "exportacao_registrada",
+            resource: "exportacao_auditoria",
+          })
+          .set("Cookie", masterCookie)
+          .expect(200);
+        expect(trilha.body.total).toBe(1);
+      });
+    });
+
     describe("atomicidade: rollback real quando o evento não pode ser persistido (ADR 0004 §2)", () => {
       async function withAuditInsertBlocked<T>(
         fn: () => Promise<T>,

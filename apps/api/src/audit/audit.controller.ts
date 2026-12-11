@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Header,
   NotFoundException,
   Param,
   Query,
@@ -10,8 +11,13 @@ import {
 import { ApiTags } from "@nestjs/swagger";
 import { Request } from "express";
 import { AccessUser } from "@prisma/client";
-import { AuditService } from "./audit.service";
-import { ListAuditEventsQueryDto } from "./dto/list-audit-events-query.dto";
+import { AuditService, ListAuditEventsFilter } from "./audit.service";
+import {
+  ExportAuditEventsQueryDto,
+  ListAuditEventsQueryDto,
+} from "./dto/list-audit-events-query.dto";
+import { montarCsvAuditoria } from "./audit-csv";
+import { AcaoComRotulo, listarAcoesComRotulo } from "./audit-rotulos";
 import { SessionGuard } from "../auth/session/session.guard";
 import { AuthorizationGuard } from "../auth/authorization/authorization.guard";
 import { RequirePermission } from "../auth/authorization/require-permission.decorator";
@@ -21,16 +27,27 @@ import { extractRequestMetadata } from "../auth/request-metadata.util";
 /**
  * Só consulta (spec §9) — nenhum endpoint de escrita direta de evento é
  * exposto; eventos só são criados internamente via `AuditService.record()`.
- * Sem endpoint de exportação nesta versão (ADR 0004 §4). Leitura restrita a
- * `admin_tecnico`/`auditor`/`dpo` via o recurso `access_log` já existente
- * no avaliador RBAC/ABAC da Fatia 3 — toda consulta bem-sucedida gera, ela
- * mesma, um novo evento de auditoria (spec §7).
+ * Leitura restrita ao recurso `access_log` do avaliador RBAC/ABAC (hoje:
+ * `master_tecnico`; `auditor`/`dpo` existem mas não são atribuíveis) — toda
+ * consulta bem-sucedida gera, ela mesma, um novo evento de auditoria (spec §7).
+ *
+ * T250 — tela Segurança › Registros de auditoria: filtros por registro,
+ * colaborador e resultado, nomes legíveis, exportação CSV auditada (A3) e
+ * escopo por empresa (A2): só o `master_tecnico` vê todas as empresas; outro
+ * papel que leia a trilha fica preso à própria, qualquer que seja o filtro.
  */
 @ApiTags("audit")
 @Controller("audit")
 @UseGuards(SessionGuard, AuthorizationGuard)
 export class AuditController {
   constructor(private readonly auditService: AuditService) {}
+
+  /** T250 — ações fechadas com rótulo, para o filtro da tela. */
+  @Get("acoes")
+  @RequirePermission("access_log", "read")
+  listarAcoes(): AcaoComRotulo[] {
+    return listarAcoesComRotulo();
+  }
 
   @Get("events")
   @RequirePermission("access_log", "read")
@@ -40,22 +57,53 @@ export class AuditController {
     @Req() req: Request,
   ) {
     const result = await this.auditService.findMany(
-      {
-        occurredFrom: query.occurredFrom
-          ? new Date(query.occurredFrom)
-          : undefined,
-        occurredTo: query.occurredTo ? new Date(query.occurredTo) : undefined,
-        actorUserId: query.actorUserId,
-        action: query.action,
-        resource: query.resource,
-        companyId: query.companyId,
-      },
+      await this.montarFiltro(query, user),
       { page: query.page, pageSize: query.pageSize },
     );
 
     await this.recordAccess(user, req, null, "success");
 
     return result;
+  }
+
+  /**
+   * T250 (A3) — CSV com os mesmos filtros da tela (até 10.000 eventos). O
+   * evento `exportacao_registrada` é gravado antes de responder; se não puder
+   * ser gravado, nada sai (fail-closed, como a consulta).
+   */
+  @Get("events/export")
+  @RequirePermission("access_log", "read")
+  @Header("Content-Type", "text/csv; charset=utf-8")
+  @Header(
+    "Content-Disposition",
+    'attachment; filename="registros-de-auditoria.csv"',
+  )
+  @Header("Cache-Control", "no-store")
+  async exportar(
+    @Query() query: ExportAuditEventsQueryDto,
+    @CurrentUser() user: AccessUser,
+    @Req() req: Request,
+  ): Promise<string> {
+    const eventos = await this.auditService.listarParaExportacao(
+      await this.montarFiltro(query, user),
+    );
+
+    const metadata = extractRequestMetadata(req);
+    await this.auditService.recordOrThrow({
+      actorType: "user",
+      actorUserId: user.id,
+      actorRole: user.role,
+      companyId: user.companyId,
+      action: "exportacao_registrada",
+      resource: "exportacao_auditoria",
+      resourceId: null,
+      ip: metadata.ip,
+      userAgent: metadata.userAgent,
+      result: "success",
+      requestId: metadata.requestId,
+    });
+
+    return montarCsvAuditoria(eventos);
   }
 
   // Param nomeado `eventId` (não `id`) de propósito: `AuthorizationGuard`
@@ -78,6 +126,35 @@ export class AuditController {
     }
 
     return event;
+  }
+
+  /**
+   * T250 (A2) — escopo por empresa decidido no servidor: o `master_tecnico`
+   * filtra por qualquer empresa (ou nenhuma); qualquer outro papel com
+   * leitura da trilha vê só a própria empresa — o `companyId` pedido é
+   * ignorado. O filtro por colaborador vira a lista de registros dele.
+   */
+  private async montarFiltro(
+    query: ExportAuditEventsQueryDto,
+    user: AccessUser,
+  ): Promise<ListAuditEventsFilter> {
+    const companyId =
+      user.role === "master_tecnico" ? query.companyId : user.companyId;
+    return {
+      occurredFrom: query.occurredFrom
+        ? new Date(query.occurredFrom)
+        : undefined,
+      occurredTo: query.occurredTo ? new Date(query.occurredTo) : undefined,
+      actorUserId: query.actorUserId,
+      action: query.action,
+      resource: query.resource,
+      companyId,
+      resourceId: query.resourceId,
+      resourceIds: query.colaboradorId
+        ? await this.auditService.idsLigadosAoColaborador(query.colaboradorId)
+        : undefined,
+      result: query.result,
+    };
   }
 
   /**

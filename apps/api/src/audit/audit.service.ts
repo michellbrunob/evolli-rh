@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { AuditAction, AuditEvent, Prisma } from "@prisma/client";
+import { AuditAction, AuditEvent, AuditResult, Prisma } from "@prisma/client";
 import { PinoLogger } from "nestjs-pino";
 import { PrismaService } from "../database/prisma.service";
 import { RecordAuditEventInput } from "./audit.types";
@@ -8,6 +8,8 @@ const USER_AGENT_MAX_LENGTH = 300;
 
 export const AUDIT_EVENTS_MAX_PAGE_SIZE = 100;
 export const AUDIT_EVENTS_DEFAULT_PAGE_SIZE = 20;
+/** T250 (A3) — teto da exportação CSV: os mais recentes primeiro. */
+export const AUDIT_EXPORT_MAX_EVENTS = 10_000;
 
 export interface ListAuditEventsFilter {
   occurredFrom?: Date | undefined;
@@ -15,8 +17,64 @@ export interface ListAuditEventsFilter {
   actorUserId?: string | undefined;
   action?: AuditAction | undefined;
   resource?: string | undefined;
-  companyId?: string | undefined;
+  /** `null` = só eventos sem empresa (escopo de quem não tem empresa). */
+  companyId?: string | null | undefined;
+  /** T250 — registro exato. */
+  resourceId?: string | undefined;
+  /** T250 — qualquer um destes registros (filtro por colaborador). */
+  resourceIds?: readonly string[] | undefined;
+  result?: AuditResult | undefined;
 }
+
+/**
+ * T250 — evento como a tela o mostra: os metadados de sempre, mais quem fez
+ * (nome de exibição ou e-mail) e o nome da empresa. Nada mais da conta.
+ */
+export type EventoDeAuditoriaConsultado = AuditEvent & {
+  actorNome: string | null;
+  empresaNome: string | null;
+};
+
+/**
+ * T250 (A1) — tabelas cujo dono é o colaborador: os eventos delas usam o id
+ * do próprio registro como `resourceId`, não o do colaborador.
+ */
+const TABELAS_DO_COLABORADOR = [
+  "vinculoFuncional",
+  "documentoMetadado",
+  "solicitacaoDocumento",
+  "vinculoHorario",
+  "contatoColaborador",
+  "ausencia",
+  "anexoAusencia",
+  "fotoColaborador",
+  "documentoColaborador",
+  "escalaColaborador",
+  "dependenteColaborador",
+  "pdi",
+  "colaboradorComentario",
+  "reuniao1a1",
+  "portalConvite",
+  "portalAlteracaoDados",
+  "portalPedido",
+  "contaBancariaColaborador",
+  "beneficioPessoa",
+  "reinicioPeriodoAquisitivo",
+] as const;
+
+/** T250 (A1) — tabelas ligadas ao vínculo (contrato) do colaborador. */
+const TABELAS_DO_VINCULO = [
+  "alteracaoSalarial",
+  "movimentacaoFuncional",
+  "alocacaoOrganizacional",
+] as const;
+
+type ConsultaDeIds = {
+  findMany(args: {
+    where: Record<string, unknown>;
+    select: { id: true };
+  }): Promise<Array<{ id: string }>>;
+};
 
 export interface ListAuditEventsPagination {
   page: number;
@@ -24,11 +82,20 @@ export interface ListAuditEventsPagination {
 }
 
 export interface ListAuditEventsResult {
-  items: AuditEvent[];
+  items: EventoDeAuditoriaConsultado[];
   page: number;
   pageSize: number;
   total: number;
 }
+
+interface AtorResumido {
+  nomeExibicao: string | null;
+  email: string;
+}
+
+const INCLUIR_ATOR = {
+  actorUser: { select: { nomeExibicao: true, email: true } },
+} as const;
 
 /**
  * Único ponto de escrita da trilha de auditoria formal (ADR 0004 §2) —
@@ -103,6 +170,79 @@ export class AuditService {
     filter: ListAuditEventsFilter,
     pagination: ListAuditEventsPagination,
   ): Promise<ListAuditEventsResult> {
+    const where = this.montarWhere(filter);
+    const skip = (pagination.page - 1) * pagination.pageSize;
+
+    const [eventos, total] = await Promise.all([
+      this.prisma.auditEvent.findMany({
+        where,
+        orderBy: { occurredAt: "desc" },
+        skip,
+        take: pagination.pageSize,
+        include: INCLUIR_ATOR,
+      }),
+      this.prisma.auditEvent.count({ where }),
+    ]);
+
+    return {
+      items: await this.comNomes(eventos),
+      page: pagination.page,
+      pageSize: pagination.pageSize,
+      total,
+    };
+  }
+
+  /** T250 (A3) — mesma consulta da tela, sem paginação, até o teto. */
+  async listarParaExportacao(
+    filter: ListAuditEventsFilter,
+  ): Promise<EventoDeAuditoriaConsultado[]> {
+    const eventos = await this.prisma.auditEvent.findMany({
+      where: this.montarWhere(filter),
+      orderBy: { occurredAt: "desc" },
+      take: AUDIT_EXPORT_MAX_EVENTS,
+      include: INCLUIR_ATOR,
+    });
+    return this.comNomes(eventos);
+  }
+
+  /**
+   * T250 (A1) — o próprio colaborador e todo registro de que ele é dono
+   * (inclusive os do vínculo), para o filtro "colaborador" da tela.
+   */
+  async idsLigadosAoColaborador(colaboradorId: string): Promise<string[]> {
+    const cliente = this.prisma as unknown as Record<string, ConsultaDeIds>;
+    const diretos = await Promise.all(
+      TABELAS_DO_COLABORADOR.map((tabela) =>
+        cliente[tabela]!.findMany({
+          where: { colaboradorId },
+          select: { id: true },
+        }),
+      ),
+    );
+    const vinculoIds = diretos[0]!.map((r) => r.id);
+    const doVinculo =
+      vinculoIds.length === 0
+        ? []
+        : await Promise.all(
+            TABELAS_DO_VINCULO.map((tabela) =>
+              cliente[tabela]!.findMany({
+                where: { vinculoId: { in: vinculoIds } },
+                select: { id: true },
+              }),
+            ),
+          );
+    const ids = new Set<string>([colaboradorId]);
+    for (const linhas of [...diretos, ...doVinculo]) {
+      for (const linha of linhas) {
+        ids.add(linha.id);
+      }
+    }
+    return [...ids];
+  }
+
+  private montarWhere(
+    filter: ListAuditEventsFilter,
+  ): Prisma.AuditEventWhereInput {
     const where: Prisma.AuditEventWhereInput = {
       ...(filter.actorUserId !== undefined && {
         actorUserId: filter.actorUserId,
@@ -110,6 +250,7 @@ export class AuditService {
       ...(filter.action !== undefined && { action: filter.action }),
       ...(filter.resource !== undefined && { resource: filter.resource }),
       ...(filter.companyId !== undefined && { companyId: filter.companyId }),
+      ...(filter.result !== undefined && { result: filter.result }),
       ...((filter.occurredFrom !== undefined ||
         filter.occurredTo !== undefined) && {
         occurredAt: {
@@ -120,25 +261,45 @@ export class AuditService {
         },
       }),
     };
+    const exato =
+      filter.resourceId !== undefined
+        ? { resourceId: filter.resourceId }
+        : null;
+    const lista =
+      filter.resourceIds !== undefined
+        ? { resourceId: { in: [...filter.resourceIds] } }
+        : null;
+    if (exato && lista) {
+      return { ...where, AND: [exato, lista] };
+    }
+    return { ...where, ...exato, ...lista };
+  }
 
-    const skip = (pagination.page - 1) * pagination.pageSize;
-
-    const [items, total] = await Promise.all([
-      this.prisma.auditEvent.findMany({
-        where,
-        orderBy: { occurredAt: "desc" },
-        skip,
-        take: pagination.pageSize,
-      }),
-      this.prisma.auditEvent.count({ where }),
-    ]);
-
-    return {
-      items,
-      page: pagination.page,
-      pageSize: pagination.pageSize,
-      total,
-    };
+  private async comNomes(
+    eventos: Array<AuditEvent & { actorUser: AtorResumido | null }>,
+  ): Promise<EventoDeAuditoriaConsultado[]> {
+    const empresaIds = [
+      ...new Set(
+        eventos
+          .map((e) => e.companyId)
+          .filter((id): id is string => id !== null),
+      ),
+    ];
+    const empresas =
+      empresaIds.length === 0
+        ? []
+        : await this.prisma.empresa.findMany({
+            where: { id: { in: empresaIds } },
+            select: { id: true, nome: true },
+          });
+    const nomeDaEmpresa = new Map(empresas.map((e) => [e.id, e.nome]));
+    return eventos.map(({ actorUser, ...evento }) => ({
+      ...evento,
+      actorNome: actorUser ? (actorUser.nomeExibicao ?? actorUser.email) : null,
+      empresaNome: evento.companyId
+        ? (nomeDaEmpresa.get(evento.companyId) ?? null)
+        : null,
+    }));
   }
 
   async findById(id: string): Promise<AuditEvent | null> {

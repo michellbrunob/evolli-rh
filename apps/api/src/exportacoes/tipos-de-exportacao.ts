@@ -25,7 +25,12 @@ export const TIPOS_DE_EXPORTACAO = [
 export type TipoDeExportacao = (typeof TIPOS_DE_EXPORTACAO)[number];
 
 /** As exportações geradas no servidor, registradas pela própria rota. */
-export type ExportacaoDoServidor = "pdi_pdf" | "pdis_pdf" | "reuniao_1a1_pdf";
+export type ExportacaoDoServidor =
+  | "pdi_pdf"
+  | "pdis_pdf"
+  | "reuniao_1a1_pdf"
+  // T250 (A3) — CSV da tela Auditoria.
+  | "auditoria";
 
 export type ExportacaoAuditResource = `exportacao_${
   TipoDeExportacao | ExportacaoDoServidor}`;
