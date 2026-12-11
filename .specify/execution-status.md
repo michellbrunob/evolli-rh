@@ -3722,10 +3722,20 @@ Integrada em `main` pela PR #237 (squash `3963f23d`, 10/12/2026); convergida no 
 
 Em andamento na própria branch (`claude/t247-ajustes-homologacao-rh`), em paralelo à T248.
 
-## Animação própria no painel da tela de entrada — T248 (em andamento; sem PR)
+## Animação própria no painel da tela de entrada — T248 (integrada; PR #238)
 
-| Tarefa | Estado           | Escopo                                                                                          |
-| ------ | ---------------- | ----------------------------------------------------------------------------------------------- |
-| T248   | **Em andamento** | Painel da entrada com os dias do mês acendendo em ondas, frases em destaque, pontinhos e pausa. |
+| Tarefa | Estado        | Escopo                                                                                          |
+| ------ | ------------- | ----------------------------------------------------------------------------------------------- |
+| T248   | **Integrada** | Painel da entrada com os dias do mês acendendo em ondas, frases em destaque, pontinhos e pausa. |
+
+Integrada em `main` pela PR #238 (squash `2a563874`, 11/12/2026); convergida no primeiro commit da T249.
 
 **Decisão:** [t248-animacao-entrada.md](../docs/decisions/t248-animacao-entrada.md).
+
+## Recrutamento: campos, espaços e ícones de Vagas e Banco — T249 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                      |
+| ------ | ---------------- | ------------------------------------------------------------------------------------------- |
+| T249   | **Em andamento** | Campos, espaços, abas, barras e tabelas de Vagas e do Banco de talentos como na referência. |
+
+**Decisão:** [t249-recrutamento-campos-espacos.md](../docs/decisions/t249-recrutamento-campos-espacos.md).

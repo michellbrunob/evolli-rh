@@ -119,7 +119,7 @@
 
 /* ---------------------------------------------------- barra de ferramentas */
 
-.recrut-detalhe__busca {
+.recrut__busca.recrut-detalhe__busca {
   flex: 0 1 280px;
 }
 

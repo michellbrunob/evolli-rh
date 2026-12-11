@@ -320,6 +320,9 @@
 
   /* Alvo mínimo de interação. */
   --touch-target: 44px;
+  /* T249 — distância do texto à borda esquerda do campo (medida na
+     referência: 14px), também usada para o ícone dentro do campo. */
+  --campo-recuo: 0.875rem;
   /* T215 — padrão do sistema (2026-11-25): botão de texto com 40 px de
      altura e botão quadrado de ícone com 36 px, mais enxutos, como pediu a
      proprietária. O alvo continua acima dos 24 px do WCAG 2.5.8. */
