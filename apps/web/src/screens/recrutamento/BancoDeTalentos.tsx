@@ -582,7 +582,7 @@ export function BancoDeTalentos({
             </span>
           </div>
 
-          <TabsList label="Atalhos do banco" className="recrut__abas">
+          <TabsList label="Atalhos do banco" className="recrut-banco__atalhos">
             {SEGMENTOS.map((s) => {
               const n =
                 p.segmentos?.[
@@ -596,9 +596,20 @@ export function BancoDeTalentos({
                   controls="banco-painel"
                   onClick={() => setSegmento(s.valor)}
                 >
-                  {n === undefined
-                    ? s.rotulo
-                    : `${s.rotulo} (${formatarInteiro(n)})`}
+                  {s.rotulo}
+                  {n === undefined ? null : (
+                    <>
+                      <span className="recrut__so-leitor">
+                        {` (${formatarInteiro(n)})`}
+                      </span>
+                      <span
+                        className="recrut-banco__atalho-contagem"
+                        aria-hidden="true"
+                      >
+                        {formatarInteiro(n)}
+                      </span>
+                    </>
+                  )}
                 </TabsTrigger>
               );
             })}

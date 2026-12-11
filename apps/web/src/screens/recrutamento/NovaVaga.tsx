@@ -996,7 +996,7 @@ export function NovaVaga({
               onChange={(e) => mudar("titulo", e.target.value)}
               {...invalido("titulo")}
             />
-            <span className="recrut__contador">
+            <span className="recrut__contador recrut__contador--no-campo">
               {[...dados.titulo].length}/{LIMITES.titulo}
             </span>
             {erro("titulo")}
@@ -2051,6 +2051,7 @@ export function NovaVaga({
     <>
       {janelaDeSaida}
       <CadastroEmEtapas
+        className="recrut-nova-vaga"
         tituloId={RECRUTAMENTO_TITULO_ID}
         titulo={titulo}
         descricao={
