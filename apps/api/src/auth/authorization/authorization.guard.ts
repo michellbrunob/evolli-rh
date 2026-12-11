@@ -32,6 +32,7 @@ import {
   isDashboardResource,
   isPortalResource,
   isRecrutamentoResource,
+  isSessoesSistemaResource,
   isCalendarioResource,
   isDocumentosColaboradorResource,
 } from "./permission.types";
@@ -135,6 +136,10 @@ function toAuditResource(resource: AuthorizationResource): AuditResource {
   // T229 — Recrutamento (e o download do currículo).
   if (isRecrutamentoResource(resource)) {
     return resource;
+  }
+  // T253 — Sessões no sistema: a recusa aparece como sessão de acesso.
+  if (isSessoesSistemaResource(resource)) {
+    return "access_session";
   }
   if (isCalendarioResource(resource)) {
     return resource;

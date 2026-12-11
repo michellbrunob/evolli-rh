@@ -989,6 +989,9 @@ enum AuditAction {
   exportacao_registrada      @map("exportacao.registrada")
   // T245 — convite de conta pendente reenviado (R-03). Só o id da conta.
   conta_convite_reenviado @map("conta.convite.reenviado")
+  // T253 — Segurança › Sessões no sistema: o master consultou as sessões
+  // válidas de todas as contas (no máximo um evento a cada 5 min por conta).
+  acesso_sessoes_consultadas @map("acesso.sessoes.consultadas")
 }
 
 enum AuditResult {

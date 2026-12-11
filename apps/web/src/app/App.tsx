@@ -82,6 +82,7 @@ import {
   SEGURANCA_TITULO_ID,
 } from "../screens/seguranca/PaginaDeSeguranca";
 import { RegistrosDeAuditoriaScreen } from "../screens/seguranca/RegistrosDeAuditoriaScreen";
+import { SessoesNoSistemaScreen } from "../screens/seguranca/SessoesNoSistemaScreen";
 import { SegurancaMfaPanel } from "./SegurancaMfaPanel";
 import {
   ADMINISTRACAO_TITULO_ID,
@@ -432,6 +433,8 @@ const TITULO_ID_POR_DESTINO: Record<string, string> = {
   "contas-acesso": SEGURANCA_TITULO_ID,
   // T250 — Segurança › Registros de auditoria.
   auditoria: SEGURANCA_TITULO_ID,
+  // T253 — Segurança › Sessões no sistema.
+  "sessoes-sistema": SEGURANCA_TITULO_ID,
   // T221 — Administração do Sistema: o `h1` do módulo em todas as seções.
   "administracao-sistema": ADMINISTRACAO_TITULO_ID,
   "sistema-email": ADMINISTRACAO_TITULO_ID,
@@ -679,6 +682,8 @@ function conteudoDoDestino(
     readonly podeVerEquipe: boolean;
     /** T250 — Segurança › Registros de auditoria (só o master técnico). */
     readonly podeVerAuditoria: boolean;
+    /** T253 — Segurança › Sessões no sistema (só o master técnico). */
+    readonly podeVerSessoesNoSistema: boolean;
     readonly aviso: string | undefined;
     readonly onCriadaSemAbrir: (nome: string) => void;
     readonly onEmpresaAberta: (
@@ -1051,6 +1056,7 @@ function conteudoDoDestino(
         atual="sessoes-ativas"
         mostrarPermissoes={empresas.podeVerEquipe}
         mostrarAuditoria={empresas.podeVerAuditoria}
+        mostrarSessoesNoSistema={empresas.podeVerSessoesNoSistema}
       >
         <SessoesAtivasPanel
           aberto
@@ -1071,6 +1077,7 @@ function conteudoDoDestino(
         atual="permissoes-de-acesso"
         mostrarPermissoes
         mostrarAuditoria={empresas.podeVerAuditoria}
+        mostrarSessoesNoSistema={empresas.podeVerSessoesNoSistema}
       >
         <ContasAcessoScreen
           onSessaoAtualEncerrada={onSessaoAtualEncerrada}
@@ -1088,8 +1095,23 @@ function conteudoDoDestino(
         atual="registros-de-auditoria"
         mostrarPermissoes={empresas.podeVerEquipe}
         mostrarAuditoria
+        mostrarSessoesNoSistema={empresas.podeVerSessoesNoSistema}
       >
         <RegistrosDeAuditoriaScreen />
+      </PaginaDeSeguranca>
+    );
+  }
+  if (destinoId === "sessoes-sistema") {
+    // T253 — Segurança › Sessões no sistema (só o master técnico; o shell só
+    // chega aqui pela capacidade, e o servidor recusa os demais).
+    return (
+      <PaginaDeSeguranca
+        atual="sessoes-no-sistema"
+        mostrarPermissoes={empresas.podeVerEquipe}
+        mostrarAuditoria={empresas.podeVerAuditoria}
+        mostrarSessoesNoSistema
+      >
+        <SessoesNoSistemaScreen />
       </PaginaDeSeguranca>
     );
   }
@@ -1834,6 +1856,9 @@ export function App({
   // T250 — Segurança › Registros de auditoria, pela mesma regra.
   const podeVerAuditoria =
     resolverEntrada("auditoria", papelDoAtor) === "auditoria";
+  // T253 — Segurança › Sessões no sistema, pela mesma regra.
+  const podeVerSessoesNoSistema =
+    resolverEntrada("sessoes-sistema", papelDoAtor) === "sessoes-sistema";
   /** T209 — "Empresa X criada." ao voltar da Nova empresa sem abri-la. */
   const [avisoDeEmpresas, setAvisoDeEmpresas] = useState<string | undefined>(
     undefined,
@@ -2607,6 +2632,7 @@ export function App({
                   podeVer: podeVerEmpresas,
                   podeVerEquipe,
                   podeVerAuditoria,
+                  podeVerSessoesNoSistema,
                   podeAdicionar: podeAdicionarEmpresa,
                   aviso: avisoDeEmpresas,
                   onCriadaSemAbrir: (nome) => {

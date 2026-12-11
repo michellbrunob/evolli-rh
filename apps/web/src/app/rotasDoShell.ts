@@ -101,6 +101,8 @@ const ROTA_POR_DESTINO: Readonly<Record<string, string>> = {
   "contas-acesso": "#/seguranca/permissoes-de-acesso",
   // T250 — Segurança › Registros de auditoria (só o master técnico).
   auditoria: "#/seguranca/registros-de-auditoria",
+  // T253 — Segurança › Sessões no sistema (só o master técnico).
+  "sessoes-sistema": "#/seguranca/sessoes-no-sistema",
   // T221 — Administração do Sistema (só o master técnico).
   "administracao-sistema": "#/sistema/integracoes",
   "sistema-email": "#/sistema/email",

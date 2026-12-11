@@ -19,6 +19,7 @@ import { PesquisasModule } from "./pesquisas/pesquisas.module";
 import { DesenvolvimentoModule } from "./desenvolvimento/desenvolvimento.module";
 import { EmailModule } from "./email/email.module";
 import { SistemaModule } from "./sistema/sistema.module";
+import { SessoesSistemaModule } from "./sessoes-sistema/sessoes-sistema.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
 import { PortalModule } from "./portal/portal.module";
 import { RecrutamentoModule } from "./recrutamento/recrutamento.module";
@@ -61,6 +62,7 @@ import { ExportacoesModule } from "./exportacoes/exportacoes.module";
     DesenvolvimentoModule,
     // T221 — Administração do Sistema (só o master técnico).
     SistemaModule,
+    SessoesSistemaModule,
     // T223 — Dashboard: o relatório do ano em PDF.
     DashboardModule,
     // T224 — Portal do colaborador.

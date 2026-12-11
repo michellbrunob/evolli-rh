@@ -15,6 +15,7 @@ import {
   isCalendarioResource,
   isSuporteResource,
   isRoadmapResource,
+  isSessoesSistemaResource,
   isContatosResource,
   isContratoResource,
   isOrganogramaResource,
@@ -154,6 +155,11 @@ export function evaluatePermission(
       }
       if (isRoadmapResource(target.resource)) {
         return evaluateRoadmap(subject, target);
+      }
+      if (isSessoesSistemaResource(target.resource)) {
+        // T253 (S1) — o master técnico já saiu pelo ramo geral do topo;
+        // nenhum outro papel vê ou encerra sessões de outras contas aqui.
+        return false;
       }
       if (isEscalaResource(target.resource)) {
         // T215 — mesma matriz das ausências (rh e dp operam na empresa

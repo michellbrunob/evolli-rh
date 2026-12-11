@@ -629,6 +629,7 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
     // /v1/auth/sessions` só devolve as da própria conta); as Contas de acesso
     // saem de Configurações e viram "Permissões de acesso", com a capacidade
     // de sempre. T250 — Registros de auditoria: a trilha, só do master técnico.
+    // T253 — Sessões no sistema: quem está conectado agora, só do master.
     titulo: "Segurança",
     icone: "seguranca",
     daConta: true,
@@ -650,6 +651,13 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
         id: "auditoria",
         label: "Registros de auditoria",
         subRotulo: "Quem fez o quê, quando e de onde",
+        estado: "funcional",
+        agrupadoEm: "seguranca",
+      },
+      {
+        id: "sessoes-sistema",
+        label: "Sessões no sistema",
+        subRotulo: "Quem está conectado agora",
         estado: "funcional",
         agrupadoEm: "seguranca",
       },
@@ -956,6 +964,7 @@ export function destinoPosLoginPara(papel: string | null): string | null {
  * | `configuracoes-novidades` | nenhum (conteúdo do bundle) | todos os papéis (T227)       |
  * | `seguranca` (T215)        | sessões da própria conta| todos os papéis                  |
  * | `auditoria` (T250)        | `access_log` read       | `master_tecnico`                 |
+ * | `sessoes-sistema` (T253)  | `sessoes_sistema` read  | `master_tecnico`                 |
  *
  * Os dois casos que surpreendem, e por isso valem dito:
  *
@@ -1110,6 +1119,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "sistema-contas-internas",
     // T250 — Segurança › Registros de auditoria (só o master técnico).
     "auditoria",
+    // T253 — Segurança › Sessões no sistema (só o master técnico).
+    "sessoes-sistema",
   ],
   // T218 — o gestor conduz os PDIs do time (abre pela URL e pela ficha; o
   // menu dele continua sendo Liderança).

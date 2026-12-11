@@ -15,12 +15,15 @@ export function PaginaDeSeguranca({
   atual,
   mostrarPermissoes = false,
   mostrarAuditoria = false,
+  mostrarSessoesNoSistema = false,
   children,
 }: {
   readonly atual: ItemDeSeguranca;
   readonly mostrarPermissoes?: boolean;
   /** T250 — Registros de auditoria (só o master técnico). */
   readonly mostrarAuditoria?: boolean;
+  /** T253 — Sessões no sistema (só o master técnico). */
+  readonly mostrarSessoesNoSistema?: boolean;
   readonly children: ReactNode;
 }) {
   return (
@@ -36,6 +39,7 @@ export function PaginaDeSeguranca({
           atual={atual}
           mostrarPermissoes={mostrarPermissoes}
           mostrarAuditoria={mostrarAuditoria}
+          mostrarSessoesNoSistema={mostrarSessoesNoSistema}
         />
         <div className="seguranca__painel">{children}</div>
       </div>

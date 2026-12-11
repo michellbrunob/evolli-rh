@@ -474,6 +474,9 @@ export const AUDIT_ACTIONS = [
   "exportacao_registrada",
   // T245 — convite de conta pendente reenviado (R-03).
   "conta_convite_reenviado",
+  // T253 — Segurança › Sessões no sistema consultada pelo master (no máximo
+  // um evento a cada 5 min por conta). Só o fato; nunca dados das sessões.
+  "acesso_sessoes_consultadas",
 ] as const satisfies readonly AuditAction[];
 
 /**

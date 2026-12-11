@@ -104,6 +104,8 @@ describe("estrutura dos grupos", () => {
       ["contas-acesso", "Permissões de acesso", undefined, "seguranca"],
       // T250 — Registros de auditoria (só o master técnico).
       ["auditoria", "Registros de auditoria", undefined, "seguranca"],
+      // T253 — Sessões no sistema (só o master técnico).
+      ["sessoes-sistema", "Sessões no sistema", undefined, "seguranca"],
     ]);
     expect(
       daConta[4]!.destinos.map((d) => [
@@ -237,6 +239,8 @@ describe("o estado declarado bate com o código", () => {
     seguranca: "src/app/SessoesAtivasPanel.tsx",
     // T250 — Segurança › Registros de auditoria (`GET /v1/audit/events`).
     auditoria: "src/screens/seguranca/RegistrosDeAuditoriaScreen.tsx",
+    // T253 — Segurança › Sessões no sistema (`GET /v1/sistema/sessoes`).
+    "sessoes-sistema": "src/screens/seguranca/SessoesNoSistemaScreen.tsx",
     inicio: "src/screens/inicio/InicioVisaoGeralScreen.tsx",
     "pessoas-demonstracao": "src/screens/pessoas/BeneficiosScreen.tsx",
     "cadastros-demonstracao":

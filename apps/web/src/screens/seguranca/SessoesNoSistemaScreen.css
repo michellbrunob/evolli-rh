@@ -1,0 +1,144 @@
+/**
+ * T253 — Segurança › Sessões no sistema. Só tokens existentes
+ * (`tokens.css`); botões com o raio padrão (`--radius-botao`, via Button).
+ */
+.sessoes-sistema {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  min-width: 0;
+}
+
+.sessoes-sistema__cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.sessoes-sistema__titulo {
+  margin: 0;
+  font-size: var(--text-title);
+  font-weight: var(--weight-strong);
+  color: var(--color-ink);
+}
+
+.sessoes-sistema__descricao {
+  margin: var(--space-xxs) 0 0;
+  color: var(--color-ink-muted);
+}
+
+.sessoes-sistema__resumo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: var(--weight-strong);
+}
+
+.sessoes-sistema__contagem {
+  font-size: var(--text-caption);
+  font-weight: normal;
+  color: var(--color-ink-muted);
+}
+
+.sessoes-sistema__carregando {
+  margin: 0;
+  color: var(--color-ink-subtle);
+}
+
+.sessoes-sistema__erro {
+  margin: 0;
+  color: var(--status-danger-ink);
+}
+
+.sessoes-sistema__falha {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-sm);
+  padding: var(--space-lg);
+  border: var(--divisor);
+  border-radius: var(--radius-md);
+}
+
+.sessoes-sistema__falha p {
+  margin: 0;
+}
+
+.sessoes-sistema__lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+/* A rolagem horizontal fica só na tabela; nomes quebram na célula. */
+.sessoes-sistema__lista .evolli-datatable {
+  position: relative;
+}
+
+.sessoes-sistema__lista .evolli-datatable__td {
+  white-space: normal;
+}
+
+.sessoes-sistema__lista .evolli-datatable__th,
+.sessoes-sistema__lista .evolli-datatable__td {
+  padding-inline: var(--space-md);
+}
+
+.sessoes-sistema__pessoa {
+  display: flex;
+  flex-direction: column;
+  min-width: 14rem;
+}
+
+.sessoes-sistema__nome {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.sessoes-sistema__email {
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+  overflow-wrap: break-word;
+}
+
+.sessoes-sistema__situacao {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-xxs);
+}
+
+.sessoes-sistema__parada {
+  font-size: var(--text-caption);
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+
+.sessoes-sistema__instante {
+  white-space: nowrap;
+}
+
+.sessoes-sistema__paginacao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+}
+
+.sessoes-sistema__oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

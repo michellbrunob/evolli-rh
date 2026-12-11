@@ -345,6 +345,15 @@ export const ROADMAP_RESOURCES = ["roadmap"] as const;
 export type RoadmapResource = (typeof ROADMAP_RESOURCES)[number];
 
 /**
+ * T253 — Segurança › Sessões no sistema: ver as sessões válidas de todas as
+ * contas (`read`) e encerrar a de outra pessoa (`manage`). Só o
+ * `master_tecnico` (ramo geral do topo do avaliador); nenhum outro papel.
+ */
+export const SESSOES_SISTEMA_RESOURCES = ["sessoes_sistema"] as const;
+
+export type SessoesSistemaResource = (typeof SESSOES_SISTEMA_RESOURCES)[number];
+
+/**
  * Recursos/ações desta fatia (matriz §3 da spec). Módulos futuros (Etapa 1+)
  * estendem este union — nunca reduzem o que já está aqui.
  */
@@ -381,7 +390,8 @@ export type AuthorizationResource =
   | RecrutamentoResource
   | CalendarioResource
   | SuporteResource
-  | RoadmapResource;
+  | RoadmapResource
+  | SessoesSistemaResource;
 
 export type AuthorizationAction =
   | "read"
@@ -563,4 +573,10 @@ export function isRoadmapResource(
   resource: AuthorizationResource,
 ): resource is RoadmapResource {
   return (ROADMAP_RESOURCES as readonly string[]).includes(resource);
+}
+
+export function isSessoesSistemaResource(
+  resource: AuthorizationResource,
+): resource is SessoesSistemaResource {
+  return (SESSOES_SISTEMA_RESOURCES as readonly string[]).includes(resource);
 }

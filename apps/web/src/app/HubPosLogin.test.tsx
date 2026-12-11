@@ -255,6 +255,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Permissões de acesso",
         // T250 — Registros de auditoria (só master_tecnico).
         "Registros de auditoria",
+        // T253 — Sessões no sistema (só master_tecnico).
+        "Sessões no sistema",
         // T241 — Roadmap (toda conta do painel; o master cura).
         "Roadmap",
         // T221 — Administração do Sistema e as seções (só master_tecnico).

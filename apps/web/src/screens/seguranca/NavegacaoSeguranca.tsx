@@ -13,7 +13,9 @@ export type ItemDeSeguranca =
   | "sessoes-ativas"
   | "permissoes-de-acesso"
   // T250 — só o master técnico.
-  | "registros-de-auditoria";
+  | "registros-de-auditoria"
+  // T253 — só o master técnico.
+  | "sessoes-no-sistema";
 
 const GRUPO_SUA_CONTA_ID = "seguranca-grupo-sua-conta";
 const GRUPO_EMPRESA_ID = "seguranca-grupo-empresa";
@@ -51,12 +53,15 @@ export function NavegacaoSeguranca({
   atual,
   mostrarPermissoes = false,
   mostrarAuditoria = false,
+  mostrarSessoesNoSistema = false,
 }: {
   readonly atual: ItemDeSeguranca;
   /** A conta alcança as Contas de acesso (a capacidade de sempre). */
   readonly mostrarPermissoes?: boolean;
   /** T250 — a conta alcança os Registros de auditoria (só o master). */
   readonly mostrarAuditoria?: boolean;
+  /** T253 — a conta alcança as Sessões no sistema (só o master). */
+  readonly mostrarSessoesNoSistema?: boolean;
 }) {
   return (
     <nav className="configuracoes__navegacao" aria-label="Segurança">
@@ -72,7 +77,7 @@ export function NavegacaoSeguranca({
           Sessões ativas
         </Item>
       </ul>
-      {mostrarPermissoes || mostrarAuditoria ? (
+      {mostrarPermissoes || mostrarAuditoria || mostrarSessoesNoSistema ? (
         <>
           <p
             className="configuracoes__grupo configuracoes__grupo--seguinte"
@@ -100,6 +105,15 @@ export function NavegacaoSeguranca({
                 icone={<IconeDocumento />}
               >
                 Registros de auditoria
+              </Item>
+            ) : null}
+            {mostrarSessoesNoSistema ? (
+              <Item
+                href="#/seguranca/sessoes-no-sistema"
+                atual={atual === "sessoes-no-sistema"}
+                icone={<IconeSessoes />}
+              >
+                Sessões no sistema
               </Item>
             ) : null}
           </ul>

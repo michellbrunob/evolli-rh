@@ -29,6 +29,7 @@ const ROTULOS_PROPRIOS: Readonly<Record<string, string>> = {
   mfa_recovery_code_used: "Duas etapas: código de recuperação usado",
   mfa_reset_by_admin: "Duas etapas: redefinidas pelo administrador",
   exportacao_registrada: "Exportação",
+  acesso_sessoes_consultadas: "Sessões no sistema consultadas",
 };
 
 const MODULOS: Readonly<Record<string, string>> = {
