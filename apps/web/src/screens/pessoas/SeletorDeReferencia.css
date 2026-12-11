@@ -190,7 +190,7 @@
   transform: translateY(-50%);
   border-color: transparent;
   background: transparent;
-  color: var(--color-ink-subtle);
+  color: color-mix(in srgb, var(--color-ink-subtle) 65%, transparent);
 }
 
 .seletor-referencia__painel {

@@ -866,7 +866,8 @@ button.cadastro-etapas__etapa-passo:focus-visible {
 
 .cadastro-etapas__com-icone > .cadastro-etapas__icone-do-campo {
   display: inline-flex;
-  color: var(--cadastro-texto-suave);
+  /* Só ilustração: mais claro que o texto, como na referência. */
+  color: color-mix(in srgb, var(--cadastro-texto-suave) 65%, transparent);
 }
 
 .cadastro-etapas__com-icone > .cadastro-etapas__sufixo-do-campo {

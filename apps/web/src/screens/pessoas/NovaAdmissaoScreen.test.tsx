@@ -4374,6 +4374,10 @@ describe("T209 — contrato de CSS do assistente (desktop e 375 px)", () => {
     expect(compartilhado).toMatch(
       /select:has\(> option\[value=""\]:checked\) \{\s*color: var\(--cadastro-texto-suave\);/,
     );
+    // O ícone dentro do campo é só ilustração: cinza mais claro que o texto.
+    expect(compartilhado).toMatch(
+      /\.cadastro-etapas__icone-do-campo \{[^}]*color: color-mix\(in srgb, var\(--cadastro-texto-suave\) 65%, transparent\);/,
+    );
     // A caixa com prefixo/sufixo tem 42px como os demais campos.
     expect(compartilhado).toMatch(
       /\.cadastro-etapas__com-sufixo > input \{\s*min-height: 40px;/,
