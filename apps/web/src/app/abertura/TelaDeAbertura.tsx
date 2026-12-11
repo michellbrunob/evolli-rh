@@ -6,6 +6,9 @@
  * ativa e tela inicial) é carregado. Não aparece na navegação interna nem na
  * troca de empresa. Quem decide quando mostrar é `AutenticacaoApp`.
  *
+ * T252 — a barra contínua no topo e a marca estática pulsando de leve
+ * (só CSS; parada com movimento reduzido).
+ *
  * Hoje mostra a assinatura vertical oficial do Evolli (T210, `MarcaEvolli`,
  * arquivo local da pasta de marca) com uma transição em
  * CSS. A animação oficial em Lottie entra por `carregarAnimacaoOficial`
@@ -17,6 +20,7 @@
  * nasce depois.
  */
 import { MarcaEvolli } from "../marca/MarcaEvolli";
+import { BarraNoTopo } from "../../ui/movimento";
 import { AnimacaoLottie, type CarregadorDeAnimacao } from "./AnimacaoLottie";
 import { carregarAnimacaoOficial } from "./animacaoOficial";
 import { usePrefereMovimentoReduzido } from "../useConsultaDeMidia";
@@ -50,6 +54,7 @@ export function TelaDeAbertura({
       className="tela-abertura"
       data-movimento={reduzirMovimento ? "reduzido" : "normal"}
     >
+      <BarraNoTopo />
       <div className="tela-abertura__marca" aria-hidden="true">
         {carregarAnimacao ? (
           <AnimacaoLottie

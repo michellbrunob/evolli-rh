@@ -55,7 +55,9 @@ function propriedadesDoKeyframes(css: string, nome: string): string[] {
   }
   return [
     ...new Set(
-      [...css.slice(inicio, fim).matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]),
+      [...css.slice(inicio, fim).matchAll(/([a-z-]+)\s*:/g)].map(
+        (m) => m[1] ?? "",
+      ),
     ),
   ];
 }

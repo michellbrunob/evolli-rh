@@ -745,13 +745,7 @@ export function AutenticacaoApp() {
   // RH. A pessoa do Portal é resolvida pelo servidor a cada requisição.
   const arvore =
     ator.role === "colaborador" ? (
-      <Suspense
-        fallback={
-          <div className="autenticacao-app__verificando" role="status">
-            Abrindo o Portal…
-          </div>
-        }
-      >
+      <Suspense fallback={<TelaDeAbertura mensagem="Abrindo o Portal…" />}>
         <PortalApp
           key={chaveDaArvore}
           onSair={() => void handleLogout()}

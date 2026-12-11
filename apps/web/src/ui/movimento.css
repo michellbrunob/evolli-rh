@@ -171,6 +171,61 @@
   width: 65%;
 }
 
+/* ---- T252 — barra contínua no topo: corre em laço enquanto algo carrega.
+   Entra com um atraso curto (não pisca em esperas rápidas). A do esqueleto
+   (uma só, na raiz) aparece só enquanto há linhas de esqueleto na tela. ---- */
+.ev-barra-topo {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 130;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ev-barra-topo--esqueleto {
+  display: none;
+}
+
+:root:has(.ev-esqueleto__linha) .ev-barra-topo--esqueleto {
+  display: block;
+}
+
+.ev-barra-topo__faixa {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-action);
+}
+
+@keyframes ev-barra-topo-entra {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ev-barra-topo-corre {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ev-barra-topo {
+    animation: ev-barra-topo-entra var(--movimento-curto) ease-out 200ms both;
+  }
+
+  .ev-barra-topo__faixa {
+    animation: ev-barra-topo-corre 1.4s var(--movimento-curva) infinite;
+  }
+}
+
 /* A entrada do conteúdo que chega (painel de aba, seção, etapa, formulário,
    página) é global: `movimentoDaInterface.ts`, no padrão da aba Dados.
    `.ev-revelar` só marca o bloco revelado. */
