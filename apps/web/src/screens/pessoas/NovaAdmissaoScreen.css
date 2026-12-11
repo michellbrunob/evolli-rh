@@ -430,26 +430,47 @@
 
 /* ---- T209 — etapa 3: endereço residencial ---- */
 /* O CEP é curto (≈200 px); o resultado da consulta fica logo abaixo. */
+/* T247 (AJ-18) — como na referência: CEP de 200px, o resultado 12px ao
+   lado, na mesma linha; o ✓ verde dentro do campo, à direita. */
+.nova-admissao__cep-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) 0.75rem;
+}
+
 .nova-admissao__campo-cep {
+  position: relative;
+  flex: 0 1 12.5rem;
   max-width: 12.5rem;
 }
 
-.cadastro-etapas__linha-campos > .nova-admissao__cep-status {
-  margin: 0;
-  font-size: 0.8125rem;
+.nova-admissao__campo-cep:has(> .nova-admissao__cep-ok) input {
+  padding-right: 2.25rem;
 }
 
-.cadastro-etapas__linha-campos > .nova-admissao__cep-status:empty {
-  display: block;
-  height: 0;
+.nova-admissao__cep-ok {
+  position: absolute;
+  top: 50%;
+  right: 0.75rem;
+  display: inline-flex;
+  transform: translateY(-50%);
+  color: var(--status-success-ink);
+  pointer-events: none;
+}
+
+.nova-admissao__cep-linha > .nova-admissao__cep-status {
+  flex: 1 1 10rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.nova-admissao__cep-linha > .nova-admissao__cep-status:empty {
+  display: none;
 }
 
 .nova-admissao__cep-status--encontrado {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xxs);
   color: var(--status-success-ink);
-  font-weight: var(--weight-strong);
 }
 
 /* Logradouro + Nº e Cidade + UF: o primeiro largo, o segundo estreito. */

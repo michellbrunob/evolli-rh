@@ -4,6 +4,7 @@
  * com `paineis`, todas as etapas ficam montadas (só a atual visível), para
  * nada do que foi digitado sair do documento.
  */
+import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -176,5 +177,91 @@ describe("T247 (AJ-12) — CaixaComIcone e idade, como na referência", () => {
     expect(textoDaIdade("2027-01-01", hoje)).toBe("");
     expect(textoDaIdade("", hoje)).toBe("");
     expect(textoDaIdade("1990-02-30", hoje)).toBe("");
+  });
+});
+
+describe("T247 (AJ-15) — o calendário abre ao clicar na data", () => {
+  function montarData(props: { readOnly?: boolean } = {}) {
+    const abrir = vi.fn();
+    render(
+      <CaixaComIcone icone="data">
+        <input
+          type="date"
+          aria-label="Data de nascimento"
+          readOnly={props.readOnly}
+        />
+      </CaixaComIcone>,
+    );
+    const campo = screen.getByLabelText(
+      "Data de nascimento",
+    ) as HTMLInputElement;
+    Object.defineProperty(campo, "showPicker", { value: abrir });
+    return { campo, abrir };
+  }
+
+  it("clicar no ícone ou no campo abre o calendário (e o ícone foca o campo)", () => {
+    const { campo, abrir } = montarData();
+    const icone = campo.parentElement!.querySelector(
+      ".cadastro-etapas__icone-do-campo",
+    )!;
+    fireEvent.click(icone);
+    expect(abrir).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(campo);
+    fireEvent.click(campo);
+    expect(abrir).toHaveBeenCalledTimes(2);
+  });
+
+  it("data só de leitura não abre o calendário", () => {
+    const { campo, abrir } = montarData({ readOnly: true });
+    fireEvent.click(campo);
+    expect(abrir).not.toHaveBeenCalled();
+  });
+
+  it("navegador sem showPicker (ou que recusa): nada quebra", () => {
+    render(
+      <CaixaComIcone icone="data">
+        <input type="date" aria-label="Data simples" />
+      </CaixaComIcone>,
+    );
+    const campo = screen.getByLabelText("Data simples");
+    Object.defineProperty(campo, "showPicker", {
+      value: () => {
+        throw new Error("recusado");
+      },
+    });
+    expect(() => fireEvent.click(campo)).not.toThrow();
+  });
+});
+
+describe("T247 (AJ-17) — espaçamentos da referência (CSS)", () => {
+  const css = readFileSync(
+    "src/components/cadastro/CadastroEmEtapas.css",
+    "utf8",
+  ).replace(/\r\n/g, "\n");
+  const blocoAj17 = css.slice(css.indexOf("T247 (AJ-17)"));
+
+  it("48px da linha da lateral até o conteúdo; a lateral encosta na linha", () => {
+    expect(blocoAj17).toMatch(/\.cadastro-etapas__corpo \{[^}]*column-gap: 0;/);
+    expect(blocoAj17).toMatch(
+      /\.cadastro-etapas__etapas \{[^}]*padding-right: 1\.5rem;/,
+    );
+    expect(blocoAj17).toMatch(
+      /\.cadastro-etapas__conteudo \{[^}]*padding-left: 3rem;[^}]*max-width: none;/,
+    );
+  });
+
+  it("cabeçalho da etapa com a linha de ponta a ponta e o selo à direita; seções a 40px", () => {
+    expect(blocoAj17).toMatch(
+      /\.cadastro-etapas__etapa-cabecalho \{[^}]*margin-left: -3rem;[^}]*padding: 0 0 1\.5rem 3rem;/,
+    );
+    expect(blocoAj17).toMatch(
+      /\.cadastro-etapas__etapa > :not\(\.cadastro-etapas__etapa-cabecalho\) \{[^}]*max-width: 808px;/,
+    );
+    expect(blocoAj17).toMatch(
+      /\.cadastro-etapas__secao \{[^}]*padding-top: 2\.5rem;/,
+    );
+    expect(blocoAj17).toMatch(
+      /\.cadastro-etapas__secao-cabecalho \{[^}]*padding-bottom: 0\.5rem;/,
+    );
   });
 });

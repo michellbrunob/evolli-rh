@@ -231,3 +231,52 @@ repositório, nos testes, nos commits nem na PR.
   do arquivo reconhece "quitação eleitoral" e trata "certidão de nascimento" como a da própria
   pessoa (a dos filhos precisa citar o filho). Documentos já enviados continuam no mesmo tipo.
 - **Situação:** pronto (lista da API, e2e de documentos, sugestão pelo nome; mutação: 1 falha).
+
+### AJ-15 — Calendário não abria ao clicar no campo de data
+
+- **Pedido do RH:** nos formulários de cadastro e edição, o calendário dos campos de data não
+  aparecia.
+- **Causa:** o ícone de calendário fica fora da caixa do campo e o indicador do navegador estava
+  invisível dentro dela; o clique no ícone não chegava a lugar nenhum.
+- **Feito:** clicar em qualquer ponto do campo de data (ícone ou caixa) foca e abre o calendário
+  do navegador; campo só de leitura ou desabilitado não abre. O indicador nativo saiu e o campo
+  mostra a mãozinha. Vale para todas as telas que usam o cadastro em etapas.
+- **Situação:** pronto (testes do componente; 383 testes do cadastro, Nova admissão e edição).
+
+### AJ-16 — Escala de trabalho com busca, nome e descrição
+
+- **Pedido do RH:** a escala de trabalho do cadastro difere da referência.
+- **Feito:** a Escala da Nova admissão deixou de ser a lista nativa ("nome — descrição" numa
+  linha só) e passou à lista própria do sistema, como na edição: ao abrir, um campo "Buscar
+  escala" no topo (filtra pelo nome e pela descrição, sem acento e sem caixa), cada opção com o
+  nome e o resumo embaixo, ✓ na escolhida; fechada, só o nome. A busca é opcional na lista
+  própria e também vale na edição.
+- **Situação:** pronto (testes da lista e das duas telas; mutação: busca só pelo nome → falha).
+
+### AJ-17 — Espaçamentos e recuo das etapas
+
+- **Pedido do RH:** os espaçamentos entre as seções não estavam adequados.
+- **Feito (medido na referência a 1600 px):** o conteúdo começa 48 px depois da linha das
+  etapas; a linha de baixo do cabeçalho da etapa vai de ponta a ponta e o selo "Etapa N de 4"
+  encosta à direita; 24 px abaixo do texto do cabeçalho; 40 px até a primeira seção; 8 px da
+  descrição da seção à primeira linha; seções com até 808 px. O rodapé acompanha o novo recuo.
+- **Situação:** pronto (contrato de CSS; conferido no navegador).
+
+### AJ-18 — Confirmação do CEP ao lado do campo
+
+- **Pedido do RH:** conferir recuo e a mensagem de confirmação do CEP, que na referência fica ao
+  lado do campo.
+- **Feito:** o CEP (200 px) e o resultado ficam na mesma linha: "Endereço encontrado" em verde
+  12 px à direita do campo e o ✓ verde dentro do campo, à direita. "Buscando endereço…" e os
+  avisos aparecem no mesmo lugar; o erro do campo continua embaixo.
+- **Situação:** pronto (298 testes da Nova admissão).
+
+### AJ-19 — Etapa Documentos no desenho das outras etapas
+
+- **Pedido do RH:** espaçamentos e a disposição das informações da etapa Documentos.
+- **Feito:** com a tela larga, os grupos deixaram de ser cartões com faixa cinza: viraram seções
+  abertas, e cada documento é uma linha com a divisória embaixo, como os campos das outras
+  etapas — nome (e a dica) em 260 px, a situação na coluna dos campos, a exigência ao lado em
+  texto discreto e o botão encostado à direita. O cabeçalho "Exigência" saiu. Vale para a etapa
+  4 e para a seção Documentos da edição. Na tela estreita, nada muda.
+- **Situação:** pronto (contrato de CSS; 537 testes de documentos).

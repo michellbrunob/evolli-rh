@@ -12,6 +12,9 @@
  *   fora fecham sem escolher.
  * - Letras buscam pelo começo do nome, sem acento e sem caixa.
  * - Um valor gravado fora das opções (dado antigo) aparece como está.
+ * - T247 (AJ-16) — com `busca`, a lista abre com um campo de busca no topo
+ *   (o foco vai para ele): filtra pelo nome e pela descrição, sem acento e
+ *   sem caixa; setas, Enter e Esc funcionam a partir dele.
  *
  * O rótulo vem de fora: `<label htmlFor={id}>` ou `aria-label`.
  */
@@ -52,6 +55,8 @@ export interface ListaDeEscolhaProps {
    * filtros dos resultados. Padrão "auto": acima quando falta espaço embaixo.
    */
   readonly direcao?: "auto" | "abaixo";
+  /** T247 (AJ-16) — texto do campo de busca no topo da lista aberta. */
+  readonly busca?: string;
 }
 
 /** Espaço mínimo embaixo do campo para abrir para baixo. */
@@ -74,6 +79,7 @@ export function ListaDeEscolha({
   "aria-describedby": ariaDescribedby,
   "aria-invalid": ariaInvalid,
   direcao = "auto",
+  busca: textoDaBusca,
 }: ListaDeEscolhaProps) {
   const prefixo = useId();
   const idDaLista = `${prefixo}-lista`;
@@ -84,6 +90,17 @@ export function ListaDeEscolha({
   const [ativa, setAtiva] = useState(-1);
   const [acima, setAcima] = useState(false);
   const busca = useRef({ texto: "", ate: 0 });
+  const campoDaBusca = useRef<HTMLInputElement>(null);
+  const [termo, setTermo] = useState("");
+  const comBusca = textoDaBusca !== undefined;
+  const procurado = semAcento(termo.trim());
+  // As opções mostradas: todas, ou as que casam com a busca.
+  const visiveis =
+    comBusca && procurado !== ""
+      ? opcoes.filter((o) =>
+          semAcento(`${o.rotulo} ${o.descricao ?? ""}`).includes(procurado),
+        )
+      : opcoes;
 
   const indiceEscolhido = opcoes.findIndex((o) => o.valor === valor);
   const escolhida = indiceEscolhido >= 0 ? opcoes[indiceEscolhido] : null;
@@ -99,16 +116,23 @@ export function ListaDeEscolha({
       setAcima(embaixo < ALTURA_DA_LISTA && caixa.top > embaixo);
     }
     setAtiva(Math.min(Math.max(indice, 0), opcoes.length - 1));
+    setTermo("");
     setAberta(true);
   }
 
   function fechar() {
     setAberta(false);
     setAtiva(-1);
+    setTermo("");
   }
 
+  // Com busca, o foco vai para o campo assim que a lista abre.
+  useEffect(() => {
+    if (aberta && comBusca) campoDaBusca.current?.focus();
+  }, [aberta, comBusca]);
+
   function escolher(indice: number) {
-    const opcao = opcoes[indice];
+    const opcao = visiveis[indice];
     fechar();
     botao.current?.focus();
     if (opcao && opcao.valor !== valor) onMudar(opcao.valor);
@@ -156,6 +180,42 @@ export function ListaDeEscolha({
       if (semAcento(opcoes[i]!.rotulo).startsWith(alvo)) return i;
     }
     return -1;
+  }
+
+  function aoTeclarNaBusca(e: KeyboardEvent<HTMLInputElement>) {
+    const ultima = visiveis.length - 1;
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        setAtiva((a) => Math.min(a + 1, ultima));
+        return;
+      case "ArrowUp":
+        e.preventDefault();
+        setAtiva((a) => Math.max(a - 1, 0));
+        return;
+      case "PageUp":
+        e.preventDefault();
+        setAtiva(ultima >= 0 ? 0 : -1);
+        return;
+      case "PageDown":
+        e.preventDefault();
+        setAtiva(ultima);
+        return;
+      case "Enter":
+        e.preventDefault();
+        if (ativa >= 0 && ativa <= ultima) escolher(ativa);
+        return;
+      case "Escape":
+        e.preventDefault();
+        e.stopPropagation();
+        fechar();
+        botao.current?.focus();
+        return;
+      case "Tab":
+        fechar();
+        return;
+      default:
+    }
   }
 
   function aoTeclar(e: KeyboardEvent<HTMLButtonElement>) {
@@ -229,6 +289,65 @@ export function ListaDeEscolha({
     }
   }
 
+  const lista = (
+    <ul
+      id={idDaLista}
+      role="listbox"
+      className={cn(
+        "lista-escolha__lista",
+        acima && "lista-escolha__lista--acima",
+        comBusca && "lista-escolha__lista--com-busca",
+      )}
+      {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
+      {...(!ariaLabel && id ? { "aria-labelledby": ariaLabelledby ?? id } : {})}
+    >
+      {visiveis.map((o, i) => (
+        <li
+          key={o.valor}
+          id={idDaOpcao(i)}
+          role="option"
+          aria-selected={o.valor === valor}
+          className={cn(
+            "lista-escolha__opcao",
+            i === ativa && "lista-escolha__opcao--ativa",
+          )}
+          // O foco fica no campo; o clique só escolhe.
+          onMouseDown={(e) => e.preventDefault()}
+          onMouseEnter={() => setAtiva(i)}
+          onClick={() => escolher(i)}
+        >
+          <span className="lista-escolha__opcao-textos">
+            <span className="lista-escolha__opcao-rotulo">{o.rotulo}</span>
+            {o.descricao ? (
+              <span className="lista-escolha__opcao-descricao">
+                {o.descricao}
+              </span>
+            ) : null}
+          </span>
+          {o.valor === valor ? (
+            <svg
+              className="lista-escolha__visto"
+              viewBox="0 0 16 16"
+              width="14"
+              height="14"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path
+                d="M3 8.5l3.2 3L13 4.5"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <div
       ref={raiz}
@@ -270,64 +389,39 @@ export function ListaDeEscolha({
         </span>
         <IconeAbrir tamanho={16} className="lista-escolha__seta" />
       </button>
-      {aberta ? (
-        <ul
-          id={idDaLista}
-          role="listbox"
+      {aberta && comBusca ? (
+        <div
           className={cn(
-            "lista-escolha__lista",
+            "lista-escolha__painel",
             acima && "lista-escolha__lista--acima",
           )}
-          {...(ariaLabel ? { "aria-label": ariaLabel } : {})}
-          {...(!ariaLabel && id
-            ? { "aria-labelledby": ariaLabelledby ?? id }
-            : {})}
         >
-          {opcoes.map((o, i) => (
-            <li
-              key={o.valor}
-              id={idDaOpcao(i)}
-              role="option"
-              aria-selected={o.valor === valor}
-              className={cn(
-                "lista-escolha__opcao",
-                i === ativa && "lista-escolha__opcao--ativa",
-              )}
-              // O foco fica no campo; o clique só escolhe.
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setAtiva(i)}
-              onClick={() => escolher(i)}
-            >
-              <span className="lista-escolha__opcao-textos">
-                <span className="lista-escolha__opcao-rotulo">{o.rotulo}</span>
-                {o.descricao ? (
-                  <span className="lista-escolha__opcao-descricao">
-                    {o.descricao}
-                  </span>
-                ) : null}
-              </span>
-              {o.valor === valor ? (
-                <svg
-                  className="lista-escolha__visto"
-                  viewBox="0 0 16 16"
-                  width="14"
-                  height="14"
-                  aria-hidden="true"
-                  focusable="false"
-                >
-                  <path
-                    d="M3 8.5l3.2 3L13 4.5"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+          <input
+            ref={campoDaBusca}
+            type="search"
+            className="lista-escolha__busca"
+            placeholder={textoDaBusca}
+            aria-label={textoDaBusca}
+            aria-controls={idDaLista}
+            aria-autocomplete="list"
+            {...(ativa >= 0 && ativa < visiveis.length
+              ? { "aria-activedescendant": idDaOpcao(ativa) }
+              : {})}
+            autoComplete="off"
+            value={termo}
+            onChange={(e) => {
+              setTermo(e.target.value);
+              setAtiva(0);
+            }}
+            onKeyDown={aoTeclarNaBusca}
+          />
+          {visiveis.length === 0 ? (
+            <p className="lista-escolha__nada">Nada encontrado.</p>
+          ) : null}
+          {lista}
+        </div>
+      ) : aberta ? (
+        lista
       ) : null}
     </div>
   );

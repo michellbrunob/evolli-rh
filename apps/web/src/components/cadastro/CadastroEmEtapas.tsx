@@ -14,7 +14,7 @@
  * Quem usa decide a validação: ir adiante passa pelo `onSubmit` do
  * formulário (Enter num campo ou o botão principal).
  */
-import { useId, type FormEvent, type ReactNode } from "react";
+import { useId, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import {
   IconeAvancar,
   IconeCalendario,
@@ -553,8 +553,29 @@ export function CaixaComIcone({
   readonly children: ReactNode;
 }) {
   const Icone = ICONES_DA_CAIXA[icone];
+  // T247 (AJ-15) — na data, clicar no ícone ou no campo abre o calendário do
+  // navegador (digitar continua valendo); só de leitura, não abre.
+  const abrirCalendario =
+    icone === "data"
+      ? (evento: MouseEvent<HTMLDivElement>) => {
+          const campo = evento.currentTarget.querySelector<HTMLInputElement>(
+            "input[type='date']",
+          );
+          if (!campo || campo.readOnly || campo.disabled) return;
+          campo.focus();
+          try {
+            campo.showPicker();
+          } catch {
+            // Navegador sem showPicker ou que recusou: fica a digitação.
+          }
+        }
+      : undefined;
   return (
-    <div className="cadastro-etapas__com-prefixo cadastro-etapas__com-icone">
+    // O clique só complementa: o campo continua focável e digitável.
+    <div
+      className="cadastro-etapas__com-prefixo cadastro-etapas__com-icone"
+      onClick={abrirCalendario}
+    >
       <span className="cadastro-etapas__icone-do-campo" aria-hidden="true">
         <Icone tamanho={16} />
       </span>

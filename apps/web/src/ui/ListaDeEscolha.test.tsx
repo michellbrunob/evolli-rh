@@ -274,3 +274,101 @@ describe("ListaDeEscolha", () => {
     expect(lista()).not.toHaveClass("lista-escolha__lista--acima");
   });
 });
+
+describe("T247 (AJ-16) — lista com busca", () => {
+  const ESCALAS: readonly OpcaoDaLista[] = [
+    { valor: "nao_informada", rotulo: "Não informada" },
+    { valor: "5x2", rotulo: "5x2", descricao: "Segunda a sexta" },
+    { valor: "6x1", rotulo: "6x1", descricao: "Seis dias e uma folga" },
+    {
+      valor: "espanhola",
+      rotulo: "Semana espanhola",
+      descricao: "Sábado sim, sábado não",
+    },
+  ];
+
+  function ComBusca({ onMudar }: { readonly onMudar?: (v: string) => void }) {
+    const [valor, setValor] = useState("5x2");
+    return (
+      <>
+        <label htmlFor="escala">Escala</label>
+        <ListaDeEscolha
+          id="escala"
+          opcoes={ESCALAS}
+          valor={valor}
+          busca="Buscar escala"
+          onMudar={(v) => {
+            setValor(v);
+            onMudar?.(v);
+          }}
+        />
+      </>
+    );
+  }
+
+  const escala = () => screen.getByRole("combobox", { name: "Escala" });
+  const busca = () =>
+    screen.queryByRole("searchbox", { name: "Buscar escala" });
+  const rotulos = () =>
+    within(lista()!)
+      .queryAllByRole("option")
+      .map((o) => o.querySelector(".lista-escolha__opcao-rotulo")?.textContent);
+
+  it("abre com o campo de busca focado e a escolhida marcada", () => {
+    render(<ComBusca />);
+    expect(escala()).toHaveTextContent("5x2");
+    fireEvent.click(escala());
+    expect(busca()).toHaveFocus();
+    expect(busca()).toHaveAttribute("placeholder", "Buscar escala");
+    expect(rotulos()).toEqual([
+      "Não informada",
+      "5x2",
+      "6x1",
+      "Semana espanhola",
+    ]);
+    expect(
+      within(lista()!).getByRole("option", { selected: true }),
+    ).toHaveTextContent("5x2");
+  });
+
+  it("filtra pelo nome e pela descrição, sem acento e sem caixa; Enter escolhe", () => {
+    const onMudar = vi.fn();
+    render(<ComBusca onMudar={onMudar} />);
+    fireEvent.click(escala());
+    fireEvent.change(busca()!, { target: { value: "SABADO" } });
+    expect(rotulos()).toEqual(["Semana espanhola"]);
+    fireEvent.change(busca()!, { target: { value: "seis" } });
+    expect(rotulos()).toEqual(["6x1"]);
+    fireEvent.keyDown(busca()!, { key: "Enter" });
+    expect(onMudar).toHaveBeenCalledWith("6x1");
+    expect(lista()).toBeNull();
+    expect(escala()).toHaveFocus();
+    expect(escala()).toHaveTextContent("6x1");
+  });
+
+  it("setas andam na lista filtrada; sem resultado avisa; Esc fecha e limpa", () => {
+    render(<ComBusca />);
+    fireEvent.click(escala());
+    fireEvent.change(busca()!, { target: { value: "a" } });
+    fireEvent.keyDown(busca()!, { key: "ArrowDown" });
+    expect(busca()).toHaveAttribute(
+      "aria-activedescendant",
+      within(lista()!).getAllByRole("option")[1]!.id,
+    );
+    fireEvent.change(busca()!, { target: { value: "zzz" } });
+    expect(rotulos()).toEqual([]);
+    expect(screen.getByText("Nada encontrado.")).toBeInTheDocument();
+    fireEvent.keyDown(busca()!, { key: "Escape" });
+    expect(lista()).toBeNull();
+    expect(escala()).toHaveFocus();
+    fireEvent.click(escala());
+    expect(busca()).toHaveValue("");
+    expect(rotulos()).toHaveLength(4);
+  });
+
+  it("sem a busca, a lista não tem o campo", () => {
+    render(<Controlada />);
+    fireEvent.click(campo());
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+});

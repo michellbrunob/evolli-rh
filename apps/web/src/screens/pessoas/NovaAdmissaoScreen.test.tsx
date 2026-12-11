@@ -2018,6 +2018,17 @@ describe("T209 — etapa 3: endereço residencial", () => {
     expect(statusCep()).toHaveAttribute("role", "status");
     expect(statusCep()).toHaveTextContent(/^Endereço encontrado$/);
     expect(statusCep()).toHaveClass("nova-admissao__cep-status--encontrado");
+    // T247 (AJ-18) — como na referência: o ✓ dentro do campo, à direita, e
+    // "Endereço encontrado" ao lado do campo, na mesma linha, sem ícone.
+    const linhaDoCep = campoCep().closest(".nova-admissao__cep-linha")!;
+    expect(linhaDoCep).not.toBeNull();
+    expect(linhaDoCep).toContainElement(statusCep());
+    expect(
+      campoCep()
+        .closest(".nova-admissao__campo-cep")!
+        .querySelector(".nova-admissao__cep-ok svg"),
+    ).not.toBeNull();
+    expect(statusCep()!.querySelector("svg")).toBeNull();
 
     // Sair do campo com o mesmo CEP não repergunta.
     fireEvent.focus(campoCep());
@@ -6100,5 +6111,29 @@ describe("T247 (AJ-13) — auxílios não tributáveis na Remuneração", () => 
       auxilioMobilidade: "350.00",
       auxilioAlimentacao: "1200.50",
     });
+  });
+});
+
+describe("T247 (AJ-16) — Escala de trabalho com busca", () => {
+  it("abre uma lista com busca, nome e descrição; escolher mostra só o nome", async () => {
+    montar();
+    await aguardarEmpresa();
+    abrirLotacao();
+    const escala = screen.getByRole("combobox", { name: "Escala de trabalho" });
+    expect(escala.tagName).toBe("BUTTON");
+    expect(escala).toHaveTextContent("Selecione a escala");
+    fireEvent.click(escala);
+    const busca = screen.getByRole("searchbox", { name: "Buscar escala" });
+    expect(busca).toHaveFocus();
+    const lista = screen.getByRole("listbox");
+    const primeira = within(lista).getAllByRole("option")[0]!;
+    expect(primeira).toHaveTextContent("Não informada");
+    expect(
+      within(lista).getByRole("option", { name: /^5x2/ }),
+    ).toHaveTextContent("Segunda a sexta, folga sábado e domingo");
+    fireEvent.change(busca, { target: { value: "espanhola" } });
+    expect(within(lista).getAllByRole("option")).toHaveLength(1);
+    fireEvent.keyDown(busca, { key: "Enter" });
+    expect(escala).toHaveTextContent(/^Semana espanhola$/);
   });
 });

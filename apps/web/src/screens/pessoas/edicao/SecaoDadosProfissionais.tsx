@@ -392,6 +392,7 @@ export function SecaoDadosProfissionais({
         >
           <ListaDeEscolha
             vazio="Selecione a escala"
+            busca="Buscar escala"
             valor={valores.escala}
             opcoes={OPCOES_ESCALA.map((o) => ({
               valor: o.codigo,

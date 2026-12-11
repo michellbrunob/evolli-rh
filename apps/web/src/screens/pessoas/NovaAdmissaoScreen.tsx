@@ -118,6 +118,7 @@ import {
   Surface,
 } from "../../components";
 import { IconeSucesso } from "../../ui/icones";
+import { ListaDeEscolha } from "../../ui";
 import {
   type AdmissaoRegistradaApi,
   type AdmitirColaboradorDto,
@@ -490,6 +491,13 @@ function idDoCampo(campo: CampoErro): string {
     `nova-admissao-${campo.replace(/[A-Z]/g, (l) => `-${l.toLowerCase()}`)}`
   );
 }
+
+/** T247 (AJ-16) — as escalas na lista com busca (nome + resumo). */
+const OPCOES_DA_ESCALA = OPCOES_ESCALA.map((o) => ({
+  valor: o.codigo,
+  rotulo: o.nome,
+  ...(o.descricao ? { descricao: o.descricao } : {}),
+}));
 
 const ID_DO_CAMPO = Object.fromEntries(
   ORDEM_DOS_ERROS.map((campo) => [campo, idDoCampo(campo)]),
@@ -3212,20 +3220,22 @@ export function NovaAdmissaoScreen({
                 ajuda="Sem escala, os benefícios usam os dias úteis do mês."
                 paraId={ID_DO_CAMPO.escala}
               >
-                <select
-                  value={campos.escala}
-                  onChange={(e) =>
-                    atualizar("escala", e.target.value, "escala")
-                  }
-                  {...propsDoCampo("escala")}
-                >
-                  <option value="">Selecione a escala</option>
-                  {OPCOES_ESCALA.map((o) => (
-                    <option key={o.codigo} value={o.codigo}>
-                      {o.descricao ? `${o.nome} — ${o.descricao}` : o.nome}
-                    </option>
-                  ))}
-                </select>
+                {/* T247 (AJ-16) — lista com busca: nome e, embaixo, o
+                    resumo da escala; fechada, só o nome. */}
+                <ListaDeEscolha
+                  vazio="Selecione a escala"
+                  busca="Buscar escala"
+                  valor={campos.escala}
+                  opcoes={OPCOES_DA_ESCALA}
+                  onMudar={(v) => atualizar("escala", v, "escala")}
+                  id={ID_DO_CAMPO.escala}
+                  {...(erros.escala
+                    ? {
+                        "aria-invalid": "true" as const,
+                        "aria-describedby": `${ID_DO_CAMPO.escala}-erro`,
+                      }
+                    : {})}
+                />
               </LinhaDoCadastro>
               <LinhaDoCadastro
                 rotulo="Matrícula"
@@ -3484,47 +3494,54 @@ export function NovaAdmissaoScreen({
               descricao="Preenchemos o restante automaticamente a partir do CEP."
             >
               <LinhaDoCadastro rotulo="CEP" paraId={ID_DO_CAMPO.cep}>
-                <div className="nova-admissao__campo-cep">
-                  <CampoMascarado
-                    mascara="cep"
-                    placeholder="00000-000"
-                    value={endereco.cep}
-                    onValorChange={(valor) => {
-                      atualizarEndereco("cep", valor);
-                      if (/^\d{8}$/.test(valor.replace(/\D/g, ""))) {
-                        consultarCepAoCompletarRef.current = true;
-                      }
-                    }}
-                    limparAvisos={limpezaDosAvisos}
-                    onBlur={() => void buscarCep("saida")}
-                    {...propsDoCampo("cep")}
-                  />
+                {/* T247 (AJ-18) — o campo e o resultado lado a lado; com o
+                    endereço achado, o ✓ fica dentro do campo. */}
+                <div className="nova-admissao__cep-linha">
+                  <div className="nova-admissao__campo-cep">
+                    <CampoMascarado
+                      mascara="cep"
+                      placeholder="00000-000"
+                      value={endereco.cep}
+                      onValorChange={(valor) => {
+                        atualizarEndereco("cep", valor);
+                        if (/^\d{8}$/.test(valor.replace(/\D/g, ""))) {
+                          consultarCepAoCompletarRef.current = true;
+                        }
+                      }}
+                      limparAvisos={limpezaDosAvisos}
+                      onBlur={() => void buscarCep("saida")}
+                      {...propsDoCampo("cep")}
+                    />
+                    {cep.tipo === "sugerido" && cep.encontrado ? (
+                      <span
+                        className="nova-admissao__cep-ok"
+                        aria-hidden="true"
+                      >
+                        <IconeSucesso tamanho={16} />
+                      </span>
+                    ) : null}
+                  </div>
+                  {/* A única região viva do bloco: anuncia o resultado sem
+                    mover o foco. Sempre montada, para que o anúncio saia. */}
+                  <p
+                    id="nova-admissao-cep-status"
+                    className={
+                      cep.tipo === "sugerido" && cep.encontrado
+                        ? "nova-admissao__cep-status nova-admissao__cep-status--encontrado"
+                        : "nova-admissao__cep-status"
+                    }
+                    role="status"
+                  >
+                    {cep.tipo === "buscando"
+                      ? "Buscando endereço…"
+                      : cep.tipo === "sugerido" && cep.encontrado
+                        ? "Endereço encontrado"
+                        : cep.tipo === "aviso" || cep.tipo === "sugerido"
+                          ? cep.mensagem
+                          : ""}
+                  </p>
                 </div>
                 {erroDoCampo("cep")}
-                {/* A única região viva do bloco: anuncia o resultado sem
-                    mover o foco. Sempre montada, para que o anúncio saia. */}
-                <p
-                  id="nova-admissao-cep-status"
-                  className={
-                    cep.tipo === "sugerido" && cep.encontrado
-                      ? "nova-admissao__cep-status nova-admissao__cep-status--encontrado"
-                      : "nova-admissao__cep-status"
-                  }
-                  role="status"
-                >
-                  {cep.tipo === "buscando" ? (
-                    "Buscando endereço…"
-                  ) : cep.tipo === "sugerido" && cep.encontrado ? (
-                    <>
-                      <IconeSucesso tamanho={14} />
-                      Endereço encontrado
-                    </>
-                  ) : cep.tipo === "aviso" || cep.tipo === "sugerido" ? (
-                    cep.mensagem
-                  ) : (
-                    ""
-                  )}
-                </p>
                 {cep.tipo === "sugerido" && cep.mantidos.length > 0 ? (
                   <div className="nova-admissao__cep-acoes">
                     <Button

@@ -857,8 +857,8 @@ button.cadastro-etapas__etapa-passo:focus-visible {
 }
 
 /* E-mail, telefone e datas: ícone de 16px à esquerda, 10px antes do texto;
-   a idade (ou outro texto) à direita. Na data, o seletor nativo do navegador
-   continua funcionando, invisível, sobre o ícone. */
+   a idade (ou outro texto) à direita. Na data, o botão nativo do navegador
+   some: clicar no ícone ou no campo abre o calendário (T247, AJ-15). */
 .cadastro-etapas__com-icone {
   position: relative;
   gap: 0.625rem;
@@ -878,12 +878,10 @@ button.cadastro-etapas__etapa-passo:focus-visible {
 
 .cadastro-etapas__com-icone
   > input[type="date"]::-webkit-calendar-picker-indicator {
-  position: absolute;
-  left: 0.5rem;
-  width: 1.75rem;
-  height: 1.75rem;
-  margin: 0;
-  opacity: 0;
+  display: none;
+}
+
+.cadastro-etapas__com-icone:has(> input[type="date"]:not([readonly])) {
   cursor: pointer;
 }
 
@@ -892,4 +890,51 @@ button.cadastro-etapas__etapa-passo:focus-visible {
 .cadastro-etapas__linha-campos .cadastro-etapas__com-prefixo > input,
 .cadastro-etapas__linha-campos .cadastro-etapas__com-sufixo > input {
   min-height: 40px;
+}
+
+/* ---- T247 (AJ-17) — espaçamentos medidos na referência (1600 px) ---------
+   A lateral das etapas encosta na linha vertical (24px de respiro à
+   direita); o conteúdo começa 48px depois dela. O cabeçalho da etapa leva a
+   linha de baixo de ponta a ponta (da lateral até a borda) e o selo "Etapa
+   N de 4" encosta à direita; as seções ficam com 808px. Entre o cabeçalho e
+   a 1ª seção, 40px; da descrição da seção à 1ª linha, 8px. */
+@container (min-width: 52rem) {
+  .cadastro-etapas__corpo {
+    column-gap: 0;
+  }
+
+  .cadastro-etapas__etapas {
+    padding-right: 1.5rem;
+  }
+
+  .cadastro-etapas__conteudo {
+    padding-left: 3rem;
+    max-width: none;
+  }
+
+  .cadastro-etapas__etapa-cabecalho {
+    margin-left: -3rem;
+    padding: 0 0 1.5rem 3rem;
+  }
+
+  .cadastro-etapas__etapa > :not(.cadastro-etapas__etapa-cabecalho) {
+    max-width: 808px;
+  }
+
+  .cadastro-etapas__secao {
+    padding-top: 2.5rem;
+  }
+
+  .cadastro-etapas__secao-cabecalho {
+    padding-bottom: 0.5rem;
+  }
+
+  .cadastro-etapas__rodape {
+    padding-left: calc(15rem + 3rem);
+  }
+
+  .cadastro-etapas__rodape::before,
+  .cadastro-etapas__rodape::after {
+    left: 15rem;
+  }
 }

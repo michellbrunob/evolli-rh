@@ -977,3 +977,94 @@
   margin-bottom: var(--space-xxs);
   padding: 0;
 }
+
+/* ------------------------------------------------------------------------
+   T247 (AJ-19) — com a lista larga (etapa 4 e edição), o desenho das outras
+   etapas: seções abertas, sem cartão nem faixa cinza; cada linha com a
+   divisória embaixo (20 px em cima e embaixo), o nome em 260 px, a situação
+   na coluna dos campos (40 px depois), a exigência ao lado dela em texto
+   discreto e o botão encostado à direita. A forma estreita continua a de
+   antes. */
+@container documentos (min-width: 44.8125rem) {
+  .documentos {
+    gap: 0;
+    max-width: none;
+    padding-top: 2.5rem;
+  }
+
+  .documentos__grupo {
+    padding-top: var(--space-lg);
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  .documentos__grupo-cabecalho {
+    padding: 0 0 0.5rem;
+    background: none;
+    border-bottom: 0;
+  }
+
+  .documentos__grupo-colunas {
+    display: none;
+  }
+
+  .documentos__grupo .documentos__linha,
+  .documentos__grupo .documentos__novo {
+    padding-inline: 0;
+  }
+
+  .documentos__linha {
+    grid-template-columns:
+      16.25rem minmax(0, max-content)
+      minmax(0, 1fr) max-content;
+    column-gap: 0;
+    padding: 1.25rem 0;
+  }
+
+  .documentos__detalhe-da-linha {
+    grid-column: 1 / 4;
+  }
+
+  .documentos__linha > .documentos__estado-celula {
+    grid-column: 2;
+    padding-left: 2.5rem;
+  }
+
+  .documentos__linha > .documentos__exigencia {
+    grid-column: 3;
+    justify-content: flex-start;
+    padding-left: var(--space-sm);
+  }
+
+  .documentos__exigencia .evolli-badge {
+    padding-inline: 0;
+    background: none;
+    border-color: transparent;
+    color: var(--color-ink-muted);
+  }
+
+  .documentos__linha > .documentos__acoes,
+  .documentos__linha:not(:has(.documentos__arquivo)) > .documentos__acoes {
+    grid-column: 4;
+    justify-self: end;
+    padding-left: var(--space-sm);
+  }
+
+  .documentos__grupo .documentos__linha:last-child {
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .documentos__novo {
+    grid-template-columns: 16.25rem minmax(0, 1fr);
+    column-gap: 2.5rem;
+  }
+
+  .documentos__novo-campo {
+    grid-column: 2;
+  }
+
+  .documentos__grupo .documentos__novo {
+    border-top: 0;
+  }
+}

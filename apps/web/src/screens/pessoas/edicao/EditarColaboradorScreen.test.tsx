@@ -943,6 +943,15 @@ describe("T215 — Editar colaborador: Dados profissionais", () => {
     expect(campo("Data de admissão")).toHaveValue("05/01/2026");
     expect(campo("Jornada de trabalho")).toHaveValue("44");
     expect(campo("Escala de trabalho")).toHaveTextContent("5x2");
+    // T247 (AJ-16) — a escala abre com busca, como no cadastro.
+    fireEvent.click(campo("Escala de trabalho"));
+    expect(
+      screen.getByRole("searchbox", { name: "Buscar escala" }),
+    ).toHaveFocus();
+    fireEvent.keyDown(
+      screen.getByRole("searchbox", { name: "Buscar escala" }),
+      { key: "Escape" },
+    );
     expect(campo("Matrícula")).toHaveValue("0042");
     expect(campo("Salário bruto")).toHaveValue("5.000,00");
     expect(campo("Salário líquido")).not.toHaveValue("");
