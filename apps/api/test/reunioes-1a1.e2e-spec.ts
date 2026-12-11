@@ -521,6 +521,9 @@ describe("T222 — Reuniões 1:1 (e2e)", () => {
 
     let primeira: string;
     it("registra com texto rico limpo, nota e entregáveis (sem título é ignorado)", async () => {
+      // T255 — a fila é contada antes e depois do registro: o que o preparo
+      // da suíte já enfileirou (boas-vindas das contas, T244) não entra na conta.
+      const filaAntes = await prisma.emailEnvio.count();
       const r = await registrar(pessoaDoTime.id, {
         gestorId: pessoaGestora.id,
         data: somarDias(HOJE, -40),
@@ -543,17 +546,7 @@ describe("T222 — Reuniões 1:1 (e2e)", () => {
       primeira = r.id;
       // Sem SMTP, nada vai para a fila.
       expect(r.aviso).toBe("sem_configuracao");
-      // T244 — D3: as boas-vindas das contas criadas no preparo não contam.
-      expect(
-        await prisma.emailEnvio.count({
-          where: {
-            NOT: [
-              { assunto: { startsWith: "Boas-vindas ao Evolli" } },
-              { assunto: { startsWith: "Sua conta no Evolli" } },
-            ],
-          },
-        }),
-      ).toBe(0);
+      expect(await prisma.emailEnvio.count()).toBe(filaAntes);
       const linha = await prisma.reuniao1a1.findUniqueOrThrow({
         where: { id: r.id },
         include: { entregaveis: { orderBy: { ordem: "asc" } } },
