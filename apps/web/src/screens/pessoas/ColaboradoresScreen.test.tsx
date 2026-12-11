@@ -6078,3 +6078,27 @@ describe("T215 — abas da listagem", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("T247 (AJ-20) — abas com o número em destaque (CSS)", () => {
+  const css = readFileSync(
+    "src/screens/pessoas/ColaboradoresScreen.css",
+    "utf8",
+  ).replace(/\r\n/g, "\n");
+  const bloco = css.slice(css.indexOf("T247 (AJ-20)"));
+
+  it("o número vira um selo cinza arredondado, 12 px e peso médio", () => {
+    expect(css.indexOf("T247 (AJ-20)")).toBeGreaterThan(0);
+    expect(bloco).toMatch(
+      /\.colaboradores-screen__aba-total \{[^}]*padding: 1px 7px;[^}]*border-radius: var\(--radius-pill\);[^}]*background: color-mix\(in srgb, var\(--color-ink\) 7%, var\(--surface-canvas\)\);[^}]*color: var\(--color-ink-muted\);[^}]*font-size: 0\.75rem;[^}]*font-weight: 500;/,
+    );
+  });
+
+  it("na tela larga, 28 px entre as abas e o número 8 px depois do nome", () => {
+    expect(bloco).toMatch(
+      /@media \(min-width: 40\.0625rem\) \{[\s\S]*\.colaboradores-screen__abas \{[^}]*gap: 1\.75rem;[^}]*padding: 0;/,
+    );
+    expect(bloco).toMatch(
+      /\.colaboradores-screen__aba \{[^}]*gap: var\(--space-xs\);[^}]*padding: var\(--space-xs\) 0 1rem;/,
+    );
+  });
+});

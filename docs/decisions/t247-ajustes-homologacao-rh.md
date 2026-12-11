@@ -280,3 +280,13 @@ repositório, nos testes, nos commits nem na PR.
   texto discreto e o botão encostado à direita. O cabeçalho "Exigência" saiu. Vale para a etapa
   4 e para a seção Documentos da edição. Na tela estreita, nada muda.
 - **Situação:** pronto (contrato de CSS; 537 testes de documentos).
+
+### AJ-20 — Número das abas de Colaboradores em destaque
+
+- **Pedido do RH:** a seção de abas e os números de Colaboradores mais destacados, como na
+  referência.
+- **Feito:** o número de cada aba virou um selo cinza arredondado (12 px, peso médio, 1 × 7 px de
+  respiro), 8 px depois do nome; o cinza sai da tinta do tema, para aparecer em qualquer fundo.
+  Na tela larga, as abas ficam sem margem lateral, 28 px uma da outra, com o sublinhado 16 px
+  abaixo do nome. No celular, as abas continuam em grade.
+- **Situação:** pronto (contrato de CSS; 234 testes de Colaboradores).

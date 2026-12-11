@@ -1590,3 +1590,35 @@
 .colaboradores-screen thead .colaboradores-screen__marcar {
   min-height: 24px;
 }
+
+/* T247 (AJ-20) — o número de cada aba em destaque, como na referência: selo
+   cinza arredondado (12 px, peso médio), 8 px depois do nome. O cinza sai
+   da tinta do tema, para aparecer em qualquer fundo. */
+.colaboradores-screen__aba-total {
+  min-width: 0;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-ink) 7%, var(--surface-canvas));
+  color: var(--color-ink-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+/* Na tela larga, as abas sem margem lateral e 28 px uma da outra; o
+   sublinhado fica 16 px abaixo do nome. */
+@media (min-width: 40.0625rem) {
+  .colaboradores-screen__abas {
+    gap: 1.75rem;
+    padding: 0;
+  }
+
+  .colaboradores-screen__aba {
+    gap: var(--space-xs);
+    padding: var(--space-xs) 0 1rem;
+  }
+
+  .colaboradores-screen__aba:hover {
+    background: transparent;
+  }
+}
