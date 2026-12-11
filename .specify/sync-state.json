@@ -3,7 +3,7 @@
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-11-30",
   "lastIntegratedTask": 248,
-  "lastRecordedTask": 250,
+  "lastRecordedTask": 253,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,20 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T250",
-    "status": "auditoria_consulta_em_andamento",
-    "reason": "T248 (animação própria no painel da tela de entrada) integrada em main pela PR #238 (squash 2a563874); convergida no primeiro commit da T250. T247 (ajustes do RH) e T249 (Recrutamento visual) seguem abertas nas próprias branches. T250 (módulo Auditoria: consulta da trilha, só master técnico) em andamento, conforme docs/decisions/t250-auditoria-consulta.md."
+    "id": "T253",
+    "status": "sessoes_no_sistema_em_andamento",
+    "reason": "T250 (módulo Auditoria: consulta da trilha) segue em andamento na própria branch, sem PR. T251 (fila de e-mail) e T252 (animações de espera) seguem abertas nas próprias branches. T253 (Segurança › Sessões no sistema: quem está conectado agora, só master técnico) em andamento a partir da branch da T250, conforme docs/decisions/t253-sessoes-no-sistema.md."
   },
   "openDeliveries": [
     {
       "id": "T250",
       "pullRequest": null,
       "status": "auditoria_consulta_em_andamento"
+    },
+    {
+      "id": "T253",
+      "pullRequest": null,
+      "status": "sessoes_no_sistema_em_andamento"
     }
   ],
   "requiredArtifacts": [

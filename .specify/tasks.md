@@ -3979,6 +3979,28 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         inteiros, só ao master, retenção de 5 anos), que é a tarefa seguinte, e os perfis
         Responsável pela conta e Auditoria/DPO.
 
+148.  **T251 - Fila de e-mail: testes determinísticos (um relógio só)**
+      - **Estado:** em andamento na própria branch (`claude/t251-fila-email-e2e`), a partir do
+        squash da T249 em `main` (`cc7ea917`, PR #239). O registro completo vive na branch dela.
+      - **Objetivo:** tirar a instabilidade dos testes da fila de e-mail sem mudar regra.
+
+149.  **T252 - Animações de espera (abertura, barra no topo, esqueleto, botões e progresso)**
+      - **Estado:** em andamento na própria branch (`claude/t252-animacoes-de-espera`), a partir
+        do squash da T249 em `main` (`cc7ea917`, PR #239). O registro completo vive na branch dela.
+      - **Objetivo:** trocar as esperas paradas pelos padrões de mercado aprovados em 11/12/2026.
+
+150.  **T253 - Segurança › Sessões no sistema: quem está conectado agora**
+      - **Estado:** em andamento na própria branch, a partir da branch da T250
+        (`claude/t250-auditoria-consulta`, `31113183`), que segue em andamento. Sem PR.
+      - **Objetivo:** responder "quem está logado agora": tela só do master técnico, ao lado de
+        Registros de auditoria, com as sessões válidas de todas as empresas (nome e e-mail,
+        perfil, empresa, início, última atividade, tempo parado, IP, navegador e indicador
+        online para atividade nos últimos 5 min), atualização automática a cada 30 s e
+        encerramento da sessão de outra pessoa com confirmação; leitura e encerramento
+        auditados, conforme o [documento de decisão](../docs/decisions/t253-sessoes-no-sistema.md).
+      - **Fora de escopo:** canal em tempo real (WebSocket ou batimento), histórico de sessões
+        encerradas (fica em Registros de auditoria) e acesso para outros perfis.
+
 ## Regra obrigatória para as próximas tarefas
 
 1. Criar ou atualizar a entrada da tarefa neste arquivo antes da implementação.

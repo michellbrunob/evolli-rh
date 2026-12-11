@@ -3747,3 +3747,25 @@ Em andamento na própria branch (`claude/t249-recrutamento-visual`), com a PR #2
 | T250   | **Em andamento** | Segurança › Registros de auditoria (só master): filtros, colaborador, detalhe e exportação CSV. |
 
 **Decisão:** [t250-auditoria-consulta.md](../docs/decisions/t250-auditoria-consulta.md).
+
+## Fila de e-mail: testes determinísticos — T251 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                        |
+| ------ | ---------------- | ----------------------------------------------------------------------------- |
+| T251   | **Em andamento** | Testes da fila de e-mail com um relógio só; registro completo na branch dela. |
+
+## Animações de espera — T252 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                           |
+| ------ | ---------------- | -------------------------------------------------------------------------------- |
+| T252   | **Em andamento** | Abertura, barra no topo, esqueleto, botões e progresso; registro na branch dela. |
+
+## Segurança › Sessões no sistema — T253 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                      |
+| ------ | ---------------- | ------------------------------------------------------------------------------------------- |
+| T253   | **Em andamento** | Quem está conectado agora (só master): online em 5 min, lista a cada 30 s, encerrar sessão. |
+
+Em andamento na própria branch (`claude/t253-sessoes-no-sistema`), a partir da branch da T250.
+
+**Decisão:** [t253-sessoes-no-sistema.md](../docs/decisions/t253-sessoes-no-sistema.md).
