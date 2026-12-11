@@ -26,17 +26,34 @@ const ler = (caminho: string) =>
   readFileSync(caminho, "utf8").replace(/\r\n/g, "\n");
 const semComentarios = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 
-/** O bloco `@media (...) { ... }` inteiro, com as chaves aninhadas. */
 function blocoDeMidia(css: string, consulta: string): string {
-  const inicio = css.indexOf(`@media (${consulta})`);
-  if (inicio < 0) return "";
-  let profundidade = 0;
-  for (let i = css.indexOf("{", inicio); i < css.length; i += 1) {
-    if (css[i] === "{") profundidade += 1;
-    if (css[i] === "}") profundidade -= 1;
-    if (profundidade === 0) return css.slice(inicio, i + 1);
+  // Todos os blocos com a mesma consulta, juntos.
+  const blocos: string[] = [];
+  let de = 0;
+  for (;;) {
+    const inicio = css.indexOf(`@media (${consulta})`, de);
+    if (inicio < 0) break;
+    let profundidade = 0;
+    let fim = inicio;
+    for (let i = css.indexOf("{", inicio); i < css.length; i += 1) {
+      if (css[i] === "{") profundidade += 1;
+      if (css[i] === "}") profundidade -= 1;
+      if (profundidade === 0) {
+        fim = i;
+        break;
+      }
+    }
+    blocos.push(css.slice(inicio, fim + 1));
+    de = fim + 1;
   }
-  return "";
+  return blocos.join("\n");
+}
+
+/** O CSS sem os blocos `@media (consulta)`. */
+function semBlocosDeMidia(css: string, consulta: string): string {
+  return blocoDeMidia(css, consulta)
+    .split(/\n(?=@media \()/)
+    .reduce((resto, bloco) => resto.replace(bloco, ""), css);
 }
 
 /** As propriedades usadas dentro de um `@keyframes nome { ... }`. */
@@ -90,9 +107,9 @@ describe("T252 — abertura com a marca pulsando e a barra no topo", () => {
       "transform",
     ]);
     // Fora do bloco de movimento, a marca não pulsa.
-    expect(css.replace(movimento, "")).not.toMatch(
-      /tela-abertura-pulso [^;]*infinite/,
-    );
+    expect(
+      semBlocosDeMidia(css, "prefers-reduced-motion: no-preference"),
+    ).not.toMatch(/tela-abertura-pulso [^;]*infinite/);
   });
 });
 
@@ -126,9 +143,9 @@ describe("T252 — contrato de CSS da barra no topo", () => {
       "opacity",
     ]);
     // Fora do bloco de movimento a faixa não corre.
-    expect(css.replace(movimento, "")).not.toMatch(
-      /ev-barra-topo-corre [^;]*infinite/,
-    );
+    expect(
+      semBlocosDeMidia(css, "prefers-reduced-motion: no-preference"),
+    ).not.toMatch(/ev-barra-topo-corre [^;]*infinite/);
   });
 
   it("a barra do esqueleto só aparece enquanto há linhas de esqueleto na tela", () => {

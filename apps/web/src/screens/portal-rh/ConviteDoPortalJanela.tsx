@@ -31,6 +31,7 @@ import { PreviaDoConviteJanela } from "./PreviaDoConviteJanela";
 import { iniciaisDe, primeiroNomeDe, pronto } from "./situacaoNoPortal";
 import "./PortalRh.css";
 import "./ConviteDoPortalJanela.css";
+import { Esqueleto } from "../../ui/movimento";
 
 export interface ConviteDoPortalJanelaProps {
   readonly aberto: boolean;
@@ -251,7 +252,7 @@ export function ConviteDoPortalJanela({
           {falhou ? (
             <p role="alert">Não foi possível carregar o convite agora.</p>
           ) : !pessoas ? (
-            <p role="status">Carregando…</p>
+            <Esqueleto rotulo="Carregando…" linhas={3} compacto />
           ) : (
             <>
               <h3 className="portal-rh__ve-titulo">

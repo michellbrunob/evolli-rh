@@ -52,6 +52,7 @@ import {
 import { exibirMatricula } from "../../format/matricula";
 import "./VisaoPeriodoScreen.css";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
+import { Esqueleto } from "../../ui/movimento";
 
 export const VISAO_PERIODO_TITULO_ID = "visao-periodo-titulo";
 
@@ -783,9 +784,7 @@ export function VisaoPeriodoScreen() {
           </div>
 
           {statusCarregamento === "carregando" ? (
-            <p className="visao-periodo-screen__carregando" role="status">
-              Carregando marcações…
-            </p>
+            <Esqueleto rotulo="Carregando marcações…" linhas={3} compacto />
           ) : eventos.length === 0 ? (
             <EmptyState
               headingLevel={3}
@@ -825,9 +824,7 @@ export function VisaoPeriodoScreen() {
           </h2>
 
           {detalhe.status === "carregando" ? (
-            <p className="visao-periodo-screen__carregando" role="status">
-              Carregando detalhe…
-            </p>
+            <Esqueleto rotulo="Carregando detalhe…" linhas={3} compacto />
           ) : detalhe.status === "erro" || !detalhe.evento ? (
             <>
               <p className="visao-periodo-screen__form-erro" role="alert">
@@ -1237,9 +1234,11 @@ export function VisaoPeriodoScreen() {
           </p>
 
           {referenciaHorario.status === "carregando" ? (
-            <p className="visao-periodo-screen__carregando" role="status">
-              Carregando horários de referência…
-            </p>
+            <Esqueleto
+              rotulo="Carregando horários de referência…"
+              linhas={3}
+              compacto
+            />
           ) : referenciaHorario.status === "erro" ? (
             <>
               <p className="visao-periodo-screen__form-erro" role="alert">

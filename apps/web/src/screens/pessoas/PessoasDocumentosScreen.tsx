@@ -64,6 +64,7 @@ import { formatarInstante } from "../../format/data";
 import { trechoDeMatricula } from "../../format/matricula";
 import "./PessoasDocumentosScreen.css";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
+import { Esqueleto } from "../../ui/movimento";
 
 export const PESSOAS_DOCUMENTOS_TITULO_ID = "pessoas-documentos-titulo";
 
@@ -564,7 +565,7 @@ export function PessoasDocumentosScreen() {
         </h2>
 
         {statusColaboradores === "carregando" ? (
-          <p role="status">Carregando colaboradores…</p>
+          <Esqueleto rotulo="Carregando colaboradores…" linhas={3} compacto />
         ) : statusColaboradores === "erro" ? (
           <Surface
             as="div"
@@ -614,7 +615,7 @@ export function PessoasDocumentosScreen() {
               Vínculos (relação autorizada)
             </h3>
             {statusVinculos === "carregando" ? (
-              <p role="status">Carregando vínculos…</p>
+              <Esqueleto rotulo="Carregando vínculos…" linhas={3} compacto />
             ) : statusVinculos === "erro" ? (
               <p role="alert">Não foi possível carregar os vínculos.</p>
             ) : vinculos.length === 0 ? (
@@ -711,7 +712,7 @@ export function PessoasDocumentosScreen() {
             </div>
 
             {statusDocumentos === "carregando" ? (
-              <p role="status">Carregando documentos…</p>
+              <Esqueleto rotulo="Carregando documentos…" linhas={3} compacto />
             ) : statusDocumentos === "erro" ? (
               <Surface
                 as="div"
@@ -803,7 +804,11 @@ export function PessoasDocumentosScreen() {
             </div>
 
             {statusSolicitacoes === "carregando" ? (
-              <p role="status">Carregando solicitações…</p>
+              <Esqueleto
+                rotulo="Carregando solicitações…"
+                linhas={3}
+                compacto
+              />
             ) : statusSolicitacoes === "erro" ? (
               <Surface
                 as="div"

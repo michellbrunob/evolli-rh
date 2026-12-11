@@ -107,6 +107,7 @@ import {
   type Respostas,
   type ValorRascunho,
 } from "./regrasDaPesquisa";
+import { Esqueleto } from "../../ui/movimento";
 
 /** O que a tela do RH informa para montar a pré-visualização. */
 export interface DadosDaPrevia {
@@ -829,9 +830,7 @@ export function ResponderPesquisa(props: ResponderPesquisaProps) {
   switch (etapa.tipo) {
     case "carregando":
       conteudo = (
-        <p className="pesquisa-publica__status" role="status">
-          Carregando a pesquisa…
-        </p>
+        <Esqueleto rotulo="Carregando a pesquisa…" linhas={3} compacto />
       );
       break;
 

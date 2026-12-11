@@ -139,6 +139,7 @@
 }
 
 /* ---- Esqueleto de carregamento e revelação do conteúdo. ---- */
+/* Pulso: ainda usado por outros blocos (PDI, documentos da ficha). */
 @keyframes ev-pulso {
   50% {
     opacity: 0.55;
@@ -151,11 +152,42 @@
   padding: var(--space-lg);
 }
 
+.ev-esqueleto--compacto {
+  padding: 0;
+}
+
+/* T252 — um brilho atravessa a linha (no lugar do pulso), só com transform. */
 .ev-esqueleto__linha {
+  position: relative;
   height: 0.875rem;
+  overflow: hidden;
   border-radius: var(--radius-pill);
   background: var(--surface-neutral);
-  animation: ev-pulso var(--movimento-pulso) ease-in-out infinite;
+}
+
+.ev-esqueleto__linha::after {
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  content: "";
+  background: var(--surface-canvas);
+  opacity: 0.6;
+  transform: translateX(-100%);
+}
+
+@keyframes ev-esqueleto-brilho {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(200%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ev-esqueleto__linha::after {
+    animation: ev-esqueleto-brilho 1.4s ease-in-out infinite;
+  }
 }
 
 .ev-esqueleto__linha:nth-child(1) {

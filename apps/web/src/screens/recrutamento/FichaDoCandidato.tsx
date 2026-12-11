@@ -120,6 +120,7 @@ import {
 } from "./linhaDoTempoDaFicha";
 import "./RecrutamentoVagas.css";
 import "./RecrutamentoFicha.css";
+import { Esqueleto } from "../../ui/movimento";
 
 const ACEITOS = ".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp";
 const DEZ_MB = 10 * 1024 * 1024;
@@ -340,7 +341,12 @@ export function FichaDoCandidato({
             action={<Button onClick={carregar}>Tentar de novo</Button>}
           />
         ) : (
-          <p className="recrut__mudo">Carregando…</p>
+          <Esqueleto
+            anunciar={false}
+            rotulo="Carregando…"
+            linhas={3}
+            compacto
+          />
         )}
       </div>
     );

@@ -59,6 +59,7 @@ import {
 } from "./regrasDoPdi";
 import type { ServicoDoPdi } from "./servicoDoPdi";
 import { TextoFormatado } from "./TextoFormatado";
+import { Esqueleto } from "../../../ui/movimento";
 
 type Filtro = "todos" | "para_conferir" | "pendentes" | "concluidos";
 
@@ -935,7 +936,12 @@ function LinhaDoEntregavel({
               Não foi possível carregar os comentários.
             </p>
           ) : comentarios === null ? (
-            <p className="pdi-ajuda">Carregando os comentários…</p>
+            <Esqueleto
+              anunciar={false}
+              rotulo="Carregando os comentários…"
+              linhas={3}
+              compacto
+            />
           ) : comentarios.length === 0 ? null : (
             <ul className="pdi-comentarios">
               {comentarios.map((c) => (

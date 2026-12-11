@@ -1,4 +1,4 @@
-import { NumeroSuave } from "../../ui/movimento";
+import { Esqueleto, NumeroSuave } from "../../ui/movimento";
 import {
   Fragment,
   useCallback,
@@ -2025,12 +2025,11 @@ export function ColaboradoresScreen({
                       }
                     />
                   ) : statusCarregamento === "carregando" ? (
-                    <p
-                      className="colaboradores-screen__carregando"
-                      role="status"
-                    >
-                      Carregando colaboradores…
-                    </p>
+                    <Esqueleto
+                      rotulo="Carregando colaboradores…"
+                      linhas={3}
+                      compacto
+                    />
                   ) : colaboradores.length === 0 && total > 0 ? (
                     /* T199 — vazia, mas a consulta tem gente (o servidor
                        diz): página além do fim (URL, voltar, conjunto que

@@ -33,6 +33,7 @@ import {
 import type { ServicoDas1a1 } from "./servicoDas1a1";
 import "../pdi/Pdi.css";
 import "./Reunioes.css";
+import { Esqueleto } from "../../../ui/movimento";
 
 export function LembreteAosGestores({
   servico,
@@ -365,9 +366,7 @@ export function LembreteAosGestores({
       </SecaoDoCadastro>
     </>
   ) : (
-    <p className="pdi-ajuda" role="status">
-      Carregando os gestores…
-    </p>
+    <Esqueleto rotulo="Carregando os gestores…" linhas={3} compacto />
   );
 
   const etapa2 = (
@@ -481,9 +480,7 @@ export function LembreteAosGestores({
               {...(tela === "celular" ? { "data-celular": "" } : {})}
             />
           ) : (
-            <p className="pdi-ajuda" role="status">
-              Carregando a prévia…
-            </p>
+            <Esqueleto rotulo="Carregando a prévia…" linhas={3} compacto />
           )}
           <div>
             <Button

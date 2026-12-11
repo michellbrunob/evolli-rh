@@ -45,6 +45,7 @@ import {
 import type { ServicoDas1a1 } from "./servicoDas1a1";
 import "../pdi/Pdi.css";
 import "./Reunioes.css";
+import { Esqueleto } from "../../../ui/movimento";
 
 const RH = "rh";
 const NOVO_ENTREGAVEL: EntregavelNovo = {
@@ -559,9 +560,7 @@ function EtapaQuem({
             </Button>
           </div>
         ) : (
-          <p className="pdi-ajuda" role="status">
-            Carregando a pessoa…
-          </p>
+          <Esqueleto rotulo="Carregando a pessoa…" linhas={3} compacto />
         )}
       </SecaoDoCadastro>
       <SecaoDoCadastro

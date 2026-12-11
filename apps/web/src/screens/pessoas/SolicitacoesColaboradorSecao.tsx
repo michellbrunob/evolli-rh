@@ -79,6 +79,7 @@ import {
   type DadosDaNovaSolicitacao,
 } from "./NovaSolicitacaoModal";
 import "./SolicitacoesColaboradorSecao.css";
+import { Esqueleto } from "../../ui/movimento";
 
 /** Itens por página pedidos ao servidor: o máximo que ele aceita. */
 export const TAMANHO_PAGINA_SOLICITACOES = 100;
@@ -836,9 +837,7 @@ export function SolicitacoesColaboradorSecao({
           </p>
         ) : null}
         {conteudo.tipo === "carregando" ? (
-          <p className="ficha-colaborador__texto" aria-hidden="true">
-            Carregando…
-          </p>
+          <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
         ) : conteudo.tipo === "indisponivel" ? (
           <p role="alert" className="ficha-colaborador__texto">
             Esta solicitação não está disponível na empresa ativa.
@@ -996,9 +995,7 @@ export function SolicitacoesColaboradorSecao({
         />
       ) : null}
       {sessao.tipo === "carregando" ? (
-        <p className="ficha-colaborador__texto" aria-hidden="true">
-          Carregando…
-        </p>
+        <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
       ) : sessao.tipo === "sem-empresa" ? (
         <div className="solicitacoes-colaborador__orientacao">
           <p className="ficha-colaborador__texto">
@@ -1029,9 +1026,7 @@ export function SolicitacoesColaboradorSecao({
           onTentar={() => void carregarLista("novaTentativa")}
         />
       ) : lista.tipo === "carregando" ? (
-        <p className="ficha-colaborador__texto" aria-hidden="true">
-          Carregando…
-        </p>
+        <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
       ) : (
         vinculosDaEmpresa.map((vinculo) => {
           const itens = lista.porVinculo.get(vinculo.id) ?? [];

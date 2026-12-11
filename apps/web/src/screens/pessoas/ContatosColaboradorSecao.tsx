@@ -25,6 +25,7 @@ import {
   validarContatos,
 } from "./contatosColaborador";
 import { DICA_DE_FORMATO } from "../../format/mascaras";
+import { Esqueleto } from "../../ui/movimento";
 
 /**
  * T169 — seção "Contatos" do detalhe do colaborador.
@@ -524,9 +525,7 @@ export function ContatosColaboradorSecao({
       </h3>
 
       {carga.status === "carregando" ? (
-        <p className="colaboradores-screen__carregando" role="status">
-          Carregando contatos…
-        </p>
+        <Esqueleto rotulo="Carregando contatos…" linhas={3} compacto />
       ) : carga.status === "erro" ? (
         <p className="colaboradores-screen__form-erro" role="alert">
           {carga.mensagem}{" "}

@@ -120,6 +120,7 @@ import {
   IconeTentarDeNovo,
 } from "../../ui/icones";
 import "./ContasAcessoScreen.css";
+import { Esqueleto } from "../../ui/movimento";
 
 export const CONTAS_ACESSO_TITULO_ID = "contas-acesso-titulo";
 
@@ -1108,11 +1109,7 @@ export function ContasAcessoScreen({
       );
     }
     if (statusLista === "carregando" && itens.length === 0) {
-      return (
-        <p className="contas-acesso-screen__carregando" role="status">
-          Carregando contas…
-        </p>
-      );
+      return <Esqueleto rotulo="Carregando contas…" linhas={3} compacto />;
     }
     if (statusLista === "dados" && itens.length === 0) {
       return (
@@ -1195,9 +1192,7 @@ export function ContasAcessoScreen({
       />
 
       {statusAtor === "carregando" ? (
-        <p className="contas-acesso-screen__carregando" role="status">
-          Carregando…
-        </p>
+        <Esqueleto rotulo="Carregando…" linhas={3} compacto />
       ) : statusAtor === "erro" ? (
         <div className="contas-acesso-screen__falha" role="alert">
           <p className="contas-acesso-screen__falha-titulo">
@@ -1447,9 +1442,7 @@ export function ContasAcessoScreen({
 
             {formulario.precisaEscolherEmpresa ? (
               formulario.carregandoEmpresa ? (
-                <p role="status" className="contas-acesso-screen__carregando">
-                  Carregando empresas…
-                </p>
+                <Esqueleto rotulo="Carregando empresas…" linhas={3} compacto />
               ) : (
                 <CampoDeEscolha
                   id={`${idBase}-empresa`}

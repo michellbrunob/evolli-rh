@@ -18,6 +18,7 @@ import { NOTAS, rotuloDaNota } from "../suporte/regrasDoSuporte";
 import { RodapePublico } from "./RodapePublico";
 import "./AcessoDoPortal.css";
 import "../suporte/Suporte.css";
+import { Esqueleto } from "../../ui/movimento";
 
 const MENSAGEM_DO_ERRO: Readonly<Record<string, string>> = {
   link_invalido: "Este link de avaliação não é válido.",
@@ -90,11 +91,7 @@ export function AvaliarAtendimento({
       </section>
     );
   } else if (!dados) {
-    conteudo = (
-      <p className="acesso-portal__texto" role="status">
-        Carregando…
-      </p>
-    );
+    conteudo = <Esqueleto rotulo="Carregando…" linhas={3} compacto />;
   } else {
     conteudo = (
       <section className="acesso-portal__estado" aria-labelledby={`${id}-t`}>

@@ -12,6 +12,7 @@ import {
 } from "../../../api/portalClient";
 import { StatusBadge } from "../../../components";
 import { formatarDiaCivil } from "../../../format/data";
+import { Esqueleto } from "../../../ui/movimento";
 
 const TIPO_DE_CONTA: Readonly<Record<string, string>> = {
   corrente: "Conta corrente",
@@ -75,11 +76,7 @@ export function RegistrosDoPortal({
   }, [colaboradorId]);
 
   if (!dados && !falhou) {
-    return (
-      <p className="cadastro-etapas__linha-ajuda" role="status">
-        Carregando…
-      </p>
-    );
+    return <Esqueleto rotulo="Carregando…" linhas={3} compacto />;
   }
   const itens =
     secao === "dados-bancarios"

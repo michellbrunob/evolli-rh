@@ -36,6 +36,7 @@ import {
   type NomeDoBloco,
   useEdicaoDoBloco,
 } from "./useEdicaoDoBloco";
+import { Esqueleto } from "../../ui/movimento";
 
 /**
  * Dados pessoais e endereço na ficha do colaborador (T177, Módulo 1). Cada
@@ -193,9 +194,7 @@ export function DadosPessoaisColaboradorSecao({
           Dados pessoais e endereço
         </h3>
         {carga.status === "carregando" ? (
-          <p className="colaboradores-screen__carregando" role="status">
-            Carregando dados pessoais…
-          </p>
+          <Esqueleto rotulo="Carregando dados pessoais…" linhas={3} compacto />
         ) : carga.status === "erro" ? (
           <p className="colaboradores-screen__contatos-aviso">
             {carga.mensagem}

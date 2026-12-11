@@ -3,8 +3,8 @@
  *
  * - `NumeroSuave`: o valor novo entra deslizando de leve (para cima quando
  *   aumenta, para baixo quando diminui); o primeiro valor aparece parado;
- * - `Esqueleto`: linhas que pulsam enquanto o conteúdo carrega, com o texto
- *   para leitor de tela;
+ * - `Esqueleto`: linhas com um brilho que as atravessa (T252) enquanto o
+ *   conteúdo carrega, com o texto para leitor de tela;
  * - `Revelar`: o conteúdo carregado surge (opacidade e foco);
  * - `BarraNoTopo` (T252): a faixa que corre no topo durante a espera;
  * - `AvisoAnimado`: a mensagem de resultado sobe de leve; no sucesso, um ✓
@@ -72,10 +72,22 @@ export function Esqueleto({
   rotulo,
   linhas = 4,
   atrasoMs = 300,
+  decorativo = false,
+  compacto = false,
+  anunciar = true,
 }: {
   readonly rotulo: string;
   readonly linhas?: number;
   readonly atrasoMs?: number;
+  /** T252 — só visual (onde a espera já é anunciada por outra região). */
+  readonly decorativo?: boolean;
+  /** T252 — sem o recuo de página: dentro de cartão, seção ou janela. */
+  readonly compacto?: boolean;
+  /**
+   * T252 — `false`: o texto fica para o leitor de tela, mas sem região viva
+   * (quem anuncia a espera é outra região da tela).
+   */
+  readonly anunciar?: boolean;
 }) {
   const [visivel, setVisivel] = useState(atrasoMs <= 0);
   useEffect(() => {
@@ -83,9 +95,19 @@ export function Esqueleto({
     const espera = window.setTimeout(() => setVisivel(true), atrasoMs);
     return () => window.clearTimeout(espera);
   }, [atrasoMs]);
+  const classe = compacto
+    ? "ev-esqueleto ev-esqueleto--compacto"
+    : "ev-esqueleto";
   return (
-    <div className="ev-esqueleto" role="status" aria-busy="true">
-      <span className="ev:sr-only">{rotulo}</span>
+    <div
+      className={classe}
+      {...(decorativo
+        ? { "aria-hidden": true }
+        : anunciar
+          ? { role: "status", "aria-busy": true }
+          : {})}
+    >
+      {decorativo ? null : <span className="ev:sr-only">{rotulo}</span>}
       {visivel
         ? Array.from({ length: linhas }, (_, i) => (
             <span key={i} className="ev-esqueleto__linha" aria-hidden="true" />
