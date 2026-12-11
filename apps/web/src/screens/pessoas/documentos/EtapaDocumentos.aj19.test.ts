@@ -19,6 +19,14 @@ describe("T247 (AJ-19) — documentos em linhas, como as outras etapas", () => {
     expect(bloco).toMatch(/@container documentos \(min-width: 44\.8125rem\)/);
   });
 
+  it("40 px do cabeçalho da etapa ao título (consulta do cadastro, não a do próprio contêiner)", () => {
+    expect(bloco).toMatch(
+      /@container \(min-width: 52rem\) \{\s*\.documentos \{[^}]*gap: 0;[^}]*max-width: none;[^}]*padding-top: 2\.5rem;/,
+    );
+    const daLista = bloco.slice(bloco.indexOf("@container documentos"));
+    expect(daLista).not.toMatch(/^\s*\.documentos \{/m);
+  });
+
   it("grupos sem cartão e sem faixa cinza; sem o cabeçalho 'Exigência'", () => {
     expect(bloco).toMatch(
       /\.documentos__grupo \{[^}]*border: 0;[^}]*border-radius: 0;/,

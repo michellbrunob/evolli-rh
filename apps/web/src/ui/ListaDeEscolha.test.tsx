@@ -5,6 +5,7 @@
  */
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { ListaDeEscolha, type OpcaoDaLista } from "./ListaDeEscolha";
 
@@ -370,5 +371,14 @@ describe("T247 (AJ-16) — lista com busca", () => {
     render(<Controlada />);
     fireEvent.click(campo());
     expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+});
+
+describe("T247 (AJ-16) — opções com descrição longa não se sobrepõem (CSS)", () => {
+  it("as linhas da lista têm a altura do conteúdo, mesmo com altura máxima", () => {
+    const css = readFileSync("src/ui/ListaDeEscolha.css", "utf8");
+    expect(css).toMatch(
+      /\.lista-escolha__lista \{[^}]*grid-auto-rows: max-content;/,
+    );
   });
 });

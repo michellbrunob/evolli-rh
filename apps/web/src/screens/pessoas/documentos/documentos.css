@@ -985,13 +985,17 @@
    na coluna dos campos (40 px depois), a exigência ao lado dela em texto
    discreto e o botão encostado à direita. A forma estreita continua a de
    antes. */
-@container documentos (min-width: 44.8125rem) {
+/* O topo vale pela largura do cadastro: a consulta "documentos" não alcança
+   o próprio contêiner. */
+@container (min-width: 52rem) {
   .documentos {
     gap: 0;
     max-width: none;
     padding-top: 2.5rem;
   }
+}
 
+@container documentos (min-width: 44.8125rem) {
   .documentos__grupo {
     padding-top: var(--space-lg);
     border: 0;
