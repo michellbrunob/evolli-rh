@@ -3732,10 +3732,28 @@ Integrada em `main` pela PR #238 (squash `2a563874`, 11/12/2026); convergida no 
 
 **Decisão:** [t248-animacao-entrada.md](../docs/decisions/t248-animacao-entrada.md).
 
-## Recrutamento: campos, espaços e ícones de Vagas e Banco — T249 (em andamento; sem PR)
+## Recrutamento: campos, espaços e ícones de Vagas e Banco — T249 (integrada; PR #239)
 
-| Tarefa | Estado           | Escopo                                                                                      |
-| ------ | ---------------- | ------------------------------------------------------------------------------------------- |
-| T249   | **Em andamento** | Campos, espaços, abas, barras e tabelas de Vagas e do Banco de talentos como na referência. |
+| Tarefa | Estado        | Escopo                                                                                      |
+| ------ | ------------- | ------------------------------------------------------------------------------------------- |
+| T249   | **Integrada** | Campos, espaços, abas, barras e tabelas de Vagas e do Banco de talentos como na referência. |
+
+Integrada em `main` pela PR #239 (squash `cc7ea917`, 11/12/2026); convergida no primeiro commit da T251.
 
 **Decisão:** [t249-recrutamento-campos-espacos.md](../docs/decisions/t249-recrutamento-campos-espacos.md).
+
+## Módulo Auditoria: consulta da trilha — T250 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                             |
+| ------ | ---------------- | ------------------------------------------------------------------ |
+| T250   | **Em andamento** | Segurança › Registros de auditoria (só master), na própria branch. |
+
+Em andamento na própria branch (`claude/t250-auditoria-consulta`), em paralelo à T251.
+
+## Fila de e-mail: testes determinísticos — T251 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                               |
+| ------ | ---------------- | ------------------------------------------------------------------------------------ |
+| T251   | **Em andamento** | Um relógio só para a fila de e-mail e janela do aviso agrupado contada do 1º evento. |
+
+**Decisão:** [t251-fila-email-relogio-unico.md](../docs/decisions/t251-fila-email-relogio-unico.md).
