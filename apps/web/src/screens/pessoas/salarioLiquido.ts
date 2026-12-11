@@ -10,7 +10,8 @@
  * - IRRF pela tabela mensal, menos o redutor de 2026 (zera até R$ 5.000,00 de
  *   bruto e reduz até R$ 7.350,00);
  * - líquido = bruto − INSS − IRRF − pensão.
- * Cada etapa é arredondada ao centavo.
+ * Cada etapa é arredondada ao centavo; no INSS, como no holerite, o meio
+ * centavo exato vai para baixo (T247, AJ-13: 1.621,00 → 121,57, não 121,58).
  */
 
 /** Faixas do INSS 2026: até o limite, a alíquota. */
@@ -39,6 +40,11 @@ function centavos(valor: number): number {
   return Math.round(Number(valor.toFixed(6)) * 100) / 100;
 }
 
+/** Ao centavo, com o meio centavo exato para baixo (121,575 → 121,57). */
+function centavosMeioParaBaixo(valor: number): number {
+  return Math.ceil(Number((valor * 100).toFixed(6)) - 0.5) / 100;
+}
+
 /** INSS do mês, progressivo, com teto. */
 export function inssMensal(bruto: number): number {
   let inss = 0;
@@ -48,7 +54,7 @@ export function inssMensal(bruto: number): number {
     inss += (Math.min(bruto, limite) - anterior) * aliquota;
     anterior = limite;
   }
-  return centavos(inss);
+  return centavosMeioParaBaixo(inss);
 }
 
 function irrfMensal(base: number, bruto: number): number {

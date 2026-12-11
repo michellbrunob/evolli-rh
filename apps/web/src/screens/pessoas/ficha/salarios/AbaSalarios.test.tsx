@@ -137,7 +137,7 @@ describe("T215 — aba Salários", () => {
     expect(within(atual).getByText("/mês")).toBeTruthy();
     expect(within(atual).getByText("Salário inicial")).toBeTruthy();
     expect(within(atual).getByText("Definido na admissão")).toBeTruthy();
-    expect(within(atual).getByText("R$ 1.499,42")).toBeTruthy();
+    expect(within(atual).getByText("R$ 1.499,43")).toBeTruthy();
     expect(within(atual).getByText("16/11/2026")).toBeTruthy();
     expect(
       within(atual).getByText("Sem reajustes desde a admissão"),
@@ -801,13 +801,13 @@ describe("T247 (AJ-13) — auxílios não tributáveis no Salário atual", () =>
     const detalhe = (rotulo: string) =>
       within(atual).getByText(rotulo).closest("div")!;
     expect(
-      within(detalhe("Líquido estimado")).getByText("R$ 1.499,42"),
+      within(detalhe("Líquido estimado")).getByText("R$ 1.499,43"),
     ).toBeTruthy();
     expect(
       within(detalhe("Auxílios não tributáveis")).getByText("R$ 500,75"),
     ).toBeTruthy();
     expect(
-      within(detalhe("Salário final")).getByText("R$ 2.000,17"),
+      within(detalhe("Salário final")).getByText("R$ 2.000,18"),
     ).toBeTruthy();
   });
 

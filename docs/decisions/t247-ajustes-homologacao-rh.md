@@ -209,5 +209,10 @@ repositório, nos testes, nos commits nem na PR.
   "Auxílios não tributáveis" (a soma) e "Salário final" (líquido estimado + auxílios) quando há
   auxílio gravado; sem auxílio, o cartão não muda. O sistema não tem módulo de folha de
   pagamento: não há outro lugar a ligar.
+- **Conferido com um holerite real (2026-12-11):** o líquido do holerite é o total de
+  vencimentos (bruto + auxílios) menos o INSS, que incide só sobre o bruto — a mesma regra. O
+  INSS do holerite leva o meio centavo exato para baixo (bruto do salário mínimo de 2026: 121,57,
+  não 121,58); o cálculo estimado passou a fazer igual, e o salário final bate com o líquido do
+  holerite. Nenhum dado do holerite foi levado ao repositório.
 - **Situação:** pronto (e2e da admissão e do contrato; 2743 testes de pessoas e clientes;
   mutação no salário final: 3 falham).
