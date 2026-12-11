@@ -14,7 +14,11 @@ import type {
   ContratoDoColaboradorApi,
   RegistrarContratoDto,
 } from "../../../api/edicaoColaboradorClient";
-import { formatarReais } from "../salarioLiquido";
+import { formatarReais, lerValorEmReais } from "../salarioLiquido";
+import {
+  AUXILIOS_NAO_TRIBUTAVEIS,
+  type CampoAuxilio,
+} from "../auxiliosNaoTributaveis";
 
 /**
  * A regra da matrícula na API (`MATRICULA_PATTERN`): 2 a 32 caracteres,
@@ -37,6 +41,11 @@ export interface ValoresProfissionais {
   readonly dependentesIrrf: string;
   /** Com vírgula: "12,5". */
   readonly pensaoAlimenticiaPercentual: string;
+  /** T247 (AJ-13) — auxílios não tributáveis, na máscara: "350,00". */
+  readonly auxilioMobilidade: string;
+  readonly auxilioEducacao: string;
+  readonly auxilioAlimentacao: string;
+  readonly auxilioHomeOffice: string;
 }
 export type CampoProfissional = keyof ValoresProfissionais;
 export type ErrosProfissionais = Partial<Record<CampoProfissional, string>>;
@@ -75,7 +84,29 @@ export function profissionaisDe(
       c.pensaoAlimenticiaPercentual === null
         ? ""
         : c.pensaoAlimenticiaPercentual.replace(".", ","),
+    auxilioMobilidade:
+      c.auxilioMobilidade === null
+        ? ""
+        : formatarReais(Number(c.auxilioMobilidade)),
+    auxilioEducacao:
+      c.auxilioEducacao === null
+        ? ""
+        : formatarReais(Number(c.auxilioEducacao)),
+    auxilioAlimentacao:
+      c.auxilioAlimentacao === null
+        ? ""
+        : formatarReais(Number(c.auxilioAlimentacao)),
+    auxilioHomeOffice:
+      c.auxilioHomeOffice === null
+        ? ""
+        : formatarReais(Number(c.auxilioHomeOffice)),
   };
+}
+
+/** T247 (AJ-13) — o auxílio em reais com ponto, ou `null` vazio. */
+function auxilioDoDto(valor: string): string | null {
+  const reais = lerValorEmReais(valor);
+  return reais === null ? null : reais.toFixed(2);
 }
 
 function inteiroOuNulo(valor: string): number | null {
@@ -98,6 +129,10 @@ export function dtoDoContrato(v: ValoresProfissionais): RegistrarContratoDto {
     registroProfissional: semConselho || registro === "" ? null : registro,
     dependentesIrrf: inteiroOuNulo(v.dependentesIrrf),
     pensaoAlimenticiaPercentual: pensao === "" ? null : pensao,
+    auxilioMobilidade: auxilioDoDto(v.auxilioMobilidade),
+    auxilioEducacao: auxilioDoDto(v.auxilioEducacao),
+    auxilioAlimentacao: auxilioDoDto(v.auxilioAlimentacao),
+    auxilioHomeOffice: auxilioDoDto(v.auxilioHomeOffice),
     matricula: matricula === "" ? null : matricula,
   };
 }
@@ -126,6 +161,12 @@ export function validarProfissionais(
     !(/^\d{1,3}(\.\d{1,2})?$/.test(pensao) && Number(pensao) <= 100)
   ) {
     erros.pensaoAlimenticiaPercentual = "Informe um percentual de 0 a 100.";
+  }
+  for (const { campo } of AUXILIOS_NAO_TRIBUTAVEIS) {
+    const valor: string = v[campo satisfies CampoAuxilio];
+    if (valor.trim() !== "" && lerValorEmReais(valor) === null) {
+      erros[campo] = "Informe um valor em reais, como 350,00.";
+    }
   }
   const semConselho =
     v.conselhoProfissional === "" || v.conselhoProfissional === "nenhum";

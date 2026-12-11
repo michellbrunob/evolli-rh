@@ -4362,8 +4362,9 @@ describe("T209 — contrato de CSS do assistente (desktop e 375 px)", () => {
       "utf8",
     );
     expect(tela).not.toMatch(/nova-admissao__com-(prefixo|sufixo)/);
+    // T247 (AJ-13) — mais a caixa dos auxílios (uma, no map) e a do salário final.
     expect(tela.match(/"cadastro-etapas__com-(prefixo|sufixo)"/g)).toHaveLength(
-      4,
+      6,
     );
   });
 
@@ -6049,5 +6050,55 @@ describe("T247 (AJ-12) — ícones dentro dos campos, como na referência", () =
     const iso = `${vinteAnos.getFullYear()}-${String(vinteAnos.getMonth() + 1).padStart(2, "0")}-${String(vinteAnos.getDate()).padStart(2, "0")}`;
     fireEvent.change(dataNascimento(), { target: { value: iso } });
     expect(dataNascimento().parentElement).toHaveTextContent("20 anos");
+  });
+});
+
+describe("T247 (AJ-13) — auxílios não tributáveis na Remuneração", () => {
+  it("quatro auxílios com o código do holerite; salário final = líquido + auxílios; vão no contrato", async () => {
+    montar();
+    await aguardarEmpresa();
+    fireEvent.change(nome(), { target: { value: "Pessoa Auxílios" } });
+    fireEvent.change(cpf(), { target: { value: CPF_VALIDO } });
+    fireEvent.change(dataNascimento(), { target: { value: "1991-02-03" } });
+    fireEvent.change(tipo(), { target: { value: "clt" } });
+    fireEvent.change(data(), { target: { value: "2026-11-04" } });
+    fireEvent.change(cargoSel(), { target: { value: cargo.nome } });
+    fireEvent.change(salarioBruto(), { target: { value: "5000" } });
+    const ajudas = Object.fromEntries(
+      [...document.querySelectorAll(".cadastro-etapas__linha-rotulo")].map(
+        (l) => [...l.children].map((c) => c.textContent),
+      ),
+    );
+    expect(ajudas).toMatchObject({
+      "Auxílio mobilidade": "Código 48 no holerite.",
+      "Auxílio educação": "Código 207 no holerite.",
+      "Auxílio alimentação": "Código 9382 no holerite.",
+      "Auxílio home office": "Código 208 no holerite.",
+      "Salário final": "Líquido mais os auxílios, que não têm INSS nem IRRF.",
+    });
+    const liquido = campoPeloRotulo(/^Salário líquido/) as HTMLInputElement;
+    const final = campoPeloRotulo(/^Salário final/) as HTMLInputElement;
+    expect(final).toHaveAttribute("readonly");
+    expect(final.value).toBe(liquido.value);
+    fireEvent.change(campoPeloRotulo(/^Auxílio mobilidade/), {
+      target: { value: "350" },
+    });
+    fireEvent.change(campoPeloRotulo(/^Auxílio alimentação/), {
+      target: { value: "1.200,50" },
+    });
+    const emReais = (t: string) =>
+      Number(t.replace(/\./g, "").replace(",", "."));
+    expect(emReais(final.value)).toBeCloseTo(
+      emReais(liquido.value) + 1550.5,
+      2,
+    );
+    await salvarEConfirmar();
+    await waitFor(() => expect(admitirColaborador).toHaveBeenCalledTimes(1));
+    const [dto] = vi.mocked(admitirColaborador).mock.calls[0]!;
+    expect(dto.contrato).toEqual({
+      salarioBruto: "5000.00",
+      auxilioMobilidade: "350.00",
+      auxilioAlimentacao: "1200.50",
+    });
   });
 });

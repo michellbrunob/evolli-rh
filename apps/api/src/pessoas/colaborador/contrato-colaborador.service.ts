@@ -79,6 +79,10 @@ const CONTRATO_VAZIO: ContratoDaAdmissao = {
   registroProfissional: null,
   dependentesIrrf: null,
   pensaoAlimenticiaPercentual: null,
+  auxilioMobilidade: null,
+  auxilioEducacao: null,
+  auxilioAlimentacao: null,
+  auxilioHomeOffice: null,
 };
 
 function diaCivil(data: Date): string {
@@ -280,6 +284,10 @@ export class ContratoColaboradorService {
           registroProfissional: enviado.registroProfissional,
           dependentesIrrf: enviado.dependentesIrrf,
           pensaoAlimenticiaPercentual: enviado.pensaoAlimenticiaPercentual,
+          auxilioMobilidade: enviado.auxilioMobilidade,
+          auxilioEducacao: enviado.auxilioEducacao,
+          auxilioAlimentacao: enviado.auxilioAlimentacao,
+          auxilioHomeOffice: enviado.auxilioHomeOffice,
           // Com linha do tempo, o espelho vem do vigente (abaixo), nunca do
           // corpo.
           ...(decisao.acao === "abrir_admissao"

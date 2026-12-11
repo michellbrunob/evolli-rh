@@ -191,3 +191,20 @@ repositório, nos testes, nos commits nem na PR.
   suave; "Selecione" fica em texto suave. E-mail e telefones ganham o ícone à esquerda; as
   datas, o calendário à esquerda; a data de nascimento mostra a idade à direita ("36 anos").
   Vale para Nova admissão e para a edição do colaborador (componente `CaixaComIcone`).
+
+### AJ-13 — Auxílios não tributáveis na Remuneração
+
+- **Pedido do RH:** na etapa de salário do colaborador, registrar os benefícios não tributáveis
+  que vêm no holerite e compõem o salário: auxílio mobilidade (código 48), educação (207),
+  alimentação (9382) e home office (208).
+- **Decisão da usuária (2026-12-11):** só na Remuneração (não passa pelo módulo de
+  Benefícios); valor mensal por pessoa; o salário bruto sofre os impostos (INSS e IRRF), os
+  auxílios não, e somam ao líquido: **salário final = líquido + auxílios**.
+- **Feito:** quatro colunas novas no contrato do vínculo (valor em reais, opcional, zero ou
+  mais; CHECK no banco) — migration `20261219100000_auxilios_nao_tributaveis`; API de admissão,
+  rascunho e edição do contrato gravam e devolvem os quatro. Na Nova admissão e na edição, a
+  Remuneração ganha os quatro campos em R$ (a ajuda mostra o código do holerite) e o "Salário
+  final", calculado e só de leitura. Na edição, campo vazio grava vazio.
+- **Fora desta entrega:** a aba Salários da ficha e a folha ainda não mostram os auxílios.
+- **Situação:** pronto (e2e da admissão e do contrato; 2743 testes de pessoas e clientes;
+  mutação no salário final: 3 falham).

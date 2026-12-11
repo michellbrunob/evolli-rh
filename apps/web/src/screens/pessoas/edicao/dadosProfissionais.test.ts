@@ -8,6 +8,7 @@ import {
   type ValoresProfissionais,
   dtoDoContrato,
   errosDaRecusaDoContrato,
+  profissionaisDe,
   validarProfissionais,
 } from "./dadosProfissionais";
 
@@ -22,7 +23,72 @@ const VALORES: ValoresProfissionais = {
   registroProfissional: "",
   dependentesIrrf: "",
   pensaoAlimenticiaPercentual: "",
+  auxilioMobilidade: "",
+  auxilioEducacao: "",
+  auxilioAlimentacao: "",
+  auxilioHomeOffice: "",
 };
+
+describe("T247 (AJ-13) — auxílios não tributáveis no contrato", () => {
+  it("o corpo leva os quatro: digitado em reais com ponto, vazio como null", () => {
+    const dto = dtoDoContrato({
+      ...VALORES,
+      auxilioMobilidade: "350,00",
+      auxilioAlimentacao: "1.200,50",
+      auxilioHomeOffice: "0,00",
+    });
+    expect(dto).toMatchObject({
+      auxilioMobilidade: "350.00",
+      auxilioEducacao: null,
+      auxilioAlimentacao: "1200.50",
+      auxilioHomeOffice: "0.00",
+    });
+  });
+
+  it("valor que não é reais: mensagem no campo", () => {
+    expect(
+      validarProfissionais({ ...VALORES, auxilioEducacao: "12,345" }),
+    ).toMatchObject({
+      auxilioEducacao: "Informe um valor em reais, como 350,00.",
+    });
+    expect(
+      validarProfissionais({ ...VALORES, auxilioEducacao: "" }),
+    ).not.toHaveProperty("auxilioEducacao");
+  });
+
+  it("o gravado volta na máscara da tela", () => {
+    const valores = profissionaisDe({
+      colaboradorId: "c-1",
+      empresaId: "e-1",
+      vinculo: {
+        id: "v-1",
+        matricula: null,
+        tipo: "clt",
+        situacao: "ativo",
+        dataAdmissao: "2026-01-05",
+        dataDesligamento: null,
+      },
+      contrato: {
+        nivel: null,
+        gestorDiretoId: null,
+        jornadaSemanalHoras: null,
+        escala: null,
+        salarioBruto: "5000.00",
+        conselhoProfissional: null,
+        registroProfissional: null,
+        dependentesIrrf: null,
+        pensaoAlimenticiaPercentual: null,
+        auxilioMobilidade: null,
+        auxilioEducacao: null,
+        auxilioAlimentacao: "1200.50",
+        auxilioHomeOffice: null,
+      },
+      atualizadoEm: "2026-12-11T10:00:00.000Z",
+    });
+    expect(valores.auxilioAlimentacao).toBe("1.200,50");
+    expect(valores.auxilioMobilidade).toBe("");
+  });
+});
 
 describe("T215 — corpo do contrato", () => {
   it("não leva o salário: ele muda pela aba Salários, com data", () => {

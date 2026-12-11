@@ -183,6 +183,34 @@ export class ContratoAdmissaoDto {
   @Matches(PERCENTUAL)
   @Validate(AteCemPorCento)
   pensaoAlimenticiaPercentual?: string | null;
+
+  /** T247 (AJ-13) — auxílio não tributável, em reais com ponto; zero ou mais. */
+  @Transform(({ value }) => texto(value))
+  @IsOptional()
+  @IsString()
+  @Matches(SALARIO)
+  auxilioMobilidade?: string | null;
+
+  /** T247 (AJ-13) — auxílio não tributável, em reais com ponto; zero ou mais. */
+  @Transform(({ value }) => texto(value))
+  @IsOptional()
+  @IsString()
+  @Matches(SALARIO)
+  auxilioEducacao?: string | null;
+
+  /** T247 (AJ-13) — auxílio não tributável, em reais com ponto; zero ou mais. */
+  @Transform(({ value }) => texto(value))
+  @IsOptional()
+  @IsString()
+  @Matches(SALARIO)
+  auxilioAlimentacao?: string | null;
+
+  /** T247 (AJ-13) — auxílio não tributável, em reais com ponto; zero ou mais. */
+  @Transform(({ value }) => texto(value))
+  @IsOptional()
+  @IsString()
+  @Matches(SALARIO)
+  auxilioHomeOffice?: string | null;
 }
 
 /** O contrato como a API devolve: decimais em texto com 2 casas. */
@@ -196,6 +224,10 @@ export interface ContratoDaAdmissao {
   registroProfissional: string | null;
   dependentesIrrf: number | null;
   pensaoAlimenticiaPercentual: string | null;
+  auxilioMobilidade: string | null;
+  auxilioEducacao: string | null;
+  auxilioAlimentacao: string | null;
+  auxilioHomeOffice: string | null;
 }
 
 const duasCasas = (v: string | null | undefined): string | null =>
@@ -215,6 +247,10 @@ export function contratoEnviado(
     registroProfissional: dto?.registroProfissional ?? null,
     dependentesIrrf: dto?.dependentesIrrf ?? null,
     pensaoAlimenticiaPercentual: duasCasas(dto?.pensaoAlimenticiaPercentual),
+    auxilioMobilidade: duasCasas(dto?.auxilioMobilidade),
+    auxilioEducacao: duasCasas(dto?.auxilioEducacao),
+    auxilioAlimentacao: duasCasas(dto?.auxilioAlimentacao),
+    auxilioHomeOffice: duasCasas(dto?.auxilioHomeOffice),
   };
 }
 
@@ -236,6 +272,10 @@ export function contratoGravado(
     dependentesIrrf: linha.dependentesIrrf,
     pensaoAlimenticiaPercentual:
       linha.pensaoAlimenticiaPercentual?.toFixed(2) ?? null,
+    auxilioMobilidade: linha.auxilioMobilidade?.toFixed(2) ?? null,
+    auxilioEducacao: linha.auxilioEducacao?.toFixed(2) ?? null,
+    auxilioAlimentacao: linha.auxilioAlimentacao?.toFixed(2) ?? null,
+    auxilioHomeOffice: linha.auxilioHomeOffice?.toFixed(2) ?? null,
   };
 }
 
@@ -307,6 +347,10 @@ export async function gravarContratoNaAdmissao(
       registroProfissional: enviado.registroProfissional,
       dependentesIrrf: enviado.dependentesIrrf,
       pensaoAlimenticiaPercentual: enviado.pensaoAlimenticiaPercentual,
+      auxilioMobilidade: enviado.auxilioMobilidade,
+      auxilioEducacao: enviado.auxilioEducacao,
+      auxilioAlimentacao: enviado.auxilioAlimentacao,
+      auxilioHomeOffice: enviado.auxilioHomeOffice,
     },
   });
   // T215 — o salário da admissão abre a linha do tempo salarial.

@@ -227,6 +227,10 @@ const ORDEM_DOS_ERROS: readonly CampoComErro[] = [
   "registroProfissional",
   "dependentesIrrf",
   "pensaoAlimenticiaPercentual",
+  "auxilioMobilidade",
+  "auxilioEducacao",
+  "auxilioAlimentacao",
+  "auxilioHomeOffice",
 ];
 
 const CAMPOS_PROFISSIONAIS: readonly CampoProfissional[] = [
@@ -240,6 +244,10 @@ const CAMPOS_PROFISSIONAIS: readonly CampoProfissional[] = [
   "registroProfissional",
   "dependentesIrrf",
   "pensaoAlimenticiaPercentual",
+  "auxilioMobilidade",
+  "auxilioEducacao",
+  "auxilioAlimentacao",
+  "auxilioHomeOffice",
 ];
 
 /** O contrato do vínculo principal: lido à parte (a página segue sem ele). */

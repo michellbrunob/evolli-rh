@@ -48,6 +48,12 @@ import {
   lerValorEmReais,
 } from "../salarioLiquido";
 import {
+  AUXILIOS_NAO_TRIBUTAVEIS,
+  ajudaDoAuxilio,
+  salarioFinal,
+} from "../auxiliosNaoTributaveis";
+import { completarReais, mascararReais } from "../../../format/moeda";
+import {
   type CampoProfissional,
   type ValoresProfissionais,
   MATRICULA_MAXIMO,
@@ -191,6 +197,8 @@ export function SecaoDadosProfissionais({
           pensaoPercentual:
             Number(valores.pensaoAlimenticiaPercentual.replace(",", ".")) || 0,
         });
+  // T247 (AJ-13) — salário final: o líquido mais os auxílios não tributáveis.
+  const final = salarioFinal(liquido, valores);
   const semConselho =
     valores.conselhoProfissional === "" ||
     valores.conselhoProfissional === "nenhum";
@@ -454,6 +462,49 @@ export function SecaoDadosProfissionais({
               readOnly
               placeholder="—"
               value={liquido === null ? "" : formatarReais(liquido)}
+            />
+          </div>
+        </LinhaDoCadastro>
+        {AUXILIOS_NAO_TRIBUTAVEIS.map(({ campo, rotulo, codigoNoHolerite }) => (
+          <LinhaDoCadastro
+            key={campo}
+            rotulo={rotulo}
+            ajuda={ajudaDoAuxilio(codigoNoHolerite)}
+            paraId={propsDoCampo(campo).id}
+          >
+            <div className="cadastro-etapas__com-prefixo">
+              <span aria-hidden="true">R$</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                placeholder="0,00"
+                value={valores[campo]}
+                onChange={(e) =>
+                  onAlterar(campo, mascararReais(e.target.value))
+                }
+                onBlur={(e) => {
+                  const completo = completarReais(e.target.value);
+                  if (completo !== valores[campo]) onAlterar(campo, completo);
+                }}
+                {...propsDoCampo(campo)}
+              />
+            </div>
+            {erroDe(campo)}
+          </LinhaDoCadastro>
+        ))}
+        <LinhaDoCadastro
+          rotulo="Salário final"
+          ajuda="Líquido mais os auxílios, que não têm INSS nem IRRF."
+          paraId={`${propsDoCampo("salarioBruto").id}-final`}
+        >
+          <div className="cadastro-etapas__com-prefixo">
+            <span aria-hidden="true">R$</span>
+            <input
+              id={`${propsDoCampo("salarioBruto").id}-final`}
+              type="text"
+              readOnly
+              placeholder="—"
+              value={final === null ? "" : formatarReais(final)}
             />
           </div>
         </LinhaDoCadastro>

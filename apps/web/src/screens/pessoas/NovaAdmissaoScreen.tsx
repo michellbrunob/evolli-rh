@@ -150,6 +150,11 @@ import {
   formatarReais,
   lerValorEmReais,
 } from "./salarioLiquido";
+import {
+  AUXILIOS_NAO_TRIBUTAVEIS,
+  ajudaDoAuxilio,
+  salarioFinal,
+} from "./auxiliosNaoTributaveis";
 import { completarReais, mascararReais } from "../../format/moeda";
 import {
   type TabelaHorarioApi,
@@ -348,6 +353,11 @@ type CampoErro =
   | "registroProfissional"
   | "dependentesIrrf"
   | "pensaoAlimenticiaPercentual"
+  // T247 (AJ-13) — auxílios não tributáveis.
+  | "auxilioMobilidade"
+  | "auxilioEducacao"
+  | "auxilioAlimentacao"
+  | "auxilioHomeOffice"
   // T183 — jornada de trabalho opcional (só o RH a vê).
   | "jornada"
   | "geral";
@@ -438,6 +448,10 @@ const CAMPOS_DA_ETAPA: readonly (readonly CampoErro[])[] = [
     "registroProfissional",
     "dependentesIrrf",
     "pensaoAlimenticiaPercentual",
+    "auxilioMobilidade",
+    "auxilioEducacao",
+    "auxilioAlimentacao",
+    "auxilioHomeOffice",
     "equipe",
     "lotacao",
     "jornada",
@@ -825,6 +839,11 @@ interface Campos {
   registroProfissional: string;
   dependentesIrrf: string;
   pensaoAlimenticiaPercentual: string;
+  /** T247 (AJ-13) — auxílios não tributáveis, como digitados ("350,00"). */
+  auxilioMobilidade: string;
+  auxilioEducacao: string;
+  auxilioAlimentacao: string;
+  auxilioHomeOffice: string;
 }
 
 const CONTATOS_VAZIOS: ValoresContatos = {
@@ -847,6 +866,10 @@ const CAMPOS_DO_CONTRATO = [
   "registroProfissional",
   "dependentesIrrf",
   "pensaoAlimenticiaPercentual",
+  "auxilioMobilidade",
+  "auxilioEducacao",
+  "auxilioAlimentacao",
+  "auxilioHomeOffice",
 ] as const satisfies readonly (keyof Campos)[];
 
 const CAMPOS_VAZIOS: Campos = {
@@ -860,6 +883,10 @@ const CAMPOS_VAZIOS: Campos = {
   registroProfissional: "",
   dependentesIrrf: "",
   pensaoAlimenticiaPercentual: "",
+  auxilioMobilidade: "",
+  auxilioEducacao: "",
+  auxilioAlimentacao: "",
+  auxilioHomeOffice: "",
   nome: "",
   matricula: "",
   tipo: "",
@@ -2056,6 +2083,13 @@ export function NovaAdmissaoScreen({
         ? { dependentesIrrf: Number(campos.dependentesIrrf.trim()) }
         : {}),
       ...(pensao ? { pensaoAlimenticiaPercentual: pensao } : {}),
+      // T247 (AJ-13) — só os auxílios digitados (zero também vai).
+      ...Object.fromEntries(
+        AUXILIOS_NAO_TRIBUTAVEIS.flatMap(({ campo }) => {
+          const valor = lerValorEmReais(campos[campo]);
+          return valor === null ? [] : [[campo, valor.toFixed(2)]];
+        }),
+      ),
     };
     return Object.keys(bloco).length > 0 ? bloco : null;
   }
@@ -2521,6 +2555,10 @@ export function NovaAdmissaoScreen({
   });
   const salarioLiquidoExibido =
     salarioLiquido === null ? "" : formatarReais(salarioLiquido);
+  // T247 (AJ-13) — salário final: o líquido mais os auxílios não tributáveis.
+  const salarioFinalCalculado = salarioFinal(salarioLiquido, campos);
+  const salarioFinalExibido =
+    salarioFinalCalculado === null ? "" : formatarReais(salarioFinalCalculado);
 
   /** T209 — id, estado inválido e descrição do erro de um campo da linha. */
   function propsDoCampo(campo: CampoErro) {
@@ -3281,6 +3319,52 @@ export function NovaAdmissaoScreen({
                     readOnly
                     placeholder="—"
                     value={salarioLiquidoExibido}
+                  />
+                </div>
+              </LinhaDoCadastro>
+              {AUXILIOS_NAO_TRIBUTAVEIS.map(
+                ({ campo, rotulo, codigoNoHolerite }) => (
+                  <LinhaDoCadastro
+                    key={campo}
+                    rotulo={rotulo}
+                    ajuda={ajudaDoAuxilio(codigoNoHolerite)}
+                    paraId={ID_DO_CAMPO[campo]}
+                  >
+                    <div className="cadastro-etapas__com-prefixo">
+                      <span aria-hidden="true">R$</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0,00"
+                        value={campos[campo]}
+                        onChange={(e) =>
+                          atualizar(campo, mascararReais(e.target.value), campo)
+                        }
+                        onBlur={(e) => {
+                          const completo = completarReais(e.target.value);
+                          if (completo !== campos[campo])
+                            atualizar(campo, completo, campo);
+                        }}
+                        {...propsDoCampo(campo)}
+                      />
+                    </div>
+                    {erroDoCampo(campo)}
+                  </LinhaDoCadastro>
+                ),
+              )}
+              <LinhaDoCadastro
+                rotulo="Salário final"
+                ajuda="Líquido mais os auxílios, que não têm INSS nem IRRF."
+                paraId="nova-admissao-salario-final"
+              >
+                <div className="cadastro-etapas__com-prefixo">
+                  <span aria-hidden="true">R$</span>
+                  <input
+                    id="nova-admissao-salario-final"
+                    type="text"
+                    readOnly
+                    placeholder="—"
+                    value={salarioFinalExibido}
                   />
                 </div>
               </LinhaDoCadastro>

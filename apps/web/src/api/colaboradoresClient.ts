@@ -325,6 +325,11 @@ export interface ContratoAdmissaoApi {
   registroProfissional?: string;
   dependentesIrrf?: number;
   pensaoAlimenticiaPercentual?: string;
+  /** T247 (AJ-13) — auxílios não tributáveis, em reais com ponto ("350.00"). */
+  auxilioMobilidade?: string;
+  auxilioEducacao?: string;
+  auxilioAlimentacao?: string;
+  auxilioHomeOffice?: string;
 }
 
 /** T209 — o contrato como o servidor o gravou (decimais em 2 casas). */
