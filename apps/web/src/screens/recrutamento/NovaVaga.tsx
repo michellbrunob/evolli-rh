@@ -2051,6 +2051,7 @@ export function NovaVaga({
     <>
       {janelaDeSaida}
       <CadastroEmEtapas
+        className="recrut-nova-vaga"
         tituloId={RECRUTAMENTO_TITULO_ID}
         titulo={titulo}
         descricao={

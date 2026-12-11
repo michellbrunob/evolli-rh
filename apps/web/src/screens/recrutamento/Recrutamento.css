@@ -496,6 +496,7 @@ input.recrut__campo-texto {
 
 .recrut__contador--no-campo {
   position: absolute;
+  font-size: 0.78125rem;
   top: calc(var(--touch-target) / 2);
   right: var(--campo-recuo);
   transform: translateY(-50%);

@@ -156,7 +156,8 @@
   min-height: 32px;
   padding: 0 var(--space-xs);
   border: 0;
-  border-radius: var(--radius-botao);
+  /* T249 — igual ao "Ordenar" da lista de vagas. */
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--color-ink);
   font: inherit;

@@ -1352,3 +1352,18 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* T249 — Nova vaga: rótulo em 230px, 24px até o campo e o campo ocupando o
+   resto do conteúdo, como na referência (as escolhas de contrato cabem numa
+   linha e os campos em dupla ficam mais largos). Só nesta tela; o cadastro
+   de colaborador segue a medida dele. */
+.recrut-nova-vaga .cadastro-etapas__conteudo {
+  max-width: 56rem;
+}
+
+@media (min-width: 641px) {
+  .recrut-nova-vaga .cadastro-etapas__linha-cadastro {
+    grid-template-columns: minmax(0, 230px) minmax(0, 1fr);
+    column-gap: var(--space-lg);
+  }
+}

@@ -1345,7 +1345,7 @@ export function DetalheDaVaga({
             <button type="button" className="recrut-detalhe__ordenar">
               <span className="recrut__mudo">Ordenar:</span>{" "}
               <strong>{ordemAtual.rotulo}</strong>
-              <IconeAbrir tamanho={12} />
+              <IconeAbrir tamanho={14} />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent>
