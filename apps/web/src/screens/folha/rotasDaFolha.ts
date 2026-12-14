@@ -4,15 +4,18 @@
  *
  *   #/folha[?ano=AAAA]                       as competências do ano
  *   #/folha/configuracao                     quem faz, datas, rubricas, integrações
+ *   #/folha/primeira                         a primeira folha (tela única)
  *   #/folha/<folhaId>                        a folha da competência
  *   #/folha/<folhaId>/pessoas/<folhaPessoaId> a prévia individual
  */
 export const ROTA_DA_FOLHA = "#/folha";
 export const ROTA_DA_CONFIGURACAO_DA_FOLHA = "#/folha/configuracao";
+export const ROTA_DA_PRIMEIRA_FOLHA = "#/folha/primeira";
 
 export type RotaDaFolha =
   | { readonly tela: "ano"; readonly ano: number | null }
   | { readonly tela: "configuracao" }
+  | { readonly tela: "primeira" }
   | { readonly tela: "folha"; readonly folhaId: string }
   | {
       readonly tela: "pessoa";
@@ -37,6 +40,7 @@ export function rotaDaFolhaDoFragmento(fragmento: string): RotaDaFolha | null {
   }
   if (caminho === ROTA_DA_CONFIGURACAO_DA_FOLHA)
     return { tela: "configuracao" };
+  if (caminho === ROTA_DA_PRIMEIRA_FOLHA) return { tela: "primeira" };
   const p = PESSOA.exec(caminho);
   if (p) {
     return {
@@ -58,6 +62,8 @@ export function fragmentoDaRotaDaFolha(rota: RotaDaFolha): string {
         : `${ROTA_DA_FOLHA}?ano=${rota.ano}`;
     case "configuracao":
       return ROTA_DA_CONFIGURACAO_DA_FOLHA;
+    case "primeira":
+      return ROTA_DA_PRIMEIRA_FOLHA;
     case "folha":
       return `${ROTA_DA_FOLHA}/${rota.folhaId}`;
     case "pessoa":

@@ -493,7 +493,8 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
   {
     // T258 — Folha de Pagamento (Remuneração › Folha de Pagamento): a folha
     // de cada competência, da abertura ao fechamento. RH, DP e o master
-    // técnico (cargo de confiança, decisão de 14/12/2026) operam.
+    // técnico (cargo de confiança, decisão de 14/12/2026) operam; o
+    // financeiro só consulta e exporta.
     titulo: "Folha de Pagamento",
     icone: "folha",
     destinos: [
@@ -502,7 +503,7 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
         label: "Folha de Pagamento",
         subRotulo: "Competências, conferência e fechamento",
         estado: "funcional",
-        papeis: ["rh", "dp", "master_tecnico"],
+        papeis: ["rh", "dp", "master_tecnico", "financeiro"],
       },
     ],
   },
@@ -1004,7 +1005,7 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "importar-colaboradores",
     "politicas-ferias",
     "beneficios",
-    // T258 — Folha de Pagamento: RH e DP (o master técnico não).
+    // T258 — Folha de Pagamento: RH e DP operam.
     "folha-de-pagamento",
     // T224 — Portal do colaborador (convites e aprovação de dados).
     "portal-colaborador",
@@ -1046,7 +1047,7 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "importar-colaboradores",
     "politicas-ferias",
     "beneficios",
-    // T258 — Folha de Pagamento: RH e DP (o master técnico não).
+    // T258 — Folha de Pagamento: RH e DP operam.
     "folha-de-pagamento",
     // T224 — Portal do colaborador (convites e aprovação de dados).
     "portal-colaborador",
@@ -1138,6 +1139,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "roadmap",
   ],
   financeiro: [
+    // T258 — Folha de Pagamento: só leitura e exportação (14/12/2026).
+    "folha-de-pagamento",
     "configuracoes",
     "configuracoes-aparencia",
     "configuracoes-novidades",

@@ -15,7 +15,12 @@ import { plural } from "../../format/plural";
 import { IconeVoltar } from "../../ui/icones";
 import { baixarArquivo } from "../dashboard/exportacao";
 import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
-import { nomeDaPlanilhaDaFolha, planilhaDaFolha } from "./exportarFolha";
+import {
+  nomeDaPlanilhaDaFolha,
+  nomeDaPlanilhaDoAno,
+  planilhaDaFolha,
+  planilhaDoAno,
+} from "./exportarFolha";
 import { LIMITES_DA_FOLHA, mensagemDoCampo } from "./textosDaFolha";
 
 export function Voltar({
@@ -198,6 +203,24 @@ export async function exportarPlanilhaDaFolha(
   baixarArquivo(
     planilhaDaFolha(folha),
     nomeDaPlanilhaDaFolha(folha.competencia),
+    TIPO_MIME_XLSX,
+  );
+  return null;
+}
+
+/** Exporta o ano (uma aba por mês), registrando antes na trilha (R-227). */
+export async function exportarPlanilhaDoAno(
+  ano: number,
+  folhas: readonly FolhaDaCompetencia[],
+): Promise<string | null> {
+  try {
+    await registrarExportacao("folha_de_pagamento");
+  } catch {
+    return MENSAGEM_EXPORTACAO_NAO_REGISTRADA;
+  }
+  baixarArquivo(
+    planilhaDoAno(ano, folhas),
+    nomeDaPlanilhaDoAno(ano),
     TIPO_MIME_XLSX,
   );
   return null;

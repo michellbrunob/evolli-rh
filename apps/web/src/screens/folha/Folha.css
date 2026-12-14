@@ -474,3 +474,137 @@
     flex: 1 1 auto;
   }
 }
+
+/* ---- T258, paridade (entrega 1): lista do ano e primeira folha ---- */
+.folha__cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--space-sm);
+}
+
+.folha__cartao {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-xxs);
+  padding: var(--space-md);
+  border: 1px solid var(--divisor-cor);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+}
+
+.folha__cartao h2 {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+
+.folha__cartao-valor {
+  color: var(--color-ink);
+  font-size: 1.375rem;
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.folha__cartao .evolli-button {
+  margin-top: var(--space-xs);
+}
+
+.folha__alerta-curto {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  color: var(--color-warning-ink, var(--color-ink));
+  font-size: var(--text-caption);
+}
+
+.folha__tabela .folha__alerta-curto {
+  display: flex;
+}
+
+.folha__acoes-da-linha {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+}
+
+.folha__linha-clicavel {
+  cursor: pointer;
+}
+
+.folha__linha-clicavel:hover {
+  background: var(--surface-neutral);
+}
+
+.folha__passos {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+  padding-left: var(--space-md);
+}
+
+.folha__primeira {
+  display: grid;
+  grid-template-columns: minmax(0, 40rem) minmax(15rem, 20rem);
+  align-items: start;
+  gap: var(--space-lg);
+}
+
+.folha__resumo {
+  position: sticky;
+  top: calc(var(--altura-topo, 4rem) + var(--space-sm));
+  display: grid;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border: 1px solid var(--divisor-cor);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+}
+
+.folha__resumo h2 {
+  margin: 0;
+  font-size: var(--text-body, 0.9375rem);
+}
+
+.folha__resumo dl {
+  display: grid;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.folha__resumo dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.folha__resumo dt {
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.folha__resumo dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.folha__opcoes--linha {
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+}
+
+.folha__opcoes--linha .folha__opcao {
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .folha__primeira {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .folha__resumo {
+    position: static;
+  }
+}

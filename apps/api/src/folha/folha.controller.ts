@@ -148,10 +148,17 @@ export class FolhaController {
   })
   previaDaAbertura(
     @Query("competencia") competencia: string | undefined,
+    @Query("diaFechamento") diaFechamento: string | undefined,
+    @Query("diaPagamento") diaPagamento: string | undefined,
+    @Query("pagamentoMesSeguinte") pagamentoMesSeguinte: string | undefined,
     @CurrentUser() actor: AccessUser,
     @Req() req: Request,
   ) {
-    return this.folha.previaDaAbertura(competencia, this.ctx(actor, req));
+    return this.folha.previaDaAbertura(
+      competencia,
+      { diaFechamento, diaPagamento, pagamentoMesSeguinte },
+      this.ctx(actor, req),
+    );
   }
 
   @Post(":folhaId/excluir")

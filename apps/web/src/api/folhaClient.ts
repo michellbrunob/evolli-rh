@@ -7,7 +7,9 @@
  *   POST  /v1/folha/rubricas
  *   PATCH /v1/folha/rubricas/:rubricaId
  *   GET   /v1/folha/competencias?ano=AAAA               os 12 meses do ano
- *   POST  /v1/folha/competencias                        abrir a competência
+ *   GET   /v1/folha/competencias/previa?competencia=…   primeira folha: quem entra
+ *   POST  /v1/folha/competencias                        abrir (ou criar pela base)
+ *   POST  /v1/folha/:folhaId/excluir                    excluir a folha não fechada
  *   GET   /v1/folha/:folhaId                            a folha (prévia ou fechada)
  *   GET   /v1/folha/:folhaId/historico
  *   GET   /v1/folha/:folhaId/holerites
@@ -83,9 +85,13 @@ export interface ConfiguracaoDaFolha {
   readonly configurada: boolean;
   readonly diaFechamento: number | null;
   readonly diaPagamento: number | null;
+  /** true = mês seguinte; false = mesmo mês; null = configuração antiga. */
+  readonly pagamentoMesSeguinte: boolean | null;
   readonly responsavel: ResponsavelDaFolha | null;
   readonly responsavelNome: string | null;
   readonly observacao: string | null;
+  readonly anosComFolha: readonly number[];
+  readonly permissoes: { readonly editar: boolean };
   readonly integracoes: readonly IntegracaoDaFolha[];
 }
 
@@ -108,6 +114,20 @@ export interface MesDoAno {
   readonly totais: Totais | null;
   readonly dataFechamento: string | null;
   readonly dataPagamento: string | null;
+  /** Pagamento depois do 5º dia útil do mês seguinte (CLT, art. 459). */
+  readonly pagamentoForaDoPrazo: boolean;
+  /** A folha mais recente antes deste mês (base para criar). */
+  readonly baseFolhaId: string | null;
+}
+
+export interface PreviaDaAbertura {
+  readonly competencia: string;
+  readonly pessoas: number;
+  readonly salarios: number;
+  readonly semSalario: number;
+  readonly dataFechamento: string | null;
+  readonly dataPagamento: string | null;
+  readonly pagamentoForaDoPrazo: boolean;
 }
 
 export interface OcorrenciaDaPessoa {
@@ -185,6 +205,7 @@ export interface FolhaDaCompetencia {
     readonly editar: boolean;
     readonly conduzir: boolean;
     readonly reabrir: boolean;
+    readonly excluir: boolean;
   };
 }
 
@@ -248,6 +269,7 @@ export interface HoleriteDaFolha {
 export interface ConfiguracaoParaSalvar {
   readonly diaFechamento: number | null;
   readonly diaPagamento: number | null;
+  readonly pagamentoMesSeguinte: boolean | null;
   readonly responsavel: ResponsavelDaFolha | null;
   readonly responsavelNome: string | null;
   readonly observacao: string | null;
@@ -349,10 +371,30 @@ export const folhaClient = {
     ),
   ano: (ano: number) =>
     pedir<MesDoAno[]>(`/folha/competencias?ano=${encodeURIComponent(ano)}`),
-  abrir: (competencia: string) =>
+  previaDaAbertura: (
+    competencia: string,
+    datas: {
+      diaFechamento: number | null;
+      diaPagamento: number | null;
+      pagamentoMesSeguinte: boolean | null;
+    },
+  ) => {
+    const q = new URLSearchParams({ competencia });
+    if (datas.diaFechamento !== null)
+      q.set("diaFechamento", String(datas.diaFechamento));
+    if (datas.diaPagamento !== null)
+      q.set("diaPagamento", String(datas.diaPagamento));
+    if (datas.pagamentoMesSeguinte !== null)
+      q.set("pagamentoMesSeguinte", String(datas.pagamentoMesSeguinte));
+    return pedir<PreviaDaAbertura>(`/folha/competencias/previa?${q}`);
+  },
+  abrir: (competencia: string, baseFolhaId?: string) =>
     pedir<{ folhaId: string; criada: boolean }>("/folha/competencias", "POST", {
       competencia,
+      ...(baseFolhaId ? { baseFolhaId } : {}),
     }),
+  excluir: (folhaId: string, versao: number) =>
+    pedir<{ excluida: true }>(`${f(folhaId)}/excluir`, "POST", { versao }),
   folha: (folhaId: string) => pedir<FolhaDaCompetencia>(f(folhaId)),
   historico: (folhaId: string) =>
     pedir<EventoDaFolha[]>(`${f(folhaId)}/historico`),

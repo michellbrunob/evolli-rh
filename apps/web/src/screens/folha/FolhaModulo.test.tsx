@@ -69,6 +69,8 @@ function mesesDe2026(): MesDoAno[] {
       totais: aberta ? totais(500000, 30000) : null,
       dataFechamento: aberta ? "2026-11-25" : null,
       dataPagamento: aberta ? "2026-12-05" : null,
+      pagamentoForaDoPrazo: false,
+      baseFolhaId: competencia > "2026-11" ? FOLHA_ID : null,
     };
   });
 }
@@ -157,7 +159,7 @@ function folhaSintetica(
       porCodigo: { encargos_nao_informados: 1, ativo_fora_da_folha: 1 },
       resultado: "falta_ciencia",
     },
-    permissoes: { editar: true, conduzir: true, reabrir: true },
+    permissoes: { editar: true, conduzir: true, reabrir: true, excluir: true },
     ...mudar,
   };
 }
@@ -206,15 +208,31 @@ function previaSintetica(): PreviaDaPessoa {
 
 type ClienteFalso = { [K in keyof ClienteDaFolha]: Mock };
 
+const CONFIG_VAZIA = {
+  configurada: false,
+  diaFechamento: null,
+  diaPagamento: null,
+  pagamentoMesSeguinte: null,
+  responsavel: null,
+  responsavelNome: null,
+  observacao: null,
+  anosComFolha: [],
+  permissoes: { editar: true },
+  integracoes: [],
+};
+
 function clienteFalso(): ClienteFalso {
   return {
     configuracao: vi.fn().mockResolvedValue({
       configurada: true,
       diaFechamento: 25,
       diaPagamento: 5,
+      pagamentoMesSeguinte: true,
       responsavel: "equipe_interna",
       responsavelNome: null,
       observacao: null,
+      anosComFolha: [2026],
+      permissoes: { editar: true },
       integracoes: [
         { id: "ponto", situacao: "aguardando_decisao" },
         { id: "esocial", situacao: "aguardando_decisao" },
@@ -248,6 +266,16 @@ function clienteFalso(): ClienteFalso {
     alterarRubrica: vi.fn(),
     ano: vi.fn().mockResolvedValue(mesesDe2026()),
     abrir: vi.fn().mockResolvedValue({ folhaId: FOLHA_ID, criada: true }),
+    previaDaAbertura: vi.fn().mockResolvedValue({
+      competencia: "2026-12",
+      pessoas: 3,
+      salarios: 620000,
+      semSalario: 1,
+      dataFechamento: "2026-12-25",
+      dataPagamento: "2027-01-05",
+      pagamentoForaDoPrazo: false,
+    }),
+    excluir: vi.fn().mockResolvedValue({ excluida: true }),
     folha: vi.fn().mockResolvedValue(folhaSintetica()),
     historico: vi.fn().mockResolvedValue([
       {
@@ -306,7 +334,7 @@ afterEach(() => {
 });
 
 describe("T258 — rotas e valores", () => {
-  it("lê e escreve as quatro páginas", () => {
+  it("lê e escreve as cinco páginas", () => {
     expect(rotaDaFolhaDoFragmento("#/folha")).toEqual({
       tela: "ano",
       ano: null,
@@ -322,6 +350,12 @@ describe("T258 — rotas e valores", () => {
     expect(rotaDaFolhaDoFragmento("#/folha/configuracao")).toEqual({
       tela: "configuracao",
     });
+    expect(rotaDaFolhaDoFragmento("#/folha/primeira")).toEqual({
+      tela: "primeira",
+    });
+    expect(fragmentoDaRotaDaFolha({ tela: "primeira" })).toBe(
+      "#/folha/primeira",
+    );
     expect(rotaDaFolhaDoFragmento(`#/folha/${FOLHA_ID}`)).toEqual({
       tela: "folha",
       folhaId: FOLHA_ID,
@@ -365,34 +399,168 @@ describe("T258 — competências do ano", () => {
     const tabela = await screen.findByRole("table", {
       name: "Competências de 2026",
     });
-    expect(within(tabela).getAllByRole("row")).toHaveLength(13);
+    // Cabeçalho, 12 meses (dezembro primeiro) e o total do ano.
+    const linhas = within(tabela).getAllByRole("row");
+    expect(linhas).toHaveLength(14);
+    expect(
+      within(linhas[1]!).getByText("Dezembro de 2026"),
+    ).toBeInTheDocument();
     expect(within(tabela).getByText("Em preparação")).toBeInTheDocument();
     expect(
       screen.getByText(/não calcula INSS, IRRF nem FGTS/),
     ).toBeInTheDocument();
+    // Dezembro parte da folha de novembro (a base).
     fireEvent.click(
-      screen.getByRole("button", { name: "Abrir a folha de dezembro de 2026" }),
+      screen.getByRole("button", {
+        name: "Criar a folha de dezembro de 2026 a partir de novembro de 2026",
+      }),
     );
-    await waitFor(() => expect(cliente.abrir).toHaveBeenCalledWith("2026-12"));
+    await waitFor(() =>
+      expect(cliente.abrir).toHaveBeenCalledWith("2026-12", FOLHA_ID),
+    );
     await waitFor(() =>
       expect(window.location.hash).toBe(`#/folha/${FOLHA_ID}`),
     );
   });
 
-  it("sem configuração, pede para dizer quem faz a folha", async () => {
+  it("sem nenhuma folha: os três passos e a primeira folha", async () => {
+    cliente.configuracao.mockResolvedValue(CONFIG_VAZIA);
+    montar("#/folha");
+    expect(
+      await screen.findByText("Nenhuma folha criada ainda"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Criar a primeira folha" }),
+    );
+    await waitFor(() => expect(window.location.hash).toBe("#/folha/primeira"));
+  });
+
+  it("números do ano e filtros com contagem", async () => {
+    montar("#/folha");
+    const tabela = await screen.findByRole("table", {
+      name: "Competências de 2026",
+    });
+    expect(
+      screen.getByRole("heading", { name: "Fechado no ano" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("0 folhas fechadas de 1 criada"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 folha ainda em aberto")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Em aberto (1)" }));
+    expect(within(tabela).getAllByRole("row")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "Não criadas (11)" }));
+    expect(within(tabela).getAllByRole("row")).toHaveLength(13);
+  });
+
+  it("alerta de pagamento depois do 5º dia útil", async () => {
+    cliente.ano.mockResolvedValue(
+      mesesDe2026().map((m) =>
+        m.competencia === "2026-11" ? { ...m, pagamentoForaDoPrazo: true } : m,
+      ),
+    );
+    montar("#/folha");
+    expect(
+      await screen.findByText("Depois do 5º dia útil"),
+    ).toBeInTheDocument();
+  });
+
+  it("excluir pede confirmação e manda a versão atual", async () => {
+    montar("#/folha");
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Excluir a folha de novembro de 2026",
+      }),
+    );
+    const janela = await screen.findByRole("dialog", {
+      name: "Excluir a folha de novembro de 2026?",
+    });
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Excluir a folha" }),
+    );
+    await waitFor(() =>
+      expect(cliente.excluir).toHaveBeenCalledWith(FOLHA_ID, 3),
+    );
+    await waitFor(() => expect(cliente.ano).toHaveBeenCalledTimes(2));
+  });
+
+  it("só leitura (financeiro): ver e exportar, sem criar, configurar nem excluir", async () => {
     cliente.configuracao.mockResolvedValue({
-      configurada: false,
-      diaFechamento: null,
-      diaPagamento: null,
-      responsavel: null,
-      responsavelNome: null,
-      observacao: null,
-      integracoes: [],
+      ...(await cliente.configuracao()),
+      permissoes: { editar: false },
     });
     montar("#/folha");
     expect(
-      await screen.findByText("Antes da primeira folha, diga quem faz a folha"),
+      await screen.findByRole("button", {
+        name: "Ver a folha de novembro de 2026",
+      }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Exportar a folha de novembro de 2026",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Criar/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Excluir/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Configurar" })).toBeNull();
+  });
+
+  it("exporta o ano numa planilha, depois de registrar na trilha", async () => {
+    vi.mocked(registrarExportacao).mockResolvedValue(undefined);
+    montar("#/folha");
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Exportar o ano" }),
+    );
+    await waitFor(() => expect(baixarArquivo).toHaveBeenCalled());
+    expect(registrarExportacao).toHaveBeenCalledWith("folha_de_pagamento");
+    expect(vi.mocked(baixarArquivo).mock.calls[0]![1]).toBe("folha-2026.xlsx");
+  });
+});
+
+describe("T258 — primeira folha", () => {
+  it("resumo ao vivo; valida o dia; salva e cria a competência", async () => {
+    cliente.configuracao.mockResolvedValue(CONFIG_VAZIA);
+    cliente.salvarConfiguracao.mockResolvedValue({});
+    montar("#/folha/primeira");
+    await screen.findByRole("heading", { name: "Primeira folha" });
+    await waitFor(() =>
+      expect(cliente.previaDaAbertura).toHaveBeenCalledWith("2026-12", {
+        diaFechamento: 25,
+        diaPagamento: 5,
+        pagamentoMesSeguinte: true,
+      }),
+    );
+    const resumo = screen.getByRole("complementary", {
+      name: "Resumo da folha",
+    });
+    expect(await within(resumo).findByText("3 pessoas")).toBeInTheDocument();
+    expect(
+      within(resumo).getByText("1 pessoa sem salário no cadastro"),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("textbox", { name: /Paga no dia/ }), {
+      target: { value: "20" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Criar a folha" }));
+    expect(
+      await screen.findByText(/No mês seguinte, use um dia de 1 a 15/),
+    ).toBeInTheDocument();
+    expect(cliente.abrir).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByRole("textbox", { name: /Paga no dia/ }), {
+      target: { value: "5" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Criar a folha" }));
+    await waitFor(() => expect(cliente.abrir).toHaveBeenCalledWith("2026-12"));
+    expect(cliente.salvarConfiguracao).toHaveBeenCalledWith({
+      diaFechamento: 25,
+      diaPagamento: 5,
+      pagamentoMesSeguinte: true,
+      responsavel: "equipe_interna",
+      responsavelNome: null,
+      observacao: null,
+    });
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/folha/${FOLHA_ID}`),
+    );
   });
 });
 
@@ -534,7 +702,12 @@ describe("T258 — folha da competência", () => {
       folhaSintetica({
         situacao: "fechada",
         fechadaEm: "2026-11-26T12:00:00.000Z",
-        permissoes: { editar: true, conduzir: true, reabrir: false },
+        permissoes: {
+          editar: true,
+          conduzir: true,
+          reabrir: false,
+          excluir: false,
+        },
       }),
     );
     montar(`#/folha/${FOLHA_ID}`);
@@ -698,6 +871,8 @@ describe("T258 — configuração", () => {
     cliente.salvarConfiguracao.mockImplementation(async (c: object) => ({
       configurada: true,
       integracoes: [],
+      anosComFolha: [2026],
+      permissoes: { editar: true },
       ...c,
     }));
     montar("#/folha/configuracao");
@@ -724,6 +899,7 @@ describe("T258 — configuração", () => {
       expect(cliente.salvarConfiguracao).toHaveBeenCalledWith({
         diaFechamento: 25,
         diaPagamento: 5,
+        pagamentoMesSeguinte: true,
         responsavel: "escritorio_externo",
         responsavelNome: "Escritório Sintético",
         observacao: null,

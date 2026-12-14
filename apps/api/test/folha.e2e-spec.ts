@@ -384,7 +384,10 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
         `/v1/folha/competencias?ano=${HOJE.slice(0, 4)}`,
         financeiroA,
       ).expect(200);
-      await get("/v1/folha/configuracao", financeiroA).expect(200);
+      const cf = await get("/v1/folha/configuracao", financeiroA).expect(200);
+      expect(cf.body.permissoes).toEqual({ editar: false });
+      const crh = await get("/v1/folha/configuracao", rhA).expect(200);
+      expect(crh.body.permissoes).toEqual({ editar: true });
       const a = await post("/v1/folha/competencias", financeiroA).send({
         competencia: COMPETENCIA,
       });
@@ -938,6 +941,15 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
         semSalario: 0,
       });
       await get("/v1/folha/competencias/previa?competencia=x", rhA).expect(422);
+      // As datas digitadas (ainda não salvas) valem na prévia.
+      const d = await get(
+        `/v1/folha/competencias/previa?competencia=${MARCO}&diaFechamento=20&diaPagamento=5&pagamentoMesSeguinte=true`,
+        rhA,
+      ).expect(200);
+      expect(d.body).toMatchObject({
+        dataFechamento: `${MARCO}-20`,
+        dataPagamento: `${ABRIL}-05`,
+      });
     });
 
     it("mês seguinte pela base: copia o digitado, recalcula o cadastro e avança as datas", async () => {

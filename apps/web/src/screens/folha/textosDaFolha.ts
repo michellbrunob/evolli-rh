@@ -238,6 +238,7 @@ const MOTIVO_DO_CAMPO: Readonly<Record<string, string>> = {
   invalido: "Valor inválido.",
   fora_do_limite: "Fora do limite permitido.",
   indisponivel: "Opção indisponível.",
+  antes_do_fechamento: "O pagamento no mesmo mês vem no fechamento ou depois.",
 };
 
 export function mensagemDoCampo(motivo: string | undefined): string | null {

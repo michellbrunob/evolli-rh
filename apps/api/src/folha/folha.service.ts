@@ -138,6 +138,8 @@ export interface ConfiguracaoDaFolhaApi {
   observacao: string | null;
   /** Anos que têm folha (lista do ano, P-01). */
   anosComFolha: number[];
+  /** O que a conta pode fazer (o financeiro só lê). */
+  permissoes: { editar: boolean };
   integracoes: IntegracaoDaFolhaApi[];
 }
 
@@ -444,6 +446,7 @@ export class FolhaService {
       anosComFolha: [
         ...new Set(anos.map((a) => a.competencia.getUTCFullYear())),
       ].sort((a, b) => b - a),
+      permissoes: { editar: this.podeEditar(ctx) },
       responsavel: c?.responsavel ?? null,
       responsavelNome: c?.responsavelNome ?? null,
       observacao: c?.observacao ?? null,
@@ -795,6 +798,11 @@ export class FolhaService {
   /** Primeira folha (P-08): quem entra e a soma dos salários do cadastro. */
   async previaDaAbertura(
     competencia: unknown,
+    datasDigitadas: {
+      diaFechamento?: string | undefined;
+      diaPagamento?: string | undefined;
+      pagamentoMesSeguinte?: string | undefined;
+    },
     ctx: Ctx,
   ): Promise<PreviaDaAberturaApi> {
     const empresaId = this.empresa(ctx);
@@ -823,11 +831,27 @@ export class FolhaService {
     const cfg = await this.prisma.folhaConfiguracao.findUnique({
       where: { empresaId },
     });
+    // As datas do formulário (ainda não salvas) valem sobre as salvas.
+    const diaDe = (t: string | undefined, salvo: number | null) => {
+      if (t === undefined) return salvo;
+      const n = Number(t);
+      return t !== "" && inteiroNoIntervalo(n, 1, 31) ? n : null;
+    };
+    const mesSeguinte =
+      datasDigitadas.pagamentoMesSeguinte === undefined
+        ? (cfg?.pagamentoMesSeguinte ?? null)
+        : datasDigitadas.pagamentoMesSeguinte === "true";
     const datas = datasDaFolha(
       {
-        diaFechamento: cfg?.diaFechamento ?? null,
-        diaPagamento: cfg?.diaPagamento ?? null,
-        pagamentoMesSeguinte: cfg?.pagamentoMesSeguinte ?? null,
+        diaFechamento: diaDe(
+          datasDigitadas.diaFechamento,
+          cfg?.diaFechamento ?? null,
+        ),
+        diaPagamento: diaDe(
+          datasDigitadas.diaPagamento,
+          cfg?.diaPagamento ?? null,
+        ),
+        pagamentoMesSeguinte: mesSeguinte,
       },
       c,
     );

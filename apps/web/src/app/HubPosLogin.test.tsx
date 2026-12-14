@@ -291,7 +291,17 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
     ],
     // T238 — Suporte para todo papel do painel; o colaborador não tem.
     // T241 — o Roadmap também.
-    ["financeiro", ["Suporte", "Segurança", "Roadmap", "Configurações"]],
+    // T258 — a Folha de Pagamento, só leitura (14/12/2026).
+    [
+      "financeiro",
+      [
+        "Folha de Pagamento",
+        "Suporte",
+        "Segurança",
+        "Roadmap",
+        "Configurações",
+      ],
+    ],
     ["colaborador", ["Segurança", "Configurações"]],
     ["auditor", ["Suporte", "Segurança", "Roadmap", "Configurações"]],
     ["dpo", ["Suporte", "Segurança", "Roadmap", "Configurações"]],

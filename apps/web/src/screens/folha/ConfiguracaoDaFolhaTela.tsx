@@ -8,7 +8,6 @@ import type {
   ClienteDaFolha,
   ConfiguracaoDaFolha,
   NaturezaDaRubrica,
-  ResponsavelDaFolha,
   RubricaDaFolha,
 } from "../../api/folhaClient";
 import { Button, FormField, Modal, StatusBadge } from "../../components";
@@ -25,11 +24,17 @@ import {
 import { Esqueleto } from "../../ui/movimento";
 import { Voltar } from "./comunsDaFolha";
 import {
+  QuemFazEDatas,
+  type ValoresDeQuemFaz,
+  paraSalvar,
+  validarQuemFaz,
+  valoresDeQuemFaz,
+} from "./QuemFazEDatas";
+import {
   FOLHA_TITULO_ID,
   INTEGRACOES_DA_FOLHA,
   LIMITES_DA_FOLHA,
   NATUREZA_DA_RUBRICA,
-  RESPONSAVEL_DA_FOLHA,
   mensagemDoCampo,
   mensagemDoErro,
 } from "./textosDaFolha";
@@ -40,18 +45,6 @@ const SECOES: readonly SecaoDaPagina[] = [
   { id: "integracoes", rotulo: "Integrações", Icone: IconeLink },
 ];
 
-const RESPONSAVEIS: readonly ResponsavelDaFolha[] = [
-  "equipe_interna",
-  "escritorio_externo",
-  "software",
-];
-
-const dia = (t: string): number | null => {
-  if (!t.trim()) return null;
-  const n = Number(t);
-  return Number.isInteger(n) ? n : NaN;
-};
-
 export function ConfiguracaoDaFolhaTela({
   cliente,
   onVoltar,
@@ -61,17 +54,10 @@ export function ConfiguracaoDaFolhaTela({
   readonly onVoltar: () => void;
   readonly onAviso: (titulo: string, tom?: "sucesso" | "erro") => void;
 }) {
-  const id = useId();
   const [config, setConfig] = useState<ConfiguracaoDaFolha | null>(null);
   const [rubricas, setRubricas] = useState<readonly RubricaDaFolha[]>([]);
   const [falhou, setFalhou] = useState<string | null>(null);
-  const [responsavel, setResponsavel] = useState<ResponsavelDaFolha | null>(
-    null,
-  );
-  const [responsavelNome, setResponsavelNome] = useState("");
-  const [fechamento, setFechamento] = useState("");
-  const [pagamento, setPagamento] = useState("");
-  const [observacao, setObservacao] = useState("");
+  const [valores, setValores] = useState<ValoresDeQuemFaz | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [campos, setCampos] = useState<Readonly<Record<string, string>>>({});
   const [novaRubrica, setNovaRubrica] = useState(false);
@@ -79,11 +65,7 @@ export function ConfiguracaoDaFolhaTela({
 
   const preencher = (c: ConfiguracaoDaFolha) => {
     setConfig(c);
-    setResponsavel(c.responsavel);
-    setResponsavelNome(c.responsavelNome ?? "");
-    setFechamento(c.diaFechamento === null ? "" : String(c.diaFechamento));
-    setPagamento(c.diaPagamento === null ? "" : String(c.diaPagamento));
-    setObservacao(c.observacao ?? "");
+    setValores(valoresDeQuemFaz(c));
   };
 
   const carregar = useCallback(async () => {
@@ -105,30 +87,13 @@ export function ConfiguracaoDaFolhaTela({
   }, [carregar]);
 
   async function salvar() {
-    const erros: Record<string, string> = {};
-    const f = dia(fechamento);
-    const p = dia(pagamento);
-    if (f !== null && !(f >= 1 && f <= 31))
-      erros.diaFechamento = "fora_do_limite";
-    if (p !== null && !(p >= 1 && p <= 31))
-      erros.diaPagamento = "fora_do_limite";
-    if (
-      (responsavel === "escritorio_externo" || responsavel === "software") &&
-      !responsavelNome.trim()
-    ) {
-      erros.responsavelNome = "obrigatorio";
-    }
+    if (!valores) return;
+    const erros = validarQuemFaz(valores);
     setCampos(erros);
     if (Object.keys(erros).length > 0) return;
     setSalvando(true);
     try {
-      const c = await cliente.salvarConfiguracao({
-        diaFechamento: f,
-        diaPagamento: p,
-        responsavel,
-        responsavelNome: responsavelNome.trim() || null,
-        observacao: observacao.trim() || null,
-      });
+      const c = await cliente.salvarConfiguracao(paraSalvar(valores));
       preencher(c);
       onAviso("Configuração da folha salva");
     } catch (e) {
@@ -138,17 +103,6 @@ export function ConfiguracaoDaFolhaTela({
       setSalvando(false);
     }
   }
-
-  const erroDe = (campo: string, texto?: string) => {
-    const m = campos[campo];
-    if (!m) return {};
-    return {
-      error:
-        m === "fora_do_limite" && texto
-          ? texto
-          : (mensagemDoCampo(m) ?? "Valor inválido."),
-    };
-  };
 
   return (
     <div className="folha">
@@ -197,108 +151,19 @@ export function ConfiguracaoDaFolhaTela({
                 void salvar();
               }}
             >
-              <fieldset className="folha__opcoes">
-                <legend>Quem faz a folha</legend>
-                {RESPONSAVEIS.map((r) => (
-                  <label key={r} className="folha__opcao">
-                    <input
-                      type="radio"
-                      name={`${id}-responsavel`}
-                      checked={responsavel === r}
-                      onChange={() => setResponsavel(r)}
-                    />
-                    <span>
-                      <strong>{RESPONSAVEL_DA_FOLHA[r].rotulo}</strong>
-                      <span className="folha__suave">
-                        {RESPONSAVEL_DA_FOLHA[r].texto}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-              {responsavel === "escritorio_externo" ||
-              responsavel === "software" ? (
-                <FormField
-                  id={`${id}-responsavel-nome`}
-                  label={
-                    responsavel === "software"
-                      ? "Nome do sistema"
-                      : "Nome do escritório"
-                  }
-                  required
-                  {...erroDe("responsavelNome")}
-                >
-                  {(control) => (
-                    <input
-                      {...control}
-                      maxLength={LIMITES_DA_FOLHA.responsavelNome}
-                      value={responsavelNome}
-                      onChange={(e) => setResponsavelNome(e.target.value)}
-                    />
-                  )}
-                </FormField>
+              {valores ? (
+                <QuemFazEDatas
+                  valores={valores}
+                  onMudar={setValores}
+                  erros={campos}
+                  disabled={!config.permissoes.editar}
+                />
               ) : null}
-              <div className="folha__grade-2">
-                <FormField
-                  id={`${id}-fechamento`}
-                  label="Dia do fechamento"
-                  help="Dia do mês em que a folha fecha (1 a 31)."
-                  {...erroDe("diaFechamento", "Use um dia de 1 a 31.")}
-                >
-                  {(control) => (
-                    <input
-                      {...control}
-                      inputMode="numeric"
-                      value={fechamento}
-                      onChange={(e) =>
-                        setFechamento(
-                          e.target.value.replace(/\D/g, "").slice(0, 2),
-                        )
-                      }
-                    />
-                  )}
-                </FormField>
-                <FormField
-                  id={`${id}-pagamento`}
-                  label="Dia do pagamento"
-                  help="Depois do fechamento: no mesmo mês; antes, no mês seguinte."
-                  {...erroDe("diaPagamento", "Use um dia de 1 a 31.")}
-                >
-                  {(control) => (
-                    <input
-                      {...control}
-                      inputMode="numeric"
-                      value={pagamento}
-                      onChange={(e) =>
-                        setPagamento(
-                          e.target.value.replace(/\D/g, "").slice(0, 2),
-                        )
-                      }
-                    />
-                  )}
-                </FormField>
-              </div>
-              <FormField
-                id={`${id}-observacao`}
-                label="Observação"
-                help="Opcional: combinados com quem faz a folha."
-                {...erroDe("observacao")}
-              >
-                {(control) => (
-                  <textarea
-                    {...control}
-                    rows={3}
-                    maxLength={LIMITES_DA_FOLHA.observacao}
-                    value={observacao}
-                    onChange={(e) => setObservacao(e.target.value)}
-                  />
-                )}
-              </FormField>
               <div className="folha__acoes">
                 <Button
                   type="submit"
                   aria-busy={salvando || undefined}
-                  disabled={salvando}
+                  disabled={salvando || !config.permissoes.editar}
                 >
                   Salvar
                 </Button>
@@ -315,10 +180,15 @@ export function ConfiguracaoDaFolhaTela({
               <h2 id="folha-config-rubricas-titulo" tabIndex={-1}>
                 Rubricas
               </h2>
-              <Button variant="secondary" onClick={() => setNovaRubrica(true)}>
-                <IconeMais tamanho={16} />
-                Nova rubrica
-              </Button>
+              {config.permissoes.editar ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => setNovaRubrica(true)}
+                >
+                  <IconeMais tamanho={16} />
+                  Nova rubrica
+                </Button>
+              ) : null}
             </div>
             <p className="folha__suave">
               As rubricas do sistema não mudam. Incidências de INSS, IRRF e FGTS

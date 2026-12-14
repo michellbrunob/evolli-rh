@@ -88,3 +88,92 @@ export function planilhaDaFolha(folha: FolhaDaCompetencia): Uint8Array {
   };
   return montarXlsx([pessoas, rubricas]);
 }
+
+export const nomeDaPlanilhaDoAno = (ano: number) => `folha-${ano}.xlsx`;
+
+const MESES_CURTOS = [
+  "Jan",
+  "Fev",
+  "Mar",
+  "Abr",
+  "Mai",
+  "Jun",
+  "Jul",
+  "Ago",
+  "Set",
+  "Out",
+  "Nov",
+  "Dez",
+];
+
+/**
+ * O ano numa planilha: um resumo e uma aba por mês com folha (a mesma lista
+ * de pessoas da planilha do mês). Nunca a folha oficial.
+ */
+export function planilhaDoAno(
+  ano: number,
+  folhas: readonly FolhaDaCompetencia[],
+): Uint8Array {
+  const ordenadas = [...folhas].sort((a, b) =>
+    a.competencia.localeCompare(b.competencia),
+  );
+  const resumo: AbaXlsx = {
+    nome: "Resumo do ano",
+    larguras: [22, 18, 10, 16, 16, 16],
+    linhas: [
+      [
+        `Folhas de ${ano} no Evolli, para conferência. Não substitui a folha oficial nem os holerites.`,
+      ],
+      [],
+      [
+        "Competência",
+        "Situação",
+        "Pessoas",
+        "Proventos",
+        "Descontos",
+        "Líquido",
+      ],
+      ...ordenadas.map((f) => [
+        formatarCompetenciaPorExtenso(f.competencia),
+        f.situacao === "fechada"
+          ? "Fechada"
+          : f.situacao === "em_conferencia"
+            ? "Em conferência"
+            : "Em preparação",
+        f.pessoas.length,
+        reais(f.totais.proventos),
+        reais(f.totais.descontos),
+        reais(f.totais.liquido),
+      ]),
+    ],
+  };
+  const meses: AbaXlsx[] = ordenadas.map((f) => {
+    const [, m = "1"] = f.competencia.split("-");
+    return {
+      nome: `${MESES_CURTOS[Number(m) - 1]} ${ano}`,
+      larguras: [34, 14, 14, 16, 16, 16],
+      linhas: [
+        [avisoDaPlanilha(f)],
+        [],
+        ["Nome", "Matrícula", "Vínculo", "Proventos", "Descontos", "Líquido"],
+        ...f.pessoas.map((p) => [
+          p.nome,
+          p.matricula ?? "",
+          rotuloDoVinculo(p.tipoVinculo),
+          reais(p.totais.proventos),
+          reais(p.totais.descontos),
+          reais(p.totais.liquido),
+        ]),
+        [
+          "Total",
+          "",
+          "",
+          reais(f.totais.proventos),
+          reais(f.totais.descontos),
+          reais(f.totais.liquido),
+        ],
+      ],
+    };
+  });
+  return montarXlsx([resumo, ...meses]);
+}
