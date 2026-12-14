@@ -1,0 +1,165 @@
+# T258 — Folha de Pagamento: paridade com a referência
+
+Data: 14/12/2026. Mapeamento só de leitura: telas da referência (sem gravar nada na conta) e o
+código público das sete telas do módulo (lista do ano, primeira folha, planilha, pessoa,
+colunas, incluir e holerites) e dos utilitários de cálculo, tabelas e benefícios. Notas
+detalhadas ficam fora do repositório. Textos, marca e layout do Evolli seguem próprios; o que
+se replica são regras, fluxos, hierarquia e posição.
+
+Legenda da coluna Evolli: **tem**, **parcial**, **falta**, **diferente** (existe com outra
+lógica e precisa mudar).
+
+## 1. O que a referência é
+
+Uma **planilha de conferência** da folha, por mês e por empresa (CNPJ): uma linha por pessoa,
+uma coluna por rubrica, edição célula a célula estilo Excel com gravação imediata. Calcula só
+INSS e IRRF do empregado (CLT e aprendiz) e sugere o salário proporcional; avisa que o valor
+oficial é o da contabilidade. Não calcula FGTS, encargos, férias, 13º nem rescisão: entram à
+mão. Holerites chegam em PDF da contabilidade, são separados por pessoa no navegador e
+publicados no Portal.
+
+## 2. Mapa funcional × Evolli
+
+### 2.1 Lista do ano
+
+| R    | Regra da referência                                                                                                                                                                                                                    | Evolli                        |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| P-01 | Abas de ano (ano corrente + anos com folha), filtro na URL                                                                                                                                                                             | parcial (setas de ano)        |
+| P-02 | Três cartões: folha atual (líquido, variação vs mês anterior, prazos de fechamento e pagamento, abrir/criar), pago no ano (soma, mini gráfico das últimas folhas, aviso de não pagas), média por mês (comparação da atual com a média) | falta                         |
+| P-03 | Filtros Todas / Pagas / Em aberto / Não criadas, com contagem                                                                                                                                                                          | falta                         |
+| P-04 | Tabela de 12 meses (dez → jan): competência, situação, pessoas, ganhos, descontos, líquido; linha inteira clicável; rodapé "total pago no ano" com média                                                                               | parcial                       |
+| P-05 | Menu por mês: abrir; usar como base para o mês seguinte (se ele não existe); exportar o mês; reabrir (só paga); excluir (só não paga, irreversível, volta a "não criada")                                                              | falta (sem excluir, sem base) |
+| P-06 | Exportar o ano (.xlsx, uma aba por mês)                                                                                                                                                                                                | falta                         |
+| P-07 | Estado vazio com 3 passos e botão de configurar a primeira folha                                                                                                                                                                       | parcial                       |
+
+### 2.2 Primeira folha e criação dos meses seguintes
+
+| R    | Regra                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Evolli                                        |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| P-08 | Tela única: competência (mês/ano), datas (fecha no dia 1–31, padrão 25; paga em "N do mês seguinte" 1–15 ou "N do mesmo mês" 1–31, padrão 5 do seguinte; dia limitado ao último do mês; pagamento depois do fechamento), quem faz (interna / escritório com nome / software com nome), observações; resumo lateral ao vivo (competência, datas, quem faz, quem entra com contagem, líquido estimado = salários do cadastro) e "gerar folha" com progresso | diferente (configuração separada da abertura) |
+| P-09 | Meses seguintes em um clique: base = folha mais recente anterior; copia pessoas, valores (inclusive INSS/IRRF), datas avançadas pelo mesmo número de meses, quem faz e CNPJ; não copia observações; salário recalculado do cadastro; marcas de "digitado à mão" vêm, menos salário e benefícios                                                                                                                                                           | falta                                         |
+| P-10 | Criar repetida devolve a existente ("já existia, abrindo")                                                                                                                                                                                                                                                                                                                                                                                                | tem (idempotente)                             |
+| P-11 | Ao abrir folha não paga: inclui quem falta, retira quem saiu do mês ou é de outro CNPJ (menos incluídos à mão) e atualiza salário, benefícios, horas e faltas sem tocar no que foi digitado                                                                                                                                                                                                                                                               | parcial (botão "atualizar com o cadastro")    |
+| P-12 | Quem entra: ativo, admitido até o último dia do mês e não desligado antes do dia 1; sem CNPJ = empresa principal; outro CNPJ do grupo fica fora sem aparecer                                                                                                                                                                                                                                                                                              | parcial                                       |
+
+### 2.3 Situação da folha
+
+| R    | Regra                                                                                                                                                                            | Evolli                                               |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| P-13 | Três situações: a fazer → em andamento (alguém mexeu) → paga. "Fechar" = marcar como paga, depois de uma revisão; paga trava a edição; reabrir volta a em andamento              | diferente (em preparação → em conferência → fechada) |
+| P-14 | Ao marcar como paga grava totais (bruto = ganhos + adicionais, descontos, líquido), quem e quando; exige fila de gravação vazia                                                  | parcial                                              |
+| P-15 | Revisão ao fechar: único bloqueio = líquido negativo; alertas = líquido zerado, CLT sem INSS (quando o cálculo daria valor), INSS/IRRF diferente do cálculo, ativo fora da folha | parcial (regras próprias)                            |
+
+### 2.4 Planilha
+
+| R    | Regra                                                                                                                                                                                                                       | Evolli                                                                                                     |
+| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| P-16 | Grade pessoas × colunas; colunas fixas (seleção, colaborador                                                                                                                                                                | líquido, ações); grupos Ganhos, Descontos, Adicionais, Custo da empresa (some se vazio), cada um com total | falta (lista + janela por pessoa) |
+| P-17 | Edição estilo Excel: clique abre o editor; Enter/Tab/setas confirmam e andam; Esc cancela; Delete zera; digitar número começa a edição; desfazer com Ctrl+Z (30 passos); vazio = 0; texto inválido descartado               | falta                                                                                                      |
+| P-18 | Barra de fórmula com a origem do valor e a memória de cálculo                                                                                                                                                               | parcial (memória por lançamento)                                                                           |
+| P-19 | Toda edição marca "digitado à mão" (quem, quando); só "usar cálculo" devolve ao automático                                                                                                                                  | parcial                                                                                                    |
+| P-20 | Gravação imediata por célula; pendências guardadas no navegador por 7 dias; repetição automática (10 s sem rede, 20 s em erro); aviso ao sair com algo não salvo                                                            | falta                                                                                                      |
+| P-21 | Conflito por célula: envia o valor visto e o novo; se o servidor tem outro, oferece ver o atual ou gravar o meu                                                                                                             | diferente (versão da folha inteira)                                                                        |
+| P-22 | Busca por nome, CPF e cargo sem acento; atalhos Todos / Incluídos agora / Com alerta / Editados; filtros departamento, centro de custo, tipo de contratação, situação; 25/50/100 por página; totais sempre da folha inteira | parcial                                                                                                    |
+| P-23 | Seleção de linhas com barra flutuante (calcular, remover)                                                                                                                                                                   | falta                                                                                                      |
+| P-24 | Origens: cadastro, benefícios, férias e ausências, calculado, digitado por fulano, lançado na folha, "preencha se a contabilidade informar"                                                                                 | parcial                                                                                                    |
+
+### 2.5 Colunas (rubricas)
+
+| R    | Regra                                                                                                                                                                                           | Evolli  |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| P-25 | Dez colunas padrão (salário base, INSS, IRRF, VT, pensão, horas extras, bônus, adicional noturno, comissão, horas trabalhadas)                                                                  | parcial |
+| P-26 | Propriedades: grupo, formato (dinheiro/quantidade), incide INSS/IRRF, incide FGTS (segue INSS se vazio; 8%, aprendiz 2%), visível, valor igual para todos, ordem                                | falta   |
+| P-27 | Sugestão de incidência pelo nome (ex.: prêmio só IRRF)                                                                                                                                          | falta   |
+| P-28 | Salário, INSS e IRRF não podem ser escondidos nem excluídos; só colunas do RH se excluem; excluir guarda os valores e recriar com o mesmo nome os traz de volta; "só esconder" como alternativa | parcial |
+| P-29 | Salvar colunas é uma operação única com controle de conflito; vale para todas as folhas da empresa; folha paga não muda                                                                         | parcial |
+
+### 2.6 Cálculo
+
+| R    | Regra                                                                                                                                                                                                                            | Evolli        |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| P-30 | Calcular INSS/IRRF: escopo folha, seleção ou linha; modo "só automáticos" ou "tudo, inclusive digitado"; só CLT e aprendiz                                                                                                       | falta (DF-03) |
+| P-31 | Tabela 2026: INSS progressivo 7,5/9/12/14 %, teto 8.475,55; IRRF isento até 2.428,80, faixas 7,5–27,5 %, dependente 189,59, simplificado 607,20, redutor (Lei 15.270/2025) até 5.000 e faixa até 7.350; centavos, meio para cima | falta (DF-03) |
+| P-32 | Base = colunas que incidem (sempre salário) − faltas e DSR; IRRF usa INSS digitado se houver, pensão e dependentes; escolhe o regime mais barato                                                                                 | falta         |
+| P-33 | Divergência digitado × cálculo: acima de 5 % (iguais até R$ 0,05) vira alerta, sem trocar o valor                                                                                                                                | falta         |
+| P-34 | Proporcional de admissão: salário ÷ 30 × dias; desligamento só alerta                                                                                                                                                            | falta (DF-05) |
+| P-35 | Líquido = ganhos + adicionais − descontos; custo da empresa não entra                                                                                                                                                            | parcial       |
+
+### 2.7 Benefícios na folha
+
+| R    | Regra                                                                                                                                           | Evolli                                |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| P-36 | VT: desconto = menor entre 6 % do salário e o valor; estágio não desconta; sem salário vira pendência                                           | parcial (regras do módulo Benefícios) |
+| P-37 | Planos por vida: faixa etária pela idade no último dia do mês anterior, com dependentes                                                         | conferir                              |
+| P-38 | Demais: desconto = valor − parte da empresa ou percentual; "adicionais" entram como ganho; não incidem INSS/IRRF; editar na folha congela o mês | parcial                               |
+
+### 2.8 Pessoa (prévia individual)
+
+| R    | Regra                                                                                                                                            | Evolli  |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------- |
+| P-39 | Cabeçalho, líquido em destaque, blocos por grupo com edição na linha (prévia ao digitar, desfazer)                                               | parcial |
+| P-40 | Oito alertas em ordem (admitido no mês, divergência, etc.)                                                                                       | parcial |
+| P-41 | Comparação com o mês anterior e últimos 5 meses; cartão "como calculou"; sugestões da escala; dados do cadastro; observação para a contabilidade | parcial |
+| P-42 | Navegação anterior/próxima com busca e "só com alerta"; menu PDF, Excel, cadastro, remover                                                       | parcial |
+
+### 2.9 Incluir e remover pessoas
+
+| R    | Regra                                                                                                                                                                                                         | Evolli  |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| P-43 | Tela de inclusão: ativos fora da folha com motivo (removido pelo RH, fora do período com data de admissão, outro CNPJ, sem CNPJ — só este bloqueia); entra com salário e benefícios do cadastro; limite 6.000 | parcial |
+| P-44 | Remover só deste mês (registro na folha); pode voltar depois; copiar a lista de outra folha                                                                                                                   | parcial |
+
+### 2.10 Exportações
+
+| R    | Regra                                                                                                                                          | Evolli  |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| P-45 | Mês .xlsx: grupos Informações / Ganhos / Descontos / Adicionais / Empresa / Resultado, fórmulas de soma e linha de totais; só colunas visíveis | parcial |
+| P-46 | Ano .xlsx (aba por mês); resumo para a contabilidade (totais por grupo e por pessoa); PDF da prévia                                            | falta   |
+
+### 2.11 Holerites
+
+| R    | Regra                                                                                                                                                                                            | Evolli                                          |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| P-47 | Envio de PDF/.zip da contabilidade (até 500 arquivos, 50 MB por PDF, 300 MB por .zip), repetidos detectados, PDF com senha aberto na hora                                                        | falta                                           |
+| P-48 | Separação por pessoa no navegador: CPF (com verificação), matrícula, nome; recorte de página com várias pessoas; junção de continuação; OCR de páginas escaneadas; avisos de outro mês/CNPJ/tipo | falta                                           |
+| P-49 | Páginas sem dono (7 motivos): ligar, juntar, descartar, ligar em lote por sugestão                                                                                                               | falta                                           |
+| P-50 | Estados em conferência → conferido → no Portal → retirado/substituído; conferência contra a folha (tolerância R$ 0,05) ou "conferido mesmo assim"                                                | falta                                           |
+| P-51 | Publicar no Portal com convite, e-mail e pedido de confirmação; lembrete; retirada com motivo; leitura e confirmação registradas                                                                 | parcial (holerite por pessoa na ficha e Portal) |
+| P-52 | Tipos: mensal, adiantamento, 13º (1ª e 2ª), férias, PLR; mesmo tipo substitui com motivo e histórico                                                                                             | falta                                           |
+
+### 2.12 Permissões
+
+| R    | Regra                                                                                                 | Evolli                                                          |
+| ---- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| P-53 | Dono e editor operam; visualizador vê tudo sem editar e pode exportar; gestor entra como visualizador | diferente (RH, DP e master operam; gestor e financeiro negados) |
+
+## 3. Não replicar (defeitos observados)
+
+Busca que promete CPF e filtra só nome; exportação que mostra folha paga como rascunho; aba
+anual com a situação da primeira folha; responsável ausente do Excel; horas sem filtro de mês;
+tabela de impostos escolhida pela data de hoje em vez da competência; "zerado pelo redutor"
+quando o zero vem da faixa isenta.
+
+## 4. Decisões para a proprietária
+
+1. **Cálculo de INSS e IRRF (P-30 a P-34).** A referência calcula com a tabela legal de 2026 e
+   marca como conferência. Replicar exige decidir DF-03 (tabelas e vigência) e DF-05
+   (proporcional). Proposta: replicar, com tabela por vigência da **competência** e o aviso de
+   que o oficial é da contabilidade.
+2. **Situações (P-13).** Trocar "em preparação → em conferência → fechada" por "a fazer → em
+   andamento → paga", com revisão ao marcar como paga.
+3. **Excluir folha (P-05).** A referência permite excluir folha não paga; o Evolli não tinha.
+4. **Visualizador (P-53).** Criar papel de só leitura na Folha (ex.: financeiro ou gestor)?
+5. **Holerites (P-47 a P-52).** Dependem de armazenamento e antivírus reais na homologação.
+
+## 5. Entregas propostas
+
+1. Situações, lista do ano completa (cartões, filtros, menu, excluir, exportar ano) e primeira
+   folha em tela única com resumo; meses seguintes copiando a base.
+2. Colunas por empresa (grupos, incidências, padrão, esconder/excluir com preservação).
+3. Planilha estilo Excel com gravação por célula, desfazer, conflito por célula, filtros e
+   seleção; revisão ao marcar como paga.
+4. Cálculo INSS/IRRF e proporcional (se aprovado), divergência e "usar cálculo".
+5. Pessoa: blocos, alertas, comparações, edição na linha, PDF/Excel.
+6. Exportações do mês, do ano e resumo para a contabilidade.
+7. Holerites: envio, separação, conferência, publicação, leitura.
