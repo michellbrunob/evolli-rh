@@ -3985,8 +3985,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         lista permitida ou janela.
 
 149.  **T252 - Animações de espera (abertura, barra no topo, esqueleto, botões e progresso)**
-      - **Estado:** em andamento na própria branch, a partir do squash da T251 em `main`
-        (`30ed16a4`, PR #240). Sem PR, em paralelo à T247 e à T250.
+      - **Estado:** integrada em `main` pela PR #241 (squash `237074aa`, 14/12/2026). Convergida
+        no primeiro commit da T259.
       - **Objetivo:** trocar as esperas paradas pelos padrões de mercado aprovados pela
         proprietária em 11/12/2026 (o conjunto): a abertura ("Verificando sessão…") com a marca
         pulsando e a barra contínua no topo; a barra no topo também enquanto uma tela abre;
@@ -3997,6 +3997,42 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         leitor de tela.
       - **Fora de escopo:** biblioteca de animação nova, vídeo, recurso externo e mudança de
         regra, texto ou fluxo das telas.
+
+150.  **T253 - Segurança › Sessões no sistema: quem está conectado agora**
+      - **Estado:** em andamento na própria branch (`claude/t253-sessoes-no-sistema`). Sem PR; o
+        registro completo vive na branch dela.
+
+151.  **T254 - Dependências de produção: correções dentro da mesma versão principal**
+      - **Estado:** em revisão na própria branch (`claude/t254-dependencias-producao`), PR #242 aberta;
+        o registro completo vive na branch dela.
+
+152.  **T255 - E2E: contagem global da fila que já falhou na CI e teto de processos**
+      - **Estado:** em revisão na própria branch (`claude/t255-e2e-contagens-globais`), PR #243 aberta;
+        o registro completo vive na branch dela.
+
+153.  **T256 - Nodemailer 6 → 10 (alerta de envio a domínio errado)**
+      - **Estado:** em revisão na própria branch (`claude/t256-nodemailer-10`), PR #244 aberta;
+        o registro completo vive na branch dela.
+
+154.  **T257 - Ciclo de avaliação (plano)**
+      - **Estado:** aberta na própria branch (`claude/t257-ciclo-avaliacao-plano`). Sem PR; o
+        registro completo vive na branch dela.
+
+155.  **T258 - Folha de Pagamento: competência, conferência e fechamento controlado**
+      - **Estado:** em andamento na própria branch (`claude/t258-folha-de-pagamento`). Sem PR; o
+        registro completo vive na branch dela.
+
+156.  **T259 - Ambiente da API conferido na subida**
+      - **Estado:** em andamento na própria branch, a partir do squash da T252 em `main`
+        (`237074aa`, PR #241). Sem PR; push, PR e merge só com autorização da proprietária.
+      - **Objetivo:** terceira etapa da melhoria técnica (E3). Conferir na subida da API as
+        variáveis de ambiente que hoje só são lidas no uso (intervalos dos agendadores, fila de
+        e-mail, SMTP, R2, antivírus e chaves de cifra) e a `DATABASE_URL` (`localhost` e falta de
+        `connect_timeout`), com aviso no log que cita só o nome da variável, nunca o valor. Os
+        padrões e o comportamento de cada função ficam iguais, conforme o
+        [documento de decisão](../docs/decisions/t259-ambiente-validado.md).
+      - **Fora de escopo:** recusar a subida por essas variáveis (decisão da proprietária), mudar
+        padrão, regra, permissão, banco, homologação ou prévia.
 
 ## Regra obrigatória para as próximas tarefas
 
