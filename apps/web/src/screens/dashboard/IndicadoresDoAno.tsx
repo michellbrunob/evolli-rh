@@ -1,0 +1,1373 @@
+/**
+ * T247 (AJ-22) — os blocos do Dashboard que vêm dos indicadores do ano
+ * (`GET /dashboard/indicadores`): os mesmos números do relatório em PDF.
+ *
+ * Regras de leitura (iguais em todos os blocos):
+ * - sem dado é "—" com o motivo, nunca zero;
+ * - grupos com menos de 3 pessoas já chegam juntos (ou escondidos) do
+ *   servidor: aqui nada é recalculado nem desagrupado;
+ * - as barras são decorativas: o número de cada linha está escrito ao lado.
+ */
+import { useId, useState, type ReactNode } from "react";
+import type {
+  DistribuicaoApi,
+  IndicadorApi,
+  IndicadoresDoAnoApi,
+  ResumoDaPesquisaApi,
+} from "../../api/indicadoresDoDashboardClient";
+import { InfoComoCalculamos } from "./componentesDoDashboard";
+import { mesAbreviado, nomeDoMes, plural } from "./dashboardDados";
+
+// ---------------------------------------------------------------------------
+// Formatação
+
+const decimal = (v: number, casas = 1) =>
+  v.toLocaleString("pt-BR", {
+    minimumFractionDigits: casas,
+    maximumFractionDigits: casas,
+  });
+
+/** "4,2%" (uma casa). */
+export function porcento(v: number): string {
+  return `${decimal(v)}%`;
+}
+
+/** "−0,8 p.p." / "+1,2 p.p." / "0,0 p.p.". */
+export function pontosPercentuais(delta: number): string {
+  const arredondado = Math.round(delta * 10) / 10;
+  if (arredondado > 0) return `+${decimal(arredondado)} p.p.`;
+  if (arredondado < 0) return `−${decimal(Math.abs(arredondado))} p.p.`;
+  return `${decimal(0)} p.p.`;
+}
+
+/** "1 ano", "2 anos", "2,3 anos" (inteiro sem vírgula). */
+export function emAnos(v: number): string {
+  const arredondado = Math.round(v * 10) / 10;
+  const texto = Number.isInteger(arredondado)
+    ? String(arredondado)
+    : decimal(arredondado);
+  return `${texto} ${arredondado === 1 ? "ano" : "anos"}`;
+}
+
+/** "R$ 1.621" (sem centavos). */
+export function emReais(v: number): string {
+  return `R$ ${Math.round(v).toLocaleString("pt-BR")}`;
+}
+
+const pessoas = (n: number) => plural(n, "pessoa", "pessoas");
+
+// ---------------------------------------------------------------------------
+// Peças
+
+export interface Kpi {
+  readonly rotulo: string;
+  /** O número já escrito; `null` = "—" com `nota` como motivo. */
+  readonly valor: string | null;
+  readonly nota: string;
+  /** Variação (texto) num selo; a cor só reforça. */
+  readonly variacao?: {
+    readonly texto: string;
+    readonly sentido: "alta" | "baixa" | "neutra";
+  };
+}
+
+/** Um indicador (o mesmo card do Resumo do time). */
+export function ItemKpi({ kpi: k }: { readonly kpi: Kpi }) {
+  const id = useId();
+  return (
+    <li>
+      <article
+        className={`dashboard__indicador${
+          k.valor === null ? " dashboard__indicador--sem-dado" : ""
+        }`}
+        aria-labelledby={id}
+      >
+        <h3 id={id} className="dashboard__indicador-rotulo">
+          {k.rotulo}
+        </h3>
+        <p className="dashboard__indicador-valor">{k.valor ?? "—"}</p>
+        <p
+          className={`dashboard__indicador-nota${
+            k.valor === null ? " dashboard__indicador-nota--motivo" : ""
+          }`}
+        >
+          {k.variacao ? (
+            <>
+              <span
+                className={`dashboard__variacao dashboard__variacao--${k.variacao.sentido}`}
+              >
+                {k.variacao.texto}
+              </span>{" "}
+            </>
+          ) : null}
+          {k.nota}
+        </p>
+      </article>
+    </li>
+  );
+}
+
+/** Uma linha de indicadores (a mesma aparência do card principal). */
+export function LinhaDeKpis({
+  itens,
+  rotulo,
+}: {
+  readonly itens: readonly Kpi[];
+  readonly rotulo: string;
+}) {
+  return (
+    <ul className="dashboard__indicadores" aria-label={rotulo}>
+      {itens.map((k) => (
+        <ItemKpi key={k.rotulo} kpi={k} />
+      ))}
+    </ul>
+  );
+}
+
+/** O cabeçalho de um bloco: título, "Como calculamos" e subtítulo. */
+function Bloco({
+  titulo,
+  subtitulo,
+  regra,
+  children,
+  largo = false,
+}: {
+  readonly titulo: string;
+  readonly subtitulo: string;
+  readonly regra?: ReactNode;
+  readonly children: ReactNode;
+  readonly largo?: boolean;
+}) {
+  const id = useId();
+  return (
+    <section
+      className={`dashboard__bloco${largo ? " dashboard__bloco--largo" : ""}`}
+      aria-labelledby={id}
+    >
+      <div className="dashboard__bloco-topo">
+        <div className="dashboard__titulo-com-info dashboard__ancora-info">
+          <h2 id={id} className="dashboard__subtitulo">
+            {titulo}
+          </h2>
+          {regra ? (
+            <InfoComoCalculamos assunto={titulo.toLowerCase()}>
+              {regra}
+            </InfoComoCalculamos>
+          ) : null}
+        </div>
+        <p className="dashboard__explicacao">{subtitulo}</p>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Sem número a mostrar: o estado em texto, e o porquê. */
+function Vazio({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <div className="dashboard__vazio-quadro">
+      <p className="dashboard__vazio-titulo">{titulo}</p>
+      <p className="dashboard__vazio-texto">{children}</p>
+    </div>
+  );
+}
+
+export interface LinhaDeBarra {
+  readonly rotulo: string;
+  readonly valor: number;
+  /** O que vai escrito à direita (ex.: "3 pessoas · 43%"). */
+  readonly texto: string;
+}
+
+/** Barras horizontais: a barra é decorativa; o texto diz o número. */
+export function Barras({
+  linhas,
+  maximo,
+}: {
+  readonly linhas: readonly LinhaDeBarra[];
+  readonly maximo?: number;
+}) {
+  const topo = maximo ?? Math.max(1, ...linhas.map((l) => l.valor));
+  return (
+    <ul className="dashboard__barras-h">
+      {linhas.map((l) => (
+        <li key={l.rotulo} className="dashboard__barra-h">
+          <span className="dashboard__barra-h-rotulo">{l.rotulo}</span>
+          <span className="dashboard__barra-h-trilho" aria-hidden="true">
+            <span
+              className="dashboard__barra-h-valor"
+              style={{
+                width: `${String(Math.min(100, (l.valor / topo) * 100))}%`,
+              }}
+            />
+          </span>
+          <span className="dashboard__barra-h-texto">{l.texto}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Números lado a lado (rótulo embaixo), como os totais do quadro. */
+export function Numeros({
+  itens,
+}: {
+  readonly itens: readonly {
+    readonly rotulo: string;
+    readonly valor: string;
+  }[];
+}) {
+  return (
+    <dl className="dashboard__numeros">
+      {itens.map((n) => (
+        <div key={n.rotulo} className="dashboard__numero">
+          <dt>{n.rotulo}</dt>
+          <dd>{n.valor}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** As partes de uma distribuição (com o grupo junto e o "sem dado"). */
+export function linhasDaDistribuicao(d: DistribuicaoApi): LinhaDeBarra[] {
+  const partes = [
+    ...d.itens,
+    ...(d.agrupados ? [d.agrupados] : []),
+    ...(d.semDado ? [d.semDado] : []),
+  ];
+  return partes.map((p) => ({
+    rotulo:
+      d.agrupados && p === d.agrupados
+        ? `Grupos com menos de 3 (${plural(d.agrupados.grupos, "grupo", "grupos")})`
+        : p.rotulo,
+    valor: p.pessoas,
+    texto: `${pessoas(p.pessoas)} · ${String(p.percentual)}%`,
+  }));
+}
+
+const valorOuNulo = (i: IndicadorApi, f: (v: number) => string) =>
+  i.valor === null ? null : f(i.valor);
+
+// ---------------------------------------------------------------------------
+// Visão geral
+
+export type DimensaoDaDistribuicao =
+  "departamento" | "centroDeCusto" | "area" | "unidade";
+
+const ROTULO_DA_DIMENSAO: Readonly<Record<DimensaoDaDistribuicao, string>> = {
+  departamento: "Departamento",
+  centroDeCusto: "Centro de custo",
+  area: "Área",
+  unidade: "Unidade",
+};
+
+const SEM_DIMENSAO: Readonly<Record<DimensaoDaDistribuicao, string>> = {
+  departamento: "departamento",
+  centroDeCusto: "centro de custo",
+  area: "área",
+  unidade: "unidade",
+};
+
+/** Distribuição do time por departamento, centro de custo, área ou unidade. */
+export function DistribuicaoPorDimensao({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const [dimensao, setDimensao] =
+    useState<DimensaoDaDistribuicao>("departamento");
+  const d = indicadores.distribuicoes[dimensao];
+  const comDado = d.total - (d.semDado?.pessoas ?? 0);
+  const dimensoes = Object.keys(ROTULO_DA_DIMENSAO) as DimensaoDaDistribuicao[];
+  return (
+    <Bloco
+      titulo="Distribuição do time"
+      subtitulo={`Pessoas ativas por ${SEM_DIMENSAO[dimensao]}`}
+      regra={
+        <p>
+          Pessoas ativas no fim do período, pela lotação vigente. Grupos com
+          menos de 3 pessoas ficam juntos, sem o nome, para não expor ninguém.
+        </p>
+      }
+    >
+      <div
+        className="dashboard__dimensoes"
+        role="group"
+        aria-label="Distribuir por"
+      >
+        {dimensoes.map((k) => (
+          <button
+            key={k}
+            type="button"
+            className="dashboard__dimensao"
+            aria-pressed={k === dimensao}
+            onClick={() => setDimensao(k)}
+          >
+            {ROTULO_DA_DIMENSAO[k]}
+            <span className="dashboard__dimensao-total">
+              {String(indicadores.distribuicoes[k].itens.length)}
+            </span>
+          </button>
+        ))}
+      </div>
+      {d.total === 0 ? (
+        <Vazio titulo="Ninguém ativo no período">
+          A distribuição aparece quando houver pessoas ativas.
+        </Vazio>
+      ) : (
+        <>
+          <p className="dashboard__destaque">
+            <span className="dashboard__destaque-valor">{String(comDado)}</span>{" "}
+            de {pessoas(d.total)} com {SEM_DIMENSAO[dimensao]}
+          </p>
+          <Barras linhas={linhasDaDistribuicao(d)} maximo={d.total} />
+        </>
+      )}
+    </Bloco>
+  );
+}
+
+/** O resumo de uma pesquisa (eNPS, clima, saúde financeira). */
+function textoDaPesquisa(p: ResumoDaPesquisaApi, nome: string): string {
+  if (p.estado === "nao_aplicada") return `Nenhuma pesquisa de ${nome} no ano.`;
+  if (p.estado === "sem_respostas_suficientes") {
+    return `${plural(p.respostas, "resposta", "respostas")} até agora. O resultado aparece a partir de 3 respostas.`;
+  }
+  return `${plural(p.pesquisas, "pesquisa", "pesquisas")} · ${plural(p.respostas, "resposta", "respostas")}`;
+}
+
+export function EnpsBloco({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const p = indicadores.pesquisas.enps;
+  return (
+    <Bloco
+      titulo="eNPS"
+      subtitulo="Quanto o time recomendaria a empresa como lugar para trabalhar"
+      regra={
+        <p>
+          Promotores (notas 9 e 10) menos detratores (0 a 6), em pontos de −100
+          a 100, na pesquisa de eNPS mais recente do ano. Com menos de 3
+          respostas, não há nota.
+        </p>
+      }
+    >
+      {p.resultado.valor === null ? (
+        <Vazio
+          titulo={
+            p.estado === "nao_aplicada"
+              ? "Ainda não há pesquisa de eNPS"
+              : "Ainda não há respostas suficientes"
+          }
+        >
+          {textoDaPesquisa(p, "eNPS")} Crie a pesquisa em Pesquisas e a nota
+          aparece aqui.
+        </Vazio>
+      ) : (
+        <>
+          <p className="dashboard__destaque">
+            <span className="dashboard__destaque-valor">
+              {String(Math.round(p.resultado.valor))}
+            </span>{" "}
+            pontos de eNPS
+          </p>
+          <p className="dashboard__nota">{textoDaPesquisa(p, "eNPS")}</p>
+        </>
+      )}
+    </Bloco>
+  );
+}
+
+/** Quem é o time: gênero, idade, gerações e gestão (com o mesmo sigilo). */
+export function QuemEOTime({
+  indicadores,
+  completo = false,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+  /** Na aba Pessoas: com escolaridade e pessoas por gestor. */
+  readonly completo?: boolean;
+}) {
+  const r = indicadores.retrato;
+  const g = indicadores.gestao;
+  const total = r.sexo.total;
+  const geracaoMaior = r.geracoes.itens[0];
+  return (
+    <Bloco
+      titulo="Quem é o time"
+      subtitulo="Pessoas ativas no fim do período"
+      regra={
+        <p>
+          Gênero pelo campo sexo do cadastro; idade e gerações pela data de
+          nascimento. Grupos com menos de 3 pessoas ficam juntos, e indicadores
+          com menos de 3 dados aparecem como “—”.
+        </p>
+      }
+    >
+      {total === 0 ? (
+        <Vazio titulo="Ninguém ativo no período">
+          O retrato aparece quando houver pessoas ativas.
+        </Vazio>
+      ) : (
+        <>
+          <Barras linhas={linhasDaDistribuicao(r.sexo)} maximo={total} />
+          <Numeros
+            itens={[
+              {
+                rotulo: "Idade média",
+                valor:
+                  valorOuNulo(r.idadeMedia, (v) =>
+                    plural(Math.round(v), "ano", "anos"),
+                  ) ?? "—",
+              },
+              {
+                rotulo: "Mulheres na gestão",
+                valor: valorOuNulo(g.mulheresNaGestao, porcento) ?? "—",
+              },
+              {
+                rotulo: geracaoMaior
+                  ? `${geracaoMaior.rotulo}`
+                  : "Geração mais presente",
+                valor: geracaoMaior
+                  ? `${String(geracaoMaior.percentual)}%`
+                  : "—",
+              },
+              ...(completo
+                ? [
+                    {
+                      rotulo: "Com ensino superior",
+                      valor: valorOuNulo(r.comEnsinoSuperior, porcento) ?? "—",
+                    },
+                    {
+                      rotulo: "Por gestor, em média",
+                      valor:
+                        valorOuNulo(g.mediaPorGestor, (v) => decimal(v, 0)) ??
+                        "—",
+                    },
+                  ]
+                : []),
+            ]}
+          />
+          {r.comNascimento < total ? (
+            <p className="dashboard__nota">
+              Idade e gerações calculadas com {String(r.comNascimento)} de{" "}
+              {pessoas(total)}: falta a data de nascimento no cadastro.
+            </p>
+          ) : null}
+        </>
+      )}
+    </Bloco>
+  );
+}
+
+/** Tempo de casa: média, mediana, as seis faixas e os destaques. */
+export function TempoDeCasaDoAno({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const t = indicadores.tempoDeCasa;
+  const total = t.faixas.reduce((s, f) => s + f.pessoas, 0);
+  const primeiroAno = t.faixas.slice(0, 2).reduce((s, f) => s + f.pessoas, 0);
+  const cincoOuMais = t.faixas.slice(4).reduce((s, f) => s + f.pessoas, 0);
+  return (
+    <Bloco
+      titulo="Tempo de casa"
+      subtitulo="Há quanto tempo as pessoas ativas estão na empresa"
+      regra={
+        <p>
+          Da admissão até o fim do período, em meses completos. Média e mediana
+          só com 3 pessoas ou mais.
+        </p>
+      }
+    >
+      {total === 0 ? (
+        <Vazio titulo="Ninguém ativo no período">
+          O tempo de casa aparece quando houver pessoas ativas.
+        </Vazio>
+      ) : (
+        <>
+          <p className="dashboard__destaque">
+            <span className="dashboard__destaque-valor">
+              {valorOuNulo(t.mediaAnos, emAnos) ?? "—"}
+            </span>{" "}
+            em média
+            {t.medianaAnos.valor !== null
+              ? ` · ${emAnos(t.medianaAnos.valor)} na mediana`
+              : ""}
+          </p>
+          <Barras
+            linhas={t.faixas.map((f) => ({
+              rotulo: f.rotulo,
+              valor: f.pessoas,
+              texto: pessoas(f.pessoas),
+            }))}
+          />
+          <Numeros
+            itens={[
+              {
+                rotulo: "No 1º ano",
+                valor: `${String(Math.round((primeiroAno / total) * 100))}%`,
+              },
+              {
+                rotulo: "Saíram antes de 90 dias",
+                valor:
+                  valorOuNulo(
+                    indicadores.movimentacao.saidasAntesDe90Dias,
+                    porcento,
+                  ) ?? "—",
+              },
+              {
+                rotulo: "Há mais de 2 anos",
+                valor: valorOuNulo(t.maisDeDoisAnos, porcento) ?? "—",
+              },
+              {
+                rotulo: "Com 5 anos ou mais",
+                valor: `${String(Math.round((cincoOuMais / total) * 100))}%`,
+              },
+            ]}
+          />
+        </>
+      )}
+    </Bloco>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Pessoas
+
+export function kpisDePessoas(i: IndicadoresDoAnoApi): Kpi[] {
+  const vazios = i.cadastro.vazios;
+  return [
+    {
+      rotulo: "Idade média",
+      valor: valorOuNulo(i.retrato.idadeMedia, (v) =>
+        plural(Math.round(v), "ano", "anos"),
+      ),
+      nota:
+        i.retrato.idadeMedia.valor === null
+          ? (i.retrato.idadeMedia.motivo ?? "sem dado")
+          : `com ${String(i.retrato.comNascimento)} datas de nascimento`,
+    },
+    {
+      rotulo: "Tempo de casa médio",
+      valor: valorOuNulo(i.tempoDeCasa.mediaAnos, emAnos),
+      nota:
+        i.tempoDeCasa.medianaAnos.valor === null
+          ? (i.tempoDeCasa.mediaAnos.motivo ?? "sem dado")
+          : `mediana ${emAnos(i.tempoDeCasa.medianaAnos.valor)}`,
+    },
+    {
+      rotulo: "Mulheres na gestão",
+      valor: valorOuNulo(i.gestao.mulheresNaGestao, porcento),
+      nota:
+        i.gestao.mulheresNaGestao.motivo ??
+        plural(i.gestao.gestores, "gestor com time", "gestores com time"),
+    },
+    {
+      rotulo: "Cadastros completos",
+      valor: valorOuNulo(
+        i.cadastro.percentual,
+        (v) => `${String(Math.round(v))}%`,
+      ),
+      nota:
+        i.cadastro.percentual.motivo ??
+        (vazios === 0
+          ? "nenhum campo vazio"
+          : plural(vazios, "campo vazio", "campos vazios")),
+    },
+  ];
+}
+
+export function IdadeEGenero({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const r = indicadores.retrato;
+  const maior = Math.max(
+    1,
+    ...r.piramide.flatMap((f) => [f.feminino ?? 0, f.masculino ?? 0]),
+  );
+  const celula = (n: number | null) => (n === null ? "1 ou 2" : String(n));
+  return (
+    <Bloco
+      titulo="Idade e gênero"
+      subtitulo="Pessoas em cada faixa de idade"
+      regra={
+        <p>
+          Faixas pela data de nascimento e gênero pelo campo sexo. Uma célula
+          com 1 ou 2 pessoas não mostra o número, para não identificar ninguém.
+        </p>
+      }
+    >
+      {r.comNascimento === 0 ? (
+        <Vazio titulo="Sem data de nascimento no cadastro">
+          A pirâmide aparece quando as datas de nascimento forem preenchidas.
+        </Vazio>
+      ) : (
+        <>
+          <table className="dashboard__piramide">
+            <caption className="dashboard__so-leitor">
+              Pessoas por faixa de idade e gênero
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Mulheres</th>
+                <th scope="col">Faixa</th>
+                <th scope="col">Homens</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...r.piramide].reverse().map((f) => (
+                <tr key={f.rotulo}>
+                  <td className="dashboard__piramide-lado dashboard__piramide-lado--f">
+                    <span className="dashboard__piramide-numero">
+                      {celula(f.feminino)}
+                    </span>
+                    <span
+                      className="dashboard__piramide-barra"
+                      aria-hidden="true"
+                      style={{
+                        width: `${String(((f.feminino ?? 0) / maior) * 100)}%`,
+                      }}
+                    />
+                  </td>
+                  <th scope="row">{f.rotulo}</th>
+                  <td className="dashboard__piramide-lado">
+                    <span
+                      className="dashboard__piramide-barra"
+                      aria-hidden="true"
+                      style={{
+                        width: `${String(((f.masculino ?? 0) / maior) * 100)}%`,
+                      }}
+                    />
+                    <span className="dashboard__piramide-numero">
+                      {celula(f.masculino)}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {r.piramideOutros > 0 ? (
+            <p className="dashboard__nota">
+              {pessoas(r.piramideOutros)} sem gênero feminino ou masculino no
+              cadastro ficam fora da pirâmide.
+            </p>
+          ) : null}
+        </>
+      )}
+    </Bloco>
+  );
+}
+
+export function MulheresPorNivel({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const g = indicadores.gestao;
+  return (
+    <Bloco
+      titulo="Mulheres em cada nível"
+      subtitulo="Parte das pessoas de cada nível profissional"
+      regra={
+        <p>
+          Mulheres ÷ pessoas com gênero informado em cada nível profissional. Só
+          níveis com 3 pessoas ou mais aparecem.
+        </p>
+      }
+    >
+      {g.mulheresPorNivel.length === 0 ? (
+        <Vazio titulo="Todos os níveis têm menos de 3 pessoas">
+          Grupos pequenos ficam escondidos para não expor ninguém.
+        </Vazio>
+      ) : (
+        <Barras
+          maximo={100}
+          linhas={g.mulheresPorNivel.map((n) => ({
+            rotulo: n.rotulo,
+            valor: n.mulheres.valor ?? 0,
+            texto: `${valorOuNulo(n.mulheres, porcento) ?? "—"} · ${pessoas(n.pessoas)}`,
+          }))}
+        />
+      )}
+      {g.niveisAgrupados > 0 ? (
+        <p className="dashboard__nota">
+          {plural(g.niveisAgrupados, "nível com", "níveis com")} menos de 3
+          pessoas não {g.niveisAgrupados === 1 ? "aparece" : "aparecem"}.
+        </p>
+      ) : null}
+    </Bloco>
+  );
+}
+
+export function PessoasPorGestor({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const g = indicadores.gestao;
+  return (
+    <Bloco
+      titulo="Pessoas por gestor"
+      subtitulo="Gestores diretos e o tamanho dos times"
+      regra={
+        <p>
+          Pelo gestor direto do contrato de cada pessoa ativa. Média só com 3
+          gestores ou mais.
+        </p>
+      }
+    >
+      <Numeros
+        itens={[
+          {
+            rotulo: "Pessoas por gestor, em média",
+            valor: valorOuNulo(g.mediaPorGestor, (v) => decimal(v, 1)) ?? "—",
+          },
+          { rotulo: "Gestores com time", valor: String(g.gestores) },
+          {
+            rotulo: "Maior time",
+            valor: valorOuNulo(g.maiorTime, (v) => String(v)) ?? "—",
+          },
+          { rotulo: "Sem gestor", valor: String(g.semGestor) },
+        ]}
+      />
+    </Bloco>
+  );
+}
+
+export function OndeTrabalham({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const d = indicadores.distribuicoes.unidade;
+  return (
+    <Bloco
+      titulo="Onde trabalham"
+      subtitulo="Pessoas ativas por unidade"
+      regra={
+        <p>
+          Pela unidade da lotação vigente. Unidades com menos de 3 pessoas ficam
+          juntas, sem o nome.
+        </p>
+      }
+    >
+      {d.total === 0 ? (
+        <Vazio titulo="Ninguém ativo no período">
+          A distribuição aparece quando houver pessoas ativas.
+        </Vazio>
+      ) : (
+        <Barras linhas={linhasDaDistribuicao(d)} maximo={d.total} />
+      )}
+    </Bloco>
+  );
+}
+
+export function QualidadeDoCadastro({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const c = indicadores.cadastro;
+  const incompletos = c.campos
+    .filter((k) => k.preenchidos < k.total)
+    .sort((a, b) => a.preenchidos / a.total - b.preenchidos / b.total);
+  const completos = c.campos.filter(
+    (k) => k.total > 0 && k.preenchidos === k.total,
+  );
+  return (
+    <Bloco
+      titulo="Qualidade do cadastro"
+      subtitulo="Campos vazios deixam pessoas de fora das análises"
+      regra={
+        <p>
+          Campos preenchidos ÷ campos esperados, nas pessoas ativas no fim do
+          período.
+        </p>
+      }
+    >
+      <p className="dashboard__destaque">
+        <span className="dashboard__destaque-valor">
+          {valorOuNulo(c.percentual, (v) => `${String(Math.round(v))}%`) ?? "—"}
+        </span>{" "}
+        dos campos preenchidos
+      </p>
+      <Barras
+        maximo={1}
+        linhas={incompletos.map((k) => ({
+          rotulo: k.rotulo,
+          valor: k.total > 0 ? k.preenchidos / k.total : 0,
+          texto: `${String(k.preenchidos)} / ${String(k.total)} · ${plural(
+            k.total - k.preenchidos,
+            "vazio",
+            "vazios",
+          )}`,
+        }))}
+      />
+      {completos.length > 0 ? (
+        <p className="dashboard__nota">
+          Completos: {completos.map((k) => k.rotulo.toLowerCase()).join(", ")}.
+        </p>
+      ) : null}
+    </Bloco>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Movimentação
+
+export function kpisDeMovimentacao(i: IndicadoresDoAnoApi): Kpi[] {
+  const q = i.quadro;
+  return [
+    {
+      rotulo: "Admissões",
+      valor: String(q.entradas),
+      nota: "no período",
+    },
+    {
+      rotulo: "Desligamentos",
+      valor: String(q.saidas),
+      nota: "no período",
+    },
+    {
+      rotulo: "Turnover no período",
+      valor: valorOuNulo(i.movimentacao.turnoverAnual, porcento),
+      nota:
+        i.movimentacao.turnoverAnual.motivo ??
+        (q.saidas === 0
+          ? "nenhuma saída"
+          : plural(q.saidas, "saída", "saídas")),
+    },
+    {
+      rotulo: "Retenção de 90 dias",
+      valor: valorOuNulo(i.movimentacao.retencao90, porcento),
+      nota: i.movimentacao.retencao90.motivo ?? "seguem após 90 dias de casa",
+    },
+  ];
+}
+
+export function TurnoverMesAMes({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const q = indicadores.quadro;
+  const comValor = q.porMes.filter((m) => m.turnover.valor !== null);
+  const media =
+    comValor.length > 0
+      ? comValor.reduce((s, m) => s + m.turnover.valor!, 0) / comValor.length
+      : null;
+  const acima = comValor.filter(
+    (m) => media !== null && m.turnover.valor! > media,
+  );
+  const pior = comValor.reduce<(typeof comValor)[number] | null>(
+    (p, m) => (p === null || m.turnover.valor! > p.turnover.valor! ? m : p),
+    null,
+  );
+  const maior = Math.max(0.1, ...comValor.map((m) => m.turnover.valor!));
+  return (
+    <Bloco
+      largo
+      titulo="Turnover mês a mês"
+      subtitulo="Desligamentos do mês ÷ média de pessoas ativas no mês"
+      regra={
+        <>
+          <p>
+            <strong>Turnover do mês</strong>: saídas ÷ média das pessoas ativas
+            no início e no fim do mês.
+          </p>
+          <p>
+            <strong>No período</strong>: saídas do período ÷ média das pessoas
+            ativas mês a mês.
+          </p>
+        </>
+      }
+    >
+      <p className="dashboard__destaque">
+        <span className="dashboard__destaque-valor">
+          {valorOuNulo(indicadores.movimentacao.turnoverAnual, porcento) ?? "—"}
+        </span>{" "}
+        no período
+        {q.mediaDeAtivos.valor !== null
+          ? ` · ${plural(q.saidas, "desligamento", "desligamentos")} ÷ ${decimal(
+              q.mediaDeAtivos.valor,
+            )} pessoas ativas em média`
+          : ""}
+      </p>
+      <Numeros
+        itens={[
+          {
+            rotulo: "Acima da média",
+            valor: `${String(acima.length)} de ${plural(q.porMes.length, "mês", "meses")}`,
+          },
+          {
+            rotulo: "Pior mês",
+            valor: pior && pior.turnover.valor! > 0 ? nomeDoMes(pior.mes) : "—",
+          },
+          {
+            rotulo: "Média mensal",
+            valor: media === null ? "—" : porcento(media),
+          },
+        ]}
+      />
+      <ol className="dashboard__turnover-meses" aria-label="Turnover de cada mês">
+        {q.porMes.map((m) => (
+          <li key={m.mes} className="dashboard__turnover-mes">
+            <span className="dashboard__turnover-mes-valor">
+              {valorOuNulo(m.turnover, porcento) ?? "—"}
+            </span>
+            <span className="dashboard__turnover-mes-trilho" aria-hidden="true">
+              <span
+                className={`dashboard__turnover-mes-barra${
+                  media !== null && (m.turnover.valor ?? 0) > media
+                    ? " dashboard__turnover-mes-barra--acima"
+                    : ""
+                }`}
+                style={{
+                  height: `${String(((m.turnover.valor ?? 0) / maior) * 100)}%`,
+                }}
+              />
+            </span>
+            <span className="dashboard__turnover-mes-rotulo">
+              <abbr title={nomeDoMes(m.mes)}>{mesAbreviado(m.mes)}</abbr>
+            </span>
+          </li>
+        ))}
+      </ol>
+      {q.saidas === 0 ? (
+        <p className="dashboard__nota">Nenhum desligamento no período.</p>
+      ) : null}
+    </Bloco>
+  );
+}
+
+export function QuemEntrouEFicou({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const m = indicadores.movimentacao;
+  return (
+    <Bloco
+      titulo="Quem entrou e ficou"
+      subtitulo="Parte das pessoas admitidas em cada trimestre que seguem na empresa"
+      regra={
+        <p>
+          Admitidas no trimestre que continuam ativas no fim do período. A
+          retenção de 90 dias conta só quem já completou 90 dias de casa.
+        </p>
+      }
+    >
+      <table className="dashboard__tabela">
+        <caption className="dashboard__so-leitor">
+          Retenção por trimestre de admissão
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Trimestre</th>
+            <th scope="col">Entraram</th>
+            <th scope="col">Seguem</th>
+            <th scope="col">Retenção</th>
+          </tr>
+        </thead>
+        <tbody>
+          {m.retencao.map((t) => (
+            <tr key={t.trimestre}>
+              <th scope="row">{`${String(t.trimestre + 1)}º trimestre`}</th>
+              <td>{t.admitidos}</td>
+              <td>{t.ficaram}</td>
+              <td>{valorOuNulo(t.taxa, porcento) ?? "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <Numeros
+        itens={[
+          {
+            rotulo: "Passam de 90 dias",
+            valor: valorOuNulo(m.retencao90, porcento) ?? "—",
+          },
+          {
+            rotulo: "Saíram antes de 90 dias",
+            valor: valorOuNulo(m.saidasAntesDe90Dias, porcento) ?? "—",
+          },
+        ]}
+      />
+    </Bloco>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Remuneração
+
+export function kpisDeRemuneracao(i: IndicadoresDoAnoApi): Kpi[] {
+  const r = i.remuneracao;
+  return [
+    {
+      rotulo: "Custo de pessoas",
+      valor: null,
+      nota: "sem folha fechada no Evolli",
+    },
+    {
+      rotulo: "Custo por pessoa",
+      valor: null,
+      nota: "sem folha fechada no Evolli",
+    },
+    {
+      rotulo: "Salário mediano",
+      valor: valorOuNulo(r.mediana, emReais),
+      nota: r.mediana.motivo ?? "metade ganha menos",
+    },
+    {
+      rotulo: "Horas extras",
+      valor: null,
+      nota: "sem folha fechada no Evolli",
+    },
+  ];
+}
+
+export function FaixasSalariais({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const r = indicadores.remuneracao;
+  return (
+    <Bloco
+      titulo="Faixas salariais"
+      subtitulo="Salário bruto do cadastro das pessoas ativas"
+      regra={
+        <p>
+          Salário bruto vigente no fim do período (histórico salarial ou
+          contrato). Faixas com menos de 3 pessoas ficam juntas.
+        </p>
+      }
+    >
+      {r.comSalario === 0 ? (
+        <Vazio titulo="Sem salário no cadastro">
+          As faixas aparecem quando os salários forem preenchidos.
+        </Vazio>
+      ) : (
+        <Barras
+          linhas={linhasDaDistribuicao(r.faixas)}
+          maximo={r.faixas.total}
+        />
+      )}
+      {r.semSalario > 0 ? (
+        <p className="dashboard__nota">
+          {pessoas(r.semSalario)} sem salário no cadastro.
+        </p>
+      ) : null}
+    </Bloco>
+  );
+}
+
+export function BeneficiosDoAno({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const b = indicadores.remuneracao.beneficios;
+  const ativos = indicadores.quadro.ativosNoFim;
+  return (
+    <Bloco
+      titulo="Benefícios"
+      subtitulo="Quantas pessoas usam cada benefício"
+      regra={
+        <p>
+          Pessoas inscritas em cada benefício no fim do período, no módulo
+          Benefícios. Benefício com 1 ou 2 pessoas não mostra o número.
+        </p>
+      }
+    >
+      {b.length === 0 ? (
+        <Vazio titulo="Nenhum benefício cadastrado">
+          Cadastre os benefícios em Benefícios e a adesão aparece aqui.
+        </Vazio>
+      ) : (
+        <Barras
+          maximo={Math.max(1, ativos)}
+          linhas={b.map((x) => ({
+            rotulo: x.nome,
+            valor: x.pessoas ?? 0,
+            texto:
+              x.pessoas === null
+                ? "1 ou 2 pessoas"
+                : `${String(x.pessoas)} / ${pessoas(ativos)}`,
+          }))}
+        />
+      )}
+    </Bloco>
+  );
+}
+
+export function PromocoesDoAno({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const m = indicadores.movimentacao;
+  return (
+    <Bloco
+      titulo="Promoções"
+      subtitulo="Mudanças de cargo efetivadas no período"
+      regra={
+        <p>
+          Mudanças de cargo efetivadas com o motivo promoção; transferências
+          contam à parte.
+        </p>
+      }
+    >
+      <Numeros
+        itens={[
+          { rotulo: "Promoções", valor: String(m.promocoes) },
+          { rotulo: "Mudanças de cargo", valor: String(m.mudancasDeCargo) },
+          { rotulo: "Transferências", valor: String(m.transferencias) },
+        ]}
+      />
+    </Bloco>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Clima e saúde
+
+/** Absenteísmo do último mês e a variação contra o mês anterior. */
+export function absenteismoComVariacao(i: IndicadoresDoAnoApi): Kpi {
+  const porMes = i.ausencias.absenteismoPorMes;
+  const ultimo = porMes.length - 1;
+  const atual = porMes[ultimo];
+  const anterior = ultimo > 0 ? porMes[ultimo - 1] : undefined;
+  if (!atual || atual.valor === null) {
+    return {
+      rotulo: "Absenteísmo",
+      valor: null,
+      nota: atual?.motivo ?? "sem dia útil no período",
+    };
+  }
+  const base: Kpi = {
+    rotulo: "Absenteísmo",
+    valor: porcento(atual.valor),
+    nota:
+      anterior && anterior.valor !== null
+        ? `${mesAbreviado(ultimo)} vs ${mesAbreviado(ultimo - 1)}`
+        : `em ${nomeDoMes(ultimo).toLowerCase()}`,
+  };
+  if (!anterior || anterior.valor === null) return base;
+  const delta = atual.valor - anterior.valor;
+  return {
+    ...base,
+    variacao: {
+      texto: pontosPercentuais(delta),
+      // Menos ausência é bom: a queda vai em verde.
+      sentido: delta < 0 ? "alta" : delta > 0 ? "baixa" : "neutra",
+    },
+  };
+}
+
+export function kpisDeClima(i: IndicadoresDoAnoApi): Kpi[] {
+  const p = i.pesquisas;
+  const adesoes = [p.clima, p.enps, p.nr1, p.saudeFinanceira]
+    .map((x) => x.adesao.valor)
+    .filter((v): v is number => v !== null);
+  return [
+    {
+      rotulo: "eNPS",
+      valor: valorOuNulo(p.enps.resultado, (v) => String(Math.round(v))),
+      nota:
+        p.enps.estado === "nao_aplicada"
+          ? "sem pesquisa"
+          : p.enps.resultado.valor === null
+            ? "menos de 3 respostas"
+            : plural(p.enps.respostas, "resposta", "respostas"),
+    },
+    {
+      rotulo: "Adesão às pesquisas",
+      valor:
+        adesoes.length > 0
+          ? porcento(adesoes.reduce((s, v) => s + v, 0) / adesoes.length)
+          : null,
+      nota: adesoes.length > 0 ? "média das pesquisas do ano" : "sem pesquisa",
+    },
+    absenteismoComVariacao(i),
+    {
+      rotulo: "Férias vencidas",
+      valor: String(i.ferias.vencidas),
+      nota:
+        i.ferias.vencidas === 0
+          ? "ninguém com férias vencidas"
+          : plural(i.ferias.vencidas, "pessoa", "pessoas"),
+    },
+  ];
+}
+
+export function FeriasDoAno({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const f = indicadores.ferias;
+  return (
+    <Bloco
+      titulo="Férias"
+      subtitulo={`Situação das ${pessoas(f.elegiveis)} com direito e quem sai nos próximos meses`}
+      regra={
+        <p>
+          Períodos aquisitivos de 12 meses desde a admissão (ou do último
+          reinício), com mais 12 meses para tirar. Vencida = o prazo passou com
+          dias não aprovados. Só CLT e Estágio têm férias.
+        </p>
+      }
+    >
+      <p className="dashboard__destaque">
+        <span className="dashboard__destaque-valor">{String(f.vencidas)}</span>{" "}
+        {f.vencidas === 1
+          ? "pessoa com férias vencidas"
+          : "pessoas com férias vencidas"}
+      </p>
+      <Numeros
+        itens={[
+          { rotulo: "Vencidas", valor: String(f.vencidas) },
+          { rotulo: "A vencer", valor: String(f.aVencer) },
+          { rotulo: "Em férias agora", valor: String(f.emFerias) },
+          { rotulo: "Em dia", valor: String(f.emDia) },
+          { rotulo: "No 1º ano (sem direito)", valor: String(f.primeiroAno) },
+        ]}
+      />
+      {f.outrosTipos > 0 ? (
+        <p className="dashboard__nota">
+          {pessoas(f.outrosTipos)} com outro tipo de contrato não{" "}
+          {f.outrosTipos === 1 ? "entra" : "entram"}.
+        </p>
+      ) : null}
+      {f.saidasProgramadas ? (
+        <>
+          <h3 className="dashboard__subtitulo-menor">Saídas programadas</h3>
+          <p className="dashboard__explicacao">
+            Pessoas que começam férias em cada mês
+          </p>
+          <Numeros
+            itens={f.saidasProgramadas.map((s) => ({
+              rotulo: mesAbreviado(Number(s.mes.slice(5, 7)) - 1),
+              valor: String(s.pessoas),
+            }))}
+          />
+          {f.saidasProgramadas.every((s) => s.pessoas === 0) ? (
+            <p className="dashboard__nota">
+              Nenhuma férias aprovada para os próximos 6 meses.
+            </p>
+          ) : null}
+        </>
+      ) : null}
+    </Bloco>
+  );
+}
+
+const ROTULO_DA_AUSENCIA: Readonly<Record<string, string>> = {
+  licenca_medica: "Licença médica",
+  falta_justificada: "Falta justificada",
+  falta_sem_justificativa: "Falta sem justificativa",
+  afastamento: "Afastamento",
+};
+
+export function AbsenteismoDoAno({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const a = indicadores.ausencias;
+  return (
+    <Bloco
+      titulo="Absenteísmo"
+      subtitulo="Dias úteis perdidos por ausência no período"
+      regra={
+        <p>
+          Dias úteis de licença médica, falta e afastamento aprovados ÷ dias
+          úteis possíveis (pessoas ativas em cada dia útil). Férias não contam.
+        </p>
+      }
+    >
+      <p className="dashboard__destaque">
+        <span className="dashboard__destaque-valor">
+          {valorOuNulo(a.absenteismo, porcento) ?? "—"}
+        </span>{" "}
+        no período · {plural(a.diasPerdidos, "dia perdido", "dias perdidos")} de{" "}
+        {plural(a.diasPossiveis, "dia possível", "dias possíveis")}
+      </p>
+      <Barras
+        linhas={a.porTipo.map((t) => ({
+          rotulo: ROTULO_DA_AUSENCIA[t.tipo] ?? t.tipo,
+          valor: t.dias,
+          texto: plural(t.dias, "dia", "dias"),
+        }))}
+      />
+    </Bloco>
+  );
+}
+
+const NOME_DA_PESQUISA: Readonly<
+  Record<ResumoDaPesquisaApi["familia"], string>
+> = {
+  clima: "clima",
+  enps: "eNPS",
+  nr1: "riscos psicossociais (NR-1)",
+  saude_financeira: "saúde financeira",
+};
+
+/** Clima, riscos psicossociais e saúde financeira: o resultado geral. */
+export function PesquisasDoAno({
+  indicadores,
+}: {
+  readonly indicadores: IndicadoresDoAnoApi;
+}) {
+  const p = indicadores.pesquisas;
+  const lista = [p.clima, p.nr1, p.saudeFinanceira];
+  return (
+    <Bloco
+      largo
+      titulo="Pesquisas do ano"
+      subtitulo="Resultado geral de cada pesquisa respondida"
+      regra={
+        <p>
+          Média geral das respostas (0 a 10) na pesquisa mais recente de cada
+          tipo. Com menos de 3 respostas, o resultado não aparece.
+        </p>
+      }
+    >
+      <ul className="dashboard__pesquisas">
+        {lista.map((x) => (
+          <li key={x.familia} className="dashboard__pesquisa">
+            <p className="dashboard__pesquisa-nome">
+              {NOME_DA_PESQUISA[x.familia].replace(/^./, (c) =>
+                c.toUpperCase(),
+              )}
+            </p>
+            <p className="dashboard__pesquisa-valor">
+              {valorOuNulo(x.resultado, (v) => decimal(v)) ?? "—"}
+            </p>
+            <p className="dashboard__nota">
+              {textoDaPesquisa(x, NOME_DA_PESQUISA[x.familia])}
+            </p>
+          </li>
+        ))}
+      </ul>
+      {p.aFazer > 0 ? (
+        <p className="dashboard__nota">
+          {plural(p.aFazer, "pesquisa essencial", "pesquisas essenciais")}{" "}
+          (clima, eNPS e NR-1) ainda sem aplicação no ano.
+        </p>
+      ) : null}
+    </Bloco>
+  );
+}
+
+/** Um bloco envolvendo outros numa grade (duas colunas na tela larga). */
+export function Grade({ children }: { readonly children: ReactNode }) {
+  return <div className="dashboard__grade">{children}</div>;
+}
+

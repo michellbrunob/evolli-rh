@@ -10,6 +10,7 @@
 import { NumeroSuave } from "../../ui/movimento";
 import { Fragment, type ReactNode } from "react";
 import { InfoComoCalculamos } from "./componentesDoDashboard";
+import { ItemKpi, type Kpi } from "./IndicadoresDoAno";
 import {
   fraseDoTime,
   saldoAcumulado,
@@ -116,6 +117,7 @@ export function CartaoPrincipal({
   saidas,
   periodo,
   falha,
+  outros = null,
 }: {
   readonly idTitulo: string;
   readonly prefixo: string;
@@ -130,6 +132,11 @@ export function CartaoPrincipal({
   readonly periodo: PeriodoDoDashboard;
   /** Alerta e nova tentativa dos totais de pessoas. */
   readonly falha: ReactNode;
+  /**
+   * T247 (AJ-22) — turnover, absenteísmo e custo por pessoa, já com os
+   * indicadores do ano; ausente, os três ficam "—" com o motivo de antes.
+   */
+  readonly outros?: readonly Kpi[] | null;
 }) {
   const comMovimento = entradas !== null && saidas !== null;
   const saldo = comMovimento ? entradas.total - saidas.total : null;
@@ -251,21 +258,27 @@ export function CartaoPrincipal({
             )}
           </article>
         </li>
-        <IndicadorSemDado
-          id={`${prefixo}-ind-turnover`}
-          rotulo="Turnover no ano"
-          motivo="aguarda a regra de cálculo"
-        />
-        <IndicadorSemDado
-          id={`${prefixo}-ind-absenteismo`}
-          rotulo="Absenteísmo"
-          motivo="depende da apuração do ponto"
-        />
-        <IndicadorSemDado
-          id={`${prefixo}-ind-custo`}
-          rotulo="Custo por pessoa"
-          motivo="a folha é feita fora do Evolli"
-        />
+        {outros ? (
+          outros.map((k) => <ItemKpi key={k.rotulo} kpi={k} />)
+        ) : (
+          <>
+            <IndicadorSemDado
+              id={`${prefixo}-ind-turnover`}
+              rotulo="Turnover no ano"
+              motivo="aguarda a regra de cálculo"
+            />
+            <IndicadorSemDado
+              id={`${prefixo}-ind-absenteismo`}
+              rotulo="Absenteísmo"
+              motivo="depende da apuração do ponto"
+            />
+            <IndicadorSemDado
+              id={`${prefixo}-ind-custo`}
+              rotulo="Custo por pessoa"
+              motivo="a folha é feita fora do Evolli"
+            />
+          </>
+        )}
       </ul>
     </section>
   );

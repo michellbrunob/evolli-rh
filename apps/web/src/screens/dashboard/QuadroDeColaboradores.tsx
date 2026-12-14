@@ -48,17 +48,37 @@ export interface DadosDoQuadro {
   readonly saidas: readonly number[];
 }
 
+/**
+ * T247 (AJ-22) — o histórico do ano (indicadores do servidor): pessoas
+ * ativas no fim de cada mês e o turnover do mês. Ausente, "—".
+ */
+export interface HistoricoDoQuadro {
+  readonly ativosNoInicio: number;
+  readonly ativosNoFim: readonly number[];
+  /** Turnover do mês (%); `null` = sem pessoas ativas no mês. */
+  readonly turnover: readonly (number | null)[];
+  /** Variação (%) dos ativos desde 1º de janeiro; `null` sem base. */
+  readonly crescimento: number | null;
+}
+
+const umaCasa = (v: number) =>
+  v.toLocaleString("pt-BR", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+
 /** As linhas do quadro: o mesmo conteúdo da tabela e do CSV. */
 export function linhasDoQuadro(
   periodo: PeriodoDoDashboard,
   dados: DadosDoQuadro,
+  historico: HistoricoDoQuadro | null = null,
 ) {
   return Array.from({ length: periodo.meses }, (_, i) => ({
     mes: i,
-    ativosNoFim: null,
+    ativosNoFim: historico ? (historico.ativosNoFim[i] ?? null) : null,
     entradas: dados.entradas[i] ?? 0,
     saidas: dados.saidas[i] ?? 0,
-    turnover: null,
+    turnover: historico ? (historico.turnover[i] ?? null) : null,
   }));
 }
 
@@ -66,10 +86,11 @@ export function linhasDoQuadro(
 export function csvDoQuadro(
   periodo: PeriodoDoDashboard,
   dados: DadosDoQuadro,
+  historico: HistoricoDoQuadro | null = null,
 ): string {
   return montarCsv(
     COLUNAS_DO_QUADRO,
-    linhasDoQuadro(periodo, dados).map((l) => [
+    linhasDoQuadro(periodo, dados, historico).map((l) => [
       `${nomeDoMes(l.mes)} de ${String(periodo.ano)}`,
       l.ativosNoFim,
       l.entradas,
@@ -86,6 +107,7 @@ function sinal(n: number): string {
 }
 
 const soma = (valores: readonly number[]) => valores.reduce((a, b) => a + b, 0);
+const totalDe = soma;
 
 /** Célula sem fonte: "—" à vista, "indisponível" para o leitor de tela. */
 export function CelulaIndisponivel() {
@@ -113,6 +135,8 @@ export interface QuadroDeColaboradoresProps {
   readonly onTrocarVista: (vista: VistaDoBloco) => void;
   /** Um anúncio no status da tela (sem mexer na hora da leitura). */
   readonly onAnunciar: (texto: string) => void;
+  /** T247 (AJ-22) — ativos no fim e turnover de cada mês. */
+  readonly historico?: HistoricoDoQuadro | null;
 }
 
 export function QuadroDeColaboradores({
@@ -126,6 +150,7 @@ export function QuadroDeColaboradores({
   vista,
   onTrocarVista,
   onAnunciar,
+  historico = null,
 }: QuadroDeColaboradoresProps) {
   const blocoRef = useRef<HTMLElement | null>(null);
 
@@ -167,7 +192,7 @@ export function QuadroDeColaboradores({
                 [TITULO_DO_QUADRO, empresa, periodo.ano],
                 "csv",
               );
-              baixarArquivo(csvDoQuadro(periodo, dados), nome);
+              baixarArquivo(csvDoQuadro(periodo, dados, historico), nome);
               onAnunciar(`Arquivo ${nome} baixado.`);
             })();
           },
@@ -200,7 +225,10 @@ export function QuadroDeColaboradores({
 
   let conteudo: ReactNode = semDados;
   if (dados) {
-    const linhas = linhasDoQuadro(periodo, dados);
+    const linhas = linhasDoQuadro(periodo, dados, historico);
+    const celula = (v: number | null, texto: (n: number) => string) =>
+      v === null ? <CelulaIndisponivel /> : <td>{texto(v)}</td>;
+    const movimentos = totalDe(dados.entradas) + totalDe(dados.saidas);
     const totalEntradas = soma(linhas.map((l) => l.entradas));
     const totalSaidas = soma(linhas.map((l) => l.saidas));
     conteudo = (
@@ -214,6 +242,28 @@ export function QuadroDeColaboradores({
                 </span>{" "}
                 {ativosHoje === 1 ? "pessoa ativa hoje" : "pessoas ativas hoje"}
               </>
+            ) : null}
+            {historico && historico.crescimento !== null ? (
+              <span className="dashboard__destaque-nota">
+                <span
+                  className={`dashboard__variacao dashboard__variacao--${
+                    historico.crescimento > 0
+                      ? "alta"
+                      : historico.crescimento < 0
+                        ? "baixa"
+                        : "neutra"
+                  }`}
+                >
+                  {historico.crescimento > 0
+                    ? "+"
+                    : historico.crescimento < 0
+                      ? "−"
+                      : ""}
+                  {umaCasa(Math.abs(historico.crescimento))}%
+                </span>{" "}
+                eram {String(historico.ativosNoInicio)} em{" "}
+                {nomeDoMes(0).toLowerCase()}/{String(periodo.ano)}
+              </span>
             ) : null}
           </p>
           <ul className="dashboard__totais">
@@ -245,6 +295,12 @@ export function QuadroDeColaboradores({
             </li>
           </ul>
         </div>
+        {movimentos > 0 ? (
+          <p className="dashboard__nota">
+            {String(Math.round((totalDe(dados.entradas) / movimentos) * 100))}%
+            das movimentações foram entradas
+          </p>
+        ) : null}
         {vista === "tabela" ? (
           <div className="dashboard__quadro">
             <table className="dashboard__tabela dashboard__tabela--quadro">
@@ -262,17 +318,21 @@ export function QuadroDeColaboradores({
                 {linhas.map((l) => (
                   <tr key={l.mes}>
                     <th scope="row">{nomeDoMes(l.mes)}</th>
-                    <CelulaIndisponivel />
+                    {celula(l.ativosNoFim, String)}
                     <td>{l.entradas}</td>
                     <td>{l.saidas}</td>
-                    <CelulaIndisponivel />
+                    {celula(l.turnover, (v) => `${umaCasa(v)}%`)}
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
                   <th scope="row">Total</th>
-                  <CelulaIndisponivel />
+                  {historico ? (
+                    <td>{historico.ativosNoFim.at(-1) ?? "—"}</td>
+                  ) : (
+                    <CelulaIndisponivel />
+                  )}
                   <td>{totalEntradas}</td>
                   <td>{totalSaidas}</td>
                   <CelulaIndisponivel />
@@ -297,7 +357,7 @@ export function QuadroDeColaboradores({
             }}
             rotulos={{ admissao: "Entradas", desligamento: "Saídas" }}
             rotuloDoSaldo="Saldo"
-            indisponiveis={["Ativos no fim", "Turnover"]}
+            indisponiveis={historico ? [] : ["Ativos no fim", "Turnover"]}
             rotulo="Entradas e saídas por mês — use as setas para percorrer os meses"
           />
         )}
@@ -341,11 +401,10 @@ export function QuadroDeColaboradores({
                 exibido.
               </p>
               <p>
-                <strong>Ativos no fim</strong> e <strong>turnover</strong>{" "}
-                aguardam fonte e definição: o Evolli sabe quem está ativo hoje,
-                mas ainda não guarda um histórico confiável de quem estava ativo
-                no último dia de cada mês, nem tem uma fórmula de turnover
-                aprovada. Por isso aparecem como “—”, nunca como zero.
+                <strong>Ativos no fim</strong>: admitidas até o fim do mês e sem
+                desligamento até ele; férias e afastados contam.{" "}
+                <strong>Turnover do mês</strong>: saídas ÷ média das pessoas
+                ativas no início e no fim do mês.
               </p>
             </InfoComoCalculamos>
           </div>
@@ -356,11 +415,13 @@ export function QuadroDeColaboradores({
         ) : null}
       </div>
       {conteudo}
-      <p className="dashboard__nota dashboard__nota--discreta">
-        Ativos no fim e turnover ainda não têm fonte no Evolli e aparecem como
-        “—”. Entradas e saídas são movimentações efetivadas, contadas em
-        vínculos.
-      </p>
+      {historico ? null : (
+        <p className="dashboard__nota dashboard__nota--discreta">
+          Ativos no fim e turnover aparecem como “—” enquanto os indicadores do
+          ano não são lidos. Entradas e saídas são movimentações efetivadas,
+          contadas em vínculos.
+        </p>
+      )}
     </section>
   );
 }

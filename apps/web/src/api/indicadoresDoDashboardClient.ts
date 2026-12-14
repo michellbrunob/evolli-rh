@@ -1,0 +1,210 @@
+/**
+ * T247 (AJ-22) — os indicadores do ano para as abas do Dashboard:
+ *
+ *   GET /dashboard/indicadores?ano=   os mesmos números do relatório em PDF
+ *
+ * Só RH, DP e o master técnico, na empresa ativa. Sem cache. Grupos com
+ * menos de 3 pessoas já chegam juntos (ou `null`) do servidor.
+ */
+import { ApiError } from "./colaboradoresClient";
+import { clearCsrfToken } from "./csrfClient";
+
+/** Um número, ou "—" com o motivo (nunca zero no lugar de sem dado). */
+export interface IndicadorApi {
+  readonly valor: number | null;
+  readonly motivo: string | null;
+}
+
+export interface ParteDaDistribuicaoApi {
+  readonly id: string;
+  readonly rotulo: string;
+  readonly pessoas: number;
+  readonly percentual: number;
+}
+
+export interface DistribuicaoApi {
+  readonly total: number;
+  readonly itens: readonly ParteDaDistribuicaoApi[];
+  readonly agrupados:
+    (ParteDaDistribuicaoApi & { readonly grupos: number }) | null;
+  readonly semDado: ParteDaDistribuicaoApi | null;
+}
+
+export interface FaixaContadaApi {
+  readonly rotulo: string;
+  readonly pessoas: number;
+}
+
+export type EstadoDaPesquisaApi =
+  "aplicada" | "sem_respostas_suficientes" | "nao_aplicada";
+
+export interface ResumoDaPesquisaApi {
+  readonly familia: "clima" | "enps" | "nr1" | "saude_financeira";
+  readonly estado: EstadoDaPesquisaApi;
+  readonly pesquisas: number;
+  readonly respostas: number;
+  readonly adesao: IndicadorApi;
+  readonly resultado: IndicadorApi;
+}
+
+export interface IndicadoresDoAnoApi {
+  readonly quadro: {
+    readonly ativosNoInicio: number;
+    readonly ativosNoFim: number;
+    readonly entradas: number;
+    readonly saidas: number;
+    readonly saldo: number;
+    readonly porMes: readonly {
+      readonly mes: number;
+      readonly entradas: number;
+      readonly saidas: number;
+      readonly ativosNoFim: number;
+      readonly turnover: IndicadorApi;
+    }[];
+    readonly mediaDeAtivos: IndicadorApi;
+    readonly crescimento: IndicadorApi;
+  };
+  readonly distribuicoes: {
+    readonly departamento: DistribuicaoApi;
+    readonly tipoVinculo: DistribuicaoApi;
+    readonly unidade: DistribuicaoApi;
+    readonly centroDeCusto: DistribuicaoApi;
+    readonly area: DistribuicaoApi;
+  };
+  readonly retrato: {
+    readonly sexo: DistribuicaoApi;
+    readonly idadeMedia: IndicadorApi;
+    readonly comNascimento: number;
+    readonly piramide: readonly {
+      readonly rotulo: string;
+      readonly feminino: number | null;
+      readonly masculino: number | null;
+    }[];
+    readonly piramideOutros: number;
+    readonly geracoes: DistribuicaoApi;
+    readonly escolaridade: DistribuicaoApi;
+    readonly comEnsinoSuperior: IndicadorApi;
+  };
+  readonly tempoDeCasa: {
+    readonly mediaAnos: IndicadorApi;
+    readonly medianaAnos: IndicadorApi;
+    readonly faixas: readonly FaixaContadaApi[];
+    readonly maisDeDoisAnos: IndicadorApi;
+  };
+  readonly gestao: {
+    readonly gestores: number;
+    readonly mediaPorGestor: IndicadorApi;
+    readonly maiorTime: IndicadorApi;
+    readonly semGestor: number;
+    readonly mulheresNaGestao: IndicadorApi;
+    readonly mulheresPorNivel: readonly {
+      readonly rotulo: string;
+      readonly pessoas: number;
+      readonly mulheres: IndicadorApi;
+    }[];
+    readonly niveisAgrupados: number;
+  };
+  readonly cadastro: {
+    readonly pessoas: number;
+    readonly campos: readonly {
+      readonly campo: string;
+      readonly rotulo: string;
+      readonly preenchidos: number;
+      readonly total: number;
+    }[];
+    readonly percentual: IndicadorApi;
+    readonly vazios: number;
+  };
+  readonly movimentacao: {
+    readonly turnoverAnual: IndicadorApi;
+    readonly saidasPorTempoDeCasa: readonly FaixaContadaApi[];
+    readonly saidasAntesDe90Dias: IndicadorApi;
+    readonly retencao: readonly {
+      readonly trimestre: number;
+      readonly admitidos: number;
+      readonly ficaram: number;
+      readonly taxa: IndicadorApi;
+    }[];
+    readonly retencao90: IndicadorApi;
+    readonly transferencias: number;
+    readonly mudancasDeCargo: number;
+    readonly promocoes: number;
+  };
+  readonly remuneracao: {
+    readonly comSalario: number;
+    readonly semSalario: number;
+    readonly mediana: IndicadorApi;
+    readonly faixas: DistribuicaoApi;
+    readonly beneficios: readonly {
+      readonly nome: string;
+      readonly categoria: string;
+      readonly pessoas: number | null;
+    }[];
+    readonly promocoes: number;
+  };
+  readonly ferias: {
+    readonly elegiveis: number;
+    readonly vencidas: number;
+    readonly emFerias: number;
+    readonly aVencer: number;
+    readonly primeiroAno: number;
+    readonly emDia: number;
+    readonly outrosTipos: number;
+    readonly saidasProgramadas:
+      readonly { readonly mes: string; readonly pessoas: number }[] | null;
+  };
+  readonly ausencias: {
+    readonly diasPerdidos: number;
+    readonly diasPossiveis: number;
+    readonly absenteismo: IndicadorApi;
+    readonly porTipo: readonly {
+      readonly tipo: string;
+      readonly dias: number;
+    }[];
+    readonly porMes: readonly number[];
+    readonly absenteismoDoUltimoMes: IndicadorApi;
+    readonly absenteismoPorMes: readonly IndicadorApi[];
+    readonly mesDePico: number | null;
+  };
+  readonly pesquisas: {
+    readonly clima: ResumoDaPesquisaApi;
+    readonly enps: ResumoDaPesquisaApi;
+    readonly nr1: ResumoDaPesquisaApi;
+    readonly saudeFinanceira: ResumoDaPesquisaApi;
+    readonly aFazer: number;
+  };
+}
+
+export interface IndicadoresDoDashboardApi {
+  readonly ano: number;
+  readonly periodo: {
+    readonly ano: number;
+    readonly inicio: string;
+    readonly fim: string;
+    readonly meses: number;
+    readonly ateHoje: boolean;
+  };
+  readonly lidoEm: string;
+  readonly indicadores: IndicadoresDoAnoApi;
+}
+
+export async function obterIndicadoresDoDashboard(
+  ano: number,
+  signal?: AbortSignal,
+): Promise<IndicadoresDoDashboardApi> {
+  const res = await fetch(
+    `/v1/dashboard/indicadores?ano=${encodeURIComponent(String(ano))}`,
+    {
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+      ...(signal ? { signal } : {}),
+    },
+  );
+  if (!res.ok) {
+    if (res.status === 401) clearCsrfToken();
+    const erro: unknown = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, "Erro na requisição.", erro);
+  }
+  return (await res.json()) as IndicadoresDoDashboardApi;
+}
