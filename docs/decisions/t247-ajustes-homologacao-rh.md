@@ -378,11 +378,25 @@ repositório, nos testes, nos commits nem na PR.
   - Clima e saúde: eNPS, adesão às pesquisas, absenteísmo, férias vencidas, Férias (situação e
     saídas programadas), Absenteísmo por tipo e Pesquisas do ano (clima, NR-1, saúde financeira).
   - Quem não é RH, DP ou master vê Remuneração e Clima e saúde sem números, com o motivo.
-- **Falta (fatia 2, precisa de leitura nova na API):**
-  - funil de recrutamento dos últimos 90 dias;
-  - tempo até contratar, no geral e por área;
-  - custo dos benefícios no mês;
-  - clima por tema (dimensões);
-  - eNPS por departamento.
-- **Situação:** fatia 1 pronta. Testes: API (função pura e e2e 8/8) e tela (238 testes do
+- **Feito (fatia 2, conferência aba por aba):**
+  - Cada aba abre com o próprio resumo (selo, frase com os números em destaque e quatro
+    indicadores), no mesmo card do Resumo do time.
+  - Os blocos seguem a ordem e a grade da referência:
+    - Visão geral: + Custo de pessoas (espera a folha) e Saúde financeira;
+    - Pessoas: + Gerações e Escolaridade;
+    - Movimentação: Turnover por departamento, Quando as pessoas saem, Funil de recrutamento
+      (90 dias), Quem entrou e ficou, Tempo até contratar por área; indicador "Tempo até
+      contratar" no lugar da retenção de 90 dias;
+    - Remuneração: Custo mês a mês e Para onde vai (2/1), Faixas salariais por nível, Mulheres e
+      homens no mesmo nível, Custo por departamento, Benefícios, Promoções, Horas extras;
+    - Clima e saúde: Clima por tema, eNPS por departamento, Ausências, Férias, Saúde financeira e
+      NR-1.
+  - API: salário mediano por nível (só com 3 ou mais salários; mulheres e homens só com 3 de
+    cada) e `complementos` (funil e tempo até contratar, clima por tema, eNPS por departamento
+    com o mínimo de respostas).
+  - Ajustes de leitura: número de grupos em cada dimensão, "Jan/AAAA", menos de 1 ano em meses.
+- **Falta:**
+  - custo de cada benefício no mês (o bloco mostra só as pessoas);
+  - custo de pessoas, custo por departamento, para onde vai e horas extras: esperam a folha.
+- **Situação:** fatias 1 e 2 prontas (c45318a2, 7651c791, fecb7635, ae75bd86). Testes: API (função pura e e2e 8/8) e tela (238 testes do
   Dashboard), com prova de mutação.
