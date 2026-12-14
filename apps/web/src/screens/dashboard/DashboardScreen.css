@@ -1563,3 +1563,74 @@ a.dashboard__situacao .dashboard__situacao-rotulo {
 .dashboard__navegacao {
   --aba-cor: var(--evolli-azul);
 }
+
+/* ---- T247 (AJ-21) — proporções medidas na referência (1600 px) -----------
+   Abas a 20 px do topo (sem a linha vazia do cabeçalho, cujo título já sai
+   da vista), 20 px entre as seções, faixa de destaque mais enxuta (24 × 28 px,
+   frase de 22 px), indicadores de 104 px (14 × 16 px, número de 26 px) e
+   blocos com título de 17 px. Abaixo de 641 px, nada muda. */
+@media (min-width: 641px) {
+  .app-shell__main:has(> .dashboard) {
+    padding-top: 1.25rem;
+  }
+
+  .dashboard__cabecalho {
+    display: contents;
+  }
+
+  .dashboard,
+  .dashboard__painel {
+    gap: 1.25rem;
+  }
+
+  .dashboard__abas {
+    gap: 1.75rem;
+  }
+
+  .dashboard__aba {
+    padding: 0;
+  }
+
+  .dashboard__resumo {
+    gap: 1rem;
+    padding: 1.5rem 1.75rem;
+    border-radius: 18px;
+  }
+
+  .dashboard__indicadores {
+    gap: 0.625rem;
+    margin-top: 0.5rem;
+  }
+
+  .dashboard__frase {
+    font-size: 1.375rem;
+    line-height: 1.45;
+  }
+
+  .dashboard__indicador {
+    gap: 0.375rem;
+    min-height: 6.5rem;
+    padding: 0.875rem 1rem;
+    border-radius: 14px;
+  }
+
+  .dashboard__indicador-rotulo {
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  .dashboard__indicador-valor {
+    font-size: 1.625rem;
+    font-weight: 600;
+    line-height: 1;
+  }
+
+  .dashboard__bloco {
+    padding: 1.375rem 1.5rem 1.5rem;
+    border-radius: 18px;
+  }
+
+  .dashboard__subtitulo {
+    font-size: 1.0625rem;
+  }
+}

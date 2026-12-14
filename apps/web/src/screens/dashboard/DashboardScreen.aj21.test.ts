@@ -1,0 +1,68 @@
+/**
+ * T247 (AJ-21) — o Dashboard com as proporções medidas na referência a
+ * 1600 px: abas a 20 px do topo, seções a 20 px, faixa de destaque mais
+ * enxuta, indicadores de 104 px e títulos dos blocos de 17 px.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const css = readFileSync(
+  "src/screens/dashboard/DashboardScreen.css",
+  "utf8",
+).replace(/\r\n/g, "\n");
+const bloco = css.slice(css.indexOf("T247 (AJ-21)"));
+const regra = (seletor: string) => {
+  const escapado = seletor.replace(/[.*+?^${}()|[\]\\>:]/g, "\\$&");
+  return (
+    new RegExp(`(?:^|\\n)\\s*${escapado} \\{([^}]*)\\}`).exec(bloco)?.[1] ?? ""
+  );
+};
+
+describe("T247 (AJ-21) — Dashboard nas proporções da referência (CSS)", () => {
+  it("o bloco vem por último e vale a partir de 641 px", () => {
+    expect(css.indexOf("T247 (AJ-21)")).toBeGreaterThan(0);
+    expect(bloco).toMatch(/@media \(min-width: 641px\) \{/);
+  });
+
+  it("topo: 20 px até as abas, sem a linha vazia do cabeçalho", () => {
+    expect(regra(".app-shell__main:has(> .dashboard)")).toMatch(
+      /padding-top: 1\.25rem;/,
+    );
+    expect(regra(".dashboard__cabecalho")).toMatch(/display: contents;/);
+  });
+
+  it("20 px entre as seções; abas 28 px uma da outra", () => {
+    expect(regra(".dashboard,\n  .dashboard__painel")).toMatch(
+      /gap: 1\.25rem;/,
+    );
+    expect(regra(".dashboard__abas")).toMatch(/gap: 1\.75rem;/);
+    expect(regra(".dashboard__aba")).toMatch(/padding: 0;/);
+  });
+
+  it("faixa de destaque: 24 × 28 px, cantos de 18 px e frase de 22 px", () => {
+    expect(regra(".dashboard__resumo")).toMatch(
+      /gap: 1rem;[^}]*padding: 1\.5rem 1\.75rem;[^}]*border-radius: 18px;/,
+    );
+    expect(regra(".dashboard__frase")).toMatch(/font-size: 1\.375rem;/);
+  });
+
+  it("indicadores: 10 px de vão, 14 × 16 px, cantos de 14 px e número de 26 px", () => {
+    expect(regra(".dashboard__indicadores")).toMatch(/gap: 0\.625rem;/);
+    expect(regra(".dashboard__indicador")).toMatch(
+      /min-height: 6\.5rem;[^}]*padding: 0\.875rem 1rem;[^}]*border-radius: 14px;/,
+    );
+    expect(regra(".dashboard__indicador-rotulo")).toMatch(
+      /font-size: 0\.75rem;[^}]*font-weight: 500;/,
+    );
+    expect(regra(".dashboard__indicador-valor")).toMatch(
+      /font-size: 1\.625rem;[^}]*font-weight: 600;/,
+    );
+  });
+
+  it("blocos: 22 × 24 px, cantos de 18 px e título de 17 px", () => {
+    expect(regra(".dashboard__bloco")).toMatch(
+      /padding: 1\.375rem 1\.5rem 1\.5rem;[^}]*border-radius: 18px;/,
+    );
+    expect(regra(".dashboard__subtitulo")).toMatch(/font-size: 1\.0625rem;/);
+  });
+});
