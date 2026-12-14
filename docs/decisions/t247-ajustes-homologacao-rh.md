@@ -395,8 +395,16 @@ repositório, nos testes, nos commits nem na PR.
     cada) e `complementos` (funil e tempo até contratar, clima por tema, eNPS por departamento
     com o mínimo de respostas).
   - Ajustes de leitura: número de grupos em cada dimensão, "Jan/AAAA", menos de 1 ano em meses.
+- **Feito (fatia 3, visual lado a lado nas 5 abas a 1600 px):**
+  - Área vazia como na referência: 15rem de altura, texto menor em coluna de 22,5rem e botão de
+    ação quadrado (criar a pesquisa do modelo certo, abrir vaga, completar cadastro). A folha
+    ainda não tem tela, então o vazio dela fica sem botão.
+  - Quem é o time: um ponto por pessoa na cor do grupo, com legenda (o sigilo de 3 continua).
+  - Gerações em mosaico (largura pelo tamanho do grupo); pirâmide com barra tracejada para
+    células de 1 ou 2 pessoas, sem o número.
+  - Quando as pessoas saem e saídas de férias em colunas; situação das férias numa barra só.
 - **Falta:**
   - custo de cada benefício no mês (o bloco mostra só as pessoas);
   - custo de pessoas, custo por departamento, para onde vai e horas extras: esperam a folha.
-- **Situação:** fatias 1 e 2 prontas (c45318a2, 7651c791, fecb7635, ae75bd86). Testes: API (função pura e e2e 8/8) e tela (238 testes do
+- **Situação:** fatias 1, 2 e 3 prontas (c45318a2, 7651c791, fecb7635, ae75bd86, 74dec5f7). Testes: API (função pura e e2e 8/8) e tela (238 testes do
   Dashboard), com prova de mutação.
