@@ -1,7 +1,7 @@
 # T251 — Fila de e-mail: testes determinísticos (um relógio só)
 
-**Data:** 11/12/2026 · **Estado:** em andamento na branch `claude/t251-fila-email-e2e`, a partir
-do squash da T249 em `main` (`cc7ea917`, PR #239). Sem PR.
+**Data:** 11/12/2026 · **Estado:** integrada em `main` pela PR #240 (squash `30ed16a4`, 11/12/2026);
+convergida no primeiro commit da T252.
 
 ## Pedido
 
