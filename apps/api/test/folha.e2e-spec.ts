@@ -1,0 +1,835 @@
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import {
+  INestApplication,
+  ValidationPipe,
+  VersioningType,
+} from "@nestjs/common";
+import { Test, TestingModule } from "@nestjs/testing";
+import { PrismaClient } from "@prisma/client";
+import cookieParser from "cookie-parser";
+import request from "supertest";
+import { GenericContainer, StartedTestContainer, Wait } from "testcontainers";
+import { AppModule } from "../src/app.module";
+import { AllExceptionsFilter } from "../src/common/filters/http-exception.filter";
+import { requestIdMiddleware } from "../src/common/request-id";
+import { dataLocalDe } from "../src/ponto/competencia.util";
+import {
+  camposObrigatoriosAdmissao,
+  lotacaoMinima,
+} from "./admissao-obrigatoria";
+
+/**
+ * T258 — Folha de Pagamento (`/v1/folha`): permissões (master negado),
+ * abertura idempotente, elegíveis, lançamentos com origem e histórico,
+ * versão da folha, conferência, fechamento, reabertura com justificativa,
+ * isolamento entre empresas e trilha sem valores. PostgreSQL real e efêmero
+ * (Testcontainers), migrations do zero.
+ *
+ * **Todos os dados são sintéticos.** Domínio reservado `example.test`.
+ */
+
+jest.setTimeout(600_000);
+
+const API_ROOT = join(__dirname, "..");
+const INFRA_POSTGRES_DIR = join(
+  __dirname,
+  "..",
+  "..",
+  "..",
+  "infra",
+  "postgres",
+);
+const PRISMA_CLI = require.resolve("prisma/build/index.js");
+
+const ADMIN_USER = "admin_test";
+const ADMIN_PASSWORD = "admin_test_pw";
+const ADMIN_DB = "evolli_test";
+const MIGRATOR_PASSWORD = "migrator_test_pw";
+const APP_PASSWORD = "app_test_pw";
+const SENHA_PADRAO = "FolhaSintetica!Teste#2026";
+const HOJE = dataLocalDe(new Date());
+const COMPETENCIA = HOJE.slice(0, 7);
+const ADMISSAO = `${Number(HOJE.slice(0, 4)) - 2}-01-05`;
+
+function mesAnterior(c: string): string {
+  const [a, m] = c.split("-").map(Number) as [number, number];
+  const d = new Date(Date.UTC(a, m - 2, 1));
+  return d.toISOString().slice(0, 7);
+}
+
+async function runInfraScript(
+  container: StartedTestContainer,
+  fileName: string,
+  extraArgs: string[],
+): Promise<void> {
+  const containerPath = `/tmp/${fileName}`;
+  await container.copyFilesToContainer([
+    { source: join(INFRA_POSTGRES_DIR, fileName), target: containerPath },
+  ]);
+  const result = await container.exec(
+    [
+      "psql",
+      "-U",
+      ADMIN_USER,
+      "-d",
+      ADMIN_DB,
+      "-v",
+      "ON_ERROR_STOP=1",
+      ...extraArgs,
+      "-f",
+      containerPath,
+    ],
+    { env: { PGPASSWORD: ADMIN_PASSWORD } },
+  );
+  if (result.exitCode !== 0) {
+    throw new Error(
+      `Falha ao executar ${fileName} (exit ${result.exitCode}): ${result.output}`,
+    );
+  }
+}
+
+interface Credencial {
+  cookie: string;
+  csrfToken: string;
+}
+
+interface Pessoa {
+  folhaPessoaId: string;
+  vinculoId: string;
+  colaboradorId: string;
+  nome: string;
+  salarioBase: number | null;
+  totais: {
+    proventos: number;
+    descontos: number;
+    informativos: number;
+    liquido: number;
+  };
+  inconsistencias: { codigo: string; nivel: string }[];
+}
+
+interface Folha {
+  id: string;
+  situacao: string;
+  versao: number;
+  reaberturas: number;
+  pessoas: Pessoa[];
+  fora: { vinculoId: string; motivo: string; podeIncluir: boolean }[];
+  totais: { proventos: number; descontos: number; liquido: number };
+  conferencia: { bloqueios: number; alertas: number; resultado: string };
+  permissoes: { editar: boolean; reabrir: boolean };
+}
+
+describe("T258 — Folha de Pagamento (e2e)", () => {
+  let container: StartedTestContainer;
+  let app: INestApplication;
+  let prisma: PrismaClient;
+  let appUrl: string;
+
+  let master: Credencial;
+  let rhA: Credencial;
+  let dpA: Credencial;
+  let rhB: Credencial;
+  let gestorA: Credencial;
+  let financeiroA: Credencial;
+  let empresaA: string;
+  let empresaB: string;
+
+  const agent = () => request(app.getHttpServer());
+
+  async function login(email: string): Promise<Credencial> {
+    const response = await agent()
+      .post("/v1/auth/login")
+      .send({ email, password: SENHA_PADRAO })
+      .expect(200);
+    const cookies = response.headers["set-cookie"] as unknown as string[];
+    const cookie = cookies
+      .find((c) => c.startsWith("evolli_session="))!
+      .split(";")[0]!;
+    return { cookie, csrfToken: response.body.csrfToken };
+  }
+  const comCsrf = (r: request.Test, cred: Credencial) =>
+    r.set("Cookie", cred.cookie).set("x-csrf-token", cred.csrfToken);
+  const post = (rota: string, cred: Credencial) =>
+    comCsrf(agent().post(rota), cred);
+  const put = (rota: string, cred: Credencial) =>
+    comCsrf(agent().put(rota), cred);
+  const patch = (rota: string, cred: Credencial) =>
+    comCsrf(agent().patch(rota), cred);
+  const del = (rota: string, cred: Credencial) =>
+    comCsrf(agent().delete(rota), cred);
+  const get = (rota: string, cred: Credencial) =>
+    agent().get(rota).set("Cookie", cred.cookie);
+
+  async function criarUsuario(email: string, role: string, companyId: string) {
+    await post("/v1/users", master)
+      .send({ email, password: SENHA_PADRAO, role, companyId })
+      .expect(201);
+    return login(email);
+  }
+
+  let sequencia = 0;
+  async function admitir(
+    empresaId: string,
+    cred: Credencial,
+    salario: string,
+    tipo = "clt",
+  ) {
+    sequencia += 1;
+    const lotacao = await lotacaoMinima(appUrl, empresaId);
+    const r = await post("/v1/colaboradores", cred)
+      .send({
+        ...camposObrigatoriosAdmissao(),
+        ...lotacao,
+        nome: `Pessoa Folha ${sequencia}`,
+        empresaId,
+        tipo,
+        dataAdmissao: ADMISSAO,
+        motivoCodigo: "admissao_inicial",
+        contrato: { salarioBruto: salario },
+      })
+      .expect(201);
+    await post(`/v1/movimentacoes/${r.body.movimentacao.id}/efetivar`, cred)
+      .send()
+      .expect(201);
+    return { id: r.body.id as string, vinculoId: r.body.vinculo.id as string };
+  }
+
+  const detalhe = async (folhaId: string, cred: Credencial = rhA) =>
+    (await get(`/v1/folha/${folhaId}`, cred).expect(200)).body as Folha;
+  const pessoaDe = (f: Folha, vinculoId: string) =>
+    f.pessoas.find((p) => p.vinculoId === vinculoId)!;
+
+  let p1: { id: string; vinculoId: string };
+  let p2: { id: string; vinculoId: string };
+  let estagiario: { id: string; vinculoId: string };
+  let beneficioId: string;
+  let folhaId: string;
+
+  beforeAll(async () => {
+    container = await new GenericContainer("postgres:16-alpine")
+      .withEnvironment({
+        POSTGRES_USER: ADMIN_USER,
+        POSTGRES_PASSWORD: ADMIN_PASSWORD,
+        POSTGRES_DB: ADMIN_DB,
+      })
+      .withExposedPorts(5432)
+      .withWaitStrategy(
+        Wait.forLogMessage(/database system is ready to accept connections/, 2),
+      )
+      .start();
+    const host = container.getHost();
+    const port = container.getMappedPort(5432);
+    await runInfraScript(container, "01_create_roles.sql", [
+      "-v",
+      `migrator_password=${MIGRATOR_PASSWORD}`,
+      "-v",
+      `app_password=${APP_PASSWORD}`,
+    ]);
+    await runInfraScript(container, "02_schema_and_grants.sql", []);
+    await runInfraScript(container, "04_extensions.sql", []);
+    const migratorUrl = `postgresql://evolli_migrator:${MIGRATOR_PASSWORD}@${host}:${port}/${ADMIN_DB}?schema=app`;
+    appUrl = `postgresql://evolli_app:${APP_PASSWORD}@${host}:${port}/${ADMIN_DB}?schema=app`;
+    execFileSync(
+      process.execPath,
+      [PRISMA_CLI, "migrate", "deploy", "--schema=prisma/schema.prisma"],
+      {
+        cwd: API_ROOT,
+        env: {
+          ...process.env,
+          DATABASE_URL: migratorUrl,
+          MIGRATE_DATABASE_URL: migratorUrl,
+        },
+        stdio: "pipe",
+      },
+    );
+    process.env.DATABASE_URL = appUrl;
+    prisma = new PrismaClient({ datasources: { db: { url: appUrl } } });
+
+    const moduleRef: TestingModule = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    app.use(requestIdMiddleware);
+    app.use(cookieParser());
+    app.useGlobalPipes(
+      new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+      }),
+    );
+    app.enableVersioning({ type: VersioningType.URI, defaultVersion: "1" });
+    app.useGlobalFilters(new AllExceptionsFilter());
+    await app.init();
+
+    const { PasswordHashService } =
+      await import("../src/auth/password/password-hash.service");
+    await prisma.accessUser.create({
+      data: {
+        email: "master.folha@example.test",
+        passwordHash: await new PasswordHashService().hash(SENHA_PADRAO),
+        role: "master_tecnico",
+        status: "active",
+      },
+    });
+    master = await login("master.folha@example.test");
+    const empresa = async (codigo: string) =>
+      (
+        await post("/v1/empresas", master)
+          .send({ codigo, nome: `Empresa ${codigo}` })
+          .expect(201)
+      ).body.id as string;
+    empresaA = await empresa("FOLA");
+    empresaB = await empresa("FOLB");
+    rhA = await criarUsuario("rh.fola@example.test", "rh", empresaA);
+    dpA = await criarUsuario("dp.fola@example.test", "dp", empresaA);
+    rhB = await criarUsuario("rh.folb@example.test", "rh", empresaB);
+    gestorA = await criarUsuario(
+      "gestor.fola@example.test",
+      "gestor",
+      empresaA,
+    );
+    financeiroA = await criarUsuario(
+      "financeiro.fola@example.test",
+      "financeiro",
+      empresaA,
+    );
+
+    p1 = await admitir(empresaA, rhA, "2000.00");
+    p2 = await admitir(empresaA, rhA, "3000.00");
+    estagiario = await admitir(empresaA, rhA, "1200.00", "estagio");
+    await admitir(empresaB, rhB, "5000.00");
+
+    // Um benefício com parte do colaborador (desconto em folha) para p2.
+    const b = await post("/v1/beneficios", rhA)
+      .send({
+        nome: "VR sintético",
+        categoria: "alimentacao",
+        folha: "desconto",
+        tipoValor: "dia_util",
+        inicio: `${HOJE.slice(0, 4)}-01-01`,
+        regras: {
+          valorDia: 30,
+          diasModo: "uteis",
+          quemPaga: {
+            modo: "empresa_parte",
+            calculo: "percentual",
+            empresa: 80,
+          },
+        },
+      })
+      .expect(201);
+    beneficioId = b.body.id;
+    await post(`/v1/beneficios/${beneficioId}/pessoas`, rhA)
+      .send({
+        aPartirDe: `${HOJE.slice(0, 4)}-01`,
+        pessoas: [{ colaboradorId: p2.id }],
+      })
+      .expect(201);
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await prisma?.$disconnect();
+    await container?.stop();
+  });
+
+  describe("banco", () => {
+    it("histórico e eventos não se apagam nem mudam pela aplicação", async () => {
+      for (const sql of [
+        `DELETE FROM app.folha_lancamento_historico`,
+        `UPDATE app.folha_lancamento_historico SET justificativa = NULL`,
+        `DELETE FROM app.folha_evento`,
+        `DELETE FROM app.folha_pagamento`,
+        `DELETE FROM app.folha_lancamento`,
+      ]) {
+        await expect(prisma.$executeRawUnsafe(sql)).rejects.toThrow();
+      }
+    });
+  });
+
+  describe("permissões (F9)", () => {
+    it("master técnico, gestor e financeiro não acessam a folha", async () => {
+      for (const cred of [master, gestorA, financeiroA]) {
+        const r = await get(
+          `/v1/folha/competencias?ano=${HOJE.slice(0, 4)}`,
+          cred,
+        );
+        expect([403, 404]).toContain(r.status);
+        const a = await post("/v1/folha/competencias", cred).send({
+          competencia: COMPETENCIA,
+        });
+        expect([403, 404]).toContain(a.status);
+        const c = await get("/v1/folha/configuracao", cred);
+        expect([403, 404]).toContain(c.status);
+      }
+      expect(await prisma.folhaPagamento.count()).toBe(0);
+    });
+
+    it("rh e dp leem a configuração com as integrações aguardando decisão", async () => {
+      const c = await get("/v1/folha/configuracao", dpA).expect(200);
+      expect(c.body).toMatchObject({ configurada: false });
+      expect(
+        c.body.integracoes.map((i: { situacao: string }) => i.situacao),
+      ).toEqual([
+        "aguardando_decisao",
+        "aguardando_decisao",
+        "aguardando_decisao",
+      ]);
+    });
+  });
+
+  describe("configuração e rubricas", () => {
+    it("valida e salva datas e responsável", async () => {
+      const r = await put("/v1/folha/configuracao", rhA)
+        .send({
+          diaFechamento: 32,
+          diaPagamento: 5,
+          responsavel: "escritorio_externo",
+        })
+        .expect(422);
+      expect(r.body.codigo).toBe("dados_invalidos");
+      expect(r.body.camposDaFolha).toEqual(
+        expect.arrayContaining([
+          { campo: "diaFechamento", motivo: "fora_do_limite" },
+          { campo: "responsavelNome", motivo: "obrigatorio" },
+        ]),
+      );
+      const ok = await put("/v1/folha/configuracao", rhA)
+        .send({
+          diaFechamento: 25,
+          diaPagamento: 5,
+          responsavel: "escritorio_externo",
+          responsavelNome: "Escritório Sintético",
+        })
+        .expect(200);
+      expect(ok.body).toMatchObject({
+        configurada: true,
+        diaFechamento: 25,
+        diaPagamento: 5,
+      });
+    });
+
+    it("cria rubrica própria; código repetido e rubrica do sistema são recusados", async () => {
+      const lista = await get("/v1/folha/rubricas", rhA).expect(200);
+      const codigos = lista.body.map((r: { codigo: string }) => r.codigo);
+      expect(codigos).toEqual(
+        expect.arrayContaining(["SALARIO_BASE", "INSS", "IRRF", "FGTS"]),
+      );
+      await post("/v1/folha/rubricas", rhA)
+        .send({
+          codigo: "HORA_EXTRA",
+          nome: "Horas extras",
+          natureza: "provento",
+        })
+        .expect(201);
+      const dup = await post("/v1/folha/rubricas", dpA)
+        .send({ codigo: "hora_extra", nome: "Outra", natureza: "provento" })
+        .expect(409);
+      expect(dup.body.codigo).toBe("codigo_em_uso");
+      const sistema = lista.body.find(
+        (r: { codigo: string }) => r.codigo === "INSS",
+      );
+      const s = await patch(`/v1/folha/rubricas/${sistema.id}`, rhA)
+        .send({ nome: "Outro" })
+        .expect(409);
+      expect(s.body.codigo).toBe("rubrica_do_sistema");
+    });
+  });
+
+  describe("abertura (F1, F2, F3)", () => {
+    it("abre com os elegíveis, salário do cadastro e desconto de Benefícios", async () => {
+      const r = await post("/v1/folha/competencias", rhA)
+        .send({ competencia: COMPETENCIA })
+        .expect(201);
+      expect(r.body.criada).toBe(true);
+      folhaId = r.body.folhaId;
+      const f = await detalhe(folhaId);
+      expect(f.situacao).toBe("aberta");
+      expect(f.pessoas.map((p) => p.vinculoId).sort()).toEqual(
+        [p1.vinculoId, p2.vinculoId, estagiario.vinculoId].sort(),
+      );
+      expect(pessoaDe(f, p1.vinculoId).salarioBase).toBe(200000);
+      expect(pessoaDe(f, p2.vinculoId).salarioBase).toBe(300000);
+      const b = await get(
+        `/v1/beneficios/${beneficioId}?competencia=${COMPETENCIA}`,
+        rhA,
+      ).expect(200);
+      const desconto = b.body.pessoas.find(
+        (x: { colaboradorId: string }) => x.colaboradorId === p2.id,
+      ).desconto as number;
+      expect(desconto).toBeGreaterThan(0);
+      const t2 = pessoaDe(f, p2.vinculoId).totais;
+      expect(t2).toEqual({
+        proventos: 300000,
+        descontos: desconto,
+        informativos: 0,
+        liquido: 300000 - desconto,
+      });
+      // A empresa B não entra.
+      expect(f.pessoas).toHaveLength(3);
+    });
+
+    it("abrir de novo devolve a mesma folha; duas aberturas simultâneas, uma folha", async () => {
+      const r = await post("/v1/folha/competencias", dpA)
+        .send({ competencia: COMPETENCIA })
+        .expect(201);
+      expect(r.body).toEqual({ folhaId, criada: false });
+      const anterior = mesAnterior(COMPETENCIA);
+      const [x, y] = await Promise.all([
+        post("/v1/folha/competencias", rhA).send({ competencia: anterior }),
+        post("/v1/folha/competencias", dpA).send({ competencia: anterior }),
+      ]);
+      expect(x.status).toBe(201);
+      expect(y.status).toBe(201);
+      expect(x.body.folhaId).toBe(y.body.folhaId);
+      expect([x.body.criada, y.body.criada].filter(Boolean)).toHaveLength(1);
+    });
+
+    it("competência inválida é recusada por campo", async () => {
+      const r = await post("/v1/folha/competencias", rhA)
+        .send({ competencia: "2026-13" })
+        .expect(422);
+      expect(r.body.camposDaFolha).toEqual([
+        { campo: "competencia", motivo: "invalido" },
+      ]);
+    });
+
+    it("a lista do ano mostra a folha e os meses não abertos", async () => {
+      const r = await get(
+        `/v1/folha/competencias?ano=${HOJE.slice(0, 4)}`,
+        dpA,
+      ).expect(200);
+      expect(r.body).toHaveLength(12);
+      const mes = r.body.find(
+        (m: { competencia: string }) => m.competencia === COMPETENCIA,
+      );
+      expect(mes).toMatchObject({ folhaId, situacao: "aberta", pessoas: 3 });
+    });
+  });
+
+  describe("isolamento entre empresas", () => {
+    it("o RH de outra empresa não vê nem altera a folha", async () => {
+      await get(`/v1/folha/${folhaId}`, rhB).expect(404);
+      const v = (await detalhe(folhaId)).versao;
+      await post(`/v1/folha/${folhaId}/sincronizar`, rhB)
+        .send({ versao: v })
+        .expect(404);
+      const r = await get(
+        `/v1/folha/competencias?ano=${HOJE.slice(0, 4)}`,
+        rhB,
+      ).expect(200);
+      expect(
+        r.body.every((m: { folhaId: string | null }) => m.folhaId === null),
+      ).toBe(true);
+    });
+  });
+
+  describe("lançamentos (F3, F4, F11)", () => {
+    it("valor informado pela contabilidade, uma vez por pessoa", async () => {
+      const f = await detalhe(folhaId);
+      const rubricas = (await get("/v1/folha/rubricas", rhA).expect(200))
+        .body as { id: string; codigo: string }[];
+      const inss = rubricas.find((r) => r.codigo === "INSS")!;
+      const p = pessoaDe(f, p1.vinculoId);
+      await post(
+        `/v1/folha/${folhaId}/pessoas/${p.folhaPessoaId}/lancamentos`,
+        rhA,
+      )
+        .send({ rubricaId: inss.id, valor: "150.00", versao: f.versao })
+        .expect(201);
+      const dup = await post(
+        `/v1/folha/${folhaId}/pessoas/${p.folhaPessoaId}/lancamentos`,
+        rhA,
+      )
+        .send({ rubricaId: inss.id, valor: "1.00", versao: f.versao + 1 })
+        .expect(409);
+      expect(dup.body.codigo).toBe("ja_lancado");
+      const salario = rubricas.find((r) => r.codigo === "SALARIO_BASE")!;
+      const auto = await post(
+        `/v1/folha/${folhaId}/pessoas/${p.folhaPessoaId}/lancamentos`,
+        rhA,
+      )
+        .send({ rubricaId: salario.id, valor: "1.00", versao: f.versao + 1 })
+        .expect(409);
+      expect(auto.body.codigo).toBe("rubrica_automatica");
+      const previa = await get(
+        `/v1/folha/${folhaId}/pessoas/${p.folhaPessoaId}`,
+        dpA,
+      ).expect(200);
+      const l = previa.body.lancamentos.find(
+        (x: { codigo: string }) => x.codigo === "INSS",
+      );
+      expect(l).toMatchObject({ origem: "contabilidade", centavos: 15000 });
+      expect(previa.body.pessoa.totais).toEqual({
+        proventos: 200000,
+        descontos: 15000,
+        informativos: 0,
+        liquido: 185000,
+      });
+      expect(previa.body.memoria.join(" ")).toContain(
+        "Líquido = proventos − descontos",
+      );
+      expect(previa.body.memoria.join(" ")).toContain("Prévia");
+    });
+
+    it("versão antiga é recusada (outra aba mudou a folha)", async () => {
+      const f = await detalhe(folhaId);
+      const r = await post(`/v1/folha/${folhaId}/sincronizar`, rhA)
+        .send({ versao: f.versao - 1 })
+        .expect(409);
+      expect(r.body.codigo).toBe("folha_mudou");
+    });
+
+    it("ajustar salário do cadastro exige justificativa; o editado fica na sincronização", async () => {
+      let f = await detalhe(folhaId);
+      const p = pessoaDe(f, p1.vinculoId);
+      const previa = await get(
+        `/v1/folha/${folhaId}/pessoas/${p.folhaPessoaId}`,
+        rhA,
+      ).expect(200);
+      const salario = previa.body.lancamentos.find(
+        (x: { codigo: string }) => x.codigo === "SALARIO_BASE",
+      );
+      const sem = await patch(
+        `/v1/folha/${folhaId}/lancamentos/${salario.id}`,
+        rhA,
+      )
+        .send({ valor: "1000.00", versao: f.versao })
+        .expect(422);
+      expect(sem.body.camposDaFolha).toEqual([
+        { campo: "justificativa", motivo: "obrigatorio" },
+      ]);
+      f = await detalhe(folhaId);
+      await patch(`/v1/folha/${folhaId}/lancamentos/${salario.id}`, rhA)
+        .send({
+          valor: "1000.00",
+          justificativa: "Admitido no meio do mês (sintético)",
+          versao: f.versao,
+        })
+        .expect(204);
+      f = await detalhe(folhaId);
+      await post(`/v1/folha/${folhaId}/sincronizar`, dpA)
+        .send({ versao: f.versao })
+        .expect(200);
+      const depois = await get(
+        `/v1/folha/${folhaId}/pessoas/${p.folhaPessoaId}`,
+        rhA,
+      ).expect(200);
+      const s = depois.body.lancamentos.find(
+        (x: { codigo: string }) => x.codigo === "SALARIO_BASE",
+      );
+      expect(s).toMatchObject({ centavos: 100000, editadoManualmente: true });
+      expect(s.historico.map((h: { acao: string }) => h.acao)).toEqual([
+        "criado",
+        "alterado",
+      ]);
+      expect(s.historico[1]).toMatchObject({
+        valorAnterior: 200000,
+        valorNovo: 100000,
+      });
+      expect(
+        depois.body.pessoa.inconsistencias.map(
+          (i: { codigo: string }) => i.codigo,
+        ),
+      ).toContain("editado_manualmente");
+    });
+
+    it("tirar e incluir a pessoa só nesta competência", async () => {
+      let f = await detalhe(folhaId);
+      const est = pessoaDe(f, estagiario.vinculoId);
+      await post(
+        `/v1/folha/${folhaId}/pessoas/${est.folhaPessoaId}/remover`,
+        rhA,
+      )
+        .send({ versao: f.versao, motivo: "Teste sintético" })
+        .expect(204);
+      f = await detalhe(folhaId);
+      expect(f.pessoas).toHaveLength(2);
+      expect(f.fora).toContainEqual(
+        expect.objectContaining({
+          vinculoId: estagiario.vinculoId,
+          motivo: "removida",
+          podeIncluir: true,
+        }),
+      );
+      await post(`/v1/folha/${folhaId}/pessoas`, rhA)
+        .send({ vinculoIds: [estagiario.vinculoId], versao: f.versao })
+        .expect(201);
+      f = await detalhe(folhaId);
+      expect(f.pessoas).toHaveLength(3);
+      const again = await post(`/v1/folha/${folhaId}/pessoas`, rhA)
+        .send({ vinculoIds: [estagiario.vinculoId], versao: f.versao })
+        .expect(409);
+      expect(again.body.codigo).toBe("ja_na_folha");
+    });
+  });
+
+  describe("conferência e fechamento (F6, F7)", () => {
+    it("em conferência a folha fica só leitura; bloqueio e ciência no fechamento", async () => {
+      let f = await detalhe(folhaId);
+      const p = pessoaDe(f, p2.vinculoId);
+      const rubricas = (await get("/v1/folha/rubricas", rhA).expect(200))
+        .body as { id: string; codigo: string }[];
+      // Um desconto maior que o salário: líquido negativo bloqueia.
+      const desc = await post("/v1/folha/rubricas", rhA)
+        .send({ codigo: "ADIANT", nome: "Adiantamento", natureza: "desconto" })
+        .expect(201);
+      const lanc = await post(
+        `/v1/folha/${folhaId}/pessoas/${p.folhaPessoaId}/lancamentos`,
+        rhA,
+      )
+        .send({ rubricaId: desc.body.id, valor: "9999.00", versao: f.versao })
+        .expect(201);
+      f = await detalhe(folhaId);
+      expect(f.conferencia.resultado).toBe("bloqueado");
+      await post(`/v1/folha/${folhaId}/enviar-para-conferencia`, dpA)
+        .send({ versao: f.versao })
+        .expect(200);
+      f = await detalhe(folhaId);
+      expect(f.situacao).toBe("em_conferencia");
+      expect(f.permissoes.editar).toBe(false);
+      const travada = await post(
+        `/v1/folha/${folhaId}/pessoas/${p.folhaPessoaId}/lancamentos`,
+        rhA,
+      )
+        .send({
+          rubricaId: rubricas.find((r) => r.codigo === "IRRF")!.id,
+          valor: "0",
+          versao: f.versao,
+        })
+        .expect(409);
+      expect(travada.body.codigo).toBe("folha_travada");
+      const bloq = await post(`/v1/folha/${folhaId}/fechar`, rhA)
+        .send({ versao: f.versao, cienteDosAlertas: true })
+        .expect(409);
+      expect(bloq.body.codigo).toBe("fechamento_bloqueado");
+      await post(`/v1/folha/${folhaId}/devolver-para-ajustes`, rhA)
+        .send({ versao: f.versao })
+        .expect(200);
+      f = await detalhe(folhaId);
+      await del(
+        `/v1/folha/${folhaId}/lancamentos/${lanc.body.lancamentoId}`,
+        rhA,
+      )
+        .send({ versao: f.versao })
+        .expect(204);
+      f = await detalhe(folhaId);
+      expect(f.conferencia.bloqueios).toBe(0);
+      await post(`/v1/folha/${folhaId}/enviar-para-conferencia`, rhA)
+        .send({ versao: f.versao })
+        .expect(200);
+      f = await detalhe(folhaId);
+      const ciencia = await post(`/v1/folha/${folhaId}/fechar`, rhA)
+        .send({ versao: f.versao })
+        .expect(422);
+      expect(ciencia.body.codigo).toBe("falta_ciencia");
+      await post(`/v1/folha/${folhaId}/fechar`, dpA)
+        .send({ versao: f.versao, cienteDosAlertas: true })
+        .expect(200);
+      f = await detalhe(folhaId);
+      expect(f.situacao).toBe("fechada");
+      expect(f.permissoes).toMatchObject({ editar: false, reabrir: true });
+      const s = await post(`/v1/folha/${folhaId}/sincronizar`, rhA)
+        .send({ versao: f.versao })
+        .expect(409);
+      expect(s.body.codigo).toBe("folha_travada");
+    });
+
+    it("reabrir: só RH e com justificativa; fica no histórico", async () => {
+      let f = await detalhe(folhaId);
+      await post(`/v1/folha/${folhaId}/reabrir`, dpA)
+        .send({
+          versao: f.versao,
+          justificativa: "Correção sintética de valor",
+        })
+        .expect(403);
+      const sem = await post(`/v1/folha/${folhaId}/reabrir`, rhA)
+        .send({ versao: f.versao, justificativa: "curta" })
+        .expect(422);
+      expect(sem.body.camposDaFolha).toEqual([
+        { campo: "justificativa", motivo: "fora_do_limite" },
+      ]);
+      await post(`/v1/folha/${folhaId}/reabrir`, rhA)
+        .send({
+          versao: f.versao,
+          justificativa: "Correção sintética de valor",
+        })
+        .expect(200);
+      f = await detalhe(folhaId);
+      expect(f).toMatchObject({ situacao: "aberta", reaberturas: 1 });
+      const h = await get(`/v1/folha/${folhaId}/historico`, rhA).expect(200);
+      expect(h.body.map((e: { tipo: string }) => e.tipo)).toEqual(
+        expect.arrayContaining([
+          "aberta",
+          "enviada_para_conferencia",
+          "devolvida_para_ajustes",
+          "fechada",
+          "reaberta",
+        ]),
+      );
+      expect(h.body[0]).toMatchObject({
+        tipo: "reaberta",
+        justificativa: "Correção sintética de valor",
+      });
+    });
+  });
+
+  describe("holerites e trilha (F10)", () => {
+    it("holerites da competência por pessoa (nenhum enviado ainda)", async () => {
+      const r = await get(`/v1/folha/${folhaId}/holerites`, rhA).expect(200);
+      expect(r.body).toHaveLength(3);
+      expect(r.body.every((x: { enviados: number }) => x.enviados === 0)).toBe(
+        true,
+      );
+    });
+
+    it("a trilha leva só ids e etiquetas; consultas e mutações registradas", async () => {
+      const eventos = await prisma.auditEvent.findMany({
+        where: {
+          action: {
+            in: [
+              "folha_aberta",
+              "folha_consultada",
+              "folha_lancamento_alterado",
+              "folha_fechada",
+              "folha_reaberta",
+            ],
+          },
+        },
+      });
+      const acoes = new Set(eventos.map((e) => e.action));
+      for (const a of [
+        "folha_aberta",
+        "folha_consultada",
+        "folha_lancamento_alterado",
+        "folha_fechada",
+        "folha_reaberta",
+      ]) {
+        expect(acoes.has(a as never)).toBe(true);
+      }
+      const texto = JSON.stringify(eventos);
+      for (const proibido of [
+        "1000.00",
+        "2000",
+        "Correção sintética",
+        "Pessoa Folha",
+        "Escritório Sintético",
+      ]) {
+        expect(texto).not.toContain(proibido);
+      }
+      // A lista do ano consultada pelo RH da empresa B fica na empresa B; o
+      // que toca a folha da empresa A fica só na empresa A.
+      const daFolhaA = eventos.filter((e) => e.resourceId === folhaId);
+      expect(daFolhaA.length).toBeGreaterThan(0);
+      expect(daFolhaA.every((e) => e.companyId === empresaA)).toBe(true);
+      expect(
+        eventos.every(
+          (e) => e.companyId === empresaA || e.companyId === empresaB,
+        ),
+      ).toBe(true);
+    });
+  });
+});

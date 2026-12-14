@@ -981,14 +981,31 @@ enum AuditAction {
 
   // T242 — conta desativada reativada (R-223) e senha trocada pela própria
   // pessoa no painel (R-225). Só o id da conta; nunca senha ou token.
-  conta_reativada      @map("conta.reativada")
-  conta_senha_alterada @map("conta.senha.alterada")
+  conta_reativada                @map("conta.reativada")
+  conta_senha_alterada           @map("conta.senha.alterada")
   // T242 (R-227) — leitura de salário (histórico, contrato ou Portal) e toda
   // exportação, de qualquer papel. Só o id e a etiqueta; nunca valores.
-  pessoas_salario_consultado @map("pessoas.salario.consultado")
-  exportacao_registrada      @map("exportacao.registrada")
+  pessoas_salario_consultado     @map("pessoas.salario.consultado")
+  exportacao_registrada          @map("exportacao.registrada")
   // T245 — convite de conta pendente reenviado (R-03). Só o id da conta.
-  conta_convite_reenviado @map("conta.convite.reenviado")
+  conta_convite_reenviado        @map("conta.convite.reenviado")
+  // T258 — Folha de Pagamento (F10). Só ids e etiquetas; nunca valores,
+  // nomes ou justificativas.
+  folha_configuracao_alterada    @map("folha.configuracao.alterada")
+  folha_rubrica_registrada       @map("folha.rubrica.registrada")
+  folha_rubrica_alterada         @map("folha.rubrica.alterada")
+  folha_aberta                   @map("folha.aberta")
+  folha_consultada               @map("folha.consultada")
+  folha_sincronizada             @map("folha.sincronizada")
+  folha_pessoas_incluidas        @map("folha.pessoas.incluidas")
+  folha_pessoa_removida          @map("folha.pessoa.removida")
+  folha_lancamento_registrado    @map("folha.lancamento.registrado")
+  folha_lancamento_alterado      @map("folha.lancamento.alterado")
+  folha_lancamento_removido      @map("folha.lancamento.removido")
+  folha_enviada_para_conferencia @map("folha.enviada.conferencia")
+  folha_devolvida_para_ajustes   @map("folha.devolvida.ajustes")
+  folha_fechada                  @map("folha.fechada")
+  folha_reaberta                 @map("folha.reaberta")
 }
 
 enum AuditResult {
@@ -1216,6 +1233,10 @@ model Empresa {
   calendarioPendencias   CalendarioPendenciaEstado[]
   calendarioConfig       CalendarioConfigEmpresa?
   calendarioPreferencias CalendarioPreferencia[]
+  // T258 — Folha de Pagamento.
+  folhaConfiguracao      FolhaConfiguracao?
+  folhaRubricas          FolhaRubrica[]
+  folhasPagamento        FolhaPagamento[]
 
   @@index([status])
   @@map("empresa")
@@ -1663,6 +1684,9 @@ model VinculoFuncional {
 
   /// T215 — a linha do tempo salarial do vínculo (aba Salários da ficha).
   alteracoesSalariais AlteracaoSalarial[]
+
+  /// T258 — as folhas de pagamento em que o vínculo entrou.
+  folhasPessoa FolhaPessoa[]
 
   @@unique([empresaId, matricula])
   /// Alvo das FKs compostas de alocacao e movimentacao: o banco garante que
@@ -6043,4 +6067,228 @@ model CurtidaRoadmap {
   @@id([itemId, contaId])
   @@index([contaId])
   @@map("roadmap_curtida")
+}
+
+// ---------------------------------------------------------------------------
+// T258 — Folha de Pagamento (Remuneração › Folha de Pagamento).
+//
+// Uma folha por empresa e competência (dia 1 do mês). Pessoas, lançamentos,
+// histórico e eventos têm FK composta com a empresa: o banco impede que um
+// registro aponte para outra empresa. Valores em Decimal(12,2), sempre >= 0;
+// a natureza da rubrica diz se soma (provento), subtrai (desconto) ou não
+// muda o líquido (informativa). Os ids de quem fez ficam como texto (a conta
+// nunca é apagada). Histórico e eventos sem DELETE para o papel da aplicação.
+// Nada aqui é calculado por percentual: ver docs/decisions/t258-folha-de-pagamento.md.
+// ---------------------------------------------------------------------------
+
+/// T258 — quem processa a folha oficial (DF-01).
+enum ResponsavelFolha {
+  equipe_interna
+  escritorio_externo
+  software
+}
+
+/// T258 — situação da folha (F7).
+enum SituacaoFolha {
+  aberta
+  em_conferencia
+  fechada
+}
+
+/// T258 — natureza da rubrica: soma, subtrai ou não muda o líquido.
+enum NaturezaRubricaFolha {
+  provento
+  desconto
+  informativa
+}
+
+/// T258 — de onde veio o valor do lançamento (F3).
+enum OrigemLancamentoFolha {
+  cadastro
+  beneficio
+  manual
+  contabilidade
+}
+
+/// T258 — o que aconteceu com o lançamento (histórico com valores).
+enum AcaoLancamentoFolha {
+  criado
+  alterado
+  removido
+}
+
+/// T258 — eventos da folha (histórico da competência).
+enum TipoEventoFolha {
+  aberta
+  sincronizada
+  pessoas_incluidas
+  pessoa_removida
+  enviada_para_conferencia
+  devolvida_para_ajustes
+  fechada
+  reaberta
+}
+
+/// T258 — configuração única da folha da empresa (R-258-02).
+model FolhaConfiguracao {
+  empresaId       String            @id @map("empresa_id")
+  diaFechamento   Int?              @map("dia_fechamento")
+  diaPagamento    Int?              @map("dia_pagamento")
+  responsavel     ResponsavelFolha?
+  responsavelNome String?           @map("responsavel_nome")
+  observacao      String?
+  atualizadoPorId String            @map("atualizado_por_id")
+  criadoEm        DateTime          @default(now()) @map("criado_em")
+  atualizadoEm    DateTime          @updatedAt @map("atualizado_em")
+
+  empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@map("folha_configuracao")
+}
+
+/// T258 — rubricas da empresa. As do sistema (`sistema`) nascem com a
+/// primeira folha e não mudam de natureza; `somenteInformada` = só aceita o
+/// valor informado pela contabilidade (INSS, IRRF, FGTS — DF-03).
+model FolhaRubrica {
+  id               String               @id @default(uuid())
+  empresaId        String               @map("empresa_id")
+  codigo           String
+  nome             String
+  natureza         NaturezaRubricaFolha
+  sistema          Boolean              @default(false)
+  somenteInformada Boolean              @default(false) @map("somente_informada")
+  ativa            Boolean              @default(true)
+  criadaPorId      String?              @map("criada_por_id")
+  criadoEm         DateTime             @default(now()) @map("criado_em")
+  atualizadoEm     DateTime             @updatedAt @map("atualizado_em")
+
+  empresa     Empresa           @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  lancamentos FolhaLancamento[]
+
+  @@unique([empresaId, codigo])
+  @@unique([id, empresaId])
+  @@map("folha_rubrica")
+}
+
+/// T258 — a folha de uma competência (F1, F7, F11).
+model FolhaPagamento {
+  id                      String            @id @default(uuid())
+  empresaId               String            @map("empresa_id")
+  competencia             DateTime          @db.Date
+  situacao                SituacaoFolha     @default(aberta)
+  versao                  Int               @default(1)
+  dataFechamento          DateTime?         @map("data_fechamento") @db.Date
+  dataPagamento           DateTime?         @map("data_pagamento") @db.Date
+  responsavel             ResponsavelFolha?
+  responsavelNome         String?           @map("responsavel_nome")
+  abertaPorId             String            @map("aberta_por_id")
+  abertaEm                DateTime          @default(now()) @map("aberta_em")
+  enviadaConferenciaPorId String?           @map("enviada_conferencia_por_id")
+  enviadaConferenciaEm    DateTime?         @map("enviada_conferencia_em")
+  fechadaPorId            String?           @map("fechada_por_id")
+  fechadaEm               DateTime?         @map("fechada_em")
+  reaberturas             Int               @default(0)
+  atualizadoEm            DateTime          @updatedAt @map("atualizado_em")
+
+  empresa     Empresa           @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  pessoas     FolhaPessoa[]
+  lancamentos FolhaLancamento[]
+  eventos     FolhaEvento[]
+
+  @@unique([empresaId, competencia])
+  @@unique([id, empresaId])
+  @@map("folha_pagamento")
+}
+
+/// T258 — a pessoa (vínculo) na folha da competência (F2). Remoção só
+/// lógica e só nesta competência.
+model FolhaPessoa {
+  id            String    @id @default(uuid())
+  folhaId       String    @map("folha_id")
+  empresaId     String    @map("empresa_id")
+  vinculoId     String    @map("vinculo_id")
+  incluidaPorId String    @map("incluida_por_id")
+  incluidaEm    DateTime  @default(now()) @map("incluida_em")
+  removidaEm    DateTime? @map("removida_em")
+  removidaPorId String?   @map("removida_por_id")
+  motivoRemocao String?   @map("motivo_remocao")
+
+  folha       FolhaPagamento    @relation(fields: [folhaId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)
+  vinculo     VinculoFuncional  @relation(fields: [vinculoId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)
+  lancamentos FolhaLancamento[]
+
+  @@unique([folhaId, vinculoId])
+  @@unique([id, empresaId])
+  @@index([empresaId])
+  @@map("folha_pessoa")
+}
+
+/// T258 — um valor de uma rubrica para a pessoa na folha (F3, F4).
+model FolhaLancamento {
+  id                 String                @id @default(uuid())
+  folhaId            String                @map("folha_id")
+  empresaId          String                @map("empresa_id")
+  folhaPessoaId      String                @map("folha_pessoa_id")
+  rubricaId          String                @map("rubrica_id")
+  descricao          String?
+  quantidade         Decimal?              @db.Decimal(10, 2)
+  valor              Decimal               @db.Decimal(12, 2)
+  origem             OrigemLancamentoFolha
+  /// O registro de origem (benefício ou linha salarial), quando houver.
+  origemId           String?               @map("origem_id")
+  memoria            String
+  editadoManualmente Boolean               @default(false) @map("editado_manualmente")
+  removidoEm         DateTime?             @map("removido_em")
+  criadoPorId        String                @map("criado_por_id")
+  criadoEm           DateTime              @default(now()) @map("criado_em")
+  atualizadoEm       DateTime              @updatedAt @map("atualizado_em")
+
+  folha     FolhaPagamento             @relation(fields: [folhaId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)
+  pessoa    FolhaPessoa                @relation(fields: [folhaPessoaId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)
+  rubrica   FolhaRubrica               @relation(fields: [rubricaId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)
+  historico FolhaLancamentoHistorico[]
+
+  @@unique([id, empresaId])
+  @@index([folhaId])
+  @@index([folhaPessoaId])
+  @@map("folha_lancamento")
+}
+
+/// T258 — histórico do lançamento, com antes e depois (protegido pela
+/// permissão da folha; a trilha de auditoria não leva valores).
+model FolhaLancamentoHistorico {
+  id            String                @id @default(uuid())
+  lancamentoId  String                @map("lancamento_id")
+  folhaId       String                @map("folha_id")
+  empresaId     String                @map("empresa_id")
+  acao          AcaoLancamentoFolha
+  origem        OrigemLancamentoFolha
+  valorAnterior Decimal?              @map("valor_anterior") @db.Decimal(12, 2)
+  valorNovo     Decimal?              @map("valor_novo") @db.Decimal(12, 2)
+  justificativa String?
+  porId         String                @map("por_id")
+  em            DateTime              @default(now())
+
+  lancamento FolhaLancamento @relation(fields: [lancamentoId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([lancamentoId])
+  @@index([folhaId])
+  @@map("folha_lancamento_historico")
+}
+
+/// T258 — eventos da folha (abertura, conferência, fechamento, reabertura).
+model FolhaEvento {
+  id            String          @id @default(uuid())
+  folhaId       String          @map("folha_id")
+  empresaId     String          @map("empresa_id")
+  tipo          TipoEventoFolha
+  justificativa String?
+  quantidade    Int?
+  porId         String          @map("por_id")
+  em            DateTime        @default(now())
+
+  folha FolhaPagamento @relation(fields: [folhaId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([folhaId, em])
+  @@map("folha_evento")
 }

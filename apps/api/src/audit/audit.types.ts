@@ -647,6 +647,13 @@ export type AuditResource =
   | "configuracao_suporte"
   // T241 — Roadmap.
   | "roadmap_item"
+  // T258 — Folha de Pagamento: o recurso do RBAC e os registros (o
+  // `resourceId` é sempre um id). Nunca valor, nome ou justificativa.
+  | "folha_pagamento"
+  | "folha_pessoa"
+  | "folha_lancamento"
+  | "folha_rubrica"
+  | "folha_configuracao"
   // T242 (R-227) — o tipo da exportação (lista fechada).
   | ExportacaoAuditResource;
 
