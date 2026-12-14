@@ -10,6 +10,7 @@
  * Gráfico e tabela mostram os mesmos números; o menu de reticências troca a
  * vista, baixa o CSV e abre a impressão só deste quadro (salvar como PDF).
  */
+import { formatarDecimal } from "../../format/moeda";
 import { useRef, type ReactNode } from "react";
 import {
   InfoComoCalculamos,
@@ -61,11 +62,7 @@ export interface HistoricoDoQuadro {
   readonly crescimento: number | null;
 }
 
-const umaCasa = (v: number) =>
-  v.toLocaleString("pt-BR", {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
+const umaCasa = (v: number) => formatarDecimal(v, 1);
 
 /** As linhas do quadro: o mesmo conteúdo da tabela e do CSV. */
 export function linhasDoQuadro(

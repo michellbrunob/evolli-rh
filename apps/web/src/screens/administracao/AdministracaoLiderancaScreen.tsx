@@ -47,6 +47,7 @@
  * escapar da guarda é como a tela trava em "carregando" para sempre.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import {
   ApiError,
   CatalogoIncompletoError,
@@ -210,9 +211,20 @@ export interface AdministracaoLiderancaScreenProps {
   onSessaoAtualEncerrada?: () => void;
 }
 
-export function AdministracaoLiderancaScreen({
+/** T247 (AJ-24): o êxito das ações vai para o aviso flutuante do sistema. */
+export function AdministracaoLiderancaScreen(
+  props: AdministracaoLiderancaScreenProps = {},
+) {
+  return (
+    <GarantirAvisos>
+      <TelaDaLideranca {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function TelaDaLideranca({
   onSessaoAtualEncerrada,
-}: AdministracaoLiderancaScreenProps = {}) {
+}: AdministracaoLiderancaScreenProps) {
   const [statusAtor, setStatusAtor] =
     useState<StatusCarregamento>("carregando");
   const [papel, setPapel] = useState<string | null>(null);
@@ -228,7 +240,7 @@ export function AdministracaoLiderancaScreen({
 
   const [aba, setAba] = useState<Aba>("ligacoes");
   const [filtro, setFiltro] = useState<Filtro>("vigentes");
-  const [aviso, setAviso] = useState<string | null>(null);
+  const avisar = useAvisar();
 
   const [formLigacao, setFormLigacao] = useState(false);
   const [formAtribuicao, setFormAtribuicao] = useState(false);
@@ -376,13 +388,13 @@ export function AdministracaoLiderancaScreen({
 
   const aposMutacao = useCallback(
     (mensagem: string) => {
-      setAviso(mensagem);
+      avisar(mensagem);
       setFormLigacao(false);
       setFormAtribuicao(false);
       setEncerrando(null);
       void carregarDados();
     },
-    [carregarDados],
+    [carregarDados, avisar],
   );
 
   const colunasLigacoes: DataTableColumn<LigacaoApi>[] = useMemo(
@@ -549,12 +561,6 @@ export function AdministracaoLiderancaScreen({
               aqui — dependem de decisão de RH ainda pendente.
             </p>
           </Surface>
-
-          {aviso ? (
-            <p className="admin-lideranca__sucesso" role="status">
-              {aviso}
-            </p>
-          ) : null}
 
           {statusDados === "carregando" ? (
             <p role="status">Carregando a configuração de liderança…</p>

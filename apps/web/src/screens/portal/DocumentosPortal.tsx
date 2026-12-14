@@ -16,6 +16,7 @@ import { Button, StatusBadge, type StatusVariant } from "../../components";
 import { formatarInstante } from "../../format/data";
 import { plural } from "../../format/plural";
 import { ListaDeEscolha, Sheet } from "../../ui";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import {
   IconeBaixarArquivo,
   IconeCadeado,
@@ -121,11 +122,23 @@ export interface DocumentosPortalProps {
   readonly onMudou?: () => void;
 }
 
-export function DocumentosPortal({ onMudou }: DocumentosPortalProps = {}) {
+export function DocumentosPortal(props: DocumentosPortalProps = {}) {
+  // T247 (AJ-24): a tela montada sozinha (testes) ganha o próprio provedor.
+  return (
+    <GarantirAvisos>
+      <DocumentosPortalInterno {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function DocumentosPortalInterno({ onMudou }: DocumentosPortalProps) {
   const { dados, estado, recarregar } = useCarga(listarDocumentos);
   const [filtro, setFiltro] = useState<FiltroDeDocumentos>("todos");
   const [anexando, setAnexando] = useState(false);
+  // Só a falha ao abrir, para o leitor de tela; o êxito vai ao aviso
+  // flutuante.
   const [aviso, setAviso] = useState("");
+  const avisar = useAvisar();
   const lista = dados ? filtrar(dados, filtro) : [];
 
   const anexar = (
@@ -334,7 +347,11 @@ export function DocumentosPortal({ onMudou }: DocumentosPortalProps = {}) {
         onEnviado={() => {
           setAnexando(false);
           setFiltro("todos");
-          setAviso("Documento enviado. Ele aguarda a revisão do RH.");
+          // T247 (AJ-24): êxito no aviso flutuante.
+          setAviso("");
+          avisar("Documento enviado.", {
+            texto: "Ele aguarda a revisão do RH.",
+          });
           recarregar();
           onMudou?.();
         }}

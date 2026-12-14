@@ -80,18 +80,6 @@
   color: var(--color-ink);
 }
 
-.mural__aviso {
-  display: flex;
-  align-items: center;
-  gap: var(--space-xs);
-  margin: 0;
-  padding: var(--space-xs) var(--space-sm);
-  border: 1px solid var(--status-success-border);
-  border-radius: var(--radius-md);
-  background: var(--status-success-surface);
-  color: var(--status-success-ink);
-}
-
 .mural__erro {
   margin: 0;
   color: var(--status-danger-ink);

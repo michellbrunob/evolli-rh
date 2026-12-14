@@ -170,11 +170,12 @@ describe("T224 — Documentos do Portal", () => {
         arquivo,
       }),
     );
-    expect(
-      await screen.findByText(
-        "Documento enviado. Ele aguarda a revisão do RH.",
-      ),
-    ).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    const aviso = (await screen.findByText("Documento enviado.")).closest(
+      ".aviso-flutuante",
+    );
+    expect(aviso).not.toBeNull();
+    expect(aviso).toHaveTextContent("Ele aguarda a revisão do RH.");
   });
 
   it("P-05/P-15: cabeçalho fora de cartão, filtro segmentado e anexar em gaveta", async () => {

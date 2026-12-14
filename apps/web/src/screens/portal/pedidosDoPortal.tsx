@@ -35,6 +35,7 @@ import {
   IconeTelefone,
   IconeVisto,
 } from "../../ui/icones";
+import { useAvisar } from "../../ui/avisos";
 import { CampoDeData } from "./CampoDeData";
 import { Cartao, VazioDoPortal } from "./componentesDoPortal";
 import { iniciais } from "./contextoDoPortal";
@@ -513,16 +514,13 @@ function Entrada({
   );
 }
 
-function Enviado({
-  texto = "Enviado ao RH para aprovação. Você acompanha o pedido aqui.",
-}: {
-  readonly texto?: string;
-}) {
-  return (
-    <p className="meus-dados__enviado" role="status">
-      {texto}
-    </p>
-  );
+/** T247 (AJ-24): êxito de um pedido no aviso flutuante. */
+function useAvisarEnviado(): () => void {
+  const avisar = useAvisar();
+  return () =>
+    avisar("Enviado ao RH para aprovação.", {
+      texto: "Você acompanha o pedido aqui.",
+    });
 }
 
 // ---------------------------------------------------------------- dados bancários
@@ -537,17 +535,14 @@ export function AbaDadosBancarios({
   readonly onMudou: () => void;
 }) {
   const [aberta, setAberta] = useState(false);
-  const [enviado, setEnviado] = useState(false);
+  const avisar = useAvisar();
   const contas = dados.contasBancarias;
   const acao = (
     <Button
       type="button"
       variant="secondary"
       className="meus-dados__botao-neutro"
-      onClick={() => {
-        setEnviado(false);
-        setAberta(true);
-      }}
+      onClick={() => setAberta(true)}
     >
       <span className="meus-dados__mais" aria-hidden="true">
         <IconeMais tamanho={12} />
@@ -564,9 +559,6 @@ export function AbaDadosBancarios({
         {...(contas.length > 0 ? { acao } : {})}
       />
       <Cartao>
-        {enviado ? (
-          <Enviado texto="Conta salva. Ela já vale no seu cadastro." />
-        ) : null}
         <PedidosDoTipo
           tipo="conta_bancaria"
           pedidos={pedidos}
@@ -621,7 +613,8 @@ export function AbaDadosBancarios({
         onFechar={() => setAberta(false)}
         onEnviado={() => {
           setAberta(false);
-          setEnviado(true);
+          // T247 (AJ-24): êxito no aviso flutuante.
+          avisar("Conta salva.", { texto: "Ela já vale no seu cadastro." });
           onMudou();
         }}
       />
@@ -805,17 +798,11 @@ export function AbaDadosAcademicos({
   readonly formAberto?: boolean;
 }) {
   const [aberto, setAberto] = useState(formInicial);
-  const [enviado, setEnviado] = useState(false);
+  const avisarEnviado = useAvisarEnviado();
   const formacoes = dados.formacoes;
   // P-16 — o primário fica sempre no topo, à direita do título.
   const acao = aberto ? undefined : (
-    <Button
-      type="button"
-      onClick={() => {
-        setEnviado(false);
-        setAberto(true);
-      }}
-    >
+    <Button type="button" onClick={() => setAberto(true)}>
       <IconeMais tamanho={16} />
       Adicionar formação
     </Button>
@@ -829,13 +816,12 @@ export function AbaDadosAcademicos({
         {...(acao ? { acao } : {})}
       />
       <Cartao>
-        {enviado ? <Enviado /> : null}
         {aberto ? (
           <FormularioDeFormacao
             onDescartar={() => setAberto(false)}
             onEnviado={() => {
               setAberto(false);
-              setEnviado(true);
+              avisarEnviado();
               onMudou();
             }}
           />
@@ -1096,17 +1082,14 @@ export function AbaDependentes({
   readonly onMudou: () => void;
 }) {
   const [aberta, setAberta] = useState(false);
-  const [enviado, setEnviado] = useState(false);
+  const avisarEnviado = useAvisarEnviado();
   const deps = dados.dependentes;
   const acao = (
     <Button
       type="button"
       variant="secondary"
       className="meus-dados__botao-neutro"
-      onClick={() => {
-        setEnviado(false);
-        setAberta(true);
-      }}
+      onClick={() => setAberta(true)}
     >
       <span className="meus-dados__mais" aria-hidden="true">
         <IconeMais tamanho={12} />
@@ -1123,7 +1106,6 @@ export function AbaDependentes({
         {...(deps.length > 0 ? { acao } : {})}
       />
       <Cartao>
-        {enviado ? <Enviado /> : null}
         <PedidosDoTipo
           tipo="dependente"
           pedidos={pedidos}
@@ -1171,7 +1153,7 @@ export function AbaDependentes({
         onFechar={() => setAberta(false)}
         onEnviado={() => {
           setAberta(false);
-          setEnviado(true);
+          avisarEnviado();
           onMudou();
         }}
       />

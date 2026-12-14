@@ -56,6 +56,7 @@ import { ROTULO_DO_TIPO_DE_VINCULO } from "../../edicao/dadosProfissionais";
 import { iniciaisDe } from "../../iniciais";
 import type { ServicoDePoliticas, TipoDeAlvo } from "./servicoDePoliticas";
 import "./PoliticasFeriasScreen.css";
+import { GarantirAvisos, useAvisar } from "../../../../ui/avisos";
 
 export const POLITICAS_FERIAS_TITULO_ID = "politicas-ferias-titulo";
 
@@ -113,18 +114,36 @@ type Modo =
       editandoId: string | null;
     };
 
-export function PoliticasFeriasScreen({
-  servico,
-  podeEditar,
-  onVoltar,
-}: {
+interface PoliticasFeriasScreenProps {
   readonly servico: ServicoDePoliticas;
   /** RH e DP criam e alteram; quem só lê vê a lista. */
   readonly podeEditar: boolean;
   readonly onVoltar: () => void;
-}) {
+}
+
+/** T247 (AJ-24): montada sozinha (testes), ganha o próprio aviso flutuante. */
+export function PoliticasFeriasScreen(props: PoliticasFeriasScreenProps) {
+  return (
+    <GarantirAvisos>
+      <PoliticasFeriasScreenInterna {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function PoliticasFeriasScreenInterna({
+  servico,
+  podeEditar,
+  onVoltar,
+}: PoliticasFeriasScreenProps) {
   const [modo, setModo] = useState<Modo>({ tipo: "lista" });
+  // T247 (AJ-24): o êxito vai no aviso flutuante do sistema; em linha, só a
+  // falha.
   const [aviso, setAviso] = useState("");
+  const avisar = useAvisar();
+  const avisarExito = (texto: string) => {
+    setAviso("");
+    avisar(texto);
+  };
 
   async function abrirEditor(id: string | null, duplicar: boolean) {
     if (!id) {
@@ -151,7 +170,7 @@ export function PoliticasFeriasScreen({
         editandoId={modo.editandoId}
         onSair={(mensagem) => {
           setModo({ tipo: "lista" });
-          if (mensagem) setAviso(mensagem);
+          if (mensagem) avisarExito(mensagem);
         }}
       />
     );
@@ -163,6 +182,7 @@ export function PoliticasFeriasScreen({
       onVoltar={onVoltar}
       aviso={aviso}
       onAviso={setAviso}
+      onExito={avisarExito}
       onNova={() => void abrirEditor(null, false)}
       onEditar={(id) => void abrirEditor(id, false)}
       onDuplicar={(id) => void abrirEditor(id, true)}
@@ -176,6 +196,7 @@ function ListaDePoliticas({
   onVoltar,
   aviso,
   onAviso,
+  onExito,
   onNova,
   onEditar,
   onDuplicar,
@@ -185,6 +206,7 @@ function ListaDePoliticas({
   readonly onVoltar: () => void;
   readonly aviso: string;
   readonly onAviso: (texto: string) => void;
+  readonly onExito: (texto: string) => void;
   readonly onNova: () => void;
   readonly onEditar: (id: string) => void;
   readonly onDuplicar: (id: string) => void;
@@ -214,7 +236,7 @@ function ListaDePoliticas({
       if (ativar) await servico.reativar(linha.id);
       else await servico.desativar(linha.id);
       setADesativar(null);
-      onAviso(ativar ? "Política reativada." : "Política desativada.");
+      onExito(ativar ? "Política reativada." : "Política desativada.");
       await carregar();
     } catch {
       onAviso("Não foi possível concluir. Tente de novo.");

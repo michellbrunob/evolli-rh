@@ -52,16 +52,11 @@
   font-weight: var(--weight-medium);
 }
 
-.portal-rh__aviso,
 .portal-rh__erro {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
   margin: 0 0 var(--space-md);
-}
-
-.portal-rh__aviso {
-  color: var(--status-success-ink);
 }
 
 .portal-rh__erro {

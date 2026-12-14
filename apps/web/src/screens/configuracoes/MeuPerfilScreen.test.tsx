@@ -119,7 +119,8 @@ const campo = () =>
   screen.getByRole("textbox", { name: "Nome de exibição" }) as HTMLInputElement;
 const salvar = () => screen.queryByRole("button", { name: "Salvar" });
 const descartar = () => screen.queryByRole("button", { name: "Descartar" });
-const status = () => screen.getByRole("status");
+// T247 (AJ-24): êxito no aviso flutuante.
+const aviso = () => document.querySelector(".aviso-flutuante");
 const nomeExibido = () =>
   painel().querySelector(".configuracoes__nome-exibido");
 const iniciais = () => painel().querySelector(".configuracoes__iniciais");
@@ -391,7 +392,7 @@ describe("T208 — editar o nome: rodapé, descartar e salvar", () => {
       "12/11/2026 às 12:30",
     ]);
     expect(salvar()).toBeNull();
-    expect(status()).toHaveTextContent("Perfil salvo.");
+    expect(aviso()).toHaveTextContent("Perfil salvo.");
     expect(screen.queryAllByRole("alert")).toHaveLength(0);
     expect(document.activeElement).toBe(campo());
   });
@@ -447,7 +448,7 @@ describe("T208 — validação, conflito e falha", () => {
       expect(campo()).toHaveAttribute("aria-invalid", "true");
       expect(campo().getAttribute("aria-describedby")).toContain(alerta.id);
       expect(document.activeElement).toBe(campo());
-      expect(status()).toHaveTextContent("");
+      expect(aviso()).toBeNull();
       // Digitar de novo tira o erro.
       digitar("Ana");
       expect(screen.queryByRole("alert")).toBeNull();
@@ -482,7 +483,7 @@ describe("T208 — validação, conflito e falha", () => {
     expect(alerta).toHaveTextContent("Nada foi salvo");
     expect(campo().value).toBe("Meu Texto");
     expect(salvar()).toBeInTheDocument();
-    expect(status()).toHaveTextContent("");
+    expect(aviso()).toBeNull();
     expect(aoAtualizar).not.toHaveBeenCalled();
 
     await act(async () => {
@@ -496,7 +497,7 @@ describe("T208 — validação, conflito e falha", () => {
     expect(campo().value).toBe("Salvo Em Outra Sessao");
     expect(salvar()).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(status()).toHaveTextContent("Dados atuais carregados.");
+    expect(aviso()).toHaveTextContent("Dados atuais carregados.");
     expect(aoAtualizar).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(campo());
   });
@@ -512,7 +513,7 @@ describe("T208 — validação, conflito e falha", () => {
       "Este nome não foi aceito",
     );
     expect(campo()).toHaveAttribute("aria-invalid", "true");
-    expect(status()).toHaveTextContent("");
+    expect(aviso()).toBeNull();
   });
 
   it("sessão encerrada (401): diz para entrar de novo, sem prometer que tentar de novo resolve", async () => {
@@ -544,7 +545,7 @@ describe("T208 — validação, conflito e falha", () => {
     );
     expect(campo().value).toBe("Ana");
     expect(salvar()).toBeInTheDocument();
-    expect(status()).toHaveTextContent("");
+    expect(aviso()).toBeNull();
   });
 });
 
@@ -812,7 +813,7 @@ describe("T208 — foto de perfil: enviar", () => {
     expect(
       screen.queryByRole("group", { name: "Prévia da nova foto" }),
     ).toBeNull();
-    expect(status()).toHaveTextContent("Foto atualizada.");
+    expect(aviso()).toHaveTextContent("Foto atualizada.");
     expect(screen.queryAllByRole("alert")).toHaveLength(0);
     expect(document.activeElement).toBe(botao("Trocar foto"));
   });
@@ -882,7 +883,7 @@ describe("T208 — foto de perfil: enviar", () => {
         screen.queryByRole("group", { name: "Prévia da nova foto" }),
       ).toBeNull();
       expect(document.activeElement).toBe(botao("Enviar foto"));
-      expect(status()).toHaveTextContent("");
+      expect(aviso()).toBeNull();
     },
   );
 
@@ -983,7 +984,7 @@ describe("T208 — foto de perfil: remover", () => {
     expect(removerFotoPropria).toHaveBeenCalledWith(VERSAO);
     expect(painel().querySelector("img")).toBeNull();
     expect(iniciais()).toHaveTextContent("PT");
-    expect(status()).toHaveTextContent("Foto removida.");
+    expect(aviso()).toHaveTextContent("Foto removida.");
     expect(document.activeElement).toBe(botao("Enviar foto"));
   });
 

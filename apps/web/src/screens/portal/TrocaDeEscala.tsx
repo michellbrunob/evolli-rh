@@ -21,6 +21,7 @@ import { IconeEnviar, IconeJornada } from "../../ui/icones";
 import { CampoDeData } from "./CampoDeData";
 import "./TrocaDeEscala.css";
 import { Cartao, useCarga } from "./componentesDoPortal";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 
 const LIMITE = 500;
 
@@ -60,16 +61,29 @@ const MENSAGEM_DO_CAMPO = {
   },
 } as const;
 
-export function PedidosDeTroca({ podePedir }: { readonly podePedir: boolean }) {
+export function PedidosDeTroca(props: { readonly podePedir: boolean }) {
+  // T247 (AJ-24): montada sozinha (testes), ganha o próprio provedor.
+  return (
+    <GarantirAvisos>
+      <PedidosDeTrocaInterno {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function PedidosDeTrocaInterno({ podePedir }: { readonly podePedir: boolean }) {
   const { dados, recarregar } = useCarga(listarMeusPedidos);
   const [aberto, setAberto] = useState(false);
+  // Só a falha, para o leitor de tela; o êxito vai ao aviso flutuante.
   const [aviso, setAviso] = useState("");
+  const avisar = useAvisar();
   const trocas = (dados ?? []).filter((p) => p.tipo === "troca_escala");
 
   const cancelar = async (p: PedidoAoRh) => {
     try {
       await cancelarMeuPedido(p.id);
-      setAviso("Pedido de troca cancelado.");
+      // T247 (AJ-24): êxito no aviso flutuante.
+      setAviso("");
+      avisar("Pedido de troca cancelado.");
     } catch {
       setAviso("Não foi possível cancelar agora. Tente de novo.");
     }
@@ -141,11 +155,15 @@ export function PedidosDeTroca({ podePedir }: { readonly podePedir: boolean }) {
         onFechar={() => setAberto(false)}
         onEnviado={(p) => {
           setAberto(false);
-          setAviso(
-            p.situacao === "aguardando_gestor"
-              ? "Pedido enviado. Ele vai primeiro ao seu gestor e depois ao RH."
-              : "Pedido enviado ao RH.",
-          );
+          // T247 (AJ-24): êxito no aviso flutuante.
+          setAviso("");
+          if (p.situacao === "aguardando_gestor") {
+            avisar("Pedido enviado.", {
+              texto: "Ele vai primeiro ao seu gestor e depois ao RH.",
+            });
+          } else {
+            avisar("Pedido enviado ao RH.");
+          }
           recarregar();
         }}
       />

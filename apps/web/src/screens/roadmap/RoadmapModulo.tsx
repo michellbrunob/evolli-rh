@@ -16,7 +16,7 @@ import {
   roadmapClient,
 } from "../../api/roadmapClient";
 import { Button, Modal, PageHeader } from "../../components";
-import { AvisoFlutuante, type ConteudoDoAviso } from "../../ui/AvisoFlutuante";
+import { useAvisoDoSistema } from "../../ui/avisos";
 import {
   IconeBuscar,
   IconeCurtido,
@@ -682,7 +682,7 @@ export function RoadmapModulo({
   const [falhou, setFalhou] = useState(false);
   const [sugerindo, setSugerindo] = useState(false);
   const [revisando, setRevisando] = useState<Revisando | null>(null);
-  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  const { setAviso, avisoLocal } = useAvisoDoSistema();
 
   const carregar = useCallback(() => {
     setFalhou(false);
@@ -796,7 +796,7 @@ export function RoadmapModulo({
           carregar();
         }}
       />
-      <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
+      {avisoLocal}
     </div>
   );
 }

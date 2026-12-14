@@ -398,9 +398,12 @@ describe("T233 — Estrutura organizacional", () => {
         empresaId: EMPRESA,
       }),
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText("Gerente de loja foi criado."),
-    ).toBeInTheDocument();
+      (await screen.findByText("Gerente de loja foi criado.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("nome repetido: a recusa do servidor vira mensagem clara", async () => {
@@ -484,9 +487,12 @@ describe("T233 — Estrutura organizacional", () => {
         nome: "Analista sênior",
       }),
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText("Analista sênior foi atualizado."),
-    ).toBeInTheDocument();
+      (await screen.findByText("Analista sênior foi atualizado.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("inativar com colaboradores lotados: a janela diz quantos e não deixa confirmar", async () => {
@@ -528,9 +534,12 @@ describe("T233 — Estrutura organizacional", () => {
     await waitFor(() =>
       expect(inativarCargo).toHaveBeenCalledWith(analista.id),
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText("Analista (teste) foi inativado."),
-    ).toBeInTheDocument();
+      (await screen.findByText("Analista (teste) foi inativado.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
     expect(contarColaboradoresPorItem).toHaveBeenCalledWith();
   });
 
@@ -569,9 +578,12 @@ describe("T233 — Estrutura organizacional", () => {
     await waitFor(() =>
       expect(reativarCargo).toHaveBeenCalledWith(auxiliar.id),
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText("Auxiliar (teste) foi reativado."),
-    ).toBeInTheDocument();
+      (await screen.findByText("Auxiliar (teste) foi reativado.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("falha ao carregar mostra o erro com tentar de novo", async () => {

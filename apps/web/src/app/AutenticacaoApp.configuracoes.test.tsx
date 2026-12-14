@@ -226,8 +226,9 @@ describe("T208 — o nome de exibição na sessão", () => {
     await screen.findByRole("heading", { level: 1, name: "Configurações" });
     fireEvent.change(campo(), { target: { value: "Nome Salvo" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    // T247 (AJ-24): êxito no aviso flutuante.
     await waitFor(() =>
-      expect(within(painel()).getByRole("status")).toHaveTextContent(
+      expect(document.querySelector(".aviso-flutuante")).toHaveTextContent(
         "Perfil salvo.",
       ),
     );
@@ -287,8 +288,9 @@ describe("T208 — o nome de exibição na sessão", () => {
     expect(campo()).toHaveValue("Nome Global");
 
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    // T247 (AJ-24): êxito no aviso flutuante.
     await waitFor(() =>
-      expect(within(painel()).getByRole("status")).toHaveTextContent(
+      expect(document.querySelector(".aviso-flutuante")).toHaveTextContent(
         "Perfil salvo.",
       ),
     );
@@ -349,8 +351,9 @@ describe("T208 — a foto de perfil na sessão", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Usar esta foto" }),
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
     await waitFor(() =>
-      expect(within(painel()).getByRole("status")).toHaveTextContent(
+      expect(document.querySelector(".aviso-flutuante")).toHaveTextContent(
         "Foto atualizada.",
       ),
     );

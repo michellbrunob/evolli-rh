@@ -22,7 +22,7 @@ import {
 import { baixarArquivo } from "../../../dashboard/exportacao";
 import { TIPO_MIME_XLSX } from "../../../pessoas/importacao/planilhaXlsx";
 import { Esqueleto } from "../../../../ui/movimento";
-import { useAvisar } from "../../avisos";
+import { GarantirAvisos, useAvisar } from "../../avisos";
 import { CampoDeBusca } from "../../componentes";
 import { enderecoDaRota } from "../../rotasDePesquisas";
 import {
@@ -64,7 +64,18 @@ const TOM_DA_SITUACAO: Readonly<
   pulado: "neutral",
 };
 
-export function ResultadosDoOnboarding({
+type PropsDosResultados = Parameters<typeof PainelDoOnboarding>[0];
+
+/** T247 (AJ-24): o êxito das ações vai para o aviso flutuante do sistema. */
+export function ResultadosDoOnboarding(props: PropsDosResultados) {
+  return (
+    <GarantirAvisos>
+      <PainelDoOnboarding {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function PainelDoOnboarding({
   pesquisaId,
   nome,
   secoes: secoesIniciais,
@@ -1066,7 +1077,7 @@ function EditarPerguntas({
 }) {
   const [rascunho, setRascunho] = useState<Secao[]>(() => [...secoes]);
   const [gravando, setGravando] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const avisar = useAvisar();
   const [falha, setFalha] = useState<string | null>(null);
   const mudou = JSON.stringify(rascunho) !== JSON.stringify(secoes);
   return (
@@ -1076,21 +1087,10 @@ function EditarPerguntas({
           ? "Esta pesquisa já tem respostas: mudar uma pergunta cria uma nova versão. As respostas já dadas continuam ligadas à versão em que foram respondidas."
           : "Ainda sem respostas: as mudanças valem para todos os próximos convites."}
       </p>
-      <EtapaPerguntas
-        secoes={rascunho}
-        onMudar={(s) => {
-          setRascunho(s);
-          setAviso(null);
-        }}
-      />
+      <EtapaPerguntas secoes={rascunho} onMudar={setRascunho} />
       {falha ? (
         <p className="pesquisas__erro" role="alert">
           {falha}
-        </p>
-      ) : null}
-      {aviso ? (
-        <p className="pesquisas__nota" role="status">
-          {aviso}
         </p>
       ) : null}
       <div className="pesquisas__acoes">
@@ -1110,7 +1110,7 @@ function EditarPerguntas({
               const r = await salvar(rascunho);
               setRascunho(r.secoes);
               onSalvas(r.secoes);
-              setAviso(
+              avisar(
                 r.novasVersoes
                   ? `Perguntas salvas · ${plural(r.novasVersoes, "nova versão criada", "novas versões criadas")}.`
                   : "Perguntas salvas.",

@@ -28,6 +28,7 @@ import {
   IconeSucesso,
   IconeTentarDeNovo,
 } from "../../ui/icones";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import { CartaoDaPublicacao, iniciaisDaEmpresa } from "./CartaoDaPublicacao";
 import { formatarInstante } from "../../format/data";
 import { CompositorDoMural } from "./CompositorDoMural";
@@ -41,17 +42,28 @@ const FILTROS: readonly [TipoDaPublicacao | null, string][] = [
   ["enquete", "Enquetes"],
 ];
 
-export function MuralDoPortal({
-  lado,
-  cliente: clienteDado,
-  onMudou,
-}: {
+interface PropsDoMural {
   readonly lado: LadoDoMural;
   /** Para os testes; sem ele, o cliente real do lado. */
   readonly cliente?: ClienteDoMural;
   /** Publicou ou excluiu (ex.: reler os próximos eventos). */
   readonly onMudou?: () => void;
-}) {
+}
+
+export function MuralDoPortal(props: PropsDoMural) {
+  // T247 (AJ-24): a tela montada sozinha (testes) ganha o próprio provedor.
+  return (
+    <GarantirAvisos>
+      <MuralDoPortalInterno {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function MuralDoPortalInterno({
+  lado,
+  cliente: clienteDado,
+  onMudou,
+}: PropsDoMural) {
   const cliente = useMemo(
     () => clienteDado ?? clienteDoMural(lado),
     [clienteDado, lado],
@@ -66,7 +78,8 @@ export function MuralDoPortal({
     "carregando",
   );
   const [carregandoMais, setCarregandoMais] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
+  // T247 (AJ-24): êxito no aviso flutuante.
+  const avisar = useAvisar();
   const [vez, setVez] = useState(0);
   const [quem, setQuem] = useState<{
     id: string;
@@ -112,12 +125,6 @@ export function MuralDoPortal({
     };
   }, [cliente, filtro, vez, registrarVistos]);
 
-  useEffect(() => {
-    if (!aviso) return;
-    const t = setTimeout(() => setAviso(null), 5000);
-    return () => clearTimeout(t);
-  }, [aviso]);
-
   async function carregarMais() {
     setCarregandoMais(true);
     try {
@@ -130,7 +137,6 @@ export function MuralDoPortal({
       setTemMais(r.temMais);
       registrarVistos(r.itens);
     } catch {
-      setAviso(null);
       setEstado("falha");
     } finally {
       setCarregandoMais(false);
@@ -154,7 +160,7 @@ export function MuralDoPortal({
       tipo: TipoDaPublicacao,
       aba: AbaDaGaveta = "todos",
     ) => setQuem({ id, tipo, aba }),
-    onAviso: (t: string) => setAviso(t),
+    onAviso: (t: string) => avisar(t),
   };
 
   const vazioTotal = estado === "pronto" && itens.length === 0 && !filtro;
@@ -168,7 +174,7 @@ export function MuralDoPortal({
           empresa={empresa}
           abrirCom={abrirCom}
           onPublicado={(p, texto) => {
-            setAviso(texto);
+            avisar(texto);
             setFiltro(null);
             setVez((v) => v + 1);
             void p;
@@ -217,15 +223,6 @@ export function MuralDoPortal({
             </select>
           </>
         )}
-      </div>
-
-      <div aria-live="polite">
-        {aviso ? (
-          <p className="mural__aviso" role="status">
-            <IconeSucesso tamanho={18} />
-            {aviso}
-          </p>
-        ) : null}
       </div>
 
       {estado === "carregando" && itens.length === 0 ? (

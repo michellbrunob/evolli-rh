@@ -17,16 +17,13 @@ import type {
   ResumoDaPesquisaApi,
 } from "../../api/indicadoresDoDashboardClient";
 import { InfoComoCalculamos } from "./componentesDoDashboard";
+import { formatarDecimal, formatarInteiro } from "../../format/moeda";
 import { mesAbreviado, nomeDoMes, plural } from "./dashboardDados";
 
 // ---------------------------------------------------------------------------
 // Formatação
 
-export const decimal = (v: number, casas = 1) =>
-  v.toLocaleString("pt-BR", {
-    minimumFractionDigits: casas,
-    maximumFractionDigits: casas,
-  });
+export const decimal = (v: number, casas = 1) => formatarDecimal(v, casas);
 
 /** "4,2%" (uma casa). */
 export function porcento(v: number): string {
@@ -57,7 +54,7 @@ export function emAnos(v: number): string {
 
 /** "R$ 1.621" (sem centavos). */
 export function emReais(v: number): string {
-  return `R$ ${Math.round(v).toLocaleString("pt-BR")}`;
+  return `R$ ${formatarInteiro(v)}`;
 }
 
 export const pessoas = (n: number) => plural(n, "pessoa", "pessoas");

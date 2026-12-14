@@ -8,13 +8,13 @@
  * gravação.
  *
  * - **Sucesso:** o cartão escolhido passa a "Em uso", a sessão segue com o
- *   ator devolvido pelo servidor e a região de status anuncia.
+ *   ator devolvido pelo servidor e o aviso flutuante anuncia (T247, AJ-24).
  * - **Falha:** a tela volta ao tema anterior (no `<html>` e no cartão
  *   marcado) e um alerta diz que nada mudou.
  * - **Gravando:** outra escolha espera (`aria-busy`); os rádios não ficam
  *   desabilitados, para o foco do teclado não se perder.
  *
- * Um anúncio por desfecho: sucesso na região de status, falha no alerta.
+ * Um anúncio por desfecho: sucesso no aviso flutuante, falha no alerta.
  */
 import { useEffect, useRef, useState } from "react";
 import {
@@ -23,6 +23,7 @@ import {
 } from "../../api/usersClient";
 import { falhaPorSessaoExpirada } from "../../api/csrfClient";
 import { PageHeader } from "../../components";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import {
   TEMAS,
   aplicarTema,
@@ -53,7 +54,15 @@ export interface AparenciaScreenProps {
   readonly mostrarEmpresas?: boolean;
 }
 
-export function AparenciaScreen({
+export function AparenciaScreen(props: AparenciaScreenProps) {
+  return (
+    <GarantirAvisos>
+      <TelaDeAparencia {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function TelaDeAparencia({
   temaAtual,
   onContaAtualizada,
   mostrarEmpresas = false,
@@ -63,7 +72,7 @@ export function AparenciaScreen({
   );
   const [escolhido, setEscolhido] = useState<TemaDeAparencia>(emUso);
   const [gravando, setGravando] = useState(false);
-  const [sucesso, setSucesso] = useState("");
+  const avisar = useAvisar();
   const [falha, setFalha] = useState("");
   const gravandoRef = useRef(false);
   const montadoRef = useRef(true);
@@ -81,14 +90,13 @@ export function AparenciaScreen({
     gravandoRef.current = true;
     setGravando(true);
     setEscolhido(tema);
-    setSucesso("");
     setFalha("");
     aplicarTema(tema);
     try {
       const ator = await atualizarAparenciaPropria(tema);
       if (!montadoRef.current) return;
       setEmUso(tema);
-      setSucesso(`Tema ${nomeDoTema(tema)} aplicado e salvo na sua conta.`);
+      avisar(`Tema ${nomeDoTema(tema)} aplicado e salvo na sua conta.`);
       onContaAtualizada?.(ator);
     } catch (erro) {
       // A escolha não ficou na conta: a tela inteira volta ao que vale.
@@ -203,9 +211,6 @@ export function AparenciaScreen({
             })}
           </div>
 
-          <p className="aparencia__aviso" role="status">
-            {sucesso}
-          </p>
           {falha ? (
             <p
               className="aparencia__aviso aparencia__aviso--falha"

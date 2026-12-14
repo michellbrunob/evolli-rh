@@ -389,7 +389,10 @@ describe("criação de ligação", () => {
         vigenciaInicio: HOJE,
       }),
     );
-    expect(await screen.findByText("Ligação criada.")).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Ligação criada.")).closest(".aviso-flutuante"),
+    ).not.toBeNull();
     // Recarrega: a segunda leitura prova que a lista não ficou obsoleta.
     await waitFor(() => expect(listarLigacoes).toHaveBeenCalledTimes(2));
   });
@@ -602,7 +605,12 @@ describe("R1 — data de encerramento nunca nasce inválida", () => {
         vigenciaFim: "2026-11-30",
       }),
     );
-    expect(await screen.findByText("Registro encerrado.")).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Registro encerrado.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("conflito REAL do servidor continua tratado como conflito, não como erro de data", async () => {
@@ -662,7 +670,12 @@ describe("encerramento", () => {
         vigenciaFim: "2026-11-30",
       }),
     );
-    expect(await screen.findByText("Registro encerrado.")).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Registro encerrado.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("encerra a atribuição pela rota da atribuição, não a da ligação", async () => {

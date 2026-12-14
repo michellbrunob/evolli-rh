@@ -18,6 +18,7 @@ import {
   IconeSucesso,
 } from "../../ui/icones";
 import { AvisoNaoIdentificaveis } from "./AvisoNaoIdentificaveis";
+import { GarantirAvisos, useAvisar } from "./avisos";
 import {
   copiarLink,
   enderecoDoLink,
@@ -29,15 +30,28 @@ import { enviarConvitesDaPesquisa } from "../../api/pesquisasClient";
  * T221 — R-09: o convite por e-mail logo depois de criar (o lembrete fica
  * em Acompanhar respostas › Enviar por e-mail).
  */
-export function ConvitePorEmail({
-  pesquisaId,
-  enviar = enviarConvitesDaPesquisa,
-}: {
+interface PropsDoConvite {
   readonly pesquisaId: string;
   readonly enviar?: typeof enviarConvitesDaPesquisa;
-}) {
+}
+
+/** T247 (AJ-24): o resultado do envio vai para o aviso flutuante. */
+export function ConvitePorEmail(props: PropsDoConvite) {
+  return (
+    <GarantirAvisos>
+      <BotaoDoConvite {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function BotaoDoConvite({
+  pesquisaId,
+  enviar = enviarConvitesDaPesquisa,
+}: PropsDoConvite) {
   const [estado, setEstado] = useState<"livre" | "enviando" | "feito">("livre");
+  // Em linha só a falha; o êxito vai ao aviso flutuante.
   const [texto, setTexto] = useState<string | null>(null);
+  const avisar = useAvisar();
   return (
     <div className="pesquisas__etapa">
       <Button
@@ -45,9 +59,10 @@ export function ConvitePorEmail({
         disabled={estado !== "livre"}
         onClick={() => {
           setEstado("enviando");
+          setTexto(null);
           enviar(pesquisaId, "convite")
             .then((r) => {
-              setTexto(textoDoEnvioPorEmail("convite", r));
+              avisar(textoDoEnvioPorEmail("convite", r));
               setEstado("feito");
             })
             .catch(() => {
@@ -68,15 +83,25 @@ export function ConvitePorEmail({
 import { PESQUISAS_TITULO_ID } from "./tituloDasPesquisas";
 import { voltarAoTopo } from "./voltarAoTopo";
 
-export function CampoDoLink({
-  link,
-  principal = false,
-}: {
+interface PropsDoCampoDoLink {
   readonly link: string;
   /** "Copiar link" como ação principal (tela final). */
   readonly principal?: boolean;
-}) {
+}
+
+/** T247 (AJ-24): "Link copiado." vai para o aviso flutuante. */
+export function CampoDoLink(props: PropsDoCampoDoLink) {
+  return (
+    <GarantirAvisos>
+      <CampoComOLink {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function CampoComOLink({ link, principal = false }: PropsDoCampoDoLink) {
+  // Em linha só a orientação de quando não dá para copiar.
   const [aviso, setAviso] = useState<string | null>(null);
+  const avisar = useAvisar();
   const endereco = enderecoDoLink(link);
   return (
     <div className="pesquisas__etapa">
@@ -90,13 +115,16 @@ export function CampoDoLink({
         />
         <Button
           variant={principal ? "primary" : "secondary"}
-          onClick={async () =>
-            setAviso(
-              (await copiarLink(link))
-                ? "Link copiado."
-                : "Não foi possível copiar. Selecione o endereço e copie.",
-            )
-          }
+          onClick={async () => {
+            if (await copiarLink(link)) {
+              setAviso(null);
+              avisar("Link copiado.");
+            } else {
+              setAviso(
+                "Não foi possível copiar. Selecione o endereço e copie.",
+              );
+            }
+          }}
         >
           Copiar link
         </Button>

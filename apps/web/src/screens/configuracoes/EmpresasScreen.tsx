@@ -12,6 +12,7 @@ import {
   type EmpresaDaContaApi,
 } from "../../api/empresasClient";
 import { formatarCnpj } from "../../format/cnpj";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import { NavegacaoConfiguracoes } from "./NavegacaoConfiguracoes";
 import { EditarEmpresaPainel } from "./EditarEmpresaPainel";
 import "./MeuPerfilScreen.css";
@@ -45,7 +46,15 @@ export interface EmpresasScreenProps {
   readonly aviso?: string | undefined;
 }
 
-export function EmpresasScreen({
+export function EmpresasScreen(props: EmpresasScreenProps) {
+  return (
+    <GarantirAvisos>
+      <TelaDeEmpresas {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function TelaDeEmpresas({
   podeAdicionar,
   podeEditar,
   onAdicionar,
@@ -54,8 +63,13 @@ export function EmpresasScreen({
   const [estado, setEstado] = useState<Estado>({ tipo: "carregando" });
   const [tentativa, setTentativa] = useState(0);
   const [editando, setEditando] = useState<EmpresaDaContaApi | null>(null);
-  const [avisoLocal, setAvisoLocal] = useState<string | null>(null);
-  const avisoExibido = avisoLocal ?? aviso;
+  const avisar = useAvisar();
+
+  // T247 (AJ-24): "Empresa X criada." (vindo da Nova empresa) no aviso
+  // flutuante, uma vez por mensagem.
+  useEffect(() => {
+    if (aviso) avisar(aviso);
+  }, [aviso, avisar]);
 
   useEffect(() => {
     let cancelado = false;
@@ -107,12 +121,6 @@ export function EmpresasScreen({
               </Button>
             ) : null}
           </div>
-
-          {avisoExibido ? (
-            <p className="empresas__aviso" role="status">
-              {avisoExibido}
-            </p>
-          ) : null}
 
           <h3 className="empresas__subtitulo" id={LISTA_TITULO_ID}>
             Empresas da conta
@@ -196,10 +204,7 @@ export function EmpresasScreen({
                             type="button"
                             className="empresas__editar"
                             aria-label={`Editar ${e.nome}`}
-                            onClick={() => {
-                              setAvisoLocal(null);
-                              setEditando(e);
-                            }}
+                            onClick={() => setEditando(e)}
                           >
                             <IconeEditar tamanho={16} />
                           </button>
@@ -220,7 +225,7 @@ export function EmpresasScreen({
           onFechar={() => setEditando(null)}
           onSalva={(salva) => {
             setEditando(null);
-            setAvisoLocal(`${salva.nome} atualizada.`);
+            avisar(`${salva.nome} atualizada.`);
             recarregar();
           }}
         />

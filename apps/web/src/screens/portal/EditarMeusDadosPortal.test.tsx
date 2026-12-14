@@ -83,9 +83,12 @@ describe("EditarMeusDadosPortal", () => {
       screen.getByRole("button", { name: "Enviar para aprovação" }),
     );
     expect(pedirAlteracao).toHaveBeenCalledWith({ numero: "20" });
+    // T247 (AJ-24): êxito no aviso flutuante (sobrevive à volta a Meus dados).
     expect(
-      await screen.findByText("Pedido enviado ao RH."),
-    ).toBeInTheDocument();
+      (await screen.findByText("Pedido enviado ao RH.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
     await vi.waitFor(() =>
       expect(contexto.navegar).toHaveBeenCalledWith("dados"),
     );
@@ -279,7 +282,10 @@ describe("EditarMeusDadosPortal", () => {
         "2026-11-01T00:00:00.000Z",
       ),
     );
-    expect(await screen.findByText("Foto atualizada.")).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Foto atualizada.")).closest(".aviso-flutuante"),
+    ).not.toBeNull();
   });
 
   it("Formação acadêmica leva ao formulário de Dados acadêmicos", async () => {

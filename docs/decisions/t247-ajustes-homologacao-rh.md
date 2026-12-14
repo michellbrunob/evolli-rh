@@ -417,3 +417,23 @@ repositório, nos testes, nos commits nem na PR.
 - **Feito:** o êxito vai para o aviso flutuante do sistema (✓ no canto inferior direito, some
   sozinho). As mensagens de orientação e de falha que ficam na página passaram para antes do rodapé.
 - **Situação:** pronto; teste da tela com prova de mutação.
+
+### AJ-24 — Aviso flutuante de êxito em todo o sistema
+
+- **Pedido:** depois do AJ-23, padronizar o aviso flutuante de êxito em todo o sistema.
+- **Causa:** cada tela mostrava o êxito do seu jeito: texto na página (muitas vezes fora da área
+  visível, depois do rodapé fixo) ou um aviso flutuante próprio, o que podia pôr dois avisos na tela.
+- **Feito:**
+  - Os avisos de Pesquisas viraram do sistema (`ui/avisos`), com um provedor único na raiz
+    (painel do RH, Portal e páginas públicas): um aviso por vez, no canto inferior direito.
+  - Êxito de ação vai para o aviso em Pessoas (ficha, edição, documentos, solicitações, férias,
+    dependentes, comentários, tipos de documento, políticas de férias), Benefícios, Configurações
+    (Meu perfil, Aparência, Empresas), Estrutura organizacional, Regras da escala, Liderança,
+    Administração do Sistema, Mural, Pesquisas (convites, onboarding), Portal do colaborador e
+    Portal do RH. Os textos não mudaram.
+  - As 12 telas que já tinham aviso próprio usam o do sistema (`useAvisoDoSistema`).
+  - Ficam na página, de propósito: orientação, erros e falhas, validação, carregando, estado do
+    rodapé ("Alterações não salvas"), autosave de rascunho e diagnósticos (testar conexão).
+  - De quebra: o Dashboard formatava números com `toLocaleString` fora de `format/` (regra
+    T154.E2); agora usa `formatarDecimal`/`formatarInteiro` do módulo central.
+- **Situação:** pronto; suíte da web inteira verde, testes novos com prova de falha.

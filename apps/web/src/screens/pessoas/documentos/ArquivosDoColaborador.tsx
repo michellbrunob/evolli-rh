@@ -1,10 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { FormActions, StatusBadge } from "../../../components";
 import { Button, Dialog, Input } from "../../../ui";
-import {
-  AvisoFlutuante,
-  type ConteudoDoAviso,
-} from "../../../ui/AvisoFlutuante";
+import { useAvisoDoSistema } from "../../../ui/avisos";
 import {
   IconeBaixarArquivo,
   IconeEnviarArquivo,
@@ -189,7 +186,7 @@ export function ArquivosDoColaborador({
   const [falhaDaLista, setFalhaDaLista] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erros, setErros] = useState<Record<string, string>>({});
-  const [aviso, setAvisoFlutuante] = useState<ConteudoDoAviso | null>(null);
+  const { setAviso: setAvisoFlutuante, avisoLocal } = useAvisoDoSistema();
   const contadorDeAvisos = useRef(0);
   /** T217 (R1-08) — sucesso e erro no aviso flutuante (região viva). */
   const setAviso = (titulo: string, tom?: "erro") => {
@@ -1245,7 +1242,7 @@ export function ArquivosDoColaborador({
         }}
       />
 
-      <AvisoFlutuante aviso={aviso} onFechar={() => setAvisoFlutuante(null)} />
+      {avisoLocal}
     </section>
   );
 }

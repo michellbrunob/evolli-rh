@@ -54,6 +54,7 @@ import {
 } from "../../api/documentosClient";
 import { formatarInstante } from "../../format/data";
 import { PaginacaoSimples } from "./PaginacaoSimples";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import "./DocumentosColaboradorSecao.css";
 
 /** Itens por página de cada lista (o mesmo da visão coletiva). */
@@ -168,7 +169,18 @@ export interface DocumentosColaboradorSecaoProps {
   readonly onSalvandoChange?: (salvando: boolean) => void;
 }
 
-export function DocumentosColaboradorSecao({
+/** T247 (AJ-24): montada sozinha (testes), ganha o próprio aviso flutuante. */
+export function DocumentosColaboradorSecao(
+  props: DocumentosColaboradorSecaoProps,
+) {
+  return (
+    <GarantirAvisos>
+      <DocumentosColaboradorSecaoInterna {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function DocumentosColaboradorSecaoInterna({
   colaboradorId,
   nomeColaborador,
   onAlteradoChange,
@@ -198,7 +210,8 @@ export function DocumentosColaboradorSecao({
     Partial<Record<Lista, TrocaDePagina | null>>
   >({});
   const [formulario, setFormulario] = useState<Formulario | null>(null);
-  const [aviso, setAviso] = useState<{ texto: string; n: number } | null>(null);
+  // T247 (AJ-24): o êxito da gravação vai no aviso flutuante do sistema.
+  const avisar = useAvisar();
   const salvandoRef = useRef(false);
   /** `id` do elemento que recebe o foco depois do próximo desenho. */
   const focoRef = useRef<string | null>(null);
@@ -427,7 +440,6 @@ export function DocumentosColaboradorSecao({
     modo: Formulario["modo"],
     documento?: DocumentoMetadadoApi,
   ): void {
-    setAviso(null);
     const base = {
       tipoDocumentoId: "",
       erroCampo: null,
@@ -517,7 +529,7 @@ export function DocumentosColaboradorSecao({
       }
       if (!vivaRef.current) return;
       setFormulario(null);
-      setAviso((a) => ({ texto, n: (a?.n ?? 0) + 1 }));
+      avisar(texto);
       // As listas são relidas sem trocar por "Carregando…": o foco vai ao
       // título do bloco alterado quando a lista nova chega.
       await carregarConteudo(false, titulo);
@@ -559,14 +571,6 @@ export function DocumentosColaboradorSecao({
     </>
   );
 
-  // Um aviso novo por gravação (a `key`): anunciado uma vez. Fica à vista
-  // mesmo se a releitura das listas falhar — a gravação deu certo.
-  const avisoDeGravacao = aviso ? (
-    <p key={aviso.n} role="status" className="documentos-colaborador__sucesso">
-      {aviso.texto}
-    </p>
-  ) : null;
-
   // Enquanto não há listas (sessão ou conteúdo carregando, sem empresa, ou
   // falha), um ramo só, com a mesma estrutura: o status "Carregando…" é o
   // MESMO nó da sessão ao conteúdo — desmontá-lo e montá-lo de novo
@@ -581,7 +585,6 @@ export function DocumentosColaboradorSecao({
         aria-labelledby={ids.titulo}
       >
         {cabecalho}
-        {avisoDeGravacao}
         {carregando ? (
           <p role="status">Carregando documentos…</p>
         ) : sessao.tipo === "sem-empresa" ? (
@@ -841,7 +844,6 @@ export function DocumentosColaboradorSecao({
           ações do RH e do DP.
         </p>
       )}
-      {avisoDeGravacao}
       {podeOperar && semTipos ? (
         <p className="ficha-colaborador__cartao-contexto">
           Não há tipos de documento cadastrados na empresa ativa; registrar e

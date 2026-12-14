@@ -83,6 +83,7 @@ import { formatarDiaCivil, formatarInstante } from "../../format/data";
 import { trechoDeMatricula } from "../../format/matricula";
 import "./SolicitacoesScreen.css";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 
 export const SOLICITACOES_TITULO_ID = "solicitacoes-titulo";
 
@@ -152,7 +153,16 @@ function referenciaCurta(id: string): string {
   return id.slice(0, 8);
 }
 
+/** T247 (AJ-24): montada sozinha (testes), ganha o próprio aviso flutuante. */
 export function SolicitacoesScreen() {
+  return (
+    <GarantirAvisos>
+      <SolicitacoesScreenInterna />
+    </GarantirAvisos>
+  );
+}
+
+function SolicitacoesScreenInterna() {
   const [ator, setAtor] = useState<SafeAccessUserApi | null>(null);
 
   const [colaboradores, setColaboradores] = useState<ColaboradorApi[]>([]);
@@ -193,7 +203,8 @@ export function SolicitacoesScreen() {
     salvando:
       formRegistro?.salvando === true || formTransicao?.salvando === true,
   });
-  const [mensagemSucesso, setMensagemSucesso] = useState<string | null>(null);
+  // T247 (AJ-24): o êxito das ações vai no aviso flutuante do sistema.
+  const avisar = useAvisar();
   /**
    * Aviso de falha que pertence à TELA, não a um formulário.
    *
@@ -442,7 +453,6 @@ export function SolicitacoesScreen() {
     setDetalhe(solicitacao);
     setHistorico([]);
     setFormTransicao(null);
-    setMensagemSucesso(null);
     setMensagemFalha(null);
     void carregarDetalhe(solicitacao.id);
     void carregarHistorico(solicitacao.id);
@@ -538,7 +548,7 @@ export function SolicitacoesScreen() {
           : {}),
       });
       setFormRegistro(null);
-      setMensagemSucesso("Solicitação registrada em rascunho.");
+      avisar("Solicitação registrada em rascunho.");
       // `setPagina(1)` já dispara o efeito, que passa pelo helper; se a
       // página já era 1, recarrega pelo helper explicitamente.
       if (pagina !== 1) setPagina(1);
@@ -575,9 +585,7 @@ export function SolicitacoesScreen() {
       });
       setFormTransicao(null);
       setMensagemFalha(null);
-      setMensagemSucesso(
-        `Ação registrada: ${ROTULO_ACAO[formTransicao.acao]}.`,
-      );
+      avisar(`Ação registrada: ${ROTULO_ACAO[formTransicao.acao]}.`);
       recarregarTudo(alvoId);
     } catch (err) {
       const status = err instanceof ApiError ? err.status : null;
@@ -589,7 +597,6 @@ export function SolicitacoesScreen() {
         // também fecha o formulário. Por isso o aviso vai para o estado da
         // TELA, que `fecharDetalhe` não limpa e que sobrevive ao mesmo lote de
         // atualizações. Ele só sai numa próxima ação do operador.
-        setMensagemSucesso(null);
         setMensagemFalha(mensagem);
         recarregarTudo(null);
         fecharDetalhe();
@@ -657,7 +664,6 @@ export function SolicitacoesScreen() {
 
     setFormRegistro(null);
     setFormTransicao(null);
-    setMensagemSucesso(null);
     setMensagemFalha(null);
   }
 
@@ -697,7 +703,6 @@ export function SolicitacoesScreen() {
     // O aviso de 404 falava de uma solicitação do vínculo ANTERIOR: não pode
     // ser carregado para o contexto novo.
     setMensagemFalha(null);
-    setMensagemSucesso(null);
   }
 
   function trocarFiltro(qual: "tipo" | "situacao", valor: string) {
@@ -787,12 +792,6 @@ export function SolicitacoesScreen() {
       {somenteLeitura ? (
         <p className="solicitacoes-screen__somente-leitura" role="status">
           Seu perfil tem acesso somente de leitura nesta tela.
-        </p>
-      ) : null}
-
-      {mensagemSucesso ? (
-        <p className="solicitacoes-screen__sucesso" role="status">
-          {mensagemSucesso}
         </p>
       ) : null}
 
@@ -917,7 +916,6 @@ export function SolicitacoesScreen() {
             <Button
               onClick={() => {
                 setFormRegistro({ ...REGISTRO_VAZIO });
-                setMensagemSucesso(null);
                 setMensagemFalha(null);
               }}
               disabled={!vinculoValido}

@@ -13,6 +13,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, EmptyState, PageHeader, StatusBadge } from "../../components";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -81,7 +82,18 @@ interface Lista {
   readonly total: number;
 }
 
-export function EstruturaOrganizacionalScreen({
+/** T247 (AJ-24): o êxito das ações vai para o aviso flutuante do sistema. */
+export function EstruturaOrganizacionalScreen(
+  props: EstruturaOrganizacionalScreenProps,
+) {
+  return (
+    <GarantirAvisos>
+      <TelaDaEstrutura {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function TelaDaEstrutura({
   podeOperar = false,
 }: EstruturaOrganizacionalScreenProps) {
   const [tipo, setTipo] = useState<TipoDaEstrutura>("cargos");
@@ -114,7 +126,7 @@ export function EstruturaOrganizacionalScreen({
   const [pedido, setPedido] = useState<PedidoDoItem | null>(null);
   const [mudandoSituacao, setMudandoSituacao] =
     useState<ItemDaEstrutura | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const avisar = useAvisar();
 
   // Contagem de colaboradores por item, no escopo da sessão (o mesmo das
   // listas). Sem leitura de colaboradores ela falha e a coluna não aparece.
@@ -228,7 +240,6 @@ export function EstruturaOrganizacionalScreen({
     setSituacao("");
     setPagina(1);
     setLista(null);
-    setAviso(null);
   }
 
   const contagemDoTipo = contagem ? contagem[def.chaveDaContagem] : null;
@@ -262,14 +273,14 @@ export function EstruturaOrganizacionalScreen({
     const editando = pedido?.item ?? null;
     if (editando) {
       await def.atualizar(editando.id, dados.nome);
-      setAviso(`${dados.nome} foi ${g(def, "atualizado", "atualizada")}.`);
+      avisar(`${dados.nome} foi ${g(def, "atualizado", "atualizada")}.`);
     } else {
       await def.criar({
         nome: dados.nome,
         empresaId: dados.empresaId,
         departamentoId: dados.departamentoId,
       });
-      setAviso(`${dados.nome} foi ${g(def, "criado", "criada")}.`);
+      avisar(`${dados.nome} foi ${g(def, "criado", "criada")}.`);
     }
     setPedido(null);
     setVersao((v) => v + 1);
@@ -280,7 +291,7 @@ export function EstruturaOrganizacionalScreen({
     const inativando = item.status === "ativo";
     if (inativando) await def.inativar(item.id);
     else await def.reativar(item.id);
-    setAviso(
+    avisar(
       `${item.nome} foi ${
         inativando
           ? g(def, "inativado", "inativada")
@@ -399,12 +410,6 @@ export function EstruturaOrganizacionalScreen({
             >
               Tentar novamente
             </button>
-          </p>
-        ) : null}
-
-        {aviso ? (
-          <p className="estrutura__aviso" role="status">
-            {aviso}
           </p>
         ) : null}
 

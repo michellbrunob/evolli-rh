@@ -13,7 +13,7 @@ import {
 import { Button, StatusBadge } from "../../components";
 import { formatarInstante } from "../../format/data";
 import { Dialog } from "../../ui";
-import { IconeSucesso } from "../../ui/icones";
+import { useAvisar } from "../../ui/avisos";
 
 const GENERO: Readonly<Record<string, string>> = {
   feminino: "Feminino",
@@ -47,7 +47,8 @@ export function AlteracoesDoPortal({
   const [falhou, setFalhou] = useState(false);
   const [vez, setVez] = useState(0);
   const [ocupado, setOcupado] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  // T247 (AJ-24): êxito no aviso flutuante.
+  const avisar = useAvisar();
   const [erro, setErro] = useState<string | null>(null);
   const [recusando, setRecusando] = useState<AlteracaoDeDados | null>(null);
   const [motivo, setMotivo] = useState("");
@@ -77,7 +78,7 @@ export function AlteracoesDoPortal({
     setErro(null);
     try {
       await aprovarAlteracao(a.id);
-      setAviso(
+      avisar(
         `Alteração de ${a.colaborador.nome} aprovada e gravada no cadastro.`,
       );
       setVez((v) => v + 1);
@@ -103,7 +104,7 @@ export function AlteracoesDoPortal({
     setOcupado(recusando.id);
     try {
       await recusarAlteracao(recusando.id, texto);
-      setAviso(`Alteração de ${recusando.colaborador.nome} recusada.`);
+      avisar(`Alteração de ${recusando.colaborador.nome} recusada.`);
       setRecusando(null);
       setMotivo("");
       setVez((v) => v + 1);
@@ -141,12 +142,6 @@ export function AlteracoesDoPortal({
         </button>
       </div>
       <div aria-live="polite">
-        {aviso ? (
-          <p className="portal-rh__aviso" role="status">
-            <IconeSucesso tamanho={18} />
-            {aviso}
-          </p>
-        ) : null}
         {erro ? (
           <p className="portal-rh__erro" role="alert">
             {erro}

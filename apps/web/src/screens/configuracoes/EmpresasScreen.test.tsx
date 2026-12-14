@@ -170,10 +170,12 @@ describe("T209 — Configurações › Empresas", () => {
         aviso="Empresa Gama Sintetica criada."
       />,
     );
-    expect(screen.getByText("Empresa Gama Sintetica criada.")).toHaveAttribute(
-      "role",
-      "status",
-    );
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Empresa Gama Sintetica criada.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 });
 
@@ -248,9 +250,12 @@ describe("T209 — editar empresa no painel lateral", () => {
     });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(listarEmpresasDaConta).toHaveBeenCalledTimes(2);
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText("Empresa Alfa Renomeada atualizada."),
-    ).toBeInTheDocument();
+      (await screen.findByText("Empresa Alfa Renomeada atualizada.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("obrigatórios: sem nome ou com CNPJ inválido, não envia e mostra no campo", async () => {

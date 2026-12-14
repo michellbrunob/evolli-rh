@@ -68,3 +68,47 @@ export function GarantirAvisos({ children }: { readonly children: ReactNode }) {
 export function useAvisar(): Avisar {
   return useContext(ContextoDosAvisos) ?? (() => undefined);
 }
+
+/** Aviso sem o id (o gancho numera). */
+export type AvisoSemId = Omit<ConteudoDoAviso, "id"> & { readonly id?: number };
+
+/**
+ * T247 (AJ-24) — para telas que já tinham o próprio aviso flutuante: com o
+ * provedor do sistema, o aviso vai para ele (um só por vez na tela); montada
+ * sozinha (testes), a tela mostra o aviso local em `avisoLocal`.
+ */
+export function useAvisoDoSistema(): {
+  readonly setAviso: (aviso: AvisoSemId | null) => void;
+  readonly avisoLocal: ReactNode;
+} {
+  const doSistema = useContext(ContextoDosAvisos);
+  const [local, setLocal] = useState<ConteudoDoAviso | null>(null);
+  const contador = useRef(0);
+  const setAviso = useCallback(
+    (aviso: AvisoSemId | null) => {
+      if (doSistema) {
+        if (aviso) {
+          doSistema(aviso.titulo, {
+            ...(aviso.texto ? { texto: aviso.texto } : {}),
+            ...(aviso.acao ? { acao: aviso.acao } : {}),
+            ...(aviso.tom === "erro" ? { tom: "erro" as const } : {}),
+          });
+        }
+        return;
+      }
+      if (!aviso) {
+        setLocal(null);
+        return;
+      }
+      contador.current += 1;
+      setLocal({ ...aviso, id: contador.current });
+    },
+    [doSistema],
+  );
+  return {
+    setAviso,
+    avisoLocal: doSistema ? null : (
+      <AvisoFlutuante aviso={local} onFechar={() => setLocal(null)} />
+    ),
+  };
+}

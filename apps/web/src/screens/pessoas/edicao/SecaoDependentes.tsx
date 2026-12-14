@@ -43,6 +43,7 @@ import {
 } from "../../beneficios/textosDosBeneficios";
 import { useEdicaoEmAndamento } from "../../../app/edicoesPendentes";
 import { iniciaisDe } from "../iniciais";
+import { GarantirAvisos, useAvisar } from "../../../ui/avisos";
 
 export interface ServicoDeDependentes {
   readonly listar: (
@@ -100,15 +101,26 @@ const MENSAGEM_DO_CAMPO: Readonly<Record<string, string>> = {
   email: "E-mail inválido.",
 };
 
-export function SecaoDependentes({
-  colaboradorId,
-  podeOperar,
-  servico = DO_SERVIDOR,
-}: {
+interface SecaoDependentesProps {
   readonly colaboradorId: string;
   readonly podeOperar: boolean;
   readonly servico?: ServicoDeDependentes;
-}) {
+}
+
+/** T247 (AJ-24): montada sozinha (testes), ganha o próprio aviso flutuante. */
+export function SecaoDependentes(props: SecaoDependentesProps) {
+  return (
+    <GarantirAvisos>
+      <SecaoDependentesInterna {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function SecaoDependentesInterna({
+  colaboradorId,
+  podeOperar,
+  servico = DO_SERVIDOR,
+}: SecaoDependentesProps) {
   const id = useId();
   const [lista, setLista] = useState<DependenteApi[] | null>(null);
   const [falhou, setFalhou] = useState(false);
@@ -116,7 +128,8 @@ export function SecaoDependentes({
   const [form, setForm] = useState<DependenteDto>(VAZIO);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [salvando, setSalvando] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
+  // T247 (AJ-24): o êxito vai no aviso flutuante do sistema.
+  const avisar = useAvisar();
   const [aRemover, setARemover] = useState<DependenteApi | null>(null);
   const [removendo, setRemovendo] = useState(false);
   const [falhaAoRemover, setFalhaAoRemover] = useState<string | null>(null);
@@ -143,7 +156,6 @@ export function SecaoDependentes({
 
   const abrir = (d: DependenteApi | null) => {
     setErros({});
-    setAviso(null);
     setEditando(d ? d.id : "novo");
     const inicial: DependenteDto = d
       ? {
@@ -171,7 +183,7 @@ export function SecaoDependentes({
     try {
       if (editando === "novo") await servico.criar(colaboradorId, form);
       else if (editando) await servico.alterar(colaboradorId, editando, form);
-      setAviso(
+      avisar(
         editando === "novo" ? "Dependente adicionado." : "Dependente salvo.",
       );
       setEditando(null);
@@ -344,11 +356,6 @@ export function SecaoDependentes({
           </Button>
         </div>
       ) : null}
-      {aviso ? (
-        <p className="dependentes__aviso" role="status">
-          {aviso}
-        </p>
-      ) : null}
       {falhou ? (
         <div role="alert">
           <p>Não foi possível carregar os dependentes.</p>
@@ -451,7 +458,7 @@ export function SecaoDependentes({
                 setFalhaAoRemover(null);
                 try {
                   await servico.remover(colaboradorId, aRemover.id);
-                  setAviso(`${aRemover.nome} saiu da lista de dependentes.`);
+                  avisar(`${aRemover.nome} saiu da lista de dependentes.`);
                   setARemover(null);
                   await carregar();
                 } catch {

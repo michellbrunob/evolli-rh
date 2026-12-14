@@ -10,7 +10,7 @@ import {
   type ListaDeChamados as Lista,
   suporteClient,
 } from "../../api/suporteClient";
-import { AvisoFlutuante, type ConteudoDoAviso } from "../../ui/AvisoFlutuante";
+import { useAvisoDoSistema } from "../../ui/avisos";
 import { AbrirChamado } from "./AbrirChamado";
 import { ChamadoAberto } from "./ChamadoAberto";
 import { JanelaDoWhatsapp } from "./JanelaDoWhatsapp";
@@ -39,7 +39,7 @@ export function SuporteModulo({
   const [falhou, setFalhou] = useState(false);
   const [contato, setContato] = useState<ContatoDoSuporte | null>(null);
   const [whatsapp, setWhatsapp] = useState(false);
-  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  const { setAviso, avisoLocal } = useAvisoDoSistema();
   const sujaRef = useRef(false);
 
   // A página vem do endereço.
@@ -169,7 +169,7 @@ export function SuporteModulo({
         contato={contato}
         onFechar={() => setWhatsapp(false)}
       />
-      <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
+      {avisoLocal}
     </>
   );
 }

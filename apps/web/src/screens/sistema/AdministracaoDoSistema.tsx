@@ -34,6 +34,7 @@ import { ApiError } from "../../api/colaboradoresClient";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import { Button, FormActions, PageHeader, StatusBadge } from "../../components";
 import { Dialog } from "../../ui";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import type { StatusVariant } from "../../components";
 import {
   PaginaComSecoes,
@@ -301,7 +302,7 @@ function useFormularioDoEmail(servico: ServicoDoSistema) {
   const [form, setForm] = useState<FormularioDoEmail | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [anuncio, setAnuncio] = useState<string | null>(null);
+  const avisar = useAvisar();
 
   useEffect(() => {
     if (estado && form === null) setForm(formularioDe(estado));
@@ -316,13 +317,11 @@ function useFormularioDoEmail(servico: ServicoDoSistema) {
   const mudar = (x: Partial<FormularioDoEmail>) => {
     setForm((f) => (f ? { ...f, ...x } : f));
     setErro(null);
-    setAnuncio(null);
   };
 
   const cancelar = () => {
     if (original) setForm(original);
     setErro(null);
-    setAnuncio(null);
   };
 
   async function salvar() {
@@ -348,7 +347,7 @@ function useFormularioDoEmail(servico: ServicoDoSistema) {
       });
       setValor(novo);
       setForm(formularioDe(novo));
-      setAnuncio("Configuração salva.");
+      avisar("Configuração salva.");
     } catch (e) {
       if (e instanceof ApiError && e.codigo === "chave_de_segredos_ausente") {
         setErro(
@@ -376,7 +375,6 @@ function useFormularioDoEmail(servico: ServicoDoSistema) {
     alterado,
     salvando,
     erro,
-    anuncio,
     salvar,
     cancelar,
   };
@@ -1549,13 +1547,24 @@ function SecaoContasInternas({
 
 // ---------------------------------------------------------------------------
 
-export function AdministracaoDoSistema({
-  secao,
-  servico = servicoDoSistemaDoServidor,
-}: {
+interface PropsDaAdministracao {
   readonly secao: SecaoDaAdministracao;
   readonly servico?: ServicoDoSistema;
-}) {
+}
+
+/** T247 (AJ-24): o êxito de salvar vai para o aviso flutuante do sistema. */
+export function AdministracaoDoSistema(props: PropsDaAdministracao) {
+  return (
+    <GarantirAvisos>
+      <TelaDaAdministracao {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function TelaDaAdministracao({
+  secao,
+  servico = servicoDoSistemaDoServidor,
+}: PropsDaAdministracao) {
   const f = useFormularioDoEmail(servico);
   const a = useFormularioDoArmazenamento(servico);
   const v = useFormularioDoAntivirus(servico);
@@ -1655,7 +1664,6 @@ export function AdministracaoDoSistema({
       <footer className="pagina-secoes__rodape">
         <p className="configuracoes__rodape-texto" role="status">
           {erro ??
-            f.anuncio ??
             (alterado ? "Alterações não salvas." : "Ainda sem alterações.")}
         </p>
         <Button
