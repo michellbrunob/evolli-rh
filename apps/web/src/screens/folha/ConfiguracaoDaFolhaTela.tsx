@@ -1,27 +1,22 @@
 /**
  * T258 — configuração da Folha: quem faz a folha, dias de fechamento e de
- * pagamento, rubricas (as do sistema e as da empresa) e as integrações,
- * que aguardam decisão — nenhuma conectada.
+ * pagamento, o resumo das colunas (a tela própria muda cada uma) e as
+ * integrações, que aguardam decisão — nenhuma conectada.
  */
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type {
   ClienteDaFolha,
+  ColunasDaFolha,
   ConfiguracaoDaFolha,
-  NaturezaDaRubrica,
-  RubricaDaFolha,
 } from "../../api/folhaClient";
-import { Button, FormField, Modal, StatusBadge } from "../../components";
+import { Button, StatusBadge } from "../../components";
 import {
   PaginaComSecoes,
   type SecaoDaPagina,
 } from "../../components/PaginaComSecoes";
-import {
-  IconeConfiguracoes,
-  IconeLink,
-  IconeMais,
-  IconePlanilha,
-} from "../../ui/icones";
+import { IconeConfiguracoes, IconeLink, IconePlanilha } from "../../ui/icones";
 import { Esqueleto } from "../../ui/movimento";
+import { GRUPOS_DA_COLUNA } from "./colunasDaFolha";
 import { Voltar } from "./comunsDaFolha";
 import {
   QuemFazEDatas,
@@ -33,35 +28,32 @@ import {
 import {
   FOLHA_TITULO_ID,
   INTEGRACOES_DA_FOLHA,
-  LIMITES_DA_FOLHA,
-  NATUREZA_DA_RUBRICA,
-  mensagemDoCampo,
   mensagemDoErro,
 } from "./textosDaFolha";
 
 const SECOES: readonly SecaoDaPagina[] = [
   { id: "quem-faz", rotulo: "Quem faz e datas", Icone: IconeConfiguracoes },
-  { id: "rubricas", rotulo: "Rubricas", Icone: IconePlanilha },
+  { id: "colunas", rotulo: "Colunas", Icone: IconePlanilha },
   { id: "integracoes", rotulo: "Integrações", Icone: IconeLink },
 ];
 
 export function ConfiguracaoDaFolhaTela({
   cliente,
   onVoltar,
+  onColunas,
   onAviso,
 }: {
   readonly cliente: ClienteDaFolha;
   readonly onVoltar: () => void;
+  readonly onColunas: () => void;
   readonly onAviso: (titulo: string, tom?: "sucesso" | "erro") => void;
 }) {
   const [config, setConfig] = useState<ConfiguracaoDaFolha | null>(null);
-  const [rubricas, setRubricas] = useState<readonly RubricaDaFolha[]>([]);
+  const [colunas, setColunas] = useState<ColunasDaFolha | null>(null);
   const [falhou, setFalhou] = useState<string | null>(null);
   const [valores, setValores] = useState<ValoresDeQuemFaz | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [campos, setCampos] = useState<Readonly<Record<string, string>>>({});
-  const [novaRubrica, setNovaRubrica] = useState(false);
-  const [editando, setEditando] = useState<RubricaDaFolha | null>(null);
 
   const preencher = (c: ConfiguracaoDaFolha) => {
     setConfig(c);
@@ -73,10 +65,10 @@ export function ConfiguracaoDaFolhaTela({
     try {
       const [c, r] = await Promise.all([
         cliente.configuracao(),
-        cliente.rubricas(),
+        cliente.colunas(),
       ]);
       preencher(c);
-      setRubricas(r);
+      setColunas(r);
     } catch (e) {
       setFalhou(mensagemDoErro(e, "Não foi possível carregar a configuração."));
     }
@@ -113,7 +105,7 @@ export function ConfiguracaoDaFolhaTela({
             Configurar a folha
           </h1>
           <p className="folha__subtitulo">
-            Quem faz a folha, as datas do mês e as rubricas usadas nos
+            Quem faz a folha, as datas do mês e as colunas usadas nos
             lançamentos.
           </p>
         </div>
@@ -172,83 +164,54 @@ export function ConfiguracaoDaFolhaTela({
           </section>
 
           <section
-            id="folha-config-rubricas"
+            id="folha-config-colunas"
             className="folha__secao"
-            aria-labelledby="folha-config-rubricas-titulo"
+            aria-labelledby="folha-config-colunas-titulo"
           >
             <div className="folha__secao-titulo">
-              <h2 id="folha-config-rubricas-titulo" tabIndex={-1}>
-                Rubricas
+              <h2 id="folha-config-colunas-titulo" tabIndex={-1}>
+                Colunas
               </h2>
-              {config.permissoes.editar ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => setNovaRubrica(true)}
-                >
-                  <IconeMais tamanho={16} />
-                  Nova rubrica
-                </Button>
-              ) : null}
+              <Button variant="secondary" onClick={onColunas}>
+                <IconePlanilha tamanho={16} />
+                {config.permissoes.editar ? "Gerenciar colunas" : "Ver colunas"}
+              </Button>
             </div>
             <p className="folha__suave">
-              As rubricas do sistema não mudam. Incidências de INSS, IRRF e FGTS
-              aguardam a definição da contabilidade.
+              Ganhos, adicionais, descontos e custo da empresa. Salário base,
+              INSS e IRRF aparecem sempre.
             </p>
-            <div className="folha__tabela-caixa">
-              <table className="folha__tabela" aria-label="Rubricas">
-                <thead>
-                  <tr>
-                    <th scope="col">Rubrica</th>
-                    <th scope="col">Natureza</th>
-                    <th scope="col">Como entra</th>
-                    <th scope="col">Situação</th>
-                    <th scope="col">
-                      <span className="folha__suave">Ação</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rubricas.map((r) => (
-                    <tr key={r.id}>
-                      <td>
-                        <span className="folha__pessoa">
-                          <strong>{r.nome}</strong>
-                          <span className="folha__suave">{r.codigo}</span>
-                        </span>
-                      </td>
-                      <td>{NATUREZA_DA_RUBRICA[r.natureza]}</td>
-                      <td>
-                        {r.automatica
-                          ? "Do cadastro ou de Benefícios"
-                          : r.somenteInformada
-                            ? "Valor informado pela contabilidade"
-                            : "Lançada à mão"}
-                      </td>
-                      <td>
-                        {r.ativa ? (
-                          <StatusBadge variant="success">Ativa</StatusBadge>
-                        ) : (
-                          <StatusBadge>Inativa</StatusBadge>
-                        )}
-                      </td>
-                      <td>
-                        {r.sistema ? (
-                          <span className="folha__suave">Do sistema</span>
-                        ) : (
-                          <Button
-                            variant="subtle"
-                            aria-label={`Editar ${r.nome}`}
-                            onClick={() => setEditando(r)}
-                          >
-                            Editar
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul
+              className="folha__lista"
+              aria-label="Colunas que aparecem na folha"
+            >
+              {GRUPOS_DA_COLUNA.map((g) => {
+                const doGrupo = (colunas?.colunas ?? []).filter(
+                  (c) => c.grupo === g.id,
+                );
+                const visiveis = doGrupo.filter((c) => c.ativa);
+                const escondidas = doGrupo.length - visiveis.length;
+                return (
+                  <li key={g.id}>
+                    <span className="folha__item">
+                      <strong>{g.rotulo}</strong>
+                      <span className="folha__suave">
+                        {visiveis.length > 0
+                          ? visiveis.map((c) => c.nome).join(", ")
+                          : "Nenhuma coluna aparece."}
+                      </span>
+                    </span>
+                    {escondidas > 0 ? (
+                      <StatusBadge>
+                        {escondidas === 1
+                          ? "1 escondida"
+                          : `${escondidas} escondidas`}
+                      </StatusBadge>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
           </section>
 
           <section
@@ -277,182 +240,6 @@ export function ConfiguracaoDaFolhaTela({
           </section>
         </PaginaComSecoes>
       )}
-
-      {novaRubrica || editando ? (
-        <JanelaDaRubrica
-          rubrica={editando}
-          cliente={cliente}
-          onFechar={() => {
-            setNovaRubrica(false);
-            setEditando(null);
-          }}
-          onSalva={(mensagem) => {
-            setNovaRubrica(false);
-            setEditando(null);
-            onAviso(mensagem);
-            void cliente.rubricas().then(setRubricas, () => undefined);
-          }}
-        />
-      ) : null}
     </div>
-  );
-}
-
-function JanelaDaRubrica({
-  rubrica,
-  cliente,
-  onFechar,
-  onSalva,
-}: {
-  readonly rubrica: RubricaDaFolha | null;
-  readonly cliente: ClienteDaFolha;
-  readonly onFechar: () => void;
-  readonly onSalva: (mensagem: string) => void;
-}) {
-  const id = useId();
-  const [codigo, setCodigo] = useState(rubrica?.codigo ?? "");
-  const [nome, setNome] = useState(rubrica?.nome ?? "");
-  const [natureza, setNatureza] = useState<NaturezaDaRubrica>(
-    rubrica?.natureza ?? "provento",
-  );
-  const [ativa, setAtiva] = useState(rubrica?.ativa ?? true);
-  const [ocupado, setOcupado] = useState(false);
-  const [campos, setCampos] = useState<Readonly<Record<string, string>>>({});
-  const [erro, setErro] = useState<string | null>(null);
-
-  async function salvar() {
-    const e: Record<string, string> = {};
-    if (!rubrica && !/^[A-Z0-9_]{2,32}$/.test(codigo)) {
-      e.codigo = codigo ? "invalido" : "obrigatorio";
-    }
-    if (nome.trim().length < 2) e.nome = "obrigatorio";
-    setCampos(e);
-    if (Object.keys(e).length > 0) return;
-    setOcupado(true);
-    setErro(null);
-    try {
-      if (rubrica) {
-        await cliente.alterarRubrica(rubrica.id, { nome: nome.trim(), ativa });
-        onSalva("Rubrica salva");
-      } else {
-        await cliente.criarRubrica({ codigo, nome: nome.trim(), natureza });
-        onSalva("Rubrica criada");
-      }
-    } catch (x) {
-      setCampos((x as { campos?: Record<string, string> }).campos ?? {});
-      setErro(mensagemDoErro(x, "Não foi possível salvar a rubrica."));
-    } finally {
-      setOcupado(false);
-    }
-  }
-
-  const erroDe = (campo: string, invalido?: string) => {
-    const m = campos[campo];
-    if (!m) return {};
-    return {
-      error:
-        m === "invalido" && invalido ? invalido : (mensagemDoCampo(m) ?? ""),
-    };
-  };
-
-  return (
-    <Modal
-      aberto
-      titulo={rubrica ? `Editar ${rubrica.nome}` : "Nova rubrica"}
-      onFechar={onFechar}
-      bloqueado={ocupado}
-      alterado={!rubrica && (codigo.length > 0 || nome.length > 0)}
-      rodape={
-        <>
-          <Button variant="secondary" onClick={onFechar} disabled={ocupado}>
-            Cancelar
-          </Button>
-          <Button
-            aria-busy={ocupado || undefined}
-            disabled={ocupado}
-            onClick={() => void salvar()}
-          >
-            Salvar
-          </Button>
-        </>
-      }
-    >
-      <div className="folha__formulario">
-        {!rubrica ? (
-          <FormField
-            id={`${id}-codigo`}
-            label="Código"
-            required
-            help="Letras maiúsculas, números e _ (2 a 32). Não muda depois."
-            {...erroDe("codigo", "Use só A–Z, 0–9 e _, de 2 a 32.")}
-          >
-            {(control) => (
-              <input
-                {...control}
-                autoComplete="off"
-                value={codigo}
-                onChange={(e) =>
-                  setCodigo(
-                    e.target.value
-                      .toUpperCase()
-                      .replace(/\s/g, "_")
-                      .slice(0, 32),
-                  )
-                }
-              />
-            )}
-          </FormField>
-        ) : null}
-        <FormField id={`${id}-nome`} label="Nome" required {...erroDe("nome")}>
-          {(control) => (
-            <input
-              {...control}
-              maxLength={LIMITES_DA_FOLHA.nomeDaRubrica}
-              value={nome}
-              onChange={(e) => setNome(e.target.value)}
-            />
-          )}
-        </FormField>
-        {!rubrica ? (
-          <FormField
-            id={`${id}-natureza`}
-            label="Natureza"
-            required
-            help="Provento soma, desconto subtrai, informativa não muda o líquido."
-            {...erroDe("natureza")}
-          >
-            {(control) => (
-              <select
-                {...control}
-                value={natureza}
-                onChange={(e) =>
-                  setNatureza(e.target.value as NaturezaDaRubrica)
-                }
-              >
-                {(["provento", "desconto", "informativa"] as const).map((n) => (
-                  <option key={n} value={n}>
-                    {NATUREZA_DA_RUBRICA[n]}
-                  </option>
-                ))}
-              </select>
-            )}
-          </FormField>
-        ) : (
-          <label className="folha__ciente">
-            <input
-              type="checkbox"
-              checked={ativa}
-              onChange={(e) => setAtiva(e.target.checked)}
-            />
-            <span>Ativa (aparece nos novos lançamentos)</span>
-          </label>
-        )}
-        {erro ? (
-          <p className="folha__erro" role="alert">
-            {erro}
-          </p>
-        ) : null}
-      </div>
-    </Modal>
   );
 }

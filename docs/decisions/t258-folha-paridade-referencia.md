@@ -185,3 +185,17 @@ quando o zero vem da faixa isenta.
   "fechado no ano" e menu flutuante por mês (as ações ficam na linha). Testes: regras 64,
   e2e da Folha 26, tela 23, menu/hub 103. Homologação 8090 em `7e1af7c4` (junção com a
   T247), migração `20261220100000_folha_exclusao_e_pagamento` aplicada após backup.
+- **Entrega 2 (14/12/2026):** colunas por empresa (P-25 a P-29). As rubricas viram as colunas
+  da folha: grupo (ganhos, adicionais, descontos, custo da empresa), formato (dinheiro ou
+  quantidade, que não soma), origem (cadastro, contabilidade, Benefícios, padrão, RH), ordem,
+  "aparece na folha" e marcações de INSS, IRRF e FGTS (nulo segue a tabela de incidências pelo
+  nome; FGTS sem marcação segue o INSS). Sete colunas padrão novas (horas extras visível;
+  bônus, adicional noturno, comissão, horas trabalhadas, vale-transporte e pensão
+  escondidas). Salvar é uma operação só, com versão das colunas da empresa (conflito 409).
+  Salário, INSS, IRRF e FGTS não se escondem; só as criadas pelo RH se excluem; excluir guarda
+  os valores e recriar com o mesmo nome traz de volta (o banco recusa excluir coluna que não é
+  do RH). Escondida ou excluída sai da tela e dos totais das folhas abertas; a folha fechada
+  guarda o retrato das colunas do fechamento (reabrir volta às de hoje). "Mesmo valor para
+  todos" lança só para quem da folha aberta ainda não tem valor. Diferenças: ordem por botões
+  subir/descer (acessível) em vez de arrastar; as marcações ainda não calculam nada (entrega
+  4). Migração `20261220110000_folha_colunas`.

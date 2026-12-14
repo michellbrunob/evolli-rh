@@ -1007,6 +1007,7 @@ enum AuditAction {
   folha_fechada                  @map("folha.fechada")
   folha_reaberta                 @map("folha.reaberta")
   folha_excluida                 @map("folha.excluida")
+  folha_colunas_salvas           @map("folha.colunas.salvas")
 }
 
 enum AuditResult {
@@ -6097,6 +6098,28 @@ enum SituacaoFolha {
 }
 
 /// T258 — natureza da rubrica: soma, subtrai ou não muda o líquido.
+/// T258 — grupo da coluna (P-16/P-26).
+enum GrupoColunaFolha {
+  ganhos
+  adicionais
+  descontos
+  empresa
+}
+
+enum FormatoColunaFolha {
+  moeda
+  quantidade
+}
+
+/// De onde vem a coluna (o que pode ser mexido, P-28).
+enum OrigemColunaFolha {
+  cadastro
+  lei
+  beneficios
+  padrao
+  rh
+}
+
 enum NaturezaRubricaFolha {
   provento
   desconto
@@ -6140,6 +6163,8 @@ model FolhaConfiguracao {
   responsavel          ResponsavelFolha?
   responsavelNome      String?           @map("responsavel_nome")
   observacao           String?
+  /// Versão das colunas da empresa (P-29).
+  colunasVersao        Int               @default(0) @map("colunas_versao")
   atualizadoPorId      String            @map("atualizado_por_id")
   criadoEm             DateTime          @default(now()) @map("criado_em")
   atualizadoEm         DateTime          @updatedAt @map("atualizado_em")
@@ -6160,7 +6185,22 @@ model FolhaRubrica {
   natureza         NaturezaRubricaFolha
   sistema          Boolean              @default(false)
   somenteInformada Boolean              @default(false) @map("somente_informada")
+  /// "Aparece na folha": escondida, sai dos totais e do líquido.
   ativa            Boolean              @default(true)
+  /// T258 (P-26) — grupo da coluna; a natureza acompanha (CHECK).
+  grupo            GrupoColunaFolha
+  formato          FormatoColunaFolha   @default(moeda)
+  /// Incidências (nulo = sugestão pelo nome, P-27).
+  incideInss       Boolean?             @map("incide_inss")
+  incideIrrf       Boolean?             @map("incide_irrf")
+  incideFgts       Boolean?             @map("incide_fgts")
+  ordem            Int                  @default(0)
+  origem           OrigemColunaFolha    @default(rh)
+  /// Aceita lançamento na tela (horas trabalhadas, não: vêm do ponto).
+  editavel         Boolean              @default(true)
+  /// Exclusão (só criada pelo RH): os valores ficam e voltam ao recriar.
+  excluidaEm       DateTime?            @map("excluida_em")
+  excluidaPorId    String?              @map("excluida_por_id")
   criadaPorId      String?              @map("criada_por_id")
   criadoEm         DateTime             @default(now()) @map("criado_em")
   atualizadoEm     DateTime             @updatedAt @map("atualizado_em")
@@ -6194,6 +6234,8 @@ model FolhaPagamento {
   /// Exclusão lógica (só folha não fechada); a competência volta a "não criada".
   excluidaEm              DateTime?         @map("excluida_em")
   excluidaPorId           String?           @map("excluida_por_id")
+  /// Colunas fora dos totais quando a folha fechou (nulo = as de hoje).
+  colunasFora             Json?             @map("colunas_fora")
   atualizadoEm            DateTime          @updatedAt @map("atualizado_em")
 
   empresa     Empresa           @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)

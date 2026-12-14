@@ -1070,4 +1070,262 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       ).rejects.toThrow();
     });
   });
+
+  describe("paridade — colunas da folha (entrega 2)", () => {
+    const ANO_SEGUINTE = Number(HOJE.slice(0, 4)) + 1;
+    const MARCO = `${ANO_SEGUINTE}-03`;
+    type Coluna = {
+      id: string;
+      codigo: string;
+      nome: string;
+      grupo: string;
+      origem: string;
+      ativa: boolean;
+      formato: string;
+      ordem: number;
+      incidencia: { inss: boolean; irrf: boolean; fgts: boolean };
+      sugestao: { inss: boolean; irrf: boolean; fgts: boolean };
+    };
+    type Colunas = {
+      versao: number;
+      colunas: Coluna[];
+      permissoes: { editar: boolean };
+    };
+    const colunas = async (cred: Credencial = rhA) =>
+      (await get("/v1/folha/colunas", cred).expect(200)).body as Colunas;
+    const doCodigo = (c: Colunas, codigo: string) =>
+      c.colunas.find((x) => x.codigo === codigo)!;
+    let marcoId: string;
+    let premioId: string;
+    const liquidoP1 = async () =>
+      pessoaDe(await detalhe(marcoId), p1.vinculoId).totais.liquido;
+
+    it("lista: grupos na ordem, padrão escondidas, origem e incidências; o financeiro só lê", async () => {
+      const c = await colunas();
+      expect(c.permissoes).toEqual({ editar: true });
+      const grupos = c.colunas.map((x) => x.grupo);
+      expect(grupos.indexOf("empresa")).toBeGreaterThan(
+        grupos.lastIndexOf("descontos"),
+      );
+      expect(grupos.lastIndexOf("ganhos")).toBeLessThan(
+        grupos.indexOf("adicionais"),
+      );
+      expect(doCodigo(c, "SALARIO_BASE")).toMatchObject({
+        origem: "cadastro",
+        ativa: true,
+        incidencia: { inss: true, irrf: true, fgts: true },
+      });
+      expect(doCodigo(c, "INSS")).toMatchObject({ origem: "lei", ativa: true });
+      expect(doCodigo(c, "BONUS")).toMatchObject({
+        origem: "padrao",
+        ativa: false,
+        grupo: "adicionais",
+      });
+      expect(doCodigo(c, "HORAS_TRABALHADAS")).toMatchObject({
+        formato: "quantidade",
+        incidencia: { inss: false, irrf: false, fgts: false },
+      });
+      const fin = await colunas(financeiroA);
+      expect(fin.permissoes).toEqual({ editar: false });
+      const r = await post("/v1/folha/colunas", financeiroA).send({
+        versao: c.versao,
+        mudancas: [{ id: doCodigo(c, "BONUS").id, ativa: true }],
+      });
+      expect([403, 404]).toContain(r.status);
+      // Outra empresa não vê nem mexe nas colunas da A.
+      const b = await colunas(rhB);
+      expect(b.colunas.map((x) => x.id)).not.toContain(doCodigo(c, "BONUS").id);
+      await post("/v1/folha/colunas", rhB)
+        .send({
+          versao: b.versao,
+          mudancas: [{ id: doCodigo(c, "BONUS").id, ativa: true }],
+        })
+        .expect(404);
+    });
+
+    it("regras: salário/INSS/IRRF sempre na folha, só do RH se exclui, desconto sem incidência, nome reservado, repetido e conflito", async () => {
+      const c = await colunas();
+      const tenta = (corpo: object) =>
+        post("/v1/folha/colunas", rhA).send({ versao: c.versao, ...corpo });
+      const codigo = async (corpo: object, status: number) =>
+        (await tenta(corpo).expect(status)).body.codigo;
+      expect(
+        await codigo(
+          { mudancas: [{ id: doCodigo(c, "INSS").id, ativa: false }] },
+          422,
+        ),
+      ).toBe("coluna_sempre_na_folha");
+      expect(await codigo({ excluir: [doCodigo(c, "BONUS").id] }, 422)).toBe(
+        "coluna_nao_excluivel",
+      );
+      expect(
+        await codigo(
+          {
+            mudancas: [{ id: doCodigo(c, "PENSAO").id, incideInss: true }],
+          },
+          422,
+        ),
+      ).toBe("coluna_sem_incidencia");
+      expect(
+        await codigo({ novas: [{ nome: "INSS", grupo: "descontos" }] }, 422),
+      ).toBe("nome_reservado");
+      expect(
+        await codigo(
+          {
+            novas: [
+              { nome: "Ajuda sintética", grupo: "ganhos" },
+              { nome: "ajuda  sintetica", grupo: "adicionais" },
+            ],
+          },
+          409,
+        ),
+      ).toBe("coluna_repetida");
+      expect(
+        await codigo(
+          { novas: [{ nome: "Horas extras", grupo: "ganhos" }] },
+          409,
+        ),
+      ).toBe("coluna_repetida");
+      // Nada mudou com as recusas.
+      expect((await colunas()).versao).toBe(c.versao);
+      const old = await post("/v1/folha/colunas", rhA)
+        .send({ versao: c.versao + 7, mudancas: [] })
+        .expect(409);
+      expect(old.body.codigo).toBe("colunas_mudaram");
+    });
+
+    it("nova coluna com mesmo valor para todos desta folha; sugestão pelo nome; trilha sem valores", async () => {
+      marcoId = (
+        await prisma.folhaPagamento.findFirstOrThrow({
+          where: {
+            empresaId: empresaA,
+            competencia: new Date(`${MARCO}-01T00:00:00Z`),
+            excluidaEm: null,
+          },
+        })
+      ).id;
+      const antes = await liquidoP1();
+      const f = await detalhe(marcoId);
+      const c = await colunas();
+      const r = await post("/v1/folha/colunas", rhA)
+        .send({
+          versao: c.versao,
+          novas: [
+            {
+              nome: "Prêmio sintético",
+              grupo: "adicionais",
+              valorParaTodos: 4321,
+            },
+          ],
+          folha: { id: marcoId, versao: f.versao },
+        })
+        .expect(200);
+      expect(r.body.versao).toBe(c.versao + 1);
+      expect(r.body.aplicados).toBe(f.pessoas.length);
+      const premio = (r.body as Colunas).colunas.find(
+        (x) => x.nome === "Prêmio sintético",
+      )!;
+      premioId = premio.id;
+      expect(premio).toMatchObject({
+        codigo: "PREMIO_SINTETICO",
+        origem: "rh",
+        ativa: true,
+        incidencia: { inss: false, irrf: true, fgts: false },
+      });
+      expect(await liquidoP1()).toBe(antes + 4321);
+      const trilha = await prisma.auditEvent.findMany({
+        where: { action: "folha_colunas_salvas", companyId: empresaA },
+      });
+      expect(trilha).toHaveLength(1);
+      expect(JSON.stringify(trilha)).not.toContain("4321");
+      expect(JSON.stringify(trilha)).not.toContain("43.21");
+    });
+
+    it("esconder tira dos totais e mostrar devolve; a folha fechada guarda o retrato", async () => {
+      const comPremio = await liquidoP1();
+      const muda = async (ativa: boolean) => {
+        const c = await colunas();
+        await post("/v1/folha/colunas", rhA)
+          .send({ versao: c.versao, mudancas: [{ id: premioId, ativa }] })
+          .expect(200);
+      };
+      await muda(false);
+      expect(await liquidoP1()).toBe(comPremio - 4321);
+      await muda(true);
+      expect(await liquidoP1()).toBe(comPremio);
+      // Preparo sintético: março fechado com o retrato das colunas de então.
+      const m = await prisma.folhaPagamento.findUniqueOrThrow({
+        where: { id: marcoId },
+      });
+      await prisma.folhaPagamento.update({
+        where: { id: marcoId },
+        data: {
+          situacao: "fechada",
+          fechadaEm: new Date(),
+          fechadaPorId: m.abertaPorId,
+          enviadaConferenciaEm: new Date(),
+          enviadaConferenciaPorId: m.abertaPorId,
+          colunasFora: [],
+        },
+      });
+      await muda(false);
+      expect(await liquidoP1()).toBe(comPremio);
+      // Reabrir volta às colunas de hoje.
+      const f = await detalhe(marcoId);
+      await post(`/v1/folha/${marcoId}/reabrir`, rhA)
+        .send({
+          versao: f.versao,
+          justificativa: "Correção sintética de colunas",
+        })
+        .expect(200);
+      expect(await liquidoP1()).toBe(comPremio - 4321);
+      await muda(true);
+    });
+
+    it("excluir guarda os valores; recriar com o mesmo nome traz de volta; excluída não recebe lançamento", async () => {
+      const comPremio = await liquidoP1();
+      let c = await colunas();
+      await post("/v1/folha/colunas", rhA)
+        .send({ versao: c.versao, excluir: [premioId] })
+        .expect(200);
+      c = await colunas();
+      expect(c.colunas.map((x) => x.id)).not.toContain(premioId);
+      expect(await liquidoP1()).toBe(comPremio - 4321);
+      const f = await detalhe(marcoId);
+      const l = await post(
+        `/v1/folha/${marcoId}/pessoas/${pessoaDe(f, p1.vinculoId).folhaPessoaId}/lancamentos`,
+        rhA,
+      )
+        .send({ rubricaId: premioId, valor: "10.00", versao: f.versao })
+        .expect(422);
+      expect(l.body.camposDaFolha).toEqual([
+        { campo: "rubricaId", motivo: "indisponivel" },
+      ]);
+      const outro = await post("/v1/folha/colunas", rhA)
+        .send({
+          versao: c.versao,
+          novas: [{ nome: "Prêmio sintético", grupo: "descontos" }],
+        })
+        .expect(409);
+      expect(outro.body.codigo).toBe("coluna_em_outro_grupo");
+      const r = await post("/v1/folha/colunas", rhA)
+        .send({
+          versao: c.versao,
+          novas: [{ nome: "premio sintetico", grupo: "adicionais" }],
+        })
+        .expect(200);
+      expect(
+        (r.body as Colunas).colunas.find((x) => x.id === premioId),
+      ).toBeDefined();
+      expect(await liquidoP1()).toBe(comPremio);
+      // Banco: coluna do sistema não se exclui.
+      const bonus = doCodigo(c, "BONUS");
+      await expect(
+        prisma.folhaRubrica.update({
+          where: { id: bonus.id },
+          data: { excluidaEm: new Date() },
+        }),
+      ).rejects.toThrow();
+    });
+  });
 });

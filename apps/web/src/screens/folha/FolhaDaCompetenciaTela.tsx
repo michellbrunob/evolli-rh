@@ -76,12 +76,15 @@ export function FolhaDaCompetenciaTela({
   folhaId,
   onVoltar,
   onAbrirPessoa,
+  onColunas,
   onAviso,
 }: {
   readonly cliente: ClienteDaFolha;
   readonly folhaId: string;
   readonly onVoltar: (ano: number | null) => void;
   readonly onAbrirPessoa: (folhaPessoaId: string) => void;
+  /** As colunas da folha (P-25 a P-29). */
+  readonly onColunas: () => void;
   readonly onAviso: (titulo: string, tom?: "sucesso" | "erro") => void;
 }) {
   const [folha, setFolha] = useState<FolhaDaCompetencia | null>(null);
@@ -248,6 +251,10 @@ export function FolhaDaCompetenciaTela({
           >
             <IconeBaixarArquivo tamanho={16} />
             Exportar planilha
+          </Button>
+          <Button variant="secondary" onClick={onColunas}>
+            <IconePlanilha tamanho={16} />
+            Colunas
           </Button>
           {editar ? (
             <>

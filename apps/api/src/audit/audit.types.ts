@@ -491,6 +491,7 @@ export const AUDIT_ACTIONS = [
   "folha_fechada",
   "folha_reaberta",
   "folha_excluida",
+  "folha_colunas_salvas",
 ] as const satisfies readonly AuditAction[];
 
 /**

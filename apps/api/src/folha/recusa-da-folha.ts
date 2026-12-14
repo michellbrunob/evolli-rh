@@ -17,7 +17,14 @@ export type CodigoDaFolha =
   | "rubrica_automatica"
   | "ja_lancado"
   | "fora_da_competencia"
-  | "ja_na_folha";
+  | "ja_na_folha"
+  | "colunas_mudaram"
+  | "coluna_repetida"
+  | "nome_reservado"
+  | "coluna_sempre_na_folha"
+  | "coluna_sem_incidencia"
+  | "coluna_nao_excluivel"
+  | "coluna_em_outro_grupo";
 
 export type MotivoDoCampoDaFolha =
   | "obrigatorio"
@@ -44,6 +51,13 @@ const STATUS: Record<CodigoDaFolha, HttpStatus> = {
   ja_lancado: HttpStatus.CONFLICT,
   fora_da_competencia: HttpStatus.UNPROCESSABLE_ENTITY,
   ja_na_folha: HttpStatus.CONFLICT,
+  colunas_mudaram: HttpStatus.CONFLICT,
+  coluna_repetida: HttpStatus.CONFLICT,
+  nome_reservado: HttpStatus.UNPROCESSABLE_ENTITY,
+  coluna_sempre_na_folha: HttpStatus.UNPROCESSABLE_ENTITY,
+  coluna_sem_incidencia: HttpStatus.UNPROCESSABLE_ENTITY,
+  coluna_nao_excluivel: HttpStatus.UNPROCESSABLE_ENTITY,
+  coluna_em_outro_grupo: HttpStatus.CONFLICT,
 };
 
 export const MENSAGEM_DA_FOLHA: Record<CodigoDaFolha, string> = {
@@ -64,6 +78,17 @@ export const MENSAGEM_DA_FOLHA: Record<CodigoDaFolha, string> = {
     "Esta pessoa já tem um lançamento desta rubrica. Ajuste o que já existe.",
   fora_da_competencia: "A pessoa não estava ativa nesta competência.",
   ja_na_folha: "A pessoa já está na folha.",
+  colunas_mudaram:
+    "As colunas mudaram em outra tela. Recarregue e tente de novo; nada foi alterado.",
+  coluna_repetida: "Já existe uma coluna com esse nome.",
+  nome_reservado:
+    "Esse nome é de uma coluna do sistema (salário, INSS, IRRF, FGTS ou benefício).",
+  coluna_sempre_na_folha: "Salário base, INSS e IRRF aparecem sempre na folha.",
+  coluna_sem_incidencia: "Essa coluna não entra no INSS, no IRRF nem no FGTS.",
+  coluna_nao_excluivel:
+    "Só as colunas criadas pelo RH podem ser excluídas. As outras podem ser escondidas.",
+  coluna_em_outro_grupo:
+    "Uma coluna excluída com esse nome era de outro tipo (ganho, desconto ou custo). Use outro nome.",
 };
 
 export class RecusaDaFolhaException extends HttpException {

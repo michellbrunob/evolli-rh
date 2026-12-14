@@ -103,7 +103,66 @@ export interface RubricaDaFolha {
   readonly sistema: boolean;
   readonly somenteInformada: boolean;
   readonly automatica: boolean;
+  /** "Aparece na folha". */
   readonly ativa: boolean;
+  readonly grupo: GrupoDaColuna;
+  readonly formato: FormatoDaColuna;
+  readonly origem: OrigemDaColuna;
+  readonly ordem: number;
+  /** Aceita lançamento na tela. */
+  readonly editavel: boolean;
+  readonly incideInss: boolean | null;
+  readonly incideIrrf: boolean | null;
+  readonly incideFgts: boolean | null;
+  /** A que vale e a que a tabela sugere pelo nome. */
+  readonly incidencia: Incidencia;
+  readonly sugestao: Incidencia;
+}
+
+/** T258 (entrega 2) — colunas da folha da empresa. */
+export type GrupoDaColuna = "ganhos" | "adicionais" | "descontos" | "empresa";
+export type FormatoDaColuna = "moeda" | "quantidade";
+export type OrigemDaColuna =
+  "cadastro" | "lei" | "beneficios" | "padrao" | "rh";
+
+export interface Incidencia {
+  readonly inss: boolean;
+  readonly irrf: boolean;
+  readonly fgts: boolean;
+}
+
+export interface ColunasDaFolha {
+  readonly versao: number;
+  readonly colunas: readonly RubricaDaFolha[];
+  readonly permissoes: { readonly editar: boolean };
+}
+
+export interface MudancaDeColuna {
+  readonly id: string;
+  readonly ativa?: boolean;
+  readonly ordem?: number;
+  readonly incideInss?: boolean | null;
+  readonly incideIrrf?: boolean | null;
+  readonly incideFgts?: boolean | null;
+}
+
+export interface NovaColuna {
+  readonly nome: string;
+  readonly grupo: GrupoDaColuna;
+  readonly formato: FormatoDaColuna;
+  readonly incideInss: boolean | null;
+  readonly incideIrrf: boolean | null;
+  readonly incideFgts: boolean | null;
+  /** Centavos para quem desta folha ainda não tem valor. */
+  readonly valorParaTodos?: number;
+}
+
+export interface ColunasParaSalvar {
+  readonly versao: number;
+  readonly mudancas: readonly MudancaDeColuna[];
+  readonly novas: readonly NovaColuna[];
+  readonly excluir: readonly string[];
+  readonly folha?: { readonly id: string; readonly versao: number };
 }
 
 export interface MesDoAno {
@@ -358,6 +417,9 @@ export const folhaClient = {
   salvarConfiguracao: (c: ConfiguracaoParaSalvar) =>
     pedir<ConfiguracaoDaFolha>("/folha/configuracao", "PUT", c),
   rubricas: () => pedir<RubricaDaFolha[]>("/folha/rubricas"),
+  colunas: () => pedir<ColunasDaFolha>("/folha/colunas"),
+  salvarColunas: (c: ColunasParaSalvar) =>
+    pedir<ColunasDaFolha & { aplicados: number }>("/folha/colunas", "POST", c),
   criarRubrica: (r: {
     codigo: string;
     nome: string;

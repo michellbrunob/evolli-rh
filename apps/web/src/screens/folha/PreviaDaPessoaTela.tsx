@@ -166,7 +166,9 @@ export function PreviaDaPessoaTela({
   const editar = previa.permissoes.editar && previa.situacao === "aberta";
   const versao = previa.versao;
   const situacao = SITUACAO_DA_FOLHA[previa.situacao];
-  const disponiveis = rubricas.filter((r) => r.ativa && !r.automatica);
+  const disponiveis = rubricas.filter(
+    (r) => r.ativa && !r.automatica && r.editavel !== false,
+  );
 
   return (
     <div className="folha">

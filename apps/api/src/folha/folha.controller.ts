@@ -82,6 +82,31 @@ export class FolhaController {
     return this.folha.rubricas(this.ctx(actor, req));
   }
 
+  @Get("colunas")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "read")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "Colunas da folha da empresa (P-25 a P-29)" })
+  colunas(@CurrentUser() actor: AccessUser, @Req() req: Request) {
+    return this.folha.colunas(this.ctx(actor, req));
+  }
+
+  @Post("colunas")
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "alter")
+  @Header("Cache-Control", "no-store")
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Salva as colunas numa operação só (mudanças, novas, exclusões)",
+  })
+  salvarColunas(
+    @Body() corpo: unknown,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.folha.salvarColunas(objeto(corpo), this.ctx(actor, req));
+  }
+
   @Post("rubricas")
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("folha_pagamento", "alter")

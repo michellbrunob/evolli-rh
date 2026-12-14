@@ -208,6 +208,96 @@ function previaSintetica(): PreviaDaPessoa {
 
 type ClienteFalso = { [K in keyof ClienteDaFolha]: Mock };
 
+function coluna(p: Record<string, unknown>) {
+  return {
+    sistema: true,
+    somenteInformada: false,
+    automatica: false,
+    ativa: true,
+    formato: "moeda",
+    origem: "padrao",
+    editavel: true,
+    incideInss: null,
+    incideIrrf: null,
+    incideFgts: null,
+    incidencia: { inss: true, irrf: true, fgts: true },
+    sugestao: { inss: true, irrf: true, fgts: true },
+    ...p,
+  };
+}
+
+function colunasSinteticas(editar = true) {
+  return {
+    versao: 3,
+    permissoes: { editar },
+    colunas: [
+      coluna({
+        id: "r1",
+        codigo: "SALARIO_BASE",
+        nome: "Salário base",
+        natureza: "provento",
+        grupo: "ganhos",
+        origem: "cadastro",
+        ordem: 1,
+        automatica: true,
+      }),
+      coluna({
+        id: "r5",
+        codigo: "HORAS_EXTRAS",
+        nome: "Horas extras",
+        natureza: "provento",
+        grupo: "adicionais",
+        ordem: 1,
+      }),
+      coluna({
+        id: "r6",
+        codigo: "BONUS",
+        nome: "Bônus",
+        natureza: "provento",
+        grupo: "adicionais",
+        ordem: 2,
+        ativa: false,
+      }),
+      coluna({
+        id: "r7",
+        codigo: "AJUDA_SINTETICA",
+        nome: "Ajuda sintética",
+        natureza: "provento",
+        grupo: "adicionais",
+        ordem: 3,
+        origem: "rh",
+        sistema: false,
+        incidencia: { inss: false, irrf: true, fgts: false },
+        sugestao: { inss: false, irrf: true, fgts: false },
+      }),
+      coluna({
+        id: "r2",
+        codigo: "INSS",
+        nome: "INSS",
+        natureza: "desconto",
+        grupo: "descontos",
+        origem: "lei",
+        ordem: 1,
+        somenteInformada: true,
+        incidencia: { inss: false, irrf: false, fgts: false },
+        sugestao: { inss: false, irrf: false, fgts: false },
+      }),
+      coluna({
+        id: "r3",
+        codigo: "FGTS",
+        nome: "FGTS",
+        natureza: "informativa",
+        grupo: "empresa",
+        origem: "lei",
+        ordem: 1,
+        somenteInformada: true,
+        incidencia: { inss: false, irrf: false, fgts: false },
+        sugestao: { inss: false, irrf: false, fgts: false },
+      }),
+    ],
+  };
+}
+
 const CONFIG_VAZIA = {
   configurada: false,
   diaFechamento: null,
@@ -264,6 +354,10 @@ function clienteFalso(): ClienteFalso {
     ]),
     criarRubrica: vi.fn(),
     alterarRubrica: vi.fn(),
+    colunas: vi.fn().mockResolvedValue(colunasSinteticas()),
+    salvarColunas: vi
+      .fn()
+      .mockResolvedValue({ ...colunasSinteticas(), versao: 4, aplicados: 0 }),
     ano: vi.fn().mockResolvedValue(mesesDe2026()),
     abrir: vi.fn().mockResolvedValue({ folhaId: FOLHA_ID, criada: true }),
     previaDaAbertura: vi.fn().mockResolvedValue({
@@ -334,7 +428,18 @@ afterEach(() => {
 });
 
 describe("T258 — rotas e valores", () => {
-  it("lê e escreve as cinco páginas", () => {
+  it("lê e escreve as páginas", () => {
+    expect(rotaDaFolhaDoFragmento("#/folha/colunas")).toEqual({
+      tela: "colunas",
+      folhaId: null,
+    });
+    expect(rotaDaFolhaDoFragmento(`#/folha/${FOLHA_ID}/colunas`)).toEqual({
+      tela: "colunas",
+      folhaId: FOLHA_ID,
+    });
+    expect(fragmentoDaRotaDaFolha({ tela: "colunas", folhaId: FOLHA_ID })).toBe(
+      `#/folha/${FOLHA_ID}/colunas`,
+    );
     expect(rotaDaFolhaDoFragmento("#/folha")).toEqual({
       tela: "ano",
       ano: null,
@@ -904,6 +1009,217 @@ describe("T258 — configuração", () => {
         responsavelNome: "Escritório Sintético",
         observacao: null,
       }),
+    );
+  });
+});
+
+describe("T258 — colunas da folha (entrega 2)", () => {
+  it("mostrar uma coluna escondida e salvar numa operação só", async () => {
+    montar("#/folha/colunas");
+    const mostrar = await screen.findByRole("checkbox", {
+      name: "Bônus aparece na folha",
+    });
+    expect(screen.getByText("Nenhuma alteração")).toBeInTheDocument();
+    // Salário base, INSS e FGTS aparecem sempre (sem caixa de marcar).
+    expect(
+      screen.queryByRole("checkbox", { name: "Salário base aparece na folha" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("checkbox", { name: "INSS aparece na folha" }),
+    ).toBeNull();
+    fireEvent.click(mostrar);
+    expect(screen.getByText("1 alteração não salva")).toBeInTheDocument();
+    expect(screen.getByText(/Bônus aparece/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(cliente.salvarColunas).toHaveBeenCalledWith({
+        versao: 3,
+        mudancas: [{ id: "r6", ativa: true }],
+        novas: [],
+        excluir: [],
+      }),
+    );
+    expect(await screen.findByText("Colunas salvas")).toBeInTheDocument();
+  });
+
+  it("incidência diferente da tabela mostra a sugestão; mudar a ordem conta como alteração", async () => {
+    montar("#/folha/colunas");
+    const inss = await screen.findByRole("checkbox", {
+      name: "INSS em Horas extras",
+    });
+    expect(inss).toBeChecked();
+    fireEvent.click(inss);
+    expect(
+      screen.getByText("A tabela de incidências sugere INSS, IRRF e FGTS."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Usar a sugestão" }));
+    expect(screen.queryByText(/A tabela de incidências sugere/)).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Descer Horas extras" }),
+    );
+    expect(screen.getByText(/mudou de posição/)).toBeInTheDocument();
+    // Não cabe incidência em descontos.
+    expect(screen.queryByRole("checkbox", { name: /em INSS$/ })).toBeNull();
+  });
+
+  it("nova coluna vem da folha: pré-marca pela sugestão e leva o mesmo valor para todos", async () => {
+    cliente.salvarColunas.mockResolvedValue({
+      ...colunasSinteticas(),
+      versao: 4,
+      aplicados: 2,
+    });
+    montar(`#/folha/${FOLHA_ID}/colunas`);
+    const secao = await screen.findByRole("region", { name: "Adicionais" });
+    fireEvent.click(within(secao).getByRole("button", { name: "Nova coluna" }));
+    const janela = await screen.findByRole("dialog", {
+      name: "Nova coluna em Adicionais",
+    });
+    fireEvent.change(
+      within(janela).getByRole("textbox", { name: /Nome da coluna/ }),
+      { target: { value: "Prêmio de produção" } },
+    );
+    expect(
+      within(janela).getByRole("checkbox", { name: "INSS" }),
+    ).not.toBeChecked();
+    expect(
+      within(janela).getByRole("checkbox", { name: "IRRF" }),
+    ).toBeChecked();
+    fireEvent.change(
+      within(janela).getByRole("textbox", { name: /Mesmo valor para todos/ }),
+      { target: { value: "100,00" } },
+    );
+    expect(
+      within(janela).getByText(/R\$\s100,00 vai para/),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Adicionar coluna" }),
+    );
+    expect(
+      await screen.findByText("Nova · criada pelo RH"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Salvar e voltar para a folha" }),
+    );
+    await waitFor(() =>
+      expect(cliente.salvarColunas).toHaveBeenCalledWith({
+        versao: 3,
+        mudancas: [],
+        novas: [
+          {
+            nome: "Prêmio de produção",
+            grupo: "adicionais",
+            formato: "moeda",
+            incideInss: false,
+            incideIrrf: true,
+            incideFgts: false,
+            valorParaTodos: 10000,
+          },
+        ],
+        excluir: [],
+        folha: { id: FOLHA_ID, versao: folhaSintetica().versao },
+      }),
+    );
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/folha/${FOLHA_ID}`),
+    );
+  });
+
+  it("nome repetido ou do sistema é recusado na janela", async () => {
+    montar("#/folha/colunas");
+    const secao = await screen.findByRole("region", { name: "Ganhos" });
+    fireEvent.click(within(secao).getByRole("button", { name: "Nova coluna" }));
+    const janela = await screen.findByRole("dialog");
+    const nome = within(janela).getByRole("textbox", {
+      name: /Nome da coluna/,
+    });
+    fireEvent.change(nome, { target: { value: "bonus" } });
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Adicionar coluna" }),
+    );
+    expect(
+      await within(janela).findByText("Já existe uma coluna com esse nome."),
+    ).toBeInTheDocument();
+    fireEvent.change(nome, { target: { value: "IRRF" } });
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Adicionar coluna" }),
+    );
+    expect(
+      await within(janela).findByText("Esse nome é de uma coluna do sistema."),
+    ).toBeInTheDocument();
+    // Sem folha aberta, não há "mesmo valor para todos".
+    expect(
+      within(janela).queryByRole("textbox", { name: /Mesmo valor para todos/ }),
+    ).toBeNull();
+  });
+
+  it("excluir só a criada pelo RH, oferecendo só esconder", async () => {
+    montar("#/folha/colunas");
+    expect(
+      await screen.findByRole("button", { name: "Excluir Ajuda sintética" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Excluir Bônus" })).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Excluir Ajuda sintética" }),
+    );
+    const janela = await screen.findByRole("dialog", {
+      name: "Excluir a coluna Ajuda sintética?",
+    });
+    expect(within(janela).getByText(/eles voltam/)).toBeInTheDocument();
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Só esconder" }),
+    );
+    expect(
+      screen.getByRole("checkbox", {
+        name: "Ajuda sintética aparece na folha",
+      }),
+    ).not.toBeChecked();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Excluir Ajuda sintética" }),
+    );
+    fireEvent.click(
+      within(
+        await screen.findByRole("dialog", {
+          name: "Excluir a coluna Ajuda sintética?",
+        }),
+      ).getByRole("button", { name: "Excluir coluna" }),
+    );
+    expect(screen.getByText(/Ajuda sintética excluída/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(cliente.salvarColunas).toHaveBeenCalledWith(
+        expect.objectContaining({ excluir: ["r7"], mudancas: [] }),
+      ),
+    );
+  });
+
+  it("só leitura: sem nova coluna e sem salvar", async () => {
+    cliente.colunas.mockResolvedValue(colunasSinteticas(false));
+    montar("#/folha/colunas");
+    expect(
+      await screen.findByText(
+        "Você pode consultar. Só RH e DP mudam as colunas.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nova coluna" })).toBeNull();
+    expect(
+      screen.getByRole("checkbox", { name: "Bônus aparece na folha" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+  });
+
+  it("a configuração resume as colunas e leva à tela delas; a folha também", async () => {
+    montar("#/folha/configuracao");
+    expect(await screen.findByText("Salário base")).toBeInTheDocument();
+    expect(screen.getByText("1 escondida")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Gerenciar colunas" }));
+    await waitFor(() => expect(window.location.hash).toBe("#/folha/colunas"));
+  });
+
+  it("a folha leva às colunas dela", async () => {
+    montar(`#/folha/${FOLHA_ID}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Colunas" }));
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/folha/${FOLHA_ID}/colunas`),
     );
   });
 });

@@ -2,8 +2,8 @@
  * T258 — módulo Folha de Pagamento (Remuneração › Folha de Pagamento),
  * docs/decisions/t258-folha-de-pagamento.md.
  *
- * Cinco páginas, pelo endereço (`rotasDaFolha.ts`): o ano, a primeira folha,
- * a folha da competência, a prévia individual e a configuração. Os valores
+ * Seis páginas, pelo endereço (`rotasDaFolha.ts`): o ano, a primeira folha,
+ * a folha da competência, a prévia individual, a configuração e as colunas. Os valores
  * vêm do cadastro (linha do tempo salarial), de Benefícios e do que a
  * equipe lança; o Evolli não calcula INSS, IRRF nem FGTS e não transmite
  * nada. RH, DP e o master técnico operam; o financeiro só consulta e
@@ -14,6 +14,7 @@ import { type ClienteDaFolha, folhaClient } from "../../api/folhaClient";
 import { diaCivilDeHoje } from "../../format/data";
 import { AvisoFlutuante, type ConteudoDoAviso } from "../../ui/AvisoFlutuante";
 import { AnoDaFolhaTela } from "./AnoDaFolhaTela";
+import { ColunasDaFolhaTela } from "./ColunasDaFolhaTela";
 import { ConfiguracaoDaFolhaTela } from "./ConfiguracaoDaFolhaTela";
 import { FolhaDaCompetenciaTela } from "./FolhaDaCompetenciaTela";
 import { PreviaDaPessoaTela } from "./PreviaDaPessoaTela";
@@ -86,6 +87,24 @@ export function FolhaModulo({
       <ConfiguracaoDaFolhaTela
         cliente={cliente}
         onVoltar={() => irPara({ tela: "ano", ano: null })}
+        onColunas={() => irPara({ tela: "colunas", folhaId: null })}
+        onAviso={avisar}
+      />
+    );
+  } else if (rota.tela === "colunas") {
+    const deFolha = rota.folhaId;
+    pagina = (
+      <ColunasDaFolhaTela
+        key={deFolha ?? "empresa"}
+        cliente={cliente}
+        folhaId={deFolha}
+        onVoltar={() =>
+          irPara(
+            deFolha
+              ? { tela: "folha", folhaId: deFolha }
+              : { tela: "configuracao" },
+          )
+        }
         onAviso={avisar}
       />
     );
@@ -109,6 +128,7 @@ export function FolhaModulo({
         onAbrirPessoa={(folhaPessoaId) =>
           irPara({ tela: "pessoa", folhaId: rota.folhaId, folhaPessoaId })
         }
+        onColunas={() => irPara({ tela: "colunas", folhaId: rota.folhaId })}
         onAviso={avisar}
       />
     );
