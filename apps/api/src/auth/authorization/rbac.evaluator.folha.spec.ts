@@ -6,8 +6,8 @@ import type { AuthorizationAction } from "./permission.types";
  * T258 — Folha de Pagamento (F9):
  * - rh e dp: leem, criam e alteram, só na própria empresa ativa;
  * - reabrir folha fechada (`reset`): só rh (DF-11);
- * - master_tecnico: NEGADO em tudo (o master não ganha acesso automático a
- *   remuneração — exceção ao acesso total da T221);
+ * - master_tecnico: acesso total (cargo de confiança, regra geral da T221;
+ *   decisão da proprietária de 14/12/2026);
  * - demais papéis: negados.
  */
 const A = "empresa-a";
@@ -52,7 +52,7 @@ describe("RBAC — folha_pagamento (T258)", () => {
     expect(pode("dp", A, "reset")).toBe(false);
   });
 
-  it("master_tecnico: negado em tudo, com ou sem empresa ativa", () => {
+  it("master_tecnico: acesso total, como nos demais módulos", () => {
     for (const action of [
       "read",
       "create",
@@ -60,9 +60,9 @@ describe("RBAC — folha_pagamento (T258)", () => {
       "manage",
       "reset",
     ] as const) {
-      expect(pode("master_tecnico", A, action)).toBe(false);
-      expect(pode("master_tecnico", A, action, A)).toBe(false);
-      expect(pode("master_tecnico", null, action)).toBe(false);
+      expect(pode("master_tecnico", A, action)).toBe(true);
+      expect(pode("master_tecnico", A, action, B)).toBe(true);
+      expect(pode("master_tecnico", null, action)).toBe(true);
     }
   });
 

@@ -241,6 +241,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Importar planilha",
         "Políticas de férias",
         "Jornada",
+        // T258 — Folha de Pagamento (master = cargo de confiança).
+        "Folha de Pagamento",
         "Benefícios",
         // T229 — Recrutamento.
         "Vagas",

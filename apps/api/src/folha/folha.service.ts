@@ -386,12 +386,13 @@ export class FolhaService {
     );
   }
 
+  // T258 — o master técnico (cargo de confiança) tem o mesmo acesso do RH.
   private podeEditar(ctx: Ctx) {
-    return ctx.actor.role === "rh" || ctx.actor.role === "dp";
+    return ["rh", "dp", "master_tecnico"].includes(ctx.actor.role);
   }
 
   private podeReabrir(ctx: Ctx) {
-    return ctx.actor.role === "rh";
+    return ctx.actor.role === "rh" || ctx.actor.role === "master_tecnico";
   }
 
   // ----------------------------------------------------- configuração
@@ -1098,7 +1099,11 @@ export class FolhaService {
       where: { id: { in: unicos } },
       select: { id: true, nomeExibicao: true, role: true },
     });
-    const rotulo: Record<string, string> = { rh: "RH", dp: "DP" };
+    const rotulo: Record<string, string> = {
+      rh: "RH",
+      dp: "DP",
+      master_tecnico: "Master técnico",
+    };
     return new Map(
       contas.map((c) => [c.id, c.nomeExibicao ?? rotulo[c.role] ?? "Equipe"]),
     );

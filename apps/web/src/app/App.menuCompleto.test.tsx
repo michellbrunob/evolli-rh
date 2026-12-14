@@ -446,7 +446,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     expect(aviso()).toBeNull();
   });
 
-  it.each(["rh", "dp"] as const)(
+  it.each(["rh", "dp", "master_tecnico"] as const)(
     "T258 — %s: Folha de Pagamento é módulo e abre pela URL própria",
     (papel) => {
       render(<App papelDoAtor={papel} destinoInicial="dashboard" />);
@@ -459,7 +459,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     },
   );
 
-  it.each(["master_tecnico", "gestor", "financeiro", "colaborador"] as const)(
+  it.each(["gestor", "financeiro", "colaborador"] as const)(
     "T258 — %s: sem Folha de Pagamento no menu (conteúdo remuneratório)",
     (papel) => {
       render(<App papelDoAtor={papel} />);

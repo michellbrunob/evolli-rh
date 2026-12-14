@@ -21,23 +21,23 @@ havia ambiente nem registro de teste identificado. Clicar num mês ou em "config
 folha lá, então **nada foi criado nem alterado**: as telas que só aparecem com dados foram
 mapeadas pelo código público do front, sem copiar dados, textos ou layout.
 
-| R        | O que a referência faz                                                                                                   | No Evolli (T258)                                                                  |
-| -------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
-| R-258-01 | Lista anual: um mês por linha, abas de ano, filtros por situação, ações por mês                                          | Sim (lista anual, filtros, abrir/ver)                                             |
-| R-258-02 | Configuração única: dia de fechamento, dia de pagamento, quem faz a folha (equipe interna, escritório externo, software) | Sim (Configurações da folha)                                                      |
-| R-258-03 | Abrir a folha puxa ativos, salário e benefícios do cadastro; quem fica de fora e por quê                                 | Sim                                                                               |
-| R-258-04 | Situações da folha e trava depois de fechada; reabrir para corrigir                                                      | Sim, com conferência, fechamento e reabertura com justificativa                   |
-| R-258-05 | Planilha por pessoa com proventos, descontos, informativos (custo da empresa) e líquido                                  | Sim (tabela de pessoas + prévia individual)                                       |
-| R-258-06 | Origem de cada valor (cadastro, Benefícios, Férias e ausências, digitado à mão)                                          | Sim, mais o histórico de cada lançamento                                          |
-| R-258-07 | Barra de conferência: líquido negativo/zerado, valor digitado à mão, ativo fora da folha                                 | Sim (inconsistências que bloqueiam e alertas que pedem ciência)                   |
-| R-258-08 | Incluir e remover pessoas só nesta competência                                                                           | Sim                                                                               |
-| R-258-09 | Colunas/rubricas da empresa (sistema e criadas pelo RH) com incidências INSS/FGTS/IRRF                                   | Rubricas da empresa; incidências **aguardam DF-02**                               |
-| R-258-10 | Cálculo automático de INSS e IRRF por tabela legal                                                                       | **Não** (DF-03): só valor informado pela contabilidade, marcado como tal          |
-| R-258-11 | Prévia individual com comparação ao mês anterior e alertas (admitido no mês)                                             | Sim                                                                               |
-| R-258-12 | Exportação do mês e resumo para a contabilidade                                                                          | Sim (planilha .xlsx com marca de prévia ou de fechada)                            |
-| R-258-13 | Holerites: o RH envia o PDF da contabilidade e cada pessoa vê o próprio no Portal                                        | Situação dos holerites da competência (envio segue pela ficha › Documentos, T224) |
-| R-258-14 | Perfil só de leitura e gestor sem acesso                                                                                 | RH e DP; master técnico **sem** acesso ao conteúdo; demais negados                |
-| R-258-15 | Aviso quando a folha mudou em outra aba                                                                                  | Sim (versão da folha; 409 e recarga)                                              |
+| R        | O que a referência faz                                                                                                   | No Evolli (T258)                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| R-258-01 | Lista anual: um mês por linha, abas de ano, filtros por situação, ações por mês                                          | Sim (lista anual, filtros, abrir/ver)                                              |
+| R-258-02 | Configuração única: dia de fechamento, dia de pagamento, quem faz a folha (equipe interna, escritório externo, software) | Sim (Configurações da folha)                                                       |
+| R-258-03 | Abrir a folha puxa ativos, salário e benefícios do cadastro; quem fica de fora e por quê                                 | Sim                                                                                |
+| R-258-04 | Situações da folha e trava depois de fechada; reabrir para corrigir                                                      | Sim, com conferência, fechamento e reabertura com justificativa                    |
+| R-258-05 | Planilha por pessoa com proventos, descontos, informativos (custo da empresa) e líquido                                  | Sim (tabela de pessoas + prévia individual)                                        |
+| R-258-06 | Origem de cada valor (cadastro, Benefícios, Férias e ausências, digitado à mão)                                          | Sim, mais o histórico de cada lançamento                                           |
+| R-258-07 | Barra de conferência: líquido negativo/zerado, valor digitado à mão, ativo fora da folha                                 | Sim (inconsistências que bloqueiam e alertas que pedem ciência)                    |
+| R-258-08 | Incluir e remover pessoas só nesta competência                                                                           | Sim                                                                                |
+| R-258-09 | Colunas/rubricas da empresa (sistema e criadas pelo RH) com incidências INSS/FGTS/IRRF                                   | Rubricas da empresa; incidências **aguardam DF-02**                                |
+| R-258-10 | Cálculo automático de INSS e IRRF por tabela legal                                                                       | **Não** (DF-03): só valor informado pela contabilidade, marcado como tal           |
+| R-258-11 | Prévia individual com comparação ao mês anterior e alertas (admitido no mês)                                             | Sim                                                                                |
+| R-258-12 | Exportação do mês e resumo para a contabilidade                                                                          | Sim (planilha .xlsx com marca de prévia ou de fechada)                             |
+| R-258-13 | Holerites: o RH envia o PDF da contabilidade e cada pessoa vê o próprio no Portal                                        | Situação dos holerites da competência (envio segue pela ficha › Documentos, T224)  |
+| R-258-14 | Perfil só de leitura e gestor sem acesso                                                                                 | RH e DP; master técnico com o acesso do RH (decisão de 14/12/2026); demais negados |
+| R-258-15 | Aviso quando a folha mudou em outra aba                                                                                  | Sim (versão da folha; 409 e recarga)                                               |
 
 Não testado na referência (exigiria criar registro na conta real): geração da folha, edição de
 célula, cálculo, fechamento, reabertura, exportações e envio de holerite.
@@ -70,8 +70,9 @@ célula, cálculo, fechamento, reabertura, exportações e envio de holerite.
   "conferida no Evolli". O documento oficial (holerite, guias, eSocial) é do responsável pela
   folha (DF-01, DF-12, DF-13). Nenhuma tela ou arquivo chama a prévia de folha oficial.
 - **F9. Permissões.** Recurso próprio `folha_pagamento`. RH e DP leem e operam na empresa
-  ativa; reabrir só RH. O master técnico **não** acessa o conteúdo da folha (ordem da
-  proprietária nesta tarefa: o master não ganha acesso automático a remuneração). Gestor,
+  ativa; reabrir só RH. O master técnico, cargo de confiança, tem acesso total, como em todos
+  os módulos (regra geral da T221; decisão da proprietária de 14/12/2026, que substitui a
+  restrição inicial desta tarefa); cada leitura vai para a trilha. Gestor,
   financeiro, auditor, DPO e colaborador: negados (o colaborador vê só o próprio holerite no
   Portal, como já é).
 - **F10. Auditoria.** Toda mutação e toda consulta da folha vão para a trilha só com ids e
@@ -123,7 +124,7 @@ de e-mail; exclusão de folha; importação de planilha da contabilidade.
 Entregue na branch, em commits locais (sem push, PR ou merge):
 
 1. **API** — tabelas e migration, recurso `folha_pagamento` (RH e DP na própria empresa; só o
-   RH reabre; master técnico negado), abertura idempotente, elegíveis, salário da linha do
+   RH e o master técnico reabrem), abertura idempotente, elegíveis, salário da linha do
    tempo salarial e valores de Benefícios com origem e memória, lançamentos manuais e valores
    informados pela contabilidade, ajuste com justificativa, versão contra outra aba,
    conferência, fechamento com ciência, reabertura com justificativa, holerites da competência
@@ -136,8 +137,10 @@ Entregue na branch, em commits locais (sem push, PR ou merge):
    e planilha marcada como prévia ou fechada, registrada na trilha antes do download.
 3. **Validação na prévia própria** (banco Docker próprio, seed sintético): configurar, abrir
    dezembro, lançar INSS informado, enviar para conferência, fechar com ciência, reabrir com
-   justificativa e histórico; 1440 px e 375 px sem rolagem lateral; master técnico recebe 403
-   na API.
+   justificativa e histórico; 1440 px e 375 px sem rolagem lateral.
+4. **Master técnico (14/12/2026)** — por decisão da proprietária, o master técnico passa a ter
+   na Folha o acesso do RH (menu, leitura, lançamentos, condução e reabertura), na empresa
+   ativa. Validado na homologação.
 
 Testes: regras (54), RBAC da Folha, e2e da Folha (18 cenários: banco, permissões,
 configuração, abertura e corrida, isolamento entre empresas, lançamentos, versão, conferência,

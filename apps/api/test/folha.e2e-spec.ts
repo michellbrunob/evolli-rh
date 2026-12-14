@@ -20,7 +20,7 @@ import {
 } from "./admissao-obrigatoria";
 
 /**
- * T258 — Folha de Pagamento (`/v1/folha`): permissões (master negado),
+ * T258 — Folha de Pagamento (`/v1/folha`): permissões (master com o acesso do RH),
  * abertura idempotente, elegíveis, lançamentos com origem e histórico,
  * versão da folha, conferência, fechamento, reabertura com justificativa,
  * isolamento entre empresas e trilha sem valores. PostgreSQL real e efêmero
@@ -351,8 +351,19 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
   });
 
   describe("permissões (F9)", () => {
-    it("master técnico, gestor e financeiro não acessam a folha", async () => {
-      for (const cred of [master, gestorA, financeiroA]) {
+    it("o master técnico entra pela empresa ativa, como o RH", async () => {
+      await post("/v1/auth/contexto/empresa", master)
+        .send({ empresaId: empresaA })
+        .expect(200);
+      await get("/v1/folha/configuracao", master).expect(200);
+      await get(
+        `/v1/folha/competencias?ano=${HOJE.slice(0, 4)}`,
+        master,
+      ).expect(200);
+    });
+
+    it("gestor e financeiro não acessam a folha", async () => {
+      for (const cred of [gestorA, financeiroA]) {
         const r = await get(
           `/v1/folha/competencias?ano=${HOJE.slice(0, 4)}`,
           cred,
@@ -732,6 +743,11 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       f = await detalhe(folhaId);
       expect(f.situacao).toBe("fechada");
       expect(f.permissoes).toMatchObject({ editar: false, reabrir: true });
+      const doMaster = await get(`/v1/folha/${folhaId}`, master).expect(200);
+      expect(doMaster.body.permissoes).toMatchObject({
+        editar: false,
+        reabrir: true,
+      });
       const s = await post(`/v1/folha/${folhaId}/sincronizar`, rhA)
         .send({ versao: f.versao })
         .expect(409);

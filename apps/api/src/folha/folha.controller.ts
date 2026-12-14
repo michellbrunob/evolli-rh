@@ -37,8 +37,8 @@ const UUID = new ParseUUIDPipe({ version: "4" });
 
 /**
  * T258 — Folha de Pagamento (Remuneração › Folha de Pagamento). RH e DP leem
- * e operam na empresa ativa; reabrir é só do RH; o master técnico é negado
- * (F9). A empresa vem da sessão. Parâmetros nunca se chamam `id` (o
+ * e operam na empresa ativa; reabrir é do RH; o master técnico (cargo de
+ * confiança) tem o acesso do RH (F9, decisão de 14/12/2026). A empresa vem da sessão. Parâmetros nunca se chamam `id` (o
  * `AuthorizationGuard` o trataria como conta de acesso). Tudo `no-store`.
  */
 @ApiTags("folha")

@@ -200,14 +200,12 @@ describe("T221 — quem vê a Administração do Sistema", () => {
     }
   });
 
-  it("o master tem todos os destinos do RH e do DP, mais a Administração — menos a Folha (T258)", () => {
+  it("o master tem todos os destinos do RH e do DP, mais a Administração", () => {
     const ids = (papel: string) =>
       capacidadeFuncionalDe(papel).map((d) => d.id);
     const doMaster = ids("master_tecnico");
-    // T258 — o master técnico não ganha acesso automático à remuneração.
-    expect(doMaster).not.toContain("folha-de-pagamento");
     for (const papel of ["rh", "dp"]) {
-      for (const id of ids(papel).filter((d) => d !== "folha-de-pagamento")) {
+      for (const id of ids(papel)) {
         expect([papel, id, doMaster.includes(id)]).toEqual([papel, id, true]);
       }
     }

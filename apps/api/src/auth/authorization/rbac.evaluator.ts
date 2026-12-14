@@ -62,14 +62,13 @@ export function evaluatePermission(
   // T234 (D1) — o Calendário do RH é a outra exceção: o master técnico só
   // lê. O ramo próprio decide.
   //
-  // T258 (F9) — a Folha de Pagamento também: o master técnico não ganha
-  // acesso automático a remuneração (ordem da proprietária). O ramo próprio
-  // o nega.
+  // T258 (F9) — a Folha de Pagamento segue a regra geral: o master técnico,
+  // cargo de confiança, tem acesso total (decisão da proprietária,
+  // 14/12/2026), e cada leitura vai para a trilha.
   if (
     subject.role === "master_tecnico" &&
     !RECURSOS_DE_CONTA.has(target.resource) &&
-    !isCalendarioResource(target.resource) &&
-    !isFolhaResource(target.resource)
+    !isCalendarioResource(target.resource)
   ) {
     return true;
   }
@@ -1088,7 +1087,9 @@ function evaluateCalendario(
  * T258 — Folha de Pagamento (F9):
  * - `rh` e `dp`: `read`, `create` e `alter` na empresa ativa;
  * - `reset` (reabrir folha fechada, com justificativa): só `rh` (DF-11);
- * - `master_tecnico` e os demais papéis: negados.
+ * - `master_tecnico`: acesso total pelo ramo geral do topo (decisão da
+ *   proprietária, 14/12/2026) — não chega aqui;
+ * - os demais papéis: negados.
  */
 function evaluateFolha(
   subject: AuthorizationSubject,

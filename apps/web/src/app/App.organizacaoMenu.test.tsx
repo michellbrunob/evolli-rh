@@ -149,7 +149,8 @@ describe("T211 — menu por papel (correção final)", () => {
       "Pesquisas",
       "Calendário",
       "Liderança",
-      // T258 — a Folha de Pagamento não: conteúdo remuneratório.
+      // T258 — Folha de Pagamento (master = cargo de confiança, acesso total).
+      "Folha de Pagamento",
       "Benefícios",
       "Suporte",
       // T215 — Segurança, logo acima de Roadmap.
