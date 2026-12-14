@@ -373,8 +373,13 @@ export function FolhaDaCompetenciaTela({
                 <thead>
                   <tr>
                     <th scope="col">Pessoa</th>
-                    <th scope="col">Vínculo</th>
-                    <th scope="col" className="folha__valor">
+                    <th scope="col" className="folha__so-tela-larga">
+                      Vínculo
+                    </th>
+                    <th
+                      scope="col"
+                      className="folha__valor folha__so-tela-larga"
+                    >
                       Salário base
                     </th>
                     <th scope="col" className="folha__valor">
@@ -401,7 +406,9 @@ export function FolhaDaCompetenciaTela({
                 {visiveis.length === folha.pessoas.length ? (
                   <tfoot>
                     <tr>
-                      <td colSpan={3}>Total</td>
+                      <td>Total</td>
+                      <td className="folha__so-tela-larga" />
+                      <td className="folha__so-tela-larga" />
                       <td className="folha__valor">
                         {formatarCentavos(folha.totais.proventos)}
                       </td>
@@ -804,7 +811,9 @@ export function FolhaDaCompetenciaTela({
                 onChange={(e) => setCiente(e.target.checked)}
               />
               <span>
-                {`Conferi ${plural(folha.conferencia.alertas, "o alerta", "os alertas")} e quero fechar mesmo assim.`}
+                {folha.conferencia.alertas === 1
+                  ? "Conferi o alerta e quero fechar mesmo assim."
+                  : `Conferi os ${folha.conferencia.alertas} alertas e quero fechar mesmo assim.`}
               </span>
             </label>
           ) : null}
@@ -873,8 +882,8 @@ function LinhaDaPessoa({
           </span>
         </span>
       </td>
-      <td>{rotuloDoVinculo(p.tipoVinculo)}</td>
-      <td className="folha__valor">
+      <td className="folha__so-tela-larga">{rotuloDoVinculo(p.tipoVinculo)}</td>
+      <td className="folha__valor folha__so-tela-larga">
         {p.salarioBase === null ? "—" : formatarCentavos(p.salarioBase)}
       </td>
       <td className="folha__valor">{formatarCentavos(p.totais.proventos)}</td>

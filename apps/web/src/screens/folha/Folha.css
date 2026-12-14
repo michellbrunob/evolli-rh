@@ -443,12 +443,24 @@
   font-size: var(--text-caption);
 }
 
+.folha__so-celular {
+  display: none;
+}
+
 .folha__navegacao-pessoas {
   display: flex;
   gap: var(--space-xs);
 }
 
 @media (max-width: 640px) {
+  .folha__so-tela-larga {
+    display: none;
+  }
+
+  .folha__so-celular {
+    display: inline;
+  }
+
   .folha__tabela th,
   .folha__tabela td {
     padding-inline: var(--space-sm);

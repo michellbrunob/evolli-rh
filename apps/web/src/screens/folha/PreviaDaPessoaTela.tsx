@@ -286,7 +286,9 @@ export function PreviaDaPessoaTela({
               <thead>
                 <tr>
                   <th scope="col">Rubrica</th>
-                  <th scope="col">Origem</th>
+                  <th scope="col" className="folha__so-tela-larga">
+                    Origem
+                  </th>
                   <th scope="col" className="folha__valor">
                     Valor
                   </th>
@@ -314,6 +316,9 @@ export function PreviaDaPessoaTela({
                             .filter(Boolean)
                             .join(" · ")}
                         </span>
+                        <span className="folha__so-celular folha__suave">
+                          {`Origem: ${ORIGEM_DO_LANCAMENTO[l.origem]}${l.editadoManualmente ? " · ajustado" : ""}`}
+                        </span>
                         <details className="folha__detalhes">
                           <summary>Memória e histórico</summary>
                           <p className="folha__suave">{l.memoria}</p>
@@ -327,7 +332,7 @@ export function PreviaDaPessoaTela({
                         </details>
                       </span>
                     </td>
-                    <td>
+                    <td className="folha__so-tela-larga">
                       <span className="folha__selos">
                         <StatusBadge variant="neutral">
                           {ORIGEM_DO_LANCAMENTO[l.origem]}
@@ -380,7 +385,7 @@ export function PreviaDaPessoaTela({
         </div>
         {p.ocorrencias.length === 0 ? (
           <p className="folha__suave">
-            Nenhuma férias ou ausência aprovada no mês.
+            Sem férias nem ausências aprovadas no mês.
           </p>
         ) : (
           <ul className="folha__lista" aria-label="Ocorrências do mês">
@@ -688,7 +693,7 @@ function JanelaDoLancamento({
                 <option value="">Selecione…</option>
                 {rubricas.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {`${r.nome} (${NATUREZA_DA_RUBRICA[r.natureza].toLowerCase()})`}
+                    {`${r.nome} · ${NATUREZA_DA_RUBRICA[r.natureza]}`}
                   </option>
                 ))}
               </select>

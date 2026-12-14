@@ -10,7 +10,15 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  type Mock,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   type ClienteDaFolha,
   type FolhaDaCompetencia,
@@ -196,8 +204,9 @@ function previaSintetica(): PreviaDaPessoa {
   };
 }
 
-function clienteFalso(): ClienteDaFolha &
-  Record<string, ReturnType<typeof vi.fn>> {
+type ClienteFalso = { [K in keyof ClienteDaFolha]: Mock };
+
+function clienteFalso(): ClienteFalso {
   return {
     configuracao: vi.fn().mockResolvedValue({
       configurada: true,
@@ -249,16 +258,14 @@ function clienteFalso(): ClienteDaFolha &
         em: "2026-11-02T12:00:00.000Z",
       },
     ]),
-    holerites: vi
-      .fn()
-      .mockResolvedValue([
-        {
-          folhaPessoaId: PESSOA_1,
-          colaboradorId: "c1",
-          nome: "Pessoa Sintética Um",
-          enviados: 0,
-        },
-      ]),
+    holerites: vi.fn().mockResolvedValue([
+      {
+        folhaPessoaId: PESSOA_1,
+        colaboradorId: "c1",
+        nome: "Pessoa Sintética Um",
+        enviados: 0,
+      },
+    ]),
     sincronizar: vi.fn().mockResolvedValue({ mudancas: 0 }),
     incluirPessoas: vi.fn().mockResolvedValue({ incluidas: 1 }),
     pessoa: vi.fn().mockResolvedValue(previaSintetica()),
@@ -272,7 +279,7 @@ function clienteFalso(): ClienteDaFolha &
     devolverParaAjustes: vi.fn().mockResolvedValue({ situacao: "aberta" }),
     fechar: vi.fn().mockResolvedValue({ situacao: "fechada" }),
     reabrir: vi.fn().mockResolvedValue({ situacao: "aberta" }),
-  } as unknown as ClienteDaFolha & Record<string, ReturnType<typeof vi.fn>>;
+  };
 }
 
 let cliente: ReturnType<typeof clienteFalso>;
@@ -280,7 +287,11 @@ let cliente: ReturnType<typeof clienteFalso>;
 function montar(hash: string) {
   window.location.hash = hash;
   return render(
-    <FolhaModulo cliente={cliente} onAbrirFicha={vi.fn()} hoje="2026-12" />,
+    <FolhaModulo
+      cliente={cliente as unknown as ClienteDaFolha}
+      onAbrirFicha={vi.fn()}
+      hoje="2026-12"
+    />,
   );
 }
 
@@ -589,7 +600,9 @@ describe("T258 — prévia individual", () => {
       within(tabela).getByText("Salário da linha do tempo salarial."),
     ).toBeInTheDocument();
     expect(screen.getByText("Proventos: R$ 2.000,00")).toBeInTheDocument();
-    expect(screen.getByText(/Nenhuma férias ou ausência/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Sem férias nem ausências aprovadas/),
+    ).toBeInTheDocument();
   });
 
   it("lança o INSS informado pela contabilidade", async () => {
