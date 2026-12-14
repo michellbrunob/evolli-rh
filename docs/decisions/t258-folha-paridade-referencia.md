@@ -152,6 +152,17 @@ quando o zero vem da faixa isenta.
 4. **Visualizador (P-53).** Criar papel de só leitura na Folha (ex.: financeiro ou gestor)?
 5. **Holerites (P-47 a P-52).** Dependem de armazenamento e antivírus reais na homologação.
 
+## 4.1 Decisões da proprietária (14/12/2026)
+
+- **Cálculo:** calcular INSS e IRRF (CLT e aprendiz) e o proporcional de admissão como a
+  referência, com a tabela pela vigência da competência e o aviso de que o oficial é da
+  contabilidade; valor digitado nunca é trocado, só alertado. Resolve DF-03 e DF-05.
+- **Situações:** manter a etapa de conferência do Evolli (em preparação → em conferência →
+  fechada); a revisão da referência entra no fechamento.
+- **Excluir folha:** permitido só para folha não fechada, com confirmação e trilha.
+- **Só leitura:** o financeiro vê a folha inteira e exporta, sem editar (substitui DF-15).
+- **Master técnico:** acesso total, como o RH.
+
 ## 5. Entregas propostas
 
 1. Situações, lista do ano completa (cartões, filtros, menu, excluir, exportar ano) e primeira
