@@ -3985,8 +3985,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         lista permitida ou janela.
 
 149.  **T252 - Animações de espera (abertura, barra no topo, esqueleto, botões e progresso)**
-      - **Estado:** em andamento na própria branch, a partir do squash da T251 em `main`
-        (`30ed16a4`, PR #240). Sem PR, em paralelo à T247 e à T250.
+      - **Estado:** integrada em `main` pela PR #241 (squash `237074aa`, 14/12/2026). Convergida
+        no primeiro commit da T254.
       - **Objetivo:** trocar as esperas paradas pelos padrões de mercado aprovados pela
         proprietária em 11/12/2026 (o conjunto): a abertura ("Verificando sessão…") com a marca
         pulsando e a barra contínua no topo; a barra no topo também enquanto uma tela abre;
@@ -3997,6 +3997,23 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         leitor de tela.
       - **Fora de escopo:** biblioteca de animação nova, vídeo, recurso externo e mudança de
         regra, texto ou fluxo das telas.
+
+150.  **T253 - Segurança › Sessões no sistema: quem está conectado agora**
+      - **Estado:** em andamento na própria branch (`claude/t253-sessoes-no-sistema`). Sem PR; o
+        registro completo vive na branch dela.
+
+151.  **T254 - Dependências de produção: correções dentro da mesma versão principal**
+      - **Estado:** em andamento na própria branch, a partir do squash da T252 em `main`
+        (`237074aa`, PR #241). Sem PR; push, PR e merge só com autorização da proprietária.
+      - **Objetivo:** primeira etapa da melhoria técnica sem interromper a homologação. Confirmar
+        cada alerta de segurança das dependências de produção da API (versão instalada, uso
+        efetivo no código, versão corrigida) e aplicar só as correções que ficam na mesma versão
+        principal (Express, body-parser, qs, proxy-addr, multer, js-yaml e lodash), por
+        `pnpm.overrides` com seletor da versão vulnerável, conforme o
+        [documento de decisão](../docs/decisions/t254-dependencias-producao.md).
+      - **Fora de escopo:** qualquer troca de versão principal (Nodemailer 6 → 10, Nest 10 → 11,
+        file-type 20 → 21, zod 3 → 4), que fica para decisão da proprietária; regras de negócio,
+        permissões, banco, homologação e prévia.
 
 ## Regra obrigatória para as próximas tarefas
 
