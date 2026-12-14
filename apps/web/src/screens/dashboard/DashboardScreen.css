@@ -1643,4 +1643,31 @@ a.dashboard__situacao .dashboard__situacao-rotulo {
   .dashboard__subtitulo {
     font-size: 1.0625rem;
   }
+
+  /* Quadro: o número principal grande; os totais em colunas abertas,
+     separadas por uma linha fina, sem cartão. */
+  .dashboard__destaque-valor {
+    font-size: 2.5rem;
+    font-weight: 600;
+  }
+
+  .dashboard__totais {
+    gap: 0;
+  }
+
+  .dashboard__total {
+    padding: 0.25rem 0.75rem;
+    border: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  .dashboard__total + .dashboard__total {
+    border-left: 1px solid var(--hairline);
+  }
+
+  .dashboard__total-valor {
+    font-size: 1.375rem;
+    font-weight: 600;
+  }
 }

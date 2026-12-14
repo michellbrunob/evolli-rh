@@ -74,4 +74,20 @@ describe("T247 (AJ-21) — Dashboard nas proporções da referência (CSS)", () 
     );
     expect(regra(".dashboard__subtitulo")).toMatch(/font-size: 1\.0625rem;/);
   });
+
+  it("quadro: número principal de 40 px; totais em colunas com divisória, sem cartão", () => {
+    expect(regra(".dashboard__destaque-valor")).toMatch(
+      /font-size: 2\.5rem;[^}]*font-weight: 600;/,
+    );
+    expect(regra(".dashboard__totais")).toMatch(/gap: 0;/);
+    expect(regra(".dashboard__total")).toMatch(
+      /padding: 0\.25rem 0\.75rem;[^}]*border: 0;[^}]*background: none;/,
+    );
+    expect(regra(".dashboard__total + .dashboard__total")).toMatch(
+      /border-left: 1px solid var\(--hairline\);/,
+    );
+    expect(regra(".dashboard__total-valor")).toMatch(
+      /font-size: 1\.375rem;[^}]*font-weight: 600;/,
+    );
+  });
 });
