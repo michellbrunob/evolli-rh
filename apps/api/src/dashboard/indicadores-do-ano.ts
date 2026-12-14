@@ -319,6 +319,44 @@ function anosEntre(inicio: Dia, fim: Dia): number {
   return diasCorridos(inicio, fim) / 365.25;
 }
 
+/** T247 (AJ-22) — a mediana do salário em cada nível, com sigilo. */
+function salarioPorNivel(ativos: readonly VinculoDoAno[]): {
+  porNivel: SalarioDoNivel[];
+  niveisAgrupados: number;
+} {
+  const porNivel = new Map<string, VinculoDoAno[]>();
+  for (const v of ativos) {
+    if (v.salario === null || v.salario <= 0) continue;
+    const rotulo = v.nivel?.trim() || "Sem nível";
+    porNivel.set(rotulo, [...(porNivel.get(rotulo) ?? []), v]);
+  }
+  const doSexo = (lista: VinculoDoAno[], sexo: string, nome: string) => {
+    const s = lista.filter((v) => v.sexo === sexo).map((v) => v.salario!);
+    return s.length >= MINIMO_DO_GRUPO
+      ? comValor(mediana(s))
+      : semValor(`menos de 3 ${nome} no nível`);
+  };
+  const visiveis = [...porNivel.entries()].filter(
+    ([, l]) => l.length >= MINIMO_DO_GRUPO,
+  );
+  return {
+    porNivel: visiveis
+      .map(([rotulo, l]) => ({
+        rotulo,
+        pessoas: l.length,
+        mediana: comValor(mediana(l.map((v) => v.salario!))),
+        mulheres: doSexo(l, "feminino", "mulheres"),
+        homens: doSexo(l, "masculino", "homens"),
+      }))
+      .sort(
+        (a, b) =>
+          (a.mediana.valor ?? 0) - (b.mediana.valor ?? 0) ||
+          a.rotulo.localeCompare(b.rotulo),
+      ),
+    niveisAgrupados: porNivel.size - visiveis.length,
+  };
+}
+
 function media(valores: readonly number[]): number {
   return valores.reduce((s, v) => s + v, 0) / valores.length;
 }
@@ -359,6 +397,14 @@ export interface TrimestreDeRetencao {
   readonly admitidos: number;
   readonly ficaram: number;
   readonly taxa: Indicador;
+}
+
+export interface SalarioDoNivel {
+  readonly rotulo: string;
+  readonly pessoas: number;
+  readonly mediana: Indicador;
+  readonly mulheres: Indicador;
+  readonly homens: Indicador;
 }
 
 export interface LinhaPorDepartamento {
@@ -497,6 +543,13 @@ export interface IndicadoresDoAno {
       readonly pessoas: number | null;
     }[];
     readonly promocoes: number;
+    /**
+     * T247 (AJ-22) — mediana do salário por nível (só com 3 ou mais
+     * salários), e de mulheres e de homens no nível (só com 3 de cada).
+     */
+    readonly porNivel: readonly SalarioDoNivel[];
+    /** Níveis com menos de 3 salários (escondidos). */
+    readonly niveisAgrupados: number;
   };
   readonly ferias: {
     readonly elegiveis: number;
@@ -1094,6 +1147,7 @@ export function calcularIndicadoresDoAno(e: EntradaDoAno): IndicadoresDoAno {
         pessoas: celulaComSigilo(b.pessoas),
       })),
     promocoes,
+    ...salarioPorNivel(ativosFinais),
   };
 
   // --- Férias ----------------------------------------------------------------

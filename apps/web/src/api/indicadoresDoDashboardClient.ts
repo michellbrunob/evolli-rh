@@ -30,6 +30,58 @@ export interface DistribuicaoApi {
   readonly semDado: ParteDaDistribuicaoApi | null;
 }
 
+export interface TurnoverDoDepartamentoApi {
+  readonly rotulo: string;
+  readonly pessoas: number;
+  readonly saidas: number;
+  readonly turnover: IndicadorApi;
+}
+
+export interface SalarioDoNivelApi {
+  readonly rotulo: string;
+  readonly pessoas: number;
+  readonly mediana: IndicadorApi;
+  readonly mulheres: IndicadorApi;
+  readonly homens: IndicadorApi;
+}
+
+/** T247 (AJ-22) — o que o Dashboard lê além dos indicadores do ano. */
+export interface ComplementosDoDashboardApi {
+  readonly recrutamento: {
+    readonly funil: {
+      readonly vagas: number;
+      readonly inscritos: number;
+      readonly triagem: number;
+      readonly entrevista: number;
+      readonly aprovados: number;
+    };
+    readonly vagasFechadas: number;
+    readonly tempoAteContratar: IndicadorApi;
+    readonly porArea: readonly {
+      readonly rotulo: string;
+      readonly vagas: number;
+      readonly dias: number;
+    }[];
+  };
+  readonly climaPorTema: {
+    readonly respostas: number;
+    readonly favoravel: number | null;
+    readonly temas: readonly {
+      readonly rotulo: string;
+      readonly favoravel: number | null;
+    }[];
+  } | null;
+  readonly enpsPorDepartamento: {
+    readonly respostas: number;
+    readonly itens: readonly {
+      readonly rotulo: string;
+      readonly respostas: number;
+      readonly enps: number;
+    }[];
+    readonly escondidos: number;
+  } | null;
+}
+
 export interface FaixaContadaApi {
   readonly rotulo: string;
   readonly pessoas: number;
@@ -117,6 +169,12 @@ export interface IndicadoresDoAnoApi {
   };
   readonly movimentacao: {
     readonly turnoverAnual: IndicadorApi;
+    readonly porDepartamento: {
+      readonly itens: readonly TurnoverDoDepartamentoApi[];
+      readonly agrupados:
+        (TurnoverDoDepartamentoApi & { readonly grupos: number }) | null;
+      readonly semDepartamento: TurnoverDoDepartamentoApi | null;
+    };
     readonly saidasPorTempoDeCasa: readonly FaixaContadaApi[];
     readonly saidasAntesDe90Dias: IndicadorApi;
     readonly retencao: readonly {
@@ -141,6 +199,8 @@ export interface IndicadoresDoAnoApi {
       readonly pessoas: number | null;
     }[];
     readonly promocoes: number;
+    readonly porNivel: readonly SalarioDoNivelApi[];
+    readonly niveisAgrupados: number;
   };
   readonly ferias: {
     readonly elegiveis: number;
@@ -186,6 +246,7 @@ export interface IndicadoresDoDashboardApi {
   };
   readonly lidoEm: string;
   readonly indicadores: IndicadoresDoAnoApi;
+  readonly complementos: ComplementosDoDashboardApi;
 }
 
 export async function obterIndicadoresDoDashboard(

@@ -1971,3 +1971,112 @@ a.dashboard__situacao .dashboard__situacao-rotulo {
   font-weight: 600;
   line-height: 1.1;
 }
+
+/* T247 (AJ-22) — abas na ordem e na grade da referência ----------------- */
+@media (min-width: 1024px) {
+  .dashboard__grade--2-1 {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
+
+.dashboard__funil {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard__funil-etapa {
+  display: grid;
+  grid-template-columns: minmax(0, 7rem) 3rem minmax(0, 1fr) minmax(0, 11rem);
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  font-size: var(--text-caption);
+}
+
+.dashboard__funil-rotulo {
+  color: var(--color-ink);
+}
+
+.dashboard__funil-valor {
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.dashboard__funil-trilho {
+  height: 1.25rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--color-ink) 6%, var(--surface-canvas));
+  overflow: hidden;
+}
+
+.dashboard__funil-barra {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-action);
+}
+
+.dashboard__funil-taxa {
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard__comparacoes {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard__comparacao {
+  display: grid;
+  grid-template-columns: minmax(0, 7rem) minmax(0, 1fr) max-content;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding-block: 0.5rem;
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--text-caption);
+}
+
+.dashboard__comparacao:last-child {
+  border-bottom: 0;
+}
+
+.dashboard__comparacao-rotulo {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+.dashboard__comparacao-valores {
+  color: var(--color-ink-muted);
+}
+
+.dashboard__comparacao-diferenca {
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .dashboard__funil-etapa {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .dashboard__funil-trilho,
+  .dashboard__funil-taxa {
+    grid-column: 1 / -1;
+  }
+}
+
+/* O selo de cada resumo: a marca e o ano não quebram. */
+.dashboard__chip-marca,
+.dashboard__chip-ano {
+  flex: none;
+}

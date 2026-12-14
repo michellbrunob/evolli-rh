@@ -453,3 +453,42 @@ describe("T247 (AJ-22) — o que o Dashboard passa a mostrar", () => {
     expect(r.ausencias.absenteismoPorMes[1]!.valor).toBe(0);
   });
 });
+
+describe("T247 (AJ-22) — salário por nível e por gênero", () => {
+  it("mediana por nível só com 3 ou mais salários; mulheres e homens só com 3 de cada", () => {
+    const r = calcularIndicadoresDoAno(
+      entrada(2025, "2026-05-20", {
+        vinculos: [
+          ...dez(3, { nivel: "Pleno", salario: 4000, sexo: "feminino" }),
+          ...dez(3, { nivel: "Pleno", salario: 5000, sexo: "masculino" }),
+          ...dez(2, { nivel: "Sênior", salario: 9000, sexo: "feminino" }),
+        ],
+      }),
+    );
+    expect(r.remuneracao.porNivel).toEqual([
+      {
+        rotulo: "Pleno",
+        pessoas: 6,
+        mediana: { valor: 4500, motivo: null },
+        mulheres: { valor: 4000, motivo: null },
+        homens: { valor: 5000, motivo: null },
+      },
+    ]);
+    expect(r.remuneracao.niveisAgrupados).toBe(1);
+  });
+
+  it("gênero com menos de 3 no nível fica '—' com o motivo", () => {
+    const r = calcularIndicadoresDoAno(
+      entrada(2025, "2026-05-20", {
+        vinculos: [
+          ...dez(3, { nivel: "Júnior", salario: 3000, sexo: "feminino" }),
+          ...dez(1, { nivel: "Júnior", salario: 3200, sexo: "masculino" }),
+        ],
+      }),
+    );
+    expect(r.remuneracao.porNivel[0]!.homens).toEqual({
+      valor: null,
+      motivo: "menos de 3 homens no nível",
+    });
+  });
+});

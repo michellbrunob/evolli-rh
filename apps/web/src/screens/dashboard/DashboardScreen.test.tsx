@@ -3977,7 +3977,25 @@ function indicadoresSinteticos() {
       },
       movimentacao: {
         turnoverAnual: com(8.7),
-        saidasPorTempoDeCasa: [],
+        porDepartamento: {
+          itens: [
+            { rotulo: "Operações", pessoas: 8, saidas: 1, turnover: com(12.5) },
+          ],
+          agrupados: null,
+          semDepartamento: {
+            rotulo: "Sem departamento",
+            pessoas: 3,
+            saidas: 0,
+            turnover: com(0),
+          },
+        },
+        saidasPorTempoDeCasa: [
+          { rotulo: "até 3 meses", pessoas: 0 },
+          { rotulo: "3 a 6 meses", pessoas: 1 },
+          { rotulo: "6 a 12 meses", pessoas: 0 },
+          { rotulo: "1 a 2 anos", pessoas: 0 },
+          { rotulo: "2 anos ou mais", pessoas: 0 },
+        ],
         saidasAntesDe90Dias: com(0),
         retencao: [0, 1, 2, 3].map((trimestre) => ({
           trimestre,
@@ -4003,6 +4021,16 @@ function indicadoresSinteticos() {
           { nome: "Plano de saúde", categoria: "saude", pessoas: null },
         ],
         promocoes: 1,
+        porNivel: [
+          {
+            rotulo: "Pleno",
+            pessoas: 5,
+            mediana: com(3000),
+            mulheres: com(2800),
+            homens: sem("menos de 3 homens no nível"),
+          },
+        ],
+        niveisAgrupados: 1,
       },
       ferias: {
         elegiveis: 11,
@@ -4032,6 +4060,33 @@ function indicadoresSinteticos() {
         nr1: pesquisa("nr1", null),
         saudeFinanceira: pesquisa("saude_financeira", null),
         aFazer: 1,
+      },
+    },
+    complementos: {
+      recrutamento: {
+        funil: {
+          vagas: 2,
+          inscritos: 20,
+          triagem: 10,
+          entrevista: 4,
+          aprovados: 1,
+        },
+        vagasFechadas: 1,
+        tempoAteContratar: com(18),
+        porArea: [{ rotulo: "Fiscal", vagas: 1, dias: 18 }],
+      },
+      climaPorTema: {
+        respostas: 8,
+        favoravel: 72,
+        temas: [
+          { rotulo: "Credibilidade", favoravel: 80 },
+          { rotulo: "Respeito", favoravel: 64 },
+        ],
+      },
+      enpsPorDepartamento: {
+        respostas: 6,
+        itens: [{ rotulo: "Operações", respostas: 6, enps: 33 }],
+        escondidos: 1,
       },
     },
   };
@@ -4104,9 +4159,15 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
     expect(bloco("Tempo de casa")).toHaveTextContent(
       "2 anos em média · 2,3 anos na mediana",
     );
+    expect(bloco("Custo de pessoas")).toHaveTextContent(
+      "Aguardando a primeira folha fechada",
+    );
+    expect(bloco("Saúde financeira")).toHaveTextContent(
+      "Nenhuma pesquisa de saúde financeira no ano.",
+    );
   });
 
-  it("Pessoas: indicadores e os blocos do retrato, com o tipo de vínculo no fim", async () => {
+  it("Pessoas: resumo, blocos na ordem da referência e o tipo de vínculo no fim", async () => {
     servidorDosIndicadores();
     render(<Tela aba="pessoas" podeGerarRelatorioAnual />);
     await lido();
@@ -4120,23 +4181,60 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
         .getAllByRole("heading", { level: 2 })
         .map((h) => h.textContent),
     ).toEqual([
+      "Resumo de pessoas",
       "Quem é o time",
       "Idade e gênero",
+      "Gerações",
+      "Escolaridade",
       "Mulheres em cada nível",
       "Pessoas por gestor",
       "Onde trabalham",
       "Qualidade do cadastro",
       "Pessoas ativas por tipo de vínculo",
     ]);
+    expect(screen.getByRole("tabpanel")).toHaveTextContent(
+      "Seu time tem idade média de 33 anos e 55% são mulheres. 86% dos cadastros estão completos.",
+    );
+    expect(bloco("Gerações")).toHaveTextContent("Millennials8 pessoas · 73%");
+    expect(bloco("Escolaridade")).toHaveTextContent(
+      "Sem escolaridade no cadastro",
+    );
     // Célula da pirâmide com 1 ou 2 pessoas: sem o número.
     expect(bloco("Idade e gênero")).toHaveTextContent("1 ou 2");
   });
 
-  it("Movimentação: indicadores, turnover mês a mês e quem entrou e ficou", async () => {
+  it("Movimentação: resumo, blocos na ordem da referência, funil e tempo até contratar", async () => {
     servidorDosIndicadores();
     render(<Tela aba="movimentacao" podeGerarRelatorioAnual />);
     await lido();
-    expect(indicador("Turnover no período")).toHaveTextContent("8,7%");
+    expect(
+      within(screen.getByRole("tabpanel"))
+        .getAllByRole("heading", { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual([
+      "Resumo de movimentação",
+      "Turnover mês a mês",
+      "Turnover por departamento",
+      "Quando as pessoas saem",
+      "Funil de recrutamento",
+      "Quem entrou e ficou",
+      "Tempo até contratar por área",
+      "Movimentações efetivadas por mês",
+    ]);
+    expect(screen.getByRole("tabpanel")).toHaveTextContent(
+      "Em 2026 entraram 2 pessoas e saíram 1. O turnover ficou em 8,7%.",
+    );
+    expect(indicador("Turnover no ano")).toHaveTextContent("8,7%");
+    expect(indicador("Tempo até contratar")).toHaveTextContent("18 dias");
+    expect(bloco("Turnover por departamento")).toHaveTextContent(
+      "Operações12,5%",
+    );
+    expect(bloco("Quando as pessoas saem")).toHaveTextContent("3 a 6 meses1");
+    expect(bloco("Funil de recrutamento")).toHaveTextContent("Inscritos20");
+    expect(bloco("Funil de recrutamento")).toHaveTextContent("Aprovados1");
+    expect(bloco("Tempo até contratar por área")).toHaveTextContent(
+      "Fiscal18 dias",
+    );
     expect(bloco("Turnover mês a mês")).toHaveTextContent("Pior mêsJulho");
     expect(bloco("Quem entrou e ficou")).toHaveTextContent(
       "1º trimestre22100,0%",
@@ -4151,12 +4249,33 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
     expect(indicador("Custo de pessoas")).toHaveTextContent(
       "—sem folha fechada no Evolli",
     );
+    expect(
+      within(screen.getByRole("tabpanel"))
+        .getAllByRole("heading", { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual([
+      "Resumo de remuneração",
+      "Custo de pessoas mês a mês",
+      "Para onde vai",
+      "Faixas salariais por nível",
+      "Mulheres e homens no mesmo nível",
+      "Custo por departamento",
+      "Benefícios",
+      "Promoções",
+      "Horas extras",
+    ]);
+    expect(bloco("Faixas salariais por nível")).toHaveTextContent(
+      "PlenoR$ 3.000 · 5 pessoas",
+    );
+    expect(bloco("Mulheres e homens no mesmo nível")).toHaveTextContent(
+      "Sem gênero e nível suficientes no cadastro",
+    );
     const beneficios = bloco("Benefícios");
     expect(beneficios).toHaveTextContent("Vale-refeição9 / 11 pessoas");
     expect(beneficios).toHaveTextContent("Plano de saúde1 ou 2 pessoas");
   });
 
-  it("Clima e saúde: eNPS, adesão, férias e pesquisas do ano", async () => {
+  it("Clima e saúde: resumo, clima por tema, eNPS por departamento e as pesquisas", async () => {
     servidorDosIndicadores();
     render(<Tela aba="clima-e-saude" podeGerarRelatorioAnual />);
     await lido();
@@ -4166,7 +4285,24 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
       "ninguém com férias vencidas",
     );
     expect(bloco(/^Férias$/)).toHaveTextContent("A vencer2");
-    expect(bloco("Pesquisas do ano")).toHaveTextContent("Clima7,4");
+    expect(
+      within(screen.getByRole("tabpanel"))
+        .getAllByRole("heading", { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual([
+      "Resumo de clima e saúde",
+      "Clima por tema",
+      "eNPS por departamento",
+      "Ausências",
+      "Férias",
+      "Saúde financeira",
+      "Riscos psicossociais (NR-1)",
+    ]);
+    expect(bloco("Clima por tema")).toHaveTextContent("Credibilidade80");
+    expect(bloco("eNPS por departamento")).toHaveTextContent("Operações33");
+    expect(bloco("eNPS por departamento")).toHaveTextContent(
+      "1 grupo com menos de 3 respostas não aparece.",
+    );
   });
 
   it("falha na leitura: alerta e nova tentativa só dos indicadores", async () => {

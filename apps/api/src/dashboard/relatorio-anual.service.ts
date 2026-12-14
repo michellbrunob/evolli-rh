@@ -13,6 +13,10 @@ import {
 } from "./indicadores-do-ano";
 import { indicadoresDoAno } from "./leitura-do-ano";
 import {
+  complementosDoDashboard,
+  type ComplementosDoDashboard,
+} from "./leitura-complementos";
+import {
   montarRelatorioAnual,
   textoDoSelo,
   type RelatorioMontado,
@@ -54,6 +58,8 @@ export interface IndicadoresDoDashboard {
   readonly indicadores: Omit<IndicadoresDoAno, "ausencias"> & {
     readonly ausencias: Omit<IndicadoresDoAno["ausencias"], "mapa">;
   };
+  /** T247 (AJ-22) — recrutamento, clima por tema e eNPS por departamento. */
+  readonly complementos: ComplementosDoDashboard;
 }
 
 const ROTULO_DO_PAPEL: Partial<Record<AccessUser["role"], string>> = {
@@ -149,7 +155,10 @@ export class RelatorioAnualService {
     if (periodo === null) {
       throw new CamposRecusadosException([{ campo: "ano", motivo: "futura" }]);
     }
-    const i = await indicadoresDoAno(this.prisma, empresaId, periodo, hoje);
+    const [i, complementos] = await Promise.all([
+      indicadoresDoAno(this.prisma, empresaId, periodo, hoje),
+      complementosDoDashboard(this.prisma, empresaId, periodo, hoje),
+    ]);
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { mapa, ...ausencias } = i.ausencias;
     return {
@@ -157,6 +166,7 @@ export class RelatorioAnualService {
       periodo,
       lidoEm: agora.toISOString(),
       indicadores: { ...i, ausencias },
+      complementos,
     };
   }
 

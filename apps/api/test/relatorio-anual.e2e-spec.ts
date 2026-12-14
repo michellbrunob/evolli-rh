@@ -485,6 +485,21 @@ describe("T223 — Relatório do ano em PDF (e2e)", () => {
       );
       // O mapa diário (por pessoa e dia) não sai da API.
       expect(i.ausencias.mapa).toBeUndefined();
+      // Salário por nível com sigilo; recrutamento, clima e eNPS por grupo.
+      expect(Array.isArray(i.remuneracao.porNivel)).toBe(true);
+      expect(r.body.complementos.recrutamento.funil).toEqual({
+        vagas: 0,
+        inscritos: 0,
+        triagem: 0,
+        entrevista: 0,
+        aprovados: 0,
+      });
+      expect(r.body.complementos.recrutamento.tempoAteContratar).toEqual({
+        valor: null,
+        motivo: "sem vagas fechadas",
+      });
+      expect(r.body.complementos.climaPorTema).toBeNull();
+      expect(r.body.complementos.enpsPorDepartamento).toBeNull();
       const texto = JSON.stringify(r.body);
       for (const nome of nomes) expect(texto).not.toContain(nome);
     }

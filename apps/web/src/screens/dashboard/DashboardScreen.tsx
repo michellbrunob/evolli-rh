@@ -99,6 +99,7 @@ import { GraficoMensal } from "./GraficoMensal";
 import { RelatorioDoAno } from "./RelatorioDoAno";
 import {
   obterIndicadoresDoDashboard,
+  type ComplementosDoDashboardApi,
   type IndicadoresDoAnoApi,
   type IndicadoresDoDashboardApi,
 } from "../../api/indicadoresDoDashboardClient";
@@ -107,14 +108,11 @@ import {
   BeneficiosDoAno,
   DistribuicaoPorDimensao,
   EnpsBloco,
-  FaixasSalariais,
   FeriasDoAno,
   Grade,
   IdadeEGenero,
-  LinhaDeKpis,
   MulheresPorNivel,
   OndeTrabalham,
-  PesquisasDoAno,
   PessoasPorGestor,
   PromocoesDoAno,
   QualidadeDoCadastro,
@@ -129,6 +127,25 @@ import {
   kpisDeRemuneracao,
   porcento,
 } from "./IndicadoresDoAno";
+import {
+  AguardandoFolha,
+  ClimaPorTema,
+  EnpsPorDepartamento,
+  Escolaridade,
+  FaixasPorNivel,
+  FunilDeRecrutamento,
+  Geracoes,
+  MulheresEHomensPorNivel,
+  PesquisaDaFamilia,
+  QuandoAsPessoasSaem,
+  ResumoDaAba,
+  TempoAteContratarPorArea,
+  TurnoverPorDepartamento,
+  fraseDeClima,
+  fraseDeMovimentacao,
+  fraseDePessoas,
+  fraseDeRemuneracao,
+} from "./BlocosDasAbas";
 import "./DashboardScreen.css";
 
 export const DASHBOARD_TITULO_ID = "dashboard-titulo";
@@ -772,6 +789,10 @@ export function DashboardScreen({
     indicadores.tipo === "dados" && indicadores.dados.ano === ano
       ? indicadores.dados.indicadores
       : null;
+  const dadosComp: ComplementosDoDashboardApi | null =
+    indicadores.tipo === "dados" && indicadores.dados.ano === ano
+      ? indicadores.dados.complementos
+      : null;
   const estadoDosIndicadores: ReactNode =
     indicadores.tipo === "erro" ? (
       <div className="dashboard__falha">
@@ -795,13 +816,16 @@ export function DashboardScreen({
     );
   /** Com os indicadores, o conteúdo; sem permissão, o de antes. */
   const comIndicadores = (
-    conteudo: (i: IndicadoresDoAnoApi) => ReactNode,
+    conteudo: (
+      i: IndicadoresDoAnoApi,
+      c: ComplementosDoDashboardApi,
+    ) => ReactNode,
     semPermissao: ReactNode = null,
   ): ReactNode =>
     !podeLerIndicadores
       ? semPermissao
-      : dadosInd
-        ? conteudo(dadosInd)
+      : dadosInd && dadosComp
+        ? conteudo(dadosInd, dadosComp)
         : estadoDosIndicadores;
 
   const falhaDosContadores =
@@ -1006,6 +1030,21 @@ export function DashboardScreen({
         )}
       </div>
 
+      {dadosInd ? (
+        <>
+          <AguardandoFolha
+            largo
+            titulo="Custo de pessoas"
+            subtitulo="Salários e benefícios pagos pela empresa a cada mês"
+            texto="O custo vem da folha fechada no Evolli: salários, benefícios e custo por pessoa, mês a mês."
+          />
+          <PesquisaDaFamilia
+            pesquisa={dadosInd.pesquisas.saudeFinanceira}
+            titulo="Saúde financeira"
+          />
+        </>
+      ) : null}
+
       <div className="dashboard__duas-colunas">
         <section className="dashboard__bloco" aria-labelledby={ids.hoje}>
           <div className="dashboard__titulo-com-info dashboard__ancora-info">
@@ -1153,13 +1192,17 @@ export function DashboardScreen({
     <>
       {comIndicadores((i) => (
         <>
-          <LinhaDeKpis
-            rotulo="Indicadores de pessoas"
-            itens={kpisDePessoas(i)}
+          <ResumoDaAba
+            titulo="Resumo de pessoas"
+            ano={ano}
+            frase={fraseDePessoas(i)}
+            kpis={kpisDePessoas(i)}
           />
           <Grade>
             <QuemEOTime indicadores={i} completo />
             <IdadeEGenero indicadores={i} />
+            <Geracoes indicadores={i} />
+            <Escolaridade indicadores={i} />
             <MulheresPorNivel indicadores={i} />
             <PessoasPorGestor indicadores={i} />
             <OndeTrabalham indicadores={i} />
@@ -1216,19 +1259,25 @@ export function DashboardScreen({
 
   const movimentacao = (
     <>
-      {comIndicadores((i) => (
+      {comIndicadores((i, c) => (
         <>
-          <LinhaDeKpis
-            rotulo="Indicadores de movimentação"
-            itens={kpisDeMovimentacao(i)}
+          <ResumoDaAba
+            titulo="Resumo de movimentação"
+            ano={ano}
+            frase={fraseDeMovimentacao(i, ano)}
+            kpis={kpisDeMovimentacao(i, c)}
           />
           <TurnoverMesAMes indicadores={i} />
+          <Grade>
+            <TurnoverPorDepartamento indicadores={i} />
+            <QuandoAsPessoasSaem indicadores={i} />
+            <FunilDeRecrutamento complementos={c} />
+            <QuemEntrouEFicou indicadores={i} />
+            <TempoAteContratarPorArea complementos={c} />
+          </Grade>
         </>
       ))}
       {movimentacoesPorMes}
-      {comIndicadores((i) => (
-        <QuemEntrouEFicou indicadores={i} />
-      ))}
     </>
   );
 
@@ -1236,19 +1285,38 @@ export function DashboardScreen({
   const remuneracao = comIndicadores(
     (i) => (
       <>
-        <LinhaDeKpis
-          rotulo="Indicadores de remuneração"
-          itens={kpisDeRemuneracao(i)}
+        <ResumoDaAba
+          titulo="Resumo de remuneração"
+          ano={ano}
+          frase={fraseDeRemuneracao(i)}
+          kpis={kpisDeRemuneracao(i)}
         />
+        <Grade larguras="2-1">
+          <AguardandoFolha
+            titulo="Custo de pessoas mês a mês"
+            subtitulo="Salários e benefícios pagos pela empresa, mês a mês"
+            texto="Feche a folha do mês e o custo aparece aqui, com salários e benefícios separados."
+          />
+          <AguardandoFolha
+            titulo="Para onde vai"
+            subtitulo="Composição do custo no último mês fechado"
+          />
+        </Grade>
         <Grade>
-          <FaixasSalariais indicadores={i} />
+          <FaixasPorNivel indicadores={i} />
+          <MulheresEHomensPorNivel indicadores={i} />
+          <AguardandoFolha
+            titulo="Custo por departamento"
+            subtitulo="O custo do mês em cada departamento"
+          />
           <BeneficiosDoAno indicadores={i} />
           <PromocoesDoAno indicadores={i} />
+          <AguardandoFolha
+            titulo="Horas extras"
+            subtitulo="Valor pago em horas extras a cada mês"
+            texto="As horas extras aparecem aqui depois da primeira folha fechada no Evolli."
+          />
         </Grade>
-        <p className="dashboard__nota">
-          Custo de pessoas, custo por pessoa e horas extras aparecem depois da
-          primeira folha fechada no Evolli.
-        </p>
       </>
     ),
     <EstadoIndisponivel
@@ -1257,18 +1325,28 @@ export function DashboardScreen({
     />,
   );
   const climaESaude = comIndicadores(
-    (i) => (
+    (i, c) => (
       <>
-        <LinhaDeKpis
-          rotulo="Indicadores de clima e saúde"
-          itens={kpisDeClima(i)}
+        <ResumoDaAba
+          titulo="Resumo de clima e saúde"
+          ano={ano}
+          frase={fraseDeClima(i)}
+          kpis={kpisDeClima(i)}
         />
         <Grade>
-          <FeriasDoAno indicadores={i} />
+          <ClimaPorTema complementos={c} />
+          <EnpsPorDepartamento complementos={c} />
           <AbsenteismoDoAno indicadores={i} />
-          <EnpsBloco indicadores={i} />
+          <FeriasDoAno indicadores={i} />
+          <PesquisaDaFamilia
+            pesquisa={i.pesquisas.saudeFinanceira}
+            titulo="Saúde financeira"
+          />
+          <PesquisaDaFamilia
+            pesquisa={i.pesquisas.nr1}
+            titulo="Riscos psicossociais (NR-1)"
+          />
         </Grade>
-        <PesquisasDoAno indicadores={i} />
       </>
     ),
     <EstadoIndisponivel

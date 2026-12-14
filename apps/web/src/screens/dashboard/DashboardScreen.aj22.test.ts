@@ -10,7 +10,9 @@ const css = readFileSync(
   "src/screens/dashboard/DashboardScreen.css",
   "utf8",
 ).replace(/\r\n/g, "\n");
-const tsx = readFileSync("src/screens/dashboard/IndicadoresDoAno.tsx", "utf8");
+const tsx =
+  readFileSync("src/screens/dashboard/IndicadoresDoAno.tsx", "utf8") +
+  readFileSync("src/screens/dashboard/BlocosDasAbas.tsx", "utf8");
 
 describe("T247 (AJ-22) — CSS dos indicadores do ano", () => {
   it("toda classe dashboard__ dos blocos novos tem regra no CSS", () => {
@@ -69,5 +71,25 @@ describe("T247 (AJ-22) — formatação dos indicadores", () => {
       semDado: null,
     });
     expect(linhas[0]!.rotulo).toBe("Grupos com menos de 3");
+  });
+});
+
+describe("T247 (AJ-22) — abas na grade da referência", () => {
+  it("grade 2/1 na tela larga (custo mês a mês ao lado de para onde vai)", () => {
+    expect(css).toMatch(
+      /\.dashboard__grade--2-1 \{[^}]*grid-template-columns: minmax\(0, 2fr\) minmax\(0, 1fr\);/,
+    );
+  });
+
+  it("funil: rótulo, número, trilho e taxa em quatro colunas", () => {
+    expect(css).toMatch(
+      /\.dashboard__funil-etapa \{[^}]*grid-template-columns: minmax\(0, 7rem\) 3rem minmax\(0, 1fr\) minmax\(0, 11rem\);/,
+    );
+  });
+
+  it("resumo de cada aba com o mesmo card do Resumo do time", () => {
+    const b = readFileSync("src/screens/dashboard/BlocosDasAbas.tsx", "utf8");
+    expect(b).toMatch(/className="dashboard__resumo"/);
+    expect(b).toMatch(/className="dashboard__chip-titulo"/);
   });
 });

@@ -10,6 +10,7 @@
  */
 import { useId, useState, type ReactNode } from "react";
 import type {
+  ComplementosDoDashboardApi,
   DistribuicaoApi,
   IndicadorApi,
   IndicadoresDoAnoApi,
@@ -21,7 +22,7 @@ import { mesAbreviado, nomeDoMes, plural } from "./dashboardDados";
 // ---------------------------------------------------------------------------
 // Formatação
 
-const decimal = (v: number, casas = 1) =>
+export const decimal = (v: number, casas = 1) =>
   v.toLocaleString("pt-BR", {
     minimumFractionDigits: casas,
     maximumFractionDigits: casas,
@@ -59,7 +60,7 @@ export function emReais(v: number): string {
   return `R$ ${Math.round(v).toLocaleString("pt-BR")}`;
 }
 
-const pessoas = (n: number) => plural(n, "pessoa", "pessoas");
+export const pessoas = (n: number) => plural(n, "pessoa", "pessoas");
 
 // ---------------------------------------------------------------------------
 // Peças
@@ -130,7 +131,7 @@ export function LinhaDeKpis({
 }
 
 /** O cabeçalho de um bloco: título, "Como calculamos" e subtítulo. */
-function Bloco({
+export function Bloco({
   titulo,
   subtitulo,
   regra,
@@ -168,7 +169,13 @@ function Bloco({
 }
 
 /** Sem número a mostrar: o estado em texto, e o porquê. */
-function Vazio({ titulo, children }: { titulo: string; children: ReactNode }) {
+export function Vazio({
+  titulo,
+  children,
+}: {
+  titulo: string;
+  children: ReactNode;
+}) {
   return (
     <div className="dashboard__vazio-quadro">
       <p className="dashboard__vazio-titulo">{titulo}</p>
@@ -249,7 +256,7 @@ export function linhasDaDistribuicao(d: DistribuicaoApi): LinhaDeBarra[] {
   }));
 }
 
-const valorOuNulo = (i: IndicadorApi, f: (v: number) => string) =>
+export const valorOuNulo = (i: IndicadorApi, f: (v: number) => string) =>
   i.valor === null ? null : f(i.valor);
 
 // ---------------------------------------------------------------------------
@@ -827,7 +834,10 @@ export function QualidadeDoCadastro({
 // ---------------------------------------------------------------------------
 // Movimentação
 
-export function kpisDeMovimentacao(i: IndicadoresDoAnoApi): Kpi[] {
+export function kpisDeMovimentacao(
+  i: IndicadoresDoAnoApi,
+  c: ComplementosDoDashboardApi,
+): Kpi[] {
   const q = i.quadro;
   return [
     {
@@ -841,7 +851,7 @@ export function kpisDeMovimentacao(i: IndicadoresDoAnoApi): Kpi[] {
       nota: "no período",
     },
     {
-      rotulo: "Turnover no período",
+      rotulo: "Turnover no ano",
       valor: valorOuNulo(i.movimentacao.turnoverAnual, porcento),
       nota:
         i.movimentacao.turnoverAnual.motivo ??
@@ -850,9 +860,13 @@ export function kpisDeMovimentacao(i: IndicadoresDoAnoApi): Kpi[] {
           : plural(q.saidas, "saída", "saídas")),
     },
     {
-      rotulo: "Retenção de 90 dias",
-      valor: valorOuNulo(i.movimentacao.retencao90, porcento),
-      nota: i.movimentacao.retencao90.motivo ?? "seguem após 90 dias de casa",
+      rotulo: "Tempo até contratar",
+      valor: valorOuNulo(c.recrutamento.tempoAteContratar, (v) =>
+        plural(Math.round(v), "dia", "dias"),
+      ),
+      nota:
+        c.recrutamento.tempoAteContratar.motivo ??
+        `mediana de ${plural(c.recrutamento.vagasFechadas, "vaga fechada", "vagas fechadas")}`,
     },
   ];
 }
@@ -1223,6 +1237,7 @@ export function FeriasDoAno({
   const f = indicadores.ferias;
   return (
     <Bloco
+      largo
       titulo="Férias"
       subtitulo={`Situação das ${pessoas(f.elegiveis)} com direito e quem sai nos próximos meses`}
       regra={
@@ -1292,8 +1307,9 @@ export function AbsenteismoDoAno({
   const a = indicadores.ausencias;
   return (
     <Bloco
-      titulo="Absenteísmo"
-      subtitulo="Dias úteis perdidos por ausência no período"
+      largo
+      titulo="Ausências"
+      subtitulo="Faltas, licenças médicas e afastamentos no período. Férias e folgas não contam"
       regra={
         <p>
           Dias úteis de licença médica, falta e afastamento aprovados ÷ dias
@@ -1376,6 +1392,19 @@ export function PesquisasDoAno({
 }
 
 /** Um bloco envolvendo outros numa grade (duas colunas na tela larga). */
-export function Grade({ children }: { readonly children: ReactNode }) {
-  return <div className="dashboard__grade">{children}</div>;
+export function Grade({
+  children,
+  larguras,
+}: {
+  readonly children: ReactNode;
+  /** "2-1": a primeira coluna com o dobro da segunda (tela larga). */
+  readonly larguras?: "2-1";
+}) {
+  return (
+    <div
+      className={`dashboard__grade${larguras ? ` dashboard__grade--${larguras}` : ""}`}
+    >
+      {children}
+    </div>
+  );
 }
