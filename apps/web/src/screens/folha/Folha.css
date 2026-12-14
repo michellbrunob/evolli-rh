@@ -666,6 +666,11 @@
 }
 
 @media (max-width: 40rem) {
+  /* No celular, o rodapé só aparece com alteração pendente. */
+  .folha__rodape-fixo--vazio {
+    display: none;
+  }
+
   .folha__rodape-fixo .evolli-button {
     flex: 1 1 auto;
   }

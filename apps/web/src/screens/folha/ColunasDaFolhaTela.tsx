@@ -341,7 +341,7 @@ export function ColunasDaFolhaTela({
           </PaginaComSecoes>
 
           <div
-            className="folha__rodape-fixo"
+            className={`folha__rodape-fixo${resumo.quantas === 0 && !erro ? " folha__rodape-fixo--vazio" : ""}`}
             role="region"
             aria-label="Salvar as colunas"
           >
