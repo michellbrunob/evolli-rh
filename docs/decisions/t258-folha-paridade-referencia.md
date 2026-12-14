@@ -174,3 +174,14 @@ quando o zero vem da faixa isenta.
 5. Pessoa: blocos, alertas, comparações, edição na linha, PDF/Excel.
 6. Exportações do mês, do ano e resumo para a contabilidade.
 7. Holerites: envio, separação, conferência, publicação, leitura.
+
+## 6. Progresso
+
+- **Entrega 1 (14/12/2026):** API `3007bd3d` e tela `0755f00e`. Lista do ano (anos com
+  folha, três números, filtros, dezembro a janeiro, total do ano), criar pela base com cópia
+  do digitado (P-09), excluir folha não fechada (lógica, com trilha), exportar mês e ano,
+  primeira folha em tela única com resumo ao vivo (P-08), mês do pagamento explícito e alerta
+  do 5º dia útil (L-08), financeiro só leitura. Fora desta entrega: mini gráfico do cartão
+  "fechado no ano" e menu flutuante por mês (as ações ficam na linha). Testes: regras 64,
+  e2e da Folha 26, tela 23, menu/hub 103. Homologação 8090 em `7e1af7c4` (junção com a
+  T247), migração `20261220100000_folha_exclusao_e_pagamento` aplicada após backup.
