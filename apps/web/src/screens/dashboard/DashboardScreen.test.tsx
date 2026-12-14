@@ -3935,6 +3935,7 @@ function indicadoresSinteticos() {
         piramide: [
           { rotulo: "Até 24", feminino: 3, masculino: null },
           { rotulo: "25–34", feminino: 3, masculino: 4 },
+          { rotulo: "35–44", feminino: 0, masculino: 0 },
         ],
         piramideOutros: 0,
         geracoes: dist([
@@ -4226,6 +4227,14 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
         ".dashboard__piramide-barra--pouco",
       ),
     ).not.toBeNull();
+    // Célula com 0: sem barra (nem o traço mínimo).
+    const celulasZero = [
+      ...bloco("Idade e gênero").querySelectorAll(".dashboard__piramide-lado"),
+    ].filter((c) => c.textContent === "0");
+    expect(celulasZero.length).toBeGreaterThan(0);
+    for (const c of celulasZero) {
+      expect(c.querySelector(".dashboard__piramide-barra")).toBeNull();
+    }
     expect(
       within(bloco("Escolaridade")).getByRole("link", {
         name: "Completar cadastro",
@@ -4319,6 +4328,10 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
     unmount();
     render(<Tela aba="clima-e-saude" podeGerarRelatorioAnual />);
     await lido();
+    // A legenda diz o que é cada cor da barra.
+    expect(
+      bloco("Férias").querySelectorAll(".dashboard__legenda-composicao li"),
+    ).toHaveLength(4);
     expect(
       within(bloco("Férias")).getByRole("img", {
         name: "Situação das férias: Em dia 5, No 1º ano (sem direito) 3, A vencer 2, Em férias agora 1",

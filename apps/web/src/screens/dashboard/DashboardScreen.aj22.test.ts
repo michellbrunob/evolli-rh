@@ -94,6 +94,14 @@ describe("T247 (AJ-22) — abas na grade da referência", () => {
   });
 });
 
+describe("T247 (AJ-22) — conferência na homologação", () => {
+  it("ponto de pessoa sem dado tem preenchimento visível", () => {
+    expect(css).toMatch(
+      /\.dashboard__amostra--sem \{[^}]*background: var\(--hairline\);/,
+    );
+  });
+});
+
 describe("T247 (AJ-22) — área vazia como na referência", () => {
   it("quadro vazio alto, com respiro curto entre título, texto e ação", () => {
     expect(css).toMatch(

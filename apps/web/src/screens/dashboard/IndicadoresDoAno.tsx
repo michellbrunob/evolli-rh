@@ -752,15 +752,16 @@ export function IdadeEGenero({
   );
   const celula = (n: number | null) => (n === null ? "1 ou 2" : String(n));
   // 1 ou 2 pessoas: uma barra curta tracejada, sem o tamanho exato.
-  const barra = (n: number | null) => (
-    <span
-      className={`dashboard__piramide-barra${n === null ? " dashboard__piramide-barra--pouco" : ""}`}
-      aria-hidden="true"
-      style={{
-        width: `${String(Math.min(100, ((n ?? 1.5) / maior) * 100))}%`,
-      }}
-    />
-  );
+  const barra = (n: number | null) =>
+    n === 0 ? null : (
+      <span
+        className={`dashboard__piramide-barra${n === null ? " dashboard__piramide-barra--pouco" : ""}`}
+        aria-hidden="true"
+        style={{
+          width: `${String(Math.min(100, ((n ?? 1.5) / maior) * 100))}%`,
+        }}
+      />
+    );
   return (
     <Bloco
       titulo="Idade e gênero"
@@ -1401,21 +1402,33 @@ function ComposicaoDasFerias({
     .sort((a, b) => b.valor - a.valor);
   if (partes.length === 0) return null;
   return (
-    <div
-      className="dashboard__composicao"
-      role="img"
-      aria-label={`Situação das férias: ${partes
-        .map((p) => `${p.rotulo} ${String(p.valor)}`)
-        .join(", ")}`}
-    >
-      {partes.map((p) => (
-        <span
-          key={p.tom}
-          className={`dashboard__composicao-parte dashboard__composicao-parte--${p.tom}`}
-          style={{ flexGrow: p.valor }}
-        />
-      ))}
-    </div>
+    <>
+      <div
+        className="dashboard__composicao"
+        role="img"
+        aria-label={`Situação das férias: ${partes
+          .map((p) => `${p.rotulo} ${String(p.valor)}`)
+          .join(", ")}`}
+      >
+        {partes.map((p) => (
+          <span
+            key={p.tom}
+            className={`dashboard__composicao-parte dashboard__composicao-parte--${p.tom}`}
+            style={{ flexGrow: p.valor }}
+          />
+        ))}
+      </div>
+      <ul className="dashboard__legenda-composicao" aria-hidden="true">
+        {partes.map((p) => (
+          <li key={p.tom}>
+            <span
+              className={`dashboard__amostra dashboard__composicao-parte--${p.tom}`}
+            />
+            {p.rotulo}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
