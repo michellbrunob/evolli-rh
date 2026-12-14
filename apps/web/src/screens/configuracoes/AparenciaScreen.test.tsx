@@ -71,7 +71,7 @@ describe("T210 — Configurações › Aparência", () => {
     expect(
       within(nav).getByRole("link", { name: "Aparência" }),
     ).toHaveAttribute("aria-current", "page");
-    expect(within(grupo()).getAllByRole("radio")).toHaveLength(4);
+    expect(within(grupo()).getAllByRole("radio")).toHaveLength(5);
     expect(opcao(/^Verde Petróleo/)).toBeChecked();
     expect(opcao(/^Azul Institucional/)).not.toBeChecked();
     const cartao = opcao(/^Verde Petróleo/).closest("label")!;

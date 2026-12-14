@@ -259,6 +259,14 @@ describe("T210 — tema da própria conta (e2e)", () => {
     await patch("/v1/users/me/aparencia", rh).send(corpo).expect(400);
   });
 
+  it("T247 (AJ-25): grava o tema Reserva Fiscal", async () => {
+    const rh = await criarUsuario("rh2.aparencia@example.test", "rh");
+    const r = await patch("/v1/users/me/aparencia", rh)
+      .send({ tema: "reserva_fiscal" })
+      .expect(200);
+    expect(r.body.temaAparencia).toBe("reserva_fiscal");
+  });
+
   it("sem CSRF: 403; sem sessão: 401", async () => {
     const rh = await login("rh.aparencia@example.test");
     await agent()

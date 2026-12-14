@@ -437,3 +437,16 @@ repositório, nos testes, nos commits nem na PR.
   - De quebra: o Dashboard formatava números com `toLocaleString` fora de `format/` (regra
     T154.E2); agora usa `formatarDecimal`/`formatarInteiro` do módulo central.
 - **Situação:** pronto; suíte da web inteira verde, testes novos com prova de falha.
+
+### AJ-25 — Tema Reserva Fiscal na Aparência
+
+- **Pedido:** um tema com as cores e a paleta da Reserva Fiscal (logo: laranja `#FF8400`,
+  azul-marinho `#12232F`, fundo cinza-claro `#F7F7F7`).
+- **Feito:** quinto tema em Configurações › Aparência, "Reserva Fiscal": texto no marinho da
+  marca, fundo no cinza-claro, ação em laranja queimado `#A35000` (hover `#854200`).
+- **Regra:** o laranja puro da logo tem 2,5:1 com texto branco e 2,3:1 sobre o fundo, abaixo do
+  mínimo AA (4,5:1) que todos os temas seguem; o queimado da mesma família passa em botão, link,
+  item ativo do menu e foco. Estados de sucesso, atenção e erro não mudam (regra da T210).
+- **Banco:** migration `20261219120000_tema_reserva_fiscal` só amplia o CHECK do tema da conta.
+- **Situação:** pronto; testes de paleta e contraste (web) e e2e da Aparência (19), com prova de
+  falha.
