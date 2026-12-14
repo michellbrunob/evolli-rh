@@ -59,8 +59,8 @@ importers:
         specifier: ^4.1.0
         version: 4.6.1(@nestjs/common@10.4.22(class-transformer@0.5.1)(class-validator@0.14.4)(reflect-metadata@0.2.2)(rxjs@7.8.2))(pino-http@10.5.0)(pino@9.14.0)(rxjs@7.8.2)
       nodemailer:
-        specifier: 6.9.16
-        version: 6.9.16
+        specifier: 10.6.6
+        version: 10.6.6
       pino-http:
         specifier: ^10.3.0
         version: 10.5.0
@@ -98,9 +98,6 @@ importers:
       "@types/node":
         specifier: ^22.10.2
         version: 22.20.1
-      "@types/nodemailer":
-        specifier: 6.4.17
-        version: 6.4.17
       "@types/supertest":
         specifier: ^6.0.2
         version: 6.0.3
@@ -2765,12 +2762,6 @@ packages:
     resolution:
       {
         integrity: sha512-EANqOCF9QFyra+4pfxUcX9STKJpCLjMbObVzljIJomAWSnuSIEAvyzEU53GaajbXJEgdh0iEcPL+DGvpUd4k1Q==,
-      }
-
-  "@types/nodemailer@6.4.17":
-    resolution:
-      {
-        integrity: sha512-I9CCaIp6DTldEg7vyUTZi8+9Vo0hi1/T8gv3C89yk1rSAAzoKQ8H8ki/jBYJSFoH/BisgLP8tkZMlQ91CIquww==,
       }
 
   "@types/prop-types@15.7.15":
@@ -6266,12 +6257,12 @@ packages:
       }
     engines: { node: ">=18" }
 
-  nodemailer@6.9.16:
+  nodemailer@10.6.6:
     resolution:
       {
-        integrity: sha512-psAuZdTIRN08HKVd/E8ObdV6NO7NTBY3KsC30F7M4H1OnmLCUNaS56FpYxyb26zWLSyYF9Ozch9KYHhHegsiOQ==,
+        integrity: sha512-ExGtgSByaI7csV6iLLlyFGMRo8c9xvVR+p8zvnguI4/ndjIHpAiSlA3mK7G6GGzl6IkCUvdt2ibUnf4SBDOHoA==,
       }
-    engines: { node: ">=6.0.0" }
+    engines: { node: ">=20.0.0" }
 
   normalize-path@3.0.0:
     resolution:
@@ -9955,10 +9946,6 @@ snapshots:
     dependencies:
       undici-types: 6.21.0
 
-  "@types/nodemailer@6.4.17":
-    dependencies:
-      "@types/node": 22.20.1
-
   "@types/prop-types@15.7.15": {}
 
   "@types/qs@6.15.1": {}
@@ -12270,7 +12257,7 @@ snapshots:
 
   node-releases@2.0.51: {}
 
-  nodemailer@6.9.16: {}
+  nodemailer@10.6.6: {}
 
   normalize-path@3.0.0: {}
 
