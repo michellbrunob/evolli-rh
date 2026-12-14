@@ -81,10 +81,7 @@ import {
 import { diaCivilDeHoje, formatarInstante } from "../../../format/data";
 import { exibirTelefone } from "../../../format/mascaras";
 import { Dialog, IconButton, ListaDeEscolha } from "../../../ui";
-import {
-  AvisoFlutuante,
-  type ConteudoDoAviso,
-} from "../../../ui/AvisoFlutuante";
+import { GarantirAvisos, useAvisar } from "../../../ui/avisos";
 import {
   IconeBanco,
   IconeCamposExtras,
@@ -341,7 +338,15 @@ type Carga =
   | { readonly status: "erro" }
   | { readonly status: "dados"; readonly gravado: Gravado };
 
-export function EditarColaboradorScreen({
+export function EditarColaboradorScreen(props: EditarColaboradorScreenProps) {
+  return (
+    <GarantirAvisos>
+      <EditarColaborador {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function EditarColaborador({
   colaboradorId,
   secao,
   onTrocarSecao,
@@ -369,9 +374,7 @@ export function EditarColaboradorScreen({
   const [aviso, setAviso] = useState<string | null>(null);
   // T247 (AJ-23): o êxito vai no aviso flutuante do canto, como no resto do
   // sistema; texto depois do rodapé fixo ficava fora da tela.
-  const [exito, setExito] = useState<ConteudoDoAviso | null>(null);
-  const avisarExito = (titulo: string) =>
-    setExito((atual) => ({ id: (atual?.id ?? 0) + 1, titulo }));
+  const avisarExito = useAvisar();
   const [falha, setFalha] = useState<string | null>(null);
   // Como a referência: ponto em "Documentos" enquanto faltar obrigatório
   // (T217 — os obrigatórios da lista do vínculo do colaborador).
@@ -1655,7 +1658,6 @@ export function EditarColaboradorScreen({
           </div>
         </div>
       </form>
-      <AvisoFlutuante aviso={exito} onFechar={() => setExito(null)} />
     </div>
   );
 }

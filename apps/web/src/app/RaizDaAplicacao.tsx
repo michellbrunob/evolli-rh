@@ -6,6 +6,8 @@
  * o sistema, troca a árvore inteira — a página pública e o shell nunca
  * convivem.
  */
+// T247 (AJ-24) — um só aviso flutuante de êxito para todo o sistema.
+import { ProvedorDeAvisos } from "../ui/avisos";
 import { Suspense, lazy, useEffect, useState } from "react";
 import {
   ehRedefinicaoDeSenha,
@@ -134,32 +136,34 @@ export function RaizDaAplicacao() {
   }, []);
 
   return (
-    <Suspense fallback={null}>
-      {avaliacao !== null ? (
-        <AvaliarAtendimento key={avaliacao} token={avaliacao} />
-      ) : recrutamento?.tela === "pesquisa" ? (
-        <PesquisaDoCandidato
-          key={recrutamento.token}
-          token={recrutamento.token}
-        />
-      ) : recrutamento !== null ? (
-        <RecrutamentoPublico
-          key={JSON.stringify(recrutamento)}
-          rota={recrutamento}
-        />
-      ) : institucional !== null ? (
-        <PaginaInstitucional pagina={institucional} />
-      ) : portal === "ativar" ? (
-        <AtivarAcessoDoPortal />
-      ) : portal === "primeiro-acesso" ? (
-        <PrimeiroAcessoDoPortal />
-      ) : redefinicao ? (
-        <RedefinirSenha />
-      ) : token !== null ? (
-        <ResponderPesquisa key={token} token={token} />
-      ) : (
-        <AutenticacaoApp />
-      )}
-    </Suspense>
+    <ProvedorDeAvisos>
+      <Suspense fallback={null}>
+        {avaliacao !== null ? (
+          <AvaliarAtendimento key={avaliacao} token={avaliacao} />
+        ) : recrutamento?.tela === "pesquisa" ? (
+          <PesquisaDoCandidato
+            key={recrutamento.token}
+            token={recrutamento.token}
+          />
+        ) : recrutamento !== null ? (
+          <RecrutamentoPublico
+            key={JSON.stringify(recrutamento)}
+            rota={recrutamento}
+          />
+        ) : institucional !== null ? (
+          <PaginaInstitucional pagina={institucional} />
+        ) : portal === "ativar" ? (
+          <AtivarAcessoDoPortal />
+        ) : portal === "primeiro-acesso" ? (
+          <PrimeiroAcessoDoPortal />
+        ) : redefinicao ? (
+          <RedefinirSenha />
+        ) : token !== null ? (
+          <ResponderPesquisa key={token} token={token} />
+        ) : (
+          <AutenticacaoApp />
+        )}
+      </Suspense>
+    </ProvedorDeAvisos>
   );
 }
