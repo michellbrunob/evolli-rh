@@ -3802,9 +3802,9 @@ Integrada em `main` pela PR #241 (squash `237074aa`, 14/12/2026); convergida no 
 
 ## Folha de Pagamento — T258 (em andamento; sem PR)
 
-| Tarefa | Estado           | Escopo                                                                                    |
-| ------ | ---------------- | ----------------------------------------------------------------------------------------- |
-| T258   | **Em andamento** | Competência, elegíveis, lançamentos com origem, prévia, conferência, fechamento e trilha. |
+| Tarefa | Estado           | Escopo                                                                                                                                                                                   |
+| ------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T258   | **Em andamento** | Competência, elegíveis, lançamentos com origem, prévia, conferência, fechamento e trilha. API, tela e validação local concluídas (14/12/2026); regras de cálculo aguardam DF-01 a DF-15. |
 
 Sem push, PR ou merge (ordem da proprietária).
 

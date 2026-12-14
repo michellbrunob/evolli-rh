@@ -17,6 +17,7 @@ import {
 } from "../../api/folhaClient";
 import { Button, StatusBadge } from "../../components";
 import {
+  diaCivilDeHoje,
   formatarCompetenciaPorExtenso,
   formatarDiaCivil,
 } from "../../format/data";
@@ -50,14 +51,7 @@ export { FOLHA_TITULO_ID };
 
 /** O mês corrente (AAAA-MM) no fuso de negócio. */
 function competenciaDeHoje(agora: Date = new Date()): string {
-  const partes = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric",
-    month: "2-digit",
-  }).formatToParts(agora);
-  const ano = partes.find((p) => p.type === "year")?.value ?? "2026";
-  const mes = partes.find((p) => p.type === "month")?.value ?? "01";
-  return `${ano}-${mes}`;
+  return diaCivilDeHoje(agora).slice(0, 7);
 }
 
 function proximaCompetencia(c: string): string {

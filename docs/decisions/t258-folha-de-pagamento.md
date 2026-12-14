@@ -117,3 +117,32 @@ de e-mail; exclusão de folha; importação de planilha da contabilidade.
 - Web: o item "Folha de Pagamento" deixa de ser "em desenvolvimento".
 - O relatório anual deixa de afirmar que a folha é feita fora do Evolli só quando DF-01 for
   decidida (sem mudança nesta entrega).
+
+## Progresso (14/12/2026)
+
+Entregue na branch, em commits locais (sem push, PR ou merge):
+
+1. **API** — tabelas e migration, recurso `folha_pagamento` (RH e DP na própria empresa; só o
+   RH reabre; master técnico negado), abertura idempotente, elegíveis, salário da linha do
+   tempo salarial e valores de Benefícios com origem e memória, lançamentos manuais e valores
+   informados pela contabilidade, ajuste com justificativa, versão contra outra aba,
+   conferência, fechamento com ciência, reabertura com justificativa, holerites da competência
+   (PDFs já enviados na ficha) e trilha só com ids e etiquetas. Tipo de exportação
+   `folha_de_pagamento`.
+2. **Web** — Remuneração › Folha de Pagamento vira módulo (RH e DP): competências do ano,
+   folha da competência (pessoas, filtros, conferência, por rubrica, fora da folha, holerites,
+   histórico), prévia individual (lançamentos, origem, memória, histórico, ocorrências),
+   configuração (quem faz, datas, rubricas, integrações "não conectadas, aguardando decisão")
+   e planilha marcada como prévia ou fechada, registrada na trilha antes do download.
+3. **Validação na prévia própria** (banco Docker próprio, seed sintético): configurar, abrir
+   dezembro, lançar INSS informado, enviar para conferência, fechar com ciência, reabrir com
+   justificativa e histórico; 1440 px e 375 px sem rolagem lateral; master técnico recebe 403
+   na API.
+
+Testes: regras (54), RBAC da Folha, e2e da Folha (18 cenários: banco, permissões,
+configuração, abertura e corrida, isolamento entre empresas, lançamentos, versão, conferência,
+fechamento, reabertura, holerites e trilha), tela (17) e menus.
+
+Não testado: nada foi executado na referência além da leitura (não há ambiente de teste
+identificado); upload real de holerite (antivírus e armazenamento indisponíveis na prévia);
+integrações (não existem — aguardam DF-01, DF-09, DF-13).

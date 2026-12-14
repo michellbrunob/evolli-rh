@@ -474,6 +474,22 @@ export const AUDIT_ACTIONS = [
   "exportacao_registrada",
   // T245 — convite de conta pendente reenviado (R-03).
   "conta_convite_reenviado",
+  // T258 — Folha de Pagamento (só ids e etiquetas; sem valores).
+  "folha_configuracao_alterada",
+  "folha_rubrica_registrada",
+  "folha_rubrica_alterada",
+  "folha_aberta",
+  "folha_consultada",
+  "folha_sincronizada",
+  "folha_pessoas_incluidas",
+  "folha_pessoa_removida",
+  "folha_lancamento_registrado",
+  "folha_lancamento_alterado",
+  "folha_lancamento_removido",
+  "folha_enviada_para_conferencia",
+  "folha_devolvida_para_ajustes",
+  "folha_fechada",
+  "folha_reaberta",
 ] as const satisfies readonly AuditAction[];
 
 /**
