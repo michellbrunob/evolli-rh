@@ -86,8 +86,11 @@ describe("T247 (AJ-21) — Dashboard nas proporções da referência (CSS)", () 
     expect(regra(".dashboard__total + .dashboard__total")).toMatch(
       /border-left: 1px solid var\(--hairline\);/,
     );
+    expect(regra(".dashboard__total")).toMatch(
+      /display: flex;[^}]*flex-wrap: wrap;/,
+    );
     expect(regra(".dashboard__total-valor")).toMatch(
-      /font-size: 1\.375rem;[^}]*font-weight: 600;/,
+      /flex-basis: 100%;[^}]*font-size: 1\.375rem;[^}]*font-weight: 600;/,
     );
   });
 });
