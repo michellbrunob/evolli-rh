@@ -106,6 +106,7 @@ import { JanelaDeExcluirPessoa } from "./FichaDoCandidato";
 import { PaginacaoMostrando } from "./PaginacaoMostrando";
 import { VisualizadorDeCurriculo } from "./VisualizadorDeCurriculo";
 import "./RecrutamentoBanco.css";
+import { Esqueleto } from "../../ui/movimento";
 
 // ------------------------------------------------------------ regras puras
 
@@ -503,9 +504,7 @@ export function BancoDeTalentos({
           />
         </div>
       ) : !p ? (
-        <p className="recrut__mudo" aria-busy="true">
-          Carregando…
-        </p>
+        <Esqueleto anunciar={false} rotulo="Carregando…" linhas={3} compacto />
       ) : vazio ? (
         <div className="recrut__cartao recrut-banco__vazio">
           <EmptyState
@@ -1520,7 +1519,7 @@ export function PerfilDoTalento({
         <h1 id={RECRUTAMENTO_TITULO_ID} tabIndex={-1}>
           Perfil do talento
         </h1>
-        <p className="recrut__mudo">Carregando…</p>
+        <Esqueleto anunciar={false} rotulo="Carregando…" linhas={3} compacto />
       </div>
     );
   }

@@ -274,7 +274,7 @@ export function SegurancaMfaPanel({
               >
                 Cancelar
               </Button>
-              <Button type="submit" disabled={enviando}>
+              <Button type="submit" disabled={enviando} aria-busy={enviando}>
                 {enviando ? "Confirmando…" : "Ativar 2FA"}
               </Button>
             </div>

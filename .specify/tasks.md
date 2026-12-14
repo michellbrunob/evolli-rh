@@ -3974,8 +3974,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Objetivo:** dar tela à trilha de auditoria (R-234 da T242), só para o master técnico.
 
 148.  **T251 - Fila de e-mail: testes determinísticos (um relógio só)**
-      - **Estado:** em andamento na própria branch, a partir do squash da T249 em `main`
-        (`cc7ea917`, PR #239). Sem PR, em paralelo à T247 e à T250.
+      - **Estado:** integrada em `main` pela PR #240 (squash `30ed16a4`, 11/12/2026). Convergida
+        no primeiro commit da T252.
       - **Objetivo:** tirar a instabilidade dos testes da fila de e-mail sem mudar regra: a hora
         de "pronto para sair" do e-mail passa a vir do mesmo relógio da rodada da fila, e a
         janela de 30 min do aviso agrupado ao gestor passa a contar do evento que de fato veio
@@ -3983,6 +3983,20 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         [documento de decisão](../docs/decisions/t251-fila-email-relogio-unico.md).
       - **Fora de escopo:** outras suítes instáveis e qualquer mudança de prioridade, limite,
         lista permitida ou janela.
+
+149.  **T252 - Animações de espera (abertura, barra no topo, esqueleto, botões e progresso)**
+      - **Estado:** em andamento na própria branch, a partir do squash da T251 em `main`
+        (`30ed16a4`, PR #240). Sem PR, em paralelo à T247 e à T250.
+      - **Objetivo:** trocar as esperas paradas pelos padrões de mercado aprovados pela
+        proprietária em 11/12/2026 (o conjunto): a abertura ("Verificando sessão…") com a marca
+        pulsando e a barra contínua no topo; a barra no topo também enquanto uma tela abre;
+        esqueleto com brilho nas listas e fichas que carregam; anel pequeno nos botões em ação
+        ("Salvando…", "Enviando…"); e barra de progresso na importação, conforme o
+        [documento de decisão](../docs/decisions/t252-animacoes-de-espera.md). Só CSS
+        (`transform`/`opacity`), cores do tema, parado com movimento reduzido e anunciado ao
+        leitor de tela.
+      - **Fora de escopo:** biblioteca de animação nova, vídeo, recurso externo e mudança de
+        regra, texto ou fluxo das telas.
 
 ## Regra obrigatória para as próximas tarefas
 

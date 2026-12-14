@@ -331,6 +331,7 @@ export function ModalReferenciaRapida({
             form={ID_FORM_REFERENCIA}
             variant="primary"
             aria-disabled={enviando}
+            aria-busy={enviando}
           >
             {enviando ? "Cadastrando…" : "Cadastrar"}
           </Button>

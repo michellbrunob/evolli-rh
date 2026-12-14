@@ -139,6 +139,7 @@
 }
 
 /* ---- Esqueleto de carregamento e revelação do conteúdo. ---- */
+/* Pulso: ainda usado por outros blocos (PDI, documentos da ficha). */
 @keyframes ev-pulso {
   50% {
     opacity: 0.55;
@@ -151,11 +152,42 @@
   padding: var(--space-lg);
 }
 
+.ev-esqueleto--compacto {
+  padding: 0;
+}
+
+/* T252 — um brilho atravessa a linha (no lugar do pulso), só com transform. */
 .ev-esqueleto__linha {
+  position: relative;
   height: 0.875rem;
+  overflow: hidden;
   border-radius: var(--radius-pill);
   background: var(--surface-neutral);
-  animation: ev-pulso var(--movimento-pulso) ease-in-out infinite;
+}
+
+.ev-esqueleto__linha::after {
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  content: "";
+  background: var(--surface-canvas);
+  opacity: 0.6;
+  transform: translateX(-100%);
+}
+
+@keyframes ev-esqueleto-brilho {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(200%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ev-esqueleto__linha::after {
+    animation: ev-esqueleto-brilho 1.4s ease-in-out infinite;
+  }
 }
 
 .ev-esqueleto__linha:nth-child(1) {
@@ -169,6 +201,124 @@
 
 .ev-esqueleto__linha:nth-child(2n + 3) {
   width: 65%;
+}
+
+/* ---- T252 — barra contínua no topo: corre em laço enquanto algo carrega.
+   Entra com um atraso curto (não pisca em esperas rápidas). A do esqueleto
+   (uma só, na raiz) aparece só enquanto há linhas de esqueleto na tela. ---- */
+.ev-barra-topo {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 130;
+  height: 3px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ev-barra-topo--esqueleto {
+  display: none;
+}
+
+:root:has(.ev-esqueleto__linha) .ev-barra-topo--esqueleto {
+  display: block;
+}
+
+.ev-barra-topo__faixa {
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-action);
+}
+
+@keyframes ev-barra-topo-entra {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ev-barra-topo-corre {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ev-barra-topo {
+    animation: ev-barra-topo-entra var(--movimento-curto) ease-out 200ms both;
+  }
+
+  .ev-barra-topo__faixa {
+    animation: ev-barra-topo-corre 1.4s var(--movimento-curva) infinite;
+  }
+}
+
+/* ---- T252 — botão em ação: um anel pequeno, na cor do texto, antes dele
+   ("Salvando…"). Nos botões do sistema (flex com espaço) o espaço já existe;
+   nos demais, uma margem. ---- */
+button[aria-busy="true"]::before {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  margin-inline-end: 0.5em;
+  vertical-align: -0.125em;
+  content: "";
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+
+:is(.evolli-button, [data-variant])[aria-busy="true"]::before {
+  margin-inline-end: 0;
+}
+
+@keyframes ev-anel-gira {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- T252 — barra de progresso nativa com o desenho do sistema (o
+   `:where` deixa cada tela ajustar tamanho e cor). ---- */
+:where(progress) {
+  appearance: none;
+  height: 0.375rem;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--hairline);
+  overflow: hidden;
+}
+
+:where(progress)::-webkit-progress-bar {
+  border-radius: var(--radius-pill);
+  background: var(--hairline);
+}
+
+:where(progress)::-webkit-progress-value {
+  border-radius: var(--radius-pill);
+  background: var(--color-action);
+}
+
+:where(progress)::-moz-progress-bar {
+  border-radius: var(--radius-pill);
+  background: var(--color-action);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button[aria-busy="true"]::before {
+    animation: ev-anel-gira 0.8s linear infinite;
+  }
+
+  :where(progress)::-webkit-progress-value {
+    transition: width var(--movimento-curto) ease-out;
+  }
 }
 
 /* A entrada do conteúdo que chega (painel de aba, seção, etapa, formulário,

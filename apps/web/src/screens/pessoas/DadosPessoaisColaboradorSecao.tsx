@@ -36,6 +36,7 @@ import {
   type NomeDoBloco,
   useEdicaoDoBloco,
 } from "./useEdicaoDoBloco";
+import { Esqueleto } from "../../ui/movimento";
 
 /**
  * Dados pessoais e endereço na ficha do colaborador (T177, Módulo 1). Cada
@@ -193,9 +194,7 @@ export function DadosPessoaisColaboradorSecao({
           Dados pessoais e endereço
         </h3>
         {carga.status === "carregando" ? (
-          <p className="colaboradores-screen__carregando" role="status">
-            Carregando dados pessoais…
-          </p>
+          <Esqueleto rotulo="Carregando dados pessoais…" linhas={3} compacto />
         ) : carga.status === "erro" ? (
           <p className="colaboradores-screen__contatos-aviso">
             {carga.mensagem}
@@ -273,7 +272,12 @@ function AcoesDaEdicao({
     <div className="colaboradores-screen__bloco-acoes">
       {/* `aria-disabled`, e não `disabled`: o botão em foco não perde o foco
           durante o envio; a trava é a do hook. */}
-      <Button type="submit" variant="primary" aria-disabled={salvando}>
+      <Button
+        type="submit"
+        variant="primary"
+        aria-disabled={salvando}
+        aria-busy={salvando}
+      >
         {salvando ? "Salvando…" : rotuloSalvar}
       </Button>
       <Button
@@ -776,6 +780,7 @@ function BlocoEndereco(
                     if (cep.tipo === "buscando" || salvando) return;
                     void consultaCep.buscar("botao");
                   }}
+                  aria-busy={cep.tipo === "buscando"}
                 >
                   {cep.tipo === "buscando" ? "Buscando CEP…" : "Buscar CEP"}
                 </Button>

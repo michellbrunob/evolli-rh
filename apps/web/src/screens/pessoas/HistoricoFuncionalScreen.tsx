@@ -88,6 +88,7 @@ import {
 } from "./SeletorColaboradorPaginado";
 import "./HistoricoFuncionalScreen.css";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
+import { Esqueleto } from "../../ui/movimento";
 
 export const HISTORICO_FUNCIONAL_TITULO_ID = "historico-funcional-titulo";
 
@@ -830,6 +831,7 @@ export function HistoricoFuncionalScreen({
             variant="secondary"
             onClick={() => void handleEfetivar(m.id)}
             disabled={algumaAcaoEmAndamento}
+            aria-busy={estaEmAndamento}
           >
             {estaEmAndamento ? "Efetivando…" : "Efetivar"}
           </Button>
@@ -837,6 +839,7 @@ export function HistoricoFuncionalScreen({
             variant="subtle"
             onClick={() => void handleCancelar(m.id)}
             disabled={algumaAcaoEmAndamento}
+            aria-busy={estaEmAndamento}
           >
             {estaEmAndamento ? "Cancelando…" : "Cancelar"}
           </Button>
@@ -1057,9 +1060,7 @@ export function HistoricoFuncionalScreen({
           </Button>
         </Surface>
       ) : statusCarregamento === "carregando" ? (
-        <p className="historico-funcional-screen__carregando" role="status">
-          Carregando dados da tela…
-        </p>
+        <Esqueleto rotulo="Carregando dados da tela…" linhas={3} compacto />
       ) : (
         <>
           <section aria-labelledby="historico-funcional-filtros-titulo">
@@ -1209,12 +1210,11 @@ export function HistoricoFuncionalScreen({
                 </Button>
               </Surface>
             ) : statusListagem === "carregando" ? (
-              <p
-                className="historico-funcional-screen__carregando"
-                role="status"
-              >
-                Carregando movimentações…
-              </p>
+              <Esqueleto
+                rotulo="Carregando movimentações…"
+                linhas={3}
+                compacto
+              />
             ) : movimentacoes.length === 0 ? (
               <EmptyState
                 headingLevel={3}
@@ -1493,6 +1493,7 @@ export function HistoricoFuncionalScreen({
                 type="submit"
                 variant="primary"
                 disabled={formulario.salvando}
+                aria-busy={formulario.salvando}
               >
                 {formulario.salvando ? "Registrando…" : "Confirmar registro"}
               </Button>
@@ -1544,9 +1545,11 @@ export function HistoricoFuncionalScreen({
               </Button>
             </Surface>
           ) : linhaDoTempo.status === "carregando" ? (
-            <p className="historico-funcional-screen__carregando" role="status">
-              Carregando linha do tempo…
-            </p>
+            <Esqueleto
+              rotulo="Carregando linha do tempo…"
+              linhas={3}
+              compacto
+            />
           ) : linhaDoTempo.itens.length === 0 ? (
             <EmptyState
               headingLevel={3}
@@ -1793,6 +1796,7 @@ export function HistoricoFuncionalScreen({
                     type="submit"
                     variant="primary"
                     disabled={linhaDoTempo.retificar.salvando}
+                    aria-busy={linhaDoTempo.retificar.salvando}
                   >
                     {linhaDoTempo.retificar.salvando
                       ? "Retificando…"

@@ -252,6 +252,7 @@ export function PesquisasPortal() {
                           type="button"
                           disabled={abrindo !== null}
                           onClick={() => void responder(p.id)}
+                          aria-busy={abrindo === p.id}
                         >
                           {abrindo === p.id ? "Abrindo…" : "Responder agora"}
                           {abrindo === p.id ? null : (

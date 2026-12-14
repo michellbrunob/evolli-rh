@@ -580,7 +580,12 @@ function EdicaoDoTexto({
         >
           Cancelar
         </Button>
-        <Button type="button" disabled={salvando} onClick={() => void salvar()}>
+        <Button
+          type="button"
+          disabled={salvando}
+          onClick={() => void salvar()}
+          aria-busy={salvando}
+        >
           {salvando ? "Salvando…" : "Salvar"}
         </Button>
       </div>

@@ -3750,10 +3750,20 @@ Integrada em `main` pela PR #239 (squash `cc7ea917`, 11/12/2026); convergida no 
 
 Em andamento na própria branch (`claude/t250-auditoria-consulta`), em paralelo à T251.
 
-## Fila de e-mail: testes determinísticos — T251 (em andamento; sem PR)
+## Fila de e-mail: testes determinísticos — T251 (integrada; PR #240)
 
-| Tarefa | Estado           | Escopo                                                                               |
-| ------ | ---------------- | ------------------------------------------------------------------------------------ |
-| T251   | **Em andamento** | Um relógio só para a fila de e-mail e janela do aviso agrupado contada do 1º evento. |
+| Tarefa | Estado        | Escopo                                                                               |
+| ------ | ------------- | ------------------------------------------------------------------------------------ |
+| T251   | **Integrada** | Um relógio só para a fila de e-mail e janela do aviso agrupado contada do 1º evento. |
+
+Integrada em `main` pela PR #240 (squash `30ed16a4`, 11/12/2026); convergida no primeiro commit da T252.
 
 **Decisão:** [t251-fila-email-relogio-unico.md](../docs/decisions/t251-fila-email-relogio-unico.md).
+
+## Animações de espera — T252 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                          |
+| ------ | ---------------- | ----------------------------------------------------------------------------------------------- |
+| T252   | **Em andamento** | Abertura com a marca pulsando e barra no topo, esqueleto, anel nos botões e barra de progresso. |
+
+**Decisão:** [t252-animacoes-de-espera.md](../docs/decisions/t252-animacoes-de-espera.md).

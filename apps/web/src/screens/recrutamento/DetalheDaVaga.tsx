@@ -141,6 +141,7 @@ import { planilhaDeCandidatos } from "./arquivosDoRecrutamento";
 import { IndicadoresDaVaga } from "./IndicadoresDaVaga";
 import { JanelaDeEnviarPesquisa, resumoDoEnvio } from "./PesquisaAoCandidato";
 import { JanelaDoQrCode } from "./QrCodeDaVaga";
+import { Esqueleto } from "../../ui/movimento";
 
 const ORDENS_DO_FUNIL: readonly { valor: OrdemDoFunil; rotulo: string }[] = [
   { valor: "recentes", rotulo: "Mais recentes" },
@@ -370,7 +371,12 @@ function MetaParaFechar({
         />
         <span className="recrut__mudo">dias</span>
       </label>
-      <Button type="submit" variant="primary" disabled={!valida || ocupado}>
+      <Button
+        type="submit"
+        variant="primary"
+        disabled={!valida || ocupado}
+        aria-busy={ocupado}
+      >
         {ocupado ? "Salvando…" : "Salvar"}
       </Button>
       <Button variant="secondary" onClick={fechar} disabled={ocupado}>
@@ -789,7 +795,12 @@ export function DetalheDaVaga({
             Vaga
           </h1>
         </div>
-        <p className="recrut__mudo">Carregando a vaga…</p>
+        <Esqueleto
+          anunciar={false}
+          rotulo="Carregando a vaga…"
+          linhas={3}
+          compacto
+        />
       </div>
     );
   }
@@ -964,6 +975,7 @@ export function DetalheDaVaga({
               variant="primary"
               onClick={() => void publicarRascunho()}
               disabled={publicando}
+              aria-busy={publicando}
             >
               {publicando ? "Publicando…" : "Publicar vaga"}
             </Button>
@@ -1279,6 +1291,7 @@ export function DetalheDaVaga({
               variant="primary"
               onClick={() => void publicarRascunho()}
               disabled={publicando}
+              aria-busy={publicando}
             >
               {publicando ? "Publicando…" : "Publicar vaga"}
             </Button>
@@ -1452,7 +1465,14 @@ export function DetalheDaVaga({
       />
     );
   } else if (lista === null) {
-    conteudo = <p className="recrut__mudo">Carregando candidatos…</p>;
+    conteudo = (
+      <Esqueleto
+        anunciar={false}
+        rotulo="Carregando candidatos…"
+        linhas={3}
+        compacto
+      />
+    );
   } else if (vista === "quadro") {
     conteudo = (
       <div className="recrut-detalhe__quadro-moldura">

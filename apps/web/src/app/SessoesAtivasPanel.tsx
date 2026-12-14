@@ -34,6 +34,7 @@ import {
 } from "../api/sessoesClient";
 import { formatarInstante } from "../format/data";
 import "./SessoesAtivasPanel.css";
+import { Esqueleto } from "../ui/movimento";
 
 export interface SessoesAtivasPanelProps {
   aberto: boolean;
@@ -145,6 +146,7 @@ export function SessoesAtivasPanel({
           variant="secondary"
           onClick={() => void handleRevogar(s.id)}
           disabled={revogandoId !== null}
+          aria-busy={revogandoId === s.id}
         >
           {revogandoId === s.id ? "Encerrando…" : "Encerrar sessão"}
         </Button>
@@ -183,9 +185,7 @@ export function SessoesAtivasPanel({
           </Button>
         </div>
       ) : status === "carregando" ? (
-        <p className="sessoes-ativas-painel__carregando" role="status">
-          Carregando sessões…
-        </p>
+        <Esqueleto rotulo="Carregando sessões…" linhas={3} compacto />
       ) : sessoes.length === 0 ? (
         <EmptyState
           headingLevel={3}

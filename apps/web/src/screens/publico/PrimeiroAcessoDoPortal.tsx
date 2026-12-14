@@ -138,6 +138,7 @@ export function PrimeiroAcessoDoPortal() {
                   type="submit"
                   variant="primary"
                   disabled={email.trim() === "" || enviando}
+                  aria-busy={enviando}
                 >
                   {enviando ? "Enviando…" : "Enviar link de acesso"}
                 </Button>

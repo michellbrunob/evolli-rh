@@ -283,7 +283,12 @@ export function ResponderAusenciaJanela({
             <Button type="button" variant="secondary" onClick={onFechar}>
               Cancelar
             </Button>
-            <Button type="button" disabled={!podeEnviar} onClick={aoEnviar}>
+            <Button
+              type="button"
+              disabled={!podeEnviar}
+              onClick={aoEnviar}
+              aria-busy={enviando}
+            >
               {enviando ? "Enviando…" : rotuloDoBotao}
             </Button>
           </FormActions>

@@ -98,6 +98,7 @@ import { enderecoDaVaga, linkCompleto } from "./rotasDeRecrutamento";
 import { useAvisar } from "../pesquisas/avisos";
 import { RECRUTAMENTO_TITULO_ID } from "./rotasDeRecrutamento";
 import "./RecrutamentoVagas.css";
+import { Esqueleto } from "../../ui/movimento";
 
 /** T232 — vagas por página (como a referência). */
 export const VAGAS_POR_PAGINA = 15;
@@ -348,6 +349,7 @@ export function ListaDeVagas({
                 variant="secondary"
                 onClick={carregar}
                 disabled={tentando}
+                aria-busy={tentando}
               >
                 {tentando ? "Tentando…" : "Tentar de novo"}
               </Button>
@@ -361,7 +363,12 @@ export function ListaDeVagas({
     return (
       <div className="recrut" aria-busy="true">
         {titulo}
-        <p className="recrut__mudo">Carregando vagas…</p>
+        <Esqueleto
+          anunciar={false}
+          rotulo="Carregando vagas…"
+          linhas={3}
+          compacto
+        />
       </div>
     );
   }

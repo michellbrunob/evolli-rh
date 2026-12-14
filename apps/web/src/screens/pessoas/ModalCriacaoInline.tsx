@@ -350,6 +350,7 @@ export function ModalCriacaoInline({
               variant="primary"
               aria-disabled={enviando}
               onClick={() => void criar()}
+              aria-busy={enviando}
             >
               {enviando ? "Criando…" : "Criar e escolher"}
             </Button>

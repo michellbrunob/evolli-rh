@@ -862,6 +862,7 @@ function Formulario({
           <Button
             type="submit"
             disabled={quantas === 0 || enviando || bloqueado || enviado}
+            aria-busy={enviando}
           >
             {enviando ? "Enviando…" : "Enviar para aprovação"}
           </Button>

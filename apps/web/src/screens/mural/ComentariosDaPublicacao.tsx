@@ -26,6 +26,7 @@ import {
 } from "../../ui/icones";
 import { iniciaisDaEmpresa } from "./CartaoDaPublicacao";
 import { LIMITES, mensagemDoErro, quandoFoiPublicado } from "./regrasDoMural";
+import { Esqueleto } from "../../ui/movimento";
 
 /** Quanto tempo o "Desfazer" fica valendo antes de excluir de verdade. */
 export const TEMPO_PARA_DESFAZER_MS = 5000;
@@ -200,9 +201,7 @@ export function ComentariosDaPublicacao({
           Não foi possível carregar os comentários.
         </p>
       ) : lista === null ? (
-        <p className="mural-nota" role="status">
-          Carregando…
-        </p>
+        <Esqueleto rotulo="Carregando…" linhas={3} compacto />
       ) : lista.length === 0 ? (
         <p className="mural-nota">Seja a primeira pessoa a comentar.</p>
       ) : (

@@ -83,6 +83,7 @@ import {
 } from "../../components";
 import { formatarDiaCivil } from "../../format/data";
 import "./AdministracaoLiderancaScreen.css";
+import { Esqueleto } from "../../ui/movimento";
 
 export const ADMINISTRACAO_LIDERANCA_TITULO_ID =
   "administracao-lideranca-titulo";
@@ -557,7 +558,11 @@ export function AdministracaoLiderancaScreen({
           ) : null}
 
           {statusDados === "carregando" ? (
-            <p role="status">Carregando a configuração de liderança…</p>
+            <Esqueleto
+              rotulo="Carregando a configuração de liderança…"
+              linhas={3}
+              compacto
+            />
           ) : statusDados === "erro" ? (
             <div className="admin-lideranca__erro">
               <p role="alert">{erroDados}</p>
@@ -827,7 +832,11 @@ function FormularioLigacao({
           <Button variant="secondary" onClick={onFechar} disabled={enviando}>
             Cancelar
           </Button>
-          <Button onClick={() => void enviar()} disabled={enviando}>
+          <Button
+            onClick={() => void enviar()}
+            disabled={enviando}
+            aria-busy={enviando}
+          >
             {enviando ? "Criando…" : "Criar ligação"}
           </Button>
         </FormActions>
@@ -1002,7 +1011,11 @@ function FormularioAtribuicao({
           <Button variant="secondary" onClick={onFechar} disabled={enviando}>
             Cancelar
           </Button>
-          <Button onClick={() => void enviar()} disabled={enviando}>
+          <Button
+            onClick={() => void enviar()}
+            disabled={enviando}
+            aria-busy={enviando}
+          >
             {enviando ? "Criando…" : "Criar atribuição"}
           </Button>
         </FormActions>
@@ -1194,7 +1207,11 @@ function FormularioEncerramento({
           <Button variant="secondary" onClick={onFechar} disabled={enviando}>
             Cancelar
           </Button>
-          <Button onClick={() => void enviar()} disabled={enviando}>
+          <Button
+            onClick={() => void enviar()}
+            disabled={enviando}
+            aria-busy={enviando}
+          >
             {enviando ? "Encerrando…" : "Encerrar"}
           </Button>
         </FormActions>

@@ -136,6 +136,7 @@ export function JanelaDoEvento({
               type="submit"
               form={idDoFormulario}
               disabled={envio.enviando || !alterado}
+              aria-busy={envio.enviando}
             >
               {envio.enviando ? "Salvando…" : "Salvar"}
             </Button>

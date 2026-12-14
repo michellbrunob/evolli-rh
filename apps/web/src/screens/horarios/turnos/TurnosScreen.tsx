@@ -1046,6 +1046,7 @@ function FormularioDeTurno({
             <Button
               type="submit"
               disabled={enviando || (editando !== null && !alterado)}
+              aria-busy={enviando}
             >
               {enviando
                 ? "Salvando…"

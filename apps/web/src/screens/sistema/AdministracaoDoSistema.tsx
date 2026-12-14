@@ -55,6 +55,7 @@ import {
 import { ErroDoSuporte, type ContatoDoSuporte } from "../../api/suporteClient";
 import "../configuracoes/MeuPerfilScreen.css";
 import "./AdministracaoDoSistema.css";
+import { Esqueleto } from "../../ui/movimento";
 
 export const ADMINISTRACAO_TITULO_ID = "administracao-sistema-titulo";
 
@@ -184,11 +185,7 @@ function Falha({
 }
 
 function Carregando() {
-  return (
-    <p className="configuracoes__ajuda" role="status">
-      Carregando…
-    </p>
-  );
+  return <Esqueleto rotulo="Carregando…" linhas={3} compacto />;
 }
 
 /** Carrega uma leitura da seção, com estado de carregando e de falha. */
@@ -687,6 +684,7 @@ function SecaoTeste({
           disabled={!configurado || f.alterado || testando}
           aria-describedby={`${base}-motivo`}
           onClick={() => void testar()}
+          aria-busy={testando}
         >
           {testando ? "Enviando…" : "Enviar e-mail de teste"}
         </Button>
@@ -1002,6 +1000,7 @@ function SecaoArmazenamento({
             disabled={testando || a.alterado}
             aria-describedby={id("teste-motivo")}
             onClick={() => void testar()}
+            aria-busy={testando}
           >
             {testando ? "Testando…" : "Testar conexão"}
           </Button>
@@ -1284,6 +1283,7 @@ function SecaoAntivirus({
             disabled={testando || v.alterado}
             aria-describedby={id("teste-motivo")}
             onClick={() => void testar()}
+            aria-busy={testando}
           >
             {testando ? "Testando…" : "Testar conexão"}
           </Button>
@@ -1671,6 +1671,7 @@ export function AdministracaoDoSistema({
           variant="primary"
           disabled={!alterado || salvando}
           onClick={() => void salvar()}
+          aria-busy={salvando}
         >
           {salvando ? "Salvando…" : "Salvar"}
         </Button>

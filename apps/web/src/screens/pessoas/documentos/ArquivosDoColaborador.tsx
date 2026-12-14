@@ -80,6 +80,7 @@ import {
   useFocoDepois,
   type AcaoDoMenu,
 } from "./PecasDosDocumentos";
+import { Esqueleto } from "../../../ui/movimento";
 
 /**
  * T213 — documentos do colaborador (ADR 0021): a lista com o estado de cada
@@ -861,9 +862,7 @@ export function ArquivosDoColaborador({
           </FormActions>
         </div>
       ) : documentos === null || lista === null ? (
-        <p className="documentos__texto" role="status">
-          Carregando documentos…
-        </p>
+        <Esqueleto rotulo="Carregando documentos…" linhas={3} compacto />
       ) : (
         <>
           <div className="documentos__barra">

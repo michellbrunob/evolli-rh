@@ -23,6 +23,7 @@ import {
   RECRUTAMENTO_TITULO_ID,
   type RotaDeRecrutamento,
 } from "./rotasDeRecrutamento";
+import { Esqueleto } from "../../ui/movimento";
 
 export function ContratarCandidato({
   cliente,
@@ -115,7 +116,7 @@ export function ContratarCandidato({
         <h1 id={RECRUTAMENTO_TITULO_ID} tabIndex={-1}>
           Contratar
         </h1>
-        <p className="recrut__mudo">Carregando…</p>
+        <Esqueleto anunciar={false} rotulo="Carregando…" linhas={3} compacto />
       </div>
     );
   }

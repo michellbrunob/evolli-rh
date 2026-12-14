@@ -44,6 +44,7 @@ import {
   ROTULO_TIPO_MOVIMENTACAO,
   VARIANTE_STATUS_MOVIMENTACAO,
 } from "./movimentacaoRotulos";
+import { Esqueleto } from "../../ui/movimento";
 
 const ROTULO_SITUACAO_VINCULO: Record<SituacaoVinculo, string> = {
   ativo: "Ativo",
@@ -255,9 +256,11 @@ export function VidaFuncionalColaboradorSecao({
           ) : null}
 
           {estado.tipo === "carregando" ? (
-            <p className="colaboradores-screen__carregando" role="status">
-              Carregando vida funcional…
-            </p>
+            <Esqueleto
+              rotulo="Carregando vida funcional…"
+              linhas={3}
+              compacto
+            />
           ) : estado.tipo === "negado" ? (
             <p className="colaboradores-screen__vida-funcional-nota">
               Seu perfil não tem acesso à vida funcional deste vínculo.

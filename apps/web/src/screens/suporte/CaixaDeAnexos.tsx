@@ -128,6 +128,7 @@ export function CaixaDeAnexos({
           disabled={desabilitado || restantes <= 0 || enviando > 0}
           aria-describedby={`${id}-ajuda`}
           onClick={() => entrada.current?.click()}
+          aria-busy={enviando > 0}
         >
           <IconeEnviarArquivo tamanho={16} />
           {enviando > 0 ? "Enviando arquivo…" : rotulo}

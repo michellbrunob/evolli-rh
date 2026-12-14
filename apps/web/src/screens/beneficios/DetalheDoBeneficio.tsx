@@ -1707,7 +1707,12 @@ function GavetaDeDependentes({
         <section>
           <h3>1 · Quem está no plano?</h3>
           {lista === null ? (
-            <p className="beneficios__suave">Carregando…</p>
+            <Esqueleto
+              anunciar={false}
+              rotulo="Carregando…"
+              linhas={3}
+              compacto
+            />
           ) : lista.length === 0 ? (
             <p className="beneficios__suave">{`${primeiro} não tem dependentes no cadastro. Para incluir alguém no plano, cadastre o dependente em Editar colaborador › Dependentes.`}</p>
           ) : (

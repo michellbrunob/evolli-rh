@@ -15,6 +15,7 @@ import { Button } from "../../components";
 import { IconeEnviarArquivo, IconeSucesso } from "../../ui/icones";
 import { EventoResumido } from "./CartaoDaPublicacao";
 import { erroDaImagemFixada, mensagemDoErro } from "./regrasDoMural";
+import { Esqueleto } from "../../ui/movimento";
 
 export function ImagemFixadaDoMural({
   cliente,
@@ -257,11 +258,7 @@ export function ProximosEventosDoMural({
     return <p className="mural-nota">Não foi possível carregar os eventos.</p>;
   }
   if (eventos === null) {
-    return (
-      <p className="mural-nota" role="status">
-        Carregando…
-      </p>
-    );
+    return <Esqueleto rotulo="Carregando…" linhas={3} compacto />;
   }
   if (eventos.length === 0) {
     return (

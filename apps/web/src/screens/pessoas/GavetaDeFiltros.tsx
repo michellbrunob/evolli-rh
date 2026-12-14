@@ -22,6 +22,7 @@ import {
   type FiltrosDaListagem,
 } from "../../app/rotasDoShell";
 import { Button, Sheet } from "../../ui";
+import { Esqueleto } from "../../ui/movimento";
 
 /** Uma referência de catálogo (departamento, área, centro, unidade, cargo). */
 export interface ReferenciaDoCatalogo {
@@ -290,9 +291,7 @@ export function GavetaDeFiltros({
                 </Button>
               </div>
             ) : catalogos.status === "carregando" ? (
-              <p className="gaveta-filtros__vazio" role="status">
-                Carregando…
-              </p>
+              <Esqueleto rotulo="Carregando…" linhas={3} compacto />
             ) : (
               GRUPOS_DE_CATALOGO.map((g) =>
                 grupoDeCaixas(g, deCatalogo(g), "Nenhum cadastrado."),
