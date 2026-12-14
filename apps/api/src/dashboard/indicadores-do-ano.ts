@@ -101,6 +101,9 @@ export interface VinculoDoAno {
   /** Lotação no fim do período (ou a última, para quem saiu). */
   readonly departamento: Grupo | null;
   readonly unidade: Grupo | null;
+  /** T247 (AJ-22) — para a distribuição do Dashboard. */
+  readonly centroDeCusto: Grupo | null;
+  readonly area: Grupo | null;
   readonly cargo: Grupo | null;
   readonly nivel: string | null;
   /** O colaborador gestor direto (contrato do vínculo). */
@@ -423,6 +426,8 @@ export interface IndicadoresDoAno {
     readonly departamento: Distribuicao;
     readonly tipoVinculo: Distribuicao;
     readonly unidade: Distribuicao;
+    readonly centroDeCusto: Distribuicao;
+    readonly area: Distribuicao;
   };
   readonly retrato: {
     readonly sexo: Distribuicao;
@@ -521,6 +526,8 @@ export interface IndicadoresDoAno {
     /** Pessoas ausentes por dia útil (mapa diário). */
     readonly mapa: ReadonlyMap<Dia, number>;
     readonly absenteismoDoUltimoMes: Indicador;
+    /** T247 (AJ-22) — absenteísmo de cada mês do período. */
+    readonly absenteismoPorMes: readonly Indicador[];
     /** Índice do mês com mais dias perdidos (`null` sem nenhum). */
     readonly mesDePico: number | null;
   };
@@ -706,6 +713,14 @@ export function calcularIndicadoresDoAno(e: EntradaDoAno): IndicadoresDoAno {
   const unidade = distribuir(
     ativosFinais.map((v) => v.unidade),
     "Sem unidade",
+  );
+  const centroDeCusto = distribuir(
+    ativosFinais.map((v) => v.centroDeCusto),
+    "Sem centro de custo",
+  );
+  const area = distribuir(
+    ativosFinais.map((v) => v.area),
+    "Sem área",
   );
 
   // --- Retrato ---------------------------------------------------------------
@@ -1225,6 +1240,11 @@ export function calcularIndicadoresDoAno(e: EntradaDoAno): IndicadoresDoAno {
         ? comValor(pct(porMesAus[ultimo]!, possiveisPorMes[ultimo]!))
         : semValor("sem dia útil com pessoas ativas no mês"),
     mesDePico: maiorMes > 0 ? porMesAus.indexOf(maiorMes) : null,
+    absenteismoPorMes: possiveisPorMes.map((possiveis, m) =>
+      possiveis > 0
+        ? comValor(pct(porMesAus[m]!, possiveis))
+        : semValor("sem dia útil com pessoas ativas no mês"),
+    ),
   };
 
   // --- Pesquisas -------------------------------------------------------------
@@ -1340,7 +1360,7 @@ export function calcularIndicadoresDoAno(e: EntradaDoAno): IndicadoresDoAno {
       mediaDeAtivos,
       crescimento,
     },
-    distribuicoes: { departamento, tipoVinculo, unidade },
+    distribuicoes: { departamento, tipoVinculo, unidade, centroDeCusto, area },
     retrato: {
       sexo,
       idadeMedia,

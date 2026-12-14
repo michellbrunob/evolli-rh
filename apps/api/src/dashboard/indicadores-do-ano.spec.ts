@@ -25,6 +25,8 @@ function vinculo(extra: Partial<VinculoDoAno> = {}): VinculoDoAno {
     desligamento: null,
     departamento: { id: "d1", nome: "Operações" },
     unidade: { id: "u1", nome: "Matriz" },
+    centroDeCusto: null,
+    area: null,
     cargo: { id: "k1", nome: "Analista" },
     nivel: "Pleno",
     gestorColaboradorId: null,
@@ -393,5 +395,61 @@ describe("T223 — percentuais que fecham 100", () => {
     expect(percentuaisQueFecham([1, 1, 1])).toEqual([34, 33, 33]);
     expect(percentuaisQueFecham([2, 2, 3])).toEqual([29, 28, 43]);
     expect(percentuaisQueFecham([0, 0])).toEqual([0, 0]);
+  });
+});
+
+describe("T247 (AJ-22) — o que o Dashboard passa a mostrar", () => {
+  it("distribuição por centro de custo e por área, com o mesmo sigilo", () => {
+    const cc = { id: "cc1", nome: "Administrativo" };
+    const area = { id: "a1", nome: "Fiscal" };
+    const r = calcularIndicadoresDoAno(
+      entrada(2025, "2026-05-20", {
+        vinculos: [
+          ...dez(3, { centroDeCusto: cc, area }),
+          ...dez(1, { centroDeCusto: null, area: null }),
+        ],
+      }),
+    );
+    expect(r.distribuicoes.centroDeCusto.itens).toEqual([
+      expect.objectContaining({
+        id: "cc1",
+        rotulo: "Administrativo",
+        pessoas: 3,
+      }),
+    ]);
+    expect(r.distribuicoes.centroDeCusto.semDado?.rotulo).toBe(
+      "Sem centro de custo",
+    );
+    expect(r.distribuicoes.area.itens).toEqual([
+      expect.objectContaining({ id: "a1", rotulo: "Fiscal", pessoas: 3 }),
+    ]);
+    expect(r.distribuicoes.area.semDado?.rotulo).toBe("Sem área");
+  });
+
+  it("absenteísmo de cada mês (para a variação contra o mês anterior)", () => {
+    const v = vinculo();
+    const r = calcularIndicadoresDoAno(
+      entrada(2025, "2026-05-20", {
+        vinculos: [v],
+        ausencias: [
+          {
+            vinculoId: v.id,
+            tipo: "falta_sem_justificativa",
+            status: "aprovada",
+            inicio: "2025-03-14",
+            fim: "2025-03-14",
+            diasVendidos: 0,
+            periodoAquisitivoInicio: null,
+          },
+        ],
+      }),
+    );
+    expect(r.ausencias.absenteismoPorMes).toHaveLength(12);
+    // Março de 2025 tem 21 dias úteis: 1 falta ÷ 21 dias possíveis.
+    expect(r.ausencias.absenteismoPorMes[2]!.valor).toBeCloseTo(
+      (1 / 21) * 100,
+      1,
+    );
+    expect(r.ausencias.absenteismoPorMes[1]!.valor).toBe(0);
   });
 });

@@ -52,6 +52,8 @@ function vinculo(extra: Partial<VinculoDoAno> = {}): VinculoDoAno {
     desligamento: null,
     departamento: { id: "d1", nome: "Operações" },
     unidade: { id: "u1", nome: "Matriz" },
+    centroDeCusto: null,
+    area: null,
     cargo: { id: "k1", nome: "Analista" },
     nivel: "Pleno",
     gestorColaboradorId: "c1",

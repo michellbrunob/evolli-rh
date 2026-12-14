@@ -38,6 +38,21 @@ const ctx = (actor: AccessUser, req: Request) => ({
 export class DashboardController {
   constructor(private readonly relatorio: RelatorioAnualService) {}
 
+  @Get("indicadores")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("relatorio_anual", "read")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    summary: "Indicadores do ano para as abas do Dashboard (T247, AJ-22)",
+  })
+  indicadores(
+    @Query() q: AnoDoRelatorioDto,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.relatorio.indicadores(q.ano, ctx(a, r));
+  }
+
   @Get("relatorio-anual/previa")
   @UseGuards(AuthorizationGuard)
   @RequirePermission("relatorio_anual", "read")

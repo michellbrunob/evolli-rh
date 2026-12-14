@@ -5,7 +5,12 @@ import { CamposRecusadosException } from "../common/erros/recusa-por-campo";
 import { PrismaService } from "../database/prisma.service";
 import { hojeEmSaoPaulo } from "../pessoas/ausencias/calculo-ausencias";
 import type { PessoasAuditContext } from "../pessoas/pessoas.types";
-import { periodoDoRelatorio, type Selo } from "./indicadores-do-ano";
+import {
+  periodoDoRelatorio,
+  type IndicadoresDoAno,
+  type PeriodoDoRelatorio,
+  type Selo,
+} from "./indicadores-do-ano";
 import { indicadoresDoAno } from "./leitura-do-ano";
 import {
   montarRelatorioAnual,
@@ -34,6 +39,21 @@ export interface PreviaDoRelatorio {
   readonly nomeDoArquivo: string;
   /** Estimativa de geração, em segundos (arredondada para cima). */
   readonly segundosEstimados: number;
+}
+
+/**
+ * T247 (AJ-22) — os indicadores do ano para as abas do Dashboard: os mesmos
+ * números do relatório em PDF (uma fonte só), sem o mapa diário de ausências
+ * (por dia, não serve à tela e é o dado mais fino).
+ */
+export interface IndicadoresDoDashboard {
+  readonly ano: number;
+  readonly periodo: PeriodoDoRelatorio;
+  /** Instante da leitura (ISO 8601). */
+  readonly lidoEm: string;
+  readonly indicadores: Omit<IndicadoresDoAno, "ausencias"> & {
+    readonly ausencias: Omit<IndicadoresDoAno["ausencias"], "mapa">;
+  };
 }
 
 const ROTULO_DO_PAPEL: Partial<Record<AccessUser["role"], string>> = {
@@ -115,6 +135,29 @@ export class RelatorioAnualService {
         "Evolli",
     });
     return { relatorio, empresaId, empresa };
+  }
+
+  /** T247 (AJ-22) — os indicadores do ano, em JSON, para o Dashboard. */
+  async indicadores(
+    ano: number,
+    ctx: PessoasAuditContext,
+    agora = new Date(),
+  ): Promise<IndicadoresDoDashboard> {
+    const empresaId = this.empresaDaSessao(ctx);
+    const hoje = hojeEmSaoPaulo(agora);
+    const periodo = periodoDoRelatorio(ano, hoje);
+    if (periodo === null) {
+      throw new CamposRecusadosException([{ campo: "ano", motivo: "futura" }]);
+    }
+    const i = await indicadoresDoAno(this.prisma, empresaId, periodo, hoje);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { mapa, ...ausencias } = i.ausencias;
+    return {
+      ano,
+      periodo,
+      lidoEm: agora.toISOString(),
+      indicadores: { ...i, ausencias },
+    };
   }
 
   /** R-02 a R-04: selos, páginas reais (paginação a seco) e o arquivo. */
