@@ -42,6 +42,11 @@ export function pontosPercentuais(delta: number): string {
 
 /** "1 ano", "2 anos", "2,3 anos" (inteiro sem vírgula). */
 export function emAnos(v: number): string {
+  // Menos de 1 ano: em meses ("11 meses"), nunca "0,9 anos".
+  if (v < 0.95) {
+    const meses = Math.max(0, Math.round(v * 12));
+    return plural(meses, "mês", "meses");
+  }
   const arredondado = Math.round(v * 10) / 10;
   const texto = Number.isInteger(arredondado)
     ? String(arredondado)
@@ -238,9 +243,7 @@ export function linhasDaDistribuicao(d: DistribuicaoApi): LinhaDeBarra[] {
   ];
   return partes.map((p) => ({
     rotulo:
-      d.agrupados && p === d.agrupados
-        ? `Grupos com menos de 3 (${plural(d.agrupados.grupos, "grupo", "grupos")})`
-        : p.rotulo,
+      d.agrupados && p === d.agrupados ? "Grupos com menos de 3" : p.rotulo,
     valor: p.pessoas,
     texto: `${pessoas(p.pessoas)} · ${String(p.percentual)}%`,
   }));
@@ -306,7 +309,10 @@ export function DistribuicaoPorDimensao({
           >
             {ROTULO_DA_DIMENSAO[k]}
             <span className="dashboard__dimensao-total">
-              {String(indicadores.distribuicoes[k].itens.length)}
+              {String(
+                indicadores.distribuicoes[k].itens.length +
+                  (indicadores.distribuicoes[k].agrupados?.grupos ?? 0),
+              )}
             </span>
           </button>
         ))}
@@ -915,7 +921,10 @@ export function TurnoverMesAMes({
           },
         ]}
       />
-      <ol className="dashboard__turnover-meses" aria-label="Turnover de cada mês">
+      <ol
+        className="dashboard__turnover-meses"
+        aria-label="Turnover de cada mês"
+      >
         {q.porMes.map((m) => (
           <li key={m.mes} className="dashboard__turnover-mes">
             <span className="dashboard__turnover-mes-valor">
@@ -1370,4 +1379,3 @@ export function PesquisasDoAno({
 export function Grade({ children }: { readonly children: ReactNode }) {
   return <div className="dashboard__grade">{children}</div>;
 }
-

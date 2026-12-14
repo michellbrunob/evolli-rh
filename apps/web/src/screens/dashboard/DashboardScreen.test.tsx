@@ -4079,7 +4079,7 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
     render(<Tela podeGerarRelatorioAnual vistas={{ quadro: "tabela" }} />);
     await lido();
     const serie = bloco(SERIE);
-    expect(serie).toHaveTextContent("+10,0% eram 10 em janeiro/2026");
+    expect(serie).toHaveTextContent("+10,0% eram 10 em Jan/2026");
     const julho = within(serie).getByRole("row", { name: /^Julho/ });
     expect(julho).toHaveTextContent(/^Julho11.*8,7%$/);
     expect(serie).not.toHaveTextContent("enquanto os indicadores do ano");

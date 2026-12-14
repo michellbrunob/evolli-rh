@@ -359,6 +359,30 @@ repositório, nos testes, nos commits nem na PR.
     pessoas, custo por pessoa e horas extras ficam "—" até existir folha fechada no Evolli.
   - Clima e saúde: vem das pesquisas respondidas (eNPS, clima, saúde financeira), com no mínimo 3
     respostas, e das férias (regra da empresa).
-- **Feito:** em andamento, por fatias (API → Visão geral → Pessoas → Movimentação → Remuneração
-  → Clima e saúde).
-- **Situação:** em andamento.
+- **Feito (fatia 1):**
+  - API: `GET /v1/dashboard/indicadores?ano=` devolve os indicadores do relatório do ano em JSON
+    (só RH, DP e master na empresa ativa, sem cache, sem o mapa diário de ausências). Entraram a
+    distribuição por centro de custo e por área e o absenteísmo de cada mês.
+  - Visão geral: turnover no ano e absenteísmo do último mês, com a variação em p.p. contra o mês
+    anterior. O quadro mostra o crescimento ("eram N em Jan/AAAA"), os ativos no fim e o turnover
+    de cada mês, e a % de entradas nas movimentações. Distribuição com os botões Departamento,
+    Centro de custo, Área e Unidade. Entram o eNPS, Quem é o time e o tempo de casa completo
+    (média, mediana, 6 faixas, 1º ano, saídas antes de 90 dias, mais de 2 anos, 5 anos ou mais).
+  - Pessoas: indicadores (idade média, tempo de casa médio, mulheres na gestão, cadastros
+    completos), Quem é o time, Idade e gênero, Mulheres em cada nível, Pessoas por gestor, Onde
+    trabalham e Qualidade do cadastro, mais o tipo de vínculo de antes.
+  - Movimentação: indicadores (admissões, desligamentos, turnover, retenção de 90 dias), Turnover
+    mês a mês, Quem entrou e ficou e as movimentações por mês de antes.
+  - Remuneração: salário mediano, faixas salariais, benefícios (pessoas) e promoções. Custo de
+    pessoas, custo por pessoa e horas extras ficam "—" até a primeira folha fechada.
+  - Clima e saúde: eNPS, adesão às pesquisas, absenteísmo, férias vencidas, Férias (situação e
+    saídas programadas), Absenteísmo por tipo e Pesquisas do ano (clima, NR-1, saúde financeira).
+  - Quem não é RH, DP ou master vê Remuneração e Clima e saúde sem números, com o motivo.
+- **Falta (fatia 2, precisa de leitura nova na API):**
+  - funil de recrutamento dos últimos 90 dias;
+  - tempo até contratar, no geral e por área;
+  - custo dos benefícios no mês;
+  - clima por tema (dimensões);
+  - eNPS por departamento.
+- **Situação:** fatia 1 pronta. Testes: API (função pura e e2e 8/8) e tela (238 testes do
+  Dashboard), com prova de mutação.

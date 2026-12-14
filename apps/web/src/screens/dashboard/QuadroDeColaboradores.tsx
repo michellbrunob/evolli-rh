@@ -262,7 +262,7 @@ export function QuadroDeColaboradores({
                   {umaCasa(Math.abs(historico.crescimento))}%
                 </span>{" "}
                 eram {String(historico.ativosNoInicio)} em{" "}
-                {nomeDoMes(0).toLowerCase()}/{String(periodo.ano)}
+                {nomeDoMes(0).slice(0, 3)}/{String(periodo.ano)}
               </span>
             ) : null}
           </p>
