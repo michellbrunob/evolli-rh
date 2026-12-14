@@ -408,3 +408,12 @@ repositório, nos testes, nos commits nem na PR.
   - custo de pessoas, custo por departamento, para onde vai e horas extras: esperam a folha.
 - **Situação:** fatias 1, 2 e 3 prontas (c45318a2, 7651c791, fecb7635, ae75bd86, 74dec5f7). Testes: API (função pura e e2e 8/8) e tela (238 testes do
   Dashboard), com prova de mutação.
+
+### AJ-23 — Mensagem de êxito ao salvar a edição do colaborador
+
+- **Pedido:** ao clicar em Salvar alterações na edição do colaborador, a mensagem de êxito não aparece.
+- **Causa:** o "Alterações salvas." era um texto cinza depois do rodapé fixo, no fim do formulário:
+  ficava fora da área visível. O mesmo valia para "Foto enviada." e desativar/reativar.
+- **Feito:** o êxito vai para o aviso flutuante do sistema (✓ no canto inferior direito, some
+  sozinho). As mensagens de orientação e de falha que ficam na página passaram para antes do rodapé.
+- **Situação:** pronto; teste da tela com prova de mutação.

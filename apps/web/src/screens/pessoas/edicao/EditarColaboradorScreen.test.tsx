@@ -691,9 +691,11 @@ describe("T215 — Editar colaborador: Dados básicos", () => {
     expect(
       await within(rodape()).findByText("Última alteração em 23/11/2026"),
     ).toBeInTheDocument();
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Alterações salvas.",
-    );
+    const aviso = await screen.findByRole("status");
+    expect(aviso).toHaveTextContent("Alterações salvas.");
+    // T247 (AJ-23): o aviso flutuante no canto, e não um texto depois do
+    // rodapé fixo (fora da tela).
+    expect(aviso).toHaveClass("aviso-flutuante");
   });
 
   it("telefone pessoal vai aos contatos, no formato do servidor", async () => {

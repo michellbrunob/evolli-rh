@@ -82,6 +82,10 @@ import { diaCivilDeHoje, formatarInstante } from "../../../format/data";
 import { exibirTelefone } from "../../../format/mascaras";
 import { Dialog, IconButton, ListaDeEscolha } from "../../../ui";
 import {
+  AvisoFlutuante,
+  type ConteudoDoAviso,
+} from "../../../ui/AvisoFlutuante";
+import {
   IconeBanco,
   IconeCamposExtras,
   IconeDocumento,
@@ -363,6 +367,11 @@ export function EditarColaboradorScreen({
   const [erros, setErros] = useState<Erros>({});
   const [salvando, setSalvando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  // T247 (AJ-23): o êxito vai no aviso flutuante do canto, como no resto do
+  // sistema; texto depois do rodapé fixo ficava fora da tela.
+  const [exito, setExito] = useState<ConteudoDoAviso | null>(null);
+  const avisarExito = (titulo: string) =>
+    setExito((atual) => ({ id: (atual?.id ?? 0) + 1, titulo }));
   const [falha, setFalha] = useState<string | null>(null);
   // Como a referência: ponto em "Documentos" enquanto faltar obrigatório
   // (T217 — os obrigatórios da lista do vínculo do colaborador).
@@ -819,7 +828,7 @@ export function EditarColaboradorScreen({
       setCarga({ status: "dados", gravado: atual });
       setBasicos(dadosBasicosDe(atual));
       setEndereco(enderecoParaEdicao(atual.endereco));
-      setAviso("Alterações salvas.");
+      avisarExito("Alterações salvas.");
     } catch (erro) {
       // O que já foi gravado fica como gravado; o resto segue pendente.
       setCarga({ status: "dados", gravado: atual });
@@ -872,7 +881,7 @@ export function EditarColaboradorScreen({
             }
           : c,
       );
-      setAviso("Foto enviada.");
+      avisarExito("Foto enviada.");
     } catch {
       setFalhaDaFoto(
         "Não foi possível enviar a foto. Use PNG ou JPG de até 5 MB.",
@@ -916,7 +925,7 @@ export function EditarColaboradorScreen({
           ? await desativarColaborador(colaboradorId)
           : await reativarColaborador(colaboradorId);
       setDesativadoAgora(resposta.desativado);
-      setAviso(
+      avisarExito(
         resposta.desativado
           ? "Colaborador desativado."
           : "Colaborador reativado.",
@@ -1605,6 +1614,16 @@ export function EditarColaboradorScreen({
           ) : null}
         </div>
 
+        {aviso ? (
+          <p className="editar-colaborador__aviso" role="status">
+            {aviso}
+          </p>
+        ) : null}
+        {falha ? (
+          <p className="editar-colaborador__falha-texto" role="alert">
+            {falha}
+          </p>
+        ) : null}
         <div
           className="cadastro-etapas__rodape editar-colaborador__rodape"
           role="region"
@@ -1635,17 +1654,8 @@ export function EditarColaboradorScreen({
             </Button>
           </div>
         </div>
-        {aviso ? (
-          <p className="editar-colaborador__aviso" role="status">
-            {aviso}
-          </p>
-        ) : null}
-        {falha ? (
-          <p className="editar-colaborador__falha-texto" role="alert">
-            {falha}
-          </p>
-        ) : null}
       </form>
+      <AvisoFlutuante aviso={exito} onFechar={() => setExito(null)} />
     </div>
   );
 }
