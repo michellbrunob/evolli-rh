@@ -1,0 +1,446 @@
+/**
+ * T258 — cliente da Folha de Pagamento (docs/decisions/t258-folha-de-pagamento.md).
+ *
+ *   GET   /v1/folha/configuracao                        datas, responsável, integrações
+ *   PUT   /v1/folha/configuracao
+ *   GET   /v1/folha/rubricas                            rubricas da empresa
+ *   POST  /v1/folha/rubricas
+ *   PATCH /v1/folha/rubricas/:rubricaId
+ *   GET   /v1/folha/competencias?ano=AAAA               os 12 meses do ano
+ *   POST  /v1/folha/competencias                        abrir a competência
+ *   GET   /v1/folha/:folhaId                            a folha (prévia ou fechada)
+ *   GET   /v1/folha/:folhaId/historico
+ *   GET   /v1/folha/:folhaId/holerites
+ *   POST  /v1/folha/:folhaId/sincronizar
+ *   POST  /v1/folha/:folhaId/pessoas                    incluir pessoas
+ *   GET   /v1/folha/:folhaId/pessoas/:folhaPessoaId     prévia individual
+ *   POST  /v1/folha/:folhaId/pessoas/:folhaPessoaId/remover
+ *   POST  /v1/folha/:folhaId/pessoas/:folhaPessoaId/lancamentos
+ *   PATCH/DELETE /v1/folha/:folhaId/lancamentos/:lancamentoId
+ *   POST  /v1/folha/:folhaId/{enviar-para-conferencia,devolver-para-ajustes,fechar,reabrir}
+ *
+ * Valores em centavos inteiros na leitura; na escrita, texto "1234.56".
+ */
+import {
+  clearCsrfToken,
+  descartarTokenSeDesatualizado,
+  repetirSeTokenDesatualizado,
+  tokenCsrfParaGravacao,
+} from "./csrfClient";
+
+export type SituacaoDaFolha = "aberta" | "em_conferencia" | "fechada";
+export type NaturezaDaRubrica = "provento" | "desconto" | "informativa";
+export type OrigemDoLancamento =
+  "cadastro" | "beneficio" | "manual" | "contabilidade";
+export type ResponsavelDaFolha =
+  "equipe_interna" | "escritorio_externo" | "software";
+export type TipoDeEventoDaFolha =
+  | "aberta"
+  | "sincronizada"
+  | "pessoas_incluidas"
+  | "pessoa_removida"
+  | "enviada_para_conferencia"
+  | "devolvida_para_ajustes"
+  | "fechada"
+  | "reaberta";
+export type CodigoDeInconsistencia =
+  | "sem_salario_base"
+  | "liquido_negativo"
+  | "liquido_zerado"
+  | "editado_manualmente"
+  | "admitido_no_mes"
+  | "desligado_no_mes"
+  | "alteracao_salarial_no_mes"
+  | "ferias_no_mes"
+  | "ausencia_no_mes"
+  | "encargos_nao_informados"
+  | "ativo_fora_da_folha";
+export type MotivoForaDaFolha =
+  | "admissao_depois"
+  | "desligado_antes"
+  | "sem_admissao"
+  | "removida"
+  | "nao_incluida";
+
+export interface Totais {
+  readonly proventos: number;
+  readonly descontos: number;
+  readonly informativos: number;
+  readonly liquido: number;
+}
+
+export interface Inconsistencia {
+  readonly codigo: CodigoDeInconsistencia;
+  readonly nivel: "bloqueia" | "alerta";
+}
+
+export interface IntegracaoDaFolha {
+  readonly id: "ponto" | "esocial" | "contabilidade";
+  readonly situacao: "aguardando_decisao";
+}
+
+export interface ConfiguracaoDaFolha {
+  readonly configurada: boolean;
+  readonly diaFechamento: number | null;
+  readonly diaPagamento: number | null;
+  readonly responsavel: ResponsavelDaFolha | null;
+  readonly responsavelNome: string | null;
+  readonly observacao: string | null;
+  readonly integracoes: readonly IntegracaoDaFolha[];
+}
+
+export interface RubricaDaFolha {
+  readonly id: string;
+  readonly codigo: string;
+  readonly nome: string;
+  readonly natureza: NaturezaDaRubrica;
+  readonly sistema: boolean;
+  readonly somenteInformada: boolean;
+  readonly automatica: boolean;
+  readonly ativa: boolean;
+}
+
+export interface MesDoAno {
+  readonly competencia: string;
+  readonly folhaId: string | null;
+  readonly situacao: SituacaoDaFolha | null;
+  readonly pessoas: number;
+  readonly totais: Totais | null;
+  readonly dataFechamento: string | null;
+  readonly dataPagamento: string | null;
+}
+
+export interface OcorrenciaDaPessoa {
+  readonly ausenciaId: string;
+  readonly tipo: string;
+  readonly motivo: string | null;
+  readonly inicio: string;
+  readonly fim: string | null;
+  readonly diasNoMes: number;
+}
+
+export interface PessoaDaFolha {
+  readonly folhaPessoaId: string;
+  readonly vinculoId: string;
+  readonly colaboradorId: string;
+  readonly nome: string;
+  readonly matricula: string | null;
+  readonly tipoVinculo: string;
+  readonly cargo: string | null;
+  readonly departamento: string | null;
+  readonly dataAdmissao: string | null;
+  readonly dataDesligamento: string | null;
+  readonly salarioBase: number | null;
+  readonly totais: Totais;
+  readonly inconsistencias: readonly Inconsistencia[];
+  readonly ocorrencias: readonly OcorrenciaDaPessoa[];
+  readonly editadosManualmente: number;
+}
+
+export interface ForaDaFolha {
+  readonly vinculoId: string;
+  readonly colaboradorId: string;
+  readonly nome: string;
+  readonly tipoVinculo: string;
+  readonly motivo: MotivoForaDaFolha;
+  readonly podeIncluir: boolean;
+}
+
+export interface PorRubrica {
+  readonly rubricaId: string;
+  readonly codigo: string;
+  readonly nome: string;
+  readonly natureza: NaturezaDaRubrica;
+  readonly pessoas: number;
+  readonly centavos: number;
+}
+
+export interface FolhaDaCompetencia {
+  readonly id: string;
+  readonly competencia: string;
+  readonly situacao: SituacaoDaFolha;
+  readonly versao: number;
+  readonly dataFechamento: string | null;
+  readonly dataPagamento: string | null;
+  readonly responsavel: ResponsavelDaFolha | null;
+  readonly responsavelNome: string | null;
+  readonly abertaEm: string;
+  readonly abertaPor: string | null;
+  readonly enviadaConferenciaEm: string | null;
+  readonly enviadaConferenciaPor: string | null;
+  readonly fechadaEm: string | null;
+  readonly fechadaPor: string | null;
+  readonly reaberturas: number;
+  readonly totais: Totais;
+  readonly pessoas: readonly PessoaDaFolha[];
+  readonly fora: readonly ForaDaFolha[];
+  readonly porRubrica: readonly PorRubrica[];
+  readonly conferencia: {
+    readonly bloqueios: number;
+    readonly alertas: number;
+    readonly porCodigo: Readonly<Record<string, number>>;
+    readonly resultado: "pode_fechar" | "falta_ciencia" | "bloqueado";
+  };
+  readonly permissoes: {
+    readonly editar: boolean;
+    readonly conduzir: boolean;
+    readonly reabrir: boolean;
+  };
+}
+
+export interface HistoricoDoLancamento {
+  readonly acao: "criado" | "alterado" | "removido";
+  readonly origem: OrigemDoLancamento;
+  readonly valorAnterior: number | null;
+  readonly valorNovo: number | null;
+  readonly justificativa: string | null;
+  readonly por: string | null;
+  readonly em: string;
+}
+
+export interface LancamentoDaFolha {
+  readonly id: string;
+  readonly rubricaId: string;
+  readonly codigo: string;
+  readonly rubrica: string;
+  readonly natureza: NaturezaDaRubrica;
+  readonly descricao: string | null;
+  readonly quantidade: string | null;
+  readonly centavos: number;
+  readonly origem: OrigemDoLancamento;
+  readonly memoria: string;
+  readonly editadoManualmente: boolean;
+  readonly historico: readonly HistoricoDoLancamento[];
+}
+
+export interface PreviaDaPessoa {
+  readonly folhaId: string;
+  readonly competencia: string;
+  readonly situacao: SituacaoDaFolha;
+  readonly versao: number;
+  readonly pessoa: PessoaDaFolha;
+  readonly lancamentos: readonly LancamentoDaFolha[];
+  readonly memoria: readonly string[];
+  readonly mesAnterior: {
+    readonly competencia: string;
+    readonly liquido: number;
+  } | null;
+  readonly anterior: string | null;
+  readonly proxima: string | null;
+  readonly permissoes: { readonly editar: boolean };
+}
+
+export interface EventoDaFolha {
+  readonly tipo: TipoDeEventoDaFolha;
+  readonly justificativa: string | null;
+  readonly quantidade: number | null;
+  readonly por: string | null;
+  readonly em: string;
+}
+
+export interface HoleriteDaFolha {
+  readonly folhaPessoaId: string;
+  readonly colaboradorId: string;
+  readonly nome: string;
+  readonly enviados: number;
+}
+
+export interface ConfiguracaoParaSalvar {
+  readonly diaFechamento: number | null;
+  readonly diaPagamento: number | null;
+  readonly responsavel: ResponsavelDaFolha | null;
+  readonly responsavelNome: string | null;
+  readonly observacao: string | null;
+}
+
+export interface NovoLancamento {
+  readonly rubricaId: string;
+  /** "1234.56" */
+  readonly valor: string;
+  readonly quantidade?: string | null;
+  readonly descricao?: string | null;
+}
+
+export interface AjusteDoLancamento {
+  readonly valor: string;
+  readonly quantidade?: string | null;
+  readonly descricao?: string | null;
+  readonly justificativa?: string;
+}
+
+/** Recusa da Folha: o código fixo e os campos (nome → motivo). */
+export class ErroDaFolha extends Error {
+  readonly codigo: string | null;
+  readonly campos: Readonly<Record<string, string>>;
+
+  constructor(
+    readonly status: number,
+    corpo: unknown,
+  ) {
+    super("Erro na requisição da folha.");
+    this.name = "ErroDaFolha";
+    const c = (typeof corpo === "object" && corpo !== null ? corpo : {}) as {
+      codigo?: unknown;
+      camposDaFolha?: unknown;
+    };
+    this.codigo = typeof c.codigo === "string" ? c.codigo : null;
+    const campos: Record<string, string> = {};
+    if (Array.isArray(c.camposDaFolha)) {
+      for (const item of c.camposDaFolha) {
+        const i = item as { campo?: unknown; motivo?: unknown };
+        if (typeof i.campo === "string" && typeof i.motivo === "string") {
+          campos[i.campo] = i.motivo;
+        }
+      }
+    }
+    this.campos = campos;
+  }
+}
+
+type Metodo = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+async function pedir<T>(
+  rota: string,
+  metodo: Metodo = "GET",
+  corpo?: unknown,
+): Promise<T> {
+  const escrita = metodo !== "GET";
+  const enviar = async () =>
+    fetch(`/v1${rota}`, {
+      method: metodo,
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        ...(corpo !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(escrita ? { "x-csrf-token": await tokenCsrfParaGravacao() } : {}),
+      },
+      ...(corpo !== undefined ? { body: JSON.stringify(corpo) } : {}),
+    });
+  const res = escrita
+    ? await repetirSeTokenDesatualizado(enviar)
+    : await enviar();
+  if (res.status === 401) clearCsrfToken();
+  if (escrita) await descartarTokenSeDesatualizado(res);
+  if (!res.ok) {
+    throw new ErroDaFolha(res.status, await res.json().catch(() => ({})));
+  }
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+const f = (folhaId: string) => `/folha/${encodeURIComponent(folhaId)}`;
+
+export const folhaClient = {
+  configuracao: () => pedir<ConfiguracaoDaFolha>("/folha/configuracao"),
+  salvarConfiguracao: (c: ConfiguracaoParaSalvar) =>
+    pedir<ConfiguracaoDaFolha>("/folha/configuracao", "PUT", c),
+  rubricas: () => pedir<RubricaDaFolha[]>("/folha/rubricas"),
+  criarRubrica: (r: {
+    codigo: string;
+    nome: string;
+    natureza: NaturezaDaRubrica;
+  }) => pedir<RubricaDaFolha>("/folha/rubricas", "POST", r),
+  alterarRubrica: (rubricaId: string, r: { nome?: string; ativa?: boolean }) =>
+    pedir<RubricaDaFolha>(
+      `/folha/rubricas/${encodeURIComponent(rubricaId)}`,
+      "PATCH",
+      r,
+    ),
+  ano: (ano: number) =>
+    pedir<MesDoAno[]>(`/folha/competencias?ano=${encodeURIComponent(ano)}`),
+  abrir: (competencia: string) =>
+    pedir<{ folhaId: string; criada: boolean }>("/folha/competencias", "POST", {
+      competencia,
+    }),
+  folha: (folhaId: string) => pedir<FolhaDaCompetencia>(f(folhaId)),
+  historico: (folhaId: string) =>
+    pedir<EventoDaFolha[]>(`${f(folhaId)}/historico`),
+  holerites: (folhaId: string) =>
+    pedir<HoleriteDaFolha[]>(`${f(folhaId)}/holerites`),
+  sincronizar: (folhaId: string, versao: number) =>
+    pedir<{ mudancas: number }>(`${f(folhaId)}/sincronizar`, "POST", {
+      versao,
+    }),
+  incluirPessoas: (folhaId: string, versao: number, vinculoIds: string[]) =>
+    pedir<{ incluidas: number }>(`${f(folhaId)}/pessoas`, "POST", {
+      versao,
+      vinculoIds,
+    }),
+  pessoa: (folhaId: string, folhaPessoaId: string) =>
+    pedir<PreviaDaPessoa>(
+      `${f(folhaId)}/pessoas/${encodeURIComponent(folhaPessoaId)}`,
+    ),
+  removerPessoa: (
+    folhaId: string,
+    folhaPessoaId: string,
+    versao: number,
+    motivo: string | null,
+  ) =>
+    pedir<void>(
+      `${f(folhaId)}/pessoas/${encodeURIComponent(folhaPessoaId)}/remover`,
+      "POST",
+      { versao, ...(motivo ? { motivo } : {}) },
+    ),
+  lancar: (
+    folhaId: string,
+    folhaPessoaId: string,
+    versao: number,
+    l: NovoLancamento,
+  ) =>
+    pedir<{ lancamentoId: string }>(
+      `${f(folhaId)}/pessoas/${encodeURIComponent(folhaPessoaId)}/lancamentos`,
+      "POST",
+      { versao, ...l },
+    ),
+  alterarLancamento: (
+    folhaId: string,
+    lancamentoId: string,
+    versao: number,
+    a: AjusteDoLancamento,
+  ) =>
+    pedir<void>(
+      `${f(folhaId)}/lancamentos/${encodeURIComponent(lancamentoId)}`,
+      "PATCH",
+      { versao, ...a },
+    ),
+  removerLancamento: (
+    folhaId: string,
+    lancamentoId: string,
+    versao: number,
+    justificativa?: string,
+  ) =>
+    pedir<void>(
+      `${f(folhaId)}/lancamentos/${encodeURIComponent(lancamentoId)}`,
+      "DELETE",
+      { versao, ...(justificativa ? { justificativa } : {}) },
+    ),
+  enviarParaConferencia: (folhaId: string, versao: number) =>
+    pedir<{ situacao: SituacaoDaFolha }>(
+      `${f(folhaId)}/enviar-para-conferencia`,
+      "POST",
+      { versao },
+    ),
+  devolverParaAjustes: (
+    folhaId: string,
+    versao: number,
+    justificativa?: string,
+  ) =>
+    pedir<{ situacao: SituacaoDaFolha }>(
+      `${f(folhaId)}/devolver-para-ajustes`,
+      "POST",
+      { versao, ...(justificativa ? { justificativa } : {}) },
+    ),
+  fechar: (folhaId: string, versao: number, cienteDosAlertas: boolean) =>
+    pedir<{ situacao: SituacaoDaFolha }>(`${f(folhaId)}/fechar`, "POST", {
+      versao,
+      cienteDosAlertas,
+    }),
+  reabrir: (folhaId: string, versao: number, justificativa: string) =>
+    pedir<{ situacao: SituacaoDaFolha }>(`${f(folhaId)}/reabrir`, "POST", {
+      versao,
+      justificativa,
+    }),
+};
+
+export type ClienteDaFolha = typeof folhaClient;

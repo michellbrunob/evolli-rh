@@ -491,6 +491,22 @@ export const GRUPOS: readonly GrupoNavegacao[] = [
     ],
   },
   {
+    // T258 — Folha de Pagamento (Remuneração › Folha de Pagamento): a folha
+    // de cada competência, da abertura ao fechamento. RH e DP operam; o
+    // master técnico não recebe conteúdo remuneratório (o servidor nega).
+    titulo: "Folha de Pagamento",
+    icone: "folha",
+    destinos: [
+      {
+        id: "folha-de-pagamento",
+        label: "Folha de Pagamento",
+        subRotulo: "Competências, conferência e fechamento",
+        estado: "funcional",
+        papeis: ["rh", "dp"],
+      },
+    ],
+  },
+  {
     // T215 — Benefícios (Remuneração › Benefícios): o módulo da empresa
     // (lista por competência, assistente, detalhe com o valor de cada pessoa).
     // RH e DP operam; o servidor decide cada requisição.
@@ -988,6 +1004,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "importar-colaboradores",
     "politicas-ferias",
     "beneficios",
+    // T258 — Folha de Pagamento: RH e DP (o master técnico não).
+    "folha-de-pagamento",
     // T224 — Portal do colaborador (convites e aprovação de dados).
     "portal-colaborador",
     // T229 — Recrutamento: só RH e o master técnico.
@@ -1028,6 +1046,8 @@ const CAPACIDADE_FUNCIONAL_POR_PAPEL: Readonly<
     "importar-colaboradores",
     "politicas-ferias",
     "beneficios",
+    // T258 — Folha de Pagamento: RH e DP (o master técnico não).
+    "folha-de-pagamento",
     // T224 — Portal do colaborador (convites e aprovação de dados).
     "portal-colaborador",
     "pesquisas",

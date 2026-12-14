@@ -185,6 +185,8 @@ import {
   ROADMAP_TITULO_ID,
   RoadmapModulo,
 } from "../screens/roadmap/RoadmapModulo";
+import { FOLHA_TITULO_ID, FolhaModulo } from "../screens/folha/FolhaModulo";
+import { rotaDaFolhaDoFragmento } from "../screens/folha/rotasDaFolha";
 import {
   DESENVOLVIMENTO_TITULO_ID,
   DesenvolvimentoModulo,
@@ -365,8 +367,19 @@ function rotaDoExibido(
     return paginaDoSuporteVista ?? rotaDoDestino(destinoId);
   }
   paginaDoSuporteVista = null;
+  // T258 — a Folha tem ano, competência, prévia e configuração: a página do
+  // endereço fica (lembrada, como no Suporte, para a remontagem do shell).
+  if (destinoId === "folha-de-pagamento") {
+    const atual = window.location.hash;
+    if (rotaDaFolhaDoFragmento(atual) !== null) paginaDaFolhaVista = atual;
+    return paginaDaFolhaVista ?? rotaDoDestino(destinoId);
+  }
+  paginaDaFolhaVista = null;
   return rotaDoDestino(destinoId);
 }
+
+/** T258 — a página da Folha na tela. */
+let paginaDaFolhaVista: string | null = null;
 
 /** T224 — a página do Portal do RH na tela (inicial ou "Convidar o time"). */
 let paginaDoPortalRhVista: string | null = null;
@@ -441,6 +454,8 @@ const TITULO_ID_POR_DESTINO: Record<string, string> = {
   "importar-colaboradores": IMPORTAR_COLABORADORES_TITULO_ID,
   "politicas-ferias": POLITICAS_FERIAS_TITULO_ID,
   beneficios: BENEFICIOS_TITULO_ID,
+  // T258 — a Folha de Pagamento (todas as páginas: o mesmo id).
+  "folha-de-pagamento": FOLHA_TITULO_ID,
   pesquisas: PESQUISAS_TITULO_ID,
   calendario: CALENDARIO_TITULO_ID,
   // T238 — o Suporte (lista, novo e chamado: o mesmo título).
@@ -921,6 +936,16 @@ function conteudoDoDestino(
   if (destinoId === "suporte") {
     // T238 — Suporte: quem atende vem do servidor (a caixa do master).
     return <SuporteModulo />;
+  }
+  if (destinoId === "folha-de-pagamento") {
+    // T258 — Folha de Pagamento: o que cada papel pode vem do servidor.
+    return (
+      <FolhaModulo
+        onAbrirFicha={(colaboradorId) => {
+          window.location.hash = rotaDaFicha({ colaboradorId, aba: "dados" });
+        }}
+      />
+    );
   }
   if (destinoId === "roadmap") {
     // T241 — Roadmap: a curadoria (master) vem do servidor.

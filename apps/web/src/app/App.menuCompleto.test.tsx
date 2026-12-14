@@ -31,6 +31,32 @@ import {
 } from "../test/viewport";
 import { listarEmpresasDoContexto } from "../api/contextoEmpresarialClient";
 
+// T258 — um item em desenvolvimento fictício no fim de Remuneração, para
+// cobrir o aviso, a dica e o trilho sem depender de um módulo real.
+vi.mock("./menuLateral", async () => {
+  const real =
+    await vi.importActual<typeof import("./menuLateral")>("./menuLateral");
+  const { IconeFolha } =
+    await vi.importActual<typeof import("../ui/icones")>("../ui/icones");
+  const futuro = {
+    tipo: "em-desenvolvimento" as const,
+    id: "modulo-futuro",
+    rotulo: "Módulo futuro",
+    icone: IconeFolha,
+    papeis: real.PAPEIS_OPERACAO_DE_PESSOAS,
+  };
+  const menu = real.MENU_LATERAL.map((secao) =>
+    secao.id === "remuneracao"
+      ? { ...secao, entradas: [...secao.entradas, futuro] }
+      : secao,
+  );
+  return {
+    ...real,
+    MENU_LATERAL: menu,
+    entradasEmDesenvolvimento: () => [{ id: futuro.id, rotulo: futuro.rotulo }],
+  };
+});
+
 vi.mock("../api/contextoEmpresarialClient", async () => {
   const actual = await vi.importActual<
     typeof import("../api/contextoEmpresarialClient")
@@ -49,8 +75,11 @@ const MENSAGEM =
 // T216 — Pesquisas virou módulo (sai da lista). T224 — o Portal também.
 // T234 — o Calendário também. T236 — o Hub de Benefícios saiu do menu.
 // T238 — o Suporte virou módulo: saiu dos itens em desenvolvimento.
-// T241 — o Roadmap também: sobra a Folha de Pagamento.
-const ITENS_EM_DESENVOLVIMENTO = ["Folha de Pagamento"];
+// T241 — o Roadmap também: sobrou a Folha de Pagamento.
+// T258 — a Folha de Pagamento virou módulo: nada real fica em
+// desenvolvimento. O mecanismo continua coberto por um item fictício, só
+// deste arquivo (ver o vi.mock de "./menuLateral").
+const ITENS_EM_DESENVOLVIMENTO = ["Módulo futuro"];
 
 const navegacao = () =>
   screen.getByRole("navigation", { name: "Navegação do painel" });
@@ -221,11 +250,11 @@ describe("T209 — menu completo no desktop (expandido)", () => {
 
   it("ponteiro e foco mostram a dica com a explicação", () => {
     render(<App papelDoAtor="rh" />);
-    act(() => item("Folha de Pagamento").focus());
+    act(() => item("Módulo futuro").focus());
     expect(document.querySelector(".dica-trilho")).toHaveTextContent(MENSAGEM);
-    act(() => item("Folha de Pagamento").blur());
+    act(() => item("Módulo futuro").blur());
     expect(document.querySelector(".dica-trilho")).toBeNull();
-    fireEvent.pointerOver(item("Folha de Pagamento"));
+    fireEvent.pointerOver(item("Módulo futuro"));
     expect(document.querySelector(".dica-trilho")).toHaveTextContent(MENSAGEM);
   });
 
@@ -292,7 +321,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
       });
     try {
       render(<App papelDoAtor="rh" />);
-      fireEvent.click(item("Folha de Pagamento"));
+      fireEvent.click(item("Módulo futuro"));
       await waitFor(() => expect(visibilidadeNoFoco.length).toBeGreaterThan(0));
       expect(visibilidadeNoFoco).not.toContain("hidden");
     } finally {
@@ -302,7 +331,7 @@ describe("T209 — menu completo no desktop (expandido)", () => {
 
   it("o botão 'Fechar' do aviso também devolve o foco ao item", () => {
     render(<App papelDoAtor="rh" />);
-    const botao = item("Folha de Pagamento");
+    const botao = item("Módulo futuro");
     fireEvent.click(botao);
     fireEvent.click(
       within(aviso()!).getByRole("button", { name: "Fechar aviso" }),
@@ -314,8 +343,8 @@ describe("T209 — menu completo no desktop (expandido)", () => {
   // T241 — com um só item em desenvolvimento, acionar de novo não empilha.
   it("um aviso por vez: acionar o item de novo não empilha avisos", () => {
     render(<App papelDoAtor="rh" />);
-    fireEvent.click(item("Folha de Pagamento"));
-    fireEvent.click(item("Folha de Pagamento"));
+    fireEvent.click(item("Módulo futuro"));
+    fireEvent.click(item("Módulo futuro"));
     expect(
       screen.queryAllByRole("dialog", { name: "Em desenvolvimento" }).length,
     ).toBeLessThanOrEqual(1);
@@ -417,6 +446,31 @@ describe("T209 — menu completo no desktop (expandido)", () => {
     expect(aviso()).toBeNull();
   });
 
+  it.each(["rh", "dp"] as const)(
+    "T258 — %s: Folha de Pagamento é módulo e abre pela URL própria",
+    (papel) => {
+      render(<App papelDoAtor={papel} destinoInicial="dashboard" />);
+      const folha = item("Folha de Pagamento");
+      expect(folha).not.toHaveAttribute("aria-disabled");
+      expect(folha).not.toHaveTextContent("Em desenvolvimento");
+      fireEvent.click(folha);
+      expect(window.location.hash).toBe("#/folha");
+      expect(tituloDaTela()).toBe("Folha de Pagamento");
+    },
+  );
+
+  it.each(["master_tecnico", "gestor", "financeiro", "colaborador"] as const)(
+    "T258 — %s: sem Folha de Pagamento no menu (conteúdo remuneratório)",
+    (papel) => {
+      render(<App papelDoAtor={papel} />);
+      expect(
+        within(navegacao()).queryByRole("button", {
+          name: /^Folha de Pagamento/,
+        }),
+      ).toBeNull();
+    },
+  );
+
   it("T241 — o colaborador não tem Roadmap no menu", () => {
     render(<App papelDoAtor="colaborador" />);
     expect(
@@ -455,9 +509,9 @@ describe("T209 — menu completo no trilho recolhido", () => {
         `${rotulo} — ${MENSAGEM}`,
       );
     }
-    act(() => item("Folha de Pagamento").focus());
+    act(() => item("Módulo futuro").focus());
     expect(document.querySelector(".dica-trilho")).toHaveTextContent(
-      `Folha de Pagamento — ${MENSAGEM}`,
+      `Módulo futuro — ${MENSAGEM}`,
     );
     // Cabeçalhos e seções viram ícones com nome na dica.
     expect(
@@ -468,7 +522,7 @@ describe("T209 — menu completo no trilho recolhido", () => {
   it("acionar no trilho abre o aviso e mantém o menu recolhido; Escape devolve o foco", () => {
     render(<App papelDoAtor="rh" />);
     recolher();
-    const botao = item("Folha de Pagamento");
+    const botao = item("Módulo futuro");
     act(() => botao.focus());
     fireEvent.click(botao);
     expect(aviso()).toHaveTextContent(MENSAGEM);
@@ -488,7 +542,7 @@ describe("T209 — menu completo na gaveta do celular (375 px)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Menu" }));
     const gaveta = screen.getByRole("dialog", { name: "Menu de navegação" });
     const botao = within(gaveta).getByRole("button", {
-      name: /^Folha de Pagamento/,
+      name: /^Módulo futuro/,
     });
     act(() => botao.focus());
     fireEvent.click(botao);
@@ -524,8 +578,8 @@ describe("T209 — menu compacto: uma linha por item", () => {
     expect(item("Colaboradores")).toHaveAccessibleName(
       "Colaboradores Consulta, ficha e vida funcional",
     );
-    expect(item("Folha de Pagamento")).toHaveAccessibleName(
-      "Folha de Pagamento Em desenvolvimento",
+    expect(item("Módulo futuro")).toHaveAccessibleName(
+      "Módulo futuro Em desenvolvimento",
     );
   });
 

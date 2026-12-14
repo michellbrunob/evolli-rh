@@ -149,7 +149,7 @@ describe("T211 — menu por papel (correção final)", () => {
       "Pesquisas",
       "Calendário",
       "Liderança",
-      "Folha de Pagamento",
+      // T258 — a Folha de Pagamento não: conteúdo remuneratório.
       "Benefícios",
       "Suporte",
       // T215 — Segurança, logo acima de Roadmap.
@@ -320,6 +320,8 @@ describe("T211 — árvore do menu", () => {
       // T234 — Calendário (Pessoas › Calendário).
       "Calendário",
       "Liderança",
+      // T258 — Folha de Pagamento (Remuneração).
+      "Folha de Pagamento",
       // T215 — Benefícios (Remuneração).
       "Benefícios",
       // T238 — Suporte (rodapé, antes de Segurança).
