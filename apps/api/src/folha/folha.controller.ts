@@ -37,7 +37,7 @@ const UUID = new ParseUUIDPipe({ version: "4" });
 
 /**
  * T258 — Folha de Pagamento (Remuneração › Folha de Pagamento). RH e DP leem
- * e operam na empresa ativa; reabrir é do RH; o master técnico (cargo de
+ * e operam na empresa ativa; o financeiro só lê e exporta; reabrir é do RH; o master técnico (cargo de
  * confiança) tem o acesso do RH (F9, decisão de 14/12/2026). A empresa vem da sessão. Parâmetros nunca se chamam `id` (o
  * `AuthorizationGuard` o trataria como conta de acesso). Tudo `no-store`.
  */
@@ -137,6 +137,38 @@ export class FolhaController {
     @Req() req: Request,
   ) {
     return this.folha.abrir(objeto(corpo), this.ctx(actor, req));
+  }
+
+  @Get("competencias/previa")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "read")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    summary: "Primeira folha: quem entra e a soma dos salários do cadastro",
+  })
+  previaDaAbertura(
+    @Query("competencia") competencia: string | undefined,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.folha.previaDaAbertura(competencia, this.ctx(actor, req));
+  }
+
+  @Post(":folhaId/excluir")
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "alter")
+  @Header("Cache-Control", "no-store")
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Exclui a folha não fechada (a competência volta a não criada)",
+  })
+  excluir(
+    @Param("folhaId", UUID) folhaId: string,
+    @Body() corpo: unknown,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.folha.excluir(folhaId, objeto(corpo), this.ctx(actor, req));
   }
 
   @Get(":folhaId")

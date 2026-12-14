@@ -1006,6 +1006,7 @@ enum AuditAction {
   folha_devolvida_para_ajustes   @map("folha.devolvida.ajustes")
   folha_fechada                  @map("folha.fechada")
   folha_reaberta                 @map("folha.reaberta")
+  folha_excluida                 @map("folha.excluida")
 }
 
 enum AuditResult {
@@ -6131,15 +6132,17 @@ enum TipoEventoFolha {
 
 /// T258 — configuração única da folha da empresa (R-258-02).
 model FolhaConfiguracao {
-  empresaId       String            @id @map("empresa_id")
-  diaFechamento   Int?              @map("dia_fechamento")
-  diaPagamento    Int?              @map("dia_pagamento")
-  responsavel     ResponsavelFolha?
-  responsavelNome String?           @map("responsavel_nome")
-  observacao      String?
-  atualizadoPorId String            @map("atualizado_por_id")
-  criadoEm        DateTime          @default(now()) @map("criado_em")
-  atualizadoEm    DateTime          @updatedAt @map("atualizado_em")
+  empresaId            String            @id @map("empresa_id")
+  diaFechamento        Int?              @map("dia_fechamento")
+  diaPagamento         Int?              @map("dia_pagamento")
+  /// true = paga no mês seguinte ao da competência; false = no mesmo mês.
+  pagamentoMesSeguinte Boolean?          @map("pagamento_mes_seguinte")
+  responsavel          ResponsavelFolha?
+  responsavelNome      String?           @map("responsavel_nome")
+  observacao           String?
+  atualizadoPorId      String            @map("atualizado_por_id")
+  criadoEm             DateTime          @default(now()) @map("criado_em")
+  atualizadoEm         DateTime          @updatedAt @map("atualizado_em")
 
   empresa Empresa @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
 
@@ -6188,6 +6191,9 @@ model FolhaPagamento {
   fechadaPorId            String?           @map("fechada_por_id")
   fechadaEm               DateTime?         @map("fechada_em")
   reaberturas             Int               @default(0)
+  /// Exclusão lógica (só folha não fechada); a competência volta a "não criada".
+  excluidaEm              DateTime?         @map("excluida_em")
+  excluidaPorId           String?           @map("excluida_por_id")
   atualizadoEm            DateTime          @updatedAt @map("atualizado_em")
 
   empresa     Empresa           @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
@@ -6195,8 +6201,10 @@ model FolhaPagamento {
   lancamentos FolhaLancamento[]
   eventos     FolhaEvento[]
 
-  @@unique([empresaId, competencia])
+  /// Uma folha viva por competência: índice parcial na migração
+  /// (folha_pagamento_viva_key, WHERE excluida_em IS NULL).
   @@unique([id, empresaId])
+  @@index([empresaId, competencia])
   @@map("folha_pagamento")
 }
 

@@ -20,6 +20,8 @@ import {
 } from "./recusa-da-folha";
 import {
   centavosDe,
+  anoMes,
+  avancarData,
   competenciaAnterior,
   competenciaDe,
   competenciaValida,
@@ -31,6 +33,8 @@ import {
   inconsistenciasDaPessoa,
   inicioDaCompetencia,
   justificativaValida,
+  mesesEntre,
+  pagamentoForaDoPrazo,
   proximaSituacao,
   reaisDe,
   somarTotais,
@@ -113,6 +117,8 @@ const NATUREZAS: readonly NaturezaRubricaFolha[] = [
 ];
 /** Ausências que viram ocorrência na folha (home office não é ausência). */
 const TIPOS_SEM_OCORRENCIA = new Set(["home_office"]);
+const UUID_V4 =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TRANSACAO = { timeout: 60_000, maxWait: 10_000 } as const;
 
 // ------------------------------------------------------------------ contratos
@@ -126,9 +132,12 @@ export interface ConfiguracaoDaFolhaApi {
   configurada: boolean;
   diaFechamento: number | null;
   diaPagamento: number | null;
+  pagamentoMesSeguinte: boolean | null;
   responsavel: ResponsavelFolha | null;
   responsavelNome: string | null;
   observacao: string | null;
+  /** Anos que têm folha (lista do ano, P-01). */
+  anosComFolha: number[];
   integracoes: IntegracaoDaFolhaApi[];
 }
 
@@ -151,6 +160,21 @@ export interface MesDoAnoApi {
   totais: Totais | null;
   dataFechamento: string | null;
   dataPagamento: string | null;
+  /** Pagamento previsto depois do 5º dia útil do mês seguinte (L-08). */
+  pagamentoForaDoPrazo: boolean;
+  /** A folha viva mais recente antes deste mês (base para criar, P-09). */
+  baseFolhaId: string | null;
+}
+
+/** Prévia da abertura (primeira folha, P-08): quem entra e o salário somado. */
+export interface PreviaDaAberturaApi {
+  competencia: Competencia;
+  pessoas: number;
+  salarios: number;
+  semSalario: number;
+  dataFechamento: string | null;
+  dataPagamento: string | null;
+  pagamentoForaDoPrazo: boolean;
 }
 
 export interface OcorrenciaApi {
@@ -224,7 +248,12 @@ export interface FolhaApi {
     porCodigo: Record<string, number>;
     resultado: "pode_fechar" | "falta_ciencia" | "bloqueado";
   };
-  permissoes: { editar: boolean; conduzir: boolean; reabrir: boolean };
+  permissoes: {
+    editar: boolean;
+    conduzir: boolean;
+    reabrir: boolean;
+    excluir: boolean;
+  };
 }
 
 export interface HistoricoDoLancamentoApi {
@@ -402,10 +431,19 @@ export class FolhaService {
     const c = await this.prisma.folhaConfiguracao.findUnique({
       where: { empresaId },
     });
+    const anos = await this.prisma.folhaPagamento.findMany({
+      where: { empresaId, excluidaEm: null },
+      select: { competencia: true },
+      distinct: ["competencia"],
+    });
     return {
       configurada: c !== null,
       diaFechamento: c?.diaFechamento ?? null,
       diaPagamento: c?.diaPagamento ?? null,
+      pagamentoMesSeguinte: c?.pagamentoMesSeguinte ?? null,
+      anosComFolha: [
+        ...new Set(anos.map((a) => a.competencia.getUTCFullYear())),
+      ].sort((a, b) => b - a),
       responsavel: c?.responsavel ?? null,
       responsavelNome: c?.responsavelNome ?? null,
       observacao: c?.observacao ?? null,
@@ -432,6 +470,28 @@ export class FolhaService {
     if (diaPagamento !== null && !inteiroNoIntervalo(diaPagamento, 1, 31)) {
       erros.push({ campo: "diaPagamento", motivo: "fora_do_limite" });
     }
+    const pagamentoMesSeguinte = corpo.pagamentoMesSeguinte ?? null;
+    if (
+      pagamentoMesSeguinte !== null &&
+      typeof pagamentoMesSeguinte !== "boolean"
+    ) {
+      erros.push({ campo: "pagamentoMesSeguinte", motivo: "invalido" });
+    } else if (
+      pagamentoMesSeguinte === true &&
+      diaPagamento !== null &&
+      !inteiroNoIntervalo(diaPagamento, 1, 15)
+    ) {
+      // Paga no mês seguinte: até o dia 15 (a lei pede até o 5º dia útil; o
+      // que passar disso vira alerta, L-08).
+      erros.push({ campo: "diaPagamento", motivo: "fora_do_limite" });
+    } else if (
+      pagamentoMesSeguinte === false &&
+      diaPagamento !== null &&
+      diaFechamento !== null &&
+      (diaPagamento as number) < (diaFechamento as number)
+    ) {
+      erros.push({ campo: "diaPagamento", motivo: "antes_do_fechamento" });
+    }
     const responsavel = corpo.responsavel ?? null;
     if (
       responsavel !== null &&
@@ -457,6 +517,7 @@ export class FolhaService {
     const dados = {
       diaFechamento: diaFechamento as number | null,
       diaPagamento: diaPagamento as number | null,
+      pagamentoMesSeguinte: pagamentoMesSeguinte as boolean | null,
       responsavel: responsavel as ResponsavelFolha | null,
       responsavelNome:
         responsavel === "equipe_interna" || responsavel === null
@@ -630,6 +691,7 @@ export class FolhaService {
     const folhas = await this.prisma.folhaPagamento.findMany({
       where: {
         empresaId,
+        excluidaEm: null,
         competencia: {
           gte: inicioDaCompetencia(`${ano}-01`),
           lte: inicioDaCompetencia(`${ano}-12`),
@@ -664,6 +726,19 @@ export class FolhaService {
     const cfg = await this.prisma.folhaConfiguracao.findUnique({
       where: { empresaId },
     });
+    // Base (P-09): a folha viva mais recente antes de cada mês, inclusive de
+    // anos anteriores.
+    const anteriores = await this.prisma.folhaPagamento.findMany({
+      where: {
+        empresaId,
+        excluidaEm: null,
+        competencia: { lte: inicioDaCompetencia(`${ano}-12`) },
+      },
+      select: { id: true, competencia: true },
+      orderBy: { competencia: "desc" },
+    });
+    const baseDe = (c: Competencia) =>
+      anteriores.find((x) => competenciaDe(x.competencia) < c)?.id ?? null;
     return Array.from({ length: 12 }, (_, i) => {
       const competencia = `${ano}-${String(i + 1).padStart(2, "0")}`;
       const f = folhas.find(
@@ -674,6 +749,7 @@ export class FolhaService {
           {
             diaFechamento: cfg?.diaFechamento ?? null,
             diaPagamento: cfg?.diaPagamento ?? null,
+            pagamentoMesSeguinte: cfg?.pagamentoMesSeguinte ?? null,
           },
           competencia,
         );
@@ -684,6 +760,11 @@ export class FolhaService {
           pessoas: 0,
           totais: null,
           ...datas,
+          pagamentoForaDoPrazo: pagamentoForaDoPrazo(
+            competencia,
+            datas.dataPagamento,
+          ),
+          baseFolhaId: baseDe(competencia),
         };
       }
       const totais = totaisDaPessoa(
@@ -702,8 +783,63 @@ export class FolhaService {
         totais,
         dataFechamento: dia(f.dataFechamento),
         dataPagamento: dia(f.dataPagamento),
+        pagamentoForaDoPrazo: pagamentoForaDoPrazo(
+          competencia,
+          dia(f.dataPagamento),
+        ),
+        baseFolhaId: baseDe(competencia),
       };
     });
+  }
+
+  /** Primeira folha (P-08): quem entra e a soma dos salários do cadastro. */
+  async previaDaAbertura(
+    competencia: unknown,
+    ctx: Ctx,
+  ): Promise<PreviaDaAberturaApi> {
+    const empresaId = this.empresa(ctx);
+    if (!competenciaValida(competencia)) {
+      recusarCamposDaFolha([{ campo: "competencia", motivo: "invalido" }]);
+    }
+    const c = competencia as Competencia;
+    const vinculos = await this.vinculosElegiveis(this.prisma, empresaId, c);
+    const salarios = await this.prisma.alteracaoSalarial.findMany({
+      where: {
+        empresaId,
+        vinculoId: { in: vinculos.map((v) => v.id) },
+        removidaEm: null,
+        vigenciaInicio: { lte: fimDaCompetencia(c) },
+      },
+      orderBy: [{ vigenciaInicio: "desc" }, { criadoEm: "desc" }],
+      select: { vinculoId: true, salarioBruto: true },
+    });
+    let soma = 0;
+    let semSalario = 0;
+    for (const v of vinculos) {
+      const s = salarios.find((x) => x.vinculoId === v.id);
+      if (!s) semSalario += 1;
+      else soma += centavosDoDecimal(s.salarioBruto) ?? 0;
+    }
+    const cfg = await this.prisma.folhaConfiguracao.findUnique({
+      where: { empresaId },
+    });
+    const datas = datasDaFolha(
+      {
+        diaFechamento: cfg?.diaFechamento ?? null,
+        diaPagamento: cfg?.diaPagamento ?? null,
+        pagamentoMesSeguinte: cfg?.pagamentoMesSeguinte ?? null,
+      },
+      c,
+    );
+    await this.consulta(ctx, empresaId, "folha_pagamento", null);
+    return {
+      competencia: c,
+      pessoas: vinculos.length,
+      salarios: soma,
+      semSalario,
+      ...datas,
+      pagamentoForaDoPrazo: pagamentoForaDoPrazo(c, datas.dataPagamento),
+    };
   }
 
   // ----------------------------------------------------- abertura (F1)
@@ -718,24 +854,62 @@ export class FolhaService {
       recusarCamposDaFolha([{ campo: "competencia", motivo: "invalido" }]);
     }
     const inicio = inicioDaCompetencia(competencia);
-    const existente = await this.prisma.folhaPagamento.findUnique({
-      where: { empresaId_competencia: { empresaId, competencia: inicio } },
+    const existente = await this.prisma.folhaPagamento.findFirst({
+      where: { empresaId, competencia: inicio, excluidaEm: null },
       select: { id: true },
     });
     if (existente) return { folhaId: existente.id, criada: false };
+    // P-09 — base: uma folha viva anterior da mesma empresa.
+    const baseFolhaId = corpo.baseFolhaId ?? null;
+    let base: {
+      id: string;
+      competencia: Date;
+      dataFechamento: Date | null;
+      dataPagamento: Date | null;
+      responsavel: ResponsavelFolha | null;
+      responsavelNome: string | null;
+    } | null = null;
+    if (baseFolhaId !== null) {
+      base =
+        typeof baseFolhaId === "string" && UUID_V4.test(baseFolhaId)
+          ? await this.prisma.folhaPagamento.findFirst({
+              where: { id: baseFolhaId, empresaId, excluidaEm: null },
+              select: {
+                id: true,
+                competencia: true,
+                dataFechamento: true,
+                dataPagamento: true,
+                responsavel: true,
+                responsavelNome: true,
+              },
+            })
+          : null;
+      if (!base || competenciaDe(base.competencia) >= competencia) {
+        recusarCamposDaFolha([{ campo: "baseFolhaId", motivo: "invalido" }]);
+      }
+    }
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.garantirRubricas(tx, empresaId);
         const cfg = await tx.folhaConfiguracao.findUnique({
           where: { empresaId },
         });
-        const datas = datasDaFolha(
-          {
-            diaFechamento: cfg?.diaFechamento ?? null,
-            diaPagamento: cfg?.diaPagamento ?? null,
-          },
-          competencia,
-        );
+        const meses = base
+          ? mesesEntre(competenciaDe(base.competencia), competencia)
+          : 0;
+        const datas = base
+          ? {
+              dataFechamento: avancarData(dia(base.dataFechamento), meses),
+              dataPagamento: avancarData(dia(base.dataPagamento), meses),
+            }
+          : datasDaFolha(
+              {
+                diaFechamento: cfg?.diaFechamento ?? null,
+                diaPagamento: cfg?.diaPagamento ?? null,
+                pagamentoMesSeguinte: cfg?.pagamentoMesSeguinte ?? null,
+              },
+              competencia,
+            );
         const folha = await tx.folhaPagamento.create({
           data: {
             empresaId,
@@ -746,8 +920,10 @@ export class FolhaService {
             dataPagamento: datas.dataPagamento
               ? new Date(`${datas.dataPagamento}T00:00:00Z`)
               : null,
-            responsavel: cfg?.responsavel ?? null,
-            responsavelNome: cfg?.responsavelNome ?? null,
+            responsavel: base ? base.responsavel : (cfg?.responsavel ?? null),
+            responsavelNome: base
+              ? base.responsavelNome
+              : (cfg?.responsavelNome ?? null),
             abertaPorId: ctx.actor.id,
           },
         });
@@ -776,6 +952,9 @@ export class FolhaService {
           competencia,
           ids,
         );
+        if (base) {
+          await this.copiarDaBase(tx, ctx, base.id, folha.id, empresaId);
+        }
         await tx.folhaEvento.create({
           data: {
             folhaId: folha.id,
@@ -801,14 +980,115 @@ export class FolhaService {
         e instanceof Prisma.PrismaClientKnownRequestError &&
         e.code === "P2002"
       ) {
-        const f = await this.prisma.folhaPagamento.findUnique({
-          where: { empresaId_competencia: { empresaId, competencia: inicio } },
+        const f = await this.prisma.folhaPagamento.findFirst({
+          where: { empresaId, competencia: inicio, excluidaEm: null },
           select: { id: true },
         });
         if (f) return { folhaId: f.id, criada: false };
       }
       throw e;
     }
+  }
+
+  /**
+   * P-09 — copia da base o que foi digitado (origem manual ou contabilidade)
+   * para as mesmas pessoas (mesmo vínculo) da folha nova. Salário e
+   * benefícios não vêm: saem do cadastro do mês (sincronização). Rubrica
+   * inativa não é copiada.
+   */
+  private async copiarDaBase(
+    tx: Db,
+    ctx: Ctx,
+    baseId: string,
+    folhaId: string,
+    empresaId: string,
+  ) {
+    const [pessoasNovas, daBase] = await Promise.all([
+      tx.folhaPessoa.findMany({
+        where: { folhaId, empresaId, removidaEm: null },
+        select: { id: true, vinculoId: true },
+      }),
+      tx.folhaLancamento.findMany({
+        where: {
+          folhaId: baseId,
+          empresaId,
+          removidoEm: null,
+          origem: { in: ["manual", "contabilidade"] },
+          pessoa: { removidaEm: null },
+          rubrica: { ativa: true },
+        },
+        include: {
+          pessoa: { select: { vinculoId: true } },
+          folha: { select: { competencia: true } },
+        },
+        orderBy: { criadoEm: "asc" },
+      }),
+    ]);
+    for (const l of daBase) {
+      const destino = pessoasNovas.find(
+        (p) => p.vinculoId === l.pessoa.vinculoId,
+      );
+      if (!destino) continue;
+      const [a, m] = anoMes(competenciaDe(l.folha.competencia));
+      const novo = await tx.folhaLancamento.create({
+        data: {
+          folhaId,
+          empresaId,
+          folhaPessoaId: destino.id,
+          rubricaId: l.rubricaId,
+          descricao: l.descricao,
+          quantidade: l.quantidade,
+          valor: l.valor,
+          origem: l.origem,
+          memoria:
+            `Copiado da folha de ${String(m).padStart(2, "0")}/${a} (base). ${l.memoria}`.slice(
+              0,
+              1000,
+            ),
+          editadoManualmente: l.editadoManualmente,
+          criadoPorId: ctx.actor.id,
+        },
+      });
+      await tx.folhaLancamentoHistorico.create({
+        data: {
+          lancamentoId: novo.id,
+          folhaId,
+          empresaId,
+          acao: "criado",
+          origem: l.origem,
+          valorNovo: l.valor,
+          porId: ctx.actor.id,
+        },
+      });
+    }
+  }
+
+  /** P-05 — exclui a folha não fechada (lógica); a competência volta a "não criada". */
+  async excluir(
+    folhaId: string,
+    corpo: Corpo,
+    ctx: Ctx,
+  ): Promise<{ excluida: true }> {
+    const empresaId = this.empresa(ctx);
+    return this.prisma.$transaction(async (tx) => {
+      await this.travar(tx, folhaId, empresaId, corpo.versao, [
+        "aberta",
+        "em_conferencia",
+      ]);
+      await tx.folhaPagamento.update({
+        where: { id: folhaId },
+        data: { excluidaEm: new Date(), excluidaPorId: ctx.actor.id },
+      });
+      await this.trilha(
+        tx,
+        ctx,
+        empresaId,
+        "folha_excluida",
+        "folha_pagamento",
+        folhaId,
+      );
+      return { excluida: true as const };
+    });
   }
 
   private async vinculosElegiveis(db: Db, empresaId: string, c: Competencia) {
@@ -1028,14 +1308,19 @@ export class FolhaService {
     situacoes: readonly SituacaoFolha[],
   ) {
     const f = await tx.folhaPagamento.findFirst({
-      where: { id: folhaId, empresaId },
+      where: { id: folhaId, empresaId, excluidaEm: null },
     });
     if (!f) throw new NotFoundException();
     if (!inteiroNoIntervalo(versao, 1, Number.MAX_SAFE_INTEGER)) {
       recusarCamposDaFolha([{ campo: "versao", motivo: "obrigatorio" }]);
     }
     const n = await tx.folhaPagamento.updateMany({
-      where: { id: folhaId, empresaId, versao: versao as number },
+      where: {
+        id: folhaId,
+        empresaId,
+        excluidaEm: null,
+        versao: versao as number,
+      },
       data: { versao: { increment: 1 } },
     });
     if (n.count === 0) throw new RecusaDaFolhaException("folha_mudou");
@@ -1111,7 +1396,7 @@ export class FolhaService {
 
   private async carregarFolha(folhaId: string, empresaId: string) {
     const f = await this.prisma.folhaPagamento.findFirst({
-      where: { id: folhaId, empresaId },
+      where: { id: folhaId, empresaId, excluidaEm: null },
     });
     if (!f) throw new NotFoundException();
     const c = competenciaDe(f.competencia);
@@ -1378,6 +1663,7 @@ export class FolhaService {
         editar: this.podeEditar(ctx) && f.situacao === "aberta",
         conduzir: this.podeEditar(ctx),
         reabrir: this.podeReabrir(ctx) && f.situacao === "fechada",
+        excluir: this.podeEditar(ctx) && f.situacao !== "fechada",
       },
     };
   }
@@ -1452,12 +1738,11 @@ export class FolhaService {
         : "Prévia: os valores ainda podem mudar e não substituem a folha oficial.",
     ];
     // Mês anterior: o líquido da mesma pessoa, se houver folha.
-    const anterior = await this.prisma.folhaPagamento.findUnique({
+    const anterior = await this.prisma.folhaPagamento.findFirst({
       where: {
-        empresaId_competencia: {
-          empresaId,
-          competencia: inicioDaCompetencia(competenciaAnterior(c)),
-        },
+        empresaId,
+        competencia: inicioDaCompetencia(competenciaAnterior(c)),
+        excluidaEm: null,
       },
       select: { id: true },
     });
@@ -1507,7 +1792,7 @@ export class FolhaService {
   async historico(folhaId: string, ctx: Ctx): Promise<EventoDaFolhaApi[]> {
     const empresaId = this.empresa(ctx);
     const f = await this.prisma.folhaPagamento.findFirst({
-      where: { id: folhaId, empresaId },
+      where: { id: folhaId, empresaId, excluidaEm: null },
       select: { id: true },
     });
     if (!f) throw new NotFoundException();
@@ -1984,7 +2269,7 @@ export class FolhaService {
     if (acao === "fechar") {
       // A conferência é a da folha como está agora (mesma versão).
       const atual = await this.prisma.folhaPagamento.findFirst({
-        where: { id: folhaId, empresaId },
+        where: { id: folhaId, empresaId, excluidaEm: null },
       });
       if (!atual) throw new NotFoundException();
       if (atual.versao !== corpo.versao)

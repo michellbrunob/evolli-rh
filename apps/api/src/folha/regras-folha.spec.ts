@@ -2,7 +2,11 @@ import {
   centavosDe,
   competenciaValida,
   conferirFechamento,
+  avancarData,
   datasDaFolha,
+  mesesEntre,
+  pagamentoForaDoPrazo,
+  quintoDiaUtil,
   diasNaCompetencia,
   elegibilidadeNaCompetencia,
   inconsistenciasDaPessoa,
@@ -296,6 +300,63 @@ describe("T258 — regras da Folha de Pagamento", () => {
         dataFechamento: null,
         dataPagamento: null,
       });
+    });
+  });
+
+  describe("mês do pagamento explícito (paridade P-08)", () => {
+    it("mês seguinte, mesmo com o dia depois do fechamento", () => {
+      expect(
+        datasDaFolha(
+          { diaFechamento: 25, diaPagamento: 28, pagamentoMesSeguinte: true },
+          "2026-12",
+        ),
+      ).toEqual({ dataFechamento: "2026-12-25", dataPagamento: "2027-01-28" });
+    });
+    it("mesmo mês, com o dia limitado ao último", () => {
+      expect(
+        datasDaFolha(
+          { diaFechamento: 20, diaPagamento: 31, pagamentoMesSeguinte: false },
+          "2026-02",
+        ),
+      ).toEqual({ dataFechamento: "2026-02-20", dataPagamento: "2026-02-28" });
+    });
+  });
+
+  describe("5º dia útil (CLT, art. 459, § 1º — L-08)", () => {
+    it.each([
+      // jan/2026: 1 feriado (qui), 2 sex, 3 sáb, 5 seg, 6 ter, 7 qua → 7
+      [2026, 1, "2026-01-07"],
+      // fev/2026: 2 seg … 6 sex → 6
+      [2026, 2, "2026-02-06"],
+      // abr/2026: 1 qua, 2 qui, 3 Sexta-feira Santa, 4 sáb, 6 seg, 7 ter → 7
+      [2026, 4, "2026-04-07"],
+      // nov/2026: 1 dom, 2 Finados, 3 ter … 7 sáb → 7
+      [2026, 11, "2026-11-07"],
+    ])(
+      "%i-%i → %s (sábado conta; domingo e feriado nacional não)",
+      (a, m, e) => {
+        expect(quintoDiaUtil(a, m)).toBe(e);
+      },
+    );
+    it("pagamento no mesmo mês nunca está fora do prazo", () => {
+      expect(pagamentoForaDoPrazo("2026-12", "2026-12-30")).toBe(false);
+    });
+    it("até o 5º dia útil do mês seguinte está no prazo; depois, fora", () => {
+      expect(pagamentoForaDoPrazo("2026-12", "2027-01-07")).toBe(false);
+      expect(pagamentoForaDoPrazo("2026-12", "2027-01-08")).toBe(true);
+      expect(pagamentoForaDoPrazo("2026-12", null)).toBe(false);
+    });
+  });
+
+  describe("base para o mês seguinte (P-09)", () => {
+    it("conta os meses entre competências", () => {
+      expect(mesesEntre("2026-11", "2026-12")).toBe(1);
+      expect(mesesEntre("2026-11", "2027-02")).toBe(3);
+    });
+    it("avança datas pelo mesmo número de meses, limitado ao fim do mês", () => {
+      expect(avancarData("2026-12-05", 1)).toBe("2027-01-05");
+      expect(avancarData("2027-01-31", 1)).toBe("2027-02-28");
+      expect(avancarData(null, 1)).toBeNull();
     });
   });
 });

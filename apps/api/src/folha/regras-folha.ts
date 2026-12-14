@@ -7,6 +7,8 @@
  * conferência (F6) e as situações da folha (F7).
  */
 
+import { feriadosNacionaisDoAno } from "../calendario/regras-datas";
+
 /** Competência no formato `AAAA-MM`. */
 export type Competencia = string;
 
@@ -292,7 +294,12 @@ function diaNoMes(ano: number, mes: number, dia: number): string {
  * mês seguinte. Dia além do fim do mês vira o último dia.
  */
 export function datasDaFolha(
-  cfg: { diaFechamento: number | null; diaPagamento: number | null },
+  cfg: {
+    diaFechamento: number | null;
+    diaPagamento: number | null;
+    /** Explícito desde a paridade (P-08); nulo = regra antiga pelo fechamento. */
+    pagamentoMesSeguinte?: boolean | null;
+  },
   c: Competencia,
 ): { dataFechamento: string | null; dataPagamento: string | null } {
   const [ano, mes] = anoMes(c);
@@ -301,10 +308,63 @@ export function datasDaFolha(
   let dataPagamento: string | null = null;
   if (cfg.diaPagamento !== null) {
     const noMesmo =
-      cfg.diaFechamento === null || cfg.diaPagamento > cfg.diaFechamento;
+      cfg.pagamentoMesSeguinte === true
+        ? false
+        : cfg.pagamentoMesSeguinte === false
+          ? true
+          : cfg.diaFechamento === null || cfg.diaPagamento > cfg.diaFechamento;
     const m = noMesmo ? mes : mes + 1;
     const a = m > 12 ? ano + 1 : ano;
     dataPagamento = diaNoMes(a, m > 12 ? 1 : m, cfg.diaPagamento);
   }
   return { dataFechamento, dataPagamento };
+}
+
+/**
+ * 5º dia útil do mês (CLT, art. 459, § 1º — L-08): o sábado conta; domingo e
+ * feriado nacional não. Feriados estaduais e municipais não entram (o alerta é
+ * conservador só para os nacionais).
+ */
+export function quintoDiaUtil(ano: number, mes: number): string {
+  const feriados = new Set(
+    feriadosNacionaisDoAno(ano)
+      .filter((f) => f.tipo === "nacional")
+      .map((f) => f.data),
+  );
+  let uteis = 0;
+  for (let dia = 1; dia <= 31; dia++) {
+    const d = new Date(Date.UTC(ano, mes - 1, dia));
+    const iso = diaCivil(d);
+    if (d.getUTCDay() === 0 || feriados.has(iso)) continue;
+    uteis += 1;
+    if (uteis === 5) return iso;
+  }
+  throw new Error("mês sem 5 dias úteis");
+}
+
+/** Pagamento depois do 5º dia útil do mês seguinte à competência (L-08). */
+export function pagamentoForaDoPrazo(
+  c: Competencia,
+  dataPagamento: string | null,
+): boolean {
+  if (dataPagamento === null) return false;
+  const [ano, mes] = anoMes(c);
+  const limite =
+    mes === 12 ? quintoDiaUtil(ano + 1, 1) : quintoDiaUtil(ano, mes + 1);
+  return dataPagamento > limite;
+}
+
+/** Meses de `de` até `ate` (positivo quando `ate` vem depois). */
+export function mesesEntre(de: Competencia, ate: Competencia): number {
+  const [a1, m1] = anoMes(de);
+  const [a2, m2] = anoMes(ate);
+  return (a2 - a1) * 12 + (m2 - m1);
+}
+
+/** A data avançada `meses` meses, com o dia limitado ao fim do mês. */
+export function avancarData(dia: string | null, meses: number): string | null {
+  if (dia === null) return null;
+  const [a = 0, m = 1, d = 1] = dia.split("-").map(Number);
+  const total = a * 12 + (m - 1) + meses;
+  return diaNoMes(Math.floor(total / 12), (total % 12) + 1, d);
 }

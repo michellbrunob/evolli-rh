@@ -1099,9 +1099,12 @@ function evaluateFolha(
   const papeis: readonly string[] =
     target.action === "reset"
       ? ["rh"]
-      : ["read", "create", "alter"].includes(target.action)
-        ? ["rh", "dp"]
-        : [];
+      : target.action === "read"
+        ? // Financeiro: só leitura e exportação (decisão de 14/12/2026).
+          ["rh", "dp", "financeiro"]
+        : ["create", "alter"].includes(target.action)
+          ? ["rh", "dp"]
+          : [];
   if (!papeis.includes(subject.role)) return false;
   return target.targetCompanyId !== undefined
     ? isSameCompany(subject, target)

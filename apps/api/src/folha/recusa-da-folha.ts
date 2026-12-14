@@ -20,7 +20,11 @@ export type CodigoDaFolha =
   | "ja_na_folha";
 
 export type MotivoDoCampoDaFolha =
-  "obrigatorio" | "invalido" | "fora_do_limite" | "indisponivel";
+  | "obrigatorio"
+  | "invalido"
+  | "fora_do_limite"
+  | "indisponivel"
+  | "antes_do_fechamento";
 
 export interface CampoDaFolha {
   campo: string;

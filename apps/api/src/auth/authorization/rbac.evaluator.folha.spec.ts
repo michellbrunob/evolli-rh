@@ -69,13 +69,20 @@ describe("RBAC — folha_pagamento (T258)", () => {
   it.each([
     "admin_tecnico",
     "gestor",
-    "financeiro",
     "colaborador",
     "auditor",
     "dpo",
   ] as const)("%s: negado", (role) => {
     for (const action of ["read", "create", "alter", "reset"] as const) {
       expect(pode(role, A, action, A)).toBe(false);
+    }
+  });
+
+  it("financeiro: só leitura, na própria empresa", () => {
+    expect(pode("financeiro", A, "read", A)).toBe(true);
+    expect(pode("financeiro", A, "read", B)).toBe(false);
+    for (const action of ["create", "alter", "reset"] as const) {
+      expect(pode("financeiro", A, action, A)).toBe(false);
     }
   });
 });

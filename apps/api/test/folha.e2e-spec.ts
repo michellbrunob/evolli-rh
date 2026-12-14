@@ -118,7 +118,7 @@ interface Folha {
   fora: { vinculoId: string; motivo: string; podeIncluir: boolean }[];
   totais: { proventos: number; descontos: number; liquido: number };
   conferencia: { bloqueios: number; alertas: number; resultado: string };
-  permissoes: { editar: boolean; reabrir: boolean };
+  permissoes: { editar: boolean; reabrir: boolean; excluir?: boolean };
 }
 
 describe("T258 — Folha de Pagamento (e2e)", () => {
@@ -362,8 +362,8 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       ).expect(200);
     });
 
-    it("gestor e financeiro não acessam a folha", async () => {
-      for (const cred of [gestorA, financeiroA]) {
+    it("o gestor não acessa a folha", async () => {
+      for (const cred of [gestorA]) {
         const r = await get(
           `/v1/folha/competencias?ano=${HOJE.slice(0, 4)}`,
           cred,
@@ -376,6 +376,23 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
         const c = await get("/v1/folha/configuracao", cred);
         expect([403, 404]).toContain(c.status);
       }
+      expect(await prisma.folhaPagamento.count()).toBe(0);
+    });
+
+    it("o financeiro só lê: consulta, mas não abre nem configura", async () => {
+      await get(
+        `/v1/folha/competencias?ano=${HOJE.slice(0, 4)}`,
+        financeiroA,
+      ).expect(200);
+      await get("/v1/folha/configuracao", financeiroA).expect(200);
+      const a = await post("/v1/folha/competencias", financeiroA).send({
+        competencia: COMPETENCIA,
+      });
+      expect([403, 404]).toContain(a.status);
+      const c = await put("/v1/folha/configuracao", financeiroA).send({
+        diaFechamento: 25,
+      });
+      expect([403, 404]).toContain(c.status);
       expect(await prisma.folhaPagamento.count()).toBe(0);
     });
 
@@ -846,6 +863,199 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
           (e) => e.companyId === empresaA || e.companyId === empresaB,
         ),
       ).toBe(true);
+    });
+  });
+
+  describe("paridade — lista do ano, primeira folha e base (entrega 1)", () => {
+    const ANO_SEGUINTE = Number(HOJE.slice(0, 4)) + 1;
+    const MARCO = `${ANO_SEGUINTE}-03`;
+    const ABRIL = `${ANO_SEGUINTE}-04`;
+    let marcoId: string;
+
+    it("mês do pagamento explícito: seguinte até o dia 15; mesmo mês depois do fechamento", async () => {
+      const r1 = await put("/v1/folha/configuracao", rhA)
+        .send({
+          diaFechamento: 25,
+          diaPagamento: 20,
+          pagamentoMesSeguinte: true,
+        })
+        .expect(422);
+      expect(r1.body.camposDaFolha).toEqual([
+        { campo: "diaPagamento", motivo: "fora_do_limite" },
+      ]);
+      const r2 = await put("/v1/folha/configuracao", rhA)
+        .send({
+          diaFechamento: 25,
+          diaPagamento: 10,
+          pagamentoMesSeguinte: false,
+        })
+        .expect(422);
+      expect(r2.body.camposDaFolha).toEqual([
+        { campo: "diaPagamento", motivo: "antes_do_fechamento" },
+      ]);
+      const ok = await put("/v1/folha/configuracao", rhA)
+        .send({
+          diaFechamento: 25,
+          diaPagamento: 10,
+          pagamentoMesSeguinte: true,
+          responsavel: "equipe_interna",
+        })
+        .expect(200);
+      expect(ok.body).toMatchObject({
+        pagamentoMesSeguinte: true,
+        diaPagamento: 10,
+      });
+      expect(ok.body.anosComFolha).toContain(Number(HOJE.slice(0, 4)));
+    });
+
+    it("lista do ano: datas pela configuração e alerta de pagamento depois do 5º dia útil", async () => {
+      const r = await get(
+        `/v1/folha/competencias?ano=${ANO_SEGUINTE}`,
+        rhA,
+      ).expect(200);
+      const marco = r.body.find(
+        (m: { competencia: string }) => m.competencia === MARCO,
+      );
+      expect(marco).toMatchObject({
+        folhaId: null,
+        dataFechamento: `${MARCO}-25`,
+        dataPagamento: `${ABRIL}-10`,
+        pagamentoForaDoPrazo: true,
+      });
+      // Base: a folha viva mais recente antes do mês (a do mês atual).
+      expect(marco.baseFolhaId).toBe(folhaId);
+    });
+
+    it("prévia da primeira folha: quem entra e salários somados; o financeiro também lê", async () => {
+      const r = await get(
+        `/v1/folha/competencias/previa?competencia=${MARCO}`,
+        financeiroA,
+      ).expect(200);
+      expect(r.body).toMatchObject({
+        competencia: MARCO,
+        pessoas: 3,
+        salarios: 620000,
+        semSalario: 0,
+      });
+      await get("/v1/folha/competencias/previa?competencia=x", rhA).expect(422);
+    });
+
+    it("mês seguinte pela base: copia o digitado, recalcula o cadastro e avança as datas", async () => {
+      marcoId = (
+        await post("/v1/folha/competencias", rhA)
+          .send({ competencia: MARCO })
+          .expect(201)
+      ).body.folhaId;
+      const f = await detalhe(marcoId);
+      const rubricas = (await get("/v1/folha/rubricas", rhA).expect(200))
+        .body as { id: string; codigo: string }[];
+      const inss = rubricas.find((r) => r.codigo === "INSS")!;
+      await post(
+        `/v1/folha/${marcoId}/pessoas/${pessoaDe(f, p1.vinculoId).folhaPessoaId}/lancamentos`,
+        rhA,
+      )
+        .send({ rubricaId: inss.id, valor: "150.00", versao: f.versao })
+        .expect(201);
+      // Base inválida (posterior ou de outra empresa) é recusada.
+      const ruim = await post("/v1/folha/competencias", rhA)
+        .send({ competencia: `${ANO_SEGUINTE}-02`, baseFolhaId: marcoId })
+        .expect(422);
+      expect(ruim.body.camposDaFolha).toEqual([
+        { campo: "baseFolhaId", motivo: "invalido" },
+      ]);
+      const r = await post("/v1/folha/competencias", rhA)
+        .send({ competencia: ABRIL, baseFolhaId: marcoId })
+        .expect(201);
+      const abril = await detalhe(r.body.folhaId);
+      expect(abril.pessoas).toHaveLength(3);
+      expect(pessoaDe(abril, p1.vinculoId).totais).toEqual({
+        proventos: 200000,
+        descontos: 15000,
+        informativos: 0,
+        liquido: 185000,
+      });
+      const ano = await get(
+        `/v1/folha/competencias?ano=${ANO_SEGUINTE}`,
+        rhA,
+      ).expect(200);
+      expect(
+        ano.body.find((m: { competencia: string }) => m.competencia === ABRIL),
+      ).toMatchObject({
+        dataFechamento: `${ABRIL}-25`,
+        dataPagamento: `${ANO_SEGUINTE}-05-10`,
+      });
+    });
+
+    it("excluir: só quem edita, com a versão atual; a competência volta a não criada", async () => {
+      const f = await detalhe(marcoId);
+      expect(f.permissoes).toMatchObject({ excluir: true });
+      const fin = await post(`/v1/folha/${marcoId}/excluir`, financeiroA).send({
+        versao: f.versao,
+      });
+      expect([403, 404]).toContain(fin.status);
+      await post(`/v1/folha/${marcoId}/excluir`, rhB)
+        .send({ versao: f.versao })
+        .expect(404);
+      const velha = await post(`/v1/folha/${marcoId}/excluir`, rhA)
+        .send({ versao: f.versao - 1 })
+        .expect(409);
+      expect(velha.body.codigo).toBe("folha_mudou");
+      await post(`/v1/folha/${marcoId}/excluir`, dpA)
+        .send({ versao: f.versao })
+        .expect(200);
+      await get(`/v1/folha/${marcoId}`, rhA).expect(404);
+      const ano = await get(
+        `/v1/folha/competencias?ano=${ANO_SEGUINTE}`,
+        rhA,
+      ).expect(200);
+      expect(
+        ano.body.find((m: { competencia: string }) => m.competencia === MARCO),
+      ).toMatchObject({ folhaId: null, situacao: null });
+      // Criar de novo gera outra folha.
+      const nova = await post("/v1/folha/competencias", rhA)
+        .send({ competencia: MARCO })
+        .expect(201);
+      expect(nova.body.criada).toBe(true);
+      expect(nova.body.folhaId).not.toBe(marcoId);
+      const trilha = await prisma.auditEvent.findMany({
+        where: { action: "folha_excluida", resourceId: marcoId },
+      });
+      expect(trilha).toHaveLength(1);
+      expect(trilha[0]!.companyId).toBe(empresaA);
+      expect(JSON.stringify(trilha)).not.toContain("150");
+    });
+
+    it("folha fechada não se exclui (API e banco)", async () => {
+      const abril = await prisma.folhaPagamento.findFirstOrThrow({
+        where: {
+          empresaId: empresaA,
+          competencia: new Date(`${ABRIL}-01T00:00:00Z`),
+          excluidaEm: null,
+        },
+      });
+      // Preparo sintético: a folha de abril dada como fechada.
+      await prisma.folhaPagamento.update({
+        where: { id: abril.id },
+        data: {
+          situacao: "fechada",
+          fechadaEm: new Date(),
+          fechadaPorId: abril.abertaPorId,
+          enviadaConferenciaEm: new Date(),
+          enviadaConferenciaPorId: abril.abertaPorId,
+        },
+      });
+      const f = await detalhe(abril.id);
+      expect(f.permissoes).toMatchObject({ excluir: false });
+      const r = await post(`/v1/folha/${abril.id}/excluir`, rhA)
+        .send({ versao: f.versao })
+        .expect(409);
+      expect(r.body.codigo).toBe("folha_travada");
+      await expect(
+        prisma.folhaPagamento.update({
+          where: { id: abril.id },
+          data: { excluidaEm: new Date() },
+        }),
+      ).rejects.toThrow();
     });
   });
 });
