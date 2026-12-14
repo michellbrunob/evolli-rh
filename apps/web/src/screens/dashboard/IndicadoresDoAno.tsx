@@ -172,17 +172,40 @@ export function Bloco({
 export function Vazio({
   titulo,
   children,
+  acao,
 }: {
   titulo: string;
   children: ReactNode;
+  /** O próximo passo, como na referência: um link para o módulo. */
+  acao?: { readonly rotulo: string; readonly href: string };
 }) {
   return (
     <div className="dashboard__vazio-quadro">
       <p className="dashboard__vazio-titulo">{titulo}</p>
       <p className="dashboard__vazio-texto">{children}</p>
+      {acao ? (
+        <a className="dashboard__vazio-acao" href={acao.href}>
+          {acao.rotulo}
+          <span aria-hidden="true"> →</span>
+        </a>
+      ) : null}
     </div>
   );
 }
+
+/** Onde criar cada pesquisa (o modelo pronto da galeria). */
+export const CRIAR_PESQUISA = {
+  enps: "#/pesquisas/nova/enps",
+  clima: "#/pesquisas/nova/clima",
+  saude_financeira: "#/pesquisas/nova/isfb",
+  nr1: "#/pesquisas/nova/copsoq",
+} as const;
+
+/** Onde abrir uma vaga. */
+export const ABRIR_VAGA = "#/recrutamento/nova-vaga";
+
+/** Onde completar o cadastro: a listagem de Colaboradores. */
+export const COLABORADORES = "#/pessoas/colaboradores";
 
 export interface LinhaDeBarra {
   readonly rotulo: string;
@@ -254,6 +277,127 @@ export function linhasDaDistribuicao(d: DistribuicaoApi): LinhaDeBarra[] {
     valor: p.pessoas,
     texto: `${pessoas(p.pessoas)} · ${String(p.percentual)}%`,
   }));
+}
+
+/** Tom de cada parte nos gráficos de partes (pontos e mosaico). */
+export type TomDaParte = "0" | "1" | "2" | "3" | "outros" | "sem";
+
+export interface ParteColorida extends LinhaDeBarra {
+  readonly tom: TomDaParte;
+}
+
+/** As partes de uma distribuição, cada uma com o seu tom. */
+export function partesColoridas(d: DistribuicaoApi): ParteColorida[] {
+  const linhas = linhasDaDistribuicao(d);
+  const tons: TomDaParte[] = ["0", "1", "2", "3"];
+  return linhas.map((l, n) => ({
+    ...l,
+    tom:
+      n < d.itens.length
+        ? (tons[n % tons.length] ?? "0")
+        : d.agrupados && n === d.itens.length
+          ? "outros"
+          : "sem",
+  }));
+}
+
+/** Legenda das partes: a cor, o nome e o número escrito. */
+export function LegendaDasPartes({
+  partes,
+}: {
+  readonly partes: readonly ParteColorida[];
+}) {
+  return (
+    <ul className="dashboard__legenda-partes">
+      {partes.map((p) => (
+        <li key={p.rotulo} className="dashboard__legenda-parte">
+          <span
+            className={`dashboard__amostra dashboard__amostra--${p.tom}`}
+            aria-hidden="true"
+          />
+          <span className="dashboard__legenda-rotulo">{p.rotulo}</span>
+          <span className="dashboard__legenda-texto">{p.texto}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Um ponto por pessoa, na cor da parte; a legenda diz os números. */
+export function Pontos({
+  distribuicao: d,
+}: {
+  readonly distribuicao: DistribuicaoApi;
+}) {
+  const partes = partesColoridas(d);
+  const descricao = `Cada ponto é uma pessoa ativa: ${partes
+    .map((p) => `${p.rotulo} ${String(p.valor)}`)
+    .join(", ")}`;
+  return (
+    <div className="dashboard__pontos-quadro">
+      <div className="dashboard__pontos" role="img" aria-label={descricao}>
+        {partes.flatMap((p) =>
+          Array.from({ length: p.valor }, (_, n) => (
+            <span
+              key={`${p.rotulo}-${String(n)}`}
+              className={`dashboard__ponto dashboard__amostra--${p.tom}`}
+            />
+          )),
+        )}
+      </div>
+      <LegendaDasPartes partes={partes} />
+    </div>
+  );
+}
+
+/** Colunas verticais: o número em cima, a coluna e o rótulo embaixo. */
+export function Colunas({
+  itens,
+}: {
+  readonly itens: readonly {
+    readonly rotulo: string;
+    readonly valor: number;
+  }[];
+}) {
+  const topo = Math.max(1, ...itens.map((c) => c.valor));
+  return (
+    <ul className="dashboard__colunas-v">
+      {itens.map((c) => (
+        <li key={c.rotulo} className="dashboard__coluna-v">
+          <span className="dashboard__coluna-v-rotulo">{c.rotulo}</span>
+          <span className="dashboard__coluna-v-valor">{String(c.valor)}</span>
+          <span className="dashboard__coluna-v-trilho" aria-hidden="true">
+            <span
+              className="dashboard__coluna-v-barra"
+              style={{ height: `${String((c.valor / topo) * 100)}%` }}
+            />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Mosaico: cada parte ocupa a largura do seu tamanho. */
+export function Mosaico({
+  distribuicao: d,
+}: {
+  readonly distribuicao: DistribuicaoApi;
+}) {
+  return (
+    <ul className="dashboard__mosaico">
+      {partesColoridas(d).map((p) => (
+        <li
+          key={p.rotulo}
+          className={`dashboard__mosaico-peca dashboard__amostra--${p.tom}`}
+          style={{ flexGrow: p.valor }}
+        >
+          <span className="dashboard__mosaico-rotulo">{p.rotulo}</span>
+          <span className="dashboard__mosaico-texto">{p.texto}</span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export const valorOuNulo = (i: IndicadorApi, f: (v: number) => string) =>
@@ -375,6 +519,11 @@ export function EnpsBloco({
               ? "Ainda não há pesquisa de eNPS"
               : "Ainda não há respostas suficientes"
           }
+          acao={
+            p.estado === "nao_aplicada"
+              ? { rotulo: "Criar pesquisa de eNPS", href: CRIAR_PESQUISA.enps }
+              : { rotulo: "Ver pesquisas", href: "#/pesquisas" }
+          }
         >
           {textoDaPesquisa(p, "eNPS")} Crie a pesquisa em Pesquisas e a nota
           aparece aqui.
@@ -425,7 +574,7 @@ export function QuemEOTime({
         </Vazio>
       ) : (
         <>
-          <Barras linhas={linhasDaDistribuicao(r.sexo)} maximo={total} />
+          <Pontos distribuicao={r.sexo} />
           <Numeros
             itens={[
               {
@@ -605,6 +754,16 @@ export function IdadeEGenero({
     ...r.piramide.flatMap((f) => [f.feminino ?? 0, f.masculino ?? 0]),
   );
   const celula = (n: number | null) => (n === null ? "1 ou 2" : String(n));
+  // 1 ou 2 pessoas: uma barra curta tracejada, sem o tamanho exato.
+  const barra = (n: number | null) => (
+    <span
+      className={`dashboard__piramide-barra${n === null ? " dashboard__piramide-barra--pouco" : ""}`}
+      aria-hidden="true"
+      style={{
+        width: `${String(Math.min(100, ((n ?? 1.5) / maior) * 100))}%`,
+      }}
+    />
+  );
   return (
     <Bloco
       titulo="Idade e gênero"
@@ -617,7 +776,10 @@ export function IdadeEGenero({
       }
     >
       {r.comNascimento === 0 ? (
-        <Vazio titulo="Sem data de nascimento no cadastro">
+        <Vazio
+          titulo="Sem data de nascimento no cadastro"
+          acao={{ rotulo: "Completar cadastro", href: COLABORADORES }}
+        >
           A pirâmide aparece quando as datas de nascimento forem preenchidas.
         </Vazio>
       ) : (
@@ -636,30 +798,22 @@ export function IdadeEGenero({
             <tbody>
               {[...r.piramide].reverse().map((f) => (
                 <tr key={f.rotulo}>
-                  <td className="dashboard__piramide-lado dashboard__piramide-lado--f">
-                    <span className="dashboard__piramide-numero">
-                      {celula(f.feminino)}
-                    </span>
-                    <span
-                      className="dashboard__piramide-barra"
-                      aria-hidden="true"
-                      style={{
-                        width: `${String(((f.feminino ?? 0) / maior) * 100)}%`,
-                      }}
-                    />
+                  <td>
+                    <div className="dashboard__piramide-lado dashboard__piramide-lado--f">
+                      <span className="dashboard__piramide-numero">
+                        {celula(f.feminino)}
+                      </span>
+                      {barra(f.feminino)}
+                    </div>
                   </td>
                   <th scope="row">{f.rotulo}</th>
-                  <td className="dashboard__piramide-lado">
-                    <span
-                      className="dashboard__piramide-barra"
-                      aria-hidden="true"
-                      style={{
-                        width: `${String(((f.masculino ?? 0) / maior) * 100)}%`,
-                      }}
-                    />
-                    <span className="dashboard__piramide-numero">
-                      {celula(f.masculino)}
-                    </span>
+                  <td>
+                    <div className="dashboard__piramide-lado">
+                      {barra(f.masculino)}
+                      <span className="dashboard__piramide-numero">
+                        {celula(f.masculino)}
+                      </span>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -1229,6 +1383,45 @@ export function kpisDeClima(i: IndicadoresDoAnoApi): Kpi[] {
   ];
 }
 
+/** A situação de quem tem direito, numa barra só (maior parte primeiro). */
+function ComposicaoDasFerias({
+  ferias: f,
+}: {
+  readonly ferias: IndicadoresDoAnoApi["ferias"];
+}) {
+  const partes = [
+    { rotulo: "Vencidas", valor: f.vencidas, tom: "vencidas" },
+    { rotulo: "A vencer", valor: f.aVencer, tom: "a-vencer" },
+    { rotulo: "Em férias agora", valor: f.emFerias, tom: "em-ferias" },
+    { rotulo: "Em dia", valor: f.emDia, tom: "em-dia" },
+    {
+      rotulo: "No 1º ano (sem direito)",
+      valor: f.primeiroAno,
+      tom: "primeiro-ano",
+    },
+  ]
+    .filter((p) => p.valor > 0)
+    .sort((a, b) => b.valor - a.valor);
+  if (partes.length === 0) return null;
+  return (
+    <div
+      className="dashboard__composicao"
+      role="img"
+      aria-label={`Situação das férias: ${partes
+        .map((p) => `${p.rotulo} ${String(p.valor)}`)
+        .join(", ")}`}
+    >
+      {partes.map((p) => (
+        <span
+          key={p.tom}
+          className={`dashboard__composicao-parte dashboard__composicao-parte--${p.tom}`}
+          style={{ flexGrow: p.valor }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export function FeriasDoAno({
   indicadores,
 }: {
@@ -1254,6 +1447,7 @@ export function FeriasDoAno({
           ? "pessoa com férias vencidas"
           : "pessoas com férias vencidas"}
       </p>
+      <ComposicaoDasFerias ferias={f} />
       <Numeros
         itens={[
           { rotulo: "Vencidas", valor: String(f.vencidas) },
@@ -1275,10 +1469,10 @@ export function FeriasDoAno({
           <p className="dashboard__explicacao">
             Pessoas que começam férias em cada mês
           </p>
-          <Numeros
+          <Colunas
             itens={f.saidasProgramadas.map((s) => ({
               rotulo: mesAbreviado(Number(s.mes.slice(5, 7)) - 1),
-              valor: String(s.pessoas),
+              valor: s.pessoas,
             }))}
           />
           {f.saidasProgramadas.every((s) => s.pessoas === 0) ? (

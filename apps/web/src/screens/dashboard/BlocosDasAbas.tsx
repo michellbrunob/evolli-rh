@@ -16,10 +16,14 @@ import type {
 } from "../../api/indicadoresDoDashboardClient";
 import { plural } from "./dashboardDados";
 import {
+  ABRIR_VAGA,
   Barras,
   Bloco,
+  Colunas,
+  COLABORADORES,
+  CRIAR_PESQUISA,
   LinhaDeKpis,
-  Numeros,
+  Mosaico,
   Vazio,
   decimal,
   emReais,
@@ -199,9 +203,12 @@ export function Geracoes({
       }
     >
       {comDado ? (
-        <Barras linhas={linhasDaDistribuicao(g)} maximo={g.total} />
+        <Mosaico distribuicao={g} />
       ) : (
-        <Vazio titulo="Sem data de nascimento no cadastro">
+        <Vazio
+          titulo="Sem data de nascimento no cadastro"
+          acao={{ rotulo: "Completar cadastro", href: COLABORADORES }}
+        >
           Preencha a data de nascimento na ficha de cada pessoa.
         </Vazio>
       )}
@@ -230,7 +237,10 @@ export function Escolaridade({
       {comDado ? (
         <Barras linhas={linhasDaDistribuicao(e)} maximo={e.total} />
       ) : (
-        <Vazio titulo="Sem escolaridade no cadastro">
+        <Vazio
+          titulo="Sem escolaridade no cadastro"
+          acao={{ rotulo: "Completar cadastro", href: COLABORADORES }}
+        >
           Preencha o grau de instrução na ficha de cada pessoa.
         </Vazio>
       )}
@@ -308,10 +318,10 @@ export function QuandoAsPessoasSaem({
         </p>
       }
     >
-      <Numeros
+      <Colunas
         itens={m.saidasPorTempoDeCasa.map((f) => ({
           rotulo: f.rotulo,
-          valor: String(f.pessoas),
+          valor: f.pessoas,
         }))}
       />
       <p className="dashboard__nota">
@@ -350,7 +360,10 @@ export function FunilDeRecrutamento({
       }
     >
       {f.vagas === 0 ? (
-        <Vazio titulo="Nenhuma vaga publicada nos últimos 90 dias">
+        <Vazio
+          titulo="Nenhuma vaga publicada nos últimos 90 dias"
+          acao={{ rotulo: "Abrir vaga", href: ABRIR_VAGA }}
+        >
           Publique uma vaga em Recrutamento e o funil aparece aqui.
         </Vazio>
       ) : (
@@ -414,7 +427,10 @@ export function TempoAteContratarPorArea({
       }
     >
       {r.porArea.length === 0 ? (
-        <Vazio titulo="Nenhuma vaga fechada nos últimos 12 meses">
+        <Vazio
+          titulo="Nenhuma vaga fechada nos últimos 12 meses"
+          acao={{ rotulo: "Abrir vaga", href: ABRIR_VAGA }}
+        >
           O tempo aparece quando uma vaga tiver a primeira contratação.
         </Vazio>
       ) : (
@@ -566,7 +582,10 @@ export function ClimaPorTema({
       }
     >
       {c === null ? (
-        <Vazio titulo="Nenhuma pesquisa de clima respondida">
+        <Vazio
+          titulo="Nenhuma pesquisa de clima respondida"
+          acao={{ rotulo: "Criar pesquisa", href: CRIAR_PESQUISA.clima }}
+        >
           Crie a pesquisa de clima em Pesquisas e as notas aparecem aqui.
         </Vazio>
       ) : (
@@ -610,7 +629,10 @@ export function EnpsPorDepartamento({
       }
     >
       {e === null ? (
-        <Vazio titulo="Nenhuma pesquisa de eNPS respondida">
+        <Vazio
+          titulo="Nenhuma pesquisa de eNPS respondida"
+          acao={{ rotulo: "Criar pesquisa", href: CRIAR_PESQUISA.enps }}
+        >
           Crie a pesquisa de eNPS em Pesquisas e a nota de cada departamento
           aparece aqui.
         </Vazio>
@@ -677,6 +699,14 @@ export function PesquisaDaFamilia({
             p.estado === "nao_aplicada"
               ? "Ainda não há pesquisa"
               : "Ainda não dá para calcular o resultado"
+          }
+          acao={
+            p.estado === "nao_aplicada"
+              ? {
+                  rotulo: `Criar pesquisa de ${nome}`,
+                  href: CRIAR_PESQUISA[p.familia],
+                }
+              : { rotulo: "Ver pesquisas", href: "#/pesquisas" }
           }
         >
           {p.estado === "nao_aplicada"

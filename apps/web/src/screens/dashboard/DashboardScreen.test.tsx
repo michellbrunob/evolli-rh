@@ -4165,6 +4165,11 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
     expect(bloco("Saúde financeira")).toHaveTextContent(
       "Nenhuma pesquisa de saúde financeira no ano.",
     );
+    expect(
+      within(bloco("Saúde financeira")).getByRole("link", {
+        name: "Criar pesquisa de saúde financeira",
+      }),
+    ).toHaveAttribute("href", "#/pesquisas/nova/isfb");
   });
 
   it("Pessoas: resumo, blocos na ordem da referência e o tipo de vínculo no fim", async () => {
@@ -4201,6 +4206,31 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
     );
     // Célula da pirâmide com 1 ou 2 pessoas: sem o número.
     expect(bloco("Idade e gênero")).toHaveTextContent("1 ou 2");
+  });
+
+  it("Pessoas: pontos por pessoa, mosaico de gerações, pirâmide e vazio com ação", async () => {
+    servidorDosIndicadores();
+    render(<Tela aba="pessoas" podeGerarRelatorioAnual />);
+    await lido();
+    const pontos = within(bloco("Quem é o time")).getByRole("img", {
+      name: /^Cada ponto é uma pessoa ativa: Mulheres 6, /,
+    });
+    expect(pontos.querySelectorAll(".dashboard__ponto")).toHaveLength(11);
+    const mosaico = bloco("Gerações").querySelector(".dashboard__mosaico");
+    expect(mosaico).not.toBeNull();
+    const millennials = within(mosaico as HTMLElement).getByText("Millennials")
+      .parentElement as HTMLElement;
+    expect(millennials.style.flexGrow).toBe("8");
+    expect(
+      bloco("Idade e gênero").querySelector(
+        ".dashboard__piramide-barra--pouco",
+      ),
+    ).not.toBeNull();
+    expect(
+      within(bloco("Escolaridade")).getByRole("link", {
+        name: "Completar cadastro",
+      }),
+    ).toHaveAttribute("href", "#/pessoas/colaboradores");
   });
 
   it("Movimentação: resumo, blocos na ordem da referência, funil e tempo até contratar", async () => {
@@ -4273,6 +4303,27 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
     const beneficios = bloco("Benefícios");
     expect(beneficios).toHaveTextContent("Vale-refeição9 / 11 pessoas");
     expect(beneficios).toHaveTextContent("Plano de saúde1 ou 2 pessoas");
+  });
+
+  it("Movimentação e Férias: colunas por faixa e barra da situação", async () => {
+    servidorDosIndicadores();
+    const { unmount } = render(
+      <Tela aba="movimentacao" podeGerarRelatorioAnual />,
+    );
+    await lido();
+    const colunas = bloco("Quando as pessoas saem").querySelectorAll(
+      ".dashboard__coluna-v",
+    );
+    expect(colunas).toHaveLength(5);
+    expect(colunas[1]).toHaveTextContent("3 a 6 meses1");
+    unmount();
+    render(<Tela aba="clima-e-saude" podeGerarRelatorioAnual />);
+    await lido();
+    expect(
+      within(bloco("Férias")).getByRole("img", {
+        name: "Situação das férias: Em dia 5, No 1º ano (sem direito) 3, A vencer 2, Em férias agora 1",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("Clima e saúde: resumo, clima por tema, eNPS por departamento e as pesquisas", async () => {

@@ -93,3 +93,23 @@ describe("T247 (AJ-22) — abas na grade da referência", () => {
     expect(b).toMatch(/className="dashboard__chip-titulo"/);
   });
 });
+
+describe("T247 (AJ-22) — área vazia como na referência", () => {
+  it("quadro vazio alto, com respiro curto entre título, texto e ação", () => {
+    expect(css).toMatch(
+      /\.dashboard__vazio-quadro \{[^}]*gap: var\(--space-xs\);[^}]*min-height: 15rem;/,
+    );
+  });
+
+  it("texto do vazio menor e em coluna estreita", () => {
+    expect(css).toMatch(
+      /\.dashboard__vazio-texto \{[^}]*max-width: 22\.5rem;[^}]*font-size: var\(--text-caption\);/,
+    );
+  });
+
+  it("ação do vazio é botão quadrado com contorno", () => {
+    expect(css).toMatch(
+      /\.dashboard__vazio-acao \{[^}]*border: 1px solid var\(--hairline\);[^}]*border-radius: var\(--radius-botao\);/,
+    );
+  });
+});
