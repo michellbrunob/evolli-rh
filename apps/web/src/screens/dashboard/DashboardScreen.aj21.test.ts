@@ -59,6 +59,15 @@ describe("T247 (AJ-21) — Dashboard nas proporções da referência (CSS)", () 
     );
   });
 
+  it("o botão de informação não alarga a linha do título; minigráfico de 22 px", () => {
+    expect(regra(".dashboard__indicador .dashboard__info-botao")).toMatch(
+      /margin-block: -3px;/,
+    );
+    expect(regra(".dashboard__indicador .dashboard__minilinha")).toMatch(
+      /height: 22px;/,
+    );
+  });
+
   it("blocos: 22 × 24 px, cantos de 18 px e título de 17 px", () => {
     expect(regra(".dashboard__bloco")).toMatch(
       /padding: 1\.375rem 1\.5rem 1\.5rem;[^}]*border-radius: 18px;/,

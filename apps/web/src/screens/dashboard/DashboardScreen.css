@@ -1625,6 +1625,16 @@ a.dashboard__situacao .dashboard__situacao-rotulo {
     line-height: 1;
   }
 
+  /* O botão de informação segue com 24 px para o toque, mas sem alargar a
+     linha do título; o minigráfico fica com a altura da referência. */
+  .dashboard__indicador .dashboard__info-botao {
+    margin-block: -3px;
+  }
+
+  .dashboard__indicador .dashboard__minilinha {
+    height: 22px;
+  }
+
   .dashboard__bloco {
     padding: 1.375rem 1.5rem 1.5rem;
     border-radius: 18px;
