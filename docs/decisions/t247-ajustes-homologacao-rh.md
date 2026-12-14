@@ -290,3 +290,29 @@ repositório, nos testes, nos commits nem na PR.
   Na tela larga, as abas ficam sem margem lateral, 28 px uma da outra, com o sublinhado 16 px
   abaixo do nome. No celular, as abas continuam em grade.
 - **Situação:** pronto (contrato de CSS; 234 testes de Colaboradores).
+
+### AJ-21 — Dashboard nas proporções da referência
+
+- **Pedido:** comparar o Dashboard com a referência (espaçamentos, tamanho dos cards) e deixar
+  harmonioso como ela.
+- **Causa:** medidas a 1600 px. Nossas abas ficavam a 72 px do topo, contra 20 px na referência,
+  por causa do recuo maior e de uma linha vazia do cabeçalho. As seções ficavam a 24 px umas das
+  outras, contra 20 px. A faixa de destaque tinha 32 px de respiro e frase de 28 px, contra
+  24 × 28 px e 22 px. Os indicadores tinham 146 px de altura, contra 104 px: respiro de 17 × 24 px,
+  número de 32 px e minigráfico de 32 px. No quadro, os totais ficavam em cartões cinza, enquanto a
+  referência usa colunas abertas.
+- **Feito:** a partir de 641 px:
+  - abas a 20 px do topo, 28 px entre elas;
+  - 20 px entre as seções;
+  - faixa com 24 × 28 px de respiro, cantos de 18 px e frase de 22 px;
+  - indicadores com 10 px de vão, 14 × 16 px de respiro, cantos de 14 px, rótulo de 12 px e
+    número de 26 px; o botão de informação mantém os 24 px de toque sem alargar a linha, e o
+    minigráfico tem 22 px;
+  - blocos com 22 × 24 px de respiro, cantos de 18 px e título de 17 px;
+  - no quadro, número principal de 40 px e totais em colunas abertas (nome em cima, número
+    embaixo), separadas por uma linha fina.
+
+  No celular, nada muda.
+- **Situação:** pronto. Há um contrato de CSS (`DashboardScreen.aj21.test.ts`) e os 226 testes
+  do Dashboard passam. Na 8090, os indicadores têm 111 px de altura (o rodapé com o selo de
+  variação ocupa 7 px a mais que na referência) e as abas ficam a 20 px do topo.
