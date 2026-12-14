@@ -3985,8 +3985,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         lista permitida ou janela.
 
 149.  **T252 - Animações de espera (abertura, barra no topo, esqueleto, botões e progresso)**
-      - **Estado:** em andamento na própria branch, a partir do squash da T251 em `main`
-        (`30ed16a4`, PR #240). Sem PR, em paralelo à T247 e à T250.
+      - **Estado:** integrada em `main` pela PR #241 (squash `237074aa`, 14/12/2026). Convergida
+        no primeiro commit da T256.
       - **Objetivo:** trocar as esperas paradas pelos padrões de mercado aprovados pela
         proprietária em 11/12/2026 (o conjunto): a abertura ("Verificando sessão…") com a marca
         pulsando e a barra contínua no topo; a barra no topo também enquanto uma tela abre;
@@ -3997,6 +3997,30 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         leitor de tela.
       - **Fora de escopo:** biblioteca de animação nova, vídeo, recurso externo e mudança de
         regra, texto ou fluxo das telas.
+
+150.  **T253 - Segurança › Sessões no sistema: quem está conectado agora**
+      - **Estado:** em andamento na própria branch (`claude/t253-sessoes-no-sistema`). Sem PR; o
+        registro completo vive na branch dela.
+
+151.  **T254 - Dependências de produção: correções dentro da mesma versão principal**
+      - **Estado:** em andamento na própria branch (`claude/t254-dependencias-producao`). Sem PR;
+        o registro completo vive na branch dela.
+
+152.  **T255 - E2E: contagem global da fila que já falhou na CI e teto de processos**
+      - **Estado:** em andamento na própria branch (`claude/t255-e2e-contagens-globais`). Sem PR;
+        o registro completo vive na branch dela.
+
+153.  **T256 - Nodemailer 6 → 10 (alerta de envio a domínio errado)**
+      - **Estado:** em andamento na própria branch, a partir do squash da T252 em `main`
+        (`237074aa`, PR #241). Sem PR; push, PR e merge só com autorização da proprietária.
+      - **Objetivo:** atualizar o `nodemailer` da API de 6.9.16 para 10.6.6, com troca de versão
+        principal autorizada pela proprietária em 14/12/2026, depois do levantamento da T254: o
+        endereço `"x@externo x"@permitido`, aceito pelo `@IsEmail()` e pela lista permitida, era
+        entregue pelo `nodemailer` 6 a outro domínio. O pacote passa a trazer os próprios tipos
+        (sai `@types/nodemailer`), conforme o
+        [documento de decisão](../docs/decisions/t256-nodemailer-10.md).
+      - **Fora de escopo:** o código do transporte, a lista permitida, a validação de cadastro e
+        as demais dependências (ficam na T254).
 
 ## Regra obrigatória para as próximas tarefas
 
