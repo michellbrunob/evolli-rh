@@ -3985,8 +3985,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         lista permitida ou janela.
 
 149.  **T252 - Animações de espera (abertura, barra no topo, esqueleto, botões e progresso)**
-      - **Estado:** em andamento na própria branch, a partir do squash da T251 em `main`
-        (`30ed16a4`, PR #240). Sem PR, em paralelo à T247 e à T250.
+      - **Estado:** integrada em `main` pela PR #241 (squash `237074aa`, 14/12/2026). Convergida
+        no primeiro commit da T258.
       - **Objetivo:** trocar as esperas paradas pelos padrões de mercado aprovados pela
         proprietária em 11/12/2026 (o conjunto): a abertura ("Verificando sessão…") com a marca
         pulsando e a barra contínua no topo; a barra no topo também enquanto uma tela abre;
@@ -3997,6 +3997,39 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         leitor de tela.
       - **Fora de escopo:** biblioteca de animação nova, vídeo, recurso externo e mudança de
         regra, texto ou fluxo das telas.
+
+150.  **T253 - Sessões no sistema**
+      - **Estado:** aberta na própria branch (`claude/t253-sessoes-no-sistema`), em paralelo. Sem PR; o registro
+        completo vive na branch dela.
+
+151.  **T254 - Dependências de produção**
+      - **Estado:** aberta na própria branch (`claude/t254-dependencias-producao`), em paralelo. Sem PR; o registro
+        completo vive na branch dela.
+
+152.  **T255 - E2E sem contagens globais**
+      - **Estado:** aberta na própria branch (`claude/t255-e2e-contagens-globais`), em paralelo. Sem PR; o registro
+        completo vive na branch dela.
+
+153.  **T256 - Nodemailer 10**
+      - **Estado:** aberta na própria branch (`claude/t256-nodemailer-10`), em paralelo. Sem PR; o registro
+        completo vive na branch dela.
+
+154.  **T257 - Ciclo de avaliação (plano)**
+      - **Estado:** aberta na própria branch (`claude/t257-ciclo-avaliacao-plano`), em paralelo. Sem PR; o registro
+        completo vive na branch dela.
+
+155.  **T258 - Folha de Pagamento: competência, conferência e fechamento controlado**
+      - **Estado:** em andamento na própria branch (`claude/t258-folha-de-pagamento`), a partir
+        do squash da T252 em `main` (`237074aa`, PR #241). Sem push, PR ou merge (ordem da
+        proprietária).
+      - **Objetivo:** abrir a folha de cada competência com os elegíveis, lançar proventos e
+        descontos com origem e histórico, prévia individual e consolidada com memória de
+        cálculo, conferência de inconsistências, fechamento controlado e reabertura com
+        justificativa, integrada a salário, Benefícios, Férias e ausências e holerites, conforme
+        o [documento de decisão](../docs/decisions/t258-folha-de-pagamento.md).
+      - **Fora de escopo:** cálculo de INSS, IRRF, FGTS, férias, 13º, rescisão e
+        proporcionalidade (aguardam DF-02 a DF-07), holerite oficial, Secullum, eSocial,
+        pagamento e envio de e-mail.
 
 ## Regra obrigatória para as próximas tarefas
 

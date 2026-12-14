@@ -3760,10 +3760,52 @@ Integrada em `main` pela PR #240 (squash `30ed16a4`, 11/12/2026); convergida no 
 
 **Decisão:** [t251-fila-email-relogio-unico.md](../docs/decisions/t251-fila-email-relogio-unico.md).
 
-## Animações de espera — T252 (em andamento; sem PR)
+## Animações de espera — T252 (integrada; PR #241)
 
-| Tarefa | Estado           | Escopo                                                                                          |
-| ------ | ---------------- | ----------------------------------------------------------------------------------------------- |
-| T252   | **Em andamento** | Abertura com a marca pulsando e barra no topo, esqueleto, anel nos botões e barra de progresso. |
+| Tarefa | Estado        | Escopo                                                                                          |
+| ------ | ------------- | ----------------------------------------------------------------------------------------------- |
+| T252   | **Integrada** | Abertura com a marca pulsando e barra no topo, esqueleto, anel nos botões e barra de progresso. |
+
+Integrada em `main` pela PR #241 (squash `237074aa`, 14/12/2026); convergida no primeiro commit da T258.
 
 **Decisão:** [t252-animacoes-de-espera.md](../docs/decisions/t252-animacoes-de-espera.md).
+
+## Sessões no sistema — T253 (aberta; sem PR)
+
+| Tarefa | Estado     | Escopo                                     |
+| ------ | ---------- | ------------------------------------------ |
+| T253   | **Aberta** | Na própria branch; registro completo nela. |
+
+## Dependências de produção — T254 (aberta; sem PR)
+
+| Tarefa | Estado     | Escopo                                     |
+| ------ | ---------- | ------------------------------------------ |
+| T254   | **Aberta** | Na própria branch; registro completo nela. |
+
+## E2E sem contagens globais — T255 (aberta; sem PR)
+
+| Tarefa | Estado     | Escopo                                     |
+| ------ | ---------- | ------------------------------------------ |
+| T255   | **Aberta** | Na própria branch; registro completo nela. |
+
+## Nodemailer 10 — T256 (aberta; sem PR)
+
+| Tarefa | Estado     | Escopo                                     |
+| ------ | ---------- | ------------------------------------------ |
+| T256   | **Aberta** | Na própria branch; registro completo nela. |
+
+## Ciclo de avaliação (plano) — T257 (aberta; sem PR)
+
+| Tarefa | Estado     | Escopo                                     |
+| ------ | ---------- | ------------------------------------------ |
+| T257   | **Aberta** | Na própria branch; registro completo nela. |
+
+## Folha de Pagamento — T258 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                    |
+| ------ | ---------------- | ----------------------------------------------------------------------------------------- |
+| T258   | **Em andamento** | Competência, elegíveis, lançamentos com origem, prévia, conferência, fechamento e trilha. |
+
+Sem push, PR ou merge (ordem da proprietária).
+
+**Decisão:** [t258-folha-de-pagamento.md](../docs/decisions/t258-folha-de-pagamento.md).
