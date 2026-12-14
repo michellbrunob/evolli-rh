@@ -2354,3 +2354,283 @@ a.dashboard__situacao .dashboard__situacao-rotulo {
   align-items: center;
   gap: var(--space-xxs);
 }
+
+/* ---- T247 (AJ-26) — cards do Dashboard: degradê do tema, brilhos e vidro ----
+   Só o visual: estrutura, textos, dados e ordem continuam os de cada card.
+   Toda cor vem dos tokens do tema da conta (nenhuma cor literal), então os
+   cards acompanham o tema escolhido em Aparência. O resumo de cada aba leva
+   o efeito completo; os demais blocos, a mesma linguagem em tom mais leve. */
+.dashboard__resumo {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid
+    color-mix(in srgb, var(--color-action) 12%, var(--surface-canvas));
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-action) 15%, var(--surface-canvas)) 0%,
+    color-mix(in srgb, var(--color-action) 6%, var(--surface-canvas)) 48%,
+    color-mix(in srgb, var(--color-action) 11%, var(--surface-canvas)) 100%
+  );
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--color-ink) 5%, transparent),
+    0 22px 48px -24px color-mix(in srgb, var(--color-action) 35%, transparent);
+}
+
+/* Brilhos e arcos discretos no fundo: decorativos, atrás do conteúdo, sem
+   capturar o clique e sem cortar a janela de "Como calculamos". */
+.dashboard__resumo::before,
+.dashboard__resumo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.dashboard__resumo::before {
+  background:
+    radial-gradient(
+      34% 75% at 90% 0%,
+      color-mix(in srgb, var(--color-action) 18%, transparent),
+      transparent 72%
+    ),
+    radial-gradient(
+      28% 60% at 64% 108%,
+      color-mix(in srgb, var(--color-action) 12%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      40% 90% at 0% 0%,
+      color-mix(in srgb, var(--surface-canvas) 75%, transparent),
+      transparent 70%
+    );
+}
+
+.dashboard__resumo::after {
+  background:
+    radial-gradient(
+      circle at 92% -35%,
+      transparent 0 34%,
+      color-mix(in srgb, var(--color-action) 14%, transparent) 34.2% 34.5%,
+      transparent 34.7%
+    ),
+    radial-gradient(
+      circle at 80% 125%,
+      transparent 0 30%,
+      color-mix(in srgb, var(--color-action) 10%, transparent) 30.2% 30.5%,
+      transparent 30.7%
+    );
+}
+
+.dashboard__resumo .dashboard__frase {
+  width: fit-content;
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid
+    color-mix(in srgb, var(--color-action) 10%, var(--surface-canvas));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface-canvas) 55%, transparent);
+}
+
+/* Indicadores: vidro leve (o fundo do card aparece por trás), borda clara e
+   sombra suave. */
+.dashboard__resumo .dashboard__indicador,
+.dashboard__bloco .dashboard__indicador {
+  border-color: color-mix(
+    in srgb,
+    var(--color-action) 10%,
+    var(--surface-canvas)
+  );
+  background: color-mix(in srgb, var(--surface-canvas) 72%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--surface-canvas) 85%, transparent),
+    0 10px 24px -16px color-mix(in srgb, var(--color-ink) 28%, transparent);
+}
+
+.dashboard__resumo .dashboard__indicador-rotulo {
+  color: var(--color-ink);
+}
+
+.dashboard__resumo .dashboard__indicador-valor {
+  color: var(--color-action);
+}
+
+.dashboard__resumo .dashboard__indicador--sem-dado .dashboard__indicador-valor {
+  color: var(--color-ink-subtle);
+}
+
+/* A janela de "Como calculamos" aberta fica por cima dos cartões vizinhos
+   (o vidro cria uma camada própria em cada cartão). */
+.dashboard__resumo
+  .dashboard__indicadores
+  > li:has(.dashboard__info-painel:not([hidden])) {
+  position: relative;
+  z-index: 2;
+}
+
+/* Demais cards: degradê bem leve, um brilho no canto, borda delicada e
+   sombra suave. */
+.dashboard__bloco {
+  position: relative;
+  isolation: isolate;
+  border-color: color-mix(in srgb, var(--color-action) 8%, var(--hairline));
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--color-action) 6%, var(--surface-canvas)) 0%,
+    var(--surface-canvas) 45%,
+    color-mix(in srgb, var(--color-action) 3%, var(--surface-canvas)) 100%
+  );
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--color-ink) 4%, transparent),
+    0 16px 36px -26px color-mix(in srgb, var(--color-action) 30%, transparent);
+}
+
+.dashboard__bloco::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      30% 55% at 100% 0%,
+      color-mix(in srgb, var(--color-action) 9%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      circle at 104% -30%,
+      transparent 0 30%,
+      color-mix(in srgb, var(--color-action) 8%, transparent) 30.2% 30.5%,
+      transparent 30.7%
+    );
+}
+
+/* A janela de "Como calculamos" aberta fica por cima dos cards vizinhos
+   (cada card tem camada própria por causa dos brilhos). */
+.dashboard__resumo:has(.dashboard__info-painel:not([hidden])),
+.dashboard__bloco:has(.dashboard__info-painel:not([hidden])) {
+  z-index: 2;
+}
+
+/* Sem suporte a vidro, ou com transparência reduzida: fundo sólido. */
+@supports not (
+  (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))
+) {
+  .dashboard__resumo .dashboard__indicador,
+  .dashboard__bloco .dashboard__indicador {
+    background: var(--surface-canvas);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dashboard__resumo .dashboard__indicador,
+  .dashboard__bloco .dashboard__indicador {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--surface-canvas);
+  }
+
+  .dashboard__resumo .dashboard__frase {
+    background: var(--surface-canvas);
+  }
+}
+
+/* Alto Contraste: sem vidro nem brilhos; borda forte e fundo sólido. */
+:root[data-theme="alto_contraste"] .dashboard__resumo::before,
+:root[data-theme="alto_contraste"] .dashboard__resumo::after,
+:root[data-theme="alto_contraste"] .dashboard__bloco::before {
+  display: none;
+}
+
+:root[data-theme="alto_contraste"] .dashboard__resumo .dashboard__indicador,
+:root[data-theme="alto_contraste"] .dashboard__bloco .dashboard__indicador,
+:root[data-theme="alto_contraste"] .dashboard__bloco {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: var(--surface-canvas);
+  border-color: var(--hairline);
+  box-shadow: none;
+}
+
+:root[data-theme="alto_contraste"] .dashboard__resumo .dashboard__frase {
+  background: var(--surface-canvas);
+  border-color: var(--hairline);
+}
+
+/* Celular: a frase ocupa a largura do card. */
+@media (max-width: 40rem) {
+  .dashboard__resumo .dashboard__frase {
+    width: auto;
+  }
+}
+
+/* Entrada suave do card e dos indicadores (em sequência), e um leve
+   realce no passar do mouse: só sem movimento reduzido. `backwards` não
+   deixa camada depois do fim (a janela de ajuda segue por cima). */
+@media (prefers-reduced-motion: no-preference) {
+  .dashboard__resumo,
+  .dashboard__bloco {
+    animation: dashboard-resumo-entrar var(--movimento-revelar)
+      var(--movimento-curva-suave) backwards;
+  }
+
+  .dashboard__resumo .dashboard__indicadores > li {
+    animation: dashboard-resumo-entrar var(--movimento-revelar)
+      var(--movimento-curva-suave) backwards;
+    animation-delay: 80ms;
+  }
+
+  .dashboard__resumo .dashboard__indicadores > li:nth-child(2) {
+    animation-delay: 140ms;
+  }
+
+  .dashboard__resumo .dashboard__indicadores > li:nth-child(3) {
+    animation-delay: 200ms;
+  }
+
+  .dashboard__resumo .dashboard__indicadores > li:nth-child(4) {
+    animation-delay: 260ms;
+  }
+
+  .dashboard__resumo .dashboard__indicador,
+  .dashboard__bloco .dashboard__indicador {
+    transition:
+      transform var(--movimento-curto) var(--movimento-curva),
+      box-shadow var(--movimento-curto) var(--movimento-curva);
+  }
+
+  .dashboard__resumo .dashboard__indicador:hover,
+  .dashboard__bloco .dashboard__indicador:hover {
+    transform: translateY(-2px);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, var(--surface-canvas) 85%, transparent),
+      0 16px 30px -18px color-mix(in srgb, var(--color-action) 40%, transparent);
+  }
+}
+
+@keyframes dashboard-resumo-entrar {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Impressão: papel branco, sem brilho nem sombra. */
+@media print {
+  .dashboard__resumo,
+  .dashboard__bloco,
+  .dashboard__indicador {
+    background: var(--papel-impressao);
+    box-shadow: none;
+    animation: none;
+  }
+
+  .dashboard__resumo::before,
+  .dashboard__resumo::after,
+  .dashboard__bloco::before {
+    display: none;
+  }
+}

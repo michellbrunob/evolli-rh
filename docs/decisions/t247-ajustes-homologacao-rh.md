@@ -450,3 +450,17 @@ repositório, nos testes, nos commits nem na PR.
 - **Banco:** migration `20261219120000_tema_reserva_fiscal` só amplia o CHECK do tema da conta.
 - **Situação:** pronto; testes de paleta e contraste (web) e e2e da Aparência (19), com prova de
   falha.
+
+### AJ-26 — Cards do Dashboard e Primeiros passos do Portal com degradê e movimento leve
+
+- **Pedido:** visual do Resumo do time com degradê do tema, brilhos discretos, indicadores translúcidos,
+  bordas delicadas, sombras suaves e entrada suave; depois de aprovada a prévia, o mesmo em todos os cards
+  e abas do Dashboard e no card "Primeiros passos" do Portal, com a ilustração animada.
+- **Feito:** só CSS (mais uma classe no grupo da carta, para animar). O resumo de cada aba leva o efeito
+  completo; os demais blocos, a versão mais leve. Os ícones ficaram de fora, a pedido. No Portal, as
+  iniciais aparecem em sequência, as linhas correm da carta para as pessoas, o avião plana, a carta
+  flutua e o número pulsa.
+- **Regras:** toda cor vem dos tokens do tema (vale para os 5 temas); Alto Contraste sem vidro nem brilho;
+  fundo sólido sem suporte a vidro ou com transparência reduzida; movimento só sem movimento reduzido;
+  impressão em papel branco; estrutura, textos, dados e ordem inalterados.
+- **Situação:** prévia aprovada; commit local, sem push (aguarda autorização).

@@ -121,3 +121,75 @@ describe("T247 (AJ-22) — área vazia como na referência", () => {
     );
   });
 });
+
+describe("T247 (AJ-26) — visual dos cards do Dashboard", () => {
+  const bloco = css.slice(css.indexOf("/* ---- T247 (AJ-26)"));
+  const regra = (seletor: string) => {
+    const i = bloco.indexOf(`${seletor} {`);
+    expect(i, seletor).toBeGreaterThanOrEqual(0);
+    return bloco.slice(i, bloco.indexOf("}", i));
+  };
+
+  it("degradê e brilhos derivados do tema, sem cor literal", () => {
+    expect(bloco.length).toBeGreaterThan(100);
+    expect(bloco).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+    for (const card of [".dashboard__resumo", ".dashboard__bloco"]) {
+      expect(regra(card)).toMatch(
+        /linear-gradient\([\s\S]*var\(--color-action\)/,
+      );
+      expect(regra(card)).toMatch(/isolation: isolate;/);
+      expect(regra(card)).not.toMatch(/overflow: hidden/);
+    }
+    expect(regra(".dashboard__resumo::before")).toMatch(/radial-gradient/);
+    expect(regra(".dashboard__bloco::before")).toMatch(/radial-gradient/);
+    // Os brilhos ficam atrás e não capturam o clique.
+    expect(bloco).toMatch(
+      /\.dashboard__resumo::before,\n\.dashboard__resumo::after \{[^}]*z-index: -1;[^}]*pointer-events: none;/,
+    );
+    expect(regra(".dashboard__bloco::before")).toMatch(
+      /z-index: -1;[^}]*pointer-events: none;/,
+    );
+    // "Como calculamos" aberto fica acima dos cards vizinhos.
+    expect(bloco).toMatch(
+      /\.dashboard__bloco:has\(\.dashboard__info-painel:not\(\[hidden\]\)\) \{\s*z-index: 2;/,
+    );
+  });
+
+  it("indicadores translúcidos, com fundo sólido quando o vidro não existe", () => {
+    expect(
+      regra(
+        ".dashboard__resumo .dashboard__indicador,\n.dashboard__bloco .dashboard__indicador",
+      ),
+    ).toMatch(
+      /background: color-mix\(in srgb, var\(--surface-canvas\) \d+%, transparent\);/,
+    );
+    expect(bloco).toMatch(
+      /@supports not \(\s*\(backdrop-filter: blur\(1px\)\) or \(-webkit-backdrop-filter: blur\(1px\)\)\s*\) \{\s*\.dashboard__resumo \.dashboard__indicador,\s*\.dashboard__bloco \.dashboard__indicador \{\s*background: var\(--surface-canvas\);/,
+    );
+    expect(bloco).toMatch(
+      /@media \(prefers-reduced-transparency: reduce\) \{\s*\.dashboard__resumo \.dashboard__indicador,\s*\.dashboard__bloco \.dashboard__indicador \{[^}]*background: var\(--surface-canvas\);/,
+    );
+    // Alto Contraste: sem vidro nem brilho, borda forte.
+    expect(bloco).toMatch(
+      /:root\[data-theme="alto_contraste"\] \.dashboard__bloco \{[^}]*background: var\(--surface-canvas\);[^}]*border-color: var\(--hairline\);/,
+    );
+    expect(bloco).toMatch(
+      /:root\[data-theme="alto_contraste"\] \.dashboard__bloco::before \{\s*display: none;/,
+    );
+  });
+
+  it("entrada suave só sem movimento reduzido; impressão sem efeito", () => {
+    const fora = bloco.replace(
+      /@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}/g,
+      "",
+    );
+    expect(fora).not.toMatch(/animation:[^;]*dashboard-resumo/);
+    expect(bloco).toMatch(
+      /@media \(prefers-reduced-motion: no-preference\) \{\s*\.dashboard__resumo,\s*\.dashboard__bloco \{\s*animation: dashboard-resumo-entrar[^;]*backwards;/,
+    );
+    expect(bloco).toMatch(/@keyframes dashboard-resumo-entrar \{/);
+    expect(bloco).toMatch(
+      /@media print \{\s*\.dashboard__resumo,\s*\.dashboard__bloco,\s*\.dashboard__indicador \{\s*background: var\(--papel-impressao\);\s*box-shadow: none;/,
+    );
+  });
+});

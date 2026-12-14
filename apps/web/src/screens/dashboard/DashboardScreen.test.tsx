@@ -4111,6 +4111,21 @@ function servidorDosIndicadores(
 describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it("AJ-26: o visual novo não muda a ordem nem os textos do Resumo do time", async () => {
+    servidorDosIndicadores();
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const resumo = bloco("Resumo do time");
+    expect(resumo).toHaveClass("dashboard__resumo");
+    const cartoes = [...resumo.querySelectorAll(".dashboard__indicador")];
+    expect(cartoes.map((c) => c.querySelector("h3")!.textContent)).toEqual([
+      "Colaboradores ativos",
+      "Turnover no ano",
+      "Absenteísmo",
+      "Custo por pessoa",
+    ]);
+  });
+
   it("Visão geral: turnover e absenteísmo com número, sem 'aguarda' nem 'ponto'", async () => {
     const pedido = servidorDosIndicadores();
     render(<Tela podeGerarRelatorioAnual />);
