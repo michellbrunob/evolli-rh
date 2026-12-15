@@ -24,7 +24,8 @@ export type CodigoDaFolha =
   | "coluna_sempre_na_folha"
   | "coluna_sem_incidencia"
   | "coluna_nao_excluivel"
-  | "coluna_em_outro_grupo";
+  | "coluna_em_outro_grupo"
+  | "celula_bloqueada";
 
 export type MotivoDoCampoDaFolha =
   | "obrigatorio"
@@ -58,6 +59,7 @@ const STATUS: Record<CodigoDaFolha, HttpStatus> = {
   coluna_sem_incidencia: HttpStatus.UNPROCESSABLE_ENTITY,
   coluna_nao_excluivel: HttpStatus.UNPROCESSABLE_ENTITY,
   coluna_em_outro_grupo: HttpStatus.CONFLICT,
+  celula_bloqueada: HttpStatus.UNPROCESSABLE_ENTITY,
 };
 
 export const MENSAGEM_DA_FOLHA: Record<CodigoDaFolha, string> = {
@@ -89,6 +91,8 @@ export const MENSAGEM_DA_FOLHA: Record<CodigoDaFolha, string> = {
     "Só as colunas criadas pelo RH podem ser excluídas. As outras podem ser escondidas.",
   coluna_em_outro_grupo:
     "Uma coluna excluída com esse nome era de outro tipo (ganho, desconto ou custo). Use outro nome.",
+  celula_bloqueada:
+    "Este valor não se muda na planilha. Ajuste na tela da pessoa, com o porquê.",
 };
 
 export class RecusaDaFolhaException extends HttpException {

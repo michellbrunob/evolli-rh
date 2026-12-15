@@ -208,6 +208,61 @@ function previaSintetica(): PreviaDaPessoa {
 
 type ClienteFalso = { [K in keyof ClienteDaFolha]: Mock };
 
+function celulaFalsa(
+  centavos: number,
+  editavel: boolean,
+  bloqueio: string | null = null,
+) {
+  return {
+    centavos,
+    quantos: centavos ? 1 : 0,
+    origem: null,
+    editavel,
+    bloqueio: editavel ? null : bloqueio,
+    por: null,
+    em: null,
+  };
+}
+
+function planilhaSintetica(editar = true) {
+  const f = folhaSintetica();
+  const colunas = colunasSinteticas().colunas.filter(
+    (c) =>
+      c.ativa &&
+      ["r1", "r5", "r2"].includes((c as unknown as { id: string }).id),
+  );
+  return {
+    folhaId: FOLHA_ID,
+    competencia: "2026-11",
+    situacao: "aberta",
+    versao: 3,
+    permissoes: { editar },
+    colunas,
+    linhas: f.pessoas.map((p) => ({
+      folhaPessoaId: p.folhaPessoaId,
+      colaboradorId: p.colaboradorId,
+      nome: p.nome,
+      cargo: p.cargo,
+      departamento: p.departamento,
+      tipoVinculo: p.tipoVinculo,
+      admitidoNoMes: false,
+      bloqueios: 0,
+      alertas: p.inconsistencias.length,
+      editados: false,
+      totais: p.totais,
+      celulas: {
+        r1: celulaFalsa(
+          p.salarioBase ?? 0,
+          false,
+          editar ? "automatica" : "somente_leitura",
+        ),
+        r5: celulaFalsa(0, editar, "somente_leitura"),
+        r2: celulaFalsa(p.totais.descontos, editar, "somente_leitura"),
+      },
+    })),
+  };
+}
+
 function coluna(p: Record<string, unknown>) {
   return {
     sistema: true,
@@ -355,6 +410,8 @@ function clienteFalso(): ClienteFalso {
     criarRubrica: vi.fn(),
     alterarRubrica: vi.fn(),
     colunas: vi.fn().mockResolvedValue(colunasSinteticas()),
+    planilha: vi.fn().mockResolvedValue(planilhaSintetica()),
+    gravarCelulas: vi.fn(),
     salvarColunas: vi
       .fn()
       .mockResolvedValue({ ...colunasSinteticas(), versao: 4, aplicados: 0 }),
@@ -679,7 +736,9 @@ describe("T258 — folha da competência", () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Prévia para conferência/)).toBeInTheDocument();
-    const pessoas = screen.getByRole("table", { name: "Pessoas da folha" });
+    const pessoas = await screen.findByRole("grid", {
+      name: "Pessoas × colunas",
+    });
     expect(
       within(pessoas).getByText("Pessoa Sintética Um"),
     ).toBeInTheDocument();
@@ -697,15 +756,15 @@ describe("T258 — folha da competência", () => {
 
   it("filtra por alerta e por busca", async () => {
     montar(`#/folha/${FOLHA_ID}`);
-    await screen.findByRole("table", { name: "Pessoas da folha" });
+    await screen.findByRole("grid", { name: "Pessoas × colunas" });
     fireEvent.click(screen.getByRole("button", { name: "Com alerta (1)" }));
-    let tabela = screen.getByRole("table", { name: "Pessoas da folha" });
+    let tabela = screen.getByRole("grid", { name: "Pessoas × colunas" });
     expect(within(tabela).queryByText("Pessoa Sintética Dois")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Todas (2)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Todos (2)" }));
     fireEvent.change(screen.getByRole("searchbox", { name: "Buscar pessoa" }), {
       target: { value: "dois" },
     });
-    tabela = screen.getByRole("table", { name: "Pessoas da folha" });
+    tabela = screen.getByRole("grid", { name: "Pessoas × colunas" });
     expect(within(tabela).queryByText("Pessoa Sintética Um")).toBeNull();
     expect(
       within(tabela).getByText("Pessoa Sintética Dois"),
@@ -1221,5 +1280,104 @@ describe("T258 — colunas da folha (entrega 2)", () => {
     await waitFor(() =>
       expect(window.location.hash).toBe(`#/folha/${FOLHA_ID}/colunas`),
     );
+  });
+});
+
+describe("planilha da folha (entrega 3)", () => {
+  beforeEach(() => sessionStorage.clear());
+
+  const celula = (nome: string, colunaNome: string) =>
+    screen.getByRole("gridcell", { name: `${nome} · ${colunaNome}` });
+
+  it("mostra grupos, totais da folha inteira e o salário só na tela da pessoa", async () => {
+    montar(`#/folha/${FOLHA_ID}`);
+    const grade = await screen.findByRole("grid", {
+      name: "Pessoas × colunas",
+    });
+    expect(within(grade).getByText("Total ganhos")).toBeInTheDocument();
+    expect(within(grade).getByText("Totais · 2 pessoas")).toBeInTheDocument();
+    expect(within(grade).getByText("1 alerta")).toBeInTheDocument();
+    fireEvent.click(celula("Pessoa Sintética Um", "Salário base"));
+    expect(screen.queryByRole("textbox", { name: /Valor de/ })).toBeNull();
+    expect(screen.getByText(/ajuste na tela da pessoa/)).toBeInTheDocument();
+  });
+
+  it("digita, confirma com Enter e grava a célula com o valor visto", async () => {
+    cliente.gravarCelulas.mockResolvedValue({
+      ok: true,
+      conflitos: [],
+      gravadas: 1,
+      versao: 4,
+      linhas: [],
+    });
+    montar(`#/folha/${FOLHA_ID}`);
+    await screen.findByRole("grid", { name: "Pessoas × colunas" });
+    fireEvent.click(celula("Pessoa Sintética Um", "Horas extras"));
+    const campo = screen.getByRole("textbox", {
+      name: "Valor de Horas extras para Pessoa Sintética Um",
+    });
+    fireEvent.change(campo, { target: { value: "150,50" } });
+    fireEvent.keyDown(campo, { key: "Enter" });
+    await waitFor(() =>
+      expect(cliente.gravarCelulas).toHaveBeenCalledWith(FOLHA_ID, {
+        celulas: [
+          { folhaPessoaId: PESSOA_1, rubricaId: "r5", de: 0, para: 15050 },
+        ],
+      }),
+    );
+    expect(await screen.findByText("Tudo salvo")).toBeInTheDocument();
+  });
+
+  it("conflito: nada grava e pergunta; gravar o meu valor reenvia com o atual", async () => {
+    cliente.gravarCelulas
+      .mockResolvedValueOnce({
+        ok: false,
+        conflitos: [
+          {
+            folhaPessoaId: PESSOA_1,
+            rubricaId: "r5",
+            motivo: "mudou",
+            atual: 700,
+          },
+        ],
+        gravadas: 0,
+        versao: null,
+        linhas: [],
+      })
+      .mockResolvedValue({
+        ok: true,
+        conflitos: [],
+        gravadas: 1,
+        versao: 5,
+        linhas: [],
+      });
+    montar(`#/folha/${FOLHA_ID}`);
+    await screen.findByRole("grid", { name: "Pessoas × colunas" });
+    fireEvent.click(celula("Pessoa Sintética Um", "Horas extras"));
+    const campo = screen.getByRole("textbox", {
+      name: /Valor de Horas extras/,
+    });
+    fireEvent.change(campo, { target: { value: "10" } });
+    fireEvent.keyDown(campo, { key: "Enter" });
+    expect(
+      await screen.findByText(/Alguém mudou estes valores/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Gravar o meu valor" }));
+    await waitFor(() =>
+      expect(cliente.gravarCelulas).toHaveBeenLastCalledWith(FOLHA_ID, {
+        celulas: [
+          { folhaPessoaId: PESSOA_1, rubricaId: "r5", de: 700, para: 1000 },
+        ],
+      }),
+    );
+  });
+
+  it("somente leitura: o clique não abre o editor", async () => {
+    cliente.planilha.mockResolvedValue(planilhaSintetica(false));
+    montar(`#/folha/${FOLHA_ID}`);
+    await screen.findByRole("grid", { name: "Pessoas × colunas" });
+    fireEvent.click(celula("Pessoa Sintética Dois", "Horas extras"));
+    expect(screen.queryByRole("textbox", { name: /Valor de/ })).toBeNull();
+    expect(cliente.gravarCelulas).not.toHaveBeenCalled();
   });
 });

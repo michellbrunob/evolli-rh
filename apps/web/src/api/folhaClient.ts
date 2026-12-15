@@ -131,6 +131,66 @@ export interface Incidencia {
   readonly fgts: boolean;
 }
 
+/** T258 (entrega 3) — a planilha da folha (pessoas × colunas). */
+export interface CelulaDaPlanilha {
+  readonly centavos: number;
+  readonly quantos: number;
+  readonly origem: OrigemDoLancamento | null;
+  readonly editavel: boolean;
+  readonly bloqueio:
+    "automatica" | "varios" | "coluna" | "somente_leitura" | null;
+  readonly por: string | null;
+  readonly em: string | null;
+}
+
+export interface LinhaDaPlanilha {
+  readonly folhaPessoaId: string;
+  readonly colaboradorId: string;
+  readonly nome: string;
+  readonly cargo: string | null;
+  readonly departamento: string | null;
+  readonly tipoVinculo: string;
+  readonly admitidoNoMes: boolean;
+  readonly bloqueios: number;
+  readonly alertas: number;
+  readonly editados: boolean;
+  readonly totais: Totais;
+  readonly celulas: Readonly<Record<string, CelulaDaPlanilha>>;
+}
+
+export interface PlanilhaDaFolha {
+  readonly folhaId: string;
+  readonly competencia: string;
+  readonly situacao: SituacaoDaFolha;
+  readonly versao: number;
+  readonly permissoes: { readonly editar: boolean };
+  readonly colunas: readonly RubricaDaFolha[];
+  readonly linhas: readonly LinhaDaPlanilha[];
+}
+
+export interface CelulaParaGravar {
+  readonly folhaPessoaId: string;
+  readonly rubricaId: string;
+  /** O valor que a pessoa viu (centavos; quantidade em centésimos). */
+  readonly de: number;
+  readonly para: number;
+}
+
+export interface ConflitoDeCelula {
+  readonly folhaPessoaId: string;
+  readonly rubricaId: string;
+  readonly motivo: "mudou" | "removido";
+  readonly atual: number | null;
+}
+
+export interface ResultadoDasCelulas {
+  readonly ok: boolean;
+  readonly conflitos: readonly ConflitoDeCelula[];
+  readonly gravadas: number;
+  readonly versao: number | null;
+  readonly linhas: readonly LinhaDaPlanilha[];
+}
+
 export interface ColunasDaFolha {
   readonly versao: number;
   readonly colunas: readonly RubricaDaFolha[];
@@ -458,6 +518,12 @@ export const folhaClient = {
   excluir: (folhaId: string, versao: number) =>
     pedir<{ excluida: true }>(`${f(folhaId)}/excluir`, "POST", { versao }),
   folha: (folhaId: string) => pedir<FolhaDaCompetencia>(f(folhaId)),
+  planilha: (folhaId: string) =>
+    pedir<PlanilhaDaFolha>(`${f(folhaId)}/planilha`),
+  gravarCelulas: (
+    folhaId: string,
+    corpo: { celulas: readonly CelulaParaGravar[]; forcar?: boolean },
+  ) => pedir<ResultadoDasCelulas>(`${f(folhaId)}/celulas`, "POST", corpo),
   historico: (folhaId: string) =>
     pedir<EventoDaFolha[]>(`${f(folhaId)}/historico`),
   holerites: (folhaId: string) =>

@@ -1328,4 +1328,204 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       ).rejects.toThrow();
     });
   });
+
+  describe("paridade — planilha (entrega 3)", () => {
+    const ANO_SEGUINTE = Number(HOJE.slice(0, 4)) + 1;
+    type Celula = {
+      centavos: number;
+      quantos: number;
+      origem: string | null;
+      editavel: boolean;
+      bloqueio: string | null;
+      por: string | null;
+    };
+    type Linha = {
+      folhaPessoaId: string;
+      colaboradorId: string;
+      totais: { liquido: number };
+      celulas: Record<string, Celula>;
+    };
+    type Planilha = {
+      versao: number;
+      permissoes: { editar: boolean };
+      colunas: { id: string; codigo: string }[];
+      linhas: Linha[];
+    };
+    let marcoId: string;
+    let pl: Planilha;
+    const col = (codigo: string) =>
+      pl.colunas.find((c) => c.codigo === codigo)!;
+    const linhaDe = (p: Planilha, colaboradorId: string) =>
+      p.linhas.find((l) => l.colaboradorId === colaboradorId)!;
+    const ler = async (cred: Credencial = rhA) =>
+      (await get(`/v1/folha/${marcoId}/planilha`, cred).expect(200))
+        .body as Planilha;
+    const gravar = (corpo: object, cred: Credencial = rhA) =>
+      post(`/v1/folha/${marcoId}/celulas`, cred).send(corpo);
+
+    it("planilha: colunas visíveis e células com origem e bloqueio; o financeiro só lê", async () => {
+      marcoId = (
+        await prisma.folhaPagamento.findFirstOrThrow({
+          where: {
+            empresaId: empresaA,
+            competencia: new Date(`${ANO_SEGUINTE}-03-01T00:00:00Z`),
+            excluidaEm: null,
+          },
+        })
+      ).id;
+      pl = await ler();
+      expect(pl.permissoes).toEqual({ editar: true });
+      const codigos = pl.colunas.map((c) => c.codigo);
+      expect(codigos).toEqual(
+        expect.arrayContaining(["SALARIO_BASE", "HORAS_EXTRAS", "INSS"]),
+      );
+      expect(codigos).not.toContain("BONUS");
+      const l = linhaDe(pl, p1.id);
+      expect(l.celulas[col("SALARIO_BASE").id]).toMatchObject({
+        editavel: false,
+        bloqueio: "automatica",
+      });
+      expect(l.celulas[col("HORAS_EXTRAS").id]).toMatchObject({
+        centavos: 0,
+        quantos: 0,
+        editavel: true,
+      });
+      const fin = await ler(financeiroA);
+      expect(fin.permissoes).toEqual({ editar: false });
+      expect(linhaDe(fin, p1.id).celulas[col("HORAS_EXTRAS").id]).toMatchObject(
+        { editavel: false, bloqueio: "somente_leitura" },
+      );
+      await get(`/v1/folha/${marcoId}/planilha`, rhB).expect(404);
+    });
+
+    it("grava uma célula: totais da linha voltam; quem digitou fica; trilha sem valores", async () => {
+      const he = col("HORAS_EXTRAS").id;
+      const antes = linhaDe(pl, p1.id);
+      const r = await gravar({
+        celulas: [
+          {
+            folhaPessoaId: antes.folhaPessoaId,
+            rubricaId: he,
+            de: 0,
+            para: 12345,
+          },
+        ],
+      }).expect(200);
+      expect(r.body).toMatchObject({ ok: true, gravadas: 1, conflitos: [] });
+      expect(r.body.linhas).toHaveLength(1);
+      expect(r.body.linhas[0].totais.liquido).toBe(
+        antes.totais.liquido + 12345,
+      );
+      expect(r.body.linhas[0].celulas[he]).toMatchObject({
+        centavos: 12345,
+        quantos: 1,
+        origem: "manual",
+      });
+      expect(r.body.linhas[0].celulas[he].por).not.toBeNull();
+      const l = await prisma.folhaLancamento.findFirstOrThrow({
+        where: {
+          folhaPessoaId: antes.folhaPessoaId,
+          rubricaId: he,
+          removidoEm: null,
+        },
+      });
+      const trilha = await prisma.auditEvent.findMany({
+        where: { resourceId: l.id },
+      });
+      expect(trilha.map((t) => t.action)).toEqual([
+        "folha_lancamento_registrado",
+      ]);
+      expect(JSON.stringify(trilha)).not.toContain("123.45");
+    });
+
+    it("conflito por célula: nada grava; gravar por cima; zero tira o lançamento", async () => {
+      const he = col("HORAS_EXTRAS").id;
+      const fp = linhaDe(pl, p1.id).folhaPessoaId;
+      const c = await gravar({
+        celulas: [{ folhaPessoaId: fp, rubricaId: he, de: 0, para: 500 }],
+      }).expect(200);
+      expect(c.body).toMatchObject({
+        ok: false,
+        gravadas: 0,
+        conflitos: [
+          { folhaPessoaId: fp, rubricaId: he, motivo: "mudou", atual: 12345 },
+        ],
+      });
+      expect(linhaDe(await ler(), p1.id).celulas[he]!.centavos).toBe(12345);
+      await gravar({
+        celulas: [{ folhaPessoaId: fp, rubricaId: he, de: 0, para: 500 }],
+        forcar: true,
+      }).expect(200);
+      expect(linhaDe(await ler(), p1.id).celulas[he]!.centavos).toBe(500);
+      await gravar({
+        celulas: [{ folhaPessoaId: fp, rubricaId: he, de: 500, para: 0 }],
+      }).expect(200);
+      expect(linhaDe(await ler(), p1.id).celulas[he]).toMatchObject({
+        centavos: 0,
+        quantos: 0,
+      });
+    });
+
+    it("INSS digitado vira valor da contabilidade; salário e valor inválido são recusados", async () => {
+      const inss = col("INSS").id;
+      const l2 = linhaDe(pl, p2.id);
+      const de = l2.celulas[inss]!.centavos;
+      const r = await gravar({
+        celulas: [
+          { folhaPessoaId: l2.folhaPessoaId, rubricaId: inss, de, para: 9876 },
+        ],
+      }).expect(200);
+      expect(de).toBe(0);
+      expect(r.body.linhas[0].celulas[inss].origem).toBe("contabilidade");
+      const s = await gravar({
+        celulas: [
+          {
+            folhaPessoaId: l2.folhaPessoaId,
+            rubricaId: col("SALARIO_BASE").id,
+            de: l2.celulas[col("SALARIO_BASE").id]!.centavos,
+            para: 1,
+          },
+        ],
+      }).expect(422);
+      expect(s.body.codigo).toBe("celula_bloqueada");
+      await gravar({
+        celulas: [
+          {
+            folhaPessoaId: l2.folhaPessoaId,
+            rubricaId: inss,
+            de: 9876,
+            para: -1,
+          },
+        ],
+      }).expect(422);
+    });
+
+    it("permissões e folha fechada", async () => {
+      const he = col("HORAS_EXTRAS").id;
+      const fp = linhaDe(pl, p1.id).folhaPessoaId;
+      const fin = await gravar(
+        { celulas: [{ folhaPessoaId: fp, rubricaId: he, de: 0, para: 1 }] },
+        financeiroA,
+      );
+      expect([403, 404]).toContain(fin.status);
+      await gravar(
+        { celulas: [{ folhaPessoaId: fp, rubricaId: he, de: 0, para: 1 }] },
+        rhB,
+      ).expect(404);
+      const abril = await prisma.folhaPagamento.findFirstOrThrow({
+        where: {
+          empresaId: empresaA,
+          competencia: new Date(`${ANO_SEGUINTE}-04-01T00:00:00Z`),
+          excluidaEm: null,
+        },
+      });
+      expect(abril.situacao).toBe("fechada");
+      const r = await post(`/v1/folha/${abril.id}/celulas`, rhA)
+        .send({
+          celulas: [{ folhaPessoaId: fp, rubricaId: he, de: 0, para: 1 }],
+        })
+        .expect(409);
+      expect(r.body.codigo).toBe("folha_travada");
+    });
+  });
 });

@@ -216,6 +216,40 @@ export class FolhaController {
     return this.folha.detalhe(folhaId, this.ctx(actor, req));
   }
 
+  @Get(":folhaId/planilha")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "read")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "A planilha: pessoas × colunas (P-16)" })
+  planilha(
+    @Param("folhaId", UUID) folhaId: string,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.folha.planilha(folhaId, this.ctx(actor, req));
+  }
+
+  @Post(":folhaId/celulas")
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "alter")
+  @Header("Cache-Control", "no-store")
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Grava células da planilha com conflito por célula (P-20, P-21)",
+  })
+  gravarCelulas(
+    @Param("folhaId", UUID) folhaId: string,
+    @Body() corpo: unknown,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.folha.gravarCelulas(
+      folhaId,
+      objeto(corpo),
+      this.ctx(actor, req),
+    );
+  }
+
   @Get(":folhaId/historico")
   @UseGuards(AuthorizationGuard)
   @RequirePermission("folha_pagamento", "read")

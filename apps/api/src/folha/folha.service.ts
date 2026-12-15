@@ -61,6 +61,11 @@ import {
 
 type Ctx = PessoasAuditContext;
 
+const chaveDe = (x: { folhaPessoaId: string; rubricaId: string }) => ({
+  folhaPessoaId: x.folhaPessoaId,
+  rubricaId: x.rubricaId,
+});
+
 /** Retrato do fechamento (ids das colunas fora dos totais) ou nulo. */
 function foraDe(v: Prisma.JsonValue | null): string[] | null {
   return Array.isArray(v)
@@ -286,6 +291,52 @@ export interface RubricaApi {
   /** A que vale e a que a tabela sugere pelo nome (P-27). */
   incidencia: Incidencia;
   sugestao: Incidencia;
+}
+
+/** T258 (entrega 3) — uma célula da planilha (pessoa × coluna). */
+export interface CelulaApi {
+  centavos: number;
+  /** Quantos lançamentos somam na célula. */
+  quantos: number;
+  origem: OrigemLancamentoFolha | null;
+  /** Muda na planilha? Se não, por quê. */
+  editavel: boolean;
+  bloqueio: "automatica" | "varios" | "coluna" | "somente_leitura" | null;
+  /** Quem digitou por último e quando (sem valores). */
+  por: string | null;
+  em: string | null;
+}
+
+export interface LinhaDaPlanilhaApi {
+  folhaPessoaId: string;
+  colaboradorId: string;
+  nome: string;
+  cargo: string | null;
+  departamento: string | null;
+  tipoVinculo: string;
+  admitidoNoMes: boolean;
+  bloqueios: number;
+  alertas: number;
+  editados: boolean;
+  totais: Totais;
+  celulas: Record<string, CelulaApi>;
+}
+
+export interface PlanilhaApi {
+  folhaId: string;
+  competencia: Competencia;
+  situacao: SituacaoFolha;
+  versao: number;
+  permissoes: { editar: boolean };
+  colunas: RubricaApi[];
+  linhas: LinhaDaPlanilhaApi[];
+}
+
+export interface ConflitoDeCelulaApi {
+  folhaPessoaId: string;
+  rubricaId: string;
+  motivo: "mudou" | "removido";
+  atual: number | null;
 }
 
 export interface ColunasDaFolhaApi {
@@ -1203,6 +1254,383 @@ export class FolhaService {
       );
       return this.rubricaApi(novo);
     });
+  }
+
+  // ------------------------------------------------------- planilha
+
+  /**
+   * A planilha (P-16): as colunas visíveis da folha (as de hoje ou, fechada,
+   * as do fechamento) e uma linha por pessoa, com o valor de cada célula, a
+   * origem, quem digitou por último e se a célula muda aqui. Salário e
+   * Benefícios (automáticos) e células com mais de um lançamento só mudam na
+   * tela da pessoa, onde se pede o porquê.
+   */
+  async planilha(folhaId: string, ctx: Ctx): Promise<PlanilhaApi> {
+    const empresaId = this.empresa(ctx);
+    const r = await this.montarPlanilha(folhaId, empresaId, ctx);
+    await this.consulta(ctx, empresaId, "folha_pagamento", folhaId);
+    return r;
+  }
+
+  private async montarPlanilha(
+    folhaId: string,
+    empresaId: string,
+    ctx: Ctx,
+  ): Promise<PlanilhaApi> {
+    const { f, c, ativas, lancamentos } = await this.carregarFolha(
+      folhaId,
+      empresaId,
+    );
+    const fora = foraDe(f.colunasFora);
+    const todas = await this.prisma.folhaRubrica.findMany({
+      where: { empresaId },
+      orderBy: [{ ordem: "asc" }, { nome: "asc" }],
+    });
+    const colunas = todas
+      .filter(
+        (r) =>
+          colunaVisivel(r, fora) && (fora !== null || r.excluidaEm === null),
+      )
+      .sort((a, b) => GRUPOS.indexOf(a.grupo) - GRUPOS.indexOf(b.grupo));
+    const historico = lancamentos.length
+      ? await this.prisma.folhaLancamentoHistorico.findMany({
+          where: {
+            folhaId,
+            empresaId,
+            lancamentoId: { in: lancamentos.map((l) => l.id) },
+          },
+          orderBy: { em: "desc" },
+          select: { lancamentoId: true, porId: true, em: true, origem: true },
+        })
+      : [];
+    const ultimo = new Map<string, (typeof historico)[number]>();
+    for (const h of historico)
+      if (!ultimo.has(h.lancamentoId)) ultimo.set(h.lancamentoId, h);
+    const nomes = await this.nomesDeContas(historico.map((h) => h.porId));
+    const editar = this.podeEditar(ctx) && f.situacao === "aberta";
+    const linhas = ativas.map((p): LinhaDaPlanilhaApi => {
+      const meus = lancamentos.filter(
+        (l) => l.folhaPessoaId === p.folhaPessoaId,
+      );
+      const celulas: Record<string, CelulaApi> = {};
+      for (const col of colunas) {
+        const ls = meus.filter((l) => l.rubricaId === col.id);
+        const automatica =
+          (col.sistema && RUBRICAS_AUTOMATICAS.has(col.codigo)) ||
+          ls.some((l) => l.origem === "cadastro" || l.origem === "beneficio");
+        const bloqueio: CelulaApi["bloqueio"] = !editar
+          ? "somente_leitura"
+          : automatica
+            ? "automatica"
+            : !col.editavel
+              ? "coluna"
+              : ls.length > 1
+                ? "varios"
+                : null;
+        const h = ls.length === 1 ? ultimo.get(ls[0]!.id) : undefined;
+        const digitado =
+          h && (h.origem === "manual" || h.origem === "contabilidade");
+        celulas[col.id] = {
+          centavos: ls.reduce(
+            (s, l) => s + (centavosDoDecimal(l.valor) ?? 0),
+            0,
+          ),
+          quantos: ls.length,
+          origem: ls.length === 1 ? ls[0]!.origem : null,
+          editavel: bloqueio === null,
+          bloqueio,
+          por: digitado ? (nomes.get(h.porId) ?? null) : null,
+          em: digitado ? h.em.toISOString() : null,
+        };
+      }
+      return {
+        folhaPessoaId: p.folhaPessoaId,
+        colaboradorId: p.colaboradorId,
+        nome: p.nome,
+        cargo: p.cargo,
+        departamento: p.departamento,
+        tipoVinculo: p.tipoVinculo,
+        admitidoNoMes: (p.dataAdmissao ?? "").startsWith(c),
+        bloqueios: p.inconsistencias.filter((i) => i.nivel === "bloqueia")
+          .length,
+        alertas: p.inconsistencias.filter((i) => i.nivel === "alerta").length,
+        editados: meus.some(
+          (l) =>
+            l.editadoManualmente ||
+            l.origem === "manual" ||
+            l.origem === "contabilidade",
+        ),
+        totais: p.totais,
+        celulas,
+      };
+    });
+    return {
+      folhaId: f.id,
+      competencia: c,
+      situacao: f.situacao,
+      versao: f.versao,
+      permissoes: { editar },
+      colunas: colunas.map((r) => this.rubricaApi(r)),
+      linhas,
+    };
+  }
+
+  /**
+   * Grava células da planilha (P-20, P-21): cada uma leva o valor que a
+   * pessoa viu (`de`) e o novo (`para`), em centavos (quantidade: em
+   * centésimos). Se alguma mudou no servidor ou a pessoa saiu da folha,
+   * nada é gravado e voltam os conflitos; `forcar` grava por cima. Zero
+   * tira o lançamento. Cada célula gravada fica no histórico e na trilha,
+   * sem valores na trilha.
+   */
+  async gravarCelulas(
+    folhaId: string,
+    corpo: Corpo,
+    ctx: Ctx,
+  ): Promise<{
+    ok: boolean;
+    conflitos: ConflitoDeCelulaApi[];
+    gravadas: number;
+    versao: number | null;
+    linhas: LinhaDaPlanilhaApi[];
+  }> {
+    const empresaId = this.empresa(ctx);
+    const erros: CampoDaFolha[] = [];
+    const lista = corpo.celulas;
+    if (
+      !Array.isArray(lista) ||
+      lista.length === 0 ||
+      lista.length > 500 ||
+      lista.some((x) => typeof x !== "object" || x === null)
+    ) {
+      recusarCamposDaFolha([{ campo: "celulas", motivo: "invalido" }]);
+    }
+    if (corpo.forcar !== undefined && typeof corpo.forcar !== "boolean")
+      erros.push({ campo: "forcar", motivo: "invalido" });
+    const celulas = (lista as Corpo[]).map((x) => ({
+      folhaPessoaId: x.folhaPessoaId as string,
+      rubricaId: x.rubricaId as string,
+      de: x.de as number,
+      para: x.para as number,
+    }));
+    for (const x of celulas) {
+      if (typeof x.folhaPessoaId !== "string" || !UUID_V4.test(x.folhaPessoaId))
+        erros.push({ campo: "celulas.folhaPessoaId", motivo: "invalido" });
+      if (typeof x.rubricaId !== "string" || !UUID_V4.test(x.rubricaId))
+        erros.push({ campo: "celulas.rubricaId", motivo: "invalido" });
+      if (!inteiroNoIntervalo(x.de, 0, Number.MAX_SAFE_INTEGER))
+        erros.push({ campo: "celulas.de", motivo: "invalido" });
+      if (!inteiroNoIntervalo(x.para, 0, 99_999_999))
+        erros.push({ campo: "celulas.para", motivo: "fora_do_limite" });
+    }
+    const chave = (p: string, r: string) => `${p}:${r}`;
+    if (
+      new Set(celulas.map((x) => chave(x.folhaPessoaId, x.rubricaId))).size !==
+      celulas.length
+    )
+      erros.push({ campo: "celulas", motivo: "invalido" });
+    if (erros.length > 0) recusarCamposDaFolha(erros);
+    const forcar = corpo.forcar === true;
+
+    class ComConflito extends Error {
+      constructor(readonly conflitos: ConflitoDeCelulaApi[]) {
+        super("conflito");
+      }
+    }
+    let gravadas = 0;
+    let versao: number;
+    try {
+      versao = await this.prisma.$transaction(async (tx) => {
+        // Trava a folha (sem pedir a versão: o conflito é por célula).
+        const n = await tx.folhaPagamento.updateMany({
+          where: {
+            id: folhaId,
+            empresaId,
+            excluidaEm: null,
+            situacao: "aberta",
+          },
+          data: { versao: { increment: 1 } },
+        });
+        if (n.count === 0) {
+          const existe = await tx.folhaPagamento.findFirst({
+            where: { id: folhaId, empresaId, excluidaEm: null },
+            select: { id: true },
+          });
+          if (!existe) throw new NotFoundException();
+          throw new RecusaDaFolhaException("folha_travada");
+        }
+        const pessoaIds = [...new Set(celulas.map((x) => x.folhaPessoaId))];
+        const rubricaIds = [...new Set(celulas.map((x) => x.rubricaId))];
+        const [pessoas, rubricas, atuais] = await Promise.all([
+          tx.folhaPessoa.findMany({
+            where: { id: { in: pessoaIds }, folhaId, empresaId },
+            select: { id: true, removidaEm: true },
+          }),
+          tx.folhaRubrica.findMany({
+            where: { id: { in: rubricaIds }, empresaId },
+          }),
+          tx.folhaLancamento.findMany({
+            where: {
+              folhaId,
+              empresaId,
+              removidoEm: null,
+              folhaPessoaId: { in: pessoaIds },
+              rubricaId: { in: rubricaIds },
+            },
+          }),
+        ]);
+        const conflitos: ConflitoDeCelulaApi[] = [];
+        const plano: {
+          x: (typeof celulas)[number];
+          r: (typeof rubricas)[number];
+          l: (typeof atuais)[number] | null;
+        }[] = [];
+        for (const x of celulas) {
+          const p = pessoas.find((y) => y.id === x.folhaPessoaId);
+          const r = rubricas.find((y) => y.id === x.rubricaId);
+          if (!p || !r) throw new NotFoundException();
+          if (p.removidaEm) {
+            conflitos.push({ ...chaveDe(x), motivo: "removido", atual: null });
+            continue;
+          }
+          const ls = atuais.filter(
+            (l) => l.folhaPessoaId === p.id && l.rubricaId === r.id,
+          );
+          if (
+            !r.ativa ||
+            r.excluidaEm ||
+            !r.editavel ||
+            (r.sistema && RUBRICAS_AUTOMATICAS.has(r.codigo)) ||
+            ls.length > 1 ||
+            ls.some((l) => l.origem === "cadastro" || l.origem === "beneficio")
+          )
+            throw new RecusaDaFolhaException("celula_bloqueada");
+          const atual = ls[0] ? (centavosDoDecimal(ls[0].valor) ?? 0) : 0;
+          if (!forcar && atual !== x.de) {
+            conflitos.push({ ...chaveDe(x), motivo: "mudou", atual });
+            continue;
+          }
+          if (atual !== x.para) plano.push({ x, r, l: ls[0] ?? null });
+        }
+        if (conflitos.length > 0) throw new ComConflito(conflitos);
+        for (const { x, r, l } of plano) {
+          const valor = new Prisma.Decimal(reaisDe(x.para));
+          if (l && x.para === 0) {
+            await tx.folhaLancamento.update({
+              where: { id: l.id },
+              data: { removidoEm: new Date() },
+            });
+            await tx.folhaLancamentoHistorico.create({
+              data: {
+                lancamentoId: l.id,
+                folhaId,
+                empresaId,
+                acao: "removido",
+                origem: l.origem,
+                valorAnterior: l.valor,
+                porId: ctx.actor.id,
+              },
+            });
+            await this.trilha(
+              tx,
+              ctx,
+              empresaId,
+              "folha_lancamento_removido",
+              "folha_lancamento",
+              l.id,
+            );
+          } else if (l) {
+            await tx.folhaLancamento.update({
+              where: { id: l.id },
+              data: { valor },
+            });
+            await tx.folhaLancamentoHistorico.create({
+              data: {
+                lancamentoId: l.id,
+                folhaId,
+                empresaId,
+                acao: "alterado",
+                origem: l.origem,
+                valorAnterior: l.valor,
+                valorNovo: valor,
+                porId: ctx.actor.id,
+              },
+            });
+            await this.trilha(
+              tx,
+              ctx,
+              empresaId,
+              "folha_lancamento_alterado",
+              "folha_lancamento",
+              l.id,
+            );
+          } else {
+            const origem: OrigemLancamentoFolha = r.somenteInformada
+              ? "contabilidade"
+              : "manual";
+            const novo = await tx.folhaLancamento.create({
+              data: {
+                folhaId,
+                empresaId,
+                folhaPessoaId: x.folhaPessoaId,
+                rubricaId: r.id,
+                valor,
+                origem,
+                memoria:
+                  origem === "contabilidade"
+                    ? "Valor informado pela contabilidade, digitado na planilha. O Evolli não calcula esta coluna (DF-03)."
+                    : "Digitado na planilha pelo RH/DP nesta competência.",
+                criadoPorId: ctx.actor.id,
+              },
+            });
+            await tx.folhaLancamentoHistorico.create({
+              data: {
+                lancamentoId: novo.id,
+                folhaId,
+                empresaId,
+                acao: "criado",
+                origem,
+                valorNovo: valor,
+                porId: ctx.actor.id,
+              },
+            });
+            await this.trilha(
+              tx,
+              ctx,
+              empresaId,
+              "folha_lancamento_registrado",
+              "folha_lancamento",
+              novo.id,
+            );
+          }
+          gravadas += 1;
+        }
+        const f = await tx.folhaPagamento.findUniqueOrThrow({
+          where: { id: folhaId },
+          select: { versao: true },
+        });
+        return f.versao;
+      }, TRANSACAO);
+    } catch (e) {
+      if (e instanceof ComConflito)
+        return {
+          ok: false,
+          conflitos: e.conflitos,
+          gravadas: 0,
+          versao: null,
+          linhas: [],
+        };
+      throw e;
+    }
+    const tocadas = new Set(celulas.map((x) => x.folhaPessoaId));
+    const p = await this.montarPlanilha(folhaId, empresaId, ctx);
+    return {
+      ok: true,
+      conflitos: [],
+      gravadas,
+      versao,
+      linhas: p.linhas.filter((l) => tocadas.has(l.folhaPessoaId)),
+    };
   }
 
   // ------------------------------------------------------------ ano

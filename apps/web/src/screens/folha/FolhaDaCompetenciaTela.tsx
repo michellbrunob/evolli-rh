@@ -4,14 +4,13 @@
  * ações seguem a situação: em preparação → em conferência → fechada, com
  * devolução para ajustes e reabertura (só RH, com justificativa).
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type {
   ClienteDaFolha,
   CodigoDeInconsistencia,
   EventoDaFolha,
   FolhaDaCompetencia,
   HoleriteDaFolha,
-  PessoaDaFolha,
 } from "../../api/folhaClient";
 import { Button, Modal, StatusBadge } from "../../components";
 import {
@@ -47,6 +46,8 @@ import {
   exportarPlanilhaDaFolha,
   pessoasNoTexto,
 } from "./comunsDaFolha";
+import { PlanilhaDaFolha } from "./PlanilhaDaFolha";
+import type { Atalho } from "./regrasDaPlanilha";
 import {
   CONFERENCIA,
   EVENTO_DA_FOLHA,
@@ -68,7 +69,6 @@ const SECOES: readonly SecaoDaPagina[] = [
   { id: "historico", rotulo: "Histórico", Icone: IconeTempo },
 ];
 
-type Filtro = "todas" | "bloqueio" | "alerta";
 type Janela = "enviar" | "devolver" | "fechar" | "reabrir" | null;
 
 export function FolhaDaCompetenciaTela({
@@ -93,10 +93,9 @@ export function FolhaDaCompetenciaTela({
   const [falhou, setFalhou] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [janela, setJanela] = useState<Janela>(null);
+  const [atalho, setAtalho] = useState<Atalho>("todos");
   const [erroDaJanela, setErroDaJanela] = useState<string | null>(null);
   const [ciente, setCiente] = useState(false);
-  const [busca, setBusca] = useState("");
-  const [filtro, setFiltro] = useState<Filtro>("todas");
 
   const carregar = useCallback(async () => {
     setFalhou(null);
@@ -152,41 +151,6 @@ export function FolhaDaCompetenciaTela({
       setOcupado(false);
     }
   }
-
-  const contagem = useMemo(() => {
-    const pessoas = folha?.pessoas ?? [];
-    return {
-      bloqueio: pessoas.filter((p) =>
-        p.inconsistencias.some((i) => i.nivel === "bloqueia"),
-      ).length,
-      alerta: pessoas.filter((p) =>
-        p.inconsistencias.some((i) => i.nivel === "alerta"),
-      ).length,
-    };
-  }, [folha]);
-
-  const visiveis = useMemo(() => {
-    if (!folha) return [];
-    const t = busca.trim().normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-    return folha.pessoas.filter((p) => {
-      if (
-        filtro === "bloqueio" &&
-        !p.inconsistencias.some((i) => i.nivel === "bloqueia")
-      )
-        return false;
-      if (
-        filtro === "alerta" &&
-        !p.inconsistencias.some((i) => i.nivel === "alerta")
-      )
-        return false;
-      if (!t) return true;
-      const alvo = `${p.nome} ${p.matricula ?? ""}`
-        .normalize("NFD")
-        .replace(/[̀-ͯ]/g, "")
-        .toLowerCase();
-      return alvo.includes(t);
-    });
-  }, [folha, busca, filtro]);
 
   if (falhou) {
     return (
@@ -333,105 +297,15 @@ export function FolhaDaCompetenciaTela({
               {pessoasNoTexto(folha.pessoas.length)}
             </span>
           </div>
-          <div className="folha__filtros">
-            <input
-              type="search"
-              className="folha__busca"
-              placeholder="Buscar por nome ou matrícula"
-              aria-label="Buscar pessoa"
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-            />
-            <div className="folha__pilulas" role="group" aria-label="Filtrar">
-              {(
-                [
-                  ["todas", `Todas (${folha.pessoas.length})`],
-                  ["bloqueio", `Com bloqueio (${contagem.bloqueio})`],
-                  ["alerta", `Com alerta (${contagem.alerta})`],
-                ] as const
-              ).map(([valor, rotulo]) => (
-                <button
-                  key={valor}
-                  type="button"
-                  aria-pressed={filtro === valor}
-                  onClick={() => setFiltro(valor)}
-                >
-                  {rotulo}
-                </button>
-              ))}
-            </div>
-          </div>
-          {visiveis.length === 0 ? (
-            <div className="folha__vazio">
-              <strong>
-                {folha.pessoas.length === 0
-                  ? "Ninguém nesta folha"
-                  : "Nenhuma pessoa com esse filtro"}
-              </strong>
-              <span>
-                {folha.pessoas.length === 0
-                  ? "Inclua as pessoas ativas no mês pela seção Fora da folha."
-                  : "Troque o filtro ou a busca."}
-              </span>
-            </div>
-          ) : (
-            <div className="folha__tabela-caixa">
-              <table className="folha__tabela" aria-label="Pessoas da folha">
-                <thead>
-                  <tr>
-                    <th scope="col">Pessoa</th>
-                    <th scope="col" className="folha__so-tela-larga">
-                      Vínculo
-                    </th>
-                    <th
-                      scope="col"
-                      className="folha__valor folha__so-tela-larga"
-                    >
-                      Salário base
-                    </th>
-                    <th scope="col" className="folha__valor">
-                      Proventos
-                    </th>
-                    <th scope="col" className="folha__valor">
-                      Descontos
-                    </th>
-                    <th scope="col" className="folha__valor">
-                      Líquido
-                    </th>
-                    <th scope="col">Conferência</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visiveis.map((p) => (
-                    <LinhaDaPessoa
-                      key={p.folhaPessoaId}
-                      pessoa={p}
-                      onAbrir={() => onAbrirPessoa(p.folhaPessoaId)}
-                    />
-                  ))}
-                </tbody>
-                {visiveis.length === folha.pessoas.length ? (
-                  <tfoot>
-                    <tr>
-                      <td>Total</td>
-                      <td className="folha__so-tela-larga" />
-                      <td className="folha__so-tela-larga" />
-                      <td className="folha__valor">
-                        {formatarCentavos(folha.totais.proventos)}
-                      </td>
-                      <td className="folha__valor">
-                        {formatarCentavos(folha.totais.descontos)}
-                      </td>
-                      <td className="folha__valor">
-                        {formatarCentavos(folha.totais.liquido)}
-                      </td>
-                      <td />
-                    </tr>
-                  </tfoot>
-                ) : null}
-              </table>
-            </div>
-          )}
+          <PlanilhaDaFolha
+            cliente={cliente}
+            folhaId={folhaId}
+            versao={folha.versao}
+            atalho={atalho}
+            onAtalho={setAtalho}
+            onAbrirPessoa={onAbrirPessoa}
+            onSalvo={() => void carregar()}
+          />
         </section>
 
         {/* ------------------------------------------------ conferência */}
@@ -464,7 +338,7 @@ export function FolhaDaCompetenciaTela({
                     c === "ativo_fora_da_folha"
                       ? null
                       : () => {
-                          setFiltro(
+                          setAtalho(
                             NIVEL_DA_CONFERENCIA[c] === "bloqueia"
                               ? "bloqueio"
                               : "alerta",
@@ -856,68 +730,6 @@ export function FolhaDaCompetenciaTela({
         }
       />
     </div>
-  );
-}
-
-function LinhaDaPessoa({
-  pessoa: p,
-  onAbrir,
-}: {
-  readonly pessoa: PessoaDaFolha;
-  readonly onAbrir: () => void;
-}) {
-  const bloqueios = p.inconsistencias.filter(
-    (i) => i.nivel === "bloqueia",
-  ).length;
-  const alertas = p.inconsistencias.length - bloqueios;
-  return (
-    <tr className="folha__linha-clicavel" onClick={onAbrir}>
-      <td>
-        <span className="folha__pessoa">
-          <button
-            type="button"
-            className="folha__link"
-            onClick={(e) => {
-              e.stopPropagation();
-              onAbrir();
-            }}
-          >
-            {p.nome}
-          </button>
-          <span className="folha__suave">
-            {[p.matricula, p.cargo].filter(Boolean).join(" · ") || "—"}
-          </span>
-        </span>
-      </td>
-      <td className="folha__so-tela-larga">{rotuloDoVinculo(p.tipoVinculo)}</td>
-      <td className="folha__valor folha__so-tela-larga">
-        {p.salarioBase === null ? "—" : formatarCentavos(p.salarioBase)}
-      </td>
-      <td className="folha__valor">{formatarCentavos(p.totais.proventos)}</td>
-      <td className="folha__valor">{formatarCentavos(p.totais.descontos)}</td>
-      <td
-        className={`folha__valor${p.totais.liquido < 0 ? " folha__negativo" : ""}`}
-      >
-        {formatarCentavos(p.totais.liquido)}
-      </td>
-      <td>
-        <span className="folha__selos">
-          {bloqueios > 0 ? (
-            <StatusBadge variant="danger">
-              {plural(bloqueios, "bloqueio", "bloqueios")}
-            </StatusBadge>
-          ) : null}
-          {alertas > 0 ? (
-            <StatusBadge variant="warning">
-              {plural(alertas, "alerta", "alertas")}
-            </StatusBadge>
-          ) : null}
-          {bloqueios === 0 && alertas === 0 ? (
-            <StatusBadge variant="success">Conferido</StatusBadge>
-          ) : null}
-        </span>
-      </td>
-    </tr>
   );
 }
 
