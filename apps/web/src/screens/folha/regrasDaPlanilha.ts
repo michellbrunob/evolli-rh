@@ -189,18 +189,52 @@ const sem = (t: string) =>
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
 
-/** Recorte da tela: atalho, departamento e busca (nome e cargo, sem acento). */
+export type SituacaoNaFolha = "zerado" | "admitido";
+
+/** O que a gaveta de filtros escolhe (vazio: sem filtro). */
+export interface Filtros {
+  readonly departamentos: readonly string[];
+  readonly tipos: readonly string[];
+  readonly situacoes: readonly SituacaoNaFolha[];
+}
+
+export const SEM_FILTROS: Filtros = {
+  departamentos: [],
+  tipos: [],
+  situacoes: [],
+};
+
+export const SEM_DEPARTAMENTO = "Sem departamento";
+
+export const quantosFiltros = (f: Filtros) =>
+  f.departamentos.length + f.tipos.length + f.situacoes.length;
+
+/**
+ * Recorte da tela: atalho, filtros (qualquer um dentro do grupo, todos
+ * entre grupos) e busca (nome e cargo, sem acento).
+ */
 export function filtrarLinhas(
   linhas: readonly LinhaDaPlanilha[],
-  f: { atalho: Atalho; departamento: string; busca: string },
+  f: {
+    readonly atalho: Atalho;
+    readonly filtros: Filtros;
+    readonly busca: string;
+  },
 ): LinhaDaPlanilha[] {
   const t = sem(f.busca.trim());
+  const { departamentos, tipos, situacoes } = f.filtros;
   return linhas.filter((l) => {
     if (f.atalho === "bloqueio" && l.bloqueios === 0) return false;
     if (f.atalho === "alerta" && l.alertas === 0) return false;
     if (f.atalho === "editados" && !l.editados) return false;
-    if (f.departamento && (l.departamento ?? "") !== f.departamento)
+    if (
+      departamentos.length > 0 &&
+      !departamentos.includes(l.departamento ?? SEM_DEPARTAMENTO)
+    )
       return false;
+    if (tipos.length > 0 && !tipos.includes(l.tipoVinculo)) return false;
+    if (situacoes.includes("zerado") && l.totais.liquido !== 0) return false;
+    if (situacoes.includes("admitido") && !l.admitidoNoMes) return false;
     if (!t) return true;
     return sem(`${l.nome} ${l.cargo ?? ""}`).includes(t);
   });

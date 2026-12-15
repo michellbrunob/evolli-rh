@@ -206,15 +206,15 @@ export function ColunasDaFolhaTela({
 
   return (
     <div className="folha">
-      <Voltar
-        rotulo={
-          folha
-            ? `Folha de ${formatarCompetenciaPorExtenso(folha.competencia)}`
-            : "Configurar a folha"
-        }
-        onClick={onVoltar}
-      />
       <header className="folha__cabecalho">
+        <Voltar
+          rotulo={
+            folha
+              ? `Folha de ${formatarCompetenciaPorExtenso(folha.competencia)}`
+              : "Configurar a folha"
+          }
+          onClick={onVoltar}
+        />
         <div className="folha__titulos">
           <h1 id={FOLHA_TITULO_ID} className="folha__titulo" tabIndex={-1}>
             Colunas da folha

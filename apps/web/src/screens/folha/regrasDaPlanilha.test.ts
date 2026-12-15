@@ -4,6 +4,7 @@ import {
   confirmarEnviados,
   empilhar,
   enfileirar,
+  SEM_FILTROS,
   filtrarLinhas,
   formatarQuantidade,
   guardarFila,
@@ -127,29 +128,37 @@ describe("T258 — planilha (regras)", () => {
       l({ nome: "Bia", cargo: "Analista Fiscal", editados: true }),
     ];
     expect(
-      filtrarLinhas(linhas, { atalho: "alerta", departamento: "", busca: "" }),
+      filtrarLinhas(linhas, {
+        atalho: "alerta",
+        filtros: SEM_FILTROS,
+        busca: "",
+      }),
     ).toHaveLength(1);
     expect(
       filtrarLinhas(linhas, {
         atalho: "editados",
-        departamento: "",
+        filtros: SEM_FILTROS,
         busca: "",
       })[0]!.nome,
     ).toBe("Bia");
     expect(
-      filtrarLinhas(linhas, { atalho: "todos", departamento: "RH", busca: "" }),
+      filtrarLinhas(linhas, {
+        atalho: "todos",
+        filtros: { ...SEM_FILTROS, departamentos: ["RH"] },
+        busca: "",
+      }),
     ).toHaveLength(1);
     expect(
       filtrarLinhas(linhas, {
         atalho: "todos",
-        departamento: "",
+        filtros: SEM_FILTROS,
         busca: "sintetica",
       }),
     ).toHaveLength(1);
     expect(
       filtrarLinhas(linhas, {
         atalho: "todos",
-        departamento: "",
+        filtros: SEM_FILTROS,
         busca: "fiscal",
       })[0]!.nome,
     ).toBe("Bia");

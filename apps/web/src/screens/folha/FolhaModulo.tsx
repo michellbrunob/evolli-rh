@@ -58,6 +58,8 @@ export function FolhaModulo({
       },
   );
   const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  // Do êxito da primeira folha direto para quem ficou de fora.
+  const [incluirNa, setIncluirNa] = useState<string | null>(null);
 
   useEffect(() => {
     const aoMudar = () => {
@@ -69,6 +71,7 @@ export function FolhaModulo({
   }, []);
 
   const irPara = useCallback((r: RotaDaFolha) => {
+    setIncluirNa(null);
     setRota(r);
     const fragmento = fragmentoDaRotaDaFolha(r);
     if (window.location.hash !== fragmento) window.location.hash = fragmento;
@@ -120,7 +123,11 @@ export function FolhaModulo({
         cliente={cliente}
         hoje={hoje}
         onVoltar={() => irPara({ tela: "ano", ano: null })}
-        onCriada={(folhaId) => irPara({ tela: "folha", folhaId })}
+        onAbrir={(folhaId) => irPara({ tela: "folha", folhaId })}
+        onVerFora={(folhaId) => {
+          irPara({ tela: "folha", folhaId });
+          setIncluirNa(folhaId);
+        }}
         onAviso={avisar}
       />
     );
@@ -130,7 +137,10 @@ export function FolhaModulo({
         key={rota.folhaId}
         cliente={cliente}
         folhaId={rota.folhaId}
+        hoje={hoje}
+        incluirAoAbrir={incluirNa === rota.folhaId}
         onVoltar={(ano) => irPara({ tela: "ano", ano })}
+        onAbrirFolha={(folhaId) => irPara({ tela: "folha", folhaId })}
         onAbrirPessoa={(folhaPessoaId) =>
           irPara({ tela: "pessoa", folhaId: rota.folhaId, folhaPessoaId })
         }

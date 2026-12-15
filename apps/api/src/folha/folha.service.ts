@@ -544,7 +544,14 @@ export interface MesDoAnoApi {
 /** Prévia da abertura (primeira folha, P-08): quem entra e o salário somado. */
 export interface PreviaDaAberturaApi {
   competencia: Competencia;
+  empresa: string;
+  /** Já existe folha viva nesta competência. */
+  folhaId: string | null;
   pessoas: number;
+  /** Nomes de quem entra, em ordem alfabética. */
+  nomes: string[];
+  /** Contratados que não entram neste mês (admissão depois, por exemplo). */
+  fora: { nome: string; motivo: MotivoForaDaFolha }[];
   salarios: number;
   semSalario: number;
   dataFechamento: string | null;
@@ -611,6 +618,8 @@ export interface ForaDaFolhaApi {
   tipoVinculo: string;
   motivo: MotivoForaDaFolha | "removida" | "nao_incluida";
   podeIncluir: boolean;
+  /** O salário do cadastro no mês (com que a pessoa entraria). */
+  salario: number | null;
 }
 
 export interface PorRubricaApi {
@@ -624,6 +633,7 @@ export interface PorRubricaApi {
 
 export interface FolhaApi {
   id: string;
+  empresa: string;
   competencia: Competencia;
   situacao: SituacaoFolha;
   versao: number;
@@ -2250,7 +2260,44 @@ export class FolhaService {
       recusarCamposDaFolha([{ campo: "competencia", motivo: "invalido" }]);
     }
     const c = competencia as Competencia;
-    const vinculos = await this.vinculosElegiveis(this.prisma, empresaId, c);
+    const [empresa, existente, contratados] = await Promise.all([
+      this.prisma.empresa.findUniqueOrThrow({
+        where: { id: empresaId },
+        select: { nome: true },
+      }),
+      this.prisma.folhaPagamento.findFirst({
+        where: {
+          empresaId,
+          competencia: inicioDaCompetencia(c),
+          excluidaEm: null,
+        },
+        select: { id: true },
+      }),
+      this.prisma.vinculoFuncional.findMany({
+        where: {
+          empresaId,
+          situacao: { in: ["ativo", "encerrado"] },
+          OR: [
+            { dataDesligamento: null },
+            { dataDesligamento: { gte: inicioDaCompetencia(c) } },
+          ],
+        },
+        select: {
+          id: true,
+          dataAdmissao: true,
+          dataDesligamento: true,
+          colaborador: { select: { nome: true } },
+        },
+      }),
+    ]);
+    const situacoes = contratados
+      .map((v) => ({
+        id: v.id,
+        nome: v.colaborador.nome,
+        e: elegibilidadeNaCompetencia(v, c),
+      }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+    const vinculos = situacoes.filter((v) => v.e.elegivel);
     const salarios = await this.prisma.alteracaoSalarial.findMany({
       where: {
         empresaId,
@@ -2298,7 +2345,13 @@ export class FolhaService {
     await this.consulta(ctx, empresaId, "folha_pagamento", null);
     return {
       competencia: c,
+      empresa: empresa.nome,
+      folhaId: existente?.id ?? null,
       pessoas: vinculos.length,
+      nomes: vinculos.map((v) => v.nome),
+      fora: situacoes.flatMap((v) =>
+        v.e.elegivel ? [] : [{ nome: v.nome, motivo: v.e.motivo }],
+      ),
       salarios: soma,
       semSalario,
       ...datas,
@@ -2806,6 +2859,74 @@ export class FolhaService {
     return { ...f, versao: f.versao + 1 };
   }
 
+  /**
+   * Datas e responsável só desta folha (a configuração da empresa não muda).
+   * Vale até fechar: muda o prazo e quem aparece no resumo, não os valores.
+   */
+  async alterarDatas(
+    folhaId: string,
+    corpo: Corpo,
+    ctx: Ctx,
+  ): Promise<{ versao: number }> {
+    const empresaId = this.empresa(ctx);
+    const erros: CampoDaFolha[] = [];
+    const data = (campo: "dataFechamento" | "dataPagamento") => {
+      const v = corpo[campo] ?? null;
+      if (v === null) return null;
+      const d =
+        typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)
+          ? new Date(`${v}T00:00:00Z`)
+          : null;
+      if (!d || Number.isNaN(d.getTime()) || dia(d) !== v) {
+        erros.push({ campo, motivo: "invalido" });
+        return null;
+      }
+      return d;
+    };
+    const dataFechamento = data("dataFechamento");
+    const dataPagamento = data("dataPagamento");
+    if (dataFechamento && dataPagamento && dataPagamento < dataFechamento)
+      erros.push({ campo: "dataPagamento", motivo: "antes_do_fechamento" });
+    const responsavel = corpo.responsavel ?? null;
+    if (
+      responsavel !== null &&
+      !RESPONSAVEIS.includes(responsavel as ResponsavelFolha)
+    )
+      erros.push({ campo: "responsavel", motivo: "invalido" });
+    const responsavelNome = texto(corpo.responsavelNome, 120);
+    if (responsavelNome === undefined && corpo.responsavelNome !== undefined)
+      erros.push({ campo: "responsavelNome", motivo: "fora_do_limite" });
+    const deFora =
+      responsavel === "escritorio_externo" || responsavel === "software";
+    if (deFora && !responsavelNome)
+      erros.push({ campo: "responsavelNome", motivo: "obrigatorio" });
+    if (erros.length > 0) recusarCamposDaFolha(erros);
+    return this.prisma.$transaction(async (tx) => {
+      const f = await this.travar(tx, folhaId, empresaId, corpo.versao, [
+        "aberta",
+        "em_conferencia",
+      ]);
+      await tx.folhaPagamento.update({
+        where: { id: folhaId },
+        data: {
+          dataFechamento,
+          dataPagamento,
+          responsavel: responsavel as ResponsavelFolha | null,
+          responsavelNome: deFora ? (responsavelNome as string) : null,
+        },
+      });
+      await this.trilha(
+        tx,
+        ctx,
+        empresaId,
+        "folha_configuracao_alterada",
+        "folha_pagamento",
+        folhaId,
+      );
+      return { versao: f.versao };
+    }, TRANSACAO);
+  }
+
   async sincronizar(
     folhaId: string,
     corpo: Corpo,
@@ -3061,8 +3182,22 @@ export class FolhaService {
     const removidas = new Set(
       pessoas.filter((p) => p.removidaEm !== null).map((p) => p.vinculoId),
     );
-    const fora: ForaDaFolhaApi[] = candidatos
-      .filter((v) => !naFolha.has(v.id) || removidas.has(v.id))
+    const deFora = candidatos.filter(
+      (v) => !naFolha.has(v.id) || removidas.has(v.id),
+    );
+    const salarios = deFora.length
+      ? await this.prisma.alteracaoSalarial.findMany({
+          where: {
+            empresaId,
+            vinculoId: { in: deFora.map((v) => v.id) },
+            removidaEm: null,
+            vigenciaInicio: { lte: fimDaCompetencia(c) },
+          },
+          orderBy: [{ vigenciaInicio: "desc" }, { criadoEm: "desc" }],
+          select: { vinculoId: true, salarioBruto: true },
+        })
+      : [];
+    const fora: ForaDaFolhaApi[] = deFora
       .map((v): ForaDaFolhaApi => {
         const e = elegibilidadeNaCompetencia(v, c);
         return {
@@ -3076,6 +3211,10 @@ export class FolhaService {
               : "nao_incluida"
             : e.motivo,
           podeIncluir: e.elegivel,
+          salario:
+            centavosDoDecimal(
+              salarios.find((s) => s.vinculoId === v.id)?.salarioBruto ?? null,
+            ) ?? null,
         };
       })
       .filter((x) => x.podeIncluir || x.motivo !== "admissao_depois")
@@ -3110,14 +3249,21 @@ export class FolhaService {
       todas.filter((i) => i.nivel === "alerta").length +
       (porCodigo.ativo_fora_da_folha ?? 0);
     const bloqueios = todas.filter((i) => i.nivel === "bloqueia").length;
-    const nomes = await this.nomesDeContas([
-      f.abertaPorId,
-      f.enviadaConferenciaPorId,
-      f.fechadaPorId,
+    const [nomes, empresa] = await Promise.all([
+      this.nomesDeContas([
+        f.abertaPorId,
+        f.enviadaConferenciaPorId,
+        f.fechadaPorId,
+      ]),
+      this.prisma.empresa.findUniqueOrThrow({
+        where: { id: empresaId },
+        select: { nome: true },
+      }),
     ]);
     await this.consulta(ctx, empresaId, "folha_pagamento", folhaId);
     return {
       id: f.id,
+      empresa: empresa.nome,
       competencia: c,
       situacao: f.situacao,
       versao: f.versao,

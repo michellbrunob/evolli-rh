@@ -1,30 +1,36 @@
 /**
- * T258 — primeira folha numa tela só (paridade P-08): a competência, quem
- * faz e as datas, com um resumo ao lado que se atualiza enquanto se digita
- * (quem entra, salários do cadastro, datas e o alerta do prazo legal). "Criar
- * a folha" salva a configuração e cria a competência; os meses seguintes
- * partem dela, na lista do ano.
+ * T258 — primeira folha numa tela só (paridade P-08): competência, datas,
+ * quem faz e observações em cartões numerados, com um resumo ao lado que se
+ * atualiza enquanto se escolhe (datas, quem entra, quem fica de fora e os
+ * salários do cadastro) e a barra com "Gerar folha" sempre à vista. Gerar
+ * leva à geração e ao êxito (`GeracaoDaFolha`).
  */
-import { useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import type { ClienteDaFolha, PreviaDaAbertura } from "../../api/folhaClient";
-import { Button, FormField } from "../../components";
+import { Button, FormField, StatusBadge } from "../../components";
 import {
+  diaPorExtensoComSemana,
   formatarCompetenciaPorExtenso,
   formatarDiaCivil,
 } from "../../format/data";
 import { formatarCentavos } from "../../format/moeda";
 import { plural } from "../../format/plural";
-import { IconeAviso, IconeFolha } from "../../ui/icones";
+import { IconeAviso, IconeFolha, IconeInformacao } from "../../ui/icones";
 import { Esqueleto } from "../../ui/movimento";
-import { Voltar } from "./comunsDaFolha";
+import { Avatares, Voltar, listaDeNomes } from "./comunsDaFolha";
+import { GeracaoDaFolha } from "./GeracaoDaFolha";
 import {
-  QuemFazEDatas,
+  CampoDasObservacoes,
+  CamposDasDatas,
+  CamposDeQuemFaz,
+  type ErrosDosCampos,
   type ValoresDeQuemFaz,
   diasDe,
   paraSalvar,
   validarQuemFaz,
   valoresDeQuemFaz,
 } from "./QuemFazEDatas";
+import { nomeDoMes } from "./regrasDoAno";
 import {
   FOLHA_TITULO_ID,
   RESPONSAVEL_DA_FOLHA,
@@ -46,18 +52,56 @@ const MESES = [
   "Dezembro",
 ];
 
+/** "05/01/2027 · terça-feira". */
+function diaComSemana(d: string | null | undefined): string | undefined {
+  if (!d) return undefined;
+  const nome = diaPorExtensoComSemana(d).split(",")[0]!.toLowerCase();
+  const semana = ["sábado", "domingo"].includes(nome) ? nome : `${nome}-feira`;
+  return `${formatarDiaCivil(d)} · ${semana}`;
+}
+
+function Cartao({
+  numero,
+  titulo,
+  texto,
+  children,
+}: {
+  readonly numero: number;
+  readonly titulo: string;
+  readonly texto?: string;
+  readonly children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section className="folha__etapa" aria-labelledby={id}>
+      <div className="folha__etapa-topo">
+        <span className="folha__etapa-numero" aria-hidden="true">
+          {numero}
+        </span>
+        <div>
+          <h2 id={id}>{titulo}</h2>
+          {texto ? <p className="folha__suave">{texto}</p> : null}
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
 export function PrimeiraFolhaTela({
   cliente,
   hoje,
   onVoltar,
-  onCriada,
+  onAbrir,
+  onVerFora,
   onAviso,
 }: {
   readonly cliente: ClienteDaFolha;
   /** A competência de hoje (AAAA-MM). */
   readonly hoje: string;
   readonly onVoltar: () => void;
-  readonly onCriada: (folhaId: string) => void;
+  readonly onAbrir: (folhaId: string) => void;
+  readonly onVerFora: (folhaId: string) => void;
   readonly onAviso: (titulo: string, tom?: "sucesso" | "erro") => void;
 }) {
   const id = useId();
@@ -65,10 +109,13 @@ export function PrimeiraFolhaTela({
   const [mes, setMes] = useState(Number(hoje.slice(5, 7)));
   const [ano, setAno] = useState(anoDeHoje);
   const [valores, setValores] = useState<ValoresDeQuemFaz | null>(null);
+  const [podeEditar, setPodeEditar] = useState(true);
   const [falhou, setFalhou] = useState<string | null>(null);
   const [previa, setPrevia] = useState<PreviaDaAbertura | null>(null);
-  const [campos, setCampos] = useState<Readonly<Record<string, string>>>({});
-  const [criando, setCriando] = useState(false);
+  const [previaFalhou, setPreviaFalhou] = useState(false);
+  const [recusas, setRecusas] = useState<ErrosDosCampos>({});
+  const [tentou, setTentou] = useState(false);
+  const [gerando, setGerando] = useState(false);
 
   const competencia = `${ano}-${String(mes).padStart(2, "0")}`;
 
@@ -77,7 +124,9 @@ export function PrimeiraFolhaTela({
     cliente
       .configuracao()
       .then((c) => {
-        if (vivo) setValores(valoresDeQuemFaz(c));
+        if (!vivo) return;
+        setValores(valoresDeQuemFaz(c));
+        setPodeEditar(c.permissoes.editar);
       })
       .catch((e: unknown) => {
         if (vivo)
@@ -88,25 +137,26 @@ export function PrimeiraFolhaTela({
     };
   }, [cliente]);
 
-  // O resumo acompanha o que se digita (dias válidos), com uma pequena espera.
+  // O resumo acompanha o que se escolhe, com uma pequena espera.
   const dias = valores ? diasDe(valores) : null;
   const chave = dias
     ? `${competencia}|${dias.diaFechamento}|${dias.diaPagamento}|${dias.pagamentoMesSeguinte}`
     : null;
   useEffect(() => {
     if (!dias || chave === null) return undefined;
-    const valido = (n: number | null) => n === null || !Number.isNaN(n);
-    if (!valido(dias.diaFechamento) || !valido(dias.diaPagamento))
-      return undefined;
     let vivo = true;
     const t = window.setTimeout(() => {
       cliente
         .previaDaAbertura(competencia, dias)
         .then((p) => {
-          if (vivo) setPrevia(p);
+          if (!vivo) return;
+          setPrevia(p);
+          setPreviaFalhou(false);
         })
         .catch(() => {
-          if (vivo) setPrevia(null);
+          if (!vivo) return;
+          setPrevia(null);
+          setPreviaFalhou(true);
         });
     }, 250);
     return () => {
@@ -117,56 +167,145 @@ export function PrimeiraFolhaTela({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cliente, chave]);
 
-  async function criar() {
-    if (!valores || criando) return;
-    const erros = validarQuemFaz(valores);
-    setCampos(erros);
-    if (Object.keys(erros).length > 0) return;
-    setCriando(true);
-    try {
-      await cliente.salvarConfiguracao(paraSalvar(valores));
-      const r = await cliente.abrir(competencia);
-      onAviso(`Folha de ${formatarCompetenciaPorExtenso(competencia)} criada`);
-      onCriada(r.folhaId);
-    } catch (e) {
-      setCampos((e as { campos?: Record<string, string> }).campos ?? {});
-      onAviso(mensagemDoErro(e, "Não foi possível criar a folha."), "erro");
-      setCriando(false);
-    }
+  if (falhou || !valores) {
+    return (
+      <div className="folha">
+        <header className="folha__cabecalho">
+          <Voltar rotulo="Folha de Pagamento" onClick={onVoltar} />
+          <h1 id={FOLHA_TITULO_ID} className="folha__titulo" tabIndex={-1}>
+            Primeira folha
+          </h1>
+        </header>
+        {falhou ? (
+          <div className="folha__erro" role="alert">
+            <span>{falhou}</span>
+          </div>
+        ) : (
+          <Esqueleto rotulo="Carregando…" linhas={6} />
+        )}
+      </div>
+    );
   }
+
+  // A prévia de outro mês (ainda carregando) não vale para este.
+  const doMes = previa?.competencia === competencia ? previa : null;
+  const erros: ErrosDosCampos = {
+    ...recusas,
+    ...validarQuemFaz(valores),
+    ...(valores.responsavel ? {} : { responsavel: "obrigatorio" }),
+    ...(doMes?.folhaId ? { competencia: "ja_existe" } : {}),
+  };
+  const aVista = tentou ? erros : {};
+  const n = Object.keys(erros).length;
+  const ninguem = doMes !== null && doMes.pessoas === 0;
+  const mudar = (v: ValoresDeQuemFaz) => {
+    setValores(v);
+    setRecusas({});
+  };
+
+  function gerar() {
+    setTentou(true);
+    if (n > 0 || ninguem || !doMes) {
+      document.documentElement.scrollTop = 0;
+      return;
+    }
+    document.documentElement.scrollTop = 0;
+    setGerando(true);
+  }
+
+  if (gerando) {
+    return (
+      <GeracaoDaFolha
+        cliente={cliente}
+        competencia={competencia}
+        empresa={doMes?.empresa ?? ""}
+        pessoas={doMes?.pessoas ?? 0}
+        configuracao={paraSalvar(valores)}
+        onFalhou={(e) => {
+          setRecusas((e as { campos?: Record<string, string> }).campos ?? {});
+          setGerando(false);
+          onAviso(mensagemDoErro(e, "Não foi possível gerar a folha."), "erro");
+        }}
+        onJaExistia={(folhaId) => {
+          onAviso(
+            `A folha de ${formatarCompetenciaPorExtenso(competencia)} já existia`,
+          );
+          onAbrir(folhaId);
+        }}
+        onAbrir={onAbrir}
+        onVerFora={onVerFora}
+      />
+    );
+  }
+
+  const quemFaz = valores.responsavel
+    ? valores.responsavel !== "equipe_interna" && valores.responsavelNome.trim()
+      ? valores.responsavelNome.trim()
+      : RESPONSAVEL_DA_FOLHA[valores.responsavel].rotulo
+    : "—";
+  const erroDoMes = aVista.competencia
+    ? {
+        error: `Já existe uma folha de ${formatarCompetenciaPorExtenso(competencia)}.`,
+      }
+    : {};
 
   return (
     <div className="folha">
-      <Voltar rotulo="Folha de Pagamento" onClick={onVoltar} />
       <header className="folha__cabecalho">
+        <Voltar rotulo="Folha de Pagamento" onClick={onVoltar} />
         <div className="folha__titulos">
           <h1 id={FOLHA_TITULO_ID} className="folha__titulo" tabIndex={-1}>
             Primeira folha
           </h1>
           <p className="folha__subtitulo">
-            Escolha o mês, diga quem faz a folha e confira o resumo antes de
-            criar. Os meses seguintes partem desta folha.
+            Só desta vez. Nos próximos meses, um clique cria a folha com estas
+            mesmas informações.
           </p>
         </div>
       </header>
 
-      {falhou ? (
-        <div className="folha__erro" role="alert">
-          <span>{falhou}</span>
+      {tentou && (n > 0 || ninguem) ? (
+        <div className="folha__faixa folha__faixa--erro" role="alert">
+          <IconeAviso tamanho={20} />
+          <div>
+            <strong>
+              {n > 0
+                ? `Revise ${plural(n, "campo", "campos")} para gerar a folha`
+                : "Ninguém para incluir"}
+            </strong>
+            <span>
+              {n > 0
+                ? "Os campos com problema estão marcados em vermelho."
+                : "Cadastre um colaborador com contrato ativo no mês para gerar a folha."}
+            </span>
+          </div>
+          {doMes?.folhaId ? (
+            <Button variant="secondary" onClick={() => onAbrir(doMes.folhaId!)}>
+              {`Abrir folha de ${formatarCompetenciaPorExtenso(competencia)}`}
+            </Button>
+          ) : null}
         </div>
-      ) : !valores ? (
-        <Esqueleto rotulo="Carregando…" linhas={6} />
-      ) : (
-        <div className="folha__primeira">
-          <form
-            className="folha__formulario"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void criar();
-            }}
+      ) : null}
+
+      <form
+        className="folha__primeira"
+        onSubmit={(e) => {
+          e.preventDefault();
+          gerar();
+        }}
+      >
+        <div className="folha__etapas">
+          <Cartao
+            numero={1}
+            titulo="Competência"
+            texto={
+              previa?.empresa
+                ? `Para ${previa.empresa} · a empresa é a escolhida no menu lateral`
+                : "A empresa é a escolhida no menu lateral"
+            }
           >
             <div className="folha__grade-2">
-              <FormField id={`${id}-mes`} label="Mês">
+              <FormField id={`${id}-mes`} label="Mês" {...erroDoMes}>
                 {(control) => (
                   <select
                     {...control}
@@ -197,76 +336,148 @@ export function PrimeiraFolhaTela({
                 )}
               </FormField>
             </div>
-            <QuemFazEDatas
-              valores={valores}
-              onMudar={setValores}
-              erros={campos}
-            />
-            <div className="folha__acoes">
-              <Button
-                type="submit"
-                aria-busy={criando || undefined}
-                disabled={criando}
-              >
-                <IconeFolha tamanho={16} />
-                Criar a folha
-              </Button>
-            </div>
-          </form>
+          </Cartao>
 
-          <aside className="folha__resumo" aria-label="Resumo da folha">
-            <h2>Resumo</h2>
-            <dl>
-              <div>
-                <dt>Competência</dt>
-                <dd>{formatarCompetenciaPorExtenso(competencia)}</dd>
-              </div>
-              <div>
-                <dt>Fecha em</dt>
-                <dd>{formatarDiaCivil(previa?.dataFechamento ?? null)}</dd>
-              </div>
-              <div>
-                <dt>Paga em</dt>
-                <dd>{formatarDiaCivil(previa?.dataPagamento ?? null)}</dd>
-              </div>
-              <div>
-                <dt>Quem faz</dt>
-                <dd>
-                  {valores.responsavel
-                    ? RESPONSAVEL_DA_FOLHA[valores.responsavel].rotulo
-                    : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>Quem entra</dt>
-                <dd aria-live="polite">
-                  {previa ? plural(previa.pessoas, "pessoa", "pessoas") : "—"}
-                </dd>
-              </div>
-              <div>
-                <dt>Salários do cadastro</dt>
-                <dd>{previa ? formatarCentavos(previa.salarios) : "—"}</dd>
-              </div>
-            </dl>
-            {previa?.semSalario ? (
-              <p className="folha__alerta-curto">
-                <IconeAviso tamanho={14} />
-                {`${plural(previa.semSalario, "pessoa", "pessoas")} sem salário no cadastro`}
-              </p>
-            ) : null}
-            {previa?.pagamentoForaDoPrazo ? (
+          <Cartao numero={2} titulo="Datas">
+            <CamposDasDatas
+              valores={valores}
+              onMudar={mudar}
+              erros={aVista}
+              {...(diaComSemana(doMes?.dataPagamento)
+                ? { ajudaDoPagamento: diaComSemana(doMes?.dataPagamento)! }
+                : {})}
+            />
+            {doMes?.pagamentoForaDoPrazo ? (
               <p className="folha__alerta-curto">
                 <IconeAviso tamanho={14} />
                 Pagamento depois do 5º dia útil do mês seguinte (CLT, art. 459)
               </p>
             ) : null}
-            <p className="folha__suave">
-              Começa com o salário do cadastro e os valores de Benefícios. É uma
-              prévia para conferência, não a folha oficial.
-            </p>
-          </aside>
+          </Cartao>
+
+          <Cartao
+            numero={3}
+            titulo="Quem faz a folha"
+            texto="Aparece no resumo para a contabilidade"
+          >
+            <CamposDeQuemFaz
+              valores={valores}
+              onMudar={(v) => mudar({ ...valores, ...v })}
+              erros={aVista}
+            />
+          </Cartao>
+
+          <Cartao numero={4} titulo="Observações" texto="Opcional">
+            <CampoDasObservacoes
+              valores={valores}
+              onMudar={mudar}
+              erros={aVista}
+            />
+          </Cartao>
         </div>
-      )}
+
+        <aside className="folha__lateral" aria-label="Resumo da folha">
+          <div className="folha__resumo">
+            <div className="folha__resumo-topo">
+              <h2>Resumo</h2>
+              <StatusBadge>A gerar</StatusBadge>
+            </div>
+            <dl>
+              <div>
+                <dt>Competência</dt>
+                <dd>{nomeDoMes(competencia)}</dd>
+              </div>
+              <div>
+                <dt>Fecha em</dt>
+                <dd>{formatarDiaCivil(doMes?.dataFechamento ?? null)}</dd>
+              </div>
+              <div>
+                <dt>Pagamento</dt>
+                <dd>{formatarDiaCivil(doMes?.dataPagamento ?? null)}</dd>
+              </div>
+              <div>
+                <dt>Quem faz</dt>
+                <dd>{quemFaz}</dd>
+              </div>
+              <div>
+                <dt>Começa com</dt>
+                <dd>Cadastro atual</dd>
+              </div>
+            </dl>
+            <div className="folha__resumo-bloco" aria-live="polite">
+              <div className="folha__resumo-linha">
+                <span>Quem entra</span>
+                <strong>
+                  {doMes ? plural(doMes.pessoas, "pessoa", "pessoas") : "—"}
+                </strong>
+              </div>
+              <Avatares nomes={doMes?.nomes ?? []} maximo={10} />
+              {previaFalhou ? (
+                <p className="folha__erro-curto">
+                  Não foi possível ver quem entra. Confira a conexão.
+                </p>
+              ) : null}
+            </div>
+            {doMes && doMes.fora.length > 0 ? (
+              <p className="folha__nota folha__nota--alerta">
+                <IconeAviso tamanho={16} />
+                <span>
+                  <strong>
+                    {doMes.fora.length === 1
+                      ? "1 fica de fora"
+                      : `${doMes.fora.length} ficam de fora`}
+                  </strong>
+                  {`: ${listaDeNomes(doMes.fora.map((p) => p.nome))}. Dá para incluir depois, na planilha, quem estiver ativo no mês.`}
+                </span>
+              </p>
+            ) : null}
+            {doMes?.semSalario ? (
+              <p className="folha__alerta-curto">
+                <IconeAviso tamanho={14} />
+                {`${plural(doMes.semSalario, "pessoa", "pessoas")} sem salário no cadastro`}
+              </p>
+            ) : null}
+            <div className="folha__resumo-total">
+              <span>
+                Soma dos salários
+                <span className="folha__suave">do cadastro, sem descontos</span>
+              </span>
+              <strong>{doMes ? formatarCentavos(doMes.salarios) : "—"}</strong>
+            </div>
+          </div>
+          <p className="folha__nota">
+            <IconeInformacao tamanho={16} />
+            <span>
+              O Evolli ajuda a preparar e conferir a folha. A folha oficial é a
+              da contabilidade, e o pagamento não é feito por aqui.
+            </span>
+          </p>
+        </aside>
+
+        <div className="folha__barra-fixa">
+          <Button type="button" variant="secondary" onClick={onVoltar}>
+            Cancelar
+          </Button>
+          <div className="folha__barra-texto">
+            <strong>
+              {ninguem
+                ? "Ninguém para incluir"
+                : `${nomeDoMes(competencia)}${doMes ? ` · ${plural(doMes.pessoas, "pessoa", "pessoas")}` : ""}`}
+            </strong>
+            <span className="folha__suave">
+              {ninguem
+                ? "Cadastre um colaborador ativo"
+                : podeEditar
+                  ? "Os próximos meses saem com um clique"
+                  : "Seu perfil só consulta a folha"}
+            </span>
+          </div>
+          <Button type="submit" disabled={!podeEditar || ninguem || !doMes}>
+            <IconeFolha tamanho={16} />
+            Gerar folha
+          </Button>
+        </div>
+      </form>
     </div>
   );
 }

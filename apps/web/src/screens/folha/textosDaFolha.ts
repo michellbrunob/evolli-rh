@@ -52,15 +52,15 @@ export const RESPONSAVEL_DA_FOLHA: Readonly<
 > = {
   equipe_interna: {
     rotulo: "Equipe interna",
-    texto: "O RH ou o DP da própria empresa prepara e confere a folha.",
+    texto: "RH ou DP da própria empresa",
   },
   escritorio_externo: {
     rotulo: "Escritório de contabilidade",
-    texto: "Um escritório externo processa a folha com os dados do Evolli.",
+    texto: "Escritório externo",
   },
   software: {
     rotulo: "Outro sistema de folha",
-    texto: "A folha oficial sai de um sistema próprio de folha.",
+    texto: "Sistema próprio de folha",
   },
 };
 

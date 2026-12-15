@@ -19,7 +19,9 @@ import { Esqueleto } from "../../ui/movimento";
 import { GRUPOS_DA_COLUNA } from "./colunasDaFolha";
 import { Voltar } from "./comunsDaFolha";
 import {
-  QuemFazEDatas,
+  CampoDasObservacoes,
+  CamposDasDatas,
+  CamposDeQuemFaz,
   type ValoresDeQuemFaz,
   paraSalvar,
   validarQuemFaz,
@@ -98,8 +100,8 @@ export function ConfiguracaoDaFolhaTela({
 
   return (
     <div className="folha">
-      <Voltar rotulo="Folha de Pagamento" onClick={onVoltar} />
       <header className="folha__cabecalho">
+        <Voltar rotulo="Folha de Pagamento" onClick={onVoltar} />
         <div className="folha__titulos">
           <h1 id={FOLHA_TITULO_ID} className="folha__titulo" tabIndex={-1}>
             Configurar a folha
@@ -144,12 +146,26 @@ export function ConfiguracaoDaFolhaTela({
               }}
             >
               {valores ? (
-                <QuemFazEDatas
-                  valores={valores}
-                  onMudar={setValores}
-                  erros={campos}
-                  disabled={!config.permissoes.editar}
-                />
+                <>
+                  <CamposDeQuemFaz
+                    valores={valores}
+                    onMudar={(v) => setValores({ ...valores, ...v })}
+                    erros={campos}
+                    disabled={!config.permissoes.editar}
+                  />
+                  <CamposDasDatas
+                    valores={valores}
+                    onMudar={setValores}
+                    erros={campos}
+                    disabled={!config.permissoes.editar}
+                  />
+                  <CampoDasObservacoes
+                    valores={valores}
+                    onMudar={setValores}
+                    erros={campos}
+                    disabled={!config.permissoes.editar}
+                  />
+                </>
               ) : null}
               <div className="folha__acoes">
                 <Button

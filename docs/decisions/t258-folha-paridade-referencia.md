@@ -248,3 +248,18 @@ quando o zero vem da faixa isenta.
   pessoa, datas, quem faz e as observações). Sem CPF; exportação na trilha; o financeiro
   também baixa. O resumo só gera o arquivo: o Evolli não envia a ninguém. Correção: o dinheiro
   nas planilhas saía com uma casa decimal e passou a sair com duas. Sem migração.
+- **Primeira folha e folha do mês (15/12/2026):** refeitas na hierarquia da referência, depois
+  da validação da usuária. Primeira folha (P-08): quatro cartões numerados, dias em listas,
+  quem faz obrigatório, resumo com quem entra, quem fica de fora e a soma, barra fixa, mês que
+  já tem folha leva até ela; "Gerar folha" passa por uma tela de andamento (configuração,
+  pessoas, INSS e IRRF) e termina no êxito, com quantas pessoas entraram, quem ficou de fora e
+  "Abrir planilha". Folha do mês: cabeçalho com situação em menu, datas e ações; faixa de ano e
+  meses (cria até o mês que vem); indicador de salvamento; avisos de fechada, em conferência e
+  de ativos fora da folha (dispensável); busca, atalhos com contagem, filtros em gaveta e
+  "Calcular INSS/IRRF"; grade num quadro só, com cor por grupo, marcação de pessoas e barra de
+  seleção (aplicar valor numa coluna, recalcular, remover — P-23) e menu por linha. Incluir
+  várias pessoas de uma vez (P-43), remover (P-44), conferência, totais, holerites, histórico e
+  datas e responsável abrem em painel lateral. Novo `POST /v1/folha/:id/datas` (só em
+  preparação ou em conferência, com trilha). Diferenças: enviar para conferência e fechar são
+  passos separados; a "situação" não tem "paga" (o Evolli não paga); copiar a lista de pessoas
+  de outra folha fica fora. Sem migração.

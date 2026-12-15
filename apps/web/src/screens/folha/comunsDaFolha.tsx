@@ -2,7 +2,7 @@
  * T258 — peças comuns da Folha: números da competência, voltar, janela de
  * justificativa e a exportação registrada na trilha.
  */
-import { type ReactNode, useId, useState } from "react";
+import { Fragment, type ReactNode, useId, useState } from "react";
 import type {
   ClienteDaFolha,
   PreviaDaPessoa,
@@ -15,7 +15,14 @@ import {
 import { Button, FormField, Modal } from "../../components";
 import { formatarCentavos } from "../../format/moeda";
 import { plural } from "../../format/plural";
-import { IconeVoltar } from "../../ui/icones";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../../ui/DropdownMenu";
+import { IconeVisto, IconeVoltar } from "../../ui/icones";
 import { baixarArquivo } from "../dashboard/exportacao";
 import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
 import {
@@ -27,8 +34,10 @@ import {
   planilhaDaPrevia,
   planilhaDoAno,
 } from "./exportarFolha";
+import { iniciais } from "./regrasDaPessoa";
 import { LIMITES_DA_FOLHA, mensagemDoCampo } from "./textosDaFolha";
 
+/** Voltar: botão quadrado ao lado do título (o rótulo é o nome dele). */
 export function Voltar({
   rotulo,
   onClick,
@@ -37,11 +46,122 @@ export function Voltar({
   readonly onClick: () => void;
 }) {
   return (
-    <button type="button" className="folha__voltar" onClick={onClick}>
-      <IconeVoltar tamanho={14} />
-      {rotulo}
+    <button
+      type="button"
+      className="folha__voltar"
+      aria-label={rotulo}
+      title={rotulo}
+      onClick={onClick}
+    >
+      <IconeVoltar tamanho={18} />
     </button>
   );
+}
+
+export interface ItemDoMenu {
+  readonly id: string;
+  readonly rotulo: string;
+  readonly descricao?: string;
+  readonly icone?: ReactNode;
+  /** Ação destrutiva: em vermelho, depois de um separador. */
+  readonly perigo?: boolean;
+  readonly desabilitado?: boolean;
+  readonly marcado?: boolean;
+  readonly aoEscolher: () => void;
+}
+
+/** Menu de ações da Folha: ícone, rótulo e uma linha de apoio por item. */
+export function MenuDaFolha({
+  nome,
+  classe,
+  itens,
+  alinhar = "end",
+  desabilitado = false,
+  children,
+}: {
+  /** O nome do botão e do menu. */
+  readonly nome: string;
+  readonly classe: string;
+  readonly itens: readonly ItemDoMenu[];
+  readonly alinhar?: "start" | "end";
+  readonly desabilitado?: boolean;
+  readonly children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={classe}
+        aria-label={nome}
+        disabled={desabilitado}
+      >
+        {children}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align={alinhar} className="folha__menu">
+        {itens.map((i, n) => (
+          <Fragment key={i.id}>
+            {i.perigo && n > 0 ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuItem
+              icone={i.icone}
+              aria-label={i.rotulo}
+              aria-describedby={i.descricao ? `${id}-${i.id}` : undefined}
+              aria-current={i.marcado ? "true" : undefined}
+              disabled={i.desabilitado ?? false}
+              className={i.perigo ? "folha__menu-perigo" : undefined}
+              onSelect={i.aoEscolher}
+            >
+              <span className="folha__menu-texto">
+                <span>{i.rotulo}</span>
+                {i.descricao ? (
+                  <span id={`${id}-${i.id}`} className="folha__suave">
+                    {i.descricao}
+                  </span>
+                ) : null}
+              </span>
+              {i.marcado ? (
+                <span className="folha__menu-visto">
+                  <IconeVisto tamanho={16} />
+                </span>
+              ) : null}
+            </DropdownMenuItem>
+          </Fragment>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Avatares (iniciais) de até `maximo` pessoas e "+N". */
+export function Avatares({
+  nomes,
+  maximo,
+}: {
+  readonly nomes: readonly string[];
+  readonly maximo: number;
+}) {
+  if (nomes.length === 0) return null;
+  return (
+    <span className="folha__avatares" aria-hidden="true">
+      {nomes.slice(0, maximo).map((n, i) => (
+        <span key={`${n}-${i}`} className="folha__avatar folha__avatar--p">
+          {iniciais(n)}
+        </span>
+      ))}
+      {nomes.length > maximo ? (
+        <span className="folha__avatar folha__avatar--p folha__avatar--mais">
+          {`+${nomes.length - maximo}`}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** "A, B e C"; acima de três, "A, B, C e mais N". */
+export function listaDeNomes(nomes: readonly string[]): string {
+  if (nomes.length > 3)
+    return `${nomes.slice(0, 3).join(", ")} e mais ${nomes.length - 3}`;
+  if (nomes.length < 2) return nomes[0] ?? "";
+  return `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;
 }
 
 export function NumerosDaFolha({

@@ -13,6 +13,7 @@
  *   GET   /v1/folha/:folhaId                            a folha (prévia ou fechada)
  *   GET   /v1/folha/:folhaId/historico
  *   GET   /v1/folha/:folhaId/holerites
+ *   POST  /v1/folha/:folhaId/datas                      datas e responsável da folha
  *   POST  /v1/folha/:folhaId/sincronizar
  *   POST  /v1/folha/:folhaId/pessoas                    incluir pessoas
  *   GET   /v1/folha/:folhaId/pessoas/:folhaPessoaId     prévia individual
@@ -252,7 +253,15 @@ export interface MesDoAno {
 
 export interface PreviaDaAbertura {
   readonly competencia: string;
+  readonly empresa: string;
+  /** Já existe folha viva nesta competência. */
+  readonly folhaId: string | null;
   readonly pessoas: number;
+  readonly nomes: readonly string[];
+  readonly fora: readonly {
+    readonly nome: string;
+    readonly motivo: MotivoForaDaFolha;
+  }[];
   readonly salarios: number;
   readonly semSalario: number;
   readonly dataFechamento: string | null;
@@ -321,6 +330,8 @@ export interface ForaDaFolha {
   readonly tipoVinculo: string;
   readonly motivo: MotivoForaDaFolha;
   readonly podeIncluir: boolean;
+  /** O salário do cadastro com que a pessoa entraria. */
+  readonly salario: number | null;
 }
 
 export interface PorRubrica {
@@ -334,6 +345,7 @@ export interface PorRubrica {
 
 export interface FolhaDaCompetencia {
   readonly id: string;
+  readonly empresa: string;
   readonly competencia: string;
   readonly situacao: SituacaoDaFolha;
   readonly versao: number;
@@ -462,6 +474,14 @@ export interface ConfiguracaoParaSalvar {
   readonly responsavel: ResponsavelDaFolha | null;
   readonly responsavelNome: string | null;
   readonly observacao: string | null;
+}
+
+/** Datas e responsável só desta folha. */
+export interface DatasDaFolha {
+  readonly dataFechamento: string | null;
+  readonly dataPagamento: string | null;
+  readonly responsavel: ResponsavelDaFolha | null;
+  readonly responsavelNome: string | null;
 }
 
 export interface NovoLancamento {
@@ -606,6 +626,8 @@ export const folhaClient = {
     pedir<EventoDaFolha[]>(`${f(folhaId)}/historico`),
   holerites: (folhaId: string) =>
     pedir<HoleriteDaFolha[]>(`${f(folhaId)}/holerites`),
+  alterarDatas: (folhaId: string, versao: number, d: DatasDaFolha) =>
+    pedir<{ versao: number }>(`${f(folhaId)}/datas`, "POST", { versao, ...d }),
   sincronizar: (folhaId: string, versao: number) =>
     pedir<{ mudancas: number }>(`${f(folhaId)}/sincronizar`, "POST", {
       versao,

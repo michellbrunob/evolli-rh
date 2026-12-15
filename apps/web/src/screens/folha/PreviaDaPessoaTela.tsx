@@ -327,8 +327,8 @@ export function PreviaDaPessoaTela({
 
   return (
     <div className="folha">
-      <Voltar rotulo={`Folha de ${mes}`} onClick={onVoltar} />
       <header className="folha__cabecalho">
+        <Voltar rotulo={`Folha de ${mes}`} onClick={onVoltar} />
         <div className="folha__titulos folha__titulos--pessoa">
           <Avatar nome={p.nome} />
           <div>

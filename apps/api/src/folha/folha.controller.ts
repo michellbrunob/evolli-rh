@@ -309,6 +309,25 @@ export class FolhaController {
     return this.folha.holerites(folhaId, this.ctx(actor, req));
   }
 
+  @Post(":folhaId/datas")
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "alter")
+  @Header("Cache-Control", "no-store")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Datas e responsável desta folha" })
+  alterarDatas(
+    @Param("folhaId", UUID) folhaId: string,
+    @Body() corpo: unknown,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.folha.alterarDatas(
+      folhaId,
+      objeto(corpo),
+      this.ctx(actor, req),
+    );
+  }
+
   @Post(":folhaId/sincronizar")
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("folha_pagamento", "alter")

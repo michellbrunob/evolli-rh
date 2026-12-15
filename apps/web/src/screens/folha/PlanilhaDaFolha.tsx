@@ -20,6 +20,7 @@ import {
   type ClienteDaFolha,
   type ConflitoDeCelula,
   ErroDaFolha,
+  type GrupoDaColuna,
   type LinhaDaPlanilha,
   type PlanilhaDaFolha as Planilha,
   type RubricaDaFolha,
@@ -28,8 +29,20 @@ import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import { Button, StatusBadge } from "../../components";
 import { formatarCentavos } from "../../format/moeda";
 import { plural } from "../../format/plural";
+import {
+  IconeBuscar,
+  IconeCalculadora,
+  IconeFechar,
+  IconeFiltrar,
+  IconeMaisAcoes,
+  IconePerfil,
+  IconePlanilha,
+  IconeRemover,
+} from "../../ui/icones";
 import { Esqueleto } from "../../ui/movimento";
 import { GRUPOS_DA_COLUNA } from "./colunasDaFolha";
+import { type ItemDoMenu, MenuDaFolha } from "./comunsDaFolha";
+import { iniciais } from "./regrasDaPessoa";
 import {
   type Atalho,
   type Fila,
@@ -38,20 +51,48 @@ import {
   confirmarEnviados,
   empilhar,
   enfileirar,
+  type Filtros,
+  SEM_FILTROS,
   filtrarLinhas,
   formatarQuantidade,
   guardarFila,
   lerFila,
   lerValorDaCelula,
+  quantosFiltros,
   rebasear,
   textoParaEditar,
   totaisDaLinha,
   valorEfetivo,
 } from "./regrasDaPlanilha";
-import { mensagemDoErro } from "./textosDaFolha";
+import {
+  GavetaDeFiltros,
+  JanelaDeAplicar,
+  JanelaDeRemover,
+} from "./JanelasDaPlanilha";
+import { mensagemDoErro, textoDoCalculo } from "./textosDaFolha";
 
 type Estado =
   "salvo" | "salvando" | "sem_conexao" | "erro" | "conflito" | "travada";
+
+/** O que o cabeçalho da folha mostra sobre a gravação. */
+export interface EstadoDaPlanilha {
+  readonly estado: Estado;
+  readonly pendentes: number;
+  /** Quando gravou por último nesta visita (ms), ou `null`. */
+  readonly salvoEm: number | null;
+  readonly leitura: boolean;
+}
+
+/** A ordem dos grupos na planilha: o que soma, o que desconta, os extras. */
+const ORDEM_DOS_GRUPOS: readonly GrupoDaColuna[] = [
+  "ganhos",
+  "descontos",
+  "adicionais",
+  "empresa",
+];
+
+/** Só CLT, aprendiz e estágio entram no cálculo de conferência. */
+const CALCULAVEIS: readonly string[] = ["clt", "aprendiz", "estagio"];
 
 interface Selecao {
   readonly linha: string;
@@ -97,6 +138,12 @@ export function PlanilhaDaFolha({
   onAtalho: setAtalho,
   onAbrirPessoa,
   onSalvo,
+  onEstado,
+  onAviso,
+  onCalcular,
+  onColunas,
+  onIncluir,
+  foraDaFolha,
 }: {
   readonly cliente: ClienteDaFolha;
   readonly folhaId: string;
@@ -108,6 +155,14 @@ export function PlanilhaDaFolha({
   readonly onAbrirPessoa: (folhaPessoaId: string) => void;
   /** Depois de gravar (para a folha atualizar totais e conferência). */
   readonly onSalvo: () => void;
+  readonly onEstado: (e: EstadoDaPlanilha) => void;
+  readonly onAviso: (titulo: string, tom?: "sucesso" | "erro") => void;
+  /** Calcular a folha toda (`null`: sem permissão ou fora de preparação). */
+  readonly onCalcular: (() => void) | null;
+  readonly onColunas: () => void;
+  readonly onIncluir: () => void;
+  /** Quantos ativos podem entrar e não estão na folha. */
+  readonly foraDaFolha: number;
 }) {
   const [dados, setDados] = useState<Planilha | null>(null);
   const [falhou, setFalhou] = useState<string | null>(null);
@@ -121,7 +176,16 @@ export function PlanilhaDaFolha({
   const [sel, setSel] = useState<Selecao | null>(null);
   const [editando, setEditando] = useState<string | null>(null);
   const [pilha, setPilha] = useState<readonly PassoDeDesfazer[]>([]);
-  const [departamento, setDepartamento] = useState("");
+  const [filtros, setFiltros] = useState<Filtros>(SEM_FILTROS);
+  const [filtrando, setFiltrando] = useState(false);
+  const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
+  const [janela, setJanela] = useState<
+    | { readonly tipo: "remover"; readonly ids: readonly string[] }
+    | { readonly tipo: "aplicar"; readonly ids: readonly string[] }
+    | null
+  >(null);
+  const [agindo, setAgindo] = useState(false);
+  const [salvoEm, setSalvoEm] = useState<number | null>(null);
   const [busca, setBusca] = useState("");
   const [porPagina, setPorPagina] = useState(50);
   const [pagina, setPagina] = useState(0);
@@ -220,6 +284,7 @@ export function PlanilhaDaFolha({
               }
             : d,
         );
+        setSalvoEm(Date.now());
         onSalvo();
         deNovo = filaRef.current.size > 0;
         setEstado("salvo");
@@ -268,12 +333,28 @@ export function PlanilhaDaFolha({
     };
   }, [enviar]);
 
-  const colunas = useMemo(() => dados?.colunas ?? [], [dados]);
+  const colunas = useMemo(
+    () =>
+      ORDEM_DOS_GRUPOS.flatMap((g) =>
+        (dados?.colunas ?? []).filter((c) => c.grupo === g),
+      ),
+    [dados],
+  );
   const editar = !!dados?.permissoes.editar;
+  const carregada = dados !== null;
+  useEffect(() => {
+    if (carregada)
+      onEstado({
+        estado,
+        pendentes: fila.size,
+        salvoEm,
+        leitura: !editar,
+      });
+  }, [carregada, editar, estado, fila.size, onEstado, salvoEm]);
   const linhas = useMemo(() => dados?.linhas ?? [], [dados]);
   const filtradas = useMemo(
-    () => filtrarLinhas(linhas, { atalho, departamento, busca }),
-    [linhas, atalho, departamento, busca],
+    () => filtrarLinhas(linhas, { atalho, filtros, busca }),
+    [linhas, atalho, filtros, busca],
   );
   const totalDePaginas = Math.max(1, Math.ceil(filtradas.length / porPagina));
   const paginaAtual = Math.min(pagina, totalDePaginas - 1);
@@ -281,15 +362,14 @@ export function PlanilhaDaFolha({
     paginaAtual * porPagina,
     (paginaAtual + 1) * porPagina,
   );
-  const grupos = GRUPOS_DA_COLUNA.map((g) => ({
-    ...g,
-    colunas: colunas.filter((c) => c.grupo === g.id),
+  const grupos = ORDEM_DOS_GRUPOS.map((id) => ({
+    ...GRUPOS_DA_COLUNA.find((g) => g.id === id)!,
+    colunas: colunas.filter((c) => c.grupo === id),
   })).filter((g) => g.id !== "empresa" || g.colunas.length > 0);
-  const departamentos = [
-    ...new Set(
-      linhas.map((l) => l.departamento).filter((d): d is string => !!d),
-    ),
-  ].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  // Quem saiu da folha não fica marcado.
+  const selecionadas = linhas.filter((l) => marcadas.has(l.folhaPessoaId));
+  const idsDaPagina = daPagina.map((l) => l.folhaPessoaId);
+  const marcadasNaPagina = idsDaPagina.filter((id) => marcadas.has(id)).length;
   // Andar só pelas colunas que se digitam (em leitura, por todas).
   const navegaveis = colunas.filter((c) =>
     editar ? c.editavel && !(c.sistema && c.automatica) : true,
@@ -358,6 +438,86 @@ export function PlanilhaDaFolha({
     } finally {
       setUsando(false);
     }
+  }
+
+  const alternar = (ids: readonly string[], marcar: boolean) =>
+    setMarcadas((m) => {
+      const novo = new Set(m);
+      for (const id of ids) {
+        if (marcar) novo.add(id);
+        else novo.delete(id);
+      }
+      return novo;
+    });
+
+  /** INSS e IRRF de conferência só destas pessoas. */
+  async function recalcular(ids: readonly string[]) {
+    if (!dados || agindo) return;
+    setAgindo(true);
+    try {
+      const r = await cliente.calcular(folhaId, {
+        versao: dados.versao,
+        folhaPessoaIds: ids,
+      });
+      onAviso(textoDoCalculo(r));
+      setMarcadas(new Set());
+    } catch (e) {
+      onAviso(mensagemDoErro(e, "Não foi possível calcular."), "erro");
+    } finally {
+      setAgindo(false);
+      await carregar();
+      onSalvo();
+    }
+  }
+
+  /** Tira as pessoas desta competência, uma a uma (cada uma na trilha). */
+  async function remover(ids: readonly string[]) {
+    if (!dados || agindo) return;
+    setAgindo(true);
+    let feitas = 0;
+    try {
+      for (const id of ids) {
+        await cliente.removerPessoa(folhaId, id, dados.versao + feitas, null);
+        feitas += 1;
+      }
+      onAviso(
+        `${plural(ids.length, "pessoa tirada", "pessoas tiradas")} desta folha`,
+      );
+    } catch (e) {
+      onAviso(
+        `${feitas > 0 ? `${plural(feitas, "pessoa saiu", "pessoas saíram")} da folha. ` : ""}${mensagemDoErro(e, "Não foi possível tirar da folha.")}`,
+        "erro",
+      );
+    } finally {
+      setAgindo(false);
+      setJanela(null);
+      setMarcadas(new Set());
+      setSel(null);
+      await carregar();
+      onSalvo();
+    }
+  }
+
+  /** O mesmo valor numa coluna, para quem está marcado. */
+  function aplicar(ids: readonly string[], rubricaId: string, novo: number) {
+    let quantas = 0;
+    let f = filaRef.current;
+    for (const l of linhas) {
+      const c = celula(l, rubricaId);
+      if (!ids.includes(l.folhaPessoaId) || !c?.editavel) continue;
+      quantas += 1;
+      f = enfileirar(f, {
+        folhaPessoaId: l.folhaPessoaId,
+        rubricaId,
+        de: c.centavos,
+        para: novo,
+      });
+    }
+    setFila(f);
+    setJanela(null);
+    setMarcadas(new Set());
+    onAviso(`Valor aplicado para ${plural(quantas, "pessoa", "pessoas")}`);
+    window.setTimeout(() => void enviar(), 0);
   }
 
   function focarGrade() {
@@ -507,22 +667,58 @@ export function PlanilhaDaFolha({
   };
   const recortado = filtradas.length !== linhas.length;
   const nCelulas = fila.size;
+  const nFiltros = quantosFiltros(filtros);
+
+  const acoesDaLinha = (l: LinhaDaPlanilha): ItemDoMenu[] => [
+    {
+      id: "abrir",
+      rotulo: "Abrir folha da pessoa",
+      icone: <IconePerfil tamanho={18} />,
+      aoEscolher: () => onAbrirPessoa(l.folhaPessoaId),
+    },
+    ...(editar && CALCULAVEIS.includes(l.tipoVinculo)
+      ? [
+          {
+            id: "calcular",
+            rotulo: "Recalcular INSS e IRRF",
+            icone: <IconeCalculadora tamanho={18} />,
+            desabilitado: nCelulas > 0,
+            aoEscolher: () => void recalcular([l.folhaPessoaId]),
+          },
+        ]
+      : []),
+    ...(editar
+      ? [
+          {
+            id: "remover",
+            rotulo: "Remover da folha",
+            icone: <IconeRemover tamanho={18} />,
+            perigo: true,
+            desabilitado: nCelulas > 0,
+            aoEscolher: () =>
+              setJanela({ tipo: "remover", ids: [l.folhaPessoaId] }),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div className="folha__planilha">
-      <div className="folha__filtros">
-        <input
-          type="search"
-          className="folha__busca"
-          placeholder="Buscar por nome ou cargo"
-          aria-label="Buscar pessoa"
-          value={busca}
-          onChange={(e) => {
-            setBusca(e.target.value);
-            setPagina(0);
-          }}
-        />
-        <div className="folha__pilulas" role="group" aria-label="Filtrar">
+      <div className="folha__ferramentas">
+        <label className="folha__busca-caixa">
+          <IconeBuscar tamanho={16} />
+          <input
+            type="search"
+            placeholder="Buscar colaborador"
+            aria-label="Buscar pessoa"
+            value={busca}
+            onChange={(e) => {
+              setBusca(e.target.value);
+              setPagina(0);
+            }}
+          />
+        </label>
+        <div className="folha__pilulas" role="group" aria-label="Mostrar">
           {(
             [
               ["todos", "Todos"],
@@ -530,37 +726,60 @@ export function PlanilhaDaFolha({
               ["alerta", "Com alerta"],
               ["editados", "Editados"],
             ] as const
-          ).map(([v, r]) => (
-            <button
-              key={v}
-              type="button"
-              aria-pressed={atalho === v}
-              onClick={() => {
-                setAtalho(v);
-                setPagina(0);
-              }}
-            >
-              {`${r} (${contagem[v]})`}
-            </button>
-          ))}
-        </div>
-        {departamentos.length > 0 ? (
-          <select
-            aria-label="Departamento"
-            value={departamento}
-            onChange={(e) => {
-              setDepartamento(e.target.value);
-              setPagina(0);
-            }}
-          >
-            <option value="">Todos os departamentos</option>
-            {departamentos.map((d) => (
-              <option key={d} value={d}>
-                {d}
-              </option>
+          )
+            .filter(([v]) => v !== "bloqueio" || contagem[v] > 0)
+            .map(([v, r]) => (
+              <button
+                key={v}
+                type="button"
+                className={
+                  contagem[v] > 0 && v !== "todos" && v !== "editados"
+                    ? `folha__pilula--${v}`
+                    : undefined
+                }
+                aria-pressed={atalho === v}
+                aria-label={`${r} (${contagem[v]})`}
+                onClick={() => {
+                  setAtalho(v);
+                  setPagina(0);
+                }}
+              >
+                {r}
+                <span className="folha__pilula-numero">{contagem[v]}</span>
+              </button>
             ))}
-          </select>
-        ) : null}
+        </div>
+        <div className="folha__ferramentas-acoes">
+          {onCalcular ? (
+            <Button
+              variant="secondary"
+              disabled={linhas.length === 0 || nCelulas > 0}
+              onClick={onCalcular}
+            >
+              <IconeCalculadora tamanho={16} />
+              Calcular INSS/IRRF
+            </Button>
+          ) : null}
+          <Button
+            variant="secondary"
+            aria-label={
+              nFiltros > 0
+                ? `Filtrar, ${plural(nFiltros, "filtro ativo", "filtros ativos")}`
+                : "Filtrar"
+            }
+            onClick={() => setFiltrando(true)}
+          >
+            <IconeFiltrar tamanho={16} />
+            Filtrar
+            {nFiltros > 0 ? (
+              <span className="folha__pilula-numero">{nFiltros}</span>
+            ) : null}
+          </Button>
+          <Button variant="secondary" onClick={onColunas}>
+            <IconePlanilha tamanho={16} />
+            Colunas
+          </Button>
+        </div>
       </div>
 
       <AvisoDaFila
@@ -568,8 +787,6 @@ export function PlanilhaDaFolha({
         pendentes={nCelulas}
         conflitos={conflitos}
         mensagem={mensagem}
-        podeDesfazer={pilha.length > 0 && editar}
-        onDesfazer={desfazer}
         onTentar={() => void enviar()}
         onVerAtual={() => {
           setFila(new Map());
@@ -589,297 +806,511 @@ export function PlanilhaDaFolha({
         }}
       />
 
-      <div className="folha__formula" aria-live="polite">
-        <span className="folha__formula-fx" aria-hidden="true">
-          fx
-        </span>
-        {linhaSel && colunaSel && celulaSel ? (
-          <>
-            <strong>{`${linhaSel.nome} · ${colunaSel.nome}`}</strong>
-            <span>
-              {textoDaCelula(colunaSel, valor(linhaSel, colunaSel.id))}
+      <div className="folha__quadro">
+        <div className="folha__formula" aria-live="polite">
+          <span className="folha__formula-fx" aria-hidden="true">
+            fx
+          </span>
+          {linhaSel && colunaSel && celulaSel ? (
+            <>
+              <strong>{`${linhaSel.nome} · ${colunaSel.nome}`}</strong>
+              <span>
+                {textoDaCelula(colunaSel, valor(linhaSel, colunaSel.id))}
+              </span>
+              <SeloDaOrigem coluna={colunaSel} celula={celulaSel} />
+              {celulaSel.calculado !== undefined &&
+              celulaSel.calculado !== null ? (
+                <span>{`Cálculo: ${formatarCentavos(celulaSel.calculado)}`}</span>
+              ) : null}
+              {celulaSel.divergente ? (
+                <StatusBadge variant="warning">
+                  Mais de 5 % longe do cálculo
+                </StatusBadge>
+              ) : null}
+              {editar &&
+              celulaSel.calculado !== undefined &&
+              celulaSel.calculado !== null &&
+              celulaSel.quantos === 1 &&
+              celulaSel.origem !== "calculo" &&
+              celulaSel.calculado !== valor(linhaSel, colunaSel.id) ? (
+                <Button
+                  variant="secondary"
+                  disabled={fila.size > 0 || enviando || usando}
+                  aria-busy={usando || undefined}
+                  onClick={() => void usarCalculo(linhaSel, colunaSel.id)}
+                >
+                  Usar o cálculo
+                </Button>
+              ) : null}
+              <span className="folha__suave">
+                {editando !== null
+                  ? "Enter salva · Esc cancela · ↑↓ muda de linha"
+                  : celulaSel.editavel
+                    ? "Enter edita · Tab avança · Ctrl+Z desfaz"
+                    : ""}
+              </span>
+            </>
+          ) : (
+            <span className="folha__suave">
+              {editar
+                ? "Clique numa célula para editar. O que você digita é salvo sozinho."
+                : dados.situacao === "aberta"
+                  ? "Somente leitura · seu perfil consulta a folha."
+                  : "Somente leitura · a folha não está em preparação."}
             </span>
-            <SeloDaOrigem coluna={colunaSel} celula={celulaSel} />
-            {celulaSel.calculado !== undefined &&
-            celulaSel.calculado !== null ? (
-              <span>{`Cálculo: ${formatarCentavos(celulaSel.calculado)}`}</span>
-            ) : null}
-            {celulaSel.divergente ? (
-              <StatusBadge variant="warning">
-                Mais de 5 % longe do cálculo
-              </StatusBadge>
-            ) : null}
-            {editar &&
-            celulaSel.calculado !== undefined &&
-            celulaSel.calculado !== null &&
-            celulaSel.quantos === 1 &&
-            celulaSel.origem !== "calculo" &&
-            celulaSel.calculado !== valor(linhaSel, colunaSel.id) ? (
-              <Button
-                variant="secondary"
-                disabled={fila.size > 0 || enviando || usando}
-                aria-busy={usando || undefined}
-                onClick={() => void usarCalculo(linhaSel, colunaSel.id)}
-              >
-                Usar o cálculo
+          )}
+          {pilha.length > 0 && editar ? (
+            <Button variant="subtle" onClick={desfazer}>
+              Desfazer
+            </Button>
+          ) : null}
+        </div>
+
+        {linhas.length === 0 ? (
+          <div className="folha__vazio">
+            <strong>Esta folha ainda não tem ninguém</strong>
+            <span>
+              {editar
+                ? "Inclua quem está ativo no mês para começar a preencher."
+                : "Quando alguém for incluído, os valores aparecem aqui."}
+            </span>
+            {editar ? (
+              <Button onClick={onIncluir}>
+                {foraDaFolha > 0
+                  ? `Incluir ${plural(foraDaFolha, "colaborador ativo", "colaboradores ativos")}`
+                  : "Incluir colaboradores"}
               </Button>
             ) : null}
-            <span className="folha__suave">
-              {editando !== null
-                ? "Enter salva · Esc cancela · ↑↓ muda de linha"
-                : celulaSel.editavel
-                  ? "Enter edita · Tab avança · Ctrl+Z desfaz"
-                  : ""}
-            </span>
-          </>
+          </div>
         ) : (
-          <span className="folha__suave">
-            {editar
-              ? "Nenhuma célula · Clique numa célula para editar. Tudo salva sozinho."
-              : dados.situacao === "aberta"
-                ? "Somente leitura · seu perfil consulta a folha."
-                : "Somente leitura · a folha não está em preparação."}
-          </span>
+          <div
+            ref={gradeRef}
+            className="folha__tabela-caixa folha__grade"
+            tabIndex={0}
+            role="region"
+            aria-label="Planilha da folha"
+            onKeyDown={teclaNaGrade}
+          >
+            <table
+              className="folha__tabela folha__tabela-planilha"
+              role="grid"
+              aria-label="Pessoas × colunas"
+            >
+              <thead>
+                <tr className="folha__grupos">
+                  <td className="folha__fixa-esq" colSpan={editar ? 2 : 1} />
+                  {grupos.map((g) => (
+                    <th
+                      key={g.id}
+                      scope="colgroup"
+                      colSpan={g.colunas.length + 1}
+                      className={`folha__grupo folha__grupo--${g.id}`}
+                    >
+                      <span className="folha__grupo-nome">
+                        <span
+                          className="folha__grupo-ponto"
+                          aria-hidden="true"
+                        />
+                        {g.rotulo}
+                        <span className="folha__grupo-colunas">
+                          {plural(g.colunas.length, "coluna", "colunas")}
+                        </span>
+                      </span>
+                    </th>
+                  ))}
+                  <th
+                    scope="colgroup"
+                    colSpan={2}
+                    className="folha__fixa-dir folha__grupo folha__grupo--resultado"
+                  >
+                    Resultado
+                  </th>
+                </tr>
+                <tr>
+                  {editar ? (
+                    <th scope="col" className="folha__marca">
+                      <input
+                        type="checkbox"
+                        aria-label="Marcar todos desta página"
+                        checked={
+                          idsDaPagina.length > 0 &&
+                          marcadasNaPagina === idsDaPagina.length
+                        }
+                        ref={(no) => {
+                          if (no)
+                            no.indeterminate =
+                              marcadasNaPagina > 0 &&
+                              marcadasNaPagina < idsDaPagina.length;
+                        }}
+                        onChange={(e) =>
+                          alternar(idsDaPagina, e.target.checked)
+                        }
+                      />
+                    </th>
+                  ) : null}
+                  <th scope="col" className="folha__fixa-esq">
+                    Colaborador
+                  </th>
+                  {grupos.map((g) => [
+                    ...g.colunas.map((c) => (
+                      <th
+                        key={c.id}
+                        scope="col"
+                        className={`folha__valor folha__do-${g.id}`}
+                      >
+                        {c.nome}
+                      </th>
+                    )),
+                    <th
+                      key={`total-${g.id}`}
+                      scope="col"
+                      className={`folha__valor folha__total-grupo folha__do-${g.id}`}
+                    >
+                      {ROTULO_DO_TOTAL[g.id]}
+                    </th>,
+                  ])}
+                  <th
+                    scope="col"
+                    className="folha__valor folha__fixa-dir folha__fixa-liquido"
+                  >
+                    Líquido
+                  </th>
+                  <th scope="col" className="folha__fixa-dir folha__linha-menu">
+                    <span className="folha__so-leitor">Ações</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {daPagina.map((l) => {
+                  const t = totaisDe(l);
+                  return (
+                    <tr
+                      key={l.folhaPessoaId}
+                      className={
+                        marcadas.has(l.folhaPessoaId)
+                          ? "folha__linha--marcada"
+                          : undefined
+                      }
+                    >
+                      {editar ? (
+                        <td className="folha__marca">
+                          <input
+                            type="checkbox"
+                            aria-label={`Marcar ${l.nome}`}
+                            checked={marcadas.has(l.folhaPessoaId)}
+                            onChange={(e) =>
+                              alternar([l.folhaPessoaId], e.target.checked)
+                            }
+                          />
+                        </td>
+                      ) : null}
+                      <th scope="row" className="folha__fixa-esq">
+                        <span className="folha__pessoa-linha">
+                          <span
+                            className="folha__avatar folha__avatar--p"
+                            aria-hidden="true"
+                          >
+                            {iniciais(l.nome)}
+                          </span>
+                          <span className="folha__pessoa">
+                            <button
+                              type="button"
+                              className="folha__link"
+                              title={l.nome}
+                              onClick={() => onAbrirPessoa(l.folhaPessoaId)}
+                            >
+                              {l.nome}
+                            </button>
+                            <span className="folha__suave">
+                              {l.cargo ?? "Sem cargo"}
+                            </span>
+                            {l.bloqueios > 0 ? (
+                              <StatusBadge variant="danger">
+                                {plural(l.bloqueios, "bloqueio", "bloqueios")}
+                              </StatusBadge>
+                            ) : l.alertas > 0 ? (
+                              <StatusBadge variant="warning">
+                                {plural(l.alertas, "alerta", "alertas")}
+                              </StatusBadge>
+                            ) : null}
+                          </span>
+                        </span>
+                      </th>
+                      {grupos.map((g) => [
+                        ...g.colunas.map((c) => {
+                          const cel = celula(l, c.id);
+                          const ativa =
+                            sel?.linha === l.folhaPessoaId &&
+                            sel.coluna === c.id;
+                          const v = valor(l, c.id);
+                          const pendente = fila.has(
+                            chaveDaCelula(l.folhaPessoaId, c.id),
+                          );
+                          const emConflito = conflitos.some(
+                            (x) =>
+                              x.folhaPessoaId === l.folhaPessoaId &&
+                              x.rubricaId === c.id,
+                          );
+                          return (
+                            <td
+                              key={c.id}
+                              role="gridcell"
+                              aria-label={`${l.nome} · ${c.nome}`}
+                              aria-selected={ativa}
+                              aria-readonly={!cel?.editavel}
+                              className={[
+                                "folha__valor",
+                                "folha__celula",
+                                ativa ? "folha__celula--ativa" : "",
+                                v === 0 ? "folha__celula--zero" : "",
+                                cel?.editavel ? "" : "folha__celula--fixa",
+                                pendente ? "folha__celula--pendente" : "",
+                                emConflito ? "folha__celula--conflito" : "",
+                                cel?.por ? "folha__celula--digitada" : "",
+                                cel?.divergente
+                                  ? "folha__celula--divergente"
+                                  : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" ")}
+                              onClick={() => {
+                                if (editando !== null && !ativa)
+                                  confirmarEdicao();
+                                setSel({
+                                  linha: l.folhaPessoaId,
+                                  coluna: c.id,
+                                });
+                                if (cel?.editavel) {
+                                  setEditando(textoParaEditar(v));
+                                } else {
+                                  setEditando(null);
+                                  gradeRef.current?.focus();
+                                }
+                              }}
+                            >
+                              {ativa && editando !== null ? (
+                                <input
+                                  className="folha__editor"
+                                  aria-label={`Valor de ${c.nome} para ${l.nome}`}
+                                  inputMode="decimal"
+                                  autoFocus
+                                  value={editando}
+                                  onChange={(e) => setEditando(e.target.value)}
+                                  onKeyDown={teclaNoEditor}
+                                  onBlur={confirmarEdicao}
+                                  onClick={(e) => e.stopPropagation()}
+                                />
+                              ) : (
+                                textoDaCelula(c, v)
+                              )}
+                            </td>
+                          );
+                        }),
+                        <td
+                          key={`total-${g.id}`}
+                          className={`folha__valor folha__total-grupo folha__do-${g.id}`}
+                        >
+                          {formatarCentavos(t.porGrupo[g.id])}
+                        </td>,
+                      ])}
+                      <td
+                        className={`folha__valor folha__fixa-dir folha__fixa-liquido folha__liquido${t.liquido < 0 ? " folha__negativo" : ""}`}
+                      >
+                        {formatarCentavos(t.liquido)}
+                      </td>
+                      <td className="folha__fixa-dir folha__linha-menu">
+                        <MenuDaFolha
+                          nome={`Ações de ${l.nome}`}
+                          classe="folha__botao-linha"
+                          itens={acoesDaLinha(l)}
+                          desabilitado={agindo}
+                        >
+                          <IconeMaisAcoes tamanho={18} />
+                        </MenuDaFolha>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr>
+                  {editar ? <td className="folha__marca" /> : null}
+                  <th scope="row" className="folha__fixa-esq">
+                    {recortado
+                      ? `Totais · folha inteira, ${plural(linhas.length, "pessoa", "pessoas")}`
+                      : `Totais · ${plural(linhas.length, "pessoa", "pessoas")}`}
+                  </th>
+                  {grupos.map((g) => [
+                    ...g.colunas.map((c) => (
+                      <td
+                        key={c.id}
+                        className={`folha__valor folha__do-${g.id}`}
+                      >
+                        {textoDaCelula(c, totaisDaFolha.porColuna[c.id] ?? 0)}
+                      </td>
+                    )),
+                    <td
+                      key={`total-${g.id}`}
+                      className={`folha__valor folha__total-grupo folha__do-${g.id}`}
+                    >
+                      {formatarCentavos(totaisDaFolha.porGrupo[g.id] ?? 0)}
+                    </td>,
+                  ])}
+                  <td
+                    className={`folha__valor folha__fixa-dir folha__fixa-liquido folha__liquido ${totaisDaFolha.liquido < 0 ? "folha__negativo" : "folha__resultado"}`}
+                  >
+                    {formatarCentavos(totaisDaFolha.liquido)}
+                  </td>
+                  <td className="folha__fixa-dir folha__linha-menu" />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+
+        {linhas.length === 0 ? null : filtradas.length > 0 ? (
+          <div className="folha__paginacao">
+            <span className="folha__suave">
+              {`Mostrando ${paginaAtual * porPagina + 1}–${Math.min(filtradas.length, (paginaAtual + 1) * porPagina)} de ${filtradas.length}${recortado ? ` (folha com ${linhas.length})` : ""}`}
+            </span>
+            <select
+              aria-label="Pessoas por página"
+              value={porPagina}
+              onChange={(e) => {
+                setPorPagina(Number(e.target.value));
+                setPagina(0);
+              }}
+            >
+              {[25, 50, 100].map((n) => (
+                <option key={n} value={n}>
+                  {`${n} por página`}
+                </option>
+              ))}
+            </select>
+            <Button
+              variant="secondary"
+              disabled={paginaAtual === 0}
+              onClick={() => setPagina(paginaAtual - 1)}
+            >
+              Anterior
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={paginaAtual >= totalDePaginas - 1}
+              onClick={() => setPagina(paginaAtual + 1)}
+            >
+              Próxima
+            </Button>
+          </div>
+        ) : (
+          <div className="folha__sem-resultado">
+            <span>
+              {busca.trim()
+                ? `Ninguém com “${busca.trim()}” nesta folha`
+                : "Ninguém neste filtro"}
+            </span>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setBusca("");
+                setFiltros(SEM_FILTROS);
+                setAtalho("todos");
+              }}
+            >
+              Limpar busca e filtros
+            </Button>
+          </div>
         )}
       </div>
 
-      {linhas.length === 0 ? (
-        <div className="folha__vazio">
-          <strong>Ninguém nesta folha</strong>
-          <span>Inclua as pessoas ativas no mês pela seção Fora da folha.</span>
-        </div>
-      ) : (
+      {editar && selecionadas.length > 0 ? (
         <div
-          ref={gradeRef}
-          className="folha__tabela-caixa folha__grade"
-          tabIndex={0}
+          className="folha__selecao"
           role="region"
-          aria-label="Planilha da folha"
-          onKeyDown={teclaNaGrade}
+          aria-label="Pessoas marcadas"
         >
-          <table
-            className="folha__tabela folha__tabela-planilha"
-            role="grid"
-            aria-label="Pessoas × colunas"
+          <strong aria-live="polite">
+            {plural(selecionadas.length, "selecionado", "selecionados")}
+          </strong>
+          <Button
+            variant="subtle"
+            disabled={agindo}
+            onClick={() =>
+              setJanela({
+                tipo: "aplicar",
+                ids: selecionadas.map((l) => l.folhaPessoaId),
+              })
+            }
           >
-            <thead>
-              <tr className="folha__grupos">
-                <th scope="col" className="folha__fixa-esq" />
-                {grupos.map((g) => (
-                  <th
-                    key={g.id}
-                    scope="colgroup"
-                    colSpan={g.colunas.length + 1}
-                    className={`folha__grupo folha__grupo--${g.id}`}
-                  >
-                    {`${g.rotulo} · ${plural(g.colunas.length, "coluna", "colunas")}`}
-                  </th>
-                ))}
-                <th scope="col" className="folha__fixa-dir">
-                  Resultado
-                </th>
-              </tr>
-              <tr>
-                <th scope="col" className="folha__fixa-esq">
-                  Colaborador
-                </th>
-                {grupos.map((g) => [
-                  ...g.colunas.map((c) => (
-                    <th key={c.id} scope="col" className="folha__valor">
-                      {c.nome}
-                    </th>
-                  )),
-                  <th
-                    key={`total-${g.id}`}
-                    scope="col"
-                    className="folha__valor folha__total-grupo"
-                  >
-                    {ROTULO_DO_TOTAL[g.id]}
-                  </th>,
-                ])}
-                <th scope="col" className="folha__valor folha__fixa-dir">
-                  Líquido
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {daPagina.map((l) => {
-                const t = totaisDe(l);
-                return (
-                  <tr key={l.folhaPessoaId}>
-                    <th scope="row" className="folha__fixa-esq">
-                      <span className="folha__pessoa">
-                        <button
-                          type="button"
-                          className="folha__link"
-                          onClick={() => onAbrirPessoa(l.folhaPessoaId)}
-                        >
-                          {l.nome}
-                        </button>
-                        <span className="folha__suave">
-                          {l.cargo ?? "Sem cargo"}
-                        </span>
-                        {l.bloqueios > 0 ? (
-                          <StatusBadge variant="danger">
-                            {plural(l.bloqueios, "bloqueio", "bloqueios")}
-                          </StatusBadge>
-                        ) : l.alertas > 0 ? (
-                          <StatusBadge variant="warning">
-                            {plural(l.alertas, "alerta", "alertas")}
-                          </StatusBadge>
-                        ) : null}
-                      </span>
-                    </th>
-                    {grupos.map((g) => [
-                      ...g.colunas.map((c) => {
-                        const cel = celula(l, c.id);
-                        const ativa =
-                          sel?.linha === l.folhaPessoaId && sel.coluna === c.id;
-                        const v = valor(l, c.id);
-                        const pendente = fila.has(
-                          chaveDaCelula(l.folhaPessoaId, c.id),
-                        );
-                        const emConflito = conflitos.some(
-                          (x) =>
-                            x.folhaPessoaId === l.folhaPessoaId &&
-                            x.rubricaId === c.id,
-                        );
-                        return (
-                          <td
-                            key={c.id}
-                            role="gridcell"
-                            aria-label={`${l.nome} · ${c.nome}`}
-                            aria-selected={ativa}
-                            aria-readonly={!cel?.editavel}
-                            className={[
-                              "folha__valor",
-                              "folha__celula",
-                              ativa ? "folha__celula--ativa" : "",
-                              v === 0 ? "folha__celula--zero" : "",
-                              cel?.editavel ? "" : "folha__celula--fixa",
-                              pendente ? "folha__celula--pendente" : "",
-                              emConflito ? "folha__celula--conflito" : "",
-                              cel?.por ? "folha__celula--digitada" : "",
-                              cel?.divergente
-                                ? "folha__celula--divergente"
-                                : "",
-                            ]
-                              .filter(Boolean)
-                              .join(" ")}
-                            onClick={() => {
-                              if (editando !== null && !ativa)
-                                confirmarEdicao();
-                              setSel({ linha: l.folhaPessoaId, coluna: c.id });
-                              if (cel?.editavel) {
-                                setEditando(textoParaEditar(v));
-                              } else {
-                                setEditando(null);
-                                gradeRef.current?.focus();
-                              }
-                            }}
-                          >
-                            {ativa && editando !== null ? (
-                              <input
-                                className="folha__editor"
-                                aria-label={`Valor de ${c.nome} para ${l.nome}`}
-                                inputMode="decimal"
-                                autoFocus
-                                value={editando}
-                                onChange={(e) => setEditando(e.target.value)}
-                                onKeyDown={teclaNoEditor}
-                                onBlur={confirmarEdicao}
-                                onClick={(e) => e.stopPropagation()}
-                              />
-                            ) : (
-                              textoDaCelula(c, v)
-                            )}
-                          </td>
-                        );
-                      }),
-                      <td
-                        key={`total-${g.id}`}
-                        className="folha__valor folha__total-grupo"
-                      >
-                        {formatarCentavos(t.porGrupo[g.id])}
-                      </td>,
-                    ])}
-                    <td
-                      className={`folha__valor folha__fixa-dir folha__liquido${t.liquido < 0 ? " folha__negativo" : ""}`}
-                    >
-                      {formatarCentavos(t.liquido)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-            <tfoot>
-              <tr>
-                <th scope="row" className="folha__fixa-esq">
-                  {recortado
-                    ? `Totais · folha inteira, ${plural(linhas.length, "pessoa", "pessoas")}`
-                    : `Totais · ${plural(linhas.length, "pessoa", "pessoas")}`}
-                </th>
-                {grupos.map((g) => [
-                  ...g.colunas.map((c) => (
-                    <td key={c.id} className="folha__valor">
-                      {textoDaCelula(c, totaisDaFolha.porColuna[c.id] ?? 0)}
-                    </td>
-                  )),
-                  <td
-                    key={`total-${g.id}`}
-                    className="folha__valor folha__total-grupo"
-                  >
-                    {formatarCentavos(totaisDaFolha.porGrupo[g.id] ?? 0)}
-                  </td>,
-                ])}
-                <td
-                  className={`folha__valor folha__fixa-dir folha__liquido${totaisDaFolha.liquido < 0 ? " folha__negativo" : ""}`}
-                >
-                  {formatarCentavos(totaisDaFolha.liquido)}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
+            Aplicar valor numa coluna
+          </Button>
+          <Button
+            variant="subtle"
+            disabled={agindo || nCelulas > 0}
+            aria-busy={agindo || undefined}
+            onClick={() =>
+              void recalcular(selecionadas.map((l) => l.folhaPessoaId))
+            }
+          >
+            Recalcular INSS/IRRF
+          </Button>
+          <Button
+            variant="subtle"
+            className="folha__texto-perigo"
+            disabled={agindo || nCelulas > 0}
+            onClick={() =>
+              setJanela({
+                tipo: "remover",
+                ids: selecionadas.map((l) => l.folhaPessoaId),
+              })
+            }
+          >
+            Remover da folha
+          </Button>
+          <button
+            type="button"
+            className="folha__dispensar"
+            aria-label="Desmarcar todos"
+            title="Desmarcar todos"
+            onClick={() => setMarcadas(new Set())}
+          >
+            <IconeFechar tamanho={18} />
+          </button>
         </div>
-      )}
+      ) : null}
 
-      {filtradas.length > 0 ? (
-        <div className="folha__paginacao">
-          <span className="folha__suave">
-            {`Mostrando ${paginaAtual * porPagina + 1}–${Math.min(filtradas.length, (paginaAtual + 1) * porPagina)} de ${filtradas.length}${recortado ? ` (folha com ${linhas.length})` : ""}`}
-          </span>
-          <select
-            aria-label="Pessoas por página"
-            value={porPagina}
-            onChange={(e) => {
-              setPorPagina(Number(e.target.value));
-              setPagina(0);
-            }}
-          >
-            {[25, 50, 100].map((n) => (
-              <option key={n} value={n}>
-                {`${n} por página`}
-              </option>
-            ))}
-          </select>
-          <Button
-            variant="secondary"
-            disabled={paginaAtual === 0}
-            onClick={() => setPagina(paginaAtual - 1)}
-          >
-            Anterior
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={paginaAtual >= totalDePaginas - 1}
-            onClick={() => setPagina(paginaAtual + 1)}
-          >
-            Próxima
-          </Button>
-        </div>
-      ) : (
-        <p className="folha__suave">Nenhuma pessoa com esse filtro.</p>
-      )}
+      {filtrando ? (
+        <GavetaDeFiltros
+          linhas={linhas}
+          filtros={filtros}
+          quantos={(f) =>
+            filtrarLinhas(linhas, { atalho, filtros: f, busca }).length
+          }
+          onAplicar={(f) => {
+            setFiltros(f);
+            setPagina(0);
+            setFiltrando(false);
+          }}
+          onFechar={() => setFiltrando(false)}
+        />
+      ) : null}
+      {janela?.tipo === "remover" ? (
+        <JanelaDeRemover
+          competencia={dados.competencia}
+          linhas={linhas.filter((l) => janela.ids.includes(l.folhaPessoaId))}
+          ocupado={agindo}
+          onFechar={() => setJanela(null)}
+          onRemover={() => void remover(janela.ids)}
+        />
+      ) : null}
+      {janela?.tipo === "aplicar" ? (
+        <JanelaDeAplicar
+          colunas={navegaveis}
+          linhas={linhas.filter((l) => janela.ids.includes(l.folhaPessoaId))}
+          onFechar={() => setJanela(null)}
+          onAplicar={(rubricaId, novo) => aplicar(janela.ids, rubricaId, novo)}
+        />
+      ) : null}
     </div>
   );
 }
@@ -912,8 +1343,6 @@ function AvisoDaFila({
   pendentes,
   conflitos,
   mensagem,
-  podeDesfazer,
-  onDesfazer,
   onTentar,
   onVerAtual,
   onGravarMeu,
@@ -923,8 +1352,6 @@ function AvisoDaFila({
   readonly pendentes: number;
   readonly conflitos: readonly ConflitoDeCelula[];
   readonly mensagem: string | null;
-  readonly podeDesfazer: boolean;
-  readonly onDesfazer: () => void;
   readonly onTentar: () => void;
   readonly onVerAtual: () => void;
   readonly onGravarMeu: () => void;
@@ -976,17 +1403,9 @@ function AvisoDaFila({
       </div>
     );
   }
-  return (
-    <div className="folha__estado-fila" role="status">
-      <span className="folha__suave">
-        {mensagem ??
-          (estado === "salvando" || pendentes > 0 ? "Salvando…" : "Tudo salvo")}
-      </span>
-      {podeDesfazer ? (
-        <Button variant="subtle" onClick={onDesfazer}>
-          Desfazer
-        </Button>
-      ) : null}
-    </div>
-  );
+  return mensagem ? (
+    <p className="folha__suave" role="status">
+      {mensagem}
+    </p>
+  ) : null;
 }

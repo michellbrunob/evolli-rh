@@ -113,6 +113,10 @@ interface Folha {
   id: string;
   situacao: string;
   versao: number;
+  dataFechamento: string | null;
+  dataPagamento: string | null;
+  responsavel: string | null;
+  responsavelNome: string | null;
   reaberturas: number;
   pessoas: Pessoa[];
   fora: { vinculoId: string; motivo: string; podeIncluir: boolean }[];
@@ -615,6 +619,65 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       expect(r.body.codigo).toBe("folha_mudou");
     });
 
+    it("datas e responsável só desta folha: confere o pagamento, o nome e a versão", async () => {
+      const f = await detalhe(folhaId);
+      const corpo = {
+        dataFechamento: f.dataFechamento,
+        dataPagamento: f.dataPagamento,
+        responsavel: f.responsavel,
+        responsavelNome: f.responsavelNome,
+      };
+      const url = `/v1/folha/${folhaId}/datas`;
+      const ruim = await post(url, rhA)
+        .send({
+          versao: f.versao,
+          dataFechamento: "2026-11-30",
+          dataPagamento: "2026-11-20",
+          responsavel: "software",
+          responsavelNome: "  ",
+        })
+        .expect(422);
+      expect(ruim.body.camposDaFolha).toEqual([
+        { campo: "dataPagamento", motivo: "antes_do_fechamento" },
+        { campo: "responsavelNome", motivo: "obrigatorio" },
+      ]);
+      await post(url, rhA)
+        .send({ ...corpo, dataFechamento: "2026-02-31", versao: f.versao })
+        .expect(422);
+      await post(url, financeiroA)
+        .send({ ...corpo, versao: f.versao })
+        .expect(403);
+      const antes = (await get("/v1/folha/configuracao", rhA).expect(200)).body;
+      await post(url, dpA)
+        .send({
+          versao: f.versao,
+          dataFechamento: "2026-11-24",
+          dataPagamento: "2026-12-04",
+          responsavel: "escritorio_externo",
+          responsavelNome: "Escritório Sintético",
+        })
+        .expect(200);
+      const depois = await detalhe(folhaId);
+      expect(depois).toMatchObject({
+        dataFechamento: "2026-11-24",
+        dataPagamento: "2026-12-04",
+        responsavel: "escritorio_externo",
+        responsavelNome: "Escritório Sintético",
+        totais: f.totais,
+      });
+      // A configuração da empresa não muda.
+      expect(
+        (await get("/v1/folha/configuracao", rhA).expect(200)).body,
+      ).toEqual(antes);
+      const velha = await post(url, rhA)
+        .send({ ...corpo, versao: f.versao })
+        .expect(409);
+      expect(velha.body.codigo).toBe("folha_mudou");
+      await post(url, rhA)
+        .send({ ...corpo, versao: depois.versao })
+        .expect(200);
+    });
+
     it("ajustar salário do cadastro exige justificativa; o editado fica na sincronização", async () => {
       let f = await detalhe(folhaId);
       const p = pessoaDe(f, p1.vinculoId);
@@ -685,6 +748,7 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
           vinculoId: estagiario.vinculoId,
           motivo: "removida",
           podeIncluir: true,
+          salario: expect.any(Number),
         }),
       );
       await post(`/v1/folha/${folhaId}/pessoas`, rhA)
@@ -940,7 +1004,17 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
         pessoas: 3,
         salarios: 620000,
         semSalario: 0,
+        folhaId: null,
       });
+      expect(r.body.empresa).toEqual(expect.any(String));
+      expect(r.body.nomes).toHaveLength(3);
+      expect(r.body.nomes).toEqual(
+        [...r.body.nomes].sort((a: string, b: string) =>
+          a.localeCompare(b, "pt-BR"),
+        ),
+      );
+      for (const x of r.body.fora)
+        expect(Object.keys(x).sort()).toEqual(["motivo", "nome"]);
       await get("/v1/folha/competencias/previa?competencia=x", rhA).expect(422);
       // As datas digitadas (ainda não salvas) valem na prévia.
       const d = await get(

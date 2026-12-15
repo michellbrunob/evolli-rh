@@ -81,6 +81,7 @@ function folhaSintetica(
   return {
     id: FOLHA_ID,
     competencia: "2026-11",
+    empresa: "Empresa Sintética",
     situacao: "aberta",
     versao: 3,
     dataFechamento: "2026-11-25",
@@ -141,6 +142,7 @@ function folhaSintetica(
         tipoVinculo: "clt",
         motivo: "removida",
         podeIncluir: true,
+        salario: 120000,
       },
     ],
     porRubrica: [
@@ -453,7 +455,15 @@ function clienteFalso(): ClienteFalso {
     abrir: vi.fn().mockResolvedValue({ folhaId: FOLHA_ID, criada: true }),
     previaDaAbertura: vi.fn().mockResolvedValue({
       competencia: "2026-12",
+      empresa: "Empresa Sintética",
+      folhaId: null,
       pessoas: 3,
+      nomes: [
+        "Pessoa Sintética Dois",
+        "Pessoa Sintética Quatro",
+        "Pessoa Sintética Um",
+      ],
+      fora: [{ nome: "Pessoa Sintética Três", motivo: "vinculo_inativo" }],
       salarios: 620000,
       semSalario: 1,
       dataFechamento: "2026-12-25",
@@ -492,6 +502,7 @@ function clienteFalso(): ClienteFalso {
     devolverParaAjustes: vi.fn().mockResolvedValue({ situacao: "aberta" }),
     fechar: vi.fn().mockResolvedValue({ situacao: "fechada" }),
     reabrir: vi.fn().mockResolvedValue({ situacao: "aberta" }),
+    alterarDatas: vi.fn().mockResolvedValue({ versao: 4 }),
   };
 }
 
@@ -508,7 +519,21 @@ function montar(hash: string) {
   );
 }
 
+/** Os menus abrem pelo teclado (no jsdom não há evento de ponteiro). */
+async function abrirMenu(nome: string | RegExp) {
+  fireEvent.keyDown(await screen.findByRole("button", { name: nome }), {
+    key: "Enter",
+  });
+  return screen.findByRole("menu");
+}
+
+async function escolher(menu: string | RegExp, item: RegExp) {
+  const aberto = await abrirMenu(menu);
+  fireEvent.click(within(aberto).getByRole("menuitem", { name: item }));
+}
+
 beforeEach(() => {
+  localStorage.clear();
   cliente = clienteFalso();
   vi.mocked(registrarExportacao).mockReset();
   vi.mocked(baixarArquivo).mockReset();
@@ -746,38 +771,81 @@ describe("T258 — competências do ano", () => {
 });
 
 describe("T258 — primeira folha", () => {
-  it("resumo ao vivo; valida o dia; salva e cria a competência", async () => {
+  const abrirFormulario = async () => {
     cliente.configuracao.mockResolvedValue(CONFIG_VAZIA);
     cliente.salvarConfiguracao.mockResolvedValue({});
+    cliente.calcular.mockResolvedValue({
+      versao: 4,
+      calculados: 2,
+      mantidos: 0,
+      divergentes: 0,
+      semTabela: false,
+    });
     montar("#/folha/primeira");
     await screen.findByRole("heading", { name: "Primeira folha" });
-    await waitFor(() =>
-      expect(cliente.previaDaAbertura).toHaveBeenCalledWith("2026-12", {
-        diaFechamento: 25,
-        diaPagamento: 5,
-        pagamentoMesSeguinte: true,
-      }),
+    await screen.findByText("3 pessoas");
+  };
+  const escolherQuemFaz = () =>
+    fireEvent.click(
+      screen.getByRole("radio", { name: /Equipe interna|empresa/ }),
     );
+  const gerar = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Gerar folha" }));
+
+  it("resumo ao vivo: quem entra, quem fica de fora e a soma", async () => {
+    await abrirFormulario();
+    expect(cliente.previaDaAbertura).toHaveBeenCalledWith("2026-12", {
+      diaFechamento: 25,
+      diaPagamento: 5,
+      pagamentoMesSeguinte: true,
+    });
     const resumo = screen.getByRole("complementary", {
       name: "Resumo da folha",
     });
-    expect(await within(resumo).findByText("3 pessoas")).toBeInTheDocument();
+    expect(within(resumo).getByText("1 fica de fora")).toBeInTheDocument();
+    expect(
+      within(resumo).getByText(/Pessoa Sintética Três\. Dá para incluir/),
+    ).toBeInTheDocument();
     expect(
       within(resumo).getByText("1 pessoa sem salário no cadastro"),
     ).toBeInTheDocument();
-    fireEvent.change(screen.getByRole("textbox", { name: /Paga no dia/ }), {
-      target: { value: "20" },
+    expect(within(resumo).getByText("R$ 6.200,00")).toBeInTheDocument();
+    expect(within(resumo).getByText("05/01/2027")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("combobox", { name: /Paga no dia/ }), {
+      target: { value: "10-s" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Criar a folha" }));
+    await waitFor(() =>
+      expect(cliente.previaDaAbertura).toHaveBeenLastCalledWith("2026-12", {
+        diaFechamento: 25,
+        diaPagamento: 10,
+        pagamentoMesSeguinte: true,
+      }),
+    );
+  });
+
+  it("quem faz é obrigatório; gerar mostra o andamento e o êxito", async () => {
+    await abrirFormulario();
+    gerar();
     expect(
-      await screen.findByText(/No mês seguinte, use um dia de 1 a 15/),
+      await screen.findByText("Revise 1 campo para gerar a folha"),
     ).toBeInTheDocument();
-    expect(cliente.abrir).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByRole("textbox", { name: /Paga no dia/ }), {
-      target: { value: "5" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Criar a folha" }));
-    await waitFor(() => expect(cliente.abrir).toHaveBeenCalledWith("2026-12"));
+    expect(cliente.salvarConfiguracao).not.toHaveBeenCalled();
+    escolherQuemFaz();
+    expect(screen.queryByText(/^Revise 1 campo/)).toBeNull();
+    gerar();
+    expect(
+      await screen.findByRole("heading", {
+        name: "Gerando a folha de dezembro de 2026",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Andamento" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole(
+        "heading",
+        { name: "Folha de dezembro de 2026 criada" },
+        { timeout: 4000 },
+      ),
+    ).toBeInTheDocument();
     expect(cliente.salvarConfiguracao).toHaveBeenCalledWith({
       diaFechamento: 25,
       diaPagamento: 5,
@@ -786,9 +854,71 @@ describe("T258 — primeira folha", () => {
       responsavelNome: null,
       observacao: null,
     });
-    await waitFor(() =>
-      expect(window.location.hash).toBe(`#/folha/${FOLHA_ID}`),
+    expect(cliente.abrir).toHaveBeenCalledWith("2026-12");
+    expect(cliente.calcular).toHaveBeenCalledWith(FOLHA_ID, { versao: 3 });
+    expect(screen.getByText("na folha")).toBeInTheDocument();
+    expect(screen.getByText("ficou de fora")).toBeInTheDocument();
+    // A folha só abre quando se pede.
+    expect(window.location.hash).toBe("#/folha/primeira");
+    fireEvent.click(screen.getByRole("button", { name: "Abrir planilha" }));
+    expect(window.location.hash).toBe(`#/folha/${FOLHA_ID}`);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("do êxito direto para quem ficou de fora; cálculo que falha avisa", async () => {
+    await abrirFormulario();
+    cliente.calcular.mockRejectedValue(new Error("x"));
+    escolherQuemFaz();
+    gerar();
+    fireEvent.click(
+      await screen.findByRole(
+        "button",
+        { name: "Ver quem ficou de fora" },
+        { timeout: 4000 },
+      ),
     );
+    expect(
+      await screen.findByRole("dialog", { name: "Incluir colaboradores" }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe(`#/folha/${FOLHA_ID}`);
+  });
+
+  it("falha antes de criar volta ao formulário, com o que foi preenchido", async () => {
+    await abrirFormulario();
+    cliente.abrir.mockRejectedValue(new Error("x"));
+    escolherQuemFaz();
+    gerar();
+    expect(
+      await screen.findByRole(
+        "button",
+        { name: "Gerar folha" },
+        { timeout: 4000 },
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("radio", { name: /Equipe interna|empresa/ }),
+    ).toBeChecked();
+    expect(
+      screen.getByText("Não foi possível gerar a folha."),
+    ).toBeInTheDocument();
+  });
+
+  it("mês que já tem folha: não gera e leva até ela", async () => {
+    cliente.previaDaAbertura.mockResolvedValue({
+      ...(await cliente.previaDaAbertura()),
+      folhaId: FOLHA_ID,
+    });
+    await abrirFormulario();
+    escolherQuemFaz();
+    gerar();
+    expect(
+      await screen.findByText("Já existe uma folha de dezembro de 2026."),
+    ).toBeInTheDocument();
+    expect(cliente.abrir).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Abrir folha de dezembro de 2026" }),
+    );
+    expect(window.location.hash).toBe(`#/folha/${FOLHA_ID}`);
   });
 });
 
@@ -798,10 +928,14 @@ describe("T258 — folha da competência", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: /Folha de novembro de 2026/,
+        name: "Novembro de 2026",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Prévia para conferência/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Empresa Sintética · Fecha em 25/11/2026 · Paga em 05/12/2026",
+      ),
+    ).toBeInTheDocument();
     const pessoas = await screen.findByRole("grid", {
       name: "Pessoas × colunas",
     });
@@ -809,11 +943,35 @@ describe("T258 — folha da competência", () => {
       within(pessoas).getByText("Pessoa Sintética Um"),
     ).toBeInTheDocument();
     expect(within(pessoas).getByText("1 alerta")).toBeInTheDocument();
-    expect(screen.getByText("INSS ou IRRF não lançados")).toBeInTheDocument();
-    expect(screen.getByText("Ativo fora da folha")).toBeInTheDocument();
-    expect(screen.getByText(/Tirada desta competência/)).toBeInTheDocument();
+    await escolher("Mais ações da folha", /^Conferência/);
+    let painel = await screen.findByRole("dialog", { name: "Conferência" });
+    expect(
+      within(painel).getByText("INSS ou IRRF não lançados"),
+    ).toBeInTheDocument();
+    expect(within(painel).getByText("Ativo fora da folha")).toBeInTheDocument();
+    // Da conferência direto para quem ficou de fora.
     fireEvent.click(
-      screen.getByRole("button", { name: "Incluir Pessoa Sintética Três" }),
+      within(painel).getByRole("button", {
+        name: "Ver pessoas: Ativo fora da folha",
+      }),
+    );
+    painel = await screen.findByRole("dialog", {
+      name: "Incluir colaboradores",
+    });
+    expect(
+      within(painel).getByText(/Tirada desta competência/),
+    ).toBeInTheDocument();
+    expect(within(painel).getByText("R$ 1.200,00")).toBeInTheDocument();
+    expect(
+      within(painel).getByRole("button", { name: "Incluir" }),
+    ).toBeDisabled();
+    fireEvent.click(
+      within(painel).getByRole("checkbox", {
+        name: "Incluir Pessoa Sintética Três",
+      }),
+    );
+    fireEvent.click(
+      within(painel).getByRole("button", { name: "Incluir 1 pessoa" }),
     );
     await waitFor(() =>
       expect(cliente.incluirPessoas).toHaveBeenCalledWith(FOLHA_ID, 3, ["v3"]),
@@ -846,7 +1004,7 @@ describe("T258 — folha da competência", () => {
       await screen.findByText(/Em conferência a folha fica só para leitura/),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /Atualizar com o cadastro/ }),
+      screen.queryByRole("button", { name: "Calcular INSS/IRRF" }),
     ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Fechar folha" }));
     const janela = await screen.findByRole("dialog", {
@@ -903,7 +1061,7 @@ describe("T258 — folha da competência", () => {
     expect(
       await screen.findByText(/não substitui a folha oficial/),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Reabrir" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reabrir folha" }));
     const janela = await screen.findByRole("dialog", {
       name: /Reabrir a folha/,
     });
@@ -942,7 +1100,11 @@ describe("T258 — folha da competência", () => {
     );
     montar(`#/folha/${FOLHA_ID}`);
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("button", { name: "Reabrir" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reabrir folha" })).toBeNull();
+    const menu = await abrirMenu("Situação: Fechada");
+    expect(
+      within(menu).getByRole("menuitem", { name: /Em preparação/ }),
+    ).toHaveAttribute("aria-disabled", "true");
   });
 
   it("outra aba mudou a folha: recarrega e avisa", async () => {
@@ -950,9 +1112,7 @@ describe("T258 — folha da competência", () => {
       new ErroDaFolha(409, { codigo: "folha_mudou" }),
     );
     montar(`#/folha/${FOLHA_ID}`);
-    fireEvent.click(
-      await screen.findByRole("button", { name: /Atualizar com o cadastro/ }),
-    );
+    await escolher("Mais ações da folha", /^Atualizar com o cadastro/);
     expect(
       await screen.findByText(/A folha mudou em outra aba/),
     ).toBeInTheDocument();
@@ -961,12 +1121,7 @@ describe("T258 — folha da competência", () => {
 
   it("exporta só depois de registrar na trilha; sem registro, não baixa", async () => {
     montar(`#/folha/${FOLHA_ID}`);
-    const exportar = async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Exportar" }));
-      fireEvent.click(
-        screen.getByRole("menuitem", { name: "Planilha do mês" }),
-      );
-    };
+    const exportar = () => escolher("Exportar", /^Planilha do mês/);
     vi.mocked(registrarExportacao).mockRejectedValueOnce(new Error("x"));
     await exportar();
     expect(
@@ -1000,17 +1155,13 @@ describe("T258 — folha da competência", () => {
       nome: "resumo-da-folha-2026-11.pdf",
     });
     montar(`#/folha/${FOLHA_ID}`);
-    fireEvent.click(await screen.findByRole("button", { name: "Exportar" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Planilha de 2026" }));
+    await escolher("Exportar", /^Planilha de 2026/);
     await waitFor(() =>
       expect(vi.mocked(baixarArquivo).mock.calls.at(-1)?.[1]).toBe(
         "folha-2026.xlsx",
       ),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Exportar" }));
-    fireEvent.click(
-      screen.getByRole("menuitem", { name: "Resumo para a contabilidade" }),
-    );
+    await escolher("Exportar", /^Resumo para a contabilidade/);
     await waitFor(() =>
       expect(baixarArquivo).toHaveBeenLastCalledWith(
         expect.any(Blob),
@@ -1019,6 +1170,175 @@ describe("T258 — folha da competência", () => {
       ),
     );
     expect(cliente.pdfDoResumo).toHaveBeenCalledWith(FOLHA_ID);
+  });
+
+  it("situação pelo menu: enviar mostra a revisão; fechar só depois", async () => {
+    montar(`#/folha/${FOLHA_ID}`);
+    const menu = await abrirMenu("Situação: Em preparação");
+    expect(
+      within(menu).getByRole("menuitem", { name: /^Fechada/ }),
+    ).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: /^Em conferência/ }),
+    );
+    const janela = await screen.findByRole("dialog", {
+      name: "Enviar para conferência",
+    });
+    expect(within(janela).getByText("R$ 4.700,00")).toBeInTheDocument();
+    expect(
+      within(janela).getByRole("list", { name: "Itens da conferência" }),
+    ).toBeInTheDocument();
+    fireEvent.click(within(janela).getByRole("button", { name: "Enviar" }));
+    await waitFor(() =>
+      expect(cliente.enviarParaConferencia).toHaveBeenCalledWith(FOLHA_ID, 3),
+    );
+  });
+
+  it("datas e responsável: valida e salva só desta folha", async () => {
+    montar(`#/folha/${FOLHA_ID}`);
+    await escolher("Mais ações da folha", /^Datas e responsável/);
+    const painel = await screen.findByRole("dialog", {
+      name: "Datas e responsável",
+    });
+    const salvar = within(painel).getByRole("button", { name: "Salvar" });
+    expect(salvar).toBeDisabled();
+    fireEvent.change(within(painel).getByLabelText(/Paga em/), {
+      target: { value: "2026-11-20" },
+    });
+    fireEvent.click(
+      within(painel).getByRole("radio", {
+        name: /Escritório de contabilidade/,
+      }),
+    );
+    fireEvent.click(salvar);
+    expect(
+      within(painel).getByText("Preencha este campo."),
+    ).toBeInTheDocument();
+    expect(cliente.alterarDatas).not.toHaveBeenCalled();
+    fireEvent.change(within(painel).getByLabelText(/Paga em/), {
+      target: { value: "2026-12-07" },
+    });
+    fireEvent.change(
+      within(painel).getByRole("textbox", { name: /Nome do escritório/ }),
+      { target: { value: "Escritório Sintético" } },
+    );
+    fireEvent.click(salvar);
+    await waitFor(() =>
+      expect(cliente.alterarDatas).toHaveBeenCalledWith(FOLHA_ID, 3, {
+        dataFechamento: "2026-11-25",
+        dataPagamento: "2026-12-07",
+        responsavel: "escritorio_externo",
+        responsavelNome: "Escritório Sintético",
+      }),
+    );
+  });
+
+  it("totais, histórico e holerites abrem em painel", async () => {
+    montar(`#/folha/${FOLHA_ID}`);
+    await escolher("Mais ações da folha", /^Totais por coluna/);
+    let painel = await screen.findByRole("dialog", {
+      name: "Totais por coluna",
+    });
+    expect(
+      within(painel).getByRole("table", { name: "Totais por coluna" }),
+    ).toBeInTheDocument();
+    fireEvent.keyDown(painel, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await escolher("Mais ações da folha", /^Histórico/);
+    painel = await screen.findByRole("dialog", { name: "Histórico" });
+    expect(within(painel).getByText(/2 pessoas/)).toBeInTheDocument();
+    fireEvent.keyDown(painel, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Holerites" }));
+    painel = await screen.findByRole("dialog", { name: "Holerites" });
+    expect(within(painel).getByText("Sem holerite")).toBeInTheDocument();
+  });
+
+  it("excluir confirma, manda a versão e volta ao ano", async () => {
+    montar(`#/folha/${FOLHA_ID}`);
+    await escolher("Mais ações da folha", /^Excluir folha/);
+    const janela = await screen.findByRole("dialog", {
+      name: "Excluir a folha de novembro de 2026?",
+    });
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Excluir folha" }),
+    );
+    await waitFor(() =>
+      expect(cliente.excluir).toHaveBeenCalledWith(FOLHA_ID, 3),
+    );
+    await waitFor(() => expect(window.location.hash).toBe("#/folha?ano=2026"));
+  });
+
+  it("aviso de quem ficou de fora: leva ao painel e, dispensado, não volta", async () => {
+    const { unmount } = montar(`#/folha/${FOLHA_ID}`);
+    expect(
+      await screen.findByText("1 colaborador ativo não está nesta folha"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ver e incluir" }));
+    const painel = await screen.findByRole("dialog", {
+      name: "Incluir colaboradores",
+    });
+    fireEvent.click(within(painel).getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Dispensar aviso" }));
+    expect(
+      screen.queryByText("1 colaborador ativo não está nesta folha"),
+    ).toBeNull();
+    unmount();
+    montar(`#/folha/${FOLHA_ID}`);
+    await screen.findByRole("heading", { level: 1, name: "Novembro de 2026" });
+    expect(
+      screen.queryByText("1 colaborador ativo não está nesta folha"),
+    ).toBeNull();
+  });
+
+  it("faixa de meses: o próximo se cria a partir da última; o resto espera", async () => {
+    montar(`#/folha/${FOLHA_ID}`);
+    const meses = await screen.findByRole("navigation", {
+      name: "Folhas do ano",
+    });
+    expect(
+      within(meses).getByRole("button", { name: /^Folha de novembro de 2026/ }),
+    ).toHaveAttribute("aria-current", "page");
+    fireEvent.click(
+      within(meses).getByRole("button", {
+        name: "Criar a folha de dezembro de 2026",
+      }),
+    );
+    await waitFor(() =>
+      expect(cliente.abrir).toHaveBeenCalledWith("2026-12", FOLHA_ID),
+    );
+  });
+
+  it("financeiro: só leitura, sem mudar situação, incluir nem calcular", async () => {
+    cliente.folha.mockResolvedValue(
+      folhaSintetica({
+        permissoes: {
+          editar: false,
+          conduzir: false,
+          reabrir: false,
+          excluir: false,
+        },
+      }),
+    );
+    cliente.planilha.mockResolvedValue(planilhaSintetica(false));
+    montar(`#/folha/${FOLHA_ID}`);
+    await screen.findByRole("grid", { name: "Pessoas × colunas" });
+    expect(screen.getByText("Somente leitura")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Situação/ })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Enviar para conferência" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Calcular INSS/IRRF" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Criar a folha/ })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: /^Marcar/ })).toBeNull();
+    const menu = await abrirMenu("Mais ações da folha");
+    const itens = within(menu)
+      .getAllByRole("menuitem")
+      .map((i) => i.textContent);
+    expect(itens).toHaveLength(4);
+    expect(itens.join()).not.toMatch(/Incluir|Datas|Atualizar|Excluir/);
   });
 });
 
@@ -1425,7 +1745,7 @@ describe("planilha da folha (entrega 3)", () => {
         ],
       }),
     );
-    expect(await screen.findByText("Tudo salvo")).toBeInTheDocument();
+    expect(await screen.findByText("Salvo agora")).toBeInTheDocument();
   });
 
   it("conflito: nada grava e pergunta; gravar o meu valor reenvia com o atual", async () => {
@@ -1480,6 +1800,149 @@ describe("planilha da folha (entrega 3)", () => {
     expect(screen.queryByRole("textbox", { name: /Valor de/ })).toBeNull();
     expect(cliente.gravarCelulas).not.toHaveBeenCalled();
   });
+
+  it("marca pessoas e aplica o mesmo valor numa coluna", async () => {
+    cliente.gravarCelulas.mockResolvedValue({
+      ok: true,
+      conflitos: [],
+      gravadas: 2,
+      versao: 4,
+      linhas: [],
+    });
+    montar(`#/folha/${FOLHA_ID}`);
+    await screen.findByRole("grid", { name: "Pessoas × colunas" });
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Marcar todos desta página" }),
+    );
+    const barra = screen.getByRole("region", { name: "Pessoas marcadas" });
+    expect(within(barra).getByText("2 selecionados")).toBeInTheDocument();
+    fireEvent.click(
+      within(barra).getByRole("button", { name: "Aplicar valor numa coluna" }),
+    );
+    const janela = await screen.findByRole("dialog", {
+      name: "Aplicar valor numa coluna",
+    });
+    fireEvent.click(within(janela).getByRole("button", { name: "Aplicar" }));
+    expect(
+      await within(janela).findByText("Escolha a coluna."),
+    ).toBeInTheDocument();
+    // Coluna do cadastro não aceita valor digitado.
+    expect(
+      within(janela).queryByRole("option", { name: "Salário base" }),
+    ).toBeNull();
+    fireEvent.change(within(janela).getByRole("combobox"), {
+      target: { value: "r5" },
+    });
+    fireEvent.change(within(janela).getByRole("textbox", { name: /Valor/ }), {
+      target: { value: "80,00" },
+    });
+    expect(
+      within(janela).getByText(
+        /Horas extras passa a R\$\s80,00 para 2 pessoas/,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(within(janela).getByRole("button", { name: "Aplicar" }));
+    await waitFor(() =>
+      expect(cliente.gravarCelulas).toHaveBeenCalledWith(FOLHA_ID, {
+        celulas: [
+          { folhaPessoaId: PESSOA_1, rubricaId: "r5", de: 0, para: 8000 },
+          { folhaPessoaId: PESSOA_2, rubricaId: "r5", de: 0, para: 8000 },
+        ],
+      }),
+    );
+    expect(
+      screen.queryByRole("region", { name: "Pessoas marcadas" }),
+    ).toBeNull();
+  });
+
+  it("remove as marcadas, uma versão de cada vez", async () => {
+    montar(`#/folha/${FOLHA_ID}`);
+    await screen.findByRole("grid", { name: "Pessoas × colunas" });
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Marcar todos desta página" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Remover da folha" }));
+    const janela = await screen.findByRole("dialog", {
+      name: "Remover 2 pessoas desta folha?",
+    });
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Remover da folha" }),
+    );
+    await waitFor(() => expect(cliente.removerPessoa).toHaveBeenCalledTimes(2));
+    expect(cliente.removerPessoa).toHaveBeenNthCalledWith(
+      1,
+      FOLHA_ID,
+      PESSOA_1,
+      3,
+      null,
+    );
+    expect(cliente.removerPessoa).toHaveBeenNthCalledWith(
+      2,
+      FOLHA_ID,
+      PESSOA_2,
+      4,
+      null,
+    );
+    expect(
+      await screen.findByText("2 pessoas tiradas desta folha"),
+    ).toBeInTheDocument();
+  });
+
+  it("menu da linha: abre a pessoa e recalcula só ela", async () => {
+    cliente.calcular.mockResolvedValue({
+      versao: 4,
+      calculados: 1,
+      mantidos: 0,
+      divergentes: 0,
+      semTabela: false,
+    });
+    montar(`#/folha/${FOLHA_ID}`);
+    await escolher("Ações de Pessoa Sintética Um", /^Recalcular INSS e IRRF/);
+    await waitFor(() =>
+      expect(cliente.calcular).toHaveBeenCalledWith(FOLHA_ID, {
+        versao: 3,
+        folhaPessoaIds: [PESSOA_1],
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Ações de Pessoa Sintética Dois" }),
+      ).toBeEnabled(),
+    );
+    await escolher("Ações de Pessoa Sintética Dois", /^Abrir folha da pessoa/);
+    expect(window.location.hash).toBe(
+      `#/folha/${FOLHA_ID}/pessoas/${PESSOA_2}`,
+    );
+  });
+
+  it("filtros em gaveta: departamento e limpar", async () => {
+    montar(`#/folha/${FOLHA_ID}`);
+    const grade = await screen.findByRole("grid", {
+      name: "Pessoas × colunas",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Filtrar" }));
+    const gaveta = await screen.findByRole("dialog", { name: "Filtros" });
+    fireEvent.click(
+      within(gaveta).getByRole("checkbox", { name: "Operações" }),
+    );
+    fireEvent.click(
+      within(gaveta).getByRole("button", { name: "Mostrar 1 pessoa" }),
+    );
+    expect(within(grade).queryByText("Pessoa Sintética Dois")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Filtrar, 1 filtro ativo" }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("dialog", { name: "Filtros" })).getByRole(
+        "button",
+        { name: "Limpar filtros" },
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar 2 pessoas" }));
+    expect(
+      within(grade).getByText("Pessoa Sintética Dois"),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("cálculo de INSS e IRRF (entrega 4)", () => {
@@ -1505,7 +1968,7 @@ describe("cálculo de INSS e IRRF (entrega 4)", () => {
     });
     montar(`#/folha/${FOLHA_ID}`);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Calcular INSS e IRRF" }),
+      await screen.findByRole("button", { name: "Calcular INSS/IRRF" }),
     );
     const janela = await screen.findByRole("dialog", {
       name: "Calcular INSS e IRRF",
