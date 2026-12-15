@@ -496,6 +496,27 @@ repositório, nos testes, nos commits nem na PR.
   - O custo por benefício, as horas extras e o custo de pessoas dependem da folha (T258).
   - Estado e cidade em "Onde trabalham" não têm fonte no cadastro da unidade.
   - Grupos com menos de 3 pessoas continuam juntos, sem nome, por sigilo.
+- **Situação:** no ar na homologação (commit `0cb371eb`).
+
+### AJ-28 — Gráficos da Visão geral no estilo da referência
+
+- **Pedido:** gráficos bonitos e modernos no Quadro de colaboradores (com as mini barras), na
+  Distribuição do time e no Tempo de casa, com links, botões e estilo parecidos; o botão "i" estava
+  grande e desproporcional.
+- **Feito:**
+  - Botão "i" de 18 px, letra menor e cor suave em todo o Dashboard (a área de toque continua maior).
+  - Quadro: área com degradê e linha suave das pessoas ativas no fim de cada mês, com o eixo, o ponto
+    do início (com o número) e o do fim; abaixo, as mini barras de entradas (para cima) e saídas (para
+    baixo) com o eixo +N / 0 / −N. O painel do mês flutua no alto, ao lado do mês, e passa a trazer
+    ativos no fim do mês e turnover. No topo, o período, os totais lado a lado, a barra da proporção
+    entre entradas e saídas e o saldo colorido com a seta. Sem entradas nem saídas, a linha continua.
+  - Distribuição: dimensões como abas sublinhadas, uma barra só em partes e a lista com pessoas e
+    percentual; no "sem departamento", o atalho "Completar →"; a nota dos grupos com menos de 3.
+  - Tempo de casa: colunas com o número em cima, a maior em destaque, a chave "N% no 1º ano" sobre as
+    duas primeiras faixas, rótulos por extenso, três destaques com mini barra e "Calculado com X de Y
+    pessoas", com "Ver quem falta" quando falta alguém.
+- **Regras:** cores do tema (vale para os 5 temas); gráficos decorativos, com os números no texto, no
+  painel do mês e na tabela; celular sem transbordo.
 - **Situação:** em validação na homologação.
 
 ## Fechamento — v1.1.0

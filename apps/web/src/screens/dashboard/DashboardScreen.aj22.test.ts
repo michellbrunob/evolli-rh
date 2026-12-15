@@ -193,3 +193,34 @@ describe("T247 (AJ-26) — visual dos cards do Dashboard", () => {
     );
   });
 });
+
+describe("T247 (AJ-28) — Visão geral: quadro, distribuição e tempo de casa", () => {
+  const inicio = css.indexOf("/* ---- T247 (AJ-28)");
+  const bloco = css.slice(inicio, css.indexOf("/* ---- T247 (AJ-26)"));
+
+  it("o bloco existe, vem antes do AJ-26 e não usa cor literal", () => {
+    expect(inicio).toBeGreaterThan(0);
+    expect(bloco.length).toBeGreaterThan(100);
+    expect(bloco).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+  });
+
+  it("botão 'i' discreto: 18 px, letra menor e cor suave, com a área de toque mantida", () => {
+    expect(bloco).toMatch(
+      /\.dashboard__info-botao \{[^}]*width: 1\.125rem;[^}]*height: 1\.125rem;[^}]*color: var\(--color-ink-subtle\);[^}]*font-size: 0\.6875rem;/,
+    );
+    // A área de toque continua maior que o desenho.
+    expect(css).toMatch(/\.dashboard__info-botao::after \{[^}]*inset: -10px;/);
+  });
+
+  it("linha das pessoas ativas na cor do tema e mini barras com listras", () => {
+    expect(bloco).toMatch(
+      /\.dashboard__linha-ativos-traco \{[^}]*stroke: var\(--evolli-azul\);/,
+    );
+    expect(bloco).toMatch(
+      /\.dashboard__barras--divergente \.dashboard__barra-mes \{[^}]*repeating-linear-gradient/,
+    );
+    expect(bloco).toMatch(
+      /\.dashboard__barras--divergente \{[^}]*align-items: stretch;/,
+    );
+  });
+});

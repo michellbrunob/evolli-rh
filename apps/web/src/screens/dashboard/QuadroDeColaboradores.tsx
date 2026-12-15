@@ -16,7 +16,11 @@ import {
   InfoComoCalculamos,
   type VistaDoBloco,
 } from "./componentesDoDashboard";
-import { nomeDoMes, type PeriodoDoDashboard } from "./dashboardDados";
+import {
+  mesAbreviado,
+  nomeDoMes,
+  type PeriodoDoDashboard,
+} from "./dashboardDados";
 import {
   baixarArquivo,
   imprimirSomente,
@@ -228,6 +232,7 @@ export function QuadroDeColaboradores({
     const movimentos = totalDe(dados.entradas) + totalDe(dados.saidas);
     const totalEntradas = soma(linhas.map((l) => l.entradas));
     const totalSaidas = soma(linhas.map((l) => l.saidas));
+    const saldo = totalEntradas - totalSaidas;
     conteudo = (
       <>
         <div className="dashboard__quadro-topo">
@@ -263,41 +268,71 @@ export function QuadroDeColaboradores({
               </span>
             ) : null}
           </p>
-          <ul className="dashboard__totais">
-            <li className="dashboard__total">
-              <span
-                className="dashboard__marca dashboard__marca--admissao"
-                aria-hidden="true"
-              />
-              <span className="dashboard__total-rotulo">Entradas</span>
-              <span className="dashboard__total-valor">
-                {String(totalEntradas)}
-              </span>
-            </li>
-            <li className="dashboard__total">
-              <span
-                className="dashboard__marca dashboard__marca--desligamento"
-                aria-hidden="true"
-              />
-              <span className="dashboard__total-rotulo">Saídas</span>
-              <span className="dashboard__total-valor">
-                {String(totalSaidas)}
-              </span>
-            </li>
-            <li className="dashboard__total">
-              <span className="dashboard__total-rotulo">Saldo</span>
-              <span className="dashboard__total-valor">
-                {sinal(totalEntradas - totalSaidas)}
-              </span>
-            </li>
-          </ul>
+          <div className="dashboard__totais-bloco">
+            <p className="dashboard__totais-periodo">
+              {String(periodo.ano)} · {mesAbreviado(0).toLowerCase()} a{" "}
+              {mesAbreviado(periodo.meses - 1).toLowerCase()}
+              {periodo.ateHoje ? " (até hoje)" : ""}
+            </p>
+            <ul className="dashboard__totais">
+              <li className="dashboard__total">
+                <span
+                  className="dashboard__marca dashboard__marca--admissao"
+                  aria-hidden="true"
+                />
+                <span className="dashboard__total-rotulo">Entradas</span>
+                <span className="dashboard__total-valor">
+                  {String(totalEntradas)}
+                </span>
+              </li>
+              <li className="dashboard__total">
+                <span
+                  className="dashboard__marca dashboard__marca--desligamento"
+                  aria-hidden="true"
+                />
+                <span className="dashboard__total-rotulo">Saídas</span>
+                <span className="dashboard__total-valor">
+                  {String(totalSaidas)}
+                </span>
+              </li>
+              <li className="dashboard__total">
+                <span className="dashboard__total-rotulo">Saldo</span>
+                <span
+                  className={`dashboard__total-valor dashboard__saldo dashboard__saldo--${
+                    saldo > 0 ? "alta" : saldo < 0 ? "baixa" : "neutra"
+                  }`}
+                >
+                  {sinal(saldo)}
+                  {saldo !== 0 ? (
+                    <span className="dashboard__saldo-seta" aria-hidden="true">
+                      {saldo > 0 ? "↑" : "↓"}
+                    </span>
+                  ) : null}
+                </span>
+              </li>
+            </ul>
+            {movimentos > 0 ? (
+              <>
+                <div className="dashboard__proporcao" aria-hidden="true">
+                  <span
+                    className="dashboard__proporcao-parte dashboard__proporcao-parte--admissao"
+                    style={{ flexGrow: totalEntradas }}
+                  />
+                  <span
+                    className="dashboard__proporcao-parte dashboard__proporcao-parte--desligamento"
+                    style={{ flexGrow: totalSaidas }}
+                  />
+                </div>
+                <p className="dashboard__nota">
+                  {String(
+                    Math.round((totalDe(dados.entradas) / movimentos) * 100),
+                  )}
+                  % das movimentações foram entradas
+                </p>
+              </>
+            ) : null}
+          </div>
         </div>
-        {movimentos > 0 ? (
-          <p className="dashboard__nota">
-            {String(Math.round((totalDe(dados.entradas) / movimentos) * 100))}%
-            das movimentações foram entradas
-          </p>
-        ) : null}
         {vista === "tabela" ? (
           <div className="dashboard__quadro">
             <table className="dashboard__tabela dashboard__tabela--quadro">
@@ -337,7 +372,7 @@ export function QuadroDeColaboradores({
               </tfoot>
             </table>
           </div>
-        ) : totalEntradas + totalSaidas === 0 ? (
+        ) : totalEntradas + totalSaidas === 0 && !historico ? (
           <p className="dashboard__vazio">
             Nenhuma entrada ou saída efetivada {quando}.
           </p>
@@ -355,6 +390,26 @@ export function QuadroDeColaboradores({
             rotulos={{ admissao: "Entradas", desligamento: "Saídas" }}
             rotuloDoSaldo="Saldo"
             indisponiveis={historico ? [] : ["Ativos no fim", "Turnover"]}
+            divergente
+            ativos={historico ? historico.ativosNoFim : null}
+            extras={
+              historico
+                ? [
+                    {
+                      rotulo: "Ativos no fim do mês",
+                      valores: linhas.map((l) =>
+                        l.ativosNoFim === null ? null : String(l.ativosNoFim),
+                      ),
+                    },
+                    {
+                      rotulo: "Turnover do mês",
+                      valores: linhas.map((l) =>
+                        l.turnover === null ? null : `${umaCasa(l.turnover)}%`,
+                      ),
+                    },
+                  ]
+                : []
+            }
             rotulo="Entradas e saídas por mês — use as setas para percorrer os meses"
           />
         )}

@@ -1828,10 +1828,12 @@ describe("T207 — posição do painel do mês (nunca sobre um mês, nunca além
     // Fechado: a vaga já reserva o espaço (título + Entradas, Saídas, Saldo,
     // Ativos no fim e Turnover = 6 linhas).
     expect(vaga).not.toBeNull();
-    expect([...area.children]).toEqual([
-      area.querySelector(".dashboard__colunas"),
-      vaga,
-    ]);
+    // T247 (AJ-28): o título e o eixo das mini barras são decorativos.
+    expect(
+      [...area.children].filter(
+        (c) => c.getAttribute("aria-hidden") !== "true",
+      ),
+    ).toEqual([area.querySelector(".dashboard__colunas"), vaga]);
     expect(vaga!.style.getPropertyValue("--linhas-do-painel")).toBe("6");
     expect(screen.queryByRole("tooltip")).toBeNull();
     for (const coluna of area.querySelectorAll(".dashboard__coluna")) {
@@ -4166,14 +4168,14 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
     render(<Tela podeGerarRelatorioAnual />);
     await lido();
     const distribuicao = bloco("Distribuição do time");
-    expect(distribuicao).toHaveTextContent("Operações8 pessoas · 73%");
+    expect(distribuicao).toHaveTextContent("Operações8 pessoas73%");
     fireEvent.click(
       within(distribuicao).getByRole("button", { name: /Centro de custo/ }),
     );
     expect(
       within(distribuicao).getByRole("button", { name: /Centro de custo/ }),
     ).toHaveAttribute("aria-pressed", "true");
-    expect(distribuicao).toHaveTextContent("Administrativo5 pessoas · 45%");
+    expect(distribuicao).toHaveTextContent("Administrativo5 pessoas45%");
     expect(bloco("eNPS")).toHaveTextContent("40 pontos de eNPS");
     expect(bloco("Quem é o time")).toHaveTextContent("Mulheres6 pessoas · 55%");
     expect(bloco("Quem é o time")).toHaveTextContent("Idade média33 anos");
@@ -4461,12 +4463,11 @@ describe("T247 (AJ-27) — textos das abas do Dashboard sem gafes", () => {
     expect(painel.textContent).not.toMatch(/enps por|\(nr-1\)/);
   });
 
-  it("Tempo de casa: os quatro destaques no mesmo formato (inteiro)", async () => {
+  it("Tempo de casa: os destaques no mesmo formato (inteiro)", async () => {
     servidorDosIndicadores();
     render(<Tela podeGerarRelatorioAnual />);
     await lido();
     const b = bloco("Tempo de casa");
-    expect(b).toHaveTextContent("No 1º ano27%");
     expect(b).toHaveTextContent("Saíram antes de 90 dias0%");
     expect(b).toHaveTextContent("Há mais de 2 anos73%");
     expect(b).toHaveTextContent("Com 5 anos ou mais0%");
@@ -4574,5 +4575,94 @@ describe("T247 (AJ-27) — textos das abas do Dashboard sem gafes", () => {
     expect(
       within(b).getByRole("link", { name: "Completar cadastro" }),
     ).toHaveAttribute("href", "#/pessoas/colaboradores");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T247 (AJ-28) — Distribuição do time e Tempo de casa redesenhados
+
+describe("T247 (AJ-28) — Distribuição do time e Tempo de casa", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("Distribuição: barra única em partes e a lista com pessoas e percentual", async () => {
+    servidorDosIndicadores();
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Distribuição do time");
+    const partes = b.querySelectorAll(".dashboard__barra-partes-peca");
+    expect(partes).toHaveLength(2);
+    expect(partes[0]).toHaveStyle({ flexGrow: "8" });
+    expect(partes[1]).toHaveStyle({ flexGrow: "3" });
+    const linhas = [...b.querySelectorAll(".dashboard__lista-partes li")];
+    expect(linhas.map((l) => l.textContent)).toEqual([
+      "Operações8 pessoas73%",
+      "Sem departamentoCompletar →3 pessoas27%",
+    ]);
+    expect(
+      within(linhas[1] as HTMLElement).getByRole("link", { name: /Completar/ }),
+    ).toHaveAttribute("href", "#/pessoas/colaboradores");
+  });
+
+  it("Distribuição: as dimensões como abas sublinhadas, com o total de grupos", async () => {
+    servidorDosIndicadores();
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Distribuição do time");
+    const departamento = within(b).getByRole("button", {
+      name: /Departamento/,
+    });
+    expect(departamento).toHaveAttribute("aria-pressed", "true");
+    expect(departamento).toHaveTextContent("Departamento1");
+  });
+
+  it("Tempo de casa: colunas com o número em cima, a maior em destaque e a chave do 1º ano", async () => {
+    servidorDosIndicadores();
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Tempo de casa");
+    const colunas = b.querySelectorAll(".dashboard__tempo-coluna");
+    expect(colunas).toHaveLength(6);
+    expect(colunas[3]).toHaveClass("dashboard__tempo-coluna--maior");
+    expect(colunas[3]).toHaveTextContent("82 a 5 anos");
+    expect(b.querySelector(".dashboard__tempo-chave")).toHaveTextContent(
+      "27% no 1º ano",
+    );
+    const grafico = within(b).getByRole("img", {
+      name: /^Tempo de casa das pessoas ativas: Até 6 meses 3 pessoas, /,
+    });
+    expect(grafico).toBeInTheDocument();
+  });
+
+  it("Tempo de casa: três destaques com mini barra e a base do cálculo", async () => {
+    servidorAjustado((d) => {
+      d.indicadores.quadro.ativosNoFim = 12;
+    });
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Tempo de casa");
+    const destaques = [...b.querySelectorAll(".dashboard__numero")];
+    expect(destaques.map((d) => d.querySelector("dt")!.textContent)).toEqual([
+      "Saíram antes de 90 dias",
+      "Há mais de 2 anos",
+      "Com 5 anos ou mais",
+    ]);
+    expect(destaques[1]!.querySelector(".dashboard__numero-barra")).toHaveStyle(
+      { width: "73%" },
+    );
+    expect(b).toHaveTextContent("Calculado com 11 de 12 pessoas");
+    expect(
+      within(b).getByRole("link", { name: /Ver quem falta/ }),
+    ).toHaveAttribute("href", "#/pessoas/colaboradores");
+  });
+
+  it("Tempo de casa: com todo mundo na conta, sem 'Ver quem falta'", async () => {
+    servidorDosIndicadores();
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Tempo de casa");
+    expect(b).toHaveTextContent("Calculado com 11 de 11 pessoas");
+    expect(
+      within(b).queryByRole("link", { name: /Ver quem falta/ }),
+    ).toBeNull();
   });
 });

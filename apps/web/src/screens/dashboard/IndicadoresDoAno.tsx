@@ -233,6 +233,8 @@ export interface LinhaDeBarra {
   readonly valor: number;
   /** O que vai escrito à direita (ex.: "3 pessoas · 43%"). */
   readonly texto: string;
+  /** T247 (AJ-28) — o percentual da parte, quando houver. */
+  readonly percentual?: number;
 }
 
 /** Barras horizontais: a barra é decorativa; o texto diz o número. */
@@ -297,6 +299,7 @@ export function linhasDaDistribuicao(d: DistribuicaoApi): LinhaDeBarra[] {
       d.agrupados && p === d.agrupados ? "Grupos com menos de 3" : p.rotulo,
     valor: p.pessoas,
     texto: `${pessoas(p.pessoas)} · ${String(p.percentual)}%`,
+    percentual: p.percentual,
   }));
 }
 
@@ -341,6 +344,55 @@ export function LegendaDasPartes({
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * T247 (AJ-28) — uma barra só, em partes do tamanho de cada grupo, e a
+ * lista com pessoas e percentual. A barra é decorativa; a lista diz tudo.
+ * No "sem dado", o atalho para completar o cadastro.
+ */
+export function PartesEmBarra({
+  partes,
+}: {
+  readonly partes: readonly ParteColorida[];
+}) {
+  return (
+    <>
+      <div className="dashboard__barra-partes" aria-hidden="true">
+        {partes.map((p) => (
+          <span
+            key={p.rotulo}
+            className={`dashboard__barra-partes-peca dashboard__amostra--${p.tom}`}
+            style={{ flexGrow: p.valor }}
+          />
+        ))}
+      </div>
+      <ul className="dashboard__lista-partes">
+        {partes.map((p) => (
+          <li key={p.rotulo} className="dashboard__lista-parte">
+            <span
+              className={`dashboard__amostra dashboard__amostra--${p.tom}`}
+              aria-hidden="true"
+            />
+            <span className="dashboard__lista-parte-rotulo">
+              {p.rotulo}
+              {p.tom === "sem" ? (
+                <a className="dashboard__completar" href={COLABORADORES}>
+                  Completar<span aria-hidden="true"> →</span>
+                </a>
+              ) : null}
+            </span>
+            <span className="dashboard__lista-parte-pessoas">
+              {pessoas(p.valor)}
+            </span>
+            <span className="dashboard__lista-parte-percentual">
+              {String(p.percentual ?? 0)}%
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -499,7 +551,12 @@ export function DistribuicaoPorDimensao({
             <span className="dashboard__destaque-valor">{String(comDado)}</span>{" "}
             de {pessoas(d.total)} com {SEM_DIMENSAO[dimensao]}
           </p>
-          <Barras linhas={linhasDaDistribuicao(d)} maximo={d.total} />
+          <PartesEmBarra partes={partesColoridas(d)} />
+          {d.agrupados ? (
+            <p className="dashboard__nota">
+              Grupos com menos de 3 pessoas ficam juntos para não expor ninguém.
+            </p>
+          ) : null}
         </>
       )}
     </Bloco>
@@ -643,6 +700,48 @@ export function QuemEOTime({
   );
 }
 
+/** T247 (AJ-28) — os rótulos das seis faixas, por extenso. */
+const FAIXAS_DO_TEMPO_DE_CASA = [
+  "Até 6 meses",
+  "6 a 12 meses",
+  "1 a 2 anos",
+  "2 a 5 anos",
+  "5 a 10 anos",
+  "Mais de 10 anos",
+] as const;
+
+/** Destaques lado a lado, cada um com a mini barra do percentual. */
+export function NumerosComBarra({
+  itens,
+}: {
+  readonly itens: readonly {
+    readonly rotulo: string;
+    readonly valor: string;
+    /** 0 a 100; `null` = sem barra. */
+    readonly percentual: number | null;
+    readonly tom?: "saida";
+  }[];
+}) {
+  return (
+    <dl className="dashboard__numeros dashboard__numeros--com-barra">
+      {itens.map((n) => (
+        <div key={n.rotulo} className="dashboard__numero">
+          <dt>{n.rotulo}</dt>
+          <dd>{n.valor}</dd>
+          <span className="dashboard__numero-trilho" aria-hidden="true">
+            <span
+              className={`dashboard__numero-barra${n.tom ? ` dashboard__numero-barra--${n.tom}` : ""}`}
+              style={{
+                width: `${String(Math.round(Math.min(100, Math.max(0, n.percentual ?? 0))))}%`,
+              }}
+            />
+          </span>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** Tempo de casa: média, mediana, as seis faixas e os destaques. */
 export function TempoDeCasaDoAno({
   indicadores,
@@ -653,6 +752,16 @@ export function TempoDeCasaDoAno({
   const total = t.faixas.reduce((s, f) => s + f.pessoas, 0);
   const primeiroAno = t.faixas.slice(0, 2).reduce((s, f) => s + f.pessoas, 0);
   const cincoOuMais = t.faixas.slice(4).reduce((s, f) => s + f.pessoas, 0);
+  const ativos = Math.max(total, indicadores.quadro.ativosNoFim);
+  const maior = Math.max(0, ...t.faixas.map((f) => f.pessoas));
+  const indiceDoMaior =
+    maior > 0 ? t.faixas.findIndex((f) => f.pessoas === maior) : -1;
+  const rotulo = (i: number, f: { readonly rotulo: string }) =>
+    t.faixas.length === FAIXAS_DO_TEMPO_DE_CASA.length
+      ? FAIXAS_DO_TEMPO_DE_CASA[i]!
+      : f.rotulo;
+  const percentualDe = (n: number) => (total === 0 ? 0 : (n / total) * 100);
+  const saidas90 = indicadores.movimentacao.saidasAntesDe90Dias.valor;
   return (
     <Bloco
       titulo="Tempo de casa"
@@ -679,19 +788,48 @@ export function TempoDeCasaDoAno({
               ? ` · ${emAnos(t.medianaAnos.valor)} na mediana`
               : ""}
           </p>
-          <Barras
-            linhas={t.faixas.map((f) => ({
-              rotulo: f.rotulo,
-              valor: f.pessoas,
-              texto: pessoas(f.pessoas),
-            }))}
-          />
-          <Numeros
+          <div
+            className="dashboard__tempo"
+            role="img"
+            aria-label={`Tempo de casa das pessoas ativas: ${t.faixas
+              .map((f, i) => `${rotulo(i, f)} ${pessoas(f.pessoas)}`)
+              .join(", ")}`}
+          >
+            <p
+              className="dashboard__tempo-chave"
+              style={{ ["--faixas" as string]: String(t.faixas.length) }}
+              aria-hidden="true"
+            >
+              {porcentoInteiro(percentualDe(primeiroAno))} no 1º ano
+            </p>
+            <ol className="dashboard__tempo-colunas" aria-hidden="true">
+              {t.faixas.map((f, i) => (
+                <li
+                  key={f.rotulo}
+                  className={`dashboard__tempo-coluna${i === indiceDoMaior ? " dashboard__tempo-coluna--maior" : ""}`}
+                >
+                  <span className="dashboard__tempo-coluna-trilho">
+                    <span className="dashboard__tempo-coluna-valor">
+                      {String(f.pessoas)}
+                    </span>
+                    {f.pessoas > 0 ? (
+                      <span
+                        className="dashboard__tempo-coluna-barra"
+                        style={{
+                          height: `${String((f.pessoas / Math.max(1, maior)) * 100)}%`,
+                        }}
+                      />
+                    ) : null}
+                  </span>
+                  <span className="dashboard__tempo-coluna-rotulo">
+                    {rotulo(i, f)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </div>
+          <NumerosComBarra
             itens={[
-              {
-                rotulo: "No 1º ano",
-                valor: `${String(Math.round((primeiroAno / total) * 100))}%`,
-              },
               {
                 rotulo: "Saíram antes de 90 dias",
                 valor:
@@ -699,17 +837,35 @@ export function TempoDeCasaDoAno({
                     indicadores.movimentacao.saidasAntesDe90Dias,
                     porcentoInteiro,
                   ) ?? "—",
+                percentual: saidas90,
+                tom: "saida",
               },
               {
                 rotulo: "Há mais de 2 anos",
                 valor: valorOuNulo(t.maisDeDoisAnos, porcentoInteiro) ?? "—",
+                percentual: t.maisDeDoisAnos.valor,
               },
               {
                 rotulo: "Com 5 anos ou mais",
-                valor: `${String(Math.round((cincoOuMais / total) * 100))}%`,
+                valor: porcentoInteiro(percentualDe(cincoOuMais)),
+                percentual: percentualDe(cincoOuMais),
               },
             ]}
           />
+          <p className="dashboard__base-calculo">
+            <span>
+              Calculado com{" "}
+              <strong>
+                {String(total)} de {String(ativos)}
+              </strong>{" "}
+              {ativos === 1 ? "pessoa" : "pessoas"}
+            </span>
+            {total < ativos ? (
+              <a className="dashboard__ver-quem-falta" href={COLABORADORES}>
+                Ver quem falta<span aria-hidden="true"> →</span>
+              </a>
+            ) : null}
+          </p>
         </>
       )}
     </Bloco>

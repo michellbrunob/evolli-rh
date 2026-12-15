@@ -48,6 +48,141 @@ export interface GraficoMensalProps {
   readonly indisponiveis?: readonly string[];
   /** Rótulo da diferença entre admissões e desligamentos. */
   readonly rotuloDoSaldo?: string;
+  /**
+   * T247 (AJ-28) — pessoas ativas no fim de cada mês: a área com a linha,
+   * acima das barras (decorativa; o número fica no painel do mês e na
+   * tabela). `null` = sem dado no mês.
+   */
+  readonly ativos?: readonly (number | null)[] | null;
+  /**
+   * T247 (AJ-28) — admissões para cima e desligamentos para baixo, a partir
+   * da mesma linha do zero (só com esses dois tipos).
+   */
+  readonly divergente?: boolean;
+  /** T247 (AJ-28) — linhas a mais no painel do mês (ex.: turnover). */
+  readonly extras?: readonly {
+    readonly rotulo: string;
+    readonly valores: readonly (string | null)[];
+  }[];
+}
+
+/** O topo do eixo das pessoas: com folga, em múltiplos de 4. */
+export function topoDoEixo(maximo: number): number {
+  return Math.max(4, Math.ceil((maximo * 1.1) / 4) * 4);
+}
+
+/** Linha suave pelos pontos (curvas com o controle no meio do caminho). */
+function caminhoSuave(pontos: readonly (readonly [number, number])[]): string {
+  return pontos
+    .map(([x, y], n) => {
+      if (n === 0) return `M${String(x)},${String(y)}`;
+      const [x0, y0] = pontos[n - 1]!;
+      const meio = (x0 + x) / 2;
+      return `C${String(meio)},${String(y0)} ${String(meio)},${String(y)} ${String(x)},${String(y)}`;
+    })
+    .join(" ");
+}
+
+/** A área e a linha das pessoas ativas, com os pontos do início e do fim. */
+function LinhaDeAtivos({
+  ativos,
+  meses,
+  aberto,
+}: {
+  readonly ativos: readonly (number | null)[];
+  readonly meses: number;
+  readonly aberto: number | null;
+}) {
+  const idDegrade = `${useId()}-degrade`;
+  const validos = ativos
+    .slice(0, meses)
+    .map((v, i) => [i, v] as const)
+    .filter((p): p is readonly [number, number] => p[1] !== null);
+  const topo = topoDoEixo(Math.max(0, ...validos.map(([, v]) => v)));
+  const x = (i: number) => (i + 0.5) * 100;
+  const y = (v: number) => 100 - (v / topo) * 100;
+  const pontos = validos.map(([i, v]) => [x(i), y(v)] as const);
+  const primeiro = validos[0];
+  const ultimo = validos.at(-1);
+  const linha = caminhoSuave(pontos);
+  const area =
+    pontos.length > 0
+      ? `${linha} L${String(pontos.at(-1)![0])},100 L${String(pontos[0]![0])},100 Z`
+      : "";
+  const ponto = (i: number, v: number, tipo: string) => (
+    <span
+      className={`dashboard__ponto-ativos dashboard__ponto-ativos--${tipo}`}
+      style={{
+        left: `${String(((i + 0.5) / meses) * 100)}%`,
+        top: `${String(y(v))}%`,
+      }}
+    />
+  );
+  const doAberto =
+    aberto !== null ? validos.find(([i]) => i === aberto) : undefined;
+  return (
+    <>
+      <ol className="dashboard__eixo-ativos" aria-hidden="true">
+        <li>{String(topo)}</li>
+        <li>{String(topo / 2)}</li>
+        <li>0</li>
+      </ol>
+      <div className="dashboard__camada-ativos" aria-hidden="true">
+        <svg
+          className="dashboard__linha-ativos"
+          aria-hidden="true"
+          viewBox={`0 0 ${String(meses * 100)} 100`}
+          preserveAspectRatio="none"
+          focusable="false"
+        >
+          <defs>
+            <linearGradient id={idDegrade} x1="0" y1="0" x2="0" y2="1">
+              <stop
+                offset="0"
+                className="dashboard__linha-ativos-degrade-topo"
+              />
+              <stop
+                offset="0.85"
+                className="dashboard__linha-ativos-degrade-meio"
+              />
+              <stop
+                offset="1"
+                className="dashboard__linha-ativos-degrade-base"
+              />
+            </linearGradient>
+          </defs>
+          <path
+            className="dashboard__linha-ativos-area"
+            d={area}
+            fill={`url(#${idDegrade})`}
+          />
+          <path
+            className="dashboard__linha-ativos-traco"
+            d={linha}
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+        {primeiro ? (
+          <>
+            {ponto(primeiro[0], primeiro[1], "inicio")}
+            <span
+              className="dashboard__ponto-ativos-valor"
+              style={{
+                left: `${String(((primeiro[0] + 0.5) / meses) * 100)}%`,
+                top: `${String(y(primeiro[1]))}%`,
+              }}
+            >
+              {String(primeiro[1])}
+            </span>
+          </>
+        ) : null}
+        {ultimo && ultimo !== primeiro
+          ? ponto(ultimo[0], ultimo[1], "fim")
+          : null}
+        {doAberto ? ponto(doAberto[0], doAberto[1], "aberto") : null}
+      </div>
+    </>
+  );
 }
 
 /** Onde o painel do mês abre e quantas colunas ele pode ocupar. */
@@ -109,6 +244,9 @@ export function GraficoMensal({
   rotulos = {},
   indisponiveis = [],
   rotuloDoSaldo = "Diferença",
+  ativos = null,
+  divergente = false,
+  extras = [],
 }: GraficoMensalProps) {
   const nomeDoTipo = (t: TipoMovimentacao) =>
     rotulos[t] ?? ROTULO_DA_MOVIMENTACAO[t];
@@ -148,7 +286,21 @@ export function GraficoMensal({
   const comSaldo = tipos.includes("admissao") && tipos.includes("desligamento");
   /** Linhas de texto do painel: título, tipos, saldo e indisponíveis. */
   const linhasDoPainel =
-    1 + tipos.length + (comSaldo ? 1 : 0) + indisponiveis.length;
+    1 +
+    tipos.length +
+    (comSaldo ? 1 : 0) +
+    extras.length +
+    indisponiveis.length;
+  const emDuasMaos = divergente && comSaldo;
+  const comAtivos =
+    emDuasMaos && ativos !== null && ativos.some((v) => v !== null);
+  const maximoDasBarras = Math.max(
+    1,
+    ...(porTipo.admissao ?? []),
+    ...(porTipo.desligamento ?? []),
+  );
+  const altura = (t: TipoMovimentacao, i: number) =>
+    `${String((valor(t, i) / maximoDasBarras) * 100)}%`;
   const indices = Array.from({ length: meses }, (_, i) => i);
   const daVezValido = Math.min(Math.max(daVez, 0), meses - 1);
 
@@ -172,22 +324,39 @@ export function GraficoMensal({
 
   return (
     <div
-      className="dashboard__grafico"
+      className={`dashboard__grafico${emDuasMaos ? " dashboard__grafico--divergente" : ""}${comAtivos ? " dashboard__grafico--com-ativos" : ""}`}
       onMouseLeave={() => {
         const ativo = document.activeElement;
         const focado = botoesRef.current.findIndex((b) => b === ativo);
         setAberto(focado >= 0 ? focado : null);
       }}
     >
-      <div className="dashboard__legenda" aria-hidden="true">
-        {tipos.map((t) => (
-          <span key={t}>
-            <span className={`dashboard__marca dashboard__marca--${t}`} />
-            {nomeDoTipo(t)}
-          </span>
-        ))}
-      </div>
+      {emDuasMaos ? null : (
+        <div className="dashboard__legenda" aria-hidden="true">
+          {tipos.map((t) => (
+            <span key={t}>
+              <span className={`dashboard__marca dashboard__marca--${t}`} />
+              {nomeDoTipo(t)}
+            </span>
+          ))}
+        </div>
+      )}
       <div ref={areaRef} className="dashboard__area-grafico">
+        {comAtivos ? (
+          <LinhaDeAtivos ativos={ativos ?? []} meses={meses} aberto={aberto} />
+        ) : null}
+        {emDuasMaos ? (
+          <>
+            <p className="dashboard__titulo-barras" aria-hidden="true">
+              Entradas e saídas por mês
+            </p>
+            <ol className="dashboard__eixo-barras" aria-hidden="true">
+              <li>+{String(maximoDasBarras)}</li>
+              <li>0</li>
+              <li>−{String(maximoDasBarras)}</li>
+            </ol>
+          </>
+        ) : null}
         <div className="dashboard__colunas" role="group" aria-label={rotulo}>
           {indices.map((i) => (
             <button
@@ -225,15 +394,35 @@ export function GraficoMensal({
               }}
               onKeyDown={(evento) => aoTeclar(evento, i)}
             >
-              <span className="dashboard__barras" aria-hidden="true">
-                {tipos.map((t) => (
-                  <span
-                    key={t}
-                    className={`dashboard__barra-mes dashboard__barra-mes--${t}`}
-                    style={{ height: `${(valor(t, i) / maximo) * 100}%` }}
-                  />
-                ))}
-              </span>
+              {emDuasMaos ? (
+                <span
+                  className="dashboard__barras dashboard__barras--divergente"
+                  aria-hidden="true"
+                >
+                  <span className="dashboard__barras-cima">
+                    <span
+                      className="dashboard__barra-mes dashboard__barra-mes--admissao"
+                      style={{ height: altura("admissao", i) }}
+                    />
+                  </span>
+                  <span className="dashboard__barras-baixo">
+                    <span
+                      className="dashboard__barra-mes dashboard__barra-mes--desligamento"
+                      style={{ height: altura("desligamento", i) }}
+                    />
+                  </span>
+                </span>
+              ) : (
+                <span className="dashboard__barras" aria-hidden="true">
+                  {tipos.map((t) => (
+                    <span
+                      key={t}
+                      className={`dashboard__barra-mes dashboard__barra-mes--${t}`}
+                      style={{ height: `${(valor(t, i) / maximo) * 100}%` }}
+                    />
+                  ))}
+                </span>
+              )}
               <span className="dashboard__mes" aria-hidden="true">
                 {mesAbreviado(i)}
               </span>
@@ -288,6 +477,12 @@ export function GraficoMensal({
                     </dd>
                   </div>
                 ) : null}
+                {extras.map((e) => (
+                  <div key={e.rotulo}>
+                    <dt>{e.rotulo}</dt>
+                    <dd>{e.valores[aberto] ?? "—"}</dd>
+                  </div>
+                ))}
                 {indisponiveis.map((nome) => (
                   <div key={nome} className="dashboard__dica-mes-indisponivel">
                     <dt>{nome}</dt>

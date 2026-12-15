@@ -2355,6 +2355,661 @@ a.dashboard__situacao .dashboard__situacao-rotulo {
   gap: var(--space-xxs);
 }
 
+/* ---- T247 (AJ-28) — Visão geral: quadro, distribuição e tempo de casa ----
+   O botão "i" discreto; o quadro com a área das pessoas ativas e as mini
+   barras (entradas para cima, saídas para baixo); a distribuição numa barra
+   só, em partes; o tempo de casa em colunas com a chave do 1º ano. Toda cor
+   vem do tema. */
+
+.dashboard__info-botao {
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--color-ink-subtle);
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+
+/* Quadro: período, totais lado a lado, proporção e saldo com a seta. */
+.dashboard__totais-bloco {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.dashboard__totais-periodo {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.dashboard__bloco--quadro .dashboard__totais {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+}
+
+.dashboard__bloco--quadro .dashboard__total {
+  padding: 0 var(--space-md);
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+
+.dashboard__bloco--quadro .dashboard__total:first-child {
+  padding-left: 0;
+}
+
+.dashboard__bloco--quadro .dashboard__total + .dashboard__total {
+  border-left: 1px solid var(--hairline);
+}
+
+.dashboard__bloco--quadro .dashboard__total-valor {
+  grid-column: 1 / -1;
+  color: var(--color-ink);
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard__saldo {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+}
+
+.dashboard__bloco--quadro .dashboard__saldo--alta {
+  color: var(--status-success-ink);
+}
+
+.dashboard__bloco--quadro .dashboard__saldo--baixa {
+  color: var(--status-danger-ink);
+}
+
+.dashboard__saldo-seta {
+  font-size: 0.875rem;
+}
+
+.dashboard__proporcao {
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  margin-top: var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--hairline);
+  overflow: hidden;
+}
+
+.dashboard__proporcao-parte {
+  flex-basis: 0;
+  min-width: 0;
+}
+
+.dashboard__proporcao-parte--admissao {
+  background: var(--evolli-azul);
+}
+
+.dashboard__proporcao-parte--desligamento {
+  background: var(--evolli-marinho);
+}
+
+/* Quadro: o painel do gráfico, a área das pessoas e as mini barras. */
+.dashboard__grafico--divergente .dashboard__area-grafico {
+  --altura-ativos: 0rem;
+  --altura-titulo-barras: 1.625rem;
+  --altura-barras: 5.5rem;
+  --recuo-eixo: 2.25rem;
+  padding: var(--space-md) var(--space-sm) var(--space-xs) var(--recuo-eixo);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--color-action) 5%, var(--surface-canvas));
+}
+
+.dashboard__grafico--com-ativos .dashboard__area-grafico {
+  --altura-ativos: 8.5rem;
+}
+
+.dashboard__grafico--divergente .dashboard__colunas {
+  gap: 0;
+  height: auto;
+}
+
+.dashboard__grafico--divergente .dashboard__coluna {
+  position: relative;
+  grid-template-rows:
+    var(--altura-ativos) var(--altura-titulo-barras) var(--altura-barras)
+    auto;
+  gap: 0;
+  border-radius: var(--radius-md);
+}
+
+.dashboard__grafico--divergente .dashboard__coluna--aberta {
+  background: color-mix(in srgb, var(--color-action) 6%, transparent);
+}
+
+.dashboard__grafico--divergente .dashboard__coluna--aberta::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 1.5rem;
+  left: 50%;
+  border-left: 1px dashed
+    color-mix(in srgb, var(--color-action) 45%, transparent);
+  pointer-events: none;
+}
+
+.dashboard__barras--divergente {
+  grid-row: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
+  justify-content: stretch;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  border-bottom: none;
+}
+
+.dashboard__grafico--divergente .dashboard__mes {
+  grid-row: 4;
+  padding-top: var(--space-xs);
+  color: var(--color-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.dashboard__barras-cima,
+.dashboard__barras-baixo {
+  display: flex;
+  justify-content: center;
+  min-height: 0;
+}
+
+.dashboard__barras-cima {
+  align-items: flex-end;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.dashboard__barras-baixo {
+  align-items: flex-start;
+}
+
+.dashboard__barras--divergente .dashboard__barra-mes {
+  flex: 0 1 1.125rem;
+  min-width: 4px;
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--surface-canvas) 30%, transparent) 0 2px,
+    transparent 2px 6px
+  );
+}
+
+.dashboard__barras-cima .dashboard__barra-mes {
+  border-radius: 4px 4px 0 0;
+}
+
+.dashboard__barras-baixo .dashboard__barra-mes {
+  border-radius: 0 0 4px 4px;
+}
+
+.dashboard__titulo-barras {
+  position: absolute;
+  top: calc(var(--space-md) + var(--altura-ativos) + 0.375rem);
+  left: var(--recuo-eixo);
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.dashboard__eixo-ativos,
+.dashboard__eixo-barras {
+  position: absolute;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: calc(var(--recuo-eixo) - 0.5rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--color-ink-muted);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.dashboard__eixo-ativos {
+  top: calc(var(--space-md) - 0.5rem);
+  height: calc(var(--altura-ativos) + 1rem);
+}
+
+.dashboard__eixo-barras {
+  top: calc(
+    var(--space-md) + var(--altura-ativos) + var(--altura-titulo-barras) -
+      0.5rem
+  );
+  height: calc(var(--altura-barras) + 1rem);
+}
+
+.dashboard__camada-ativos {
+  position: absolute;
+  top: var(--space-md);
+  right: var(--space-sm);
+  left: var(--recuo-eixo);
+  z-index: 1;
+  height: var(--altura-ativos);
+  pointer-events: none;
+}
+
+.dashboard__camada-ativos::before,
+.dashboard__camada-ativos::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px dashed var(--hairline);
+}
+
+.dashboard__camada-ativos::before {
+  top: 0;
+  bottom: 0;
+  border-bottom: 1px dashed var(--hairline);
+}
+
+.dashboard__camada-ativos::after {
+  top: 50%;
+}
+
+.dashboard__linha-ativos {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.dashboard__linha-ativos-traco {
+  fill: none;
+  stroke: var(--evolli-azul);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dashboard__linha-ativos-degrade-topo {
+  stop-color: var(--evolli-azul);
+  stop-opacity: 0.28;
+}
+
+.dashboard__linha-ativos-degrade-meio {
+  stop-color: var(--evolli-azul);
+  stop-opacity: 0.05;
+}
+
+.dashboard__linha-ativos-degrade-base {
+  stop-color: var(--evolli-azul);
+  stop-opacity: 0;
+}
+
+.dashboard__ponto-ativos {
+  position: absolute;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 2px solid var(--evolli-azul);
+  border-radius: 50%;
+  background: var(--surface-canvas);
+  transform: translate(-50%, -50%);
+}
+
+.dashboard__ponto-ativos--fim,
+.dashboard__ponto-ativos--aberto {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-color: var(--surface-canvas);
+  background: var(--evolli-azul);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-action) 30%, transparent);
+}
+
+.dashboard__ponto-ativos-valor {
+  position: absolute;
+  color: var(--color-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  transform: translate(-50%, calc(-100% - 0.5rem));
+}
+
+/* No quadro, o painel do mês flutua no alto do gráfico, ao lado do mês
+   aberto (sobre a área decorativa), sem reservar uma faixa vazia embaixo. */
+.dashboard__grafico--divergente .dashboard__vaga-do-painel {
+  position: absolute;
+  top: var(--space-sm);
+  right: var(--space-sm);
+  left: var(--recuo-eixo);
+  z-index: 2;
+  min-height: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.dashboard__grafico--divergente .dashboard__dica-mes {
+  border-top-width: 1px;
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  pointer-events: auto;
+}
+
+.dashboard__grafico--divergente .dashboard__dica-mes--depois {
+  left: calc((var(--coluna) + 1) / var(--colunas) * 100%);
+}
+
+.dashboard__grafico--divergente .dashboard__dica-mes--antes {
+  right: calc((var(--colunas) - var(--coluna)) / var(--colunas) * 100%);
+}
+
+/* Distribuição: dimensões como abas sublinhadas. */
+.dashboard__dimensoes {
+  gap: var(--space-md);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.dashboard__dimensoes .dashboard__dimensao {
+  min-height: 2rem;
+  margin-bottom: -1px;
+  padding: 0 0 var(--space-xs);
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  font-size: 0.8125rem;
+}
+
+.dashboard__dimensoes .dashboard__dimensao[aria-pressed="true"] {
+  border-bottom-color: var(--color-action);
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+.dashboard__dimensoes .dashboard__dimensao:hover {
+  color: var(--color-ink);
+}
+
+/* Distribuição: a barra em partes e a lista. */
+.dashboard__barra-partes {
+  display: flex;
+  gap: 2px;
+  height: 1.875rem;
+  border-radius: var(--radius-md);
+  background: var(--hairline);
+  overflow: hidden;
+}
+
+.dashboard__barra-partes-peca {
+  flex-basis: 0;
+  min-width: 4px;
+}
+
+.dashboard__barra-partes-peca.dashboard__amostra--outros,
+.dashboard__barra-partes-peca.dashboard__amostra--sem {
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--color-ink) 7%, transparent) 0 2px,
+    transparent 2px 7px
+  );
+}
+
+.dashboard__lista-partes {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard__lista-parte {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto 3rem;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: 0.4375rem 0;
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+}
+
+.dashboard__lista-parte + .dashboard__lista-parte {
+  border-top: 1px solid var(--divider-soft);
+}
+
+.dashboard__lista-parte .dashboard__amostra {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+}
+
+.dashboard__lista-parte-rotulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-sm);
+  min-width: 0;
+  color: var(--color-ink);
+}
+
+.dashboard__lista-parte-pessoas,
+.dashboard__lista-parte-percentual {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard__lista-parte-percentual {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.dashboard__completar,
+.dashboard__ver-quem-falta {
+  color: var(--color-ink);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.dashboard__completar:hover,
+.dashboard__ver-quem-falta:hover {
+  color: var(--color-action);
+  text-decoration: underline;
+}
+
+.dashboard__completar:focus-visible,
+.dashboard__ver-quem-falta:focus-visible {
+  outline: var(--focus-width) solid var(--evolli-azul);
+  outline-offset: var(--focus-offset);
+}
+
+/* Tempo de casa: chave do 1º ano, colunas e a maior em destaque. */
+.dashboard__tempo {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.dashboard__tempo-chave {
+  position: relative;
+  width: calc(200% / var(--faixas, 6));
+  margin: 0;
+  padding-bottom: 0.4375rem;
+  color: color-mix(in srgb, var(--color-action) 80%, var(--color-ink));
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.dashboard__tempo-chave::after {
+  content: "";
+  position: absolute;
+  right: 12%;
+  bottom: 0;
+  left: 12%;
+  height: 0.3125rem;
+  border: 1.5px solid currentColor;
+  border-bottom: none;
+  border-radius: 2px 2px 0 0;
+}
+
+.dashboard__tempo-colunas {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dashboard__tempo-coluna {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+  text-align: center;
+}
+
+.dashboard__tempo-coluna-trilho {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.25rem;
+  box-sizing: border-box;
+  height: 8rem;
+  padding-top: 1.25rem;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.dashboard__tempo-coluna-valor {
+  color: var(--color-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard__tempo-coluna-barra {
+  width: min(2.75rem, 80%);
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
+  background-color: color-mix(
+    in srgb,
+    var(--color-action) 28%,
+    var(--surface-canvas)
+  );
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--color-action) 22%, transparent) 0 2px,
+    transparent 2px 6px
+  );
+}
+
+.dashboard__tempo-coluna--maior .dashboard__tempo-coluna-barra {
+  background-color: var(--evolli-azul);
+  background-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--surface-canvas) 30%, transparent) 0 2px,
+    transparent 2px 6px
+  );
+}
+
+.dashboard__tempo-coluna--maior .dashboard__tempo-coluna-valor {
+  color: color-mix(in srgb, var(--color-action) 80%, var(--color-ink));
+}
+
+.dashboard__tempo-coluna-rotulo {
+  color: var(--color-ink-muted);
+  font-size: 0.6875rem;
+  line-height: 1.25;
+}
+
+.dashboard__tempo-coluna--maior .dashboard__tempo-coluna-rotulo {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+/* Destaques com mini barra (tempo de casa). */
+.dashboard__numeros--com-barra {
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--hairline);
+}
+
+.dashboard__numeros--com-barra .dashboard__numero {
+  flex-direction: column;
+}
+
+.dashboard__numeros--com-barra .dashboard__numero:first-child {
+  padding-left: 0;
+}
+
+.dashboard__numeros--com-barra .dashboard__numero dd {
+  order: -1;
+  color: var(--color-ink);
+  font-size: 1.25rem;
+}
+
+.dashboard__numero-trilho {
+  display: block;
+  max-width: 9rem;
+  height: 4px;
+  margin-top: var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--hairline);
+}
+
+.dashboard__numero-barra {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--evolli-azul);
+}
+
+.dashboard__numero-barra--saida {
+  background: var(--evolli-marinho);
+}
+
+.dashboard__base-calculo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  margin: 0;
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--hairline);
+  color: var(--color-ink-muted);
+  font-size: 0.75rem;
+}
+
+.dashboard__base-calculo strong {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+
+@media (max-width: 40rem) {
+  .dashboard__grafico--divergente .dashboard__area-grafico {
+    --recuo-eixo: 1.75rem;
+  }
+
+  .dashboard__grafico--divergente .dashboard__mes {
+    font-size: 0.625rem;
+  }
+
+  .dashboard__tempo-colunas {
+    gap: var(--space-xs);
+  }
+
+  .dashboard__tempo-coluna-rotulo {
+    font-size: 0.625rem;
+  }
+
+  .dashboard__bloco--quadro .dashboard__total {
+    padding: 0 var(--space-sm);
+  }
+}
+
 /* ---- T247 (AJ-26) — cards do Dashboard: degradê do tema, brilhos e vidro ----
    Só o visual: estrutura, textos, dados e ordem continuam os de cada card.
    Toda cor vem dos tokens do tema da conta (nenhuma cor literal), então os
