@@ -463,7 +463,40 @@ repositório, nos testes, nos commits nem na PR.
 - **Regras:** toda cor vem dos tokens do tema (vale para os 5 temas); Alto Contraste sem vidro nem brilho;
   fundo sólido sem suporte a vidro ou com transparência reduzida; movimento só sem movimento reduzido;
   impressão em papel branco; estrutura, textos, dados e ordem inalterados.
-- **Situação:** prévia aprovada; commit local, sem push (aguarda autorização).
+- **Situação:** prévia aprovada; no ar na homologação (commit `c18109b5`).
+
+### AJ-27 — Revisão dos textos das abas do Dashboard
+
+- **Pedido:** comparar as 5 abas com a referência (informações, textos e validação dos textos) e
+  deixar tudo completo e sem gafes.
+- **Gafes corrigidas:**
+  - "Quem entrou e ficou" mostrava do 2º ao 5º trimestre: a tela somava 1 ao número que já vinha de 1
+    a 4. Agora aparece "1º trimestre (jan a mar)" até "4º trimestre (out a dez)".
+  - O leitor de tela lia "Como calculamos: enps" e "(nr-1)": as siglas passam a ser mantidas.
+  - Tempo de casa: os quatro destaques no mesmo formato (inteiro), sem mistura de "0,0%" e "0%".
+  - Pessoas por gestor: a regra dizia "média só com 3 gestores ou mais", o que não é verdade, e as
+    duas abas mostravam "1" e "1,0". A regra foi corrigida e as duas abas mostram o mesmo número.
+  - Idade e gênero: "sem gênero feminino ou masculino" passa a "sem sexo informado", como no cadastro.
+    Se ninguém tiver sexo informado, aparece o vazio com "Completar cadastro" no lugar da pirâmide
+    zerada.
+  - Férias: "Situação das N pessoas com direito" contradizia "No 1º ano (sem direito)". Passa a
+    "N pessoas em CLT ou estágio". O texto "Nenhuma férias aprovada" passa a "Nenhum período de
+    férias aprovado".
+  - Quadro de colaboradores: "nada é exibido" passa a "o total não é exibido", igual à outra regra.
+  - Relatório em PDF: dizia que o funil "entra quando o Evolli tiver o módulo de vagas". O
+    Recrutamento já existe, então o texto passa a apontar a aba Movimentação.
+- **Informações que faltavam:**
+  - Ausências: dias perdidos mês a mês e o mês com mais dias perdidos.
+  - Quando as pessoas saem: antes de 90 dias, até 6 meses e depois de 2 anos.
+  - Turnover por departamento: o maior e o menor.
+  - Mulheres e homens no mesmo nível: a regra dos grupos (3 e 3), a obrigação do Relatório de
+    Transparência Salarial (Lei 14.611/2023, empresas com 100 ou mais empregados) e "Completar
+    cadastro" no vazio.
+- **Fica como está (decisão anterior):**
+  - O custo por benefício, as horas extras e o custo de pessoas dependem da folha (T258).
+  - Estado e cidade em "Onde trabalham" não têm fonte no cadastro da unidade.
+  - Grupos com menos de 3 pessoas continuam juntos, sem nome, por sigilo.
+- **Situação:** em validação na homologação.
 
 ## Fechamento — v1.1.0
 

@@ -25,6 +25,30 @@ import { mesAbreviado, nomeDoMes, plural } from "./dashboardDados";
 
 export const decimal = (v: number, casas = 1) => formatarDecimal(v, casas);
 
+/** "4" / "1,5": uma casa, sem o ",0" do número inteiro. */
+export function numeroCurto(v: number): string {
+  const arredondado = Math.round(v * 10) / 10;
+  return Number.isInteger(arredondado)
+    ? String(arredondado)
+    : decimal(arredondado);
+}
+
+/** "73%" (inteiro), para destaques lado a lado. */
+export function porcentoInteiro(v: number): string {
+  return `${String(Math.round(v))}%`;
+}
+
+/**
+ * O assunto do "Como calculamos" lido pelo leitor de tela: só a primeira
+ * letra em minúscula, e as siglas (eNPS, NR-1) como estão.
+ */
+export function assuntoDoTitulo(titulo: string): string {
+  const [primeira = "", segunda = ""] = titulo;
+  return segunda !== segunda.toLowerCase()
+    ? titulo
+    : primeira.toLowerCase() + titulo.slice(1);
+}
+
 /** "4,2%" (uma casa). */
 export function porcento(v: number): string {
   return `${decimal(v)}%`;
@@ -153,7 +177,7 @@ export function Bloco({
             {titulo}
           </h2>
           {regra ? (
-            <InfoComoCalculamos assunto={titulo.toLowerCase()}>
+            <InfoComoCalculamos assunto={assuntoDoTitulo(titulo)}>
               {regra}
             </InfoComoCalculamos>
           ) : null}
@@ -601,9 +625,7 @@ export function QuemEOTime({
                     },
                     {
                       rotulo: "Por gestor, em média",
-                      valor:
-                        valorOuNulo(g.mediaPorGestor, (v) => decimal(v, 0)) ??
-                        "—",
+                      valor: valorOuNulo(g.mediaPorGestor, numeroCurto) ?? "—",
                     },
                   ]
                 : []),
@@ -675,12 +697,12 @@ export function TempoDeCasaDoAno({
                 valor:
                   valorOuNulo(
                     indicadores.movimentacao.saidasAntesDe90Dias,
-                    porcento,
+                    porcentoInteiro,
                   ) ?? "—",
               },
               {
                 rotulo: "Há mais de 2 anos",
-                valor: valorOuNulo(t.maisDeDoisAnos, porcento) ?? "—",
+                valor: valorOuNulo(t.maisDeDoisAnos, porcentoInteiro) ?? "—",
               },
               {
                 rotulo: "Com 5 anos ou mais",
@@ -751,6 +773,8 @@ export function IdadeEGenero({
     ...r.piramide.flatMap((f) => [f.feminino ?? 0, f.masculino ?? 0]),
   );
   const celula = (n: number | null) => (n === null ? "1 ou 2" : String(n));
+  // Ninguém com sexo feminino ou masculino: a pirâmide ficaria toda em zero.
+  const semSexo = r.comNascimento > 0 && r.piramideOutros >= r.comNascimento;
   // 1 ou 2 pessoas: uma barra curta tracejada, sem o tamanho exato.
   const barra = (n: number | null) =>
     n === 0 ? null : (
@@ -779,6 +803,14 @@ export function IdadeEGenero({
           acao={{ rotulo: "Completar cadastro", href: COLABORADORES }}
         >
           A pirâmide aparece quando as datas de nascimento forem preenchidas.
+        </Vazio>
+      ) : semSexo ? (
+        <Vazio
+          titulo="Sem sexo informado no cadastro"
+          acao={{ rotulo: "Completar cadastro", href: COLABORADORES }}
+        >
+          A pirâmide aparece quando o sexo for preenchido na ficha de cada
+          pessoa.
         </Vazio>
       ) : (
         <>
@@ -819,8 +851,8 @@ export function IdadeEGenero({
           </table>
           {r.piramideOutros > 0 ? (
             <p className="dashboard__nota">
-              {pessoas(r.piramideOutros)} sem gênero feminino ou masculino no
-              cadastro ficam fora da pirâmide.
+              {pessoas(r.piramideOutros)} sem sexo informado no cadastro{" "}
+              {r.piramideOutros === 1 ? "fica" : "ficam"} fora da pirâmide.
             </p>
           ) : null}
         </>
@@ -882,8 +914,8 @@ export function PessoasPorGestor({
       subtitulo="Gestores diretos e o tamanho dos times"
       regra={
         <p>
-          Pelo gestor direto do contrato de cada pessoa ativa. Média só com 3
-          gestores ou mais.
+          Pelo gestor direto do contrato de cada pessoa ativa. A média divide as
+          pessoas com gestor pelo número de gestores com time.
         </p>
       }
     >
@@ -891,7 +923,7 @@ export function PessoasPorGestor({
         itens={[
           {
             rotulo: "Pessoas por gestor, em média",
-            valor: valorOuNulo(g.mediaPorGestor, (v) => decimal(v, 1)) ?? "—",
+            valor: valorOuNulo(g.mediaPorGestor, numeroCurto) ?? "—",
           },
           { rotulo: "Gestores com time", valor: String(g.gestores) },
           {
@@ -1121,6 +1153,13 @@ export function TurnoverMesAMes({
   );
 }
 
+const MESES_DO_TRIMESTRE = [
+  "jan a mar",
+  "abr a jun",
+  "jul a set",
+  "out a dez",
+] as const;
+
 export function QuemEntrouEFicou({
   indicadores,
 }: {
@@ -1153,7 +1192,7 @@ export function QuemEntrouEFicou({
         <tbody>
           {m.retencao.map((t) => (
             <tr key={t.trimestre}>
-              <th scope="row">{`${String(t.trimestre + 1)}º trimestre`}</th>
+              <th scope="row">{`${String(t.trimestre)}º trimestre (${MESES_DO_TRIMESTRE[t.trimestre - 1] ?? ""})`}</th>
               <td>{t.admitidos}</td>
               <td>{t.ficaram}</td>
               <td>{valorOuNulo(t.taxa, porcento) ?? "—"}</td>
@@ -1442,7 +1481,7 @@ export function FeriasDoAno({
     <Bloco
       largo
       titulo="Férias"
-      subtitulo={`Situação das ${pessoas(f.elegiveis)} com direito e quem sai nos próximos meses`}
+      subtitulo={`Situação das ${pessoas(f.elegiveis)} em CLT ou estágio e quem sai nos próximos meses`}
       regra={
         <p>
           Períodos aquisitivos de 12 meses desde a admissão (ou do último
@@ -1487,7 +1526,7 @@ export function FeriasDoAno({
           />
           {f.saidasProgramadas.every((s) => s.pessoas === 0) ? (
             <p className="dashboard__nota">
-              Nenhuma férias aprovada para os próximos 6 meses.
+              Nenhum período de férias aprovado para os próximos 6 meses.
             </p>
           ) : null}
         </>
@@ -1535,6 +1574,24 @@ export function AbsenteismoDoAno({
           texto: plural(t.dias, "dia", "dias"),
         }))}
       />
+      {a.porMes.length > 0 ? (
+        <>
+          <h3 className="dashboard__subtitulo-menor">
+            Dias perdidos mês a mês
+          </h3>
+          <Colunas
+            itens={a.porMes.map((dias, mes) => ({
+              rotulo: mesAbreviado(mes),
+              valor: dias,
+            }))}
+          />
+          <p className="dashboard__nota">
+            {a.mesDePico === null
+              ? "Nenhum dia perdido no período."
+              : `${nomeDoMes(a.mesDePico)} foi o mês com mais dias perdidos.`}
+          </p>
+        </>
+      ) : null}
     </Bloco>
   );
 }

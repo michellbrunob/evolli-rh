@@ -4002,11 +4002,12 @@ function indicadoresSinteticos() {
           { rotulo: "2 anos ou mais", pessoas: 0 },
         ],
         saidasAntesDe90Dias: com(0),
-        retencao: [0, 1, 2, 3].map((trimestre) => ({
+        // Como a API manda: trimestres de 1 a 4.
+        retencao: [1, 2, 3, 4].map((trimestre) => ({
           trimestre,
-          admitidos: trimestre === 0 ? 2 : 0,
-          ficaram: trimestre === 0 ? 2 : 0,
-          taxa: trimestre === 0 ? com(100) : sem("ninguém entrou"),
+          admitidos: trimestre === 1 ? 2 : 0,
+          ficaram: trimestre === 1 ? 2 : 0,
+          taxa: trimestre === 1 ? com(100) : sem("ninguém entrou"),
         })),
         retencao90: com(100),
         transferencias: 0,
@@ -4295,7 +4296,7 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
     );
     expect(bloco("Turnover mês a mês")).toHaveTextContent("Pior mêsJulho");
     expect(bloco("Quem entrou e ficou")).toHaveTextContent(
-      "1º trimestre22100,0%",
+      "1º trimestre (jan a mar)22100,0%",
     );
   });
 
@@ -4326,7 +4327,7 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
       "PlenoR$ 3.000 · 5 pessoas",
     );
     expect(bloco("Mulheres e homens no mesmo nível")).toHaveTextContent(
-      "Sem gênero e nível suficientes no cadastro",
+      "Sem sexo e nível suficientes no cadastro",
     );
     const beneficios = bloco("Benefícios");
     expect(beneficios).toHaveTextContent("Vale-refeição9 / 11 pessoas");
@@ -4411,5 +4412,167 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
     await waitFor(() =>
       expect(indicador("Salário mediano")).toHaveTextContent("R$ 1.621"),
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T247 (AJ-27) — revisão dos textos das abas do Dashboard
+
+type Sinteticos = ReturnType<typeof indicadoresSinteticos>;
+
+function servidorAjustado(ajuste: (d: Sinteticos) => void) {
+  const dados = indicadoresSinteticos();
+  ajuste(dados);
+  return servidorDosIndicadores(() =>
+    Promise.resolve(new Response(JSON.stringify(dados), { status: 200 })),
+  );
+}
+
+describe("T247 (AJ-27) — textos das abas do Dashboard sem gafes", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("Quem entrou e ficou: os 4 trimestres do ano, com os meses, nunca um 5º", async () => {
+    servidorDosIndicadores();
+    render(<Tela aba="movimentacao" podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Quem entrou e ficou");
+    const linhas = within(b)
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => within(r).getByRole("rowheader").textContent);
+    expect(linhas).toEqual([
+      "1º trimestre (jan a mar)",
+      "2º trimestre (abr a jun)",
+      "3º trimestre (jul a set)",
+      "4º trimestre (out a dez)",
+    ]);
+    expect(b).not.toHaveTextContent("5º trimestre");
+  });
+
+  it("Como calculamos: siglas mantidas no nome lido pelo leitor de tela", async () => {
+    servidorDosIndicadores();
+    render(<Tela aba="clima-e-saude" podeGerarRelatorioAnual />);
+    await lido();
+    const painel = screen.getByRole("tabpanel");
+    expect(painel).toHaveTextContent("Como calculamos: eNPS por departamento");
+    expect(painel).toHaveTextContent(
+      "Como calculamos: riscos psicossociais (NR-1)",
+    );
+    expect(painel.textContent).not.toMatch(/enps por|\(nr-1\)/);
+  });
+
+  it("Tempo de casa: os quatro destaques no mesmo formato (inteiro)", async () => {
+    servidorDosIndicadores();
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Tempo de casa");
+    expect(b).toHaveTextContent("No 1º ano27%");
+    expect(b).toHaveTextContent("Saíram antes de 90 dias0%");
+    expect(b).toHaveTextContent("Há mais de 2 anos73%");
+    expect(b).toHaveTextContent("Com 5 anos ou mais0%");
+  });
+
+  it("Pessoas por gestor: a mesma média nas duas abas e a regra sem limite inventado", async () => {
+    servidorAjustado((d) => {
+      d.indicadores.gestao.mediaPorGestor = com(1) as never;
+    });
+    const { unmount } = render(<Tela aba="pessoas" podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Pessoas por gestor");
+    expect(b).toHaveTextContent("Pessoas por gestor, em média1");
+    expect(b).not.toHaveTextContent("1,0");
+    expect(b).not.toHaveTextContent("Média só com 3 gestores");
+    expect(bloco("Quem é o time")).toHaveTextContent("Por gestor, em média1");
+    unmount();
+  });
+
+  it("Idade e gênero: 'sexo' como no cadastro e, sem sexo informado, o vazio com ação", async () => {
+    servidorAjustado((d) => {
+      d.indicadores.retrato.piramideOutros = 2;
+    });
+    const { unmount } = render(<Tela aba="pessoas" podeGerarRelatorioAnual />);
+    await lido();
+    expect(bloco("Idade e gênero")).toHaveTextContent(
+      "2 pessoas sem sexo informado no cadastro ficam fora da pirâmide.",
+    );
+    unmount();
+    servidorAjustado((d) => {
+      d.indicadores.retrato.piramideOutros = 11;
+      d.indicadores.retrato.piramide = d.indicadores.retrato.piramide.map(
+        (f) => ({ ...f, feminino: 0, masculino: 0 }),
+      );
+    });
+    render(<Tela aba="pessoas" podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Idade e gênero");
+    expect(b).toHaveTextContent("Sem sexo informado no cadastro");
+    expect(b.querySelector(".dashboard__piramide")).toBeNull();
+    expect(
+      within(b).getByRole("link", { name: "Completar cadastro" }),
+    ).toHaveAttribute("href", "#/pessoas/colaboradores");
+  });
+
+  it("Férias: quem entra na regra (CLT ou estágio) e o português do 'nenhum período'", async () => {
+    servidorAjustado((d) => {
+      d.indicadores.ferias.saidasProgramadas = [
+        { mes: "2027-01", pessoas: 0 },
+        { mes: "2027-02", pessoas: 0 },
+      ] as never;
+    });
+    render(<Tela aba="clima-e-saude" podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco(/^Férias$/);
+    expect(b).toHaveTextContent(
+      "Situação das 11 pessoas em CLT ou estágio e quem sai nos próximos meses",
+    );
+    expect(b).not.toHaveTextContent("com direito");
+    expect(b).toHaveTextContent(
+      "Nenhum período de férias aprovado para os próximos 6 meses.",
+    );
+    expect(b).not.toHaveTextContent("Nenhuma férias");
+  });
+
+  it("Ausências: dias perdidos mês a mês e o mês de pico", async () => {
+    servidorDosIndicadores();
+    render(<Tela aba="clima-e-saude" podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Ausências");
+    expect(b).toHaveTextContent("Dias perdidos mês a mês");
+    const colunas = b.querySelectorAll(".dashboard__coluna-v");
+    expect(colunas).toHaveLength(12);
+    expect(colunas[10]).toHaveTextContent("Nov4");
+    expect(b).toHaveTextContent("Novembro foi o mês com mais dias perdidos.");
+  });
+
+  it("Quando as pessoas saem: os destaques de antes de 90 dias, até 6 meses e depois de 2 anos", async () => {
+    servidorDosIndicadores();
+    render(<Tela aba="movimentacao" podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Quando as pessoas saem");
+    expect(b).toHaveTextContent("Antes de 90 dias0%");
+    expect(b).toHaveTextContent("Até 6 meses100%");
+    expect(b).toHaveTextContent("Depois de 2 anos0%");
+  });
+
+  it("Turnover por departamento: o maior e o menor", async () => {
+    servidorDosIndicadores();
+    render(<Tela aba="movimentacao" podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Turnover por departamento");
+    expect(b).toHaveTextContent("MaiorOperações · 12,5%");
+    expect(b).toHaveTextContent("MenorSem departamento · 0,0%");
+  });
+
+  it("Mulheres e homens: a regra dos grupos, a lei da transparência e a ação no vazio", async () => {
+    servidorDosIndicadores();
+    render(<Tela aba="remuneracao" podeGerarRelatorioAnual />);
+    await lido();
+    const b = bloco("Mulheres e homens no mesmo nível");
+    expect(b).toHaveTextContent(
+      "Só níveis com 3 mulheres e 3 homens ou mais. Empresas com 100 ou mais empregados entregam o Relatório de Transparência Salarial (Lei 14.611/2023).",
+    );
+    expect(
+      within(b).getByRole("link", { name: "Completar cadastro" }),
+    ).toHaveAttribute("href", "#/pessoas/colaboradores");
   });
 });

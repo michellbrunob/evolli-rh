@@ -394,8 +394,8 @@ export function QuadroDeColaboradores({
               <p>
                 Programadas, solicitadas, canceladas e retificadas não contam; a
                 retificação conta pela movimentação nova, quando efetivada. Cada
-                tipo é lido até 2.000 movimentações no ano; acima disso, nada é
-                exibido.
+                tipo é lido até 2.000 movimentações no ano; acima disso, o total
+                não é exibido.
               </p>
               <p>
                 <strong>Ativos no fim</strong>: admitidas até o fim do mês e sem

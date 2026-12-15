@@ -24,12 +24,14 @@ import {
   CRIAR_PESQUISA,
   LinhaDeKpis,
   Mosaico,
+  Numeros,
   Vazio,
   decimal,
   emReais,
   linhasDaDistribuicao,
   pessoas,
   porcento,
+  porcentoInteiro,
   valorOuNulo,
   type Kpi,
   type LinhaDeBarra,
@@ -271,6 +273,10 @@ export function TurnoverPorDepartamento({
   }));
   const saidas = partes.reduce((s, p) => s + p.saidas, 0);
   const media = indicadores.movimentacao.turnoverAnual.valor;
+  // Do maior para o menor turnover, só quem tem número.
+  const comTurnover = partes
+    .filter((p) => p.turnover.valor !== null)
+    .sort((a, b) => b.turnover.valor! - a.turnover.valor!);
   return (
     <Bloco
       titulo="Turnover por departamento"
@@ -289,6 +295,20 @@ export function TurnoverPorDepartamento({
       ) : (
         <>
           <Barras linhas={linhas} />
+          {saidas > 0 && comTurnover.length > 1 ? (
+            <Numeros
+              itens={[
+                {
+                  rotulo: "Maior",
+                  valor: `${comTurnover[0]!.rotulo} · ${porcento(comTurnover[0]!.turnover.valor!)}`,
+                },
+                {
+                  rotulo: "Menor",
+                  valor: `${comTurnover.at(-1)!.rotulo} · ${porcento(comTurnover.at(-1)!.turnover.valor!)}`,
+                },
+              ]}
+            />
+          ) : null}
           <p className="dashboard__nota">
             {saidas === 0
               ? "Nenhum desligamento no período."
@@ -307,6 +327,13 @@ export function QuandoAsPessoasSaem({
 }) {
   const m = indicadores.movimentacao;
   const total = m.saidasPorTempoDeCasa.reduce((s, f) => s + f.pessoas, 0);
+  // Faixas: até 3 meses, 3 a 6, 6 a 12, 1 a 2 anos, 2 anos ou mais.
+  const parte = (n: number) =>
+    total === 0 ? "—" : porcentoInteiro((n / total) * 100);
+  const ateSeisMeses = m.saidasPorTempoDeCasa
+    .slice(0, 2)
+    .reduce((s, f) => s + f.pessoas, 0);
+  const depoisDeDoisAnos = m.saidasPorTempoDeCasa.at(-1)?.pessoas ?? 0;
   return (
     <Bloco
       titulo="Quando as pessoas saem"
@@ -324,11 +351,20 @@ export function QuandoAsPessoasSaem({
           valor: f.pessoas,
         }))}
       />
-      <p className="dashboard__nota">
-        {total === 0
-          ? "Nenhum desligamento no período."
-          : `Saídas antes de 90 dias: ${valorOuNulo(m.saidasAntesDe90Dias, porcento) ?? "—"}.`}
-      </p>
+      {total === 0 ? (
+        <p className="dashboard__nota">Nenhum desligamento no período.</p>
+      ) : (
+        <Numeros
+          itens={[
+            {
+              rotulo: "Antes de 90 dias",
+              valor: valorOuNulo(m.saidasAntesDe90Dias, porcentoInteiro) ?? "—",
+            },
+            { rotulo: "Até 6 meses", valor: parte(ateSeisMeses) },
+            { rotulo: "Depois de 2 anos", valor: parte(depoisDeDoisAnos) },
+          ]}
+        />
+      )}
     </Bloco>
   );
 }
@@ -531,7 +567,10 @@ export function MulheresEHomensPorNivel({
       }
     >
       {niveis.length === 0 ? (
-        <Vazio titulo="Sem gênero e nível suficientes no cadastro">
+        <Vazio
+          titulo="Sem sexo e nível suficientes no cadastro"
+          acao={{ rotulo: "Completar cadastro", href: COLABORADORES }}
+        >
           A comparação precisa de nível e sexo preenchidos, com pelo menos 3
           mulheres e 3 homens no mesmo nível.
         </Vazio>
@@ -557,6 +596,11 @@ export function MulheresEHomensPorNivel({
           })}
         </ul>
       )}
+      <p className="dashboard__nota">
+        Só níveis com 3 mulheres e 3 homens ou mais. Empresas com 100 ou mais
+        empregados entregam o Relatório de Transparência Salarial (Lei
+        14.611/2023).
+      </p>
     </Bloco>
   );
 }

@@ -204,6 +204,15 @@ describe("T223 — PDF do relatório do ano", () => {
     expect(plural(1, "pessoa", "pessoas")).toBe("1 pessoa");
   });
 
+  it("T247 (AJ-27): nada de módulo 'que ainda não existe' — o Recrutamento já existe", () => {
+    const { tudo } = montar(entrada([vinculo()]));
+    const texto = tudo.join(" ");
+    expect(texto).not.toMatch(/quando o Evolli tiver|módulo de vagas/);
+    expect(texto).toContain(
+      "O funil de recrutamento fica no Dashboard, na aba Movimentação.",
+    );
+  });
+
   it("sem dado: '—' com o motivo, nunca zero (R-10)", () => {
     const { tudo } = montar(entrada([]));
     expect(tudo).toContain("—");
