@@ -25,6 +25,28 @@ export interface Novidade {
 
 export const NOVIDADES: readonly Novidade[] = [
   {
+    versao: "1.1.0",
+    data: "2026-12-15",
+    resumo:
+      "Os ajustes pedidos pelo RH na homologação e os módulos que chegaram depois da 1.0.0: Recrutamento, Organograma, Calendário, Estrutura organizacional, Suporte, Roadmap e Permissões de acesso.",
+    impactos: [
+      "Recrutamento: vagas com etapas e funil, candidatos e banco de talentos.",
+      "Organograma e Estrutura organizacional: a empresa em árvore, com departamentos, áreas, centros de custo, unidades e equipes.",
+      "Calendário: os eventos da empresa e das pessoas num só lugar.",
+      "Suporte e Roadmap: um canal para pedir ajuda à equipe do Evolli e o que vem por aí.",
+      "Permissões de acesso: perfis prontos por função, com o que cada pessoa pode ver e fazer.",
+      "E-mails e acesso: modelos de e-mail editáveis, convites pendentes com reenvio e uma regra única de senha, com no mínimo 8 caracteres.",
+      "Colaboradores: aba Em admissão, importação por planilha que aceita o nome do departamento e do cargo (e cria os que faltam), estruturas só pelo nome e seletores com edição e inativação na própria lista.",
+      "Cadastro e admissão: campos e etapas redesenhados, calendário que abre no clique, confirmação do CEP ao lado do campo, Escala de trabalho com busca e rascunho que volta a salvar.",
+      "Remuneração: auxílios não tributáveis (alimentação, mobilidade, educação e home office) e o salário final na ficha.",
+      "Documentos da admissão: quitação eleitoral e certidão de nascimento, casamento ou união estável passam a ser pedidas.",
+      "Dashboard: mais informações em cada aba (pessoas, movimentação, remuneração, clima e saúde), proporções revistas e cards com o degradê do tema.",
+      "Aparência: novo tema Reserva Fiscal, em laranja e azul-marinho.",
+      "Mensagens: o aviso de êxito aparece flutuando, do mesmo jeito em todo o sistema.",
+      "Movimento: animação própria na tela de entrada, animações de espera ao abrir e carregar as telas e o card Primeiros passos do Portal animado.",
+    ],
+  },
+  {
     versao: "1.0.0",
     data: "2026-11-10",
     resumo:

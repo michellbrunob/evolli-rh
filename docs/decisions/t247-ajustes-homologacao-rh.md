@@ -464,3 +464,15 @@ repositório, nos testes, nos commits nem na PR.
   fundo sólido sem suporte a vidro ou com transparência reduzida; movimento só sem movimento reduzido;
   impressão em papel branco; estrutura, textos, dados e ordem inalterados.
 - **Situação:** prévia aprovada; commit local, sem push (aguarda autorização).
+
+## Fechamento — v1.1.0
+
+- **Versão:** 1.1.0 (há função nova, então não é 1.0.1), com a entrada em Configurações › Novidades.
+  A data é a de hoje (15/12/2026); se o merge cair em outro dia, a data é ajustada no merge.
+- **Entrada:** os ajustes AJ-01 a AJ-26 em linguagem de quem usa, mais os módulos que entraram depois
+  da 1.0.0 e faltavam em Novidades: Recrutamento, Organograma, Calendário, Estrutura organizacional,
+  Suporte, Roadmap, Permissões de acesso, modelos de e-mail e convites pendentes, regra de senha e as
+  animações de entrada e de espera.
+- **Fora da lista (não estão na main):** a Folha de Pagamento (T258) e o Ciclo de avaliação (T257).
+- **A seguir:** as sobras do AJ-22 que dependem da folha (custo por benefício, custo de pessoas e horas
+  extras no Dashboard).
