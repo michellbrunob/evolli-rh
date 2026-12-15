@@ -18,6 +18,8 @@
  *   GET   /v1/folha/:folhaId/pessoas/:folhaPessoaId     prévia individual
  *   POST  /v1/folha/:folhaId/pessoas/:folhaPessoaId/remover
  *   POST  /v1/folha/:folhaId/pessoas/:folhaPessoaId/lancamentos
+ *   POST  /v1/folha/:folhaId/pessoas/:folhaPessoaId/observacao
+ *   GET   /v1/folha/:folhaId/pessoas/:folhaPessoaId/pdf
  *   PATCH/DELETE /v1/folha/:folhaId/lancamentos/:lancamentoId
  *   POST  /v1/folha/:folhaId/{enviar-para-conferencia,devolver-para-ajustes,fechar,reabrir}
  *
@@ -29,6 +31,7 @@ import {
   repetirSeTokenDesatualizado,
   tokenCsrfParaGravacao,
 } from "./csrfClient";
+import { baixarPdf } from "./pdfDesenvolvimentoClient";
 
 export type SituacaoDaFolha = "aberta" | "em_conferencia" | "fechada";
 export type NaturezaDaRubrica = "provento" | "desconto" | "informativa";
@@ -400,6 +403,38 @@ export interface PreviaDaPessoa {
   readonly anterior: string | null;
   readonly proxima: string | null;
   readonly permissoes: { readonly editar: boolean };
+  /** Entrega 5 (P-39 a P-42). */
+  readonly dataPagamento: string | null;
+  readonly colunas: readonly RubricaDaFolha[];
+  readonly celulas: Readonly<Record<string, CelulaDaPlanilha>>;
+  readonly comparacao: {
+    readonly folhaId: string;
+    readonly competencia: string;
+    readonly liquido: number;
+    readonly valores: Readonly<Record<string, number>>;
+  } | null;
+  readonly ultimosMeses: readonly {
+    readonly folhaId: string;
+    readonly competencia: string;
+    readonly situacao: SituacaoDaFolha;
+    readonly liquido: number;
+  }[];
+  readonly lista: readonly PessoaNaNavegacao[];
+  readonly salarioCadastro: number | null;
+  readonly proporcional: {
+    readonly dia: number;
+    readonly dias: number;
+    readonly cheio: number;
+    readonly sugerido: number;
+  } | null;
+  readonly observacao: string | null;
+}
+
+export interface PessoaNaNavegacao {
+  readonly folhaPessoaId: string;
+  readonly nome: string;
+  readonly liquido: number;
+  readonly alerta: "negativo" | "divergente" | "digitado" | null;
 }
 
 export interface EventoDaFolha {
@@ -580,6 +615,17 @@ export const folhaClient = {
   pessoa: (folhaId: string, folhaPessoaId: string) =>
     pedir<PreviaDaPessoa>(
       `${f(folhaId)}/pessoas/${encodeURIComponent(folhaPessoaId)}`,
+    ),
+  observacao: (folhaId: string, folhaPessoaId: string, texto: string) =>
+    pedir<{ observacao: string | null }>(
+      `${f(folhaId)}/pessoas/${encodeURIComponent(folhaPessoaId)}/observacao`,
+      "POST",
+      { texto },
+    ),
+  pdfDaPessoa: (folhaId: string, folhaPessoaId: string) =>
+    baixarPdf(
+      `/folha/${encodeURIComponent(folhaId)}/pessoas/${encodeURIComponent(folhaPessoaId)}/pdf`,
+      "previa.pdf",
     ),
   removerPessoa: (
     folhaId: string,

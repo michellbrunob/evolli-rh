@@ -12,11 +12,13 @@ import {
   Put,
   Query,
   Req,
+  Res,
   UseGuards,
 } from "@nestjs/common";
 import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import { AccessUser } from "@prisma/client";
-import { Request } from "express";
+import { Request, Response } from "express";
+import { enviarPdf } from "../common/pdf/enviar-pdf";
 import { SessionGuard } from "../auth/session/session.guard";
 import { CsrfGuard } from "../auth/csrf/csrf.guard";
 import { AuthorizationGuard } from "../auth/authorization/authorization.guard";
@@ -340,6 +342,46 @@ export class FolhaController {
     @Req() req: Request,
   ) {
     return this.folha.pessoa(folhaId, folhaPessoaId, this.ctx(actor, req));
+  }
+
+  @Get(":folhaId/pessoas/:folhaPessoaId/pdf")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "read")
+  @ApiOperation({ summary: "PDF da prévia da pessoa (conferência)" })
+  async pdfDaPessoa(
+    @Param("folhaId", UUID) folhaId: string,
+    @Param("folhaPessoaId", UUID) folhaPessoaId: string,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const p = await this.folha.pdfDaPessoa(
+      folhaId,
+      folhaPessoaId,
+      this.ctx(actor, req),
+    );
+    enviarPdf(res, p.nome, p.bytes);
+  }
+
+  @Post(":folhaId/pessoas/:folhaPessoaId/observacao")
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "alter")
+  @Header("Cache-Control", "no-store")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Observação do RH para a contabilidade" })
+  observacao(
+    @Param("folhaId", UUID) folhaId: string,
+    @Param("folhaPessoaId", UUID) folhaPessoaId: string,
+    @Body() corpo: unknown,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.folha.observacao(
+      folhaId,
+      folhaPessoaId,
+      objeto(corpo),
+      this.ctx(actor, req),
+    );
   }
 
   @Post(":folhaId/pessoas/:folhaPessoaId/remover")

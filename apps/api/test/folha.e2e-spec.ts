@@ -1741,4 +1741,140 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       expect(c.irrf).not.toBeNull();
     });
   });
+
+  describe("paridade — tela da pessoa (entrega 5)", () => {
+    const folhaDe = (competencia: string) =>
+      prisma.folhaPagamento.findFirstOrThrow({
+        where: {
+          empresaId: empresaA,
+          competencia: new Date(`${competencia}-01T00:00:00Z`),
+          excluidaEm: null,
+        },
+      });
+    const fpDe = async (folha: string, vinculoId: string) =>
+      (
+        await prisma.folhaPessoa.findFirstOrThrow({
+          where: { folhaId: folha, vinculoId, removidaEm: null },
+        })
+      ).id;
+    type Previa = {
+      colunas: { id: string; codigo: string; grupo: string }[];
+      celulas: Record<string, { centavos: number; calculado?: number | null }>;
+      comparacao: { folhaId: string; competencia: string } | null;
+      ultimosMeses: { folhaId: string; competencia: string }[];
+      lista: { folhaPessoaId: string; alerta: string | null }[];
+      salarioCadastro: number | null;
+      proporcional: Record<string, number> | null;
+      observacao: string | null;
+    };
+
+    it("células, proporcional, lista com alerta e últimos meses", async () => {
+      const junho = await folhaDe("2026-06");
+      const pessoas = await prisma.folhaPessoa.findMany({
+        where: { folhaId: junho.id, removidaEm: null },
+        include: { vinculo: { select: { dataAdmissao: true } } },
+      });
+      const novato = pessoas.find(
+        (x) =>
+          x.vinculo.dataAdmissao?.toISOString().slice(0, 10) === "2026-06-16",
+      )!;
+      const r = (
+        await get(`/v1/folha/${junho.id}/pessoas/${novato.id}`, rhA).expect(200)
+      ).body as Previa;
+      expect(r.proporcional).toEqual({
+        dia: 16,
+        dias: 15,
+        cheio: 300000,
+        sugerido: 150000,
+      });
+      expect(r.salarioCadastro).toBe(300000);
+      const salario = r.colunas.find((c) => c.codigo === "SALARIO_BASE")!;
+      expect(r.celulas[salario.id]!.centavos).toBe(150000);
+      const inss = r.colunas.find((c) => c.codigo === "INSS")!;
+      expect(r.celulas[inss.id]!.calculado).toBe(11250);
+      expect(r.lista).toHaveLength(pessoas.length);
+      const fp1 = await fpDe(junho.id, p1.vinculoId);
+      expect(r.lista.find((x) => x.folhaPessoaId === fp1)!.alerta).toBe(
+        "divergente",
+      );
+      expect(r.ultimosMeses[0]!.folhaId).toBe(junho.id);
+      expect(r.observacao).toBeNull();
+
+      const atual = await folhaDe(COMPETENCIA);
+      const d = (
+        await get(
+          `/v1/folha/${atual.id}/pessoas/${await fpDe(atual.id, p1.vinculoId)}`,
+          financeiroA,
+        ).expect(200)
+      ).body as Previa;
+      expect(d.ultimosMeses[0]!.folhaId).toBe(atual.id);
+      expect(d.ultimosMeses.map((m) => m.folhaId)).toContain(junho.id);
+      expect(d.ultimosMeses.length).toBeLessThanOrEqual(5);
+      expect(d.comparacao!.folhaId).toBe(d.ultimosMeses[1]!.folhaId);
+      expect(d.proporcional).toBeNull();
+    });
+
+    it("observação para a contabilidade: grava, limita, trilha sem texto", async () => {
+      const junho = await folhaDe("2026-06");
+      const fp = await fpDe(junho.id, p2.vinculoId);
+      const rota = `/v1/folha/${junho.id}/pessoas/${fp}/observacao`;
+      const texto = "Conferir adiantamento sintético de teste.";
+      const r = await post(rota, rhA).send({ texto }).expect(200);
+      expect(r.body.observacao).toBe(texto);
+      const g = await get(`/v1/folha/${junho.id}/pessoas/${fp}`, dpA).expect(
+        200,
+      );
+      expect(g.body.observacao).toBe(texto);
+      await post(rota, rhA)
+        .send({ texto: "x".repeat(1001) })
+        .expect(422);
+      expect([403, 404]).toContain(
+        (await post(rota, financeiroA).send({ texto: "a" })).status,
+      );
+      await post(rota, rhB).send({ texto: "a" }).expect(404);
+      const trilha = await prisma.auditEvent.findMany({
+        where: {
+          action: "folha_pessoa_observacao_alterada",
+          resourceId: fp,
+        },
+      });
+      expect(trilha).toHaveLength(1);
+      expect(JSON.stringify(trilha)).not.toContain("adiantamento");
+      await post(rota, dpA).send({ texto: "  " }).expect(200);
+      expect(
+        (await get(`/v1/folha/${junho.id}/pessoas/${fp}`, rhA)).body.observacao,
+      ).toBeNull();
+      const ANO_SEGUINTE = Number(HOJE.slice(0, 4)) + 1;
+      const abril = await folhaDe(`${ANO_SEGUINTE}-04`);
+      const fpAbril = await fpDe(abril.id, p1.vinculoId);
+      const fechada = await post(
+        `/v1/folha/${abril.id}/pessoas/${fpAbril}/observacao`,
+        rhA,
+      )
+        .send({ texto: "a" })
+        .expect(409);
+      expect(fechada.body.codigo).toBe("folha_travada");
+    });
+
+    it("PDF da prévia: conferência, leitura pelo financeiro, outra empresa não", async () => {
+      const junho = await folhaDe("2026-06");
+      const fp = await fpDe(junho.id, p1.vinculoId);
+      const baixar = (cred: Credencial) =>
+        agent()
+          .get(`/v1/folha/${junho.id}/pessoas/${fp}/pdf`)
+          .set("Cookie", cred.cookie)
+          .buffer(true)
+          .parse((res, cb) => {
+            const partes: Buffer[] = [];
+            res.on("data", (c: Buffer) => partes.push(c));
+            res.on("end", () => cb(null, Buffer.concat(partes)));
+          });
+      const r = await baixar(financeiroA).expect(200);
+      expect(r.headers["content-type"]).toBe("application/pdf");
+      expect(r.headers["cache-control"]).toContain("no-store");
+      expect((r.body as Buffer).subarray(0, 5).toString()).toBe("%PDF-");
+      expect(r.headers["content-disposition"]).toContain("previa-2026-06");
+      expect((await baixar(rhB)).status).toBe(404);
+    });
+  });
 });

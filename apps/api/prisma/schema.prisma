@@ -999,6 +999,7 @@ enum AuditAction {
   folha_sincronizada             @map("folha.sincronizada")
   folha_pessoas_incluidas        @map("folha.pessoas.incluidas")
   folha_pessoa_removida          @map("folha.pessoa.removida")
+  folha_pessoa_observacao_alterada @map("folha.pessoa.observacao_alterada")
   folha_lancamento_registrado    @map("folha.lancamento.registrado")
   folha_lancamento_alterado      @map("folha.lancamento.alterado")
   folha_lancamento_removido      @map("folha.lancamento.removido")
@@ -6264,6 +6265,8 @@ model FolhaPessoa {
   removidaEm    DateTime? @map("removida_em")
   removidaPorId String?   @map("removida_por_id")
   motivoRemocao String?   @map("motivo_remocao")
+  /// T258 (entrega 5) — observação do RH para a contabilidade (P-41).
+  observacao    String?
 
   folha       FolhaPagamento    @relation(fields: [folhaId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)
   vinculo     VinculoFuncional  @relation(fields: [vinculoId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)

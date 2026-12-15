@@ -9,31 +9,44 @@ import { useCallback, useEffect, useId, useState } from "react";
 import type {
   CalculoDaPessoa,
   ClienteDaFolha,
+  GrupoDaColuna,
   ItemDoCalculo,
   LancamentoDaFolha,
   PreviaDaPessoa,
+  ResultadoDoCalculo,
   RubricaDaFolha,
 } from "../../api/folhaClient";
 import { Button, FormField, Modal, StatusBadge } from "../../components";
 import {
   formatarCompetenciaPorExtenso,
   formatarDiaCivil,
-  formatarInstante,
 } from "../../format/data";
 import { formatarCentavos } from "../../format/moeda";
 import { plural } from "../../format/plural";
-import {
-  IconeAvancar,
-  IconeEditar,
-  IconeInformacao,
-  IconeMais,
-  IconeRemover,
-  IconeVoltar,
-} from "../../ui/icones";
+import { IconeInformacao } from "../../ui/icones";
 import { Esqueleto } from "../../ui/movimento";
 import { rotuloDoTipoDeAusencia } from "../calendario/regrasDoCalendario";
 import { rotuloDoVinculo } from "../portal/textosDoPortal";
-import { JanelaDeJustificativa, NumerosDaFolha, Voltar } from "./comunsDaFolha";
+import { MenuDeAcoes } from "../dashboard/MenuDeAcoes";
+import { baixarArquivo } from "../dashboard/exportacao";
+import {
+  JanelaDeJustificativa,
+  Voltar,
+  exportarPreviaDaPessoa,
+} from "./comunsDaFolha";
+import {
+  AlertasDaPessoa,
+  Avatar,
+  BlocoDoGrupo,
+  CartaoDoLiquido,
+  DadosDoCadastro,
+  NavegacaoDasPessoas,
+  ObservacaoDaPessoa,
+  TOM_DO_VINCULO,
+  UltimosMeses,
+  maiorDesconto,
+} from "./PartesDaPessoa";
+import { BLOCOS, efeitoNoLiquido, rotuloDaColuna } from "./regrasDaPessoa";
 import {
   CONFERENCIA,
   FOLHA_TITULO_ID,
@@ -44,14 +57,19 @@ import {
   centavosParaCampo,
   mensagemDoCampo,
   mensagemDoErro,
+  textoDoCalculo,
   valorParaApi,
 } from "./textosDaFolha";
 
 const AUTOMATICAS = new Set(["cadastro", "beneficio"]);
 
 type Janela =
-  | { tipo: "novo" }
-  | { tipo: "ajustar"; lancamento: LancamentoDaFolha }
+  | { tipo: "novo"; grupo: GrupoDaColuna }
+  | {
+      tipo: "ajustar";
+      lancamento: LancamentoDaFolha;
+      valorInicial?: number | undefined;
+    }
   | { tipo: "remover"; lancamento: LancamentoDaFolha }
   | { tipo: "tirar" }
   | null;
@@ -62,6 +80,7 @@ export function PreviaDaPessoaTela({
   folhaPessoaId,
   onVoltar,
   onAbrirPessoa,
+  onAbrirFolha,
   onAbrirFicha,
   onAviso,
 }: {
@@ -70,6 +89,7 @@ export function PreviaDaPessoaTela({
   readonly folhaPessoaId: string;
   readonly onVoltar: () => void;
   readonly onAbrirPessoa: (folhaPessoaId: string) => void;
+  readonly onAbrirFolha: (folhaId: string) => void;
   readonly onAbrirFicha: (colaboradorId: string) => void;
   readonly onAviso: (titulo: string, tom?: "sucesso" | "erro") => void;
 }) {
@@ -82,6 +102,18 @@ export function PreviaDaPessoaTela({
   const [camposDaJanela, setCamposDaJanela] = useState<
     Readonly<Record<string, string>>
   >({});
+  // Entrega 5 — edição na linha: o que se digita, o último salvo (desfazer).
+  const [digitando, setDigitando] = useState<{
+    rubricaId: string;
+    centavos: number;
+  } | null>(null);
+  const [salvo, setSalvo] = useState<{
+    coluna: RubricaDaFolha;
+    de: number;
+    para: number;
+  } | null>(null);
+  const [gravando, setGravando] = useState(false);
+  const [mensagem, setMensagem] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     setFalhou(null);
@@ -141,6 +173,86 @@ export function PreviaDaPessoaTela({
     }
   }
 
+  /** Grava uma célula (o valor visto vai junto) e recarrega a prévia. */
+  async function gravar(
+    c: RubricaDaFolha,
+    de: number,
+    para: number,
+    desfazendo = false,
+  ) {
+    if (gravando) return;
+    setGravando(true);
+    setMensagem(null);
+    try {
+      const r = await cliente.gravarCelulas(folhaId, {
+        celulas: [{ folhaPessoaId, rubricaId: c.id, de, para }],
+      });
+      if (r.ok) setSalvo(desfazendo ? null : { coluna: c, de, para });
+      else {
+        setSalvo(null);
+        setMensagem(
+          "O valor mudou em outra aba ou por outra pessoa. Os dados foram recarregados: confira e digite de novo.",
+        );
+      }
+      await carregar();
+    } catch (e) {
+      setSalvo(null);
+      setMensagem(mensagemDoErro(e, "Não foi possível salvar o valor."));
+      await carregar();
+    } finally {
+      setGravando(false);
+    }
+  }
+
+  async function usarCalculo(rubricaId: string) {
+    if (!previa || gravando) return;
+    setGravando(true);
+    setMensagem(null);
+    try {
+      const r: ResultadoDoCalculo = await cliente.calcular(folhaId, {
+        versao: previa.versao,
+        folhaPessoaIds: [folhaPessoaId],
+        usar: [{ folhaPessoaId, rubricaId }],
+      });
+      setSalvo(null);
+      onAviso(textoDoCalculo(r));
+      await carregar();
+    } catch (e) {
+      setMensagem(mensagemDoErro(e, "Não foi possível usar o cálculo."));
+      await carregar();
+    } finally {
+      setGravando(false);
+    }
+  }
+
+  async function baixarPdf() {
+    try {
+      const a = await cliente.pdfDaPessoa(folhaId, folhaPessoaId);
+      baixarArquivo(a.blob, a.nome, "application/pdf");
+    } catch {
+      onAviso("Não foi possível gerar o PDF.", "erro");
+    }
+  }
+
+  async function baixarExcel(p: PreviaDaPessoa) {
+    const erro = await exportarPreviaDaPessoa(p);
+    if (erro) onAviso(erro, "erro");
+  }
+
+  async function salvarObservacao(texto: string): Promise<boolean> {
+    try {
+      const r = await cliente.observacao(folhaId, folhaPessoaId, texto);
+      setPrevia((x) => (x ? { ...x, observacao: r.observacao } : x));
+      return true;
+    } catch (e) {
+      onAviso(
+        mensagemDoErro(e, "Não foi possível salvar a observação."),
+        "erro",
+      );
+      return false;
+    }
+  }
+
   if (falhou) {
     return (
       <div className="folha">
@@ -171,272 +283,277 @@ export function PreviaDaPessoaTela({
   const disponiveis = rubricas.filter(
     (r) => r.ativa && !r.automatica && r.editavel !== false,
   );
+  const efeito = efeitoNoLiquido(previa.colunas, previa.celulas, digitando);
+  const maior = p.totais.liquido < 0 ? maiorDesconto(previa) : null;
+  const salario = previa.lancamentos.find((l) => l.codigo === "SALARIO_BASE");
+  // As que viraram cartão de alerta não se repetem na lista.
+  const cobertas = new Set([
+    "liquido_negativo",
+    "encargo_divergente",
+    "desligado_no_mes",
+    ...(previa.proporcional ? ["admitido_no_mes"] : []),
+  ]);
+  const outras = p.inconsistencias.filter((i) => !cobertas.has(i.codigo));
+  const acoesDoMenu = [
+    {
+      id: "pdf",
+      rotulo: "Baixar prévia em PDF",
+      descricao: "Conferência interna, com a observação",
+      aoEscolher: () => void baixarPdf(),
+    },
+    {
+      id: "excel",
+      rotulo: "Baixar prévia em Excel",
+      descricao: "Colunas, mês anterior e cálculo",
+      aoEscolher: () => void baixarExcel(previa),
+    },
+    {
+      id: "cadastro",
+      rotulo: "Abrir cadastro da pessoa",
+      descricao: "Salário, contrato e lotação",
+      aoEscolher: () => onAbrirFicha(p.colaboradorId),
+    },
+    ...(editar
+      ? [
+          {
+            id: "tirar",
+            rotulo: "Tirar desta competência",
+            descricao: `Só na folha de ${mes}`,
+            aoEscolher: () => setJanela({ tipo: "tirar" }),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <div className="folha">
       <Voltar rotulo={`Folha de ${mes}`} onClick={onVoltar} />
       <header className="folha__cabecalho">
-        <div className="folha__titulos">
-          <h1 id={FOLHA_TITULO_ID} className="folha__titulo" tabIndex={-1}>
-            {p.nome}
-            <StatusBadge variant={situacao.tom}>{situacao.rotulo}</StatusBadge>
-          </h1>
-          <p className="folha__subtitulo">
-            {[
-              previa.situacao === "fechada"
-                ? `Folha de ${mes}`
-                : `Prévia de ${mes}`,
-              rotuloDoVinculo(p.tipoVinculo),
-              p.cargo,
-              p.departamento,
-              p.matricula ? `Matrícula ${p.matricula}` : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
+        <div className="folha__titulos folha__titulos--pessoa">
+          <Avatar nome={p.nome} />
+          <div>
+            <h1 id={FOLHA_TITULO_ID} className="folha__titulo" tabIndex={-1}>
+              {p.nome}
+              <StatusBadge variant={TOM_DO_VINCULO[p.tipoVinculo] ?? "neutral"}>
+                {rotuloDoVinculo(p.tipoVinculo)}
+              </StatusBadge>
+              <StatusBadge variant={situacao.tom}>
+                {situacao.rotulo}
+              </StatusBadge>
+            </h1>
+            <p className="folha__subtitulo">
+              {[
+                p.cargo,
+                p.departamento,
+                p.matricula ? `Matrícula ${p.matricula}` : null,
+                `Folha de ${mes}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
         </div>
         <div className="folha__acoes">
-          <div className="folha__navegacao-pessoas">
-            <Button
-              variant="subtle"
-              aria-label="Pessoa anterior"
-              disabled={!previa.anterior}
-              onClick={() => previa.anterior && onAbrirPessoa(previa.anterior)}
-            >
-              <IconeVoltar tamanho={16} />
-            </Button>
-            <Button
-              variant="subtle"
-              aria-label="Próxima pessoa"
-              disabled={!previa.proxima}
-              onClick={() => previa.proxima && onAbrirPessoa(previa.proxima)}
-            >
-              <IconeAvancar tamanho={16} />
-            </Button>
-          </div>
-          <Button
-            variant="secondary"
-            onClick={() => onAbrirFicha(p.colaboradorId)}
-          >
-            Abrir ficha
-          </Button>
-          {editar ? (
-            <>
-              <Button
-                variant="secondary"
-                onClick={() => setJanela({ tipo: "tirar" })}
-              >
-                Tirar desta competência
-              </Button>
-              <Button onClick={() => setJanela({ tipo: "novo" })}>
-                <IconeMais tamanho={16} />
-                Novo lançamento
-              </Button>
-            </>
-          ) : null}
+          <span className="folha__salvo" aria-live="polite">
+            {gravando ? (
+              "Salvando…"
+            ) : mensagem ? (
+              <span className="folha__negativo" role="alert">
+                {mensagem}
+              </span>
+            ) : salvo ? (
+              <>
+                {`Salvo: ${rotuloDaColuna(salvo.coluna, p.tipoVinculo)}`}
+                {editar ? (
+                  <Button
+                    variant="subtle"
+                    onClick={() =>
+                      void gravar(salvo.coluna, salvo.para, salvo.de, true)
+                    }
+                  >
+                    Desfazer
+                  </Button>
+                ) : null}
+              </>
+            ) : null}
+          </span>
+          <NavegacaoDasPessoas
+            lista={previa.lista}
+            atual={folhaPessoaId}
+            onAbrir={onAbrirPessoa}
+          />
+          <MenuDeAcoes assunto={p.nome} nome="Mais ações" acoes={acoesDoMenu} />
         </div>
       </header>
 
-      <NumerosDaFolha totais={p.totais} />
-      {previa.mesAnterior ? (
-        <p className="folha__suave">
-          {`Líquido de ${formatarCompetenciaPorExtenso(previa.mesAnterior.competencia)}: ${formatarCentavos(previa.mesAnterior.liquido)}.`}
-        </p>
-      ) : null}
+      <div className="folha__pessoa-grade">
+        <div className="folha__pessoa-principal">
+          <AlertasDaPessoa
+            previa={previa}
+            editar={editar}
+            ocupado={gravando || ocupado}
+            acoes={{
+              onCorrigirDesconto: () =>
+                document
+                  .querySelector<HTMLInputElement>(
+                    '[data-maior-desconto="true"]',
+                  )
+                  ?.focus(),
+              onUsarCalculo: (id) => void usarCalculo(id),
+              onPagarMesCheio: () =>
+                salario &&
+                setJanela({
+                  tipo: "ajustar",
+                  lancamento: salario,
+                  valorInicial: previa.proporcional?.cheio,
+                }),
+              onUsarSugerido: () =>
+                salario &&
+                setJanela({
+                  tipo: "ajustar",
+                  lancamento: salario,
+                  valorInicial: previa.proporcional?.sugerido,
+                }),
+              onTirar: () => setJanela({ tipo: "tirar" }),
+              onAbrirFolha: onVoltar,
+            }}
+          />
 
-      {p.inconsistencias.length > 0 ? (
-        <section className="folha__secao" aria-labelledby="previa-conferencia">
-          <div className="folha__secao-titulo">
-            <h2 id="previa-conferencia">Conferência</h2>
-          </div>
-          <ul className="folha__lista">
-            {p.inconsistencias.map((i) => (
-              <li key={i.codigo}>
-                <span className="folha__item">
-                  <strong>{CONFERENCIA[i.codigo].titulo}</strong>
-                  <span className="folha__suave">
-                    {CONFERENCIA[i.codigo].texto}
-                  </span>
-                </span>
-                <StatusBadge
-                  variant={i.nivel === "bloqueia" ? "danger" : "warning"}
-                >
-                  {i.nivel === "bloqueia" ? "Bloqueio" : "Alerta"}
-                </StatusBadge>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <section className="folha__secao" aria-labelledby="previa-lancamentos">
-        <div className="folha__secao-titulo">
-          <h2 id="previa-lancamentos">Lançamentos</h2>
-          <span className="folha__suave">
-            {plural(previa.lancamentos.length, "lançamento", "lançamentos")}
-          </span>
-        </div>
-        {previa.lancamentos.length === 0 ? (
-          <div className="folha__vazio">
-            <strong>Nenhum lançamento</strong>
-            <span>
-              Sem salário na linha do tempo salarial e sem valores de Benefícios
-              neste mês.
-            </span>
-          </div>
-        ) : (
-          <div className="folha__tabela-caixa">
-            <table className="folha__tabela" aria-label="Lançamentos da pessoa">
-              <thead>
-                <tr>
-                  <th scope="col">Rubrica</th>
-                  <th scope="col" className="folha__so-tela-larga">
-                    Origem
-                  </th>
-                  <th scope="col" className="folha__valor">
-                    Valor
-                  </th>
-                  {editar ? (
-                    <th scope="col">
-                      <span className="folha__suave">Ações</span>
-                    </th>
-                  ) : null}
-                </tr>
-              </thead>
-              <tbody>
-                {previa.lancamentos.map((l) => (
-                  <tr key={l.id}>
-                    <td>
-                      <span className="folha__pessoa">
-                        <strong>{l.rubrica}</strong>
-                        <span className="folha__suave">
-                          {[
-                            NATUREZA_DA_RUBRICA[l.natureza],
-                            l.descricao,
-                            l.quantidade
-                              ? `Quantidade ${l.quantidade.replace(".", ",")}`
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </span>
-                        <span className="folha__so-celular folha__suave">
-                          {`Origem: ${ORIGEM_DO_LANCAMENTO[l.origem]}${l.editadoManualmente ? " · ajustado" : ""}`}
-                        </span>
-                        <details className="folha__detalhes">
-                          <summary>Memória e histórico</summary>
-                          <p className="folha__suave">{l.memoria}</p>
-                          <ul className="folha__historico-do-lancamento">
-                            {l.historico.map((h, i) => (
-                              <li key={`${h.em}-${i}`}>
-                                {`${formatarInstante(h.em)} · ${h.acao === "criado" ? "Lançado" : h.acao === "alterado" ? "Ajustado" : "Removido"}${h.valorAnterior !== null && h.acao === "alterado" ? ` de ${formatarCentavos(h.valorAnterior)}` : ""}${h.valorNovo !== null ? ` para ${formatarCentavos(h.valorNovo)}` : ""}${h.por ? ` · ${h.por}` : ""}${h.justificativa ? ` · “${h.justificativa}”` : ""}`}
-                              </li>
-                            ))}
-                          </ul>
-                        </details>
+          {outras.length > 0 ? (
+            <section
+              className="folha__secao"
+              aria-labelledby="previa-conferencia"
+            >
+              <div className="folha__secao-titulo">
+                <h2 id="previa-conferencia">Conferência</h2>
+              </div>
+              <ul className="folha__lista">
+                {outras.map((i) => (
+                  <li key={i.codigo}>
+                    <span className="folha__item">
+                      <strong>{CONFERENCIA[i.codigo].titulo}</strong>
+                      <span className="folha__suave">
+                        {CONFERENCIA[i.codigo].texto}
                       </span>
-                    </td>
-                    <td className="folha__so-tela-larga">
-                      <span className="folha__selos">
-                        <StatusBadge variant="neutral">
-                          {ORIGEM_DO_LANCAMENTO[l.origem]}
-                        </StatusBadge>
-                        {l.editadoManualmente ? (
-                          <StatusBadge variant="warning">Ajustado</StatusBadge>
-                        ) : null}
-                      </span>
-                    </td>
-                    <td
-                      className={`folha__valor${l.natureza === "desconto" ? " folha__negativo" : ""}`}
+                    </span>
+                    <StatusBadge
+                      variant={i.nivel === "bloqueia" ? "danger" : "warning"}
                     >
-                      {`${l.natureza === "desconto" ? "− " : ""}${formatarCentavos(l.centavos)}`}
-                    </td>
-                    {editar ? (
-                      <td>
-                        <span className="folha__selos">
-                          <Button
-                            variant="subtle"
-                            aria-label={`Ajustar ${l.rubrica}`}
-                            onClick={() =>
-                              setJanela({ tipo: "ajustar", lancamento: l })
-                            }
-                          >
-                            <IconeEditar tamanho={16} />
-                          </Button>
-                          <Button
-                            variant="subtle"
-                            aria-label={`Remover ${l.rubrica}`}
-                            onClick={() =>
-                              setJanela({ tipo: "remover", lancamento: l })
-                            }
-                          >
-                            <IconeRemover tamanho={16} />
-                          </Button>
-                        </span>
-                      </td>
-                    ) : null}
-                  </tr>
+                      {i.nivel === "bloqueia" ? "Bloqueio" : "Alerta"}
+                    </StatusBadge>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+              </ul>
+            </section>
+          ) : null}
 
-      <section className="folha__secao" aria-labelledby="previa-ocorrencias">
-        <div className="folha__secao-titulo">
-          <h2 id="previa-ocorrencias">Ocorrências do mês</h2>
-        </div>
-        {p.ocorrencias.length === 0 ? (
-          <p className="folha__suave">
-            Sem férias nem ausências aprovadas no mês.
-          </p>
-        ) : (
-          <ul className="folha__lista" aria-label="Ocorrências do mês">
-            {p.ocorrencias.map((o) => (
-              <li key={o.ausenciaId}>
-                <span className="folha__item">
-                  <strong>{rotuloDoTipoDeAusencia(o.tipo)}</strong>
-                  <span className="folha__suave">
-                    {`${formatarDiaCivil(o.inicio)} a ${o.fim ? formatarDiaCivil(o.fim) : "sem data de fim"}`}
-                  </span>
-                </span>
-                <span className="folha__suave">
-                  {`${plural(o.diasNoMes, "dia", "dias")} no mês · sem valor na folha`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {p.calculo ? <ComoCalculou calculo={p.calculo} /> : null}
-
-      <section className="folha__secao" aria-labelledby="previa-memoria">
-        <div className="folha__secao-titulo">
-          <h2 id="previa-memoria">Memória de cálculo</h2>
-        </div>
-        <ul className="folha__memoria">
-          {previa.memoria.map((linha, i) => (
-            <li key={i}>{linha}</li>
+          {BLOCOS.map((g) => (
+            <BlocoDoGrupo
+              key={g}
+              grupo={g}
+              previa={previa}
+              editar={editar}
+              ocupado={gravando || ocupado}
+              digitando={digitando}
+              maiorDesconto={maior?.id ?? null}
+              acoes={{
+                onDigitar: (rubricaId, centavos) =>
+                  setDigitando(
+                    centavos === null ? null : { rubricaId, centavos },
+                  ),
+                onGravar: (c, de, para) => void gravar(c, de, para),
+                onAjustar: (l) => setJanela({ tipo: "ajustar", lancamento: l }),
+                onRemover: (l) => setJanela({ tipo: "remover", lancamento: l }),
+                onUsarCalculo: (id) => void usarCalculo(id),
+                onIncluir: (grupo) => setJanela({ tipo: "novo", grupo }),
+              }}
+            />
           ))}
-        </ul>
-        <p className="folha__nota">
-          <IconeInformacao tamanho={16} />
-          <span>
-            Líquido = proventos − descontos. Informativos (como o FGTS) não
-            mudam o líquido. O Evolli calcula INSS e IRRF só para conferência: o
-            valor oficial é o da contabilidade.
-          </span>
-        </p>
-      </section>
+
+          <section
+            className="folha__secao"
+            aria-labelledby="previa-ocorrencias"
+          >
+            <div className="folha__secao-titulo">
+              <h2 id="previa-ocorrencias">Ocorrências do mês</h2>
+            </div>
+            {p.ocorrencias.length === 0 ? (
+              <p className="folha__suave">
+                Sem férias nem ausências aprovadas no mês.
+              </p>
+            ) : (
+              <ul className="folha__lista" aria-label="Ocorrências do mês">
+                {p.ocorrencias.map((o) => (
+                  <li key={o.ausenciaId}>
+                    <span className="folha__item">
+                      <strong>{rotuloDoTipoDeAusencia(o.tipo)}</strong>
+                      <span className="folha__suave">
+                        {`${formatarDiaCivil(o.inicio)} a ${o.fim ? formatarDiaCivil(o.fim) : "sem data de fim"}`}
+                      </span>
+                    </span>
+                    <span className="folha__suave">
+                      {`${plural(o.diasNoMes, "dia", "dias")} no mês · sem valor na folha`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <UltimosMeses previa={previa} onAbrirFolha={onAbrirFolha} />
+
+          <details className="folha__secao folha__memoria-final">
+            <summary>Memória de cálculo do líquido</summary>
+            <ul className="folha__memoria">
+              {previa.memoria.map((linha, i) => (
+                <li key={i}>{linha}</li>
+              ))}
+            </ul>
+            <p className="folha__nota">
+              <IconeInformacao tamanho={16} />
+              <span>
+                Líquido = proventos − descontos. Informativos (como o FGTS) não
+                mudam o líquido. O Evolli calcula INSS e IRRF só para
+                conferência: o valor oficial é o da contabilidade.
+              </span>
+            </p>
+          </details>
+        </div>
+
+        <aside className="folha__pessoa-lateral" aria-label="Resumo da pessoa">
+          <CartaoDoLiquido
+            previa={previa}
+            efeito={efeito}
+            digitando={digitando}
+          />
+          {p.calculo ? <ComoCalculou calculo={p.calculo} /> : null}
+          <DadosDoCadastro
+            previa={previa}
+            editar={editar}
+            onAbrirFicha={() => onAbrirFicha(p.colaboradorId)}
+          />
+          <ObservacaoDaPessoa
+            key={`${folhaPessoaId}-${previa.observacao ?? ""}`}
+            valor={previa.observacao}
+            editar={editar}
+            onSalvar={salvarObservacao}
+          />
+        </aside>
+      </div>
 
       {/* ------------------------------------------------------ janelas */}
       {janela?.tipo === "novo" || janela?.tipo === "ajustar" ? (
         <JanelaDoLancamento
-          key={janela.tipo === "ajustar" ? janela.lancamento.id : "novo"}
-          rubricas={disponiveis}
+          key={janela.tipo === "ajustar" ? janela.lancamento.id : janela.grupo}
+          rubricas={
+            janela.tipo === "novo"
+              ? disponiveis.filter((r) => r.grupo === janela.grupo)
+              : disponiveis
+          }
           lancamento={janela.tipo === "ajustar" ? janela.lancamento : null}
+          {...(janela.tipo === "ajustar" && janela.valorInicial !== undefined
+            ? { valorInicial: janela.valorInicial }
+            : {})}
           ocupado={ocupado}
           erro={erroDaJanela}
           campos={camposDaJanela}
@@ -578,6 +695,7 @@ export function PreviaDaPessoaTela({
 function JanelaDoLancamento({
   rubricas,
   lancamento,
+  valorInicial,
   ocupado,
   erro,
   campos,
@@ -586,6 +704,8 @@ function JanelaDoLancamento({
 }: {
   readonly rubricas: readonly RubricaDaFolha[];
   readonly lancamento: LancamentoDaFolha | null;
+  /** O valor sugerido no campo (ex.: o mês cheio da admissão). */
+  readonly valorInicial?: number;
   readonly ocupado: boolean;
   readonly erro: string | null;
   readonly campos: Readonly<Record<string, string>>;
@@ -601,7 +721,11 @@ function JanelaDoLancamento({
   const id = useId();
   const [rubricaId, setRubricaId] = useState(lancamento?.rubricaId ?? "");
   const [valor, setValor] = useState(
-    lancamento ? centavosParaCampo(lancamento.centavos) : "",
+    valorInicial !== undefined
+      ? centavosParaCampo(valorInicial)
+      : lancamento
+        ? centavosParaCampo(lancamento.centavos)
+        : "",
   );
   const [quantidade, setQuantidade] = useState(
     lancamento?.quantidade?.replace(".", ",") ?? "",

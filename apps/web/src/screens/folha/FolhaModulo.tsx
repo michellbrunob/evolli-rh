@@ -143,6 +143,7 @@ export function FolhaModulo({
         onAbrirPessoa={(folhaPessoaId) =>
           irPara({ tela: "pessoa", folhaId: rota.folhaId, folhaPessoaId })
         }
+        onAbrirFolha={(folhaId) => irPara({ tela: "folha", folhaId })}
         onAbrirFicha={onAbrirFicha}
         onAviso={avisar}
       />

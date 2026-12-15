@@ -15,7 +15,10 @@ export interface ArquivoPdf {
   readonly nome: string;
 }
 
-async function baixarPdf(rota: string, padrao: string): Promise<ArquivoPdf> {
+export async function baixarPdf(
+  rota: string,
+  padrao: string,
+): Promise<ArquivoPdf> {
   const res = await fetch(`/v1${rota}`, {
     credentials: "same-origin",
     cache: "no-store",

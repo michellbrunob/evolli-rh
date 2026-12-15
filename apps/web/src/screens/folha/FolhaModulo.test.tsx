@@ -203,6 +203,56 @@ function previaSintetica(): PreviaDaPessoa {
     anterior: null,
     proxima: PESSOA_2,
     permissoes: { editar: true },
+    dataPagamento: "2026-12-05",
+    colunas: colunasSinteticas().colunas.filter(
+      (c) => c.ativa,
+    ) as unknown as PreviaDaPessoa["colunas"],
+    celulas: {
+      r1: {
+        ...celulaFalsa(200000, false, "automatica"),
+        origem: "cadastro",
+      },
+      r5: celulaFalsa(0, true),
+      r2: celulaFalsa(0, true),
+      r3: celulaFalsa(0, false, "coluna"),
+    } as unknown as PreviaDaPessoa["celulas"],
+    comparacao: {
+      folhaId: "f-ant",
+      competencia: "2026-10",
+      liquido: 190000,
+      valores: { r1: 190000 },
+    },
+    ultimosMeses: [
+      {
+        folhaId: FOLHA_ID,
+        competencia: "2026-11",
+        situacao: "aberta",
+        liquido: 200000,
+      },
+      {
+        folhaId: "f-ant",
+        competencia: "2026-10",
+        situacao: "fechada",
+        liquido: 190000,
+      },
+    ],
+    lista: [
+      {
+        folhaPessoaId: PESSOA_1,
+        nome: "Pessoa Sintética Um",
+        liquido: 200000,
+        alerta: null,
+      },
+      {
+        folhaPessoaId: PESSOA_2,
+        nome: "Pessoa Sintética Dois",
+        liquido: 270000,
+        alerta: "digitado",
+      },
+    ],
+    salarioCadastro: 200000,
+    proporcional: null,
+    observacao: null,
   };
 }
 
@@ -385,33 +435,14 @@ function clienteFalso(): ClienteFalso {
       ],
     }),
     salvarConfiguracao: vi.fn(),
-    rubricas: vi.fn().mockResolvedValue([
-      {
-        id: "r1",
-        codigo: "SALARIO_BASE",
-        nome: "Salário base",
-        natureza: "provento",
-        sistema: true,
-        somenteInformada: false,
-        automatica: true,
-        ativa: true,
-      },
-      {
-        id: "r2",
-        codigo: "INSS",
-        nome: "INSS",
-        natureza: "desconto",
-        sistema: true,
-        somenteInformada: true,
-        automatica: false,
-        ativa: true,
-      },
-    ]),
+    rubricas: vi.fn().mockResolvedValue(colunasSinteticas().colunas),
     criarRubrica: vi.fn(),
     alterarRubrica: vi.fn(),
     colunas: vi.fn().mockResolvedValue(colunasSinteticas()),
     planilha: vi.fn().mockResolvedValue(planilhaSintetica()),
     calcular: vi.fn(),
+    observacao: vi.fn(),
+    pdfDaPessoa: vi.fn(),
     gravarCelulas: vi.fn(),
     salvarColunas: vi
       .fn()
@@ -932,8 +963,8 @@ describe("T258 — prévia individual", () => {
         name: /Pessoa Sintética Um/,
       }),
     ).toBeInTheDocument();
-    const tabela = screen.getByRole("table", { name: "Lançamentos da pessoa" });
-    expect(within(tabela).getByText("Cadastro")).toBeInTheDocument();
+    const tabela = screen.getByRole("table", { name: "Ganhos" });
+    expect(within(tabela).getByText(/^Cadastro · /)).toBeInTheDocument();
     expect(
       within(tabela).getByText("Salário da linha do tempo salarial."),
     ).toBeInTheDocument();
@@ -946,7 +977,7 @@ describe("T258 — prévia individual", () => {
   it("lança o INSS informado pela contabilidade", async () => {
     montar(`#/folha/${FOLHA_ID}/pessoas/${PESSOA_1}`);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Novo lançamento" }),
+      await screen.findByRole("button", { name: /Incluir desconto/ }),
     );
     const janela = await screen.findByRole("dialog", {
       name: "Novo lançamento",
@@ -1024,9 +1055,9 @@ describe("T258 — prévia individual", () => {
     });
     montar(`#/folha/${FOLHA_ID}/pessoas/${PESSOA_1}`);
     await screen.findByRole("heading", { level: 1 });
-    expect(
-      screen.queryByRole("button", { name: "Novo lançamento" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /Incluir/ })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: /Valor de/ })).toBeNull();
+    expect(screen.getByText("Em conferência · só leitura")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Ajustar/ })).toBeNull();
   });
 });
@@ -1515,5 +1546,229 @@ describe("cálculo de INSS e IRRF (entrega 4)", () => {
         "Isento pela tabela.",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("tela da pessoa (entrega 5)", () => {
+  const abrir = async () => {
+    montar(`#/folha/${FOLHA_ID}/pessoas/${PESSOA_1}`);
+    await screen.findByRole("heading", { level: 1 });
+  };
+
+  it("edita na linha com o líquido ao vivo, salva e desfaz", async () => {
+    cliente.gravarCelulas.mockResolvedValue({
+      ok: true,
+      conflitos: [],
+      gravadas: 1,
+      versao: 4,
+      linhas: [],
+    });
+    await abrir();
+    const campo = screen.getByRole("textbox", {
+      name: "Valor de Horas extras",
+    });
+    fireEvent.focus(campo);
+    fireEvent.change(campo, { target: { value: "100,00" } });
+    expect(screen.getByText("R$ 2.100,00")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "↑ R$ 100,00 com a mudança que você está fazendo agora.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.blur(campo);
+    await waitFor(() =>
+      expect(cliente.gravarCelulas).toHaveBeenCalledWith(FOLHA_ID, {
+        celulas: [
+          { folhaPessoaId: PESSOA_1, rubricaId: "r5", de: 0, para: 10000 },
+        ],
+      }),
+    );
+    expect(await screen.findByText("Salvo: Horas extras")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() =>
+      expect(cliente.gravarCelulas).toHaveBeenLastCalledWith(FOLHA_ID, {
+        celulas: [
+          { folhaPessoaId: PESSOA_1, rubricaId: "r5", de: 10000, para: 0 },
+        ],
+      }),
+    );
+  });
+
+  it("Esc desfaz a digitação; conflito avisa e recarrega", async () => {
+    cliente.gravarCelulas.mockResolvedValue({
+      ok: false,
+      conflitos: [{}],
+      gravadas: 0,
+      versao: null,
+      linhas: [],
+    });
+    await abrir();
+    const campo = screen.getByRole("textbox", {
+      name: "Valor de Horas extras",
+    });
+    fireEvent.focus(campo);
+    fireEvent.change(campo, { target: { value: "50" } });
+    fireEvent.keyDown(campo, { key: "Escape" });
+    expect(cliente.gravarCelulas).not.toHaveBeenCalled();
+    fireEvent.focus(campo);
+    fireEvent.change(campo, { target: { value: "50" } });
+    fireEvent.blur(campo);
+    expect(
+      await screen.findByText(/O valor mudou em outra aba/),
+    ).toBeInTheDocument();
+  });
+
+  it("compara com o mês anterior, mostra cadastro e últimos meses", async () => {
+    await abrir();
+    expect(
+      screen.getByText("↑ R$ 100,00 a mais que em outubro de 2026."),
+    ).toBeInTheDocument();
+    const ganhos = screen.getByRole("table", { name: "Ganhos" });
+    expect(
+      within(ganhos).getByRole("columnheader", { name: "out/2026" }),
+    ).toBeInTheDocument();
+    expect(within(ganhos).getByText("Vem do cadastro")).toBeInTheDocument();
+    expect(within(ganhos).getByText("+ R$ 100,00")).toBeInTheDocument();
+    expect(screen.getByText("Salário no cadastro")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "outubro de 2026" }));
+    expect(window.location.hash).toBe("#/folha/f-ant");
+  });
+
+  it("navega com busca e só com alerta", async () => {
+    await abrir();
+    fireEvent.click(screen.getByRole("button", { name: "1 de 2" }));
+    const painel = screen.getByRole("dialog", { name: "Pessoas desta folha" });
+    fireEvent.change(
+      within(painel).getByRole("searchbox", {
+        name: "Buscar pessoa nesta folha",
+      }),
+      { target: { value: "dois" } },
+    );
+    expect(within(painel).getByText("1 pessoa")).toBeInTheDocument();
+    fireEvent.click(
+      within(painel).getByRole("button", { name: "Só com alerta" }),
+    );
+    expect(within(painel).getByText("Ninguém encontrado")).toBeInTheDocument();
+    fireEvent.click(
+      within(painel).getByRole("button", { name: "Mostrar todas" }),
+    );
+    fireEvent.click(
+      within(painel).getByRole("button", { name: /Pessoa Sintética Dois/ }),
+    );
+    expect(window.location.hash).toBe(
+      `#/folha/${FOLHA_ID}/pessoas/${PESSOA_2}`,
+    );
+  });
+
+  it("líquido negativo e divergência têm ação", async () => {
+    const p = previaSintetica();
+    cliente.pessoa.mockResolvedValue({
+      ...p,
+      pessoa: {
+        ...p.pessoa,
+        totais: { ...p.pessoa.totais, descontos: 250000, liquido: -50000 },
+        calculo: {
+          inss: {
+            rubricaId: "r2",
+            calculado: 15569,
+            lancado: 250000,
+            origem: "contabilidade",
+            estado: "divergente",
+            memoria: ["INSS: R$ 155,69."],
+          },
+          irrf: null,
+          semTabela: [],
+        },
+      },
+      celulas: {
+        ...p.celulas,
+        r2: { ...p.celulas.r2!, centavos: 250000, quantos: 1 },
+      },
+    });
+    cliente.calcular.mockResolvedValue({
+      versao: 4,
+      calculados: 1,
+      mantidos: 0,
+      divergentes: 0,
+      semTabela: false,
+    });
+    await abrir();
+    expect(screen.getByText("O líquido ficou negativo")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Corrigir inss" }));
+    expect(
+      screen.getByRole("textbox", { name: "Valor de INSS" }),
+    ).toHaveFocus();
+    expect(
+      screen.getByText("Ninguém pode receber um valor negativo."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Usar R$ 155,69" }));
+    await waitFor(() =>
+      expect(cliente.calcular).toHaveBeenCalledWith(FOLHA_ID, {
+        versao: 3,
+        folhaPessoaIds: [PESSOA_1],
+        usar: [{ folhaPessoaId: PESSOA_1, rubricaId: "r2" }],
+      }),
+    );
+  });
+
+  it("admissão no mês: pagar o mês cheio abre o ajuste com o valor", async () => {
+    const p = previaSintetica();
+    cliente.pessoa.mockResolvedValue({
+      ...p,
+      proporcional: { dia: 16, dias: 15, cheio: 400000, sugerido: 200000 },
+    });
+    await abrir();
+    expect(
+      screen.getByText("Entrou em 16/11: salário de 15 dias"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pagar o mês cheio" }));
+    const janela = await screen.findByRole("dialog", {
+      name: "Ajustar Salário base",
+    });
+    expect(within(janela).getByRole("textbox", { name: /Valor/ })).toHaveValue(
+      "4000,00",
+    );
+  });
+
+  it("observação salva ao sair; PDF e Excel pelo menu", async () => {
+    cliente.observacao.mockResolvedValue({ observacao: "Nota sintética" });
+    cliente.pdfDaPessoa.mockResolvedValue({
+      blob: new Blob(["%PDF"]),
+      nome: "previa-2026-11-M1.pdf",
+    });
+    vi.mocked(registrarExportacao).mockResolvedValue(undefined);
+    await abrir();
+    const nota = screen.getByRole("textbox", {
+      name: "Observação para a contabilidade",
+    });
+    fireEvent.change(nota, { target: { value: "Nota sintética" } });
+    fireEvent.blur(nota);
+    await waitFor(() =>
+      expect(cliente.observacao).toHaveBeenCalledWith(
+        FOLHA_ID,
+        PESSOA_1,
+        "Nota sintética",
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações" }));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: /Baixar prévia em PDF/ }),
+    );
+    await waitFor(() =>
+      expect(baixarArquivo).toHaveBeenCalledWith(
+        expect.any(Blob),
+        "previa-2026-11-M1.pdf",
+        "application/pdf",
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações" }));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: /Baixar prévia em Excel/ }),
+    );
+    await waitFor(() =>
+      expect(vi.mocked(baixarArquivo).mock.calls.at(-1)![1]).toBe(
+        "previa-2026-11-M1.xlsx",
+      ),
+    );
   });
 });

@@ -483,6 +483,7 @@ export const AUDIT_ACTIONS = [
   "folha_sincronizada",
   "folha_pessoas_incluidas",
   "folha_pessoa_removida",
+  "folha_pessoa_observacao_alterada",
   "folha_lancamento_registrado",
   "folha_lancamento_alterado",
   "folha_lancamento_removido",

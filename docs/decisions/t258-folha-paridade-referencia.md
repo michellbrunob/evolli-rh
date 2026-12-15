@@ -219,3 +219,18 @@ quando o zero vem da faixa isenta.
   o oficial é da contabilidade. Admissão no mês: salário ÷ 30 × dias (mês comercial).
   Pendente: dependentes de IR (o cadastro ainda não marca quem é dependente para o imposto;
   o cálculo usa zero e diz isso na memória). Migração `20261221100000_folha_calculo`.
+- **Entrega 5 (15/12/2026):** tela da pessoa (P-39 a P-42). Duas colunas: à esquerda, alertas
+  em ordem com ação (folha fechada ou em conferência, líquido negativo com "Corrigir",
+  INSS/IRRF divergente com "Usar R$", PJ, estágio, admissão no mês com "Pagar o mês cheio" ou
+  "Usar o proporcional", desligado no mês com "Ver o que lançar"), demais itens da conferência,
+  blocos Ganhos, Descontos, Adicionais e Custo da empresa (mês anterior, mês atual, diferença)
+  com edição na linha (Enter salva, Esc volta, líquido ao vivo, desfazer, conflito pelo valor
+  visto), ocorrências e últimos 5 meses; à direita, líquido com comparação, como o INSS e o
+  IRRF foram calculados, dados do cadastro e observação para a contabilidade (nova, até 1.000
+  caracteres, trilha sem o texto). Navegação "N de M" com busca e "só com alerta". Menu: PDF
+  da prévia (servidor), Excel, abrir cadastro, tirar da competência. Salário e Benefícios
+  seguem com ajuste justificado; a comparação usa a folha anterior em que a pessoa aparece.
+  Diferenças: estágio calcula IRRF; INSS/IRRF calculados se digitam direto (sem cadeado);
+  incluir no bloco lança numa coluna visível em vez de ativar coluna para todos. Fora:
+  sugestões da escala no cartão lateral e dependentes/pensão do cadastro. Migração
+  `20261222100000_folha_observacao`.

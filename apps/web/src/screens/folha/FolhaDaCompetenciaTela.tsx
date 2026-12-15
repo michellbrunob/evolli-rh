@@ -614,14 +614,16 @@ export function FolhaDaCompetenciaTela({
           </>
         }
       >
-        <p className="folha__suave">
-          {`Calcula o INSS e o IRRF de conferência de ${plural(folha.pessoas.length, "pessoa", "pessoas")}: o INSS pela tabela da competência e o IRRF pela tabela em vigor na data de pagamento. Estágio tem só IRRF; PJ e outros vínculos não entram.`}
-        </p>
-        <p className="folha__suave">
-          Onde já há valor digitado ou informado pela contabilidade, nada muda:
-          se ficar mais de 5 % longe do cálculo, vira alerta. O valor oficial é
-          o da contabilidade.
-        </p>
+        <div className="folha__janela-texto">
+          <p className="folha__suave">
+            {`Calcula o INSS e o IRRF de conferência de ${plural(folha.pessoas.length, "pessoa", "pessoas")}: o INSS pela tabela da competência e o IRRF pela tabela em vigor na data de pagamento. Estágio tem só IRRF; PJ e outros vínculos não entram.`}
+          </p>
+          <p className="folha__suave">
+            Onde já há valor digitado ou informado pela contabilidade, nada
+            muda: se ficar mais de 5 % longe do cálculo, vira alerta. O valor
+            oficial é o da contabilidade.
+          </p>
+        </div>
       </Modal>
 
       <Modal

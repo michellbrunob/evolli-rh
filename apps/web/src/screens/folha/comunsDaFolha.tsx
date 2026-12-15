@@ -3,7 +3,7 @@
  * justificativa e a exportação registrada na trilha.
  */
 import { type ReactNode, useId, useState } from "react";
-import type { Totais } from "../../api/folhaClient";
+import type { PreviaDaPessoa, Totais } from "../../api/folhaClient";
 import {
   MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
   registrarExportacao,
@@ -18,7 +18,9 @@ import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
 import {
   nomeDaPlanilhaDaFolha,
   nomeDaPlanilhaDoAno,
+  nomeDaPreviaDaPessoa,
   planilhaDaFolha,
+  planilhaDaPrevia,
   planilhaDoAno,
 } from "./exportarFolha";
 import { LIMITES_DA_FOLHA, mensagemDoCampo } from "./textosDaFolha";
@@ -221,6 +223,23 @@ export async function exportarPlanilhaDoAno(
   baixarArquivo(
     planilhaDoAno(ano, folhas),
     nomeDaPlanilhaDoAno(ano),
+    TIPO_MIME_XLSX,
+  );
+  return null;
+}
+
+/** T258 (entrega 5) — a prévia de uma pessoa em Excel, na trilha antes. */
+export async function exportarPreviaDaPessoa(
+  previa: PreviaDaPessoa,
+): Promise<string | null> {
+  try {
+    await registrarExportacao("folha_de_pagamento", previa.folhaId);
+  } catch {
+    return MENSAGEM_EXPORTACAO_NAO_REGISTRADA;
+  }
+  baixarArquivo(
+    planilhaDaPrevia(previa),
+    nomeDaPreviaDaPessoa(previa),
     TIPO_MIME_XLSX,
   );
   return null;
