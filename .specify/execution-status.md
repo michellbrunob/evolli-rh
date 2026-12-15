@@ -3714,13 +3714,13 @@ Integrada em `main` pela PR #237 (squash `3963f23d`, 10/12/2026); convergida no 
 
 **Decisão:** [t246-senha-minimo-8.md](../docs/decisions/t246-senha-minimo-8.md).
 
-## Ajustes da 1ª revisão da homologação pelo RH — T247 (em andamento; sem PR)
+## Ajustes da 1ª revisão da homologação pelo RH — T247 (integrada; PR #246)
 
-| Tarefa | Estado           | Escopo                                                                                     |
-| ------ | ---------------- | ------------------------------------------------------------------------------------------ |
-| T247   | **Em andamento** | Ajustes e otimizações apontados pelo RH na homologação; fecha com nova versão e Novidades. |
+| Tarefa | Estado        | Escopo                                                                                     |
+| ------ | ------------- | ------------------------------------------------------------------------------------------ |
+| T247   | **Integrada** | Ajustes e otimizações apontados pelo RH na homologação; fecha com nova versão e Novidades. |
 
-Em andamento na própria branch (`claude/t247-ajustes-homologacao-rh`), em paralelo à T248.
+Integrada em `main` pela PR #246 (squash `2aa81161`, 15/12/2026); convergida no primeiro commit da T260.
 
 **Decisão:** [t247-ajustes-homologacao-rh.md](../docs/decisions/t247-ajustes-homologacao-rh.md).
 
@@ -3762,10 +3762,64 @@ Integrada em `main` pela PR #240 (squash `30ed16a4`, 11/12/2026); convergida no 
 
 **Decisão:** [t251-fila-email-relogio-unico.md](../docs/decisions/t251-fila-email-relogio-unico.md).
 
-## Animações de espera — T252 (em andamento; sem PR)
+## Animações de espera — T252 (integrada; PR #241)
 
-| Tarefa | Estado           | Escopo                                                                                          |
-| ------ | ---------------- | ----------------------------------------------------------------------------------------------- |
-| T252   | **Em andamento** | Abertura com a marca pulsando e barra no topo, esqueleto, anel nos botões e barra de progresso. |
+| Tarefa | Estado        | Escopo                                                                                          |
+| ------ | ------------- | ----------------------------------------------------------------------------------------------- |
+| T252   | **Integrada** | Abertura com a marca pulsando e barra no topo, esqueleto, anel nos botões e barra de progresso. |
+
+Integrada em `main` pela PR #241 (squash `237074aa`, 14/12/2026); convergida no primeiro commit da T260.
 
 **Decisão:** [t252-animacoes-de-espera.md](../docs/decisions/t252-animacoes-de-espera.md).
+
+## Segurança › Sessões no sistema — T253 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                             |
+| ------ | ---------------- | -------------------------------------------------- |
+| T253   | **Em andamento** | Quem está conectado agora, na própria branch dela. |
+
+Em andamento na própria branch (`claude/t253-sessoes-no-sistema`).
+
+## Dependências de produção — T254 (em revisão; PR #242)
+
+| Tarefa | Estado         | Escopo                                                       |
+| ------ | -------------- | ------------------------------------------------------------ |
+| T254   | **Em revisão** | Overrides na mesma versão principal, na própria branch dela. |
+
+## E2E: contagem global da fila e teto de processos — T255 (em revisão; PR #243)
+
+| Tarefa | Estado         | Escopo                                                                  |
+| ------ | -------------- | ----------------------------------------------------------------------- |
+| T255   | **Em revisão** | Reuniões 1:1 compara a fila antes e depois; teto de 4 processos no e2e. |
+
+## Nodemailer 6 → 10 — T256 (em revisão; PR #244)
+
+| Tarefa | Estado         | Escopo                                         |
+| ------ | -------------- | ---------------------------------------------- |
+| T256   | **Em revisão** | `nodemailer` 10.6.6 na API, na própria branch. |
+
+## Ciclo de avaliação (plano) — T257 (aberta; sem PR)
+
+| Tarefa | Estado     | Escopo                                |
+| ------ | ---------- | ------------------------------------- |
+| T257   | **Aberta** | Planejamento, na própria branch dela. |
+
+## Folha de Pagamento — T258 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                    |
+| ------ | ---------------- | ----------------------------------------- |
+| T258   | **Em andamento** | Folha por competência, na própria branch. |
+
+## Ambiente da API conferido na subida — T259 (em revisão; PR #245)
+
+| Tarefa | Estado         | Escopo                                                                 |
+| ------ | -------------- | ---------------------------------------------------------------------- |
+| T259   | **Em revisão** | Aviso no log da subida para variável fora da forma, na própria branch. |
+
+## Testes da web sem avisos do React e do jsdom — T260 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                     |
+| ------ | ---------------- | ------------------------------------------------------------------------------------------ |
+| T260   | **Em andamento** | Os testes esperam o que a tela ainda carrega; console não silenciado; verificações iguais. |
+
+**Decisão:** [t260-testes-web-sem-avisos.md](../docs/decisions/t260-testes-web-sem-avisos.md).

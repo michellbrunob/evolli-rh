@@ -3934,8 +3934,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** forçar a troca das senhas atuais, que continuam valendo.
 
 144.  **T247 - Ajustes da 1ª revisão da homologação pelo RH**
-      - **Estado:** em andamento na própria branch, a partir do squash da T246 em `main`
-        (`3963f23d`, PR #237). Sem PR.
+      - **Estado:** integrada em `main` pela PR #246 (squash `2aa81161`, 15/12/2026). Convergida
+        no primeiro commit da T260.
       - **Objetivo:** corrigir e otimizar o que o RH apontou na primeira revisão da homologação,
         um item AJ-xx por apontamento, e fechar com nova versão do Evolli e a entrada em
         Configurações › Novidades (incluindo os módulos entregues depois da 1.0.0), conforme o
@@ -3985,8 +3985,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         lista permitida ou janela.
 
 149.  **T252 - Animações de espera (abertura, barra no topo, esqueleto, botões e progresso)**
-      - **Estado:** em andamento na própria branch, a partir do squash da T251 em `main`
-        (`30ed16a4`, PR #240). Sem PR, em paralelo à T247 e à T250.
+      - **Estado:** integrada em `main` pela PR #241 (squash `237074aa`, 14/12/2026). Convergida
+        no primeiro commit da T260.
       - **Objetivo:** trocar as esperas paradas pelos padrões de mercado aprovados pela
         proprietária em 11/12/2026 (o conjunto): a abertura ("Verificando sessão…") com a marca
         pulsando e a barra contínua no topo; a barra no topo também enquanto uma tela abre;
@@ -3997,6 +3997,45 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         leitor de tela.
       - **Fora de escopo:** biblioteca de animação nova, vídeo, recurso externo e mudança de
         regra, texto ou fluxo das telas.
+
+150.  **T253 - Segurança › Sessões no sistema: quem está conectado agora**
+      - **Estado:** em andamento na própria branch (`claude/t253-sessoes-no-sistema`). Sem PR; o
+        registro completo vive na branch dela.
+
+151.  **T254 - Dependências de produção: correções dentro da mesma versão principal**
+      - **Estado:** em revisão na própria branch (`claude/t254-dependencias-producao`), PR #242 aberta;
+        o registro completo vive na branch dela.
+
+152.  **T255 - E2E: contagem global da fila que já falhou na CI e teto de processos**
+      - **Estado:** em revisão na própria branch (`claude/t255-e2e-contagens-globais`), PR #243 aberta;
+        o registro completo vive na branch dela.
+
+153.  **T256 - Nodemailer 6 → 10 (alerta de envio a domínio errado)**
+      - **Estado:** em revisão na própria branch (`claude/t256-nodemailer-10`), PR #244 aberta;
+        o registro completo vive na branch dela.
+
+154.  **T257 - Ciclo de avaliação (plano)**
+      - **Estado:** aberta na própria branch (`claude/t257-ciclo-avaliacao-plano`). Sem PR; o
+        registro completo vive na branch dela.
+
+155.  **T258 - Folha de Pagamento: competência, conferência e fechamento controlado**
+      - **Estado:** em andamento na própria branch (`claude/t258-folha-de-pagamento`). Sem PR; o
+        registro completo vive na branch dela.
+
+156.  **T259 - Ambiente da API conferido na subida**
+      - **Estado:** em revisão na própria branch (`claude/t259-ambiente-validado`), PR #245 aberta;
+        o registro completo vive na branch dela.
+
+157.  **T260 - Testes da web sem avisos do React e do jsdom**
+      - **Estado:** em andamento na própria branch, a partir do squash da T247 em `main`
+        (`2aa81161`, PR #246). Sem PR; push, PR e merge só com autorização da proprietária.
+      - **Objetivo:** quarta etapa da melhoria técnica (E4). Tirar do log da suíte da web os
+        avisos de atualização fora do `act()` e os "Not implemented" do jsdom, esperando nos
+        testes o que a tela ainda carrega, sem silenciar o console e sem mudar nenhuma
+        verificação, conforme o
+        [documento de decisão](../docs/decisions/t260-testes-web-sem-avisos.md).
+      - **Fora de escopo:** código de produção, regra, texto, permissão, banco, homologação,
+        prévia e troca de versão de biblioteca.
 
 ## Regra obrigatória para as próximas tarefas
 
