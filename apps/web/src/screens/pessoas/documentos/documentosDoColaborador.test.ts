@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  novaChaveDeEnvio,
   consumirFocoNoDocumento,
   falhaDaAcao,
   pedirFocoNoDocumento,
@@ -324,5 +325,21 @@ describe("T224 — holerite e tipos do Portal", () => {
     ).toBe("Holerite — 10/2026");
     expect(rotuloDoDocumento("cnh", null)).toBe("CNH");
     expect(rotuloDoDocumento("atestado_medico", null)).toBe("Atestado médico");
+  });
+});
+
+describe("T247 (AJ-02) — chave de envio fora de contexto seguro", () => {
+  it("sem crypto.randomUUID (http pela rede), gera um UUID v4", () => {
+    const original = globalThis.crypto;
+    vi.stubGlobal("crypto", {
+      getRandomValues: original.getRandomValues.bind(original),
+    });
+    try {
+      expect(novaChaveDeEnvio()).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -78,6 +78,10 @@
   --amostra-contraste-fundo: #ffffff;
   --amostra-contraste-superficie: #ffffff;
   --amostra-contraste-texto: #000000;
+  --amostra-reserva-acao: #a35000;
+  --amostra-reserva-fundo: #f7f7f7;
+  --amostra-reserva-superficie: #ffffff;
+  --amostra-reserva-texto: #12232f;
 
   /* T210 — fundo do que vai para a impressão: sempre branco, em todo tema
      (o tema não muda impressão nem PDF). */
@@ -579,4 +583,22 @@ body {
   --camada-dp-borda: #1a1a1a;
   --camada-datas-texto: #000000;
   --camada-datas-borda: #1a1a1a;
+}
+
+/* T247 (AJ-25) — Reserva Fiscal: o marinho da marca no texto e o laranja na
+   ação. O laranja da logo (#ff8400) não chega a 4,5:1 com texto branco, então
+   a ação usa o mesmo laranja mais queimado; o fundo é o cinza-claro da marca. */
+:root[data-theme="reserva_fiscal"] {
+  --color-action: #a35000;
+  --color-action-hover: #854200;
+  --focus-color: #a35000;
+  --color-ink: #12232f;
+  --color-ink-muted: #4a5560;
+  --color-ink-subtle: #4a5560;
+  --surface-canvas: #ffffff;
+  --surface-neutral: #f7f7f7;
+  --surface-pearl: #fffaf5;
+  --hairline: #e4e1de;
+  --divider-soft: #f0edea;
+  --borda-controle: #7a848e;
 }

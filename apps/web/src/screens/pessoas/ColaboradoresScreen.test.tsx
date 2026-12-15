@@ -552,7 +552,7 @@ describe("ColaboradoresScreen (T111 — funcional)", () => {
     );
   });
 
-  it("a aba Em admissão (só pela URL, T215) pede os previstos sem vínculo ativo", async () => {
+  it("a aba Em admissão pede os previstos sem vínculo ativo", async () => {
     render(
       <ColaboradoresScreen
         estado={{
@@ -2153,7 +2153,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     const gaveta = await abrirGaveta();
     expect(gaveta).toHaveAttribute("aria-modal", "true");
     await within(gaveta).findByRole("checkbox", {
-      name: "Administrativo (teste) (ADM)",
+      name: "Administrativo (teste)",
     });
     expect(
       within(gaveta)
@@ -2174,10 +2174,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     )
       .getAllByRole("checkbox")
       .map((c) => (c as HTMLInputElement).labels?.[0]?.textContent);
-    expect(deps).toEqual([
-      "Administrativo (teste) (ADM)",
-      "Operações (teste) (OPS)",
-    ]);
+    expect(deps).toEqual(["Administrativo (teste)", "Operações (teste)"]);
     expect(
       within(within(gaveta).getByRole("group", { name: "Nível" }))
         .getAllByRole("checkbox")
@@ -2225,7 +2222,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     const gaveta = await abrirGaveta();
     fireEvent.click(
       await within(gaveta).findByRole("checkbox", {
-        name: "Operações (teste) (OPS)",
+        name: "Operações (teste)",
       }),
     );
     // Rascunho: a listagem não muda enquanto se marca.
@@ -2250,7 +2247,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     });
     expect(
       within(ativos).getByRole("button", {
-        name: "Remover filtro Departamento: Operações (teste) (OPS)",
+        name: "Remover filtro Departamento: Operações (teste)",
       }),
     ).toBeInTheDocument();
     expect(
@@ -2332,7 +2329,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     fireEvent.click(within(gaveta).getByRole("button", { name: "CLT" }));
     fireEvent.click(
       await within(gaveta).findByRole("checkbox", {
-        name: "Analista (teste) (ANALISTA)",
+        name: "Analista (teste)",
       }),
     );
     fireEvent.click(
@@ -2344,7 +2341,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     );
     expect(
       within(gaveta).getByRole("checkbox", {
-        name: "Analista (teste) (ANALISTA)",
+        name: "Analista (teste)",
       }),
     ).not.toBeChecked();
   });
@@ -2356,11 +2353,11 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     abrirAba("Todos");
     await waitFor(() => expect(ultimaLeituraDaLista().grupo).toBeUndefined());
     await filtrarPelaGaveta(
-      ["Departamento", "Administrativo (teste) (ADM)"],
-      ["Área", "Fiscal (teste) (FIS)"],
-      ["Centro de custo", "Centro 100 (teste) (CC100)"],
-      ["Unidade", "Unidade SP (teste) (SP)"],
-      ["Cargo", "Técnico (teste) (TECNICO)"],
+      ["Departamento", "Administrativo (teste)"],
+      ["Área", "Fiscal (teste)"],
+      ["Centro de custo", "Centro 100 (teste)"],
+      ["Unidade", "Unidade SP (teste)"],
+      ["Cargo", "Técnico (teste)"],
       ["Nível", "Sênior"],
       ["Tipo de contrato", "CLT"],
       ["Tipo de contrato", "PJ"],
@@ -2386,11 +2383,11 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
     ).toEqual([
-      "Remover filtro Departamento: Administrativo (teste) (ADM)",
-      "Remover filtro Área: Fiscal (teste) (FIS)",
-      "Remover filtro Centro de custo: Centro 100 (teste) (CC100)",
-      "Remover filtro Unidade: Unidade SP (teste) (SP)",
-      "Remover filtro Cargo: Técnico (teste) (TECNICO)",
+      "Remover filtro Departamento: Administrativo (teste)",
+      "Remover filtro Área: Fiscal (teste)",
+      "Remover filtro Centro de custo: Centro 100 (teste)",
+      "Remover filtro Unidade: Unidade SP (teste)",
+      "Remover filtro Cargo: Técnico (teste)",
       "Remover filtro Nível: Sênior",
       "Remover filtro Tipo: CLT",
       "Remover filtro Tipo: PJ",
@@ -2404,9 +2401,9 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
   it("dois do mesmo grupo: qualquer um deles; remover um chip mantém o outro, a busca e a aba", async () => {
     await montarPronto();
     await filtrarPelaGaveta(
-      ["Departamento", "Administrativo (teste) (ADM)"],
-      ["Departamento", "Operações (teste) (OPS)"],
-      ["Cargo", "Analista (teste) (ANALISTA)"],
+      ["Departamento", "Administrativo (teste)"],
+      ["Departamento", "Operações (teste)"],
+      ["Cargo", "Analista (teste)"],
     );
     await waitFor(() =>
       expect(ultimaLeituraDaLista().departamentos).toEqual([
@@ -2416,7 +2413,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     );
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Remover filtro Departamento: Administrativo (teste) (ADM)",
+        name: "Remover filtro Departamento: Administrativo (teste)",
       }),
     );
     await waitFor(() =>
@@ -2432,12 +2429,12 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     const gaveta = await abrirGaveta();
     expect(
       await within(gaveta).findByRole("checkbox", {
-        name: "Operações (teste) (OPS)",
+        name: "Operações (teste)",
       }),
     ).toBeChecked();
     expect(
       within(gaveta).getByRole("checkbox", {
-        name: "Administrativo (teste) (ADM)",
+        name: "Administrativo (teste)",
       }),
     ).not.toBeChecked();
   });
@@ -2448,7 +2445,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
       contadores: { ...contados([]), ativos: 40, inativos: 7, total: 47 },
     });
     await montarPronto();
-    await filtrarPelaGaveta(["Departamento", "Operações (teste) (OPS)"]);
+    await filtrarPelaGaveta(["Departamento", "Operações (teste)"]);
     await waitFor(() =>
       expect(ultimaLeituraDaLista().departamentos).toEqual([DEP_OPS.id]),
     );
@@ -2476,7 +2473,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     });
     await montarPronto();
     await filtrarPelaGaveta(
-      ["Departamento", "Administrativo (teste) (ADM)"],
+      ["Departamento", "Administrativo (teste)"],
       ["Gênero", "Masculino"],
     );
     await waitFor(() =>
@@ -2501,7 +2498,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     buscar("Bruno");
     await waitFor(() => expect(ultimaLeituraDaLista().busca).toBe("Bruno"));
     vi.mocked(listarColaboradores).mockResolvedValue(paginado([]));
-    await filtrarPelaGaveta(["Departamento", "Operações (teste) (OPS)"]);
+    await filtrarPelaGaveta(["Departamento", "Operações (teste)"]);
     expect(
       await screen.findByText(
         "Nenhum colaborador encontrado com estes filtros",
@@ -2581,7 +2578,7 @@ describe("T215 — gaveta 'Filtrar' (substitui os filtros de Departamento, Cargo
     fireEvent.click(within(gaveta).getByRole("button", { name: "Recarregar" }));
     expect(
       await within(gaveta).findByRole("checkbox", {
-        name: "Administrativo (teste) (ADM)",
+        name: "Administrativo (teste)",
       }),
     ).toBeInTheDocument();
     expect(vi.mocked(listarDepartamentos).mock.calls.length).toBe(leituras + 1);
@@ -2755,7 +2752,7 @@ describe("T194 — painel 'Adicionar colaborador' na listagem", () => {
     await screen.findByRole("table", { name: /^Colaboradores — / });
     fireEvent.click(botaoAdicionar());
     const painel = screen.getByRole("dialog");
-    expect(painel).toHaveTextContent("Empresa Beta Sintética (BETA)");
+    expect(painel).toHaveTextContent("Empresa Beta Sintética");
     expect(painel).not.toHaveTextContent("Alfa");
   });
 
@@ -2928,10 +2925,10 @@ describe("T199 — dashboard de Colaboradores", () => {
     expect(aba(/^Escala de trabalho/)).toHaveTextContent(
       /^Escala de trabalho$/,
     );
-    // T215 — "Em admissão" saiu da faixa de abas.
-    expect(
-      within(tablist()).queryByRole("tab", { name: /^Em admissão/ }),
-    ).toBeNull();
+    // T247 (AJ-04) — "Em admissão" volta à faixa de abas, com o total.
+    expect(aba(/^Em admissão/)).toHaveAccessibleName(
+      `Em admissão, ${CONTADORES.emAdmissao}`,
+    );
   });
 
   it("sem ativos: o cartão diz zero, a legenda zera e a barra não tem faixa", async () => {
@@ -2962,35 +2959,35 @@ describe("T199 — dashboard de Colaboradores", () => {
   it("teclado nas abas: setas, Home e End movem o foco; só a aba selecionada fica na ordem de tabulação", async () => {
     render(<ColaboradoresScreen empresaAtiva={EMPRESA} />);
     await screen.findByRole("table", { name: /^Colaboradores — Ativos/ });
-    // T215 — cinco abas aqui: Ativos, Férias e ausências, Escala de
-    // trabalho, Desligados e Todos (sem "Em admissão"; sem destino, sem
+    // T247 (AJ-04) — seis abas aqui: Ativos, Em admissão, Férias e
+    // ausências, Escala de trabalho, Desligados e Todos (sem destino, sem
     // Organograma).
     const abas = within(tablist()).getAllByRole("tab");
-    expect(abas.map((a) => a.tabIndex)).toEqual([0, -1, -1, -1, -1]);
+    expect(abas.map((a) => a.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
 
     abas[0]!.focus();
     fireEvent.keyDown(abas[0]!, { key: "ArrowRight" });
     expect(abas[1]).toHaveFocus();
     fireEvent.keyDown(abas[1]!, { key: "End" });
-    expect(abas[4]).toHaveFocus();
-    fireEvent.keyDown(abas[4]!, { key: "ArrowRight" });
+    expect(abas[5]).toHaveFocus();
+    fireEvent.keyDown(abas[5]!, { key: "ArrowRight" });
     expect(abas[0]).toHaveFocus();
     fireEvent.keyDown(abas[0]!, { key: "ArrowLeft" });
-    expect(abas[4]).toHaveFocus();
-    fireEvent.keyDown(abas[4]!, { key: "Home" });
+    expect(abas[5]).toHaveFocus();
+    fireEvent.keyDown(abas[5]!, { key: "Home" });
     expect(abas[0]).toHaveFocus();
     // Mover o foco não troca de aba (ativação manual: Enter, Espaço ou clique).
     expect(abas[0]).toHaveAttribute("aria-selected", "true");
 
-    fireEvent.click(abas[3]!);
+    fireEvent.click(abas[4]!);
     await screen.findByRole("table", { name: /^Colaboradores — Desligados/ });
     const depois = within(tablist()).getAllByRole("tab");
-    expect(depois[3]).toHaveAttribute("aria-selected", "true");
-    expect(depois.map((a) => a.tabIndex)).toEqual([-1, -1, -1, 0, -1]);
+    expect(depois[4]).toHaveAttribute("aria-selected", "true");
+    expect(depois.map((a) => a.tabIndex)).toEqual([-1, -1, -1, -1, 0, -1]);
     // O painel é rotulado pela aba selecionada.
     expect(screen.getByRole("tabpanel")).toHaveAttribute(
       "aria-labelledby",
-      depois[3]!.id,
+      depois[4]!.id,
     );
   });
 
@@ -4506,8 +4503,8 @@ describe("T199 (revisão B6/B7) — foco nos filtros, nos chips e na recarga dos
 
   it.each([
     ["Tipo de contrato", "PJ"],
-    ["Departamento", "Administrativo (teste) (ADM)"],
-    ["Cargo", "Administrativo (teste) (ADM)"],
+    ["Departamento", "Administrativo (teste)"],
+    ["Cargo", "Administrativo (teste)"],
   ])(
     "B6 — aplicar %s com a resposta pendente: o botão Filtrar segue habilitado e com o foco",
     async (grupo, opcao) => {
@@ -4705,7 +4702,7 @@ describe("T199 (revisão B6/B7) — foco nos filtros, nos chips e na recarga dos
     expect(
       within(
         within(gaveta).getByRole("group", { name: "Departamento" }),
-      ).getByRole("checkbox", { name: "Administrativo (teste) (ADM)" }),
+      ).getByRole("checkbox", { name: "Administrativo (teste)" }),
     ).toBeInTheDocument();
     expect(
       vi
@@ -5509,7 +5506,7 @@ describe("T209 — refinamento: cabeçalho, faixa de indicadores e filtros", () 
     ]);
   });
 
-  it("T215 — o que a referência tem: Exportar e Ausentes hoje; sem destino, sem Organograma; sem 'Em admissão'", async () => {
+  it("T215 — o que a referência tem: Exportar e Ausentes hoje; sem destino, sem Organograma; T247: com 'Em admissão'", async () => {
     vi.mocked(listarColaboradores).mockResolvedValue({
       ...paginado([colaborador1]),
       contadores: CONTADORES_REAIS,
@@ -5528,6 +5525,7 @@ describe("T209 — refinamento: cabeçalho, faixa de indicadores e filtros", () 
         .map((t) => t.textContent?.replace(/\d+$/, "")),
     ).toEqual([
       "Ativos",
+      "Em admissão",
       "Férias e ausências",
       "Escala de trabalho",
       "Desligados",
@@ -5977,7 +5975,7 @@ describe("T215 — abas da listagem", () => {
       .getAllByRole("tab")
       .map((t) => t.textContent?.replace(/\d+$/, ""));
 
-  it("com o serviço do Organograma: seis abas, na ordem (T215: sem Em admissão)", async () => {
+  it("com o serviço do Organograma: sete abas, na ordem (T247: com Em admissão)", async () => {
     render(
       <ColaboradoresScreen
         servicoDoOrganograma={servicoDoOrganogramaDeTeste}
@@ -5986,6 +5984,7 @@ describe("T215 — abas da listagem", () => {
     await screen.findByRole("table", { name: /^Colaboradores — Ativos/ });
     expect(nomesDasAbas()).toEqual([
       "Ativos",
+      "Em admissão",
       "Férias e ausências",
       "Escala de trabalho",
       "Organograma",
@@ -6077,5 +6076,29 @@ describe("T215 — abas da listagem", () => {
         name: "Jornada de trabalho",
       }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("T247 (AJ-20) — abas com o número em destaque (CSS)", () => {
+  const css = readFileSync(
+    "src/screens/pessoas/ColaboradoresScreen.css",
+    "utf8",
+  ).replace(/\r\n/g, "\n");
+  const bloco = css.slice(css.indexOf("T247 (AJ-20)"));
+
+  it("o número vira um selo cinza arredondado, 12 px e peso médio", () => {
+    expect(css.indexOf("T247 (AJ-20)")).toBeGreaterThan(0);
+    expect(bloco).toMatch(
+      /\.colaboradores-screen__aba-total \{[^}]*padding: 1px 7px;[^}]*border-radius: var\(--radius-pill\);[^}]*background: color-mix\(in srgb, var\(--color-ink\) 7%, var\(--surface-canvas\)\);[^}]*color: var\(--color-ink-muted\);[^}]*font-size: 0\.75rem;[^}]*font-weight: 500;/,
+    );
+  });
+
+  it("na tela larga, 28 px entre as abas e o número 8 px depois do nome", () => {
+    expect(bloco).toMatch(
+      /@media \(min-width: 40\.0625rem\) \{[\s\S]*\.colaboradores-screen__abas \{[^}]*gap: 1\.75rem;[^}]*padding: 0;/,
+    );
+    expect(bloco).toMatch(
+      /\.colaboradores-screen__aba \{[^}]*gap: var\(--space-xs\);[^}]*padding: var\(--space-xs\) 0 1rem;/,
+    );
   });
 });

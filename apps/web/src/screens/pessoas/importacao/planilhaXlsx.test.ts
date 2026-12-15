@@ -111,7 +111,7 @@ describe("T220 — modelo .xlsx em blocos", () => {
       "Pessoa",
       "Contatos",
       "Vínculo",
-      "Lotação (códigos)",
+      "Lotação",
       "Contrato",
       "Endereço",
       // T230 — o gestor direto, no fim.

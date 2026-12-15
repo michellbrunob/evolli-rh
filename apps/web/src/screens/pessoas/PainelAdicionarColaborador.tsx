@@ -453,11 +453,7 @@ export function PainelAdicionarColaborador({
     >
       {empresaAtiva ? (
         <p className="painel-adicionar__empresa">
-          Você está adicionando em{" "}
-          <strong>
-            {empresaAtiva.nome} ({empresaAtiva.codigo})
-          </strong>
-          .
+          Você está adicionando em <strong>{empresaAtiva.nome}</strong>.
         </p>
       ) : null}
 

@@ -6,8 +6,8 @@
  *   time.", "Exportar" (PDF e Excel) e "Novo colaborador";
  * - três cartões: Colaboradores ativos (com as admissões do mês e os
  *   cadastrados e desligados do ano), Por tipo de contrato e Ausentes hoje;
- * - abas Ativos, Férias e ausências, Escala de trabalho, Organograma,
- *   Desligados e Todos (sem "Em admissão");
+ * - abas Ativos, Em admissão (T247, AJ-04), Férias e ausências, Escala de
+ *   trabalho, Organograma, Desligados e Todos;
  * - busca "Buscar por nome, CPF, e-mail ou ID" e "Filtrar";
  * - tabela: seleção, Colaborador (com o cargo), CPF, Contatos, Salário,
  *   Contrato e o ⋯; no pé, "N resultados".
@@ -345,7 +345,7 @@ describe("T215 — página de Colaboradores: cartões", () => {
 });
 
 describe("T215 — página de Colaboradores: abas, busca e tabela", () => {
-  it("abas sem Em admissão, com os totais", async () => {
+  it("T247 (AJ-04) — abas com Em admissão, com os totais", async () => {
     montar();
     await tabela();
     const abas = within(
@@ -355,6 +355,7 @@ describe("T215 — página de Colaboradores: abas, busca e tabela", () => {
       .map((t) => t.textContent);
     expect(abas).toEqual([
       "Ativos6",
+      "Em admissão0",
       "Férias e ausências0",
       "Escala de trabalho",
       "Organograma",

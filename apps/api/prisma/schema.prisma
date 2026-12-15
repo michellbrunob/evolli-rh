@@ -3355,6 +3355,12 @@ model ContratoVinculo {
   registroProfissional        String?  @map("registro_profissional")
   dependentesIrrf             Int?     @map("dependentes_irrf")
   pensaoAlimenticiaPercentual Decimal? @map("pensao_alimenticia_percentual") @db.Decimal(5, 2)
+  /// T247 (AJ-13) — auxílios não tributáveis, mensais, que vêm no holerite e
+  /// somam ao líquido (sem INSS nem IRRF). Valor por pessoa; zero ou mais.
+  auxilioMobilidade           Decimal? @map("auxilio_mobilidade") @db.Decimal(12, 2)
+  auxilioEducacao             Decimal? @map("auxilio_educacao") @db.Decimal(12, 2)
+  auxilioAlimentacao          Decimal? @map("auxilio_alimentacao") @db.Decimal(12, 2)
+  auxilioHomeOffice           Decimal? @map("auxilio_home_office") @db.Decimal(12, 2)
 
   criadoEm     DateTime @default(now()) @map("criado_em")
   atualizadoEm DateTime @updatedAt @map("atualizado_em")
@@ -3405,6 +3411,8 @@ enum CategoriaDocumentoColaborador {
   cnh
   diploma_certificado
   atestado_medico
+  // T247 (AJ-14) — pedida pela empresa na admissão (obrigatória no CLT).
+  quitacao_eleitoral
 }
 
 /// T217 — o grupo do documento na lista do vínculo.

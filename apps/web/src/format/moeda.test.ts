@@ -6,7 +6,7 @@ import {
   lerReais,
 } from "./moeda";
 import { completarReais, mascararReais } from "./moeda";
-import { formatarInteiro, formatarReais } from "./moeda";
+import { formatarDecimal, formatarInteiro, formatarReais } from "./moeda";
 import {
   formatarCompetenciaAbreviada,
   formatarCompetenciaPorExtenso,
@@ -84,5 +84,16 @@ describe("T229 — reais e inteiros", () => {
     expect(formatarInteiro(5000)).toBe("5.000");
     expect(formatarInteiro(999)).toBe("999");
     expect(formatarInteiro(1234567)).toBe("1.234.567");
+  });
+});
+
+describe("T247 (AJ-24) — formatarDecimal", () => {
+  it("casas fixas, vírgula decimal e ponto de milhar", () => {
+    expect(formatarDecimal(4.25, 1)).toBe("4,3");
+    expect(formatarDecimal(0, 1)).toBe("0,0");
+    expect(formatarDecimal(1234.5, 1)).toBe("1.234,5");
+    expect(formatarDecimal(12, 0)).toBe("12");
+    expect(formatarDecimal(-0.8, 1)).toBe("−0,8");
+    expect(formatarDecimal(-0.01, 1)).toBe("0,0");
   });
 });

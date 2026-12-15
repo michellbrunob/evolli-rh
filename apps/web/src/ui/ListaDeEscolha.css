@@ -77,6 +77,10 @@
   left: 0;
   z-index: 30;
   display: grid;
+  /* T247 (AJ-16) — cada opção com a altura do conteúdo: com a altura
+     máxima, a grade espremia as linhas e a descrição longa invadia a
+     opção de baixo. */
+  grid-auto-rows: max-content;
   gap: 2px;
   min-width: 100%;
   max-width: calc(100vw - 2 * var(--space-md));
@@ -137,4 +141,56 @@
   .lista-escolha__seta {
     transition: none;
   }
+}
+
+/* T247 (AJ-16) — com busca: a caixa flutuante é o painel (campo de busca no
+   topo e a lista embaixo, rolando sozinha). */
+.lista-escolha__painel {
+  position: absolute;
+  top: calc(100% + var(--space-xxs));
+  left: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 100%;
+  max-width: calc(100vw - 2 * var(--space-md));
+  padding: var(--space-xxs);
+  background: var(--surface-canvas);
+  border: 1px solid var(--divisor-cor-forte);
+  border-radius: var(--radius-md);
+  box-shadow: var(--sombra-flutuante);
+}
+
+.lista-escolha__painel.lista-escolha__lista--acima {
+  top: auto;
+  bottom: calc(100% + var(--space-xxs));
+}
+
+.lista-escolha__busca {
+  width: 100%;
+  min-height: 2.25rem;
+  margin-bottom: var(--space-xxs);
+  padding: var(--space-xs) var(--space-sm);
+  font: inherit;
+  color: var(--color-ink);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--divisor-cor);
+  border-radius: 0;
+  outline: none;
+}
+
+.lista-escolha__nada {
+  margin: 0;
+  padding: var(--space-sm);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.lista-escolha__lista--com-busca {
+  position: static;
+  max-width: none;
+  max-height: 15rem;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
 }

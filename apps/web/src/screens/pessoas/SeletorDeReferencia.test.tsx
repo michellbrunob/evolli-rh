@@ -106,7 +106,7 @@ describe("T196 — SeletorDeReferencia: abrir e ler", () => {
     expect(listar).toHaveBeenCalledTimes(1);
     expect(listar).toHaveBeenCalledWith({ pagina: 1 });
     expect(campo()).toHaveAttribute("aria-expanded", "true");
-    expect(opcoes()[0]).toBe("R001 — Referencia 001");
+    expect(opcoes()[0]).toBe("Referencia 001");
     expect(status().textContent).toBe("45 resultados; 20 exibidos.");
   });
 
@@ -150,7 +150,7 @@ describe("T196 — SeletorDeReferencia: buscar e escolher", () => {
     );
     await waitFor(() =>
       expect(opcoes()).toEqual(
-        Array.from({ length: 6 }, (_, k) => `R04${k} — Referencia 04${k}`),
+        Array.from({ length: 6 }, (_, k) => `Referencia 04${k}`),
       ),
     );
     expect(listar).toHaveBeenCalledTimes(1);
@@ -169,15 +169,16 @@ describe("T196 — SeletorDeReferencia: buscar e escolher", () => {
     const ativa = document.getElementById(
       campo().getAttribute("aria-activedescendant")!,
     );
-    expect(ativa).toHaveTextContent("R001 — Referencia 001");
+    expect(ativa).toHaveTextContent("Referencia 001");
     fireEvent.keyDown(campo(), { key: "Enter" });
     expect(enviar).not.toHaveBeenCalled();
-    expect(escolha()).toHaveTextContent("Escolha atual: R001 — Referencia 001");
+    expect(escolha()).toHaveTextContent("Escolha atual: Referencia 001");
     expect(campo()).toHaveAttribute("aria-expanded", "false");
-    expect(campo()).toHaveValue("");
+    // T247 (AJ-08) — fechado, o campo mostra o nome escolhido.
+    expect(campo()).toHaveValue("Referencia 001");
     expect(campo()).toHaveFocus();
     expect(status()).toHaveTextContent(
-      "Departamento escolhido: R001 — Referencia 001.",
+      "Departamento escolhido: Referencia 001.",
     );
   });
 
@@ -186,13 +187,16 @@ describe("T196 — SeletorDeReferencia: buscar e escolher", () => {
     fireEvent.click(campo());
     await waitFor(() => expect(opcoes()).toHaveLength(20));
     fireEvent.click(
-      within(lista()).getByRole("option", { name: /^R003/, hidden: true }),
+      within(lista()).getByRole("option", {
+        name: /^Referencia 003/,
+        hidden: true,
+      }),
     );
-    expect(escolha()).toHaveTextContent("R003 — Referencia 003");
+    expect(escolha()).toHaveTextContent("Referencia 003");
     fireEvent.keyDown(campo(), { key: "ArrowDown" });
     await waitFor(() => expect(opcoes()).toHaveLength(20));
     const marcada = within(lista()).getByRole("option", {
-      name: /^R003/,
+      name: /^Referencia 003/,
       hidden: true,
     });
     expect(marcada).toHaveAttribute("aria-selected", "true");
@@ -205,31 +209,32 @@ describe("T196 — SeletorDeReferencia: buscar e escolher", () => {
     await waitFor(() => expect(opcoes().length).toBeGreaterThan(0));
     fireEvent.keyDown(campo(), { key: "Escape" });
     expect(campo()).toHaveAttribute("aria-expanded", "false");
-    expect(campo()).toHaveValue("");
-    expect(escolha()).toHaveTextContent("R007 — Referencia 007");
+    expect(campo()).toHaveValue("Referencia 007");
+    expect(escolha()).toHaveTextContent("Referencia 007");
   });
 
   it("a escolha atual segue visível mesmo fora da página mostrada", async () => {
     render(<Montado listar={servidor()} inicial={ref(44)} />);
     fireEvent.keyDown(campo(), { key: "ArrowDown" });
     await waitFor(() => expect(opcoes()).toHaveLength(20));
-    expect(opcoes()).not.toContain("R044 — Referencia 044");
-    expect(escolha()).toHaveTextContent("Escolha atual: R044 — Referencia 044");
+    expect(opcoes()).not.toContain("Referencia 044");
+    expect(escolha()).toHaveTextContent("Escolha atual: Referencia 044");
   });
 
-  it("opcional: 'Limpar' remove a escolha; obrigatório não tem 'Limpar'", () => {
+  it("opcional: 'Sem departamento' remove a escolha; obrigatório não tem (T247, AJ-08)", async () => {
     const { unmount } = render(
       <Montado listar={servidor()} inicial={ref(2)} obrigatorio={false} />,
     );
+    fireEvent.keyDown(campo(), { key: "ArrowDown" });
     fireEvent.click(
-      screen.getByRole("button", { name: "Limpar Departamento" }),
+      await screen.findByRole("button", { name: "Sem departamento" }),
     );
     expect(escolha()).toHaveTextContent("Nenhuma escolha.");
     expect(campo()).toHaveFocus();
     unmount();
     render(<Montado listar={servidor()} inicial={ref(2)} />);
     expect(
-      screen.queryByRole("button", { name: "Limpar Departamento" }),
+      screen.queryByRole("button", { name: "Sem departamento", hidden: true }),
     ).toBeNull();
   });
 });
@@ -256,7 +261,7 @@ describe("T196 — SeletorDeReferencia: vazio, falha e respostas fora de ordem",
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Não foi possível carregar departamentos. A escolha atual foi mantida.",
     );
-    expect(escolha()).toHaveTextContent("R005 — Referencia 005");
+    expect(escolha()).toHaveTextContent("Referencia 005");
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     await waitFor(() => expect(opcoes()).toHaveLength(20));
     expect(listar).toHaveBeenCalledTimes(2);
@@ -288,9 +293,9 @@ describe("T196 — SeletorDeReferencia: vazio, falha e respostas fora de ordem",
     fireEvent.change(campo(), { target: { value: "r01" } });
     await waitFor(() => expect(listar).toHaveBeenCalledTimes(1));
     fireEvent.change(campo(), { target: { value: "r03" } });
-    await waitFor(() => expect(opcoes()).toEqual(["R030 — Referencia 030"]));
+    await waitFor(() => expect(opcoes()).toEqual(["Referencia 030"]));
     await act(async () => liberarAntiga());
-    expect(opcoes()).toEqual(["R030 — Referencia 030"]);
+    expect(opcoes()).toEqual(["Referencia 030"]);
   });
 
   it("desmontado (empresa trocada) antes da resposta: nada é aplicado", async () => {
@@ -324,7 +329,7 @@ describe("T196 — SeletorDeReferencia: vazio, falha e respostas fora de ordem",
       relatedTarget: screen.getByRole("button", { name: "Continuar" }),
     });
     expect(campo()).toHaveAttribute("aria-expanded", "false");
-    expect(escolha()).toHaveTextContent("R009 — Referencia 009");
+    expect(escolha()).toHaveTextContent("Referencia 009");
   });
 });
 
@@ -339,7 +344,7 @@ describe("T196 — SeletorDeReferencia: contrato de CSS (375 px e 44 px)", () =>
       ".seletor-referencia__linha > input",
       ".seletor-referencia__opcao",
       ".seletor-referencia__acao",
-      ".seletor-referencia__limpar",
+      ".seletor-referencia__sem",
     ]) {
       const bloco = css.slice(css.indexOf(`${seletor} {`));
       expect(bloco.slice(0, bloco.indexOf("}"))).toMatch(
@@ -441,7 +446,7 @@ describe("T197 — SeletorDeReferencia: criação inline", () => {
   it("nome idêntico entre os resultados, sem diferenciar maiúsculas: sem oferta", async () => {
     render(<MontadoComCriacao listar={servidor()} onCriar={vi.fn()} />);
     await digitar("REFERENCIA 007");
-    expect(opcoes()).toEqual(["R007 — Referencia 007"]);
+    expect(opcoes()).toEqual(["Referencia 007"]);
     expect(criarOpcao()).toBeNull();
   });
 
@@ -488,16 +493,148 @@ describe("T197 — SeletorDeReferencia: criação inline", () => {
     const { rerender } = render(
       <MontadoComCriacao
         listar={servidor()}
-        aviso={{ id: 1, texto: "Criado e escolhido: R099 — Nova." }}
+        aviso={{ id: 1, texto: "Criado e escolhido: Nova." }}
       />,
     );
-    expect(status()).toHaveTextContent("Criado e escolhido: R099 — Nova.");
+    expect(status()).toHaveTextContent("Criado e escolhido: Nova.");
     rerender(
       <MontadoComCriacao
         listar={servidor()}
-        aviso={{ id: 2, texto: "Escolhido: R100 — Outra." }}
+        aviso={{ id: 2, texto: "Escolhido: Outra." }}
       />,
     );
-    expect(status().textContent).toBe("Escolhido: R100 — Outra.");
+    expect(status().textContent).toBe("Escolhido: Outra.");
+  });
+});
+
+describe("T247 (AJ-06) — SeletorDeReferencia: só o nome, sem código", () => {
+  it("a lista e a escolha atual mostram só o nome", async () => {
+    render(<Montado listar={servidor()} />);
+    fireEvent.keyDown(campo(), { key: "ArrowDown" });
+    await waitFor(() => expect(opcoes()).toHaveLength(20));
+    expect(opcoes()[0]).toBe("Referencia 001");
+    fireEvent.click(
+      screen.getByRole("option", { name: "Referencia 002", hidden: true }),
+    );
+    expect(escolha()).toHaveTextContent(/^Escolha atual: Referencia 002$/);
+    expect(status().textContent).toBe(
+      "Departamento escolhido: Referencia 002.",
+    );
+  });
+
+  it("nomes repetidos na lista: o código entra só para diferenciar", async () => {
+    const itens: ReferenciaEscolhida[] = [
+      { id: "a", codigo: "ADM_SP", nome: "Administrativo" },
+      { id: "b", codigo: "ADM_RJ", nome: "administrativo" },
+      { id: "c", codigo: "TI", nome: "Tecnologia" },
+    ];
+    render(<Montado listar={servidor(itens)} />);
+    fireEvent.keyDown(campo(), { key: "ArrowDown" });
+    await waitFor(() => expect(opcoes()).toHaveLength(3));
+    expect(opcoes()).toEqual([
+      "Administrativo (ADM_SP)",
+      "administrativo (ADM_RJ)",
+      "Tecnologia",
+    ]);
+  });
+});
+
+describe("T247 (AJ-08) — SeletorDeReferencia igual à referência", () => {
+  function ComGestao({
+    onEditar,
+    onInativar,
+    obrigatorio = false,
+  }: {
+    onEditar?: (r: ReferenciaEscolhida) => void;
+    onInativar?: (r: ReferenciaEscolhida) => void;
+    obrigatorio?: boolean;
+  }) {
+    const [escolhida, setEscolhida] = useState<ReferenciaEscolhida | null>(
+      ref(2),
+    );
+    return (
+      <SeletorDeReferencia
+        id="campo-departamento"
+        rotulo="Departamento"
+        rotuloVisivel="Departamento"
+        plural="departamentos"
+        nenhum="Nenhum"
+        ativo="ativo"
+        obrigatorio={obrigatorio}
+        escolhida={escolhida}
+        onEscolher={setEscolhida}
+        listar={servidor(TODAS.slice(0, 3))}
+        {...(onEditar && onInativar
+          ? { gestao: { onEditar, onInativar } }
+          : {})}
+      />
+    );
+  }
+
+  it("sem texto da escolha abaixo do campo: o campo fechado mostra o nome escolhido", () => {
+    render(<Montado listar={servidor()} inicial={ref(2)} />);
+    expect(escolha()).toHaveClass("seletor-referencia__so-leitor");
+    expect(campo()).toHaveValue("Referencia 002");
+  });
+
+  it("a escolhida leva o visto na lista, sem texto visível", async () => {
+    render(<ComGestao />);
+    fireEvent.keyDown(campo(), { key: "ArrowDown" });
+    const marcada = await screen.findByRole("option", {
+      name: "Referencia 002 (escolha atual)",
+      hidden: true,
+    });
+    expect(marcada.querySelector(".seletor-referencia__marca")).not.toBeNull();
+    expect(
+      marcada.querySelector(".seletor-referencia__so-leitor"),
+    ).toHaveTextContent("(escolha atual)");
+    // Aberto, o campo é a busca.
+    expect(campo()).toHaveValue("");
+  });
+
+  it("opcional: «Sem departamento» no topo da lista tira a escolha; obrigatório não tem", async () => {
+    const { unmount } = render(<ComGestao />);
+    fireEvent.keyDown(campo(), { key: "ArrowDown" });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sem departamento" }),
+    );
+    expect(escolha()).toHaveTextContent("Nenhuma escolha.");
+    expect(campo()).toHaveValue("");
+    unmount();
+    render(<ComGestao obrigatorio />);
+    fireEvent.keyDown(campo(), { key: "ArrowDown" });
+    await screen.findByRole("option", {
+      name: "Referencia 001",
+      hidden: true,
+    });
+    expect(
+      screen.queryByRole("button", { name: "Sem departamento", hidden: true }),
+    ).toBeNull();
+  });
+
+  it("com gestão: lápis edita e lixeira inativa, sem escolher o item", async () => {
+    const onEditar = vi.fn();
+    const onInativar = vi.fn();
+    render(<ComGestao onEditar={onEditar} onInativar={onInativar} />);
+    fireEvent.keyDown(campo(), { key: "ArrowDown" });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Editar Referencia 003" }),
+    );
+    expect(onEditar).toHaveBeenCalledWith(ref(3));
+    expect(escolha()).toHaveTextContent("Escolha atual: Referencia 002");
+    fireEvent.keyDown(campo(), { key: "ArrowDown" });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Inativar Referencia 001" }),
+    );
+    expect(onInativar).toHaveBeenCalledWith(ref(1));
+    expect(escolha()).toHaveTextContent("Escolha atual: Referencia 002");
+  });
+
+  it("sem gestão (DP): nem lápis nem lixeira", async () => {
+    render(<ComGestao />);
+    fireEvent.keyDown(campo(), { key: "ArrowDown" });
+    await screen.findByRole("option", { name: "Referencia 001", hidden: true });
+    expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Inativar / })).toBeNull();
   });
 });

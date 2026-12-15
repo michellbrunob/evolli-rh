@@ -3722,6 +3722,8 @@ Integrada em `main` pela PR #237 (squash `3963f23d`, 10/12/2026); convergida no 
 
 Em andamento na própria branch (`claude/t247-ajustes-homologacao-rh`), em paralelo à T248.
 
+**Decisão:** [t247-ajustes-homologacao-rh.md](../docs/decisions/t247-ajustes-homologacao-rh.md).
+
 ## Animação própria no painel da tela de entrada — T248 (integrada; PR #238)
 
 | Tarefa | Estado        | Escopo                                                                                          |

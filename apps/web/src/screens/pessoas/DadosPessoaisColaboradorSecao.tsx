@@ -31,6 +31,7 @@ import {
   validarPerfil,
 } from "./dadosPessoais";
 import { useCepAssistido } from "./cepAssistido";
+import { GarantirAvisos } from "../../ui/avisos";
 import {
   type ErrosDoBloco,
   type NomeDoBloco,
@@ -112,7 +113,18 @@ export interface DadosPessoaisColaboradorSecaoProps {
   readonly onSalvandoChange?: (salvando: boolean) => void;
 }
 
-export function DadosPessoaisColaboradorSecao({
+/** T247 (AJ-24): montada sozinha (testes), ganha o próprio aviso flutuante. */
+export function DadosPessoaisColaboradorSecao(
+  props: DadosPessoaisColaboradorSecaoProps,
+) {
+  return (
+    <GarantirAvisos>
+      <DadosPessoaisColaboradorSecaoInterna {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function DadosPessoaisColaboradorSecaoInterna({
   colaboradorId,
   podeEditar = false,
   onAlteradoChange,
@@ -292,36 +304,25 @@ function AcoesDaEdicao({
   );
 }
 
-/** A mensagem de sucesso e o botão que abre a edição, no modo de leitura. */
+/**
+ * O botão que abre a edição, no modo de leitura. O êxito de salvar vai no
+ * aviso flutuante do sistema (T247, AJ-24).
+ */
 function RodapeDaLeitura({
-  sucesso,
   idBotao,
   rotuloBotao,
   onEditar,
 }: {
-  readonly sucesso: string | null;
   readonly idBotao: string;
   readonly rotuloBotao: string;
   readonly onEditar: () => void;
 }) {
   return (
-    <>
-      {sucesso ? (
-        <p className="colaboradores-screen__sucesso-texto" role="status">
-          {sucesso}
-        </p>
-      ) : null}
-      <div className="colaboradores-screen__bloco-acoes">
-        <Button
-          type="button"
-          variant="secondary"
-          id={idBotao}
-          onClick={onEditar}
-        >
-          {rotuloBotao}
-        </Button>
-      </div>
-    </>
+    <div className="colaboradores-screen__bloco-acoes">
+      <Button type="button" variant="secondary" id={idBotao} onClick={onEditar}>
+        {rotuloBotao}
+      </Button>
+    </div>
   );
 }
 
@@ -437,7 +438,6 @@ function BlocoPerfilPessoal(
           )}
           {podeEditar ? (
             <RodapeDaLeitura
-              sucesso={edicao.sucesso}
               idBotao={ID_EDITAR_PERFIL}
               rotuloBotao={
                 perfil === null
@@ -746,7 +746,6 @@ function BlocoEndereco(
           )}
           {podeEditar ? (
             <RodapeDaLeitura
-              sucesso={edicao.sucesso}
               idBotao={ID_EDITAR_ENDERECO}
               rotuloBotao={
                 endereco === null ? "Preencher endereço" : "Editar endereço"

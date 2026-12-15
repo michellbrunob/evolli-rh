@@ -7,12 +7,13 @@ import { TEMAS, aplicarTema, temaDaConta } from "./aparencia";
 afterEach(() => document.documentElement.removeAttribute("data-theme"));
 
 describe("T210 — temas", () => {
-  it("quatro temas fechados, o padrão primeiro", () => {
+  it("cinco temas fechados, o padrão primeiro", () => {
     expect(TEMAS.map((t) => [t.codigo, t.nome])).toEqual([
       ["azul_institucional", "Azul Institucional"],
       ["evolli_claro", "Evolli Claro"],
       ["verde_petroleo", "Verde Petróleo"],
       ["alto_contraste", "Alto Contraste"],
+      ["reserva_fiscal", "Reserva Fiscal"],
     ]);
     for (const t of TEMAS) expect(t.descricao.length).toBeGreaterThan(10);
   });

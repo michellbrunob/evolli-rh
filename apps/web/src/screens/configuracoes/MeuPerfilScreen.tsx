@@ -23,8 +23,8 @@
  * carregar os dados atuais. A edição se declara à guarda de saída (T189/T200):
  * com o nome alterado, sair pergunta; salvando, sair fica bloqueado.
  *
- * Um anúncio por desfecho: o sucesso vai à região de status; erro de campo e
- * falha vão a um alerta. Nunca os dois.
+ * Um anúncio por desfecho: o sucesso vai ao aviso flutuante (T247, AJ-24);
+ * erro de campo e falha vão a um alerta. Nunca os dois.
  */
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -40,6 +40,7 @@ import {
 } from "../../api/usersClient";
 import { falhaPorSessaoExpirada } from "../../api/csrfClient";
 import { Button, PageHeader } from "../../components";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import { AUSENTE, formatarInstante } from "../../format/data";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import {
@@ -147,7 +148,15 @@ interface PreviaDaFoto {
 
 type Falha = "conflito" | "sessao" | "geral" | null;
 
-export function MeuPerfilScreen({
+export function MeuPerfilScreen(props: MeuPerfilScreenProps) {
+  return (
+    <GarantirAvisos>
+      <TelaDoMeuPerfil {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function TelaDoMeuPerfil({
   conta,
   onContaAtualizada,
   mostrarEmpresas = false,
@@ -163,7 +172,7 @@ export function MeuPerfilScreen({
   const [falha, setFalha] = useState<Falha>(null);
   const [salvando, setSalvando] = useState(false);
   const [recarregando, setRecarregando] = useState(false);
-  const [anuncio, setAnuncio] = useState("");
+  const avisar = useAvisar();
   // T208 — foto de perfil (ADR 0018), com fluxo próprio, fora do rodapé do
   // nome: escolher mostra a prévia local; só "Usar esta foto" envia.
   const [previa, setPrevia] = useState<PreviaDaFoto | null>(null);
@@ -222,14 +231,12 @@ export function MeuPerfilScreen({
   function aoDigitar(valor: string) {
     setRascunho(valor);
     setErroCampo(null);
-    setAnuncio("");
   }
 
   function descartar() {
     setRascunho(salvo.nomeExibicao ?? "");
     setErroCampo(null);
     setFalha(null);
-    setAnuncio("");
     focarCampo();
   }
 
@@ -270,7 +277,6 @@ export function MeuPerfilScreen({
   /** O arquivo escolhido vira prévia local; nada é enviado ainda. */
   function aoEscolherArquivo(arquivo: File | undefined) {
     if (!arquivo) return;
-    setAnuncio("");
     setFalha(null);
     setConfirmandoRemocao(false);
     if (arquivo.size > FOTO_LIMITE_BYTES) {
@@ -326,7 +332,6 @@ export function MeuPerfilScreen({
     setEnviandoFoto(true);
     setErroFoto(null);
     setFalha(null);
-    setAnuncio("");
     try {
       const ator = await enviarFotoPropria(
         previa.arquivo,
@@ -335,7 +340,7 @@ export function MeuPerfilScreen({
       if (!montadoRef.current) return;
       aplicarDoServidor(ator, { manterRascunho: true });
       descartarPrevia();
-      setAnuncio("Foto atualizada.");
+      avisar("Foto atualizada.");
       focarEscolherFoto();
     } catch (erroDoEnvio) {
       if (!montadoRef.current) return;
@@ -362,7 +367,6 @@ export function MeuPerfilScreen({
   }
 
   function pedirRemocao() {
-    setAnuncio("");
     setErroFoto(null);
     setConfirmandoRemocao(true);
   }
@@ -376,13 +380,12 @@ export function MeuPerfilScreen({
     if (ocupado) return;
     setRemovendoFoto(true);
     setFalha(null);
-    setAnuncio("");
     try {
       const ator = await removerFotoPropria(salvo.perfilAtualizadoEm);
       if (!montadoRef.current) return;
       aplicarDoServidor(ator, { manterRascunho: true });
       setConfirmandoRemocao(false);
-      setAnuncio("Foto removida.");
+      avisar("Foto removida.");
       focarEscolherFoto();
     } catch (erroDoEnvio) {
       if (!montadoRef.current) return;
@@ -400,14 +403,12 @@ export function MeuPerfilScreen({
     if (erro !== null) {
       setErroCampo(erro);
       setFalha(null);
-      setAnuncio("");
       focarCampo();
       return;
     }
     setSalvando(true);
     setErroCampo(null);
     setFalha(null);
-    setAnuncio("");
     try {
       const ator = await atualizarPerfilProprio({
         nomeExibicao: nomeNormalizado,
@@ -415,7 +416,7 @@ export function MeuPerfilScreen({
       });
       if (!montadoRef.current) return;
       aplicarDoServidor(ator);
-      setAnuncio("Perfil salvo.");
+      avisar("Perfil salvo.");
       focarCampo();
     } catch (erroDoEnvio) {
       if (!montadoRef.current) return;
@@ -442,14 +443,13 @@ export function MeuPerfilScreen({
 
   async function carregarDadosAtuais() {
     setRecarregando(true);
-    setAnuncio("");
     try {
       const ator = await obterUsuarioAtual();
       if (!montadoRef.current) return;
       aplicarDoServidor(ator);
       setFalha(null);
       setErroCampo(null);
-      setAnuncio("Dados atuais carregados.");
+      avisar("Dados atuais carregados.");
       focarCampo();
     } catch {
       if (montadoRef.current) setFalha("geral");
@@ -721,7 +721,7 @@ export function MeuPerfilScreen({
                       ? AUSENTE
                       : empresa === null
                         ? "Nenhuma empresa ativa"
-                        : `${empresa.nome} (${empresa.codigo})`}
+                        : empresa.nome}
                   </dd>
                 </div>
                 <div className="configuracoes__linha configuracoes__dado">
@@ -809,7 +809,7 @@ export function MeuPerfilScreen({
               <AvisosPorEmail
                 ligado={conta.receberResumoDiario !== false}
                 onContaAtualizada={onContaAtualizada}
-                onAnuncio={setAnuncio}
+                onAnuncio={(mensagem) => avisar(mensagem)}
               />
             ) : null}
 
@@ -866,10 +866,6 @@ export function MeuPerfilScreen({
               </div>
             ) : null}
           </form>
-
-          <p className="configuracoes__anuncio" role="status">
-            {anuncio}
-          </p>
         </section>
       </div>
     </div>

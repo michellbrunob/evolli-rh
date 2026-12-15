@@ -3938,8 +3938,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         (`3963f23d`, PR #237). Sem PR.
       - **Objetivo:** corrigir e otimizar o que o RH apontou na primeira revisão da homologação,
         um item AJ-xx por apontamento, e fechar com nova versão do Evolli e a entrada em
-        Configurações › Novidades (incluindo os módulos entregues depois da 1.0.0); o documento
-        de decisão vive na branch da T247.
+        Configurações › Novidades (incluindo os módulos entregues depois da 1.0.0), conforme o
+        [documento de decisão](../docs/decisions/t247-ajustes-homologacao-rh.md).
       - **Fora de escopo:** módulos novos e o que já está em outra tarefa aberta.
 
 145.  **T248 - Animação própria no painel da tela de entrada**

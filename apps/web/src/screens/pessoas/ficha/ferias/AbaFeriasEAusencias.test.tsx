@@ -697,7 +697,10 @@ describe("T215 — aba Férias e ausências da ficha", () => {
     await waitFor(() =>
       expect(s.enviarAnexo).toHaveBeenCalledWith("a-1", arquivo),
     );
-    expect(await screen.findByText("Anexo enviado.")).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Anexo enviado.")).closest(".aviso-flutuante"),
+    ).not.toBeNull();
   });
 
   it("anexo recusado pelo servidor: diz o motivo", async () => {
@@ -864,7 +867,12 @@ describe("T215 — aba Férias e ausências da ficha", () => {
     fireEvent.click(within(janela).getByRole("button", { name: "Excluir" }));
     await waitFor(() => expect(s.excluir).toHaveBeenCalledWith("a-1"));
     await waitFor(() => expect(consultar).toHaveBeenCalledTimes(2));
-    expect(await screen.findByText("Ausência excluída.")).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Ausência excluída.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("cancelada: só sai (Excluir), não se edita", async () => {

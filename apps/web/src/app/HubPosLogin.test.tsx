@@ -438,7 +438,7 @@ describe("T163/T189 — quem troca de empresa, e quem não troca", () => {
     montar({ papel: "rh" });
     const botao = await botaoDaEmpresa();
     expect(botao).toHaveTextContent("Empresa B");
-    expect(botao).toHaveTextContent("Código EMPB");
+    expect(botao).not.toHaveTextContent("Código");
     await abrirListaDeEmpresas();
     const lista = screen.getByRole("list", { name: "Empresas da conta" });
     expect(

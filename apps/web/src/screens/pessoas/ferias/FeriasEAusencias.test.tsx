@@ -351,7 +351,12 @@ describe("T215 — Férias e ausências: lista", () => {
     );
     fireEvent.click(within(confirma).getByRole("button", { name: "Excluir" }));
     await waitFor(() => expect(servico.excluir).toHaveBeenCalledWith("a-1"));
-    expect(await screen.findByText("Ausência excluída.")).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Ausência excluída.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("sem permissão de decidir: sem o ⋯", async () => {

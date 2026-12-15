@@ -10,6 +10,7 @@ import {
   falhaPorTokenDesatualizado,
 } from "../../api/csrfClient";
 import { mesmosValores } from "./dadosPessoais";
+import { useAvisar } from "../../ui/avisos";
 
 /**
  * T181 — edição de UM bloco da ficha (dados pessoais ou endereço), com Salvar
@@ -134,7 +135,8 @@ export function useEdicaoDoBloco<K extends string>(
   const [edicao, setEdicao] = useState<Record<K, string>>({ ...inicial });
   const [erros, setErros] = useState<ErrosDoBloco<K>>({});
   const [salvando, setSalvando] = useState(false);
-  const [sucesso, setSucesso] = useState<string | null>(null);
+  // T247 (AJ-24): o êxito vai no aviso flutuante do sistema.
+  const avisar = useAvisar();
   /** Trava síncrona: `disabled` só chega no próximo desenho. */
   const salvandoRef = useRef(false);
   /** Foco pedido para depois do desenho: um campo, um erro ou "Editar". */
@@ -167,7 +169,6 @@ export function useEdicaoDoBloco<K extends string>(
   function editar() {
     setEdicao({ ...inicial });
     setErros({});
-    setSucesso(null);
     setEmEdicao(true);
     onReinicio?.();
     focoPendenteRef.current = idDoCampo(ordem[0]!);
@@ -214,7 +215,7 @@ export function useEdicaoDoBloco<K extends string>(
         throw new Error("resposta inesperada");
       }
       const depois = atualizadoEmDa(resposta);
-      setSucesso(
+      avisar(
         depois !== null && depois === atualizadoEm
           ? nome.semMudanca
           : nome.sucesso,
@@ -241,7 +242,6 @@ export function useEdicaoDoBloco<K extends string>(
     erros,
     setErros,
     salvando,
-    sucesso,
     alterado,
     editar,
     cancelar,

@@ -312,6 +312,45 @@ describe("FeriasPortal", () => {
     });
   });
 
+  it("enviado, o êxito aparece no aviso flutuante", async () => {
+    simularPedido.mockResolvedValue({
+      dias: 1,
+      diasUteis: 1,
+      volta: null,
+      saldoAntes: null,
+      saldoDepois: null,
+      maxVendaveis: null,
+      bloqueios: [],
+    });
+    enviarPedido.mockResolvedValue(undefined as never);
+    render(comPortal(<FeriasPortal />, contextoFalso()));
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: /Solicitar férias ou ausência/,
+      }),
+    );
+    const gaveta = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(gaveta).getByRole("button", { name: "Day off de aniversário" }),
+    );
+    fireEvent.change(within(gaveta).getByLabelText("Início"), {
+      target: { value: "01022027" },
+    });
+    const enviar = within(gaveta).getByRole("button", {
+      name: "Enviar pedido",
+    });
+    await vi.waitFor(() => expect(enviar).toBeEnabled());
+    fireEvent.click(enviar);
+    // T247 (AJ-24): êxito no aviso flutuante.
+    const aviso = (await screen.findByText("Pedido enviado.")).closest(
+      ".aviso-flutuante",
+    );
+    expect(aviso).not.toBeNull();
+    expect(aviso).toHaveTextContent(
+      "Ele aparece em Seus pedidos e o RH responde por aqui.",
+    );
+  });
+
   it("outros tipos têm a folga compensatória", async () => {
     render(comPortal(<FeriasPortal />));
     fireEvent.click(

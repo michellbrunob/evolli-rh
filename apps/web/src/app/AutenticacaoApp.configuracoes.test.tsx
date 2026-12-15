@@ -128,7 +128,7 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     expect(window.location.hash).toBe(ROTA);
     expect(valor("E-mail de acesso")).toBe("pessoa.teste@example.test");
     expect(valor("Papel")).toBe("Financeiro");
-    expect(valor("Empresa ativa")).toBe("Empresa Alfa (ALFA)");
+    expect(valor("Empresa ativa")).toBe("Empresa Alfa");
     expect(valor("Conta criada em")).toBe("10/01/2026");
     // Nenhuma leitura nova: só a do ator, e nada pela rede além da
     // conferência pública de versão (T227).
@@ -180,7 +180,7 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     } as never);
     montar(ROTA);
     await screen.findByRole("heading", { level: 1, name: "Configurações" });
-    expect(valor("Empresa ativa")).toBe("Empresa Alfa (ALFA)");
+    expect(valor("Empresa ativa")).toBe("Empresa Alfa");
   });
 
   it("trocar de empresa no menu: a tela volta em Meu perfil com a empresa nova", async () => {
@@ -199,9 +199,7 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     fireEvent.click(
       within(navegacao).getByRole("button", { name: /^Empresa Beta/ }),
     );
-    await waitFor(() =>
-      expect(valor("Empresa ativa")).toBe("Empresa Beta (BETA)"),
-    );
+    await waitFor(() => expect(valor("Empresa ativa")).toBe("Empresa Beta"));
     expect(trocarEmpresaDoContexto).toHaveBeenCalledTimes(1);
     expect(window.location.hash).toBe(ROTA);
     expect(
@@ -228,8 +226,9 @@ describe("T208 — o nome de exibição na sessão", () => {
     await screen.findByRole("heading", { level: 1, name: "Configurações" });
     fireEvent.change(campo(), { target: { value: "Nome Salvo" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    // T247 (AJ-24): êxito no aviso flutuante.
     await waitFor(() =>
-      expect(within(painel()).getByRole("status")).toHaveTextContent(
+      expect(document.querySelector(".aviso-flutuante")).toHaveTextContent(
         "Perfil salvo.",
       ),
     );
@@ -289,8 +288,9 @@ describe("T208 — o nome de exibição na sessão", () => {
     expect(campo()).toHaveValue("Nome Global");
 
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    // T247 (AJ-24): êxito no aviso flutuante.
     await waitFor(() =>
-      expect(within(painel()).getByRole("status")).toHaveTextContent(
+      expect(document.querySelector(".aviso-flutuante")).toHaveTextContent(
         "Perfil salvo.",
       ),
     );
@@ -309,9 +309,7 @@ describe("T208 — o nome de exibição na sessão", () => {
     fireEvent.click(
       within(navegacao()).getByRole("button", { name: /^Empresa Beta/ }),
     );
-    await waitFor(() =>
-      expect(valor("Empresa ativa")).toBe("Empresa Beta (BETA)"),
-    );
+    await waitFor(() => expect(valor("Empresa ativa")).toBe("Empresa Beta"));
     expect(campo()).toHaveValue("Nome Global");
   });
 });
@@ -353,8 +351,9 @@ describe("T208 — a foto de perfil na sessão", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "Usar esta foto" }),
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
     await waitFor(() =>
-      expect(within(painel()).getByRole("status")).toHaveTextContent(
+      expect(document.querySelector(".aviso-flutuante")).toHaveTextContent(
         "Foto atualizada.",
       ),
     );
@@ -420,9 +419,7 @@ describe("T208 — a foto de perfil na sessão", () => {
     fireEvent.click(
       within(navegacao()).getByRole("button", { name: "Trocar e descartar" }),
     );
-    await waitFor(() =>
-      expect(valor("Empresa ativa")).toBe("Empresa Beta (BETA)"),
-    );
+    await waitFor(() => expect(valor("Empresa ativa")).toBe("Empresa Beta"));
     expect(
       screen.queryByRole("group", { name: "Prévia da nova foto" }),
     ).toBeNull();

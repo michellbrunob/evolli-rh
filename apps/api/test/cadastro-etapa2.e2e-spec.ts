@@ -266,6 +266,11 @@ describe("T209 — Novo colaborador, etapa 2 (e2e)", () => {
     expect(colunas.map((c) => c.column_name).sort()).toEqual(
       [
         "atualizado_em",
+        // T247 (AJ-13) — auxílios não tributáveis.
+        "auxilio_alimentacao",
+        "auxilio_educacao",
+        "auxilio_home_office",
+        "auxilio_mobilidade",
         "conselho_profissional",
         "criado_em",
         "dependentes_irrf",
@@ -293,6 +298,7 @@ describe("T209 — Novo colaborador, etapa 2 (e2e)", () => {
         "contrato_vinculo_escala_check",
         "contrato_vinculo_conselho_check",
         "contrato_vinculo_numeros_check",
+        "contrato_vinculo_auxilios_nao_negativos_check",
       ]),
     );
   });
@@ -358,6 +364,10 @@ describe("T209 — Novo colaborador, etapa 2 (e2e)", () => {
             registroProfissional: " 123456/SP ",
             dependentesIrrf: 2,
             pensaoAlimenticiaPercentual: "12.5",
+            // T247 (AJ-13) — auxílios não tributáveis; zero é aceito.
+            auxilioMobilidade: "350",
+            auxilioEducacao: "0",
+            auxilioAlimentacao: "1200.5",
           },
         }),
       )
@@ -372,11 +382,17 @@ describe("T209 — Novo colaborador, etapa 2 (e2e)", () => {
       registroProfissional: "123456/SP",
       dependentesIrrf: 2,
       pensaoAlimenticiaPercentual: "12.50",
+      auxilioMobilidade: "350.00",
+      auxilioEducacao: "0.00",
+      auxilioAlimentacao: "1200.50",
+      auxilioHomeOffice: null,
     });
     const gravado = await prisma.contratoVinculo.findUniqueOrThrow({
       where: { vinculoId: r.body.vinculo.id },
     });
     expect(gravado.salarioBruto!.toFixed(2)).toBe("5000.00");
+    expect(gravado.auxilioAlimentacao!.toFixed(2)).toBe("1200.50");
+    expect(gravado.auxilioHomeOffice).toBeNull();
     expect(gravado.empresaId).toBe(empresaA);
     const trilha = await prisma.auditEvent.findMany({
       where: { resourceId: r.body.id },
@@ -406,6 +422,9 @@ describe("T209 — Novo colaborador, etapa 2 (e2e)", () => {
     ["salário com 3 casas", { salarioBruto: "10.001" }],
     ["dependentes negativos", { dependentesIrrf: -1 }],
     ["pensão acima de 100", { pensaoAlimenticiaPercentual: "100.5" }],
+    ["auxílio negativo", { auxilioMobilidade: "-1" }],
+    ["auxílio com 3 casas", { auxilioHomeOffice: "10.001" }],
+    ["auxílio em número", { auxilioEducacao: 100 }],
     ["campo desconhecido", { observacao: "x" }],
   ])("contrato inválido (%s): 400 e nada gravado", async (_caso, contrato) => {
     const antes = await prisma.colaborador.count();

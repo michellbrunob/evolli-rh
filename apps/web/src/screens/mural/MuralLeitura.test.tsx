@@ -89,11 +89,14 @@ describe("T225 — leitura e aviso por e-mail", () => {
       screen.getByRole("switch", { name: /Pedir confirmação de leitura/ }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText(
-        "Comunicado publicado! 2 pessoas recebem a prévia por e-mail.",
-      ),
-    ).toBeInTheDocument();
+      (
+        await screen.findByText(
+          "Comunicado publicado! 2 pessoas recebem a prévia por e-mail.",
+        )
+      ).closest(".aviso-flutuante"),
+    ).not.toBeNull();
     expect(publicar).toHaveBeenCalledWith(
       expect.objectContaining({ avisar: true, pedirLeitura: true }),
     );
@@ -146,6 +149,12 @@ describe("T225 — leitura e aviso por e-mail", () => {
       within(comPedido!).getByRole("button", { name: "Li e estou ciente" }),
     );
     await waitFor(() => expect(confirmarLeitura).toHaveBeenCalledWith("p1"));
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Leitura confirmada. Obrigado!")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
     expect(
       await within(comPedido!).findByText(
         "Você confirmou a leitura em 03/12/2026 às 10:30",

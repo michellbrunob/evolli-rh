@@ -449,6 +449,72 @@ describe("T223 — Relatório do ano em PDF (e2e)", () => {
     expect(t).not.toContain("4 pessoas ativas");
   });
 
+  it("T247 (AJ-22) — indicadores do ano em JSON: RBAC, escopo, sem nomes e sem cache", async () => {
+    for (const [, c] of outrosPapeis) {
+      await get(`/v1/dashboard/indicadores?ano=${ANO}`, c).expect(403);
+    }
+    await get(`/v1/dashboard/indicadores?ano=${ANO}`, master).expect(403);
+    await get(`/v1/dashboard/indicadores?ano=${ANO + 1}`, rhA).expect(422);
+    await get("/v1/dashboard/indicadores?ano=1999", rhA).expect(400);
+    const antes = await prisma.auditEvent.count({
+      where: { action: "dashboard_relatorio_anual_exportado" },
+    });
+    for (const c of [rhA, dpA, masterA]) {
+      const r = await get(`/v1/dashboard/indicadores?ano=${ANO}`, c).expect(
+        200,
+      );
+      expect(r.headers["cache-control"]).toContain("no-store");
+      expect(r.body.ano).toBe(ANO);
+      expect(r.body.periodo).toMatchObject({
+        inicio: `${ANO}-01-01`,
+        fim: HOJE,
+      });
+      const i = r.body.indicadores;
+      expect(i.quadro).toMatchObject({
+        ativosNoInicio: 3,
+        ativosNoFim: 4,
+        entradas: 1,
+        saidas: 0,
+      });
+      expect(i.quadro.porMes).toHaveLength(Number(HOJE.slice(5, 7)));
+      expect(i.movimentacao.turnoverAnual).toEqual({ valor: 0, motivo: null });
+      expect(i.distribuicoes.centroDeCusto.total).toBe(4);
+      expect(i.distribuicoes.area.total).toBe(4);
+      expect(i.ausencias.absenteismoPorMes).toHaveLength(
+        Number(HOJE.slice(5, 7)),
+      );
+      // O mapa diário (por pessoa e dia) não sai da API.
+      expect(i.ausencias.mapa).toBeUndefined();
+      // Salário por nível com sigilo; recrutamento, clima e eNPS por grupo.
+      expect(Array.isArray(i.remuneracao.porNivel)).toBe(true);
+      expect(r.body.complementos.recrutamento.funil).toEqual({
+        vagas: 0,
+        inscritos: 0,
+        triagem: 0,
+        entrevista: 0,
+        aprovados: 0,
+      });
+      expect(r.body.complementos.recrutamento.tempoAteContratar).toEqual({
+        valor: null,
+        motivo: "sem vagas fechadas",
+      });
+      expect(r.body.complementos.climaPorTema).toBeNull();
+      expect(r.body.complementos.enpsPorDepartamento).toBeNull();
+      const texto = JSON.stringify(r.body);
+      for (const nome of nomes) expect(texto).not.toContain(nome);
+    }
+    // Ler os indicadores não exporta nada: nenhum evento na trilha.
+    expect(
+      await prisma.auditEvent.count({
+        where: { action: "dashboard_relatorio_anual_exportado" },
+      }),
+    ).toBe(antes);
+    const b = await get(`/v1/dashboard/indicadores?ano=${ANO}`, rhB).expect(
+      200,
+    );
+    expect(b.body.indicadores.quadro.ativosNoFim).not.toBe(4);
+  });
+
   it("auditoria: a exportação fica na trilha só com ids", async () => {
     const antes = await prisma.auditEvent.count({
       where: { action: "dashboard_relatorio_anual_exportado" },
