@@ -174,9 +174,7 @@ export function origemDaLinha(
         ? "Isento pela tabela"
         : "Calculado pelo Evolli · conferência";
     if (item.estado === "vazio")
-      return item.calculado === 0
-        ? "Isento pela tabela"
-        : "Ainda não calculado";
+      return item.calculado === 0 ? "Isento pela tabela" : "Ainda não lançado";
   }
   if (!celula || celula.quantos === 0) return "Sem valor";
   if (celula.quantos > 1) return `${celula.quantos} lançamentos`;

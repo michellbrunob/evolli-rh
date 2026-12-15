@@ -10,6 +10,7 @@ import {
   lerFila,
   lerValorDaCelula,
   rebasear,
+  textoDoCampo,
   textoParaEditar,
   totaisDaLinha,
 } from "./regrasDaPlanilha";
@@ -33,6 +34,10 @@ describe("T258 — planilha (regras)", () => {
     expect(lerValorDaCelula("-5")).toBeNull();
     expect(textoParaEditar(123456)).toBe("1234,56");
     expect(textoParaEditar(0)).toBe("");
+    expect(textoDoCampo(780000)).toBe("7.800,00");
+    expect(textoDoCampo(123456789)).toBe("1.234.567,89");
+    expect(textoDoCampo(50000)).toBe("500,00");
+    expect(textoDoCampo(0)).toBe("");
     expect(formatarQuantidade(1250)).toBe("12,5");
   });
 

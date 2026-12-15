@@ -5,8 +5,8 @@
  * Seis páginas, pelo endereço (`rotasDaFolha.ts`): o ano, a primeira folha,
  * a folha da competência, a prévia individual, a configuração e as colunas. Os valores
  * vêm do cadastro (linha do tempo salarial), de Benefícios e do que a
- * equipe lança; o Evolli não calcula INSS, IRRF nem FGTS e não transmite
- * nada. RH, DP e o master técnico operam; o financeiro só consulta e
+ * equipe lança; o Evolli calcula INSS e IRRF só para conferência, não
+ * calcula FGTS e não transmite nada. RH, DP e o master técnico operam; o financeiro só consulta e
  * exporta; o servidor decide cada requisição.
  */
 import { useCallback, useEffect, useState } from "react";

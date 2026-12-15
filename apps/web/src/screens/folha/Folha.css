@@ -270,6 +270,18 @@
   gap: var(--space-xs);
 }
 
+.folha__filtros > select,
+.folha__paginacao > select {
+  max-width: 100%;
+  min-height: 2.5rem;
+  padding: 0 var(--space-sm);
+  border: var(--borda-espessura, 1px) solid var(--borda-controle);
+  border-radius: var(--radius-botao, var(--radius-sm));
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+}
+
 .folha__busca {
   flex: 1 1 14rem;
   min-height: 2.5rem;

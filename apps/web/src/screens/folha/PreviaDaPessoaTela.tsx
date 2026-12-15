@@ -834,8 +834,10 @@ function JanelaDoLancamento({
           <p className="folha__nota">
             <IconeInformacao tamanho={16} />
             <span>
-              O Evolli não calcula este valor. Lance o que a contabilidade
-              informou: ele entra com essa origem.
+              {rubrica.codigo === "FGTS"
+                ? "O Evolli não calcula este valor."
+                : "O cálculo do Evolli é só para conferência."}{" "}
+              Lance o que a contabilidade informou: ele entra com essa origem.
             </span>
           </p>
         ) : null}

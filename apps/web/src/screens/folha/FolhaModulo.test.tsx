@@ -601,7 +601,7 @@ describe("T258 — competências do ano", () => {
     ).toBeInTheDocument();
     expect(within(tabela).getByText("Em preparação")).toBeInTheDocument();
     expect(
-      screen.getByText(/não calcula INSS, IRRF nem FGTS/),
+      screen.getByText(/calcula INSS e IRRF só para conferência/),
     ).toBeInTheDocument();
     // Dezembro parte da folha de novembro (a base).
     fireEvent.click(

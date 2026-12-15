@@ -34,6 +34,11 @@ export function textoParaEditar(centavos: number): string {
   return `${Math.floor(centavos / 100)},${String(centavos % 100).padStart(2, "0")}`;
 }
 
+/** Centavos → texto do campo da pessoa ("1.234,56"; zero → ""). */
+export function textoDoCampo(centavos: number): string {
+  return textoParaEditar(centavos).replace(/\B(?=(\d{3})+,)/g, ".");
+}
+
 /** Quantidade (centésimos) → "12" ou "12,5". */
 export function formatarQuantidade(centesimos: number): string {
   return (centesimos / 100).toLocaleString("pt-BR", {

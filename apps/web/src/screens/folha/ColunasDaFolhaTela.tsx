@@ -4,7 +4,7 @@
  * as marcações de INSS, IRRF e FGTS e as colunas criadas pelo RH. Tudo é
  * rascunho até "Salvar", que grava numa operação só. Vale para as folhas
  * abertas; as fechadas guardam as colunas do fechamento. As marcações de
- * incidência ainda não calculam nada: o cálculo vem numa entrega própria.
+ * INSS e IRRF entram no cálculo de conferência; a de FGTS, não.
  */
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import type {

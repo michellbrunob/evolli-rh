@@ -331,7 +331,7 @@ export const RUBRICAS_DO_SISTEMA: readonly {
   },
   {
     codigo: "INSS",
-    nome: "INSS (informado pela contabilidade)",
+    nome: "INSS",
     natureza: "desconto",
     grupo: "descontos",
     origem: "lei",
@@ -340,7 +340,7 @@ export const RUBRICAS_DO_SISTEMA: readonly {
   },
   {
     codigo: "IRRF",
-    nome: "IRRF (informado pela contabilidade)",
+    nome: "IRRF",
     natureza: "desconto",
     grupo: "descontos",
     origem: "lei",

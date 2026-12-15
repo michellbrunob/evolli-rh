@@ -47,7 +47,7 @@ import {
 import {
   formatarQuantidade,
   lerValorDaCelula,
-  textoParaEditar,
+  textoDoCampo,
 } from "./regrasDaPlanilha";
 import { ORIGEM_DO_LANCAMENTO } from "./textosDaFolha";
 
@@ -525,17 +525,17 @@ function CampoDaLinha({
   readonly desabilitado: boolean;
   readonly acoes: AcoesDaLinha;
 }) {
-  const [texto, setTexto] = useState(textoParaEditar(atual));
+  const [texto, setTexto] = useState(textoDoCampo(atual));
   const [focado, setFocado] = useState(false);
   // O texto do momento: sair do campo lê daqui (o Esc devolve o original).
-  const digitado = useRef(textoParaEditar(atual));
+  const digitado = useRef(textoDoCampo(atual));
   const mudar = (t: string) => {
     digitado.current = t;
     setTexto(t);
   };
   useEffect(() => {
     if (focado) return;
-    digitado.current = textoParaEditar(atual);
+    digitado.current = textoDoCampo(atual);
     setTexto(digitado.current);
   }, [atual, focado]);
   const moeda = coluna.formato === "moeda";
@@ -566,7 +566,7 @@ function CampoDaLinha({
         onKeyDown={(e) => {
           if (e.key === "Enter") e.currentTarget.blur();
           if (e.key === "Escape") {
-            mudar(textoParaEditar(atual));
+            mudar(textoDoCampo(atual));
             acoes.onDigitar(coluna.id, null);
             e.currentTarget.blur();
           }
@@ -576,7 +576,7 @@ function CampoDaLinha({
           acoes.onDigitar(coluna.id, null);
           const novo = lerValorDaCelula(digitado.current);
           if (novo === null || novo === atual) {
-            mudar(textoParaEditar(atual));
+            mudar(textoDoCampo(atual));
             return;
           }
           acoes.onGravar(coluna, atual, novo);

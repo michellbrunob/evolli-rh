@@ -278,9 +278,10 @@ export function AnoDaFolhaTela({
       <p className="folha__nota">
         <IconeInformacao tamanho={16} />
         <span>
-          Os valores daqui servem para preparar e conferir a folha. O Evolli não
-          calcula INSS, IRRF nem FGTS, não gera a folha oficial e não envia nada
-          ao governo, ao banco ou às pessoas.
+          Os valores daqui servem para preparar e conferir a folha. O Evolli
+          calcula INSS e IRRF só para conferência: o valor oficial é o da
+          contabilidade. Não calcula FGTS, não gera a folha oficial e não envia
+          nada ao governo, ao banco ou às pessoas.
         </span>
       </p>
 
