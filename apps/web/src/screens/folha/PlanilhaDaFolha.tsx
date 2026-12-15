@@ -331,6 +331,13 @@ export function PlanilhaDaFolha({
   const celulaSel =
     linhaSel && colunaSel ? celula(linhaSel, colunaSel.id) : undefined;
 
+  // A célula ativa fica sempre à vista (fora das colunas fixas).
+  useEffect(() => {
+    gradeRef.current
+      ?.querySelector(".folha__celula--ativa")
+      ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [sel]);
+
   function focarGrade() {
     window.setTimeout(() => gradeRef.current?.focus(), 0);
   }

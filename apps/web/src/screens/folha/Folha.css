@@ -494,6 +494,8 @@
 .folha__grade {
   max-height: 70vh;
   overflow: auto;
+  /* Rolar até uma célula não a esconde atrás das colunas e linhas fixas. */
+  scroll-padding: 5rem 9rem 3rem 14rem;
 }
 
 .folha__grade:focus-visible {
@@ -516,6 +518,10 @@
 
 .folha__tabela-planilha thead tr + tr th {
   top: 2rem;
+  min-width: 7.5rem;
+  max-width: 10rem;
+  white-space: normal;
+  vertical-align: bottom;
 }
 
 .folha__tabela-planilha .folha__grupos th {
