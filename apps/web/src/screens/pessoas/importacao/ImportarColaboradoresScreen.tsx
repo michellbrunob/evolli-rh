@@ -1062,6 +1062,7 @@ export function ImportarColaboradoresScreen({
               variant="primary"
               onClick={() => void criarNovosEConferir()}
               disabled={criandoNovos}
+              aria-busy={criandoNovos}
             >
               {criandoNovos ? "Criando…" : "Criar e conferir de novo"}
             </Button>

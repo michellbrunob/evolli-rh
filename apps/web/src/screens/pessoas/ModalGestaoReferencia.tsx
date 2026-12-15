@@ -241,6 +241,7 @@ export function ModalGestaoReferencia({
             form={ID_FORM}
             variant="primary"
             aria-disabled={enviando}
+            aria-busy={enviando}
           >
             {pedido?.acao === "inativar"
               ? enviando

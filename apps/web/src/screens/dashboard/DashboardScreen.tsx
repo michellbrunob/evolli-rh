@@ -811,9 +811,7 @@ export function DashboardScreen({
         </Button>
       </div>
     ) : (
-      <p className="dashboard__nota" aria-hidden="true">
-        Carregando…
-      </p>
+      <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
     );
   /** Com os indicadores, o conteúdo; sem permissão, o de antes. */
   const comIndicadores = (
