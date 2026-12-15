@@ -1694,7 +1694,7 @@ describe("tela da pessoa (entrega 5)", () => {
     });
     await abrir();
     expect(screen.getByText("O líquido ficou negativo")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Corrigir inss" }));
+    fireEvent.click(screen.getByRole("button", { name: "Corrigir INSS" }));
     expect(
       screen.getByRole("textbox", { name: "Valor de INSS" }),
     ).toHaveFocus();

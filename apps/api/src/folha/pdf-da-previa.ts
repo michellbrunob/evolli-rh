@@ -56,6 +56,9 @@ export function reais(centavos: number): string {
   return `${centavos < 0 ? "-" : ""}R$ ${inteiro},${String(v % 100).padStart(2, "0")}`;
 }
 
+/** O sinal de menos tipográfico não existe no WinAnsi: vira hífen. */
+export const textoNoPdf = (t: string): string => t.replace(/\u2212/g, "-");
+
 const data = (d: string | null): string =>
   d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—";
 
@@ -122,6 +125,11 @@ export function pdfDaPrevia(
       reais(antes.liquido),
     );
 
+  if (previa.observacao) {
+    pdf.secao("Observação para a contabilidade");
+    pdf.paragrafo(textoNoPdf(previa.observacao));
+  }
+
   const itens = [
     ["INSS", p.calculo.inss],
     ["IRRF", p.calculo.irrf],
@@ -131,16 +139,11 @@ export function pdfDaPrevia(
     for (const [nome, i] of itens) {
       if (!i) continue;
       pdf.paragrafo(nome);
-      for (const linha of i.memoria) pdf.item(linha);
+      for (const linha of i.memoria) pdf.item(textoNoPdf(linha));
     }
   }
 
   pdf.secao("Memória de cálculo");
-  for (const linha of previa.memoria) pdf.item(linha);
-
-  if (previa.observacao) {
-    pdf.secao("Observação para a contabilidade");
-    pdf.paragrafo(previa.observacao);
-  }
+  for (const linha of previa.memoria) pdf.item(textoNoPdf(linha));
   return pdf.bytes();
 }

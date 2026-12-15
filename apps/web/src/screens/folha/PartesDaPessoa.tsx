@@ -177,8 +177,9 @@ export function NavegacaoDasPessoas({
                         {rotulo ? (
                           <span
                             className={
-                              p.alerta === "negativo" ||
-                              p.alerta === "divergente"
+                              !aqui &&
+                              (p.alerta === "negativo" ||
+                                p.alerta === "divergente")
                                 ? "folha__atencao"
                                 : "folha__suave"
                             }
@@ -645,7 +646,7 @@ export function AlertasDaPessoa({
         </p>
         {maior && previa.celulas[maior.id]?.editavel ? (
           <Button variant="secondary" onClick={acoes.onCorrigirDesconto}>
-            {`Corrigir ${maior.nome.toLowerCase()}`}
+            {`Corrigir ${maior.nome === maior.nome.toUpperCase() ? maior.nome : maior.nome.toLowerCase()}`}
           </Button>
         ) : null}
       </Alerta>,

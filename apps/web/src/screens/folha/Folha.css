@@ -942,7 +942,8 @@
   width: 3rem;
   height: 3rem;
   border-radius: 50%;
-  background: var(--surface-neutral);
+  background: var(--status-info-surface);
+  color: var(--status-info-ink);
   font-weight: 600;
 }
 
@@ -1046,7 +1047,13 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* O líquido primeiro, depois alertas e blocos; o resto da lateral no
+     fim. */
   .folha__pessoa-lateral {
+    display: contents;
+  }
+
+  .folha__pessoa-lateral > .folha__cartao-liquido {
     order: -1;
   }
 }
@@ -1057,7 +1064,8 @@
   padding: var(--space-md);
   border: 1px solid var(--divisor-cor);
   border-inline-start-width: 4px;
-  border-radius: var(--radius-botao);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
 }
 
 .folha__alerta-corpo {
@@ -1087,6 +1095,8 @@
 }
 
 .folha__bloco {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
   --bloco-cor: var(--status-success-ink);
 }
 
@@ -1120,15 +1130,65 @@
   background: var(--bloco-cor);
 }
 
+.folha__bloco-topo .folha__item {
+  min-width: 0;
+}
+
+.folha__bloco-rodape button {
+  max-width: 100%;
+  text-align: start;
+  white-space: normal;
+}
+
 .folha__bloco-total {
   display: grid;
+  flex: none;
+  white-space: nowrap;
   justify-items: end;
   margin-inline-start: auto;
 }
 
-.folha__tabela-pessoa th[scope="row"] {
+@media (max-width: 40rem) {
+  .folha__tabela-pessoa th,
+  .folha__tabela-pessoa td {
+    padding-inline: var(--space-sm);
+  }
+
+  .folha__tabela-pessoa .folha__campo-linha {
+    grid-template-columns: auto minmax(0, 6rem);
+  }
+}
+
+/* As quatro tabelas com as mesmas larguras: as colunas alinham entre os
+   blocos. */
+.folha__tabela-pessoa {
+  table-layout: fixed;
+}
+
+.folha__tabela-pessoa th:nth-child(1) {
+  width: auto;
+}
+
+.folha__tabela-pessoa th:nth-child(2),
+.folha__tabela-pessoa th:nth-child(4) {
+  width: 8.5rem;
+}
+
+.folha__tabela-pessoa th:nth-child(3) {
+  width: 13rem;
+}
+
+.folha__tabela-pessoa tbody th[scope="row"] {
+  background: transparent;
+  color: var(--color-ink);
+  font-size: inherit;
   font-weight: inherit;
   text-align: start;
+  white-space: normal;
+}
+
+.folha__tabela-pessoa tbody tr:last-child th {
+  border-bottom: 0;
 }
 
 .folha__linha--divergente {
@@ -1142,8 +1202,24 @@
   gap: 2px var(--space-xs);
 }
 
-.folha__campo-linha input {
+.folha__campo-linha input,
+.folha__lateral-cartao textarea {
   width: 100%;
+  min-height: 2.25rem;
+  padding: var(--space-xxs) var(--space-sm);
+  border: var(--borda-espessura, 1px) solid var(--borda-controle);
+  border-radius: var(--radius-botao, var(--radius-sm));
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.folha__lateral-cartao textarea {
+  padding-block: var(--space-xs);
+  resize: vertical;
+}
+
+.folha__campo-linha input {
   text-align: end;
 }
 
@@ -1163,6 +1239,11 @@
   font-size: 0.8125rem;
 }
 
+.folha__dica button {
+  min-height: 0;
+  padding: 0;
+}
+
 .folha__valor-texto {
   display: inline-flex;
   align-items: center;
@@ -1177,8 +1258,8 @@
 }
 
 .folha__diferenca--mais {
-  background: var(--status-success-surface);
-  color: var(--status-success-ink);
+  background: var(--status-info-surface);
+  color: var(--status-info-ink);
 }
 
 .folha__diferenca--menos {
@@ -1213,7 +1294,7 @@
   display: grid;
   gap: var(--space-xs);
   padding: var(--space-lg);
-  border-radius: var(--radius-botao);
+  border-radius: var(--radius-md);
   background: var(--status-info-surface);
 }
 
@@ -1257,15 +1338,17 @@
   color: var(--status-warning-ink);
 }
 
+.folha__pessoa-lateral > .folha__secao,
 .folha__lateral-cartao {
   display: grid;
   gap: var(--space-sm);
   padding: var(--space-md);
   border: 1px solid var(--divisor-cor);
-  border-radius: var(--radius-botao);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
 }
 
-.folha__lateral-cartao h2 {
+.folha__pessoa-lateral h2 {
   margin: 0;
   font-size: 1rem;
 }
