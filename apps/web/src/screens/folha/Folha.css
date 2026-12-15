@@ -457,6 +457,7 @@
   display: grid;
   gap: var(--space-sm);
   min-width: 0;
+  container-type: inline-size;
 }
 
 .folha__formula {
@@ -659,6 +660,29 @@
 
 .folha__paginacao > .folha__suave {
   margin-right: auto;
+}
+
+/* Grade estreita: só o colaborador fica fixo, e mais estreito. */
+@container (max-width: 48rem) {
+  .folha__grade {
+    scroll-padding: 5rem 0 3rem 9.5rem;
+  }
+
+  .folha__tabela-planilha .folha__fixa-esq {
+    min-width: 9rem;
+    max-width: 9rem;
+    white-space: normal;
+  }
+
+  .folha__tabela-planilha .folha__pessoa {
+    min-width: 0;
+  }
+
+  .folha__tabela-planilha .folha__fixa-dir,
+  .folha__tabela-planilha thead .folha__fixa-dir,
+  .folha__tabela-planilha tfoot .folha__fixa-dir {
+    position: static;
+  }
 }
 
 @media (max-width: 640px) {
