@@ -455,6 +455,7 @@
 /* ------------------------------------------------ planilha (entrega 3) */
 .folha__planilha {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-sm);
   min-width: 0;
   container-type: inline-size;
