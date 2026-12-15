@@ -208,6 +208,11 @@
   border-top: 1px solid var(--divisor-cor);
 }
 
+/* Respiro antes da linha que separa as seções. */
+.pagina-secoes__conteudo > .folha__secao + .folha__secao {
+  margin-top: var(--space-lg);
+}
+
 .folha__secao-titulo {
   display: flex;
   flex-wrap: wrap;
