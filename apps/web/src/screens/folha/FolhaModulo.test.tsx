@@ -286,6 +286,7 @@ function planilhaSintetica(editar = true) {
     competencia: "2026-11",
     situacao: "aberta",
     versao: 3,
+    empresa: "Empresa Sintética",
     permissoes: { editar },
     colunas,
     linhas: f.pessoas.map((p) => ({
@@ -443,6 +444,7 @@ function clienteFalso(): ClienteFalso {
     calcular: vi.fn(),
     observacao: vi.fn(),
     pdfDaPessoa: vi.fn(),
+    pdfDoResumo: vi.fn(),
     gravarCelulas: vi.fn(),
     salvarColunas: vi
       .fn()
@@ -959,11 +961,14 @@ describe("T258 — folha da competência", () => {
 
   it("exporta só depois de registrar na trilha; sem registro, não baixa", async () => {
     montar(`#/folha/${FOLHA_ID}`);
-    const exportar = await screen.findByRole("button", {
-      name: "Exportar planilha",
-    });
+    const exportar = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Exportar" }));
+      fireEvent.click(
+        screen.getByRole("menuitem", { name: "Planilha do mês" }),
+      );
+    };
     vi.mocked(registrarExportacao).mockRejectedValueOnce(new Error("x"));
-    fireEvent.click(exportar);
+    await exportar();
     expect(
       await screen.findByText(
         "Não foi possível exportar agora. Tente de novo.",
@@ -971,7 +976,7 @@ describe("T258 — folha da competência", () => {
     ).toBeInTheDocument();
     expect(baixarArquivo).not.toHaveBeenCalled();
     vi.mocked(registrarExportacao).mockResolvedValueOnce(undefined);
-    fireEvent.click(exportar);
+    await exportar();
     await waitFor(() => expect(baixarArquivo).toHaveBeenCalledTimes(1));
     expect(registrarExportacao).toHaveBeenLastCalledWith(
       "folha_de_pagamento",
@@ -980,9 +985,40 @@ describe("T258 — folha da competência", () => {
     expect(vi.mocked(baixarArquivo).mock.calls[0]![1]).toBe(
       "folha-2026-11.xlsx",
     );
+    expect(
+      await screen.findByText("Planilha de novembro de 2026 baixada"),
+    ).toBeInTheDocument();
     expect(avisoDaPlanilha(folhaSintetica())).toMatch(
       /^Prévia de novembro de 2026/,
     );
+  });
+
+  it("exporta o ano e o resumo em PDF para a contabilidade", async () => {
+    vi.mocked(registrarExportacao).mockResolvedValue(undefined);
+    cliente.pdfDoResumo.mockResolvedValue({
+      blob: new Blob(["%PDF"]),
+      nome: "resumo-da-folha-2026-11.pdf",
+    });
+    montar(`#/folha/${FOLHA_ID}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Exportar" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Planilha de 2026" }));
+    await waitFor(() =>
+      expect(vi.mocked(baixarArquivo).mock.calls.at(-1)?.[1]).toBe(
+        "folha-2026.xlsx",
+      ),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Exportar" }));
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: "Resumo para a contabilidade" }),
+    );
+    await waitFor(() =>
+      expect(baixarArquivo).toHaveBeenLastCalledWith(
+        expect.any(Blob),
+        "resumo-da-folha-2026-11.pdf",
+        "application/pdf",
+      ),
+    );
+    expect(cliente.pdfDoResumo).toHaveBeenCalledWith(FOLHA_ID);
   });
 });
 

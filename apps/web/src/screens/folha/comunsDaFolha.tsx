@@ -3,12 +3,15 @@
  * justificativa e a exportação registrada na trilha.
  */
 import { type ReactNode, useId, useState } from "react";
-import type { PreviaDaPessoa, Totais } from "../../api/folhaClient";
+import type {
+  ClienteDaFolha,
+  PreviaDaPessoa,
+  Totais,
+} from "../../api/folhaClient";
 import {
   MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
   registrarExportacao,
 } from "../../api/exportacoesClient";
-import type { FolhaDaCompetencia } from "../../api/folhaClient";
 import { Button, FormField, Modal } from "../../components";
 import { formatarCentavos } from "../../format/moeda";
 import { plural } from "../../format/plural";
@@ -18,6 +21,7 @@ import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
 import {
   nomeDaPlanilhaDaFolha,
   nomeDaPlanilhaDoAno,
+  type FolhaParaExportar,
   nomeDaPreviaDaPessoa,
   planilhaDaFolha,
   planilhaDaPrevia,
@@ -193,18 +197,34 @@ export function JanelaDeJustificativa({
   );
 }
 
-/** Exporta a planilha da folha, registrando antes na trilha (R-227). */
+const paraExportar = async (
+  cliente: ClienteDaFolha,
+  folhaId: string,
+): Promise<FolhaParaExportar> => {
+  const [folha, planilha] = await Promise.all([
+    cliente.folha(folhaId),
+    cliente.planilha(folhaId),
+  ]);
+  return { folha, planilha };
+};
+
+/**
+ * Exporta a planilha do mês, registrando antes na trilha (R-227). Devolve a
+ * mensagem de erro do registro, ou `null`; falha ao buscar os dados sobe.
+ */
 export async function exportarPlanilhaDaFolha(
-  folha: FolhaDaCompetencia,
+  cliente: ClienteDaFolha,
+  folhaId: string,
 ): Promise<string | null> {
+  const dados = await paraExportar(cliente, folhaId);
   try {
-    await registrarExportacao("folha_de_pagamento", folha.id);
+    await registrarExportacao("folha_de_pagamento", folhaId);
   } catch {
     return MENSAGEM_EXPORTACAO_NAO_REGISTRADA;
   }
   baixarArquivo(
-    planilhaDaFolha(folha),
-    nomeDaPlanilhaDaFolha(folha.competencia),
+    planilhaDaFolha(dados),
+    nomeDaPlanilhaDaFolha(dados.folha.competencia),
     TIPO_MIME_XLSX,
   );
   return null;
@@ -212,9 +232,13 @@ export async function exportarPlanilhaDaFolha(
 
 /** Exporta o ano (uma aba por mês), registrando antes na trilha (R-227). */
 export async function exportarPlanilhaDoAno(
+  cliente: ClienteDaFolha,
   ano: number,
-  folhas: readonly FolhaDaCompetencia[],
 ): Promise<string | null> {
+  const folhas: FolhaParaExportar[] = [];
+  // Um mês por vez: o ano inteiro de uma vez pesaria no servidor.
+  for (const m of await cliente.ano(ano))
+    if (m.folhaId) folhas.push(await paraExportar(cliente, m.folhaId));
   try {
     await registrarExportacao("folha_de_pagamento");
   } catch {

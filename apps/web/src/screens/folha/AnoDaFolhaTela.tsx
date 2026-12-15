@@ -10,7 +10,6 @@ import { useCallback, useEffect, useState } from "react";
 import type {
   ClienteDaFolha,
   ConfiguracaoDaFolha,
-  FolhaDaCompetencia,
   MesDoAno,
 } from "../../api/folhaClient";
 import { Button, Modal, StatusBadge } from "../../components";
@@ -141,9 +140,12 @@ export function AnoDaFolhaTela({
     if (!m.folhaId || ocupado) return;
     setOcupado(m.competencia);
     try {
-      const folha = await cliente.folha(m.folhaId);
-      const erro = await exportarPlanilhaDaFolha(folha);
-      if (erro) onAviso(erro, "erro");
+      const erro = await exportarPlanilhaDaFolha(cliente, m.folhaId);
+      onAviso(
+        erro ??
+          `Planilha de ${formatarCompetenciaPorExtenso(m.competencia)} baixada`,
+        erro ? "erro" : "sucesso",
+      );
     } catch (e) {
       onAviso(mensagemDoErro(e, "Não foi possível exportar."), "erro");
     } finally {
@@ -155,12 +157,8 @@ export function AnoDaFolhaTela({
     if (!meses || ocupado) return;
     setOcupado("ano");
     try {
-      const folhas: FolhaDaCompetencia[] = [];
-      for (const m of meses) {
-        if (m.folhaId) folhas.push(await cliente.folha(m.folhaId));
-      }
-      const erro = await exportarPlanilhaDoAno(ano, folhas);
-      if (erro) onAviso(erro, "erro");
+      const erro = await exportarPlanilhaDoAno(cliente, ano);
+      onAviso(erro ?? `Planilha de ${ano} baixada`, erro ? "erro" : "sucesso");
     } catch (e) {
       onAviso(mensagemDoErro(e, "Não foi possível exportar o ano."), "erro");
     } finally {

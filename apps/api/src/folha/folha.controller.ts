@@ -248,6 +248,20 @@ export class FolhaController {
     return this.folha.planilha(folhaId, this.ctx(actor, req));
   }
 
+  @Get(":folhaId/resumo/pdf")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "read")
+  @ApiOperation({ summary: "Resumo da folha para a contabilidade (P-46)" })
+  async pdfDoResumo(
+    @Param("folhaId", UUID) folhaId: string,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+    @Res() res: Response,
+  ) {
+    const p = await this.folha.pdfDoResumo(folhaId, this.ctx(actor, req));
+    enviarPdf(res, p.nome, p.bytes);
+  }
+
   @Post(":folhaId/celulas")
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("folha_pagamento", "alter")

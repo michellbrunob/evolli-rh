@@ -70,7 +70,9 @@ import {
   type Incidencia,
 } from "./colunas-folha";
 
+import { emSaoPaulo } from "../calendario/calendario-comum";
 import { pdfDaPrevia } from "./pdf-da-previa";
+import { pdfDoResumo } from "./pdf-do-resumo";
 
 type Ctx = PessoasAuditContext;
 
@@ -397,6 +399,13 @@ const RUBRICAS_AUTOMATICAS = new Set([
 const RUBRICAS_UNICAS = new Set(["INSS", "IRRF", "FGTS"]);
 
 const CODIGO_DE_RUBRICA = /^[A-Z0-9_]{2,32}$/;
+/** Quem faz a folha, como sai no resumo para a contabilidade. */
+const RESPONSAVEL_POR_EXTENSO: Readonly<Record<ResponsavelFolha, string>> = {
+  equipe_interna: "Equipe interna",
+  escritorio_externo: "Escritório de contabilidade",
+  software: "Outro sistema de folha",
+};
+
 const RESPONSAVEIS: readonly ResponsavelFolha[] = [
   "equipe_interna",
   "escritorio_externo",
@@ -501,6 +510,9 @@ export interface PlanilhaApi {
   colunas: RubricaApi[];
   linhas: LinhaDaPlanilhaApi[];
 }
+
+/** A planilha da tela: leva o nome da empresa para a exportação (P-45). */
+export type PlanilhaDaTelaApi = PlanilhaApi & { empresa: string };
 
 export interface ConflitoDeCelulaApi {
   folhaPessoaId: string;
@@ -1672,11 +1684,61 @@ export class FolhaService {
    * Benefícios (automáticos) e células com mais de um lançamento só mudam na
    * tela da pessoa, onde se pede o porquê.
    */
-  async planilha(folhaId: string, ctx: Ctx): Promise<PlanilhaApi> {
+  async planilha(folhaId: string, ctx: Ctx): Promise<PlanilhaDaTelaApi> {
     const empresaId = this.empresa(ctx);
     const r = await this.montarPlanilha(folhaId, empresaId, ctx);
+    const empresa = await this.nomeDaEmpresa(empresaId);
     await this.consulta(ctx, empresaId, "folha_pagamento", folhaId);
-    return r;
+    return { ...r, empresa };
+  }
+
+  /**
+   * O resumo da folha para a contabilidade em PDF (P-46): totais por coluna
+   * e por pessoa e as observações. Só gera o arquivo; não envia a ninguém.
+   */
+  async pdfDoResumo(
+    folhaId: string,
+    ctx: Ctx,
+  ): Promise<{ nome: string; bytes: Uint8Array }> {
+    const empresaId = this.empresa(ctx);
+    const carregado = await this.carregarFolha(folhaId, empresaId);
+    const { f, ativas } = carregado;
+    const [planilha, empresa, notas] = await Promise.all([
+      this.montarPlanilha(folhaId, empresaId, ctx, carregado),
+      this.nomeDaEmpresa(empresaId),
+      this.prisma.folhaPessoa.findMany({
+        where: { folhaId, empresaId, observacao: { not: null } },
+        select: { id: true, observacao: true },
+      }),
+    ]);
+    await this.consulta(ctx, empresaId, "folha_pagamento", folhaId);
+    const responsavel = f.responsavel
+      ? RESPONSAVEL_POR_EXTENSO[f.responsavel]
+      : null;
+    return {
+      nome: `resumo-da-folha-${planilha.competencia}.pdf`,
+      bytes: pdfDoResumo({
+        empresa,
+        planilha,
+        dataFechamento: dia(f.dataFechamento),
+        dataPagamento: dia(f.dataPagamento),
+        responsavel:
+          responsavel && f.responsavelNome
+            ? `${responsavel} (${f.responsavelNome})`
+            : responsavel,
+        matriculas: new Map(ativas.map((p) => [p.folhaPessoaId, p.matricula])),
+        observacoes: new Map(notas.map((n) => [n.id, n.observacao ?? ""])),
+        geradoEm: emSaoPaulo(new Date()).dia,
+      }),
+    };
+  }
+
+  private async nomeDaEmpresa(empresaId: string): Promise<string> {
+    const e = await this.prisma.empresa.findUnique({
+      where: { id: empresaId },
+      select: { nome: true },
+    });
+    return e?.nome ?? "Evolli";
   }
 
   private async montarPlanilha(
@@ -3334,14 +3396,11 @@ export class FolhaService {
   ): Promise<{ nome: string; bytes: Uint8Array }> {
     const empresaId = this.empresa(ctx);
     const previa = await this.pessoa(folhaId, folhaPessoaId, ctx, false);
-    const empresa = await this.prisma.empresa.findUnique({
-      where: { id: empresaId },
-      select: { nome: true },
-    });
+    const empresa = await this.nomeDaEmpresa(empresaId);
     await this.consulta(ctx, empresaId, "folha_pessoa", folhaPessoaId);
     return {
       nome: `previa-${previa.competencia}-${previa.pessoa.matricula ?? "pessoa"}.pdf`,
-      bytes: pdfDaPrevia(empresa?.nome ?? "Evolli", previa),
+      bytes: pdfDaPrevia(empresa, previa),
     };
   }
 

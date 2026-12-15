@@ -45,6 +45,16 @@
   gap: var(--space-xs);
 }
 
+.folha__exportar > .evolli-button {
+  width: 100%;
+}
+
+/* O botão fica no começo da barra: o menu abre para a direita. */
+.folha__exportar .dashboard__menu {
+  right: auto;
+  left: 0;
+}
+
 .folha__voltar {
   display: inline-flex;
   align-items: center;

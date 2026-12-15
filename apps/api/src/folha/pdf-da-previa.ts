@@ -23,14 +23,14 @@ const MESES = [
   "dezembro",
 ];
 
-const GRUPO: Readonly<Record<string, string>> = {
+export const GRUPO: Readonly<Record<string, string>> = {
   ganhos: "Ganhos",
   adicionais: "Adicionais",
   descontos: "Descontos",
   empresa: "Custo da empresa (não muda o líquido)",
 };
 
-const VINCULO: Readonly<Record<string, string>> = {
+export const VINCULO: Readonly<Record<string, string>> = {
   clt: "CLT",
   aprendiz: "Aprendiz",
   estagio: "Estágio",
@@ -59,10 +59,10 @@ export function reais(centavos: number): string {
 /** O sinal de menos tipográfico não existe no WinAnsi: vira hífen. */
 export const textoNoPdf = (t: string): string => t.replace(/\u2212/g, "-");
 
-const data = (d: string | null): string =>
+export const data = (d: string | null): string =>
   d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "—";
 
-const quantidade = (centesimos: number): string =>
+export const quantidade = (centesimos: number): string =>
   (centesimos / 100).toFixed(2).replace(".", ",").replace(/,00$/, "");
 
 export function pdfDaPrevia(

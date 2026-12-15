@@ -103,7 +103,7 @@ export const INTEGRACOES_DA_FOLHA: Readonly<
   contabilidade: {
     rotulo: "Contabilidade",
     texto:
-      "A troca de arquivos com a contabilidade aguarda decisão. Por enquanto, exporte a planilha e envie pelo canal de sempre.",
+      "A troca de arquivos com a contabilidade aguarda decisão. Por enquanto, use Exportar › Resumo para a contabilidade e envie pelo canal de sempre.",
   },
 };
 

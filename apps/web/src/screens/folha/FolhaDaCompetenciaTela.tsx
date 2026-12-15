@@ -40,12 +40,15 @@ import {
   IconeTempo,
 } from "../../ui/icones";
 import { Esqueleto } from "../../ui/movimento";
+import { MenuDeAcoes } from "../dashboard/MenuDeAcoes";
+import { baixarArquivo } from "../dashboard/exportacao";
 import { rotuloDoVinculo } from "../portal/textosDoPortal";
 import {
   JanelaDeJustificativa,
   NumerosDaFolha,
   Voltar,
   exportarPlanilhaDaFolha,
+  exportarPlanilhaDoAno,
   pessoasNoTexto,
 } from "./comunsDaFolha";
 import { PlanilhaDaFolha } from "./PlanilhaDaFolha";
@@ -95,6 +98,7 @@ export function FolhaDaCompetenciaTela({
   const [holerites, setHolerites] = useState<readonly HoleriteDaFolha[]>([]);
   const [falhou, setFalhou] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [exportando, setExportando] = useState(false);
   const [janela, setJanela] = useState<Janela>(null);
   const [atalho, setAtalho] = useState<Atalho>("todos");
   const [erroDaJanela, setErroDaJanela] = useState<string | null>(null);
@@ -155,6 +159,20 @@ export function FolhaDaCompetenciaTela({
     }
   }
 
+  /** Baixa um arquivo (um por vez) e avisa como foi. */
+  async function exportar(acao: () => Promise<string | null>, pronto: string) {
+    if (exportando) return;
+    setExportando(true);
+    try {
+      const erro = await acao();
+      onAviso(erro ?? pronto, erro ? "erro" : "sucesso");
+    } catch (e) {
+      onAviso(mensagemDoErro(e, "Não foi possível exportar."), "erro");
+    } finally {
+      setExportando(false);
+    }
+  }
+
   if (falhou) {
     return (
       <div className="folha">
@@ -208,17 +226,50 @@ export function FolhaDaCompetenciaTela({
           </p>
         </div>
         <div className="folha__acoes">
-          <Button
-            variant="secondary"
-            onClick={() =>
-              void exportarPlanilhaDaFolha(folha).then((erro) => {
-                if (erro) onAviso(erro, "erro");
-              })
-            }
-          >
-            <IconeBaixarArquivo tamanho={16} />
-            Exportar planilha
-          </Button>
+          <MenuDeAcoes
+            assunto={`Folha de ${mes}`}
+            nome="Exportar"
+            texto={exportando ? "Exportando…" : "Exportar"}
+            icone={<IconeBaixarArquivo tamanho={16} />}
+            classe="folha__exportar"
+            acoes={[
+              {
+                id: "mes",
+                rotulo: "Planilha do mês",
+                descricao: "Excel, com colunas e fórmulas",
+                aoEscolher: () =>
+                  void exportar(
+                    () => exportarPlanilhaDaFolha(cliente, folhaId),
+                    `Planilha de ${mes} baixada`,
+                  ),
+              },
+              {
+                id: "ano",
+                rotulo: `Planilha de ${folha.competencia.slice(0, 4)}`,
+                descricao: "Excel, uma aba por mês",
+                aoEscolher: () =>
+                  void exportar(
+                    () =>
+                      exportarPlanilhaDoAno(
+                        cliente,
+                        Number(folha.competencia.slice(0, 4)),
+                      ),
+                    `Planilha de ${folha.competencia.slice(0, 4)} baixada`,
+                  ),
+              },
+              {
+                id: "resumo",
+                rotulo: "Resumo para a contabilidade",
+                descricao: "PDF, com totais e observações",
+                aoEscolher: () =>
+                  void exportar(async () => {
+                    const { blob, nome } = await cliente.pdfDoResumo(folhaId);
+                    baixarArquivo(blob, nome, "application/pdf");
+                    return null;
+                  }, `Resumo de ${mes} baixado`),
+              },
+            ]}
+          />
           <Button variant="secondary" onClick={onColunas}>
             <IconePlanilha tamanho={16} />
             Colunas

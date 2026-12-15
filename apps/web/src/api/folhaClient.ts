@@ -20,6 +20,7 @@
  *   POST  /v1/folha/:folhaId/pessoas/:folhaPessoaId/lancamentos
  *   POST  /v1/folha/:folhaId/pessoas/:folhaPessoaId/observacao
  *   GET   /v1/folha/:folhaId/pessoas/:folhaPessoaId/pdf
+ *   GET   /v1/folha/:folhaId/resumo/pdf
  *   PATCH/DELETE /v1/folha/:folhaId/lancamentos/:lancamentoId
  *   POST  /v1/folha/:folhaId/{enviar-para-conferencia,devolver-para-ajustes,fechar,reabrir}
  *
@@ -171,6 +172,8 @@ export interface PlanilhaDaFolha {
   readonly competencia: string;
   readonly situacao: SituacaoDaFolha;
   readonly versao: number;
+  /** O nome da empresa, para a exportação. */
+  readonly empresa: string;
   readonly permissoes: { readonly editar: boolean };
   readonly colunas: readonly RubricaDaFolha[];
   readonly linhas: readonly LinhaDaPlanilha[];
@@ -621,6 +624,12 @@ export const folhaClient = {
       `${f(folhaId)}/pessoas/${encodeURIComponent(folhaPessoaId)}/observacao`,
       "POST",
       { texto },
+    ),
+  /** O resumo da folha para a contabilidade, em PDF (P-46). */
+  pdfDoResumo: (folhaId: string) =>
+    baixarPdf(
+      `/folha/${encodeURIComponent(folhaId)}/resumo/pdf`,
+      "resumo-da-folha.pdf",
     ),
   pdfDaPessoa: (folhaId: string, folhaPessoaId: string) =>
     baixarPdf(

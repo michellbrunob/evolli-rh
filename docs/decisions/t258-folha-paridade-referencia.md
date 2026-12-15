@@ -22,15 +22,15 @@ publicados no Portal.
 
 ### 2.1 Lista do ano
 
-| R    | Regra da referência                                                                                                                                                                                                                    | Evolli                        |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| P-01 | Abas de ano (ano corrente + anos com folha), filtro na URL                                                                                                                                                                             | parcial (setas de ano)        |
-| P-02 | Três cartões: folha atual (líquido, variação vs mês anterior, prazos de fechamento e pagamento, abrir/criar), pago no ano (soma, mini gráfico das últimas folhas, aviso de não pagas), média por mês (comparação da atual com a média) | falta                         |
-| P-03 | Filtros Todas / Pagas / Em aberto / Não criadas, com contagem                                                                                                                                                                          | falta                         |
-| P-04 | Tabela de 12 meses (dez → jan): competência, situação, pessoas, ganhos, descontos, líquido; linha inteira clicável; rodapé "total pago no ano" com média                                                                               | parcial                       |
-| P-05 | Menu por mês: abrir; usar como base para o mês seguinte (se ele não existe); exportar o mês; reabrir (só paga); excluir (só não paga, irreversível, volta a "não criada")                                                              | falta (sem excluir, sem base) |
-| P-06 | Exportar o ano (.xlsx, uma aba por mês)                                                                                                                                                                                                | falta                         |
-| P-07 | Estado vazio com 3 passos e botão de configurar a primeira folha                                                                                                                                                                       | parcial                       |
+| R    | Regra da referência                                                                                                                                                                                                                    | Evolli |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| P-01 | Abas de ano (ano corrente + anos com folha), filtro na URL                                                                                                                                                                             | feito  |
+| P-02 | Três cartões: folha atual (líquido, variação vs mês anterior, prazos de fechamento e pagamento, abrir/criar), pago no ano (soma, mini gráfico das últimas folhas, aviso de não pagas), média por mês (comparação da atual com a média) | feito  |
+| P-03 | Filtros Todas / Pagas / Em aberto / Não criadas, com contagem                                                                                                                                                                          | feito  |
+| P-04 | Tabela de 12 meses (dez → jan): competência, situação, pessoas, ganhos, descontos, líquido; linha inteira clicável; rodapé "total pago no ano" com média                                                                               | feito  |
+| P-05 | Menu por mês: abrir; usar como base para o mês seguinte (se ele não existe); exportar o mês; reabrir (só paga); excluir (só não paga, irreversível, volta a "não criada")                                                              | feito  |
+| P-06 | Exportar o ano (.xlsx, uma aba por mês)                                                                                                                                                                                                | feito  |
+| P-07 | Estado vazio com 3 passos e botão de configurar a primeira folha                                                                                                                                                                       | feito  |
 
 ### 2.2 Primeira folha e criação dos meses seguintes
 
@@ -111,10 +111,10 @@ publicados no Portal.
 
 ### 2.10 Exportações
 
-| R    | Regra                                                                                                                                          | Evolli  |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| P-45 | Mês .xlsx: grupos Informações / Ganhos / Descontos / Adicionais / Empresa / Resultado, fórmulas de soma e linha de totais; só colunas visíveis | parcial |
-| P-46 | Ano .xlsx (aba por mês); resumo para a contabilidade (totais por grupo e por pessoa); PDF da prévia                                            | falta   |
+| R    | Regra                                                                                                                                          | Evolli |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| P-45 | Mês .xlsx: grupos Informações / Ganhos / Descontos / Adicionais / Empresa / Resultado, fórmulas de soma e linha de totais; só colunas visíveis | feito  |
+| P-46 | Ano .xlsx (aba por mês); resumo para a contabilidade (totais por grupo e por pessoa); PDF da prévia                                            | feito  |
 
 ### 2.11 Holerites
 
@@ -241,3 +241,10 @@ quando o zero vem da faixa isenta.
   linha que abre a planilha e menu por mês (abrir, usar como base, exportar, excluir). O aviso
   de que o valor oficial é da contabilidade foi para o rodapé. Diferenças: "Configurar" fica no
   cabeçalho; reabrir continua dentro da folha, com justificativa; alerta do 5º dia útil.
+- **Entrega 6 (15/12/2026):** exportações (P-06, P-45, P-46). Menu "Exportar" na folha:
+  planilha do mês (grupos, uma coluna por coluna visível, célula vazia sem lançamento, somas
+  por fórmula, total, e as abas "Por coluna" e "Conferência"), planilha do ano (resumo e uma
+  aba por mês com pessoas) e "Resumo para a contabilidade" em PDF (totais por coluna e por
+  pessoa, datas, quem faz e as observações). Sem CPF; exportação na trilha; o financeiro
+  também baixa. O resumo só gera o arquivo: o Evolli não envia a ninguém. Correção: o dinheiro
+  nas planilhas saía com uma casa decimal e passou a sair com duas. Sem migração.

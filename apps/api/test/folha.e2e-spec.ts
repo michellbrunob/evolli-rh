@@ -1876,5 +1876,38 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       expect(r.headers["content-disposition"]).toContain("previa-2026-06");
       expect((await baixar(rhB)).status).toBe(404);
     });
+
+    it("resumo para a contabilidade: PDF, trilha, financeiro lê; outra empresa e gestor não", async () => {
+      const junho = await folhaDe("2026-06");
+      const antes = await prisma.auditEvent.count({
+        where: { resourceId: junho.id, action: "folha_consultada" },
+      });
+      const baixar = (cred: Credencial) =>
+        agent()
+          .get(`/v1/folha/${junho.id}/resumo/pdf`)
+          .set("Cookie", cred.cookie)
+          .buffer(true)
+          .parse((res, cb) => {
+            const partes: Buffer[] = [];
+            res.on("data", (c: Buffer) => partes.push(c));
+            res.on("end", () => cb(null, Buffer.concat(partes)));
+          });
+      const r = await baixar(financeiroA).expect(200);
+      expect(r.headers["content-type"]).toBe("application/pdf");
+      expect(r.headers["cache-control"]).toContain("no-store");
+      expect(r.headers["content-disposition"]).toContain(
+        "resumo-da-folha-2026-06.pdf",
+      );
+      expect((r.body as Buffer).subarray(0, 5).toString()).toBe("%PDF-");
+      expect(
+        await prisma.auditEvent.count({
+          where: { resourceId: junho.id, action: "folha_consultada" },
+        }),
+      ).toBe(antes + 1);
+      expect((await baixar(rhB)).status).toBe(404);
+      expect([403, 404]).toContain((await baixar(gestorA)).status);
+      const pl = await get(`/v1/folha/${junho.id}/planilha`, financeiroA);
+      expect(typeof pl.body.empresa).toBe("string");
+    });
   });
 });

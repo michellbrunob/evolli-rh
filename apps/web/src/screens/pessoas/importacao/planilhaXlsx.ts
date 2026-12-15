@@ -51,17 +51,22 @@ export const TIPO_MIME_XLSX =
 
 /** T216 — formato de exibição de um número (o valor continua número). */
 export type FormatoDeNumeroXlsx =
-  "data" | "dataHora" | "percentual" | "decimal";
+  "data" | "dataHora" | "percentual" | "decimal" | "moeda" | "moedaTotal";
 
 /**
- * Uma célula: texto, número, número com formato (T216) ou fórmula (esta só
- * para testes de recusa).
+ * Uma célula: texto, número, número com formato (T216) ou fórmula com o
+ * valor já calculado (T258: somas da folha). As fórmulas são sempre do
+ * Evolli, nunca de texto digitado.
  */
 export type CelulaXlsx =
   | string
   | number
   | { readonly numero: number; readonly formato: FormatoDeNumeroXlsx }
-  | { readonly formula: string; readonly valor?: string | number };
+  | {
+      readonly formula: string;
+      readonly valor?: string | number;
+      readonly formato?: FormatoDeNumeroXlsx;
+    };
 
 /** Estilo de cada formato de número (ver `ESTILOS`). */
 const ESTILO_DO_FORMATO: Readonly<Record<FormatoDeNumeroXlsx, number>> = {
@@ -69,6 +74,8 @@ const ESTILO_DO_FORMATO: Readonly<Record<FormatoDeNumeroXlsx, number>> = {
   dataHora: 6,
   percentual: 7,
   decimal: 8,
+  moeda: 14,
+  moedaTotal: 15,
 };
 
 export interface AbaXlsx {
@@ -109,7 +116,7 @@ export interface AbaXlsx {
 
 /** T220 — estilos de linha do modelo em blocos. */
 export type EstiloDeLinhaXlsx =
-  "titulo" | "aviso" | "bloco" | "cabecalho" | "exemplo" | "secao";
+  "titulo" | "aviso" | "bloco" | "cabecalho" | "exemplo" | "secao" | "total";
 
 /** T220 — lista de valores numa faixa de células. */
 export interface ValidacaoXlsx {
@@ -410,7 +417,7 @@ const NS_PKG_REL =
   "http://schemas.openxmlformats.org/package/2006/relationships";
 
 /** Coluna (0, 1, …) → letras (A, B, …). */
-function letras(indice: number): string {
+export function letras(indice: number): string {
   let n = indice + 1;
   let saida = "";
   while (n > 0) {
@@ -436,7 +443,8 @@ function indiceDaColuna(referencia: string): number {
 // T220 (só acrescentados, sem mudar os anteriores): 9 título do modelo
 // (negrito, maior); 10 aviso (itálico); 11 bloco (negrito, fundo, centro);
 // 12 linha de exemplo (texto, itálico, cinza); 13 título de seção (negrito,
-// fundo, quebra).
+// fundo, quebra). T258: 14 dinheiro (1.234,56); 15 dinheiro na linha de
+// total (negrito, fundo); 16 linha de total.
 const ESTILO_DA_LINHA: Readonly<Record<EstiloDeLinhaXlsx, number>> = {
   titulo: 9,
   aviso: 10,
@@ -444,6 +452,7 @@ const ESTILO_DA_LINHA: Readonly<Record<EstiloDeLinhaXlsx, number>> = {
   cabecalho: 2,
   exemplo: 12,
   secao: 13,
+  total: 16,
 };
 
 const ESTILOS =
@@ -460,7 +469,7 @@ const ESTILOS =
   '<fill><patternFill patternType="solid"><fgColor rgb="FFD3E1F5"/><bgColor indexed="64"/></patternFill></fill></fills>' +
   '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="14">' +
+  '<cellXfs count="17">' +
   '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
   '<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
   '<xf numFmtId="49" fontId="1" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>' +
@@ -475,6 +484,9 @@ const ESTILOS =
   '<xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="center"/></xf>' +
   '<xf numFmtId="49" fontId="3" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>' +
   '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>' +
+  '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+  '<xf numFmtId="4" fontId="1" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1"/>' +
+  '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
   "</cellXfs>" +
   '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
   "</styleSheet>";
@@ -532,9 +544,13 @@ function folhaXml(
           }
           if (typeof celula === "object") {
             const valor = celula.valor ?? "";
-            return `<c r="${ref}"${s}${typeof valor === "string" ? ' t="str"' : ""}><f>${escapar(celula.formula)}</f><v>${escapar(String(valor))}</v></c>`;
+            const sFormula = celula.formato
+              ? ` s="${ESTILO_DO_FORMATO[celula.formato]}"`
+              : s;
+            return `<c r="${ref}"${sFormula}${typeof valor === "string" ? ' t="str"' : ""}><f>${escapar(celula.formula)}</f><v>${escapar(String(valor))}</v></c>`;
           }
-          if (celula === "") return "";
+          if (celula === "")
+            return daLinha === "total" ? `<c r="${ref}"${s}/>` : "";
           const compartilhado = indiceDeTexto(celula);
           return compartilhado === null
             ? `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${escapar(celula)}</t></is></c>`
