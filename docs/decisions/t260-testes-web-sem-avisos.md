@@ -31,3 +31,33 @@ e a listagem de Colaboradores aberta dentro dos testes do `App`.
   existem lá.
 - Nenhum arquivo de produção muda. Se um aviso apontar defeito real de tela, ele é relatado, não
   corrigido aqui.
+
+## Como ficou
+
+- `apps/web/src/test/itAssentado.ts`: `assentar()` espera, dentro do `act()`, o que ficou pendente, e
+  um `it` que roda o corpo igual e assenta no fim. Os arquivos que tinham avisos importam esse `it`.
+- Auxiliares de teste que terminavam em clique passam a assentar antes de devolver; `vi.waitFor` virou
+  o `waitFor` da Testing Library, que conhece o `act()`; foco dado pelo teste vai dentro do `act()`.
+- `definirLarguraDaJanela` avisa os ouvintes já dentro do `act()`.
+- O radio "Novo no cargo" do assistente do PDI passa a ser esperado: a verificação é a mesma, mas a
+  marca entra num efeito logo depois do texto, e o teste dependia da sorte.
+
+## Resultado (suíte completa da web, 15/12/2026)
+
+431 arquivos e 8.053 testes passando, antes e depois, no mesmo tempo (cerca de 590 s).
+
+| Aviso                                       | Antes | Depois |
+| ------------------------------------------- | ----- | ------ |
+| Atualização do React fora do `act()`        | 1.061 | 0      |
+| `window.scrollTo` não implementado no jsdom | 41    | 0      |
+| Ambiente não configurado para `act()`       | 12    | 0      |
+| Navegação não implementada no jsdom         | 2     | 0      |
+| Lista sem `key`                             | 1     | 1      |
+| Erro provocado pelo próprio teste           | 2     | 2      |
+
+Os três que ficam:
+
+- **Lista sem `key`**, em `EditorDePolitica` (políticas de férias): é da tela, não do teste. Fica
+  relatado para correção em tarefa própria.
+- **Erro não tratado**, em `DesenvolvimentoModulo.pdi.test.tsx`: o teste quebra a tela para provar que
+  o restante do sistema continua de pé; o jsdom relata o erro provocado.

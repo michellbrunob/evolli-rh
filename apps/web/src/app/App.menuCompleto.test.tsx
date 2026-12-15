@@ -16,7 +16,8 @@ import {
   within,
 } from "@testing-library/react";
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../test/itAssentado";
 import { App } from "./App";
 import { DESTINOS, GRUPOS } from "./mapaNavegacao";
 import {

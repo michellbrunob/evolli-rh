@@ -11,7 +11,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../../test/itAssentado";
 import { CartoesDeAusencias, FeriasEAusenciasAba } from "./FeriasEAusenciasAba";
 import { RegistrarAusenciaGaveta } from "./RegistrarAusenciaGaveta";
 import type {
@@ -111,6 +112,7 @@ async function responderComunicado(enviar: boolean) {
       name: enviar ? "Enviar" : "Não enviar",
     }),
   );
+  await assentar();
 }
 
 describe("T215 — Férias e ausências: como a referência (2026-11-26)", () => {
@@ -318,6 +320,7 @@ describe("T215 — Férias e ausências: lista", () => {
         leituras,
       ),
     );
+    await assentar();
   });
 
   it("aprovada: Editar e Excluir (sem Responder nem Cancelar); excluir confirma", async () => {
@@ -620,6 +623,7 @@ describe("T215 — Registrar ausência (gaveta)", () => {
       ),
     );
     await waitFor(() => expect(onRegistrada).toHaveBeenCalled());
+    await assentar();
   });
 
   it("quem já tem 12 meses de casa não vê a pergunta da coletiva", async () => {
@@ -723,6 +727,7 @@ describe("T215 — Registrar ausência (gaveta)", () => {
         }),
       ),
     );
+    await assentar();
   });
 
   it("dentro da política: sem quadro, sem a pergunta do motivo", async () => {
@@ -813,6 +818,7 @@ describe("T215 — Registrar ausência (gaveta)", () => {
       }),
     );
     await waitFor(() => expect(onRegistrada).toHaveBeenCalled());
+    await assentar();
   });
 
   it("afastamento: motivo, sem data de volta e sem a pergunta de aprovação", async () => {

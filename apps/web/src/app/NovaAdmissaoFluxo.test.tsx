@@ -20,7 +20,8 @@ import {
 } from "@testing-library/react";
 import { ComGuardaDeSaida } from "../test/ComGuardaDeSaida";
 import { abrirSecoesFechadasDoMenu } from "../test/menuLateral";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../test/itAssentado";
 import { App } from "./App";
 import { rotaDoDestino } from "./rotasDoShell";
 
@@ -405,6 +406,7 @@ describe("T178 — trilha de navegação", () => {
     expect(
       screen.queryByRole("navigation", { name: "Trilha de navegação" }),
     ).toBeNull();
+    await assentar();
   });
 
   it("no Novo colaborador: a trilha da barra é Pessoas / Colaboradores / Novo colaborador (T209: a página não repete a sua)", async () => {

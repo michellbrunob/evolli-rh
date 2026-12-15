@@ -4,8 +4,15 @@
  * (rascunho, confirmação dos candidatos e "Encerrar em vez disso" no lugar
  * de Cancelar). Cliente falso, dados sintéticos.
  */
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { describe, expect, vi } from "vitest";
+import { it } from "../../test/itAssentado";
 import type { ClienteDoRecrutamento } from "../../api/recrutamentoClient";
 import { JanelaDeDuplicar, JanelaDeExcluirVaga } from "./JanelasDaVaga";
 
@@ -53,7 +60,7 @@ describe("T232 — Duplicar vaga", () => {
     );
     fireEvent.keyDown(nome, { key: "Enter" });
     expect(duplicar).toHaveBeenCalledWith("v1", "Cópia Sintética", true, false);
-    await vi.waitFor(() => expect(onFeito).toHaveBeenCalledWith("nova"));
+    await waitFor(() => expect(onFeito).toHaveBeenCalledWith("nova"));
   });
 });
 

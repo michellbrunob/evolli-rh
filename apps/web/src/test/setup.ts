@@ -41,6 +41,9 @@ if (!Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = () => {};
 }
 
+// T260 — o jsdom tem `window.scrollTo`, mas ela só registra "Not implemented".
+window.scrollTo = () => {};
+
 // T209 — as suítes do shell rodam sem a duração mínima da tela de abertura
 // (ela só evita o piscar no navegador); as da abertura a religam.
 definirDuracaoMinimaDaAbertura(0);

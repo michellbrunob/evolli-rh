@@ -11,7 +11,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { it } from "../../../../test/itAssentado";
 import type {
   ListaDePoliticasApi,
   PoliticaFeriasApi,
@@ -438,8 +439,9 @@ describe("PoliticasFeriasScreen (T215) — assistente", () => {
     const { s } = montar();
     await screen.findByRole("table", { name: "Políticas de férias" });
     abrirMenu("Time do escritório");
+    const itemEditar = await screen.findByRole("menuitem", { name: "Editar" });
     await act(async () => {
-      fireEvent.click(await screen.findByRole("menuitem", { name: "Editar" }));
+      fireEvent.click(itemEditar);
     });
     expect(s.obter).toHaveBeenCalledWith("p-1");
     expect(
@@ -463,10 +465,11 @@ describe("PoliticasFeriasScreen (T215) — assistente", () => {
     // Duplicar.
     await screen.findByRole("table", { name: "Políticas de férias" });
     abrirMenu("Time do escritório");
+    const itemDuplicar = await screen.findByRole("menuitem", {
+      name: "Duplicar",
+    });
     await act(async () => {
-      fireEvent.click(
-        await screen.findByRole("menuitem", { name: "Duplicar" }),
-      );
+      fireEvent.click(itemDuplicar);
     });
     expect(screen.getByLabelText("Nome da política")).toHaveValue(
       "Time do escritório (cópia)",
@@ -499,8 +502,9 @@ describe("PoliticasFeriasScreen (T215) — assistente", () => {
     montar(s);
     await screen.findByRole("table", { name: "Políticas de férias" });
     abrirMenu("Time do escritório");
+    const itemEditar = await screen.findByRole("menuitem", { name: "Editar" });
     await act(async () => {
-      fireEvent.click(await screen.findByRole("menuitem", { name: "Editar" }));
+      fireEvent.click(itemEditar);
     });
     fireEvent.click(screen.getByRole("button", { name: /Etapa 6: Revisão/ }));
     await act(async () => {
@@ -518,8 +522,9 @@ describe("PoliticasFeriasScreen (T215) — assistente", () => {
     montar(s);
     await screen.findByRole("table", { name: "Políticas de férias" });
     abrirMenu("Time do escritório");
+    const itemEditar = await screen.findByRole("menuitem", { name: "Editar" });
     await act(async () => {
-      fireEvent.click(await screen.findByRole("menuitem", { name: "Editar" }));
+      fireEvent.click(itemEditar);
     });
     fireEvent.click(screen.getByRole("button", { name: /Etapa 6: Revisão/ }));
     await act(async () => {

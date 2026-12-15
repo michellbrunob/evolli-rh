@@ -4,7 +4,8 @@
  * URL no lugar, e a página volta à lista.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import { chaveDaTela, DesenvolvimentoModulo } from "./DesenvolvimentoModulo";
 import type { RotaDeDesenvolvimento } from "./rotasDeDesenvolvimento";
 import type { ServicoDeDesenvolvimento } from "./servicoDeDesenvolvimento";
@@ -92,6 +93,7 @@ describe("DesenvolvimentoModulo — telas da frente W1", () => {
     fireEvent.click(screen.getByRole("button", { name: "Voltar à lista" }));
     expect(onNavegar).toHaveBeenLastCalledWith({ tela: "lista" });
     erro.mockRestore();
+    await assentar();
   });
 
   it("o rascunho recém-criado troca a rota sem remontar o assistente (P2-01)", async () => {

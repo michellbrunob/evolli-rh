@@ -13,7 +13,8 @@ import {
 } from "@testing-library/react";
 import { renderComMenuAberto as render } from "../test/menuLateral";
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../test/itAssentado";
 import { App } from "./App";
 import { ComGuardaDeSaida } from "../test/ComGuardaDeSaida";
 import { listarColaboradores } from "../api/colaboradoresClient";
@@ -166,6 +167,7 @@ async function escolherAno(ano: number) {
   fireEvent.click(
     await screen.findByRole("button", { name: new RegExp(`^${ano}`) }),
   );
+  await assentar();
 }
 
 describe("T205 — rota do Dashboard no shell", () => {
@@ -227,6 +229,7 @@ describe("T205 — rota do Dashboard no shell", () => {
     navegadorVaiPara("#/dashboard?ano=2025");
     await esperarLeitura(2025);
     expect(anoNaTela()).toBe("2025");
+    await assentar();
   });
 
   it("voltar para um ano inválido: o corrente, com a URL corrigida no lugar", async () => {
@@ -407,6 +410,7 @@ describe("T207 — abas do Dashboard no shell (V-3, V-4)", () => {
     await waitFor(() =>
       expect(aba("Visão Geral")).toHaveAttribute("aria-selected", "true"),
     );
+    await assentar();
   });
 
   it("pelo menu, o Dashboard volta à Visão Geral no ano corrente", async () => {

@@ -13,7 +13,8 @@
  * há teste explícito provando que acabou.
  */
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { it } from "../../test/itAssentado";
 import { PontoScreen } from "./PontoScreen";
 
 /** As sete abas de exemplo, com o `h1` e o `titleId` de cada uma. */

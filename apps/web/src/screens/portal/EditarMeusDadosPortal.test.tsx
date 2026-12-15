@@ -1,6 +1,14 @@
 import { Profiler } from "react";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+  waitFor,
+} from "@testing-library/react";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../../test/itAssentado";
 import * as api from "../../api/portalClient";
 import {
   ProvedorDeEdicoes,
@@ -90,9 +98,7 @@ describe("EditarMeusDadosPortal", () => {
         ".aviso-flutuante",
       ),
     ).not.toBeNull();
-    await vi.waitFor(() =>
-      expect(contexto.navegar).toHaveBeenCalledWith("dados"),
-    );
+    await waitFor(() => expect(contexto.navegar).toHaveBeenCalledWith("dados"));
     expect(registro.obter().pendentes).toEqual([]);
   });
 
@@ -209,7 +215,7 @@ describe("EditarMeusDadosPortal", () => {
     const titulo = await screen.findByRole("heading", {
       name: "Contato de emergência",
     });
-    await vi.waitFor(() => expect(titulo).toHaveFocus());
+    await waitFor(() => expect(titulo).toHaveFocus());
   });
 
   it("a UF do CEP vem como sigla", () => {
@@ -248,7 +254,7 @@ describe("EditarMeusDadosPortal", () => {
     const cep = await screen.findByLabelText("CEP");
     fireEvent.change(cep, { target: { value: "20040002" } });
     expect(cep).toHaveValue("20040-002");
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(screen.getByLabelText("Cidade")).toHaveValue("Rio de Janeiro"),
     );
     expect(consultarCep).toHaveBeenCalledWith("20040002");
@@ -306,7 +312,7 @@ describe("EditarMeusDadosPortal", () => {
     const entrada =
       document.querySelector<HTMLInputElement>('input[type="file"]')!;
     fireEvent.change(entrada, { target: { files: [arquivo] } });
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(enviarFotoPropria).toHaveBeenCalledWith(
         arquivo,
         "2026-11-01T00:00:00.000Z",
@@ -347,7 +353,7 @@ describe("Editar meus dados — pente fino (P-17..P-19)", () => {
       level: 2,
       name: "Dados pessoais",
     });
-    await vi.waitFor(() => expect(titulo).toHaveFocus());
+    await waitFor(() => expect(titulo).toHaveFocus());
     const secoes = document.querySelectorAll("section.editar-dados__secao");
     expect(secoes).toHaveLength(4);
     for (const s of secoes) expect(s).not.toHaveClass("portal-cartao");

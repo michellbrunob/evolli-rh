@@ -32,7 +32,8 @@ import {
 } from "@testing-library/react";
 import { ComGuardaDeSaida } from "../../test/ComGuardaDeSaida";
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import { NovaAdmissaoScreen } from "./NovaAdmissaoScreen";
 import { listarTabelasHorario } from "../../api/horariosClient";
 import {
@@ -291,13 +292,14 @@ async function escolher(
   const codigo = referencia.codigo
     ? ` \\(${referencia.codigo}\\)`
     : " \\([^)]*\\)";
-  fireEvent.click(
-    await within(listaDe(campo)).findByRole("option", {
-      name: new RegExp(`^${nome}(${codigo})?( \\(escolha atual\\))?$`),
-      // Como os demais preenchimentos, vale também com a etapa 2 oculta.
-      hidden: true,
-    }),
-  );
+  const opcao = await within(listaDe(campo)).findByRole("option", {
+    name: new RegExp(`^${nome}(${codigo})?( \\(escolha atual\\))?$`),
+    // Como os demais preenchimentos, vale também com a etapa 2 oculta.
+    hidden: true,
+  });
+  fireEvent.click(opcao);
+  // T260 — o departamento relê as áreas dele: espera a leitura.
+  await assentar();
 }
 /** T195 — o título da etapa na tela ("Etapa N de 4: …"). */
 const tituloDaEtapa = () =>
@@ -2401,6 +2403,7 @@ describe("T179 (revisão final) — CEP e telefone sem excedente na página", ()
     colarNoCep(0, "01310-100");
     expect(campoCep()).toHaveValue("01310-100");
     expect(campoCep()).not.toHaveAccessibleDescription(/O CEP tem 8 dígitos/);
+    await assentar();
   });
 
   it("telefone de DDD 55 completo com dígitos soltos de uma vez: recusado e chega intacto ao servidor", async () => {
@@ -3309,9 +3312,10 @@ describe("T195 (revisão final) — depois de um seletor, avança-se por Tab e E
     ).toEqual(["Voltar", "Próxima etapa"]);
     const continuar = depois[1]!;
     expect(continuar).toHaveAttribute("type", "submit");
-    continuar.focus();
+    act(() => continuar.focus());
     fireEvent.click(continuar, { detail: 0 });
     expect(tituloDaEtapa()).toHaveTextContent(/Endereço$/);
+    await assentar();
   });
 });
 
@@ -5639,7 +5643,10 @@ describe("T213 — documentos da etapa 4 e envio depois do cadastro", () => {
 describe("T215 — CPF já cadastrado, conferido ao digitar", () => {
   const AVISO = "Este CPF já está cadastrado nesta empresa.";
   const proxima = () => screen.getByRole("button", { name: "Próxima etapa" });
-  const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const esperar = (ms: number) =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, ms));
+    });
 
   it("CPF completo e válido: consulta só os dígitos e avisa no campo; não avança", async () => {
     vi.mocked(consultarCpfEmUso).mockResolvedValue(true);
@@ -5705,6 +5712,7 @@ describe("T215 — CPF já cadastrado, conferido ao digitar", () => {
     await esperar(700);
     expect(consultarCpfEmUso).toHaveBeenCalledTimes(1);
     expect(consultarCpfEmUso).toHaveBeenCalledWith("39053344705");
+    await assentar();
   });
 
   it("falha na conferência não trava: a etapa avança e o servidor confere ao gravar", async () => {

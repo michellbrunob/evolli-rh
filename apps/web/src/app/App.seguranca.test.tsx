@@ -10,7 +10,8 @@
  *   Configurações): só para quem tem a capacidade de sempre.
  */
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../test/itAssentado";
 import { App } from "./App";
 import { PainelNavigation } from "./PainelNavigation";
 import { MENU_LATERAL } from "./menuLateral";
@@ -331,5 +332,6 @@ describe("T215 — Segurança no shell", () => {
       }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Fechar" })).toBeNull();
+    await assentar();
   });
 });

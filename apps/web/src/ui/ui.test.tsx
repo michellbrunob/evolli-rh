@@ -3,9 +3,17 @@
  * menu, diálogo, painel lateral e tooltip). Foco, teclado, nome acessível,
  * guarda de alterações, rolagem travada e a integração sem reset global.
  */
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+  waitFor,
+} from "@testing-library/react";
 import { readFileSync } from "node:fs";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { it } from "../test/itAssentado";
 import { useState } from "react";
 import {
   Badge,
@@ -227,17 +235,17 @@ describe("T209 — DropdownMenu (Radix)", () => {
     fireEvent.keyDown(gatilho, { key: "Enter" });
     const menu = await screen.findByRole("menu", { name: "Ações: Pessoa" });
     const itens = within(menu).getAllByRole("menuitem");
-    await vi.waitFor(() => expect(itens[0]).toHaveFocus());
+    await waitFor(() => expect(itens[0]).toHaveFocus());
     // O Radix aplica o foco das setas no ciclo seguinte.
     fireEvent.keyDown(itens[0]!, { key: "ArrowUp" });
-    await vi.waitFor(() => expect(itens[2]).toHaveFocus());
+    await waitFor(() => expect(itens[2]).toHaveFocus());
     fireEvent.keyDown(itens[2]!, { key: "ArrowDown" });
-    await vi.waitFor(() => expect(itens[0]).toHaveFocus());
+    await waitFor(() => expect(itens[0]).toHaveFocus());
     fireEvent.keyDown(itens[0]!, { key: "End" });
-    await vi.waitFor(() => expect(itens[2]).toHaveFocus());
+    await waitFor(() => expect(itens[2]).toHaveFocus());
     fireEvent.keyDown(itens[2]!, { key: "Escape" });
-    await vi.waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    await vi.waitFor(() => expect(gatilho).toHaveFocus());
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(gatilho).toHaveFocus());
   });
 
   it("Tab fecha o menu e devolve o foco ao gatilho", async () => {
@@ -246,12 +254,12 @@ describe("T209 — DropdownMenu (Radix)", () => {
     gatilho.focus();
     fireEvent.keyDown(gatilho, { key: "Enter" });
     const menu = await screen.findByRole("menu");
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(within(menu).getAllByRole("menuitem")[0]).toHaveFocus(),
     );
     fireEvent.keyDown(document.activeElement!, { key: "Tab" });
-    await vi.waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    await vi.waitFor(() => expect(gatilho).toHaveFocus());
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(gatilho).toHaveFocus());
   });
 
   it("seta para cima no gatilho abre já no último item", async () => {
@@ -261,7 +269,7 @@ describe("T209 — DropdownMenu (Radix)", () => {
     fireEvent.keyDown(gatilho, { key: "ArrowUp" });
     const menu = await screen.findByRole("menu");
     const itens = within(menu).getAllByRole("menuitem");
-    await vi.waitFor(() => expect(itens[2]).toHaveFocus());
+    await waitFor(() => expect(itens[2]).toHaveFocus());
   });
 
   it("o menu vai para um portal: o quadro que rola não o recorta", async () => {
@@ -286,7 +294,7 @@ describe("T209 — DropdownMenu (Radix)", () => {
     const item = await screen.findByRole("menuitem", { name: "Documentos" });
     fireEvent.click(item);
     expect(focoNaAcao).toBe(gatilho);
-    await vi.waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });
 
   it("o ponteiro também abre", async () => {
@@ -375,7 +383,7 @@ describe("T209 — Sheet e Dialog (Radix)", () => {
     const gatilho = await abrir();
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(onFechar).toHaveBeenCalledTimes(1);
-    await vi.waitFor(() => expect(gatilho).toHaveFocus());
+    await waitFor(() => expect(gatilho).toHaveFocus());
 
     await abrir();
     fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
@@ -404,7 +412,7 @@ describe("T209 — Sheet e Dialog (Radix)", () => {
     const confirmacao = screen.getByRole("alertdialog", {
       name: "Há alterações não salvas nesta janela. Descartar?",
     });
-    await vi.waitFor(() =>
+    await waitFor(() =>
       expect(
         within(confirmacao).getByRole("button", { name: "Continuar editando" }),
       ).toHaveFocus(),
@@ -466,7 +474,7 @@ describe("T209 — Tooltip (Radix)", () => {
     const dica = await screen.findByRole("tooltip");
     expect(dica).toHaveTextContent("Abre a ficha da pessoa");
     fireEvent.keyDown(botao, { key: "Escape" });
-    await vi.waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
   });
 });
 

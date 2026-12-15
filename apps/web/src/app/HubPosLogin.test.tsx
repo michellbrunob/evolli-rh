@@ -19,7 +19,8 @@
  *   não monta nada funcional.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../test/itAssentado";
 import { HubPosLogin } from "./HubPosLogin";
 import {
   capacidadeFuncionalDe,
@@ -421,6 +422,7 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
     expect(document.body.textContent ?? "").not.toMatch(
       /em breve|próximamente|proximamente/i,
     );
+    await assentar();
   });
 });
 
@@ -591,6 +593,7 @@ describe("T163/T189 — a troca passa pelo servidor, e nada nela é otimista", (
     expect(document.activeElement).not.toBe(
       screen.getByRole("heading", { level: 1 }),
     );
+    await assentar();
   });
 });
 
@@ -724,6 +727,7 @@ describe("T162 — acessibilidade e estrutura", () => {
     expect(document.activeElement).toBe(
       screen.getByRole("heading", { level: 1, name: "Seu acesso" }),
     );
+    await assentar();
   });
 
   it("Sair chama o encerramento da sessão", async () => {
@@ -731,5 +735,6 @@ describe("T162 — acessibilidade e estrutura", () => {
     montar({ papel: "rh", onLogout: sair });
     fireEvent.click(screen.getByRole("button", { name: "Sair" }));
     expect(sair).toHaveBeenCalledTimes(1);
+    await assentar();
   });
 });

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import type {
   CalendarioDoPortal,
   PerfilDoPortal,
@@ -159,6 +160,7 @@ describe("T224 — Calendário do Portal", () => {
     fireEvent.click(screen.getByRole("button", { name: "Hoje" }));
     expect(obterCalendario).toHaveBeenLastCalledWith(MES);
     expectSemIsoVisivel(document.body);
+    await assentar();
   });
 
   it("Próximos: título fora do cartão, cartão estreito com pontos coloridos", async () => {

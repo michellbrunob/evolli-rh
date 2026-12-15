@@ -24,7 +24,8 @@ import {
 } from "@testing-library/react";
 import { renderComMenuAberto as render } from "../test/menuLateral";
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../test/itAssentado";
 import { App } from "./App";
 import { ProvedorDeEdicoes, RegistroDeEdicoes } from "./edicoesPendentes";
 import { ProvedorDeGuarda } from "./guardaDeSaida";
@@ -142,7 +143,7 @@ describe("T206 — botão de recolher/expandir (desktop)", () => {
   it("recolher e expandir: o MESMO botão, com o foco nele, troca nome e estado", () => {
     render(<App papelDoAtor="rh" />);
     const botao = botaoRecolher();
-    botao.focus();
+    act(() => botao.focus());
 
     fireEvent.click(botao);
     expect(botaoRecolher()).toBe(botao);
@@ -243,7 +244,7 @@ describe("T206 — trilho de ícones", () => {
     render(<App papelDoAtor="rh" />);
     recolher();
     const jornada = itemDoTrilho("Liderança");
-    jornada.focus();
+    act(() => jornada.focus());
     fireEvent.click(jornada);
     // T211 — Liderança (item direto) abre Minha equipe.
     expect(tituloDaTela()).toBe("Minha equipe");
@@ -266,7 +267,7 @@ describe("T206 — trilho de ícones", () => {
       )!;
       expect(regiao).toHaveAttribute("hidden");
 
-      cabecalho.focus();
+      act(() => cabecalho.focus());
       fireEvent.click(cabecalho);
 
       expect(emTrilho()).toBe(false);
@@ -454,7 +455,7 @@ describe("T206 — empresa no trilho", () => {
     expect(botao).toHaveAccessibleName(/Empresa Alfa/);
     expect(botao).toHaveAttribute("data-dica", "Empresa ativa: Empresa Alfa");
 
-    botao.focus();
+    act(() => botao.focus());
     fireEvent.click(botao);
 
     expect(emTrilho()).toBe(false);
@@ -561,7 +562,7 @@ describe("T206 — celular: a gaveta continua a mesma", () => {
       <App papelDoAtor="rh" onLogout={() => undefined} menuRecolhido />,
     );
     const menu = screen.getByRole("button", { name: "Menu" });
-    menu.focus();
+    act(() => menu.focus());
     fireEvent.click(menu);
     const gaveta = screen.getByRole("dialog", { name: "Menu de navegação" });
     expect(gaveta).toBe(barra());
@@ -592,7 +593,7 @@ describe("T206 — celular: a gaveta continua a mesma", () => {
   it("atravessar o breakpoint com o foco num acionador leva o foco ao equivalente — nunca ao body", () => {
     render(<App papelDoAtor="rh" />);
     const recolherBotao = botaoRecolher();
-    recolherBotao.focus();
+    act(() => recolherBotao.focus());
     act(() => definirLarguraDaJanela(375));
     expect(recolherBotao).toHaveAttribute("hidden");
     expect(document.activeElement).toBe(
@@ -607,7 +608,7 @@ describe("T206 — celular: a gaveta continua a mesma", () => {
     // cai no body ANTES de o React saber do breakpoint.
     render(<App papelDoAtor="rh" />);
     const recolherBotao = botaoRecolher();
-    recolherBotao.focus();
+    act(() => recolherBotao.focus());
     act(() => {
       recolherBotao.blur();
       definirLarguraDaJanela(375);
@@ -624,7 +625,7 @@ describe("T206 — celular: a gaveta continua a mesma", () => {
   it("foco perdido em qualquer item da faixa vai ao Menu; fora da faixa, nada é movido", () => {
     render(<App papelDoAtor="rh" />);
     const jornada = screen.getByRole("button", { name: /^Liderança/ });
-    jornada.focus();
+    act(() => jornada.focus());
     act(() => {
       jornada.blur();
       definirLarguraDaJanela(375);
@@ -635,7 +636,7 @@ describe("T206 — celular: a gaveta continua a mesma", () => {
     act(() => definirLarguraDaJanela(1280));
 
     const principal = screen.getByRole("main");
-    principal.focus();
+    act(() => principal.focus());
     act(() => definirLarguraDaJanela(375));
     expect(document.activeElement).toBe(principal);
   });

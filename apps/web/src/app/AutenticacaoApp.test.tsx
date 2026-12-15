@@ -9,7 +9,8 @@ import {
 } from "@testing-library/react";
 import { abrirSecoesFechadasDoMenu } from "../test/menuLateral";
 import { StrictMode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../test/itAssentado";
 import { AutenticacaoApp } from "./AutenticacaoApp";
 import { definirDuracaoMinimaDaAbertura } from "./abertura/duracaoDaAbertura";
 import { login, logout } from "../api/authClient";
@@ -1100,6 +1101,7 @@ async function trocarPeloMenuPara(nome: string) {
   fireEvent.click(
     await screen.findByRole("button", { name: new RegExp(`^${nome}`) }),
   );
+  await assentar();
 }
 
 /**
@@ -2117,7 +2119,7 @@ describe("T200 — guarda de saída no shell autenticado", () => {
   it("menu: pergunta, lista a tela e a frase da T179; continuar mantém tudo; sair sem salvar vai à tela escolhida (T209: sem Hub)", async () => {
     const nome = await novaAdmissaoComNome();
     const hub = itemDoMenu(/^Dashboard/);
-    hub.focus();
+    act(() => hub.focus());
     fireEvent.click(hub);
     const pergunta = perguntaDeSaida();
     expect(pergunta).toHaveAccessibleDescription(
@@ -2150,7 +2152,7 @@ describe("T200 — guarda de saída no shell autenticado", () => {
   it("menu: depois de 'Sair sem salvar', o foco fica num elemento real — nunca no body (T209: sem Hub)", async () => {
     await novaAdmissaoComNome();
     const hub = itemDoMenu(/^Dashboard/);
-    hub.focus();
+    act(() => hub.focus());
     fireEvent.click(hub);
     fireEvent.click(
       within(perguntaDeSaida()).getByRole("button", {

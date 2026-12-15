@@ -16,10 +16,10 @@
  *
  * `definirLarguraDaJanela` é a ÚNICA forma de mudar a largura: ela atualiza
  * `window.innerWidth`, reavalia cada consulta viva e dispara `change` apenas
- * nas que de fato mudaram de resultado — como o navegador faz. Quem a chama
- * dentro de um teste de React precisa envolvê-la em `act()`, porque ela
- * provoca atualização de estado.
+ * nas que de fato mudaram de resultado — como o navegador faz. O aviso aos
+ * ouvintes já roda dentro do `act()`, porque provoca atualização de estado.
  */
+import { act } from "react";
 
 type Ouvinte = (evento: MediaQueryListEvent) => void;
 
@@ -98,10 +98,13 @@ export function definirLarguraDaJanela(
     const agora = corresponde(viva.media);
     if (agora === viva.ultimo) continue;
     viva.ultimo = agora;
-    if (opcoes.silencioso) continue;
-    for (const ouvinte of [...viva.ouvintes]) {
-      ouvinte({ matches: agora, media: viva.media } as MediaQueryListEvent);
-    }
+    if (opcoes.silencioso || viva.ouvintes.size === 0) continue;
+    // T260 — quem ouve é a tela: a atualização dela roda dentro do `act()`.
+    act(() => {
+      for (const ouvinte of [...viva.ouvintes]) {
+        ouvinte({ matches: agora, media: viva.media } as MediaQueryListEvent);
+      }
+    });
   }
 }
 

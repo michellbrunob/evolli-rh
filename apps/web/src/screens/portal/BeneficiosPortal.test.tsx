@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import type { BeneficiosDoPortal } from "../../api/portalClient";
 import { diaCivilDeHoje, formatarCompetenciaNumerica } from "../../format/data";
 import { expectSemIsoVisivel } from "../../test/semIsoVisivel";
@@ -264,5 +265,6 @@ describe("T224 — Benefícios no celular e o tempo relativo", () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Plano sintético/ }));
     expect(obterBeneficio).toHaveBeenCalledWith("b2", MES);
+    await assentar();
   });
 });

@@ -11,7 +11,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { assentar, it } from "../../../../test/itAssentado";
 import { ApiError } from "../../../../api/colaboradoresClient";
 import type {
   PeriodoAquisitivoApi,
@@ -246,6 +247,7 @@ describe("AjustarPeriodoGaveta (T215)", () => {
     expect(data()).toHaveAttribute("aria-invalid", "true");
     expect(salvar()).toBeDisabled();
     expect(within(janela()).getByText("Períodos hoje")).toBeInTheDocument();
+    await assentar();
   });
 
   it("dias acima de 30 não passam", async () => {
@@ -259,6 +261,7 @@ describe("AjustarPeriodoGaveta (T215)", () => {
       within(janela()).getByText("Informe de 0 a 30 dias."),
     ).toBeInTheDocument();
     expect(salvar()).toBeDisabled();
+    await assentar();
   });
 
   it("salvar reinício: envia as respostas e avisa", async () => {
@@ -386,5 +389,6 @@ describe("AjustarPeriodoGaveta (T215)", () => {
     expect(
       within(janela()).queryByText(/calcula pelos meses trabalhados/),
     ).toBeNull();
+    await assentar();
   });
 });

@@ -12,7 +12,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../../../test/itAssentado";
 import {
   enviarTesteDoOnboarding,
   type PesquisaDetalhe,
@@ -470,6 +471,7 @@ describe("T216 — assistente do onboarding", () => {
     expect(
       screen.getByText("Enviar agora · prazo de 7 dias"),
     ).toBeInTheDocument();
+    await assentar();
   });
 });
 

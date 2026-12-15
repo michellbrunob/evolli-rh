@@ -20,7 +20,8 @@
  * uma aba nova.
  */
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { it } from "../../test/itAssentado";
 import { CadastrosScreen } from "./CadastrosScreen";
 
 /**
