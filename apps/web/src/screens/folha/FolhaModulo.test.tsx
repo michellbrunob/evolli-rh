@@ -593,15 +593,16 @@ describe("T258 — competências do ano", () => {
     const tabela = await screen.findByRole("table", {
       name: "Competências de 2026",
     });
-    // Cabeçalho, 12 meses (dezembro primeiro) e o total do ano.
+    // Cabeçalho e 12 meses (dezembro primeiro); o total vem embaixo.
     const linhas = within(tabela).getAllByRole("row");
-    expect(linhas).toHaveLength(14);
+    expect(linhas).toHaveLength(13);
+    expect(screen.getByText("Total fechado em 2026")).toBeInTheDocument();
     expect(
       within(linhas[1]!).getByText("Dezembro de 2026"),
     ).toBeInTheDocument();
     expect(within(tabela).getByText("Em preparação")).toBeInTheDocument();
     expect(
-      screen.getByText(/calcula INSS e IRRF só para conferência/),
+      screen.getByText(/a folha oficial é a da contabilidade/),
     ).toBeInTheDocument();
     // Dezembro parte da folha de novembro (a base).
     fireEvent.click(
@@ -621,30 +622,47 @@ describe("T258 — competências do ano", () => {
     cliente.configuracao.mockResolvedValue(CONFIG_VAZIA);
     montar("#/folha");
     expect(
-      await screen.findByText("Nenhuma folha criada ainda"),
+      await screen.findByRole("heading", {
+        name: "Vamos montar a primeira folha",
+      }),
     ).toBeInTheDocument();
+    expect(screen.getByText("Confira os valores")).toBeInTheDocument();
+    // Só o começo: sem exportar, configurar, cartões nem tabela.
+    expect(screen.queryByRole("button", { name: "Exportar o ano" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Configurar" })).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
     fireEvent.click(
-      screen.getByRole("button", { name: "Criar a primeira folha" }),
+      screen.getByRole("button", { name: "Configurar a primeira folha" }),
     );
     await waitFor(() => expect(window.location.hash).toBe("#/folha/primeira"));
   });
 
-  it("números do ano e filtros com contagem", async () => {
+  it("números do ano e a folha em destaque", async () => {
+    montar("#/folha");
+    await screen.findByRole("table", { name: "Competências de 2026" });
+    expect(
+      screen.getByRole("heading", { name: "Fechado em 2026" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Nenhuma folha fechada em 2026"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Novembro de 2026 ainda não foi fechada"),
+    ).toBeInTheDocument();
+    // Dezembro não existe: o destaque é a folha em aberto mais recente.
+    fireEvent.click(screen.getByRole("button", { name: "Abrir a planilha" }));
+    expect(window.location.hash).toBe(`#/folha/${FOLHA_ID}`);
+  });
+
+  it("filtra os meses", async () => {
     montar("#/folha");
     const tabela = await screen.findByRole("table", {
       name: "Competências de 2026",
     });
-    expect(
-      screen.getByRole("heading", { name: "Fechado no ano" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText("0 folhas fechadas de 1 criada"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("1 folha ainda em aberto")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Em aberto (1)" }));
-    expect(within(tabela).getAllByRole("row")).toHaveLength(3);
+    expect(within(tabela).getAllByRole("row")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "Não criadas (11)" }));
-    expect(within(tabela).getAllByRole("row")).toHaveLength(13);
+    expect(within(tabela).getAllByRole("row")).toHaveLength(12);
   });
 
   it("alerta de pagamento depois do 5º dia útil", async () => {
@@ -663,9 +681,10 @@ describe("T258 — competências do ano", () => {
     montar("#/folha");
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Excluir a folha de novembro de 2026",
+        name: "Ações da folha de novembro de 2026",
       }),
     );
+    fireEvent.click(screen.getByRole("menuitem", { name: "Excluir a folha" }));
     const janela = await screen.findByRole("dialog", {
       name: "Excluir a folha de novembro de 2026?",
     });
@@ -684,19 +703,32 @@ describe("T258 — competências do ano", () => {
       permissoes: { editar: false },
     });
     montar("#/folha");
-    expect(
+    fireEvent.click(
       await screen.findByRole("button", {
-        name: "Ver a folha de novembro de 2026",
+        name: "Ações da folha de novembro de 2026",
       }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", {
-        name: "Exportar a folha de novembro de 2026",
-      }),
-    ).toBeInTheDocument();
+    );
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
+      "Abrir a planilhaValores de cada pessoa",
+      "Exportar o mêsPlanilha .xlsx",
+    ]);
     expect(screen.queryByRole("button", { name: /^Criar/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Excluir/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Configurar" })).toBeNull();
+  });
+
+  it("usa uma folha como base para o mês seguinte", async () => {
+    montar("#/folha");
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Ações da folha de novembro de 2026",
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitem", { name: "Usar como base para dezembro" }),
+    );
+    await waitFor(() =>
+      expect(cliente.abrir).toHaveBeenCalledWith("2026-12", FOLHA_ID),
+    );
   });
 
   it("exporta o ano numa planilha, depois de registrar na trilha", async () => {

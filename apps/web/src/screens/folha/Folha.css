@@ -94,18 +94,6 @@
   font-size: var(--text-caption);
 }
 
-/* Seletor do ano. */
-.folha__ano {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-xxs);
-}
-
-.folha__ano strong {
-  min-width: 3.5rem;
-  text-align: center;
-}
-
 /* Números da competência. */
 .folha__numeros {
   display: grid;
@@ -742,8 +730,8 @@
 /* ---- T258, paridade (entrega 1): lista do ano e primeira folha ---- */
 .folha__cartoes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: var(--space-sm);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr);
+  gap: var(--space-md);
 }
 
 .folha__cartao {
@@ -751,17 +739,22 @@
   align-content: start;
   justify-items: start;
   gap: var(--space-xxs);
-  padding: var(--space-md);
+  min-width: 0;
+  padding: var(--space-lg);
   border: 1px solid var(--divisor-cor);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg, var(--radius-md));
   background: var(--surface-canvas);
+}
+
+.folha__cartao > * {
+  max-width: 100%;
 }
 
 .folha__cartao h2 {
   margin: 0;
-  color: var(--color-ink-muted);
-  font-size: var(--text-caption);
-  font-weight: 500;
+  color: var(--color-ink);
+  font-size: var(--text-body);
+  font-weight: var(--weight-strong);
 }
 
 .folha__cartao-valor {
@@ -771,8 +764,414 @@
   font-variant-numeric: tabular-nums;
 }
 
-.folha__cartao .evolli-button {
+.folha__cartao-valor--maior {
+  font-size: 1.875rem;
+  line-height: 1.2;
+}
+
+.folha__cartao--atual {
+  justify-items: stretch;
+  border-color: var(--status-info-border);
+  background: var(--status-info-surface);
+}
+
+.folha__cartao-topo,
+.folha__cartao-linha,
+.folha__cartao-acao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xxs) var(--space-sm);
+}
+
+.folha__cartao-topo,
+.folha__cartao-linha {
+  justify-content: space-between;
+}
+
+.folha__cartao-topo {
+  margin-bottom: var(--space-xs);
+}
+
+.folha__cartao-acao {
+  margin-top: var(--space-sm);
+}
+
+.folha__variacao {
+  padding: 0.125rem var(--space-xs);
+  border-radius: var(--radius-pill);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+
+.folha__andamento,
+.folha__comparacao-trilho {
+  position: relative;
+  width: 100%;
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: var(--surface-neutral);
+}
+
+.folha__andamento {
+  margin-block: var(--space-xs);
+  background: var(--surface-canvas);
+}
+
+.folha__andamento span,
+.folha__comparacao-trilho span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-action);
+}
+
+.folha__comparacao {
+  display: grid;
+  gap: var(--space-xxs);
+  width: 100%;
+  margin-top: var(--space-sm);
+  font-size: var(--text-caption);
+}
+
+.folha__comparacao-trilho i {
+  position: absolute;
+  inset-block: -0.25rem;
+  width: 2px;
+  background: var(--color-ink);
+}
+
+.folha__barras {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-xs);
+  width: 100%;
+  margin: var(--space-sm) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.folha__barras li {
+  position: relative;
+  display: grid;
+  flex: 0 1 2rem;
+  justify-items: center;
+  gap: var(--space-xxs);
+  min-width: 0;
+  color: var(--color-ink-muted);
+  font-size: 0.6875rem;
+}
+
+.folha__barra-trilho {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 3rem;
+}
+
+.folha__barra {
+  width: 100%;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--status-info-border);
+}
+
+.folha__barra--fechada {
+  background: var(--status-success-ink);
+}
+
+.folha__cartao-rodape {
+  width: 100%;
   margin-top: var(--space-xs);
+  padding-top: var(--space-xs);
+  border-top: 1px solid var(--divisor-cor);
+}
+
+.folha__cartao--atual .evolli-badge {
+  background: var(--surface-canvas);
+}
+
+/* O começo: nenhuma folha ainda. */
+.folha__comeco {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-md);
+  padding: clamp(2rem, 6vw, 4.5rem) var(--space-lg);
+  border: 1px solid var(--divisor-cor);
+  border-radius: var(--radius-lg, var(--radius-md));
+  background: var(--surface-canvas);
+  text-align: center;
+}
+
+.folha__comeco-icone {
+  display: grid;
+  place-items: center;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  background: var(--status-info-surface);
+  color: var(--color-action);
+}
+
+.folha__comeco h2,
+.folha__comeco p {
+  margin: 0;
+}
+
+.folha__comeco h2 {
+  margin-top: var(--space-xs);
+  color: var(--color-ink);
+  font-size: 1.5rem;
+  font-weight: var(--weight-strong);
+}
+
+.folha__comeco p {
+  max-width: 42rem;
+  color: var(--color-ink-muted);
+  font-size: var(--text-body);
+}
+
+.folha__comeco-passos {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-md);
+  width: min(54rem, 100%);
+  margin: var(--space-xs) 0;
+  padding: 0;
+  list-style: none;
+  text-align: start;
+}
+
+.folha__comeco-passos li {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xxs);
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+}
+
+.folha__comeco-passos strong {
+  color: var(--color-ink);
+}
+
+.folha__comeco-numero {
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  margin-bottom: var(--space-xxs);
+  border: 1px solid var(--color-action);
+  border-radius: 50%;
+  color: var(--color-action);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+
+/* Ano e filtros na mesma faixa, como abas e etiquetas. */
+.folha__barra-do-ano {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.folha__anos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+}
+
+.folha__anos button {
+  padding: var(--space-xs) 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.folha__anos button[aria-pressed="true"] {
+  border-color: var(--color-action);
+  color: var(--color-action);
+}
+
+/* A tabela do ano: sem rolagem própria, para o menu da linha não cortar. */
+.folha__tabela-caixa--ano {
+  container: folha-ano / inline-size;
+  overflow: visible;
+}
+
+.folha__tabela--ano thead th:first-child {
+  border-start-start-radius: var(--radius-md);
+}
+
+.folha__tabela--ano thead th:last-child {
+  border-start-end-radius: var(--radius-md);
+}
+
+.folha__tabela--ano tbody th {
+  background: transparent;
+  color: var(--color-ink);
+  font-size: inherit;
+  white-space: normal;
+}
+
+.folha__mes {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.folha__mes-icone {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-neutral);
+  color: var(--color-ink-muted);
+}
+
+.folha__mes-icone--atual {
+  background: var(--status-info-surface);
+  color: var(--color-action);
+}
+
+.folha__mes-icone--vazio {
+  border: 1px dashed var(--borda-controle);
+  background: transparent;
+}
+
+.folha__mes-texto {
+  display: grid;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.folha__mes-texto .folha__suave {
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.folha__mes-acoes {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.folha__mes-acoes > * {
+  width: fit-content;
+  margin-inline-start: auto;
+}
+
+.folha__total-do-ano {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  border-top: 1px solid var(--divisor-cor);
+}
+
+.folha__total-do-ano > div {
+  display: grid;
+}
+
+.folha__total-valor {
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.folha__rodape {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+}
+
+.folha__rodape svg {
+  flex: none;
+  margin-top: 0.125rem;
+}
+
+.folha__so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 64rem) {
+  .folha__cartoes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .folha__cartao--atual {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 40rem) {
+  .folha__cartoes,
+  .folha__comeco-passos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A tabela do ano se ajusta ao próprio espaço (o menu lateral muda a
+   largura): primeiro saem proventos e descontos, depois vira lista. */
+@container folha-ano (max-width: 56rem) {
+  .folha__tabela--ano .folha__so-tela-larga {
+    display: none;
+  }
+}
+
+@container folha-ano (max-width: 36rem) {
+  .folha__mes-icone {
+    display: none;
+  }
+
+  /* Cada mês: nome e menu em cima; situação e líquido embaixo. */
+  .folha__tabela--ano,
+  .folha__tabela--ano tbody {
+    display: block;
+  }
+
+  .folha__tabela--ano thead {
+    display: none;
+  }
+
+  .folha__tabela--ano tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: var(--space-sm) var(--space-md);
+    border-bottom: 1px solid var(--divisor-cor);
+  }
+
+  .folha__tabela--ano tbody th,
+  .folha__tabela--ano tbody td {
+    padding: 0;
+    border: 0;
+  }
+
+  .folha__mes-acoes {
+    grid-row: 1;
+    grid-column: 2;
+    width: auto;
+  }
 }
 
 .folha__alerta-curto {
@@ -800,13 +1199,6 @@
 
 .folha__linha-clicavel:hover {
   background: var(--surface-neutral);
-}
-
-.folha__passos {
-  display: grid;
-  gap: var(--space-xxs);
-  margin: 0;
-  padding-left: var(--space-md);
 }
 
 .folha__primeira {

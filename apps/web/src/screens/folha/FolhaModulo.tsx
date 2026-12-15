@@ -34,6 +34,12 @@ function competenciaDeHoje(agora: Date = new Date()): string {
   return diaCivilDeHoje(agora).slice(0, 7);
 }
 
+/** O dia de hoje; em outra competência (testes), o dia 1º dela. */
+function diaDeHoje(competencia: string): string {
+  const dia = diaCivilDeHoje();
+  return dia.startsWith(competencia) ? dia : `${competencia}-01`;
+}
+
 export function FolhaModulo({
   cliente = folhaClient,
   onAbrirFicha,
@@ -155,6 +161,7 @@ export function FolhaModulo({
         cliente={cliente}
         ano={rota.ano ?? Number(hoje.slice(0, 4))}
         hoje={hoje}
+        dia={diaDeHoje(hoje)}
         onAno={(ano) => irPara({ tela: "ano", ano })}
         onAbrir={(folhaId) => irPara({ tela: "folha", folhaId })}
         onConfigurar={() => irPara({ tela: "configuracao" })}

@@ -234,3 +234,10 @@ quando o zero vem da faixa isenta.
   incluir no bloco lança numa coluna visível em vez de ativar coluna para todos. Fora:
   sugestões da escala no cartão lateral e dependentes/pensão do cadastro. Migração
   `20261222100000_folha_observacao`.
+- **Tela inicial (15/12/2026):** refeita na hierarquia da referência (P-01 a P-05). Sem
+  nenhuma folha, só o título e o começo em três passos com "Configurar a primeira folha". Com
+  folhas: a folha atual em destaque (líquido, variação, andamento até o pagamento), fechado no
+  ano com as últimas nove folhas, média com a comparação do mês, anos e filtros na mesma faixa,
+  linha que abre a planilha e menu por mês (abrir, usar como base, exportar, excluir). O aviso
+  de que o valor oficial é da contabilidade foi para o rodapé. Diferenças: "Configurar" fica no
+  cabeçalho; reabrir continua dentro da folha, com justificativa; alerta do 5º dia útil.
