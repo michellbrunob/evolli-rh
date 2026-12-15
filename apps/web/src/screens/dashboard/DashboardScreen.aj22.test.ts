@@ -224,3 +224,29 @@ describe("T247 (AJ-28) — Visão geral: quadro, distribuição e tempo de casa"
     );
   });
 });
+
+describe("T247 (AJ-29) — o estilo novo nas outras abas", () => {
+  const inicio = css.indexOf("/* ---- T247 (AJ-29)");
+  const bloco = css.slice(inicio, css.indexOf("/* ---- T247 (AJ-26)"));
+
+  it("o bloco existe, vem antes do AJ-26 e não usa cor literal", () => {
+    expect(inicio).toBeGreaterThan(css.indexOf("/* ---- T247 (AJ-28)"));
+    expect(bloco).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(/i);
+  });
+
+  it("barras e colunas com listras; a maior coluna sólida na cor do tema", () => {
+    expect(bloco).toMatch(
+      /\.dashboard__barra-h-valor \{[^}]*repeating-linear-gradient/,
+    );
+    expect(bloco).toMatch(
+      /\.dashboard__coluna-v--maior \.dashboard__coluna-v-barra \{[^}]*background-color: var\(--evolli-azul\);/,
+    );
+    expect(bloco).toMatch(/\.dashboard__barra-h-referencia \{[^}]*dashed/);
+  });
+
+  it("no celular, as duas colunas viram uma", () => {
+    expect(bloco).toMatch(
+      /@media \(max-width: 48rem\) \{[\s\S]*\.dashboard__duas-colunas--2-1 \{[^}]*grid-template-columns: minmax\(0, 1fr\);/,
+    );
+  });
+});

@@ -72,7 +72,9 @@ export function topoDoEixo(maximo: number): number {
 }
 
 /** Linha suave pelos pontos (curvas com o controle no meio do caminho). */
-function caminhoSuave(pontos: readonly (readonly [number, number])[]): string {
+export function caminhoSuave(
+  pontos: readonly (readonly [number, number])[],
+): string {
   return pontos
     .map(([x, y], n) => {
       if (n === 0) return `M${String(x)},${String(y)}`;

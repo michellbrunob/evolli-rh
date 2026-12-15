@@ -17,6 +17,7 @@ import type {
   ResumoDaPesquisaApi,
 } from "../../api/indicadoresDoDashboardClient";
 import { InfoComoCalculamos } from "./componentesDoDashboard";
+import { caminhoSuave } from "./GraficoMensal";
 import { formatarDecimal, formatarInteiro } from "../../format/moeda";
 import { mesAbreviado, nomeDoMes, plural } from "./dashboardDados";
 
@@ -235,21 +236,41 @@ export interface LinhaDeBarra {
   readonly texto: string;
   /** T247 (AJ-28) — o percentual da parte, quando houver. */
   readonly percentual?: number;
+  /** T247 (AJ-29) — uma linha de apoio embaixo da barra (ex.: "3 vazios"). */
+  readonly detalhe?: string;
+}
+
+/** Posição em % (uma casa) de um valor numa escala de 0 a `topo`. */
+function posicao(valor: number, topo: number): string {
+  const p = Math.min(100, Math.max(0, (valor / topo) * 100));
+  return `${String(Math.round(p * 10) / 10)}%`;
 }
 
 /** Barras horizontais: a barra é decorativa; o texto diz o número. */
 export function Barras({
   linhas,
   maximo,
+  referencia,
+  variante,
 }: {
   readonly linhas: readonly LinhaDeBarra[];
   readonly maximo?: number;
+  /** T247 (AJ-29) — um valor de referência (ex.: a média), tracejado. */
+  readonly referencia?: number | null;
+  /** "pilha": nome e número em cima, a barra embaixo (linhas largas). */
+  readonly variante?: "pilha";
 }) {
   const topo = maximo ?? Math.max(1, ...linhas.map((l) => l.valor));
+  const pilha = variante === "pilha";
   return (
-    <ul className="dashboard__barras-h">
+    <ul
+      className={`dashboard__barras-h${pilha ? " dashboard__barras-h--pilha" : ""}`}
+    >
       {linhas.map((l) => (
-        <li key={l.rotulo} className="dashboard__barra-h">
+        <li
+          key={l.rotulo}
+          className={`dashboard__barra-h${pilha ? " dashboard__barra-h--pilha" : ""}`}
+        >
           <span className="dashboard__barra-h-rotulo">{l.rotulo}</span>
           <span className="dashboard__barra-h-trilho" aria-hidden="true">
             <span
@@ -258,32 +279,93 @@ export function Barras({
                 width: `${String(Math.min(100, (l.valor / topo) * 100))}%`,
               }}
             />
+            {referencia !== undefined && referencia !== null ? (
+              <span
+                className="dashboard__barra-h-referencia"
+                style={{ left: posicao(referencia, topo) }}
+              />
+            ) : null}
           </span>
           <span className="dashboard__barra-h-texto">{l.texto}</span>
+          {l.detalhe ? (
+            <span className="dashboard__barra-h-detalhe">{l.detalhe}</span>
+          ) : null}
         </li>
       ))}
     </ul>
   );
 }
 
-/** Números lado a lado (rótulo embaixo), como os totais do quadro. */
+/** Um destaque: rótulo, valor e, se houver, a mini barra (0 a 100). */
+export interface ItemDeNumero {
+  readonly rotulo: string;
+  readonly valor: string;
+  /** 0 a 100; `null` = trilho vazio; ausente = sem mini barra. */
+  readonly percentual?: number | null;
+  readonly tom?: "saida";
+}
+
+/**
+ * Números lado a lado (rótulo embaixo). T247 (AJ-29): no estilo dos
+ * destaques, com a mini barra quando o item traz o percentual.
+ */
 export function Numeros({
   itens,
 }: {
-  readonly itens: readonly {
-    readonly rotulo: string;
-    readonly valor: string;
-  }[];
+  readonly itens: readonly ItemDeNumero[];
 }) {
   return (
-    <dl className="dashboard__numeros">
+    <dl className="dashboard__numeros dashboard__numeros--com-barra">
       {itens.map((n) => (
         <div key={n.rotulo} className="dashboard__numero">
           <dt>{n.rotulo}</dt>
           <dd>{n.valor}</dd>
+          {n.percentual !== undefined ? (
+            <span className="dashboard__numero-trilho" aria-hidden="true">
+              <span
+                className={`dashboard__numero-barra${n.tom ? ` dashboard__numero-barra--${n.tom}` : ""}`}
+                style={{
+                  width: `${String(Math.round(Math.min(100, Math.max(0, n.percentual ?? 0))))}%`,
+                }}
+              />
+            </span>
+          ) : null}
         </div>
       ))}
     </dl>
+  );
+}
+
+/** Parte de um total em % (0 quando o total é zero). */
+export function parteDe(n: number, total: number): number {
+  return total > 0 ? (n / total) * 100 : 0;
+}
+
+/** O rodapé "com X de Y pessoas", com o atalho quando falta alguém. */
+export function BaseDoCalculo({
+  texto,
+  parte,
+  total,
+}: {
+  readonly texto: string;
+  readonly parte: number;
+  readonly total: number;
+}) {
+  return (
+    <p className="dashboard__base-calculo">
+      <span>
+        {texto}{" "}
+        <strong>
+          {String(parte)} de {String(total)}
+        </strong>{" "}
+        {total === 1 ? "pessoa" : "pessoas"}
+      </span>
+      {parte < total ? (
+        <a className="dashboard__ver-quem-falta" href={COLABORADORES}>
+          Ver quem falta<span aria-hidden="true"> →</span>
+        </a>
+      ) : null}
+    </p>
   );
 }
 
@@ -354,20 +436,27 @@ export function LegendaDasPartes({
  */
 export function PartesEmBarra({
   partes,
+  unidade = pessoas,
 }: {
   readonly partes: readonly ParteColorida[];
+  /** Como escrever a quantidade (padrão: "N pessoas"). */
+  readonly unidade?: (n: number) => string;
 }) {
+  // Tudo em zero (ex.: nenhum dia de ausência): só a lista, sem barra.
+  const comValor = partes.some((p) => p.valor > 0);
   return (
     <>
-      <div className="dashboard__barra-partes" aria-hidden="true">
-        {partes.map((p) => (
-          <span
-            key={p.rotulo}
-            className={`dashboard__barra-partes-peca dashboard__amostra--${p.tom}`}
-            style={{ flexGrow: p.valor }}
-          />
-        ))}
-      </div>
+      {comValor ? (
+        <div className="dashboard__barra-partes" aria-hidden="true">
+          {partes.map((p) => (
+            <span
+              key={p.rotulo}
+              className={`dashboard__barra-partes-peca dashboard__amostra--${p.tom}`}
+              style={{ flexGrow: p.valor }}
+            />
+          ))}
+        </div>
+      ) : null}
       <ul className="dashboard__lista-partes">
         {partes.map((p) => (
           <li key={p.rotulo} className="dashboard__lista-parte">
@@ -384,7 +473,7 @@ export function PartesEmBarra({
               ) : null}
             </span>
             <span className="dashboard__lista-parte-pessoas">
-              {pessoas(p.valor)}
+              {unidade(p.valor)}
             </span>
             <span className="dashboard__lista-parte-percentual">
               {String(p.percentual ?? 0)}%
@@ -433,17 +522,25 @@ export function Colunas({
   }[];
 }) {
   const topo = Math.max(1, ...itens.map((c) => c.valor));
+  // T247 (AJ-29): a maior coluna em destaque (a primeira, se empatar).
+  const maior = itens.findIndex((c) => c.valor > 0 && c.valor === topo);
   return (
     <ul className="dashboard__colunas-v">
-      {itens.map((c) => (
-        <li key={c.rotulo} className="dashboard__coluna-v">
+      {itens.map((c, n) => (
+        <li
+          key={c.rotulo}
+          className={`dashboard__coluna-v${n === maior ? " dashboard__coluna-v--maior" : ""}`}
+        >
           <span className="dashboard__coluna-v-rotulo">{c.rotulo}</span>
-          <span className="dashboard__coluna-v-valor">{String(c.valor)}</span>
-          <span className="dashboard__coluna-v-trilho" aria-hidden="true">
-            <span
-              className="dashboard__coluna-v-barra"
-              style={{ height: `${String((c.valor / topo) * 100)}%` }}
-            />
+          <span className="dashboard__coluna-v-trilho">
+            <span className="dashboard__coluna-v-valor">{String(c.valor)}</span>
+            {c.valor > 0 ? (
+              <span
+                className="dashboard__coluna-v-barra"
+                aria-hidden="true"
+                style={{ height: `${String((c.valor / topo) * 100)}%` }}
+              />
+            ) : null}
           </span>
         </li>
       ))}
@@ -665,6 +762,7 @@ export function QuemEOTime({
               {
                 rotulo: "Mulheres na gestão",
                 valor: valorOuNulo(g.mulheresNaGestao, porcento) ?? "—",
+                percentual: g.mulheresNaGestao.valor,
               },
               {
                 rotulo: geracaoMaior
@@ -673,26 +771,34 @@ export function QuemEOTime({
                 valor: geracaoMaior
                   ? `${String(geracaoMaior.percentual)}%`
                   : "—",
+                percentual: geracaoMaior ? geracaoMaior.percentual : null,
               },
               ...(completo
                 ? [
                     {
                       rotulo: "Com ensino superior",
                       valor: valorOuNulo(r.comEnsinoSuperior, porcento) ?? "—",
+                      percentual: r.comEnsinoSuperior.valor,
                     },
                     {
                       rotulo: "Por gestor, em média",
                       valor: valorOuNulo(g.mediaPorGestor, numeroCurto) ?? "—",
+                      percentual:
+                        g.mediaPorGestor.valor !== null &&
+                        g.maiorTime.valor !== null
+                          ? parteDe(g.mediaPorGestor.valor, g.maiorTime.valor)
+                          : null,
                     },
                   ]
                 : []),
             ]}
           />
           {r.comNascimento < total ? (
-            <p className="dashboard__nota">
-              Idade e gerações calculadas com {String(r.comNascimento)} de{" "}
-              {pessoas(total)}: falta a data de nascimento no cadastro.
-            </p>
+            <BaseDoCalculo
+              texto="Idade e gerações calculadas com"
+              parte={r.comNascimento}
+              total={total}
+            />
           ) : null}
         </>
       )}
@@ -1011,6 +1117,11 @@ export function IdadeEGenero({
               {r.piramideOutros === 1 ? "fica" : "ficam"} fora da pirâmide.
             </p>
           ) : null}
+          <BaseDoCalculo
+            texto="Calculado com"
+            parte={Math.max(0, r.comNascimento - r.piramideOutros)}
+            total={Math.max(r.sexo.total, r.comNascimento)}
+          />
         </>
       )}
     </Bloco>
@@ -1064,6 +1175,7 @@ export function PessoasPorGestor({
   readonly indicadores: IndicadoresDoAnoApi;
 }) {
   const g = indicadores.gestao;
+  const ativos = indicadores.quadro.ativosNoFim;
   return (
     <Bloco
       titulo="Pessoas por gestor"
@@ -1075,18 +1187,34 @@ export function PessoasPorGestor({
         </p>
       }
     >
+      <p className="dashboard__destaque">
+        <span className="dashboard__destaque-valor">
+          {valorOuNulo(g.mediaPorGestor, numeroCurto) ?? "—"}
+        </span>{" "}
+        {g.mediaPorGestor.valor === 1 ? "pessoa" : "pessoas"} por gestor, em
+        média
+      </p>
       <Numeros
         itens={[
           {
-            rotulo: "Pessoas por gestor, em média",
-            valor: valorOuNulo(g.mediaPorGestor, numeroCurto) ?? "—",
+            rotulo: "Gestores com time",
+            valor: String(g.gestores),
+            percentual: parteDe(g.gestores, ativos),
           },
-          { rotulo: "Gestores com time", valor: String(g.gestores) },
           {
             rotulo: "Maior time",
             valor: valorOuNulo(g.maiorTime, (v) => String(v)) ?? "—",
+            percentual:
+              g.maiorTime.valor === null
+                ? null
+                : parteDe(g.maiorTime.valor, ativos),
           },
-          { rotulo: "Sem gestor", valor: String(g.semGestor) },
+          {
+            rotulo: "Sem gestor",
+            valor: String(g.semGestor),
+            percentual: parteDe(g.semGestor, ativos),
+            tom: "saida",
+          },
         ]}
       />
     </Bloco>
@@ -1115,7 +1243,21 @@ export function OndeTrabalham({
           A distribuição aparece quando houver pessoas ativas.
         </Vazio>
       ) : (
-        <Barras linhas={linhasDaDistribuicao(d)} maximo={d.total} />
+        <>
+          <p className="dashboard__destaque">
+            <span className="dashboard__destaque-valor">
+              {String(d.total - (d.semDado?.pessoas ?? 0))}
+            </span>{" "}
+            de {pessoas(d.total)} com unidade
+          </p>
+          <PartesEmBarra partes={partesColoridas(d)} />
+          {d.agrupados ? (
+            <p className="dashboard__nota">
+              Unidades com menos de 3 pessoas ficam juntas para não expor
+              ninguém.
+            </p>
+          ) : null}
+        </>
       )}
     </Bloco>
   );
@@ -1152,21 +1294,26 @@ export function QualidadeDoCadastro({
       </p>
       <Barras
         maximo={1}
+        variante="pilha"
         linhas={incompletos.map((k) => ({
           rotulo: k.rotulo,
           valor: k.total > 0 ? k.preenchidos / k.total : 0,
-          texto: `${String(k.preenchidos)} / ${String(k.total)} · ${plural(
-            k.total - k.preenchidos,
-            "vazio",
-            "vazios",
-          )}`,
+          texto: `${String(k.preenchidos)} / ${String(k.total)}`,
+          detalhe: plural(k.total - k.preenchidos, "vazio", "vazios"),
         }))}
       />
-      {completos.length > 0 ? (
-        <p className="dashboard__nota">
-          Completos: {completos.map((k) => k.rotulo.toLowerCase()).join(", ")}.
-        </p>
-      ) : null}
+      <p className="dashboard__base-calculo">
+        <span>
+          {completos.length > 0
+            ? `Completos: ${completos.map((k) => k.rotulo.toLowerCase()).join(", ")}.`
+            : null}
+        </span>
+        {incompletos.length > 0 ? (
+          <a className="dashboard__ver-quem-falta" href={COLABORADORES}>
+            Completar cadastro<span aria-hidden="true"> →</span>
+          </a>
+        ) : null}
+      </p>
     </Bloco>
   );
 }
@@ -1229,7 +1376,6 @@ export function TurnoverMesAMes({
     (p, m) => (p === null || m.turnover.valor! > p.turnover.valor! ? m : p),
     null,
   );
-  const maior = Math.max(0.1, ...comValor.map((m) => m.turnover.valor!));
   return (
     <Bloco
       largo
@@ -1248,53 +1394,166 @@ export function TurnoverMesAMes({
         </>
       }
     >
-      <p className="dashboard__destaque">
-        <span className="dashboard__destaque-valor">
-          {valorOuNulo(indicadores.movimentacao.turnoverAnual, porcento) ?? "—"}
-        </span>{" "}
-        no período
-        {q.mediaDeAtivos.valor !== null
-          ? ` · ${plural(q.saidas, "desligamento", "desligamentos")} ÷ ${decimal(
-              q.mediaDeAtivos.valor,
-            )} pessoas ativas em média`
-          : ""}
-      </p>
-      <Numeros
-        itens={[
-          {
-            rotulo: "Acima da média",
-            valor: `${String(acima.length)} de ${plural(q.porMes.length, "mês", "meses")}`,
-          },
-          {
-            rotulo: "Pior mês",
-            valor: pior && pior.turnover.valor! > 0 ? nomeDoMes(pior.mes) : "—",
-          },
-          {
-            rotulo: "Média mensal",
-            valor: media === null ? "—" : porcento(media),
-          },
-        ]}
+      <div className="dashboard__topo-destaque">
+        <p className="dashboard__destaque">
+          <span className="dashboard__destaque-valor">
+            {valorOuNulo(indicadores.movimentacao.turnoverAnual, porcento) ??
+              "—"}
+          </span>{" "}
+          no período
+          {q.mediaDeAtivos.valor !== null
+            ? ` · ${plural(q.saidas, "desligamento", "desligamentos")} ÷ ${decimal(
+                q.mediaDeAtivos.valor,
+              )} pessoas ativas em média`
+            : ""}
+        </p>
+        <Numeros
+          itens={[
+            {
+              rotulo: "Acima da média",
+              valor: `${String(acima.length)} de ${plural(q.porMes.length, "mês", "meses")}`,
+            },
+            {
+              rotulo: "Pior mês",
+              valor:
+                pior && pior.turnover.valor! > 0 ? nomeDoMes(pior.mes) : "—",
+            },
+            {
+              rotulo: "Média mensal",
+              valor: media === null ? "—" : porcento(media),
+            },
+          ]}
+        />
+      </div>
+      <GraficoDoTurnover
+        porMes={q.porMes}
+        media={media}
+        pior={pior && pior.turnover.valor! > 0 ? pior.mes : null}
       />
+      {q.saidas === 0 ? (
+        <p className="dashboard__nota">Nenhum desligamento no período.</p>
+      ) : null}
+    </Bloco>
+  );
+}
+
+/**
+ * T247 (AJ-29) — o turnover de cada mês numa área com linha suave, a média
+ * mensal tracejada e os meses acima dela marcados. O desenho é decorativo:
+ * a lista dos meses (com o valor de cada um) é o que o leitor de tela lê.
+ */
+function GraficoDoTurnover({
+  porMes,
+  media,
+  pior,
+}: {
+  readonly porMes: IndicadoresDoAnoApi["quadro"]["porMes"];
+  readonly media: number | null;
+  readonly pior: number | null;
+}) {
+  const gradiente = useId();
+  const valores = porMes.map((m) => m.turnover.valor);
+  const maior = Math.max(media ?? 0, ...valores.map((v) => v ?? 0));
+  const topo = Math.max(1, Math.ceil(maior * 1.25));
+  const n = porMes.length;
+  const xDe = (i: number) => ((i + 0.5) / n) * 100;
+  const pontos = valores.flatMap((v, i) =>
+    v === null ? [] : [[xDe(i), 100 - (v / topo) * 100] as const],
+  );
+  const linha = caminhoSuave(pontos);
+  const area =
+    pontos.length > 0
+      ? `${linha} L${String(pontos.at(-1)![0])},100 L${String(pontos[0]![0])},100 Z`
+      : "";
+  const indicePior =
+    pior === null ? -1 : porMes.findIndex((m) => m.mes === pior);
+  const valorPior = indicePior >= 0 ? valores[indicePior] : null;
+  return (
+    <div className="dashboard__turnover-grafico">
+      <div className="dashboard__turnover-area">
+        <ol className="dashboard__turnover-eixo" aria-hidden="true">
+          {[topo, topo / 2, 0].map((v) => (
+            <li key={v}>{`${numeroCurto(v)}%`}</li>
+          ))}
+        </ol>
+        <div className="dashboard__turnover-camada" aria-hidden="true">
+          <svg
+            className="dashboard__turnover-linha"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <defs>
+              <linearGradient id={gradiente} x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="0"
+                  className="dashboard__linha-ativos-degrade-topo"
+                />
+                <stop
+                  offset="0.85"
+                  className="dashboard__linha-ativos-degrade-meio"
+                />
+                <stop
+                  offset="1"
+                  className="dashboard__linha-ativos-degrade-base"
+                />
+              </linearGradient>
+            </defs>
+            <path
+              className="dashboard__linha-ativos-area"
+              d={area}
+              fill={`url(#${gradiente})`}
+            />
+            <path
+              className="dashboard__linha-ativos-traco"
+              d={linha}
+              vectorEffect="non-scaling-stroke"
+            />
+          </svg>
+          {media !== null ? (
+            <span
+              className="dashboard__turnover-media"
+              style={{ top: posicao(topo - media, topo) }}
+            />
+          ) : null}
+          {valores.map((v, i) =>
+            v === null ? null : (
+              <span
+                key={porMes[i]!.mes}
+                className={`dashboard__turnover-ponto${
+                  media !== null && v > media
+                    ? " dashboard__turnover-ponto--acima"
+                    : ""
+                }`}
+                style={{
+                  left: `${String(xDe(i))}%`,
+                  top: posicao(topo - v, topo),
+                }}
+              />
+            ),
+          )}
+          {valorPior !== null && valorPior !== undefined ? (
+            <span
+              className="dashboard__turnover-pico"
+              style={{
+                left: `${String(xDe(indicePior))}%`,
+                top: posicao(topo - valorPior, topo),
+              }}
+            >
+              {porcento(valorPior)}
+            </span>
+          ) : null}
+        </div>
+      </div>
       <ol
         className="dashboard__turnover-meses"
         aria-label="Turnover de cada mês"
       >
-        {q.porMes.map((m) => (
+        {porMes.map((m) => (
           <li key={m.mes} className="dashboard__turnover-mes">
-            <span className="dashboard__turnover-mes-valor">
+            <span className="dashboard__so-leitor">
               {valorOuNulo(m.turnover, porcento) ?? "—"}
-            </span>
-            <span className="dashboard__turnover-mes-trilho" aria-hidden="true">
-              <span
-                className={`dashboard__turnover-mes-barra${
-                  media !== null && (m.turnover.valor ?? 0) > media
-                    ? " dashboard__turnover-mes-barra--acima"
-                    : ""
-                }`}
-                style={{
-                  height: `${String(((m.turnover.valor ?? 0) / maior) * 100)}%`,
-                }}
-              />
             </span>
             <span className="dashboard__turnover-mes-rotulo">
               <abbr title={nomeDoMes(m.mes)}>{mesAbreviado(m.mes)}</abbr>
@@ -1302,10 +1561,25 @@ export function TurnoverMesAMes({
           </li>
         ))}
       </ol>
-      {q.saidas === 0 ? (
-        <p className="dashboard__nota">Nenhum desligamento no período.</p>
-      ) : null}
-    </Bloco>
+      <ul className="dashboard__turnover-legenda">
+        {(
+          [
+            ["linha", "Turnover do mês"],
+            ["media", "Média mensal"],
+            ["acima", "Mês acima da média"],
+            ["dentro", "Mês dentro da média"],
+          ] as const
+        ).map(([chave, rotulo]) => (
+          <li key={chave}>
+            <span
+              className={`dashboard__turnover-chave dashboard__turnover-chave--${chave}`}
+              aria-hidden="true"
+            />
+            {rotulo}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -1351,7 +1625,17 @@ export function QuemEntrouEFicou({
               <th scope="row">{`${String(t.trimestre)}º trimestre (${MESES_DO_TRIMESTRE[t.trimestre - 1] ?? ""})`}</th>
               <td>{t.admitidos}</td>
               <td>{t.ficaram}</td>
-              <td>{valorOuNulo(t.taxa, porcento) ?? "—"}</td>
+              <td>
+                {valorOuNulo(t.taxa, porcento) ?? "—"}
+                <span className="dashboard__celula-barra" aria-hidden="true">
+                  <span
+                    className="dashboard__celula-barra-valor"
+                    style={{
+                      width: `${String(Math.round(t.taxa.valor ?? 0))}%`,
+                    }}
+                  />
+                </span>
+              </td>
             </tr>
           ))}
         </tbody>
@@ -1361,10 +1645,13 @@ export function QuemEntrouEFicou({
           {
             rotulo: "Passam de 90 dias",
             valor: valorOuNulo(m.retencao90, porcento) ?? "—",
+            percentual: m.retencao90.valor,
           },
           {
             rotulo: "Saíram antes de 90 dias",
             valor: valorOuNulo(m.saidasAntesDe90Dias, porcento) ?? "—",
+            percentual: m.saidasAntesDe90Dias.valor,
+            tom: "saida",
           },
         ]}
       />
@@ -1462,6 +1749,7 @@ export function BeneficiosDoAno({
       ) : (
         <Barras
           maximo={Math.max(1, ativos)}
+          variante="pilha"
           linhas={b.map((x) => ({
             rotulo: x.nome,
             valor: x.pessoas ?? 0,
@@ -1482,6 +1770,7 @@ export function PromocoesDoAno({
   readonly indicadores: IndicadoresDoAnoApi;
 }) {
   const m = indicadores.movimentacao;
+  const maiorMovimento = Math.max(1, m.mudancasDeCargo, m.transferencias);
   return (
     <Bloco
       titulo="Promoções"
@@ -1493,11 +1782,22 @@ export function PromocoesDoAno({
         </p>
       }
     >
+      <p className="dashboard__destaque">
+        <span className="dashboard__destaque-valor">{String(m.promocoes)}</span>{" "}
+        {m.promocoes === 1 ? "promoção" : "promoções"} no período
+      </p>
       <Numeros
         itens={[
-          { rotulo: "Promoções", valor: String(m.promocoes) },
-          { rotulo: "Mudanças de cargo", valor: String(m.mudancasDeCargo) },
-          { rotulo: "Transferências", valor: String(m.transferencias) },
+          {
+            rotulo: "Mudanças de cargo",
+            valor: String(m.mudancasDeCargo),
+            percentual: parteDe(m.mudancasDeCargo, maiorMovimento),
+          },
+          {
+            rotulo: "Transferências",
+            valor: String(m.transferencias),
+            percentual: parteDe(m.transferencias, maiorMovimento),
+          },
         ]}
       />
     </Bloco>
@@ -1582,7 +1882,7 @@ function ComposicaoDasFerias({
 }: {
   readonly ferias: IndicadoresDoAnoApi["ferias"];
 }) {
-  const partes = [
+  const todas = [
     { rotulo: "Vencidas", valor: f.vencidas, tom: "vencidas" },
     { rotulo: "A vencer", valor: f.aVencer, tom: "a-vencer" },
     { rotulo: "Em férias agora", valor: f.emFerias, tom: "em-ferias" },
@@ -1592,34 +1892,41 @@ function ComposicaoDasFerias({
       valor: f.primeiroAno,
       tom: "primeiro-ano",
     },
-  ]
+  ];
+  const partes = todas
     .filter((p) => p.valor > 0)
     .sort((a, b) => b.valor - a.valor);
-  if (partes.length === 0) return null;
   return (
     <>
-      <div
-        className="dashboard__composicao"
-        role="img"
-        aria-label={`Situação das férias: ${partes
-          .map((p) => `${p.rotulo} ${String(p.valor)}`)
-          .join(", ")}`}
-      >
-        {partes.map((p) => (
-          <span
-            key={p.tom}
-            className={`dashboard__composicao-parte dashboard__composicao-parte--${p.tom}`}
-            style={{ flexGrow: p.valor }}
-          />
-        ))}
-      </div>
-      <ul className="dashboard__legenda-composicao" aria-hidden="true">
-        {partes.map((p) => (
+      {partes.length > 0 ? (
+        <div
+          className="dashboard__composicao"
+          role="img"
+          aria-label={`Situação das férias: ${partes
+            .map((p) => `${p.rotulo} ${String(p.valor)}`)
+            .join(", ")}`}
+        >
+          {partes.map((p) => (
+            <span
+              key={p.tom}
+              className={`dashboard__composicao-parte dashboard__composicao-parte--${p.tom}`}
+              style={{ flexGrow: p.valor }}
+            />
+          ))}
+        </div>
+      ) : null}
+      {/* T247 (AJ-29): as cinco situações, sempre, com o número de cada. */}
+      <ul className="dashboard__legenda-composicao">
+        {todas.map((p) => (
           <li key={p.tom}>
             <span
               className={`dashboard__amostra dashboard__composicao-parte--${p.tom}`}
+              aria-hidden="true"
             />
-            {p.rotulo}
+            <span className="dashboard__legenda-composicao-rotulo">
+              {p.rotulo}
+            </span>
+            <strong>{String(p.valor)}</strong>
           </li>
         ))}
       </ul>
@@ -1646,50 +1953,49 @@ export function FeriasDoAno({
         </p>
       }
     >
-      <p className="dashboard__destaque">
-        <span className="dashboard__destaque-valor">{String(f.vencidas)}</span>{" "}
-        {f.vencidas === 1
-          ? "pessoa com férias vencidas"
-          : "pessoas com férias vencidas"}
-      </p>
-      <ComposicaoDasFerias ferias={f} />
-      <Numeros
-        itens={[
-          { rotulo: "Vencidas", valor: String(f.vencidas) },
-          { rotulo: "A vencer", valor: String(f.aVencer) },
-          { rotulo: "Em férias agora", valor: String(f.emFerias) },
-          { rotulo: "Em dia", valor: String(f.emDia) },
-          { rotulo: "No 1º ano (sem direito)", valor: String(f.primeiroAno) },
-        ]}
-      />
-      {f.outrosTipos > 0 ? (
-        <p className="dashboard__nota">
-          {pessoas(f.outrosTipos)} com outro tipo de contrato não{" "}
-          {f.outrosTipos === 1 ? "entra" : "entram"}.
-        </p>
-      ) : null}
-      {f.saidasProgramadas ? (
-        <>
-          <h3 className="dashboard__subtitulo-menor">Saídas programadas</h3>
-          <p className="dashboard__explicacao">
-            Pessoas que começam férias em cada mês
+      <div className="dashboard__duas-colunas">
+        <div className="dashboard__coluna-do-bloco">
+          <p className="dashboard__destaque">
+            <span className="dashboard__destaque-valor">
+              {String(f.vencidas)}
+            </span>{" "}
+            {f.vencidas === 1
+              ? "pessoa com férias vencidas"
+              : "pessoas com férias vencidas"}
           </p>
-          <Colunas
-            itens={f.saidasProgramadas.map((s) => ({
-              rotulo: mesAbreviado(Number(s.mes.slice(5, 7)) - 1),
-              valor: s.pessoas,
-            }))}
-          />
-          {f.saidasProgramadas.every((s) => s.pessoas === 0) ? (
+          <ComposicaoDasFerias ferias={f} />
+          {f.outrosTipos > 0 ? (
             <p className="dashboard__nota">
-              Nenhum período de férias aprovado para os próximos 6 meses.
+              {pessoas(f.outrosTipos)} com outro tipo de contrato não{" "}
+              {f.outrosTipos === 1 ? "entra" : "entram"}.
             </p>
           ) : null}
-        </>
-      ) : null}
+        </div>
+        {f.saidasProgramadas ? (
+          <div className="dashboard__coluna-do-bloco">
+            <h3 className="dashboard__subtitulo-menor">Saídas programadas</h3>
+            <p className="dashboard__explicacao">
+              Pessoas que começam férias em cada mês
+            </p>
+            <Colunas
+              itens={f.saidasProgramadas.map((s) => ({
+                rotulo: mesAbreviado(Number(s.mes.slice(5, 7)) - 1),
+                valor: s.pessoas,
+              }))}
+            />
+            {f.saidasProgramadas.every((s) => s.pessoas === 0) ? (
+              <p className="dashboard__nota">
+                Nenhum período de férias aprovado para os próximos 6 meses.
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
     </Bloco>
   );
 }
+
+const TONS_DAS_PARTES = ["0", "1", "2", "3"] as const;
 
 const ROTULO_DA_AUSENCIA: Readonly<Record<string, string>> = {
   licenca_medica: "Licença médica",
@@ -1723,31 +2029,39 @@ export function AbsenteismoDoAno({
         no período · {plural(a.diasPerdidos, "dia perdido", "dias perdidos")} de{" "}
         {plural(a.diasPossiveis, "dia possível", "dias possíveis")}
       </p>
-      <Barras
-        linhas={a.porTipo.map((t) => ({
-          rotulo: ROTULO_DA_AUSENCIA[t.tipo] ?? t.tipo,
-          valor: t.dias,
-          texto: plural(t.dias, "dia", "dias"),
-        }))}
-      />
-      {a.porMes.length > 0 ? (
-        <>
-          <h3 className="dashboard__subtitulo-menor">
-            Dias perdidos mês a mês
-          </h3>
-          <Colunas
-            itens={a.porMes.map((dias, mes) => ({
-              rotulo: mesAbreviado(mes),
-              valor: dias,
+      <div className="dashboard__duas-colunas dashboard__duas-colunas--2-1">
+        {a.porMes.length > 0 ? (
+          <div className="dashboard__coluna-do-bloco">
+            <h3 className="dashboard__subtitulo-menor">
+              Dias perdidos mês a mês
+            </h3>
+            <Colunas
+              itens={a.porMes.map((dias, mes) => ({
+                rotulo: mesAbreviado(mes),
+                valor: dias,
+              }))}
+            />
+            <p className="dashboard__nota">
+              {a.mesDePico === null
+                ? "Nenhum dia perdido no período."
+                : `${nomeDoMes(a.mesDePico)} foi o mês com mais dias perdidos.`}
+            </p>
+          </div>
+        ) : null}
+        <div className="dashboard__coluna-do-bloco dashboard__ausencias-tipos">
+          <h3 className="dashboard__subtitulo-menor">Por tipo</h3>
+          <PartesEmBarra
+            unidade={(n) => plural(n, "dia", "dias")}
+            partes={a.porTipo.map((t, n) => ({
+              rotulo: ROTULO_DA_AUSENCIA[t.tipo] ?? t.tipo,
+              valor: t.dias,
+              texto: plural(t.dias, "dia", "dias"),
+              percentual: Math.round(parteDe(t.dias, a.diasPerdidos)),
+              tom: TONS_DAS_PARTES[n % TONS_DAS_PARTES.length] ?? "0",
             }))}
           />
-          <p className="dashboard__nota">
-            {a.mesDePico === null
-              ? "Nenhum dia perdido no período."
-              : `${nomeDoMes(a.mesDePico)} foi o mês com mais dias perdidos.`}
-          </p>
-        </>
-      ) : null}
+        </div>
+      </div>
     </Bloco>
   );
 }

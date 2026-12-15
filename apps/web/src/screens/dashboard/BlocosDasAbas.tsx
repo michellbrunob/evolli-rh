@@ -26,6 +26,7 @@ import {
   Mosaico,
   Numeros,
   Vazio,
+  parteDe,
   decimal,
   emReais,
   linhasDaDistribuicao,
@@ -192,6 +193,10 @@ export function Geracoes({
 }) {
   const g = indicadores.retrato.geracoes;
   const comDado = g.itens.length > 0 || g.agrupados !== null;
+  const semNascimento = Math.max(
+    0,
+    indicadores.retrato.sexo.total - indicadores.retrato.comNascimento,
+  );
   return (
     <Bloco
       titulo="Gerações"
@@ -205,7 +210,20 @@ export function Geracoes({
       }
     >
       {comDado ? (
-        <Mosaico distribuicao={g} />
+        <>
+          <Mosaico distribuicao={g} />
+          {semNascimento > 0 ? (
+            <p className="dashboard__base-calculo">
+              <span>
+                Sem data de nascimento:{" "}
+                <strong>{plural(semNascimento, "pessoa", "pessoas")}</strong>
+              </span>
+              <a className="dashboard__ver-quem-falta" href={COLABORADORES}>
+                Ver quem falta<span aria-hidden="true"> →</span>
+              </a>
+            </p>
+          ) : null}
+        </>
       ) : (
         <Vazio
           titulo="Sem data de nascimento no cadastro"
@@ -294,7 +312,7 @@ export function TurnoverPorDepartamento({
         </Vazio>
       ) : (
         <>
-          <Barras linhas={linhas} />
+          <Barras linhas={linhas} referencia={saidas > 0 ? media : null} />
           {saidas > 0 && comTurnover.length > 1 ? (
             <Numeros
               itens={[
@@ -312,7 +330,9 @@ export function TurnoverPorDepartamento({
           <p className="dashboard__nota">
             {saidas === 0
               ? "Nenhum desligamento no período."
-              : `Média da empresa: ${media === null ? "—" : porcento(media)}.`}
+              : media === null
+                ? "Média da empresa: —."
+                : `A linha tracejada é a média da empresa: ${porcento(media)}.`}
           </p>
         </>
       )}
@@ -345,6 +365,12 @@ export function QuandoAsPessoasSaem({
         </p>
       }
     >
+      <p className="dashboard__destaque">
+        <span className="dashboard__destaque-valor">
+          {String(ateSeisMeses)}
+        </span>{" "}
+        {ateSeisMeses === 1 ? "saída" : "saídas"} nos 6 primeiros meses
+      </p>
       <Colunas
         itens={m.saidasPorTempoDeCasa.map((f) => ({
           rotulo: f.rotulo,
@@ -359,9 +385,20 @@ export function QuandoAsPessoasSaem({
             {
               rotulo: "Antes de 90 dias",
               valor: valorOuNulo(m.saidasAntesDe90Dias, porcentoInteiro) ?? "—",
+              percentual: m.saidasAntesDe90Dias.valor,
+              tom: "saida",
             },
-            { rotulo: "Até 6 meses", valor: parte(ateSeisMeses) },
-            { rotulo: "Depois de 2 anos", valor: parte(depoisDeDoisAnos) },
+            {
+              rotulo: "Até 6 meses",
+              valor: parte(ateSeisMeses),
+              percentual: parteDe(ateSeisMeses, total),
+              tom: "saida",
+            },
+            {
+              rotulo: "Depois de 2 anos",
+              valor: parte(depoisDeDoisAnos),
+              percentual: parteDe(depoisDeDoisAnos, total),
+            },
           ]}
         />
       )}
@@ -685,6 +722,7 @@ export function EnpsPorDepartamento({
           {e.itens.length > 0 ? (
             <Barras
               maximo={200}
+              referencia={100}
               linhas={e.itens.map((x) => ({
                 rotulo: x.rotulo,
                 valor: x.enps + 100,

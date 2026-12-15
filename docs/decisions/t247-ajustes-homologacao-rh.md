@@ -517,6 +517,35 @@ repositório, nos testes, nos commits nem na PR.
     pessoas", com "Ver quem falta" quando falta alguém.
 - **Regras:** cores do tema (vale para os 5 temas); gráficos decorativos, com os números no texto, no
   painel do mês e na tabela; celular sem transbordo.
+- **Situação:** no ar na homologação (commit `36529220`).
+
+### AJ-29 — Gráficos das abas Pessoas, Movimentação, Remuneração e Clima e saúde
+
+- **Pedido:** fazer nas outras quatro abas o mesmo que a AJ-28 fez na Visão geral.
+- **Feito:**
+  - Em todas as abas: os destaques lado a lado ganham a mini barra quando há um percentual; as barras
+    horizontais e as colunas têm listras finas; a maior coluna fica em destaque, com o número em cima.
+  - Pessoas:
+    - Quem é o time, Idade e gênero e Gerações mostram a base do cálculo, com "Ver quem falta".
+    - Pessoas por gestor traz a média em destaque e três números com mini barra.
+    - Onde trabalham segue o estilo da Distribuição (barra em partes e lista com "Completar").
+    - Qualidade do cadastro usa linhas empilhadas ("N / M" e "N vazios") e o atalho "Completar
+      cadastro".
+  - Movimentação:
+    - Turnover mês a mês vira uma área com linha suave, com a média mensal tracejada, os meses acima
+      dela marcados, o pior mês com o valor e a legenda. Os números ficam ao lado do destaque.
+    - Turnover por departamento ganha a média da empresa tracejada em cada barra.
+    - Quando as pessoas saem traz em destaque as saídas nos 6 primeiros meses.
+    - Quem entrou e ficou ganha a mini barra da retenção na tabela.
+  - Remuneração: Benefícios em linhas empilhadas; Promoções com o número em destaque.
+  - Clima e saúde:
+    - Ausências em duas colunas: dias perdidos mês a mês num painel e os dias por tipo em partes.
+    - Férias em duas colunas, com a legenda das cinco situações numerada; os números repetidos saem.
+    - eNPS por departamento ganha o zero marcado no meio da barra.
+- **Também:** no celular, a tabela de retenção deixou de passar da largura da tela (o problema já existia
+  antes desta mudança).
+- **Regras:** cores do tema; desenhos decorativos, com os números escritos no texto ou para o leitor de
+  tela; celular sem transbordo nas cinco abas.
 - **Situação:** em validação na homologação.
 
 ## Fechamento — v1.1.0
