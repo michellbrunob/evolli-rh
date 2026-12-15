@@ -41,6 +41,7 @@ export const ORIGEM_DO_LANCAMENTO: Readonly<
   beneficio: "Benefícios",
   manual: "Lançado à mão",
   contabilidade: "Informado pela contabilidade",
+  calculo: "Calculado pelo Evolli (conferência)",
 };
 
 export const RESPONSAVEL_DA_FOLHA: Readonly<
@@ -135,7 +136,7 @@ export const CONFERENCIA: Readonly<
   admitido_no_mes: {
     titulo: "Admitido no mês",
     texto:
-      "O salário entra cheio: a regra de proporcionalidade aguarda decisão.",
+      "O salário entra proporcional aos dias desde a admissão (mês de 30 dias). Confira com a contabilidade.",
   },
   desligado_no_mes: {
     titulo: "Desligado no mês",
@@ -158,9 +159,19 @@ export const CONFERENCIA: Readonly<
       "Licenças, faltas e afastamentos aparecem como ocorrência, sem desconto automático.",
   },
   encargos_nao_informados: {
-    titulo: "INSS ou IRRF não informados",
+    titulo: "INSS ou IRRF não lançados",
     texto:
-      "O Evolli não calcula encargos. Lance o valor informado pela contabilidade.",
+      "Use Calcular INSS e IRRF para a conferência ou lance o valor informado pela contabilidade.",
+  },
+  encargo_divergente: {
+    titulo: "INSS ou IRRF diferente do cálculo",
+    texto:
+      "O valor lançado está mais de 5 % longe do cálculo de conferência. O valor lançado não muda: confira com a contabilidade.",
+  },
+  calculo_desatualizado: {
+    titulo: "Cálculo desatualizado",
+    texto:
+      "Os valores da pessoa mudaram depois do cálculo. Calcule de novo para atualizar o INSS e o IRRF.",
   },
   ativo_fora_da_folha: {
     titulo: "Ativo fora da folha",
@@ -174,6 +185,8 @@ export const ORDEM_DA_CONFERENCIA: readonly CodigoDeInconsistencia[] = [
   "sem_salario_base",
   "ativo_fora_da_folha",
   "encargos_nao_informados",
+  "encargo_divergente",
+  "calculo_desatualizado",
   "liquido_zerado",
   "editado_manualmente",
   "admitido_no_mes",
@@ -196,6 +209,8 @@ export const NIVEL_DA_CONFERENCIA: Readonly<
   ferias_no_mes: "alerta",
   ausencia_no_mes: "alerta",
   encargos_nao_informados: "alerta",
+  encargo_divergente: "alerta",
+  calculo_desatualizado: "alerta",
   ativo_fora_da_folha: "alerta",
 };
 
@@ -277,3 +292,27 @@ export const LIMITES_DA_FOLHA = {
   observacao: 500,
   nomeDaRubrica: 80,
 } as const;
+
+/** T258 (entrega 4) — o aviso depois de calcular INSS e IRRF. */
+export function textoDoCalculo(r: {
+  readonly calculados: number;
+  readonly mantidos: number;
+  readonly divergentes: number;
+  readonly semTabela: boolean;
+}): string {
+  const partes = [
+    r.calculados === 1
+      ? "1 valor calculado"
+      : `${r.calculados} valores calculados`,
+  ];
+  if (r.mantidos > 0)
+    partes.push(
+      `${r.mantidos === 1 ? "1 valor lançado mantido" : `${r.mantidos} valores lançados mantidos`}${
+        r.divergentes > 0
+          ? ` (${r.divergentes === 1 ? "1 diferente" : `${r.divergentes} diferentes`} do cálculo)`
+          : ""
+      }`,
+    );
+  if (r.semTabela) partes.push("sem tabela do INSS para o ano: não calculado");
+  return `INSS e IRRF: ${partes.join(" · ")}`;
+}

@@ -7,7 +7,9 @@
  */
 import { useCallback, useEffect, useId, useState } from "react";
 import type {
+  CalculoDaPessoa,
   ClienteDaFolha,
+  ItemDoCalculo,
   LancamentoDaFolha,
   PreviaDaPessoa,
   RubricaDaFolha,
@@ -408,6 +410,8 @@ export function PreviaDaPessoaTela({
         )}
       </section>
 
+      {p.calculo ? <ComoCalculou calculo={p.calculo} /> : null}
+
       <section className="folha__secao" aria-labelledby="previa-memoria">
         <div className="folha__secao-titulo">
           <h2 id="previa-memoria">Memória de cálculo</h2>
@@ -421,8 +425,8 @@ export function PreviaDaPessoaTela({
           <IconeInformacao tamanho={16} />
           <span>
             Líquido = proventos − descontos. Informativos (como o FGTS) não
-            mudam o líquido. INSS, IRRF e FGTS entram só como valor informado
-            pela contabilidade.
+            mudam o líquido. O Evolli calcula INSS e IRRF só para conferência: o
+            valor oficial é o da contabilidade.
           </span>
         </p>
       </section>
@@ -847,5 +851,65 @@ function JanelaDeTirar({
         ) : null}
       </div>
     </Modal>
+  );
+}
+
+const ESTADO_DO_CALCULO: Readonly<
+  Record<
+    ItemDoCalculo["estado"],
+    { rotulo: string; tom: "neutral" | "success" | "warning" }
+  >
+> = {
+  vazio: { rotulo: "Não lançado", tom: "neutral" },
+  calculado: { rotulo: "Calculado", tom: "success" },
+  desatualizado: { rotulo: "Cálculo desatualizado", tom: "warning" },
+  digitado: { rotulo: "Lançado à mão", tom: "neutral" },
+  divergente: { rotulo: "Mais de 5 % longe do cálculo", tom: "warning" },
+};
+
+/** T258 (entrega 4) — como o INSS e o IRRF de conferência foram calculados. */
+function ComoCalculou({ calculo }: { readonly calculo: CalculoDaPessoa }) {
+  const itens: { nome: string; item: ItemDoCalculo }[] = [];
+  if (calculo.inss) itens.push({ nome: "INSS", item: calculo.inss });
+  if (calculo.irrf) itens.push({ nome: "IRRF", item: calculo.irrf });
+  return (
+    <section className="folha__secao" aria-labelledby="previa-calculo">
+      <div className="folha__secao-titulo">
+        <h2 id="previa-calculo">Como o INSS e o IRRF foram calculados</h2>
+      </div>
+      {itens.length === 0 ? (
+        <p className="folha__suave">
+          {calculo.semTabela.length > 0
+            ? "Sem tabela cadastrada para o ano: o Evolli não calcula. Lance o valor informado pela contabilidade."
+            : "Não se aplica a este vínculo: lance o valor informado pela contabilidade, se houver."}
+        </p>
+      ) : (
+        itens.map(({ nome, item }) => {
+          const e = ESTADO_DO_CALCULO[item.estado];
+          return (
+            <div key={nome} className="folha__calculo">
+              <div className="folha__calculo-topo">
+                <strong>{nome}</strong>
+                <StatusBadge variant={e.tom}>{e.rotulo}</StatusBadge>
+                <span>{`Cálculo: ${formatarCentavos(item.calculado)}`}</span>
+                {item.lancado !== null ? (
+                  <span className="folha__suave">{`Lançado: ${formatarCentavos(item.lancado)}`}</span>
+                ) : null}
+              </div>
+              <ul className="folha__memoria" aria-label={`Cálculo do ${nome}`}>
+                {item.memoria.map((linha, i) => (
+                  <li key={i}>{linha}</li>
+                ))}
+              </ul>
+            </div>
+          );
+        })
+      )}
+      {calculo.semTabela.includes("inss") && itens.length > 0 ? (
+        <p className="folha__suave">
+          Sem tabela do INSS para o ano da competência: o INSS não é calculado.
+        </p>
+      ) : null}
+    </section>
   );
 }

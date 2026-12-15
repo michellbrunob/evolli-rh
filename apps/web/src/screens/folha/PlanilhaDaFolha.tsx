@@ -338,6 +338,28 @@ export function PlanilhaDaFolha({
       ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [sel]);
 
+  const [usando, setUsando] = useState(false);
+  /** Troca o valor lançado pelo cálculo de conferência, a pedido. */
+  async function usarCalculo(l: LinhaDaPlanilha, rubricaId: string) {
+    if (!dados || usando) return;
+    setUsando(true);
+    try {
+      await cliente.calcular(folhaId, {
+        versao: dados.versao,
+        folhaPessoaIds: [l.folhaPessoaId],
+        usar: [{ folhaPessoaId: l.folhaPessoaId, rubricaId }],
+      });
+      setMensagem("Valor trocado pelo cálculo de conferência.");
+      await carregar();
+      onSalvo();
+    } catch (e) {
+      setMensagem(mensagemDoErro(e, "Não foi possível usar o cálculo."));
+      void carregar();
+    } finally {
+      setUsando(false);
+    }
+  }
+
   function focarGrade() {
     window.setTimeout(() => gradeRef.current?.focus(), 0);
   }
@@ -578,6 +600,30 @@ export function PlanilhaDaFolha({
               {textoDaCelula(colunaSel, valor(linhaSel, colunaSel.id))}
             </span>
             <SeloDaOrigem coluna={colunaSel} celula={celulaSel} />
+            {celulaSel.calculado !== undefined &&
+            celulaSel.calculado !== null ? (
+              <span>{`Cálculo: ${formatarCentavos(celulaSel.calculado)}`}</span>
+            ) : null}
+            {celulaSel.divergente ? (
+              <StatusBadge variant="warning">
+                Mais de 5 % longe do cálculo
+              </StatusBadge>
+            ) : null}
+            {editar &&
+            celulaSel.calculado !== undefined &&
+            celulaSel.calculado !== null &&
+            celulaSel.quantos === 1 &&
+            celulaSel.origem !== "calculo" &&
+            celulaSel.calculado !== valor(linhaSel, colunaSel.id) ? (
+              <Button
+                variant="secondary"
+                disabled={fila.size > 0 || enviando || usando}
+                aria-busy={usando || undefined}
+                onClick={() => void usarCalculo(linhaSel, colunaSel.id)}
+              >
+                Usar o cálculo
+              </Button>
+            ) : null}
             <span className="folha__suave">
               {editando !== null
                 ? "Enter salva · Esc cancela · ↑↓ muda de linha"
@@ -714,6 +760,9 @@ export function PlanilhaDaFolha({
                               pendente ? "folha__celula--pendente" : "",
                               emConflito ? "folha__celula--conflito" : "",
                               cel?.por ? "folha__celula--digitada" : "",
+                              cel?.divergente
+                                ? "folha__celula--divergente"
+                                : "",
                             ]
                               .filter(Boolean)
                               .join(" ")}
@@ -849,6 +898,8 @@ function SeloDaOrigem({
     texto = TEXTO_DO_BLOQUEIO[celula.bloqueio]!;
   else if (celula.origem === "cadastro") texto = "Vem do cadastro";
   else if (celula.origem === "beneficio") texto = "Vem de Benefícios";
+  else if (celula.origem === "calculo")
+    texto = "Calculado pelo Evolli · conferência";
   else if (celula.origem === "contabilidade" || coluna.somenteInformada)
     texto = "Informado pela contabilidade";
   else if (coluna.formato === "quantidade") texto = "Quantidade · não soma";

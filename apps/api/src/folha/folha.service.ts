@@ -47,7 +47,18 @@ import {
   type Inconsistencia,
   type MotivoForaDaFolha,
   type Totais,
+  VINCULOS_COM_ENCARGOS,
 } from "./regras-folha";
+import {
+  calcularInss,
+  calcularIrrf,
+  divergente,
+  memoriaDoInss,
+  memoriaDoIrrf,
+  salarioProporcional,
+  tabelaDoInss,
+  tabelaDoIrrf,
+} from "./calculo-folha";
 import {
   GRUPOS,
   chaveDoNome,
@@ -60,6 +71,159 @@ import {
 } from "./colunas-folha";
 
 type Ctx = PessoasAuditContext;
+
+const reaisNoTexto = (c: number) =>
+  `R$ ${(c / 100).toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+
+/** Mês e texto da data de pagamento (IRRF segue o caixa, L-07). */
+function pagamentoDaFolha(data: Date | null, c: Competencia) {
+  if (data) {
+    const d = dia(data)!;
+    return { mes: d.slice(0, 7), texto: d.split("-").reverse().join("/") };
+  }
+  const [a, m] = anoMes(c);
+  const mes =
+    m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`;
+  return { mes, texto: "sem data de pagamento; usado o mês seguinte" };
+}
+
+const DIGITADAS: ReadonlySet<OrigemLancamentoFolha> = new Set([
+  "manual",
+  "contabilidade",
+]);
+/** Faltas e DSR descontados saem da base (P-32). */
+const FALTAS_OU_DSR = /^(FALTAS?|DSR|AUSENCIA_FALTAS|AUSENCIA_DSR)$/;
+
+type LancamentoComRubrica = Prisma.FolhaLancamentoGetPayload<{
+  include: { rubrica: true };
+}>;
+
+function itemDoCalculo(
+  rubricaId: string,
+  calculado: number,
+  ls: readonly LancamentoComRubrica[],
+  memoria: string[],
+): ItemDoCalculoApi {
+  if (ls.length === 0)
+    return {
+      rubricaId,
+      calculado,
+      lancado: null,
+      origem: null,
+      estado: "vazio",
+      memoria,
+    };
+  const lancado = ls.reduce((s, l) => s + (centavosDoDecimal(l.valor) ?? 0), 0);
+  const origem = ls.length === 1 ? ls[0]!.origem : null;
+  const estado: ItemDoCalculoApi["estado"] =
+    origem === "calculo"
+      ? lancado === calculado
+        ? "calculado"
+        : "desatualizado"
+      : divergente(lancado, calculado)
+        ? "divergente"
+        : "digitado";
+  return { rubricaId, calculado, lancado, origem, estado, memoria };
+}
+
+/**
+ * Cálculo de conferência da pessoa (P-30 a P-32): bases pelas colunas que
+ * incidem, menos faltas e DSR; INSS para CLT e assemelhados; IRRF também
+ * para estágio (L-19). O IRRF usa o INSS lançado à mão, se houver, senão o
+ * calculado; a pensão vem da coluna de pensão.
+ */
+function calculoDaPessoa(
+  tipoVinculo: string,
+  meus: readonly LancamentoComRubrica[],
+  c: Competencia,
+  pagamento: { mes: string; texto: string },
+  rubrica: { inss: string | undefined; irrf: string | undefined },
+): CalculoDaPessoaApi {
+  const semTabela: ("inss" | "irrf")[] = [];
+  const aplicaInss = VINCULOS_COM_ENCARGOS.has(tipoVinculo);
+  const aplicaIrrf = aplicaInss || tipoVinculo === "estagio";
+  if (!aplicaIrrf) return { inss: null, irrf: null, semTabela };
+  let baseInss = 0;
+  let baseIrrf = 0;
+  let pensao = 0;
+  const colunasInss = new Set<string>();
+  const colunasIrrf = new Set<string>();
+  for (const l of meus) {
+    const v = centavosDoDecimal(l.valor) ?? 0;
+    const r = l.rubrica;
+    if (r.formato !== "moeda" || v === 0) continue;
+    if (r.codigo === "PENSAO") {
+      pensao += v;
+      continue;
+    }
+    if (r.grupo === "descontos" && FALTAS_OU_DSR.test(r.codigo)) {
+      baseInss -= v;
+      baseIrrf -= v;
+      continue;
+    }
+    const inc = incidenciaEfetiva(r);
+    if (inc.inss) {
+      baseInss += v;
+      colunasInss.add(r.nome);
+    }
+    if (inc.irrf) {
+      baseIrrf += v;
+      colunasIrrf.add(r.nome);
+    }
+  }
+  baseInss = Math.max(0, baseInss);
+  baseIrrf = Math.max(0, baseIrrf);
+  const de = (id: string | undefined) =>
+    id ? meus.filter((l) => l.rubricaId === id) : [];
+  let inss: ItemDoCalculoApi | null = null;
+  if (aplicaInss && rubrica.inss) {
+    const t = tabelaDoInss(c);
+    if (!t) semTabela.push("inss");
+    else {
+      const r = calcularInss(baseInss, t);
+      inss = itemDoCalculo(
+        rubrica.inss,
+        r.centavos,
+        de(rubrica.inss),
+        memoriaDoInss(r, t, [...colunasInss]),
+      );
+    }
+  }
+  let irrf: ItemDoCalculoApi | null = null;
+  if (rubrica.irrf) {
+    const t = tabelaDoIrrf(pagamento.mes);
+    if (!t) semTabela.push("irrf");
+    else {
+      const lsInss = de(rubrica.inss);
+      const digitado =
+        aplicaInss && lsInss.length === 1 && DIGITADAS.has(lsInss[0]!.origem)
+          ? (centavosDoDecimal(lsInss[0]!.valor) ?? 0)
+          : 0;
+      const inssDoIrrf = !aplicaInss
+        ? 0
+        : digitado > 0
+          ? digitado
+          : (inss?.calculado ?? 0);
+      const e = { bruto: baseIrrf, inss: inssDoIrrf, dependentes: 0, pensao };
+      const r = calcularIrrf(e, t);
+      irrf = itemDoCalculo(
+        rubrica.irrf,
+        r.centavos,
+        de(rubrica.irrf),
+        memoriaDoIrrf(r, t, {
+          ...e,
+          inssDigitado: digitado > 0,
+          pagamento: pagamento.texto,
+          colunas: [...colunasIrrf],
+        }),
+      );
+    }
+  }
+  return { inss, irrf, semTabela };
+}
 
 const chaveDe = (x: { folhaPessoaId: string; rubricaId: string }) => ({
   folhaPessoaId: x.folhaPessoaId,
@@ -302,6 +466,9 @@ export interface CelulaApi {
   /** Muda na planilha? Se não, por quê. */
   editavel: boolean;
   bloqueio: "automatica" | "varios" | "coluna" | "somente_leitura" | null;
+  /** INSS e IRRF: o cálculo de conferência e se o lançado diverge. */
+  calculado: number | null;
+  divergente: boolean;
   /** Quem digitou por último e quando (sem valores). */
   por: string | null;
   em: string | null;
@@ -395,6 +562,31 @@ export interface PessoaDaFolhaApi {
   inconsistencias: Inconsistencia[];
   ocorrencias: OcorrenciaApi[];
   editadosManualmente: number;
+  /** Entrega 4: cálculo de conferência de INSS e IRRF. */
+  calculo: CalculoDaPessoaApi;
+}
+
+/**
+ * T258 (entrega 4) — o cálculo de um encargo para a pessoa:
+ * vazio (nada lançado), calculado (lançado = cálculo), desatualizado
+ * (calculado antes, hoje outro valor), digitado (lançado à mão, perto do
+ * cálculo) ou divergente (lançado à mão, mais de 5 % longe).
+ */
+export interface ItemDoCalculoApi {
+  rubricaId: string;
+  calculado: number;
+  lancado: number | null;
+  origem: OrigemLancamentoFolha | null;
+  estado: "vazio" | "calculado" | "desatualizado" | "digitado" | "divergente";
+  memoria: string[];
+}
+
+export interface CalculoDaPessoaApi {
+  /** Nulo: não se aplica ao vínculo (ou o ano não tem tabela). */
+  inss: ItemDoCalculoApi | null;
+  irrf: ItemDoCalculoApi | null;
+  /** Encargos sem tabela cadastrada para o ano (não se calcula). */
+  semTabela: ("inss" | "irrf")[];
 }
 
 export interface ForaDaFolhaApi {
@@ -1256,6 +1448,183 @@ export class FolhaService {
     });
   }
 
+  // -------------------------------------------------------- cálculo
+
+  /**
+   * Calcular INSS e IRRF (P-30): grava o cálculo de conferência onde não há
+   * valor ou onde o valor já era calculado. O digitado à mão ou informado
+   * pela contabilidade fica como está (a divergência vira alerta), a não ser
+   * que a pessoa peça "usar o cálculo" naquela célula (`usar`).
+   */
+  async calcular(
+    folhaId: string,
+    corpo: Corpo,
+    ctx: Ctx,
+  ): Promise<{
+    versao: number;
+    calculados: number;
+    mantidos: number;
+    divergentes: number;
+    semTabela: boolean;
+  }> {
+    const empresaId = this.empresa(ctx);
+    const erros: CampoDaFolha[] = [];
+    const ids = corpo.folhaPessoaIds;
+    if (
+      ids !== undefined &&
+      (!Array.isArray(ids) ||
+        ids.length === 0 ||
+        ids.length > 500 ||
+        ids.some((x) => typeof x !== "string" || !UUID_V4.test(x)))
+    )
+      erros.push({ campo: "folhaPessoaIds", motivo: "invalido" });
+    const usar = corpo.usar;
+    if (
+      usar !== undefined &&
+      (!Array.isArray(usar) ||
+        usar.length > 500 ||
+        usar.some(
+          (x) =>
+            typeof x !== "object" ||
+            x === null ||
+            typeof (x as Corpo).folhaPessoaId !== "string" ||
+            !UUID_V4.test((x as Corpo).folhaPessoaId as string) ||
+            typeof (x as Corpo).rubricaId !== "string" ||
+            !UUID_V4.test((x as Corpo).rubricaId as string),
+        ))
+    )
+      erros.push({ campo: "usar", motivo: "invalido" });
+    if (!inteiroNoIntervalo(corpo.versao, 1, Number.MAX_SAFE_INTEGER))
+      erros.push({ campo: "versao", motivo: "obrigatorio" });
+    if (erros.length > 0) recusarCamposDaFolha(erros);
+    const pedidos = new Set(
+      ((usar ?? []) as Corpo[]).map((x) => `${x.folhaPessoaId}:${x.rubricaId}`),
+    );
+    const { f, ativas, lancamentos } = await this.carregarFolha(
+      folhaId,
+      empresaId,
+    );
+    if (f.versao !== corpo.versao)
+      throw new RecusaDaFolhaException("folha_mudou");
+    const alvo = ids
+      ? ativas.filter((p) => (ids as string[]).includes(p.folhaPessoaId))
+      : ativas;
+    if (ids && alvo.length !== (ids as string[]).length)
+      throw new NotFoundException();
+    let calculados = 0;
+    let mantidos = 0;
+    let divergentes = 0;
+    const versao = await this.prisma.$transaction(async (tx) => {
+      const travada = await this.travar(tx, folhaId, empresaId, corpo.versao, [
+        "aberta",
+      ]);
+      for (const p of alvo) {
+        for (const item of [p.calculo.inss, p.calculo.irrf]) {
+          if (!item) continue;
+          const memoria = item.memoria.join("\n");
+          const valor = new Prisma.Decimal(reaisDe(item.calculado));
+          const ls = lancamentos.filter(
+            (l) =>
+              l.folhaPessoaId === p.folhaPessoaId &&
+              l.rubricaId === item.rubricaId,
+          );
+          if (item.estado === "vazio") {
+            const novo = await tx.folhaLancamento.create({
+              data: {
+                folhaId,
+                empresaId,
+                folhaPessoaId: p.folhaPessoaId,
+                rubricaId: item.rubricaId,
+                valor,
+                origem: "calculo",
+                memoria,
+                criadoPorId: ctx.actor.id,
+              },
+            });
+            await tx.folhaLancamentoHistorico.create({
+              data: {
+                lancamentoId: novo.id,
+                folhaId,
+                empresaId,
+                acao: "criado",
+                origem: "calculo",
+                valorNovo: valor,
+                porId: ctx.actor.id,
+              },
+            });
+            await this.trilha(
+              tx,
+              ctx,
+              empresaId,
+              "folha_lancamento_registrado",
+              "folha_lancamento",
+              novo.id,
+            );
+            calculados += 1;
+            continue;
+          }
+          const l = ls.length === 1 ? ls[0]! : null;
+          const pedido = pedidos.has(`${p.folhaPessoaId}:${item.rubricaId}`);
+          const digitado =
+            item.estado === "digitado" || item.estado === "divergente";
+          if (!l || (digitado && !pedido)) {
+            mantidos += 1;
+            if (item.estado === "divergente") divergentes += 1;
+            continue;
+          }
+          const mudaValor = item.estado !== "calculado";
+          if (!mudaValor && l.memoria === memoria) {
+            calculados += 1;
+            continue;
+          }
+          await tx.folhaLancamento.update({
+            where: { id: l.id },
+            data: {
+              valor,
+              memoria,
+              origem: "calculo",
+              editadoManualmente: false,
+            },
+          });
+          if (mudaValor) {
+            await tx.folhaLancamentoHistorico.create({
+              data: {
+                lancamentoId: l.id,
+                folhaId,
+                empresaId,
+                acao: "alterado",
+                origem: "calculo",
+                valorAnterior: l.valor,
+                valorNovo: valor,
+                justificativa: digitado
+                  ? "Trocado pelo cálculo de conferência a pedido."
+                  : null,
+                porId: ctx.actor.id,
+              },
+            });
+            await this.trilha(
+              tx,
+              ctx,
+              empresaId,
+              "folha_lancamento_alterado",
+              "folha_lancamento",
+              l.id,
+            );
+          }
+          calculados += 1;
+        }
+      }
+      return travada.versao;
+    }, TRANSACAO);
+    return {
+      versao,
+      calculados,
+      mantidos,
+      divergentes,
+      semTabela: alvo.some((p) => p.calculo.semTabela.length > 0),
+    };
+  }
+
   // ------------------------------------------------------- planilha
 
   /**
@@ -1330,7 +1699,12 @@ export class FolhaService {
         const h = ls.length === 1 ? ultimo.get(ls[0]!.id) : undefined;
         const digitado =
           h && (h.origem === "manual" || h.origem === "contabilidade");
+        const item = [p.calculo.inss, p.calculo.irrf].find(
+          (i) => i?.rubricaId === col.id,
+        );
         celulas[col.id] = {
+          calculado: item ? item.calculado : null,
+          divergente: item?.estado === "divergente",
           centavos: ls.reduce(
             (s, l) => s + (centavosDoDecimal(l.valor) ?? 0),
             0,
@@ -1540,9 +1914,16 @@ export class FolhaService {
               l.id,
             );
           } else if (l) {
+            // O calculado que se digita por cima passa a ser digitado.
+            const origem: OrigemLancamentoFolha =
+              l.origem !== "calculo"
+                ? l.origem
+                : r.somenteInformada
+                  ? "contabilidade"
+                  : "manual";
             await tx.folhaLancamento.update({
               where: { id: l.id },
-              data: { valor },
+              data: { valor, origem },
             });
             await tx.folhaLancamentoHistorico.create({
               data: {
@@ -1550,7 +1931,7 @@ export class FolhaService {
                 folhaId,
                 empresaId,
                 acao: "alterado",
-                origem: l.origem,
+                origem,
                 valorAnterior: l.valor,
                 valorNovo: valor,
                 porId: ctx.actor.id,
@@ -2121,7 +2502,7 @@ export class FolhaService {
       select: {
         id: true,
         vinculoId: true,
-        vinculo: { select: { colaboradorId: true } },
+        vinculo: { select: { colaboradorId: true, dataAdmissao: true } },
       },
     });
     const fim = fimDaCompetencia(c);
@@ -2149,20 +2530,30 @@ export class FolhaService {
       const desejados: Desejado[] = [];
       const s = salarios.find((x) => x.vinculoId === p.vinculoId);
       if (s) {
+        const cheio = centavosDoDecimal(s.salarioBruto) ?? 0;
+        const vigencia = dia(s.vigenciaInicio)?.split("-").reverse().join("/");
+        const admissao = dia(p.vinculo.dataAdmissao);
+        // Admissão no mês: proporcional no mês comercial de 30 dias (P-34).
+        const prop =
+          admissao && admissao.startsWith(c)
+            ? salarioProporcional(cheio, Number(admissao.slice(8, 10)))
+            : null;
         desejados.push({
           rubricaCodigo: "SALARIO_BASE",
           origem: "cadastro",
           origemId: s.id,
           descricao: null,
-          centavos: centavosDoDecimal(s.salarioBruto) ?? 0,
-          memoria: `Salário da linha do tempo salarial, vigente desde ${dia(
-            s.vigenciaInicio,
-          )
-            ?.split("-")
-            .reverse()
-            .join(
-              "/",
-            )}. Valor mensal cheio: proporcionalidade aguarda regra (DF-05).`,
+          centavos: prop && prop.dias < 30 ? prop.centavos : cheio,
+          memoria:
+            prop && prop.dias < 30
+              ? `Salário de ${reaisNoTexto(cheio)} da linha do tempo salarial (vigente desde ${vigencia}), proporcional à admissão em ${admissao!
+                  .slice(5)
+                  .split("-")
+                  .reverse()
+                  .join(
+                    "/",
+                  )}: ${reaisNoTexto(cheio)} ÷ 30 × ${prop.dias} dias = ${reaisNoTexto(prop.centavos)} (mês comercial de 30 dias).`
+              : `Salário da linha do tempo salarial, vigente desde ${vigencia}.`,
         });
       }
       for (const b of beneficios.filter(
@@ -2421,6 +2812,11 @@ export class FolhaService {
       })
     ).filter((l) => colunaVisivel(l.rubrica, fora));
     const vinculoIds = pessoas.map((p) => p.vinculoId);
+    const encargos = await this.prisma.folhaRubrica.findMany({
+      where: { empresaId, sistema: true, codigo: { in: ["INSS", "IRRF"] } },
+      select: { id: true, codigo: true },
+    });
+    const pagamento = pagamentoDaFolha(f.dataPagamento, c);
     const [ausencias, alteracoes] = await Promise.all([
       this.prisma.ausencia.findMany({
         where: {
@@ -2485,7 +2881,13 @@ export class FolhaService {
       const informado = (codigo: string) =>
         meus.some((l) => l.rubrica.codigo === codigo);
       const alocacao = p.vinculo.alocacoes[0];
+      const calculo = calculoDaPessoa(p.vinculo.tipo, meus, c, pagamento, {
+        inss: encargos.find((r) => r.codigo === "INSS")?.id,
+        irrf: encargos.find((r) => r.codigo === "IRRF")?.id,
+      });
+      const itens = [calculo.inss, calculo.irrf];
       return {
+        calculo,
         folhaPessoaId: p.id,
         vinculoId: p.vinculoId,
         colaboradorId: p.vinculo.colaboradorId,
@@ -2515,6 +2917,10 @@ export class FolhaService {
             dias: o.diasNoMes,
           })),
           encargosInformados: informado("INSS") && informado("IRRF"),
+          encargoDivergente: itens.some((i) => i?.estado === "divergente"),
+          calculoDesatualizado: itens.some(
+            (i) => i?.estado === "desatualizado",
+          ),
         }),
       };
     };
@@ -3147,6 +3553,10 @@ export class FolhaService {
           ...(quantidade !== undefined ? { quantidade } : {}),
           ...(descricao !== undefined && !automatico ? { descricao } : {}),
           editadoManualmente: automatico ? true : l.editadoManualmente,
+          // O calculado que se muda à mão passa a ser o informado.
+          ...(l.origem === "calculo"
+            ? { origem: "contabilidade" as const }
+            : {}),
         },
       });
       await tx.folhaLancamentoHistorico.create({
@@ -3155,7 +3565,11 @@ export class FolhaService {
           folhaId,
           empresaId,
           acao: "alterado",
-          origem: automatico ? "manual" : l.origem,
+          origem: automatico
+            ? "manual"
+            : l.origem === "calculo"
+              ? "contabilidade"
+              : l.origem,
           valorAnterior: l.valor,
           valorNovo: valor,
           justificativa,

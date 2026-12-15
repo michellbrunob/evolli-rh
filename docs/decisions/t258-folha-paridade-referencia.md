@@ -199,3 +199,23 @@ quando o zero vem da faixa isenta.
   todos" lança só para quem da folha aberta ainda não tem valor. Diferenças: ordem por botões
   subir/descer (acessível) em vez de arrastar; as marcações ainda não calculam nada (entrega
   4). Migração `20261220110000_folha_colunas`.
+- **Entrega 3 (15/12/2026):** planilha pessoas × colunas (P-16 a P-22, P-24): grupos com
+  totais, colaborador e líquido fixos, teclado de planilha, barra fx com a origem, gravação
+  por célula com o valor visto (conflito por célula, "Gravar o meu valor"), desfazer de 30
+  passos, pendências só na aba (sessionStorage, não localStorage), filtros, busca sem acento
+  e paginação; totais sempre da folha inteira. Salário, Benefícios e células com mais de um
+  lançamento só mudam na tela da pessoa. Fora: barra de seleção (P-23) e "Incluídos agora".
+- **Entrega 4 (15/12/2026):** cálculo de conferência de INSS e IRRF e proporcional de
+  admissão (P-30 a P-34). Tabelas de 2026 em centavos inteiros, meio para cima; INSS pela
+  competência (ano sem portaria não calcula); IRRF pela tabela em vigor na data de pagamento
+  (vale até nova lei), deduções × simplificado e redução da Lei 15.270/2025 sobre o bruto.
+  Base = colunas que incidem − faltas/DSR; IRRF usa o INSS lançado à mão, se houver; pensão
+  pela coluna. CLT e assemelhados: INSS e IRRF; estágio: só IRRF (L-19, diferença da
+  referência); PJ e outros: nada. "Calcular INSS e IRRF" grava onde não há valor ou o valor já
+  era calculado (origem nova `calculo`); digitado ou informado nunca muda sozinho: acima de
+  5 % vira alerta ("encargo_divergente"), e "Usar o cálculo" troca só a célula pedida, com
+  histórico. Calculado que ficou velho vira alerta ("calculo_desatualizado"); digitar por cima
+  do calculado o torna informado. Memória linha a linha na tela da pessoa, com o aviso de que
+  o oficial é da contabilidade. Admissão no mês: salário ÷ 30 × dias (mês comercial).
+  Pendente: dependentes de IR (o cadastro ainda não marca quem é dependente para o imposto;
+  o cálculo usa zero e diz isso na memória). Migração `20261221100000_folha_calculo`.

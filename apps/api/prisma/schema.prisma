@@ -6132,6 +6132,8 @@ enum OrigemLancamentoFolha {
   beneficio
   manual
   contabilidade
+  /// T258 (entrega 4): INSS/IRRF calculado pelo Evolli (conferência).
+  calculo
 }
 
 /// T258 — o que aconteceu com o lançamento (histórico com valores).

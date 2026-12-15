@@ -216,6 +216,23 @@ export class FolhaController {
     return this.folha.detalhe(folhaId, this.ctx(actor, req));
   }
 
+  @Post(":folhaId/calcular")
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "alter")
+  @Header("Cache-Control", "no-store")
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Calcula INSS e IRRF de conferência (P-30 a P-34)",
+  })
+  calcular(
+    @Param("folhaId", UUID) folhaId: string,
+    @Body() corpo: unknown,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.folha.calcular(folhaId, objeto(corpo), this.ctx(actor, req));
+  }
+
   @Get(":folhaId/planilha")
   @UseGuards(AuthorizationGuard)
   @RequirePermission("folha_pagamento", "read")

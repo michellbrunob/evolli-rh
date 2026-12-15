@@ -11,6 +11,7 @@ import type {
   EventoDaFolha,
   FolhaDaCompetencia,
   HoleriteDaFolha,
+  ResultadoDoCalculo,
 } from "../../api/folhaClient";
 import { Button, Modal, StatusBadge } from "../../components";
 import {
@@ -28,6 +29,7 @@ import {
   IconeAdicionarPessoa,
   IconeAviso,
   IconeBaixarArquivo,
+  IconeCalculadora,
   IconeDocumento,
   IconeEnviar,
   IconeEquipe,
@@ -58,6 +60,7 @@ import {
   ORDEM_DA_CONFERENCIA,
   SITUACAO_DA_FOLHA,
   mensagemDoErro,
+  textoDoCalculo,
 } from "./textosDaFolha";
 
 const SECOES: readonly SecaoDaPagina[] = [
@@ -69,7 +72,7 @@ const SECOES: readonly SecaoDaPagina[] = [
   { id: "historico", rotulo: "Histórico", Icone: IconeTempo },
 ];
 
-type Janela = "enviar" | "devolver" | "fechar" | "reabrir" | null;
+type Janela = "enviar" | "devolver" | "fechar" | "reabrir" | "calcular" | null;
 
 export function FolhaDaCompetenciaTela({
   cliente,
@@ -120,7 +123,7 @@ export function FolhaDaCompetenciaTela({
   /** Executa uma ação; em recusa por versão, recarrega e avisa. */
   async function agir(
     acao: () => Promise<unknown>,
-    sucesso: string,
+    sucesso: string | ((resultado: unknown) => string),
     padrao: string,
     { emJanela = false }: { emJanela?: boolean } = {},
   ): Promise<boolean> {
@@ -128,8 +131,8 @@ export function FolhaDaCompetenciaTela({
     setOcupado(true);
     setErroDaJanela(null);
     try {
-      await acao();
-      onAviso(sucesso);
+      const resultado = await acao();
+      onAviso(typeof sucesso === "function" ? sucesso(resultado) : sucesso);
       setJanela(null);
       setCiente(false);
       await carregar();
@@ -222,6 +225,14 @@ export function FolhaDaCompetenciaTela({
           </Button>
           {editar ? (
             <>
+              <Button
+                variant="secondary"
+                disabled={ocupado || folha.pessoas.length === 0}
+                onClick={() => setJanela("calcular")}
+              >
+                <IconeCalculadora tamanho={16} />
+                Calcular INSS e IRRF
+              </Button>
               <Button
                 variant="secondary"
                 aria-busy={ocupado || undefined}
@@ -573,6 +584,46 @@ export function FolhaDaCompetenciaTela({
       </PaginaComSecoes>
 
       {/* ----------------------------------------------------- janelas */}
+      <Modal
+        aberto={janela === "calcular"}
+        titulo="Calcular INSS e IRRF"
+        onFechar={() => setJanela(null)}
+        bloqueado={ocupado}
+        rodape={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setJanela(null)}
+              disabled={ocupado}
+            >
+              Cancelar
+            </Button>
+            <Button
+              aria-busy={ocupado || undefined}
+              disabled={ocupado}
+              onClick={() =>
+                void agir(
+                  () => cliente.calcular(folha.id, { versao }),
+                  (r) => textoDoCalculo(r as ResultadoDoCalculo),
+                  "Não foi possível calcular.",
+                )
+              }
+            >
+              Calcular
+            </Button>
+          </>
+        }
+      >
+        <p className="folha__suave">
+          {`Calcula o INSS e o IRRF de conferência de ${plural(folha.pessoas.length, "pessoa", "pessoas")}: o INSS pela tabela da competência e o IRRF pela tabela em vigor na data de pagamento. Estágio tem só IRRF; PJ e outros vínculos não entram.`}
+        </p>
+        <p className="folha__suave">
+          Onde já há valor digitado ou informado pela contabilidade, nada muda:
+          se ficar mais de 5 % longe do cálculo, vira alerta. O valor oficial é
+          o da contabilidade.
+        </p>
+      </Modal>
+
       <Modal
         aberto={janela === "enviar"}
         titulo="Enviar para conferência"

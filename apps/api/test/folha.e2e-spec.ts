@@ -6,7 +6,7 @@ import {
   VersioningType,
 } from "@nestjs/common";
 import { Test, TestingModule } from "@nestjs/testing";
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import cookieParser from "cookie-parser";
 import request from "supertest";
 import { GenericContainer, StartedTestContainer, Wait } from "testcontainers";
@@ -175,6 +175,7 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
     cred: Credencial,
     salario: string,
     tipo = "clt",
+    admissao = ADMISSAO,
   ) {
     sequencia += 1;
     const lotacao = await lotacaoMinima(appUrl, empresaId);
@@ -185,7 +186,7 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
         nome: `Pessoa Folha ${sequencia}`,
         empresaId,
         tipo,
-        dataAdmissao: ADMISSAO,
+        dataAdmissao: admissao,
         motivoCodigo: "admissao_inicial",
         contrato: { salarioBruto: salario },
       })
@@ -1526,6 +1527,218 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
         })
         .expect(409);
       expect(r.body.codigo).toBe("folha_travada");
+    });
+  });
+
+  describe("paridade — cálculo de INSS e IRRF (entrega 4)", () => {
+    // Folha de 2026: a tabela do INSS de 2027 ainda não está cadastrada.
+    const JUNHO = "2026-06";
+    type Item = {
+      rubricaId: string;
+      calculado: number;
+      lancado: number | null;
+      origem: string | null;
+      estado: string;
+      memoria: string[];
+    };
+    type ComCalculo = Pessoa & {
+      calculo: { inss: Item | null; irrf: Item | null; semTabela: string[] };
+    };
+    let junhoId: string;
+    let novato: { id: string; vinculoId: string };
+    let alto: { id: string; vinculoId: string };
+    const pessoa = (f: Folha, vinculoId: string) =>
+      pessoaDe(f, vinculoId) as ComCalculo;
+    const calcular = (corpo: object, cred: Credencial = rhA) =>
+      post(`/v1/folha/${junhoId}/calcular`, cred).send(corpo);
+
+    it("salário proporcional da admissão e cálculo de conferência por vínculo", async () => {
+      novato = await admitir(empresaA, rhA, "3000.00", "clt", "2026-06-16");
+      alto = await admitir(empresaA, rhA, "6000.00");
+      junhoId = (
+        await post("/v1/folha/competencias", rhA)
+          .send({ competencia: JUNHO })
+          .expect(201)
+      ).body.folhaId;
+      const f = await detalhe(junhoId);
+      expect(pessoa(f, novato.vinculoId).salarioBase).toBe(150000);
+      const prev = await get(
+        `/v1/folha/${junhoId}/pessoas/${pessoa(f, novato.vinculoId).folhaPessoaId}`,
+        rhA,
+      ).expect(200);
+      expect(JSON.stringify(prev.body)).toContain(
+        "proporcional à admissão em 16/06",
+      );
+      expect(pessoa(f, p1.vinculoId).calculo.inss).toMatchObject({
+        calculado: 15569,
+        estado: "vazio",
+        lancado: null,
+      });
+      expect(pessoa(f, alto.vinculoId).calculo.irrf).toMatchObject({
+        calculado: 38510,
+      });
+      const est = pessoa(f, estagiario.vinculoId).calculo;
+      expect(est.inss).toBeNull();
+      expect(est.irrf).toMatchObject({ calculado: 0 });
+      expect(pessoa(f, p1.vinculoId).calculo.inss!.memoria.at(-1)).toBe(
+        "Cálculo de conferência do Evolli. O valor oficial é o da contabilidade.",
+      );
+    });
+
+    it("calcular grava onde não há valor; o digitado fica e a divergência vira alerta", async () => {
+      let f = await detalhe(junhoId);
+      const a = pessoa(f, alto.vinculoId);
+      await post(`/v1/folha/${junhoId}/celulas`, rhA)
+        .send({
+          celulas: [
+            {
+              folhaPessoaId: a.folhaPessoaId,
+              rubricaId: a.calculo.inss!.rubricaId,
+              de: 0,
+              para: 50000,
+            },
+          ],
+        })
+        .expect(200);
+      f = await detalhe(junhoId);
+      const r = await calcular({ versao: f.versao }).expect(200);
+      expect(r.body).toMatchObject({
+        mantidos: 1,
+        divergentes: 1,
+        semTabela: false,
+      });
+      expect(r.body.calculados).toBeGreaterThan(0);
+      f = await detalhe(junhoId);
+      const depois = pessoa(f, alto.vinculoId);
+      expect(depois.calculo.inss).toMatchObject({
+        estado: "divergente",
+        lancado: 50000,
+        calculado: 64151,
+        origem: "contabilidade",
+      });
+      expect(depois.inconsistencias.map((i) => i.codigo)).toContain(
+        "encargo_divergente",
+      );
+      expect(depois.calculo.irrf!.estado).toBe("calculado");
+      expect(depois.calculo.irrf!.memoria.join(" ")).toContain(
+        "(o valor lançado)",
+      );
+      expect(pessoa(f, p1.vinculoId).calculo.inss).toMatchObject({
+        estado: "calculado",
+        lancado: 15569,
+        origem: "calculo",
+      });
+      expect(pessoa(f, estagiario.vinculoId).calculo.irrf).toMatchObject({
+        estado: "calculado",
+        lancado: 0,
+      });
+    });
+
+    it("usar o cálculo troca o digitado a pedido; o IRRF fica desatualizado até recalcular", async () => {
+      let f = await detalhe(junhoId);
+      const a = pessoa(f, alto.vinculoId);
+      await calcular({
+        versao: f.versao,
+        usar: [
+          {
+            folhaPessoaId: a.folhaPessoaId,
+            rubricaId: a.calculo.inss!.rubricaId,
+          },
+        ],
+      }).expect(200);
+      f = await detalhe(junhoId);
+      let b = pessoa(f, alto.vinculoId);
+      expect(b.calculo.inss).toMatchObject({
+        estado: "calculado",
+        lancado: 64151,
+      });
+      expect(b.calculo.irrf!.estado).toBe("desatualizado");
+      expect(b.inconsistencias.map((i) => i.codigo)).toContain(
+        "calculo_desatualizado",
+      );
+      const h = await prisma.folhaLancamentoHistorico.findFirstOrThrow({
+        where: { folhaId: junhoId, valorNovo: new Prisma.Decimal("641.51") },
+      });
+      expect(h.justificativa).toBe(
+        "Trocado pelo cálculo de conferência a pedido.",
+      );
+      await calcular({ versao: f.versao }).expect(200);
+      f = await detalhe(junhoId);
+      b = pessoa(f, alto.vinculoId);
+      expect(b.calculo.irrf).toMatchObject({
+        estado: "calculado",
+        lancado: 38510,
+      });
+    });
+
+    it("planilha mostra o cálculo; digitar por cima do calculado vira informado", async () => {
+      const pl = (await get(`/v1/folha/${junhoId}/planilha`, rhA).expect(200))
+        .body as {
+        linhas: {
+          colaboradorId: string;
+          folhaPessoaId: string;
+          celulas: Record<string, Record<string, unknown>>;
+        }[];
+      };
+      const f = await detalhe(junhoId);
+      const inss = pessoa(f, p1.vinculoId).calculo.inss!.rubricaId;
+      const l = pl.linhas.find((x) => x.colaboradorId === p1.id)!;
+      expect(l.celulas[inss]).toMatchObject({
+        centavos: 15569,
+        calculado: 15569,
+        origem: "calculo",
+        divergente: false,
+        editavel: true,
+      });
+      const r = await post(`/v1/folha/${junhoId}/celulas`, rhA)
+        .send({
+          celulas: [
+            {
+              folhaPessoaId: l.folhaPessoaId,
+              rubricaId: inss,
+              de: 15569,
+              para: 20000,
+            },
+          ],
+        })
+        .expect(200);
+      expect(r.body.linhas[0].celulas[inss]).toMatchObject({
+        origem: "contabilidade",
+        divergente: true,
+      });
+    });
+
+    it("permissões, versão, folha fechada e ano sem tabela de INSS", async () => {
+      const f = await detalhe(junhoId);
+      const fin = await calcular({ versao: f.versao }, financeiroA);
+      expect([403, 404]).toContain(fin.status);
+      await calcular({ versao: f.versao }, rhB).expect(404);
+      const velho = await calcular({ versao: f.versao - 1 }).expect(409);
+      expect(velho.body.codigo).toBe("folha_mudou");
+      const ANO_SEGUINTE = Number(HOJE.slice(0, 4)) + 1;
+      const abril = await prisma.folhaPagamento.findFirstOrThrow({
+        where: {
+          empresaId: empresaA,
+          competencia: new Date(`${ANO_SEGUINTE}-04-01T00:00:00Z`),
+          excluidaEm: null,
+        },
+      });
+      const fechada = await post(`/v1/folha/${abril.id}/calcular`, rhA)
+        .send({ versao: abril.versao })
+        .expect(409);
+      expect(fechada.body.codigo).toBe("folha_travada");
+      const marco = await prisma.folhaPagamento.findFirstOrThrow({
+        where: {
+          empresaId: empresaA,
+          competencia: new Date(`${ANO_SEGUINTE}-03-01T00:00:00Z`),
+          excluidaEm: null,
+        },
+      });
+      const m = await detalhe(marco.id);
+      const c = pessoa(m, p1.vinculoId).calculo;
+      expect(c.inss).toBeNull();
+      expect(c.semTabela).toEqual(["inss"]);
+      expect(c.irrf).not.toBeNull();
     });
   });
 });

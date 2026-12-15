@@ -33,7 +33,7 @@ import {
 export type SituacaoDaFolha = "aberta" | "em_conferencia" | "fechada";
 export type NaturezaDaRubrica = "provento" | "desconto" | "informativa";
 export type OrigemDoLancamento =
-  "cadastro" | "beneficio" | "manual" | "contabilidade";
+  "cadastro" | "beneficio" | "manual" | "contabilidade" | "calculo";
 export type ResponsavelDaFolha =
   "equipe_interna" | "escritorio_externo" | "software";
 export type TipoDeEventoDaFolha =
@@ -56,6 +56,8 @@ export type CodigoDeInconsistencia =
   | "ferias_no_mes"
   | "ausencia_no_mes"
   | "encargos_nao_informados"
+  | "encargo_divergente"
+  | "calculo_desatualizado"
   | "ativo_fora_da_folha";
 export type MotivoForaDaFolha =
   | "admissao_depois"
@@ -141,6 +143,9 @@ export interface CelulaDaPlanilha {
     "automatica" | "varios" | "coluna" | "somente_leitura" | null;
   readonly por: string | null;
   readonly em: string | null;
+  /** INSS e IRRF: o cálculo de conferência e se o lançado diverge. */
+  readonly calculado?: number | null;
+  readonly divergente?: boolean;
 }
 
 export interface LinhaDaPlanilha {
@@ -274,6 +279,33 @@ export interface PessoaDaFolha {
   readonly inconsistencias: readonly Inconsistencia[];
   readonly ocorrencias: readonly OcorrenciaDaPessoa[];
   readonly editadosManualmente: number;
+  /** Entrega 4: cálculo de conferência de INSS e IRRF. */
+  readonly calculo?: CalculoDaPessoa;
+}
+
+/** T258 (entrega 4) — o cálculo de conferência de um encargo. */
+export interface ItemDoCalculo {
+  readonly rubricaId: string;
+  readonly calculado: number;
+  readonly lancado: number | null;
+  readonly origem: OrigemDoLancamento | null;
+  readonly estado:
+    "vazio" | "calculado" | "desatualizado" | "digitado" | "divergente";
+  readonly memoria: readonly string[];
+}
+
+export interface CalculoDaPessoa {
+  readonly inss: ItemDoCalculo | null;
+  readonly irrf: ItemDoCalculo | null;
+  readonly semTabela: readonly ("inss" | "irrf")[];
+}
+
+export interface ResultadoDoCalculo {
+  readonly versao: number;
+  readonly calculados: number;
+  readonly mantidos: number;
+  readonly divergentes: number;
+  readonly semTabela: boolean;
 }
 
 export interface ForaDaFolha {
@@ -518,6 +550,14 @@ export const folhaClient = {
   excluir: (folhaId: string, versao: number) =>
     pedir<{ excluida: true }>(`${f(folhaId)}/excluir`, "POST", { versao }),
   folha: (folhaId: string) => pedir<FolhaDaCompetencia>(f(folhaId)),
+  calcular: (
+    folhaId: string,
+    corpo: {
+      versao: number;
+      folhaPessoaIds?: readonly string[];
+      usar?: readonly { folhaPessoaId: string; rubricaId: string }[];
+    },
+  ) => pedir<ResultadoDoCalculo>(`${f(folhaId)}/calcular`, "POST", corpo),
   planilha: (folhaId: string) =>
     pedir<PlanilhaDaFolha>(`${f(folhaId)}/planilha`),
   gravarCelulas: (

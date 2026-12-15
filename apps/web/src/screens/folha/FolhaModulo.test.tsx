@@ -411,6 +411,7 @@ function clienteFalso(): ClienteFalso {
     alterarRubrica: vi.fn(),
     colunas: vi.fn().mockResolvedValue(colunasSinteticas()),
     planilha: vi.fn().mockResolvedValue(planilhaSintetica()),
+    calcular: vi.fn(),
     gravarCelulas: vi.fn(),
     salvarColunas: vi
       .fn()
@@ -743,7 +744,7 @@ describe("T258 — folha da competência", () => {
       within(pessoas).getByText("Pessoa Sintética Um"),
     ).toBeInTheDocument();
     expect(within(pessoas).getByText("1 alerta")).toBeInTheDocument();
-    expect(screen.getByText("INSS ou IRRF não informados")).toBeInTheDocument();
+    expect(screen.getByText("INSS ou IRRF não lançados")).toBeInTheDocument();
     expect(screen.getByText("Ativo fora da folha")).toBeInTheDocument();
     expect(screen.getByText(/Tirada desta competência/)).toBeInTheDocument();
     fireEvent.click(
@@ -1379,5 +1380,140 @@ describe("planilha da folha (entrega 3)", () => {
     fireEvent.click(celula("Pessoa Sintética Dois", "Horas extras"));
     expect(screen.queryByRole("textbox", { name: /Valor de/ })).toBeNull();
     expect(cliente.gravarCelulas).not.toHaveBeenCalled();
+  });
+});
+
+describe("cálculo de INSS e IRRF (entrega 4)", () => {
+  beforeEach(() => sessionStorage.clear());
+
+  const item = (p: Record<string, unknown>) => ({
+    rubricaId: "r2",
+    calculado: 15569,
+    lancado: null,
+    origem: null,
+    estado: "vazio",
+    memoria: ["Base do INSS: R$ 2.000,00 (Salário base).", "INSS: R$ 155,69."],
+    ...p,
+  });
+
+  it("pede confirmação, manda a versão e avisa o resultado", async () => {
+    cliente.calcular.mockResolvedValue({
+      versao: 4,
+      calculados: 2,
+      mantidos: 1,
+      divergentes: 1,
+      semTabela: false,
+    });
+    montar(`#/folha/${FOLHA_ID}`);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Calcular INSS e IRRF" }),
+    );
+    const janela = await screen.findByRole("dialog", {
+      name: "Calcular INSS e IRRF",
+    });
+    expect(
+      within(janela).getByText(/O valor oficial é\s+o da contabilidade/),
+    ).toBeInTheDocument();
+    fireEvent.click(within(janela).getByRole("button", { name: "Calcular" }));
+    await waitFor(() =>
+      expect(cliente.calcular).toHaveBeenCalledWith(FOLHA_ID, { versao: 3 }),
+    );
+    expect(
+      await screen.findByText(
+        "INSS e IRRF: 2 valores calculados · 1 valor lançado mantido (1 diferente do cálculo)",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("planilha: divergência mostra o cálculo e usar o cálculo pede só aquela célula", async () => {
+    const base = planilhaSintetica();
+    cliente.planilha.mockResolvedValue({
+      ...base,
+      linhas: base.linhas.map((l, i) =>
+        i === 0
+          ? {
+              ...l,
+              celulas: {
+                ...l.celulas,
+                r2: {
+                  ...l.celulas.r2,
+                  centavos: 50000,
+                  quantos: 1,
+                  origem: "contabilidade",
+                  calculado: 15569,
+                  divergente: true,
+                },
+              },
+            }
+          : l,
+      ),
+    });
+    cliente.calcular.mockResolvedValue({
+      versao: 4,
+      calculados: 1,
+      mantidos: 0,
+      divergentes: 0,
+      semTabela: false,
+    });
+    montar(`#/folha/${FOLHA_ID}`);
+    await screen.findByRole("grid", { name: "Pessoas × colunas" });
+    const cel = screen.getByRole("gridcell", {
+      name: /^Pessoa Sintética Um · INSS/,
+    });
+    expect(cel).toHaveClass("folha__celula--divergente");
+    fireEvent.click(cel);
+    fireEvent.keyDown(screen.getByRole("textbox", { name: /Valor de INSS/ }), {
+      key: "Escape",
+    });
+    expect(screen.getByText("Cálculo: R$ 155,69")).toBeInTheDocument();
+    expect(
+      screen.getByText("Mais de 5 % longe do cálculo"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Usar o cálculo" }));
+    await waitFor(() =>
+      expect(cliente.calcular).toHaveBeenCalledWith(FOLHA_ID, {
+        versao: 3,
+        folhaPessoaIds: [PESSOA_1],
+        usar: [{ folhaPessoaId: PESSOA_1, rubricaId: "r2" }],
+      }),
+    );
+  });
+
+  it("tela da pessoa mostra como o INSS e o IRRF foram calculados", async () => {
+    const p = previaSintetica();
+    cliente.pessoa.mockResolvedValue({
+      ...p,
+      pessoa: {
+        ...p.pessoa,
+        calculo: {
+          inss: item({ estado: "divergente", lancado: 50000 }),
+          irrf: item({
+            rubricaId: "r3",
+            calculado: 0,
+            estado: "calculado",
+            lancado: 0,
+            memoria: ["Isento pela tabela.", "IRRF: R$ 0,00."],
+          }),
+          semTabela: [],
+        },
+      },
+    });
+    montar(`#/folha/${FOLHA_ID}/pessoas/${PESSOA_1}`);
+    expect(
+      await screen.findByRole("heading", {
+        name: "Como o INSS e o IRRF foram calculados",
+      }),
+    ).toBeInTheDocument();
+    const inss = screen.getByRole("list", { name: "Cálculo do INSS" });
+    expect(within(inss).getByText("INSS: R$ 155,69.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Mais de 5 % longe do cálculo"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Lançado: R$ 500,00")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("list", { name: "Cálculo do IRRF" })).getByText(
+        "Isento pela tabela.",
+      ),
+    ).toBeInTheDocument();
   });
 });

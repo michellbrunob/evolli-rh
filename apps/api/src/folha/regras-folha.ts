@@ -185,7 +185,9 @@ export type CodigoDeInconsistencia =
   | "alteracao_salarial_no_mes"
   | "ferias_no_mes"
   | "ausencia_no_mes"
-  | "encargos_nao_informados";
+  | "encargos_nao_informados"
+  | "encargo_divergente"
+  | "calculo_desatualizado";
 
 export interface Inconsistencia {
   codigo: CodigoDeInconsistencia;
@@ -193,7 +195,7 @@ export interface Inconsistencia {
 }
 
 /** Vínculos com INSS/IRRF esperados na folha (os demais: DF-14). */
-const VINCULOS_COM_ENCARGOS = new Set([
+export const VINCULOS_COM_ENCARGOS: ReadonlySet<string> = new Set([
   "clt",
   "aprendiz",
   "temporario",
@@ -212,6 +214,10 @@ export interface EntradaDaConferencia {
   ocorrencias: readonly { tipo: string; dias: number }[];
   /** INSS e IRRF informados pela contabilidade (valor lançado, mesmo 0). */
   encargosInformados: boolean;
+  /** Entrega 4: valor lançado diverge do cálculo de conferência (> 5 %). */
+  encargoDivergente?: boolean;
+  /** Entrega 4: valor calculado antes ficou diferente do cálculo de hoje. */
+  calculoDesatualizado?: boolean;
 }
 
 export function inconsistenciasDaPessoa(
@@ -238,6 +244,8 @@ export function inconsistenciasDaPessoa(
   if (VINCULOS_COM_ENCARGOS.has(e.tipoVinculo) && !e.encargosInformados) {
     alerta("encargos_nao_informados");
   }
+  if (e.encargoDivergente) alerta("encargo_divergente");
+  if (e.calculoDesatualizado) alerta("calculo_desatualizado");
   return r;
 }
 
