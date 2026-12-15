@@ -262,7 +262,14 @@ function Formulario({
   } | null>(null);
   const cepBuscado = useRef<string>(somenteDigitos(inicial.cep));
 
-  useEffect(() => setValores(inicial), [inicial]);
+  // Só quando o cadastro é relido: na montagem os valores já são os iniciais,
+  // e repor aqui apagaria o que a pessoa digitou assim que a tela apareceu.
+  const inicialAplicado = useRef(inicial);
+  useEffect(() => {
+    if (inicialAplicado.current === inicial) return;
+    inicialAplicado.current = inicial;
+    setValores(inicial);
+  }, [inicial]);
 
   // A seção pedida por "Seu cadastro" (Meus dados) recebe o foco.
   useEffect(() => {
