@@ -125,14 +125,17 @@ function QuadroDoOrganograma({ servico, podeEditar }: OrganogramaAbaProps) {
   const cancelarDaLigacaoRef = useRef<HTMLButtonElement | null>(null);
   const fluxo = useReactFlow();
 
-  const avisar = useCallback((titulo: string, tom?: "erro") => {
-    contadorDeAvisos.current += 1;
-    setAviso({
-      id: contadorDeAvisos.current,
-      titulo,
-      ...(tom ? { tom } : {}),
-    });
-  }, [setAviso]);
+  const avisar = useCallback(
+    (titulo: string, tom?: "erro") => {
+      contadorDeAvisos.current += 1;
+      setAviso({
+        id: contadorDeAvisos.current,
+        titulo,
+        ...(tom ? { tom } : {}),
+      });
+    },
+    [setAviso],
+  );
 
   const carregar = useCallback(() => {
     setEstado({ tipo: "carregando" });

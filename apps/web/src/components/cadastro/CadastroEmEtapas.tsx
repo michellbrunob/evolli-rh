@@ -558,9 +558,10 @@ export function CaixaComIcone({
   const abrirCalendario =
     icone === "data"
       ? (evento: MouseEvent<HTMLDivElement>) => {
-          const campo = evento.currentTarget.querySelector<HTMLInputElement>(
-            "input[type='date']",
-          );
+          const campo =
+            evento.currentTarget.querySelector<HTMLInputElement>(
+              "input[type='date']",
+            );
           if (!campo || campo.readOnly || campo.disabled) return;
           campo.focus();
           try {

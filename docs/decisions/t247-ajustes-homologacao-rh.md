@@ -313,6 +313,7 @@ repositório, nos testes, nos commits nem na PR.
     embaixo), separadas por uma linha fina.
 
   No celular, nada muda.
+
 - **Situação:** pronto. Há um contrato de CSS (`DashboardScreen.aj21.test.ts`) e os 226 testes
   do Dashboard passam. Na 8090, os indicadores têm 111 px de altura (o rodapé com o selo de
   variação ocupa 7 px a mais que na referência) e as abas ficam a 20 px do topo.
@@ -328,23 +329,23 @@ repositório, nos testes, nos commits nem na PR.
   `/v1/colaboradores` e `/v1/movimentacoes`.
 - **O que não aparece no Evolli (mapa por aba):**
 
-  | Aba | Na referência | No Evolli hoje | Fonte no Evolli |
-  |---|---|---|---|
-  | Visão geral | Turnover no ano | "—" (aguarda a regra) | quadro mês a mês (API) |
-  | Visão geral | Absenteísmo e variação contra o mês anterior | "—" (depende do ponto) | ausências (API) |
-  | Visão geral | Quadro: ativos no fim de cada mês, crescimento ("eram N em jan"), % de entradas nas movimentações | "—" | quadro mês a mês (API) |
-  | Visão geral | Distribuição por departamento, centro de custo, área e unidade | só departamento | alocação vigente |
-  | Visão geral | eNPS | "Indisponível" | pesquisas eNPS |
-  | Visão geral | Quem é o time: gênero, idade média, gerações, mulheres na gestão | "Indisponível" (dado restrito) | perfil pessoal (API) |
-  | Visão geral | Tempo de casa: média, mediana, 6 faixas, 1º ano, saídas antes de 90 dias, mais de 2 anos, 5 anos ou mais | mediana e 4 faixas | API |
-  | Pessoas | Idade média, tempo de casa médio, mulheres na gestão, cadastros completos | ausentes | API |
-  | Pessoas | Idade e gênero (pirâmide), mulheres por nível, pessoas por gestor, onde trabalham, qualidade do cadastro | só tipo de vínculo | API |
-  | Movimentação | Admissões, desligamentos, turnover de 12 meses, tempo até contratar | só gráfico mensal | API + recrutamento |
-  | Movimentação | Turnover mês a mês, funil de recrutamento (90 dias), quem entrou e ficou (trimestre), tempo até contratar por área | ausentes | API + recrutamento |
-  | Remuneração | Salário mediano (cadastro), benefícios (pessoas e custo), promoções | "Indisponível" | contrato, benefícios, movimentações |
-  | Remuneração | Custo de pessoas, custo por pessoa, horas extras, composição | "Indisponível" | sem folha no Evolli |
-  | Clima e saúde | eNPS, adesão, absenteísmo, férias vencidas | "Indisponível" | pesquisas, ausências, férias |
-  | Clima e saúde | Clima por tema, eNPS por departamento, férias (situação e saídas programadas), saúde financeira | "Indisponível" | pesquisas e férias |
+  | Aba           | Na referência                                                                                                      | No Evolli hoje                 | Fonte no Evolli                     |
+  | ------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------ | ----------------------------------- |
+  | Visão geral   | Turnover no ano                                                                                                    | "—" (aguarda a regra)          | quadro mês a mês (API)              |
+  | Visão geral   | Absenteísmo e variação contra o mês anterior                                                                       | "—" (depende do ponto)         | ausências (API)                     |
+  | Visão geral   | Quadro: ativos no fim de cada mês, crescimento ("eram N em jan"), % de entradas nas movimentações                  | "—"                            | quadro mês a mês (API)              |
+  | Visão geral   | Distribuição por departamento, centro de custo, área e unidade                                                     | só departamento                | alocação vigente                    |
+  | Visão geral   | eNPS                                                                                                               | "Indisponível"                 | pesquisas eNPS                      |
+  | Visão geral   | Quem é o time: gênero, idade média, gerações, mulheres na gestão                                                   | "Indisponível" (dado restrito) | perfil pessoal (API)                |
+  | Visão geral   | Tempo de casa: média, mediana, 6 faixas, 1º ano, saídas antes de 90 dias, mais de 2 anos, 5 anos ou mais           | mediana e 4 faixas             | API                                 |
+  | Pessoas       | Idade média, tempo de casa médio, mulheres na gestão, cadastros completos                                          | ausentes                       | API                                 |
+  | Pessoas       | Idade e gênero (pirâmide), mulheres por nível, pessoas por gestor, onde trabalham, qualidade do cadastro           | só tipo de vínculo             | API                                 |
+  | Movimentação  | Admissões, desligamentos, turnover de 12 meses, tempo até contratar                                                | só gráfico mensal              | API + recrutamento                  |
+  | Movimentação  | Turnover mês a mês, funil de recrutamento (90 dias), quem entrou e ficou (trimestre), tempo até contratar por área | ausentes                       | API + recrutamento                  |
+  | Remuneração   | Salário mediano (cadastro), benefícios (pessoas e custo), promoções                                                | "Indisponível"                 | contrato, benefícios, movimentações |
+  | Remuneração   | Custo de pessoas, custo por pessoa, horas extras, composição                                                       | "Indisponível"                 | sem folha no Evolli                 |
+  | Clima e saúde | eNPS, adesão, absenteísmo, férias vencidas                                                                         | "Indisponível"                 | pesquisas, ausências, férias        |
+  | Clima e saúde | Clima por tema, eNPS por departamento, férias (situação e saídas programadas), saúde financeira                    | "Indisponível"                 | pesquisas e férias                  |
 
 - **Regras que mudam:**
   - Turnover: saídas ÷ média de ativos no início e no fim do mês; no ano, saídas ÷ média dos
