@@ -61,6 +61,7 @@ import {
 } from "./rotasDeRecrutamento";
 import "./RecrutamentoCarreiras.css";
 import { CORES_DA_MARCA, EXEMPLO_DE_COR } from "./coresDaMarca";
+import { Esqueleto } from "../../ui/movimento";
 
 /** Os limites do editor (iguais aos do servidor; T232: os da referência). */
 export const LIMITES_DO_EDITOR = {
@@ -531,9 +532,7 @@ export function PaginaDeCarreiras({
     return (
       <div className="recrut">
         <div className="recrut__cabecalho">{titulo}</div>
-        <p className="recrut__mudo" role="status">
-          Carregando…
-        </p>
+        <Esqueleto rotulo="Carregando…" linhas={3} compacto />
       </div>
     );
   if (!d.pagina)
@@ -676,7 +675,12 @@ function CriarPagina({
                 "Dá para trocar depois. O link antigo continua funcionando."}
             </span>
             <div className="recrut__acoes">
-              <Button type="submit" variant="primary" disabled={!pode}>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={!pode}
+                aria-busy={ocupado}
+              >
                 {ocupado ? "Criando…" : "Criar minha página"}
                 {ocupado ? null : <IconeAvancar tamanho={16} />}
               </Button>
@@ -1447,6 +1451,7 @@ function Editor({
           variant="primary"
           disabled={!pendente || salvando}
           onClick={() => void salvar()}
+          aria-busy={salvando}
         >
           {salvando ? "Salvando…" : "Salvar alterações"}
         </Button>

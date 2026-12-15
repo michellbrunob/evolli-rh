@@ -239,6 +239,7 @@ import "./NovaAdmissaoScreen.css";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import { useGuardaDeSaida } from "../../app/guardaDeSaida";
 import { plural } from "../../format/plural";
+import { Esqueleto } from "../../ui/movimento";
 
 // T220 — as listas continuam disponíveis por aqui (quem já as importava).
 export {
@@ -2622,6 +2623,7 @@ export function NovaAdmissaoScreen({
               variant="secondary"
               onClick={() => void salvarRascunho()}
               disabled={salvando || salvandoRascunho || carregandoOpcoes}
+              aria-busy={salvandoRascunho}
             >
               {salvandoRascunho ? "Salvando rascunho…" : "Salvar rascunho"}
             </Button>
@@ -2674,9 +2676,11 @@ export function NovaAdmissaoScreen({
             {/* T209 — só a empresa ativa, numa frase; sem empresa ativa, o
               bloqueio de sempre (nenhuma empresa é escolhida em silêncio). */}
             {carregandoOpcoes ? (
-              <p className="nova-admissao__texto" role="status">
-                Carregando a empresa ativa…
-              </p>
+              <Esqueleto
+                rotulo="Carregando a empresa ativa…"
+                linhas={3}
+                compacto
+              />
             ) : empresa ? (
               <p className="nova-admissao__empresa" id="nova-admissao-empresa">
                 Você está cadastrando um novo colaborador para:{" "}
@@ -3786,6 +3790,7 @@ export function NovaAdmissaoScreen({
               variant="primary"
               aria-disabled={salvando}
               onClick={() => void confirmarCadastro()}
+              aria-busy={salvando}
             >
               {salvando ? "Cadastrando…" : "Confirmar cadastro"}
             </Button>

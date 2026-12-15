@@ -14,6 +14,7 @@ import {
 import { Button, StatusBadge } from "../../components";
 import { formatarDiaCivil, formatarInstante } from "../../format/data";
 import { Dialog } from "../../ui";
+import { Esqueleto } from "../../ui/movimento";
 import { useAvisar } from "../../ui/avisos";
 
 const TIPO: Readonly<Record<PedidoAoRh["tipo"], string>> = {
@@ -253,7 +254,7 @@ export function PedidosDoPortal({
           </Button>
         </div>
       ) : !dados ? (
-        <p role="status">Carregando…</p>
+        <Esqueleto rotulo="Carregando…" linhas={3} compacto />
       ) : dados.itens.length === 0 ? (
         <p className="portal-rh__vazio">
           {situacao === "pendente"
@@ -313,6 +314,7 @@ export function PedidosDoPortal({
                       type="button"
                       disabled={ocupado !== null}
                       onClick={() => void aprovar(p)}
+                      aria-busy={ocupado === p.id}
                     >
                       {ocupado === p.id ? "Aprovando…" : "Aprovar"}
                     </Button>

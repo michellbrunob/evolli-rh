@@ -247,6 +247,7 @@ export function JanelaDoItem({
             type="submit"
             form={formId}
             disabled={salvando || semEmpresa || semDepartamentos || aguardando}
+            aria-busy={salvando}
           >
             {salvando ? "Salvando…" : editando ? "Salvar" : "Criar"}
           </Button>
@@ -466,7 +467,11 @@ export function JanelaDaSituacao({
             {bloqueadoPorPessoas ? "Entendi" : "Cancelar"}
           </Button>
           {bloqueadoPorPessoas ? null : (
-            <Button onClick={() => void confirmar()} disabled={enviando}>
+            <Button
+              onClick={() => void confirmar()}
+              disabled={enviando}
+              aria-busy={enviando}
+            >
               {enviando ? "Aplicando…" : verbo}
             </Button>
           )}

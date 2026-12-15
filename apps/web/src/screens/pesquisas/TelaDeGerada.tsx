@@ -70,6 +70,7 @@ function BotaoDoConvite({
               setEstado("livre");
             });
         }}
+        aria-busy={estado === "enviando"}
       >
         <IconeEnviar tamanho={16} />
         {estado === "enviando" ? "Enviando…" : "Enviar convite por e-mail"}

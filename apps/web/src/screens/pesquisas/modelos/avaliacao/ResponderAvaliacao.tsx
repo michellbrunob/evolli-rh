@@ -28,6 +28,7 @@ import {
   type Pendentes,
 } from "./cliente";
 import "../AvaliacaoOnboarding.css";
+import { Esqueleto } from "../../../../ui/movimento";
 
 interface Rascunho {
   notas: Record<string, number>;
@@ -108,11 +109,7 @@ export function ResponderAvaliacao({
     );
   }
   if (!dados) {
-    return (
-      <p className="pesquisa-publica__status" role="status">
-        Carregando a avaliação…
-      </p>
-    );
+    return <Esqueleto rotulo="Carregando a avaliação…" linhas={3} compacto />;
   }
   if (aberto) {
     return (

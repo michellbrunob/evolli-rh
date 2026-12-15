@@ -3710,7 +3710,7 @@ Os registros acima de "aguarda publicação", "empilhada" e "só local" valem co
 | ------ | ------------- | ---------------------------------------------------------------------------------------- |
 | T246   | **Integrada** | Mínimo da senha de 12 para 8 caracteres em todas as contas; letra, número e lista comum. |
 
-Integrada em `main` pela PR #237 (squash `3963f23d`, 10/12/2026); convergida no primeiro commit da T247.
+Integrada em `main` pela PR #237 (squash `3963f23d`, 10/12/2026); convergida no primeiro commit da T248.
 
 **Decisão:** [t246-senha-minimo-8.md](../docs/decisions/t246-senha-minimo-8.md).
 
@@ -3720,4 +3720,52 @@ Integrada em `main` pela PR #237 (squash `3963f23d`, 10/12/2026); convergida no 
 | ------ | ---------------- | ------------------------------------------------------------------------------------------ |
 | T247   | **Em andamento** | Ajustes e otimizações apontados pelo RH na homologação; fecha com nova versão e Novidades. |
 
+Em andamento na própria branch (`claude/t247-ajustes-homologacao-rh`), em paralelo à T248.
+
 **Decisão:** [t247-ajustes-homologacao-rh.md](../docs/decisions/t247-ajustes-homologacao-rh.md).
+
+## Animação própria no painel da tela de entrada — T248 (integrada; PR #238)
+
+| Tarefa | Estado        | Escopo                                                                                          |
+| ------ | ------------- | ----------------------------------------------------------------------------------------------- |
+| T248   | **Integrada** | Painel da entrada com os dias do mês acendendo em ondas, frases em destaque, pontinhos e pausa. |
+
+Integrada em `main` pela PR #238 (squash `2a563874`, 11/12/2026); convergida no primeiro commit da T249.
+
+**Decisão:** [t248-animacao-entrada.md](../docs/decisions/t248-animacao-entrada.md).
+
+## Recrutamento: campos, espaços e ícones de Vagas e Banco — T249 (integrada; PR #239)
+
+| Tarefa | Estado        | Escopo                                                                                      |
+| ------ | ------------- | ------------------------------------------------------------------------------------------- |
+| T249   | **Integrada** | Campos, espaços, abas, barras e tabelas de Vagas e do Banco de talentos como na referência. |
+
+Integrada em `main` pela PR #239 (squash `cc7ea917`, 11/12/2026); convergida no primeiro commit da T251.
+
+**Decisão:** [t249-recrutamento-campos-espacos.md](../docs/decisions/t249-recrutamento-campos-espacos.md).
+
+## Módulo Auditoria: consulta da trilha — T250 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                             |
+| ------ | ---------------- | ------------------------------------------------------------------ |
+| T250   | **Em andamento** | Segurança › Registros de auditoria (só master), na própria branch. |
+
+Em andamento na própria branch (`claude/t250-auditoria-consulta`), em paralelo à T251.
+
+## Fila de e-mail: testes determinísticos — T251 (integrada; PR #240)
+
+| Tarefa | Estado        | Escopo                                                                               |
+| ------ | ------------- | ------------------------------------------------------------------------------------ |
+| T251   | **Integrada** | Um relógio só para a fila de e-mail e janela do aviso agrupado contada do 1º evento. |
+
+Integrada em `main` pela PR #240 (squash `30ed16a4`, 11/12/2026); convergida no primeiro commit da T252.
+
+**Decisão:** [t251-fila-email-relogio-unico.md](../docs/decisions/t251-fila-email-relogio-unico.md).
+
+## Animações de espera — T252 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                          |
+| ------ | ---------------- | ----------------------------------------------------------------------------------------------- |
+| T252   | **Em andamento** | Abertura com a marca pulsando e barra no topo, esqueleto, anel nos botões e barra de progresso. |
+
+**Decisão:** [t252-animacoes-de-espera.md](../docs/decisions/t252-animacoes-de-espera.md).

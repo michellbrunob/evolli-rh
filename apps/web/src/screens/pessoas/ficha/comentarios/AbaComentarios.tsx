@@ -447,6 +447,7 @@ function AbaComentariosInterna({
                 variant="secondary"
                 onClick={() => void carregarMais()}
                 disabled={carregandoMais}
+                aria-busy={carregandoMais}
               >
                 {carregandoMais ? "Carregando…" : "Mostrar mais comentários"}
               </Button>
@@ -482,6 +483,7 @@ function AbaComentariosInterna({
               variant="danger"
               onClick={() => void confirmarExclusao()}
               disabled={excluindo}
+              aria-busy={excluindo}
             >
               {excluindo ? "Excluindo…" : "Excluir"}
             </Button>

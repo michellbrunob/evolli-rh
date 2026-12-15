@@ -56,6 +56,7 @@ import { formatarInstante } from "../../format/data";
 import { PaginacaoSimples } from "./PaginacaoSimples";
 import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import "./DocumentosColaboradorSecao.css";
+import { Esqueleto } from "../../ui/movimento";
 
 /** Itens por página de cada lista (o mesmo da visão coletiva). */
 export const TAMANHO_PAGINA_DOCUMENTOS = 20;
@@ -586,7 +587,7 @@ function DocumentosColaboradorSecaoInterna({
       >
         {cabecalho}
         {carregando ? (
-          <p role="status">Carregando documentos…</p>
+          <Esqueleto rotulo="Carregando documentos…" linhas={3} compacto />
         ) : sessao.tipo === "sem-empresa" ? (
           <div className="documentos-colaborador__orientacao">
             <p className="ficha-colaborador__texto">
@@ -770,6 +771,7 @@ function DocumentosColaboradorSecaoInterna({
             type="submit"
             variant="primary"
             aria-disabled={formulario.salvando}
+            aria-busy={formulario.salvando}
           >
             {formulario.salvando
               ? "Salvando…"

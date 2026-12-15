@@ -287,6 +287,7 @@ function GavetaDeTroca({
             type="button"
             onClick={() => void enviar()}
             disabled={enviando}
+            aria-busy={enviando}
           >
             <IconeEnviar tamanho={16} />
             {enviando ? "Enviando…" : "Enviar pedido"}

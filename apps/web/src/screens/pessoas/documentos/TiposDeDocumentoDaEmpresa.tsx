@@ -32,6 +32,7 @@ import {
   tamanhoLegivel,
 } from "./documentosDoColaborador";
 import { sugestoesPara, type SugestaoDeTipo } from "./sugestoesDeTipos";
+import { Esqueleto } from "../../../ui/movimento";
 import { GarantirAvisos, useAvisar } from "../../../ui/avisos";
 
 /**
@@ -875,9 +876,7 @@ function TiposDeDocumentoDaEmpresaInterna({
             </FormActions>
           </div>
         ) : tipos === null ? (
-          <p className="documentos__texto" role="status">
-            Carregando tipos…
-          </p>
+          <Esqueleto rotulo="Carregando tipos…" linhas={3} compacto />
         ) : tipos.length === 0 ? (
           <p className="documentos__texto">
             Nenhum tipo próprio ainda. Crie um para pedir um documento que não

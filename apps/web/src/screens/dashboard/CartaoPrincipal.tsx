@@ -7,7 +7,7 @@
  * período; turnover, absenteísmo e custo por pessoa aparecem como "—" com o
  * motivo numa linha, nunca como zero.
  */
-import { NumeroSuave } from "../../ui/movimento";
+import { Esqueleto, NumeroSuave } from "../../ui/movimento";
 import { Fragment, type ReactNode } from "react";
 import { InfoComoCalculamos } from "./componentesDoDashboard";
 import { ItemKpi, type Kpi } from "./IndicadoresDoAno";
@@ -252,9 +252,7 @@ export function CartaoPrincipal({
                 Totais de pessoas indisponíveis no momento.
               </p>
             ) : (
-              <p className="dashboard__nota" aria-hidden="true">
-                Carregando…
-              </p>
+              <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
             )}
           </article>
         </li>

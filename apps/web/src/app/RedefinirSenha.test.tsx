@@ -4,9 +4,13 @@
  */
 import { StrictMode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LoginScreen } from "./LoginScreen";
 import { RedefinirSenha } from "./RedefinirSenha";
+import {
+  definirLarguraDaJanela,
+  redefinirLarguraDaJanela,
+} from "../test/viewport";
 import {
   conviteDaPesquisaPublica,
   ehConviteDeConta,
@@ -286,5 +290,49 @@ describe("T226 — D6: convite de conta do painel (criar a 1ª senha)", () => {
       expect(redefinirSenha).toHaveBeenCalledWith("tok-convite", SENHA_NOVA),
     );
     expect(await screen.findByRole("status")).toHaveTextContent("Senha criada");
+  });
+});
+
+/**
+ * T248 — a redefinição e o convite de conta ganham o mesmo painel animado da
+ * entrada, à direita no desktop; no celular, só o formulário.
+ */
+describe("T248 — painel da entrada na redefinição de senha", () => {
+  afterEach(() => redefinirLarguraDaJanela());
+
+  it("no desktop: o painel com a grade do mês, as frases e a pausa, depois do formulário", () => {
+    window.history.replaceState(
+      null,
+      "",
+      "#/redefinir-senha?token=tok-sintetico",
+    );
+    render(<RedefinirSenha />);
+    const painel = document.querySelector<HTMLElement>(".painel-entrada")!;
+    expect(painel).toBeInTheDocument();
+    expect(painel.querySelectorAll(".painel-entrada__dia")).toHaveLength(35);
+    expect(
+      painel.querySelector('[role="group"][aria-label="Frases em destaque"]'),
+    ).not.toBeNull();
+    expect(
+      painel.querySelector('button[aria-label="Pausar animação"]'),
+    ).not.toBeNull();
+    const principal = screen.getByRole("main");
+    expect(
+      principal.compareDocumentPosition(painel) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("no celular: sem painel", () => {
+    definirLarguraDaJanela(375);
+    window.history.replaceState(
+      null,
+      "",
+      "#/redefinir-senha?token=tok-sintetico",
+    );
+    render(<RedefinirSenha />);
+    expect(document.querySelector(".painel-entrada")).toBeNull();
+    expect(screen.getByRole("main")).toBeInTheDocument();
   });
 });

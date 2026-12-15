@@ -3926,7 +3926,7 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
 
 143.  **T246 - Senha com mínimo de 8 caracteres**
       - **Estado:** integrada em `main` pela PR #237 (squash `3963f23d`, 10/12/2026). Convergida
-        no primeiro commit da T247.
+        no primeiro commit da T248.
       - **Objetivo:** revisar a regra única de senha da T243 por decisão da proprietária
         (10/12/2026): o mínimo passa de 12 para 8 caracteres em todas as contas, mantendo letra e
         número, a lista de senhas comuns e o máximo de 256, conforme o
@@ -3941,6 +3941,62 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         Configurações › Novidades (incluindo os módulos entregues depois da 1.0.0), conforme o
         [documento de decisão](../docs/decisions/t247-ajustes-homologacao-rh.md).
       - **Fora de escopo:** módulos novos e o que já está em outra tarefa aberta.
+
+145.  **T248 - Animação própria no painel da tela de entrada**
+      - **Estado:** integrada em `main` pela PR #238 (squash `2a563874`, 11/12/2026). Convergida
+        no primeiro commit da T249.
+      - **Objetivo:** dar ao painel lateral da entrada do painel uma animação própria do Evolli,
+        escolhida pela proprietária entre três variações (10/12/2026): uma grade inclinada com os
+        dias do mês acendendo em ondas, frases em destaque que se alternam, pontinhos de navegação
+        e botão de pausa, estática com movimento reduzido e fora do celular, conforme o
+        [documento de decisão](../docs/decisions/t248-animacao-entrada.md).
+        Aprovada também (11/12/2026) para a redefinição de senha, a ativação e o primeiro acesso
+        do Portal, com um componente compartilhado.
+      - **Fora de escopo:** qualquer biblioteca, vídeo ou recurso externo.
+
+146.  **T249 - Recrutamento: campos, espaços e ícones de Vagas e Banco de talentos**
+      - **Estado:** integrada em `main` pela PR #239 (squash `cc7ea917`, 11/12/2026). Convergida
+        no primeiro commit da T251.
+      - **Objetivo:** novo pente fino visual de Vagas (lista, Nova vaga, vaga, funil, ficha e
+        janelas) e do Banco de talentos contra a referência, medida tela a tela: campos com o
+        padrão do sistema (cantos de 8 px, texto a 14 px da borda, contador dentro do campo),
+        busca de largura fixa, "Ordenar" sem caixa, abas e atalhos, tabelas com cabeçalho de
+        44 px e linhas como na referência, sem mudar fluxo nem regra, conforme o
+        [documento de decisão](../docs/decisions/t249-recrutamento-campos-espacos.md).
+      - **Fora de escopo:** importação de currículos (na referência usa leitura automática, fora
+        da v1), regras e textos do Recrutamento, e a cor da borda dos campos (fica a do sistema,
+        com contraste mínimo de 3:1).
+
+147.  **T250 - Módulo Auditoria: consulta da trilha**
+      - **Estado:** em andamento na própria branch (`claude/t250-auditoria-consulta`), a partir
+        do squash da T248 em `main` (`2a563874`, PR #238). Sem PR; o registro completo vive na
+        branch dela.
+      - **Objetivo:** dar tela à trilha de auditoria (R-234 da T242), só para o master técnico.
+
+148.  **T251 - Fila de e-mail: testes determinísticos (um relógio só)**
+      - **Estado:** integrada em `main` pela PR #240 (squash `30ed16a4`, 11/12/2026). Convergida
+        no primeiro commit da T252.
+      - **Objetivo:** tirar a instabilidade dos testes da fila de e-mail sem mudar regra: a hora
+        de "pronto para sair" do e-mail passa a vir do mesmo relógio da rodada da fila, e a
+        janela de 30 min do aviso agrupado ao gestor passa a contar do evento que de fato veio
+        primeiro, mesmo quando dois eventos simultâneos pegam a trava fora de ordem, conforme o
+        [documento de decisão](../docs/decisions/t251-fila-email-relogio-unico.md).
+      - **Fora de escopo:** outras suítes instáveis e qualquer mudança de prioridade, limite,
+        lista permitida ou janela.
+
+149.  **T252 - Animações de espera (abertura, barra no topo, esqueleto, botões e progresso)**
+      - **Estado:** em andamento na própria branch, a partir do squash da T251 em `main`
+        (`30ed16a4`, PR #240). Sem PR, em paralelo à T247 e à T250.
+      - **Objetivo:** trocar as esperas paradas pelos padrões de mercado aprovados pela
+        proprietária em 11/12/2026 (o conjunto): a abertura ("Verificando sessão…") com a marca
+        pulsando e a barra contínua no topo; a barra no topo também enquanto uma tela abre;
+        esqueleto com brilho nas listas e fichas que carregam; anel pequeno nos botões em ação
+        ("Salvando…", "Enviando…"); e barra de progresso na importação, conforme o
+        [documento de decisão](../docs/decisions/t252-animacoes-de-espera.md). Só CSS
+        (`transform`/`opacity`), cores do tema, parado com movimento reduzido e anunciado ao
+        leitor de tela.
+      - **Fora de escopo:** biblioteca de animação nova, vídeo, recurso externo e mudança de
+        regra, texto ou fluxo das telas.
 
 ## Regra obrigatória para as próximas tarefas
 

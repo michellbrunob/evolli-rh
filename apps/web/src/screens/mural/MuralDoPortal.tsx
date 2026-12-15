@@ -34,6 +34,7 @@ import { formatarInstante } from "../../format/data";
 import { CompositorDoMural } from "./CompositorDoMural";
 import { ROTULO_DA_PRESENCA, vazioDoFiltro } from "./regrasDoMural";
 import "./Mural.css";
+import { Esqueleto } from "../../ui/movimento";
 
 const FILTROS: readonly [TipoDaPublicacao | null, string][] = [
   [null, "Tudo"],
@@ -226,9 +227,7 @@ function MuralDoPortalInterno({
       </div>
 
       {estado === "carregando" && itens.length === 0 ? (
-        <p className="mural-nota" role="status">
-          Carregando mural…
-        </p>
+        <Esqueleto rotulo="Carregando mural…" linhas={3} compacto />
       ) : null}
 
       {estado === "falha" ? (
@@ -279,6 +278,7 @@ function MuralDoPortalInterno({
               variant="secondary"
               disabled={carregandoMais}
               onClick={() => void carregarMais()}
+              aria-busy={carregandoMais}
             >
               {carregandoMais ? "Carregando…" : "Carregar mais"}
             </Button>
@@ -530,9 +530,7 @@ function GavetaQuemInteragiu({
             Não foi possível carregar agora. Feche e abra de novo.
           </p>
         ) : !dados ? (
-          <p className="mural-nota" role="status">
-            Carregando…
-          </p>
+          <Esqueleto rotulo="Carregando…" linhas={3} compacto />
         ) : aba === "votos" && dados.anonima ? (
           <p className="mural-nota">
             O voto desta enquete é anônimo: os nomes não aparecem.

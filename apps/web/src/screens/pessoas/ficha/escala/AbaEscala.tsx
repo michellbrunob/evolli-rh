@@ -1605,6 +1605,7 @@ function GavetaDoPadrao({
               type="button"
               disabled={enviando}
               onClick={() => void gravar()}
+              aria-busy={enviando}
             >
               {enviando ? "Salvando…" : "Salvar padrão"}
             </Button>
@@ -1988,6 +1989,7 @@ function GavetaDeEncerramento({
             type="button"
             disabled={enviando}
             onClick={() => void gravar()}
+            aria-busy={enviando}
           >
             {enviando ? "Encerrando…" : "Encerrar escala"}
           </Button>

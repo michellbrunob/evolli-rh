@@ -794,6 +794,7 @@ export function CompositorDoMural({
           title={motivo ?? undefined}
           {...(motivo ? { "aria-describedby": idDoMotivo } : {})}
           onClick={() => void publicar()}
+          aria-busy={publicando}
         >
           {publicando ? "Publicando…" : "Publicar"}
         </Button>

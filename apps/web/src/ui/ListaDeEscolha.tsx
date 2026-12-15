@@ -353,6 +353,7 @@ export function ListaDeEscolha({
       ref={raiz}
       className={cn("lista-escolha", className)}
       data-aberta={aberta ? "true" : undefined}
+      data-sem-valor={valor === "" ? "true" : undefined}
     >
       <button
         ref={botao}

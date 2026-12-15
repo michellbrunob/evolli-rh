@@ -17,6 +17,7 @@ import { NavegacaoConfiguracoes } from "./NavegacaoConfiguracoes";
 import { EditarEmpresaPainel } from "./EditarEmpresaPainel";
 import "./MeuPerfilScreen.css";
 import "./EmpresasScreen.css";
+import { Esqueleto } from "../../ui/movimento";
 
 export const EMPRESAS_TITULO_ID = "configuracoes-empresas-titulo";
 const SECAO_TITULO_ID = "configuracoes-empresas-secao";
@@ -130,9 +131,7 @@ function TelaDeEmpresas({
           </p>
 
           {estado.tipo === "carregando" ? (
-            <p className="configuracoes__texto" role="status">
-              Carregando empresas…
-            </p>
+            <Esqueleto rotulo="Carregando empresas…" linhas={3} compacto />
           ) : estado.tipo === "falha" ? (
             <div className="empresas__falha">
               <p role="alert">Não foi possível carregar as empresas.</p>

@@ -274,6 +274,7 @@ export function PedidosDoTipo({
                 variant="subtle"
                 disabled={cancelando === p.id}
                 onClick={() => void cancelar(p.id)}
+                aria-busy={cancelando === p.id}
               >
                 {cancelando === p.id ? "Cancelando…" : "Cancelar"}
               </Button>
@@ -694,7 +695,12 @@ function GavetaDeConta({
       alterado={alterado}
       rodape={
         <RodapeDaGaveta onCancelar={onFechar}>
-          <Button type="submit" form={`${id}-form`} disabled={enviando}>
+          <Button
+            type="submit"
+            form={`${id}-form`}
+            disabled={enviando}
+            aria-busy={enviando}
+          >
             {enviando ? "Salvando…" : "Adicionar conta"}
           </Button>
         </RodapeDaGaveta>
@@ -1062,7 +1068,7 @@ function FormularioDeFormacao({
         </p>
       ) : null}
       <div className="meus-dados__form-acoes">
-        <Button type="submit" disabled={enviando}>
+        <Button type="submit" disabled={enviando} aria-busy={enviando}>
           {enviando ? "Enviando…" : "Enviar para aprovação"}
         </Button>
       </div>
@@ -1235,7 +1241,12 @@ function GavetaDeDependente({
       alterado={alterado}
       rodape={
         <RodapeDaGaveta onCancelar={onFechar}>
-          <Button type="submit" form={`${id}-form`} disabled={enviando}>
+          <Button
+            type="submit"
+            form={`${id}-form`}
+            disabled={enviando}
+            aria-busy={enviando}
+          >
             {enviando ? "Enviando…" : "Adicionar dependente"}
           </Button>
         </RodapeDaGaveta>

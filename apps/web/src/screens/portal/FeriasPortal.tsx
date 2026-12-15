@@ -537,6 +537,7 @@ function Pedidos({
                           disabled={cancelando === a.id}
                           aria-label={`Cancelar o pedido de ${nomeDoTipo(a.tipo).toLowerCase()} de ${formatarDiaCivil(a.inicio)}`}
                           onClick={() => void cancelar(a.id)}
+                          aria-busy={cancelando === a.id}
                         >
                           {cancelando === a.id
                             ? "Cancelando…"
@@ -773,6 +774,7 @@ export function GavetaDoPedido({
             type="button"
             onClick={() => void enviar()}
             disabled={!podeEnviar}
+            aria-busy={enviando}
           >
             <IconeEnviar tamanho={16} />
             {enviando ? "Enviando…" : "Enviar pedido"}

@@ -106,6 +106,7 @@ import { JanelaDeExcluirPessoa } from "./FichaDoCandidato";
 import { PaginacaoMostrando } from "./PaginacaoMostrando";
 import { VisualizadorDeCurriculo } from "./VisualizadorDeCurriculo";
 import "./RecrutamentoBanco.css";
+import { Esqueleto } from "../../ui/movimento";
 
 // ------------------------------------------------------------ regras puras
 
@@ -503,9 +504,7 @@ export function BancoDeTalentos({
           />
         </div>
       ) : !p ? (
-        <p className="recrut__mudo" aria-busy="true">
-          Carregando…
-        </p>
+        <Esqueleto anunciar={false} rotulo="Carregando…" linhas={3} compacto />
       ) : vazio ? (
         <div className="recrut__cartao recrut-banco__vazio">
           <EmptyState
@@ -582,7 +581,7 @@ export function BancoDeTalentos({
             </span>
           </div>
 
-          <TabsList label="Atalhos do banco" className="recrut__abas">
+          <TabsList label="Atalhos do banco" className="recrut-banco__atalhos">
             {SEGMENTOS.map((s) => {
               const n =
                 p.segmentos?.[
@@ -596,9 +595,20 @@ export function BancoDeTalentos({
                   controls="banco-painel"
                   onClick={() => setSegmento(s.valor)}
                 >
-                  {n === undefined
-                    ? s.rotulo
-                    : `${s.rotulo} (${formatarInteiro(n)})`}
+                  {s.rotulo}
+                  {n === undefined ? null : (
+                    <>
+                      <span className="recrut__so-leitor">
+                        {` (${formatarInteiro(n)})`}
+                      </span>
+                      <span
+                        className="recrut-banco__atalho-contagem"
+                        aria-hidden="true"
+                      >
+                        {formatarInteiro(n)}
+                      </span>
+                    </>
+                  )}
                 </TabsTrigger>
               );
             })}
@@ -1509,7 +1519,7 @@ export function PerfilDoTalento({
         <h1 id={RECRUTAMENTO_TITULO_ID} tabIndex={-1}>
           Perfil do talento
         </h1>
-        <p className="recrut__mudo">Carregando…</p>
+        <Esqueleto anunciar={false} rotulo="Carregando…" linhas={3} compacto />
       </div>
     );
   }

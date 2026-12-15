@@ -83,6 +83,7 @@ import { formatarDiaCivil, formatarInstante } from "../../format/data";
 import { trechoDeMatricula } from "../../format/matricula";
 import "./SolicitacoesScreen.css";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
+import { Esqueleto } from "../../ui/movimento";
 import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 
 export const SOLICITACOES_TITULO_ID = "solicitacoes-titulo";
@@ -819,7 +820,7 @@ function SolicitacoesScreenInterna() {
         </p>
 
         {statusColaboradores === "carregando" ? (
-          <p role="status">Carregando colaboradores…</p>
+          <Esqueleto rotulo="Carregando colaboradores…" linhas={3} compacto />
         ) : statusColaboradores === "erro" ? (
           <Surface as="div" padding="md" className="solicitacoes-screen__erro">
             <p role="alert">Não foi possível carregar os colaboradores.</p>
@@ -858,7 +859,7 @@ function SolicitacoesScreenInterna() {
 
             {colaboradorId ? (
               statusVinculos === "carregando" ? (
-                <p role="status">Carregando vínculos…</p>
+                <Esqueleto rotulo="Carregando vínculos…" linhas={3} compacto />
               ) : statusVinculos === "erro" ? (
                 <p role="alert">Não foi possível carregar os vínculos.</p>
               ) : vinculos.length === 0 ? (
@@ -945,9 +946,13 @@ function SolicitacoesScreenInterna() {
         ) : null}
 
         {modoLista.tipo === "aguardando_colaboradores" ? (
-          <p role="status">Carregando solicitações…</p>
+          <Esqueleto rotulo="Carregando solicitações…" linhas={3} compacto />
         ) : modoLista.tipo === "aguardando_vinculos" ? (
-          <p role="status">Carregando os vínculos do colaborador…</p>
+          <Esqueleto
+            rotulo="Carregando os vínculos do colaborador…"
+            linhas={3}
+            compacto
+          />
         ) : modoLista.tipo === "erro_vinculos" ? (
           <p role="alert">
             Não foi possível carregar os vínculos deste colaborador, então não
@@ -1011,7 +1016,11 @@ function SolicitacoesScreenInterna() {
             trocar de página ou de filtro não pode fazer a lista sumir e voltar,
             e os controles de paginação continuam operáveis. */}
             {statusLista === "carregando" && solicitacoes.length === 0 ? (
-              <p role="status">Carregando solicitações…</p>
+              <Esqueleto
+                rotulo="Carregando solicitações…"
+                linhas={3}
+                compacto
+              />
             ) : statusLista === "erro" ? (
               <Surface
                 as="div"
@@ -1165,7 +1174,11 @@ function SolicitacoesScreenInterna() {
             ) : null}
 
             <FormActions>
-              <Button type="submit" disabled={formRegistro.salvando}>
+              <Button
+                type="submit"
+                disabled={formRegistro.salvando}
+                aria-busy={formRegistro.salvando}
+              >
                 {formRegistro.salvando ? "Registrando…" : "Registrar"}
               </Button>
               <Button
@@ -1324,7 +1337,11 @@ function SolicitacoesScreenInterna() {
               ) : null}
 
               <FormActions>
-                <Button type="submit" disabled={formTransicao.salvando}>
+                <Button
+                  type="submit"
+                  disabled={formTransicao.salvando}
+                  aria-busy={formTransicao.salvando}
+                >
                   {formTransicao.salvando
                     ? "Registrando…"
                     : `Confirmar ${ROTULO_ACAO[formTransicao.acao].toLowerCase()}`}
@@ -1343,7 +1360,7 @@ function SolicitacoesScreenInterna() {
           <div className="solicitacoes-screen__historico">
             <h3 className="solicitacoes-screen__subtitulo">Histórico</h3>
             {statusHistorico === "carregando" ? (
-              <p role="status">Carregando histórico…</p>
+              <Esqueleto rotulo="Carregando histórico…" linhas={3} compacto />
             ) : statusHistorico === "erro" ? (
               <div>
                 <p role="alert">Não foi possível carregar o histórico.</p>

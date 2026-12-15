@@ -35,6 +35,7 @@ import {
   registrarExportacao,
 } from "../../api/exportacoesClient";
 import { MenuDeAcoes, type AcaoDoMenu } from "./MenuDeAcoes";
+import { Esqueleto } from "../../ui/movimento";
 
 interface PropsDoBloco {
   /** `id` do título (o foco vai a ele depois de uma nova tentativa). */
@@ -57,11 +58,7 @@ const TEXTO_DO_TETO =
 export const GRUPO_NEUTRO = "Outros (agrupados por privacidade)";
 
 function Carregando() {
-  return (
-    <p className="dashboard__nota" aria-hidden="true">
-      Carregando…
-    </p>
-  );
+  return <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />;
 }
 
 function PoucaGente({

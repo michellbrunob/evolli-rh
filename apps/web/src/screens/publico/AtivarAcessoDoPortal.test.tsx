@@ -2,7 +2,7 @@
  * T224 — D3: ativação em 2 etapas e "Primeiro acesso". Dados sintéticos.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AtivarAcessoDoPortal,
   mascararCpf,
@@ -10,6 +10,10 @@ import {
 } from "./AtivarAcessoDoPortal";
 import { forcaDaSenha, regrasDaSenha } from "../../format/senha";
 import { PrimeiroAcessoDoPortal } from "./PrimeiroAcessoDoPortal";
+import {
+  definirLarguraDaJanela,
+  redefinirLarguraDaJanela,
+} from "../../test/viewport";
 import {
   abrirConvite,
   concluirAtivacao,
@@ -386,5 +390,52 @@ describe("T224 — paridade das telas públicas", () => {
     ).toHaveAttribute("href", "#/portal/inicio");
     expect(screen.queryByText("Primeiro acesso")).not.toBeInTheDocument();
     expect(screen.getByText("Trocar a senha")).toBeInTheDocument();
+  });
+});
+
+/**
+ * T248 — ativação e primeiro acesso do Portal ganham o mesmo painel animado
+ * da entrada do painel: à direita no desktop, ausente no celular.
+ */
+describe("T248 — painel da entrada nas telas públicas do Portal", () => {
+  afterEach(() => redefinirLarguraDaJanela());
+
+  function confereODesktop() {
+    const painel = document.querySelector<HTMLElement>(".painel-entrada")!;
+    expect(painel).toBeInTheDocument();
+    expect(painel.querySelectorAll(".painel-entrada__dia")).toHaveLength(35);
+    expect(
+      painel.querySelector('[role="group"][aria-label="Frases em destaque"]'),
+    ).not.toBeNull();
+    // Depois do conteúdo da tela, na ordem de leitura e de foco.
+    expect(
+      screen.getByRole("main").compareDocumentPosition(painel) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // A tela e o painel ficam lado a lado, na mesma grade.
+    expect(painel.parentElement).toHaveClass("entrada-com-painel");
+  }
+
+  it("ativação: painel no desktop", async () => {
+    render(<AtivarAcessoDoPortal hashInicial={HASH} />);
+    await screen.findByRole("heading", { name: "Olá, Pessoa!" });
+    confereODesktop();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("primeiro acesso: painel no desktop", () => {
+    render(<PrimeiroAcessoDoPortal />);
+    confereODesktop();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("no celular, nenhuma das duas mostra o painel", async () => {
+    definirLarguraDaJanela(375);
+    const { unmount } = render(<AtivarAcessoDoPortal hashInicial={HASH} />);
+    await screen.findByRole("heading", { name: "Olá, Pessoa!" });
+    expect(document.querySelector(".painel-entrada")).toBeNull();
+    unmount();
+    render(<PrimeiroAcessoDoPortal />);
+    expect(document.querySelector(".painel-entrada")).toBeNull();
   });
 });

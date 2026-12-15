@@ -120,6 +120,7 @@ import {
   IconeTentarDeNovo,
 } from "../../ui/icones";
 import "./ContasAcessoScreen.css";
+import { Esqueleto } from "../../ui/movimento";
 
 export const CONTAS_ACESSO_TITULO_ID = "contas-acesso-titulo";
 
@@ -1108,11 +1109,7 @@ export function ContasAcessoScreen({
       );
     }
     if (statusLista === "carregando" && itens.length === 0) {
-      return (
-        <p className="contas-acesso-screen__carregando" role="status">
-          Carregando contas…
-        </p>
-      );
+      return <Esqueleto rotulo="Carregando contas…" linhas={3} compacto />;
     }
     if (statusLista === "dados" && itens.length === 0) {
       return (
@@ -1195,9 +1192,7 @@ export function ContasAcessoScreen({
       />
 
       {statusAtor === "carregando" ? (
-        <p className="contas-acesso-screen__carregando" role="status">
-          Carregando…
-        </p>
+        <Esqueleto rotulo="Carregando…" linhas={3} compacto />
       ) : statusAtor === "erro" ? (
         <div className="contas-acesso-screen__falha" role="alert">
           <p className="contas-acesso-screen__falha-titulo">
@@ -1296,6 +1291,7 @@ export function ContasAcessoScreen({
                 formulario?.salvando === true ||
                 formulario?.carregandoEmpresa === true
               }
+              aria-busy={formulario?.salvando === true}
             >
               {formulario?.salvando ? "Criando…" : "Criar conta"}
             </Button>
@@ -1447,9 +1443,7 @@ export function ContasAcessoScreen({
 
             {formulario.precisaEscolherEmpresa ? (
               formulario.carregandoEmpresa ? (
-                <p role="status" className="contas-acesso-screen__carregando">
-                  Carregando empresas…
-                </p>
+                <Esqueleto rotulo="Carregando empresas…" linhas={3} compacto />
               ) : (
                 <CampoDeEscolha
                   id={`${idBase}-empresa`}
@@ -1505,6 +1499,7 @@ export function ContasAcessoScreen({
               type="button"
               onClick={() => void handleSalvarPapel()}
               disabled={edicaoPapel?.salvando === true}
+              aria-busy={edicaoPapel?.salvando === true}
             >
               {edicaoPapel?.salvando ? "Salvando…" : "Salvar papel"}
             </Button>
@@ -1569,6 +1564,7 @@ export function ContasAcessoScreen({
               type="button"
               onClick={() => void handleConfirmarDesativacao()}
               disabled={confirmacaoDesativacao?.enviando === true}
+              aria-busy={confirmacaoDesativacao?.enviando === true}
             >
               {confirmacaoDesativacao?.convite
                 ? confirmacaoDesativacao.enviando
@@ -1602,6 +1598,7 @@ export function ContasAcessoScreen({
               type="button"
               onClick={() => void handleConfirmarReenvio()}
               disabled={reenvio?.enviando === true}
+              aria-busy={reenvio?.enviando === true}
             >
               {reenvio?.enviando ? "Reenviando…" : "Reenviar convite"}
             </Button>
@@ -1635,6 +1632,7 @@ export function ContasAcessoScreen({
               type="button"
               onClick={() => void handleConfirmarResetMfa()}
               disabled={confirmacaoResetMfa?.enviando === true}
+              aria-busy={confirmacaoResetMfa?.enviando === true}
             >
               {confirmacaoResetMfa?.enviando ? "Redefinindo…" : "Redefinir MFA"}
             </Button>
@@ -1663,6 +1661,7 @@ export function ContasAcessoScreen({
               type="button"
               onClick={() => void handleConfirmarReativacao()}
               disabled={reativacao?.enviando === true}
+              aria-busy={reativacao?.enviando === true}
             >
               {reativacao?.enviando ? "Reativando…" : "Reativar conta"}
             </Button>

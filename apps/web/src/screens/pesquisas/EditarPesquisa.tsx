@@ -619,7 +619,12 @@ function PainelDeParticipantes({
             )}
           </div>
           {candidatos === null ? (
-            <p className="pesquisas__suave">Carregando pessoas…</p>
+            <Esqueleto
+              anunciar={false}
+              rotulo="Carregando pessoas…"
+              linhas={3}
+              compacto
+            />
           ) : paraAdicionar.length === 0 ? (
             <p className="pesquisas__edicao-vazio">
               Ninguém para adicionar com esses filtros.

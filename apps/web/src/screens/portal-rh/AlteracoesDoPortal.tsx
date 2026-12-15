@@ -13,6 +13,7 @@ import {
 import { Button, StatusBadge } from "../../components";
 import { formatarInstante } from "../../format/data";
 import { Dialog } from "../../ui";
+import { Esqueleto } from "../../ui/movimento";
 import { useAvisar } from "../../ui/avisos";
 
 const GENERO: Readonly<Record<string, string>> = {
@@ -160,7 +161,7 @@ export function AlteracoesDoPortal({
           </Button>
         </div>
       ) : !dados ? (
-        <p role="status">Carregando…</p>
+        <Esqueleto rotulo="Carregando…" linhas={3} compacto />
       ) : dados.itens.length === 0 ? (
         <p className="portal-rh__vazio">
           {situacao === "pendente"
@@ -235,6 +236,7 @@ export function AlteracoesDoPortal({
                       type="button"
                       disabled={ocupado !== null}
                       onClick={() => void aprovar(a)}
+                      aria-busy={ocupado === a.id}
                     >
                       {ocupado === a.id ? "Aprovando…" : "Aprovar"}
                     </Button>

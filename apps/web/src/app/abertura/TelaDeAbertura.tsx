@@ -6,6 +6,9 @@
  * ativa e tela inicial) é carregado. Não aparece na navegação interna nem na
  * troca de empresa. Quem decide quando mostrar é `AutenticacaoApp`.
  *
+ * T252 — a barra contínua no topo e a marca estática pulsando de leve
+ * (só CSS; parada com movimento reduzido).
+ *
  * Hoje mostra a assinatura vertical oficial do Evolli (T210, `MarcaEvolli`,
  * arquivo local da pasta de marca) com uma transição em
  * CSS. A animação oficial em Lottie entra por `carregarAnimacaoOficial`
@@ -16,30 +19,15 @@
  * decorativa. Nada aqui recebe foco: quem leva o foco ao título é a tela que
  * nasce depois.
  */
-import { useEffect, useState } from "react";
 import { MarcaEvolli } from "../marca/MarcaEvolli";
+import { BarraNoTopo } from "../../ui/movimento";
 import { AnimacaoLottie, type CarregadorDeAnimacao } from "./AnimacaoLottie";
 import { carregarAnimacaoOficial } from "./animacaoOficial";
+import { usePrefereMovimentoReduzido } from "../useConsultaDeMidia";
 import "./TelaDeAbertura.css";
 
-const CONSULTA_MOVIMENTO_REDUZIDO = "(prefers-reduced-motion: reduce)";
-
-/** `prefers-reduced-motion`, acompanhando mudanças enquanto a tela existe. */
-export function usePrefereMovimentoReduzido(): boolean {
-  const [reduzir, setReduzir] = useState(
-    () =>
-      typeof window.matchMedia === "function" &&
-      window.matchMedia(CONSULTA_MOVIMENTO_REDUZIDO).matches,
-  );
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return;
-    const consulta = window.matchMedia(CONSULTA_MOVIMENTO_REDUZIDO);
-    const aoMudar = () => setReduzir(consulta.matches);
-    consulta.addEventListener?.("change", aoMudar);
-    return () => consulta.removeEventListener?.("change", aoMudar);
-  }, []);
-  return reduzir;
-}
+// T248 — o mesmo hook serve à entrada; mora em `useConsultaDeMidia`.
+export { usePrefereMovimentoReduzido };
 
 export interface TelaDeAberturaProps {
   /** O que o leitor de tela ouve (e o que aparece sob a marca). */
@@ -66,6 +54,7 @@ export function TelaDeAbertura({
       className="tela-abertura"
       data-movimento={reduzirMovimento ? "reduzido" : "normal"}
     >
+      <BarraNoTopo />
       <div className="tela-abertura__marca" aria-hidden="true">
         {carregarAnimacao ? (
           <AnimacaoLottie

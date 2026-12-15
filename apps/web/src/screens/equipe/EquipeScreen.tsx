@@ -74,6 +74,7 @@ import {
 import { formatarDiaCivil } from "../../format/data";
 import { exibirMatricula } from "../../format/matricula";
 import "./EquipeScreen.css";
+import { Esqueleto } from "../../ui/movimento";
 
 export const EQUIPE_TITULO_ID = "equipe-titulo";
 
@@ -436,7 +437,7 @@ export function EquipeScreen({
             <h2 id="equipe-lista-titulo">Colaboradores</h2>
 
             {statusLista === "carregando" ? (
-              <p role="status">Carregando sua equipe…</p>
+              <Esqueleto rotulo="Carregando sua equipe…" linhas={3} compacto />
             ) : statusLista === "erro" ? (
               <div className="equipe-screen__erro">
                 <p role="alert">Não foi possível carregar sua equipe.</p>
@@ -507,7 +508,7 @@ export function EquipeScreen({
         largura="media"
       >
         {statusDetalhe === "carregando" ? (
-          <p role="status">Carregando detalhe…</p>
+          <Esqueleto rotulo="Carregando detalhe…" linhas={3} compacto />
         ) : statusDetalhe === "erro" ? (
           <div className="equipe-screen__erro">
             <p role="alert">{erroDetalhe}</p>

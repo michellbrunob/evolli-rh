@@ -35,6 +35,7 @@ import { memoriaDoRascunho } from "./rascunhosLocais";
 import type { ServicoDePesquisas } from "./servicoDePesquisas";
 import { dataDoInstante } from "./textosDasPesquisas";
 import { PESQUISAS_TITULO_ID } from "./tituloDasPesquisas";
+import { Esqueleto } from "../../ui/movimento";
 
 export function EntradaPersonalizada({
   servico,
@@ -319,7 +320,12 @@ function CopiarPesquisa({
           onMudar={setBusca}
         />
         {lista === null ? (
-          <p className="pesquisas__suave">Carregando…</p>
+          <Esqueleto
+            anunciar={false}
+            rotulo="Carregando…"
+            linhas={3}
+            compacto
+          />
         ) : visiveis.length === 0 ? (
           <div className="pesquisas__aba-vazia">
             <strong>Nenhuma pesquisa personalizada ainda</strong>

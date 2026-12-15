@@ -15,6 +15,7 @@ import { IconeBolo } from "../../ui/icones";
 import { iniciaisDe } from "../pessoas/iniciais";
 import { classeDoAvatar } from "./regrasDoPortalRh";
 import "./AniversariantesDoPortal.css";
+import { Esqueleto } from "../../ui/movimento";
 
 /** "12-10" → "10 dez". */
 export function dataCurtaDoAniversario(mesDia: string): string {
@@ -62,9 +63,7 @@ export function AniversariantesDoPortal() {
           Não foi possível carregar os aniversariantes.
         </p>
       ) : lista === null ? (
-        <p className="aniversariantes-rh__nota" role="status">
-          Carregando…
-        </p>
+        <Esqueleto rotulo="Carregando…" linhas={3} compacto />
       ) : lista.length === 0 ? (
         <p className="aniversariantes-rh__nota">
           Nenhuma data de nascimento cadastrada nas pessoas ativas.

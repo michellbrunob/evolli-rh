@@ -371,6 +371,7 @@ export function JanelaDeDuplicar({
             variant="primary"
             onClick={() => void confirmar()}
             disabled={ocupado || titulo.trim() === ""}
+            aria-busy={ocupado}
           >
             {ocupado ? "Duplicando…" : "Duplicar e revisar"}
           </Button>
@@ -543,6 +544,7 @@ export function JanelaDeExcluirVaga({
             variant="danger"
             onClick={() => void confirmar()}
             disabled={ocupado || (total > 0 && !entendi)}
+            aria-busy={ocupado}
           >
             {ocupado
               ? "Excluindo…"

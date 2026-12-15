@@ -25,6 +25,7 @@ import {
   validarContatos,
 } from "./contatosColaborador";
 import { DICA_DE_FORMATO } from "../../format/mascaras";
+import { Esqueleto } from "../../ui/movimento";
 import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 
 /**
@@ -532,9 +533,7 @@ function ContatosColaboradorSecaoInterna({
       </h3>
 
       {carga.status === "carregando" ? (
-        <p className="colaboradores-screen__carregando" role="status">
-          Carregando contatos…
-        </p>
+        <Esqueleto rotulo="Carregando contatos…" linhas={3} compacto />
       ) : carga.status === "erro" ? (
         <p className="colaboradores-screen__form-erro" role="alert">
           {carga.mensagem}{" "}
@@ -623,6 +622,7 @@ function ContatosColaboradorSecaoInterna({
               // que a pessoa descobre o que falta. Com registro, só quando há
               // o que salvar.
               disabled={salvando || (gravado !== null && !alterado)}
+              aria-busy={salvando}
             >
               {salvando ? "Salvando…" : "Salvar contatos"}
             </Button>

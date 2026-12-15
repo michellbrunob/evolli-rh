@@ -10,15 +10,18 @@
  * Duas faixas no desktop. À esquerda, sobre o branco, a **área do
  * formulário**: a marca no alto, o formulário no meio e o aviso de acesso
  * restrito no pé. À direita, o **painel marinho** da paleta Evolli, com
- * cantos arredondados e uma margem em volta: o símbolo, uma frase e as três
- * frentes que o produto já cobre. Abaixo de 900px o painel sai e fica só o
- * formulário — no celular, quem abre o login quer entrar.
+ * cantos arredondados e uma margem em volta — desde a T248 é o
+ * `PainelDaEntrada` (`painelEntrada/`), compartilhado com as telas públicas:
+ * o símbolo, a grade de um mês que acende em ondas e uma frase em destaque.
+ * Abaixo de 900px o painel sai e fica só o formulário — no celular, quem
+ * abre o login quer entrar.
  *
  * ## Contraste
  *
  * Texto do painel em branco puro sobre o marinho (#0b2d5b, ≈13:1) e sobre o
- * realce do marinho (#16407a, ≈10:1). Nada usa transparência: a hierarquia
- * vem de tamanho e peso.
+ * realce do marinho (#16407a, ≈10:1). Texto nenhum usa transparência: a
+ * hierarquia vem de tamanho e peso. A única `opacity` é a da luz dos dias,
+ * uma camada sem texto.
  */
 
 .login-screen {
@@ -167,91 +170,11 @@
   flex: 1 1 auto;
 }
 
-/* ------------------------------------------------------- painel marinho */
-
-.login-screen__painel {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  display: none;
-  margin: var(--space-md);
-  padding: var(--space-2xl) clamp(var(--space-xl), 4vw, var(--space-2xl));
-  border-radius: var(--radius-lg);
-  background: var(--evolli-marinho);
-  color: var(--color-on-dark);
-}
-
-/* Decoração: fica atrás do conteúdo do painel e nunca escapa dele (o
-   `isolation` acima cria o contexto de empilhamento). */
-.login-screen__fundo {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  width: 100%;
-  height: 100%;
-}
-
-.login-screen__painel-conteudo {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xl);
-  height: 100%;
-}
-
-.login-screen__simbolo {
-  display: inline-flex;
-  align-self: flex-end;
-}
-
-.login-screen__lema {
-  max-width: 14ch;
-  margin: auto 0 0;
-  font-size: clamp(2rem, 1.2rem + 2vw, 2.75rem);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-tight);
-  text-wrap: balance;
-}
-
-.login-screen__frentes {
-  display: grid;
-  gap: var(--space-md);
-  max-width: 26rem;
-  margin: 0 0 auto;
-  padding: var(--space-lg);
-  border: 1px solid var(--evolli-marinho-divisa);
-  border-radius: var(--radius-lg);
-  background: var(--evolli-marinho-realce);
-  list-style: none;
-}
-
-.login-screen__frente {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  font-weight: var(--weight-strong);
-}
-
-.login-screen__frente-icone {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 1px solid var(--evolli-marinho-divisa);
-  border-radius: var(--radius-md);
-  background: var(--evolli-marinho);
-}
-
 /* ----------------------------------------------------------------- desktop */
 
 @media (min-width: 900px) {
   .login-screen {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .login-screen__painel {
-    display: block;
   }
 }
 
@@ -260,89 +183,5 @@
 @media (max-width: 480px) {
   .login-screen__mfa-acoes {
     flex-direction: column-reverse;
-  }
-}
-
-/* --------------------------------------------------------------- movimento
- *
- * Uma entrada curta do painel: o símbolo primeiro, a frase logo atrás, as
- * frentes por último. Quatro regras que a mantêm honesta:
- *
- * 1. **Dispara uma vez.** Nada de laço (WCAG 2.2.2).
- * 2. **Mora inteira atrás de `prefers-reduced-motion: no-preference`.**
- * 3. **Nunca mexe em `opacity` nem em `visibility`**: uma animação que não
- *    avança não pode deixar conteúdo preso em transparente.
- * 4. **Deslocamento só na vertical**, de 10px — sem rolagem lateral no
- *    celular.
- */
-
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes login-entrada {
-    from {
-      transform: translateY(10px);
-    }
-
-    to {
-      transform: none;
-    }
-  }
-
-  .login-screen__simbolo,
-  .login-screen__lema,
-  .login-screen__frentes {
-    animation: login-entrada 420ms ease-out both;
-  }
-
-  .login-screen__lema {
-    animation-delay: 90ms;
-  }
-
-  .login-screen__frentes {
-    animation-delay: 180ms;
-  }
-
-  /* Profundidade do fundo: as seis formas sobem alguns pixels ao entrar,
-     cada uma no seu tempo. Uma execução, só deslocamento vertical. */
-  @keyframes login-fundo {
-    from {
-      transform: translateY(16px);
-    }
-
-    to {
-      transform: none;
-    }
-  }
-
-  .login-screen__forma {
-    animation: login-fundo 900ms ease-out both;
-  }
-
-  .login-screen__forma--1 {
-    animation-duration: 1100ms;
-  }
-
-  .login-screen__forma--2 {
-    animation-duration: 980ms;
-    animation-delay: 120ms;
-  }
-
-  .login-screen__forma--3 {
-    animation-duration: 860ms;
-    animation-delay: 60ms;
-  }
-
-  .login-screen__forma--4 {
-    animation-duration: 760ms;
-    animation-delay: 200ms;
-  }
-
-  .login-screen__forma--5 {
-    animation-duration: 620ms;
-    animation-delay: 260ms;
-  }
-
-  .login-screen__forma--6 {
-    animation-duration: 540ms;
-    animation-delay: 160ms;
   }
 }

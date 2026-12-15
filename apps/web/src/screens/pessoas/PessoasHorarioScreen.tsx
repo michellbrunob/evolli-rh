@@ -39,6 +39,7 @@ import {
 import { PaginacaoSimples } from "./PaginacaoSimples";
 import "./PessoasHorarioScreen.css";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
+import { Esqueleto } from "../../ui/movimento";
 
 export const PESSOAS_HORARIO_TITULO_ID = "pessoas-horario-titulo";
 
@@ -972,9 +973,12 @@ export function PessoasHorarioScreen({
         ) : statusCarregamento === "carregando" && vinculos.length === 0 ? (
           // T193 — texto visível, sem região viva: quem anuncia a carga é a
           // região estável (e a carga inicial não é anunciada).
-          <p className="pessoas-horario-screen__carregando">
-            Carregando vínculos de horário…
-          </p>
+          <Esqueleto
+            anunciar={false}
+            rotulo="Carregando vínculos de horário…"
+            linhas={3}
+            compacto
+          />
         ) : vinculos.length === 0 && filtrando ? (
           <EmptyState
             headingLevel={nivelInterno}
@@ -1132,6 +1136,7 @@ export function PessoasHorarioScreen({
                 variant="secondary"
                 onClick={() => void handleEncerrar()}
                 disabled={detalhe.encerrando}
+                aria-busy={detalhe.encerrando}
               >
                 {detalhe.encerrando ? "Encerrando…" : "Encerrar vigência"}
               </Button>
@@ -1354,6 +1359,7 @@ export function PessoasHorarioScreen({
                   semJornadaAtiva ||
                   semColaboradorAtivo
                 }
+                aria-busy={formulario.salvando}
               >
                 {formulario.salvando ? "Criando…" : "Criar vínculo"}
               </Button>

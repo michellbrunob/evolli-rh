@@ -252,6 +252,7 @@ export function NovaSolicitacaoModal({
               variant="primary"
               aria-disabled={enviando}
               onClick={confirmar}
+              aria-busy={enviando}
             >
               {enviando ? "Enviando…" : "Confirmar e enviar"}
             </Button>

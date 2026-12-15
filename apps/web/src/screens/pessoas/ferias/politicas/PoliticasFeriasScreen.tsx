@@ -56,6 +56,7 @@ import { ROTULO_DO_TIPO_DE_VINCULO } from "../../edicao/dadosProfissionais";
 import { iniciaisDe } from "../../iniciais";
 import type { ServicoDePoliticas, TipoDeAlvo } from "./servicoDePoliticas";
 import "./PoliticasFeriasScreen.css";
+import { Esqueleto } from "../../../../ui/movimento";
 import { GarantirAvisos, useAvisar } from "../../../../ui/avisos";
 
 export const POLITICAS_FERIAS_TITULO_ID = "politicas-ferias-titulo";
@@ -285,9 +286,7 @@ function ListaDePoliticas({
           </Button>
         </div>
       ) : !dados ? (
-        <p role="status" className="politicas__carregando">
-          Carregando políticas…
-        </p>
+        <Esqueleto rotulo="Carregando políticas…" linhas={3} compacto />
       ) : (
         <>
           {sem && sem.total > 0 ? (

@@ -12,6 +12,7 @@ import { Button, FormField } from "../components";
 import { ApiError, redefinirSenha } from "../api/authClient";
 import { IconeCadeado } from "../ui/icones";
 import { MarcaEvolli } from "./marca/MarcaEvolli";
+import { PainelDaEntrada } from "./painelEntrada/PainelDaEntrada";
 import { ehConviteDeConta, tokenDaRedefinicao } from "./rotaPublica";
 import {
   AJUDA_DA_SENHA,
@@ -161,7 +162,12 @@ export function RedefinirSenha({
                     {erro}
                   </p>
                 ) : null}
-                <Button type="submit" variant="primary" disabled={enviando}>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  disabled={enviando}
+                  aria-busy={enviando}
+                >
                   {enviando ? "Salvando…" : "Salvar senha nova"}
                 </Button>
               </form>
@@ -173,6 +179,8 @@ export function RedefinirSenha({
           Acesso restrito a contas autorizadas.
         </p>
       </main>
+      {/* T248 — o mesmo painel animado da entrada. */}
+      <PainelDaEntrada />
     </div>
   );
 }
