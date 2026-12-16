@@ -1153,6 +1153,119 @@ describe("T215 — correções da revisão (gaveta e lista)", () => {
     return { onAlterada };
   }
 
+  const simulacaoDeFalta = (extra: Record<string, unknown> = {}) => ({
+    dias: 1,
+    diasUteis: 1,
+    volta: "2026-08-06",
+    periodo: null,
+    saldoAntes: null,
+    saldoDepois: null,
+    maxVendaveis: 0,
+    prazoAbono: null,
+    descontoDaFalta: {
+      dias: ["2026-08-05"],
+      descansos: [{ inicio: "2026-08-03", fim: "2026-08-09", feriados: [] }],
+      folhasFechadas: [],
+      ...extra,
+    },
+  });
+
+  it("falta sem justificativa: desconta por padrão, com o descanso; dá para tirar", async () => {
+    vi.mocked(servico.simular).mockResolvedValue(simulacaoDeFalta());
+    render(
+      <RegistrarAusenciaGaveta
+        aberta
+        servico={servico}
+        onFechar={vi.fn()}
+        onRegistrada={vi.fn()}
+        pessoaInicial={MARIA}
+        tipoInicial="falta_sem_justificativa"
+      />,
+    );
+    for (const rotulo of ["Primeiro dia", "Último dia"])
+      fireEvent.change(screen.getByLabelText(rotulo), {
+        target: { value: "2026-08-05" },
+      });
+    const chave = await screen.findByRole("switch", {
+      name: "Descontar na folha?",
+    });
+    expect(chave).toHaveAttribute("aria-checked", "true");
+    expect(
+      screen.getByText(
+        "Entra na folha do mês: 1 dia de falta e 1 dia de descanso, cada dia a 1/30 do salário.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: /Descontar também o descanso da semana/,
+      }),
+    );
+    expect(
+      screen.getByText(
+        "Entra na folha do mês: 1 dia de falta, a 1/30 do salário.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(chave);
+    expect(
+      screen.getByText("A falta fica registrada, sem desconto no salário."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /DSR/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Registrar ausência" }));
+    await waitFor(() =>
+      expect(servico.registrar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tipo: "falta_sem_justificativa",
+          descontarNaFolha: false,
+          descontarDsr: false,
+        }),
+      ),
+    );
+  });
+
+  it("editar falta: as respostas gravadas voltam; folha fechada e feriado aparecem", async () => {
+    vi.mocked(servico.simular).mockResolvedValue(
+      simulacaoDeFalta({
+        descansos: [
+          {
+            inicio: "2026-08-03",
+            fim: "2026-08-09",
+            feriados: ["2026-08-06"],
+          },
+        ],
+        folhasFechadas: ["2026-08"],
+      }),
+    );
+    const { onAlterada } = montarEdicao(
+      ausencia({
+        tipo: "falta_sem_justificativa",
+        inicio: "2026-08-05",
+        fim: "2026-08-05",
+        status: "aprovada",
+        desconto: { naFolha: true, dsr: false },
+      }),
+    );
+    const dsr = await screen.findByRole("checkbox", {
+      name: /Descontar também o descanso da semana/,
+    });
+    expect(dsr).not.toBeChecked();
+    expect(screen.getByText(/com o feriado de 06\/08/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/A folha de agosto de 2026 já está fechada/),
+    ).toBeInTheDocument();
+    const salvar = screen.getByRole("button", { name: "Salvar alterações" });
+    expect(salvar).toBeDisabled();
+    fireEvent.click(dsr);
+    expect(
+      screen.getByText(/1 dia de falta e 2 dias de descanso/),
+    ).toBeInTheDocument();
+    fireEvent.click(salvar);
+    await waitFor(() => expect(onAlterada).toHaveBeenCalled());
+    expect(servico.alterar).toHaveBeenCalledWith(
+      "a-1",
+      expect.objectContaining({ descontarNaFolha: true, descontarDsr: true }),
+    );
+  });
+
   it("editar coletiva fora da política: a coletiva e o motivo vêm da ausência e vão no salvar", async () => {
     vi.mocked(servico.simular).mockImplementation(async (c) =>
       simulacaoDeFerias({

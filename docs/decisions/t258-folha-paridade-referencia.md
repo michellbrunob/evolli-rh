@@ -280,3 +280,25 @@ quando o zero vem da faixa isenta.
 - **Sombra das colunas fixas (16/12/2026):** na planilha, Colaborador e Líquido fazem sombra sobre
   as colunas que passam por baixo, só do lado em que ainda há coluna escondida, como na
   referência. Na grade estreita, só o Colaborador é fixo.
+- **Faltas e DSR (16/12/2026):** a falta sem justificativa aprovada entra na folha do mês ao
+  gerar ou em "Atualizar com o cadastro", nas colunas "Faltas sem justificativa" e "DSR das
+  faltas", que aparecem quando há valor. Regra aprovada pela usuária; **o DP e a contabilidade
+  precisam confirmá-la antes do uso oficial**.
+  - **Conta:** salário vigente ÷ 30 por dia de trabalho perdido e, por semana com falta (segunda a
+    domingo), o descanso e os feriados da semana, também a 1/30 cada. Duas faltas na mesma semana
+    perdem um descanso só. Semana que cruza o mês: o descanso entra no mês da primeira falta. O
+    total nunca passa do salário do mês.
+  - **Dias de trabalho:** pela escala publicada, depois pela escala padrão, depois pelo cadastro.
+    Feriado só conta como dia de trabalho no plantão ou se a escala publicada disser.
+  - **INSS e IRRF:** faltas e DSR saem da base; o valor calculado é refeito na atualização e o
+    digitado fica. Valor ajustado à mão (com o porquê) também fica.
+  - **Opção por falta:** ao registrar ou editar, "Descontar na folha?" e "Descontar também o
+    descanso da semana (DSR)", ligados. O registro mostra só os dias, sem valores.
+  - **Vínculos:** CLT, aprendiz, temporário, meio período e trainee. Nos demais (estágio, PJ), a
+    falta continua como ocorrência, com alerta, sem valor.
+  - **Alerta "Faltas mudaram depois da folha":** quando o registro muda depois de gerada. Folha
+    fechada não muda. Usar um mês como base não copia faltas.
+  - **Diferenças da referência:** o desconto vem ligado; o valor nasce na folha, e não no
+    registro; período em dois meses é aceito e dividido.
+  - **Limites:** no 12x36 o descanso segue a mesma conta; feriados móveis que não estejam em
+    Feriados da empresa não entram; atrasos e faltas de parte do dia ficam fora.

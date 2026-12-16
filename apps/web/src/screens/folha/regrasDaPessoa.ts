@@ -180,6 +180,7 @@ export function origemDaLinha(
   if (celula.quantos > 1) return `${celula.quantos} lançamentos`;
   if (celula.origem === "cadastro") return "Vem do cadastro";
   if (celula.origem === "beneficio") return "Vem de Benefícios";
+  if (celula.origem === "ausencia") return "Vem de Férias e ausências";
   if (celula.origem === "contabilidade") return "Informado pela contabilidade";
   if (celula.origem === "calculo") return "Calculado pelo Evolli · conferência";
   return "Lançado na folha";

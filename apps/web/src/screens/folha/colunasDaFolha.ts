@@ -41,6 +41,7 @@ export const ORIGEM_DA_COLUNA: Readonly<Record<OrigemDaColuna, string>> = {
   cadastro: "Vem do cadastro",
   lei: "Informada pela contabilidade",
   beneficios: "Vem de Benefícios",
+  ausencias: "Vem de Férias e ausências",
   padrao: "Padrão",
   rh: "Criada pelo RH",
 };

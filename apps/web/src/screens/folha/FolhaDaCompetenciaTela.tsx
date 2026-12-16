@@ -413,13 +413,13 @@ export function FolhaDaCompetenciaTela({
           {
             id: "sincronizar",
             rotulo: "Atualizar com o cadastro",
-            descricao: "Salário e benefícios que mudaram",
+            descricao: "Salário, benefícios e faltas que mudaram",
             icone: <IconeRepetir tamanho={18} />,
             desabilitado: ocupado || semSalvar,
             aoEscolher: () =>
               void agir(
                 () => cliente.sincronizar(folha.id, versao),
-                "Folha atualizada com o cadastro e Benefícios",
+                "Folha atualizada com o cadastro",
                 "Não foi possível atualizar a folha.",
               ),
           },

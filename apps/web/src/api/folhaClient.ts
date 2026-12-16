@@ -37,7 +37,13 @@ import { baixarPdf } from "./pdfDesenvolvimentoClient";
 export type SituacaoDaFolha = "aberta" | "em_conferencia" | "fechada";
 export type NaturezaDaRubrica = "provento" | "desconto" | "informativa";
 export type OrigemDoLancamento =
-  "cadastro" | "beneficio" | "manual" | "contabilidade" | "calculo";
+  | "cadastro"
+  | "beneficio"
+  | "manual"
+  | "contabilidade"
+  | "calculo"
+  /** Faltas sem justificativa e o descanso (DSR) que elas levam. */
+  | "ausencia";
 export type ResponsavelDaFolha =
   "equipe_interna" | "escritorio_externo" | "software";
 export type TipoDeEventoDaFolha =
@@ -59,6 +65,7 @@ export type CodigoDeInconsistencia =
   | "alteracao_salarial_no_mes"
   | "ferias_no_mes"
   | "ausencia_no_mes"
+  | "faltas_desatualizadas"
   | "encargos_nao_informados"
   | "encargo_divergente"
   | "calculo_desatualizado"
@@ -129,7 +136,7 @@ export interface RubricaDaFolha {
 export type GrupoDaColuna = "ganhos" | "adicionais" | "descontos" | "empresa";
 export type FormatoDaColuna = "moeda" | "quantidade";
 export type OrigemDaColuna =
-  "cadastro" | "lei" | "beneficios" | "padrao" | "rh";
+  "cadastro" | "lei" | "beneficios" | "ausencias" | "padrao" | "rh";
 
 export interface Incidencia {
   readonly inss: boolean;
@@ -275,6 +282,9 @@ export interface OcorrenciaDaPessoa {
   readonly inicio: string;
   readonly fim: string | null;
   readonly diasNoMes: number;
+  /** Falta sem justificativa: o que houve com o desconto (nulo: não se aplica). */
+  readonly desconto?:
+    "na_folha" | "pendente" | "nao_desconta" | "sem_dia" | null;
 }
 
 export interface PessoaDaFolha {

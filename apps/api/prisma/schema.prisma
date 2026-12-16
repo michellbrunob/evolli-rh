@@ -3219,6 +3219,9 @@ model Ausencia {
   motivoForaDaPolitica    String?            @map("motivo_fora_da_politica")
   /// T215 — férias coletivas (CLT art. 140): abrem um reinício do período.
   feriasColetivas         Boolean            @default(false) @map("ferias_coletivas")
+  /// T258 — falta sem justificativa: desconta na folha, com o descanso (DSR).
+  descontarNaFolha        Boolean            @default(true) @map("descontar_na_folha")
+  descontarDsr            Boolean            @default(true) @map("descontar_dsr")
   /// T215 — excluída (como a referência): sai de tudo, o registro fica.
   excluidaEm              DateTime?          @map("excluida_em")
   excluidaPorId           String?            @map("excluida_por_id")
@@ -6134,6 +6137,7 @@ enum OrigemColunaFolha {
   cadastro
   lei
   beneficios
+  ausencias
   padrao
   rh
 }
@@ -6152,6 +6156,8 @@ enum OrigemLancamentoFolha {
   contabilidade
   /// T258 (entrega 4): INSS/IRRF calculado pelo Evolli (conferência).
   calculo
+  /// T258 — faltas sem justificativa e DSR, de Férias e ausências.
+  ausencia
 }
 
 /// T258 — o que aconteceu com o lançamento (histórico com valores).

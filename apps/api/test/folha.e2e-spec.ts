@@ -1982,4 +1982,224 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       expect(typeof pl.body.empresa).toBe("string");
     });
   });
+
+  describe("paridade — faltas e DSR", () => {
+    // Agosto de 2026: sem feriado nacional; 03/08 é segunda-feira.
+    type Com = Pessoa & {
+      ocorrencias: { ausenciaId: string; desconto: string | null }[];
+      calculo: { inss: { lancado: number; estado: string } | null };
+    };
+    type Lanc = { id: string; centavos: number; memoria: string };
+    let agostoId: string;
+    let faltoso: { id: string; vinculoId: string };
+    let faltaId: string;
+    const codigosDe = (p: Com) => p.inconsistencias.map((i) => i.codigo);
+    const registrar = (corpo: object) =>
+      post("/v1/ausencias", rhA).send({
+        colaboradorId: faltoso.id,
+        tipo: "falta_sem_justificativa",
+        aprovada: true,
+        ...corpo,
+      });
+    const agora = async () => {
+      const f = await detalhe(agostoId);
+      return { f, p: pessoaDe(f, faltoso.vinculoId) as Com };
+    };
+    const atualizar = async () =>
+      (
+        await post(`/v1/folha/${agostoId}/sincronizar`, rhA)
+          .send({ versao: (await agora()).f.versao })
+          .expect(200)
+      ).body as { mudancas: number };
+    const lancado = async (codigo: string): Promise<Lanc | null> => {
+      const l = await prisma.folhaLancamento.findFirst({
+        where: {
+          folhaId: agostoId,
+          removidoEm: null,
+          pessoa: { vinculoId: faltoso.vinculoId },
+          rubrica: { codigo },
+        },
+      });
+      return l
+        ? {
+            id: l.id,
+            centavos: Math.round(Number(l.valor) * 100),
+            memoria: l.memoria,
+          }
+        : null;
+    };
+
+    it("falta registrada depois da folha: alerta e, ao atualizar, desconto, DSR e INSS refeito", async () => {
+      faltoso = await admitir(empresaA, rhA, "3000.00");
+      agostoId = (
+        await post("/v1/folha/competencias", rhA)
+          .send({ competencia: "2026-08" })
+          .expect(201)
+      ).body.folhaId;
+      const inicial = await agora();
+      await post(`/v1/folha/${agostoId}/calcular`, rhA)
+        .send({ versao: inicial.f.versao })
+        .expect(200);
+      let { p } = await agora();
+      expect(p.calculo.inss!.lancado).toBe(24860);
+      expect(codigosDe(p)).not.toContain("faltas_desatualizadas");
+
+      const r = await registrar({
+        inicio: "2026-08-05",
+        fim: "2026-08-05",
+      }).expect(201);
+      faltaId = r.body.id;
+      expect(r.body.desconto).toEqual({ naFolha: true, dsr: true });
+      ({ p } = await agora());
+      expect(p.ocorrencias).toEqual([
+        expect.objectContaining({ ausenciaId: faltaId, desconto: "pendente" }),
+      ]);
+      expect(codigosDe(p)).toContain("faltas_desatualizadas");
+      expect(codigosDe(p)).not.toContain("ausencia_no_mes");
+
+      expect((await atualizar()).mudancas).toBe(2);
+      expect(await lancado("AUSENCIA_FALTAS")).toMatchObject({
+        centavos: 10000,
+        memoria:
+          "Falta sem justificativa em 05/08: R$ 3.000,00 ÷ 30 × 1 dia = R$ 100,00.",
+      });
+      expect(await lancado("AUSENCIA_DSR")).toMatchObject({ centavos: 10000 });
+      ({ p } = await agora());
+      expect(p.ocorrencias[0]!.desconto).toBe("na_folha");
+      expect(codigosDe(p)).not.toContain("faltas_desatualizadas");
+      // Base 3.000 − 200: o INSS calculado acompanhou.
+      expect(p.calculo.inss).toMatchObject({
+        lancado: 22769,
+        estado: "calculado",
+      });
+      expect(p.totais.descontos).toBeGreaterThanOrEqual(20000 + 22769);
+      // O IRRF segue isento, mas a memória mostra a base nova.
+      expect((await lancado("IRRF"))!.memoria).toContain("menos faltas e DSR");
+      expect((await atualizar()).mudancas).toBe(0);
+    });
+
+    it("as colunas aparecem sozinhas, vêm bloqueadas na planilha e o nome é reservado", async () => {
+      const pl = (await get(`/v1/folha/${agostoId}/planilha`, rhA).expect(200))
+        .body as {
+        colunas: { id: string; codigo: string; origem: string }[];
+        linhas: {
+          colaboradorId: string;
+          celulas: Record<string, { centavos: number; bloqueio: string }>;
+        }[];
+      };
+      const c = pl.colunas.find((x) => x.codigo === "AUSENCIA_FALTAS")!;
+      expect(c.origem).toBe("ausencias");
+      expect(
+        pl.linhas.find((l) => l.colaboradorId === faltoso.id)!.celulas[c.id],
+      ).toMatchObject({ centavos: 10000, bloqueio: "automatica" });
+      const cols = (await get("/v1/folha/colunas", rhA).expect(200)).body;
+      const nova = await post("/v1/folha/colunas", rhA)
+        .send({
+          versao: cols.versao,
+          novas: [{ nome: "Faltas", grupo: "descontos" }],
+        })
+        .expect(422);
+      expect(nova.body.codigo).toBe("nome_reservado");
+    });
+
+    it("segunda falta na mesma semana não repete o DSR; sem desconto, sai da folha", async () => {
+      const outra = await registrar({
+        inicio: "2026-08-06",
+        fim: "2026-08-07",
+      }).expect(201);
+      await atualizar();
+      expect((await lancado("AUSENCIA_FALTAS"))!.centavos).toBe(30000);
+      expect((await lancado("AUSENCIA_DSR"))!.centavos).toBe(10000);
+      for (const id of [outra.body.id as string, faltaId])
+        await patch(`/v1/ausencias/${id}`, rhA)
+          .send({
+            tipo: "falta_sem_justificativa",
+            inicio: id === faltaId ? "2026-08-05" : "2026-08-06",
+            fim: id === faltaId ? "2026-08-05" : "2026-08-07",
+            aprovada: true,
+            ...(id === faltaId
+              ? { descontarDsr: false }
+              : { descontarNaFolha: false }),
+          })
+          .expect(200);
+      await atualizar();
+      expect((await lancado("AUSENCIA_FALTAS"))!.centavos).toBe(10000);
+      expect(await lancado("AUSENCIA_DSR")).toBeNull();
+      const { p } = await agora();
+      expect(
+        p.ocorrencias.find((o) => o.ausenciaId === outra.body.id)!.desconto,
+      ).toBe("nao_desconta");
+      expect(codigosDe(p)).not.toContain("ausencia_no_mes");
+    });
+
+    it("ajuste à mão pede o porquê, fica na atualização e não vai para o mês seguinte", async () => {
+      const l = (await lancado("AUSENCIA_FALTAS"))!;
+      const mudar = (corpo: object, versao: number) =>
+        patch(`/v1/folha/${agostoId}/lancamentos/${l.id}`, rhA).send({
+          versao,
+          valor: "50.00",
+          ...corpo,
+        });
+      const v = (await agora()).f.versao;
+      await mudar({}, v).expect(422);
+      await mudar({ justificativa: "Acordo sintético de teste" }, v).expect(
+        204,
+      );
+      await atualizar();
+      expect((await lancado("AUSENCIA_FALTAS"))!.centavos).toBe(5000);
+      expect(codigosDe((await agora()).p)).not.toContain(
+        "faltas_desatualizadas",
+      );
+      const setembro = (
+        await post("/v1/folha/competencias", rhA)
+          .send({ competencia: "2026-09", baseFolhaId: agostoId })
+          .expect(201)
+      ).body.folhaId as string;
+      expect(
+        await prisma.folhaLancamento.count({
+          where: { folhaId: setembro, origem: "ausencia" },
+        }),
+      ).toBe(0);
+    });
+
+    it("estágio não desconta sozinho; outros tipos recusam a resposta; a simulação só diz os dias", async () => {
+      await post("/v1/ausencias", rhA)
+        .send({
+          colaboradorId: estagiario.id,
+          tipo: "falta_sem_justificativa",
+          inicio: "2026-08-12",
+          fim: "2026-08-12",
+          aprovada: true,
+        })
+        .expect(201);
+      const f = await detalhe(agostoId);
+      const e = pessoaDe(f, estagiario.vinculoId) as Com;
+      expect(e.ocorrencias[0]!.desconto).toBeNull();
+      expect(codigosDe(e)).toContain("ausencia_no_mes");
+      const recusa = await registrar({
+        tipo: "falta_justificada",
+        inicio: "2026-08-20",
+        fim: "2026-08-20",
+        descontarNaFolha: false,
+      });
+      expect(recusa.status).toBe(422);
+      const sim = await get(
+        `/v1/ausencias/simulacao?colaboradorId=${faltoso.id}&tipo=falta_sem_justificativa&inicio=2026-09-04&fim=2026-09-08`,
+        rhA,
+      ).expect(200);
+      expect(sim.body.descontoDaFalta).toEqual({
+        dias: ["2026-09-04", "2026-09-08"],
+        descansos: [
+          { inicio: "2026-08-31", fim: "2026-09-06", feriados: [] },
+          {
+            inicio: "2026-09-07",
+            fim: "2026-09-13",
+            feriados: ["2026-09-07"],
+          },
+        ],
+        folhasFechadas: [],
+      });
+      expect(JSON.stringify(sim.body)).not.toContain("3000");
+    });
+  });
 });

@@ -108,7 +108,8 @@ const ROTULO_DO_TOTAL: Record<string, string> = {
 };
 
 const TEXTO_DO_BLOQUEIO: Record<string, string> = {
-  automatica: "Vem do cadastro ou de Benefícios · ajuste na tela da pessoa",
+  automatica:
+    "Vem do cadastro, de Benefícios ou de Férias e ausências · ajuste na tela da pessoa",
   varios: "Mais de um lançamento · ajuste na tela da pessoa",
   coluna: "Preenchida pela integração · não se digita",
   somente_leitura: "Somente leitura",
@@ -1336,6 +1337,7 @@ function SeloDaOrigem({
     texto = TEXTO_DO_BLOQUEIO[celula.bloqueio]!;
   else if (celula.origem === "cadastro") texto = "Vem do cadastro";
   else if (celula.origem === "beneficio") texto = "Vem de Benefícios";
+  else if (celula.origem === "ausencia") texto = "Vem de Férias e ausências";
   else if (celula.origem === "calculo")
     texto = "Calculado pelo Evolli · conferência";
   else if (celula.origem === "contabilidade" || coluna.somenteInformada)

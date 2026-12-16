@@ -32,7 +32,7 @@ da contabilidade (DF-02).
 | ---- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------- |
 | L-11 | Só se descontam do salário: adiantamentos, os previstos em lei, em norma coletiva ou autorizados pelo empregado | CLT, art. 462; TST, Súmula 342      | Rubrica de desconto criada pelo RH exige marcar a base (lei, norma coletiva ou autorização) |
 | L-12 | Vale-transporte: desconto de até 6 % do salário básico, limitado ao valor do benefício                          | Lei 7.418/1985; Decreto 10.854/2021 | Já no módulo Benefícios; a empresa não usa VT hoje                                          |
-| L-13 | Faltas injustificadas: desconta o dia e o descanso semanal remunerado da semana                                 | Lei 605/1949, art. 6º               | Faltas vêm de Ausências; DSR proporcional (DF-07)                                           |
+| L-13 | Faltas injustificadas: desconta o dia e o descanso semanal remunerado da semana                                 | Lei 605/1949, art. 6º               | Salário ÷ 30 por dia + descanso e feriados (DF-07)                                          |
 | L-14 | Contribuição sindical só com autorização prévia e expressa                                                      | CLT, arts. 578 e 579                | Nunca automática                                                                            |
 
 ## 4. Eventos

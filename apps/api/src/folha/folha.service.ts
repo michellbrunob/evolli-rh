@@ -22,8 +22,9 @@ import {
   type CampoDaFolha,
 } from "./recusa-da-folha";
 import {
-  centavosDe,
   anoMes,
+  centavosDe,
+  centavosDoDecimal,
   avancarData,
   competenciaAnterior,
   competenciaDe,
@@ -40,6 +41,7 @@ import {
   pagamentoForaDoPrazo,
   proximaSituacao,
   reaisDe,
+  reaisNoTexto,
   somarTotais,
   totaisDaPessoa,
   type AcaoDaFolha,
@@ -71,16 +73,18 @@ import {
 } from "./colunas-folha";
 
 import { emSaoPaulo } from "../calendario/calendario-comum";
+import {
+  descontosDasFaltas,
+  RUBRICA_DSR,
+  RUBRICA_FALTAS,
+  type DescontoDasFaltas,
+} from "./faltas-na-folha";
+import { VINCULOS_COM_DESCONTO_DE_FALTA } from "../pessoas/ausencias/desconto-das-faltas";
+import { STATUS_QUE_VALEM } from "../pessoas/escala/ausencias-que-valem";
 import { pdfDaPrevia } from "./pdf-da-previa";
 import { pdfDoResumo } from "./pdf-do-resumo";
 
 type Ctx = PessoasAuditContext;
-
-const reaisNoTexto = (c: number) =>
-  `R$ ${(c / 100).toLocaleString("pt-BR", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`;
 
 /** Mês e texto da data de pagamento (IRRF segue o caixa, L-07). */
 function pagamentoDaFolha(data: Date | null, c: Competencia) {
@@ -97,6 +101,12 @@ function pagamentoDaFolha(data: Date | null, c: Competencia) {
 const DIGITADAS: ReadonlySet<OrigemLancamentoFolha> = new Set([
   "manual",
   "contabilidade",
+]);
+/** O que vem do sistema: mudar à mão pede o porquê e fica na atualização. */
+const AUTOMATICAS: ReadonlySet<OrigemLancamentoFolha> = new Set([
+  "cadastro",
+  "beneficio",
+  "ausencia",
 ]);
 /** Faltas e DSR descontados saem da base (P-32). */
 const FALTAS_OU_DSR = /^(FALTAS?|DSR|AUSENCIA_FALTAS|AUSENCIA_DSR)$/;
@@ -153,6 +163,7 @@ function calculoDaPessoa(
   let baseInss = 0;
   let baseIrrf = 0;
   let pensao = 0;
+  let comFaltas = false;
   const colunasInss = new Set<string>();
   const colunasIrrf = new Set<string>();
   for (const l of meus) {
@@ -166,6 +177,7 @@ function calculoDaPessoa(
     if (r.grupo === "descontos" && FALTAS_OU_DSR.test(r.codigo)) {
       baseInss -= v;
       baseIrrf -= v;
+      comFaltas = true;
       continue;
     }
     const inc = incidenciaEfetiva(r);
@@ -178,6 +190,8 @@ function calculoDaPessoa(
       colunasIrrf.add(r.nome);
     }
   }
+  if (comFaltas)
+    for (const s of [colunasInss, colunasIrrf]) s.add("menos faltas e DSR");
   baseInss = Math.max(0, baseInss);
   baseIrrf = Math.max(0, baseIrrf);
   const de = (id: string | undefined) =>
@@ -369,6 +383,27 @@ export const RUBRICAS_DO_SISTEMA: readonly {
     somenteInformada: false,
     ativa: false,
   },
+  // Aparecem sozinhas na primeira falta descontada da empresa.
+  {
+    codigo: RUBRICA_FALTAS,
+    nome: "Faltas sem justificativa",
+    natureza: "desconto",
+    grupo: "descontos",
+    origem: "ausencias",
+    ordem: 7,
+    somenteInformada: false,
+    ativa: false,
+  },
+  {
+    codigo: RUBRICA_DSR,
+    nome: "DSR das faltas",
+    natureza: "desconto",
+    grupo: "descontos",
+    origem: "ausencias",
+    ordem: 8,
+    somenteInformada: false,
+    ativa: false,
+  },
   {
     codigo: "BENEFICIO_DESCONTO",
     nome: "Desconto de benefício",
@@ -394,6 +429,8 @@ const RUBRICAS_AUTOMATICAS = new Set([
   "SALARIO_BASE",
   "BENEFICIO_ADICIONAL",
   "BENEFICIO_DESCONTO",
+  RUBRICA_FALTAS,
+  RUBRICA_DSR,
 ]);
 /** Rubricas de um lançamento só por pessoa. */
 const RUBRICAS_UNICAS = new Set(["INSS", "IRRF", "FGTS"]);
@@ -566,6 +603,12 @@ export interface OcorrenciaApi {
   inicio: string;
   fim: string | null;
   diasNoMes: number;
+  /**
+   * Falta sem justificativa de quem tem desconto automático: já descontada,
+   * a descontar (atualizar a folha), sem desconto (quem registrou escolheu)
+   * ou sem dia de trabalho no mês. `null`: não há desconto automático.
+   */
+  desconto: "na_folha" | "pendente" | "nao_desconta" | "sem_dia" | null;
 }
 
 export interface PessoaDaFolhaApi {
@@ -763,11 +806,6 @@ function dia(d: Date | null): string | null {
   return d ? d.toISOString().slice(0, 10) : null;
 }
 
-function centavosDoDecimal(v: Prisma.Decimal | null): number | null {
-  if (v === null) return null;
-  return centavosDe(v.toFixed(2));
-}
-
 function brl(centavos: number): string {
   const r = reaisDe(Math.abs(centavos)).split(".");
   const inteiro = (r[0] ?? "0").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -780,8 +818,8 @@ function inteiroNoIntervalo(v: unknown, min: number, max: number): boolean {
 
 interface Desejado {
   rubricaCodigo: string;
-  origem: "cadastro" | "beneficio";
-  origemId: string;
+  origem: "cadastro" | "beneficio" | "ausencia";
+  origemId: string | null;
   descricao: string | null;
   centavos: number;
   memoria: string;
@@ -1187,6 +1225,7 @@ export class FolhaService {
         (c) =>
           reservadas.has(c) ||
           c === "SALARIO" ||
+          FALTAS_OU_DSR.test(c) ||
           c.startsWith("BENEFICIO") ||
           c.startsWith("TOTAL_BENEFICIO"),
       )
@@ -1508,11 +1547,13 @@ export class FolhaService {
    * valor ou onde o valor já era calculado. O digitado à mão ou informado
    * pela contabilidade fica como está (a divergência vira alerta), a não ser
    * que a pessoa peça "usar o cálculo" naquela célula (`usar`).
+   * `soDesatualizados`: só refaz o que já era calculado e mudou de base.
    */
   async calcular(
     folhaId: string,
     corpo: Corpo,
     ctx: Ctx,
+    soDesatualizados = false,
   ): Promise<{
     versao: number;
     calculados: number;
@@ -1574,6 +1615,13 @@ export class FolhaService {
       for (const p of alvo) {
         for (const item of [p.calculo.inss, p.calculo.irrf]) {
           if (!item) continue;
+          // O calculado com o mesmo valor só acerta a memória (mais abaixo).
+          if (
+            soDesatualizados &&
+            item.estado !== "desatualizado" &&
+            item.estado !== "calculado"
+          )
+            continue;
           const memoria = item.memoria.join("\n");
           const valor = new Prisma.Decimal(reaisDe(item.calculado));
           const ls = lancamentos.filter(
@@ -1788,7 +1836,7 @@ export class FolhaService {
         const ls = meus.filter((l) => l.rubricaId === col.id);
         const automatica =
           (col.sistema && RUBRICAS_AUTOMATICAS.has(col.codigo)) ||
-          ls.some((l) => l.origem === "cadastro" || l.origem === "beneficio");
+          ls.some((l) => AUTOMATICAS.has(l.origem));
         const bloqueio: CelulaApi["bloqueio"] = !editar
           ? "somente_leitura"
           : automatica
@@ -1978,7 +2026,7 @@ export class FolhaService {
             !r.editavel ||
             (r.sistema && RUBRICAS_AUTOMATICAS.has(r.codigo)) ||
             ls.length > 1 ||
-            ls.some((l) => l.origem === "cadastro" || l.origem === "beneficio")
+            ls.some((l) => AUTOMATICAS.has(l.origem))
           )
             throw new RecusaDaFolhaException("celula_bloqueada");
           const atual = ls[0] ? (centavosDoDecimal(ls[0].valor) ?? 0) : 0;
@@ -2621,7 +2669,8 @@ export class FolhaService {
   // ---------------------------------------------- sincronização (F3)
 
   /**
-   * Salário (linha do tempo) e Benefícios → lançamentos automáticos. O que
+   * Salário (linha do tempo), Benefícios e faltas sem justificativa →
+   * lançamentos automáticos. O que
    * foi editado à mão não muda (nem volta, se removido à mão). Tudo com
    * histórico da origem.
    */
@@ -2634,6 +2683,8 @@ export class FolhaService {
     folhaPessoaIds: readonly string[],
   ): Promise<number> {
     if (folhaPessoaIds.length === 0) return 0;
+    // Empresa de antes das colunas de faltas: elas nascem aqui.
+    await this.garantirRubricas(tx, empresaId);
     const rubricas = await tx.folhaRubrica.findMany({
       where: { empresaId, sistema: true },
     });
@@ -2647,7 +2698,9 @@ export class FolhaService {
       select: {
         id: true,
         vinculoId: true,
-        vinculo: { select: { colaboradorId: true, dataAdmissao: true } },
+        vinculo: {
+          select: { colaboradorId: true, dataAdmissao: true, tipo: true },
+        },
       },
     });
     const fim = fimDaCompetencia(c);
@@ -2661,12 +2714,28 @@ export class FolhaService {
       orderBy: [{ vigenciaInicio: "desc" }, { criadoEm: "desc" }],
     });
     const beneficios = await this.beneficios.valoresParaFolha(tx, empresaId, c);
+    const faltas = await descontosDasFaltas(
+      tx,
+      empresaId,
+      c,
+      pessoas.map((p) => ({ vinculoId: p.vinculoId, ...p.vinculo })),
+    );
+    // Escondida, a coluna tiraria o desconto do líquido.
+    for (const [codigo, usada] of [
+      [RUBRICA_FALTAS, [...faltas.values()].some((x) => x.faltas)],
+      [RUBRICA_DSR, [...faltas.values()].some((x) => x.dsr)],
+    ] as const)
+      if (usada && !rubricaDe(codigo).ativa)
+        await tx.folhaRubrica.update({
+          where: { id: rubricaDe(codigo).id },
+          data: { ativa: true },
+        });
     const existentes = await tx.folhaLancamento.findMany({
       where: {
         folhaId,
         empresaId,
         folhaPessoaId: { in: pessoas.map((p) => p.id) },
-        origem: { in: ["cadastro", "beneficio"] },
+        origem: { in: [...AUTOMATICAS] },
       },
       include: { rubrica: { select: { codigo: true } } },
     });
@@ -2719,6 +2788,20 @@ export class FolhaService {
               : `${b.nome} pago em folha no mês, conforme o módulo Benefícios.`,
         });
       }
+      const falta = faltas.get(p.vinculoId);
+      for (const [rubricaCodigo, v] of [
+        [RUBRICA_FALTAS, falta?.faltas],
+        [RUBRICA_DSR, falta?.dsr],
+      ] as const)
+        if (v)
+          desejados.push({
+            rubricaCodigo,
+            origem: "ausencia",
+            origemId: null,
+            descricao: null,
+            centavos: v.centavos,
+            memoria: v.memoria,
+          });
       const meus = existentes.filter((l) => l.folhaPessoaId === p.id);
       for (const d of desejados) {
         const r = rubricaDe(d.rubricaCodigo);
@@ -2926,7 +3009,7 @@ export class FolhaService {
     ctx: Ctx,
   ): Promise<{ mudancas: number }> {
     const empresaId = this.empresa(ctx);
-    return this.prisma.$transaction(async (tx) => {
+    const feito = await this.prisma.$transaction(async (tx) => {
       const f = await this.travar(tx, folhaId, empresaId, corpo.versao, [
         "aberta",
       ]);
@@ -2959,8 +3042,12 @@ export class FolhaService {
         "folha_pagamento",
         folhaId,
       );
-      return { mudancas };
+      return { mudancas, versao: f.versao };
     }, TRANSACAO);
+    // A base mudou: o INSS e o IRRF calculados acompanham (o digitado, não).
+    if (feito.mudancas > 0)
+      await this.calcular(folhaId, { versao: feito.versao }, ctx, true);
+    return { mudancas: feito.mudancas };
   }
 
   // ----------------------------------------------- leitura da folha
@@ -3035,7 +3122,7 @@ export class FolhaService {
         where: {
           empresaId,
           vinculoId: { in: vinculoIds },
-          status: "aprovada",
+          status: { in: [...STATUS_QUE_VALEM] },
           excluidaEm: null,
           inicio: { lte: fimDaCompetencia(c) },
           OR: [{ fim: null }, { fim: { gte: inicioDaCompetencia(c) } }],
@@ -3047,6 +3134,7 @@ export class FolhaService {
           motivoAfastamento: true,
           inicio: true,
           fim: true,
+          descontarNaFolha: true,
         },
         orderBy: { inicio: "asc" },
       }),
@@ -3064,6 +3152,24 @@ export class FolhaService {
         select: { vinculoId: true },
       }),
     ]);
+    const faltas = await descontosDasFaltas(
+      this.prisma,
+      empresaId,
+      c,
+      pessoas
+        .filter((p) => p.removidaEm === null)
+        .map((p) => ({ vinculoId: p.vinculoId, ...p.vinculo })),
+    );
+    // Ajustado ou tirado à mão: vale a decisão de quem mexeu.
+    const faltasAMao = await this.prisma.folhaLancamento.findMany({
+      where: {
+        folhaId,
+        empresaId,
+        origem: "ausencia",
+        editadoManualmente: true,
+      },
+      select: { folhaPessoaId: true, rubrica: { select: { codigo: true } } },
+    });
     const montar = (p: (typeof pessoas)[number]): PessoaDaFolhaApi => {
       const meus = lancamentos.filter((l) => l.folhaPessoaId === p.id);
       const totais = totaisDaPessoa(
@@ -3075,6 +3181,33 @@ export class FolhaService {
           })),
       );
       const salario = meus.find((l) => l.rubrica.codigo === "SALARIO_BASE");
+      const falta = faltas.get(p.vinculoId);
+      const emDia = (codigo: string, v: DescontoDasFaltas["faltas"]) =>
+        faltasAMao.some(
+          (l) => l.folhaPessoaId === p.id && l.rubrica.codigo === codigo,
+        ) ||
+        meus
+          .filter((l) => l.rubrica.codigo === codigo)
+          .reduce((s, l) => s + (centavosDoDecimal(l.valor) ?? 0), 0) ===
+          (v?.centavos ?? 0);
+      const faltasEmDia = emDia(RUBRICA_FALTAS, falta?.faltas ?? null);
+      const descontoDa = (a: {
+        id: string;
+        tipo: string;
+        descontarNaFolha: boolean;
+      }): OcorrenciaApi["desconto"] =>
+        a.tipo !== "falta_sem_justificativa" ||
+        !VINCULOS_COM_DESCONTO_DE_FALTA.has(p.vinculo.tipo)
+          ? null
+          : !a.descontarNaFolha
+            ? "nao_desconta"
+            : !falta
+              ? null
+              : !falta.porFalta.get(a.id)
+                ? "sem_dia"
+                : faltasEmDia
+                  ? "na_folha"
+                  : "pendente";
       const ocorrencias: OcorrenciaApi[] = ausencias
         .filter(
           (a) =>
@@ -3087,6 +3220,7 @@ export class FolhaService {
           inicio: dia(a.inicio) as string,
           fim: dia(a.fim),
           diasNoMes: diasNaCompetencia(a.inicio, a.fim, c),
+          desconto: descontoDa(a),
         }))
         .filter((o) => o.diasNoMes > 0);
       const eleg = elegibilidadeNaCompetencia(p.vinculo, c);
@@ -3128,12 +3262,16 @@ export class FolhaService {
           ocorrencias: ocorrencias.map((o) => ({
             tipo: o.tipo,
             dias: o.diasNoMes,
+            resolvida: o.desconto !== null,
           })),
           encargosInformados: informado("INSS") && informado("IRRF"),
           encargoDivergente: itens.some((i) => i?.estado === "divergente"),
           calculoDesatualizado: itens.some(
             (i) => i?.estado === "desatualizado",
           ),
+          faltasDesatualizadas:
+            f.situacao !== "fechada" &&
+            !(faltasEmDia && emDia(RUBRICA_DSR, falta?.dsr ?? null)),
         }),
       };
     };
@@ -4016,7 +4154,7 @@ export class FolhaService {
         },
       });
       if (!l) throw new NotFoundException();
-      const automatico = l.origem === "cadastro" || l.origem === "beneficio";
+      const automatico = AUTOMATICAS.has(l.origem);
       // Mudar um valor que veio do cadastro ou de Benefícios pede o porquê.
       if (automatico && !justificativa) {
         recusarCamposDaFolha([
@@ -4097,7 +4235,7 @@ export class FolhaService {
         },
       });
       if (!l) throw new NotFoundException();
-      const automatico = l.origem === "cadastro" || l.origem === "beneficio";
+      const automatico = AUTOMATICAS.has(l.origem);
       if (automatico && !justificativa) {
         recusarCamposDaFolha([
           { campo: "justificativa", motivo: "obrigatorio" },

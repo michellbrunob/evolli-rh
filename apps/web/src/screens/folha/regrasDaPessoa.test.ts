@@ -38,6 +38,17 @@ const colunas = [
 const celulas = { s: cel(300000), h: cel(1600), d: cel(50000), f: cel(24000) };
 
 describe("regras da tela da pessoa", () => {
+  it("faltas e DSR dizem de onde vêm", () => {
+    expect(
+      origemDaLinha(
+        col("x", "AUSENCIA_FALTAS", "descontos"),
+        cel(10000, { origem: "ausencia" }),
+        null,
+        "clt",
+      ),
+    ).toBe("Vem de Férias e ausências");
+  });
+
   it("total do bloco ignora quantidade e usa o que se digita", () => {
     expect(totalDoBloco(colunas, celulas, "ganhos")).toBe(300000);
     expect(

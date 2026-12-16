@@ -65,7 +65,17 @@ type Linha =
       readonly c: NovaColuna & { readonly chaveLocal: string };
     };
 
-const RESERVADOS = new Set(["salario", "salariobase", "inss", "irrf", "fgts"]);
+const RESERVADOS = new Set([
+  "salario",
+  "salariobase",
+  "inss",
+  "irrf",
+  "fgts",
+  // Entram sozinhas, de Férias e ausências.
+  "falta",
+  "faltas",
+  "dsr",
+]);
 
 const VAZIO: RascunhoDasColunas = { colunas: [], novas: [], excluir: [] };
 

@@ -12,6 +12,7 @@ import type {
   GrupoDaColuna,
   ItemDoCalculo,
   LancamentoDaFolha,
+  OcorrenciaDaPessoa,
   PreviaDaPessoa,
   ResultadoDoCalculo,
   RubricaDaFolha,
@@ -61,7 +62,17 @@ import {
   valorParaApi,
 } from "./textosDaFolha";
 
-const AUTOMATICAS = new Set(["cadastro", "beneficio"]);
+const AUTOMATICAS = new Set(["cadastro", "beneficio", "ausencia"]);
+
+/** O que a ocorrência fez na folha. */
+const DESCONTO_DA_OCORRENCIA: Readonly<
+  Record<NonNullable<OcorrenciaDaPessoa["desconto"]>, string>
+> = {
+  na_folha: "descontada na folha",
+  pendente: "desconto a atualizar",
+  nao_desconta: "registrada sem desconto",
+  sem_dia: "sem dia de trabalho a descontar",
+};
 
 type Janela =
   | { tipo: "novo"; grupo: GrupoDaColuna }
@@ -492,7 +503,7 @@ export function PreviaDaPessoaTela({
                       </span>
                     </span>
                     <span className="folha__suave">
-                      {`${plural(o.diasNoMes, "dia", "dias")} no mês · sem valor na folha`}
+                      {`${plural(o.diasNoMes, "dia", "dias")} no mês · ${o.desconto ? DESCONTO_DA_OCORRENCIA[o.desconto] : "sem valor na folha"}`}
                     </span>
                   </li>
                 ))}
@@ -600,7 +611,7 @@ export function PreviaDaPessoaTela({
           <JanelaDeJustificativa
             aberto
             titulo={`Remover ${janela.lancamento.rubrica}`}
-            descricao="O valor veio do cadastro ou de Benefícios. A atualização com o cadastro não o traz de volta."
+            descricao="O valor veio do cadastro, de Benefícios ou de Férias e ausências. A atualização com o cadastro não o traz de volta."
             confirmar="Remover"
             obrigatoria
             enviando={ocupado}

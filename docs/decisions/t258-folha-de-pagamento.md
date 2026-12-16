@@ -58,7 +58,8 @@ célula, cálculo, fechamento, reabertura, exportações e envio de holerite.
   (custo da empresa, FGTS informado) não mudam o líquido. Nenhum percentual é aplicado pelo
   Evolli nesta entrega.
 - **F5. Férias e ausências.** Entram como ocorrências do mês (tipo e dias no mês), sem valor:
-  o valor de férias, faltas e afastamentos aguarda DF-05 a DF-07 e é lançado à mão.
+  o valor de férias e afastamentos aguarda DF-05 a DF-07 e é lançado à mão; a falta sem
+  justificativa desconta o dia e o DSR (16/12/2026, a confirmar com DP e contabilidade).
 - **F6. Conferência.** Bloqueiam o fechamento: líquido negativo e pessoa sem salário base.
   Pedem ciência: líquido zerado, valor digitado à mão, admitido/desligado no mês, alteração
   salarial no mês, ocorrência de férias ou ausência, ativo fora da folha e INSS/IRRF não
@@ -93,7 +94,7 @@ célula, cálculo, fechamento, reabertura, exportações e envio de holerite.
 | DF-04 | Dias de fechamento e de pagamento, e se a competência fecha no último dia do mês                             | Campos da configuração, sem automatismo                         |
 | DF-05 | Proporcionalidade de admitido e desligado no mês (divisor 30 ou dias do mês) e alteração salarial no mês     | Salário cheio + alerta pedindo ajuste manual                    |
 | DF-06 | Férias: quem lança 1/3, abono, adiantamento e desconto no mês seguinte                                       | Ocorrência sem valor + alerta                                   |
-| DF-07 | Faltas, atestados, licenças e afastamentos: o que desconta, DSR, INSS após 15 dias                           | Ocorrência sem valor + alerta                                   |
+| DF-07 | Faltas, atestados, licenças e afastamentos: o que desconta, DSR, INSS após 15 dias                           | Falta sem justificativa: dia + DSR a 1/30; demais sem valor     |
 | DF-08 | Benefícios com desconto em folha e regra de cada um (a empresa não usa VT)                                   | Usa o que o módulo Benefícios já calcula                        |
 | DF-09 | Ponto e banco de horas (Secullum): forma de integração, horas extras e adicional noturno                     | Não conectado; lançamento manual                                |
 | DF-10 | Arredondamento (por rubrica ou no total)                                                                     | Centavo por lançamento; soma exata                              |

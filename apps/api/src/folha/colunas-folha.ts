@@ -9,7 +9,7 @@
 export type GrupoDaColuna = "ganhos" | "adicionais" | "descontos" | "empresa";
 export type FormatoDaColuna = "moeda" | "quantidade";
 export type OrigemDaColuna =
-  "cadastro" | "lei" | "beneficios" | "padrao" | "rh";
+  "cadastro" | "lei" | "beneficios" | "ausencias" | "padrao" | "rh";
 
 export interface Incidencia {
   readonly inss: boolean;

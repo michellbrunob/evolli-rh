@@ -42,6 +42,7 @@ export const ORIGEM_DO_LANCAMENTO: Readonly<
   manual: "Lançado à mão",
   contabilidade: "Informado pela contabilidade",
   calculo: "Calculado pelo Evolli (conferência)",
+  ausencia: "Férias e ausências",
 };
 
 export const RESPONSAVEL_DA_FOLHA: Readonly<
@@ -93,7 +94,7 @@ export const INTEGRACOES_DA_FOLHA: Readonly<
   ponto: {
     rotulo: "Ponto e banco de horas",
     texto:
-      "Horas extras, faltas e banco de horas ainda não entram na folha. A forma de integração com o sistema de ponto aguarda decisão.",
+      "Horas extras, atrasos e banco de horas ainda não entram na folha. As faltas sem justificativa vêm de Férias e ausências. A forma de integração com o sistema de ponto aguarda decisão.",
   },
   esocial: {
     rotulo: "eSocial",
@@ -131,7 +132,7 @@ export const CONFERENCIA: Readonly<
   editado_manualmente: {
     titulo: "Valor ajustado à mão",
     texto:
-      "Um valor do cadastro ou de Benefícios foi ajustado. A atualização com o cadastro não o substitui.",
+      "Um valor do cadastro, de Benefícios ou de Férias e ausências foi ajustado. A atualização com o cadastro não o substitui.",
   },
   admitido_no_mes: {
     titulo: "Admitido no mês",
@@ -156,7 +157,12 @@ export const CONFERENCIA: Readonly<
   ausencia_no_mes: {
     titulo: "Ausência no mês",
     texto:
-      "Licenças, faltas e afastamentos aparecem como ocorrência, sem desconto automático.",
+      "Licenças, afastamentos e faltas justificadas aparecem como ocorrência, sem desconto automático.",
+  },
+  faltas_desatualizadas: {
+    titulo: "Faltas mudaram depois da folha",
+    texto:
+      "O desconto de faltas e do descanso (DSR) não bate com Férias e ausências. Use Mais ações › Atualizar com o cadastro na tela da folha.",
   },
   encargos_nao_informados: {
     titulo: "INSS ou IRRF não lançados",
@@ -187,6 +193,7 @@ export const ORDEM_DA_CONFERENCIA: readonly CodigoDeInconsistencia[] = [
   "encargos_nao_informados",
   "encargo_divergente",
   "calculo_desatualizado",
+  "faltas_desatualizadas",
   "liquido_zerado",
   "editado_manualmente",
   "admitido_no_mes",
@@ -208,6 +215,7 @@ export const NIVEL_DA_CONFERENCIA: Readonly<
   alteracao_salarial_no_mes: "alerta",
   ferias_no_mes: "alerta",
   ausencia_no_mes: "alerta",
+  faltas_desatualizadas: "alerta",
   encargos_nao_informados: "alerta",
   encargo_divergente: "alerta",
   calculo_desatualizado: "alerta",
@@ -232,7 +240,7 @@ const MENSAGEM_POR_CODIGO: Readonly<Record<string, string>> = {
   codigo_em_uso: "Já existe uma rubrica com esse código.",
   rubrica_do_sistema: "Rubricas do sistema não podem ser alteradas.",
   rubrica_automatica:
-    "Essa rubrica vem do cadastro ou de Benefícios. Ajuste o lançamento que já existe.",
+    "Essa rubrica vem do cadastro, de Benefícios ou de Férias e ausências. Ajuste o lançamento que já existe.",
   ja_lancado: "Essa rubrica já tem valor para a pessoa. Ajuste o lançamento.",
   fora_da_competencia: "A pessoa não está ativa nesta competência.",
   ja_na_folha: "A pessoa já está nesta folha.",

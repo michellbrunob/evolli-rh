@@ -133,6 +133,8 @@ export type CampoPublico =
   // T215 — Políticas de férias: quem entra e o motivo de registrar fora.
   | "alvos"
   | "motivoForaDaPolitica"
+  | "descontarNaFolha"
+  | "descontarDsr"
   // T215 — Políticas de férias: regras incoerentes entre si.
   | "regras.bloqueios"
   | "regras.duracaoMaximaDias"

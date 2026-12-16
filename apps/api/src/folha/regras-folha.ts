@@ -187,7 +187,8 @@ export type CodigoDeInconsistencia =
   | "ausencia_no_mes"
   | "encargos_nao_informados"
   | "encargo_divergente"
-  | "calculo_desatualizado";
+  | "calculo_desatualizado"
+  | "faltas_desatualizadas";
 
 export interface Inconsistencia {
   codigo: CodigoDeInconsistencia;
@@ -211,13 +212,16 @@ export interface EntradaDaConferencia {
   admitidoNoMes: boolean;
   desligadoNoMes: boolean;
   alteracaoSalarialNoMes: boolean;
-  ocorrencias: readonly { tipo: string; dias: number }[];
+  /** `resolvida`: a falta já desconta (ou alguém decidiu não descontar). */
+  ocorrencias: readonly { tipo: string; dias: number; resolvida?: boolean }[];
   /** INSS e IRRF informados pela contabilidade (valor lançado, mesmo 0). */
   encargosInformados: boolean;
   /** Entrega 4: valor lançado diverge do cálculo de conferência (> 5 %). */
   encargoDivergente?: boolean;
   /** Entrega 4: valor calculado antes ficou diferente do cálculo de hoje. */
   calculoDesatualizado?: boolean;
+  /** As faltas do mês pedem um desconto diferente do lançado. */
+  faltasDesatualizadas?: boolean;
 }
 
 export function inconsistenciasDaPessoa(
@@ -238,7 +242,9 @@ export function inconsistenciasDaPessoa(
   if (e.ocorrencias.some((o) => o.tipo === "ferias" && o.dias > 0)) {
     alerta("ferias_no_mes");
   }
-  if (e.ocorrencias.some((o) => o.tipo !== "ferias" && o.dias > 0)) {
+  if (
+    e.ocorrencias.some((o) => o.tipo !== "ferias" && o.dias > 0 && !o.resolvida)
+  ) {
     alerta("ausencia_no_mes");
   }
   if (VINCULOS_COM_ENCARGOS.has(e.tipoVinculo) && !e.encargosInformados) {
@@ -246,6 +252,7 @@ export function inconsistenciasDaPessoa(
   }
   if (e.encargoDivergente) alerta("encargo_divergente");
   if (e.calculoDesatualizado) alerta("calculo_desatualizado");
+  if (e.faltasDesatualizadas) alerta("faltas_desatualizadas");
   return r;
 }
 
@@ -376,3 +383,16 @@ export function avancarData(dia: string | null, meses: number): string | null {
   const total = a * 12 + (m - 1) + meses;
   return diaNoMes(Math.floor(total / 12), (total % 12) + 1, d);
 }
+
+/** Valor do banco (numeric) em centavos. */
+export function centavosDoDecimal(
+  v: { toFixed: (casas: number) => string } | null,
+): number | null {
+  return v === null ? null : centavosDe(v.toFixed(2));
+}
+
+export const reaisNoTexto = (c: number) =>
+  `R$ ${(c / 100).toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
