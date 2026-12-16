@@ -59,6 +59,11 @@ export function formatarQuantidade(centesimos: number): string {
   });
 }
 
+/** A quantidade no campo da pessoa ("2,5"; zero → ""). */
+export function textoDaQuantidade(centesimos: number): string {
+  return centesimos === 0 ? "" : formatarQuantidade(centesimos);
+}
+
 export type Fila = ReadonlyMap<string, CelulaParaGravar>;
 
 /**

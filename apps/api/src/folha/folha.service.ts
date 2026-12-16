@@ -723,7 +723,7 @@ export interface PessoaDaFolhaApi {
  * T258 (entrega 4) — o cálculo de um encargo para a pessoa:
  * vazio (nada lançado), calculado (lançado = cálculo), desatualizado
  * (calculado antes, hoje outro valor), digitado (lançado à mão, perto do
- * cálculo) ou divergente (lançado à mão, mais de 5 % longe).
+ * cálculo) ou divergente (lançado à mão, mais de 5% longe).
  */
 export interface ItemDoCalculoApi {
   rubricaId: string;

@@ -43,6 +43,7 @@ import {
   ORIGEM_DA_COLUNA,
   type RascunhoDasColunas,
   aceitaIncidencia,
+  grupoReordenado,
   incidenciaDoRascunho,
   linhasDoGrupo,
   moverColuna,
@@ -55,7 +56,7 @@ import {
   textoDaIncidencia,
   verbaIndividual,
 } from "./colunasDaFolha";
-import { Voltar } from "./comunsDaFolha";
+import { Voltar, useSairAposGravar } from "./comunsDaFolha";
 import {
   erroDaCelula,
   formatarQuantidade,
@@ -80,6 +81,8 @@ const RESERVADOS = new Set([
   "faltas",
   "dsr",
 ]);
+
+const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 const VAZIO: RascunhoDasColunas = { colunas: [], novas: [], excluir: [] };
 
@@ -140,6 +143,7 @@ export function ColunasDaFolhaTela({
     pendente: resumo.quantas > 0,
     salvando,
   });
+  const sairAposGravar = useSairAposGravar(salvando);
 
   const folhaFechada = folha !== null && folha.situacao === "fechada";
   const travado = !dados?.permissoes.editar || folhaFechada || salvando;
@@ -182,12 +186,12 @@ export function ColunasDaFolhaTela({
         "Colunas salvas",
         "sucesso",
         nomes.length > 0
-          ? `${nomes.join(", ")} já ${nomes.length === 1 ? "aparece" : "aparecem"} na folha.${r.aplicados > 0 ? ` Valor lançado para ${plural(r.aplicados, "pessoa", "pessoas")}.` : ""}`
+          ? `${nomes.join(" e ")} já ${nomes.length === 1 ? "aparece" : "aparecem"} na folha.${r.aplicados > 0 ? ` ${plural(r.aplicados, "valor lançado", "valores lançados")}.` : ""}`
           : undefined,
       );
       setDados(r);
       setRascunho({ colunas: r.colunas, novas: [], excluir: [] });
-      if (folhaId) onVoltar();
+      if (folhaId) sairAposGravar(onVoltar);
     } catch (e) {
       setConflito(e instanceof ErroDaFolha && e.status === 409);
       setErro(
@@ -201,8 +205,14 @@ export function ColunasDaFolhaTela({
     }
   }
 
+  // Só mudar de posição aparece no título do grupo, não em cada linha.
   const mexidas = useMemo(
-    () => new Set(mudancasDoRascunho(originais, rascunho).map((m) => m.id)),
+    () =>
+      new Set(
+        mudancasDoRascunho(originais, rascunho).flatMap((m) =>
+          Object.keys(m).some((k) => k !== "id" && k !== "ordem") ? [m.id] : [],
+        ),
+      ),
     [originais, rascunho],
   );
   const nomesUsados = [
@@ -279,7 +289,7 @@ export function ColunasDaFolhaTela({
                     <span className="folha__suave folha__colunas-conta">
                       {linhas.length === 0
                         ? null
-                        : `${naPlanilha} de ${linhas.length} na planilha`}
+                        : `${naPlanilha} de ${linhas.length} na planilha${grupoReordenado(originais, rascunho, g.id) ? " · nova ordem, ainda não salva" : ""}`}
                     </span>
                     {dados.permissoes.editar && !folhaFechada ? (
                       <Button
@@ -293,7 +303,7 @@ export function ColunasDaFolhaTela({
                     ) : null}
                   </div>
                   <p className="folha__suave">{g.texto}</p>
-                  <div className="folha__tabela-caixa">
+                  <div className="folha__tabela-caixa folha__tabela-caixa--colunas">
                     <table
                       className="folha__tabela folha__colunas"
                       aria-label={`Colunas de ${g.rotulo.toLowerCase()}`}
@@ -371,7 +381,7 @@ export function ColunasDaFolhaTela({
                   )}
                 </strong>
                 <span className="folha__suave">
-                  {`${resumo.frases.join(" · ")}. Nenhum valor é apagado.`}
+                  {`${maiuscula(resumo.frases.join(" · "))}. Nenhum valor é apagado.`}
                 </span>
                 {erro ? (
                   <span className="folha__erro-curto" role="alert">
@@ -501,20 +511,20 @@ function LinhaDaColuna({
     campo: "incideInss" | "incideIrrf" | "incideFgts",
   ) =>
     origem === "cadastro" ? (
-      <td>
+      <td data-rotulo={k.toUpperCase()}>
         <span className="folha__sempre">
           <IconeCadeado tamanho={14} />
           Sempre
         </span>
       </td>
     ) : !aceita ? (
-      <td>
+      <td data-rotulo={k.toUpperCase()}>
         <span className="folha__suave" aria-label="Não se aplica">
           –
         </span>
       </td>
     ) : (
-      <td>
+      <td data-rotulo={k.toUpperCase()}>
         <input
           type="checkbox"
           aria-label={`${k.toUpperCase()} em ${c.nome}`}
@@ -579,7 +589,7 @@ function LinhaDaColuna({
           ) : null}
         </span>
       </th>
-      <td>
+      <td data-rotulo="Aparece na folha">
         {fixa ? (
           <span className="folha__sempre">
             <IconeCadeado tamanho={14} />
@@ -602,7 +612,7 @@ function LinhaDaColuna({
           {celula("fgts", "incideFgts")}
         </>
       ) : null}
-      <td>
+      <td className="folha__colunas-acoes">
         <span className="folha__acoes-da-linha">
           <Button
             variant="subtle"

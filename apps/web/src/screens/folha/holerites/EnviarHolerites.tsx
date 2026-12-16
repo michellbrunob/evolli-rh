@@ -76,6 +76,7 @@ type Etapa =
     }
   | {
       readonly tela: "fim";
+      readonly tipo: TipoDeHolerite;
       readonly envioId: string;
       readonly separados: number;
       readonly semDono: number;
@@ -135,6 +136,14 @@ export function EnviarHolerites({
     salvando: etapa.tela === "lendo" || etapa.tela === "guardando",
     aviso: "O que ainda não foi guardado precisará ser enviado de novo.",
   });
+  // Vai para a lista só depois de a guarda saber que terminou (o efeito acima).
+  const terminou =
+    etapa.tela === "fim" && etapa.falhas.length === 0 ? etapa.tipo : null;
+  const verLista = useRef(onVerLista);
+  verLista.current = onVerLista;
+  useEffect(() => {
+    if (terminou) verLista.current(terminou);
+  }, [terminou]);
 
   const mudarLista = (nova: readonly ArquivoDoEnvio[]) => {
     agora.current = nova;
@@ -287,6 +296,7 @@ export function EnviarHolerites({
       const semDono = ja.semDono + certos.length - ligados;
       setEtapa({
         tela: "fim",
+        tipo: noTipo,
         envioId: r.envioId,
         separados,
         semDono,
@@ -300,7 +310,6 @@ export function EnviarHolerites({
           ? `${plural(semDono, "página sem dono", "páginas sem dono")} para ligar`
           : undefined,
       );
-      onVerLista(noTipo);
     } catch (e) {
       if (!vivo.current) return;
       setRecusa(mensagemDoErro(e, "Não foi possível começar o envio."));

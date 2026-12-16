@@ -125,7 +125,7 @@ describe("T258 — sugestões da escala", () => {
     expect(limiteLegalSemanal("2027-12-16", "2026-12-16")).toBe(40);
   });
 
-  it("noturno: hora reduzida a 20 % e o descanso sobre ele", () => {
+  it("noturno: hora reduzida a 20% e o descanso sobre ele", () => {
     // R$ 2.200 ÷ 220 = R$ 10 a hora. 7 h = 8 horas reduzidas.
     const [dias, noturno, dsr] = sugerir(
       [trabalho("2026-11-03", [p("22:00", "05:00")], { intervaloMinutos: 0 })],

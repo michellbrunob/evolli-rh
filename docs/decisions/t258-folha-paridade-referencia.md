@@ -315,3 +315,22 @@ quando o zero vem da faixa isenta.
     Coluna que já tem outro valor não é trocada por aqui.
   - **Limites:** a escala é o planejado, não o ponto; percentuais de convenção coletiva não são
     considerados. Os valores precisam da conferência do DP e da contabilidade.
+- **Pente fino do módulo (16/12/2026):** todas as telas, janelas, textos, regras e fluxos foram
+  comparados com a referência, que foi usada só para leitura. Os cenários de cálculo rodaram fora
+  dela, com as regras públicas e valores sintéticos: INSS e IRRF sem diferença.
+  - **Regras:** arredondamento e incidências iguais; conflito por célula sem segurar as outras;
+    zero digitado preservado; observação por folha; inclusão fora do período só com confirmação;
+    remoção em lote; alertas de cadastro mudado, contrato fora do mês e salário abaixo do mínimo.
+  - **Colunas:** nova coluna com posição e visibilidade próprias, prévia de como fica na planilha,
+    valor ou quantidade para todos, "recarregar" quando outra pessoa salvou antes. No celular, cada
+    coluna vira um cartão.
+  - **Holerites:** resumo com várias pessoas não pode ser ligado a ninguém; miniatura da página;
+    comparação de proventos, descontos e líquido; busca por CPF; versões retiradas no histórico.
+  - **Saídas depois de gravar:** salvar colunas, enviar holerites, excluir a folha e tirar uma
+    pessoa voltavam a ser barrados por "Aguarde o salvamento terminar". Corrigido, e os testes do
+    módulo passam pela guarda de saída real.
+  - **Continua diferente, por decisão:** enviar para conferência e fechar são passos separados;
+    sem situação "paga"; o holerite é o PDF da contabilidade; sem leitura de página escaneada.
+  - **A confirmar com a contabilidade:** tabela do INSS de 2027 (sem ela, janeiro não calcula INSS
+    nem IRRF); dias do proporcional em fevereiro; proporcional para PJ; incidência da PLR; valores
+    digitados que são copiados quando um mês serve de base.

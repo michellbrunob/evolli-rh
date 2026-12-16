@@ -172,7 +172,7 @@ export const CONFERENCIA: Readonly<
   encargo_divergente: {
     titulo: "INSS ou IRRF diferente do cálculo",
     texto:
-      "O valor lançado está mais de 5 % longe do cálculo de conferência. O valor lançado não muda: confira com a contabilidade.",
+      "O valor lançado está mais de 5% longe do cálculo de conferência. O valor lançado não muda: confira com a contabilidade.",
   },
   calculo_desatualizado: {
     titulo: "Cálculo desatualizado",
@@ -360,4 +360,9 @@ export function textoDoCalculo(r: {
       "sem tabela do INSS para o ano: INSS e IRRF de quem não tem o INSS lançado ficaram sem cálculo",
     );
   return `INSS e IRRF: ${partes.join(" · ")}`;
+}
+
+/** Linha da memória na tela: o “R$” não se separa do número na quebra. */
+export function linhaDaMemoria(linha: string): string {
+  return linha.replace(/R\$ (?=\d)/g, "R$\u00a0").replace(/(\d) %/g, "$1%");
 }

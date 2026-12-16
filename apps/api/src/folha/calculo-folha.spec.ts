@@ -108,7 +108,7 @@ describe("T258 (entrega 4) — cálculo de conferência de INSS e IRRF", () => {
     expect(m.at(-1)).toBe(AVISO_DO_CALCULO);
   });
 
-  it("divergência: acima de 5 %, com tolerância de 5 centavos", () => {
+  it("divergência: acima de 5%, com tolerância de 5 centavos", () => {
     expect(divergente(10000, 10000)).toBe(false);
     expect(divergente(10500, 10000)).toBe(false);
     expect(divergente(10501, 10000)).toBe(true);

@@ -260,7 +260,9 @@ export function PainelDoHistorico({
                     {e.quantidade === null
                       ? ""
                       : e.tipo === "sincronizada"
-                        ? ` · ${plural(e.quantidade, "mudança", "mudanças")}`
+                        ? e.quantidade === 0
+                          ? " · nada mudou"
+                          : ` · ${plural(e.quantidade, "mudança", "mudanças")}`
                         : ` · ${pessoasNoTexto(e.quantidade)}`}
                   </strong>
                   {e.justificativa ? (

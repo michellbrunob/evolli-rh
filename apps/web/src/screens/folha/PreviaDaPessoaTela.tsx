@@ -38,6 +38,7 @@ import {
   JanelaDeJustificativa,
   Voltar,
   exportarPreviaDaPessoa,
+  useSairAposGravar,
   useSairDepoisDeSalvar,
 } from "./comunsDaFolha";
 import {
@@ -69,6 +70,7 @@ import {
   ORIGEM_DO_LANCAMENTO,
   SITUACAO_DA_FOLHA,
   centavosParaCampo,
+  linhaDaMemoria,
   mensagemDoCampo,
   mensagemDoErro,
   textoDoCalculo,
@@ -201,6 +203,7 @@ export function PreviaDaPessoaTela({
     pendente: falhas.size > 0 || digitando !== null,
     salvando,
   });
+  const sairAposGravar = useSairAposGravar(ocupado || salvando);
 
   function fecharJanela() {
     setJanela(null);
@@ -695,7 +698,7 @@ export function PreviaDaPessoaTela({
             <summary>Memória de cálculo do líquido</summary>
             <ul className="folha__memoria">
               {previa.memoria.map((linha, i) => (
-                <li key={i}>{linha}</li>
+                <li key={i}>{linhaDaMemoria(linha)}</li>
               ))}
             </ul>
             <p className="folha__nota">
@@ -919,8 +922,7 @@ export function PreviaDaPessoaTela({
               // Segue na conferência: a próxima, a anterior ou a folha.
               () => {
                 const vai = previa.proxima ?? previa.anterior;
-                if (vai) onAbrirPessoa(vai);
-                else onVoltar();
+                sairAposGravar(() => (vai ? onAbrirPessoa(vai) : onVoltar()));
               },
             )
           }
@@ -1273,7 +1275,7 @@ const ESTADO_DO_CALCULO: Readonly<
   calculado: { rotulo: "Calculado", tom: "success" },
   desatualizado: { rotulo: "Cálculo desatualizado", tom: "warning" },
   digitado: { rotulo: "Lançado à mão", tom: "neutral" },
-  divergente: { rotulo: "Mais de 5 % longe do cálculo", tom: "warning" },
+  divergente: { rotulo: "Mais de 5% longe do cálculo", tom: "warning" },
 };
 
 /** T258 (entrega 4) — como o INSS e o IRRF de conferência foram calculados. */
@@ -1310,7 +1312,7 @@ function ComoCalculou({ calculo }: { readonly calculo: CalculoDaPessoa }) {
               </div>
               <ul className="folha__memoria" aria-label={`Cálculo do ${nome}`}>
                 {item.memoria.map((linha, i) => (
-                  <li key={i}>{linha}</li>
+                  <li key={i}>{linhaDaMemoria(linha)}</li>
                 ))}
               </ul>
             </div>

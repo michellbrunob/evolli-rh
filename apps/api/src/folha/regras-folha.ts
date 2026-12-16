@@ -219,7 +219,7 @@ export interface EntradaDaConferencia {
   ocorrencias: readonly { tipo: string; dias: number; resolvida?: boolean }[];
   /** INSS e IRRF informados pela contabilidade (valor lançado, mesmo 0). */
   encargosInformados: boolean;
-  /** Entrega 4: valor lançado diverge do cálculo de conferência (> 5 %). */
+  /** Entrega 4: valor lançado diverge do cálculo de conferência (> 5%). */
   encargoDivergente?: boolean;
   /** Entrega 4: valor calculado antes ficou diferente do cálculo de hoje. */
   calculoDesatualizado?: boolean;

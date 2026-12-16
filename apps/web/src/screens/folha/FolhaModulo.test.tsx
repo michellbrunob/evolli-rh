@@ -26,6 +26,11 @@ import {
   type PreviaDaPessoa,
   ErroDaFolha,
 } from "../../api/folhaClient";
+import {
+  ProvedorDeEdicoes,
+  RegistroDeEdicoes,
+} from "../../app/edicoesPendentes";
+import { ProvedorDeGuarda } from "../../app/guardaDeSaida";
 import { registrarExportacao } from "../../api/exportacoesClient";
 import type { ClienteDosHolerites } from "../../api/holeritesClient";
 import { baixarArquivo } from "../dashboard/exportacao";
@@ -530,15 +535,20 @@ let cliente: ReturnType<typeof clienteFalso>;
 /** A tela dos holerites tem teste próprio (`holerites/`). */
 const holerites = { lista: vi.fn(() => new Promise<never>(() => undefined)) };
 
+/** Com a guarda de saída de verdade: salvar e sair não pode ser barrado. */
 function montar(hash: string) {
   window.location.hash = hash;
   return render(
-    <FolhaModulo
-      cliente={cliente as unknown as ClienteDaFolha}
-      holerites={holerites as unknown as ClienteDosHolerites}
-      onAbrirFicha={vi.fn()}
-      hoje="2026-12"
-    />,
+    <ProvedorDeEdicoes registro={new RegistroDeEdicoes()}>
+      <ProvedorDeGuarda>
+        <FolhaModulo
+          cliente={cliente as unknown as ClienteDaFolha}
+          holerites={holerites as unknown as ClienteDosHolerites}
+          onAbrirFicha={vi.fn()}
+          hoje="2026-12"
+        />
+      </ProvedorDeGuarda>
+    </ProvedorDeEdicoes>,
   );
 }
 
@@ -1631,7 +1641,7 @@ describe("T258 — colunas da folha (entrega 2)", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Descer Horas extras" }),
     );
-    expect(screen.getByText(/nova ordem em Adicionais/)).toBeInTheDocument();
+    expect(screen.getByText(/Nova ordem em Adicionais/)).toBeInTheDocument();
     expect(screen.getByText("1 alteração não salva")).toBeInTheDocument();
     // Não cabe incidência em descontos.
     expect(screen.queryByRole("checkbox", { name: /em INSS$/ })).toBeNull();
@@ -1812,10 +1822,10 @@ describe("T258 — colunas da folha (entrega 2)", () => {
     );
     expect(
       screen.getByText(
-        /nova coluna Salário base do mês em Adicionais, escondida/,
+        /Nova coluna Salário base do mês em Adicionais, escondida/,
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/nova ordem/)).toBeNull();
+    expect(screen.queryByText(/nova ordem/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() =>
       expect(cliente.salvarColunas).toHaveBeenCalledWith(
@@ -2298,9 +2308,7 @@ describe("cálculo de INSS e IRRF (entrega 4)", () => {
     expect(
       screen.getByText("Cálculo: R$ 155,69 · diferença de R$ 344,31"),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Mais de 5 % longe do cálculo"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Mais de 5% longe do cálculo")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Usar o cálculo" }));
     await waitFor(() =>
       expect(cliente.calcular).toHaveBeenCalledWith(FOLHA_ID, {
@@ -2338,9 +2346,7 @@ describe("cálculo de INSS e IRRF (entrega 4)", () => {
     ).toBeInTheDocument();
     const inss = screen.getByRole("list", { name: "Cálculo do INSS" });
     expect(within(inss).getByText("INSS: R$ 155,69.")).toBeInTheDocument();
-    expect(
-      screen.getByText("Mais de 5 % longe do cálculo"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Mais de 5% longe do cálculo")).toBeInTheDocument();
     expect(screen.getByText("Lançado: R$ 500,00")).toBeInTheDocument();
     expect(
       within(screen.getByRole("list", { name: "Cálculo do IRRF" })).getByText(
@@ -2737,6 +2743,29 @@ describe("tela da pessoa — pente fino", () => {
       screen.getByText("O limite por célula é 999.999,99. Nada mudou."),
     ).toBeInTheDocument();
     expect(cliente.gravarCelulas).not.toHaveBeenCalled();
+  });
+
+  it("tirar a pessoa da folha segue para a próxima, sem a guarda segurar", async () => {
+    await abrir();
+    fireEvent.click(screen.getByRole("button", { name: /^Mais ações/ }));
+    fireEvent.click(
+      await screen.findByRole("menuitem", { name: /^Tirar desta competência/ }),
+    );
+    const janela = await screen.findByRole("dialog", { name: /^Tirar / });
+    fireEvent.change(within(janela).getByRole("textbox"), {
+      target: { value: "Motivo sintético do teste" },
+    });
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Tirar da folha" }),
+    );
+    await waitFor(() =>
+      expect(window.location.hash).toBe(
+        `#/folha/${FOLHA_ID}/pessoas/${PESSOA_2}`,
+      ),
+    );
+    expect(
+      screen.queryByText("Aguarde o salvamento terminar"),
+    ).not.toBeInTheDocument();
   });
 
   it("pessoa que saiu da folha: avisa e volta para a folha", async () => {

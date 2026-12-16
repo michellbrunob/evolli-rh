@@ -9,7 +9,7 @@ import { reaisNoTexto } from "./regras-folha";
  * - hora normal: salário ÷ (jornada da semana × 5), com a jornada do contrato
  *   até o limite legal do mês (44 h; 42 h e 40 h na transição da EC 141/2026);
  * - feriado trabalhado: em dobro (Lei 605/1949, art. 9º; Súmula 146 do TST);
- * - adicional noturno: 20 % entre 22h e 5h, hora de 52 min 30 s (CLT, art. 73);
+ * - adicional noturno: 20% entre 22h e 5h, hora de 52 min 30 s (CLT, art. 73);
  * - DSR sobre o noturno: adicional ÷ dias úteis × domingos e feriados;
  * - sobreaviso: 1/3 da hora (CLT, art. 244, § 2º, por analogia).
  *
@@ -184,9 +184,9 @@ export function sugestoesDaEscala(e: {
       "noturno",
       "Adicional noturno",
       relogio,
-      `Entre 22h e 5h · ${noTexto} horas de 52 min 30 s a 20 %`,
+      `Entre 22h e 5h · ${noTexto} horas de 52 min 30 s a 20%`,
       noturno,
-      `Adicional noturno: ${relogio} entre 22h e 5h, ou ${noTexto} horas de 52 min 30 s, a 20 % da hora`,
+      `Adicional noturno: ${relogio} entre 22h e 5h, ou ${noTexto} horas de 52 min 30 s, a 20% da hora`,
     );
     if (noturno && !e.escala.plantao12x36 && r.diasUteis > 0) {
       const conta = `${reaisNoTexto(noturno)} ÷ ${r.diasUteis} dias úteis × ${r.diasDeRepouso} domingos e feriados`;

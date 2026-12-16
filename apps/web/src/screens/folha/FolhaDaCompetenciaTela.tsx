@@ -46,6 +46,7 @@ import { baixarArquivo } from "../dashboard/exportacao";
 import {
   Avatares,
   type Avisar,
+  useSairAposGravar,
   useSairDepoisDeSalvar,
   type ItemDoMenu,
   JanelaDeJustificativa,
@@ -248,6 +249,7 @@ export function FolhaDaCompetenciaTela({
 
   const salvandoAgora = estado?.estado === "salvando";
   const sair = useSairDepoisDeSalvar(salvandoAgora);
+  const sairAposGravar = useSairAposGravar(ocupado || salvandoAgora);
   const onVoltar = (a: number | null) => sair(() => voltar(a));
   const onAbrirFolha = (id: string) => sair(() => abrirFolha(id));
   const onAbrirPessoa = (id: string) => sair(() => abrirPessoa(id));
@@ -865,7 +867,7 @@ export function FolhaDaCompetenciaTela({
           </p>
           <p>
             Onde já há valor digitado ou informado pela contabilidade, nada
-            muda: se ficar mais de 5 % longe do cálculo, vira alerta. O valor
+            muda: se ficar mais de 5% longe do cálculo, vira alerta. O valor
             oficial é o da contabilidade.
           </p>
         </div>
@@ -1039,7 +1041,7 @@ export function FolhaDaCompetenciaTela({
                   () => cliente.excluir(folha.id, versao),
                   `Folha de ${mes} excluída`,
                   "Não foi possível excluir a folha.",
-                  { depois: () => onVoltar(Number(ano)) },
+                  { depois: () => sairAposGravar(() => voltar(Number(ano))) },
                 )
               }
             >

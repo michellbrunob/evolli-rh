@@ -10,7 +10,7 @@
  * tabela vale até nova lei: usa a mais recente em vigor naquele mês.
  */
 
-/** Alíquotas em milésimos (7,5 % = 75). */
+/** Alíquotas em milésimos (7,5% = 75). */
 export interface TabelaDoInss {
   readonly ano: number;
   readonly faixas: readonly {
@@ -214,7 +214,7 @@ export function salarioProporcional(
 }
 
 /**
- * Valor digitado diverge do cálculo? Acima de 5 % (P-33), com tolerância
+ * Valor digitado diverge do cálculo? Acima de 5% (P-33), com tolerância
  * de 5 centavos; com cálculo zero, qualquer valor acima da tolerância.
  */
 export function divergente(digitado: number, calculado: number): boolean {
@@ -232,7 +232,7 @@ const reais = (c: number) =>
     maximumFractionDigits: 2,
   })}`;
 const pct = (milesimos: number) =>
-  `${(milesimos / 10).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} %`;
+  `${(milesimos / 10).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 
 export const AVISO_DO_CALCULO =
   "Cálculo de conferência do Evolli. O valor oficial é o da contabilidade.";

@@ -123,8 +123,8 @@ describe("T258 (entrega 6) — planilha do mês e do ano", () => {
       "",
     ]);
     expect(primeira.slice(11)).toEqual([
-      { formula: "SUM(F7,H7:I7)", valor: 3100.15, formato: "moeda" },
-      { formula: "SUM(J7)", valor: 270.09, formato: "moeda" },
+      { formula: "SUM(F7,H7,J7)", valor: 3100.15, formato: "moeda" },
+      { formula: "SUM(I7)", valor: 270.09, formato: "moeda" },
       { formula: "L7-M7", valor: 2830.06, formato: "moeda" },
       { formula: "SUM(K7)", valor: 240, formato: "moeda" },
     ]);

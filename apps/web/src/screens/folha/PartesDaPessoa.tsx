@@ -50,6 +50,7 @@ import {
   erroDaCelula,
   formatarQuantidade,
   lerValorDaCelula,
+  textoDaQuantidade,
   textoDoCampo,
 } from "./regrasDaPlanilha";
 import { ORIGEM_DO_LANCAMENTO } from "./textosDaFolha";
@@ -554,7 +555,12 @@ function CampoDaLinha({
   readonly salvando: boolean;
   readonly acoes: AcoesDaLinha;
 }) {
-  const original = preenchido && atual === 0 ? "0,00" : textoDoCampo(atual);
+  const moeda = coluna.formato === "moeda";
+  const original = !moeda
+    ? textoDaQuantidade(atual)
+    : preenchido && atual === 0
+      ? "0,00"
+      : textoDoCampo(atual);
   const [texto, setTexto] = useState(original);
   const [focado, setFocado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -569,7 +575,6 @@ function CampoDaLinha({
     digitado.current = original;
     setTexto(original);
   }, [original, focado]);
-  const moeda = coluna.formato === "moeda";
   return (
     <span
       className={`folha__campo-linha${divergente ? " folha__campo-linha--divergente" : ""}`}

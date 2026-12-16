@@ -226,8 +226,8 @@ export function mudancasDoRascunho(
   return lista;
 }
 
-/** Só entrou uma nova no meio: as antigas seguem na mesma sequência. */
-function mesmaSequencia(
+/** As que já existiam trocaram de lugar entre si (uma nova no meio não conta). */
+export function grupoReordenado(
   originais: readonly RubricaDaFolha[],
   r: RascunhoDasColunas,
   grupo: GrupoDaColuna,
@@ -235,7 +235,7 @@ function mesmaSequencia(
   const agora = linhasDoGrupo(r, grupo).flatMap((l) =>
     l.tipo === "existente" ? [l.id] : [],
   );
-  return !ordemMudou(
+  return ordemMudou(
     originais,
     {
       ...r,
@@ -280,13 +280,7 @@ export function resumoDoRascunho(
   }
   // Trocar duas de lugar é uma mudança só, do grupo.
   for (const g of GRUPOS_DA_COLUNA)
-    if (
-      ordemMudou(originais, r, g.id) &&
-      !(
-        r.novas.some((n) => n.grupo === g.id) &&
-        mesmaSequencia(originais, r, g.id)
-      )
-    )
+    if (grupoReordenado(originais, r, g.id))
       frases.push(`nova ordem em ${g.rotulo}`);
   return { quantas: frases.length, frases };
 }

@@ -74,6 +74,26 @@ export function useSairDepoisDeSalvar(
   };
 }
 
+/**
+ * Sair por conta de uma ação que acabou de ser gravada (excluir, remover,
+ * salvar). Na mesma volta do salvamento a guarda de saída ainda o vê em
+ * andamento e seguraria a tela; aqui a saída roda no efeito seguinte, quando
+ * `ocupado` caiu e a janela da ação já se fechou.
+ */
+export function useSairAposGravar(
+  ocupado: boolean,
+): (sair: () => void) => void {
+  const [saida, setSaida] = useState<{ readonly sair: () => void } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (ocupado || saida === null) return;
+    setSaida(null);
+    saida.sair();
+  }, [ocupado, saida]);
+  return (sair) => setSaida({ sair });
+}
+
 /** Voltar: botão quadrado ao lado do título (o rótulo é o nome dele). */
 export function Voltar({
   rotulo,

@@ -1201,7 +1201,7 @@ export function PlanilhaDaFolha({
               ) : null}
               {celulaSel.divergente ? (
                 <StatusBadge variant="warning">
-                  Mais de 5 % longe do cálculo
+                  Mais de 5% longe do cálculo
                 </StatusBadge>
               ) : null}
               {editar &&
@@ -1490,7 +1490,7 @@ export function PlanilhaDaFolha({
                                   {cel?.divergente && !pendente ? (
                                     <span
                                       className="folha__divergente"
-                                      title={`Mais de 5 % longe do cálculo${cel.calculado != null ? `: ${formatarCentavos(cel.calculado)}` : ""}`}
+                                      title={`Mais de 5% longe do cálculo${cel.calculado != null ? `: ${formatarCentavos(cel.calculado)}` : ""}`}
                                       aria-hidden="true"
                                     >
                                       <IconeAviso tamanho={14} />
