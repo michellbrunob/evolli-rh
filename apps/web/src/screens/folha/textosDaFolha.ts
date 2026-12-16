@@ -239,6 +239,8 @@ const MENSAGEM_POR_CODIGO: Readonly<Record<string, string>> = {
   falta_ciencia: "Confirme que conferiu os alertas antes de fechar.",
   codigo_em_uso: "Já existe uma rubrica com esse código.",
   rubrica_do_sistema: "Rubricas do sistema não podem ser alteradas.",
+  sugestao_mudou:
+    "A escala, o salário ou as colunas mudaram. Os dados foram recarregados: confira a sugestão de novo.",
   rubrica_automatica:
     "Essa rubrica vem do cadastro, de Benefícios ou de Férias e ausências. Ajuste o lançamento que já existe.",
   ja_lancado: "Essa rubrica já tem valor para a pessoa. Ajuste o lançamento.",

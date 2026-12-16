@@ -18,6 +18,7 @@
  *   GET   /v1/folha/:folhaId/pessoas/:folhaPessoaId     prévia individual
  *   POST  /v1/folha/:folhaId/pessoas/:folhaPessoaId/remover
  *   POST  /v1/folha/:folhaId/pessoas/:folhaPessoaId/lancamentos
+ *   GET   /v1/folha/:folhaId/pessoas/:folhaPessoaId/escala
  *   POST  /v1/folha/:folhaId/pessoas/:folhaPessoaId/observacao
  *   GET   /v1/folha/:folhaId/pessoas/:folhaPessoaId/pdf
  *   GET   /v1/folha/:folhaId/resumo/pdf
@@ -192,6 +193,25 @@ export interface CelulaParaGravar {
   /** O valor que a pessoa viu (centavos; quantidade em centésimos). */
   readonly de: number;
   readonly para: number;
+  /** Veio de "Da escala do mês": o servidor confere e guarda a conta. */
+  readonly sugestao?: SugestaoDaEscala["id"];
+}
+
+/** T258 (P-41) — o que a escala publicada sugere para a folha. */
+export interface SugestaoDaEscala {
+  readonly id: "dias" | "feriado" | "noturno" | "dsr_noturno" | "sobreaviso";
+  readonly rotulo: string;
+  readonly quantidade: string;
+  readonly detalhe: string;
+  readonly centavos: number | null;
+  readonly coluna: { readonly rubricaId: string; readonly nome: string } | null;
+}
+
+export interface EscalaDaPessoa {
+  readonly publicadaEm: string;
+  readonly diasPublicados: number;
+  readonly cobreOMes: boolean;
+  readonly sugestoes: readonly SugestaoDaEscala[];
 }
 
 export interface ConflitoDeCelula {
@@ -641,6 +661,10 @@ export const folhaClient = {
   pessoa: (folhaId: string, folhaPessoaId: string) =>
     pedir<PreviaDaPessoa>(
       `${f(folhaId)}/pessoas/${encodeURIComponent(folhaPessoaId)}`,
+    ),
+  escalaDaPessoa: (folhaId: string, folhaPessoaId: string) =>
+    pedir<{ escala: EscalaDaPessoa | null }>(
+      `${f(folhaId)}/pessoas/${encodeURIComponent(folhaPessoaId)}/escala`,
     ),
   observacao: (folhaId: string, folhaPessoaId: string, texto: string) =>
     pedir<{ observacao: string | null }>(

@@ -81,6 +81,14 @@ import {
 } from "./faltas-na-folha";
 import { VINCULOS_COM_DESCONTO_DE_FALTA } from "../pessoas/ausencias/desconto-das-faltas";
 import { STATUS_QUE_VALEM } from "../pessoas/escala/ausencias-que-valem";
+import { INICIO_TRANSICAO_PADRAO } from "../pessoas/escala/escala-regras.service";
+import { carregarResumoDaEscala } from "../pessoas/escala/resumo-da-escala";
+import {
+  type IdDaSugestao,
+  IDS_DAS_SUGESTOES,
+  type SugestaoDaEscala,
+  sugestoesDaEscala,
+} from "./sugestoes-da-escala";
 import { pdfDaPrevia } from "./pdf-da-previa";
 import { pdfDoResumo } from "./pdf-do-resumo";
 
@@ -108,6 +116,21 @@ const AUTOMATICAS: ReadonlySet<OrigemLancamentoFolha> = new Set([
   "beneficio",
   "ausencia",
 ]);
+/** A memória do que se digita na planilha. */
+function memoriaDoDigitado(origem: OrigemLancamentoFolha): string {
+  return origem === "contabilidade"
+    ? "Valor informado pela contabilidade, digitado na planilha. O Evolli não calcula esta coluna (DF-03)."
+    : "Digitado na planilha pelo RH/DP nesta competência.";
+}
+
+/** "Da escala do mês": a conta (`memoria`) só vai para o lançamento. */
+export interface EscalaDaPessoaApi {
+  publicadaEm: string;
+  diasPublicados: number;
+  cobreOMes: boolean;
+  sugestoes: Omit<SugestaoDaEscala, "memoria">[];
+}
+
 /** Faltas e DSR descontados saem da base (P-32). */
 const FALTAS_OU_DSR = /^(FALTAS?|DSR|AUSENCIA_FALTAS|AUSENCIA_DSR)$/;
 
@@ -1936,7 +1959,18 @@ export class FolhaService {
       rubricaId: x.rubricaId as string,
       de: x.de as number,
       para: x.para as number,
+      sugestao: x.sugestao as IdDaSugestao | undefined,
     }));
+    // Sugestão da escala: uma célula por vez, conferida com a escala de agora.
+    if (
+      celulas.some(
+        (x) =>
+          x.sugestao !== undefined &&
+          (celulas.length > 1 ||
+            !(IDS_DAS_SUGESTOES as readonly string[]).includes(x.sugestao)),
+      )
+    )
+      erros.push({ campo: "celulas.sugestao", motivo: "invalido" });
     for (const x of celulas) {
       if (typeof x.folhaPessoaId !== "string" || !UUID_V4.test(x.folhaPessoaId))
         erros.push({ campo: "celulas.folhaPessoaId", motivo: "invalido" });
@@ -1955,6 +1989,22 @@ export class FolhaService {
       erros.push({ campo: "celulas", motivo: "invalido" });
     if (erros.length > 0) recusarCamposDaFolha(erros);
     const forcar = corpo.forcar === true;
+    let memoriaDaSugestao: string | null = null;
+    const pedida = celulas[0]!;
+    if (pedida.sugestao !== undefined) {
+      const { sugestoes } = await this.montarSugestoes(
+        folhaId,
+        pedida.folhaPessoaId,
+        ctx,
+      );
+      const s = sugestoes.find((y) => y.id === pedida.sugestao);
+      if (
+        s?.coluna?.rubricaId !== pedida.rubricaId ||
+        s.centavos !== pedida.para
+      )
+        throw new RecusaDaFolhaException("sugestao_mudou");
+      memoriaDaSugestao = s.memoria;
+    }
 
     class ComConflito extends Error {
       constructor(readonly conflitos: ConflitoDeCelulaApi[]) {
@@ -2073,7 +2123,12 @@ export class FolhaService {
                   : "manual";
             await tx.folhaLancamento.update({
               where: { id: l.id },
-              data: { valor, origem },
+              // Outro valor, outra conta: a memória acompanha.
+              data: {
+                valor,
+                origem,
+                memoria: memoriaDaSugestao ?? memoriaDoDigitado(origem),
+              },
             });
             await tx.folhaLancamentoHistorico.create({
               data: {
@@ -2107,10 +2162,7 @@ export class FolhaService {
                 rubricaId: r.id,
                 valor,
                 origem,
-                memoria:
-                  origem === "contabilidade"
-                    ? "Valor informado pela contabilidade, digitado na planilha. O Evolli não calcula esta coluna (DF-03)."
-                    : "Digitado na planilha pelo RH/DP nesta competência.",
+                memoria: memoriaDaSugestao ?? memoriaDoDigitado(origem),
                 criadoPorId: ctx.actor.id,
               },
             });
@@ -3532,19 +3584,7 @@ export class FolhaService {
     });
     const primeira = resumo[0];
     // Salário do cadastro e o proporcional da admissão no mês (P-34).
-    const salario = await this.prisma.alteracaoSalarial.findFirst({
-      where: {
-        empresaId,
-        vinculoId: p.vinculoId,
-        removidaEm: null,
-        vigenciaInicio: { lte: fimDaCompetencia(c) },
-      },
-      orderBy: [{ vigenciaInicio: "desc" }, { criadoEm: "desc" }],
-      select: { salarioBruto: true },
-    });
-    const cheio = salario
-      ? (centavosDoDecimal(salario.salarioBruto) ?? 0)
-      : null;
+    const cheio = await this.salarioVigente(empresaId, p.vinculoId, c);
     const admissao = p.dataAdmissao;
     const prop =
       cheio !== null && admissao && admissao.startsWith(c)
@@ -3822,6 +3862,89 @@ export class FolhaService {
       proxima: ativas[i + 1]?.folhaPessoaId ?? null,
       permissoes: { editar: this.podeEditar(ctx) && f.situacao === "aberta" },
     };
+  }
+
+  /**
+   * "Da escala do mês" (P-41): o que a escala publicada da pessoa sugere
+   * para a folha, ou `null` quando ela não tem escala publicada no mês.
+   */
+  async escalaDaPessoa(
+    folhaId: string,
+    folhaPessoaId: string,
+    ctx: Ctx,
+  ): Promise<{ escala: EscalaDaPessoaApi | null }> {
+    const r = await this.montarSugestoes(folhaId, folhaPessoaId, ctx);
+    await this.consulta(ctx, this.empresa(ctx), "folha_pessoa", folhaPessoaId);
+    return {
+      escala: r.escala
+        ? {
+            publicadaEm: r.escala.publicadaEm.toISOString(),
+            diasPublicados: r.escala.resumo.diasPublicados,
+            cobreOMes: r.escala.resumo.cobreTudo,
+            sugestoes: r.sugestoes.map(({ memoria: _, ...s }) => s),
+          }
+        : null,
+    };
+  }
+
+  private async montarSugestoes(
+    folhaId: string,
+    folhaPessoaId: string,
+    ctx: Ctx,
+  ) {
+    const empresaId = this.empresa(ctx);
+    const carregado = await this.carregarFolha(folhaId, empresaId);
+    const { c, ativas } = carregado;
+    const p = ativas.find((x) => x.folhaPessoaId === folhaPessoaId);
+    if (!p) throw new NotFoundException();
+    const primeiroDia = dia(inicioDaCompetencia(c))!;
+    const escala = await carregarResumoDaEscala(
+      this.prisma,
+      empresaId,
+      p.vinculoId,
+      primeiroDia,
+      dia(fimDaCompetencia(c))!,
+    );
+    if (!escala) return { escala, sugestoes: [] };
+    const [planilha, salario, regras] = await Promise.all([
+      this.montarPlanilha(folhaId, empresaId, ctx, carregado),
+      this.salarioVigente(empresaId, p.vinculoId, c),
+      this.prisma.escalaRegras.findUnique({
+        where: { empresaId },
+        select: { inicioTransicao: true },
+      }),
+    ]);
+    return {
+      escala,
+      sugestoes: sugestoesDaEscala({
+        escala,
+        tipoVinculo: p.tipoVinculo,
+        salario,
+        primeiroDia,
+        inicioTransicao:
+          dia(regras?.inicioTransicao ?? null) ?? INICIO_TRANSICAO_PADRAO,
+        colunas: planilha.colunas,
+      }),
+    };
+  }
+
+  /** O salário do cadastro vigente no fim do mês, em centavos. */
+  private async salarioVigente(
+    empresaId: string,
+    vinculoId: string,
+    c: Competencia,
+  ): Promise<number | null> {
+    const s = await this.prisma.alteracaoSalarial.findFirst({
+      where: {
+        empresaId,
+        vinculoId,
+        removidaEm: null,
+        vigenciaInicio: { lte: fimDaCompetencia(c) },
+      },
+      orderBy: [{ vigenciaInicio: "desc" }, { criadoEm: "desc" }],
+      select: { salarioBruto: true },
+    });
+    return s ? (centavosDoDecimal(s.salarioBruto) ?? 0) : null;
   }
 
   async historico(folhaId: string, ctx: Ctx): Promise<EventoDaFolhaApi[]> {

@@ -383,6 +383,24 @@ export class FolhaController {
     enviarPdf(res, p.nome, p.bytes);
   }
 
+  @Get(":folhaId/pessoas/:folhaPessoaId/escala")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "read")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "O que a escala publicada sugere para a folha" })
+  escalaDaPessoa(
+    @Param("folhaId", UUID) folhaId: string,
+    @Param("folhaPessoaId", UUID) folhaPessoaId: string,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.folha.escalaDaPessoa(
+      folhaId,
+      folhaPessoaId,
+      this.ctx(actor, req),
+    );
+  }
+
   @Post(":folhaId/pessoas/:folhaPessoaId/observacao")
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("folha_pagamento", "alter")

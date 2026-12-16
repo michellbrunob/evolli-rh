@@ -13,6 +13,7 @@ import type {
   ItemDoCalculo,
   LancamentoDaFolha,
   OcorrenciaDaPessoa,
+  SugestaoDaEscala,
   PreviaDaPessoa,
   ResultadoDoCalculo,
   RubricaDaFolha,
@@ -47,6 +48,7 @@ import {
   UltimosMeses,
   maiorDesconto,
 } from "./PartesDaPessoa";
+import { DaEscalaDoMes } from "./DaEscalaDoMes";
 import { BLOCOS, efeitoNoLiquido, rotuloDaColuna } from "./regrasDaPessoa";
 import {
   CONFERENCIA,
@@ -190,13 +192,22 @@ export function PreviaDaPessoaTela({
     de: number,
     para: number,
     desfazendo = false,
+    sugestao?: SugestaoDaEscala["id"],
   ) {
     if (gravando) return;
     setGravando(true);
     setMensagem(null);
     try {
       const r = await cliente.gravarCelulas(folhaId, {
-        celulas: [{ folhaPessoaId, rubricaId: c.id, de, para }],
+        celulas: [
+          {
+            folhaPessoaId,
+            rubricaId: c.id,
+            de,
+            para,
+            ...(sugestao ? { sugestao } : {}),
+          },
+        ],
       });
       if (r.ok) setSalvo(desfazendo ? null : { coluna: c, de, para });
       else {
@@ -538,6 +549,22 @@ export function PreviaDaPessoaTela({
             digitando={digitando}
           />
           {p.calculo ? <ComoCalculou calculo={p.calculo} /> : null}
+          <DaEscalaDoMes
+            cliente={cliente}
+            previa={previa}
+            editar={editar}
+            ocupado={gravando || ocupado}
+            onUsar={(c, s) =>
+              void gravar(
+                c,
+                previa.celulas[c.id]?.centavos ?? 0,
+                s.centavos ?? 0,
+                false,
+                s.id,
+              )
+            }
+            onAviso={onAviso}
+          />
           <DadosDoCadastro
             previa={previa}
             editar={editar}

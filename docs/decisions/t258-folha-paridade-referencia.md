@@ -302,3 +302,16 @@ quando o zero vem da faixa isenta.
     registro; período em dois meses é aceito e dividido.
   - **Limites:** no 12x36 o descanso segue a mesma conta; feriados móveis que não estejam em
     Feriados da empresa não entram; atrasos e faltas de parte do dia ficam fora.
+- **Sugestões da escala (16/12/2026):** na tela da pessoa, o cartão "Da escala de {mês}" mostra o
+  que a escala **publicada** indica para a folha (P-41). São sugestões: nada entra sozinho.
+  - **Itens:** dias trabalhados; feriado trabalhado (em dobro); adicional noturno (22h às 5h, hora
+    de 52 min 30 s, 20 %); descanso sobre o noturno; sobreaviso (1/3 da hora). Dias com ausência
+    aprovada ou fora do vínculo não contam.
+  - **Hora normal:** salário do cadastro ÷ (jornada da semana × 5), até o limite legal do mês
+    (44 h, depois 42 h e 40 h na transição definida em Regras da escala).
+  - **12x36:** sem feriado nem descanso sobre o noturno. Estágio e PJ veem só os dias.
+  - **Usar:** grava na coluna visível de mesmo assunto, com a conta na memória; o servidor refaz a
+    conta e recusa se a escala, o salário ou as colunas mudaram. Sem coluna visível, "Copiar".
+    Coluna que já tem outro valor não é trocada por aqui.
+  - **Limites:** a escala é o planejado, não o ponto; percentuais de convenção coletiva não são
+    considerados. Os valores precisam da conferência do DP e da contabilidade.

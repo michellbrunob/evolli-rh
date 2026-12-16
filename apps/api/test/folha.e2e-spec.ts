@@ -2202,4 +2202,158 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       expect(JSON.stringify(sim.body)).not.toContain("3000");
     });
   });
+
+  describe("paridade — sugestões da escala", () => {
+    type Sug = {
+      id: string;
+      centavos: number | null;
+      coluna: { rubricaId: string } | null;
+      memoria?: string;
+    };
+    let folha: string;
+    let vigia: { id: string; vinculoId: string };
+    let fp: string;
+    const ler = async (cred: Credencial = rhA) =>
+      (await get(`/v1/folha/${folha}/pessoas/${fp}/escala`, cred).expect(200))
+        .body.escala as {
+        diasPublicados: number;
+        cobreOMes: boolean;
+        sugestoes: Sug[];
+      } | null;
+    const diaDaEscala = async (dia: string, camada: string, extra: object) => {
+      const { id } = await prisma.accessUser.findFirstOrThrow({
+        where: { email: "rh.fola@example.test" },
+        select: { id: true },
+      });
+      await prisma.escalaDia.create({
+        data: {
+          colaboradorId: vigia.id,
+          empresaId: empresaA,
+          dia: new Date(`${dia}T00:00:00Z`),
+          camada,
+          tipo: "trabalho",
+          periodos: [{ inicio: "22:00", fim: "05:00" }],
+          criadoPorUserId: id,
+          atualizadoPorUserId: id,
+          ...extra,
+        },
+      });
+    };
+
+    it("só a escala publicada sugere; sem publicação não há cartão", async () => {
+      vigia = await admitir(empresaA, rhA, "2200.00");
+      folha = (
+        await post("/v1/folha/competencias", rhA)
+          .send({ competencia: "2026-10" })
+          .expect(201)
+      ).body.folhaId;
+      fp = pessoaDe(await detalhe(folha), vigia.vinculoId).folhaPessoaId;
+      await diaDaEscala("2026-10-06", "rascunho", {});
+      expect(await ler()).toBeNull();
+      await diaDaEscala("2026-10-06", "publicado", {});
+      // 12/10 é feriado nacional.
+      await diaDaEscala("2026-10-12", "publicado", {
+        periodos: [{ inicio: "08:00", fim: "17:00" }],
+        intervaloMinutos: 60,
+        sobreaviso: [{ inicio: "18:00", fim: "21:00" }],
+      });
+      // Dia com falta aprovada não conta.
+      await diaDaEscala("2026-10-07", "publicado", {});
+      await post("/v1/ausencias", rhA)
+        .send({
+          colaboradorId: vigia.id,
+          tipo: "falta_justificada",
+          inicio: "2026-10-07",
+          fim: "2026-10-07",
+          aprovada: true,
+        })
+        .expect(201);
+      const e = (await ler())!;
+      expect(e).toMatchObject({ diasPublicados: 3, cobreOMes: false });
+      const por = Object.fromEntries(
+        e.sugestoes.map((s) => [s.id, s.centavos]),
+      );
+      const hora = por.sobreaviso!;
+      // Sobreaviso de 3 h a 1/3 = uma hora; o feriado são 8 h em dobro.
+      expect(por).toEqual({
+        dias: null,
+        feriado: expect.any(Number),
+        noturno: expect.any(Number),
+        dsr_noturno: expect.any(Number),
+        sobreaviso: hora,
+      });
+      expect(Math.abs(por.feriado! - hora * 16)).toBeLessThanOrEqual(8);
+      expect(Math.abs(por.noturno! - hora * 1.6)).toBeLessThanOrEqual(1);
+      expect(JSON.stringify(e)).not.toContain("memoria");
+      // Nada entra sozinho.
+      expect(
+        pessoaDe(await detalhe(folha), vigia.vinculoId).totais.proventos,
+      ).toBe(220000);
+    });
+
+    it("usar grava o valor com a conta; valor diferente ou velho é recusado", async () => {
+      // A coluna nasce fora da folha: sem ela visível, nada a usar.
+      const achar = async () =>
+        (await ler())!.sugestoes.find((s) => s.id === "noturno")!;
+      expect((await achar()).coluna).toBeNull();
+      const cols = (await get("/v1/folha/colunas", rhA).expect(200)).body as {
+        versao: number;
+        colunas: { id: string; codigo: string }[];
+      };
+      const adicional = cols.colunas.find(
+        (c) => c.codigo === "ADICIONAL_NOTURNO",
+      )!;
+      await post("/v1/folha/colunas", rhA)
+        .send({
+          versao: cols.versao,
+          mudancas: [{ id: adicional.id, ativa: true }],
+        })
+        .expect(200);
+      const s = await achar();
+      expect(s.coluna!.rubricaId).toBe(adicional.id);
+      const usar = (para: number, extra: object = {}, cred = rhA) =>
+        post(`/v1/folha/${folha}/celulas`, cred).send({
+          celulas: [
+            {
+              folhaPessoaId: fp,
+              rubricaId: adicional.id,
+              de: 0,
+              para,
+              sugestao: "noturno",
+              ...extra,
+            },
+          ],
+        });
+      const errado = await usar(s.centavos! + 1).expect(409);
+      expect(errado.body.codigo).toBe("sugestao_mudou");
+      await usar(s.centavos!, { sugestao: "outra" }).expect(422);
+      expect((await usar(s.centavos!, {}, financeiroA)).status).toBe(403);
+      const ok = await usar(s.centavos!).expect(200);
+      expect(ok.body.ok).toBe(true);
+      const memoria = async () =>
+        (
+          await prisma.folhaLancamento.findFirstOrThrow({
+            where: {
+              folhaPessoaId: fp,
+              rubricaId: adicional.id,
+              removidoEm: null,
+            },
+          })
+        ).memoria;
+      expect(await memoria()).toContain("Sugerido pela escala publicada.");
+      // Digitado por cima: a conta antiga não fica.
+      await usar(5000, { de: s.centavos!, sugestao: undefined }).expect(200);
+      expect(await memoria()).toBe(
+        "Digitado na planilha pelo RH/DP nesta competência.",
+      );
+    });
+
+    it("financeiro lê; gestor e outra empresa, não", async () => {
+      expect((await ler(financeiroA))!.sugestoes.length).toBeGreaterThan(0);
+      const rota = `/v1/folha/${folha}/pessoas/${fp}/escala`;
+      expect([403, 404]).toContain((await get(rota, gestorA)).status);
+      await get(rota, rhB).expect(404);
+      expect((await agent().get(rota)).status).toBe(401);
+    });
+  });
 });

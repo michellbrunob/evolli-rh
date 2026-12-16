@@ -1689,6 +1689,38 @@
   margin: 0;
 }
 
+/* "Da escala do mês": uma sugestão por linha, com a ação à direita. */
+.folha__sugestoes {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.folha__sugestoes li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding-block: var(--space-sm);
+  border-top: 1px solid var(--divisor-cor);
+}
+
+.folha__sugestoes li > :last-child:not(.folha__item) {
+  flex: none;
+}
+
+.folha__sugestao-topo strong,
+.folha__sugestao-valor {
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.folha__sugestao-lancada {
+  color: var(--status-success-ink);
+  font-weight: 500;
+}
+
 .folha__observacao {
   margin: 0;
   white-space: pre-wrap;

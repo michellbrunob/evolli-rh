@@ -485,6 +485,7 @@ function clienteFalso(): ClienteFalso {
     sincronizar: vi.fn().mockResolvedValue({ mudancas: 0 }),
     incluirPessoas: vi.fn().mockResolvedValue({ incluidas: 1 }),
     pessoa: vi.fn().mockResolvedValue(previaSintetica()),
+    escalaDaPessoa: vi.fn().mockResolvedValue({ escala: null }),
     removerPessoa: vi.fn().mockResolvedValue(undefined),
     lancar: vi.fn().mockResolvedValue({ lancamentoId: "l9" }),
     alterarLancamento: vi.fn().mockResolvedValue(undefined),
@@ -2300,5 +2301,124 @@ describe("tela da pessoa (entrega 5)", () => {
         "previa-2026-11-M1.xlsx",
       ),
     );
+  });
+});
+
+describe("sugestões da escala (P-41)", () => {
+  const escala = (sugestoes: object[]) => ({
+    escala: {
+      publicadaEm: "2026-11-01T12:00:00.000Z",
+      diasPublicados: 30,
+      cobreOMes: true,
+      sugestoes: [
+        {
+          id: "dias",
+          rotulo: "Dias trabalhados",
+          quantidade: "20",
+          detalhe: "Pela escala publicada, sem férias e ausências",
+          centavos: null,
+          coluna: null,
+        },
+        ...sugestoes,
+      ],
+    },
+  });
+  const noturno = (extra: object = {}) => ({
+    id: "noturno",
+    rotulo: "Adicional noturno",
+    quantidade: "7h",
+    detalhe: "Entre 22h e 5h",
+    centavos: 1600,
+    coluna: { rubricaId: "r5", nome: "Horas extras" },
+    ...extra,
+  });
+  const abrir = () => montar(`#/folha/${FOLHA_ID}/pessoas/${PESSOA_1}`);
+
+  it("usar grava na coluna, dizendo de onde veio; sem coluna, copia o número", async () => {
+    const copiar = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: copiar },
+    });
+    cliente.escalaDaPessoa.mockResolvedValue(
+      escala([
+        noturno(),
+        noturno({
+          id: "sobreaviso",
+          rotulo: "Sobreaviso",
+          centavos: 1000,
+          coluna: null,
+        }),
+      ]),
+    );
+    cliente.gravarCelulas.mockResolvedValue({ ok: true, conflitos: [] });
+    abrir();
+    const cartao = await screen.findByRole("region", {
+      name: "Da escala de novembro de 2026",
+    });
+    expect(within(cartao).getAllByRole("listitem")).toHaveLength(3);
+    expect(
+      within(cartao).getByText(/Publicada em 01\/11\/2026 · são sugestões/),
+    ).toBeInTheDocument();
+    fireEvent.click(within(cartao).getByRole("button", { name: /^Copiar/ }));
+    await waitFor(() => expect(copiar).toHaveBeenCalledWith("10,00"));
+    fireEvent.click(within(cartao).getByRole("button", { name: /^Usar/ }));
+    await waitFor(() =>
+      expect(cliente.gravarCelulas).toHaveBeenCalledWith(FOLHA_ID, {
+        celulas: [
+          {
+            folhaPessoaId: PESSOA_1,
+            rubricaId: "r5",
+            de: 0,
+            para: 1600,
+            sugestao: "noturno",
+          },
+        ],
+      }),
+    );
+  });
+
+  it("já lançada ou com outro valor não oferece usar; só leitura, nenhuma ação", async () => {
+    const p = previaSintetica();
+    const comValor = (centavos: number, editar = true) => ({
+      ...p,
+      permissoes: { editar },
+      celulas: { ...p.celulas, r5: { ...p.celulas.r5!, centavos } },
+    });
+    cliente.escalaDaPessoa.mockResolvedValue(escala([noturno()]));
+    cliente.pessoa.mockResolvedValue(comValor(1600));
+    const { unmount } = abrir();
+    expect(await screen.findByText("Lançado")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Usar R/ })).toBeNull();
+    unmount();
+    cliente.pessoa.mockResolvedValue(comValor(5000));
+    const outra = abrir();
+    expect(await screen.findByText("Já tem outro valor")).toBeInTheDocument();
+    outra.unmount();
+    cliente.pessoa.mockResolvedValue(comValor(0, false));
+    abrir();
+    expect(await screen.findByText("Adicional noturno")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^(Usar|Copiar) / }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "Abrir a escala de trabalho" }),
+    ).toBeNull();
+  });
+
+  it("sem escala publicada, sem cartão; erro oferece tentar de novo", async () => {
+    const { unmount } = abrir();
+    await screen.findByRole("heading", { name: "Dados do cadastro" });
+    expect(screen.queryByText(/Da escala de/)).toBeNull();
+    unmount();
+    cliente.escalaDaPessoa.mockRejectedValueOnce(new Error("x"));
+    abrir();
+    const antes = await screen.findByText(
+      "Não foi possível ler a escala publicada.",
+    );
+    cliente.escalaDaPessoa.mockResolvedValue(escala([]));
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("Dias trabalhados")).toBeInTheDocument();
+    expect(antes).not.toBeInTheDocument();
   });
 });

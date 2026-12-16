@@ -26,6 +26,7 @@ export type CodigoDaFolha =
   | "coluna_nao_excluivel"
   | "coluna_em_outro_grupo"
   | "celula_bloqueada"
+  | "sugestao_mudou"
   // Entrega 7 — holerites.
   | "holerite_sem_arquivo"
   | "holerite_grande"
@@ -66,6 +67,7 @@ const STATUS: Record<CodigoDaFolha, HttpStatus> = {
   coluna_nao_excluivel: HttpStatus.UNPROCESSABLE_ENTITY,
   coluna_em_outro_grupo: HttpStatus.CONFLICT,
   celula_bloqueada: HttpStatus.UNPROCESSABLE_ENTITY,
+  sugestao_mudou: HttpStatus.CONFLICT,
   holerite_sem_arquivo: HttpStatus.CONFLICT,
   holerite_grande: HttpStatus.PAYLOAD_TOO_LARGE,
   holerite_nao_e_pdf: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -102,6 +104,8 @@ export const MENSAGEM_DA_FOLHA: Record<CodigoDaFolha, string> = {
     "Só as colunas criadas pelo RH podem ser excluídas. As outras podem ser escondidas.",
   coluna_em_outro_grupo:
     "Uma coluna excluída com esse nome era de outro tipo (ganho, desconto ou custo). Use outro nome.",
+  sugestao_mudou:
+    "A escala, o salário ou as colunas mudaram. Confira a sugestão de novo.",
   celula_bloqueada:
     "Este valor não se muda na planilha. Ajuste na tela da pessoa, com o porquê.",
   holerite_sem_arquivo:
