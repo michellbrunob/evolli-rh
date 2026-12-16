@@ -80,6 +80,12 @@ export function AvisoDeVersaoNova({
 
   const releaseId = nova?.releaseId ?? null;
   const rotuloNovo = nova?.versao ? rotuloDaVersao(nova.versao) : null;
+  // T261 — publicação sem troca de número (homologação): é uma atualização
+  // da versão que a pessoa já usa, não uma versão nova.
+  const mesmaVersao = nova !== null && nova.versao === releaseDoBundle.versao;
+  const titulo = mesmaVersao
+    ? "Atualização do Evolli disponível"
+    : "Nova versão do Evolli disponível";
 
   // Release nova: abre o aviso só na primeira vez desta sessão.
   useEffect(() => {
@@ -90,13 +96,9 @@ export function AvisoDeVersaoNova({
     }
     if (marcarComoAvisada(releaseId)) {
       setAberto(true);
-      setAnuncio(
-        rotuloNovo
-          ? `Nova versão do Evolli disponível: ${rotuloNovo}.`
-          : "Nova versão do Evolli disponível.",
-      );
+      setAnuncio(rotuloNovo ? `${titulo}: ${rotuloNovo}.` : `${titulo}.`);
     }
-  }, [releaseId, rotuloNovo]);
+  }, [releaseId, rotuloNovo, titulo]);
 
   // A pendência acabou: a explicação deixa de valer.
   const semPendencia =
@@ -158,12 +160,14 @@ export function AvisoDeVersaoNova({
               tabIndex={-1}
               ref={tituloRef}
             >
-              Nova versão do Evolli disponível
+              {titulo}
             </h2>
             <p className="aviso-versao__texto" id={textoId}>
-              {rotuloNovo
-                ? `A versão ${rotuloNovo} foi publicada. `
-                : "Uma versão nova foi publicada. "}
+              {rotuloNovo === null
+                ? "Uma versão nova foi publicada. "
+                : mesmaVersao
+                  ? `Saiu uma atualização da ${rotuloNovo}. `
+                  : `A versão ${rotuloNovo} foi publicada. `}
               Atualize quando for um bom momento: nada é recarregado sem você
               pedir.
             </p>
@@ -204,7 +208,7 @@ export function AvisoDeVersaoNova({
             ref={reabrirRef}
             onClick={reabrir}
           >
-            Nova versão disponível
+            {mesmaVersao ? "Atualização disponível" : "Nova versão disponível"}
           </Button>
         </div>
       )}
