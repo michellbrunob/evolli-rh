@@ -2753,6 +2753,47 @@
   min-width: 8.5rem;
 }
 
+/* Título de coluna comprido quebra a linha em vez de sair cortado. */
+.folha__tabela-planilha thead tr + tr .folha__valor {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+/*
+ * Colunas fixas vizinhas caem em fração de pixel: a sombra da mesma cor do
+ * fundo cobre a fresta por onde os valores apareciam ao rolar para o lado.
+ */
+.folha__tabela-planilha .folha__marca,
+.folha__tabela-planilha .folha__fixa-esq,
+.folha__tabela-planilha .folha__linha-menu {
+  --fundo-fixa: var(--surface-canvas);
+  box-shadow: -2px 0 0 var(--fundo-fixa);
+}
+
+.folha__tabela-planilha .folha__linha-menu {
+  box-shadow:
+    -2px 0 0 var(--fundo-fixa),
+    2px 0 0 var(--fundo-fixa);
+}
+
+.folha__tabela-planilha :is(thead, tfoot) .folha__marca,
+.folha__tabela-planilha :is(thead, tfoot) .folha__fixa-esq,
+.folha__tabela-planilha :is(thead, tfoot) .folha__linha-menu {
+  --fundo-fixa: var(--surface-neutral);
+}
+
+.folha__tabela-planilha .folha__grupos > .folha__fixa-esq {
+  box-shadow:
+    -2px 0 0 var(--fundo-fixa),
+    0 -2px 0 var(--fundo-fixa);
+}
+
+.folha__tabela-planilha .folha__linha--marcada > .folha__marca,
+.folha__tabela-planilha .folha__linha--marcada > .folha__fixa-esq,
+.folha__tabela-planilha .folha__linha--marcada > .folha__linha-menu {
+  --fundo-fixa: var(--estado-selecao-superficie);
+}
+
 .folha__resultado {
   color: var(--color-action);
 }
