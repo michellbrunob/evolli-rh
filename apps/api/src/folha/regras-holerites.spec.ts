@@ -20,6 +20,31 @@ const leitura = {
   sugestoes: [ID],
 };
 
+/** Só o líquido, nos dois lados. */
+const difere = (
+  tipo: Parameters<typeof diferencaParaAFolha>[0],
+  lido: number | null,
+  folha: number | null,
+) =>
+  diferencaParaAFolha(
+    tipo,
+    { proventos: null, descontos: null, liquido: lido },
+    { proventos: null, descontos: null, liquido: folha },
+  );
+
+it("proventos ou descontos diferentes também são diferença", () => {
+  const folha = { proventos: 300000, descontos: 50000, liquido: 250000 };
+  expect(diferencaParaAFolha("mensal", folha, folha)).toBe(false);
+  expect(
+    diferencaParaAFolha(
+      "mensal",
+      { proventos: 310000, descontos: 60000, liquido: 250000 },
+      folha,
+    ),
+  ).toBe(true);
+  expect(diferencaParaAFolha("mensal", folha, null)).toBe(false);
+});
+
 describe("T258 — regras dos holerites", () => {
   it("aceita a leitura na forma certa, sem repetir aviso", () => {
     expect(leituraValida(leitura)).toEqual({
@@ -55,12 +80,12 @@ describe("T258 — regras dos holerites", () => {
   });
 
   it("diferença só no mensal e acima de 5 centavos", () => {
-    expect(diferencaParaAFolha("mensal", 250005, 250000)).toBe(false);
-    expect(diferencaParaAFolha("mensal", 250006, 250000)).toBe(true);
-    expect(diferencaParaAFolha("mensal", 249994, 250000)).toBe(true);
-    expect(diferencaParaAFolha("mensal", null, 250000)).toBe(false);
-    expect(diferencaParaAFolha("mensal", 250000, null)).toBe(false);
-    expect(diferencaParaAFolha("ferias", 1, 250000)).toBe(false);
+    expect(difere("mensal", 250005, 250000)).toBe(false);
+    expect(difere("mensal", 250006, 250000)).toBe(true);
+    expect(difere("mensal", 249994, 250000)).toBe(true);
+    expect(difere("mensal", null, 250000)).toBe(false);
+    expect(difere("mensal", 250000, null)).toBe(false);
+    expect(difere("ferias", 1, 250000)).toBe(false);
   });
 
   it("PJ não recebe; o nome do arquivo não leva o da pessoa", () => {

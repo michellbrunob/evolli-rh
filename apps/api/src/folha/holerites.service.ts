@@ -40,6 +40,8 @@ import {
   PUBLICACOES_POR_PEDIDO,
   TIPOS_DE_HOLERITE,
   chaveDoHolerite,
+  PAGINA_DE_VARIAS_PESSOAS,
+  type TotaisComparados,
   diferencaParaAFolha,
   leituraValida,
   nomeDoArquivoDeHolerite,
@@ -240,7 +242,11 @@ export class HoleritesService {
           empresaId,
           competencia,
           guardado: true,
-          situacao: { not: "descartado" },
+          // O removido só aparece no histórico de versões da pessoa.
+          OR: [
+            { situacao: { not: "descartado" } },
+            { colaboradorId: { not: null } },
+          ],
         },
         include: {
           acoes: { orderBy: { em: "asc" }, select: { acao: true, em: true } },
@@ -348,8 +354,8 @@ export class HoleritesService {
       ),
       holerites: linhas.map((h) => {
         const leitura = h.leitura as unknown as LeituraDoHolerite;
-        const liquido = h.colaboradorId
-          ? (pessoas.get(h.colaboradorId)?.liquido ?? null)
+        const daFolha = h.colaboradorId
+          ? (pessoas.get(h.colaboradorId) ?? null)
           : null;
         const quando = (acao: "abriu" | "confirmou") =>
           h.acoes.find((a) => a.acao === acao)?.em.toISOString() ?? null;
@@ -363,7 +369,7 @@ export class HoleritesService {
           arquivoOrigem: h.arquivoOrigem,
           paginas: h.paginas,
           leitura,
-          diferenca: diferencaParaAFolha(h.tipo, leitura.liquido, liquido),
+          diferenca: diferencaParaAFolha(h.tipo, leitura, daFolha),
           conferidoComDiferenca: h.conferidoComDiferenca,
           conferidoEm: h.conferidoEm?.toISOString() ?? null,
           publicadoEm: h.publicadoEm?.toISOString() ?? null,
@@ -695,8 +701,8 @@ export class HoleritesService {
       recusarCamposDaFolha([{ campo: "comDiferenca", motivo: "invalido" }]);
     const motivo = this.motivo(corpo.motivo, false);
     const competencia = inicioDaCompetencia(c);
-    const liquidos =
-      acao === "conferir" ? await this.liquidos(folhaId, ctx) : null;
+    const totais =
+      acao === "conferir" ? await this.totaisDaFolha(folhaId, ctx) : null;
     return this.prisma.$transaction(async (tx) => {
       await this.travar(tx, empresaId, c);
       const where = {
@@ -750,8 +756,8 @@ export class HoleritesService {
       for (const h of alvo) {
         const diferente = diferencaParaAFolha(
           h.tipo,
-          (h.leitura as unknown as LeituraDoHolerite).liquido,
-          liquidos?.get(h.colaboradorId as string) ?? null,
+          h.leitura as unknown as LeituraDoHolerite,
+          totais?.get(h.colaboradorId as string) ?? null,
         );
         if (diferente && corpo.comDiferenca !== true) {
           comDiferenca.push(h.id);
@@ -803,6 +809,13 @@ export class HoleritesService {
         },
       });
       if (!h) throw new NotFoundException();
+      // Salário de colegas na mesma página: ninguém pode recebê-la.
+      if (
+        PAGINA_DE_VARIAS_PESSOAS.has(
+          (h.leitura as unknown as LeituraDoHolerite).motivoSemDono,
+        )
+      )
+        throw new RecusaDaFolhaException("holerite_de_varias_pessoas");
       const atual = await tx.holerite.count({
         where: {
           empresaId,
@@ -1043,11 +1056,11 @@ export class HoleritesService {
         competencia: inicioDaCompetencia(c),
         tipo,
         situacao: "no_portal",
-        acoes: { none: { acao: "abriu" } },
+        // Quem confirmou o recebimento não precisa de lembrete.
+        acoes: { none: { acao: { in: ["abriu", "confirmou"] } } },
       },
       select: { id: true },
       orderBy: { id: "asc" },
-      take: ITENS_POR_PEDIDO,
     });
     let lembrados = 0;
     for (const h of alvo) {
@@ -1066,17 +1079,14 @@ export class HoleritesService {
     return { empresaId, c };
   }
 
-  private async liquidos(
+  private async totaisDaFolha(
     folhaId: string,
     ctx: Ctx,
-  ): Promise<Map<string, number | null>> {
+  ): Promise<Map<string, TotaisComparados | null>> {
     const { pessoas } = await this.folha.pessoasDosHolerites(folhaId, ctx);
-    const mapa = new Map<string, number | null>();
+    const mapa = new Map<string, TotaisComparados | null>();
     for (const p of pessoas)
-      mapa.set(
-        p.colaboradorId,
-        mapa.has(p.colaboradorId) ? null : p.totais.liquido,
-      );
+      mapa.set(p.colaboradorId, mapa.has(p.colaboradorId) ? null : p.totais);
     return mapa;
   }
 

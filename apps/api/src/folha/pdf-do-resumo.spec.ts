@@ -47,6 +47,7 @@ const gerar = (n: number, situacao: PlanilhaApi["situacao"] = "aberta") =>
         colunas,
         linhas: Array.from({ length: n }, (_, i) => linha(i + 1)),
       },
+      observacaoDaFolha: null,
       dataFechamento: "2026-06-25",
       dataPagamento: "2026-07-05",
       responsavel: "Equipe interna",

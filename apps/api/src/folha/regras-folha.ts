@@ -188,7 +188,10 @@ export type CodigoDeInconsistencia =
   | "encargos_nao_informados"
   | "encargo_divergente"
   | "calculo_desatualizado"
-  | "faltas_desatualizadas";
+  | "faltas_desatualizadas"
+  | "fora_do_periodo"
+  | "cadastro_mudou"
+  | "salario_abaixo_do_minimo";
 
 export interface Inconsistencia {
   codigo: CodigoDeInconsistencia;
@@ -222,7 +225,22 @@ export interface EntradaDaConferencia {
   calculoDesatualizado?: boolean;
   /** As faltas do mês pedem um desconto diferente do lançado. */
   faltasDesatualizadas?: boolean;
+  /** O vínculo já não está no período (desligamento registrado depois). */
+  foraDoPeriodo?: boolean;
+  /** Salário ou benefício mudou no cadastro depois de gerada a folha. */
+  cadastroMudou?: boolean;
+  /** Salário cheio do mês abaixo do mínimo (L-01): confira a jornada. */
+  salarioAbaixoDoMinimo?: boolean;
 }
+
+/** Salário mínimo de 2026, em centavos. */
+export const SALARIO_MINIMO = 162_100;
+/** Quem recebe ao menos o mínimo na jornada cheia. */
+export const VINCULOS_COM_MINIMO: ReadonlySet<string> = new Set([
+  "clt",
+  "temporario",
+  "trainee",
+]);
 
 export function inconsistenciasDaPessoa(
   e: EntradaDaConferencia,
@@ -253,6 +271,9 @@ export function inconsistenciasDaPessoa(
   if (e.encargoDivergente) alerta("encargo_divergente");
   if (e.calculoDesatualizado) alerta("calculo_desatualizado");
   if (e.faltasDesatualizadas) alerta("faltas_desatualizadas");
+  if (e.foraDoPeriodo) alerta("fora_do_periodo");
+  if (e.cadastroMudou) alerta("cadastro_mudou");
+  if (e.salarioAbaixoDoMinimo) alerta("salario_abaixo_do_minimo");
   return r;
 }
 
@@ -382,6 +403,35 @@ export function avancarData(dia: string | null, meses: number): string | null {
   const [a = 0, m = 1, d = 1] = dia.split("-").map(Number);
   const total = a * 12 + (m - 1) + meses;
   return diaNoMes(Math.floor(total / 12), (total % 12) + 1, d);
+}
+
+type DatasDoMes = {
+  dataFechamento: string | null;
+  dataPagamento: string | null;
+};
+
+/**
+ * As datas do mês novo a partir da folha base. Se a data da base é a da
+ * configuração, o mês novo também a segue (o dia 31 volta a ser 31 depois
+ * de um mês curto); se foi mudada à mão na base, avança o mesmo dia.
+ */
+export function datasPelaBase(
+  base: DatasDoMes,
+  cfg: Parameters<typeof datasDaFolha>[0],
+  cBase: Competencia,
+  c: Competencia,
+): DatasDoMes {
+  const daCfg = datasDaFolha(cfg, cBase);
+  const novas = datasDaFolha(cfg, c);
+  const meses = mesesEntre(cBase, c);
+  const uma = (k: keyof DatasDoMes) =>
+    base[k] !== null && base[k] === daCfg[k]
+      ? novas[k]
+      : avancarData(base[k], meses);
+  return {
+    dataFechamento: uma("dataFechamento"),
+    dataPagamento: uma("dataPagamento"),
+  };
 }
 
 /** Valor do banco (numeric) em centavos. */

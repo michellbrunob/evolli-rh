@@ -588,9 +588,14 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
         `/v1/folha/${folhaId}/pessoas/${p.folhaPessoaId}/lancamentos`,
         rhA,
       )
-        .send({ rubricaId: salario.id, valor: "1.00", versao: f.versao + 1 })
+        .send({
+          rubricaId: salario.id,
+          valor: "1.00",
+          versao: f.versao + 1,
+          justificativa: "Salário que já existe",
+        })
         .expect(409);
-      expect(auto.body.codigo).toBe("rubrica_automatica");
+      expect(auto.body.codigo).toBe("ja_lancado");
       const previa = await get(
         `/v1/folha/${folhaId}/pessoas/${p.folhaPessoaId}`,
         dpA,
@@ -1247,7 +1252,7 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
           {
             novas: [
               { nome: "Ajuda sintética", grupo: "ganhos" },
-              { nome: "ajuda  sintetica", grupo: "adicionais" },
+              { nome: "ajuda  sintetica", grupo: "ganhos" },
             ],
           },
           409,
@@ -1255,7 +1260,7 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       ).toBe("coluna_repetida");
       expect(
         await codigo(
-          { novas: [{ nome: "Horas extras", grupo: "ganhos" }] },
+          { novas: [{ nome: "Horas extras", grupo: "adicionais" }] },
           409,
         ),
       ).toBe("coluna_repetida");
@@ -1379,11 +1384,18 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
           versao: c.versao,
           novas: [{ nome: "Prêmio sintético", grupo: "descontos" }],
         })
-        .expect(409);
-      expect(outro.body.codigo).toBe("coluna_em_outro_grupo");
+        .expect(200);
+      // O mesmo nome em outro grupo é outra coluna, com outro código.
+      const noOutro = outro.body.colunas.find(
+        (x: { nome: string }) => x.nome === "Prêmio sintético",
+      );
+      expect(noOutro).toMatchObject({ grupo: "descontos" });
+      expect(noOutro.id).not.toBe(premioId);
+      c = await colunas();
       const r = await post("/v1/folha/colunas", rhA)
         .send({
           versao: c.versao,
+          excluir: [noOutro.id],
           novas: [{ nome: "premio sintetico", grupo: "adicionais" }],
         })
         .expect(200);
@@ -1511,7 +1523,7 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       expect(JSON.stringify(trilha)).not.toContain("123.45");
     });
 
-    it("conflito por célula: nada grava; gravar por cima; zero tira o lançamento", async () => {
+    it("conflito por célula: essa não grava; gravar por cima; zero tira o lançamento", async () => {
       const he = col("HORAS_EXTRAS").id;
       const fp = linhaDe(pl, p1.id).folhaPessoaId;
       const c = await gravar({
@@ -1559,8 +1571,12 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
             para: 1,
           },
         ],
-      }).expect(422);
-      expect(s.body.codigo).toBe("celula_bloqueada");
+      }).expect(200);
+      expect(s.body).toMatchObject({
+        ok: false,
+        gravadas: 0,
+        conflitos: [{ motivo: "bloqueada" }],
+      });
       await gravar({
         celulas: [
           {
@@ -1706,7 +1722,7 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       });
     });
 
-    it("usar o cálculo troca o digitado a pedido; o IRRF fica desatualizado até recalcular", async () => {
+    it("usar o cálculo troca o digitado a pedido, e o IRRF acompanha", async () => {
       let f = await detalhe(junhoId);
       const a = pessoa(f, alto.vinculoId);
       await calcular({
@@ -1719,13 +1735,16 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
         ],
       }).expect(200);
       f = await detalhe(junhoId);
-      let b = pessoa(f, alto.vinculoId);
+      const b = pessoa(f, alto.vinculoId);
       expect(b.calculo.inss).toMatchObject({
         estado: "calculado",
         lancado: 64151,
       });
-      expect(b.calculo.irrf!.estado).toBe("desatualizado");
-      expect(b.inconsistencias.map((i) => i.codigo)).toContain(
+      expect(b.calculo.irrf).toMatchObject({
+        estado: "calculado",
+        lancado: 38510,
+      });
+      expect(b.inconsistencias.map((i) => i.codigo)).not.toContain(
         "calculo_desatualizado",
       );
       const h = await prisma.folhaLancamentoHistorico.findFirstOrThrow({
@@ -1734,13 +1753,6 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       expect(h.justificativa).toBe(
         "Trocado pelo cálculo de conferência a pedido.",
       );
-      await calcular({ versao: f.versao }).expect(200);
-      f = await detalhe(junhoId);
-      b = pessoa(f, alto.vinculoId);
-      expect(b.calculo.irrf).toMatchObject({
-        estado: "calculado",
-        lancado: 38510,
-      });
     });
 
     it("planilha mostra o cálculo; digitar por cima do calculado vira informado", async () => {
@@ -1809,8 +1821,9 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       const m = await detalhe(marco.id);
       const c = pessoa(m, p1.vinculoId).calculo;
       expect(c.inss).toBeNull();
-      expect(c.semTabela).toEqual(["inss"]);
-      expect(c.irrf).not.toBeNull();
+      // Sem o INSS não há base certa para o IRRF.
+      expect(c.semTabela).toEqual(["inss", "irrf"]);
+      expect(c.irrf).toBeNull();
     });
   });
 
@@ -2354,6 +2367,388 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       expect([403, 404]).toContain((await get(rota, gestorA)).status);
       await get(rota, rhB).expect(404);
       expect((await agent().get(rota)).status).toBe(401);
+    });
+  });
+
+  describe("pente fino (paridade)", () => {
+    type Item = {
+      rubricaId: string;
+      calculado: number;
+      lancado: number | null;
+      origem: string | null;
+      estado: string;
+    };
+    type Com = Pessoa & {
+      calculo: { inss: Item | null; irrf: Item | null; semTabela: string[] };
+    };
+    type Foras = {
+      vinculoId: string;
+      motivo: string;
+      podeIncluir: boolean;
+      foraDoPeriodo: boolean;
+    }[];
+    const AGOSTO = "2026-08";
+    const SETEMBRO = "2026-09";
+    let empresaC: string;
+    let rhC: Credencial;
+    let ana: { id: string; vinculoId: string };
+    let bia: { id: string; vinculoId: string };
+    let agosto: string;
+    let setembro: string;
+    const ver = (id: string) => detalhe(id, rhC);
+    const de = (f: Folha, v: { vinculoId: string }) =>
+      pessoaDe(f, v.vinculoId) as Com;
+    const celulas = (id: string, lista: object[], extra: object = {}) =>
+      post(`/v1/folha/${id}/celulas`, rhC).send({ celulas: lista, ...extra });
+    const codigos = (p: Pessoa) => p.inconsistencias.map((i) => i.codigo);
+
+    beforeAll(async () => {
+      master = await login("master.folha@example.test");
+      empresaC = (
+        await post("/v1/empresas", master)
+          .send({ codigo: "FOLC", nome: "Empresa FOLC" })
+          .expect(201)
+      ).body.id;
+      rhC = await criarUsuario("rh.folc@example.test", "rh", empresaC);
+      ana = await admitir(empresaC, rhC, "6000.00");
+      bia = await admitir(empresaC, rhC, "5000.00");
+      await put("/v1/folha/configuracao", rhC)
+        .send({
+          diaFechamento: 25,
+          diaPagamento: 5,
+          pagamentoMesSeguinte: true,
+          responsavel: "equipe_interna",
+          responsavelNome: null,
+          observacao: "Nota sintética da primeira folha",
+        })
+        .expect(200);
+      agosto = (
+        await post("/v1/folha/competencias", rhC)
+          .send({ competencia: AGOSTO })
+          .expect(201)
+      ).body.folhaId;
+    });
+
+    it("a observação é de cada folha e muda em Datas e responsável", async () => {
+      const f = (await ver(agosto)) as Folha & { observacao: string | null };
+      expect(f.observacao).toBe("Nota sintética da primeira folha");
+      await post(`/v1/folha/${agosto}/datas`, rhC)
+        .send({
+          versao: f.versao,
+          dataFechamento: f.dataFechamento,
+          dataPagamento: f.dataPagamento,
+          responsavel: "equipe_interna",
+          responsavelNome: null,
+          observacao: "Outra nota",
+        })
+        .expect(200);
+      expect(await ver(agosto)).toMatchObject({ observacao: "Outra nota" });
+    });
+
+    it("INSS zero digitado fica: o cálculo não o troca; vazio volta a vazio", async () => {
+      const a = de(await ver(agosto), ana);
+      const inss = {
+        folhaPessoaId: a.folhaPessoaId,
+        rubricaId: a.calculo.inss!.rubricaId,
+      };
+      await celulas(agosto, [{ ...inss, de: 0, para: 0 }]).expect(200);
+      let f = await ver(agosto);
+      await post(`/v1/folha/${agosto}/calcular`, rhC)
+        .send({ versao: f.versao })
+        .expect(200);
+      f = await ver(agosto);
+      expect(de(f, ana).calculo.inss).toMatchObject({
+        lancado: 0,
+        estado: "divergente",
+        origem: "contabilidade",
+      });
+      expect(de(f, bia).calculo.inss).toMatchObject({
+        lancado: 50151,
+        estado: "calculado",
+      });
+      await celulas(agosto, [{ ...inss, de: 0, para: 0, vazio: true }]).expect(
+        200,
+      );
+      expect(de(await ver(agosto), ana).calculo.inss).toMatchObject({
+        lancado: null,
+        estado: "vazio",
+      });
+    });
+
+    it("usar o cálculo numa célula não preenche a outra que está vazia", async () => {
+      let f = await ver(agosto);
+      const a = de(f, ana);
+      const irrf = {
+        folhaPessoaId: a.folhaPessoaId,
+        rubricaId: a.calculo.irrf!.rubricaId,
+      };
+      await celulas(agosto, [
+        { ...irrf, de: a.calculo.irrf!.lancado ?? 0, para: 0, vazio: true },
+        {
+          folhaPessoaId: a.folhaPessoaId,
+          rubricaId: a.calculo.inss!.rubricaId,
+          de: 0,
+          para: 70000,
+        },
+      ]).expect(200);
+      f = await ver(agosto);
+      expect(de(f, ana).calculo.irrf!.calculado).toBe(36902);
+      const r = await post(`/v1/folha/${agosto}/calcular`, rhC)
+        .send({
+          versao: f.versao,
+          folhaPessoaIds: [a.folhaPessoaId],
+          usar: [
+            {
+              folhaPessoaId: a.folhaPessoaId,
+              rubricaId: a.calculo.inss!.rubricaId,
+            },
+          ],
+        })
+        .expect(200);
+      expect(r.body).toMatchObject({ calculados: 1, mudaram: 1 });
+      expect(de(await ver(agosto), ana).calculo).toMatchObject({
+        inss: { lancado: 64151, estado: "calculado" },
+        irrf: { lancado: null, estado: "vazio", calculado: 38510 },
+      });
+    });
+
+    it("conflito numa célula não segura as outras do mesmo envio", async () => {
+      const f = await ver(agosto);
+      const pl = (await get(`/v1/folha/${agosto}/planilha`, rhC).expect(200))
+        .body as { colunas: { id: string; codigo: string }[] };
+      const he = pl.colunas.find((x) => x.codigo === "HORAS_EXTRAS")!.id;
+      const r = await celulas(agosto, [
+        {
+          folhaPessoaId: de(f, ana).folhaPessoaId,
+          rubricaId: he,
+          de: 1,
+          para: 100,
+        },
+        {
+          folhaPessoaId: de(f, bia).folhaPessoaId,
+          rubricaId: he,
+          de: 0,
+          para: 200,
+        },
+      ]).expect(200);
+      expect(r.body).toMatchObject({
+        ok: false,
+        gravadas: 1,
+        conflitos: [{ motivo: "mudou", atual: 0 }],
+      });
+      expect(de(await ver(agosto), bia).totais.proventos).toBe(500200);
+    });
+
+    it("mês criado pela base já vem com INSS e IRRF; a folha atual e a lista sabem do seguinte", async () => {
+      setembro = (
+        await post("/v1/folha/competencias", rhC)
+          .send({ competencia: SETEMBRO, baseFolhaId: agosto })
+          .expect(201)
+      ).body.folhaId;
+      const f = (await ver(setembro)) as Folha & { observacao: string | null };
+      expect(f.observacao).toBeNull();
+      expect(f.dataPagamento).toBe("2026-10-05");
+      expect(de(f, ana).calculo.inss).toMatchObject({
+        lancado: 64151,
+        estado: "calculado",
+      });
+      const meses = (
+        await get("/v1/folha/competencias?ano=2026", rhC).expect(200)
+      ).body as {
+        competencia: string;
+        seguinteLivre: boolean;
+        versao: number | null;
+      }[];
+      expect(meses[7]).toMatchObject({ seguinteLivre: false });
+      expect(meses[8]).toMatchObject({
+        seguinteLivre: true,
+        versao: f.versao,
+      });
+      const atual = (await get("/v1/folha/atual", rhC).expect(200)).body.atual;
+      expect(atual.mes.folhaId).toBe(setembro);
+      expect(atual.anterior.competencia).toBe(AGOSTO);
+      expect([403, 404]).toContain(
+        (await get("/v1/folha/atual", gestorA)).status,
+      );
+    });
+
+    it("configuração mudada depois da base vale no mês novo", async () => {
+      await put("/v1/folha/configuracao", rhC)
+        .send({
+          diaFechamento: 31,
+          diaPagamento: 6,
+          pagamentoMesSeguinte: true,
+          responsavel: "equipe_interna",
+          responsavelNome: null,
+          observacao: null,
+        })
+        .expect(200);
+      const id = (
+        await post("/v1/folha/competencias", rhC)
+          .send({ competencia: "2026-10", baseFolhaId: setembro })
+          .expect(201)
+      ).body.folhaId;
+      const f = await ver(id);
+      expect(f).toMatchObject({
+        dataFechamento: "2026-10-31",
+        dataPagamento: "2026-11-06",
+      });
+      await post(`/v1/folha/${id}/excluir`, rhC)
+        .send({ versao: f.versao })
+        .expect(200);
+    });
+
+    it("pagamento no mesmo mês é depois do fechamento, não no mesmo dia", async () => {
+      const r = await put("/v1/folha/configuracao", rhC)
+        .send({
+          diaFechamento: 25,
+          diaPagamento: 25,
+          pagamentoMesSeguinte: false,
+          responsavel: "equipe_interna",
+          responsavelNome: null,
+          observacao: null,
+        })
+        .expect(422);
+      expect(r.body.camposDaFolha).toContainEqual({
+        campo: "diaPagamento",
+        motivo: "antes_do_fechamento",
+      });
+    });
+
+    it("salário tirado à mão pode ser lançado de novo, com o porquê; reajuste não duplica", async () => {
+      let f = await ver(setembro);
+      const b = de(f, bia);
+      const previa = (
+        await get(
+          `/v1/folha/${setembro}/pessoas/${b.folhaPessoaId}`,
+          rhC,
+        ).expect(200)
+      ).body as {
+        lancamentos: { id: string; codigo: string; rubricaId: string }[];
+      };
+      const s = previa.lancamentos.find((l) => l.codigo === "SALARIO_BASE")!;
+      await del(`/v1/folha/${setembro}/lancamentos/${s.id}`, rhC)
+        .send({ versao: f.versao, justificativa: "Teste sintético de remoção" })
+        .expect(204);
+      f = await ver(setembro);
+      expect(codigos(de(f, bia))).toContain("sem_salario_base");
+      expect(codigos(de(f, bia))).not.toContain("cadastro_mudou");
+      const rota = `/v1/folha/${setembro}/pessoas/${b.folhaPessoaId}/lancamentos`;
+      await post(rota, rhC)
+        .send({ rubricaId: s.rubricaId, valor: "5000.00", versao: f.versao })
+        .expect(422);
+      await post(rota, rhC)
+        .send({
+          rubricaId: s.rubricaId,
+          valor: "5000.00",
+          versao: f.versao,
+          justificativa: "Volta do salário no teste",
+        })
+        .expect(201);
+      for (const [vinculo, bruto] of [
+        [bia, "5500.00"],
+        [ana, "6600.00"],
+      ] as const) {
+        const antiga = await prisma.alteracaoSalarial.findFirstOrThrow({
+          where: { vinculoId: vinculo.vinculoId },
+        });
+        const { id: _id, criadoEm: _em, ...resto } = antiga;
+        await prisma.alteracaoSalarial.create({
+          data: {
+            ...(resto as Prisma.AlteracaoSalarialUncheckedCreateInput),
+            origem: "alteracao",
+            vigenciaInicio: new Date("2026-09-01T00:00:00Z"),
+            salarioBruto: new Prisma.Decimal(bruto),
+          },
+        });
+      }
+      f = await ver(setembro);
+      expect(codigos(de(f, ana))).toContain("cadastro_mudou");
+      expect(codigos(de(f, bia))).not.toContain("cadastro_mudou");
+      await post(`/v1/folha/${setembro}/sincronizar`, rhC)
+        .send({ versao: f.versao })
+        .expect((x) => expect([200, 201]).toContain(x.status));
+      f = await ver(setembro);
+      expect(de(f, ana).salarioBase).toBe(660000);
+      expect(codigos(de(f, ana))).not.toContain("cadastro_mudou");
+      expect(de(f, bia).salarioBase).toBe(500000);
+    });
+
+    it("tira várias de uma vez; quem volta entra limpo e calculado", async () => {
+      let f = await ver(setembro);
+      const ids = [ana, bia].map((x) => de(f, x).folhaPessoaId);
+      await post(`/v1/folha/${setembro}/pessoas/remover`, rhC)
+        .send({ versao: f.versao, folhaPessoaIds: [...ids, p1.vinculoId] })
+        .expect(404);
+      expect((await ver(setembro)).pessoas).toHaveLength(2);
+      const r = await post(`/v1/folha/${setembro}/pessoas/remover`, rhC)
+        .send({ versao: f.versao, folhaPessoaIds: ids })
+        .expect(200);
+      expect(r.body).toEqual({ removidas: 2 });
+      f = await ver(setembro);
+      expect(f.pessoas).toHaveLength(0);
+      await post(`/v1/folha/${setembro}/pessoas`, rhC)
+        .send({
+          versao: f.versao,
+          vinculoIds: [ana.vinculoId, bia.vinculoId],
+        })
+        .expect(201);
+      f = await ver(setembro);
+      // O salário à mão não volta: vale o cadastro.
+      expect(de(f, bia).salarioBase).toBe(550000);
+      expect(de(f, bia).calculo.inss!.estado).toBe("calculado");
+    });
+
+    it("fora do período: aparece com o motivo e só entra de propósito", async () => {
+      const dez = await admitir(empresaC, rhC, "3000.00", "clt", "2026-11-03");
+      let f = await ver(setembro);
+      expect(
+        (f.fora as Foras).find((x) => x.vinculoId === dez.vinculoId),
+      ).toMatchObject({
+        motivo: "admissao_depois",
+        foraDoPeriodo: true,
+        podeIncluir: true,
+      });
+      const pede = (extra: object) =>
+        post(`/v1/folha/${setembro}/pessoas`, rhC).send({
+          versao: f.versao,
+          vinculoIds: [dez.vinculoId],
+          ...extra,
+        });
+      const nao = await pede({}).expect(422);
+      expect(nao.body.codigo).toBe("fora_da_competencia");
+      await pede({ foraDoPeriodo: true }).expect(201);
+      f = await ver(setembro);
+      expect(codigos(de(f, dez))).toContain("fora_do_periodo");
+    });
+
+    it("mudar colunas pede nova conferência de quem está conferindo", async () => {
+      const f = await ver(setembro);
+      const c = (await get("/v1/folha/colunas", rhC).expect(200)).body as {
+        versao: number;
+      };
+      await post("/v1/folha/colunas", rhC)
+        .send({
+          versao: c.versao,
+          novas: [{ nome: "Nova sintética", grupo: "adicionais" }],
+        })
+        .expect(200);
+      expect((await ver(setembro)).versao).toBe(f.versao + 1);
+    });
+
+    it("busca por CPF devolve só quem é, com o CPF inteiro", async () => {
+      const perfil = await prisma.perfilPessoalColaborador.findFirst({
+        where: { colaboradorId: ana.id, cpf: { not: null } },
+        select: { cpf: true },
+      });
+      const rota = `/v1/folha/${setembro}/pessoas/por-cpf`;
+      await post(rota, rhC).send({ cpf: "123" }).expect(422);
+      const r = await post(rota, rhC)
+        .send({ cpf: perfil?.cpf ?? "00000000000" })
+        .expect(200);
+      expect(r.body.folhaPessoaIds).toHaveLength(perfil ? 1 : 0);
+      expect(JSON.stringify(r.body)).not.toContain(perfil?.cpf ?? "sem-cpf");
+      await post(rota, rhA).send({ cpf: "00000000000" }).expect(404);
     });
   });
 });

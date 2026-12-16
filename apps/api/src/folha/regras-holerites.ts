@@ -136,19 +136,32 @@ export function leituraValida(bruta: unknown): LeituraDoHolerite | null {
   };
 }
 
+export interface TotaisComparados {
+  readonly proventos: number | null;
+  readonly descontos: number | null;
+  readonly liquido: number | null;
+}
+
 /**
- * O líquido do PDF difere do da folha? Só o mensal se compara; sem um dos
- * dois valores, não há o que dizer.
+ * Proventos, descontos ou líquido do PDF diferem dos da folha? Só o mensal
+ * se compara; sem um dos dois valores, aquele total não diz nada.
  */
 export function diferencaParaAFolha(
   tipo: TipoHolerite,
-  liquidoLido: number | null,
-  liquidoDaFolha: number | null,
+  lido: TotaisComparados,
+  daFolha: TotaisComparados | null,
 ): boolean {
-  if (tipo !== "mensal" || liquidoLido === null || liquidoDaFolha === null)
-    return false;
-  return Math.abs(liquidoLido - liquidoDaFolha) > TOLERANCIA_CENTAVOS;
+  if (tipo !== "mensal" || daFolha === null) return false;
+  return (["proventos", "descontos", "liquido"] as const).some((k) => {
+    const a = lido[k];
+    const b = daFolha[k];
+    return a !== null && b !== null && Math.abs(a - b) > TOLERANCIA_CENTAVOS;
+  });
 }
+
+/** Página com mais de uma pessoa: nunca pode ser ligada a uma só. */
+export const PAGINA_DE_VARIAS_PESSOAS: ReadonlySet<MotivoSemDono | null> =
+  new Set<MotivoSemDono | null>(["listagem", "varias_pessoas_na_pagina"]);
 
 /** PJ não recebe holerite (emite nota); os demais vínculos recebem. */
 export const recebeHolerite = (tipoVinculo: string): boolean =>

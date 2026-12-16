@@ -6250,6 +6250,8 @@ model FolhaPagamento {
   dataPagamento           DateTime?         @map("data_pagamento") @db.Date
   responsavel             ResponsavelFolha?
   responsavelNome         String?           @map("responsavel_nome")
+  /// Para quem faz a folha; sai no resumo da contabilidade.
+  observacao              String?
   abertaPorId             String            @map("aberta_por_id")
   abertaEm                DateTime          @default(now()) @map("aberta_em")
   enviadaConferenciaPorId String?           @map("enviada_conferencia_por_id")

@@ -153,6 +153,15 @@ export class FolhaController {
     return this.folha.ano(ano, this.ctx(actor, req));
   }
 
+  @Get("atual")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "read")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({ summary: "A folha do cartão de destaque, de qualquer ano" })
+  atual(@CurrentUser() actor: AccessUser, @Req() req: Request) {
+    return this.folha.atual(this.ctx(actor, req));
+  }
+
   @Post("competencias")
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("folha_pagamento", "create")
@@ -417,6 +426,44 @@ export class FolhaController {
     return this.folha.observacao(
       folhaId,
       folhaPessoaId,
+      objeto(corpo),
+      this.ctx(actor, req),
+    );
+  }
+
+  @Post(":folhaId/pessoas/remover")
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "alter")
+  @Header("Cache-Control", "no-store")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Tira várias pessoas só desta competência" })
+  removerPessoas(
+    @Param("folhaId", UUID) folhaId: string,
+    @Body() corpo: unknown,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.folha.removerPessoas(
+      folhaId,
+      objeto(corpo),
+      this.ctx(actor, req),
+    );
+  }
+
+  @Post(":folhaId/pessoas/por-cpf")
+  @UseGuards(CsrfGuard, AuthorizationGuard)
+  @RequirePermission("folha_pagamento", "read")
+  @Header("Cache-Control", "no-store")
+  @HttpCode(200)
+  @ApiOperation({ summary: "Busca da planilha por CPF (só devolve quem é)" })
+  pessoasPorCpf(
+    @Param("folhaId", UUID) folhaId: string,
+    @Body() corpo: unknown,
+    @CurrentUser() actor: AccessUser,
+    @Req() req: Request,
+  ) {
+    return this.folha.pessoasPorCpf(
+      folhaId,
       objeto(corpo),
       this.ctx(actor, req),
     );

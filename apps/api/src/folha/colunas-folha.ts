@@ -63,14 +63,13 @@ export function sugestaoDeIncidencia(
   if (formato === "quantidade" || grupo === "descontos" || grupo === "empresa")
     return NADA;
   const n = sem(nome);
-  if (/aviso.*indenizad/.test(n))
-    return { inss: false, irrf: false, fgts: true };
-  if (/abono pecuniario/.test(n)) return NADA;
+  if (/aviso.*indeniz/.test(n)) return { inss: false, irrf: false, fgts: true };
+  if (/abono pecuni/.test(n)) return NADA;
   if (/dinheiro|especie|na conta/.test(n)) return TUDO;
-  if (/premio|abono|ajuda de custo|complemento de (auxilio|beneficio)/.test(n))
+  if (/premio|abono|ajuda de custo|complement.*(auxilio|beneficio)/.test(n))
     return { inss: false, irrf: true, fgts: false };
   if (
-    /vale[- ]?transporte|transporte|refeicao|alimentacao|cesta|beneficio|plano de saude|assistencia medica|odonto|seguro de vida|reembolso|diaria|creche|baba|salario[- ]familia|indenizad|\b(vr|va|vt)\b/.test(
+    /transporte|refeic|alim|cesta|benef|plano de saude|assistencia medica|odonto|seguro de vida|reembols|diaria|creche|\bbaba\b|salario[- ]?familia|indenizad|\b(vr|va|vt)\b/.test(
       n,
     )
   )
@@ -98,7 +97,11 @@ export function incidenciaEfetiva(c: {
   return {
     inss,
     irrf: c.incideIrrf ?? s.irrf,
-    fgts: c.incideFgts ?? (c.incideInss !== null ? inss : s.fgts),
+    // Sem marca, o FGTS acompanha o INSS, menos onde a tabela os separa
+    // (aviso-prévio indenizado: FGTS sim, INSS não).
+    fgts:
+      c.incideFgts ??
+      (c.incideInss !== null && s.fgts === s.inss ? inss : s.fgts),
   };
 }
 

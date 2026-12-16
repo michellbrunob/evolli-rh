@@ -617,9 +617,25 @@ describe("T258 — Holerites da folha (e2e)", () => {
       versao: 1,
       situacao: "em_conferencia",
     });
-    // Descartada: some da lista e nada vai ao Portal.
+    // Descartada: fica só no histórico da pessoa e nada vai ao Portal.
     await situacao([solta], "descartar").expect(200);
-    expect(await um(solta)).toBeUndefined();
+    expect(await um(solta)).toMatchObject({ situacao: "descartado" });
+  });
+
+  it("página com várias pessoas nunca é ligada a uma só", async () => {
+    for (const motivoSemDono of ["listagem", "varias_pessoas_na_pagina"]) {
+      const pagina = await enviar(null, 4, {
+        via: null,
+        motivoSemDono,
+        cpfMascarado: null,
+      });
+      const r = await post(`${base()}/${pagina}/ligar`, rhA)
+        .send({ colaboradorId: pessoaB.id, substituirAtual: true })
+        .expect(422);
+      expect(r.body.codigo).toBe("holerite_de_varias_pessoas");
+      expect(await um(pagina)).toMatchObject({ colaboradorId: null });
+      await situacao([pagina], "descartar").expect(200);
+    }
   });
 
   it("conferência: líquido diferente da folha pede confirmação explícita", async () => {

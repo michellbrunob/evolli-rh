@@ -177,7 +177,14 @@ export function calcularIrrf(
     else if (bruto <= r.limite2)
       reducao = Math.max(
         0,
-        Math.min(imposto, r.constante - dividir(bruto * r.fator, 1_000_000)),
+        Math.min(
+          imposto,
+          // Um arredondamento só, no resultado.
+          dividir(
+            Math.max(0, r.constante * 1_000_000 - bruto * r.fator),
+            1_000_000,
+          ),
+        ),
       );
   }
   return {

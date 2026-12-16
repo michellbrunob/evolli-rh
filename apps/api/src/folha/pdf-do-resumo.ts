@@ -35,6 +35,8 @@ export interface DadosDoResumo {
   /** Quem faz a folha, já por extenso. */
   readonly responsavel: string | null;
   readonly matriculas: ReadonlyMap<string, string | null>;
+  /** A observação da folha (para quem a processa). */
+  readonly observacaoDaFolha: string | null;
   readonly observacoes: ReadonlyMap<string, string>;
   /** O dia em que saiu (`AAAA-MM-DD`). */
   readonly geradoEm: string;
@@ -343,8 +345,12 @@ export function pdfDoResumo(d: DadosDoResumo): Uint8Array {
   const notas = planilha.linhas.filter((l) =>
     d.observacoes.has(l.folhaPessoaId),
   );
-  if (notas.length > 0) {
+  if (notas.length > 0 || d.observacaoDaFolha) {
     pdf.secao("Observações do RH");
+    if (d.observacaoDaFolha) {
+      pdf.texto("Da folha", true);
+      pdf.texto(textoNoPdf(d.observacaoDaFolha));
+    }
     for (const l of notas) {
       pdf.texto(l.nome, true);
       pdf.texto(textoNoPdf(d.observacoes.get(l.folhaPessoaId)!));

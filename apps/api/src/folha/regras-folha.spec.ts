@@ -3,6 +3,7 @@ import {
   competenciaValida,
   conferirFechamento,
   avancarData,
+  datasPelaBase,
   datasDaFolha,
   mesesEntre,
   pagamentoForaDoPrazo,
@@ -357,6 +358,31 @@ describe("T258 — regras da Folha de Pagamento", () => {
       expect(avancarData("2026-12-05", 1)).toBe("2027-01-05");
       expect(avancarData("2027-01-31", 1)).toBe("2027-02-28");
       expect(avancarData(null, 1)).toBeNull();
+    });
+    it("segue a configuração quando a base a seguia: o dia 31 volta", () => {
+      const cfg = {
+        diaFechamento: 31,
+        diaPagamento: 5,
+        pagamentoMesSeguinte: true,
+      };
+      expect(
+        datasPelaBase(
+          { dataFechamento: "2027-02-28", dataPagamento: "2027-03-05" },
+          cfg,
+          "2027-02",
+          "2027-03",
+        ),
+      ).toEqual({ dataFechamento: "2027-03-31", dataPagamento: "2027-04-05" });
+    });
+    it("a data mudada à mão na base avança o mesmo dia", () => {
+      expect(
+        datasPelaBase(
+          { dataFechamento: "2026-12-20", dataPagamento: null },
+          { diaFechamento: 25, diaPagamento: 5, pagamentoMesSeguinte: true },
+          "2026-12",
+          "2027-01",
+        ),
+      ).toEqual({ dataFechamento: "2027-01-20", dataPagamento: null });
     });
   });
 });

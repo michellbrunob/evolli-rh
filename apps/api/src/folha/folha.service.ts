@@ -25,7 +25,7 @@ import {
   anoMes,
   centavosDe,
   centavosDoDecimal,
-  avancarData,
+  datasPelaBase,
   competenciaAnterior,
   competenciaDe,
   competenciaValida,
@@ -49,7 +49,9 @@ import {
   type Inconsistencia,
   type MotivoForaDaFolha,
   type Totais,
+  SALARIO_MINIMO,
   VINCULOS_COM_ENCARGOS,
+  VINCULOS_COM_MINIMO,
 } from "./regras-folha";
 import {
   calcularInss,
@@ -116,10 +118,43 @@ const AUTOMATICAS: ReadonlySet<OrigemLancamentoFolha> = new Set([
   "beneficio",
   "ausencia",
 ]);
+/** Ativos que ninguém tirou e não estão na folha (ou sem admissão). */
+function quemFalta(fora: readonly ForaDaFolhaApi[]): number {
+  return fora.filter(
+    (x) => x.motivo === "nao_incluida" || x.motivo === "sem_admissao",
+  ).length;
+}
+
+const nomeParaComparar = (nome: string) =>
+  nome
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** O código da coluna nova, sem repetir: `NOME`, `NOME_GRUPO`, `NOME_2`… */
+function codigoLivre(
+  chave: string,
+  grupo: GrupoColunaFolha,
+  usados: Set<string>,
+): string {
+  const com = (fim: string) => `${chave.slice(0, 32 - fim.length)}${fim}`;
+  const opcoes = [chave, com(`_${grupo.toUpperCase()}`)];
+  for (let i = 2; i < 100; i += 1) opcoes.push(com(`_${i}`));
+  const livre = opcoes.find((x) => !usados.has(x));
+  if (!livre) throw new RecusaDaFolhaException("coluna_repetida");
+  usados.add(livre);
+  return livre;
+}
+
+/** INSS e IRRF: zero digitado é um valor (não é célula vazia). */
+const ENCARGOS = new Set(["INSS", "IRRF"]);
+
 /** A memória do que se digita na planilha. */
 function memoriaDoDigitado(origem: OrigemLancamentoFolha): string {
   return origem === "contabilidade"
-    ? "Valor informado pela contabilidade, digitado na planilha. O Evolli não calcula esta coluna (DF-03)."
+    ? "Valor informado pela contabilidade, digitado na planilha. O cálculo do Evolli é só para conferência."
     : "Digitado na planilha pelo RH/DP nesta competência.";
 }
 
@@ -178,6 +213,8 @@ function calculoDaPessoa(
   c: Competencia,
   pagamento: { mes: string; texto: string },
   rubrica: { inss: string | undefined; irrf: string | undefined },
+  /** "Usar o cálculo" no INSS: o digitado deixa de valer para o IRRF. */
+  semInssDigitado = false,
 ): CalculoDaPessoaApi {
   const semTabela: ("inss" | "irrf")[] = [];
   const aplicaInss = VINCULOS_COM_ENCARGOS.has(tipoVinculo);
@@ -237,10 +274,20 @@ function calculoDaPessoa(
   if (rubrica.irrf) {
     const t = tabelaDoIrrf(pagamento.mes);
     if (!t) semTabela.push("irrf");
+    else if (
+      // Sem o INSS (nem calculado, nem lançado), o imposto sairia a maior.
+      aplicaInss &&
+      !inss &&
+      !de(rubrica.inss).some((l) => DIGITADAS.has(l.origem))
+    )
+      semTabela.push("irrf");
     else {
       const lsInss = de(rubrica.inss);
       const digitado =
-        aplicaInss && lsInss.length === 1 && DIGITADAS.has(lsInss[0]!.origem)
+        !semInssDigitado &&
+        aplicaInss &&
+        lsInss.length === 1 &&
+        DIGITADAS.has(lsInss[0]!.origem)
           ? (centavosDoDecimal(lsInss[0]!.valor) ?? 0)
           : 0;
       const inssDoIrrf = !aplicaInss
@@ -261,6 +308,7 @@ function calculoDaPessoa(
           colunas: [...colunasIrrf],
         }),
       );
+      irrf.zeradoPelaReducao = r.centavos === 0 && r.reducao > 0;
     }
   }
   return { inss, irrf, semTabela };
@@ -550,10 +598,14 @@ export interface LinhaDaPlanilhaApi {
   folhaPessoaId: string;
   colaboradorId: string;
   nome: string;
+  matricula: string | null;
   cargo: string | null;
   departamento: string | null;
+  centroDeCusto: string | null;
   tipoVinculo: string;
   admitidoNoMes: boolean;
+  /** Códigos dos bloqueios e alertas (para filtrar por um deles). */
+  codigos: string[];
   bloqueios: number;
   alertas: number;
   editados: boolean;
@@ -577,7 +629,7 @@ export type PlanilhaDaTelaApi = PlanilhaApi & { empresa: string };
 export interface ConflitoDeCelulaApi {
   folhaPessoaId: string;
   rubricaId: string;
-  motivo: "mudou" | "removido";
+  motivo: "mudou" | "removido" | "bloqueada";
   atual: number | null;
 }
 
@@ -599,6 +651,16 @@ export interface MesDoAnoApi {
   pagamentoForaDoPrazo: boolean;
   /** A folha viva mais recente antes deste mês (base para criar, P-09). */
   baseFolhaId: string | null;
+  /** A versão da folha (para excluir sem apagar o que não se viu). */
+  versao: number | null;
+  /** O mês seguinte (mesmo em outro ano) ainda não tem folha. */
+  seguinteLivre: boolean;
+}
+
+/** A folha do cartão de destaque, de qualquer ano, e a anterior a ela. */
+export interface FolhaAtualApi {
+  mes: MesDoAnoApi;
+  anterior: { competencia: Competencia; liquido: number } | null;
 }
 
 /** Prévia da abertura (primeira folha, P-08): quem entra e o salário somado. */
@@ -643,6 +705,7 @@ export interface PessoaDaFolhaApi {
   tipoVinculo: string;
   cargo: string | null;
   departamento: string | null;
+  centroDeCusto: string | null;
   dataAdmissao: string | null;
   dataDesligamento: string | null;
   salarioBase: number | null;
@@ -667,6 +730,8 @@ export interface ItemDoCalculoApi {
   origem: OrigemLancamentoFolha | null;
   estado: "vazio" | "calculado" | "desatualizado" | "digitado" | "divergente";
   memoria: string[];
+  /** IRRF: havia imposto, e a redução da Lei 15.270/2025 o zerou. */
+  zeradoPelaReducao?: boolean;
 }
 
 export interface CalculoDaPessoaApi {
@@ -683,7 +748,14 @@ export interface ForaDaFolhaApi {
   nome: string;
   tipoVinculo: string;
   motivo: MotivoForaDaFolha | "removida" | "nao_incluida";
+  /** Falso só sem data de admissão. */
   podeIncluir: boolean;
+  /** Admissão depois ou desligamento antes: incluir é uma exceção. */
+  foraDoPeriodo: boolean;
+  cargo: string | null;
+  departamento: string | null;
+  dataAdmissao: string | null;
+  dataDesligamento: string | null;
   /** O salário do cadastro no mês (com que a pessoa entraria). */
   salario: number | null;
 }
@@ -693,6 +765,8 @@ export interface PorRubricaApi {
   codigo: string;
   nome: string;
   natureza: NaturezaRubricaFolha;
+  grupo: GrupoColunaFolha;
+  formato: FormatoColunaFolha;
   pessoas: number;
   centavos: number;
 }
@@ -707,6 +781,7 @@ export interface FolhaApi {
   dataPagamento: string | null;
   responsavel: ResponsavelFolha | null;
   responsavelNome: string | null;
+  observacao: string | null;
   abertaEm: string;
   abertaPor: string | null;
   enviadaConferenciaEm: string | null;
@@ -846,6 +921,23 @@ interface Desejado {
   descricao: string | null;
   centavos: number;
   memoria: string;
+}
+
+const DIAS_DE: Readonly<Record<string, string>> = {
+  escala: "pela escala publicada",
+  catalogo: "pela escala do cadastro",
+  uteis: "úteis no mês",
+  digitado: "informados em Benefícios",
+};
+
+/** " 21 dias pela escala publicada × R$ 38,00." (benefício por dia). */
+function contaDosDias(b: {
+  dias: number | null;
+  origemDias: string | null;
+  valorDia: number | null;
+}): string {
+  if (b.dias === null || b.valorDia === null) return "";
+  return ` ${b.dias} ${b.dias === 1 ? "dia" : "dias"} ${DIAS_DE[b.origemDias ?? ""] ?? "no mês"} × ${reaisNoTexto(b.valorDia)}.`;
 }
 
 @Injectable()
@@ -989,7 +1081,7 @@ export class FolhaService {
       pagamentoMesSeguinte === false &&
       diaPagamento !== null &&
       diaFechamento !== null &&
-      (diaPagamento as number) < (diaFechamento as number)
+      (diaPagamento as number) <= (diaFechamento as number)
     ) {
       erros.push({ campo: "diaPagamento", motivo: "antes_do_fechamento" });
     }
@@ -1199,7 +1291,7 @@ export class FolhaService {
       if (
         v !== undefined &&
         v !== null &&
-        (formato !== "moeda" || !inteiroNoIntervalo(v, 1, 99_999_999))
+        !inteiroNoIntervalo(v, 1, 99_999_999)
       )
         erros.push({ campo: "novas.valorParaTodos", motivo: "invalido" });
       const chave = chaveDoNome(nome);
@@ -1236,7 +1328,10 @@ export class FolhaService {
       erros.push({ campo: "folha", motivo: "obrigatorio" });
     if (erros.length > 0) recusarCamposDaFolha(erros);
     const chaves = novasOk.map((n) => n.chave);
-    if (new Set(chaves).size !== chaves.length)
+    const nomesNovos = novasOk.map(
+      (n) => `${n.grupo}:${nomeParaComparar(n.nome)}`,
+    );
+    if (new Set(nomesNovos).size !== nomesNovos.length)
       throw new RecusaDaFolhaException("coluna_repetida");
     const reservadas = new Set(
       RUBRICAS_DO_SISTEMA.filter((r) => r.origem !== "padrao").map(
@@ -1325,13 +1420,17 @@ export class FolhaService {
           })
         )._max.ordem ?? 0;
       const criadas: { id: string; nome: string; valor: number | null }[] = [];
+      const usados = new Set(todas.map((x) => x.codigo));
       for (const nv of novasOk) {
-        const ja = todas.find((r) => r.codigo === nv.chave);
+        // O mesmo nome pode existir em outro grupo: é outra coluna.
+        const ja = todas.find(
+          (r) =>
+            r.grupo === nv.grupo &&
+            nomeParaComparar(r.nome) === nomeParaComparar(nv.nome),
+        );
         const excluidaAgora = ja && (excluir as string[]).includes(ja.id);
         if (ja && !ja.excluidaEm && !excluidaAgora)
           throw new RecusaDaFolhaException("coluna_repetida");
-        if (ja && naturezaDoGrupo(nv.grupo) !== ja.natureza)
-          throw new RecusaDaFolhaException("coluna_em_outro_grupo");
         const dados = {
           nome: nv.nome,
           grupo: nv.grupo,
@@ -1352,13 +1451,24 @@ export class FolhaService {
               data: {
                 ...dados,
                 empresaId,
-                codigo: nv.chave,
+                codigo: codigoLivre(nv.chave, nv.grupo, usados),
                 origem: "rh",
                 criadaPorId: ctx.actor.id,
               },
             });
         criadas.push({ id: r.id, nome: r.nome, valor: nv.valorParaTodos });
       }
+      // A coluna muda os totais das folhas ainda não fechadas: quem está
+      // conferindo uma delas precisa vê-la de novo antes de fechar.
+      await tx.folhaPagamento.updateMany({
+        where: {
+          empresaId,
+          excluidaEm: null,
+          situacao: { not: "fechada" },
+          ...(comValor && folha ? { id: { not: folha.id as string } } : {}),
+        },
+        data: { versao: { increment: 1 } },
+      });
       // Ordem contínua por grupo (1, 2, 3…).
       const depois = await tx.folhaRubrica.findMany({
         where: { empresaId, excluidaEm: null },
@@ -1580,6 +1690,8 @@ export class FolhaService {
   ): Promise<{
     versao: number;
     calculados: number;
+    /** Dos calculados, os que ganharam outro valor. */
+    mudaram: number;
     mantidos: number;
     divergentes: number;
     semTabela: boolean;
@@ -1617,7 +1729,7 @@ export class FolhaService {
     const pedidos = new Set(
       ((usar ?? []) as Corpo[]).map((x) => `${x.folhaPessoaId}:${x.rubricaId}`),
     );
-    const { f, ativas, lancamentos } = await this.carregarFolha(
+    const { f, ativas, lancamentos, recalcular } = await this.carregarFolha(
       folhaId,
       empresaId,
     );
@@ -1629,6 +1741,7 @@ export class FolhaService {
     if (ids && alvo.length !== (ids as string[]).length)
       throw new NotFoundException();
     let calculados = 0;
+    let mudaram = 0;
     let mantidos = 0;
     let divergentes = 0;
     const versao = await this.prisma.$transaction(async (tx) => {
@@ -1636,8 +1749,22 @@ export class FolhaService {
         "aberta",
       ]);
       for (const p of alvo) {
-        for (const item of [p.calculo.inss, p.calculo.irrf]) {
+        const ehPedido = (i: ItemDoCalculoApi | null) =>
+          !!i && pedidos.has(`${p.folhaPessoaId}:${i.rubricaId}`);
+        // Trocando o INSS digitado pelo calculado, o IRRF acompanha.
+        const calculo = ehPedido(p.calculo.inss)
+          ? recalcular(p.folhaPessoaId, p.tipoVinculo)
+          : p.calculo;
+        for (const item of [calculo.inss, calculo.irrf]) {
           if (!item) continue;
+          // Pediu uma célula: só ela e o que já era calculado mudam.
+          if (
+            pedidos.size > 0 &&
+            !ehPedido(item) &&
+            item.estado !== "desatualizado" &&
+            item.estado !== "calculado"
+          )
+            continue;
           // O calculado com o mesmo valor só acerta a memória (mais abaixo).
           if (
             soDesatualizados &&
@@ -1685,6 +1812,7 @@ export class FolhaService {
               novo.id,
             );
             calculados += 1;
+            mudaram += 1;
             continue;
           }
           const l = ls.length === 1 ? ls[0]! : null;
@@ -1734,6 +1862,7 @@ export class FolhaService {
               "folha_lancamento",
               l.id,
             );
+            mudaram += 1;
           }
           calculados += 1;
         }
@@ -1743,6 +1872,7 @@ export class FolhaService {
     return {
       versao,
       calculados,
+      mudaram,
       mantidos,
       divergentes,
       semTabela: alvo.some((p) => p.calculo.semTabela.length > 0),
@@ -1801,6 +1931,7 @@ export class FolhaService {
             ? `${responsavel} (${f.responsavelNome})`
             : responsavel,
         matriculas: new Map(ativas.map((p) => [p.folhaPessoaId, p.matricula])),
+        observacaoDaFolha: f.observacao,
         observacoes: new Map(notas.map((n) => [n.id, n.observacao ?? ""])),
         geradoEm: emSaoPaulo(new Date()).dia,
       }),
@@ -1894,9 +2025,12 @@ export class FolhaService {
         folhaPessoaId: p.folhaPessoaId,
         colaboradorId: p.colaboradorId,
         nome: p.nome,
+        matricula: p.matricula,
         cargo: p.cargo,
         departamento: p.departamento,
+        centroDeCusto: p.centroDeCusto,
         tipoVinculo: p.tipoVinculo,
+        codigos: p.inconsistencias.map((i) => i.codigo),
         admitidoNoMes: (p.dataAdmissao ?? "").startsWith(c),
         bloqueios: p.inconsistencias.filter((i) => i.nivel === "bloqueia")
           .length,
@@ -1925,9 +2059,10 @@ export class FolhaService {
   /**
    * Grava células da planilha (P-20, P-21): cada uma leva o valor que a
    * pessoa viu (`de`) e o novo (`para`), em centavos (quantidade: em
-   * centésimos). Se alguma mudou no servidor ou a pessoa saiu da folha,
-   * nada é gravado e voltam os conflitos; `forcar` grava por cima. Zero
-   * tira o lançamento. Cada célula gravada fica no histórico e na trilha,
+   * centésimos). A que mudou no servidor, travou ou é de quem saiu da folha
+   * volta como conflito e as outras são gravadas; `forcar` grava por cima.
+   * Zero tira o lançamento, menos em INSS e IRRF, onde é um valor digitado
+   * (o cálculo não o troca). Cada célula gravada fica no histórico e na trilha,
    * sem valores na trilha.
    */
   async gravarCelulas(
@@ -1960,6 +2095,8 @@ export class FolhaService {
       de: x.de as number,
       para: x.para as number,
       sugestao: x.sugestao as IdDaSugestao | undefined,
+      // Desfazer num INSS/IRRF que estava vazio: volta a ficar sem valor.
+      vazio: x.vazio === true,
     }));
     // Sugestão da escala: uma célula por vez, conferida com a escala de agora.
     if (
@@ -1980,6 +2117,8 @@ export class FolhaService {
         erros.push({ campo: "celulas.de", motivo: "invalido" });
       if (!inteiroNoIntervalo(x.para, 0, 99_999_999))
         erros.push({ campo: "celulas.para", motivo: "fora_do_limite" });
+      if (x.vazio && x.para !== 0)
+        erros.push({ campo: "celulas.vazio", motivo: "invalido" });
     }
     const chave = (p: string, r: string) => `${p}:${r}`;
     if (
@@ -2006,210 +2145,203 @@ export class FolhaService {
       memoriaDaSugestao = s.memoria;
     }
 
-    class ComConflito extends Error {
-      constructor(readonly conflitos: ConflitoDeCelulaApi[]) {
-        super("conflito");
-      }
-    }
+    const conflitos: ConflitoDeCelulaApi[] = [];
     let gravadas = 0;
-    let versao: number;
-    try {
-      versao = await this.prisma.$transaction(async (tx) => {
-        // Trava a folha (sem pedir a versão: o conflito é por célula).
-        const n = await tx.folhaPagamento.updateMany({
-          where: {
-            id: folhaId,
-            empresaId,
-            excluidaEm: null,
-            situacao: "aberta",
-          },
-          data: { versao: { increment: 1 } },
+    const versao = await this.prisma.$transaction(async (tx) => {
+      // Trava a folha (sem pedir a versão: o conflito é por célula).
+      const n = await tx.folhaPagamento.updateMany({
+        where: {
+          id: folhaId,
+          empresaId,
+          excluidaEm: null,
+          situacao: "aberta",
+        },
+        data: { versao: { increment: 1 } },
+      });
+      if (n.count === 0) {
+        const existe = await tx.folhaPagamento.findFirst({
+          where: { id: folhaId, empresaId, excluidaEm: null },
+          select: { id: true },
         });
-        if (n.count === 0) {
-          const existe = await tx.folhaPagamento.findFirst({
-            where: { id: folhaId, empresaId, excluidaEm: null },
-            select: { id: true },
-          });
-          if (!existe) throw new NotFoundException();
-          throw new RecusaDaFolhaException("folha_travada");
+        if (!existe) throw new NotFoundException();
+        throw new RecusaDaFolhaException("folha_travada");
+      }
+      const pessoaIds = [...new Set(celulas.map((x) => x.folhaPessoaId))];
+      const rubricaIds = [...new Set(celulas.map((x) => x.rubricaId))];
+      const [pessoas, rubricas, atuais] = await Promise.all([
+        tx.folhaPessoa.findMany({
+          where: { id: { in: pessoaIds }, folhaId, empresaId },
+          select: { id: true, removidaEm: true },
+        }),
+        tx.folhaRubrica.findMany({
+          where: { id: { in: rubricaIds }, empresaId },
+        }),
+        tx.folhaLancamento.findMany({
+          where: {
+            folhaId,
+            empresaId,
+            removidoEm: null,
+            folhaPessoaId: { in: pessoaIds },
+            rubricaId: { in: rubricaIds },
+          },
+        }),
+      ]);
+      const plano: {
+        x: (typeof celulas)[number];
+        r: (typeof rubricas)[number];
+        l: (typeof atuais)[number] | null;
+        tira: boolean;
+      }[] = [];
+      for (const x of celulas) {
+        const p = pessoas.find((y) => y.id === x.folhaPessoaId);
+        const r = rubricas.find((y) => y.id === x.rubricaId);
+        if (!p || !r) throw new NotFoundException();
+        if (p.removidaEm) {
+          conflitos.push({ ...chaveDe(x), motivo: "removido", atual: null });
+          continue;
         }
-        const pessoaIds = [...new Set(celulas.map((x) => x.folhaPessoaId))];
-        const rubricaIds = [...new Set(celulas.map((x) => x.rubricaId))];
-        const [pessoas, rubricas, atuais] = await Promise.all([
-          tx.folhaPessoa.findMany({
-            where: { id: { in: pessoaIds }, folhaId, empresaId },
-            select: { id: true, removidaEm: true },
-          }),
-          tx.folhaRubrica.findMany({
-            where: { id: { in: rubricaIds }, empresaId },
-          }),
-          tx.folhaLancamento.findMany({
-            where: {
+        const ls = atuais.filter(
+          (l) => l.folhaPessoaId === p.id && l.rubricaId === r.id,
+        );
+        if (
+          !r.ativa ||
+          r.excluidaEm ||
+          !r.editavel ||
+          (r.sistema && RUBRICAS_AUTOMATICAS.has(r.codigo)) ||
+          ls.length > 1 ||
+          ls.some((l) => AUTOMATICAS.has(l.origem))
+        ) {
+          conflitos.push({
+            ...chaveDe(x),
+            motivo: "bloqueada",
+            atual: ls.reduce(
+              (soma, l) => soma + (centavosDoDecimal(l.valor) ?? 0),
+              0,
+            ),
+          });
+          continue;
+        }
+        const atual = ls[0] ? (centavosDoDecimal(ls[0].valor) ?? 0) : 0;
+        if (!forcar && atual !== x.de) {
+          conflitos.push({ ...chaveDe(x), motivo: "mudou", atual });
+          continue;
+        }
+        const tira = x.para === 0 && (x.vazio || !ENCARGOS.has(r.codigo));
+        const muda = tira ? !!ls[0] : atual !== x.para || !ls[0];
+        if (muda) plano.push({ x, r, l: ls[0] ?? null, tira });
+      }
+      for (const { x, r, l, tira } of plano) {
+        const valor = new Prisma.Decimal(reaisDe(x.para));
+        if (l && tira) {
+          await tx.folhaLancamento.update({
+            where: { id: l.id },
+            data: { removidoEm: new Date() },
+          });
+          await tx.folhaLancamentoHistorico.create({
+            data: {
+              lancamentoId: l.id,
               folhaId,
               empresaId,
-              removidoEm: null,
-              folhaPessoaId: { in: pessoaIds },
-              rubricaId: { in: rubricaIds },
+              acao: "removido",
+              origem: l.origem,
+              valorAnterior: l.valor,
+              porId: ctx.actor.id,
             },
-          }),
-        ]);
-        const conflitos: ConflitoDeCelulaApi[] = [];
-        const plano: {
-          x: (typeof celulas)[number];
-          r: (typeof rubricas)[number];
-          l: (typeof atuais)[number] | null;
-        }[] = [];
-        for (const x of celulas) {
-          const p = pessoas.find((y) => y.id === x.folhaPessoaId);
-          const r = rubricas.find((y) => y.id === x.rubricaId);
-          if (!p || !r) throw new NotFoundException();
-          if (p.removidaEm) {
-            conflitos.push({ ...chaveDe(x), motivo: "removido", atual: null });
-            continue;
-          }
-          const ls = atuais.filter(
-            (l) => l.folhaPessoaId === p.id && l.rubricaId === r.id,
+          });
+          await this.trilha(
+            tx,
+            ctx,
+            empresaId,
+            "folha_lancamento_removido",
+            "folha_lancamento",
+            l.id,
           );
-          if (
-            !r.ativa ||
-            r.excluidaEm ||
-            !r.editavel ||
-            (r.sistema && RUBRICAS_AUTOMATICAS.has(r.codigo)) ||
-            ls.length > 1 ||
-            ls.some((l) => AUTOMATICAS.has(l.origem))
-          )
-            throw new RecusaDaFolhaException("celula_bloqueada");
-          const atual = ls[0] ? (centavosDoDecimal(ls[0].valor) ?? 0) : 0;
-          if (!forcar && atual !== x.de) {
-            conflitos.push({ ...chaveDe(x), motivo: "mudou", atual });
-            continue;
-          }
-          if (atual !== x.para) plano.push({ x, r, l: ls[0] ?? null });
+        } else if (l) {
+          // O calculado que se digita por cima passa a ser digitado.
+          const origem: OrigemLancamentoFolha =
+            l.origem !== "calculo"
+              ? l.origem
+              : r.somenteInformada
+                ? "contabilidade"
+                : "manual";
+          await tx.folhaLancamento.update({
+            where: { id: l.id },
+            // Outro valor, outra conta: a memória acompanha.
+            data: {
+              valor,
+              origem,
+              memoria: memoriaDaSugestao ?? memoriaDoDigitado(origem),
+            },
+          });
+          await tx.folhaLancamentoHistorico.create({
+            data: {
+              lancamentoId: l.id,
+              folhaId,
+              empresaId,
+              acao: "alterado",
+              origem,
+              valorAnterior: l.valor,
+              valorNovo: valor,
+              porId: ctx.actor.id,
+            },
+          });
+          await this.trilha(
+            tx,
+            ctx,
+            empresaId,
+            "folha_lancamento_alterado",
+            "folha_lancamento",
+            l.id,
+          );
+        } else {
+          const origem: OrigemLancamentoFolha = r.somenteInformada
+            ? "contabilidade"
+            : "manual";
+          const novo = await tx.folhaLancamento.create({
+            data: {
+              folhaId,
+              empresaId,
+              folhaPessoaId: x.folhaPessoaId,
+              rubricaId: r.id,
+              valor,
+              origem,
+              memoria: memoriaDaSugestao ?? memoriaDoDigitado(origem),
+              criadoPorId: ctx.actor.id,
+            },
+          });
+          await tx.folhaLancamentoHistorico.create({
+            data: {
+              lancamentoId: novo.id,
+              folhaId,
+              empresaId,
+              acao: "criado",
+              origem,
+              valorNovo: valor,
+              porId: ctx.actor.id,
+            },
+          });
+          await this.trilha(
+            tx,
+            ctx,
+            empresaId,
+            "folha_lancamento_registrado",
+            "folha_lancamento",
+            novo.id,
+          );
         }
-        if (conflitos.length > 0) throw new ComConflito(conflitos);
-        for (const { x, r, l } of plano) {
-          const valor = new Prisma.Decimal(reaisDe(x.para));
-          if (l && x.para === 0) {
-            await tx.folhaLancamento.update({
-              where: { id: l.id },
-              data: { removidoEm: new Date() },
-            });
-            await tx.folhaLancamentoHistorico.create({
-              data: {
-                lancamentoId: l.id,
-                folhaId,
-                empresaId,
-                acao: "removido",
-                origem: l.origem,
-                valorAnterior: l.valor,
-                porId: ctx.actor.id,
-              },
-            });
-            await this.trilha(
-              tx,
-              ctx,
-              empresaId,
-              "folha_lancamento_removido",
-              "folha_lancamento",
-              l.id,
-            );
-          } else if (l) {
-            // O calculado que se digita por cima passa a ser digitado.
-            const origem: OrigemLancamentoFolha =
-              l.origem !== "calculo"
-                ? l.origem
-                : r.somenteInformada
-                  ? "contabilidade"
-                  : "manual";
-            await tx.folhaLancamento.update({
-              where: { id: l.id },
-              // Outro valor, outra conta: a memória acompanha.
-              data: {
-                valor,
-                origem,
-                memoria: memoriaDaSugestao ?? memoriaDoDigitado(origem),
-              },
-            });
-            await tx.folhaLancamentoHistorico.create({
-              data: {
-                lancamentoId: l.id,
-                folhaId,
-                empresaId,
-                acao: "alterado",
-                origem,
-                valorAnterior: l.valor,
-                valorNovo: valor,
-                porId: ctx.actor.id,
-              },
-            });
-            await this.trilha(
-              tx,
-              ctx,
-              empresaId,
-              "folha_lancamento_alterado",
-              "folha_lancamento",
-              l.id,
-            );
-          } else {
-            const origem: OrigemLancamentoFolha = r.somenteInformada
-              ? "contabilidade"
-              : "manual";
-            const novo = await tx.folhaLancamento.create({
-              data: {
-                folhaId,
-                empresaId,
-                folhaPessoaId: x.folhaPessoaId,
-                rubricaId: r.id,
-                valor,
-                origem,
-                memoria: memoriaDaSugestao ?? memoriaDoDigitado(origem),
-                criadoPorId: ctx.actor.id,
-              },
-            });
-            await tx.folhaLancamentoHistorico.create({
-              data: {
-                lancamentoId: novo.id,
-                folhaId,
-                empresaId,
-                acao: "criado",
-                origem,
-                valorNovo: valor,
-                porId: ctx.actor.id,
-              },
-            });
-            await this.trilha(
-              tx,
-              ctx,
-              empresaId,
-              "folha_lancamento_registrado",
-              "folha_lancamento",
-              novo.id,
-            );
-          }
-          gravadas += 1;
-        }
-        const f = await tx.folhaPagamento.findUniqueOrThrow({
-          where: { id: folhaId },
-          select: { versao: true },
-        });
-        return f.versao;
-      }, TRANSACAO);
-    } catch (e) {
-      if (e instanceof ComConflito)
-        return {
-          ok: false,
-          conflitos: e.conflitos,
-          gravadas: 0,
-          versao: null,
-          linhas: [],
-        };
-      throw e;
-    }
+        gravadas += 1;
+      }
+      const f = await tx.folhaPagamento.findUniqueOrThrow({
+        where: { id: folhaId },
+        select: { versao: true },
+      });
+      return f.versao;
+    }, TRANSACAO);
     const tocadas = new Set(celulas.map((x) => x.folhaPessoaId));
     const p = await this.montarPlanilha(folhaId, empresaId, ctx);
     return {
-      ok: true,
-      conflitos: [],
+      ok: conflitos.length === 0,
+      conflitos,
       gravadas,
       versao,
       linhas: p.linhas.filter((l) => tocadas.has(l.folhaPessoaId)),
@@ -2219,6 +2351,54 @@ export class FolhaService {
   // ------------------------------------------------------------ ano
 
   async ano(anoTexto: string | undefined, ctx: Ctx): Promise<MesDoAnoApi[]> {
+    const meses = await this.mesesDoAno(anoTexto, ctx);
+    await this.consulta(ctx, this.empresa(ctx), "folha_pagamento", null);
+    return meses;
+  }
+
+  /**
+   * A folha do cartão de destaque, de qualquer ano: a do mês corrente; sem
+   * ela, a mais recente em aberto; sem nenhuma em aberto, a última criada.
+   */
+  async atual(ctx: Ctx): Promise<{ atual: FolhaAtualApi | null }> {
+    const empresaId = this.empresa(ctx);
+    const folhas = await this.prisma.folhaPagamento.findMany({
+      where: { empresaId, excluidaEm: null },
+      select: { competencia: true, situacao: true },
+      orderBy: { competencia: "desc" },
+    });
+    const hoje = emSaoPaulo(new Date()).dia.slice(0, 7);
+    const alvo =
+      folhas.find((f) => competenciaDe(f.competencia) === hoje) ??
+      folhas.find((f) => f.situacao !== "fechada") ??
+      folhas[0];
+    if (!alvo) return { atual: null };
+    const c = competenciaDe(alvo.competencia);
+    const antes = folhas.find((f) => competenciaDe(f.competencia) < c);
+    const lidos = new Map<string, MesDoAnoApi[]>();
+    const mes = async (x: Competencia) => {
+      const a = x.slice(0, 4);
+      if (!lidos.has(a)) lidos.set(a, await this.mesesDoAno(a, ctx));
+      return lidos.get(a)!.find((m) => m.competencia === x)!;
+    };
+    const anterior = antes ? await mes(competenciaDe(antes.competencia)) : null;
+    return {
+      atual: {
+        mes: await mes(c),
+        anterior: anterior?.totais
+          ? {
+              competencia: anterior.competencia,
+              liquido: anterior.totais.liquido,
+            }
+          : null,
+      },
+    };
+  }
+
+  private async mesesDoAno(
+    anoTexto: string | undefined,
+    ctx: Ctx,
+  ): Promise<MesDoAnoApi[]> {
     const empresaId = this.empresa(ctx);
     const ano =
       anoTexto === undefined ? new Date().getUTCFullYear() : Number(anoTexto);
@@ -2267,7 +2447,6 @@ export class FolhaService {
           _count: { _all: true },
         })
       : [];
-    await this.consulta(ctx, empresaId, "folha_pagamento", null);
     const cfg = await this.prisma.folhaConfiguracao.findUnique({
       where: { empresaId },
     });
@@ -2277,13 +2456,22 @@ export class FolhaService {
       where: {
         empresaId,
         excluidaEm: null,
-        competencia: { lte: inicioDaCompetencia(`${ano}-12`) },
+        competencia: { lte: inicioDaCompetencia(`${ano + 1}-01`) },
       },
       select: { id: true, competencia: true },
       orderBy: { competencia: "desc" },
     });
     const baseDe = (c: Competencia) =>
       anteriores.find((x) => competenciaDe(x.competencia) < c)?.id ?? null;
+    const criadas = new Set(
+      anteriores.map((x) => competenciaDe(x.competencia)),
+    );
+    const seguinteLivre = (c: Competencia) => {
+      const [a, m] = anoMes(c);
+      return !criadas.has(
+        m === 12 ? `${a + 1}-01` : `${a}-${String(m + 1).padStart(2, "0")}`,
+      );
+    };
     return Array.from({ length: 12 }, (_, i) => {
       const competencia = `${ano}-${String(i + 1).padStart(2, "0")}`;
       const f = folhas.find(
@@ -2310,6 +2498,8 @@ export class FolhaService {
             datas.dataPagamento,
           ),
           baseFolhaId: baseDe(competencia),
+          versao: null,
+          seguinteLivre: seguinteLivre(competencia),
         };
       }
       const fora = foraDe(f.colunasFora);
@@ -2334,6 +2524,8 @@ export class FolhaService {
           dia(f.dataPagamento),
         ),
         baseFolhaId: baseDe(competencia),
+        versao: f.versao,
+        seguinteLivre: seguinteLivre(competencia),
       };
     });
   }
@@ -2478,6 +2670,7 @@ export class FolhaService {
       dataPagamento: Date | null;
       responsavel: ResponsavelFolha | null;
       responsavelNome: string | null;
+      abertaEm: Date;
     } | null = null;
     if (baseFolhaId !== null) {
       base =
@@ -2491,6 +2684,7 @@ export class FolhaService {
                 dataPagamento: true,
                 responsavel: true,
                 responsavelNome: true,
+                abertaEm: true,
               },
             })
           : null;
@@ -2498,28 +2692,32 @@ export class FolhaService {
         recusarCamposDaFolha([{ campo: "baseFolhaId", motivo: "invalido" }]);
       }
     }
+    let criada: { folhaId: string; criada: boolean };
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      criada = await this.prisma.$transaction(async (tx) => {
         await this.garantirRubricas(tx, empresaId);
         const cfg = await tx.folhaConfiguracao.findUnique({
           where: { empresaId },
         });
-        const meses = base
-          ? mesesEntre(competenciaDe(base.competencia), competencia)
-          : 0;
-        const datas = base
-          ? {
-              dataFechamento: avancarData(dia(base.dataFechamento), meses),
-              dataPagamento: avancarData(dia(base.dataPagamento), meses),
-            }
-          : datasDaFolha(
+        // A base vale até alguém mudar "Configurar a folha" depois dela.
+        const daBase =
+          base && !(cfg && cfg.atualizadoEm > base.abertaEm) ? base : null;
+        const dias = {
+          diaFechamento: cfg?.diaFechamento ?? null,
+          diaPagamento: cfg?.diaPagamento ?? null,
+          pagamentoMesSeguinte: cfg?.pagamentoMesSeguinte ?? null,
+        };
+        const datas = daBase
+          ? datasPelaBase(
               {
-                diaFechamento: cfg?.diaFechamento ?? null,
-                diaPagamento: cfg?.diaPagamento ?? null,
-                pagamentoMesSeguinte: cfg?.pagamentoMesSeguinte ?? null,
+                dataFechamento: dia(daBase.dataFechamento),
+                dataPagamento: dia(daBase.dataPagamento),
               },
+              dias,
+              competenciaDe(daBase.competencia),
               competencia,
-            );
+            )
+          : datasDaFolha(dias, competencia);
         const folha = await tx.folhaPagamento.create({
           data: {
             empresaId,
@@ -2530,10 +2728,11 @@ export class FolhaService {
             dataPagamento: datas.dataPagamento
               ? new Date(`${datas.dataPagamento}T00:00:00Z`)
               : null,
-            responsavel: base ? base.responsavel : (cfg?.responsavel ?? null),
-            responsavelNome: base
-              ? base.responsavelNome
-              : (cfg?.responsavelNome ?? null),
+            responsavel: (daBase ?? cfg)?.responsavel ?? null,
+            responsavelNome: (daBase ?? cfg)?.responsavelNome ?? null,
+            // A observação é do mês: só a primeira folha usa a que se
+            // escreveu ao configurar.
+            observacao: base ? null : (cfg?.observacao ?? null),
             abertaPorId: ctx.actor.id,
           },
         });
@@ -2598,6 +2797,33 @@ export class FolhaService {
       }
       throw e;
     }
+    // Criada a partir de outra, já nasce com INSS e IRRF de conferência (a
+    // primeira folha calcula na própria geração). O digitado que veio da
+    // base não muda.
+    if (base) await this.calcularAgora(criada.folhaId, ctx);
+    return criada;
+  }
+
+  /** Calcula com a versão de agora; se a folha mudou no meio, deixa estar. */
+  private async calcularAgora(
+    folhaId: string,
+    ctx: Ctx,
+    folhaPessoaIds?: string[],
+  ) {
+    const f = await this.prisma.folhaPagamento.findFirst({
+      where: { id: folhaId, empresaId: this.empresa(ctx), excluidaEm: null },
+      select: { versao: true },
+    });
+    if (!f) return;
+    try {
+      await this.calcular(
+        folhaId,
+        { versao: f.versao, ...(folhaPessoaIds ? { folhaPessoaIds } : {}) },
+        ctx,
+      );
+    } catch (e) {
+      if (!(e instanceof RecusaDaFolhaException)) throw e;
+    }
   }
 
   /**
@@ -2650,8 +2876,9 @@ export class FolhaService {
           quantidade: l.quantidade,
           valor: l.valor,
           origem: l.origem,
+          // Só a última origem (copiar todo mês não acumula o texto).
           memoria:
-            `Copiado da folha de ${String(m).padStart(2, "0")}/${a} (base). ${l.memoria}`.slice(
+            `Copiado da folha de ${String(m).padStart(2, "0")}/${a} (base). ${l.memoria.replace(/^(Copiado da folha de \d{2}\/\d{4} \(base\)\. )+/, "")}`.slice(
               0,
               1000,
             ),
@@ -2721,77 +2948,30 @@ export class FolhaService {
   // ---------------------------------------------- sincronização (F3)
 
   /**
-   * Salário (linha do tempo), Benefícios e faltas sem justificativa →
-   * lançamentos automáticos. O que
-   * foi editado à mão não muda (nem volta, se removido à mão). Tudo com
-   * histórico da origem.
+   * O que o cadastro pede na folha do mês: o salário da linha do tempo
+   * (proporcional na admissão) e os benefícios. Só leitura.
    */
-  private async sincronizarPessoas(
-    tx: Db,
-    ctx: Ctx,
-    folhaId: string,
+  private async doCadastro(
+    db: Db,
     empresaId: string,
     c: Competencia,
-    folhaPessoaIds: readonly string[],
-  ): Promise<number> {
-    if (folhaPessoaIds.length === 0) return 0;
-    // Empresa de antes das colunas de faltas: elas nascem aqui.
-    await this.garantirRubricas(tx, empresaId);
-    const rubricas = await tx.folhaRubrica.findMany({
-      where: { empresaId, sistema: true },
-    });
-    const rubricaDe = (codigo: string) => {
-      const r = rubricas.find((x) => x.codigo === codigo);
-      if (!r) throw new Error(`rubrica do sistema ausente: ${codigo}`);
-      return r;
-    };
-    const pessoas = await tx.folhaPessoa.findMany({
-      where: { id: { in: [...folhaPessoaIds] }, folhaId, empresaId },
-      select: {
-        id: true,
-        vinculoId: true,
-        vinculo: {
-          select: { colaboradorId: true, dataAdmissao: true, tipo: true },
-        },
-      },
-    });
-    const fim = fimDaCompetencia(c);
-    const salarios = await tx.alteracaoSalarial.findMany({
+    pessoas: readonly {
+      id: string;
+      vinculoId: string;
+      vinculo: { colaboradorId: string; dataAdmissao: Date | null };
+    }[],
+  ): Promise<Map<string, Desejado[]>> {
+    const salarios = await db.alteracaoSalarial.findMany({
       where: {
         empresaId,
         vinculoId: { in: pessoas.map((p) => p.vinculoId) },
         removidaEm: null,
-        vigenciaInicio: { lte: fim },
+        vigenciaInicio: { lte: fimDaCompetencia(c) },
       },
       orderBy: [{ vigenciaInicio: "desc" }, { criadoEm: "desc" }],
     });
-    const beneficios = await this.beneficios.valoresParaFolha(tx, empresaId, c);
-    const faltas = await descontosDasFaltas(
-      tx,
-      empresaId,
-      c,
-      pessoas.map((p) => ({ vinculoId: p.vinculoId, ...p.vinculo })),
-    );
-    // Escondida, a coluna tiraria o desconto do líquido.
-    for (const [codigo, usada] of [
-      [RUBRICA_FALTAS, [...faltas.values()].some((x) => x.faltas)],
-      [RUBRICA_DSR, [...faltas.values()].some((x) => x.dsr)],
-    ] as const)
-      if (usada && !rubricaDe(codigo).ativa)
-        await tx.folhaRubrica.update({
-          where: { id: rubricaDe(codigo).id },
-          data: { ativa: true },
-        });
-    const existentes = await tx.folhaLancamento.findMany({
-      where: {
-        folhaId,
-        empresaId,
-        folhaPessoaId: { in: pessoas.map((p) => p.id) },
-        origem: { in: [...AUTOMATICAS] },
-      },
-      include: { rubrica: { select: { codigo: true } } },
-    });
-    let mudancas = 0;
+    const beneficios = await this.beneficios.valoresParaFolha(db, empresaId, c);
+    const r = new Map<string, Desejado[]>();
     for (const p of pessoas) {
       const desejados: Desejado[] = [];
       const s = salarios.find((x) => x.vinculoId === p.vinculoId);
@@ -2835,11 +3015,147 @@ export class FolhaService {
           descricao: b.nome,
           centavos: b.centavos,
           memoria:
-            b.tipo === "desconto"
+            (b.tipo === "desconto"
               ? `Parte do colaborador em ${b.nome} no mês, conforme o módulo Benefícios.`
-              : `${b.nome} pago em folha no mês, conforme o módulo Benefícios.`,
+              : `${b.nome} pago em folha no mês, conforme o módulo Benefícios.`) +
+            contaDosDias(b),
         });
       }
+      r.set(p.id, desejados);
+    }
+    return r;
+  }
+
+  /**
+   * Quem tem salário ou benefício diferente do cadastro de agora: a folha
+   * só muda com "Atualizar com o cadastro"; até lá, é um alerta. O que foi
+   * ajustado ou tirado à mão não conta.
+   */
+  private async cadastroMudou(
+    folhaId: string,
+    empresaId: string,
+    c: Competencia,
+    pessoas: readonly {
+      id: string;
+      vinculoId: string;
+      vinculo: { colaboradorId: string; dataAdmissao: Date | null };
+    }[],
+  ): Promise<Set<string>> {
+    const r = new Set<string>();
+    if (pessoas.length === 0) return r;
+    const [desejados, atuais] = await Promise.all([
+      this.doCadastro(this.prisma, empresaId, c, pessoas),
+      this.prisma.folhaLancamento.findMany({
+        where: {
+          folhaId,
+          empresaId,
+          origem: { in: ["cadastro", "beneficio"] },
+        },
+        select: {
+          folhaPessoaId: true,
+          origemId: true,
+          valor: true,
+          removidoEm: true,
+          editadoManualmente: true,
+          rubrica: { select: { codigo: true } },
+        },
+      }),
+    ]);
+    for (const p of pessoas) {
+      const meus = atuais.filter((l) => l.folhaPessoaId === p.id);
+      const salarioAMao = meus.some(
+        (l) => l.rubrica.codigo === "SALARIO_BASE" && l.editadoManualmente,
+      );
+      const pedidos = (desejados.get(p.id) ?? []).filter(
+        (d) => !(salarioAMao && d.rubricaCodigo === "SALARIO_BASE"),
+      );
+      const igual = (d: Desejado) =>
+        meus.some(
+          (l) =>
+            l.rubrica.codigo === d.rubricaCodigo &&
+            l.origemId === d.origemId &&
+            (l.editadoManualmente ||
+              (l.removidoEm === null &&
+                centavosDoDecimal(l.valor) === d.centavos)),
+        );
+      const sobra = meus.some(
+        (l) =>
+          l.removidoEm === null &&
+          !l.editadoManualmente &&
+          !pedidos.some(
+            (d) =>
+              d.rubricaCodigo === l.rubrica.codigo && d.origemId === l.origemId,
+          ),
+      );
+      if (sobra || !pedidos.every(igual)) r.add(p.id);
+    }
+    return r;
+  }
+
+  /**
+   * Salário (linha do tempo), Benefícios e faltas sem justificativa →
+   * lançamentos automáticos. O que
+   * foi editado à mão não muda (nem volta, se removido à mão). Tudo com
+   * histórico da origem.
+   */
+  private async sincronizarPessoas(
+    tx: Db,
+    ctx: Ctx,
+    folhaId: string,
+    empresaId: string,
+    c: Competencia,
+    folhaPessoaIds: readonly string[],
+  ): Promise<number> {
+    if (folhaPessoaIds.length === 0) return 0;
+    // Empresa de antes das colunas de faltas: elas nascem aqui.
+    await this.garantirRubricas(tx, empresaId);
+    const rubricas = await tx.folhaRubrica.findMany({
+      where: { empresaId, sistema: true },
+    });
+    const rubricaDe = (codigo: string) => {
+      const r = rubricas.find((x) => x.codigo === codigo);
+      if (!r) throw new Error(`rubrica do sistema ausente: ${codigo}`);
+      return r;
+    };
+    const pessoas = await tx.folhaPessoa.findMany({
+      where: { id: { in: [...folhaPessoaIds] }, folhaId, empresaId },
+      select: {
+        id: true,
+        vinculoId: true,
+        vinculo: {
+          select: { colaboradorId: true, dataAdmissao: true, tipo: true },
+        },
+      },
+    });
+    const faltas = await descontosDasFaltas(
+      tx,
+      empresaId,
+      c,
+      pessoas.map((p) => ({ vinculoId: p.vinculoId, ...p.vinculo })),
+    );
+    const desejadosDe = await this.doCadastro(tx, empresaId, c, pessoas);
+    // Escondida, a coluna tiraria o desconto do líquido.
+    for (const [codigo, usada] of [
+      [RUBRICA_FALTAS, [...faltas.values()].some((x) => x.faltas)],
+      [RUBRICA_DSR, [...faltas.values()].some((x) => x.dsr)],
+    ] as const)
+      if (usada && !rubricaDe(codigo).ativa)
+        await tx.folhaRubrica.update({
+          where: { id: rubricaDe(codigo).id },
+          data: { ativa: true },
+        });
+    const existentes = await tx.folhaLancamento.findMany({
+      where: {
+        folhaId,
+        empresaId,
+        folhaPessoaId: { in: pessoas.map((p) => p.id) },
+        origem: { in: [...AUTOMATICAS] },
+      },
+      include: { rubrica: { select: { codigo: true } } },
+    });
+    let mudancas = 0;
+    for (const p of pessoas) {
+      const desejados = [...(desejadosDe.get(p.id) ?? [])];
       const falta = faltas.get(p.vinculoId);
       for (const [rubricaCodigo, v] of [
         [RUBRICA_FALTAS, falta?.faltas],
@@ -2857,6 +3173,12 @@ export class FolhaService {
       const meus = existentes.filter((l) => l.folhaPessoaId === p.id);
       for (const d of desejados) {
         const r = rubricaDe(d.rubricaCodigo);
+        // Salário ajustado ou lançado à mão: um reajuste não cria outro.
+        if (
+          d.rubricaCodigo === "SALARIO_BASE" &&
+          meus.some((l) => l.rubricaId === r.id && l.editadoManualmente)
+        )
+          continue;
         const atual = meus.find(
           (l) => l.rubricaId === r.id && l.origemId === d.origemId,
         );
@@ -3028,6 +3350,9 @@ export class FolhaService {
       responsavel === "escritorio_externo" || responsavel === "software";
     if (deFora && !responsavelNome)
       erros.push({ campo: "responsavelNome", motivo: "obrigatorio" });
+    const observacao = texto(corpo.observacao, 500);
+    if (observacao === undefined && corpo.observacao !== undefined)
+      erros.push({ campo: "observacao", motivo: "fora_do_limite" });
     if (erros.length > 0) recusarCamposDaFolha(erros);
     return this.prisma.$transaction(async (tx) => {
       const f = await this.travar(tx, folhaId, empresaId, corpo.versao, [
@@ -3041,6 +3366,7 @@ export class FolhaService {
           dataPagamento,
           responsavel: responsavel as ResponsavelFolha | null,
           responsavelNome: deFora ? (responsavelNome as string) : null,
+          ...(observacao !== undefined ? { observacao } : {}),
         },
       });
       await this.trilha(
@@ -3146,6 +3472,7 @@ export class FolhaService {
               select: {
                 cargo: { select: { nome: true } },
                 departamento: { select: { nome: true } },
+                centroCusto: { select: { nome: true } },
               },
               take: 1,
             },
@@ -3222,6 +3549,15 @@ export class FolhaService {
       },
       select: { folhaPessoaId: true, rubrica: { select: { codigo: true } } },
     });
+    const mudaram =
+      f.situacao === "fechada"
+        ? new Set<string>()
+        : await this.cadastroMudou(
+            folhaId,
+            empresaId,
+            c,
+            pessoas.filter((p) => p.removidaEm === null),
+          );
     const montar = (p: (typeof pessoas)[number]): PessoaDaFolhaApi => {
       const meus = lancamentos.filter((l) => l.folhaPessoaId === p.id);
       const totais = totaisDaPessoa(
@@ -3295,6 +3631,7 @@ export class FolhaService {
         tipoVinculo: p.vinculo.tipo,
         cargo: alocacao?.cargo?.nome ?? null,
         departamento: alocacao?.departamento?.nome ?? null,
+        centroDeCusto: alocacao?.centroCusto?.nome ?? null,
         dataAdmissao: dia(p.vinculo.dataAdmissao),
         dataDesligamento: dia(p.vinculo.dataDesligamento),
         salarioBase: salario ? centavosDoDecimal(salario.valor) : null,
@@ -3306,7 +3643,11 @@ export class FolhaService {
           temSalarioBase: !!salario,
           totais,
           editadosManualmente: editados,
-          admitidoNoMes: eleg.elegivel && eleg.admitidoNoMes,
+          // Admitido no dia 1º: mês cheio, nada a conferir.
+          admitidoNoMes:
+            eleg.elegivel &&
+            eleg.admitidoNoMes &&
+            dia(p.vinculo.dataAdmissao)?.slice(8) !== "01",
           desligadoNoMes: eleg.elegivel && eleg.desligadoNoMes,
           alteracaoSalarialNoMes: alteracoes.some(
             (a) => a.vinculoId === p.vinculoId,
@@ -3316,7 +3657,10 @@ export class FolhaService {
             dias: o.diasNoMes,
             resolvida: o.desconto !== null,
           })),
-          encargosInformados: informado("INSS") && informado("IRRF"),
+          // Vazio com cálculo zero (isento) não é esquecimento.
+          encargosInformados:
+            (informado("INSS") || calculo.inss?.calculado === 0) &&
+            (informado("IRRF") || calculo.irrf?.calculado === 0),
           encargoDivergente: itens.some((i) => i?.estado === "divergente"),
           calculoDesatualizado: itens.some(
             (i) => i?.estado === "desatualizado",
@@ -3324,6 +3668,15 @@ export class FolhaService {
           faltasDesatualizadas:
             f.situacao !== "fechada" &&
             !(faltasEmDia && emDia(RUBRICA_DSR, falta?.dsr ?? null)),
+          foraDoPeriodo: f.situacao !== "fechada" && !eleg.elegivel,
+          cadastroMudou: mudaram.has(p.id),
+          salarioAbaixoDoMinimo:
+            VINCULOS_COM_MINIMO.has(p.vinculo.tipo) &&
+            !!salario &&
+            eleg.elegivel &&
+            !eleg.admitidoNoMes &&
+            !eleg.desligadoNoMes &&
+            (centavosDoDecimal(salario.valor) ?? 0) < SALARIO_MINIMO,
         }),
       };
     };
@@ -3333,15 +3686,27 @@ export class FolhaService {
       .filter((p) => p.removidaEm === null)
       .map(montar)
       .sort(ordenar);
-    return { f, c, pessoas, ativas, lancamentos };
+    /** O cálculo da pessoa como se o INSS não tivesse sido digitado. */
+    const recalcular = (folhaPessoaId: string, tipoVinculo: string) =>
+      calculoDaPessoa(
+        tipoVinculo,
+        lancamentos.filter((l) => l.folhaPessoaId === folhaPessoaId),
+        c,
+        pagamento,
+        {
+          inss: encargos.find((r) => r.codigo === "INSS")?.id,
+          irrf: encargos.find((r) => r.codigo === "IRRF")?.id,
+        },
+        true,
+      );
+    return { f, c, pessoas, ativas, lancamentos, recalcular };
   }
 
-  async detalhe(folhaId: string, ctx: Ctx): Promise<FolhaApi> {
-    const empresaId = this.empresa(ctx);
-    const { f, c, pessoas, ativas, lancamentos } = await this.carregarFolha(
-      folhaId,
-      empresaId,
-    );
+  private async foraDaFolha(
+    empresaId: string,
+    c: Competencia,
+    pessoas: readonly { vinculoId: string; removidaEm: Date | null }[],
+  ): Promise<ForaDaFolhaApi[]> {
     // Quem está fora: ativos no mês que não estão na folha, e os removidos.
     const naFolha = new Set(pessoas.map((p) => p.vinculoId));
     const candidatos = await this.prisma.vinculoFuncional.findMany({
@@ -3350,7 +3715,14 @@ export class FolhaService {
         situacao: { in: ["ativo", "encerrado"] },
         OR: [
           { dataDesligamento: null },
-          { dataDesligamento: { gte: inicioDaCompetencia(c) } },
+          // Quem saiu há pouco pode ter acerto pago na folha seguinte.
+          {
+            dataDesligamento: {
+              gte: inicioDaCompetencia(
+                competenciaAnterior(competenciaAnterior(c)),
+              ),
+            },
+          },
         ],
       },
       select: {
@@ -3360,6 +3732,14 @@ export class FolhaService {
         dataAdmissao: true,
         dataDesligamento: true,
         colaborador: { select: { nome: true } },
+        alocacoes: {
+          where: { vigenteAte: null },
+          select: {
+            cargo: { select: { nome: true } },
+            departamento: { select: { nome: true } },
+          },
+          take: 1,
+        },
       },
     });
     const removidas = new Set(
@@ -3380,7 +3760,7 @@ export class FolhaService {
           select: { vinculoId: true, salarioBruto: true },
         })
       : [];
-    const fora: ForaDaFolhaApi[] = deFora
+    return deFora
       .map((v): ForaDaFolhaApi => {
         const e = elegibilidadeNaCompetencia(v, c);
         return {
@@ -3393,15 +3773,28 @@ export class FolhaService {
               ? "removida"
               : "nao_incluida"
             : e.motivo,
-          podeIncluir: e.elegivel,
+          podeIncluir: e.elegivel || e.motivo !== "sem_admissao",
+          foraDoPeriodo: !e.elegivel,
+          cargo: v.alocacoes[0]?.cargo?.nome ?? null,
+          departamento: v.alocacoes[0]?.departamento?.nome ?? null,
+          dataAdmissao: dia(v.dataAdmissao),
+          dataDesligamento: dia(v.dataDesligamento),
           salario:
             centavosDoDecimal(
               salarios.find((s) => s.vinculoId === v.id)?.salarioBruto ?? null,
             ) ?? null,
         };
       })
-      .filter((x) => x.podeIncluir || x.motivo !== "admissao_depois")
       .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  }
+
+  async detalhe(folhaId: string, ctx: Ctx): Promise<FolhaApi> {
+    const empresaId = this.empresa(ctx);
+    const { f, c, pessoas, ativas, lancamentos } = await this.carregarFolha(
+      folhaId,
+      empresaId,
+    );
+    const fora = await this.foraDaFolha(empresaId, c, pessoas);
     const ativosIds = new Set(ativas.map((p) => p.folhaPessoaId));
     const porRubrica = new Map<string, PorRubricaApi & { quem: Set<string> }>();
     for (const l of lancamentos) {
@@ -3411,6 +3804,8 @@ export class FolhaService {
         codigo: l.rubrica.codigo,
         nome: l.rubrica.nome,
         natureza: l.rubrica.natureza,
+        grupo: l.rubrica.grupo,
+        formato: l.rubrica.formato,
         pessoas: 0,
         centavos: 0,
         quem: new Set<string>(),
@@ -3423,14 +3818,10 @@ export class FolhaService {
     const todas = ativas.flatMap((p) => p.inconsistencias);
     const porCodigo: Record<string, number> = {};
     for (const i of todas) porCodigo[i.codigo] = (porCodigo[i.codigo] ?? 0) + 1;
-    if (fora.some((x) => x.motivo === "nao_incluida")) {
-      porCodigo.ativo_fora_da_folha = fora.filter(
-        (x) => x.motivo === "nao_incluida",
-      ).length;
-    }
+    const esquecidos = quemFalta(fora);
+    if (esquecidos > 0) porCodigo.ativo_fora_da_folha = esquecidos;
     const alertas =
-      todas.filter((i) => i.nivel === "alerta").length +
-      (porCodigo.ativo_fora_da_folha ?? 0);
+      todas.filter((i) => i.nivel === "alerta").length + esquecidos;
     const bloqueios = todas.filter((i) => i.nivel === "bloqueia").length;
     const [nomes, empresa] = await Promise.all([
       this.nomesDeContas([
@@ -3454,6 +3845,7 @@ export class FolhaService {
       dataPagamento: dia(f.dataPagamento),
       responsavel: f.responsavel,
       responsavelNome: f.responsavelNome,
+      observacao: f.observacao,
       abertaEm: f.abertaEm.toISOString(),
       abertaPor: nomes.get(f.abertaPorId) ?? null,
       enviadaConferenciaEm: f.enviadaConferenciaEm?.toISOString() ?? null,
@@ -4004,7 +4396,7 @@ export class FolhaService {
     ) {
       recusarCamposDaFolha([{ campo: "vinculoIds", motivo: "invalido" }]);
     }
-    return this.prisma.$transaction(async (tx) => {
+    const feito = await this.prisma.$transaction(async (tx) => {
       const f = await this.travar(tx, folhaId, empresaId, corpo.versao, [
         "aberta",
       ]);
@@ -4018,7 +4410,17 @@ export class FolhaService {
         select: { id: true, dataAdmissao: true, dataDesligamento: true },
       });
       if (vinculos.length !== ids.length) throw new NotFoundException();
-      if (vinculos.some((v) => !elegibilidadeNaCompetencia(v, c).elegivel)) {
+      // Fora do período (admissão depois, desligamento antes): só de
+      // propósito, com o aviso da tela. Sem data de admissão, nunca.
+      if (
+        vinculos.some((v) => {
+          const e = elegibilidadeNaCompetencia(v, c);
+          return (
+            !e.elegivel &&
+            (e.motivo === "sem_admissao" || corpo.foraDoPeriodo !== true)
+          );
+        })
+      ) {
         throw new RecusaDaFolhaException("fora_da_competencia");
       }
       const existentes = await tx.folhaPessoa.findMany({
@@ -4027,6 +4429,14 @@ export class FolhaService {
       if (existentes.some((p) => p.removidaEm === null)) {
         throw new RecusaDaFolhaException("ja_na_folha");
       }
+      // Quem volta, volta como novo: o digitado antes de sair não retorna.
+      await this.limparLancamentos(
+        tx,
+        ctx,
+        folhaId,
+        empresaId,
+        existentes.map((p) => p.id),
+      );
       const folhaPessoaIds: string[] = [];
       for (const v of vinculos) {
         const antes = existentes.find((p) => p.vinculoId === v.id);
@@ -4037,6 +4447,7 @@ export class FolhaService {
                 removidaEm: null,
                 removidaPorId: null,
                 motivoRemocao: null,
+                observacao: null,
                 incluidaPorId: ctx.actor.id,
                 incluidaEm: new Date(),
               },
@@ -4076,8 +4487,51 @@ export class FolhaService {
         "folha_pagamento",
         folhaId,
       );
-      return { incluidas: folhaPessoaIds.length };
+      return folhaPessoaIds;
     }, TRANSACAO);
+    await this.calcularAgora(folhaId, ctx, feito);
+    return { incluidas: feito.length };
+  }
+
+  /** Tira os lançamentos destas pessoas (ficam no histórico). */
+  private async limparLancamentos(
+    tx: Db,
+    ctx: Ctx,
+    folhaId: string,
+    empresaId: string,
+    folhaPessoaIds: readonly string[],
+  ) {
+    if (folhaPessoaIds.length === 0) return;
+    const onde = {
+      folhaId,
+      empresaId,
+      folhaPessoaId: { in: [...folhaPessoaIds] },
+    };
+    const vivos = await tx.folhaLancamento.findMany({
+      where: { ...onde, removidoEm: null },
+      select: { id: true, origem: true, valor: true },
+    });
+    await tx.folhaLancamentoHistorico.createMany({
+      data: vivos.map((l) => ({
+        lancamentoId: l.id,
+        folhaId,
+        empresaId,
+        acao: "removido" as const,
+        origem: l.origem,
+        valorAnterior: l.valor,
+        justificativa: "A pessoa saiu da folha e voltou: entra de novo.",
+        porId: ctx.actor.id,
+      })),
+    });
+    await tx.folhaLancamento.updateMany({
+      where: { ...onde, removidoEm: null },
+      data: { removidoEm: new Date() },
+    });
+    // O automático volta a seguir o cadastro.
+    await tx.folhaLancamento.updateMany({
+      where: onde,
+      data: { editadoManualmente: false },
+    });
   }
 
   async removerPessoa(
@@ -4086,41 +4540,106 @@ export class FolhaService {
     corpo: Corpo,
     ctx: Ctx,
   ): Promise<void> {
+    await this.removerPessoas(
+      folhaId,
+      { ...corpo, folhaPessoaIds: [folhaPessoaId] },
+      ctx,
+    );
+  }
+
+  /** Tira uma ou várias pessoas de uma vez: ou saem todas, ou nenhuma. */
+  async removerPessoas(
+    folhaId: string,
+    corpo: Corpo,
+    ctx: Ctx,
+  ): Promise<{ removidas: number }> {
     const empresaId = this.empresa(ctx);
+    const ids = corpo.folhaPessoaIds;
+    if (
+      !Array.isArray(ids) ||
+      ids.length === 0 ||
+      ids.length > 500 ||
+      ids.some((x) => typeof x !== "string" || !UUID_V4.test(x)) ||
+      new Set(ids).size !== ids.length
+    )
+      recusarCamposDaFolha([{ campo: "folhaPessoaIds", motivo: "invalido" }]);
     const motivo = texto(corpo.motivo, 200);
     if (motivo === undefined && corpo.motivo !== undefined) {
       recusarCamposDaFolha([{ campo: "motivo", motivo: "fora_do_limite" }]);
     }
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       await this.travar(tx, folhaId, empresaId, corpo.versao, ["aberta"]);
       const n = await tx.folhaPessoa.updateMany({
-        where: { id: folhaPessoaId, folhaId, empresaId, removidaEm: null },
+        where: {
+          id: { in: ids as string[] },
+          folhaId,
+          empresaId,
+          removidaEm: null,
+        },
         data: {
           removidaEm: new Date(),
           removidaPorId: ctx.actor.id,
           motivoRemocao: motivo ?? null,
         },
       });
-      if (n.count === 0) throw new NotFoundException();
+      if (n.count !== ids.length) throw new NotFoundException();
       await tx.folhaEvento.create({
         data: {
           folhaId,
           empresaId,
           tipo: "pessoa_removida",
-          quantidade: 1,
+          quantidade: n.count,
           justificativa: motivo ?? null,
           porId: ctx.actor.id,
         },
       });
-      await this.trilha(
-        tx,
-        ctx,
-        empresaId,
-        "folha_pessoa_removida",
-        "folha_pessoa",
-        folhaPessoaId,
-      );
+      for (const id of ids as string[])
+        await this.trilha(
+          tx,
+          ctx,
+          empresaId,
+          "folha_pessoa_removida",
+          "folha_pessoa",
+          id,
+        );
+      return { removidas: n.count };
+    }, TRANSACAO);
+  }
+
+  /**
+   * Busca da planilha por CPF: devolve só quem é, nunca o número. Pede o CPF
+   * inteiro (no corpo, não no endereço) para não servir de adivinhação.
+   */
+  async pessoasPorCpf(
+    folhaId: string,
+    corpo: Corpo,
+    ctx: Ctx,
+  ): Promise<{ folhaPessoaIds: string[]; colaboradorIds: string[] }> {
+    const empresaId = this.empresa(ctx);
+    const cpf =
+      typeof corpo.cpf === "string" ? corpo.cpf.replace(/\D/g, "") : "";
+    if (cpf.length !== 11)
+      recusarCamposDaFolha([{ campo: "cpf", motivo: "invalido" }]);
+    const folha = await this.prisma.folhaPagamento.count({
+      where: { id: folhaId, empresaId, excluidaEm: null },
     });
+    if (folha === 0) throw new NotFoundException();
+    const colaboradorIds = (
+      await this.prisma.perfilPessoalColaborador.findMany({
+        where: { empresaId, cpf },
+        select: { colaboradorId: true },
+      })
+    ).map((p) => p.colaboradorId);
+    const achadas = await this.prisma.folhaPessoa.findMany({
+      where: {
+        folhaId,
+        empresaId,
+        removidaEm: null,
+        vinculo: { colaboradorId: { in: colaboradorIds } },
+      },
+      select: { id: true },
+    });
+    return { folhaPessoaIds: achadas.map((p) => p.id), colaboradorIds };
   }
 
   // ----------------------------------------------- lançamentos (F3)
@@ -4164,6 +4683,12 @@ export class FolhaService {
       erros.push({ campo: "descricao", motivo: "fora_do_limite" });
     if (typeof corpo.rubricaId !== "string")
       erros.push({ campo: "rubricaId", motivo: "obrigatorio" });
+    const justificativa =
+      corpo.justificativa === undefined || corpo.justificativa === ""
+        ? null
+        : justificativaValida(corpo.justificativa);
+    if (corpo.justificativa && !justificativa)
+      erros.push({ campo: "justificativa", motivo: "fora_do_limite" });
     if (erros.length > 0) recusarCamposDaFolha(erros);
     return this.prisma.$transaction(async (tx) => {
       await this.travar(tx, folhaId, empresaId, corpo.versao, ["aberta"]);
@@ -4182,10 +4707,20 @@ export class FolhaService {
       });
       if (!rubrica)
         recusarCamposDaFolha([{ campo: "rubricaId", motivo: "indisponivel" }]);
-      if (rubrica.sistema && RUBRICAS_AUTOMATICAS.has(rubrica.codigo)) {
+      const salario = rubrica.codigo === "SALARIO_BASE";
+      if (
+        rubrica.sistema &&
+        RUBRICAS_AUTOMATICAS.has(rubrica.codigo) &&
+        !salario
+      ) {
         throw new RecusaDaFolhaException("rubrica_automatica");
       }
-      if (RUBRICAS_UNICAS.has(rubrica.codigo)) {
+      // Salário à mão: só quando a pessoa está sem, e com o porquê.
+      if (salario && !justificativa)
+        recusarCamposDaFolha([
+          { campo: "justificativa", motivo: "obrigatorio" },
+        ]);
+      if (salario || RUBRICAS_UNICAS.has(rubrica.codigo)) {
         const ja = await tx.folhaLancamento.count({
           where: {
             folhaPessoaId,
@@ -4196,9 +4731,11 @@ export class FolhaService {
         });
         if (ja > 0) throw new RecusaDaFolhaException("ja_lancado");
       }
-      const origem: OrigemLancamentoFolha = rubrica.somenteInformada
-        ? "contabilidade"
-        : "manual";
+      const origem: OrigemLancamentoFolha = salario
+        ? "cadastro"
+        : rubrica.somenteInformada
+          ? "contabilidade"
+          : "manual";
       const valor = new Prisma.Decimal(reaisDe(centavos as number));
       const l = await tx.folhaLancamento.create({
         data: {
@@ -4210,9 +4747,11 @@ export class FolhaService {
           quantidade: quantidade ?? null,
           valor,
           origem,
-          memoria:
-            origem === "contabilidade"
-              ? "Valor informado pela contabilidade. O Evolli não calcula esta rubrica (DF-03)."
+          editadoManualmente: salario,
+          memoria: salario
+            ? "Salário lançado à mão nesta competência: não veio do cadastro."
+            : origem === "contabilidade"
+              ? "Valor informado pela contabilidade. O cálculo do Evolli é só para conferência."
               : "Lançado à mão pelo RH/DP nesta competência.",
           criadoPorId: ctx.actor.id,
         },
@@ -4223,8 +4762,9 @@ export class FolhaService {
           folhaId,
           empresaId,
           acao: "criado",
-          origem,
+          origem: salario ? "manual" : origem,
           valorNovo: valor,
+          justificativa,
           porId: ctx.actor.id,
         },
       });
@@ -4292,6 +4832,12 @@ export class FolhaService {
           ...(quantidade !== undefined ? { quantidade } : {}),
           ...(descricao !== undefined && !automatico ? { descricao } : {}),
           editadoManualmente: automatico ? true : l.editadoManualmente,
+          // Outro valor, outra conta: a memória acompanha.
+          memoria: automatico
+            ? `Ajustado à mão nesta competência; antes, ${reaisNoTexto(centavosDoDecimal(l.valor) ?? 0)}.`
+            : memoriaDoDigitado(
+                l.origem === "calculo" ? "contabilidade" : l.origem,
+              ),
           // O calculado que se muda à mão passa a ser o informado.
           ...(l.origem === "calculo"
             ? { origem: "contabilidade" as const }
@@ -4442,10 +4988,15 @@ export class FolhaService {
       const todas: Inconsistencia[] = det.ativas.flatMap(
         (p) => p.inconsistencias,
       );
-      const resultado = conferirFechamento(
-        todas,
-        corpo.cienteDosAlertas === true,
-      );
+      const ciente = corpo.cienteDosAlertas === true;
+      let resultado = conferirFechamento(todas, ciente);
+      // Gente ativa fora da folha também pede ciência (como na tela).
+      if (
+        resultado === "pode_fechar" &&
+        !ciente &&
+        quemFalta(await this.foraDaFolha(empresaId, det.c, det.pessoas)) > 0
+      )
+        resultado = "falta_ciencia";
       if (resultado === "bloqueado")
         throw new RecusaDaFolhaException("fechamento_bloqueado");
       if (resultado === "falta_ciencia")

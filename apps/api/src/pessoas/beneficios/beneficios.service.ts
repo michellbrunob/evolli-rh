@@ -147,6 +147,10 @@ export interface ValorDeBeneficioNaFolha {
   tipo: "desconto" | "adicional";
   centavos: number;
   pendencia: string | null;
+  /** Por dia: quantos dias, de onde vieram e o valor do dia (centavos). */
+  dias: number | null;
+  origemDias: PessoaDoBeneficioApi["origemDias"];
+  valorDia: number | null;
 }
 
 export interface ListaDeBeneficiosApi {
@@ -1015,6 +1019,9 @@ export class BeneficiosService {
           beneficioId: b.id,
           nome: b.nome,
           pendencia: p.pendencia,
+          dias: p.dias,
+          origemDias: p.origemDias,
+          valorDia: p.valorDia,
         };
         if (p.desconto > 0) {
           r.push({ ...base, tipo: "desconto", centavos: p.desconto });
