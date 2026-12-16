@@ -28,6 +28,7 @@ import {
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import { Button, StatusBadge } from "../../components";
 import { formatarCentavos } from "../../format/moeda";
+import { useSombraDaRolagem } from "./sombraDaRolagem";
 import { plural } from "../../format/plural";
 import {
   IconeBuscar,
@@ -189,7 +190,13 @@ export function PlanilhaDaFolha({
   const [busca, setBusca] = useState("");
   const [porPagina, setPorPagina] = useState(50);
   const [pagina, setPagina] = useState(0);
-  const gradeRef = useRef<HTMLDivElement>(null);
+  const gradeRef = useRef<HTMLDivElement | null>(null);
+  const [grade, setGrade] = useState<HTMLDivElement | null>(null);
+  const guardarGrade = useCallback((no: HTMLDivElement | null) => {
+    gradeRef.current = no;
+    setGrade(no);
+  }, []);
+  useSombraDaRolagem(grade);
   const tentarDeNovo = useRef<number | null>(null);
 
   const setFila = useCallback(
@@ -884,7 +891,7 @@ export function PlanilhaDaFolha({
           </div>
         ) : (
           <div
-            ref={gradeRef}
+            ref={guardarGrade}
             className="folha__tabela-caixa folha__grade"
             tabIndex={0}
             role="region"

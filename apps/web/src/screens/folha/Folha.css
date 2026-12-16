@@ -2794,6 +2794,43 @@
   --fundo-fixa: var(--estado-selecao-superficie);
 }
 
+/*
+ * A coluna fixa faz sombra sobre as que passam por baixo dela, só do lado em
+ * que ainda há coluna escondida (sombraDaRolagem.ts).
+ */
+.folha__tabela-planilha {
+  --sombra-da-fixa: color-mix(in srgb, var(--color-ink) 14%, transparent);
+}
+
+.folha__grade[data-mais-a-esquerda] .folha__fixa-esq::after,
+.folha__grade[data-mais-a-direita] .folha__fixa-liquido::before,
+.folha__grade[data-mais-a-direita] .folha__grupo--resultado::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 1rem;
+  pointer-events: none;
+}
+
+.folha__grade[data-mais-a-esquerda] .folha__fixa-esq::after {
+  left: 100%;
+  background: linear-gradient(to right, var(--sombra-da-fixa), transparent);
+}
+
+.folha__grade[data-mais-a-direita] .folha__fixa-liquido::before,
+.folha__grade[data-mais-a-direita] .folha__grupo--resultado::before {
+  right: 100%;
+  background: linear-gradient(to left, var(--sombra-da-fixa), transparent);
+}
+
+/* Na grade estreita o Líquido rola junto: não há coluna fixa à direita. */
+@container (max-width: 48rem) {
+  .folha__grade .folha__fixa-liquido::before,
+  .folha__grade .folha__grupo--resultado::before {
+    display: none;
+  }
+}
+
 .folha__resultado {
   color: var(--color-action);
 }

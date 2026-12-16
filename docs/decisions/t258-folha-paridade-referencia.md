@@ -277,3 +277,6 @@ quando o zero vem da faixa isenta.
   - **Portal:** publicação com convite, aviso por e-mail e pedido de confirmação opcionais; a
     confirmação aparece no início do Portal e para o RH. Retirada com motivo e histórico de versões.
   - **Papéis:** RH, DP e master operam; financeiro só vê a situação, sem abrir o PDF.
+- **Sombra das colunas fixas (16/12/2026):** na planilha, Colaborador e Líquido fazem sombra sobre
+  as colunas que passam por baixo, só do lado em que ainda há coluna escondida, como na
+  referência. Na grade estreita, só o Colaborador é fixo.
