@@ -234,6 +234,8 @@ export interface PendenciasDoPortal {
   alteracaoPendente: boolean;
   /** T225 — publicações novas no mural desde a última visita. */
   muralNovas?: number;
+  /** T258 — holerites em que o RH pediu a confirmação do recebimento. */
+  holeritesAConfirmar?: number;
 }
 
 export function obterPerfil(): Promise<PerfilDoPortal> {

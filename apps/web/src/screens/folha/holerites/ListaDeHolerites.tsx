@@ -90,6 +90,8 @@ type Janela =
       readonly holerite: Holerite;
     };
 
+const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
 export function ListaDeHolerites({
   cliente,
   folhaId,
@@ -147,6 +149,9 @@ export function ListaDeHolerites({
 
   const fechar = () => setJanela(null);
   const feito = (titulo: string, texto?: string) => {
+    // Em lote, quem estava no filtro sai dele: mostra todo mundo de novo.
+    if (janela?.tipo === "conferir" || janela?.tipo === "publicar")
+      setFiltro("todos");
     fechar();
     onAviso(titulo, "sucesso", texto);
     void onMudou();
@@ -386,7 +391,7 @@ export function ListaDeHolerites({
       <span className="folha__suave">
         {l.pessoa.portal === "no_portal"
           ? "Ainda não abriu"
-          : `Ainda não abriu · ${ACESSO_AO_PORTAL[l.pessoa.portal].toLowerCase()}`}
+          : `Ainda não abriu · ${minuscula(ACESSO_AO_PORTAL[l.pessoa.portal])}`}
       </span>
     );
   };
@@ -679,7 +684,7 @@ export function ListaDeHolerites({
             type="search"
             className="folha__busca"
             aria-label="Buscar pessoa"
-            placeholder="Buscar por nome ou matrícula"
+            placeholder="Nome ou matrícula"
             value={busca}
             onChange={(e) => {
               setBusca(e.target.value);
@@ -775,14 +780,16 @@ export function ListaDeHolerites({
                       )}
                     </td>
                     <td className="folha__valor" data-rotulo="Líquido">
-                      {h && h.leitura.liquido !== null
-                        ? formatarCentavos(h.leitura.liquido)
-                        : "—"}
-                      {h?.diferenca && l.pessoa.liquido !== null ? (
-                        <span className="holerites__da-folha">
-                          {`Folha: ${formatarCentavos(l.pessoa.liquido)}`}
-                        </span>
-                      ) : null}
+                      <span className="holerites__com-folha">
+                        {h && h.leitura.liquido !== null
+                          ? formatarCentavos(h.leitura.liquido)
+                          : "—"}
+                        {h?.diferenca && l.pessoa.liquido !== null ? (
+                          <span className="holerites__da-folha">
+                            {`Folha: ${formatarCentavos(l.pessoa.liquido)}`}
+                          </span>
+                        ) : null}
+                      </span>
                     </td>
                     <td data-rotulo="Situação">
                       <StatusBadge variant={selo.tom}>

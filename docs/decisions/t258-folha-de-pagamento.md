@@ -149,3 +149,15 @@ fechamento, reabertura, holerites e trilha), tela (17) e menus.
 Não testado: nada foi executado na referência além da leitura (não há ambiente de teste
 identificado); upload real de holerite (antivírus e armazenamento indisponíveis na prévia);
 integrações (não existem — aguardam DF-01, DF-09, DF-13).
+
+## Holerites (16/12/2026)
+
+Entrega 7: do PDF da contabilidade ao Portal do colaborador. O detalhe está em
+[t258-folha-paridade-referencia.md](t258-folha-paridade-referencia.md) (P-47 a P-52).
+
+Validado em ambiente isolado, com pessoas e PDFs sintéticos: envio de PDF e .zip, página com duas
+pessoas, página escaneada, PDF de outro mês, conferência, junção de página, PDF de uma pessoa só,
+publicação sem e-mail, retirada, download em .zip e confirmação pelo Portal.
+
+Não testado: PDFs reais da contabilidade (o formato de cada sistema de folha pode variar), envio de
+e-mail de verdade e a homologação, que ainda não recebeu esta entrega.

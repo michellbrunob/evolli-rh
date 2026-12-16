@@ -175,6 +175,7 @@ export interface NumerosDosHolerites {
   readonly paginas: number;
   readonly envios: number;
   readonly ultimoEnvio: string | null;
+  /** Quem tem holerite valendo; o retirado do Portal não conta. */
   readonly separados: number;
   readonly recebem: number;
   readonly atencao: number;
@@ -195,7 +196,9 @@ export function numerosDosHolerites(
     paginas: envios.reduce((s, e) => s + e.paginas, 0),
     envios: envios.length,
     ultimoEnvio: envios[0]?.em ?? null,
-    separados: linhas.filter(temHolerite).length,
+    separados: linhas.filter(
+      (l) => temHolerite(l) && l.atual?.situacao !== "retirado",
+    ).length,
     recebem: linhas.filter((l) => l.pessoa.recebe || temHolerite(l)).length,
     atencao: linhas.filter(precisaDeAtencao).length + semDono(d, tipo).length,
     noPortal: doPortal.length,

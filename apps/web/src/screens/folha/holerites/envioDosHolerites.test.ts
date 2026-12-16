@@ -152,6 +152,24 @@ describe("T258 — guardar os holerites", () => {
     expect(cliente.iniciarEnvio).toHaveBeenCalledTimes(1);
   });
 
+  it("servidor fora não é chamado de queda de conexão", async () => {
+    const motivo = async (erro: unknown) =>
+      (
+        await guardarHolerites({
+          ...base,
+          esperas: [],
+          cliente: {
+            iniciarEnvio: vi.fn().mockResolvedValue({ envioId: "e1" }),
+            enviarItem: vi.fn().mockRejectedValue(erro),
+          } as unknown as ClienteDosHolerites,
+          itens: [item("h1")],
+          montar: async () => new Uint8Array([1]),
+        })
+      ).falhas[0]!.motivo;
+    expect(await motivo(new ErroDaFolha(503, {}))).toMatch(/^O servidor/);
+    expect(await motivo(new TypeError("rede"))).toMatch(/^A conexão caiu/);
+  });
+
   it("PDF de uma pessoa acima do limite não sobe", async () => {
     const cliente = {
       iniciarEnvio: vi.fn().mockResolvedValue({ envioId: "e1" }),

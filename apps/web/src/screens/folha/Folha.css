@@ -407,7 +407,7 @@
   border-color: var(--color-action);
 }
 
-.folha__opcao span {
+.folha__opcao > span {
   display: grid;
   gap: 0.125rem;
 }
@@ -2338,7 +2338,7 @@
 .folha__menu-texto {
   display: grid;
   flex: 1 1 auto;
-  padding-block: var(--space-xxs);
+  padding-block: var(--space-xs);
 }
 
 .folha__menu-texto > span:first-child {

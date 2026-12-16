@@ -221,10 +221,6 @@ const MENSAGEM_POR_CODIGO: Readonly<Record<string, string>> = {
   holerite_nao_e_pdf: "O arquivo não é um PDF.",
   holerite_ja_tem: "Esta pessoa já tem um holerite deste tipo em conferência.",
   holerite_reprovado: "O antivírus não aprovou este arquivo.",
-  documento_armazenamento_indisponivel:
-    "O armazenamento de arquivos não respondeu. Tente de novo em instantes.",
-  documento_verificacao_indisponivel:
-    "A verificação de arquivos não respondeu. Tente de novo em instantes.",
   folha_mudou:
     "A folha mudou em outra aba ou por outra pessoa. Os dados foram recarregados: confira e repita.",
   folha_travada:

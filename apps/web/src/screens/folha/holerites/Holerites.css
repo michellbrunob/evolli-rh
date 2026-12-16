@@ -258,10 +258,6 @@
   overflow-wrap: anywhere;
 }
 
-.holerites__decisao {
-  justify-content: flex-end;
-}
-
 /* Lista. */
 .holerites__tabela tbody th {
   padding: var(--space-xs) var(--space-md);
@@ -287,6 +283,10 @@
 }
 
 @media (max-width: 64rem) {
+  .holerites__numeros {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .holerites__conferencia,
   .holerites__ligar {
     grid-template-columns: minmax(0, 1fr);
@@ -301,12 +301,17 @@
   }
 }
 
-/* Celular: cada pessoa vira um cartão, sem rolar de lado. */
-@media (max-width: 48rem) {
-  .holerites__numeros {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/*
+ * Sem largura para as colunas (celular, ou tablet com o menu aberto), cada
+ * pessoa vira um cartão, sem rolar de lado. O "relative" prende os textos só
+ * de leitor à caixa: soltos, alargavam a página inteira.
+ */
+.holerites__tabela-caixa {
+  position: relative;
+  container: holerites-lista / inline-size;
+}
 
+@container holerites-lista (max-width: 56rem) {
   .holerites__tabela thead {
     position: absolute;
     width: 1px;
@@ -339,6 +344,11 @@
 
   .holerites__tabela tbody th {
     padding-right: 3rem;
+  }
+
+  .holerites__tabela .holerites__com-folha {
+    display: grid;
+    justify-items: end;
   }
 
   .holerites__tabela td[data-rotulo] {

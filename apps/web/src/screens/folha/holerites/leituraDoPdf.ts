@@ -21,6 +21,7 @@ import {
   competenciaDasLinhas,
   cpfsNasLinhas,
   linhasDe,
+  liquidosNasLinhas,
   mascararCpf,
   palavras,
   semAcento,
@@ -131,6 +132,8 @@ const ROTULO_DE_MATRICULA =
 
 const pareceData = (t: string) => /^\d{1,2}\/\d{1,4}(\/\d{2,4})?$/.test(t);
 
+const igual = (a: string, b: string) => matriculaLimpa(a) === matriculaLimpa(b);
+
 /** As pessoas pela matrícula: com rótulo, ou colada ao nome na linha. */
 function porMatriculaNasLinhas(
   linhas: readonly Linha[],
@@ -152,18 +155,19 @@ function porMatriculaNasLinhas(
       if (achados.has(pessoa.colaboradorId)) continue;
       const i = nome.indexOf(` ${n2} `);
       if (i < 0) continue;
-      const antes = nome.slice(0, i).trim().split(" ").at(-1) ?? "";
-      const depois =
-        nome
-          .slice(i + n2.length + 1)
-          .trim()
-          .split(" ")[0] ?? "";
-      const suas = pessoa.matriculas.map(matriculaLimpa);
-      if (
-        [antes, depois].some(
-          (v) => v !== "" && suas.includes(matriculaLimpa(v)),
-        )
-      )
+      const antes = nome.slice(0, i).trim().split(" ");
+      const depois = nome
+        .slice(i + n2.length + 1)
+        .trim()
+        .split(" ");
+      // "FIL-A-0202" vira três palavras: compara o mesmo tanto delas.
+      const colada = (m: string) => {
+        const tam = nomeLimpo(m).split(" ").length;
+        return [antes.slice(-tam), depois.slice(0, tam)].some(
+          (v) => v.join("") !== "" && igual(v.join(""), m),
+        );
+      };
+      if (pessoa.matriculas.some(colada))
         achados.set(pessoa.colaboradorId, { pessoa, linha: n });
     }
   });
@@ -513,10 +517,12 @@ function pedacosDaPagina(
           avisos: [...d.avisos, "recorte_da_pagina"],
         };
       });
-      // Corte que não separou uma pessoa por pedaço não vale.
+      // Corte que não separou uma pessoa por pedaço não vale; pedaço com
+      // dois líquidos ainda tem o recibo de mais alguém dentro.
       const donos = partes.map((p) => p.pessoa?.colaboradorId);
       if (
         donos.every((d) => d !== undefined) &&
+        partes.every((p) => valoresLiquidos(p.linhas).size < 2) &&
         new Set(donos).size === donos.length
       )
         return partes;
@@ -538,8 +544,95 @@ function pedacosDaPagina(
       },
     ];
   }
-  return [{ ...base, linhas, ...donoDasLinhas(linhas, cpfs, indice) }];
+  const dono = donoDasLinhas(linhas, cpfs, indice);
+  return (
+    doisRecibos(pagina, base, linhas, cpfs, dono, ignorados, indice) ?? [
+      { ...base, linhas, ...dono },
+    ]
+  );
 }
+
+/**
+ * Só uma pessoa foi reconhecida, mas a página tem mais de um recibo: o outro
+ * pode ser de alguém sem CPF no cadastro ou de fora da empresa. Duas vias do
+ * mesmo recibo continuam juntas; recibo diferente nunca vai no PDF alheio.
+ * `null`: é mesmo uma pessoa só.
+ */
+function doisRecibos(
+  pagina: PaginaDoPdf,
+  base: { readonly arquivo: number; readonly pagina: number },
+  linhas: readonly Linha[],
+  cpfs: readonly CpfNaPagina[],
+  dono: Decisao,
+  ignorados: ReadonlySet<string>,
+  indice: Indice,
+): Pedaco[] | null {
+  const liquidos = liquidosNasLinhas(linhas);
+  if (liquidos.length < 2) return null;
+  const id = dono.pessoa?.colaboradorId;
+  const outras = ids([
+    ...porMatriculaNasLinhas(linhas, indice),
+    ...porNomeNasLinhas(linhas, indice),
+  ]).filter((x) => x !== id);
+  const deFora = cpfs.some((c) => c.cpf !== dono.cpf && c.pontos >= 70);
+  if (outras.length === 0 && !deFora && valoresLiquidos(linhas).size < 2)
+    return null;
+  const recortes = recortesDaPagina(pagina, linhas, liquidos);
+  if (recortes) {
+    const partes = recortes.map((recorte): Pedaco => {
+      const l = linhasDe(pagina.itens.filter((i) => dentro(recorte, i)));
+      const d = donoDasLinhas(
+        l,
+        cpfsNasLinhas(l, indice.cpfs).filter((c) => !ignorados.has(c.cpf)),
+        indice,
+      );
+      return {
+        ...base,
+        recorte,
+        linhas: l,
+        ...d,
+        avisos: [...d.avisos, "recorte_da_pagina"],
+      };
+    });
+    const donos = partes.map((p) => p.pessoa?.colaboradorId);
+    if (donos.every((d) => d !== undefined && d === donos[0])) return null;
+    const conhecidos = donos.filter((d) => d !== undefined);
+    if (new Set(conhecidos).size === conhecidos.length) return partes;
+  } else if (outras.length === 0 && !deFora && comecaUmaVez(linhas)) {
+    // Dois líquidos num recibo só ("líquido do 13º", por exemplo).
+    return null;
+  }
+  return [
+    {
+      ...base,
+      recorte: null,
+      linhas,
+      pessoa: null,
+      via: null,
+      motivo: "varias_pessoas_na_pagina",
+      avisos: [],
+      cpf: null,
+      sugestoes: [...(id ? [id] : []), ...outras].slice(0, 5),
+    },
+  ];
+}
+
+const valoresLiquidos = (linhas: readonly Linha[]) =>
+  new Set(liquidosNasLinhas(linhas).map((l) => l.valor));
+
+/** O título ou o rótulo do nome aparece no máximo uma vez. */
+const comecaUmaVez = (linhas: readonly Linha[]): boolean => {
+  const vezes = (forma: RegExp) =>
+    linhas.filter((l) => forma.test(semAcento(l.texto))).length;
+  return (
+    vezes(
+      /\b(RECIBO|DEMONSTRATIVO)\s+DE\s+PAGAMENTO\b|\bHOLERITE\b|\bCONTRA[\s-]?CHEQUE\b/,
+    ) < 2 &&
+    vezes(
+      /\bNOME\s+(DO|DA)\s+(FUNCIONARI[OA]|EMPREGAD[OA]|COLABORADOR|TRABALHADOR)\b/,
+    ) < 2
+  );
+};
 
 function xDoNome(linha: Linha, nome: string): number {
   const alvo = nomeLimpo(nome);

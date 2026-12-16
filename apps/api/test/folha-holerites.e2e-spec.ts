@@ -547,6 +547,8 @@ describe("T258 — Holerites da folha (e2e)", () => {
 
   it("envio: recusa o que não é PDF, leitura fora da forma e pessoa de outra empresa; repetir não duplica", async () => {
     const envio = await iniciar();
+    // Enquanto nada foi guardado, o envio não conta para ninguém.
+    expect((await lista()).envios).toHaveLength(0);
     const id = randomUUID();
     const dados = {
       colaboradorId: pessoaA.id,
@@ -720,7 +722,12 @@ describe("T258 — Holerites da folha (e2e)", () => {
     const rota = `/v1/portal/eu/holerites/${item!.id}/confirmar`;
     await post(rota, portalB).send().expect(404);
     await post(rota, rhA).send().expect(403);
+    const aConfirmar = async () =>
+      (await get("/v1/portal/eu", portalA).expect(200)).body.pendencias
+        .holeritesAConfirmar;
+    expect(await aConfirmar()).toBe(1);
     const c1 = await post(rota, portalA).send().expect(200);
+    expect(await aConfirmar()).toBe(0);
     const c2 = await post(rota, portalA).send().expect(200);
     expect(c2.body.confirmadoEm).toBe(c1.body.confirmadoEm);
     expect((await um(holA)).confirmadoEm).toBe(c1.body.confirmadoEm);

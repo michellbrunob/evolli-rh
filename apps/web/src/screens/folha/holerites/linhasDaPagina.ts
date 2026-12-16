@@ -59,7 +59,9 @@ export function linhasDe(itens: readonly ItemDeTexto[]): Linha[] {
       const atual = trechos.at(-1);
       const vao = atual ? i.x - atual.x1 : Infinity;
       if (atual && vao <= g.altura * 1.2) {
-        atual.texto += (vao > g.altura * 0.15 ? " " : "") + i.texto;
+        // Um por cima do outro também são dois textos ("0202" e "ANA").
+        const separa = vao > g.altura * 0.15 || vao < -g.altura * 0.3;
+        atual.texto += (separa ? " " : "") + i.texto;
         atual.x1 = Math.max(atual.x1, fim);
       } else trechos.push({ texto: i.texto, x0: i.x, x1: fim });
     }
@@ -230,10 +232,23 @@ const temValor = (t: string) => VALOR.test(t);
  * O valor de um rótulo ("Valor líquido"): no próprio trecho, à direita na
  * mesma linha ou embaixo, na mesma coluna.
  */
-export function valorDoRotulo(
+export const valorDoRotulo = (
   linhas: readonly Linha[],
   rotulo: RegExp,
-): number | null {
+): number | null => valoresDoRotulo(linhas, rotulo)[0]?.valor ?? null;
+
+interface ValorNaPagina {
+  readonly valor: number;
+  readonly linha: number;
+  readonly x: number;
+}
+
+/** Todas as vezes em que o rótulo aparece com um valor. */
+function valoresDoRotulo(
+  linhas: readonly Linha[],
+  rotulo: RegExp,
+): ValorNaPagina[] {
+  const achados: ValorNaPagina[] = [];
   for (let n = 0; n < linhas.length; n += 1) {
     const linha = linhas[n]!;
     for (let k = 0; k < linha.trechos.length; k += 1) {
@@ -241,24 +256,29 @@ export function valorDoRotulo(
       const t = semAcento(trecho.texto);
       const m = rotulo.exec(t);
       if (!m || /\bBASE\b/.test(t.slice(0, m.index))) continue;
-      const noTrecho = valorEm(t.slice(m.index + m[0].length));
-      if (noTrecho !== null) return noTrecho;
+      const achou = (valor: number | null) => {
+        if (valor !== null) achados.push({ valor, linha: n, x: trecho.x0 });
+        return valor !== null;
+      };
+      if (achou(valorEm(t.slice(m.index + m[0].length)))) continue;
       const direita = linha.trechos[k + 1];
+      // "Vencimentos  Descontos  1.000,00": o valor é do último rótulo.
       if (direita && temValor(direita.texto)) {
-        // "Vencimentos  Descontos  1.000,00": o valor é do último rótulo.
-        return valorEm(direita.texto);
+        achou(valorEm(direita.texto));
+        continue;
       }
       // Onde o rótulo está dentro do trecho (rótulos vizinhos se juntam).
       const passo = (trecho.x1 - trecho.x0) / Math.max(1, t.length);
-      const abaixo = valorAbaixo(linhas, n, {
-        texto: m[0],
-        x0: trecho.x0 + m.index * passo,
-        x1: trecho.x0 + (m.index + m[0].length) * passo,
-      });
-      if (abaixo !== null) return abaixo;
+      achou(
+        valorAbaixo(linhas, n, {
+          texto: m[0],
+          x0: trecho.x0 + m.index * passo,
+          x1: trecho.x0 + (m.index + m[0].length) * passo,
+        }),
+      );
     }
   }
-  return null;
+  return achados;
 }
 
 function valorAbaixo(
@@ -287,6 +307,13 @@ export interface TotaisLidos {
   readonly liquido: number | null;
 }
 
+const LIQUIDO =
+  /\b(VALOR\s+|TOTAL\s+|SALARIO\s+)?LIQUIDO(\s+(A\s+)?(RECEBER|PAGAR|DEPOSITAR|DO\s+MES))?\b/;
+
+/** Cada líquido da página: dois deles são dois recibos (ou duas vias). */
+export const liquidosNasLinhas = (linhas: readonly Linha[]) =>
+  valoresDoRotulo(linhas, LIQUIDO);
+
 export function totaisDasLinhas(linhas: readonly Linha[]): TotaisLidos {
   return {
     proventos: valorDoRotulo(
@@ -294,10 +321,7 @@ export function totaisDasLinhas(linhas: readonly Linha[]): TotaisLidos {
       /\b(TOTAL\s+(DE\s+|DOS\s+)?(VENCIMENTOS?|PROVENTOS?)|TOTAL\s+BRUTO)\b/,
     ),
     descontos: valorDoRotulo(linhas, /\bTOTAL\s+(DE\s+|DOS\s+)?DESCONTOS?\b/),
-    liquido: valorDoRotulo(
-      linhas,
-      /\b(VALOR\s+|TOTAL\s+|SALARIO\s+)?LIQUIDO(\s+(A\s+)?(RECEBER|PAGAR|DEPOSITAR|DO\s+MES))?\b/,
-    ),
+    liquido: valorDoRotulo(linhas, LIQUIDO),
   };
 }
 

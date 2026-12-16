@@ -146,6 +146,23 @@ describe("T258 — leitura do PDF de holerites", () => {
     expect(JSON.stringify(holerites)).not.toContain("52998224725");
   });
 
+  it("matrícula com letras e hífens ao lado do nome também identifica", () => {
+    const comLetras: CadastroParaLeitura = {
+      ...cadastro,
+      pessoas: cadastro.pessoas.map((p) =>
+        p.colaboradorId === DEA ? { ...p, matriculas: ["FL-A-022"] } : p,
+      ),
+    };
+    const via = (mat: string) =>
+      separarHolerites(
+        [[pagina(1, recibo({ nome: "DEA AMOSTRA LIMA", mat }))]],
+        comLetras,
+        "mensal",
+      ).holerites[0]!.leitura.via;
+    expect(via("FL-A-022")).toBe("matricula");
+    expect(via("FL-A-023")).toBe("nome");
+  });
+
   it("CPF de dependente, de PIS e número corrido sem rótulo não contam", () => {
     const { holerites } = ler(
       pagina(1, [
@@ -262,6 +279,78 @@ describe("T258 — leitura do PDF de holerites", () => {
     );
     expect(holerites).toHaveLength(1);
     expect(holerites[0]!.partes[0]!.recorte).toBeNull();
+  });
+
+  it("o segundo recibo de quem não tem CPF nunca vai no PDF do primeiro", () => {
+    const ana = recibo({ nome: "ANA TESTE DA SILVA", doc: cpfAna });
+    const segundo = (p: Parameters<typeof recibo>[0]) =>
+      ler(pagina(1, [...ana, ...recibo(p, 400)])).holerites.map((h) => [
+        h.colaboradorId,
+        h.partes[0]!.recorte !== null,
+      ]);
+    // Só o nome, mesmo com o líquido igual.
+    expect(segundo({ nome: "DEA AMOSTRA LIMA" })).toEqual([
+      [ANA, true],
+      [DEA, true],
+    ]);
+    // CPF de fora da empresa e pessoa sem cadastro nenhum: sem dono.
+    expect(
+      segundo({ nome: "SEM CADASTRO", doc: "CPF: 390.533.447-05" }),
+    ).toEqual([
+      [ANA, true],
+      [null, true],
+    ]);
+    expect(segundo({ nome: "SEM CADASTRO", liquido: "1.999,99" })).toEqual([
+      [ANA, true],
+      [null, true],
+    ]);
+  });
+
+  it("dois recibos sem corte seguro: a página inteira fica sem dono", () => {
+    const { holerites } = ler(
+      pagina(1, [
+        ...recibo({ nome: "ANA TESTE DA SILVA", doc: cpfAna }),
+        ["DEA AMOSTRA LIMA", 40, 400],
+        ["Valor Líquido", 100, 440],
+        ["1.500,00", 220, 440],
+      ]),
+    );
+    expect(holerites).toHaveLength(1);
+    expect(holerites[0]).toMatchObject({
+      colaboradorId: null,
+      leitura: {
+        motivoSemDono: "varias_pessoas_na_pagina",
+        sugestoes: [ANA, DEA],
+      },
+    });
+  });
+
+  it("três recibos e só dois identificados: ninguém leva o terceiro", () => {
+    const { holerites } = ler(
+      pagina(1, [
+        ...recibo({ nome: "ANA TESTE DA SILVA", doc: cpfAna }),
+        ...recibo({ nome: "SEM CADASTRO", liquido: "1.999,99" }, 260),
+        ...recibo({ nome: "BIA EXEMPLO SOUZA", doc: cpfBia }, 520),
+      ]),
+    );
+    for (const h of holerites)
+      if (h.colaboradorId) expect(h.partes[0]!.recorte).not.toBeNull();
+      else expect(h.leitura.motivoSemDono).toBeTruthy();
+    expect(holerites.every((h) => h.leitura.liquido !== null)).toBe(true);
+    expect(
+      holerites.filter((h) => h.colaboradorId === null).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("um recibo com dois líquidos continua com a dona", () => {
+    const { holerites } = ler(
+      pagina(1, [
+        ...recibo({ nome: "ANA TESTE DA SILVA", doc: cpfAna }),
+        ["Líquido do 13º", 100, 230],
+        ["500,00", 220, 230],
+      ]),
+    );
+    expect(holerites.map((h) => h.colaboradorId)).toEqual([ANA]);
   });
 
   it("resumo da folha é listagem; escaneada fica sem texto; em branco some", () => {

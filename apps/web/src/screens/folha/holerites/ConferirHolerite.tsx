@@ -20,7 +20,6 @@ import type { Avisar } from "./HoleritesTela";
 import { VisorDePdf } from "./VisorDePdf";
 import {
   avisosDeAtencao,
-  emConferencia,
   filaDaConferencia,
   linhasDaLista,
   nomeParaArquivo,
@@ -109,6 +108,27 @@ export function ConferirHolerite({
           >
             Próximo
           </Button>
+          {h?.situacao === "conferido" ? (
+            <Button
+              variant="secondary"
+              disabled={ocupado}
+              onClick={() => void mudar("desconferir")}
+            >
+              Desmarcar conferido
+            </Button>
+          ) : h ? (
+            <Button
+              disabled={ocupado}
+              aria-busy={ocupado || undefined}
+              onClick={() => void mudar("conferir", h.diferenca)}
+            >
+              {h.diferenca
+                ? "Conferido mesmo assim"
+                : porConferir
+                  ? "Conferido e próximo"
+                  : "Conferido"}
+            </Button>
+          ) : null}
         </nav>
       ) : null}
     </header>
@@ -354,32 +374,6 @@ export function ConferirHolerite({
               </div>
             </dl>
           </section>
-
-          {emConferencia(h) ? (
-            <div className="folha__acoes holerites__decisao">
-              {h.situacao === "conferido" ? (
-                <Button
-                  variant="secondary"
-                  disabled={ocupado}
-                  onClick={() => void mudar("desconferir")}
-                >
-                  Desmarcar conferido
-                </Button>
-              ) : (
-                <Button
-                  disabled={ocupado}
-                  aria-busy={ocupado || undefined}
-                  onClick={() => void mudar("conferir", h.diferenca)}
-                >
-                  {h.diferenca
-                    ? "Conferido mesmo assim"
-                    : porConferir
-                      ? "Conferido e próximo"
-                      : "Conferido"}
-                </Button>
-              )}
-            </div>
-          ) : null}
         </div>
       </div>
     </div>

@@ -259,7 +259,12 @@ export class HoleritesService {
         orderBy: [{ criadoEm: "asc" }, { id: "asc" }],
       }),
       this.prisma.holeriteEnvio.findMany({
-        where: { empresaId, competencia },
+        // O envio que não guardou nada não conta nem vira "já enviado".
+        where: {
+          empresaId,
+          competencia,
+          holerites: { some: { guardado: true } },
+        },
         orderBy: { criadoEm: "desc" },
         take: 200,
       }),

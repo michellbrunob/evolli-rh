@@ -112,7 +112,15 @@ export async function guardarHolerites(p: {
       } catch (e) {
         falhas.push({
           item: atual,
-          motivo: mensagemDoErro(e, "A conexão caiu antes de terminar."),
+          motivo: mensagemDoErro(
+            e,
+            // A resposta 5xx não traz código: é o servidor, não a internet.
+            e instanceof ErroDaFolha
+              ? e.status >= 500
+                ? "O servidor não conseguiu guardar. Tente de novo em instantes."
+                : "O servidor recusou este PDF."
+              : "A conexão caiu antes de terminar.",
+          ),
         });
       }
       p.aoAvancar?.(guardados + falhas.length);

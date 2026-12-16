@@ -120,12 +120,12 @@ publicados no Portal.
 
 | R    | Regra                                                                                                                                                                                            | Evolli                                          |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------- |
-| P-47 | Envio de PDF/.zip da contabilidade (até 500 arquivos, 50 MB por PDF, 300 MB por .zip), repetidos detectados, PDF com senha aberto na hora                                                        | falta                                           |
-| P-48 | Separação por pessoa no navegador: CPF (com verificação), matrícula, nome; recorte de página com várias pessoas; junção de continuação; OCR de páginas escaneadas; avisos de outro mês/CNPJ/tipo | falta                                           |
-| P-49 | Páginas sem dono (7 motivos): ligar, juntar, descartar, ligar em lote por sugestão                                                                                                               | falta                                           |
-| P-50 | Estados em conferência → conferido → no Portal → retirado/substituído; conferência contra a folha (tolerância R$ 0,05) ou "conferido mesmo assim"                                                | falta                                           |
-| P-51 | Publicar no Portal com convite, e-mail e pedido de confirmação; lembrete; retirada com motivo; leitura e confirmação registradas                                                                 | parcial (holerite por pessoa na ficha e Portal) |
-| P-52 | Tipos: mensal, adiantamento, 13º (1ª e 2ª), férias, PLR; mesmo tipo substitui com motivo e histórico                                                                                             | falta                                           |
+| P-47 | Envio de PDF/.zip da contabilidade (até 500 arquivos, 50 MB por PDF, 300 MB por .zip), repetidos detectados, PDF com senha aberto na hora                                                        | feito                                           |
+| P-48 | Separação por pessoa no navegador: CPF (com verificação), matrícula, nome; recorte de página com várias pessoas; junção de continuação; OCR de páginas escaneadas; avisos de outro mês/CNPJ/tipo | feito, sem OCR: página escaneada é ligada à mão |
+| P-49 | Páginas sem dono (7 motivos): ligar, juntar, descartar, ligar em lote por sugestão                                                                                                               | feito                                           |
+| P-50 | Estados em conferência → conferido → no Portal → retirado/substituído; conferência contra a folha (tolerância R$ 0,05) ou "conferido mesmo assim"                                                | feito                                           |
+| P-51 | Publicar no Portal com convite, e-mail e pedido de confirmação; lembrete; retirada com motivo; leitura e confirmação registradas                                                                 | feito                                           |
+| P-52 | Tipos: mensal, adiantamento, 13º (1ª e 2ª), férias, PLR; mesmo tipo substitui com motivo e histórico                                                                                             | feito                                           |
 
 ### 2.12 Permissões
 
@@ -150,7 +150,8 @@ quando o zero vem da faixa isenta.
    andamento → paga", com revisão ao marcar como paga.
 3. **Excluir folha (P-05).** A referência permite excluir folha não paga; o Evolli não tinha.
 4. **Visualizador (P-53).** Criar papel de só leitura na Folha (ex.: financeiro ou gestor)?
-5. **Holerites (P-47 a P-52).** Dependem de armazenamento e antivírus reais na homologação.
+5. **Holerites (P-47 a P-52).** Resolvido: o holerite é o PDF da contabilidade (DF-12) e a falta de
+   antivírus não trava o envio (T237). Precisa do armazenamento de arquivos configurado.
 
 ## 4.1 Decisões da proprietária (14/12/2026)
 
@@ -263,3 +264,16 @@ quando o zero vem da faixa isenta.
   preparação ou em conferência, com trilha). Diferenças: enviar para conferência e fechar são
   passos separados; a "situação" não tem "paga" (o Evolli não paga); copiar a lista de pessoas
   de outra folha fica fora. Sem migração.
+- **Entrega 7 (16/12/2026):** holerites da contabilidade (P-47 a P-52), em tela própria da folha.
+  O Evolli não gera nem altera o holerite.
+  - **Envio:** PDFs ou .zip, com senha se houver. A leitura acontece no navegador: CPF com
+    verificação, matrícula (também com letras) e nome inteiro. PDF de outro mês, outra empresa ou
+    outro tipo pergunta antes de separar.
+  - **Privacidade da página com mais de um recibo:** cada recibo vira o PDF só do dono, recortado
+    como imagem, sem o texto dos demais. Recibo de quem não foi identificado fica sem dono; sem
+    corte seguro, a página inteira fica sem dono. Duas vias da mesma pessoa continuam juntas.
+  - **Conferência:** valores lidos lado a lado com a folha, "conferido mesmo assim" quando há
+    diferença, e conferência em lote. O holerite nunca muda os valores da folha.
+  - **Portal:** publicação com convite, aviso por e-mail e pedido de confirmação opcionais; a
+    confirmação aparece no início do Portal e para o RH. Retirada com motivo e histórico de versões.
+  - **Papéis:** RH, DP e master operam; financeiro só vê a situação, sem abrir o PDF.
