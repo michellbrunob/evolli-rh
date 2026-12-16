@@ -5,7 +5,9 @@
  * folha inteira, nunca só o recorte da tela.
  */
 import type {
+  CelulaDaPlanilha,
   CelulaParaGravar,
+  CodigoDeInconsistencia,
   ConflitoDeCelula,
   GrupoDaColuna,
   LinhaDaPlanilha,
@@ -28,6 +30,17 @@ export function lerValorDaCelula(texto: string): number | null {
   return Number(inteiro) * 100 + Number(fracao.padEnd(2, "0").slice(0, 2));
 }
 
+/** O maior valor que uma célula aceita: 999.999,99. */
+export const LIMITE_DA_CELULA = 99_999_999;
+
+/** O que impede de gravar o que se digitou, ou `null`. */
+export function erroDaCelula(texto: string): string | null {
+  const v = lerValorDaCelula(texto);
+  if (v === null) return "Digite um valor como 1.234,56.";
+  if (v > LIMITE_DA_CELULA) return "O limite por célula é 999.999,99.";
+  return null;
+}
+
 /** Centavos → texto do editor ("1234,56"; zero → ""). */
 export function textoParaEditar(centavos: number): string {
   if (centavos === 0) return "";
@@ -48,13 +61,21 @@ export function formatarQuantidade(centesimos: number): string {
 
 export type Fila = ReadonlyMap<string, CelulaParaGravar>;
 
-/** Põe uma edição na fila; voltar ao valor visto tira a célula da fila. */
-export function enfileirar(fila: Fila, item: CelulaParaGravar): Fila {
+/**
+ * Põe uma edição na fila; voltar ao valor visto tira a célula da fila.
+ * `manter`: o zero digitado num INSS/IRRF vazio também é valor e vai assim
+ * mesmo.
+ */
+export function enfileirar(
+  fila: Fila,
+  item: CelulaParaGravar,
+  manter = false,
+): Fila {
   const k = chaveDaCelula(item.folhaPessoaId, item.rubricaId);
   const nova = new Map(fila);
   const ja = fila.get(k);
   const de = ja ? ja.de : item.de;
-  if (de === item.para) nova.delete(k);
+  if (de === item.para && !manter) nova.delete(k);
   else nova.set(k, { ...item, de });
   return nova;
 }
@@ -72,7 +93,7 @@ export function confirmarEnviados(
     const k = chaveDaCelula(s.folhaPessoaId, s.rubricaId);
     const atual = nova.get(k);
     if (!atual) continue;
-    if (atual.para === s.para) nova.delete(k);
+    if (atual.para === s.para && !!atual.vazio === !!s.vazio) nova.delete(k);
     else nova.set(k, { ...atual, de: s.para });
   }
   return nova;
@@ -94,6 +115,33 @@ export function rebasear(
   }
   return nova;
 }
+
+/** Quantas células vão num envio (o limite do servidor). */
+export const CELULAS_POR_ENVIO = 500;
+
+/** O próximo envio: até 500 células, sem as que estão em conflito. */
+export function proximoEnvio(
+  fila: Fila,
+  conflitos: readonly ConflitoDeCelula[],
+): CelulaParaGravar[] {
+  const presas = chavesDos(conflitos);
+  return [...fila.entries()]
+    .filter(([k]) => !presas.has(k))
+    .slice(0, CELULAS_POR_ENVIO)
+    .map(([, c]) => c);
+}
+
+/** A fila sem estas células (as que se descartam). */
+export function semEstas(
+  fila: Fila,
+  conflitos: readonly ConflitoDeCelula[],
+): Fila {
+  const presas = chavesDos(conflitos);
+  return new Map([...fila].filter(([k]) => !presas.has(k)));
+}
+
+const chavesDos = (cs: readonly ConflitoDeCelula[]) =>
+  new Set(cs.map((c) => chaveDaCelula(c.folhaPessoaId, c.rubricaId)));
 
 /** Fila guardada na aba (sessionStorage), por até 7 dias. */
 const VALIDADE = 7 * 24 * 3600 * 1000;
@@ -194,24 +242,38 @@ export type SituacaoNaFolha = "zerado" | "admitido";
 /** O que a gaveta de filtros escolhe (vazio: sem filtro). */
 export interface Filtros {
   readonly departamentos: readonly string[];
+  readonly centros: readonly string[];
   readonly tipos: readonly string[];
   readonly situacoes: readonly SituacaoNaFolha[];
 }
 
 export const SEM_FILTROS: Filtros = {
   departamentos: [],
+  centros: [],
   tipos: [],
   situacoes: [],
 };
 
 export const SEM_DEPARTAMENTO = "Sem departamento";
 
+export const SEM_CENTRO = "Sem centro de custo";
+
 export const quantosFiltros = (f: Filtros) =>
-  f.departamentos.length + f.tipos.length + f.situacoes.length;
+  f.departamentos.length +
+  f.centros.length +
+  f.tipos.length +
+  f.situacoes.length;
+
+/** O CPF inteiro digitado na busca (só os números), ou `null`. */
+export function cpfDaBusca(busca: string): string | null {
+  const n = busca.replace(/[\s.-]/g, "");
+  return /^\d{11}$/.test(n) ? n : null;
+}
 
 /**
  * Recorte da tela: atalho, filtros (qualquer um dentro do grupo, todos
- * entre grupos) e busca (nome e cargo, sem acento).
+ * entre grupos), o item da conferência e a busca (nome, cargo e matrícula,
+ * sem acento; CPF inteiro, pelos ids que o servidor devolveu).
  */
 export function filtrarLinhas(
   linhas: readonly LinhaDaPlanilha[],
@@ -219,31 +281,59 @@ export function filtrarLinhas(
     readonly atalho: Atalho;
     readonly filtros: Filtros;
     readonly busca: string;
+    readonly codigo?: CodigoDeInconsistencia | null;
+    readonly doCpf?: ReadonlySet<string> | null;
   },
 ): LinhaDaPlanilha[] {
   const t = sem(f.busca.trim());
-  const { departamentos, tipos, situacoes } = f.filtros;
+  const { departamentos, centros, tipos, situacoes } = f.filtros;
   return linhas.filter((l) => {
     if (f.atalho === "bloqueio" && l.bloqueios === 0) return false;
     if (f.atalho === "alerta" && l.alertas === 0) return false;
     if (f.atalho === "editados" && !l.editados) return false;
+    if (f.codigo && !l.codigos.includes(f.codigo)) return false;
     if (
       departamentos.length > 0 &&
       !departamentos.includes(l.departamento ?? SEM_DEPARTAMENTO)
     )
       return false;
+    if (centros.length > 0 && !centros.includes(l.centroDeCusto ?? SEM_CENTRO))
+      return false;
     if (tipos.length > 0 && !tipos.includes(l.tipoVinculo)) return false;
     if (situacoes.includes("zerado") && l.totais.liquido !== 0) return false;
     if (situacoes.includes("admitido") && !l.admitidoNoMes) return false;
     if (!t) return true;
-    return sem(`${l.nome} ${l.cargo ?? ""}`).includes(t);
+    if (f.doCpf) return f.doCpf.has(l.folhaPessoaId);
+    return sem(`${l.nome} ${l.cargo ?? ""} ${l.matricula ?? ""}`).includes(t);
   });
 }
+
+/**
+ * Como a célula estava antes: um valor, vazia ou com o cálculo de
+ * conferência (INSS e IRRF voltam a ser calculados, não digitados).
+ */
+export type AntesDaCelula = "valor" | "vazio" | "calculado";
 
 export interface PassoDeDesfazer {
   readonly folhaPessoaId: string;
   readonly rubricaId: string;
   readonly antes: number;
+  readonly como: AntesDaCelula;
+}
+
+/** INSS e IRRF: o servidor manda o cálculo junto (mesmo que seja nulo). */
+export const ehEncargo = (c: RubricaDaFolha) =>
+  c.sistema && (c.codigo === "INSS" || c.codigo === "IRRF");
+
+export function comoEstava(
+  coluna: RubricaDaFolha,
+  celula: CelulaDaPlanilha | undefined,
+  pendente: CelulaParaGravar | undefined,
+): AntesDaCelula {
+  if (!ehEncargo(coluna)) return "valor";
+  if (pendente) return pendente.vazio ? "vazio" : "valor";
+  if (!celula || celula.quantos === 0) return "vazio";
+  return celula.origem === "calculo" ? "calculado" : "valor";
 }
 
 /** Pilha de desfazer com até 30 passos. */

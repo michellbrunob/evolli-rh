@@ -244,7 +244,9 @@ export function ColunasDaFolhaTela({
           </Button>
         </div>
       ) : !dados ? (
-        <Esqueleto rotulo="Carregando as colunas…" linhas={8} />
+        <div className="folha__carregando">
+          <Esqueleto rotulo="Carregando as colunas…" linhas={8} />
+        </div>
       ) : (
         <>
           {folhaFechada ? (
@@ -511,7 +513,12 @@ function LinhaDaColuna({
           <strong>{c.nome}</strong>
           <span className="folha__selos">
             <StatusBadge>
-              {nova ? "Nova · criada pelo RH" : ORIGEM_DA_COLUNA[origem]}
+              {nova
+                ? "Nova · criada pelo RH"
+                : origem === "lei" && c.grupo !== "empresa"
+                  ? // INSS e IRRF: o Evolli calcula para conferência.
+                    "Calculada pela tabela · conferência"
+                  : ORIGEM_DA_COLUNA[origem]}
             </StatusBadge>
             {quantidade ? (
               <StatusBadge>Quantidade · não soma</StatusBadge>

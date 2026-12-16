@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { LinhaDaPlanilha, RubricaDaFolha } from "../../api/folhaClient";
 import {
+  comoEstava,
   confirmarEnviados,
+  cpfDaBusca,
   empilhar,
   enfileirar,
   SEM_FILTROS,
+  erroDaCelula,
+  proximoEnvio,
+  semEstas,
   filtrarLinhas,
   formatarQuantidade,
   guardarFila,
@@ -47,6 +52,44 @@ describe("T258 — planilha (regras)", () => {
     f = enfileirar(f, item(700, 500));
     expect([...f.values()]).toEqual([item(700, 100)]);
     expect(enfileirar(f, item(100, 700)).size).toBe(0);
+  });
+
+  it("zero num INSS vazio vai assim mesmo; vazio e zero não se confundem", () => {
+    const f = enfileirar(new Map(), item(0, 0), true);
+    expect([...f.values()]).toEqual([item(0, 0)]);
+    const vazio = enfileirar(f, { ...item(0, 0), vazio: true }, true);
+    expect(confirmarEnviados(vazio, [item(0, 0)]).size).toBe(1);
+    const inss = { sistema: true, codigo: "INSS" } as RubricaDaFolha;
+    const cel = (quantos: number, origem: string | null) =>
+      ({ quantos, origem }) as LinhaDaPlanilha["celulas"][string];
+    expect(comoEstava(inss, cel(0, null), undefined)).toBe("vazio");
+    expect(comoEstava(inss, cel(1, "calculo"), undefined)).toBe("calculado");
+    expect(comoEstava(inss, cel(1, "contabilidade"), undefined)).toBe("valor");
+    expect(comoEstava(inss, cel(0, null), item(0, 0))).toBe("valor");
+  });
+
+  it("envia até 500 por vez, sem as em conflito; descarta só as presas", () => {
+    let f: ReturnType<typeof lerFila> = new Map();
+    for (let i = 0; i < 620; i++)
+      f = enfileirar(f, { ...item(100), folhaPessoaId: `p${i}` });
+    const presa = {
+      folhaPessoaId: "p0",
+      rubricaId: "r1",
+      motivo: "mudou" as const,
+      atual: 5,
+    };
+    const envio = proximoEnvio(f, [presa]);
+    expect(envio).toHaveLength(500);
+    expect(envio[0]!.folhaPessoaId).toBe("p1");
+    expect(semEstas(f, [presa]).size).toBe(619);
+  });
+
+  it("limite de 999.999,99 e CPF inteiro na busca", () => {
+    expect(erroDaCelula("999.999,99")).toBeNull();
+    expect(erroDaCelula("1.000.000,00")).toMatch(/limite/);
+    expect(erroDaCelula("abc")).toMatch(/Digite/);
+    expect(cpfDaBusca("529.982.247-25")).toBe("52998224725");
+    expect(cpfDaBusca("529.982")).toBeNull();
   });
 
   it("confirma o enviado; se mudou no caminho, o visto vira o gravado", () => {
@@ -164,7 +207,12 @@ describe("T258 — planilha (regras)", () => {
     ).toBe("Bia");
     let pilha = [] as ReturnType<typeof empilhar>;
     for (let i = 0; i < 35; i++)
-      pilha = empilhar(pilha, { folhaPessoaId: "p", rubricaId: "r", antes: i });
+      pilha = empilhar(pilha, {
+        folhaPessoaId: "p",
+        rubricaId: "r",
+        antes: i,
+        como: "valor",
+      });
     expect(pilha).toHaveLength(30);
     expect(pilha[0]!.antes).toBe(5);
   });

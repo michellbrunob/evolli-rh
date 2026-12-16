@@ -292,7 +292,9 @@ export function PreviaDaPessoaTela({
     return (
       <div className="folha">
         <Voltar rotulo="Voltar à folha" onClick={onVoltar} />
-        <Esqueleto rotulo="Carregando a prévia…" linhas={8} />
+        <div className="folha__carregando">
+          <Esqueleto rotulo="Carregando a prévia…" linhas={8} />
+        </div>
       </div>
     );
   }

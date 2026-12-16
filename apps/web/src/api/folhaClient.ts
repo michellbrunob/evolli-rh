@@ -70,7 +70,10 @@ export type CodigoDeInconsistencia =
   | "encargos_nao_informados"
   | "encargo_divergente"
   | "calculo_desatualizado"
-  | "ativo_fora_da_folha";
+  | "ativo_fora_da_folha"
+  | "fora_do_periodo"
+  | "cadastro_mudou"
+  | "salario_abaixo_do_minimo";
 export type MotivoForaDaFolha =
   | "admissao_depois"
   | "desligado_antes"
@@ -105,6 +108,8 @@ export interface ConfiguracaoDaFolha {
   readonly responsavelNome: string | null;
   readonly observacao: string | null;
   readonly anosComFolha: readonly number[];
+  /** Quantas folhas cada ano tem (AAAA → n). */
+  readonly folhasPorAno: Readonly<Record<string, number>>;
   readonly permissoes: { readonly editar: boolean };
   readonly integracoes: readonly IntegracaoDaFolha[];
 }
@@ -164,10 +169,14 @@ export interface LinhaDaPlanilha {
   readonly folhaPessoaId: string;
   readonly colaboradorId: string;
   readonly nome: string;
+  readonly matricula: string | null;
   readonly cargo: string | null;
   readonly departamento: string | null;
+  readonly centroDeCusto: string | null;
   readonly tipoVinculo: string;
   readonly admitidoNoMes: boolean;
+  /** Os códigos da conferência desta pessoa (para o filtro). */
+  readonly codigos: readonly CodigoDeInconsistencia[];
   readonly bloqueios: number;
   readonly alertas: number;
   readonly editados: boolean;
@@ -195,6 +204,8 @@ export interface CelulaParaGravar {
   readonly para: number;
   /** Veio de "Da escala do mês": o servidor confere e guarda a conta. */
   readonly sugestao?: SugestaoDaEscala["id"];
+  /** `para` zero volta a vazio (desfazer), em vez de gravar 0,00. */
+  readonly vazio?: boolean;
 }
 
 /** T258 (P-41) — o que a escala publicada sugere para a folha. */
@@ -217,7 +228,7 @@ export interface EscalaDaPessoa {
 export interface ConflitoDeCelula {
   readonly folhaPessoaId: string;
   readonly rubricaId: string;
-  readonly motivo: "mudou" | "removido";
+  readonly motivo: "mudou" | "removido" | "bloqueada";
   readonly atual: number | null;
 }
 
@@ -275,6 +286,18 @@ export interface MesDoAno {
   readonly pagamentoForaDoPrazo: boolean;
   /** A folha mais recente antes deste mês (base para criar). */
   readonly baseFolhaId: string | null;
+  readonly versao: number | null;
+  /** O mês seguinte ainda não tem folha e já pode ser criado. */
+  readonly seguinteLivre: boolean;
+}
+
+/** A folha de destaque, de qualquer ano, e a anterior a ela. */
+export interface FolhaAtual {
+  readonly mes: MesDoAno;
+  readonly anterior: {
+    readonly competencia: string;
+    readonly liquido: number;
+  } | null;
 }
 
 export interface PreviaDaAbertura {
@@ -316,6 +339,7 @@ export interface PessoaDaFolha {
   readonly tipoVinculo: string;
   readonly cargo: string | null;
   readonly departamento: string | null;
+  readonly centroDeCusto: string | null;
   readonly dataAdmissao: string | null;
   readonly dataDesligamento: string | null;
   readonly salarioBase: number | null;
@@ -336,6 +360,8 @@ export interface ItemDoCalculo {
   readonly estado:
     "vazio" | "calculado" | "desatualizado" | "digitado" | "divergente";
   readonly memoria: readonly string[];
+  /** IRRF: a redução da Lei 15.270 zerou o imposto. */
+  readonly zeradoPelaReducao?: boolean;
 }
 
 export interface CalculoDaPessoa {
@@ -350,6 +376,8 @@ export interface ResultadoDoCalculo {
   readonly mantidos: number;
   readonly divergentes: number;
   readonly semTabela: boolean;
+  /** Quantos valores ficaram diferentes do que estava na folha. */
+  readonly mudaram: number;
 }
 
 export interface ForaDaFolha {
@@ -359,6 +387,12 @@ export interface ForaDaFolha {
   readonly tipoVinculo: string;
   readonly motivo: MotivoForaDaFolha;
   readonly podeIncluir: boolean;
+  /** Entra só se o RH confirmar: o contrato não cobre o mês. */
+  readonly foraDoPeriodo: boolean;
+  readonly cargo: string | null;
+  readonly departamento: string | null;
+  readonly dataAdmissao: string | null;
+  readonly dataDesligamento: string | null;
   /** O salário do cadastro com que a pessoa entraria. */
   readonly salario: number | null;
 }
@@ -368,6 +402,8 @@ export interface PorRubrica {
   readonly codigo: string;
   readonly nome: string;
   readonly natureza: NaturezaDaRubrica;
+  readonly grupo: GrupoDaColuna;
+  readonly formato: FormatoDaColuna;
   readonly pessoas: number;
   readonly centavos: number;
 }
@@ -382,6 +418,10 @@ export interface FolhaDaCompetencia {
   readonly dataPagamento: string | null;
   readonly responsavel: ResponsavelDaFolha | null;
   readonly responsavelNome: string | null;
+  /** Observações desta folha (saem no resumo da contabilidade). */
+  readonly observacao: string | null;
+  /** O 5º dia útil do mês seguinte (CLT, art. 459). */
+  readonly limiteDoPagamento: string;
   readonly abertaEm: string;
   readonly abertaPor: string | null;
   readonly enviadaConferenciaEm: string | null;
@@ -504,6 +544,7 @@ export interface DatasDaFolha {
   readonly dataPagamento: string | null;
   readonly responsavel: ResponsavelDaFolha | null;
   readonly responsavelNome: string | null;
+  readonly observacao: string | null;
 }
 
 export interface NovoLancamento {
@@ -512,6 +553,8 @@ export interface NovoLancamento {
   readonly valor: string;
   readonly quantidade?: string | null;
   readonly descricao?: string | null;
+  /** Pedida para o salário lançado à mão. */
+  readonly justificativa?: string;
 }
 
 export interface AjusteDoLancamento {
@@ -524,6 +567,8 @@ export interface AjusteDoLancamento {
 /** Recusa da Folha: o código fixo e os campos (nome → motivo). */
 export class ErroDaFolha extends Error {
   readonly codigo: string | null;
+  /** O texto da recusa escrito pelo servidor. */
+  readonly mensagem: string | null;
   readonly campos: Readonly<Record<string, string>>;
 
   constructor(
@@ -534,9 +579,11 @@ export class ErroDaFolha extends Error {
     this.name = "ErroDaFolha";
     const c = (typeof corpo === "object" && corpo !== null ? corpo : {}) as {
       codigo?: unknown;
+      mensagem?: unknown;
       camposDaFolha?: unknown;
     };
     this.codigo = typeof c.codigo === "string" ? c.codigo : null;
+    this.mensagem = typeof c.mensagem === "string" ? c.mensagem : null;
     const campos: Record<string, string> = {};
     if (Array.isArray(c.camposDaFolha)) {
       for (const item of c.camposDaFolha) {
@@ -606,6 +653,7 @@ export const folhaClient = {
     ),
   ano: (ano: number) =>
     pedir<MesDoAno[]>(`/folha/competencias?ano=${encodeURIComponent(ano)}`),
+  atual: () => pedir<{ atual: FolhaAtual | null }>("/folha/atual"),
   previaDaAbertura: (
     competencia: string,
     datas: {
@@ -653,10 +701,33 @@ export const folhaClient = {
     pedir<{ mudancas: number }>(`${f(folhaId)}/sincronizar`, "POST", {
       versao,
     }),
-  incluirPessoas: (folhaId: string, versao: number, vinculoIds: string[]) =>
+  incluirPessoas: (
+    folhaId: string,
+    versao: number,
+    vinculoIds: readonly string[],
+    foraDoPeriodo = false,
+  ) =>
     pedir<{ incluidas: number }>(`${f(folhaId)}/pessoas`, "POST", {
       versao,
       vinculoIds,
+      ...(foraDoPeriodo ? { foraDoPeriodo: true } : {}),
+    }),
+  /** Quem tem este CPF nesta folha (o CPF vai no corpo, nunca no endereço). */
+  pessoasPorCpf: (folhaId: string, cpf: string) =>
+    pedir<{
+      folhaPessoaIds: readonly string[];
+      colaboradorIds: readonly string[];
+    }>(`${f(folhaId)}/pessoas/por-cpf`, "POST", { cpf }),
+  removerPessoas: (
+    folhaId: string,
+    versao: number,
+    folhaPessoaIds: readonly string[],
+    motivo: string | null,
+  ) =>
+    pedir<{ removidas: number }>(`${f(folhaId)}/pessoas/remover`, "POST", {
+      versao,
+      folhaPessoaIds,
+      ...(motivo ? { motivo } : {}),
     }),
   pessoa: (folhaId: string, folhaPessoaId: string) =>
     pedir<PreviaDaPessoa>(

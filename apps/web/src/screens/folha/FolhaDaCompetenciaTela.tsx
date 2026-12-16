@@ -45,6 +45,7 @@ import { Esqueleto } from "../../ui/movimento";
 import { baixarArquivo } from "../dashboard/exportacao";
 import {
   Avatares,
+  type Avisar,
   type ItemDoMenu,
   JanelaDeJustificativa,
   MenuDaFolha,
@@ -62,13 +63,16 @@ import {
   PainelDoHistorico,
   PainelDosTotais,
 } from "./PaineisDaFolha";
-import { type EstadoDaPlanilha, PlanilhaDaFolha } from "./PlanilhaDaFolha";
+import {
+  CALCULAVEIS,
+  type EstadoDaPlanilha,
+  PlanilhaDaFolha,
+} from "./PlanilhaDaFolha";
 import type { ErrosDosCampos } from "./QuemFazEDatas";
 import type { Atalho } from "./regrasDaPlanilha";
 import { nomeDoMes } from "./regrasDoAno";
 import {
   FOLHA_TITULO_ID,
-  NIVEL_DA_CONFERENCIA,
   SITUACAO_DA_FOLHA,
   mensagemDoErro,
   textoDoCalculo,
@@ -147,7 +151,12 @@ function IndicadorDeSalvamento({
         ? "Salva sozinho"
         : minutos === 0
           ? "Salvo agora"
-          : `Salvo há ${minutos} min`}
+          : minutos < 60
+            ? `Salvo há ${minutos} min`
+            : `Salvo às ${new Date(salvoEm!).toLocaleTimeString("pt-BR", {
+                hour: "2-digit",
+                minute: "2-digit",
+              })}`}
     </span>
   );
 }
@@ -157,11 +166,11 @@ export function FolhaDaCompetenciaTela({
   folhaId,
   hoje,
   incluirAoAbrir = false,
-  onVoltar,
-  onAbrirFolha,
-  onAbrirPessoa,
-  onColunas,
-  onHolerites,
+  onVoltar: voltar,
+  onAbrirFolha: abrirFolha,
+  onAbrirPessoa: abrirPessoa,
+  onColunas: abrirColunas,
+  onHolerites: abrirHolerites,
   onAviso,
 }: {
   readonly cliente: ClienteDaFolha;
@@ -177,7 +186,7 @@ export function FolhaDaCompetenciaTela({
   readonly onColunas: () => void;
   /** Os holerites do mês (P-47 a P-52), em página própria. */
   readonly onHolerites: () => void;
-  readonly onAviso: (titulo: string, tom?: "sucesso" | "erro") => void;
+  readonly onAviso: Avisar;
 }) {
   const [folha, setFolha] = useState<FolhaDaCompetencia | null>(null);
   const [historico, setHistorico] = useState<readonly EventoDaFolha[]>([]);
@@ -188,6 +197,8 @@ export function FolhaDaCompetenciaTela({
     incluirAoAbrir ? "incluir" : null,
   );
   const [atalho, setAtalho] = useState<Atalho>("todos");
+  // O item da conferência que a planilha está mostrando.
+  const [codigo, setCodigo] = useState<CodigoDeInconsistencia | null>(null);
   const [erroDaJanela, setErroDaJanela] = useState<string | null>(null);
   const [recusas, setRecusas] = useState<ErrosDosCampos>({});
   const [ciente, setCiente] = useState(false);
@@ -195,17 +206,22 @@ export function FolhaDaCompetenciaTela({
   const [dispensado, setDispensado] = useState(() => lerDispensa(folhaId));
   const planilhaRef = useRef<HTMLDivElement>(null);
 
+  // Só a última leitura vale.
+  const leitura = useRef(0);
   const carregar = useCallback(async () => {
-    setFalhou(null);
+    const minha = ++leitura.current;
     try {
       const [f, h] = await Promise.all([
         cliente.folha(folhaId),
         cliente.historico(folhaId),
       ]);
+      if (minha !== leitura.current) return;
+      setFalhou(null);
       setFolha(f);
       setHistorico(h);
     } catch (e) {
-      setFalhou(mensagemDoErro(e, "Não foi possível carregar a folha."));
+      if (minha === leitura.current)
+        setFalhou(mensagemDoErro(e, "Não foi possível carregar a folha."));
     }
   }, [cliente, folhaId]);
 
@@ -213,7 +229,40 @@ export function FolhaDaCompetenciaTela({
     void carregar();
   }, [carregar]);
 
-  const aoSalvar = useCallback(() => void carregar(), [carregar]);
+  // Várias células seguidas: uma leitura só, logo depois da última.
+  const espera = useRef<number | null>(null);
+  const aoSalvar = useCallback(() => {
+    if (espera.current !== null) window.clearTimeout(espera.current);
+    espera.current = window.setTimeout(() => {
+      espera.current = null;
+      void carregar();
+    }, 400);
+  }, [carregar]);
+  useEffect(
+    () => () => {
+      if (espera.current !== null) window.clearTimeout(espera.current);
+    },
+    [],
+  );
+
+  // Sair no meio de um salvamento espera ele terminar, sem perguntar nada.
+  const saida = useRef<(() => void) | null>(null);
+  const salvandoAgora = estado?.estado === "salvando";
+  const sair = (acao: () => void) => {
+    if (salvandoAgora) saida.current = acao;
+    else acao();
+  };
+  useEffect(() => {
+    if (salvandoAgora || saida.current === null) return;
+    const acao = saida.current;
+    saida.current = null;
+    acao();
+  }, [salvandoAgora]);
+  const onVoltar = (a: number | null) => sair(() => voltar(a));
+  const onAbrirFolha = (id: string) => sair(() => abrirFolha(id));
+  const onAbrirPessoa = (id: string) => sair(() => abrirPessoa(id));
+  const onColunas = () => sair(abrirColunas);
+  const onHolerites = () => sair(abrirHolerites);
 
   const fecharJanela = () => {
     setJanela(null);
@@ -292,7 +341,9 @@ export function FolhaDaCompetenciaTela({
     return (
       <div className="folha">
         <Voltar rotulo="Folha de Pagamento" onClick={() => onVoltar(null)} />
-        <Esqueleto rotulo="Carregando a folha…" linhas={8} />
+        <div className="folha__carregando">
+          <Esqueleto rotulo="Carregando a folha…" linhas={8} />
+        </div>
       </div>
     );
   }
@@ -302,20 +353,49 @@ export function FolhaDaCompetenciaTela({
   const situacao = SITUACAO_DA_FOLHA[folha.situacao];
   const editar = folha.permissoes.editar && folha.situacao === "aberta";
   const conduzir = folha.permissoes.conduzir;
-  const versao = folha.versao;
+  // O que se gravou na planilha conta: a folha recarrega logo depois.
+  const versao = Math.max(folha.versao, estado?.versao ?? 0);
   const vazia = folha.pessoas.length === 0;
+  const calculaveis = folha.pessoas.filter((p) =>
+    CALCULAVEIS.includes(p.tipoVinculo),
+  ).length;
   const semSalvar = (estado?.pendentes ?? 0) > 0;
-  const incluiveis = folha.fora.filter((p) => p.podeIncluir);
-  const assinatura = incluiveis
+  // Quem devia estar: contratado no mês, com ou sem data de admissão.
+  const faltam = folha.fora.filter(
+    (p) => p.motivo === "sem_admissao" || !p.foraDoPeriodo,
+  );
+  const incluiveis = faltam.filter((p) => p.podeIncluir);
+  const assinatura = faltam
     .map((p) => p.vinculoId)
     .sort()
     .join(",");
   const avisarFora =
-    editar && !vazia && incluiveis.length > 0 && dispensado !== assinatura;
+    editar && !vazia && faltam.length > 0 && dispensado !== assinatura;
 
-  const incluir = (ids: string[]) =>
+  const sincronizar = () =>
     void agir(
-      () => cliente.incluirPessoas(folha.id, versao, ids),
+      () => cliente.sincronizar(folha.id, versao),
+      (r) => {
+        const n = (r as { mudancas: number }).mudancas;
+        return n === 0
+          ? "Nada mudou: a folha já está igual ao cadastro"
+          : `Folha atualizada com o cadastro: ${plural(n, "mudança", "mudanças")}`;
+      },
+      "Não foi possível atualizar a folha.",
+    );
+
+  const incluir = (ids: readonly string[], foraDoPeriodo: boolean) =>
+    void agir(
+      async () => {
+        // Até 500 por vez; cada lote sobe a versão da folha.
+        for (let i = 0; i < ids.length; i += 500)
+          await cliente.incluirPessoas(
+            folha.id,
+            versao + i / 500,
+            ids.slice(i, i + 500),
+            foraDoPeriodo,
+          );
+      },
       ids.length === 1
         ? "1 pessoa incluída na folha"
         : `${ids.length} pessoas incluídas na folha`,
@@ -329,7 +409,8 @@ export function FolhaDaCompetenciaTela({
       setJanela("incluir");
       return;
     }
-    setAtalho(NIVEL_DA_CONFERENCIA[c] === "bloqueia" ? "bloqueio" : "alerta");
+    setAtalho("todos");
+    setCodigo(c);
     planilhaRef.current?.scrollIntoView?.({ block: "start" });
   };
 
@@ -390,13 +471,17 @@ export function FolhaDaCompetenciaTela({
           },
         ]
       : []),
-    {
-      id: "colunas",
-      rotulo: "Colunas da planilha",
-      descricao: "O que aparece e o que entra no INSS e no IRRF",
-      icone: <IconePlanilha tamanho={18} />,
-      aoEscolher: onColunas,
-    },
+    ...(folha.situacao === "fechada"
+      ? []
+      : [
+          {
+            id: "colunas",
+            rotulo: "Colunas da planilha",
+            descricao: "O que aparece e o que entra no INSS e no IRRF",
+            icone: <IconePlanilha tamanho={18} />,
+            aoEscolher: onColunas,
+          },
+        ]),
     ...(conduzir && folha.situacao !== "fechada"
       ? [
           {
@@ -416,12 +501,7 @@ export function FolhaDaCompetenciaTela({
             descricao: "Salário, benefícios e faltas que mudaram",
             icone: <IconeRepetir tamanho={18} />,
             desabilitado: ocupado || semSalvar,
-            aoEscolher: () =>
-              void agir(
-                () => cliente.sincronizar(folha.id, versao),
-                "Folha atualizada com o cadastro",
-                "Não foi possível atualizar a folha.",
-              ),
+            aoEscolher: sincronizar,
           },
         ]
       : []),
@@ -565,7 +645,7 @@ export function FolhaDaCompetenciaTela({
             nome="Exportar"
             classe="evolli-button evolli-button--secondary"
             itens={exportacoes}
-            desabilitado={exportando || vazia}
+            desabilitado={exportando || vazia || semSalvar || salvandoAgora}
           >
             {exportando ? "Exportando…" : "Exportar"}
             <IconeDescer tamanho={14} />
@@ -609,6 +689,7 @@ export function FolhaDaCompetenciaTela({
         <MesesDaFolha
           cliente={cliente}
           competencia={folha.competencia}
+          situacao={folha.situacao}
           hoje={hoje}
           podeCriar={conduzir}
           onAbrir={onAbrirFolha}
@@ -644,23 +725,35 @@ export function FolhaDaCompetenciaTela({
         </div>
       ) : null}
 
+      {falhou ? (
+        <div className="folha__aviso-linha" role="alert">
+          <span>
+            <strong>Os dados da folha não foram atualizados.</strong> {falhou}
+          </span>
+          <Button variant="secondary" onClick={() => void carregar()}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : null}
+
       {avisarFora ? (
         <div className="folha__faixa folha__faixa--alerta">
           <IconeAviso tamanho={20} />
           <div>
             <strong>
-              {incluiveis.length === 1
+              {faltam.length === 1
                 ? "1 colaborador ativo não está nesta folha"
-                : `${incluiveis.length} colaboradores ativos não estão nesta folha`}
+                : `${faltam.length} colaboradores ativos não estão nesta folha`}
             </strong>
             <span>
               {resumoDosMotivos(
-                incluiveis.filter((p) => p.motivo === "removida").length,
-                incluiveis.filter((p) => p.motivo !== "removida").length,
+                faltam.filter((p) => p.motivo === "removida").length,
+                faltam.filter((p) => p.motivo === "sem_admissao").length,
+                faltam.filter((p) => p.motivo === "nao_incluida").length,
               )}
             </span>
           </div>
-          <Avatares nomes={incluiveis.map((p) => p.nome)} maximo={5} />
+          <Avatares nomes={faltam.map((p) => p.nome)} maximo={5} />
           <Button variant="secondary" onClick={() => setJanela("incluir")}>
             Ver e incluir
           </Button>
@@ -690,6 +783,8 @@ export function FolhaDaCompetenciaTela({
           versao={versao}
           atalho={atalho}
           onAtalho={setAtalho}
+          codigo={codigo}
+          onCodigo={setCodigo}
           onAbrirPessoa={onAbrirPessoa}
           onSalvo={aoSalvar}
           onEstado={setEstado}
@@ -716,6 +811,7 @@ export function FolhaDaCompetenciaTela({
           folha={folha}
           onFechar={fecharJanela}
           onVer={verPessoas}
+          onAtualizar={editar && !semSalvar && !ocupado ? sincronizar : null}
         />
       ) : null}
       {janela === "totais" ? (
@@ -729,6 +825,7 @@ export function FolhaDaCompetenciaTela({
           folha={folha}
           ocupado={ocupado}
           recusas={recusas}
+          erro={erroDaJanela}
           onFechar={fecharJanela}
           onSalvar={(d) =>
             void agir(
@@ -758,7 +855,7 @@ export function FolhaDaCompetenciaTela({
             </Button>
             <Button
               aria-busy={ocupado || undefined}
-              disabled={ocupado}
+              disabled={ocupado || calculaveis === 0}
               onClick={() =>
                 void agir(
                   () => cliente.calcular(folha.id, { versao }),
@@ -774,7 +871,7 @@ export function FolhaDaCompetenciaTela({
       >
         <div className="folha__janela-texto">
           <p>
-            {`Calcula o INSS e o IRRF de conferência de ${pessoasNoTexto(folha.pessoas.length)}: o INSS pela tabela da competência e o IRRF pela tabela em vigor na data de pagamento. Estágio tem só IRRF; PJ e outros vínculos não entram.`}
+            {`Calcula o INSS e o IRRF de conferência de ${pessoasNoTexto(calculaveis)}${calculaveis < folha.pessoas.length ? ` das ${folha.pessoas.length} da folha` : ""}: o INSS pela tabela da competência e o IRRF pela tabela em vigor na data de pagamento. Entram CLT, aprendiz, temporário, part-time e trainee; estágio tem só IRRF; PJ e autônomos não entram.`}
           </p>
           <p>
             Onde já há valor digitado ou informado pela contabilidade, nada
@@ -975,11 +1072,16 @@ export function FolhaDaCompetenciaTela({
   );
 }
 
-function resumoDosMotivos(removidas: number, outras: number): string {
+function resumoDosMotivos(
+  removidas: number,
+  semAdmissao: number,
+  outras: number,
+): string {
   return [
     outras > 0
       ? plural(outras, "ainda não incluído", "ainda não incluídos")
       : null,
+    semAdmissao > 0 ? `${semAdmissao} sem data de admissão na ficha` : null,
     removidas > 0
       ? plural(removidas, "tirado desta folha", "tirados desta folha")
       : null,

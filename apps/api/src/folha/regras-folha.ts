@@ -378,16 +378,18 @@ export function quintoDiaUtil(ano: number, mes: number): string {
   throw new Error("mês sem 5 dias úteis");
 }
 
+/** O último dia legal do pagamento: o 5º dia útil do mês seguinte (L-08). */
+export function limiteDoPagamento(c: Competencia): string {
+  const [ano, mes] = anoMes(c);
+  return mes === 12 ? quintoDiaUtil(ano + 1, 1) : quintoDiaUtil(ano, mes + 1);
+}
+
 /** Pagamento depois do 5º dia útil do mês seguinte à competência (L-08). */
 export function pagamentoForaDoPrazo(
   c: Competencia,
   dataPagamento: string | null,
 ): boolean {
-  if (dataPagamento === null) return false;
-  const [ano, mes] = anoMes(c);
-  const limite =
-    mes === 12 ? quintoDiaUtil(ano + 1, 1) : quintoDiaUtil(ano, mes + 1);
-  return dataPagamento > limite;
+  return dataPagamento !== null && dataPagamento > limiteDoPagamento(c);
 }
 
 /** Meses de `de` até `ate` (positivo quando `ate` vem depois). */

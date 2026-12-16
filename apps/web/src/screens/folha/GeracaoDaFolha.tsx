@@ -16,7 +16,7 @@ import { Button } from "../../components";
 import { formatarCompetenciaPorExtenso } from "../../format/data";
 import { plural } from "../../format/plural";
 import { IconeAviso, IconeVisto } from "../../ui/icones";
-import { listaDeNomes } from "./comunsDaFolha";
+import { foraDoMes, textoDeQuemFicaFora } from "./comunsDaFolha";
 import { nomeDoMes } from "./regrasDoAno";
 import { FOLHA_TITULO_ID } from "./textosDaFolha";
 
@@ -32,7 +32,7 @@ const ORDEM: readonly Etapa[] = ["configuracao", "pessoas", "calculo"];
 interface Resultado {
   readonly folhaId: string;
   readonly pessoas: number;
-  readonly fora: readonly string[];
+  readonly fora: ReturnType<typeof foraDoMes>;
   readonly calculou: boolean;
   readonly semTabela: boolean;
 }
@@ -89,13 +89,13 @@ export function GeracaoDaFolha({
       }
       setEtapa("calculo");
       let quantas = pessoas;
-      let fora: readonly string[] = [];
+      let fora: Resultado["fora"] = [];
       let calculou = false;
       let semTabela = false;
       try {
         const folha = await cliente.folha(folhaId);
         quantas = folha.pessoas.length;
-        fora = folha.fora.map((p) => p.nome);
+        fora = foraDoMes(folha.fora);
         const [c] = await Promise.all([
           cliente.calcular(folhaId, { versao: folha.versao }),
           pausa(),
@@ -198,18 +198,16 @@ export function GeracaoDaFolha({
           {pronto.fora.length > 0 ? (
             <p className="folha__nota folha__nota--alerta">
               <IconeAviso tamanho={16} />
-              <span>
-                <strong>{listaDeNomes(pronto.fora)}</strong>
-                {". Dá para incluir depois, na planilha."}
-              </span>
+              <span>{`${textoDeQuemFicaFora(pronto.fora)}.`}</span>
             </p>
           ) : null}
           {!pronto.calculou || pronto.semTabela ? (
             <p className="folha__nota folha__nota--alerta">
               <IconeAviso tamanho={16} />
               <span>
-                O INSS e o IRRF não foram calculados agora. Use Calcular
-                INSS/IRRF na planilha.
+                {pronto.calculou
+                  ? `A tabela do INSS de ${competencia.slice(0, 4)} ainda não está no Evolli: o INSS e o IRRF ficam sem cálculo. Lance os valores da contabilidade na planilha.`
+                  : "O INSS e o IRRF não foram calculados agora. Use Calcular INSS/IRRF na planilha."}
               </span>
             </p>
           ) : null}

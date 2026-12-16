@@ -2,7 +2,7 @@
  * T258 — campos de quem faz a folha e das datas do mês, usados na
  * configuração, na primeira folha (paridade P-08) e em "Datas e
  * responsável". O pagamento é no mês seguinte (dia 1 a 15) ou no mesmo mês
- * (do fechamento até o fim do mês); a lei pede o salário até o 5º dia útil
+ * (depois do fechamento, até o fim do mês); a lei pede o salário até o 5º dia útil
  * do mês seguinte (CLT, art. 459, § 1º), e o que passar disso vira alerta,
  * nunca bloqueio.
  */
@@ -75,7 +75,7 @@ export function validarQuemFaz(
   const { diaFechamento: f, diaPagamento: p } = diasDe(v);
   if (p !== null && v.mesSeguinte && p > 15)
     erros.diaPagamento = "fora_do_limite";
-  else if (p !== null && !v.mesSeguinte && f !== null && p < f)
+  else if (p !== null && !v.mesSeguinte && f !== null && p <= f)
     erros.diaPagamento = "antes_do_fechamento";
   if (deFora(v.responsavel) && !v.responsavelNome.trim())
     erros.responsavelNome = "obrigatorio";
@@ -97,11 +97,10 @@ const TEXTO_DO_ERRO: Readonly<Record<string, Record<string, string>>> = {
   responsavel: { obrigatorio: "Escolha quem faz a folha." },
   diaPagamento: {
     fora_do_limite: "No mês seguinte, o pagamento vai do dia 1 ao dia 15.",
-    antes_do_fechamento:
-      "No mesmo mês, o pagamento vem no fechamento ou depois.",
+    antes_do_fechamento: "No mesmo mês, o pagamento vem depois do fechamento.",
   },
   dataPagamento: {
-    antes_do_fechamento: "O pagamento vem no fechamento ou depois.",
+    antes_do_fechamento: "O pagamento vem depois do fechamento.",
   },
 };
 
@@ -225,7 +224,7 @@ export function CamposDeQuemFaz({
   return (
     <>
       <fieldset
-        className="folha__opcoes folha__opcoes--cartoes"
+        className={`folha__opcoes folha__opcoes--cartoes${error ? " folha__opcoes--erro" : ""}`}
         disabled={disabled}
         aria-describedby={error ? `${id}-erro` : undefined}
       >
@@ -235,6 +234,7 @@ export function CamposDeQuemFaz({
             <input
               type="radio"
               name={`${id}-responsavel`}
+              aria-invalid={error ? true : undefined}
               checked={valores.responsavel === r}
               onChange={() =>
                 onMudar({
@@ -294,7 +294,12 @@ export function CampoDasObservacoes({
   onMudar,
   erros,
   disabled = false,
-}: Campos) {
+}: {
+  readonly valores: Pick<ValoresDeQuemFaz, "observacao">;
+  readonly onMudar: (observacao: string) => void;
+  readonly erros: ErrosDosCampos;
+  readonly disabled?: boolean;
+}) {
   const id = useId();
   return (
     <FormField
@@ -310,7 +315,7 @@ export function CampoDasObservacoes({
           placeholder="Ex.: em dezembro, o fechamento é antes por causa do feriado"
           maxLength={LIMITES_DA_FOLHA.observacao}
           value={valores.observacao}
-          onChange={(e) => onMudar({ ...valores, observacao: e.target.value })}
+          onChange={(e) => onMudar(e.target.value)}
         />
       )}
     </FormField>

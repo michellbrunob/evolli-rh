@@ -135,7 +135,7 @@
   vertical-align: middle;
 }
 
-.folha__tabela tbody tr:last-child td {
+.folha__tabela tbody tr:last-child > :is(td, th) {
   border-bottom: 0;
 }
 
@@ -2508,6 +2508,13 @@
 }
 
 /* Ferramentas da planilha. */
+/* As linhas do esqueleto têm a cor do fundo da página: só se veem no cartão. */
+.folha__carregando {
+  border: 1px solid var(--divisor-cor);
+  border-radius: var(--radius-md);
+  background: var(--surface-canvas);
+}
+
 .folha__area-da-planilha {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -3032,4 +3039,190 @@
   .folha__meses {
     flex-basis: 100%;
   }
+}
+
+/* ---- T258, pente fino: movimento e esperas da lista do ano ---- */
+.folha__opcoes--erro .folha__opcao {
+  border-color: var(--status-danger-border);
+}
+
+.folha__cartao--espera {
+  justify-items: stretch;
+  min-height: 12rem;
+}
+
+.folha__anos button {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.folha__tabela-caixa--trocando {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+@keyframes folha-cresce-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes folha-cresce-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes folha-surge {
+  from {
+    opacity: 0;
+    transform: translateY(0.375rem);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .folha__andamento span,
+  .folha__comparacao-trilho span {
+    animation: folha-cresce-x 600ms var(--movimento-curva-suave) both;
+    transform-origin: left center;
+    transition: width 600ms var(--movimento-curva-suave);
+  }
+
+  .folha__barra {
+    animation: folha-cresce-y 500ms var(--movimento-curva-suave) both;
+    transform-origin: center bottom;
+  }
+
+  .folha__anos button {
+    transition:
+      color var(--movimento-curto) linear,
+      border-color var(--movimento-curto) linear;
+  }
+
+  .folha__anos button[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -2px;
+    height: 2px;
+    background: var(--color-action);
+    animation: folha-cresce-x var(--movimento-abrir)
+      var(--movimento-curva-suave);
+  }
+
+  .folha__tabela-caixa--ano {
+    animation: folha-surge var(--movimento-abrir) var(--movimento-curva-suave);
+    transition: opacity var(--movimento-curto) linear;
+  }
+}
+
+/* Planilha: o campo da barra, a legenda, o recorte e as páginas. */
+.folha__formula-valor {
+  width: 9rem;
+  min-height: 2rem;
+  padding: 0 var(--space-xs);
+  border: 1px solid var(--borda-controle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.folha__formula-valor[aria-invalid="true"],
+.folha__celula--ativa:has(.folha__editor[aria-invalid="true"]) {
+  border-color: var(--status-danger-border);
+  outline-color: var(--status-danger-border);
+}
+
+.folha__divergente {
+  display: inline-flex;
+  margin-inline-end: var(--space-xxs);
+  color: var(--status-warning-ink);
+  vertical-align: -0.125em;
+}
+
+.folha__legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xxs) var(--space-md);
+  margin: 0;
+  padding: var(--space-xs) var(--space-md);
+  border-top: 1px solid var(--divisor-cor);
+  color: var(--color-ink-muted);
+  font-size: var(--text-caption);
+  list-style: none;
+}
+
+.folha__legenda li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.folha__legenda i {
+  width: 1.25rem;
+  height: 0.875rem;
+  border: 1px solid var(--divisor-cor);
+}
+
+.folha__recorte {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  color: var(--color-ink);
+  font-size: var(--text-caption);
+}
+
+.folha__paginas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xxs);
+}
+
+.folha__pagina {
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0 var(--space-xs);
+  border: 1px solid transparent;
+  border-radius: var(--radius-botao, var(--radius-sm));
+  background: transparent;
+  color: var(--color-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.folha__pagina:hover {
+  background: var(--surface-neutral);
+}
+
+.folha__pagina[aria-current="page"] {
+  border-color: var(--color-action);
+  color: var(--color-action);
+  font-weight: var(--weight-strong);
+}
+
+.folha__fora-filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-xs);
+}
+
+.folha__fora-filtros > select {
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0 var(--space-sm);
+  border: var(--borda-espessura, 1px) solid var(--borda-controle);
+  border-radius: var(--radius-botao, var(--radius-sm));
+  background: var(--surface-canvas);
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.folha__aviso-linha > p {
+  margin: 0;
 }

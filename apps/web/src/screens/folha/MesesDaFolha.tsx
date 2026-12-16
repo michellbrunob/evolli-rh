@@ -4,7 +4,11 @@
  * criado a partir da folha mais recente; o resto do futuro fica apagado.
  */
 import { useEffect, useRef, useState } from "react";
-import type { ClienteDaFolha, MesDoAno } from "../../api/folhaClient";
+import type {
+  ClienteDaFolha,
+  MesDoAno,
+  SituacaoDaFolha,
+} from "../../api/folhaClient";
 import { formatarCompetenciaPorExtenso } from "../../format/data";
 import { IconeCadeado, IconeMais, IconeVisto } from "../../ui/icones";
 import { mesCurto, proximaCompetencia } from "./regrasDoAno";
@@ -15,6 +19,7 @@ const comMaiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export function MesesDaFolha({
   cliente,
   competencia,
+  situacao,
   hoje,
   podeCriar,
   onAbrir,
@@ -24,6 +29,8 @@ export function MesesDaFolha({
   readonly cliente: ClienteDaFolha;
   /** A competência da folha aberta. */
   readonly competencia: string;
+  /** A situação da folha aberta: ao mudar, a faixa se atualiza. */
+  readonly situacao: SituacaoDaFolha;
   readonly hoje: string;
   readonly podeCriar: boolean;
   readonly onAbrir: (folhaId: string) => void;
@@ -32,6 +39,8 @@ export function MesesDaFolha({
   readonly onAviso: (titulo: string, tom?: "sucesso" | "erro") => void;
 }) {
   const ano = Number(competencia.slice(0, 4));
+  // Dá para criar até o mês que vem.
+  const limite = proximaCompetencia(hoje);
   const [meses, setMeses] = useState<readonly MesDoAno[]>([]);
   const [anos, setAnos] = useState<readonly number[]>([ano]);
   const [ocupado, setOcupado] = useState(false);
@@ -44,9 +53,13 @@ export function MesesDaFolha({
         if (!vivo) return;
         setMeses(m);
         setAnos(
-          [...new Set([...c.anosComFolha, ano, Number(hoje.slice(0, 4))])].sort(
-            (a, b) => b - a,
-          ),
+          [
+            ...new Set([
+              ...c.anosComFolha,
+              ano,
+              ...(podeCriar ? [Number(limite.slice(0, 4))] : []),
+            ]),
+          ].sort((a, b) => b - a),
         );
       })
       .catch(() => {
@@ -55,7 +68,7 @@ export function MesesDaFolha({
     return () => {
       vivo = false;
     };
-  }, [cliente, ano, hoje]);
+  }, [cliente, ano, limite, podeCriar, situacao]);
 
   // Em tela estreita a faixa rola: o mês aberto fica sempre à vista.
   useEffect(() => {
@@ -109,7 +122,6 @@ export function MesesDaFolha({
   }
 
   if (meses.length === 0) return <div className="folha__meses" aria-hidden />;
-  const limite = proximaCompetencia(hoje);
   return (
     <nav className="folha__meses" aria-label="Folhas do ano">
       <select

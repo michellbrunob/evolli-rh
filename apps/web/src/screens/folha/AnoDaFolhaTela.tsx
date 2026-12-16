@@ -3,13 +3,15 @@
  * da referência: sem nenhuma folha, o começo em três passos; com folhas, os
  * três cartões, o ano e os filtros, os 12 meses de dezembro a janeiro (a
  * linha abre a planilha; o menu exporta, usa como base e exclui) e o total.
- * O prazo legal do pagamento (5º dia útil do mês seguinte, CLT, art. 459)
- * vira alerta.
+ * A folha de destaque vale para qualquer ano. Trocar de ano não pisca: o ano
+ * anterior fica à vista até o novo chegar. O prazo legal do pagamento (5º dia
+ * útil do mês seguinte, CLT, art. 459) vira alerta.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   ClienteDaFolha,
   ConfiguracaoDaFolha,
+  FolhaAtual,
   MesDoAno,
 } from "../../api/folhaClient";
 import { Button, Modal, StatusBadge } from "../../components";
@@ -25,11 +27,13 @@ import {
   IconeFolha,
   IconeInformacao,
   IconeMais,
+  IconeMaisAcoes,
   IconePlanilha,
 } from "../../ui/icones";
-import { type AcaoDoMenu, MenuDeAcoes } from "../dashboard/MenuDeAcoes";
 import { Esqueleto } from "../../ui/movimento";
 import {
+  type ItemDoMenu,
+  MenuDaFolha,
   exportarPlanilhaDaFolha,
   exportarPlanilhaDoAno,
 } from "./comunsDaFolha";
@@ -42,7 +46,8 @@ import {
 import {
   FILTROS,
   type Filtro,
-  folhaAtual,
+  competenciaAnterior,
+  mesNoTexto,
   noFiltro,
   nomeDoMes,
   numerosDoAno,
@@ -53,6 +58,33 @@ import {
   SITUACAO_DA_FOLHA,
   mensagemDoErro,
 } from "./textosDaFolha";
+
+/** O que a tela mostra, sempre do mesmo ano. */
+interface Dados {
+  readonly ano: number;
+  readonly meses: readonly MesDoAno[];
+  readonly config: ConfiguracaoDaFolha;
+  readonly atual: FolhaAtual | null;
+}
+
+/** Enquanto carrega: os três cartões e a tabela, no mesmo lugar. */
+function EsqueletoDoAno() {
+  return (
+    <>
+      <div className="folha__cartoes" role="status" aria-busy="true">
+        <span className="folha__so-leitor">Carregando as competências…</span>
+        {[5, 4, 3].map((linhas) => (
+          <div key={linhas} className="folha__cartao folha__cartao--espera">
+            <Esqueleto rotulo="" linhas={linhas} compacto decorativo />
+          </div>
+        ))}
+      </div>
+      <div className="folha__carregando">
+        <Esqueleto rotulo="" linhas={7} compacto decorativo />
+      </div>
+    </>
+  );
+}
 
 export function AnoDaFolhaTela({
   cliente,
@@ -76,31 +108,42 @@ export function AnoDaFolhaTela({
   readonly onPrimeiraFolha: () => void;
   readonly onAviso: (titulo: string, tom?: "sucesso" | "erro") => void;
 }) {
-  const [meses, setMeses] = useState<readonly MesDoAno[] | null>(null);
-  const [config, setConfig] = useState<ConfiguracaoDaFolha | null>(null);
+  const [dados, setDados] = useState<Dados | null>(null);
   const [falhou, setFalhou] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todas");
   const [excluindo, setExcluindo] = useState<MesDoAno | null>(null);
+  // Só a última busca vale (trocar de ano rápido não mistura os anos).
+  const busca = useRef(0);
 
   const carregar = useCallback(async () => {
+    const minha = ++busca.current;
     setFalhou(null);
     try {
-      const [m, c] = await Promise.all([
+      const [meses, config, { atual }] = await Promise.all([
         cliente.ano(ano),
         cliente.configuracao(),
+        cliente.atual(),
       ]);
-      setMeses(m);
-      setConfig(c);
+      if (minha === busca.current) setDados({ ano, meses, config, atual });
     } catch (e) {
-      setFalhou(mensagemDoErro(e, "Não foi possível carregar a folha."));
+      if (minha === busca.current)
+        setFalhou(mensagemDoErro(e, "Não foi possível carregar a folha."));
     }
   }, [cliente, ano]);
 
   useEffect(() => {
     void carregar();
+    return () => {
+      busca.current += 1;
+    };
   }, [carregar]);
 
+  const meses = dados?.meses ?? [];
+  const config = dados?.config ?? null;
+  const anoDosDados = dados?.ano ?? ano;
+  const trocando = dados !== null && dados.ano !== ano;
+  // Dá para criar até o mês que vem.
   const limite = proximaCompetencia(hoje);
   const editar = config?.permissoes.editar ?? false;
   const semNenhumaFolha = config !== null && config.anosComFolha.length === 0;
@@ -108,33 +151,65 @@ export function AnoDaFolhaTela({
     ...new Set([
       ...(config?.anosComFolha ?? []),
       Number(hoje.slice(0, 4)),
+      ...(editar ? [Number(limite.slice(0, 4))] : []),
       ano,
     ]),
   ].sort((a, b) => b - a);
 
-  async function criar(m: MesDoAno, baseId = m.baseFolhaId) {
+  async function criar(
+    competencia: string,
+    base: { folhaId: string; competencia: string | null } | null,
+  ) {
     if (ocupado) return;
     if (semNenhumaFolha) {
       onPrimeiraFolha();
       return;
     }
-    setOcupado(m.competencia);
+    const mes = formatarCompetenciaPorExtenso(competencia);
+    setOcupado(competencia);
     try {
-      const r = await cliente.abrir(m.competencia, baseId ?? undefined);
-      if (r.criada) {
-        const base = meses?.find((x) => x.folhaId === baseId);
-        onAviso(
-          base
-            ? `Folha de ${formatarCompetenciaPorExtenso(m.competencia)} criada a partir de ${formatarCompetenciaPorExtenso(base.competencia)}`
-            : `Folha de ${formatarCompetenciaPorExtenso(m.competencia)} criada`,
-        );
-      }
+      const r = await cliente.abrir(competencia, base?.folhaId);
+      onAviso(
+        !r.criada
+          ? `A folha de ${mes} já existia`
+          : base?.competencia
+            ? `Folha de ${mes} criada a partir de ${formatarCompetenciaPorExtenso(base.competencia)}`
+            : `Folha de ${mes} criada`,
+      );
       onAbrir(r.folhaId);
     } catch (e) {
       onAviso(mensagemDoErro(e, "Não foi possível criar a folha."), "erro");
       setOcupado(null);
     }
   }
+
+  const baseDoMes = (m: MesDoAno) => {
+    if (m.baseFolhaId === null) return null;
+    const competencia =
+      meses.find((x) => x.folhaId === m.baseFolhaId)?.competencia ??
+      (dados?.atual?.mes.folhaId === m.baseFolhaId
+        ? dados.atual.mes.competencia
+        : null);
+    return competencia ? { folhaId: m.baseFolhaId, competencia } : null;
+  };
+  /** A base pode ser de um ano que não está na tela: cria do mesmo jeito. */
+  const criarMes = (m: MesDoAno) =>
+    criar(
+      m.competencia,
+      baseDoMes(m) ??
+        (m.baseFolhaId ? { folhaId: m.baseFolhaId, competencia: null } : null),
+    );
+  const seguinteDe = (m: MesDoAno) => {
+    const seguinte = proximaCompetencia(m.competencia);
+    return editar && m.folhaId && m.seguinteLivre && seguinte <= limite
+      ? seguinte
+      : null;
+  };
+  const criarSeguinte = (m: MesDoAno) =>
+    criar(proximaCompetencia(m.competencia), {
+      folhaId: m.folhaId!,
+      competencia: m.competencia,
+    });
 
   async function exportarMes(m: MesDoAno) {
     if (!m.folhaId || ocupado) return;
@@ -154,11 +229,14 @@ export function AnoDaFolhaTela({
   }
 
   async function exportarAno() {
-    if (!meses || ocupado) return;
+    if (ocupado) return;
     setOcupado("ano");
     try {
-      const erro = await exportarPlanilhaDoAno(cliente, ano);
-      onAviso(erro ?? `Planilha de ${ano} baixada`, erro ? "erro" : "sucesso");
+      const erro = await exportarPlanilhaDoAno(cliente, anoDosDados);
+      onAviso(
+        erro ?? `Planilha de ${anoDosDados} baixada`,
+        erro ? "erro" : "sucesso",
+      );
     } catch (e) {
       onAviso(mensagemDoErro(e, "Não foi possível exportar o ano."), "erro");
     } finally {
@@ -167,43 +245,37 @@ export function AnoDaFolhaTela({
   }
 
   async function excluir(m: MesDoAno) {
-    if (!m.folhaId) return;
+    if (!m.folhaId || m.versao === null) return;
     setOcupado(m.competencia);
     try {
-      const folha = await cliente.folha(m.folhaId);
-      await cliente.excluir(m.folhaId, folha.versao);
+      // A versão da lista: se a folha mudou depois, a exclusão é recusada.
+      await cliente.excluir(m.folhaId, m.versao);
       onAviso(
         `Folha de ${formatarCompetenciaPorExtenso(m.competencia)} excluída`,
       );
-      setExcluindo(null);
-      await carregar();
     } catch (e) {
       onAviso(mensagemDoErro(e, "Não foi possível excluir a folha."), "erro");
     } finally {
+      setExcluindo(null);
+      await carregar();
       setOcupado(null);
     }
   }
 
-  const numeros = numerosDoAno(meses ?? []);
-  const destaque = meses ? folhaAtual(meses, hoje) : null;
-  const anteriorDoDestaque = destaque
-    ? numeros.criadas.filter((m) => m.competencia < destaque.competencia).at(-1)
-    : undefined;
+  const numeros = numerosDoAno(meses);
+  const destaque = dados?.atual?.mes ?? null;
   const podeCriar = (m: MesDoAno) =>
     editar && m.folhaId === null && m.competencia <= limite;
 
-  const contagem = (f: Filtro) =>
-    (meses ?? []).filter((m) => noFiltro(m, f)).length;
-  const visiveis = (meses ?? [])
+  const contagem = (f: Filtro) => meses.filter((m) => noFiltro(m, f)).length;
+  const visiveis = meses
     .filter((m) => noFiltro(m, filtro))
     .slice()
     .reverse();
 
-  function acoesDoMes(m: MesDoAno): AcaoDoMenu[] {
+  function acoesDoMes(m: MesDoAno): ItemDoMenu[] {
     const folhaId = m.folhaId!;
-    const seguinte = meses?.find(
-      (x) => x.competencia === proximaCompetencia(m.competencia),
-    );
+    const seguinte = seguinteDe(m);
     return [
       {
         id: "abrir",
@@ -211,13 +283,13 @@ export function AnoDaFolhaTela({
         descricao: "Valores de cada pessoa",
         aoEscolher: () => onAbrir(folhaId),
       },
-      ...(seguinte && podeCriar(seguinte)
+      ...(seguinte
         ? [
             {
               id: "base",
-              rotulo: `Usar como base para ${formatarCompetenciaPorExtenso(seguinte.competencia).split(" ")[0]}`,
+              rotulo: `Usar como base para ${mesNoTexto(seguinte, m.competencia.slice(0, 4))}`,
               descricao: "Copia pessoas, datas e quem faz",
-              aoEscolher: () => void criar(seguinte, folhaId),
+              aoEscolher: () => void criarSeguinte(m),
             },
           ]
         : []),
@@ -233,6 +305,7 @@ export function AnoDaFolhaTela({
               id: "excluir",
               rotulo: "Excluir a folha",
               descricao: "O mês volta a não criada",
+              perigo: true,
               aoEscolher: () => setExcluindo(m),
             },
           ]
@@ -252,16 +325,18 @@ export function AnoDaFolhaTela({
             ela ainda não existir, crie na hora.
           </p>
         </div>
-        {semNenhumaFolha || falhou ? null : (
+        {semNenhumaFolha || !dados ? null : (
           <div className="folha__acoes">
             <Button
               variant="secondary"
               onClick={() => void exportarAno()}
-              disabled={numeros.criadas.length === 0 || ocupado !== null}
+              disabled={
+                numeros.criadas.length === 0 || ocupado !== null || trocando
+              }
               aria-busy={ocupado === "ano" || undefined}
             >
               <IconePlanilha tamanho={16} />
-              Exportar o ano
+              {ocupado === "ano" ? "Exportando…" : "Exportar o ano"}
             </Button>
             {editar ? (
               <Button variant="secondary" onClick={onConfigurar}>
@@ -280,27 +355,44 @@ export function AnoDaFolhaTela({
             Tentar novamente
           </Button>
         </div>
-      ) : !meses || !config ? (
-        <Esqueleto rotulo="Carregando as competências…" linhas={6} />
+      ) : null}
+      {!dados ? (
+        falhou ? null : (
+          <EsqueletoDoAno />
+        )
       ) : semNenhumaFolha ? (
         <ComecoDaFolha editar={editar} onComecar={onPrimeiraFolha} />
       ) : (
         <>
-          <section className="folha__cartoes" aria-label={`Números de ${ano}`}>
+          <section
+            className="folha__cartoes"
+            aria-label={`Números de ${anoDosDados}`}
+          >
             {destaque ? (
               <CartaoDaFolhaAtual
                 mes={destaque}
-                anterior={anteriorDoDestaque}
+                anterior={dados.atual?.anterior ?? null}
                 dia={dia}
-                podeCriar={podeCriar(destaque)}
+                seguinte={
+                  destaque.situacao === "fechada" ? seguinteDe(destaque) : null
+                }
                 ocupado={ocupado !== null}
-                criando={ocupado === destaque.competencia}
+                criando={ocupado === proximaCompetencia(destaque.competencia)}
                 onAbrir={onAbrir}
-                onCriar={() => void criar(destaque)}
+                onCriarSeguinte={() => void criarSeguinte(destaque)}
               />
             ) : null}
-            <CartaoDoFechado ano={ano} numeros={numeros} />
-            <CartaoDaMedia ano={ano} numeros={numeros} atual={destaque} />
+            <CartaoDoFechado
+              key={`fechado-${anoDosDados}`}
+              ano={anoDosDados}
+              numeros={numeros}
+            />
+            <CartaoDaMedia
+              key={`media-${anoDosDados}`}
+              ano={anoDosDados}
+              numeros={numeros}
+              atual={destaque}
+            />
           </section>
 
           <div className="folha__barra-do-ano">
@@ -309,41 +401,58 @@ export function AnoDaFolhaTela({
               role="group"
               aria-label="Ano das folhas"
             >
-              {anos
-                .filter((a) => a <= Number(limite.slice(0, 4)))
-                .map((a) => (
+              {anos.map((a) => {
+                const n = config?.folhasPorAno[String(a)] ?? 0;
+                return (
                   <button
                     key={a}
                     type="button"
                     aria-pressed={a === ano}
+                    aria-label={`${a}, ${plural(n, "folha", "folhas")}`}
                     onClick={() => onAno(a)}
                   >
                     {a}
+                    <span className="folha__pilula-numero" aria-hidden="true">
+                      {n}
+                    </span>
                   </button>
-                ))}
+                );
+              })}
             </div>
             <div
               className="folha__pilulas"
               role="group"
               aria-label="Filtrar os meses"
             >
-              {FILTROS.map((f) => (
-                <button
-                  key={f.valor}
-                  type="button"
-                  aria-pressed={filtro === f.valor}
-                  onClick={() => setFiltro(f.valor)}
-                >
-                  {`${f.rotulo} (${contagem(f.valor)})`}
-                </button>
-              ))}
+              {FILTROS.map((f) => {
+                const n = contagem(f.valor);
+                return (
+                  <button
+                    key={f.valor}
+                    type="button"
+                    className={
+                      f.valor === "em_aberto" && n > 0
+                        ? "folha__pilula--alerta"
+                        : undefined
+                    }
+                    aria-pressed={filtro === f.valor}
+                    onClick={() => setFiltro(f.valor)}
+                  >
+                    {`${f.rotulo} (${n})`}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="folha__tabela-caixa folha__tabela-caixa--ano">
+          <div
+            key={anoDosDados}
+            className={`folha__tabela-caixa folha__tabela-caixa--ano${trocando ? " folha__tabela-caixa--trocando" : ""}`}
+            aria-busy={trocando || undefined}
+          >
             <table
               className="folha__tabela folha__tabela--ano"
-              aria-label={`Competências de ${ano}`}
+              aria-label={`Competências de ${anoDosDados}`}
             >
               <thead>
                 <tr>
@@ -353,7 +462,7 @@ export function AnoDaFolhaTela({
                     Pessoas
                   </th>
                   <th scope="col" className="folha__valor folha__so-tela-larga">
-                    Proventos
+                    Ganhos
                   </th>
                   <th scope="col" className="folha__valor folha__so-tela-larga">
                     Descontos
@@ -370,15 +479,21 @@ export function AnoDaFolhaTela({
                 {visiveis.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="folha__suave">
-                      Nenhuma folha neste filtro.
+                      {`Nenhuma folha neste filtro em ${anoDosDados}.`}
                     </td>
                   </tr>
                 ) : null}
                 {visiveis.map((m) => {
                   const mes = formatarCompetenciaPorExtenso(m.competencia);
-                  const base = meses.find((x) => x.folhaId === m.baseFolhaId);
+                  const base = baseDoMes(m);
+                  // Folha só com zeros: traço, para não parecer um valor.
+                  const vazia =
+                    (m.totais?.proventos ?? 0) === 0 &&
+                    (m.totais?.liquido ?? 0) === 0;
                   const valor = (v: number | undefined) =>
-                    v === undefined ? "—" : formatarCentavos(v);
+                    v === undefined || vazia ? "—" : formatarCentavos(v);
+                  const eAtual =
+                    m.folhaId !== null && m.folhaId === destaque?.folhaId;
                   return (
                     <tr
                       key={m.competencia}
@@ -402,9 +517,7 @@ export function AnoDaFolhaTela({
                             className={[
                               "folha__mes-icone",
                               m.folhaId ? "" : "folha__mes-icone--vazio",
-                              m === destaque && m.folhaId
-                                ? "folha__mes-icone--atual"
-                                : "",
+                              eAtual ? "folha__mes-icone--atual" : "",
                             ]
                               .filter(Boolean)
                               .join(" ")}
@@ -433,9 +546,11 @@ export function AnoDaFolhaTela({
                                 ? m.dataPagamento
                                   ? `Pagamento em ${formatarDiaCivil(m.dataPagamento)}`
                                   : "Sem data de pagamento"
-                                : "Folha não criada"}
+                                : editar && m.competencia > limite
+                                  ? `Pode ser criada a partir de ${mesNoTexto(competenciaAnterior(m.competencia), anoDosDados)}`
+                                  : "Folha não criada"}
                             </span>
-                            {m.pagamentoForaDoPrazo ? (
+                            {m.folhaId && m.pagamentoForaDoPrazo ? (
                               <span className="folha__alerta-curto">
                                 <IconeAviso tamanho={14} />
                                 Depois do 5º dia útil
@@ -471,11 +586,14 @@ export function AnoDaFolhaTela({
                       </td>
                       <td className="folha__mes-acoes">
                         {m.folhaId ? (
-                          <MenuDeAcoes
-                            assunto={nomeDoMes(m.competencia)}
+                          <MenuDaFolha
                             nome={`Ações da folha de ${mes}`}
-                            acoes={acoesDoMes(m)}
-                          />
+                            classe="folha__botao-linha"
+                            itens={acoesDoMes(m)}
+                            desabilitado={ocupado !== null}
+                          >
+                            <IconeMaisAcoes tamanho={18} />
+                          </MenuDaFolha>
                         ) : podeCriar(m) ? (
                           <Button
                             variant="secondary"
@@ -485,10 +603,12 @@ export function AnoDaFolhaTela({
                                 : `Criar a folha de ${mes}`
                             }
                             aria-busy={ocupado === m.competencia || undefined}
-                            disabled={ocupado !== null}
-                            onClick={() => void criar(m)}
+                            disabled={ocupado !== null || trocando}
+                            onClick={() => void criarMes(m)}
                           >
-                            Criar folha
+                            {ocupado === m.competencia
+                              ? "Criando…"
+                              : "Criar folha"}
                           </Button>
                         ) : null}
                       </td>
@@ -499,7 +619,7 @@ export function AnoDaFolhaTela({
             </table>
             <div className="folha__total-do-ano">
               <div>
-                <strong>{`Total fechado em ${ano}`}</strong>
+                <strong>{`Total fechado em ${anoDosDados}`}</strong>
                 <span className="folha__suave">
                   {numeros.media === null
                     ? "Nenhuma folha fechada"
@@ -541,11 +661,12 @@ export function AnoDaFolhaTela({
                 Cancelar
               </Button>
               <Button
+                className="folha__botao-perigo"
                 aria-busy={ocupado !== null || undefined}
                 disabled={ocupado !== null}
                 onClick={() => void excluir(excluindo)}
               >
-                Excluir a folha
+                {ocupado !== null ? "Excluindo…" : "Excluir a folha"}
               </Button>
             </>
           }

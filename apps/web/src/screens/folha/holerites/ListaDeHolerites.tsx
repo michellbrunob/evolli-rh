@@ -569,7 +569,7 @@ export function ListaDeHolerites({
           <dd>{numeros.noPortal}</dd>
           <dd className="folha__suave">
             {numeros.noPortal > 0
-              ? `${numeros.viram} de ${numeros.noPortal} ${numeros.noPortal === 1 ? "abriu" : "abriram"}`
+              ? `${numeros.viram} de ${numeros.noPortal} ${numeros.viram === 1 ? "abriu" : "abriram"}`
               : "Nada publicado ainda"}
           </dd>
         </div>

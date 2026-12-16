@@ -10,12 +10,13 @@
  * calcula FGTS e não transmite nada. RH, DP e o master técnico operam; o financeiro só consulta e
  * exporta; o servidor decide cada requisição.
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { type ClienteDaFolha, folhaClient } from "../../api/folhaClient";
 import {
   type ClienteDosHolerites,
   holeritesClient,
 } from "../../api/holeritesClient";
+import { useGuardaDeSaida } from "../../app/guardaDeSaida";
 import { diaCivilDeHoje } from "../../format/data";
 import { AvisoFlutuante, type ConteudoDoAviso } from "../../ui/AvisoFlutuante";
 import { AnoDaFolhaTela } from "./AnoDaFolhaTela";
@@ -78,22 +79,42 @@ export function FolhaModulo({
     return () => window.removeEventListener("hashchange", aoMudar);
   }, []);
 
-  const irPara = useCallback((r: RotaDaFolha) => {
+  const guarda = useGuardaDeSaida();
+  const guardaRef = useRef(guarda);
+  guardaRef.current = guarda;
+
+  const ir = useCallback((r: RotaDaFolha, trocar = false) => {
     setIncluirNa(null);
     setRota(r);
     const fragmento = fragmentoDaRotaDaFolha(r);
-    if (window.location.hash !== fragmento) window.location.hash = fragmento;
-    // Página nova: do começo (sem animação).
-    document.documentElement.scrollTop = 0;
+    if (window.location.hash !== fragmento) {
+      if (trocar) window.history.replaceState(null, "", fragmento);
+      else window.location.hash = fragmento;
+    }
+    // Página nova: do começo (sem animação); trocar só o ano fica onde está.
+    if (!trocar) document.documentElement.scrollTop = 0;
   }, []);
 
+  /** Sair de uma tela com edição pendente pede a confirmação de sempre. */
+  const irPara = useCallback(
+    (r: RotaDaFolha) =>
+      guardaRef.current.solicitarSaida({ executar: () => ir(r) }),
+    [ir],
+  );
+
   const avisar = useCallback(
-    (titulo: string, tom: "sucesso" | "erro" = "sucesso", texto?: string) =>
+    (
+      titulo: string,
+      tom: "sucesso" | "erro" = "sucesso",
+      texto?: string,
+      acao?: ConteudoDoAviso["acao"],
+    ) =>
       setAviso({
         id: Date.now(),
         titulo,
         tom,
         ...(texto ? { texto } : {}),
+        ...(acao ? { acao } : {}),
       }),
     [],
   );
@@ -131,10 +152,13 @@ export function FolhaModulo({
         cliente={cliente}
         hoje={hoje}
         onVoltar={() => irPara({ tela: "ano", ano: null })}
-        onAbrir={(folhaId) => irPara({ tela: "folha", folhaId })}
+        onAbrir={(folhaId) => ir({ tela: "folha", folhaId })}
         onVerFora={(folhaId) => {
-          irPara({ tela: "folha", folhaId });
+          ir({ tela: "folha", folhaId });
           setIncluirNa(folhaId);
+        }}
+        onCadastrar={() => {
+          window.location.hash = "#/pessoas/colaboradores";
         }}
         onAviso={avisar}
       />
@@ -195,12 +219,11 @@ export function FolhaModulo({
   } else {
     pagina = (
       <AnoDaFolhaTela
-        key={rota.ano ?? "atual"}
         cliente={cliente}
         ano={rota.ano ?? Number(hoje.slice(0, 4))}
         hoje={hoje}
         dia={diaDeHoje(hoje)}
-        onAno={(ano) => irPara({ tela: "ano", ano })}
+        onAno={(ano) => ir({ tela: "ano", ano }, true)}
         onAbrir={(folhaId) => irPara({ tela: "folha", folhaId })}
         onConfigurar={() => irPara({ tela: "configuracao" })}
         onPrimeiraFolha={() => irPara({ tela: "primeira" })}

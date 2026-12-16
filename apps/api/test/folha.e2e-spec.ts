@@ -2652,7 +2652,8 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
         const antiga = await prisma.alteracaoSalarial.findFirstOrThrow({
           where: { vinculoId: vinculo.vinculoId },
         });
-        const { id: _id, criadoEm: _em, ...resto } = antiga;
+        const { id, criadoEm, ...resto } = antiga;
+        void [id, criadoEm];
         await prisma.alteracaoSalarial.create({
           data: {
             ...(resto as Prisma.AlteracaoSalarialUncheckedCreateInput),

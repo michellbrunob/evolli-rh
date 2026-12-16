@@ -9,6 +9,7 @@ import type {
   ColunasDaFolha,
   ConfiguracaoDaFolha,
 } from "../../api/folhaClient";
+import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import { Button, StatusBadge } from "../../components";
 import {
   PaginaComSecoes,
@@ -56,6 +57,15 @@ export function ConfiguracaoDaFolhaTela({
   const [valores, setValores] = useState<ValoresDeQuemFaz | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [campos, setCampos] = useState<Readonly<Record<string, string>>>({});
+
+  const alterado =
+    config !== null &&
+    valores !== null &&
+    JSON.stringify(valores) !== JSON.stringify(valoresDeQuemFaz(config));
+  useEdicaoEmAndamento("Configuração da folha", {
+    pendente: alterado,
+    salvando,
+  });
 
   const preencher = (c: ConfiguracaoDaFolha) => {
     setConfig(c);
@@ -121,7 +131,9 @@ export function ConfiguracaoDaFolhaTela({
           </Button>
         </div>
       ) : !config ? (
-        <Esqueleto rotulo="Carregando a configuração…" linhas={6} />
+        <div className="folha__carregando">
+          <Esqueleto rotulo="Carregando a configuração…" linhas={6} />
+        </div>
       ) : (
         <PaginaComSecoes
           secoes={SECOES}
@@ -161,7 +173,9 @@ export function ConfiguracaoDaFolhaTela({
                   />
                   <CampoDasObservacoes
                     valores={valores}
-                    onMudar={setValores}
+                    onMudar={(observacao) =>
+                      setValores({ ...valores, observacao })
+                    }
                     erros={campos}
                     disabled={!config.permissoes.editar}
                   />
@@ -171,9 +185,9 @@ export function ConfiguracaoDaFolhaTela({
                 <Button
                   type="submit"
                   aria-busy={salvando || undefined}
-                  disabled={salvando || !config.permissoes.editar}
+                  disabled={salvando || !alterado || !config.permissoes.editar}
                 >
-                  Salvar
+                  {salvando ? "Salvando…" : "Salvar"}
                 </Button>
               </div>
             </form>

@@ -10,27 +10,32 @@ import type {
   DatasDaFolha,
   EventoDaFolha,
   FolhaDaCompetencia,
+  ForaDaFolha,
+  MotivoForaDaFolha,
 } from "../../api/folhaClient";
 import { Button, FormField, Modal, StatusBadge } from "../../components";
 import {
   formatarCompetenciaPorExtenso,
+  formatarDiaCivil,
   formatarInstante,
 } from "../../format/data";
 import { formatarCentavos } from "../../format/moeda";
 import { plural } from "../../format/plural";
-import { IconeInformacao, IconeSucesso } from "../../ui/icones";
+import { IconeAviso, IconeInformacao, IconeSucesso } from "../../ui/icones";
 import { rotuloDoVinculo } from "../portal/textosDoPortal";
-import { pessoasNoTexto } from "./comunsDaFolha";
+import { GRUPOS_DA_COLUNA } from "./colunasDaFolha";
+import { listaDeNomes, pessoasNoTexto } from "./comunsDaFolha";
 import {
+  CampoDasObservacoes,
   CamposDeQuemFaz,
   type ErrosDosCampos,
   erroDoCampo,
 } from "./QuemFazEDatas";
+import { SEM_DEPARTAMENTO, formatarQuantidade } from "./regrasDaPlanilha";
 import {
   CONFERENCIA,
   EVENTO_DA_FOLHA,
   MOTIVO_FORA_DA_FOLHA,
-  NATUREZA_DA_RUBRICA,
   NIVEL_DA_CONFERENCIA,
   ORDEM_DA_CONFERENCIA,
 } from "./textosDaFolha";
@@ -40,13 +45,35 @@ interface Painel {
   readonly onFechar: () => void;
 }
 
+/** O que "Atualizar com o cadastro" resolve. */
+const DO_CADASTRO: readonly CodigoDeInconsistencia[] = [
+  "cadastro_mudou",
+  "faltas_desatualizadas",
+];
+
+function nomesDoItem(
+  folha: FolhaDaCompetencia,
+  c: CodigoDeInconsistencia,
+): string[] {
+  if (c === "ativo_fora_da_folha")
+    return folha.fora
+      .filter((p) => p.motivo === "nao_incluida" || p.motivo === "sem_admissao")
+      .map((p) => p.nome);
+  return folha.pessoas
+    .filter((p) => p.inconsistencias.some((i) => i.codigo === c))
+    .map((p) => p.nome);
+}
+
 /** Os itens da conferência, com o caminho para as pessoas de cada um. */
 export function ListaDaConferencia({
   folha,
   onVer,
+  onAtualizar = null,
 }: {
   readonly folha: FolhaDaCompetencia;
   readonly onVer: (codigo: CodigoDeInconsistencia) => void;
+  /** Traz o que mudou no cadastro (`null`: sem permissão ou ocupado). */
+  readonly onAtualizar?: (() => void) | null;
 }) {
   const codigos = ORDEM_DA_CONFERENCIA.filter(
     (c) => (folha.conferencia.porCodigo[c] ?? 0) > 0,
@@ -62,16 +89,23 @@ export function ListaDaConferencia({
     <ul className="folha__lista" aria-label="Itens da conferência">
       {codigos.map((c) => {
         const bloqueia = NIVEL_DA_CONFERENCIA[c] === "bloqueia";
+        const quem = nomesDoItem(folha, c);
         return (
           <li key={c}>
             <span className="folha__item">
               <strong>{CONFERENCIA[c].titulo}</strong>
+              {quem.length > 0 ? <span>{listaDeNomes(quem)}</span> : null}
               <span className="folha__suave">{CONFERENCIA[c].texto}</span>
             </span>
             <span className="folha__selos">
               <StatusBadge variant={bloqueia ? "danger" : "warning"}>
                 {`${bloqueia ? "Bloqueio" : "Alerta"} · ${pessoasNoTexto(folha.conferencia.porCodigo[c] ?? 0)}`}
               </StatusBadge>
+              {onAtualizar && DO_CADASTRO.includes(c) ? (
+                <Button variant="secondary" onClick={onAtualizar}>
+                  Atualizar com o cadastro
+                </Button>
+              ) : null}
               <Button
                 variant="subtle"
                 aria-label={`Ver pessoas: ${CONFERENCIA[c].titulo}`}
@@ -91,7 +125,11 @@ export function PainelDaConferencia({
   folha,
   onFechar,
   onVer,
-}: Painel & { readonly onVer: (codigo: CodigoDeInconsistencia) => void }) {
+  onAtualizar,
+}: Painel & {
+  readonly onVer: (codigo: CodigoDeInconsistencia) => void;
+  readonly onAtualizar: (() => void) | null;
+}) {
   return (
     <Modal
       aberto
@@ -101,7 +139,11 @@ export function PainelDaConferencia({
       onFechar={onFechar}
     >
       <div className="folha__painel">
-        <ListaDaConferencia folha={folha} onVer={onVer} />
+        <ListaDaConferencia
+          folha={folha}
+          onVer={onVer}
+          onAtualizar={onAtualizar}
+        />
         <p className="folha__suave">
           Bloqueios impedem o fechamento. Alertas pedem que quem fecha confirme
           que conferiu.
@@ -146,13 +188,18 @@ export function PainelDosTotais({ folha, onFechar }: Painel) {
                       <span className="folha__pessoa">
                         <strong>{r.nome}</strong>
                         <span className="folha__suave">
-                          {NATUREZA_DA_RUBRICA[r.natureza]}
+                          {r.formato === "quantidade"
+                            ? "Quantidade · não soma"
+                            : GRUPOS_DA_COLUNA.find((g) => g.id === r.grupo)!
+                                .rotulo}
                         </span>
                       </span>
                     </td>
                     <td className="folha__valor">{r.pessoas}</td>
                     <td className="folha__valor">
-                      {formatarCentavos(r.centavos)}
+                      {r.formato === "quantidade"
+                        ? formatarQuantidade(r.centavos)
+                        : formatarCentavos(r.centavos)}
                     </td>
                   </tr>
                 ))}
@@ -162,7 +209,7 @@ export function PainelDosTotais({ folha, onFechar }: Painel) {
         )}
         <dl className="folha__totais-da-folha">
           <div>
-            <dt>Proventos</dt>
+            <dt>Ganhos</dt>
             <dd>{formatarCentavos(folha.totais.proventos)}</dd>
           </div>
           <div>
@@ -174,7 +221,7 @@ export function PainelDosTotais({ folha, onFechar }: Painel) {
             <dd>{formatarCentavos(folha.totais.liquido)}</dd>
           </div>
           <div>
-            <dt>Informativos (não somam)</dt>
+            <dt>Custo da empresa (não soma)</dt>
             <dd>{formatarCentavos(folha.totais.informativos)}</dd>
           </div>
         </dl>
@@ -233,6 +280,19 @@ export function PainelDoHistorico({
 }
 
 /** Quem está ativo e ficou de fora: marcar e incluir de uma vez. */
+/** "admissão em 05/01/2027", "desligamento em 10/11/2026" ou nada. */
+function dataDoMotivo(p: ForaDaFolha): string {
+  if (p.motivo === "admissao_depois" && p.dataAdmissao)
+    return ` (admissão em ${formatarDiaCivil(p.dataAdmissao)})`;
+  if (p.motivo === "desligado_antes" && p.dataDesligamento)
+    return ` (desligamento em ${formatarDiaCivil(p.dataDesligamento)})`;
+  return "";
+}
+
+/** Primeiro quem falta no mês, depois quem está fora do contrato. */
+const ordemDeFora = (p: ForaDaFolha) =>
+  p.motivo === "sem_admissao" ? 1 : p.foraDoPeriodo ? 2 : 0;
+
 export function PainelDeIncluir({
   folha,
   editar,
@@ -242,25 +302,83 @@ export function PainelDeIncluir({
 }: Painel & {
   readonly editar: boolean;
   readonly ocupado: boolean;
-  readonly onIncluir: (vinculoIds: string[]) => void;
+  readonly onIncluir: (
+    vinculoIds: readonly string[],
+    foraDoPeriodo: boolean,
+  ) => void;
 }) {
   const [busca, setBusca] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [departamento, setDepartamento] = useState("");
+  const [contrato, setContrato] = useState("");
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());
+  const [ciente, setCiente] = useState(false);
   const sem = (t: string) =>
-    t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  const visiveis = folha.fora.filter((p) =>
-    sem(p.nome).includes(sem(busca.trim())),
+    t
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
+  const fora = [...folha.fora].sort(
+    (a, b) =>
+      ordemDeFora(a) - ordemDeFora(b) || a.nome.localeCompare(b.nome, "pt-BR"),
   );
-  const podem = visiveis.filter((p) => p.podeIncluir);
+  const visiveis = fora.filter(
+    (p) =>
+      sem(`${p.nome} ${p.cargo ?? ""}`).includes(sem(busca.trim())) &&
+      (!motivo || p.motivo === motivo) &&
+      (!departamento ||
+        (p.departamento ?? SEM_DEPARTAMENTO) === departamento) &&
+      (!contrato || p.tipoVinculo === contrato),
+  );
+  // "Marcar todas" não leva quem está fora do contrato: isso se escolhe.
+  const podem = visiveis.filter((p) => p.podeIncluir && !p.foraDoPeriodo);
   const todas =
     podem.length > 0 && podem.every((p) => marcadas.has(p.vinculoId));
   const n = marcadas.size;
+  const foraDoContrato = fora.filter(
+    (p) => p.foraDoPeriodo && marcadas.has(p.vinculoId),
+  );
+  const unicos = (valores: readonly string[]) =>
+    [...new Set(valores)].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const filtros = [
+    {
+      rotulo: "Motivo",
+      todos: "Todos os motivos",
+      valor: motivo,
+      mudar: setMotivo,
+      opcoes: unicos(fora.map((p) => p.motivo)).map((m) => ({
+        id: m,
+        nome: MOTIVO_FORA_DA_FOLHA[m as MotivoForaDaFolha],
+      })),
+    },
+    {
+      rotulo: "Departamento",
+      todos: "Todos os departamentos",
+      valor: departamento,
+      mudar: setDepartamento,
+      opcoes: unicos(fora.map((p) => p.departamento ?? SEM_DEPARTAMENTO)).map(
+        (d) => ({ id: d, nome: d }),
+      ),
+    },
+    {
+      rotulo: "Contrato",
+      todos: "Todos os contratos",
+      valor: contrato,
+      mudar: setContrato,
+      opcoes: unicos(fora.map((p) => p.tipoVinculo)).map((t) => ({
+        id: t,
+        nome: rotuloDoVinculo(t),
+      })),
+    },
+  ].filter((f) => f.opcoes.length > 1);
 
-  const marcar = (id: string) =>
+  const marcar = (ids: readonly string[], entra: boolean) =>
     setMarcadas((m) => {
       const novo = new Set(m);
-      if (novo.has(id)) novo.delete(id);
-      else novo.add(id);
+      for (const id of ids) {
+        if (entra) novo.add(id);
+        else novo.delete(id);
+      }
       return novo;
     });
 
@@ -270,22 +388,26 @@ export function PainelDeIncluir({
       posicao="lateral"
       titulo="Incluir colaboradores"
       descricao={
-        folha.fora.length === 0
+        fora.length === 0
           ? "Todos os vínculos ativos no mês estão na folha."
-          : `${plural(folha.fora.length, "pessoa fora", "pessoas fora")} da folha de ${formatarCompetenciaPorExtenso(folha.competencia)}`
+          : `${plural(fora.length, "pessoa fora", "pessoas fora")} da folha de ${formatarCompetenciaPorExtenso(folha.competencia)}`
       }
       onFechar={onFechar}
       bloqueado={ocupado}
       rodape={
-        editar && folha.fora.length > 0 ? (
+        editar && fora.length > 0 ? (
           <>
             <Button variant="secondary" onClick={onFechar} disabled={ocupado}>
               Cancelar
             </Button>
             <Button
-              disabled={n === 0 || ocupado}
+              disabled={
+                n === 0 || ocupado || (foraDoContrato.length > 0 && !ciente)
+              }
               aria-busy={ocupado || undefined}
-              onClick={() => onIncluir([...marcadas])}
+              onClick={() =>
+                onIncluir([...marcadas], foraDoContrato.length > 0)
+              }
             >
               {n === 0 ? "Incluir" : `Incluir ${pessoasNoTexto(n)}`}
             </Button>
@@ -294,22 +416,43 @@ export function PainelDeIncluir({
       }
     >
       <div className="folha__painel">
-        {folha.fora.length === 0 ? (
+        {fora.length === 0 ? (
           <div className="folha__vazio">
             <strong>Ninguém de fora</strong>
             <span>Todo mundo já está na folha.</span>
           </div>
         ) : (
           <>
-            {folha.fora.length > 5 ? (
-              <input
-                type="search"
-                className="folha__busca"
-                placeholder="Buscar por nome"
-                aria-label="Buscar quem ficou de fora"
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-              />
+            {fora.length > 5 ? (
+              <>
+                <input
+                  type="search"
+                  className="folha__busca"
+                  placeholder="Buscar por nome ou cargo"
+                  aria-label="Buscar quem ficou de fora"
+                  value={busca}
+                  onChange={(e) => setBusca(e.target.value)}
+                />
+                {filtros.length > 0 ? (
+                  <div className="folha__fora-filtros">
+                    {filtros.map((f) => (
+                      <select
+                        key={f.rotulo}
+                        aria-label={f.rotulo}
+                        value={f.valor}
+                        onChange={(e) => f.mudar(e.target.value)}
+                      >
+                        <option value="">{f.todos}</option>
+                        {f.opcoes.map((o) => (
+                          <option key={o.id} value={o.id}>
+                            {o.nome}
+                          </option>
+                        ))}
+                      </select>
+                    ))}
+                  </div>
+                ) : null}
+              </>
             ) : null}
             {editar && podem.length > 1 ? (
               <label className="folha__marcar-todas">
@@ -317,14 +460,13 @@ export function PainelDeIncluir({
                   type="checkbox"
                   checked={todas}
                   onChange={() =>
-                    setMarcadas(
-                      todas
-                        ? new Set()
-                        : new Set(podem.map((p) => p.vinculoId)),
+                    marcar(
+                      podem.map((p) => p.vinculoId),
+                      !todas,
                     )
                   }
                 />
-                {`Marcar todas que podem entrar (${podem.length})`}
+                {`Marcar todas (${podem.length})`}
               </label>
             ) : null}
             <ul className="folha__lista" aria-label="Pessoas fora da folha">
@@ -339,14 +481,30 @@ export function PainelDeIncluir({
                         aria-label={`Incluir ${p.nome}`}
                         disabled={!p.podeIncluir || ocupado}
                         checked={marcadas.has(p.vinculoId)}
-                        onChange={() => marcar(p.vinculoId)}
+                        onChange={(e) =>
+                          marcar([p.vinculoId], e.target.checked)
+                        }
                       />
                     ) : null}
                     <span className="folha__item">
                       <strong>{p.nome}</strong>
                       <span className="folha__suave">
-                        {`${rotuloDoVinculo(p.tipoVinculo)} · ${MOTIVO_FORA_DA_FOLHA[p.motivo]}`}
+                        {[
+                          p.cargo,
+                          p.departamento,
+                          rotuloDoVinculo(p.tipoVinculo),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
+                      <span className="folha__suave">
+                        {`${MOTIVO_FORA_DA_FOLHA[p.motivo]}${dataDoMotivo(p)}`}
+                      </span>
+                      {p.podeIncluir ? null : (
+                        <span className="folha__suave">
+                          Preencha a data de admissão na ficha para incluir.
+                        </span>
+                      )}
                     </span>
                     {p.podeIncluir ? (
                       <span className="folha__fora-salario">
@@ -361,10 +519,27 @@ export function PainelDeIncluir({
               ))}
               {visiveis.length === 0 ? (
                 <li>
-                  <span className="folha__suave">Ninguém com esse nome.</span>
+                  <span className="folha__suave">
+                    Ninguém com essa busca ou filtro.
+                  </span>
                 </li>
               ) : null}
             </ul>
+            {foraDoContrato.length > 0 ? (
+              <div className="folha__aviso-linha">
+                <p>
+                  {`${listaDeNomes(foraDoContrato.map((p) => p.nome))}: o contrato não cobre ${formatarCompetenciaPorExtenso(folha.competencia)}. ${foraDoContrato.length === 1 ? "Entra" : "Entram"} na folha com um alerta.`}
+                </p>
+                <label className="folha__ciente">
+                  <input
+                    type="checkbox"
+                    checked={ciente}
+                    onChange={(e) => setCiente(e.target.checked)}
+                  />
+                  <span>Incluir mesmo assim.</span>
+                </label>
+              </div>
+            ) : null}
             <p className="folha__suave">
               Entram com o salário e os benefícios do cadastro. Os valores podem
               ser ajustados na planilha.
@@ -381,11 +556,14 @@ export function PainelDasDatas({
   folha,
   ocupado,
   recusas,
+  erro,
   onFechar,
   onSalvar,
 }: Painel & {
   readonly ocupado: boolean;
   readonly recusas: ErrosDosCampos;
+  /** A recusa do servidor, à vista no painel. */
+  readonly erro: string | null;
   readonly onSalvar: (d: DatasDaFolha) => void;
 }) {
   const id = useId();
@@ -394,18 +572,25 @@ export function PainelDasDatas({
     dataPagamento: folha.dataPagamento ?? "",
     responsavel: folha.responsavel,
     responsavelNome: folha.responsavelNome ?? "",
+    observacao: folha.observacao ?? "",
   };
   const [v, setV] = useState(inicial);
   const [tentou, setTentou] = useState(false);
   const deFora =
     v.responsavel === "escritorio_externo" || v.responsavel === "software";
   const locais: Record<string, string> = {};
-  if (v.dataFechamento && v.dataPagamento && v.dataPagamento < v.dataFechamento)
+  if (
+    v.dataFechamento &&
+    v.dataPagamento &&
+    v.dataPagamento <= v.dataFechamento
+  )
     locais.dataPagamento = "antes_do_fechamento";
   if (deFora && !v.responsavelNome.trim())
     locais.responsavelNome = "obrigatorio";
   const erros = tentou ? { ...recusas, ...locais } : {};
   const alterado = JSON.stringify(v) !== JSON.stringify(inicial);
+  const depoisDoPrazo =
+    v.dataPagamento !== "" && v.dataPagamento > folha.limiteDoPagamento;
 
   return (
     <Modal
@@ -432,6 +617,7 @@ export function PainelDasDatas({
                 dataPagamento: v.dataPagamento || null,
                 responsavel: v.responsavel,
                 responsavelNome: deFora ? v.responsavelNome.trim() : null,
+                observacao: v.observacao.trim() || null,
               });
             }}
           >
@@ -478,6 +664,23 @@ export function PainelDasDatas({
           erros={erros}
           disabled={ocupado}
         />
+        <CampoDasObservacoes
+          valores={v}
+          onMudar={(observacao) => setV({ ...v, observacao })}
+          erros={erros}
+          disabled={ocupado}
+        />
+        {depoisDoPrazo ? (
+          <p className="folha__alerta-curto">
+            <IconeAviso tamanho={14} />
+            Pagamento depois do 5º dia útil do mês seguinte (CLT, art. 459)
+          </p>
+        ) : null}
+        {erro ? (
+          <p className="folha__erro" role="alert">
+            {erro}
+          </p>
+        ) : null}
         {v.dataPagamento !== inicial.dataPagamento ? (
           <p className="folha__nota">
             <IconeInformacao tamanho={16} />

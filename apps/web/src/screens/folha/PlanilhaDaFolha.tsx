@@ -2,9 +2,11 @@
  * T258 (paridade, entrega 3) — a planilha da folha: pessoas × colunas,
  * agrupadas (ganhos, adicionais, descontos, custo da empresa) com o total de
  * cada grupo e o líquido. Edição como numa planilha: clique ou digite para
- * editar; Enter, Tab e setas confirmam e andam; Esc cancela; Delete zera;
- * Ctrl+Z desfaz. Cada célula grava sozinha, com o valor que a pessoa viu:
- * se outra pessoa mudou antes, nada é gravado e a tela pergunta o que fazer.
+ * editar, na célula ou na barra de cima; Enter, Tab e setas confirmam e
+ * abrem a próxima; Esc cancela; Delete zera; Ctrl+Z desfaz (o INSS e o IRRF
+ * calculados voltam a ser calculados). Cada célula grava sozinha, com o valor
+ * que a pessoa viu: se outra pessoa mudou antes, só aquela célula espera e a
+ * tela pergunta o que fazer; as outras são gravadas.
  * O que ainda não foi gravado fica só nesta aba do navegador.
  */
 import {
@@ -18,6 +20,7 @@ import {
 import {
   type CelulaDaPlanilha,
   type ClienteDaFolha,
+  type CodigoDeInconsistencia,
   type ConflitoDeCelula,
   ErroDaFolha,
   type GrupoDaColuna,
@@ -31,6 +34,7 @@ import { formatarCentavos } from "../../format/moeda";
 import { useSombraDaRolagem } from "./sombraDaRolagem";
 import { plural } from "../../format/plural";
 import {
+  IconeAviso,
   IconeBuscar,
   IconeCalculadora,
   IconeFechar,
@@ -45,13 +49,18 @@ import { GRUPOS_DA_COLUNA } from "./colunasDaFolha";
 import { type ItemDoMenu, MenuDaFolha } from "./comunsDaFolha";
 import { iniciais } from "./regrasDaPessoa";
 import {
+  type AntesDaCelula,
   type Atalho,
   type Fila,
   type PassoDeDesfazer,
   chaveDaCelula,
+  comoEstava,
   confirmarEnviados,
+  cpfDaBusca,
+  ehEncargo,
   empilhar,
   enfileirar,
+  erroDaCelula,
   type Filtros,
   SEM_FILTROS,
   filtrarLinhas,
@@ -59,8 +68,10 @@ import {
   guardarFila,
   lerFila,
   lerValorDaCelula,
+  proximoEnvio,
   quantosFiltros,
   rebasear,
+  semEstas,
   textoParaEditar,
   totaisDaLinha,
   valorEfetivo,
@@ -70,10 +81,17 @@ import {
   JanelaDeAplicar,
   JanelaDeRemover,
 } from "./JanelasDaPlanilha";
-import { mensagemDoErro, textoDoCalculo } from "./textosDaFolha";
+import { CONFERENCIA, mensagemDoErro, textoDoCalculo } from "./textosDaFolha";
+import type { Avisar } from "./comunsDaFolha";
 
 type Estado =
-  "salvo" | "salvando" | "sem_conexao" | "erro" | "conflito" | "travada";
+  | "salvo"
+  | "salvando"
+  | "sem_conexao"
+  | "erro"
+  | "recusada"
+  | "conflito"
+  | "travada";
 
 /** O que o cabeçalho da folha mostra sobre a gravação. */
 export interface EstadoDaPlanilha {
@@ -81,6 +99,8 @@ export interface EstadoDaPlanilha {
   readonly pendentes: number;
   /** Quando gravou por último nesta visita (ms), ou `null`. */
   readonly salvoEm: number | null;
+  /** A versão da folha depois do que se gravou aqui. */
+  readonly versao: number;
   readonly leitura: boolean;
 }
 
@@ -92,8 +112,15 @@ const ORDEM_DOS_GRUPOS: readonly GrupoDaColuna[] = [
   "empresa",
 ];
 
-/** Só CLT, aprendiz e estágio entram no cálculo de conferência. */
-const CALCULAVEIS: readonly string[] = ["clt", "aprendiz", "estagio"];
+/** Quem entra no cálculo de conferência (estágio: só IRRF). */
+export const CALCULAVEIS: readonly string[] = [
+  "clt",
+  "aprendiz",
+  "temporario",
+  "part_time",
+  "trainee",
+  "estagio",
+];
 
 interface Selecao {
   readonly linha: string;
@@ -127,6 +154,70 @@ function quando(iso: string): string {
     : `${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${hora}`;
 }
 
+/** "Ana · Plano de saúde: o valor vem do cadastro…", para o que não gravou. */
+function textoDasPresas(
+  presas: readonly ConflitoDeCelula[],
+  dados: Planilha | null,
+): string {
+  const primeira = presas[0]!;
+  const nome = dados?.linhas.find(
+    (l) => l.folhaPessoaId === primeira.folhaPessoaId,
+  )?.nome;
+  const coluna = dados?.colunas.find((c) => c.id === primeira.rubricaId)?.nome;
+  const onde = [nome, coluna].filter(Boolean).join(" · ");
+  const porque =
+    primeira.motivo === "removido"
+      ? "a pessoa saiu desta folha"
+      : "a célula não aceita mais valor digitado";
+  const mais =
+    presas.length > 1
+      ? ` (e mais ${plural(presas.length - 1, "célula", "células")})`
+      : "";
+  return `${onde ? `${onde}${mais}: ` : ""}${porque}. Esse valor não foi salvo.`;
+}
+
+/** O campo de digitar: com clique, Enter ou Tab, o texto vem marcado. */
+function Editor({
+  rotulo,
+  valor,
+  erro,
+  marcar,
+  onMudar,
+  onTecla,
+  onSair,
+}: {
+  readonly rotulo: string;
+  readonly valor: string;
+  readonly erro: string | null;
+  readonly marcar: boolean;
+  readonly onMudar: (t: string) => void;
+  readonly onTecla: (e: KeyboardEvent<HTMLInputElement>) => void;
+  readonly onSair: () => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+    if (marcar) ref.current?.select();
+    // Só ao abrir.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <input
+      ref={ref}
+      className="folha__editor"
+      aria-label={rotulo}
+      aria-invalid={erro ? true : undefined}
+      title={erro ?? undefined}
+      inputMode="decimal"
+      value={valor}
+      onChange={(e) => onMudar(e.target.value)}
+      onKeyDown={onTecla}
+      onBlur={onSair}
+      onClick={(e) => e.stopPropagation()}
+    />
+  );
+}
+
 function textoDaCelula(c: RubricaDaFolha, centavos: number): string {
   if (c.formato === "quantidade") return formatarQuantidade(centavos);
   return formatarCentavos(centavos);
@@ -138,6 +229,8 @@ export function PlanilhaDaFolha({
   versao,
   atalho,
   onAtalho: setAtalho,
+  codigo,
+  onCodigo,
   onAbrirPessoa,
   onSalvo,
   onEstado,
@@ -154,11 +247,14 @@ export function PlanilhaDaFolha({
   /** Atalho do filtro (a conferência também filtra por ele). */
   readonly atalho: Atalho;
   readonly onAtalho: (a: Atalho) => void;
+  /** Só quem tem este item da conferência (`null`: sem esse filtro). */
+  readonly codigo: CodigoDeInconsistencia | null;
+  readonly onCodigo: (c: CodigoDeInconsistencia | null) => void;
   readonly onAbrirPessoa: (folhaPessoaId: string) => void;
   /** Depois de gravar (para a folha atualizar totais e conferência). */
   readonly onSalvo: () => void;
   readonly onEstado: (e: EstadoDaPlanilha) => void;
-  readonly onAviso: (titulo: string, tom?: "sucesso" | "erro") => void;
+  readonly onAviso: Avisar;
   /** Calcular a folha toda (`null`: sem permissão ou fora de preparação). */
   readonly onCalcular: (() => void) | null;
   readonly onColunas: () => void;
@@ -171,12 +267,33 @@ export function PlanilhaDaFolha({
   const [fila, setFilaEstado] = useState<Fila>(() => lerFila(folhaId));
   const filaRef = useRef<Fila>(fila);
   const [estado, setEstado] = useState<Estado>("salvo");
+  const dadosRef = useRef<Planilha | null>(null);
+  dadosRef.current = dados;
+  // Só a última leitura vale: a que demorou não volta a tela para trás.
+  const leitura = useRef(0);
   const [enviando, setEnviando] = useState(false);
   const enviandoRef = useRef(false);
-  const [conflitos, setConflitos] = useState<readonly ConflitoDeCelula[]>([]);
+  const [conflitos, setConflitosEstado] = useState<readonly ConflitoDeCelula[]>(
+    [],
+  );
+  const conflitosRef = useRef<readonly ConflitoDeCelula[]>([]);
+  const setConflitos = useCallback((c: readonly ConflitoDeCelula[]) => {
+    conflitosRef.current = c;
+    setConflitosEstado(c);
+  }, []);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [sel, setSel] = useState<Selecao | null>(null);
-  const [editando, setEditando] = useState<string | null>(null);
+  const [editando, setEditandoTexto] = useState<string | null>(null);
+  // Onde se digita: na célula ou na barra de cima.
+  const [naBarra, setNaBarra] = useState(false);
+  const [erroDoEditor, setErroDoEditor] = useState<string | null>(null);
+  const setEditando = useCallback((t: string | null, barra = false) => {
+    setEditandoTexto(t);
+    setNaBarra(t !== null && barra);
+    setErroDoEditor(null);
+  }, []);
+  // Abrir com clique, Enter ou Tab marca o texto todo; digitando, não.
+  const marcarTexto = useRef(false);
   const [pilha, setPilha] = useState<readonly PassoDeDesfazer[]>([]);
   const [filtros, setFiltros] = useState<Filtros>(SEM_FILTROS);
   const [filtrando, setFiltrando] = useState(false);
@@ -189,6 +306,7 @@ export function PlanilhaDaFolha({
   const [agindo, setAgindo] = useState(false);
   const [salvoEm, setSalvoEm] = useState<number | null>(null);
   const [busca, setBusca] = useState("");
+  const [doCpf, setDoCpf] = useState<ReadonlySet<string> | null>(null);
   const [porPagina, setPorPagina] = useState(50);
   const [pagina, setPagina] = useState(0);
   const gradeRef = useRef<HTMLDivElement | null>(null);
@@ -210,13 +328,45 @@ export function PlanilhaDaFolha({
   );
 
   const carregar = useCallback(async () => {
-    setFalhou(null);
+    const minha = ++leitura.current;
     try {
-      setDados(await cliente.planilha(folhaId));
+      const p = await cliente.planilha(folhaId);
+      if (minha !== leitura.current) return;
+      setFalhou(null);
+      // Gravou no meio da leitura: a resposta já está velha.
+      setDados((d) => (d && d.versao > p.versao ? d : p));
     } catch (e) {
-      setFalhou(mensagemDoErro(e, "Não foi possível carregar a planilha."));
+      if (minha === leitura.current)
+        setFalhou(mensagemDoErro(e, "Não foi possível carregar a planilha."));
     }
   }, [cliente, folhaId]);
+
+  // CPF inteiro na busca: o servidor diz quem é (o CPF não vem na planilha).
+  const cpf = cpfDaBusca(busca);
+  useEffect(() => {
+    setDoCpf(null);
+    if (cpf === null) return undefined;
+    let vivo = true;
+    cliente
+      .pessoasPorCpf(folhaId, cpf)
+      .then((r) => {
+        if (vivo) setDoCpf(new Set(r.folhaPessoaIds));
+      })
+      .catch(() => {
+        if (vivo) setDoCpf(new Set());
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [cliente, folhaId, cpf]);
+
+  // Veio da conferência: só quem tem aquele item, sem outro recorte.
+  useEffect(() => {
+    if (codigo === null) return;
+    setBusca("");
+    setFiltros(SEM_FILTROS);
+    setPagina(0);
+  }, [codigo]);
 
   useEffect(() => {
     void carregar();
@@ -237,6 +387,8 @@ export function PlanilhaDaFolha({
   useEdicaoEmAndamento("Planilha da folha", {
     pendente: fila.size > 0,
     salvando: enviando,
+    aviso:
+      "O que falta salvar fica guardado nesta aba e é enviado quando você voltar a esta folha.",
   });
 
   // Sair da página com alteração não gravada pede confirmação.
@@ -253,9 +405,9 @@ export function PlanilhaDaFolha({
   const enviar = useCallback(
     async (forcar = false) => {
       if (enviandoRef.current) return;
-      const itens = [...filaRef.current.values()];
+      const itens = proximoEnvio(filaRef.current, conflitosRef.current);
       if (itens.length === 0) {
-        setEstado("salvo");
+        setEstado(conflitosRef.current.length > 0 ? "conflito" : "salvo");
         return;
       }
       if (tentarDeNovo.current !== null) {
@@ -271,14 +423,37 @@ export function PlanilhaDaFolha({
           celulas: itens,
           ...(forcar ? { forcar: true } : {}),
         });
-        if (!r.ok) {
-          setConflitos(r.conflitos);
-          setEstado("conflito");
-          return;
-        }
-        setConflitos([]);
-        setMensagem(null);
-        setFila(confirmarEnviados(filaRef.current, itens));
+        const chave = (c: { folhaPessoaId: string; rubricaId: string }) =>
+          chaveDaCelula(c.folhaPessoaId, c.rubricaId);
+        const recusadas = new Set(r.conflitos.map(chave));
+        // As que não aceitam mais valor saem da fila, com o porquê.
+        const presas = r.conflitos.filter((c) => c.motivo !== "mudou");
+        const esperam = r.conflitos.filter((c) => c.motivo === "mudou");
+        const novos = [
+          ...conflitosRef.current.filter(
+            (c) => !recusadas.has(chave(c)) && filaRef.current.has(chave(c)),
+          ),
+          ...esperam,
+        ];
+        setConflitos(novos);
+        setMensagem(
+          presas.length > 0 ? textoDasPresas(presas, dadosRef.current) : null,
+        );
+        setFila(
+          semEstas(
+            confirmarEnviados(
+              filaRef.current,
+              itens.filter((i) => !recusadas.has(chave(i))),
+            ),
+            presas,
+          ),
+        );
+        const vista = dadosRef.current?.versao;
+        // Outra pessoa também gravou: busca a folha inteira de novo.
+        const pulou =
+          presas.length > 0 ||
+          (r.versao !== null && vista !== undefined && r.versao > vista + 1);
+        if (r.gravadas > 0) leitura.current += 1;
         setDados((d) =>
           d
             ? {
@@ -292,21 +467,21 @@ export function PlanilhaDaFolha({
               }
             : d,
         );
-        setSalvoEm(Date.now());
+        if (r.gravadas > 0) setSalvoEm(Date.now());
         onSalvo();
-        deNovo = filaRef.current.size > 0;
-        setEstado("salvo");
+        if (pulou) void carregar();
+        deNovo = proximoEnvio(filaRef.current, novos).length > 0;
+        setEstado(novos.length > 0 ? "conflito" : "salvo");
       } catch (e) {
         if (e instanceof ErroDaFolha) {
           if (e.codigo === "folha_travada") {
             setEstado("travada");
             return;
           }
-          if (e.codigo === "celula_bloqueada" || e.status === 404) {
+          // Recusa do que foi digitado: repetir não adianta.
+          if (e.status >= 400 && e.status < 500 && e.status !== 408) {
             setMensagem(mensagemDoErro(e, "Não foi possível gravar."));
-            setFila(new Map());
-            setEstado("salvo");
-            void carregar();
+            setEstado("recusada");
             return;
           }
           setEstado("erro");
@@ -321,7 +496,7 @@ export function PlanilhaDaFolha({
       }
       if (deNovo) void enviar();
     },
-    [carregar, cliente, folhaId, onSalvo, setFila],
+    [carregar, cliente, folhaId, onSalvo, setConflitos, setFila],
   );
 
   // O que ficou na aba (recarregou a página) volta a ser enviado.
@@ -356,13 +531,14 @@ export function PlanilhaDaFolha({
         estado,
         pendentes: fila.size,
         salvoEm,
+        versao: versaoVista ?? 0,
         leitura: !editar,
       });
-  }, [carregada, editar, estado, fila.size, onEstado, salvoEm]);
+  }, [carregada, editar, estado, fila.size, onEstado, salvoEm, versaoVista]);
   const linhas = useMemo(() => dados?.linhas ?? [], [dados]);
   const filtradas = useMemo(
-    () => filtrarLinhas(linhas, { atalho, filtros, busca }),
-    [linhas, atalho, filtros, busca],
+    () => filtrarLinhas(linhas, { atalho, filtros, busca, codigo, doCpf }),
+    [linhas, atalho, filtros, busca, codigo, doCpf],
   );
   const totalDePaginas = Math.max(1, Math.ceil(filtradas.length / porPagina));
   const paginaAtual = Math.min(pagina, totalDePaginas - 1);
@@ -426,10 +602,33 @@ export function PlanilhaDaFolha({
       ?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [sel]);
 
+  // A pessoa saiu da página ou do filtro: a célula dela deixa de ser a ativa.
+  const selVisivel =
+    sel === null || daPagina.some((l) => l.folhaPessoaId === sel.linha);
+  useEffect(() => {
+    if (selVisivel) return;
+    setSel(null);
+    setEditando(null);
+  }, [selVisivel, setEditando]);
+
   const [usando, setUsando] = useState(false);
   /** Troca o valor lançado pelo cálculo de conferência, a pedido. */
-  async function usarCalculo(l: LinhaDaPlanilha, rubricaId: string) {
+  async function usarCalculo(
+    l: LinhaDaPlanilha,
+    rubricaId: string,
+    desfazendo = false,
+  ) {
     if (!dados || usando) return;
+    const coluna = colunas.find((c) => c.id === rubricaId);
+    const passo: PassoDeDesfazer | null =
+      coluna && !desfazendo
+        ? {
+            folhaPessoaId: l.folhaPessoaId,
+            rubricaId,
+            antes: valor(l, rubricaId),
+            como: comoEstava(coluna, celula(l, rubricaId), undefined),
+          }
+        : null;
     setUsando(true);
     try {
       await cliente.calcular(folhaId, {
@@ -437,7 +636,12 @@ export function PlanilhaDaFolha({
         folhaPessoaIds: [l.folhaPessoaId],
         usar: [{ folhaPessoaId: l.folhaPessoaId, rubricaId }],
       });
-      setMensagem("Valor trocado pelo cálculo de conferência.");
+      if (passo) setPilha((p) => empilhar(p, passo));
+      setMensagem(
+        desfazendo
+          ? "O cálculo de conferência voltou."
+          : "Valor trocado pelo cálculo de conferência.",
+      );
       await carregar();
       onSalvo();
     } catch (e) {
@@ -478,24 +682,17 @@ export function PlanilhaDaFolha({
     }
   }
 
-  /** Tira as pessoas desta competência, uma a uma (cada uma na trilha). */
+  /** Tira as pessoas desta competência, de uma vez (cada uma na trilha). */
   async function remover(ids: readonly string[]) {
     if (!dados || agindo) return;
     setAgindo(true);
-    let feitas = 0;
     try {
-      for (const id of ids) {
-        await cliente.removerPessoa(folhaId, id, dados.versao + feitas, null);
-        feitas += 1;
-      }
+      await cliente.removerPessoas(folhaId, dados.versao, ids, null);
       onAviso(
         `${plural(ids.length, "pessoa tirada", "pessoas tiradas")} desta folha`,
       );
     } catch (e) {
-      onAviso(
-        `${feitas > 0 ? `${plural(feitas, "pessoa saiu", "pessoas saíram")} da folha. ` : ""}${mensagemDoErro(e, "Não foi possível tirar da folha.")}`,
-        "erro",
-      );
+      onAviso(mensagemDoErro(e, "Não foi possível tirar da folha."), "erro");
     } finally {
       setAgindo(false);
       setJanela(null);
@@ -510,16 +707,21 @@ export function PlanilhaDaFolha({
   function aplicar(ids: readonly string[], rubricaId: string, novo: number) {
     let quantas = 0;
     let f = filaRef.current;
+    const coluna = colunas.find((c) => c.id === rubricaId);
     for (const l of linhas) {
       const c = celula(l, rubricaId);
       if (!ids.includes(l.folhaPessoaId) || !c?.editavel) continue;
       quantas += 1;
-      f = enfileirar(f, {
-        folhaPessoaId: l.folhaPessoaId,
-        rubricaId,
-        de: c.centavos,
-        para: novo,
-      });
+      f = enfileirar(
+        f,
+        {
+          folhaPessoaId: l.folhaPessoaId,
+          rubricaId,
+          de: c.centavos,
+          para: novo,
+        },
+        coluna !== undefined && ehEncargo(coluna) && c.quantos === 0,
+      );
     }
     setFila(f);
     setJanela(null);
@@ -536,51 +738,112 @@ export function PlanilhaDaFolha({
     l: LinhaDaPlanilha,
     rubricaId: string,
     novo: number,
-    desfazendo = false,
+    desfazendo: AntesDaCelula | null = null,
   ) {
     const c = celula(l, rubricaId);
-    if (!c?.editavel) return;
+    const coluna = colunas.find((x) => x.id === rubricaId);
+    if (!c?.editavel || !coluna) return;
+    const pendente = filaRef.current.get(
+      chaveDaCelula(l.folhaPessoaId, rubricaId),
+    );
     const atual = valor(l, rubricaId);
-    if (novo === atual) return;
-    if (!desfazendo)
-      setPilha((p) =>
-        empilhar(p, {
-          folhaPessoaId: l.folhaPessoaId,
-          rubricaId,
-          antes: atual,
-        }),
-      );
-    const visto =
-      filaRef.current.get(chaveDaCelula(l.folhaPessoaId, rubricaId))?.de ??
-      c.centavos;
-    setFila(
-      enfileirar(filaRef.current, {
+    const como = comoEstava(coluna, c, pendente);
+    // Zero num INSS/IRRF vazio é um valor; o resto igual não muda nada.
+    const vazio = desfazendo === "vazio";
+    if (novo === atual && (vazio ? como === "vazio" : como !== "vazio")) return;
+    if (!ehEncargo(coluna) && novo === atual) return;
+    if (desfazendo === null) {
+      const passo = {
         folhaPessoaId: l.folhaPessoaId,
         rubricaId,
-        de: visto,
-        para: novo,
-      }),
+        antes: atual,
+        como,
+      };
+      setPilha((p) => empilhar(p, passo));
+      const antes = totaisDe(l).liquido;
+      const depois = totaisDaLinha(colunas, (id) =>
+        id === rubricaId ? novo : valor(l, id),
+      ).liquido;
+      if (antes !== depois)
+        onAviso(
+          `${l.nome}: líquido passou para ${formatarCentavos(depois)}`,
+          "sucesso",
+          undefined,
+          {
+            rotulo: "Desfazer",
+            onClick: () => desfazerRef.current(),
+          },
+        );
+    }
+    const visto = pendente?.de ?? c.centavos;
+    setFila(
+      enfileirar(
+        filaRef.current,
+        {
+          folhaPessoaId: l.folhaPessoaId,
+          rubricaId,
+          de: visto,
+          para: novo,
+          ...(vazio ? { vazio: true } : {}),
+        },
+        // Voltar ao que o servidor tem tira da fila; vazio ↔ zero, não.
+        ehEncargo(coluna) && (c.quantos === 0) !== vazio,
+      ),
     );
     window.setTimeout(() => void enviar(), 0);
   }
 
-  function desfazer() {
+  async function desfazer() {
     const passo = pilha.at(-1);
     if (!passo) return;
-    setPilha((p) => p.slice(0, -1));
     const l = linhas.find((x) => x.folhaPessoaId === passo.folhaPessoaId);
-    if (l) definir(l, passo.rubricaId, passo.antes, true);
+    if (!l) {
+      setPilha((p) => p.slice(0, -1));
+      return;
+    }
+    if (passo.como !== "calculado") {
+      setPilha((p) => p.slice(0, -1));
+      definir(l, passo.rubricaId, passo.antes, passo.como);
+      return;
+    }
+    // O calculado volta pelo cálculo, depois de tudo gravado.
+    if (filaRef.current.size > 0 || enviandoRef.current) {
+      setMensagem("Espere salvar para desfazer o INSS ou o IRRF.");
+      return;
+    }
+    setPilha((p) => p.slice(0, -1));
+    await usarCalculo(l, passo.rubricaId, true);
   }
+  const desfazerRef = useRef<() => void>(() => undefined);
+  desfazerRef.current = () => void desfazer();
 
-  function confirmarEdicao() {
-    if (editando === null || !linhaSel || !colunaSel) return;
-    const novo = lerValorDaCelula(editando);
+  /** Grava o que se digitou; `false`: não dá, e o editor fica aberto. */
+  function confirmarEdicao(aoSair = false): boolean {
+    if (editando === null || !linhaSel || !colunaSel) return true;
+    const erro = erroDaCelula(editando);
+    if (erro !== null) {
+      if (aoSair) {
+        setEditando(null);
+        setMensagem(
+          `${linhaSel.nome} · ${colunaSel.nome}: ${erro} Nada mudou.`,
+        );
+        return true;
+      }
+      setErroDoEditor(erro);
+      return false;
+    }
+    const abriu = textoParaEditar(valor(linhaSel, colunaSel.id));
+    const texto = editando;
     setEditando(null);
-    if (novo !== null) definir(linhaSel, colunaSel.id, novo);
+    // Abriu e saiu sem mexer: nada a gravar.
+    if (texto.trim() === abriu) return true;
+    definir(linhaSel, colunaSel.id, lerValorDaCelula(texto)!);
+    return true;
   }
 
-  function mover(dLinha: number, dColuna: number, quebrar = false) {
-    if (!sel || daPagina.length === 0 || navegaveis.length === 0) return;
+  /** A célula ao lado (`null`: sem seleção). */
+  function vizinha(dLinha: number, dColuna: number, quebrar = false) {
+    if (!sel || daPagina.length === 0 || navegaveis.length === 0) return null;
     let i = daPagina.findIndex((l) => l.folhaPessoaId === sel.linha);
     let j = navegaveis.findIndex((c) => c.id === sel.coluna);
     if (i < 0) i = 0;
@@ -595,19 +858,32 @@ export function PlanilhaDaFolha({
     }
     i = Math.max(0, Math.min(daPagina.length - 1, i + dLinha));
     j = Math.max(0, Math.min(navegaveis.length - 1, j));
-    setSel({ linha: daPagina[i]!.folhaPessoaId, coluna: navegaveis[j]!.id });
+    return { linha: daPagina[i]!, coluna: navegaveis[j]! };
+  }
+
+  function mover(dLinha: number, dColuna: number, quebrar = false) {
+    const v = vizinha(dLinha, dColuna, quebrar);
+    if (v) setSel({ linha: v.linha.folhaPessoaId, coluna: v.coluna.id });
   }
 
   function abrirEdicao(texto?: string) {
     if (!linhaSel || !colunaSel || !celulaSel?.editavel) return;
+    marcarTexto.current = texto === undefined;
     setEditando(texto ?? textoParaEditar(valor(linhaSel, colunaSel.id)));
   }
 
   function teclaNaGrade(e: KeyboardEvent<HTMLDivElement>) {
     if (editando !== null) return;
+    // Botões, caixas e menus da planilha têm as teclas deles.
+    if (
+      (e.target as HTMLElement).closest(
+        'button, input, select, a, [role="menu"]',
+      )
+    )
+      return;
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       e.preventDefault();
-      desfazer();
+      void desfazer();
       return;
     }
     if (!sel) return;
@@ -638,11 +914,19 @@ export function PlanilhaDaFolha({
   }
 
   function teclaNoEditor(e: KeyboardEvent<HTMLInputElement>) {
+    /** Grava e já abre a célula de destino, como numa planilha. */
     const andar = (dl: number, dc: number, quebrar = false) => {
       e.preventDefault();
-      confirmarEdicao();
-      mover(dl, dc, quebrar);
-      focarGrade();
+      const destino = vizinha(dl, dc, quebrar);
+      if (!confirmarEdicao()) return;
+      if (!destino) return;
+      const { linha: l, coluna: c } = destino;
+      const parou = l.folhaPessoaId === sel?.linha && c.id === sel.coluna;
+      setSel({ linha: l.folhaPessoaId, coluna: c.id });
+      if (!parou && celula(l, c.id)?.editavel) {
+        marcarTexto.current = true;
+        setEditando(textoParaEditar(valor(l, c.id)));
+      } else focarGrade();
     };
     if (e.key === "Enter") andar(e.shiftKey ? -1 : 1, 0);
     else if (e.key === "ArrowDown") andar(1, 0);
@@ -655,7 +939,7 @@ export function PlanilhaDaFolha({
     }
   }
 
-  if (falhou) {
+  if (falhou && !dados) {
     return (
       <div className="folha__erro" role="alert">
         <span>{falhou}</span>
@@ -665,7 +949,12 @@ export function PlanilhaDaFolha({
       </div>
     );
   }
-  if (!dados) return <Esqueleto rotulo="Carregando a planilha…" linhas={6} />;
+  if (!dados)
+    return (
+      <div className="folha__carregando">
+        <Esqueleto rotulo="Carregando a planilha…" linhas={6} />
+      </div>
+    );
 
   const contagem = {
     todos: linhas.length,
@@ -676,6 +965,15 @@ export function PlanilhaDaFolha({
   const recortado = filtradas.length !== linhas.length;
   const nCelulas = fila.size;
   const nFiltros = quantosFiltros(filtros);
+  const nomeDoRecorte = codigo
+    ? ` com “${CONFERENCIA[codigo].titulo}”`
+    : atalho === "alerta"
+      ? " com alerta"
+      : atalho === "bloqueio"
+        ? " com bloqueio"
+        : atalho === "editados"
+          ? " editados"
+          : "";
 
   const acoesDaLinha = (l: LinhaDaPlanilha): ItemDoMenu[] => [
     {
@@ -717,7 +1015,7 @@ export function PlanilhaDaFolha({
           <IconeBuscar tamanho={16} />
           <input
             type="search"
-            placeholder="Buscar colaborador"
+            placeholder="Nome, cargo, matrícula ou CPF"
             aria-label="Buscar pessoa"
             value={busca}
             onChange={(e) => {
@@ -735,7 +1033,11 @@ export function PlanilhaDaFolha({
               ["editados", "Editados"],
             ] as const
           )
-            .filter(([v]) => v !== "bloqueio" || contagem[v] > 0)
+            .filter(
+              ([v]) =>
+                (v !== "bloqueio" || contagem[v] > 0) &&
+                (v !== "alerta" || dados.situacao !== "fechada"),
+            )
             .map(([v, r]) => (
               <button
                 key={v}
@@ -745,10 +1047,11 @@ export function PlanilhaDaFolha({
                     ? `folha__pilula--${v}`
                     : undefined
                 }
-                aria-pressed={atalho === v}
+                aria-pressed={atalho === v && codigo === null}
                 aria-label={`${r} (${contagem[v]})`}
                 onClick={() => {
                   setAtalho(v);
+                  onCodigo(null);
                   setPagina(0);
                 }}
               >
@@ -783,12 +1086,36 @@ export function PlanilhaDaFolha({
               <span className="folha__pilula-numero">{nFiltros}</span>
             ) : null}
           </Button>
-          <Button variant="secondary" onClick={onColunas}>
-            <IconePlanilha tamanho={16} />
-            Colunas
-          </Button>
+          {dados.situacao === "fechada" ? null : (
+            <Button variant="secondary" onClick={onColunas}>
+              <IconePlanilha tamanho={16} />
+              Colunas
+            </Button>
+          )}
         </div>
       </div>
+
+      {codigo ? (
+        <div className="folha__recorte" role="status">
+          <span>
+            {`Mostrando ${plural(filtradas.length, "pessoa", "pessoas")} com “${CONFERENCIA[codigo].titulo}”`}
+          </span>
+          <Button variant="subtle" onClick={() => onCodigo(null)}>
+            Mostrar todos
+          </Button>
+        </div>
+      ) : null}
+
+      {falhou ? (
+        <div className="folha__aviso-linha folha__aviso-fila" role="alert">
+          <span>
+            <strong>A planilha não foi atualizada.</strong> {falhou}
+          </span>
+          <Button variant="secondary" onClick={() => void carregar()}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : null}
 
       <AvisoDaFila
         estado={estado}
@@ -797,10 +1124,12 @@ export function PlanilhaDaFolha({
         mensagem={mensagem}
         onTentar={() => void enviar()}
         onVerAtual={() => {
-          setFila(new Map());
+          // Só as células em conflito: o resto continua na fila.
+          setFila(semEstas(filaRef.current, conflitosRef.current));
           setConflitos([]);
           setEstado("salvo");
           void carregar();
+          window.setTimeout(() => void enviar(), 0);
         }}
         onGravarMeu={() => {
           setFila(rebasear(filaRef.current, conflitos));
@@ -809,26 +1138,66 @@ export function PlanilhaDaFolha({
         }}
         onDescartar={() => {
           setFila(new Map());
+          setConflitos([]);
+          setMensagem(null);
           setEstado("salvo");
           void carregar();
         }}
       />
 
       <div className="folha__quadro">
-        <div className="folha__formula" aria-live="polite">
+        <div className="folha__formula">
           <span className="folha__formula-fx" aria-hidden="true">
             fx
           </span>
           {linhaSel && colunaSel && celulaSel ? (
             <>
               <strong>{`${linhaSel.nome} · ${colunaSel.nome}`}</strong>
-              <span>
-                {textoDaCelula(colunaSel, valor(linhaSel, colunaSel.id))}
-              </span>
+              {celulaSel.editavel ? (
+                <input
+                  className="folha__formula-valor"
+                  aria-label={`${colunaSel.nome} de ${linhaSel.nome}, na barra`}
+                  aria-invalid={naBarra && erroDoEditor ? true : undefined}
+                  inputMode="decimal"
+                  placeholder="0,00"
+                  value={
+                    editando ?? textoParaEditar(valor(linhaSel, colunaSel.id))
+                  }
+                  onFocus={(e) => {
+                    setEditando(
+                      editando ??
+                        textoParaEditar(valor(linhaSel, colunaSel.id)),
+                      true,
+                    );
+                    e.target.select();
+                  }}
+                  onChange={(e) => setEditando(e.target.value, true)}
+                  onKeyDown={teclaNoEditor}
+                  onBlur={() => {
+                    if (naBarra) confirmarEdicao(true);
+                  }}
+                />
+              ) : (
+                <span>
+                  {textoDaCelula(colunaSel, valor(linhaSel, colunaSel.id))}
+                </span>
+              )}
+              {erroDoEditor ? (
+                <span className="folha__erro-curto" role="alert">
+                  {erroDoEditor}
+                </span>
+              ) : null}
               <SeloDaOrigem coluna={colunaSel} celula={celulaSel} />
               {celulaSel.calculado !== undefined &&
               celulaSel.calculado !== null ? (
-                <span>{`Cálculo: ${formatarCentavos(celulaSel.calculado)}`}</span>
+                <span>
+                  {`Cálculo: ${formatarCentavos(celulaSel.calculado)}${
+                    celulaSel.quantos > 0 &&
+                    celulaSel.calculado !== valor(linhaSel, colunaSel.id)
+                      ? ` · diferença de ${formatarCentavos(Math.abs(valor(linhaSel, colunaSel.id) - celulaSel.calculado))}`
+                      : ""
+                  }`}
+                </span>
               ) : null}
               {celulaSel.divergente ? (
                 <StatusBadge variant="warning">
@@ -868,7 +1237,11 @@ export function PlanilhaDaFolha({
             </span>
           )}
           {pilha.length > 0 && editar ? (
-            <Button variant="subtle" onClick={desfazer}>
+            <Button
+              variant="subtle"
+              disabled={usando}
+              onClick={() => void desfazer()}
+            >
               Desfazer
             </Button>
           ) : null}
@@ -1063,14 +1436,16 @@ export function PlanilhaDaFolha({
                             <td
                               key={c.id}
                               role="gridcell"
-                              aria-label={`${l.nome} · ${c.nome}`}
+                              aria-label={`${l.nome} · ${c.nome}: ${textoDaCelula(c, v)}${cel?.divergente ? ", longe do cálculo" : ""}`}
                               aria-selected={ativa}
                               aria-readonly={!cel?.editavel}
                               className={[
                                 "folha__valor",
                                 "folha__celula",
                                 ativa ? "folha__celula--ativa" : "",
-                                v === 0 ? "folha__celula--zero" : "",
+                                v === 0 && !cel?.quantos
+                                  ? "folha__celula--zero"
+                                  : "",
                                 cel?.editavel ? "" : "folha__celula--fixa",
                                 pendente ? "folha__celula--pendente" : "",
                                 emConflito ? "folha__celula--conflito" : "",
@@ -1082,13 +1457,14 @@ export function PlanilhaDaFolha({
                                 .filter(Boolean)
                                 .join(" ")}
                               onClick={() => {
-                                if (editando !== null && !ativa)
-                                  confirmarEdicao();
+                                if (ativa && editando !== null) return;
+                                if (editando !== null) confirmarEdicao(true);
                                 setSel({
                                   linha: l.folhaPessoaId,
                                   coluna: c.id,
                                 });
                                 if (cel?.editavel) {
+                                  marcarTexto.current = true;
                                   setEditando(textoParaEditar(v));
                                 } else {
                                   setEditando(null);
@@ -1096,20 +1472,32 @@ export function PlanilhaDaFolha({
                                 }
                               }}
                             >
-                              {ativa && editando !== null ? (
-                                <input
-                                  className="folha__editor"
-                                  aria-label={`Valor de ${c.nome} para ${l.nome}`}
-                                  inputMode="decimal"
-                                  autoFocus
-                                  value={editando}
-                                  onChange={(e) => setEditando(e.target.value)}
-                                  onKeyDown={teclaNoEditor}
-                                  onBlur={confirmarEdicao}
-                                  onClick={(e) => e.stopPropagation()}
+                              {ativa && editando !== null && !naBarra ? (
+                                <Editor
+                                  key={`${l.folhaPessoaId}:${c.id}`}
+                                  rotulo={`Valor de ${c.nome} para ${l.nome}`}
+                                  valor={editando}
+                                  erro={erroDoEditor}
+                                  marcar={marcarTexto.current}
+                                  onMudar={(t) => setEditando(t)}
+                                  onTecla={teclaNoEditor}
+                                  onSair={() => void confirmarEdicao(true)}
                                 />
+                              ) : ativa && editando !== null ? (
+                                editando || "0,00"
                               ) : (
-                                textoDaCelula(c, v)
+                                <>
+                                  {cel?.divergente && !pendente ? (
+                                    <span
+                                      className="folha__divergente"
+                                      title={`Mais de 5 % longe do cálculo${cel.calculado != null ? `: ${formatarCentavos(cel.calculado)}` : ""}`}
+                                      aria-hidden="true"
+                                    >
+                                      <IconeAviso tamanho={14} />
+                                    </span>
+                                  ) : null}
+                                  {textoDaCelula(c, v)}
+                                </>
                               )}
                             </td>
                           );
@@ -1176,10 +1564,33 @@ export function PlanilhaDaFolha({
           </div>
         )}
 
+        {filtradas.length > 0 ? (
+          <ul className="folha__legenda" aria-label="Legenda da planilha">
+            <li>
+              <i className="folha__celula--digitada" aria-hidden="true" />
+              Digitado
+            </li>
+            <li>
+              <i className="folha__celula--fixa" aria-hidden="true" />
+              Vem do cadastro
+            </li>
+            <li>
+              <i className="folha__celula--divergente" aria-hidden="true" />
+              Longe do cálculo
+            </li>
+            {editar ? (
+              <li>
+                <i className="folha__celula--pendente" aria-hidden="true" />
+                Ainda não salvo
+              </li>
+            ) : null}
+          </ul>
+        ) : null}
+
         {linhas.length === 0 ? null : filtradas.length > 0 ? (
           <div className="folha__paginacao">
             <span className="folha__suave">
-              {`Mostrando ${paginaAtual * porPagina + 1}–${Math.min(filtradas.length, (paginaAtual + 1) * porPagina)} de ${filtradas.length}${recortado ? ` (folha com ${linhas.length})` : ""}`}
+              {`Mostrando ${paginaAtual * porPagina + 1}–${Math.min(filtradas.length, (paginaAtual + 1) * porPagina)} de ${filtradas.length}${recortado ? `${nomeDoRecorte} (folha com ${linhas.length})` : ""}`}
             </span>
             <select
               aria-label="Pessoas por página"
@@ -1195,20 +1606,42 @@ export function PlanilhaDaFolha({
                 </option>
               ))}
             </select>
-            <Button
-              variant="secondary"
-              disabled={paginaAtual === 0}
-              onClick={() => setPagina(paginaAtual - 1)}
-            >
-              Anterior
-            </Button>
-            <Button
-              variant="secondary"
-              disabled={paginaAtual >= totalDePaginas - 1}
-              onClick={() => setPagina(paginaAtual + 1)}
-            >
-              Próxima
-            </Button>
+            {totalDePaginas > 1 ? (
+              <nav className="folha__paginas" aria-label="Páginas">
+                <Button
+                  variant="secondary"
+                  disabled={paginaAtual === 0}
+                  onClick={() => setPagina(paginaAtual - 1)}
+                >
+                  Anterior
+                </Button>
+                {paginasVisiveis(paginaAtual, totalDePaginas).map((n, i) =>
+                  n === null ? (
+                    <span key={`pausa-${i}`} aria-hidden="true">
+                      …
+                    </span>
+                  ) : (
+                    <button
+                      key={n}
+                      type="button"
+                      className="folha__pagina"
+                      aria-label={`Página ${n + 1}`}
+                      aria-current={n === paginaAtual ? "page" : undefined}
+                      onClick={() => setPagina(n)}
+                    >
+                      {n + 1}
+                    </button>
+                  ),
+                )}
+                <Button
+                  variant="secondary"
+                  disabled={paginaAtual >= totalDePaginas - 1}
+                  onClick={() => setPagina(paginaAtual + 1)}
+                >
+                  Próxima
+                </Button>
+              </nav>
+            ) : null}
           </div>
         ) : (
           <div className="folha__sem-resultado">
@@ -1217,16 +1650,24 @@ export function PlanilhaDaFolha({
                 ? `Ninguém com “${busca.trim()}” nesta folha`
                 : "Ninguém neste filtro"}
             </span>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setBusca("");
-                setFiltros(SEM_FILTROS);
-                setAtalho("todos");
-              }}
-            >
-              Limpar busca e filtros
-            </Button>
+            <div className="folha__acoes">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setBusca("");
+                  setFiltros(SEM_FILTROS);
+                  setAtalho("todos");
+                  onCodigo(null);
+                }}
+              >
+                Limpar busca e filtros
+              </Button>
+              {editar && busca.trim() && foraDaFolha > 0 ? (
+                <Button variant="subtle" onClick={onIncluir}>
+                  Ver pessoas fora da folha
+                </Button>
+              ) : null}
+            </div>
           </div>
         )}
       </div>
@@ -1292,7 +1733,8 @@ export function PlanilhaDaFolha({
           linhas={linhas}
           filtros={filtros}
           quantos={(f) =>
-            filtrarLinhas(linhas, { atalho, filtros: f, busca }).length
+            filtrarLinhas(linhas, { atalho, filtros: f, busca, codigo, doCpf })
+              .length
           }
           onAplicar={(f) => {
             setFiltros(f);
@@ -1321,6 +1763,16 @@ export function PlanilhaDaFolha({
       ) : null}
     </div>
   );
+}
+
+/** As páginas à vista: a primeira, a última e as vizinhas (`null`: pausa). */
+function paginasVisiveis(atual: number, total: number): (number | null)[] {
+  const r: (number | null)[] = [];
+  for (let i = 0; i < total; i++) {
+    if (i === 0 || i === total - 1 || Math.abs(i - atual) <= 1) r.push(i);
+    else if (r.at(-1) !== null) r.push(null);
+  }
+  return r;
 }
 
 function SeloDaOrigem({
@@ -1380,6 +1832,22 @@ function AvisoDaFila({
           Ver o valor atual
         </Button>
         <Button onClick={onGravarMeu}>Gravar o meu valor</Button>
+      </div>
+    );
+  }
+  if (estado === "recusada") {
+    return (
+      <div className="folha__aviso-linha folha__aviso-fila" role="alert">
+        <span>
+          <strong>
+            {`${plural(pendentes, "alteração não foi aceita", "alterações não foram aceitas")}.`}
+          </strong>{" "}
+          {mensagem}
+        </span>
+        <Button variant="secondary" onClick={onDescartar}>
+          Descartar
+        </Button>
+        <Button onClick={onTentar}>Tentar de novo</Button>
       </div>
     );
   }

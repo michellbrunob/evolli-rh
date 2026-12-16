@@ -4,7 +4,8 @@ import {
   andamento,
   barrasDoAno,
   comparacaoComAMedia,
-  folhaAtual,
+  mesNoTexto,
+  mesesNoTexto,
   numerosDoAno,
   textoDoFechamento,
   textoDoPagamento,
@@ -28,27 +29,20 @@ const mes = (
   dataPagamento: null,
   pagamentoForaDoPrazo: false,
   baseFolhaId: null,
+  versao: situacao ? 1 : null,
+  seguinteLivre: false,
   ...datas,
 });
 
 describe("T258 — regras da lista do ano", () => {
-  it("folha atual: a do mês, a aberta mais recente ou o mês para criar", () => {
-    const ano = [
-      mes("2026-01", "aberta"),
-      mes("2026-02", "em_conferencia"),
-      mes("2026-03", "fechada"),
-      mes("2026-12"),
-    ];
-    expect(folhaAtual(ano, "2026-03")?.competencia).toBe("2026-03");
-    expect(folhaAtual(ano, "2026-12")?.competencia).toBe("2026-02");
-    expect(
-      folhaAtual([mes("2026-11", "fechada"), mes("2026-12")], "2026-12")
-        ?.competencia,
-    ).toBe("2026-12");
-    // Outro ano, tudo fechado: a última criada.
-    expect(
-      folhaAtual([mes("2025-12", "fechada")], "2026-12")?.competencia,
-    ).toBe("2025-12");
+  it("meses no texto: em sequência viram intervalo; o ano só quando muda", () => {
+    expect(mesesNoTexto(["2026-01", "2026-02", "2026-03"])).toBe(
+      "janeiro a março",
+    );
+    expect(mesesNoTexto(["2026-01", "2026-03"])).toBe("jan, mar");
+    expect(mesesNoTexto(["2026-11"])).toBe("novembro");
+    expect(mesNoTexto("2026-12", 2026)).toBe("dezembro");
+    expect(mesNoTexto("2027-01", 2026)).toBe("janeiro de 2027");
   });
 
   it("andamento e textos de prazo", () => {

@@ -17,7 +17,12 @@ import { formatarCentavos } from "../../format/moeda";
 import { plural } from "../../format/plural";
 import { IconeAviso, IconeFolha, IconeInformacao } from "../../ui/icones";
 import { Esqueleto } from "../../ui/movimento";
-import { Avatares, Voltar, listaDeNomes } from "./comunsDaFolha";
+import {
+  Avatares,
+  Voltar,
+  foraDoMes,
+  textoDeQuemFicaFora,
+} from "./comunsDaFolha";
 import { GeracaoDaFolha } from "./GeracaoDaFolha";
 import {
   CampoDasObservacoes,
@@ -94,6 +99,7 @@ export function PrimeiraFolhaTela({
   onVoltar,
   onAbrir,
   onVerFora,
+  onCadastrar,
   onAviso,
 }: {
   readonly cliente: ClienteDaFolha;
@@ -102,6 +108,8 @@ export function PrimeiraFolhaTela({
   readonly onVoltar: () => void;
   readonly onAbrir: (folhaId: string) => void;
   readonly onVerFora: (folhaId: string) => void;
+  /** Ninguém para incluir: o cadastro de colaboradores. */
+  readonly onCadastrar: () => void;
   readonly onAviso: (titulo: string, tom?: "sucesso" | "erro") => void;
 }) {
   const id = useId();
@@ -113,6 +121,8 @@ export function PrimeiraFolhaTela({
   const [falhou, setFalhou] = useState<string | null>(null);
   const [previa, setPrevia] = useState<PreviaDaAbertura | null>(null);
   const [previaFalhou, setPreviaFalhou] = useState(false);
+  // Cada "Tentar novamente" busca de novo.
+  const [tentativa, setTentativa] = useState(0);
   const [recusas, setRecusas] = useState<ErrosDosCampos>({});
   const [tentou, setTentou] = useState(false);
   const [gerando, setGerando] = useState(false);
@@ -135,7 +145,7 @@ export function PrimeiraFolhaTela({
     return () => {
       vivo = false;
     };
-  }, [cliente]);
+  }, [cliente, tentativa]);
 
   // O resumo acompanha o que se escolhe, com uma pequena espera.
   const dias = valores ? diasDe(valores) : null;
@@ -165,7 +175,7 @@ export function PrimeiraFolhaTela({
     };
     // `chave` resume competência e dias.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cliente, chave]);
+  }, [cliente, chave, tentativa]);
 
   if (falhou || !valores) {
     return (
@@ -179,9 +189,20 @@ export function PrimeiraFolhaTela({
         {falhou ? (
           <div className="folha__erro" role="alert">
             <span>{falhou}</span>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setFalhou(null);
+                setTentativa((t) => t + 1);
+              }}
+            >
+              Tentar novamente
+            </Button>
           </div>
         ) : (
-          <Esqueleto rotulo="Carregando…" linhas={6} />
+          <div className="folha__carregando">
+            <Esqueleto rotulo="Carregando…" linhas={6} />
+          </div>
         )}
       </div>
     );
@@ -198,6 +219,7 @@ export function PrimeiraFolhaTela({
   const aVista = tentou ? erros : {};
   const n = Object.keys(erros).length;
   const ninguem = doMes !== null && doMes.pessoas === 0;
+  const fora = foraDoMes(doMes?.fora ?? []);
   const mudar = (v: ValoresDeQuemFaz) => {
     setValores(v);
     setRecusas({});
@@ -282,6 +304,10 @@ export function PrimeiraFolhaTela({
           {doMes?.folhaId ? (
             <Button variant="secondary" onClick={() => onAbrir(doMes.folhaId!)}>
               {`Abrir folha de ${formatarCompetenciaPorExtenso(competencia)}`}
+            </Button>
+          ) : ninguem ? (
+            <Button variant="secondary" onClick={onCadastrar}>
+              Cadastrar colaborador
             </Button>
           ) : null}
         </div>
@@ -370,7 +396,7 @@ export function PrimeiraFolhaTela({
           <Cartao numero={4} titulo="Observações" texto="Opcional">
             <CampoDasObservacoes
               valores={valores}
-              onMudar={mudar}
+              onMudar={(observacao) => mudar({ ...valores, observacao })}
               erros={aVista}
             />
           </Cartao>
@@ -414,20 +440,27 @@ export function PrimeiraFolhaTela({
               <Avatares nomes={doMes?.nomes ?? []} maximo={10} />
               {previaFalhou ? (
                 <p className="folha__erro-curto">
-                  Não foi possível ver quem entra. Confira a conexão.
+                  Não foi possível ver quem entra. Confira a conexão.{" "}
+                  <button
+                    type="button"
+                    className="folha__link"
+                    onClick={() => setTentativa((t) => t + 1)}
+                  >
+                    Tentar novamente
+                  </button>
                 </p>
               ) : null}
             </div>
-            {doMes && doMes.fora.length > 0 ? (
+            {fora.length > 0 ? (
               <p className="folha__nota folha__nota--alerta">
                 <IconeAviso tamanho={16} />
                 <span>
                   <strong>
-                    {doMes.fora.length === 1
+                    {fora.length === 1
                       ? "1 fica de fora"
-                      : `${doMes.fora.length} ficam de fora`}
+                      : `${fora.length} ficam de fora`}
                   </strong>
-                  {`: ${listaDeNomes(doMes.fora.map((p) => p.nome))}. Dá para incluir depois, na planilha, quem estiver ativo no mês.`}
+                  {`: ${textoDeQuemFicaFora(fora)}.`}
                 </span>
               </p>
             ) : null}

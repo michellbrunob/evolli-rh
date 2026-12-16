@@ -37,7 +37,7 @@ import {
   inconsistenciasDaPessoa,
   inicioDaCompetencia,
   justificativaValida,
-  mesesEntre,
+  limiteDoPagamento,
   pagamentoForaDoPrazo,
   proximaSituacao,
   reaisDe,
@@ -547,6 +547,8 @@ export interface ConfiguracaoDaFolhaApi {
   observacao: string | null;
   /** Anos que têm folha (lista do ano, P-01). */
   anosComFolha: number[];
+  /** Quantas folhas cada ano tem (AAAA → n). */
+  folhasPorAno: Record<string, number>;
   /** O que a conta pode fazer (o financeiro só lê). */
   permissoes: { editar: boolean };
   integracoes: IntegracaoDaFolhaApi[];
@@ -782,6 +784,8 @@ export interface FolhaApi {
   responsavel: ResponsavelFolha | null;
   responsavelNome: string | null;
   observacao: string | null;
+  /** O 5º dia útil do mês seguinte (CLT, art. 459). */
+  limiteDoPagamento: string;
   abertaEm: string;
   abertaPor: string | null;
   enviadaConferenciaEm: string | null;
@@ -1036,6 +1040,11 @@ export class FolhaService {
       anosComFolha: [
         ...new Set(anos.map((a) => a.competencia.getUTCFullYear())),
       ].sort((a, b) => b - a),
+      folhasPorAno: anos.reduce<Record<string, number>>((r, a) => {
+        const ano = String(a.competencia.getUTCFullYear());
+        r[ano] = (r[ano] ?? 0) + 1;
+        return r;
+      }, {}),
       permissoes: { editar: this.podeEditar(ctx) },
       responsavel: c?.responsavel ?? null,
       responsavelNome: c?.responsavelNome ?? null,
@@ -3335,7 +3344,7 @@ export class FolhaService {
     };
     const dataFechamento = data("dataFechamento");
     const dataPagamento = data("dataPagamento");
-    if (dataFechamento && dataPagamento && dataPagamento < dataFechamento)
+    if (dataFechamento && dataPagamento && dataPagamento <= dataFechamento)
       erros.push({ campo: "dataPagamento", motivo: "antes_do_fechamento" });
     const responsavel = corpo.responsavel ?? null;
     if (
@@ -3846,6 +3855,7 @@ export class FolhaService {
       responsavel: f.responsavel,
       responsavelNome: f.responsavelNome,
       observacao: f.observacao,
+      limiteDoPagamento: limiteDoPagamento(c),
       abertaEm: f.abertaEm.toISOString(),
       abertaPor: nomes.get(f.abertaPorId) ?? null,
       enviadaConferenciaEm: f.enviadaConferenciaEm?.toISOString() ?? null,

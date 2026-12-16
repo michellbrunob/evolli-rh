@@ -5,6 +5,7 @@
 import { Fragment, type ReactNode, useId, useState } from "react";
 import type {
   ClienteDaFolha,
+  MotivoForaDaFolha,
   PreviaDaPessoa,
   Totais,
 } from "../../api/folhaClient";
@@ -35,7 +36,19 @@ import {
   planilhaDoAno,
 } from "./exportarFolha";
 import { iniciais } from "./regrasDaPessoa";
-import { LIMITES_DA_FOLHA, mensagemDoCampo } from "./textosDaFolha";
+import {
+  LIMITES_DA_FOLHA,
+  MOTIVO_FORA_DA_FOLHA,
+  mensagemDoCampo,
+} from "./textosDaFolha";
+
+/** O aviso flutuante do módulo (tom, uma linha de apoio e uma ação). */
+export type Avisar = (
+  titulo: string,
+  tom?: "sucesso" | "erro",
+  texto?: string,
+  acao?: { readonly rotulo: string; readonly onClick: () => void },
+) => void;
 
 /** Voltar: botão quadrado ao lado do título (o rótulo é o nome dele). */
 export function Voltar({
@@ -164,6 +177,39 @@ export function listaDeNomes(nomes: readonly string[]): string {
   return `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`;
 }
 
+/**
+ * Quem fica de fora e por quê (primeira folha e êxito). Quem saiu da empresa
+ * antes do mês não conta; a promessa de incluir vale só para quem pode.
+ */
+export function foraDoMes<
+  T extends { readonly nome: string; readonly motivo: MotivoForaDaFolha },
+>(fora: readonly T[]): readonly T[] {
+  return fora.filter((p) => p.motivo !== "desligado_antes");
+}
+
+export function textoDeQuemFicaFora(
+  fora: readonly {
+    readonly nome: string;
+    readonly motivo: MotivoForaDaFolha;
+  }[],
+): string {
+  const nomes = listaDeNomes(
+    fora.map(
+      (p) => `${p.nome} (${MOTIVO_FORA_DA_FOLHA[p.motivo].toLowerCase()})`,
+    ),
+  );
+  const semAdmissao = fora.filter((p) => p.motivo === "sem_admissao").length;
+  const podem = fora.length - semAdmissao;
+  return [
+    nomes,
+    podem > 0
+      ? semAdmissao > 0
+        ? "Na planilha, dá para incluir quem tem data de admissão"
+        : "Dá para incluir depois, na planilha"
+      : "Preencha a data de admissão na ficha para incluir",
+  ].join(". ");
+}
+
 export function NumerosDaFolha({
   totais,
   pessoas,
@@ -182,7 +228,7 @@ export function NumerosDaFolha({
         </div>
       ) : null}
       <div className="folha__numero">
-        <dt>Proventos</dt>
+        <dt>Ganhos</dt>
         <dd>{formatarCentavos(totais.proventos)}</dd>
       </div>
       <div className="folha__numero">

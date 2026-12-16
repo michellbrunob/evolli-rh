@@ -2,7 +2,7 @@
  * T258 — as partes da lista do ano: o começo (nenhuma folha) e os três
  * cartões (folha atual, fechado no ano e média por mês).
  */
-import type { MesDoAno } from "../../api/folhaClient";
+import type { FolhaAtual, MesDoAno } from "../../api/folhaClient";
 import { Button, StatusBadge } from "../../components";
 import { formatarCompetenciaPorExtenso } from "../../format/data";
 import { formatarCentavos } from "../../format/moeda";
@@ -14,6 +14,8 @@ import {
   barrasDoAno,
   comparacaoComAMedia,
   mesCurto,
+  mesNoTexto,
+  mesesNoTexto,
   nomeDoMes,
   porcento,
   textoDoFechamento,
@@ -73,55 +75,35 @@ export function CartaoDaFolhaAtual({
   mes,
   anterior,
   dia,
-  podeCriar,
+  seguinte,
   ocupado,
   criando,
   onAbrir,
-  onCriar,
+  onCriarSeguinte,
 }: {
   readonly mes: MesDoAno;
-  readonly anterior: MesDoAno | undefined;
+  readonly anterior: FolhaAtual["anterior"];
   readonly dia: string;
-  readonly podeCriar: boolean;
+  /** O mês seguinte, quando dá para criar a partir desta folha. */
+  readonly seguinte: string | null;
   readonly ocupado: boolean;
   readonly criando: boolean;
   readonly onAbrir: (folhaId: string) => void;
-  readonly onCriar: () => void;
+  readonly onCriarSeguinte: () => void;
 }) {
   const nome = nomeDoMes(mes.competencia);
   const { folhaId, situacao } = mes;
-  if (!folhaId || !situacao)
-    return (
-      <article className="folha__cartao folha__cartao--atual">
-        <div className="folha__cartao-topo">
-          <h2>{nome}</h2>
-          <StatusBadge variant="neutral">Não criada</StatusBadge>
-        </div>
-        <p className="folha__suave">
-          {podeCriar
-            ? "A folha deste mês ainda não foi criada. O Evolli copia as pessoas, as datas e quem faz da folha anterior."
-            : "A folha deste mês ainda não foi criada."}
-        </p>
-        {podeCriar ? (
-          <div className="folha__cartao-acao">
-            <Button
-              onClick={onCriar}
-              disabled={ocupado}
-              aria-busy={criando || undefined}
-            >
-              <IconeMais tamanho={16} />
-              {`Criar a folha de ${nome.split(" ")[0]!.toLowerCase()}`}
-            </Button>
-          </div>
-        ) : null}
-      </article>
-    );
+  if (!folhaId || !situacao) return null;
   const liquido = mes.totais?.liquido ?? 0;
-  const v = variacao(liquido, anterior?.totais?.liquido ?? 0);
+  const v = variacao(liquido, anterior?.liquido ?? 0);
   const parte = Math.round(andamento(mes, dia) * 100);
   const fechamento = textoDoFechamento(mes, dia);
   return (
-    <article className="folha__cartao folha__cartao--atual">
+    <article
+      className="folha__cartao folha__cartao--atual"
+      aria-label={`Folha atual: ${nome}`}
+    >
+      <span className="folha__suave">Folha atual</span>
       <div className="folha__cartao-topo">
         <h2>{nome}</h2>
         <StatusBadge variant={SITUACAO_DA_FOLHA[situacao].tom}>
@@ -159,8 +141,28 @@ export function CartaoDaFolhaAtual({
         </span>
       ) : null}
       <div className="folha__cartao-acao">
-        <Button onClick={() => onAbrir(folhaId)}>Abrir a planilha</Button>
-        <span className="folha__suave">ou clique na linha da tabela</span>
+        {seguinte ? (
+          <>
+            <Button
+              onClick={onCriarSeguinte}
+              disabled={ocupado}
+              aria-busy={criando || undefined}
+            >
+              <IconeMais tamanho={16} />
+              {criando
+                ? "Criando…"
+                : `Criar a folha de ${mesNoTexto(seguinte, mes.competencia.slice(0, 4))}`}
+            </Button>
+            <Button variant="secondary" onClick={() => onAbrir(folhaId)}>
+              Abrir a planilha
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={() => onAbrir(folhaId)}>Abrir a planilha</Button>
+            <span className="folha__suave">ou clique na linha da tabela</span>
+          </>
+        )}
       </div>
     </article>
   );
@@ -184,12 +186,12 @@ export function CartaoDoFechado({
       </strong>
       <span className="folha__suave">
         {fechadas.length > 0
-          ? `${plural(fechadas.length, "folha", "folhas")} · ${fechadas.map((m) => mesCurto(m.competencia)).join(", ")}`
+          ? `${plural(fechadas.length, "folha", "folhas")} · ${mesesNoTexto(fechadas.map((m) => m.competencia))}`
           : `Nenhuma folha fechada em ${ano}`}
       </span>
       {barras.length > 0 ? (
         <ul className="folha__barras" aria-label="Líquido das últimas folhas">
-          {barras.map((b) => (
+          {barras.map((b, i) => (
             <li
               key={b.competencia}
               title={`${nomeDoMes(b.competencia)}: ${formatarCentavos(b.liquido)}`}
@@ -201,7 +203,10 @@ export function CartaoDoFechado({
                       ? "folha__barra folha__barra--fechada"
                       : "folha__barra"
                   }
-                  style={{ height: `${b.altura}%` }}
+                  style={{
+                    height: `${b.altura}%`,
+                    animationDelay: `${i * 30}ms`,
+                  }}
                 />
               </span>
               <span aria-hidden="true">{mesCurto(b.competencia)}</span>
@@ -245,7 +250,7 @@ export function CartaoDaMedia({
       <span className="folha__suave">
         {media === null
           ? `Aparece quando a primeira folha de ${ano} for fechada`
-          : `Líquido médio de ${fechadas.map((m) => mesCurto(m.competencia)).join(", ")}`}
+          : `Líquido médio de ${mesesNoTexto(fechadas.map((m) => m.competencia))}`}
       </span>
       {barra && atual && v !== null ? (
         <div className="folha__comparacao">

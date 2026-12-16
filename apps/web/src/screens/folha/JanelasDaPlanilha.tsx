@@ -12,9 +12,11 @@ import { rotuloDoVinculo } from "../portal/textosDoPortal";
 import { pessoasNoTexto } from "./comunsDaFolha";
 import {
   type Filtros,
+  SEM_CENTRO,
   SEM_DEPARTAMENTO,
   SEM_FILTROS,
   type SituacaoNaFolha,
+  erroDaCelula,
   formatarQuantidade,
   lerValorDaCelula,
   quantosFiltros,
@@ -48,6 +50,9 @@ export function GavetaDeFiltros({
   const [f, setF] = useState(filtros);
   const departamentos = [
     ...new Set(linhas.map((l) => l.departamento ?? SEM_DEPARTAMENTO)),
+  ].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const centros = [
+    ...new Set(linhas.map((l) => l.centroDeCusto ?? SEM_CENTRO)),
   ].sort((a, b) => a.localeCompare(b, "pt-BR"));
   const tipos = [...new Set(linhas.map((l) => l.tipoVinculo))].sort();
   const n = quantos(f);
@@ -89,6 +94,23 @@ export function GavetaDeFiltros({
             </label>
           ))}
         </fieldset>
+        {centros.length > 1 ? (
+          <fieldset className="folha__filtro">
+            <legend>Centro de custo</legend>
+            {centros.map((c) => (
+              <label key={c}>
+                <input
+                  type="checkbox"
+                  checked={f.centros.includes(c)}
+                  onChange={() =>
+                    setF({ ...f, centros: alternar(f.centros, c) })
+                  }
+                />
+                {c}
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
         <div
           className="folha__filtro"
           role="group"
@@ -207,7 +229,8 @@ export function JanelaDeAplicar({
   const [tentou, setTentou] = useState(false);
   const coluna = colunas.find((c) => c.id === rubricaId);
   const valor = lerValorDaCelula(texto);
-  const invalido = texto.trim() === "" || valor === null;
+  const limite = texto.trim() === "" ? null : erroDaCelula(texto);
+  const invalido = texto.trim() === "" || valor === null || limite !== null;
   const mudam = coluna
     ? linhas.filter((l) => l.celulas[coluna.id]?.editavel).length
     : 0;
@@ -263,7 +286,7 @@ export function JanelaDeAplicar({
           label={coluna?.formato === "quantidade" ? "Quantidade" : "Valor"}
           required
           {...(tentou && invalido
-            ? { error: "Informe um valor. Para zerar, digite 0." }
+            ? { error: limite ?? "Informe um valor. Para zerar, digite 0." }
             : {})}
         >
           {(control) => (

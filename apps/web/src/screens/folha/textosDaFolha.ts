@@ -183,6 +183,21 @@ export const CONFERENCIA: Readonly<
     titulo: "Ativo fora da folha",
     texto: "Há pessoas ativas no mês que não estão nesta competência.",
   },
+  fora_do_periodo: {
+    titulo: "Contrato fora do mês",
+    texto:
+      "A admissão ou o desligamento deixa o mês fora do contrato. Confirme se a pessoa deve continuar nesta folha.",
+  },
+  cadastro_mudou: {
+    titulo: "Cadastro mudou depois da folha",
+    texto:
+      "O salário ou os benefícios do cadastro não batem com a folha. Use Mais ações › Atualizar com o cadastro na tela da folha.",
+  },
+  salario_abaixo_do_minimo: {
+    titulo: "Salário abaixo do mínimo",
+    texto:
+      "O salário do mês inteiro está abaixo do salário mínimo nacional. Confira a jornada e o cadastro.",
+  },
 };
 
 /** A ordem de exibição: o que bloqueia primeiro. */
@@ -193,7 +208,10 @@ export const ORDEM_DA_CONFERENCIA: readonly CodigoDeInconsistencia[] = [
   "encargos_nao_informados",
   "encargo_divergente",
   "calculo_desatualizado",
+  "cadastro_mudou",
   "faltas_desatualizadas",
+  "fora_do_periodo",
+  "salario_abaixo_do_minimo",
   "liquido_zerado",
   "editado_manualmente",
   "admitido_no_mes",
@@ -219,6 +237,9 @@ export const NIVEL_DA_CONFERENCIA: Readonly<
   encargos_nao_informados: "alerta",
   encargo_divergente: "alerta",
   calculo_desatualizado: "alerta",
+  fora_do_periodo: "alerta",
+  cadastro_mudou: "alerta",
+  salario_abaixo_do_minimo: "alerta",
   ativo_fora_da_folha: "alerta",
 };
 
@@ -244,7 +265,8 @@ const MENSAGEM_POR_CODIGO: Readonly<Record<string, string>> = {
   rubrica_automatica:
     "Essa rubrica vem do cadastro, de Benefícios ou de Férias e ausências. Ajuste o lançamento que já existe.",
   ja_lancado: "Essa rubrica já tem valor para a pessoa. Ajuste o lançamento.",
-  fora_da_competencia: "A pessoa não está ativa nesta competência.",
+  fora_da_competencia:
+    "A pessoa não estava contratada nesta competência ou está sem data de admissão.",
   ja_na_folha: "A pessoa já está nesta folha.",
 };
 
@@ -254,6 +276,7 @@ export function mensagemDoErro(e: unknown, padrao: string): string {
   if (erro && typeof erro.codigo === "string") {
     const m = MENSAGEM_POR_CODIGO[erro.codigo];
     if (m) return m;
+    if (erro.mensagem) return erro.mensagem;
   }
   if (erro && erro.status === 403) {
     return "Seu perfil não tem acesso a essa ação da folha.";
@@ -269,7 +292,7 @@ const MOTIVO_DO_CAMPO: Readonly<Record<string, string>> = {
   invalido: "Valor inválido.",
   fora_do_limite: "Fora do limite permitido.",
   indisponivel: "Opção indisponível.",
-  antes_do_fechamento: "O pagamento no mesmo mês vem no fechamento ou depois.",
+  antes_do_fechamento: "O pagamento vem depois do fechamento.",
 };
 
 export function mensagemDoCampo(motivo: string | undefined): string | null {
@@ -315,7 +338,10 @@ export function textoDoCalculo(r: {
   readonly mantidos: number;
   readonly divergentes: number;
   readonly semTabela: boolean;
+  readonly mudaram?: number;
 }): string {
+  if (r.mudaram === 0 && r.calculados > 0 && !r.semTabela && r.mantidos === 0)
+    return "INSS e IRRF: já estavam certos. Nada mudou";
   const partes = [
     r.calculados === 1
       ? "1 valor calculado"
@@ -329,6 +355,9 @@ export function textoDoCalculo(r: {
           : ""
       }`,
     );
-  if (r.semTabela) partes.push("sem tabela do INSS para o ano: não calculado");
+  if (r.semTabela)
+    partes.push(
+      "sem tabela do INSS para o ano: INSS e IRRF de quem não tem o INSS lançado ficaram sem cálculo",
+    );
   return `INSS e IRRF: ${partes.join(" · ")}`;
 }

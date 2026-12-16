@@ -44,19 +44,27 @@ export function nomeDoMes(c: string): string {
 export const mesCurto = (c: string) =>
   formatarCompetenciaAbreviada(c).slice(0, 3);
 
-/**
- * A folha do cartão de destaque: a do mês corrente; se não existe, a mais
- * recente em aberto do ano; em outro ano, a última criada. Sem nenhuma, o
- * mês corrente (para criar).
- */
-export function folhaAtual(
-  meses: readonly MesDoAno[],
-  hoje: string,
-): MesDoAno | null {
-  const doMes = meses.find((m) => m.competencia === hoje) ?? null;
-  if (doMes?.folhaId) return doMes;
-  const criadas = meses.filter((m) => m.folhaId !== null);
-  return criadas.filter(emAberto).at(-1) ?? doMes ?? criadas.at(-1) ?? null;
+/** "novembro" (ou "janeiro de 2027", quando o ano muda). */
+export function mesNoTexto(c: string, ano?: string | number): string {
+  const extenso = formatarCompetenciaPorExtenso(c);
+  return String(ano ?? c.slice(0, 4)) === c.slice(0, 4)
+    ? extenso.split(" ")[0]!
+    : extenso;
+}
+
+export function competenciaAnterior(c: string): string {
+  const [a = 0, m = 1] = c.split("-").map(Number);
+  return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
+}
+
+/** Meses em sequência viram "janeiro a março"; soltos, "jan, mar". */
+export function mesesNoTexto(cs: readonly string[]): string {
+  const seguidos =
+    cs.length > 2 &&
+    cs.every((c, i) => i === 0 || c === proximaCompetencia(cs[i - 1]!));
+  if (seguidos) return `${mesNoTexto(cs[0]!)} a ${mesNoTexto(cs.at(-1)!)}`;
+  if (cs.length === 1) return mesNoTexto(cs[0]!);
+  return cs.map(mesCurto).join(", ");
 }
 
 const MS_DO_DIA = 86_400_000;
