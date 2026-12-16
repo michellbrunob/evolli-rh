@@ -6,6 +6,7 @@ import type {
   AvisoDaLeitura,
   Holerite,
   HoleritesDaFolha,
+  MotivoSemDono,
   PessoaDosHolerites,
   TipoDeHolerite,
 } from "../../../api/holeritesClient";
@@ -53,7 +54,9 @@ export function linhasDaLista(
       d.pelaFicha.find(
         (f) => f.tipo === tipo && f.colaboradorId === pessoa.colaboradorId,
       )?.em ?? null;
-    const temAlgo = versoes.length > 0 || pelaFichaEm !== null;
+    // O removido só conta para o histórico de quem já está na lista.
+    const temAlgo =
+      versoes.some((h) => h.situacao !== "descartado") || pelaFichaEm !== null;
     const naFolha = pessoa.folhaPessoaId !== null;
     if (!temAlgo && (tipo !== "mensal" || !naFolha)) return [];
     const noPortal = versoes.find((h) => h.situacao === "no_portal") ?? null;
@@ -105,19 +108,74 @@ const PEDEM_ATENCAO: readonly AvisoDaLeitura[] = [
 export const avisosDeAtencao = (h: Holerite) =>
   PEDEM_ATENCAO.filter((a) => h.leitura.avisos.includes(a));
 
-/** Em conferência, sem diferença e sem aviso: pode conferir em lote. */
-export const semPendencia = (h: Holerite): boolean =>
+/** O que o RH ligou ou juntou à mão é conferido olhando o PDF. */
+const pelaMaoDoRh = (h: Holerite): boolean =>
+  h.leitura.via === "rh" || h.leitura.avisos.includes("pagina_juntada");
+
+const cabeNoLote = (h: Holerite): boolean =>
   h.situacao === "em_conferencia" &&
   h.colaboradorId !== null &&
-  !h.diferenca &&
+  !pelaMaoDoRh(h) &&
   avisosDeAtencao(h).length === 0;
 
-/** Só a diferença do líquido: entra no lote se a pessoa quiser. */
+/** Em conferência, sem diferença e sem aviso: pode conferir em lote. */
+export const semPendencia = (h: Holerite): boolean =>
+  cabeNoLote(h) && !h.diferenca;
+
+/** Só a diferença dos valores: entra no lote se a pessoa quiser. */
 export const soDiferenca = (h: Holerite): boolean =>
-  h.situacao === "em_conferencia" &&
-  h.colaboradorId !== null &&
-  h.diferenca &&
-  avisosDeAtencao(h).length === 0;
+  cabeNoLote(h) && h.diferenca;
+
+/** Página com mais de uma pessoa: não é de ninguém, só se vê e descarta. */
+const DE_VARIAS: readonly (MotivoSemDono | null)[] = [
+  "listagem",
+  "varias_pessoas_na_pagina",
+];
+export const deVariasPessoas = (h: Holerite): boolean =>
+  DE_VARIAS.includes(h.leitura.motivoSemDono);
+
+/** Diferença de até 5 centavos é arredondamento. */
+const TOLERANCIA = 5;
+
+export interface ValorComparado {
+  readonly id: "proventos" | "descontos" | "liquido";
+  readonly rotulo: string;
+  readonly pdf: number | null;
+  readonly folha: number | null;
+  readonly difere: boolean;
+}
+
+/** Os três totais do PDF ao lado dos da folha (só o mensal compara). */
+export function valoresComparados(
+  h: Holerite,
+  p: PessoaDosHolerites,
+): ValorComparado[] {
+  const compara = h.tipo === "mensal" && p.liquido !== null;
+  return (
+    [
+      ["proventos", "Proventos"],
+      ["descontos", "Descontos"],
+      ["liquido", "Líquido a receber"],
+    ] as const
+  ).map(([id, rotulo]) => {
+    const pdf = h.leitura[id];
+    const folha = compara ? p[id] : null;
+    return {
+      id,
+      rotulo,
+      pdf,
+      folha,
+      difere:
+        pdf !== null && folha !== null && Math.abs(pdf - folha) > TOLERANCIA,
+    };
+  });
+}
+
+/** Quem está no Portal e ainda não abriu nem confirmou o recebimento. */
+export const naoAbriu = (l: LinhaDaLista): boolean =>
+  l.noPortal !== null &&
+  l.noPortal.vistoEm === null &&
+  l.noPortal.confirmadoEm === null;
 
 /** Recebe, está na folha e falta holerite ou há algo a olhar. */
 export function precisaDeAtencao(l: LinhaDaLista): boolean {
@@ -151,7 +209,7 @@ export function noFiltroDaLista(l: LinhaDaLista, f: FiltroDaLista): boolean {
     case "no_portal":
       return l.noPortal !== null;
     case "nao_abriram":
-      return l.noPortal !== null && l.noPortal.vistoEm === null;
+      return naoAbriu(l);
   }
 }
 
@@ -202,7 +260,7 @@ export function numerosDosHolerites(
     recebem: linhas.filter((l) => l.pessoa.recebe || temHolerite(l)).length,
     atencao: linhas.filter(precisaDeAtencao).length + semDono(d, tipo).length,
     noPortal: doPortal.length,
-    viram: doPortal.filter((l) => l.noPortal!.vistoEm !== null).length,
+    viram: doPortal.filter((l) => !naoAbriu(l)).length,
   };
 }
 
@@ -218,11 +276,7 @@ export function ligacoesSugeridas(
     linhasDaLista(d, tipo).map((l) => [l.pessoa.colaboradorId, l]),
   );
   const candidatas = semDono(d, tipo)
-    .filter(
-      (h) =>
-        h.leitura.motivoSemDono !== "listagem" &&
-        h.leitura.sugestoes.length === 1,
-    )
+    .filter((h) => !deVariasPessoas(h) && h.leitura.sugestoes.length === 1)
     .map((h) => ({
       holeriteId: h.id,
       colaboradorId: h.leitura.sugestoes[0]!,
@@ -251,6 +305,7 @@ export function donoDaPaginaAnterior(
     d.holerites.find(
       (x) =>
         x.colaboradorId !== null &&
+        x.situacao !== "descartado" &&
         x.arquivoOrigem === h.arquivoOrigem &&
         x.enviadoEm.slice(0, 10) === h.enviadoEm.slice(0, 10) &&
         x.paginas.includes(antes),

@@ -95,6 +95,12 @@ describe("T258 — regras da lista de holerites", () => {
       leitura: l({ avisos: ["outra_competencia"] }),
     });
     expect([semPendencia(aviso), soDiferenca(aviso)]).toEqual([false, false]);
+    // O que o RH ligou ou juntou à mão é conferido um a um.
+    for (const leitura of [l({ via: "rh" }), l({ avisos: ["pagina_juntada"] })])
+      for (const diferenca of [false, true]) {
+        const x = h("d", { leitura, diferenca });
+        expect([semPendencia(x), soDiferenca(x)]).toEqual([false, false]);
+      }
   });
 
   it("filtros e busca sem acento", () => {
@@ -103,6 +109,17 @@ describe("T258 — regras da lista de holerites", () => {
       "mensal",
     );
     expect(noFiltroDaLista(ana!, "nao_abriram")).toBe(true);
+    // Quem confirmou o recebimento não precisa de lembrete.
+    const [confirmou] = linhasDaLista(
+      folhaComHolerites([
+        h("a", {
+          situacao: "no_portal",
+          confirmadoEm: "2026-12-16T10:00:00.000Z",
+        }),
+      ]),
+      "mensal",
+    );
+    expect(noFiltroDaLista(confirmou!, "nao_abriram")).toBe(false);
     expect(noFiltroDaLista(ana!, "conferidos")).toBe(false);
     expect(naBusca(ana!.pessoa, "sintetica")).toBe(true);
     expect(naBusca(ana!.pessoa, "15")).toBe(true);

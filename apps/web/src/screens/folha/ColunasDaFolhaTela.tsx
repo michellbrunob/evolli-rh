@@ -7,15 +7,16 @@
  * INSS e IRRF entram no cálculo de conferência; a de FGTS, não.
  */
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import type {
-  ClienteDaFolha,
-  ColunasDaFolha,
-  FolhaDaCompetencia,
-  FormatoDaColuna,
-  GrupoDaColuna,
-  Incidencia,
-  NovaColuna,
-  RubricaDaFolha,
+import {
+  type ClienteDaFolha,
+  type ColunasDaFolha,
+  ErroDaFolha,
+  type FolhaDaCompetencia,
+  type FormatoDaColuna,
+  type GrupoDaColuna,
+  type Incidencia,
+  type NovaColuna,
+  type RubricaDaFolha,
 } from "../../api/folhaClient";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import { Button, FormField, Modal, StatusBadge } from "../../components";
@@ -36,11 +37,16 @@ import {
 } from "../../ui/icones";
 import { Esqueleto } from "../../ui/movimento";
 import {
+  type ColunaNova,
   GRUPOS_DA_COLUNA,
+  type LinhaDeColuna,
   ORIGEM_DA_COLUNA,
   type RascunhoDasColunas,
   aceitaIncidencia,
   incidenciaDoRascunho,
+  linhasDoGrupo,
+  moverColuna,
+  mudancasDoRascunho,
   nomeComparavel,
   paraSalvarColunas,
   podeEsconder,
@@ -50,20 +56,18 @@ import {
   verbaIndividual,
 } from "./colunasDaFolha";
 import { Voltar } from "./comunsDaFolha";
-import { FOLHA_TITULO_ID, mensagemDoErro, valorParaApi } from "./textosDaFolha";
+import {
+  erroDaCelula,
+  formatarQuantidade,
+  lerValorDaCelula,
+} from "./regrasDaPlanilha";
+import { FOLHA_TITULO_ID, mensagemDoErro } from "./textosDaFolha";
 
 const SECOES: readonly SecaoDaPagina[] = GRUPOS_DA_COLUNA.map((g) => ({
   id: g.id,
   rotulo: g.rotulo,
   Icone: IconeDinheiro,
 }));
-
-type Linha =
-  | { readonly tipo: "existente"; readonly c: RubricaDaFolha }
-  | {
-      readonly tipo: "nova";
-      readonly c: NovaColuna & { readonly chaveLocal: string };
-    };
 
 const RESERVADOS = new Set([
   "salario",
@@ -101,11 +105,15 @@ export function ColunasDaFolhaTela({
   const [falhou, setFalhou] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  /** Alguém salvou antes: só dá para seguir recarregando. */
+  const [conflito, setConflito] = useState(false);
   const [novaEm, setNovaEm] = useState<GrupoDaColuna | null>(null);
   const [excluindo, setExcluindo] = useState<RubricaDaFolha | null>(null);
 
   const carregar = useCallback(async () => {
     setFalhou(null);
+    setErro(null);
+    setConflito(false);
     try {
       const [c, f] = await Promise.all([
         cliente.colunas(),
@@ -143,29 +151,22 @@ export function ColunasDaFolhaTela({
       colunas: r.colunas.map((c) => (c.id === id ? { ...c, ...campos } : c)),
     }));
 
-  const mover = (c: RubricaDaFolha, passo: -1 | 1) =>
-    setRascunho((r) => {
-      const doGrupo = r.colunas
-        .filter((x) => x.grupo === c.grupo && !r.excluir.includes(x.id))
-        .sort((a, b) => a.ordem - b.ordem);
-      const i = doGrupo.findIndex((x) => x.id === c.id);
-      const j = i + passo;
-      if (i < 0 || j < 0 || j >= doGrupo.length) return r;
-      const nova = [...doGrupo];
-      [nova[i], nova[j]] = [nova[j]!, nova[i]!];
-      const ordem = new Map(nova.map((x, k) => [x.id, k + 1]));
-      return {
-        ...r,
-        colunas: r.colunas.map((x) =>
-          ordem.has(x.id) ? { ...x, ordem: ordem.get(x.id)! } : x,
-        ),
-      };
-    });
+  const mudarNova = (chave: string, campos: Partial<ColunaNova>) =>
+    setRascunho((r) => ({
+      ...r,
+      novas: r.novas.map((n) =>
+        n.chaveLocal === chave ? { ...n, ...campos } : n,
+      ),
+    }));
+
+  const mover = (l: LinhaDeColuna, passo: -1 | 1) =>
+    setRascunho((r) => moverColuna(r, l.c.grupo, l.id, passo));
 
   async function salvar() {
     if (!dados) return;
     setSalvando(true);
     setErro(null);
+    setConflito(false);
     try {
       const corpo = paraSalvarColunas(
         dados.versao,
@@ -174,7 +175,9 @@ export function ColunasDaFolhaTela({
         folha ? { id: folha.id, versao: folha.versao } : null,
       );
       const r = await cliente.salvarColunas(corpo);
-      const nomes = corpo.novas.map((n) => n.nome);
+      const nomes = corpo.novas
+        .filter((n) => n.ativa !== false)
+        .map((n) => n.nome);
       onAviso(
         "Colunas salvas",
         "sucesso",
@@ -186,6 +189,7 @@ export function ColunasDaFolhaTela({
       setRascunho({ colunas: r.colunas, novas: [], excluir: [] });
       if (folhaId) onVoltar();
     } catch (e) {
+      setConflito(e instanceof ErroDaFolha && e.status === 409);
       setErro(
         mensagemDoErro(
           e,
@@ -197,22 +201,14 @@ export function ColunasDaFolhaTela({
     }
   }
 
-  const linhasDo = (g: GrupoDaColuna): Linha[] => [
-    ...rascunho.colunas
-      .filter((c) => c.grupo === g && !rascunho.excluir.includes(c.id))
-      .sort((a, b) => a.ordem - b.ordem)
-      .map((c) => ({ tipo: "existente" as const, c })),
-    ...rascunho.novas
-      .filter((n) => n.grupo === g)
-      .map((c) => ({ tipo: "nova" as const, c })),
-  ];
-
-  const todosOsNomes = [
-    ...rascunho.colunas
-      .filter((c) => !rascunho.excluir.includes(c.id))
-      .map((c) => c.nome),
-    ...rascunho.novas.map((n) => n.nome),
-  ].map(nomeComparavel);
+  const mexidas = useMemo(
+    () => new Set(mudancasDoRascunho(originais, rascunho).map((m) => m.id)),
+    [originais, rascunho],
+  );
+  const nomesUsados = [
+    ...rascunho.colunas.filter((c) => !rascunho.excluir.includes(c.id)),
+    ...rascunho.novas,
+  ].map((c) => ({ grupo: c.grupo, nome: c.nome }));
 
   return (
     <div className="folha">
@@ -265,7 +261,10 @@ export function ColunasDaFolhaTela({
           >
             {GRUPOS_DA_COLUNA.map((g) => {
               const comIncidencia = g.id === "ganhos" || g.id === "adicionais";
-              const linhas = linhasDo(g.id);
+              const linhas = linhasDoGrupo(rascunho, g.id);
+              const naPlanilha = linhas.filter(
+                (l) => l.c.ativa !== false,
+              ).length;
               return (
                 <section
                   key={g.id}
@@ -277,6 +276,11 @@ export function ColunasDaFolhaTela({
                     <h2 id={`folha-colunas-${g.id}-titulo`} tabIndex={-1}>
                       {g.rotulo}
                     </h2>
+                    <span className="folha__suave folha__colunas-conta">
+                      {linhas.length === 0
+                        ? null
+                        : `${naPlanilha} de ${linhas.length} na planilha`}
+                    </span>
                     {dados.permissoes.editar && !folhaFechada ? (
                       <Button
                         variant="secondary"
@@ -306,7 +310,7 @@ export function ColunasDaFolhaTela({
                             </>
                           ) : null}
                           <th scope="col">
-                            <span className="folha__suave">Ações</span>
+                            <span className="folha__so-leitor">Ações</span>
                           </th>
                         </tr>
                       </thead>
@@ -322,16 +326,15 @@ export function ColunasDaFolhaTela({
                         ) : null}
                         {linhas.map((l, i) => (
                           <LinhaDaColuna
-                            key={l.tipo === "nova" ? l.c.chaveLocal : l.c.id}
+                            key={l.id}
                             linha={l}
+                            mudou={l.tipo === "nova" || mexidas.has(l.id)}
                             primeira={i === 0}
-                            ultima={
-                              i === linhas.length - 1 ||
-                              linhas[i + 1]?.tipo === "nova"
-                            }
+                            ultima={i === linhas.length - 1}
                             comIncidencia={comIncidencia}
                             travado={travado}
                             onMudar={mudar}
+                            onMudarNova={mudarNova}
                             onMover={mover}
                             onExcluir={(c) => setExcluindo(c)}
                             onTirarNova={(chave) =>
@@ -352,60 +355,67 @@ export function ColunasDaFolhaTela({
             })}
           </PaginaComSecoes>
 
-          <div
-            className={`folha__rodape-fixo${resumo.quantas === 0 && !erro ? " folha__rodape-fixo--vazio" : ""}`}
-            role="region"
-            aria-label="Salvar as colunas"
-          >
-            <div className="folha__rodape-resumo">
-              <strong>
-                {resumo.quantas === 0
-                  ? "Nenhuma alteração"
-                  : plural(
-                      resumo.quantas,
-                      "alteração não salva",
-                      "alterações não salvas",
-                    )}
-              </strong>
-              <span className="folha__suave">
-                {resumo.quantas > 0
-                  ? `${resumo.frases.join(" · ")}. Nenhum valor é apagado.`
-                  : "As mudanças valem para todas as folhas abertas. Nenhum valor é apagado."}
-              </span>
-              {erro ? (
-                <span className="folha__erro-curto" role="alert">
-                  {erro}
+          {/* Sem alteração, o rodapé não cobre a lista. */}
+          {resumo.quantas > 0 || erro ? (
+            <div
+              className="folha__rodape-fixo folha__rodape-fixo--surge"
+              role="region"
+              aria-label="Salvar as colunas"
+            >
+              <div className="folha__rodape-resumo">
+                <strong>
+                  {plural(
+                    resumo.quantas,
+                    "alteração não salva",
+                    "alterações não salvas",
+                  )}
+                </strong>
+                <span className="folha__suave">
+                  {`${resumo.frases.join(" · ")}. Nenhum valor é apagado.`}
                 </span>
-              ) : null}
+                {erro ? (
+                  <span className="folha__erro-curto" role="alert">
+                    {erro}
+                  </span>
+                ) : null}
+              </div>
+              <Button
+                variant="secondary"
+                disabled={salvando}
+                onClick={() => {
+                  setErro(null);
+                  setConflito(false);
+                  setRascunho({ colunas: originais, novas: [], excluir: [] });
+                }}
+              >
+                Desfazer
+              </Button>
+              {conflito ? (
+                <Button disabled={salvando} onClick={() => void carregar()}>
+                  Recarregar as colunas
+                </Button>
+              ) : (
+                <Button
+                  aria-busy={salvando || undefined}
+                  disabled={travado}
+                  onClick={() => void salvar()}
+                >
+                  {salvando
+                    ? "Salvando…"
+                    : folha
+                      ? "Salvar e voltar para a folha"
+                      : "Salvar"}
+                </Button>
+              )}
             </div>
-            <Button
-              variant="secondary"
-              disabled={salvando || resumo.quantas === 0}
-              onClick={() =>
-                setRascunho({ colunas: originais, novas: [], excluir: [] })
-              }
-            >
-              Desfazer
-            </Button>
-            <Button
-              aria-busy={salvando || undefined}
-              disabled={travado || resumo.quantas === 0}
-              onClick={() => void salvar()}
-            >
-              {salvando
-                ? "Salvando…"
-                : folha
-                  ? "Salvar e voltar para a folha"
-                  : "Salvar"}
-            </Button>
-          </div>
+          ) : null}
         </>
       )}
 
       {novaEm ? (
         <JanelaDaNovaColuna
           grupo={novaEm}
-          nomesUsados={todosOsNomes}
+          nomesUsados={nomesUsados}
           folha={folhaAberta ? folha : null}
           onFechar={() => setNovaEm(null)}
           onAdicionar={(n) => {
@@ -442,22 +452,27 @@ export function ColunasDaFolhaTela({
 
 function LinhaDaColuna({
   linha,
+  mudou,
   primeira,
   ultima,
   comIncidencia,
   travado,
   onMudar,
+  onMudarNova,
   onMover,
   onExcluir,
   onTirarNova,
 }: {
-  readonly linha: Linha;
+  readonly linha: LinhaDeColuna;
+  /** Nova ou com mudança ainda não salva. */
+  readonly mudou: boolean;
   readonly primeira: boolean;
   readonly ultima: boolean;
   readonly comIncidencia: boolean;
   readonly travado: boolean;
   readonly onMudar: (id: string, campos: Partial<RubricaDaFolha>) => void;
-  readonly onMover: (c: RubricaDaFolha, passo: -1 | 1) => void;
+  readonly onMudarNova: (chave: string, campos: Partial<ColunaNova>) => void;
+  readonly onMover: (l: LinhaDeColuna, passo: -1 | 1) => void;
   readonly onExcluir: (c: RubricaDaFolha) => void;
   readonly onTirarNova: (chaveLocal: string) => void;
 }) {
@@ -472,12 +487,15 @@ function LinhaDaColuna({
     aceita &&
     (inc.inss !== sug.inss || inc.irrf !== sug.irrf || inc.fgts !== sug.fgts);
   const fixa = !podeEsconder({ origem });
-  const marcar = (
-    k: "incideInss" | "incideIrrf" | "incideFgts",
-    v: boolean,
-  ) => {
-    if (linha.tipo === "existente") onMudar(linha.c.id, { [k]: v });
-  };
+  const ativa = c.ativa !== false;
+  const mudar = (
+    campos: Partial<
+      Pick<RubricaDaFolha, "ativa" | "incideInss" | "incideIrrf" | "incideFgts">
+    >,
+  ) =>
+    linha.tipo === "existente"
+      ? onMudar(linha.id, campos)
+      : onMudarNova(linha.id, campos);
   const celula = (
     k: keyof Incidencia,
     campo: "incideInss" | "incideIrrf" | "incideFgts",
@@ -501,18 +519,30 @@ function LinhaDaColuna({
           type="checkbox"
           aria-label={`${k.toUpperCase()} em ${c.nome}`}
           checked={inc[k]}
-          disabled={travado || nova}
-          onChange={(e) => marcar(campo, e.target.checked)}
+          disabled={travado}
+          onChange={(e) => mudar({ [campo]: e.target.checked })}
         />
       </td>
     );
   return (
-    <tr>
+    <tr
+      className={
+        [
+          mudou ? "folha__coluna--mudou" : null,
+          ativa ? null : "folha__coluna--escondida",
+        ]
+          .filter(Boolean)
+          .join(" ") || undefined
+      }
+    >
       <th scope="row">
         <span className="folha__pessoa">
           <strong>{c.nome}</strong>
           <span className="folha__selos">
-            <StatusBadge>
+            {mudou && !nova ? (
+              <StatusBadge variant="info">Não salva</StatusBadge>
+            ) : null}
+            <StatusBadge variant={nova ? "info" : "neutral"}>
               {nova
                 ? "Nova · criada pelo RH"
                 : origem === "lei" && c.grupo !== "empresa"
@@ -527,14 +557,14 @@ function LinhaDaColuna({
           {diferente ? (
             <span className="folha__suave">
               {`A tabela de incidências sugere ${textoDaIncidencia(sug)}.`}
-              {linha.tipo === "existente" && !travado ? (
+              {!travado ? (
                 <>
                   {" "}
                   <button
                     type="button"
                     className="folha__link"
                     onClick={() =>
-                      onMudar(linha.c.id, {
+                      mudar({
                         incideInss: sug.inss,
                         incideIrrf: sug.irrf,
                         incideFgts: sug.fgts,
@@ -559,12 +589,9 @@ function LinhaDaColuna({
           <input
             type="checkbox"
             aria-label={`${c.nome} aparece na folha`}
-            checked={nova ? true : linha.c.ativa}
-            disabled={travado || nova}
-            onChange={(e) =>
-              linha.tipo === "existente" &&
-              onMudar(linha.c.id, { ativa: e.target.checked })
-            }
+            checked={ativa}
+            disabled={travado}
+            onChange={(e) => mudar({ ativa: e.target.checked })}
           />
         )}
       </td>
@@ -577,26 +604,22 @@ function LinhaDaColuna({
       ) : null}
       <td>
         <span className="folha__acoes-da-linha">
-          {linha.tipo === "existente" ? (
-            <>
-              <Button
-                variant="subtle"
-                aria-label={`Subir ${c.nome}`}
-                disabled={travado || primeira}
-                onClick={() => onMover(linha.c, -1)}
-              >
-                <IconeSubir tamanho={16} />
-              </Button>
-              <Button
-                variant="subtle"
-                aria-label={`Descer ${c.nome}`}
-                disabled={travado || ultima}
-                onClick={() => onMover(linha.c, 1)}
-              >
-                <IconeDescer tamanho={16} />
-              </Button>
-            </>
-          ) : null}
+          <Button
+            variant="subtle"
+            aria-label={`Subir ${c.nome}`}
+            disabled={travado || primeira}
+            onClick={() => onMover(linha, -1)}
+          >
+            <IconeSubir tamanho={16} />
+          </Button>
+          <Button
+            variant="subtle"
+            aria-label={`Descer ${c.nome}`}
+            disabled={travado || ultima}
+            onClick={() => onMover(linha, 1)}
+          >
+            <IconeDescer tamanho={16} />
+          </Button>
           {origem === "rh" && !travado ? (
             <Button
               variant="subtle"
@@ -624,7 +647,10 @@ function JanelaDaNovaColuna({
   onAdicionar,
 }: {
   readonly grupo: GrupoDaColuna;
-  readonly nomesUsados: readonly string[];
+  readonly nomesUsados: readonly {
+    readonly grupo: GrupoDaColuna;
+    readonly nome: string;
+  }[];
   /** Folha aberta de onde se veio (para "mesmo valor para todos"). */
   readonly folha: FolhaDaCompetencia | null;
   readonly onFechar: () => void;
@@ -639,35 +665,55 @@ function JanelaDaNovaColuna({
   const rotulo = GRUPOS_DA_COLUNA.find((g) => g.id === grupo)!.rotulo;
   const aceita = aceitaIncidencia({ grupo, formato });
   const inc = marcadas ?? sugestaoDeIncidencia(nome, grupo, formato);
-  const centavos = (() => {
-    const t = valorParaApi(valor);
-    return t === null ? null : Math.round(Number(t) * 100);
-  })();
+  const quantidade = formato === "quantidade";
+  const centavos = valor.trim() ? lerValorDaCelula(valor) : null;
+  const comValor = centavos !== null && centavos > 0;
   const semValor = folha ? folha.pessoas.length : 0;
+  const valorNoTexto = (v: number) =>
+    quantidade ? formatarQuantidade(v) : formatarCentavos(v);
+  const nomeLimpo = nome.trim().replace(/\s+/g, " ");
+  // Em outro grupo pode: são duas colunas diferentes, mas o RH precisa saber.
+  const emOutroGrupo = nomesUsados.find(
+    (c) =>
+      c.grupo !== grupo &&
+      nomeLimpo.length > 1 &&
+      nomeComparavel(c.nome) === nomeComparavel(nomeLimpo),
+  );
 
   function adicionar() {
     const e: Record<string, string> = {};
-    const n = nome.trim().replace(/\s+/g, " ");
-    const comparavel = nomeComparavel(n);
+    const comparavel = nomeComparavel(nomeLimpo);
     if (comparavel.length < 2) e.nome = "Dê um nome à coluna.";
-    else if (RESERVADOS.has(comparavel) || comparavel.startsWith("beneficio"))
-      e.nome = "Esse nome é de uma coluna do sistema.";
-    else if (nomesUsados.includes(comparavel))
-      e.nome = "Já existe uma coluna com esse nome.";
-    if (valor.trim() && (centavos === null || centavos <= 0))
-      e.valor = "Use um valor em reais, como 150,00.";
+    else if (
+      RESERVADOS.has(comparavel) ||
+      /^(total)?beneficio/.test(comparavel)
+    )
+      e.nome =
+        "Esse nome é de uma coluna do sistema, que o Evolli preenche sozinho. Escolha outro.";
+    else if (
+      nomesUsados.some(
+        (c) => c.grupo === grupo && nomeComparavel(c.nome) === comparavel,
+      )
+    )
+      e.nome = `Já existe uma coluna com esse nome em ${rotulo}.`;
+    if (folha && valor.trim()) {
+      const recusa = erroDaCelula(valor);
+      if (recusa?.startsWith("O limite")) e.valor = recusa;
+      else if (recusa || !comValor)
+        e.valor = quantidade
+          ? "Use uma quantidade, como 10 ou 7,5."
+          : "Use um valor em reais, como 150,00.";
+    }
     setErros(e);
     if (Object.keys(e).length > 0) return;
     onAdicionar({
-      nome: n,
+      nome: nomeLimpo,
       grupo,
       formato,
       incideInss: aceita ? inc.inss : false,
       incideIrrf: aceita ? inc.irrf : false,
       incideFgts: aceita ? inc.fgts : false,
-      ...(folha && formato === "moeda" && centavos
-        ? { valorParaTodos: centavos }
-        : {}),
+      ...(folha && comValor ? { valorParaTodos: centavos } : {}),
     });
   }
 
@@ -691,6 +737,11 @@ function JanelaDaNovaColuna({
           id={`${id}-nome`}
           label="Nome da coluna"
           required
+          {...(emOutroGrupo
+            ? {
+                help: `Já existe ${emOutroGrupo.nome} em ${GRUPOS_DA_COLUNA.find((g) => g.id === emOutroGrupo.grupo)!.rotulo}. Serão duas colunas diferentes.`,
+              }
+            : {})}
           {...(erros.nome ? { error: erros.nome } : {})}
         >
           {(control) => (
@@ -751,13 +802,17 @@ function JanelaDaNovaColuna({
             </span>
           </fieldset>
         ) : null}
-        {folha && formato === "moeda" ? (
+        {folha ? (
           <FormField
             id={`${id}-valor`}
-            label="Mesmo valor para todos (opcional)"
+            label={
+              quantidade
+                ? "Mesma quantidade para todos (opcional)"
+                : "Mesmo valor para todos (opcional)"
+            }
             help={
-              centavos && centavos > 0
-                ? `${formatarCentavos(centavos)} vai para ${plural(semValor, "pessoa", "pessoas")} desta folha. Dá para mudar o valor de cada uma depois.`
+              comValor
+                ? `${valorNoTexto(centavos)} vai para ${plural(semValor, "pessoa", "pessoas")} desta folha, menos quem já tiver valor guardado numa coluna com esse nome. Dá para mudar o de cada uma depois.`
                 : "Deixe vazio para lançar o valor de cada pessoa."
             }
             {...(erros.valor ? { error: erros.valor } : {})}
@@ -767,22 +822,49 @@ function JanelaDaNovaColuna({
                 {...control}
                 inputMode="decimal"
                 autoComplete="off"
-                placeholder="0,00"
+                placeholder={quantidade ? "0" : "0,00"}
                 value={valor}
                 onChange={(e) => setValor(e.target.value)}
               />
             )}
           </FormField>
         ) : null}
-        {folha &&
-        formato === "moeda" &&
-        valor.trim() &&
-        verbaIndividual(nome) ? (
+        {folha && valor.trim() && verbaIndividual(nome) ? (
           <p className="folha__aviso-linha" role="status">
             Essa verba costuma ser diferente para cada pessoa. O melhor é deixar
             vazio e lançar o valor de cada uma.
           </p>
         ) : null}
+        <figure className="folha__amostra">
+          <figcaption className="folha__suave">
+            Como fica na planilha
+          </figcaption>
+          <div className="folha__tabela-caixa">
+            <table className="folha__tabela" aria-label="Amostra da planilha">
+              <thead>
+                <tr>
+                  <th scope="col">Colaborador</th>
+                  <th scope="col" className="folha__valor">
+                    {nomeLimpo || "Nome da coluna"}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {(folha && folha.pessoas.length > 0
+                  ? folha.pessoas.slice(0, 2).map((p) => p.nome)
+                  : ["Primeira pessoa", "Segunda pessoa"]
+                ).map((p, i) => (
+                  <tr key={i}>
+                    <th scope="row">{p}</th>
+                    <td className="folha__valor">
+                      {comValor && folha ? valorNoTexto(centavos) : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </figure>
         <p className="folha__suave">
           {folha
             ? `Aparece na folha de ${formatarCompetenciaPorExtenso(folha.competencia)} e nas demais abertas.`
@@ -824,7 +906,12 @@ function JanelaDeExcluir({
       <div className="folha__formulario">
         {nesta && folha ? (
           <p>
-            {`Na folha de ${formatarCompetenciaPorExtenso(folha.competencia)}, ${plural(nesta.pessoas, "pessoa tem", "pessoas têm")} valor nela, somando ${formatarCentavos(nesta.centavos)}.`}
+            {`Na folha de ${formatarCompetenciaPorExtenso(folha.competencia)}, ${plural(nesta.pessoas, "pessoa tem", "pessoas têm")} valor nela, somando ${coluna.formato === "quantidade" ? formatarQuantidade(nesta.centavos) : formatarCentavos(nesta.centavos)}.`}
+          </p>
+        ) : !coluna.ativa ? (
+          <p>
+            Ela está escondida: os valores lançados nela já não contam nos
+            totais.
           </p>
         ) : null}
         <p>

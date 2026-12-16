@@ -1280,6 +1280,9 @@ export class FolhaService {
       incideIrrf: boolean | null;
       incideFgts: boolean | null;
       valorParaTodos: number | null;
+      /** A posição no grupo, quando o RH já a moveu; sem ela, vai ao fim. */
+      ordem: number | null;
+      ativa: boolean;
     };
     const novasOk: Nova[] = [];
     for (const n of novas) {
@@ -1297,6 +1300,14 @@ export class FolhaService {
       for (const k of ["incideInss", "incideIrrf", "incideFgts"])
         if (!booleanoOuNulo(n[k]))
           erros.push({ campo: `novas.${k}`, motivo: "invalido" });
+      if (
+        n.ordem !== undefined &&
+        n.ordem !== null &&
+        !inteiroNoIntervalo(n.ordem, 1, 999)
+      )
+        erros.push({ campo: "novas.ordem", motivo: "invalido" });
+      if (n.ativa !== undefined && typeof n.ativa !== "boolean")
+        erros.push({ campo: "novas.ativa", motivo: "invalido" });
       const v = n.valorParaTodos;
       if (
         v !== undefined &&
@@ -1324,6 +1335,8 @@ export class FolhaService {
         incideIrrf: inc(n.incideIrrf),
         incideFgts: inc(n.incideFgts),
         valorParaTodos: typeof v === "number" ? v : null,
+        ordem: typeof n.ordem === "number" ? n.ordem : null,
+        ativa: n.ativa !== false,
       });
     }
     const comValor = novasOk.some((n) => n.valorParaTodos !== null);
@@ -1449,8 +1462,8 @@ export class FolhaService {
           incideInss: nv.incideInss,
           incideIrrf: nv.incideIrrf,
           incideFgts: nv.incideFgts,
-          ordem: (await maxOrdem(nv.grupo)) + 1,
-          ativa: true,
+          ordem: nv.ordem ?? (await maxOrdem(nv.grupo)) + 1,
+          ativa: nv.ativa,
         };
         const r = ja
           ? await tx.folhaRubrica.update({

@@ -18,11 +18,17 @@ const PASSOS = [
 export function PassosDoEnvio({
   atual,
   texto,
+  feitos,
+  total,
 }: {
   readonly atual: "lendo" | "guardando";
   readonly texto: string;
+  readonly feitos: number;
+  readonly total: number;
 }) {
   const n = PASSOS.findIndex((p) => p.id === atual);
+  const porcento =
+    total > 0 ? Math.min(100, Math.round((feitos / total) * 100)) : 0;
   return (
     <ol className="holerites__passos" aria-label="Andamento do envio">
       {PASSOS.map((p, i) => (
@@ -43,9 +49,26 @@ export function PassosDoEnvio({
           <span className="folha__item">
             <strong>{p.rotulo}</strong>
             {i === n ? (
-              <span className="folha__suave" role="status">
-                {texto}
-              </span>
+              <>
+                <span className="folha__suave" role="status">
+                  {texto}
+                </span>
+                <span className="holerites__progresso">
+                  <span
+                    className="holerites__progresso-trilho"
+                    role="progressbar"
+                    aria-label={p.rotulo}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={porcento}
+                  >
+                    <span style={{ width: `${porcento}%` }} />
+                  </span>
+                  <span className="folha__suave" aria-hidden="true">
+                    {`${porcento}%`}
+                  </span>
+                </span>
+              </>
             ) : null}
           </span>
         </li>

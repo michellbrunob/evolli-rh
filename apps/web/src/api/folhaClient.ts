@@ -262,8 +262,12 @@ export interface NovaColuna {
   readonly incideInss: boolean | null;
   readonly incideIrrf: boolean | null;
   readonly incideFgts: boolean | null;
-  /** Centavos para quem desta folha ainda não tem valor. */
+  /** Centavos (ou centésimos) para quem desta folha ainda não tem valor. */
   readonly valorParaTodos?: number;
+  /** A posição no grupo; sem ela, vai ao fim. */
+  readonly ordem?: number;
+  /** `false`: nasce escondida. */
+  readonly ativa?: boolean;
 }
 
 export interface ColunasParaSalvar {

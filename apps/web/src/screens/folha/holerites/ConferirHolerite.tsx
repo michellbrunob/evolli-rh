@@ -22,20 +22,19 @@ import {
   avisosDeAtencao,
   filaDaConferencia,
   linhasDaLista,
-  nomeParaArquivo,
   proximaPorConferir,
+  valoresComparados,
 } from "./regrasDosHolerites";
 import {
   AVISO_DA_LEITURA,
   LIGADO_POR,
   SITUACAO_DA_VERSAO,
   TIPO_DE_HOLERITE,
+  arquivoDoHolerite,
   doMes,
   paginasNoTexto,
   seloDaLinha,
 } from "./textosDosHolerites";
-
-const TOLERANCIA = 5;
 
 export function ConferirHolerite({
   cliente,
@@ -187,7 +186,7 @@ export function ConferirHolerite({
     try {
       baixarArquivo(
         await ler(),
-        `holerite-${nomeParaArquivo(pessoa.nome)}-${dados.competencia}.pdf`,
+        arquivoDoHolerite(tipo, pessoa.nome, dados.competencia),
         "application/pdf",
       );
     } catch (e) {
@@ -196,15 +195,8 @@ export function ConferirHolerite({
   }
 
   const compara = tipo === "mensal" && pessoa.liquido !== null;
-  const linhasDeValor = [
-    { rotulo: "Proventos", pdf: leitura.proventos, folha: pessoa.proventos },
-    { rotulo: "Descontos", pdf: leitura.descontos, folha: pessoa.descontos },
-    {
-      rotulo: "Líquido a receber",
-      pdf: leitura.liquido,
-      folha: pessoa.liquido,
-    },
-  ];
+  const linhasDeValor = valoresComparados(h, pessoa);
+  const diferentes = linhasDeValor.filter((v) => v.difere);
   const valor = (v: number | null) => (v === null ? "—" : formatarCentavos(v));
   const avisos = avisosDeAtencao(h);
 
@@ -246,46 +238,48 @@ export function ConferirHolerite({
                   </tr>
                 </thead>
                 <tbody>
-                  {linhasDeValor.map((v) => {
-                    const difere =
-                      compara &&
-                      v.pdf !== null &&
-                      v.folha !== null &&
-                      Math.abs(v.pdf - v.folha) > TOLERANCIA;
-                    return (
-                      <tr
-                        key={v.rotulo}
-                        className={difere ? "holerites__difere" : undefined}
-                      >
-                        <td>
-                          {v.rotulo}
-                          {difere ? (
-                            <span className="folha__so-leitor">
-                              {" (diferente)"}
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="folha__valor">{valor(v.pdf)}</td>
-                        {compara ? (
-                          <td className="folha__valor">{valor(v.folha)}</td>
+                  {linhasDeValor.map((v) => (
+                    <tr
+                      key={v.id}
+                      className={v.difere ? "holerites__difere" : undefined}
+                    >
+                      <td>
+                        {v.rotulo}
+                        {v.difere ? (
+                          <span className="folha__so-leitor">
+                            {" (diferente)"}
+                          </span>
                         ) : null}
-                      </tr>
-                    );
-                  })}
+                      </td>
+                      <td className="folha__valor">{valor(v.pdf)}</td>
+                      {compara ? (
+                        <td className="folha__valor">{valor(v.folha)}</td>
+                      ) : null}
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
-            {h.diferenca ? (
-              <p className="folha__nota folha__nota--alerta">
+            {diferentes.length > 0 ? (
+              <div className="folha__nota folha__nota--alerta">
                 <IconeAviso tamanho={16} />
                 <span>
-                  {`O líquido do holerite é ${formatarCentavos(Math.abs(leitura.liquido! - pessoa.liquido!))} ${leitura.liquido! > pessoa.liquido! ? "maior" : "menor"} que o da folha. Confirme com a contabilidade: a folha não muda sozinha.`}
+                  {diferentes.map((v) => (
+                    <span key={v.id} className="holerites__diferenca">
+                      {`${v.rotulo}: ${formatarCentavos(Math.abs(v.pdf! - v.folha!))} ${v.pdf! > v.folha! ? "a mais" : "a menos"} no holerite.`}
+                    </span>
+                  ))}
+                  Confirme com a contabilidade: a folha não muda sozinha.
                 </span>
-              </p>
+              </div>
             ) : compara && leitura.liquido !== null ? (
               <p className="folha__nota folha__nota--certo">
                 <IconeSucesso tamanho={16} />
-                <span>O líquido confere com o da folha.</span>
+                <span>
+                  {linhasDeValor.every((v) => v.pdf !== null)
+                    ? "Os três valores conferem com os da folha."
+                    : "O que foi lido confere com a folha."}
+                </span>
               </p>
             ) : linha.foraDaFolha ? (
               <p className="folha__nota">

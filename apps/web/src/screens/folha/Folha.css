@@ -1248,11 +1248,6 @@
 }
 
 @media (max-width: 40rem) {
-  /* No celular, o rodapé só aparece com alteração pendente. */
-  .folha__rodape-fixo--vazio {
-    display: none;
-  }
-
   .folha__rodape-fixo .evolli-button {
     flex: 1 1 auto;
   }
@@ -3225,4 +3220,36 @@
 
 .folha__aviso-linha > p {
   margin: 0;
+}
+
+/* ------------------------------------------- colunas (pente fino) */
+.folha__colunas-conta {
+  margin-right: auto;
+}
+
+.folha__coluna--mudou > * {
+  background: var(--status-info-surface);
+}
+
+.folha__coluna--escondida th strong {
+  color: var(--color-ink-muted);
+  font-weight: 400;
+}
+
+.folha__amostra {
+  display: grid;
+  gap: var(--space-xxs);
+  margin: 0;
+}
+
+.folha__amostra th[scope="row"] {
+  font-weight: 400;
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .folha__rodape-fixo--surge {
+    animation: folha-surge var(--movimento-revelar) var(--movimento-curva-suave)
+      both;
+  }
 }

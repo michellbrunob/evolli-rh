@@ -8,7 +8,12 @@ import type {
 import type { StatusVariant } from "../../../components";
 import { formatarCompetenciaPorExtenso } from "../../../format/data";
 import type { SituacaoDoArquivo } from "./arquivosDoEnvio";
-import type { FiltroDaLista, LinhaDaLista } from "./regrasDosHolerites";
+import {
+  type FiltroDaLista,
+  type LinhaDaLista,
+  nomeParaArquivo,
+  valoresComparados,
+} from "./regrasDosHolerites";
 
 export const TIPO_DE_HOLERITE: Readonly<
   Record<TipoDeHolerite, { readonly rotulo: string; readonly texto: string }>
@@ -29,6 +34,14 @@ export const TIPO_DE_HOLERITE: Readonly<
   ferias: { rotulo: "Férias", texto: "O recibo de férias" },
   plr: { rotulo: "PLR", texto: "Participação nos lucros ou resultados" },
 };
+
+/** "holerite-ana-da-silva-2026-12.pdf"; nos outros tipos, o nome do tipo. */
+export const arquivoDoHolerite = (
+  tipo: TipoDeHolerite,
+  nome: string,
+  competencia: string,
+): string =>
+  `${tipo === "mensal" ? "holerite" : nomeParaArquivo(TIPO_DE_HOLERITE[tipo].rotulo)}-${nomeParaArquivo(nome)}-${competencia}.pdf`;
 
 export const FILTRO_DA_LISTA: Readonly<Record<FiltroDaLista, string>> = {
   todos: "Todos",
@@ -185,12 +198,25 @@ export function seloDaLinha(l: LinhaDaLista): Selo {
       tom: "info",
       rotulo: l.noPortal ? "Nova versão conferida" : "Conferido",
     };
-  return seloDaConferencia(h, l.noPortal !== null);
+  return seloDaConferencia(l, h, l.noPortal !== null);
 }
 
-function seloDaConferencia(h: Holerite, jaNoPortal: boolean): Selo {
-  if (h.diferenca)
-    return { tom: "danger", rotulo: "Líquido diferente da folha" };
+function seloDaConferencia(
+  l: LinhaDaLista,
+  h: Holerite,
+  jaNoPortal: boolean,
+): Selo {
+  if (h.diferenca) {
+    const difere = valoresComparados(h, l.pessoa).filter((v) => v.difere);
+    return {
+      tom: "danger",
+      rotulo: difere.some((v) => v.id === "liquido")
+        ? "Líquido diferente da folha"
+        : difere.length === 1
+          ? `${difere[0]!.rotulo} diferentes da folha`
+          : "Valores diferentes da folha",
+    };
+  }
   for (const a of [
     "outra_competencia",
     "outro_cnpj",

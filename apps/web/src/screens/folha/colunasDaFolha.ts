@@ -68,15 +68,14 @@ export function sugestaoDeIncidencia(
   if (formato === "quantidade" || grupo === "descontos" || grupo === "empresa")
     return NADA;
   const n = sem(nome);
-  if (/aviso.*indenizad/.test(n))
-    return { inss: false, irrf: false, fgts: true };
-  if (/abono pecuniario/.test(n)) return NADA;
+  if (/aviso.*indeniz/.test(n)) return { inss: false, irrf: false, fgts: true };
+  if (/abono pecuni/.test(n)) return NADA;
   if (/dinheiro|especie|na conta/.test(n))
     return { inss: true, irrf: true, fgts: true };
-  if (/premio|abono|ajuda de custo|complemento de (auxilio|beneficio)/.test(n))
+  if (/premio|abono|ajuda de custo|complement.*(auxilio|beneficio)/.test(n))
     return { inss: false, irrf: true, fgts: false };
   if (
-    /vale[- ]?transporte|transporte|refeicao|alimentacao|cesta|beneficio|plano de saude|assistencia medica|odonto|seguro de vida|reembolso|diaria|creche|baba|salario[- ]familia|indenizad|\b(vr|va|vt)\b/.test(
+    /transporte|refeic|alim|cesta|benef|plano de saude|assistencia medica|odonto|seguro de vida|reembols|diaria|creche|\bbaba\b|salario[- ]?familia|indenizad|\b(vr|va|vt)\b/.test(
       n,
     )
   )
@@ -120,20 +119,80 @@ export function podeEsconder(c: { origem: OrigemDaColuna }): boolean {
   return c.origem !== "cadastro" && c.origem !== "lei";
 }
 
+export type ColunaNova = NovaColuna & { readonly chaveLocal: string };
+
 export interface RascunhoDasColunas {
   /** As colunas existentes, com as mudanças locais. */
   readonly colunas: readonly RubricaDaFolha[];
-  readonly novas: readonly (NovaColuna & { readonly chaveLocal: string })[];
+  readonly novas: readonly ColunaNova[];
   readonly excluir: readonly string[];
 }
 
-const CAMPOS = [
-  "ativa",
-  "ordem",
-  "incideInss",
-  "incideIrrf",
-  "incideFgts",
-] as const;
+/** Uma linha da tela: a coluna que já existe ou a que ainda vai nascer. */
+export type LinhaDeColuna =
+  | {
+      readonly tipo: "existente";
+      readonly id: string;
+      readonly c: RubricaDaFolha;
+    }
+  | { readonly tipo: "nova"; readonly id: string; readonly c: ColunaNova };
+
+/** As linhas do grupo na ordem do rascunho; a nova sem posição vai ao fim. */
+export function linhasDoGrupo(
+  r: RascunhoDasColunas,
+  grupo: GrupoDaColuna,
+): LinhaDeColuna[] {
+  const ordem = (l: LinhaDeColuna) => l.c.ordem ?? Number.MAX_SAFE_INTEGER;
+  return [
+    ...r.colunas
+      .filter((c) => c.grupo === grupo && !r.excluir.includes(c.id))
+      .map((c) => ({ tipo: "existente" as const, id: c.id, c })),
+    ...r.novas
+      .filter((c) => c.grupo === grupo)
+      .map((c) => ({ tipo: "nova" as const, id: c.chaveLocal, c })),
+  ].sort((a, b) => ordem(a) - ordem(b));
+}
+
+/** Troca a linha de lugar com a vizinha (as novas também andam). */
+export function moverColuna(
+  r: RascunhoDasColunas,
+  grupo: GrupoDaColuna,
+  id: string,
+  passo: -1 | 1,
+): RascunhoDasColunas {
+  const linhas = linhasDoGrupo(r, grupo);
+  const i = linhas.findIndex((l) => l.id === id);
+  const j = i + passo;
+  if (i < 0 || j < 0 || j >= linhas.length) return r;
+  [linhas[i], linhas[j]] = [linhas[j]!, linhas[i]!];
+  const ordem = new Map(linhas.map((l, k) => [l.id, k + 1]));
+  return {
+    ...r,
+    colunas: r.colunas.map((c) =>
+      ordem.has(c.id) ? { ...c, ordem: ordem.get(c.id)! } : c,
+    ),
+    novas: r.novas.map((n) =>
+      ordem.has(n.chaveLocal) ? { ...n, ordem: ordem.get(n.chaveLocal)! } : n,
+    ),
+  };
+}
+
+const INCIDENCIAS = ["incideInss", "incideIrrf", "incideFgts"] as const;
+
+/** A sequência das colunas que já existiam continua a mesma? */
+function ordemMudou(
+  originais: readonly RubricaDaFolha[],
+  r: RascunhoDasColunas,
+  grupo: GrupoDaColuna,
+): boolean {
+  const linhas = linhasDoGrupo(r, grupo);
+  const antes = originais
+    .filter((c) => c.grupo === grupo && !r.excluir.includes(c.id))
+    .sort((a, b) => a.ordem - b.ordem)
+    .map((c) => c.id);
+  // A nova no fim não mexe com ninguém; no meio, empurra as de baixo.
+  return antes.some((id, i) => linhas[i]?.id !== id);
+}
 
 /** O que mudou em relação ao que veio do servidor. */
 export function mudancasDoRascunho(
@@ -141,15 +200,52 @@ export function mudancasDoRascunho(
   r: RascunhoDasColunas,
 ): MudancaDeColuna[] {
   const lista: MudancaDeColuna[] = [];
+  const reordenados = new Set(
+    GRUPOS_DA_COLUNA.map((g) => g.id).filter((g) =>
+      ordemMudou(originais, r, g),
+    ),
+  );
   for (const c of r.colunas) {
     if (r.excluir.includes(c.id)) continue;
     const o = originais.find((x) => x.id === c.id);
     if (!o) continue;
     const m: Record<string, unknown> = {};
-    for (const k of CAMPOS) if (c[k] !== o[k]) m[k] = c[k];
+    if (c.ativa !== o.ativa) m["ativa"] = c.ativa;
+    if (reordenados.has(c.grupo) && c.ordem !== o.ordem) m["ordem"] = c.ordem;
+    // Vale o efeito: marcar o que a tabela já marcava não é mudança.
+    const antes = incidenciaDoRascunho(o);
+    const agora = incidenciaDoRascunho(c);
+    if (
+      antes.inss !== agora.inss ||
+      antes.irrf !== agora.irrf ||
+      antes.fgts !== agora.fgts
+    )
+      for (const k of INCIDENCIAS) if (c[k] !== o[k]) m[k] = c[k];
     if (Object.keys(m).length > 0) lista.push({ id: c.id, ...m });
   }
   return lista;
+}
+
+/** Só entrou uma nova no meio: as antigas seguem na mesma sequência. */
+function mesmaSequencia(
+  originais: readonly RubricaDaFolha[],
+  r: RascunhoDasColunas,
+  grupo: GrupoDaColuna,
+): boolean {
+  const agora = linhasDoGrupo(r, grupo).flatMap((l) =>
+    l.tipo === "existente" ? [l.id] : [],
+  );
+  return !ordemMudou(
+    originais,
+    {
+      ...r,
+      novas: [],
+      colunas: r.colunas.map((c) =>
+        c.grupo === grupo ? { ...c, ordem: agora.indexOf(c.id) + 1 } : c,
+      ),
+    },
+    grupo,
+  );
 }
 
 /** Quantas alterações e o resumo em palavras ("nova coluna X em Ganhos"). */
@@ -161,20 +257,37 @@ export function resumoDoRascunho(
   const rotulo = (g: GrupoDaColuna) =>
     GRUPOS_DA_COLUNA.find((x) => x.id === g)?.rotulo ?? g;
   for (const n of r.novas)
-    frases.push(`nova coluna ${n.nome} em ${rotulo(n.grupo)}`);
+    frases.push(
+      `nova coluna ${n.nome} em ${rotulo(n.grupo)}${n.ativa === false ? ", escondida" : ""}`,
+    );
   for (const id of r.excluir) {
     const o = originais.find((x) => x.id === id);
     if (o) frases.push(`${o.nome} excluída`);
   }
   for (const m of mudancasDoRascunho(originais, r)) {
-    const o = originais.find((x) => x.id === m.id);
-    if (!o) continue;
+    const c = r.colunas.find((x) => x.id === m.id);
+    if (!c) continue;
     if (m.ativa !== undefined)
-      frases.push(m.ativa ? `${o.nome} aparece` : `${o.nome} escondida`);
-    else if (m.ordem !== undefined && Object.keys(m).length === 2)
-      frases.push(`${o.nome} mudou de posição`);
-    else frases.push(`${o.nome} com outra incidência`);
+      frases.push(m.ativa ? `${c.nome} aparece` : `${c.nome} escondida`);
+    if (INCIDENCIAS.some((k) => m[k] !== undefined)) {
+      const i = incidenciaDoRascunho(c);
+      frases.push(
+        i.inss || i.irrf || i.fgts
+          ? `${c.nome} entra no cálculo de ${textoDaIncidencia(i).replace(/^só /, "")}`
+          : `${c.nome} fora de INSS, IRRF e FGTS`,
+      );
+    }
   }
+  // Trocar duas de lugar é uma mudança só, do grupo.
+  for (const g of GRUPOS_DA_COLUNA)
+    if (
+      ordemMudou(originais, r, g.id) &&
+      !(
+        r.novas.some((n) => n.grupo === g.id) &&
+        mesmaSequencia(originais, r, g.id)
+      )
+    )
+      frases.push(`nova ordem em ${g.rotulo}`);
   return { quantas: frases.length, frases };
 }
 
@@ -217,6 +330,9 @@ export function incidenciaDoRascunho(c: {
   return {
     inss,
     irrf: c.incideIrrf ?? s.irrf,
-    fgts: c.incideFgts ?? (c.incideInss !== null ? inss : s.fgts),
+    // Sem marca, o FGTS acompanha o INSS, menos onde a tabela os separa.
+    fgts:
+      c.incideFgts ??
+      (c.incideInss !== null && s.fgts === s.inss ? inss : s.fgts),
   };
 }

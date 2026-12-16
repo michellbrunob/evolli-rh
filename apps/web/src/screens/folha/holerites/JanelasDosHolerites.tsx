@@ -68,7 +68,7 @@ export function JanelaDeConferirTodos({
 }: Janela & {
   readonly prontos: readonly Holerite[];
   readonly comDiferenca: readonly Holerite[];
-  /** Têm aviso: só um a um. */
+  /** Têm aviso ou foram ligados pelo RH: só um a um. */
   readonly outros: number;
 }) {
   const { ocupado, erro, agir } = useAcao();
@@ -116,19 +116,19 @@ export function JanelaDeConferirTodos({
         <p>
           {prontos.length === 0
             ? "Nenhum holerite está pronto para conferir em lote."
-            : `${plural(prontos.length, "holerite está pronto", "holerites estão prontos")}: pessoa identificada, mês e empresa certos e líquido igual ao da folha.`}
+            : `${plural(prontos.length, "holerite está pronto", "holerites estão prontos")}: pessoa identificada, mês e empresa certos e valores iguais aos da folha.`}
         </p>
         {comDiferenca.length > 0 ? (
           <p className="folha__nota folha__nota--alerta">
             <IconeAviso tamanho={16} />
             <span>
-              {`${plural(comDiferenca.length, "holerite tem", "holerites têm")} o líquido diferente do da folha. Confirme com a contabilidade antes de conferir.`}
+              {`${plural(comDiferenca.length, "holerite tem", "holerites têm")} valores diferentes dos da folha. Confirme com a contabilidade antes de conferir.`}
             </span>
           </p>
         ) : null}
         {outros > 0 ? (
           <p className="folha__suave">
-            {`${plural(outros, "holerite tem outro aviso e fica", "holerites têm outros avisos e ficam")} para conferir um a um.`}
+            {`${plural(outros, "holerite tem aviso ou foi ligado pelo RH e fica", "holerites têm aviso ou foram ligados pelo RH e ficam")} para conferir um a um.`}
           </p>
         ) : null}
         <ErroDaJanela erro={erro} />
@@ -610,7 +610,7 @@ export function PainelDasVersoes({
                         ? "success"
                         : h.situacao === "retirado"
                           ? "warning"
-                          : h.situacao === "substituido"
+                          : ["substituido", "descartado"].includes(h.situacao)
                             ? "neutral"
                             : "info"
                     }
@@ -623,7 +623,7 @@ export function PainelDasVersoes({
                 </span>
                 {h.conferidoEm ? (
                   <span className="folha__suave">
-                    {`Conferido em ${formatarInstante(h.conferidoEm)}${h.conferidoComDiferenca ? ", com diferença no líquido" : ""}`}
+                    {`Conferido em ${formatarInstante(h.conferidoEm)}${h.conferidoComDiferenca ? ", com diferença" : ""}`}
                   </span>
                 ) : null}
                 {h.publicadoEm ? (

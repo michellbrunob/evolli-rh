@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../../../components";
 import { plural } from "../../../format/plural";
+import { IconeFolha } from "../../../ui/icones";
 import { Esqueleto } from "../../../ui/movimento";
 import { mensagemDoErro } from "../textosDaFolha";
 import { type PdfAberto, abrirPdf, desenharPagina } from "./pdfNoNavegador";
@@ -59,6 +60,66 @@ function Pagina({
         </p>
       ) : null}
     </>
+  );
+}
+
+const LARGURA_DA_MINIATURA = 56;
+
+/**
+ * A primeira página, pequena, ao lado do que falta ligar. Só abre o PDF
+ * quando aparece na tela; se não der, fica o ícone.
+ */
+export function MiniaturaDoPdf({
+  ler,
+}: {
+  readonly ler: () => Promise<Uint8Array>;
+}) {
+  const caixa = useRef<HTMLSpanElement>(null);
+  const tela = useRef<HTMLCanvasElement>(null);
+  const [pronta, setPronta] = useState(false);
+  const lerRef = useRef(ler);
+  lerRef.current = ler;
+  useEffect(() => {
+    const alvo = caixa.current;
+    if (!alvo || typeof IntersectionObserver === "undefined") return;
+    let vale = true;
+    const o = new IntersectionObserver((vistos) => {
+      if (!vistos.some((v) => v.isIntersecting)) return;
+      o.disconnect();
+      void (async () => {
+        let pdf: PdfAberto | null = null;
+        try {
+          pdf = await abrirPdf(await lerRef.current());
+          const nova = document.createElement("canvas");
+          await desenharPagina(pdf, 1, nova, LARGURA_DA_MINIATURA);
+          const destino = tela.current;
+          if (!vale || !destino) return;
+          destino.width = nova.width;
+          destino.height = nova.height;
+          destino.getContext("2d")?.drawImage(nova, 0, 0);
+          setPronta(true);
+        } catch {
+          // Fica o ícone: "Ver" mostra o motivo.
+        } finally {
+          pdf?.fechar();
+        }
+      })();
+    });
+    o.observe(alvo);
+    return () => {
+      vale = false;
+      o.disconnect();
+    };
+  }, []);
+  return (
+    <span ref={caixa} className="holerites__miniatura" aria-hidden="true">
+      <canvas
+        ref={tela}
+        className="holerites__miniatura-pagina"
+        hidden={!pronta}
+      />
+      {pronta ? null : <IconeFolha tamanho={20} />}
+    </span>
   );
 }
 

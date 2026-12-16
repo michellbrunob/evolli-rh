@@ -40,6 +40,7 @@ vi.mock("./VisorDePdf", () => ({
   VisorDePdf: ({ nome }: { nome: string }) => (
     <div role="region" aria-label={nome} />
   ),
+  MiniaturaDoPdf: () => null,
 }));
 
 beforeAll(() => {
@@ -84,7 +85,7 @@ function clienteFalso(dados: HoleritesDaFolha) {
       semAviso: 0,
     }),
     retirar: vi.fn().mockResolvedValue({ retirados: 1 }),
-    lembrar: vi.fn().mockResolvedValue({ lembrados: 1, semAcesso: 0 }),
+    lembrar: vi.fn().mockResolvedValue({ lembrados: 1, semAcesso: 1 }),
   };
 }
 
@@ -213,7 +214,9 @@ describe("T258 — lista dos holerites", () => {
       await screen.findByRole("button", { name: "Conferir em lote (3)" }),
     );
     const janela = await screen.findByRole("dialog");
-    expect(janela).toHaveTextContent("1 holerite tem outro aviso");
+    expect(janela).toHaveTextContent(
+      "1 holerite tem aviso ou foi ligado pelo RH",
+    );
     fireEvent.click(
       within(janela).getByRole("button", {
         name: "Conferir também os com diferença (1)",
@@ -394,6 +397,102 @@ describe("T258 — lista dos holerites", () => {
     );
   });
 
+  it("página com várias pessoas não é ligada a ninguém", async () => {
+    montar(
+      folhaComHolerites([
+        h("s", {
+          colaboradorId: null,
+          leitura: l({ via: null, motivoSemDono: "listagem" }),
+        }),
+        h("t", {
+          colaboradorId: null,
+          paginas: [2],
+          leitura: l({ via: null, motivoSemDono: "varias_pessoas_na_pagina" }),
+        }),
+      ]),
+    );
+    expect(await screen.findByText("Resumo da folha")).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Ver:/ })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /^Ligar/ })).toBeNull();
+  });
+
+  it("descartar a página sem sair da janela de ligar", async () => {
+    montar(
+      folhaComHolerites([
+        h("s", {
+          colaboradorId: null,
+          leitura: l({ via: null, motivoSemDono: "sem_cpf" }),
+        }),
+      ]),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Ligar a alguém/ }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Descartar a página",
+      }),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "Descartar esta página?" }),
+    ).toBeInTheDocument();
+  });
+
+  it("acha pelo CPF, sem levar o CPF para a lista", async () => {
+    const cliente = montar(folhaComHolerites([h("a")]));
+    const busca = await screen.findByRole("searchbox", {
+      name: "Buscar pessoa",
+    });
+    fireEvent.change(busca, { target: { value: "111.444.777-35" } });
+    expect(await linhaDe("Bia")).toBeInTheDocument();
+    expect(screen.queryByRole("rowheader", { name: /Ana/ })).toBeNull();
+    expect(cliente.cadastro).toHaveBeenCalledTimes(1);
+  });
+
+  it("desmarcar conferido pela lista; só com retirado, nada a baixar", async () => {
+    const cliente = montar(
+      folhaComHolerites([
+        h("a", { situacao: "conferido" }),
+        h("b", { colaboradorId: BIA, situacao: "retirado" }),
+      ]),
+    );
+    await acao("Ações de Ana Sintética", /^Desmarcar conferido/);
+    await waitFor(() =>
+      expect(cliente.mudarSituacao).toHaveBeenCalledWith("f1", {
+        ids: ["a"],
+        acao: "desconferir",
+      }),
+    );
+  });
+
+  it("só retirados: “Baixar todos” fica desativado", async () => {
+    montar(folhaComHolerites([h("b", { situacao: "retirado" })]));
+    fireEvent.keyDown(
+      await screen.findByRole("button", { name: "Mais ações dos holerites" }),
+      { key: "Enter" },
+    );
+    expect(
+      await screen.findByRole("menuitem", { name: /^Baixar todos/ }),
+    ).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("o histórico mostra a versão removida", async () => {
+    montar(
+      folhaComHolerites([
+        h("v1", {
+          situacao: "descartado",
+          encerradoEm: "2026-12-15T13:00:00.000Z",
+          motivo: "Removido pelo RH",
+        }),
+        h("v2", { versao: 2 }),
+      ]),
+    );
+    await acao("Ações de Ana Sintética", /^Histórico/);
+    const painel = await screen.findByRole("dialog");
+    expect(within(painel).getByText("Versão 1")).toBeInTheDocument();
+    expect(within(painel).getByText(/Removido em/)).toBeInTheDocument();
+  });
+
   it("lembrar só quem acessa o Portal e não abriu", async () => {
     const cliente = montar(
       folhaComHolerites([
@@ -409,6 +508,13 @@ describe("T258 — lista dos holerites", () => {
     );
     await waitFor(() =>
       expect(cliente.lembrar).toHaveBeenCalledWith("f1", "mensal"),
+    );
+    await waitFor(() =>
+      expect(onAviso).toHaveBeenCalledWith(
+        "1 lembrete enviado",
+        "sucesso",
+        "1 pessoa não recebeu: falta o acesso ao Portal ou o e-mail.",
+      ),
     );
   });
 });
@@ -426,7 +532,9 @@ describe("T258 — conferência", () => {
       await screen.findByRole("heading", { name: "Ana Sintética", level: 1 }),
     ).toBeInTheDocument();
     expect(screen.getByText("1 de 2")).toBeInTheDocument();
-    expect(screen.getByText(/100,00 menor que o da folha/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Líquido a receber: R\$\s100,00 a menos no holerite/),
+    ).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Conferido mesmo assim" }),
     );
@@ -438,6 +546,44 @@ describe("T258 — conferência", () => {
       }),
     );
     await waitFor(() => expect(rotaAtual.colaboradorId).toBe(BIA));
+  });
+
+  it("diferença só nos proventos também pede confirmação e aparece no selo", async () => {
+    montar(
+      folhaComHolerites([
+        h("a", {
+          diferenca: true,
+          leitura: l({ proventos: 310000, descontos: 60000 }),
+        }),
+      ]),
+      { parte: "conferir", colaboradorId: ANA },
+    );
+    expect(
+      await screen.findByText("Valores diferentes da folha"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Proventos: R\$\s100,00 a mais no holerite/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Líquido a receber:/)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Conferido mesmo assim" }),
+    ).toBeInTheDocument();
+  });
+
+  it("baixa com o nome do tipo do holerite", async () => {
+    montar(folhaComHolerites([h("f", { tipo: "ferias" })]), {
+      parte: "conferir",
+      tipo: "ferias",
+      colaboradorId: ANA,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Baixar PDF" }));
+    await waitFor(() =>
+      expect(baixarArquivo).toHaveBeenCalledWith(
+        expect.anything(),
+        "ferias-ana-sintetica-2026-12.pdf",
+        "application/pdf",
+      ),
+    );
   });
 
   it("a última conferida volta à lista", async () => {
@@ -503,6 +649,20 @@ describe("T258 — envio", () => {
     );
   });
 
+  it("tirar o primeiro de dois iguais põe o outro no lugar", async () => {
+    montar(folhaComHolerites([]), { parte: "enviar" });
+    const bytes = await folha();
+    fireEvent.change(await screen.findByLabelText("PDFs da contabilidade"), {
+      target: { files: [arquivo("um.pdf", bytes), arquivo("dois.pdf", bytes)] },
+    });
+    expect(await screen.findByText(/Igual a um\.pdf/)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Tirar um.pdf do envio" }),
+    );
+    expect(await screen.findByText(/2 páginas/)).toBeInTheDocument();
+    expect(screen.queryByText(/Igual a/)).toBeNull();
+  });
+
   it("outro mês: pergunta antes; cancelar não envia nada", async () => {
     const cliente = montar(folhaComHolerites([]), { parte: "enviar" });
     await escolher(await folha("11/2026"));
@@ -554,8 +714,8 @@ describe("T258 — PDF de uma pessoa", () => {
     return janela;
   };
 
-  it("de outra pessoa não passa", async () => {
-    montar(semAna());
+  it("de outra pessoa não passa; dá para ligar a quem ele é", async () => {
+    const cliente = montar(semAna());
     const janela = await escolher("111.444.777-35");
     expect(await within(janela).findByRole("alert")).toHaveTextContent(
       "Este PDF é de Bia Sintética.",
@@ -563,6 +723,14 @@ describe("T258 — PDF de uma pessoa", () => {
     expect(
       within(janela).getByRole("button", { name: "Enviar para conferência" }),
     ).toBeDisabled();
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Ligar a Bia Sintética" }),
+    );
+    await waitFor(() => expect(cliente.enviarItem).toHaveBeenCalledTimes(1));
+    expect(cliente.enviarItem.mock.calls[0]![4]).toMatchObject({
+      colaboradorId: BIA,
+      leitura: { via: "cpf" },
+    });
   });
 
   it("sem identificação: só depois de a pessoa confirmar", async () => {

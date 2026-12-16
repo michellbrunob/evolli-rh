@@ -105,4 +105,36 @@ describe("T258 — colunas da folha (tela)", () => {
     });
     expect(corpo.novas[0]).not.toHaveProperty("chaveLocal");
   });
+
+  it("marcar o que a tabela já marcava não é mudança; o efeito é que conta", () => {
+    const o = [coluna({ ativa: true })];
+    const com = (p: Partial<RubricaDaFolha>) => ({
+      colunas: [coluna({ ativa: true, ...p })],
+      novas: [],
+      excluir: [],
+    });
+    expect(
+      mudancasDoRascunho(
+        o,
+        com({ incideInss: true, incideIrrf: true, incideFgts: true }),
+      ),
+    ).toEqual([]);
+    const r = com({ incideInss: false, incideFgts: false });
+    expect(mudancasDoRascunho(o, r)).toEqual([
+      { id: "c1", incideInss: false, incideFgts: false },
+    ]);
+    expect(resumoDoRascunho(o, r).frases).toEqual([
+      "Bônus entra no cálculo de IRRF",
+    ]);
+  });
+
+  it("a tabela cobre as mesmas variações de nome do servidor", () => {
+    const i = (nome: string) =>
+      textoDaIncidencia(sugestaoDeIncidencia(nome, "ganhos", "moeda"));
+    expect(i("Aviso indenizável")).toBe("só FGTS");
+    expect(i("Complementação de auxílio-doença")).toBe("só IRRF");
+    expect(i("Reembolsos")).toBe("nenhum dos três");
+    expect(i("Salário-família")).toBe("nenhum dos três");
+    expect(i("Adicional Babaçu")).toBe("INSS, IRRF e FGTS");
+  });
 });

@@ -3,7 +3,7 @@
  * páginas sem dono, filtros e o que fazer com cada pessoa. Quem só consulta
  * (financeiro) vê a situação, sem abrir o PDF.
  */
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
   registrarExportacao,
@@ -47,28 +47,32 @@ import {
   JanelaDeRetirar,
   PainelDasVersoes,
 } from "./JanelasDosHolerites";
-import { VisorDePdf } from "./VisorDePdf";
+import { MiniaturaDoPdf, VisorDePdf } from "./VisorDePdf";
+import { cpfDaBusca } from "../regrasDaPlanilha";
 import {
   type FiltroDaLista,
   type LinhaDaLista,
   abasDosTipos,
-  avisosDeAtencao,
+  deVariasPessoas,
   emConferencia,
   ligacoesSugeridas,
   linhasDaLista,
   naBusca,
+  naoAbriu,
   noFiltroDaLista,
   nomeParaArquivo,
   numerosDosHolerites,
   semDono,
   semPendencia,
   soDiferenca,
+  valoresComparados,
 } from "./regrasDosHolerites";
 import {
   ACESSO_AO_PORTAL,
   FILTRO_DA_LISTA,
   MOTIVO_SEM_DONO,
   TIPO_DE_HOLERITE,
+  arquivoDoHolerite,
   doMes,
   paginasNoTexto,
   seloDaLinha,
@@ -89,6 +93,40 @@ type Janela =
       readonly tipo: "ligar" | "ver" | "descartar_pagina";
       readonly holerite: Holerite;
     };
+
+/** Quem recebe holerite, por tipo de contrato (o início, sem nada enviado). */
+const CONTRATOS: readonly {
+  readonly rotulo: string;
+  readonly texto: string;
+  readonly recebe: boolean;
+  readonly cabe: (tipo: string | null) => boolean;
+}[] = [
+  {
+    rotulo: "CLT e aprendiz",
+    texto: "Recebem o holerite do mês.",
+    recebe: true,
+    cabe: (t) => t === "clt" || t === "aprendiz",
+  },
+  {
+    rotulo: "Estágio",
+    texto: "Recebe o recibo da bolsa.",
+    recebe: true,
+    cabe: (t) => t === "estagio",
+  },
+  {
+    rotulo: "PJ",
+    texto: "Não recebe holerite: emite nota fiscal.",
+    recebe: false,
+    cabe: (t) => t === "pj",
+  },
+  {
+    rotulo: "Outros contratos",
+    texto: "Recebem o documento que a contabilidade gerar.",
+    recebe: true,
+    cabe: (t) =>
+      t === null || !["clt", "aprendiz", "estagio", "pj"].includes(t),
+  },
+];
 
 const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
@@ -136,14 +174,46 @@ export function ListaDeHolerites({
   const conferidas = linhas.filter((l) => l.atual?.situacao === "conferido");
   const pendentes = emConf.filter((h) => h.situacao === "em_conferencia");
   const naoAbriram = linhas.filter(
-    (l) =>
-      l.noPortal !== null &&
-      l.noPortal.vistoEm === null &&
-      l.pessoa.portal === "no_portal",
+    (l) => naoAbriu(l) && l.pessoa.portal === "no_portal",
+  );
+  const paraBaixar = linhas.filter(
+    (l) => l.atual !== null && l.atual.situacao !== "retirado",
   );
   const sugestoes = ligacoesSugeridas(dados, tipo);
+
+  // CPF inteiro na busca: o cadastro só é lido quando alguém procura por ele.
+  const cpf = operar ? cpfDaBusca(busca) : null;
+  const [cpfs, setCpfs] = useState<ReadonlyMap<string, string> | null>(null);
+  const procurarCpf = cpf !== null && cpfs === null;
+  useEffect(() => {
+    if (!procurarCpf) return;
+    let vale = true;
+    cliente
+      .cadastro(folhaId)
+      .then((c) => {
+        if (vale)
+          setCpfs(
+            new Map(
+              c.pessoas.map((p) => [
+                p.colaboradorId,
+                (p.cpf ?? "").replace(/\D/g, ""),
+              ]),
+            ),
+          );
+      })
+      .catch(() => {
+        if (vale) setCpfs(new Map());
+      });
+    return () => {
+      vale = false;
+    };
+  }, [cliente, folhaId, procurarCpf]);
   const filtradas = linhas.filter(
-    (l) => noFiltroDaLista(l, filtro) && naBusca(l.pessoa, busca),
+    (l) =>
+      noFiltroDaLista(l, filtro) &&
+      (cpf
+        ? cpfs?.get(l.pessoa.colaboradorId) === cpf
+        : naBusca(l.pessoa, busca)),
   );
   const semNada = dados.holerites.length === 0 && dados.pelaFicha.length === 0;
 
@@ -171,7 +241,20 @@ export function ListaDeHolerites({
     ).alterados;
 
   const nomeNoComputador = (l: LinhaDaLista, h: Holerite) =>
-    `${tipo === "mensal" ? "holerite" : nomeParaArquivo(TIPO_DE_HOLERITE[h.tipo].rotulo)}-${nomeParaArquivo(l.pessoa.nome)}-${dados.competencia}.pdf`;
+    arquivoDoHolerite(h.tipo, l.pessoa.nome, dados.competencia);
+
+  async function desconferir(l: LinhaDaLista, h: Holerite) {
+    try {
+      await cliente.mudarSituacao(folhaId, {
+        ids: [h.id],
+        acao: "desconferir",
+      });
+      onAviso(`O holerite de ${l.pessoa.nome} voltou para a conferência`);
+    } catch (e) {
+      onAviso(mensagemDoErro(e, "Não foi possível desmarcar."), "erro");
+    }
+    void onMudou();
+  }
 
   async function baixarUm(l: LinhaDaLista, h: Holerite) {
     try {
@@ -186,9 +269,7 @@ export function ListaDeHolerites({
   }
 
   async function baixarTodos() {
-    const lista = linhas.filter(
-      (l) => l.atual !== null && l.atual.situacao !== "retirado",
-    );
+    const lista = paraBaixar;
     if (baixando || lista.length === 0) return;
     setBaixando(true);
     try {
@@ -263,6 +344,13 @@ export function ListaDeHolerites({
         rotulo: "Baixar PDF",
         aoEscolher: () => void baixarUm(l, h),
       });
+      if (h.situacao === "conferido")
+        itens.push({
+          id: "desconferir",
+          rotulo: "Desmarcar conferido",
+          descricao: "Volta para a conferência",
+          aoEscolher: () => void desconferir(l, h),
+        });
     }
     if (l.versoes.length > 0)
       itens.push({
@@ -307,7 +395,7 @@ export function ListaDeHolerites({
       rotulo: "Baixar todos (.zip)",
       descricao: "Um PDF por pessoa",
       icone: <IconeBaixarArquivo tamanho={18} />,
-      desabilitado: baixando || !linhas.some((l) => l.atual !== null),
+      desabilitado: baixando || paraBaixar.length === 0,
       aoEscolher: () => void baixarTodos(),
     },
     {
@@ -465,30 +553,27 @@ export function ListaDeHolerites({
             <h2 id="holerites-recebem">Quem recebe holerite nesta folha</h2>
           </div>
           <ul className="folha__lista" aria-labelledby="holerites-recebem">
-            <li>
-              <span className="folha__item">
-                <strong>CLT, aprendiz e estágio</strong>
-                <span className="folha__suave">
-                  Recebem o holerite (no estágio, o recibo da bolsa).
-                </span>
-              </span>
-              <StatusBadge variant="info">
-                {pessoasNoTexto(linhas.filter((l) => l.pessoa.recebe).length)}
-              </StatusBadge>
-            </li>
-            {linhas.some((l) => !l.pessoa.recebe) ? (
-              <li>
-                <span className="folha__item">
-                  <strong>PJ</strong>
-                  <span className="folha__suave">
-                    Não recebe holerite: emite nota fiscal.
+            {CONTRATOS.map((k) => {
+              const n = linhas.filter((l) =>
+                k.cabe(l.pessoa.tipoVinculo),
+              ).length;
+              return n > 0 ? (
+                <li key={k.rotulo}>
+                  <span className="folha__item">
+                    <strong>{k.rotulo}</strong>
+                    <span className="folha__suave">{k.texto}</span>
                   </span>
+                  <StatusBadge variant={k.recebe ? "info" : "neutral"}>
+                    {pessoasNoTexto(n)}
+                  </StatusBadge>
+                </li>
+              ) : null;
+            })}
+            {linhas.length === 0 ? (
+              <li>
+                <span className="folha__suave">
+                  Ainda não há ninguém nesta folha.
                 </span>
-                <StatusBadge>
-                  {pessoasNoTexto(
-                    linhas.filter((l) => !l.pessoa.recebe).length,
-                  )}
-                </StatusBadge>
               </li>
             ) : null}
           </ul>
@@ -612,6 +697,11 @@ export function ListaDeHolerites({
               const onde = paginasNoTexto(h);
               return (
                 <li key={h.id}>
+                  {operar ? (
+                    <MiniaturaDoPdf
+                      ler={() => cliente.arquivo(folhaId, h.id)}
+                    />
+                  ) : null}
                   <span className="folha__item">
                     <strong>{motivo.rotulo}</strong>
                     <span className="folha__suave">{motivo.texto}</span>
@@ -628,15 +718,18 @@ export function ListaDeHolerites({
                       >
                         Ver
                       </Button>
-                      <Button
-                        variant="secondary"
-                        aria-label={`Ligar a alguém: ${onde}`}
-                        onClick={() =>
-                          setJanela({ tipo: "ligar", holerite: h })
-                        }
-                      >
-                        Ligar a alguém
-                      </Button>
+                      {/* Salário de colegas na página: não vai para ninguém. */}
+                      {deVariasPessoas(h) ? null : (
+                        <Button
+                          variant="secondary"
+                          aria-label={`Ligar a alguém: ${onde}`}
+                          onClick={() =>
+                            setJanela({ tipo: "ligar", holerite: h })
+                          }
+                        >
+                          Ligar a alguém
+                        </Button>
+                      )}
                       <Button
                         variant="subtle"
                         aria-label={`Descartar: ${onde}`}
@@ -684,7 +777,9 @@ export function ListaDeHolerites({
             type="search"
             className="folha__busca"
             aria-label="Buscar pessoa"
-            placeholder="Nome ou matrícula"
+            placeholder={
+              operar ? "Nome, matrícula ou CPF" : "Nome ou matrícula"
+            }
             value={busca}
             onChange={(e) => {
               setBusca(e.target.value);
@@ -734,7 +829,9 @@ export function ListaDeHolerites({
               {filtradas.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="folha__suave">
-                    Ninguém com esse filtro.
+                    {procurarCpf
+                      ? "Procurando pelo CPF…"
+                      : "Ninguém com esse filtro."}
                   </td>
                 </tr>
               ) : null}
@@ -784,7 +881,11 @@ export function ListaDeHolerites({
                         {h && h.leitura.liquido !== null
                           ? formatarCentavos(h.leitura.liquido)
                           : "—"}
-                        {h?.diferenca && l.pessoa.liquido !== null ? (
+                        {h &&
+                        l.pessoa.liquido !== null &&
+                        valoresComparados(h, l.pessoa).some(
+                          (v) => v.id === "liquido" && v.difere,
+                        ) ? (
                           <span className="holerites__da-folha">
                             {`Folha: ${formatarCentavos(l.pessoa.liquido)}`}
                           </span>
@@ -914,7 +1015,8 @@ function JanelaAberta({
           prontos={partes.pendentes.filter(semPendencia)}
           comDiferenca={partes.pendentes.filter(soDiferenca)}
           outros={
-            partes.pendentes.filter((h) => avisosDeAtencao(h).length > 0).length
+            partes.pendentes.filter((h) => !semPendencia(h) && !soDiferenca(h))
+              .length
           }
         />
       );
@@ -942,6 +1044,9 @@ function JanelaAberta({
             else
               onFeito(
                 plural(r.lembrados, "lembrete enviado", "lembretes enviados"),
+                r.semAcesso > 0
+                  ? `${plural(r.semAcesso, "pessoa não recebeu: falta o acesso ao Portal ou o e-mail", "pessoas não receberam: falta o acesso ao Portal ou o e-mail")}.`
+                  : undefined,
               );
           }}
           onFechar={onFechar}
@@ -1070,6 +1175,15 @@ function JanelaAberta({
           folhaId={folhaId}
           dados={dados}
           holerite={janela.holerite}
+          onDescartar={
+            janela.holerite.colaboradorId === null
+              ? () =>
+                  onJanela({
+                    tipo: "descartar_pagina",
+                    holerite: janela.holerite,
+                  })
+              : null
+          }
           onFechar={onFechar}
           onFeito={onFeito}
         />

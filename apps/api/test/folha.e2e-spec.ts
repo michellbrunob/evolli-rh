@@ -1412,6 +1412,50 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
         }),
       ).rejects.toThrow();
     });
+
+    it("a coluna nova nasce na posição pedida e pode nascer escondida", async () => {
+      const antes = await liquidoP1();
+      let c = await colunas();
+      const grupo = (l: Colunas) =>
+        l.colunas
+          .filter((x) => (x as { grupo?: string }).grupo === "adicionais")
+          .sort(
+            (a, b) =>
+              (a as unknown as { ordem: number }).ordem -
+              (b as unknown as { ordem: number }).ordem,
+          )
+          .map((x) => x.id);
+      const eram = grupo(c);
+      const nova = {
+        nome: "Verba escondida",
+        grupo: "adicionais",
+        ordem: 2,
+        ativa: false,
+      };
+      for (const errada of [{ ordem: 0 }, { ativa: "sim" }])
+        await post("/v1/folha/colunas", rhA)
+          .send({ versao: c.versao, novas: [{ ...nova, ...errada }] })
+          .expect(422);
+      const f = await detalhe(marcoId);
+      const r = await post("/v1/folha/colunas", rhA)
+        .send({
+          versao: c.versao,
+          // Como a tela manda: as de baixo descem uma posição.
+          mudancas: eram.slice(1).map((id, i) => ({ id, ordem: i + 3 })),
+          novas: [{ ...nova, valorParaTodos: 777 }],
+          folha: { id: marcoId, versao: f.versao },
+        })
+        .expect(200);
+      c = r.body as Colunas;
+      const criada = c.colunas.find((x) => x.nome === nova.nome)!;
+      expect(criada).toMatchObject({ ativa: false });
+      expect(grupo(c)).toEqual([eram[0], criada.id, ...eram.slice(1)]);
+      // Escondida não conta nos totais.
+      expect(await liquidoP1()).toBe(antes);
+      await post("/v1/folha/colunas", rhA)
+        .send({ versao: c.versao, excluir: [criada.id] })
+        .expect(200);
+    });
   });
 
   describe("paridade — planilha (entrega 3)", () => {

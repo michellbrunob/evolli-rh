@@ -180,6 +180,19 @@ export function EnviarHolerites({
     void verificar(a, senha);
   };
 
+  /** Tira do envio; o repetido dele, se houver, entra no lugar. */
+  const tirar = (a: ArquivoDoEnvio) => {
+    a.pdf?.fechar();
+    mudarLista(agora.current.filter((x) => x.id !== a.id));
+    const igual =
+      a.situacao === "pronto"
+        ? agora.current.find(
+            (x) => x.situacao === "repetido" && x.impressao === a.impressao,
+          )
+        : undefined;
+    if (igual) reabrir({ ...igual, igualA: null });
+  };
+
   const bons = prontos(arquivos);
   const ruins = comProblema(arquivos);
   const verificando = arquivos.some((a) => a.situacao === "verificando");
@@ -324,11 +337,15 @@ export function EnviarHolerites({
       {etapa.tela === "lendo" ? (
         <PassosDoEnvio
           atual="lendo"
+          feitos={etapa.feitas}
+          total={etapa.total}
           texto={`Página ${Math.min(etapa.feitas + 1, etapa.total)} de ${etapa.total}`}
         />
       ) : etapa.tela === "guardando" ? (
         <PassosDoEnvio
           atual="guardando"
+          feitos={etapa.feitos}
+          total={etapa.total}
           texto={`${etapa.feitos} de ${plural(etapa.total, "PDF", "PDFs")}`}
         />
       ) : etapa.tela === "fim" ? (
@@ -494,12 +511,7 @@ export function EnviarHolerites({
                           className="folha__botao-icone"
                           aria-label={`Tirar ${a.nome} do envio`}
                           title="Tirar do envio"
-                          onClick={() => {
-                            a.pdf?.fechar();
-                            mudarLista(
-                              agora.current.filter((x) => x.id !== a.id),
-                            );
-                          }}
+                          onClick={() => tirar(a)}
                         >
                           <IconeRemover tamanho={18} />
                         </button>

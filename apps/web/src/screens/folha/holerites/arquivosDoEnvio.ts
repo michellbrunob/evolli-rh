@@ -212,7 +212,8 @@ export async function verificarArquivo(
   const impressao = arquivo.impressao ?? (await impressaoDe(bytes));
   const igualA = jaNoEnvio.get(impressao) ?? null;
   if (igualA !== null)
-    return { ...arquivo, impressao, igualA, situacao: "repetido", bytes: null };
+    // Guarda o conteúdo: se o primeiro sair do envio, este entra no lugar.
+    return { ...arquivo, impressao, igualA, situacao: "repetido" };
   try {
     const pdf = await abrirPdf(bytes, senha);
     return {

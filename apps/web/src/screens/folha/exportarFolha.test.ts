@@ -101,8 +101,8 @@ describe("T258 (entrega 6) — planilha do mês e do ano", () => {
       "Ganhos",
       "",
       "",
-      "Adicionais",
       "Descontos",
+      "Adicionais",
       "Empresa",
       "Resultado",
       "",
@@ -144,11 +144,7 @@ describe("T258 (entrega 6) — planilha do mês e do ano", () => {
 
   it("o arquivo do mês tem as três abas e nenhum CPF", async () => {
     const abas = await lerAbasXlsx(planilhaDaFolha(dadosSinteticos()));
-    expect(Object.keys(abas)).toEqual([
-      "Folha",
-      "Por coluna",
-      "Conferência",
-    ]);
+    expect(Object.keys(abas)).toEqual(["Folha", "Por coluna", "Conferência"]);
     const texto = JSON.stringify(abas);
     expect(texto).toContain("Sem salário base");
     expect(texto).not.toContain("CPF");

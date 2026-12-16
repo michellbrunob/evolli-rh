@@ -1589,7 +1589,11 @@ describe("T258 — colunas da folha (entrega 2)", () => {
     const mostrar = await screen.findByRole("checkbox", {
       name: "Bônus aparece na folha",
     });
-    expect(screen.getByText("Nenhuma alteração")).toBeInTheDocument();
+    // Sem alteração, o rodapé não cobre a lista.
+    expect(
+      screen.queryByRole("region", { name: "Salvar as colunas" }),
+    ).toBeNull();
+    expect(screen.getByText("2 de 3 na planilha")).toBeInTheDocument();
     // Salário base, INSS e FGTS aparecem sempre (sem caixa de marcar).
     expect(
       screen.queryByRole("checkbox", { name: "Salário base aparece na folha" }),
@@ -1627,7 +1631,8 @@ describe("T258 — colunas da folha (entrega 2)", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Descer Horas extras" }),
     );
-    expect(screen.getByText(/mudou de posição/)).toBeInTheDocument();
+    expect(screen.getByText(/nova ordem em Adicionais/)).toBeInTheDocument();
+    expect(screen.getByText("1 alteração não salva")).toBeInTheDocument();
     // Não cabe incidência em descontos.
     expect(screen.queryByRole("checkbox", { name: /em INSS$/ })).toBeNull();
   });
@@ -1696,7 +1701,7 @@ describe("T258 — colunas da folha (entrega 2)", () => {
 
   it("nome repetido ou do sistema é recusado na janela", async () => {
     montar("#/folha/colunas");
-    const secao = await screen.findByRole("region", { name: "Ganhos" });
+    const secao = await screen.findByRole("region", { name: "Adicionais" });
     fireEvent.click(within(secao).getByRole("button", { name: "Nova coluna" }));
     const janela = await screen.findByRole("dialog");
     const nome = within(janela).getByRole("textbox", {
@@ -1707,14 +1712,16 @@ describe("T258 — colunas da folha (entrega 2)", () => {
       within(janela).getByRole("button", { name: "Adicionar coluna" }),
     );
     expect(
-      await within(janela).findByText("Já existe uma coluna com esse nome."),
+      await within(janela).findByText(
+        "Já existe uma coluna com esse nome em Adicionais.",
+      ),
     ).toBeInTheDocument();
     fireEvent.change(nome, { target: { value: "IRRF" } });
     fireEvent.click(
       within(janela).getByRole("button", { name: "Adicionar coluna" }),
     );
     expect(
-      await within(janela).findByText("Esse nome é de uma coluna do sistema."),
+      await within(janela).findByText(/Esse nome é de uma coluna do sistema/),
     ).toBeInTheDocument();
     // Sem folha aberta, não há "mesmo valor para todos".
     expect(
@@ -1774,7 +1781,81 @@ describe("T258 — colunas da folha (entrega 2)", () => {
     expect(
       screen.getByRole("checkbox", { name: "Bônus aparece na folha" }),
     ).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Salvar" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Salvar" })).toBeNull();
+  });
+
+  it("a nova coluna anda, muda de incidência e pode nascer escondida antes de salvar", async () => {
+    montar("#/folha/colunas");
+    const secao = await screen.findByRole("region", { name: "Adicionais" });
+    fireEvent.click(within(secao).getByRole("button", { name: "Nova coluna" }));
+    const janela = await screen.findByRole("dialog");
+    fireEvent.change(
+      within(janela).getByRole("textbox", { name: /Nome da coluna/ }),
+      { target: { value: "Salário base do mês" } },
+    );
+    expect(
+      within(janela).getByRole("columnheader", { name: "Salário base do mês" }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(janela).getByRole("button", { name: "Adicionar coluna" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Subir Salário base do mês" }),
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "FGTS em Salário base do mês" }),
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: "Salário base do mês aparece na folha",
+      }),
+    );
+    expect(
+      screen.getByText(
+        /nova coluna Salário base do mês em Adicionais, escondida/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/nova ordem/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(cliente.salvarColunas).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mudancas: [{ id: "r7", ordem: 4 }],
+          novas: [
+            expect.objectContaining({
+              nome: "Salário base do mês",
+              ordem: 3,
+              ativa: false,
+              incideFgts: false,
+              incideInss: true,
+            }),
+          ],
+        }),
+      ),
+    );
+  });
+
+  it("outra pessoa salvou antes: só segue recarregando", async () => {
+    cliente.salvarColunas.mockRejectedValue(
+      new ErroDaFolha(409, {
+        codigo: "colunas_mudaram",
+        mensagem: "As colunas mudaram em outra tela.",
+      }),
+    );
+    montar("#/folha/colunas");
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: "Bônus aparece na folha" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Recarregar as colunas" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("region", { name: "Salvar as colunas" }),
+      ).toBeNull(),
+    );
+    expect(cliente.colunas).toHaveBeenCalledTimes(2);
   });
 
   it("a configuração resume as colunas e leva à tela delas; a folha também", async () => {

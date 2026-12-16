@@ -10,6 +10,7 @@ import type {
   HoleritesDaFolha,
 } from "../../../api/holeritesClient";
 import { Button, Modal, StatusBadge } from "../../../components";
+import { cpfDaBusca } from "../regrasDaPlanilha";
 import { mensagemDoErro } from "../textosDaFolha";
 import { VisorDePdf } from "./VisorDePdf";
 import { impressaoDe } from "./arquivosDoEnvio";
@@ -28,6 +29,7 @@ interface Candidata {
   readonly colaboradorId: string;
   readonly nome: string;
   readonly matricula: string | null;
+  readonly cpf: string | null;
   readonly naFolha: boolean;
 }
 
@@ -99,6 +101,7 @@ export function JanelaDeLigar({
   folhaId,
   dados,
   holerite,
+  onDescartar,
   onFechar,
   onFeito,
 }: {
@@ -107,6 +110,8 @@ export function JanelaDeLigar({
   readonly dados: HoleritesDaFolha;
   /** A página sem dono, ou o holerite ligado à pessoa errada. */
   readonly holerite: Holerite;
+  /** A página não é de ninguém: descartar sem sair daqui. */
+  readonly onDescartar: (() => void) | null;
   readonly onFechar: () => void;
   readonly onFeito: (titulo: string) => void;
 }) {
@@ -121,7 +126,11 @@ export function JanelaDeLigar({
 
   // A empresa inteira: a página pode ser de alguém fora da folha do mês.
   const [pessoas, setPessoas] = useState<readonly Candidata[]>(() =>
-    dados.pessoas.map((p) => ({ ...p, naFolha: p.folhaPessoaId !== null })),
+    dados.pessoas.map((p) => ({
+      ...p,
+      cpf: null,
+      naFolha: p.folhaPessoaId !== null,
+    })),
   );
   useEffect(() => {
     let vale = true;
@@ -134,6 +143,7 @@ export function JanelaDeLigar({
               colaboradorId: p.colaboradorId,
               nome: p.nome,
               matricula: p.matriculas[0] ?? null,
+              cpf: p.cpf?.replace(/\D/g, "") ?? null,
               naFolha: p.naFolha,
             })),
           );
@@ -162,9 +172,12 @@ export function JanelaDeLigar({
         h.id !== holerite.id &&
         emConferencia(h),
     ) ?? null;
+  const cpf = cpfDaBusca(busca);
   const candidatas = pessoas
     .filter(
-      (p) => p.colaboradorId !== holerite.colaboradorId && naBusca(p, busca),
+      (p) =>
+        p.colaboradorId !== holerite.colaboradorId &&
+        (cpf ? p.cpf === cpf : naBusca(p, busca)),
     )
     .sort(
       (a, b) =>
@@ -236,6 +249,11 @@ export function JanelaDeLigar({
           </>
         ) : (
           <>
+            {onDescartar ? (
+              <Button variant="subtle" disabled={ocupado} onClick={onDescartar}>
+                Descartar a página
+              </Button>
+            ) : null}
             <Button variant="secondary" disabled={ocupado} onClick={onFechar}>
               Cancelar
             </Button>
@@ -262,7 +280,7 @@ export function JanelaDeLigar({
             type="search"
             className="folha__busca"
             aria-label="Buscar pessoa"
-            placeholder="Buscar por nome ou matrícula"
+            placeholder="Buscar por nome, matrícula ou CPF"
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
           />
@@ -300,7 +318,9 @@ export function JanelaDeLigar({
             })}
           </fieldset>
           {candidatas.length === 0 ? (
-            <p className="folha__suave">Ninguém com esse nome ou matrícula.</p>
+            <p className="folha__suave">
+              Ninguém com esse nome, matrícula ou CPF.
+            </p>
           ) : candidatas.length > VISIVEIS ? (
             <p className="folha__suave">
               {`Mostrando ${VISIVEIS} de ${candidatas.length}. Busque pelo nome para achar outra pessoa.`}

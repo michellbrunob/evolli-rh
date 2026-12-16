@@ -67,9 +67,10 @@ const INFORMACOES = [
   "Departamento",
 ] as const;
 const GRUPOS_DA_PLANILHA = [
+  // A mesma ordem da planilha na tela.
   { grupo: "ganhos", titulo: "Ganhos" },
-  { grupo: "adicionais", titulo: "Adicionais" },
   { grupo: "descontos", titulo: "Descontos" },
+  { grupo: "adicionais", titulo: "Adicionais" },
   { grupo: "empresa", titulo: "Empresa" },
 ] as const;
 const RESULTADO = [

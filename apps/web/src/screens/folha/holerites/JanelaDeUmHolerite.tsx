@@ -151,11 +151,13 @@ export function JanelaDeUmHolerite({
     !deOutra &&
     (!semDono || conferi);
 
-  async function guardar() {
-    if (!lido || !pode || ocupado) return;
+  /** `para`: a pessoa desta janela ou a que o PDF diz que é a dona. */
+  async function guardar(para = id) {
+    if (!lido || ocupado || !(para === id ? pode : deOutra)) return;
     setOcupado("guardando");
     setErro(null);
-    const base = certo ?? lido.holerites[0]!;
+    const dela = lido.holerites.find((h) => h.colaboradorId === para) ?? null;
+    const base = dela ?? lido.holerites[0]!;
     const { arquivo: a } = lido;
     const pdf = a.pdf!;
     try {
@@ -176,7 +178,7 @@ export function JanelaDeUmHolerite({
         itens: [
           {
             id: crypto.randomUUID(),
-            colaboradorId: id,
+            colaboradorId: para,
             // O PDF inteiro é desta pessoa.
             partes: Array.from({ length: pdf.paginas }, (_, i) => ({
               arquivo: 0,
@@ -185,7 +187,7 @@ export function JanelaDeUmHolerite({
             })),
             leitura: {
               ...base.leitura,
-              via: certo ? base.leitura.via : "rh",
+              via: dela ? base.leitura.via : "rh",
               motivoSemDono: null,
               sugestoes: [],
             },
@@ -199,10 +201,12 @@ export function JanelaDeUmHolerite({
         return;
       }
       onFeito(
-        `Holerite de ${pessoa.nome} em conferência`,
-        jaNoPortal
-          ? "O que está no Portal continua lá até você publicar o novo."
-          : undefined,
+        `Holerite de ${para === id ? pessoa.nome : nomeDe(para)} em conferência`,
+        para !== id
+          ? `Falta ainda o de ${pessoa.nome}.`
+          : jaNoPortal
+            ? "O que está no Portal continua lá até você publicar o novo."
+            : undefined,
       );
     } catch (e) {
       setErro(mensagemDoErro(e, "Não foi possível enviar o PDF."));
@@ -298,12 +302,19 @@ export function JanelaDeUmHolerite({
             </span>
           </p>
         ) : deOutra ? (
-          <p className="folha__nota folha__nota--alerta" role="alert">
+          <div className="folha__nota folha__nota--alerta" role="alert">
             <IconeAviso tamanho={16} />
             <span>
-              {`Este PDF é de ${nomeDe(lido!.donos[0]!)}. Escolha o de ${pessoa.nome}.`}
+              {`Este PDF é de ${nomeDe(lido!.donos[0]!)}. Escolha o de ${pessoa.nome} ou mande este para a conferência de quem ele é. Se já houver um lá, este entra no lugar.`}
             </span>
-          </p>
+            <Button
+              variant="secondary"
+              disabled={ocupado !== null}
+              onClick={() => void guardar(lido!.donos[0]!)}
+            >
+              {`Ligar a ${nomeDe(lido!.donos[0]!)}`}
+            </Button>
+          </div>
         ) : lido && lido.holerites.length === 0 ? (
           <p className="folha__nota folha__nota--alerta" role="alert">
             <IconeAviso tamanho={16} />
