@@ -981,34 +981,44 @@ enum AuditAction {
 
   // T242 — conta desativada reativada (R-223) e senha trocada pela própria
   // pessoa no painel (R-225). Só o id da conta; nunca senha ou token.
-  conta_reativada                @map("conta.reativada")
-  conta_senha_alterada           @map("conta.senha.alterada")
+  conta_reativada                  @map("conta.reativada")
+  conta_senha_alterada             @map("conta.senha.alterada")
   // T242 (R-227) — leitura de salário (histórico, contrato ou Portal) e toda
   // exportação, de qualquer papel. Só o id e a etiqueta; nunca valores.
-  pessoas_salario_consultado     @map("pessoas.salario.consultado")
-  exportacao_registrada          @map("exportacao.registrada")
+  pessoas_salario_consultado       @map("pessoas.salario.consultado")
+  exportacao_registrada            @map("exportacao.registrada")
   // T245 — convite de conta pendente reenviado (R-03). Só o id da conta.
-  conta_convite_reenviado        @map("conta.convite.reenviado")
+  conta_convite_reenviado          @map("conta.convite.reenviado")
   // T258 — Folha de Pagamento (F10). Só ids e etiquetas; nunca valores,
   // nomes ou justificativas.
-  folha_configuracao_alterada    @map("folha.configuracao.alterada")
-  folha_rubrica_registrada       @map("folha.rubrica.registrada")
-  folha_rubrica_alterada         @map("folha.rubrica.alterada")
-  folha_aberta                   @map("folha.aberta")
-  folha_consultada               @map("folha.consultada")
-  folha_sincronizada             @map("folha.sincronizada")
-  folha_pessoas_incluidas        @map("folha.pessoas.incluidas")
-  folha_pessoa_removida          @map("folha.pessoa.removida")
+  folha_configuracao_alterada      @map("folha.configuracao.alterada")
+  folha_rubrica_registrada         @map("folha.rubrica.registrada")
+  folha_rubrica_alterada           @map("folha.rubrica.alterada")
+  folha_aberta                     @map("folha.aberta")
+  folha_consultada                 @map("folha.consultada")
+  folha_sincronizada               @map("folha.sincronizada")
+  folha_pessoas_incluidas          @map("folha.pessoas.incluidas")
+  folha_pessoa_removida            @map("folha.pessoa.removida")
   folha_pessoa_observacao_alterada @map("folha.pessoa.observacao_alterada")
-  folha_lancamento_registrado    @map("folha.lancamento.registrado")
-  folha_lancamento_alterado      @map("folha.lancamento.alterado")
-  folha_lancamento_removido      @map("folha.lancamento.removido")
-  folha_enviada_para_conferencia @map("folha.enviada.conferencia")
-  folha_devolvida_para_ajustes   @map("folha.devolvida.ajustes")
-  folha_fechada                  @map("folha.fechada")
-  folha_reaberta                 @map("folha.reaberta")
-  folha_excluida                 @map("folha.excluida")
-  folha_colunas_salvas           @map("folha.colunas.salvas")
+  folha_lancamento_registrado      @map("folha.lancamento.registrado")
+  folha_lancamento_alterado        @map("folha.lancamento.alterado")
+  folha_lancamento_removido        @map("folha.lancamento.removido")
+  folha_enviada_para_conferencia   @map("folha.enviada.conferencia")
+  folha_devolvida_para_ajustes     @map("folha.devolvida.ajustes")
+  folha_fechada                    @map("folha.fechada")
+  folha_reaberta                   @map("folha.reaberta")
+  folha_excluida                   @map("folha.excluida")
+  folha_holerite_enviado           @map("folha.holerite.enviado")
+  folha_holerite_consultado        @map("folha.holerite.consultado")
+  folha_holerite_conferido         @map("folha.holerite.conferido")
+  folha_holerite_desconferido      @map("folha.holerite.desconferido")
+  folha_holerite_ligado            @map("folha.holerite.ligado")
+  folha_holerite_descartado        @map("folha.holerite.descartado")
+  folha_holerite_publicado         @map("folha.holerite.publicado")
+  folha_holerite_retirado          @map("folha.holerite.retirado")
+  folha_holerite_lembrado          @map("folha.holerite.lembrado")
+  portal_holerite_confirmado       @map("portal.holerite.confirmado")
+  folha_colunas_salvas             @map("folha.colunas.salvas")
 }
 
 enum AuditResult {
@@ -1240,6 +1250,8 @@ model Empresa {
   folhaConfiguracao      FolhaConfiguracao?
   folhaRubricas          FolhaRubrica[]
   folhasPagamento        FolhaPagamento[]
+  holeriteEnvios         HoleriteEnvio[]
+  holerites              Holerite[]
 
   @@index([status])
   @@map("empresa")
@@ -1567,6 +1579,7 @@ model Colaborador {
   beneficioDependentes BeneficioDependente[]
   dependentes          DependenteColaborador[]
   diasDeEscala         EscalaDia[]
+  holerites            Holerite[]
 
   // T151 — Gestor consultivo. `contasDeAcesso` e o elo DP-23 (quem acessa o
   // sistema como esta pessoa); `equipesQueGerencia` e `excecoesDeAcesso`
@@ -3556,6 +3569,8 @@ model DocumentoColaborador {
   lado                LadoDocumento?
   /// T224 — no holerite, o mês de referência (dia 1); nos demais, nulo.
   competencia         DateTime?                     @db.Date
+  /// T258 (entrega 7) — só no holerite: mensal, 13º, férias…
+  tipoHolerite        TipoHolerite?                 @map("tipo_holerite")
   /// T224 — nome que a pessoa deu ao documento no Portal (fora de "outros",
   /// cujo nome fica em `nomeOutros`).
   nomeExibicao        String?                       @map("nome_exibicao") @db.VarChar(60)
@@ -3566,6 +3581,7 @@ model DocumentoColaborador {
   removidoPor       AccessUser?                  @relation("DocumentoColaboradorRemocao", fields: [removidoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   tipoPersonalizado TipoDocumentoPersonalizado?  @relation(fields: [tipoPersonalizadoId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)
   versoes           VersaoDocumentoColaborador[]
+  holerites         Holerite[]
 
   @@index([empresaId, colaboradorId])
   @@map("documento_colaborador")
@@ -3608,6 +3624,7 @@ model VersaoDocumentoColaborador {
   empresa     Empresa              @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   enviadaPor  AccessUser           @relation("VersaoDocumentoColaboradorAutor", fields: [enviadaPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
   revisadoPor AccessUser?          @relation("VersaoDocumentoColaboradorRevisor", fields: [revisadoPorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  holerite    Holerite?
 
   @@unique([documentoId, numero])
   @@unique([enviadaPorId, empresaId, chaveIdempotencia])
@@ -6346,4 +6363,125 @@ model FolhaEvento {
 
   @@index([folhaId, em])
   @@map("folha_evento")
+}
+
+/// T258 (entrega 7) — que pagamento o holerite comprova (P-52).
+enum TipoHolerite {
+  mensal
+  adiantamento
+  decimo_primeira
+  decimo_segunda
+  ferias
+  plr
+}
+
+/// T258 (entrega 7) — em lote (PDF da contabilidade) ou de uma pessoa só.
+enum OrigemHolerite {
+  contabilidade
+  individual
+}
+
+/// T258 (entrega 7) — o caminho do holerite (P-50). Só `no_portal` chega à
+/// pessoa.
+enum SituacaoHolerite {
+  em_conferencia
+  conferido
+  no_portal
+  substituido
+  retirado
+  descartado
+}
+
+enum AcaoNoHolerite {
+  abriu
+  confirmou
+}
+
+/// T258 (entrega 7) — um envio de PDF (P-47). Os originais não são
+/// guardados: só nome, páginas, tamanho e impressão digital de cada arquivo.
+model HoleriteEnvio {
+  id           String         @id @default(uuid())
+  empresaId    String         @map("empresa_id")
+  competencia  DateTime       @db.Date
+  origem       OrigemHolerite
+  tipo         TipoHolerite
+  arquivos     Json
+  paginasTotal Int            @map("paginas_total")
+  criadoPorId  String         @map("criado_por_id")
+  criadoEm     DateTime       @default(now()) @map("criado_em")
+
+  empresa   Empresa    @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  holerites Holerite[]
+
+  @@unique([id, empresaId])
+  @@index([empresaId, competencia])
+  @@map("holerite_envio")
+}
+
+/// T258 (entrega 7) — o holerite separado de uma pessoa (ou uma página ainda
+/// sem dono, `colaborador_id` nulo). Vale pela competência, não pela folha:
+/// excluir e recriar a folha não o perde. No Portal, a pessoa lê a versão do
+/// documento dela (`documento_colaborador`), copiada na publicação.
+model Holerite {
+  id                    String           @id
+  empresaId             String           @map("empresa_id")
+  competencia           DateTime         @db.Date
+  envioId               String           @map("envio_id")
+  colaboradorId         String?          @map("colaborador_id")
+  tipo                  TipoHolerite
+  origem                OrigemHolerite
+  situacao              SituacaoHolerite @default(em_conferencia)
+  /// Sobe por pessoa e tipo na competência; nulo enquanto sem dono.
+  versao                Int?
+  chave                 String           @unique
+  /// O arquivo já está no armazenamento (a linha nasce antes dele).
+  guardado              Boolean          @default(false)
+  tamanhoBytes          Int              @map("tamanho_bytes")
+  hashSha256            String           @map("hash_sha256")
+  arquivoOrigem         String           @map("arquivo_origem") @db.VarChar(255)
+  paginas               Int[]
+  /// O que o leitor achou no PDF (listas fechadas, totais e CPF mascarado).
+  leitura               Json
+  conferidoEm           DateTime?        @map("conferido_em")
+  conferidoPorId        String?          @map("conferido_por_id")
+  conferidoComDiferenca Boolean          @default(false) @map("conferido_com_diferenca")
+  publicadoEm           DateTime?        @map("publicado_em")
+  publicadoPorId        String?          @map("publicado_por_id")
+  pedirConfirmacao      Boolean          @default(false) @map("pedir_confirmacao")
+  documentoId           String?          @map("documento_id")
+  versaoDocumentoId     String?          @unique @map("versao_documento_id")
+  encerradoEm           DateTime?        @map("encerrado_em")
+  encerradoPorId        String?          @map("encerrado_por_id")
+  motivo                String?          @db.VarChar(300)
+  criadoPorId           String           @map("criado_por_id")
+  criadoEm              DateTime         @default(now()) @map("criado_em")
+  atualizadoEm          DateTime         @updatedAt @map("atualizado_em")
+
+  empresa     Empresa                     @relation(fields: [empresaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  envio       HoleriteEnvio               @relation(fields: [envioId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)
+  colaborador Colaborador?                @relation(fields: [colaboradorId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  documento   DocumentoColaborador?       @relation(fields: [documentoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  versaoDoc   VersaoDocumentoColaborador? @relation(fields: [versaoDocumentoId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  acoes       HoleriteAcao[]
+
+  /// Um em conferência (ou conferido) e um no Portal por pessoa, tipo e
+  /// competência: índices parciais na migração.
+  @@unique([id, empresaId])
+  @@index([empresaId, competencia])
+  @@index([colaboradorId])
+  @@map("holerite")
+}
+
+/// T258 (entrega 7) — a pessoa abriu ou confirmou o recebimento (P-51).
+model HoleriteAcao {
+  id         String         @id @default(uuid())
+  holeriteId String         @map("holerite_id")
+  empresaId  String         @map("empresa_id")
+  acao       AcaoNoHolerite
+  em         DateTime       @default(now())
+
+  holerite Holerite @relation(fields: [holeriteId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([holeriteId])
+  @@map("holerite_acao")
 }

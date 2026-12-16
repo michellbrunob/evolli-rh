@@ -1,7 +1,7 @@
 /**
  * T258 — os painéis laterais da folha do mês (paridade P-23, P-43 e P-44):
- * incluir colaboradores, conferência, totais por coluna, holerites,
- * histórico e datas e responsável. A planilha ocupa a página; o resto abre
+ * incluir colaboradores, conferência, totais por coluna, histórico e
+ * datas e responsável. A planilha ocupa a página; o resto abre
  * ao lado, pelo menu de ações.
  */
 import { useId, useState } from "react";
@@ -10,7 +10,6 @@ import type {
   DatasDaFolha,
   EventoDaFolha,
   FolhaDaCompetencia,
-  HoleriteDaFolha,
 } from "../../api/folhaClient";
 import { Button, FormField, Modal, StatusBadge } from "../../components";
 import {
@@ -179,55 +178,6 @@ export function PainelDosTotais({ folha, onFechar }: Painel) {
             <dd>{formatarCentavos(folha.totais.informativos)}</dd>
           </div>
         </dl>
-      </div>
-    </Modal>
-  );
-}
-
-export function PainelDeHolerites({
-  folha,
-  holerites,
-  onFechar,
-}: Painel & { readonly holerites: readonly HoleriteDaFolha[] }) {
-  return (
-    <Modal
-      aberto
-      posicao="lateral"
-      titulo="Holerites"
-      descricao={`${holerites.filter((h) => h.enviados > 0).length} de ${pessoasNoTexto(holerites.length)} com holerite de ${formatarCompetenciaPorExtenso(folha.competencia)}`}
-      onFechar={onFechar}
-    >
-      <div className="folha__painel">
-        <p className="folha__nota">
-          <IconeInformacao tamanho={16} />
-          <span>
-            O Evolli não gera holerite. Aqui aparecem os holerites em PDF
-            enviados na ficha de cada pessoa (Documentos, categoria Holerite)
-            para este mês.
-          </span>
-        </p>
-        {holerites.length > 0 ? (
-          <ul className="folha__lista" aria-label="Holerites do mês">
-            {holerites.map((h) => (
-              <li key={h.folhaPessoaId}>
-                <span className="folha__item">
-                  <strong>{h.nome}</strong>
-                </span>
-                {h.enviados > 0 ? (
-                  <StatusBadge variant="success">
-                    {plural(
-                      h.enviados,
-                      "holerite enviado",
-                      "holerites enviados",
-                    )}
-                  </StatusBadge>
-                ) : (
-                  <StatusBadge>Sem holerite</StatusBadge>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : null}
       </div>
     </Modal>
   );

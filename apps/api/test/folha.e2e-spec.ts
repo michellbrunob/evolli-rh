@@ -881,10 +881,8 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
   describe("holerites e trilha (F10)", () => {
     it("holerites da competência por pessoa (nenhum enviado ainda)", async () => {
       const r = await get(`/v1/folha/${folhaId}/holerites`, rhA).expect(200);
-      expect(r.body).toHaveLength(3);
-      expect(r.body.every((x: { enviados: number }) => x.enviados === 0)).toBe(
-        true,
-      );
+      expect(r.body.pessoas).toHaveLength(3);
+      expect(r.body.holerites).toEqual([]);
     });
 
     it("a trilha leva só ids e etiquetas; consultas e mutações registradas", async () => {

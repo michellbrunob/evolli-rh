@@ -296,19 +296,6 @@ export class FolhaController {
     return this.folha.historico(folhaId, this.ctx(actor, req));
   }
 
-  @Get(":folhaId/holerites")
-  @UseGuards(AuthorizationGuard)
-  @RequirePermission("folha_pagamento", "read")
-  @Header("Cache-Control", "no-store")
-  @ApiOperation({ summary: "Holerites enviados da competência, por pessoa" })
-  holerites(
-    @Param("folhaId", UUID) folhaId: string,
-    @CurrentUser() actor: AccessUser,
-    @Req() req: Request,
-  ) {
-    return this.folha.holerites(folhaId, this.ctx(actor, req));
-  }
-
   @Post(":folhaId/datas")
   @UseGuards(CsrfGuard, AuthorizationGuard)
   @RequirePermission("folha_pagamento", "alter")

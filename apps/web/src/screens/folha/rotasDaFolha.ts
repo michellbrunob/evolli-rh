@@ -9,7 +9,12 @@
  *   #/folha/<folhaId>/colunas                as colunas, vindo de uma folha
  *   #/folha/<folhaId>                        a folha da competência
  *   #/folha/<folhaId>/pessoas/<folhaPessoaId> a prévia individual
+ *   #/folha/<folhaId>/holerites[?tipo=…]     os holerites do mês (entrega 7)
+ *   #/folha/<folhaId>/holerites/enviar       o envio dos PDFs da contabilidade
+ *   #/folha/<folhaId>/holerites/conferir/<colaboradorId> a conferência
  */
+import type { TipoDeHolerite } from "../../api/holeritesClient";
+
 export const ROTA_DA_FOLHA = "#/folha";
 export const ROTA_DA_CONFIGURACAO_DA_FOLHA = "#/folha/configuracao";
 export const ROTA_DA_PRIMEIRA_FOLHA = "#/folha/primeira";
@@ -25,12 +30,36 @@ export type RotaDaFolha =
       readonly tela: "pessoa";
       readonly folhaId: string;
       readonly folhaPessoaId: string;
-    };
+    }
+  | RotaDosHolerites;
+
+export interface RotaDosHolerites {
+  readonly tela: "holerites";
+  readonly folhaId: string;
+  readonly parte: "lista" | "enviar" | "conferir";
+  readonly tipo: TipoDeHolerite;
+  /** Quem está sendo conferido (só em "conferir"). */
+  readonly colaboradorId: string | null;
+}
+
+const TIPOS_DE_HOLERITE: readonly TipoDeHolerite[] = [
+  "mensal",
+  "adiantamento",
+  "decimo_primeira",
+  "decimo_segunda",
+  "ferias",
+  "plr",
+];
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const FOLHA = new RegExp(`^#/folha/(${UUID})$`, "i");
 const COLUNAS = new RegExp(`^#/folha/(${UUID})/colunas$`, "i");
 const PESSOA = new RegExp(`^#/folha/(${UUID})/pessoas/(${UUID})$`, "i");
+
+const HOLERITES = new RegExp(
+  `^#/folha/(${UUID})/holerites(?:/(enviar)|/conferir/(${UUID}))?$`,
+  "i",
+);
 
 /** A rota da Folha no fragmento, ou `null` se não é dela. */
 export function rotaDaFolhaDoFragmento(fragmento: string): RotaDaFolha | null {
@@ -58,6 +87,17 @@ export function rotaDaFolhaDoFragmento(fragmento: string): RotaDaFolha | null {
       folhaPessoaId: p[2]!.toLowerCase(),
     };
   }
+  const h = HOLERITES.exec(caminho);
+  if (h) {
+    const tipo = new URLSearchParams(busca).get("tipo");
+    return {
+      tela: "holerites",
+      folhaId: h[1]!.toLowerCase(),
+      parte: h[2] ? "enviar" : h[3] ? "conferir" : "lista",
+      tipo: TIPOS_DE_HOLERITE.find((t) => t === tipo) ?? "mensal",
+      colaboradorId: h[3]?.toLowerCase() ?? null,
+    };
+  }
   const f = FOLHA.exec(caminho);
   if (f) return { tela: "folha", folhaId: f[1]!.toLowerCase() };
   return null;
@@ -81,5 +121,15 @@ export function fragmentoDaRotaDaFolha(rota: RotaDaFolha): string {
       return `${ROTA_DA_FOLHA}/${rota.folhaId}`;
     case "pessoa":
       return `${ROTA_DA_FOLHA}/${rota.folhaId}/pessoas/${rota.folhaPessoaId}`;
+    case "holerites": {
+      const parte =
+        rota.parte === "conferir" && rota.colaboradorId
+          ? `/conferir/${rota.colaboradorId}`
+          : rota.parte === "enviar"
+            ? "/enviar"
+            : "";
+      const tipo = rota.tipo === "mensal" ? "" : `?tipo=${rota.tipo}`;
+      return `${ROTA_DA_FOLHA}/${rota.folhaId}/holerites${parte}${tipo}`;
+    }
   }
 }

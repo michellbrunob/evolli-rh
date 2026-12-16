@@ -65,6 +65,6 @@ import { MuralService } from "./mural/mural.service";
         new VerificadorComConfiguracaoDaTela(escolherVerificadorDeArquivos()),
     },
   ],
-  exports: [MuralService],
+  exports: [MuralService, PortalConvitesService],
 })
 export class PortalModule {}

@@ -524,14 +524,34 @@ export async function anexarDocumento(dados: {
   return res.json() as Promise<DocumentoDoPortal>;
 }
 
+export type TipoDoHoleriteNoPortal =
+  | "mensal"
+  | "adiantamento"
+  | "decimo_primeira"
+  | "decimo_segunda"
+  | "ferias"
+  | "plr";
+
 export interface HoleriteDoPortal {
   id: string;
+  /** T258 — do mesmo mês pode haver mais de um (mensal, férias, 13º…). */
+  tipo: TipoDoHoleriteNoPortal;
   /** `AAAA-MM`. */
   competencia: string;
   formato: string | null;
   /** Verificado pelo antivírus: dá para ver e baixar. */
   disponivel: boolean;
   enviadoEm: string;
+  /** T258 — o RH pediu a confirmação do recebimento. */
+  pedeConfirmacao: boolean;
+  confirmadoEm: string | null;
+}
+
+/** T258 — "recebi": só a primeira vez conta. */
+export function confirmarHolerite(
+  id: string,
+): Promise<{ confirmadoEm: string }> {
+  return pedir(`/portal/eu/holerites/${id}/confirmar`, "POST");
 }
 
 export function listarHolerites(): Promise<{

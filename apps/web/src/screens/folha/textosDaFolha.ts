@@ -215,6 +215,16 @@ export const NIVEL_DA_CONFERENCIA: Readonly<
 };
 
 const MENSAGEM_POR_CODIGO: Readonly<Record<string, string>> = {
+  holerite_sem_arquivo:
+    "O arquivo deste holerite não está mais guardado. Envie o PDF de novo.",
+  holerite_grande: "O holerite de uma pessoa pode ter até 10 MB.",
+  holerite_nao_e_pdf: "O arquivo não é um PDF.",
+  holerite_ja_tem: "Esta pessoa já tem um holerite deste tipo em conferência.",
+  holerite_reprovado: "O antivírus não aprovou este arquivo.",
+  documento_armazenamento_indisponivel:
+    "O armazenamento de arquivos não respondeu. Tente de novo em instantes.",
+  documento_verificacao_indisponivel:
+    "A verificação de arquivos não respondeu. Tente de novo em instantes.",
   folha_mudou:
     "A folha mudou em outra aba ou por outra pessoa. Os dados foram recarregados: confira e repita.",
   folha_travada:

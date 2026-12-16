@@ -242,7 +242,7 @@ const MENSAGEM_MACRO =
 const LIMITE_DESCOMPACTADO = 20 * 1024 * 1024;
 const LIMITE_DE_ENTRADAS = 500;
 
-interface EntradaDoZip {
+export interface EntradaDoZip {
   readonly nome: string;
   readonly metodo: number;
   readonly cifrada: boolean;
@@ -251,7 +251,11 @@ interface EntradaDoZip {
   readonly tamanhoComprimido: number;
 }
 
-function lerDiretorio(bytes: Uint8Array): Map<string, EntradaDoZip> {
+/** As entradas de um .zip (T258: também o .zip de holerites). */
+export function lerDiretorio(
+  bytes: Uint8Array,
+  maximo = LIMITE_DE_ENTRADAS,
+): Map<string, EntradaDoZip> {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let fim = -1;
   for (
@@ -267,7 +271,7 @@ function lerDiretorio(bytes: Uint8Array): Map<string, EntradaDoZip> {
   if (fim < 0) throw new ArquivoRecusado(MENSAGEM_INVALIDO);
   const quantidade = v.getUint16(fim + 10, true);
   const inicioCentral = v.getUint32(fim + 16, true);
-  if (quantidade > LIMITE_DE_ENTRADAS || inicioCentral >= bytes.length) {
+  if (quantidade > maximo || inicioCentral >= bytes.length) {
     throw new ArquivoRecusado(MENSAGEM_INVALIDO);
   }
   const entradas = new Map<string, EntradaDoZip>();
@@ -313,7 +317,11 @@ function lerDiretorio(bytes: Uint8Array): Map<string, EntradaDoZip> {
   return entradas;
 }
 
-async function inflar(dados: Uint8Array, limite: number): Promise<Uint8Array> {
+/** Descompacta (deflate) até o limite; acima dele, recusa. */
+export async function inflar(
+  dados: Uint8Array,
+  limite: number,
+): Promise<Uint8Array> {
   const fluxo = new DecompressionStream("deflate-raw");
   const escritor = fluxo.writable.getWriter();
   void escritor.write(dados as unknown as BufferSource).catch(() => undefined);

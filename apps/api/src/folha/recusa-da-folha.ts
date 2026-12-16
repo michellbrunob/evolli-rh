@@ -25,7 +25,13 @@ export type CodigoDaFolha =
   | "coluna_sem_incidencia"
   | "coluna_nao_excluivel"
   | "coluna_em_outro_grupo"
-  | "celula_bloqueada";
+  | "celula_bloqueada"
+  // Entrega 7 — holerites.
+  | "holerite_sem_arquivo"
+  | "holerite_grande"
+  | "holerite_nao_e_pdf"
+  | "holerite_ja_tem"
+  | "holerite_reprovado";
 
 export type MotivoDoCampoDaFolha =
   | "obrigatorio"
@@ -60,6 +66,11 @@ const STATUS: Record<CodigoDaFolha, HttpStatus> = {
   coluna_nao_excluivel: HttpStatus.UNPROCESSABLE_ENTITY,
   coluna_em_outro_grupo: HttpStatus.CONFLICT,
   celula_bloqueada: HttpStatus.UNPROCESSABLE_ENTITY,
+  holerite_sem_arquivo: HttpStatus.CONFLICT,
+  holerite_grande: HttpStatus.PAYLOAD_TOO_LARGE,
+  holerite_nao_e_pdf: HttpStatus.UNPROCESSABLE_ENTITY,
+  holerite_ja_tem: HttpStatus.CONFLICT,
+  holerite_reprovado: HttpStatus.UNPROCESSABLE_ENTITY,
 };
 
 export const MENSAGEM_DA_FOLHA: Record<CodigoDaFolha, string> = {
@@ -93,6 +104,14 @@ export const MENSAGEM_DA_FOLHA: Record<CodigoDaFolha, string> = {
     "Uma coluna excluída com esse nome era de outro tipo (ganho, desconto ou custo). Use outro nome.",
   celula_bloqueada:
     "Este valor não se muda na planilha. Ajuste na tela da pessoa, com o porquê.",
+  holerite_sem_arquivo:
+    "O arquivo deste holerite não está mais guardado. Envie o PDF de novo.",
+  holerite_grande: "O holerite de uma pessoa pode ter até 10 MB.",
+  holerite_nao_e_pdf: "O arquivo não é um PDF. Envie o holerite em PDF.",
+  holerite_ja_tem:
+    "Esta pessoa já tem um holerite deste tipo em conferência neste mês.",
+  holerite_reprovado:
+    "O antivírus recusou este arquivo. Peça um PDF novo à contabilidade.",
 };
 
 export class RecusaDaFolhaException extends HttpException {

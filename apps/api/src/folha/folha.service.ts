@@ -748,13 +748,6 @@ export interface EventoDaFolhaApi {
   em: string;
 }
 
-export interface HoleriteDaFolhaApi {
-  folhaPessoaId: string;
-  colaboradorId: string;
-  nome: string;
-  enviados: number;
-}
-
 // ------------------------------------------------------------------ apoio
 
 function texto(v: unknown, max: number): string | null | undefined {
@@ -3716,28 +3709,20 @@ export class FolhaService {
     }));
   }
 
-  async holerites(folhaId: string, ctx: Ctx): Promise<HoleriteDaFolhaApi[]> {
-    const empresaId = this.empresa(ctx);
-    const { c, ativas } = await this.carregarFolha(folhaId, empresaId);
-    const docs = await this.prisma.documentoColaborador.groupBy({
-      by: ["colaboradorId"],
-      where: {
-        empresaId,
-        categoria: "holerite",
-        competencia: inicioDaCompetencia(c),
-        removidoEm: null,
-        colaboradorId: { in: ativas.map((p) => p.colaboradorId) },
-      },
-      _count: { _all: true },
+  /** Entrega 7 — a competência da folha (de outra empresa: 404). */
+  async competenciaDaFolha(folhaId: string, ctx: Ctx): Promise<Competencia> {
+    const f = await this.prisma.folhaPagamento.findFirst({
+      where: { id: folhaId, empresaId: this.empresa(ctx), excluidaEm: null },
+      select: { competencia: true },
     });
-    await this.consulta(ctx, empresaId, "folha_pagamento", folhaId);
-    return ativas.map((p) => ({
-      folhaPessoaId: p.folhaPessoaId,
-      colaboradorId: p.colaboradorId,
-      nome: p.nome,
-      enviados:
-        docs.find((d) => d.colaboradorId === p.colaboradorId)?._count._all ?? 0,
-    }));
+    if (!f) throw new NotFoundException();
+    return competenciaDe(f.competencia);
+  }
+
+  /** Entrega 7 — quem está na folha, com os totais, para os holerites. */
+  async pessoasDosHolerites(folhaId: string, ctx: Ctx) {
+    const { c, ativas } = await this.carregarFolha(folhaId, this.empresa(ctx));
+    return { c, pessoas: ativas };
   }
 
   // ------------------------------------------------ pessoas (F2)

@@ -27,6 +27,7 @@ import {
   ErroDaFolha,
 } from "../../api/folhaClient";
 import { registrarExportacao } from "../../api/exportacoesClient";
+import type { ClienteDosHolerites } from "../../api/holeritesClient";
 import { baixarArquivo } from "../dashboard/exportacao";
 import { FolhaModulo } from "./FolhaModulo";
 import { fragmentoDaRotaDaFolha, rotaDaFolhaDoFragmento } from "./rotasDaFolha";
@@ -481,14 +482,6 @@ function clienteFalso(): ClienteFalso {
         em: "2026-11-02T12:00:00.000Z",
       },
     ]),
-    holerites: vi.fn().mockResolvedValue([
-      {
-        folhaPessoaId: PESSOA_1,
-        colaboradorId: "c1",
-        nome: "Pessoa Sintética Um",
-        enviados: 0,
-      },
-    ]),
     sincronizar: vi.fn().mockResolvedValue({ mudancas: 0 }),
     incluirPessoas: vi.fn().mockResolvedValue({ incluidas: 1 }),
     pessoa: vi.fn().mockResolvedValue(previaSintetica()),
@@ -507,12 +500,15 @@ function clienteFalso(): ClienteFalso {
 }
 
 let cliente: ReturnType<typeof clienteFalso>;
+/** A tela dos holerites tem teste próprio (`holerites/`). */
+const holerites = { lista: vi.fn(() => new Promise<never>(() => undefined)) };
 
 function montar(hash: string) {
   window.location.hash = hash;
   return render(
     <FolhaModulo
       cliente={cliente as unknown as ClienteDaFolha}
+      holerites={holerites as unknown as ClienteDosHolerites}
       onAbrirFicha={vi.fn()}
       hoje="2026-12"
     />,
@@ -1233,7 +1229,7 @@ describe("T258 — folha da competência", () => {
     );
   });
 
-  it("totais, histórico e holerites abrem em painel", async () => {
+  it("totais e histórico abrem em painel; holerites, em tela própria", async () => {
     montar(`#/folha/${FOLHA_ID}`);
     await escolher("Mais ações da folha", /^Totais por coluna/);
     let painel = await screen.findByRole("dialog", {
@@ -1250,8 +1246,11 @@ describe("T258 — folha da competência", () => {
     fireEvent.keyDown(painel, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Holerites" }));
-    painel = await screen.findByRole("dialog", { name: "Holerites" });
-    expect(within(painel).getByText("Sem holerite")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Holerites", level: 1 }),
+    ).toBeInTheDocument();
+    expect(window.location.hash).toBe(`#/folha/${FOLHA_ID}/holerites`);
+    expect(holerites.lista).toHaveBeenCalledWith(FOLHA_ID);
   });
 
   it("excluir confirma, manda a versão e volta ao ano", async () => {

@@ -493,6 +493,17 @@ export const AUDIT_ACTIONS = [
   "folha_reaberta",
   "folha_excluida",
   "folha_colunas_salvas",
+  // T258 (entrega 7) — holerites: só ids; nunca valor, nome ou CPF.
+  "folha_holerite_enviado",
+  "folha_holerite_consultado",
+  "folha_holerite_conferido",
+  "folha_holerite_desconferido",
+  "folha_holerite_ligado",
+  "folha_holerite_descartado",
+  "folha_holerite_publicado",
+  "folha_holerite_retirado",
+  "folha_holerite_lembrado",
+  "portal_holerite_confirmado",
 ] as const satisfies readonly AuditAction[];
 
 /**
@@ -673,6 +684,7 @@ export type AuditResource =
   | "folha_lancamento"
   | "folha_rubrica"
   | "folha_configuracao"
+  | "folha_holerite"
   // T242 (R-227) — o tipo da exportação (lista fechada).
   | ExportacaoAuditResource;
 

@@ -2,7 +2,7 @@
  * T258 — a folha do mês (paridade P-16, P-23, P-43 e P-44): cabeçalho com a
  * situação (menu das mudanças permitidas), as datas, o indicador de
  * salvamento e as ações; a faixa de meses; os avisos; e a planilha. O resto
- * (incluir, conferência, totais, holerites, histórico, datas) abre em painel
+ * (incluir, conferência, totais, histórico, datas) abre em painel
  * lateral. A situação anda: em preparação → em conferência → fechada, com
  * devolução para ajustes e reabertura (só RH, com justificativa).
  */
@@ -12,7 +12,6 @@ import type {
   CodigoDeInconsistencia,
   EventoDaFolha,
   FolhaDaCompetencia,
-  HoleriteDaFolha,
   ResultadoDoCalculo,
 } from "../../api/folhaClient";
 import { Button, Modal, StatusBadge } from "../../components";
@@ -59,7 +58,6 @@ import {
   ListaDaConferencia,
   PainelDaConferencia,
   PainelDasDatas,
-  PainelDeHolerites,
   PainelDeIncluir,
   PainelDoHistorico,
   PainelDosTotais,
@@ -86,7 +84,6 @@ type Janela =
   | "incluir"
   | "conferencia"
   | "totais"
-  | "holerites"
   | "historico"
   | "datas"
   | null;
@@ -164,6 +161,7 @@ export function FolhaDaCompetenciaTela({
   onAbrirFolha,
   onAbrirPessoa,
   onColunas,
+  onHolerites,
   onAviso,
 }: {
   readonly cliente: ClienteDaFolha;
@@ -177,11 +175,12 @@ export function FolhaDaCompetenciaTela({
   readonly onAbrirPessoa: (folhaPessoaId: string) => void;
   /** As colunas da folha (P-25 a P-29). */
   readonly onColunas: () => void;
+  /** Os holerites do mês (P-47 a P-52), em página própria. */
+  readonly onHolerites: () => void;
   readonly onAviso: (titulo: string, tom?: "sucesso" | "erro") => void;
 }) {
   const [folha, setFolha] = useState<FolhaDaCompetencia | null>(null);
   const [historico, setHistorico] = useState<readonly EventoDaFolha[]>([]);
-  const [holerites, setHolerites] = useState<readonly HoleriteDaFolha[]>([]);
   const [falhou, setFalhou] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [exportando, setExportando] = useState(false);
@@ -199,14 +198,12 @@ export function FolhaDaCompetenciaTela({
   const carregar = useCallback(async () => {
     setFalhou(null);
     try {
-      const [f, h, hol] = await Promise.all([
+      const [f, h] = await Promise.all([
         cliente.folha(folhaId),
         cliente.historico(folhaId),
-        cliente.holerites(folhaId),
       ]);
       setFolha(f);
       setHistorico(h);
-      setHolerites(hol);
     } catch (e) {
       setFalhou(mensagemDoErro(e, "Não foi possível carregar a folha."));
     }
@@ -561,7 +558,7 @@ export function FolhaDaCompetenciaTela({
           >
             <IconeMaisAcoes tamanho={18} />
           </MenuDaFolha>
-          <Button variant="secondary" onClick={() => setJanela("holerites")}>
+          <Button variant="secondary" onClick={onHolerites}>
             Holerites
           </Button>
           <MenuDaFolha
@@ -723,13 +720,6 @@ export function FolhaDaCompetenciaTela({
       ) : null}
       {janela === "totais" ? (
         <PainelDosTotais folha={folha} onFechar={fecharJanela} />
-      ) : null}
-      {janela === "holerites" ? (
-        <PainelDeHolerites
-          folha={folha}
-          holerites={holerites}
-          onFechar={fecharJanela}
-        />
       ) : null}
       {janela === "historico" ? (
         <PainelDoHistorico historico={historico} onFechar={fecharJanela} />

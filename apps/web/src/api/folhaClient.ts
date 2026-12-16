@@ -12,7 +12,6 @@
  *   POST  /v1/folha/:folhaId/excluir                    excluir a folha não fechada
  *   GET   /v1/folha/:folhaId                            a folha (prévia ou fechada)
  *   GET   /v1/folha/:folhaId/historico
- *   GET   /v1/folha/:folhaId/holerites
  *   POST  /v1/folha/:folhaId/datas                      datas e responsável da folha
  *   POST  /v1/folha/:folhaId/sincronizar
  *   POST  /v1/folha/:folhaId/pessoas                    incluir pessoas
@@ -460,13 +459,6 @@ export interface EventoDaFolha {
   readonly em: string;
 }
 
-export interface HoleriteDaFolha {
-  readonly folhaPessoaId: string;
-  readonly colaboradorId: string;
-  readonly nome: string;
-  readonly enviados: number;
-}
-
 export interface ConfiguracaoParaSalvar {
   readonly diaFechamento: number | null;
   readonly diaPagamento: number | null;
@@ -530,7 +522,8 @@ export class ErroDaFolha extends Error {
 
 type Metodo = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-async function pedir<T>(
+/** Pedido da Folha (sessão, CSRF e `ErroDaFolha`); usado também pelos holerites. */
+export async function pedir<T>(
   rota: string,
   metodo: Metodo = "GET",
   corpo?: unknown,
@@ -624,8 +617,6 @@ export const folhaClient = {
   ) => pedir<ResultadoDasCelulas>(`${f(folhaId)}/celulas`, "POST", corpo),
   historico: (folhaId: string) =>
     pedir<EventoDaFolha[]>(`${f(folhaId)}/historico`),
-  holerites: (folhaId: string) =>
-    pedir<HoleriteDaFolha[]>(`${f(folhaId)}/holerites`),
   alterarDatas: (folhaId: string, versao: number, d: DatasDaFolha) =>
     pedir<{ versao: number }>(`${f(folhaId)}/datas`, "POST", { versao, ...d }),
   sincronizar: (folhaId: string, versao: number) =>
