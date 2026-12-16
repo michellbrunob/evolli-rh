@@ -5,19 +5,21 @@
  * justificativa no que veio do cadastro ou de Benefícios), removem e tiram
  * a pessoa da competência.
  */
-import { useCallback, useEffect, useId, useState } from "react";
-import type {
-  CalculoDaPessoa,
-  ClienteDaFolha,
-  GrupoDaColuna,
-  ItemDoCalculo,
-  LancamentoDaFolha,
-  OcorrenciaDaPessoa,
-  SugestaoDaEscala,
-  PreviaDaPessoa,
-  ResultadoDoCalculo,
-  RubricaDaFolha,
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  ErroDaFolha,
+  type CalculoDaPessoa,
+  type ClienteDaFolha,
+  type GrupoDaColuna,
+  type ItemDoCalculo,
+  type LancamentoDaFolha,
+  type OcorrenciaDaPessoa,
+  type SugestaoDaEscala,
+  type PreviaDaPessoa,
+  type ResultadoDoCalculo,
+  type RubricaDaFolha,
 } from "../../api/folhaClient";
+import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import { Button, FormField, Modal, StatusBadge } from "../../components";
 import {
   formatarCompetenciaPorExtenso,
@@ -32,9 +34,11 @@ import { rotuloDoVinculo } from "../portal/textosDoPortal";
 import { MenuDeAcoes } from "../dashboard/MenuDeAcoes";
 import { baixarArquivo } from "../dashboard/exportacao";
 import {
+  type Avisar,
   JanelaDeJustificativa,
   Voltar,
   exportarPreviaDaPessoa,
+  useSairDepoisDeSalvar,
 } from "./comunsDaFolha";
 import {
   AlertasDaPessoa,
@@ -47,9 +51,16 @@ import {
   TOM_DO_VINCULO,
   UltimosMeses,
   maiorDesconto,
+  salarioProporcional,
 } from "./PartesDaPessoa";
 import { DaEscalaDoMes } from "./DaEscalaDoMes";
-import { BLOCOS, efeitoNoLiquido, rotuloDaColuna } from "./regrasDaPessoa";
+import { type AntesDaCelula, comoEstava } from "./regrasDaPlanilha";
+import {
+  BLOCOS,
+  TITULO_DO_BLOCO,
+  efeitoNoLiquido,
+  rotuloDaColuna,
+} from "./regrasDaPessoa";
 import {
   CONFERENCIA,
   FOLHA_TITULO_ID,
@@ -76,8 +87,20 @@ const DESCONTO_DA_OCORRENCIA: Readonly<
   sem_dia: "sem dia de trabalho a descontar",
 };
 
+/** Um valor a gravar, com o que a célula tinha antes (para desfazer). */
+interface Gravacao {
+  readonly coluna: RubricaDaFolha;
+  readonly de: number;
+  readonly para: number;
+  readonly como: AntesDaCelula;
+  readonly vazio?: boolean;
+  readonly desfazendo?: boolean;
+  readonly sugestao?: SugestaoDaEscala["id"];
+}
+
 type Janela =
   | { tipo: "novo"; grupo: GrupoDaColuna }
+  | { tipo: "salario"; coluna: RubricaDaFolha }
   | {
       tipo: "ajustar";
       lancamento: LancamentoDaFolha;
@@ -91,10 +114,11 @@ export function PreviaDaPessoaTela({
   cliente,
   folhaId,
   folhaPessoaId,
-  onVoltar,
-  onAbrirPessoa,
-  onAbrirFolha,
-  onAbrirFicha,
+  onVoltar: voltar,
+  onAbrirPessoa: abrirPessoa,
+  onAbrirFolha: abrirFolha,
+  onAbrirFicha: abrirFicha,
+  onColunas: abrirColunas,
   onAviso,
 }: {
   readonly cliente: ClienteDaFolha;
@@ -104,7 +128,8 @@ export function PreviaDaPessoaTela({
   readonly onAbrirPessoa: (folhaPessoaId: string) => void;
   readonly onAbrirFolha: (folhaId: string) => void;
   readonly onAbrirFicha: (colaboradorId: string) => void;
-  readonly onAviso: (titulo: string, tom?: "sucesso" | "erro") => void;
+  readonly onColunas: () => void;
+  readonly onAviso: Avisar;
 }) {
   const [previa, setPrevia] = useState<PreviaDaPessoa | null>(null);
   const [rubricas, setRubricas] = useState<readonly RubricaDaFolha[]>([]);
@@ -120,24 +145,43 @@ export function PreviaDaPessoaTela({
     rubricaId: string;
     centavos: number;
   } | null>(null);
-  const [salvo, setSalvo] = useState<{
-    coluna: RubricaDaFolha;
-    de: number;
-    para: number;
-  } | null>(null);
-  const [gravando, setGravando] = useState(false);
+  const [salvo, setSalvo] = useState<Gravacao | null>(null);
+  // O que está indo para o servidor e o que não chegou lá (sem conexão).
+  const [gravando, setGravando] = useState<ReadonlyMap<string, number>>(
+    new Map(),
+  );
+  const [falhas, setFalhas] = useState<ReadonlyMap<string, Gravacao>>(
+    new Map(),
+  );
+  const [calculando, setCalculando] = useState(false);
+  const filaRef = useRef<Promise<void>>(Promise.resolve());
+  const previaRef = useRef<PreviaDaPessoa | null>(null);
+  const leitura = useRef(0);
   const [mensagem, setMensagem] = useState<string | null>(null);
 
+  // Quem chama muda a cada render; a leitura não deve recomeçar por isso.
+  const saidas = useRef({ voltar, onAviso });
+  saidas.current = { voltar, onAviso };
+
   const carregar = useCallback(async () => {
-    setFalhou(null);
+    const minha = ++leitura.current;
     try {
       const [p, r] = await Promise.all([
         cliente.pessoa(folhaId, folhaPessoaId),
         cliente.rubricas(),
       ]);
+      if (minha !== leitura.current) return;
+      setFalhou(null);
+      previaRef.current = p;
       setPrevia(p);
       setRubricas(r);
     } catch (e) {
+      if (minha !== leitura.current) return;
+      if (e instanceof ErroDaFolha && e.status === 404) {
+        saidas.current.onAviso("Esta pessoa não está mais nesta folha", "erro");
+        saidas.current.voltar();
+        return;
+      }
       setFalhou(mensagemDoErro(e, "Não foi possível carregar a prévia."));
     }
   }, [cliente, folhaId, folhaPessoaId]);
@@ -145,6 +189,18 @@ export function PreviaDaPessoaTela({
   useEffect(() => {
     void carregar();
   }, [carregar]);
+
+  const salvando = gravando.size > 0 || calculando;
+  const sair = useSairDepoisDeSalvar(salvando);
+  const onVoltar = () => sair(voltar);
+  const onAbrirPessoa = (id: string) => sair(() => abrirPessoa(id));
+  const onAbrirFolha = (id: string) => sair(() => abrirFolha(id));
+  const onAbrirFicha = (id: string) => sair(() => abrirFicha(id));
+  const onColunas = () => sair(abrirColunas);
+  useEdicaoEmAndamento("Valores da pessoa na folha", {
+    pendente: falhas.size > 0 || digitando !== null,
+    salvando,
+  });
 
   function fecharJanela() {
     setJanela(null);
@@ -186,65 +242,123 @@ export function PreviaDaPessoaTela({
     }
   }
 
-  /** Grava uma célula (o valor visto vai junto) e recarrega a prévia. */
-  async function gravar(
-    c: RubricaDaFolha,
-    de: number,
-    para: number,
-    desfazendo = false,
-    sugestao?: SugestaoDaEscala["id"],
-  ) {
-    if (gravando) return;
-    setGravando(true);
+  const vistoEm = (rubricaId: string) =>
+    previaRef.current?.celulas[rubricaId]?.centavos ?? 0;
+  const tirarDaGravacao = (rubricaId: string) =>
+    setGravando((m) => {
+      const n = new Map(m);
+      n.delete(rubricaId);
+      return n;
+    });
+
+  /**
+   * Grava uma célula (o valor visto vai junto) e recarrega a prévia. Uma de
+   * cada vez, na ordem: o resto da tela segue livre enquanto isso.
+   */
+  function gravar(g: Gravacao): void {
+    setGravando((m) => new Map(m).set(g.coluna.id, g.para));
+    setFalhas((m) => {
+      const n = new Map(m);
+      n.delete(g.coluna.id);
+      return n;
+    });
     setMensagem(null);
+    filaRef.current = filaRef.current.then(() => gravarAgora(g));
+  }
+
+  async function gravarAgora(g: Gravacao): Promise<void> {
     try {
       const r = await cliente.gravarCelulas(folhaId, {
         celulas: [
           {
             folhaPessoaId,
-            rubricaId: c.id,
-            de,
-            para,
-            ...(sugestao ? { sugestao } : {}),
+            rubricaId: g.coluna.id,
+            de: g.de,
+            para: g.para,
+            ...(g.vazio ? { vazio: true } : {}),
+            ...(g.sugestao ? { sugestao: g.sugestao } : {}),
           },
         ],
       });
-      if (r.ok) setSalvo(desfazendo ? null : { coluna: c, de, para });
+      if (r.ok) setSalvo(g.desfazendo ? null : g);
       else {
         setSalvo(null);
+        const motivo = r.conflitos[0]?.motivo;
         setMensagem(
-          "O valor mudou em outra aba ou por outra pessoa. Os dados foram recarregados: confira e digite de novo.",
+          motivo === "bloqueada"
+            ? "Este valor não aceita mais digitação. Os dados foram recarregados."
+            : motivo === "removido"
+              ? "A pessoa saiu desta folha. O valor não foi salvo."
+              : "O valor mudou em outra aba ou por outra pessoa. Os dados foram recarregados: confira e digite de novo.",
         );
       }
       await carregar();
     } catch (e) {
       setSalvo(null);
-      setMensagem(mensagemDoErro(e, "Não foi possível salvar o valor."));
-      await carregar();
+      const recusou =
+        e instanceof ErroDaFolha && e.status >= 400 && e.status < 500;
+      if (recusou) {
+        setMensagem(mensagemDoErro(e, "Não foi possível salvar o valor."));
+        await carregar();
+      } else {
+        // Sem conexão: o valor fica na tela, para tentar de novo.
+        setFalhas((m) => new Map(m).set(g.coluna.id, g));
+      }
     } finally {
-      setGravando(false);
+      tirarDaGravacao(g.coluna.id);
     }
   }
 
-  async function usarCalculo(rubricaId: string) {
-    if (!previa || gravando) return;
-    setGravando(true);
+  async function usarCalculo(rubricaId: string, desfazendo = false) {
+    if (calculando) return;
+    setCalculando(true);
     setMensagem(null);
+    await filaRef.current;
+    const atual = previaRef.current;
+    const coluna = atual?.colunas.find((c) => c.id === rubricaId);
+    const celula = atual?.celulas[rubricaId];
     try {
+      if (!atual) return;
       const r: ResultadoDoCalculo = await cliente.calcular(folhaId, {
-        versao: previa.versao,
+        versao: atual.versao,
         folhaPessoaIds: [folhaPessoaId],
         usar: [{ folhaPessoaId, rubricaId }],
       });
-      setSalvo(null);
+      const calculado = celula?.calculado ?? null;
+      setSalvo(
+        coluna && !desfazendo && calculado !== null
+          ? {
+              coluna,
+              de: celula?.centavos ?? 0,
+              para: calculado,
+              como: comoEstava(coluna, celula, undefined),
+            }
+          : null,
+      );
       onAviso(textoDoCalculo(r));
       await carregar();
     } catch (e) {
       setMensagem(mensagemDoErro(e, "Não foi possível usar o cálculo."));
       await carregar();
     } finally {
-      setGravando(false);
+      setCalculando(false);
     }
+  }
+
+  /** Volta ao que estava: um valor, vazio ou o cálculo. */
+  function desfazer(g: Gravacao) {
+    if (g.como === "calculado") {
+      void usarCalculo(g.coluna.id, true);
+      return;
+    }
+    gravar({
+      coluna: g.coluna,
+      de: g.para,
+      para: g.de,
+      como: "valor",
+      desfazendo: true,
+      ...(g.como === "vazio" ? { vazio: true } : {}),
+    });
   }
 
   async function baixarPdf() {
@@ -275,7 +389,7 @@ export function PreviaDaPessoaTela({
     }
   }
 
-  if (falhou) {
+  if (falhou && !previa) {
     return (
       <div className="folha">
         <Voltar rotulo="Voltar à folha" onClick={onVoltar} />
@@ -292,14 +406,25 @@ export function PreviaDaPessoaTela({
     return (
       <div className="folha">
         <Voltar rotulo="Voltar à folha" onClick={onVoltar} />
-        <div className="folha__carregando">
-          <Esqueleto rotulo="Carregando a prévia…" linhas={8} />
+        <div className="folha__pessoa-grade">
+          <div className="folha__carregando">
+            <Esqueleto rotulo="Carregando a prévia…" linhas={10} />
+          </div>
+          <div className="folha__carregando">
+            <Esqueleto rotulo="Carregando o resumo…" linhas={6} />
+          </div>
         </div>
       </div>
     );
   }
 
-  const p = previa.pessoa;
+  // O que se digitou já conta na tela enquanto vai (ou espera) gravar.
+  const aGravar = new Map<string, number>(
+    [...falhas].map(([k, g]) => [k, g.para] as const),
+  );
+  for (const [k, v] of gravando) aGravar.set(k, v);
+  const vista: PreviaDaPessoa = comOsValores(previa, aGravar);
+  const p = vista.pessoa;
   const mes = formatarCompetenciaPorExtenso(previa.competencia);
   const editar = previa.permissoes.editar && previa.situacao === "aberta";
   const versao = previa.versao;
@@ -307,15 +432,18 @@ export function PreviaDaPessoaTela({
   const disponiveis = rubricas.filter(
     (r) => r.ativa && !r.automatica && r.editavel !== false,
   );
-  const efeito = efeitoNoLiquido(previa.colunas, previa.celulas, digitando);
-  const maior = p.totais.liquido < 0 ? maiorDesconto(previa) : null;
+  const efeito = efeitoNoLiquido(vista.colunas, vista.celulas, digitando);
+  const maior = p.totais.liquido < 0 ? maiorDesconto(vista) : null;
   const salario = previa.lancamentos.find((l) => l.codigo === "SALARIO_BASE");
+  const colunaDoSalario = previa.colunas.find(
+    (c) => c.codigo === "SALARIO_BASE",
+  );
   // As que viraram cartão de alerta não se repetem na lista.
   const cobertas = new Set([
     "liquido_negativo",
     "encargo_divergente",
     "desligado_no_mes",
-    ...(previa.proporcional ? ["admitido_no_mes"] : []),
+    ...(salarioProporcional(previa) ? ["admitido_no_mes"] : []),
   ]);
   const outras = p.inconsistencias.filter((i) => !cobertas.has(i.codigo));
   const acoesDoMenu = [
@@ -379,8 +507,27 @@ export function PreviaDaPessoaTela({
         </div>
         <div className="folha__acoes">
           <span className="folha__salvo" aria-live="polite">
-            {gravando ? (
+            {salvando ? (
               "Salvando…"
+            ) : falhas.size > 0 ? (
+              <span className="folha__negativo" role="alert">
+                {`${plural(falhas.size, "valor não foi salvo", "valores não foram salvos")}: sem conexão com o servidor.`}
+                <Button
+                  variant="subtle"
+                  onClick={() => [...falhas.values()].forEach(gravar)}
+                >
+                  Tentar de novo
+                </Button>
+                <Button
+                  variant="subtle"
+                  onClick={() => {
+                    setFalhas(new Map());
+                    void carregar();
+                  }}
+                >
+                  Descartar
+                </Button>
+              </span>
             ) : mensagem ? (
               <span className="folha__negativo" role="alert">
                 {mensagem}
@@ -389,12 +536,7 @@ export function PreviaDaPessoaTela({
               <>
                 {`Salvo: ${rotuloDaColuna(salvo.coluna, p.tipoVinculo)}`}
                 {editar ? (
-                  <Button
-                    variant="subtle"
-                    onClick={() =>
-                      void gravar(salvo.coluna, salvo.para, salvo.de, true)
-                    }
-                  >
+                  <Button variant="subtle" onClick={() => desfazer(salvo)}>
                     Desfazer
                   </Button>
                 ) : null}
@@ -410,12 +552,23 @@ export function PreviaDaPessoaTela({
         </div>
       </header>
 
+      {falhou ? (
+        <div className="folha__aviso-linha folha__aviso-fila" role="alert">
+          <span>
+            <strong>Os dados não foram atualizados.</strong> {falhou}
+          </span>
+          <Button variant="secondary" onClick={() => void carregar()}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : null}
+
       <div className="folha__pessoa-grade">
         <div className="folha__pessoa-principal">
           <AlertasDaPessoa
-            previa={previa}
+            previa={vista}
             editar={editar}
-            ocupado={gravando || ocupado}
+            ocupado={salvando || ocupado}
             acoes={{
               onCorrigirDesconto: () =>
                 document
@@ -440,6 +593,11 @@ export function PreviaDaPessoaTela({
                 }),
               onTirar: () => setJanela({ tipo: "tirar" }),
               onAbrirFolha: onVoltar,
+              onLancarSalario: colunaDoSalario
+                ? () => setJanela({ tipo: "salario", coluna: colunaDoSalario })
+                : null,
+              onIncluirVerba: () =>
+                setJanela({ tipo: "novo", grupo: "ganhos" }),
             }}
           />
 
@@ -475,9 +633,10 @@ export function PreviaDaPessoaTela({
             <BlocoDoGrupo
               key={g}
               grupo={g}
-              previa={previa}
+              previa={vista}
               editar={editar}
-              ocupado={gravando || ocupado}
+              ocupado={salvando || ocupado}
+              salvando={new Set(gravando.keys())}
               digitando={digitando}
               maiorDesconto={maior?.id ?? null}
               acoes={{
@@ -485,7 +644,13 @@ export function PreviaDaPessoaTela({
                   setDigitando(
                     centavos === null ? null : { rubricaId, centavos },
                   ),
-                onGravar: (c, de, para) => void gravar(c, de, para),
+                onGravar: (c, para) =>
+                  gravar({
+                    coluna: c,
+                    de: vistoEm(c.id),
+                    para,
+                    como: comoEstava(c, previa.celulas[c.id], undefined),
+                  }),
                 onAjustar: (l) => setJanela({ tipo: "ajustar", lancamento: l }),
                 onRemover: (l) => setJanela({ tipo: "remover", lancamento: l }),
                 onUsarCalculo: (id) => void usarCalculo(id),
@@ -536,9 +701,8 @@ export function PreviaDaPessoaTela({
             <p className="folha__nota">
               <IconeInformacao tamanho={16} />
               <span>
-                Líquido = proventos − descontos. Informativos (como o FGTS) não
-                mudam o líquido. O Evolli calcula INSS e IRRF só para
-                conferência: o valor oficial é o da contabilidade.
+                Líquido = ganhos + adicionais − descontos. O custo da empresa
+                (como o FGTS) não muda o líquido.
               </span>
             </p>
           </details>
@@ -546,7 +710,7 @@ export function PreviaDaPessoaTela({
 
         <aside className="folha__pessoa-lateral" aria-label="Resumo da pessoa">
           <CartaoDoLiquido
-            previa={previa}
+            previa={vista}
             efeito={efeito}
             digitando={digitando}
           />
@@ -555,15 +719,15 @@ export function PreviaDaPessoaTela({
             cliente={cliente}
             previa={previa}
             editar={editar}
-            ocupado={gravando || ocupado}
+            ocupado={salvando || ocupado}
             onUsar={(c, s) =>
-              void gravar(
-                c,
-                previa.celulas[c.id]?.centavos ?? 0,
-                s.centavos ?? 0,
-                false,
-                s.id,
-              )
+              gravar({
+                coluna: c,
+                de: vistoEm(c.id),
+                para: s.centavos ?? 0,
+                como: comoEstava(c, previa.celulas[c.id], undefined),
+                sugestao: s.id,
+              })
             }
             onAviso={onAviso}
           />
@@ -573,7 +737,7 @@ export function PreviaDaPessoaTela({
             onAbrirFicha={() => onAbrirFicha(p.colaboradorId)}
           />
           <ObservacaoDaPessoa
-            key={`${folhaPessoaId}-${previa.observacao ?? ""}`}
+            key={folhaPessoaId}
             valor={previa.observacao}
             editar={editar}
             onSalvar={salvarObservacao}
@@ -582,9 +746,37 @@ export function PreviaDaPessoaTela({
       </div>
 
       {/* ------------------------------------------------------ janelas */}
-      {janela?.tipo === "novo" || janela?.tipo === "ajustar" ? (
+      {janela?.tipo === "novo" &&
+      !disponiveis.some((r) => r.grupo === janela.grupo) ? (
+        <Modal
+          aberto
+          titulo="Nenhuma coluna para lançar"
+          onFechar={fecharJanela}
+          rodape={
+            <>
+              <Button variant="secondary" onClick={fecharJanela}>
+                Fechar
+              </Button>
+              <Button onClick={onColunas}>Abrir as colunas</Button>
+            </>
+          }
+        >
+          <p className="folha__suave">
+            {`A folha não tem coluna visível em ${TITULO_DO_BLOCO[janela.grupo]} que aceite valor digitado. Mostre ou crie uma em Colunas.`}
+          </p>
+        </Modal>
+      ) : janela?.tipo === "novo" ||
+        janela?.tipo === "ajustar" ||
+        janela?.tipo === "salario" ? (
         <JanelaDoLancamento
-          key={janela.tipo === "ajustar" ? janela.lancamento.id : janela.grupo}
+          key={
+            janela.tipo === "ajustar"
+              ? janela.lancamento.id
+              : janela.tipo === "salario"
+                ? "salario"
+                : janela.grupo
+          }
+          fixa={janela.tipo === "salario" ? janela.coluna : null}
           rubricas={
             janela.tipo === "novo"
               ? disponiveis.filter((r) => r.grupo === janela.grupo)
@@ -599,7 +791,7 @@ export function PreviaDaPessoaTela({
           campos={camposDaJanela}
           onFechar={fecharJanela}
           onSalvar={(dados) => {
-            if (janela.tipo === "novo") {
+            if (janela.tipo !== "ajustar") {
               void agir(
                 () =>
                   cliente.lancar(folhaId, folhaPessoaId, versao, {
@@ -607,6 +799,9 @@ export function PreviaDaPessoaTela({
                     valor: dados.valor,
                     quantidade: dados.quantidade,
                     descricao: dados.descricao,
+                    ...(dados.justificativa
+                      ? { justificativa: dados.justificativa }
+                      : {}),
                   }),
                 "Lançamento registrado",
                 "Não foi possível lançar.",
@@ -721,7 +916,12 @@ export function PreviaDaPessoaTela({
                 cliente.removerPessoa(folhaId, folhaPessoaId, versao, motivo),
               `${p.nome} saiu da folha de ${mes}`,
               "Não foi possível tirar a pessoa.",
-              onVoltar,
+              // Segue na conferência: a próxima, a anterior ou a folha.
+              () => {
+                const vai = previa.proxima ?? previa.anterior;
+                if (vai) onAbrirPessoa(vai);
+                else onVoltar();
+              },
             )
           }
         />
@@ -730,10 +930,38 @@ export function PreviaDaPessoaTela({
   );
 }
 
+/** A prévia com os valores que ainda vão gravar, já no líquido. */
+function comOsValores(
+  previa: PreviaDaPessoa,
+  valores: ReadonlyMap<string, number>,
+): PreviaDaPessoa {
+  if (valores.size === 0) return previa;
+  const celulas = { ...previa.celulas };
+  let liquido = previa.pessoa.totais.liquido;
+  for (const [rubricaId, centavos] of valores) {
+    const c = celulas[rubricaId];
+    if (!c) continue;
+    liquido += efeitoNoLiquido(previa.colunas, previa.celulas, {
+      rubricaId,
+      centavos,
+    });
+    celulas[rubricaId] = { ...c, centavos, quantos: Math.max(1, c.quantos) };
+  }
+  return {
+    ...previa,
+    celulas,
+    pessoa: {
+      ...previa.pessoa,
+      totais: { ...previa.pessoa.totais, liquido },
+    },
+  };
+}
+
 // ------------------------------------------------------- o lançamento
 
 function JanelaDoLancamento({
   rubricas,
+  fixa,
   lancamento,
   valorInicial,
   ocupado,
@@ -743,6 +971,8 @@ function JanelaDoLancamento({
   onSalvar,
 }: {
   readonly rubricas: readonly RubricaDaFolha[];
+  /** Só esta coluna, com justificativa (o salário que não veio). */
+  readonly fixa: RubricaDaFolha | null;
   readonly lancamento: LancamentoDaFolha | null;
   /** O valor sugerido no campo (ex.: o mês cheio da admissão). */
   readonly valorInicial?: number;
@@ -759,7 +989,9 @@ function JanelaDoLancamento({
   }) => void;
 }) {
   const id = useId();
-  const [rubricaId, setRubricaId] = useState(lancamento?.rubricaId ?? "");
+  const [rubricaId, setRubricaId] = useState(
+    fixa?.id ?? lancamento?.rubricaId ?? "",
+  );
   const [valor, setValor] = useState(
     valorInicial !== undefined
       ? centavosParaCampo(valorInicial)
@@ -774,7 +1006,8 @@ function JanelaDoLancamento({
   const [justificativa, setJustificativa] = useState("");
   const [tentou, setTentou] = useState(false);
   const pedeJustificativa =
-    lancamento !== null && AUTOMATICAS.has(lancamento.origem);
+    fixa !== null ||
+    (lancamento !== null && AUTOMATICAS.has(lancamento.origem));
   const rubrica = rubricas.find((r) => r.id === rubricaId);
 
   const valorApi = valorParaApi(valor);
@@ -782,7 +1015,7 @@ function JanelaDoLancamento({
   const j = justificativa.trim();
   const erros: Record<string, string> = {};
   if (tentou) {
-    if (!lancamento && !rubricaId) erros.rubricaId = "Escolha a rubrica.";
+    if (!lancamento && !rubricaId) erros.rubricaId = "Escolha a coluna.";
     if (!valor.trim()) erros.valor = "Informe o valor.";
     else if (!valorApi) erros.valor = "Use um valor como 1.234,56.";
     if (quantidade.trim() && !quantidadeApi)
@@ -803,12 +1036,22 @@ function JanelaDoLancamento({
   return (
     <Modal
       aberto
-      titulo={lancamento ? `Ajustar ${lancamento.rubrica}` : "Novo lançamento"}
+      titulo={
+        lancamento
+          ? `Ajustar ${lancamento.rubrica}`
+          : fixa
+            ? "Lançar o salário"
+            : "Novo lançamento"
+      }
       {...(lancamento
         ? {
             descricao: `Origem: ${ORIGEM_DO_LANCAMENTO[lancamento.origem]}. O histórico guarda o valor anterior.`,
           }
-        : {})}
+        : fixa
+          ? {
+              descricao: "Só nesta competência. O cadastro da pessoa não muda.",
+            }
+          : {})}
       onFechar={onFechar}
       bloqueado={ocupado}
       alterado={
@@ -847,10 +1090,10 @@ function JanelaDoLancamento({
       }
     >
       <div className="folha__formulario">
-        {!lancamento ? (
+        {!lancamento && !fixa ? (
           <FormField
             id={`${id}-rubrica`}
-            label="Rubrica"
+            label="Coluna"
             required
             {...erroDe("rubricaId")}
           >
@@ -933,7 +1176,7 @@ function JanelaDoLancamento({
         {pedeJustificativa ? (
           <FormField
             id={`${id}-justificativa`}
-            label="Justificativa do ajuste"
+            label={fixa ? "Justificativa" : "Justificativa do ajuste"}
             required
             help="O valor ajustado não é substituído pela atualização com o cadastro."
             {...erroDe("justificativa")}
@@ -1043,6 +1286,9 @@ function ComoCalculou({ calculo }: { readonly calculo: CalculoDaPessoa }) {
       <div className="folha__secao-titulo">
         <h2 id="previa-calculo">Como o INSS e o IRRF foram calculados</h2>
       </div>
+      <p className="folha__suave">
+        Só para conferência: o valor oficial é o da contabilidade.
+      </p>
       {itens.length === 0 ? (
         <p className="folha__suave">
           {calculo.semTabela.length > 0

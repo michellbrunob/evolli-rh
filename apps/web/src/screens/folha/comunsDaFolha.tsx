@@ -2,7 +2,14 @@
  * T258 — peças comuns da Folha: números da competência, voltar, janela de
  * justificativa e a exportação registrada na trilha.
  */
-import { Fragment, type ReactNode, useId, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import type {
   ClienteDaFolha,
   MotivoForaDaFolha,
@@ -49,6 +56,23 @@ export type Avisar = (
   texto?: string,
   acao?: { readonly rotulo: string; readonly onClick: () => void },
 ) => void;
+
+/** Sair no meio de um salvamento espera ele terminar, sem perguntar nada. */
+export function useSairDepoisDeSalvar(
+  salvando: boolean,
+): (acao: () => void) => void {
+  const espera = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (salvando || espera.current === null) return;
+    const acao = espera.current;
+    espera.current = null;
+    acao();
+  }, [salvando]);
+  return (acao) => {
+    if (salvando) espera.current = acao;
+    else acao();
+  };
+}
 
 /** Voltar: botão quadrado ao lado do título (o rótulo é o nome dele). */
 export function Voltar({

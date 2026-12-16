@@ -269,6 +269,7 @@ function previaSintetica(): PreviaDaPessoa {
     salarioCadastro: 200000,
     proporcional: null,
     observacao: null,
+    fechadaEm: null,
   };
 }
 
@@ -1460,7 +1461,7 @@ describe("T258 — prévia individual", () => {
     const janela = await screen.findByRole("dialog", {
       name: "Novo lançamento",
     });
-    const rubrica = within(janela).getByRole("combobox", { name: /Rubrica/ });
+    const rubrica = within(janela).getByRole("combobox", { name: /Coluna/ });
     // Rubricas automáticas não aparecem para lançamento novo.
     expect(within(rubrica).queryByText(/Salário base/)).toBeNull();
     fireEvent.change(rubrica, { target: { value: "r2" } });
@@ -2608,5 +2609,99 @@ describe("sugestões da escala (P-41)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect(await screen.findByText("Dias trabalhados")).toBeInTheDocument();
     expect(antes).not.toBeInTheDocument();
+  });
+});
+
+describe("tela da pessoa — pente fino", () => {
+  const abrir = async () => {
+    montar(`#/folha/${FOLHA_ID}/pessoas/${PESSOA_1}`);
+    await screen.findByRole("heading", { level: 1 });
+  };
+  const digitar = (nome: string, valor: string) => {
+    const campo = screen.getByRole("textbox", { name: `Valor de ${nome}` });
+    fireEvent.focus(campo);
+    fireEvent.change(campo, { target: { value: valor } });
+    fireEvent.blur(campo);
+  };
+  const gravou = {
+    ok: true,
+    conflitos: [],
+    gravadas: 1,
+    versao: 4,
+    linhas: [],
+  };
+
+  it("sem conexão: o valor fica na tela e dá para tentar de novo", async () => {
+    cliente.gravarCelulas
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(gravou);
+    await abrir();
+    digitar("Horas extras", "100,00");
+    expect(
+      await screen.findByText(/1 valor não foi salvo: sem conexão/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Valor de Horas extras" }),
+    ).toHaveValue("100,00");
+    expect(screen.getByText("R$ 2.100,00")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(cliente.gravarCelulas).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText("Salvo: Horas extras")).toBeInTheDocument();
+  });
+
+  it("acima do limite não grava e explica", async () => {
+    await abrir();
+    digitar("Horas extras", "1.000.000,00");
+    expect(
+      screen.getByText("O limite por célula é 999.999,99. Nada mudou."),
+    ).toBeInTheDocument();
+    expect(cliente.gravarCelulas).not.toHaveBeenCalled();
+  });
+
+  it("pessoa que saiu da folha: avisa e volta para a folha", async () => {
+    cliente.pessoa.mockRejectedValue(new ErroDaFolha(404, {}));
+    montar(`#/folha/${FOLHA_ID}/pessoas/${PESSOA_1}`);
+    expect(
+      await screen.findByText("Esta pessoa não está mais nesta folha"),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(window.location.hash).toBe(`#/folha/${FOLHA_ID}`),
+    );
+  });
+
+  it("sem salário na folha: lança com justificativa, só nesta competência", async () => {
+    const p = previaSintetica();
+    cliente.pessoa.mockResolvedValue({
+      ...p,
+      lancamentos: p.lancamentos.filter((l) => l.codigo !== "SALARIO_BASE"),
+    });
+    await abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Lançar o salário" }));
+    const janela = await screen.findByRole("dialog", {
+      name: "Lançar o salário",
+    });
+    fireEvent.change(within(janela).getByRole("textbox", { name: /Valor/ }), {
+      target: { value: "1.500,00" },
+    });
+    fireEvent.click(within(janela).getByRole("button", { name: "Lançar" }));
+    expect(
+      within(janela).getByText("Explique o motivo do ajuste."),
+    ).toBeInTheDocument();
+    fireEvent.change(
+      within(janela).getByRole("textbox", { name: /Justificativa/ }),
+      { target: { value: "Salário informado pelo RH" } },
+    );
+    fireEvent.click(within(janela).getByRole("button", { name: "Lançar" }));
+    await waitFor(() =>
+      expect(cliente.lancar).toHaveBeenCalledWith(
+        FOLHA_ID,
+        PESSOA_1,
+        3,
+        expect.objectContaining({
+          valor: "1500.00",
+          justificativa: "Salário informado pelo RH",
+        }),
+      ),
+    );
   });
 });

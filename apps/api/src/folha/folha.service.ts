@@ -850,6 +850,7 @@ export interface PreviaDaPessoaApi {
   permissoes: { editar: boolean };
   /** Entrega 5 (P-39 a P-42). */
   dataPagamento: string | null;
+  fechadaEm: string | null;
   /** As colunas visíveis da folha e as células da pessoa (como na planilha). */
   colunas: RubricaApi[];
   celulas: Record<string, CelulaApi>;
@@ -4008,6 +4009,7 @@ export class FolhaService {
     );
     return {
       dataPagamento: dia(f.dataPagamento),
+      fechadaEm: f.fechadaEm?.toISOString() ?? null,
       colunas: planilha.colunas,
       celulas: linha?.celulas ?? {},
       comparacao: primeira

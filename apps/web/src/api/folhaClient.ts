@@ -489,6 +489,7 @@ export interface PreviaDaPessoa {
   readonly permissoes: { readonly editar: boolean };
   /** Entrega 5 (P-39 a P-42). */
   readonly dataPagamento: string | null;
+  readonly fechadaEm: string | null;
   readonly colunas: readonly RubricaDaFolha[];
   readonly celulas: Readonly<Record<string, CelulaDaPlanilha>>;
   readonly comparacao: {

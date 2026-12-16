@@ -406,7 +406,7 @@ export function planilhaDaPrevia(previa: PreviaDaPessoa): Uint8Array {
   const mes = formatarCompetenciaPorExtenso(previa.competencia);
   const p = previa.pessoa;
   const antes = previa.comparacao;
-  const linhas: (string | ReturnType<typeof reais>)[][] = [
+  const linhas: (string | number | ReturnType<typeof reais>)[][] = [
     [
       previa.situacao === "fechada"
         ? `Folha de ${mes} fechada no Evolli. Conferência interna: não é holerite nem a folha oficial.`
@@ -428,14 +428,17 @@ export function planilhaDaPrevia(previa: PreviaDaPessoa): Uint8Array {
   ];
   for (const g of BLOCOS) {
     for (const c of colunasDoBloco(previa.colunas, g)) {
+      // Horas e dias são número puro; dinheiro vai como moeda.
+      const valorDe = (v: number) =>
+        c.formato === "quantidade" ? v / 100 : reais(v);
       const atual = previa.celulas[c.id]?.centavos ?? 0;
       const anterior = antes?.valores[c.id];
       linhas.push([
         TITULO_DO_BLOCO[g],
         rotuloDaColuna(c, p.tipoVinculo),
-        anterior === undefined ? "" : reais(anterior),
-        reais(atual),
-        anterior === undefined ? "" : reais(atual - anterior),
+        anterior === undefined ? "" : valorDe(anterior),
+        valorDe(atual),
+        anterior === undefined ? "" : valorDe(atual - anterior),
       ]);
     }
     linhas.push([

@@ -46,6 +46,7 @@ import { baixarArquivo } from "../dashboard/exportacao";
 import {
   Avatares,
   type Avisar,
+  useSairDepoisDeSalvar,
   type ItemDoMenu,
   JanelaDeJustificativa,
   MenuDaFolha,
@@ -245,19 +246,8 @@ export function FolhaDaCompetenciaTela({
     [],
   );
 
-  // Sair no meio de um salvamento espera ele terminar, sem perguntar nada.
-  const saida = useRef<(() => void) | null>(null);
   const salvandoAgora = estado?.estado === "salvando";
-  const sair = (acao: () => void) => {
-    if (salvandoAgora) saida.current = acao;
-    else acao();
-  };
-  useEffect(() => {
-    if (salvandoAgora || saida.current === null) return;
-    const acao = saida.current;
-    saida.current = null;
-    acao();
-  }, [salvandoAgora]);
+  const sair = useSairDepoisDeSalvar(salvandoAgora);
   const onVoltar = (a: number | null) => sair(() => voltar(a));
   const onAbrirFolha = (id: string) => sair(() => abrirFolha(id));
   const onAbrirPessoa = (id: string) => sair(() => abrirPessoa(id));

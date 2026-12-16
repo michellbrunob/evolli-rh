@@ -36,6 +36,7 @@ import {
   TITULO_DO_BLOCO,
   TOTAL_DO_BLOCO,
   colunasDoBloco,
+  contaDoBeneficio,
   descricaoDoBloco,
   filtrarNavegacao,
   fraseDoLiquido,
@@ -45,6 +46,8 @@ import {
   totalDoBloco,
 } from "./regrasDaPessoa";
 import {
+  ehEncargo,
+  erroDaCelula,
   formatarQuantidade,
   lerValorDaCelula,
   textoDoCampo,
@@ -219,7 +222,7 @@ export function NavegacaoDasPessoas({
 
 export interface AcoesDaLinha {
   readonly onDigitar: (rubricaId: string, centavos: number | null) => void;
-  readonly onGravar: (c: RubricaDaFolha, de: number, para: number) => void;
+  readonly onGravar: (c: RubricaDaFolha, para: number) => void;
   readonly onAjustar: (l: LancamentoDaFolha) => void;
   readonly onRemover: (l: LancamentoDaFolha) => void;
   readonly onUsarCalculo: (rubricaId: string) => void;
@@ -231,6 +234,7 @@ export function BlocoDoGrupo({
   previa,
   editar,
   ocupado,
+  salvando,
   digitando,
   maiorDesconto,
   acoes,
@@ -239,6 +243,8 @@ export function BlocoDoGrupo({
   readonly previa: PreviaDaPessoa;
   readonly editar: boolean;
   readonly ocupado: boolean;
+  /** As colunas sendo gravadas: só elas esperam, o resto segue livre. */
+  readonly salvando: ReadonlySet<string>;
   readonly digitando: { rubricaId: string; centavos: number } | null;
   readonly maiorDesconto: string | null;
   readonly acoes: AcoesDaLinha;
@@ -249,7 +255,6 @@ export function BlocoDoGrupo({
   if (colunas.length === 0 && (grupo === "ganhos" || grupo === "empresa"))
     return null;
   const total = totalDoBloco(previa.colunas, previa.celulas, grupo, digitando);
-  const leitura = !editar;
   const mesAntes = previa.comparacao
     ? formatarCompetenciaAbreviada(previa.comparacao.competencia)
     : "Mês anterior";
@@ -264,7 +269,11 @@ export function BlocoDoGrupo({
         <span className="folha__item">
           <h2 id={`${id}-titulo`}>{TITULO_DO_BLOCO[grupo]}</h2>
           <span className="folha__suave">
-            {descricaoDoBloco(grupo, p.tipoVinculo, leitura)}
+            {descricaoDoBloco(
+              grupo,
+              p.tipoVinculo,
+              previa.situacao === "fechada",
+            )}
           </span>
         </span>
         <span className="folha__bloco-total">
@@ -303,6 +312,7 @@ export function BlocoDoGrupo({
                   previa={previa}
                   editar={editar && grupo !== "empresa"}
                   ocupado={ocupado}
+                  salvando={salvando.has(c.id)}
                   maiorDesconto={maiorDesconto === c.id}
                   acoes={acoes}
                 />
@@ -328,6 +338,7 @@ function LinhaDaColuna({
   previa,
   editar,
   ocupado,
+  salvando,
   maiorDesconto,
   acoes,
 }: {
@@ -336,6 +347,7 @@ function LinhaDaColuna({
   readonly previa: PreviaDaPessoa;
   readonly editar: boolean;
   readonly ocupado: boolean;
+  readonly salvando: boolean;
   readonly maiorDesconto: boolean;
   readonly acoes: AcoesDaLinha;
 }) {
@@ -371,6 +383,15 @@ function LinhaDaColuna({
           <span className="folha__suave">
             {origemDaLinha(c, celula, item, p.tipoVinculo)}
           </span>
+          {lancamentos
+            .filter((l) => l.origem === "beneficio")
+            .map((l) => ({ l, conta: contaDoBeneficio(l.memoria) }))
+            .filter(({ conta }) => conta !== null)
+            .map(({ l, conta }) => (
+              <span key={l.id} className="folha__suave">
+                {`${l.descricao ? `${l.descricao}: ` : ""}${conta}`}
+              </span>
+            ))}
           {editar && item ? (
             <DicaDoCalculo item={item} acoes={acoes} ocupado={ocupado} />
           ) : null}
@@ -439,7 +460,9 @@ function LinhaDaColuna({
             atual={atual}
             divergente={celula?.divergente === true}
             maiorDesconto={maiorDesconto}
-            desabilitado={ocupado}
+            preenchido={ehEncargo(c) && (celula?.quantos ?? 0) > 0}
+            zeroVale={ehEncargo(c)}
+            salvando={salvando}
             acoes={acoes}
           />
         ) : (
@@ -514,7 +537,9 @@ function CampoDaLinha({
   atual,
   divergente,
   maiorDesconto,
-  desabilitado,
+  preenchido,
+  zeroVale,
+  salvando,
   acoes,
 }: {
   readonly coluna: RubricaDaFolha;
@@ -522,22 +547,28 @@ function CampoDaLinha({
   readonly atual: number;
   readonly divergente: boolean;
   readonly maiorDesconto: boolean;
-  readonly desabilitado: boolean;
+  /** INSS/IRRF com valor: o zero aparece como 0,00, não como vazio. */
+  readonly preenchido: boolean;
+  /** Digitar 0 num INSS/IRRF vazio também é valor. */
+  readonly zeroVale: boolean;
+  readonly salvando: boolean;
   readonly acoes: AcoesDaLinha;
 }) {
-  const [texto, setTexto] = useState(textoDoCampo(atual));
+  const original = preenchido && atual === 0 ? "0,00" : textoDoCampo(atual);
+  const [texto, setTexto] = useState(original);
   const [focado, setFocado] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
   // O texto do momento: sair do campo lê daqui (o Esc devolve o original).
-  const digitado = useRef(textoDoCampo(atual));
+  const digitado = useRef(original);
   const mudar = (t: string) => {
     digitado.current = t;
     setTexto(t);
   };
   useEffect(() => {
     if (focado) return;
-    digitado.current = textoDoCampo(atual);
-    setTexto(digitado.current);
-  }, [atual, focado]);
+    digitado.current = original;
+    setTexto(original);
+  }, [original, focado]);
   const moeda = coluna.formato === "moeda";
   return (
     <span
@@ -552,7 +583,8 @@ function CampoDaLinha({
         aria-label={`Valor de ${nome}`}
         inputMode="decimal"
         autoComplete="off"
-        disabled={desabilitado}
+        disabled={salvando}
+        aria-invalid={erro ? true : undefined}
         data-maior-desconto={maiorDesconto ? "true" : undefined}
         value={texto}
         onFocus={(e) => {
@@ -561,12 +593,18 @@ function CampoDaLinha({
         }}
         onChange={(e) => {
           mudar(e.target.value);
+          setErro(null);
           acoes.onDigitar(coluna.id, lerValorDaCelula(e.target.value));
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Enter") {
+            const m = erroDaCelula(digitado.current);
+            setErro(m);
+            if (m === null) e.currentTarget.blur();
+          }
           if (e.key === "Escape") {
-            mudar(textoDoCampo(atual));
+            setErro(null);
+            mudar(original);
             acoes.onDigitar(coluna.id, null);
             e.currentTarget.blur();
           }
@@ -574,15 +612,25 @@ function CampoDaLinha({
         onBlur={() => {
           setFocado(false);
           acoes.onDigitar(coluna.id, null);
-          const novo = lerValorDaCelula(digitado.current);
-          if (novo === null || novo === atual) {
-            mudar(textoDoCampo(atual));
+          const t = digitado.current.trim();
+          const m = erroDaCelula(t);
+          setErro(m === null ? null : `${m} Nada mudou.`);
+          const novo = m === null ? lerValorDaCelula(t) : null;
+          const igual =
+            t === original ||
+            (novo === atual && !(zeroVale && !preenchido && t !== ""));
+          if (novo === null || igual) {
+            mudar(original);
             return;
           }
-          acoes.onGravar(coluna, atual, novo);
+          acoes.onGravar(coluna, novo);
         }}
       />
-      {focado ? (
+      {erro ? (
+        <span className="folha__erro-curto" role="alert">
+          {erro}
+        </span>
+      ) : focado ? (
         <span className="folha__dica folha__suave">
           {`Enter salva · Esc volta para ${moeda ? formatarCentavos(atual) : formatarQuantidade(atual)}`}
         </span>
@@ -600,6 +648,37 @@ export interface AcoesDosAlertas {
   readonly onUsarSugerido: () => void;
   readonly onTirar: () => void;
   readonly onAbrirFolha: () => void;
+  readonly onLancarSalario: (() => void) | null;
+  readonly onIncluirVerba: () => void;
+}
+
+/** "Manter": o cartão some até o valor ou o cálculo mudar. */
+const chaveDeManter = (folhaPessoaId: string, rubricaId: string) =>
+  `evolli.folha.manter.${folhaPessoaId}.${rubricaId}`;
+const assinaturaDoItem = (i: ItemDoCalculo) => `${i.lancado}:${i.calculado}`;
+function foiMantido(folhaPessoaId: string, i: ItemDoCalculo): boolean {
+  try {
+    return (
+      localStorage.getItem(chaveDeManter(folhaPessoaId, i.rubricaId)) ===
+      assinaturaDoItem(i)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** O salário proporcional ainda como a folha o trouxe (sem ajuste à mão). */
+export function salarioProporcional(
+  previa: PreviaDaPessoa,
+): "sugerido" | "cheio" | null {
+  const prop = previa.proporcional;
+  const doSalario = previa.lancamentos.filter(
+    (l) => l.codigo === "SALARIO_BASE",
+  );
+  const l = doSalario[0];
+  if (!prop || !l || doSalario.length > 1 || l.editadoManualmente) return null;
+  if (l.centavos === prop.sugerido) return "sugerido";
+  return l.centavos === prop.cheio ? "cheio" : null;
 }
 
 export function AlertasDaPessoa({
@@ -614,6 +693,8 @@ export function AlertasDaPessoa({
   readonly acoes: AcoesDosAlertas;
 }) {
   const p = previa.pessoa;
+  const [, setMantidos] = useState(0);
+  const travada = previa.situacao === "fechada";
   const mes = formatarCompetenciaPorExtenso(previa.competencia);
   const lista: React.ReactNode[] = [];
   if (previa.situacao === "fechada")
@@ -621,7 +702,7 @@ export function AlertasDaPessoa({
       <Alerta
         key="fechada"
         tom="sucesso"
-        titulo="Folha fechada · valores travados"
+        titulo={`Folha fechada${previa.fechadaEm ? ` em ${formatarInstante(previa.fechadaEm)}` : ""} · valores travados`}
       >
         <p>Para corrigir algo, reabra a folha na tela da competência.</p>
         <Button variant="secondary" onClick={acoes.onAbrirFolha}>
@@ -635,16 +716,30 @@ export function AlertasDaPessoa({
         <p>Para mudar valores, devolva a folha para ajustes.</p>
       </Alerta>,
     );
-  const salarioCol = previa.colunas.find((c) => c.codigo === "SALARIO_BASE");
-  const salarioCel = salarioCol ? previa.celulas[salarioCol.id] : undefined;
-  if (editar && p.totais.liquido < 0) {
+  if (
+    editar &&
+    acoes.onLancarSalario &&
+    !previa.lancamentos.some((l) => l.codigo === "SALARIO_BASE")
+  )
+    lista.push(
+      <Alerta key="sem-salario" tom="atencao" titulo="Sem salário nesta folha">
+        <p>
+          O cadastro não trouxe salário para este mês. Corrija a ficha e
+          atualize a folha, ou lance o valor só nesta competência.
+        </p>
+        <Button variant="secondary" onClick={acoes.onLancarSalario}>
+          Lançar o salário
+        </Button>
+      </Alerta>,
+    );
+  if (!travada && p.totais.liquido < 0) {
     const maior = maiorDesconto(previa);
     lista.push(
       <Alerta key="negativo" tom="erro" titulo="O líquido ficou negativo">
         <p>
           {`Os descontos passaram dos ganhos em ${formatarCentavos(-p.totais.liquido)}. A folha não fecha assim.`}
         </p>
-        {maior && previa.celulas[maior.id]?.editavel ? (
+        {editar && maior && previa.celulas[maior.id]?.editavel ? (
           <Button variant="secondary" onClick={acoes.onCorrigirDesconto}>
             {`Corrigir ${maior.nome === maior.nome.toUpperCase() ? maior.nome : maior.nome.toLowerCase()}`}
           </Button>
@@ -652,12 +747,13 @@ export function AlertasDaPessoa({
       </Alerta>,
     );
   }
-  if (editar && p.calculo)
+  if (!travada && p.calculo)
     for (const [nome, item] of [
       ["INSS", p.calculo.inss],
       ["IRRF", p.calculo.irrf],
     ] as const) {
       if (item?.estado !== "divergente") continue;
+      if (foiMantido(p.folhaPessoaId, item)) continue;
       lista.push(
         <Alerta
           key={`div-${nome}`}
@@ -667,13 +763,33 @@ export function AlertasDaPessoa({
           <p>
             {`O Evolli calculou ${formatarCentavos(item.calculado)} e está ${formatarCentavos(item.lancado ?? 0)}. O cálculo nunca troca o valor lançado: você decide. O oficial é o da contabilidade.`}
           </p>
-          <Button
-            variant="secondary"
-            disabled={ocupado}
-            onClick={() => acoes.onUsarCalculo(item.rubricaId)}
-          >
-            {`Usar ${formatarCentavos(item.calculado)}`}
-          </Button>
+          {editar ? (
+            <>
+              <Button
+                variant="secondary"
+                disabled={ocupado}
+                onClick={() => acoes.onUsarCalculo(item.rubricaId)}
+              >
+                {`Usar ${formatarCentavos(item.calculado)}`}
+              </Button>
+              <Button
+                variant="subtle"
+                onClick={() => {
+                  try {
+                    localStorage.setItem(
+                      chaveDeManter(p.folhaPessoaId, item.rubricaId),
+                      assinaturaDoItem(item),
+                    );
+                  } catch {
+                    // Sem armazenamento: o cartão continua à vista.
+                  }
+                  setMantidos((n) => n + 1);
+                }}
+              >
+                {`Manter ${formatarCentavos(item.lancado ?? 0)}`}
+              </Button>
+            </>
+          ) : null}
         </Alerta>,
       );
     }
@@ -688,6 +804,14 @@ export function AlertasDaPessoa({
           Normalmente vale o valor da nota. Se a contabilidade pedir retenção,
           lance em Descontos.
         </p>
+        <details className="folha__detalhes">
+          <summary>Como funciona para PJ</summary>
+          <ul className="folha__lista-simples">
+            <li>O valor do contrato é o da nota fiscal do mês.</li>
+            <li>IRRF, INSS ou ISS retidos na nota entram em Descontos.</li>
+            <li>Não há férias, 13º nem FGTS pela folha.</li>
+          </ul>
+        </details>
       </Alerta>,
     );
   if (p.tipoVinculo === "estagio")
@@ -700,10 +824,10 @@ export function AlertasDaPessoa({
       </Alerta>,
     );
   const prop = previa.proporcional;
-  if (prop && salarioCel && salarioCel.quantos === 1) {
-    const valor = salarioCel.centavos;
+  const entrada = salarioProporcional(previa);
+  if (prop && entrada) {
     const conta = `${formatarCentavos(prop.cheio)} ÷ 30 × ${prop.dias} = ${formatarCentavos(prop.sugerido)}`;
-    if (valor === prop.sugerido)
+    if (entrada === "sugerido")
       lista.push(
         <Alerta
           key="prop"
@@ -718,7 +842,7 @@ export function AlertasDaPessoa({
           ) : null}
         </Alerta>,
       );
-    else if (valor === prop.cheio)
+    else
       lista.push(
         <Alerta
           key="prop"
@@ -749,7 +873,7 @@ export function AlertasDaPessoa({
         <details className="folha__detalhes">
           <summary>Ver o que lançar</summary>
           <ul className="folha__lista-simples">
-            <li>{`Saldo de salário (${plural(Number(p.dataDesligamento.slice(8, 10)), "dia", "dias")})`}</li>
+            <li>{`Saldo de salário (${plural(Math.min(30, Number(p.dataDesligamento.slice(8, 10))), "dia", "dias")})`}</li>
             <li>Férias vencidas e proporcionais + 1/3</li>
             <li>13º proporcional</li>
             <li>Aviso prévio, se houver</li>
@@ -760,9 +884,14 @@ export function AlertasDaPessoa({
           </p>
         </details>
         {editar ? (
-          <Button variant="secondary" onClick={acoes.onTirar}>
-            Tirar desta competência
-          </Button>
+          <>
+            <Button variant="secondary" onClick={acoes.onIncluirVerba}>
+              + Incluir verba da rescisão
+            </Button>
+            <Button variant="subtle" onClick={acoes.onTirar}>
+              Tirar desta competência
+            </Button>
+          </>
         ) : null}
       </Alerta>,
     );
@@ -821,7 +950,7 @@ export function CartaoDoLiquido({
   const frase = fraseDoLiquido(liquido, efeito, previa.comparacao);
   const rotulo =
     previa.situacao === "fechada"
-      ? "Líquido pago"
+      ? "Líquido da folha fechada"
       : p.tipoVinculo === "pj"
         ? "Valor a pagar"
         : "Líquido a receber";
@@ -838,7 +967,7 @@ export function CartaoDoLiquido({
       </strong>
       {previa.dataPagamento ? (
         <span className="folha__suave">
-          {`${previa.situacao === "fechada" ? "Pago em" : "Pagamento em"} ${formatarDiaCivil(previa.dataPagamento)}`}
+          {`Pagamento em ${formatarDiaCivil(previa.dataPagamento)}`}
         </span>
       ) : null}
       <dl className="folha__cartao-liquido-conta">

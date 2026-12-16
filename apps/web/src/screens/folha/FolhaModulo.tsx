@@ -92,13 +92,13 @@ export function FolhaModulo({
       else window.location.hash = fragmento;
     }
     // Página nova: do começo (sem animação); trocar só o ano fica onde está.
-    if (!trocar) document.documentElement.scrollTop = 0;
+    if (!trocar || r.tela !== "ano") document.documentElement.scrollTop = 0;
   }, []);
 
   /** Sair de uma tela com edição pendente pede a confirmação de sempre. */
   const irPara = useCallback(
-    (r: RotaDaFolha) =>
-      guardaRef.current.solicitarSaida({ executar: () => ir(r) }),
+    (r: RotaDaFolha, trocar = false) =>
+      guardaRef.current.solicitarSaida({ executar: () => ir(r, trocar) }),
     [ir],
   );
 
@@ -208,10 +208,12 @@ export function FolhaModulo({
         folhaId={rota.folhaId}
         folhaPessoaId={rota.folhaPessoaId}
         onVoltar={() => irPara({ tela: "folha", folhaId: rota.folhaId })}
+        // Passar de pessoa em pessoa não enche o histórico: voltar vai à folha.
         onAbrirPessoa={(folhaPessoaId) =>
-          irPara({ tela: "pessoa", folhaId: rota.folhaId, folhaPessoaId })
+          irPara({ tela: "pessoa", folhaId: rota.folhaId, folhaPessoaId }, true)
         }
         onAbrirFolha={(folhaId) => irPara({ tela: "folha", folhaId })}
+        onColunas={() => irPara({ tela: "colunas", folhaId: rota.folhaId })}
         onAbrirFicha={onAbrirFicha}
         onAviso={avisar}
       />

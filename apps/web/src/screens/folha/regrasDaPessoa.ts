@@ -39,23 +39,23 @@ export const TOTAL_DO_BLOCO: Readonly<Record<GrupoDaColuna, string>> = {
 export function descricaoDoBloco(
   g: GrupoDaColuna,
   tipoVinculo: string,
-  leitura: boolean,
+  fechada: boolean,
 ): string {
   const pj = tipoVinculo === "pj";
   if (g === "ganhos")
     return pj
       ? "Valor combinado no contrato"
-      : leitura
-        ? "O que a pessoa recebeu"
+      : fechada
+        ? "O que entrou nesta folha"
         : "O que a pessoa recebe todo mês";
   if (g === "descontos")
     return pj
       ? "Só se houver retenção na nota"
-      : leitura
-        ? "Saiu do valor recebido"
+      : fechada
+        ? "O que saiu nesta folha"
         : "Sai do valor que a pessoa recebe";
   if (g === "adicionais")
-    return leitura ? "Extras do mês" : "Extras deste mês, como horas extras";
+    return fechada ? "Extras do mês" : "Extras deste mês, como horas extras";
   return "Pago pela empresa · não muda o líquido";
 }
 
@@ -156,6 +156,18 @@ export function rotuloDaColuna(c: RubricaDaFolha, tipoVinculo: string): string {
   return c.nome;
 }
 
+/** Por que o cálculo deu zero. */
+const textoDoZero = (item: ItemDoCalculo) =>
+  item.zeradoPelaReducao
+    ? "Zerado pela redução da Lei 15.270"
+    : "Isento pela tabela";
+
+/** "22 dias úteis × R$ 30,00": a conta do benefício, tirada da memória. */
+export function contaDoBeneficio(memoria: string): string | null {
+  const conta = memoria.split("módulo Benefícios.")[1]?.trim();
+  return conta ? conta.replace(/\.$/, "") : null;
+}
+
 /** De onde vem o valor da linha (subtítulo). */
 export function origemDaLinha(
   c: RubricaDaFolha,
@@ -171,10 +183,10 @@ export function origemDaLinha(
     if (item.estado === "desatualizado") return "Cálculo desatualizado";
     if (item.estado === "calculado")
       return item.calculado === 0
-        ? "Isento pela tabela"
+        ? textoDoZero(item)
         : "Calculado pelo Evolli · conferência";
     if (item.estado === "vazio")
-      return item.calculado === 0 ? "Isento pela tabela" : "Ainda não lançado";
+      return item.calculado === 0 ? textoDoZero(item) : "Ainda não lançado";
   }
   if (!celula || celula.quantos === 0) return "Sem valor";
   if (celula.quantos > 1) return `${celula.quantos} lançamentos`;
