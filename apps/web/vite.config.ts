@@ -31,7 +31,7 @@ const pacote = JSON.parse(
 const release = releaseDoBuild(process.env, {
   versao: pacote.version,
   sha: shaCurto(),
-  hoje: new Date().toISOString().slice(0, 10),
+  agora: new Date(),
 });
 
 export default defineConfig({

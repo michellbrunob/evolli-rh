@@ -80,14 +80,8 @@
  * só para papéis a que o RBAC concede `empresa:read`.
  */
 import { aplicarTema } from "./aparencia";
-import {
-  Suspense,
-  lazy,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { telaSobDemanda } from "../versao/telaSobDemanda";
 import type { ReactNode } from "react";
 import "./tokens.css";
 import "./AutenticacaoApp.css";
@@ -132,7 +126,7 @@ import {
  * T224 — o Portal do colaborador num pacote próprio: quem é RH não baixa as
  * telas do Portal, e o colaborador não baixa o shell do RH.
  */
-const PortalApp = lazy(() =>
+const PortalApp = telaSobDemanda(() =>
   import("../screens/portal/PortalApp").then((m) => ({ default: m.PortalApp })),
 );
 

@@ -12,7 +12,7 @@ import { obterUsuarioAtual } from "../api/usersClient";
 import { listarEmpresasDoContexto } from "../api/contextoEmpresarialClient";
 import { esquecerReleasesAvisadas } from "../versao/conferenciaDeVersao";
 import { RELEASE_DO_BUNDLE } from "../versao/release";
-import { PAGINA } from "../versao/AvisoDeVersaoNova";
+import { PAGINA } from "../versao/pagina";
 
 vi.mock("../api/authClient", async () => {
   const actual =

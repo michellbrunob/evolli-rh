@@ -30,6 +30,7 @@ import {
   rotuloDaVersao,
   type ReleaseDoBundle,
 } from "./release";
+import { PAGINA } from "./pagina";
 import "./AvisoDeVersaoNova.css";
 
 export const ROTA_DAS_NOVIDADES = "#/configuracoes/novidades";
@@ -47,13 +48,6 @@ const LISTA = new Intl.ListFormat("pt-BR", {
   style: "long",
   type: "conjunction",
 });
-
-/** A recarga de verdade (num objeto, para os testes da sessão a observarem). */
-export const PAGINA = {
-  recarregar(): void {
-    window.location.reload();
-  },
-};
 
 function recarregarPagina() {
   PAGINA.recarregar();

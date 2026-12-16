@@ -7,7 +7,11 @@ import { arquivoDaVersao, releaseDoBuild } from "../../releaseDoBuild";
 import { lerReleaseDoServidor } from "../api/versaoClient";
 import { NOVIDADES } from "./novidades";
 
-const BASE = { versao: "1.0.0", sha: "abc1234", hoje: "2027-03-01" };
+const BASE = {
+  versao: "1.0.0",
+  sha: "abc1234",
+  agora: new Date("2027-03-01T14:05:09Z"),
+};
 
 describe("releaseDoBuild", () => {
   it("sem variáveis: versão + SHA e a data da versão em Novidades", () => {
@@ -18,13 +22,21 @@ describe("releaseDoBuild", () => {
     });
   });
 
-  it("versão fora de Novidades: a data do build; sem git: +local", () => {
+  it("versão fora de Novidades: a data do build; sem git: a hora do build", () => {
     expect(releaseDoBuild({}, { ...BASE, versao: "9.9.9", sha: null })).toEqual(
       {
         versao: "9.9.9",
-        releaseId: "v9.9.9+local",
+        releaseId: "v9.9.9+20270301140509",
         publicadaEm: "2027-03-01",
       },
+    );
+  });
+
+  it("sem git, dois deploys nunca têm o mesmo identificador", () => {
+    const semGit = { ...BASE, sha: null };
+    const depois = { ...semGit, agora: new Date("2027-03-01T14:05:10Z") };
+    expect(releaseDoBuild({}, semGit).releaseId).not.toBe(
+      releaseDoBuild({}, depois).releaseId,
     );
   });
 

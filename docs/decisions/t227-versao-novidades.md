@@ -85,7 +85,8 @@ documento diverge do planejamento, vale este (decisões da proprietária de 04/1
 ## Publicação na VPS (o que a infraestrutura precisa)
 
 > **Atualizado pela [T261](t261-aviso-nova-versao.md):** o aviso lê o `versao.json` gerado pelo build.
-> As variáveis da release nos passos 1 e 2 deixam de ser necessárias para ele.
+> As variáveis da release nos passos 1 e 2 deixam de ser necessárias para ele. A regra de publicação
+> em produção também está lá.
 
 O repositório não tem configuração de servidor estático (nginx, Caddy ou similar). A VPS precisa:
 

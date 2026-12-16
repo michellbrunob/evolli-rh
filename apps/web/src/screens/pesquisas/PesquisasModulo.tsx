@@ -18,13 +18,13 @@
  */
 import {
   Suspense,
-  lazy,
   useCallback,
   useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { telaSobDemanda } from "../../versao/telaSobDemanda";
 import type {
   ModeloPesquisa,
   PesquisaDetalhe,
@@ -74,15 +74,15 @@ import { estadoDaCopia } from "./estadoDaPesquisa";
 import { GaleriaDeModelos, semAcento } from "./GaleriaDeModelos";
 import { ehModeloPronto, modeloDaGaleria } from "./modelosDePesquisa";
 // T216 — relatório e prévia abrem em aba própria: pacotes sob demanda.
-const PreviaDaPesquisa = lazy(() =>
+const PreviaDaPesquisa = telaSobDemanda(() =>
   import("./PreviaDaPesquisa").then((m) => ({ default: m.PreviaDaPesquisa })),
 );
-const RelatorioDaPesquisa = lazy(() =>
+const RelatorioDaPesquisa = telaSobDemanda(() =>
   import("./RelatorioImprimivel").then((m) => ({
     default: m.RelatorioDaPesquisa,
   })),
 );
-const RelatorioDaResposta = lazy(() =>
+const RelatorioDaResposta = telaSobDemanda(() =>
   import("./RelatorioImprimivel").then((m) => ({
     default: m.RelatorioDaResposta,
   })),

@@ -7,8 +7,9 @@
  * servidor e sem que código e arquivo possam discordar.
  *
  * - versão: a do `package.json`;
- * - identificador: `EVOLLI_RELEASE_ID` ou `v<versão>+<SHA curto>` (`+local`
- *   sem git);
+ * - identificador: `EVOLLI_RELEASE_ID` ou `v<versão>+<SHA curto>`. Sem git no
+ *   servidor do build, a hora do build: dois deploys nunca ficam com o mesmo
+ *   identificador, e o aviso sai em todos;
  * - data: `EVOLLI_RELEASE_DATE`, a da versão em Novidades ou, fora de lá, o
  *   dia do build.
  *
@@ -27,17 +28,18 @@ export function releaseDoBuild(
   base: {
     readonly versao: string;
     readonly sha: string | null;
-    /** `AAAA-MM-DD`. */
-    readonly hoje: string;
+    /** O momento do build. */
+    readonly agora: Date;
   },
 ): ReleaseDoBundle {
   const { versao } = base;
+  const momento = base.agora.toISOString();
   const releaseId =
     ambiente["EVOLLI_RELEASE_ID"]?.trim() ||
-    `v${versao}+${base.sha ?? "local"}`;
+    `v${versao}+${base.sha ?? momento.slice(0, 19).replace(/\D/g, "")}`;
   const publicadaEm =
     ambiente["EVOLLI_RELEASE_DATE"]?.trim() ||
-    (NOVIDADES.find((n) => n.versao === versao)?.data ?? base.hoje);
+    (NOVIDADES.find((n) => n.versao === versao)?.data ?? momento.slice(0, 10));
   if (!FORMA_DO_IDENTIFICADOR.test(releaseId)) {
     throw new Error(
       "EVOLLI_RELEASE_ID fora da forma (letras, dígitos e .+_-).",

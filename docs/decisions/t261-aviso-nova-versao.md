@@ -25,13 +25,33 @@ configurou, e o aviso nunca apareceu. A proprietária pediu o aviso funcionando 
 Continuam iguais: quando conferir, "Atualizar agora", "Depois", "Ver novidades", a guarda de edição
 pendente e a regra de nunca recarregar sozinho.
 
-## Publicação
+- **D6 — Nenhum deploy sem aviso.** Sem git na máquina do build, o identificador usa a hora do build
+  (antes era `+local`, igual em todo deploy, e o aviso não sairia).
+- **D7 — Quem adia continua trabalhando.** As telas baixadas só quando abrem (Portal, relatórios e
+  prévia de Pesquisas, páginas públicas) usam `telaSobDemanda`. Se o arquivo da versão antiga não
+  está mais no servidor, a tela explica e oferece "Atualizar agora", e o resto do sistema continua
+  de pé. Antes, o sistema inteiro virava uma página em branco. Um teste impede o `lazy` direto.
 
-Substitui os passos 1 a 3 da T227 no que toca ao aviso:
+## Regra de publicação (decisão da proprietária, 16/12/2026)
 
-1. `pnpm --filter @evolli/web build`. Sem variável, o identificador é `v<versão>+<SHA curto>`.
-2. `versao.json` sai com `Cache-Control: no-cache` (ou `no-store`), como o `index.html`.
-3. Nenhuma variável da release é necessária na API para o aviso.
+Em produção, **todo deploy emite o aviso de atualização, e cada pessoa atualiza no seu tempo**. O
+sistema nunca recarrega sozinho nem obriga a atualizar.
+
+O aviso sai quando o servidor passa a servir a versão nova, e não no envio ao git. Para a regra valer,
+todo deploy na VPS ou hospedagem precisa:
+
+1. **Gerar a web de novo**, mesmo que só a API tenha mudado: `pnpm --filter @evolli/web build`. É o
+   build que grava o `versao.json`. Republicar o mesmo commit não gera aviso, porque nada mudou.
+2. **Publicar o `versao.json` junto** com o `index.html`, os dois com `Cache-Control: no-cache` (ou
+   `no-store`), inclusive em CDN ou proxy.
+3. **Subir a API antes da web**, para o aviso só aparecer com tudo no ar.
+4. **Manter os arquivos antigos de `/assets/`** por alguns dias (copiar os novos por cima, sem
+   apagar). Assim quem adia ainda abre todas as telas.
+5. **Não quebrar a tela antiga com a API nova**: mudança incompatível na API convive com a forma
+   anterior por pelo menos um deploy.
+6. **Conferir no fim:** abrir `/versao.json` no endereço público e ver o identificador novo.
+
+Os passos 1, 2 e 6 entram no script de deploy quando a hospedagem for definida.
 
 Quem está com uma página aberta de antes da T261 precisa recarregar uma vez: o código antigo ainda
 pergunta ao endpoint.
