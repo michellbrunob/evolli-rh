@@ -3834,9 +3834,11 @@ proporcional, PLR, dependentes no IR e o PDF real de holerite.
 
 ## Testes da web sem avisos do React e do jsdom — T260 (em revisão; PR #247)
 
-| Tarefa | Estado         | Escopo                                                  |
-| ------ | -------------- | ------------------------------------------------------- |
-| T260   | **Em revisão** | Suíte da web sem avisos no log, na própria branch dela. |
+| Tarefa | Estado         | Escopo                                                                                     |
+| ------ | -------------- | ------------------------------------------------------------------------------------------ |
+| T260   | **Em revisão** | Os testes esperam o que a tela ainda carrega; console não silenciado; verificações iguais. |
+
+**Decisão:** [t260-testes-web-sem-avisos.md](../docs/decisions/t260-testes-web-sem-avisos.md).
 
 ## Aviso de versão nova sem configuração — T261 (integrada; PR #248)
 

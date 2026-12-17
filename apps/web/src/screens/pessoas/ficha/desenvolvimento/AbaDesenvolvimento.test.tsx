@@ -4,7 +4,8 @@
  * leitura e as falhas.
  */
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { it } from "../../../../test/itAssentado";
 import { ErroDoPdi } from "../../../../api/pdiClient";
 import {
   COLABORADOR_ID,

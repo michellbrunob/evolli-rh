@@ -4,7 +4,8 @@
  * sintéticos.
  */
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { it } from "../../test/itAssentado";
 import { AssistenteDePesquisa } from "./AssistenteDePesquisa";
 import { AssistenteDoModelo } from "./AssistenteDoModelo";
 import { servicoFalso } from "./dadosDeTeste";

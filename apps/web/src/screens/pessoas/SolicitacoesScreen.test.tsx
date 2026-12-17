@@ -6,7 +6,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import { SolicitacoesScreen } from "./SolicitacoesScreen";
 import { obterUsuarioAtual } from "../../api/usersClient";
 import {
@@ -568,6 +569,7 @@ describe("SolicitacoesScreen (T140) — toda recarga passa pelo helper central",
   async function escolherVinculo(valor: string) {
     const sel = (await screen.findByLabelText("Vínculo")) as HTMLSelectElement;
     fireEvent.change(sel, { target: { value: valor } });
+    await assentar();
     return sel;
   }
 

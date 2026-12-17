@@ -4068,8 +4068,15 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         padrão, regra, permissão, banco, homologação ou prévia.
 
 157.  **T260 - Testes da web sem avisos do React e do jsdom**
-      - **Estado:** em revisão na própria branch (`claude/t260-testes-web-sem-avisos`), PR #247 aberta;
-        o registro completo vive na branch dela.
+      - **Estado:** em revisão na própria branch (`claude/t260-testes-web-sem-avisos`), PR #247 aberta,
+        atualizada com a T258 em `main` (`7fded2ea`, PR #249); merge só com ordem da proprietária.
+      - **Objetivo:** quarta etapa da melhoria técnica (E4). Tirar do log da suíte da web os
+        avisos de atualização fora do `act()` e os "Not implemented" do jsdom, esperando nos
+        testes o que a tela ainda carrega, sem silenciar o console e sem mudar nenhuma
+        verificação, conforme o
+        [documento de decisão](../docs/decisions/t260-testes-web-sem-avisos.md).
+      - **Fora de escopo:** código de produção, regra, texto, permissão, banco, homologação,
+        prévia e troca de versão de biblioteca.
 
 158.  **T261 - Aviso de versão nova sem configuração**
       - **Estado:** integrada em `main` pela PR #248 (squash `03f481c3`, 17/12/2026). Convergida na

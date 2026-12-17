@@ -14,7 +14,8 @@ import {
   type RenderOptions,
 } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../../test/itAssentado";
 import { ComGuardaDeSaida } from "../../../test/ComGuardaDeSaida";
 import {
   ApiError,
@@ -165,6 +166,7 @@ async function confirmarImportacao(n: number) {
   fireEvent.click(
     within(janela).getByRole("button", { name: "Confirmar importação" }),
   );
+  await assentar();
 }
 
 beforeEach(() => {
@@ -503,6 +505,7 @@ describe("guarda de saída", () => {
       screen.getByRole("button", { name: "Voltar para Colaboradores" }),
     );
     expect(onSair).toHaveBeenCalledTimes(1);
+    await assentar();
   });
 
   it("com planilha conferida e não importada, sair pergunta", async () => {

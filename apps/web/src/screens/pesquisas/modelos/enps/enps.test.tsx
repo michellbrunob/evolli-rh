@@ -11,7 +11,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { assentar, it } from "../../../../test/itAssentado";
 import type {
   PesquisaDetalhe,
   RespostaDetalhe,
@@ -714,6 +715,7 @@ describe("T216 — eNPS: Análises", () => {
       }),
     );
     expect(onDuplicar).toHaveBeenCalledTimes(1);
+    await assentar();
   });
 
   it("o que mais pesa na nota: só na identificada, do maior peso para o menor", async () => {

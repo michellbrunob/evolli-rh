@@ -16,7 +16,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../../test/itAssentado";
 import {
   ModalReferenciaRapida,
   type TipoReferenciaRapida,
@@ -178,7 +179,7 @@ describe("T180 — modal de cadastro rápido", () => {
       const { onCriada, onFechar } = montar(tipo);
       preencher("  Referência Sintética  ");
       fireEvent.click(cadastrar());
-      await vi.waitFor(() => expect(onCriada).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(onCriada).toHaveBeenCalledTimes(1));
       expect(CLIENTES[tipo]).toHaveBeenCalledWith({
         nome: "Referência Sintética",
         empresaId: EMPRESA_ID,
@@ -243,7 +244,7 @@ describe("T180 — modal de cadastro rápido", () => {
       const { onFechar, onCriada, onRecarregar } = montar(tipo);
       preencher("Referência Repetida");
       fireEvent.click(cadastrar());
-      await vi.waitFor(() =>
+      await waitFor(() =>
         expect(nome()).toHaveAccessibleDescription(
           expect.stringContaining(mensagem),
         ),
@@ -454,9 +455,7 @@ describe("T180 — modal de cadastro rápido", () => {
     montar();
     preencher("Departamento Repetido");
     fireEvent.click(cadastrar());
-    await vi.waitFor(() =>
-      expect(nome()).toHaveAttribute("aria-invalid", "true"),
-    );
+    await waitFor(() => expect(nome()).toHaveAttribute("aria-invalid", "true"));
     fireEvent.change(nome(), { target: { value: "Departamento Outro" } });
     expect(nome()).not.toHaveAttribute("aria-invalid");
   });

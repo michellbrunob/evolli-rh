@@ -5,7 +5,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import { clienteDeTeste, publicacaoDeTeste } from "./clienteDeTeste";
 import { MuralDoPortal } from "./MuralDoPortal";
 
@@ -18,6 +19,7 @@ async function abrirCompositor(extra = {}) {
   render(<MuralDoPortal lado="rh" cliente={clienteDeTeste("rh", {}, extra)} />);
   await screen.findByText("Seu mural ainda está vazio");
   fireEvent.click(screen.getByText("Compartilhe algo com o time…"));
+  await assentar();
 }
 
 describe("T225 — leitura e aviso por e-mail", () => {

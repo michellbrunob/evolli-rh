@@ -12,7 +12,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { it } from "../../../test/itAssentado";
 import type {
   AcompanhamentoNr1,
   DimensaoNr1Resultado,

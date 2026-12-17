@@ -12,7 +12,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { assentar, it } from "../../../test/itAssentado";
 import { ErroDoPdi, type PdiDetalhe } from "../../../api/pdiClient";
 import { voltarAoTopo } from "../../pesquisas/voltarAoTopo";
 import { AssistenteDoPdi, primeiraEscolhidaAMao } from "./AssistenteDoPdi";
@@ -286,6 +287,7 @@ describe("AssistenteDoPdi (T218)", () => {
     expect(
       screen.getByRole("button", { name: /^Colaborador/ }),
     ).toHaveTextContent("Zé Centésimo Vinte");
+    await assentar();
   });
 
   it("P3-01: sem gestor no cadastro, aviso com as duas saídas e PDI sem conversas", async () => {
@@ -482,7 +484,12 @@ describe("AssistenteDoPdi (T218)", () => {
       screen.getByText(/3 meses com conversas mensais na etapa 3/),
     ).toBeInTheDocument();
     // P1-10: o foco do modelo já vem marcado, com as sugestões de título.
-    expect(screen.getByRole("radio", { name: "Novo no cargo" })).toBeChecked();
+    // T260 — a marca entra num efeito logo depois do texto: espera por ela.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("radio", { name: "Novo no cargo" }),
+      ).toBeChecked(),
+    );
     expect(
       screen.getByRole("button", { name: "Integração na nova função" }),
     ).toBeInTheDocument();

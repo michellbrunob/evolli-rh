@@ -4,7 +4,8 @@
  */
 import { StrictMode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../test/itAssentado";
 import { LoginScreen } from "./LoginScreen";
 import { RedefinirSenha } from "./RedefinirSenha";
 import {

@@ -6,7 +6,8 @@
  * dados sintéticos.
  */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { it } from "../../test/itAssentado";
 import type { ClienteDoRecrutamento } from "../../api/recrutamentoClient";
 import { JanelaDeAprovar, JanelaDeReprovar } from "./JanelasDoFunil";
 

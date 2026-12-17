@@ -6,7 +6,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import { HistoricoFuncionalScreen } from "./HistoricoFuncionalScreen";
 import {
   type ColaboradorApi,
@@ -1089,6 +1090,7 @@ async function buscarEEscolher(termo: string, nome: RegExp) {
   fireEvent.keyDown(campo, { key: "Enter" });
   const botao = await screen.findByRole("button", { name: nome });
   fireEvent.click(botao);
+  await assentar();
 }
 
 describe("T188 — Histórico funcional sem o teto de 100", () => {

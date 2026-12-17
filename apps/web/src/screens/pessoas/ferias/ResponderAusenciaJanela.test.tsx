@@ -11,7 +11,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { assentar, it } from "../../../test/itAssentado";
 import { ApiError } from "../../../api/colaboradoresClient";
 import { ResponderAusenciaJanela } from "./ResponderAusenciaJanela";
 import type { AusenciaApi, ServicoDeAusencias } from "./tiposAusencia";
@@ -260,6 +261,7 @@ describe("ResponderAusenciaJanela (T215)", () => {
     expect(
       within(janela()).queryByRole("button", { name: "Aprovar pedido" }),
     ).toBeNull();
+    await assentar();
   });
 
   it("aprovar recusado pelo servidor (ajuste sugerido): o motivo aparece", async () => {

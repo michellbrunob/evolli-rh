@@ -7,7 +7,8 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { renderComMenuAberto as render } from "../test/menuLateral";
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../test/itAssentado";
 import { App } from "./App";
 import { useEdicaoEmAndamento } from "./edicoesPendentes";
 import { ComGuardaDeSaida } from "../test/ComGuardaDeSaida";
@@ -202,7 +203,7 @@ describe("T208 — menu, histórico e foco", () => {
   it("pelo menu: o foco fica no item do menu, não é tomado pela tela", () => {
     montar(null, "colaborador");
     const item = itemDoMenu();
-    item.focus();
+    act(() => item.focus());
     fireEvent.click(item);
     expect(tituloDeConfiguracoes()).toBeInTheDocument();
     expect(document.activeElement).toBe(itemDoMenu());

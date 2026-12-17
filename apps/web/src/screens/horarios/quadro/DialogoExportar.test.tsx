@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../../test/itAssentado";
 import {
   consultarQuadro,
   type DiaGravadoApi,
@@ -211,6 +212,7 @@ describe("T215 — diálogo Exportar escala", () => {
     expect(screen.getByText("Novembro de 2026")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "Dia" }));
     expect(screen.getByText("30/11/2026")).toBeInTheDocument();
+    await assentar();
   });
 
   it("da barra da seleção: as selecionadas; 'cada uma' vem por pessoa em .zip; Escolher filtra", async () => {

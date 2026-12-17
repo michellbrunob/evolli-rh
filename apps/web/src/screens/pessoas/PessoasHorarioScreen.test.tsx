@@ -6,7 +6,8 @@ import {
   within,
 } from "@testing-library/react";
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import { PessoasHorarioScreen } from "./PessoasHorarioScreen";
 import {
   type ColaboradorApi,
@@ -87,6 +88,7 @@ async function escolherColaborador(nome: string) {
     name: "Colaboradores encontrados",
   });
   fireEvent.click(within(lista).getByRole("button", { name: nome }));
+  await assentar();
 }
 
 const colaborador1: ColaboradorApi = {
@@ -317,6 +319,7 @@ describe("PessoasHorarioScreen (T112 — funcional)", () => {
     expect(
       screen.queryByLabelText(/^Tabela de horário/i),
     ).not.toBeInTheDocument();
+    await assentar();
   });
 
   it("valida vigência de início obrigatória", async () => {
@@ -640,6 +643,7 @@ describe("PessoasHorarioScreen (T112 — funcional)", () => {
     expect(
       screen.queryByRole("heading", { name: "Ana Colaboradora (teste)" }),
     ).not.toBeInTheDocument();
+    await assentar();
   });
 
   it("não referencia cálculo de jornada, Banco de Horas, DSR, AFD, Folha, CPF, senha ou sessão", async () => {
@@ -666,6 +670,7 @@ describe("PessoasHorarioScreen (T112 — funcional)", () => {
     ]) {
       expect(texto).not.toContain(termoProibido);
     }
+    await assentar();
   });
 });
 
@@ -773,6 +778,7 @@ async function buscarEEscolher(termo: string, nome: RegExp) {
   fireEvent.keyDown(campo, { key: "Enter" });
   const botao = await screen.findByRole("button", { name: nome });
   fireEvent.click(botao);
+  await assentar();
 }
 
 describe("T188 — Horário de trabalho sem o teto de 100", () => {

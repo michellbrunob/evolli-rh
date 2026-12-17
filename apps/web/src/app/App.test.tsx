@@ -1,4 +1,10 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  within,
+  waitFor,
+} from "@testing-library/react";
 import { renderComMenuAberto as render } from "../test/menuLateral";
 
 /**
@@ -12,7 +18,8 @@ async function itemDaConta(nome: string): Promise<HTMLElement> {
   }
   return screen.findByRole("menuitem", { name: nome });
 }
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../test/itAssentado";
 import { readFileSync } from "node:fs";
 import { App } from "./App";
 import {
@@ -1529,7 +1536,7 @@ describe("T189 — empresa ativa no topo do menu lateral", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: /^Empresa Beta/ }),
     );
-    await vi.waitFor(() => expect(onEmpresaTrocada).toHaveBeenCalledWith(BETA));
+    await waitFor(() => expect(onEmpresaTrocada).toHaveBeenCalledWith(BETA));
   });
 
   it("informa o destino exibido, na montagem e a cada navegação", () => {

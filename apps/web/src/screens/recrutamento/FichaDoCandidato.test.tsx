@@ -12,7 +12,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import {
   ErroDoRecrutamento,
   type CandidaturaDoFunil,
@@ -434,6 +435,7 @@ describe("T242 — exportações da ficha registradas na trilha (R-227)", () => 
       expect(opcao).not.toHaveAttribute("aria-disabled", "true"),
     );
     fireEvent.click(opcao);
+    await assentar();
   }
 
   it.each([[/Ficha completa em PDF/], [/Roteiro de entrevista em PDF/]])(

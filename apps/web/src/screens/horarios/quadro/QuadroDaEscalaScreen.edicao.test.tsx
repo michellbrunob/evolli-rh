@@ -6,7 +6,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../../test/itAssentado";
 import { ApiError } from "../../../api/colaboradoresClient";
 import {
   consultarQuadro,
@@ -1398,5 +1399,6 @@ describe("T215 — ações em massa", () => {
     expect(
       screen.getByRole("dialog", { name: "Exportar escala" }),
     ).toBeInTheDocument();
+    await assentar();
   });
 });

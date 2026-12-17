@@ -15,7 +15,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import { DadosPessoaisColaboradorSecao } from "./DadosPessoaisColaboradorSecao";
 import {
   type DadosPessoaisDoColaboradorApi,
@@ -561,6 +562,7 @@ describe("T181 — edição dos dados pessoais na ficha", () => {
     expect(campo(/^Data de nascimento/)).not.toHaveAttribute("aria-required");
     fireEvent.click(botao("Salvar dados pessoais"));
     expect(campo(/^Data de nascimento/)).not.toHaveAttribute("aria-invalid");
+    await assentar();
   });
 });
 
