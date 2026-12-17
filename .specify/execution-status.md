@@ -3887,3 +3887,19 @@ Integrada em `main` pela PR #251 (squash `9ca07f50`, 17/12/2026); convergida no 
 | T264   | **Em andamento** | Quem é o time completo, lista de quem falta, botão da Folha e os dois quadros no resumo. |
 
 **Decisão:** [t264-cards-do-time.md](../docs/decisions/t264-cards-do-time.md).
+
+## Campos antigos ainda lidos pelo sistema — T265 (em andamento na própria branch; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                    |
+| ------ | ---------------- | ------------------------------------------------------------------------- |
+| T265   | **Em andamento** | Mapa dos campos antigos ainda lidos; registro completo na própria branch. |
+
+## Dashboard: custo de pessoas pela folha fechada — T266 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                   |
+| ------ | ---------------- | ---------------------------------------------------------------------------------------- |
+| T266   | **Em andamento** | Cards de custo lendo a folha fechada; parte da empresa nos benefícios gravada ao fechar. |
+
+Parte da branch da T264, ainda sem PR; a T264 continua em andamento até entrar em `main`.
+
+**Decisão:** [t266-custo-da-folha-no-dashboard.md](../docs/decisions/t266-custo-da-folha-no-dashboard.md).

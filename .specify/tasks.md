@@ -4116,6 +4116,21 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         time, conforme o [documento de decisão](../docs/decisions/t264-cards-do-time.md).
       - **Fora de escopo:** o gráfico do custo com a folha fechada e as regras de sigilo.
 
+162.  **T265 - Campos antigos ainda lidos pelo sistema**
+      - **Estado:** em andamento na própria branch (`claude/t265-campos-legados`), sem PR. Aqui fica só
+        o número reservado; o registro completo está naquela branch.
+
+163.  **T266 - Dashboard: custo de pessoas pela folha fechada**
+      - **Estado:** em andamento na própria branch (`claude/t266-custo-da-folha`), a partir da branch
+        da T264 (`44e11d5b`), por ordem da proprietária. Sem PR; PR e merge só com ordem da
+        proprietária, depois da T264.
+      - **Objetivo:** mostrar nos cards de custo do Dashboard o custo por mês, por pessoa e por
+        departamento das folhas fechadas da empresa ativa, gravando a parte da empresa nos
+        benefícios no fechamento, conforme o
+        [documento de decisão](../docs/decisions/t266-custo-da-folha-no-dashboard.md).
+      - **Fora de escopo:** calcular INSS patronal, RAT e terceiros, o relatório do ano em PDF e a
+        comparação entre anos.
+
 ## Regra obrigatória para as próximas tarefas
 
 1. Criar ou atualizar a entrada da tarefa neste arquivo antes da implementação.
