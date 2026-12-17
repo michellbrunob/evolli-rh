@@ -194,7 +194,7 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     } as never);
     const navegacao = document.getElementById("navegacao-lateral")!;
     fireEvent.click(
-      within(navegacao).getByRole("button", { name: /Empresa ativa/ }),
+      await within(navegacao).findByRole("button", { name: /Empresa ativa/ }),
     );
     await within(navegacao).findByRole("list", { name: "Empresas da conta" });
     fireEvent.click(
