@@ -67,6 +67,9 @@ const custoDe = (
   porDepartamento: CustoDaFolhaApi["porDepartamento"] = null,
 ): CustoDaFolhaApi => ({ meses, porDepartamento });
 
+/** A faixa com os valores do mês aberto (descreve o botão dele). */
+const painelDe = (mes: HTMLElement) =>
+  document.getElementById(mes.getAttribute("aria-describedby")!)!;
 const bloco = (nome: string) => screen.getByRole("region", { name: nome });
 
 describe("T266 — números curtos e o eixo", () => {
@@ -126,8 +129,7 @@ describe("T266 — Custo de pessoas mês a mês", () => {
     abrir(custoDe([outubro, novembro]));
     const mes = screen.getByRole("button", { name: /^Novembro de 2026/ });
     fireEvent.focus(mes);
-    const painel = screen.getByRole("tooltip");
-    expect(mes).toHaveAttribute("aria-describedby", painel.id);
+    const painel = painelDe(mes);
     for (const t of [
       "SaláriosR$ 9.000",
       "BenefíciosR$ 2.850",
@@ -139,7 +141,8 @@ describe("T266 — Custo de pessoas mês a mês", () => {
       expect(painel).toHaveTextContent(t);
     }
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("tooltip")).toBeNull();
+    expect(mes).not.toHaveAttribute("aria-describedby");
+    expect(painel).toHaveTextContent("Passe por um mês");
   });
 
   it("teclado: setas, Home e End andam entre os meses, com um só Tab", () => {
@@ -153,7 +156,7 @@ describe("T266 — Custo de pessoas mês a mês", () => {
     expect(meses[10]).toHaveFocus();
     fireEvent.keyDown(meses[10]!, { key: "Home" });
     expect(meses[0]).toHaveFocus();
-    expect(screen.getByRole("tooltip")).toHaveTextContent(
+    expect(painelDe(meses[0]!)).toHaveTextContent(
       "A folha deste mês não está fechada.",
     );
   });
@@ -166,7 +169,7 @@ describe("T266 — Custo de pessoas mês a mês", () => {
     const mes = screen.getByRole("button", { name: /^Dezembro de 2026/ });
     expect(mes).toHaveAccessibleName(`Dezembro de 2026: ${POUCOS}`);
     fireEvent.focus(mes);
-    expect(screen.getByRole("tooltip")).toHaveTextContent(
+    expect(painelDe(mes)).toHaveTextContent(
       "Menos de 3 pessoas na folha do mês.",
     );
   });
@@ -262,6 +265,12 @@ describe("T266 — Para onde vai, departamentos e horas extras", () => {
     expect(
       screen.getByRole("button", { name: "Novembro de 2026: R$ 300" }),
     ).toBeVisible();
+    // Mês fechado com zero: sem coluna, nem um traço.
+    const zerado = screen.getByRole("button", {
+      name: "Outubro de 2026: R$ 0",
+    });
+    expect(zerado.querySelector(".dashboard__custo-pilha")).toBeNull();
+    expect(zerado).not.toHaveTextContent("—");
     unmount();
     render(
       <HorasExtrasDoAno custo={custoDe([outubro])} ano={2026} meses={12} />,

@@ -63,9 +63,12 @@ voltam o estado vazio e o botão "Abrir folha de pagamento".
 - Visão geral: "Custo de pessoas" e o indicador "Custo por pessoa" do Resumo do time (também no CSV).
 - Remuneração: "Custo de pessoas mês a mês", "Para onde vai", "Custo por departamento", "Horas extras", os
   três indicadores e a frase do resumo.
-- Sem folha fechada no ano, tudo continua como na T264, com o botão.
+- Gráfico: uma coluna por mês, em partes empilhadas. Passar, focar ou tocar num mês mostra os valores dele na
+  faixa embaixo, com altura reservada. Mês sem folha fechada não tem coluna, e a faixa diz por quê.
+- O card lista o que falta: INSS patronal sempre; FGTS e benefícios da empresa, com os meses, só quando faltam.
+- Sem folha fechada no ano, continuam o estado vazio e o botão da T264, agora com o ano no título.
 
 ## Fora de escopo
 
-- Relatório do ano em PDF: continua dizendo que o custo depende da folha.
+- Relatório do ano em PDF: não mudou, e ainda diz que a folha é feita fora do Evolli.
 - Calcular encargos da empresa, provisões, orçamento e comparação entre anos.

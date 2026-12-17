@@ -18,7 +18,6 @@ import type {
 import { formatarDecimal, formatarInteiro } from "../../format/moeda";
 import type { TrechoDaFrase } from "./BlocosDasAbas";
 import { mesAbreviado, nomeDoMes } from "./dashboardDados";
-import { posicaoDoPainel } from "./GraficoMensal";
 import {
   Barras,
   Bloco,
@@ -223,28 +222,28 @@ interface ColunaDoMes {
 
 /**
  * Uma coluna por mês do período, em partes empilhadas, com o eixo em reais.
- * O valor de cada mês está no nome do botão e no painel; a cor só reforça.
+ * O valor de cada mês está no nome do botão e na faixa embaixo do gráfico,
+ * que tem altura reservada (abrir um mês não empurra nada); a cor só reforça.
  */
 function ColunasPorMes({
   ano,
   meses,
   rotulo,
   colunas,
-  linhasDoPainel,
+  curto = false,
 }: {
   readonly ano: number;
   readonly meses: number;
   readonly rotulo: string;
   /** Só os meses com folha fechada. */
   readonly colunas: readonly ColunaDoMes[];
-  /** A altura reservada ao painel, em linhas de texto. */
-  readonly linhasDoPainel: number;
+  /** Um valor só por mês: a faixa do mês fica mais baixa. */
+  readonly curto?: boolean;
 }) {
-  const { idPainel, aberto, largura, areaRef, aoSair, propsDoMes } =
+  const { idPainel, aberto, areaRef, aoSair, propsDoMes } =
     usePainelDoMes(meses);
   const topo = topoEmReais(Math.max(0, ...colunas.map((c) => c.valor ?? 0)));
   const doMes = (i: number) => colunas.find((c) => c.mes === i);
-  const lado = aberto === null ? null : posicaoDoPainel(aberto, meses, largura);
   const mesAberto = aberto === null ? undefined : doMes(aberto);
   return (
     <div className="dashboard__custo-grafico" onMouseLeave={aoSair}>
@@ -264,7 +263,7 @@ function ColunasPorMes({
             return (
               <button key={i} {...propsDoMes(i)}>
                 <span className="dashboard__custo-trilho" aria-hidden="true">
-                  {c && c.valor !== null ? (
+                  {c && c.valor !== null && c.valor > 0 ? (
                     <span
                       className="dashboard__custo-pilha"
                       style={{ height: `${String((c.valor / topo) * 100)}%` }}
@@ -277,7 +276,7 @@ function ColunasPorMes({
                         />
                       ))}
                     </span>
-                  ) : c ? (
+                  ) : c && c.valor === null ? (
                     <span className="dashboard__custo-sem">—</span>
                   ) : null}
                 </span>
@@ -299,25 +298,20 @@ function ColunasPorMes({
         </div>
       </div>
       <div
-        className="dashboard__vaga-do-painel"
-        style={{ ["--linhas-do-painel" as string]: String(linhasDoPainel) }}
+        id={idPainel}
+        className={`dashboard__custo-detalhe${curto ? " dashboard__custo-detalhe--curto" : ""}`}
       >
-        {aberto !== null && lado ? (
-          <div
-            id={idPainel}
-            role="tooltip"
-            className={`dashboard__dica-mes dashboard__dica-mes--${lado.lado}`}
-            style={{
-              ["--coluna" as string]: String(aberto),
-              ["--colunas" as string]: String(meses),
-              ["--espaco" as string]: String(lado.espaco),
-            }}
-          >
+        {aberto === null ? (
+          <p className="dashboard__custo-motivo">
+            Passe por um mês, ou toque nele, para ver os valores.
+          </p>
+        ) : (
+          <>
             <p className="dashboard__dica-mes-titulo">
               {nomeDoMes(aberto)} de {ano}
             </p>
             {mesAberto && mesAberto.valor !== null ? (
-              <dl className="dashboard__dica-mes-lista">
+              <dl className="dashboard__custo-valores">
                 {mesAberto.linhas.map((l) => (
                   <div key={l.rotulo}>
                     <dt>
@@ -340,8 +334,8 @@ function ColunasPorMes({
                   : "A folha deste mês não está fechada."}
               </p>
             )}
-          </div>
-        ) : null}
+          </>
+        )}
       </div>
     </div>
   );
@@ -440,7 +434,6 @@ export function CustoDePessoas({
         ano={ano}
         meses={meses}
         rotulo={`Custo de pessoas em ${String(ano)}, por mês`}
-        linhasDoPainel={7}
         colunas={custo.meses.map((x) => ({
           mes: x.mes,
           valor: x.total.valor,
@@ -549,7 +542,8 @@ export function CustoPorDepartamento({ custo, ano }: PropsDoBloco) {
       regra={
         <p>
           O custo da folha fechada de cada pessoa, no departamento dela na
-          folha. Departamentos com menos de 3 pessoas ficam juntos.
+          folha. Departamentos com menos de 3 pessoas ficam juntos; se for
+          preciso, o menor dos outros entra nesse grupo.
         </p>
       }
     >
@@ -600,7 +594,7 @@ export function HorasExtrasDoAno({
           ano={ano}
           meses={meses}
           rotulo={`Horas extras em ${String(ano)}, por mês`}
-          linhasDoPainel={2}
+          curto
           colunas={custo.meses.map((m) => ({
             mes: m.mes,
             valor: m.horasExtras.valor,

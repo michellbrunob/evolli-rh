@@ -4167,7 +4167,7 @@ button.dashboard__ver-quem-falta {
 
 /* ---- T266 — custo de pessoas pela folha fechada ---------------------------
    Uma coluna por mês, em partes empilhadas, com o eixo em reais à esquerda.
-   O painel do mês é o mesmo do quadro de colaboradores. Cor só do tema. */
+   Os valores do mês aberto ficam na faixa embaixo. Cor só do tema. */
 .dashboard__custo-grafico {
   --recuo-custo: 3.25rem;
   min-width: 0;
@@ -4242,8 +4242,49 @@ button.dashboard__ver-quem-falta {
   color: var(--color-ink-muted);
 }
 
-.dashboard__custo-grafico .dashboard__vaga-do-painel {
-  margin-left: var(--recuo-custo);
+/* Os valores do mês aberto, numa faixa de altura reservada. */
+.dashboard__custo-detalhe {
+  display: grid;
+  align-content: center;
+  gap: var(--space-xs);
+  box-sizing: border-box;
+  min-height: 5.5rem;
+  margin-top: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  border: 1px solid var(--divider-soft);
+  border-radius: var(--radius-md);
+  font-size: var(--text-caption);
+}
+
+.dashboard__custo-detalhe--curto {
+  min-height: 4.5rem;
+}
+
+.dashboard__custo-valores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: var(--space-xs) var(--space-sm);
+  margin: 0;
+}
+
+.dashboard__custo-valores dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  color: var(--color-ink-muted);
+  font-size: 0.6875rem;
+}
+
+.dashboard__custo-valores dt .dashboard__amostra {
+  width: 0.5rem;
+  height: 0.5rem;
+}
+
+.dashboard__custo-valores dd {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .dashboard__custo-avisos {
@@ -4270,5 +4311,14 @@ button.dashboard__ver-quem-falta {
 
   .dashboard__custo-grafico .dashboard__mes {
     font-size: 0.625rem;
+  }
+
+  /* No celular: três valores por linha, e a altura das duas linhas. */
+  .dashboard__custo-detalhe:not(.dashboard__custo-detalhe--curto) {
+    min-height: 8.25rem;
+  }
+
+  .dashboard__custo-valores {
+    grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
   }
 }
