@@ -3790,9 +3790,11 @@ Em andamento na própria branch (`claude/t253-sessoes-no-sistema`).
 
 ## E2E: contagem global da fila e teto de processos — T255 (em revisão; PR #243)
 
-| Tarefa | Estado         | Escopo                                                                  |
-| ------ | -------------- | ----------------------------------------------------------------------- |
-| T255   | **Em revisão** | Reuniões 1:1 compara a fila antes e depois; teto de 4 processos no e2e. |
+| Tarefa | Estado         | Escopo                                                                             |
+| ------ | -------------- | ---------------------------------------------------------------------------------- |
+| T255   | **Em revisão** | Reuniões 1:1 compara a fila antes e depois; e2e com no máximo 4 processos (local). |
+
+**Decisão:** [t255-e2e-contagem-global.md](../docs/decisions/t255-e2e-contagem-global.md).
 
 ## Nodemailer 6 → 10 — T256 (em revisão; PR #244)
 

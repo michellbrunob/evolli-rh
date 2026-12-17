@@ -4016,8 +4016,16 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         permissões, banco, homologação e prévia.
 
 152.  **T255 - E2E: contagem global da fila que já falhou na CI e teto de processos**
-      - **Estado:** em revisão na própria branch (`claude/t255-e2e-contagens-globais`), PR #243 aberta;
-        o registro completo vive na branch dela.
+      - **Estado:** em revisão na própria branch (`claude/t255-e2e-contagens-globais`), PR #243 aberta,
+        atualizada com a T258 em `main` (`7fded2ea`, PR #249); merge só com ordem da proprietária.
+      - **Objetivo:** segunda etapa da melhoria técnica. Corrigir só a contagem global que já
+        derrubou a CI (Reuniões 1:1, run 48543840913, depois da T244): a mesma asserção "o
+        registro não põe nada na fila" passa a comparar a fila antes e depois do registro, em vez
+        de excluir assuntos conhecidos. E pôr teto de 4 processos no e2e, que já derrubou o
+        Docker local, sem mudar a CI, conforme o
+        [documento de decisão](../docs/decisions/t255-e2e-contagem-global.md).
+      - **Fora de escopo:** as demais contagens globais sem falha comprovada, código de produção,
+        regras, permissões e banco.
 
 153.  **T256 - Nodemailer 6 → 10 (alerta de envio a domínio errado)**
       - **Estado:** em revisão na própria branch (`claude/t256-nodemailer-10`), PR #244 aberta,
