@@ -58,8 +58,20 @@ Pedidos da proprietária em 17/12/2026, na homologação, sobre a Visão geral d
   aparecia como faltando, e todo número por gênero ficava vazio.
 - Agora vale o `genero`; o `sexo` só conta quando o gênero está em branco. "Prefiro não informar" é
   resposta, não falta. Nenhum dado foi alterado no banco.
-- A escolaridade tem a mesma diferença (a ficha usa as formações; o Dashboard lê o texto antigo). Fica
-  fora até a proprietária definir a regra de conversão.
+
+## Escolaridade: as formações da ficha
+
+- O Dashboard lia um texto antigo; a ficha usa as formações (cadastradas pelo Portal e aprovadas pelo RH).
+  Agora vale o maior grau das formações; sem nenhuma, o texto antigo.
+- Regra da proprietária: graduação concluída é superior completo; em andamento, incompleto. Tecnólogo
+  segue a graduação; quem cursa pós, mestrado ou doutorado já tem o superior completo. Curso livre,
+  certificação e "outro" não são grau de instrução.
+
+## Rodapé dos cards
+
+- O mesmo em todos: "Calculado com X de Y pessoas" e um link. Com dado em branco, "Ver quem falta" (o
+  painel); com tudo preenchido, "Ver colaboradores". Vale em Quem é o time, Tempo de casa, Gerações,
+  Idade e gênero e Escolaridade.
 
 ## Regras mantidas
 

@@ -389,6 +389,16 @@ export function ComUnidade({ texto }: { readonly texto: string }) {
   );
 }
 
+/** "2,4 anos": o número em negrito no meio da frase. */
+function Mediana({ texto }: { readonly texto: string }) {
+  const [numero, ...unidade] = texto.split(" ");
+  return (
+    <>
+      <strong>{numero}</strong> {unidade.join(" ")}
+    </>
+  );
+}
+
 /** Um destaque: rótulo, valor e, se houver, a mini barra (0 a 100). */
 export interface ItemDeNumero {
   readonly rotulo: string;
@@ -450,7 +460,6 @@ export function BaseDoCalculo({
   texto,
   parte,
   total,
-  complemento = null,
   falta = parte < total,
   campos = [],
 }: {
@@ -458,7 +467,6 @@ export function BaseDoCalculo({
   readonly parte: number;
   readonly total: number;
   /** Texto depois de "pessoas" (ex.: a base do gênero). */
-  readonly complemento?: ReactNode;
   /** Há dado em branco no cadastro (padrão: a base não cobre todo mundo). */
   readonly falta?: boolean;
   /** Os dados que a lista de quem falta confere; vazio = a listagem. */
@@ -472,7 +480,6 @@ export function BaseDoCalculo({
           {String(parte)} de {String(total)}
         </strong>{" "}
         {total === 1 ? "pessoa" : "pessoas"}
-        {complemento}
       </span>
       {falta && campos.length > 0 ? (
         <VerQuemFalta campos={campos} />
@@ -949,7 +956,7 @@ export function QuemEOTime({
   return (
     <Bloco
       titulo="Quem é o time"
-      subtitulo="Cada ponto é uma pessoa ativa no fim do período"
+      subtitulo="Cada ponto é uma pessoa ativa"
       menu={menu}
       tabela={total > 0 ? tabela : null}
       regra={
@@ -1006,11 +1013,13 @@ export function QuemEOTime({
                 ? [
                     {
                       rotulo: "Com ensino superior",
+                      nota: r.comEnsinoSuperior.motivo,
                       valor: valorOuNulo(r.comEnsinoSuperior, porcento) ?? "—",
                       percentual: r.comEnsinoSuperior.valor,
                     },
                     {
                       rotulo: "Por gestor, em média",
+                      nota: g.mediaPorGestor.motivo,
                       valor: valorOuNulo(g.mediaPorGestor, numeroCurto) ?? "—",
                       percentual:
                         g.mediaPorGestor.valor !== null &&
@@ -1026,17 +1035,6 @@ export function QuemEOTime({
             texto="Idade e gerações calculadas com"
             parte={r.comNascimento}
             total={total}
-            complemento={
-              semGenero > 0 ? (
-                <>
-                  {" "}
-                  · gênero com{" "}
-                  <strong>
-                    {String(total - semGenero)} de {String(total)}
-                  </strong>
-                </>
-              ) : null
-            }
             falta={r.comNascimento < total || semGenero > 0}
             campos={camposQueFaltam(r)}
           />
@@ -1055,42 +1053,6 @@ const FAIXAS_DO_TEMPO_DE_CASA = [
   "5 a 10 anos",
   "Mais de 10 anos",
 ] as const;
-
-/** Destaques lado a lado, cada um com a mini barra do percentual. */
-export function NumerosComBarra({
-  itens,
-}: {
-  readonly itens: readonly {
-    readonly rotulo: string;
-    readonly valor: string;
-    /** 0 a 100; `null` = sem barra. */
-    readonly percentual: number | null;
-    readonly tom?: "saida";
-  }[];
-}) {
-  return (
-    <dl className="dashboard__numeros dashboard__numeros--com-barra">
-      {itens.map((n) => (
-        <div key={n.rotulo} className="dashboard__numero">
-          <dt>{n.rotulo}</dt>
-          <dd>
-            <ComUnidade texto={n.valor} />
-          </dd>
-          {n.percentual !== null ? (
-            <span className="dashboard__numero-trilho" aria-hidden="true">
-              <span
-                className={`dashboard__numero-barra${n.tom ? ` dashboard__numero-barra--${n.tom}` : ""}`}
-                style={{
-                  width: `${String(Math.round(Math.min(100, Math.max(0, n.percentual))))}%`,
-                }}
-              />
-            </span>
-          ) : null}
-        </div>
-      ))}
-    </dl>
-  );
-}
 
 /** Tempo de casa: média, mediana, as seis faixas e os destaques. */
 export function TempoDeCasaDoAno({
@@ -1148,9 +1110,12 @@ export function TempoDeCasaDoAno({
               <ComUnidade texto={valorOuNulo(t.mediaAnos, emAnos) ?? "—"} />
             </span>{" "}
             em média
-            {t.medianaAnos.valor !== null
-              ? ` · ${emAnos(t.medianaAnos.valor)} na mediana`
-              : ""}
+            {t.medianaAnos.valor !== null ? (
+              <>
+                {" "}
+                · <Mediana texto={emAnos(t.medianaAnos.valor)} /> na mediana
+              </>
+            ) : null}
           </p>
           {menu?.vista === "tabela" ? (
             <TabelaDoTime {...tabela} />
@@ -1196,10 +1161,11 @@ export function TempoDeCasaDoAno({
               </ol>
             </div>
           )}
-          <NumerosComBarra
+          <Numeros
             itens={[
               {
                 rotulo: "Saíram antes de 90 dias",
+                nota: indicadores.movimentacao.saidasAntesDe90Dias.motivo,
                 valor:
                   valorOuNulo(
                     indicadores.movimentacao.saidasAntesDe90Dias,
@@ -1209,7 +1175,7 @@ export function TempoDeCasaDoAno({
                 tom: "saida",
               },
               {
-                rotulo: "Há mais de 2 anos",
+                rotulo: "Estão há mais de 2 anos",
                 valor: valorOuNulo(t.maisDeDoisAnos, porcentoInteiro) ?? "—",
                 percentual: t.maisDeDoisAnos.valor,
               },

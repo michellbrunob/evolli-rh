@@ -579,11 +579,12 @@ describe("T223 — Relatório do ano em PDF (e2e)", () => {
         nome: string;
         faltam: string[];
       }[];
-      // Quem tem tudo não aparece; as demais, em ordem de nome.
-      expect(pessoas).toHaveLength(3);
-      expect(pessoas.map((p) => p.colaboradorId)).not.toContain(
-        completa!.colaboradorId,
-      );
+      // Cada pessoa só com o que falta, em ordem de nome.
+      expect(pessoas).toHaveLength(4);
+      expect(
+        pessoas.find((p) => p.colaboradorId === completa!.colaboradorId)!
+          .faltam,
+      ).toEqual(["escolaridade"]);
       expect(pessoas.map((p) => p.nome)).toEqual(
         [...pessoas.map((p) => p.nome)].sort((a, b) =>
           a.localeCompare(b, "pt-BR"),
@@ -595,11 +596,12 @@ describe("T223 — Relatório do ano em PDF (e2e)", () => {
         nome: semSexo!.colaborador.nome,
         cargo: semSexo!.alocacoes[0]?.cargo?.nome ?? null,
         departamento: semSexo!.alocacoes[0]?.departamento?.nome ?? null,
-        faltam: ["sexo"],
+        faltam: ["sexo", "escolaridade"],
       });
       expect(de(ativos[2]!.colaboradorId).faltam).toEqual([
         "nascimento",
         "sexo",
+        "escolaridade",
       ]);
       // Só quem é e o que falta: nenhum dado pessoal preenchido.
       expect(JSON.stringify(r.body)).not.toContain("1990");
@@ -612,6 +614,34 @@ describe("T223 — Relatório do ano em PDF (e2e)", () => {
       200,
     );
     expect(i.body.indicadores.retrato.sexo.semDado.pessoas).toBe(3);
+    expect(i.body.indicadores.retrato.escolaridade.semDado.pessoas).toBe(4);
+
+    // A escolaridade vem das formações da ficha, não do texto antigo.
+    await prisma.formacaoColaborador.createMany({
+      data: ativos.slice(0, 3).map((a) => ({
+        empresaId: empresaA,
+        colaboradorId: a.colaboradorId,
+        tipo: "graduacao",
+        instituicao: "Instituição Sintética",
+        curso: "Curso Sintético",
+        conclusao: new Date("2020-12-10T00:00:00.000Z"),
+        criadoPorId: autor.id,
+      })),
+    });
+    const depois = await get(
+      `/v1/dashboard/indicadores?ano=${ANO}`,
+      rhA,
+    ).expect(200);
+    expect(depois.body.indicadores.retrato.escolaridade.itens).toEqual([
+      expect.objectContaining({ rotulo: "Superior completo", pessoas: 3 }),
+    ]);
+    // Quem tem tudo sai da lista.
+    const lista = (await get(rota, rhA).expect(200)).body.pessoas as {
+      colaboradorId: string;
+    }[];
+    expect(lista.map((p) => p.colaboradorId)).not.toContain(
+      completa!.colaboradorId,
+    );
   });
 
   it("auditoria: a exportação fica na trilha só com ids", async () => {

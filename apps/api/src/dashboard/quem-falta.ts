@@ -1,11 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import { dataDoDia } from "../pessoas/ausencias/calculo-ausencias";
 import { semDesativacaoVigente } from "../pessoas/colaborador/desativacao";
+import { escolaridadeDoCadastro } from "./escolaridade-do-cadastro";
 import { generoDoCadastro } from "./genero-do-cadastro";
 import type { PeriodoDoRelatorio } from "./indicadores-do-ano";
+import { formacoesPorColaborador } from "./leitura-do-ano";
 
-/** O que o card "Quem é o time" usa e pode faltar no cadastro. */
-export type DadoQueFalta = "nascimento" | "sexo";
+/** O que os cards do time usam e pode faltar no cadastro. */
+export type DadoQueFalta = "nascimento" | "sexo" | "escolaridade";
 
 export interface PessoaComDadoEmBranco {
   readonly colaboradorId: string;
@@ -18,7 +20,7 @@ export interface PessoaComDadoEmBranco {
 /**
  * T264 — quem ficou fora das contas de gênero, idade e gerações: as pessoas
  * ativas no fim do período (a mesma regra dos indicadores) sem data de
- * nascimento ou sem gênero no cadastro. Só sai quem é (nome, cargo e
+ * nascimento, gênero ou escolaridade no cadastro. Só sai quem é (nome, cargo e
  * departamento no fim do período) e O QUE falta; nenhum dado pessoal
  * preenchido sai daqui.
  */
@@ -53,6 +55,11 @@ export async function quemFalta(
       },
     },
   });
+  const formacoesDe = await formacoesPorColaborador(
+    db,
+    empresaId,
+    vinculos.map((v) => v.colaborador.id),
+  );
   const perfis = await db.perfilPessoalColaborador.findMany({
     where: {
       empresaId,
@@ -63,6 +70,7 @@ export async function quemFalta(
       dataNascimento: true,
       genero: true,
       sexo: true,
+      escolaridade: true,
     },
   });
   const perfilDe = new Map(perfis.map((p) => [p.colaboradorId, p]));
@@ -72,6 +80,12 @@ export async function quemFalta(
       const faltam: DadoQueFalta[] = [];
       if (!perfil?.dataNascimento) faltam.push("nascimento");
       if (!generoDoCadastro(perfil)) faltam.push("sexo");
+      const escolaridade = escolaridadeDoCadastro(
+        formacoesDe.get(c.id) ?? [],
+        perfil?.escolaridade,
+        periodo.fim,
+      );
+      if (!escolaridade) faltam.push("escolaridade");
       return {
         colaboradorId: c.id,
         nome: c.nome,
