@@ -3782,9 +3782,11 @@ Em andamento na própria branch (`claude/t253-sessoes-no-sistema`).
 
 ## Dependências de produção — T254 (em revisão; PR #242)
 
-| Tarefa | Estado         | Escopo                                                       |
-| ------ | -------------- | ------------------------------------------------------------ |
-| T254   | **Em revisão** | Overrides na mesma versão principal, na própria branch dela. |
+| Tarefa | Estado         | Escopo                                                                                     |
+| ------ | -------------- | ------------------------------------------------------------------------------------------ |
+| T254   | **Em revisão** | Alertas confirmados um a um; overrides só dentro da versão principal; majors para decisão. |
+
+**Decisão:** [t254-dependencias-producao.md](../docs/decisions/t254-dependencias-producao.md).
 
 ## E2E: contagem global da fila e teto de processos — T255 (em revisão; PR #243)
 

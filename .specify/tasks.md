@@ -4003,8 +4003,17 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         registro completo vive na branch dela.
 
 151.  **T254 - Dependências de produção: correções dentro da mesma versão principal**
-      - **Estado:** em revisão na própria branch (`claude/t254-dependencias-producao`), PR #242 aberta;
-        o registro completo vive na branch dela.
+      - **Estado:** em revisão na própria branch (`claude/t254-dependencias-producao`), PR #242 aberta,
+        atualizada com a T258 em `main` (`7fded2ea`, PR #249); merge só com ordem da proprietária.
+      - **Objetivo:** primeira etapa da melhoria técnica sem interromper a homologação. Confirmar
+        cada alerta de segurança das dependências de produção da API (versão instalada, uso
+        efetivo no código, versão corrigida) e aplicar só as correções que ficam na mesma versão
+        principal (Express, body-parser, qs, proxy-addr, multer, js-yaml e lodash), por
+        `pnpm.overrides` com seletor da versão vulnerável, conforme o
+        [documento de decisão](../docs/decisions/t254-dependencias-producao.md).
+      - **Fora de escopo:** qualquer troca de versão principal (Nodemailer 6 → 10, Nest 10 → 11,
+        file-type 20 → 21, zod 3 → 4), que fica para decisão da proprietária; regras de negócio,
+        permissões, banco, homologação e prévia.
 
 152.  **T255 - E2E: contagem global da fila que já falhou na CI e teto de processos**
       - **Estado:** em revisão na própria branch (`claude/t255-e2e-contagens-globais`), PR #243 aberta;
