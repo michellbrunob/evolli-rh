@@ -434,6 +434,11 @@ const FALHAS_DA_ACAO: Readonly<Record<string, FalhaDaAcao>> = {
     texto: "Motivo não aceito. Use até 500 caracteres.",
     recarregar: false,
   },
+  documento_holerite_da_folha: {
+    texto:
+      "Este holerite foi publicado pela Folha de Pagamento. Para trocar ou retirar, use Holerites na folha do mês.",
+    recarregar: false,
+  },
   documento_nao_disponivel: {
     texto:
       "Este arquivo ainda não está liberado para ver ou baixar. A lista foi atualizada.",

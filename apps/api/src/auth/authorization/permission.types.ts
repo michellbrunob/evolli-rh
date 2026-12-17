@@ -345,6 +345,16 @@ export const ROADMAP_RESOURCES = ["roadmap"] as const;
 export type RoadmapResource = (typeof ROADMAP_RESOURCES)[number];
 
 /**
+ * T258 — Folha de Pagamento (F9): `rh` e `dp` leem (`read`), abrem e
+ * lançam (`create`) e alteram, conferem e fecham (`alter`) na empresa
+ * ativa; reabrir folha fechada (`reset`) só `rh`. O `master_tecnico` é
+ * NEGADO (não ganha acesso automático a remuneração); os demais, negados.
+ */
+export const FOLHA_RESOURCES = ["folha_pagamento"] as const;
+
+export type FolhaResource = (typeof FOLHA_RESOURCES)[number];
+
+/**
  * Recursos/ações desta fatia (matriz §3 da spec). Módulos futuros (Etapa 1+)
  * estendem este union — nunca reduzem o que já está aqui.
  */
@@ -381,7 +391,8 @@ export type AuthorizationResource =
   | RecrutamentoResource
   | CalendarioResource
   | SuporteResource
-  | RoadmapResource;
+  | RoadmapResource
+  | FolhaResource;
 
 export type AuthorizationAction =
   | "read"
@@ -563,4 +574,10 @@ export function isRoadmapResource(
   resource: AuthorizationResource,
 ): resource is RoadmapResource {
   return (ROADMAP_RESOURCES as readonly string[]).includes(resource);
+}
+
+export function isFolhaResource(
+  resource: AuthorizationResource,
+): resource is FolhaResource {
+  return (FOLHA_RESOURCES as readonly string[]).includes(resource);
 }

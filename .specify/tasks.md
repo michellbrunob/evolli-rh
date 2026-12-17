@@ -3935,7 +3935,7 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
 
 144.  **T247 - Ajustes da 1ª revisão da homologação pelo RH**
       - **Estado:** integrada em `main` pela PR #246 (squash `2aa81161`, 15/12/2026). Convergida
-        no primeiro commit da T260.
+        no primeiro commit da T261.
       - **Objetivo:** corrigir e otimizar o que o RH apontou na primeira revisão da homologação,
         um item AJ-xx por apontamento, e fechar com nova versão do Evolli e a entrada em
         Configurações › Novidades (incluindo os módulos entregues depois da 1.0.0), conforme o
@@ -3986,7 +3986,7 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
 
 149.  **T252 - Animações de espera (abertura, barra no topo, esqueleto, botões e progresso)**
       - **Estado:** integrada em `main` pela PR #241 (squash `237074aa`, 14/12/2026). Convergida
-        no primeiro commit da T260.
+        no primeiro commit da T261.
       - **Objetivo:** trocar as esperas paradas pelos padrões de mercado aprovados pela
         proprietária em 11/12/2026 (o conjunto): a abertura ("Verificando sessão…") com a marca
         pulsando e a barra contínua no topo; a barra no topo também enquanto uma tela abre;
@@ -4019,16 +4019,24 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         registro completo vive na branch dela.
 
 155.  **T258 - Folha de Pagamento: competência, conferência e fechamento controlado**
-      - **Estado:** em andamento na própria branch (`claude/t258-folha-de-pagamento`). Sem PR; o
-        registro completo vive na branch dela.
+      - **Estado:** integrada em `main` pela PR #249 (squash `7fded2ea`, 17/12/2026). Convergida na
+        atualização das PRs #242 a #245 e #247 com a `main`.
+      - **Objetivo:** abrir a folha de cada competência com os elegíveis, planilha por pessoa com
+        proventos e descontos com origem e histórico, colunas da empresa, INSS e IRRF calculados
+        para conferência, faltas e DSR, prévia individual, conferência de inconsistências,
+        fechamento controlado, reabertura com justificativa e envio dos holerites em PDF da
+        contabilidade, integrada a salário, Benefícios, Férias e ausências e Documentos, conforme
+        o [documento de decisão](../docs/decisions/t258-folha-de-pagamento.md).
+      - **Fora de escopo:** folha oficial (o valor oficial é o da contabilidade), cálculo de FGTS,
+        férias, 13º e rescisão, holerite gerado pelo Evolli, Secullum, eSocial e pagamento.
 
 156.  **T259 - Ambiente da API conferido na subida**
       - **Estado:** em revisão na própria branch (`claude/t259-ambiente-validado`), PR #245 aberta;
         o registro completo vive na branch dela.
 
 157.  **T260 - Testes da web sem avisos do React e do jsdom**
-      - **Estado:** em andamento na própria branch, a partir do squash da T247 em `main`
-        (`2aa81161`, PR #246). Sem PR; push, PR e merge só com autorização da proprietária.
+      - **Estado:** em revisão na própria branch (`claude/t260-testes-web-sem-avisos`), PR #247 aberta,
+        atualizada com a T258 em `main` (`7fded2ea`, PR #249); merge só com ordem da proprietária.
       - **Objetivo:** quarta etapa da melhoria técnica (E4). Tirar do log da suíte da web os
         avisos de atualização fora do `act()` e os "Not implemented" do jsdom, esperando nos
         testes o que a tela ainda carrega, sem silenciar o console e sem mudar nenhuma
@@ -4036,6 +4044,16 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         [documento de decisão](../docs/decisions/t260-testes-web-sem-avisos.md).
       - **Fora de escopo:** código de produção, regra, texto, permissão, banco, homologação,
         prévia e troca de versão de biblioteca.
+
+158.  **T261 - Aviso de versão nova sem configuração**
+      - **Estado:** integrada em `main` pela PR #248 (squash `03f481c3`, 17/12/2026). Convergida na
+        atualização da T258 com a `main`.
+      - **Objetivo:** fazer o aviso de versão nova da T227 funcionar em qualquer ambiente sem
+        depender de variável configurada à mão: o build grava a própria versão num arquivo público,
+        a tela lê dali, e a data da versão é a de Configurações › Novidades, conforme o
+        [documento de decisão](../docs/decisions/t261-aviso-nova-versao.md).
+      - **Fora de escopo:** notificação com o sistema fechado, recarga automática e o endpoint
+        `GET /v1/versao`, que continua como está.
 
 ## Regra obrigatória para as próximas tarefas
 

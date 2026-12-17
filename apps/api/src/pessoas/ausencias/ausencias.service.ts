@@ -53,6 +53,13 @@ import {
   statusInicialDoPedido,
   type BloqueioDoPedido,
 } from "../../portal/regras-portal";
+import { carregarCalendarioDasFaltas } from "./carregar-calendario-das-faltas";
+import {
+  type DescansoPerdido,
+  diasDoDesconto,
+  segundaDaSemana,
+  VINCULOS_COM_DESCONTO_DE_FALTA,
+} from "./desconto-das-faltas";
 import { PortalAvisosService } from "../../portal/portal-avisos.service";
 import { filtroDeVinculoAtivo } from "../../email/destinatarios";
 import { RecusaDoPortalException } from "../../portal/recusa-do-portal";
@@ -71,6 +78,9 @@ import {
   SugerirAusenciaDto,
   SimularReinicioQueryDto,
 } from "./ausencias.dto";
+
+/** Falta de mais de 62 dias não é falta: a gaveta não simula o desconto. */
+const LIMITE_DA_FALTA_SIMULADA = 62;
 
 /** T226 — D3: a ação da trilha para a escolha do comunicado. */
 export function acaoDoComunicado(
@@ -127,6 +137,8 @@ export interface AusenciaApi {
   feriasColetivas: boolean;
   /** T215 — registrada fora da política de férias: o porquê. */
   motivoForaDaPolitica: string | null;
+  /** T258 — falta sem justificativa: o que ela desconta na folha. */
+  desconto: { naFolha: boolean; dsr: boolean } | null;
 }
 
 export interface IndicadoresDeAusencias {
@@ -175,6 +187,16 @@ export interface SimulacaoDeAusencia {
     nome: string;
     violacoes: ViolacaoDaPolitica[];
   } | null;
+  /** T258 — falta sem justificativa de quem tem desconto automático. */
+  descontoDaFalta: DescontoDaFaltaSimulado | null;
+}
+
+/** T258 — o que a falta desconta, em dias (o valor só aparece na folha). */
+export interface DescontoDaFaltaSimulado {
+  dias: Dia[];
+  descansos: DescansoPerdido[];
+  /** Folhas já fechadas que o período pega ("AAAA-MM"): não mudam. */
+  folhasFechadas: string[];
 }
 
 export interface FeriasDoColaborador {
@@ -583,6 +605,7 @@ export class AusenciasService {
           status: aprovada ? "aprovada" : "aguardando_rh",
           observacao: dto.observacao ?? null,
           feriasColetivas: coletiva,
+          ...descontoInformado(dto),
           ...(foraDaPolitica
             ? {
                 politicaFeriasId: avaliacao.id,
@@ -897,6 +920,7 @@ export class AusenciasService {
             : null,
           observacao: dto.observacao ?? null,
           feriasColetivas: coletiva,
+          ...descontoInformado(dto),
           // A política é avaliada de novo: dentro dela, os campos saem.
           politicaFeriasId: foraDaPolitica ? avaliacao.id : null,
           motivoForaDaPolitica: foraDaPolitica
@@ -1240,6 +1264,17 @@ export class AusenciasService {
               regra: regraDeFerias,
             })
           : null,
+      descontoDaFalta:
+        query.tipo === "falta_sem_justificativa" &&
+        fim &&
+        VINCULOS_COM_DESCONTO_DE_FALTA.has(principal.tipo)
+          ? await this.simularDescontoDaFalta(
+              empresaId,
+              principal.id,
+              query.inicio,
+              fim,
+            )
+          : null,
     };
     if (query.tipo !== "ferias" || !fim || regraDeFerias !== "calculada") {
       return {
@@ -1343,6 +1378,51 @@ export class AusenciasService {
       maxVendaveis: vendaveisRestantes(periodo.direito, vendidosNoPeriodo),
       vendidosNoPeriodo,
       prazoAbono: prazoDoAbono(periodo),
+    };
+  }
+
+  /** T258 — os dias de falta e os descansos que o período perde. */
+  private async simularDescontoDaFalta(
+    empresaId: string,
+    vinculoId: string,
+    inicio: Dia,
+    fim: Dia,
+  ): Promise<DescontoDaFaltaSimulado | null> {
+    if (diasCorridos(inicio, fim) > LIMITE_DA_FALTA_SIMULADA) return null;
+    const [calendarios, fechadas] = await Promise.all([
+      carregarCalendarioDasFaltas(
+        this.prisma,
+        empresaId,
+        [vinculoId],
+        segundaDaSemana(inicio),
+        somarDias(fim, 6),
+      ),
+      this.prisma.folhaPagamento.findMany({
+        where: {
+          empresaId,
+          excluidaEm: null,
+          situacao: "fechada",
+          competencia: {
+            gte: dataDoDia(`${inicio.slice(0, 7)}-01`),
+            lte: dataDoDia(fim),
+          },
+        },
+        orderBy: { competencia: "asc" },
+        select: { competencia: true },
+      }),
+    ]);
+    const calendario = calendarios.get(vinculoId);
+    if (!calendario) return null;
+    const { dias, descansos } = diasDoDesconto(
+      inicio,
+      fim,
+      [{ id: "simulada", inicio, fim, dsr: true }],
+      calendario,
+    );
+    return {
+      dias: [...dias],
+      descansos: [...descansos],
+      folhasFechadas: fechadas.map((f) => diaDe(f.competencia).slice(0, 7)),
     };
   }
 
@@ -2452,7 +2532,24 @@ export function validarForma(dto: RegistrarAusenciaDto): ErroDeCampo[] {
       erros.push({ campo: "periodoAquisitivoInicio", motivo: "nao_se_aplica" });
     }
   }
+  if (dto.tipo !== "falta_sem_justificativa") {
+    for (const campo of ["descontarNaFolha", "descontarDsr"] as const)
+      if (dto[campo] !== undefined)
+        erros.push({ campo, motivo: "nao_se_aplica" });
+  }
   return erros;
+}
+
+/** T258 — só o que foi respondido; sem resposta, vale o que está gravado. */
+function descontoInformado(dto: AlterarAusenciaDto) {
+  return {
+    ...(dto.descontarNaFolha === undefined
+      ? {}
+      : { descontarNaFolha: dto.descontarNaFolha }),
+    ...(dto.descontarDsr === undefined
+      ? {}
+      : { descontarDsr: dto.descontarDsr }),
+  };
 }
 
 /**
@@ -2536,5 +2633,9 @@ function paraApi(
         : null,
     feriasColetivas: linha.feriasColetivas,
     motivoForaDaPolitica: linha.motivoForaDaPolitica,
+    desconto:
+      linha.tipo === "falta_sem_justificativa"
+        ? { naFolha: linha.descontarNaFolha, dsr: linha.descontarDsr }
+        : null,
   };
 }

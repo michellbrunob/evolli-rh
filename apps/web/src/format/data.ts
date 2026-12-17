@@ -588,3 +588,20 @@ export function formatarDiaDoInstante(
   const texto = formatarInstante(valor);
   return texto === AUSENTE ? AUSENTE : texto.slice(0, 10);
 }
+
+/** T258 — instante → só a hora (`HH:MM`), no fuso de negócio. */
+export function horaDoInstante(valor: string | null | undefined): string {
+  const texto = formatarInstante(valor);
+  return texto === AUSENTE ? AUSENTE : texto.slice(-5);
+}
+
+/** T258 — instante curto: `hoje 11:47` ou `14/12 11:47`, no fuso de negócio. */
+export function instanteCurto(
+  valor: string | null | undefined,
+  agora: Date = new Date(),
+): string {
+  const dia = formatarDiaDoInstante(valor);
+  if (dia === AUSENTE) return AUSENTE;
+  const hoje = dia === formatarDiaDoInstante(agora.toISOString());
+  return `${hoje ? "hoje" : dia.slice(0, 5)} ${horaDoInstante(valor)}`;
+}

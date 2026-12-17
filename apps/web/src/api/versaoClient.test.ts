@@ -1,4 +1,4 @@
-/** T227 — `GET /v1/versao`: nunca lança, nunca guarda cache. */
+/** T227/T261 — `versao.json` do build: nunca lança, nunca guarda cache. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buscarReleaseDoServidor, lerReleaseDoServidor } from "./versaoClient";
 
@@ -17,7 +17,7 @@ describe("buscarReleaseDoServidor", () => {
     );
     vi.stubGlobal("fetch", fetchSimulado);
     await expect(buscarReleaseDoServidor()).resolves.toEqual(CORPO);
-    expect(fetchSimulado).toHaveBeenCalledWith("/v1/versao", {
+    expect(fetchSimulado).toHaveBeenCalledWith("/versao.json", {
       method: "GET",
       credentials: "same-origin",
       cache: "no-store",

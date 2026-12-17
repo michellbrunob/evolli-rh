@@ -11,6 +11,16 @@
   margin-left: auto;
 }
 
+/* O pedido de confirmação ocupa a linha de baixo do holerite. */
+.portal-holerite__confirmar {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-sm);
+}
+
 .portal-holerite__acao {
   display: inline-flex;
   align-items: center;

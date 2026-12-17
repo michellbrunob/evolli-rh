@@ -95,7 +95,8 @@ export class RelatorioPdf {
   }
 
   secao(texto: string): void {
-    this.garantir(32);
+    // O título e ao menos uma linha: nunca sozinho no fim da página.
+    this.garantir(48);
     this.y += 10;
     this.pagina.texto(MARGEM, this.y + 12, texto, {
       tamanho: 12,

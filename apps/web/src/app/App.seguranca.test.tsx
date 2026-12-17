@@ -154,6 +154,8 @@ describe("T215 — Segurança no menu", () => {
       // T234 — Calendário (Pessoas › Calendário).
       "Calendário",
       "Liderança",
+      // T258 — Folha de Pagamento (Remuneração, antes de Benefícios).
+      "Folha de Pagamento",
       // T215 — Benefícios (Remuneração).
       "Benefícios",
       // T238 — Suporte (rodapé, antes de Segurança).
