@@ -136,6 +136,23 @@ export interface ResumoDaListaApi {
   semBeneficio: { colaboradorId: string; nome: string; cargo: string | null }[];
 }
 
+/**
+ * T258 — um valor de Benefícios que entra na folha da competência, em
+ * centavos: `desconto` é a parte do colaborador; `adicional` é provento.
+ */
+export interface ValorDeBeneficioNaFolha {
+  colaboradorId: string;
+  beneficioId: string;
+  nome: string;
+  tipo: "desconto" | "adicional";
+  centavos: number;
+  pendencia: string | null;
+  /** Por dia: quantos dias, de onde vieram e o valor do dia (centavos). */
+  dias: number | null;
+  origemDias: PessoaDoBeneficioApi["origemDias"];
+  valorDia: number | null;
+}
+
 export interface ListaDeBeneficiosApi {
   competencia: Competencia;
   beneficios: LinhaDaListaApi[];
@@ -977,6 +994,44 @@ export class BeneficiosService {
           })),
       },
     };
+  }
+
+  /**
+   * T258 — os valores dos benefícios ativos no mês que entram na folha
+   * (desconto ou adicional), por pessoa, com o mesmo cálculo da tela de
+   * Benefícios. Só leitura; a permissão é de quem chama (Folha).
+   */
+  async valoresParaFolha(
+    db: Prisma.TransactionClient,
+    empresaId: string,
+    competencia: Competencia,
+  ): Promise<ValorDeBeneficioNaFolha[]> {
+    const beneficios = await db.beneficio.findMany({
+      where: { empresaId, excluidoEm: null, folha: { not: "fora_da_folha" } },
+      orderBy: { criadoEm: "asc" },
+    });
+    const r: ValorDeBeneficioNaFolha[] = [];
+    for (const b of beneficios) {
+      if (!(await this.ativoEm(db, b, competencia))) continue;
+      for (const p of await this.pessoasDoBeneficio(db, b, competencia)) {
+        const base = {
+          colaboradorId: p.colaboradorId,
+          beneficioId: b.id,
+          nome: b.nome,
+          pendencia: p.pendencia,
+          dias: p.dias,
+          origemDias: p.origemDias,
+          valorDia: p.valorDia,
+        };
+        if (p.desconto > 0) {
+          r.push({ ...base, tipo: "desconto", centavos: p.desconto });
+        }
+        if (p.adicional > 0) {
+          r.push({ ...base, tipo: "adicional", centavos: p.adicional });
+        }
+      }
+    }
+    return r;
   }
 
   /**

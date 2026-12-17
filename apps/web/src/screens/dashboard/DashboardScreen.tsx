@@ -97,6 +97,55 @@ import { IconeBaixarArquivo, IconeTentarDeNovo } from "../../ui/icones";
 import { DistribuicaoDoTimeBloco, TempoDeCasaBloco } from "./BlocosDoTime";
 import { GraficoMensal } from "./GraficoMensal";
 import { RelatorioDoAno } from "./RelatorioDoAno";
+import {
+  obterIndicadoresDoDashboard,
+  type ComplementosDoDashboardApi,
+  type IndicadoresDoAnoApi,
+  type IndicadoresDoDashboardApi,
+} from "../../api/indicadoresDoDashboardClient";
+import {
+  AbsenteismoDoAno,
+  BeneficiosDoAno,
+  DistribuicaoPorDimensao,
+  EnpsBloco,
+  FeriasDoAno,
+  Grade,
+  IdadeEGenero,
+  MulheresPorNivel,
+  OndeTrabalham,
+  PessoasPorGestor,
+  PromocoesDoAno,
+  QualidadeDoCadastro,
+  QuemEOTime,
+  QuemEntrouEFicou,
+  TempoDeCasaDoAno,
+  TurnoverMesAMes,
+  absenteismoComVariacao,
+  kpisDeClima,
+  kpisDeMovimentacao,
+  kpisDePessoas,
+  kpisDeRemuneracao,
+  porcento,
+} from "./IndicadoresDoAno";
+import {
+  AguardandoFolha,
+  ClimaPorTema,
+  EnpsPorDepartamento,
+  Escolaridade,
+  FaixasPorNivel,
+  FunilDeRecrutamento,
+  Geracoes,
+  MulheresEHomensPorNivel,
+  PesquisaDaFamilia,
+  QuandoAsPessoasSaem,
+  ResumoDaAba,
+  TempoAteContratarPorArea,
+  TurnoverPorDepartamento,
+  fraseDeClima,
+  fraseDeMovimentacao,
+  fraseDePessoas,
+  fraseDeRemuneracao,
+} from "./BlocosDasAbas";
 import "./DashboardScreen.css";
 import { Esqueleto } from "../../ui/movimento";
 
@@ -142,8 +191,18 @@ export const ROTULO_DA_ABA: Readonly<Record<AbaDoDashboard, string>> = {
 };
 
 /** T207 — abas que leem dados; as outras dizem por que não há. */
+/**
+ * T247 (AJ-22) — todas as abas leem: Remuneração e Clima e saúde passaram a
+ * ter números (cadastro, Benefícios, Pesquisas, férias e ausências).
+ */
 function abaLeDados(aba: AbaDoDashboard): boolean {
-  return aba === "visao-geral" || aba === "pessoas" || aba === "movimentacao";
+  return (
+    aba === "visao-geral" ||
+    aba === "pessoas" ||
+    aba === "movimentacao" ||
+    aba === "remuneracao" ||
+    aba === "clima-e-saude"
+  );
 }
 
 /** Uma parte da leitura: carregando, com dados, ou com falha. */
@@ -238,6 +297,11 @@ export function DashboardScreen({
   const [series, setSeries] = useState<Parte<Series>>({ tipo: "carregando" });
   /** T207 — as pessoas ativas de hoje (distribuição e tempo de casa). */
   const [time, setTime] = useState<Parte<TimeDeHoje>>({ tipo: "carregando" });
+  /** T247 (AJ-22) — os indicadores do ano (os números do relatório). */
+  const [indicadores, setIndicadores] = useState<
+    Parte<IndicadoresDoDashboardApi>
+  >({ tipo: "carregando" });
+  const podeLerIndicadores = podeGerarRelatorioAnual;
   /**
    * O ano a que a última série lida (ou a última falha) se refere. Ao trocar
    * de ano, o que estava na tela é de outro ano e não pode ser desenhado com
@@ -307,7 +371,13 @@ export function DashboardScreen({
   /** Há uma leitura das pessoas ativas valendo agora. */
   const timeEmLeituraRef = useRef(false);
   /** Só a leitura mais recente de cada parte vale. */
-  const geracaoRef = useRef({ leitura: 0, contadores: 0, series: 0, time: 0 });
+  const geracaoRef = useRef({
+    leitura: 0,
+    contadores: 0,
+    series: 0,
+    time: 0,
+    indicadores: 0,
+  });
   const contadorDeAvisosRef = useRef(0);
   /** `id` do elemento que recebe o foco depois do próximo desenho. */
   const focoRef = useRef<string | null>(null);
@@ -401,6 +471,26 @@ export function DashboardScreen({
     }
   }, []);
 
+  /** T247 (AJ-22) — os indicadores do ano; outra leitura invalida esta. */
+  const lerIndicadores = useCallback(
+    async (anoLido: number): Promise<boolean> => {
+      const geracao = ++geracaoRef.current.indicadores;
+      const vale = () =>
+        vivaRef.current && geracao === geracaoRef.current.indicadores;
+      try {
+        const lido = await obterIndicadoresDoDashboard(anoLido);
+        if (!vale()) return false;
+        setIndicadores({ tipo: "dados", dados: lido });
+        return true;
+      } catch {
+        if (!vale()) return false;
+        setIndicadores(proximaFalha);
+        return false;
+      }
+    },
+    [],
+  );
+
   /** Conclui uma leitura: hora da leitura e um anúncio. */
   const concluir = useCallback((texto: string) => {
     const instante = formatarInstante(new Date().toISOString());
@@ -437,14 +527,21 @@ export function DashboardScreen({
       if (comTime) {
         setTime((p) => (p.tipo === "dados" ? p : { tipo: "carregando" }));
       }
-      const [okContadores, dadosSeries, okTime] = await Promise.all([
-        lerContadores(),
-        lerSeries(anoLido),
-        comTime ? lerTime() : Promise.resolve(false),
-      ]);
+      setIndicadores((p) =>
+        p.tipo === "dados" && p.dados.ano === anoLido
+          ? p
+          : { tipo: "carregando" },
+      );
+      const [okContadores, dadosSeries, okTime, okIndicadores] =
+        await Promise.all([
+          lerContadores(),
+          lerSeries(anoLido),
+          comTime ? lerTime() : Promise.resolve(false),
+          podeLerIndicadores ? lerIndicadores(anoLido) : Promise.resolve(false),
+        ]);
       if (!vivaRef.current || geracao !== geracaoRef.current.leitura) return;
       setLendo(false);
-      if (okContadores || dadosSeries || okTime) {
+      if (okContadores || dadosSeries || okTime || okIndicadores) {
         concluir(
           `Dashboard de ${anoLido} lido em {instante}.${
             dadosSeries && excedeu(dadosSeries)
@@ -454,7 +551,14 @@ export function DashboardScreen({
         );
       }
     },
-    [lerContadores, lerSeries, lerTime, concluir],
+    [
+      lerContadores,
+      lerSeries,
+      lerTime,
+      lerIndicadores,
+      podeLerIndicadores,
+      concluir,
+    ],
   );
 
   // Leitura na entrada, a cada ano e ao chegar numa aba que lê dados; sem
@@ -466,6 +570,7 @@ export function DashboardScreen({
       geracaoRef.current.series += 1;
       geracaoRef.current.contadores += 1;
       geracaoRef.current.time += 1;
+      geracaoRef.current.indicadores += 1;
       timeEmLeituraRef.current = false;
       // Uma nova tentativa do time abandonada aqui não deixa "Tentar de novo"
       // travado na volta à Visão Geral.
@@ -529,6 +634,14 @@ export function DashboardScreen({
     if (await lerTime()) {
       pedirFoco(ids.distribuicao, abaDoPedido);
       concluir(`Distribuição e tempo de casa lidos em {instante}.`);
+    }
+  }
+
+  async function novaTentativaDosIndicadores() {
+    if (indicadores.tipo !== "erro" || indicadores.relendo) return;
+    setIndicadores(emNovaLeitura);
+    if (await lerIndicadores(ano)) {
+      concluir(`Indicadores de ${ano} lidos em {instante}.`);
     }
   }
 
@@ -672,6 +785,48 @@ export function DashboardScreen({
       </div>
     ) : null;
 
+  // T247 (AJ-22) — os indicadores do ano: só os do ano aberto valem.
+  const dadosInd: IndicadoresDoAnoApi | null =
+    indicadores.tipo === "dados" && indicadores.dados.ano === ano
+      ? indicadores.dados.indicadores
+      : null;
+  const dadosComp: ComplementosDoDashboardApi | null =
+    indicadores.tipo === "dados" && indicadores.dados.ano === ano
+      ? indicadores.dados.complementos
+      : null;
+  const estadoDosIndicadores: ReactNode =
+    indicadores.tipo === "erro" ? (
+      <div className="dashboard__falha">
+        <p key={indicadores.falhas} role="alert">
+          Não foi possível carregar os indicadores de {ano}.
+        </p>
+        <Button
+          type="button"
+          variant="secondary"
+          aria-disabled={indicadores.relendo}
+          onClick={() => void novaTentativaDosIndicadores()}
+        >
+          Tentar de novo
+          <span className="dashboard__so-leitor"> os indicadores</span>
+        </Button>
+      </div>
+    ) : (
+      <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
+    );
+  /** Com os indicadores, o conteúdo; sem permissão, o de antes. */
+  const comIndicadores = (
+    conteudo: (
+      i: IndicadoresDoAnoApi,
+      c: ComplementosDoDashboardApi,
+    ) => ReactNode,
+    semPermissao: ReactNode = null,
+  ): ReactNode =>
+    !podeLerIndicadores
+      ? semPermissao
+      : dadosInd && dadosComp
+        ? conteudo(dadosInd, dadosComp)
+        : estadoDosIndicadores;
+
   const falhaDosContadores =
     contadores.tipo === "erro" ? (
       <div className="dashboard__falha">
@@ -752,6 +907,30 @@ export function DashboardScreen({
         saidas={desligamentos}
         periodo={periodo}
         falha={falhaDosContadores}
+        outros={
+          dadosInd
+            ? [
+                {
+                  rotulo: "Turnover no ano",
+                  valor:
+                    dadosInd.movimentacao.turnoverAnual.valor === null
+                      ? null
+                      : porcento(dadosInd.movimentacao.turnoverAnual.valor),
+                  nota:
+                    dadosInd.movimentacao.turnoverAnual.motivo ??
+                    (dadosInd.quadro.saidas === 0
+                      ? "nenhuma saída"
+                      : plural(dadosInd.quadro.saidas, "saída", "saídas")),
+                },
+                absenteismoComVariacao(dadosInd),
+                {
+                  rotulo: "Custo por pessoa",
+                  valor: null,
+                  nota: "depois da primeira folha fechada",
+                },
+              ]
+            : null
+        }
       />
 
       <QuadroDeColaboradores
@@ -770,55 +949,96 @@ export function DashboardScreen({
             ? null
             : estadoDaSerie(["admissao", "desligamento"], () => null)
         }
+        historico={
+          dadosInd
+            ? {
+                ativosNoInicio: dadosInd.quadro.ativosNoInicio,
+                ativosNoFim: dadosInd.quadro.porMes.map((m) => m.ativosNoFim),
+                turnover: dadosInd.quadro.porMes.map((m) => m.turnover.valor),
+                crescimento: dadosInd.quadro.crescimento.valor,
+              }
+            : null
+        }
         vista={vistaDe("quadro")}
         onTrocarVista={trocarVista("quadro")}
         onAnunciar={anunciar}
       />
 
       <div className="dashboard__grade">
-        <DistribuicaoDoTimeBloco
-          idTitulo={ids.distribuicao}
-          time={dadosDoTime}
-          falha={falhaDoTime}
-          empresa={empresaAtiva.nome}
-          vista={vistaDe("distribuicao")}
-          onTrocarVista={trocarVista("distribuicao")}
-          onAnunciar={anunciar}
-        />
-        <BlocoSemDado
-          titulo="eNPS"
-          subtitulo="Quanto o time recomendaria a empresa como lugar para trabalhar."
-          selo="Indisponível no Evolli"
-        >
-          O Evolli ainda não tem pesquisas internas. Sem uma pesquisa respondida
-          pelo time, não há nota a mostrar.
-        </BlocoSemDado>
-        <BlocoSemDado
-          titulo="Quem é o time"
-          subtitulo="Retrato agregado de quem está ativo hoje."
-          selo="Indisponível no Evolli"
-        >
-          Idade, gênero e escolaridade são dados pessoais restritos e não fazem
-          parte da leitura do Dashboard. Um retrato agregado do time depende de
-          uma regra de privacidade aprovada.
-        </BlocoSemDado>
-        <TempoDeCasaBloco
-          idTitulo={ids.tempoDeCasa}
-          time={dadosDoTime}
-          empresa={empresaAtiva.nome}
-          vista={vistaDe("tempo-de-casa")}
-          onTrocarVista={trocarVista("tempo-de-casa")}
-          onAnunciar={anunciar}
-          falha={
-            falhaDoTime ? (
-              <p className="dashboard__nota">
-                Depende da leitura das pessoas ativas de hoje, que não foi
-                carregada. A nova tentativa fica em Distribuição do time.
-              </p>
-            ) : null
-          }
-        />
+        {dadosInd ? (
+          <DistribuicaoPorDimensao indicadores={dadosInd} />
+        ) : (
+          <DistribuicaoDoTimeBloco
+            idTitulo={ids.distribuicao}
+            time={dadosDoTime}
+            falha={falhaDoTime}
+            empresa={empresaAtiva.nome}
+            vista={vistaDe("distribuicao")}
+            onTrocarVista={trocarVista("distribuicao")}
+            onAnunciar={anunciar}
+          />
+        )}
+        {dadosInd ? (
+          <EnpsBloco indicadores={dadosInd} />
+        ) : (
+          <BlocoSemDado
+            titulo="eNPS"
+            subtitulo="Quanto o time recomendaria a empresa como lugar para trabalhar."
+            selo="Indisponível no Evolli"
+          >
+            O Evolli ainda não tem pesquisas internas. Sem uma pesquisa
+            respondida pelo time, não há nota a mostrar.
+          </BlocoSemDado>
+        )}
+        {dadosInd ? (
+          <QuemEOTime indicadores={dadosInd} />
+        ) : (
+          <BlocoSemDado
+            titulo="Quem é o time"
+            subtitulo="Retrato agregado de quem está ativo hoje."
+            selo="Indisponível no Evolli"
+          >
+            Idade, gênero e escolaridade são dados pessoais restritos e não
+            fazem parte da leitura do Dashboard. Um retrato agregado do time
+            depende de uma regra de privacidade aprovada.
+          </BlocoSemDado>
+        )}
+        {dadosInd ? (
+          <TempoDeCasaDoAno indicadores={dadosInd} />
+        ) : (
+          <TempoDeCasaBloco
+            idTitulo={ids.tempoDeCasa}
+            time={dadosDoTime}
+            empresa={empresaAtiva.nome}
+            vista={vistaDe("tempo-de-casa")}
+            onTrocarVista={trocarVista("tempo-de-casa")}
+            onAnunciar={anunciar}
+            falha={
+              falhaDoTime ? (
+                <p className="dashboard__nota">
+                  Depende da leitura das pessoas ativas de hoje, que não foi
+                  carregada. A nova tentativa fica em Distribuição do time.
+                </p>
+              ) : null
+            }
+          />
+        )}
       </div>
+
+      {dadosInd ? (
+        <>
+          <AguardandoFolha
+            largo
+            titulo="Custo de pessoas"
+            subtitulo="Salários e benefícios pagos pela empresa a cada mês"
+            texto="O custo vem da folha fechada no Evolli: salários, benefícios e custo por pessoa, mês a mês."
+          />
+          <PesquisaDaFamilia
+            pesquisa={dadosInd.pesquisas.saudeFinanceira}
+            titulo="Saúde financeira"
+          />
+        </>
+      ) : null}
 
       <div className="dashboard__duas-colunas">
         <section className="dashboard__bloco" aria-labelledby={ids.hoje}>
@@ -928,7 +1148,7 @@ export function DashboardScreen({
   );
 
   // ---- Pessoas ------------------------------------------------------------
-  const pessoas = (
+  const porTipoDeVinculo = (
     <section className="dashboard__bloco" aria-labelledby={ids.pessoas}>
       <div className="dashboard__titulo-com-info dashboard__ancora-info">
         <h2 id={ids.pessoas} tabIndex={-1} className="dashboard__subtitulo">
@@ -957,8 +1177,34 @@ export function DashboardScreen({
     </section>
   );
 
+  const pessoas = (
+    <>
+      {comIndicadores((i) => (
+        <>
+          <ResumoDaAba
+            titulo="Resumo de pessoas"
+            ano={ano}
+            frase={fraseDePessoas(i)}
+            kpis={kpisDePessoas(i)}
+          />
+          <Grade>
+            <QuemEOTime indicadores={i} completo />
+            <IdadeEGenero indicadores={i} />
+            <Geracoes indicadores={i} />
+            <Escolaridade indicadores={i} />
+            <MulheresPorNivel indicadores={i} />
+            <PessoasPorGestor indicadores={i} />
+            <OndeTrabalham indicadores={i} />
+            <QualidadeDoCadastro indicadores={i} />
+          </Grade>
+        </>
+      ))}
+      {porTipoDeVinculo}
+    </>
+  );
+
   // ---- Movimentação -------------------------------------------------------
-  const movimentacao = (
+  const movimentacoesPorMes = (
     <section className="dashboard__bloco" aria-labelledby={ids.serie}>
       <div className="dashboard__titulo-com-info dashboard__ancora-info">
         <h2 id={ids.serie} tabIndex={-1} className="dashboard__subtitulo">
@@ -1000,22 +1246,110 @@ export function DashboardScreen({
     </section>
   );
 
+  const movimentacao = (
+    <>
+      {comIndicadores((i, c) => (
+        <>
+          <ResumoDaAba
+            titulo="Resumo de movimentação"
+            ano={ano}
+            frase={fraseDeMovimentacao(i, ano)}
+            kpis={kpisDeMovimentacao(i, c)}
+          />
+          <TurnoverMesAMes indicadores={i} />
+          <Grade>
+            <TurnoverPorDepartamento indicadores={i} />
+            <QuandoAsPessoasSaem indicadores={i} />
+            <FunilDeRecrutamento complementos={c} />
+            <QuemEntrouEFicou indicadores={i} />
+            <TempoAteContratarPorArea complementos={c} />
+          </Grade>
+        </>
+      ))}
+      {movimentacoesPorMes}
+    </>
+  );
+
+  // ---- Remuneração e Clima e saúde (T247, AJ-22) --------------------------
+  const remuneracao = comIndicadores(
+    (i) => (
+      <>
+        <ResumoDaAba
+          titulo="Resumo de remuneração"
+          ano={ano}
+          frase={fraseDeRemuneracao(i)}
+          kpis={kpisDeRemuneracao(i)}
+        />
+        <Grade larguras="2-1">
+          <AguardandoFolha
+            titulo="Custo de pessoas mês a mês"
+            subtitulo="Salários e benefícios pagos pela empresa, mês a mês"
+            texto="Feche a folha do mês e o custo aparece aqui, com salários e benefícios separados."
+          />
+          <AguardandoFolha
+            titulo="Para onde vai"
+            subtitulo="Composição do custo no último mês fechado"
+          />
+        </Grade>
+        <Grade>
+          <FaixasPorNivel indicadores={i} />
+          <MulheresEHomensPorNivel indicadores={i} />
+          <AguardandoFolha
+            titulo="Custo por departamento"
+            subtitulo="O custo do mês em cada departamento"
+          />
+          <BeneficiosDoAno indicadores={i} />
+          <PromocoesDoAno indicadores={i} />
+          <AguardandoFolha
+            titulo="Horas extras"
+            subtitulo="Valor pago em horas extras a cada mês"
+            texto="As horas extras aparecem aqui depois da primeira folha fechada no Evolli."
+          />
+        </Grade>
+      </>
+    ),
+    <EstadoIndisponivel
+      titulo="Remuneração"
+      texto="Os indicadores de remuneração são lidos só pelo RH, pelo DP e pela administração do sistema."
+    />,
+  );
+  const climaESaude = comIndicadores(
+    (i, c) => (
+      <>
+        <ResumoDaAba
+          titulo="Resumo de clima e saúde"
+          ano={ano}
+          frase={fraseDeClima(i)}
+          kpis={kpisDeClima(i)}
+        />
+        <Grade>
+          <ClimaPorTema complementos={c} />
+          <EnpsPorDepartamento complementos={c} />
+          <AbsenteismoDoAno indicadores={i} />
+          <FeriasDoAno indicadores={i} />
+          <PesquisaDaFamilia
+            pesquisa={i.pesquisas.saudeFinanceira}
+            titulo="Saúde financeira"
+          />
+          <PesquisaDaFamilia
+            pesquisa={i.pesquisas.nr1}
+            titulo="Riscos psicossociais (NR-1)"
+          />
+        </Grade>
+      </>
+    ),
+    <EstadoIndisponivel
+      titulo="Clima e saúde"
+      texto="Os indicadores de clima e saúde são lidos só pelo RH, pelo DP e pela administração do sistema."
+    />,
+  );
+
   const paineis: Record<AbaDoDashboard, ReactNode> = {
     "visao-geral": visaoGeral,
     pessoas,
     movimentacao,
-    remuneracao: (
-      <EstadoIndisponivel
-        titulo="Remuneração"
-        texto="O Evolli não recebe folha, salários nem benefícios: a folha oficial é processada fora dele. Por isso não há custo de pessoas nem remuneração a mostrar."
-      />
-    ),
-    "clima-e-saude": (
-      <EstadoIndisponivel
-        titulo="Clima e saúde"
-        texto="O Evolli não tem pesquisas de clima nem dados de saúde ocupacional. Por isso não há indicador a mostrar."
-      />
-    ),
+    remuneracao,
+    "clima-e-saude": climaESaude,
   };
 
   // T214 — exportar: o CSV com os indicadores do período e a impressão só
@@ -1028,9 +1362,17 @@ export function DashboardScreen({
     [`Entradas ${quando}`, admissoes?.total ?? null, "vínculos efetivados"],
     [`Saídas ${quando}`, desligamentos?.total ?? null, "vínculos efetivados"],
     [`Saldo ${quando}`, saldoDoPeriodo, "entradas menos saídas"],
-    ["Turnover no ano", null, "aguarda a regra de cálculo"],
-    ["Absenteísmo", null, "depende da apuração do ponto"],
-    ["Custo por pessoa", null, "a folha é feita fora do Evolli"],
+    [
+      "Turnover no ano (%)",
+      dadosInd?.movimentacao.turnoverAnual.valor ?? null,
+      "saídas ÷ média de pessoas ativas",
+    ],
+    [
+      "Absenteísmo no período (%)",
+      dadosInd?.ausencias.absenteismo.valor ?? null,
+      "dias úteis perdidos ÷ dias úteis possíveis",
+    ],
+    ["Custo por pessoa", null, "depois da primeira folha fechada"],
   ];
   const acoesDeExportar: AcaoDoMenu[] = [
     {

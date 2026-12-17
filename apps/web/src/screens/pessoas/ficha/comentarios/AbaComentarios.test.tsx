@@ -122,7 +122,12 @@ describe("T219 — aba Comentários: vazio e compositor", () => {
     });
     digitar(editor, "<p>Feito</p>");
     fireEvent.click(screen.getByRole("button", { name: "Comentar" }));
-    await screen.findByText("Comentário publicado.");
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Comentário publicado.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
     expect(s.criar).toHaveBeenCalledWith(COLAB, "<p>Feito</p>");
     expect(screen.queryByText("Nenhum comentário ainda")).toBeNull();
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
@@ -450,7 +455,10 @@ describe("T219 — aba Comentários: editar e excluir", () => {
     expect(
       await screen.findByRole("heading", { name: "Nenhum comentário ainda" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Comentário excluído.")).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      screen.getByText("Comentário excluído.").closest(".aviso-flutuante"),
+    ).not.toBeNull();
   });
 
   it("P-03: após excluir, o foco vai ao próximo comentário, ao anterior ou ao editor", async () => {

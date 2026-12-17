@@ -3,12 +3,23 @@
  * "Holerite", com a competência). Aqui, mês a mês, do mais recente: "Ver"
  * abre o arquivo numa aba nova e "Baixar" salva. Enquanto o arquivo passa
  * pela verificação, ele aparece sem as ações.
+ * T258 — o que a Folha publica tem tipo (mensal, férias, 13º…) e, quando o RH
+ * pede, o botão de confirmar o recebimento.
  */
 import { usePortal } from "./contextoDoPortal";
 import { useState } from "react";
-import { listarHolerites, urlDoDocumento } from "../../api/portalClient";
-import { StatusBadge } from "../../components";
-import { formatarCompetenciaPorExtenso } from "../../format/data";
+import {
+  type HoleriteDoPortal,
+  type TipoDoHoleriteNoPortal,
+  confirmarHolerite,
+  listarHolerites,
+  urlDoDocumento,
+} from "../../api/portalClient";
+import { Button, StatusBadge } from "../../components";
+import {
+  formatarCompetenciaPorExtenso,
+  formatarInstante,
+} from "../../format/data";
 import { plural } from "../../format/plural";
 import { IconeBaixarArquivo, IconeFolha, IconeVer } from "../../ui/icones";
 import { verArquivo } from "./arquivosDoPortal";
@@ -22,10 +33,37 @@ import {
 } from "./componentesDoPortal";
 import "./HoleritePortal.css";
 
+const TIPO: Readonly<Record<TipoDoHoleriteNoPortal, string>> = {
+  mensal: "Salário do mês",
+  adiantamento: "Adiantamento",
+  decimo_primeira: "13º salário, 1ª parcela",
+  decimo_segunda: "13º salário, 2ª parcela",
+  ferias: "Férias",
+  plr: "Participação nos lucros (PLR)",
+};
+
 export function HoleritePortal() {
   const { perfil } = usePortal();
   const { dados, estado, recarregar } = useCarga(listarHolerites);
   const [aviso, setAviso] = useState("");
+  const [confirmando, setConfirmando] = useState<string | null>(null);
+  const [naoConfirmou, setNaoConfirmou] = useState<string | null>(null);
+
+  async function confirmar(h: HoleriteDoPortal) {
+    if (confirmando) return;
+    setConfirmando(h.id);
+    setNaoConfirmou(null);
+    try {
+      await confirmarHolerite(h.id);
+      setAviso("Recebimento confirmado.");
+      recarregar();
+    } catch {
+      setNaoConfirmou(h.id);
+    } finally {
+      setConfirmando(null);
+    }
+  }
+
   return (
     <div className="portal-holerite">
       <CabecalhoDaTela
@@ -57,6 +95,11 @@ export function HoleritePortal() {
           <ul className="portal-lista">
             {dados.itens.map((h) => {
               const mes = formatarCompetenciaPorExtenso(h.competencia);
+              // No mesmo mês, o leitor de tela precisa saber qual é qual.
+              const nome =
+                h.tipo === "mensal"
+                  ? `holerite de ${mes}`
+                  : `holerite de ${mes} (${TIPO[h.tipo]})`;
               const url = urlDoDocumento(h.id);
               return (
                 <li
@@ -69,15 +112,20 @@ export function HoleritePortal() {
                   <span className="portal-lista__texto">
                     <p className="portal-lista__titulo">{mes}</p>
                     <p className="portal-lista__sub">
-                      {h.formato ? String(h.formato).toUpperCase() : "Arquivo"}
+                      {`${TIPO[h.tipo]} · ${h.formato ? String(h.formato).toUpperCase() : "Arquivo"}`}
                     </p>
+                    {h.confirmadoEm ? (
+                      <p className="portal-lista__sub">
+                        {`Recebimento confirmado em ${formatarInstante(h.confirmadoEm)}`}
+                      </p>
+                    ) : null}
                   </span>
                   {h.disponivel ? (
                     <span className="portal-holerite__acoes">
                       <button
                         type="button"
                         className="portal-holerite__acao"
-                        aria-label={`Ver holerite de ${mes}`}
+                        aria-label={`Ver ${nome}`}
                         onClick={() =>
                           void verArquivo(url).then((ok) => {
                             if (!ok)
@@ -94,7 +142,7 @@ export function HoleritePortal() {
                         className="portal-holerite__acao"
                         href={url}
                         download
-                        aria-label={`Baixar holerite de ${mes}`}
+                        aria-label={`Baixar ${nome}`}
                       >
                         <IconeBaixarArquivo tamanho={18} />
                         <span>Baixar</span>
@@ -103,6 +151,28 @@ export function HoleritePortal() {
                   ) : (
                     <StatusBadge variant="info">Em verificação</StatusBadge>
                   )}
+                  {h.disponivel && h.pedeConfirmacao && !h.confirmadoEm ? (
+                    <div className="portal-holerite__confirmar">
+                      <p className="portal-lista__sub">
+                        {naoConfirmou === h.id ? (
+                          <span role="alert">
+                            Não foi possível confirmar agora. Tente de novo.
+                          </span>
+                        ) : (
+                          "O RH pediu a confirmação de que você recebeu este holerite."
+                        )}
+                      </p>
+                      <Button
+                        variant="secondary"
+                        disabled={confirmando !== null}
+                        aria-busy={confirmando === h.id || undefined}
+                        aria-label={`Confirmar o recebimento do ${nome}`}
+                        onClick={() => void confirmar(h)}
+                      >
+                        Confirmar recebimento
+                      </Button>
+                    </div>
+                  ) : null}
                 </li>
               );
             })}

@@ -145,9 +145,12 @@ describe("TiposDeDocumentoDaEmpresa (T217)", () => {
     );
     expect(enviarModeloDoTipo).not.toHaveBeenCalled();
     expect(onMudou).toHaveBeenCalled();
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText("Seguro de vida: tipo adicionado."),
-    ).toBeInTheDocument();
+      (await screen.findByText("Seguro de vida: tipo adicionado.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("aberto pelo grupo: já no formulário daquele grupo; ao salvar, fecha", async () => {

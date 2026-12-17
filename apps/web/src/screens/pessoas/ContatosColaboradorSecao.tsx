@@ -26,6 +26,7 @@ import {
 } from "./contatosColaborador";
 import { DICA_DE_FORMATO } from "../../format/mascaras";
 import { Esqueleto } from "../../ui/movimento";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 
 /**
  * T169 — seção "Contatos" do detalhe do colaborador.
@@ -277,7 +278,16 @@ function ContatosSoLeitura({
   );
 }
 
-export function ContatosColaboradorSecao({
+/** T247 (AJ-24): montada sozinha (testes), ganha o próprio aviso flutuante. */
+export function ContatosColaboradorSecao(props: ContatosColaboradorSecaoProps) {
+  return (
+    <GarantirAvisos>
+      <ContatosColaboradorSecaoInterna {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function ContatosColaboradorSecaoInterna({
   colaboradorId,
   onAlteradoChange,
   onSalvandoChange,
@@ -288,7 +298,8 @@ export function ContatosColaboradorSecao({
   const [edicao, setEdicao] = useState<ValoresContatos>(VAZIO);
   const [erros, setErros] = useState<ErrosContatos>({});
   const [salvando, setSalvando] = useState(false);
-  const [sucesso, setSucesso] = useState<string | null>(null);
+  // T247 (AJ-24): o êxito vai no aviso flutuante do sistema.
+  const avisar = useAvisar();
   /** Trava síncrona: `disabled` só chega no próximo desenho. */
   const salvandoRef = useRef(false);
   /** Pedido de foco no primeiro erro, atendido depois do desenho. */
@@ -380,7 +391,6 @@ export function ContatosColaboradorSecao({
 
   function alterarCampo(campo: CampoContato, valor: string) {
     setEdicao((prev) => ({ ...prev, [campo]: valor }));
-    setSucesso(null);
     // Limpa só o erro do campo corrigido; o geral fica até o próximo envio.
     setErros((prev) => {
       const restante = { ...prev };
@@ -398,7 +408,6 @@ export function ContatosColaboradorSecao({
     if (salvandoRef.current) return;
     setEdicao(gravado ? valoresDe(gravado) : VAZIO);
     setErros({});
-    setSucesso(null);
     setLimpezaDosAvisos((n) => n + 1);
     document.getElementById(ID_DO_CAMPO.emailPessoal)?.focus();
   }
@@ -406,7 +415,6 @@ export function ContatosColaboradorSecao({
   async function salvar(evento: React.FormEvent) {
     evento.preventDefault();
     if (salvandoRef.current || carga.status !== "dados") return;
-    setSucesso(null);
 
     const errosLocais: ErrosContatos = validarContatos(edicao, legados);
     // T179 — sem registro, os três vazios não criam nada: não há o que gravar.
@@ -434,7 +442,7 @@ export function ContatosColaboradorSecao({
         setLimpezaDosAvisos((n) => n + 1);
         setCarga({ status: "dados", gravado: null });
         setEdicao(VAZIO);
-        setSucesso(
+        avisar(
           resposta.resultado === "removido"
             ? "Contatos removidos."
             : "Nada mudou: este colaborador já não tinha contatos.",
@@ -447,7 +455,7 @@ export function ContatosColaboradorSecao({
       setLimpezaDosAvisos((n) => n + 1);
       setCarga({ status: "dados", gravado: resposta.contatos });
       setEdicao(valoresDe(resposta.contatos));
-      setSucesso(
+      avisar(
         resposta.resultado === "sem_alteracao"
           ? "Nada mudou: os contatos já estavam com estes valores."
           : "Contatos salvos.",
@@ -603,12 +611,6 @@ export function ContatosColaboradorSecao({
               tabIndex={-1}
             >
               {erros.geral}
-            </p>
-          ) : null}
-
-          {sucesso ? (
-            <p className="colaboradores-screen__sucesso-texto" role="status">
-              {sucesso}
             </p>
           ) : null}
 

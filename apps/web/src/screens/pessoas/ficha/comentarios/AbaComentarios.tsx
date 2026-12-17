@@ -38,6 +38,7 @@ import { plural } from "../../../../format/plural";
 import { ConteudoDoComentario } from "./conteudoSeguro";
 import { EditorDeComentario } from "./EditorDeComentario";
 import "./AbaComentarios.css";
+import { GarantirAvisos, useAvisar } from "../../../../ui/avisos";
 
 type Falha = "sem-acesso" | "erro";
 type Acao = "publicar" | "salvar" | "excluir" | "carregar";
@@ -105,15 +106,26 @@ function primeiroNomeOuNome(nome: string): string {
   return nome.trim().split(/\s+/)[0] || nome;
 }
 
-export function AbaComentarios({
-  colaboradorId,
-  primeiroNome,
-  servico = servicoDeComentariosDoServidor,
-}: {
+interface AbaComentariosProps {
   readonly colaboradorId: string;
   readonly primeiroNome: string;
   readonly servico?: ServicoDeComentarios;
-}) {
+}
+
+/** T247 (AJ-24): montada sozinha (testes), ganha o próprio aviso flutuante. */
+export function AbaComentarios(props: AbaComentariosProps) {
+  return (
+    <GarantirAvisos>
+      <AbaComentariosInterna {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function AbaComentariosInterna({
+  colaboradorId,
+  primeiroNome,
+  servico = servicoDeComentariosDoServidor,
+}: AbaComentariosProps) {
   const [itens, setItens] = useState<Comentario[] | null>(null);
   const [total, setTotal] = useState(0);
   const [pagina, setPagina] = useState(1);
@@ -128,7 +140,14 @@ export function AbaComentarios({
   const [erroDaExclusao, setErroDaExclusao] = useState("");
   const [carregandoMais, setCarregandoMais] = useState(false);
   const [erroDeMais, setErroDeMais] = useState("");
+  // T247 (AJ-24): o êxito vai no aviso flutuante do sistema; em linha, só a
+  // informação de que o comentário não existe mais.
   const [aviso, setAviso] = useState("");
+  const avisar = useAvisar();
+  const avisarExito = (texto: string) => {
+    setAviso("");
+    avisar(texto);
+  };
   const listaRef = useRef<HTMLOListElement | null>(null);
   const secaoRef = useRef<HTMLElement | null>(null);
 
@@ -165,7 +184,7 @@ export function AbaComentarios({
       const novo = await servico.criar(colaboradorId, html);
       setItens((atual) => [novo, ...(atual ?? [])]);
       setTotal((t) => t + 1);
-      setAviso("Comentário publicado.");
+      avisarExito("Comentário publicado.");
       return true;
     } catch (e) {
       setErroDoCompositor(mensagemDaFalha(e, "publicar"));
@@ -181,7 +200,7 @@ export function AbaComentarios({
         (atual ?? []).map((x) => (x.id === salvo.id ? salvo : x)),
       );
       setEditando(null);
-      setAviso("Comentário salvo.");
+      avisarExito("Comentário salvo.");
       focarAcoes(c.id);
       return true;
     } catch (e) {
@@ -202,7 +221,7 @@ export function AbaComentarios({
       setItens((atual) => (atual ?? []).filter((x) => x.id !== excluir.id));
       setTotal((t) => Math.max(0, t - 1));
       setExcluir(null);
-      setAviso("Comentário excluído.");
+      avisarExito("Comentário excluído.");
       focarAposExcluir(restantes, posicao);
     } catch (e) {
       const status = (e as { status?: number }).status;

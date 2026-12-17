@@ -30,6 +30,12 @@ import { BeneficiosModulo } from "./BeneficiosModulo";
 import { faixaNaCompetencia, situacaoNoMes } from "./textosDosBeneficios";
 import type { ServicoDeBeneficios } from "./servicoDeBeneficios";
 
+// T247 (AJ-24): êxito no aviso flutuante.
+async function noAvisoFlutuante(texto: string | RegExp) {
+  const titulo = await screen.findByText(texto);
+  expect(titulo.closest(".aviso-flutuante")).not.toBeNull();
+}
+
 vi.mock("../dashboard/exportacao", async (original) => {
   const actual = await original<typeof import("../dashboard/exportacao")>();
   return { ...actual, baixarArquivo: vi.fn() };
@@ -364,9 +370,7 @@ describe("Benefícios (T215) — lista", () => {
       "b-1",
       expect.stringMatching(/^\d{4}-\d{2}$/),
     );
-    expect(
-      await screen.findByText(/VR teste pausado a partir de/),
-    ).toBeInTheDocument();
+    await noAvisoFlutuante(/VR teste pausado a partir de/);
   });
 
   it("pessoas com dependentes, total da competência e colunas de número à direita", async () => {
@@ -717,11 +721,9 @@ describe("Benefícios (T215) — assistente", () => {
       }),
     );
     // Depois de salvar, abre o detalhe com o aviso.
-    expect(
-      await screen.findByText(
-        /VR teste cadastrado\. 2 pessoas recebem a partir de/,
-      ),
-    ).toBeInTheDocument();
+    await noAvisoFlutuante(
+      /VR teste cadastrado\. 2 pessoas recebem a partir de/,
+    );
     expect(window.localStorage.getItem("evolli-beneficio-rascunho")).toBeNull();
   });
 
@@ -730,6 +732,8 @@ describe("Benefícios (T215) — assistente", () => {
     fireEvent.change(screen.getByLabelText("Benefício *"), {
       target: { value: "Rascunho teste" },
     });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar rascunho" }));
+    await noAvisoFlutuante("Rascunho salvo neste navegador.");
     fireEvent.click(
       screen.getByRole("button", { name: "Voltar para Benefícios" }),
     );
@@ -786,9 +790,7 @@ describe("Benefícios (T215) — detalhe", () => {
     expect(s.salvarValoresDoBeneficio).toHaveBeenCalledWith("b-1", "2026-11", [
       { colaboradorId: "c-1", dias: 15 },
     ]);
-    expect(
-      await screen.findByText("Valores de 11/2026 salvos para 1 pessoa."),
-    ).toBeInTheDocument();
+    await noAvisoFlutuante("Valores de 11/2026 salvos para 1 pessoa.");
   });
 
   it("busca por nome ou CPF, origem dos dias e paginação", async () => {
@@ -1012,9 +1014,7 @@ describe("Benefícios (T215) — detalhe", () => {
     fireEvent.click(
       within(resultado).getByRole("button", { name: "Ver o benefício" }),
     );
-    expect(
-      await screen.findByText("Valores de 11/2026 importados para 1 pessoa."),
-    ).toBeInTheDocument();
+    await noAvisoFlutuante("Valores de 11/2026 importados para 1 pessoa.");
   });
 
   it("importar com pendência: o que ficou de fora, baixar a lista e corrigir agora", async () => {
@@ -1346,8 +1346,6 @@ describe("Benefícios (T215) — detalhe", () => {
       expect.stringMatching(/^\d{4}-\d{2}$/),
       [{ colaboradorId: "c-3" }],
     );
-    expect(
-      await screen.findByText(/1 pessoa adicionada a partir de/),
-    ).toBeInTheDocument();
+    await noAvisoFlutuante(/1 pessoa adicionada a partir de/);
   });
 });

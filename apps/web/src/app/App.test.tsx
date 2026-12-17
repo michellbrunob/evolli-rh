@@ -1507,7 +1507,7 @@ describe("T189 — empresa ativa no topo do menu lateral", () => {
       "#navegacao-lateral .seletor-empresa__leitura",
     );
     expect(leitura).toHaveTextContent("Empresa Alfa");
-    expect(leitura).toHaveTextContent("Código ALFA");
+    expect(leitura).not.toHaveTextContent("Código");
     expect(screen.queryByRole("button", { name: /Empresa ativa/ })).toBeNull();
     expect(listarEmpresasDoContexto).not.toHaveBeenCalled();
   });

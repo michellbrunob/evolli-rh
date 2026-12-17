@@ -5,7 +5,7 @@
  * URL, nem armazenamento, nem cookie.
  *
  * É com o identificador daqui que o aviso de versão nova compara o do
- * servidor (`GET /v1/versao`).
+ * `versao.json` publicado (T261).
  */
 import { formatarDiaCivil } from "../format/data";
 

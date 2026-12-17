@@ -872,9 +872,12 @@ describe("SolicitacoesScreen (T140) — registro", () => {
         periodoReferencia: "2026-08-10",
       }),
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText("Solicitação registrada em rascunho."),
-    ).toBeInTheDocument();
+      (await screen.findByText("Solicitação registrada em rascunho.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("recarrega a lista depois de registrar", async () => {
@@ -1075,9 +1078,12 @@ describe("SolicitacoesScreen (T140) — detalhe, histórico e transições", () 
         { acao: "enviar" },
       ),
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText("Ação registrada: Enviar."),
-    ).toBeInTheDocument();
+      (await screen.findByText("Ação registrada: Enviar.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
     await waitFor(() =>
       expect(
         vi.mocked(historicoSolicitacaoPessoa).mock.calls.length,

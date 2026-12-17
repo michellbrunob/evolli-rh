@@ -144,7 +144,8 @@ export const COLABORADORES_TITULO_ID = "colaboradores-titulo";
  *   dizem "no seu escopo", nunca "nesta empresa".
  *
  * T215 — no desenho da referência (2026-11-23): cabeçalho com Exportar e
- * Novo colaborador, três cartões, abas sem "Em admissão", busca por nome,
+ * Novo colaborador, três cartões, abas (T247, AJ-04: "Em admissão" volta a
+ * aparecer, como na referência atual, com quem tem vínculo previsto), busca por nome,
  * CPF, e-mail ou ID, e a tabela com CPF, contatos, salário e contrato —
  * cada dado só quando o servidor o manda (a permissão é dele).
  */
@@ -1766,9 +1767,7 @@ export function ColaboradoresScreen({
           className="colaboradores-screen__abas"
         >
           {ABAS_DA_LISTAGEM.filter(
-            (a) =>
-              (a !== "em-admissao" || aba === "em-admissao") &&
-              (a !== "organograma" || servicoDoOrganograma !== undefined),
+            (a) => a !== "organograma" || servicoDoOrganograma !== undefined,
           ).map((a) => {
             const selecionada = a === aba;
             const numero =

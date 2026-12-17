@@ -479,7 +479,10 @@ function Ilustracao({
           />
         </g>
         {/* O envelope grande, no centro. */}
-        <g transform="translate(186 92)">
+        <g
+          className="portal-rh-arte__envelope-grupo"
+          transform="translate(186 92)"
+        >
           <rect
             className="portal-rh-arte__sombra"
             x="4"

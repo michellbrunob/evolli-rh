@@ -112,6 +112,7 @@ import { AbaSalarios } from "./salarios/AbaSalarios";
 import { AbaFeriasEAusencias } from "./ferias/AbaFeriasEAusencias";
 import { tratamentoDe } from "../tratamento";
 import { AvisoAnimado, ehAvisoDeFalha } from "../../../ui/movimento";
+import { GarantirAvisos, useAvisar } from "../../../ui/avisos";
 import {
   IconeAbaBeneficios,
   IconeAbaComentarios,
@@ -372,7 +373,16 @@ interface Dados {
 
 type Janela = "desligar" | "desativar" | "reativar" | "efetivar" | null;
 
-export function FichaDoColaborador({
+/** T247 (AJ-24): montada sozinha (testes), ganha o próprio aviso flutuante. */
+export function FichaDoColaborador(props: FichaDoColaboradorProps) {
+  return (
+    <GarantirAvisos>
+      <FichaDoColaboradorInterna {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function FichaDoColaboradorInterna({
   colaboradorId,
   aba,
   onTrocarAba,
@@ -490,7 +500,14 @@ export function FichaDoColaborador({
   const [janela, setJanela] = useState<Janela>(null);
   const [dataDesligamento, setDataDesligamento] = useState(hoje);
   const [trabalhando, setTrabalhando] = useState(false);
+  // T247 (AJ-24): o êxito vai no aviso flutuante do sistema; em linha, só a
+  // falha (inclusive a parcial do anexo).
   const [aviso, setAviso] = useState("");
+  const avisar = useAvisar();
+  const avisarExito = (texto: string) => {
+    setAviso("");
+    avisar(texto);
+  };
 
   /** T242 (R-227): a impressão da ficha só abre depois de registrada. */
   async function exportarFicha() {
@@ -751,7 +768,7 @@ export function FichaDoColaborador({
       await efetivarMovimentacao(mov.id);
       registrada = null;
       setJanela(null);
-      setAviso("Colaborador desligado.");
+      avisarExito("Colaborador desligado.");
       setVersaoDaLotacao((v) => v + 1);
       await carregar();
     } catch {
@@ -791,7 +808,7 @@ export function FichaDoColaborador({
             }
           : d,
       );
-      setAviso(
+      avisarExito(
         r.desativado ? "Colaborador desativado." : "Colaborador reativado.",
       );
     } catch {
@@ -820,7 +837,7 @@ export function FichaDoColaborador({
       if (!aberta) throw new Error("sem admissão aberta");
       await efetivarMovimentacao(aberta.id);
       setJanela(null);
-      setAviso("Admissão efetivada.");
+      avisarExito("Admissão efetivada.");
       setVersaoDaLotacao((v) => v + 1);
       await carregar();
     } catch {
@@ -1670,7 +1687,7 @@ export function FichaDoColaborador({
             nome={nome}
             onFechar={() => setConviteAberto(false)}
             onConcluido={(mensagem) => {
-              setAviso(mensagem);
+              avisarExito(mensagem);
               setVersaoDoPortal((v) => v + 1);
             }}
           />
@@ -1682,7 +1699,8 @@ export function FichaDoColaborador({
           onFechar={() => setRegistrarAberto(false)}
           onRegistrada={(_nova, avisoDoAnexo) => {
             setRegistrarAberto(false);
-            setAviso(avisoDoAnexo ?? "Ausência registrada.");
+            if (avisoDoAnexo) setAviso(avisoDoAnexo);
+            else avisarExito("Ausência registrada.");
             setVersaoDasAusencias((v) => v + 1);
           }}
           {...(pessoaDaGaveta ? { pessoaInicial: pessoaDaGaveta } : {})}

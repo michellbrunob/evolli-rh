@@ -12,10 +12,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, FormActions, Modal } from "../../components";
 import {
+  type AreaApi,
   type CentroCustoApi,
   type DepartamentoApi,
   type ReferenciaExistenteApi,
   type UnidadeOrganizacionalApi,
+  criarArea,
   criarCentroCusto,
   criarDepartamento,
   criarUnidade,
@@ -27,24 +29,28 @@ import {
   falhaPorTokenDesatualizado,
 } from "../../api/csrfClient";
 
-/** T197 — as quatro referências com criação inline. */
+/** T197 — as referências com criação inline (T247, AJ-09: e a Área). */
 export type TipoReferenciaInline =
-  "departamento" | "cargo" | "unidade" | "centroCusto";
+  "departamento" | "cargo" | "unidade" | "centroCusto" | "area";
 
 /** O que o servidor devolve no 201. */
 export type ReferenciaCriadaInline =
-  DepartamentoApi | CargoApi | UnidadeOrganizacionalApi | CentroCustoApi;
+  | DepartamentoApi
+  | CargoApi
+  | UnidadeOrganizacionalApi
+  | CentroCustoApi
+  | AreaApi;
 
 interface DefinicaoDoTipo {
   /** "departamento", "unidade"… — o nome do tipo no meio da frase. */
   readonly nome: string;
   readonly plural: string;
   readonly feminino: boolean;
-  /** O "+" da T180 existe para este tipo (Centro de custo não tem). */
-  readonly temCadastroManual: boolean;
   readonly criar: (dto: {
     nome: string;
     empresaId: string;
+    /** Só a Área: o departamento a que ela pertence. */
+    departamentoId?: string;
   }) => Promise<ReferenciaCriadaInline>;
 }
 
@@ -53,29 +59,32 @@ const TIPOS: Readonly<Record<TipoReferenciaInline, DefinicaoDoTipo>> = {
     nome: "departamento",
     plural: "departamentos",
     feminino: false,
-    temCadastroManual: true,
     criar: criarDepartamento,
   },
   cargo: {
     nome: "cargo",
     plural: "cargos",
     feminino: false,
-    temCadastroManual: true,
     criar: criarCargo,
   },
   unidade: {
     nome: "unidade",
     plural: "unidades",
     feminino: true,
-    temCadastroManual: true,
     criar: criarUnidade,
   },
   centroCusto: {
     nome: "centro de custo",
     plural: "centros de custo",
     feminino: false,
-    temCadastroManual: false,
     criar: criarCentroCusto,
+  },
+  area: {
+    nome: "área",
+    plural: "áreas",
+    feminino: true,
+    criar: ({ nome, departamentoId }) =>
+      criarArea({ nome, departamentoId: departamentoId ?? "" }),
   },
 };
 
@@ -172,9 +181,9 @@ export function recusaDaCriacao(
   }
   if (status === 409 && codigo === "codigo_indisponivel") {
     return {
-      mensagem: tipo.temCadastroManual
-        ? `Não há código automático livre para este nome, e nada foi criado. Use outro nome ou o botão "+" para escolher o código.`
-        : "Não há código automático livre para este nome, e nada foi criado. Use outro nome.",
+      // T247 (AJ-06) — o "+" também cria só pelo nome: não há onde escolher código.
+      mensagem:
+        "Não há código automático livre para este nome, e nada foi criado. Use outro nome.",
       podeRepetir: false,
       incerto: false,
     };
@@ -205,7 +214,12 @@ export function recusaDaCriacao(
 
 export interface ModalCriacaoInlineProps {
   /** A criação pedida no seletor; `null` com o diálogo fechado. */
-  readonly pedido: { tipo: TipoReferenciaInline; nome: string } | null;
+  readonly pedido: {
+    tipo: TipoReferenciaInline;
+    nome: string;
+    /** Só a Área: o departamento escolhido na admissão. */
+    departamentoId?: string;
+  } | null;
   /** Empresa ativa que o servidor informou à página. */
   readonly empresaId: string;
   /** Cancelar, Escape ou Fechar: nada foi criado por este diálogo. */
@@ -289,6 +303,9 @@ export function ModalCriacaoInline({
       const criada = await TIPOS[pedido.tipo].criar({
         nome: pedido.nome,
         empresaId,
+        ...(pedido.departamentoId
+          ? { departamentoId: pedido.departamentoId }
+          : {}),
       });
       if (meu !== pedidoRef.current) return;
       onCriada(pedido.tipo, criada);
@@ -339,7 +356,7 @@ export function ModalCriacaoInline({
               variant="primary"
               onClick={() => onEscolherExistente(pedido.tipo, existente)}
             >
-              {`Escolher ${existente.codigo} — ${existente.nome}`}
+              {`Escolher ${existente.nome}`}
             </Button>
           ) : mostrarCriar ? (
             // `aria-disabled`, e não `disabled`: o botão em foco não perde o
@@ -375,8 +392,7 @@ export function ModalCriacaoInline({
           {existente ? (
             <>
               {" "}
-              Existente:{" "}
-              <strong>{`${existente.codigo} — ${existente.nome}`}</strong>.
+              Existente: <strong>{existente.nome}</strong>.
             </>
           ) : null}
         </p>

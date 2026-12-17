@@ -45,6 +45,7 @@ import {
   MENSAGEM_EXPORTACAO_NAO_REGISTRADA,
   registrarExportacao,
 } from "../../api/exportacoesClient";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import { baixarArquivo } from "../dashboard/exportacao";
 import { SeletorDePeriodo } from "../horarios/quadro/SeletorDePeriodo";
 import { TIPO_MIME_XLSX } from "../pessoas/importacao/planilhaXlsx";
@@ -92,22 +93,34 @@ type Tela =
     }
   | { readonly tipo: "adicionar"; readonly id: string; readonly nome: string };
 
-export function BeneficiosModulo({
-  servico,
-  podeEditar,
-  onAbrirFicha,
-}: {
+interface PropsDoModulo {
   readonly servico: ServicoDeBeneficios;
   readonly podeEditar: boolean;
   readonly onAbrirFicha: (colaboradorId: string) => void;
-}) {
+}
+
+/** T247 (AJ-24): o êxito das ações vai para o aviso flutuante do sistema. */
+export function BeneficiosModulo(props: PropsDoModulo) {
+  return (
+    <GarantirAvisos>
+      <ModuloDeBeneficios {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function ModuloDeBeneficios({
+  servico,
+  podeEditar,
+  onAbrirFicha,
+}: PropsDoModulo) {
   const [tela, setTela] = useState<Tela>({ tipo: "lista" });
   const [competencia, setCompetencia] = useState(competenciaDoMesAtual());
-  const [aviso, setAviso] = useState<string | null>(null);
+  const avisar = useAvisar();
 
+  /** A mensagem de êxito da ação que levou à tela vai ao aviso flutuante. */
   const irPara = (t: Tela, mensagem?: string) => {
     setTela(t);
-    setAviso(mensagem ?? null);
+    if (mensagem) avisar(mensagem);
     window.scrollTo?.(0, 0);
   };
 
@@ -175,7 +188,6 @@ export function BeneficiosModulo({
         beneficioId={tela.id}
         podeEditar={podeEditar}
         competenciaInicial={competencia}
-        avisoInicial={aviso}
         onVoltar={(mensagem) => irPara({ tipo: "lista" }, mensagem)}
         onEditar={(base) => void abrirEdicao(base.id)}
         onAdicionar={(nome) => irPara({ tipo: "adicionar", id: tela.id, nome })}
@@ -206,12 +218,10 @@ export function BeneficiosModulo({
       podeEditar={podeEditar}
       competencia={competencia}
       onCompetencia={setCompetencia}
-      aviso={aviso}
       onNovo={() => irPara({ tipo: "novo" })}
       onAbrir={(id) => irPara({ tipo: "detalhe", id })}
       onEditar={abrirEdicao}
       onAbrirOutro={(id, mensagem) => irPara({ tipo: "detalhe", id }, mensagem)}
-      onAviso={setAviso}
       onAbrirFicha={onAbrirFicha}
     />
   );
@@ -228,26 +238,25 @@ function ListaDeBeneficios({
   podeEditar,
   competencia,
   onCompetencia,
-  aviso,
   onNovo,
   onAbrir,
   onEditar,
   onAbrirOutro,
-  onAviso,
   onAbrirFicha,
 }: {
   readonly servico: ServicoDeBeneficios;
   readonly podeEditar: boolean;
   readonly competencia: string;
   readonly onCompetencia: (c: string) => void;
-  readonly aviso: string | null;
   readonly onNovo: () => void;
   readonly onAbrir: (id: string) => void;
   readonly onEditar: (id: string) => Promise<void>;
   readonly onAbrirOutro: (id: string, mensagem: string) => void;
-  readonly onAviso: (m: string | null) => void;
   readonly onAbrirFicha: (colaboradorId: string) => void;
 }) {
+  // Em linha só as falhas; o êxito vai ao aviso flutuante.
+  const [aviso, setAviso] = useState<string | null>(null);
+  const avisar = useAvisar();
   const [dados, setDados] = useState<ListaDeBeneficiosApi | null>(null);
   const [falhou, setFalhou] = useState(false);
   const [aba, setAba] = useState<SituacaoBeneficio>("ativo");
@@ -287,7 +296,7 @@ function ListaDeBeneficios({
     try {
       await registrarExportacao("beneficios");
     } catch {
-      onAviso(MENSAGEM_EXPORTACAO_NAO_REGISTRADA);
+      setAviso(MENSAGEM_EXPORTACAO_NAO_REGISTRADA);
       return;
     }
     if (formato === "xlsx") {
@@ -541,7 +550,7 @@ function ListaDeBeneficios({
                                 onAbrir={onAbrir}
                                 onEditar={onEditar}
                                 onAbrirOutro={onAbrirOutro}
-                                onAviso={onAviso}
+                                onAviso={setAviso}
                                 onJanela={(tipo) =>
                                   setJanela({ tipo, linha: b })
                                 }
@@ -635,7 +644,7 @@ function ListaDeBeneficios({
           onFechar={() => setJanela(null)}
           onFeito={async (mensagem) => {
             setJanela(null);
-            onAviso(mensagem);
+            avisar(mensagem);
             await carregar();
           }}
         />
@@ -766,6 +775,7 @@ function MenuDaLinha({
   readonly onJanela: (tipo: "pausar" | "encerrar" | "excluir") => void;
   readonly onRecarregar: () => Promise<void>;
 }) {
+  const avisar = useAvisar();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -810,7 +820,7 @@ function MenuDaLinha({
           <DropdownMenuItem
             onSelect={async () => {
               await servico.reativarBeneficio(b.id);
-              onAviso(`${b.nome} reativado.`);
+              avisar(`${b.nome} reativado.`);
               await onRecarregar();
             }}
           >

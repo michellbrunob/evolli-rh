@@ -110,6 +110,29 @@ describe("AvisoDeVersaoNova", () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it("T261: publicação na mesma versão fala em atualização, não em versão nova", async () => {
+    montar({
+      buscar: vi.fn(async () => ({
+        ...NOVA,
+        versao: "1.0.0",
+        releaseId: "v1.0.0+ccc3333",
+      })),
+    });
+    await screen.findByRole("heading", {
+      name: "Atualização do Evolli disponível",
+    });
+    expect(
+      screen.getByText(/Saiu uma atualização da v1\.0\.0\./),
+    ).toBeVisible();
+    expect(
+      screen.getByText("Atualização do Evolli disponível: v1.0.0."),
+    ).toHaveAttribute("role", "status");
+    fireEvent.click(screen.getByRole("button", { name: "Depois" }));
+    expect(
+      screen.getByRole("button", { name: "Atualização disponível" }),
+    ).toBeVisible();
+  });
+
   it("mesma release do bundle: nada aparece", async () => {
     const buscar = vi.fn(async () => ({
       ...NOVA,

@@ -91,6 +91,11 @@ export interface AusenciaApi {
   readonly feriasColetivas?: boolean;
   /** T215 — registrada fora da política de férias: o porquê. */
   readonly motivoForaDaPolitica?: string | null;
+  /** T258 — falta sem justificativa: o que ela desconta na folha. */
+  readonly desconto?: {
+    readonly naFolha: boolean;
+    readonly dsr: boolean;
+  } | null;
 }
 
 export interface IndicadoresDeAusencias {
@@ -139,6 +144,9 @@ export interface NovaAusencia {
    * registro; a edição não leva).
    */
   readonly comunicarPorEmail?: boolean;
+  /** T258 — só na falta sem justificativa. */
+  readonly descontarNaFolha?: boolean;
+  readonly descontarDsr?: boolean;
 }
 
 export interface SimulacaoDeAusencia {
@@ -177,6 +185,16 @@ export interface SimulacaoDeAusencia {
     readonly id: string;
     readonly nome: string;
     readonly violacoes: readonly ViolacaoDaPoliticaApi[];
+  } | null;
+  /** T258 — falta sem justificativa: os dias e descansos que ela desconta. */
+  readonly descontoDaFalta?: {
+    readonly dias: readonly string[];
+    readonly descansos: readonly {
+      readonly inicio: string;
+      readonly fim: string;
+      readonly feriados: readonly string[];
+    }[];
+    readonly folhasFechadas: readonly string[];
   } | null;
 }
 

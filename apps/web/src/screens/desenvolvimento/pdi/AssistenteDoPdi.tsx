@@ -43,10 +43,7 @@ import type {
 import { ErroDoPdi } from "../../../api/pdiClient";
 import { diaCivilDeHoje } from "../../../format/data";
 import { plural } from "../../../format/plural";
-import {
-  AvisoFlutuante,
-  type ConteudoDoAviso,
-} from "../../../ui/AvisoFlutuante";
+import { useAvisoDoSistema } from "../../../ui/avisos";
 import { Dialog } from "../../../ui/Dialog";
 import { ListaDeEscolha } from "../../../ui/ListaDeEscolha";
 import {
@@ -411,7 +408,7 @@ export function AssistenteDoPdi({
   const [tentouEtapa, setTentouEtapa] = useState<ReadonlySet<number>>(
     new Set(),
   );
-  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  const { setAviso, avisoLocal } = useAvisoDoSistema();
   const [vigente, setVigente] = useState<
     { id: string; titulo: string | null } | null | undefined
   >(undefined);
@@ -1802,7 +1799,7 @@ export function AssistenteDoPdi({
           });
         }}
       />
-      <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
+      {avisoLocal}
     </>
   );
 }

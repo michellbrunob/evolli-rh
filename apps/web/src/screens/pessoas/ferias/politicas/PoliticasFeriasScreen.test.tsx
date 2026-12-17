@@ -242,7 +242,12 @@ describe("PoliticasFeriasScreen (T215) — lista", () => {
       );
     });
     expect(s.desativar).toHaveBeenCalledWith("p-1");
-    expect(await screen.findByText("Política desativada.")).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Política desativada.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
     expect(s.listar).toHaveBeenCalledTimes(2);
   });
 
@@ -255,7 +260,12 @@ describe("PoliticasFeriasScreen (T215) — lista", () => {
       fireEvent.click(within(menu).getByRole("menuitem", { name: "Reativar" }));
     });
     expect(s.reativar).toHaveBeenCalledWith("p-2");
-    expect(await screen.findByText("Política reativada.")).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Política reativada.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("vazio e sem permissão", async () => {
@@ -378,7 +388,10 @@ describe("PoliticasFeriasScreen (T215) — assistente", () => {
         aprovacao: expect.objectContaining({ quem: "rh" }),
       }),
     );
-    expect(await screen.findByText("Política salva.")).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Política salva.")).closest(".aviso-flutuante"),
+    ).not.toBeNull();
   });
 
   it("só algumas pessoas: escolhe e adiciona; salvar rascunho", async () => {

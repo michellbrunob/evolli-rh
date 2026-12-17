@@ -68,6 +68,10 @@ const CAMPOS_POR_GRUPO = {
     "registroProfissional",
     "dependentesIrrf",
     "pensaoAlimenticiaPercentual",
+    "auxilioMobilidade",
+    "auxilioEducacao",
+    "auxilioAlimentacao",
+    "auxilioHomeOffice",
   ],
 } as const;
 

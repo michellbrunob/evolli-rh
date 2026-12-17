@@ -37,7 +37,8 @@ import {
   listarUnidades,
   type UnidadeOrganizacionalApi,
 } from "../../api/organizacaoClient";
-import { AvisoFlutuante, type ConteudoDoAviso } from "../../ui/AvisoFlutuante";
+import { type ConteudoDoAviso } from "../../ui/AvisoFlutuante";
+import { useAvisoDoSistema } from "../../ui/avisos";
 import { DialogoFeriado } from "../horarios/quadro/RegrasDaEscalaScreen";
 import type { AusenciaApi } from "../pessoas/ferias/tiposAusencia";
 import { RegistrarAusenciaGaveta } from "../pessoas/ferias/RegistrarAusenciaGaveta";
@@ -324,7 +325,7 @@ function CalendarioDaEmpresa({
   const [versao, setVersao] = useState(0);
   const [aberto, setAberto] = useState<Aberto | null>(null);
   const [excluindo, setExcluindo] = useState(false);
-  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  const { setAviso, avisoLocal } = useAvisoDoSistema();
   const [ausencia, setAusencia] = useState<OpcoesDaAusencia | null>(null);
   const [feriadoAberto, setFeriadoAberto] = useState(false);
   const [unidades, setUnidades] = useState<readonly UnidadeOrganizacionalApi[]>(
@@ -968,7 +969,7 @@ function CalendarioDaEmpresa({
         />
       ) : null}
 
-      <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
+      {avisoLocal}
     </div>
   );
 }
