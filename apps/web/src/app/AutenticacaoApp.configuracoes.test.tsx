@@ -136,7 +136,7 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     expect(
       rede.mock.calls
         .map((c) => String(c[0]))
-        .filter((u) => !u.endsWith("/v1/versao")),
+        .filter((u) => !u.endsWith("/versao.json")),
     ).toEqual([]);
     expect(document.body.textContent).not.toContain(
       "ator-sintetico-id-interno",
@@ -155,7 +155,8 @@ describe("T208 — Meu perfil a partir da sessão", () => {
     const chamadas = rede.mock.calls.map((c) => String(c[0]));
     expect(
       chamadas.filter(
-        (u) => !u.endsWith("/v1/portal/pendentes") && !u.endsWith("/v1/versao"),
+        (u) =>
+          !u.endsWith("/v1/portal/pendentes") && !u.endsWith("/versao.json"),
       ),
     ).toEqual([]);
   });

@@ -8,7 +8,8 @@
  */
 // T247 (AJ-24) — um só aviso flutuante de êxito para todo o sistema.
 import { ProvedorDeAvisos } from "../ui/avisos";
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { telaSobDemanda } from "../versao/telaSobDemanda";
 import {
   ehRedefinicaoDeSenha,
   paginaInstitucional,
@@ -28,39 +29,39 @@ import { BarraNoTopo } from "../ui/movimento";
 
 // T216 — cada lado num pacote próprio: o link público baixa só a página de
 // resposta (leve), sem o shell autenticado e as telas do sistema.
-const AutenticacaoApp = lazy(() =>
+const AutenticacaoApp = telaSobDemanda(() =>
   import("./AutenticacaoApp").then((m) => ({ default: m.AutenticacaoApp })),
 );
 // T221 — R-05: a tela de redefinição de senha (link do e-mail).
-const RedefinirSenha = lazy(() =>
+const RedefinirSenha = telaSobDemanda(() =>
   import("./RedefinirSenha").then((m) => ({ default: m.RedefinirSenha })),
 );
 // T224 — a ativação do acesso ao Portal e o "Primeiro acesso" (públicas).
-const AtivarAcessoDoPortal = lazy(() =>
+const AtivarAcessoDoPortal = telaSobDemanda(() =>
   import("../screens/publico/AtivarAcessoDoPortal").then((m) => ({
     default: m.AtivarAcessoDoPortal,
   })),
 );
-const PrimeiroAcessoDoPortal = lazy(() =>
+const PrimeiroAcessoDoPortal = telaSobDemanda(() =>
   import("../screens/publico/PrimeiroAcessoDoPortal").then((m) => ({
     default: m.PrimeiroAcessoDoPortal,
   })),
 );
 // T238 — R-189: a avaliação do atendimento pelo link do e-mail.
-const AvaliarAtendimento = lazy(() =>
+const AvaliarAtendimento = telaSobDemanda(() =>
   import("../screens/publico/AvaliarAtendimento").then((m) => ({
     default: m.AvaliarAtendimento,
   })),
 );
 // T224 — Termos de uso, Privacidade e Central de ajuda (públicas).
-const PaginaInstitucional = lazy(() =>
+const PaginaInstitucional = telaSobDemanda(() =>
   import("../screens/publico/PaginaInstitucional").then((m) => ({
     default: m.PaginaInstitucional,
   })),
 );
 // T229 — Recrutamento público: carreiras, vaga, candidatura e cadastro no
 // banco de talentos (um pacote leve, sem o shell).
-const RecrutamentoPublico = lazy(() =>
+const RecrutamentoPublico = telaSobDemanda(() =>
   import("../screens/publico/RecrutamentoPublico").then((m) => ({
     default: function PaginaPublicaDoRecrutamento({
       rota,
@@ -87,12 +88,12 @@ const RecrutamentoPublico = lazy(() =>
   })),
 );
 // T231 — a pesquisa enviada ao candidato (pacote próprio).
-const PesquisaDoCandidato = lazy(() =>
+const PesquisaDoCandidato = telaSobDemanda(() =>
   import("../screens/publico/PesquisaDoCandidato").then((m) => ({
     default: m.PesquisaDoCandidato,
   })),
 );
-const ResponderPesquisa = lazy(() =>
+const ResponderPesquisa = telaSobDemanda(() =>
   import("../screens/publico/ResponderPesquisa").then((m) => ({
     default: m.ResponderPesquisa,
   })),
