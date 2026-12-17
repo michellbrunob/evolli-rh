@@ -4056,8 +4056,16 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         férias, 13º e rescisão, holerite gerado pelo Evolli, Secullum, eSocial e pagamento.
 
 156.  **T259 - Ambiente da API conferido na subida**
-      - **Estado:** em revisão na própria branch (`claude/t259-ambiente-validado`), PR #245 aberta;
-        o registro completo vive na branch dela.
+      - **Estado:** em revisão na própria branch (`claude/t259-ambiente-validado`), PR #245 aberta,
+        atualizada com a T258 em `main` (`7fded2ea`, PR #249); merge só com ordem da proprietária.
+      - **Objetivo:** terceira etapa da melhoria técnica (E3). Conferir na subida da API as
+        variáveis de ambiente que hoje só são lidas no uso (intervalos dos agendadores, fila de
+        e-mail, SMTP, R2, antivírus e chaves de cifra) e a `DATABASE_URL` (`localhost` e falta de
+        `connect_timeout`), com aviso no log que cita só o nome da variável, nunca o valor. Os
+        padrões e o comportamento de cada função ficam iguais, conforme o
+        [documento de decisão](../docs/decisions/t259-ambiente-validado.md).
+      - **Fora de escopo:** recusar a subida por essas variáveis (decisão da proprietária), mudar
+        padrão, regra, permissão, banco, homologação ou prévia.
 
 157.  **T260 - Testes da web sem avisos do React e do jsdom**
       - **Estado:** em revisão na própria branch (`claude/t260-testes-web-sem-avisos`), PR #247 aberta;

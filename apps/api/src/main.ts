@@ -12,6 +12,7 @@ import { requestIdMiddleware } from "./common/request-id";
 import { setupOpenApi } from "./openapi/openapi";
 import { resolverHostDeEscuta } from "./config/env.validation";
 import { aplicarLimiteDoCorpo } from "./common/corpo-json";
+import { avisosDoAmbiente } from "./config/avisos-do-ambiente";
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
@@ -25,7 +26,13 @@ async function bootstrap(): Promise<void> {
   // uma única fonte para o request_id (header, log e corpo de erro).
   app.use(requestIdMiddleware);
 
-  app.useLogger(app.get(Logger));
+  const logger = app.get(Logger);
+  app.useLogger(logger);
+  // T259 — variáveis lidas só no uso, conferidas na subida: aviso no log com
+  // o nome da variável (nunca o valor). Não recusa a subida nem muda padrões.
+  for (const aviso of avisosDoAmbiente(process.env)) {
+    logger.warn(aviso, "Ambiente");
+  }
   app.use(helmet());
   app.use(cookieParser());
   app.useGlobalPipes(

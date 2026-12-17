@@ -3826,9 +3826,11 @@ proporcional, PLR, dependentes no IR e o PDF real de holerite.
 
 ## Ambiente da API conferido na subida — T259 (em revisão; PR #245)
 
-| Tarefa | Estado         | Escopo                                                                 |
-| ------ | -------------- | ---------------------------------------------------------------------- |
-| T259   | **Em revisão** | Aviso no log da subida para variável fora da forma, na própria branch. |
+| Tarefa | Estado         | Escopo                                                                                 |
+| ------ | -------------- | -------------------------------------------------------------------------------------- |
+| T259   | **Em revisão** | Aviso no log da subida para variável fora da forma; nomes só; padrões e regras iguais. |
+
+**Decisão:** [t259-ambiente-validado.md](../docs/decisions/t259-ambiente-validado.md).
 
 ## Testes da web sem avisos do React e do jsdom — T260 (em revisão; PR #247)
 
