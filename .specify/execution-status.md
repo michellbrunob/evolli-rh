@@ -3870,10 +3870,20 @@ Integrada em `main` pela PR #250 (squash `6ac1a50f`, 17/12/2026); convergida no 
 
 **Decisão:** [t258-folha-regras-legais.md](../docs/decisions/t258-folha-regras-legais.md), seção 1.1.
 
-## Quadro de colaboradores: totais no tamanho certo — T263 (em andamento; sem PR)
+## Quadro de colaboradores: totais no tamanho certo — T263 (integrada; PR #251)
+
+| Tarefa | Estado        | Escopo                                                                                           |
+| ------ | ------------- | ------------------------------------------------------------------------------------------------ |
+| T263   | **Integrada** | Entradas, Saídas e Saldo com largura limitada, à direita; teste da troca de empresa sem corrida. |
+
+Integrada em `main` pela PR #251 (squash `9ca07f50`, 17/12/2026); convergida no primeiro commit da T264.
+
+**Decisão:** [t263-quadro-totais.md](../docs/decisions/t263-quadro-totais.md).
+
+## Campos antigos ainda lidos — T265 (em andamento; sem PR)
 
 | Tarefa | Estado           | Escopo                                                                                           |
 | ------ | ---------------- | ------------------------------------------------------------------------------------------------ |
-| T263   | **Em andamento** | Entradas, Saídas e Saldo com largura limitada, à direita; teste da troca de empresa sem corrida. |
+| T265   | **Em andamento** | Fatia 0: mapa de quem grava e quem lê cada campo, sem mudar código; correções só após aprovação. |
 
-**Decisão:** [t263-quadro-totais.md](../docs/decisions/t263-quadro-totais.md).
+**Decisão:** [t265-campos-legados.md](../docs/decisions/t265-campos-legados.md).

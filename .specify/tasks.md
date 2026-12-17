@@ -4099,13 +4099,22 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         (sem decreto) e mudança no IRRF.
 
 160.  **T263 - Quadro de colaboradores: totais no tamanho certo**
-      - **Estado:** em andamento na própria branch (`claude/t263-quadro-totais`), a partir do squash
-        da T262 em `main` (`6ac1a50f`, PR #250). Sem PR; PR e merge só com ordem da proprietária.
+      - **Estado:** integrada em `main` pela PR #251 (squash `9ca07f50`, 17/12/2026). Convergida no
+        primeiro commit da T264.
       - **Objetivo:** limitar a largura do bloco de Entradas, Saídas e Saldo no card Quadro de
         colaboradores do Dashboard, que esticava com a tela, e tornar determinístico o teste da
         troca de empresa em Meu perfil, conforme o
         [documento de decisão](../docs/decisions/t263-quadro-totais.md).
       - **Fora de escopo:** dados, cálculo, textos, cores, gráfico e as outras abas do Dashboard.
+
+161.  **T265 - Campos antigos ainda lidos**
+      - **Estado:** fatia 0 em andamento na própria branch (`claude/t265-campos-legados`), a partir do
+        squash da T263 em `main` (`9ca07f50`, PR #251). Sem PR; PR e merge só com ordem da
+        proprietária.
+      - **Objetivo:** mapear todo campo gravado num lugar e lido em outro, conforme o
+        [mapa e as fatias propostas](../docs/decisions/t265-campos-legados.md), e corrigir uma fatia
+        de cada vez, com teste antes e guarda na CI.
+      - **Fora de escopo:** apagar coluna ou dado; o Dashboard até a T264 entrar em `main`.
 
 ## Regra obrigatória para as próximas tarefas
 
