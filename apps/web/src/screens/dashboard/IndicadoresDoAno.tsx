@@ -1918,30 +1918,13 @@ export function QuemEntrouEFicou({
 // ---------------------------------------------------------------------------
 // Remuneração
 
-export function kpisDeRemuneracao(i: IndicadoresDoAnoApi): Kpi[] {
+export function kpiDoSalarioMediano(i: IndicadoresDoAnoApi): Kpi {
   const r = i.remuneracao;
-  return [
-    {
-      rotulo: "Custo de pessoas",
-      valor: null,
-      nota: "sem folha fechada no Evolli",
-    },
-    {
-      rotulo: "Custo por pessoa",
-      valor: null,
-      nota: "sem folha fechada no Evolli",
-    },
-    {
-      rotulo: "Salário mediano",
-      valor: valorOuNulo(r.mediana, emReais),
-      nota: r.mediana.motivo ?? "metade ganha menos",
-    },
-    {
-      rotulo: "Horas extras",
-      valor: null,
-      nota: "sem folha fechada no Evolli",
-    },
-  ];
+  return {
+    rotulo: "Salário mediano",
+    valor: valorOuNulo(r.mediana, emReais),
+    nota: r.mediana.motivo ?? "metade ganha menos",
+  };
 }
 
 export function FaixasSalariais({

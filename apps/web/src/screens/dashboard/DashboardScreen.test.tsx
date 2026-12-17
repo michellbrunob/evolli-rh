@@ -37,6 +37,7 @@ import {
   ESTADO_INICIAL_DA_LISTAGEM,
   rotaDaListagem,
 } from "../../app/rotasDoShell";
+import type { CustoDaFolhaApi } from "../../api/indicadoresDoDashboardClient";
 import { MENSAGEM_EXPORTACAO_NAO_REGISTRADA } from "../../api/exportacoesClient";
 import {
   esperarRegistroAntesDe,
@@ -4098,6 +4099,8 @@ function indicadoresSinteticos() {
         escondidos: 1,
       },
     },
+    // T266 — sem folha fechada no ano; os testes do custo preenchem.
+    custo: { meses: [], porDepartamento: null } as CustoDaFolhaApi,
   };
 }
 
@@ -4311,7 +4314,7 @@ describe("T247 (AJ-22) — indicadores do ano nas abas", () => {
     await lido();
     expect(indicador("Salário mediano")).toHaveTextContent("R$ 1.621");
     expect(indicador("Custo de pessoas")).toHaveTextContent(
-      "—sem folha fechada no Evolli",
+      "—sem folha fechada no ano",
     );
     expect(
       within(screen.getByRole("tabpanel"))
@@ -5239,5 +5242,109 @@ describe("T264 — cards do time e o topo do resumo", () => {
     expect(t264).toMatch(
       /\.dashboard__resumo-cabeca--com-quadros \+ \.dashboard__indicadores \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/,
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// T266 — os cards de custo pela folha fechada
+
+describe("T266 — custo de pessoas pela folha fechada", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const comFolha = () =>
+    servidorAjustado((d) => {
+      d.custo = {
+        meses: [
+          {
+            mes: 10,
+            pessoas: 11,
+            total: com(44000),
+            porPessoa: com(4000),
+            partes: [
+              {
+                id: "salarios",
+                rotulo: "Salários",
+                valor: 33000,
+                percentual: 75,
+              },
+              {
+                id: "beneficios",
+                rotulo: "Benefícios",
+                valor: 11000,
+                percentual: 25,
+              },
+            ],
+            horasExtras: com(450),
+            semFgts: true,
+            semBeneficiosDaEmpresa: false,
+          },
+        ],
+        porDepartamento: {
+          itens: [
+            {
+              rotulo: "Operações",
+              pessoas: 8,
+              valor: 32000,
+              porPessoa: 4000,
+              percentual: 73,
+            },
+          ],
+          agrupados: null,
+        },
+      };
+    });
+
+  it("Visão geral: o indicador e o card deixam de aguardar a folha", async () => {
+    comFolha();
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    expect(indicador("Custo por pessoa")).toHaveTextContent(
+      "R$ 4.000folha de novembro",
+    );
+    expect(bloco("Custo de pessoas")).toHaveTextContent(
+      "Custo do mês · novembroR$ 44.000",
+    );
+    expect(screen.getByRole("tabpanel").textContent).not.toMatch(
+      /primeira folha/,
+    );
+  });
+
+  it("Remuneração: indicadores, frase e os quatro blocos", async () => {
+    comFolha();
+    render(<Tela aba="remuneracao" podeGerarRelatorioAnual />);
+    await lido();
+    expect(indicador("Custo de pessoas")).toHaveTextContent("R$ 44.000");
+    expect(indicador("Custo por pessoa")).toHaveTextContent("R$ 4.000");
+    expect(indicador("Horas extras")).toHaveTextContent("R$ 450");
+    expect(screen.getByRole("tabpanel")).toHaveTextContent(
+      "Em novembro, o custo de pessoas foi de R$ 44.000: R$ 4.000 por pessoa. O salário mediano vem do cadastro: R$ 1.621.",
+    );
+    expect(
+      within(bloco("Custo de pessoas mês a mês")).getByRole("group"),
+    ).toBeVisible();
+    expect(bloco("Para onde vai")).toHaveTextContent("BenefíciosR$ 11.00025%");
+    expect(bloco("Custo por departamento")).toHaveTextContent(
+      "OperaçõesR$ 32.000 · 73%",
+    );
+    expect(bloco("Horas extras")).toHaveTextContent("folhas fechadas de 2026");
+    expect(screen.getByRole("tabpanel").textContent).not.toMatch(
+      /primeira folha|primeiro fechamento/,
+    );
+  });
+
+  it("CSV: o custo por pessoa do último mês fechado", async () => {
+    comFolha();
+    render(<Tela podeGerarRelatorioAnual />);
+    await lido();
+    fireEvent.click(screen.getByRole("button", { name: "Exportar" }));
+    const menu = screen.getByRole("menu", { name: "Exportar" });
+    const { texto } = await capturarDownload(() =>
+      fireEvent.click(within(menu).getAllByRole("menuitem")[0]!),
+    );
+    expect(linhasDoCsv(texto)).toContainEqual([
+      "Custo por pessoa (R$)",
+      "4000",
+      "folha de novembro",
+    ]);
   });
 });

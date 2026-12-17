@@ -239,6 +239,46 @@ export interface IndicadoresDoAnoApi {
   };
 }
 
+/** T266 — uma parte do custo do mês; "juntas" = partes de poucas pessoas. */
+export interface ParteDoCustoApi {
+  readonly id: "salarios" | "beneficios" | "encargos" | "juntas";
+  readonly rotulo: string;
+  readonly valor: number;
+  readonly percentual: number;
+}
+
+/** T266 — o custo de um mês com folha fechada (`mes`: 0 = janeiro). */
+export interface MesDoCustoApi {
+  readonly mes: number;
+  readonly pessoas: number;
+  readonly total: IndicadorApi;
+  readonly porPessoa: IndicadorApi;
+  readonly partes: readonly ParteDoCustoApi[];
+  readonly horasExtras: IndicadorApi;
+  /** Alguém com direito a FGTS está sem o valor na folha. */
+  readonly semFgts: boolean;
+  /** Fechada antes de a parte da empresa nos benefícios ser gravada. */
+  readonly semBeneficiosDaEmpresa: boolean;
+}
+
+export interface CustoDoDepartamentoApi {
+  readonly rotulo: string;
+  readonly pessoas: number;
+  readonly valor: number;
+  readonly porPessoa: number;
+  readonly percentual: number;
+}
+
+/** T266 — só os meses fechados, em ordem; departamentos do último deles. */
+export interface CustoDaFolhaApi {
+  readonly meses: readonly MesDoCustoApi[];
+  readonly porDepartamento: {
+    readonly itens: readonly CustoDoDepartamentoApi[];
+    readonly agrupados:
+      (CustoDoDepartamentoApi & { readonly grupos: number }) | null;
+  } | null;
+}
+
 export interface IndicadoresDoDashboardApi {
   readonly ano: number;
   readonly periodo: {
@@ -251,6 +291,7 @@ export interface IndicadoresDoDashboardApi {
   readonly lidoEm: string;
   readonly indicadores: IndicadoresDoAnoApi;
   readonly complementos: ComplementosDoDashboardApi;
+  readonly custo: CustoDaFolhaApi;
 }
 
 /** T264 — o que pode faltar no cadastro para as contas do time. */

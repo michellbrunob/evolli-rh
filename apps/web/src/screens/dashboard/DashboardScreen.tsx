@@ -96,11 +96,19 @@ import { MenuDeAcoes, type AcaoDoMenu } from "./MenuDeAcoes";
 import { ProvedorDeQuemFalta } from "./QuemFalta";
 import { IconeBaixarArquivo, IconeTentarDeNovo } from "../../ui/icones";
 import { DistribuicaoDoTimeBloco, TempoDeCasaBloco } from "./BlocosDoTime";
+import {
+  CustoDePessoas,
+  CustoPorDepartamento,
+  HorasExtrasDoAno,
+  kpisDoCusto,
+  ParaOndeVai,
+} from "./CustoDePessoas";
 import { GraficoMensal } from "./GraficoMensal";
 import { RelatorioDoAno } from "./RelatorioDoAno";
 import {
   obterIndicadoresDoDashboard,
   type ComplementosDoDashboardApi,
+  type CustoDaFolhaApi,
   type IndicadoresDoAnoApi,
   type IndicadoresDoDashboardApi,
 } from "../../api/indicadoresDoDashboardClient";
@@ -126,11 +134,10 @@ import {
   kpisDeClima,
   kpisDeMovimentacao,
   kpisDePessoas,
-  kpisDeRemuneracao,
+  kpiDoSalarioMediano,
   porcento,
 } from "./IndicadoresDoAno";
 import {
-  AguardandoFolha,
   ClimaPorTema,
   EnpsPorDepartamento,
   Escolaridade,
@@ -161,6 +168,9 @@ export const LIMITE_DA_SERIE =
  * módulo central); o teste prende os dois juntos.
  */
 export const LIMITE_DA_SERIE_TEXTO = "2.000";
+
+/** T266 — sem a leitura (ou sem folha fechada no ano). */
+const SEM_CUSTO: CustoDaFolhaApi = { meses: [], porDepartamento: null };
 
 const TIPOS: readonly TipoVinculo[] = [
   "clt",
@@ -796,6 +806,19 @@ export function DashboardScreen({
     indicadores.tipo === "dados" && indicadores.dados.ano === ano
       ? indicadores.dados.complementos
       : null;
+  // T266 — o custo pela folha fechada; sem leitura, como sem folha.
+  const dadosCusto: CustoDaFolhaApi =
+    indicadores.tipo === "dados" && indicadores.dados.ano === ano
+      ? indicadores.dados.custo
+      : SEM_CUSTO;
+  const kpisDaFolha = kpisDoCusto(dadosCusto);
+  const kpiDoResumo =
+    dadosCusto.meses.length > 0
+      ? kpisDaFolha.porPessoa
+      : {
+          ...kpisDaFolha.porPessoa,
+          nota: "depois da primeira folha fechada",
+        };
   const estadoDosIndicadores: ReactNode =
     indicadores.tipo === "erro" ? (
       <div className="dashboard__falha">
@@ -1040,11 +1063,7 @@ export function DashboardScreen({
                       : plural(dadosInd.quadro.saidas, "saída", "saídas")),
                 },
                 absenteismoComVariacao(dadosInd),
-                {
-                  rotulo: "Custo por pessoa",
-                  valor: null,
-                  nota: "depois da primeira folha fechada",
-                },
+                kpiDoResumo,
               ]
             : null
         }
@@ -1150,12 +1169,14 @@ export function DashboardScreen({
 
       {dadosInd ? (
         <>
-          <AguardandoFolha
+          <CustoDePessoas
             largo
-            comAtalho
+            comNumeros
+            custo={dadosCusto}
+            ano={ano}
+            meses={periodo.meses}
             titulo="Custo de pessoas"
             subtitulo="Salários e benefícios pagos pela empresa a cada mês"
-            texto="O custo vem da folha fechada no Evolli: salários, benefícios e custo por pessoa, mês a mês."
           />
           <PesquisaDaFamilia
             pesquisa={dadosInd.pesquisas.saudeFinanceira}
@@ -1300,34 +1321,34 @@ export function DashboardScreen({
         <ResumoDaAba
           titulo="Resumo de remuneração"
           ano={ano}
-          frase={fraseDeRemuneracao(i)}
-          kpis={kpisDeRemuneracao(i)}
+          frase={fraseDeRemuneracao(i, dadosCusto, ano)}
+          kpis={[
+            kpisDaFolha.custo,
+            kpisDaFolha.porPessoa,
+            kpiDoSalarioMediano(i),
+            kpisDaFolha.horasExtras,
+          ]}
         />
         <Grade larguras="2-1">
-          <AguardandoFolha
-            comAtalho
+          <CustoDePessoas
+            custo={dadosCusto}
+            ano={ano}
+            meses={periodo.meses}
             titulo="Custo de pessoas mês a mês"
             subtitulo="Salários e benefícios pagos pela empresa, mês a mês"
-            texto="Feche a folha do mês e o custo aparece aqui, com salários e benefícios separados."
           />
-          <AguardandoFolha
-            titulo="Para onde vai"
-            subtitulo="Composição do custo no último mês fechado"
-          />
+          <ParaOndeVai custo={dadosCusto} ano={ano} />
         </Grade>
         <Grade>
           <FaixasPorNivel indicadores={i} />
           <MulheresEHomensPorNivel indicadores={i} />
-          <AguardandoFolha
-            titulo="Custo por departamento"
-            subtitulo="O custo do mês em cada departamento"
-          />
+          <CustoPorDepartamento custo={dadosCusto} ano={ano} />
           <BeneficiosDoAno indicadores={i} />
           <PromocoesDoAno indicadores={i} />
-          <AguardandoFolha
-            titulo="Horas extras"
-            subtitulo="Valor pago em horas extras a cada mês"
-            texto="As horas extras aparecem aqui depois da primeira folha fechada no Evolli."
+          <HorasExtrasDoAno
+            custo={dadosCusto}
+            ano={ano}
+            meses={periodo.meses}
           />
         </Grade>
       </>
@@ -1396,7 +1417,11 @@ export function DashboardScreen({
       dadosInd?.ausencias.absenteismo.valor ?? null,
       "dias úteis perdidos ÷ dias úteis possíveis",
     ],
-    ["Custo por pessoa", null, "depois da primeira folha fechada"],
+    [
+      "Custo por pessoa (R$)",
+      dadosCusto.meses.at(-1)?.porPessoa.valor ?? null,
+      kpiDoResumo.nota,
+    ],
   ];
   const acoesDeExportar: AcaoDoMenu[] = [
     {

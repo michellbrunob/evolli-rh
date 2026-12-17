@@ -17,20 +17,14 @@
  * aba Movimentação, logo abaixo do gráfico; no Quadro de colaboradores, na
  * vista de tabela (menu de ações).
  */
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react";
+import { useId } from "react";
 import type { TipoMovimentacao } from "../../api/movimentacaoClient";
 import {
   ROTULO_DA_MOVIMENTACAO,
   mesAbreviado,
   nomeDoMes,
 } from "./dashboardDados";
+import { usePainelDoMes } from "./usePainelDoMes";
 
 export interface GraficoMensalProps {
   readonly ano: number;
@@ -252,36 +246,8 @@ export function GraficoMensal({
 }: GraficoMensalProps) {
   const nomeDoTipo = (t: TipoMovimentacao) =>
     rotulos[t] ?? ROTULO_DA_MOVIMENTACAO[t];
-  const prefixo = useId();
-  const idPainel = `${prefixo}-painel`;
-  const botoesRef = useRef<(HTMLButtonElement | null)[]>([]);
-  /** O mês com o painel aberto (ponteiro ou foco), ou nenhum. */
-  const [aberto, setAberto] = useState<number | null>(null);
-  /** Largura do gráfico (px), medida com o painel aberto; 0 sem layout. */
-  const areaRef = useRef<HTMLDivElement | null>(null);
-  const [largura, setLargura] = useState(0);
-  // Antes do desenho: o painel já nasce no lugar certo, e acompanha a
-  // largura enquanto estiver aberto.
-  useLayoutEffect(() => {
-    if (aberto === null) return undefined;
-    const medir = () =>
-      setLargura(areaRef.current?.getBoundingClientRect().width ?? 0);
-    medir();
-    window.addEventListener("resize", medir);
-    return () => window.removeEventListener("resize", medir);
-  }, [aberto]);
-  // Escape fecha o painel de qualquer lugar (WCAG 1.4.13), mesmo aberto só
-  // pelo ponteiro e com o foco fora do gráfico; o foco não sai de onde está.
-  useEffect(() => {
-    if (aberto === null) return undefined;
-    function aoTeclar(evento: globalThis.KeyboardEvent) {
-      if (evento.key === "Escape") setAberto(null);
-    }
-    document.addEventListener("keydown", aoTeclar);
-    return () => document.removeEventListener("keydown", aoTeclar);
-  }, [aberto]);
-  /** O mês que recebe o Tab do grupo (o último focado). */
-  const [daVez, setDaVez] = useState(meses - 1);
+  const { idPainel, aberto, largura, areaRef, aoSair, propsDoMes } =
+    usePainelDoMes(meses);
 
   const valor = (t: TipoMovimentacao, i: number) => porTipo[t]?.[i] ?? 0;
   const maximo = Math.max(1, ...tipos.flatMap((t) => [...(porTipo[t] ?? [])]));
@@ -304,22 +270,6 @@ export function GraficoMensal({
   const altura = (t: TipoMovimentacao, i: number) =>
     `${String((valor(t, i) / maximoDasBarras) * 100)}%`;
   const indices = Array.from({ length: meses }, (_, i) => i);
-  const daVezValido = Math.min(Math.max(daVez, 0), meses - 1);
-
-  function focar(i: number) {
-    botoesRef.current[i]?.focus();
-  }
-
-  function aoTeclar(evento: KeyboardEvent<HTMLButtonElement>, i: number) {
-    let alvo: number | null = null;
-    if (evento.key === "ArrowRight") alvo = Math.min(i + 1, meses - 1);
-    if (evento.key === "ArrowLeft") alvo = Math.max(i - 1, 0);
-    if (evento.key === "Home") alvo = 0;
-    if (evento.key === "End") alvo = meses - 1;
-    if (alvo === null) return;
-    evento.preventDefault();
-    focar(alvo);
-  }
 
   const posicao =
     aberto === null ? null : posicaoDoPainel(aberto, meses, largura);
@@ -327,11 +277,7 @@ export function GraficoMensal({
   return (
     <div
       className={`dashboard__grafico${emDuasMaos ? " dashboard__grafico--divergente" : ""}${comAtivos ? " dashboard__grafico--com-ativos" : ""}`}
-      onMouseLeave={() => {
-        const ativo = document.activeElement;
-        const focado = botoesRef.current.findIndex((b) => b === ativo);
-        setAberto(focado >= 0 ? focado : null);
-      }}
+      onMouseLeave={aoSair}
     >
       {emDuasMaos ? null : (
         <div className="dashboard__legenda" aria-hidden="true">
@@ -361,41 +307,7 @@ export function GraficoMensal({
         ) : null}
         <div className="dashboard__colunas" role="group" aria-label={rotulo}>
           {indices.map((i) => (
-            <button
-              key={i}
-              type="button"
-              ref={(no) => {
-                botoesRef.current[i] = no;
-              }}
-              className={
-                aberto === i
-                  ? "dashboard__coluna dashboard__coluna--aberta"
-                  : "dashboard__coluna"
-              }
-              tabIndex={i === daVezValido ? 0 : -1}
-              aria-describedby={aberto === i ? idPainel : undefined}
-              onFocus={() => {
-                setDaVez(i);
-                setAberto(i);
-              }}
-              onBlur={(evento) => {
-                const destino = evento.relatedTarget;
-                if (
-                  !(destino instanceof Node) ||
-                  !botoesRef.current.some((b) => b === destino)
-                ) {
-                  setAberto(null);
-                }
-              }}
-              onMouseEnter={() => setAberto(i)}
-              onClick={() => {
-                // Ativar (clique ou toque) também abre o mês, mesmo onde o
-                // clique não leva o foco ao botão.
-                setDaVez(i);
-                setAberto(i);
-              }}
-              onKeyDown={(evento) => aoTeclar(evento, i)}
-            >
+            <button key={i} {...propsDoMes(i)}>
               {emDuasMaos ? (
                 <span
                   className="dashboard__barras dashboard__barras--divergente"

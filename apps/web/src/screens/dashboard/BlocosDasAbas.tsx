@@ -2,8 +2,8 @@
  * T247 (AJ-22) — o resumo de cada aba e os blocos que completam as abas na
  * mesma ordem e grade da referência: gerações, escolaridade, turnover por
  * departamento, quando as pessoas saem, funil de recrutamento, tempo até
- * contratar, salário por nível, clima por tema, eNPS por departamento e os
- * blocos que esperam a primeira folha fechada.
+ * contratar, salário por nível, clima por tema e eNPS por departamento. Os
+ * blocos de custo, pela folha fechada, estão em `CustoDePessoas`.
  *
  * As mesmas regras de leitura de `IndicadoresDoAno`: sem dado é "—" ou um
  * estado em texto; grupos com menos de 3 já chegam escondidos do servidor.
@@ -11,6 +11,7 @@
 import { Fragment, useId } from "react";
 import type {
   ComplementosDoDashboardApi,
+  CustoDaFolhaApi,
   IndicadoresDoAnoApi,
   ResumoDaPesquisaApi,
 } from "../../api/indicadoresDoDashboardClient";
@@ -21,7 +22,6 @@ import {
   Bloco,
   Colunas,
   COLABORADORES,
-  FOLHA,
   CRIAR_PESQUISA,
   LinhaDeKpis,
   Mosaico,
@@ -38,6 +38,7 @@ import {
   type Kpi,
   type LinhaDeBarra,
 } from "./IndicadoresDoAno";
+import { fraseDoCusto } from "./CustoDePessoas";
 import { VerQuemFalta } from "./QuemFalta";
 
 // ---------------------------------------------------------------------------
@@ -144,13 +145,12 @@ export function fraseDeMovimentacao(
   return t;
 }
 
-export function fraseDeRemuneracao(i: IndicadoresDoAnoApi): TrechoDaFrase[] {
-  const t: TrechoDaFrase[] = [
-    {
-      texto:
-        "Ainda não há folha fechada no Evolli, então custo de pessoas e horas extras aparecem depois do primeiro fechamento.",
-    },
-  ];
+export function fraseDeRemuneracao(
+  i: IndicadoresDoAnoApi,
+  custo: CustoDaFolhaApi,
+  ano: number,
+): TrechoDaFrase[] {
+  const t = fraseDoCusto(custo, ano);
   const mediana = i.remuneracao.mediana.valor;
   if (mediana !== null) {
     t.push({ texto: " O salário mediano vem do cadastro: " });
@@ -521,35 +521,6 @@ export function TempoAteContratarPorArea({
 
 // ---------------------------------------------------------------------------
 // Remuneração
-
-/** Os blocos que dependem da folha: um estado em texto até o 1º fechamento. */
-export function AguardandoFolha({
-  titulo,
-  subtitulo,
-  largo = false,
-  texto = "O custo aparece aqui depois da primeira folha fechada no Evolli.",
-  comAtalho = false,
-}: {
-  readonly titulo: string;
-  readonly subtitulo: string;
-  readonly largo?: boolean;
-  readonly texto?: string;
-  /** T264 — o botão para a Folha (no card principal do custo, não em todos). */
-  readonly comAtalho?: boolean;
-}) {
-  return (
-    <Bloco titulo={titulo} subtitulo={subtitulo} largo={largo}>
-      <Vazio
-        titulo="Aguardando a primeira folha fechada"
-        {...(comAtalho
-          ? { acao: { rotulo: "Abrir folha de pagamento", href: FOLHA } }
-          : {})}
-      >
-        {texto}
-      </Vazio>
-    </Bloco>
-  );
-}
 
 export function FaixasPorNivel({
   indicadores,
