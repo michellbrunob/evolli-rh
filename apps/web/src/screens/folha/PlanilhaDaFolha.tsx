@@ -196,7 +196,8 @@ function Editor({
 }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    ref.current?.focus();
+    // Quem traz a célula para a vista é a grade; o foco não rola de novo.
+    ref.current?.focus({ preventScroll: true });
     if (marcar) ref.current?.select();
     // Só ao abrir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1146,105 +1147,113 @@ export function PlanilhaDaFolha({
       />
 
       <div className="folha__quadro">
-        <div className="folha__formula">
-          <span className="folha__formula-fx" aria-hidden="true">
-            fx
-          </span>
-          {linhaSel && colunaSel && celulaSel ? (
-            <>
-              <strong>{`${linhaSel.nome} · ${colunaSel.nome}`}</strong>
-              {celulaSel.editavel ? (
-                <input
-                  className="folha__formula-valor"
-                  aria-label={`${colunaSel.nome} de ${linhaSel.nome}, na barra`}
-                  aria-invalid={naBarra && erroDoEditor ? true : undefined}
-                  inputMode="decimal"
-                  placeholder="0,00"
-                  value={
-                    editando ?? textoParaEditar(valor(linhaSel, colunaSel.id))
-                  }
-                  onFocus={(e) => {
-                    setEditando(
-                      editando ??
-                        textoParaEditar(valor(linhaSel, colunaSel.id)),
-                      true,
-                    );
-                    e.target.select();
-                  }}
-                  onChange={(e) => setEditando(e.target.value, true)}
-                  onKeyDown={teclaNoEditor}
-                  onBlur={() => {
-                    if (naBarra) confirmarEdicao(true);
-                  }}
-                />
-              ) : (
-                <span>
-                  {textoDaCelula(colunaSel, valor(linhaSel, colunaSel.id))}
-                </span>
-              )}
-              {erroDoEditor ? (
-                <span className="folha__erro-curto" role="alert">
-                  {erroDoEditor}
-                </span>
-              ) : null}
-              <SeloDaOrigem coluna={colunaSel} celula={celulaSel} />
-              {celulaSel.calculado !== undefined &&
-              celulaSel.calculado !== null ? (
-                <span>
-                  {`Cálculo: ${formatarCentavos(celulaSel.calculado)}${
-                    celulaSel.quantos > 0 &&
-                    celulaSel.calculado !== valor(linhaSel, colunaSel.id)
-                      ? ` · diferença de ${formatarCentavos(Math.abs(valor(linhaSel, colunaSel.id) - celulaSel.calculado))}`
-                      : ""
-                  }`}
-                </span>
-              ) : null}
-              {celulaSel.divergente ? (
-                <StatusBadge variant="warning">
-                  Mais de 5% longe do cálculo
-                </StatusBadge>
-              ) : null}
-              {editar &&
-              celulaSel.calculado !== undefined &&
-              celulaSel.calculado !== null &&
-              celulaSel.quantos === 1 &&
-              celulaSel.origem !== "calculo" &&
-              celulaSel.calculado !== valor(linhaSel, colunaSel.id) ? (
-                <Button
-                  variant="secondary"
-                  disabled={fila.size > 0 || enviando || usando}
-                  aria-busy={usando || undefined}
-                  onClick={() => void usarCalculo(linhaSel, colunaSel.id)}
-                >
-                  Usar o cálculo
-                </Button>
-              ) : null}
-              <span className="folha__suave">
-                {editando !== null
-                  ? "Enter salva · Esc cancela · ↑↓ muda de linha"
-                  : celulaSel.editavel
-                    ? "Enter edita · Tab avança · Ctrl+Z desfaz"
-                    : ""}
-              </span>
-            </>
-          ) : (
-            <span className="folha__suave">
-              {editar
-                ? "Clique numa célula para editar. O que você digita é salvo sozinho."
-                : dados.situacao === "aberta"
-                  ? "Somente leitura · seu perfil consulta a folha."
-                  : "Somente leitura · a folha não está em preparação."}
+        <div className="folha__formula-area">
+          <div
+            className={`folha__formula${linhaSel && colunaSel && celulaSel ? "" : " folha__formula--livre"}`}
+          >
+            <span className="folha__formula-fx" aria-hidden="true">
+              fx
             </span>
-          )}
-          {pilha.length > 0 && editar ? (
-            <Button
-              variant="subtle"
-              disabled={usando}
-              onClick={() => void desfazer()}
-            >
-              Desfazer
-            </Button>
-          ) : null}
+            {linhaSel && colunaSel && celulaSel ? (
+              <>
+                <strong
+                  title={`${linhaSel.nome} · ${colunaSel.nome}`}
+                >{`${linhaSel.nome} · ${colunaSel.nome}`}</strong>
+                {celulaSel.editavel ? (
+                  <input
+                    className="folha__formula-valor"
+                    aria-label={`${colunaSel.nome} de ${linhaSel.nome}, na barra`}
+                    aria-invalid={naBarra && erroDoEditor ? true : undefined}
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    value={
+                      editando ?? textoParaEditar(valor(linhaSel, colunaSel.id))
+                    }
+                    onFocus={(e) => {
+                      setEditando(
+                        editando ??
+                          textoParaEditar(valor(linhaSel, colunaSel.id)),
+                        true,
+                      );
+                      e.target.select();
+                    }}
+                    onChange={(e) => setEditando(e.target.value, true)}
+                    onKeyDown={teclaNoEditor}
+                    onBlur={() => {
+                      if (naBarra) confirmarEdicao(true);
+                    }}
+                  />
+                ) : (
+                  <span className="folha__formula-leitura">
+                    {textoDaCelula(colunaSel, valor(linhaSel, colunaSel.id))}
+                  </span>
+                )}
+                <div className="folha__formula-detalhes">
+                  {erroDoEditor ? (
+                    <span className="folha__erro-curto" role="alert">
+                      {erroDoEditor}
+                    </span>
+                  ) : null}
+                  {celulaSel.divergente ? (
+                    <StatusBadge variant="warning">
+                      Mais de 5% longe do cálculo
+                    </StatusBadge>
+                  ) : null}
+                  {celulaSel.calculado !== undefined &&
+                  celulaSel.calculado !== null ? (
+                    <span>
+                      {`Cálculo: ${formatarCentavos(celulaSel.calculado)}${
+                        celulaSel.quantos > 0 &&
+                        celulaSel.calculado !== valor(linhaSel, colunaSel.id)
+                          ? ` · diferença de ${formatarCentavos(Math.abs(valor(linhaSel, colunaSel.id) - celulaSel.calculado))}`
+                          : ""
+                      }`}
+                    </span>
+                  ) : null}
+                  <SeloDaOrigem coluna={colunaSel} celula={celulaSel} />
+                  <span className="folha__suave">
+                    {editando !== null
+                      ? "Enter salva · Esc cancela · ↑↓ muda de linha"
+                      : celulaSel.editavel
+                        ? "Enter edita · Tab avança · Ctrl+Z desfaz"
+                        : ""}
+                  </span>
+                </div>
+                {editar &&
+                celulaSel.calculado !== undefined &&
+                celulaSel.calculado !== null &&
+                celulaSel.quantos === 1 &&
+                celulaSel.origem !== "calculo" &&
+                celulaSel.calculado !== valor(linhaSel, colunaSel.id) ? (
+                  <Button
+                    variant="secondary"
+                    disabled={fila.size > 0 || enviando || usando}
+                    aria-busy={usando || undefined}
+                    onClick={() => void usarCalculo(linhaSel, colunaSel.id)}
+                  >
+                    Usar o cálculo
+                  </Button>
+                ) : null}
+              </>
+            ) : (
+              <span className="folha__suave">
+                {editar
+                  ? "Clique numa célula para editar. O que você digita é salvo sozinho."
+                  : dados.situacao === "aberta"
+                    ? "Somente leitura · seu perfil consulta a folha."
+                    : "Somente leitura · a folha não está em preparação."}
+              </span>
+            )}
+            {pilha.length > 0 && editar ? (
+              <Button
+                variant="subtle"
+                disabled={usando}
+                onClick={() => void desfazer()}
+              >
+                Desfazer
+              </Button>
+            ) : null}
+          </div>
         </div>
 
         {linhas.length === 0 ? (
@@ -1472,6 +1481,26 @@ export function PlanilhaDaFolha({
                                 }
                               }}
                             >
+                              {/* O valor fica no lugar enquanto se edita: é ele
+                                  que segura a largura da coluna. */}
+                              <span
+                                className={
+                                  ativa && editando !== null
+                                    ? "folha__em-edicao"
+                                    : undefined
+                                }
+                              >
+                                {cel?.divergente && !pendente ? (
+                                  <span
+                                    className="folha__divergente"
+                                    title={`Mais de 5% longe do cálculo${cel.calculado != null ? `: ${formatarCentavos(cel.calculado)}` : ""}`}
+                                    aria-hidden="true"
+                                  >
+                                    <IconeAviso tamanho={14} />
+                                  </span>
+                                ) : null}
+                                {textoDaCelula(c, v)}
+                              </span>
                               {ativa && editando !== null && !naBarra ? (
                                 <Editor
                                   key={`${l.folhaPessoaId}:${c.id}`}
@@ -1484,21 +1513,10 @@ export function PlanilhaDaFolha({
                                   onSair={() => void confirmarEdicao(true)}
                                 />
                               ) : ativa && editando !== null ? (
-                                editando || "0,00"
-                              ) : (
-                                <>
-                                  {cel?.divergente && !pendente ? (
-                                    <span
-                                      className="folha__divergente"
-                                      title={`Mais de 5% longe do cálculo${cel.calculado != null ? `: ${formatarCentavos(cel.calculado)}` : ""}`}
-                                      aria-hidden="true"
-                                    >
-                                      <IconeAviso tamanho={14} />
-                                    </span>
-                                  ) : null}
-                                  {textoDaCelula(c, v)}
-                                </>
-                              )}
+                                <span className="folha__editor">
+                                  {editando || "0,00"}
+                                </span>
+                              ) : null}
                             </td>
                           );
                         }),

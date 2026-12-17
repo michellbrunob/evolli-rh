@@ -606,11 +606,28 @@
   outline-offset: -2px;
 }
 
+/* Editar não muda a tabela: o valor em repouso continua ocupando o lugar dele
+   e o campo fica por cima, do tamanho da célula. */
+.folha__celula--ativa {
+  position: relative;
+}
+
+.folha__em-edicao {
+  visibility: hidden;
+}
+
 .folha__editor {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
   width: 100%;
-  min-width: 6rem;
+  height: 100%;
   border: 0;
-  padding: 0;
+  padding-block: 0;
+  padding-inline: inherit;
   background: transparent;
   color: var(--color-ink);
   font: inherit;
@@ -2608,20 +2625,89 @@
   overflow: hidden;
 }
 
+.folha__formula-area {
+  container: folha-formula / inline-size;
+}
+
+/* Altura fixa: escolher uma célula não pode empurrar a tabela. O que não
+   couber nos detalhes é cortado com reticências. */
 .folha__formula {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xxs) var(--space-sm);
-  min-height: 2.75rem;
+  box-sizing: border-box;
+  height: 2.75rem;
   padding: var(--space-xxs) var(--space-md);
   border-bottom: 1px solid var(--divisor-cor);
   background: var(--surface-pearl);
   font-size: var(--text-caption);
 }
 
+.folha__formula > * {
+  flex: none;
+}
+
+.folha__formula > strong,
+.folha__formula-detalhes {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folha__formula > strong {
+  flex: 0 1 auto;
+  max-width: 24rem;
+}
+
+.folha__formula-detalhes {
+  flex: 1 1 0;
+}
+
+.folha__formula-detalhes > * + * {
+  margin-inline-start: var(--space-sm);
+}
+
 .folha__formula > .evolli-button {
   min-height: 2rem;
+}
+
+/* Estreito: nome, valor com as ações e detalhes, cada um na sua linha. */
+@container folha-formula (max-width: 56rem) {
+  .folha__formula {
+    display: grid;
+    grid-template-rows: 1.25rem 2rem 1.5rem;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    height: 6rem;
+  }
+
+  .folha__formula > strong {
+    grid-column: 2 / -1;
+    max-width: none;
+  }
+
+  .folha__formula > :is(.folha__formula-valor, .folha__formula-leitura) {
+    grid-row: 2;
+    grid-column: 1 / 3;
+  }
+
+  .folha__formula > .evolli-button {
+    grid-row: 2;
+  }
+
+  .folha__formula > .folha__formula-detalhes {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+
+  .folha__formula--livre {
+    display: flex;
+  }
+
+  .folha__formula--livre > .folha__suave {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
 }
 
 .folha__formula > .evolli-button:last-child {
