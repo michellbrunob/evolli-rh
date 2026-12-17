@@ -33,12 +33,8 @@ import { Button } from "../../components";
 import { plural } from "../../format/plural";
 import { useTrilhaComplementar } from "../../app/trilhaComplementar";
 import { Dialog } from "../../ui";
-import {
-  IconeEnviar,
-  IconePortal,
-  IconeSucesso,
-  IconeTentarDeNovo,
-} from "../../ui/icones";
+import { IconeEnviar, IconePortal, IconeTentarDeNovo } from "../../ui/icones";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import { ConvidarOTime } from "./ConvidarOTime";
 import { GavetaQuemFalta } from "./GavetaQuemFalta";
 import { InicioDoPortalRh } from "./InicioDoPortalRh";
@@ -57,7 +53,18 @@ function paginaAtual(): PaginaDoPortalRh {
   return paginaDoPortalRh(window.location.hash) ?? "inicio";
 }
 
-export function PortalRhScreen({
+export function PortalRhScreen(props: {
+  readonly onTituloIdChange?: (id: string) => void;
+}) {
+  // T247 (AJ-24): a tela montada sozinha (testes) ganha o próprio provedor.
+  return (
+    <GarantirAvisos>
+      <PortalRhScreenInterno {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function PortalRhScreenInterno({
   onTituloIdChange,
 }: {
   readonly onTituloIdChange?: (id: string) => void;
@@ -73,7 +80,8 @@ export function PortalRhScreen({
   const [previaAberta, setPreviaAberta] = useState(false);
   const [confirmar, setConfirmar] = useState<string[] | null>(null);
   const [enviando, setEnviando] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
+  // T247 (AJ-24): êxito no aviso flutuante.
+  const avisar = useAvisar();
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
@@ -163,7 +171,7 @@ export function PortalRhScreen({
     setErro(null);
     try {
       const res = await enviarConvites(ids);
-      setAviso(resumoDoEnvio(res.enviados, res.resultados));
+      avisar(resumoDoEnvio(res.enviados, res.resultados));
       setConfirmar(null);
       setGavetaAberta(false);
       setVez((v) => v + 1);
@@ -176,12 +184,6 @@ export function PortalRhScreen({
 
   const avisos = (
     <div className="portal-rh__avisos" aria-live="polite">
-      {aviso ? (
-        <p className="portal-rh__aviso" role="status">
-          <IconeSucesso tamanho={18} />
-          {aviso}
-        </p>
-      ) : null}
       {erro && confirmar === null ? (
         <p className="portal-rh__erro" role="alert">
           {erro}

@@ -12,6 +12,8 @@ export const TIPOS_DE_EXPORTACAO = [
   "escala",
   "ficha_do_candidato",
   "ficha_do_colaborador",
+  // T258 — a planilha da folha (prévia ou fechada) da competência.
+  "folha_de_pagamento",
   "indicadores_da_vaga",
   "indicadores_de_pdi",
   "lista_de_1a1",

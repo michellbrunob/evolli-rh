@@ -33,6 +33,7 @@ import {
   isPortalResource,
   isRecrutamentoResource,
   isCalendarioResource,
+  isFolhaResource,
   isDocumentosColaboradorResource,
 } from "./permission.types";
 import { AuditResource } from "../../audit/audit.types";
@@ -137,6 +138,10 @@ function toAuditResource(resource: AuthorizationResource): AuditResource {
     return resource;
   }
   if (isCalendarioResource(resource)) {
+    return resource;
+  }
+  // T258 — Folha de Pagamento (negações aparecem pelo recurso certo).
+  if (isFolhaResource(resource)) {
     return resource;
   }
   // T221 — documentos do colaborador (leitura sensível do master).

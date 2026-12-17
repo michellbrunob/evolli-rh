@@ -47,6 +47,11 @@ import {
   type CodigoDoSuporte,
 } from "../../suporte/recusa-do-suporte";
 import {
+  RecusaDaFolhaException,
+  type CampoDaFolha,
+  type CodigoDaFolha,
+} from "../../folha/recusa-da-folha";
+import {
   RecusaDoRoadmapException,
   type CodigoDoRoadmap,
 } from "../../roadmap/recusa-do-roadmap";
@@ -74,6 +79,7 @@ interface ErrorBody {
     | CodigoDoCalendario
     | CodigoDoSuporte
     | CodigoDoRoadmap
+    | CodigoDaFolha
     | SenhaFracaException["codigo"];
   /** T243 — senha recusada: o que faltou (lista fechada, nunca o valor). */
   faltas?: readonly FaltaDaSenha[];
@@ -85,6 +91,8 @@ interface ErrorBody {
   camposDoSuporte?: Readonly<Record<string, string>>;
   /** T241 — campos recusados do Roadmap (nome e motivo). */
   camposDoRoadmap?: Readonly<Record<string, string>>;
+  /** T258 — campos recusados da Folha (nome e motivo, sem valor). */
+  camposDaFolha?: readonly CampoDaFolha[];
   /** T229 — Recrutamento: campos recusados (nome e motivo, sem valor). */
   camposRecusados?: readonly ErroDoCampoDoRecrutamento[];
   /** T224 — Portal: tentativas de CPF restantes no convite. */
@@ -261,6 +269,22 @@ export class AllExceptionsFilter implements ExceptionFilter {
                   camposDoCalendario: exception.campos.map(
                     ({ campo, mensagem }) => ({ campo, mensagem }),
                   ),
+                }
+              : {}),
+          }
+        : {}),
+      // T258 — Folha: código, mensagem fixa e os campos (nome e motivo de
+      // listas fechadas). Nunca valor enviado.
+      ...(exception instanceof RecusaDaFolhaException
+        ? {
+            codigo: exception.codigo,
+            mensagem: exception.mensagem,
+            ...(exception.campos.length > 0
+              ? {
+                  camposDaFolha: exception.campos.map(({ campo, motivo }) => ({
+                    campo,
+                    motivo,
+                  })),
                 }
               : {}),
           }

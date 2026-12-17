@@ -133,6 +133,8 @@ export type CampoPublico =
   // T215 — Políticas de férias: quem entra e o motivo de registrar fora.
   | "alvos"
   | "motivoForaDaPolitica"
+  | "descontarNaFolha"
+  | "descontarDsr"
   // T215 — Políticas de férias: regras incoerentes entre si.
   | "regras.bloqueios"
   | "regras.duracaoMaximaDias"
@@ -359,6 +361,8 @@ export type CodigoDeRecusa =
   | "documento_limite_categoria"
   | "documento_limite_colaborador"
   | "documento_nao_disponivel"
+  // T258 — publicado pela Folha: troca e retirada só por lá.
+  | "documento_holerite_da_folha"
   // T217 — tipo próprio da empresa no envio e revisão do documento.
   | "documento_tipo_personalizado_indisponivel"
   | "documento_revisao_indisponivel"

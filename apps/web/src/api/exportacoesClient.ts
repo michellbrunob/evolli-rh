@@ -15,6 +15,7 @@ export type TipoDeExportacao =
   | "escala"
   | "ficha_do_candidato"
   | "ficha_do_colaborador"
+  | "folha_de_pagamento"
   | "indicadores_da_vaga"
   | "indicadores_de_pdi"
   | "lista_de_1a1"

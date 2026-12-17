@@ -62,3 +62,21 @@ describe("T209 — salário líquido", () => {
     expect(formatarReais(0.5)).toBe("0,50");
   });
 });
+
+describe("T247 (AJ-13) — INSS como no holerite", () => {
+  it("o meio centavo exato vai para baixo: 1.621,00 → INSS 121,57, líquido 1.499,43", () => {
+    expect(inssMensal(1621)).toBe(121.57);
+    expect(
+      calcularSalarioLiquido({
+        bruto: 1621,
+        dependentes: 0,
+        pensaoPercentual: 0,
+      }),
+    ).toBe(1499.43);
+    // Conta exata em centavos: 46,605 não vira 46,60 por ponto flutuante.
+    expect(inssMensal(621.4)).toBe(46.6);
+    expect(inssMensal(1000)).toBe(75);
+    // Fora do meio exato, arredonda normal: 248,5998 → 248,60.
+    expect(inssMensal(3000)).toBe(248.6);
+  });
+});

@@ -3934,12 +3934,12 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** forçar a troca das senhas atuais, que continuam valendo.
 
 144.  **T247 - Ajustes da 1ª revisão da homologação pelo RH**
-      - **Estado:** em andamento na própria branch, a partir do squash da T246 em `main`
-        (`3963f23d`, PR #237). Sem PR.
+      - **Estado:** integrada em `main` pela PR #246 (squash `2aa81161`, 15/12/2026). Convergida
+        no primeiro commit da T261.
       - **Objetivo:** corrigir e otimizar o que o RH apontou na primeira revisão da homologação,
         um item AJ-xx por apontamento, e fechar com nova versão do Evolli e a entrada em
-        Configurações › Novidades (incluindo os módulos entregues depois da 1.0.0); o documento
-        de decisão vive na branch da T247.
+        Configurações › Novidades (incluindo os módulos entregues depois da 1.0.0), conforme o
+        [documento de decisão](../docs/decisions/t247-ajustes-homologacao-rh.md).
       - **Fora de escopo:** módulos novos e o que já está em outra tarefa aberta.
 
 145.  **T248 - Animação própria no painel da tela de entrada**
@@ -3986,7 +3986,7 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
 
 149.  **T252 - Animações de espera (abertura, barra no topo, esqueleto, botões e progresso)**
       - **Estado:** integrada em `main` pela PR #241 (squash `237074aa`, 14/12/2026). Convergida
-        no primeiro commit da T254.
+        no primeiro commit da T261.
       - **Objetivo:** trocar as esperas paradas pelos padrões de mercado aprovados pela
         proprietária em 11/12/2026 (o conjunto): a abertura ("Verificando sessão…") com a marca
         pulsando e a barra contínua no topo; a barra no topo também enquanto uma tela abre;
@@ -4003,8 +4003,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         registro completo vive na branch dela.
 
 151.  **T254 - Dependências de produção: correções dentro da mesma versão principal**
-      - **Estado:** em andamento na própria branch, a partir do squash da T252 em `main`
-        (`237074aa`, PR #241). Sem PR; push, PR e merge só com autorização da proprietária.
+      - **Estado:** em revisão na própria branch (`claude/t254-dependencias-producao`), PR #242 aberta,
+        atualizada com a T258 em `main` (`7fded2ea`, PR #249); merge só com ordem da proprietária.
       - **Objetivo:** primeira etapa da melhoria técnica sem interromper a homologação. Confirmar
         cada alerta de segurança das dependências de produção da API (versão instalada, uso
         efetivo no código, versão corrigida) e aplicar só as correções que ficam na mesma versão
@@ -4014,6 +4014,48 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
       - **Fora de escopo:** qualquer troca de versão principal (Nodemailer 6 → 10, Nest 10 → 11,
         file-type 20 → 21, zod 3 → 4), que fica para decisão da proprietária; regras de negócio,
         permissões, banco, homologação e prévia.
+
+152.  **T255 - E2E: contagem global da fila que já falhou na CI e teto de processos**
+      - **Estado:** em revisão na própria branch (`claude/t255-e2e-contagens-globais`), PR #243 aberta;
+        o registro completo vive na branch dela.
+
+153.  **T256 - Nodemailer 6 → 10 (alerta de envio a domínio errado)**
+      - **Estado:** em revisão na própria branch (`claude/t256-nodemailer-10`), PR #244 aberta;
+        o registro completo vive na branch dela.
+
+154.  **T257 - Ciclo de avaliação (plano)**
+      - **Estado:** aberta na própria branch (`claude/t257-ciclo-avaliacao-plano`). Sem PR; o
+        registro completo vive na branch dela.
+
+155.  **T258 - Folha de Pagamento: competência, conferência e fechamento controlado**
+      - **Estado:** integrada em `main` pela PR #249 (squash `7fded2ea`, 17/12/2026). Convergida na
+        atualização das PRs #242 a #245 e #247 com a `main`.
+      - **Objetivo:** abrir a folha de cada competência com os elegíveis, planilha por pessoa com
+        proventos e descontos com origem e histórico, colunas da empresa, INSS e IRRF calculados
+        para conferência, faltas e DSR, prévia individual, conferência de inconsistências,
+        fechamento controlado, reabertura com justificativa e envio dos holerites em PDF da
+        contabilidade, integrada a salário, Benefícios, Férias e ausências e Documentos, conforme
+        o [documento de decisão](../docs/decisions/t258-folha-de-pagamento.md).
+      - **Fora de escopo:** folha oficial (o valor oficial é o da contabilidade), cálculo de FGTS,
+        férias, 13º e rescisão, holerite gerado pelo Evolli, Secullum, eSocial e pagamento.
+
+156.  **T259 - Ambiente da API conferido na subida**
+      - **Estado:** em revisão na própria branch (`claude/t259-ambiente-validado`), PR #245 aberta;
+        o registro completo vive na branch dela.
+
+157.  **T260 - Testes da web sem avisos do React e do jsdom**
+      - **Estado:** em revisão na própria branch (`claude/t260-testes-web-sem-avisos`), PR #247 aberta;
+        o registro completo vive na branch dela.
+
+158.  **T261 - Aviso de versão nova sem configuração**
+      - **Estado:** integrada em `main` pela PR #248 (squash `03f481c3`, 17/12/2026). Convergida na
+        atualização da T258 com a `main`.
+      - **Objetivo:** fazer o aviso de versão nova da T227 funcionar em qualquer ambiente sem
+        depender de variável configurada à mão: o build grava a própria versão num arquivo público,
+        a tela lê dali, e a data da versão é a de Configurações › Novidades, conforme o
+        [documento de decisão](../docs/decisions/t261-aviso-nova-versao.md).
+      - **Fora de escopo:** notificação com o sistema fechado, recarga automática e o endpoint
+        `GET /v1/versao`, que continua como está.
 
 ## Regra obrigatória para as próximas tarefas
 

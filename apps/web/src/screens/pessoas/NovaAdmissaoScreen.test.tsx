@@ -54,6 +54,11 @@ import {
   criarCentroCusto,
   criarDepartamento,
   criarUnidade,
+  criarArea,
+  inativarArea,
+  atualizarDepartamento,
+  inativarDepartamento,
+  inativarUnidade,
   listarAreas,
   listarCentrosCusto,
   listarDepartamentos,
@@ -275,11 +280,20 @@ const listaDe = (campo: HTMLElement) =>
  * teclado: seta para baixo abre a lista (consulta ao servidor) e a opção é
  * clicada.
  */
-async function escolher(campo: HTMLElement, referencia: { codigo: string }) {
+async function escolher(
+  campo: HTMLElement,
+  referencia: { nome: string; codigo?: string },
+) {
   fireEvent.keyDown(campo, { key: "ArrowDown" });
+  // T247 (AJ-06) — a opção mostra só o nome; com nome repetido na lista, o
+  // código entra entre parênteses para diferenciar.
+  const nome = referencia.nome.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const codigo = referencia.codigo
+    ? ` \\(${referencia.codigo}\\)`
+    : " \\([^)]*\\)";
   fireEvent.click(
     await within(listaDe(campo)).findByRole("option", {
-      name: new RegExp(`^${referencia.codigo} — `),
+      name: new RegExp(`^${nome}(${codigo})?( \\(escolha atual\\))?$`),
       // Como os demais preenchimentos, vale também com a etapa 2 oculta.
       hidden: true,
     }),
@@ -746,13 +760,12 @@ describe("Nova admissão — página própria", () => {
     expect(areaSel()).toBeDisabled();
     await preencherValido();
     abrirLotacao();
-    await screen.findByRole("option", {
-      name: "ARE1 — Área Sintética (teste)",
-    });
+    // T247 (AJ-09) — a Área é o mesmo seletor pesquisável.
+    await escolher(areaSel(), area);
     expect(listarAreas).toHaveBeenCalledWith(
       expect.objectContaining({ departamentoId: departamento.id }),
     );
-    fireEvent.change(areaSel(), { target: { value: area.id } });
+    expect(areaSel()).toHaveValue(area.nome);
     await salvarEConfirmar();
     await waitFor(() =>
       expect(admitirColaborador).toHaveBeenCalledWith(
@@ -793,16 +806,19 @@ describe("Nova admissão — página própria", () => {
     await aguardarEmpresa();
     abrirLotacao();
     await escolher(departamentoSel(), departamento);
-    await screen.findByRole("option", { name: /ARE1/ });
-    fireEvent.change(areaSel(), {
-      target: { value: "66666666-6666-6666-6666-666666666666" },
-    });
+    // As áreas do departamento carregam antes de a Área abrir.
+    await waitFor(() => expect(areaSel()).toBeEnabled());
+    await escolher(areaSel(), { nome: "Área Sintética (teste)" });
+    expect(escolhaDe(areaSel())).toHaveTextContent("Área Sintética (teste)");
     await escolher(departamentoSel(), outro);
+    await waitFor(() =>
+      expect(escolhaDe(areaSel())).toHaveTextContent("Nenhuma escolha."),
+    );
     expect(areaSel()).toHaveValue("");
   });
 
   // T196 — a defesa vale para as referências da busca: a consulta comum pede
-  // só ativos ao servidor, 20 por página, mostra CÓDIGO — Nome e ainda
+  // só ativos ao servidor, 20 por página, mostra só o nome (T247) e ainda
   // descarta inativo devolvido indevidamente, descontando-o da contagem
   // exibida. T209 — o cargo virou texto; ficam as três pesquisáveis.
   it.each([
@@ -843,7 +859,7 @@ describe("Nova admissão — página própria", () => {
       abrirLotacao();
       fireEvent.keyDown(campo(), { key: "ArrowDown" });
       await within(listaDe(campo())).findByRole("option", {
-        name: new RegExp(`^${ativo.codigo} — `),
+        name: ativo.nome,
       });
       expect(listar).toHaveBeenLastCalledWith({
         status: "ativo",
@@ -854,7 +870,7 @@ describe("Nova admissão — página própria", () => {
         within(listaDe(campo()))
           .getAllByRole("option")
           .map((o) => o.textContent),
-      ).toEqual([`${ativo.codigo} — ${ativo.nome}`]);
+      ).toEqual([`${ativo.nome}`]);
       // O total anunciado desconta o inativo retirado (texto exato).
       await waitFor(() =>
         expect(
@@ -922,7 +938,7 @@ describe("Nova admissão — página própria", () => {
         .mock.calls.filter(([q]) => q?.tamanhoPagina === 20);
     const ativosDaLista = lista
       .filter((c) => c.status === "ativo")
-      .map((c) => `${c.codigo} — ${c.nome}`);
+      .map((c) => `${c.nome}`);
 
     fireEvent.keyDown(unidadeSel(), { key: "ArrowDown" });
     await waitFor(() => expect(status()).toBe(contagens[0]));
@@ -1065,19 +1081,17 @@ describe("T179 — confirmação antes de gravar", () => {
     const dialogo = await screen.findByRole("dialog", {
       name: "Confirmar cadastro de colaborador?",
     });
-    expect(dialogo).toHaveTextContent("Empresa Sintética (teste) (EMP1)");
+    expect(dialogo).toHaveTextContent("Empresa Sintética (teste)");
     expect(dialogo).toHaveTextContent("Pessoa Sintética Nova");
     expect(dialogo).toHaveTextContent("MAT-0900");
     expect(dialogo).toHaveTextContent("CLT");
     expect(dialogo).toHaveTextContent("03/11/2026");
     expect(dialogo).toHaveTextContent(
-      "Departamento: DEP1 — Departamento Sintético (teste)",
+      "Departamento: Departamento Sintético (teste)",
     );
     // T209 — o cargo é digitado e só vira referência ao confirmar: a linha
     // dele no resumo não é conferida aqui.
-    expect(dialogo).toHaveTextContent(
-      "Unidade: UNI1 — Unidade Sintética (teste)",
-    );
+    expect(dialogo).toHaveTextContent("Unidade: Unidade Sintética (teste)");
     // Nada de contatos, endereço ou nascimento — nem rótulo, nem valor.
     for (const proibido of [
       /e-mail/i,
@@ -1105,7 +1119,9 @@ describe("T179 — confirmação antes de gravar", () => {
     await preencherValido();
     fireEvent.change(matricula(), { target: { value: "" } });
     abrirLotacao();
-    fireEvent.click(screen.getByRole("button", { name: "Limpar Unidade" }));
+    // T247 (AJ-08) — "Sem unidade", no topo da lista aberta.
+    fireEvent.keyDown(unidadeSel(), { key: "ArrowDown" });
+    fireEvent.click(await screen.findByRole("button", { name: "Sem unidade" }));
     expect(escolhaDe(unidadeSel())).toHaveTextContent("Nenhuma escolha.");
     fireEvent.click(salvar());
     const dialogo = await screen.findByRole("dialog", {
@@ -1154,12 +1170,10 @@ describe("T179 — confirmação antes de gravar", () => {
     expect(nome()).toHaveValue("  Pessoa Sintética Nova ");
     expect(matricula()).toHaveValue("MAT-0900");
     expect(escolhaDe(departamentoSel())).toHaveTextContent(
-      `${departamento.codigo} — ${departamento.nome}`,
+      `${departamento.nome}`,
     );
     expect(cargoSel()).toHaveValue(cargo.nome);
-    expect(escolhaDe(unidadeSel())).toHaveTextContent(
-      `${unidade.codigo} — ${unidade.nome}`,
-    );
+    expect(escolhaDe(unidadeSel())).toHaveTextContent(`${unidade.nome}`);
     expect(celular()).toHaveValue("(31) 99999-0000");
     expect(campoPeloRotulo(/^CEP/)).toHaveValue("30140-071");
     expect(
@@ -1260,12 +1274,10 @@ describe("Nova admissão — recusa do servidor preserva os dados", () => {
     expect(tipo()).toHaveValue("clt");
     expect(data()).toHaveValue("2026-11-03");
     expect(escolhaDe(departamentoSel())).toHaveTextContent(
-      `${departamento.codigo} — ${departamento.nome}`,
+      `${departamento.nome}`,
     );
     expect(cargoSel()).toHaveValue(cargo.nome);
-    expect(escolhaDe(unidadeSel())).toHaveTextContent(
-      `${unidade.codigo} — ${unidade.nome}`,
-    );
+    expect(escolhaDe(unidadeSel())).toHaveTextContent(`${unidade.nome}`);
     // `type="email"` apara as pontas no próprio campo; o resto fica como digitado.
     expect(emailPessoal()).toHaveValue("Pessoa.Nova@Exemplo.TEST");
     expect(celular()).toHaveValue("(31) 99999-0000");
@@ -1342,7 +1354,7 @@ describe("Nova admissão — recusa do servidor preserva os dados", () => {
     // T209 — sem bloco de revisão no topo: o erro fica embaixo do campo.
     expect(screen.queryByRole("group", { name: /^Revise / })).toBeNull();
     expect(escolhaDe(departamentoSel())).toHaveTextContent(
-      `${departamento.codigo} — ${departamento.nome}`,
+      `${departamento.nome}`,
     );
   });
 
@@ -1431,9 +1443,7 @@ describe("Nova admissão — recusa do servidor preserva os dados", () => {
       await waitFor(() => expect(alerta).toHaveFocus());
       expect(dialogoConfirmacao()).toBeNull();
       expect(matricula()).toHaveValue("MAT-0900");
-      expect(escolhaDe(unidadeSel())).toHaveTextContent(
-        `${unidade.codigo} — ${unidade.nome}`,
-      );
+      expect(escolhaDe(unidadeSel())).toHaveTextContent(`${unidade.nome}`);
     },
   );
 
@@ -1701,15 +1711,15 @@ describe("Nova admissão — sucesso", () => {
       screen.getByText("Programada para a data de admissão"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Departamento: DEP1 — Departamento Sintético (teste)"),
+      screen.getByText("Departamento: Departamento Sintético (teste)"),
     ).toBeInTheDocument();
     // T209 — o cargo gravado veio do nome digitado; a linha mostra o nome
     // (o do cadastro, ou o digitado quando ele acabou de ser criado).
     expect(
-      screen.getByText(/^Cargo: (CAR1 — )?Cargo Sintético \(teste\)$/),
+      screen.getByText(/^Cargo: ()?Cargo Sintético \(teste\)$/),
     ).toBeInTheDocument();
     expect(
-      screen.getByText("Unidade: UNI1 — Unidade Sintética (teste)"),
+      screen.getByText("Unidade: Unidade Sintética (teste)"),
     ).toBeInTheDocument();
     // Módulo 1: o que o SERVIDOR gravou, bloco a bloco.
     const dadosPessoais = screen.getByRole("region", {
@@ -2008,6 +2018,17 @@ describe("T209 — etapa 3: endereço residencial", () => {
     expect(statusCep()).toHaveAttribute("role", "status");
     expect(statusCep()).toHaveTextContent(/^Endereço encontrado$/);
     expect(statusCep()).toHaveClass("nova-admissao__cep-status--encontrado");
+    // T247 (AJ-18) — como na referência: o ✓ dentro do campo, à direita, e
+    // "Endereço encontrado" ao lado do campo, na mesma linha, sem ícone.
+    const linhaDoCep = campoCep().closest(".nova-admissao__cep-linha")!;
+    expect(linhaDoCep).not.toBeNull();
+    expect(linhaDoCep).toContainElement(statusCep());
+    expect(
+      campoCep()
+        .closest(".nova-admissao__campo-cep")!
+        .querySelector(".nova-admissao__cep-ok svg"),
+    ).not.toBeNull();
+    expect(statusCep()!.querySelector("svg")).toBeNull();
 
     // Sair do campo com o mesmo CEP não repergunta.
     fireEvent.focus(campoCep());
@@ -2290,9 +2311,7 @@ describe("T179 (revisão final) — descarte depois de envio incerto", () => {
       // O formulário fica como estava, pronto para reconfirmar.
       expect(nome()).not.toHaveValue("");
       expect(matricula()).toHaveValue("MAT-0900");
-      expect(escolhaDe(unidadeSel())).toHaveTextContent(
-        `${unidade.codigo} — ${unidade.nome}`,
-      );
+      expect(escolhaDe(unidadeSel())).toHaveTextContent(`${unidade.nome}`);
       fireEvent.click(botaoSair());
       const dialogo = dialogoDescarte();
       expect(dialogo).toHaveAccessibleDescription(DESCARTE_INCERTO);
@@ -2496,9 +2515,7 @@ describe("T179 (revisão final) — sessão expirada separada de envio incerto",
     expect(dialogoConfirmacao()).toBeNull();
     expect(nome()).toHaveValue("  Pessoa Sintética Nova ");
     expect(matricula()).toHaveValue("MAT-0900");
-    expect(escolhaDe(unidadeSel())).toHaveTextContent(
-      `${unidade.codigo} — ${unidade.nome}`,
-    );
+    expect(escolhaDe(unidadeSel())).toHaveTextContent(`${unidade.nome}`);
     expect(celular()).toHaveValue("(31) 99999-0000");
   }
 
@@ -2794,62 +2811,12 @@ const departamentoNovo: DepartamentoApi = {
   codigo: "DEP_RAPIDO",
   nome: "Departamento Rápido (teste)",
 };
-const cargoNovo: CargoApi = {
-  ...cargo,
-  id: "b2b2b2b2-b2b2-4b2b-8b2b-b2b2b2b2b2b2",
-  codigo: "CAR_RAPIDO",
-  nome: "Cargo Rápido (teste)",
-};
 const unidadeNova: UnidadeOrganizacionalApi = {
   ...unidade,
   id: "c3c3c3c3-c3c3-4c3c-8c3c-c3c3c3c3c3c3",
   codigo: "UNI_RAPIDA",
   nome: "Unidade Rápida (teste)",
 };
-
-/** T195 — o "+" fica na etapa 2: abre a etapa antes, se preciso. */
-function botaoMais(nomeAcessivel: string) {
-  abrirLotacao();
-  return screen.getByRole("button", { name: nomeAcessivel });
-}
-const dialogoReferencia = () =>
-  screen.queryByRole("dialog", {
-    name: /^Cadastrar (departamento|cargo|unidade)$/,
-  });
-
-/** Abre o "+" e preenche código e nome no modal; não envia. */
-async function abrirEPreencher(
-  nomeAcessivel: string,
-  codigoDigitado: string,
-  nomeDigitado: string,
-) {
-  fireEvent.click(botaoMais(nomeAcessivel));
-  const dialogo = await screen.findByRole("dialog", {
-    name: /^Cadastrar (departamento|cargo|unidade)$/,
-  });
-  fireEvent.change(within(dialogo).getByLabelText(/^Código/), {
-    target: { value: codigoDigitado },
-  });
-  fireEvent.change(within(dialogo).getByLabelText(/^Nome/), {
-    target: { value: nomeDigitado },
-  });
-  return dialogo;
-}
-
-/** Abre, preenche e clica "Cadastrar". */
-async function cadastrarPeloMais(
-  nomeAcessivel: string,
-  codigoDigitado: string,
-  nomeDigitado: string,
-) {
-  const dialogo = await abrirEPreencher(
-    nomeAcessivel,
-    codigoDigitado,
-    nomeDigitado,
-  );
-  fireEvent.click(within(dialogo).getByRole("button", { name: "Cadastrar" }));
-  return dialogo;
-}
 
 /** Parte da admissão digitada ANTES do modal, para conferir que fica. */
 function preencherParteDaAdmissao() {
@@ -2877,562 +2844,6 @@ function recusaDeReferencia(status: number, codigo?: string) {
     ...(codigo ? { codigo } : {}),
   });
 }
-
-describe("T180 — cadastro rápido de referências na Nova admissão", () => {
-  beforeEach(() => {
-    vi.mocked(criarDepartamento).mockResolvedValue(departamentoNovo);
-    vi.mocked(criarCargo).mockResolvedValue(cargoNovo);
-    vi.mocked(criarUnidade).mockResolvedValue(unidadeNova);
-  });
-
-  it('o RH vê os dois "+", ao lado de Departamento e Unidade; o cargo é texto, sem "+"', async () => {
-    montar("rh");
-    await aguardarEmpresa();
-    for (const [rotulo, seletor] of [
-      ["Cadastrar novo departamento", departamentoSel],
-      ["Cadastrar nova unidade", unidadeSel],
-    ] as const) {
-      const botao = botaoMais(rotulo);
-      expect(botao).toBeEnabled();
-      // Na mesma linha do seletor, dentro do mesmo campo.
-      expect(botao.parentElement).toContainElement(seletor());
-    }
-    expect(
-      screen.queryByRole("button", { name: "Cadastrar novo cargo" }),
-    ).toBeNull();
-    expect(cargoSel()).toHaveAttribute("type", "text");
-    expect(cargoSel()).toHaveAttribute("placeholder", "Ex.: Analista de RH");
-    // T209 — nenhuma referência da lotação é obrigatória sozinha.
-    expect(departamentoSel()).not.toHaveAttribute("aria-required");
-    expect(unidadeSel()).not.toHaveAttribute("aria-required");
-  });
-
-  it.each(["dp", null])('%s não vê nenhum "+"', async (papel) => {
-    montar(papel);
-    await aguardarEmpresa();
-    expect(
-      screen.queryByRole("button", { name: /^Cadastrar nov[oa] / }),
-    ).toBeNull();
-  });
-
-  it('enquanto as opções carregam, o "+" fica desabilitado', async () => {
-    let liberar: () => void = () => undefined;
-    vi.mocked(listarEmpresasMulti).mockReturnValue(
-      new Promise((r) => {
-        liberar = () => r(paginado([empresa]));
-      }),
-    );
-    montar("rh");
-    expect(botaoMais("Cadastrar novo departamento")).toBeDisabled();
-    await act(async () => liberar());
-    await aguardarEmpresa();
-    expect(botaoMais("Cadastrar novo departamento")).toBeEnabled();
-  });
-
-  it('sem empresa resolvida, o "+" fica desabilitado', async () => {
-    vi.mocked(listarEmpresasMulti).mockResolvedValue(paginado([]));
-    montar("rh");
-    await screen.findByText(/Não foi possível confirmar a empresa ativa/);
-    expect(botaoMais("Cadastrar nova unidade")).toBeDisabled();
-  });
-
-  it("abre com o foco em Código; Escape fecha, o foco volta ao seletor e a admissão fica igual", async () => {
-    montar("rh");
-    await aguardarEmpresa();
-    preencherParteDaAdmissao();
-    fireEvent.click(botaoMais("Cadastrar novo departamento"));
-    const dialogo = await screen.findByRole("dialog", {
-      name: "Cadastrar departamento",
-    });
-    expect(within(dialogo).getByLabelText(/^Código/)).toHaveFocus();
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(dialogoReferencia()).toBeNull();
-    expect(departamentoSel()).toHaveFocus();
-    admissaoPreservada();
-    expect(criarDepartamento).not.toHaveBeenCalled();
-  });
-
-  it('"Cancelar" faz o mesmo: fecha, foco no seletor, admissão e erros iguais', async () => {
-    montar("rh");
-    await aguardarEmpresa();
-    preencherParteDaAdmissao();
-    // Um erro já na tela (matrícula inválida) também tem de ficar.
-    fireEvent.change(matricula(), { target: { value: "x" } });
-    fireEvent.click(salvar());
-    await waitFor(() =>
-      expect(matricula()).toHaveAttribute("aria-invalid", "true"),
-    );
-    const dialogo = await abrirEPreencher(
-      "Cadastrar nova unidade",
-      "UNI_X",
-      "Unidade descartada",
-    );
-    fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
-    expect(dialogoReferencia()).toBeNull();
-    expect(unidadeSel()).toHaveFocus();
-    admissaoPreservada();
-    expect(matricula()).toHaveValue("X");
-    expect(matricula()).toHaveAttribute("aria-invalid", "true");
-    expect(criarUnidade).not.toHaveBeenCalled();
-    // Reabrir começa vazio.
-    fireEvent.click(botaoMais("Cadastrar nova unidade"));
-    const reaberto = await screen.findByRole("dialog", {
-      name: "Cadastrar unidade",
-    });
-    expect(within(reaberto).getByLabelText(/^Código/)).toHaveValue("");
-    expect(within(reaberto).getByLabelText(/^Nome/)).toHaveValue("");
-  });
-
-  it.each([
-    {
-      rotulo: "Cadastrar novo departamento",
-      criar: criarDepartamento,
-      nova: departamentoNovo,
-      seletor: departamentoSel,
-      chave: "departamentoId",
-    },
-    {
-      rotulo: "Cadastrar nova unidade",
-      criar: criarUnidade,
-      nova: unidadeNova,
-      seletor: unidadeSel,
-      chave: "unidadeOrganizacionalId",
-    },
-  ] as const)(
-    "$rotulo: cria na empresa ativa, seleciona a nova opção e a admissão a envia",
-    async ({ rotulo, criar, nova, seletor, chave }) => {
-      montar("rh");
-      await aguardarEmpresa();
-      await preencherValido();
-      await cadastrarPeloMais(rotulo, nova.codigo.toLowerCase(), nova.nome);
-      await waitFor(() => expect(dialogoReferencia()).toBeNull());
-      expect(criar).toHaveBeenCalledWith({
-        codigo: nova.codigo,
-        nome: nova.nome,
-        empresaId: empresa.id,
-      });
-      // A nova referência fica escolhida, e o foco voltou ao campo.
-      expect(escolhaDe(seletor())).toHaveTextContent(
-        `${nova.codigo} — ${nova.nome}`,
-      );
-      expect(seletor()).toHaveFocus();
-      // O resto da admissão continua como estava.
-      expect(nome()).toHaveValue("  Pessoa Sintética Nova ");
-      expect(data()).toHaveValue("2026-11-03");
-      expect(tipo()).toHaveValue("clt");
-
-      await salvarEConfirmar();
-      await waitFor(() => expect(admitirColaborador).toHaveBeenCalledTimes(1));
-      const dto = vi.mocked(admitirColaborador).mock
-        .calls[0]![0] as unknown as Record<string, unknown>;
-      expect(dto[chave]).toBe(nova.id);
-    },
-  );
-
-  it("o departamento criado passa pelo caminho da troca: limpa a Área e recarrega as áreas dele", async () => {
-    montar("rh");
-    await aguardarEmpresa();
-    await escolher(departamentoSel(), departamento);
-    await waitFor(() =>
-      expect(listarAreas).toHaveBeenCalledWith(
-        expect.objectContaining({ departamentoId: departamento.id }),
-      ),
-    );
-    await cadastrarPeloMais(
-      "Cadastrar novo departamento",
-      departamentoNovo.codigo,
-      departamentoNovo.nome,
-    );
-    await waitFor(() =>
-      expect(listarAreas).toHaveBeenLastCalledWith(
-        expect.objectContaining({ departamentoId: departamentoNovo.id }),
-      ),
-    );
-    expect(areaSel()).toHaveValue("");
-  });
-
-  it("T196 — a referência criada fica escolhida mesmo que a busca do servidor ainda não a traga", async () => {
-    vi.mocked(listarUnidades).mockResolvedValue(
-      paginado([
-        { ...unidade, id: "u-a", codigo: "AAA", nome: "Primeira" },
-        { ...unidade, id: "u-z", codigo: "ZZZ", nome: "Última" },
-      ]),
-    );
-    montar("rh");
-    await aguardarEmpresa();
-    await cadastrarPeloMais(
-      "Cadastrar nova unidade",
-      unidadeNova.codigo,
-      unidadeNova.nome,
-    );
-    await waitFor(() => expect(dialogoReferencia()).toBeNull());
-    fireEvent.keyDown(unidadeSel(), { key: "ArrowDown" });
-    await within(listaDe(unidadeSel())).findByRole("option", {
-      name: /^AAA/,
-    });
-    expect(
-      within(listaDe(unidadeSel()))
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["AAA — Primeira", "ZZZ — Última"]);
-    expect(escolhaDe(unidadeSel())).toHaveTextContent(
-      "UNI_RAPIDA — Unidade Rápida (teste)",
-    );
-  });
-
-  it("código inválido: nenhuma chamada e o erro no campo do modal", async () => {
-    montar("rh");
-    await aguardarEmpresa();
-    const dialogo = await cadastrarPeloMais(
-      "Cadastrar novo departamento",
-      "x",
-      "Departamento Sintético",
-    );
-    const codigoDoModal = within(dialogo).getByLabelText(/^Código/);
-    expect(codigoDoModal).toHaveAttribute("aria-invalid", "true");
-    expect(codigoDoModal).toHaveAccessibleDescription(
-      /Código deve conter apenas letras maiúsculas, dígitos e _ \(2 a 32 caracteres\)\./,
-    );
-    expect(codigoDoModal).toHaveFocus();
-    expect(criarDepartamento).not.toHaveBeenCalled();
-    expect(dialogoReferencia()).toBeInTheDocument();
-  });
-
-  it("409: erro no Código, modal aberto e admissão preservada", async () => {
-    vi.mocked(criarDepartamento).mockRejectedValue(recusaDeReferencia(409));
-    montar("rh");
-    await aguardarEmpresa();
-    preencherParteDaAdmissao();
-    const dialogo = await cadastrarPeloMais(
-      "Cadastrar novo departamento",
-      "DEP1",
-      "Departamento repetido",
-    );
-    const codigoDoModal = within(dialogo).getByLabelText(/^Código/);
-    await waitFor(() =>
-      expect(codigoDoModal).toHaveAccessibleDescription(
-        /Este código já está em uso nesta empresa\./,
-      ),
-    );
-    expect(codigoDoModal).toHaveFocus();
-    expect(dialogoReferencia()).toBeInTheDocument();
-    expect(escolhaDe(departamentoSel())).toHaveTextContent("Nenhuma escolha.");
-    admissaoPreservada();
-  });
-
-  it.each([
-    [
-      "400",
-      () => recusaDeReferencia(400),
-      "O servidor recusou os dados. Revise código e nome.",
-    ],
-    [
-      "403 csrf_invalido",
-      () => recusaDeReferencia(403, "csrf_invalido"),
-      "Esta página ficou desatualizada. Cadastre novamente; seus dados foram mantidos.",
-    ],
-    [
-      "403 de permissão",
-      () => recusaDeReferencia(403),
-      "Seu perfil não tem permissão para cadastrar unidades.",
-    ],
-    [
-      "401",
-      () => recusaDeReferencia(401),
-      "Sua sessão expirou. Entre de novo para continuar; os dados digitados foram mantidos nesta página.",
-    ],
-    [
-      "404",
-      () => recusaDeReferencia(404),
-      "A empresa ativa não pôde ser confirmada. Feche este cadastro e abra a página de novo.",
-    ],
-  ])(
-    "%s: mensagem certa, modal aberto, admissão preservada",
-    async (_caso, erro, mensagem) => {
-      vi.mocked(criarUnidade).mockRejectedValue(erro());
-      montar("rh");
-      await aguardarEmpresa();
-      preencherParteDaAdmissao();
-      const dialogo = await cadastrarPeloMais(
-        "Cadastrar nova unidade",
-        "UNI_X",
-        "Unidade Sintética",
-      );
-      expect(await within(dialogo).findByRole("alert")).toHaveTextContent(
-        mensagem,
-      );
-      expect(dialogoReferencia()).toBeInTheDocument();
-      // Recusa clara: nada é relido.
-      expect(listarUnidades).not.toHaveBeenCalled();
-      admissaoPreservada();
-    },
-  );
-
-  it("rede: não afirma o cadastro e recarrega a lista daquela referência", async () => {
-    vi.mocked(criarUnidade).mockRejectedValue(new TypeError("Failed to fetch"));
-    montar("rh");
-    await aguardarEmpresa();
-    // A Unidade nem é lida na carga inicial.
-    expect(listarUnidades).not.toHaveBeenCalled();
-    // O servidor gravou antes de a resposta se perder: a recarga já o traz.
-    vi.mocked(listarUnidades).mockResolvedValue(
-      paginado([unidade, unidadeNova]),
-    );
-    const dialogo = await cadastrarPeloMais(
-      "Cadastrar nova unidade",
-      unidadeNova.codigo,
-      unidadeNova.nome,
-    );
-    await waitFor(() =>
-      expect(within(dialogo).getByRole("alert")).toHaveTextContent(
-        "Não foi possível confirmar se o cadastro foi feito. A lista foi atualizada: confira se a referência já aparece antes de tentar de novo.",
-      ),
-    );
-    // T196 — uma leitura de um item confere o servidor; a busca do seletor é
-    // descartada e relida na próxima abertura.
-    await waitFor(() => expect(listarUnidades).toHaveBeenCalledTimes(1));
-    expect(listarUnidades).toHaveBeenLastCalledWith({
-      status: "ativo",
-      tamanhoPagina: 1,
-    });
-    // Só a referência daquele "+" é relida.
-    expect(listarDepartamentos).toHaveBeenCalledTimes(1);
-    expect(listarCargos).toHaveBeenCalledTimes(1);
-    expect(dialogoReferencia()).toBeInTheDocument();
-    fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
-    fireEvent.keyDown(unidadeSel(), { key: "ArrowDown" });
-    expect(
-      await within(listaDe(unidadeSel())).findByRole("option", {
-        name: `${unidadeNova.codigo} — ${unidadeNova.nome}`,
-      }),
-    ).toBeInTheDocument();
-    // Nada foi escolhido por conta própria.
-    expect(escolhaDe(unidadeSel())).toHaveTextContent("Nenhuma escolha.");
-  });
-
-  it("rede e recarga falha: diz que a lista não pôde ser atualizada, e a lista e a admissão ficam", async () => {
-    vi.mocked(criarUnidade).mockRejectedValue(new TypeError("Failed to fetch"));
-    montar("rh");
-    await aguardarEmpresa();
-    preencherParteDaAdmissao();
-    vi.mocked(listarUnidades).mockRejectedValue(
-      new TypeError("Failed to fetch"),
-    );
-    const dialogo = await cadastrarPeloMais(
-      "Cadastrar nova unidade",
-      unidadeNova.codigo,
-      unidadeNova.nome,
-    );
-    await waitFor(() =>
-      expect(within(dialogo).getByRole("alert")).toHaveTextContent(
-        "Não foi possível confirmar se o cadastro foi feito, e a lista não pôde ser atualizada.",
-      ),
-    );
-    expect(within(dialogo).getByRole("alert")).not.toHaveTextContent(
-      /foi atualizada/,
-    );
-    expect(listarUnidades).toHaveBeenCalledTimes(1);
-    expect(dialogoReferencia()).toBeInTheDocument();
-    fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
-    // T196 — a busca também falha: estado claro, escolha e admissão mantidas.
-    fireEvent.keyDown(unidadeSel(), { key: "ArrowDown" });
-    expect(
-      await screen.findByText(
-        "Não foi possível carregar unidades. A escolha atual foi mantida.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Tentar de novo" }),
-    ).toBeInTheDocument();
-    expect(escolhaDe(unidadeSel())).toHaveTextContent("Nenhuma escolha.");
-    admissaoPreservada();
-  });
-
-  // T180 (revisão, B1) — a recarga pedida depois de um envio incerto pode
-  // chegar DEPOIS de uma nova tentativa que criou a referência. Essa resposta
-  // é antiga: não pode tirar a referência nova do seletor, e a confirmação
-  // mostra exatamente o que a admissão envia.
-  const CASOS_DA_RECARGA = [
-    {
-      rotulo: "Cadastrar novo departamento",
-      criar: criarDepartamento,
-      listar: listarDepartamentos,
-      existente: departamento,
-      nova: departamentoNovo,
-      seletor: departamentoSel,
-      linha: "Departamento",
-      chave: "departamentoId",
-    },
-    {
-      rotulo: "Cadastrar nova unidade",
-      criar: criarUnidade,
-      listar: listarUnidades,
-      existente: unidade,
-      nova: unidadeNova,
-      seletor: unidadeSel,
-      linha: "Unidade",
-      chave: "unidadeOrganizacionalId",
-    },
-  ] as const;
-
-  it.each(CASOS_DA_RECARGA)(
-    "$linha: recarga atrasada, que chega depois da criação, é descartada; confirmação e envio falam da referência nova",
-    async ({
-      rotulo,
-      criar,
-      listar,
-      existente,
-      nova,
-      seletor,
-      linha,
-      chave,
-    }) => {
-      // 1ª tentativa sem resposta (rede); a 2ª cria.
-      vi.mocked(criar as typeof criarUnidade)
-        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-        .mockResolvedValueOnce(nova as UnidadeOrganizacionalApi);
-      montar("rh");
-      await aguardarEmpresa();
-      await preencherValido();
-      // A recarga do envio incerto fica pendente, lida ANTES da criação.
-      let liberarRecarga: () => void = () => undefined;
-      const obsoleto = {
-        ...existente,
-        id: "d4d4d4d4-d4d4-4d4d-8d4d-d4d4d4d4d4d4",
-        codigo: "ZZ_OBSOLETO",
-        nome: "Lido antes da criação (teste)",
-      };
-      vi.mocked(listar as typeof listarUnidades).mockReturnValueOnce(
-        new Promise((r) => {
-          liberarRecarga = () => r(paginado([existente, obsoleto]) as never);
-        }),
-      );
-      const dialogo = await cadastrarPeloMais(rotulo, nova.codigo, nova.nome);
-      expect(await within(dialogo).findByRole("alert")).toHaveTextContent(
-        "Atualizando a lista para você conferir…",
-      );
-      // Nova tentativa, com os dados mantidos: 201.
-      fireEvent.click(
-        within(dialogo).getByRole("button", { name: "Cadastrar" }),
-      );
-      await waitFor(() => expect(dialogoReferencia()).toBeNull());
-      expect(escolhaDe(seletor())).toHaveTextContent(
-        `${nova.codigo} — ${nova.nome}`,
-      );
-
-      // Só agora chega a recarga antiga: não muda a escolha.
-      await act(async () => liberarRecarga());
-
-      expect(escolhaDe(seletor())).toHaveTextContent(
-        `${nova.codigo} — ${nova.nome}`,
-      );
-
-      fireEvent.click(salvar());
-      const confirmacao = await screen.findByRole("dialog", {
-        name: "Confirmar cadastro de colaborador?",
-      });
-      expect(confirmacao).toHaveTextContent(
-        `${linha}: ${nova.codigo} — ${nova.nome}`,
-      );
-      expect(confirmacao.textContent ?? "").not.toMatch(
-        new RegExp(`${linha}: Não informad`),
-      );
-      fireEvent.click(botaoConfirmar());
-      await waitFor(() => expect(admitirColaborador).toHaveBeenCalledTimes(1));
-      const dto = vi.mocked(admitirColaborador).mock
-        .calls[0]![0] as unknown as Record<string, unknown>;
-      expect(dto[chave]).toBe(nova.id);
-    },
-  );
-
-  it.each(CASOS_DA_RECARGA)(
-    "$linha: uma recarga que não traz a referência escolhida não a tira do seletor nem da confirmação",
-    async ({
-      rotulo,
-      criar,
-      listar,
-      existente,
-      nova,
-      seletor,
-      linha,
-      chave,
-    }) => {
-      // 1º "+": cria e seleciona. 2º "+": rede, e a recarga (a mais recente)
-      // volta sem a referência escolhida.
-      vi.mocked(criar as typeof criarUnidade)
-        .mockResolvedValueOnce(nova as UnidadeOrganizacionalApi)
-        .mockRejectedValueOnce(new TypeError("Failed to fetch"));
-      montar("rh");
-      await aguardarEmpresa();
-      await preencherValido();
-      await cadastrarPeloMais(rotulo, nova.codigo, nova.nome);
-      await waitFor(() => expect(dialogoReferencia()).toBeNull());
-      expect(escolhaDe(seletor())).toHaveTextContent(
-        `${nova.codigo} — ${nova.nome}`,
-      );
-
-      vi.mocked(listar as typeof listarUnidades).mockResolvedValueOnce(
-        paginado([existente]) as never,
-      );
-      const dialogo = await cadastrarPeloMais(
-        rotulo,
-        "OUTRA_REF",
-        "Outra referência (teste)",
-      );
-      await waitFor(() =>
-        expect(within(dialogo).getByRole("alert")).toHaveTextContent(
-          "A lista foi atualizada",
-        ),
-      );
-      fireEvent.click(
-        within(dialogo).getByRole("button", { name: "Cancelar" }),
-      );
-
-      expect(escolhaDe(seletor())).toHaveTextContent(
-        `${nova.codigo} — ${nova.nome}`,
-      );
-      fireEvent.click(salvar());
-      const confirmacao = await screen.findByRole("dialog", {
-        name: "Confirmar cadastro de colaborador?",
-      });
-      expect(confirmacao).toHaveTextContent(
-        `${linha}: ${nova.codigo} — ${nova.nome}`,
-      );
-      fireEvent.click(botaoConfirmar());
-      await waitFor(() => expect(admitirColaborador).toHaveBeenCalledTimes(1));
-      const dto = vi.mocked(admitirColaborador).mock
-        .calls[0]![0] as unknown as Record<string, unknown>;
-      expect(dto[chave]).toBe(nova.id);
-    },
-  );
-
-  it("T209 — empresa sem Departamento nem Cargo ativos: sem aviso nem bloqueio; o RH digita o cargo, que é criado ao confirmar", async () => {
-    vi.mocked(listarDepartamentos).mockResolvedValue(paginado([]));
-    vi.mocked(listarCargos).mockResolvedValue(paginado([]));
-    montar("rh");
-    await aguardarEmpresa();
-    expect(screen.queryByText(/ainda não tem cadastro ativo de/)).toBeNull();
-
-    fireEvent.change(nome(), { target: { value: "Pessoa Sintética" } });
-    fireEvent.change(dataNascimento(), { target: { value: "1990-05-20" } });
-    fireEvent.change(cpf(), { target: { value: CPF_VALIDO } });
-    fireEvent.change(tipo(), { target: { value: "clt" } });
-    fireEvent.change(data(), { target: { value: "2026-11-03" } });
-    fireEvent.change(cargoSel(), { target: { value: `  ${cargoNovo.nome} ` } });
-    fireEvent.change(salarioBruto(), { target: { value: "5000" } });
-    await salvarEConfirmar();
-    await waitFor(() => expect(admitirColaborador).toHaveBeenCalledTimes(1));
-    // Sem cargo com esse nome no cadastro: o RH o cria, só com nome e empresa.
-    expect(criarCargo).toHaveBeenCalledTimes(1);
-    expect(criarCargo).toHaveBeenCalledWith({
-      nome: cargoNovo.nome,
-      empresaId: empresa.id,
-    });
-    const dto = vi.mocked(admitirColaborador).mock.calls[0]![0];
-    expect(dto.cargoId).toBe(cargoNovo.id);
-    expect(Object.keys(dto)).not.toContain("departamentoId");
-  });
-});
 
 // ---------------------------------------------------------------------------
 // T195 — cadastro individual em quatro etapas.
@@ -3572,7 +2983,7 @@ describe("T195 — quatro etapas: voltar, revisitar e não saltar", () => {
     expect(celular()).toHaveValue("(31) 99999-0000");
     expect(matricula()).toHaveValue("MAT-0900");
     expect(escolhaDe(departamentoSel())).toHaveTextContent(
-      `${departamento.codigo} — ${departamento.nome}`,
+      `${departamento.nome}`,
     );
     expect(logradouro()).toHaveValue("Rua Sintética");
     expect(admitirColaborador).not.toHaveBeenCalled();
@@ -3843,7 +3254,7 @@ describe("T195 (revisão final) — duplo clique não salta a revisão", () => {
     expect(tituloDaEtapa()).toHaveTextContent(/Endereço$/);
     expect(nome()).toHaveValue("  Pessoa Sintética Nova ");
     expect(escolhaDe(departamentoSel())).toHaveTextContent(
-      `${departamento.codigo} — ${departamento.nome}`,
+      `${departamento.nome}`,
     );
   });
 
@@ -3939,11 +3350,11 @@ describe("T196 — busca nas referências da etapa 2", () => {
     );
     fireEvent.click(
       await within(listaDe(departamentoSel())).findByRole("option", {
-        name: /^DEP1 — /,
+        name: /^Departamento Sintético \(teste\)/,
       }),
     );
     expect(escolhaDe(departamentoSel())).toHaveTextContent(
-      `${departamento.codigo} — ${departamento.nome}`,
+      `${departamento.nome}`,
     );
     await salvarEConfirmar();
     await waitFor(() => expect(admitirColaborador).toHaveBeenCalledTimes(1));
@@ -3971,15 +3382,13 @@ describe("T196 — busca nas referências da etapa 2", () => {
     expect(screen.queryByRole("button", { name: /^Cadastrar nov/ })).toBeNull();
     await escolher(departamentoSel(), departamento);
     await escolher(unidadeSel(), unidade);
-    await escolher(centroSel(), { codigo: "CC1" });
+    await escolher(centroSel(), { nome: "Centro Sintético (teste)" });
     expect(escolhaDe(departamentoSel())).toHaveTextContent(
-      `${departamento.codigo} — ${departamento.nome}`,
+      `${departamento.nome}`,
     );
-    expect(escolhaDe(unidadeSel())).toHaveTextContent(
-      `${unidade.codigo} — ${unidade.nome}`,
-    );
+    expect(escolhaDe(unidadeSel())).toHaveTextContent(`${unidade.nome}`);
     expect(escolhaDe(centroSel())).toHaveTextContent(
-      "CC1 — Centro Sintético (teste)",
+      "Centro Sintético (teste)",
     );
   });
 
@@ -3993,9 +3402,7 @@ describe("T196 — busca nas referências da etapa 2", () => {
     await waitFor(() => expect(aviso).toHaveFocus());
     expect(tituloDaEtapa()).toHaveTextContent(/Dados profissionais$/);
     // A escolha não some: a pessoa decide trocar.
-    expect(escolhaDe(unidadeSel())).toHaveTextContent(
-      `${unidade.codigo} — ${unidade.nome}`,
-    );
+    expect(escolhaDe(unidadeSel())).toHaveTextContent(`${unidade.nome}`);
     expect(cargoSel()).toHaveValue(cargo.nome);
   });
 });
@@ -4262,13 +3669,13 @@ describe("T197 — criação inline de referências na Nova admissão", () => {
         empresaId: empresa.id,
       });
       expect(escolhaDe(campo())).toHaveTextContent(
-        `Escolha atual: ${novo.codigo} — Nova Referência Sintética`,
+        `Escolha atual: Nova Referência Sintética`,
       );
       await waitFor(() => expect(campo()).toHaveFocus());
-      // A busca é limpa, como numa escolha feita na própria lista.
-      expect(campo()).toHaveValue("");
+      // A busca é limpa e, fechado, o campo mostra o nome (T247, AJ-08).
+      expect(campo()).toHaveValue("Nova Referência Sintética");
       expect(statusDo(campo())).toBe(
-        `Criado e escolhido: ${novo.codigo} — Nova Referência Sintética.`,
+        `Criado e escolhido: Nova Referência Sintética.`,
       );
       admissaoPreservada();
       expect(admitirColaborador).not.toHaveBeenCalled();
@@ -4282,7 +3689,7 @@ describe("T197 — criação inline de referências na Nova admissão", () => {
     await buscarNo(unidadeSel(), "Unidade");
     const opcoes = within(listaDe(unidadeSel())).getAllByRole("option");
     expect(opcoes.map((o) => o.textContent)).toEqual([
-      "UNI1 — Unidade Sintética (teste)",
+      "Unidade Sintética (teste)",
       "Criar unidade «Unidade»",
     ]);
     fireEvent.keyDown(unidadeSel(), { key: "ArrowDown" });
@@ -4353,16 +3760,13 @@ describe("T197 — criação inline de referências na Nova admissão", () => {
     );
   });
 
-  it('o "+" segue em Departamento e Unidade; Cargo (texto) e Centro de custo não têm "+"', async () => {
+  it('T247 (AJ-09) — sem "+" ao lado dos campos: criar é pelo «Buscar ou criar…»', async () => {
     montar("rh");
     await aguardarEmpresa();
     abrirLotacao();
-    for (const rotulo of [
-      "Cadastrar novo departamento",
-      "Cadastrar nova unidade",
-    ]) {
-      expect(screen.getByRole("button", { name: rotulo })).toBeEnabled();
-    }
+    expect(
+      screen.queryByRole("button", { name: /^Cadastrar nov[oa] / }),
+    ).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Cadastrar novo cargo" }),
     ).toBeNull();
@@ -4450,24 +3854,22 @@ describe("T197 — criação inline de referências na Nova admissão", () => {
     expect(alerta).toHaveTextContent(
       "Já existe uma unidade ativa com este nome",
     );
-    expect(alerta).toHaveTextContent(
-      "UNI_EXISTENTE — Nova Referência Sintética",
-    );
+    expect(alerta).toHaveTextContent("Nova Referência Sintética");
     expect(
       within(dialogo).queryByRole("button", { name: "Criar e escolher" }),
     ).toBeNull();
     // A ação em foco virou "Escolher …" sem sair da tela: o foco fica nela.
     const escolher = within(dialogo).getByRole("button", {
-      name: "Escolher UNI_EXISTENTE — Nova Referência Sintética",
+      name: "Escolher Nova Referência Sintética",
     });
     expect(escolher).toHaveFocus();
     fireEvent.click(escolher);
     await waitFor(() => expect(dialogoCriacao()).toBeNull());
     expect(escolhaDe(unidadeSel())).toHaveTextContent(
-      "Escolha atual: UNI_EXISTENTE — Nova Referência Sintética",
+      "Escolha atual: Nova Referência Sintética",
     );
     expect(statusDo(unidadeSel())).toBe(
-      "Escolhido: UNI_EXISTENTE — Nova Referência Sintética.",
+      "Escolhido: Nova Referência Sintética.",
     );
     expect(criarUnidade).toHaveBeenCalledTimes(1);
   });
@@ -4481,7 +3883,7 @@ describe("T197 — criação inline de referências na Nova admissão", () => {
     [
       "codigo_indisponivel",
       recusaDeReferencia(409, "codigo_indisponivel"),
-      'Use outro nome ou o botão "+" para escolher o código.',
+      "Não há código automático livre para este nome, e nada foi criado. Use outro nome.",
     ],
     [
       "400",
@@ -4577,7 +3979,7 @@ describe("T197 — criação inline de referências na Nova admissão", () => {
       confirmar(dialogo);
       await waitFor(() => expect(dialogoCriacao()).toBeNull());
       expect(escolhaDe(unidadeSel())).toHaveTextContent(
-        `Escolha atual: ${unidadeNova.codigo} — Nova Referência Sintética`,
+        `Escolha atual: Nova Referência Sintética`,
       );
       expect(criarUnidade).toHaveBeenCalledTimes(2);
     },
@@ -4614,12 +4016,12 @@ describe("T197 — criação inline de referências na Nova admissão", () => {
       confirmar(dialogo);
       fireEvent.click(
         await within(dialogo).findByRole("button", {
-          name: `Escolher ${unidadeNova.codigo} — Nova Referência Sintética`,
+          name: `Escolher Nova Referência Sintética`,
         }),
       );
       await waitFor(() => expect(dialogoCriacao()).toBeNull());
       expect(escolhaDe(unidadeSel())).toHaveTextContent(
-        `Escolha atual: ${unidadeNova.codigo} — Nova Referência Sintética`,
+        `Escolha atual: Nova Referência Sintética`,
       );
     },
   );
@@ -4645,7 +4047,7 @@ describe("T197 — criação inline de referências na Nova admissão", () => {
     );
     await waitFor(() => expect(dialogoCriacao()).toBeNull());
     expect(escolhaDe(unidadeSel())).toHaveTextContent(
-      `Escolha atual: ${unidadeNova.codigo} — Nova Referência Sintética`,
+      `Escolha atual: Nova Referência Sintética`,
     );
   });
 
@@ -4956,6 +4358,43 @@ describe("T209 — contrato de CSS do assistente (desktop e 375 px)", () => {
     }
   });
 
+  it("T247 (AJ-12) — a linha não estica o campo até a altura da ajuda", () => {
+    expect(compartilhado).toMatch(
+      /\.cadastro-etapas__linha-cadastro \{[^}]*align-items: start;/,
+    );
+    expect(compartilhado).toMatch(
+      /\.cadastro-etapas__linha-campos,\n\.cadastro-etapas__linha-celula \{[^}]*align-content: start;/,
+    );
+  });
+
+  it("T247 (AJ-12) — R$, % e 'horas por semana' dentro da caixa do campo, como na edição", () => {
+    const tela = readFileSync(
+      "src/screens/pessoas/NovaAdmissaoScreen.tsx",
+      "utf8",
+    );
+    expect(tela).not.toMatch(/nova-admissao__com-(prefixo|sufixo)/);
+    // T247 (AJ-13) — mais a caixa dos auxílios (uma, no map) e a do salário final.
+    expect(tela.match(/"cadastro-etapas__com-(prefixo|sufixo)"/g)).toHaveLength(
+      6,
+    );
+  });
+
+  it("T247 (AJ-12) — lista com a seta fina de 16px da referência; sem escolha, texto suave", () => {
+    expect(compartilhado).toMatch(
+      /\.cadastro-etapas__linha-campos select \{[^}]*appearance: none;[^}]*M4\.5 6\.25L8 9\.75L11\.5 6\.25[^}]*background-position: right 0\.8125rem center;[^}]*background-size: 1rem;/,
+    );
+    expect(compartilhado).toMatch(
+      /select:has\(> option\[value=""\]:checked\) \{\s*color: var\(--cadastro-texto-suave\);/,
+    );
+    // O ícone dentro do campo é só ilustração: cinza mais claro que o texto.
+    expect(compartilhado).toMatch(
+      /\.cadastro-etapas__icone-do-campo \{[^}]*color: color-mix\(in srgb, var\(--cadastro-texto-suave\) 65%, transparent\);/,
+    );
+    // A caixa com prefixo/sufixo tem 42px como os demais campos.
+    expect(compartilhado).toMatch(
+      /\.cadastro-etapas__com-sufixo > input \{\s*min-height: 40px;/,
+    );
+  });
   it("desktop: etapas à esquerda (fixas ao rolar) e o conteúdo em uma coluna", () => {
     expect(compartilhado).toMatch(
       /\.cadastro-etapas \{[^}]*container-type: inline-size;/,
@@ -5158,6 +4597,53 @@ describe("T209 — rascunho da Nova admissão (persistente no servidor)", () => 
     expect(tituloDaEtapa()).toHaveTextContent("Dados profissionais");
     expect(escolhaDe(departamentoSel())).toHaveTextContent(departamento.nome);
     expect(nome()).toHaveValue("Pessoa Recuperada");
+  });
+
+  it("T247 (AJ-07) — os dados do contrato (salário, nível, gestor…) vão no grupo contrato, aceito pelo servidor", async () => {
+    montar();
+    await aguardarEmpresa();
+    abrirLotacao();
+    fireEvent.change(salarioBruto(), { target: { value: "2500,00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar rascunho" }));
+    await waitFor(() =>
+      expect(salvarRascunhoAdmissao).toHaveBeenCalledTimes(1),
+    );
+    const dados = vi.mocked(salvarRascunhoAdmissao).mock.calls[0]![0];
+    expect(dados.contrato?.salarioBruto).toBe("2.500,00");
+    // Em campos, só o que o servidor aceita ali.
+    const aceitosEmCampos = [
+      "nome",
+      "matricula",
+      "tipo",
+      "dataAdmissao",
+      "departamentoId",
+      "cargoId",
+      "unidadeId",
+      "areaId",
+      "equipeId",
+      "centroCustoId",
+      "tabelaHorarioId",
+      "cargoNome",
+    ];
+    for (const chave of Object.keys(dados.campos ?? {})) {
+      expect(aceitosEmCampos).toContain(chave);
+    }
+  });
+
+  it("T247 (AJ-07) — recupera os dados do contrato salvos no rascunho", async () => {
+    vi.mocked(obterRascunhoAdmissao).mockResolvedValue({
+      versao: 2,
+      atualizadoEm: "2026-11-15T13:00:00.000Z",
+      dados: {
+        etapa: 1,
+        campos: { nome: "Pessoa Recuperada" },
+        contrato: { salarioBruto: "2500,00" },
+      },
+    });
+    montar();
+    await aguardarEmpresa();
+    await screen.findByText(/Rascunho de 15\/11\/2026.* recuperado/);
+    expect(salarioBruto()).toHaveValue("2500,00");
   });
 
   it("Descartar rascunho apaga no servidor e limpa o formulário", async () => {
@@ -6370,5 +5856,284 @@ describe("T229 — Nova admissão aberta pela candidatura (preenchida)", () => {
     expect(
       screen.getByRole("button", { name: "Voltar para o candidato" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("T247 (AJ-08) — lápis e lixeira no seletor da Nova admissão", () => {
+  async function abrirListaDe(campo: HTMLElement) {
+    fireEvent.keyDown(campo, { key: "ArrowDown" });
+    await within(listaDe(campo)).findAllByRole("option", { hidden: true });
+  }
+
+  it("o RH renomeia o departamento escolhido: o servidor grava e o campo mostra o novo nome", async () => {
+    vi.mocked(atualizarDepartamento).mockResolvedValue({
+      ...departamento,
+      nome: "Departamento Renomeado",
+    });
+    montar("rh");
+    await aguardarEmpresa();
+    abrirLotacao();
+    await escolher(departamentoSel(), departamento);
+    await abrirListaDe(departamentoSel());
+    fireEvent.click(
+      screen.getByRole("button", { name: `Editar ${departamento.nome}` }),
+    );
+    const dialogo = await screen.findByRole("dialog", {
+      name: "Renomear departamento",
+    });
+    const nomeDoDialogo = within(dialogo).getByRole("textbox", {
+      name: /^Nome/,
+    });
+    expect(nomeDoDialogo).toHaveValue(departamento.nome);
+    fireEvent.change(nomeDoDialogo, {
+      target: { value: "  Departamento   Renomeado " },
+    });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Salvar" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Renomear departamento" }),
+      ).toBeNull(),
+    );
+    expect(atualizarDepartamento).toHaveBeenCalledWith(departamento.id, {
+      nome: "Departamento Renomeado",
+    });
+    expect(departamentoSel()).toHaveValue("Departamento Renomeado");
+  });
+
+  it("o RH inativa a unidade escolhida: confirma, o servidor inativa e a escolha sai", async () => {
+    vi.mocked(inativarUnidade).mockResolvedValue({
+      ...unidade,
+      status: "inativo",
+    } as never);
+    montar("rh");
+    await aguardarEmpresa();
+    abrirLotacao();
+    await escolher(unidadeSel(), unidade);
+    await abrirListaDe(unidadeSel());
+    fireEvent.click(
+      screen.getByRole("button", { name: `Inativar ${unidade.nome}` }),
+    );
+    const dialogo = await screen.findByRole("dialog", {
+      name: "Inativar unidade?",
+    });
+    expect(dialogo).toHaveTextContent("pode ser reativada na Estrutura");
+    expect(inativarUnidade).not.toHaveBeenCalled();
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Inativar" }));
+    await waitFor(() =>
+      expect(inativarUnidade).toHaveBeenCalledWith(unidade.id),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Inativar unidade?" }),
+      ).toBeNull(),
+    );
+    expect(escolhaDe(unidadeSel())).toHaveTextContent("Nenhuma escolha.");
+  });
+
+  it("inativação recusada (em uso): avisa, nada muda e a escolha fica", async () => {
+    vi.mocked(inativarDepartamento).mockRejectedValue(
+      Object.assign(new Error("conflito"), { status: 409 }),
+    );
+    montar("rh");
+    await aguardarEmpresa();
+    abrirLotacao();
+    await escolher(departamentoSel(), departamento);
+    await abrirListaDe(departamentoSel());
+    fireEvent.click(
+      screen.getByRole("button", { name: `Inativar ${departamento.nome}` }),
+    );
+    const dialogo = await screen.findByRole("dialog", {
+      name: "Inativar departamento?",
+    });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Inativar" }));
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent(
+      "ainda há colaboradores, áreas ou equipes ligados a este departamento",
+    );
+    expect(escolhaDe(departamentoSel())).toHaveTextContent(departamento.nome);
+  });
+
+  it("o DP não vê lápis nem lixeira", async () => {
+    montar("dp");
+    await aguardarEmpresa();
+    abrirLotacao();
+    await abrirListaDe(departamentoSel());
+    expect(screen.queryByRole("button", { name: /^Editar / })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Inativar / })).toBeNull();
+  });
+});
+
+describe("T247 (AJ-09) — Área com lápis, lixeira e criação pela busca", () => {
+  const areaExistente = {
+    id: "77777777-7777-4777-8777-777777777777",
+    departamentoId: departamento.id,
+    codigo: "ARE_EXISTENTE",
+    nome: "Área Existente",
+    status: "ativo",
+    criadoEm: "2025-01-01T12:00:00.000Z",
+    atualizadoEm: "2025-01-01T12:00:00.000Z",
+  };
+
+  it("o RH cria uma área pela busca: nasce no departamento escolhido, só com o nome", async () => {
+    vi.mocked(listarAreas).mockResolvedValue(paginado([]));
+    vi.mocked(criarArea).mockResolvedValue({
+      ...areaExistente,
+      id: "88888888-8888-4888-8888-888888888888",
+      nome: "Área Nova",
+    });
+    montar("rh");
+    await aguardarEmpresa();
+    abrirLotacao();
+    await escolher(departamentoSel(), departamento);
+    await waitFor(() => expect(areaSel()).toBeEnabled());
+    fireEvent.change(areaSel(), { target: { value: "Área Nova" } });
+    fireEvent.click(
+      await within(listaDe(areaSel())).findByRole("option", {
+        name: "Criar área «Área Nova»",
+        hidden: true,
+      }),
+    );
+    const dialogo = await screen.findByRole("dialog", { name: "Criar área" });
+    fireEvent.click(
+      within(dialogo).getByRole("button", { name: "Criar e escolher" }),
+    );
+    await waitFor(() =>
+      expect(criarArea).toHaveBeenCalledWith({
+        nome: "Área Nova",
+        departamentoId: departamento.id,
+      }),
+    );
+    await waitFor(() => expect(areaSel()).toHaveValue("Área Nova"));
+  });
+
+  it("lápis renomeia e lixeira inativa a área", async () => {
+    vi.mocked(listarAreas).mockResolvedValue(paginado([areaExistente]));
+    vi.mocked(inativarArea).mockResolvedValue({
+      ...areaExistente,
+      status: "inativo",
+    });
+    montar("rh");
+    await aguardarEmpresa();
+    abrirLotacao();
+    await escolher(departamentoSel(), departamento);
+    await waitFor(() => expect(areaSel()).toBeEnabled());
+    await escolher(areaSel(), areaExistente);
+    fireEvent.keyDown(areaSel(), { key: "ArrowDown" });
+    expect(
+      await screen.findByRole("button", { name: "Editar Área Existente" }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Inativar Área Existente" }),
+    );
+    const dialogo = await screen.findByRole("dialog", {
+      name: "Inativar área?",
+    });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Inativar" }));
+    await waitFor(() =>
+      expect(inativarArea).toHaveBeenCalledWith(areaExistente.id),
+    );
+    await waitFor(() =>
+      expect(escolhaDe(areaSel())).toHaveTextContent("Nenhuma escolha."),
+    );
+  });
+});
+
+describe("T247 (AJ-12) — ícones dentro dos campos, como na referência", () => {
+  it("e-mail, telefones e datas com o ícone à esquerda; nascimento mostra a idade", async () => {
+    montar();
+    await aguardarEmpresa();
+    for (const campo of [
+      emailPessoal(),
+      celular(),
+      campoPeloRotulo(/^Telefone do contato/),
+      dataNascimento(),
+      data(),
+    ]) {
+      const caixa = campo.parentElement!;
+      expect(caixa, campo.id).toHaveClass("cadastro-etapas__com-icone");
+      expect(
+        caixa.firstElementChild?.querySelector("svg"),
+        campo.id,
+      ).not.toBeNull();
+    }
+    const vinteAnos = new Date();
+    vinteAnos.setFullYear(vinteAnos.getFullYear() - 20);
+    vinteAnos.setDate(vinteAnos.getDate() - 1);
+    const iso = `${vinteAnos.getFullYear()}-${String(vinteAnos.getMonth() + 1).padStart(2, "0")}-${String(vinteAnos.getDate()).padStart(2, "0")}`;
+    fireEvent.change(dataNascimento(), { target: { value: iso } });
+    expect(dataNascimento().parentElement).toHaveTextContent("20 anos");
+  });
+});
+
+describe("T247 (AJ-13) — auxílios não tributáveis na Remuneração", () => {
+  it("quatro auxílios com o código do holerite; salário final = líquido + auxílios; vão no contrato", async () => {
+    montar();
+    await aguardarEmpresa();
+    fireEvent.change(nome(), { target: { value: "Pessoa Auxílios" } });
+    fireEvent.change(cpf(), { target: { value: CPF_VALIDO } });
+    fireEvent.change(dataNascimento(), { target: { value: "1991-02-03" } });
+    fireEvent.change(tipo(), { target: { value: "clt" } });
+    fireEvent.change(data(), { target: { value: "2026-11-04" } });
+    fireEvent.change(cargoSel(), { target: { value: cargo.nome } });
+    fireEvent.change(salarioBruto(), { target: { value: "5000" } });
+    const ajudas = Object.fromEntries(
+      [...document.querySelectorAll(".cadastro-etapas__linha-rotulo")].map(
+        (l) => [...l.children].map((c) => c.textContent),
+      ),
+    );
+    expect(ajudas).toMatchObject({
+      "Auxílio mobilidade": "Código 48 no holerite.",
+      "Auxílio educação": "Código 207 no holerite.",
+      "Auxílio alimentação": "Código 9382 no holerite.",
+      "Auxílio home office": "Código 208 no holerite.",
+      "Salário final": "Líquido mais os auxílios, que não têm INSS nem IRRF.",
+    });
+    const liquido = campoPeloRotulo(/^Salário líquido/) as HTMLInputElement;
+    const final = campoPeloRotulo(/^Salário final/) as HTMLInputElement;
+    expect(final).toHaveAttribute("readonly");
+    expect(final.value).toBe(liquido.value);
+    fireEvent.change(campoPeloRotulo(/^Auxílio mobilidade/), {
+      target: { value: "350" },
+    });
+    fireEvent.change(campoPeloRotulo(/^Auxílio alimentação/), {
+      target: { value: "1.200,50" },
+    });
+    const emReais = (t: string) =>
+      Number(t.replace(/\./g, "").replace(",", "."));
+    expect(emReais(final.value)).toBeCloseTo(
+      emReais(liquido.value) + 1550.5,
+      2,
+    );
+    await salvarEConfirmar();
+    await waitFor(() => expect(admitirColaborador).toHaveBeenCalledTimes(1));
+    const [dto] = vi.mocked(admitirColaborador).mock.calls[0]!;
+    expect(dto.contrato).toEqual({
+      salarioBruto: "5000.00",
+      auxilioMobilidade: "350.00",
+      auxilioAlimentacao: "1200.50",
+    });
+  });
+});
+
+describe("T247 (AJ-16) — Escala de trabalho com busca", () => {
+  it("abre uma lista com busca, nome e descrição; escolher mostra só o nome", async () => {
+    montar();
+    await aguardarEmpresa();
+    abrirLotacao();
+    const escala = screen.getByRole("combobox", { name: "Escala de trabalho" });
+    expect(escala.tagName).toBe("BUTTON");
+    expect(escala).toHaveTextContent("Selecione a escala");
+    fireEvent.click(escala);
+    const busca = screen.getByRole("searchbox", { name: "Buscar escala" });
+    expect(busca).toHaveFocus();
+    const lista = screen.getByRole("listbox");
+    const primeira = within(lista).getAllByRole("option")[0]!;
+    expect(primeira).toHaveTextContent("Não informada");
+    expect(
+      within(lista).getByRole("option", { name: /^5x2/ }),
+    ).toHaveTextContent("Segunda a sexta, folga sábado e domingo");
+    fireEvent.change(busca, { target: { value: "espanhola" } });
+    expect(within(lista).getAllByRole("option")).toHaveLength(1);
+    fireEvent.keyDown(busca, { key: "Enter" });
+    expect(escala).toHaveTextContent(/^Semana espanhola$/);
   });
 });

@@ -146,9 +146,12 @@ describe("T225 — Mural do Portal", () => {
       screen.getByRole("switch", { name: /Avisar o time por e-mail/ }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Publicar" }));
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText("Comunicado publicado!"),
-    ).toBeInTheDocument();
+      (await screen.findByText("Comunicado publicado!")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
     expect(publicar).toHaveBeenCalledWith(
       expect.objectContaining({
         tipo: "comunicado",
@@ -214,6 +217,10 @@ describe("T225 — Mural do Portal", () => {
     fireEvent.click(within(cartao).getByRole("button", { name: "Votar" }));
     expect(await within(cartao).findByText("100% · 1")).toBeInTheDocument();
     expect(votar).toHaveBeenCalledWith("p1", ["o2"]);
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      screen.getByText("Voto registrado!").closest(".aviso-flutuante"),
+    ).not.toBeNull();
     expect(within(cartao).getByText(/1 pessoa votou/)).toBeInTheDocument();
     expect(
       within(cartao).getByRole("button", { name: "Mudar voto" }),

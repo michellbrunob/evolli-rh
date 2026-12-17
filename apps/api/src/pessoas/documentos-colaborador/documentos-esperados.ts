@@ -42,7 +42,7 @@ export const ROTULO_DA_CATEGORIA: Readonly<
   certidao_nascimento_filhos: "Certidão de nascimento dos filhos",
   vacinacao_filhos: "Carteira de vacinação dos filhos",
   declaracao_vale_transporte: "Declaração de vale-transporte",
-  certidao_casamento: "Certidão de casamento ou união estável",
+  certidao_casamento: "Certidão de nascimento, casamento ou união estável",
   contrato_prestacao_servicos: "Contrato de prestação de serviços",
   cartao_cnpj: "Cartão CNPJ",
   contrato_social: "Contrato social ou certificado MEI",
@@ -59,6 +59,7 @@ export const ROTULO_DA_CATEGORIA: Readonly<
   cnh: "CNH",
   diploma_certificado: "Diploma ou certificado",
   atestado_medico: "Atestado médico",
+  quitacao_eleitoral: "Certidão de quitação eleitoral",
 };
 
 interface ItemDeCodigo {
@@ -118,6 +119,19 @@ const LISTA_CLT: readonly ItemDeCodigo[] = [
     exigencia: "obrigatorio",
     dica: "Emitido nos últimos 3 meses.",
   },
+  // T247 (AJ-14) — pedidas pela empresa e obrigatórias (RH, 2026-12-11).
+  {
+    categoria: "certidao_casamento",
+    grupo: "empresa",
+    exigencia: "obrigatorio",
+    dica: "De nascimento para quem é solteiro; de casamento ou união estável para quem é casado.",
+  },
+  {
+    categoria: "quitacao_eleitoral",
+    grupo: "empresa",
+    exigencia: "obrigatorio",
+    dica: "Emitida pela Justiça Eleitoral.",
+  },
   {
     categoria: "comprovante_escolaridade",
     grupo: "empresa",
@@ -142,11 +156,6 @@ const LISTA_CLT: readonly ItemDeCodigo[] = [
     grupo: "se_tiver",
     exigencia: "se_aplicar",
     dica: "Quando a pessoa usa transporte público.",
-  },
-  {
-    categoria: "certidao_casamento",
-    grupo: "se_tiver",
-    exigencia: "se_aplicar",
   },
 ];
 

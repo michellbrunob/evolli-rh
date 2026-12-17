@@ -37,7 +37,7 @@
  * nenhuma ampliação. Os itens em desenvolvimento aparecem para todos porque
  * não abrem nada.
  */
-import { IconeFolha, type IconeDoEcossistema } from "../ui/icones";
+import type { IconeDoEcossistema } from "../ui/icones";
 
 /**
  * T211 — quem vê, no menu, as entradas da operação de pessoas (Colaboradores
@@ -200,11 +200,11 @@ export const MENU_LATERAL: readonly SecaoDoMenu[] = [
     lugar: "principal",
     entradas: [
       {
-        tipo: "em-desenvolvimento",
-        id: "folha-de-pagamento",
+        // T258 — Folha de Pagamento: módulo real (RH e DP, pelo mapa; o
+        // master técnico não vê conteúdo remuneratório).
+        tipo: "modulo",
+        grupo: "Folha de Pagamento",
         rotulo: "Folha de Pagamento",
-        icone: IconeFolha,
-        papeis: PAPEIS_OPERACAO_DE_PESSOAS,
       },
       {
         // T215 — Benefícios: módulo real (RH e DP, pelo mapa).

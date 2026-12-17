@@ -141,6 +141,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         // T215 — Políticas de férias, a mesma capacidade da ficha.
         "Políticas de férias",
         "Jornada",
+        // T258 — Folha de Pagamento (grupo próprio, antes de Benefícios).
+        "Folha de Pagamento",
         // T215 — Benefícios (grupo próprio, depois de Jornada).
         "Benefícios",
         // T229 — Recrutamento (só RH e master): Vagas e Banco de talentos.
@@ -197,6 +199,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         // T215 — Políticas de férias, a mesma capacidade da ficha.
         "Políticas de férias",
         "Jornada",
+        // T258 — Folha de Pagamento (grupo próprio, antes de Benefícios).
+        "Folha de Pagamento",
         // T215 — Benefícios (grupo próprio, depois de Jornada).
         "Benefícios",
         // T216 — Pesquisas (grupo próprio, depois de Benefícios).
@@ -237,6 +241,8 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
         "Importar planilha",
         "Políticas de férias",
         "Jornada",
+        // T258 — Folha de Pagamento (master = cargo de confiança).
+        "Folha de Pagamento",
         "Benefícios",
         // T229 — Recrutamento.
         "Vagas",
@@ -285,7 +291,17 @@ describe("T162 — o Hub oferece só o que o servidor autoriza", () => {
     ],
     // T238 — Suporte para todo papel do painel; o colaborador não tem.
     // T241 — o Roadmap também.
-    ["financeiro", ["Suporte", "Segurança", "Roadmap", "Configurações"]],
+    // T258 — a Folha de Pagamento, só leitura (14/12/2026).
+    [
+      "financeiro",
+      [
+        "Folha de Pagamento",
+        "Suporte",
+        "Segurança",
+        "Roadmap",
+        "Configurações",
+      ],
+    ],
     ["colaborador", ["Segurança", "Configurações"]],
     ["auditor", ["Suporte", "Segurança", "Roadmap", "Configurações"]],
     ["dpo", ["Suporte", "Segurança", "Roadmap", "Configurações"]],
@@ -438,7 +454,7 @@ describe("T163/T189 — quem troca de empresa, e quem não troca", () => {
     montar({ papel: "rh" });
     const botao = await botaoDaEmpresa();
     expect(botao).toHaveTextContent("Empresa B");
-    expect(botao).toHaveTextContent("Código EMPB");
+    expect(botao).not.toHaveTextContent("Código");
     await abrirListaDeEmpresas();
     const lista = screen.getByRole("list", { name: "Empresas da conta" });
     expect(
@@ -649,8 +665,8 @@ describe("T162 — acessibilidade e estrutura", () => {
     // T218 — e Desenvolvimento: 22. T224 — e o Portal do colaborador: 23.
     // T229 — e Vagas e Banco de talentos: 25. T230 — e o Organograma: 26.
     // T232 — e a Página de carreiras: 27. T234 — e o Calendário: 28.
-    // T238 — e o Suporte: 29. T241 — e o Roadmap: 30.
-    await waitFor(() => expect(cartoesVisiveis().length).toBe(30));
+    // T238 — e o Suporte: 29. T241 — e o Roadmap: 30. T258 — e a Folha: 31.
+    await waitFor(() => expect(cartoesVisiveis().length).toBe(31));
     // T210 — Aparência fica fora do Hub (preferência de conta); T227 —
     // Novidades também.
     for (const destino of capacidadeFuncionalDe("rh").filter(

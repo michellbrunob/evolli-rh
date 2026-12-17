@@ -37,6 +37,7 @@ import {
   DocumentCopy,
   DocumentDownload,
   DocumentText,
+  Calculator,
   DocumentUpload,
   Devices,
   Edit2,
@@ -250,6 +251,8 @@ export const IconeBolo = decorativo(Cake, "Bulk");
 export const IconeEditar = decorativo(Edit2, "Bulk");
 export const IconeAdicionarPessoa = decorativo(UserAdd, "Bulk");
 export const IconePlanilha = decorativo(DocumentText, "Bulk");
+/** T258 (entrega 4) — calcular INSS e IRRF de conferência. */
+export const IconeCalculadora = decorativo(Calculator, "Bulk");
 export const IconeSucesso = decorativo(TickCircle, "Bulk");
 /** T212 — baixar um modelo de arquivo. */
 export const IconeBaixarArquivo = decorativo(DocumentDownload, "Bulk");

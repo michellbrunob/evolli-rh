@@ -578,6 +578,19 @@
   gap: var(--space-xs);
 }
 
+/* T258 — o descanso que a falta leva junto. */
+.ausencias-gaveta__dsr {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+  cursor: pointer;
+}
+
+.ausencias-gaveta__dsr > span {
+  display: grid;
+  gap: 0.125rem;
+}
+
 .ausencias-gaveta__interruptor {
   position: relative;
   flex: none;

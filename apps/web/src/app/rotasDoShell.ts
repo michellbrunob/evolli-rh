@@ -42,6 +42,7 @@
 
 import { rotaDePesquisasDoFragmento } from "../screens/pesquisas/rotasDePesquisas";
 import { rotaDeSuporteDoFragmento } from "../screens/suporte/rotasDeSuporte";
+import { rotaDaFolhaDoFragmento } from "../screens/folha/rotasDaFolha";
 import { rotaDeDesenvolvimentoDoFragmento } from "../screens/desenvolvimento/rotasDeDesenvolvimento";
 import {
   destinoDaRotaDeRecrutamento,
@@ -60,6 +61,8 @@ const ROTA_POR_DESTINO: Readonly<Record<string, string>> = {
   "politicas-ferias": "#/pessoas/politicas-ferias",
   // T215 — o módulo Benefícios (as subtelas vivem dentro dele).
   beneficios: "#/beneficios",
+  // T258 — a Folha de Pagamento (as subtelas vivem dentro dela).
+  "folha-de-pagamento": "#/folha",
   // T224 — o Portal do colaborador, lado do RH (o do colaborador é
   // `#/portal/...`, fora do shell do RH).
   "portal-colaborador": "#/portal-do-colaborador",
@@ -790,6 +793,8 @@ export function destinoDaRota(fragmento: string): string | null {
   if (paginaDoPortalRh(fragmento) !== null) return "portal-colaborador";
   // T238 — toda tela do Suporte (lista, novo, chamado).
   if (rotaDeSuporteDoFragmento(fragmento) !== null) return "suporte";
+  // T258 — toda tela da Folha (ano, competência, prévia, configuração).
+  if (rotaDaFolhaDoFragmento(fragmento) !== null) return "folha-de-pagamento";
   const alternativa = ROTAS_ALTERNATIVAS[fragmento];
   if (alternativa) return alternativa;
   if (fichaDaRota(fragmento) !== null) return "pessoas";

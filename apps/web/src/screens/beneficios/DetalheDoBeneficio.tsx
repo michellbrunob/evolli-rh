@@ -6,6 +6,7 @@
  * Sem Folha no Evolli, toda competência é "valores previstos".
  */
 import { Esqueleto } from "../../ui/movimento";
+import { useAvisar } from "../../ui/avisos";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as RadixMenu from "@radix-ui/react-dropdown-menu";
 import type {
@@ -104,7 +105,6 @@ export function DetalheDoBeneficio({
   beneficioId,
   podeEditar,
   competenciaInicial,
-  avisoInicial,
   onVoltar,
   onEditar,
   onAdicionar,
@@ -118,7 +118,6 @@ export function DetalheDoBeneficio({
   readonly beneficioId: string;
   readonly podeEditar: boolean;
   readonly competenciaInicial: string;
-  readonly avisoInicial: string | null;
   readonly onVoltar: (mensagem?: string) => void;
   readonly onEditar: (base: BeneficioApi) => void;
   readonly onAdicionar: (nome: string) => void;
@@ -135,7 +134,9 @@ export function DetalheDoBeneficio({
   const [falhou, setFalhou] = useState(false);
   const [aba, setAba] = useState<"pessoas" | "historico">("pessoas");
   const [historico, setHistorico] = useState<HistoricoApi | null>(null);
-  const [aviso, setAviso] = useState<string | null>(avisoInicial);
+  // Em linha só as falhas; o êxito vai ao aviso flutuante (T247, AJ-24).
+  const [aviso, setAviso] = useState<string | null>(null);
+  const avisar = useAvisar();
   const [edicoes, setEdicoes] = useState<Record<string, Edicao>>({});
   const [salvando, setSalvando] = useState(false);
   const [busca, setBusca] = useState("");
@@ -296,7 +297,8 @@ export function DetalheDoBeneficio({
       );
       const n = nEdicoes;
       setEdicoes({});
-      setAviso(
+      setAviso(null);
+      avisar(
         `Valores de ${formatarMesReferencia(competencia)} salvos para ${nPessoas(n)}.`,
       );
       await carregar();
@@ -474,7 +476,7 @@ export function DetalheDoBeneficio({
                   <DropdownMenuItem
                     onSelect={async () => {
                       await servico.reativarBeneficio(b.id);
-                      setAviso(`${b.nome} reativado.`);
+                      avisar(`${b.nome} reativado.`);
                       await carregar();
                     }}
                   >
@@ -1116,7 +1118,7 @@ export function DetalheDoBeneficio({
             setJanela(null);
             if (janela === "excluir") onVoltar(mensagem);
             else {
-              setAviso(mensagem);
+              avisar(mensagem);
               await carregar();
             }
           }}
@@ -1135,7 +1137,7 @@ export function DetalheDoBeneficio({
           onFeito={async (mensagem) => {
             setJanela(null);
             setSelecionados([]);
-            setAviso(mensagem);
+            avisar(mensagem);
             await carregar();
           }}
         />
@@ -1167,7 +1169,7 @@ export function DetalheDoBeneficio({
           onFechar={() => setDependentesDe(null)}
           onFeito={async (mensagem) => {
             setDependentesDe(null);
-            setAviso(mensagem);
+            avisar(mensagem);
             await carregar();
           }}
         />
@@ -1190,7 +1192,7 @@ export function DetalheDoBeneficio({
                   b.id,
                   aRemover.colaboradorId,
                 );
-                setAviso(
+                avisar(
                   `${aRemover.nome} saiu do benefício a partir de ${formatarMesReferencia(competenciaDoMesAtual())}.`,
                 );
                 setARemover(null);

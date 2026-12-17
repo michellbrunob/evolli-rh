@@ -179,6 +179,7 @@ import { ComentarioColaboradorService } from "./comentarios/comentario-colaborad
     BeneficiosService,
     DependentesService,
     DocumentoColaboradorService,
+    AvisoDeHoleriteService,
     HistoricoSalarialService,
     DadosPessoaisColaboradorService,
     ContatoColaboradorService,

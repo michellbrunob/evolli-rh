@@ -58,6 +58,7 @@ import {
   VARIANTE_DO_STATUS,
 } from "./textosDoPortal";
 import { IntervaloNoCalendario } from "./IntervaloNoCalendario";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import "./FeriasPortal.css";
 
 type Filtro = "todos" | "abertos" | "concluidos";
@@ -108,16 +109,26 @@ const LIMITE_DO_RECADO = 500;
 const dias = (n: number) => plural(n, "dia", "dias");
 
 export function FeriasPortal() {
+  // T247 (AJ-24): a tela montada sozinha (testes) ganha o próprio provedor.
+  return (
+    <GarantirAvisos>
+      <FeriasPortalInterno />
+    </GarantirAvisos>
+  );
+}
+
+function FeriasPortalInterno() {
   const { celular, recarregarPerfil } = usePortal();
   const carga = useCarga(obterFerias);
   const [pedindo, setPedindo] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const avisar = useAvisar();
 
   const aoEnviar = () => {
     setPedindo(false);
-    setAviso(
-      "Pedido enviado. Ele aparece em Seus pedidos e o RH responde por aqui.",
-    );
+    // T247 (AJ-24): êxito no aviso flutuante.
+    avisar("Pedido enviado.", {
+      texto: "Ele aparece em Seus pedidos e o RH responde por aqui.",
+    });
     carga.recarregar();
     recarregarPerfil();
   };
@@ -137,11 +148,6 @@ export function FeriasPortal() {
           )
         }
       />
-      {aviso ? (
-        <p className="ferias-portal__aviso" role="status">
-          {aviso}
-        </p>
-      ) : null}
       {carga.estado === "falha" ? (
         <FalhaAoCarregar onTentar={carga.recarregar} />
       ) : !carga.dados ? (

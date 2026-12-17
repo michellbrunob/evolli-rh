@@ -3714,13 +3714,15 @@ Integrada em `main` pela PR #237 (squash `3963f23d`, 10/12/2026); convergida no 
 
 **Decisão:** [t246-senha-minimo-8.md](../docs/decisions/t246-senha-minimo-8.md).
 
-## Ajustes da 1ª revisão da homologação pelo RH — T247 (em andamento; sem PR)
+## Ajustes da 1ª revisão da homologação pelo RH — T247 (integrada; PR #246)
 
-| Tarefa | Estado           | Escopo                                                                                     |
-| ------ | ---------------- | ------------------------------------------------------------------------------------------ |
-| T247   | **Em andamento** | Ajustes e otimizações apontados pelo RH na homologação; fecha com nova versão e Novidades. |
+| Tarefa | Estado        | Escopo                                                                                     |
+| ------ | ------------- | ------------------------------------------------------------------------------------------ |
+| T247   | **Integrada** | Ajustes e otimizações apontados pelo RH na homologação; fecha com nova versão e Novidades. |
 
-Em andamento na própria branch (`claude/t247-ajustes-homologacao-rh`), em paralelo à T248.
+Integrada em `main` pela PR #246 (squash `2aa81161`, 15/12/2026); convergida no primeiro commit da T261.
+
+**Decisão:** [t247-ajustes-homologacao-rh.md](../docs/decisions/t247-ajustes-homologacao-rh.md).
 
 ## Animação própria no painel da tela de entrada — T248 (integrada; PR #238)
 
@@ -3766,7 +3768,7 @@ Integrada em `main` pela PR #240 (squash `30ed16a4`, 11/12/2026); convergida no 
 | ------ | ------------- | ----------------------------------------------------------------------------------------------- |
 | T252   | **Integrada** | Abertura com a marca pulsando e barra no topo, esqueleto, anel nos botões e barra de progresso. |
 
-Integrada em `main` pela PR #241 (squash `237074aa`, 14/12/2026); convergida no primeiro commit da T254.
+Integrada em `main` pela PR #241 (squash `237074aa`, 14/12/2026); convergida no primeiro commit da T261.
 
 **Decisão:** [t252-animacoes-de-espera.md](../docs/decisions/t252-animacoes-de-espera.md).
 
@@ -3778,10 +3780,64 @@ Integrada em `main` pela PR #241 (squash `237074aa`, 14/12/2026); convergida no 
 
 Em andamento na própria branch (`claude/t253-sessoes-no-sistema`).
 
-## Dependências de produção: correções na mesma versão principal — T254 (em andamento; sem PR)
+## Dependências de produção — T254 (em revisão; PR #242)
 
-| Tarefa | Estado           | Escopo                                                                                     |
-| ------ | ---------------- | ------------------------------------------------------------------------------------------ |
-| T254   | **Em andamento** | Alertas confirmados um a um; overrides só dentro da versão principal; majors para decisão. |
+| Tarefa | Estado         | Escopo                                                                                     |
+| ------ | -------------- | ------------------------------------------------------------------------------------------ |
+| T254   | **Em revisão** | Alertas confirmados um a um; overrides só dentro da versão principal; majors para decisão. |
 
 **Decisão:** [t254-dependencias-producao.md](../docs/decisions/t254-dependencias-producao.md).
+
+## E2E: contagem global da fila e teto de processos — T255 (em revisão; PR #243)
+
+| Tarefa | Estado         | Escopo                                                                  |
+| ------ | -------------- | ----------------------------------------------------------------------- |
+| T255   | **Em revisão** | Reuniões 1:1 compara a fila antes e depois; teto de 4 processos no e2e. |
+
+## Nodemailer 6 → 10 — T256 (em revisão; PR #244)
+
+| Tarefa | Estado         | Escopo                                         |
+| ------ | -------------- | ---------------------------------------------- |
+| T256   | **Em revisão** | `nodemailer` 10.6.6 na API, na própria branch. |
+
+## Ciclo de avaliação (plano) — T257 (aberta; sem PR)
+
+| Tarefa | Estado     | Escopo                                |
+| ------ | ---------- | ------------------------------------- |
+| T257   | **Aberta** | Planejamento, na própria branch dela. |
+
+## Folha de Pagamento — T258 (integrada; PR #249)
+
+| Tarefa | Estado        | Escopo                                                                                                                                        |
+| ------ | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| T258   | **Integrada** | Folha por competência: planilha, colunas, INSS e IRRF para conferência, faltas e DSR, conferência, fechamento, reabertura e holerites em PDF. |
+
+Integrada em `main` pela PR #249 (squash `7fded2ea`, 17/12/2026); convergida na atualização das PRs
+#242 a #245 e #247 com a `main`. Validada na cópia de homologação.
+
+Aguardam a contabilidade e o DP: tabela do INSS de 2027, regra de faltas e DSR, salário
+proporcional, PLR, dependentes no IR e o PDF real de holerite.
+
+**Decisão:** [t258-folha-de-pagamento.md](../docs/decisions/t258-folha-de-pagamento.md).
+
+## Ambiente da API conferido na subida — T259 (em revisão; PR #245)
+
+| Tarefa | Estado         | Escopo                                                                 |
+| ------ | -------------- | ---------------------------------------------------------------------- |
+| T259   | **Em revisão** | Aviso no log da subida para variável fora da forma, na própria branch. |
+
+## Testes da web sem avisos do React e do jsdom — T260 (em revisão; PR #247)
+
+| Tarefa | Estado         | Escopo                                                  |
+| ------ | -------------- | ------------------------------------------------------- |
+| T260   | **Em revisão** | Suíte da web sem avisos no log, na própria branch dela. |
+
+## Aviso de versão nova sem configuração — T261 (integrada; PR #248)
+
+| Tarefa | Estado        | Escopo                                                                              |
+| ------ | ------------- | ----------------------------------------------------------------------------------- |
+| T261   | **Integrada** | O build grava a própria versão e o aviso lê dali; data da versão igual à Novidades. |
+
+Integrada em `main` pela PR #248 (squash `03f481c3`, 17/12/2026); convergida na atualização da T258 com a `main`.
+
+**Decisão:** [t261-aviso-nova-versao.md](../docs/decisions/t261-aviso-nova-versao.md).

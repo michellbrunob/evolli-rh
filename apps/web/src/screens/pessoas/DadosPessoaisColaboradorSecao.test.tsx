@@ -354,9 +354,12 @@ describe("T181 — edição dos dados pessoais na ficha", () => {
     fireEvent.change(campo(/^Sexo/), { target: { value: "masculino" } });
     fireEvent.change(campo(/^Estado civil/), { target: { value: "   " } });
     fireEvent.click(botao("Salvar dados pessoais"));
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText("Dados pessoais salvos."),
-    ).toBeInTheDocument();
+      (await screen.findByText("Dados pessoais salvos.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
     expect(registrarDadosPessoaisDoColaborador).toHaveBeenCalledTimes(1);
     const [id, corpo] = vi.mocked(registrarDadosPessoaisDoColaborador).mock
       .calls[0]!;
@@ -576,7 +579,10 @@ describe("T181 — edição do endereço na ficha", () => {
     fireEvent.change(campo(/^Número/), { target: { value: "200" } });
     fireEvent.change(campo(/^Complemento/), { target: { value: "Sala 3" } });
     fireEvent.click(botao("Salvar endereço"));
-    expect(await screen.findByText("Endereço salvo.")).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Endereço salvo.")).closest(".aviso-flutuante"),
+    ).not.toBeNull();
     const corpo = vi.mocked(registrarDadosPessoaisDoColaborador).mock
       .calls[0]![1];
     expect(corpo).toEqual({

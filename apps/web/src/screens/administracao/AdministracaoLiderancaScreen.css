@@ -46,17 +46,6 @@
   color: var(--status-info-ink);
 }
 
-.admin-lideranca__sucesso {
-  margin: 0;
-  min-width: 0;
-  padding: var(--space-xs) var(--space-sm);
-  border: 1px solid var(--status-success-border);
-  border-radius: var(--radius-sm);
-  background: var(--status-success-surface);
-  color: var(--status-success-ink);
-  font-size: var(--text-caption);
-}
-
 .admin-lideranca__erro {
   display: flex;
   flex-wrap: wrap;

@@ -81,3 +81,20 @@ export function formatarInteiro(n: number): string {
     String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ".")
   );
 }
+
+/**
+ * T247 (AJ-24) — número com casas fixas, vírgula decimal e ponto de milhar
+ * (`1.234,5`), sem depender do navegador. Negativo com o sinal de menos
+ * tipográfico; o que arredonda para zero sai sem sinal.
+ */
+export function formatarDecimal(n: number, casas = 1): string {
+  const escala = 10 ** casas;
+  const absoluto = Math.round(Math.abs(n) * escala) / escala;
+  const [inteiro = "0", fracao] = absoluto.toFixed(casas).split(".");
+  const sinal = n < 0 && absoluto !== 0 ? "−" : "";
+  return (
+    sinal +
+    inteiro.replace(/\B(?=(\d{3})+(?!\d))/g, ".") +
+    (fracao ? `,${fracao}` : "")
+  );
+}

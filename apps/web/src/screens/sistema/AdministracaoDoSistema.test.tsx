@@ -403,6 +403,12 @@ describe("T221 — as seções", () => {
       senha: "senha-sintetica",
       destinosPermitidos: ["ana@example.test", "@example.test"],
     });
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Configuração salva.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
     await waitFor(() =>
       expect((screen.getByLabelText("Senha") as HTMLInputElement).value).toBe(
         "",

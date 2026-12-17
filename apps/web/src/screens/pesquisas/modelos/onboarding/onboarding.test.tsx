@@ -1378,9 +1378,12 @@ describe("T216 — perguntas do onboarding publicado (nova versão)", () => {
     expect((secoes as typeof SECOES)[0]!.perguntas[0]!.texto).toBe(
       "A integração me ajudou.",
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText("Perguntas salvas · 1 nova versão criada."),
-    ).toBeInTheDocument();
+      (
+        await screen.findByText("Perguntas salvas · 1 nova versão criada.")
+      ).closest(".aviso-flutuante"),
+    ).not.toBeNull();
   });
 
   it("sem respostas, o aviso é outro; sem permissão, não há a aba", async () => {

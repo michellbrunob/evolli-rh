@@ -33,6 +33,7 @@ import {
 } from "./documentosDoColaborador";
 import { sugestoesPara, type SugestaoDeTipo } from "./sugestoesDeTipos";
 import { Esqueleto } from "../../../ui/movimento";
+import { GarantirAvisos, useAvisar } from "../../../ui/avisos";
 
 /**
  * T217 — catálogo de tipos de documento próprios da empresa (RH e DP):
@@ -187,7 +188,18 @@ export function conferirRascunhoDoTipo(r: {
   return null;
 }
 
-export function TiposDeDocumentoDaEmpresa({
+/** T247 (AJ-24): montada sozinha (testes), ganha o próprio aviso flutuante. */
+export function TiposDeDocumentoDaEmpresa(
+  props: TiposDeDocumentoDaEmpresaProps,
+) {
+  return (
+    <GarantirAvisos>
+      <TiposDeDocumentoDaEmpresaInterna {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function TiposDeDocumentoDaEmpresaInterna({
   aberto,
   onFechar,
   novoNoGrupo = null,
@@ -203,7 +215,10 @@ export function TiposDeDocumentoDaEmpresa({
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
+  // T247 (AJ-24): o êxito vai no aviso flutuante do sistema; aqui, em linha,
+  // só a falha (inclusive a parcial: tipo salvo, arquivo para baixar não).
   const [aviso, setAviso] = useState("");
+  const avisar = useAvisar();
   /** T217 (5ª revisão) — o tipo à espera da confirmação de arquivar. */
   const [arquivando, setArquivando] =
     useState<TipoDocumentoPersonalizadoApi | null>(null);
@@ -334,11 +349,14 @@ export function TiposDeDocumentoDaEmpresa({
         modo.tipo === "editar"
           ? `${entrada.nome}: alterações salvas.`
           : `${entrada.nome}: tipo adicionado.`;
-      setAviso(
-        falhaDoModelo
-          ? `${base} O arquivo para baixar não foi salvo: ${falhaDoModelo}`
-          : base,
-      );
+      if (falhaDoModelo) {
+        setAviso(
+          `${base} O arquivo para baixar não foi salvo: ${falhaDoModelo}`,
+        );
+      } else {
+        setAviso("");
+        avisar(base);
+      }
       onMudou();
       await carregar();
       if (novoNoGrupo && modo.tipo === "novo") {
@@ -357,7 +375,8 @@ export function TiposDeDocumentoDaEmpresa({
     setSalvando(true);
     try {
       await arquivarTipoDeDocumento(alvo.id, !alvo.arquivado);
-      setAviso(
+      setAviso("");
+      avisar(
         alvo.arquivado
           ? `${alvo.nome}: reativado.`
           : `${alvo.nome}: arquivado. ${jaEnviados(alvo)} continuam na ficha.`,

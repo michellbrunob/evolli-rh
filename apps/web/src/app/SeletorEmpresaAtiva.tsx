@@ -84,12 +84,12 @@ export interface EmpresaAtivaExibida {
   readonly cnpj?: string | null;
 }
 
-/** T209 — a linha de baixo: o CNPJ com máscara, ou o código. */
-function identificacao(empresa: {
-  readonly codigo: string;
-  readonly cnpj?: string | null;
-}): string {
-  return empresa.cnpj ? formatarCnpj(empresa.cnpj) : `Código ${empresa.codigo}`;
+/**
+ * T209 — a linha de baixo: o CNPJ com máscara. T247 (AJ-11): sem CNPJ, nada
+ * (o código da empresa não aparece na interface).
+ */
+function identificacao(empresa: { readonly cnpj?: string | null }): string {
+  return empresa.cnpj ? formatarCnpj(empresa.cnpj) : "";
 }
 
 export type EstadoOpcoesDeEmpresa =
@@ -525,13 +525,13 @@ export function SeletorEmpresaAtiva({
         </span>
       ) : null}
       <span className="seletor-empresa__textos">
-        {/* T209 — à vista, só nome e código; o rótulo segue no nome
+        {/* T209 — à vista, só nome e CNPJ; o rótulo segue no nome
             acessível. */}
         <span className="seletor-empresa__rotulo seletor-empresa__oculto">
           Empresa ativa
         </span>
         <span className="seletor-empresa__nome">{nomeExibido}</span>
-        {empresaAtiva ? (
+        {empresaAtiva && identificacao(empresaAtiva) ? (
           <span className="seletor-empresa__codigo">
             {identificacao(empresaAtiva)}
           </span>
@@ -723,9 +723,11 @@ export function SeletorEmpresaAtiva({
                         <span className="seletor-empresa__opcao-nome">
                           {empresa.nome}
                         </span>
-                        <span className="seletor-empresa__opcao-codigo">
-                          {identificacao(empresa)}
-                        </span>
+                        {identificacao(empresa) ? (
+                          <span className="seletor-empresa__opcao-codigo">
+                            {identificacao(empresa)}
+                          </span>
+                        ) : null}
                       </span>
                       {atual ? (
                         <span className="seletor-empresa__atual">

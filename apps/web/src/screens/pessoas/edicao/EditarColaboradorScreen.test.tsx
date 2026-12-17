@@ -188,6 +188,10 @@ const CONTRATO = {
   registroProfissional: "123456/SP",
   dependentesIrrf: 1,
   pensaoAlimenticiaPercentual: null as string | null,
+  auxilioMobilidade: null as string | null,
+  auxilioEducacao: null as string | null,
+  auxilioAlimentacao: null as string | null,
+  auxilioHomeOffice: null as string | null,
 };
 
 function respostaDoContrato(
@@ -532,6 +536,20 @@ describe("T215 — Editar colaborador: como a referência (2026-11-26)", () => {
     );
   });
 
+  it("T247 (AJ-12) — e-mail, telefones e nascimento com o ícone dentro do campo", async () => {
+    montar("dados-basicos");
+    await screen.findByDisplayValue("Pedro Teste");
+    for (const nome of [
+      "E-mail pessoal",
+      "Telefone pessoal",
+      "Telefone do contato",
+      "Data de nascimento",
+    ]) {
+      const caixa = campo(nome).parentElement!;
+      expect(caixa, nome).toHaveClass("cadastro-etapas__com-icone");
+    }
+  });
+
   it("R$ e % ficam dentro do campo", async () => {
     montar("dados-profissionais");
     await screen.findByDisplayValue("5.000,00");
@@ -673,9 +691,11 @@ describe("T215 — Editar colaborador: Dados básicos", () => {
     expect(
       await within(rodape()).findByText("Última alteração em 23/11/2026"),
     ).toBeInTheDocument();
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Alterações salvas.",
-    );
+    const aviso = await screen.findByRole("status");
+    expect(aviso).toHaveTextContent("Alterações salvas.");
+    // T247 (AJ-23): o aviso flutuante no canto, e não um texto depois do
+    // rodapé fixo (fora da tela).
+    expect(aviso).toHaveClass("aviso-flutuante");
   });
 
   it("telefone pessoal vai aos contatos, no formato do servidor", async () => {
@@ -925,6 +945,15 @@ describe("T215 — Editar colaborador: Dados profissionais", () => {
     expect(campo("Data de admissão")).toHaveValue("05/01/2026");
     expect(campo("Jornada de trabalho")).toHaveValue("44");
     expect(campo("Escala de trabalho")).toHaveTextContent("5x2");
+    // T247 (AJ-16) — a escala abre com busca, como no cadastro.
+    fireEvent.click(campo("Escala de trabalho"));
+    expect(
+      screen.getByRole("searchbox", { name: "Buscar escala" }),
+    ).toHaveFocus();
+    fireEvent.keyDown(
+      screen.getByRole("searchbox", { name: "Buscar escala" }),
+      { key: "Escape" },
+    );
     expect(campo("Matrícula")).toHaveValue("0042");
     expect(campo("Salário bruto")).toHaveValue("5.000,00");
     expect(campo("Salário líquido")).not.toHaveValue("");
@@ -998,6 +1027,10 @@ describe("T215 — Editar colaborador: Dados profissionais", () => {
         registroProfissional: "123456/SP",
         dependentesIrrf: 1,
         pensaoAlimenticiaPercentual: "12.5",
+        auxilioMobilidade: null,
+        auxilioEducacao: null,
+        auxilioAlimentacao: null,
+        auxilioHomeOffice: null,
         matricula: "0042",
       }),
     );
@@ -1187,5 +1220,39 @@ describe("T224 — Dados bancários e Formação: o que veio do Portal", () => {
     expect(
       screen.getByText(/aprova em Portal do colaborador/),
     ).toBeInTheDocument();
+  });
+});
+
+describe("T247 (AJ-13) — auxílios não tributáveis na edição", () => {
+  it("o auxílio digitado entra no salário final e vai no contrato; os outros vão vazios", async () => {
+    montar("dados-profissionais");
+    await screen.findByDisplayValue("5.000,00");
+    const liquido = campo("Salário líquido") as HTMLInputElement;
+    const final = campo("Salário final") as HTMLInputElement;
+    expect(final).toHaveAttribute("readonly");
+    expect(final.value).toBe(liquido.value);
+    fireEvent.change(campo("Auxílio home office"), {
+      target: { value: "150,75" },
+    });
+    const emReais = (t: string) =>
+      Number(t.replace(/\./g, "").replace(",", "."));
+    expect(emReais(final.value)).toBeCloseTo(
+      emReais(liquido.value) + 150.75,
+      2,
+    );
+    fireEvent.click(
+      within(rodape()).getByRole("button", { name: "Salvar alterações" }),
+    );
+    await waitFor(() =>
+      expect(registrarContratoDoColaborador).toHaveBeenCalledWith(
+        ID,
+        expect.objectContaining({
+          auxilioMobilidade: null,
+          auxilioEducacao: null,
+          auxilioAlimentacao: null,
+          auxilioHomeOffice: "150.75",
+        }),
+      ),
+    );
   });
 });

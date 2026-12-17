@@ -61,6 +61,7 @@ import { plural } from "../../../format/plural";
 import { FotoDoColaborador } from "../FotoDoColaborador";
 import { iniciaisDe } from "../iniciais";
 import "./FeriasEAusencias.css";
+import { GarantirAvisos, useAvisar } from "../../../ui/avisos";
 
 const TAMANHO_DA_PAGINA = 20;
 
@@ -209,13 +210,7 @@ const ENCERRADAS: ReadonlySet<StatusAusencia> = new Set([
   "recusada",
 ]);
 
-export function FeriasEAusenciasAba({
-  servico,
-  podeRegistrar,
-  podeDecidir,
-  onIndicadores,
-  onPoliticas,
-}: {
+interface FeriasEAusenciasAbaProps {
   readonly servico: ServicoDeAusencias;
   /** RH e DP registram; quem só lê vê a lista. */
   readonly podeRegistrar: boolean;
@@ -223,7 +218,24 @@ export function FeriasEAusenciasAba({
   /** Os cartões moram acima das abas: quem monta a página os desenha. */
   readonly onIndicadores?: (indicadores: IndicadoresDeAusencias) => void;
   readonly onPoliticas?: () => void;
-}) {
+}
+
+/** T247 (AJ-24): montada sozinha (testes), ganha o próprio aviso flutuante. */
+export function FeriasEAusenciasAba(props: FeriasEAusenciasAbaProps) {
+  return (
+    <GarantirAvisos>
+      <FeriasEAusenciasAbaInterna {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function FeriasEAusenciasAbaInterna({
+  servico,
+  podeRegistrar,
+  podeDecidir,
+  onIndicadores,
+  onPoliticas,
+}: FeriasEAusenciasAbaProps) {
   const [buscaDigitada, setBuscaDigitada] = useState("");
   const [busca, setBusca] = useState("");
   const [periodo, setPeriodo] = useState<FiltroPeriodo | "">("");
@@ -237,7 +249,14 @@ export function FeriasEAusenciasAba({
   );
   const [releitura, setReleitura] = useState(0);
   const [gavetaAberta, setGavetaAberta] = useState(false);
+  // T247 (AJ-24): o êxito vai no aviso flutuante do sistema; em linha, só a
+  // falha (inclusive a parcial do anexo).
   const [aviso, setAviso] = useState("");
+  const avisar = useAvisar();
+  const avisarExito = (texto: string) => {
+    setAviso("");
+    avisar(texto);
+  };
   // Como a referência: Responder, Editar e Excluir no ⋯ da linha.
   const [respondendo, setRespondendo] = useState<AusenciaApi | null>(null);
   const [editando, setEditando] = useState<AusenciaApi | null>(null);
@@ -293,7 +312,7 @@ export function FeriasEAusenciasAba({
     try {
       await servico.excluir(a.id);
       setAExcluir(null);
-      setAviso("Ausência excluída.");
+      avisarExito("Ausência excluída.");
       reler();
     } catch {
       setAviso("Não foi possível excluir. Tente de novo.");
@@ -552,7 +571,8 @@ export function FeriasEAusenciasAba({
         onRegistrada={() => undefined}
         onAlterada={(_alterada, avisoDoAnexo) => {
           setEditando(null);
-          setAviso(avisoDoAnexo ?? "Ausência alterada.");
+          if (avisoDoAnexo) setAviso(avisoDoAnexo);
+          else avisarExito("Ausência alterada.");
           reler();
         }}
       />
@@ -563,7 +583,7 @@ export function FeriasEAusenciasAba({
         onFechar={() => setRespondendo(null)}
         onRespondida={(texto) => {
           setRespondendo(null);
-          setAviso(texto);
+          avisarExito(texto);
           reler();
         }}
       />
@@ -608,7 +628,8 @@ export function FeriasEAusenciasAba({
         onFechar={() => setGavetaAberta(false)}
         onRegistrada={(_nova, avisoDoAnexo) => {
           setGavetaAberta(false);
-          setAviso(avisoDoAnexo ?? "Ausência registrada.");
+          if (avisoDoAnexo) setAviso(avisoDoAnexo);
+          else avisarExito("Ausência registrada.");
           reler();
         }}
       />

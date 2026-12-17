@@ -100,23 +100,25 @@
  * aposentado na T177: não coletava os campos obrigatórios. "Novo colaborador"
  * traz para esta página.
  */
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CadastroEmEtapas,
+  CaixaComIcone,
   LinhaDoCadastro,
   SecaoDoCadastro,
+  textoDaIdade,
 } from "../../components/cadastro/CadastroEmEtapas";
 import {
   Button,
   CampoMascarado,
   FormActions,
-  FormField,
   Modal,
   PageHeader,
   StatusBadge,
   Surface,
 } from "../../components";
 import { IconeSucesso } from "../../ui/icones";
+import { ListaDeEscolha } from "../../ui";
 import {
   type AdmissaoRegistradaApi,
   type AdmitirColaboradorDto,
@@ -149,6 +151,11 @@ import {
   formatarReais,
   lerValorEmReais,
 } from "./salarioLiquido";
+import {
+  AUXILIOS_NAO_TRIBUTAVEIS,
+  ajudaDoAuxilio,
+  salarioFinal,
+} from "./auxiliosNaoTributaveis";
 import { completarReais, mascararReais } from "../../format/moeda";
 import {
   type TabelaHorarioApi,
@@ -196,20 +203,22 @@ import {
   normalizarTelefone,
   validarContatos,
 } from "./contatosColaborador";
-import {
-  ModalReferenciaRapida,
-  type ReferenciaCriada,
-  type TipoReferenciaRapida,
-} from "./ModalReferenciaRapida";
+import { type TipoReferenciaRapida } from "./ModalReferenciaRapida";
 import {
   ModalCriacaoInline,
   type TipoReferenciaInline,
 } from "./ModalCriacaoInline";
+import {
+  ModalGestaoReferencia,
+  type PedidoDeGestao,
+  type TipoReferenciaGerida,
+} from "./ModalGestaoReferencia";
 import { listaComE, useCepAssistido } from "./cepAssistido";
 import {
   type ListarReferencias,
   type ReferenciaEscolhida,
   rotuloDaReferenciaEscolhida,
+  rotuloNaLista,
   SeletorDeReferencia,
   TAMANHO_DA_PAGINA_DE_REFERENCIAS,
 } from "./SeletorDeReferencia";
@@ -269,11 +278,6 @@ const ROTULO_STATUS_ADMISSAO: Record<string, string> = {
   programada: "Programada para a data de admissão",
 };
 
-/** Rótulo de campo opcional: o "opcional" é parte do nome acessível. */
-function rotuloOpcional(rotulo: string): string {
-  return `${rotulo} (opcional)`;
-}
-
 /** Referência organizacional como aparece em seletor e resumo. */
 interface Referencia {
   readonly id: string;
@@ -281,9 +285,16 @@ interface Referencia {
   readonly nome: string;
 }
 
-/** `CÓDIGO — Nome`: nomes repetidos são permitidos, o código distingue. */
-function rotuloDaReferencia(referencia: Referencia): string {
-  return `${referencia.codigo} — ${referencia.nome}`;
+/**
+ * T247 (AJ-06) — só o nome, como no cadastro simples da referência. Quando
+ * outra referência da mesma lista tem o mesmo nome (cadastros antigos, feitos
+ * com código), o código entra entre parênteses só para diferenciar.
+ */
+function rotuloDaReferencia(
+  referencia: Referencia,
+  lista: readonly Referencia[] = [],
+): string {
+  return rotuloNaLista(referencia, lista);
 }
 
 /** Só o que está ativo vira opção (o servidor já filtra; aqui, por garantia). */
@@ -306,13 +317,6 @@ function comReferenciaNova<T extends Referencia>(
     ? [...sem, nova]
     : [...sem.slice(0, posicao), nova, ...sem.slice(posicao)];
 }
-
-/** T180 — nome acessível do "+" de cada seletor. */
-const ROTULO_DO_BOTAO_REFERENCIA: Record<TipoReferenciaRapida, string> = {
-  departamento: "Cadastrar novo departamento",
-  cargo: "Cadastrar novo cargo",
-  unidade: "Cadastrar nova unidade",
-};
 
 // T178 — preenchimento ASSISTIDO do endereço pelo CEP: a consulta e o que
 // fazer com a resposta ficam em `cepAssistido.ts` (T181), compartilhados com
@@ -351,6 +355,11 @@ type CampoErro =
   | "registroProfissional"
   | "dependentesIrrf"
   | "pensaoAlimenticiaPercentual"
+  // T247 (AJ-13) — auxílios não tributáveis.
+  | "auxilioMobilidade"
+  | "auxilioEducacao"
+  | "auxilioAlimentacao"
+  | "auxilioHomeOffice"
   // T183 — jornada de trabalho opcional (só o RH a vê).
   | "jornada"
   | "geral";
@@ -441,6 +450,10 @@ const CAMPOS_DA_ETAPA: readonly (readonly CampoErro[])[] = [
     "registroProfissional",
     "dependentesIrrf",
     "pensaoAlimenticiaPercentual",
+    "auxilioMobilidade",
+    "auxilioEducacao",
+    "auxilioAlimentacao",
+    "auxilioHomeOffice",
     "equipe",
     "lotacao",
     "jornada",
@@ -479,6 +492,13 @@ function idDoCampo(campo: CampoErro): string {
     `nova-admissao-${campo.replace(/[A-Z]/g, (l) => `-${l.toLowerCase()}`)}`
   );
 }
+
+/** T247 (AJ-16) — as escalas na lista com busca (nome + resumo). */
+const OPCOES_DA_ESCALA = OPCOES_ESCALA.map((o) => ({
+  valor: o.codigo,
+  rotulo: o.nome,
+  ...(o.descricao ? { descricao: o.descricao } : {}),
+}));
 
 const ID_DO_CAMPO = Object.fromEntries(
   ORDEM_DOS_ERROS.map((campo) => [campo, idDoCampo(campo)]),
@@ -828,6 +848,11 @@ interface Campos {
   registroProfissional: string;
   dependentesIrrf: string;
   pensaoAlimenticiaPercentual: string;
+  /** T247 (AJ-13) — auxílios não tributáveis, como digitados ("350,00"). */
+  auxilioMobilidade: string;
+  auxilioEducacao: string;
+  auxilioAlimentacao: string;
+  auxilioHomeOffice: string;
 }
 
 const CONTATOS_VAZIOS: ValoresContatos = {
@@ -835,6 +860,26 @@ const CONTATOS_VAZIOS: ValoresContatos = {
   celular: "",
   telefone: "",
 };
+
+/**
+ * T247 (AJ-07) — os campos do contrato da etapa 2. No rascunho vão no grupo
+ * `contrato` (o servidor recusa esses nomes dentro de `campos`).
+ */
+const CAMPOS_DO_CONTRATO = [
+  "nivel",
+  "gestorDiretoId",
+  "jornadaSemanalHoras",
+  "escala",
+  "salarioBruto",
+  "conselhoProfissional",
+  "registroProfissional",
+  "dependentesIrrf",
+  "pensaoAlimenticiaPercentual",
+  "auxilioMobilidade",
+  "auxilioEducacao",
+  "auxilioAlimentacao",
+  "auxilioHomeOffice",
+] as const satisfies readonly (keyof Campos)[];
 
 const CAMPOS_VAZIOS: Campos = {
   cargoNome: "",
@@ -847,6 +892,10 @@ const CAMPOS_VAZIOS: Campos = {
   registroProfissional: "",
   dependentesIrrf: "",
   pensaoAlimenticiaPercentual: "",
+  auxilioMobilidade: "",
+  auxilioEducacao: "",
+  auxilioAlimentacao: "",
+  auxilioHomeOffice: "",
   nome: "",
   matricula: "",
   tipo: "",
@@ -1230,11 +1279,6 @@ export function NovaAdmissaoScreen({
   /** Só a resposta mais recente de áreas vale (troca rápida de departamento). */
   const pedidoAreasRef = useRef(0);
   const sucessoTituloRef = useRef<HTMLHeadingElement | null>(null);
-  /** T180 — a referência em cadastro rápido; `null` com o modal fechado. */
-  const [referenciaEmCadastro, setReferenciaEmCadastro] =
-    useState<TipoReferenciaRapida | null>(null);
-  /** T180 — gatilho de uma vez só: devolver o foco ao seletor da referência. */
-  const focarSeletorRef = useRef<TipoReferenciaRapida | null>(null);
   /**
    * T180 (revisão) — versão da leitura de cada referência do cadastro rápido.
    * A criação e cada recarga a avançam, e a resposta de uma recarga só vale se
@@ -1252,11 +1296,14 @@ export function NovaAdmissaoScreen({
    */
   const [versaoDaBusca, setVersaoDaBusca] = useState<
     Record<TipoReferenciaInline, number>
-  >({ departamento: 0, cargo: 0, unidade: 0, centroCusto: 0 });
+  >({ departamento: 0, cargo: 0, unidade: 0, centroCusto: 0, area: 0 });
   /** T197 — a criação inline pedida num seletor; `null` sem confirmação. */
+  /** T247 (AJ-08) — lápis ou lixeira pedidos no seletor (só o RH). */
+  const [gestaoPedida, setGestaoPedida] = useState<PedidoDeGestao | null>(null);
   const [criacaoInline, setCriacaoInline] = useState<{
     tipo: TipoReferenciaInline;
     nome: string;
+    departamentoId?: string;
   } | null>(null);
   /** T197 — gatilho de uma vez só: devolver o foco ao seletor da criação. */
   const focarSeletorDaCriacaoRef = useRef<TipoReferenciaInline | null>(null);
@@ -1412,16 +1459,6 @@ export function NovaAdmissaoScreen({
     document.getElementById(ID_FOTO_ENVIAR)?.focus();
   }, [foto]);
 
-  // T180 — ao fechar o cadastro rápido por qualquer caminho, o foco vai ao
-  // SELETOR, não ao "+". Este efeito roda depois da limpeza do `Modal`, que
-  // devolve o foco a quem o abriu (o botão), e assim prevalece.
-  useEffect(() => {
-    if (referenciaEmCadastro || !focarSeletorRef.current) return;
-    const campo = focarSeletorRef.current;
-    focarSeletorRef.current = null;
-    document.getElementById(ID_DO_CAMPO[campo])?.focus();
-  }, [referenciaEmCadastro]);
-
   // T197 — ao fechar a confirmação da criação inline por qualquer caminho, o
   // foco volta ao campo de busca do seletor (depois da limpeza do `Modal`).
   useEffect(() => {
@@ -1488,9 +1525,18 @@ export function NovaAdmissaoScreen({
         ] as const
       ).filter(([, v]) => v !== undefined),
     );
+    const todos = preenchidos(campos as unknown as Record<string, string>);
+    const doContrato = (chave: string) =>
+      (CAMPOS_DO_CONTRATO as readonly string[]).includes(chave);
+    const contrato = Object.fromEntries(
+      Object.entries(todos).filter(([k]) => doContrato(k)),
+    );
     return {
       etapa,
-      campos: preenchidos(campos as unknown as Record<string, string>),
+      campos: Object.fromEntries(
+        Object.entries(todos).filter(([k]) => !doContrato(k)),
+      ),
+      ...(Object.keys(contrato).length > 0 ? { contrato } : {}),
       perfil: preenchidos({
         ...(perfil as unknown as Record<string, string>),
         ...identificacao,
@@ -1625,108 +1671,6 @@ export function NovaAdmissaoScreen({
     }
   }
 
-  // ---- T180 — cadastro rápido de Departamento, Cargo e Unidade ------------
-
-  /** Fecha o modal sem tocar na admissão; o foco volta ao seletor. */
-  function fecharCadastroRapido() {
-    focarSeletorRef.current = referenciaEmCadastro;
-    setReferenciaEmCadastro(null);
-  }
-
-  /**
-   * 201: a referência entra nas opções e fica escolhida pelo MESMO caminho
-   * da troca manual do seletor — no Departamento, o que limpa e recarrega as
-   * Áreas. O erro do campo sai junto, e o foco volta ao seletor.
-   */
-  function referenciaCriada(
-    tipo: TipoReferenciaRapida,
-    criada: ReferenciaCriada,
-  ) {
-    // Uma recarga ainda em curso foi lida antes desta criação: fica obsoleta.
-    versaoDaListaRef.current[tipo] += 1;
-    switch (tipo) {
-      case "departamento":
-        setOpcoes((prev) => ({
-          ...prev,
-          departamentos: comReferenciaNova(prev.departamentos, criada),
-        }));
-        setExistemAtivos((prev) => ({ ...prev, departamento: true }));
-        void selecionarDepartamento(criada.id);
-        break;
-      case "cargo":
-        setOpcoes((prev) => ({
-          ...prev,
-          cargos: comReferenciaNova(prev.cargos, criada),
-        }));
-        setExistemAtivos((prev) => ({ ...prev, cargo: true }));
-        atualizar("cargoId", criada.id, "cargo", "lotacao");
-        break;
-      case "unidade":
-        setOpcoes((prev) => ({
-          ...prev,
-          unidades: comReferenciaNova(prev.unidades, criada),
-        }));
-        atualizar("unidadeId", criada.id, "unidade", "lotacao");
-        break;
-    }
-    focarSeletorRef.current = tipo;
-    setReferenciaEmCadastro(null);
-  }
-
-  /**
-   * Rede ou 5xx no cadastro rápido: o servidor pode ter gravado. T196 — a
-   * busca daquela referência é descartada e relida na próxima abertura do
-   * seletor; aqui, uma leitura de um item confere se o servidor responde (e,
-   * para Departamento e Cargo, se já existe algum ativo). Responde se a lista
-   * foi de fato atualizada: `false` quando a leitura falhou ou chegou
-   * obsoleta, depois de uma criação ou de outra recarga. A escolha atual
-   * nunca muda aqui.
-   */
-  async function recarregarReferencia(
-    tipo: TipoReferenciaRapida,
-  ): Promise<boolean> {
-    const versao = ++versaoDaListaRef.current[tipo];
-    const vigente = () => versao === versaoDaListaRef.current[tipo];
-    const filtro = { status: "ativo", tamanhoPagina: 1 };
-    try {
-      const { total } = await {
-        departamento: listarDepartamentos,
-        cargo: listarCargos,
-        unidade: listarUnidades,
-      }[tipo](filtro);
-      if (!vigente()) return false;
-      if (tipo === "departamento" || tipo === "cargo") {
-        setExistemAtivos((prev) => ({ ...prev, [tipo]: total > 0 }));
-      }
-      setVersaoDaBusca((prev) => ({ ...prev, [tipo]: prev[tipo] + 1 }));
-      return true;
-    } catch {
-      // A busca atual fica; o modal diz que ela não pôde ser atualizada.
-      return false;
-    }
-  }
-
-  /**
-   * O "+" ao lado do seletor: só para o RH. Desabilitado enquanto as opções
-   * carregam, sem empresa resolvida e durante o envio da admissão; na tela
-   * de sucesso o formulário nem existe.
-   */
-  function botaoNovaReferencia(tipo: TipoReferenciaRapida): ReactNode {
-    if (papelDoAtor !== "rh" && papelDoAtor !== "master_tecnico") return null;
-    return (
-      <Button
-        type="button"
-        variant="secondary"
-        className="nova-admissao__botao-referencia"
-        aria-label={ROTULO_DO_BOTAO_REFERENCIA[tipo]}
-        disabled={carregandoOpcoes || !empresa || salvando}
-        onClick={() => setReferenciaEmCadastro(tipo)}
-      >
-        <span aria-hidden="true">+</span>
-      </Button>
-    );
-  }
-
   // ---- T197 — criação inline a partir da busca ----------------------------
 
   /**
@@ -1744,7 +1688,109 @@ export function NovaAdmissaoScreen({
     ) {
       return undefined;
     }
-    return { onCriar: (nome) => setCriacaoInline({ tipo, nome }) };
+    return {
+      onCriar: (nome) =>
+        setCriacaoInline({
+          tipo,
+          nome,
+          // T247 (AJ-09) — a Área nasce no departamento escolhido.
+          ...(tipo === "area" ? { departamentoId: campos.departamentoId } : {}),
+        }),
+    };
+  }
+
+  // ---- T247 (AJ-08) — lápis (renomear) e lixeira (inativar) no seletor ---
+
+  /** Só o RH, com a empresa resolvida, fora do carregamento e do envio. */
+  function gestaoDe(tipo: TipoReferenciaGerida) {
+    if (
+      (papelDoAtor !== "rh" && papelDoAtor !== "master_tecnico") ||
+      !empresa ||
+      carregandoOpcoes ||
+      salvando
+    ) {
+      return undefined;
+    }
+    return {
+      onEditar: (referencia: ReferenciaEscolhida) =>
+        setGestaoPedida({ tipo, acao: "editar", referencia }),
+      onInativar: (referencia: ReferenciaEscolhida) =>
+        setGestaoPedida({ tipo, acao: "inativar", referencia }),
+    };
+  }
+
+  const LISTA_DA_GESTAO = {
+    departamento: "departamentos",
+    unidade: "unidades",
+    centroCusto: "centrosCusto",
+  } as const;
+
+  /** T247 (AJ-09) — a Área escolhida pela busca entra na lista conhecida. */
+  function conhecerArea(referencia: ReferenciaEscolhida) {
+    setAreas((prev) => {
+      const atual = prev.find((a) => a.id === referencia.id);
+      const nova = {
+        ...(atual ?? {
+          departamentoId: campos.departamentoId,
+          status: "ativo",
+        }),
+        ...referencia,
+      } as AreaApi;
+      return comReferenciaNova(prev, nova);
+    });
+  }
+
+  /** Relê a busca do seletor, anuncia uma vez e devolve o foco a ele. */
+  function concluirGestao(tipo: TipoReferenciaGerida, texto: string) {
+    if (tipo === "departamento" || tipo === "unidade") {
+      versaoDaListaRef.current[tipo] += 1;
+    }
+    setVersaoDaBusca((prev) => ({ ...prev, [tipo]: prev[tipo] + 1 }));
+    setAvisoDaCriacao((prev) => ({
+      ...prev,
+      [tipo]: { id: (prev[tipo]?.id ?? 0) + 1, texto },
+    }));
+    focarSeletorDaCriacaoRef.current = tipo;
+    setGestaoPedida(null);
+  }
+
+  /** O servidor confirmou o novo nome: a escolha (se for ela) já o mostra. */
+  function referenciaRenomeada(
+    tipo: TipoReferenciaGerida,
+    referencia: ReferenciaEscolhida,
+  ) {
+    if (tipo === "area") conhecerArea(referencia);
+    else conhecer(LISTA_DA_GESTAO[tipo], referencia);
+    concluirGestao(tipo, `Renomeado: ${referencia.nome}.`);
+  }
+
+  /** Inativada: sai da lista e, se estava escolhida, sai da admissão. */
+  function referenciaInativada(
+    tipo: TipoReferenciaGerida,
+    referencia: ReferenciaEscolhida,
+  ) {
+    if (tipo === "area") {
+      setAreas((prev) => prev.filter((a) => a.id !== referencia.id));
+      if (campos.areaId === referencia.id) {
+        atualizar("areaId", "", "area", "lotacao");
+      }
+    } else {
+      const chave = LISTA_DA_GESTAO[tipo];
+      setOpcoes((prev) => ({
+        ...prev,
+        [chave]: prev[chave].filter((r) => r.id !== referencia.id),
+      }));
+    }
+    if (tipo === "departamento" && campos.departamentoId === referencia.id) {
+      void selecionarDepartamento("");
+    }
+    if (tipo === "unidade" && campos.unidadeId === referencia.id) {
+      atualizar("unidadeId", "", "unidade", "cargo", "lotacao");
+    }
+    if (tipo === "centroCusto" && campos.centroCustoId === referencia.id) {
+      atualizar("centroCustoId", "", "centroCusto", "cargo", "lotacao");
+    }
+    concluirGestao(tipo, `Inativado: ${referencia.nome}.`);
   }
 
   /** Fecha a confirmação sem tocar na admissão; o foco volta ao seletor. */
@@ -1788,8 +1834,14 @@ export function NovaAdmissaoScreen({
         conhecer("centrosCusto", r);
         atualizar("centroCustoId", r.id, "centroCusto", "lotacao");
         break;
+      case "area":
+        conhecerArea(r);
+        atualizar("areaId", r.id, "area", "lotacao");
+        break;
     }
-    if (tipo !== "centroCusto") versaoDaListaRef.current[tipo] += 1;
+    if (tipo === "departamento" || tipo === "cargo" || tipo === "unidade") {
+      versaoDaListaRef.current[tipo] += 1;
+    }
     setVersaoDaBusca((prev) => ({ ...prev, [tipo]: prev[tipo] + 1 }));
     setAvisoDaCriacao((prev) => ({
       ...prev,
@@ -2040,6 +2092,13 @@ export function NovaAdmissaoScreen({
         ? { dependentesIrrf: Number(campos.dependentesIrrf.trim()) }
         : {}),
       ...(pensao ? { pensaoAlimenticiaPercentual: pensao } : {}),
+      // T247 (AJ-13) — só os auxílios digitados (zero também vai).
+      ...Object.fromEntries(
+        AUXILIOS_NAO_TRIBUTAVEIS.flatMap(({ campo }) => {
+          const valor = lerValorEmReais(campos[campo]);
+          return valor === null ? [] : [[campo, valor.toFixed(2)]];
+        }),
+      ),
     };
     return Object.keys(bloco).length > 0 ? bloco : null;
   }
@@ -2234,7 +2293,7 @@ export function NovaAdmissaoScreen({
           Object.entries(extra ?? {}).filter(([k]) => k in base),
         ),
       }) as T;
-    const novosCampos = so(CAMPOS_VAZIOS, d.campos);
+    const novosCampos = so(CAMPOS_VAZIOS, { ...d.campos, ...d.contrato });
     setCampos(novosCampos);
     setPerfil(so(PERFIL_VAZIO, d.perfil));
     setIdentificacao(so(IDENTIFICACAO_VAZIA, d.perfil));
@@ -2465,72 +2524,7 @@ export function NovaAdmissaoScreen({
   function escolhida(lista: readonly Referencia[], id: string): string | null {
     if (!id) return null;
     const achada = lista.find((r) => r.id === id);
-    return achada ? rotuloDaReferencia(achada) : null;
-  }
-
-  /**
-   * T178 — um campo de texto opcional do perfil, pela chave. Rótulo, limite,
-   * ajuda e validação continuam vindo de `CAMPOS_TEXTO_PERFIL`; o JSX só
-   * decide em que linha da grade ele aparece.
-   */
-  /**
-   * T179 — um seletor da lotação. Obrigatório (Departamento, Cargo) ou
-   * opcional (Unidade, Área, Equipe, Centro de custo); opções `CÓDIGO — Nome`, só
-   * ativas. Sem opções, o seletor diz isso no lugar de "Selecione…".
-   */
-  function seletorDeLotacao(definicao: {
-    campo: CampoLotacao;
-    rotulo: string;
-    obrigatorio: boolean;
-    valor: string;
-    lista: readonly Referencia[];
-    aoMudar: (id: string) => void;
-    ajuda?: string;
-    vazio: string;
-    desabilitado?: boolean;
-    /** T180 — o "+" do cadastro rápido, na mesma linha do seletor. */
-    acao?: ReactNode;
-  }) {
-    const { campo, rotulo, obrigatorio, valor, lista, aoMudar } = definicao;
-    return (
-      <FormField
-        id={ID_DO_CAMPO[campo]}
-        label={obrigatorio ? rotulo : rotuloOpcional(rotulo)}
-        required={obrigatorio}
-        {...(definicao.ajuda ? { help: definicao.ajuda } : {})}
-        {...(erros[campo] ? { error: erros[campo]! } : {})}
-      >
-        {(control) => {
-          const seletor = (
-            <select
-              value={valor}
-              onChange={(e) => aoMudar(e.target.value)}
-              disabled={carregandoOpcoes || definicao.desabilitado === true}
-              {...control}
-            >
-              <option value="">
-                {lista.length > 0 || carregandoOpcoes
-                  ? "Selecione…"
-                  : definicao.vazio}
-              </option>
-              {lista.map((ref) => (
-                <option key={ref.id} value={ref.id}>
-                  {rotuloDaReferencia(ref)}
-                </option>
-              ))}
-            </select>
-          );
-          return definicao.acao ? (
-            <div className="nova-admissao__seletor-com-acao">
-              {seletor}
-              {definicao.acao}
-            </div>
-          ) : (
-            seletor
-          );
-        }}
-      </FormField>
-    );
+    return achada ? rotuloDaReferencia(achada, lista) : null;
   }
 
   if (admissao) {
@@ -2570,6 +2564,10 @@ export function NovaAdmissaoScreen({
   });
   const salarioLiquidoExibido =
     salarioLiquido === null ? "" : formatarReais(salarioLiquido);
+  // T247 (AJ-13) — salário final: o líquido mais os auxílios não tributáveis.
+  const salarioFinalCalculado = salarioFinal(salarioLiquido, campos);
+  const salarioFinalExibido =
+    salarioFinalCalculado === null ? "" : formatarReais(salarioFinalCalculado);
 
   /** T209 — id, estado inválido e descrição do erro de um campo da linha. */
   function propsDoCampo(campo: CampoErro) {
@@ -2780,14 +2778,19 @@ export function NovaAdmissaoScreen({
                 rotulo={ROTULO_DATA_NASCIMENTO}
                 paraId={ID_DO_CAMPO.dataNascimento}
               >
-                <input
-                  type="date"
-                  value={perfil.dataNascimento}
-                  onChange={(e) =>
-                    atualizarPerfil("dataNascimento", e.target.value)
-                  }
-                  {...propsDoCampo("dataNascimento")}
-                />
+                <CaixaComIcone
+                  icone="data"
+                  sufixo={textoDaIdade(perfil.dataNascimento)}
+                >
+                  <input
+                    type="date"
+                    value={perfil.dataNascimento}
+                    onChange={(e) =>
+                      atualizarPerfil("dataNascimento", e.target.value)
+                    }
+                    {...propsDoCampo("dataNascimento")}
+                  />
+                </CaixaComIcone>
                 {erroDoCampo("dataNascimento")}
               </LinhaDoCadastro>
               <LinhaDoCadastro rotulo="Gênero e estado civil">
@@ -2851,17 +2854,19 @@ export function NovaAdmissaoScreen({
                 ajuda="Diferente do e-mail corporativo."
                 paraId={ID_DO_CAMPO.emailPessoal}
               >
-                <input
-                  type="email"
-                  maxLength={254}
-                  autoComplete="off"
-                  placeholder="email@exemplo.com"
-                  value={contatos.emailPessoal}
-                  onChange={(e) =>
-                    atualizarContato("emailPessoal", e.target.value)
-                  }
-                  {...propsDoCampo("emailPessoal")}
-                />
+                <CaixaComIcone icone="email">
+                  <input
+                    type="email"
+                    maxLength={254}
+                    autoComplete="off"
+                    placeholder="email@exemplo.com"
+                    value={contatos.emailPessoal}
+                    onChange={(e) =>
+                      atualizarContato("emailPessoal", e.target.value)
+                    }
+                    {...propsDoCampo("emailPessoal")}
+                  />
+                </CaixaComIcone>
                 {erroDoCampo("emailPessoal")}
               </LinhaDoCadastro>
               <LinhaDoCadastro
@@ -2869,14 +2874,18 @@ export function NovaAdmissaoScreen({
                 ajuda="Com DDD."
                 paraId={ID_DO_CAMPO.celular}
               >
-                <CampoMascarado
-                  mascara="telefone"
-                  placeholder="(00) 00000-0000"
-                  value={contatos.celular}
-                  onValorChange={(valor) => atualizarContato("celular", valor)}
-                  limparAvisos={limpezaDosAvisos}
-                  {...propsDoCampo("celular")}
-                />
+                <CaixaComIcone icone="telefone">
+                  <CampoMascarado
+                    mascara="telefone"
+                    placeholder="(00) 00000-0000"
+                    value={contatos.celular}
+                    onValorChange={(valor) =>
+                      atualizarContato("celular", valor)
+                    }
+                    limparAvisos={limpezaDosAvisos}
+                    {...propsDoCampo("celular")}
+                  />
+                </CaixaComIcone>
                 {erroDoCampo("celular")}
               </LinhaDoCadastro>
             </SecaoDoCadastro>
@@ -2909,16 +2918,18 @@ export function NovaAdmissaoScreen({
                 rotulo="Telefone do contato"
                 paraId={ID_DO_CAMPO.contatoEmergenciaTelefone}
               >
-                <CampoMascarado
-                  mascara="telefone"
-                  placeholder="(00) 00000-0000"
-                  value={identificacao.contatoEmergenciaTelefone}
-                  onValorChange={(valor) =>
-                    atualizarIdentificacao("contatoEmergenciaTelefone", valor)
-                  }
-                  limparAvisos={limpezaDosAvisos}
-                  {...propsDoCampo("contatoEmergenciaTelefone")}
-                />
+                <CaixaComIcone icone="telefone">
+                  <CampoMascarado
+                    mascara="telefone"
+                    placeholder="(00) 00000-0000"
+                    value={identificacao.contatoEmergenciaTelefone}
+                    onValorChange={(valor) =>
+                      atualizarIdentificacao("contatoEmergenciaTelefone", valor)
+                    }
+                    limparAvisos={limpezaDosAvisos}
+                    {...propsDoCampo("contatoEmergenciaTelefone")}
+                  />
+                </CaixaComIcone>
                 {erroDoCampo("contatoEmergenciaTelefone")}
               </LinhaDoCadastro>
             </SecaoDoCadastro>
@@ -2995,24 +3006,50 @@ export function NovaAdmissaoScreen({
                     listar={consultaDe(listarDepartamentos)}
                     desabilitado={carregandoOpcoes}
                     versao={versaoDaBusca.departamento}
-                    acao={botaoNovaReferencia("departamento")}
                     criacao={criacaoDe("departamento")}
                     aviso={avisoDaCriacao.departamento}
+                    gestao={gestaoDe("departamento")}
                   />
-                  {seletorDeLotacao({
-                    campo: "area",
-                    rotulo: "Área",
-                    obrigatorio: false,
-                    valor: campos.areaId,
-                    lista: areas,
-                    aoMudar: (id) => atualizar("areaId", id, "area", "lotacao"),
-                    vazio: campos.departamentoId
-                      ? carregandoAreas
+                  {/* T247 (AJ-09) — a Área no mesmo seletor, só das áreas
+                      do departamento escolhido; remonta a cada departamento. */}
+                  <SeletorDeReferencia
+                    key={campos.departamentoId || "sem-departamento"}
+                    id={ID_DO_CAMPO.area}
+                    rotulo="Área"
+                    rotuloVisivel="Área"
+                    plural="áreas"
+                    nenhum="Nenhuma"
+                    ativo="ativa"
+                    obrigatorio={false}
+                    placeholder={
+                      campos.departamentoId && carregandoAreas
                         ? "Carregando áreas…"
                         : "Área"
-                      : "Área",
-                    desabilitado: !campos.departamentoId || carregandoAreas,
-                  })}
+                    }
+                    {...(erros.area ? { erro: erros.area } : {})}
+                    escolhida={referenciaPorId(areas, campos.areaId)}
+                    onEscolher={(r) => {
+                      if (r) conhecerArea(r);
+                      atualizar("areaId", r?.id ?? "", "area", "lotacao");
+                    }}
+                    listar={consultaDe((q) =>
+                      listarAreas({
+                        ...q,
+                        departamentoId: campos.departamentoId,
+                      }),
+                    )}
+                    desabilitado={
+                      !campos.departamentoId ||
+                      carregandoAreas ||
+                      carregandoOpcoes
+                    }
+                    versao={versaoDaBusca.area}
+                    criacao={
+                      campos.departamentoId ? criacaoDe("area") : undefined
+                    }
+                    aviso={avisoDaCriacao.area}
+                    gestao={gestaoDe("area")}
+                  />
                 </div>
               </LinhaDoCadastro>
               <LinhaDoCadastro rotulo="Centro de custo" grupo={false}>
@@ -3045,6 +3082,7 @@ export function NovaAdmissaoScreen({
                   versao={versaoDaBusca.centroCusto}
                   criacao={criacaoDe("centroCusto")}
                   aviso={avisoDaCriacao.centroCusto}
+                  gestao={gestaoDe("centroCusto")}
                 />
               </LinhaDoCadastro>
               <LinhaDoCadastro
@@ -3076,9 +3114,9 @@ export function NovaAdmissaoScreen({
                   listar={consultaDe(listarUnidades)}
                   desabilitado={carregandoOpcoes}
                   versao={versaoDaBusca.unidade}
-                  acao={botaoNovaReferencia("unidade")}
                   criacao={criacaoDe("unidade")}
                   aviso={avisoDaCriacao.unidade}
+                  gestao={gestaoDe("unidade")}
                 />
               </LinhaDoCadastro>
               <LinhaDoCadastro
@@ -3144,22 +3182,24 @@ export function NovaAdmissaoScreen({
                 rotulo="Data de admissão"
                 paraId={ID_DO_CAMPO.dataAdmissao}
               >
-                <input
-                  type="date"
-                  aria-required="true"
-                  value={campos.dataAdmissao}
-                  onChange={(e) =>
-                    atualizar("dataAdmissao", e.target.value, "dataAdmissao")
-                  }
-                  {...propsDoCampo("dataAdmissao")}
-                />
+                <CaixaComIcone icone="data">
+                  <input
+                    type="date"
+                    aria-required="true"
+                    value={campos.dataAdmissao}
+                    onChange={(e) =>
+                      atualizar("dataAdmissao", e.target.value, "dataAdmissao")
+                    }
+                    {...propsDoCampo("dataAdmissao")}
+                  />
+                </CaixaComIcone>
                 {erroDoCampo("dataAdmissao")}
               </LinhaDoCadastro>
               <LinhaDoCadastro
                 rotulo="Jornada de trabalho"
                 paraId={ID_DO_CAMPO.jornadaSemanalHoras}
               >
-                <div className="nova-admissao__com-sufixo">
+                <div className="cadastro-etapas__com-sufixo">
                   <input
                     type="text"
                     inputMode="numeric"
@@ -3184,20 +3224,22 @@ export function NovaAdmissaoScreen({
                 ajuda="Sem escala, os benefícios usam os dias úteis do mês."
                 paraId={ID_DO_CAMPO.escala}
               >
-                <select
-                  value={campos.escala}
-                  onChange={(e) =>
-                    atualizar("escala", e.target.value, "escala")
-                  }
-                  {...propsDoCampo("escala")}
-                >
-                  <option value="">Selecione a escala</option>
-                  {OPCOES_ESCALA.map((o) => (
-                    <option key={o.codigo} value={o.codigo}>
-                      {o.descricao ? `${o.nome} — ${o.descricao}` : o.nome}
-                    </option>
-                  ))}
-                </select>
+                {/* T247 (AJ-16) — lista com busca: nome e, embaixo, o
+                    resumo da escala; fechada, só o nome. */}
+                <ListaDeEscolha
+                  vazio="Selecione a escala"
+                  busca="Buscar escala"
+                  valor={campos.escala}
+                  opcoes={OPCOES_DA_ESCALA}
+                  onMudar={(v) => atualizar("escala", v, "escala")}
+                  id={ID_DO_CAMPO.escala}
+                  {...(erros.escala
+                    ? {
+                        "aria-invalid": "true" as const,
+                        "aria-describedby": `${ID_DO_CAMPO.escala}-erro`,
+                      }
+                    : {})}
+                />
               </LinhaDoCadastro>
               <LinhaDoCadastro
                 rotulo="Matrícula"
@@ -3253,7 +3295,7 @@ export function NovaAdmissaoScreen({
                 rotulo="Salário bruto"
                 paraId={ID_DO_CAMPO.salarioBruto}
               >
-                <div className="nova-admissao__com-prefixo">
+                <div className="cadastro-etapas__com-prefixo">
                   <span aria-hidden="true">R$</span>
                   <input
                     type="text"
@@ -3283,7 +3325,7 @@ export function NovaAdmissaoScreen({
                 ajuda="Calculado a partir do bruto."
                 paraId="nova-admissao-salario-liquido"
               >
-                <div className="nova-admissao__com-prefixo">
+                <div className="cadastro-etapas__com-prefixo">
                   <span aria-hidden="true">R$</span>
                   <input
                     id="nova-admissao-salario-liquido"
@@ -3291,6 +3333,52 @@ export function NovaAdmissaoScreen({
                     readOnly
                     placeholder="—"
                     value={salarioLiquidoExibido}
+                  />
+                </div>
+              </LinhaDoCadastro>
+              {AUXILIOS_NAO_TRIBUTAVEIS.map(
+                ({ campo, rotulo, codigoNoHolerite }) => (
+                  <LinhaDoCadastro
+                    key={campo}
+                    rotulo={rotulo}
+                    ajuda={ajudaDoAuxilio(codigoNoHolerite)}
+                    paraId={ID_DO_CAMPO[campo]}
+                  >
+                    <div className="cadastro-etapas__com-prefixo">
+                      <span aria-hidden="true">R$</span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0,00"
+                        value={campos[campo]}
+                        onChange={(e) =>
+                          atualizar(campo, mascararReais(e.target.value), campo)
+                        }
+                        onBlur={(e) => {
+                          const completo = completarReais(e.target.value);
+                          if (completo !== campos[campo])
+                            atualizar(campo, completo, campo);
+                        }}
+                        {...propsDoCampo(campo)}
+                      />
+                    </div>
+                    {erroDoCampo(campo)}
+                  </LinhaDoCadastro>
+                ),
+              )}
+              <LinhaDoCadastro
+                rotulo="Salário final"
+                ajuda="Líquido mais os auxílios, que não têm INSS nem IRRF."
+                paraId="nova-admissao-salario-final"
+              >
+                <div className="cadastro-etapas__com-prefixo">
+                  <span aria-hidden="true">R$</span>
+                  <input
+                    id="nova-admissao-salario-final"
+                    type="text"
+                    readOnly
+                    placeholder="—"
+                    value={salarioFinalExibido}
                   />
                 </div>
               </LinhaDoCadastro>
@@ -3380,7 +3468,7 @@ export function NovaAdmissaoScreen({
                 rotulo="Pensão alimentícia"
                 paraId={ID_DO_CAMPO.pensaoAlimenticiaPercentual}
               >
-                <div className="nova-admissao__com-sufixo">
+                <div className="cadastro-etapas__com-sufixo">
                   <input
                     type="text"
                     inputMode="decimal"
@@ -3410,47 +3498,54 @@ export function NovaAdmissaoScreen({
               descricao="Preenchemos o restante automaticamente a partir do CEP."
             >
               <LinhaDoCadastro rotulo="CEP" paraId={ID_DO_CAMPO.cep}>
-                <div className="nova-admissao__campo-cep">
-                  <CampoMascarado
-                    mascara="cep"
-                    placeholder="00000-000"
-                    value={endereco.cep}
-                    onValorChange={(valor) => {
-                      atualizarEndereco("cep", valor);
-                      if (/^\d{8}$/.test(valor.replace(/\D/g, ""))) {
-                        consultarCepAoCompletarRef.current = true;
-                      }
-                    }}
-                    limparAvisos={limpezaDosAvisos}
-                    onBlur={() => void buscarCep("saida")}
-                    {...propsDoCampo("cep")}
-                  />
+                {/* T247 (AJ-18) — o campo e o resultado lado a lado; com o
+                    endereço achado, o ✓ fica dentro do campo. */}
+                <div className="nova-admissao__cep-linha">
+                  <div className="nova-admissao__campo-cep">
+                    <CampoMascarado
+                      mascara="cep"
+                      placeholder="00000-000"
+                      value={endereco.cep}
+                      onValorChange={(valor) => {
+                        atualizarEndereco("cep", valor);
+                        if (/^\d{8}$/.test(valor.replace(/\D/g, ""))) {
+                          consultarCepAoCompletarRef.current = true;
+                        }
+                      }}
+                      limparAvisos={limpezaDosAvisos}
+                      onBlur={() => void buscarCep("saida")}
+                      {...propsDoCampo("cep")}
+                    />
+                    {cep.tipo === "sugerido" && cep.encontrado ? (
+                      <span
+                        className="nova-admissao__cep-ok"
+                        aria-hidden="true"
+                      >
+                        <IconeSucesso tamanho={16} />
+                      </span>
+                    ) : null}
+                  </div>
+                  {/* A única região viva do bloco: anuncia o resultado sem
+                    mover o foco. Sempre montada, para que o anúncio saia. */}
+                  <p
+                    id="nova-admissao-cep-status"
+                    className={
+                      cep.tipo === "sugerido" && cep.encontrado
+                        ? "nova-admissao__cep-status nova-admissao__cep-status--encontrado"
+                        : "nova-admissao__cep-status"
+                    }
+                    role="status"
+                  >
+                    {cep.tipo === "buscando"
+                      ? "Buscando endereço…"
+                      : cep.tipo === "sugerido" && cep.encontrado
+                        ? "Endereço encontrado"
+                        : cep.tipo === "aviso" || cep.tipo === "sugerido"
+                          ? cep.mensagem
+                          : ""}
+                  </p>
                 </div>
                 {erroDoCampo("cep")}
-                {/* A única região viva do bloco: anuncia o resultado sem
-                    mover o foco. Sempre montada, para que o anúncio saia. */}
-                <p
-                  id="nova-admissao-cep-status"
-                  className={
-                    cep.tipo === "sugerido" && cep.encontrado
-                      ? "nova-admissao__cep-status nova-admissao__cep-status--encontrado"
-                      : "nova-admissao__cep-status"
-                  }
-                  role="status"
-                >
-                  {cep.tipo === "buscando" ? (
-                    "Buscando endereço…"
-                  ) : cep.tipo === "sugerido" && cep.encontrado ? (
-                    <>
-                      <IconeSucesso tamanho={14} />
-                      Endereço encontrado
-                    </>
-                  ) : cep.tipo === "aviso" || cep.tipo === "sugerido" ? (
-                    cep.mensagem
-                  ) : (
-                    ""
-                  )}
-                </p>
                 {cep.tipo === "sugerido" && cep.mantidos.length > 0 ? (
                   <div className="nova-admissao__cep-acoes">
                     <Button
@@ -3705,9 +3800,7 @@ export function NovaAdmissaoScreen({
         {empresa ? (
           <dl className="nova-admissao__resumo">
             <dt>Empresa ativa</dt>
-            <dd>
-              {empresa.nome} ({empresa.codigo})
-            </dd>
+            <dd>{empresa.nome}</dd>
             <dt>Nome</dt>
             <dd>{campos.nome.trim()}</dd>
             <dt>Matrícula</dt>
@@ -3794,17 +3887,16 @@ export function NovaAdmissaoScreen({
         ) : null}
       </Modal>
 
-      {/* T180 — cadastro rápido de Departamento, Cargo ou Unidade: modal
-          curto, fora do formulário da admissão, que nada perde ao fechar. */}
-      {empresa ? (
-        <ModalReferenciaRapida
-          tipo={referenciaEmCadastro}
-          empresaId={empresa.id}
-          onFechar={fecharCadastroRapido}
-          onCriada={referenciaCriada}
-          onRecarregar={recarregarReferencia}
-        />
-      ) : null}
+      {/* T247 (AJ-08) — renomear ou inativar, pedido no seletor. */}
+      <ModalGestaoReferencia
+        pedido={gestaoPedida}
+        onFechar={() => {
+          focarSeletorDaCriacaoRef.current = gestaoPedida?.tipo ?? null;
+          setGestaoPedida(null);
+        }}
+        onEditada={referenciaRenomeada}
+        onInativada={referenciaInativada}
+      />
 
       {/* T197 — confirmação curta da criação inline, pedida no seletor. */}
       {empresa ? (

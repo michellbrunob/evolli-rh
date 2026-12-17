@@ -108,6 +108,7 @@ import {
 import "./FeriasEAusencias.css";
 import { plural } from "../../../format/plural";
 import { PerguntaDoComunicado } from "./PerguntaDoComunicado";
+import { PerguntaDoDesconto } from "./PerguntaDoDesconto";
 
 function primeiroNome(nome: string): string {
   return nome.trim().split(/\s+/)[0] ?? nome;
@@ -173,6 +174,8 @@ function respostasDe(a: AusenciaApi) {
     observacao: a.observacao ?? "",
     coletiva: a.feriasColetivas === true,
     motivoFora: a.motivoForaDaPolitica ?? "",
+    descontar: a.desconto?.naFolha ?? true,
+    descontarDsr: a.desconto?.dsr ?? true,
   };
 }
 
@@ -275,6 +278,9 @@ export function RegistrarAusenciaGaveta({
   const [coletiva, setColetiva] = useState(false);
   // Fora da política: o porquê (obrigatório para registrar mesmo assim).
   const [motivoFora, setMotivoFora] = useState("");
+  // T258 — falta sem justificativa: desconta na folha, com o descanso.
+  const [descontar, setDescontar] = useState(true);
+  const [descontarDsr, setDescontarDsr] = useState(true);
   const [enviando, setEnviando] = useState(false);
   const [falha, setFalha] = useState<string | null>(null);
   const [arquivo, setArquivo] = useState<File | null>(null);
@@ -304,6 +310,8 @@ export function RegistrarAusenciaGaveta({
     setTrocandoPeriodo(false);
     setColetiva(r?.coletiva ?? false);
     setMotivoFora(r?.motivoFora ?? "");
+    setDescontar(r?.descontar ?? true);
+    setDescontarDsr(r?.descontarDsr ?? true);
     setFim(r?.fim ?? "");
     setComVolta(r?.comVolta ?? false);
     setVender(r?.vender ?? false);
@@ -338,6 +346,7 @@ export function RegistrarAusenciaGaveta({
 
   const afastamento = tipo === "afastamento";
   const ferias = tipo === "ferias";
+  const falta = tipo === "falta_sem_justificativa";
   // A regra de férias: da ficha, ou a que o servidor disse na simulação.
   const regra = regraDaFicha ?? simulacao?.regraDeFerias ?? null;
   const semFerias = regra === "sem_ferias";
@@ -422,6 +431,9 @@ export function RegistrarAusenciaGaveta({
     original.observacao !== observacao.trim() ||
     original.coletiva !== coletiva ||
     original.motivoFora !== motivoFora.trim() ||
+    (falta &&
+      (original.descontar !== descontar ||
+        original.descontarDsr !== descontarDsr)) ||
     arquivo !== null;
 
   // T226 — D3: registrar férias pergunta antes se o comunicado vai por e-mail.
@@ -454,6 +466,7 @@ export function RegistrarAusenciaGaveta({
       ...(observacao.trim() ? { observacao: observacao.trim() } : {}),
       ...(ferias && coletivaValida ? { feriasColetivas: true } : {}),
       ...(foraDaPolitica ? { motivoForaDaPolitica: motivoFora.trim() } : {}),
+      ...(falta ? { descontarNaFolha: descontar, descontarDsr } : {}),
     };
     try {
       const nova =
@@ -856,6 +869,17 @@ export function RegistrarAusenciaGaveta({
                   </div>
                 ) : null}
               </div>
+            ) : null}
+
+            {falta && simulacao?.descontoDaFalta ? (
+              <PerguntaDoDesconto
+                base={base}
+                desconto={simulacao.descontoDaFalta}
+                descontar={descontar}
+                dsr={descontarDsr}
+                onDescontar={setDescontar}
+                onDsr={setDescontarDsr}
+              />
             ) : null}
 
             {ferias &&
