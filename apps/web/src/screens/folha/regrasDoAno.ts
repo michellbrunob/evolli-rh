@@ -9,6 +9,7 @@ import {
   formatarCompetenciaPorExtenso,
   formatarDiaCivil,
 } from "../../format/data";
+import { formatarDecimal } from "../../format/moeda";
 
 export type Filtro = "todas" | "fechadas" | "em_aberto" | "nao_criadas";
 
@@ -109,7 +110,7 @@ export function variacao(atual: number, base: number): number | null {
 }
 
 export const porcento = (v: number) =>
-  `${Math.abs(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+  `${formatarDecimal(Math.abs(v)).replace(/,0$/, "")}%`;
 
 export interface NumerosDoAno {
   readonly criadas: readonly MesDoAno[];

@@ -16,6 +16,7 @@ import type {
 } from "../../api/folhaClient";
 import { Button } from "../../components";
 import {
+  diaMesComZero,
   formatarCompetenciaAbreviada,
   formatarCompetenciaPorExtenso,
   formatarDiaCivil,
@@ -837,7 +838,7 @@ export function AlertasDaPessoa({
         <Alerta
           key="prop"
           tom="info"
-          titulo={`Entrou em ${String(prop.dia).padStart(2, "0")}/${previa.competencia.slice(5, 7)}: salário de ${plural(prop.dias, "dia", "dias")}`}
+          titulo={`Entrou em ${diaMesComZero(`${previa.competencia.slice(0, 7)}-${String(prop.dia).padStart(2, "0")}`)}: salário de ${plural(prop.dias, "dia", "dias")}`}
         >
           <p>{`Proporcional no mês comercial de 30 dias: ${conta}.`}</p>
           {editar ? (
@@ -852,7 +853,7 @@ export function AlertasDaPessoa({
         <Alerta
           key="prop"
           tom="atencao"
-          titulo={`Entrou em ${String(prop.dia).padStart(2, "0")}/${previa.competencia.slice(5, 7)}: confira o salário do mês`}
+          titulo={`Entrou em ${diaMesComZero(`${previa.competencia.slice(0, 7)}-${String(prop.dia).padStart(2, "0")}`)}: confira o salário do mês`}
         >
           <p>{`Trabalhou ${plural(prop.dias, "dia", "dias")} em ${mes}. O proporcional sugerido é ${conta}.`}</p>
           {editar ? (
@@ -868,7 +869,7 @@ export function AlertasDaPessoa({
       <Alerta
         key="desligado"
         tom="atencao"
-        titulo={`Saiu da empresa em ${formatarDiaCivil(p.dataDesligamento).slice(0, 5)}`}
+        titulo={`Saiu da empresa em ${diaMesComZero(p.dataDesligamento)}`}
       >
         <p>
           A rescisão (saldo de salário, férias, 13º proporcional, multa do FGTS)

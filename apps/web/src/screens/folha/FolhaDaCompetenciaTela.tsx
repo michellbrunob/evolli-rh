@@ -19,6 +19,7 @@ import {
   formatarCompetenciaPorExtenso,
   formatarDiaCivil,
   formatarInstante,
+  horaDoInstante,
 } from "../../format/data";
 import { formatarCentavos } from "../../format/moeda";
 import { plural } from "../../format/plural";
@@ -155,10 +156,7 @@ function IndicadorDeSalvamento({
           ? "Salvo agora"
           : minutos < 60
             ? `Salvo há ${minutos} min`
-            : `Salvo às ${new Date(salvoEm!).toLocaleTimeString("pt-BR", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}`}
+            : `Salvo às ${horaDoInstante(new Date(salvoEm!).toISOString())}`}
     </span>
   );
 }

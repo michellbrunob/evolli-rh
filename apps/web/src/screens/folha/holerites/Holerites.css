@@ -221,7 +221,7 @@
   display: block;
   height: auto;
   border: 1px solid var(--divisor-cor);
-  background: #fff;
+  background: var(--papel-impressao);
 }
 
 .holerites__difere td {

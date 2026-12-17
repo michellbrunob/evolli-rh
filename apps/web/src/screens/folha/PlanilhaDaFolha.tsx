@@ -30,6 +30,7 @@ import {
 } from "../../api/folhaClient";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import { Button, StatusBadge } from "../../components";
+import { instanteCurto } from "../../format/data";
 import { formatarCentavos } from "../../format/moeda";
 import { useSombraDaRolagem } from "./sombraDaRolagem";
 import { plural } from "../../format/plural";
@@ -141,18 +142,6 @@ const TEXTO_DO_BLOQUEIO: Record<string, string> = {
   coluna: "Preenchida pela integração · não se digita",
   somente_leitura: "Somente leitura",
 };
-
-function quando(iso: string): string {
-  const d = new Date(iso);
-  const hoje = new Date();
-  const hora = d.toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  return d.toDateString() === hoje.toDateString()
-    ? `hoje ${hora}`
-    : `${d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })} ${hora}`;
-}
 
 /** "Ana · Plano de saúde: o valor vem do cadastro…", para o que não gravou. */
 function textoDasPresas(
@@ -1802,7 +1791,7 @@ function SeloDaOrigem({
 }) {
   let texto: string;
   if (celula.por && celula.em)
-    texto = `Digitado por ${celula.por.split(" ")[0]} · ${quando(celula.em)}`;
+    texto = `Digitado por ${celula.por.split(" ")[0]} · ${instanteCurto(celula.em)}`;
   else if (celula.bloqueio && celula.bloqueio !== "somente_leitura")
     texto = TEXTO_DO_BLOQUEIO[celula.bloqueio]!;
   else if (celula.origem === "cadastro") texto = "Vem do cadastro";

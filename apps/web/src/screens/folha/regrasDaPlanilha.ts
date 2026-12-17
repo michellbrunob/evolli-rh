@@ -13,6 +13,7 @@ import type {
   LinhaDaPlanilha,
   RubricaDaFolha,
 } from "../../api/folhaClient";
+import { formatarDecimal } from "../../format/moeda";
 import { valorParaApi } from "./textosDaFolha";
 
 export const chaveDaCelula = (folhaPessoaId: string, rubricaId: string) =>
@@ -54,9 +55,9 @@ export function textoDoCampo(centavos: number): string {
 
 /** Quantidade (centésimos) → "12" ou "12,5". */
 export function formatarQuantidade(centesimos: number): string {
-  return (centesimos / 100).toLocaleString("pt-BR", {
-    maximumFractionDigits: 2,
-  });
+  return formatarDecimal(centesimos / 100, 2)
+    .replace(/,00$/, "")
+    .replace(/(,\d)0$/, "$1");
 }
 
 /** A quantidade no campo da pessoa ("2,5"; zero → ""). */

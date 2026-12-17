@@ -8,7 +8,7 @@
  * porque para ele converter é o correto.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { formatarDiaDoInstante } from "./data";
+import { formatarDiaDoInstante, horaDoInstante, instanteCurto } from "./data";
 import {
   AUSENTE,
   diaDaSemanaEDiaMes,
@@ -729,5 +729,22 @@ describe("T229 — dia do instante", () => {
   it("ausente ou inválido vira travessão", () => {
     expect(formatarDiaDoInstante(null)).toBe("—");
     expect(formatarDiaDoInstante("2026-11-01")).toBe("—");
+  });
+});
+
+describe("T258 — hora e instante curto", () => {
+  const agora = new Date("2026-12-17T12:00:00.000Z");
+
+  it("usa o fuso de negócio, inclusive na virada do dia", () => {
+    expect(horaDoInstante("2026-12-17T14:47:00.000Z")).toBe("11:47");
+    expect(instanteCurto("2026-12-17T03:10:00.000Z", agora)).toBe("hoje 00:10");
+    expect(instanteCurto("2026-12-17T02:50:00.000Z", agora)).toBe(
+      "16/12 23:50",
+    );
+  });
+
+  it("ausente ou inválido vira travessão", () => {
+    expect(horaDoInstante(null)).toBe("—");
+    expect(instanteCurto("2026-12-17", agora)).toBe("—");
   });
 });

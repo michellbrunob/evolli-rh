@@ -4,8 +4,8 @@
  * salário e aparece na folha, para quem pode ver.
  */
 import {
+  diaMesComZero,
   formatarCompetenciaPorExtenso,
-  formatarDiaCivil,
 } from "../../../format/data";
 import { plural } from "../../../format/plural";
 import type { SimulacaoDeAusencia } from "./tiposAusencia";
@@ -88,7 +88,7 @@ export function PerguntaDoDesconto({
               <span className="ausencias-gaveta__ajuda">
                 {`Quem falta sem justificativa perde o descanso da semana${
                   feriados.length > 0
-                    ? `, com ${feriados.length === 1 ? "o feriado" : "os feriados"} de ${emLista(feriados.map((f) => formatarDiaCivil(f).slice(0, 5)))}`
+                    ? `, com ${feriados.length === 1 ? "o feriado" : "os feriados"} de ${emLista(feriados.map(diaMesComZero))}`
                     : ""
                 }. Mais de uma falta na mesma semana perde um descanso só.`}
               </span>
