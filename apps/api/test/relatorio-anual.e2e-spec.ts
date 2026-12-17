@@ -515,6 +515,135 @@ describe("T223 — Relatório do ano em PDF (e2e)", () => {
     expect(b.body.indicadores.quadro.ativosNoFim).not.toBe(4);
   });
 
+  it("T264 — quem falta: RBAC, escopo, só quem tem dado em branco e sem cache", async () => {
+    const rota = `/v1/dashboard/quem-falta?ano=${ANO}`;
+    for (const [, c] of outrosPapeis) await get(rota, c).expect(403);
+    await get(rota, master).expect(403);
+    await get(`/v1/dashboard/quem-falta?ano=${ANO + 1}`, rhA).expect(422);
+    await get("/v1/dashboard/quem-falta?ano=1999", rhA).expect(400);
+
+    const ativos = await prisma.vinculoFuncional.findMany({
+      where: { empresaId: empresaA, situacao: "ativo" },
+      select: {
+        colaboradorId: true,
+        colaborador: { select: { nome: true } },
+        alocacoes: {
+          orderBy: { vigenteDe: "desc" },
+          take: 1,
+          select: {
+            cargo: { select: { nome: true } },
+            departamento: { select: { nome: true } },
+          },
+        },
+      },
+    });
+    expect(ativos).toHaveLength(4);
+    const [completa, semSexo] = ativos;
+    const autor = await prisma.accessUser.findFirstOrThrow({
+      where: { companyId: empresaA, role: "rh" },
+      select: { id: true },
+    });
+    const gravar = async (
+      colaboradorId: string,
+      dados: { dataNascimento: Date | null; genero: "feminino" | null },
+    ) =>
+      prisma.perfilPessoalColaborador.upsert({
+        where: {
+          colaboradorId_empresaId: { colaboradorId, empresaId: empresaA },
+        },
+        create: {
+          colaboradorId,
+          empresaId: empresaA,
+          criadoPorUserId: autor.id,
+          atualizadoPorUserId: autor.id,
+          ...dados,
+        },
+        update: dados,
+      });
+    await prisma.perfilPessoalColaborador.updateMany({
+      where: { empresaId: empresaA },
+      data: { dataNascimento: null, genero: null, sexo: null },
+    });
+    const dataNascimento = new Date("1990-05-10T00:00:00.000Z");
+    await gravar(completa!.colaboradorId, {
+      dataNascimento,
+      genero: "feminino",
+    });
+    await gravar(semSexo!.colaboradorId, { dataNascimento, genero: null });
+
+    for (const c of [rhA, dpA, masterA]) {
+      const r = await get(rota, c).expect(200);
+      expect(r.headers["cache-control"]).toContain("no-store");
+      const pessoas = r.body.pessoas as {
+        colaboradorId: string;
+        nome: string;
+        faltam: string[];
+      }[];
+      // Cada pessoa só com o que falta, em ordem de nome.
+      expect(pessoas).toHaveLength(4);
+      expect(
+        pessoas.find((p) => p.colaboradorId === completa!.colaboradorId)!
+          .faltam,
+      ).toEqual(["escolaridade"]);
+      expect(pessoas.map((p) => p.nome)).toEqual(
+        [...pessoas.map((p) => p.nome)].sort((a, b) =>
+          a.localeCompare(b, "pt-BR"),
+        ),
+      );
+      const de = (id: string) => pessoas.find((p) => p.colaboradorId === id)!;
+      expect(de(semSexo!.colaboradorId)).toEqual({
+        colaboradorId: semSexo!.colaboradorId,
+        nome: semSexo!.colaborador.nome,
+        cargo: semSexo!.alocacoes[0]?.cargo?.nome ?? null,
+        departamento: semSexo!.alocacoes[0]?.departamento?.nome ?? null,
+        faltam: ["sexo", "escolaridade"],
+      });
+      expect(de(ativos[2]!.colaboradorId).faltam).toEqual([
+        "nascimento",
+        "sexo",
+        "escolaridade",
+      ]);
+      // Só quem é e o que falta: nenhum dado pessoal preenchido.
+      expect(JSON.stringify(r.body)).not.toContain("1990");
+    }
+    const b = await get(rota, rhB).expect(200);
+    expect(b.body.pessoas).toEqual([]);
+
+    // O mesmo gênero da ficha vale nos indicadores: só uma pessoa informou.
+    const i = await get(`/v1/dashboard/indicadores?ano=${ANO}`, rhA).expect(
+      200,
+    );
+    expect(i.body.indicadores.retrato.sexo.semDado.pessoas).toBe(3);
+    expect(i.body.indicadores.retrato.escolaridade.semDado.pessoas).toBe(4);
+
+    // A escolaridade vem das formações da ficha, não do texto antigo.
+    await prisma.formacaoColaborador.createMany({
+      data: ativos.slice(0, 3).map((a) => ({
+        empresaId: empresaA,
+        colaboradorId: a.colaboradorId,
+        tipo: "graduacao",
+        instituicao: "Instituição Sintética",
+        curso: "Curso Sintético",
+        conclusao: new Date("2020-12-10T00:00:00.000Z"),
+        criadoPorId: autor.id,
+      })),
+    });
+    const depois = await get(
+      `/v1/dashboard/indicadores?ano=${ANO}`,
+      rhA,
+    ).expect(200);
+    expect(depois.body.indicadores.retrato.escolaridade.itens).toEqual([
+      expect.objectContaining({ rotulo: "Superior completo", pessoas: 3 }),
+    ]);
+    // Quem tem tudo sai da lista.
+    const lista = (await get(rota, rhA).expect(200)).body.pessoas as {
+      colaboradorId: string;
+    }[];
+    expect(lista.map((p) => p.colaboradorId)).not.toContain(
+      completa!.colaboradorId,
+    );
+  });
+
   it("auditoria: a exportação fica na trilha só com ids", async () => {
     const antes = await prisma.auditEvent.count({
       where: { action: "dashboard_relatorio_anual_exportado" },

@@ -492,3 +492,46 @@ describe("T247 (AJ-22) — salário por nível e por gênero", () => {
     });
   });
 });
+
+describe("T264 — faixa de idade do time", () => {
+  const com = (nascimentos: (string | null)[]) =>
+    calcularIndicadoresDoAno(
+      entrada(2025, "2026-05-20", {
+        vinculos: nascimentos.map((nascimento) => vinculo({ nascimento })),
+      }),
+    ).retrato;
+
+  it("a menor e a maior idade no fim do período, com 3 datas ou mais", () => {
+    const r = com(["1990-05-10", "2001-12-31", "1989-01-01", null]);
+    expect(r.idadeMinima).toBe(24);
+    expect(r.idadeMaxima).toBe(36);
+  });
+
+  it("com menos de 3 datas de nascimento, sem faixa (como a média)", () => {
+    const r = com(["1990-05-10", "2001-12-31", null]);
+    expect(r.idadeMedia.valor).toBeNull();
+    expect(r.idadeMinima).toBeNull();
+    expect(r.idadeMaxima).toBeNull();
+  });
+});
+
+describe("T264 — motivo de 'Mulheres na gestão' sem número", () => {
+  const motivo = (gestores: number) =>
+    calcularIndicadoresDoAno(
+      entrada(2026, "2026-12-17", {
+        vinculos: [
+          ...Array.from({ length: gestores }, (_, i) =>
+            vinculo({ colaboradorId: `g${String(i)}`, sexo: null }),
+          ),
+          ...Array.from({ length: gestores }, (_, i) =>
+            vinculo({ gestorColaboradorId: `g${String(i)}` }),
+          ),
+        ],
+      }),
+    ).gestao.mulheresNaGestao.motivo;
+
+  it("menos de 3 gestores, ou gestores suficientes sem o gênero na ficha", () => {
+    expect(motivo(1)).toBe("menos de 3 gestores");
+    expect(motivo(3)).toBe("menos de 3 gestores com gênero informado");
+  });
+});

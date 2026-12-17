@@ -118,6 +118,7 @@ export function CartaoPrincipal({
   periodo,
   falha,
   outros = null,
+  quadros = null,
 }: {
   readonly idTitulo: string;
   readonly prefixo: string;
@@ -137,6 +138,11 @@ export function CartaoPrincipal({
    * indicadores do ano; ausente, os três ficam "—" com o motivo de antes.
    */
   readonly outros?: readonly Kpi[] | null;
+  /**
+   * T264 — os quadros do topo, à direita do título e da frase (Pessoas hoje
+   * e tipo de vínculo), nas colunas dos indicadores de baixo.
+   */
+  readonly quadros?: ReactNode;
 }) {
   const comMovimento = entradas !== null && saidas !== null;
   const saldo = comMovimento ? entradas.total - saidas.total : null;
@@ -145,48 +151,59 @@ export function CartaoPrincipal({
 
   return (
     <section className="dashboard__resumo" aria-labelledby={idTitulo}>
-      <div className="dashboard__resumo-topo">
-        <div className="dashboard__chip">
-          <span className="dashboard__chip-marca" aria-hidden="true">
-            ✦
-          </span>
-          {/* O título do card (o foco volta aqui depois de uma nova
+      <div
+        className={`dashboard__resumo-cabeca${quadros ? " dashboard__resumo-cabeca--com-quadros" : ""}`}
+      >
+        <div className="dashboard__resumo-texto">
+          <div className="dashboard__resumo-topo">
+            <div className="dashboard__chip">
+              <span className="dashboard__chip-marca" aria-hidden="true">
+                ✦
+              </span>
+              {/* O título do card (o foco volta aqui depois de uma nova
               tentativa); o ano vem logo depois, no mesmo selo. */}
-          <h2 id={idTitulo} tabIndex={-1} className="dashboard__chip-titulo">
-            Resumo do time
-          </h2>
-          {/* `key` pelo ano: o rótulo é remontado, nunca reescrito. */}
-          <span key={periodo.ano} className="dashboard__chip-ano">
-            · {String(periodo.ano)}
-          </span>
-        </div>
-        {/* A hora da leitura, uma vez só: na Visão Geral fica aqui; nas
+              <h2
+                id={idTitulo}
+                tabIndex={-1}
+                className="dashboard__chip-titulo"
+              >
+                Resumo do time
+              </h2>
+              {/* `key` pelo ano: o rótulo é remontado, nunca reescrito. */}
+              <span key={periodo.ano} className="dashboard__chip-ano">
+                · {String(periodo.ano)}
+              </span>
+            </div>
+            {/* A hora da leitura, uma vez só: na Visão Geral fica aqui; nas
             outras abas, junto de "Atualizar". */}
-        <span className="dashboard__selo dashboard__selo--leitura">
-          {lidoEm ? `Dados lidos em ${lidoEm}` : "Ainda não lido"}
-        </span>
-      </div>
+            <span className="dashboard__selo dashboard__selo--leitura">
+              {lidoEm ? `Dados lidos em ${lidoEm}` : "Ainda não lido"}
+            </span>
+          </div>
 
-      {ativos !== null && emAdmissao !== null ? (
-        <p className="dashboard__frase">
-          {fraseDoTime({
-            ativos,
-            emAdmissao,
-            entradas: comMovimento ? entradas.total : null,
-            saidas: comMovimento ? saidas.total : null,
-            periodo,
-          }).map((t, i) =>
-            t.destaque ? (
-              <strong key={i} className="dashboard__frase-destaque">
-                {t.texto}
-              </strong>
-            ) : (
-              <Fragment key={i}>{t.texto}</Fragment>
-            ),
-          )}
-        </p>
-      ) : null}
-      {falha}
+          {ativos !== null && emAdmissao !== null ? (
+            <p className="dashboard__frase">
+              {fraseDoTime({
+                ativos,
+                emAdmissao,
+                entradas: comMovimento ? entradas.total : null,
+                saidas: comMovimento ? saidas.total : null,
+                periodo,
+              }).map((t, i) =>
+                t.destaque ? (
+                  <strong key={i} className="dashboard__frase-destaque">
+                    {t.texto}
+                  </strong>
+                ) : (
+                  <Fragment key={i}>{t.texto}</Fragment>
+                ),
+              )}
+            </p>
+          ) : null}
+          {falha}
+        </div>
+        {quadros}
+      </div>
 
       <ul className="dashboard__indicadores">
         <li>

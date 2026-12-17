@@ -8,18 +8,30 @@
  *   servidor: aqui nada é recalculado nem desagrupado;
  * - as barras são decorativas: o número de cada linha está escrito ao lado.
  */
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import type {
   ComplementosDoDashboardApi,
+  DadoQueFaltaApi,
   DistribuicaoApi,
   IndicadorApi,
   IndicadoresDoAnoApi,
   ResumoDaPesquisaApi,
 } from "../../api/indicadoresDoDashboardClient";
-import { InfoComoCalculamos } from "./componentesDoDashboard";
+import {
+  TabelaDoTime,
+  acoesDoBloco,
+  porcentagem,
+  type LinhaDoTime,
+} from "./BlocosDoTime";
+import {
+  InfoComoCalculamos,
+  type VistaDoBloco,
+} from "./componentesDoDashboard";
 import { caminhoSuave } from "./GraficoMensal";
 import { formatarDecimal, formatarInteiro } from "../../format/moeda";
 import { mesAbreviado, nomeDoMes, plural } from "./dashboardDados";
+import { MenuDeAcoes } from "./MenuDeAcoes";
+import { VerQuemFalta } from "./QuemFalta";
 
 // ---------------------------------------------------------------------------
 // Formatação
@@ -152,6 +164,25 @@ export function LinhaDeKpis({
   );
 }
 
+/** T264 — o que o menu de reticências de um bloco precisa. */
+export interface MenuDoBloco {
+  /** Nome da empresa ativa (arquivo do CSV e cabeçalho da impressão). */
+  readonly empresa: string;
+  /** "em 2026, até hoje" ou "em 2025", para o cabeçalho da impressão. */
+  readonly quando: string;
+  readonly vista: VistaDoBloco;
+  readonly onTrocarVista: (vista: VistaDoBloco) => void;
+  readonly onAnunciar: (texto: string) => void;
+}
+
+/** T264 — a tabela do bloco: a vista "tabela" e o CSV, os mesmos números. */
+interface TabelaDoBloco {
+  readonly legenda: string;
+  readonly primeiraColuna: string;
+  readonly linhas: readonly LinhaDoTime[];
+  readonly total: number;
+}
+
 /** O cabeçalho de um bloco: título, "Como calculamos" e subtítulo. */
 export function Bloco({
   titulo,
@@ -159,32 +190,75 @@ export function Bloco({
   regra,
   children,
   largo = false,
+  menu,
+  tabela,
 }: {
   readonly titulo: string;
   readonly subtitulo: string;
   readonly regra?: ReactNode;
   readonly children: ReactNode;
   readonly largo?: boolean;
+  /** T264 — com a tabela, o menu: ver como tabela, CSV e PDF. */
+  readonly menu?: MenuDoBloco | undefined;
+  readonly tabela?: TabelaDoBloco | null;
 }) {
   const id = useId();
+  const blocoRef = useRef<HTMLElement | null>(null);
+  const acoes =
+    menu && tabela
+      ? acoesDoBloco({
+          titulo,
+          empresa: menu.empresa,
+          vista: menu.vista,
+          onTrocarVista: menu.onTrocarVista,
+          onAnunciar: menu.onAnunciar,
+          colunas: [tabela.primeiraColuna, "Pessoas", "Percentual"],
+          linhas: tabela.linhas.map((l) => [
+            l.nome,
+            l.pessoas,
+            l.percentual === undefined
+              ? porcentagem(l.pessoas, tabela.total)
+              : `${String(l.percentual)}%`,
+          ]),
+          blocoRef,
+        })
+      : null;
+  const topo = (
+    <div className="dashboard__bloco-topo">
+      <div
+        className={`dashboard__titulo-com-info${acoes ? "" : " dashboard__ancora-info"}`}
+      >
+        <h2 id={id} className="dashboard__subtitulo">
+          {titulo}
+        </h2>
+        {regra ? (
+          <InfoComoCalculamos assunto={assuntoDoTitulo(titulo)}>
+            {regra}
+          </InfoComoCalculamos>
+        ) : null}
+      </div>
+      <p className="dashboard__explicacao">{subtitulo}</p>
+    </div>
+  );
   return (
     <section
+      ref={blocoRef}
       className={`dashboard__bloco${largo ? " dashboard__bloco--largo" : ""}`}
       aria-labelledby={id}
     >
-      <div className="dashboard__bloco-topo">
-        <div className="dashboard__titulo-com-info dashboard__ancora-info">
-          <h2 id={id} className="dashboard__subtitulo">
-            {titulo}
-          </h2>
-          {regra ? (
-            <InfoComoCalculamos assunto={assuntoDoTitulo(titulo)}>
-              {regra}
-            </InfoComoCalculamos>
-          ) : null}
-        </div>
-        <p className="dashboard__explicacao">{subtitulo}</p>
-      </div>
+      {menu && acoes ? (
+        <>
+          <p className="dashboard__so-impressao">
+            {menu.empresa} · {titulo} · pessoas ativas {menu.quando}
+          </p>
+          <div className="dashboard__bloco-cabeca">
+            {topo}
+            <MenuDeAcoes assunto={titulo} acoes={acoes} />
+          </div>
+        </>
+      ) : (
+        topo
+      )}
       {children}
     </section>
   );
@@ -228,6 +302,9 @@ export const ABRIR_VAGA = "#/recrutamento/nova-vaga";
 
 /** Onde completar o cadastro: a listagem de Colaboradores. */
 export const COLABORADORES = "#/pessoas/colaboradores";
+
+/** T264 — onde abrir e fechar a folha do mês. */
+export const FOLHA = "#/folha";
 
 export interface LinhaDeBarra {
   readonly rotulo: string;
@@ -296,11 +373,39 @@ export function Barras({
   );
 }
 
+/**
+ * T264 — "29 anos", "10 meses": o número no tamanho do destaque e a unidade
+ * no texto de apoio, como nos outros cards ("4 pessoas ativas hoje").
+ */
+export function ComUnidade({ texto }: { readonly texto: string }) {
+  const partes = /^([\d.,]+) ([^\d]+)$/.exec(texto);
+  return partes ? (
+    <>
+      {partes[1]}
+      <span className="dashboard__unidade"> {partes[2]}</span>
+    </>
+  ) : (
+    <>{texto}</>
+  );
+}
+
+/** "2,4 anos": o número em negrito no meio da frase. */
+function Mediana({ texto }: { readonly texto: string }) {
+  const [numero, ...unidade] = texto.split(" ");
+  return (
+    <>
+      <strong>{numero}</strong> {unidade.join(" ")}
+    </>
+  );
+}
+
 /** Um destaque: rótulo, valor e, se houver, a mini barra (0 a 100). */
 export interface ItemDeNumero {
   readonly rotulo: string;
+  /** T264 — complemento do rótulo: a faixa, ou o motivo do "—". */
+  readonly nota?: string | null;
   readonly valor: string;
-  /** 0 a 100; `null` = trilho vazio; ausente = sem mini barra. */
+  /** 0 a 100; `null` ou ausente = sem mini barra (nada a medir). */
   readonly percentual?: number | null;
   readonly tom?: "saida";
 }
@@ -318,14 +423,19 @@ export function Numeros({
     <dl className="dashboard__numeros dashboard__numeros--com-barra">
       {itens.map((n) => (
         <div key={n.rotulo} className="dashboard__numero">
-          <dt>{n.rotulo}</dt>
-          <dd>{n.valor}</dd>
-          {n.percentual !== undefined ? (
+          <dt>
+            {n.rotulo}
+            {n.nota ? ` · ${n.nota}` : null}
+          </dt>
+          <dd>
+            <ComUnidade texto={n.valor} />
+          </dd>
+          {typeof n.percentual === "number" ? (
             <span className="dashboard__numero-trilho" aria-hidden="true">
               <span
                 className={`dashboard__numero-barra${n.tom ? ` dashboard__numero-barra--${n.tom}` : ""}`}
                 style={{
-                  width: `${String(Math.round(Math.min(100, Math.max(0, n.percentual ?? 0))))}%`,
+                  width: `${String(Math.round(Math.min(100, Math.max(0, n.percentual))))}%`,
                 }}
               />
             </span>
@@ -341,15 +451,26 @@ export function parteDe(n: number, total: number): number {
   return total > 0 ? (n / total) * 100 : 0;
 }
 
-/** O rodapé "com X de Y pessoas", com o atalho quando falta alguém. */
+/**
+ * O rodapé "com X de Y pessoas" e, no canto, o atalho: com dado em branco,
+ * quem falta (T264: a lista, com o caminho para completar); sem nada
+ * faltando, os colaboradores.
+ */
 export function BaseDoCalculo({
   texto,
   parte,
   total,
+  falta = parte < total,
+  campos = [],
 }: {
   readonly texto: string;
   readonly parte: number;
   readonly total: number;
+  /** Texto depois de "pessoas" (ex.: a base do gênero). */
+  /** Há dado em branco no cadastro (padrão: a base não cobre todo mundo). */
+  readonly falta?: boolean;
+  /** Os dados que a lista de quem falta confere; vazio = a listagem. */
+  readonly campos?: readonly DadoQueFaltaApi[];
 }) {
   return (
     <p className="dashboard__base-calculo">
@@ -360,13 +481,27 @@ export function BaseDoCalculo({
         </strong>{" "}
         {total === 1 ? "pessoa" : "pessoas"}
       </span>
-      {parte < total ? (
+      {falta && campos.length > 0 ? (
+        <VerQuemFalta campos={campos} />
+      ) : (
         <a className="dashboard__ver-quem-falta" href={COLABORADORES}>
-          Ver quem falta<span aria-hidden="true"> →</span>
+          {falta ? "Ver quem falta" : "Ver colaboradores"}
+          <span aria-hidden="true"> →</span>
         </a>
-      ) : null}
+      )}
     </p>
   );
+}
+
+/** O que está em branco no cadastro de alguém do time: o título do painel. */
+function camposQueFaltam(
+  r: IndicadoresDoAnoApi["retrato"],
+): readonly DadoQueFaltaApi[] {
+  const total = Math.max(r.sexo.total, r.comNascimento);
+  return [
+    ...(r.comNascimento < total ? (["nascimento"] as const) : []),
+    ...((r.sexo.semDado?.pessoas ?? 0) > 0 ? (["sexo"] as const) : []),
+  ];
 }
 
 /** As partes de uma distribuição (com o grupo junto e o "sem dado"). */
@@ -485,7 +620,11 @@ export function PartesEmBarra({
   );
 }
 
-/** Um ponto por pessoa, na cor da parte; a legenda diz os números. */
+/**
+ * Um ponto por pessoa. T264 — cada parte tem cor E forma (círculo,
+ * quadrado, losango; vazado em quem não informou), e a legenda ao lado traz
+ * o percentual em destaque, as pessoas e o nome do grupo.
+ */
 export function Pontos({
   distribuicao: d,
 }: {
@@ -497,17 +636,37 @@ export function Pontos({
     .join(", ")}`;
   return (
     <div className="dashboard__pontos-quadro">
-      <div className="dashboard__pontos" role="img" aria-label={descricao}>
+      <div
+        className={`dashboard__pontos${d.total > 240 ? " dashboard__pontos--minimo" : ""}`}
+        role="img"
+        aria-label={descricao}
+      >
         {partes.flatMap((p) =>
           Array.from({ length: p.valor }, (_, n) => (
             <span
               key={`${p.rotulo}-${String(n)}`}
-              className={`dashboard__ponto dashboard__amostra--${p.tom}`}
+              className={`dashboard__ponto dashboard__ponto--${p.tom}`}
             />
           )),
         )}
       </div>
-      <LegendaDasPartes partes={partes} />
+      <ul className="dashboard__retrato-partes">
+        {partes.map((p) => (
+          <li key={p.rotulo} className="dashboard__retrato-parte">
+            <span
+              className={`dashboard__ponto dashboard__ponto--${p.tom}`}
+              aria-hidden="true"
+            />
+            <span className="dashboard__retrato-percentual">
+              {String(p.percentual ?? 0)}%
+            </span>
+            <span className="dashboard__retrato-pessoas">
+              {pessoas(p.valor)}
+            </span>
+            <span className="dashboard__retrato-nome">{p.rotulo}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -718,28 +877,93 @@ export function EnpsBloco({
   );
 }
 
+/** T264 — os anos de nascimento de cada geração (os da API). */
+const ANOS_DA_GERACAO: Readonly<Record<string, string>> = {
+  "Baby boomers": "até 1964",
+  "Geração X": "1965–1980",
+  Millennials: "1981–1996",
+  "Geração Z": "1997–2012",
+  "Geração Alfa": "desde 2013",
+};
+
+/** "Millennials (1981–1996)". */
+function geracaoComAnos(nome: string): string {
+  const anos = ANOS_DA_GERACAO[nome];
+  return anos ? `${nome} (${anos})` : nome;
+}
+
+/** A geração com mais gente (a API manda na ordem dos anos). */
+function geracaoMaisPresente(
+  d: DistribuicaoApi,
+): DistribuicaoApi["itens"][number] | null {
+  let maior: DistribuicaoApi["itens"][number] | null = null;
+  for (const g of d.itens) {
+    if (maior === null || g.pessoas > maior.pessoas) maior = g;
+  }
+  return maior;
+}
+
+/** T264 — "de 24 a 36", e onde a média cai nessa faixa (a mini barra). */
+function idadeNaFaixa(r: IndicadoresDoAnoApi["retrato"]): {
+  readonly nota: string | null;
+  readonly percentual: number | null;
+} {
+  const media = r.idadeMedia.valor;
+  const menor = r.idadeMinima ?? null;
+  const maior = r.idadeMaxima ?? null;
+  if (media === null) return { nota: r.idadeMedia.motivo, percentual: null };
+  if (menor === null || maior === null) return { nota: null, percentual: null };
+  if (menor === maior)
+    return { nota: `todos com ${String(menor)}`, percentual: 100 };
+  return {
+    nota: `de ${String(menor)} a ${String(maior)}`,
+    percentual: parteDe(media - menor, maior - menor),
+  };
+}
+
 /** Quem é o time: gênero, idade, gerações e gestão (com o mesmo sigilo). */
 export function QuemEOTime({
   indicadores,
   completo = false,
+  menu,
 }: {
   readonly indicadores: IndicadoresDoAnoApi;
   /** Na aba Pessoas: com escolaridade e pessoas por gestor. */
   readonly completo?: boolean;
+  readonly menu?: MenuDoBloco;
 }) {
   const r = indicadores.retrato;
   const g = indicadores.gestao;
   const total = r.sexo.total;
-  const geracaoMaior = r.geracoes.itens[0];
+  const semGenero = r.sexo.semDado?.pessoas ?? 0;
+  const idade = idadeNaFaixa(r);
+  const geracao = geracaoMaisPresente(r.geracoes);
+  // Entre quem tem data de nascimento: a base escrita no rodapé.
+  const parteDaGeracao = geracao
+    ? parteDe(geracao.pessoas, r.comNascimento)
+    : null;
+  const tabela: TabelaDoBloco = {
+    legenda: "Pessoas ativas por gênero",
+    primeiraColuna: "Gênero",
+    linhas: linhasDaDistribuicao(r.sexo).map((l) => ({
+      chave: l.rotulo,
+      nome: l.rotulo,
+      pessoas: l.valor,
+      percentual: l.percentual ?? 0,
+    })),
+    total,
+  };
   return (
     <Bloco
       titulo="Quem é o time"
-      subtitulo="Pessoas ativas no fim do período"
+      subtitulo="Cada ponto é uma pessoa ativa"
+      menu={menu}
+      tabela={total > 0 ? tabela : null}
       regra={
         <p>
-          Gênero pelo campo sexo do cadastro; idade e gerações pela data de
-          nascimento. Grupos com menos de 3 pessoas ficam juntos, e indicadores
-          com menos de 3 dados aparecem como “—”.
+          Gênero, o da ficha; idade e gerações pela data de nascimento. Grupos
+          com menos de 3 pessoas ficam juntos, e indicadores com menos de 3
+          dados aparecem como “—”.
         </p>
       }
     >
@@ -749,11 +973,16 @@ export function QuemEOTime({
         </Vazio>
       ) : (
         <>
-          <Pontos distribuicao={r.sexo} />
+          {menu?.vista === "tabela" ? (
+            <TabelaDoTime {...tabela} />
+          ) : (
+            <Pontos distribuicao={r.sexo} />
+          )}
           <Numeros
             itens={[
               {
                 rotulo: "Idade média",
+                ...idade,
                 valor:
                   valorOuNulo(r.idadeMedia, (v) =>
                     plural(Math.round(v), "ano", "anos"),
@@ -761,27 +990,36 @@ export function QuemEOTime({
               },
               {
                 rotulo: "Mulheres na gestão",
+                nota: g.mulheresNaGestao.motivo,
                 valor: valorOuNulo(g.mulheresNaGestao, porcento) ?? "—",
                 percentual: g.mulheresNaGestao.valor,
               },
               {
-                rotulo: geracaoMaior
-                  ? `${geracaoMaior.rotulo}`
+                rotulo: geracao
+                  ? geracaoComAnos(geracao.rotulo)
                   : "Geração mais presente",
-                valor: geracaoMaior
-                  ? `${String(geracaoMaior.percentual)}%`
-                  : "—",
-                percentual: geracaoMaior ? geracaoMaior.percentual : null,
+                nota: geracao
+                  ? null
+                  : r.comNascimento < 3
+                    ? "menos de 3 com data de nascimento"
+                    : "menos de 3 em cada uma",
+                valor:
+                  parteDaGeracao === null
+                    ? "—"
+                    : porcentoInteiro(parteDaGeracao),
+                percentual: parteDaGeracao,
               },
               ...(completo
                 ? [
                     {
                       rotulo: "Com ensino superior",
+                      nota: r.comEnsinoSuperior.motivo,
                       valor: valorOuNulo(r.comEnsinoSuperior, porcento) ?? "—",
                       percentual: r.comEnsinoSuperior.valor,
                     },
                     {
                       rotulo: "Por gestor, em média",
+                      nota: g.mediaPorGestor.motivo,
                       valor: valorOuNulo(g.mediaPorGestor, numeroCurto) ?? "—",
                       percentual:
                         g.mediaPorGestor.valor !== null &&
@@ -793,13 +1031,13 @@ export function QuemEOTime({
                 : []),
             ]}
           />
-          {r.comNascimento < total ? (
-            <BaseDoCalculo
-              texto="Idade e gerações calculadas com"
-              parte={r.comNascimento}
-              total={total}
-            />
-          ) : null}
+          <BaseDoCalculo
+            texto="Idade e gerações calculadas com"
+            parte={r.comNascimento}
+            total={total}
+            falta={r.comNascimento < total || semGenero > 0}
+            campos={camposQueFaltam(r)}
+          />
         </>
       )}
     </Bloco>
@@ -816,43 +1054,13 @@ const FAIXAS_DO_TEMPO_DE_CASA = [
   "Mais de 10 anos",
 ] as const;
 
-/** Destaques lado a lado, cada um com a mini barra do percentual. */
-export function NumerosComBarra({
-  itens,
-}: {
-  readonly itens: readonly {
-    readonly rotulo: string;
-    readonly valor: string;
-    /** 0 a 100; `null` = sem barra. */
-    readonly percentual: number | null;
-    readonly tom?: "saida";
-  }[];
-}) {
-  return (
-    <dl className="dashboard__numeros dashboard__numeros--com-barra">
-      {itens.map((n) => (
-        <div key={n.rotulo} className="dashboard__numero">
-          <dt>{n.rotulo}</dt>
-          <dd>{n.valor}</dd>
-          <span className="dashboard__numero-trilho" aria-hidden="true">
-            <span
-              className={`dashboard__numero-barra${n.tom ? ` dashboard__numero-barra--${n.tom}` : ""}`}
-              style={{
-                width: `${String(Math.round(Math.min(100, Math.max(0, n.percentual ?? 0))))}%`,
-              }}
-            />
-          </span>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
 /** Tempo de casa: média, mediana, as seis faixas e os destaques. */
 export function TempoDeCasaDoAno({
   indicadores,
+  menu,
 }: {
   readonly indicadores: IndicadoresDoAnoApi;
+  readonly menu?: MenuDoBloco;
 }) {
   const t = indicadores.tempoDeCasa;
   const total = t.faixas.reduce((s, f) => s + f.pessoas, 0);
@@ -868,9 +1076,21 @@ export function TempoDeCasaDoAno({
       : f.rotulo;
   const percentualDe = (n: number) => (total === 0 ? 0 : (n / total) * 100);
   const saidas90 = indicadores.movimentacao.saidasAntesDe90Dias.valor;
+  const tabela: TabelaDoBloco = {
+    legenda: "Pessoas ativas por tempo de casa",
+    primeiraColuna: "Faixa de tempo de casa",
+    linhas: t.faixas.map((f, i) => ({
+      chave: f.rotulo,
+      nome: rotulo(i, f),
+      pessoas: f.pessoas,
+    })),
+    total,
+  };
   return (
     <Bloco
       titulo="Tempo de casa"
+      menu={menu}
+      tabela={total > 0 ? tabela : null}
       subtitulo="Há quanto tempo as pessoas ativas estão na empresa"
       regra={
         <p>
@@ -887,57 +1107,65 @@ export function TempoDeCasaDoAno({
         <>
           <p className="dashboard__destaque">
             <span className="dashboard__destaque-valor">
-              {valorOuNulo(t.mediaAnos, emAnos) ?? "—"}
+              <ComUnidade texto={valorOuNulo(t.mediaAnos, emAnos) ?? "—"} />
             </span>{" "}
             em média
-            {t.medianaAnos.valor !== null
-              ? ` · ${emAnos(t.medianaAnos.valor)} na mediana`
-              : ""}
+            {t.medianaAnos.valor !== null ? (
+              <>
+                {" "}
+                · <Mediana texto={emAnos(t.medianaAnos.valor)} /> na mediana
+              </>
+            ) : null}
           </p>
-          <div
-            className="dashboard__tempo"
-            role="img"
-            aria-label={`Tempo de casa das pessoas ativas: ${t.faixas
-              .map((f, i) => `${rotulo(i, f)} ${pessoas(f.pessoas)}`)
-              .join(", ")}`}
-          >
-            <p
-              className="dashboard__tempo-chave"
-              style={{ ["--faixas" as string]: String(t.faixas.length) }}
-              aria-hidden="true"
+          {menu?.vista === "tabela" ? (
+            <TabelaDoTime {...tabela} />
+          ) : (
+            <div
+              className="dashboard__tempo"
+              role="img"
+              aria-label={`Tempo de casa das pessoas ativas: ${t.faixas
+                .map((f, i) => `${rotulo(i, f)} ${pessoas(f.pessoas)}`)
+                .join(", ")}`}
             >
-              {porcentoInteiro(percentualDe(primeiroAno))} no 1º ano
-            </p>
-            <ol className="dashboard__tempo-colunas" aria-hidden="true">
-              {t.faixas.map((f, i) => (
-                <li
-                  key={f.rotulo}
-                  className={`dashboard__tempo-coluna${i === indiceDoMaior ? " dashboard__tempo-coluna--maior" : ""}`}
-                >
-                  <span className="dashboard__tempo-coluna-trilho">
-                    <span className="dashboard__tempo-coluna-valor">
-                      {String(f.pessoas)}
+              <p
+                className="dashboard__tempo-chave"
+                style={{ ["--faixas" as string]: String(t.faixas.length) }}
+                aria-hidden="true"
+              >
+                {porcentoInteiro(percentualDe(primeiroAno))} no 1º ano
+              </p>
+              <ol className="dashboard__tempo-colunas" aria-hidden="true">
+                {t.faixas.map((f, i) => (
+                  <li
+                    key={f.rotulo}
+                    className={`dashboard__tempo-coluna${i === indiceDoMaior ? " dashboard__tempo-coluna--maior" : ""}`}
+                  >
+                    <span className="dashboard__tempo-coluna-trilho">
+                      <span className="dashboard__tempo-coluna-valor">
+                        {String(f.pessoas)}
+                      </span>
+                      {f.pessoas > 0 ? (
+                        <span
+                          className="dashboard__tempo-coluna-barra"
+                          style={{
+                            height: `${String((f.pessoas / Math.max(1, maior)) * 100)}%`,
+                          }}
+                        />
+                      ) : null}
                     </span>
-                    {f.pessoas > 0 ? (
-                      <span
-                        className="dashboard__tempo-coluna-barra"
-                        style={{
-                          height: `${String((f.pessoas / Math.max(1, maior)) * 100)}%`,
-                        }}
-                      />
-                    ) : null}
-                  </span>
-                  <span className="dashboard__tempo-coluna-rotulo">
-                    {rotulo(i, f)}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
-          <NumerosComBarra
+                    <span className="dashboard__tempo-coluna-rotulo">
+                      {rotulo(i, f)}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <Numeros
             itens={[
               {
                 rotulo: "Saíram antes de 90 dias",
+                nota: indicadores.movimentacao.saidasAntesDe90Dias.motivo,
                 valor:
                   valorOuNulo(
                     indicadores.movimentacao.saidasAntesDe90Dias,
@@ -947,7 +1175,7 @@ export function TempoDeCasaDoAno({
                 tom: "saida",
               },
               {
-                rotulo: "Há mais de 2 anos",
+                rotulo: "Estão há mais de 2 anos",
                 valor: valorOuNulo(t.maisDeDoisAnos, porcentoInteiro) ?? "—",
                 percentual: t.maisDeDoisAnos.valor,
               },
@@ -958,20 +1186,7 @@ export function TempoDeCasaDoAno({
               },
             ]}
           />
-          <p className="dashboard__base-calculo">
-            <span>
-              Calculado com{" "}
-              <strong>
-                {String(total)} de {String(ativos)}
-              </strong>{" "}
-              {ativos === 1 ? "pessoa" : "pessoas"}
-            </span>
-            {total < ativos ? (
-              <a className="dashboard__ver-quem-falta" href={COLABORADORES}>
-                Ver quem falta<span aria-hidden="true"> →</span>
-              </a>
-            ) : null}
-          </p>
+          <BaseDoCalculo texto="Calculado com" parte={total} total={ativos} />
         </>
       )}
     </Bloco>
@@ -1035,8 +1250,9 @@ export function IdadeEGenero({
     ...r.piramide.flatMap((f) => [f.feminino ?? 0, f.masculino ?? 0]),
   );
   const celula = (n: number | null) => (n === null ? "1 ou 2" : String(n));
-  // Ninguém com sexo feminino ou masculino: a pirâmide ficaria toda em zero.
-  const semSexo = r.comNascimento > 0 && r.piramideOutros >= r.comNascimento;
+  // Ninguém com gênero feminino ou masculino: a pirâmide ficaria toda em zero.
+  const semGeneroDefinido =
+    r.comNascimento > 0 && r.piramideOutros >= r.comNascimento;
   // 1 ou 2 pessoas: uma barra curta tracejada, sem o tamanho exato.
   const barra = (n: number | null) =>
     n === 0 ? null : (
@@ -1054,8 +1270,8 @@ export function IdadeEGenero({
       subtitulo="Pessoas em cada faixa de idade"
       regra={
         <p>
-          Faixas pela data de nascimento e gênero pelo campo sexo. Uma célula
-          com 1 ou 2 pessoas não mostra o número, para não identificar ninguém.
+          Faixas pela data de nascimento e gênero da ficha. Uma célula com 1 ou
+          2 pessoas não mostra o número, para não identificar ninguém.
         </p>
       }
     >
@@ -1066,12 +1282,12 @@ export function IdadeEGenero({
         >
           A pirâmide aparece quando as datas de nascimento forem preenchidas.
         </Vazio>
-      ) : semSexo ? (
+      ) : semGeneroDefinido ? (
         <Vazio
-          titulo="Sem sexo informado no cadastro"
+          titulo="Sem gênero informado no cadastro"
           acao={{ rotulo: "Completar cadastro", href: COLABORADORES }}
         >
-          A pirâmide aparece quando o sexo for preenchido na ficha de cada
+          A pirâmide aparece quando o gênero for preenchido na ficha de cada
           pessoa.
         </Vazio>
       ) : (
@@ -1113,14 +1329,20 @@ export function IdadeEGenero({
           </table>
           {r.piramideOutros > 0 ? (
             <p className="dashboard__nota">
-              {pessoas(r.piramideOutros)} sem sexo informado no cadastro{" "}
-              {r.piramideOutros === 1 ? "fica" : "ficam"} fora da pirâmide.
+              {pessoas(r.piramideOutros)} com outra opção ou sem gênero
+              informado {r.piramideOutros === 1 ? "fica" : "ficam"} fora da
+              pirâmide.
             </p>
           ) : null}
           <BaseDoCalculo
             texto="Calculado com"
             parte={Math.max(0, r.comNascimento - r.piramideOutros)}
             total={Math.max(r.sexo.total, r.comNascimento)}
+            falta={
+              r.comNascimento < r.sexo.total ||
+              (r.sexo.semDado?.pessoas ?? 0) > 0
+            }
+            campos={camposQueFaltam(r)}
           />
         </>
       )}

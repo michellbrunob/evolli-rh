@@ -5,6 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { emAnos, linhasDaDistribuicao } from "./IndicadoresDoAno";
 
 const css = readFileSync(
   "src/screens/dashboard/DashboardScreen.css",
@@ -48,16 +49,14 @@ describe("T247 (AJ-22) — CSS dos indicadores do ano", () => {
 });
 
 describe("T247 (AJ-22) — formatação dos indicadores", () => {
-  it("tempo menor que 1 ano vai em meses; a partir de 1 ano, em anos", async () => {
-    const { emAnos } = await import("./IndicadoresDoAno");
+  it("tempo menor que 1 ano vai em meses; a partir de 1 ano, em anos", () => {
     expect(emAnos(0.9)).toBe("11 meses");
     expect(emAnos(1 / 12)).toBe("1 mês");
     expect(emAnos(1)).toBe("1 ano");
     expect(emAnos(2.34)).toBe("2,3 anos");
   });
 
-  it("o grupo junto se chama 'Grupos com menos de 3', sem a contagem no nome", async () => {
-    const { linhasDaDistribuicao } = await import("./IndicadoresDoAno");
+  it("o grupo junto se chama 'Grupos com menos de 3', sem a contagem no nome", () => {
     const linhas = linhasDaDistribuicao({
       total: 4,
       itens: [],
@@ -248,5 +247,47 @@ describe("T247 (AJ-29) — o estilo novo nas outras abas", () => {
     expect(bloco).toMatch(
       /@media \(max-width: 48rem\) \{[\s\S]*\.dashboard__duas-colunas--2-1 \{[^}]*grid-template-columns: minmax\(0, 1fr\);/,
     );
+  });
+});
+
+describe("T264 — tamanhos do card Quem é o time iguais aos dos outros cards", () => {
+  const regra = (seletor: string) => {
+    const i = css.indexOf(`\n${seletor} {`);
+    expect(i).toBeGreaterThan(-1);
+    return css.slice(i, css.indexOf("}", i));
+  };
+
+  it("os pontos nunca passam de 13 px (0,8125rem), com pouca ou muita gente", () => {
+    const tamanhos = [...css.matchAll(/--ponto:\s*([\d.]+)rem/g)].map((m) =>
+      Number(m[1]),
+    );
+    expect(tamanhos.length).toBeGreaterThan(0);
+    expect(Math.max(...tamanhos)).toBeLessThanOrEqual(0.8125);
+  });
+
+  it("percentual da legenda em 15 px; unidade, nome e pessoas no tamanho de apoio", () => {
+    expect(regra(".dashboard__retrato-percentual")).toContain(
+      "font-size: 0.9375rem",
+    );
+    expect(regra(".dashboard__unidade")).toContain(
+      "font-size: var(--text-caption)",
+    );
+  });
+
+  it("os pontos ficam no alto do card, junto do título", () => {
+    expect(regra(".dashboard__pontos-quadro")).toContain("align-items: start");
+  });
+
+  it("rodapé em 13 px, como o texto de apoio, com a seta discreta", () => {
+    // Link e botão com a mesma altura: rodapés vizinhos na mesma linha.
+    expect(
+      regra(".dashboard__base-calculo > .dashboard__ver-quem-falta"),
+    ).toContain("min-height: 1.5rem");
+    expect(regra(".dashboard__base-calculo")).toContain(
+      "font-size: var(--text-caption)",
+    );
+    expect(
+      regra('.dashboard__ver-quem-falta > [aria-hidden="true"]'),
+    ).toContain("color: var(--color-ink-subtle)");
   });
 });

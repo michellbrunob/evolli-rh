@@ -53,6 +53,22 @@ export class DashboardController {
     return this.relatorio.indicadores(q.ano, ctx(a, r));
   }
 
+  @Get("quem-falta")
+  @UseGuards(AuthorizationGuard)
+  @RequirePermission("relatorio_anual", "read")
+  @Header("Cache-Control", "no-store")
+  @ApiOperation({
+    summary:
+      "Pessoas ativas sem data de nascimento ou gênero no cadastro (T264)",
+  })
+  quemFalta(
+    @Query() q: AnoDoRelatorioDto,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.relatorio.quemFalta(q.ano, ctx(a, r));
+  }
+
   @Get("relatorio-anual/previa")
   @UseGuards(AuthorizationGuard)
   @RequirePermission("relatorio_anual", "read")

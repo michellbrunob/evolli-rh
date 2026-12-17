@@ -1082,7 +1082,7 @@ function visaoGeralTime(
     texto: [
       mulheres
         ? `${mulheres.percentual}% do time são mulheres.`
-        : "A divisão por sexo não aparece com menos de 3 pessoas por grupo.",
+        : "A divisão por gênero não aparece com menos de 3 pessoas por grupo.",
       r.idadeMedia.valor !== null
         ? `A idade média é ${decimal(r.idadeMedia.valor, 0)} anos.`
         : "Faltam datas de nascimento para a idade média.",
@@ -1186,13 +1186,13 @@ function visaoGeralTime(
       "Sem pessoas ativas no fim do período.",
       T(7.5, CORES.apagado),
     );
-  // Retrato: pontos por sexo.
+  // Retrato: pontos por gênero.
   cartao(p, c);
   const yc = cabecalhoDoCartao(
     p,
     c,
     "Quem é o time",
-    "Cada ponto é uma pessoa ativa, pela cor do sexo informado",
+    "Cada ponto é uma pessoa ativa, pela cor do gênero informado",
   );
   const sx = r.sexo;
   const cs = [CORES.azul, CORES.azulEscuro, CORES.azulMedio];
@@ -1358,7 +1358,7 @@ function pessoasIdade(
       },
     ],
     completar: itensParaCompletar(i).filter((c) =>
-      /nascimento|sexo|escolaridade/.test(c.titulo),
+      /nascimento|gênero|escolaridade/i.test(c.titulo),
     ),
   });
   const topo: Caixa = {
@@ -1371,7 +1371,7 @@ function pessoasIdade(
   const y = cabecalhoDoCartao(
     p,
     topo,
-    "Idade e sexo",
+    "Idade e gênero",
     "Pessoas em cada faixa de idade, mulheres à esquerda e homens à direita",
   );
   const meio = topo.x + topo.largura / 2;
@@ -1417,7 +1417,7 @@ function pessoasIdade(
     p.texto(
       topo.x + 14,
       topo.y + topo.altura - 10,
-      `${plural(r.piramideOutros, "pessoa", "pessoas")} com outra opção ou sem sexo informado ficam fora da pirâmide.`,
+      `${plural(r.piramideOutros, "pessoa", "pessoas")} com outra opção ou sem gênero informado ficam fora da pirâmide.`,
       T(7, CORES.apagado),
     );
   }
@@ -1500,7 +1500,7 @@ function pessoasCadastro(
     "Mulheres na gestão",
     g.mulheresNaGestao,
     (n) => percentual(n, 0),
-    "dos gestores com sexo informado",
+    "dos gestores com gênero informado",
   );
   cartao(p, b);
   const yb = cabecalhoDoCartao(
@@ -2786,7 +2786,7 @@ function montar(
   capitulo(
     "02",
     "Pessoas",
-    "Quem forma o time: idade, sexo, gerações, escolaridade, gestão, onde trabalham e se o cadastro está completo.",
+    "Quem forma o time: idade, gênero, gerações, escolaridade, gestão, onde trabalham e se o cadastro está completo.",
     i.selos.pessoas,
     [
       {

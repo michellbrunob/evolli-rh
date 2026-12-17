@@ -2,6 +2,7 @@
  * T247 (AJ-22) — os indicadores do ano para as abas do Dashboard:
  *
  *   GET /dashboard/indicadores?ano=   os mesmos números do relatório em PDF
+ *   GET /dashboard/quem-falta?ano=    quem está sem data de nascimento ou gênero
  *
  * Só RH, DP e o master técnico, na empresa ativa. Sem cache. Grupos com
  * menos de 3 pessoas já chegam juntos (ou `null`) do servidor.
@@ -126,6 +127,9 @@ export interface IndicadoresDoAnoApi {
   readonly retrato: {
     readonly sexo: DistribuicaoApi;
     readonly idadeMedia: IndicadorApi;
+    /** T264 — a menor e a maior idade; `null` com menos de 3 datas. */
+    readonly idadeMinima: number | null;
+    readonly idadeMaxima: number | null;
     readonly comNascimento: number;
     readonly piramide: readonly {
       readonly rotulo: string;
@@ -249,12 +253,41 @@ export interface IndicadoresDoDashboardApi {
   readonly complementos: ComplementosDoDashboardApi;
 }
 
-export async function obterIndicadoresDoDashboard(
+/** T264 — o que pode faltar no cadastro para as contas do time. */
+export type DadoQueFaltaApi = "nascimento" | "sexo" | "escolaridade";
+
+export interface PessoaComDadoEmBrancoApi {
+  readonly colaboradorId: string;
+  readonly nome: string;
+  readonly cargo: string | null;
+  readonly departamento: string | null;
+  readonly faltam: readonly DadoQueFaltaApi[];
+}
+
+export async function obterQuemFalta(
+  ano: number,
+  signal?: AbortSignal,
+): Promise<readonly PessoaComDadoEmBrancoApi[]> {
+  const r = await ler<{
+    readonly pessoas: readonly PessoaComDadoEmBrancoApi[];
+  }>("quem-falta", ano, signal);
+  return r.pessoas;
+}
+
+export function obterIndicadoresDoDashboard(
   ano: number,
   signal?: AbortSignal,
 ): Promise<IndicadoresDoDashboardApi> {
+  return ler<IndicadoresDoDashboardApi>("indicadores", ano, signal);
+}
+
+async function ler<T>(
+  recurso: "indicadores" | "quem-falta",
+  ano: number,
+  signal?: AbortSignal,
+): Promise<T> {
   const res = await fetch(
-    `/v1/dashboard/indicadores?ano=${encodeURIComponent(String(ano))}`,
+    `/v1/dashboard/${recurso}?ano=${encodeURIComponent(String(ano))}`,
     {
       credentials: "same-origin",
       cache: "no-store",
@@ -267,5 +300,5 @@ export async function obterIndicadoresDoDashboard(
     const erro: unknown = await res.json().catch(() => ({}));
     throw new ApiError(res.status, "Erro na requisição.", erro);
   }
-  return (await res.json()) as IndicadoresDoDashboardApi;
+  return (await res.json()) as T;
 }

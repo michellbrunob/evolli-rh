@@ -3,7 +3,7 @@
   "constitutionVersion": "1.4.0",
   "lastConvergedAt": "2026-12-17",
   "lastIntegratedTask": 252,
-  "lastRecordedTask": 263,
+  "lastRecordedTask": 264,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -11,15 +11,15 @@
     "frappe": "encerrado_como_candidato_referencia_apenas"
   },
   "nextTask": {
-    "id": "T263",
-    "status": "quadro_totais_em_andamento",
-    "reason": "T262 (tabela prevista do INSS de 2027 e versão 1.2.0) integrada em main pela PR #250 (squash 6ac1a50f); convergida no primeiro commit da T263. T250, T253 e T257 seguem abertas nas próprias branches. T263 (totais do Quadro de colaboradores com largura limitada) em andamento, conforme docs/decisions/t263-quadro-totais.md."
+    "id": "T264",
+    "status": "cards_do_time_em_andamento",
+    "reason": "T263 (totais do Quadro de colaboradores com largura limitada) integrada em main pela PR #251 (squash 9ca07f50); convergida no primeiro commit da T264. T250, T253 e T257 seguem abertas nas próprias branches. T264 (cards do time, atalhos e topo do resumo do Dashboard) em andamento, conforme docs/decisions/t264-cards-do-time.md."
   },
   "openDeliveries": [
     {
-      "id": "T263",
+      "id": "T264",
       "pullRequest": null,
-      "status": "quadro_totais_em_andamento"
+      "status": "cards_do_time_em_andamento"
     }
   ],
   "requiredArtifacts": [

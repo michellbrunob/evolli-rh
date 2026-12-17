@@ -93,6 +93,7 @@ import {
   registrarExportacao,
 } from "../../api/exportacoesClient";
 import { MenuDeAcoes, type AcaoDoMenu } from "./MenuDeAcoes";
+import { ProvedorDeQuemFalta } from "./QuemFalta";
 import { IconeBaixarArquivo, IconeTentarDeNovo } from "../../ui/icones";
 import { DistribuicaoDoTimeBloco, TempoDeCasaBloco } from "./BlocosDoTime";
 import { GraficoMensal } from "./GraficoMensal";
@@ -119,6 +120,7 @@ import {
   QuemEOTime,
   QuemEntrouEFicou,
   TempoDeCasaDoAno,
+  type MenuDoBloco,
   TurnoverMesAMes,
   absenteismoComVariacao,
   kpisDeClima,
@@ -894,6 +896,120 @@ export function DashboardScreen({
   };
 
   // ---- Visão Geral --------------------------------------------------------
+  /** T264 — o menu de reticências de um card dos indicadores do ano. */
+  const menuDoBloco = (bloco: BlocoComVista): MenuDoBloco => ({
+    empresa: empresaAtiva.nome,
+    quando,
+    vista: vistaDe(bloco),
+    onTrocarVista: trocarVista(bloco),
+    onAnunciar: anunciar,
+  });
+
+  /** T264 — Pessoas hoje e tipo de vínculo, no topo do Resumo do time. */
+  const quadrosDoResumo = (
+    <>
+      <section className="dashboard__resumo-quadro" aria-labelledby={ids.hoje}>
+        <div className="dashboard__titulo-com-info dashboard__ancora-info">
+          <h3 id={ids.hoje} className="dashboard__resumo-quadro-titulo">
+            Pessoas hoje
+          </h3>
+          {dadosContadores ? (
+            <InfoComoCalculamos assunto="pessoas hoje">
+              <p>
+                Situação de cada pessoa hoje, pelo vínculo principal: ativa, em
+                admissão (vínculo previsto) ou desligada (vínculo encerrado).
+                Inativas soma em admissão e desligadas; não é um terceiro grupo.
+              </p>
+            </InfoComoCalculamos>
+          ) : null}
+        </div>
+        {dadosContadores ? (
+          <>
+            <ul className="dashboard__situacoes">
+              <li>
+                <a
+                  className="dashboard__situacao"
+                  {...linkDaListagem({
+                    ...ESTADO_INICIAL_DA_LISTAGEM,
+                    aba: "ativos",
+                  })}
+                >
+                  <span className="dashboard__situacao-rotulo">Ativas</span>
+                  <span className="dashboard__situacao-valor">
+                    {String(dadosContadores.ativos)}
+                  </span>
+                </a>
+              </li>
+              <li>
+                <a
+                  className="dashboard__situacao"
+                  {...linkDaListagem({
+                    ...ESTADO_INICIAL_DA_LISTAGEM,
+                    aba: "em-admissao",
+                  })}
+                >
+                  <span className="dashboard__situacao-rotulo">
+                    Em admissão
+                  </span>
+                  <span className="dashboard__situacao-valor">
+                    {String(dadosContadores.emAdmissao)}
+                  </span>
+                </a>
+              </li>
+              <li>
+                <a
+                  className="dashboard__situacao"
+                  {...linkDaListagem({
+                    ...ESTADO_INICIAL_DA_LISTAGEM,
+                    aba: "desligados",
+                  })}
+                >
+                  <span className="dashboard__situacao-rotulo">Desligadas</span>
+                  <span className="dashboard__situacao-valor">
+                    {String(dadosContadores.desligados)}
+                  </span>
+                </a>
+              </li>
+              <li>
+                <div className="dashboard__situacao dashboard__situacao--total">
+                  <span className="dashboard__situacao-rotulo">
+                    Inativas
+                    <span className="dashboard__situacao-detalhe">
+                      em admissão ou desligadas
+                    </span>
+                  </span>
+                  <span className="dashboard__situacao-valor">
+                    {String(dadosContadores.inativos)}
+                  </span>
+                </div>
+              </li>
+            </ul>
+          </>
+        ) : contadores.tipo === "erro" ? (
+          <p className="dashboard__nota">Indisponível no momento.</p>
+        ) : (
+          <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
+        )}
+      </section>
+
+      <section className="dashboard__resumo-quadro" aria-labelledby={ids.tipos}>
+        <h3 id={ids.tipos} className="dashboard__resumo-quadro-titulo">
+          Pessoas ativas por tipo de vínculo
+        </h3>
+        {dadosContadores ? (
+          <DistribuicaoPorTipo
+            contadores={dadosContadores}
+            linkDaListagem={linkDaListagem}
+          />
+        ) : contadores.tipo === "erro" ? (
+          <p className="dashboard__nota">Indisponível no momento.</p>
+        ) : (
+          <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
+        )}
+      </section>
+    </>
+  );
+
   const visaoGeral = (
     <>
       <CartaoPrincipal
@@ -907,6 +1023,7 @@ export function DashboardScreen({
         saidas={desligamentos}
         periodo={periodo}
         falha={falhaDosContadores}
+        quadros={quadrosDoResumo}
         outros={
           dadosInd
             ? [
@@ -991,7 +1108,10 @@ export function DashboardScreen({
           </BlocoSemDado>
         )}
         {dadosInd ? (
-          <QuemEOTime indicadores={dadosInd} />
+          <QuemEOTime
+            indicadores={dadosInd}
+            menu={menuDoBloco("quem-e-o-time")}
+          />
         ) : (
           <BlocoSemDado
             titulo="Quem é o time"
@@ -1004,7 +1124,10 @@ export function DashboardScreen({
           </BlocoSemDado>
         )}
         {dadosInd ? (
-          <TempoDeCasaDoAno indicadores={dadosInd} />
+          <TempoDeCasaDoAno
+            indicadores={dadosInd}
+            menu={menuDoBloco("tempo-de-casa")}
+          />
         ) : (
           <TempoDeCasaBloco
             idTitulo={ids.tempoDeCasa}
@@ -1029,6 +1152,7 @@ export function DashboardScreen({
         <>
           <AguardandoFolha
             largo
+            comAtalho
             titulo="Custo de pessoas"
             subtitulo="Salários e benefícios pagos pela empresa a cada mês"
             texto="O custo vem da folha fechada no Evolli: salários, benefícios e custo por pessoa, mês a mês."
@@ -1039,111 +1163,6 @@ export function DashboardScreen({
           />
         </>
       ) : null}
-
-      <div className="dashboard__duas-colunas">
-        <section className="dashboard__bloco" aria-labelledby={ids.hoje}>
-          <div className="dashboard__titulo-com-info dashboard__ancora-info">
-            <h2 id={ids.hoje} className="dashboard__subtitulo">
-              Pessoas hoje
-            </h2>
-            {dadosContadores ? (
-              <InfoComoCalculamos assunto="pessoas hoje">
-                <p>
-                  Situação de cada pessoa hoje, pelo vínculo principal: ativa,
-                  em admissão (vínculo previsto) ou desligada (vínculo
-                  encerrado). Inativas soma em admissão e desligadas; não é um
-                  terceiro grupo.
-                </p>
-              </InfoComoCalculamos>
-            ) : null}
-          </div>
-          {dadosContadores ? (
-            <>
-              <ul className="dashboard__situacoes">
-                <li>
-                  <a
-                    className="dashboard__situacao"
-                    {...linkDaListagem({
-                      ...ESTADO_INICIAL_DA_LISTAGEM,
-                      aba: "ativos",
-                    })}
-                  >
-                    <span className="dashboard__situacao-rotulo">Ativas</span>
-                    <span className="dashboard__situacao-valor">
-                      {String(dadosContadores.ativos)}
-                    </span>
-                  </a>
-                </li>
-                <li>
-                  <a
-                    className="dashboard__situacao"
-                    {...linkDaListagem({
-                      ...ESTADO_INICIAL_DA_LISTAGEM,
-                      aba: "em-admissao",
-                    })}
-                  >
-                    <span className="dashboard__situacao-rotulo">
-                      Em admissão
-                    </span>
-                    <span className="dashboard__situacao-valor">
-                      {String(dadosContadores.emAdmissao)}
-                    </span>
-                  </a>
-                </li>
-                <li>
-                  <a
-                    className="dashboard__situacao"
-                    {...linkDaListagem({
-                      ...ESTADO_INICIAL_DA_LISTAGEM,
-                      aba: "desligados",
-                    })}
-                  >
-                    <span className="dashboard__situacao-rotulo">
-                      Desligadas
-                    </span>
-                    <span className="dashboard__situacao-valor">
-                      {String(dadosContadores.desligados)}
-                    </span>
-                  </a>
-                </li>
-                <li>
-                  <div className="dashboard__situacao dashboard__situacao--total">
-                    <span className="dashboard__situacao-rotulo">
-                      Inativas
-                      <span className="dashboard__situacao-detalhe">
-                        em admissão ou desligadas
-                      </span>
-                    </span>
-                    <span className="dashboard__situacao-valor">
-                      {String(dadosContadores.inativos)}
-                    </span>
-                  </div>
-                </li>
-              </ul>
-            </>
-          ) : contadores.tipo === "erro" ? (
-            <p className="dashboard__nota">Indisponível no momento.</p>
-          ) : (
-            <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
-          )}
-        </section>
-
-        <section className="dashboard__bloco" aria-labelledby={ids.tipos}>
-          <h2 id={ids.tipos} className="dashboard__subtitulo">
-            Pessoas ativas por tipo de vínculo
-          </h2>
-          {dadosContadores ? (
-            <DistribuicaoPorTipo
-              contadores={dadosContadores}
-              linkDaListagem={linkDaListagem}
-            />
-          ) : contadores.tipo === "erro" ? (
-            <p className="dashboard__nota">Indisponível no momento.</p>
-          ) : (
-            <Esqueleto decorativo rotulo="Carregando…" linhas={3} compacto />
-          )}
-        </section>
-      </div>
     </>
   );
 
@@ -1188,7 +1207,11 @@ export function DashboardScreen({
             kpis={kpisDePessoas(i)}
           />
           <Grade>
-            <QuemEOTime indicadores={i} completo />
+            <QuemEOTime
+              indicadores={i}
+              completo
+              menu={menuDoBloco("quem-e-o-time")}
+            />
             <IdadeEGenero indicadores={i} />
             <Geracoes indicadores={i} />
             <Escolaridade indicadores={i} />
@@ -1282,6 +1305,7 @@ export function DashboardScreen({
         />
         <Grade larguras="2-1">
           <AguardandoFolha
+            comAtalho
             titulo="Custo de pessoas mês a mês"
             subtitulo="Salários e benefícios pagos pela empresa, mês a mês"
             texto="Feche a folha do mês e o custo aparece aqui, com salários e benefícios separados."
@@ -1540,7 +1564,9 @@ export function DashboardScreen({
           hidden={a !== aba}
           className="dashboard__painel"
         >
-          {a === aba ? paineis[a] : null}
+          {a === aba ? (
+            <ProvedorDeQuemFalta ano={ano}>{paineis[a]}</ProvedorDeQuemFalta>
+          ) : null}
         </div>
       ))}
     </section>

@@ -16,11 +16,13 @@ import type {
 } from "../../api/indicadoresDoDashboardClient";
 import { plural } from "./dashboardDados";
 import {
+  BaseDoCalculo,
   ABRIR_VAGA,
   Barras,
   Bloco,
   Colunas,
   COLABORADORES,
+  FOLHA,
   CRIAR_PESQUISA,
   LinhaDeKpis,
   Mosaico,
@@ -193,36 +195,27 @@ export function Geracoes({
 }) {
   const g = indicadores.retrato.geracoes;
   const comDado = g.itens.length > 0 || g.agrupados !== null;
-  const semNascimento = Math.max(
-    0,
-    indicadores.retrato.sexo.total - indicadores.retrato.comNascimento,
-  );
   return (
     <Bloco
       titulo="Gerações"
       subtitulo="Pessoas ativas pelo ano de nascimento"
       regra={
         <p>
-          Geração Z (1997 em diante), Millennials (1981 a 1996), Geração X (1965
-          a 1980) e Baby boomers (até 1964), pela data de nascimento do
-          cadastro. Grupos com menos de 3 pessoas ficam juntos.
+          Geração Alfa (desde 2013), Geração Z (1997 a 2012), Millennials (1981
+          a 1996), Geração X (1965 a 1980) e Baby boomers (até 1964), pela data
+          de nascimento do cadastro. Grupos com menos de 3 pessoas ficam juntos.
         </p>
       }
     >
       {comDado ? (
         <>
           <Mosaico distribuicao={g} />
-          {semNascimento > 0 ? (
-            <p className="dashboard__base-calculo">
-              <span>
-                Sem data de nascimento:{" "}
-                <strong>{plural(semNascimento, "pessoa", "pessoas")}</strong>
-              </span>
-              <a className="dashboard__ver-quem-falta" href={COLABORADORES}>
-                Ver quem falta<span aria-hidden="true"> →</span>
-              </a>
-            </p>
-          ) : null}
+          <BaseDoCalculo
+            texto="Calculado com"
+            parte={indicadores.retrato.comNascimento}
+            total={g.total}
+            campos={["nascimento"]}
+          />
         </>
       ) : (
         <Vazio
@@ -249,21 +242,27 @@ export function Escolaridade({
       subtitulo="Maior grau de instrução informado"
       regra={
         <p>
-          O grau de instrução do cadastro de cada pessoa ativa. Grupos com menos
-          de 3 pessoas ficam juntos.
+          O maior grau das formações da ficha: graduação concluída é superior
+          completo; em andamento, incompleto. Curso livre e certificação não
+          contam. Grupos com menos de 3 pessoas ficam juntos.
         </p>
       }
     >
       {comDado ? (
         <Barras linhas={linhasDaDistribuicao(e)} maximo={e.total} />
       ) : (
-        <Vazio
-          titulo="Sem escolaridade no cadastro"
-          acao={{ rotulo: "Completar cadastro", href: COLABORADORES }}
-        >
-          Preencha o grau de instrução na ficha de cada pessoa.
+        <Vazio titulo="Sem escolaridade no cadastro">
+          A pessoa cadastra a formação pelo Portal do colaborador e o RH aprova.
         </Vazio>
       )}
+      {e.total > 0 ? (
+        <BaseDoCalculo
+          texto="Calculado com"
+          parte={e.total - (e.semDado?.pessoas ?? 0)}
+          total={e.total}
+          campos={["escolaridade"]}
+        />
+      ) : null}
     </Bloco>
   );
 }
@@ -528,15 +527,25 @@ export function AguardandoFolha({
   subtitulo,
   largo = false,
   texto = "O custo aparece aqui depois da primeira folha fechada no Evolli.",
+  comAtalho = false,
 }: {
   readonly titulo: string;
   readonly subtitulo: string;
   readonly largo?: boolean;
   readonly texto?: string;
+  /** T264 — o botão para a Folha (no card principal do custo, não em todos). */
+  readonly comAtalho?: boolean;
 }) {
   return (
     <Bloco titulo={titulo} subtitulo={subtitulo} largo={largo}>
-      <Vazio titulo="Aguardando a primeira folha fechada">{texto}</Vazio>
+      <Vazio
+        titulo="Aguardando a primeira folha fechada"
+        {...(comAtalho
+          ? { acao: { rotulo: "Abrir folha de pagamento", href: FOLHA } }
+          : {})}
+      >
+        {texto}
+      </Vazio>
     </Bloco>
   );
 }
@@ -605,10 +614,10 @@ export function MulheresEHomensPorNivel({
     >
       {niveis.length === 0 ? (
         <Vazio
-          titulo="Sem sexo e nível suficientes no cadastro"
+          titulo="Sem gênero e nível suficientes no cadastro"
           acao={{ rotulo: "Completar cadastro", href: COLABORADORES }}
         >
-          A comparação precisa de nível e sexo preenchidos, com pelo menos 3
+          A comparação precisa de nível e gênero preenchidos, com pelo menos 3
           mulheres e 3 homens no mesmo nível.
         </Vazio>
       ) : (
