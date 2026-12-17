@@ -49,7 +49,7 @@ import {
   type Inconsistencia,
   type MotivoForaDaFolha,
   type Totais,
-  SALARIO_MINIMO,
+  salarioMinimo,
   VINCULOS_COM_ENCARGOS,
   VINCULOS_COM_MINIMO,
 } from "./regras-folha";
@@ -219,7 +219,8 @@ function calculoDaPessoa(
   const semTabela: ("inss" | "irrf")[] = [];
   const aplicaInss = VINCULOS_COM_ENCARGOS.has(tipoVinculo);
   const aplicaIrrf = aplicaInss || tipoVinculo === "estagio";
-  if (!aplicaIrrf) return { inss: null, irrf: null, semTabela };
+  if (!aplicaIrrf)
+    return { inss: null, irrf: null, semTabela, tabelaPrevista: false };
   let baseInss = 0;
   let baseIrrf = 0;
   let pensao = 0;
@@ -257,10 +258,12 @@ function calculoDaPessoa(
   const de = (id: string | undefined) =>
     id ? meus.filter((l) => l.rubricaId === id) : [];
   let inss: ItemDoCalculoApi | null = null;
+  let tabelaPrevista = false;
   if (aplicaInss && rubrica.inss) {
     const t = tabelaDoInss(c);
     if (!t) semTabela.push("inss");
     else {
+      tabelaPrevista = t.prevista === true;
       const r = calcularInss(baseInss, t);
       inss = itemDoCalculo(
         rubrica.inss,
@@ -304,6 +307,7 @@ function calculoDaPessoa(
         memoriaDoIrrf(r, t, {
           ...e,
           inssDigitado: digitado > 0,
+          inssPrevisto: tabelaPrevista,
           pagamento: pagamento.texto,
           colunas: [...colunasIrrf],
         }),
@@ -311,7 +315,7 @@ function calculoDaPessoa(
       irrf.zeradoPelaReducao = r.centavos === 0 && r.reducao > 0;
     }
   }
-  return { inss, irrf, semTabela };
+  return { inss, irrf, semTabela, tabelaPrevista };
 }
 
 const chaveDe = (x: { folhaPessoaId: string; rubricaId: string }) => ({
@@ -742,6 +746,8 @@ export interface CalculoDaPessoaApi {
   irrf: ItemDoCalculoApi | null;
   /** Encargos sem tabela cadastrada para o ano (não se calcula). */
   semTabela: ("inss" | "irrf")[];
+  /** O INSS saiu da tabela prevista do ano: a oficial ainda não existe. */
+  tabelaPrevista: boolean;
 }
 
 export interface ForaDaFolhaApi {
@@ -1718,6 +1724,7 @@ export class FolhaService {
     mantidos: number;
     divergentes: number;
     semTabela: boolean;
+    tabelaPrevista: boolean;
   }> {
     const empresaId = this.empresa(ctx);
     const erros: CampoDaFolha[] = [];
@@ -1899,6 +1906,7 @@ export class FolhaService {
       mantidos,
       divergentes,
       semTabela: alvo.some((p) => p.calculo.semTabela.length > 0),
+      tabelaPrevista: alvo.some((p) => p.calculo.tabelaPrevista),
     };
   }
 
@@ -3688,6 +3696,11 @@ export class FolhaService {
           calculoDesatualizado: itens.some(
             (i) => i?.estado === "desatualizado",
           ),
+          // O valor da contabilidade, digitado, não é previsão.
+          tabelaPrevista:
+            calculo.tabelaPrevista &&
+            calculo.inss?.origem === "calculo" &&
+            (calculo.inss.lancado ?? 0) > 0,
           faltasDesatualizadas:
             f.situacao !== "fechada" &&
             !(faltasEmDia && emDia(RUBRICA_DSR, falta?.dsr ?? null)),
@@ -3699,7 +3712,7 @@ export class FolhaService {
             eleg.elegivel &&
             !eleg.admitidoNoMes &&
             !eleg.desligadoNoMes &&
-            (centavosDoDecimal(salario.valor) ?? 0) < SALARIO_MINIMO,
+            (centavosDoDecimal(salario.valor) ?? 0) < salarioMinimo(c),
         }),
       };
     };

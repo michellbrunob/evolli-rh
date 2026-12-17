@@ -17,6 +17,30 @@ da contabilidade (DF-02).
 | L-05 | Redução da Lei 15.270/2025: até R$ 5.000,00 de rendimentos tributáveis, redução de até R$ 312,89 limitada ao imposto (zera); de 5.000,01 a 7.350,00, redução = 978,62 − 0,133145 × rendimentos tributáveis; acima, sem redução. Nos exemplos oficiais a fórmula usa o rendimento tributável antes das deduções | Lei 15.270/2025; Receita Federal (orientação de 12/2025) | Aplicar sobre o rendimento tributável bruto; mostrar na memória "isento pela faixa" × "zerado pela redução" |
 | L-06 | FGTS 8 % da remuneração; aprendiz 2 %                                                                                                                                                                                                                                                                          | Lei 8.036/1990, art. 15                                  | Informativo (custo da empresa), sem desconto do empregado                                                   |
 
+## 1.1. INSS de 2027: tabela prevista (T262, 17/12/2026)
+
+A tabela oficial de 2027 **ainda não existe**: sai em janeiro, por portaria interministerial, depois
+do INPC de dezembro. O Evolli usa uma tabela **prevista** até lá, sempre identificada como previsão.
+
+| Faixa | Até (previsto) | Alíquota | Como foi projetado                                                       |
+| ----- | -------------- | -------- | ------------------------------------------------------------------------ |
+| 1ª    | R$ 1.743,00    | 7,5 %    | Salário mínimo pela regra em vigor (INPC de 4,89 % + 2,5 %); sem decreto |
+| 2ª    | R$ 3.044,79    | 9 %      | Limite de 2026 + 4,89 % (INPC em 12 meses até novembro de 2026)          |
+| 3ª    | R$ 4.567,19    | 12 %     | Idem                                                                     |
+| 4ª    | R$ 8.890,00    | 14 %     | Idem (teto; desconto máximo previsto de R$ 1.035,77)                     |
+
+- **Onde aparece:** na memória do cálculo, no aviso depois de calcular, na criação da folha, na tela
+  da pessoa e como alerta na conferência. O fechamento pede ciência do alerta.
+- **Valor digitado:** o da contabilidade não é previsão e não gera o alerta.
+- **Quando a portaria sair:** trocar os valores em `apps/api/src/folha/calculo-folha.ts` e tirar
+  `prevista`. O que já foi calculado vira "Cálculo desatualizado" e pede novo cálculo.
+- **Salário mínimo:** o alerta de salário abaixo do mínimo segue com o último valor oficial
+  (R$ 1.621,00) até o decreto de 2027.
+- **IRRF:** sem tabela nova publicada, segue a de 2026, que vale até nova lei.
+
+O INPC foi conferido em notícias e calculadoras que citam o IBGE; a página do IBGE não abriu na
+consulta. Reconferir tudo com a portaria.
+
 ## 2. Competência × pagamento
 
 | L    | Regra                                                                                                                                                                          | Fonte                                                              | No Evolli                                                                                                               |
@@ -80,6 +104,9 @@ da contabilidade (DF-02).
 - [Portaria Interministerial MPS/MF 13/2026 — INSS](https://www.legisweb.com.br/legislacao/?id=489284)
 - [Receita Federal — Tributação de 2026](https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas/2026)
 - [Receita Federal — redução do IR a partir de 01/01/2026](https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2025/dezembro/receita-federal-orienta-fontes-pagadoras-e-contribuintes-a-calcular-a-reducao-do-imposto-de-renda-a-partir-de-1o-de-janeiro-de-2026)
+- [Exame — INPC de novembro e salário mínimo de 2027](https://exame.com/brasil/salario-minimo-em-2027-tera-alta-de-r-122-com-inpc-de-novembro-entenda-o-valor/)
+- [Confirp — tabela do INSS de 2027 ainda não publicada](https://confirp.com.br/tabela-inss-2027/)
+- [Barbieri Advogados — teto do INSS e regra do reajuste](https://www.barbieriadvogados.com/teto-do-inss-2026-valor-tabela-historica/)
 - [CLT — Decreto-Lei 5.452/1943](https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452.htm)
 - Prazos de eSocial, DCTFWeb e FGTS Digital: manuais oficiais; conferir com a contabilidade a
   cada ano.

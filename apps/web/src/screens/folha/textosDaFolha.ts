@@ -179,6 +179,11 @@ export const CONFERENCIA: Readonly<
     texto:
       "Os valores da pessoa mudaram depois do cálculo. Calcule de novo para atualizar o INSS e o IRRF.",
   },
+  tabela_prevista: {
+    titulo: "INSS pela tabela prevista",
+    texto:
+      "A tabela oficial do INSS deste ano ainda não saiu: o INSS e o IRRF são uma previsão. Quando ela entrar no Evolli, calcule de novo, ou lance o valor da contabilidade.",
+  },
   ativo_fora_da_folha: {
     titulo: "Ativo fora da folha",
     texto: "Há pessoas ativas no mês que não estão nesta competência.",
@@ -208,6 +213,7 @@ export const ORDEM_DA_CONFERENCIA: readonly CodigoDeInconsistencia[] = [
   "encargos_nao_informados",
   "encargo_divergente",
   "calculo_desatualizado",
+  "tabela_prevista",
   "cadastro_mudou",
   "faltas_desatualizadas",
   "fora_do_periodo",
@@ -237,6 +243,7 @@ export const NIVEL_DA_CONFERENCIA: Readonly<
   encargos_nao_informados: "alerta",
   encargo_divergente: "alerta",
   calculo_desatualizado: "alerta",
+  tabela_prevista: "alerta",
   fora_do_periodo: "alerta",
   cadastro_mudou: "alerta",
   salario_abaixo_do_minimo: "alerta",
@@ -338,10 +345,14 @@ export function textoDoCalculo(r: {
   readonly mantidos: number;
   readonly divergentes: number;
   readonly semTabela: boolean;
+  readonly tabelaPrevista?: boolean;
   readonly mudaram?: number;
 }): string {
+  const previsao = "previsão: a tabela oficial do INSS ainda não saiu";
   if (r.mudaram === 0 && r.calculados > 0 && !r.semTabela && r.mantidos === 0)
-    return "INSS e IRRF: já estavam certos. Nada mudou";
+    return r.tabelaPrevista
+      ? `INSS e IRRF: nada mudou · ${previsao}`
+      : "INSS e IRRF: já estavam certos. Nada mudou";
   const partes = [
     r.calculados === 1
       ? "1 valor calculado"
@@ -359,6 +370,7 @@ export function textoDoCalculo(r: {
     partes.push(
       "sem tabela do INSS para o ano: INSS e IRRF de quem não tem o INSS lançado ficaram sem cálculo",
     );
+  if (r.tabelaPrevista) partes.push(previsao);
   return `INSS e IRRF: ${partes.join(" · ")}`;
 }
 

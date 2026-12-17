@@ -4019,9 +4019,8 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         registro completo vive na branch dela.
 
 155.  **T258 - Folha de Pagamento: competência, conferência e fechamento controlado**
-      - **Estado:** em revisão na própria branch (`claude/t258-folha-de-pagamento`), atualizada com
-        a T261 em `main` (`03f481c3`, PR #248). PR aberta com autorização da proprietária
-        (17/12/2026); merge só com ordem dela.
+      - **Estado:** integrada em `main` pela PR #249 (squash `7fded2ea`, 17/12/2026). Convergida no
+        primeiro commit da T262.
       - **Objetivo:** abrir a folha de cada competência com os elegíveis, planilha por pessoa com
         proventos e descontos com origem e histórico, colunas da empresa, INSS e IRRF calculados
         para conferência, faltas e DSR, prévia individual, conferência de inconsistências,
@@ -4048,6 +4047,16 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         [documento de decisão](../docs/decisions/t261-aviso-nova-versao.md).
       - **Fora de escopo:** notificação com o sistema fechado, recarga automática e o endpoint
         `GET /v1/versao`, que continua como está.
+
+159.  **T262 - INSS de 2027 (tabela prevista) e versão 1.2.0**
+      - **Estado:** em andamento na própria branch (`claude/t262-inss-2027-v1-2-0`), a partir do
+        squash da T258 em `main` (`7fded2ea`, PR #249). PR e merge só com ordem da proprietária.
+      - **Objetivo:** permitir o cálculo de conferência do INSS e do IRRF nas folhas de 2027 antes da
+        portaria de janeiro, com uma tabela prevista sempre identificada como previsão, e publicar a
+        versão 1.2.0 com a Folha de Pagamento em Novidades, conforme as
+        [regras legais da Folha](../docs/decisions/t258-folha-regras-legais.md) (seção 1.1).
+      - **Fora de escopo:** tabela oficial de 2027 (não publicada), salário mínimo de 2027 no alerta
+        (sem decreto) e mudança no IRRF.
 
 ## Regra obrigatória para as próximas tarefas
 

@@ -2336,6 +2336,51 @@ describe("cálculo de INSS e IRRF (entrega 4)", () => {
     );
   });
 
+  it("T262 — tabela prevista: o aviso do cálculo e a tela da pessoa dizem que é previsão", async () => {
+    cliente.calcular.mockResolvedValue({
+      versao: 4,
+      calculados: 2,
+      mantidos: 0,
+      divergentes: 0,
+      semTabela: false,
+      tabelaPrevista: true,
+    });
+    const p = previaSintetica();
+    cliente.pessoa.mockResolvedValue({
+      ...p,
+      pessoa: {
+        ...p.pessoa,
+        calculo: {
+          inss: item({ estado: "calculado", lancado: 15569 }),
+          irrf: null,
+          semTabela: [],
+          tabelaPrevista: true,
+        },
+      },
+    });
+    const tela = montar(`#/folha/${FOLHA_ID}`);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Calcular INSS/IRRF" }),
+    );
+    fireEvent.click(
+      within(
+        await screen.findByRole("dialog", { name: "Calcular INSS e IRRF" }),
+      ).getByRole("button", { name: "Calcular" }),
+    );
+    expect(
+      await screen.findByText(
+        "INSS e IRRF: 2 valores calculados · previsão: a tabela oficial do INSS ainda não saiu",
+      ),
+    ).toBeInTheDocument();
+    tela.unmount();
+    montar(`#/folha/${FOLHA_ID}/pessoas/${PESSOA_1}`);
+    expect(
+      await screen.findByText(
+        /^Previsão: a tabela oficial do INSS deste ano ainda não saiu/,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("tela da pessoa mostra como o INSS e o IRRF foram calculados", async () => {
     const p = previaSintetica();
     cliente.pessoa.mockResolvedValue({

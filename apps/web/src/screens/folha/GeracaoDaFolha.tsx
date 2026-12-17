@@ -35,6 +35,7 @@ interface Resultado {
   readonly fora: ReturnType<typeof foraDoMes>;
   readonly calculou: boolean;
   readonly semTabela: boolean;
+  readonly tabelaPrevista: boolean;
 }
 
 export function GeracaoDaFolha({
@@ -92,6 +93,7 @@ export function GeracaoDaFolha({
       let fora: Resultado["fora"] = [];
       let calculou = false;
       let semTabela = false;
+      let tabelaPrevista = false;
       try {
         const folha = await cliente.folha(folhaId);
         quantas = folha.pessoas.length;
@@ -102,10 +104,18 @@ export function GeracaoDaFolha({
         ]);
         calculou = true;
         semTabela = c.semTabela;
+        tabelaPrevista = c.tabelaPrevista === true;
       } catch {
         // A folha já existe: só o cálculo ficou para depois.
       }
-      setPronto({ folhaId, pessoas: quantas, fora, calculou, semTabela });
+      setPronto({
+        folhaId,
+        pessoas: quantas,
+        fora,
+        calculou,
+        semTabela,
+        tabelaPrevista,
+      });
       setEtapa("pronta");
     };
     void gerar();
@@ -209,6 +219,11 @@ export function GeracaoDaFolha({
                   ? `A tabela do INSS de ${competencia.slice(0, 4)} ainda não está no Evolli: o INSS e o IRRF ficam sem cálculo. Lance os valores da contabilidade na planilha.`
                   : "O INSS e o IRRF não foram calculados agora. Use Calcular INSS/IRRF na planilha."}
               </span>
+            </p>
+          ) : pronto.tabelaPrevista ? (
+            <p className="folha__nota folha__nota--alerta">
+              <IconeAviso tamanho={16} />
+              <span>{`O INSS e o IRRF são uma previsão: a tabela oficial do INSS de ${competencia.slice(0, 4)} ainda não saiu.`}</span>
             </p>
           ) : null}
           <div className="folha__geracao-acoes">

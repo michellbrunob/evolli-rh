@@ -13,6 +13,7 @@ import { GenericContainer, StartedTestContainer, Wait } from "testcontainers";
 import { AppModule } from "../src/app.module";
 import { AllExceptionsFilter } from "../src/common/filters/http-exception.filter";
 import { requestIdMiddleware } from "../src/common/request-id";
+import { tabelaDoInss } from "../src/folha/calculo-folha";
 import { dataLocalDe } from "../src/ponto/competencia.util";
 import {
   camposObrigatoriosAdmissao,
@@ -1663,7 +1664,7 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
   });
 
   describe("paridade — cálculo de INSS e IRRF (entrega 4)", () => {
-    // Folha de 2026: a tabela do INSS de 2027 ainda não está cadastrada.
+    // Folha de 2026: a tabela oficial; a de 2027 é prevista (T262).
     const JUNHO = "2026-06";
     type Item = {
       rubricaId: string;
@@ -1836,7 +1837,7 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
       });
     });
 
-    it("permissões, versão, folha fechada e ano sem tabela de INSS", async () => {
+    it("permissões, versão, folha fechada e ano sem a tabela oficial do INSS", async () => {
       const f = await detalhe(junhoId);
       const fin = await calcular({ versao: f.versao }, financeiroA);
       expect([403, 404]).toContain(fin.status);
@@ -1863,11 +1864,24 @@ describe("T258 — Folha de Pagamento (e2e)", () => {
         },
       });
       const m = await detalhe(marco.id);
-      const c = pessoa(m, p1.vinculoId).calculo;
-      expect(c.inss).toBeNull();
-      // Sem o INSS não há base certa para o IRRF.
-      expect(c.semTabela).toEqual(["inss", "irrf"]);
-      expect(c.irrf).toBeNull();
+      const c = pessoa(m, p1.vinculoId).calculo as ComCalculo["calculo"] & {
+        tabelaPrevista: boolean;
+      };
+      const tabela = tabelaDoInss(`${ANO_SEGUINTE}-03`);
+      expect(c.tabelaPrevista).toBe(tabela?.prevista === true);
+      if (tabela) {
+        // T262 — calcula pela prevista, e a memória diz que é previsão.
+        expect(c.semTabela).toEqual([]);
+        expect(c.inss!.memoria.join(" ")).toContain(
+          `Tabela ${tabela.prevista ? "prevista " : ""}de ${ANO_SEGUINTE}`,
+        );
+        expect(c.irrf).not.toBeNull();
+      } else {
+        expect(c.inss).toBeNull();
+        // Sem o INSS não há base certa para o IRRF.
+        expect(c.semTabela).toEqual(["inss", "irrf"]);
+        expect(c.irrf).toBeNull();
+      }
     });
   });
 

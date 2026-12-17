@@ -14,6 +14,7 @@ import {
   justificativaValida,
   proximaSituacao,
   reaisDe,
+  salarioMinimo,
   totaisDaPessoa,
   type EntradaDaConferencia,
 } from "./regras-folha";
@@ -171,6 +172,16 @@ describe("T258 — regras da Folha de Pagamento", () => {
     };
     it("sem nada a apontar", () => {
       expect(inconsistenciasDaPessoa(base)).toEqual([]);
+    });
+    it("T262 — tabela prevista é alerta: fechar pede ciência", () => {
+      const r = inconsistenciasDaPessoa({ ...base, tabelaPrevista: true });
+      expect(r).toEqual([{ codigo: "tabela_prevista", nivel: "alerta" }]);
+      expect(conferirFechamento(r, false)).toBe("falta_ciencia");
+      expect(conferirFechamento(r, true)).toBe("pode_fechar");
+    });
+    it("T262 — salário mínimo: o último oficial até sair o decreto", () => {
+      expect(salarioMinimo("2026-12")).toBe(162_100);
+      expect(salarioMinimo("2027-01")).toBe(162_100);
     });
     it("bloqueia sem salário e líquido negativo", () => {
       const r = inconsistenciasDaPessoa({
