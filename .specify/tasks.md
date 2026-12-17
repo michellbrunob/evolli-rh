@@ -4099,13 +4099,22 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         (sem decreto) e mudança no IRRF.
 
 160.  **T263 - Quadro de colaboradores: totais no tamanho certo**
-      - **Estado:** em andamento na própria branch (`claude/t263-quadro-totais`), a partir do squash
-        da T262 em `main` (`6ac1a50f`, PR #250). Sem PR; PR e merge só com ordem da proprietária.
+      - **Estado:** integrada em `main` pela PR #251 (squash `9ca07f50`, 17/12/2026). Convergida no
+        primeiro commit da T264.
       - **Objetivo:** limitar a largura do bloco de Entradas, Saídas e Saldo no card Quadro de
         colaboradores do Dashboard, que esticava com a tela, e tornar determinístico o teste da
         troca de empresa em Meu perfil, conforme o
         [documento de decisão](../docs/decisions/t263-quadro-totais.md).
       - **Fora de escopo:** dados, cálculo, textos, cores, gráfico e as outras abas do Dashboard.
+
+161.  **T264 - Dashboard: cards do time, atalhos e topo do resumo**
+      - **Estado:** em andamento na própria branch (`claude/t264-cards-do-time`), a partir do squash
+        da T263 em `main` (`9ca07f50`, PR #251). Sem PR; PR e merge só com ordem da proprietária.
+      - **Objetivo:** completar o card Quem é o time (pontos por grupo, faixa de idade, motivos e
+        geração mais presente), listar quem está com dado em branco no cadastro, levar o card Custo
+        de pessoas à Folha de Pagamento e pôr Pessoas hoje e Tipo de vínculo no topo do Resumo do
+        time, conforme o [documento de decisão](../docs/decisions/t264-cards-do-time.md).
+      - **Fora de escopo:** o gráfico do custo com a folha fechada e as regras de sigilo.
 
 ## Regra obrigatória para as próximas tarefas
 
