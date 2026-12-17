@@ -3860,10 +3860,20 @@ Integrada em `main` pela PR #248 (squash `03f481c3`, 17/12/2026); convergida na 
 
 **Decisão:** [t261-aviso-nova-versao.md](../docs/decisions/t261-aviso-nova-versao.md).
 
-## INSS de 2027 e versão 1.2.0 — T262 (em revisão; PR #250)
+## INSS de 2027 e versão 1.2.0 — T262 (integrada; PR #250)
 
-| Tarefa | Estado         | Escopo                                                                                  |
-| ------ | -------------- | --------------------------------------------------------------------------------------- |
-| T262   | **Em revisão** | Tabela prevista do INSS de 2027, sempre marcada como previsão, e a v1.2.0 em Novidades. |
+| Tarefa | Estado        | Escopo                                                                                  |
+| ------ | ------------- | --------------------------------------------------------------------------------------- |
+| T262   | **Integrada** | Tabela prevista do INSS de 2027, sempre marcada como previsão, e a v1.2.0 em Novidades. |
+
+Integrada em `main` pela PR #250 (squash `6ac1a50f`, 17/12/2026); convergida no primeiro commit da T263.
 
 **Decisão:** [t258-folha-regras-legais.md](../docs/decisions/t258-folha-regras-legais.md), seção 1.1.
+
+## Quadro de colaboradores: totais no tamanho certo — T263 (em andamento; sem PR)
+
+| Tarefa | Estado           | Escopo                                                                                           |
+| ------ | ---------------- | ------------------------------------------------------------------------------------------------ |
+| T263   | **Em andamento** | Entradas, Saídas e Saldo com largura limitada, à direita; teste da troca de empresa sem corrida. |
+
+**Decisão:** [t263-quadro-totais.md](../docs/decisions/t263-quadro-totais.md).

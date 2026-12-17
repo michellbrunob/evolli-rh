@@ -4089,15 +4089,23 @@ lastRecordedTask]` declarada em `sync-state.json` — lida, não inferida a part
         `GET /v1/versao`, que continua como está.
 
 159.  **T262 - INSS de 2027 (tabela prevista) e versão 1.2.0**
-      - **Estado:** em revisão na própria branch (`claude/t262-inss-2027-v1-2-0`), PR #250 aberta,
-        atualizada com a T260 em `main` (`6d8197b7`, PR #247). Merge autorizado pela proprietária
-        (17/12/2026), com a CI verde.
+      - **Estado:** integrada em `main` pela PR #250 (squash `6ac1a50f`, 17/12/2026). Convergida no
+        primeiro commit da T263.
       - **Objetivo:** permitir o cálculo de conferência do INSS e do IRRF nas folhas de 2027 antes da
         portaria de janeiro, com uma tabela prevista sempre identificada como previsão, e publicar a
         versão 1.2.0 com a Folha de Pagamento em Novidades, conforme as
         [regras legais da Folha](../docs/decisions/t258-folha-regras-legais.md) (seção 1.1).
       - **Fora de escopo:** tabela oficial de 2027 (não publicada), salário mínimo de 2027 no alerta
         (sem decreto) e mudança no IRRF.
+
+160.  **T263 - Quadro de colaboradores: totais no tamanho certo**
+      - **Estado:** em andamento na própria branch (`claude/t263-quadro-totais`), a partir do squash
+        da T262 em `main` (`6ac1a50f`, PR #250). Sem PR; PR e merge só com ordem da proprietária.
+      - **Objetivo:** limitar a largura do bloco de Entradas, Saídas e Saldo no card Quadro de
+        colaboradores do Dashboard, que esticava com a tela, e tornar determinístico o teste da
+        troca de empresa em Meu perfil, conforme o
+        [documento de decisão](../docs/decisions/t263-quadro-totais.md).
+      - **Fora de escopo:** dados, cálculo, textos, cores, gráfico e as outras abas do Dashboard.
 
 ## Regra obrigatória para as próximas tarefas
 
