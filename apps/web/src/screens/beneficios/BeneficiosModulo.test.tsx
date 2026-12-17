@@ -506,9 +506,10 @@ describe("Benefícios (T215) — lista", () => {
     expect(abas["Sem benefício"]![1]).toEqual(["Davi Teste", "Vendedor"]);
 
     abrirMenu("Exportar");
+    const menuAberto = await screen.findByRole("menu");
     await act(async () => {
       fireEvent.click(
-        within(await screen.findByRole("menu")).getByRole("menuitem", {
+        within(menuAberto).getByRole("menuitem", {
           name: /Exportar em PDF/,
         }),
       );
@@ -526,9 +527,10 @@ describe("Benefícios (T215) — lista", () => {
     montar();
     await screen.findByRole("table", { name: "Benefícios" });
     abrirMenu("Exportar");
+    const menuAberto = await screen.findByRole("menu");
     await act(async () => {
       fireEvent.click(
-        within(await screen.findByRole("menu")).getByRole("menuitem", {
+        within(menuAberto).getByRole("menuitem", {
           name: /Exportar em Excel/,
         }),
       );
@@ -543,9 +545,10 @@ describe("Benefícios (T215) — lista", () => {
     montar();
     await screen.findByRole("table", { name: "Benefícios" });
     abrirMenu("Exportar");
+    const menuAberto = await screen.findByRole("menu");
     await act(async () => {
       fireEvent.click(
-        within(await screen.findByRole("menu")).getByRole("menuitem", {
+        within(menuAberto).getByRole("menuitem", {
           name: /Exportar em PDF/,
         }),
       );
@@ -818,12 +821,11 @@ describe("Benefícios (T215) — detalhe", () => {
     vi.mocked(baixarArquivo).mockClear();
     await abrirDetalhe();
     abrirMenu("Mais ações do benefício");
+    const itemDoMenu = await screen.findByRole("menuitem", {
+      name: "Exportar Excel de 11/2026",
+    });
     await act(async () => {
-      fireEvent.click(
-        await screen.findByRole("menuitem", {
-          name: "Exportar Excel de 11/2026",
-        }),
-      );
+      fireEvent.click(itemDoMenu);
     });
     const [bytes, nome] = vi.mocked(baixarArquivo).mock.calls[0]!;
     expect(nome).toBe("vr-teste-2026-11.xlsx");
@@ -838,12 +840,11 @@ describe("Benefícios (T215) — detalhe", () => {
     vi.mocked(baixarArquivo).mockClear();
     await abrirDetalhe();
     abrirMenu("Mais ações do benefício");
+    const itemDoMenu = await screen.findByRole("menuitem", {
+      name: "Exportar Excel de 11/2026",
+    });
     await act(async () => {
-      fireEvent.click(
-        await screen.findByRole("menuitem", {
-          name: "Exportar Excel de 11/2026",
-        }),
-      );
+      fireEvent.click(itemDoMenu);
     });
     expect(baixarArquivo).toHaveBeenCalledTimes(1);
     esperarRegistroAntesDe(baixarArquivo, "beneficios", "b-1");
@@ -854,12 +855,11 @@ describe("Benefícios (T215) — detalhe", () => {
     falharORegistroDaExportacao();
     await abrirDetalhe();
     abrirMenu("Mais ações do benefício");
+    const itemDoMenu = await screen.findByRole("menuitem", {
+      name: "Exportar Excel de 11/2026",
+    });
     await act(async () => {
-      fireEvent.click(
-        await screen.findByRole("menuitem", {
-          name: "Exportar Excel de 11/2026",
-        }),
-      );
+      fireEvent.click(itemDoMenu);
     });
     expect(
       await screen.findByText(MENSAGEM_EXPORTACAO_NAO_REGISTRADA),

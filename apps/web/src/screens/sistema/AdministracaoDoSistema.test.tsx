@@ -13,7 +13,8 @@ import {
 } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../../test/itAssentado";
 import { App } from "../../app/App";
 import { capacidadeFuncionalDe } from "../../app/mapaNavegacao";
 import { destinoDaRota, rotaDoDestino } from "../../app/rotasDoShell";

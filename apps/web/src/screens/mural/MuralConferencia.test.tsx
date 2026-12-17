@@ -6,7 +6,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import type { ComentarioDoMural } from "../../api/muralClient";
 import { clienteDeTeste, publicacaoDeTeste } from "./clienteDeTeste";
 import { MuralDoPortal } from "./MuralDoPortal";
@@ -35,6 +36,7 @@ async function abrirCompositor(tipo?: "Evento" | "Enquete") {
   await screen.findByText("Seu mural ainda está vazio");
   fireEvent.click(screen.getByText("Compartilhe algo com o time…"));
   if (tipo) fireEvent.click(screen.getByRole("radio", { name: tipo }));
+  await assentar();
 }
 
 afterEach(() => vi.useRealTimers());

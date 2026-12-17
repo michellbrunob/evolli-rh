@@ -6,7 +6,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import { DadosContratuaisScreen } from "./DadosContratuaisScreen";
 import {
   listarColaboradores,
@@ -104,6 +105,7 @@ async function escolherColaborador(nome: string) {
     name: "Colaboradores encontrados",
   });
   fireEvent.click(within(lista).getByRole("button", { name: nome }));
+  await assentar();
 }
 
 function vinculo(over: Record<string, unknown> = {}) {
@@ -476,8 +478,7 @@ describe("DadosContratuaisScreen (T134) — corridas assíncronas", () => {
     dHorA.resolve(
       pagina([{ ...HORARIO, id: "ha", vigenciaInicio: "2020-01-01" }]),
     );
-    await Promise.resolve();
-    await Promise.resolve();
+    await assentar();
 
     // Só B permanece visível; nada de A vaza para a tela.
     expect(
@@ -524,8 +525,7 @@ describe("DadosContratuaisScreen (T134) — corridas assíncronas", () => {
 
     dAlocV1.resolve([{ ...ALOC, id: "av1", cargoId: "cargo-1" }]);
     dLinhaV1.resolve([MOV]);
-    await Promise.resolve();
-    await Promise.resolve();
+    await assentar();
 
     expect(screen.queryByText(/Analista/)).not.toBeInTheDocument();
     expect(screen.getAllByText(/Gerente/).length).toBeGreaterThan(0);
@@ -559,8 +559,7 @@ describe("DadosContratuaisScreen (T134) — corridas assíncronas", () => {
     dA1.resolve([
       vinculo({ id: "va1", matricula: "MA1", colaboradorId: "colab-A" }),
     ]);
-    await Promise.resolve();
-    await Promise.resolve();
+    await assentar();
 
     expect(
       screen.getByRole("heading", { name: "Vínculo — MA2" }),
@@ -649,6 +648,7 @@ async function buscarEEscolher(termo: string, nome: RegExp) {
   fireEvent.keyDown(campo, { key: "Enter" });
   const botao = await screen.findByRole("button", { name: nome });
   fireEvent.click(botao);
+  await assentar();
 }
 
 describe("T188 — Dados contratuais sem o teto de 100", () => {

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../../test/itAssentado";
 import {
   VidaFuncionalColaboradorSecao,
   type VidaFuncionalColaboradorSecaoProps,

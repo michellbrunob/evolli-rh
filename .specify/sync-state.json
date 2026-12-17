@@ -12,14 +12,14 @@
   },
   "nextTask": {
     "id": "T262",
-    "status": "inss_2027_e_v1_2_0_em_andamento",
-    "reason": "T258 (Folha de Pagamento) integrada em main pela PR #249 (squash 7fded2ea); convergida no primeiro commit da T262. T250, T253 e T257 seguem abertas nas próprias branches; T254, T255, T256, T259 e T260 em revisão (PRs #242 a #245 e #247). T262 (tabela prevista do INSS de 2027 e versão 1.2.0) em andamento, conforme docs/decisions/t258-folha-regras-legais.md, seção 1.1; PR e merge só com ordem da proprietária."
+    "status": "inss_2027_e_v1_2_0_em_revisao",
+    "reason": "T258 (PR #249, squash 7fded2ea) e a melhoria técnica T254, T255, T256, T259 e T260 (PRs #242 a #245 e #247) integradas em main; convergidas até a T262. T250, T253 e T257 seguem abertas nas próprias branches. T262 (tabela prevista do INSS de 2027 e versão 1.2.0) em revisão na PR #250, conforme docs/decisions/t258-folha-regras-legais.md, seção 1.1."
   },
   "openDeliveries": [
     {
       "id": "T262",
-      "pullRequest": null,
-      "status": "inss_2027_e_v1_2_0_em_andamento"
+      "pullRequest": 250,
+      "status": "em_revisao"
     }
   ],
   "requiredArtifacts": [

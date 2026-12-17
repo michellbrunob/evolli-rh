@@ -17,7 +17,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../../test/itAssentado";
 import {
   listarColaboradores,
   type ColaboradorListadoApi,
@@ -2658,7 +2659,7 @@ async function capturarDownload(acao: () => void) {
   try {
     acao();
     // T242 (R-227): o arquivo sai depois do registro na trilha (assíncrono).
-    await vi.waitFor(() => expect(nomes.length).toBeGreaterThan(0));
+    await waitFor(() => expect(nomes.length).toBeGreaterThan(0));
   } finally {
     clique.mockRestore();
   }
@@ -2671,7 +2672,7 @@ async function capturarDownload(acao: () => void) {
   // A exportação libera o endereço num temporizador: o ambiente só volta ao
   // original depois dessa liberação (no jsdom, `revokeObjectURL` não existe;
   // restaurar antes deixaria o temporizador chamar `undefined`).
-  await vi.waitFor(() => expect(revogadas).toHaveLength(nomes.length));
+  await waitFor(() => expect(revogadas).toHaveLength(nomes.length));
   URL.createObjectURL = original.criar;
   URL.revokeObjectURL = original.revogar;
   return {
@@ -3733,7 +3734,7 @@ describe("T242 — exportações do Dashboard registradas na trilha (R-227)", ()
       criar,
       async restaurar() {
         if (criar.mock.calls.length > 0) {
-          await vi.waitFor(() => expect(revogar).toHaveBeenCalled());
+          await waitFor(() => expect(revogar).toHaveBeenCalled());
         }
         clique.mockRestore();
         URL.createObjectURL = original.criar;

@@ -11,7 +11,8 @@ import { comTrilha, voltarPelaTrilha } from "../../test/trilhaDeTeste";
 
 import { ComGuardaDeSaida } from "../../test/ComGuardaDeSaida";
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import { useState } from "react";
 import {
   ColaboradoresScreen,
@@ -660,6 +661,7 @@ describe("ColaboradoresScreen (T111 — funcional)", () => {
 
     expect(screen.queryByText(/alterações não salvas/i)).toBeNull();
     expect(document.querySelector(".ficha-colaborador")).toBeNull();
+    await assentar();
   });
 
   it("Escape na página não sai da ficha: ela não é mais uma janela", async () => {
@@ -3681,6 +3683,7 @@ describe("T199 (revisão) — B1: página fora do intervalo", () => {
       ...ESTADO_PADRAO,
       aba: "desligados",
     });
+    await assentar();
   });
 });
 
@@ -3985,6 +3988,7 @@ describe("T199 (revisão) — título da seção da tabela", () => {
         .getAllByRole("heading", { level: 2 })
         .map((h) => h.textContent),
     ).toEqual(["Jornada de trabalho"]);
+    await assentar();
   });
 });
 
@@ -4905,6 +4909,7 @@ describe("T209/T215 — Bloco A: paginação numerada e 'N resultados' (C-3)", (
       ...ESTADO_PADRAO,
       pagina: 11,
     });
+    await assentar();
   });
 
   it("primeira página e números levam à página pedida, com filtros e busca preservados", async () => {

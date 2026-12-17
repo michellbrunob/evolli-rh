@@ -1,5 +1,13 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import * as api from "../../api/portalClient";
 import * as usuarios from "../../api/usersClient";
 import {
@@ -131,6 +139,7 @@ describe("MeusDadosPortal", () => {
     const contexto = abrir();
     fireEvent.click(screen.getByRole("button", { name: "Editar meus dados" }));
     expect(contexto.navegar).toHaveBeenCalledWith("editar-dados");
+    await assentar();
   });
 
   it("pedido pendente de alteração: mostra de/para e cancela", async () => {
@@ -156,6 +165,7 @@ describe("MeusDadosPortal", () => {
       within(cartao).getByRole("button", { name: "Cancelar pedido" }),
     );
     expect(cancelarAlteracao).toHaveBeenCalledWith("alt-1");
+    await assentar();
   });
 
   it("recusa anterior aparece com o motivo", async () => {
@@ -313,6 +323,7 @@ describe("MeusDadosPortal", () => {
     );
     // Fora de Dados pessoais, o conteúdo ocupa a largura toda.
     expect(screen.queryByText("Algo errado?")).not.toBeInTheDocument();
+    await assentar();
   });
 
   it("itens do cadastro contam foto e comprovante", () => {
@@ -463,7 +474,7 @@ describe("MeusDadosPortal", () => {
       fireEvent.click(
         within(gaveta).getByRole("button", { name: "Adicionar conta" }),
       );
-      await vi.waitFor(() =>
+      await waitFor(() =>
         expect(fazerPedido).toHaveBeenCalledWith("conta_bancaria", {
           banco: "Banco Sintético",
           tipo: "poupanca",
@@ -519,6 +530,7 @@ describe("MeusDadosPortal", () => {
       expect(await screen.findByText("Aguardando o RH")).toBeInTheDocument();
       fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
       expect(cancelarMeuPedido).toHaveBeenCalledWith("ped-1");
+      await assentar();
     });
   });
 
@@ -663,7 +675,7 @@ describe("MeusDadosPortal", () => {
       fireEvent.click(
         within(form).getByRole("button", { name: "Enviar para aprovação" }),
       );
-      await vi.waitFor(() =>
+      await waitFor(() =>
         expect(fazerPedido).toHaveBeenCalledWith(
           "formacao",
           {
@@ -759,7 +771,7 @@ describe("MeusDadosPortal", () => {
       fireEvent.click(
         within(gaveta).getByRole("button", { name: "Adicionar dependente" }),
       );
-      await vi.waitFor(() =>
+      await waitFor(() =>
         expect(fazerPedido).toHaveBeenCalledWith("dependente", {
           nome: "Filha Sintética",
           parentesco: "filho",

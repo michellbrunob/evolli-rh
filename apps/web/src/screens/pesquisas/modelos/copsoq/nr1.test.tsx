@@ -13,7 +13,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../../../../test/itAssentado";
 import type {
   AcompanhamentoNr1,
   DimensaoNr1Resultado,
@@ -302,6 +303,11 @@ function servicoDosModelos(
     ...extra,
   };
 }
+
+// T260 — o jsdom não navega: o clique no link de download não faz nada aqui.
+beforeEach(() => {
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+});
 
 describe("Visão geral: atalhos e navegação", () => {
   it("os cartões levam ao plano e à conformidade; o nível tem explicação", async () => {

@@ -7,7 +7,8 @@
  * Pessoas; sem Operação e sem Demonstração no menu.
  */
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../test/itAssentado";
 import { App } from "./App";
 import { PainelNavigation } from "./PainelNavigation";
 import { MENU_LATERAL, PAPEIS_OPERACAO_DE_PESSOAS } from "./menuLateral";

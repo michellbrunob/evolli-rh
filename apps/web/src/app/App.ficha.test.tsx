@@ -16,7 +16,8 @@ import {
   within,
 } from "@testing-library/react";
 import { renderComMenuAberto as render } from "../test/menuLateral";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../test/itAssentado";
 import { App } from "./App";
 import { ComGuardaDeSaida } from "../test/ComGuardaDeSaida";
 import {
@@ -1038,7 +1039,7 @@ describe("T200 — guarda de saída no App", () => {
     const item = within(barra()).getByRole("button", {
       name: /^Colaboradores Consulta/,
     });
-    item.focus();
+    act(() => item.focus());
     fireEvent.click(item);
     expect(telasDaPergunta()).toEqual(["Editar colaborador"]);
     fireEvent.click(

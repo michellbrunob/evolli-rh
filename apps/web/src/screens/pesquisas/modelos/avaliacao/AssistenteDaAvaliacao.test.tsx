@@ -13,7 +13,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../../../test/itAssentado";
 import type { PesquisaDetalhe } from "../../../../api/pesquisasClient";
 import { lembrarRascunho, memoriaDoRascunho } from "../../rascunhosLocais";
 import { AssistenteDaAvaliacao } from "./AssistenteDaAvaliacao";
@@ -115,6 +116,7 @@ describe("T216 — assistente da Avaliação 90°", () => {
     expect(
       screen.getByRole("radio", { name: /Pedidos nas notas extremas/ }),
     ).toBeChecked();
+    await assentar();
   });
 
   it("valida o nome (obrigatório e até 120) antes de regravar o rascunho", async () => {

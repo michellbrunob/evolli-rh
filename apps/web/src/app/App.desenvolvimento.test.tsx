@@ -7,7 +7,8 @@
  * que só mostra o que recebeu.
  */
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../test/itAssentado";
 import { renderComMenuAberto as render } from "../test/menuLateral";
 import { ComGuardaDeSaida } from "../test/ComGuardaDeSaida";
 import { App } from "./App";

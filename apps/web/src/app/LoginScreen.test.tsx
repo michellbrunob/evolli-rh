@@ -6,7 +6,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../test/itAssentado";
 import { readFileSync } from "node:fs";
 import { LoginScreen } from "./LoginScreen";
 import { ApiError, login, verifyMfa } from "../api/authClient";

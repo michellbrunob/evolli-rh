@@ -1,6 +1,13 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+  waitFor,
+} from "@testing-library/react";
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import * as api from "../../api/portalClient";
 import type { AusenciaDoPortal, FeriasDoPortal } from "../../api/portalClient";
 import { FeriasPortal } from "./FeriasPortal";
@@ -165,6 +172,7 @@ describe("FeriasPortal", () => {
     expect(botoes).toHaveLength(1);
     fireEvent.click(botoes[0]!);
     expect(cancelarPedido).toHaveBeenCalledWith("a1");
+    await assentar();
   });
 
   it("sugestão de outras datas: a pessoa vê as datas e aceita ou recusa", async () => {
@@ -197,13 +205,14 @@ describe("FeriasPortal", () => {
       within(caixa).getByRole("button", { name: "Aceitar as novas datas" }),
     );
     expect(responderSugestao).toHaveBeenCalledWith("a1", "aceitar");
-    await vi.waitFor(() => expect(obterFerias).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(obterFerias).toHaveBeenCalledTimes(2));
     fireEvent.click(
       within(
         await screen.findByRole("group", { name: "Outras datas sugeridas" }),
       ).getByRole("button", { name: "Recusar e cancelar o pedido" }),
     );
     expect(responderSugestao).toHaveBeenCalledWith("a1", "recusar");
+    await assentar();
   });
 
   it("período em andamento e contrato sem férias", async () => {
@@ -300,7 +309,7 @@ describe("FeriasPortal", () => {
     const enviar = within(gaveta).getByRole("button", {
       name: "Enviar pedido",
     });
-    await vi.waitFor(() => expect(enviar).toBeEnabled());
+    await waitFor(() => expect(enviar).toBeEnabled());
     fireEvent.click(enviar);
     expect(
       await within(gaveta).findByText("Você já tem uma ausência nessas datas."),
@@ -339,7 +348,7 @@ describe("FeriasPortal", () => {
     const enviar = within(gaveta).getByRole("button", {
       name: "Enviar pedido",
     });
-    await vi.waitFor(() => expect(enviar).toBeEnabled());
+    await waitFor(() => expect(enviar).toBeEnabled());
     fireEvent.click(enviar);
     // T247 (AJ-24): êxito no aviso flutuante.
     const aviso = (await screen.findByText("Pedido enviado.")).closest(

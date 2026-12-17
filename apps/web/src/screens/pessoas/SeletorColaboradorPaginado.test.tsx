@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { useState } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { assentar, it } from "../../test/itAssentado";
 import {
   SeletorColaboradorPaginado,
   type ColaboradorEscolhido,
@@ -128,6 +129,7 @@ const resultados = () =>
 async function buscar(termo: string) {
   fireEvent.change(campo(), { target: { value: termo } });
   fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+  await assentar();
 }
 
 beforeEach(() => {

@@ -5,7 +5,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, vi } from "vitest";
+import { it } from "../../test/itAssentado";
 import { VisaoPeriodoScreen } from "./VisaoPeriodoScreen";
 import {
   type ColaboradorApi,
