@@ -157,6 +157,10 @@ function prepararServidor({
       registroProfissional: null,
       dependentesIrrf: null,
       pensaoAlimenticiaPercentual: null,
+      auxilioMobilidade: null,
+      auxilioEducacao: null,
+      auxilioAlimentacao: null,
+      auxilioHomeOffice: null,
     },
     atualizadoEm: null,
     desativado: false,
@@ -771,7 +775,12 @@ describe("T215 — ficha: Mais ações", () => {
     await waitFor(() =>
       expect(efetivarMovimentacao).toHaveBeenCalledWith("adm-1"),
     );
-    expect(await screen.findByText("Admissão efetivada.")).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Admissão efetivada.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
     // A ficha relê o vínculo e a lotação (sem recarregar a página).
     await waitFor(() =>
       expect(

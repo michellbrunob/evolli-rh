@@ -1,3 +1,4 @@
+import { uuidAleatorio } from "../../../app/criptografiaLocal";
 import { formatarMesReferencia } from "../../../format/data";
 import type {
   CategoriaDocumentoColaborador,
@@ -44,7 +45,7 @@ export const ROTULO_DA_CATEGORIA: Readonly<
   certidao_nascimento_filhos: "Certidão de nascimento dos filhos",
   vacinacao_filhos: "Carteira de vacinação dos filhos",
   declaracao_vale_transporte: "Declaração de vale-transporte",
-  certidao_casamento: "Certidão de casamento ou união estável",
+  certidao_casamento: "Certidão de nascimento, casamento ou união estável",
   contrato_prestacao_servicos: "Contrato de prestação de serviços",
   cartao_cnpj: "Cartão CNPJ",
   contrato_social: "Contrato social ou certificado MEI",
@@ -62,6 +63,7 @@ export const ROTULO_DA_CATEGORIA: Readonly<
   cnh: "CNH",
   diploma_certificado: "Diploma ou certificado",
   atestado_medico: "Atestado médico",
+  quitacao_eleitoral: "Certidão de quitação eleitoral",
 };
 
 /**
@@ -363,7 +365,8 @@ export function tamanhoLegivel(bytes: number): string {
 
 /** Chave de idempotência de um envio (uma por arquivo escolhido). */
 export function novaChaveDeEnvio(): string {
-  return crypto.randomUUID();
+  // T247 (AJ-02) — também fora de contexto seguro (http pela rede).
+  return uuidAleatorio();
 }
 
 /** T217 — "Nome (Papel)"; sem nome de exibição, só o papel; sem autor, "—". */

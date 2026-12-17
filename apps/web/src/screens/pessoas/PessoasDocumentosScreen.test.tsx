@@ -287,9 +287,12 @@ describe("PessoasDocumentosScreen (T133 — funcional)", () => {
         chamadasAntes,
       ),
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText("Documento registrado (sem conteúdo)."),
-    ).toBeInTheDocument();
+      (await screen.findByText("Documento registrado (sem conteúdo).")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("substituição em conflito (409) mostra mensagem de conflito clara", async () => {

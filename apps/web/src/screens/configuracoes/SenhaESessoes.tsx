@@ -6,7 +6,7 @@
 import { useId, useState } from "react";
 import { Button, FormActions, FormField } from "../../components";
 import { Dialog, usePedirFechamentoJanela } from "../../ui";
-import { AvisoFlutuante, type ConteudoDoAviso } from "../../ui/AvisoFlutuante";
+import { useAvisoDoSistema } from "../../ui/avisos";
 import { ApiError, alterarMinhaSenha } from "../../api/usersClient";
 import { sairDeTodosOsDispositivos } from "../../api/sessoesClient";
 
@@ -71,7 +71,7 @@ export function SenhaESessoes({
     enviando: boolean;
     erro: string | null;
   } | null>(null);
-  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  const { setAviso, avisoLocal } = useAvisoDoSistema();
 
   function mudar(campo: "atual" | "nova" | "confirmacao", valor: string) {
     setTroca((t) =>
@@ -283,7 +283,7 @@ export function SenhaESessoes({
         ) : null}
       </Dialog>
 
-      <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
+      {avisoLocal}
     </>
   );
 }

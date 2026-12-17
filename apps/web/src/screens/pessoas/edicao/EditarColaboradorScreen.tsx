@@ -73,12 +73,15 @@ import { useEdicaoEmAndamento } from "../../../app/edicoesPendentes";
 import { useTrilhaComplementar } from "../../../app/trilhaComplementar";
 import { Button, FormActions } from "../../../components";
 import {
+  CaixaComIcone,
   LinhaDoCadastro,
   SecaoDoCadastro,
+  textoDaIdade,
 } from "../../../components/cadastro/CadastroEmEtapas";
 import { diaCivilDeHoje, formatarInstante } from "../../../format/data";
 import { exibirTelefone } from "../../../format/mascaras";
 import { Dialog, IconButton, ListaDeEscolha } from "../../../ui";
+import { GarantirAvisos, useAvisar } from "../../../ui/avisos";
 import {
   IconeBanco,
   IconeCamposExtras,
@@ -226,6 +229,10 @@ const ORDEM_DOS_ERROS: readonly CampoComErro[] = [
   "registroProfissional",
   "dependentesIrrf",
   "pensaoAlimenticiaPercentual",
+  "auxilioMobilidade",
+  "auxilioEducacao",
+  "auxilioAlimentacao",
+  "auxilioHomeOffice",
 ];
 
 const CAMPOS_PROFISSIONAIS: readonly CampoProfissional[] = [
@@ -239,6 +246,10 @@ const CAMPOS_PROFISSIONAIS: readonly CampoProfissional[] = [
   "registroProfissional",
   "dependentesIrrf",
   "pensaoAlimenticiaPercentual",
+  "auxilioMobilidade",
+  "auxilioEducacao",
+  "auxilioAlimentacao",
+  "auxilioHomeOffice",
 ];
 
 /** O contrato do vínculo principal: lido à parte (a página segue sem ele). */
@@ -328,7 +339,15 @@ type Carga =
   | { readonly status: "erro" }
   | { readonly status: "dados"; readonly gravado: Gravado };
 
-export function EditarColaboradorScreen({
+export function EditarColaboradorScreen(props: EditarColaboradorScreenProps) {
+  return (
+    <GarantirAvisos>
+      <EditarColaborador {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function EditarColaborador({
   colaboradorId,
   secao,
   onTrocarSecao,
@@ -354,6 +373,9 @@ export function EditarColaboradorScreen({
   const [erros, setErros] = useState<Erros>({});
   const [salvando, setSalvando] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  // T247 (AJ-23): o êxito vai no aviso flutuante do canto, como no resto do
+  // sistema; texto depois do rodapé fixo ficava fora da tela.
+  const avisarExito = useAvisar();
   const [falha, setFalha] = useState<string | null>(null);
   // Como a referência: ponto em "Documentos" enquanto faltar obrigatório
   // (T217 — os obrigatórios da lista do vínculo do colaborador).
@@ -810,7 +832,7 @@ export function EditarColaboradorScreen({
       setCarga({ status: "dados", gravado: atual });
       setBasicos(dadosBasicosDe(atual));
       setEndereco(enderecoParaEdicao(atual.endereco));
-      setAviso("Alterações salvas.");
+      avisarExito("Alterações salvas.");
     } catch (erro) {
       // O que já foi gravado fica como gravado; o resto segue pendente.
       setCarga({ status: "dados", gravado: atual });
@@ -863,7 +885,7 @@ export function EditarColaboradorScreen({
             }
           : c,
       );
-      setAviso("Foto enviada.");
+      avisarExito("Foto enviada.");
     } catch {
       setFalhaDaFoto(
         "Não foi possível enviar a foto. Use PNG ou JPG de até 5 MB.",
@@ -907,7 +929,7 @@ export function EditarColaboradorScreen({
           ? await desativarColaborador(colaboradorId)
           : await reativarColaborador(colaboradorId);
       setDesativadoAgora(resposta.desativado);
-      setAviso(
+      avisarExito(
         resposta.desativado
           ? "Colaborador desativado."
           : "Colaborador reativado.",
@@ -1253,14 +1275,19 @@ export function EditarColaboradorScreen({
                       rotulo="Data de nascimento"
                       paraId={id("dataNascimento")}
                     >
-                      <input
-                        type="date"
-                        value={basicos.dataNascimento}
-                        onChange={(e) =>
-                          atualizarBasicos("dataNascimento", e.target.value)
-                        }
-                        {...propsDoCampo("dataNascimento")}
-                      />
+                      <CaixaComIcone
+                        icone="data"
+                        sufixo={textoDaIdade(basicos.dataNascimento)}
+                      >
+                        <input
+                          type="date"
+                          value={basicos.dataNascimento}
+                          onChange={(e) =>
+                            atualizarBasicos("dataNascimento", e.target.value)
+                          }
+                          {...propsDoCampo("dataNascimento")}
+                        />
+                      </CaixaComIcone>
                       {erroDe("dataNascimento")}
                     </LinhaDoCadastro>
                     <LinhaDoCadastro rotulo="Gênero e estado civil">
@@ -1301,17 +1328,19 @@ export function EditarColaboradorScreen({
                       ajuda="Diferente do e-mail corporativo."
                       paraId={id("emailPessoal")}
                     >
-                      <input
-                        type="email"
-                        maxLength={254}
-                        autoComplete="off"
-                        placeholder="email@exemplo.com"
-                        value={basicos.emailPessoal}
-                        onChange={(e) =>
-                          atualizarBasicos("emailPessoal", e.target.value)
-                        }
-                        {...propsDoCampo("emailPessoal")}
-                      />
+                      <CaixaComIcone icone="email">
+                        <input
+                          type="email"
+                          maxLength={254}
+                          autoComplete="off"
+                          placeholder="email@exemplo.com"
+                          value={basicos.emailPessoal}
+                          onChange={(e) =>
+                            atualizarBasicos("emailPessoal", e.target.value)
+                          }
+                          {...propsDoCampo("emailPessoal")}
+                        />
+                      </CaixaComIcone>
                       {erroDe("emailPessoal")}
                     </LinhaDoCadastro>
                     <LinhaDoCadastro
@@ -1319,16 +1348,18 @@ export function EditarColaboradorScreen({
                       ajuda="Com DDD."
                       paraId={id("telefonePessoal")}
                     >
-                      <input
-                        type="tel"
-                        autoComplete="off"
-                        placeholder="(00) 00000-0000"
-                        value={basicos.telefonePessoal}
-                        onChange={(e) =>
-                          atualizarBasicos("telefonePessoal", e.target.value)
-                        }
-                        {...propsDoCampo("telefonePessoal")}
-                      />
+                      <CaixaComIcone icone="telefone">
+                        <input
+                          type="tel"
+                          autoComplete="off"
+                          placeholder="(00) 00000-0000"
+                          value={basicos.telefonePessoal}
+                          onChange={(e) =>
+                            atualizarBasicos("telefonePessoal", e.target.value)
+                          }
+                          {...propsDoCampo("telefonePessoal")}
+                        />
+                      </CaixaComIcone>
                       {erroDe("telefonePessoal")}
                     </LinhaDoCadastro>
                   </SecaoDoCadastro>
@@ -1359,19 +1390,21 @@ export function EditarColaboradorScreen({
                       rotulo="Telefone do contato"
                       paraId={id("contatoEmergenciaTelefone")}
                     >
-                      <input
-                        type="tel"
-                        autoComplete="off"
-                        placeholder="(00) 00000-0000"
-                        value={basicos.contatoEmergenciaTelefone}
-                        onChange={(e) =>
-                          atualizarBasicos(
-                            "contatoEmergenciaTelefone",
-                            e.target.value,
-                          )
-                        }
-                        {...propsDoCampo("contatoEmergenciaTelefone")}
-                      />
+                      <CaixaComIcone icone="telefone">
+                        <input
+                          type="tel"
+                          autoComplete="off"
+                          placeholder="(00) 00000-0000"
+                          value={basicos.contatoEmergenciaTelefone}
+                          onChange={(e) =>
+                            atualizarBasicos(
+                              "contatoEmergenciaTelefone",
+                              e.target.value,
+                            )
+                          }
+                          {...propsDoCampo("contatoEmergenciaTelefone")}
+                        />
+                      </CaixaComIcone>
                       {erroDe("contatoEmergenciaTelefone")}
                     </LinhaDoCadastro>
                   </SecaoDoCadastro>
@@ -1586,6 +1619,16 @@ export function EditarColaboradorScreen({
           ) : null}
         </div>
 
+        {aviso ? (
+          <p className="editar-colaborador__aviso" role="status">
+            {aviso}
+          </p>
+        ) : null}
+        {falha ? (
+          <p className="editar-colaborador__falha-texto" role="alert">
+            {falha}
+          </p>
+        ) : null}
         <div
           className="cadastro-etapas__rodape editar-colaborador__rodape"
           role="region"
@@ -1617,16 +1660,6 @@ export function EditarColaboradorScreen({
             </Button>
           </div>
         </div>
-        {aviso ? (
-          <p className="editar-colaborador__aviso" role="status">
-            {aviso}
-          </p>
-        ) : null}
-        {falha ? (
-          <p className="editar-colaborador__falha-texto" role="alert">
-            {falha}
-          </p>
-        ) : null}
       </form>
     </div>
   );

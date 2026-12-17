@@ -325,6 +325,11 @@ export interface ContratoAdmissaoApi {
   registroProfissional?: string;
   dependentesIrrf?: number;
   pensaoAlimenticiaPercentual?: string;
+  /** T247 (AJ-13) — auxílios não tributáveis, em reais com ponto ("350.00"). */
+  auxilioMobilidade?: string;
+  auxilioEducacao?: string;
+  auxilioAlimentacao?: string;
+  auxilioHomeOffice?: string;
 }
 
 /** T209 — o contrato como o servidor o gravou (decimais em 2 casas). */
@@ -669,6 +674,8 @@ export interface DadosDoRascunhoApi {
   readonly perfil?: Readonly<Record<string, string>>;
   readonly endereco?: Readonly<Record<string, string>>;
   readonly contatos?: Readonly<Record<string, string>>;
+  /** T247 (AJ-07) — nível, gestor, jornada, salário e afins da etapa 2. */
+  readonly contrato?: Readonly<Record<string, string>>;
   readonly referencias?: Readonly<
     Partial<
       Record<
@@ -824,7 +831,9 @@ export type CategoriaDocumentoColaborador =
   | "holerite"
   | "cnh"
   | "diploma_certificado"
-  | "atestado_medico";
+  | "atestado_medico"
+  // T247 (AJ-14) — pedida pela empresa na admissão.
+  | "quitacao_eleitoral";
 
 /** T217 — revisão humana do arquivo (independe do antivírus). */
 export type SituacaoRevisaoDocumento =

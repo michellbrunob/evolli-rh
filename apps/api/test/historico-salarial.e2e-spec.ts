@@ -109,6 +109,10 @@ interface Historico {
   };
   dependentesIrrf: number | null;
   pensaoAlimenticiaPercentual: string | null;
+  auxilioMobilidade: string | null;
+  auxilioEducacao: string | null;
+  auxilioAlimentacao: string | null;
+  auxilioHomeOffice: string | null;
   alteracoes: Alteracao[];
 }
 
@@ -362,6 +366,27 @@ describe("T215 — histórico salarial (e2e)", () => {
           vigente: true,
         }),
       ]);
+    });
+
+    it("T247 (AJ-13) — traz os auxílios não tributáveis do contrato (vazio = null)", async () => {
+      const p = await admitir("3000.00");
+      const antes = await historico(p.id);
+      expect(antes).toMatchObject({
+        auxilioMobilidade: null,
+        auxilioEducacao: null,
+        auxilioAlimentacao: null,
+        auxilioHomeOffice: null,
+      });
+      await migrador.contratoVinculo.update({
+        where: { vinculoId: p.vinculoId },
+        data: { auxilioMobilidade: "350", auxilioHomeOffice: "150.75" },
+      });
+      expect(await historico(p.id)).toMatchObject({
+        auxilioMobilidade: "350.00",
+        auxilioEducacao: null,
+        auxilioAlimentacao: null,
+        auxilioHomeOffice: "150.75",
+      });
     });
 
     it("admissão sem salário é recusada (422 contrato.salarioBruto obrigatorio)", async () => {

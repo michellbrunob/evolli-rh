@@ -14,8 +14,8 @@ import {
 import { Button, StatusBadge } from "../../components";
 import { formatarDiaCivil, formatarInstante } from "../../format/data";
 import { Dialog } from "../../ui";
-import { IconeSucesso } from "../../ui/icones";
 import { Esqueleto } from "../../ui/movimento";
+import { useAvisar } from "../../ui/avisos";
 
 const TIPO: Readonly<Record<PedidoAoRh["tipo"], string>> = {
   dependente: "Dependente",
@@ -133,7 +133,8 @@ export function PedidosDoPortal({
   const [falhou, setFalhou] = useState(false);
   const [vez, setVez] = useState(0);
   const [ocupado, setOcupado] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  // T247 (AJ-24): êxito no aviso flutuante.
+  const avisar = useAvisar();
   const [erro, setErro] = useState<string | null>(null);
   const [recusando, setRecusando] = useState<PedidoAoRh | null>(null);
   const [motivo, setMotivo] = useState("");
@@ -163,11 +164,16 @@ export function PedidosDoPortal({
     setErro(null);
     try {
       await aprovarPedidoDoPortal(p.id);
-      setAviso(
-        p.tipo === "troca_escala"
-          ? `Troca de ${p.colaborador.nome} aprovada. Ajuste o quadro da escala.`
-          : `Pedido de ${TIPO[p.tipo].toLowerCase()} de ${p.colaborador.nome} aprovado e gravado no cadastro.`,
-      );
+      if (p.tipo === "troca_escala") {
+        // O êxito no título; a orientação no texto do aviso.
+        avisar(`Troca de ${p.colaborador.nome} aprovada.`, {
+          texto: "Ajuste o quadro da escala.",
+        });
+      } else {
+        avisar(
+          `Pedido de ${TIPO[p.tipo].toLowerCase()} de ${p.colaborador.nome} aprovado e gravado no cadastro.`,
+        );
+      }
     } catch {
       setErro(
         "Não foi possível aprovar agora. O pedido pode já ter sido decidido.",
@@ -192,7 +198,7 @@ export function PedidosDoPortal({
     setOcupado(recusando.id);
     try {
       await recusarPedidoDoPortal(recusando.id, t);
-      setAviso(`Pedido de ${recusando.colaborador.nome} recusado.`);
+      avisar(`Pedido de ${recusando.colaborador.nome} recusado.`);
       setRecusando(null);
       setMotivo("");
       setVez((v) => v + 1);
@@ -230,12 +236,6 @@ export function PedidosDoPortal({
         </button>
       </div>
       <div aria-live="polite">
-        {aviso ? (
-          <p className="portal-rh__aviso" role="status">
-            <IconeSucesso tamanho={18} />
-            {aviso}
-          </p>
-        ) : null}
         {erro ? (
           <p className="portal-rh__erro" role="alert">
             {erro}

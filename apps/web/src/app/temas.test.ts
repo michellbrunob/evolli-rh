@@ -79,6 +79,21 @@ const PALETAS = {
     foco: "#0046AD",
     controle: "#1A1A1A",
   },
+  // T247 (AJ-25) — marinho e laranja da Reserva Fiscal; o laranja da marca
+  // (#FF8400) não tem contraste para texto, então a ação é o queimado.
+  reserva_fiscal: {
+    acao: "#A35000",
+    hover: "#854200",
+    tinta: "#12232F",
+    secundario: "#4A5560",
+    canvas: "#FFFFFF",
+    neutro: "#F7F7F7",
+    clara: "#FFFAF5",
+    borda: "#E4E1DE",
+    divisor: "#F0EDEA",
+    foco: "#A35000",
+    controle: "#7A848E",
+  },
 } as const;
 type Tema = keyof typeof PALETAS;
 

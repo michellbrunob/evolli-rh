@@ -71,6 +71,7 @@ import {
   VARIANTE_DA_ALTERACAO,
 } from "./textosDoPortal";
 import { DocumentosPortal } from "./DocumentosPortal";
+import { GarantirAvisos } from "../../ui/avisos";
 import "./MeusDadosPortal.css";
 
 const ROTULO_DA_ABA: Record<AbaDeMeusDados, string> = {
@@ -117,6 +118,15 @@ function enderecoDaAba(aba: AbaDeMeusDados): string {
 }
 
 export function MeusDadosPortal() {
+  // T247 (AJ-24): a tela montada sozinha (testes) ganha o próprio provedor.
+  return (
+    <GarantirAvisos>
+      <MeusDadosPortalInterno />
+    </GarantirAvisos>
+  );
+}
+
+function MeusDadosPortalInterno() {
   const { perfil, navegar, celular } = usePortal();
   const carga = useCarga(carregar);
   const foto = useFotoDaConta();

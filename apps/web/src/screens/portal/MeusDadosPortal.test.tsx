@@ -472,9 +472,12 @@ describe("MeusDadosPortal", () => {
           principal: true,
         }),
       );
-      expect(
-        await screen.findByText("Conta salva. Ela já vale no seu cadastro."),
-      ).toBeInTheDocument();
+      // T247 (AJ-24): êxito no aviso flutuante.
+      const aviso = (await screen.findByText("Conta salva.")).closest(
+        ".aviso-flutuante",
+      );
+      expect(aviso).not.toBeNull();
+      expect(aviso).toHaveTextContent("Ela já vale no seu cadastro.");
       expect(
         screen.queryByText(/Enviado ao RH para aprovação/),
       ).not.toBeInTheDocument();
@@ -678,6 +681,12 @@ describe("MeusDadosPortal", () => {
         nome: "Administração",
         arquivo,
       });
+      // T247 (AJ-24): êxito no aviso flutuante.
+      const aviso = (
+        await screen.findByText("Enviado ao RH para aprovação.")
+      ).closest(".aviso-flutuante");
+      expect(aviso).not.toBeNull();
+      expect(aviso).toHaveTextContent("Você acompanha o pedido aqui.");
     });
   });
 
@@ -758,6 +767,12 @@ describe("MeusDadosPortal", () => {
           cpf: "52998224725",
         }),
       );
+      // T247 (AJ-24): êxito no aviso flutuante.
+      expect(
+        (await screen.findByText("Enviado ao RH para aprovação.")).closest(
+          ".aviso-flutuante",
+        ),
+      ).not.toBeNull();
     });
   });
 });

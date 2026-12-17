@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "constitutionVersion": "1.4.0",
-  "lastConvergedAt": "2026-12-14",
+  "lastConvergedAt": "2026-12-17",
   "lastIntegratedTask": 252,
-  "lastRecordedTask": 258,
+  "lastRecordedTask": 261,
   "platformDecision": {
     "adr": "docs/adr/0014-evolli-plataforma-base-e-encerramento-do-frappe.md",
     "decidedAt": "2026-10-01",
@@ -12,39 +12,14 @@
   },
   "nextTask": {
     "id": "T258",
-    "status": "folha_de_pagamento_em_andamento",
-    "reason": "T252 (animações de espera) integrada em main pela PR #241 (squash 237074aa); convergida no primeiro commit da T258. T253 a T257 seguem abertas nas próprias branches (T257 é o plano do Ciclo de avaliação). T258 (Folha de Pagamento: competência, elegíveis, lançamentos com origem e histórico, prévia, conferência, fechamento e reabertura com justificativa) em andamento, conforme docs/decisions/t258-folha-de-pagamento.md."
+    "status": "folha_de_pagamento_em_revisao",
+    "reason": "T261 (aviso de versão nova sem configuração) integrada em main pela PR #248 (squash 03f481c3); convergida na atualização da T258 com a main. T250, T253 e T257 seguem abertas nas próprias branches; T254, T255, T256, T259 e T260 em revisão (PRs #242 a #245 e #247). T258 (Folha de Pagamento) em revisão, conforme docs/decisions/t258-folha-de-pagamento.md; merge só com ordem da proprietária."
   },
   "openDeliveries": [
     {
-      "id": "T253",
-      "pullRequest": null,
-      "status": "aberta_na_propria_branch"
-    },
-    {
-      "id": "T254",
-      "pullRequest": null,
-      "status": "aberta_na_propria_branch"
-    },
-    {
-      "id": "T255",
-      "pullRequest": null,
-      "status": "aberta_na_propria_branch"
-    },
-    {
-      "id": "T256",
-      "pullRequest": null,
-      "status": "aberta_na_propria_branch"
-    },
-    {
-      "id": "T257",
-      "pullRequest": null,
-      "status": "aberta_na_propria_branch"
-    },
-    {
       "id": "T258",
       "pullRequest": null,
-      "status": "folha_de_pagamento_em_andamento"
+      "status": "folha_de_pagamento_em_revisao"
     }
   ],
   "requiredArtifacts": [

@@ -1,8 +1,8 @@
 # T258 — Folha de Pagamento: competência, conferência e fechamento controlado
 
-**Data:** 14/12/2026 · **Estado:** em andamento na branch `claude/t258-folha-de-pagamento`, a
-partir do squash da T252 em `main` (`237074aa`, PR #241). Sem push, PR ou merge (ordem da
-proprietária). Separada da T257 (plano do Ciclo de avaliação), que segue na própria branch.
+**Data:** 14/12/2026 · **Estado:** em revisão na branch `claude/t258-folha-de-pagamento`, atualizada
+em 17/12/2026 com a T261 em `main` (`03f481c3`, PR #248). PR autorizada pela proprietária; merge só
+com ordem dela. Separada da T257 (plano do Ciclo de avaliação), que segue na própria branch.
 
 ## Objetivo
 
@@ -32,7 +32,7 @@ mapeadas pelo código público do front, sem copiar dados, textos ou layout.
 | R-258-07 | Barra de conferência: líquido negativo/zerado, valor digitado à mão, ativo fora da folha                                 | Sim (inconsistências que bloqueiam e alertas que pedem ciência)                    |
 | R-258-08 | Incluir e remover pessoas só nesta competência                                                                           | Sim                                                                                |
 | R-258-09 | Colunas/rubricas da empresa (sistema e criadas pelo RH) com incidências INSS/FGTS/IRRF                                   | Rubricas da empresa; incidências **aguardam DF-02**                                |
-| R-258-10 | Cálculo automático de INSS e IRRF por tabela legal                                                                       | **Não** (DF-03): só valor informado pela contabilidade, marcado como tal           |
+| R-258-10 | Cálculo automático de INSS e IRRF por tabela legal                                                                       | Sim, para conferência: o valor oficial é o da contabilidade e nunca é trocado      |
 | R-258-11 | Prévia individual com comparação ao mês anterior e alertas (admitido no mês)                                             | Sim                                                                                |
 | R-258-12 | Exportação do mês e resumo para a contabilidade                                                                          | Sim (planilha .xlsx com marca de prévia ou de fechada)                             |
 | R-258-13 | Holerites: o RH envia o PDF da contabilidade e cada pessoa vê o próprio no Portal                                        | Situação dos holerites da competência (envio segue pela ficha › Documentos, T224)  |
@@ -122,7 +122,7 @@ de e-mail; exclusão de folha; importação de planilha da contabilidade.
 
 ## Progresso (14/12/2026)
 
-Entregue na branch, em commits locais (sem push, PR ou merge):
+Primeira entrega da branch (as seguintes estão na paridade com a referência):
 
 1. **API** — tabelas e migration, recurso `folha_pagamento` (RH e DP na própria empresa; só o
    RH e o master técnico reabrem), abertura idempotente, elegíveis, salário da linha do
@@ -161,4 +161,9 @@ pessoas, página escaneada, PDF de outro mês, conferência, junção de página
 publicação sem e-mail, retirada, download em .zip e confirmação pelo Portal.
 
 Não testado: PDFs reais da contabilidade (o formato de cada sistema de folha pode variar), envio de
-e-mail de verdade e a homologação, que ainda não recebeu esta entrega.
+e-mail de verdade e, na homologação, o envio e a publicação de holerites.
+
+## Cópia de homologação (17/12/2026)
+
+Validada só em leitura, sem alterar a folha de dezembro de 2026: telas, janelas e larguras de 340 a
+1920 px. Salvar, fechar e publicar foram validados apenas no ambiente isolado, com dados sintéticos.

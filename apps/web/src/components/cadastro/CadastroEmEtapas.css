@@ -492,6 +492,8 @@ button.cadastro-etapas__etapa-passo:focus-visible {
   padding: var(--space-md) 0;
   border-bottom: 1px solid var(--hairline);
   min-width: 0;
+  /* T247 (AJ-12) — sem isto, o campo esticava até a altura da ajuda. */
+  align-items: start;
 }
 
 .cadastro-etapas__linha-rotulo {
@@ -512,6 +514,7 @@ button.cadastro-etapas__etapa-passo:focus-visible {
   display: grid;
   gap: var(--space-xxs);
   min-width: 0;
+  align-content: start;
 }
 
 .cadastro-etapas__linha-par {
@@ -830,5 +833,108 @@ button.cadastro-etapas__etapa-passo:focus-visible {
     left: calc(15rem + var(--secao-espaco));
     width: 0.8px;
     background: var(--cadastro-divisor);
+  }
+}
+
+/* ---- T247 (AJ-12) — ícones dentro do campo, como na referência ----------
+   Lista: a seta do navegador dá lugar a uma seta fina de 16px, à direita, em
+   cinza suave; sem escolha, o texto também fica suave ("Selecione"). */
+.cadastro-etapas__linha-campos select {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27 fill=%27none%27%3E%3Cpath d=%27M4.5 6.25L8 9.75L11.5 6.25%27 stroke=%27%238e8e98%27 stroke-width=%271.5%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.8125rem center;
+  background-size: 1rem;
+}
+
+.cadastro-etapas__linha-campos select:has(> option[value=""]:checked) {
+  color: var(--cadastro-texto-suave);
+}
+
+.cadastro-etapas__linha-campos select option {
+  color: var(--cadastro-texto);
+}
+
+/* E-mail, telefone e datas: ícone de 16px à esquerda, 10px antes do texto;
+   a idade (ou outro texto) à direita. Na data, o botão nativo do navegador
+   some: clicar no ícone ou no campo abre o calendário (T247, AJ-15). */
+.cadastro-etapas__com-icone {
+  position: relative;
+  gap: 0.625rem;
+}
+
+.cadastro-etapas__com-icone > .cadastro-etapas__icone-do-campo {
+  display: inline-flex;
+  /* Só ilustração: mais claro que o texto, como na referência. */
+  color: color-mix(in srgb, var(--cadastro-texto-suave) 65%, transparent);
+}
+
+.cadastro-etapas__com-icone > .cadastro-etapas__sufixo-do-campo {
+  font-size: var(--text-caption);
+  color: var(--cadastro-texto-suave);
+  white-space: nowrap;
+}
+
+.cadastro-etapas__com-icone
+  > input[type="date"]::-webkit-calendar-picker-indicator {
+  display: none;
+}
+
+.cadastro-etapas__com-icone:has(> input[type="date"]:not([readonly])) {
+  cursor: pointer;
+}
+
+/* T247 (AJ-12) — a caixa com prefixo ou sufixo tem 42px, como os demais
+   campos: o campo de dentro desconta só a borda. */
+.cadastro-etapas__linha-campos .cadastro-etapas__com-prefixo > input,
+.cadastro-etapas__linha-campos .cadastro-etapas__com-sufixo > input {
+  min-height: 40px;
+}
+
+/* ---- T247 (AJ-17) — espaçamentos medidos na referência (1600 px) ---------
+   A lateral das etapas encosta na linha vertical (24px de respiro à
+   direita); o conteúdo começa 48px depois dela. O cabeçalho da etapa leva a
+   linha de baixo de ponta a ponta (da lateral até a borda) e o selo "Etapa
+   N de 4" encosta à direita; as seções ficam com 808px. Entre o cabeçalho e
+   a 1ª seção, 40px; da descrição da seção à 1ª linha, 8px. */
+@container (min-width: 52rem) {
+  .cadastro-etapas__corpo {
+    column-gap: 0;
+  }
+
+  .cadastro-etapas__etapas {
+    padding-right: 1.5rem;
+  }
+
+  .cadastro-etapas__conteudo {
+    padding-left: 3rem;
+    max-width: none;
+  }
+
+  .cadastro-etapas__etapa-cabecalho {
+    margin-left: -3rem;
+    padding: 0 0 1.5rem 3rem;
+  }
+
+  .cadastro-etapas__etapa > :not(.cadastro-etapas__etapa-cabecalho) {
+    max-width: 808px;
+  }
+
+  .cadastro-etapas__secao {
+    padding-top: 2.5rem;
+  }
+
+  .cadastro-etapas__secao-cabecalho {
+    padding-bottom: 0.5rem;
+  }
+
+  .cadastro-etapas__rodape {
+    padding-left: calc(15rem + 3rem);
+  }
+
+  .cadastro-etapas__rodape::before,
+  .cadastro-etapas__rodape::after {
+    left: 15rem;
   }
 }

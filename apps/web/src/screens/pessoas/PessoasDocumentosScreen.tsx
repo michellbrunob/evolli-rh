@@ -65,6 +65,7 @@ import { trechoDeMatricula } from "../../format/matricula";
 import "./PessoasDocumentosScreen.css";
 import { useEdicaoEmAndamento } from "../../app/edicoesPendentes";
 import { Esqueleto } from "../../ui/movimento";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 
 export const PESSOAS_DOCUMENTOS_TITULO_ID = "pessoas-documentos-titulo";
 
@@ -96,7 +97,16 @@ interface FormularioTipoState {
   erro: string | null;
 }
 
+/** T247 (AJ-24): montada sozinha (testes), ganha o próprio aviso flutuante. */
 export function PessoasDocumentosScreen() {
+  return (
+    <GarantirAvisos>
+      <PessoasDocumentosScreenInterna />
+    </GarantirAvisos>
+  );
+}
+
+function PessoasDocumentosScreenInterna() {
   const [ator, setAtor] = useState<SafeAccessUserApi | null>(null);
 
   const [tipos, setTipos] = useState<TipoDocumentoApi[]>([]);
@@ -155,7 +165,8 @@ export function PessoasDocumentosScreen() {
       formSubstituir?.salvando === true ||
       formSolicitar?.salvando === true,
   });
-  const [mensagemSucesso, setMensagemSucesso] = useState<string | null>(null);
+  // T247 (AJ-24): o êxito das ações vai no aviso flutuante do sistema.
+  const avisar = useAvisar();
 
   const tituloDetalheDocId = useId();
   const tituloDetalheSolicId = useId();
@@ -306,7 +317,6 @@ export function PessoasDocumentosScreen() {
     setFiltroTipo(OPCAO_TODOS);
     setDetalheDoc(null);
     setDetalheSolic(null);
-    setMensagemSucesso(null);
   }
 
   function mensagemErroMutacao(err: unknown): string {
@@ -350,7 +360,7 @@ export function PessoasDocumentosScreen() {
         tipoDocumentoId: formCriarDoc.tipoDocumentoId,
       });
       setFormCriarDoc(null);
-      setMensagemSucesso("Documento registrado (sem conteúdo).");
+      avisar("Documento registrado (sem conteúdo).");
       await carregarDocumentos(
         colaboradorId,
         paginaDocumentos,
@@ -380,9 +390,7 @@ export function PessoasDocumentosScreen() {
         formSubstituir.tipoDocumentoId,
       );
       setFormSubstituir(null);
-      setMensagemSucesso(
-        "Documento substituído; o registro anterior foi preservado.",
-      );
+      avisar("Documento substituído; o registro anterior foi preservado.");
       await carregarDocumentos(
         colaboradorId,
         paginaDocumentos,
@@ -414,7 +422,7 @@ export function PessoasDocumentosScreen() {
         tipoDocumentoId: formSolicitar.tipoDocumentoId,
       });
       setFormSolicitar(null);
-      setMensagemSucesso("Solicitação registrada (pendente).");
+      avisar("Solicitação registrada (pendente).");
       await carregarSolicitacoes(colaboradorId, paginaSolicitacoes);
     } catch (err) {
       setFormSolicitar({
@@ -467,7 +475,6 @@ export function PessoasDocumentosScreen() {
                   salvando: false,
                   erro: null,
                 });
-                setMensagemSucesso(null);
               }}
             >
               Substituir
@@ -545,12 +552,6 @@ export function PessoasDocumentosScreen() {
           apagar.
         </p>
       </Surface>
-
-      {mensagemSucesso ? (
-        <p className="pessoas-documentos-screen__sucesso" role="status">
-          {mensagemSucesso}
-        </p>
-      ) : null}
 
       {/* Seleção de colaborador ------------------------------------------- */}
       <section
@@ -655,7 +656,6 @@ export function PessoasDocumentosScreen() {
                       salvando: false,
                       erro: null,
                     });
-                    setMensagemSucesso(null);
                   }}
                   disabled={semTipos}
                 >
@@ -794,7 +794,6 @@ export function PessoasDocumentosScreen() {
                       salvando: false,
                       erro: null,
                     });
-                    setMensagemSucesso(null);
                   }}
                   disabled={semTipos}
                 >

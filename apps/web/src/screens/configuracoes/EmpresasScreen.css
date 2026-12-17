@@ -9,14 +9,6 @@
   min-width: 0;
 }
 
-.empresas__aviso {
-  margin: var(--space-sm) 0 0;
-  padding: var(--space-xs) var(--space-sm);
-  border-radius: 8px;
-  background: var(--status-success-surface);
-  color: var(--status-success-ink);
-}
-
 .empresas__subtitulo {
   margin: var(--space-lg) 0 0;
   font-size: 1rem;

@@ -1,5 +1,7 @@
 /**
- * T227 — `GET /v1/versao`: a release em execução no servidor.
+ * T227/T261 — `versao.json`: a release publicada no servidor. O build grava o
+ * arquivo com o mesmo valor que põe no código, então publicar já basta: nada
+ * a configurar e nada a reiniciar.
  *
  * Nunca lança e nunca mostra erro: falha de rede, status diferente de 200 ou
  * resposta fora da forma viram `null`, e o aviso de versão nova simplesmente
@@ -36,7 +38,7 @@ export function lerReleaseDoServidor(corpo: unknown): ReleaseDoServidor | null {
 
 export async function buscarReleaseDoServidor(): Promise<ReleaseDoServidor | null> {
   try {
-    const res = await fetch("/v1/versao", {
+    const res = await fetch("/versao.json", {
       method: "GET",
       credentials: "same-origin",
       cache: "no-store",

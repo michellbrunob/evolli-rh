@@ -1,12 +1,17 @@
 /**
- * T210 — Configurações › Aparência: os quatro temas fechados e a aplicação no
+ * T210 — Configurações › Aparência: os temas fechados (cinco desde a
+ * T247/AJ-25, com o Reserva Fiscal) e a aplicação no
  * `<html>` (`data-theme`). A preferência é da CONTA, gravada no servidor
  * (`PATCH /v1/users/me/aparencia`) e lida de `GET /v1/users/me`; nada fica
  * no navegador. O padrão (Azul Institucional) é o `:root` sem atributo.
  */
 
 export type TemaDeAparencia =
-  "azul_institucional" | "evolli_claro" | "verde_petroleo" | "alto_contraste";
+  | "azul_institucional"
+  | "evolli_claro"
+  | "verde_petroleo"
+  | "alto_contraste"
+  | "reserva_fiscal";
 
 export interface DescricaoDoTema {
   readonly codigo: TemaDeAparencia;
@@ -70,6 +75,17 @@ export const TEMAS: readonly DescricaoDoTema[] = [
       fundo: "var(--amostra-contraste-fundo)",
       superficie: "var(--amostra-contraste-superficie)",
       texto: "var(--amostra-contraste-texto)",
+    },
+  },
+  {
+    codigo: "reserva_fiscal",
+    nome: "Reserva Fiscal",
+    descricao: "Laranja e azul-marinho da Reserva Fiscal, sobre cinza-claro.",
+    amostra: {
+      acao: "var(--amostra-reserva-acao)",
+      fundo: "var(--amostra-reserva-fundo)",
+      superficie: "var(--amostra-reserva-superficie)",
+      texto: "var(--amostra-reserva-texto)",
     },
   },
 ];

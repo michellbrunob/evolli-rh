@@ -1,11 +1,15 @@
 import { IsIn } from "class-validator";
 
-/** T210 — os quatro temas fechados de Configurações › Aparência. */
+/**
+ * T210 — os temas fechados de Configurações › Aparência (T247/AJ-25: mais o
+ * Reserva Fiscal).
+ */
 export const TEMAS_DE_APARENCIA = [
   "azul_institucional",
   "evolli_claro",
   "verde_petroleo",
   "alto_contraste",
+  "reserva_fiscal",
 ] as const;
 export type TemaDeAparencia = (typeof TEMAS_DE_APARENCIA)[number];
 
