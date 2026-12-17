@@ -1035,6 +1035,28 @@ export class BeneficiosService {
   }
 
   /**
+   * T266 — quanto a empresa paga por pessoa no mês (centavos), sem o que já
+   * sai pela folha (o benefício "adicional"): a folha guarda ao fechar.
+   */
+  async parteDaEmpresaForaDaFolha(
+    db: Prisma.TransactionClient,
+    empresaId: string,
+    competencia: Competencia,
+  ): Promise<Map<string, number>> {
+    const beneficios = await db.beneficio.findMany({
+      where: { empresaId, excluidoEm: null, folha: { not: "adicional" } },
+      orderBy: { criadoEm: "asc" },
+    });
+    const r = new Map<string, number>();
+    for (const b of beneficios) {
+      if (!(await this.ativoEm(db, b, competencia))) continue;
+      for (const p of await this.pessoasDoBeneficio(db, b, competencia))
+        r.set(p.colaboradorId, (r.get(p.colaboradorId) ?? 0) + p.empresa);
+    }
+    return r;
+  }
+
+  /**
    * A prévia do assistente: o exemplo por pessoa (etapa Valores), os
    * exemplos do vale-transporte, as regras da ANS e do PAT, e cada pessoa
    * ativa calculada como se recebesse (etapa Colaboradores).

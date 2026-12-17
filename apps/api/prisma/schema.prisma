@@ -6289,17 +6289,20 @@ model FolhaPagamento {
 /// T258 — a pessoa (vínculo) na folha da competência (F2). Remoção só
 /// lógica e só nesta competência.
 model FolhaPessoa {
-  id            String    @id @default(uuid())
-  folhaId       String    @map("folha_id")
-  empresaId     String    @map("empresa_id")
-  vinculoId     String    @map("vinculo_id")
-  incluidaPorId String    @map("incluida_por_id")
-  incluidaEm    DateTime  @default(now()) @map("incluida_em")
-  removidaEm    DateTime? @map("removida_em")
-  removidaPorId String?   @map("removida_por_id")
-  motivoRemocao String?   @map("motivo_remocao")
+  id                String    @id @default(uuid())
+  folhaId           String    @map("folha_id")
+  empresaId         String    @map("empresa_id")
+  vinculoId         String    @map("vinculo_id")
+  incluidaPorId     String    @map("incluida_por_id")
+  incluidaEm        DateTime  @default(now()) @map("incluida_em")
+  removidaEm        DateTime? @map("removida_em")
+  removidaPorId     String?   @map("removida_por_id")
+  motivoRemocao     String?   @map("motivo_remocao")
   /// T258 (entrega 5) — observação do RH para a contabilidade (P-41).
-  observacao    String?
+  observacao        String?
+  /// T266 — a parte da empresa nos benefícios do mês, fora o que sai pela
+  /// folha: gravada ao fechar e apagada ao reabrir (custo do Dashboard).
+  beneficiosEmpresa Decimal?  @map("beneficios_empresa") @db.Decimal(12, 2)
 
   folha       FolhaPagamento    @relation(fields: [folhaId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)
   vinculo     VinculoFuncional  @relation(fields: [vinculoId, empresaId], references: [id, empresaId], onDelete: Restrict, onUpdate: Cascade)

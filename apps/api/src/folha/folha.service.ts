@@ -68,6 +68,7 @@ import {
   chaveDoNome,
   colunaVisivel,
   contaNosTotais,
+  foraDe,
   incidenciaEfetiva,
   naturezaDoGrupo,
   sugestaoDeIncidencia,
@@ -77,6 +78,7 @@ import {
 import { emSaoPaulo } from "../calendario/calendario-comum";
 import {
   descontosDasFaltas,
+  FALTAS_OU_DSR,
   RUBRICA_DSR,
   RUBRICA_FALTAS,
   type DescontoDasFaltas,
@@ -165,9 +167,6 @@ export interface EscalaDaPessoaApi {
   cobreOMes: boolean;
   sugestoes: Omit<SugestaoDaEscala, "memoria">[];
 }
-
-/** Faltas e DSR descontados saem da base (P-32). */
-const FALTAS_OU_DSR = /^(FALTAS?|DSR|AUSENCIA_FALTAS|AUSENCIA_DSR)$/;
 
 type LancamentoComRubrica = Prisma.FolhaLancamentoGetPayload<{
   include: { rubrica: true };
@@ -323,12 +322,6 @@ const chaveDe = (x: { folhaPessoaId: string; rubricaId: string }) => ({
   rubricaId: x.rubricaId,
 });
 
-/** Retrato do fechamento (ids das colunas fora dos totais) ou nulo. */
-function foraDe(v: Prisma.JsonValue | null): string[] | null {
-  return Array.isArray(v)
-    ? v.filter((x): x is string => typeof x === "string")
-    : null;
-}
 type Db = Prisma.TransactionClient;
 type Corpo = Record<string, unknown>;
 type FolhaCarregada = Awaited<ReturnType<FolhaService["carregarFolha"]>>;
@@ -4979,6 +4972,48 @@ export class FolhaService {
     });
   }
 
+  /**
+   * T266 — a parte da empresa nos benefícios de cada pessoa, para o custo do
+   * Dashboard: gravada ao fechar (o custo do mês não muda depois) e apagada
+   * ao reabrir (`c` nulo). Quem tem dois vínculos na folha recebe num só.
+   */
+  private async gravarBeneficiosDaEmpresa(
+    tx: Db,
+    folhaId: string,
+    empresaId: string,
+    c: Competencia | null,
+  ): Promise<void> {
+    await tx.folhaPessoa.updateMany({
+      where: { folhaId, empresaId, beneficiosEmpresa: { not: null } },
+      data: { beneficiosEmpresa: null },
+    });
+    if (c === null) return;
+    const [valores, pessoas] = await Promise.all([
+      this.beneficios.parteDaEmpresaForaDaFolha(tx, empresaId, c),
+      tx.folhaPessoa.findMany({
+        where: { folhaId, empresaId, removidaEm: null },
+        select: { id: true, vinculo: { select: { colaboradorId: true } } },
+        orderBy: [{ incluidaEm: "asc" }, { id: "asc" }],
+      }),
+    ]);
+    // Uma gravação por valor: a maioria das pessoas tem o mesmo.
+    const porValor = new Map<number, string[]>();
+    const jaContado = new Set<string>();
+    for (const p of pessoas) {
+      const colaborador = p.vinculo.colaboradorId;
+      const centavos = jaContado.has(colaborador)
+        ? 0
+        : (valores.get(colaborador) ?? 0);
+      jaContado.add(colaborador);
+      porValor.set(centavos, [...(porValor.get(centavos) ?? []), p.id]);
+    }
+    for (const [centavos, ids] of porValor)
+      await tx.folhaPessoa.updateMany({
+        where: { id: { in: ids }, folhaId, empresaId },
+        data: { beneficiosEmpresa: reaisDe(centavos) },
+      });
+  }
+
   // ---------------------------------------------- situações (F6, F7)
 
   async conduzir(
@@ -5106,6 +5141,13 @@ export class FolhaService {
             : {}),
         },
       });
+      if (acao === "fechar" || acao === "reabrir")
+        await this.gravarBeneficiosDaEmpresa(
+          tx,
+          folhaId,
+          empresaId,
+          acao === "fechar" ? competenciaDe(f.competencia) : null,
+        );
       const [tipo, action] = tipos[acao];
       await tx.folhaEvento.create({
         data: { folhaId, empresaId, tipo, justificativa, porId: ctx.actor.id },

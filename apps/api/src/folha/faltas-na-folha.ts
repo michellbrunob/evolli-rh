@@ -32,6 +32,8 @@ import {
  */
 export const RUBRICA_FALTAS = "AUSENCIA_FALTAS";
 export const RUBRICA_DSR = "AUSENCIA_DSR";
+/** As colunas de faltas e DSR: as do sistema e as que a empresa criou. */
+export const FALTAS_OU_DSR = /^(FALTAS?|DSR|AUSENCIA_FALTAS|AUSENCIA_DSR)$/;
 
 export interface PessoaComFaltas {
   readonly vinculoId: string;

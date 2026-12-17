@@ -115,6 +115,13 @@ export function textoDaIncidencia(i: Incidencia): string {
   return `${l.slice(0, -1).join(", ")} e ${l.at(-1)}`;
 }
 
+/** Retrato do fechamento (ids das colunas fora dos totais) ou nulo. */
+export function foraDe(v: unknown): string[] | null {
+  return Array.isArray(v)
+    ? v.filter((x): x is string => typeof x === "string")
+    : null;
+}
+
 type ColunaDoLancamento = {
   id: string;
   ativa: boolean;

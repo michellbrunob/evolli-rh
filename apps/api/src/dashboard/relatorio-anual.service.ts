@@ -12,6 +12,8 @@ import {
   type Selo,
 } from "./indicadores-do-ano";
 import { indicadoresDoAno } from "./leitura-do-ano";
+import type { CustoDaFolha } from "./custo-da-folha";
+import { custoDaFolhaNoAno } from "./leitura-do-custo";
 import { quemFalta, type PessoaComDadoEmBranco } from "./quem-falta";
 import {
   complementosDoDashboard,
@@ -61,6 +63,8 @@ export interface IndicadoresDoDashboard {
   };
   /** T247 (AJ-22) — recrutamento, clima por tema e eNPS por departamento. */
   readonly complementos: ComplementosDoDashboard;
+  /** T266 — o custo de pessoas pelas folhas fechadas do ano. */
+  readonly custo: CustoDaFolha;
 }
 
 const ROTULO_DO_PAPEL: Partial<Record<AccessUser["role"], string>> = {
@@ -156,9 +160,10 @@ export class RelatorioAnualService {
     if (periodo === null) {
       throw new CamposRecusadosException([{ campo: "ano", motivo: "futura" }]);
     }
-    const [i, complementos] = await Promise.all([
+    const [i, complementos, custo] = await Promise.all([
       indicadoresDoAno(this.prisma, empresaId, periodo, hoje),
       complementosDoDashboard(this.prisma, empresaId, periodo, hoje),
+      custoDaFolhaNoAno(this.prisma, empresaId, periodo),
     ]);
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { mapa, ...ausencias } = i.ausencias;
@@ -168,6 +173,7 @@ export class RelatorioAnualService {
       lidoEm: agora.toISOString(),
       indicadores: { ...i, ausencias },
       complementos,
+      custo,
     };
   }
 
