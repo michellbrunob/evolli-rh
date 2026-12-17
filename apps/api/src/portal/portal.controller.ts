@@ -605,6 +605,24 @@ export class PortalEuController {
     };
   }
 
+  /** T258 — a pessoa confirma que recebeu o holerite publicado. */
+  @Post("holerites/:documentoId/confirmar")
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(CsrfGuard)
+  @Header("Cache-Control", "no-store")
+  confirmarHolerite(
+    @AlvoPortal() alvo: AlvoDoPortal,
+    @Param("documentoId", ParseUUIDPipe) documentoId: string,
+    @CurrentUser() a: AccessUser,
+    @Req() r: Request,
+  ) {
+    return this.documentos.confirmarHoleritePeloPortal(
+      alvo,
+      documentoId,
+      ctx(a, r),
+    );
+  }
+
   // ---- benefícios
 
   @Get("beneficios")

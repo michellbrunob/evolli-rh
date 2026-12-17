@@ -173,6 +173,14 @@ describe("T224 — Início do Portal", () => {
         alteracaoPendente: false,
       })[0]!.titulo,
     ).toBe("1 pesquisa aberta");
+    expect(
+      pendenciasDoInicio({
+        pesquisas: 0,
+        pedidosEmAberto: 0,
+        alteracaoPendente: false,
+        holeritesAConfirmar: 1,
+      })[0],
+    ).toMatchObject({ titulo: "1 holerite para confirmar", tela: "holerite" });
   });
 });
 

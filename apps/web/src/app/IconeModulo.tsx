@@ -22,6 +22,7 @@ import {
   IconeDemonstracao,
   IconePortal,
   IconeEstrutura,
+  IconeFolha,
   IconeJornada,
   IconeLideranca,
   IconePainel,
@@ -42,6 +43,8 @@ export type IconeModuloId =
   | "jornada"
   | "lideranca"
   | "beneficios"
+  // T258 — Folha de Pagamento.
+  | "folha"
   | "pesquisas"
   | "recrutamento"
   // T234 — Calendário do RH.
@@ -68,6 +71,7 @@ const ICONES: Readonly<Record<IconeModuloId, IconeDoEcossistema>> = {
   jornada: IconeJornada,
   lideranca: IconeLideranca,
   beneficios: IconeBeneficios,
+  folha: IconeFolha,
   pesquisas: IconePesquisas,
   recrutamento: IconeRecrutamento,
   calendario: IconeCalendario,

@@ -3804,11 +3804,17 @@ Em andamento na própria branch (`claude/t253-sessoes-no-sistema`).
 | ------ | ---------- | ------------------------------------- |
 | T257   | **Aberta** | Planejamento, na própria branch dela. |
 
-## Folha de Pagamento — T258 (em andamento; sem PR)
+## Folha de Pagamento — T258 (em revisão)
 
-| Tarefa | Estado           | Escopo                                    |
-| ------ | ---------------- | ----------------------------------------- |
-| T258   | **Em andamento** | Folha por competência, na própria branch. |
+| Tarefa | Estado         | Escopo                                                                                                                                        |
+| ------ | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| T258   | **Em revisão** | Folha por competência: planilha, colunas, INSS e IRRF para conferência, faltas e DSR, conferência, fechamento, reabertura e holerites em PDF. |
+
+PR aberta com autorização da proprietária (17/12/2026); merge só com ordem dela. Validada na cópia de
+homologação. Aguardam a contabilidade e o DP: tabela do INSS de 2027, regra de faltas e DSR, salário
+proporcional, PLR, dependentes no IR e o PDF real de holerite.
+
+**Decisão:** [t258-folha-de-pagamento.md](../docs/decisions/t258-folha-de-pagamento.md).
 
 ## Ambiente da API conferido na subida — T259 (em revisão; PR #245)
 
@@ -3822,10 +3828,12 @@ Em andamento na própria branch (`claude/t253-sessoes-no-sistema`).
 | ------ | -------------- | ------------------------------------------------------- |
 | T260   | **Em revisão** | Suíte da web sem avisos no log, na própria branch dela. |
 
-## Aviso de versão nova sem configuração — T261 (em andamento; sem PR)
+## Aviso de versão nova sem configuração — T261 (integrada; PR #248)
 
-| Tarefa | Estado           | Escopo                                                                              |
-| ------ | ---------------- | ----------------------------------------------------------------------------------- |
-| T261   | **Em andamento** | O build grava a própria versão e o aviso lê dali; data da versão igual à Novidades. |
+| Tarefa | Estado        | Escopo                                                                              |
+| ------ | ------------- | ----------------------------------------------------------------------------------- |
+| T261   | **Integrada** | O build grava a própria versão e o aviso lê dali; data da versão igual à Novidades. |
+
+Integrada em `main` pela PR #248 (squash `03f481c3`, 17/12/2026); convergida na atualização da T258 com a `main`.
 
 **Decisão:** [t261-aviso-nova-versao.md](../docs/decisions/t261-aviso-nova-versao.md).
