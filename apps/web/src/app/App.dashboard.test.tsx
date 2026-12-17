@@ -219,7 +219,7 @@ describe("T205 — rota do Dashboard no shell", () => {
     );
     expect(window.history.length).toBe(entradas + 1);
     await esperarLeitura(2025);
-    expect(totaisDoQuadro()).toBe("Entradas2Saídas0Saldo+2");
+    expect(totaisDoQuadro()).toBe("Entradas2Saídas0Saldo+2↑");
 
     navegadorVaiPara("#/dashboard?ano=2026");
     await esperarLeitura(2026);

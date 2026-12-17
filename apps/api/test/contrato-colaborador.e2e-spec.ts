@@ -101,6 +101,10 @@ const CONTRATO_VAZIO = {
   registroProfissional: null,
   dependentesIrrf: null,
   pensaoAlimenticiaPercentual: null,
+  auxilioMobilidade: null,
+  auxilioEducacao: null,
+  auxilioAlimentacao: null,
+  auxilioHomeOffice: null,
 };
 
 describe("T215 — contrato do colaborador na edição (e2e)", () => {
@@ -322,6 +326,10 @@ describe("T215 — contrato do colaborador na edição (e2e)", () => {
         registroProfissional: "123456/SP",
         dependentesIrrf: 2,
         pensaoAlimenticiaPercentual: "12.50",
+        auxilioMobilidade: null,
+        auxilioEducacao: null,
+        auxilioAlimentacao: null,
+        auxilioHomeOffice: null,
       },
       atualizadoEm: expect.any(String),
       // T215 — o estado da desativação na empresa.
@@ -352,6 +360,9 @@ describe("T215 — contrato do colaborador na edição (e2e)", () => {
         registroProfissional: " 98765/RJ ",
         dependentesIrrf: 1,
         pensaoAlimenticiaPercentual: "7",
+        // T247 (AJ-13) — auxílios não tributáveis.
+        auxilioMobilidade: "200",
+        auxilioHomeOffice: "150.75",
       })
       .expect(200);
     expect(r.headers["cache-control"]).toBe("no-store");
@@ -365,6 +376,10 @@ describe("T215 — contrato do colaborador na edição (e2e)", () => {
       registroProfissional: "98765/RJ",
       dependentesIrrf: 1,
       pensaoAlimenticiaPercentual: "7.00",
+      auxilioMobilidade: "200.00",
+      auxilioEducacao: null,
+      auxilioAlimentacao: null,
+      auxilioHomeOffice: "150.75",
     });
     expect(r.body.atualizadoEm).toEqual(expect.any(String));
     const linha = await prisma.contratoVinculo.findUniqueOrThrow({
@@ -380,7 +395,7 @@ describe("T215 — contrato do colaborador na edição (e2e)", () => {
       companyId: empresaA,
       result: "success",
     });
-    expect(JSON.stringify(trilha)).not.toMatch(/1621|98765/);
+    expect(JSON.stringify(trilha)).not.toMatch(/1621|98765|150\.75/);
   });
 
   it("PUT substitui o bloco inteiro: ausente e null limpam (menos o salário, espelho do vigente)", async () => {

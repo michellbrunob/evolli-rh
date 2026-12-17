@@ -13,6 +13,7 @@ import {
   isPortalResource,
   isRecrutamentoResource,
   isCalendarioResource,
+  isFolhaResource,
   isSuporteResource,
   isRoadmapResource,
   isContatosResource,
@@ -60,6 +61,10 @@ export function evaluatePermission(
   //
   // T234 (D1) — o Calendário do RH é a outra exceção: o master técnico só
   // lê. O ramo próprio decide.
+  //
+  // T258 (F9) — a Folha de Pagamento segue a regra geral: o master técnico,
+  // cargo de confiança, tem acesso total (decisão da proprietária,
+  // 14/12/2026), e cada leitura vai para a trilha.
   if (
     subject.role === "master_tecnico" &&
     !RECURSOS_DE_CONTA.has(target.resource) &&
@@ -154,6 +159,9 @@ export function evaluatePermission(
       }
       if (isRoadmapResource(target.resource)) {
         return evaluateRoadmap(subject, target);
+      }
+      if (isFolhaResource(target.resource)) {
+        return evaluateFolha(subject, target);
       }
       if (isEscalaResource(target.resource)) {
         // T215 — mesma matriz das ausências (rh e dp operam na empresa
@@ -1070,6 +1078,34 @@ function evaluateCalendario(
   if (!["read", "create", "alter"].includes(target.action)) return false;
   if (subject.role !== "rh" && subject.role !== "dp") return false;
   if (subject.companyId === null) return false;
+  return target.targetCompanyId !== undefined
+    ? isSameCompany(subject, target)
+    : true;
+}
+
+/**
+ * T258 — Folha de Pagamento (F9):
+ * - `rh` e `dp`: `read`, `create` e `alter` na empresa ativa;
+ * - `reset` (reabrir folha fechada, com justificativa): só `rh` (DF-11);
+ * - `master_tecnico`: acesso total pelo ramo geral do topo (decisão da
+ *   proprietária, 14/12/2026) — não chega aqui;
+ * - os demais papéis: negados.
+ */
+function evaluateFolha(
+  subject: AuthorizationSubject,
+  target: AuthorizationTarget,
+): boolean {
+  if (subject.companyId === null) return false;
+  const papeis: readonly string[] =
+    target.action === "reset"
+      ? ["rh"]
+      : target.action === "read"
+        ? // Financeiro: só leitura e exportação (decisão de 14/12/2026).
+          ["rh", "dp", "financeiro"]
+        : ["create", "alter"].includes(target.action)
+          ? ["rh", "dp"]
+          : [];
+  if (!papeis.includes(subject.role)) return false;
   return target.targetCompanyId !== undefined
     ? isSameCompany(subject, target)
     : true;

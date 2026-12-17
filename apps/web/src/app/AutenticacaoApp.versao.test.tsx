@@ -12,7 +12,7 @@ import { obterUsuarioAtual } from "../api/usersClient";
 import { listarEmpresasDoContexto } from "../api/contextoEmpresarialClient";
 import { esquecerReleasesAvisadas } from "../versao/conferenciaDeVersao";
 import { RELEASE_DO_BUNDLE } from "../versao/release";
-import { PAGINA } from "../versao/AvisoDeVersaoNova";
+import { PAGINA } from "../versao/pagina";
 
 vi.mock("../api/authClient", async () => {
   const actual =
@@ -67,7 +67,7 @@ const rede = vi.fn();
 
 function servidorEm(release: unknown) {
   rede.mockImplementation(async (url: string) =>
-    String(url).endsWith("/v1/versao")
+    String(url).endsWith("/versao.json")
       ? new Response(JSON.stringify(release), { status: 200 })
       : new Response("{}", { status: 404 }),
   );
@@ -106,7 +106,7 @@ describe("T227 — aviso de versão nova na sessão", () => {
     ).toBeVisible();
     expect(reload).not.toHaveBeenCalled();
     // A conferência é pública e sem cache.
-    expect(rede).toHaveBeenCalledWith("/v1/versao", {
+    expect(rede).toHaveBeenCalledWith("/versao.json", {
       method: "GET",
       credentials: "same-origin",
       cache: "no-store",
@@ -144,7 +144,7 @@ describe("T227 — aviso de versão nova na sessão", () => {
     await screen.findByRole("heading", { level: 1, name: "Configurações" });
     await vi.waitFor(() =>
       expect(
-        rede.mock.calls.some((c) => String(c[0]).endsWith("/v1/versao")),
+        rede.mock.calls.some((c) => String(c[0]).endsWith("/versao.json")),
       ).toBe(true),
     );
     expect(

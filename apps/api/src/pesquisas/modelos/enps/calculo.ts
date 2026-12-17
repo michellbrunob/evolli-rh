@@ -108,7 +108,7 @@ const notaValida = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 10;
 
 /** As perguntas do eNPS na pesquisa: a principal e as complementares. */
-function perguntasDoEnps(secoes: readonly Secao[]): {
+export function perguntasDoEnps(secoes: readonly Secao[]): {
   principal: Pergunta | null;
   complementares: Pergunta[];
 } {

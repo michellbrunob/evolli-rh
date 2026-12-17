@@ -45,6 +45,7 @@ import {
 import { formatarCentavos, formatarPercentual } from "../../format/moeda";
 import { Dialog, IconButton, ListaDeEscolha } from "../../ui";
 import { IconeMais, IconeRemover } from "../../ui/icones";
+import { useAvisar } from "../../ui/avisos";
 import { ROTULO_DO_TIPO_DE_VINCULO } from "../pessoas/edicao/dadosProfissionais";
 import {
   CampoNumero,
@@ -373,7 +374,7 @@ export function AssistenteDeBeneficio({
   const [pilula, setPilula] = useState<
     "todos" | "marcados" | "pendencia" | "nao"
   >("todos");
-  const [avisoRascunho, setAvisoRascunho] = useState<string | null>(null);
+  const avisar = useAvisar();
   const pedido = useRef(0);
   // "Vale a partir de" (edição): este mês ou os dois seguintes.
   const mesesDaMudanca = [0, 1, 2].map((d) =>
@@ -1753,7 +1754,7 @@ export function AssistenteDeBeneficio({
               variant="secondary"
               onClick={() => {
                 gravarRascunho(estado);
-                setAvisoRascunho("Rascunho salvo neste navegador.");
+                avisar("Rascunho salvo neste navegador.");
               }}
             >
               Salvar rascunho
@@ -1772,10 +1773,6 @@ export function AssistenteDeBeneficio({
           falha ? (
             <p className="beneficios__erro" role="alert">
               {falha}
-            </p>
-          ) : avisoRascunho ? (
-            <p className="beneficios__aviso" role="status">
-              {avisoRascunho}
             </p>
           ) : undefined
         }

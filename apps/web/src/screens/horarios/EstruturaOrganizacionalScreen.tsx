@@ -6,13 +6,14 @@
  * abas sublinhadas na ordem do bloco "Cargo e estrutura" da ficha (R-01):
  * Cargos, Departamentos, Áreas, Centros de custo e Unidades. Equipes ficam
  * fora da tela (R-02). Cada aba tem a mesma forma: busca e filtro de situação
- * em pílula (R-04), tabela num cartão com nome (código em cinza), o número de
+ * em pílula (R-04), tabela num cartão com nome (T247: sem código), o número de
  * colaboradores e o menu ⋯ (R-05, R-06, R-11), paginação pelo total do
  * servidor (R-12) e janelas estáveis para criar, editar, inativar e reativar
  * (R-07, R-13). A tela só orienta: quem recusa é o servidor.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, EmptyState, PageHeader, StatusBadge } from "../../components";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -81,7 +82,18 @@ interface Lista {
   readonly total: number;
 }
 
-export function EstruturaOrganizacionalScreen({
+/** T247 (AJ-24): o êxito das ações vai para o aviso flutuante do sistema. */
+export function EstruturaOrganizacionalScreen(
+  props: EstruturaOrganizacionalScreenProps,
+) {
+  return (
+    <GarantirAvisos>
+      <TelaDaEstrutura {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function TelaDaEstrutura({
   podeOperar = false,
 }: EstruturaOrganizacionalScreenProps) {
   const [tipo, setTipo] = useState<TipoDaEstrutura>("cargos");
@@ -114,7 +126,7 @@ export function EstruturaOrganizacionalScreen({
   const [pedido, setPedido] = useState<PedidoDoItem | null>(null);
   const [mudandoSituacao, setMudandoSituacao] =
     useState<ItemDaEstrutura | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const avisar = useAvisar();
 
   // Contagem de colaboradores por item, no escopo da sessão (o mesmo das
   // listas). Sem leitura de colaboradores ela falha e a coluna não aparece.
@@ -228,7 +240,6 @@ export function EstruturaOrganizacionalScreen({
     setSituacao("");
     setPagina(1);
     setLista(null);
-    setAviso(null);
   }
 
   const contagemDoTipo = contagem ? contagem[def.chaveDaContagem] : null;
@@ -262,14 +273,14 @@ export function EstruturaOrganizacionalScreen({
     const editando = pedido?.item ?? null;
     if (editando) {
       await def.atualizar(editando.id, dados.nome);
-      setAviso(`${dados.nome} foi ${g(def, "atualizado", "atualizada")}.`);
+      avisar(`${dados.nome} foi ${g(def, "atualizado", "atualizada")}.`);
     } else {
       await def.criar({
         nome: dados.nome,
         empresaId: dados.empresaId,
         departamentoId: dados.departamentoId,
       });
-      setAviso(`${dados.nome} foi ${g(def, "criado", "criada")}.`);
+      avisar(`${dados.nome} foi ${g(def, "criado", "criada")}.`);
     }
     setPedido(null);
     setVersao((v) => v + 1);
@@ -280,7 +291,7 @@ export function EstruturaOrganizacionalScreen({
     const inativando = item.status === "ativo";
     if (inativando) await def.inativar(item.id);
     else await def.reativar(item.id);
-    setAviso(
+    avisar(
       `${item.nome} foi ${
         inativando
           ? g(def, "inativado", "inativada")
@@ -367,8 +378,8 @@ export function EstruturaOrganizacionalScreen({
               type="search"
               className="estrutura__campo"
               autoComplete="off"
-              aria-label={`Buscar ${def.plural} por nome ou código`}
-              placeholder="Buscar por nome ou código"
+              aria-label={`Buscar ${def.plural} por nome`}
+              placeholder="Buscar por nome"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
             />
@@ -399,12 +410,6 @@ export function EstruturaOrganizacionalScreen({
             >
               Tentar novamente
             </button>
-          </p>
-        ) : null}
-
-        {aviso ? (
-          <p className="estrutura__aviso" role="status">
-            {aviso}
           </p>
         ) : null}
 
@@ -480,9 +485,6 @@ export function EstruturaOrganizacionalScreen({
                       <TableCell>
                         <span className="estrutura__item">
                           <span className="estrutura__nome">{item.nome}</span>
-                          <span className="estrutura__codigo">
-                            {item.codigo}
-                          </span>
                         </span>
                       </TableCell>
                       {def.pedeDepartamento ? (

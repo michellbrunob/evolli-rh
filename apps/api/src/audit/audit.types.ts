@@ -474,6 +474,36 @@ export const AUDIT_ACTIONS = [
   "exportacao_registrada",
   // T245 — convite de conta pendente reenviado (R-03).
   "conta_convite_reenviado",
+  // T258 — Folha de Pagamento (só ids e etiquetas; sem valores).
+  "folha_configuracao_alterada",
+  "folha_rubrica_registrada",
+  "folha_rubrica_alterada",
+  "folha_aberta",
+  "folha_consultada",
+  "folha_sincronizada",
+  "folha_pessoas_incluidas",
+  "folha_pessoa_removida",
+  "folha_pessoa_observacao_alterada",
+  "folha_lancamento_registrado",
+  "folha_lancamento_alterado",
+  "folha_lancamento_removido",
+  "folha_enviada_para_conferencia",
+  "folha_devolvida_para_ajustes",
+  "folha_fechada",
+  "folha_reaberta",
+  "folha_excluida",
+  "folha_colunas_salvas",
+  // T258 (entrega 7) — holerites: só ids; nunca valor, nome ou CPF.
+  "folha_holerite_enviado",
+  "folha_holerite_consultado",
+  "folha_holerite_conferido",
+  "folha_holerite_desconferido",
+  "folha_holerite_ligado",
+  "folha_holerite_descartado",
+  "folha_holerite_publicado",
+  "folha_holerite_retirado",
+  "folha_holerite_lembrado",
+  "portal_holerite_confirmado",
 ] as const satisfies readonly AuditAction[];
 
 /**
@@ -647,6 +677,14 @@ export type AuditResource =
   | "configuracao_suporte"
   // T241 — Roadmap.
   | "roadmap_item"
+  // T258 — Folha de Pagamento: o recurso do RBAC e os registros (o
+  // `resourceId` é sempre um id). Nunca valor, nome ou justificativa.
+  | "folha_pagamento"
+  | "folha_pessoa"
+  | "folha_lancamento"
+  | "folha_rubrica"
+  | "folha_configuracao"
+  | "folha_holerite"
   // T242 (R-227) — o tipo da exportação (lista fechada).
   | ExportacaoAuditResource;
 

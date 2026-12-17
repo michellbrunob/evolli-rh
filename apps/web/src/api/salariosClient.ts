@@ -35,6 +35,11 @@ export interface HistoricoSalarialApi {
   };
   dependentesIrrf: number | null;
   pensaoAlimenticiaPercentual: string | null;
+  /** T247 (AJ-13) — auxílios não tributáveis do contrato ("350.00"). */
+  auxilioMobilidade: string | null;
+  auxilioEducacao: string | null;
+  auxilioAlimentacao: string | null;
+  auxilioHomeOffice: string | null;
   /** Da mais nova para a mais antiga; a primeira é a vigente. */
   alteracoes: AlteracaoSalarialApi[];
 }

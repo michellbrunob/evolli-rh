@@ -432,6 +432,8 @@ describe("T201 — ações de RH e DP (contratos existentes)", () => {
     expect(avisos[0]).toHaveTextContent(
       "Documento Carteira de trabalho (teste) (CTPS) registrado, sem arquivo.",
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(avisos[0]).toHaveClass("aviso-flutuante");
     const docs = await tabelaDocumentos();
     expect(within(docs).getAllByRole("row")).toHaveLength(3);
     expect(screen.queryByRole("form")).toBeNull();
@@ -455,10 +457,13 @@ describe("T201 — ações de RH e DP (contratos existentes)", () => {
     await waitFor(() =>
       expect(substituirDocumento).toHaveBeenCalledWith("d-1", CTPS.id),
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText(
-        "Tipo corrigido para Carteira de trabalho (teste) (CTPS). O registro anterior fica como substituído.",
-      ),
+      (
+        await screen.findByText(
+          "Tipo corrigido para Carteira de trabalho (teste) (CTPS). O registro anterior fica como substituído.",
+        )
+      ).closest(".aviso-flutuante"),
     ).toHaveAttribute("role", "status");
   });
 
@@ -713,6 +718,8 @@ describe("T201 — carga, falha, nova tentativa e atraso", () => {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Documento Identidade (teste) (RG) registrado, sem arquivo.",
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(screen.getByRole("status")).toHaveClass("aviso-flutuante");
     expect(document.activeElement).not.toBe(document.body);
   });
 

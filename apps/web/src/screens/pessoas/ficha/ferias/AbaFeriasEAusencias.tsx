@@ -90,6 +90,7 @@ import {
   ehAvisoDeFalha,
 } from "../../../../ui/movimento";
 import "./AbaFeriasEAusencias.css";
+import { GarantirAvisos, useAvisar } from "../../../../ui/avisos";
 
 interface Props {
   readonly pessoa: PessoaParaAusencia;
@@ -199,7 +200,16 @@ function diasAte(de: string, ate: string): number {
   return Math.round((t(ate) - t(de)) / 86_400_000);
 }
 
-export function AbaFeriasEAusencias({
+/** T247 (AJ-24): montada sozinha (testes), ganha o próprio aviso flutuante. */
+export function AbaFeriasEAusencias(props: Props) {
+  return (
+    <GarantirAvisos>
+      <AbaFeriasEAusenciasInterna {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function AbaFeriasEAusenciasInterna({
   pessoa,
   deQuem,
   podeEditar,
@@ -245,7 +255,14 @@ export function AbaFeriasEAusencias({
   // "Responder solicitação" (como a referência).
   const [respondendo, setRespondendo] = useState<AusenciaApi | null>(null);
   const [trabalhando, setTrabalhando] = useState(false);
+  // T247 (AJ-24): o êxito vai no aviso flutuante do sistema; em linha, só a
+  // falha (inclusive a parcial do anexo).
   const [aviso, setAviso] = useState("");
+  const avisar = useAvisar();
+  const avisarExito = (texto: string) => {
+    setAviso("");
+    avisar(texto);
+  };
   const [anexandoEm, setAnexandoEm] = useState<AusenciaApi | null>(null);
   const campoArquivo = useRef<HTMLInputElement | null>(null);
 
@@ -279,7 +296,7 @@ export function AbaFeriasEAusencias({
     setAviso("");
     try {
       await acao();
-      setAviso(sucesso);
+      avisarExito(sucesso);
       setJanela(null);
       carregar(true);
     } catch (erro) {
@@ -419,7 +436,7 @@ export function AbaFeriasEAusencias({
             onFechar={() => setAjustando(false)}
             onAlterado={(mensagem, fechar) => {
               if (fechar) setAjustando(false);
-              setAviso(mensagem);
+              avisarExito(mensagem);
               carregar(true);
             }}
           />
@@ -434,7 +451,8 @@ export function AbaFeriasEAusencias({
           onFechar={() => setGaveta(false)}
           onRegistrada={(_nova, avisoDoAnexo) => {
             setGaveta(false);
-            setAviso(avisoDoAnexo ?? "Ausência registrada.");
+            if (avisoDoAnexo) setAviso(avisoDoAnexo);
+            else avisarExito("Ausência registrada.");
             carregar(true);
           }}
         />
@@ -448,7 +466,8 @@ export function AbaFeriasEAusencias({
           onRegistrada={() => undefined}
           onAlterada={(_alterada, avisoDoAnexo) => {
             setEditando(null);
-            setAviso(avisoDoAnexo ?? "Ausência alterada.");
+            if (avisoDoAnexo) setAviso(avisoDoAnexo);
+            else avisarExito("Ausência alterada.");
             carregar(true);
           }}
         />
@@ -503,7 +522,7 @@ export function AbaFeriasEAusencias({
           onFechar={() => setRespondendo(null)}
           onRespondida={(aviso) => {
             setRespondendo(null);
-            setAviso(aviso);
+            avisarExito(aviso);
             carregar(true);
           }}
         />

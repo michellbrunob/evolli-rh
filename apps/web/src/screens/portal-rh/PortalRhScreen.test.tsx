@@ -271,9 +271,12 @@ describe("T224 — Portal do colaborador (RH): página inicial", () => {
     await waitFor(() =>
       expect(api.enviarConvites).toHaveBeenCalledWith(["a", "b"]),
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    const aviso = await screen.findByRole("status");
+    expect(aviso).toHaveTextContent(
       "1 convite enviado. 1 convite ficou para depois",
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(aviso).toHaveClass("aviso-flutuante");
   });
 
   it("Lembrar depois esconde os primeiros passos (e dá para mostrar de novo)", async () => {
@@ -392,9 +395,12 @@ describe("T224 — gaveta Quem ainda não está no Portal", () => {
     await waitFor(() =>
       expect(api.enviarConvites).toHaveBeenCalledWith(["a", "b", "c"]),
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(
+    const aviso = await screen.findByRole("status");
+    expect(aviso).toHaveTextContent(
       "2 convites enviados. 1 pessoa recebeu o convite há menos de 5 minutos e fica para depois.",
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(aviso).toHaveClass("aviso-flutuante");
   });
 });
 
@@ -561,6 +567,11 @@ describe("T224 — aprovações no Portal do RH", () => {
         "Envie o comprovante.",
       ),
     );
+    expect(
+      (await screen.findByText("Alteração de Ana Sintética recusada.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 
   it("aprovar grava e avisa", async () => {
@@ -572,11 +583,14 @@ describe("T224 — aprovações no Portal do RH", () => {
     await waitFor(() =>
       expect(api.aprovarAlteracao).toHaveBeenCalledWith("alt1"),
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText(
-        "Alteração de Ana Sintética aprovada e gravada no cadastro.",
-      ),
-    ).toBeInTheDocument();
+      (
+        await screen.findByText(
+          "Alteração de Ana Sintética aprovada e gravada no cadastro.",
+        )
+      ).closest(".aviso-flutuante"),
+    ).not.toBeNull();
   });
 
   it("pedidos do Portal: conteúdo legível, aprovar e recusar com motivo", async () => {
@@ -644,11 +658,14 @@ describe("T224 — aprovações no Portal do RH", () => {
     await waitFor(() =>
       expect(api.aprovarPedidoDoPortal).toHaveBeenCalledWith("p1"),
     );
+    // T247 (AJ-24): êxito no aviso flutuante.
     expect(
-      await screen.findByText(
-        "Pedido de conta bancária de Ana Sintética aprovado e gravado no cadastro.",
-      ),
-    ).toBeInTheDocument();
+      (
+        await screen.findByText(
+          "Pedido de conta bancária de Ana Sintética aprovado e gravado no cadastro.",
+        )
+      ).closest(".aviso-flutuante"),
+    ).not.toBeNull();
     fireEvent.click(within(outro).getByRole("button", { name: "Recusar" }));
     const janela = await screen.findByRole("dialog");
     fireEvent.click(
@@ -669,5 +686,10 @@ describe("T224 — aprovações no Portal do RH", () => {
         "Sem cobertura no dia.",
       ),
     );
+    expect(
+      (await screen.findByText("Pedido de Ana Sintética recusado.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
   });
 });

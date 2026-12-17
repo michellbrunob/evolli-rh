@@ -3,10 +3,7 @@ import type { CSSProperties } from "react";
 import { FormActions, StatusBadge } from "../../../components";
 import { formatarInstante } from "../../../format/data";
 import { Button } from "../../../ui";
-import {
-  AvisoFlutuante,
-  type ConteudoDoAviso,
-} from "../../../ui/AvisoFlutuante";
+import { useAvisoDoSistema } from "../../../ui/avisos";
 import {
   IconeBaixarArquivo,
   IconeDocumento,
@@ -108,7 +105,7 @@ export function TabelaDeDocumentosDaFicha({
   const [removendo, setRemovendo] = useState<DocumentoColaboradorApi | null>(
     null,
   );
-  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  const { setAviso, avisoLocal } = useAvisoDoSistema();
   const contador = useRef(0);
   const focar = useFocoDepois();
 
@@ -509,7 +506,7 @@ export function TabelaDeDocumentosDaFicha({
         onConfirmar={() => void confirmarRemocao()}
       />
 
-      <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
+      {avisoLocal}
     </section>
   );
 }

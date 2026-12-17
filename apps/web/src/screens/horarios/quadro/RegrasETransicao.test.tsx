@@ -203,9 +203,14 @@ describe("T215 — Regras da escala", () => {
       target: { value: "14" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Salvar regras" }));
-    await screen.findByText(
-      "Regras salvas. Valem para o quadro a partir de agora.",
-    );
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (
+        await screen.findByText(
+          "Regras salvas. Valem para o quadro a partir de agora.",
+        )
+      ).closest(".aviso-flutuante"),
+    ).not.toBeNull();
     expect(salvarRegras).toHaveBeenCalledWith(
       expect.objectContaining({
         inicioTransicao: "2026-12-16",

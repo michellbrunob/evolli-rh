@@ -12,25 +12,34 @@ import {
   type ImagemFixada,
 } from "../../api/muralClient";
 import { Button } from "../../components";
+import { GarantirAvisos, useAvisar } from "../../ui/avisos";
 import { IconeEnviarArquivo, IconeSucesso } from "../../ui/icones";
 import { EventoResumido } from "./CartaoDaPublicacao";
 import { erroDaImagemFixada, mensagemDoErro } from "./regrasDoMural";
 import { Esqueleto } from "../../ui/movimento";
 
-export function ImagemFixadaDoMural({
-  cliente,
-  embrulho,
-}: {
+interface PropsDaImagemFixada {
   readonly cliente: ClienteDoMural;
   /** O cartão que envolve (o do Portal ou o do RH). */
   readonly embrulho: (conteudo: ReactNode) => ReactNode;
-}) {
+}
+
+/** T247 (AJ-24): o êxito das ações vai para o aviso flutuante do sistema. */
+export function ImagemFixadaDoMural(props: PropsDaImagemFixada) {
+  return (
+    <GarantirAvisos>
+      <ColunaDaImagemFixada {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function ColunaDaImagemFixada({ cliente, embrulho }: PropsDaImagemFixada) {
   const rh = cliente.lado === "rh";
   const [imagem, setImagem] = useState<ImagemFixada | null | undefined>(
     undefined,
   );
   const [ocupado, setOcupado] = useState(false);
-  const [aviso, setAviso] = useState<string | null>(null);
+  const avisar = useAvisar();
   const [erro, setErro] = useState<string | null>(null);
   const [editandoLink, setEditandoLink] = useState(false);
   const [link, setLink] = useState("");
@@ -49,7 +58,6 @@ export function ImagemFixadaDoMural({
 
   async function enviar(arquivo: File) {
     setErro(null);
-    setAviso(null);
     const problema = erroDaImagemFixada(arquivo);
     if (problema) {
       setErro(problema);
@@ -61,7 +69,7 @@ export function ImagemFixadaDoMural({
         imagem: ImagemFixada | null;
       };
       setImagem(r.imagem);
-      setAviso("Imagem fixada atualizada.");
+      avisar("Imagem fixada atualizada.");
     } catch (e) {
       setErro(mensagemDoErro(e, "Não foi possível enviar a imagem."));
     } finally {
@@ -72,12 +80,11 @@ export function ImagemFixadaDoMural({
   async function salvarLink() {
     setOcupado(true);
     setErro(null);
-    setAviso(null);
     try {
       const r = await cliente.linkDaImagem(link.trim() || null);
       setImagem(r.imagem);
       setEditandoLink(false);
-      setAviso(r.imagem?.link ? "Link salvo." : "Link removido.");
+      avisar(r.imagem?.link ? "Link salvo." : "Link removido.");
     } catch (e) {
       setErro(mensagemDoErro(e, "Não foi possível salvar o link."));
     } finally {
@@ -88,11 +95,10 @@ export function ImagemFixadaDoMural({
   async function remover() {
     setOcupado(true);
     setErro(null);
-    setAviso(null);
     try {
       await cliente.removerImagem();
       setImagem(null);
-      setAviso("Imagem removida.");
+      avisar("Imagem removida.");
     } catch (e) {
       setErro(mensagemDoErro(e, "Não foi possível remover a imagem."));
     } finally {
@@ -213,11 +219,6 @@ export function ImagemFixadaDoMural({
       {ocupado ? (
         <p className="mural-nota" role="status">
           Enviando…
-        </p>
-      ) : null}
-      {aviso ? (
-        <p className="mural-nota" role="status">
-          <IconeSucesso tamanho={14} /> {aviso}
         </p>
       ) : null}
       {erro ? (

@@ -204,39 +204,53 @@ export class PortalEuService {
   }
 
   async pendencias(alvo: AlvoDoPortal) {
-    const [pesquisas, pedidos, alteracao, mural] = await Promise.all([
-      this.pesquisasAbertas(alvo),
-      this.prisma.ausencia.count({
-        where: {
-          colaboradorId: alvo.colaboradorId,
-          empresaId: alvo.empresaId,
-          excluidaEm: null,
-          registradoPorId: alvo.userId,
-          status: {
-            in: ["aguardando_rh", "aguardando_gestor", "ajuste_sugerido"],
+    const [pesquisas, pedidos, alteracao, mural, holerites] = await Promise.all(
+      [
+        this.pesquisasAbertas(alvo),
+        this.prisma.ausencia.count({
+          where: {
+            colaboradorId: alvo.colaboradorId,
+            empresaId: alvo.empresaId,
+            excluidaEm: null,
+            registradoPorId: alvo.userId,
+            status: {
+              in: ["aguardando_rh", "aguardando_gestor", "ajuste_sugerido"],
+            },
           },
-        },
-      }),
-      this.prisma.portalAlteracaoDados.count({
-        where: {
-          colaboradorId: alvo.colaboradorId,
+        }),
+        this.prisma.portalAlteracaoDados.count({
+          where: {
+            colaboradorId: alvo.colaboradorId,
+            empresaId: alvo.empresaId,
+            situacao: "pendente",
+          },
+        }),
+        // T225 — R-19: publicações novas no mural desde a última visita.
+        this.mural.novidades({
+          usuarioId: alvo.userId,
           empresaId: alvo.empresaId,
-          situacao: "pendente",
-        },
-      }),
-      // T225 — R-19: publicações novas no mural desde a última visita.
-      this.mural.novidades({
-        usuarioId: alvo.userId,
-        empresaId: alvo.empresaId,
-        moderador: false,
-        votante: true,
-      }),
-    ]);
+          moderador: false,
+          votante: true,
+        }),
+        // T258 — o RH pediu a confirmação e a pessoa ainda não confirmou.
+        this.prisma.holerite.count({
+          where: {
+            colaboradorId: alvo.colaboradorId,
+            empresaId: alvo.empresaId,
+            situacao: "no_portal",
+            pedirConfirmacao: true,
+            acoes: { none: { acao: "confirmou" } },
+            documento: { removidoEm: null },
+          },
+        }),
+      ],
+    );
     return {
       pesquisas: pesquisas.length,
       pedidosEmAberto: pedidos,
       alteracaoPendente: alteracao > 0,
       muralNovas: mural.novas,
+      holeritesAConfirmar: holerites,
     };
   }
 

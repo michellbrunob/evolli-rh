@@ -1759,7 +1759,7 @@ function movimentacaoRetencao(
     selo: s,
     titulo: tituloDaRetencao(i),
     texto:
-      "A retenção mostra quem entrou em cada trimestre e continua no time no fim do período. O funil de recrutamento entra quando o Evolli tiver o módulo de vagas.",
+      "A retenção mostra quem entrou em cada trimestre e continua no time no fim do período. O funil de recrutamento fica no Dashboard, na aba Movimentação.",
     numeros: [
       {
         valor: valorOuTraco(mv.retencao90, (n) => percentual(n, 0)),

@@ -106,7 +106,7 @@ import {
   Sheet,
   usePedirFechamentoJanela,
 } from "../../ui";
-import { AvisoFlutuante, type ConteudoDoAviso } from "../../ui/AvisoFlutuante";
+import { useAvisoDoSistema } from "../../ui/avisos";
 import {
   IconeCadeado,
   IconeCancelar,
@@ -356,7 +356,7 @@ export function ContasAcessoScreen({
   // T245 (R-03) — reenvio do convite de uma conta pendente.
   const [reenvio, setReenvio] = useState<ConfirmacaoState | null>(null);
   // T240 — R-206: o resultado de cada ação concluída, no aviso flutuante.
-  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  const { setAviso, avisoLocal } = useAvisoDoSistema();
 
   const formId = useId();
   const idBase = useId();
@@ -1750,7 +1750,7 @@ export function ContasAcessoScreen({
         ) : null}
       </Dialog>
 
-      <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
+      {avisoLocal}
     </div>
   );
 }

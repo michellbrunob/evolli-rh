@@ -1,3 +1,4 @@
+import { Profiler } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as api from "../../api/portalClient";
@@ -83,13 +84,45 @@ describe("EditarMeusDadosPortal", () => {
       screen.getByRole("button", { name: "Enviar para aprovação" }),
     );
     expect(pedirAlteracao).toHaveBeenCalledWith({ numero: "20" });
+    // T247 (AJ-24): êxito no aviso flutuante (sobrevive à volta a Meus dados).
     expect(
-      await screen.findByText("Pedido enviado ao RH."),
-    ).toBeInTheDocument();
+      (await screen.findByText("Pedido enviado ao RH.")).closest(
+        ".aviso-flutuante",
+      ),
+    ).not.toBeNull();
     await vi.waitFor(() =>
       expect(contexto.navegar).toHaveBeenCalledWith("dados"),
     );
     expect(registro.obter().pendentes).toEqual([]);
+  });
+
+  it("T247: o que se digita assim que o formulário aparece não se perde", async () => {
+    const registro = new RegistroDeEdicoes();
+    // O Profiler avisa dentro do commit: o formulário já está na tela e os
+    // efeitos da montagem ainda não rodaram. É o instante mais cedo possível.
+    let digitou = false;
+    const digitarNaHora = () => {
+      const campo = screen.queryByLabelText<HTMLInputElement>("Número");
+      if (!campo || digitou) return;
+      digitou = true;
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      )!.set!.call(campo, "20");
+      campo.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    render(
+      <Profiler id="editar" onRender={digitarNaHora}>
+        <ProvedorDeEdicoes registro={registro}>
+          {comPortal(<EditarMeusDadosPortal />, contextoFalso())}
+        </ProvedorDeEdicoes>
+      </Profiler>,
+    );
+    const numero = await screen.findByLabelText("Número");
+    await act(async () => {});
+    expect(digitou).toBe(true);
+    expect(numero).toHaveValue("20");
+    expect(registro.obter().pendentes).toEqual(["Editar meus dados"]);
   });
 
   it("Descartar volta ao cadastro e tira a pendência", async () => {
@@ -279,7 +312,10 @@ describe("EditarMeusDadosPortal", () => {
         "2026-11-01T00:00:00.000Z",
       ),
     );
-    expect(await screen.findByText("Foto atualizada.")).toBeInTheDocument();
+    // T247 (AJ-24): êxito no aviso flutuante.
+    expect(
+      (await screen.findByText("Foto atualizada.")).closest(".aviso-flutuante"),
+    ).not.toBeNull();
   });
 
   it("Formação acadêmica leva ao formulário de Dados acadêmicos", async () => {

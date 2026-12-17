@@ -52,6 +52,8 @@ function vinculo(extra: Partial<VinculoDoAno> = {}): VinculoDoAno {
     desligamento: null,
     departamento: { id: "d1", nome: "Operações" },
     unidade: { id: "u1", nome: "Matriz" },
+    centroDeCusto: null,
+    area: null,
     cargo: { id: "k1", nome: "Analista" },
     nivel: "Pleno",
     gestorColaboradorId: "c1",
@@ -200,6 +202,15 @@ describe("T223 — PDF do relatório do ano", () => {
     );
     expect(errado).toEqual([]);
     expect(plural(1, "pessoa", "pessoas")).toBe("1 pessoa");
+  });
+
+  it("T247 (AJ-27): nada de módulo 'que ainda não existe' — o Recrutamento já existe", () => {
+    const { tudo } = montar(entrada([vinculo()]));
+    const texto = tudo.join(" ");
+    expect(texto).not.toMatch(/quando o Evolli tiver|módulo de vagas/);
+    expect(texto).toContain(
+      "O funil de recrutamento fica no Dashboard, na aba Movimentação.",
+    );
   });
 
   it("sem dado: '—' com o motivo, nunca zero (R-10)", () => {

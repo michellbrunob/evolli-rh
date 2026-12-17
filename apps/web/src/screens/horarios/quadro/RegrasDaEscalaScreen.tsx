@@ -37,10 +37,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../../ui";
-import {
-  AvisoFlutuante,
-  type ConteudoDoAviso,
-} from "../../../ui/AvisoFlutuante";
+import { GarantirAvisos, useAvisar } from "../../../ui/avisos";
 import {
   IconeAviso,
   IconeCalendario,
@@ -315,20 +312,30 @@ function Interruptor({
   );
 }
 
-export function RegrasDaEscalaScreen({
-  podeOperar,
-  onVoltar,
-  onAbrirTransicao,
-}: {
+interface PropsDasRegras {
   readonly podeOperar: boolean;
   readonly onVoltar: () => void;
   readonly onAbrirTransicao?: () => void;
-}) {
+}
+
+/** T247 (AJ-24): o êxito das ações vai para o aviso flutuante do sistema. */
+export function RegrasDaEscalaScreen(props: PropsDasRegras) {
+  return (
+    <GarantirAvisos>
+      <TelaDasRegras {...props} />
+    </GarantirAvisos>
+  );
+}
+
+function TelaDasRegras({
+  podeOperar,
+  onVoltar,
+  onAbrirTransicao,
+}: PropsDasRegras) {
   const [regras, setRegras] = useState<RegrasDaEscalaApi | null>(null);
   const [erroCarga, setErroCarga] = useState(false);
   const [form, setForm] = useState<Editavel | null>(null);
   const [salvando, setSalvando] = useState(false);
-  const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [em6x1, setEm6x1] = useState<number | null>(null);
   const [unidades, setUnidades] = useState<UnidadeOrganizacionalApi[]>([]);
@@ -336,7 +343,7 @@ export function RegrasDaEscalaScreen({
   const [feriadoAberto, setFeriadoAberto] = useState<
     FeriadoLocalApi | null | undefined
   >(undefined);
-  const [aviso, setAviso] = useState<ConteudoDoAviso | null>(null);
+  const avisar = useAvisar();
   // Aberta por um link para uma seção (ex.: "Regras dos avisos").
   const [secaoInicial] = useState(lerSecaoDasRegras);
   useEffect(() => esquecerSecaoDasRegras, []);
@@ -391,7 +398,6 @@ export function RegrasDaEscalaScreen({
   });
 
   const mudar = (parcial: Partial<Editavel>) => {
-    setMensagem(null);
     setErro(null);
     setForm((f) => (f ? { ...f, ...parcial } : f));
   };
@@ -408,7 +414,7 @@ export function RegrasDaEscalaScreen({
       const r = await salvarRegras(form);
       setRegras(r);
       setForm(editavelDe(r));
-      setMensagem("Regras salvas. Valem para o quadro a partir de agora.");
+      avisar("Regras salvas. Valem para o quadro a partir de agora.");
     } catch {
       setErro("Não foi possível salvar as regras. Tente de novo.");
     } finally {
@@ -421,9 +427,7 @@ export function RegrasDaEscalaScreen({
     try {
       const r = await arquivarFeriadoLocal(f.id);
       setRegras((atual) => (atual ? { ...atual, feriados: r.feriados } : r));
-      setAviso({
-        id: Date.now(),
-        titulo: "Feriado arquivado.",
+      avisar("Feriado arquivado.", {
         texto: `"${f.nome}" saiu do quadro e dos avisos.`,
       });
     } catch {
@@ -896,7 +900,6 @@ export function RegrasDaEscalaScreen({
               <footer className="regras__rodape pagina-secoes__rodape">
                 <p className="regras__estado" role="status">
                   {erro ??
-                    mensagem ??
                     (alterado
                       ? "Alterações não salvas."
                       : regras.personalizadas
@@ -907,10 +910,7 @@ export function RegrasDaEscalaScreen({
                   type="button"
                   variant="subtle"
                   disabled={!alterado || salvando}
-                  onClick={() => {
-                    setForm(editavelDe(regras));
-                    setMensagem(null);
-                  }}
+                  onClick={() => setForm(editavelDe(regras))}
                 >
                   Descartar
                 </Button>
@@ -939,18 +939,13 @@ export function RegrasDaEscalaScreen({
               setRegras((atual) =>
                 atual ? { ...atual, feriados: r.feriados } : r,
               );
-              setAviso({
-                id: Date.now(),
-                titulo: feriadoAberto
-                  ? "Feriado salvo."
-                  : "Feriado adicionado.",
+              avisar(feriadoAberto ? "Feriado salvo." : "Feriado adicionado.", {
                 texto: "Já aparece no quadro e entra nos avisos.",
               });
               setFeriadoAberto(undefined);
             }}
           />
         ) : null}
-        <AvisoFlutuante aviso={aviso} onFechar={() => setAviso(null)} />
       </section>
     </Revelar>
   );

@@ -91,6 +91,11 @@ const SEMANAIS: Readonly<Record<string, number>> = {
 };
 const PLANTAO = new Set(["12x36", "12x60", "12x72", "18x36", "24x48", "24x72"]);
 
+/** Plantão (12x36 etc.): o turno cai em qualquer dia, feriado inclusive. */
+export function modeloDePlantao(modelo: string | null): boolean {
+  return modelo !== null && PLANTAO.has(modelo);
+}
+
 /**
  * A proporção de trabalho do modelo (dias de trabalho por dia corrido);
  * `null` = o modelo conta os dias úteis (5x2, "outra", sem escala).

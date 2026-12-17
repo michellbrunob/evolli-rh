@@ -10,12 +10,17 @@
  * Gráfico e tabela mostram os mesmos números; o menu de reticências troca a
  * vista, baixa o CSV e abre a impressão só deste quadro (salvar como PDF).
  */
+import { formatarDecimal } from "../../format/moeda";
 import { useRef, type ReactNode } from "react";
 import {
   InfoComoCalculamos,
   type VistaDoBloco,
 } from "./componentesDoDashboard";
-import { nomeDoMes, type PeriodoDoDashboard } from "./dashboardDados";
+import {
+  mesAbreviado,
+  nomeDoMes,
+  type PeriodoDoDashboard,
+} from "./dashboardDados";
 import {
   baixarArquivo,
   imprimirSomente,
@@ -48,17 +53,33 @@ export interface DadosDoQuadro {
   readonly saidas: readonly number[];
 }
 
+/**
+ * T247 (AJ-22) — o histórico do ano (indicadores do servidor): pessoas
+ * ativas no fim de cada mês e o turnover do mês. Ausente, "—".
+ */
+export interface HistoricoDoQuadro {
+  readonly ativosNoInicio: number;
+  readonly ativosNoFim: readonly number[];
+  /** Turnover do mês (%); `null` = sem pessoas ativas no mês. */
+  readonly turnover: readonly (number | null)[];
+  /** Variação (%) dos ativos desde 1º de janeiro; `null` sem base. */
+  readonly crescimento: number | null;
+}
+
+const umaCasa = (v: number) => formatarDecimal(v, 1);
+
 /** As linhas do quadro: o mesmo conteúdo da tabela e do CSV. */
 export function linhasDoQuadro(
   periodo: PeriodoDoDashboard,
   dados: DadosDoQuadro,
+  historico: HistoricoDoQuadro | null = null,
 ) {
   return Array.from({ length: periodo.meses }, (_, i) => ({
     mes: i,
-    ativosNoFim: null,
+    ativosNoFim: historico ? (historico.ativosNoFim[i] ?? null) : null,
     entradas: dados.entradas[i] ?? 0,
     saidas: dados.saidas[i] ?? 0,
-    turnover: null,
+    turnover: historico ? (historico.turnover[i] ?? null) : null,
   }));
 }
 
@@ -66,10 +87,11 @@ export function linhasDoQuadro(
 export function csvDoQuadro(
   periodo: PeriodoDoDashboard,
   dados: DadosDoQuadro,
+  historico: HistoricoDoQuadro | null = null,
 ): string {
   return montarCsv(
     COLUNAS_DO_QUADRO,
-    linhasDoQuadro(periodo, dados).map((l) => [
+    linhasDoQuadro(periodo, dados, historico).map((l) => [
       `${nomeDoMes(l.mes)} de ${String(periodo.ano)}`,
       l.ativosNoFim,
       l.entradas,
@@ -86,6 +108,7 @@ function sinal(n: number): string {
 }
 
 const soma = (valores: readonly number[]) => valores.reduce((a, b) => a + b, 0);
+const totalDe = soma;
 
 /** Célula sem fonte: "—" à vista, "indisponível" para o leitor de tela. */
 export function CelulaIndisponivel() {
@@ -113,6 +136,8 @@ export interface QuadroDeColaboradoresProps {
   readonly onTrocarVista: (vista: VistaDoBloco) => void;
   /** Um anúncio no status da tela (sem mexer na hora da leitura). */
   readonly onAnunciar: (texto: string) => void;
+  /** T247 (AJ-22) — ativos no fim e turnover de cada mês. */
+  readonly historico?: HistoricoDoQuadro | null;
 }
 
 export function QuadroDeColaboradores({
@@ -126,6 +151,7 @@ export function QuadroDeColaboradores({
   vista,
   onTrocarVista,
   onAnunciar,
+  historico = null,
 }: QuadroDeColaboradoresProps) {
   const blocoRef = useRef<HTMLElement | null>(null);
 
@@ -167,7 +193,7 @@ export function QuadroDeColaboradores({
                 [TITULO_DO_QUADRO, empresa, periodo.ano],
                 "csv",
               );
-              baixarArquivo(csvDoQuadro(periodo, dados), nome);
+              baixarArquivo(csvDoQuadro(periodo, dados, historico), nome);
               onAnunciar(`Arquivo ${nome} baixado.`);
             })();
           },
@@ -200,9 +226,13 @@ export function QuadroDeColaboradores({
 
   let conteudo: ReactNode = semDados;
   if (dados) {
-    const linhas = linhasDoQuadro(periodo, dados);
+    const linhas = linhasDoQuadro(periodo, dados, historico);
+    const celula = (v: number | null, texto: (n: number) => string) =>
+      v === null ? <CelulaIndisponivel /> : <td>{texto(v)}</td>;
+    const movimentos = totalDe(dados.entradas) + totalDe(dados.saidas);
     const totalEntradas = soma(linhas.map((l) => l.entradas));
     const totalSaidas = soma(linhas.map((l) => l.saidas));
+    const saldo = totalEntradas - totalSaidas;
     conteudo = (
       <>
         <div className="dashboard__quadro-topo">
@@ -215,35 +245,93 @@ export function QuadroDeColaboradores({
                 {ativosHoje === 1 ? "pessoa ativa hoje" : "pessoas ativas hoje"}
               </>
             ) : null}
+            {historico && historico.crescimento !== null ? (
+              <span className="dashboard__destaque-nota">
+                <span
+                  className={`dashboard__variacao dashboard__variacao--${
+                    historico.crescimento > 0
+                      ? "alta"
+                      : historico.crescimento < 0
+                        ? "baixa"
+                        : "neutra"
+                  }`}
+                >
+                  {historico.crescimento > 0
+                    ? "+"
+                    : historico.crescimento < 0
+                      ? "−"
+                      : ""}
+                  {umaCasa(Math.abs(historico.crescimento))}%
+                </span>{" "}
+                eram {String(historico.ativosNoInicio)} em{" "}
+                {nomeDoMes(0).slice(0, 3)}/{String(periodo.ano)}
+              </span>
+            ) : null}
           </p>
-          <ul className="dashboard__totais">
-            <li className="dashboard__total">
-              <span
-                className="dashboard__marca dashboard__marca--admissao"
-                aria-hidden="true"
-              />
-              <span className="dashboard__total-rotulo">Entradas</span>
-              <span className="dashboard__total-valor">
-                {String(totalEntradas)}
-              </span>
-            </li>
-            <li className="dashboard__total">
-              <span
-                className="dashboard__marca dashboard__marca--desligamento"
-                aria-hidden="true"
-              />
-              <span className="dashboard__total-rotulo">Saídas</span>
-              <span className="dashboard__total-valor">
-                {String(totalSaidas)}
-              </span>
-            </li>
-            <li className="dashboard__total">
-              <span className="dashboard__total-rotulo">Saldo</span>
-              <span className="dashboard__total-valor">
-                {sinal(totalEntradas - totalSaidas)}
-              </span>
-            </li>
-          </ul>
+          <div className="dashboard__totais-bloco">
+            <p className="dashboard__totais-periodo">
+              {String(periodo.ano)} · {mesAbreviado(0).toLowerCase()} a{" "}
+              {mesAbreviado(periodo.meses - 1).toLowerCase()}
+              {periodo.ateHoje ? " (até hoje)" : ""}
+            </p>
+            <ul className="dashboard__totais">
+              <li className="dashboard__total">
+                <span
+                  className="dashboard__marca dashboard__marca--admissao"
+                  aria-hidden="true"
+                />
+                <span className="dashboard__total-rotulo">Entradas</span>
+                <span className="dashboard__total-valor">
+                  {String(totalEntradas)}
+                </span>
+              </li>
+              <li className="dashboard__total">
+                <span
+                  className="dashboard__marca dashboard__marca--desligamento"
+                  aria-hidden="true"
+                />
+                <span className="dashboard__total-rotulo">Saídas</span>
+                <span className="dashboard__total-valor">
+                  {String(totalSaidas)}
+                </span>
+              </li>
+              <li className="dashboard__total">
+                <span className="dashboard__total-rotulo">Saldo</span>
+                <span
+                  className={`dashboard__total-valor dashboard__saldo dashboard__saldo--${
+                    saldo > 0 ? "alta" : saldo < 0 ? "baixa" : "neutra"
+                  }`}
+                >
+                  {sinal(saldo)}
+                  {saldo !== 0 ? (
+                    <span className="dashboard__saldo-seta" aria-hidden="true">
+                      {saldo > 0 ? "↑" : "↓"}
+                    </span>
+                  ) : null}
+                </span>
+              </li>
+            </ul>
+            {movimentos > 0 ? (
+              <>
+                <div className="dashboard__proporcao" aria-hidden="true">
+                  <span
+                    className="dashboard__proporcao-parte dashboard__proporcao-parte--admissao"
+                    style={{ flexGrow: totalEntradas }}
+                  />
+                  <span
+                    className="dashboard__proporcao-parte dashboard__proporcao-parte--desligamento"
+                    style={{ flexGrow: totalSaidas }}
+                  />
+                </div>
+                <p className="dashboard__nota">
+                  {String(
+                    Math.round((totalDe(dados.entradas) / movimentos) * 100),
+                  )}
+                  % das movimentações foram entradas
+                </p>
+              </>
+            ) : null}
+          </div>
         </div>
         {vista === "tabela" ? (
           <div className="dashboard__quadro">
@@ -262,17 +350,21 @@ export function QuadroDeColaboradores({
                 {linhas.map((l) => (
                   <tr key={l.mes}>
                     <th scope="row">{nomeDoMes(l.mes)}</th>
-                    <CelulaIndisponivel />
+                    {celula(l.ativosNoFim, String)}
                     <td>{l.entradas}</td>
                     <td>{l.saidas}</td>
-                    <CelulaIndisponivel />
+                    {celula(l.turnover, (v) => `${umaCasa(v)}%`)}
                   </tr>
                 ))}
               </tbody>
               <tfoot>
                 <tr>
                   <th scope="row">Total</th>
-                  <CelulaIndisponivel />
+                  {historico ? (
+                    <td>{historico.ativosNoFim.at(-1) ?? "—"}</td>
+                  ) : (
+                    <CelulaIndisponivel />
+                  )}
                   <td>{totalEntradas}</td>
                   <td>{totalSaidas}</td>
                   <CelulaIndisponivel />
@@ -280,7 +372,7 @@ export function QuadroDeColaboradores({
               </tfoot>
             </table>
           </div>
-        ) : totalEntradas + totalSaidas === 0 ? (
+        ) : totalEntradas + totalSaidas === 0 && !historico ? (
           <p className="dashboard__vazio">
             Nenhuma entrada ou saída efetivada {quando}.
           </p>
@@ -297,7 +389,27 @@ export function QuadroDeColaboradores({
             }}
             rotulos={{ admissao: "Entradas", desligamento: "Saídas" }}
             rotuloDoSaldo="Saldo"
-            indisponiveis={["Ativos no fim", "Turnover"]}
+            indisponiveis={historico ? [] : ["Ativos no fim", "Turnover"]}
+            divergente
+            ativos={historico ? historico.ativosNoFim : null}
+            extras={
+              historico
+                ? [
+                    {
+                      rotulo: "Ativos no fim do mês",
+                      valores: linhas.map((l) =>
+                        l.ativosNoFim === null ? null : String(l.ativosNoFim),
+                      ),
+                    },
+                    {
+                      rotulo: "Turnover do mês",
+                      valores: linhas.map((l) =>
+                        l.turnover === null ? null : `${umaCasa(l.turnover)}%`,
+                      ),
+                    },
+                  ]
+                : []
+            }
             rotulo="Entradas e saídas por mês — use as setas para percorrer os meses"
           />
         )}
@@ -337,15 +449,14 @@ export function QuadroDeColaboradores({
               <p>
                 Programadas, solicitadas, canceladas e retificadas não contam; a
                 retificação conta pela movimentação nova, quando efetivada. Cada
-                tipo é lido até 2.000 movimentações no ano; acima disso, nada é
-                exibido.
+                tipo é lido até 2.000 movimentações no ano; acima disso, o total
+                não é exibido.
               </p>
               <p>
-                <strong>Ativos no fim</strong> e <strong>turnover</strong>{" "}
-                aguardam fonte e definição: o Evolli sabe quem está ativo hoje,
-                mas ainda não guarda um histórico confiável de quem estava ativo
-                no último dia de cada mês, nem tem uma fórmula de turnover
-                aprovada. Por isso aparecem como “—”, nunca como zero.
+                <strong>Ativos no fim</strong>: admitidas até o fim do mês e sem
+                desligamento até ele; férias e afastados contam.{" "}
+                <strong>Turnover do mês</strong>: saídas ÷ média das pessoas
+                ativas no início e no fim do mês.
               </p>
             </InfoComoCalculamos>
           </div>
@@ -356,11 +467,13 @@ export function QuadroDeColaboradores({
         ) : null}
       </div>
       {conteudo}
-      <p className="dashboard__nota dashboard__nota--discreta">
-        Ativos no fim e turnover ainda não têm fonte no Evolli e aparecem como
-        “—”. Entradas e saídas são movimentações efetivadas, contadas em
-        vínculos.
-      </p>
+      {historico ? null : (
+        <p className="dashboard__nota dashboard__nota--discreta">
+          Ativos no fim e turnover aparecem como “—” enquanto os indicadores do
+          ano não são lidos. Entradas e saídas são movimentações efetivadas,
+          contadas em vínculos.
+        </p>
+      )}
     </section>
   );
 }
