@@ -1101,13 +1101,14 @@
 
 /* A tabela do ano se ajusta ao próprio espaço (o menu lateral muda a
    largura): primeiro saem proventos e descontos, depois vira lista. */
-@container folha-ano (max-width: 56rem) {
+/* Abaixo disto as sete colunas não cabem inteiras. */
+@container folha-ano (max-width: 66rem) {
   .folha__tabela--ano .folha__so-tela-larga {
     display: none;
   }
 }
 
-@container folha-ano (max-width: 36rem) {
+@container folha-ano (max-width: 47rem) {
   .folha__mes-icone {
     display: none;
   }

@@ -648,6 +648,23 @@ describe("T258 — rotas e valores", () => {
 });
 
 describe("T258 — competências do ano", () => {
+  it("sem empresa ativa: pede a escolha e não consulta nada", () => {
+    window.location.hash = "#/folha";
+    render(
+      <FolhaModulo
+        semEmpresa
+        cliente={cliente as unknown as ClienteDaFolha}
+        holerites={holerites as unknown as ClienteDosHolerites}
+        onAbrirFicha={vi.fn()}
+        hoje="2026-12"
+      />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Escolha uma empresa ativa no menu para ver a folha.",
+    );
+    expect(cliente.configuracao).not.toHaveBeenCalled();
+  });
+
   it("lista os 12 meses; abre uma competência e vai para ela", async () => {
     montar("#/folha");
     const tabela = await screen.findByRole("table", {

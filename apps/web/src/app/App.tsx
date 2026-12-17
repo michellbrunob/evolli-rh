@@ -941,6 +941,7 @@ function conteudoDoDestino(
     // T258 — Folha de Pagamento: o que cada papel pode vem do servidor.
     return (
       <FolhaModulo
+        semEmpresa={empresaAtiva === null}
         onAbrirFicha={(colaboradorId) => {
           window.location.hash = rotaDaFicha({ colaboradorId, aba: "dados" });
         }}

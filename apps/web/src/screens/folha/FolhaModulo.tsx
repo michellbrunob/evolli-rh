@@ -51,11 +51,14 @@ export function FolhaModulo({
   cliente = folhaClient,
   holerites = holeritesClient,
   onAbrirFicha,
+  semEmpresa = false,
   hoje = competenciaDeHoje(),
 }: {
   readonly cliente?: ClienteDaFolha;
   readonly holerites?: ClienteDosHolerites;
   readonly onAbrirFicha: (colaboradorId: string) => void;
+  /** Acesso global sem empresa ativa: pede a escolha, sem consultar nada. */
+  readonly semEmpresa?: boolean;
   /** Para testes: a competência de hoje. */
   readonly hoje?: string;
 }) {
@@ -118,6 +121,18 @@ export function FolhaModulo({
       }),
     [],
   );
+
+  if (semEmpresa)
+    return (
+      <div className="folha">
+        <h1 id={FOLHA_TITULO_ID} className="folha__titulo" tabIndex={-1}>
+          Folha de Pagamento
+        </h1>
+        <p className="folha__suave" role="status">
+          Escolha uma empresa ativa no menu para ver a folha.
+        </p>
+      </div>
+    );
 
   let pagina;
   if (rota.tela === "configuracao") {
